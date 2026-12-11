@@ -5,14 +5,32 @@ import { helpApi, type Field } from "./helpApi";
 import { drill, panels, setDrill, showPanel } from "./layout";
 import { fail } from "./state";
 import { recentHelp, setRecentHelp } from "./choices";
+import { isMathField, textBeforeCaret, withPlaceholders, type CasMathField } from "./cas/field";
+
+/** Et felt med forslag: et vanlig `<input>` eller CAS-feltets `<math-field>` (B15). */
+export type TextTarget = HTMLInputElement | CasMathField;
 
 /** Feltene med autoforslag er merket `data-complete="<felt>"`. */
-export const fieldInput = (node: unknown): HTMLInputElement | undefined =>
-  node instanceof HTMLInputElement && node.dataset.complete && !node.closest("dialog")
+export const fieldInput = (node: unknown): TextTarget | undefined =>
+  (node instanceof HTMLInputElement || isMathField(node)) &&
+  node.dataset.complete &&
+  !node.closest("dialog")
     ? node
     : undefined;
 
-export const fieldOf = (input: HTMLInputElement) => input.dataset.complete as Field;
+export const fieldOf = (input: TextTarget) => input.dataset.complete as Field;
+
+/**
+ * Teksten forslagene og hjelpen leser, og markøren i den. I mattefeltet er det stykket fram til
+ * markøren som tekst, så markøren står sist.
+ */
+export function textAt(input: TextTarget): { value: string; caret: number } {
+  if (input instanceof HTMLInputElement) {
+    return { value: input.value, caret: input.selectionStart ?? input.value.length };
+  }
+  const value = textBeforeCaret(input);
+  return { value, caret: value.length };
+}
 
 const MOST_RECENT = 10;
 
@@ -26,26 +44,24 @@ export interface HelpRequest {
   /** Kommandoen som skal vises først. */
   topic?: string;
   /** Feltet hjelpen ble åpnet fra; eksempler settes inn der. */
-  origin?: HTMLInputElement;
+  origin?: TextTarget;
   /** Satt når hjelpen åpnes fra Python-editoren: bare Python-kategorien vises, og eksempler settes inn der. */
   python?: { query: string; insert: (code: string) => void };
 }
 
 export const [helpRequest, setHelpRequest] = createSignal<HelpRequest>();
 
-let last: HTMLInputElement | undefined;
-export const touched = (input: HTMLInputElement) => void (last = input);
+let last: TextTarget | undefined;
+export const touched = (input: TextTarget) => void (last = input);
 
 /** Vis hjelpen, for kommandoen under markøren når den åpnes fra et felt. */
-export async function openHelp(input?: HTMLInputElement) {
+export async function openHelp(input?: TextTarget) {
   const origin = input ?? (last?.isConnected ? last : undefined);
   let topic: string | undefined;
   if (input) {
     try {
-      const found = await helpApi.commandAt(
-        input.value,
-        input.selectionStart ?? input.value.length,
-      );
+      const { value, caret } = textAt(input);
+      const found = await helpApi.commandAt(value, caret);
       topic = found?.name;
     } catch (reason) {
       fail(reason);
@@ -73,18 +89,42 @@ export function write(input: HTMLInputElement, text: string, from: number, to: n
   }
 }
 
+/**
+ * Mattefeltet: bytt ut `back` tegn foran markøren med `text`, der `placeholders` (fra..til i
+ * `text`) blir plassholdere; den første merkes. Feltet får vite det som ved inntasting.
+ */
+export function writeMath(
+  field: CasMathField,
+  text: string,
+  placeholders: readonly [number, number][],
+  back: number,
+) {
+  writing = true;
+  try {
+    const at = field.position;
+    if (back > 0) field.selection = { ranges: [[Math.max(0, at - back), at]] };
+    field.insert(withPlaceholders(text, placeholders), {
+      format: "latex",
+      selectionMode: placeholders.length > 0 ? "placeholder" : "after",
+    });
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  } finally {
+    writing = false;
+  }
+}
+
 const frame = () => new Promise((done) => requestAnimationFrame(done));
 
 function mainInput(field: Field) {
   // Utforsk (`algebra`) er borte; det som hørte til der, skrives i CAS.
   const selector: Record<Field, string> = {
-    algebra: 'input[data-complete="cas"]',
-    cas: 'input[data-complete="cas"]',
+    algebra: 'math-field[data-complete="cas"]',
+    cas: 'math-field[data-complete="cas"]',
     calculator: 'input[data-complete="calculator"]',
     sheet: 'input[data-complete="sheet"]',
   };
   // I CAS er det den tomme raden nederst.
-  return [...document.querySelectorAll<HTMLInputElement>(selector[field])].at(-1);
+  return fieldInput([...document.querySelectorAll(selector[field])].at(-1));
 }
 
 /**
@@ -97,7 +137,7 @@ export function exampleField(fields: Field[]): Field {
 }
 
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
-export async function insertLine(line: string, to: Field, origin?: HTMLInputElement) {
+export async function insertLine(line: string, to: Field, origin?: TextTarget) {
   const field = to === "algebra" ? "cas" : to;
   // CAS skjuler inntastingen mens Verditabell eller Steg for steg er åpen.
   if (field === "cas" && drill() !== undefined) {
@@ -114,6 +154,7 @@ export async function insertLine(line: string, to: Field, origin?: HTMLInputElem
   if (!input) return;
   input.focus();
   const text = field === "sheet" ? `=${line}` : line;
+  if (isMathField(input)) return input.setText(text);
   write(input, text, 0, input.value.length);
   input.setSelectionRange(text.length, text.length);
 }

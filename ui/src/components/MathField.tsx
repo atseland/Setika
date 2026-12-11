@@ -1,0 +1,205 @@
+// Mattefeltet i CAS (B15): `<math-field>` fra MathLive, brukt av komponisten nederst og av en
+// lagret rad som redigeres. Feltet viser LaTeX; utkastet utenfor er tekstformen motoren leser
+// (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
+import { createEffect, createSignal, onCleanup } from "solid-js";
+import type { MathfieldElement, MoveOutEvent } from "mathlive";
+import { harden, loadMathlive } from "../cas/mathlive";
+import { asText, inputToLatex, latexToInput } from "../cas/latexBridge";
+import type { CasMathField } from "../cas/field";
+import { track } from "../transport";
+
+/** Gjøringer fra LaTeX til tekst som ikke er ferdige. Enter venter på dem (`conversionsDone`). */
+const converting = new Set<Promise<unknown>>();
+
+/** Ferdig når feltenes tekst er oppdatert etter det som sist ble skrevet. */
+export async function conversionsDone() {
+  while (converting.size > 0) await Promise.allSettled([...converting]);
+}
+export const converts = () => converting.size > 0;
+
+export default function MathField(props: {
+  id?: string;
+  /** Raden feltet hører til (`data-cas-row`), som piltastene og testene finner det med. */
+  row: number;
+  class: string;
+  /** Navnet skjermleseren leser. */
+  name: string;
+  description?: string;
+  describedBy?: string;
+  invalid?: boolean;
+  /** Teksten som vises når feltet er tomt. */
+  placeholder?: string;
+  /** Utkastet, i tekstform. */
+  value: string;
+  /** LaTeX motoren har gitt for teksten `text` (den lagrede raden); spart for et kall. */
+  known?: { text: string; latex: string | null };
+  onInput: (text: string) => void;
+  /** LaTeX-en kunne ikke leses som tekst (`error`), eller kan det igjen (`undefined`). */
+  onUnreadable?: (error: unknown) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  onFocus?: () => void;
+  onBlur?: (event: FocusEvent) => void;
+  /** Gi feltet fokus så snart det er lastet. */
+  autofocus?: boolean;
+}) {
+  const [field, setField] = createSignal<CasMathField>();
+  /** Teksten feltet nå svarer til (det det sist sendte ut eller fikk). */
+  let shown: string | undefined;
+  /** Øker for hver endring, så et svar som kommer for sent, ikke skriver over et nyere. */
+  let version = 0;
+
+  async function load(element: CasMathField, text: string) {
+    const mine = ++version;
+    shown = text;
+    element.text = text;
+    const known = props.known?.text === text ? props.known.latex : undefined;
+    let latex = known ?? null;
+    if (!latex && text.trim() !== "") latex = await inputToLatex(text).catch(() => null);
+    if (mine !== version) return;
+    element.setValue(latex ?? (text.trim() === "" ? "" : asText(text)), {
+      silenceNotifications: true,
+    });
+  }
+
+  function changed(element: CasMathField) {
+    const mine = ++version;
+    const done = track();
+    const work = latexToInput(element.value).then(
+      (text) => {
+        if (mine !== version) return;
+        shown = text;
+        element.text = text;
+        props.onUnreadable?.(undefined);
+        props.onInput(text);
+      },
+      (error: unknown) => {
+        if (mine === version) props.onUnreadable?.(error);
+      },
+    );
+    converting.add(work);
+    void work.finally(() => {
+      converting.delete(work);
+      done();
+    });
+  }
+
+  function keys(element: MathfieldElement, event: KeyboardEvent) {
+    if (event.isComposing) return;
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    // Opp og ned flytter i brøken; først når MathLive ikke kommer videre, byttes rad (`move-out`).
+    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && plain) return;
+    if (event.key === "Tab" && plain) {
+      // Tab går til neste plassholder; uten plassholder flytter nettleseren fokus som før.
+      event.stopPropagation();
+      if (element.value.includes("\\placeholder")) {
+        event.preventDefault();
+        element.executeCommand(
+          event.shiftKey ? "moveToPreviousPlaceholder" : "moveToNextPlaceholder",
+        );
+      }
+      return;
+    }
+    // `\` åpner aldri LaTeX-modus, og `'` (fysisk Backslash-tast på norsk tastatur, F1) er derivert.
+    if (event.key === "\\" || event.key === "'") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "'") element.insert("'", { format: "latex" });
+      return;
+    }
+    props.onKeyDown?.(event);
+    if (event.defaultPrevented) event.stopPropagation();
+  }
+
+  function mount(host: HTMLDivElement) {
+    void loadMathlive().then(({ MathfieldElement }) => {
+      const element = new MathfieldElement() as CasMathField;
+      // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
+      host.append(element);
+      harden(element);
+      element.setAttribute("data-math", "");
+      element.setAttribute("data-complete", "cas");
+      element.setAttribute("role", "combobox");
+      element.setAttribute("aria-autocomplete", "list");
+      element.setAttribute("aria-expanded", "false");
+      element.setAttribute("aria-controls", "completions");
+      element.text = "";
+      // oxlint-disable-next-line solid/reactivity -- en hendelse fra programmet, som `input`
+      element.setText = (text: string) => {
+        props.onInput(text);
+        void load(element, text);
+      };
+      element.addEventListener("input", () => changed(element));
+      element.shadowRoot?.addEventListener(
+        "keydown",
+        (event) => keys(element, event as KeyboardEvent),
+        { capture: true },
+      );
+      element.addEventListener("move-out", (event) => {
+        const { direction }: MoveOutEvent = event.detail;
+        if (direction !== "upward" && direction !== "downward") return;
+        event.preventDefault();
+        props.onKeyDown?.(
+          new KeyboardEvent("keydown", { key: direction === "upward" ? "ArrowUp" : "ArrowDown" }),
+        );
+      });
+      element.addEventListener("focus", () => props.onFocus?.());
+      element.addEventListener("blur", (event) => props.onBlur?.(event));
+      element.addEventListener("paste", (event) => paste(element, event), { capture: true });
+      setField(() => element);
+      void load(element, props.value);
+      if (props.autofocus) element.focus();
+    });
+  }
+
+  /** Ren tekst som limes inn, leses av motoren med vanlig regnerekkefølge (brukerens valg e). */
+  function paste(element: CasMathField, event: ClipboardEvent) {
+    const text = event.clipboardData?.getData("text/plain");
+    if (!text || event.clipboardData?.types.includes("application/x-latex")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const done = track();
+    void inputToLatex(text)
+      .then((latex) =>
+        element.insert(latex ?? asText(text), { format: "latex", selectionMode: "after" }),
+      )
+      .finally(done);
+  }
+
+  // Attributtene følger rad og tilstand; teksten skrives bare inn når den er en annen enn feltets.
+  createEffect(
+    () => ({
+      element: field(),
+      row: props.row,
+      id: props.id,
+      name: props.name,
+      description: props.description,
+      describedBy: props.describedBy,
+      invalid: props.invalid,
+      placeholder: props.placeholder,
+    }),
+    ({ element, row, id, name, description, describedBy, invalid, placeholder }) => {
+      if (!element) return;
+      element.dataset.casRow = String(row);
+      if (id) element.id = id;
+      element.setAttribute("aria-label", name);
+      set(element, "aria-description", description);
+      set(element, "aria-describedby", describedBy);
+      set(element, "aria-invalid", invalid ? "true" : undefined);
+      element.placeholder = placeholder ? `\\text{${placeholder}}` : "";
+    },
+  );
+  createEffect(
+    () => ({ element: field(), value: props.value }),
+    ({ element, value }) => {
+      if (element && value !== shown) void load(element, value);
+    },
+  );
+  onCleanup(() => version++);
+
+  return <div class={["mattefelt", props.class]} ref={mount} />;
+}
+
+function set(element: Element, name: string, value: string | undefined) {
+  if (value === undefined) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+}

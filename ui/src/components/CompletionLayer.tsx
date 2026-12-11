@@ -3,7 +3,20 @@
 //
 // Tastene lyttes på selve feltet, så de tas før panelets egne (Enter, piltaster og Escape).
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
-import { fieldInput, fieldOf, openHelp, recent, remember, touched, write, writing } from "../help";
+import {
+  fieldInput,
+  fieldOf,
+  openHelp,
+  recent,
+  remember,
+  textAt,
+  touched,
+  write,
+  writeMath,
+  writing,
+  type TextTarget,
+} from "../help";
+import { caretBox, isMathField } from "../cas/field";
 import { helpApi, type Completion, type SignatureHint, type Suggestion } from "../helpApi";
 import { language, t } from "../i18n";
 import { fail } from "../state";
@@ -22,14 +35,14 @@ const WIDTH = 420;
 type Reason = "type" | "ask" | "hint";
 
 interface Popup {
-  input: HTMLInputElement;
+  input: TextTarget;
   value: string;
   caret: number;
   completion: Completion;
 }
 
 interface Shown {
-  input: HTMLInputElement;
+  input: TextTarget;
   hint: SignatureHint;
 }
 
@@ -47,7 +60,7 @@ const [announcement, setAnnouncement] = createSignal("");
 /** Øker når noe ruller, så listen følger feltet. */
 const [scrolled, setScrolled] = createSignal(0);
 
-/** Plassholderne som er satt inn i et felt og som Tab hopper mellom. */
+/** Plassholderne som er satt inn i et felt og som Tab hopper mellom (mattefeltet har egne). */
 const pending = new WeakMap<HTMLInputElement, Set<string>>();
 
 let timer: number | undefined;
@@ -69,7 +82,7 @@ function close() {
   setAnnouncement("");
 }
 
-function schedule(input: HTMLInputElement, reason: Reason) {
+function schedule(input: TextTarget, reason: Reason) {
   forget();
   const done = (delayed = track());
   timer = window.setTimeout(
@@ -81,10 +94,9 @@ function schedule(input: HTMLInputElement, reason: Reason) {
   );
 }
 
-async function request(input: HTMLInputElement, reason: Reason) {
+async function request(input: TextTarget, reason: Reason) {
   const current = ask();
-  const value = input.value;
-  const caret = input.selectionStart ?? value.length;
+  const { value, caret } = textAt(input);
   try {
     const completion = await helpApi.complete(value, caret, {
       field: fieldOf(input),
@@ -93,7 +105,7 @@ async function request(input: HTMLInputElement, reason: Reason) {
       force: reason === "ask",
     });
     // Svaret gjelder bare teksten det ble spurt om.
-    if (!current() || document.activeElement !== input || input.value !== value) return;
+    if (!current() || document.activeElement !== input || textAt(input).value !== value) return;
     const listed = reason !== "hint" && completion.suggestions.length > 0;
     setActive(0);
     setPopup(listed ? { input, value, caret, completion } : undefined);
@@ -108,10 +120,16 @@ async function request(input: HTMLInputElement, reason: Reason) {
 function accept(shown: Popup, suggestion: Suggestion) {
   const { input, completion } = shown;
   // Et klikk på en liste teksten har gått fra, skal ikke erstatte noe annet.
-  if (input.value !== shown.value) return;
+  if (textAt(input).value !== shown.value) return;
   const from = completion.from;
   close();
   input.focus();
+  if (isMathField(input)) {
+    // Ordet foran markøren byttes ut; plassholderne blir MathLives, og den første merkes.
+    writeMath(input, suggestion.insert, suggestion.placeholders, shown.caret - from);
+    remember(suggestion.id);
+    return schedule(input, "hint");
+  }
   write(input, suggestion.insert, from, completion.to);
   const first = suggestion.placeholders.at(0);
   if (first) {
@@ -127,7 +145,9 @@ function accept(shown: Popup, suggestion: Suggestion) {
 }
 
 /** Merk neste (eller forrige) uutfylte plassholder. Uten flere går Tab videre som vanlig. */
-function jump(input: HTMLInputElement, back: boolean): boolean {
+function jump(input: TextTarget, back: boolean): boolean {
+  // Mattefeltet hopper selv mellom sine plassholdere (`MathField`).
+  if (!(input instanceof HTMLInputElement)) return false;
   const found: [number, number][] = [];
   for (const token of pending.get(input) ?? []) {
     for (let at = input.value.indexOf(token); at >= 0; at = input.value.indexOf(token, at + 1)) {
@@ -145,9 +165,10 @@ function jump(input: HTMLInputElement, back: boolean): boolean {
   return true;
 }
 
-function keys(event: KeyboardEvent) {
+function keys(raw: Event) {
+  const event = raw as KeyboardEvent;
   if (event.isComposing) return;
-  const input = event.currentTarget as HTMLInputElement;
+  const input = event.currentTarget as TextTarget;
   const command = event.ctrlKey || event.metaKey;
   const plain = !command && !event.altKey;
   const consume = () => {
@@ -166,10 +187,9 @@ function keys(event: KeyboardEvent) {
   }
   const shown = popup();
   // En liste som ikke gjelder teksten slik den står nå, tar ingen taster.
+  const now = textAt(input);
   const current =
-    shown && shown.value === input.value && shown.caret === input.selectionStart
-      ? shown
-      : undefined;
+    shown && shown.value === now.value && shown.caret === now.caret ? shown : undefined;
   if (current && plain) {
     const list = current.completion.suggestions;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -192,7 +212,7 @@ function keys(event: KeyboardEvent) {
 }
 
 const typed = (event: Event) => {
-  if (!writing) schedule(event.currentTarget as HTMLInputElement, "type");
+  if (!writing) schedule(event.currentTarget as TextTarget, "type");
 };
 
 const moved = (event: Event) => {
@@ -203,12 +223,13 @@ const moved = (event: Event) => {
     return;
   }
   setPopup(undefined);
-  schedule(event.currentTarget as HTMLInputElement, "hint");
+  schedule(event.currentTarget as TextTarget, "hint");
 };
 
 function detach(event: Event) {
-  const input = event.currentTarget as HTMLInputElement;
-  input.removeEventListener("keydown", keys);
+  const input = event.currentTarget as TextTarget;
+  // I capture-fasen: mattefeltet tar ellers tastene i sitt skyggetre før lista får dem.
+  input.removeEventListener("keydown", keys, true);
   input.removeEventListener("input", typed);
   input.removeEventListener("keyup", moved);
   input.removeEventListener("click", moved);
@@ -220,7 +241,7 @@ function attach(node: unknown) {
   const input = fieldInput(node);
   if (!input) return;
   touched(input);
-  input.addEventListener("keydown", keys);
+  input.addEventListener("keydown", keys, true);
   input.addEventListener("input", typed);
   input.addEventListener("keyup", moved);
   input.addEventListener("click", moved);
@@ -230,8 +251,12 @@ function attach(node: unknown) {
 const canvas = document.createElement("canvas").getContext("2d");
 
 /** Under markøren når det er plass, ellers over feltet. Et hint alene legges helst over. */
-function place(input: HTMLInputElement, from: number, listed: boolean): Place {
+function place(input: TextTarget, from: number, listed: boolean): Place {
   const box = input.getBoundingClientRect();
+  if (isMathField(input)) {
+    const caret = caretBox(input);
+    return around(box, caret ? caret.left : box.left, listed);
+  }
   const style = getComputedStyle(input);
   let offset = 0;
   if (canvas) {
@@ -240,6 +265,10 @@ function place(input: HTMLInputElement, from: number, listed: boolean): Place {
   }
   const edge = parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
   const wanted = box.left + Math.min(Math.max(0, edge + offset - input.scrollLeft), box.width);
+  return around(box, wanted, listed);
+}
+
+function around(box: DOMRect, wanted: number, listed: boolean): Place {
   const left = Math.max(8, Math.min(wanted, window.innerWidth - WIDTH - 8));
   const below = window.innerHeight - box.bottom - 12;
   const above = box.top - 12;
@@ -298,7 +327,7 @@ export default function CompletionLayer() {
   });
 
   // Feltet forteller skjermleseren om listen er framme og hvilket forslag som er valgt.
-  let expanded: HTMLInputElement | undefined;
+  let expanded: TextTarget | undefined;
   createEffect(
     () => {
       const shown = popup();
@@ -317,13 +346,13 @@ export default function CompletionLayer() {
     },
   );
 
-  let described: HTMLInputElement | undefined;
+  let described: TextTarget | undefined;
   createEffect(
     () => hint()?.input,
     (input) => {
       const before = described;
       described = input;
-      const describe = (field: HTMLInputElement, on: boolean) => {
+      const describe = (field: TextTarget, on: boolean) => {
         const others = (field.getAttribute("aria-describedby") ?? "")
           .split(" ")
           .filter((id) => id && id !== "completion-hint");
@@ -348,7 +377,7 @@ export default function CompletionLayer() {
     const shown = popup();
     const input = shown?.input ?? hint()?.input;
     if (!input) return undefined;
-    return place(input, shown?.completion.from ?? input.selectionStart ?? 0, shown !== undefined);
+    return place(input, shown?.completion.from ?? textAt(input).caret, shown !== undefined);
   };
   const css = () => {
     const at = position();

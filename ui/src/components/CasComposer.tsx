@@ -27,7 +27,6 @@ export default function CasComposer(props: { ctx: CasCtx }) {
     <Komponist
       label={t("cas.label", { row: composer() })}
       id="cas-ny"
-      complete="cas"
       name={t("cas.input", { row: composer() })}
       placeholder={t("cas.placeholder")}
       value={text(composer())}

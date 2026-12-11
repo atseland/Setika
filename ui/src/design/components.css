@@ -169,6 +169,8 @@
 .casrad .nr { padding-top: 8px; font: 400 15px/1.2 var(--font-mono); color: var(--blekk-dempet); text-align: right; }
 .casrad .inn { display: block; width: 100%; min-height: 36px; padding: 6px 10px; border: 1.5px solid transparent; border-radius: var(--radius-s); background: transparent; color: var(--blekk); font: 400 17px/1.3 var(--font-mono); text-align: left; }
 .casrad .inn:hover { border-color: var(--kontur); }
+.casrad .inn.mattefelt:focus-within { border-color: var(--fokus); background: var(--flate); }
+.casrad .cas-input-vist { overflow-x: auto; font: 400 20px/1.3 var(--font-matte); cursor: text; }
 .casrad .svar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; padding-left: 10px; }
 .casrad .svar .mat { flex: 1 1 auto; min-width: 0; }
 .casrad.er-aktiv { background: var(--matte-flate); }
@@ -277,6 +279,13 @@
 .inntasting input:focus { outline: none; }
 .inntasting input::placeholder { color: var(--blekk-dempet); opacity: 1; }
 .inntasting .ikonknapp { color: var(--blekk-dempet); }
+/* Mattefeltet (MathLive, B15): matte i STIX som svarene, ingen egen fokusring (bare vår), ingen
+   knapper inne i feltet. Fargene til markør, merking og boksen markøren står i følger temaet. */
+.mattefelt { flex: 1 1 auto; min-width: 0; }
+.mattefelt math-field { display: block; width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--blekk); font-size: 20px; --caret-color: var(--blekk); --selection-background-color: color-mix(in srgb, var(--fokus) 35%, transparent); --selection-color: var(--blekk); --contains-highlight-background-color: color-mix(in srgb, var(--matte) 10%, transparent); --placeholder-color: var(--blekk-dempet); --primary-color: var(--matte); }
+.mattefelt math-field:focus, .mattefelt math-field:focus-within { outline: none; }
+.mattefelt math-field::part(menu-toggle), .mattefelt math-field::part(virtual-keyboard-toggle) { display: none; }
+.inntasting .mattefelt math-field { min-height: 44px; display: flex; align-items: center; }
 .inntasting .ikonknapp:hover { color: var(--blekk); }
 .inntasting .ikonknapp[aria-pressed="true"] { color: var(--blekk); }
 

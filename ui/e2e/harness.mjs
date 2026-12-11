@@ -350,8 +350,8 @@ export async function start({ args = [] } = {}) {
     await idle();
   }
 
-  /** Inntastingen nederst i CAS-loggen. */
-  const field = () => page.locator("#cas-ny");
+  /** Inntastingen nederst i CAS-loggen (mattefeltet, se `casInput`). */
+  const field = () => casInput("#cas-ny");
   /**
    * Teksten i den siste feilen fra inntastingen: i feilkortet under feltet, eller i raden CAS
    * lagret med feilen (en utregning motoren ikke får til, lagres som feilrad).
@@ -490,8 +490,84 @@ export async function start({ args = [] } = {}) {
   /** Radene i CAS-loggen, slik motoren har dem. */
   const casRows = () => rpc("cas_rows");
   /** Inntastingsfeltet på rad `row` (også inntastingen nederst). */
-  const casField = (row) =>
-    page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}`, exact: true });
+  const casField = (row) => casInput(`[data-cas-row="${row}"]`);
+
+  // CAS-feltet er et mattefelt (`<math-field>`, B15), der Playwrights `fill` ikke skriver og
+  // `inputValue` ikke finnes (F6). Hjelperne under setter teksten gjennom appen (`setText`, samme
+  // vei som når hjelpen setter inn et eksempel) og leser tekstformen motoren får. En lagret rad som
+  // ikke redigeres, vises som matte med teksten i `data-text`; fokus gjør den til et felt.
+
+  /** Gi CAS-feltet `selector` fokus, og vent til det er et mattefelt med fokus. */
+  async function casFocus(selector) {
+    await idle();
+    await page.locator(selector).first().focus();
+    await page.waitForFunction(
+      (s) => {
+        const el = document.querySelector(s);
+        return el?.localName === "math-field" && "setText" in el && document.activeElement === el;
+      },
+      selector,
+      { timeout: TIMEOUT },
+    );
+  }
+
+  /** Sett `text` i CAS-feltet `selector` (rad eller `#cas-ny`), som om den var limt inn hel. */
+  async function casSet(selector, text) {
+    await casFocus(selector);
+    await page
+      .locator(selector)
+      .first()
+      .evaluate((el, t) => el.setText(t), text);
+    await idle();
+  }
+
+  /** Teksten i CAS-feltet `selector`: utkastet i feltet, eller den lagrede raden når den vises som matte. */
+  async function casValue(selector) {
+    await idle();
+    return page
+      .locator(selector)
+      .first()
+      .evaluate((el) => (el.localName === "math-field" ? el.text : (el.dataset.text ?? "")));
+  }
+
+  /** Markørens plass i CAS-feltet: stykket før markøren som tekst (MathLives ascii-math). */
+  async function casCaret(selector) {
+    await idle();
+    return page
+      .locator(selector)
+      .first()
+      .evaluate((el) => el.getValue(0, el.position, "ascii-math"));
+  }
+
+  /**
+   * En lokator for CAS-feltet `selector` der `fill`, `inputValue`, `focus`, `press` og
+   * `pressSequentially` går gjennom hjelperne over. Alt annet er Playwrights egen lokator.
+   */
+  function casInput(selector) {
+    const own = {
+      selector,
+      fill: (text) => casSet(selector, text),
+      inputValue: () => casValue(selector),
+      caret: () => casCaret(selector),
+      focus: () => casFocus(selector),
+      press: async (key) => {
+        await casFocus(selector);
+        await page.keyboard.press(key);
+      },
+      pressSequentially: async (text, options) => {
+        await casFocus(selector);
+        await page.keyboard.type(text, options);
+      },
+    };
+    return new Proxy(own, {
+      get(target, prop) {
+        if (prop in target) return target[prop];
+        const locator = page.locator(selector).first();
+        const value = locator[prop];
+        return typeof value === "function" ? value.bind(locator) : value;
+      },
+    });
+  }
   /** Listepunktet for den lagrede raden `row`. */
   const casLine = (row) => page.locator(".cas-row").nth(row - 1);
   /** Svaret på rad `row` som tekst fra motoren, eller `undefined`. */
@@ -509,11 +585,10 @@ export async function start({ args = [] } = {}) {
 
   /** Skriv `text` på rad `row` og trykk `key`. Venter ikke på svaret. */
   async function casEnter(row, text, key = "Enter") {
-    await idle();
-    await casField(row).fill(text);
+    await casSet(`[data-cas-row="${row}"]`, text);
     // Forslagslisten kommer etter en kort pause, og tar da Enter; ventes den inn, er det avgjort.
     await idle();
-    await casField(row).press(key);
+    await page.keyboard.press(key);
   }
 
   /**
@@ -843,6 +918,10 @@ export async function start({ args = [] } = {}) {
     field,
     inputError,
     casRows,
+    casSet: (row, text) => casSet(`[data-cas-row="${row}"]`, text),
+    casValue: (row) => casValue(`[data-cas-row="${row}"]`),
+    casCaret: (row) => casCaret(`[data-cas-row="${row}"]`),
+    casFocus: (row) => casFocus(`[data-cas-row="${row}"]`),
     rowDefining,
     casField,
     casLine,

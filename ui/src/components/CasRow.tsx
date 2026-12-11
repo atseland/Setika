@@ -12,6 +12,7 @@ import InputError from "./InputError";
 import ResultLines from "./ResultLines";
 import Note from "./Note";
 import NextSteps from "./CasNextSteps";
+import MathField from "./MathField";
 import { CasRowBelow, CasRowSide } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
 import { patternOf } from "../a11y";
@@ -27,7 +28,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const { ctx, slot, index } = props;
   const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } =
     ctx;
-  const { reading, setReading, flip, interpret, check, remove, focusRow } = ctx;
+  const { reading, setReading, flip, interpret, check, remove, focusRow, setUnreadable } = ctx;
   const row = index + 1;
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = () => rowObject(slot());
@@ -37,6 +38,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     const letter = subtask();
     return letter ? t("cas.subtask", { letter }) : undefined;
   };
+  // Raden er et mattefelt mens den er valgt, endret eller har en feil; ellers vises inndataen som
+  // matte (brukerens valg g), og fokus på den gjør den til et felt.
+  const editing = () => current() === row || changed(row) || failure() !== undefined;
+  const latex = () => slot().inputDisplay ?? (slot().inputLatex || undefined);
   const isMarked = () => {
     const found = object();
     return found !== undefined && marked().has(found.id);
@@ -123,28 +128,42 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           <Show when={slot().figure && !changed(row)}>
             <span class="cas-dot" aria-hidden="true" />
           </Show>
-          <input
-            data-complete="cas"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded="false"
-            aria-controls="completions"
-            data-math
-            data-cas-row={row}
-            type="text"
-            class="inn cas-input"
-            value={text(row)}
-            onInput={(e) => setDraft(row, e.currentTarget.value)}
-            onFocus={() => setActive(row)}
-            onKeyDown={(event) => keys(event, row)}
-            aria-label={t("cas.input", { row })}
-            aria-description={subtaskLabel()}
-            aria-invalid={ariaBool(failure() !== undefined)}
-            aria-describedby={failure() ? `cas-error-${row}` : undefined}
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
+          <Show
+            when={editing()}
+            fallback={
+              // Som feltet: samme navn og rad, så piltastene og skjermleseren finner raden.
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- blir et felt ved fokus
+              <div
+                class="inn cas-input cas-input-vist"
+                tabindex="0"
+                data-cas-row={row}
+                data-text={slot().input}
+                aria-label={t("cas.input", { row })}
+                aria-description={subtaskLabel()}
+                onFocus={() => setActive(row)}
+              >
+                <Show when={!subtask() && latex()} fallback={slot().input}>
+                  {(shown) => <Formula latex={shown()} text={slot().input} />}
+                </Show>
+              </div>
+            }
+          >
+            <MathField
+              row={row}
+              class="inn cas-input"
+              name={t("cas.input", { row })}
+              description={subtaskLabel()}
+              describedBy={failure() ? `cas-error-${row}` : undefined}
+              invalid={failure() !== undefined}
+              value={text(row)}
+              known={{ text: slot().input, latex: slot().inputLatex || null }}
+              onInput={(value) => setDraft(row, value)}
+              onUnreadable={(error) => setUnreadable(row, error)}
+              onFocus={() => setActive(row)}
+              onKeyDown={(event) => keys(event, row)}
+              autofocus={current() === row}
+            />
+          </Show>
         </form>
         <Show when={failure()}>
           {(e) => (
@@ -183,14 +202,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         <Show when={!changed(row) && !subtask()}>
           <Show when={!slot().figure || slot().result.length > 0}>
             <div class="svar">
-              {/* Et likningssett vises med klamme, én likning per linje. */}
-              <Show when={slot().inputDisplay}>
-                {(latex) => (
-                  <div class="cas-input-set">
-                    <Formula latex={latex()} text={slot().input} />
-                  </div>
-                )}
-              </Show>
               <Show when={slot().result.length > 0}>
                 <Clip>
                   <output class="mat">

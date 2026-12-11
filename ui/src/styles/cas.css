@@ -30,6 +30,11 @@
   font-family: var(--font-mono);
 }
 
+/* Lagret inndata vises som matte (B15 g) og blir mattefelt ved fokus. */
+.cas-row .cas-input-vist {
+  font-family: var(--font-matte);
+}
+
 .cas-row .inn:focus {
   border-color: var(--fokus);
   background: var(--flate);
@@ -314,12 +319,6 @@
     color: inherit;
     border-left-color: currentColor;
   }
-}
-
-/* Inndata for et likningssett: klamme med én likning per linje. */
-.cas-input-set {
-  overflow-x: auto;
-  padding: 0.25rem 0.5rem;
 }
 
 /* Radfunksjonene (spor 1R). En rad som eier et objekt, har Egenskaper ved siden av Slett; feltet

@@ -63,7 +63,8 @@ const WITHOUT_TEXT = [
 const writes = (target: EventTarget | null) =>
   target instanceof HTMLTextAreaElement ||
   (target instanceof HTMLInputElement && !WITHOUT_TEXT.includes(target.type)) ||
-  (target instanceof HTMLElement && target.isContentEditable);
+  (target instanceof HTMLElement &&
+    (target.isContentEditable || target.localName === "math-field"));
 
 export default function App() {
   createEffect(language, (lang) => {

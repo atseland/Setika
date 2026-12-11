@@ -5,6 +5,7 @@ import {
   createEffect,
   createRoot,
   createSignal,
+  flush,
   onCleanup,
   untrack,
   type Accessor,
@@ -14,7 +15,9 @@ import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind }
 import { itemAt } from "../arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { setApp } from "../layout";
-import { onSurface } from "../transport";
+import { EngineFailure, onSurface } from "../transport";
+import { conversionsDone, converts } from "./MathField";
+import { isMathField, withPlaceholders } from "../cas/field";
 import { errorText, t, type Key } from "../i18n";
 import { insert } from "../keyboard";
 import { casRows, change, documentState, fail, taskList } from "../state";
@@ -180,6 +183,8 @@ export interface CasCtx {
 
   focusRow: (row: number) => void;
   setDraft: (row: number, value: string | undefined) => void;
+  /** Mattefeltet i raden har LaTeX motoren ikke kan lese (`error`), eller kan det igjen. */
+  setUnreadable: (row: number, error: unknown) => void;
   run: (row: number, mode: CasMode, advance: boolean) => void;
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
@@ -210,6 +215,8 @@ export function createCasController(): CasCtx {
   // `ownedWrite`: fokus som settes tilbake når en dialog lukkes (i dens opprydding), velger raden.
   const [active, setActive] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   const [error, setError] = createSignal<RowFailure>();
+  /** Rader der feltets LaTeX ikke kunne leses som tekst; vises først når raden sendes. */
+  const unreadable = new Map<number, unknown>();
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<MenuAt>();
   const [reading, setReading] = createSignal<MenuAt>();
@@ -290,9 +297,30 @@ export function createCasController(): CasCtx {
     return own && COMMANDS.includes(own) ? own : "exact";
   };
 
-  /** `typed`: teksten når den nettopp er satt som utkast (Solid 2 viser utkastet først etter oppdateringen). */
-  function run(row: number, mode: CasMode, advance: boolean, typed = text(row)) {
-    let source = typed;
+  function setUnreadable(row: number, reason: unknown) {
+    if (reason === undefined) unreadable.delete(row);
+    else unreadable.set(row, reason);
+  }
+
+  /**
+   * `typed`: teksten når den nettopp er satt som utkast (Solid 2 viser utkastet først etter
+   * oppdateringen). Uten den sendes utkastet, når mattefeltet har gjort sin LaTeX om til tekst.
+   */
+  function run(row: number, mode: CasMode, advance: boolean, typed?: string) {
+    if (typed === undefined && converts()) {
+      void conversionsDone().then(() => {
+        flush();
+        run(row, mode, advance);
+      });
+      return;
+    }
+    const broken = typed === undefined ? unreadable.get(row) : undefined;
+    if (broken !== undefined) {
+      if (!(broken instanceof EngineFailure)) return fail(broken);
+      setError({ status: "error", start: 0, end: 0, ...broken.error, source: text(row), row });
+      return;
+    }
+    let source = typed ?? text(row);
     // En knapp på den tomme raden virker på svaret over.
     if (source.trim() === "" && !advance && row > 1 && row === count() + 1) source = `$${row - 1}`;
     if (source.trim() === "") return focusRow(row);
@@ -623,21 +651,15 @@ export function createCasController(): CasCtx {
 
   function fillComposer(value: string) {
     const row = count() + 1;
-    const field = () =>
-      list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${row}"]`);
     if (text(row).trim() === "") {
       setDraft(row, value);
       focusRow(row);
-      field()?.setSelectionRange(value.length, value.length);
       return;
     }
     // Et halvferdig utkast går ikke tapt: malen settes inn ved markøren (U6).
     focusRow(row);
-    const input = field();
-    if (!input) return;
-    const start = input.selectionStart ?? input.value.length;
-    input.setRangeText(value, start, input.selectionEnd ?? start, "end");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const field = list?.parentElement?.querySelector(`[data-cas-row="${row}"]`);
+    if (isMathField(field)) field.insert(withPlaceholders(value, []), { format: "latex" });
   }
 
   const composer = () => count() + 1;
@@ -668,6 +690,7 @@ export function createCasController(): CasCtx {
     modeLabel,
     focusRow,
     setDraft,
+    setUnreadable,
     run,
     next,
     append,

@@ -1,23 +1,16 @@
-// Hvilket felt skjermtastaturet skriver i, og om det vises.
+// Hvilket felt skjermtastaturet skriver i, og om det vises. Målet er et vanlig `<input>` merket
+// `data-math`, eller CAS-feltets `<math-field>`; der settes tastene inn som LaTeX ved markøren.
 import { createSignal } from "solid-js";
 import { keyboardChoice, setKeyboardChoice } from "./choices";
-import type { MathfieldElement } from "mathlive";
-import { insertKey } from "./cas/mathlive";
+import { isMathField, withPlaceholders, type CasMathField } from "./cas/field";
 
 export const [keyboardOpen, setKeyboardOpen] = createSignal(false);
-let target: HTMLInputElement | undefined;
-let spikeTarget: MathfieldElement | undefined;
-
-/** SPIKE: kjør `edit` på math-feltet hvis det er målet; sant når det ble gjort. */
-function onSpike(edit: (field: MathfieldElement) => void) {
-  if (target || !spikeTarget?.isConnected) return false;
-  spikeTarget.focus();
-  edit(spikeTarget);
-  return true;
-}
+let target: HTMLInputElement | CasMathField | undefined;
 
 const mathInput = (node: EventTarget | null) =>
-  node instanceof HTMLInputElement && node.hasAttribute("data-math") ? node : undefined;
+  (node instanceof HTMLInputElement && node.hasAttribute("data-math")) || isMathField(node)
+    ? node
+    : undefined;
 
 export function watchFocus() {
   // Nettleseren kan ikke si om det finnes et fysisk tastatur. Uten et eget valg åpnes
@@ -28,14 +21,6 @@ export function watchFocus() {
   // Tastaturet lukkes ikke når fokus flytter seg: da ville innholdet hoppe under pekeren midt i
   // et klikk, og klikket gå tapt.
   const focused = (event: FocusEvent) => {
-    // SPIKE: et <math-field> blir mål for tastaturet (se cas/mathlive.ts).
-    if (event.target instanceof HTMLElement && event.target.localName === "math-field") {
-      spikeTarget = event.target as MathfieldElement;
-      target = undefined;
-      if (keyboardChoice() === "open" || (keyboardChoice() === "auto" && touched))
-        setKeyboardOpen(true);
-      return;
-    }
     const input = mathInput(event.target);
     if (!input) return;
     target = input;
@@ -76,52 +61,107 @@ export function toggleKeyboard() {
   if (target?.isConnected) target.focus();
 }
 
-function withTarget(edit: (input: HTMLInputElement, start: number, end: number) => void) {
-  const input = target;
-  if (!input?.isConnected) return;
+/** Kjør `edit` på feltet med fokus i det; tastaturbrukere blir stående på tasten de trykket. */
+function withField(
+  onInput: (input: HTMLInputElement, start: number, end: number) => void,
+  onMath: (field: CasMathField) => void,
+) {
+  const field = target;
+  if (!field?.isConnected) return;
   const focusWasOnKeys = document.activeElement;
-  input.focus();
-  edit(input, input.selectionStart ?? input.value.length, input.selectionEnd ?? input.value.length);
-  // Tastaturbrukere blir stående på tasten de trykket.
+  field.focus();
+  if (isMathField(field)) onMath(field);
+  else {
+    const end = field.value.length;
+    onInput(field, field.selectionStart ?? end, field.selectionEnd ?? end);
+  }
   if (focusWasOnKeys instanceof HTMLElement && focusWasOnKeys.closest("[data-keyboard]")) {
     focusWasOnKeys.focus();
   }
 }
 
-const changed = (input: HTMLInputElement) =>
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+const changed = (input: HTMLElement) => input.dispatchEvent(new Event("input", { bubbles: true }));
+
+/**
+ * Tastene som er noe annet i mattefeltet enn teksten de skriver: brøk, potens og rot får en
+ * boks å skrive i (`#?`), og `/` tar det som står foran som teller (`#@`).
+ */
+const LATEX: Record<string, string> = {
+  "^2": "^2",
+  "^": "^{#?}",
+  "/": "\\frac{#@}{#?}",
+  "sqrt()": "\\sqrt{#?}",
+  "||": "\\left|#?\\right|",
+  "*": "\\cdot",
+  π: "\\pi",
+  ":=": "\\coloneqq",
+  "°": "\\degree",
+  _: "_{#?}",
+  "%": "\\%",
+};
+
+/**
+ * Tasten som LaTeX: kjente tegn fra tabellen, ellers teksten selv. Står markøren inne i teksten
+ * (`back`, en funksjon som `log(, )`), blir hvert tomt argument en plassholder.
+ */
+function asLatex(text: string, back: number) {
+  const known = LATEX[text];
+  if (known) return known;
+  if (back === 0) return withPlaceholders(text, []);
+  const caret = text.length - back;
+  const holes: [number, number][] = [[caret, caret]];
+  for (let at = text.indexOf(", ", caret); at >= 0; at = text.indexOf(", ", at + 1)) {
+    holes.push([at + 2, at + 2]);
+  }
+  return withPlaceholders(text, holes);
+}
 
 /** Sett inn tekst ved markøren; `back` flytter markøren tilbake, f.eks. inn i en parentes. */
 export function insert(text: string, back = 0) {
-  if (onSpike((field) => insertKey(field, text))) return;
-  withTarget((input, start, end) => {
-    input.setRangeText(text, start, end, "end");
-    const caret = start + text.length - back;
-    input.setSelectionRange(caret, caret);
-    changed(input);
-  });
+  withField(
+    (input, start, end) => {
+      input.setRangeText(text, start, end, "end");
+      const caret = start + text.length - back;
+      input.setSelectionRange(caret, caret);
+      changed(input);
+    },
+    (field) => {
+      // Mellomrom skrives ikke i feltet; det går ut av brøken eller potensen (F5, valg e).
+      if (text === " ") return void field.executeCommand("moveAfterParent");
+      field.insert(asLatex(text, back), { format: "latex", selectionMode: "placeholder" });
+      changed(field);
+    },
+  );
 }
 
 export function backspace() {
-  if (onSpike((field) => field.executeCommand("deleteBackward"))) return;
-  withTarget((input, start, end) => {
-    if (start === end && start === 0) return;
-    // Hele tegnet, også når det består av to UTF-16-enheter.
-    const width = /[\udc00-\udfff]$/.test(input.value.slice(0, start)) ? 2 : 1;
-    input.setRangeText("", start === end ? start - width : start, end, "end");
-    changed(input);
-  });
+  withField(
+    (input, start, end) => {
+      if (start === end && start === 0) return;
+      // Hele tegnet, også når det består av to UTF-16-enheter.
+      const width = /[\udc00-\udfff]$/.test(input.value.slice(0, start)) ? 2 : 1;
+      input.setRangeText("", start === end ? start - width : start, end, "end");
+      changed(input);
+    },
+    (field) => {
+      field.executeCommand("deleteBackward");
+      changed(field);
+    },
+  );
 }
 
 export function moveCaret(step: number) {
-  const command = step < 0 ? "moveToPreviousChar" : "moveToNextChar";
-  if (onSpike((field) => field.executeCommand(command))) return;
-  withTarget((input, start) => {
-    const caret = Math.max(0, Math.min(input.value.length, start + step));
-    input.setSelectionRange(caret, caret);
-  });
+  withField(
+    (input, start) => {
+      const caret = Math.max(0, Math.min(input.value.length, start + step));
+      input.setSelectionRange(caret, caret);
+    },
+    (field) => void field.executeCommand(step < 0 ? "moveToPreviousChar" : "moveToNextChar"),
+  );
 }
 
 export function submit() {
-  if (target?.isConnected) target.form?.requestSubmit();
+  if (!target?.isConnected) return;
+  const form = isMathField(target) ? target.closest("form") : target.form;
+  form?.requestSubmit();
 }

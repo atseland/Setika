@@ -1,17 +1,40 @@
-// SPIKE (MathLive i CAS-komponisten). Midlertidig: slås på med `?mathlive` i adressen og er av
-// ellers, så alle andre tester går mot dagens <input>. Korpuset: mathlive-corpus.json (bygges av
-// e2e/mathlive-spike.test.mjs); sjekken i den ekte appen: e2e-app/mathlive-spike.test.mjs.
+// MathLive (`<math-field>`) i CAS: lasting, fonter og innstillingene som gjør feltet til vårt.
+// Feltet selv er `components/MathField.tsx`; veien mellom feltets LaTeX og motorens tekst er
+// `latexBridge.ts`. Korpuset `mathlive-corpus.json` viser hva tastingen gir (spiken M0, B15).
 import type { MathfieldElement } from "mathlive";
-
-/** Er spiken slått på? Leses én gang; ikke fra localStorage (smoke-testen krever tomt lager). */
-export const MATHLIVE_SPIKE: boolean = new URLSearchParams(location.search).has("mathlive");
+import { track } from "../transport";
+import textRegular from "@fontsource/stix-two-text/files/stix-two-text-latin-400-normal.woff2?url";
+import textItalic from "@fontsource/stix-two-text/files/stix-two-text-latin-400-italic.woff2?url";
+import textBold from "@fontsource/stix-two-text/files/stix-two-text-latin-700-normal.woff2?url";
+import greekRegular from "@fontsource/stix-two-text/files/stix-two-text-greek-400-normal.woff2?url";
+import greekItalic from "@fontsource/stix-two-text/files/stix-two-text-greek-400-italic.woff2?url";
 
 /**
- * Innstillingene spiken bruker: snarveier og «smarte» parenteser av. `smartSuperscript` står på: et
- * siffer i en tom eksponent hopper ut (`x^2+1`); uten det havner alt etter `^` i eksponenten til
- * mellomrom eller pil. Mellomrom er MathLives eget: det skrives ikke, men flytter markøren ut av
- * brøk og eksponent. (Prøvd: mellomrom som `\;` bevarer `a x`, men da havner alt etter `/` i
- * nevneren; se `latexSpaceKept` i korpuset.)
+ * MathLives bindinger som tar taster vi bruker selv (F1, F2). Escape og `\\` (også `'` på norsk
+ * tastatur, som MathLive leser som Backslash-tasten) åpner LaTeX-modus; Cmd/Ctrl/Alt+Enter og
+ * Alt+Tab lager tabellrader; Ctrl+D sletter fram (macOS); Alt+D/P/V/O setter inn ∂, π, √, ∅.
+ * `MathField` tar i tillegg tastene i capture-fasen, så de aldri når MathLive.
+ */
+const TAKEN_COMMANDS = new Set([
+  "switchMode",
+  "addRowAfter",
+  "addRowBefore",
+  "addColumnAfter",
+  "addColumnBefore",
+]);
+const TAKEN_KEYS = /^(?:ctrl\+d|(?:shift\+)?alt\+[dpvo]|alt\+shift\+v|alt\+\[backslash\])$/i;
+
+function ours(binding: { key: string; command: unknown }) {
+  const command = Array.isArray(binding.command) ? binding.command[0] : binding.command;
+  return TAKEN_COMMANDS.has(String(command)) || TAKEN_KEYS.test(binding.key.replace(/\s/g, ""));
+}
+
+/**
+ * Innstillingene CAS bruker (brukerens valg e og F3/F4):
+ * - ingen snarveier (`inlineShortcuts`) og ingen «smarte» parenteser: de ødela kommandonavn;
+ * - `smartSuperscript`: et siffer i en tom eksponent hopper ut (`x^2+1`). Brøk og eksponent
+ *   avsluttes ellers ikke av seg selv; høyrepil og mellomrom går ut (MathLives egen oppførsel);
+ * - ingen meny, intet MathLive-tastatur (vi har `MathKeyboard`), ingen miljøknapp.
  */
 export function harden(field: MathfieldElement) {
   field.inlineShortcuts = {};
@@ -22,58 +45,57 @@ export function harden(field: MathfieldElement) {
   field.mathVirtualKeyboardPolicy = "manual";
   field.menuItems = [];
   field.environmentPopoverPolicy = "off";
+  field.placeholderSymbol = "\\placeholder{}";
+  field.keybindings = field.keybindings.filter((binding) => !ours(binding));
+}
+
+/**
+ * STIX i feltet (brukerens valg f). MathLive setter matte i KaTeX-familiene; bokstaver, sifre og
+ * gresk i `KaTeX_Main` og `KaTeX_Math` hentes her fra STIX Two Text (samme filer som svarene).
+ * Reglene står etter MathLives egne, så de vinner for tegnene i `unicode-range`; alt annet
+ * (store parenteser, rottegn, AMS-tegn) blir KaTeX.
+ */
+function stixFaces() {
+  const LATIN = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2212";
+  const GREEK = "U+0370-03FF";
+  const face = (family: string, style: string, weight: number, url: string, range: string) =>
+    `@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(${url}) format("woff2");unicode-range:${range}}`;
+  return [
+    face("KaTeX_Main", "normal", 400, textRegular, LATIN),
+    face("KaTeX_Main", "italic", 400, textItalic, LATIN),
+    face("KaTeX_Main", "normal", 700, textBold, LATIN),
+    face("KaTeX_Main", "normal", 400, greekRegular, GREEK),
+    face("KaTeX_Main", "italic", 400, greekItalic, GREEK),
+    face("KaTeX_Math", "italic", 400, textItalic, LATIN),
+    face("KaTeX_Math", "italic", 400, greekItalic, GREEK),
+    face("KaTeX_Math", "normal", 400, greekRegular, GREEK),
+  ].join("");
 }
 
 let loaded: Promise<typeof import("mathlive")> | undefined;
 
-/** Laster MathLive (egen chunk) og slår av fonter og lyder MathLive selv ville hentet. */
+/**
+ * Laster MathLive (egen chunk, 223 kB gzip) og slår av det MathLive selv ville hentet (fonter,
+ * lyder, compute engine). Teller som arbeid for `__skolecasIdle`, så testene venter på lastingen.
+ */
 export function loadMathlive() {
-  loaded ??= Promise.all([import("mathlive"), import("mathlive/fonts.css")]).then(([mathlive]) => {
-    // Fontene kommer fra `mathlive/fonts.css` over, som Vite bunter. `null`: MathLive henter
-    // ingen fonter selv (tom streng ville vært CDN-en).
-    mathlive.MathfieldElement.fontsDirectory = null;
-    mathlive.MathfieldElement.soundsDirectory = null;
-    mathlive.MathfieldElement.keypressSound = null;
-    mathlive.MathfieldElement.plonkSound = null;
-    mathlive.MathfieldElement.computeEngine = null;
-    // Knappene for MathLives meny og tastatur inne i feltet (`menuItems = []` skjuler dem ikke).
-    const style = document.createElement("style");
-    style.textContent =
-      "math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}";
-    document.head.append(style);
-    return mathlive;
-  });
+  if (loaded) return loaded;
+  const done = track();
+  loaded = Promise.all([import("mathlive"), import("mathlive/fonts.css")])
+    .then(([mathlive]) => {
+      // Fontene kommer fra `mathlive/fonts.css` over, som Vite bunter. `null`: MathLive henter
+      // ingen fonter selv (tom streng ville vært CDN-en).
+      mathlive.MathfieldElement.fontsDirectory = null;
+      mathlive.MathfieldElement.soundsDirectory = null;
+      mathlive.MathfieldElement.keypressSound = null;
+      mathlive.MathfieldElement.plonkSound = null;
+      mathlive.MathfieldElement.computeEngine = null;
+      const style = document.createElement("style");
+      style.dataset.mathlive = "";
+      style.textContent = stixFaces();
+      document.head.append(style);
+      return mathlive;
+    })
+    .finally(done);
   return loaded;
-}
-
-/**
- * Midlertidig bro til motoren: MathLives egen ascii-math-eksport. Kastes når Rust leser LaTeX.
- * Korpuset bygger ikke på denne.
- */
-export const bridgeText = (field: MathfieldElement) => field.getValue("ascii-math");
-
-/**
- * Skjermtastaturets tekst (dagens syntaks) til noe feltet forstår. Spiken dekker bare noen taster;
- * `KeyDef.text` må få en LaTeX- eller kommandoform før dette bygges.
- */
-const KEYS: Record<string, string> = {
-  "sqrt()": "\\sqrt{#0}",
-  "^2": "^2",
-  "^": "^{#0}",
-  "||": "\\left|#0\\right|",
-  "/": "\\frac{#@}{#0}",
-  "*": "\\cdot",
-  π: "\\pi",
-};
-
-// Korpustesten (e2e/mathlive-spike.test.mjs) lager egne felt med og uten innstillingene over.
-// Testen i den ekte appen leser også hva CSP-en har stoppet (et stoppet forsøk teller som nett).
-if (MATHLIVE_SPIKE) {
-  const blocked: string[] = [];
-  document.addEventListener("securitypolicyviolation", (e) => blocked.push(e.blockedURI));
-  Object.assign(window, { __mathliveSpike: { harden, load: loadMathlive, blocked } });
-}
-
-export function insertKey(field: MathfieldElement, text: string) {
-  field.insert(KEYS[text] ?? text, { format: "latex", selectionMode: "placeholder" });
 }
