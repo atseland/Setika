@@ -1,3 +1,4 @@
+import { glideFyll } from "../glidestil";
 import { createSignal, For, Show } from "solid-js";
 import { api, type ObjectDto, type ObjectPatch } from "../api";
 import { errorText, t, type Key } from "../i18n";
@@ -75,6 +76,7 @@ export default function SliderControl(props: {
           max={slider().max}
           step={slider().step}
           value={slider().value}
+          style={glideFyll(slider().min, slider().max, slider().value)}
           onInput={(e) => move(e.currentTarget.valueAsNumber)}
           // Slippes glideren eller tasten, er bevegelsen over og neste får eget angresteg.
           onChange={() => {
