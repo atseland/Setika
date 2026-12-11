@@ -35,6 +35,11 @@ export function loadMathlive() {
     mathlive.MathfieldElement.keypressSound = null;
     mathlive.MathfieldElement.plonkSound = null;
     mathlive.MathfieldElement.computeEngine = null;
+    // Knappene for MathLives meny og tastatur inne i feltet (`menuItems = []` skjuler dem ikke).
+    const style = document.createElement("style");
+    style.textContent =
+      "math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}";
+    document.head.append(style);
     return mathlive;
   });
   return loaded;

@@ -34,18 +34,26 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     await until("2+3 i feltet", () =>
       b.execute(() => document.getElementById("cas-ny")?.dataset.latex === "2+3"),
     );
+    // Hvilke keydown når dokumentet, og med hvilken `key`.
+    await b.execute(() => {
+      window.__keys = [];
+      document.addEventListener("keydown", (e) => window.__keys.push(e.key), true);
+    });
     await b.keys("Enter");
-    await until("svaret 5", () =>
+    const answered = await until("svaret 5", () =>
       b.execute(
         () => document.querySelector(".cas-row output")?.textContent.replace(/\s/g, "") === "5",
       ),
-    );
+    ).catch(() => false);
     const state = await b.execute(() => ({
+      keys: window.__keys,
+      rows: document.querySelectorAll(".cas-row").length,
       active: document.activeElement?.id,
       value: document.getElementById("cas-ny")?.value,
       name: document.getElementById("cas-ny")?.getAttribute("aria-label"),
     }));
     console.log(`APP-ENTER ${JSON.stringify(state)}`);
+    assert.ok(answered, "Enter ga ikke svaret 5");
     assert.equal(state.active, "cas-ny");
     assert.equal(state.value, "");
   });
@@ -75,6 +83,8 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     console.log(`APP-UI ${JSON.stringify(ui)}`);
     assert.equal(ui.keyboardVisible, false);
     assert.equal(ui.menuItems, 0);
+    assert.equal(ui.menuToggle, "none");
+    assert.equal(ui.keyboardToggle, "none");
   });
 
   it("ingen forespørsler ut av appen, ingen CSP-stopp, KaTeX-fontene lastet", async () => {
