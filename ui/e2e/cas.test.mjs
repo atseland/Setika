@@ -55,6 +55,20 @@ describe("CAS og kalkulator i nettleseren", () => {
     await field(3).press("ArrowUp");
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 2", "rad 2");
     await field(2).press("ArrowDown");
+    console.log(
+      "DIAG",
+      await t.page.evaluate(() => {
+        const el = document.querySelector('math-field[data-cas-row="2"]');
+        const a = document.activeElement;
+        return JSON.stringify({
+          active: a?.outerHTML.slice(0, 200),
+          value: el?.value,
+          pos: el?.position,
+          last: el?.lastOffset,
+          d: el && [el.getElementInfo(el.position)?.depth, el.getElementInfo(0)?.depth],
+        });
+      }),
+    );
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 3", "rad 3");
     await enter(3, "1/4", "Control+Enter");
     await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25"], "desimaltallet");
