@@ -147,9 +147,10 @@ export default function MathField(props: {
         // eksponent blir markøren stående. Offset 0 er alltid på øverste nivå.
         const depth = (offset: number) => element.getElementInfo(offset)?.depth ?? 0;
         if (depth(element.position) > depth(0)) return;
-        props.onKeyDown?.(
-          new KeyboardEvent("keydown", { key: direction === "upward" ? "ArrowUp" : "ArrowDown" }),
-        );
+        // Etter at MathLive er ferdig med tasten: ellers tar feltet fokuset tilbake, og når raden
+        // så slutter å være et felt, havner fokus på `body`.
+        const key = direction === "upward" ? "ArrowUp" : "ArrowDown";
+        setTimeout(() => props.onKeyDown?.(new KeyboardEvent("keydown", { key })));
       });
       element.addEventListener("focus", () => props.onFocus?.());
       element.addEventListener("blur", (event) => props.onBlur?.(event));
