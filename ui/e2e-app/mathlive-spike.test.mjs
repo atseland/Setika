@@ -110,5 +110,40 @@ describe("SPIKE: MathLive i den ekte appen", () => {
       net.fonts.some((f) => f.endsWith("loaded")),
       "ingen KaTeX-font lastet",
     );
+    // Kontroll: lytteren fanger et forsøk CSP-en stopper (ellers beviser en tom liste ingenting).
+    const control = await b.execute(
+      () =>
+        new Promise((done) => {
+          const img = new Image();
+          img.onerror = () => setTimeout(() => done(window.__mathliveSpike.blocked), 200);
+          img.src = "https://example.invalid/kontroll.png";
+        }),
+    );
+    console.log(`APP-CSP-KONTROLL ${JSON.stringify(control)}`);
+    assert.ok(
+      control.some((u) => u.includes("example.invalid")),
+      "CSP-lytteren fanget ikke kontrollen",
+    );
+  });
+
+  it("MathKeyboard skriver i math-feltet (x, a², √) og ⏎", async () => {
+    await (await b.$("math-field#cas-ny")).click();
+    await b.execute(() => (document.getElementById("cas-ny").value = ""));
+    await (await b.$('button[aria-label="Matematisk tastatur"]')).click();
+    const key = (name) => b.$(`section.keyboard button=${name}`);
+    await (await b.$("section.keyboard")).waitForDisplayed();
+    const press = async (title) => (await b.$(`section.keyboard button[title="${title}"]`)).click();
+    await (await key("x")).click();
+    await press("I andre");
+    await press("Kvadratrot");
+    await b.keys("8");
+    const typed = await b.execute(() => ({
+      latex: document.getElementById("cas-ny").value,
+      active: document.activeElement?.id,
+    }));
+    await press("Utfør");
+    const rows = await b.execute(() => document.querySelectorAll(".cas-row").length);
+    console.log(`APP-TASTATUR ${JSON.stringify({ ...typed, radEtterEnterTast: rows })}`);
+    assert.match(typed.latex, /^x\^2\\sqrt\{?8\}?$/);
   });
 });

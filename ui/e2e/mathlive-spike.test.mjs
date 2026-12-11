@@ -20,6 +20,11 @@ const CORPUS = [
   { text: "x^(n+1)" },
   { text: "x^n+1" },
   { text: "0,5 + 1,25" },
+  { text: "Ærlig := 3" },
+  { text: "år + måned" },
+  { text: "Sum(k, k, 1, 10)" },
+  { text: "asin(x)" },
+  { text: "kosinus := 1" },
   { text: "x^2 + 1", nav: ["x", "^", "2", "ArrowRight", "+", "1"] },
   { text: "x^2 - 4", nav: ["x", "^", "2", "ArrowRight", "-", "4"] },
   { text: "2x + 1 = 7" },
@@ -215,6 +220,72 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     report.fokusEtterTastatur = await page.evaluate(() => document.activeElement?.id);
     console.log(`TASTER ${JSON.stringify(report)}`);
     assert.match(report.tastatur, /^x\^2\\sqrt\{?8\}?$/);
+  });
+
+  it("norsk tastaturoppsett (CDP), MathLives tastebindinger, fill() og skjermbilde", async () => {
+    const page = t.page;
+    const report = {};
+    // Bindingene MathLive har for taster vi selv bruker, eller som bytter til LaTeX-modus.
+    report.bindinger = await page.evaluate(() =>
+      document
+        .getElementById("cas-ny")
+        .keybindings.filter((k) => /enter|escape|alt|cmd|ctrl|backslash|\\|up|down|f2/i.test(k.key))
+        .map((k) => `${k.key}${k.ifMode ? `[${k.ifMode}]` : ""} → ${JSON.stringify(k.command)}`),
+    );
+    // Norsk Mac-oppsett: tegnet (`key`) og den fysiske tasten (`code`) sendes som ekte tastetrykk.
+    const NB = [
+      ["'", "Backslash"],
+      ["*", "Backslash", 8],
+      ["+", "Minus"],
+      ["-", "Slash"],
+      ["<", "Backquote"],
+      [">", "Backquote", 8],
+      ["|", "Digit7", 1],
+      ["/", "Digit7", 8],
+      ["(", "Digit8", 8],
+      [")", "Digit9", 8],
+      ["=", "Digit0", 8],
+      ["æ", "Quote"],
+      ["ø", "Semicolon"],
+      ["å", "BracketLeft"],
+    ];
+    const cdp = await page.context().newCDPSession(page);
+    const field = page.locator("math-field#cas-ny");
+    report.norsk = {};
+    for (const [key, code, modifiers = 0] of NB) {
+      await field.click();
+      await page.evaluate(() => (document.getElementById("cas-ny").value = "a"));
+      await page.evaluate(() =>
+        document.getElementById("cas-ny").executeCommand("moveToMathfieldEnd"),
+      );
+      await cdp.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key,
+        code,
+        text: key,
+        modifiers,
+      });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers });
+      await page.keyboard.type("b", { delay: 15 });
+      await page.waitForTimeout(60);
+      report.norsk[`${key} (${code})`] = await page.evaluate(
+        () => document.getElementById("cas-ny").value,
+      );
+      await page.keyboard.press("Escape");
+    }
+    // Playwrights fill() mot math-feltet (dagens e2e-hjelper `casEnter` bruker fill).
+    await page.evaluate(() => (document.getElementById("cas-ny").value = ""));
+    report.fill = await field
+      .fill("2+3", { timeout: 3000 })
+      .then(() => page.evaluate(() => document.getElementById("cas-ny").value))
+      .catch((error) => `feil: ${String(error.message).split("\n")[0]}`);
+    // Skjermbilde: en brøk i komponisten under raden med svaret.
+    await page.evaluate(
+      () => (document.getElementById("cas-ny").value = "\\frac{1}{3}+\\frac{1}{4}"),
+    );
+    const shot = process.env.MATHLIVE_SHOT;
+    if (shot) await page.locator(".cas, main").first().screenshot({ path: shot });
+    console.log(`NORSK ${JSON.stringify(report)}`);
   });
 
   it("ingen forespørsler ut av appen; fonter fra appen", async () => {
