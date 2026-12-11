@@ -506,7 +506,13 @@ export async function start({ args = [] } = {}) {
     await page.waitForFunction(
       (s) => {
         const el = document.querySelector(s);
-        return el?.localName === "math-field" && "setText" in el && document.activeElement === el;
+        // `hasFocus` først når MathLive har gitt tastemottakeren fokus (forsinket ca. 60 ms).
+        return (
+          el?.localName === "math-field" &&
+          "setText" in el &&
+          document.activeElement === el &&
+          el.hasFocus()
+        );
       },
       selector,
       { timeout: TIMEOUT },

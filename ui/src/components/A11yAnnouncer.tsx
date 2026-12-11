@@ -12,7 +12,7 @@ export default function A11yAnnouncer() {
 
 /** Feltene brukeren oftest vil til, i den rekkefølgen de foretrekkes. */
 const TARGETS = [
-  ".panel-cas .inntasting input",
+  ".panel-cas .inntasting math-field",
   ".panel-calculator input[type=text]",
   ".sheet-formula",
   ".panel-probability select, .panel-probability input",

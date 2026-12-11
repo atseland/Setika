@@ -194,7 +194,10 @@ function keyboardTests() {
               (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) ||
               n.matches(".sheet-editor, .splitter") ||
               (n.matches(".inntasting input") &&
-                parseFloat(getComputedStyle(n.parentElement).outlineWidth) >= 2)
+                parseFloat(getComputedStyle(n.parentElement).outlineWidth) >= 2) ||
+              // Mattefeltet i komponisten: ringen sitter på hele inntastingen.
+              (n.matches(".inntasting math-field") &&
+                parseFloat(getComputedStyle(n.closest(".inntasting")).outlineWidth) >= 2)
             );
           };
           const box = e.getBoundingClientRect();

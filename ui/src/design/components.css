@@ -282,8 +282,10 @@
 /* Mattefeltet (MathLive, B15): matte i STIX som svarene, ingen egen fokusring (bare vår), ingen
    knapper inne i feltet. Fargene til markør, merking og boksen markøren står i følger temaet. */
 .mattefelt { flex: 1 1 auto; min-width: 0; }
-.mattefelt math-field { display: block; width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--blekk); font-size: 20px; --caret-color: var(--blekk); --selection-background-color: color-mix(in srgb, var(--fokus) 35%, transparent); --selection-color: var(--blekk); --contains-highlight-background-color: color-mix(in srgb, var(--matte) 10%, transparent); --placeholder-color: var(--blekk-dempet); --primary-color: var(--matte); }
-.mattefelt math-field:focus, .mattefelt math-field:focus-within { outline: none; }
+.mattefelt math-field { display: block; width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--blekk); font-size: 20px; --caret-color: var(--blekk); --selection-background-color: color-mix(in srgb, var(--fokus) 35%, transparent); --selection-color: var(--blekk); --contains-highlight-background-color: color-mix(in srgb, var(--matte) 10%, transparent); --placeholder-color: var(--blekk-dempet); --placeholder-opacity: 1; --primary-color: var(--matte); }
+.mattefelt math-field::part(placeholder) { color: var(--blekk-dempet); }
+.mattefelt math-field:focus, .mattefelt math-field:focus-within { outline: 3px solid var(--fokus); outline-offset: 2px; }
+.inntasting .mattefelt math-field:focus, .inntasting .mattefelt math-field:focus-within { outline: none; }
 .mattefelt math-field::part(menu-toggle), .mattefelt math-field::part(virtual-keyboard-toggle) { display: none; }
 .inntasting .mattefelt math-field { min-height: 44px; display: flex; align-items: center; }
 .inntasting .ikonknapp:hover { color: var(--blekk); }
