@@ -1,0 +1,182 @@
+// SPIKE (MathLive i CAS): midlertidig test, ikke en del av suiten på sikt. Bygger korpuset
+// ui/src/cas/mathlive-corpus.json (skrives til MATHLIVE_CORPUS_OUT hvis satt) og sjekker Enter,
+// fokus, taster og nettverk i komponisten med `?mathlive`.
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { after, before, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+/**
+ * `text` er dagens tekstsyntaks (fra e2e-filene). `nav` er en tastesekvens med navigasjon der den
+ * naive tastingen havner feil: strenger med lengde > 1 er tastenavn, resten skrives.
+ */
+const CORPUS = [
+  { text: "2 + 2" },
+  { text: "1/3 + 1/4", nav: ["1", "/", "3", "ArrowRight", "+", "1", "/", "4"] },
+  { text: "x^2 + 1", nav: ["x", "^", "2", "ArrowRight", "+", "1"] },
+  { text: "x^2 - 4", nav: ["x", "^", "2", "ArrowRight", "-", "4"] },
+  { text: "2x + 1 = 7" },
+  { text: "a := 5" },
+  { text: "a == 3" },
+  { text: "f(x) := 2x + 1" },
+  { text: "f(x) := x^2 + 3", nav: ["f(x):=x", "^", "2", "ArrowRight", "+3"] },
+  { text: "f'(x)" },
+  { text: "f(2)" },
+  { text: "Løs(x^2 = 4)", nav: ["Løs(x", "^", "2", "ArrowRight", "=4)"] },
+  { text: "Løs(a x = a; x)" },
+  { text: "Løs(E = 1/2 m v^2; v)" },
+  { text: "Løs(p V = n R T; T)" },
+  { text: "Faktoriser(x^2 - 4)" },
+  { text: "Utvid((x + 2)^3)" },
+  { text: "Deriver(f)" },
+  { text: "Integral(x^2, 0, 1)" },
+  { text: "Integral(x^x)" },
+  { text: "Binomisk(10, 0.5, 3, sann)" },
+  { text: "Avstand(A, B)" },
+  { text: "Omkrets(T)" },
+  { text: "l = {4, 4, 9}" },
+  { text: "høyde := 2.5" },
+  { text: "lengde · bredde" },
+  { text: "x ≈ 1.41" },
+  { text: "√8" },
+  { text: "sqrt(8)" },
+  { text: "|x - 2| < 3" },
+  { text: "abs(x - 2) <= 3" },
+  { text: "P(X ≤ 3)" },
+  { text: "a ≠ 0" },
+  { text: "x >= 1" },
+  { text: "pi r^2" },
+  { text: "sin(x)^2 + cos(x)^2" },
+  { text: "2^(n + 1)", nav: ["2", "^", "n+1", "ArrowRight"] },
+  { text: "$1 + 1" },
+  { text: "f(x) := x^2 - 1, x < -1; 1 - x^2, x >= -1" },
+];
+
+/** Skriv sekvensen tast for tast i feltet med fokus. Tegn som ikke er på tastaturet går som insertText. */
+async function typeKeys(page, keys) {
+  for (const key of keys) {
+    if (key.length > 1 && /^[A-Z][a-zA-Z]+$/.test(key)) await page.keyboard.press(key);
+    else for (const ch of key) await page.keyboard.type(ch);
+  }
+}
+
+describe("SPIKE: MathLive i CAS-komponisten", () => {
+  /** Alle forespørsler siden lastet, så vi kan se at ingenting går ut av appen. */
+  const requests = [];
+  before(
+    async () => {
+      t = await start();
+      t.page.on("request", (r) => requests.push(r.url()));
+      await t.page.goto(`${t.url}/?mathlive`);
+      await t.tabs().waitFor();
+      await t.app("2D");
+      await t.page.locator("math-field#cas-ny").waitFor();
+    },
+    { timeout: 600_000 },
+  );
+  after(() => t?.stop());
+
+  it("bygger korpuset tast for tast, med standardinnstillinger og med herdede", async () => {
+    const page = t.page;
+    // To frittstående felt: MathLives standard og innstillingene spiken bruker (`harden`).
+    await page.evaluate(async () => {
+      const { load, harden } = window.__mathliveSpike;
+      const { MathfieldElement } = await load();
+      for (const id of ["ml-default", "ml-hard"]) {
+        const f = new MathfieldElement();
+        f.id = id;
+        f.mathVirtualKeyboardPolicy = "manual";
+        if (id === "ml-hard") harden(f);
+        document.body.append(f);
+      }
+    });
+    const read = async (id, keys) => {
+      await page.evaluate((id) => {
+        const f = document.getElementById(id);
+        f.value = "";
+        f.focus();
+      }, id);
+      await typeKeys(page, keys);
+      return page.evaluate((id) => document.getElementById(id).value, id);
+    };
+    const entries = [];
+    for (const { text, nav } of CORPUS) {
+      const naive = [...text];
+      const entry = {
+        text,
+        keys: naive.join(""),
+        latexDefault: await read("ml-default", naive),
+        latex: await read("ml-hard", naive),
+      };
+      if (nav) {
+        entry.navKeys = nav;
+        entry.navLatexDefault = await read("ml-default", nav);
+        entry.navLatex = await read("ml-hard", nav);
+      }
+      entries.push(entry);
+    }
+    const out = process.env.MATHLIVE_CORPUS_OUT;
+    const json = `${JSON.stringify({ mathlive: "0.111.4", entries }, null, 2)}\n`;
+    if (out) writeFileSync(out, json);
+    console.log(`KORPUS ${json}`);
+    assert.equal(entries.length, CORPUS.length);
+  });
+
+  it("komponisten: Enter sender, svaret kommer, fokus blir i feltet", async () => {
+    const page = t.page;
+    const field = page.locator("math-field#cas-ny");
+    await field.click();
+    await page.keyboard.type("2+3");
+    assert.equal(await field.getAttribute("data-latex"), "2+3");
+    await page.keyboard.press("Enter");
+    await t.until(async () => (await t.casRows())[0]?.output?.text === "5", "svaret 5");
+    const state = await page.evaluate(() => ({
+      active: document.activeElement?.localName,
+      id: document.activeElement?.id,
+      value: document.getElementById("cas-ny")?.value,
+    }));
+    console.log(`ETTER-ENTER ${JSON.stringify(state)}`);
+  });
+
+  it("taster: Escape, backslash, pil opp og MathKeyboard", async () => {
+    const page = t.page;
+    const field = page.locator("math-field#cas-ny");
+    const latex = () => page.evaluate(() => document.getElementById("cas-ny").value);
+    const report = {};
+    await field.click();
+    await page.evaluate(() => (document.getElementById("cas-ny").value = ""));
+    await page.keyboard.type("\\");
+    report.backslash = await latex();
+    await page.keyboard.press("Escape");
+    report.etterEscape = await latex();
+    await page.evaluate(() => (document.getElementById("cas-ny").value = "\\frac{1}{2}"));
+    await page.keyboard.press("ArrowUp");
+    report.pilOppFokus = await page.evaluate(() =>
+      document.activeElement?.getAttribute("aria-label"),
+    );
+    // Skjermtastaturet: åpne og trykk x, a² og √.
+    await field.click();
+    await page.evaluate(() => (document.getElementById("cas-ny").value = ""));
+    await page.getByRole("button", { name: "Matematisk tastatur" }).first().click();
+    const keys = page.locator("[data-keyboard]");
+    await keys.waitFor();
+    await keys.getByRole("button", { name: "x", exact: true }).click();
+    await keys.getByRole("button", { name: "I andre", exact: true }).click();
+    await keys.getByRole("button", { name: "Kvadratrot", exact: true }).click();
+    await page.keyboard.type("8");
+    report.tastatur = await latex();
+    report.fokusEtterTastatur = await page.evaluate(() => document.activeElement?.id);
+    console.log(`TASTER ${JSON.stringify(report)}`);
+    assert.match(report.tastatur, /x\^2.*\\sqrt\{8\}/);
+  });
+
+  it("ingen forespørsler ut av appen; fonter fra appen", async () => {
+    const origin = new URL(t.url).origin;
+    const outside = requests.filter((u) => !u.startsWith(origin) && !u.startsWith("data:"));
+    const fonts = requests.filter((u) => /KaTeX_|mathlive|\.wav/.test(u));
+    console.log(`NETT ${JSON.stringify({ outside, fonts })}`);
+    assert.deepEqual(outside, []);
+  });
+});

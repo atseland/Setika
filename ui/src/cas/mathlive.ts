@@ -1,0 +1,62 @@
+// SPIKE (MathLive i CAS-komponisten). Midlertidig: slås på med `?mathlive` i adressen og er av
+// ellers, så alle andre tester går mot dagens <input>. Se docs/review/mathlive-spike.md.
+import type { MathfieldElement } from "mathlive";
+
+/** Er spiken slått på? Leses én gang; ikke fra localStorage (smoke-testen krever tomt lager). */
+export const MATHLIVE_SPIKE: boolean = new URLSearchParams(location.search).has("mathlive");
+
+/** Innstillingene spiken bruker: alle snarveier og «smarte» omskrivinger av. */
+export function harden(field: MathfieldElement) {
+  field.inlineShortcuts = {};
+  field.smartFence = false;
+  field.smartSuperscript = false;
+  field.smartMode = false;
+  field.removeExtraneousParentheses = false;
+  field.mathVirtualKeyboardPolicy = "manual";
+  field.menuItems = [];
+  field.environmentPopoverPolicy = "off";
+}
+
+let loaded: Promise<typeof import("mathlive")> | undefined;
+
+/** Laster MathLive (egen chunk) og slår av fonter og lyder MathLive selv ville hentet. */
+export function loadMathlive() {
+  loaded ??= Promise.all([import("mathlive"), import("mathlive/fonts.css")]).then(([mathlive]) => {
+    // Fontene kommer fra `mathlive/fonts.css` over, som Vite bunter. `null`: MathLive henter
+    // ingen fonter selv (tom streng ville vært CDN-en).
+    mathlive.MathfieldElement.fontsDirectory = null;
+    mathlive.MathfieldElement.soundsDirectory = null;
+    mathlive.MathfieldElement.keypressSound = null;
+    mathlive.MathfieldElement.plonkSound = null;
+    mathlive.MathfieldElement.computeEngine = null;
+    return mathlive;
+  });
+  return loaded;
+}
+
+/**
+ * Midlertidig bro til motoren: MathLives egen ascii-math-eksport. Kastes når Rust leser LaTeX.
+ * Korpuset bygger ikke på denne.
+ */
+export const bridgeText = (field: MathfieldElement) => field.getValue("ascii-math");
+
+/**
+ * Skjermtastaturets tekst (dagens syntaks) til noe feltet forstår. Spiken dekker bare noen taster;
+ * `KeyDef.text` må få en LaTeX- eller kommandoform før dette bygges.
+ */
+const KEYS: Record<string, string> = {
+  "sqrt()": "\\sqrt{#0}",
+  "^2": "^2",
+  "^": "^{#0}",
+  "||": "\\left|#0\\right|",
+  "/": "\\frac{#@}{#0}",
+  "*": "\\cdot",
+  π: "\\pi",
+};
+
+// Korpustesten (e2e/mathlive-spike.test.mjs) lager egne felt med og uten innstillingene over.
+if (MATHLIVE_SPIKE) Object.assign(window, { __mathliveSpike: { harden, load: loadMathlive } });
+
+export function insertKey(field: MathfieldElement, text: string) {
+  field.insert(KEYS[text] ?? text, { format: "latex", selectionMode: "placeholder" });
+}

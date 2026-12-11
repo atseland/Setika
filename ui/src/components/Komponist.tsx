@@ -6,6 +6,48 @@ import { openHelp } from "../help";
 import { t } from "../i18n";
 import KeyboardToggle from "./KeyboardToggle";
 import { ariaBool } from "../aria";
+import { bridgeText, harden, loadMathlive, MATHLIVE_SPIKE } from "../cas/mathlive";
+
+/**
+ * SPIKE: `<math-field>` i stedet for `<input>`, bare med `?mathlive`. Lages uten JSX, så Solid ikke
+ * trenger typer for elementet. Feltets LaTeX står i `data-latex`; motoren får MathLives
+ * ascii-math-eksport til Rust leser LaTeX.
+ */
+function SpikeField(props: {
+  id: string;
+  name: string;
+  rowNumber?: number;
+  value: string;
+  onInput: (value: string) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  onFocus?: () => void;
+}) {
+  return (
+    <div
+      class="field mathlive-spike"
+      ref={(host) => {
+        void loadMathlive().then(({ MathfieldElement }) => {
+          const field = new MathfieldElement();
+          harden(field);
+          field.id = props.id;
+          field.setAttribute("aria-label", props.name);
+          field.setAttribute("data-math", "");
+          field.setAttribute("data-complete", "cas");
+          if (props.rowNumber !== undefined) field.dataset.casRow = String(props.rowNumber);
+          field.value = props.value;
+          field.dataset.latex = field.value;
+          field.addEventListener("input", () => {
+            field.dataset.latex = field.value;
+            props.onInput(bridgeText(field));
+          });
+          field.addEventListener("keydown", (e) => props.onKeyDown?.(e));
+          field.addEventListener("focus", () => props.onFocus?.());
+          host.append(field);
+        });
+      }}
+    />
+  );
+}
 
 export default function Komponist(props: {
   /** Synlig etikett over feltet: «Ny inntasting», «Rad 5». */
@@ -51,34 +93,46 @@ export default function Komponist(props: {
         }}
       >
         <div class={["inntasting", { "er-feil": props.invalid }]}>
-          <input
-            ref={(el) => {
-              field = el;
-              props.inputRef?.(el);
-            }}
-            id={props.id}
-            data-complete={props.complete}
-            data-cas-row={props.rowNumber}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded="false"
-            aria-controls="completions"
-            data-math
-            type="text"
-            class="field"
-            value={props.value}
-            onInput={(e) => props.onInput(e.currentTarget.value)}
-            onFocus={() => props.onFocus?.()}
-            onKeyDown={(e) => props.onKeyDown?.(e)}
-            placeholder={props.placeholder}
-            aria-label={props.name}
-            aria-invalid={ariaBool(props.invalid)}
-            aria-describedby={props.describedBy}
-            aria-description={props.description}
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
+          {MATHLIVE_SPIKE ? (
+            <SpikeField
+              id={props.id}
+              name={props.name}
+              rowNumber={props.rowNumber}
+              value={props.value}
+              onInput={(v) => props.onInput(v)}
+              onKeyDown={(e) => props.onKeyDown?.(e)}
+              onFocus={() => props.onFocus?.()}
+            />
+          ) : (
+            <input
+              ref={(el) => {
+                field = el;
+                props.inputRef?.(el);
+              }}
+              id={props.id}
+              data-complete={props.complete}
+              data-cas-row={props.rowNumber}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="completions"
+              data-math
+              type="text"
+              class="field"
+              value={props.value}
+              onInput={(e) => props.onInput(e.currentTarget.value)}
+              onFocus={() => props.onFocus?.()}
+              onKeyDown={(e) => props.onKeyDown?.(e)}
+              placeholder={props.placeholder}
+              aria-label={props.name}
+              aria-invalid={ariaBool(props.invalid)}
+              aria-describedby={props.describedBy}
+              aria-description={props.description}
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+          )}
           <KeyboardToggle />
           <button
             type="button"
