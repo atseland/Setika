@@ -149,7 +149,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
         );
       const f = window.fetch;
       window.fetch = (...a) => {
-        window.__ev.push("fetch " + String(a[1]?.body ?? a[0]).slice(0, 160));
+        window.__ev.push("fetch " + JSON.stringify(a[1]?.body ?? "").slice(0, 160));
         return f(...a);
       };
     });
