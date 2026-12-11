@@ -160,7 +160,7 @@ function Section(props: { section: AnswerSection }) {
 
 function Row(props: { row: AnswerRow }) {
   const row = () => props.row.row;
-  const latex = () => row().inputDisplay ?? row().inputLatex;
+  const latex = () => row().inputDisplay ?? row().inputViewLatex;
   const failed = () => row().status === "error";
   return (
     <div class={["answer-row", { off: !props.row.included }]}>

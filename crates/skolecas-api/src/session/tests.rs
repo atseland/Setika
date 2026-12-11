@@ -715,7 +715,9 @@ fn cas_rows_reference_each_other() {
     assert_eq!(first.output.unwrap().text, "4");
     let second = row(s.cas_eval(2, "2$1", CasMode::Numeric));
     assert_eq!(second.output.unwrap().text, "8");
-    assert!(second.input_latex.contains(r"\$ 1"), "{}", second.input_latex);
+    assert!(second.input_view_latex.contains(r"\$ 1"), "{}", second.input_view_latex);
+    // Feltet får en referanse som MathLive kan redigere og lese tilbake.
+    assert_eq!(second.input_latex.as_deref(), Some(r"2\$1"));
     // Svaret fra en tidligere rad settes inn før likningen løses.
     let third = row(s.cas_eval(3, "x^2 = $2", CasMode::Solve));
     assert_eq!(third.status, CasStatus::Ok);

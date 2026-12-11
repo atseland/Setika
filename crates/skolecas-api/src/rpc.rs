@@ -426,6 +426,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "test_panic" => crate::guard::test_panic(host, args),
         // Resten hører til en modul: `handles` sier hvilke kommandoer, `rpc` utfører dem.
         c if crate::probability::handles(c) => crate::probability::rpc(&mut host.session, c, args),
+        c if crate::latex_input::handles(c) => crate::latex_input::rpc(&host.session, c, args),
         c if crate::settings_rpc::handles(c) => crate::settings_rpc::rpc(host, c, args),
         c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
         c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),

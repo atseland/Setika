@@ -203,6 +203,24 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
   filen og hvem som utfører dem. `rpc::FILE_COMMANDS` leses derfra, og de kjøres med
   `rpc::call_file`.
 
+## LaTeX-inngangen (CAS-feltet i MathLive, B15)
+
+- Rust eier syntaksen. Feltet sender sin LaTeX til `latex_to_input {latex} -> {text}`, som gjør den
+  om til dagens tekstsyntaks; teksten går så til `cas_eval` og lagres som før. Filformat og angre
+  lagrer bare tekst. Ukjent eller ødelagt LaTeX gir en kodet feil (`latex.unknownCommand`,
+  `latex.unbalanced`, `latex.incomplete`); leseren gjetter aldri. Ordsplitting (`ab` → `a b`) gjør
+  dagens leser, ikke LaTeX-leseren.
+- Veien andre retning: `CasRowDto.inputLatex: string | null` er LaTeX feltet kan redigere, og
+  `input_to_latex {text} -> {latex: string | null}` gir det samme for vilkårlig tekst (utkast,
+  innliming). `null` betyr at teksten ikke kan parses eller ikke kommer uendret tilbake; da settes
+  teksten inn som den er. `CasRowDto.inputViewLatex` er visnings-LaTeX (KaTeX, utskrift, besvarelse)
+  og kan ikke leses tilbake.
+- Kjernen er `skolecas_expr::latex_input`: `latex_to_input` (lesing) og `input_latex`/`editable_latex`
+  (skriving). Skrivingen tar kildeteksten med for å beholde `:=`, `:` og `==`, og sjekker selv at
+  lesingen gir samme `Expr` tilbake, ellers `None`. `$n` skrives `\$n`.
+- Testene `crates/skolecas-expr/tests/latex_input.rs` går gjennom MathLive-korpuset fra spiken og
+  inndataene i parserens tester (`tests/data/`).
+
 ## Feil og meldinger
 
 En feil er en kode med parametre (`skolecas_expr::Message`, laget med `msg!`). Tekstene står bare i

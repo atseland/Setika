@@ -76,6 +76,8 @@ export type Command =
   | "help_complete"
   | "help_example"
   | "help_list"
+  | "input_to_latex"
+  | "latex_to_input"
   | "move_point"
   | "move_slider"
   | "new_document"

@@ -150,6 +150,8 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
             "context": { "field": "algebra", "language": "nb", "recent": [], "force": false }
         }),
         "help_list" => json!({ "query": "", "category": null, "language": "nb" }),
+        "input_to_latex" => json!({ "text": "a x^2" }),
+        "latex_to_input" => json!({ "latex": r"\frac{1}{2}" }),
         "number_fields" => json!({ "texts": ["1.5"] }),
         "object_props" => json!({ "ids": ids }),
         "pick" => json!({ "x": 0.0, "y": 0.0, "unitsPerPx": 0.02 }),

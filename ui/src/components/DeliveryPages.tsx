@@ -41,7 +41,7 @@ export function headerLeft(header: DeliveryHeader): string {
 
 function Row(props: { row: DeliveryRow }) {
   const row = () => props.row.row;
-  const latex = () => row().inputDisplay ?? row().inputLatex;
+  const latex = () => row().inputDisplay ?? row().inputViewLatex;
   const failed = () => row().status === "error";
   return (
     <div class="d-row">

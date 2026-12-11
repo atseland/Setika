@@ -108,7 +108,7 @@ fn a_set_where_every_unknown_is_free_for_one_value() {
 fn input_latex(input: &str) -> String {
     let mut s = Session::new();
     match s.cas_eval(1, input, CasMode::Exact) {
-        CasResult::Ok { row } => row.input_latex,
+        CasResult::Ok { row } => row.input_view_latex,
         CasResult::Error { .. } => String::new(),
     }
 }

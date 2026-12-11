@@ -49,6 +49,8 @@ pub const READ_COMMANDS: &[&str] = &[
     "help_command_at",
     "help_complete",
     "help_list",
+    "input_to_latex",
+    "latex_to_input",
     "number_fields",
     "object_props",
     "objects",
