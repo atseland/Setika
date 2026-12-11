@@ -238,12 +238,11 @@
 .filknapp:hover, .filknapp[aria-expanded="true"] { border-color: var(--kontur); background: var(--flate); }
 
 /* Statusmerke for kjøring */
-.statuschip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px 0 8px; border: 1px solid var(--linje); border-radius: var(--radius-pille); background: var(--papir); font: 500 15px/1 var(--font-tekst); color: var(--blekk); white-space: nowrap; }
+.statuschip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; font: 500 15px/1 var(--font-tekst); color: var(--blekk); white-space: nowrap; }
 .statuschip .ik { width: 18px; height: 18px; }
 .statuschip.ok .ik { color: var(--matte); }
-.statuschip.feil { background: var(--fysikk-flate); border-color: transparent; }
 .statuschip.feil .ik { color: var(--penn); }
-.statuschip.kjorer { background: var(--matte-flate); border-color: transparent; }
+.statuschip.kjorer .ik { color: var(--matte); }
 
 /* Python-editor */
 .kode { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 12px 0; font: 400 17px/28px var(--font-mono); color: var(--blekk); }
@@ -376,7 +375,7 @@ sup .brok { font-size: .9em; vertical-align: .1em; line-height: 1.05; }
 .historikkrad .nr { flex: none; width: 48px; font: 400 15px/1.2 var(--font-mono); color: var(--blekk-dempet); text-align: right; }
 /* ans-pille: tonet bakgrunn som virker på både flate og papir, lys og mørk */
 .historikkrad { gap: 16px; }
-.historikkrad .nr { width: 64px; margin-right: 12px; padding: 5px 0; border-radius: var(--radius-pille); background: color-mix(in srgb, var(--blekk) 7%, transparent); font: 500 14px/1.2 var(--font-mono); color: var(--blekk-dempet); text-align: center; }
+.historikkrad .nr { width: 64px; margin-right: 12px; padding: 5px 0; border-radius: var(--radius-pille); background: color-mix(in srgb, var(--blekk) 7%, transparent); font: 500 14px/1.2 var(--font-mono); color: var(--blekk); text-align: center; }
 /* 3D: svakt gjennomsiktig fyll under rutenettet på flater */
 .g-flatefyll { fill: var(--matte); stroke: none; }
 

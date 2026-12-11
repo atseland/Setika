@@ -549,6 +549,7 @@ export default function ProbabilityDistribution() {
             chart={drawn()?.chart}
             discrete={discrete()}
             cumulative={s().cumulative}
+            twoBounds={s().mode === "between"}
             describedBy={ids.result}
             label={resultLabel()}
             axis={axis()}

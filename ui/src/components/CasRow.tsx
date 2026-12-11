@@ -20,6 +20,7 @@ import PatternBadge from "./PatternBadge";
 import { clearMarks, marked, toggleMark } from "../selection";
 import { type CasCtx } from "./CasController";
 import { ariaBool } from "../aria";
+import { cssColor } from "../color";
 
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
   // Faste for raden: CasLog bruker `For keyed={false}`, så indeksen og `slot` (en accessor) står,
@@ -134,7 +135,11 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           }}
         >
           <Show when={slot().figure && !changed(row)}>
-            <span class="cas-dot" aria-hidden="true" />
+            <span
+              class="cas-dot"
+              aria-hidden="true"
+              style={object()?.color ? { background: cssColor(object()?.color ?? "") } : undefined}
+            />
           </Show>
           <Show
             when={editing()}

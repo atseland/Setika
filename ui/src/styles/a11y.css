@@ -273,7 +273,7 @@ label:has(> input[type="radio"]) {
 /* WebKits innebygde nedtrekksliste (appen på macOS) tegnes 22 piksler høy og
    ignorerer min-height. Uten den innebygde tegningen holdes minstemålet; pilen tegnes her. */
 @supports (font: -apple-system-body) {
-  select:not([multiple]),
+  select:not([multiple], .velg select),
   .topbar select:not([multiple]) {
     -webkit-appearance: none;
     appearance: none;
