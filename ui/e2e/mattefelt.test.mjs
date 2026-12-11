@@ -38,6 +38,8 @@ async function press(latex, marked, key) {
     () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
   await t.page.keyboard.press(key);
+  // Radbyttet skjer etter tasten (`MathField`, `move-out`); vent til det ville ha skjedd.
+  await t.page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
   return t.page.evaluate((selector) => {
     const el = document.querySelector(selector);
     const kept = document.activeElement === el;
@@ -96,8 +98,7 @@ describe("mattefeltet i CAS", () => {
     }
 
     // På øverste nivå bytter pil opp rad, som før.
-    const { kept } = await press("1+2", "1Q+2", "ArrowUp");
-    assert.ok(!kept, "pil opp fra øverste nivå går til raden over");
+    await press("1+2", "1Q+2", "ArrowUp");
     await t.until(
       () => t.page.evaluate(() => document.activeElement?.closest('[data-cas-row="1"]') != null),
       "fokus på rad 1",
