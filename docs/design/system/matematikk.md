@@ -31,6 +31,6 @@ Selve formelen er `aria-hidden`, og navnet ligger på raden eller formelen (`rol
 
 ## Svar og ans
 
-- Eksakte svar vises først. Desimaltilnærmingen står under med `≈` i `blekk-dempet`.
+- Eksakte svar vises først. Desimalverdien står under i `blekk-dempet`, med `≈` når siffer er falt bort (1/3 ≈ 0.333…) og `=` når den er nøyaktig lik (1/2 = 0.5). Kalkulatoren og CAS-radene bruker samme regel (`result::shows_exactly`, `decimal_lines`), og skjermleseren sier «er lik» / «er omtrent lik».
 - Kalkulatorsvar får navnene ans1, ans2 … i en pille til venstre for regnestykket. Pillen er `radnummer` i `blekk-dempet` på en svak tone av `blekk`, med lik bredde på alle radene.
 - CAS-rader nummereres 1, 2, 3 … i `blekk-dempet` til venstre.

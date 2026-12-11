@@ -20,6 +20,17 @@ export async function inputToLatex(text: string): Promise<string | null> {
   return (await call<InputLatex>("input_to_latex", { text })).latex;
 }
 
+/**
+ * `^` og `~` kan ikke skrives `\^` og `\~` i tekstmodus: MathLive leser dem som aksenter og
+ * sluker tegnet etter, så feltet viste «Løs(x^» for teksten «Løs(x^2 = ». Samme skrivemåte som
+ * `escape_text` i `skolecas-expr/src/latex.rs`.
+ */
+const TEXT_ESCAPES: Record<string, string> = {
+  "\\": "\\textbackslash{}",
+  "^": "\\textasciicircum{}",
+  "~": "\\textasciitilde{}",
+};
+
 /** Tekst feltet viser uendret, for en rad motoren ikke kan gjøre om til LaTeX. */
 export const asText = (text: string) =>
-  `\\text{${text.replace(/[\\{}$&#^_%~]/g, (c) => (c === "\\" ? "\\textbackslash{}" : `\\${c}`))}}`;
+  `\\text{${text.replace(/[\\{}$&#^_%~]/g, (c) => TEXT_ESCAPES[c] ?? `\\${c}`)}}`;

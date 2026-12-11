@@ -38,8 +38,8 @@
 }
 
 .sheet-corner {
-  border-right: 1px solid var(--linje);
-  border-bottom: 1px solid var(--linje);
+  border-right: 1px solid var(--kant-tydelig);
+  border-bottom: 1px solid var(--kant-tydelig);
   background: var(--papir);
 }
 
@@ -61,8 +61,8 @@
   display: grid;
   place-items: center;
   height: 40px;
-  border-right: 1px solid var(--linje);
-  border-bottom: 1px solid var(--linje);
+  border-right: 1px solid var(--kant-tydelig);
+  border-bottom: 1px solid var(--kant-tydelig);
   background: var(--papir);
   color: var(--blekk-dempet);
   font: 400 15px/1 var(--font-tekst);
@@ -119,8 +119,8 @@
   height: 40px;
   overflow: hidden;
   padding: 0 10px;
-  border-right: 1px solid var(--linje);
-  border-bottom: 1px solid var(--linje);
+  border-right: 1px solid var(--kant-tydelig);
+  border-bottom: 1px solid var(--kant-tydelig);
   line-height: 39px;
   text-overflow: ellipsis;
   white-space: pre;

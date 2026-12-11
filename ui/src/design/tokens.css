@@ -12,6 +12,8 @@
   --pa-primar: #ffffff;
   --linje: #d7dde8;
   --kontur: #7a869e;
+  /* Kanten på celler og tastflater: i lyst tema som --linje (1,36:1 mot flaten), i mørkt løftet til 3,45:1. */
+  --kant-tydelig: var(--linje);
   --matte: #0e766d;
   --matte-flate: #e3f4f2;
   --fysikk: #9a5a00;
@@ -38,6 +40,7 @@
   --pa-primar: #0b1226;
   --linje: #263354;
   --kontur: #7d89a3;
+  --kant-tydelig: #64718f;
   --matte: #5ccabf;
   --matte-flate: #10303a;
   --fysikk: #f1b555;

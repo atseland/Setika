@@ -176,11 +176,19 @@ pub(crate) fn sign_of(expr: &Expr) -> ResultSign {
     if is_statement(expr) { ResultSign::Gives } else { ResultSign::Equals }
 }
 
+/// Er desimaltallet `value` nøyaktig det samme som det eksakte svaret `exact` (`1/2` og `0.5`)?
+/// Samme regel som `decimal_lines` og sannsynlighetsvisningen: `=` bare når ingen siffer er falt
+/// bort, ellers `≈` (`1/3` og `0.333…`).
+pub(crate) fn shows_exactly(exact: &ValueDto, value: &ValueDto) -> bool {
+    exact.text == value.text
+        || skolecas_expr::parse(&exact.text).is_ok_and(|e| same_value(&e, &value.text))
+}
+
 /// Desimalformen alene. Den står med `=` når den er den samme som den eksakte.
 pub(crate) fn decimal(exact: Option<&ValueDto>, value: ValueDto, statement: bool) -> ResultLine {
     let sign = if statement {
         ResultSign::Gives
-    } else if exact.is_some_and(|e| e.text == value.text) {
+    } else if exact.is_some_and(|e| shows_exactly(e, &value)) {
         ResultSign::Equals
     } else {
         ResultSign::Approx

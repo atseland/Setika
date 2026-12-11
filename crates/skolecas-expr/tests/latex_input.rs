@@ -104,6 +104,8 @@ fn latex_commands_become_todays_syntax() {
         (r"\operatorname{Løs}(x=1)", "Løs(x=1)"),
         (r"\mathrm{høyde}\cdot2", "høyde·2"),
         (r"\text{lengde}", "lengde"),
+        (r"\text{Løs(x\textasciicircum{}2 = }", "Løs(x^2 ="),
+        (r"\text{a\_b\{c\}\textbackslash{}\textasciitilde{}}", r"a_b{c}\~"),
         (r"a\,b\;c~d\ e", "a b c d e"),
         (r"a:=3", "a:=3"),
         (r"\alpha+\varphi", "α+φ"),

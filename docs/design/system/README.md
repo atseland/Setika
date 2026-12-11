@@ -33,6 +33,7 @@ Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/
 - Bruk `matte` for den første kurven, fokusringen og nøkkelord i kode, og `fysikk` for den andre kurven (alltid stiplet) og tall/strenger i kode.
 - Bruk `fysikk-flate` med `penn` for feil og advarsler.
 - Bruk `linje` bare til dekor (skillelinjer, kortkanter). Kanter som må synes (felt, avkrysning, bryterspor) får `kontur`.
+- `kant-tydelig` er kanten på regnearkets celler og kalkulatortastene: i lyst tema `linje` (1,36:1 mot `flate`), i mørkt `#64718f` (3,45:1 mot `flate`, 3,81:1 mot `papir`; `linje` ga 1,35:1). Grafenes rutenett (`--grid`) er bevisst dempet og er like svakt i begge tema.
 - `navy`, `teal` og `rav` er merkefarger for logomerket og omslag. Ikke bruk dem i grensesnittet.
 - `py-*`-fargene brukes bare inne i Python-figurer (se «Grafer og figurer»).
 
