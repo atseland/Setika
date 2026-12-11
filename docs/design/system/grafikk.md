@@ -13,7 +13,7 @@
 
 ## 3D
 
-- **Kamera:** 22° dreiing og 1,22 : 0,71 skalering (sett ovenfra og på skrå). Ikke bruk 45°: da kollapser flater som sadelflaten til en linje.
+- **Kamera:** 26° dreiing (azimut −0,45 rad) og 26° høyde (π/7), sett ovenfra og på skrå. Ikke bruk 45° eller 40°: da ser du langs de rette linjene i sadelflaten, og den kollapser til en linje. Unngå 0° og 90°, der en akse forsvinner.
 - **Navn:** flater heter *f* og skrives «*f*(*x*, *y*) = …» i CAS-loggen. Bare aksen heter *z*.
 - **Flater:** svakt gjennomsiktig `matte`-fyll i seks trinn (7–22 %), etter hvor mye hver bit vender mot lyset. Nettet på flaten er `matte` 1,5px.
 - **Rekkefølge:** først fyllet, så gulvrutenettet, så nettet på flaten, aksene og til slutt legemene.
