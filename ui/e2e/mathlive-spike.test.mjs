@@ -97,9 +97,9 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
       for (const id of ["ml-default", "ml-hard"]) {
         const f = new MathfieldElement();
         f.id = id;
+        document.body.append(f);
         f.mathVirtualKeyboardPolicy = "manual";
         if (id === "ml-hard") harden(f);
-        document.body.append(f);
       }
     });
     const read = async (id, keys) => {

@@ -28,6 +28,8 @@ function SpikeField(props: {
       ref={(host) => {
         void loadMathlive().then(({ MathfieldElement }) => {
           const field = new MathfieldElement();
+          // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
+          host.append(field);
           harden(field);
           field.id = props.id;
           field.setAttribute("aria-label", props.name);
@@ -42,7 +44,6 @@ function SpikeField(props: {
           });
           field.addEventListener("keydown", (e) => props.onKeyDown?.(e));
           field.addEventListener("focus", () => props.onFocus?.());
-          host.append(field);
         });
       }}
     />
