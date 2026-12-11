@@ -119,4 +119,30 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.match(await t.field().inputValue(), /^f'\s*\*?\s*x$/);
   });
+
+  it("en ufullstendig tekst med `^` står hel i feltet og stemmer med feilen (S-4)", async () => {
+    await t.casOpen();
+    // Tekst motoren ikke kan gjøre om til LaTeX, vises som tekst i feltet. `\^` ble lest som en
+    // aksent og slukte resten: feltet viste «Løs(x^» mens feilen sa «Løs(x^2 =».
+    await t.casSet(1, "Løs(x^2 = ");
+    const shown = async () => {
+      await t.page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+      );
+      return t.page.evaluate((selector) => {
+        const el = document.querySelector(selector);
+        // Tegnene feltet tegner (ikke ascii-math, som ikke kjenner `\textasciicircum`).
+        const drawn = el.shadowRoot.querySelector(".ML__content")?.textContent ?? "";
+        return { ascii: drawn.replace(/[\u200b\s]+/g, ""), text: el.text };
+      }, COMPOSER);
+    };
+    assert.match((await shown()).ascii, /Løs\(x\^2=/);
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    const error = await t.casError(1).innerText();
+    assert.match(error, /Løs\(x\^2 =/);
+    const after = await shown();
+    assert.match(after.ascii, /Løs\(x\^2=/);
+    assert.equal(after.text.trim(), "Løs(x^2 =");
+  });
 });

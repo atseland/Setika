@@ -99,9 +99,21 @@ fn tokenize(src: &str) -> Result<Vec<Node>, ParseError> {
                     };
                     let mut text = String::new();
                     let mut depth = 0usize;
+                    let mut escaped = false;
                     let mut close = None;
                     for (i, n) in chars.by_ref() {
+                        // `\{`, `\_` og de andre unnslupne tegnene er tegn i teksten, ikke klammer
+                        // (`asText` i `latexBridge.ts` og `escape_text` skriver dem slik).
+                        if escaped {
+                            escaped = false;
+                            text.push(n);
+                            continue;
+                        }
                         match n {
+                            '\\' if chars_next_is_escapable(src, i) => {
+                                escaped = true;
+                                continue;
+                            }
                             '{' => depth += 1,
                             '}' if depth == 0 => {
                                 close = Some(i + 1);
@@ -115,6 +127,10 @@ fn tokenize(src: &str) -> Result<Vec<Node>, ParseError> {
                     let Some(close) = close else {
                         return Err(unbalanced(Span::new(open, src.len())));
                     };
+                    let text = text
+                        .replace(r"\textbackslash{}", "\\")
+                        .replace(r"\textasciicircum{}", "^")
+                        .replace(r"\textasciitilde{}", "~");
                     Node::Text(text, Span::new(at, close))
                 } else {
                     Node::Cmd(name, Span::new(at, stop))
@@ -585,4 +601,9 @@ pub fn latex_to_input(latex: &str) -> Result<String, ParseError> {
     let mut out = Out::default();
     sequence(&nodes, &mut out)?;
     Ok(out.text.trim().to_owned())
+}
+
+/// Står det et unnsluppet tegn (`\{`, `\}`, `\$`, `\&`, `\#`, `\%`, `\_`) etter `\` på `at`?
+fn chars_next_is_escapable(src: &str, at: usize) -> bool {
+    src[at + 1..].starts_with(['{', '}', '$', '&', '#', '%', '_'])
 }
