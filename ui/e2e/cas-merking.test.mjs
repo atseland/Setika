@@ -147,6 +147,8 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
       () => composer.evaluate((e) => e === document.activeElement),
       "fokus i inntastingen",
     );
+    // Mattefeltet tar imot taster først når MathLives tastemottaker har fokus (ca. 60 ms).
+    await composer.focus();
     await t.page.keyboard.type("0, 2)");
     await composer.press("Enter");
     await t.until(async () => (await t.casAnswer(rows.length + 1)) === "4", "integralet");

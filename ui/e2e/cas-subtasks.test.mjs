@@ -139,6 +139,8 @@ describe("Deloppgavemerker i CAS", () => {
     await chip().click();
     await rowsAre(["a)"], "merket");
     assert.equal(await composer().inputValue(), "2 + 2");
+    // Mattefeltet tar fokus ca. 60 ms etter klikket; uten ventingen kommer fokuset etter `blur`.
+    await composer().focus();
     await t.page.evaluate(() => document.activeElement?.blur?.());
     await t.page.keyboard.press("Control+z");
     await rowsAre([], "angret");

@@ -205,6 +205,8 @@ export async function start({ args = [] } = {}) {
     };
     page.on("pageerror", (e) => report(String(e)));
     page.on("console", (m) => m.type() === "error" && report(m.text()));
+    // Konsollen sier bare «404», ikke hva som manglet.
+    page.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
     const current = page;
     page.on("framenavigated", (frame) => {
       if (frame !== current.mainFrame()) return;
