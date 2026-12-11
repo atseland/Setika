@@ -396,7 +396,7 @@ describe("SkoleCAS i nettleseren", () => {
         "Kalkulator",
       ]);
       assert.equal(await current(), "2D");
-      await t.page.getByRole("combobox", { name: "CAS-inntasting for rad 1" }).waitFor();
+      await t.casField(1).waitFor();
     });
 
     // Før: lagret i Graf og åpnet i Graf. Graf er fjernet, så 3D er delappen dokumentet lagres i.

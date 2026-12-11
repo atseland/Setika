@@ -22,7 +22,11 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   const activeParam = () => t.page.locator("[data-active-param]");
   const help = () => t.page.getByRole("dialog", { name: "Kommandohjelp" });
   const selection = (field) =>
-    field.evaluate((f) => f.value.slice(f.selectionStart, f.selectionEnd));
+    field.evaluate((f) =>
+      "setText" in f
+        ? JSON.stringify({ v: f.value, s: f.selection, sel: f.getValue(f.selection, "latex") })
+        : f.value.slice(f.selectionStart, f.selectionEnd),
+    );
   const value = (field, wanted) =>
     t.until(async () => (await field.inputValue()) === wanted, `feltet «${wanted}»`);
   const selected = (field, wanted) =>
@@ -138,7 +142,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
 
   it("virker i CAS-radene, kalkulatoren og formellinjen", async () => {
     await t.app("2D");
-    const row = combo("CAS-inntasting for rad 1");
+    const row = t.casField(1);
     await suggest(row, "Fakt");
     await row.press("Enter");
     await selected(row, "<Uttrykk>");
@@ -176,7 +180,9 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
 
   it("åpner hjelpen for kommandoen under markøren med F1", async () => {
     await input().fill("Sirkel(A, B)");
-    await input().evaluate((f) => f.setSelectionRange(2, 2));
+    await input().evaluate((f) => {
+      f.position = 1;
+    });
     await input().press("F1");
     await help().getByRole("heading", { name: "Sirkel", level: 3 }).last().waitFor();
     await t.page.keyboard.press("Escape");
@@ -255,7 +261,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
 
   it("setter eksempler inn i feltet hjelpen ble åpnet fra", async () => {
     await t.app("2D");
-    const row = combo("CAS-inntasting for rad 1");
+    const row = t.casField(1);
     await row.fill("Utvid");
     await row.press("F1");
     await help().getByRole("button", { name: "Sett inn eksempelet Utvid((x + 2)^3)" }).click();

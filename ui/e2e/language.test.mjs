@@ -49,7 +49,7 @@ describe("Språkbytte", () => {
 
   it("skriver tidligere CAS-svar på det nye språket, også etter angring", async () => {
     await t.app("2D");
-    const field = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
+    const field = (row) => t.casField(row);
     await enter(field(1), CONDITIONAL);
     await t.until(async () => (await casAnswers())[0]?.includes(" når "), "det betingede svaret");
     await enter(field(2), "1 + 1");

@@ -25,7 +25,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.idle();
   };
   const algebra = () => t.field();
-  const cas = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
+  const cas = (row) => t.casField(row);
   const calculator = () => t.page.getByRole("combobox", { name: "Regnestykke" });
   const probability = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
   const sheet = async () => {

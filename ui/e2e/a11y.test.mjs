@@ -235,7 +235,7 @@ function keyboardTests() {
       "oppsummeringen",
     );
     // Rad 1 er funksjonen; regnestykket står på rad 2.
-    const field = t.page.getByRole("combobox", { name: "CAS-inntasting for rad 2" });
+    const field = t.casField(2);
     await field.fill("sqrt(8)");
     await submit(field);
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);

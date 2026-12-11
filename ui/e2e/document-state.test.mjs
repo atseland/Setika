@@ -20,7 +20,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   });
 
   const input = () => t.field();
-  const casField = (row) => t.page.getByRole("combobox", { name: `CAS-inntasting for rad ${row}` });
+  const casField = (row) => t.casField(row);
   const calcField = () => t.page.getByRole("combobox", { name: "Regnestykke" });
   const toastUndo = () => t.page.locator(".toasts").getByRole("button", { name: "Angre" });
   const cell = (name) => t.page.locator(`[data-cell="${name}"]`);

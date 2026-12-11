@@ -317,10 +317,7 @@ export const SCENARIOS = {
   },
   "Dialog substituer": async (name) => {
     await t.app("2D");
-    await t.page
-      .getByRole("combobox", { name: /^CAS-inntasting for rad/ })
-      .last()
-      .fill("x^2 + 1");
+    await t.field().fill("x^2 + 1");
     await t.page
       .getByRole("group", { name: /^Neste steg/ })
       .getByRole("button", { name: "Flere", exact: true })

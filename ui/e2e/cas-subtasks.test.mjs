@@ -25,7 +25,7 @@ describe("Deloppgavemerker i CAS", () => {
       async () => (await chip().innerText()).startsWith(`Ny deloppgave ${letter})`),
       `knappen ${letter})`,
     );
-  const composer = () => t.page.locator("#cas-ny");
+  const composer = () => t.field();
 
   it("et merke er en overskrift uten svar, og samme bokstav to ganger gir en melding", async () => {
     await t.casTypeAll("a)", "1 + 1", "A)");
