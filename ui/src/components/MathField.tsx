@@ -139,6 +139,12 @@ export default function MathField(props: {
         (event) => keys(element, event as KeyboardEvent),
         { capture: true },
       );
+      element.shadowRoot?.addEventListener("focusin", (event) => placeCaret(event.target));
+      // Tastemottakeren får høyden bare fra en tom linje (`line-height: 0.5`), og den kan falle
+      // til 0 (sett etter språkbytte i Innstillinger). Med 0 × 0 tar Chromium ikke imot tekst.
+      const sinkSize = document.createElement("style");
+      sinkSize.textContent = ".ML__keyboard-sink { min-width: 1px; min-height: 1px; }";
+      element.shadowRoot?.append(sinkSize);
       element.addEventListener("move-out", (event) => {
         const { direction }: MoveOutEvent = event.detail;
         if (direction !== "upward" && direction !== "downward") return;
@@ -210,6 +216,18 @@ export default function MathField(props: {
   });
 
   return <div class={["mattefelt", props.class]} ref={host} />;
+}
+
+/**
+ * MathLive tar tegnene fra `input` i tastemottakeren, og nettleseren setter bare inn tekst der
+ * dokumentets utvalg står. Etter et klikk i en dialog som så lukkes (som «Bruk» i Innstillinger),
+ * står utvalget ikke i mottakeren når fokus kommer tilbake med `focus()`: tastene når feltet, men
+ * ingenting skrives (sett i Chromium). Derfor legges utvalget i mottakeren hver gang den får fokus.
+ */
+function placeCaret(target: EventTarget | null) {
+  if (target instanceof HTMLElement && target.isContentEditable) {
+    document.getSelection()?.collapse(target, 0);
+  }
 }
 
 function set(element: Element, name: string, value: string | undefined) {

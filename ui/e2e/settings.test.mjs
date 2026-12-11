@@ -559,29 +559,32 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       .waitFor();
 
     // Bare tekst kopiert inne i appen kan limes inn.
-    const paste = (text) =>
-      t.field().evaluate((field, text) => {
-        const data = new DataTransfer();
-        data.setData("text/plain", text);
-        const event = new ClipboardEvent("paste", {
-          clipboardData: data,
-          bubbles: true,
-          cancelable: true,
-        });
-        field.dispatchEvent(event);
-        return event.defaultPrevented;
-      }, text);
-    assert.equal(await paste("fra et annet program"), true);
-    await t.field().evaluate((field) => {
-      field.value = "sin(x)";
-      field.focus();
-      field.select();
-      field.dispatchEvent(new ClipboardEvent("copy", { bubbles: true }));
-      field.value = "";
-      field.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    });
-    assert.equal(await paste("sin(x)"), false);
+    // Mattefeltet tar selv imot ren tekst, så sperren måles i motoren og i feltet, ikke på hendelsen.
+    const clipboard = (name, text) =>
+      t.field().evaluate(
+        (field, [name, text]) => {
+          const data = new DataTransfer();
+          data.setData("text/plain", text);
+          field.dispatchEvent(
+            new ClipboardEvent(name, {
+              clipboardData: data,
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+            }),
+          );
+        },
+        [name, text],
+      );
+    await t.field().focus();
+    await clipboard("paste", "fra et annet program");
     await t.until(async () => (await t.rpc("exam_status")).pasteBlocked === 1, "sperren");
+    assert.equal(await t.field().inputValue(), "");
+    // Det feltet selv har lagt på utklippstavlen, kan limes inn igjen.
+    await clipboard("copy", "sin(x)");
+    await clipboard("paste", "sin(x)");
+    await t.until(async () => /^sin\(x\)$/.test(await t.field().inputValue()), "innlimt");
+    assert.equal((await t.rpc("exam_status")).pasteBlocked, 1);
 
     // En omlasting avslutter ikke eksamen. I nettleseren melder siden seg skjult idet den forlates,
     // og om det rekker å bli loggført som tapt fokus, er tilfeldig; appens vindu gjør ikke det.
