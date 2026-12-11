@@ -143,6 +143,10 @@ export default function MathField(props: {
         const { direction }: MoveOutEvent = event.detail;
         if (direction !== "upward" && direction !== "downward") return;
         event.preventDefault();
+        // Rad byttes bare fra øverste nivå (brukerens valg i B15): fra nevneren eller en
+        // eksponent blir markøren stående. Offset 0 er alltid på øverste nivå.
+        const depth = (offset: number) => element.getElementInfo(offset)?.depth ?? 0;
+        if (depth(element.position) > depth(0)) return;
         props.onKeyDown?.(
           new KeyboardEvent("keydown", { key: direction === "upward" ? "ArrowUp" : "ArrowDown" }),
         );

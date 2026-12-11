@@ -1,81 +1,119 @@
-// Mattefeltet i CAS (B15): piltastene ved kantene av bokser og brøk. KARTLEGGING (midlertidig):
-// skriver hva MathLive gjør, før testen får faste svar.
+// Mattefeltet i CAS (B15): tastene i MathLive-feltet. Piltastene ved kantene av bokser og brøk
+// følger brukerens valg i B15; det meste er MathLives standard, opp/ned i brøk er overstyrt.
+import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
 
 let t;
+
+const COMPOSER = "#cas-ny";
+
+/**
+ * Sett `latex` i komponisten med markøren der `Q` står i `marked`, trykk `key`, og gi LaTeX med `Q`
+ * der markøren endte, og om feltet fortsatt har fokus (ellers er raden byttet).
+ */
+async function press(latex, marked, key) {
+  await t.field().focus();
+  const found = await t.page.evaluate(
+    ([selector, latex, marked]) => {
+      const el = document.querySelector(selector);
+      for (let p = 0; p <= 40; p++) {
+        el.setValue(latex, { silenceNotifications: true });
+        if (p > el.lastOffset) break;
+        el.position = p;
+        el.insert("Q", { silenceNotifications: true });
+        if (el.getValue("latex") === marked) {
+          el.setValue(latex, { silenceNotifications: true });
+          el.position = p;
+          return p;
+        }
+      }
+      return -1;
+    },
+    [COMPOSER, latex, marked],
+  );
+  assert.ok(found >= 0, `fant ikke ${marked} i ${latex}`);
+  // MathLive tegner feltet på nytt i neste bilde; opp/ned bruker plasseringen av tegnene.
+  await t.page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+  await t.page.keyboard.press(key);
+  return t.page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    const kept = document.activeElement === el;
+    el.insert("Q", { silenceNotifications: true });
+    const to = el.getValue("latex");
+    el.setValue("", { silenceNotifications: true });
+    return { to, kept };
+  }, COMPOSER);
+}
 
 describe("mattefeltet i CAS", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
 
-  it("kartlegger piltastene", async () => {
-    await t.app("2D");
-    await t.field().focus();
-    const probe = async (latex, marked, key) =>
-      t.page.evaluate(
-        async ([latex, marked, key]) => {
-          const el = document.querySelector("#cas-ny");
-          const outs = [];
-          el.addEventListener("move-out", (e) => outs.push(e.detail.direction));
-          let found = -1;
-          for (let p = 0; p <= 40; p++) {
-            el.setValue(latex, { silenceNotifications: true });
-            if (p > el.lastOffset) break;
-            el.position = p;
-            el.insert("Q", { silenceNotifications: true });
-            if (el.getValue("latex") === marked) {
-              found = p;
-              break;
-            }
-          }
-          el.setValue(latex, { silenceNotifications: true });
-          if (found < 0) return { latex, marked, key, error: "fant ikke plassen" };
-          el.position = found;
-          return { found };
-        },
-        [latex, marked, key],
-      );
+  it("piltastene går ut av bokser og gjennom brøk, og bytter rad bare på øverste nivå", async () => {
+    await t.casType("1");
     const cases = [
-      ["x^{23}", "x^{23Q}", "ArrowRight"],
-      ["x^{23}", "x^{Q23}", "ArrowLeft"],
-      ["x_{23}", "x_{23Q}", "ArrowRight"],
-      ["\\sqrt{23}", "\\sqrt{23Q}", "ArrowRight"],
-      ["\\sqrt{23}", "\\sqrt{Q23}", "ArrowLeft"],
-      ["\\left|23\\right|", "\\left|23Q\\right|", "ArrowRight"],
-      ["\\frac{12}{34}", "\\frac{12Q}{34}", "ArrowRight"],
-      ["\\frac{12}{34}", "\\frac{12}{Q34}", "ArrowLeft"],
-      ["\\frac{12}{34}", "\\frac{12}{34Q}", "ArrowRight"],
-      ["\\frac{12}{34}", "\\frac{Q12}{34}", "ArrowLeft"],
-      ["\\frac{12}{34}", "\\frac{1Q2}{34}", "ArrowDown"],
-      ["\\frac{12}{34}", "\\frac{12}{3Q4}", "ArrowUp"],
+      // Bokser: høyrepil ved slutten går ut til høyre, venstrepil ved starten ut til venstre.
+      ["x^{23}", "x^{23Q}", "ArrowRight", "x^{23}Q"],
+      ["x^{23}", "x^{Q23}", "ArrowLeft", "xQ^{23}"],
+      ["x_{23}", "x_{23Q}", "ArrowRight", "x_{23}Q"],
+      ["\\sqrt{23}", "\\sqrt{23Q}", "ArrowRight", "\\sqrt{23}Q"],
+      ["\\sqrt{23}", "\\sqrt{Q23}", "ArrowLeft", "Q\\sqrt{23}"],
+      ["\\left|23\\right|", "\\left|23Q\\right|", "ArrowRight", "\\left|23\\right|Q"],
+      // Brøk: høyrepil fra slutten av telleren til nevneren, ut først fra slutten av nevneren.
+      ["\\frac{12}{34}", "\\frac{12Q}{34}", "ArrowRight", "\\frac{12}{Q34}"],
+      ["\\frac{12}{34}", "\\frac{12}{34Q}", "ArrowRight", "\\frac{12}{34}Q"],
+      ["\\frac{12}{34}", "\\frac{12}{Q34}", "ArrowLeft", "\\frac{12Q}{34}"],
+      ["\\frac{12}{34}", "\\frac{Q12}{34}", "ArrowLeft", "Q\\frac{12}{34}"],
+    ];
+    for (const [latex, marked, key, expected] of cases) {
+      const { to, kept } = await press(latex, marked, key);
+      assert.equal(to, expected, `${key} fra ${marked}`);
+      assert.ok(kept, `${key} fra ${marked} beholder fokus`);
+    }
+
+    // Opp/ned bytter mellom teller og nevner.
+    for (const [marked, key, other] of [
+      ["\\frac{1Q2}{34}", "ArrowDown", /^\\frac\{12\}\{.*Q.*\}$/],
+      ["\\frac{12}{3Q4}", "ArrowUp", /^\\frac\{.*Q.*\}\{34\}$/],
+    ]) {
+      const { to, kept } = await press("\\frac{12}{34}", marked, key);
+      assert.match(to, other, `${key} fra ${marked}`);
+      assert.ok(kept, `${key} fra ${marked} beholder fokus`);
+    }
+    // Inne i en brøk eller boks bytter opp/ned ikke rad.
+    for (const [latex, marked, key] of [
       ["\\frac{12}{34}", "\\frac{12}{3Q4}", "ArrowDown"],
       ["\\frac{12}{34}", "\\frac{1Q2}{34}", "ArrowUp"],
-      ["1+2", "1+2Q", "ArrowDown"],
-      ["1+2", "1Q+2", "ArrowDown"],
-      ["1+2", "1Q+2", "ArrowUp"],
-    ];
-    for (const [latex, marked, key] of cases) {
-      const placed = await probe(latex, marked, key);
-      if (placed.error) {
-        console.log(JSON.stringify(placed));
-        continue;
-      }
-      await t.page.evaluate(() => {
-        const el = document.querySelector("#cas-ny");
-        window.__outs = [];
-        el.addEventListener("move-out", (e) => window.__outs.push(e.detail.direction), {
-          once: true,
-        });
-      });
-      await t.page.keyboard.press(key);
-      const result = await t.page.evaluate(() => {
-        const el = document.querySelector("#cas-ny");
-        el.insert("Q", { silenceNotifications: true });
-        return { value: el.getValue("latex"), outs: window.__outs };
-      });
-      console.log(JSON.stringify({ from: marked, key, to: result.value, moveOut: result.outs }));
+      ["x^{23}", "x^{2Q3}", "ArrowUp"],
+    ]) {
+      const { to, kept } = await press(latex, marked, key);
+      assert.equal(to, marked, `${key} fra ${marked} blir stående`);
+      assert.ok(kept, `${key} fra ${marked} bytter ikke rad`);
     }
+
+    // På øverste nivå bytter pil opp rad, som før.
+    const { kept } = await press("1+2", "1Q+2", "ArrowUp");
+    assert.ok(!kept, "pil opp fra øverste nivå går til raden over");
+    await t.until(
+      () => t.page.evaluate(() => document.activeElement?.closest?.('[data-cas-row="1"]') != null),
+      "fokus på rad 1",
+    );
+  });
+
+  it("`'` gir derivert-tegnet og `\\` åpner ikke LaTeX-modus", async () => {
+    await t.casOpen();
+    await t.field().focus();
+    await t.page.keyboard.type("f'");
+    await t.page.keyboard.press("\\");
+    await t.page.keyboard.type("x");
+    const latex = await t.page.evaluate(
+      (selector) => document.querySelector(selector).getValue("latex"),
+      COMPOSER,
+    );
+    assert.equal(latex, "f'x");
   });
 });
