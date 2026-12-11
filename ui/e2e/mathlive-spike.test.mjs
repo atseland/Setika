@@ -15,6 +15,11 @@ let t;
 const CORPUS = [
   { text: "2 + 2" },
   { text: "1/3 + 1/4", nav: ["1", "/", "3", "ArrowRight", "+", "1", "/", "4"] },
+  { text: "1/3+1/4" },
+  { text: "(x+1)/(x-1)" },
+  { text: "x^(n+1)" },
+  { text: "x^n+1" },
+  { text: "0,5 + 1,25" },
   { text: "x^2 + 1", nav: ["x", "^", "2", "ArrowRight", "+", "1"] },
   { text: "x^2 - 4", nav: ["x", "^", "2", "ArrowRight", "-", "4"] },
   { text: "2x + 1 = 7" },
@@ -101,8 +106,9 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
       box.style.cssText =
         "position:fixed;top:0;left:0;width:600px;z-index:99999;background:white;font-size:24px";
       document.body.append(box);
-      // Tre felt: MathLives standard, spikens `harden`, og `harden` uten smartSuperscript.
-      for (const id of ["ml-default", "ml-hard", "ml-nosup"]) {
+      // Fire felt: MathLives standard, spikens `harden`, `harden` uten smartSuperscript, og
+      // `harden` med mellomrom skrevet som `\;`.
+      for (const id of ["ml-default", "ml-hard", "ml-nosup", "ml-space"]) {
         const f = new MathfieldElement();
         f.id = id;
         f.style.display = "block";
@@ -110,6 +116,12 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
         f.mathVirtualKeyboardPolicy = "manual";
         if (id !== "ml-default") harden(f);
         if (id === "ml-nosup") f.smartSuperscript = false;
+        if (id === "ml-space") {
+          f.keybindings = [
+            ...f.keybindings,
+            { key: "[Space]", ifMode: "math", command: ["insert", "\\;"] },
+          ];
+        }
       }
     });
     const read = async (id, keys) => {
@@ -136,6 +148,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
         latexDefault: await read("ml-default", naive),
         latex: await read("ml-hard", naive),
         latexNoSmartSuperscript: await read("ml-nosup", naive),
+        latexSpaceKept: await read("ml-space", naive),
       };
       if (nav) {
         entry.navKeys = nav;

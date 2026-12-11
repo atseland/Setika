@@ -8,16 +8,14 @@ export const MATHLIVE_SPIKE: boolean = new URLSearchParams(location.search).has(
 /**
  * Innstillingene spiken bruker: snarveier og «smarte» parenteser av. `smartSuperscript` står på: et
  * siffer i en tom eksponent hopper ut (`x^2+1`); uten det havner alt etter `^` i eksponenten til
- * mellomrom eller pil. Mellomrom settes inn som `\;`, så `a x` ikke blir `ax`.
+ * mellomrom eller pil. Mellomrom er MathLives eget: det skrives ikke, men flytter markøren ut av
+ * brøk og eksponent. (Prøvd: mellomrom som `\;` bevarer `a x`, men da havner alt etter `/` i
+ * nevneren; se `latexSpaceKept` i korpuset.)
  */
 export function harden(field: MathfieldElement) {
   field.inlineShortcuts = {};
   field.smartFence = false;
   field.smartSuperscript = true;
-  field.keybindings = [
-    ...field.keybindings,
-    { key: "[Space]", ifMode: "math", command: ["insert", "\\;"] },
-  ];
   field.smartMode = false;
   field.removeExtraneousParentheses = false;
   field.mathVirtualKeyboardPolicy = "manual";
