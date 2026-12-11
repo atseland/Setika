@@ -1,11 +1,16 @@
 // Tekstene og punktmerkene ligger som vanlige elementer over lerretet.
 import type { Vec3 } from "../spaceApi";
+import { viewBox } from "./camera";
 import { MARKS, markOf, type Mark } from "./marks";
+import { orbit } from "./orbit";
+import { placeTicks } from "./ticks";
 import type { LabelItem, PointItem, SpaceRenderer } from "./renderer";
 
 interface Placed {
   element: HTMLElement;
   pos: Vec3;
+  /** Tall på en akse: plasseres av `placeTicks`, midtstilt. */
+  tick?: string;
 }
 
 export function spaceOverlay(host: () => HTMLElement, color: (name: string) => string) {
@@ -25,9 +30,9 @@ export function spaceOverlay(host: () => HTMLElement, color: (name: string) => s
         // Størrelse, skrift og lapp kommer fra designets klasser; her settes bare farge og plass.
         Object.assign(node.style, {
           color: kind === "point" ? "" : color(tint),
-          margin: `${mark.dy}px 0 0 ${mark.dx}px`,
+          margin: mark === MARKS.tick ? "0" : `${mark.dy}px 0 0 ${mark.dx}px`,
         });
-        return { element: node, pos };
+        return { element: node, pos, ...(mark === MARKS.tick ? { tick: text } : {}) };
       };
       marks = labels.map((l) =>
         element("label", markOf(l.style.color), l.pos, l.text, l.style.color),
@@ -43,7 +48,22 @@ export function spaceOverlay(host: () => HTMLElement, color: (name: string) => s
 
     /** Legg merkene der kameraet viser punktene. */
     place(view: SpaceRenderer) {
-      for (const { element, pos } of marks) {
+      const ticks = marks.filter((m) => m.tick !== undefined);
+      const { min, max } = viewBox(orbit());
+      const origin = [0, 1, 2].map((a) => Math.min(max[a], Math.max(min[a], 0))) as Vec3;
+      const spots = placeTicks(
+        ticks.map((m) => ({ text: m.tick ?? "", pos: m.pos })),
+        origin,
+        (at) => view.project(at),
+      );
+      ticks.forEach((m, i) => {
+        const spot = spots[i];
+        m.element.hidden = !spot;
+        if (spot)
+          m.element.style.transform = `translate(${spot.x}px, ${spot.y}px) translate(-50%, -50%)`;
+      });
+      for (const { element, pos, tick } of marks) {
+        if (tick !== undefined) continue;
         const at = view.project(pos);
         element.hidden = !at.visible;
         element.style.transform = `translate(${at.x}px, ${at.y}px)`;

@@ -21,7 +21,7 @@
   - Kuben har `blekk`-fyll på 5, 11 og 16 % på de tre synlige sidene.
   - Kula har et radialt `fysikk`-fyll fra 14 til 42 %, så den ser rund ut og skiller seg fra bakgrunnen.
 - **Skjulte kanter** er stiplet (5 5). Det gjelder både kantene bak på kuben og bakre halvdel av ekvator på kula.
-- **Aksene** har små streker og tallene 2 og 4 i `mono` 14px `blekk-dempet`. Tallene ligger i HTML-laget over lerretet, altså alltid foran flatene, med en smal 4px glorie i `flate` (`.space-label.g-tall-h` i `styles/space.css`; i PNG-bildet `strokeText`). Et tall bak en flate vises likevel, men dempet av gloria.
+- **Aksene** har små streker og tallene 2 og 4 i `mono` 14px `blekk-dempet`. Tallene ligger i HTML-laget over lerretet, altså alltid foran flatene, med en smal 4px glorie i `flate` (`.space-label.g-tall-h` i `styles/space.css`; i PNG-bildet `strokeText`). Et tall bak en flate vises likevel, men dempet av gloria. I 3D står hvert tall midtstilt 14px fra sitt eget aksemerke, vinkelrett ut fra aksen slik den ser ut på skjermen (alltid nedover, til høyre for en vannrett akse). Tall som overlapper et tall med høyere prioritet (x før y før z, nærmest origo først), og tall nær origo (innenfor 28px), utelates (`ui/src/space/ticks.ts`, felles for visningen og PNG-bildet; testet i `ui/e2e/space-ticks.test.mjs`).
 
 ## Python-figurer
 
