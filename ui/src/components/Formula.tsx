@@ -2,6 +2,7 @@ import katex from "katex";
 import { createEffect, createMemo } from "solid-js";
 import { useSpeech } from "../a11y";
 import { t, type Key } from "../i18n";
+import { breakLatex } from "../mathBreak";
 import { appSettings } from "../prefs";
 
 /** `\vec` bruker et kombinerende tegn som nettleserne setter feil over en bokstav. */
@@ -44,6 +45,8 @@ export default function Formula(props: {
   text?: string;
   /** Ordet foran formelen, f.eks. «er lik». */
   lead?: Key;
+  /** Lange formler får linjebrudd ved relasjoner og regnetegn (CAS-radene). */
+  wrap?: boolean;
 }) {
   const said = useSpeech(() => props.text);
   const label = () => {
@@ -58,9 +61,23 @@ export default function Formula(props: {
     const latex = appSettings()?.dyslexia
       ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
       : props.latex;
-    return prefixSigns(
-      katex.renderToString(latex, { throwOnError: false, output: "mathml", macros: { ...MACROS } }),
-    );
+    const render = (source: string) =>
+      prefixSigns(
+        katex.renderToString(source, {
+          throwOnError: false,
+          output: "mathml",
+          macros: { ...MACROS },
+        }),
+      );
+    const parts = props.wrap ? breakLatex(latex) : [latex];
+    if (parts.length === 1) return render(latex);
+    // En del som begynner med et regnetegn er fortsatt et mellomrom-regnetegn, ikke et fortegn.
+    return parts
+      .map(
+        (part, i) =>
+          `<span class="math-part">${i === 0 ? render(part) : render(part).replace(/<mo(?![a-z])/, '<mo form="infix"')}</span>`,
+      )
+      .join("<wbr>");
   });
   // Etiketten kommer etter første tegning (fra minnet eller motoren). Den skjuler MathML-en uten
   // at formelen settes på nytt: det kostet KaTeX og en ny layout av hele CAS-lista per bytte.
@@ -69,9 +86,10 @@ export default function Formula(props: {
     () => ({ markup: html(), hidden: !!label() }),
     ({ hidden }) => {
       // KaTeX pakker <math> i <span class="katex">; en feilmelding fra KaTeX har ingen <math>.
-      const math = box.querySelector("math");
-      if (hidden) math?.setAttribute("aria-hidden", "true");
-      else math?.removeAttribute("aria-hidden");
+      for (const math of box.querySelectorAll("math")) {
+        if (hidden) math.setAttribute("aria-hidden", "true");
+        else math.removeAttribute("aria-hidden");
+      }
     },
   );
   return (

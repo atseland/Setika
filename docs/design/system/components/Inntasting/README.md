@@ -8,7 +8,7 @@ Inntastingsfeltet nederst i paneler, med den runde sendeknappen inne i feltet (s
 - `.inntasting` har inndata og eventuelle ikonknapper (Matematisk tastatur, Kommandohjelp) foran `.sendknapp`. Kalkulatoren og Python skriver i `mono`.
 - I CAS er inndataen et mattefelt (`.mattefelt`, MathLive `<math-field>`): brøk, eksponent og rot vises som matte mens eleven skriver, i `matte` (STIX), 20px. Feltet har ingen egen fokusring, meny eller tastaturknapp; fokusringen er den på `.inntasting`. Feltet fyller hele bredden (minst 44px høyt), så et klikk til høyre for teksten gir også fokus. Markøren er `blekk`, og merkingen og boksen markøren står i, er tonet med `fokus` og `matte`.
 - `.sendknapp` er en 44px sirkel i `primar` med ↑. Navnet sier hva som skjer og hvilken tast som gjør det samme: «Regn ut (Enter)», «Send svaret (Enter)». Den er den eneste hovedknappen i visningen.
-- Fokus på feltet gir 3px `fokus`-ring rundt hele `.inntasting`.
+- Fokus på feltet gir `fokus`-kant, 1px tykkere kant (box-shadow) og 3px `fokus`-ring rundt hele `.inntasting` (også som klassen `.er-fokus`, satt av `Komponist`, så ringen står selv om vinduet ikke har tastaturfokus).
 - Feil: `.er-feil` gir 2px `penn`-kant og `aria-invalid`. Meldingen står over feltet som et feilkort, med ikon og en forklaring i elevens ord.
 - Over feltet i CAS står også neste-steg-knappene for det som er skrevet.
 - Forslag mens du skriver vises som en liste rett over feltet (`role="listbox"`).

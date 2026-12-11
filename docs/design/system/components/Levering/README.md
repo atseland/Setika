@@ -4,7 +4,7 @@ Kode: ui/src/components/TaskTabs.tsx, ui/src/components/DeliveryPreview.tsx, ui/
 
 Besvarelsen slik den leveres: en forhåndsvisning av sidene og eksport til PDF. Innholdet bestemmes av motoren (`delivery_view`); frontend setter det opp på A4-sider og skriver det ut.
 
-- **Inngang:** i oppgaveraden (se Oppgavefaner) velger segmentet Arbeid / Forhåndsvis PDF visningen (`aria-pressed`), og «Eksporter PDF …» er hovedknappen (`.tekstknapp.primar`). Eksporten lager PDF-en med de samme sidene som forhåndsvisningen; en beskjed sier «PDF-en er lagret», og en feil («Kunne ikke lage PDF: …») blir stående til den lukkes.
+- **Inngang:** i oppgaveraden (se Oppgavefaner) velger segmentet Arbeid / Forhåndsvis PDF visningen (`aria-pressed`), og «Eksporter PDF …» er en sekundærknapp (`.tekstknapp.kant`) i Arbeid, så den ikke konkurrerer med ↑ og «Kjør»; i Forhåndsvis PDF er den hovedknappen (`.tekstknapp.primar`). Eksporten lager PDF-en med de samme sidene som forhåndsvisningen; en beskjed sier «PDF-en er lagret», og en feil («Kunne ikke lage PDF: …») blir stående til den lukkes.
 - **Forhåndsvisning** (`.delivery-preview`) ligger over arbeidet, som står urørt under og ikke tar imot noe (`inert`):
   - **Til venstre** (`.delivery-side`, 260px): «Topptekst» med feltene Kandidatnummer, Fag og Dato (høyst 100 tegn hver), avkrysningen «Legg ved CAS-loggen», en forklaring på hva som ikke kommer med («Rader merket ○ og rader med feil er ikke med. Deloppgaver uten svar får «(ikke besvart)».»), og en liste over deloppgaver som mangler svar per oppgave.
   - **Til høyre** (`.delivery-scroll`): sidene som ruller, hver side en `.d-page`.

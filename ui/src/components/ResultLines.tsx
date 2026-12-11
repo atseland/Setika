@@ -12,23 +12,28 @@ export const SIGNS: Record<ResultSign, { latex: string; lead: Key }> = {
   check: { latex: "\\checkmark", lead: "a11y.gives" },
 };
 
-export function ResultFormula(props: { line: ResultLine; space?: string }) {
+export function ResultFormula(props: { line: ResultLine; space?: string; wrap?: boolean }) {
   const sign = () => SIGNS[props.line.sign];
   return (
     <Formula
       latex={`${props.space ?? ""}${sign().latex} ${props.line.value.latex}`}
       text={props.line.value.text}
       lead={sign().lead}
+      wrap={props.wrap}
     />
   );
 }
 
-export default function ResultLines(props: { lines: ResultLine[]; space?: string }) {
+export default function ResultLines(props: {
+  lines: ResultLine[];
+  space?: string;
+  wrap?: boolean;
+}) {
   return (
     <For keyed={false} each={props.lines}>
       {(line) => (
         <div class="result-line" data-sign={line().sign}>
-          <ResultFormula line={line()} space={props.space} />
+          <ResultFormula line={line()} space={props.space} wrap={props.wrap} />
           {/* Betingelsen som gjelder alle løsningene: under svaret, og leses etter det. */}
           <Show when={line().condition}>
             {(condition) => (

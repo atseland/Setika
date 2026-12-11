@@ -379,3 +379,45 @@
     color: inherit;
   }
 }
+
+/* Lange svar og inndata brytes ved relasjoner og regnetegn (se mathBreak.ts); hver del står samlet. */
+.cas-row .math-part {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* Tom logg: én rolig linje og tre eksempler; forsvinner når første rad finnes. */
+.cas-rows-tom {
+  flex: none;
+}
+
+.cas-empty {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 20px 16px 12px 20px;
+  color: var(--blekk-dempet);
+  font-family: var(--font-tekst);
+}
+
+.cas-empty-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.cas-empty-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cas-empty .kode {
+  flex: none;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}

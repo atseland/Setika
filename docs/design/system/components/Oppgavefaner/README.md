@@ -9,5 +9,5 @@ En egen rad (`nav.task-row`) rett under toppfeltet, felles for alle arbeidsområ
 - Dobbeltklikk eller F2 gir nytt navn: fanen blir et tekstfelt (`.task-name`). Enter lagrer, Esc avbryter.
 - × (`.task-close`) og Delete sletter, og vises bare på den valgte fanen (alle fanene holder plassen, så de ikke flytter seg). Den vises ikke når det bare finnes én oppgave. En oppgave med innhold slettes først etter spørsmålet «Slette *navn*?». Slettingen kan angres fra beskjeden etterpå.
 - En liten prikk (`.task-missing`) på fanen betyr at en deloppgave mangler svar. Prikken er skjult for skjermleser; fanen får «Mangler svar: a), c)» som beskrivelse.
-- Til høyre (`.delivery-actions`, bak `.fyll`): segmentet Arbeid / Forhåndsvis PDF og hovedknappen «Eksporter PDF …» (`.tekstknapp.primar`). Se Levering.
+- Til høyre (`.delivery-actions`, bak `.fyll`): segmentet Arbeid / Forhåndsvis PDF og «Eksporter PDF …» (`.tekstknapp.kant` i Arbeid, `.primar` i Forhåndsvis PDF). Se Levering.
 - Hele raden er 44px høy og ligger på `papir` med `linje` under.
