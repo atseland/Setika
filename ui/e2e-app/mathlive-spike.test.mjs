@@ -42,7 +42,11 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     await b.keys("Enter");
     const answered = await until("svaret 5", () =>
       b.execute(
-        () => document.querySelector(".cas-row output")?.textContent.replace(/\s/g, "") === "5",
+        // Svaret vises som «=5» (MathML), som i smoke-testen.
+        () =>
+          /^=?5$/.test(
+            document.querySelector(".cas-row output")?.textContent.replace(/\s/g, "") ?? "",
+          ),
       ),
     ).catch(() => false);
     const state = await b.execute(() => ({
