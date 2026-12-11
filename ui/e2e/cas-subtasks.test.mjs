@@ -64,16 +64,14 @@ describe("Deloppgavemerker i CAS", () => {
     // Begge tastene sendes før motoren svarer på den første.
     await composer().evaluate((field) => {
       const key = (init) =>
-        field.shadowRoot
-          .querySelector(".ML__keyboard-sink")
-          .dispatchEvent(
-            new KeyboardEvent("keydown", {
-              bubbles: true,
-              cancelable: true,
-              composed: true,
-              ...init,
-            }),
-          );
+        field.shadowRoot.querySelector(".ML__keyboard-sink").dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            ...init,
+          }),
+        );
       key({ key: "∂", code: "KeyD", altKey: true });
       key({ key: "Enter", code: "Enter" });
     });
