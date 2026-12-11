@@ -1,5 +1,6 @@
 // SPIKE (MathLive i CAS-komponisten). Midlertidig: slås på med `?mathlive` i adressen og er av
-// ellers, så alle andre tester går mot dagens <input>. Se docs/review/mathlive-spike.md.
+// ellers, så alle andre tester går mot dagens <input>. Korpuset: mathlive-corpus.json (bygges av
+// e2e/mathlive-spike.test.mjs); sjekken i den ekte appen: e2e-app/mathlive-spike.test.mjs.
 import type { MathfieldElement } from "mathlive";
 
 /** Er spiken slått på? Leses én gang; ikke fra localStorage (smoke-testen krever tomt lager). */
