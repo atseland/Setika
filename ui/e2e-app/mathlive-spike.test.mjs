@@ -130,7 +130,8 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     await (await b.$("math-field#cas-ny")).click();
     await b.execute(() => (document.getElementById("cas-ny").value = ""));
     await (await b.$('button[aria-label="Matematisk tastatur"]')).click();
-    const key = (name) => b.$(`section.keyboard button=${name}`);
+    const key = (name) =>
+      b.$(`//section[contains(@class,"keyboard")]//button[normalize-space()="${name}"]`);
     await (await b.$("section.keyboard")).waitForDisplayed();
     const press = async (title) => (await b.$(`section.keyboard button[title="${title}"]`)).click();
     await (await key("x")).click();
