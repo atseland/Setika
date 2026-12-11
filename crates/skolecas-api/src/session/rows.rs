@@ -9,6 +9,15 @@ impl Session {
         self.rows_of(&self.surface)
     }
 
+    /// `text` som LaTeX matte-feltet kan redigere, lest med navnene en ny rad nederst ser
+    /// (`input_to_latex`). `None` når teksten ikke kan leses eller ikke gir det samme tilbake.
+    pub fn edit_latex(&self, text: &str) -> Option<String> {
+        let construction = &self.surface.construction;
+        let rows = document::rows(construction);
+        let locals = cas_rows::locals_before(&rows, rows.len() + 1, construction);
+        cas_rows::edit_latex(text, locals.context())
+    }
+
     /// CAS-radene på flaten `kind`, den valgte eller den parkerte.
     pub fn cas_rows_of(&self, kind: SurfaceKind) -> Vec<CasRowDto> {
         self.rows_of(self.surface_of(kind))

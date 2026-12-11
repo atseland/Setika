@@ -208,7 +208,17 @@ export interface CasRow {
   row: number;
   input: string;
   mode: CasMode;
-  inputLatex: string;
+  /**
+   * Inndataen som LaTeX matte-feltet (MathLive) kan vise og redigere, og som gir samme tekst
+   * tilbake gjennom `latex_to_input` (`skolecas_expr::latex_input`). `None` når raden ikke kan
+   * leses (feil, deloppgavemerke) eller rundturen ikke gir samme uttrykk.
+   */
+  inputLatex: string | null;
+  /**
+   * Inndataen som visnings-LaTeX for KaTeX (utskrift, besvarelse): med `\coloneqq`, ≟ og
+   * `\$ n`. Kan ikke redigeres i matte-feltet.
+   */
+  inputViewLatex: string;
   /**
    * Inndataen skrevet som formel over svaret, for et likningssett (klamme med én likning per
    * linje) og for en sjekk (`a == 3`, vist med ≟; Q13). Andre rader viser bare tekstfeltet.
@@ -322,6 +332,21 @@ export interface CasRow {
 export type CasResult =
   | { status: "ok"; row: CasRow }
   | ({ status: "error"; start: number; end: number } & EngineError);
+
+/** Svaret fra `latex_to_input`. */
+export interface LatexInput {
+  /** Teksten i dagens syntaks, slik den lagres og sendes til `cas_eval`. */
+  text: string;
+}
+
+/** Svaret fra `input_to_latex`. */
+export interface InputLatex {
+  /**
+   * LaTeX matte-feltet kan redigere, eller `None` når teksten ikke kan leses eller ikke gir
+   * det samme tilbake. Grensesnittet setter da teksten inn som den er.
+   */
+  latex: string | null;
+}
 
 /** Et forslag til noe man kan gjøre med et objekt. Grensesnittet oversetter `key`. */
 export interface Suggestion {

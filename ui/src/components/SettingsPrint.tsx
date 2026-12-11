@@ -113,8 +113,8 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                   }
                 >
                   <li>
-                    <Show when={row.inputLatex} fallback={<code>{row.input}</code>}>
-                      <Formula latex={row.inputLatex} text={row.input} />
+                    <Show when={row.inputViewLatex} fallback={<code>{row.input}</code>}>
+                      <Formula latex={row.inputViewLatex} text={row.input} />
                     </Show>
                     <ResultLines lines={rowLines(row)} space="\\quad " />
                     <Show when={row.fromFigure}>

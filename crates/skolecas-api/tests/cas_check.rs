@@ -65,12 +65,12 @@ fn double_equals_never_asks_or_defines() {
 #[test]
 fn double_equals_is_shown_with_a_question_mark_over_the_sign() {
     let row = after(&["a := 5"], "a == 3");
-    assert_eq!(row.input_latex, "a ≟ 3");
-    assert!(!row.input_latex.contains('='), "{}", row.input_latex);
+    assert_eq!(row.input_view_latex, "a ≟ 3");
+    assert!(!row.input_view_latex.contains('='), "{}", row.input_view_latex);
     // Sjekken vises som formel over svaret; en vanlig likning vises bare i tekstfeltet.
-    assert_eq!(row.input_display.as_deref(), Some(row.input_latex.as_str()));
+    assert_eq!(row.input_display.as_deref(), Some(row.input_view_latex.as_str()));
     let plain = after(&[], "x^2 = 4");
-    assert!(!plain.input_latex.contains('≟'), "{}", plain.input_latex);
+    assert!(!plain.input_view_latex.contains('≟'), "{}", plain.input_view_latex);
     assert_eq!(plain.input_display, None);
 }
 

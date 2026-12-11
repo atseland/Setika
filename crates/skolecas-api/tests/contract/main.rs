@@ -74,6 +74,8 @@ const TYPES: &[Entry] = &[
     out(DTO, "RowOfferDto", "RowOffer"),
     out(DTO, "CasRowDto", "CasRow"),
     out(DTO, "CasResult", "CasResult"),
+    out("skolecas-api/src/latex_input.rs", "LatexInputDto", "LatexInput"),
+    out("skolecas-api/src/latex_input.rs", "InputLatexDto", "InputLatex"),
     out(DTO, "SuggestionDto", "Suggestion"),
     out(DTO, "SuggestionResult", "SuggestionResult"),
     input(DTO, "ToolClick", "ToolClick"),

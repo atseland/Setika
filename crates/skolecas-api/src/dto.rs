@@ -385,7 +385,13 @@ pub struct CasRowDto {
     pub row: usize,
     pub input: String,
     pub mode: CasMode,
-    pub input_latex: String,
+    /// Inndataen som LaTeX matte-feltet (MathLive) kan vise og redigere, og som gir samme tekst
+    /// tilbake gjennom `latex_to_input` (`skolecas_expr::latex_input`). `None` når raden ikke kan
+    /// leses (feil, deloppgavemerke) eller rundturen ikke gir samme uttrykk.
+    pub input_latex: Option<String>,
+    /// Inndataen som visnings-LaTeX for KaTeX (utskrift, besvarelse): med `\coloneqq`, ≟ og
+    /// `\$ n`. Kan ikke redigeres i matte-feltet.
+    pub input_view_latex: String,
     /// Inndataen skrevet som formel over svaret, for et likningssett (klamme med én likning per
     /// linje) og for en sjekk (`a == 3`, vist med ≟; Q13). Andre rader viser bare tekstfeltet.
     #[serde(default, skip_serializing_if = "Option::is_none")]

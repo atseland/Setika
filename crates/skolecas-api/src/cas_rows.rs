@@ -107,6 +107,11 @@ pub(crate) struct Locals {
 }
 
 impl Locals {
+    /// Navnene raden leses med.
+    pub(crate) fn context(&self) -> &ParseContext {
+        &self.context
+    }
+
     /// Det en første rad ser: ingenting er definert, og alle objekter radene eier, er under.
     pub(crate) fn start(rows: &[Row], c: &Construction) -> Locals {
         Locals::start_with(rows, c, &Groups::new(c, rows))
@@ -754,6 +759,34 @@ fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
     }))
 }
 
+/// Teksten som LaTeX matte-feltet kan redigere (`CasRowDto::input_latex`), lest slik raden leses:
+/// med navnene i `context` og `$n` som et eget tegn (`\$1`). `None` når teksten ikke kan leses,
+/// eller når LaTeX-en ikke gir det samme uttrykket tilbake.
+pub(crate) fn edit_latex(text: &str, context: &ParseContext) -> Option<String> {
+    let (source, refs) = placeholders(text);
+    let mut ctx = context.clone();
+    for &n in &refs {
+        ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
+    }
+    let expr = parse_with(&source, &ctx).ok()?;
+    // Høyeste nummer først er ikke nødvendig: plassholderen står i klammer (`Zref_{1}`).
+    let marks: Vec<(String, String)> = refs
+        .iter()
+        .map(|n| {
+            let symbol = Expr::symbol(format!("{PLACEHOLDER}_{n}"));
+            (skolecas_expr::to_input_latex(&symbol, "", false), format!(r"\${n}"))
+        })
+        .collect();
+    skolecas_expr::editable_latex(&expr, &source, |mut latex| {
+        for (shown, mark) in &marks {
+            latex = latex.replace(shown.as_str(), mark);
+        }
+        let back = skolecas_expr::latex_to_input(&latex).ok()?;
+        let (back, _) = placeholders(&back);
+        (parse_with(&back, &ctx).ok()? == expr).then_some(latex)
+    })
+}
+
 fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
     let mut latex = match skolecas_expr::sequence::parts(expr) {
         // `a(n) := Følge(formel, a(1) = 2; n >= 3)`, ikke formelen i krøllparenteser.
@@ -1317,6 +1350,8 @@ fn pass(
         let mut passed = None;
         let mut movable = false;
         let definitions = &sequential;
+        // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
+        let edit_latex = edit_latex(&saved.input, &locals.context);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 reads.extend(names_in(&expr));
@@ -1560,7 +1595,8 @@ fn pass(
             input: saved.input.clone(),
             mode: saved.mode,
             input_display: set.then(|| latex.clone()),
-            input_latex: latex,
+            input_latex: edit_latex,
+            input_view_latex: latex,
             output,
             result: lines,
             alternate,
@@ -1818,7 +1854,8 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         row,
         input: saved.input.clone(),
         mode: saved.mode,
-        input_latex: String::new(),
+        input_latex: None,
+        input_view_latex: String::new(),
         input_display: None,
         output: None,
         result: Vec::new(),
