@@ -84,6 +84,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E24 | Stopp mens Python-pakkene lastes i bakgrunnen kan ødelegge lastingen: `KeyboardInterrupt` midt i utpakkingen av numpy, så `No module named 'packaging.version'` resten av økta. Sett én gang i selvtesten på Windows (ukompilerte pakker, treg runner); neste kjøring på samme kode var grønn. Elever på trege maskiner kan trolig treffe det ved å trykke Stopp de første sekundene. | Selvtestkjøring 48347222587 | [kode] Ikke gjenskapt på macOS. Ikke rettet. |
 | E22 | Eksporterte animasjoner, SVG og PNG har ingen tekstlig beskrivelse; egne verktøyfeil finnes bare på bokmål; plassering av gliderfelt og tekstobjekter i grafikken bare med peker; fylling mot høyre i regnearket krever peker. | [universell-utforming.md:97](universell-utforming.md) | [docs] Kjente mangler. |
 | E25 | Skjermleserteksten for valgt objekt i 2D («valgt: …») oppdateres ikke når objektets tekst endres mens det er valgt: strengen bygges én gang i `<Show>`-barnet (`ui/src/components/GraphicsView.tsx:225`). Fantes på `main` (Solid 1.x). | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) (dev-advarsel) | [kode] Ikke gjenskapt i appen. |
+| E28 | B15/R1: redigerbar LaTeX skriver navn tett (`a b` blir `ab`) når det leses likt med navnene som finnes nå (agentens valg). Redigeres og lagres en rad `a b`, blir den `ab`; defineres `ab` senere, endrer raden mening. Mulig retting [forslag]: skriv `a\,b` når teksten hadde mellomrom mellom navn. | R1-rapport 2026-12-11 | [docs] Ikke gjenskapt. |
 
 ## Senere (S)
 
