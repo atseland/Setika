@@ -92,10 +92,7 @@ export const [recentHelp, setRecentHelp] = remembered<string[]>("help.recent", [
 /** Besvarelsen vises som panel til høyre (docs/besvarelse.md U2). */
 export const [answersOpen, setAnswersOpen] = remembered("answers.open", false, onOff);
 
-/** Verktøyene brukeren har festet i verktøykolonnen, i den rekkefølgen de ble festet. */
-export const [pinnedTools, setPinnedTools] = remembered<string[]>("tools.pinned", [], texts);
-
-/** Verktøyene som er brukt sist, det nyeste først («Sist brukt»). */
+/** Verktøyene som er brukt sist, det nyeste først («Sist brukt» i «Alle verktøy»). */
 export const [recentTools, setRecentTools] = remembered<string[]>("tools.recent", [], texts);
 
 /** Varianten som sist ble valgt for hvert kjerneverktøy med flere varianter. */

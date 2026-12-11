@@ -42,20 +42,19 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 - **Komponisten** heter «Rad *n*» og har ↑-knappen «Regn ut (Enter)». Til høyre over feltet står «Ny deloppgave *d*)» (Alt+D).
 - **Drill-visninger:** Verditabell, Regresjon og Steg for steg åpnes inne i CAS-panelet i stedet for loggen. Panelhodet får da en tilbakepil, «Tilbake til CAS». Loggen beholder teksten og valget mens en drill-visning er åpen. Steg for steg gjør panelet bredere (640 px) mens det er åpent.
 - **Regresjon** (`Regresjonstabell`) velges fra panelhodet eller fra «Regresjon …» under et datasett. «Bruk modellen» legger modellen til som en rad i CAS, og en beskjed sier hvilken. Visningen blir stående; tilbakepilen lukker den.
-- **Verktøykolonnen** (`Verktoykolonne`, 104 px) ligger til venstre inne i grafikken:
-  - De seks kjerneverktøyene: Flytt, Punkt, Linjestykke ▸, Mangekant ▸, Sirkel ▸ og Vinkel, med hurtigtast 1–6.
-  - Under en skillelinje kommer «Sist brukt».
-  - Nederst står «Alle verktøy».
-- **Hjelpepillen** (`Hjelpepille`) står øverst og midt i grafikken. Den viser ikonet til aktivt verktøy, «**Verktøy:** hva du gjør nå» og «Avbryt Esc».
-- **Varianter** (▸) åpner en meny ved siden av knappen, med hake på valgt variant.
-- **«Alle verktøy»** åpner et vindu med søk og grupper (Sist brukt, Punkter, Linjer, Konstruksjoner og flere). Hver rad har en knapp for å feste verktøyet i kolonnen.
+- **Verktøyhodet** (`Verktoykolonne`, 60 px høyt, i flukt med CAS-panelhodet) ligger øverst inne i 2D-grafikken (ingen sidekolonne som tar bredde):
+  - Seks faste verktøygrupper med hurtigtast 1–6 (ikon over kort norsk navn): Flytt, Punkt ▾, Linje ▾ (linjer + konstruksjoner), Mangekant ▾, Sirkel ▾ og Mål ▾.
+  - Klikk på gruppeknappen velger alltid sist brukte variant (standard første gang); den separate pilen eller `Pil ned` åpner variantmenyen rett under, med hake på valgt variant.
+  - Til høyre står «Alle verktøy» (`Alt+V`, sekundær `.kant`). Blir grafikkortet smalt, trekkes ytterste grupper inn i «Alle verktøy» én og én mens teksten beholdes.
+- **Hjelpepillen** (`Hjelpepille`) står øverst og midt i grafikken. Den viser ikonet og navnet til aktivt verktøy, «**Verktøy:** hva du gjør nå» og «Avbryt Esc».
+- **«Alle verktøy»** åpner et vindu med søk (som også treffer vanlige skoleord som «vinkelrett», «speil», «glider»), «Sist brukt» øverst og navngitte grupper. Ingen brukerstyrt festing (pin).
 - **Matematisk tastatur** åpnes over grafikken, aldri over panelet.
 - **Grafikken** har visningsknappene nederst til høyre (`ui/src/components/ViewCorner.tsx`): Innstillinger for grafikken, Akser og rutenett, Startvisning, Zoom inn og Zoom ut.
 
 ## 3D
 
-- **CAS-panel** (standard 440 px) og **3D-kort** med eget hode. Loggen eier objektene her også, og romverktøyene gir rader.
-- **Kortets hode** (`Panelhode`) har knappen «Verktøy» (åpner «Alle verktøy», uten feste-knapper siden 3D ikke har noen verktøykolonne) og segmentet Standard visning / Ovenfra / Forfra / Fra siden.
+- **CAS-panel** (standard 440 px) og **3D-kort** med samme **verktøyhode** øverst som i 2D (60 px, i flukt med CAS-panelhodet). Loggen eier objektene her også, og romverktøyene gir rader.
+- **Verktøyhodet i 3D** har fem faste grupper (hurtigtast 1–5): Flytt, Punkt ▾, Linje, Plan og Legeme ▾, knappen «Alle verktøy» (`Alt+V`) og menyen **«Visning ▾»** helt til høyre (Standard visning, Ovenfra, Forfra, Fra siden). Begge de to siste knappene forblir synlige også når panelet blir smalt.
 - **Hjelpepillen** brukes også i 3D.
 - Se «Grafer og figurer» for hvordan flater og legemer tegnes.
 

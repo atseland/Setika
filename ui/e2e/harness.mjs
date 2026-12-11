@@ -396,30 +396,19 @@ export async function start({ args = [] } = {}) {
   const tabs = () => page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ });
   const app = (name) => press(tabs().getByRole("tab", { name, exact: true }));
   /**
-   * Velg et verktøy: fra kolonnen i CAS når det står der, ellers fra «Alle verktøy», som åpnes fra
-   * kolonnen (CAS) eller fra «Verktøy» i korthodet (3D).
+   * Velg et verktøy: direkte fra verktøyhodet når knappen står der (klikk på gruppeknappen velger
+   * uten å åpne meny), ellers fra «Alle verktøy».
    */
   const tool = async (name) => {
     await idle();
-    const direct = page.getByRole("button", { name, exact: true });
+    const direct = page.locator(".verktoyhode").getByRole("button", { name, exact: true });
     if (await direct.count()) {
-      await press(direct);
-      // Knapper med varianter åpner også en meny ved siden av; den lukkes, så den ikke ligger over figuren.
-      const menu = page.getByRole("menu");
-      if (await menu.count()) {
-        await page.keyboard.press("Escape");
-        await menu.waitFor({ state: "detached" });
-      }
+      await press(direct.first());
       return;
     }
     const all = page.getByRole("dialog", { name: "Alle verktøy", exact: true });
     if (!(await all.count())) {
-      const opener = page.getByRole("button", { name: "Alle verktøy", exact: true });
-      await press(
-        (await opener.count())
-          ? opener
-          : page.getByRole("button", { name: "Verktøy", exact: true }),
-      );
+      await press(page.getByRole("button", { name: "Alle verktøy", exact: true }));
     }
     return press(all.getByRole("button", { name, exact: true }).first());
   };

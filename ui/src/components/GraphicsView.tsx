@@ -29,7 +29,7 @@ import {
   sizes,
   viewportOf,
 } from "../viewstate";
-import { allToolsOpen, hasColumn } from "../geometryTools";
+import { allToolsOpen, hasToolHeader } from "../geometryTools";
 import A11yNavigator from "./A11yNavigator";
 import AllTools from "./AllTools";
 import AxisNames from "./AxisNames";
@@ -43,8 +43,8 @@ export default function GraphicsView(props: { view: ViewId }) {
   // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» eller «graphics2» som tekst
   const view = props.view;
   let canvas!: HTMLCanvasElement;
-  // Verktøykolonnen står i grafikken i CAS (der lager verktøyene rader).
-  const columned = () => hasColumn() && view === "graphics";
+  // Verktøyhodet står øverst i grafikken i 2D (der lager verktøyene rader); ikke i regnearket.
+  const headed = () => hasToolHeader() && view === "graphics";
   const [base, setCamera] = cameras[view];
   // Målestokken loddrett følger dokumentets innstillinger.
   const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(view) }));
@@ -203,9 +203,9 @@ export default function GraphicsView(props: { view: ViewId }) {
   });
 
   return (
-    <div class={["graphics", { "med-kolonne": columned() }]}>
-      {/* Nøklet på delappen: et bytte av delapp lager kolonnen på nytt. */}
-      <Show when={columned() ? app() : undefined} keyed>
+    <div class="graphics">
+      {/* Nøklet på delappen: et bytte av delapp lager verktøyhodet på nytt. */}
+      <Show when={headed() ? app() : undefined} keyed>
         {(_current) => <ToolColumn />}
       </Show>
       {/* Tegneflaten med alt som ligger oppå den, også hjelpepillen. */}
@@ -270,7 +270,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         </Show>
         <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       </div>
-      <Show when={columned() && allToolsOpen()}>
+      <Show when={headed() && allToolsOpen()}>
         <AllTools />
       </Show>
     </div>

@@ -58,9 +58,12 @@ describe("3D", () => {
   const view = async (name) => {
     await t.idle();
     await t.page
-      .getByRole("group", { name: "Visninger" })
-      .getByRole("button", { name, exact: true })
+      .locator(".space-view")
+      .getByRole("button", { name: "Visning", exact: true })
       .click();
+    const menu = t.page.getByRole("menu", { name: "Visninger", exact: true });
+    await menu.getByRole("menuitemradio", { name, exact: true }).click();
+    await menu.waitFor({ state: "detached" });
     await t.idle();
   };
 

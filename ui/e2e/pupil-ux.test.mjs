@@ -289,9 +289,9 @@ describe("Elev- og lærerflyt", () => {
   it("verktøynavn, CAS-feltet og fokusrammen får plass", async () => {
     await size(1440, 900);
     await t.show("Verktøy");
-    for (const name of ["Linjestykke", "Mangekant"]) {
+    for (const name of ["Linje", "Mangekant"]) {
       const label = t.page
-        .locator(".verktoykolonne")
+        .locator(".verktoyhode")
         .getByRole("button", { name, exact: true })
         .locator(".navn");
       const lines = await label.evaluate((span) => {
@@ -299,13 +299,7 @@ describe("Elev- og lærerflyt", () => {
         range.selectNodeContents(span);
         return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
       });
-      // Systemskriften på Linux (DejaVu Sans) er bredere enn på macOS og Windows; der deles
-      // navnet med bindestrek (se `.verktoykolonne .stripeknapp` i geometri.css), som er den tiltenkte reserveløsningen.
-      assert.equal(
-        lines,
-        process.platform === "linux" ? Math.min(lines, 2) : 1,
-        `${name} står på én linje`,
-      );
+      assert.equal(lines, 1, `${name} står på én linje`);
     }
 
     await size(800, 600);

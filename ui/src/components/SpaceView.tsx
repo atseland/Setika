@@ -1,10 +1,10 @@
 // 3D-visningen: scenen, tegningen og verktøyene. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { patternOf, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
-import { allToolsOpen, setAllToolsOpen } from "../geometryTools";
+import { allToolsOpen } from "../geometryTools";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, tool } from "../layout";
 import { standard, viewBox, type StandardView } from "../space/camera";
@@ -22,8 +22,9 @@ import { apply, needsValue, picked } from "../tools";
 import { reasonText, track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
 import AllTools from "./AllTools";
+import ContextMenu from "./ContextMenu";
 import Icon from "./Icon";
-import Panelhode from "./Panelhode";
+import ToolColumn from "./ToolColumn";
 import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
 import { cssColors, pixelRatio } from "../canvas";
@@ -34,8 +35,8 @@ import { ariaBool } from "../aria";
 
 /** Hvor lenge det må være stille før scenen lages i full oppløsning. */
 const SETTLE_MS = 220;
-/** Standardvisningen har egen Hjem-knapp i hjørnet, som i 2D. */
-const VIEWS: StandardView[] = ["top", "front", "side"];
+/** Kameravalgene i «Visning ▾»-menyen i 3D-verktøyhodet. */
+const VIEWS: StandardView[] = ["standard", "top", "front", "side"];
 
 export default function SpaceView() {
   let canvas!: HTMLCanvasElement;
@@ -53,6 +54,7 @@ export default function SpaceView() {
   const [selected, setSelected] = createSignal<number | null>(null);
   const [hover, setHover] = createSignal<Hit>();
   const [spinning, setSpinning] = createSignal(false);
+  const [viewMenu, setViewMenu] = createSignal<{ x: number; y: number; button: HTMLElement }>();
   // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
@@ -277,30 +279,49 @@ export default function SpaceView() {
 
   return (
     <div class="space-view">
-      <Panelhode title={t("panel.graphics3d")}>
-        {/* Verktøyene har ingen kolonne i 3D; de åpnes herfra i det samme vinduet som i Geometri. */}
-        <button
-          type="button"
-          class="tekstknapp kant"
-          aria-haspopup="dialog"
-          aria-expanded={ariaBool(allToolsOpen())}
-          aria-pressed={ariaBool(allToolsOpen())}
-          onClick={() => setAllToolsOpen(!allToolsOpen())}
-        >
-          {t("panel.tools")}
-        </button>
-        <div class="segment" role="group" aria-label={t("space.views")}>
-          <For each={VIEWS}>
-            {(id) => (
-              <button type="button" aria-pressed={ariaBool(isView(id))} onClick={() => show(id)}>
-                {t(`space.view.${id}`)}
-              </button>
-            )}
-          </For>
-        </div>
-      </Panelhode>
+      <ToolColumn
+        trailing={
+          <button
+            type="button"
+            class="tekstknapp kant visning-knapp"
+            data-key="trailing"
+            aria-haspopup="menu"
+            aria-expanded={ariaBool(viewMenu() !== undefined)}
+            onClick={(event) => {
+              const btn = event.currentTarget as HTMLElement;
+              if (viewMenu()) {
+                setViewMenu(undefined);
+              } else {
+                const box = btn.getBoundingClientRect();
+                setViewMenu({ x: box.left, y: box.bottom + 4, button: btn });
+              }
+            }}
+          >
+            <span>{t("space.viewButton")}</span>
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        }
+      />
+      <Show when={viewMenu()}>
+        {(open) => (
+          <ContextMenu
+            x={open().x}
+            y={open().y}
+            label={t("space.views")}
+            returnFocus={open().button}
+            onClose={() => setViewMenu(undefined)}
+            items={VIEWS.map((id) => ({
+              label: t(`space.view.${id}`),
+              checked: isView(id),
+              run: () => show(id),
+            }))}
+          />
+        )}
+      </Show>
       <Show when={allToolsOpen()}>
-        <AllTools fromHeader />
+        <AllTools />
       </Show>
       <div
         ref={container}

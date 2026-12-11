@@ -1,50 +1,76 @@
-// Verktøykolonnen (CAS) og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
+// Verktøyhodet (2D og 3D) og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
 // Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se choices.ts).
 import { createSignal } from "solid-js";
-import {
-  chosenVariants,
-  pinnedTools,
-  recentTools,
-  setChosenVariants,
-  setPinnedTools,
-  setRecentTools,
-} from "./choices";
-import { PREFIX, usableTools } from "./customTools";
+import { chosenVariants, recentTools, setChosenVariants, setRecentTools } from "./choices";
+import { PREFIX, toolTitle, usableTools } from "./customTools";
 import type { ToolId } from "./generated/contract";
 import { iconOr } from "./components/Icon";
 import { onSurfaceChange } from "./documentScope";
-import type { Key } from "./i18n";
+import { t, type Key } from "./i18n";
 import { app, PRESETS, setTool, type AppId, type ToolGroup } from "./layout";
 
-/** Et kjerneverktøy i kolonnen. Det første i `tools` er standardvarianten. */
-export interface CoreTool {
-  label: Key;
+/** En seksjon inne i en variantmeny (f.eks. Linjer + Konstruksjoner under «Linje»). */
+export interface CoreSection {
+  title: Key;
   tools: ToolId[];
 }
 
-/** De seks kjerneverktøyene, med hurtigtast 1–6 i denne rekkefølgen. */
-export const CORE: readonly CoreTool[] = [
+/** En verktøygruppe i verktøyhodet. Det første verktøyet er standardvarianten. */
+export interface CoreTool {
+  label: Key;
+  /** Flate varianter, eller tom når `sections` brukes. */
+  tools: ToolId[];
+  /** Grupperte varianter med skillelinje og overskrift i menyen. */
+  sections?: CoreSection[];
+}
+
+/** Alle verktøy-id-er i en gruppe, i rekkefølge. */
+export const coreTools = (core: CoreTool): ToolId[] =>
+  core.sections ? core.sections.flatMap((s) => s.tools) : core.tools;
+
+/** 2D-gruppene i verktøyhodet, med hurtigtast 1–6 i denne rekkefølgen. */
+export const CORE_2D: readonly CoreTool[] = [
   { label: "tool.move", tools: ["move"] },
-  { label: "tool.point", tools: ["point"] },
-  { label: "tool.segment", tools: ["segment", "segmentFixed"] },
+  { label: "tool.point", tools: ["point", "intersect", "midpoint", "pointOnObject"] },
+  {
+    label: "tool.line",
+    tools: [],
+    sections: [
+      { title: "group.lines", tools: ["segment", "line", "ray", "vector", "segmentFixed"] },
+      {
+        title: "group.constructions",
+        tools: ["perpendicular", "parallel", "perpBisector", "angleBisector", "tangents"],
+      },
+    ],
+  },
   { label: "tool.polygon", tools: ["polygon", "regularPolygon"] },
-  { label: "toolcolumn.circle", tools: ["circle", "circleRadius", "circle3"] },
-  { label: "tool.angle", tools: ["angle"] },
+  { label: "toolcolumn.circle", tools: ["circle", "circleRadius", "circle3", "compass"] },
+  { label: "toolcolumn.measure", tools: ["angle", "distance", "area", "slope"] },
 ];
 
-/**
- * Delappene med verktøykolonnen. Det verktøyene lager i CAS, blir en rad i loggen (se `adopt` i
- * Rust).
- */
-export const COLUMN_APPS: readonly AppId[] = ["cas"];
-export const hasColumn = (on: AppId = app()) => COLUMN_APPS.includes(on);
+/** 3D-gruppene i verktøyhodet, med hurtigtast 1–5 i denne rekkefølgen. */
+export const CORE_3D: readonly CoreTool[] = [
+  { label: "tool.move", tools: ["move"] },
+  { label: "tool.point", tools: ["point", "intersect"] },
+  { label: "tool.line", tools: ["line"] },
+  { label: "toolcolumn.plane", tools: ["plane"] },
+  { label: "toolcolumn.solid", tools: ["sphere", "prism", "pyramid"] },
+];
 
-/** Verktøygruppene en delapp har (`PRESETS` i layout.ts), til «Alle verktøy» og festet/sist brukt. */
+/** Delappene med verktøyhode øverst i grafikkortet (2D og 3D). */
+export const HEADER_APPS: readonly AppId[] = ["cas", "threeD"];
+export const hasToolHeader = (on: AppId = app()) => HEADER_APPS.includes(on);
+
+/** Verktøygruppene i hodet for delappen `on`. */
+export const coreOfApp = (on: AppId = app()): readonly CoreTool[] =>
+  on === "cas" ? CORE_2D : on === "threeD" ? CORE_3D : [];
+
+/** Verktøygruppene en delapp har (`PRESETS` i layout.ts), til «Alle verktøy» og sist brukt. */
 export const groupsOf = (on: AppId = app()): readonly ToolGroup[] => PRESETS[on].tools;
 
 const MAX_RECENT = 8;
 
-/** «Alle verktøy» er åpent (kolonnen i CAS og knappen i 3D åpner det samme vinduet).
+/** «Alle verktøy» er åpent (verktøyhodet i 2D og 3D åpner det samme vinduet).
  * `ownedWrite`: vinduet setter den tilbake i sin egen opprydding (ellers en dev-feil i Solid 2). */
 export const [allToolsOpen, setAllToolsOpen] = createSignal(false, { ownedWrite: true });
 // Verktøylistene er ulike i 2D og 3D, så vinduet lukkes når flaten byttes.
@@ -57,18 +83,20 @@ export function iconFor(id: string): string {
   return iconOr(own?.icon ?? "", "tools");
 }
 
-/** Verktøyet kjerneknappen starter: varianten som sist ble valgt, ellers standardvarianten. */
-export const variantOf = (core: CoreTool): ToolId =>
-  core.tools.find((id) => chosenVariants().includes(id)) ?? core.tools[0];
+/** Verktøyet gruppeknappen starter: varianten som sist ble valgt, ellers standardvarianten. */
+export const variantOf = (core: CoreTool): ToolId => {
+  const all = coreTools(core);
+  return all.find((id) => chosenVariants().includes(id)) ?? all[0];
+};
 
-/** Kjerneknappen verktøyet `id` er en variant av, om det er et kjerneverktøy. */
-export const coreOf = (id: string): CoreTool | undefined =>
-  CORE.find((c) => (c.tools as string[]).includes(id));
+/** Gruppen verktøyet `id` hører til i gjeldende (eller angitt) delapp. */
+export const coreOf = (id: string, on: AppId = app()): CoreTool | undefined =>
+  coreOfApp(on).find((c) => (coreTools(c) as string[]).includes(id));
 
-/** Alle verktøy en delapp har; de brukeren har laget kommer sist (bare der kolonnen står). */
+/** Alle verktøy en delapp har; de brukeren har laget kommer sist (i 2D). */
 export function toolsOf(on: AppId = app()): string[] {
   const own = groupsOf(on).flatMap((group) => group.tools) as string[];
-  return hasColumn(on) ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
+  return on === "cas" ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 
 /** Verktøy som er en handling i et panel (som «Sett inn» i CAS), ikke en modus i grafikken. */
@@ -85,25 +113,39 @@ export function onToolAction(id: string, run: () => void): () => void {
   };
 }
 
-/** Velg et verktøy fra kolonnen, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
+/** Velg et verktøy fra verktøyhodet, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
 export function selectTool(id: string) {
   const action = toolActions.get(id);
   setTool(action ? "move" : id);
   action?.();
   const core = coreOf(id);
-  if (core && core.tools.length > 1) {
-    const others = chosenVariants().filter((v) => !(core.tools as string[]).includes(v));
-    setChosenVariants([...others, id]);
+  if (core) {
+    const all = coreTools(core);
+    if (all.length > 1) {
+      const others = chosenVariants().filter((v) => !(all as string[]).includes(v));
+      setChosenVariants([...others, id]);
+    }
   }
   if (id !== "move")
     setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
 }
 
-/** Festede verktøy som finnes i delappen (et slettet eget verktøy er borte). */
-export const pinned = (): string[] => pinnedTools().filter((id) => toolsOf().includes(id));
-export const isPinned = (id: string) => pinnedTools().includes(id);
-export const togglePin = (id: string) =>
-  setPinnedTools(isPinned(id) ? pinnedTools().filter((p) => p !== id) : [...pinnedTools(), id]);
-
 /** Sist brukte verktøy som finnes i delappen, det nyeste først. */
 export const recent = (): string[] => recentTools().filter((id) => toolsOf().includes(id));
+
+/** Ekstra søkeord (skoleord/aliaser) fra språkfilen, på formen `id:ord1 ord2|id2:ord`. */
+function aliasesOf(id: string): string {
+  const raw = t("tools.aliases");
+  for (const part of raw.split("|")) {
+    const sep = part.indexOf(":");
+    if (sep > 0 && part.slice(0, sep) === id) return part.slice(sep + 1);
+  }
+  return "";
+}
+
+/** Om verktøyet `id` treffer søketeksten `query` (navn eller vanlige skoleord). */
+export function toolMatches(id: string, query: string): boolean {
+  if (!query) return true;
+  if (toolTitle(id).toLocaleLowerCase().includes(query)) return true;
+  return aliasesOf(id).toLocaleLowerCase().includes(query);
+}

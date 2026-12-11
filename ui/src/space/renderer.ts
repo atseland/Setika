@@ -121,6 +121,8 @@ void main() {
 }`;
 
 // Radialt fyll: 14 % ved lyspunktet oppe til venstre, 42 % ved randen.
+// Silhuetten: en tynn kontur i hel farge ytterst på kula, så den står tydelig mot bakgrunnen
+// også i mørkt tema (M-3). Fyllet inni er like gjennomsiktig som før.
 const SPHERE_FRAGMENT = `
 #include <clipping_planes_pars_fragment>
 uniform vec3 uColor;
@@ -129,8 +131,6 @@ void main() {
 #include <clipping_planes_fragment>
   vec3 n = normalize(vNormal);
   float t = clamp(length(n.xy - vec2(-0.28, 0.36)) / 1.5, 0.0, 1.0);
-  // Silhuetten: en tynn kontur i hel farge ytterst på kula, så den står tydelig mot bakgrunnen
-  // også i mørkt tema (M-3). Fyllet inni er like gjennomsiktig som før.
   float rim = smoothstep(0.93, 0.975, length(n.xy));
   gl_FragColor = vec4(uColor, mix(mix(0.14, 0.42, t), 1.0, rim));
 #include <colorspace_fragment>

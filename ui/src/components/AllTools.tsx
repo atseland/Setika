@@ -1,5 +1,5 @@
-// «Alle verktøy»: søk, grupper og en knapp per rad for å feste verktøyet i kolonnen (CAS).
-// Samme vindu åpnes fra «Verktøy» i 3D-kortet, der det ikke finnes noen kolonne å feste i.
+// «Alle verktøy»: søk (med skoleord/aliaser), «Sist brukt» og navngitte grupper.
+// Åpnes fra «Alle verktøy»-knappen i verktøyhodet (2D og 3D).
 import {
   createMemo,
   createSignal,
@@ -14,39 +14,35 @@ import { CUSTOM_TOOLS_ENABLED } from "../flags";
 import { loadTools, PREFIX, toolTitle, usableTools } from "../customTools";
 import {
   groupsOf,
-  hasColumn,
   iconFor,
-  isPinned,
   recent,
   selectTool,
   setAllToolsOpen,
-  togglePin,
+  toolMatches,
 } from "../geometryTools";
 import { t } from "../i18n";
+import { app } from "../layout";
 import { ToolIcon } from "./Icon";
-import { ariaBool } from "../aria";
 
 interface Group {
   title: string;
   tools: string[];
 }
 
-export default function AllTools(props: {
-  /** Under hodet til 3D-kortet i stedet for ved kolonnen. */ fromHeader?: boolean;
-}) {
+export default function AllTools() {
   let dialog!: HTMLDivElement;
   let search!: HTMLInputElement;
   const titleId = createUniqueId();
   const searchId = createUniqueId();
   const [query, setQuery] = createSignal("");
   const before = document.activeElement;
-  const pinnable = () => hasColumn();
+  const allowCustom = () => app() === "cas";
 
   void loadTools();
   onSettled(() => search.focus());
   onCleanup(() => {
     setAllToolsOpen(false);
-    // Fokus tilbake dit det var (en knapp i kolonnen eller i korthodet).
+    // Fokus tilbake dit det var (knappen i verktøyhodet).
     if (before instanceof HTMLElement && before.isConnected && before !== document.body)
       before.focus();
   });
@@ -57,12 +53,12 @@ export default function AllTools(props: {
     const all: Group[] = [
       { title: t("tools.recent"), tools: q ? [] : recent() },
       ...groupsOf().map((g) => ({ title: t(g.title), tools: g.tools as string[] })),
-      { title: t("tools.custom"), tools: hasColumn() ? own : [] },
+      { title: t("tools.custom"), tools: allowCustom() ? own : [] },
     ];
     return all
       .map((g) => ({
         ...g,
-        tools: g.tools.filter((id) => toolTitle(id).toLocaleLowerCase().includes(q)),
+        tools: g.tools.filter((id) => toolMatches(id, q)),
       }))
       .filter((g) => g.tools.length > 0);
   });
@@ -88,7 +84,7 @@ export default function AllTools(props: {
     return () => window.removeEventListener("keydown", escape, true);
   });
 
-  /** Pil opp og ned går mellom verktøyene (ikke festeknappene); fra søkefeltet ned til det første. */
+  /** Pil opp og ned går mellom verktøyene; fra søkefeltet ned til det første. */
   function arrows(event: KeyboardEvent) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!step) return;
@@ -101,12 +97,7 @@ export default function AllTools(props: {
   }
 
   return (
-    <div
-      ref={dialog}
-      class={["dialog alle-verktoy", { "fra-hode": props.fromHeader }]}
-      role="dialog"
-      aria-labelledby={titleId}
-    >
+    <div ref={dialog} class="dialog alle-verktoy fra-hode" role="dialog" aria-labelledby={titleId}>
       <div class="dialoghode">
         <div>
           <h2 id={titleId}>{t("tools.all")}</h2>
@@ -167,22 +158,6 @@ export default function AllTools(props: {
                         >
                           {toolTitle(id)}
                         </button>
-                        <Show when={pinnable()}>
-                          <button
-                            type="button"
-                            class="ikonknapp"
-                            aria-pressed={ariaBool(isPinned(id))}
-                            aria-label={t(isPinned(id) ? "tools.unpin" : "tools.pin", {
-                              name: toolTitle(id),
-                            })}
-                            title={t(isPinned(id) ? "tools.pinned" : "tools.pinHere")}
-                            onClick={() => togglePin(id)}
-                          >
-                            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" />
-                            </svg>
-                          </button>
-                        </Show>
                       </li>
                     )}
                   </For>
@@ -191,7 +166,7 @@ export default function AllTools(props: {
             )}
           </For>
         </Show>
-        <Show when={CUSTOM_TOOLS_ENABLED && pinnable() && !query()}>
+        <Show when={CUSTOM_TOOLS_ENABLED && allowCustom() && !query()}>
           <div class="alle-verktoy-egne">
             <For
               each={

@@ -1,26 +1,5 @@
-/* Geometri og 3D: verktøykolonnen, hjelpepillen og «Alle verktøy». Klassene (.verktoykolonne,
-   .stripeknapp, .hjelpepille, .verktoyrad) kommer fra designsystemet i design/components.css. */
-
-/* Kolonnen ligger inni grafikk-kortet, og tegneflaten starter der kolonnen slutter. */
-.graphics.med-kolonne > .graphics-surface {
-  margin-left: 104px;
-}
-
-.verktoykolonne {
-  overflow-y: auto;
-}
-
-.verktoykolonne .stripeknapp {
-  flex: none;
-  /* Lange navn (egne verktøy) deles med bindestrek, ikke midt i ordet. */
-  hyphens: auto;
-  overflow-wrap: anywhere;
-}
-
-.verktoykolonne-rom {
-  flex: 1 1 auto;
-  min-height: 8px;
-}
+/* Geometri og 3D: verktøyhodet, hjelpepillen og «Alle verktøy». Klassene (.verktoyhode,
+   .verktoyknapp, .hjelpepille, .verktoyrad) kommer fra designsystemet i design/components.css. */
 
 /* Hjelpepillen står øverst og midt i tegneflaten. Området er med hele tiden (tomt uten verktøy), så
    skjermleseren leser opp verktøyet når det velges; klikk går gjennom til figuren, unntatt «Avbryt». */
@@ -70,29 +49,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* «Alle verktøy» ligger i kortet, ved siden av kolonnen (3D: under korthodet). */
+/* «Alle verktøy» ligger i kortet, rett under verktøyhodet til høyre. */
 .alle-verktoy {
   position: absolute;
-  bottom: 12px;
-  left: 116px;
+  top: 66px;
+  right: 12px;
   z-index: var(--z-menu);
   width: 400px;
-  max-width: calc(100% - 128px);
-  height: min(700px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  height: min(700px, calc(100% - 78px));
   gap: 0;
   padding: 0;
   overflow: hidden;
   border-color: var(--kontur);
   box-shadow: 0 8px 24px rgb(13 32 68 / 0.16);
-}
-
-.alle-verktoy.fra-hode {
-  top: 68px;
-  right: 12px;
-  bottom: auto;
-  left: auto;
-  height: min(700px, calc(100% - 80px));
-  max-width: calc(100% - 24px);
 }
 
 .alle-verktoy .dialoghode {
