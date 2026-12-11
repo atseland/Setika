@@ -114,6 +114,8 @@ describe("mattefeltet i CAS", () => {
       (selector) => document.querySelector(selector).getValue("latex"),
       COMPOSER,
     );
-    assert.equal(latex, "f'x");
+    assert.equal(latex, "f^{\\prime}x");
+    await t.idle();
+    assert.match(await t.field().inputValue(), /^f'\s*\*?\s*x$/);
   });
 });

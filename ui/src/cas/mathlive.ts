@@ -1,6 +1,7 @@
 // MathLive (`<math-field>`) i CAS: lasting, fonter og innstillingene som gjør feltet til vårt.
 // Feltet selv er `components/MathField.tsx`; veien mellom feltets LaTeX og motorens tekst er
-// `latexBridge.ts`. Korpuset `mathlive-corpus.json` viser hva tastingen gir (spiken M0, B15).
+// `latexBridge.ts`. Korpuset `crates/skolecas-expr/tests/data/mathlive-corpus.json` viser hva
+// tastingen gir (spiken M0, B15).
 import type { MathfieldElement } from "mathlive";
 import { track } from "../transport";
 import textRegular from "@fontsource/stix-two-text/files/stix-two-text-latin-400-normal.woff2?url";

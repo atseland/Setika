@@ -41,7 +41,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // Raden er et mattefelt mens den er valgt, endret eller har en feil; ellers vises inndataen som
   // matte (brukerens valg g), og fokus på den gjør den til et felt.
   const editing = () => current() === row || changed(row) || failure() !== undefined;
-  const latex = () => slot().inputDisplay ?? (slot().inputLatex || undefined);
+  const latex = () => slot().inputDisplay ?? (slot().inputViewLatex || undefined);
   const isMarked = () => {
     const found = object();
     return found !== undefined && marked().has(found.id);
