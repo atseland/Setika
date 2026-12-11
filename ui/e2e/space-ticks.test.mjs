@@ -35,14 +35,29 @@ describe("tall på aksene i 3D", () => {
     assert.equal(placed[0], undefined);
     assert.ok(placed[1]);
     assert.equal(placed[2], undefined);
-    // To tall i samme punkt: x-aksen går foran y-aksen.
-    const same = placeTicks([tick(1, 4), tick(0, -4)], ORIGIN, (p) => ({
+    // To tall i samme punkt: på samme akse beholdes det første.
+    const same = placeTicks([tick(1, 4), tick(1, -4)], ORIGIN, (p) => ({
       x: 400,
       y: p.every((c) => c === 0) ? 300 : 100,
       visible: true,
     }));
     assert.equal(same.filter(Boolean).length, 1);
-    assert.ok(same[1]);
+    assert.ok(same[0]);
+  });
+
+  it("utelater tall nær en annen akse, og beholder tall som er tydelig på sin egen", () => {
+    // x-aksen går mot høyre, y-aksen rett opp, z-aksen rett ned; tallet på x ligger langt fra de andre.
+    const flat = ([x, y, z]) => ({ x: 400 + 30 * x, y: 300 - 30 * y + 30 * z, visible: true });
+    const placed = placeTicks([tick(0, 4), tick(1, 4), tick(2, 4)], ORIGIN, flat);
+    assert.ok(placed[0] && placed[1] && placed[2], "alle er entydige");
+    // y-aksen skråstilt nesten oppå x-aksen: tallene på y ligger ved x-aksen og utelates.
+    const close = ([x, y, z]) => ({
+      x: 400 + 30 * (x + y),
+      y: 300 + 30 * (0.1 * y + z),
+      visible: true,
+    });
+    const near = placeTicks([tick(0, 4), tick(1, 4)], ORIGIN, close);
+    assert.deepEqual(near, [undefined, undefined], "ingen tall er entydige");
   });
 
   it("gir samme svar hver gang", () => {
