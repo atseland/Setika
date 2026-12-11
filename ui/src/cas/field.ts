@@ -15,11 +15,17 @@ export const isMathField = (node: unknown): node is CasMathField =>
   node instanceof HTMLElement && node.localName === "math-field" && "setText" in node;
 
 /**
- * Teksten fra starten av feltet til markøren, som motoren leser den (MathLives ascii-math for
- * stykket; godt nok for ordet og kommandoen ved markøren). Forslagene og hjelpen bruker den.
+ * Feltet som tekst, og markøren i den: MathLives ascii-math, godt nok for ordet og kommandoen ved
+ * markøren (forslagene og hjelpen). Ascii-math skiller bokstaver med mellomrom («F a k t»); de
+ * fjernes, så navnene står slik eleven skrev dem.
  */
-export const textBeforeCaret = (field: MathfieldElement) =>
-  field.getValue(0, field.position, "ascii-math");
+export function textAround(field: MathfieldElement): { value: string; caret: number } {
+  const before = asTyped(field.getValue(0, field.position, "ascii-math"));
+  const rest = asTyped(field.getValue(field.position, field.lastOffset, "ascii-math"));
+  return { value: before + rest, caret: before.length };
+}
+
+const asTyped = (ascii: string) => ascii.replace(/(?<=\p{L}) (?=\p{L})/gu, "");
 
 /** LaTeX for en tekst med plassholdere (`from..to` i `text`) fra motoren, til `insert`. */
 export function withPlaceholders(text: string, placeholders: readonly [number, number][]) {

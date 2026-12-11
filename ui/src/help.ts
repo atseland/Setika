@@ -5,7 +5,7 @@ import { helpApi, type Field } from "./helpApi";
 import { drill, panels, setDrill, showPanel } from "./layout";
 import { fail } from "./state";
 import { recentHelp, setRecentHelp } from "./choices";
-import { isMathField, textBeforeCaret, withPlaceholders, type CasMathField } from "./cas/field";
+import { isMathField, textAround, withPlaceholders, type CasMathField } from "./cas/field";
 
 /** Et felt med forslag: et vanlig `<input>` eller CAS-feltets `<math-field>` (B15). */
 export type TextTarget = HTMLInputElement | CasMathField;
@@ -21,15 +21,13 @@ export const fieldInput = (node: unknown): TextTarget | undefined =>
 export const fieldOf = (input: TextTarget) => input.dataset.complete as Field;
 
 /**
- * Teksten forslagene og hjelpen leser, og markøren i den. I mattefeltet er det stykket fram til
- * markøren som tekst, så markøren står sist.
+ * Teksten forslagene og hjelpen leser, og markøren i den.
  */
 export function textAt(input: TextTarget): { value: string; caret: number } {
   if (input instanceof HTMLInputElement) {
     return { value: input.value, caret: input.selectionStart ?? input.value.length };
   }
-  const value = textBeforeCaret(input);
-  return { value, caret: value.length };
+  return textAround(input);
 }
 
 const MOST_RECENT = 10;

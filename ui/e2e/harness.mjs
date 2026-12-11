@@ -533,10 +533,15 @@ export async function start({ args = [] } = {}) {
   /** Markørens plass i CAS-feltet: stykket før markøren som tekst (MathLives ascii-math). */
   async function casCaret(selector) {
     await idle();
-    return page
-      .locator(selector)
-      .first()
-      .evaluate((el) => el.getValue(0, el.position, "ascii-math"));
+    return (
+      page
+        .locator(selector)
+        .first()
+        // Uten mellomrommene ascii-math setter mellom bokstaver, som `textAround` i appen.
+        .evaluate((el) =>
+          el.getValue(0, el.position, "ascii-math").replace(/(?<=\p{L}) (?=\p{L})/gu, ""),
+        )
+    );
   }
 
   /**

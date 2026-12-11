@@ -21,14 +21,29 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   const options = () => list().getByRole("option");
   const activeParam = () => t.page.locator("[data-active-param]");
   const help = () => t.page.getByRole("dialog", { name: "Kommandohjelp" });
+  /**
+   * Det som er merket. I CAS-feltet (mattefeltet) er en plassholder en boks, ikke tekst: der gis
+   * `□` når markøren står i en plassholder.
+   */
   const selection = (field) =>
     field.evaluate((f) =>
       "setText" in f
-        ? JSON.stringify({ v: f.value, s: f.selection, sel: f.getValue(f.selection, "latex") })
+        ? f.getValue(f.selection, "latex").replaceAll("\\placeholder{}", "□")
         : f.value.slice(f.selectionStart, f.selectionEnd),
     );
+  /** Teksten i feltet, uten mellomrom (mattefeltet skriver ikke mellomrom). */
   const value = (field, wanted) =>
-    t.until(async () => (await field.inputValue()) === wanted, `feltet «${wanted}»`);
+    t.until(
+      async () => (await field.inputValue()).replace(/\s/g, "") === wanted.replace(/\s/g, ""),
+      `feltet «${wanted}»`,
+    );
+  /** Mattefeltets innhold, med plassholderne som `□`. */
+  const shape = (field, wanted) =>
+    t.until(
+      async () =>
+        (await field.evaluate((f) => f.value.replaceAll("\\placeholder{}", "□"))) === wanted,
+      `feltet «${wanted}»`,
+    );
   const selected = (field, wanted) =>
     t.until(async () => (await selection(field)) === wanted, `merkingen «${wanted}»`);
   const param = (wanted) =>
@@ -68,15 +83,15 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.match(await t.page.locator("[data-completion-status]").textContent(), /^\d+ forslag/);
 
     await input().press("Enter");
-    await value(input(), "Løs(<Likning>; <Variabel>)");
-    await selected(input(), "<Likning>");
+    await shape(input(), "Løs(□;□)");
+    await selected(input(), "□");
     assert.equal(await input().getAttribute("aria-expanded"), "false");
     assert.equal((await t.objects()).length, 0, "Enter valgte forslaget uten å sende inn");
     await param("<Likning>");
 
     await write(input(), "x^2 = 4");
     await input().press("Tab");
-    await selected(input(), "<Variabel>");
+    await selected(input(), "□");
     await param("<Variabel>");
     await write(input(), "x");
     await input().press("Enter");
@@ -103,7 +118,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await input().fill("");
     await suggest(input(), "sqr");
     await input().press("Tab");
-    await value(input(), "sqrt(<Tall>)");
+    await shape(input(), "sqrt(□)");
     await write(input(), "16");
     await input().press("Tab");
     assert.equal(await input().evaluate((f) => f === document.activeElement), false);
@@ -145,7 +160,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     const row = t.casField(1);
     await suggest(row, "Fakt");
     await row.press("Enter");
-    await selected(row, "<Uttrykk>");
+    await selected(row, "□");
     await write(row, "x^2 - 9");
     await row.press("Enter");
     await t.until(
