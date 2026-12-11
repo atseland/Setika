@@ -48,6 +48,7 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     const state = await b.execute(() => ({
       keys: window.__keys,
       rows: document.querySelectorAll(".cas-row").length,
+      row: document.querySelector(".cas-row")?.textContent,
       active: document.activeElement?.id,
       value: document.getElementById("cas-ny")?.value,
       name: document.getElementById("cas-ny")?.getAttribute("aria-label"),
