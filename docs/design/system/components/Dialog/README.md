@@ -8,5 +8,6 @@ Modale dialoger for korte oppgaver: gi nytt navn, ny fil, eksporter, send figur,
 - Tittelen (`dialogtittel`) er et spørsmål eller en handling. Under kan en kort `.mat-s`-linje vise hva dialogen gjelder.
 - Felt har etikett over og hjelpetekst under.
 - `.dialogfot`: hovedknappen nederst til høyre med et verb («Gi nytt navn», «Lagre …»), Avbryt foran. Et tredje valg som «Ikke lagre» står helt til venstre som `.tekstknapp`.
+- Hovedknappen i dialoger er `.tekstknapp.primar` (Innstillinger «Bruk», Egenskaper «Ferdig»), i begge temaer. Et felt i dialogen som kan rulles (`.rullesignal`, `components.css`) viser skygge i kanten med mer innhold og et alltid synlig rullefelt.
 - Teksten i dialogen bruker appens vanlige skrift (`tekst`). Bare matematikk står i `matte`.
 - Fokus går til første felt når dialogen åpnes, og tilbake til knappen som åpnet den når den lukkes. Esc lukker.

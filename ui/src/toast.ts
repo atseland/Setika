@@ -45,9 +45,9 @@ onNewDocument(() => toast()?.action && setToast(undefined));
 // Det samme for en knapp som angrer noe på den andre flaten: angrelogg og revisjon er per flate.
 onSurfaceChange(() => toast()?.action && setToast(undefined));
 
-/** Hvor lenge beskjeden står, i millisekunder: lengre tekst får lengre tid. En beskjed med knapp
+/** Hvor lenge beskjeden står, i millisekunder: lengre tekst får lengre tid; minst 6 s (WCAG 2.2.1). En beskjed med knapp
  *  («Angre») står til den lukkes, avløses eller trekkes (`undefined`; brukerens valg 2026-12-11). */
 export const duration = (shown: Toast): number | undefined =>
   shown.action
     ? undefined
-    : Math.min(15_000, (shown.kind === "error" ? 7000 : 4000) + 60 * shown.text().length);
+    : Math.min(15_000, (shown.kind === "error" ? 8000 : 6000) + 60 * shown.text().length);

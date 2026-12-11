@@ -417,3 +417,36 @@
 .probability-table .tabell tbody tr.er-valgt th {
   background: var(--matte-flate);
 }
+
+/* Hypotesetest: «Utfør testen» står fast nederst i venstre kort; skjemaet ruller over den. */
+.probability-fot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--linje);
+  background: var(--flate);
+}
+
+.probability-fot .primar {
+  justify-content: center;
+  min-height: 52px;
+  font-size: 18px;
+}
+
+.probability-fot .error {
+  margin: 0;
+}
+
+/* Lave vinduer (1024×640): mindre luft, så mer av skjemaet står synlig før det ruller. */
+@media (max-height: 800px) {
+  .probability-body {
+    gap: 18px;
+    padding-block: 16px;
+  }
+
+  .ss-intervall {
+    padding-top: 16px;
+  }
+}

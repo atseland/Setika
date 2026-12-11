@@ -514,7 +514,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
             </div>
           </nav>
           <div
-            class="inn-innhold"
+            class="inn-innhold rullesignal"
             role="tabpanel"
             id={`${prefix}-panel`}
             aria-labelledby={`${prefix}-tab-${tab()}`}
@@ -534,7 +534,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           <button type="button" onClick={cancel}>
             {t("common.cancel")}
           </button>
-          <button type="submit" class="primary">
+          <button type="submit" class="tekstknapp primar">
             {t("common.ok")}
           </button>
         </div>

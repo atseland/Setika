@@ -111,7 +111,7 @@
   "cas.empty.title": "Skriv nederst og trykk Enter. For eksempel:",
   "cas.empty.solve": "Løs(x^2 = 4)",
   "cas.input": "CAS-inntasting for rad {row}",
-  "cas.placeholder": "f.eks. f(x) := x^2",
+  "cas.placeholder": "f(x) := x^2",
   "cas.delete": "Slett rad {row}",
   "cas.reference": "Sett inn ${row}",
   "cas.modes": "Operasjon",
