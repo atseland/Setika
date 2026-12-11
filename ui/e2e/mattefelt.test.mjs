@@ -63,14 +63,13 @@ describe("mattefeltet i CAS", () => {
         console.log(JSON.stringify(placed));
         continue;
       }
-      const outs = await t.page.evaluate(() => {
+      await t.page.evaluate(() => {
         const el = document.querySelector("#cas-ny");
         window.__outs = [];
         el.addEventListener("move-out", (e) => window.__outs.push(e.detail.direction), {
           once: true,
         });
       });
-      void outs;
       await t.page.keyboard.press(key);
       const result = await t.page.evaluate(() => {
         const el = document.querySelector("#cas-ny");
