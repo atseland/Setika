@@ -61,7 +61,12 @@ const KEYS: Record<string, string> = {
 };
 
 // Korpustesten (e2e/mathlive-spike.test.mjs) lager egne felt med og uten innstillingene over.
-if (MATHLIVE_SPIKE) Object.assign(window, { __mathliveSpike: { harden, load: loadMathlive } });
+// Testen i den ekte appen leser også hva CSP-en har stoppet (et stoppet forsøk teller som nett).
+if (MATHLIVE_SPIKE) {
+  const blocked: string[] = [];
+  document.addEventListener("securitypolicyviolation", (e) => blocked.push(e.blockedURI));
+  Object.assign(window, { __mathliveSpike: { harden, load: loadMathlive, blocked } });
+}
 
 export function insertKey(field: MathfieldElement, text: string) {
   field.insert(KEYS[text] ?? text, { format: "latex", selectionMode: "placeholder" });
