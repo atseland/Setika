@@ -72,7 +72,17 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
       await t.page.goto(`${t.url}/?mathlive`);
       await t.tabs().waitFor();
       await t.app("2D");
-      await t.page.locator("math-field#cas-ny").waitFor();
+      try {
+        await t.page.locator("math-field#cas-ny").waitFor({ state: "attached" });
+      } catch (error) {
+        const info = await t.page.evaluate(() => ({
+          url: location.href,
+          spike: document.querySelectorAll(".mathlive-spike").length,
+          inputs: [...document.querySelectorAll("input[data-math]")].map((i) => i.id),
+        }));
+        console.log(`FEILSØK ${JSON.stringify({ info, errors: t.errors })}`);
+        throw error;
+      }
     },
     { timeout: 600_000 },
   );
