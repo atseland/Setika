@@ -99,7 +99,7 @@ describe("mattefeltet i CAS", () => {
     const { kept } = await press("1+2", "1Q+2", "ArrowUp");
     assert.ok(!kept, "pil opp fra øverste nivå går til raden over");
     await t.until(
-      () => t.page.evaluate(() => document.activeElement?.closest?.('[data-cas-row="1"]') != null),
+      () => t.page.evaluate(() => document.activeElement?.closest('[data-cas-row="1"]') != null),
       "fokus på rad 1",
     );
   });
