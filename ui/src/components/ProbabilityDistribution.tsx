@@ -1,4 +1,5 @@
 // Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
+import { glideFyll } from "../glidestil";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { documentEpoch } from "../documentScope";
@@ -338,6 +339,7 @@ export default function ProbabilityDistribution() {
                       max={p().max}
                       step={p().step}
                       value={p().value ?? p().min}
+                      style={glideFyll(p().min, p().max, p().value ?? p().min)}
                       onInput={(e) => preview(setParameter(s(), p().key, e.currentTarget.value))}
                       onPointerUp={settle}
                       onBlur={settle}

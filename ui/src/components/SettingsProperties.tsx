@@ -1,6 +1,7 @@
 // Egenskapene til ett eller flere objekter, i dialogen «Egenskaper» («Ferdig», Escape lukker).
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
+import { glideFyll } from "../glidestil";
 import {
   createDeferred,
   createSignal,
@@ -170,6 +171,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         max={max}
         step={step}
         value={values[key]}
+        style={glideFyll(min, max, values[key])}
         onInput={(e) => set(key, e.currentTarget.valueAsNumber, false)}
         onChange={() => void commit()}
       />
