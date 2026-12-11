@@ -5,7 +5,7 @@ import type { Orbit } from "../generated/dto";
 export type { Orbit };
 
 export const HOME: Orbit = {
-  azimuth: -0.7,
+  azimuth: -0.45,
   elevation: Math.PI / 7,
   center: [0, 0, 0],
   half: 5,
