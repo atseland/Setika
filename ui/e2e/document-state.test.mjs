@@ -503,10 +503,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await edit.fill("a = 2");
     await t.idle();
     const held = await hold((call) => call.command === "cas_eval");
-    await edit.press("Enter");
-    await held.arrived();
-    await input().focus();
-    held.release();
+    // Slippes også når testen feiler; ellers henger opprydningen på kallet som holdes.
+    try {
+      await edit.press("Enter");
+      await held.arrived();
+      await input().focus();
+    } finally {
+      held.release();
+    }
     await t.idle();
     assert.equal(held.seen.length, 1);
   });

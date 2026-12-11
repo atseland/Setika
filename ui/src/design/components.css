@@ -170,7 +170,7 @@
 .casrad .inn { display: block; width: 100%; min-height: 36px; padding: 6px 10px; border: 1.5px solid transparent; border-radius: var(--radius-s); background: transparent; color: var(--blekk); font: 400 17px/1.3 var(--font-mono); text-align: left; }
 .casrad .inn:hover { border-color: var(--kontur); }
 .casrad .inn.mattefelt:focus-within { border-color: var(--fokus); background: var(--flate); }
-.casrad .cas-input-vist { overflow-x: auto; padding-block: 4px; font: 400 20px/1.3 var(--font-matte); cursor: text; }
+.casrad .cas-input-vist { overflow-x: auto; padding-block: 2px; font: 400 20px/1.3 var(--font-matte); cursor: text; }
 .casrad .svar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px; padding-left: 10px; }
 .casrad .svar .mat { flex: 1 1 auto; min-width: 0; }
 .casrad.er-aktiv { background: var(--matte-flate); }
