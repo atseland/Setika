@@ -312,3 +312,39 @@ fn arrow_steps_move_one_bound_and_write_down_the_other() {
     let s = settings("binomial", &[("p", "2")], Mode::Left, "", "3");
     assert_eq!(session.probability_nudge(&s, BoundKey::B, true), None);
 }
+
+#[test]
+fn equals_only_when_rounding_kept_the_value() {
+    let session = Session::new();
+    let outcome = |s: &Settings| session.probability(s, None).result.unwrap();
+    // 0.9453125 vises som 0.945313 og 94.53 %: begge er avrundet.
+    let o = outcome(&settings("binomial", &[("n", "10"), ("p", "0.5")], Mode::Left, "", "7"));
+    assert!(!o.probability_exact && !o.percent_exact);
+    // 0.171875 står uavkortet med seks desimaler, men 17.1875 % er avrundet til 17.19 %.
+    let o = outcome(&settings("binomial", &[], Mode::Left, "", "3"));
+    assert!(o.probability_exact && !o.percent_exact);
+    // 0.5 og 1 er eksakte begge steder.
+    let o = outcome(&settings("normal", &[("mu", "0"), ("sigma", "1")], Mode::Left, "", "0"));
+    assert!(o.probability_exact && o.percent_exact, "{o:?}");
+    let o = outcome(&settings("binomial", &[], Mode::Between, "0", "10"));
+    assert_eq!(o.probability_text, "1");
+    assert!(o.probability_exact && o.percent_exact);
+    // Kontinuerlig: P(X ≤ 1.959964) er 0.975000, men ikke nøyaktig.
+    let o =
+        outcome(&settings("normal", &[("mu", "0"), ("sigma", "1")], Mode::Left, "", "1.959964"));
+    assert!(!o.probability_exact);
+    // Tierpotens: 1/1024 = 9.765625e-4 er avrundet til fire siffer.
+    assert!(!super::probability_exact(1.0 / 1024.0 / 16.0));
+    assert!(super::probability_exact(0.0));
+    assert!(super::shows_exactly(0.125, 4) && !super::shows_exactly(1.0 / 3.0, 4));
+}
+
+#[test]
+fn readout_signs_follow_rounding() {
+    let session = Session::new();
+    let s = settings("normal", &[("mu", "0"), ("sigma", "1")], Mode::Left, "", "0");
+    let chart = session.probability(&s, None).result.unwrap().chart;
+    let middle = &chart.readouts[chart.readouts.len() / 2];
+    assert!(middle.contains("x = 0:") && middle.contains("P(X ≤ x) = 0.5"), "{middle}");
+    assert!(middle.contains("f(x) ≈ 0.3989"), "{middle}");
+}

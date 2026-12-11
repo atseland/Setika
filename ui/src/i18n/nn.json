@@ -311,6 +311,7 @@
   "probability.inexact": "Sannsynet kan ikkje treffast nøyaktig. Grensene er valde slik at det blir minst så stort.",
   "probability.noResult": "Rett opp feilen for å sjå sannsynet.",
   "probability.describe": "{distribution}. {expression} er {percent}.",
+  "probability.describeApprox": "{distribution}. {expression} er om lag {percent}.",
   "probability.approximation": "Normaltilnærming (μ = {mean}, σ = {deviation}) med heiltalskorreksjon: {value}.",
   "probability.approximationPoor": "Variansen er under 5, så tilnærminga er grov.",
   "probability.mean": "Forventning E(X)",

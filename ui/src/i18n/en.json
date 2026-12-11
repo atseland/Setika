@@ -311,6 +311,7 @@
   "probability.inexact": "The probability cannot be hit exactly. The bounds are chosen so that it is at least as large.",
   "probability.noResult": "Fix the error to see the probability.",
   "probability.describe": "{distribution}. {expression} is {percent}.",
+  "probability.describeApprox": "{distribution}. {expression} is about {percent}.",
   "probability.approximation": "Normal approximation (μ = {mean}, σ = {deviation}) with continuity correction: {value}.",
   "probability.approximationPoor": "The variance is below 5, so the approximation is rough.",
   "probability.mean": "Mean E(X)",

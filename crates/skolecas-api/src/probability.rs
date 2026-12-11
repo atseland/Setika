@@ -192,7 +192,11 @@ pub struct Outcome {
     pub expression: String,
     pub probability: f64,
     pub probability_text: String,
+    /// `probability_text` er verdien uten avrunding (grensesnittet skriver `=`, ellers `≈`).
+    pub probability_exact: bool,
     pub percent_text: String,
+    /// Samme for `percent_text`; prosenten er rundet av til fire siffer og er oftere avrundet.
+    pub percent_exact: bool,
     /// Grensene ble regnet ut fra en oppgitt sannsynlighet.
     pub solved: bool,
     /// Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger).
@@ -285,6 +289,23 @@ pub(crate) fn probability_text(p: f64) -> String {
         // hånd, selv når regnefeilen har lagt dem en hårsbredd under.
         decimal_text((p * 1e6 + 1e-6).round() / 1e6)
     }
+}
+
+/// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:
+/// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12), ellers `≈`.
+pub(crate) fn probability_exact(p: f64) -> bool {
+    if p != 0.0 && p.abs() < 1e-4 {
+        shows_exactly(p, 4)
+    } else {
+        (p - (p * 1e6 + 1e-6).round() / 1e6).abs() <= 1e-12
+    }
+}
+
+/// Står `value` uavkortet når det skrives med `digits` gjeldende siffer? Relativ toleranse 1e-12.
+pub(crate) fn shows_exactly(value: f64, digits: u8) -> bool {
+    let rounded: f64 =
+        format!("{:.*e}", usize::from(digits.max(1)) - 1, value).parse().unwrap_or(f64::NAN);
+    (value - rounded).abs() <= 1e-12 * value.abs()
 }
 
 pub(crate) fn percent_text(p: f64) -> String {
@@ -843,7 +864,9 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 b,
                 probability: p,
                 probability_text: probability_text(p),
+                probability_exact: probability_exact(p),
                 percent_text: percent_text(p),
+                percent_exact: shows_exactly(100.0 * p, 4),
                 solved: wanted.is_some(),
                 inexact: wanted.is_some_and(|w| (w - p).abs() > 1e-6),
                 approximation,
