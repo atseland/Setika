@@ -51,6 +51,7 @@ Punkter der noe venter på brukerens valg. Orkestratoren skal ikke avgjøre dem 
 | V13 | Om-visningen (V12) viser bare tredjepartslisensene som har en fil i `docs/lisenser/`: skriftene i eksporterte bilder og Python-delen. Webskriftene (STIX Two, OpenDyslexic), KaTeX, three.js, Solid, Tauri og Rust-cratene har ingen lisensfil der. Skal de med, og hvor mye (alle avhengigheter eller bare det som bakes inn)? [forslag] fra agenten som bygde V12. | Brief for V12 (bare skrifter og Python) | [kode] `ui/dist/assets` har `stix-two-*` og `OpenDyslexic-*` etter `pnpm build`; `docs/lisenser/` har ingen fil for dem (2026-12-10). |
 | V14 | Versjonsnummeret står tre steder: `Cargo.toml` (workspace), `src-tauri/tauri.conf.json` og `ui/package.json`, alle `0.1.0`. Om-visningen leser `ui/package.json`. Ingenting holder dem like. [forslag] | Arbeidet med V12 | [kode] Sjekket 2026-12-10. |
 | V17 | Rydding i appens CSS etter én flate: døde regler (`.objekt`, `ui/src/styles/utforsk.css`, `.varsel` i `components.css`, som bare forhåndsvisningen bruker) og knapper med egne klasser ved siden av `.tekstknapp`. Varsel-forhåndsvisningen tegner fortsatt `.varsel`, ikke appens `.toast`. [forslag] | Designsystem-oppdateringen 2026-12-11 | [kode] Ikke rettet; ingen oppførsel endres. |
+| V18 | Åpne punkter etter rådgiverens gjennomgang av inntastingen (forslag, venter på brukeren): R2 tillater valg etter komma når bare ett element står foran (`Deriver(f, x)`), mens U1 sier `;` (om alle kommandoer følger U1, er ikke sjekket); biter med parametre og symbolske knekkpunkter (`x < k`); `Grense(f'(x), x, −2, −)` i et knekkpunkt fra `Deriver`; `a(n) := 2n + 1, n >= 1` er en funksjon med reell definisjonsmengde (F9). | [inntasting.md:68](inntasting.md) | [docs] Ikke sjekket i koden. |
 | V10 | Navn og ordlyd: «Nye» i «Nye punkter» passer dårlig for punkter fra en annen fane (A1, avvist, men ordlyden skal vurderes). | A1 i [cas-flate-codex-backlog.md](review/2026-12-08/cas-flate-codex-backlog.md) | [docs] Liten, men brukerens ord. |
 
 ## Kjente feil elever eller lærere kan treffe (E)
@@ -86,6 +87,11 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E25 | Skjermleserteksten for valgt objekt i 2D («valgt: …») oppdateres ikke når objektets tekst endres mens det er valgt: strengen bygges én gang i `<Show>`-barnet (`ui/src/components/GraphicsView.tsx:225`). Fantes på `main` (Solid 1.x). | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) (dev-advarsel) | [kode] Ikke gjenskapt i appen. |
 | E28 | B15/R1: redigerbar LaTeX skriver navn tett (`a b` blir `ab`) når det leses likt med navnene som finnes nå (agentens valg). Redigeres og lagres en rad `a b`, blir den `ab`; defineres `ab` senere, endrer raden mening. Mulig retting [forslag]: skriv `a\,b` når teksten hadde mellomrom mellom navn. | R1-rapport 2026-12-11 | [docs] Ikke gjenskapt. |
 
+| E29 | Kjente kappløp mellom to flater (flettet med kjente begrensninger, brukerens valg O1 2026-12-10): Angre midt i et fanebytte (F2), slipp etter draging får feil flate (F3), tre hentefeil setter fanen tilbake uten bekreftelse (F6), «Mente du» før sletting er besvart skriver om en annen rad (F11), sent svar på «Flytt til 3D» overstyrer nyere fanevalg (F12). Felles årsak: rader omtales med radnummer; fast id per rad (O2) er ikke valgt. Også: e2e-testen for F10 er ikke sjekket rød før rettingen. | [to-flater-backlog.md](review/2026-12-10/to-flater-backlog.md) | [docs] Ikke rettet; krever to handlinger innen få ms. |
+| E30 | Navn fra grafikken i CAS-radene: sletting bruker `companions`, visningen `own_companions`, så to like `Skjæring(c, l)`-rader kan slette punktet under den andre (F5, fantes på main); lagret `output` og Markdown-eksport beholder koordinatene fra før panorering for `Skjæring`/`Nullpunkt` (F1b, fantes på main); punkt med målefunksjon (`A := (x(M), 1)`) i en konstruert kurve måles som f64 og kan stå som eksakt (`=`) (F3). | [navn-i-cas-backlog.md](review/2026-12-10/navn-i-cas-backlog.md) | [docs] Ikke rettet. |
+| E31 | Variadiske statistikkommandoer åpner igjen hullet for desimalkomma: `Maks(2,5)` er to tall, ikke 2,5. | [inntasting.md:42](inntasting.md) | [docs] Venter på inntastingsrunden. Henger sammen med E3. |
+| E32 | `SheetStatsDialog` henter statistikk uten `catch`, og ingen `<Errored>` finnes i `ui/src`; en IPC-feil kastes ved lesing (motorens egne feil kommer som `{status: "error"}`). Fantes på main. | F2 i [lint-kartlegging.md:49](review/2026-12-11/lint-kartlegging.md), [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [kode] `ui/src/components/SheetStatsDialog.tsx:228`, `:236`. Ikke rettet. |
+
 ## Senere (S)
 
 | Kode | Punkt | Kilde | Hvem sa det |
@@ -105,6 +111,8 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | S9 | Bygges ikke: egen konvertering til matematikkpunktskrift bygges ikke (brukerens valg, F20b). Leselist-programvaren konverterer selv. | F20b | brukerens valg: bygges ikke |
 | S11 | Solid 2, dev-konsollen: (a) lesinger som er usporet med vilje (`STRICT_READ_UNTRACKED`) kan pakkes i `untrack()`; (b) fokushåndterere som skriver signaler og ikke er merket `ownedWrite` (CalculatorPanel, MathKeyboard, Toasts, CommandHelpDialog, `focusin` i `keyboard.ts` og CompletionLayer) kaster i dev hvis en opprydding gir dem fokus; (c) `HUGE_FAN_OUT` i SheetPanel (3000–5000 celler leser samme memo), til ytelsesarbeidet. Bare dev, prod er uberørt. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [forslag] fra agenten i fase 2 |
 
+| S15 | Manuelle mengdeoperasjoner (`selection.ts:14`, `GraphicsView.tsx:85`, `SettingsPrint.tsx:57`) kan bli Set-metoder med ES2025-lib, hvis WKWebView og WebView2 har dem. | F5 i [lint-kartlegging.md:57](review/2026-12-11/lint-kartlegging.md) | [forslag]; støtten i webvisningene er ikke sjekket |
+
 ## Uprøvd (P)
 
 Ting som er bygget, men aldri prøvd der de brukes.
@@ -122,6 +130,8 @@ Ting som er bygget, men aldri prøvd der de brukes.
 | P7 | Ikke undersøkt: om siste CAS-rad kan scrolles opp på tavla, og om en hjelpeboks dekker svaret. | laererinnspill-backlog.md («Allerede løst») | [docs] |
 | P10 | Solid 2: Home i «Steg for steg» (til steg 0) lar fokus falle til `body` i stedet for første steg. Sett i dev-bygget; ikke sjekket om det fantes på `main`. Trolig kappløp: `go(0)` returnerer før stegene er hentet på nytt og radene laget igjen (`ui/src/components/ProtocolPanel.tsx`, `keys`). | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [kode] Ikke rettet. |
 | P9 | Solid 2: mønstrene i 2D (tilgjengelighet) tegnes på nytt når valget endres? Rettet i `41f51012` (`patterned()` flyttet inn i beregningen i `GraphicsView.tsx`), men ikke sett med øynene. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [kode] Rettet, ikke sett i appen. |
+
+| P12 | Hvilke filtyper eksamenssystemet (EPS) tar imot for besvarelsen. Udirs liste for gruppeopplasting har pdf, docx og ggb. | [besvarelse.md:220](besvarelse.md) | [docs] Ikke sjekket. |
 
 ## Lukket ved rydding (2026-12-10)
 
