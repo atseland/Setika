@@ -1,0 +1,586 @@
+{
+  "mathlive": "0.111.4",
+  "entries": [
+    {
+      "text": "2 + 2",
+      "keys": "2 + 2",
+      "latexDefault": "2+2",
+      "latex": "2+2",
+      "latexNoSmartSuperscript": "2+2",
+      "latexSpaceKept": "2\\;+\\;2",
+      "faithful": true
+    },
+    {
+      "text": "1/3 + 1/4",
+      "keys": "1/3 + 1/4",
+      "latexDefault": "\\frac13+\\frac14",
+      "latex": "\\frac13+\\frac14",
+      "latexNoSmartSuperscript": "\\frac13+\\frac14",
+      "latexSpaceKept": "\\frac{1}{3\\;+\\;\\frac14}",
+      "navKeys": [
+        "1",
+        "/",
+        "3",
+        "ArrowRight",
+        "+",
+        "1",
+        "/",
+        "4"
+      ],
+      "navLatexDefault": "\\frac13+\\frac14",
+      "navLatex": "\\frac13+\\frac14",
+      "faithful": true
+    },
+    {
+      "text": "1/3+1/4",
+      "keys": "1/3+1/4",
+      "latexDefault": "\\frac{1}{3+\\frac14}",
+      "latex": "\\frac{1}{3+\\frac14}",
+      "latexNoSmartSuperscript": "\\frac{1}{3+\\frac14}",
+      "latexSpaceKept": "\\frac{1}{3+\\frac14}",
+      "faithful": false,
+      "note": "uten mellomrom havner resten i nevneren: 1/(3+1/4)"
+    },
+    {
+      "text": "(x+1)/(x-1)",
+      "keys": "(x+1)/(x-1)",
+      "latexDefault": "\\frac{\\left(x+1\\right)}{\\left(x-1\\right)}",
+      "latex": "\\frac{(x+1)}{(x-1)}",
+      "latexNoSmartSuperscript": "\\frac{(x+1)}{(x-1)}",
+      "latexSpaceKept": "\\frac{(x+1)}{(x-1)}",
+      "faithful": true
+    },
+    {
+      "text": "x^(n+1)",
+      "keys": "x^(n+1)",
+      "latexDefault": "x^{\\left(n+1\\right)}",
+      "latex": "x^{(n+1)}",
+      "latexNoSmartSuperscript": "x^{(n+1)}",
+      "latexSpaceKept": "x^{(n+1)}",
+      "faithful": true
+    },
+    {
+      "text": "x^n+1",
+      "keys": "x^n+1",
+      "latexDefault": "x^{n+1}",
+      "latex": "x^{n+1}",
+      "latexNoSmartSuperscript": "x^{n+1}",
+      "latexSpaceKept": "x^{n+1}",
+      "faithful": false,
+      "note": "eksponenten tar med +1: x^(n+1)"
+    },
+    {
+      "text": "0,5 + 1,25",
+      "keys": "0,5 + 1,25",
+      "latexDefault": "0,5+1,25",
+      "latex": "0,5+1,25",
+      "latexNoSmartSuperscript": "0,5+1,25",
+      "latexSpaceKept": "0,5\\;+\\;1,25",
+      "faithful": true
+    },
+    {
+      "text": "Ærlig := 3",
+      "keys": "Ærlig := 3",
+      "latexDefault": "Ærlig\\coloneq3",
+      "latex": "Ærlig:=3",
+      "latexNoSmartSuperscript": "Ærlig:=3",
+      "latexSpaceKept": "Ærlig\\;:=\\;3",
+      "faithful": true,
+      "shortcutHits": [
+        "\\coloneq"
+      ]
+    },
+    {
+      "text": "år + måned",
+      "keys": "år + måned",
+      "latexDefault": "år+måned",
+      "latex": "år+måned",
+      "latexNoSmartSuperscript": "år+måned",
+      "latexSpaceKept": "år\\;+\\;måned",
+      "faithful": true
+    },
+    {
+      "text": "Sum(k, k, 1, 10)",
+      "keys": "Sum(k, k, 1, 10)",
+      "latexDefault": "Sum\\left(k,\\right)k,1,10)",
+      "latex": "Sum(k,k,1,10)",
+      "latexNoSmartSuperscript": "Sum(k,k,1,10)",
+      "latexSpaceKept": "Sum(k,\\;k,\\;1,\\;10)",
+      "faithful": true
+    },
+    {
+      "text": "asin(x)",
+      "keys": "asin(x)",
+      "latexDefault": "a\\sin\\left(x\\right)",
+      "latex": "asin(x)",
+      "latexNoSmartSuperscript": "asin(x)",
+      "latexSpaceKept": "asin(x)",
+      "faithful": true,
+      "shortcutHits": [
+        "\\sin"
+      ]
+    },
+    {
+      "text": "kosinus := 1",
+      "keys": "kosinus := 1",
+      "latexDefault": "ko\\sin us\\coloneq1",
+      "latex": "kosinus:=1",
+      "latexNoSmartSuperscript": "kosinus:=1",
+      "latexSpaceKept": "kosinus\\;:=\\;1",
+      "faithful": true,
+      "shortcutHits": [
+        "\\sin",
+        "\\coloneq"
+      ]
+    },
+    {
+      "text": "x^2 + 1",
+      "keys": "x^2 + 1",
+      "latexDefault": "x^2+1",
+      "latex": "x^2+1",
+      "latexNoSmartSuperscript": "x^2+1",
+      "latexSpaceKept": "x^2\\;+\\;1",
+      "navKeys": [
+        "x",
+        "^",
+        "2",
+        "ArrowRight",
+        "+",
+        "1"
+      ],
+      "navLatexDefault": "x^2+1",
+      "navLatex": "x^2+1",
+      "faithful": true
+    },
+    {
+      "text": "x^2 - 4",
+      "keys": "x^2 - 4",
+      "latexDefault": "x^2-4",
+      "latex": "x^2-4",
+      "latexNoSmartSuperscript": "x^2-4",
+      "latexSpaceKept": "x^2\\;-\\;4",
+      "navKeys": [
+        "x",
+        "^",
+        "2",
+        "ArrowRight",
+        "-",
+        "4"
+      ],
+      "navLatexDefault": "x^2-4",
+      "navLatex": "x^2-4",
+      "faithful": true
+    },
+    {
+      "text": "2x + 1 = 7",
+      "keys": "2x + 1 = 7",
+      "latexDefault": "2x+1=7",
+      "latex": "2x+1=7",
+      "latexNoSmartSuperscript": "2x+1=7",
+      "latexSpaceKept": "2x\\;+\\;1\\;=\\;7",
+      "faithful": true
+    },
+    {
+      "text": "a := 5",
+      "keys": "a := 5",
+      "latexDefault": "a\\coloneq5",
+      "latex": "a:=5",
+      "latexNoSmartSuperscript": "a:=5",
+      "latexSpaceKept": "a\\;:=\\;5",
+      "faithful": true,
+      "shortcutHits": [
+        "\\coloneq"
+      ]
+    },
+    {
+      "text": "a == 3",
+      "keys": "a == 3",
+      "latexDefault": "a==3",
+      "latex": "a==3",
+      "latexNoSmartSuperscript": "a==3",
+      "latexSpaceKept": "a\\;==\\;3",
+      "faithful": true
+    },
+    {
+      "text": "f(x) := 2x + 1",
+      "keys": "f(x) := 2x + 1",
+      "latexDefault": "f\\left(x\\right)\\coloneq2x+1",
+      "latex": "f(x):=2x+1",
+      "latexNoSmartSuperscript": "f(x):=2x+1",
+      "latexSpaceKept": "f(x)\\;:=\\;2x\\;+\\;1",
+      "faithful": true,
+      "shortcutHits": [
+        "\\coloneq"
+      ]
+    },
+    {
+      "text": "f(x) := x^2 + 3",
+      "keys": "f(x) := x^2 + 3",
+      "latexDefault": "f\\left(x\\right)\\coloneq x^2+3",
+      "latex": "f(x):=x^2+3",
+      "latexNoSmartSuperscript": "f(x):=x^2+3",
+      "latexSpaceKept": "f(x)\\;:=\\;x^2\\;+\\;3",
+      "navKeys": [
+        "f(x):=x",
+        "^",
+        "2",
+        "ArrowRight",
+        "+3"
+      ],
+      "navLatexDefault": "f\\left(x\\right)\\coloneq x^2+3",
+      "navLatex": "f(x):=x^2+3",
+      "faithful": true,
+      "shortcutHits": [
+        "\\coloneq"
+      ]
+    },
+    {
+      "text": "f'(x)",
+      "keys": "f'(x)",
+      "latexDefault": "f^{\\prime}\\left(x\\right)",
+      "latex": "f^{\\prime}(x)",
+      "latexNoSmartSuperscript": "f^{\\prime}(x)",
+      "latexSpaceKept": "f^{\\prime}(x)",
+      "faithful": true
+    },
+    {
+      "text": "f(2)",
+      "keys": "f(2)",
+      "latexDefault": "f\\left(2\\right)",
+      "latex": "f(2)",
+      "latexNoSmartSuperscript": "f(2)",
+      "latexSpaceKept": "f(2)",
+      "faithful": true
+    },
+    {
+      "text": "Løs(x^2 = 4)",
+      "keys": "Løs(x^2 = 4)",
+      "latexDefault": "Løs\\left(x^2\\right)=4)",
+      "latex": "Løs(x^2=4)",
+      "latexNoSmartSuperscript": "Løs(x^2=4)",
+      "latexSpaceKept": "Løs(x^2\\;=\\;4)",
+      "navKeys": [
+        "Løs(x",
+        "^",
+        "2",
+        "ArrowRight",
+        "=4)"
+      ],
+      "navLatexDefault": "Løs\\left(x^2=4\\right)",
+      "navLatex": "Løs(x^2=4)",
+      "faithful": true
+    },
+    {
+      "text": "Løs(a x = a; x)",
+      "keys": "Løs(a x = a; x)",
+      "latexDefault": "Løs\\left(a\\right)x=a;x)",
+      "latex": "Løs(ax=a;x)",
+      "latexNoSmartSuperscript": "Løs(ax=a;x)",
+      "latexSpaceKept": "Løs(a\\;x\\;=\\;a;\\;x)",
+      "faithful": "avhenger av ordsplitting",
+      "note": "mellomrommet forsvinner: `ax` er a*x bare når `ax` ikke er et definert navn"
+    },
+    {
+      "text": "Løs(E = 1/2 m v^2; v)",
+      "keys": "Løs(E = 1/2 m v^2; v)",
+      "latexDefault": "Løs\\left(E\\right)=\\frac12mv^2;v)",
+      "latex": "Løs(E=\\frac12mv^2;v)",
+      "latexNoSmartSuperscript": "Løs(E=\\frac12mv^{2;}v)",
+      "latexSpaceKept": "Løs(E\\;=\\;\\frac{1}{2\\;m\\;v^2;\\;v)}",
+      "faithful": "avhenger av ordsplitting",
+      "note": "mellomrom forsvinner (`mv`); brøken ble riktig fordi mellomrom hoppet ut"
+    },
+    {
+      "text": "Løs(p V = n R T; T)",
+      "keys": "Løs(p V = n R T; T)",
+      "latexDefault": "Løs\\left(p\\right)V=nRT;T)",
+      "latex": "Løs(pV=nRT;T)",
+      "latexNoSmartSuperscript": "Løs(pV=nRT;T)",
+      "latexSpaceKept": "Løs(p\\;V\\;=\\;n\\;R\\;T;\\;T)",
+      "faithful": "avhenger av ordsplitting",
+      "note": "mellomrom forsvinner: `pV`, `nRT` deles som ord"
+    },
+    {
+      "text": "Faktoriser(x^2 - 4)",
+      "keys": "Faktoriser(x^2 - 4)",
+      "latexDefault": "Fakt\\lor iser\\left(x^2\\right)-4)",
+      "latex": "Faktoriser(x^2-4)",
+      "latexNoSmartSuperscript": "Faktoriser(x^2-4)",
+      "latexSpaceKept": "Faktoriser(x^2\\;-\\;4)",
+      "faithful": true,
+      "shortcutHits": [
+        "\\lor"
+      ]
+    },
+    {
+      "text": "Utvid((x + 2)^3)",
+      "keys": "Utvid((x + 2)^3)",
+      "latexDefault": "Utvid\\left(\\left(x\\right)+\\right)2)^3)",
+      "latex": "Utvid((x+2)^3)",
+      "latexNoSmartSuperscript": "Utvid((x+2)^{3)}",
+      "latexSpaceKept": "Utvid((x\\;+\\;2)^3)",
+      "faithful": true
+    },
+    {
+      "text": "Deriver(f)",
+      "keys": "Deriver(f)",
+      "latexDefault": "Deriver\\left(f\\right)",
+      "latex": "Deriver(f)",
+      "latexNoSmartSuperscript": "Deriver(f)",
+      "latexSpaceKept": "Deriver(f)",
+      "faithful": true
+    },
+    {
+      "text": "Integral(x^2, 0, 1)",
+      "keys": "Integral(x^2, 0, 1)",
+      "latexDefault": "Integral\\left(x^2,\\right)0,1)",
+      "latex": "Integral(x^2,0,1)",
+      "latexNoSmartSuperscript": "Integral(x^{2,}0,1)",
+      "latexSpaceKept": "Integral(x^2,\\;0,\\;1)",
+      "faithful": true
+    },
+    {
+      "text": "Integral(x^x)",
+      "keys": "Integral(x^x)",
+      "latexDefault": "Integral\\left(x^{x}\\right)",
+      "latex": "Integral(x^{x)}",
+      "latexNoSmartSuperscript": "Integral(x^{x)}",
+      "latexSpaceKept": "Integral(x^{x)}",
+      "faithful": false,
+      "note": "`)` havner i eksponenten; ubalansert"
+    },
+    {
+      "text": "Binomisk(10, 0.5, 3, sann)",
+      "keys": "Binomisk(10, 0.5, 3, sann)",
+      "latexDefault": "B\\in omisk\\left(10,\\right)0.5,3,sa\\cap)",
+      "latex": "Binomisk(10,0.5,3,sann)",
+      "latexNoSmartSuperscript": "Binomisk(10,0.5,3,sann)",
+      "latexSpaceKept": "Binomisk(10,\\;0.5,\\;3,\\;sann)",
+      "faithful": true,
+      "shortcutHits": [
+        "\\in",
+        "\\cap"
+      ]
+    },
+    {
+      "text": "Avstand(A, B)",
+      "keys": "Avstand(A, B)",
+      "latexDefault": "Avst\\land\\left(A,\\right)B)",
+      "latex": "Avstand(A,B)",
+      "latexNoSmartSuperscript": "Avstand(A,B)",
+      "latexSpaceKept": "Avstand(A,\\;B)",
+      "faithful": true,
+      "shortcutHits": [
+        "\\land"
+      ]
+    },
+    {
+      "text": "Omkrets(T)",
+      "keys": "Omkrets(T)",
+      "latexDefault": "Omkrets\\left(T\\right)",
+      "latex": "Omkrets(T)",
+      "latexNoSmartSuperscript": "Omkrets(T)",
+      "latexSpaceKept": "Omkrets(T)",
+      "faithful": true
+    },
+    {
+      "text": "l = {4, 4, 9}",
+      "keys": "l = {4, 4, 9}",
+      "latexDefault": "l=\\left\\lbrace4,\\right\\rbrace4,9\\rbrace",
+      "latex": "l=\\lbrace4,4,9\\rbrace",
+      "latexNoSmartSuperscript": "l=\\lbrace4,4,9\\rbrace",
+      "latexSpaceKept": "l\\;=\\;\\lbrace4,\\;4,\\;9\\rbrace",
+      "faithful": true
+    },
+    {
+      "text": "høyde := 2.5",
+      "keys": "høyde := 2.5",
+      "latexDefault": "høyde\\coloneq2.5",
+      "latex": "høyde:=2.5",
+      "latexNoSmartSuperscript": "høyde:=2.5",
+      "latexSpaceKept": "høyde\\;:=\\;2.5",
+      "faithful": true,
+      "shortcutHits": [
+        "\\coloneq"
+      ]
+    },
+    {
+      "text": "lengde · bredde",
+      "keys": "lengde · bredde",
+      "latexDefault": "lengde\\cdot bredde",
+      "latex": "lengde\\cdot bredde",
+      "latexNoSmartSuperscript": "lengde\\cdot bredde",
+      "latexSpaceKept": "lengde\\;\\cdot\\;bredde",
+      "faithful": true
+    },
+    {
+      "text": "x ≈ 1.41",
+      "keys": "x ≈ 1.41",
+      "latexDefault": "x\\thickapprox1.41",
+      "latex": "x\\thickapprox1.41",
+      "latexNoSmartSuperscript": "x\\thickapprox1.41",
+      "latexSpaceKept": "x\\;\\thickapprox\\;1.41",
+      "faithful": true
+    },
+    {
+      "text": "√8",
+      "keys": "√8",
+      "latexDefault": "\\surd8",
+      "latex": "\\surd8",
+      "latexNoSmartSuperscript": "\\surd8",
+      "latexSpaceKept": "\\surd8",
+      "faithful": true
+    },
+    {
+      "text": "sqrt(8)",
+      "keys": "sqrt(8)",
+      "latexDefault": "\\sqrt{\\left(8\\right)}",
+      "latex": "sqrt(8)",
+      "latexNoSmartSuperscript": "sqrt(8)",
+      "latexSpaceKept": "sqrt(8)",
+      "faithful": true,
+      "shortcutHits": [
+        "\\sqrt"
+      ]
+    },
+    {
+      "text": "|x - 2| < 3",
+      "keys": "|x - 2| < 3",
+      "latexDefault": "\\xi-2\\<3",
+      "latex": "\\xi-2\\<3",
+      "latexNoSmartSuperscript": "\\xi-2\\<3",
+      "latexSpaceKept": "\\xi-\\;2\\<\\;3",
+      "navKeys": [
+        "insertText:|",
+        "x-2",
+        "insertText:|",
+        "<3"
+      ],
+      "navLatexDefault": "|x-2|<3",
+      "navLatex": "|x-2|<3",
+      "faithful": false,
+      "note": "testartefakt: Playwright skriver `|` som Shift+Backslash (US), som MathLive tar som LaTeX-modus; `navLatex` (insertText) er riktig"
+    },
+    {
+      "text": "abs(x - 2) <= 3",
+      "keys": "abs(x - 2) <= 3",
+      "latexDefault": "abs\\left(x\\right)-2)\\le3",
+      "latex": "abs(x-2)<=3",
+      "latexNoSmartSuperscript": "abs(x-2)<=3",
+      "latexSpaceKept": "abs(x\\;-\\;2)\\;<=\\;3",
+      "faithful": true,
+      "shortcutHits": [
+        "\\le"
+      ]
+    },
+    {
+      "text": "P(X ≤ 3)",
+      "keys": "P(X ≤ 3)",
+      "latexDefault": "P\\left(X\\right)\\le3)",
+      "latex": "P(X\\le3)",
+      "latexNoSmartSuperscript": "P(X\\le3)",
+      "latexSpaceKept": "P(X\\;\\le\\;3)",
+      "faithful": true
+    },
+    {
+      "text": "a ≠ 0",
+      "keys": "a ≠ 0",
+      "latexDefault": "a\\ne0",
+      "latex": "a\\ne0",
+      "latexNoSmartSuperscript": "a\\ne0",
+      "latexSpaceKept": "a\\;\\ne\\;0",
+      "faithful": true
+    },
+    {
+      "text": "x >= 1",
+      "keys": "x >= 1",
+      "latexDefault": "x\\ge1",
+      "latex": "x>=1",
+      "latexNoSmartSuperscript": "x>=1",
+      "latexSpaceKept": "x\\;>=\\;1",
+      "faithful": true,
+      "shortcutHits": [
+        "\\ge"
+      ]
+    },
+    {
+      "text": "pi r^2",
+      "keys": "pi r^2",
+      "latexDefault": "\\pi r^2",
+      "latex": "pir^2",
+      "latexNoSmartSuperscript": "pir^2",
+      "latexSpaceKept": "pi\\;r^2",
+      "faithful": "avhenger av ordsplitting",
+      "note": "mellomrom forsvinner: `pir` må deles i pi*r",
+      "shortcutHits": [
+        "\\pi"
+      ]
+    },
+    {
+      "text": "sin(x)^2 + cos(x)^2",
+      "keys": "sin(x)^2 + cos(x)^2",
+      "latexDefault": "\\sin\\left(x\\right)^2+\\cos\\left(x\\right)^2",
+      "latex": "sin(x)^2+cos(x)^2",
+      "latexNoSmartSuperscript": "sin(x)^2+cos(x)^2",
+      "latexSpaceKept": "sin(x)^2\\;+\\;cos(x)^2",
+      "faithful": true,
+      "shortcutHits": [
+        "\\sin",
+        "\\cos"
+      ]
+    },
+    {
+      "text": "2^(n + 1)",
+      "keys": "2^(n + 1)",
+      "latexDefault": "2^{\\left(n\\right)+}1)",
+      "latex": "2^{(n}+1)",
+      "latexNoSmartSuperscript": "2^{(n}+1)",
+      "latexSpaceKept": "2^{(n\\;+\\;1)}",
+      "navKeys": [
+        "2",
+        "^",
+        "n+1",
+        "ArrowRight"
+      ],
+      "navLatexDefault": "2^{n+1}",
+      "navLatex": "2^{n+1}",
+      "faithful": false,
+      "note": "mellomrom hopper ut av eksponenten midt i parentesen; ubalansert"
+    },
+    {
+      "text": "$1 + 1",
+      "keys": "$1 + 1",
+      "latexDefault": "\\$1+1",
+      "latex": "\\$1+1",
+      "latexNoSmartSuperscript": "\\$1+1",
+      "latexSpaceKept": "\\$1\\;+\\;1",
+      "faithful": true
+    },
+    {
+      "text": "f(x) := x^2 - 1, x < -1; 1 - x^2, x >= -1",
+      "keys": "f(x) := x^2 - 1, x < -1; 1 - x^2, x >= -1",
+      "latexDefault": "f\\left(x\\right)\\coloneq x^2-1,x<-1;1-x^2,x\\ge-1",
+      "latex": "f(x):=x^2-1,x<-1;1-x^2,x>=-1",
+      "latexNoSmartSuperscript": "f(x):=x^2-1,x<-1;1-x^{2,}x>=-1",
+      "latexSpaceKept": "f(x)\\;:=\\;x^2\\;-\\;1,\\;x\\;<\\;-1;\\;1\\;-\\;x^2,\\;x\\;>=\\;-1",
+      "faithful": true,
+      "shortcutHits": [
+        "\\coloneq",
+        "\\ge"
+      ]
+    }
+  ],
+  "legend": {
+    "text": "dagens tekstsyntaks, hentet fra e2e-filene (fasit for LaTeX→tekst der faithful er true)",
+    "keys": "tastet tegn for tegn med Playwright (US-oppsett); mellomrom er ekte mellomromstast",
+    "latexDefault": "MathLive 0.111.4 med standardinnstillinger (snarveier, smartFence, smartSuperscript på)",
+    "latex": "spikens `harden` (ui/src/cas/mathlive.ts): inlineShortcuts {}, smartFence av, smartSuperscript på, mellomrom = MathLives navigasjon. Anbefalt oppsett",
+    "latexNoSmartSuperscript": "`harden` med smartSuperscript av",
+    "latexSpaceKept": "`harden` med mellomrom bundet til `\\;` (forkastet: alt etter `/` havner i nevneren)",
+    "navKeys": "tastesekvens med piltaster der naiv tasting gir feil struktur; `insertText:` = tegnet satt inn som tekst",
+    "navLatex": "`harden` med navKeys",
+    "navLatexDefault": "standard med navKeys",
+    "faithful": "true: `latex` betyr det samme som `text`; false: annen struktur; tekst: avhenger av motorens ordsplitting",
+    "shortcutHits": "LaTeX-kommandoer standardoppsettet laget som `harden` ikke lager (\\left/\\right utelatt)"
+  }
+}
