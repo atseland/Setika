@@ -287,7 +287,7 @@
 .mattefelt math-field:focus, .mattefelt math-field:focus-within { outline: 3px solid var(--fokus); outline-offset: 2px; }
 .inntasting .mattefelt math-field:focus, .inntasting .mattefelt math-field:focus-within { outline: none; }
 .mattefelt math-field::part(menu-toggle), .mattefelt math-field::part(virtual-keyboard-toggle) { display: none; }
-.inntasting .mattefelt math-field { min-height: 44px; display: flex; align-items: center; }
+.inntasting .mattefelt math-field { min-height: 44px; display: grid; align-items: center; }
 .inntasting .ikonknapp:hover { color: var(--blekk); }
 .inntasting .ikonknapp[aria-pressed="true"] { color: var(--blekk); }
 

@@ -1,6 +1,6 @@
 // Hvilket felt skjermtastaturet skriver i, og om det vises. Målet er et vanlig `<input>` merket
 // `data-math`, eller CAS-feltets `<math-field>`; der settes tastene inn som LaTeX ved markøren.
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { keyboardChoice, setKeyboardChoice } from "./choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./cas/field";
 
@@ -44,11 +44,13 @@ export function watchFocus() {
 }
 
 export function closeKeyboard() {
-  // Fokus først: `focusin` åpner tastaturet etter valget, og skal ikke lese et valg som ikke er
-  // ferdig satt. Lukkingen under vinner uansett.
-  if (target?.isConnected) target.focus();
+  // Valget settes før fokus, så `focusin` i feltet ikke åpner tastaturet igjen. Tastaturet fjernes
+  // før fokus flyttes: mattefeltet tar fokus først etter ca. 60 ms, og gir opp hvis tasten som hadde
+  // fokus, forsvinner i mellomtiden.
   setKeyboardChoice("closed");
   setKeyboardOpen(false);
+  flush();
+  if (target?.isConnected) target.focus();
 }
 
 /** Skjul uten å huske det, f.eks. når feltene byttes ut. */

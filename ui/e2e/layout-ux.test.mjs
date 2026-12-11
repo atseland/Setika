@@ -337,9 +337,9 @@ describe("Layout og navigasjon", () => {
     await t.page.keyboard.press("Escape");
     await t.idle();
     assert.equal(await keyboard().count(), 0, "tastaturet er lukket");
-    assert.equal(
-      await input().evaluate((el) => el === document.activeElement),
-      true,
+    // Mattefeltet tar fokus ca. 60 ms etter kallet.
+    await t.until(
+      () => input().evaluate((el) => el === document.activeElement),
       "fokus tilbake i feltet",
     );
   });

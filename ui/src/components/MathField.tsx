@@ -200,7 +200,7 @@ export default function MathField(props: {
       element.setAttribute("aria-label", name);
       set(element, "aria-description", description);
       set(element, "aria-describedby", describedBy);
-      set(element, "aria-invalid", invalid ? "true" : undefined);
+      element.setAttribute("aria-invalid", invalid ? "true" : "false");
       element.placeholder = placeholder ? `\\text{${placeholder}}` : "";
     },
   );

@@ -325,7 +325,8 @@ describe("Elev- og lærerflyt", () => {
       probe.style.color = "var(--fokus)";
       const wanted = getComputedStyle(probe).color;
       probe.remove();
-      return [getComputedStyle(e).borderTopColor, wanted];
+      // Kanten sitter på omslaget rundt mattefeltet (`.inn.mattefelt`).
+      return [getComputedStyle(e.closest(".inn")).borderTopColor, wanted];
     });
     assert.equal(border, focus);
   });
