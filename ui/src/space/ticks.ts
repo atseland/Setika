@@ -44,6 +44,28 @@ function axisOf(pos: Vec3, origin: Vec3): number {
   return best;
 }
 
+type Pt = { x: number; y: number };
+
+function distanceToSegment(p: Pt, a: Pt, b: Pt): number {
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const len2 = vx * vx + vy * vy;
+  const t =
+    len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2));
+  return Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
+}
+
+/** Om stykket a–b går gjennom rektangelet med midten c og halvmål hw, hh. */
+function crossesRect(c: Pt, hw: number, hh: number, a: Pt, b: Pt): boolean {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+  for (let i = 0; i <= steps; i++) {
+    const x = a.x + ((b.x - a.x) * i) / steps;
+    const y = a.y + ((b.y - a.y) * i) / steps;
+    if (Math.abs(x - c.x) <= hw && Math.abs(y - c.y) <= hh) return true;
+  }
+  return false;
+}
+
 /**
  * Velg og plasser tallene. Svaret har like mange plasser som `ticks`; `undefined` betyr utelatt.
  * Utvalget er deterministisk: x før y før z, og nærmest origo først, så tallene ikke hopper mer
@@ -79,6 +101,10 @@ export function placeTicks(
     );
     return { index, axis, away, at, center, width: tick.text.length * CHAR };
   });
+  // Aksenes synlige del på skjermen: stykker fra origo til hvert merke.
+  const segments = candidates
+    .filter((c) => c.at.visible)
+    .map((c) => ({ axis: c.axis, a: home, b: c.at }));
   candidates.sort((a, b) => a.axis - b.axis || a.away - b.away || a.index - b.index);
   const result: (PlacedTick | undefined)[] = ticks.map(() => undefined);
   const kept: typeof candidates = [];
@@ -86,6 +112,15 @@ export function placeTicks(
     if (!c.at.visible) continue;
     if (Math.hypot(c.at.x - home.x, c.at.y - home.y) < ORIGIN_RADIUS) continue;
     if (Math.hypot(c.center.x - home.x, c.center.y - home.y) < ORIGIN_RADIUS) continue;
+    // Entydighet: tallet skal ligge tydelig nærmere sin egen akse enn noen annen, og ikke
+    // krysse en annen akse.
+    const confusing = segments.some(
+      (s) =>
+        s.axis !== c.axis &&
+        (distanceToSegment(c.center, s.a, s.b) < TICK_OFFSET + 2 * HEIGHT ||
+          crossesRect(c.center, c.width / 2, HEIGHT / 2, s.a, s.b)),
+    );
+    if (confusing) continue;
     const clash = kept.some(
       (k) =>
         Math.abs(k.center.x - c.center.x) < (k.width + c.width) / 2 + GAP &&
