@@ -131,7 +131,7 @@ export default function MathField(props: {
       // oxlint-disable-next-line solid/reactivity -- en hendelse fra programmet, som `input`
       element.setText = (text: string) => {
         props.onInput(text);
-        void load(element, text);
+        return load(element, text);
       };
       element.addEventListener("input", () => changed(element));
       element.shadowRoot?.addEventListener(

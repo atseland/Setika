@@ -8,7 +8,8 @@ import type { MathfieldElement } from "mathlive";
  */
 export interface CasMathField extends MathfieldElement {
   text: string;
-  setText: (text: string) => void;
+  /** Ferdig når feltet viser teksten som matte. */
+  setText: (text: string) => Promise<void>;
 }
 
 export const isMathField = (node: unknown): node is CasMathField =>

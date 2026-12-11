@@ -519,14 +519,17 @@ export async function start({ args = [] } = {}) {
     );
   }
 
-  /** Sett `text` i CAS-feltet `selector` (rad eller `#cas-ny`), som om den var limt inn hel. */
+  /**
+   * Sett `text` i CAS-feltet `selector` (rad eller `#cas-ny`), som om den var limt inn hel. Venter
+   * til feltet viser teksten, ikke til grensesnittet er ledig: det virker også mens en test holder
+   * et kall igjen.
+   */
   async function casSet(selector, text) {
     await casFocus(selector);
     await page
       .locator(selector)
       .first()
       .evaluate((el, t) => el.setText(t), text);
-    await idle();
   }
 
   /** Teksten i CAS-feltet `selector`: utkastet i feltet, eller den lagrede raden når den vises som matte. */

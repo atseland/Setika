@@ -152,7 +152,10 @@ export async function insertLine(line: string, to: Field, origin?: TextTarget) {
   if (!input) return;
   input.focus();
   const text = field === "sheet" ? `=${line}` : line;
-  if (isMathField(input)) return input.setText(text);
+  if (isMathField(input)) {
+    void input.setText(text);
+    return;
+  }
   write(input, text, 0, input.value.length);
   input.setSelectionRange(text.length, text.length);
 }
