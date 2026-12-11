@@ -117,7 +117,7 @@ export function placeTicks(
     const confusing = segments.some(
       (s) =>
         s.axis !== c.axis &&
-        (distanceToSegment(c.center, s.a, s.b) < TICK_OFFSET + HEIGHT ||
+        (distanceToSegment(c.center, s.a, s.b) < TICK_OFFSET + 2 * HEIGHT ||
           crossesRect(c.center, c.width / 2, HEIGHT / 2, s.a, s.b)),
     );
     if (confusing) continue;

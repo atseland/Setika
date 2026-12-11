@@ -60,6 +60,20 @@ describe("tall på aksene i 3D", () => {
     assert.deepEqual(near, [undefined, undefined], "ingen tall er entydige");
   });
 
+  it("standardkameraet: z −2 ved x-aksens 4 utelates, og hver akse har minst to tall", () => {
+    // Målt i appen (azimut −0.45, elevasjon π/7): origo (361, 283), px per enhet langs x, y og z.
+    const view = ([x, y, z]) => ({
+      x: 361 + 15.5 * x + 27.5 * y,
+      y: 283 + 13.8 * x - 5.8 * y - 30.5 * z,
+      visible: true,
+    });
+    const ticks = [0, 1, 2].flatMap((a) => [-4, -2, 2, 4].map((t) => tick(a, t)));
+    const placed = placeTicks(ticks, ORIGIN, view);
+    const shown = (a) => ticks.filter((t, i) => placed[i] && t.pos[a] !== 0).map((t) => t.text);
+    assert.equal(placed[ticks.findIndex((t) => t.pos[2] === -2)], undefined, "z −2");
+    for (const a of [0, 1, 2]) assert.ok(shown(a).length >= 2, `akse ${a}: ${shown(a).join(" ")}`);
+  });
+
   it("gir samme svar hver gang", () => {
     const ticks = [-4, -2, 2, 4].flatMap((t) => [tick(0, t), tick(1, t), tick(2, t)]);
     assert.deepEqual(placeTicks(ticks, ORIGIN, project), placeTicks(ticks, ORIGIN, project));
