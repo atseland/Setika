@@ -127,10 +127,16 @@ describe("CAS-flaten: funn fra reviewen", () => {
     const composer = t.casField(row + 1);
     await composer.fill("5 + ");
     await t.casMenuItem(row, "Integral …");
-    await t.until(
-      async () => /^5\+Integral\(f;/.test(await composer.evaluate((f) => f.value)),
-      "utkastet med malen",
-    );
+    // Malen settes inn ved markøren i mattefeltet; teksten motoren får, leses uten mellomrom.
+    let seen = "";
+    await t
+      .until(async () => {
+        seen = (await composer.inputValue()).replaceAll(" ", "");
+        return seen.startsWith("5+Integral(f;");
+      }, "utkastet med malen")
+      .catch((error) => {
+        throw new Error(`${error.message}; feltet har «${seen}»`);
+      });
   });
 
   /** Hold svarene på `suggestions` tilbake til `release()` kalles; `only` velger hvilke id-er. */

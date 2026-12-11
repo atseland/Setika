@@ -52,26 +52,23 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // radmenyen virker på alle de merkede.
   function markClick(event: MouseEvent) {
     const found = object();
+    if (!(event.ctrlKey || event.metaKey) || !found) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleMark(found.id);
+  }
+  // Ctrl/Cmd-trykket gir ikke fokus: en vist rad blir ellers et mattefelt før klikket kommer, og
+  // klikket går tapt. Av samme grunn tømmes merkingen ved trykket, ikke ved klikket.
+  function markPress(event: MouseEvent) {
     if (event.ctrlKey || event.metaKey) {
-      if (!found) return;
-      event.preventDefault();
-      event.stopPropagation();
-      toggleMark(found.id);
+      if (object()) event.preventDefault();
     } else if (!(event.target as Element).closest(".cas-side, .nestesteg")) clearMarks();
   }
   return (
     <li
       ref={(el) => {
         el.addEventListener("click", markClick, true);
-        // Ctrl/Cmd-trykket gir ikke fokus: en vist rad blir ellers et mattefelt før klikket kommer,
-        // og klikket går tapt.
-        el.addEventListener(
-          "mousedown",
-          (event) => {
-            if ((event.ctrlKey || event.metaKey) && object()) event.preventDefault();
-          },
-          true,
-        );
+        el.addEventListener("mousedown", markPress, true);
       }}
       class={[
         "cas-row casrad",

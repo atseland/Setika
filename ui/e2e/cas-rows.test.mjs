@@ -28,9 +28,11 @@ describe("CAS-radene eier objektene sine", () => {
     await t.casShow(row);
     const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
     await slider.waitFor();
-    // Glideren gir raden én lav linje (32 px) i tillegg til inntasting og svar.
+    // Glideren gir raden én lav linje (32 px) i tillegg til inntasting og svar. Grensen er hevet fra
+    // 110 px etter brukerens valg 2026-12-11 (MathLive-rader): målt 113 px med glider, og en brøk i
+    // inndataen legger til ca. 37 px. 160 px tåler begge, men fanger dobbel høyde (ca. 227 px).
     const box = await t.casLine(row).boundingBox();
-    assert.ok(box.height <= 110, `raden med glider er ${box.height} px høy`);
+    assert.ok(box.height <= 160, `raden med glider er ${box.height} px høy`);
     await slider.fill("3");
     await t.until(async () => (await t.named("a")).text === "a = 3", "objektet følger glideren");
   });
