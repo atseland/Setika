@@ -1,9 +1,20 @@
 // Hvilket felt skjermtastaturet skriver i, og om det vises.
 import { createSignal } from "solid-js";
 import { keyboardChoice, setKeyboardChoice } from "./choices";
+import type { MathfieldElement } from "mathlive";
+import { insertKey } from "./cas/mathlive";
 
 export const [keyboardOpen, setKeyboardOpen] = createSignal(false);
 let target: HTMLInputElement | undefined;
+let spikeTarget: MathfieldElement | undefined;
+
+/** SPIKE: kjør `edit` på math-feltet hvis det er målet; sant når det ble gjort. */
+function onSpike(edit: (field: MathfieldElement) => void) {
+  if (target || !spikeTarget?.isConnected) return false;
+  spikeTarget.focus();
+  edit(spikeTarget);
+  return true;
+}
 
 const mathInput = (node: EventTarget | null) =>
   node instanceof HTMLInputElement && node.hasAttribute("data-math") ? node : undefined;
@@ -17,6 +28,14 @@ export function watchFocus() {
   // Tastaturet lukkes ikke når fokus flytter seg: da ville innholdet hoppe under pekeren midt i
   // et klikk, og klikket gå tapt.
   const focused = (event: FocusEvent) => {
+    // SPIKE: et <math-field> blir mål for tastaturet (se cas/mathlive.ts).
+    if (event.target instanceof HTMLElement && event.target.localName === "math-field") {
+      spikeTarget = event.target as MathfieldElement;
+      target = undefined;
+      if (keyboardChoice() === "open" || (keyboardChoice() === "auto" && touched))
+        setKeyboardOpen(true);
+      return;
+    }
     const input = mathInput(event.target);
     if (!input) return;
     target = input;
@@ -74,6 +93,7 @@ const changed = (input: HTMLInputElement) =>
 
 /** Sett inn tekst ved markøren; `back` flytter markøren tilbake, f.eks. inn i en parentes. */
 export function insert(text: string, back = 0) {
+  if (onSpike((field) => insertKey(field, text))) return;
   withTarget((input, start, end) => {
     input.setRangeText(text, start, end, "end");
     const caret = start + text.length - back;
@@ -83,6 +103,7 @@ export function insert(text: string, back = 0) {
 }
 
 export function backspace() {
+  if (onSpike((field) => field.executeCommand("deleteBackward"))) return;
   withTarget((input, start, end) => {
     if (start === end && start === 0) return;
     // Hele tegnet, også når det består av to UTF-16-enheter.
@@ -93,6 +114,8 @@ export function backspace() {
 }
 
 export function moveCaret(step: number) {
+  const command = step < 0 ? "moveToPreviousChar" : "moveToNextChar";
+  if (onSpike((field) => field.executeCommand(command))) return;
   withTarget((input, start) => {
     const caret = Math.max(0, Math.min(input.value.length, start + step));
     input.setSelectionRange(caret, caret);

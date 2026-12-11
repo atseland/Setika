@@ -2,10 +2,71 @@
 // tastatur og Kommandohjelp, og den runde ↑-knappen inne i feltet. Meldinger om inntastingen
 // (feil) legges som barn og står over etiketten. Forslag mens du skriver vises av CompletionLayer.
 import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal } from "solid-js";
+import type { MathfieldElement } from "mathlive";
 import { openHelp } from "../help";
 import { t } from "../i18n";
 import KeyboardToggle from "./KeyboardToggle";
 import { ariaBool } from "../aria";
+import { bridgeText, harden, loadMathlive, MATHLIVE_SPIKE } from "../cas/mathlive";
+
+/**
+ * SPIKE: `<math-field>` i stedet for `<input>`, bare med `?mathlive`. Lages uten JSX, så Solid ikke
+ * trenger typer for elementet. Feltets LaTeX står i `data-latex`; motoren får MathLives
+ * ascii-math-eksport til Rust leser LaTeX.
+ */
+function SpikeField(props: {
+  id: string;
+  name: string;
+  rowNumber?: number;
+  value: string;
+  onInput: (value: string) => void;
+  onKeyDown?: (event: KeyboardEvent) => void;
+  onFocus?: () => void;
+}) {
+  const [mounted, setMounted] = createSignal<MathfieldElement>();
+  // Navn, rad og verdi følger komponisten (den nye raden får nytt nummer og tømmes etter Enter).
+  // Verdien skrives bare inn når den er en annen enn feltets egen, så markøren står i fred.
+  createEffect(
+    () => ({ field: mounted(), name: props.name, row: props.rowNumber, value: props.value }),
+    ({ field, name, row, value }) => {
+      if (!field) return;
+      field.setAttribute("aria-label", name);
+      if (row !== undefined) field.dataset.casRow = String(row);
+      if (bridgeText(field) !== value) {
+        field.value = value;
+        field.dataset.latex = field.value;
+      }
+    },
+  );
+  return (
+    <div
+      class="field mathlive-spike"
+      // SPIKE: plass som <input> får av `.inntasting input`; ikke i designsystemet ennå.
+      style={{ flex: "1 1 auto", "min-width": "0" }}
+      ref={(host) => {
+        void loadMathlive().then(({ MathfieldElement }) => {
+          const field = new MathfieldElement();
+          // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
+          field.style.cssText =
+            "display:block;width:100%;font-size:20px;border:0;background:transparent;color:var(--blekk)";
+          host.append(field);
+          harden(field);
+          field.id = props.id;
+          field.setAttribute("data-math", "");
+          field.setAttribute("data-complete", "cas");
+          setMounted(() => field);
+          field.addEventListener("input", () => {
+            field.dataset.latex = field.value;
+            props.onInput(bridgeText(field));
+          });
+          field.addEventListener("keydown", (e) => props.onKeyDown?.(e));
+          field.addEventListener("focus", () => props.onFocus?.());
+        });
+      }}
+    />
+  );
+}
 
 export default function Komponist(props: {
   /** Synlig etikett over feltet: «Ny inntasting», «Rad 5». */
@@ -51,34 +112,46 @@ export default function Komponist(props: {
         }}
       >
         <div class={["inntasting", { "er-feil": props.invalid }]}>
-          <input
-            ref={(el) => {
-              field = el;
-              props.inputRef?.(el);
-            }}
-            id={props.id}
-            data-complete={props.complete}
-            data-cas-row={props.rowNumber}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded="false"
-            aria-controls="completions"
-            data-math
-            type="text"
-            class="field"
-            value={props.value}
-            onInput={(e) => props.onInput(e.currentTarget.value)}
-            onFocus={() => props.onFocus?.()}
-            onKeyDown={(e) => props.onKeyDown?.(e)}
-            placeholder={props.placeholder}
-            aria-label={props.name}
-            aria-invalid={ariaBool(props.invalid)}
-            aria-describedby={props.describedBy}
-            aria-description={props.description}
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-          />
+          {MATHLIVE_SPIKE ? (
+            <SpikeField
+              id={props.id}
+              name={props.name}
+              rowNumber={props.rowNumber}
+              value={props.value}
+              onInput={(v) => props.onInput(v)}
+              onKeyDown={(e) => props.onKeyDown?.(e)}
+              onFocus={() => props.onFocus?.()}
+            />
+          ) : (
+            <input
+              ref={(el) => {
+                field = el;
+                props.inputRef?.(el);
+              }}
+              id={props.id}
+              data-complete={props.complete}
+              data-cas-row={props.rowNumber}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="completions"
+              data-math
+              type="text"
+              class="field"
+              value={props.value}
+              onInput={(e) => props.onInput(e.currentTarget.value)}
+              onFocus={() => props.onFocus?.()}
+              onKeyDown={(e) => props.onKeyDown?.(e)}
+              placeholder={props.placeholder}
+              aria-label={props.name}
+              aria-invalid={ariaBool(props.invalid)}
+              aria-describedby={props.describedBy}
+              aria-description={props.description}
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+          )}
           <KeyboardToggle />
           <button
             type="button"
