@@ -497,9 +497,11 @@ export async function start({ args = [] } = {}) {
   // vei som når hjelpen setter inn et eksempel) og leser tekstformen motoren får. En lagret rad som
   // ikke redigeres, vises som matte med teksten i `data-text`; fokus gjør den til et felt.
 
-  /** Gi CAS-feltet `selector` fokus, og vent til det er et mattefelt med fokus. */
+  /**
+   * Gi CAS-feltet `selector` fokus, og vent til det er et mattefelt med fokus. Venter ikke på at
+   * grensesnittet er ledig, så det virker også mens en test holder et kall igjen (som `focus`).
+   */
   async function casFocus(selector) {
-    await idle();
     await page.locator(selector).first().focus();
     await page.waitForFunction(
       (s) => {

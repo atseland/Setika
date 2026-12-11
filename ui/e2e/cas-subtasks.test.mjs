@@ -64,9 +64,16 @@ describe("Deloppgavemerker i CAS", () => {
     // Begge tastene sendes før motoren svarer på den første.
     await composer().evaluate((field) => {
       const key = (init) =>
-        field.dispatchEvent(
-          new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
-        );
+        field.shadowRoot
+          .querySelector(".ML__keyboard-sink")
+          .dispatchEvent(
+            new KeyboardEvent("keydown", {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              ...init,
+            }),
+          );
       key({ key: "∂", code: "KeyD", altKey: true });
       key({ key: "Enter", code: "Enter" });
     });
@@ -74,13 +81,14 @@ describe("Deloppgavemerker i CAS", () => {
     // To raske Alt+D gir to bokstaver.
     await composer().evaluate((field) => {
       for (let i = 0; i < 2; i++) {
-        field.dispatchEvent(
+        field.shadowRoot.querySelector(".ML__keyboard-sink").dispatchEvent(
           new KeyboardEvent("keydown", {
             key: "∂",
             code: "KeyD",
             altKey: true,
             bubbles: true,
             cancelable: true,
+            composed: true,
           }),
         );
       }

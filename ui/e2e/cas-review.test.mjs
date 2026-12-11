@@ -128,7 +128,7 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await composer.fill("5 + ");
     await t.casMenuItem(row, "Integral …");
     await t.until(
-      async () => (await composer.inputValue()) === "5 + Integral(f; ",
+      async () => /^5\+Integral\(f;/.test(await composer.evaluate((f) => f.value)),
       "utkastet med malen",
     );
   });

@@ -61,7 +61,18 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   }
   return (
     <li
-      ref={(el) => el.addEventListener("click", markClick, true)}
+      ref={(el) => {
+        el.addEventListener("click", markClick, true);
+        // Ctrl/Cmd-trykket gir ikke fokus: en vist rad blir ellers et mattefelt før klikket kommer,
+        // og klikket går tapt.
+        el.addEventListener(
+          "mousedown",
+          (event) => {
+            if ((event.ctrlKey || event.metaKey) && object()) event.preventDefault();
+          },
+          true,
+        );
+      }}
       class={[
         "cas-row casrad",
         {
