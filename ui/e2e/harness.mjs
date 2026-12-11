@@ -506,30 +506,33 @@ export async function start({ args = [] } = {}) {
     await page.waitForFunction(
       (s) => {
         const el = document.querySelector(s);
-        // `hasFocus` først når MathLive har gitt tastemottakeren fokus (forsinket ca. 60 ms).
-        return (
-          el?.localName === "math-field" &&
-          "setText" in el &&
-          document.activeElement === el &&
-          el.hasFocus()
-        );
+        if (el?.localName !== "math-field" || !("setText" in el)) return false;
+        // Tastene går til MathLives tastemottaker, som får fokus ca. 60 ms etter feltet. Står den
+        // ikke aktiv (en vist rad som nettopp ble et felt, eller MathLive som ga opp), prøves igjen.
+        const ready = el.shadowRoot?.activeElement?.classList.contains("ML__keyboard-sink");
+        if (document.activeElement === el && ready) return true;
+        el.focus();
+        return false;
       },
       selector,
-      { timeout: TIMEOUT },
+      { timeout: TIMEOUT, polling: 100 },
     );
   }
 
   /**
-   * Sett `text` i CAS-feltet `selector` (rad eller `#cas-ny`), som om den var limt inn hel. Venter
-   * til feltet viser teksten, ikke til grensesnittet er ledig: det virker også mens en test holder
-   * et kall igjen.
+   * Sett `text` i CAS-feltet `selector` (rad eller `#cas-ny`), som om den var limt inn hel. Utkastet
+   * er satt straks; deretter ventes det til feltet viser teksten som matte, men høyst 2 s: motoren
+   * tar kallene etter hverandre, og holder en test et kall igjen, kommer omformingen først etterpå.
    */
   async function casSet(selector, text) {
     await casFocus(selector);
     await page
       .locator(selector)
       .first()
-      .evaluate((el, t) => el.setText(t), text);
+      .evaluate(
+        (el, t) => Promise.race([el.setText(t), new Promise((done) => setTimeout(done, 2000))]),
+        text,
+      );
   }
 
   /** Teksten i CAS-feltet `selector`: utkastet i feltet, eller den lagrede raden når den vises som matte. */

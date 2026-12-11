@@ -486,10 +486,14 @@ describe("Dokumenttilstand, angring og flyt", () => {
       await field().fill("1 + 1");
       await t.idle();
       const held = await hold((call) => call.command === command);
-      await field().press("Enter");
-      await held.arrived();
-      await field().fill("2 + 3");
-      held.release();
+      // Slippes også når testen feiler; ellers henger opprydningen på kallet som holdes.
+      try {
+        await field().press("Enter");
+        await held.arrived();
+        await field().fill("2 + 3");
+      } finally {
+        held.release();
+      }
       await t.idle();
       assert.equal(held.seen.length, 1);
       assert.equal(await field().inputValue(), "2 + 3");
