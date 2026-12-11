@@ -138,6 +138,19 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await input().fill("");
     await t.type("radien := 3");
     await input().press("Control+Space");
+    await t.page.waitForTimeout(800);
+    console.log(
+      "PROBE",
+      await t.page.evaluate(() =>
+        JSON.stringify({
+          a: document.activeElement?.id,
+          l: document.activeElement?.localName,
+          v: document.activeElement?.value,
+          opts: document.querySelectorAll("[role=option]").length,
+          exp: document.activeElement?.getAttribute("aria-expanded"),
+        }),
+      ),
+    );
     await options().first().waitFor();
     assert.match(await options().first().textContent(), /radien/);
     await input().press("Escape");

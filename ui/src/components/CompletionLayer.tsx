@@ -218,7 +218,7 @@ const typed = (event: Event) => {
 const moved = (event: Event) => {
   if (
     event instanceof KeyboardEvent &&
-    !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+    !["ArrowLeft", "ArrowRight", "Home", "End", "Tab"].includes(event.key)
   ) {
     return;
   }
