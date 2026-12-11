@@ -141,7 +141,12 @@ describe("Deloppgavemerker i CAS", () => {
     assert.equal(await composer().inputValue(), "2 + 2");
     // Mattefeltet tar fokus ca. 60 ms etter klikket; uten ventingen kommer fokuset etter `blur`.
     await composer().focus();
-    await t.page.evaluate(() => document.activeElement?.blur?.());
+    // Fokuset ligger i mattefeltets skyggetre (tastemottakeren); `blur` på verten fjerner det ikke.
+    await t.page.evaluate(() => {
+      let el = document.activeElement;
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+      el?.blur?.();
+    });
     await t.page.keyboard.press("Control+z");
     await rowsAre([], "angret");
     await t.until(
