@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { casSet, casValue, MOD, SHOTS, startApp } from "./app.mjs";
+import { casFocus, casSet, casValue, MOD, SHOTS, startApp } from "./app.mjs";
 
 let app;
 let b;
@@ -141,9 +141,8 @@ describe("oppgavefaner i den ekte appen", () => {
   // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Oppgave 1 (nå «Derivasjon») har
   // f på rad 1, så merket kommer på rad 2, og feltet nederst blir tomt igjen.
   it("Alt+D setter inn neste deloppgavemerke, og ∂ skrives ikke", async () => {
-    const composer = await field(2);
-    await composer.waitForDisplayed();
-    await composer.click();
+    await (await field(2)).waitForDisplayed();
+    await casFocus(b, 2);
     await b.keys(["Alt", "d"]);
     await until(
       "merket a) på rad 2",

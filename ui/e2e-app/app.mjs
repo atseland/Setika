@@ -201,7 +201,11 @@ export async function casFocus(browser, row) {
     () =>
       browser.execute((n) => {
         const el = document.activeElement;
-        return el?.localName === "math-field" && el.getAttribute("data-cas-row") === String(n);
+        // Tastene når feltet først når MathLives tastemottaker har fokus (ca. 60 ms etter klikket).
+        const ready = el?.shadowRoot?.activeElement?.classList.contains("ML__keyboard-sink");
+        return (
+          el?.localName === "math-field" && el.getAttribute("data-cas-row") === String(n) && ready
+        );
       }, row),
     { timeout: 30_000, timeoutMsg: `ventet på mattefeltet på rad ${row}`, interval: 100 },
   );
