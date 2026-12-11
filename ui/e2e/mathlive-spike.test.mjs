@@ -58,7 +58,7 @@ const CORPUS = [
 async function typeKeys(page, keys) {
   for (const key of keys) {
     if (key.length > 1 && /^[A-Z][a-zA-Z]+$/.test(key)) await page.keyboard.press(key);
-    else for (const ch of key) await page.keyboard.type(ch);
+    else for (const ch of key) await page.keyboard.type(ch, { delay: 15 });
   }
 }
 
@@ -94,22 +94,33 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     await page.evaluate(async () => {
       const { load, harden } = window.__mathliveSpike;
       const { MathfieldElement } = await load();
+      const box = document.createElement("div");
+      box.id = "ml-korpus";
+      box.style.cssText =
+        "position:fixed;top:0;left:0;width:600px;z-index:99999;background:white;font-size:24px";
+      document.body.append(box);
       for (const id of ["ml-default", "ml-hard"]) {
         const f = new MathfieldElement();
         f.id = id;
-        document.body.append(f);
+        f.style.display = "block";
+        box.append(f);
         f.mathVirtualKeyboardPolicy = "manual";
         if (id === "ml-hard") harden(f);
       }
     });
     const read = async (id, keys) => {
-      await page.evaluate((id) => {
-        const f = document.getElementById(id);
-        f.value = "";
-        f.focus();
-      }, id);
+      await page.evaluate((id) => (document.getElementById(id).value = ""), id);
+      await page.locator(`#${id}`).click();
+      await page.waitForFunction((id) => document.activeElement?.id === id, id);
       await typeKeys(page, keys);
-      return page.evaluate((id) => document.getElementById(id).value, id);
+      // MathLive tegner etter tastetrykket; les når verdien har stått stille en stund.
+      let last;
+      for (;;) {
+        await page.waitForTimeout(60);
+        const value = await page.evaluate((id) => document.getElementById(id).value, id);
+        if (value === last) return value;
+        last = value;
+      }
     };
     const entries = [];
     for (const { text, nav } of CORPUS) {
@@ -132,6 +143,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     const json = `${JSON.stringify({ mathlive: "0.111.4", entries }, null, 2)}\n`;
     if (out) writeFileSync(out, json);
     console.log(`KORPUS ${json}`);
+    await page.evaluate(() => document.getElementById("ml-korpus").remove());
     assert.equal(entries.length, CORPUS.length);
   });
 
@@ -171,7 +183,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     await field.click();
     await page.evaluate(() => (document.getElementById("cas-ny").value = ""));
     await page.getByRole("button", { name: "Matematisk tastatur" }).first().click();
-    const keys = page.locator("[data-keyboard]");
+    const keys = page.locator("[data-keyboard]:visible").first();
     await keys.waitFor();
     await keys.getByRole("button", { name: "x", exact: true }).click();
     await keys.getByRole("button", { name: "I andre", exact: true }).click();
