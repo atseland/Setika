@@ -1,15 +1,14 @@
 // Mattefeltet i CAS (B15): piltastene ved kantene av bokser og brøk. KARTLEGGING (midlertidig):
 // skriver hva MathLive gjør, før testen får faste svar.
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
 
 let t;
 
 describe("mattefeltet i CAS", () => {
-  before(async () => {
-    t = await start();
-  });
+  before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
+  beforeEach(() => t.reset());
 
   it("kartlegger piltastene", async () => {
     await t.app("2D");
