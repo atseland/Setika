@@ -342,7 +342,7 @@
 /* Kalkulator: display og tastatur side om side */
 .kalk-tast { display: grid; place-items: center; min-height: 76px; padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-m); background: var(--papir); color: var(--blekk); font: 400 20px/1 "STIX Two Text", "Cambria Math", serif; cursor: pointer; }
 .kalk-tast:hover { border-color: var(--kontur); }
-.kalk-tast.tall { background: var(--flate); border-color: var(--linje); font: 500 24px/1 var(--font-mono); }
+.kalk-tast.tall { background: var(--flate); border-color: var(--kant-tydelig); font: 500 24px/1 var(--font-mono); }
 .kalk-tast.tall:hover { border-color: var(--kontur); }
 .kalk-tast.op { background: var(--matte-flate); font-size: 24px; }
 .kalk-tast.tekst { font: 500 16px/1.1 var(--font-tekst); }
@@ -358,7 +358,7 @@
 .historikkrad .svar { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 
 /* Kalkulator v2: én samlet enhet */
-.kalk-tast { min-height: 56px; border-color: var(--linje); }
+.kalk-tast { min-height: 56px; border-color: var(--kant-tydelig); }
 .kalk-tast.op { background: var(--papir); font-weight: 700; font-size: 24px; }
 .kalk-tast.tall { background: var(--flate); }
 .historikkrad .svar .tilnaerming { font: 400 15px/1.2 var(--font-mono); color: var(--blekk-dempet); }

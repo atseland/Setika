@@ -306,6 +306,11 @@ fn the_decimal_form_of_a_row_is_marked_by_rust() {
     assert_eq!(lines(&turned["object"]["result"]), ["= 4"]);
     let reply = calculate(&mut h, "2+2");
     assert_eq!(lines(&reply["answer"]["decimalResult"]), ["= 4"]);
+    // Samme regel i kalkulatoren: `=` når desimaltallet er eksakt (1/2 = 0.5), ellers `≈`.
+    let half = calculate(&mut h, "1/2");
+    assert_eq!(lines(&half["answer"]["decimalResult"]), ["= 0.5"]);
+    let third = calculate(&mut h, "1/3");
+    assert_eq!(lines(&third["answer"]["decimalResult"]), ["≈ 0.3333333333"]);
 }
 
 #[test]

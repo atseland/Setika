@@ -69,14 +69,18 @@ const worded = (answer: CalcAnswer) =>
   answer.translations.find((other) => other.language === language()) ?? answer;
 
 /**
- * Linjene i formen kalkulatoren viser svar i. Et eksakt svar som ikke er et desimaltall får
- * desimalverdien under som «≈», også når motoren ikke har lagt den ved selv.
+ * Linjene i formen kalkulatoren viser svar i. Et eksakt svar som ikke er skrevet som desimaltall
+ * får desimalverdien under, også når motoren ikke har lagt den ved selv: «≈» når siffer er falt
+ * bort (1/3), «=» når den er nøyaktig det samme (1/2 = 0.5). Tegnet bestemmer motoren.
  */
 function lines(answer: CalcAnswer) {
   const { result, decimalResult } = worded(answer);
   if (decimal()) return decimalResult;
-  const approximate = decimalResult.filter((line) => line.sign === "approx");
-  return result.some((line) => line.sign === "approx") ? result : [...result, ...approximate];
+  const shown = new Set(result.map((line) => line.value.text));
+  const extra = decimalResult.filter(
+    (line) => (line.sign === "approx" || line.sign === "equals") && !shown.has(line.value.text),
+  );
+  return result.some((line) => line.sign === "approx") ? result : [...result, ...extra];
 }
 
 const COLUMNS = { functions: 10, numbers: 6 };

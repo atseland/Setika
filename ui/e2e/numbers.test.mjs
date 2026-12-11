@@ -80,6 +80,15 @@ describe("Tall og vinkler i alle delapper", () => {
     await enter(calculator(), "1000*1.03^10");
     const answer = t.page.locator(".calc-row").first();
     await t.until(async () => (await signs(answer)).join() === "equals,approx", "to linjer");
+
+    // Samme regel som i sannsynlighet: `=` når desimalverdien er nøyaktig (1/2 = 0.5), `≈` ellers.
+    await enter(calculator(), "1/2");
+    const half = t.page.locator(".calc-row").nth(1);
+    await t.until(async () => (await signs(half)).join() === "equals,equals", "1/2 = 0.5");
+    assert.match(await half.innerText(), /0\.5/);
+    await enter(calculator(), "1/3");
+    const third = t.page.locator(".calc-row").nth(2);
+    await t.until(async () => (await signs(third)).join() === "equals,approx", "1/3 ≈ 0.333");
   });
 
   it("har én vinkelenhet; merket «Grader» vises bare når enheten ikke er standard", async () => {
