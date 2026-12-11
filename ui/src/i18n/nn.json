@@ -109,6 +109,7 @@
   "tool.binomial": "Binomisk fordeling",
   "cas.rows": "CAS-rader",
   "cas.empty.title": "Skriv nedst og trykk Enter. Til dømes:",
+  "cas.empty.solve": "Løs(x^2 = 4)",
   "cas.input": "CAS-inntasting for rad {row}",
   "cas.placeholder": "t.d. f(x) := x^2",
   "cas.delete": "Slett rad {row}",

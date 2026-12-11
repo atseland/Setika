@@ -109,6 +109,7 @@
   "tool.binomial": "Binomial",
   "cas.rows": "CAS rows",
   "cas.empty.title": "Type at the bottom and press Enter. For example:",
+  "cas.empty.solve": "Solve(x^2 = 4)",
   "cas.input": "CAS input for row {row}",
   "cas.placeholder": "e.g. f(x) := x^2",
   "cas.delete": "Delete row {row}",
