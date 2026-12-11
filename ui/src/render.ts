@@ -128,7 +128,8 @@ function text(
     p.ctx.fill();
     p.ctx.globalAlpha /= 0.9;
   }
-  p.ctx.lineWidth = 3;
+  p.ctx.lineWidth = color === "--axis-label" ? 4 : 3;
+  p.ctx.lineJoin = "round";
   p.ctx.strokeStyle = p.color("--surface");
   p.ctx.strokeText(content, x, y);
   p.ctx.fillStyle = p.color(color);
@@ -196,7 +197,13 @@ export function render(
   const p = painter(ctx, ratio);
   const screen = (point: Vec2) => toScreen(cam, size, point);
   const marked = (id: number | null) => id !== null && highlight.has(id);
+  // Aksetallene tegnes sist, med en glorie i flatefargen, så kurver og rutenett ikke går over dem.
+  const ticks: DrawItem[] = [];
   const draw = (item: DrawItem) => {
+    if (item.type === "text" && !item.axis && item.style.color === "--axis-label") {
+      ticks.push(item);
+      return;
+    }
     switch (item.type) {
       case "dots": {
         ctx.save();
@@ -342,4 +349,8 @@ export function render(
     }
   };
   for (const list of lists) list.items.forEach(draw);
+  for (const item of ticks) {
+    if (item.type === "text")
+      text(p, item.style.color, item.style.pointSize, item.text, screen(item.pos));
+  }
 }

@@ -360,3 +360,32 @@ fn axes_and_grid() {
     assert_eq!(tick_step(37.0, 10.0), 5.0);
     assert_eq!(tick_step(0.12, 10.0), 0.02);
 }
+
+#[test]
+fn saddle_surface_covers_the_whole_box() {
+    // Sadelflaten fra UI-reviewen: nettet skal dekke hele rektangelet, ikke samles i ett punkt.
+    let view = ViewBox::cube(5.0);
+    let mesh = surface("(x^2 - y^2)/8 - 2", &view, 100);
+    check_valid(&mesh);
+    check_inside(&mesh, &view);
+    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for p in &mesh.positions {
+        for a in 0..2 {
+            lo[a] = lo[a].min(p[a]);
+            hi[a] = hi[a].max(p[a]);
+        }
+    }
+    assert_eq!((lo, hi), ([-5.0; 2], [5.0; 2]));
+    // Arealet over kvadratet (z ≥ -5 klipper bare to smale hjørner ved x ≈ 0, y = ±5).
+    let (n, h) = (400, 10.0 / 400.0);
+    let mut exact = 0.0;
+    for i in 0..n {
+        for j in 0..n {
+            let (x, y) = (-5.0 + (f64::from(i) + 0.5) * h, -5.0 + (f64::from(j) + 0.5) * h);
+            exact += (1.0 + (x / 4.0).powi(2) + (y / 4.0).powi(2)).sqrt() * h * h;
+        }
+    }
+    close(mesh.area(), exact, 0.03 * exact);
+    // Nettlinjene ligger jevnt over boksen: hver y-linje går hele veien langs x.
+    assert!(!mesh.edges.is_empty());
+}

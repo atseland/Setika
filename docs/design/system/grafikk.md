@@ -2,7 +2,7 @@
 
 ## 2D-grafikk (2D, Regneark)
 
-- **Bakgrunn og rutenett:** grafikken ligger på `flate`. Rutenettet (`.g-rute`) er `linje` med 1px for hver andre enhet. Aksene (`.g-akse`) er `blekk` 1,5px, og akseverdiene er HTML-tekst i `mono` 14px `blekk-dempet`.
+- **Bakgrunn og rutenett:** grafikken ligger på `flate`. Rutenettet (`.g-rute`) er `linje` med 1px for hver andre enhet. Aksene (`.g-akse`) er `blekk` 1,5px, og akseverdiene er tekst i `mono` 14px `blekk-dempet`. Tallene tegnes etter alle kurver og har en 4px glorie i `flate` (`strokeText` under teksten), så de leses over kurver og rutenett i både lyst og mørkt tema og i PDF/eksport (samme tegnekode).
 - **Kurver** (`.g-kurve`) er 3px med runde ender:
   - første kurve heltrukket i `matte`
   - andre kurve stiplet i `fysikk` (`stroke-dasharray="10 7"`)
@@ -21,7 +21,7 @@
   - Kuben har `blekk`-fyll på 5, 11 og 16 % på de tre synlige sidene.
   - Kula har et radialt `fysikk`-fyll fra 14 til 42 %, så den ser rund ut og skiller seg fra bakgrunnen.
 - **Skjulte kanter** er stiplet (5 5). Det gjelder både kantene bak på kuben og bakre halvdel av ekvator på kula.
-- **Aksene** har små streker og tallene 2 og 4 i `mono` 14px `blekk-dempet`.
+- **Aksene** har små streker og tallene 2 og 4 i `mono` 14px `blekk-dempet`. Tallene ligger i HTML-laget over lerretet, altså alltid foran flatene, med en smal 4px glorie i `flate` (`.space-label.g-tall-h` i `styles/space.css`; i PNG-bildet `strokeText`). Et tall bak en flate vises likevel, men dempet av gloria.
 
 ## Python-figurer
 
