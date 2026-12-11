@@ -54,38 +54,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Den lagrede raden blir et mattefelt når den får fokus; fokus står der når feltet er laget.
     await field(3).press("ArrowUp");
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 2", "rad 2");
-    await field(2).focus();
-    await t.page.evaluate(() => {
-      window.__diag = [];
-      const el = document.querySelector('math-field[data-cas-row="2"]');
-      el.addEventListener("move-out", (e) => window.__diag.push(`out ${e.detail.direction}`));
-      el.addEventListener("keydown", (e) =>
-        window.__diag.push(`kd ${e.key} ${e.defaultPrevented}`),
-      );
-      document.addEventListener("focusin", (e) =>
-        window.__diag.push(`focus ${e.target.localName} ${e.target.getAttribute("aria-label")}`),
-      );
-      document.addEventListener("focusout", (e) =>
-        window.__diag.push(`blur ${e.target.localName} ${e.target.getAttribute("aria-label")}`),
-      );
-    });
-    await t.page.keyboard.press("ArrowDown");
-    await t.page.waitForTimeout(500);
-    console.log("DIAG2", await t.page.evaluate(() => JSON.stringify(window.__diag)));
-    console.log(
-      "DIAG",
-      await t.page.evaluate(() => {
-        const el = document.querySelector('math-field[data-cas-row="2"]');
-        const a = document.activeElement;
-        return JSON.stringify({
-          active: a?.outerHTML.slice(0, 200),
-          value: el?.value,
-          pos: el?.position,
-          last: el?.lastOffset,
-          d: el && [el.getElementInfo(el.position)?.depth, el.getElementInfo(0)?.depth],
-        });
-      }),
-    );
+    await field(2).press("ArrowDown");
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 3", "rad 3");
     await enter(3, "1/4", "Control+Enter");
     await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25"], "desimaltallet");

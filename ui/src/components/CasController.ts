@@ -279,7 +279,10 @@ export function createCasController(): CasCtx {
   function focusRow(row: number) {
     const at = Math.max(1, Math.min(row, count() + 1));
     setActive(at);
-    list?.parentElement?.querySelector<HTMLInputElement>(`[data-cas-row="${at}"]`)?.focus();
+    // Raden som hadde fokus, slutter å være et mattefelt nå, ikke etter at det nye feltet har fått
+    // fokus: MathLive gir fokuset etter en kort pause, og gir opp om det aktive elementet er byttet.
+    flush();
+    list?.parentElement?.querySelector<HTMLElement>(`[data-cas-row="${at}"]`)?.focus();
   }
 
   function setDraft(row: number, value: string | undefined) {
