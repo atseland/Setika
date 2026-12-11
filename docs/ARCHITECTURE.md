@@ -212,9 +212,13 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
   dagens leser, ikke LaTeX-leseren.
 - Veien andre retning: `CasRowDto.inputLatex: string | null` er LaTeX feltet kan redigere, og
   `input_to_latex {text} -> {latex: string | null}` gir det samme for vilkårlig tekst (utkast,
-  innliming). `null` betyr at teksten ikke kan parses eller ikke kommer uendret tilbake; da settes
-  teksten inn som den er. `CasRowDto.inputViewLatex` er visnings-LaTeX (KaTeX, utskrift, besvarelse)
-  og kan ikke leses tilbake.
+  innliming). `null` betyr at teksten ikke kan parses (også desimalkomma, som CAS avviser) eller ikke
+  kommer uendret tilbake. Hva feltet da gjør, eier UI-et. `CasRowDto.inputViewLatex` er
+  visnings-LaTeX (KaTeX, utskrift, besvarelse) og kan ikke leses tilbake; feltet het `inputLatex`
+  før B15 og ble omdøpt da navnet gikk til den redigerbare formen (agentens forslag, 2026-12-11).
+- Skrivingen prøver først navn tett inntil hverandre (`ab`, som MathLive skriver), så med `\,`
+  mellom, og velger den første som leses tilbake likt med navnene som er definert nå (agentens
+  forslag). Defineres et navn senere, kan samme LaTeX bety noe annet.
 - Kjernen er `skolecas_expr::latex_input`: `latex_to_input` (lesing) og `input_latex`/`editable_latex`
   (skriving). Skrivingen tar kildeteksten med for å beholde `:=`, `:` og `==`, og sjekker selv at
   lesingen gir samme `Expr` tilbake, ellers `None`. `$n` skrives `\$n`.

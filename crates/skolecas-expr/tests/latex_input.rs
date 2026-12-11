@@ -60,6 +60,7 @@ fn the_corpus_keeps_what_the_student_wrote() {
     for (latex, want) in [
         (r"Ærlig:=3", "Ærlig:=3"),
         (r"0,5+1,25", "0,5+1,25"),
+        (r"0{,}5+1{,}25", "0,5+1,25"),
         (r"Løs(x^2=4)", "Løs(x^2=4)"),
         (r"Faktoriser(x^2-4)", "Faktoriser(x^2-4)"),
         (r"f^{\prime}(x)", "f'(x)"),
