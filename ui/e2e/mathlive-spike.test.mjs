@@ -156,8 +156,9 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     const page = t.page;
     const field = page.locator("math-field#cas-ny");
     await field.click();
-    await page.keyboard.type("2+3");
-    assert.equal(await field.getAttribute("data-latex"), "2+3");
+    await page.waitForFunction(() => document.activeElement?.id === "cas-ny");
+    await page.keyboard.type("2+3", { delay: 15 });
+    await page.waitForFunction(() => document.getElementById("cas-ny").dataset.latex === "2+3");
     await page.keyboard.press("Enter");
     await t.until(async () => (await t.casRows())[0]?.output?.text === "5", "svaret 5");
     const state = await page.evaluate(() => ({
@@ -188,7 +189,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     await field.click();
     await page.evaluate(() => (document.getElementById("cas-ny").value = ""));
     await page.getByRole("button", { name: "Matematisk tastatur" }).first().click();
-    const keys = page.locator("[data-keyboard]:visible").first();
+    const keys = page.locator("section.keyboard[data-keyboard]");
     await keys.waitFor();
     await keys.getByRole("button", { name: "x", exact: true }).click();
     await keys.getByRole("button", { name: "I andre", exact: true }).click();
