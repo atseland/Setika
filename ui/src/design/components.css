@@ -9,6 +9,21 @@
 .panelinnhold { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .verktoyrad { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid var(--linje); }
 
+/* Rullesignal: et felt som kan rulles, viser det med en skygge i kanten som har mer innhold, og et
+   rullefelt som alltid er synlig (macOS skjuler ellers rullefeltet). Bakgrunnen er flaten selv. */
+.rullesignal {
+  overflow-y: auto;
+  background:
+    linear-gradient(var(--flate) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--flate) 70%) bottom / 100% 28px no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--blekk) 22%, transparent), transparent) top / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, color-mix(in srgb, var(--blekk) 22%, transparent)) bottom / 100% 10px no-repeat scroll,
+    var(--flate);
+}
+.rullesignal::-webkit-scrollbar { width: 10px; }
+.rullesignal::-webkit-scrollbar-track { background: transparent; }
+.rullesignal::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: var(--radius-pille); background: var(--kontur) padding-box; }
+
 /* Ikoner og knapper */
 .ik { flex: none; display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ik-s { width: 18px; height: 18px; }

@@ -106,7 +106,7 @@ export default function ProbabilityTests() {
         aria-label={t("probability.section.tests")}
       >
         <ProbabilitySwitch />
-        <div class="probability-body">
+        <div class="probability-body rullesignal">
           <div class="probability-field">
             <label class="etikett" for="probability-test">
               {t("probability.test")}
@@ -209,6 +209,8 @@ export default function ProbabilityTests() {
               onChange={(e) => save({ alpha: e.currentTarget.value })}
             />
           </label>
+        </div>
+        <div class="probability-fot">
           <button type="submit" class="tekstknapp primar">
             {t("probability.run")}
           </button>

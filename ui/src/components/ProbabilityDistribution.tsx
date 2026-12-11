@@ -294,7 +294,7 @@ export default function ProbabilityDistribution() {
     <div class="probability-layout">
       <div class="probability-controls">
         <ProbabilitySwitch />
-        <div class="probability-body">
+        <div class="probability-body rullesignal">
           <div class="ss-seksjon">
             <label class="visually-hidden" for="probability-distribution">
               {t("probability.distribution")}

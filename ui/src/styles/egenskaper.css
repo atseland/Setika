@@ -74,8 +74,10 @@
 
 .egenskaper .field-row input:not([type="color"], [type="range"]),
 .egenskaper .field-row select {
+  flex: none;
   width: 100%;
   height: 44px;
+  min-height: 44px;
   padding: 0 16px;
   border: 1.5px solid var(--kontur);
   border-radius: var(--radius-m);
@@ -191,10 +193,6 @@
 .egenskaper-fot .primar {
   min-width: 112px;
   min-height: 52px;
-  border: 0;
-  border-radius: var(--radius-m);
-  background: var(--blekk);
-  color: var(--pa-blekk);
-  font: 700 18px var(--font-tekst);
-  cursor: pointer;
+  justify-content: center;
+  font-size: 18px;
 }
