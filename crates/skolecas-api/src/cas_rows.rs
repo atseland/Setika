@@ -2964,6 +2964,9 @@ fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
     }
     let value = match &expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(&expr),
+        // I 3D er `f(x, y) := …` en flate `z = f(x, y)`; om kjernen kjenner den igjen, avgjør
+        // `show_drawable`. I 2D tegnes den ikke.
+        Expr::Assign { params: Some(p), .. } if space && p.len() == 2 => return true,
         Expr::Assign { .. } => return false,
         other => other,
     };

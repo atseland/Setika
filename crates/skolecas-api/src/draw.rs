@@ -33,6 +33,65 @@ const WIDGET: u8 = 5;
 /// Skriftstørrelsen til tekstobjekter, i piksler.
 const TEXT_PX: f32 = 16.0;
 
+/// Forskyvningen av kurvenavnet fra ankerpunktet, i piksler.
+const LABEL_DX: f64 = 6.0;
+const LABEL_DY: f64 = 6.0;
+/// Minste luft rundt et kurvenavn (ca. én bokstavhøyde) før det flyttes, og luften som er god nok.
+const LABEL_CLEARANCE: f64 = LABEL_PX as f64;
+const LABEL_GOOD: f64 = 2.0 * LABEL_PX as f64;
+/// Omtrent så mange ankerpunkter prøves per kurvebit.
+const LABEL_CANDIDATES: usize = 24;
+
+/// En kurve i pikselrommet.
+type PixelLine = Vec<(f64, f64)>;
+
+/// Et rektangel i pikselrommet, y oppover.
+#[derive(Clone, Copy)]
+struct Rect {
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+fn text_rect(x: f64, y: f64, text: &str, size: f32) -> Rect {
+    let size = f64::from(size);
+    Rect { x0: x, y0: y, x1: x + 0.6 * size * text.chars().count() as f64, y1: y + 0.8 * size }
+}
+
+impl Rect {
+    /// Avstanden mellom to rektangler (0 når de overlapper).
+    fn gap(&self, o: &Rect) -> f64 {
+        let dx = (o.x0 - self.x1).max(self.x0 - o.x1).max(0.0);
+        let dy = (o.y0 - self.y1).max(self.y0 - o.y1).max(0.0);
+        dx.hypot(dy)
+    }
+
+    /// Avstanden fra rektangelet til et linjestykke (0 når de berører hverandre).
+    fn segment_gap(&self, a: (f64, f64), b: (f64, f64)) -> f64 {
+        // Rask utelukking: linjestykkets omriss langt unna.
+        let far = LABEL_GOOD * 2.0;
+        if a.0.min(b.0) > self.x1 + far
+            || a.0.max(b.0) < self.x0 - far
+            || a.1.min(b.1) > self.y1 + far
+            || a.1.max(b.1) < self.y0 - far
+        {
+            return f64::INFINITY;
+        }
+        let mut best = f64::INFINITY;
+        // Punkter langs stykket mot rektangelet; stykket er kort etter slanking.
+        let n = (((b.0 - a.0).hypot(b.1 - a.1) / 4.0).ceil() as usize).clamp(1, 64);
+        for i in 0..=n {
+            let t = i as f64 / n as f64;
+            let (x, y) = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            let dx = (self.x0 - x).max(x - self.x1).max(0.0);
+            let dy = (self.y0 - y).max(y - self.y1).max(0.0);
+            best = best.min(dx.hypot(dy));
+        }
+        best
+    }
+}
+
 fn dash_pattern(dash: Dash) -> Option<Vec<f32>> {
     match dash {
         Dash::Auto | Dash::Solid => None,
@@ -60,6 +119,17 @@ struct Painter<'a> {
     uy: f64,
     preview: bool,
     items: Vec<(u8, u8, DrawItem)>,
+    /// Kurvenavn som får plassen sin når alle kurvene er tegnet.
+    pending: Vec<PendingLabel>,
+}
+
+/// Et kurvenavn som venter på plassering: mulige ankerpunkter langs kurven, foretrukket først.
+struct PendingLabel {
+    layer: u8,
+    object: u64,
+    candidates: Vec<(f64, f64)>,
+    text: String,
+    color: String,
 }
 
 fn xy(p: Point2) -> [f64; 2] {
@@ -74,6 +144,7 @@ impl<'a> Painter<'a> {
             uy: (vp.ymax - vp.ymin) / vp.height_px,
             preview,
             items: Vec::new(),
+            pending: Vec::new(),
         }
     }
 
@@ -139,6 +210,80 @@ impl<'a> Painter<'a> {
             .filter(|p| inside(p))
             .max_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
         found.map(|&(x, y)| Point2::new(x, y))
+    }
+
+    /// Plasserer kurvenavnene. Det foretrukne stedet (siste synlige punkt) beholdes når navnet
+    /// ikke støter mot andre navn eller kurver; ellers velges stedet langs kurven med størst
+    /// avstand til dem. Resultatet avhenger bare av tegningen, så det hopper ikke ved små
+    /// panoreringer med mindre navnene faktisk kolliderer.
+    fn place_curve_labels(&mut self) {
+        let pending = std::mem::take(&mut self.pending);
+        if pending.is_empty() {
+            return;
+        }
+        let vp = *self.vp;
+        let (ux, uy) = (self.ux, self.uy);
+        let to_px = move |(x, y): (f64, f64)| ((x - vp.xmin) / ux, (y - vp.ymin) / uy);
+        // Alle kurver i pikselrommet (y oppover), med eier.
+        let mut curves: Vec<(Option<u64>, PixelLine)> = Vec::new();
+        let mut boxes: Vec<Rect> = Vec::new();
+        for (_, _, item) in &self.items {
+            match item {
+                DrawItem::Polyline { points, object, .. } => {
+                    let line = points.iter().map(|p| to_px((p[0], p[1]))).collect();
+                    curves.push((*object, line));
+                }
+                DrawItem::Text { pos, text, style, .. } => {
+                    let (x, y) = to_px((pos[0], pos[1]));
+                    boxes.push(text_rect(x, y, text, style.point_size));
+                }
+                _ => {}
+            }
+        }
+        for label in pending {
+            let rect_at = |p: &(f64, f64)| {
+                let (x, y) = to_px(*p);
+                text_rect(x + LABEL_DX, y + LABEL_DY, &label.text, LABEL_PX)
+            };
+            let clearance = |p: &(f64, f64)| {
+                let r = rect_at(p);
+                let mut best = f64::INFINITY;
+                for b in &boxes {
+                    best = best.min(r.gap(b));
+                }
+                for (owner, line) in &curves {
+                    if *owner == Some(label.object) {
+                        continue;
+                    }
+                    for w in line.windows(2) {
+                        best = best.min(r.segment_gap(w[0], w[1]));
+                    }
+                }
+                best
+            };
+            let first = label.candidates[0];
+            let mut chosen = first;
+            let mut best = clearance(&first);
+            if best < LABEL_CLEARANCE {
+                for p in &label.candidates[1..] {
+                    let gap = clearance(p);
+                    if gap > best {
+                        (best, chosen) = (gap, *p);
+                    }
+                    if best >= LABEL_GOOD {
+                        break;
+                    }
+                }
+            }
+            boxes.push(rect_at(&chosen));
+            self.label(
+                label.layer,
+                Point2::new(chosen.0, chosen.1),
+                (LABEL_DX, LABEL_DY),
+                &label.text,
+                &label.color,
+            );
+        }
     }
 
     /// Etikett med venstre ende av grunnlinjen `(dx, dy)` piksler fra `at`.
@@ -274,6 +419,7 @@ impl<'a> Painter<'a> {
     }
 
     fn finish(mut self) -> Vec<DrawItem> {
+        self.place_curve_labels();
         // Stabil sortering: innen samme lag og dybde beholdes opprettelsesrekkefølgen.
         self.items.sort_by_key(|(layer, depth, _)| (*layer, *depth));
         self.items.into_iter().map(|(.., item)| item).collect()
@@ -333,6 +479,7 @@ impl Painter<'_> {
             }
         }
         let mut anchor = None;
+        let mut candidates: Vec<(f64, f64)> = Vec::new();
         for line in cache.curves(c, object.id, &vp) {
             let inside = |p: &&(f64, f64)| {
                 p.0 > vp.xmin
@@ -341,6 +488,9 @@ impl Painter<'_> {
                     && p.1 < vp.ymin + 0.9 * (vp.ymax - vp.ymin)
             };
             anchor = line.iter().rfind(inside).copied().or(anchor);
+            let seen: Vec<(f64, f64)> = line.iter().filter(inside).copied().collect();
+            let step = (seen.len() / LABEL_CANDIDATES).max(1);
+            candidates.extend(seen.iter().step_by(step).copied());
             let points = line.iter().map(|&(x, y)| [x, y]).collect();
             self.polyline(CURVE, layer, points, style.clone(), Some(id));
         }
@@ -360,9 +510,11 @@ impl Painter<'_> {
                 self.push(POINT, layer, item);
             }
         }
-        if let Some((x, y)) = anchor.filter(|_| object.style.label_visible) {
-            let text = labels::text(c, object);
-            self.label(layer, Point2::new(x, y), (6.0, 6.0), &text, &style.color);
+        if let Some(first) = anchor.filter(|_| object.style.label_visible) {
+            candidates.retain(|p| *p != first);
+            candidates.insert(0, first);
+            let (text, color) = (labels::text(c, object), style.color.clone());
+            self.pending.push(PendingLabel { layer, object: id, candidates, text, color });
         }
     }
 

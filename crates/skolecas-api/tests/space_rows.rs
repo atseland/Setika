@@ -316,3 +316,24 @@ fn the_row_follows_a_point_turned_into_a_vector_and_back() {
     assert!(matches!(s.set_vector_form(id(&s, "Q"), false), InputResult::Ok { .. }));
     assert_eq!((s.cas_rows()[0].input.as_str(), kind(&s)), ("Q := (1, 1, 1)", point));
 }
+
+/// `f(x, y) = …` er en flate i 3D og vises ved Enter (docs/en-flate.md, «Vis ved Enter»); i 2D
+/// tegnes den ikke.
+#[test]
+fn a_function_of_two_variables_is_shown_as_a_surface_on_enter() {
+    let mut s = space_session();
+    let CasResult::Ok { row, .. } = eval(&mut s, "f(x, y) = (x^2 - y^2) / 8 - 2") else {
+        panic!("raden ble ikke godtatt");
+    };
+    assert!(row.shown, "flaten skal vises ved Enter");
+    assert!(row.error.is_none(), "{:?}", row.error);
+    let shown = s.construction().objects().filter(|o| s.construction().is_shown(o.id)).count();
+    assert_eq!(shown, 1);
+
+    let mut plane = Session::new();
+    let n = plane.cas_rows().len() + 1;
+    let CasResult::Ok { row, .. } = plane.cas_eval(n, "f(x, y) = x + y", CasMode::Exact) else {
+        panic!("raden ble ikke godtatt");
+    };
+    assert!(!row.shown, "ingen flate i 2D");
+}
