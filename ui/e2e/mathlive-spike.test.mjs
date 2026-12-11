@@ -42,7 +42,8 @@ const CORPUS = [
   { text: "x ≈ 1.41" },
   { text: "√8" },
   { text: "sqrt(8)" },
-  { text: "|x - 2| < 3" },
+  // `|` skrevet med Shift+Backslash (US-oppsett i Playwright) mot `|` som tekst (insertText).
+  { text: "|x - 2| < 3", nav: ["insertText:|", "x-2", "insertText:|", "<3"] },
   { text: "abs(x - 2) <= 3" },
   { text: "P(X ≤ 3)" },
   { text: "a ≠ 0" },
@@ -57,7 +58,8 @@ const CORPUS = [
 /** Skriv sekvensen tast for tast i feltet med fokus. Tegn som ikke er på tastaturet går som insertText. */
 async function typeKeys(page, keys) {
   for (const key of keys) {
-    if (key.length > 1 && /^[A-Z][a-zA-Z]+$/.test(key)) await page.keyboard.press(key);
+    if (key.startsWith("insertText:")) await page.keyboard.insertText(key.slice(11));
+    else if (key.length > 1 && /^[A-Z][a-zA-Z]+$/.test(key)) await page.keyboard.press(key);
     else for (const ch of key) await page.keyboard.type(ch, { delay: 15 });
   }
 }
@@ -99,13 +101,15 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
       box.style.cssText =
         "position:fixed;top:0;left:0;width:600px;z-index:99999;background:white;font-size:24px";
       document.body.append(box);
-      for (const id of ["ml-default", "ml-hard"]) {
+      // Tre felt: MathLives standard, spikens `harden`, og `harden` uten smartSuperscript.
+      for (const id of ["ml-default", "ml-hard", "ml-nosup"]) {
         const f = new MathfieldElement();
         f.id = id;
         f.style.display = "block";
         box.append(f);
         f.mathVirtualKeyboardPolicy = "manual";
-        if (id === "ml-hard") harden(f);
+        if (id !== "ml-default") harden(f);
+        if (id === "ml-nosup") f.smartSuperscript = false;
       }
     });
     const read = async (id, keys) => {
@@ -131,6 +135,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
         keys: text,
         latexDefault: await read("ml-default", naive),
         latex: await read("ml-hard", naive),
+        latexNoSmartSuperscript: await read("ml-nosup", naive),
       };
       if (nav) {
         entry.navKeys = nav;

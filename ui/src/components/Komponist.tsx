@@ -25,10 +25,14 @@ function SpikeField(props: {
   return (
     <div
       class="field mathlive-spike"
+      // SPIKE: plass som <input> får av `.inntasting input`; ikke i designsystemet ennå.
+      style={{ flex: "1 1 auto", "min-width": "0" }}
       ref={(host) => {
         void loadMathlive().then(({ MathfieldElement }) => {
           const field = new MathfieldElement();
           // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
+          field.style.cssText =
+            "display:block;width:100%;font-size:20px;border:0;background:transparent;color:var(--blekk)";
           host.append(field);
           harden(field);
           field.id = props.id;

@@ -5,11 +5,19 @@ import type { MathfieldElement } from "mathlive";
 /** Er spiken slått på? Leses én gang; ikke fra localStorage (smoke-testen krever tomt lager). */
 export const MATHLIVE_SPIKE: boolean = new URLSearchParams(location.search).has("mathlive");
 
-/** Innstillingene spiken bruker: alle snarveier og «smarte» omskrivinger av. */
+/**
+ * Innstillingene spiken bruker: snarveier og «smarte» parenteser av. `smartSuperscript` står på: et
+ * siffer i en tom eksponent hopper ut (`x^2+1`); uten det havner alt etter `^` i eksponenten til
+ * mellomrom eller pil. Mellomrom settes inn som `\;`, så `a x` ikke blir `ax`.
+ */
 export function harden(field: MathfieldElement) {
   field.inlineShortcuts = {};
   field.smartFence = false;
-  field.smartSuperscript = false;
+  field.smartSuperscript = true;
+  field.keybindings = [
+    ...field.keybindings,
+    { key: "[Space]", ifMode: "math", command: ["insert", "\\;"] },
+  ];
   field.smartMode = false;
   field.removeExtraneousParentheses = false;
   field.mathVirtualKeyboardPolicy = "manual";
