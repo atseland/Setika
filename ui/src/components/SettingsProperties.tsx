@@ -388,7 +388,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         void done();
       }}
     >
-      <div class="egenskaper-innhold">
+      <div class="egenskaper-innhold rullesignal">
         <SettingsTabs
           class="segment"
           label={t("props.tabs")}
@@ -415,7 +415,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       </div>
       <div class="egenskaper-fot">
         <span class="hint">{t("props.immediate")}</span>
-        <button type="submit" class="primar">
+        <button type="submit" class="tekstknapp primar">
           {t("props.done")}
         </button>
       </div>

@@ -1,6 +1,8 @@
 // Meldingene: feil som blir stående til de lukkes, og beskjeder som forsvinner av seg selv.
 import { createEffect, createSignal, For, Show } from "solid-js";
+import { deliveryMode } from "../delivery";
 import { t } from "../i18n";
+import { app } from "../layout";
 import { dismissNotice, duration, notices, setToast, toast } from "../toast";
 import Icon from "./Icon";
 
@@ -28,6 +30,17 @@ export default function Toasts() {
       // Tidtakeren meldes ikke til `track`: grensesnittet er ledig mens beskjeden står.
       const timer = setTimeout(() => setToast(undefined), ms);
       return () => clearTimeout(timer);
+    },
+  );
+  // En kvittering hører til der den ble gitt: byttes arbeidsområde, eller forlates forhåndsvisningen,
+  // trekkes den (feil og beskjeder med knapp har egne regler).
+  let place: string | undefined;
+  createEffect(
+    () => `${app()}/${deliveryMode()}`,
+    (now) => {
+      if (place !== undefined && place !== now && !toast()?.action && toast()?.kind !== "error")
+        setToast(undefined);
+      place = now;
     },
   );
   const close = () => {

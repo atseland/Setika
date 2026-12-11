@@ -236,7 +236,12 @@ function Contents(props: { request: HelpRequest }) {
             </ul>
           </Show>
         </nav>
-        <div class="help-detail" tabindex="0" role="region" aria-label={t("help.detail")}>
+        <div
+          class="help-detail rullesignal"
+          tabindex="0"
+          role="region"
+          aria-label={t("help.detail")}
+        >
           <For each={details()} fallback={<p class="hint">{t("help.choose")}</p>}>
             {(entry) => (
               <article>

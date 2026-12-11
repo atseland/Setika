@@ -159,6 +159,13 @@ dialog.dialog h2 {
   font-weight: 700;
 }
 
+/* Hovedknappen (`tekstknapp primar`, farger fra designsystemet) i samme størrelse som de andre. */
+.dialog .dialogfot .tekstknapp.primar {
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+}
+
 /* «Ikke lagre» og lignende: tekstknapp helt til venstre. */
 .dialog .actions button.leading {
   border-color: transparent;
