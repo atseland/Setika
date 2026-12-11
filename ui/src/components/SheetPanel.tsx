@@ -246,6 +246,7 @@ export default function SheetPanel() {
           aria-controls="completions"
           class="felt liten-felt sheet-formula"
           aria-label={t("sheet.formula")}
+          placeholder={t("sheet.formulaHint")}
           value={cell.editing()?.text ?? view.inputOf(selection().active)}
           onFocus={() => {
             const e = cell.editing();

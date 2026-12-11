@@ -10,6 +10,8 @@ interface Props {
   chart: Chart | undefined;
   discrete: boolean;
   cumulative: boolean;
+  /** Modusen P(a ≤ X ≤ b): to grenser, så Skift velger den nedre. */
+  twoBounds: boolean;
   describedBy: string;
   /** Teksten i klammen over intervallet, f.eks. «P(X ≤ 3) = 0.171875». */
   label?: string;
@@ -290,6 +292,7 @@ export default function ProbabilityChart(props: Props) {
         chart: props.chart,
         discrete: props.discrete,
         cumulative: props.cumulative,
+        twoBounds: props.twoBounds,
         describedBy: props.describedBy,
         label: props.label,
         axis: props.axis,
@@ -369,7 +372,7 @@ export default function ProbabilityChart(props: Props) {
         <Show when={readout()}>{(text) => <p class="probability-readout">{text()}</p>}</Show>
       </div>
       <figcaption class="probability-help">
-        {t("probability.keys")}
+        {t(props.twoBounds ? "probability.keysTwo" : "probability.keys")}
         <Show when={(props.chart?.stride ?? 1) > 1}>
           {" "}
           {t("probability.stride", { k: props.chart?.stride ?? 1 })}
