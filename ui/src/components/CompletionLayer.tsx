@@ -228,6 +228,8 @@ const moved = (event: Event) => {
 
 function detach(event: Event) {
   const input = event.currentTarget as TextTarget;
+  // MathLive sender også `blur` uten at fokus forlater feltet; da blir lista koblet til.
+  if (document.activeElement === input) return;
   // I capture-fasen: mattefeltet tar ellers tastene i sitt skyggetre før lista får dem.
   input.removeEventListener("keydown", keys, true);
   input.removeEventListener("input", typed);
@@ -309,6 +311,8 @@ export default function CompletionLayer() {
       if (!(event.target instanceof Element && event.target.closest("dialog"))) void openHelp();
     };
     document.addEventListener("focusin", focused);
+    // MathLive gir fokuset etter en pause og sender da `focus` på feltet, ikke alltid `focusin`.
+    document.addEventListener("focus", focused, true);
     window.addEventListener("keydown", helpKey);
     window.addEventListener("resize", close);
     // Skjermtastaturet sender inn uten at feltet får en tast.
@@ -318,6 +322,7 @@ export default function CompletionLayer() {
     attach(document.activeElement);
     return () => {
       document.removeEventListener("focusin", focused);
+      document.removeEventListener("focus", focused, true);
       window.removeEventListener("keydown", helpKey);
       window.removeEventListener("resize", close);
       document.removeEventListener("submit", close, true);
