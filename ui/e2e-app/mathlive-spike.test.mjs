@@ -42,11 +42,8 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     await b.keys("Enter");
     const answered = await until("svaret 5", () =>
       b.execute(
-        // Svaret vises som «=5» (MathML), som i smoke-testen.
-        () =>
-          /^=?5$/.test(
-            document.querySelector(".cas-row output")?.textContent.replace(/\s/g, "") ?? "",
-          ),
+        // Raden viser «=5» i WKWebView (MathML); hele radens tekst sjekkes, ingen feilmelding.
+        () => /=\s*5/.test(document.querySelector(".cas-row:not(:has(.error))")?.textContent ?? ""),
       ),
     ).catch(() => false);
     const state = await b.execute(() => ({
