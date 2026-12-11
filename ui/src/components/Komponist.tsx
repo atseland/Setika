@@ -2,6 +2,7 @@
 // tastatur og Kommandohjelp, og den runde ↑-knappen inne i feltet. Meldinger om inntastingen
 // (feil) legges som barn og står over etiketten. Forslag mens du skriver vises av CompletionLayer.
 import type { JSX } from "@solidjs/web";
+import { createSignal } from "solid-js";
 import { openHelp } from "../help";
 import { t } from "../i18n";
 import KeyboardToggle from "./KeyboardToggle";
@@ -34,6 +35,8 @@ export default function Komponist(props: {
   aside?: JSX.Element;
   children?: JSX.Element;
 }) {
+  // Fokus følges også i klassen: mattefeltet ligger i en skygge-DOM og vinduet kan mangle `:focus`.
+  const [focused, setFocused] = createSignal(false);
   return (
     <div class="komponist">
       {props.children}
@@ -50,7 +53,14 @@ export default function Komponist(props: {
           props.onSubmit();
         }}
       >
-        <div class={["inntasting", { "er-feil": props.invalid }]}>
+        <div
+          class={["inntasting", { "er-feil": props.invalid, "er-fokus": focused() }]}
+          onFocusIn={() => setFocused(true)}
+          onFocusOut={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+              setFocused(false);
+          }}
+        >
           <MathField
             id={props.id}
             row={props.rowNumber}

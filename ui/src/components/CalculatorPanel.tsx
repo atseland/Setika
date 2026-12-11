@@ -44,7 +44,7 @@ interface Tast {
   back?: number;
   /** I stedet for å sette inn tekst. */
   run?: () => void;
-  look?: "mono" | "tekst" | "tall" | "op";
+  look?: "mono" | "tekst" | "tall" | "op" | "rediger";
 }
 
 const frac = (top: JSX.Element, bottom: JSX.Element) => (
@@ -320,8 +320,8 @@ export default function CalculatorPanel() {
     { face: "nCr", name: "ckey.nCr", text: "nCr(, )", back: 3, look: "mono" },
     { face: "nPr", name: "ckey.nPr", text: "nPr(, )", back: 3, look: "mono" },
     { face: "ans", name: "calc.answer", text: "ans", look: "mono" },
-    { face: "←", name: "key.left", run: () => move(-1), look: "tekst" },
-    { face: "→", name: "key.right", run: () => move(1), look: "tekst" },
+    { face: "←", name: "key.left", run: () => move(-1), look: "rediger" },
+    { face: "→", name: "key.right", run: () => move(1), look: "rediger" },
     { face: "(", text: "(" },
     { face: ")", text: ")" },
     {
@@ -335,7 +335,7 @@ export default function CalculatorPanel() {
       ),
       name: "calc.previousName",
       run: () => recall(1),
-      look: "tekst",
+      look: "rediger",
     },
     {
       face: <>{t("calc.clearField")}</>,
@@ -345,7 +345,7 @@ export default function CalculatorPanel() {
         back = 0;
         field.focus();
       },
-      look: "tekst",
+      look: "rediger",
     },
   ];
 
@@ -356,7 +356,7 @@ export default function CalculatorPanel() {
     digit("9"),
     { face: "÷", name: "ckey.divide", text: "/", look: "op" },
     { face: "·", name: "ckey.times", text: "*", look: "op" },
-    { face: "⌫", name: "key.backspace", run: () => erase(), look: "tekst" },
+    { face: "⌫", name: "key.backspace", run: () => erase(), look: "rediger" },
     digit("4"),
     digit("5"),
     digit("6"),

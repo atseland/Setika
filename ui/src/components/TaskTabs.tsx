@@ -176,7 +176,11 @@ export default function TaskTabs() {
             )}
           </For>
         </div>
-        <button type="button" class="tekstknapp primar" onClick={() => void exportPdf()}>
+        <button
+          type="button"
+          class={["tekstknapp", deliveryMode() === "pdf" ? "primar" : "kant"]}
+          onClick={() => void exportPdf()}
+        >
           {t("delivery.export")}
         </button>
       </div>

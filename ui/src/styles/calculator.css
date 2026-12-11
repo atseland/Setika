@@ -140,7 +140,8 @@
   display: block;
 }
 
-.kalk-tast.tekst > span {
+.kalk-tast.tekst > span,
+.kalk-tast.rediger > span {
   display: inline-flex;
   flex-direction: column;
   align-items: center;

@@ -151,7 +151,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 onFocus={() => setActive(row)}
               >
                 <Show when={!subtask() && latex()} fallback={slot().input}>
-                  {(shown) => <Formula latex={shown()} text={slot().input} />}
+                  {(shown) => <Formula latex={shown()} text={slot().input} wrap />}
                 </Show>
               </div>
             }
@@ -213,7 +213,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               <Show when={slot().result.length > 0}>
                 <Clip>
                   <output class="mat">
-                    <ResultLines lines={rowLines(slot())} />
+                    <ResultLines lines={rowLines(slot())} wrap />
                   </output>
                 </Clip>
               </Show>
