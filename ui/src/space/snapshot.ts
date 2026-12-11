@@ -8,6 +8,7 @@ import { viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
 import { context2d, copyPng, cssColors, fontOf, pngData, UNSHOWN } from "../canvas";
 import { MARKS, markOf, type Mark } from "./marks";
+import { placeTicks } from "./ticks";
 
 /** Største side på bildet, i piksler. */
 const LARGEST = 8192;
@@ -78,8 +79,33 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
         // Linjen på skjermen har en piksel luft over bokstavene.
         paint.fillText(text, at.x + mark.dx, at.y + mark.dy + 1);
       };
+      const isTick = (l: { style: { color: string } }) => markOf(l.style.color) === MARKS.tick;
       for (const label of renderer.labels)
-        write(label.text, label.pos, label.style.color, markOf(label.style.color));
+        if (!isTick(label))
+          write(label.text, label.pos, label.style.color, markOf(label.style.color));
+      const ticks = renderer.labels.filter(isTick);
+      const { min, max } = viewBox(camera);
+      const origin = [0, 1, 2].map((a) => Math.min(max[a], Math.max(min[a], 0))) as [
+        number,
+        number,
+        number,
+      ];
+      const spots = placeTicks(ticks, origin, (at) => renderer.project(at));
+      paint.textAlign = "center";
+      paint.textBaseline = "middle";
+      ticks.forEach((label, i) => {
+        const spot = spots[i];
+        if (!spot) return;
+        paint.font = `${MARKS.tick.weight} ${MARKS.tick.size}px ${families.mono}`;
+        paint.lineWidth = 4;
+        paint.lineJoin = "round";
+        paint.strokeStyle = color("--surface");
+        paint.strokeText(label.text, spot.x, spot.y);
+        paint.fillStyle = color(label.style.color);
+        paint.fillText(label.text, spot.x, spot.y);
+      });
+      paint.textAlign = "start";
+      paint.textBaseline = "top";
       for (const p of renderer.points) write(p.label ?? "", p.pos, p.style.color, MARKS.point);
     });
   } finally {
