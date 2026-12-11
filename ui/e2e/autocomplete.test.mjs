@@ -137,6 +137,22 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
 
     await input().fill("");
     await t.type("radien := 3");
+    await input().focus();
+    await t.page.evaluate(() => {
+      window.__ev = [];
+      const el = document.querySelector("#cas-ny");
+      for (const n of ["keydown", "keyup", "input", "beforeinput", "focusout", "focusin"])
+        el.addEventListener(
+          n,
+          (e) => window.__ev.push(`${n}:${e.key ?? e.inputType ?? ""}:${e.defaultPrevented}`),
+          true,
+        );
+      const f = window.fetch;
+      window.fetch = (...a) => {
+        window.__ev.push("fetch " + String(a[1]?.body ?? a[0]).slice(0, 160));
+        return f(...a);
+      };
+    });
     await input().press("Control+Space");
     await t.page.waitForTimeout(800);
     console.log(
@@ -146,6 +162,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
           a: document.activeElement?.id,
           l: document.activeElement?.localName,
           v: document.activeElement?.value,
+          ev: window.__ev,
           opts: document.querySelectorAll("[role=option]").length,
           exp: document.activeElement?.getAttribute("aria-expanded"),
         }),
