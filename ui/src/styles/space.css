@@ -46,3 +46,10 @@
   left: 0;
   white-space: nowrap;
 }
+
+/* Tallene på aksene ligger over flatene, med en smal glorie i flatefargen (som i 2D og i PNG-bildet). */
+.space-label.g-tall-h {
+  -webkit-text-stroke: 4px var(--surface);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+}
