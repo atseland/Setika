@@ -5,7 +5,7 @@ use serde::Serialize;
 use skolecas_expr::format::{significant_text, tick_text};
 use skolecas_num::{Continuous, Discrete, Normal, linspace};
 
-use super::{Model, discrete_cdf, probability_text};
+use super::{Model, discrete_cdf, probability_text, shows_exactly};
 
 /// Flest stolper (og tabellrader). Bredere fordelinger viser hver k-te verdi.
 const MAX_BARS: i64 = 600;
@@ -85,7 +85,17 @@ fn ticks(from: f64, to: f64, parts: f64, whole: bool) -> Vec<Tick> {
 
 fn readout([x, density, total]: Sample) -> String {
     let short = |v| significant_text(v, READOUT_DIGITS);
-    format!("x = {}:  f(x) = {}   P(X ≤ x) = {}", short(x), short(density), short(total))
+    // `=` bare når tallet står uavkortet, ellers `≈` (se `probability_exact`).
+    let sign = |v| if shows_exactly(v, READOUT_DIGITS) { '=' } else { '≈' };
+    format!(
+        "x {} {}:  f(x) {} {}   P(X ≤ x) {} {}",
+        sign(x),
+        short(x),
+        sign(density),
+        short(density),
+        sign(total),
+        short(total)
+    )
 }
 
 impl Chart {

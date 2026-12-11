@@ -99,7 +99,7 @@ describe("Sannsynlighet", () => {
     assert.equal(await panel().locator("[data-moment=variance]").textContent(), "2.5");
     // Resultatet leses opp.
     const live = panel().locator("[aria-live=polite]").filter({ hasText: "P(X ≤ 3)" });
-    assert.match(await live.textContent(), /Binomisk fordeling\. P\(X ≤ 3\) er 17\.19 %/);
+    assert.match(await live.textContent(), /Binomisk fordeling\. P\(X ≤ 3\) er omtrent 17\.19 %/);
 
     await mode("P(X ≥ a)");
     await enter("Nedre grense a", "7");
@@ -121,18 +121,18 @@ describe("Sannsynlighet", () => {
     await mode("P(a ≤ X ≤ b)");
     await enter("Nedre grense a", "-1.96");
     await enter("Øvre grense b", "1.96");
-    await shows("P(-1.96 ≤ X ≤ 1.96) = 0.950004");
+    await shows("P(-1.96 ≤ X ≤ 1.96) ≈ 0.950004");
     assert.ok(Math.abs((await computed()) - 0.95) < 1e-4);
     assert.ok(await panel().getByRole("button", { name: "Tabell", exact: true }).isDisabled());
 
     // Sannsynlighet til grense.
     await mode("P(X ≤ b)");
     await enter("Sannsynlighet", "0.975");
-    await shows("P(X ≤ 1.959964) = 0.975");
+    await shows("P(X ≤ 1.959964) ≈ 0.975");
     assert.equal(await field("Øvre grense b").inputValue(), "1.959964");
     await mode("P(a ≤ X ≤ b)");
     await enter("Sannsynlighet", "95 %");
-    await shows("P(-1.959964 ≤ X ≤ 1.959964) = 0.95");
+    await shows("P(-1.959964 ≤ X ≤ 1.959964) ≈ 0.95");
     await t.until(async () => (await stored()).a === "-1.959964", "lagrede grenser");
 
     await enter("Sannsynlighet", "2");
@@ -152,7 +152,7 @@ describe("Sannsynlighet", () => {
     const chart = panel().getByRole("img", { name: "Graf over fordelingen" });
     await chart.focus();
     await t.page.keyboard.press("ArrowRight");
-    await shows("P(X ≤ 4) = 0.376953");
+    await shows("P(X ≤ 4) ≈ 0.376953");
     await field("Øvre grense b").press("ArrowDown");
     await shows("P(X ≤ 3) = 0.171875");
     // Lerretet tegnes i skjermens oppløsning.
@@ -180,7 +180,7 @@ describe("Sannsynlighet", () => {
     await open();
     await enter("Øvre grense b", "3");
     await panel().getByRole("slider", { name: "Glider for n" }).fill("20");
-    await shows("P(X ≤ 3) = 0.001288");
+    await shows("P(X ≤ 3) ≈ 0.001288");
     assert.equal(await field("n").inputValue(), "20");
     await panel().locator(".probability-hode h2").click();
     await t.page.keyboard.press("Control+z");
@@ -193,7 +193,7 @@ describe("Sannsynlighet", () => {
     await choose("poisson");
     await enter("λ", "3");
     await enter("Øvre grense b", "4");
-    await shows("P(X ≤ 4) = 0.815263");
+    await shows("P(X ≤ 4) ≈ 0.815263");
     await t.until(async () => (await t.page.title()).includes("•"), "merket for ulagret");
     await t.rpc("test_set_dialog_path", { name: "sannsynlighet.skcas" });
     await t.page.keyboard.press("Control+s");
@@ -203,9 +203,9 @@ describe("Sannsynlighet", () => {
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
     // «Ny» går til CAS; sannsynlighetspanelet står med standardverdiene når det åpnes igjen.
     await open();
-    await shows("P(X ≤ 7) = 0.945313");
+    await shows("P(X ≤ 7) ≈ 0.945313");
     await t.page.keyboard.press("Control+o");
-    await shows("P(X ≤ 4) = 0.815263");
+    await shows("P(X ≤ 4) ≈ 0.815263");
     assert.equal(await field("λ").inputValue(), "3");
     assert.equal((await t.rpc("document_state")).dirty, false);
   });

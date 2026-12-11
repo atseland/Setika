@@ -98,7 +98,7 @@ export default function ProbabilityDistribution() {
   };
   const resultLabel = () => {
     const r = result();
-    return r ? `${r.expression} = ${r.probabilityText}` : undefined;
+    return r ? `${r.expression} ${r.probabilityExact ? "=" : "≈"} ${r.probabilityText}` : undefined;
   };
 
   /** Lagre en endring brukeren har gjort; merknader fra forrige løsning gjelder ikke lenger. */
@@ -225,6 +225,16 @@ export default function ProbabilityDistribution() {
   /** Uttrykket med grensene som felt: `P(X ≤ [b]) = [sannsynlighet]`. */
   // Bare byttet modus bygger feltene på nytt; en endring av en grense beholder dem (og fokuset).
   const mode = createMemo(() => s().mode);
+  /** `=` når sannsynligheten står uavkortet i feltet, `≈` når den er avrundet; leses som «omtrent». */
+  const sign = () =>
+    result()?.probabilityExact === false ? (
+      <>
+        <span aria-hidden="true">≈</span>
+        <span class="visually-hidden">{t("a11y.approx")}</span>
+      </>
+    ) : (
+      <span>=</span>
+    );
   const formula = () => {
     switch (mode()) {
       case "left":
@@ -234,7 +244,8 @@ export default function ProbabilityDistribution() {
               <i>P</i>(<i>X</i> ≤
             </span>
             {boundField("b")}
-            <span>) =</span>
+            <span>)</span>
+            {sign()}
           </>
         );
       case "right":
@@ -244,7 +255,8 @@ export default function ProbabilityDistribution() {
               <i>P</i>(<i>X</i> ≥
             </span>
             {boundField("a")}
-            <span>) =</span>
+            <span>)</span>
+            {sign()}
           </>
         );
       case "between":
@@ -258,7 +270,8 @@ export default function ProbabilityDistribution() {
               ≤ <i>X</i> ≤
             </span>
             {boundField("b")}
-            <span>) =</span>
+            <span>)</span>
+            {sign()}
           </>
         );
     }
@@ -422,16 +435,28 @@ export default function ProbabilityDistribution() {
                     <>
                       {/* Svaret som en setning og som tekst; feltene over er for å endre det. */}
                       <p class="probability-value visually-hidden">
-                        <output>
-                          {outcome().expression} = {outcome().probabilityText}
+                        <output
+                          aria-label={
+                            outcome().probabilityExact
+                              ? undefined
+                              : `${outcome().expression} ${t("a11y.approx")} ${outcome().probabilityText}`
+                          }
+                        >
+                          {outcome().expression} {outcome().probabilityExact ? "=" : "≈"}{" "}
+                          {outcome().probabilityText}
                         </output>
                       </p>
                       <p class="liten">
-                        {t("probability.describe", {
-                          distribution: t(`probability.distribution.${s().distribution}`),
-                          expression: outcome().expression,
-                          percent: outcome().percentText,
-                        })}{" "}
+                        {t(
+                          outcome().percentExact
+                            ? "probability.describe"
+                            : "probability.describeApprox",
+                          {
+                            distribution: t(`probability.distribution.${s().distribution}`),
+                            expression: outcome().expression,
+                            percent: outcome().percentText,
+                          },
+                        )}{" "}
                         {t(`probability.solveHint.${s().mode}`)}
                       </p>
                       <Show when={inexact()}>

@@ -1664,7 +1664,11 @@ export interface Outcome {
   expression: string;
   probability: number;
   probabilityText: string;
+  /** `probability_text` er verdien uten avrunding (grensesnittet skriver `=`, ellers `≈`). */
+  probabilityExact: boolean;
   percentText: string;
+  /** Samme for `percent_text`; prosenten er rundet av til fire siffer og er oftere avrundet. */
+  percentExact: boolean;
   /** Grensene ble regnet ut fra en oppgitt sannsynlighet. */
   solved: boolean;
   /** Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger). */
