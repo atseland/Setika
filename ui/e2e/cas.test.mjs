@@ -51,10 +51,11 @@ describe("CAS og kalkulator i nettleseren", () => {
 
     // Tastaturet: piltaster bytter rad, Ctrl+Enter gir desimaltall, Alt+Enter beholder.
     await field(3).focus();
+    // Den lagrede raden blir et mattefelt når den får fokus; fokus står der når feltet er laget.
     await field(3).press("ArrowUp");
-    assert.equal(await focused(), "CAS-inntasting for rad 2");
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 2", "rad 2");
     await field(2).press("ArrowDown");
-    assert.equal(await focused(), "CAS-inntasting for rad 3");
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 3", "rad 3");
     await enter(3, "1/4", "Control+Enter");
     await expect(["2*sqrt(2)", "24*sqrt(2)", "0.25"], "desimaltallet");
     await enter(4, "2 + 2", "Alt+Enter");
@@ -146,7 +147,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(2, "a == 3");
     await line(2).locator("output").getByText("usann").first().waitFor();
     assert.equal((await rows())[1].inputDisplay, "a ≟ 3");
-    await line(2).locator(".cas-input-set math").waitFor();
+    await line(2).locator(".cas-input-vist math").waitFor();
     assert.equal(
       await line(2).locator(".cas-tag").count(),
       0,
@@ -503,7 +504,7 @@ describe("CAS og kalkulator i nettleseren", () => {
       async () => (await rows()).length >= 1 && (await rows())[0].status === "ok",
       "rad 1",
     );
-    const set = line(1).locator(".cas-input-set math");
+    const set = line(1).locator(".cas-input-vist math");
     await set.first().waitFor();
     const shown = await set.first().textContent();
     assert.ok(shown.includes("ax+y=2") || shown.includes("a x+y=2"), shown);
@@ -543,13 +544,13 @@ describe("CAS og kalkulator i nettleseren", () => {
         "når",
       ),
     );
-    // En enkelt likning har ingen klamme.
+    // En enkelt likning har ingen klamme (inndataen vises som matte, uten tabell).
     await enter(5, "Løs(x^2 = 4)");
     await t.until(
       async () => (await rows()).length >= 5 && (await rows())[4].status === "ok",
       "rad 5",
     );
-    assert.equal(await line(5).locator(".cas-input-set").count(), 0);
+    assert.equal(await line(5).locator(".cas-input-vist mtable").count(), 0);
     await enter(6, "Løs(E = 1/2 m v^2; v)");
     await t.until(
       async () => (await rows()).length >= 6 && (await rows())[5].status === "ok",

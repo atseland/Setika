@@ -210,10 +210,10 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     assert.equal((await inputs())[0], "a = 5", "rad 1 er uendret");
     // ≟: likhetstegnet har et spørsmålstegn over seg i den formaterte raden.
     // Formelen er MathML (Formula.tsx), og tegnet er ≟ (ett tegn; `\overset{?}{=}` ga ugyldig MathML).
-    await until("formelen over svaret", async () => (await inRow2(".cas-input-set math")) === 1);
+    await until("formelen over svaret", async () => (await inRow2(".cas-input-vist math")) === 1);
     const shown = await b.execute(
       () =>
-        document.querySelectorAll(".cas-row")[1].querySelector(".cas-input-set math")
+        document.querySelectorAll(".cas-row")[1].querySelector(".cas-input-vist math")
           ?.textContent ?? "",
     );
     // textContent tar også med LaTeX-kilden i `<annotation>`, så bare begynnelsen sjekkes.

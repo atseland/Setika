@@ -1,7 +1,7 @@
 // Mattefeltet i CAS (B15): `<math-field>` fra MathLive, brukt av komponisten nederst og av en
 // lagret rad som redigeres. Feltet viser LaTeX; utkastet utenfor er tekstformen motoren leser
 // (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled } from "solid-js";
 import type { MathfieldElement, MoveOutEvent } from "mathlive";
 import { harden, loadMathlive } from "../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../cas/latexBridge";
@@ -110,8 +110,13 @@ export default function MathField(props: {
     if (event.defaultPrevented) event.stopPropagation();
   }
 
-  function mount(host: HTMLDivElement) {
+  let host!: HTMLDivElement;
+  let gone = false;
+  // MathLives innstillinger kan bare settes når feltet står i dokumentet («Mathfield not
+  // mounted»), så feltet lages etter at verten er satt inn, og ikke om raden er borte da.
+  onSettled(() => {
     void loadMathlive().then(({ MathfieldElement }) => {
+      if (gone || !host.isConnected) return;
       const element = new MathfieldElement() as CasMathField;
       // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
       host.append(element);
@@ -149,7 +154,7 @@ export default function MathField(props: {
       void load(element, props.value);
       if (props.autofocus) element.focus();
     });
-  }
+  });
 
   /** Ren tekst som limes inn, leses av motoren med vanlig regnerekkefølge (brukerens valg e). */
   function paste(element: CasMathField, event: ClipboardEvent) {
@@ -194,9 +199,12 @@ export default function MathField(props: {
       if (element && value !== shown) void load(element, value);
     },
   );
-  onCleanup(() => version++);
+  onCleanup(() => {
+    gone = true;
+    version++;
+  });
 
-  return <div class={["mattefelt", props.class]} ref={mount} />;
+  return <div class={["mattefelt", props.class]} ref={host} />;
 }
 
 function set(element: Element, name: string, value: string | undefined) {
