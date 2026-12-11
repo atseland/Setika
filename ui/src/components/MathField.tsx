@@ -2,7 +2,7 @@
 // lagret rad som redigeres. Feltet viser LaTeX; utkastet utenfor er tekstformen motoren leser
 // (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
 import { createEffect, createSignal, onCleanup, onSettled } from "solid-js";
-import type { MathfieldElement, MoveOutEvent } from "mathlive";
+import type { MoveOutEvent } from "mathlive";
 import { harden, loadMathlive } from "../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../cas/latexBridge";
 import type { CasMathField } from "../cas/field";
@@ -47,6 +47,8 @@ export default function MathField(props: {
   let shown: string | undefined;
   /** Øker for hver endring, så et svar som kommer for sent, ikke skriver over et nyere. */
   let version = 0;
+  /** LaTeX-en i feltet som sist ble gjort om til tekst (eller satt inn av `load`). */
+  let converted = "";
 
   async function load(element: CasMathField, text: string) {
     const mine = ++version;
@@ -59,10 +61,12 @@ export default function MathField(props: {
     element.setValue(latex ?? (text.trim() === "" ? "" : asText(text)), {
       silenceNotifications: true,
     });
+    converted = element.value;
   }
 
   function changed(element: CasMathField) {
     const mine = ++version;
+    converted = element.value;
     const done = track();
     const work = latexToInput(element.value).then(
       (text) => {
@@ -83,7 +87,7 @@ export default function MathField(props: {
     });
   }
 
-  function keys(element: MathfieldElement, event: KeyboardEvent) {
+  function keys(element: CasMathField, event: KeyboardEvent) {
     if (event.isComposing) return;
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     // Opp og ned flytter i brøken; først når MathLive ikke kommer videre, byttes rad (`move-out`).
@@ -106,6 +110,9 @@ export default function MathField(props: {
       if (event.key === "'") element.insert("'", { format: "latex" });
       return;
     }
+    // MathLive sender `input` en stund etter tasten. Kommer Enter før den, har ikke feltets siste
+    // tegn blitt til tekst ennå, og Enter ville regnet ut den gamle teksten (og så satt den tilbake).
+    if (event.key === "Enter" && element.value !== converted) changed(element);
     props.onKeyDown?.(event);
     if (event.defaultPrevented) event.stopPropagation();
   }
