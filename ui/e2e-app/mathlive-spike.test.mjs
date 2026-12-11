@@ -37,7 +37,7 @@ describe("SPIKE: MathLive i den ekte appen", () => {
     await b.keys("Enter");
     await until("svaret 5", () =>
       b.execute(
-        () => document.querySelector(".cas-row output")?.textContent?.replace(/\s/g, "") === "5",
+        () => document.querySelector(".cas-row output")?.textContent.replace(/\s/g, "") === "5",
       ),
     );
     const state = await b.execute(() => ({
