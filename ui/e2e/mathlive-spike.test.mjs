@@ -103,10 +103,11 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     };
     const entries = [];
     for (const { text, nav } of CORPUS) {
-      const naive = [...text];
+      // `typeKeys` skriver teksten ett tegn om gangen.
+      const naive = [text];
       const entry = {
         text,
-        keys: naive.join(""),
+        keys: text,
         latexDefault: await read("ml-default", naive),
         latex: await read("ml-hard", naive),
       };
