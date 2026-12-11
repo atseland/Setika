@@ -15,7 +15,7 @@ export default function CasLog(props: { ctx: CasCtx }) {
           <p class="cas-empty-title">{t("cas.empty.title")}</p>
           <ul class="cas-empty-examples">
             <li class="kode">2/3 + 1/4</li>
-            <li class="kode">f(x) = x^2 - 2</li>
+            <li class="kode">f(x) := x^2 - 2</li>
             <li class="kode">Løs(x^2 = 4)</li>
           </ul>
         </div>
