@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { MOD, SHOTS, startApp } from "./app.mjs";
+import { casSet, casValue, MOD, SHOTS, startApp } from "./app.mjs";
 
 let app;
 let b;
@@ -24,9 +24,7 @@ const selected = (name) =>
   );
 
 async function enter(text) {
-  const input = await field(1);
-  await input.waitForDisplayed();
-  await input.setValue(text);
+  await casSet(b, 1, text);
   await b.keys("Enter");
   await until(
     `raden «${text}»`,
@@ -59,9 +57,8 @@ const program = async () => (await engine("python_code")).text;
 
 /** Teksten i CAS-rad 1 i oppgaven som vises. */
 const first = async () => {
-  const input = await field(1);
-  await input.waitForDisplayed();
-  return input.getValue();
+  await (await field(1)).waitForDisplayed();
+  return casValue(b, 1);
 };
 
 describe("oppgavefaner i den ekte appen", () => {
@@ -150,14 +147,14 @@ describe("oppgavefaner i den ekte appen", () => {
     await b.keys(["Alt", "d"]);
     await until(
       "merket a) på rad 2",
-      async () => (await rows()) === 2 && (await (await field(2)).getValue()) === "a)",
+      async () => (await rows()) === 2 && (await casValue(b, 2)) === "a)",
     );
     await until("knappen viser b)", () =>
       b.execute(() =>
         document.querySelector(".cas-new-subtask")?.textContent.startsWith("Ny deloppgave b)"),
       ),
     );
-    assert.equal(await (await field(3)).getValue(), "", "ingen ∂ i feltet nederst");
+    assert.equal(await casValue(b, 3), "", "ingen ∂ i feltet nederst");
     assert.ok(
       await b.execute(() => !!document.querySelector(".cas-row.cas-merke")),
       "merket er en overskrift",

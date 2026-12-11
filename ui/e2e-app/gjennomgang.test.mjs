@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { assertWebviewVisible, startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, casSet, startApp, SHOTS } from "./app.mjs";
 import { contentIn, cropToPng, decodePng } from "./png.mjs";
 
 let app;
@@ -27,15 +27,15 @@ const savedRows = () =>
 /** Teksten i hvert inntastingsfelt (også det nederste), i rekkefølge. */
 const inputs = () =>
   b.execute(() =>
-    [...document.querySelectorAll('[aria-label^="CAS-inntasting for rad "]')].map((el) => el.value),
+    [...document.querySelectorAll('[aria-label^="CAS-inntasting for rad "]')].map((el) =>
+      "setText" in el ? el.text : el.dataset.text,
+    ),
   );
 
 /** Skriv en ny rad nederst og vent til den er lagret (eller feilet: da kastes feilen). */
 async function type(text) {
   const row = (await savedRows()) + 1;
-  const input = await field(row);
-  await input.waitForDisplayed();
-  await input.setValue(text);
+  await casSet(b, row, text);
   await b.keys("Enter");
   await until(`rad ${row} «${text}» lagret`, async () => (await savedRows()) >= row);
   return row;

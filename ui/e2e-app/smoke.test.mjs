@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { assertWebviewVisible, startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, casFocus, casValue, startApp, SHOTS } from "./app.mjs";
 import { contentIn, decodePng } from "./png.mjs";
 
 let app;
@@ -12,7 +12,6 @@ let b;
 const until = (what, check, timeout = 30_000) =>
   b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
 const tab = (name) => b.$(`//*[@role="tab"][normalize-space()="${name}"]`);
-const field = (row) => b.$(`[aria-label="CAS-inntasting for rad ${row}"]`);
 /** Svaret i en CAS-rad. Det vises som MathML (brøk), så teksten er tallene uten skilletegn: «712». */
 const answer = (row) =>
   b.execute(
@@ -46,12 +45,25 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     assert.match(info.agent, process.platform === "win32" ? /Edg\// : /AppleWebKit/);
   });
 
+  // Ekte tastetrykk i mattefeltet: «/» lager en brøk, mellomrom går ut av den (B15).
   it("skriver en CAS-rad og får svaret", async () => {
-    const input = await field(1);
-    await input.waitForDisplayed();
-    await input.setValue("1/3 + 1/4");
+    await casFocus(b, 1);
+    await b.keys("1/3 + 1/4");
+    await until("teksten 1/3 + 1/4", async () =>
+      /^1\/3\s*\+\s*1\/4$/.test((await casValue(b, 1)) ?? ""),
+    );
     await b.keys("Enter");
     await until("svaret 7/12", async () => /7.?12/.test(await answer(1)));
+  });
+
+  // WebDriver sender tegnene, ikke fysiske taster: norsk tastatur og `^` som død tast må prøves
+  // for hånd. Dette sjekker at tegnene gir det samme i WKWebView som i nettleseren.
+  it("' gir derivert og ^ gir eksponent i mattefeltet", async () => {
+    await casFocus(b, 2);
+    await b.keys("f'(x)+x^2");
+    const latex = await b.execute(() => document.activeElement.value);
+    assert.match(latex, /^f\^\{\\prime\}\(x\)\+x\^\{?2\}?$/);
+    await b.execute(() => document.activeElement.setText(""));
   });
 
   it("3D-lerretet (WebGL) har innhold i skjermbildet", async () => {
@@ -59,9 +71,8 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     await (await tab("3D")).click();
     await (await b.$(".space[data-quality]")).waitForExist();
     // 3D-flaten har sin egen CAS-logg (to flater), så raden er den første der.
-    const input = await field(1);
-    await input.waitForDisplayed();
-    await input.setValue("z = x^2 + y^2");
+    await casFocus(b, 1);
+    await b.keys("z = x^2 + y^2");
     await b.keys("Enter");
     await until("ett nett tegnet i full oppløsning", () =>
       b.execute(() => {

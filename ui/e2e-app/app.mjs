@@ -179,3 +179,39 @@ export async function assertWebviewVisible(browser) {
     );
   }
 }
+
+/**
+ * CAS-feltet på rad `row`: et mattefelt (`<math-field>`) mens raden redigeres, ellers raden vist
+ * som matte. WebDriver sin `setValue`/`getValue` virker ikke på mattefeltet; bruk hjelperne under.
+ */
+export const casField = (browser, row) => browser.$(`[data-cas-row="${row}"]`);
+
+/** Teksten i CAS-rad `row` slik motoren leser den (utkastet i feltet, eller den lagrede raden). */
+export const casValue = (browser, row) =>
+  browser.execute((n) => {
+    const el = document.querySelector(`[data-cas-row="${n}"]`);
+    if (!el) return null;
+    return "setText" in el ? el.text : (el.dataset.text ?? "");
+  }, row);
+
+/** Gi CAS-rad `row` fokus og vent til den er et mattefelt med fokus. */
+export async function casFocus(browser, row) {
+  await (await casField(browser, row)).click();
+  await browser.waitUntil(
+    () =>
+      browser.execute((n) => {
+        const el = document.activeElement;
+        return el?.localName === "math-field" && el.getAttribute("data-cas-row") === String(n);
+      }, row),
+    { timeout: 30_000, timeoutMsg: `ventet på mattefeltet på rad ${row}`, interval: 100 },
+  );
+}
+
+/**
+ * Sett teksten i CAS-rad `row` som programmet gjør (som innliming av hele teksten), med fokus i
+ * feltet. Tastingen selv prøves med `browser.keys` (se smoke-testen).
+ */
+export async function casSet(browser, row, text) {
+  await casFocus(browser, row);
+  await browser.execute((n, t) => document.activeElement.setText(t), row, text);
+}
