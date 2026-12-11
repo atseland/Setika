@@ -165,6 +165,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
       active: document.activeElement?.localName,
       id: document.activeElement?.id,
       value: document.getElementById("cas-ny")?.value,
+      name: document.getElementById("cas-ny")?.getAttribute("aria-label"),
     }));
     console.log(`ETTER-ENTER ${JSON.stringify(state)}`);
   });
@@ -182,9 +183,11 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     report.etterEscape = await latex();
     await page.evaluate(() => (document.getElementById("cas-ny").value = "\\frac{1}{2}"));
     await page.keyboard.press("ArrowUp");
-    report.pilOppFokus = await page.evaluate(() =>
-      document.activeElement?.getAttribute("aria-label"),
-    );
+    report.pilOppFokus = await page.evaluate(() => ({
+      tag: document.activeElement?.localName,
+      id: document.activeElement?.id,
+      name: document.activeElement?.getAttribute("aria-label"),
+    }));
     // Skjermtastaturet: åpne og trykk x, a² og √.
     await field.click();
     await page.evaluate(() => (document.getElementById("cas-ny").value = ""));
@@ -198,7 +201,7 @@ describe("SPIKE: MathLive i CAS-komponisten", () => {
     report.tastatur = await latex();
     report.fokusEtterTastatur = await page.evaluate(() => document.activeElement?.id);
     console.log(`TASTER ${JSON.stringify(report)}`);
-    assert.match(report.tastatur, /x\^2.*\\sqrt\{8\}/);
+    assert.match(report.tastatur, /^x\^2\\sqrt\{?8\}?$/);
   });
 
   it("ingen forespørsler ut av appen; fonter fra appen", async () => {

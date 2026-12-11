@@ -2,6 +2,8 @@
 // tastatur og Kommandohjelp, og den runde ↑-knappen inne i feltet. Meldinger om inntastingen
 // (feil) legges som barn og står over etiketten. Forslag mens du skriver vises av CompletionLayer.
 import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal } from "solid-js";
+import type { MathfieldElement } from "mathlive";
 import { openHelp } from "../help";
 import { t } from "../i18n";
 import KeyboardToggle from "./KeyboardToggle";
@@ -22,6 +24,21 @@ function SpikeField(props: {
   onKeyDown?: (event: KeyboardEvent) => void;
   onFocus?: () => void;
 }) {
+  const [mounted, setMounted] = createSignal<MathfieldElement>();
+  // Navn, rad og verdi følger komponisten (den nye raden får nytt nummer og tømmes etter Enter).
+  // Verdien skrives bare inn når den er en annen enn feltets egen, så markøren står i fred.
+  createEffect(
+    () => ({ field: mounted(), name: props.name, row: props.rowNumber, value: props.value }),
+    ({ field, name, row, value }) => {
+      if (!field) return;
+      field.setAttribute("aria-label", name);
+      if (row !== undefined) field.dataset.casRow = String(row);
+      if (bridgeText(field) !== value) {
+        field.value = value;
+        field.dataset.latex = field.value;
+      }
+    },
+  );
   return (
     <div
       class="field mathlive-spike"
@@ -36,12 +53,9 @@ function SpikeField(props: {
           host.append(field);
           harden(field);
           field.id = props.id;
-          field.setAttribute("aria-label", props.name);
           field.setAttribute("data-math", "");
           field.setAttribute("data-complete", "cas");
-          if (props.rowNumber !== undefined) field.dataset.casRow = String(props.rowNumber);
-          field.value = props.value;
-          field.dataset.latex = field.value;
+          setMounted(() => field);
           field.addEventListener("input", () => {
             field.dataset.latex = field.value;
             props.onInput(bridgeText(field));
