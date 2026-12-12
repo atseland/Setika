@@ -109,55 +109,73 @@ pub(crate) fn recover(
         if matches!(c, Constraint::NonNegative(_)) || crate::budget::exhausted() {
             continue;
         }
-        let Some(p) = UPoly::of(c.argument(), &symbol).filter(|p| p.degree() == 1) else {
+        let Some(p) = UPoly::of(c.argument(), &symbol).filter(|p| matches!(p.degree(), 1 | 2))
+        else {
             continue;
         };
-        let edge = -p.coeff(0) / p.coeff(1);
-        let Some(center) = edge.to_f64().filter(|x| x.is_finite()) else {
-            continue;
-        };
-        let radius = 2e-12 * center.abs() + 2e-13;
-        if center + radius < a || center - radius > b {
-            continue;
-        }
-        let shifted = node::add(vec![node::num(edge.clone()), symbol.clone()]);
-        let Ok(local) = simplify(&f.subs(var, &shifted)) else {
-            continue;
-        };
-        let gap = if center == 0.0 {
-            radius * 1e-15
-        } else {
-            (center.next_up() - center).max(radius * 1e-18)
-        };
-        for (lo, hi) in [(-radius, -gap), (gap, radius)] {
-            let (l, h) = (lo.max(a - center), hi.min(b - center));
-            if l >= h
-                || !conditions.iter().all(|condition| {
-                    let Ok(g) = simplify(&condition.argument().subs(var, &shifted)) else {
-                        return false;
-                    };
-                    let Some(band) = interval(&g, var, Band(l, h)) else {
-                        return false;
-                    };
-                    match condition {
-                        Constraint::Positive(_) => band.0 > 0.,
-                        Constraint::NonZero(_) => band.sign().is_some(),
-                        Constraint::NonNegative(_) => band.0 >= 0.,
-                    }
-                })
-            {
+        for edge in p.rational_roots() {
+            let Some(center) = edge.to_f64().filter(|x| x.is_finite()) else {
+                continue;
+            };
+            let radius = 2e-12 * center.abs() + 2e-13;
+            if center + radius < a || center - radius > b {
                 continue;
             }
-            if let Some(t) = isolate(&local, var, l, h)
-                && let Some(delta) = BigRational::from_float(t)
-                && let Some(v) = (&edge + delta).to_f64()
-                && (a..=b).contains(&v)
-                && (v - center).abs() > 0.
-                && conditions
-                    .iter()
-                    .all(|c| Fun::new(c.argument(), var).is_ok_and(|g| c.admits(g.at(v))))
-            {
-                out.push(v);
+            let shifted = node::add(vec![node::num(edge.clone()), symbol.clone()]);
+            // Skriv p(kant+t) uten subtraksjon av nesten like tall.
+            let shift = |expr: &Node| {
+                let raw = expr.subs(var, &shifted);
+                if p.degree() == 1 {
+                    return simplify(&raw);
+                }
+                let slope = p.coeff(1) + arith::int(2) * p.coeff(2) * &edge;
+                let local = node::mul(vec![
+                    symbol.clone(),
+                    node::add(vec![
+                        node::num(slope),
+                        node::mul(vec![node::num(p.coeff(2)), symbol.clone()]),
+                    ]),
+                ]);
+                simplify(&raw.replace(&c.argument().subs(var, &shifted), &local))
+            };
+            let Ok(local) = shift(f) else {
+                continue;
+            };
+            let gap = if center == 0.0 {
+                radius * 1e-15
+            } else {
+                (center.next_up() - center).max(radius * 1e-18)
+            };
+            for (lo, hi) in [(-radius, -gap), (gap, radius)] {
+                let (l, h) = (lo.max(a - center), hi.min(b - center));
+                if l >= h
+                    || !conditions.iter().all(|condition| {
+                        let Ok(g) = shift(condition.argument()) else {
+                            return false;
+                        };
+                        let Some(band) = interval(&g, var, Band(l, h)) else {
+                            return false;
+                        };
+                        match condition {
+                            Constraint::Positive(_) => band.0 > 0.,
+                            Constraint::NonZero(_) => band.sign().is_some(),
+                            Constraint::NonNegative(_) => band.0 >= 0.,
+                        }
+                    })
+                {
+                    continue;
+                }
+                if let Some(t) = isolate(&local, var, l, h)
+                    && let Some(delta) = BigRational::from_float(t)
+                    && let Some(v) = (&edge + delta).to_f64()
+                    && (a..=b).contains(&v)
+                    && (v - center).abs() > 0.
+                    && conditions
+                        .iter()
+                        .all(|c| Fun::new(c.argument(), var).is_ok_and(|g| c.admits(g.at(v))))
+                {
+                    out.push(v);
+                }
             }
         }
     }

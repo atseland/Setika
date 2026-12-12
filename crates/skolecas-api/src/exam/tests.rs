@@ -81,12 +81,17 @@ fn a_dialog_still_open_when_the_exam_ends_is_timed_up_to_the_end() {
     let mut host = Host::with_exam(None, true);
     host.start_exam(false, 0).unwrap();
     host.exam_dialog(true);
-    std::thread::sleep(std::time::Duration::from_millis(1100));
     let summary = host.end_exam().unwrap();
     let kinds: Vec<_> = summary.events.iter().map(|e| e.kind).collect();
     use ExamEventKind as K;
     assert_eq!(kinds, [K::Started, K::FileDialogOpened, K::FileDialogClosed, K::Ended]);
-    assert!(summary.counts.dialog_seconds >= 1);
+    let elapsed = summary.events[2].at.saturating_sub(summary.events[1].at);
+    assert_eq!(summary.counts.dialog_seconds, elapsed / 1000);
+    // Kontroller hele sekunder uten å vente på systemklokka.
+    let mut record = Record::default();
+    record.push_at(K::FileDialogOpened, 123);
+    record.push_at(K::FileDialogClosed, 2240);
+    assert_eq!(record.counts().dialog_seconds, 2);
     // Velgeren lukkes etterpå; loggen røres ikke.
     host.exam_dialog(false);
     assert_eq!(host.exam_summary().unwrap().events.len(), 4);

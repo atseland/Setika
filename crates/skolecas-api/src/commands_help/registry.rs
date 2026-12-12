@@ -856,13 +856,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["Element"],
-        &[f(A | C, &["Liste", "Nummer"])],
+        &[f(A | C, &["Liste", "Nummer"]),f(A | C, &["Matrise","Rad","Kolonne"])],
         [
-            "Leddet med et bestemt nummer i en liste, regnet fra 1.",
-            "Leddet med eit bestemt nummer i ei liste, rekna frå 1.",
-            "The item with a given number in a list, counting from 1.",
+            "Leddet med et bestemt nummer i en liste eller verdien i en matrise etter rad og kolonne. Tell fra 1.",
+            "Leddet med eit bestemt nummer i ei liste eller verdien i ei matrise etter rad og kolonne. Tel frå 1.",
+            "A list item by position or a matrix entry by row and column, counting from 1.",
         ],
-        &[ex(A | C, "Element({4, 7, 9}, 2)")],
+        &[ex(A | C, "Element({4, 7, 9}, 2)"),ex(A | C,"Element([[1,2],[3,4]]; 1,2)")],
     ),
     command(
         Category::Lists,

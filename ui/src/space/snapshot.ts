@@ -4,9 +4,11 @@
 import { prefsApi } from "../prefsApi";
 import { spaceApi } from "../spaceApi";
 import "../styles/space.css";
-import { viewBox } from "./camera";
+import { call } from "../transport";
+import type { Scene } from "../spaceApi";
+import { HOME, type Orbit, viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
-import { context2d, copyPng, cssColors, fontOf, pngData, UNSHOWN } from "../canvas";
+import { context2d, copyPng, cssColors, fontOf, pngData, pngUrl, UNSHOWN } from "../canvas";
 import { MARKS, markOf, type Mark } from "./marks";
 import { placeTicks } from "./ticks";
 
@@ -39,10 +41,25 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
   const size = shown && shown.width >= 1 && shown.height >= 1 ? shown : UNSHOWN;
   const ratio = Math.min(scale, LARGEST / size.width, LARGEST / size.height);
   const camera = orbit();
-  const [{ SpaceRenderer }, scene] = await Promise.all([
-    import("./renderer"),
-    spaceApi.scene(viewBox(camera), "fine"),
-  ]);
+  return paintScene(camera, size, ratio, transparent, spaceApi.scene(viewBox(camera), "fine"));
+}
+
+/** Figuren bruker oppgavens kamera og bare de inkluderte objektene i deloppgaven. */
+export async function answerPicture(source: number, letter: string | null, saved: Orbit | null) {
+  const camera = saved ?? HOME;
+  const scene = call<Scene>("answer_scene", { source, letter, view: viewBox(camera) });
+  const canvas = await paintScene(camera, { width: 480, height: 340 }, 2, false, scene);
+  return pngUrl(canvas);
+}
+
+async function paintScene(
+  camera: Orbit,
+  size: { width: number; height: number },
+  ratio: number,
+  transparent: boolean,
+  requested: Promise<Scene>,
+) {
+  const [{ SpaceRenderer }, scene] = await Promise.all([import("./renderer"), requested]);
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(size.width * ratio);
   canvas.height = Math.round(size.height * ratio);

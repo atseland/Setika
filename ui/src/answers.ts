@@ -30,6 +30,8 @@ const SEND_MS = 400;
 /** Med `task` gjelder kallet den oppgaven; motoren avviser det når en annen er valgt. */
 export const answerApi = {
   view: () => call<AnswerView>("answer_view"),
+  attach: (kind: "sheet" | "python", enabled: boolean) =>
+    change(call("answer_attachments", { task: taskList().active, [kind]: enabled })),
   /** `bounds` mens eleven justerer; `fitted` viser det tilpassede selv om et valgt er lagret. */
   figure: (
     letter: string | null,

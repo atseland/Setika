@@ -14,3 +14,8 @@ export function programs(example) {
   }
   return [...found].map(([code, languages]) => ({ languages: languages.join("+"), code }));
 }
+
+// Inndata og figurer prøves i nettleseren. Rene beregninger kjøres i lokal Pyodide.
+export function needsBrowser(example, code) {
+  return Boolean(example.answers?.length) || /\b(input|matplotlib|turtle|plt)\b/.test(code);
+}

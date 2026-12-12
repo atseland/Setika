@@ -524,7 +524,7 @@ impl Command {
                 _ => Layout::Flat,
             },
             // `NLøsODE(y' = x - y; 0, 1, 3)`: likningen er «hva», startverdiene og sluttverdien valg.
-            Op::NumericOde(OdeOp::Solve) => Layout::After(1),
+            Op::NumericOde(OdeOp::Solve) | Op::List(ListOp::Element) => Layout::After(1),
             Op::Series(_) | Op::Regression(_) => Layout::Grouped,
             Op::List(ListOp::Sum | ListOp::Product) => Layout::Grouped,
             _ => Layout::Flat,
@@ -977,7 +977,7 @@ pub static COMMANDS: &[Command] = &[
     // Lister.
     row(Op::List(L::Make), (0, ANY), &[nb("Liste"), en("List")]),
     row(Op::List(L::MatrixOf), (1, ANY), &[nb("Matrise"), en("Matrix")]),
-    row(Op::List(L::Element), (2, 2), &[both("Element")]),
+    row(Op::List(L::Element), (2, 3), &[both("Element")]),
     row(Op::List(L::Sort), (1, 1), &[nb("Sorter"), en("Sort")]),
     row(Op::List(L::Reverse), (1, 1), &[nb("Snu"), en("Reverse")]),
     row(Op::List(L::Unique), (1, 1), &[nb("Unik"), en("Unique")]),
@@ -1183,7 +1183,11 @@ pub fn layout_of(written: &str) -> Layout {
 /// Antall «hva»-argumenter når alle radene med navnet har valgene etter et fast antall.
 /// Bare da er et komma foran valgene en feil; delte navn (`Nullpunkt` hos geometrien) kan tolke
 /// kommaene annerledes.
-pub fn strict_main(written: &str) -> Option<usize> {
+pub fn strict_main(written: &str, arity: usize) -> Option<usize> {
+    // Element(liste, nummer) og Element(matrise; rad, kolonne).
+    if arity == 2 && rows_named(written).any(|r| r.op == Op::List(ListOp::Element)) {
+        return None;
+    }
     let mut rows = rows_named(written).peekable();
     rows.peek()?;
     let mut main = None;

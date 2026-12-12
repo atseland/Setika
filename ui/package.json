@@ -12,6 +12,7 @@
     "lint": "oxlint --type-aware",
     "build": "node scripts/check-design.mjs && biome format . && pnpm lint && pnpm pyodide && tsc --noEmit && vite build",
     "preview": "vite preview",
+    "python:core": "node --test scripts/python-core.test.mjs scripts/python-sandbox.test.mjs",
     "unit": "vitest run --environment node unit/",
     "smoke": "sh e2e/testkjor.sh --bygg 'pnpm build' -- node e2e/smoke.mjs",
     "affected": "node e2e/affected.mjs",

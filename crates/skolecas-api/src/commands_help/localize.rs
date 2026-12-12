@@ -56,6 +56,8 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Mangekant", "Mangekant", "Polygon"],
     ["Matrise", "Matrise", "Matrix"],
     ["Normal eller retning", "Normal eller retning", "Normal or direction"],
+    ["Rad", "Rad", "Row"],
+    ["Kolonne", "Kolonne", "Column"],
     ["Nummer", "Nummer", "Number"],
     ["Ny", "Ny", "New"],
     ["Objekt", "Objekt", "Object"],

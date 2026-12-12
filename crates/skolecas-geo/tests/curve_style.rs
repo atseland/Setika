@@ -32,6 +32,11 @@ fn typed_conics_share_the_curve_rotation() {
     let mut c = Construction::new();
     let f = input(&mut c, "f(x) = x^2");
     let circle = input(&mut c, "x^2 + y^2 = 4");
+    let mut reference = Construction::new();
+    let first = input(&mut reference, "f(x) = x^2");
+    let second = input(&mut reference, "g(x) = x^3");
+    assert_eq!(look(&c, f), look(&reference, first));
+    assert_eq!(look(&c, circle), look(&reference, second));
     assert_ne!(look(&c, f), look(&c, circle));
 }
 

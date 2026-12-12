@@ -8,10 +8,40 @@ Brukeren godkjente sletting og sammenslåing etter kontroll mot koden. Flere for
 
 - A1 og A2. Matematikk og feilmeldinger som var dekket i Rust er tatt ut av nettlesertestene. Intervalltilfellet med tangens er bevart i API-testen. Ytterverdier for verditabellen er flyttet til `sheet.rs`. Tidsmålingen uten påstander er fjernet fra `sample.rs`.
 - B. Ellipsens egenskaper ved flytting av brennpunkt testes i `skolecas-geo/tests/conics.rs`.
-- D. Lagring og navneoppslag er samlet i Python-testene. Innholdet i hjelpen testes i `ui/unit/python-help.test.mjs`. Rust sjekker at dataene kan leses, mens eksemplene kjøres i appen.
+- D. Lagring og navneoppslag er samlet i Python-testene. Innholdet i hjelpen testes i `ui/unit/python-help.test.mjs`. Rust sjekker at dataene kan leses, mens eksemplene kjøres i Pyodide eller nettleseren.
 - E. Trykkflater måles under axe-kjøringen i lyst tema. Størrelse på hjelpepillen og avbryt har egne kontroller. Fremdrift ved klikk måles i den eksisterende testen av overlegget.
 
-De opprinnelige tallene for FLYTT NED og RETT er ikke en opptelling av det som står igjen. Se B16 i gjenstår-listen.
+### Ny kontroll av B16, 2026-12-12
+
+- Rettet T0851, T0969 og T1117. Testene sjekker nå koordinatene i den gjenåpnede
+  polylinjen, neste kurvestil og konkret objekttype i planet.
+- Rettet T0539 og T0438. Registrerte vinkelfunksjoner kan ikke hoppes over ved feil.
+  Testen av π i arealformelen krever begge røttene med vilkår.
+- T1354 holder scipy tilbake til Stopp er ferdig og venter deretter på pakkestatus.
+  E12 kontrollerer logghendelsene og teller sekunder med faste tidsstempler.
+- Allerede rettet i dagens kode er blant annet T0245 (tre punkter), T0108 (navn),
+  T1366 (konsollsjekk sist), T1341 (navn), T0463 (regresjon) og E8 (tre piltasttrykk).
+- Agentens vurdering er å beholde nettleserdekningen av T0757, T0763 og T0764.
+  De tester redigering i CAS, drahandlinger eller skjermlesertekst utover matematikken.
+- T1347–T1350 og T1401 bruker Playwright-klokka for forslag i Python-editoren.
+  T1412 venter på at en ny feil blir markert på linjen eleven har forlatt.
+- T1384 har posisjon, retning og avstand i `python-core.test.mjs`. Tegningen og skjermleserteksten
+  testes i nettleseren. T1395 har nå feiltypene i samme Node-test, med ett kjent og ett ukjent
+  feilkort i nettleseren.
+
+- T1331 bruker samme inndeling for alle språk. 60 rene regneeksempler kjøres uten UI
+  med den lokale Pyodide-pakken. 24 eksempler med inndata eller grafikk blir i nettleseren.
+- T1237–T1239 sjekker klipping, oppløsning og ligningene for flate, kule og plan i
+  `space_rows.rs`. T1236 sjekker linjestykker og markering av sprang i `cas_input_parity.rs`.
+  Nettleseren prøver fortsatt inntasting, synlighet og tegning.
+- Agentens vurdering er å beholde tester som avhenger av CodeMirrors faktiske rangering og
+  tastetrykk (T1340, T1342–T1346), sending fra figur og angre (T1315), rekkefølgen i
+  hjelpepanelet (T0374), kalkulatortastene (T0388) og gjengitt matematikk (T0390).
+  T1245 bruker nå `t.type`, som skriver i CAS-feltet og slår på visning ved behov før
+  lagring og åpning. Det samme gjelder flere av testene som opprinnelig bare brukte RPC.
+  Videre optimalisering er et forslag under S8.
+
+De opprinnelige tallene for FLYTT NED og RETT er ikke en opptelling av det som står igjen. Se oppfølgingen over.
 
 ## Filer
 - `inventar.tsv`: alle 1743 testene (1374 Rust, 369 e2e-testkall), én rad per test med «sjekker» og flagg. Skjelettet (fil, linje, navn) er laget maskinelt og er komplett. «sjekker» og flaggene er skrevet av Haiku og kan være feil. Flere flagg er motbevist i rapportene.

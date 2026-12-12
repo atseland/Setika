@@ -532,3 +532,13 @@ fn fixed_length_tool_writes_the_same_short_command() {
     assert_eq!(s.tool_value("3").status, ToolStatus::Created);
     assert!(inputs(&s)[0].ends_with("LinjestykkeMedLengde(A, 3)"), "{:?}", inputs(&s));
 }
+
+#[test]
+fn a_subtask_marker_does_not_keep_unused_circle_points_alive() {
+    let mut s = Session::new();
+    circle(&mut s);
+    assert!(matches!(s.cas_eval(2, "b)", CasMode::Exact), CasResult::Ok { .. }));
+    assert!(s.cas_delete(1));
+    assert!(names(&s).is_empty(), "{:?}", names(&s));
+    assert_eq!(inputs(&s), ["b)"]);
+}

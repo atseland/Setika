@@ -32,6 +32,27 @@ fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
     }
 }
 
+fn transformed(state: &State, expr: &Expr) -> Option<ObjectKind> {
+    let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = expr else { return None };
+    if !crate::matrices::is_matrix_valued(lhs, &StateLookup(state)) {
+        return None;
+    }
+    use ObjectKind as K;
+    match &**rhs {
+        Expr::Tuple(v) if v.len() == 2 => Some(K::Point),
+        Expr::Tuple(v) if v.len() == 3 => Some(K::Point3),
+        Expr::Call { name, .. }
+            if commands::named(name)
+                .any(|r| matches!(r.op, Op::Vector(commands::VectorOp::Position))) =>
+        {
+            Some(if state.dimension == crate::Dimension::Space { K::Vector3 } else { K::Vector })
+        }
+        Expr::Symbol(n) => Some(state.by_name(n).ok()?.kind)
+            .filter(|k| matches!(k, K::Point | K::Point3 | K::Vector | K::Vector3)),
+        _ => None,
+    }
+}
+
 /// Typesjekken av en symbolsk definisjon.
 pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, GeoError> {
     let found = scan(state, expr);
@@ -47,7 +68,9 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
     {
         return Err(GeoError::InvalidDefinition(msg!("geo.matrixFunction")));
     }
-    let kind = if crate::matrices::is_matrix_valued(expr, &StateLookup(state)) {
+    let kind = if let Some(k) = transformed(state, expr) {
+        k
+    } else if crate::matrices::is_matrix_valued(expr, &StateLookup(state)) {
         ObjectKind::Matrix
     } else {
         kind
@@ -66,6 +89,14 @@ pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Ex
             evaluate(&angles::radian_form(expr), &lookup)
                 .map(|r| angles::read_back(true, &with_functions(expr, &lookup), &r))
         };
+        if matches!(transformed(state, expr), Some(ObjectKind::Vector3)) {
+            return result.map(|r| match r {
+                Expr::Tuple(items) => {
+                    Expr::call(commands::norwegian(Op::Space(commands::SpaceOp::Vector)), items)
+                }
+                other => other,
+            });
+        }
         // Objektet er en liste med løsninger når det ikke er en funksjon.
         if is_ode(expr, &lookup) {
             return result.map(|r| match r {

@@ -124,7 +124,7 @@ function launch(args) {
 export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 /** `args` er flagg til Chromium; andre nettlesere får dem ikke. */
-export async function start({ args = [] } = {}) {
+export async function start({ args = [], editorClock = false } = {}) {
   const binary = process.env.E2E_SERVER_BIN || buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
@@ -195,6 +195,7 @@ export async function start({ args = [] } = {}) {
       );
     }
     page = await context.newPage();
+    if (editorClock) await page.clock.install();
     page.setDefaultTimeout(TIMEOUT);
     await page.emulateMedia(media);
     // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.

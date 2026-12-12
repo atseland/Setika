@@ -94,7 +94,8 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
 
 ## Grensesnittet (agentens forslag U1–U6, godtatt av brukeren 2026-12-10)
 - **U1** Oppgavefanene ligger i en egen rad under toppfeltet. Arbeidsområdene (CAS, Python …) bytter
-  innenfor oppgaven som er valgt.
+  innenfor oppgaven som er valgt. Dra en fane over en annen for å flytte den.
+  Agentens valg av hurtigtast er Alt+Shift+venstre/høyre når fanen har fokus.
 - **U2** «Besvarelse» i toppfeltet åpner besvarelsen som panel til høyre, i alle arbeidsområder.
 - **U3** «Arbeid / Forhåndsvis PDF» og «Eksporter PDF …» (hovedhandlingen) ligger på faneraden.
 - **U4** Kandidatnummer, fag og dato (K11) fylles inn i forhåndsvisningen.
@@ -141,11 +142,13 @@ sjekket i den ekte appen.
     valg på en 3D-rad angres i 3D, også når panelet står i 2D (orkestratorens valg etter review,
     som angre per flate ellers i appen).
   - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
-    (ikke tall og glidere). 3D-rader får ingen figur: det finnes ingen SVG-vei for 3D.
+    (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
   - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
     buer helt, med 15 % luft (minst 4 enheter). Et lagret utsnitt som ikke kan tegnes, gir det
-    tilpassede. Grafer og linjer har ingen ende, så en deloppgave med bare dem får utsnittet
-    fra grafikken, og en graf med nullpunkter kan få bunnpunktet utenfor; «Juster» retter det.
+    tilpassede. For funksjonsgrafer tas også nullpunkter og ekstremalpunkter med.
+    Uten holdepunkter brukes utsnittet i grafikken. «Juster» overstyrer tilpasningen.
+  - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
+    PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
     og «Ferdig». «Tilpass» lagrer «ingen valg».
   - Om panelet er åpent, huskes i nettleseren (`choices.ts`), ikke i dokumentet.
@@ -215,7 +218,16 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   Tauri bør låses til minor-versjon når `with_webview` brukes.
 - Grenen `t3/investigate-vector-pdf-export` (c17fbd92) er en sjekk og flettes ikke.
 
+## B9. Brukerens valg for 3D, regneark og Python
+
+- 3D-figuren følger inkluderte rader og objektene de bygger på i hver deloppgave.
+  Figuren bruker oppgavens kameravinkel og vises i både besvarelsespanelet og PDF-en.
+- Eleven kan krysse av for hele regnearket og Python-koden hver for seg i hver oppgave.
+  Valgene lagres i dokumentet. PDF-en viser gjeldende innhold uten Python-utskrifter.
+- Agentens valg for lesbarhet er å vise regnearkets beregnede celleverdier med opprinnelige
+  radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
+  i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
+
 ## Åpent
-- Om regneark og Python skal kunne vises i besvarelsen.
 - Hvilke filtyper eksamenssystemet (EPS) tar imot. Udirs liste for gruppeopplasting har pdf, docx og
   ggb; EPS er ikke sjekket.

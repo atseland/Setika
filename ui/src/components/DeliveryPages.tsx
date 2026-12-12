@@ -9,10 +9,21 @@
 // avsnitt) eller flyttes til neste side, og en overskrift følger blokken etter. En rad som er
 // bredere enn plassen, krympes (aldri klippes), og det samme gjør en blokk som alene er høyere
 // enn en side.
-import { createEffect, createRoot, flush, getOwner, onCleanup, runWithOwner, Show } from "solid-js";
+import {
+  createEffect,
+  createRoot,
+  For,
+  flush,
+  getOwner,
+  onCleanup,
+  runWithOwner,
+  Show,
+} from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { DeliveryHeader, DeliveryRow, DeliveryTask, DeliveryView } from "../generated/dto";
 import { errorText, t } from "../i18n";
+import { answerPicture } from "../space/snapshot";
+import { columnName } from "../sheet";
 import { rowLines } from "../lists";
 import Formula from "./Formula";
 import Note from "./Note";
@@ -21,12 +32,13 @@ import "../styles/delivery.css";
 
 interface Block {
   node: HTMLElement;
+  columnHeader?: HTMLElement;
   /** Starter på en ny side (en ny oppgave, vedlegget). */
   newPage?: boolean;
   /** En overskrift: står ikke alene nederst på en side. */
   keep?: boolean;
   /** Hvordan blokken deles når den ikke får plass. */
-  split?: "rows" | "words";
+  split?: "rows" | "words" | "code";
 }
 
 const el = (node: JSX.Element) => node as HTMLElement;
@@ -113,7 +125,8 @@ const paragraphs = (text: string): Block[] =>
       split: "words" as const,
     }));
 
-function taskBlocks(task: DeliveryTask): Block[] {
+type Section = DeliveryTask["sections"][number];
+function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>): Block[] {
   const blocks: Block[] = [
     { node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true },
   ];
@@ -127,6 +140,13 @@ function taskBlocks(task: DeliveryTask): Block[] {
         : t("answers.figureFirst");
       blocks.push({ node: work(rows, section.figure, name), split: "rows" });
     }
+    const image = pictures.get(section);
+    if (image) {
+      const box = document.createElement("div");
+      box.className = "d-space";
+      box.append(image);
+      blocks.push({ node: box });
+    }
     if (!section.letter) continue;
     if (section.missing)
       blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
@@ -139,7 +159,78 @@ function taskBlocks(task: DeliveryTask): Block[] {
     });
     blocks.push(...paragraphs(orphan.text));
   }
+  if (blocks.length === 1 && (task.sheet !== null || task.python !== null)) blocks.pop();
+  attachments(task, blocks);
   return blocks;
+}
+
+/** Vedlegg begynner på egen side. Tomme mellomrom i et glissent ark skal ikke bli tusenvis av tomme sider. */
+function attachments(task: DeliveryTask, blocks: Block[]) {
+  const start = (title: string, empty: boolean) => {
+    blocks.push({
+      node: el(
+        <h2 class="d-task">
+          {task.name} · {title}
+        </h2>,
+      ),
+      newPage: true,
+      keep: true,
+    });
+    if (empty) blocks.push({ node: el(<p class="d-answer">{t("answers.emptyAttachment")}</p>) });
+  };
+  if (task.sheet) {
+    start(t("answers.sheet"), !task.sheet.length);
+    const bands = new Map<number, Map<number, Map<number, string>>>();
+    for (const cell of task.sheet) {
+      const band = Math.floor(cell.col / 6);
+      let rows = bands.get(band);
+      if (!rows) {
+        rows = new Map();
+        bands.set(band, rows);
+      }
+      let row = rows.get(cell.row);
+      if (!row) {
+        row = new Map();
+        rows.set(cell.row, row);
+      }
+      row.set(cell.col, cell.text);
+    }
+    for (const [, rows] of [...bands].sort(([a], [b]) => a - b)) {
+      const cols = [...new Set([...rows.values()].flatMap((r) => [...r.keys()]))].sort(
+        (a, b) => a - b,
+      );
+      const head = () =>
+        el(
+          <div class="d-cells d-columns">
+            <b>#</b>
+            <For each={cols}>{(c) => <b>{columnName(c)}</b>}</For>
+          </div>,
+        );
+      const columnHeader = head();
+      blocks.push({ node: columnHeader, keep: true });
+      for (const [r, data] of [...rows].sort(([a], [b]) => a - b)) {
+        blocks.push({
+          columnHeader,
+          node: el(
+            <div class="d-cells">
+              <b>{r + 1}</b>
+              <For each={cols}>{(c) => <span>{data.get(c) ?? ""}</span>}</For>
+            </div>,
+          ),
+        });
+      }
+    }
+  }
+  if (task.python !== null) {
+    start(t("answers.python"), !task.python.length);
+    if (task.python.length)
+      for (const line of task.python.split(/\r?\n/)) {
+        // Begrens mengden tekst nettleseren må måle ved hvert sideskift.
+        for (const chunk of line.match(/.{1,8192}/gsu) ?? [" "]) {
+          blocks.push({ node: el(<pre class="d-code">{chunk}</pre>), split: "code" });
+        }
+      }
+  }
 }
 
 /** CAS-loggen som vedlegg (Q8): hele loggen per oppgave, også radene som er ute (○). */
@@ -229,8 +320,8 @@ function paginate(
   };
 
   fresh();
-  const queue = [...blocks];
-  for (let block = queue.shift(); block; block = queue.shift()) {
+  const queue = [...blocks].reverse();
+  for (let block = queue.pop(); block; block = queue.pop()) {
     if (block.keep) block.node.dataset.keep = "1";
     if (block.newPage && body.childElementCount) fresh();
     body.append(block.node);
@@ -240,17 +331,19 @@ function paginate(
     const rest =
       block.split === "rows"
         ? splitRows(block, overflows)
-        : block.split === "words"
-          ? splitWords(block, overflows)
+        : block.split === "words" || block.split === "code"
+          ? splitText(block, overflows)
           : undefined;
     if (rest) {
-      queue.unshift(rest);
+      queue.push(rest);
       continue;
     }
     block.node.remove();
     if (!onlyHeadings()) {
       nextPage();
-      queue.unshift(block);
+      if (block.columnHeader && !body.childElementCount)
+        body.append(block.columnHeader.cloneNode(true));
+      queue.push(block);
       continue;
     }
     // Høyere enn en hel side: krymp den.
@@ -282,16 +375,18 @@ function splitRows(block: Block, overflows: () => boolean): Block | undefined {
   return undefined;
 }
 
-/** La så mange ord som får plass stå i avsnittet og gi resten som et nytt avsnitt. */
-function splitWords(block: Block, overflows: () => boolean): Block | undefined {
+/** Del avsnitt på ord og kode på Unicode-tegn. Behold innrykk og mellomrom i kode. */
+function splitText(block: Block, overflows: () => boolean): Block | undefined {
   const text = block.node.textContent;
-  const words = text.split(" ");
+  const code = block.split === "code";
+  const separator = code ? "" : " ";
+  const words = code ? Array.from(text) : text.split(" ");
   // Det største antallet ord som får plass.
   let low = 0;
   let high = words.length - 1;
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
-    block.node.textContent = words.slice(0, mid).join(" ");
+    block.node.textContent = words.slice(0, mid).join(separator);
     if (overflows()) high = mid - 1;
     else low = mid;
   }
@@ -299,11 +394,10 @@ function splitWords(block: Block, overflows: () => boolean): Block | undefined {
     block.node.textContent = text;
     return undefined;
   }
-  block.node.textContent = words.slice(0, low).join(" ");
-  return {
-    node: el(<p class={block.node.className}>{words.slice(low).join(" ")}</p>),
-    split: "words",
-  };
+  block.node.textContent = words.slice(0, low).join(separator);
+  const node = block.node.cloneNode(false) as HTMLElement;
+  node.textContent = words.slice(low).join(separator);
+  return { node, split: block.split };
 }
 
 /** Krymp `node` til siden ikke lenger flyter over. */
@@ -321,6 +415,7 @@ export default function DeliveryPages(props: {
   header: () => DeliveryHeader;
   /** Kalles med antall sider når sidene er delt opp. */
   onReady?: (pages: number) => void;
+  onFailed: (reason: unknown) => void;
 }) {
   let host!: HTMLDivElement;
   let dispose: (() => void) | undefined;
@@ -333,7 +428,13 @@ export default function DeliveryPages(props: {
 
   createEffect(
     () => props.view,
-    (view) => void layout(view),
+    (view) => {
+      const pending = layout(view);
+      const requested = run;
+      void pending.catch((reason: unknown) => {
+        if (requested === run) props.onFailed(reason);
+      });
+    },
   );
 
   async function layout(view: DeliveryView) {
@@ -341,6 +442,20 @@ export default function DeliveryPages(props: {
     if (view.revision === laid) return props.onReady?.(host.childElementCount);
     const mine = ++run;
     await fontsLoaded();
+    const pictures = new Map<Section, HTMLImageElement>();
+    for (const task of view.tasks) {
+      for (const section of task.sections) {
+        if (!section.spaceFigure) continue;
+        if (mine !== run) return;
+        const picture = new Image();
+        picture.alt = t("answers.spaceImage", {
+          letter: section.letter ? section.letter + ")" : "",
+        });
+        picture.src = await answerPicture(task.source, section.letter, task.camera);
+        await picture.decode();
+        pictures.set(section, picture);
+      }
+    }
     if (mine !== run) return;
     dispose?.();
     host.textContent = "";
@@ -349,7 +464,7 @@ export default function DeliveryPages(props: {
       createRoot((done) => {
         dispose = done;
         const blocks = [
-          ...view.tasks.flatMap(taskBlocks),
+          ...view.tasks.flatMap((task) => taskBlocks(task, pictures)),
           ...(view.casLogAttached ? logBlocks(view) : []),
         ];
         return { owner: getOwner(), blocks };

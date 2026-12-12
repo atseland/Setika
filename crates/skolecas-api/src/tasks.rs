@@ -184,6 +184,7 @@ impl Session {
             && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
             // Elevens svar er innhold, også når merket det hørte til er borte (P4).
             && self.frame.answers.is_empty()
+            && !self.frame.attach_sheet && !self.frame.attach_python
             && self.frame.figures.is_empty()
     }
 }
@@ -241,12 +242,15 @@ impl Host {
         parked.chain(deleted).for_each(f);
     }
 
+    pub(crate) fn delivery_sessions(&self) -> impl Iterator<Item = (u64, &str, &Session)> {
+        self.tasks.list.iter().map(|slot| {
+            (slot.id, slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session))
+        })
+    }
+
     /// Øktene i fanerekkefølge, med navnene.
     pub(crate) fn sessions(&self) -> impl Iterator<Item = (&str, &Session)> {
-        self.tasks
-            .list
-            .iter()
-            .map(|slot| (slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session)))
+        self.delivery_sessions().map(|(_, name, s)| (name, s))
     }
 
     /// Er `id` en annen oppgave enn den valgte: en parkert, den slettede eller en fra et dokument

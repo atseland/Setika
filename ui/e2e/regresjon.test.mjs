@@ -298,6 +298,14 @@ describe("regresjon i CAS", () => {
     const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab");
     assert.equal(await tabs.count(), 1, "ingen ny oppgave");
     assert.equal(await cell("y", 2).inputValue(), "abc");
+    await panel().getByRole("button", { name: "Forkast utkast" }).click();
+    await t.until(async () => (await cell("y", 2).inputValue()) === "", "utkast fjernet");
+    assert.equal(await cell("y", 1).inputValue(), "2");
+    assert.deepEqual(await inputs(), ["data := {(1, 2)}"]);
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await tabs.count()) === 2, "bytte tillatt");
+    await tabs.first().click();
+    await t.until(async () => (await inputs()).length === 1, "tilbake");
     assert.deepEqual(await inputs(), ["data := {(1, 2)}"]);
   });
 

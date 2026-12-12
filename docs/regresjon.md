@@ -80,13 +80,14 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
   tusenskille), limes ikke inn.
 
+Når motoren avviser punktene, står utkastet og feilen i tabellen. Eleven kan rette
+eller velge «Forkast utkast» (brukerens valg 2026-12-10). Da vises de siste godkjente
+punktene igjen. For et nytt datasett uten godkjente punkter blir tabellen tom.
+
 ## Åpent
 - Agentens forslag som brukeren tar i polish-runden (2026-12-10): kommandonavnene (`RegProp`,
   `RegOmvProp`, `RegEkspE`, `RegSin`, `RegModell`), tekstene «gjennom origo» / «uten konstantledd» /
   «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.
-- En avvist skriving stopper lagring, oppgave- og dokumentbytte og tilbakepilen til den er rettet.
-  Etter en innliming langt over 1000 rader må radene slettes én og én. Bestemt, ikke bygget: en knapp
-  som forkaster hele utkastet i tabellen (brukerens valg 2026-12-10, polish-runden).
 - Markering fra punktet i grafikken til raden i tabellen. Tabell → graf er bygget (ringen rundt punktet);
   den andre veien krever at punktene i en liste kan velges hver for seg, et nytt mønster.
 

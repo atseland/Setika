@@ -1030,6 +1030,19 @@ pub(crate) fn graph_point(
     }
 }
 
+impl crate::Construction {
+    /// Et endelig punkt nær midten av utsnittet for grafer uten kjente særpunkter.
+    pub fn graph_anchor(&self, id: ObjectId, left: f64, right: f64) -> Option<(f64, f64)> {
+        let graph = graph(&self.state, id)?;
+        let env = GeoEnv::new(&self.state);
+        std::iter::once(16).chain((1..=16).flat_map(|i| [16 - i, 16 + i])).find_map(|i| {
+            let x = left + (right - left) * f64::from(i) / 32.;
+            let y = graph.at(&env, x);
+            y.is_finite().then_some((x, y))
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Construction;

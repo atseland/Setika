@@ -169,6 +169,22 @@ fn node(e: Expr) -> Result<Expr> {
 }
 
 fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
+    // Behold vektorens egen skrivemåte utenfor matriseproduktet.
+    if op == BinaryOp::Mul
+        && let Expr::Call { name, args } = rhs
+        && crate::matrix::involves(lhs)
+    {
+        let coords = match args.as_slice() {
+            [Expr::Tuple(v)] if is_op(name, Op::Vector(VectorOp::Position)) => Some(v),
+            [_, _, _] if is_op(name, Op::Space(SpaceOp::Vector)) && args.iter().all(is_scalar) => {
+                Some(args)
+            }
+            _ => None,
+        };
+        if let Some(v) = coords {
+            return Ok(Some(bin(op, lhs, &Expr::Tuple(v.clone()))));
+        }
+    }
     Ok(match (op, tuple(lhs), tuple(rhs)) {
         // `×` er bare vektorproduktet av to romvektorer (brukerens valg 2026-12-07): ikke gange,
         // ikke skalarprodukt og ikke definert i planet.
@@ -187,7 +203,7 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
         (BinaryOp::Mul, Some(a), None) if is_scalar(rhs) => {
             Some(Expr::Tuple(a.iter().map(|x| bin(op, x, rhs)).collect()))
         }
-        (BinaryOp::Mul, None, Some(b)) if is_scalar(lhs) => {
+        (BinaryOp::Mul, None, Some(b)) if is_scalar(lhs) && !crate::matrix::involves(lhs) => {
             Some(Expr::Tuple(b.iter().map(|y| bin(op, lhs, y)).collect()))
         }
         (BinaryOp::Div, Some(a), None) if is_scalar(rhs) => {

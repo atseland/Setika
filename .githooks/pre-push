@@ -83,6 +83,7 @@ steg "ui build (lint, tsc)" pnpm -C ui build
 steg "cargo clippy" cargo clippy --workspace --all-targets -- -D warnings
 steg "cargo nextest (workspace)" cargo nextest run --workspace
 steg "cargo test --doc" cargo test --doc --workspace
+steg "LP" pnpm -C ui python:core
 steg "LU" pnpm -C ui unit
 steg "Chromium og WebKit" pnpm -C ui smoke
 steg "røyktest (e2e:app)" pnpm -C ui e2e:app

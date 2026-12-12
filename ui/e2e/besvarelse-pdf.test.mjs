@@ -44,6 +44,102 @@ describe("PDF-forhåndsvisningen", () => {
     await t.idle();
   }
 
+  it("valgte vedlegg følger oppgaven og viser celleverdier og kode", async () => {
+    await t.rpc("sheet_set", { cell: "C7", text: "=2+3" });
+    await t.rpc("sheet_set", { cell: "Z90", text: "1234" });
+    await t.rpc("python_set_code", { text: "if True:\n    print(42)" });
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    const panel = t.page.locator(".answer-panel");
+    for (const name of ["Regneark", "Python-kode"])
+      await panel.getByRole("checkbox", { name, exact: true }).check();
+    await t.idle();
+    await preview();
+    const texts = await pageTexts();
+    assert.equal(texts.length, 2, texts);
+    const sheet = pages().first();
+    assert.deepEqual(await sheet.locator(".d-cells span").allTextContents(), ["5", "1234"]);
+    assert.deepEqual(await sheet.locator(".d-columns b").allTextContents(), ["#", "C", "#", "Z"]);
+    assert.deepEqual(await pages().nth(1).locator(".d-code").allTextContents(), [
+      "if True:",
+      "    print(42)",
+    ]);
+  });
+
+  it("beholder hele Python-linjen over mange sider", async () => {
+    const text = "# " + "a".repeat(500_000) + "SLUTTMERKE";
+    await t.rpc("python_set_code", { text });
+    await t.rpc("answer_attachments", { python: true });
+    await preview();
+    const code = pages().locator(".d-code");
+    assert.ok((await pages().count()) > 2);
+    assert.equal((await code.allTextContents()).join(""), text);
+    assert.ok(
+      await pages()
+        .locator(".d-body")
+        .evaluateAll(
+          (bodies) =>
+            bodies.length > 0 && bodies.every((b) => b.scrollHeight <= b.clientHeight + 1),
+        ),
+    );
+  });
+
+  it("gjentar kolonnene på hver side av et langt regneark", async () => {
+    await t.rpc("sheet_paste", {
+      cell: "A1",
+      text: Array.from({ length: 95 }, (_, i) => String(i + 1)).join("\n"),
+    });
+    await t.rpc("answer_attachments", { sheet: true });
+    await preview();
+    const sheets = pages().filter({ has: t.page.locator(".d-cells") });
+    assert.ok((await sheets.count()) > 1);
+    assert.equal(await sheets.locator(".d-columns").count(), await sheets.count());
+    assert.deepEqual(
+      await sheets.locator(".d-cells span").allTextContents(),
+      Array.from({ length: 95 }, (_, i) => String(i + 1)),
+    );
+  });
+
+  it("tegner inkluderte 3D-rader i panelet og på arket", async () => {
+    await t.app("3D");
+    await t.casTypeAll("a)", "A := (1,2,3)", "b)", "B := (-2,-1,0)");
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await t.page.locator(".answer-space").waitFor({ timeout: 10000 });
+    await preview();
+    const image = pages().locator(".d-space img");
+    const pictures = async () =>
+      image.evaluateAll(async (images) =>
+        Promise.all(
+          images.map(async (i) => {
+            await i.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = i.naturalWidth;
+            canvas.height = i.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(i, 0, 0);
+            const pixels = new Uint32Array(
+              ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer,
+            );
+            return { width: canvas.width, colors: new Set(pixels).size, src: i.src };
+          }),
+        ),
+      );
+    const original = await pictures();
+    assert.equal(original.length, 2);
+    assert.ok(original.every((i) => i.width === 960 && i.colors > 2));
+    assert.ok(original[0].src !== original[1].src, "deloppgavene har ulike punkter");
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.page.locator(".space canvas").focus();
+    await t.page.keyboard.press("ArrowLeft");
+    await t.idle();
+    await preview();
+    const turned = await pictures();
+    assert.equal(turned.length, 2);
+    assert.ok(
+      turned.every((img, i) => img.src !== original[i].src),
+      "kameravinkel i begge deloppgaver",
+    );
+  });
+
   it("viser alle oppgavene fra ny side, svarene, «(ikke besvart)» og bare radene som er med", async () => {
     await twoTasks();
     await preview();

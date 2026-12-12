@@ -307,6 +307,21 @@ export default function RegressionPanel() {
   }
   onCleanup(() => timer !== undefined && void commit().catch(reported));
 
+  async function discardDraft() {
+    clearTimeout(timer);
+    timer = undefined;
+    table++;
+    await holding(() =>
+      saves(async () => {
+        if (disposed) return;
+        setRows(padded(synced.map(([x, y]): Point => [x, y])));
+        setProblem();
+        setSelectedPoint(undefined);
+      }),
+    );
+    if (!disposed) focusField(0, 0);
+  }
+
   function setField(row: number, column: 0 | 1, value: string) {
     if (locked()) return;
     const next = rows().map((p): Point => [p[0], p[1]]);
@@ -497,6 +512,14 @@ export default function RegressionPanel() {
         <p class="error" role="alert">
           {problem()}
         </p>
+        <button
+          type="button"
+          class="tekstknapp kant"
+          disabled={locked()}
+          onClick={() => void discardDraft().catch(fail)}
+        >
+          {t("regression.discard")}
+        </button>
       </Show>
       <div class="table-scroll regression-table">
         <table class="value-table points" aria-label={t("regression.points")}>

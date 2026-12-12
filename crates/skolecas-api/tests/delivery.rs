@@ -405,3 +405,89 @@ fn the_delivery_takes_calls_from_every_task_of_the_document_but_not_from_a_repla
     let v = view(&mut host);
     assert_eq!((v.header.candidate.as_str(), v.cas_log_attached), ("", false));
 }
+
+#[test]
+fn attachments_are_live_and_belong_to_the_saved_task() {
+    let dir = TempDir::new();
+    let mut h = Host::new(None);
+    assert!(view(&mut h).tasks[0].sheet.is_none());
+    rpc(&mut h, "answer_attachments", json!({"sheet":true,"python":true}));
+    rpc(&mut h, "sheet_set", json!({"cell":"C7","text":"=2+3"}));
+    h.session.sheet_bold("A1", true).unwrap();
+    h.session.python_set_code("print(42)".into()).unwrap();
+    rpc(&mut h, "task_add", json!({}));
+    h.session.python_set_code("print(20)".into()).unwrap();
+    let path = dir.join("vedlegg.skcas");
+    h.save_to(path.clone()).unwrap();
+    let mut restored = Host::new(None);
+    restored.open(path).unwrap();
+    let v = view(&mut restored);
+    assert_eq!(v.tasks[0].python.as_deref(), Some("print(42)"));
+    assert_eq!(v.tasks[0].sheet.as_ref().unwrap().len(), 1);
+    let cell = &v.tasks[0].sheet.as_ref().unwrap()[0];
+    assert_eq!((cell.row, cell.col, cell.text.as_str()), (6, 2, "5"));
+    assert!(v.tasks[1].sheet.is_none() && v.tasks[1].python.is_none());
+}
+
+#[test]
+fn space_figure_only_draws_the_included_section_even_when_parked() {
+    let mut h = Host::new(None);
+    h.session.set_surface(skolecas_api::SurfaceKind::Space);
+    for line in ["a)", "A := (1,2,3)", "B := (2,3,4)", "b)", "C := (0,0,1)"] {
+        put(&mut h.session, line);
+    }
+    rpc(
+        &mut h,
+        "cas_include",
+        json!({"row":3,"input":"B := (2,3,4)","included":false,"surface":"space"}),
+    );
+    let before = view(&mut h).revision;
+    let camera =
+        skolecas_api::OrbitState { azimuth: 1.0, elevation: 0.25, half: 4., center: [1., 2., 3.] };
+    let generation = h.session.view_state().generation;
+    assert!(
+        h.session
+            .set_view_state(skolecas_api::ViewUpdate {
+                generation,
+                camera: Some(camera),
+                ..Default::default()
+            })
+            .accepted
+    );
+    assert_ne!(before, view(&mut h).revision);
+    rpc(&mut h, "task_add", json!({}));
+    let v = view(&mut h);
+    let first = &v.tasks[0];
+    assert_eq!(first.camera, Some(camera));
+    assert_ne!(v.tasks[1].camera, first.camera);
+    assert!(first.sections[0].space_figure);
+    let scene = rpc(
+        &mut h,
+        "answer_scene",
+        json!({"source":first.source,"letter":"a","view":{"min":[-5,-5,-5],"max":[5,5,5]}}),
+    );
+    let objects: Vec<_> =
+        scene["items"].as_array().unwrap().iter().filter_map(|i| i["object"].as_u64()).collect();
+    let a = first.sections[0].rows[0].row.object.unwrap();
+    assert!(!objects.is_empty() && objects.iter().all(|id| *id == a), "{objects:?}");
+}
+
+#[test]
+fn exam_pdf_export_and_cancel_are_logged_without_ending_the_exam() {
+    let dir = TempDir::new();
+    let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
+    host.lock().unwrap().start_exam(true, 0).unwrap();
+    let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+    let path = dir.join("eksamen.pdf");
+    let cancel = Printer::new(None, vec![]);
+    assert_eq!(export(&host, &revision, 1, &cancel), Ok(json!({"done":false})));
+    assert_eq!(cancel.printed.load(Ordering::Relaxed), 0);
+    let printer = Printer::new(Some(path.clone()), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 1, &printer), Ok(json!({"done":true})));
+    assert_eq!(fs::read(path).unwrap(), pdf(1, true));
+    assert!(host.lock().unwrap().exam_active());
+    call(&mut host.lock().unwrap(), "exam_end", json!({})).unwrap();
+    let log = host.lock().unwrap().exam_log().unwrap();
+    assert_eq!(log.matches("Filvelger åpnet").count(), 2, "{log}");
+    assert_eq!(log.matches("Filvelger lukket").count(), 2, "{log}");
+}

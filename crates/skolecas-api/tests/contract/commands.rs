@@ -205,7 +205,12 @@ fn reading_commands_change_nothing() {
     };
     let before = state(&mut host);
     for command in READ_COMMANDS {
-        let reply = call(&mut host, command, arguments(command, &ids));
+        let mut args = arguments(command, &ids);
+        if *command == "answer_scene" {
+            args = arguments("scene3", &ids);
+            args["source"] = json!(host.task_list().active);
+        }
+        let reply = call(&mut host, command, args);
         assert!(reply.is_ok(), "{command}: {reply:?}");
         assert_eq!(state(&mut host), before, "{command} endret noe");
     }

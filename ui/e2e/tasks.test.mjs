@@ -22,6 +22,17 @@ describe("Oppgavefaner", () => {
     t.until(async () => (await tab(name).getAttribute("aria-selected")) === "true", name);
   const f = async () => (await t.named("f"))?.text;
 
+  it("flytter faner med tastatur og dra uten å bytte oppgave", async () => {
+    await add();
+    await selected("Oppgave 2");
+    await tab("Oppgave 2").press("Alt+Shift+ArrowLeft");
+    await t.until(async () => (await names())[0] === "Oppgave 2", "flyttet først");
+    await selected("Oppgave 2");
+    await tab("Oppgave 1").dragTo(tab("Oppgave 2"));
+    await t.until(async () => (await names())[0] === "Oppgave 1", "flyttet tilbake");
+    await selected("Oppgave 2");
+  });
+
   async function add() {
     const before = (await names()).length;
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();

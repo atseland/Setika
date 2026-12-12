@@ -590,10 +590,20 @@ mod tests {
         let mut checked = 0;
         for name in crate::builtin_function_names() {
             let arguments = if name == "atan2" { "(0.5, 0.25)" } else { "(0.5)" };
-            let Ok(call) = parse(&format!("{name}{arguments}")) else { continue };
-            let Ok(radians) = eval_f64(&call, &EmptyEnv) else { continue };
+            let required = crate::takes_angle(name) || crate::gives_angle(name);
+            let Ok(call) = parse(&format!("{name}{arguments}")) else {
+                assert!(!required, "{name} kunne ikke leses");
+                continue;
+            };
+            let Ok(radians) = eval_f64(&call, &EmptyEnv) else {
+                assert!(!required, "{name} kunne ikke regnes ut");
+                continue;
+            };
             let degrees = eval_f64(&call, &Degrees).unwrap();
-            let Expr::Call { name, .. } = &call else { continue };
+            let Expr::Call { name, .. } = &call else {
+                assert!(!required, "{name} ble ikke tolket som kall");
+                continue;
+            };
             let expected = if crate::gives_angle(name) {
                 radians.to_degrees()
             } else if crate::takes_angle(name) {

@@ -173,6 +173,13 @@ etter en kort pause og alltid før dokumentet byttes (`onPendingEdits`), og et a
 stopper byttet. Panelet (`components/AnswerPanel.tsx`) står ved siden av `.content` i alle
 arbeidsområder og bygges på nytt med dokumentet.
 
+**3D og vedlegg i besvarelsen (B9, filformat 3.3).** Brukeren valgte at figuren følger
+inkluderte 3D-rader per deloppgave og oppgavens kamera. `answer_scene` henter scenen fra
+riktig oppgave, også når den er parkert. `space/snapshot.ts` tegner bildet med etiketter.
+Kameraet inngår i PDF-revisjonen. `answer_attachments` lagrer brukerens to uavhengige
+valg i `Task::attach_sheet` og `Task::attach_python`. Uten valgene leveres ingen av disse
+vedleggene. `delivery_view` leser celleverdier og kildekode direkte fra hver oppgave.
+
 **Besvarelsen som PDF (B9 fase 4, filformat 3.2).** `skolecas-api/src/delivery.rs` gir det som
 leveres (`delivery_view`: oppgavene i rekkefølge med radene som er med, figur og svar, svar uten
 deloppgave, og hele CAS-loggen når den er lagt ved), toppteksten (`Document::header`) og valget om
@@ -204,6 +211,13 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
   `rpc::call_file`.
 
 ## LaTeX-inngangen (CAS-feltet i MathLive, B15)
+
+Brukerens valg 2026-12-11 gjelder CAS først. `MathField.tsx` bruker MathLive med STIX
+og appens eget `MathKeyboard`. Lagrede rader viser matematikk frem til redigering.
+Ved skriving blir eleven i eksponent og brøk til hen går ut med pil eller mellomrom.
+Ved kanten av eksponent, indeks, rot og absoluttverdi går pilen ut av boksen.
+Høyrepil går fra slutten av telleren til nevneren og fra slutten av nevneren ut av brøken.
+Opp og ned bytter mellom teller og nevner. Innlimt tekst og tekst fra motoren følger vanlig regnerekkefølge.
 
 - Rust eier syntaksen. Feltet sender sin LaTeX til `latex_to_input {latex} -> {text}`, som gjør den
   om til dagens tekstsyntaks; teksten går så til `cas_eval` og lagres som før. Filformat og angre
@@ -631,9 +645,9 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.2** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.3** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
-  (3.2). Filer i 2.x avvises med en lesbar melding.
+  (3.2), samt valgfrie regneark- og Python-vedlegg per oppgave (3.3). Filer i 2.x avvises med en lesbar melding.
 
 - **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst
   fra filer med `parse_stored`, som har romsligere grenser (lengde, tegnenheter, nøsting og høyden på

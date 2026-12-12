@@ -151,7 +151,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   Kjente hjelpepunkter fordeles på høyst 32 delintervaller med opptil 60 punkter i hvert.
   Ved overskredet grense eller uenighet mellom oppdelingene får eleven en melding.
   En ukjent topp som faller mellom alle prøvepunktene kan fortsatt overses.
-* **Røtter nær åpne kanter og poler** undersøkes på hver side av lineære grenser.
+* **Røtter nær åpne kanter og poler** undersøkes på hver side av lineære grenser
+  og rasjonale nullpunkter til andregradspolynomer.
   Motoren flytter origo til grensen med brøkregning og halverer intervaller med fortegnsskifte.
   Ekstrakontrollen støtter korte uttrykk med rasjonale tall, sum, produkt, heltallspotenser
   fra −12 til 12 og naturlig logaritme. Den finner ikke nødvendigvis røtter uten
@@ -203,21 +204,19 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 ## Mangler
 
-* Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
-  (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* Matrisene i Utforsk (`A = [[1, 2], [3, 4]]`) tegnes ikke, kan ikke brukes i funksjoner
-  av `x`, og tall hentet ut av en matrise finnes ikke. Punkter og vektorer kan ikke ganges med en
-  matrise; skriv en kolonne (`[[1], [2]]`).
-* I Utforsk kan ukjente bokstaver i en uendelig rekke bare bli glidere med verdien 1 (knappen
-  «Lag glidere» i feilen), og da gir `Rekke(r^k, k, 0, ∞)` «konvergerer ikke». Definer `r` først,
-  eller bruk CAS.
+* Faktorisering søker etter andre- og tredjegradsfaktorer med heltallskoeffisienter.
+  Søket kan stoppe ved mer enn 20 000 kandidater eller når regnebudsjettet er brukt opp.
+  Faktorer av høyere grad uten rasjonale røtter kan bli stående samlet.
+* Matriser tegnes ikke som egne figurer. For `A := [[1,2],[3,4]]` virker
+  `f(x) := Determinant(A)*x`. Bruk `A*[[1],[2]]` for et kolonneprodukt.
+  I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
+  `A*(1,2)` gir punktet `(5,11)`. `Element(A; 1,2)` gir 2. Rad og kolonne telles fra 1.
+  Hele figurer transformeres ikke.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
   den ukjente selv er en vinkel (også når trigonometrien står i en definert funksjon av én
   variabel).
 * I appen setter geometrilaget inn dokumentets definisjoner før motoren får uttrykket: en
   definert løpevariabel i `Produkt`/`PartialFractions` kan komme i veien.
-* Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sqrt(1-x^2)`, `sin(ln x)`, `x·|x|`, `sin(x)^4`,
-  `sin(x)^2 cos(x)^2`, `1/(x^2+1)^2` og `x/(x^4+1)`. Bestemte integraler av slike regnes numerisk.
 * Dype uttrykk (inntil 600 nivåer) regnes på en egen tråd med stor stakk. Enkelte operasjoner
   på slike, f.eks. integrasjon av hundrevis av nøstede funksjoner, kan ta inntil ca. 10 s i
   debug-bygg før de gir opp.

@@ -46,12 +46,13 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.3: valgfrie regneark- og Python-vedlegg per oppgave.
     /// 3.2: valget om CAS-loggen legges ved PDF-en (`Document::cas_log_attached`), Q8. 3.1: svarene
     /// og figurutsnittene per deloppgave (`Task::answers`, `Task::figures`) og
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 2 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 3 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -146,6 +147,11 @@ pub struct Task {
     /// ikke kan leses, droppes.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "limits::figures")]
     pub figures: BTreeMap<String, ViewportBounds>,
+    /// Vedlegg viser alltid oppgavens egne data, uten en lagret kopi.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub attach_sheet: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub attach_python: bool,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }

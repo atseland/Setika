@@ -3781,7 +3781,9 @@ fn drop_unused_points(
 ) -> Result<(), GeoError> {
     // En rad som ikke kan leses, kan bruke punktet; da står det igjen.
     let uses = |r: &Row, p: ObjectId, point: &str| {
-        r.graphics == Some(p) || skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point))
+        r.graphics == Some(p)
+            || (!r.is_marker()
+                && skolecas_expr::parse(&r.input).map_or(true, |e| e.mentions(point)))
     };
     for &p in points {
         let Some(point) = c.get(p).map(|o| o.name.clone()) else { continue };

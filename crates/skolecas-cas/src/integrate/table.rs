@@ -5,6 +5,24 @@ use super::*;
 pub(super) fn table(f: &Node, x: &str) -> Option<Node> {
     let over = |value: Node, a: Node| node::div(value, a);
     match f {
+        Node::Mul(factors) => {
+            let [left, right] = factors.as_slice() else { return None };
+            let (Node::Pow(l, m), Node::Pow(r, n)) = (left, right) else { return None };
+            let (Node::Func(a, u), Node::Func(b, v)) = (&**l, &**r) else { return None };
+            if **m != node::n(2)
+                || **n != node::n(2)
+                || u != v
+                || !matches!((a.as_str(), b.as_str()), ("sin", "cos") | ("cos", "sin"))
+            {
+                return None;
+            }
+            let [u] = u.as_slice() else { return None };
+            let four = node::mul(vec![node::n(4), u.clone()]);
+            Some(over(
+                node::sub(four.clone(), func1("sin", four)),
+                node::mul(vec![node::n(32), slope(u, x)?]),
+            ))
+        }
         Node::Sym(_) => Some(node::mul(vec![node::ratio(1, 2), node::pow(f.clone(), node::n(2))])),
         Node::Pow(b, e) if !e.depends_on(x) => {
             if let Some(a) = slope(b, x) {
@@ -32,6 +50,17 @@ pub(super) fn table(f: &Node, x: &str) -> Option<Node> {
                 };
                 let k = e.as_num().and_then(arith::to_i64)?;
                 let value = match (name.as_str(), k) {
+                    ("sin" | "cos", 4) => node::add(vec![
+                        node::mul(vec![node::ratio(3, 8), u.clone()]),
+                        node::mul(vec![
+                            node::ratio(if name == "sin" { -1 } else { 1 }, 4),
+                            double(),
+                        ]),
+                        node::mul(vec![
+                            node::ratio(1, 32),
+                            func1("sin", node::mul(vec![node::n(4), u.clone()])),
+                        ]),
+                    ]),
                     ("sin", 2) => half(-1),
                     ("cos", 2) => half(1),
                     ("tan", 2) => node::sub(func1("tan", u.clone()), u.clone()),
@@ -58,6 +87,18 @@ pub(super) fn table(f: &Node, x: &str) -> Option<Node> {
                 return Some(node::div(inner, node::mul(vec![a, node::ln(base.clone())])));
             }
             let [u] = args.as_slice() else { return None };
+            if matches!(name.as_str(), "sin" | "cos")
+                && let Node::Func(log, inner) = u
+                && log == "ln"
+                && let [v] = inner.as_slice()
+            {
+                let a = slope(v, x)?;
+                let sin = func1("sin", u.clone());
+                let cos = func1("cos", u.clone());
+                let pair =
+                    if name == "sin" { node::sub(sin, cos) } else { node::add(vec![sin, cos]) };
+                return Some(over(node::mul(vec![node::ratio(1, 2), v.clone(), pair]), a));
+            }
             let a = slope(u, x)?;
             let times = |g: Node| node::mul(vec![u.clone(), g]);
             let root = |g: Node| node::sqrt(g);

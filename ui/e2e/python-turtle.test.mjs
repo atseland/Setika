@@ -93,7 +93,7 @@ test("redusert bevegelse: alt tegnes med en gang", async () => {
   }
 });
 
-test("posisjon, retning, fyll, prikker, tekst og bakgrunn", async () => {
+test("fyll, prikker, tekst og bakgrunn", async () => {
   await runCode(
     [
       "import turtle",
@@ -101,9 +101,7 @@ test("posisjon, retning, fyll, prikker, tekst og bakgrunn", async () => {
       "t.speed(0)",
       'turtle.bgcolor("lightblue")',
       "t.forward(100)",
-      "print(t.pos(), t.heading())",
       "t.left(90)",
-      "print(round(t.heading()), t.distance(0, 0))",
       "turtle.colormode(255)",
       "t.color((200, 0, 0), (0, 128, 0))",
       "t.begin_fill()",
@@ -113,7 +111,6 @@ test("posisjon, retning, fyll, prikker, tekst og bakgrunn", async () => {
       't.write("Hei", align="center")',
     ].join("\n"),
   );
-  assert.match(await app.output().innerText(), /\(100\.00,0\.00\) 0\.0\n90 100\.0/);
   await canvas().and(app.page.locator('[aria-label*="1 fylt figur"]')).waitFor();
   assert.match(await canvas().getAttribute("aria-label"), /1 prikk\. Tekst: «Hei»\.$/);
   assert.deepEqual(await pixel(-200, 200), [173, 216, 230, 255], "bakgrunnen er lightblue");

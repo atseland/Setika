@@ -121,7 +121,9 @@ export default function DeliveryPreview() {
           onCleanup(() => observer.disconnect());
         }}
       >
-        <Show when={view()}>{(v) => <DeliveryPages view={v()} header={header} />}</Show>
+        <Show when={view()}>
+          {(v) => <DeliveryPages view={v()} header={header} onFailed={fail} />}
+        </Show>
       </div>
     </div>
   );
@@ -135,7 +137,12 @@ export function DeliveryPrint() {
         <Portal>
           {/* Bare for utskriften: skjermlesere har sidene i forhåndsvisningen. */}
           <div class="delivery-print" aria-hidden="true">
-            <DeliveryPages view={job.view} header={() => job.view.header} onReady={job.ready} />
+            <DeliveryPages
+              view={job.view}
+              header={() => job.view.header}
+              onReady={job.ready}
+              onFailed={job.failed}
+            />
           </div>
         </Portal>
       )}

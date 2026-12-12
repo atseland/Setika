@@ -36,6 +36,44 @@ describe("CAS og kalkulator i nettleseren", () => {
   /** Skriv i en CAS-rad og trykk en tast. */
   const enter = (row, text, key = "Enter") => t.casEnter(row, text, key);
 
+  for (const space of [false, true]) {
+    const surface = space ? "3D" : "2D";
+    it(`matrise flytter punkt og vektor i ${surface} ved redigering`, async () => {
+      await t.app(surface);
+      const a = space ? "A:=[[0,-1,0],[1,0,0],[0,0,1]]" : "A:=[[0,-1],[1,0]]";
+      const p = space ? "P:=(2,3,4)" : "P:=(2,3)";
+      for (const [i, input] of [
+        a,
+        p,
+        "Q:=A*P",
+        "v:=Vektor(P)",
+        "w:=A*v",
+        "Element(A;1,2)",
+      ].entries()) {
+        await enter(i + 1, input);
+      }
+      const check = async (point, entry) => {
+        await t.until(async () => {
+          const out = await outputs();
+          return out[2] === "Q = " + point && out[4] === "w = " + point && out[5] === entry;
+        }, "svar på matriseprodukt og element");
+        const objects = await t.objects();
+        assert.equal(objects.find((o) => o.name === "Q")?.kind, space ? "point3" : "point");
+        assert.equal(objects.find((o) => o.name === "w")?.kind, space ? "vector3" : "vector");
+      };
+      await check(space ? "(-3, 2, 4)" : "(-3, 2)", "-1");
+      await enter(1, space ? "A:=[[1,0,0],[0,1,0],[0,0,1]]" : "A:=[[1,0],[0,1]]");
+      await check(space ? "(2, 3, 4)" : "(2, 3)", "0");
+    });
+  }
+
+  it("viser konvergensvilkåret for en rekke med ukjent kvotient", async () => {
+    await t.app("2D");
+    await enter(1, "Rekke(r^k; k,0,∞)");
+    await expect(["-1/(r - 1) når |r| < 1"], "symbolsk sum");
+    await line(1).locator("output math").first().waitFor();
+  });
+
   it("regner ut CAS-rader, og $1 følger raden over", async () => {
     await t.app("2D");
     await enter(1, "1/3 + 1/4");

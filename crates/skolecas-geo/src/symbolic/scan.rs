@@ -130,7 +130,9 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 }
                 return;
             }
-            if !is_builtin_function(name) && !expression::is_hook(name) {
+            let vector = object(name).is_none()
+                && commands::named(name).any(|r| r.op == Op::Vector(commands::VectorOp::Position));
+            if !vector && !is_builtin_function(name) && !expression::is_hook(name) {
                 match object(name) {
                     Some(o) => {
                         out.parents.insert(o.id);

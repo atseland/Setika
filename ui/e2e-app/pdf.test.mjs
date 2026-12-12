@@ -142,6 +142,47 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     assert.match(pages[2].text, /Vedlegg: CAS-logg/);
   });
 
+  it("tar med 3D som bilde og regneark og Python som søkbar tekst", async () => {
+    await engine("sheet_set", { cell: "A1", text: "98765" });
+    await engine("python_set_code", {
+      text: "print(2468)\n# " + "a".repeat(40000) + "\nprint(97531)",
+    });
+    await engine("answer_attachments", { sheet: true, python: true });
+    await engine("cas_eval", { surface: "space", row: 1, text: "a)", mode: "exact" });
+    await engine("cas_eval", { surface: "space", row: 2, text: "P := (1,2,3)", mode: "exact" });
+    const view = await engine("delivery_view");
+    assert.equal(view.tasks[1].sections[0].spaceFigure, true);
+    const target = path.join(out, "vedlegg.pdf");
+    await nextPath(target);
+    await (await button("Eksporter PDF …")).click();
+    await until("PDF med vedlegg", async () => existsSync(target) && statSync(target).size > 0);
+    const { pages } = await readPdf(target);
+    assert.ok(
+      pages.some((p) => p.text.includes("print(97531)")),
+      "slutten av koden mangler",
+    );
+    assert.equal(
+      pages
+        .flatMap((p) => p.items)
+        .join("")
+        .match(/a{10,}/g)
+        ?.join("").length,
+      40000,
+    );
+    assert.ok(
+      pages.some((p) => p.images > 0 && p.hasDrawing),
+      "3D-bildet mangler eller er tomt",
+    );
+    assert.ok(
+      pages.some((p) => p.text.includes("98765")),
+      "celleverdien mangler",
+    );
+    assert.ok(
+      pages.some((p) => p.text.includes("print(2468)")),
+      "koden mangler",
+    );
+  });
+
   it("lagrer to oppgaver og åpner dem igjen, med toppteksten", async () => {
     const saved = path.join(out, "to oppgaver.skcas");
     await nextPath(saved);

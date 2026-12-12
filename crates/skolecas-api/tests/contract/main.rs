@@ -120,6 +120,7 @@ const TYPES: &[Entry] = &[
     input("skolecas-api/src/delivery.rs", "HeaderDto", "DeliveryHeader"),
     out("skolecas-api/src/delivery.rs", "DeliveryRow", "DeliveryRow"),
     out("skolecas-api/src/delivery.rs", "DeliverySection", "DeliverySection"),
+    out("skolecas-api/src/delivery.rs", "DeliveryCell", "DeliveryCell"),
     out("skolecas-api/src/delivery.rs", "DeliveryTask", "DeliveryTask"),
     out("skolecas-api/src/delivery.rs", "DeliveryView", "DeliveryView"),
     out(SNAPSHOT, "ObjectList", "ObjectList"),

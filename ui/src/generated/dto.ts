@@ -690,6 +690,7 @@ export interface AnswerSection {
   missing: boolean;
   /** Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur. */
   figure: boolean;
+  spaceFigure: boolean;
 }
 
 /** Et svar til en bokstav som ikke har noe merke lenger: «Svar uten deloppgave (b)» (P4). */
@@ -700,6 +701,8 @@ export interface OrphanAnswer {
 
 /** Besvarelsen til den valgte oppgaven. */
 export interface AnswerView {
+  attachSheet: boolean;
+  attachPython: boolean;
   sections: AnswerSection[];
   /** Svar uten merke, etter bokstav. */
   orphans: OrphanAnswer[];
@@ -745,10 +748,22 @@ export interface DeliverySection {
   missing: boolean;
   /** Figuren som SVG, `FIGURE_W` × `FIGURE_H`; `None` når deloppgaven ikke har noe å tegne. */
   figure: string | null;
+  spaceFigure: boolean;
+}
+
+/** Bare brukte celler sendes, med opprinnelige koordinater. */
+export interface DeliveryCell {
+  row: number;
+  col: number;
+  text: string;
 }
 
 /** En oppgave i PDF-en. */
 export interface DeliveryTask {
+  source: number;
+  camera: Orbit | null;
+  sheet: DeliveryCell[] | null;
+  python: string | null;
   name: string;
   sections: DeliverySection[];
   /** Svar uten merke (P4); de kommer med, merket. */

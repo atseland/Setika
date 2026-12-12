@@ -175,7 +175,7 @@ impl Parser {
             1 => {
                 let args = groups.swap_remove(0);
                 // `Deriver(f; x)`: valgene står etter semikolon.
-                if let Some(main) = commands::strict_main(&name)
+                if let Some(main) = commands::strict_main(&name, args.len())
                     && args.len() > main
                 {
                     let example = crate::to_text(&Expr::Call { name: name.clone(), args });

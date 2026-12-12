@@ -13,9 +13,9 @@ const packages = async () => ((await app.panel().getAttribute("data-packages")) 
 const status = () => app.page.locator(".python-phase-text");
 
 /** Siden på nytt, med scipy-hjulet bremset så ventingen er lett å treffe. */
-async function slowScipy() {
+async function slowScipy(wait = () => sleep(3000)) {
   await app.page.route("**/scipy-*.whl", async (route) => {
-    await sleep(3000);
+    await wait();
     await route.continue();
   });
   await app.page.reload();
@@ -65,19 +65,26 @@ test("Stopp av elevkode under bakgrunnslasting lar scipy fullføre", async () =>
 });
 
 test("Stopp mens kjøringen venter på en pakke", async () => {
-  await slowScipy();
+  const gate = Promise.withResolvers();
+  await slowScipy(() => gate.promise);
   await app.setCode('import scipy\nprint("skal ikke vises")');
   await app.run();
   await status()
     .filter({ hasText: /Laster .*scipy/ })
     .waitFor({ timeout: 10_000 });
-  const before = Date.now();
-  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
-  await app.finished();
-  assert.ok(Date.now() - before < 2000, "Stopp svarer med en gang");
+  try {
+    await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+    await app.finished();
+  } finally {
+    gate.resolve();
+  }
   assert.match(await app.output().innerText(), /Stoppet/);
   // Koden kjøres ikke når pakken er ferdig, og en ny kjøring virker.
-  await sleep(4000);
+  await app.page.waitForFunction(
+    () => document.querySelector(".python-panel")?.dataset.packages?.split(",").includes("scipy"),
+    null,
+    { timeout: 120_000 },
+  );
   assert.doesNotMatch(await app.output().innerText(), /skal ikke vises/);
   await app.setCode("import scipy\nprint('ok')");
   await app.run();

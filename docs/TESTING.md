@@ -1,6 +1,6 @@
 # Testregime for SkoleCAS
 
-**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B12, B13).
+**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (B1, B5, B9).
 
 **Innført og sjekket i repoet 2026-12-09:**
 - e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes. Sperren mot samme fil på samme kode (2026-12-08) er erstattet av køens lagrede resultat (2026-12-09).
@@ -10,9 +10,9 @@
 - Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
 - `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Kjøres i tillegg til L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
 
-**G3-hooken** aktiveres med `git config core.hooksPath .githooks`. Etter fmt, bygg, Clippy, nextest og dokumentasjonstestene kjører den `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. Røyktesten krever elleve beståtte elevflyter i hver nettleser, inkludert eksamen og tilgjengelighet. Se `ui/e2e/smoke.mjs`.
+**G3-hooken** aktiveres med `git config core.hooksPath .githooks`. Etter fmt, bygg, Clippy, nextest og dokumentasjonstestene kjører den `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. Røyktesten krever elleve beståtte elevflyter i hver nettleser, inkludert eksamen og tilgjengelighet. Se `ui/e2e/smoke.mjs`.
 
-**Brukerens valg 2026-12-12.** Lagret fasit, Vitest uten jsdom, testvalg fra endrede stier og røyktest i to nettlesere er innført. LP og resten av testgjennomgangen står igjen.
+**Brukerens valg 2026-12-12.** Lagret fasit, Vitest uten jsdom, testvalg fra endrede stier og røyktest i to nettlesere er innført. LP er lagt til i G3. Se [oppfølgingen av testgjennomgangen](review/2026-12-08/tester/README.md).
 
 Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
 
@@ -78,7 +78,12 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 - Kommandoregisteret og feilkodene på nb, nn og en skal være komplette.
 
 ### LP Python uten UI
-En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes uten å starte appen. Gjennomgangen avklarer hvordan, og om `python-selftest` allerede dekker noe av det. Det er ikke sjekket.
+Brukerens valg er å kjøre LP før push av main. Etter `pnpm -C ui pyodide` eller UI-bygget
+kjører `pnpm -C ui python:core` faste testprogrammer med lokal Pyodide, NumPy og SciPy i Node.
+Hjelpeeksemplene fordeles av `needsBrowser` i `python-examples.mjs`. Eksempler med inndata eller grafikk kjøres i nettleseren.
+Testene dekker navnerom, modulbytte, filer, avbrudd, feilmeldinger og skilpaddegeometri.
+En egen prosess tester `lockDown` med en simulert worker. Nettleserens faktiske sperrer og
+visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 
 ### LU UI-logikk uten nettleser
 - `pnpm -C ui unit` kjører kølogikk, språk, Python-hjelp og delte UI-regler fra `ui/unit/` med Vitest i Node.
@@ -112,7 +117,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 | G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten; i hooken også fmt, clippy og `pnpm -C ui build` | `.githooks/pre-push` (brukerens valg), se under |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
 
-**G3-hooken (`.githooks/pre-push`):** slås på per klon med `git config core.hooksPath .githooks` (ikke globalt; det slår av hooks i `.git/hooks`, der det bare ligger eksempelfiler). Den sjekker bare push til `main`; andre grener slipper gjennom. Commiten som pushes må være `HEAD`, og sporede filer må være uendret, fordi hooken tester arbeidstreet (agentens valg). Stegene, billigst først: `cargo fmt --all --check`, `pnpm -C ui build` (Biome, oxlint, tsc), clippy med `-D warnings`, `cargo nextest run --workspace` (kontrakten med, uten `UPDATE_TS`), `cargo test --doc --workspace`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. e2e går gjennom køen og gir lagret resultat på samme kode, også en lagret feil: den kjøres bare om igjen med ny kode eller `--på-nytt` (brukerens ord). En commit som har bestått, hoppes over (`<git-common-dir>/pre-push/ok-<sha>`, agentens valg); loggene ligger i samme mappe. Ved feil skrives halen av loggen (cargo, pnpm) eller hele køsammendraget (e2e) og stien. Kode 75 betyr at køen er full, ikke en testfeil. LP mangler (B12 i gjenstar). Målt 2026-12-11 med varm cargo-target i en worktree: 85–151 s uten lagrede testresultater, 42 s med køens lagrede e2e-resultat. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
+**G3-hooken (`.githooks/pre-push`):** slås på per klon med `git config core.hooksPath .githooks` (ikke globalt; det slår av hooks i `.git/hooks`, der det bare ligger eksempelfiler). Den sjekker bare push til `main`; andre grener slipper gjennom. Commiten som pushes må være `HEAD`, og sporede filer må være uendret, fordi hooken tester arbeidstreet (agentens valg). Stegene, billigst først: `cargo fmt --all --check`, `pnpm -C ui build` (Biome, oxlint, tsc), clippy med `-D warnings`, `cargo nextest run --workspace` (kontrakten med, uten `UPDATE_TS`), `cargo test --doc --workspace`, `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. e2e går gjennom køen og gir lagret resultat på samme kode, også en lagret feil: den kjøres bare om igjen med ny kode eller `--på-nytt` (brukerens ord). En commit som har bestått, hoppes over (`<git-common-dir>/pre-push/ok-<sha>`, agentens valg); loggene ligger i samme mappe. Ved feil skrives halen av loggen (cargo, pnpm) eller hele køsammendraget (e2e) og stien. Kode 75 betyr at køen er full, ikke en testfeil. Målt 2026-12-11 med varm cargo-target i en worktree: 85–151 s uten lagrede testresultater, 42 s med køens lagrede e2e-resultat. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
 
 **Endring i en delt crate eller i `ui/src/generated/`** (`skolecas-expr`, `skolecas-api` o.l.): «berørte e2e» kan ikke bety alle filene. Da kjøres L1–L3, røyktesten og i tillegg e2e-filene som bruker akkurat det som ble endret. Eksempler: en endret kommandosignatur i registeret utløser `autocomplete`, og en endret konstant i `generated/` utløser filene som tester den. Røyktesten alene er ikke nok, for den dekker ett eksempel per område. Full e2e bare på forespørsel.
 
@@ -248,7 +253,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 
 | Hull | Alvor | Dekkes av |
 |---|---|---|
-| H1 Python mangler et lag uten UI | kritisk | LP |
+| H1 Python uten UI (innført) | kritisk | LP |
 | H2 Eksamensmodus er ikke en fast gate | kritisk | røyktesten |
 | H3 Gamle lagrede filer testes ikke systematisk | kritisk | L1 |
 | H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; filvelger, skalering og ekte PC mangler | kritisk (brukeren) | delvis dekket, se L4 og B5 i gjenstar.md |

@@ -137,6 +137,8 @@ fn second_task() -> Task {
 /// En oppgave der hvert felt har en annen verdi enn standardverdien.
 fn full_task() -> Task {
     Task {
+        attach_python: true,
+        attach_sheet: true,
         name: "Oppgave 1 – æøå".into(),
         space: SurfaceContent {
             objects: vec![ObjectRecord {
@@ -281,10 +283,12 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 2}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 3}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
+    assert_eq!(task["attachPython"], true);
+    assert_eq!(task["attachSheet"], true);
     assert_eq!(task["answers"]["a"], "x = 2 – æøå");
     assert_eq!(task["figures"]["b"], json!({"xmin": -1.0, "xmax": 4.0, "ymin": -2.0, "ymax": 3.0}));
     assert_eq!(task["plane"]["casRows"][0]["included"], false);
@@ -539,7 +543,7 @@ fn refusal(task: Value) -> DocError {
 fn a_header_that_is_too_long_is_refused_on_open_and_on_save() {
     let long = "x".repeat(MAX_HEADER_CHARS + 1);
     let file =
-        json!({"format": {"major": 3, "minor": 2}, "header": {"subject": long}, "tasks": [{}]});
+        json!({"format": {"major": 3, "minor": 3}, "header": {"subject": long}, "tasks": [{}]});
     let error = from_bytes(&file_with(&file)).expect_err("avvist");
     assert!(matches!(&error, DocError::TooLarge(m) if m.is("file.headerTooLong")), "{error:?}");
     let mut bad = Document { tasks: vec![Task::default()], ..Document::default() };

@@ -8,6 +8,7 @@ import { flushEdits, leavingDocument, onNewDocument, onPendingEdits } from "./do
 import type { DeliveryHeader, DeliveryView } from "./generated/dto";
 import { t } from "./i18n";
 import { checkBeforeClosing } from "./python/store";
+import { flushView } from "./prefs";
 import { change, refresh, stopAnimations } from "./state";
 import { inform, warnUser } from "./toast";
 import { call, logError, reasonText } from "./transport";
@@ -17,7 +18,10 @@ export type DeliveryMode = "work" | "pdf";
 export const [deliveryMode, setDeliveryMode] = createSignal<DeliveryMode>("work");
 
 export const deliveryApi = {
-  view: () => call<DeliveryView>("delivery_view"),
+  view: async () => {
+    await flushView();
+    return call<DeliveryView>("delivery_view");
+  },
   setHeader: (header: DeliveryHeader) => call<Record<string, never>>("delivery_set_header", header),
   setLog: (attached: boolean) => call<Record<string, never>>("delivery_set_log", { attached }),
 };
@@ -104,6 +108,7 @@ onNewDocument(() => {
 export const [printing, setPrinting] = createSignal<{
   view: DeliveryView;
   ready: (pages: number) => void;
+  failed: (reason: unknown) => void;
 }>();
 
 let exporting = false;
@@ -118,7 +123,9 @@ export async function exportPdf(): Promise<void> {
     await stopAnimations();
     await flushEdits();
     const view = await deliveryApi.view();
-    const pages = await new Promise<number>((ready) => setPrinting({ view, ready }));
+    const pages = await new Promise<number>((ready, failed) =>
+      setPrinting({ view, ready, failed }),
+    );
     // Bare under utskriften: A4 uten marger (sidene har egne marger), og bare sidene vises.
     const page = document.createElement("style");
     page.textContent = "@page { size: A4; margin: 0 }";

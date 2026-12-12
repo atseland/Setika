@@ -129,16 +129,11 @@ describe("3D", () => {
     await t.type("z = x^2 + y^2");
     const surface = await only("surface");
     const mesh = await meshOf(surface.name);
-    const points = vertices(mesh);
-    assert.ok(points.length > 500, `${points.length} hjørner`);
-    for (const [x, y, z] of points) {
-      assert.ok(z <= 5 + 1e-3);
-      assert.ok(Math.abs(z - (x * x + y * y)) < 0.05, `(${x}, ${y}, ${z})`);
-    }
-    assert.ok(floats(mesh.normals).length === points.length * 3 && mesh.indices && mesh.edges);
-    // Grov oppløsning mens noe dras gir et mindre svar.
-    const coarse = await meshOf(surface.name, "coarse");
-    assert.ok(coarse.positions.length < mesh.positions.length / 2);
+    // Klipping, koordinater og grov oppløsning er dekket i space_rows.rs.
+    // Her sjekkes transporten av nettet og at det faktisk tegnes.
+    const count = floats(mesh.positions).length;
+    assert.ok(count > 0 && count % 3 === 0);
+    assert.ok(floats(mesh.normals).length === count && mesh.indices && mesh.edges);
     await drawn(1);
   });
 
@@ -147,9 +142,6 @@ describe("3D", () => {
     await t.type("k = Kule(M, 2)");
     assert.equal((await t.named("k")).kind, "sphere");
     assert.equal((await t.named("k")).decimalValue.text, "(x - 1)^2 + y^2 + z^2 = 4");
-    for (const [x, y, z] of vertices(await meshOf("k"))) {
-      assert.ok(Math.abs(Math.hypot(x - 1, y, z) - 2) < 1e-5);
-    }
     await drawn(1);
   });
 
@@ -159,9 +151,6 @@ describe("3D", () => {
     await t.type("C = (0, 0, 3)");
     await t.type("p = Plan(A, B, C)");
     assert.equal((await t.named("p")).decimalValue.text, "6x + 3y + 2z = 6");
-    for (const [x, y, z] of vertices(await meshOf("p"))) {
-      assert.ok(Math.abs(6 * x + 3 * y + 2 * z - 6) < 1e-4);
-    }
     await drawn(1);
 
     await t.rpc("new_document");

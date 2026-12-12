@@ -341,6 +341,22 @@ fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, Message> {
 }
 
 fn element(source: &dyn Source, args: &[Expr], depth: u32) -> Result<Expr, Message> {
+    if let [matrix, row, col] = args {
+        let Expr::Matrix(rows) = cas::simplify(matrix).map_err(|e| e.message())? else {
+            return Err(msg!("cas.expectedMatrix"));
+        };
+        let index = |arg: &Expr, length: usize| {
+            let exact = cas::simplify(arg).map_err(|e| e.message())?;
+            let n = skolecas_expr::sequence::int_literal(&exact)
+                .ok_or_else(|| msg!("list.wholeNumber", what = msg!("list.what.index")))?;
+            usize::try_from(n.saturating_sub(1))
+                .ok()
+                .filter(|i| *i < length)
+                .ok_or_else(|| msg!("list.noElement", length = length, number = n))
+        };
+        let cells = &rows[index(row, rows.len())?];
+        return Ok(cells[index(col, cells.len())?].clone());
+    }
     let list = items_at(source, &args[0], depth + 1)?;
     let n = whole(source, &args[1], msg!("list.what.index"))?;
     usize::try_from(n - 1)
@@ -721,6 +737,7 @@ fn all_numbers(state: &State, list: &Expr) -> bool {
 pub(crate) fn static_kind(state: &State, expr: &Expr) -> Option<ObjectKind> {
     let (op, args) = claimed(state, expr)?;
     Some(match op {
+        Op::Element if args.len() == 3 => ObjectKind::Number,
         Op::Element => {
             let at = args
                 .get(1)

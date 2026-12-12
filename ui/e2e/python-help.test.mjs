@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { help, programs } from "./python-examples.mjs";
+import { help, needsBrowser, programs } from "./python-examples.mjs";
 import { after, before, describe, test } from "node:test";
 import { start } from "./python-harness.mjs";
 
@@ -11,6 +11,7 @@ describe("eksemplene kjører", () => {
   for (const entry of help.entries) {
     for (const [i, example] of entry.examples.entries()) {
       for (const { languages, code } of programs(example)) {
+        if (!needsBrowser(example, code)) continue;
         test(`${entry.id} #${i + 1} (${languages})`, async () => {
           await app.setCode(code);
           await app.run();

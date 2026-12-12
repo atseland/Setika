@@ -20,6 +20,19 @@ pub(super) fn rational(f: &Node, x: &str) -> Option<Node> {
         })
         .collect();
     if !remainder.is_zero() {
+        // x·P(x²)/Q(x²) med u = x², du = 2x dx.
+        if denominator.degree() >= 4
+            && denominator.0.iter().skip(1).step_by(2).all(Zero::is_zero)
+            && remainder.0.iter().step_by(2).all(Zero::is_zero)
+        {
+            let n = UPoly::new(remainder.0.iter().skip(1).step_by(2).cloned().collect());
+            let d = UPoly::new(denominator.0.iter().step_by(2).cloned().collect());
+            let parts = integrate_fractions(&n, &d, &node::pow(var.clone(), node::n(2)));
+            if let Some(parts) = parts {
+                terms.push(node::mul(vec![node::ratio(1, 2), node::add(parts)]));
+                return Some(node::add(terms));
+            }
+        }
         terms.extend(integrate_fractions(&remainder, &denominator, &var)?);
     }
     Some(node::add(terms))
@@ -27,7 +40,7 @@ pub(super) fn rational(f: &Node, x: &str) -> Option<Node> {
 
 fn integrate_fractions(numerator: &UPoly, denominator: &UPoly, x: &Node) -> Option<Vec<Node>> {
     let (unit, factors) = denominator.factor();
-    if factors.iter().any(|(f, m)| f.degree() > 2 || (f.degree() == 2 && *m > 1)) {
+    if factors.iter().any(|(f, m)| f.degree() > 2 || (f.degree() == 2 && *m > 2)) {
         return None;
     }
     let monic = denominator.scale(&unit.recip());
@@ -60,11 +73,13 @@ fn integrate_fractions(numerator: &UPoly, denominator: &UPoly, x: &Node) -> Opti
             let (p, q, r) = (f.coeff(2), f.coeff(1), f.coeff(0));
             let inner = f.to_node(x);
             let log = b / (arith::int(2) * &p);
-            if !log.is_zero() {
+            if k == 2 {
+                out.push(node::div(node::num(-&log), inner));
+            } else if !log.is_zero() {
                 let argument = func1("abs", inner);
                 out.push(node::mul(vec![node::num(log.clone()), node::ln(argument)]));
             }
-            let rest = c - &log * &q;
+            let mut rest = c - &log * &q;
             if rest.is_zero() {
                 continue;
             }
@@ -73,6 +88,18 @@ fn integrate_fractions(numerator: &UPoly, denominator: &UPoly, x: &Node) -> Opti
                 node::mul(vec![node::num(arith::int(2) * &p), x.clone()]),
                 node::num(q),
             ]);
+            // 1/f² = ((f′/f)′ + 2p/f)/(4pr − q²).
+            if k == 2 {
+                if disc.is_zero() {
+                    return None;
+                }
+                rest /= &disc;
+                out.push(node::mul(vec![
+                    node::num(rest.clone()),
+                    node::div(derivative.clone(), f.to_node(x)),
+                ]));
+                rest *= arith::int(2) * p;
+            }
             if disc.is_positive() {
                 let root = node::sqrt(node::num(disc));
                 out.push(node::mul(vec![

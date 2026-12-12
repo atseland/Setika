@@ -4,7 +4,7 @@
 //!
 //! Svarene og utsnittene ligger i oppgaven (`Task::answers`, `Task::figures`), utenfor
 //! angreloggen, som Python-programmet. ●/○ står på CAS-raden (`Row::included`) og angres som en
-//! endring av raden. Regneark og Python vises ikke i besvarelsen (åpent punkt i besvarelse.md).
+//! endring av raden. Regneark og Python kan legges ved per oppgave.
 
 use std::collections::BTreeSet;
 
@@ -58,6 +58,7 @@ pub struct AnswerSection {
     pub missing: bool,
     /// Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur.
     pub figure: bool,
+    pub space_figure: bool,
 }
 
 /// Et svar til en bokstav som ikke har noe merke lenger: «Svar uten deloppgave (b)» (P4).
@@ -72,6 +73,8 @@ pub struct OrphanAnswer {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnswerView {
+    pub attach_sheet: bool,
+    pub attach_python: bool,
     pub sections: Vec<AnswerSection>,
     /// Svar uten merke, etter bokstav.
     pub orphans: Vec<OrphanAnswer>,
@@ -146,13 +149,15 @@ impl Session {
                 if lacking {
                     missing.extend(group.letter.clone());
                 }
-                let figure = !self.figure_objects(&rows).is_empty();
+                let figure = !self.figure_objects(&rows, SurfaceKind::Plane).is_empty();
+                let space_figure = !self.figure_objects(&rows, SurfaceKind::Space).is_empty();
                 AnswerSection {
                     letter: group.letter.clone(),
                     rows,
                     answer,
                     missing: lacking,
                     figure,
+                    space_figure,
                 }
             })
             .collect();
@@ -164,17 +169,23 @@ impl Session {
             .filter(|(letter, text)| !letters.contains(letter.as_str()) && !text.is_empty())
             .map(|(letter, text)| OrphanAnswer { letter: letter.clone(), text: text.clone() })
             .collect();
-        AnswerView { sections, orphans, missing }
+        AnswerView {
+            sections,
+            orphans,
+            missing,
+            attach_sheet: self.frame.attach_sheet,
+            attach_python: self.frame.attach_python,
+        }
     }
 
-    /// Objektene figuren til en deloppgave viser: det radene som er med lager i 2D, og det de
+    /// Objektene figuren til en deloppgave viser: det radene som er med lager på flaten, og det de
     /// bygger på fra radene over. Bare det som vises i grafikken og kan tegnes (ikke tall,
-    /// glidere eller skjulte hjelpeobjekter). 3D-radene får ingen figur ennå.
-    fn figure_objects(&self, rows: &[AnswerRow]) -> BTreeSet<ObjectId> {
-        let c = self.construction_of(SurfaceKind::Plane);
+    /// glidere eller skjulte hjelpeobjekter).
+    fn figure_objects(&self, rows: &[AnswerRow], surface: SurfaceKind) -> BTreeSet<ObjectId> {
+        let c = self.construction_of(surface);
         let seeds: Vec<ObjectId> = rows
             .iter()
-            .filter(|r| r.included && r.surface == SurfaceKind::Plane)
+            .filter(|r| r.included && r.surface == surface)
             .flat_map(|r| r.row.object.into_iter().chain(r.row.owns.iter().copied()))
             .map(ObjectId)
             .collect();
@@ -211,7 +222,7 @@ impl Session {
         if !(size(width_px) && size(height_px)) {
             return Err(msg!("export.badSize"));
         }
-        let ids = self.figure_objects(&self.section_rows(letter));
+        let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
         // Et utsnitt som ikke kan tegnes (f.eks. så stort at bredden blir uendelig), gir plass
         // til det tilpassede.
@@ -335,8 +346,8 @@ fn anchors(shape: &Shape, out: &mut Vec<(f64, f64)>) {
 }
 
 /// Utsnittet tilpasset objektene `ids`: rammen rundt punktene, hjørnene og endene deres, med
-/// luft rundt. Har ingen av dem en avgrenset form (bare grafer og linjer), brukes utsnittet i
-/// grafikken, `fallback`, som eleven alt har rettet inn mot dem.
+/// luft rundt. Ta med nullpunkt og ekstremalpunkt på grafer. Uten holdepunkter
+/// brukes utsnittet eleven har i grafikken.
 fn fitted(
     c: &Construction,
     ids: &BTreeSet<ObjectId>,
@@ -344,10 +355,25 @@ fn fitted(
     aspect: f64,
 ) -> ViewportBounds {
     let mut points = Vec::new();
+    let mut extra = Vec::new();
     for id in ids {
+        if c.get(*id).is_some_and(|o| o.kind.may_be_graph()) {
+            let before = points.len();
+            if let Some(features) = c.graph_features(*id, Some((fallback.xmin, fallback.xmax))) {
+                points.extend(features.zeros.into_iter().map(|x| (x, 0.)));
+                points.extend(features.turning.into_iter().map(|t| (t.at.x, t.at.y)));
+            }
+            if points.len() == before {
+                extra.extend(c.graph_anchor(*id, fallback.xmin, fallback.xmax));
+            }
+        }
         for primitive in c.primitives_of(*id) {
             anchors(&primitive.shape, &mut points);
         }
+    }
+    // Uten særpunkter eller geometriske objekter beholdes elevens utsnitt.
+    if !points.is_empty() {
+        points.extend(extra);
     }
     points.retain(|(x, y)| x.is_finite() && y.is_finite());
     let Some(&(x, y)) = points.first() else { return fallback };
@@ -423,6 +449,39 @@ pub(crate) fn handles(command: &str) -> bool {
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
+        "answer_attachments" => {
+            #[derive(Deserialize)]
+            struct Choices {
+                sheet: Option<bool>,
+                python: Option<bool>,
+            }
+            let a: Choices = arguments(args)?;
+            let s = &mut host.session;
+            let sheet = a.sheet.unwrap_or(s.frame.attach_sheet);
+            let python = a.python.unwrap_or(s.frame.attach_python);
+            if (sheet, python) != (s.frame.attach_sheet, s.frame.attach_python) {
+                s.frame.attach_sheet = sheet;
+                s.frame.attach_python = python;
+                s.frame_revision += 1;
+            }
+            reply(())
+        }
+        "answer_scene" => {
+            #[derive(Deserialize)]
+            struct Request {
+                source: u64,
+                letter: Option<String>,
+                view: skolecas_space::ViewBox,
+            }
+            let a: Request = arguments(args)?;
+            let (_, _, s) = host
+                .delivery_sessions()
+                .find(|(id, _, _)| *id == a.source)
+                .ok_or(msg!("task.notFound"))?;
+            let _format = s.format_scope();
+            let ids = s.figure_objects(&s.section_rows(a.letter.as_deref()), SurfaceKind::Space);
+            reply(s.answer_scene(a.view, &ids))
+        }
         "answer_view" => reply(host.session.answer_view()),
         "answer_set" => {
             let a: SetAnswer = arguments(args)?;

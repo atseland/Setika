@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { start } from "./python-harness.mjs";
 
 let app;
-before(async () => (app = await start()));
+before(async () => (app = await start({ editorClock: true })));
 after(() => app?.stop());
 
 const list = () => app.page.locator(".cm-tooltip-autocomplete");
@@ -26,7 +26,7 @@ async function type(text) {
 
 /** Ingen liste etter pausen (200 ms) og litt til. */
 async function noList() {
-  await app.page.waitForTimeout(600);
+  await app.page.clock.runFor(600);
   assert.equal(
     await list().count(),
     0,

@@ -65,6 +65,23 @@ fn rounding(units_per_px: f64) -> impl Fn(f64) -> f64 {
 impl Session {
     /// Alt 3D-visningen skal tegne i boksen `view`.
     pub fn scene3(&self, view: ViewBox, quality: SceneQuality) -> Scene3 {
+        self.build_scene(view, quality, None)
+    }
+
+    pub(crate) fn answer_scene(
+        &self,
+        view: ViewBox,
+        ids: &std::collections::BTreeSet<ObjectId>,
+    ) -> SceneDto {
+        encode(self.build_scene(view, SceneQuality::Fine, Some(ids)))
+    }
+
+    fn build_scene(
+        &self,
+        view: ViewBox,
+        quality: SceneQuality,
+        ids: Option<&std::collections::BTreeSet<ObjectId>>,
+    ) -> Scene3 {
         let mut scene = Scene3::new(view);
         if view.validate().is_err() {
             return scene;
@@ -82,9 +99,27 @@ impl Session {
                 }
             }
         }
-        let mut items = self.surface.construction.space_items(&view, &quality, curve_px);
-        self.dress_space_items(&mut items);
+        let c = if ids.is_some() {
+            self.construction_of(crate::SurfaceKind::Space)
+        } else {
+            &self.surface.construction
+        };
+        let mut items = c.space_items(&view, &quality, curve_px);
+        if let Some(ids) = ids {
+            items.retain(|item| match item {
+                Item3::Point { object, .. }
+                | Item3::Mesh { object, .. }
+                | Item3::Polyline { object, .. }
+                | Item3::Label { object, .. } => {
+                    object.is_some_and(|id| ids.contains(&ObjectId(id)))
+                }
+            });
+        }
+        Self::dress_space_items(c, &mut items);
         scene.items.extend(items);
+        if ids.is_some() {
+            return scene;
+        }
         // Punktene et påbegynt verktøy kommer til å lage.
         let pending = self.surface.active.space().into_iter().flat_map(SpaceToolSession::pending);
         for [x, y] in pending {
@@ -95,19 +130,18 @@ impl Session {
     }
 
     /// Etikettene etter valget i egenskapene, og ingen kobling til objekter som ikke kan velges.
-    fn dress_space_items(&self, items: &mut [Item3]) {
+    fn dress_space_items(c: &skolecas_geo::Construction, items: &mut [Item3]) {
         for item in items {
             let (object, text) = match item {
                 Item3::Point { object, label, .. } => (object, label.as_mut()),
                 Item3::Label { object, text, .. } => (object, Some(text)),
                 Item3::Mesh { object, .. } | Item3::Polyline { object, .. } => (object, None),
             };
-            let Some(found) = object.and_then(|id| self.surface.construction.get(ObjectId(id)))
-            else {
+            let Some(found) = object.and_then(|id| c.get(ObjectId(id))) else {
                 continue;
             };
             if let Some(text) = text {
-                *text = labels::text(&self.surface.construction, found);
+                *text = labels::text(c, found);
             }
             if found.style.look.unselectable {
                 *object = None;

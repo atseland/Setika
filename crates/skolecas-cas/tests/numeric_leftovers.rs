@@ -437,3 +437,53 @@ fn close_roots_are_not_printed_as_the_pole() {
         ("NLøs(1/(x-1)-10^13=0,0<=x<=3; x)", "{x = 1.0000000000001}"),
     ]);
 }
+
+#[test]
+fn quadratic_log_boundary_isolated_on_the_defined_side() {
+    exact(&[("NLøs(ln(x^2-1)+27+x=0,0<=x<=3; x)", "{x = 1.0000000000003457}")]);
+    no_answer(&["NLøs(ln(x^2-1)+27+x=0,0<=x<=1; x)"]);
+}
+
+#[test]
+fn cubic_factors_without_rational_roots() {
+    exact(&[("Faktoriser(x^6+2*x^3-x^2+1)", "(x^3 - x + 1)*(x^3 + x + 1)")]);
+}
+
+#[test]
+fn primitives_match_the_integrand() {
+    struct At(f64);
+    impl skolecas_expr::Env for At {
+        fn var(&self, name: &str) -> Option<f64> {
+            (name == "x").then_some(self.0)
+        }
+    }
+    for input in [
+        "sqrt(x^2+1)",
+        "sqrt(1-x^2)",
+        "sin(ln(x))",
+        "cos(ln(2*x+3))",
+        "x*abs(x)",
+        "sin(x)^4",
+        "cos(2*x+1)^4",
+        "sin(x)^2*cos(x)^2",
+        "1/(x^2+1)^2",
+        "(3*x+1)/(2*x^2+x+1)^2",
+        "x/(x^4+1)",
+        "(x^3+x)/(x^4+2*x^2+3)",
+    ] {
+        let f = parse(input).unwrap();
+        let primitive = shown(&format!("Integral({input})"));
+        let g = parse(&primitive).unwrap_or_else(|_| panic!("{input}: {primitive}"));
+        for x in [-0.7, 0.2, 0.85] {
+            if x < 0. && input == "sin(ln(x))" {
+                continue;
+            }
+            let value = |t| eval_f64(&g, &At(t)).unwrap();
+            let slope = (value(x + 1e-5) - value(x - 1e-5)) / 2e-5;
+            assert!(
+                (slope - eval_f64(&f, &At(x)).unwrap()).abs() < 1e-7,
+                "{input}: {primitive} at {x}"
+            );
+        }
+    }
+}

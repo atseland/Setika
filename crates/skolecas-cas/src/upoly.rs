@@ -309,6 +309,53 @@ impl UPoly {
         None
     }
 
+    /// Kronecker for tredjegrad. Ledende koeffisient og verdiene i
+    /// 0, 1 og −1 bestemmer kandidaten entydig.
+    fn cubic_factor(&self) -> Option<UPoly> {
+        let p = self.primitive().1;
+        let signed = |x| {
+            let values = arith::divisors(p.eval(&arith::int(x)).numer())?;
+            Some(values.into_iter().flat_map(|v| [-&v, v]).collect::<Vec<_>>())
+        };
+        let leads = arith::divisors(p.lead().numer())?;
+        let zeros = signed(0)?;
+        let plus = signed(1)?;
+        let minus = signed(-1)?;
+        if [leads.len(), zeros.len(), plus.len(), minus.len()]
+            .into_iter()
+            .fold(1usize, usize::saturating_mul)
+            > MAX_KRONECKER_TRIES
+        {
+            return None;
+        }
+        for u in &plus {
+            for v in &minus {
+                if (u - v).is_odd() {
+                    continue;
+                }
+                for d in &zeros {
+                    for a in &leads {
+                        if crate::budget::charge(p.0.len() as u64 * 8) {
+                            return None;
+                        }
+                        let b = (u + v) / 2 - d;
+                        let c = (u - v) / 2 - a;
+                        let q = UPoly::new(
+                            [d.clone(), c, b, a.clone()]
+                                .into_iter()
+                                .map(BigRational::from_integer)
+                                .collect(),
+                        );
+                        if p.exact_div(&q).is_some() {
+                            return Some(q.primitive().1);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
     fn split_square_free(&self) -> Vec<UPoly> {
         let mut rest = self.primitive().1;
         let mut out = Vec::new();
@@ -323,7 +370,12 @@ impl UPoly {
             }
         }
         while rest.degree() >= 4 {
-            let Some(f) = rest.quadratic_factor() else { break };
+            let Some(f) = rest
+                .quadratic_factor()
+                .or_else(|| if rest.degree() >= 6 { rest.cubic_factor() } else { None })
+            else {
+                break;
+            };
             let Some(q) = rest.exact_div(&f) else { break };
             rest = q;
             out.push(f);
