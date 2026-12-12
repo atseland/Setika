@@ -104,6 +104,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("B3", true), "=A3*10");
     await shows("B3", "30");
 
+    await goTo("B1:D3");
+    await key("Control+r");
+    await expect("D1:D3", "1000\n2000\n3000");
+    assert.equal(await copy("D3", true), "=C3*10");
+
     // Formellinjen viser råteksten, F2 redigerer, og Escape forkaster.
     await cell("B2").click();
     await t.until(async () => (await formula().inputValue()) === "=A2*10", "formellinjen");

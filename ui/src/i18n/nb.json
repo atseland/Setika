@@ -717,7 +717,7 @@
   "a11y.ignored": "Det kan ikke brukes her.",
   "a11y.pending": "Venter på mer.",
   "a11y.selected": "Valgt så langt:",
-  "a11y.canvas": "Koordinatsystem. Piltaster flytter utsnittet, pluss og minus zoomer, Home går hjem, N velger neste punkt, Skift og piltast flytter valgt punkt, Enter åpner objektlisten eller gir verktøyet det valgte punktet.",
+  "a11y.canvas": "Koordinatsystem. Piltaster flytter utsnittet, pluss og minus zoomer, Home går hjem, N velger neste punkt, gliderfelt eller tekst, Skift og piltast flytter valget, Enter åpner objektlisten eller gir verktøyet det valgte punktet.",
   "a11y.canvas3d": "3D-koordinatsystem. Piltaster roterer, pluss og minus zoomer, Home gir standard visning, N velger neste punkt, Skift og piltast flytter valgt punkt, Page Up og Page Down flytter det i høyden, Enter åpner objektlisten eller gir verktøyet det valgte punktet.",
   "a11y.completion": "Forslag og parameterhjelp",
   "a11y.patterns": "Skill objekter med mønster og form",

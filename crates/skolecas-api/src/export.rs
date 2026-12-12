@@ -46,6 +46,21 @@ struct Written {
 struct Png {
     /// Bildet som base64.
     data: String,
+    // 3D-bildet kommer direkte fra lerretet, uten en 2D-forespørsel.
+    request: Option<ImageRequest>,
+}
+
+/// Ukomprimert UTF-8 i en iTXt-blokk rett etter PNG-overskriften (IHDR).
+pub(crate) fn describe_png(mut png: Vec<u8>, description: &str) -> Vec<u8> {
+    if png.get(8..16) != Some(b"\0\0\0\rIHDR") || png.len() < 45 {
+        return png;
+    }
+    let mut chunk = b"iTXtDescription\0\0\0\0\0".to_vec();
+    chunk.extend(description.bytes().filter(|b| *b != 0));
+    let length = ((chunk.len() - 4) as u32).to_be_bytes();
+    chunk.extend(crc32fast::hash(&chunk).to_be_bytes());
+    png.splice(33..33, length.into_iter().chain(chunk));
+    png
 }
 
 impl Session {
@@ -61,7 +76,12 @@ impl Session {
         if list.items.is_empty() && !crate::grid::drawable(vp) {
             return Err(msg!("anim.badViewport"));
         }
-        Ok(svg::render(&list, vp, scale, request.transparent))
+        let mut image = svg::render(&list, vp, scale, request.transparent);
+        let text = self.a11y_view(&request.view, vp, self.language).summary;
+        if let Some(end) = image.find('>') {
+            image.insert_str(end + 1, &format!("<desc>{}</desc>", svg::escape(&text)));
+        }
+        Ok(image)
     }
 
     /// CAS-radene på den valgte flaten som Markdown-tabeller, med deloppgavemerkene som
@@ -124,11 +144,28 @@ fn save(
                 host.session.export_svg(&arguments::<ImageRequest>(args)?)?.into_bytes()
             }
             "export_png" => {
-                let bytes = image_bytes(&arguments::<Png>(args)?.data)?;
+                let input = arguments::<Png>(args)?;
+                let bytes = image_bytes(&input.data)?;
                 if !bytes.starts_with(PNG_MAGIC) {
                     return Err(msg!("export.notPng"));
                 }
-                bytes
+                let session = &host.session;
+                let view = match input.request {
+                    Some(r) => session.a11y_view(&r.view, &r.viewport, session.language),
+                    None => session.a11y_view(
+                        "graphics3d",
+                        &Viewport {
+                            xmin: 0.,
+                            xmax: 0.,
+                            ymin: 0.,
+                            ymax: 0.,
+                            width_px: 0.,
+                            height_px: 0.,
+                        },
+                        session.language,
+                    ),
+                };
+                describe_png(bytes, &view.summary)
             }
             "export_markdown" => host.session.export_markdown()?.into_bytes(),
             "export_csv" => host.session.export_csv()?.into_bytes(),

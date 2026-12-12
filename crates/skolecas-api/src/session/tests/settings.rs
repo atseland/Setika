@@ -271,6 +271,7 @@ fn inequalities_texts_and_sliders_are_drawn_and_exported() {
         transparent: false,
     };
     let svg = s.export_svg(&request).unwrap();
+    assert!(svg.contains("<desc>Grafikkfeltet"));
     assert!(svg.starts_with("<svg xmlns=") && svg.trim_end().ends_with("</svg>"));
     assert!(svg.contains(r#"width="1000" height="1000" viewBox="0 0 500 500""#), "{svg}");
     assert!(svg.contains(&format!(r#"data-object="{f}""#)));

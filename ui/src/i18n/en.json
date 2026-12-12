@@ -717,7 +717,7 @@
   "a11y.ignored": "That cannot be used here.",
   "a11y.pending": "Waiting for more.",
   "a11y.selected": "Selected so far:",
-  "a11y.canvas": "Coordinate system. Arrow keys pan, plus and minus zoom, Home resets, N selects the next point, Shift and arrow moves it, Enter opens the object list or gives the tool the selected point.",
+  "a11y.canvas": "Coordinate system. Arrow keys pan, plus and minus zoom, Home resets, N selects the next point, slider or text, Shift and arrow moves it, Enter opens the object list or gives the tool the selected point.",
   "a11y.canvas3d": "3D coordinate system. Arrow keys rotate, plus and minus zoom, Home resets, N selects the next point, Shift and arrow moves it, Page Up and Page Down change its height, Enter opens the object list or gives the tool the selected point.",
   "a11y.completion": "Suggestions and parameter help",
   "a11y.patterns": "Tell objects apart by pattern and shape",

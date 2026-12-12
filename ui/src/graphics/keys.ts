@@ -1,5 +1,5 @@
 // Tastene på 2D-lerretet: panorering, flytting av det valgte punktet, valg og egenskaper.
-import type { Vec2 } from "../api";
+import type { DrawList, Vec2 } from "../api";
 import { nudgePoint, sharedKey, type KeyedView } from "../canvasKeys";
 import { tool } from "../layout";
 import type { Camera } from "../render";
@@ -19,6 +19,7 @@ const ARROWS: Partial<Record<string, Vec2>> = {
 };
 
 export function graphicsKeys(options: {
+  list: () => DrawList;
   camera: () => Camera;
   points: () => PointItem[];
   pan: (dx: number, dy: number) => void;
@@ -29,10 +30,21 @@ export function graphicsKeys(options: {
   useTool: KeyedView["useTool"];
   enterList: KeyedView["enterList"];
 }) {
+  const widgets = () =>
+    options
+      .list()
+      .items.flatMap((i) =>
+        (i.type === "slider" && !i.fixed) || (i.type === "textBox" && i.draggable)
+          ? [i.object]
+          : [],
+      );
   const shared: KeyedView = {
     ...options,
     zoomStep: ZOOM_STEP,
-    points: () => options.points().map((p) => p.object),
+    points: () => [
+      ...options.points().map((p) => p.object),
+      ...(tool() === "move" ? widgets() : []),
+    ],
   };
 
   return function keys(event: KeyboardEvent) {
@@ -47,8 +59,9 @@ export function graphicsKeys(options: {
     const arrow = ARROWS[event.key];
     if (arrow && event.shiftKey) {
       const point = options.points().find((p) => p.object === options.selected() && p.draggable);
-      if (point && point.object != null)
-        nudgePoint(point.object, [arrow[0], -arrow[1], 0], 1 / options.camera().scale);
+      const id = options.selected();
+      if (id !== null && (point || widgets().includes(id)))
+        nudgePoint(id, [arrow[0], -arrow[1], 0], 1 / options.camera().scale);
     } else if (arrow) {
       options.pan(-arrow[0] * PAN_STEP, -arrow[1] * PAN_STEP);
     } else if (event.key === "Escape" && tool() === "move") {

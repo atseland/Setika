@@ -40,7 +40,6 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E20a | Svært smale topper, røtter uten fortegnsskifte og andre grenser enn lineære og rasjonale andregradsgrenser. | [Numeriske begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | [kode] `numeric_leftovers.rs` dekker nå også `ln(x^2-1)+27+x=0` like over 1. |
 | E20b | Faktorer av grad fire og høyere uten rasjonale røtter og store kandidatmengder. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | [kode] Eksempelet med to tredjegradsfaktorer er rettet og testet i `numeric_leftovers.rs`. |
 | E23 | Windows-bygget får Python-pakkene ukompilert (tregere import): `pyodide py-compile` (pyodide-build 0.39.4) krasjer på Windows med `WinError 32` når den sletter et hjul den selv har åpent. Før `a369e07` ble settet halvt kompilert, og contourpy ble nektet lastet («Failed to fetch», feil sjekksum). Nå kompileres en kopi, og feiler det, brukes originalen. Mulig retting: lag Pyodide-settet på Linux/macOS og bruk det i Windows-bygget (det er det samme wasm). | Selvtestkjøring 48348386865 | [kode] Feilen i pyodide-build er sett i loggen, ikke meldt oppstrøms. |
-| E22 | Eksporterte animasjoner, SVG og PNG har ingen tekstlig beskrivelse; egne verktøyfeil finnes bare på bokmål; plassering av gliderfelt og tekstobjekter i grafikken bare med peker; fylling mot høyre i regnearket krever peker. | [universell-utforming.md:97](universell-utforming.md) | [docs] Kjente mangler. |
 
 
 ## Senere (S)
@@ -76,7 +75,6 @@ Ting som er bygget, men aldri prøvd der de brukes.
 | P4 | Ting fra gjennomgangen som ingen har prøvd for hånd: «Lag glidere» som setter rader over, «Gå til rad n», slettemeldingen med angre, 3D med CAS-panelet, størrelsen på mønstermerket ved øyet. | en-flate-backlog.md («Ikke sett i appen») | [docs] Sett bare i skjermbilder fra `gjennomgang.test.mjs`. |
 | P5 | Windows-appen (se B5) og macOS i den ekte appen utover `pnpm -C ui e2e:app`-røyktesten. | TESTING.md H4 | [kode] Røyktesten finnes (`ui/e2e-app/smoke.test.mjs`). På Windows er selvtesten, en kort prøve for hånd og `ui/e2e-app` kjørt i VM-en (B5). `vindusbytte.test.mjs` sier ikke noe om B1 i WebView2: testene sender focus/blur selv, og WebDriver-pluginen slår på fokusemulering i WebView2, så et ekte vindusbytte gir ingen focus/blur under en økt (pluginens README). |
 | P8 | Escape lukker dialoger på Windows? I `ui/e2e-app/smoke.test.mjs` («Om SkoleCAS») lukkes ikke dialogen av Escape fra WebDriver i WebView2. Diagnosen: fokus er på lukkeknappen i dialogen, `keydown Escape` kommer fram til dokumentet, men `cancel` kommer aldri. I WKWebView og Chromium lukker den samme testen dialogen. Det er ikke avklart om et ekte tastetrykk lukker den. Prøv for hånd i VM-en (RDP): åpne «Om SkoleCAS», trykk Escape. Virker det ikke, trenger `Dialog.tsx` egen Escape-håndtering. | Windows-kjøring 2026-12-11 | [kode] Testen er rød på Windows. Etter lint-bølgen (`4cda5428`, run 48783776939) er P8 fortsatt den eneste røde av 24 (også ved omkjøring). Det var ingen nye feil. |
-| P7 | Ikke undersøkt: om siste CAS-rad kan scrolles opp på tavla, og om en hjelpeboks dekker svaret. | laererinnspill-backlog.md («Allerede løst») | [docs] |
 
 | P12 | Hvilke filtyper eksamenssystemet (EPS) tar imot for besvarelsen. Udirs liste for gruppeopplasting har pdf, docx og ggb. | [besvarelse.md:220](besvarelse.md) | [docs] Ikke sjekket. |
 
@@ -86,6 +84,8 @@ Bygget og sjekket. Fjernes neste gang lista ryddes. (Punktene fra ryddingen 2026
 
 | Punkt | Bevis |
 |---|---|
+| E22 | Tastatur for gliderfelt, tekst og fyll mot høyre i `a11y.test.mjs` og `sheet.test.mjs`. Bildebeskrivelser i `export.rs` og `animate/job.rs`. Samme 40 feilkoder for egne verktøy og animasjon på alle tre språk. |
+| P7 | `cas-rows.test.mjs` sjekker at siste svar er synlig, kan rulles opp og går klar av parameterhjelpen etter rulling. |
 | E20c | Brukerens valg O1 og O2. Matrise ganger punkt eller vektor følger endringer i 2D og 3D. `Element(A; rad,kolonne)` teller fra 1. Testet i `cas_matrix_series.rs` og `cas.test.mjs`. O3 (hele figurer) er et valgfritt fremtidig tillegg. |
 | B16 | [Gjennomgang](review/2026-12-08/tester/README.md). Styrket tester og erstattet faste pauser. Flyttet 60 Python-eksempler og matematiske kontroller i grafikk og 3D til lavere testlag. Agentens begrunnelse for å beholde tester av brukerhandlinger står i gjennomgangen. |
 | B12 | `pnpm -C ui python:core` kjører 66 tester uten UI. Lagt til i `.githooks/pre-push` etter brukerens valg. |

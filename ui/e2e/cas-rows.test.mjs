@@ -21,6 +21,39 @@ describe("CAS-radene eier objektene sine", () => {
   const functions = async () =>
     (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
+  it("siste svar er synlig og kan rulles opp på tavla", async () => {
+    for (let i = 1; i <= 12; i++) await t.casType(i + "+1");
+    const log = t.page.locator(".cas-rows").first();
+    await t.idle();
+    const result = await log.evaluate((el) => {
+      const answer = el.lastElementChild.querySelector("output");
+      const box = answer.getBoundingClientRect();
+      const visible = answer.contains(
+        document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+      );
+      el.scrollTop = el.scrollHeight;
+      return {
+        visible,
+        bottom: answer.getBoundingClientRect().bottom - el.getBoundingClientRect().top,
+        height: el.clientHeight,
+      };
+    });
+    assert.ok(result.visible, JSON.stringify(result));
+    assert.ok(result.bottom <= result.height * 0.55, JSON.stringify(result));
+    await t.field().pressSequentially("Løs(x^2 = 4, ");
+    const hint = t.page.locator("#completion-hint");
+    await hint.waitFor();
+    const answer = await t.casLine(12).locator("output").first().boundingBox();
+    const help = await hint.boundingBox();
+    assert.ok(
+      answer.y + answer.height <= help.y ||
+        help.y + help.height <= answer.y ||
+        answer.x + answer.width <= help.x ||
+        help.x + help.width <= answer.x,
+      JSON.stringify({ answer, help }),
+    );
+  });
+
   it("viser glideren under raden som definerer den, og glideren styrer objektet", async () => {
     const row = await t.casType("a := 2");
     // Uten objekt i grafikken er det ingen glider.

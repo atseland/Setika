@@ -50,6 +50,26 @@ async function openList() {
 }
 
 function keyboardTests() {
+  it("flytter gliderfelt og tekst med N og Skift+piltast", async () => {
+    await seed(["k = 2", 'Tekst("Hei", (1, 2))']);
+    const { id } = await t.named("k");
+    await t.rpc("update_object", { ids: [id], patch: { sliderShown: true, sliderAt: [-2, 1] } });
+    await t.reload();
+    await t.canvas().focus();
+    const widgets = async () =>
+      (await t.drawList()).filter((i) => i.type === "slider" || i.type === "textBox");
+    const before = await widgets();
+    assert.equal(before.length, 2);
+    for (const item of before) {
+      await press("n");
+      await press("Shift+ArrowRight");
+      await t.until(
+        async () => (await widgets()).find((i) => i.object === item.object).pos[0] > item.pos[0],
+        item.type,
+      );
+    }
+  });
+
   it("har en hopplenke til inntastingen som første stopp", async () => {
     // En side som nettopp er åpnet: harnessen har klikket på CAS, og Tab ville fortsatt derfra.
     await t.reload();

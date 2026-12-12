@@ -9,6 +9,14 @@
   list-style: none;
 }
 
+/* Gi plass til å rulle siste svar opp på tavla. */
+.cas-rows:not(.cas-rows-tom)::after {
+  content: "";
+  display: block;
+  height: 50%;
+  pointer-events: none;
+}
+
 .cas-row .nr {
   width: 36px;
   height: 36px;

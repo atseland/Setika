@@ -471,6 +471,9 @@ export function createCasController(): CasCtx {
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.
     if (here && result.status === "ok") {
+      if (fromComposer) {
+        queueMicrotask(() => list?.children[row - 1]?.scrollIntoView({ block: "nearest" }));
+      }
       const { output, error, fromFigure } = result.row;
       // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
       const explained = fromFigure ? `. ${errorText(fromFigure)}` : "";

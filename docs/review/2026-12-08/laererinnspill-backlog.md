@@ -73,4 +73,4 @@ Trig-likninger med intervall, definisjonsmengde (`f(x) := 1/x, x > 0`), feilmeld
 klikk på CAS-resultat setter inn referanse, sletteknapp per CAS-rad, regneark med x/y-overskrifter tegner
 ikke y=x, visning av navn og verdi på punkter, Python i appen.
 
-Ikke undersøkt: om siste CAS-rad kan scrolles opp på tavla, og om en hjelpeboks dekker svaret.
+P7 sjekket 2026-12-12. Siste svar kan rulles opp til midten. Parameterhjelpen til Løs i neste rad dekker da ikke svaret (cas-rows.test.mjs).

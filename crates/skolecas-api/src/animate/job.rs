@@ -31,6 +31,7 @@ enum Output {
 
 /// En eksport underveis.
 pub(super) struct Animation {
+    description: String,
     request: AnimationRequest,
     construction: Construction,
     motion: Motion,
@@ -129,6 +130,10 @@ impl Animation {
             }
             Output::Frames(archive) => {
                 let png = image.encode_png().map_err(|e| msg!("raw", text = e.to_string()))?;
+                let png = crate::export::describe_png(
+                    png,
+                    &format!("{} ({number}/{})", self.description, self.request.frames),
+                );
                 archive.add(&format!("bilde_{number:04}.png"), &png, false).map_err(Reason::reason)
             }
             Output::Finished(_) | Output::Broken => Err(msg!("anim.notRunning")),
@@ -228,12 +233,27 @@ impl Session {
             .construction()
             .motion(ObjectId(request.object), &corners(&viewport))
             .ok_or(msg!("anim.notAnimatable"))?;
+        let name = self
+            .construction()
+            .get(ObjectId(request.object))
+            .map(|o| o.name.as_str())
+            .unwrap_or_default();
+        let description = format!(
+            "{} {name}: {} → {}. {}",
+            self.language.pick("Animasjon", "Animasjon", "Animation"),
+            request.from,
+            request.to,
+            self.a11y_view(&request.view, &viewport, self.language).summary
+        );
         let output = match request.format {
             AnimationFormat::Gif => {
                 let (w, h) = (request.width as u16, request.height as u16);
                 let mut encoder =
                     gif::Encoder::new(Vec::new(), w, h, &[]).map_err(Reason::reason)?;
                 encoder.set_repeat(gif::Repeat::Infinite).map_err(Reason::reason)?;
+                encoder
+                    .write_raw_extension(gif::AnyExtension(0xfe), &[description.as_bytes()])
+                    .map_err(Reason::reason)?;
                 Output::Gif(Box::new(encoder))
             }
             AnimationFormat::Frames => Output::Frames(Box::default()),
@@ -241,6 +261,7 @@ impl Session {
         let mut construction = self.construction().clone();
         construction.clear_history();
         Ok(Animation {
+            description,
             request,
             construction,
             motion,

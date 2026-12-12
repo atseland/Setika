@@ -164,6 +164,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   });
 
   const keys = graphicsKeys({
+    list,
     camera,
     points: () => pointsOf(list()),
     pan,

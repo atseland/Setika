@@ -59,7 +59,7 @@ export const prefsApi = {
     call<boolean>("move_slider", { id, x, y, gesture }),
   renderSvg: (request: ImageRequest) => call<string>("render_svg", { ...request }),
   saveSvg: (request: ImageRequest) => call<Done>("export_svg", { ...request }),
-  savePng: (data: string) => call<Done>("export_png", { data }),
+  savePng: (data: string, request?: ImageRequest) => call<Done>("export_png", { data, request }),
   saveMarkdown: () => call<Done>("export_markdown"),
   saveCsv: () => call<Done>("export_csv"),
   examStart: (blockPaste: boolean) =>

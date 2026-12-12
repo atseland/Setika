@@ -110,6 +110,16 @@ impl Session {
     pub fn nudge_point(&mut self, id: u64, [dx, dy, dz]: [f64; 3], units_per_px: f64) -> bool {
         let c = self.construction();
         let Some(object) = c.get(ObjectId(id)) else { return false };
+        if let Some(pos) = object.slider.and_then(|s| s.position) {
+            let moved = self.move_slider(id, pos.x + dx, pos.y + dy, 0);
+            self.end_gesture();
+            return moved;
+        }
+        if matches!(object.value, GeoValue::Text(_)) {
+            let moved = self.drag_object(id, dx, dy, 0);
+            self.end_gesture();
+            return moved;
+        }
         if c.is_free_point3(ObjectId(id)) {
             let GeoValue::Space(SpaceValue::Point(p)) = &object.value else { return false };
             let to = [p.x + dx, p.y + dy, p.z + dz];
