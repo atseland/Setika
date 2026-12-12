@@ -94,8 +94,7 @@ impl Session {
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
         let result = self.with_rows(|s| {
-            let new_row = row > document::rows(&s.surface.construction).len();
-            let custom = if new_row { s.eval_custom(text) } else { s.reject_custom(text) };
+            let custom = s.eval_custom_at(text, Some(row));
             match custom {
                 Some(InputResult::Ok { object }) => {
                     made = Some(ObjectId(object.id));

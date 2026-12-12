@@ -374,3 +374,12 @@ fn generated_constants_are_up_to_date() {
     );
     check("contract.ts", &text);
 }
+
+#[test]
+fn app_versions_match_workspace() {
+    for path in ["src-tauri/tauri.conf.json", "ui/package.json"] {
+        let file = std::fs::read_to_string(root().join(path)).expect(path);
+        let config: serde_json::Value = serde_json::from_str(&file).expect(path);
+        assert_eq!(config["version"], env!("CARGO_PKG_VERSION"), "{path}");
+    }
+}

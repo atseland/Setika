@@ -197,6 +197,47 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     );
   });
 
+  it("viser kontaktfeil i statistikkdialogen og kan hente tall igjen", async () => {
+    await open();
+    await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
+    await goTo("A1:B4");
+    const intercept = async (route) => {
+      const { command } = route.request().postDataJSON();
+      if (["stats_regression", "stats_one"].includes(command))
+        return route.fulfill({ json: { error: { code: "offline", message: "Frakoblet" } } });
+      return route.continue();
+    };
+    await t.page.route("**/rpc", intercept);
+    const dialog = t.page.getByRole("dialog");
+    try {
+      await menu("A1", "Statistikk og regresjon");
+      await dialog.getByRole("alert").filter({ hasText: "Frakoblet" }).waitFor();
+      await dialog.getByRole("button", { name: "Én variabel" }).click();
+      await t.idle();
+      assert.match(await dialog.getByRole("alert").innerText(), /Frakoblet/);
+    } finally {
+      await t.page.unroute("**/rpc", intercept);
+    }
+    await dialog.getByRole("button", { name: "Regresjon", exact: true }).click();
+    await dialog.getByText("R² = 1", { exact: true }).waitFor();
+    assert.equal(await dialog.getByRole("alert").count(), 0);
+  });
+
+  it("åpner utvalget i den felles regresjonstabellen", async () => {
+    await open();
+    await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
+    await goTo("A1:B4");
+    await menu("A1", "Statistikk og regresjon");
+    await t.page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Regresjon …", exact: true })
+      .click();
+    await t.page.locator(".regression-panel").waitFor();
+    assert.ok(
+      (await t.casRows()).some((r) => r.input === "data := {(0, 1), (1, 3), (2, 5), (3, 7)}"),
+    );
+  });
+
   it("finner R² = 1 for eksakte data og kopierer modellen til grafikken", async () => {
     await open();
     await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");

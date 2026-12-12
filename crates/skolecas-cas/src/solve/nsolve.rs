@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) fn numeric_solution(var: &str, v: f64) -> Result<Solution> {
     Ok(Solution::Values {
-        values: vec![(var.to_owned(), numeric::decimal_expr(v, DIGITS)?)],
+        values: vec![(var.to_owned(), numeric::decimal_expr(v, 17)?)],
         exact: false,
         conditions: Vec::new(),
     })
@@ -69,6 +69,28 @@ pub(crate) fn numeric_roots(
             add_factor_roots(&mut found, &difference, &f, &conditions, var, (a, b))?;
             add_edge_roots(&mut found, &f, &conditions, var, (a, b));
             found.retain(|x| !in_hole(&conditions, var, *x));
+            for v in edge::recover(&difference, var, &conditions, (a, b)) {
+                if !found.iter().any(|x| (*x - v).abs() <= 4. * f64::EPSILON * v.abs()) {
+                    found.push(v);
+                }
+            }
+            found.sort_by(f64::total_cmp);
+            // En rot tett ved en pol kan være fjernet av hulltesten. Sett den
+            // bare tilbake når en eksakt løsning bekrefter at den ligger i mengden.
+            if found.is_empty()
+                && !conditions.is_empty()
+                && let Ok(roots) = equation(expr, var, Domain::Real)
+                && !roots.all
+            {
+                found.extend(
+                    roots
+                        .list
+                        .iter()
+                        .filter(|r| r.exact && r.param.is_none())
+                        .filter_map(|r| numeric::value(&r.value))
+                        .filter(|v| *v >= a && *v <= b && f(*v).is_finite()),
+                );
+            }
             if found.is_empty() && !proves_no_roots(expr, var, (a, b)) {
                 return Err(nothing_found(a, b));
             }
@@ -79,6 +101,12 @@ pub(crate) fn numeric_roots(
             let (mut found, endless) = global_roots(&f, &conditions, var);
             add_edge_roots(&mut found, &f, &conditions, var, (f64::NEG_INFINITY, f64::INFINITY));
             found.retain(|x| !in_hole(&conditions, var, *x));
+            for v in edge::recover(&convert::difference(expr)?, var, &conditions, SEARCHED) {
+                if !found.iter().any(|x| (*x - v).abs() <= 4. * f64::EPSILON * v.abs()) {
+                    found.push(v);
+                }
+            }
+            found.sort_by(f64::total_cmp);
             if endless {
                 return unsupported(msg!("cas.verySolutions"));
             }
@@ -125,7 +153,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
                 .zip(p)
                 .map(|(v, x)| {
                     let x = if x.abs() < 1e-11 { 0.0 } else { x };
-                    Ok((v.clone(), numeric::decimal_expr(x, DIGITS)?))
+                    Ok((v.clone(), numeric::decimal_expr(x, 17)?))
                 })
                 .collect::<Result<Vec<_>>>()?;
             Ok(Solution::Values { values, exact: false, conditions: Vec::new() })

@@ -146,6 +146,19 @@ pub fn eval_f64(expr: &Expr, env: &dyn Env) -> Result<f64, EvalError> {
             if a.is_nan() || b.is_nan() {
                 return Ok(f64::NAN);
             }
+            if (a - b).abs() <= 8.0 * f64::EPSILON * a.abs().max(b.abs()).max(1.0)
+                && !matches!(op, RelOp::Ne)
+                && let Some(x) = literal(lhs, 6)
+                && let Some(y) = literal(rhs, 6)
+            {
+                return Ok(bool_f(match op {
+                    RelOp::Lt => x < y,
+                    RelOp::Le => x <= y,
+                    RelOp::Gt => x > y,
+                    RelOp::Ge => x >= y,
+                    RelOp::Ne => unreachable!(),
+                }));
+            }
             bool_f(match op {
                 RelOp::Lt => a < b,
                 RelOp::Le => a <= b,
@@ -179,6 +192,28 @@ fn integer_quotient(lhs: &Expr, rhs: &Expr) -> Option<f64> {
 
 fn bool_f(b: bool) -> f64 {
     if b { 1.0 } else { 0.0 }
+}
+
+/// Rett opp avrunding ved et skille i If, ceil eller floor for korte
+/// talluttrykk. Et reelt avvik på ett flyttallssteg skal fortsatt telle.
+fn literal(e: &Expr, depth: u8) -> Option<num_rational::BigRational> {
+    use num_traits::Zero;
+    let next = depth.checked_sub(1)?;
+    match e {
+        Expr::Number(n) => n.to_rational(),
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some(-literal(expr, next)?),
+        Expr::Binary { op, lhs, rhs } => {
+            let (a, b) = (literal(lhs, next)?, literal(rhs, next)?);
+            match op {
+                BinaryOp::Add => Some(a + b),
+                BinaryOp::Sub => Some(a - b),
+                BinaryOp::Mul => Some(a * b),
+                BinaryOp::Div if !b.is_zero() => Some(a / b),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 /// Likhet med slingringsmonn for avrunding (`0.1 + 0.2 == 0.3`).
@@ -326,6 +361,17 @@ fn call(name: &str, args: &[Expr], env: &dyn Env) -> Result<f64, EvalError> {
         many = args.iter().map(|a| eval_f64(a, env)).collect::<Result<_, _>>()?;
         &many
     };
+    if matches!(name, "ceil" | "floor")
+        && let [x] = v
+        && (*x - x.round()).abs() <= 8.0 * f64::EPSILON * x.abs().max(1.0)
+        && let Some(n) = literal(&args[0], 6)
+    {
+        use num_traits::ToPrimitive;
+        let rounded = if name == "ceil" { n.ceil() } else { n.floor() };
+        if let Some(result) = rounded.to_f64() {
+            return Ok(result);
+        }
+    }
     if !env.degrees() {
         return in_radians(name, v, env);
     }

@@ -80,15 +80,17 @@ impl Inner {
     }
 
     /// Deluttrykkene som søkes numerisk, de mest sannsynlige først.
-    fn searched(&self) -> Vec<&Node> {
+    fn searched(&self) -> Result<Vec<&Node>> {
         let mut out: Vec<&Node> = Vec::new();
         for g in self.exponents.iter().chain(&self.sums).chain(&self.others) {
             if !out.contains(&g) {
                 out.push(g);
             }
         }
-        out.truncate(MAX_SEARCHED);
-        out
+        if out.len() > MAX_SEARCHED {
+            return unsupported(msg!("cas.narrowPeak"));
+        }
+        Ok(out)
     }
 }
 
@@ -109,19 +111,27 @@ fn candidate(list: &mut Vec<Node>, g: &Node, x: &str) {
 }
 
 /// Nullpunktene til `g` i `range`.
-pub(super) fn zeros_between(g: &Node, x: &str, (low, high): (f64, f64)) -> Vec<f64> {
-    Fun::new(g, x).map_or_else(|_| Vec::new(), |fun| numeric::roots_in(&|t| fun.at(t), low, high))
+fn zeros_between(g: &Node, x: &str, (low, high): (f64, f64)) -> Result<Vec<f64>> {
+    let fun = Fun::new(g, x)?;
+    let at = |t| fun.at(t);
+    let roots = numeric::roots_in(&at, low, high);
+    if roots.len() > MAX_HINTS {
+        numeric::all_roots_in(&at, low, high)
+            .map_err(|_| CasError::Unsupported(msg!("cas.narrowPeak")))
+    } else {
+        Ok(roots)
+    }
 }
 
 /// Steder en smal topp kan gjemme seg når integranden som helhet ikke har kjente topper: der en
 /// polynomdel er null eller snur (`e^(−10^6 (x − c)^2) + 1/x`), og der et annet indre uttrykk
 /// er null eller snur (`e^(−10^8 (e^x − 2)^2)`, `e^(−10^8 ln(x/c)^2)`).
-pub(super) fn peak_hints(f: &Node, x: &str, range: (f64, f64)) -> Vec<f64> {
+pub(super) fn peak_hints(f: &Node, x: &str, range: (f64, f64)) -> Result<Vec<f64>> {
     let mut inner = Inner::default();
     inner.walk(f, x, false);
     let inside = |h: &f64| (range.0..=range.1).contains(h);
     let mut polynomial_hints = Vec::new();
-    for p in inner.polynomials.iter().take(MAX_HINTS) {
+    for p in &inner.polynomials {
         for q in [p.clone(), p.derivative()] {
             if let Some(c) = q.0.iter().map(ToPrimitive::to_f64).collect::<Option<Vec<_>>>() {
                 polynomial_hints.extend(numeric::polynomial_roots(&c));
@@ -129,23 +139,117 @@ pub(super) fn peak_hints(f: &Node, x: &str, range: (f64, f64)) -> Vec<f64> {
         }
     }
     let mut found: Vec<Vec<f64>> = Vec::new();
-    for g in inner.searched() {
-        found.push(zeros_between(g, x, range));
+    for g in inner.searched()? {
+        found.push(zeros_between(g, x, range)?);
         if let Ok(slope) = differentiate(g, x).and_then(|d| simplify(&d))
             && slope.depends_on(x)
         {
-            found.push(zeros_between(&slope, x, range));
+            found.push(zeros_between(&slope, x, range)?);
         }
     }
-    // Et svingende uttrykk har hundrevis av nullpunkter, og de skal ikke fortrenge de få fra et
-    // rolig.
-    found.sort_by_key(Vec::len);
-    let mut out: Vec<f64> = Vec::new();
-    for h in polynomial_hints.into_iter().chain(found.into_iter().flatten()).filter(inside) {
-        if out.len() < MAX_HINTS && !out.contains(&h) {
-            out.push(h);
-        }
-    }
+    let mut out: Vec<_> =
+        polynomial_hints.into_iter().chain(found.into_iter().flatten()).filter(inside).collect();
     out.sort_by(f64::total_cmp);
-    out
+    out.dedup();
+    Ok(out)
+}
+
+/// En felles periode er sikker når alle forekomster av x ligger i sinus
+/// eller cosinus med samme absolutte, rasjonale frekvens.
+fn period(f: &Node, x: &str) -> Option<f64> {
+    fn visit(n: &Node, x: &str, rate: &mut Option<BigRational>) -> Option<()> {
+        if !n.depends_on(x) {
+            return Some(());
+        }
+        if let Node::Func(name, args) = n
+            && matches!(name.as_str(), "sin" | "cos")
+        {
+            let p = polynomial(args.first()?, x)?;
+            let speed = p.coeff(1).abs();
+            if p.degree() != 1 || rate.as_ref().is_some_and(|r| *r != speed) {
+                return None;
+            }
+            *rate = Some(speed);
+        } else {
+            if matches!(n, Node::Sym(_)) {
+                return None;
+            }
+            for child in n.children() {
+                visit(child, x, rate)?;
+            }
+        }
+        Some(())
+    }
+    let mut rate = None;
+    visit(f, x, &mut rate)?;
+    let width = std::f64::consts::TAU / rate?.to_f64()?;
+    (width.is_finite() && width > 0.0).then_some(width)
+}
+
+pub(super) fn integrate_numeric(f: &Node, x: &str, a: f64, b: f64) -> Result<f64> {
+    let fun = Fun::new(f, x)?;
+    let known = features(f, x);
+    let split = piecewise(f);
+    let integrate = |low: f64, high: f64| -> Result<f64> {
+        let hints = match &known {
+            Some(v) if v.len() <= quadrature::MAX_FEATURES => {
+                return numeric::quadrature(
+                    &|t| fun.at(t),
+                    low,
+                    high,
+                    quadrature::Known { features: Some(v), hints: &[] },
+                    split,
+                );
+            }
+            Some(v) => v.iter().copied().filter(|v| (low..=high).contains(v)).collect(),
+            None => peak_hints(f, x, (low, high))?,
+        };
+        // Nytt panel før neste gruppe. Ingen kjente topper kan falle bort.
+        if hints.len() > MAX_HINTS * 32 {
+            return unsupported(msg!("cas.narrowPeak"));
+        }
+        let mut left = low;
+        let mut sum = 0.0;
+        let mut mass = 0.0;
+        let mut rest = hints.as_slice();
+        loop {
+            let (group, next) = rest.split_at(rest.len().min(MAX_HINTS));
+            let right = next.first().map_or(high, |v| group[MAX_HINTS - 1].midpoint(*v));
+            if right <= left || crate::budget::exhausted() {
+                return unsupported(msg!("cas.integralImprecise"));
+            }
+            let part = numeric::quadrature(
+                &|t| fun.at(t),
+                left,
+                right,
+                quadrature::Known { features: None, hints: group },
+                split,
+            )?;
+            sum += part;
+            mass += part.abs();
+            if next.is_empty() {
+                if !sum.is_finite() || sum.abs() < 1e-9 * mass {
+                    return unsupported(msg!("cas.integralImprecise"));
+                }
+                return Ok(sum);
+            }
+            rest = next;
+            left = right;
+        }
+    };
+    let (lo, hi) = (a.min(b), a.max(b));
+    let sign = if a > b { -1.0 } else { 1.0 };
+    if let Some(width) = period(f, x)
+        && hi - lo >= 2.0 * width
+    {
+        let count = ((hi - lo) / width).floor();
+        if count > 1e12 || lo + width <= lo {
+            return unsupported(msg!("cas.integralImprecise"));
+        }
+        // Ta med siste hele periode i reststykket for å unngå et mikroskopisk panel.
+        let full = count - 1.0;
+        let end = (-full).mul_add(width, hi);
+        return Ok(sign * integrate(lo, lo + width)?.mul_add(full, integrate(lo, end)?));
+    }
+    Ok(sign * integrate(lo, hi)?)
 }

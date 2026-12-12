@@ -167,7 +167,7 @@ fn continuous(f: &Fun, at: f64, y: f64) -> bool {
             let gap = |h: f64| (f.at(at + side * h * size) - y).abs();
             let near = gap(1e-9);
             // `|h|^p` krymper med `10^(-4p)` over disse avstandene; et sprang krymper ikke.
-            near < 1e-2 || gap(1e-13) < 0.95 * near
+            near < 1e-2 || gap(1e-13) < 0.98 * near
         })
 }
 
@@ -191,18 +191,15 @@ fn absolute_arguments(f: &Node, out: &mut Vec<Node>) {
     }
 }
 
-/// Avrunding gir en sverm av falske nullpunkter rundt en knekk; det eksakte punktet gjelder. Et
+/// Avrunding gir en sverm av falske nullpunkter rundt en knekk. Behold selve knekken. Et
 /// tilnærmet nullpunkt tett ved beholdes bare når `d` skifter fortegn tydelig rundt det, utenfor
 /// omegnen søket ser bort fra.
 fn drop_noise(roots: &mut Vec<Root>, corners: &[Kink], d: &Node, var: &str) -> Result<()> {
-    let exact: Vec<f64> = corners
-        .iter()
-        .filter(|k| k.root.exact)
-        .filter_map(|k| numeric::value(&k.root.value))
-        .collect();
+    let positions: Vec<f64> =
+        corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
     let mut kept = Vec::with_capacity(roots.len());
     for r in roots.drain(..) {
-        let near = |a: f64| exact.iter().find(|b| (a - **b).abs() <= 1e-4 * b.abs().max(1.0));
+        let near = |a: f64| positions.iter().find(|b| (a - **b).abs() <= 1e-4 * b.abs().max(1.0));
         let noise = match numeric::value(&r.value) {
             Some(a) if !r.exact => match near(a) {
                 Some(b) => {
@@ -396,6 +393,7 @@ fn scan(
             continue;
         }
         let (left, right) = sides(&d, var, at, &values)?;
+
         let here = |k: &&Kink| numeric::value(&k.root.value).is_some_and(|v| near(at, v));
         found.push(Critical {
             root: r.clone(),
@@ -528,6 +526,9 @@ pub(crate) fn roots(
     }
     // Forenklingen kan ha fjernet betingelser (`0·ln x`), så de hentes fra inndata.
     list.retain(|r| domain.iter().all(|c| c.holds(var, r)));
+    if range.is_some() || list.is_empty() {
+        solve::edge::supplement(&mut list, f, var, domain, range.unwrap_or(solve::SEARCHED));
+    }
     Ok(list)
 }
 

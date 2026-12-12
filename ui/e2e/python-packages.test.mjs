@@ -51,6 +51,19 @@ test("Kjør før pakken er lastet viser «Laster scipy …» og gir så riktig r
   assert.doesNotMatch(await status().innerText(), /Laster/);
 });
 
+test("Stopp av elevkode under bakgrunnslasting lar scipy fullføre", async () => {
+  await slowScipy();
+  await app.setCode('print("start")\nwhile True:\n    pass');
+  await app.run();
+  await app.output().getByText("start", { exact: false }).first().waitFor();
+  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+  await app.setCode("import scipy, numpy, packaging.version\nprint('klar')");
+  await app.run();
+  await app.finished();
+  assert.match(await app.output().innerText(), /^klar/m);
+});
+
 test("Stopp mens kjøringen venter på en pakke", async () => {
   await slowScipy();
   await app.setCode('import scipy\nprint("skal ikke vises")');

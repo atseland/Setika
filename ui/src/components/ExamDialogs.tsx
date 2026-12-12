@@ -26,7 +26,7 @@ export function ExamStartDialog(props: { onClose: () => void }) {
           <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
-          <button type="button" class="primary" onClick={start}>
+          <button type="button" class="tekstknapp primar" onClick={start}>
             {t("exam.start")}
           </button>
         </div>
@@ -52,7 +52,7 @@ export function ExamEndDialog(props: { onClose: () => void }) {
           <button type="button" onClick={() => props.onClose()}>
             {t("exam.continue")}
           </button>
-          <button type="button" class="primary" onClick={() => void end()}>
+          <button type="button" class="tekstknapp primar" onClick={() => void end()}>
             {t("exam.end")}
           </button>
         </div>
@@ -114,7 +114,7 @@ function Summary(props: { found: ExamSummary }) {
           <button type="button" onClick={() => void save()}>
             {t("exam.saveLog")}
           </button>
-          <button type="button" class="primary" onClick={dismissSummary}>
+          <button type="button" class="tekstknapp primar" onClick={dismissSummary}>
             {t("common.close")}
           </button>
         </div>

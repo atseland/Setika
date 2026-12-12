@@ -5,7 +5,7 @@ Navn er utelatt fordi repoet er offentlig. Status er sjekket i koden 2026-12-08 
 Størrelse: S = et par filer, M = flere filer og kanskje kontraktendring, L = ny logikk, XL = eget prosjekt.
 
 **Status 2026-12-09 (sjekket i koden):** noe er startet eller overtatt av én flate; se «Status 2026-12-09» under hver tabell.
-F3 og F4 pågår (egne agenter). F2 og F12 er åpne. F1, F7 og F19 er trolig overtatt av én flate og Q10–Q13, men ikke sett i appen.
+F3 og F4 pågår (egne agenter). F2 og F12 ble rettet 2026-12-12 (E1 og E3). F1, F7 og F19 er trolig overtatt av én flate og Q10–Q13, men ikke sett i appen.
 Åpne punkter fra denne filen står også i [gjenstar.md](../../gjenstar.md).
 Merkingen «Brukerens valg» betyr at brukeren har bestemt det 2026-12-08. Resten er forslag.
 
@@ -13,11 +13,11 @@ Merkingen «Brukerens valg» betyr at brukeren har bestemt det 2026-12-08. Reste
 
 | Kode | Punkt | Str. | Notat |
 |---|---|---|---|
-| F2 | Euler e vises annerledes enn variabelen e | S | `latex.rs`: `Constant::E` og `exp` til `\mathrm{e}`, oppdater latex-forventninger i testene. Sjekk at eksport viser det riktig. Lovet i tråden. |
-| F12 | Klikkbart «mente du 2.5» ved desimalkomma | S | Bare UI: knapp i `InputError.tsx`; feilen `decimalComma` bærer allerede rettet tekst og span. |
+| F2 (rettet) | Euler e vises annerledes enn variabelen e | S | `latex.rs`: `Constant::E` og `exp` til `\mathrm{e}`, oppdater latex-forventninger i testene. Sjekk at eksport viser det riktig. Lovet i tråden. |
+| F12 (rettet) | Klikkbart «mente du 2.5» ved desimalkomma | S | Bare UI: knapp i `InputError.tsx`; feilen `decimalComma` bærer allerede rettet tekst og span. |
 | F3 | Vindusbytte (alt-tab) skal ikke sende inn halvferdig inntasting | S | **Brukerens valg:** det viktige er at inntastet tekst lagres som tilstand i appen, så teksten står der når man kommer tilbake. Blur-commit finnes i `AlgebraRow.tsx`, `SheetGrid.tsx` og `SheetPanel.tsx` (formellinja), og `onChange` i noen felt. Test først i ekte app hvordan WKWebView rapporterer fokus. |
 | F4 | Aksenavn rett i grafikken | M | **Brukerens valg:** aksene har standardnavn x og y i bokser; klikk på boksen gjør at man kan endre teksten. I dag bare i innstillinger (`xLabel`/`yLabel`). Eksamensmodus låser aksenavn. |
-| F24 | Løs som ikke finner eksakt svar | M–L | **Brukerens valg:** automatisk numerisk reserve, med tydelig merke om at eksakt løsning ikke ble funnet. Bruk `mark_approximated` og `note` på raden. Avklar om et numerisk svar kan brukes videre i senere rader. Brukeren mener at fullstendigheten (NLøs fant ikke alle løsninger før) er håndtert i dagens numeriske løsning; ikke verifisert. |
+| F24 | Løs som ikke finner eksakt svar | M–L | Brukerens valg. Automatisk numerisk reserve med tydelig merke. Eksakt løsning brukes videre også når eleven viser desimaltall. Ellers følger tilnærmingen med videre. |
 | F23a | Verifisere Windows-bygg | S | Kjør `python-selftest.yml` på Windows, og test manuelt på en ekte PC (UI, filvelger, skalering). |
 
 **Status 2026-12-09 for tabellen over:**
@@ -25,7 +25,7 @@ Merkingen «Brukerens valg» betyr at brukeren har bestemt det 2026-12-08. Reste
 - **F12:** åpen. `ui/src/components/InputError.tsx` har bare «Lag glidere»-knappen; ingen knapp for `decimalComma` [kode].
 - **F3:** pågår (egen agent i kode).
 - **F4:** pågår (egen agent i kode).
-- **F24:** ikke bygget [docs]. Numerisk søk finnes for nullpunkter (`crates/skolecas-cas/src/lib.rs:555`), men ikke som reserve i Løs; ikke sjekket videre.
+- **F24** [kode] Testet i `cas_consistency.rs` og `calculator.rs`. Numerisk søk kan overse løsninger, og raden opplyser om det.
 - **F23a:** ikke gjort. `gh run list --workflow python-selftest.yml` gir ingen kjøringer [kode].
 
 ## Krever avklaring først

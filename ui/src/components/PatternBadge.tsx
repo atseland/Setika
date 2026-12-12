@@ -22,6 +22,7 @@ export default function PatternBadge(props: { mark: PatternMark; color?: string 
           <path
             d="M2 12H22"
             stroke-dasharray={dash()}
+            vector-effect="non-scaling-stroke"
             stroke-width="3"
             fill="none"
             stroke="currentColor"

@@ -19,6 +19,19 @@ describe("3D", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
+  it("lar eleven redigere og angre et 3D-aksenavn", async () => {
+    const z = t.page.locator("input.space-axis[aria-label=z]");
+    await z.fill("Høyde");
+    await z.press("Enter");
+    await t.until(
+      async () => (await t.rpc("view_state", {})).settings.spaceAxes[2] === "Høyde",
+      "lagret navn",
+    );
+    await canvas().focus();
+    await t.page.keyboard.press("Control+z");
+    await t.until(async () => (await z.inputValue()) === "z", "angret navn");
+  });
+
   /** Velg et verktøy (3D: via «Verktøy»-vinduet i kortet). */
   const pick = async (name) => {
     await t.tool(name);

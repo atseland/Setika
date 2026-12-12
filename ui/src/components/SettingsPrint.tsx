@@ -72,7 +72,11 @@ export default function SettingsPrint(props: { onClose: () => void }) {
       }}
     >
       <div class="print-actions">
-        <button type="button" class="primary" onClick={() => void printPage().catch(fail)}>
+        <button
+          type="button"
+          class="tekstknapp primar"
+          onClick={() => void printPage().catch(fail)}
+        >
           {t("print.print")}
         </button>
         <button type="button" onClick={() => props.onClose()}>

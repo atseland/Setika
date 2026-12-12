@@ -1,6 +1,6 @@
 // De felles køene (ui/src/queue.ts). Trenger verken motor eller nettleser.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 import { coalescing, newest, serial } from "../src/queue.ts";
 
 /** Et løfte testen selv løser. */

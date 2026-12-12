@@ -97,7 +97,10 @@ fn commands_split_per_piece_and_merge() {
     assert_eq!(row(&mut host, 3, "g(x) := f(x) + 1")["status"], "ok");
     // Raden under definisjonen (rad 9 ville skrevet over den, og raden `g(0)` har ikke noe objekt).
     assert_eq!(row(&mut host, 4, "g(0)")["output"]["text"], "2");
-    assert_eq!(text(&mut host, "Integral(f)"), "FEIL \"fn.piecewiseIndefinite\"");
+    assert_eq!(
+        text(&mut host, "Integral(f)"),
+        "g(x) := x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
+    );
     assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"fn.piecewiseUnsupported\"");
 }
 
@@ -164,4 +167,15 @@ fn continuity_is_solved_by_hand_with_parameters() {
         ),
         "(c = -10/27, k = 1/3) ∨ (c = 2, k = -1)"
     );
+}
+
+#[test]
+fn symbolic_breakpoint_and_parameter_can_be_bound_before_use() {
+    let mut h = Host::new(None);
+    for (i, text) in ["a := 2", "k := 3", "f(x) := a x, x < k; x^2, x >= k"].iter().enumerate() {
+        let r = row(&mut h, i + 1, text);
+        assert_eq!(r["status"], "ok", "{r}");
+    }
+    assert_eq!(row(&mut h, 4, "f(2)")["output"]["text"], "4");
+    assert_eq!(row(&mut h, 5, "f(3)")["output"]["text"], "9");
 }

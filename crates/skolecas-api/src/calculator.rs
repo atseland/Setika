@@ -58,6 +58,7 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
         reuse,
         result: lines,
         decimal_result,
+        decimal_suggestion: None,
         note,
         translations,
     }
@@ -156,6 +157,7 @@ impl Session {
         let used = expr.free_symbols();
         // Det første brukte svaret som har et vilkår.
         let mut limited = None;
+        let mut previous = Vec::new();
         for name in used.iter().filter(|n| names_answer(n)) {
             let answer = match name.strip_prefix(ANSWER) {
                 Some("") => answers.last(),
@@ -182,6 +184,7 @@ impl Session {
                 limited.get_or_insert_with(|| name.clone());
             }
             // Svaret står slik det ble lest, så det regnes om som annen inntasting.
+            previous.push((name.clone(), value.clone()));
             definitions.insert(name.clone(), Definition::plain(None, radians(value)));
         }
         // Alene gjentas svaret; regnet videre med kan et vilkår stoppe utregningen.
@@ -195,15 +198,23 @@ impl Session {
         let asked = radians(expr.clone());
         let cas = self.cas();
         // Fordelinger kjenner den symbolske motoren ikke.
+        let mut used = Vec::new();
         let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
             Some(value) => value,
-            None => match cas.evaluate(CasMode::Exact, &asked, &definitions) {
-                Ok(result) => result,
-                Err(message) => {
-                    return failure(refusal(message), text);
+            None => {
+                let (answer, names) = cas.evaluate_tracked(CasMode::Exact, &asked, &definitions);
+                used = names;
+                match answer {
+                    Ok(result) => result,
+                    Err(message) => {
+                        return failure(refusal(message), text);
+                    }
                 }
-            },
+            }
         };
+        let fallback = skolecas_cas::was_approximated()
+            .then(|| crate::solve_note::approximation(crate::solve_note::operation(&asked)))
+            .flatten();
         let question = cas_engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
         if limited.is_some() && unrendered(&read, &skolecas_cas::display_text(&read)) {
@@ -229,6 +240,48 @@ impl Session {
         let note = crate::solve_note::empty_solution(&asked, &exact, |complex| {
             cas.evaluate(CasMode::Exact, &complex, &definitions).ok()
         });
-        answered(self.language, &input, &read, &decimal, note)
+        let approximate = fallback.is_some();
+        let mut result = answered(self.language, &input, &read, &decimal, fallback.or(note));
+        if let CalcResult::Ok { answer } = &mut result {
+            if skolecas_cas::has_decimal(&expr)
+                || used.iter().any(|n| {
+                    definitions.get(n).is_some_and(|d| {
+                        d.pieces.iter().any(|p| skolecas_cas::has_decimal(&p.value))
+                    })
+                })
+            {
+                answer.result.clone_from(&answer.decimal_result);
+                for other in &mut answer.translations {
+                    other.result.clone_from(&other.decimal_result);
+                }
+            }
+            if approximate {
+                for line in answer.result.iter_mut().chain(&mut answer.decimal_result) {
+                    line.sign = crate::ResultSign::Approx;
+                }
+                for other in &mut answer.translations {
+                    for line in other.result.iter_mut().chain(&mut other.decimal_result) {
+                        line.sign = crate::ResultSign::Approx;
+                    }
+                }
+            }
+            answer.decimal_suggestion =
+                skolecas_expr::summary_decimal_suggestion(text).and_then(|fixed| {
+                    if previous.is_empty() {
+                        return Some(fixed);
+                    }
+                    // Forslaget kan godtas lenge etter at ans og radnumrene har endret seg.
+                    fn freeze(e: &Expr, previous: &[(String, Expr)]) -> Expr {
+                        if let Expr::Symbol(s) = e
+                            && let Some((_, v)) = previous.iter().find(|(n, _)| n == s)
+                        {
+                            return v.clone();
+                        }
+                        e.map_children(|child| freeze(child, previous))
+                    }
+                    Some(to_text(&freeze(&parse_with(&fixed, &ctx).ok()?, &previous)))
+                });
+        }
+        result
     }
 }

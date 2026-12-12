@@ -69,6 +69,13 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await options().first().waitFor();
   }
 
+  it("foreslår Bytt med semikolon før byttene", async () => {
+    await suggest(input(), "Byt");
+    assert.match(await options().first().textContent(), /Bytt\( <Uttrykk>; <Variabel = verdi> \)/);
+    await input().press("Enter");
+    await shape(input(), "Bytt(□;□)");
+  });
+
   it("foreslår Løs, setter inn signaturen, og Tab går til neste plassholder", async () => {
     await suggest(input(), "Lø");
     const first = options().first();
@@ -258,7 +265,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.equal(names.filter((n) => n === "Løs").length, 1);
     // Valget av en kategori viser den alfabetisk, med konstantene til slutt.
     await help().getByRole("combobox", { name: "Kategori" }).selectOption("algebra");
-    await t.until(async () => (await sections())[0][1][0] === "Delbrøk", "algebra");
+    await t.until(async () => (await sections())[0][1][0] === "Bytt", "algebra");
     const algebra = await sections();
     assert.deepEqual(
       algebra.map(([h]) => h),

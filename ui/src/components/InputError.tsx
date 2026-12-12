@@ -14,7 +14,15 @@ export default function InputError(props: {
   error: SourcedFailure;
   id?: string;
   onCreateSliders?: () => void;
+  onCorrect?: (source: string) => void;
 }) {
+  const correction = () => {
+    const { code, params, source, start, end } = props.error;
+    const number = params?.name;
+    if (!props.onCorrect || code !== "decimalComma" || typeof number !== "string") return;
+    if (source.slice(start, end) !== number.replace(".", ",")) return;
+    return { number, source: source.slice(0, start) + number + source.slice(end) };
+  };
   const names = () => (props.onCreateSliders ? undefinedNames(props.error) : []);
   return (
     <div class="error melding-boks feilkort" role="alert" id={props.id}>
@@ -29,6 +37,18 @@ export default function InputError(props: {
           <mark>{props.error.source.slice(props.error.start, props.error.end) || " "}</mark>
           {props.error.source.slice(props.error.end)}
         </code>
+        <Show when={correction()}>
+          {(fix) => (
+            <button
+              type="button"
+              class="tekstknapp kant chip"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => props.onCorrect?.(fix().source)}
+            >
+              {t("input.correctDecimal", { number: fix().number })}
+            </button>
+          )}
+        </Show>
         <Show when={names().length > 0}>
           <p class="feil-handlinger">
             <button

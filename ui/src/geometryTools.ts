@@ -99,7 +99,7 @@ export function toolsOf(on: AppId = app()): string[] {
   return on === "cas" ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 
-/** Verktøy som er en handling i et panel (som «Sett inn» i CAS), ikke en modus i grafikken. */
+/** Verktøy som er en handling i et panel (som «Bytt» i CAS), ikke en modus i grafikken. */
 const toolActions = new Map<string, () => void>();
 
 /**

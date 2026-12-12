@@ -795,3 +795,23 @@ fn a_waiting_tool_says_what_it_asks_for() {
         assert_eq!(s.tool_value("3").status, ToolStatus::Created, "{tool}");
     }
 }
+
+#[test]
+fn document_choices_follow_edits_in_history() {
+    let mut s = Session::new();
+    let initial = s.settings();
+    let mut changed = initial.clone();
+    changed.space_axes[2] = "Høyde".into();
+    ok(&mut s, "A = (1,2)");
+    s.set_settings(changed.clone());
+    ok(&mut s, "B = (2,3)");
+    assert!(s.undo());
+    assert_eq!(s.settings(), changed);
+    assert!(s.undo());
+    assert_eq!(s.settings(), initial);
+    assert_eq!(s.construction().len(), 1);
+    assert!(s.redo());
+    assert_eq!(s.settings(), changed);
+    assert!(s.redo());
+    assert_eq!(s.construction().len(), 2);
+}

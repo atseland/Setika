@@ -337,3 +337,18 @@ fn a_function_of_two_variables_is_shown_as_a_surface_on_enter() {
     };
     assert!(!row.shown, "ingen flate i 2D");
 }
+
+#[test]
+fn curve_plane_intersection_in_the_cas_log() {
+    let mut s = space_session();
+    for row in
+        ["h := Kurve(t,t,t^2-1,t,-2,2)", "p := Plan((0,0,0),(1,0,0),(0,1,0))", "Skjæring(p,h)"]
+    {
+        let result = eval(&mut s, row);
+        assert!(matches!(&result,CasResult::Ok{row} if row.error.is_none()), "{result:?}");
+    }
+    assert_eq!(
+        s.construction().objects().filter(|o| o.kind == skolecas_geo::ObjectKind::Point3).count(),
+        2
+    );
+}

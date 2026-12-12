@@ -63,7 +63,7 @@ fn the_circle_tool_gives_one_row_and_names_its_new_points_under_it() {
     let row = &s.cas_rows()[0];
     assert!(row.shown && row.error.is_none(), "{row:?}");
     assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("x^2 + y^2 = 16"));
-    assert_eq!(new_points(row).as_deref(), Some("Nye punkter: A = (0, 0), B = (4, 0)"));
+    assert_eq!(new_points(row).as_deref(), Some("Punkter: A = (0, 0), B = (4, 0)"));
     assert_eq!(names(&s), ["A", "B", "c"]);
     assert!(row.figure, "{row:?}");
 }
@@ -80,7 +80,7 @@ fn the_polygon_tool_gives_one_row_that_owns_the_sides() {
     assert_eq!(names(&s).len(), 7, "{:?}", names(&s));
     assert_eq!(
         new_points(&rows[0]).as_deref(),
-        Some("Nye punkter: A = (0, 0), B = (4, 0), C = (1, 3)")
+        Some("Punkter: A = (0, 0), B = (4, 0), C = (1, 3)")
     );
     assert!(s.cas_delete(1));
     assert!(names(&s).is_empty(), "{:?}", names(&s));
@@ -113,7 +113,7 @@ fn a_point_is_named_under_the_first_row_that_uses_it() {
     cas(&mut s, "circle", &[(4.0, 0.0), (8.0, 0.0)]);
     let rows = s.cas_rows();
     assert_eq!(rows[1].input, "d := Sirkel(B, C)");
-    assert_eq!(new_points(&rows[1]).as_deref(), Some("Nye punkter: C = (8, 0)"));
+    assert_eq!(new_points(&rows[1]).as_deref(), Some("Punkter: C = (8, 0)"));
 }
 
 fn point_at(s: &Session, name: &str) -> Option<(f64, f64)> {
@@ -187,7 +187,7 @@ fn deleting_a_row_keeps_points_other_rows_use() {
     assert_eq!(names(&s), ["B", "C", "d"]);
     // B står nå under raden som bruker det.
     let row = &s.cas_rows()[0];
-    assert_eq!(new_points(row).as_deref(), Some("Nye punkter: B = (4, 0), C = (8, 0)"));
+    assert_eq!(new_points(row).as_deref(), Some("Punkter: B = (4, 0), C = (8, 0)"));
 }
 
 #[test]
@@ -304,10 +304,7 @@ fn dragging_a_free_point_updates_the_text() {
     let mut t = Session::new();
     circle(&mut t);
     assert!(t.move_point(id(&t, "B"), 3.0, 0.0, 0.02, Some(1)));
-    assert_eq!(
-        new_points(&t.cas_rows()[0]).as_deref(),
-        Some("Nye punkter: A = (0, 0), B = (3, 0)")
-    );
+    assert_eq!(new_points(&t.cas_rows()[0]).as_deref(), Some("Punkter: A = (0, 0), B = (3, 0)"));
 }
 
 #[test]
@@ -353,17 +350,14 @@ fn tool_rows_survive_saving_and_opening() {
 
 #[test]
 fn deleting_a_typed_row_takes_unlisted_points_from_another_tab_and_one_undo_restores_all() {
-    // Punkter laget i Geometri står under raden som «Nye punkter» og går med raden.
+    // Punkter laget i Geometri står under raden som «Punkter» og går med raden.
     let mut s = Session::new();
     for (x, y) in [(0.0, 0.0), (4.0, 0.0)] {
         assert_eq!(click(&mut s, "geometry", "point", x, y), ToolStatus::Created);
     }
     assert!(matches!(s.cas_eval(1, "c = Sirkel(A, B)", CasMode::Exact), CasResult::Ok { .. }));
     assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
-    assert_eq!(
-        new_points(&s.cas_rows()[0]).as_deref(),
-        Some("Nye punkter: A = (0, 0), B = (4, 0)")
-    );
+    assert_eq!(new_points(&s.cas_rows()[0]).as_deref(), Some("Punkter: A = (0, 0), B = (4, 0)"));
     assert!(s.cas_delete(1));
     assert!(names(&s).is_empty() && inputs(&s).is_empty(), "{:?}", names(&s));
     assert!(s.undo());
@@ -497,7 +491,7 @@ fn a_point_on_an_object_has_a_readable_parameter() {
 
 #[test]
 fn rows_using_new_points_say_they_come_from_the_figure() {
-    // B1: punktene et verktøy lager, har ingen egen rad («Nye punkter»), så en rad som bruker dem,
+    // B1: punktene et verktøy lager, har ingen egen rad («Punkter»), så en rad som bruker dem,
     // merkes «Fra figuren».
     let mut s = Session::new();
     circle(&mut s);
@@ -508,4 +502,33 @@ fn rows_using_new_points_say_they_come_from_the_figure() {
         (row.output.as_ref().map(|o| o.text.as_str()), mark),
         (Some("4"), Some("Fra figuren: A, B"))
     );
+}
+
+#[test]
+fn fixed_length_segment_has_a_short_editable_row() {
+    let mut s = Session::new();
+    type_rows(&mut s, &["A = (1, 2)", "s := LinjestykkeMedLengde(A, 3)"]);
+    assert_eq!(s.construction().len(), 2);
+    assert!(s.cas_rows()[1].error.is_none());
+    assert!(
+        s.construction()
+            .objects()
+            .any(|o| o.name == "s" && o.kind == skolecas_geo::ObjectKind::Segment)
+    );
+}
+
+#[test]
+fn unknown_uppercase_call_and_symbolic_function_are_distinct() {
+    let mut s = Session::new();
+    type_rows(&mut s, &["Q(3)", "f(x)"]);
+    assert_eq!(s.cas_rows()[0].error.as_ref().unwrap().code, "unknownFunction");
+    assert!(s.cas_rows()[1].error.is_none());
+}
+
+#[test]
+fn fixed_length_tool_writes_the_same_short_command() {
+    let mut s = Session::new();
+    assert_eq!(click(&mut s, "cas", "segmentFixed", 0., 0.), ToolStatus::NeedsValue);
+    assert_eq!(s.tool_value("3").status, ToolStatus::Created);
+    assert!(inputs(&s)[0].ends_with("LinjestykkeMedLengde(A, 3)"), "{:?}", inputs(&s));
 }

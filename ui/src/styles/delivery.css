@@ -256,6 +256,10 @@
   font: 12px/1.4 var(--font-tekst);
 }
 
+.delivery-scroll .d-pages {
+  zoom: var(--page-scale, 1);
+}
+
 .delivery-scroll {
   flex: 1;
   min-width: 0;

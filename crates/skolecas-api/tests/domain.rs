@@ -80,20 +80,14 @@ fn false_solutions_are_removed_by_the_domain() {
 }
 
 #[test]
-fn only_a_closed_end_is_an_extremum() {
+fn neither_closed_nor_open_ends_are_local_extrema() {
     // Begge ender lukket.
-    assert_eq!(
-        run(&["f(x) := x^2, 0 <= x <= 3", "Ekstremalpunkt(f)"]),
-        "{Bunnpunkt = (0, 0), Toppunkt = (3, 9)}"
-    );
-    assert_eq!(
-        run(&["f(x) := 5 - (x-2)^2, 0 <= x <= 1", "Ekstremalpunkt(f)"]),
-        "{Bunnpunkt = (0, 1), Toppunkt = (1, 4)}"
-    );
+    assert_eq!(run(&["f(x) := x^2, 0 <= x <= 3", "Ekstremalpunkt(f)"]), "{}");
+    assert_eq!(run(&["f(x) := 5 - (x-2)^2, 0 <= x <= 1", "Ekstremalpunkt(f)"]), "{}");
     // Åpen ende er aldri et punkt: bare det indre bunnpunktet er igjen.
     assert_eq!(run(&["f(x) := x^2 - 4x, 0 < x < 5", "Ekstremalpunkt(f)"]), "{Bunnpunkt = (2, -4)}");
     // Åpen høyre ende, lukket venstre.
-    assert_eq!(run(&["f(x) := (x-1)^2, 0 <= x < 1", "Ekstremalpunkt(f)"]), "{Toppunkt = (0, 1)}");
+    assert_eq!(run(&["f(x) := (x-1)^2, 0 <= x < 1", "Ekstremalpunkt(f)"]), "{}");
     // Uendelig ende er heller ikke et punkt.
     assert_eq!(run(&["f(x) := ln(x) - x, x > 0", "Ekstremalpunkt(f)"]), "{Toppunkt = (1, -1)}");
 }
@@ -132,12 +126,11 @@ mod in_explore {
     #[test]
     fn open_ends_of_the_graph_are_no_points() {
         let mut s = Session::new();
-        make(&mut s, "f(x) = x + 1, 0 <= x < 5");
+        make(&mut s, "f(x) = (x-2)^2, 0 <= x < 5");
         make(&mut s, "Ekstremalpunkt(f)");
-        // Bunnpunktet ved det lukkede venstre endepunktet; den åpne enden ved 5 er ikke med.
         let shown = shown(&s);
-        assert!(shown.contains("(0, 1)"), "{shown}");
-        assert!(!shown.contains("(5, 6)"), "{shown}");
+        assert!(shown.contains("(2, 0)"), "{shown}");
+        assert!(!shown.contains("(0, 4)") && !shown.contains("(5, 9)"), "{shown}");
     }
 
     #[test]

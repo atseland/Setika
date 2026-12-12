@@ -45,6 +45,24 @@ describe("regresjon i CAS", () => {
 
   const rowWith = (text) => t.until(async () => (await inputs()).includes(text) || undefined, text);
 
+  it("åpner markerte grafpunkter i regresjon", async () => {
+    await t.type("A = (1, 1)");
+    await t.type("B = (2, 3)");
+    for (const p of [
+      [1, 1],
+      [2, 3],
+    ]) {
+      const [x, y] = await t.screen(...p);
+      await t.page.mouse.move(x, y);
+      await t.page.keyboard.down("ControlOrMeta");
+      await t.page.mouse.click(x, y);
+      await t.page.keyboard.up("ControlOrMeta");
+      await t.idle();
+    }
+    await open();
+    await rowWith("data := {(1, 1), (2, 3)}");
+  });
+
   it("tabellen lager dataraden, modellen tegnes og følger med når et tall rettes", async () => {
     await open();
     await typePoints([

@@ -280,12 +280,16 @@ function ExportDialog(props: { onClose: () => void }) {
           <Show
             when={!ready()}
             fallback={
-              <button type="button" class="primary" onClick={() => void attempt(save)}>
+              <button type="button" class="tekstknapp primar" onClick={() => void attempt(save)}>
                 {t("animation.save")}
               </button>
             }
           >
-            <button type="submit" class="primary" disabled={working() || chosen() === undefined}>
+            <button
+              type="submit"
+              class="tekstknapp primar"
+              disabled={working() || chosen() === undefined}
+            >
               {t("animation.start")}
             </button>
           </Show>

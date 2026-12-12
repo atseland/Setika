@@ -446,6 +446,9 @@ export default function SettingsProperties(props: { ids: number[]; onClose: () =
     <Show when={found()?.length ? found() : undefined}>
       {(list) => (
         <div class="panel-body egenskaper" role="region" aria-label={propertiesTitle(props.ids)}>
+          <Show when={list().length === 1 && list()[0]?.definition}>
+            {(formula) => <p class="mat">{formula()}</p>}
+          </Show>
           <Form found={list()} onClose={props.onClose} />
         </div>
       )}

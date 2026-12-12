@@ -1,4 +1,4 @@
-/* CAS-radene: nummer, inntasting i mono, svar i matte, og S⇔D og slett til høyre (design: .casrad). */
+/* CAS-radene: nummer, inntasting i mono, svar i matte, og svarform og slett til høyre (design: .casrad). */
 .cas-rows {
   flex: 1 1 auto;
   min-height: 0;
@@ -120,9 +120,14 @@
   align-items: center;
 }
 
+.cas-row .cas-eye:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
 .cas-row .cas-eye {
-  width: 28px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-s, 6px);
   color: var(--blekk-dempet);
 }
@@ -184,10 +189,10 @@
   height: 32px;
 }
 
-/* S⇔D står på svarlinjen, helt til høyre rett under slett, like stor som de andre ikonknappene.
-   Negativ marg gjør at knappen ikke gjør raden høyere. Tegnet er SVG: skriftene våre har ikke ⇔. */
+/* Svarform står på svarlinjen, helt til høyre rett under slett, like stor som de andre ikonknappene.
+   Negativ marg gjør at knappen ikke gjør raden høyere. */
 .cas-row .cas-flip {
-  width: 48px;
+  width: 32px;
   height: 32px;
   margin: -4px 0 -4px auto;
   color: var(--blekk-dempet);
@@ -202,12 +207,9 @@
   color: var(--blekk);
 }
 
-.cas-row .cas-flip-ik {
-  /* viewBox 44 × 18, skala 0.95: bokstavene S og D er tegnet som streker (ikke tekst, så
-     tilgjengelighetssjekken ikke ser en synlig tekst som mangler i navnet) og er ca. 14 px høye. */
-  width: 42px;
-  height: 17px;
-  stroke-width: 1.8;
+.cas-row .cas-flip span {
+  font-size: 22px;
+  line-height: 1;
 }
 
 /* Figurrad: fargeprikk foran inndataen. */
@@ -420,4 +422,15 @@
   padding: 0;
   font-size: 16px;
   line-height: 1.5;
+}
+
+.decimal-suggestion {
+  margin-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.decimal-suggestion .tekstknapp {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }

@@ -200,8 +200,8 @@ fn editable_latex_looks_like_what_mathlive_writes() {
         ("|x - 2| < 3", r"\left|x-2\right|<3"),
         ("Løs(x^2 = 4)", "Løs(x^{2}=4)"),
         ("f'(x)", r"f^{\prime}(x)"),
-        ("pi r^2", r"\pi r^{2}"),
-        ("Løs(E = 1/2 m v^2; v)", r"Løs\left(E=\frac{1}{2}mv^{2};v\right)"),
+        ("pi r^2", r"\pi\,r^{2}"),
+        ("Løs(E = 1/2 m v^2; v)", r"Løs\left(E=\frac{1}{2}m\,v^{2};v\right)"),
         ("l = {4, 4, 9}", r"l=\lbrace 4,4,9\rbrace"),
         ("sin(x)^2", r"\sin(x)^{2}"),
         ("e^x", r"\mathrm{e}^{x}"),
@@ -214,6 +214,9 @@ fn editable_latex_looks_like_what_mathlive_writes() {
 #[test]
 fn defined_names_decide_how_products_are_written() {
     let mut ctx = ParseContext::new();
+    let before = input_latex("a b", &ctx).unwrap();
+    assert_eq!(before, r"a\,b");
+    assert_eq!(latex_to_input(&before).unwrap(), "a b");
     for name in ["ab", "lengde", "bredde", "høyde"] {
         ctx.define_variable(name);
     }

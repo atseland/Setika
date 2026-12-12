@@ -16,6 +16,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Antall siffer", "Talet på siffer", "Number of digits"],
     ["Avhengig punkt", "Avhengig punkt", "Dependent point"],
     ["Avstand", "Avstand", "Distance"],
+    ["Lengde", "Lengd", "Length"],
     ["Betingelse", "Vilkår", "Condition"],
     ["Blått", "Blått", "Blue"],
     ["Brennpunkt", "Brennpunkt", "Focus"],

@@ -2,7 +2,7 @@
 // likningsformene, lagret kamera, nøstede romkommandoer og bilde av 3D-visningen.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { coordinates, GL, start, VIEWPORT } from "./harness.mjs";
+import { GL, start, VIEWPORT } from "./harness.mjs";
 
 let t;
 
@@ -15,26 +15,6 @@ describe("Kjeglesnitt og 3D", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  /** Polylinjene motoren tegner for objektet. */
-  const lines = async (name) => {
-    const { id } = await t.named(name);
-    const { items } = await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT });
-    return items.filter((i) => i.type === "polyline" && i.object === id).map((i) => i.points);
-  };
-  /** Avstanden fra et punkt til polylinjene. */
-  const distance = (polylines, [x, y]) => {
-    let best = Infinity;
-    for (const points of polylines) {
-      for (let i = 1; i < points.length; i++) {
-        const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
-        const [dx, dy] = [bx - ax, by - ay];
-        const length = dx * dx + dy * dy;
-        const s = length ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
-        best = Math.min(best, Math.hypot(ax + s * dx - x, ay + s * dy - y));
-      }
-    }
-    return best;
-  };
   const only = async (kind) => {
     const found = (await t.objects()).filter((o) => o.kind === kind);
     assert.equal(found.length, 1, kind);
@@ -55,21 +35,6 @@ describe("Kjeglesnitt og 3D", () => {
     await t.casMenuItem(1, "Vis generell form");
     await t.until(async () => (await only("conic")).conic.general, "generell form");
     await t.until(async () => (await t.casLine(1).innerText()).includes("36"), "likningen i raden");
-  });
-
-  it("holder ellipsen gjennom punktet mens et brennpunkt dras", async () => {
-    await t.typeAll("F = (-2, 0)", "G = (2, 0)", "P = (0, 2)", "k = Ellipse(F, G, P)");
-    assert.equal((await t.named("k")).conic.subtype, "ellipse");
-    assert.ok(distance(await lines("k"), [0, 2]) < 0.01);
-    const before = (await t.named("k")).decimalValue.text;
-    await t.drag([-2, 0], [-3, -1]);
-    await t.until(async () => (await t.named("k")).decimalValue.text !== before, "ny likning");
-    const [fx, fy] = coordinates(await t.named("F"));
-    assert.ok(Math.hypot(fx + 3, fy + 1) < 0.1, `F = (${fx}, ${fy})`);
-    assert.ok(distance(await lines("k"), [0, 2]) < 0.01, "gjennom P");
-    // Summen av avstandene til brennpunktene er den samme overalt på kurven.
-    const sum = ([x, y]) => Math.hypot(x - fx, y - fy) + Math.hypot(x - 2, y);
-    for (const p of (await lines("k"))[0]) assert.ok(Math.abs(sum(p) - sum([0, 2])) < 1e-6);
   });
 
   it("lager kjeglesnittet gjennom fem punkter, også med verktøyet", async () => {

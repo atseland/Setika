@@ -44,12 +44,11 @@ impl Top {
 
 /// LaTeX som bygges opp. Et kontrollord (`\cdot`) skilles fra en bokstav som følger. Det andre
 /// feltet sier om to navn som ganges, står inntil hverandre (`mv`) eller med luft (`m\,v`).
-#[derive(Default)]
-struct L(String, bool);
+struct L<'a>(String, bool, &'a std::collections::BTreeSet<(char, char)>);
 
-impl L {
-    fn child(&self) -> L {
-        L(String::new(), self.1)
+impl<'a> L<'a> {
+    fn child(&self) -> L<'a> {
+        L(String::new(), self.1, self.2)
     }
 
     fn push(&mut self, s: &str) {
@@ -263,7 +262,13 @@ fn write(out: &mut L, e: &Expr) {
                 // `lengde\cdot bredde`, ikke `lengdebredde`.
                 out.push(r"\cdot ");
             } else {
-                out.push(product_gap(&left.0, &right.0, out.1));
+                let separated = left
+                    .0
+                    .chars()
+                    .next_back()
+                    .zip(right.0.chars().next())
+                    .is_some_and(|pair| out.2.contains(&pair));
+                out.push(product_gap(&left.0, &right.0, out.1 && !separated));
             }
             out.push(&right.0);
         }
@@ -460,7 +465,39 @@ fn statement_into(out: &mut L, e: &Expr, top: Top) {
 /// navn som ganges, inntil hverandre (`mv^{2}`); da avgjør navnekonteksten om de leses likt
 /// tilbake. Uten står de med luft (`m\,v^{2}`), som alltid leses likt.
 pub fn to_input_latex(e: &Expr, src: &str, tight: bool) -> String {
-    let mut out = L(String::new(), tight);
+    // Bevar grenser mellom bokstaver selv før et navn som «ab» blir definert.
+    let mut words = src.split_whitespace();
+    let gaps = words
+        .clone()
+        .zip(words.by_ref().skip(1))
+        .filter_map(|(l, r)| Some((l.chars().next_back()?, r.chars().next()?)))
+        .filter(|(a, b)| a.is_alphabetic() && b.is_alphabetic())
+        .collect();
+    let mut out = L(String::new(), tight, &gaps);
     statement_into(&mut out, e, Top::of(src));
-    out.0.trim_end().to_owned()
+    let latex = out.0.trim_end();
+    // MathLive ignorerer vanlige mellomrom. Behold bevisste skilletegn ved
+    // innliming og redigering, så «Sum(2, 5)» ikke blir til «Sum(2,5)».
+    if !src.contains(", ")
+        || src.contains('"')
+        || src.matches(',').count() != latex.matches(',').count()
+    {
+        return latex.to_owned();
+    }
+    let Some(positions) = crate::decimal_comma::summary_commas(src) else {
+        return latex.to_owned();
+    };
+    let mut spaced = String::with_capacity(latex.len());
+    let mut commas = src.match_indices(',');
+    for c in latex.chars() {
+        spaced.push(c);
+        if c == ','
+            && let Some((i, _)) = commas.next()
+            && src[i + 1..].starts_with(' ')
+            && positions.binary_search(&i).is_ok()
+        {
+            spaced.push_str(r"\,");
+        }
+    }
+    spaced
 }

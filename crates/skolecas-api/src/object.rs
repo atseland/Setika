@@ -374,6 +374,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             },
         ),
         visible: object.style.visible,
+        solid_line: object.style.look.dash == skolecas_geo::Dash::Solid,
         color: c.color_of(object.id).unwrap_or_else(|| object.style.color.clone()),
         line_width: object.style.line_thickness,
         exact: object.style.exact,

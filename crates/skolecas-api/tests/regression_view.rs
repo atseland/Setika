@@ -18,7 +18,7 @@ fn ok(result: CasResult) -> CasRowDto {
 }
 
 fn options() -> ModelOptions {
-    ModelOptions { degree: 2, natural: false, custom: String::new() }
+    ModelOptions { degree: 2, direct: false, natural: false, custom: String::new() }
 }
 
 const VP: Viewport =
@@ -89,7 +89,7 @@ fn models_are_listed_with_r_squared_or_a_reason() {
 
     // Ingen av forsøkene blir objekter eller rader.
     let before = s.construction().objects().count();
-    let custom = ModelOptions { custom: "a x + b".into(), natural: true, degree: 9 };
+    let custom = ModelOptions { custom: "a x + b".into(), direct: false, natural: true, degree: 9 };
     let models = s.regression_models(id, &custom).unwrap();
     let get = |kind| models.iter().find(|m| m.kind == kind).unwrap();
     assert!(get(ModelKind::Custom).r_squared.unwrap() > 0.99);
@@ -266,4 +266,22 @@ fn a_custom_model_keeps_its_constants_when_applied() {
     assert!((applied.unwrap() - 1.0).abs() < 1e-9, "{applied:?}");
     let name = row.input[..1].to_owned();
     assert_eq!(value_at(&mut s, &name, "10"), "21");
+}
+
+#[test]
+fn direct_fit_is_saved_in_the_row() {
+    for kind in [ModelKind::Power, ModelKind::Exponential] {
+        let mut s = Session::new();
+        let id = s
+            .regression_data_set(None, &rows(&[("1", "2"), ("2", "5"), ("3", "8"), ("4", "20")]))
+            .unwrap()
+            .unwrap();
+        let opts = ModelOptions { direct: true, ..options() };
+        let model =
+            s.regression_models(id, &opts).unwrap().into_iter().find(|m| m.kind == kind).unwrap();
+        assert!(model.r_squared.is_some(), "{model:?}");
+        let row = ok(s.regression_apply(id, kind, &opts));
+        assert!(row.input.contains(&model.command), "{}", row.input);
+        assert!(row.input.contains("L2"));
+    }
 }

@@ -273,12 +273,12 @@ function CreateDialog(props: { onClose: () => void }) {
           <Show
             when={step() < 3}
             fallback={
-              <button type="submit" class="primary" disabled={name().trim() === ""}>
+              <button type="submit" class="tekstknapp primar" disabled={name().trim() === ""}>
                 {t("tools.create.confirm")}
               </button>
             }
           >
-            <button type="submit" class="primary" disabled={!canNext()}>
+            <button type="submit" class="tekstknapp primar" disabled={!canNext()}>
               {t("tools.next")}
             </button>
           </Show>
@@ -413,7 +413,7 @@ function ToolRow(props: {
           </label>
           <IconChoice value={icon()} onChange={setIcon} />
           <div class="actions">
-            <button type="submit" class="primary">
+            <button type="submit" class="tekstknapp primar">
               {t("tools.save")}
             </button>
           </div>
@@ -524,7 +524,7 @@ function ManageDialog(props: { onClose: () => void }) {
           <button type="button" onClick={() => setDialog("toolCreate")}>
             {t("tools.menu.create")}
           </button>
-          <button type="button" class="primary" onClick={() => props.onClose()}>
+          <button type="button" class="tekstknapp primar" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
         </div>

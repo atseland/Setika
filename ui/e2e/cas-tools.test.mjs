@@ -147,7 +147,16 @@ describe("verktøyene i CAS-flaten", () => {
     const header = t.page.locator("#panel-cas .panelhode");
     await header.getByRole("button", { name: "Steg for steg", exact: true }).click();
     await header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
-    await t.page.locator(".protocol-table").waitFor();
+    const first = t.page.locator('.protocol-table [data-step="1"] button');
+    await first.press("Home");
+    await t.idle();
+    assert.ok(
+      await first.evaluate((el) => el === document.activeElement),
+      "Home beholder fokus på første steg",
+    );
+    await first.press("End");
+    await t.idle();
+    assert.ok(await first.evaluate((el) => el === document.activeElement), "End beholder fokus");
     assert.equal(await t.page.locator(".cas-panel").isVisible(), false, "loggen er skjult");
     await header.getByRole("button", { name: "Tilbake til CAS", exact: true }).click();
     await t.page.locator(".cas-panel").waitFor();

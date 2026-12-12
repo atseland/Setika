@@ -200,6 +200,7 @@ fn full_task() -> Task {
             graphics: graphics_view(3.0, GridType::Polar),
             graphics2: graphics_view(0.1, GridType::Isometric),
             view3d: View3d {
+                axis_names: Default::default(),
                 camera: Camera {
                     azimuth: 1.25,
                     elevation: -0.5,

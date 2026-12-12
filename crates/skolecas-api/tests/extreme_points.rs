@@ -52,23 +52,20 @@ fn on(command: &str, body: &str, from: &str, to: &str) -> String {
 }
 
 #[test]
-fn a_closed_domain_makes_the_end_points_maxima_or_minima() {
+fn local_and_global_extrema_use_different_endpoint_rules() {
     for (command, body, from, to, expected) in [
-        ("Toppunkt", "x^2", "-1", "2", "{(-1, 1), (2, 4)}"),
+        ("Toppunkt", "x^2", "-1", "2", "{}"),
         ("Bunnpunkt", "x^2", "-1", "2", "{(0, 0)}"),
-        // Venstre endepunkt med synkende `f` er et toppunkt, med stigende `f` et bunnpunkt.
-        ("Toppunkt", "-x", "0", "3", "{(0, 0)}"),
-        ("Bunnpunkt", "-x", "0", "3", "{(3, -3)}"),
-        ("Bunnpunkt", "x", "0", "3", "{(0, 0)}"),
-        ("Toppunkt", "x", "0", "3", "{(3, 3)}"),
-        // Et stasjonært endepunkt rapporteres bare som endepunkt.
-        ("Bunnpunkt", "x^3", "0", "2", "{(0, 0)}"),
+        ("Ekstremalpunkt", "x^2", "-1", "2", "{Bunnpunkt = (0, 0)}"),
+        ("Maks", "x^2", "-1", "2", "4"),
+        ("Min", "x^2", "-1", "2", "0"),
+        ("Min", "-x", "0", "3", "-3"),
+        ("Bunnpunkt", "x^3", "0", "2", "{}"),
         ("Terrassepunkt", "x^3", "0", "2", "{}"),
         ("Terrassepunkt", "x^3", "-1", "2", "{(0, 0)}"),
-        // Endepunkter som ikke er hele tall, og som står eksakt.
-        ("Toppunkt", "-x", "1/2", "3", "{(1/2, -1/2)}"),
-        ("Toppunkt", "ln(x)", "1", "2", "{(2, ln(2))}"),
-        ("Ekstremalpunkt", "x^3", "-1", "2", "{Bunnpunkt = (-1, -1), Toppunkt = (2, 8)}"),
+        ("Maks", "-x", "1/2", "3", "-1/2"),
+        ("Maks", "ln(x)", "1", "2", "ln(2)"),
+        ("Ekstremalpunkt", "x^3", "-1", "2", "{}"),
     ] {
         assert_eq!(
             on(command, body, from, to),
@@ -76,6 +73,8 @@ fn a_closed_domain_makes_the_end_points_maxima_or_minima() {
             "{command}(f), f = {body} på [{from}, {to}]"
         );
     }
+    assert_eq!(run(&["f(x) := x^2, -1 <= x < 2", "Maks(f)"]), "ERR fn.notAttained");
+    assert_eq!(run(&["f(x) := x^2, -2 <= x < 2", "Maks(f)"]), "4");
     // Et åpent endepunkt er aldri et punkt.
     assert_eq!(run(&["f(x) := ln(x), 0 < x <= 2", "Bunnpunkt(f)"]), "{}");
 }
@@ -147,7 +146,7 @@ fn the_interval_form_is_gone_in_the_algebra_field_too() {
         assert_eq!(error.code, "cas.intervalRemoved", "{text}");
     }
     // Definisjonsmengden på funksjonen virker som før.
-    input(&mut s, "g(x) := x^2, 0 <= x <= 5");
+    input(&mut s, "g(x) := x^2, -1 <= x <= 5");
     input(&mut s, "Ekstremalpunkt(g)");
     // Intervaller i andre kommandoer er urørt.
     input(&mut s, "Integral(x^2; 0, 1)");
@@ -253,4 +252,21 @@ fn an_old_object_named_like_a_new_command_is_renamed_on_load() {
     let point = loaded.objects().into_iter().find(|o| o.name.as_deref() == Some("P")).unwrap();
     assert_eq!(point.error, None, "{point:?}");
     assert!(point.visible, "{point:?}");
+}
+
+#[test]
+fn second_derivative_checks_the_seam_again() {
+    let f = "f(x):=x^2,x<0;2*x^2,x>=0";
+    assert_eq!(run(&[f, "g(x):=Derivert(f;2)", "g(0)"]), run(&[f, "f''(0)"]));
+}
+
+#[test]
+fn flat_seam_is_a_minimum() {
+    assert_eq!(run(&["f(x):=x^4,x<=0;2*x^4,x>0", "Bunnpunkt(f)"]), "{(0, 0)}");
+    assert_eq!(run(&["f(x):=1+x^4,x<=0;1+2*x^4,x>0", "Bunnpunkt(f)"]), "{(0, 1)}");
+}
+
+#[test]
+fn integrable_singularity_has_no_maximum() {
+    assert!(run(&["f(x):=1/sqrt(abs(x-1)), 0<=x<=4", "Maks(f)"]).starts_with("ERR "));
 }

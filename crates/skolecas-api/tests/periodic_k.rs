@@ -23,6 +23,7 @@ fn run(rows: &[&str]) -> String {
 
 #[test]
 fn trigonometric_equations_on_an_interval_are_exact() {
+    assert_eq!(run(&["Løs(tan(x) = 0, 0 <= x <= 7)"]), "x = 0 ∨ x = π ∨ x = 2*π");
     // `tan` er ikke definert der `cos x = 0`; løsningene settes inn i intervallet.
     assert_eq!(
         run(&["Løs(2 sin(x) = tan(x), 0 <= x <= 6)"]),

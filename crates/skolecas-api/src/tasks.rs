@@ -211,6 +211,28 @@ impl Host {
         session.tools.library = self.session.tools.library.clone();
     }
 
+    // Bare oppgaven der valget ble gjort får et angretrinn.
+    pub(crate) fn sync_document_settings(&mut self) {
+        let settings = self.session.settings();
+        let chosen = self.session.frame.settings.chosen;
+        let id = self.session.settings_id;
+        self.each_session(|s| {
+            if s.settings() != settings || s.frame.settings.chosen != chosen {
+                s.restore_settings(settings.clone(), chosen);
+            }
+            s.settings_id = id;
+        });
+    }
+
+    pub(crate) fn history_step(&mut self, redo: bool) -> bool {
+        let moves = self.session.settings_moves;
+        let moved = if redo { self.session.redo() } else { self.session.undo() };
+        if moves != self.session.settings_moves {
+            self.sync_document_settings();
+        }
+        moved
+    }
+
     /// Alle øktene: den aktive, de parkerte og den slettede.
     pub(crate) fn each_session(&mut self, mut f: impl FnMut(&mut Session)) {
         f(&mut self.session);
@@ -309,7 +331,9 @@ impl Host {
         };
         let mut session = self.fresh_session();
         // Valgene gjelder hele dokumentet.
-        session.set_settings(self.session.settings());
+        session.restore_settings(self.session.settings(), self.session.frame.settings.chosen);
+        session.settings_id = self.session.settings_id;
+
         // Filen hører til dokumentet: «Lagre» skal ikke spørre etter en ny bare fordi den nye
         // oppgaven er valgt.
         match self.path() {

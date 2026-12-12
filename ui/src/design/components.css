@@ -89,12 +89,6 @@
 .segment button:hover { background: var(--flate); }
 .segment button[aria-pressed="true"] { background: var(--blekk); color: var(--pa-blekk); }
 
-/* Utforsk: objektliste */
-.objekt { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--linje); }
-.objekt.er-valgt { background: var(--matte-flate); }
-.objekt .innhold { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; min-width: 0; }
-.objekt .handlinger { display: flex; align-items: center; gap: 2px; }
-.objekt .ekstra { grid-column: 1 / 4; margin-top: 8px; }
 .merke-knapp { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; cursor: pointer; }
 .merke-knapp:hover { border-color: var(--kontur); }
 .merke-knapp svg { width: 28px; height: 20px; overflow: visible; }
@@ -175,8 +169,6 @@
 .tastknapp.handling { font: 500 16px/1 var(--font-tekst); gap: 8px; display: flex; justify-content: center; align-items: center; }
 .tastknapp.primar { background: var(--blekk); border-color: var(--blekk); color: var(--pa-blekk); }
 
-/* Varsel nederst */
-.varsel { position: absolute; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; background: var(--flate); border: 1.5px solid var(--kontur); border-radius: var(--radius-l); color: var(--blekk); }
 .forslag { min-height: 56px; padding: 6px 12px; display: flex; align-items: center; gap: 12px; }
 
 /* CAS */

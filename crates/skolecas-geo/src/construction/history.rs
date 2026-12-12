@@ -36,6 +36,17 @@ impl Construction {
             if changed {
                 // Celler og objekter som viser til hverandre holdes i takt.
                 sheet::settle(&before.state, &mut self.state)?;
+                for expr in crate::space::new_intersections(&before.state, &self.state) {
+                    self.next_id += 1;
+                    Self::insert_object(
+                        &mut self.state,
+                        ObjectId(self.next_id),
+                        None,
+                        crate::Definition::Expression(expr),
+                        self.labeling,
+                        &self.reserved,
+                    )?;
+                }
             }
             Ok((value, changed))
         }));
@@ -166,6 +177,26 @@ impl Construction {
         while !self.groups.is_empty() {
             self.end_group();
         }
+    }
+
+    /// Legg dokumentvalg fra eieren av konstruksjonen inn i samme rekkefølge som objektendringer.
+    pub fn remember_document(&mut self, document: String) {
+        self.close_groups();
+        self.commit(self.snapshot());
+        if let Some(entry) = self.undo.last_mut() {
+            entry.document = Some(document);
+        }
+    }
+
+    /// Bytt bare ved et dokumentsteg. Vanlige steg lar dokumentvalgene stå.
+    pub fn swap_document(
+        &mut self,
+        redo: bool,
+        current: impl FnOnce() -> String,
+    ) -> Option<String> {
+        let stack = if redo { &mut self.redo } else { &mut self.undo };
+        let document = stack.last_mut()?.document.as_mut()?;
+        Some(std::mem::replace(document, current()))
     }
 
     pub fn can_undo(&self) -> bool {

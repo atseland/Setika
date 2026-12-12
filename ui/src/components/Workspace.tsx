@@ -13,9 +13,9 @@ import {
 import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
-import { setPropertiesFor } from "../selection";
-import { closeRegression, openRegression } from "../regression";
-import { documentState } from "../state";
+import { marked, setPropertiesFor } from "../selection";
+import { closeRegression, openRegression, regressionFrom } from "../regression";
+import { objects, documentState } from "../state";
 import {
   app,
   drill,
@@ -149,7 +149,13 @@ function Header(props: { panel: PanelId }) {
             type="button"
             class="tekstknapp"
             aria-pressed="false"
-            onClick={() => openRegression()}
+            onClick={() => {
+              const points = objects()
+                .filter((o) => marked().has(o.id) && o.kind === "point")
+                .map((o) => o.id);
+              if (points.length >= 2) void regressionFrom([], points);
+              else openRegression();
+            }}
           >
             <Glyph d={ICON.regression} />
             {t("panel.regression")}

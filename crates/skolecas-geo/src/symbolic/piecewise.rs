@@ -47,15 +47,96 @@ fn read(piece: &Piece, var: &str, name: &str) -> Result<Bounds, Message> {
     domain::bounds(condition, var).map_err(|_| unsupported(name))
 }
 
+/// Sammenlign oppnådde verdier med ensidige grenser. En åpen ende kan
+/// hindre at et maksimum finnes, men kan aldri selv gi svaret.
+pub(super) fn global_value(
+    parts: &[Piece],
+    var: &str,
+    maximum: bool,
+    name: &str,
+) -> Result<Expr, Message> {
+    let mut candidates = Vec::new();
+    for p in parts {
+        let bounds = read(p, var, name)?;
+        let (Some(l), Some(u)) = (bounds.lower, bounds.upper) else {
+            return Err(msg!("fn.boundedRequired", name = name));
+        };
+        let (Some(a), Some(b)) = (number(&l.value), number(&u.value)) else {
+            return Err(unsupported(name));
+        };
+        if cas::has_pole(&p.value, var, a, b).map_err(|e| e.message())? {
+            return Err(unsupported(name));
+        }
+        for (e, above) in [(&l, true), (&u, false)] {
+            let limit =
+                cas::limit_side(&p.value, var, &e.value, Some(above)).map_err(|e| e.message())?;
+            candidates.push((limit, false));
+            if e.closed {
+                let at = substitute(&p.value, &[(var.to_owned(), e.value.clone())]);
+                candidates.push((cas::simplify(&at).map_err(|e| e.message())?, true));
+            }
+        }
+        let mid = substitute(
+            &p.value,
+            &[(
+                var.to_owned(),
+                Expr::binary(
+                    BinaryOp::Div,
+                    Expr::binary(BinaryOp::Add, l.value, u.value),
+                    Expr::int(2),
+                ),
+            )],
+        );
+        candidates.push((cas::simplify(&mid).map_err(|e| e.message())?, true));
+        for point in cas::extrema(&p.value, var, Some((a, b))).map_err(|e| e.message())? {
+            if let Expr::Tuple(mut coords) = point
+                && let Some(y) = coords.pop()
+            {
+                candidates.push((y, true));
+            }
+        }
+    }
+    let mut best = None;
+    for (value, attained) in candidates {
+        let x = number(&value).ok_or_else(|| unsupported(name))?;
+        let score = if maximum { x } else { -x };
+        if best.as_ref().is_none_or(|(s, t, _)| (score, attained) > (*s, *t)) {
+            best = Some((score, attained, value));
+        }
+    }
+    match best {
+        Some((_, true, value)) => Ok(value),
+        _ => Err(msg!("fn.notAttained", name = name)),
+    }
+}
+
 /// Bitene med endene som støter mot en annen bit gjort åpne: knekkpunktet er ikke med i den
 /// deriverte.
 fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece>, Message> {
     let all: Vec<Bounds> =
         pieces.iter().map(|p| read(p, var, name)).collect::<Result<_, Message>>()?;
+    // Glatte skjøter (blant annet i en skjøtt antiderivert) beholder punktet.
+    let smooth = |i: usize, j: usize, end: &Expr| {
+        let at = |e: &Expr| cas::simplify(&substitute(e, &[(var.to_owned(), end.clone())])).ok();
+        let matches = |a: &Expr, b: &Expr| {
+            at(a).zip(at(b)).is_some_and(|(a, b)| {
+                same(&a, &b)
+                    || cas::simplify(&Expr::binary(BinaryOp::Sub, a, b))
+                        .is_ok_and(|v| v == Expr::int(0))
+            })
+        };
+        let (a, b) = (&pieces[i].value, &pieces[j].value);
+        matches(a, b)
+            && cas::derivative(a, var, 1)
+                .ok()
+                .zip(cas::derivative(b, var, 1).ok())
+                .is_some_and(|(left, right)| matches(&left, &right))
+    };
     let touches = |i: usize, end: &Expr| {
         all.iter().enumerate().any(|(j, b)| {
             j != i
                 && [&b.lower, &b.upper].into_iter().flatten().any(|other| same(&other.value, end))
+                && !smooth(i, j, end)
         })
     };
     let mut out = Vec::with_capacity(pieces.len());
@@ -199,15 +280,13 @@ impl Evaluator<'_> {
             let Some(condition) = &piece.condition else { return Err(unsupported(base)) };
             let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
             let condition = self.walk(condition, &inner, keep, depth + 1)?;
-            let body = if order > 0 {
-                cas::derivative(&body, param, order).map_err(|e| e.message())?
-            } else {
-                body
-            };
             walked.push(Piece::new(body, Some(condition)));
         }
-        if order > 0 {
+        for _ in 0..order {
             walked = open_breakpoints(&walked, param, base)?;
+            for p in &mut walked {
+                p.value = cas::derivative(&p.value, param, 1).map_err(|e| e.message())?;
+            }
         }
         let values = [(param.clone(), Expr::symbol(var))];
         Ok(walked
@@ -317,10 +396,14 @@ impl Evaluator<'_> {
             | CasOp::StationaryInflection
             | CasOp::Inflection => ctx.points(op),
             CasOp::Derivative => ctx.derivative(),
+            CasOp::Integral if rest.is_empty() || matches!(rest,[Expr::Symbol(v)] if v == &var) => {
+                ctx.primitive(|s| self.lookup.binding(s).is_some())
+            }
             CasOp::Integral => ctx.integral(),
             CasOp::Limit => ctx.limit(),
             CasOp::Simplify
             | CasOp::Expand
+            | CasOp::ComplexFactor
             | CasOp::Factor
             | CasOp::Numeric
             | CasOp::PartialFractions => ctx.map(),
@@ -440,91 +523,63 @@ impl Split<'_> {
     fn points(&self, op: CasOp) -> Result<Expr, Message> {
         let mut found = Vec::new();
         for i in 0..self.pieces.len() {
-            for item in Self::items(self.run(&self.with_piece(i))?) {
-                if self.is_extremum_at_break(op, i, &item)? {
-                    found.push(item);
+            found.extend(Self::items(self.run(&self.with_piece(i))?));
+            if !matches!(op, CasOp::Extremum | CasOp::LocalMaximum | CasOp::LocalMinimum) {
+                continue;
+            }
+            let own = &self.bounds[i];
+            for end in [&own.lower, &own.upper].into_iter().flatten().filter(|b| b.closed) {
+                let Some(x0) = number(&end.value) else {
+                    return Err(unsupported(self.label));
+                };
+                let at = |x| {
+                    let env = BindVar { name: self.var, value: x, parent: &EmptyEnv };
+                    self.bounds
+                        .iter()
+                        .position(|b| b.admits(x, &EmptyEnv) == Some(true))
+                        .and_then(|j| eval_f64(&self.pieces[j].value, &env).ok())
+                        .unwrap_or(f64::NAN)
+                };
+                let kind = match crate::graph::knot_kind(&at, x0) {
+                    Some(cas::PointKind::Maximum) => CasOp::LocalMaximum,
+                    Some(cas::PointKind::Minimum) => CasOp::LocalMinimum,
+                    _ => continue,
+                };
+                let value =
+                    substitute(&self.pieces[i].value, &[(self.var.to_owned(), end.value.clone())]);
+                let y = cas::simplify(&value).map_err(|e| e.message())?;
+                let point = Expr::Tuple(vec![end.value.clone(), y]);
+                if op == CasOp::Extremum {
+                    found.push(Expr::equation(
+                        Expr::symbol(commands::norwegian(Op::Cas(kind))),
+                        point,
+                    ));
+                } else if op == kind {
+                    found.push(point);
                 }
             }
         }
         Ok(Self::merged(found))
     }
 
-    /// Topp- eller bunnpunktet `item` fra bit `i`. Ligger det i enden av biten mot en annen bit,
-    /// er det bare et ekstremalpunkt for hele funksjonen når den andre biten ikke går høyere
-    /// (lavere) like ved.
-    fn is_extremum_at_break(&self, op: CasOp, i: usize, item: &Expr) -> Result<bool, Message> {
-        let (label, point) = match item {
-            Expr::Equation { lhs, rhs } => (Some(&**lhs), &**rhs),
-            other => (None, other),
-        };
-        let maximum = match (op, label) {
-            (CasOp::LocalMaximum, _) => true,
-            (CasOp::LocalMinimum, _) => false,
-            (CasOp::Extremum, Some(Expr::Symbol(l)))
-                if l == commands::norwegian(Op::Cas(CasOp::LocalMaximum)) =>
-            {
-                true
-            }
-            (CasOp::Extremum, Some(Expr::Symbol(l)))
-                if l == commands::norwegian(Op::Cas(CasOp::LocalMinimum)) =>
-            {
-                false
-            }
-            _ => return Ok(true),
-        };
-        let Expr::Tuple(coordinates) = point else { return Ok(true) };
-        let [x, y] = coordinates.as_slice() else { return Ok(true) };
-        let (Some(x0), Some(y0)) = (number(x), number(y)) else {
-            return Err(unsupported(self.label));
-        };
-        let own = &self.bounds[i];
-        for (is_upper, end) in [(false, &own.lower), (true, &own.upper)] {
-            let Some(end) = end else { continue };
-            if !end.closed || number(&end.value) != Some(x0) {
-                continue;
-            }
-            // Biten på den andre siden av enden.
-            let neighbour = (0..self.pieces.len()).find(|&j| {
-                let other = &self.bounds[j];
-                j != i
-                    && match (is_upper, &other.lower, &other.upper) {
-                        (true, Some(l), _) => same(&l.value, &end.value),
-                        (false, _, Some(u)) => same(&u.value, &end.value),
-                        _ => false,
-                    }
-            });
-            let Some(j) = neighbour else { continue };
-            let g = &self.pieces[j].value;
-            let limit = cas::limit_side(g, self.var, &end.value, Some(is_upper))
-                .ok()
-                .and_then(|l| number(&l))
-                .ok_or_else(|| unsupported(self.label))?;
-            let eps = 1e-9 * (1.0 + y0.abs());
-            let better = |a: f64, b: f64| if maximum { a < b } else { a > b };
-            let ok = if (limit - y0).abs() > eps {
-                better(limit, y0)
-            } else {
-                // Samme verdi fra begge sider: se på bitens verdi like ved.
-                let h = 1e-6 * (1.0 + x0.abs());
-                let at = if is_upper { x0 + h } else { x0 - h };
-                let env = BindVar { name: self.var, value: at, parent: &EmptyEnv };
-                let near = eval_f64(g, &env).map_err(|_| unsupported(self.label))?;
-                // Bare en bit som går forbi verdien, gjør punktet til et ikke-ekstremalpunkt.
-                let slack = 1e-9 * (1.0 + y0.abs());
-                if maximum { near <= y0 + slack } else { near >= y0 - slack }
-            };
-            if !ok {
-                return Ok(false);
+    fn derivative(&self) -> Result<Expr, Message> {
+        let mut opened = self.pieces.to_vec();
+        let order = self.rest.last().and_then(number).unwrap_or(1.);
+        // Kommandoen validerer ordenen før vi går gjennom skjøtene.
+        let values = (0..opened.len())
+            .map(|i| self.run(&self.with_piece(i)))
+            .collect::<Result<Vec<_>, _>>()?;
+        for step in 0..order as u32 {
+            opened = open_breakpoints(&opened, self.var, self.name)?;
+            if step + 1 < order as u32 {
+                for p in &mut opened {
+                    p.value = cas::derivative(&p.value, self.var, 1).map_err(|e| e.message())?;
+                }
             }
         }
-        Ok(true)
-    }
-
-    fn derivative(&self) -> Result<Expr, Message> {
-        let opened = open_breakpoints(self.pieces, self.var, self.name)?;
         let mut out = Vec::with_capacity(opened.len());
-        for (i, piece) in opened.into_iter().enumerate() {
-            out.push(Piece::new(self.run(&self.with_piece(i))?, piece.condition));
+        for (value, piece) in values.into_iter().zip(opened) {
+            out.push(Piece::new(value, piece.condition));
         }
         let mut derived = self.assembled(out);
         // `f'(x) := …`: den deriverte får navnet sitt når funksjonen er gitt ved navn.
@@ -551,12 +606,71 @@ impl Split<'_> {
         Expr::Assign { name: String::new(), params: Some(self.params.to_vec()), pieces }
     }
 
+    fn primitive(&self, bound: impl Fn(&str) -> bool) -> Result<Expr, Message> {
+        let mut order = Vec::new();
+        for (i, b) in self.bounds.iter().enumerate() {
+            let start = match &b.lower {
+                Some(l) => number(&l.value).ok_or_else(|| unsupported(self.label))?,
+                None => f64::NEG_INFINITY,
+            };
+            order.push((i, start));
+        }
+        order.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let mut out = self.pieces.to_vec();
+        let mut group = 0;
+        let mut groups = vec![0; out.len()];
+        let mut previous: Option<usize> = None;
+        for (i, _) in order {
+            let p = &self.pieces[i];
+            let mut value = cas::integrate(&p.value, self.var).map_err(|e| e.message())?;
+            if let Some(j) = previous {
+                if let (Some(u), Some(l)) = (&self.bounds[j].upper, &self.bounds[i].lower)
+                    && (u.closed || l.closed)
+                    && same(&u.value, &l.value)
+                {
+                    let limit = |e, right| {
+                        cas::limit_side(e, self.var, &u.value, Some(right)).map_err(|e| e.message())
+                    };
+                    if !same(&limit(&self.pieces[j].value, false)?, &limit(&p.value, true)?) {
+                        return Err(msg!("fn.piecewiseIndefinite", name = self.label));
+                    }
+                    let offset = Expr::binary(
+                        BinaryOp::Sub,
+                        limit(&out[j].value, false)?,
+                        limit(&value, true)?,
+                    );
+                    value = cas::simplify(&Expr::binary(BinaryOp::Add, value, offset))
+                        .map_err(|e| e.message())?;
+                } else {
+                    group += 1;
+                }
+            }
+            out[i].value = value;
+            groups[i] = group;
+            previous = Some(i);
+        }
+        // En eksisterende C (for eksempel et punkt) skal ikke binde konstanten.
+        let used: Names = out.iter().flat_map(|p| p.value.free_symbols()).collect();
+        let mut constants = Vec::new();
+        let mut index = usize::from(group > 0);
+        while constants.len() <= group {
+            let candidate = if index == 0 { "C".to_owned() } else { format!("C{index}") };
+            index += 1;
+            if candidate != self.var && !used.contains(&candidate) && !bound(&candidate) {
+                constants.push(Expr::symbol(candidate));
+            }
+        }
+        for (p, k) in out.iter_mut().zip(groups) {
+            p.value = Expr::binary(BinaryOp::Add, p.value.clone(), constants[k].clone());
+        }
+        Ok(self.assembled(out))
+    }
+
     /// `Integral(f; x, a, b)` regnet bit for bit over delen av `[a, b]` hver bit dekker.
     fn integral(&self) -> Result<Expr, Message> {
         let (a, b) = match self.rest {
             [a, b] => (a, b),
             [Expr::Symbol(v), a, b] if v == self.var => (a, b),
-            [] | [_] => return Err(msg!("fn.piecewiseIndefinite", name = self.label)),
             _ => return Err(unsupported(self.label)),
         };
         let (Some(from), Some(to)) = (number(a), number(b)) else {

@@ -356,7 +356,11 @@ export default function SpaceView() {
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={keys}
         />
-        <div ref={overlay} class="space-overlay" aria-hidden="true" />
+        <div
+          ref={overlay}
+          class={["space-overlay", { clickable: tool() === "move" }]}
+          inert={tool() !== "move"}
+        />
         <p id="space-description" class="visually-hidden">
           {summary()}
           <Show when={selectedText()}>{(text) => ` ${t("space.selected", { text: text() })}`}</Show>

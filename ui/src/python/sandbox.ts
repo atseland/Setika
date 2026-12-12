@@ -35,7 +35,7 @@ const REMOVED_STORAGE = [
 ];
 
 /** Egenskaper på `navigator` (WorkerNavigator.prototype). */
-const REMOVED_NAVIGATOR = ["storage", "serviceWorker", "locks"];
+const REMOVED_NAVIGATOR = ["storage", "storageBuckets", "serviceWorker", "locks"];
 
 /** Slett egenskapen der den bor, på objektet og alle prototyper, så den ikke finnes igjen lenger opp. */
 function remove(target: object, name: string) {

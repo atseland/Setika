@@ -1,6 +1,8 @@
-Kode: ui/src/components/Komponist.tsx, ui/src/components/CasComposer.tsx, ui/src/components/MathField.tsx, ui/src/design/components.css
+Kode: ui/src/components/DecimalSuggestion.tsx, ui/src/components/Komponist.tsx, ui/src/components/CasComposer.tsx, ui/src/components/MathField.tsx, ui/src/design/components.css
 
 # Inntasting
+
+**Desimalkomma i statistikk og summering (brukerens valg O1).** Under svaret står «Komma skiller tall.» med et klikkbart forslag til hele uttrykket. Mellomrom etter komma fjerner tvetydigheten. I CAS retter knappen samme rad. I kalkulatoren får den nye utregningen en egen linje i historikken.
 
 Inntastingsfeltet nederst i paneler, med den runde sendeknappen inne i feltet (som i chatteapper). Det samme mønsteret brukes i CAS-panelet (2D og 3D), kalkulatoren og når et Python-program venter på svar.
 

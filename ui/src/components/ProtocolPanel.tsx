@@ -42,31 +42,31 @@ function Table(props: {
         </tr>
       </thead>
       <tbody>
-        <For each={props.steps}>
+        <For keyed={false} each={props.steps}>
           {(step) => (
             <tr
-              data-step={step.nr}
-              class={{ current: step.nr === props.current, later: step.nr > props.current }}
-              aria-current={step.nr === props.current ? "step" : undefined}
+              data-step={step().nr}
+              class={{ current: step().nr === props.current, later: step().nr > props.current }}
+              aria-current={step().nr === props.current ? "step" : undefined}
             >
               <td class="tall">
-                <Show when={props.onGo} fallback={step.nr}>
+                <Show when={props.onGo} fallback={step().nr}>
                   <button
                     type="button"
                     class="step-number"
-                    aria-label={t("protocol.goTo", { nr: step.nr, name: step.name })}
-                    onClick={() => props.onGo?.(step.nr)}
+                    aria-label={t("protocol.goTo", { nr: step().nr, name: step().name })}
+                    onClick={() => props.onGo?.(step().nr)}
                   >
-                    {step.nr}
+                    {step().nr}
                   </button>
                 </Show>
               </td>
-              <th scope="row">{step.name}</th>
+              <th scope="row">{step().name}</th>
               <td>
-                <Formula latex={step.latex} text={step.definition} />
+                <Formula latex={step().latex} text={step().definition} />
               </td>
               <td>
-                <Show when={step.value}>
+                <Show when={step().value}>
                   {(line) => (
                     <Show
                       when={line().sign === "approx"}
@@ -81,9 +81,9 @@ function Table(props: {
                 <td class="stopp">
                   <input
                     type="checkbox"
-                    aria-label={t("protocol.breakpointFor", { name: step.name })}
-                    checked={step.breakpoint}
-                    onChange={(e) => props.onBreakpoint?.(step, e.currentTarget.checked)}
+                    aria-label={t("protocol.breakpointFor", { name: step().name })}
+                    checked={step().breakpoint}
+                    onChange={(e) => props.onBreakpoint?.(step(), e.currentTarget.checked)}
                   />
                 </td>
               </Show>
@@ -113,7 +113,11 @@ function Print(props: { steps: ProtocolStep[]; onClose: () => void }) {
         }}
       >
         <div class="print-actions">
-          <button type="button" class="primary" onClick={() => void printPage().catch(fail)}>
+          <button
+            type="button"
+            class="tekstknapp primar"
+            onClick={() => void printPage().catch(fail)}
+          >
             {t("print.print")}
           </button>
           <button type="button" onClick={() => props.onClose()}>

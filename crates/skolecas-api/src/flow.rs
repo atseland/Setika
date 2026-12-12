@@ -119,7 +119,7 @@ impl Session {
         self.move_point(id, p.x + dx, p.y + dy, units_per_px, None)
     }
 
-    /// «Sett inn» på CAS-rad `row` (fra 1), der `text` er det som står i feltet. En tom rad virker
+    /// «Bytt» på CAS-rad `row` (fra 1), der `text` er det som står i feltet. En tom rad virker
     /// på svaret over, og en definisjon beholdes: innsettingen skrives da på en ny rad nederst som
     /// viser til den. `None` når det ikke er noe å sette inn i. Endrer ingenting.
     pub fn cas_substitution(
@@ -132,13 +132,20 @@ impl Session {
         let text = text.trim();
         let (row, target) = if text.is_empty() {
             (row, format!("${}", row.checked_sub(1).filter(|above| *above > 0)?))
-        } else if text.contains(":=") {
+        } else if text.contains(":=")
+            || self.cas_rows().get(row.wrapping_sub(1)).is_some_and(|r| {
+                r.input.trim() == text
+                    && r.interpretation
+                        .as_ref()
+                        .is_some_and(|i| i.reading == crate::CasReading::Definition)
+            })
+        {
             let below = crate::document::rows(self.construction()).len() + 1;
             (below, format!("${row}"))
         } else {
             (row, text.to_owned())
         };
-        Some(Substitution { row, source: format!("Substituer({target}; {variable} = {value})") })
+        Some(Substitution { row, source: format!("Bytt({target}; {variable} = {value})") })
     }
 
     /// Kolonnene i området som har tall, så statistikken kan velge noe som gir mening.

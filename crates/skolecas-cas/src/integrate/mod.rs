@@ -2,7 +2,7 @@
 //! integraler.
 
 use skolecas_expr::msg;
-use std::cell::{Cell, OnceCell};
+use std::cell::Cell;
 
 use num_rational::BigRational;
 use num_traits::{Signed, ToPrimitive, Zero};
@@ -21,7 +21,7 @@ use crate::upoly::UPoly;
 use skolecas_num::quadrature;
 
 mod abs;
-mod definite;
+pub(crate) mod definite;
 mod methods;
 mod peaks;
 mod radical;
@@ -30,7 +30,6 @@ mod table;
 
 pub(crate) use definite::definite;
 use methods::{by_parts, expanded, exponential_trig, linear_change, odd_trig_power, substitution};
-use peaks::{features, peak_hints, piecewise};
 use rational::rational;
 use table::table;
 

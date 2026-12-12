@@ -197,7 +197,7 @@ export default function TaskTabs() {
               </button>
               <button
                 type="button"
-                class="primary"
+                class="tekstknapp primar"
                 autofocus
                 onClick={() => {
                   // Før dialogen lukkes: etterpå kan `task()` ikke leses.

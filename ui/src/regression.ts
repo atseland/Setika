@@ -16,7 +16,7 @@ import type {
 import { drill, setDrill, showPanel } from "./layout";
 import type { Camera, Size } from "./render";
 import { coalescing } from "./queue";
-import { calmRevision, fail, revision } from "./state";
+import { calmRevision, change, fail, revision } from "./state";
 import { EngineFailure, call } from "./transport";
 import { viewportOf } from "./viewstate";
 export { REGRESSION_MODELS } from "./generated/dto";
@@ -26,8 +26,8 @@ export type Point = [string, string];
 
 export const regressionApi = {
   datasets: () => call<ManualTable[]>("regression_datasets"),
-  setData: (id: number | null, rows: Point[]) =>
-    call<RegressionDataReply>("regression_data_set", { id, rows }),
+  setData: (id: number | null, rows: Point[], points: number[] = []) =>
+    call<RegressionDataReply>("regression_data_set", { id, rows, points }),
   models: (id: number, options: RegressionOptions) =>
     call<RegressionModelsReply>("regression_models", { id, options }),
   overlay: (
@@ -50,6 +50,7 @@ export const [shownModel, setShownModel] = createSignal<RegressionModel | undefi
 });
 export const [modelOptions, setModelOptions] = createSignal<RegressionOptions>({
   degree: 2,
+  direct: false,
   natural: false,
   custom: "",
 });
@@ -59,7 +60,19 @@ export const [selectedPoint, setSelectedPoint] = createSignal<number | undefined
 });
 
 /** Åpne visningen, med datasettet `id` (inngang B) eller en tom tabell (inngang A). */
+export async function regressionFrom(rows: Point[], points: number[] = [], close?: () => void) {
+  const reply = await change(regressionApi.setData(null, rows, points));
+  if (!reply) return;
+  if (reply.error) {
+    fail(new EngineFailure(reply.error));
+    return;
+  }
+  close?.();
+  openRegression(reply.id);
+}
+
 export function openRegression(id: number | null = null) {
+  showPanel("cas");
   setDataset(id);
   setShownModel(undefined);
   setSelectedPoint(undefined);
@@ -123,7 +136,7 @@ function clear() {
   setDataset(null);
   setShownModel(undefined);
   setSelectedPoint(undefined);
-  setModelOptions({ degree: 2, natural: false, custom: "" });
+  setModelOptions({ degree: 2, direct: false, natural: false, custom: "" });
 }
 // Valgene viser til objekter i dokumentet og på flaten.
 onNewDocument(clear);

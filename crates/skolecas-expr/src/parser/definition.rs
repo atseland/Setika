@@ -348,7 +348,7 @@ fn check_overlap(
 /// Et uttrykk uten `:=` og kolon.
 #[expect(clippy::expect_used, reason = "assigns_with_equals sjekker at assign_head gir Some")]
 fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, ParseError> {
-    let double = top_level_position(&tokens, &Tok::EqEq).is_some();
+    let double = top_level_position(ungroup(&tokens), &Tok::EqEq).is_some();
     let named = meant_as_name(&tokens);
     let expr = Parser::new(tokens, limits).complete().map_err(|e| with_colon_hint(e, named))?;
     Ok(match expr {
@@ -510,10 +510,25 @@ pub enum TopEquality {
 pub fn top_level_equality(src: &str) -> Option<TopEquality> {
     let plain = src.replace('$', "Z");
     let tokens = lexer::lex(&plain, &ParseContext::default()).ok()?;
-    if let Some(at) = top_level_position(&tokens, &Tok::EqEq) {
+    let tokens = ungroup(&tokens);
+    if let Some(at) = top_level_position(tokens, &Tok::EqEq) {
         return Some(TopEquality::Double(tokens[at].span));
     }
-    top_level_position(&tokens, &Tok::Eq).map(|at| TopEquality::Single(tokens[at].span))
+    top_level_position(tokens, &Tok::Eq).map(|at| TopEquality::Single(tokens[at].span))
+}
+
+// Se gjennom parenteser rundt hele utsagnet. Spennene peker fortsatt i originalteksten.
+fn ungroup(mut tokens: &[Token]) -> &[Token] {
+    if tokens.last().is_some_and(|t| t.tok == Tok::Eof) {
+        tokens = &tokens[..tokens.len() - 1];
+    }
+    while tokens.len() >= 2
+        && tokens[0].tok == Tok::LParen
+        && top_level_position(tokens, &Tok::RParen) == Some(tokens.len() - 1)
+    {
+        tokens = &tokens[1..tokens.len() - 1];
+    }
+    tokens
 }
 
 /// Teksten med `=` på øverste nivå byttet til `==`, så resten av det eleven skrev står som det var.

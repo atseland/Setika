@@ -230,6 +230,25 @@ impl Evaluator<'_> {
         }
         if !is_builtin_function(name) {
             if let [argument] = walked.as_slice()
+                && primed(name).is_some()
+                && self.lookup.binding(name).is_none()
+                && self.is_piecewise(name)
+            {
+                let param = self.piecewise_parameter(name, depth)?;
+                let parts = self.function_pieces(name, &param, keep, depth)?;
+                let inner = Names::from([param.clone()]);
+                let p = self.chosen_piece(
+                    name,
+                    std::slice::from_ref(&param),
+                    &parts,
+                    &walked,
+                    &inner,
+                    keep,
+                    depth,
+                )?;
+                return Ok(substitute(&p.value, &[(param, argument.clone())]));
+            }
+            if let [argument] = walked.as_slice()
                 && let Some((param, body)) = self.derivative(name, keep, depth)?
             {
                 return Ok(substitute(&body, &[(param, argument.clone())]));
@@ -262,6 +281,13 @@ impl Evaluator<'_> {
                     return self.sequence_call(name, &sequence, walked, depth);
                 }
                 Some(_) => return Err(msg!("fn.notFunction", name = name)),
+                None if name.chars().count() == 1
+                    && name.starts_with(char::is_uppercase)
+                    && commands::named(name).next().is_none()
+                    && !bound.contains(name) =>
+                {
+                    return Err(msg!("unknownFunction", name = name));
+                }
                 None => {}
             }
         }
@@ -521,6 +547,17 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        if matches!(op, lists::Op::Max | lists::Op::Min)
+            && let [Expr::Symbol(s)] = args
+            && !bound.contains(s)
+            && !keep.contains(s)
+            && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
+            && let [var] = params.as_slice()
+            && pieces.iter().all(|p| p.condition.is_some())
+        {
+            let parts = self.function_pieces(s, var, keep, depth)?;
+            return piecewise::global_value(&parts, var, op == lists::Op::Max, name);
+        }
         let walked = if op == lists::Op::Filter {
             // Variabelen i vilkåret settes inn ledd for ledd, ikke fra definisjonene.
             let mut inner = keep.clone();

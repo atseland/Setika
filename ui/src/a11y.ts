@@ -201,8 +201,6 @@ export type PatternShape = (typeof SHAPES)[number];
 export interface PatternMark {
   dash: number[] | null;
   shape: PatternShape;
-  /** Motoren gir selv kurven en strek som ikke følger fargen; mønsteret erstatter den. */
-  rotating: boolean;
   /** Objektet tegnes med strek (kurve, linje, mangekant …), ikke som punkt. */
   stroke: boolean;
 }
@@ -235,9 +233,6 @@ const STROKED = new Set<ObjectKind>([
   "polygon3",
   "curve3",
 ]);
-/** Kurvene der motoren selv gir hver ny kurve en strek (`next_curve_style`), uavhengig av fargen. */
-const ROTATING = new Set<ObjectKind>(["function", "equation", "curve", "conic", "curve3"]);
-
 /**
  * Merket hvert objekt har når valget står på. Kurver får strek etter fargen i paletten. Punkter
  * har ingen palettfarge (frie punkter er svarte, avhengige grå), så de får punktmerke etter tur
@@ -270,14 +265,13 @@ const marks = createRoot(() =>
     for (const o of all) {
       if (o.kind === "point" || o.kind === "point3") {
         const shape = shapeOf(o.id);
-        if (o.visible) found.set(o.id, { dash: null, shape, rotating: false, stroke: false });
+        if (o.visible) found.set(o.id, { dash: null, shape, stroke: false });
       } else if (o.visible && STROKED.has(o.kind)) {
         const index = paletteIndex(o.color);
         if (index !== undefined) {
           found.set(o.id, {
-            dash: DASHES[index],
+            dash: o.solidLine ? null : DASHES[index],
             shape: "dot",
-            rotating: ROTATING.has(o.kind),
             stroke: true,
           });
         }
@@ -330,9 +324,8 @@ export function patterned(list: DrawList): DrawList {
         return item;
       }
       if (item.type === "polyline" || item.type === "circle" || item.type === "polygon") {
-        // Motorens egen strek på kurver følger ikke fargen, så den byttes; en strek brukeren har
-        // valgt på andre objekter står.
-        const dash = mark.rotating ? mark.dash : (item.style.dash ?? mark.dash);
+        // Behold strektypen fra grafikken. Fargemønsteret fyller inn automatisk strek.
+        const dash = item.style.dash ?? mark.dash;
         final.set(item.object, { ...mark, dash });
         return { ...item, style: { ...item.style, dash } };
       }

@@ -511,19 +511,4 @@ mod tests {
         assert!(lines[0].iter().all(|p| (p.0.hypot(p.1) - 3.0).abs() < 1e-9));
         assert!(dist(lines[0][0], *lines[0].last().unwrap()) < 1e-9);
     }
-
-    #[test]
-    #[ignore = "tidsmåling: cargo test --release -p skolecas-num timing -- --ignored --nocapture"]
-    fn timing() {
-        for s in ["x^2", "sin(x)", "tan(x)", "1/x", "floor(x)", "x^3 - 3x + sqrt(x)", "sin(1/x)"] {
-            let e = parse(s).unwrap();
-            let start = std::time::Instant::now();
-            let mut points = 0;
-            for _ in 0..50 {
-                let lines = sample_function(&e, "x", &EmptyEnv, -10.0, 10.0, 1000.0, (-7.0, 7.0));
-                points = lines.iter().map(Vec::len).sum::<usize>();
-            }
-            println!("{s}: {:?} per plott, {points} punkter", start.elapsed() / 50);
-        }
-    }
 }

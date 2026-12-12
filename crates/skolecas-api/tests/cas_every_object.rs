@@ -278,7 +278,7 @@ fn renaming_an_object_rewrites_the_rows_that_use_it() {
 fn a_shown_row_keeps_the_text_the_student_wrote() {
     let mut host = Host::new(None);
     eval(&mut host, "x^2 + 1");
-    for text in ["x^2 + 3", "Substituer(x^2 + 1; x = 3)"] {
+    for text in ["x^2 + 3", "Bytt(x^2 + 1; x = 3)"] {
         let r = host.session.cas_eval(1, text, CasMode::Exact);
         assert!(matches!(r, CasResult::Ok { .. }), "{text}: {r:?}");
         assert_eq!(rows(&host)[0].input, text);

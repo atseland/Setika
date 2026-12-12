@@ -309,6 +309,11 @@ fn f1_the_named_points_follow_the_view_after_a_pan() {
         assert!(ack.accepted);
     }
     let after = lines(&s.cas_rows()[1]);
+    // Nullpunkt(sin) har en generell løsning som hovedsvar også etter panorering.
+    let output = s.cas_rows()[1].output.clone().unwrap().text;
+    assert!(output.contains('π'));
+    assert_eq!(s.to_task().unwrap().plane.cas_rows[1].output.as_ref().unwrap().text, output);
+    assert!(s.export_markdown().unwrap().contains(&output));
     assert_ne!(before, after, "punktene i raden står der visningen ble flyttet fra");
     // Linjene sier det samme som punktene i grafikken.
     let c = s.construction_of(Plane);

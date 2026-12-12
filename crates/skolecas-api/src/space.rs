@@ -71,6 +71,17 @@ impl Session {
         }
         let (quality, curve_px) = quality.quality();
         scene.items = axes(&view, AxisOptions { axes: true, grid: true, frame: false });
+        for item in &mut scene.items {
+            if let Item3::Label { text, style, .. } = item
+                && style.color == "--axis"
+                && let Some(index) = ["x", "y", "z"].iter().position(|axis| *axis == text.as_str())
+            {
+                let label = &self.frame.views.view3d.axis_names[index];
+                if !label.is_empty() {
+                    text.clone_from(label);
+                }
+            }
+        }
         let mut items = self.surface.construction.space_items(&view, &quality, curve_px);
         self.dress_space_items(&mut items);
         scene.items.extend(items);

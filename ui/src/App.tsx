@@ -48,7 +48,7 @@ import { inApp, onHost } from "./transport";
 import { ariaBool } from "./aria";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
-import "./styles/utforsk.css";
+import "./styles/input-menu.css";
 import "./styles/egenskaper.css";
 import "./styles/shell.css";
 import "./styles/geometri.css";
@@ -181,6 +181,10 @@ export default function App() {
     }
     // Tekstfelt har sin egen angring.
     if (previewing || writes(event.target)) return;
+    if (!surfaceReady() && (key === "z" || key === "y")) {
+      event.preventDefault();
+      return;
+    }
     if (key === "z") (event.shiftKey ? redo : undo)();
     else if (key === "y") redo();
     else return;

@@ -36,6 +36,7 @@ pub struct DocSettings {
     pub labeling: Labeling,
     pub graphics: GraphicsView,
     pub graphics2: GraphicsView,
+    pub space_axes: [String; 3],
 }
 
 impl Default for DocSettings {
@@ -47,6 +48,7 @@ impl Default for DocSettings {
             labeling: Labeling::Automatic,
             graphics: GraphicsView::default(),
             graphics2: GraphicsView::default(),
+            space_axes: Default::default(),
         }
     }
 }
@@ -79,6 +81,9 @@ impl DocSettings {
         self.rounding.digits = self.rounding.digits.clamp(least, MAX_DIGITS);
         clean_view(&mut self.graphics);
         clean_view(&mut self.graphics2);
+        for label in &mut self.space_axes {
+            *label = label.chars().filter(|c| !c.is_control()).take(40).collect();
+        }
         self
     }
 
@@ -90,6 +95,7 @@ impl DocSettings {
             labeling: document.settings.labeling,
             graphics: known(&document.views.graphics),
             graphics2: known(&document.views.graphics2),
+            space_axes: document.views.view3d.axis_names.clone(),
         }
     }
 
@@ -99,6 +105,7 @@ impl DocSettings {
         document.settings.answer_form = self.answer_form;
         document.settings.angle_unit = self.angle_unit;
         document.settings.labeling = self.labeling;
+        document.views.view3d.axis_names.clone_from(&self.space_axes);
         document.settings.chosen = true;
         for (target, source) in [
             (&mut document.views.graphics, &self.graphics),
@@ -429,10 +436,22 @@ impl Session {
             return;
         }
         self.end_gesture();
+        if let Ok(saved) =
+            serde_json::to_string(&(self.settings(), self.frame.settings.chosen, self.settings_id))
+        {
+            self.surface.construction.remember_document(saved);
+        }
+        self.settings_id = next_generation();
+        self.restore_settings(settings, true);
+    }
+
+    pub(crate) fn restore_settings(&mut self, settings: DocSettings, chosen: bool) {
         settings.write(&mut self.frame);
+        self.frame.settings.chosen = chosen;
         for surface in self.surfaces_mut() {
             settings.configure(&mut surface.construction);
         }
+        self.settings_moves += 1;
         self.frame_revision += 1;
     }
 

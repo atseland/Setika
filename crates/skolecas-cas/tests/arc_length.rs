@@ -50,3 +50,18 @@ fn indefinite_does_not_assume_a_sign() {
     // F18: svaret bruker abs og er kontinuerlig; det antar ikke x + 1 > 0.
     assert_eq!(shown("Integral(sqrt(x^2 + 2x + 1); x)"), "abs(x + 1)*(x + 1)/2");
 }
+
+#[test]
+fn definite_integrals_match_the_saved_sympy_answers() {
+    for line in include_str!("data/integrals.tsv").lines() {
+        let (input, want) = line.split_once('\t').unwrap();
+        let got = shown(input);
+        if got != want {
+            assert_eq!(
+                shown(&format!("Forenkle(({got}) - ({want}))")),
+                "0",
+                "{input}: {got} mot {want}"
+            );
+        }
+    }
+}

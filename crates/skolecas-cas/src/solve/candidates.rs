@@ -571,6 +571,9 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
         }
         None => return Err(failed()),
     };
+    if domain == Domain::Real && !parameters && (searched || roots.list.is_empty()) {
+        edge::supplement(&mut roots.list, &p.f, var, &p.conditions, SEARCHED);
+    }
     finish(roots, domain)
 }
 

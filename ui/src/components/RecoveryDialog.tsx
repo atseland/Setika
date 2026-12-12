@@ -40,7 +40,12 @@ export default function RecoveryDialog() {
             <button type="button" class="leading" onClick={() => void answer(false)}>
               {t("recovery.discard")}
             </button>
-            <button type="button" class="primary" autofocus onClick={() => void answer(true)}>
+            <button
+              type="button"
+              class="tekstknapp primar"
+              autofocus
+              onClick={() => void answer(true)}
+            >
               {t("recovery.restore")}
             </button>
           </div>

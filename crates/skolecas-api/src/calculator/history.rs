@@ -165,3 +165,14 @@ mod tests {
         assert_eq!(sources(&host), ["4"]);
     }
 }
+
+#[test]
+fn decimal_suggestion_preserves_original_answer() {
+    let mut h = Host::new(None);
+    h.calc_run("10");
+    h.calc_run("ans+Sum(2,5)");
+    let suggestion = h.calc_history()[1].answer.decimal_suggestion.clone().unwrap();
+    h.calc_run("99");
+    let CalcRun::Ok { answer, .. } = h.calc_run(&suggestion) else { panic!("{suggestion}") };
+    assert_eq!(answer.exact.text, "25/2");
+}

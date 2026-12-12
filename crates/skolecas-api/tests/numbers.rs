@@ -256,7 +256,7 @@ fn spoken_numbers_use_a_decimal_point() {
 fn an_unwieldy_exact_answer_also_gets_a_decimal_value() {
     let mut h = host();
     for (text, expected) in [
-        ("1000*1.03^10", vec!["= 134391637934412192049/100000000000000000", "≈ 1343.916379"]),
+        ("1000*1.03^10", vec!["≈ 1343.916379"]),
         ("sin(30)", vec!["= sin(30)", "≈ -0.9880316241"]),
         // Overkommelige eksakte svar står alene.
         ("1/3", vec!["= 1/3"]),

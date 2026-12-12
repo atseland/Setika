@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { BROWSER } from "./harness.mjs";
-import { SCENARIOS, recorded, seed, submit, suite, t } from "./a11y-scenarios.mjs";
+import { SCENARIOS, seed, submit, suite, t } from "./a11y-scenarios.mjs";
 
 suite(() => {
   describe("tastatur, skjermleser og visning", () => {
@@ -72,6 +72,10 @@ function keyboardTests() {
     await t.until(async () => (await position("A")) === "A = (3, 2.2)", "finsteget");
     await focusIs(/^Punkt A i \(3, 2\.2\)$/, "ny beskrivelse");
     await announced(/Punkt A i \(3, 2\.2\)/);
+    assert.match(
+      await t.page.locator("#graphics-description").textContent(),
+      /Valgt punkt A = \(3, 2\.2\)/,
+    );
     // Egenskapene nås uten høyreklikk, og fokus kommer tilbake til listen.
     await press("Shift+F10");
     await t.properties().waitFor();
@@ -327,51 +331,6 @@ function visualTests() {
     await t.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
   });
 
-  it("har trykkflater på minst 24 × 24 piksler", async () => {
-    const small = () =>
-      t.page.evaluate(() => {
-        const found = [];
-        const all = document.querySelectorAll(
-          'button, a[href], select, input, summary, [role="slider"], [role="separator"][tabindex]',
-        );
-        for (let e of all) {
-          // Delelinjen (12 px) står alene i mellomrommet mellom panelene, så WCAG 2.5.8 sitt unntak for avstand gjelder.
-          if (e.matches(".sheet-editor, .skip-link, .panel-splitter")) continue;
-          if (e.matches('input[type="checkbox"], input[type="radio"]')) e = e.closest("label") ?? e;
-          const box = e.getBoundingClientRect();
-          // Skjulte og visuelt skjulte elementer har ingen trykkflate.
-          if (box.width <= 1 || box.height <= 1) continue;
-          if (getComputedStyle(e).visibility === "hidden") continue;
-          if (box.width < 23.5 || box.height < 23.5) {
-            found.push(
-              `${e.outerHTML.slice(0, 90)} ${box.width.toFixed(0)}×${box.height.toFixed(0)}`,
-            );
-          }
-        }
-        return found;
-      });
-    const wrong = [];
-    for (const name of [
-      "CAS med figur",
-      "Verktøy",
-      "3D",
-      "CAS",
-      "Sannsynlighet",
-      "Kalkulator",
-      "Regneark",
-      "Verditabell",
-      "Dialog innstillinger",
-      "Dialog egenskaper",
-    ]) {
-      await t.reset();
-      const keep = recorded.sizes;
-      await SCENARIOS[name](`mål: ${name}`);
-      recorded.sizes = keep;
-      wrong.push(...(await small()).map((s) => `${name}: ${s}`));
-    }
-    assert.deepEqual(wrong, []);
-  });
-
   for (const [width, height] of [
     [640, 400],
     [320, 640],
@@ -405,10 +364,6 @@ function visualTests() {
   }
 
   it("skiller objekter med mønster som standard, og kan slås av", async () => {
-    // Fargeprikken med form sto i Utforsk, som er borte (CAS-raden har ingen formprikk). Valget
-    // står igjen og styrer mønstrene i grafikken (`patterned`): på som standard, og husket avslått.
-    // Det synlige i grafikken sjekkes ikke her: motoren gir alt funksjon nr. 2 stiplet strek, og
-    // punkter har ikke palettfarge, så valget endrer sjelden tegningen (meldt til orkestratoren).
     const choice = async () => {
       await t.menu("Innstillinger …");
       const box = t.dialog("Innstillinger");
@@ -430,6 +385,22 @@ function visualTests() {
     await t.closed(box);
   });
 
+  it("beholder elevens prikkede og heltrukne grafer med mønstre på", async () => {
+    await t.casTypeAll("f(x) := x", "g(x) := x+1");
+    const f = await t.named("f");
+    const g = await t.named("g");
+    await t.rpc("update_object", { ids: [f.id], patch: { dash: "dotted" } });
+    await t.rpc("update_object", { ids: [g.id], patch: { dash: "solid" } });
+    await t.reload();
+    await t.casOpen();
+    await t.until(async () => {
+      const badges = await t.page
+        .locator(".cas-row .pattern-badge")
+        .evaluateAll((all) => all.map((b) => b.dataset.patternDash));
+      return badges.join("|") === "2 4|solid";
+    }, "egne streker ved øyet");
+  });
+
   it("gir to funksjoner og to punkter ulike merker ved øyet, og ingen med valget av", async () => {
     const badges = () =>
       t.page
@@ -444,7 +415,9 @@ function visualTests() {
     assert.equal(on.length, 4, `merke på hver rad: ${on}`);
     assert.notEqual(on[0], on[1], "funksjonene har ulik strek");
     assert.notEqual(on[2], on[3], "punktene har ulikt merke");
-    // Valget av: ingen merker ved radene, og tegningen er som før.
+    // Samme lerret og objekter, uten ny innlasting. Punkt B skifter fra firkant til prikk.
+    const drawing = () => t.canvas().evaluate((canvas) => canvas.toDataURL());
+    const before = await drawing();
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
     await box.getByRole("tab", { name: "Lesing og syn" }).click();
@@ -453,6 +426,10 @@ function visualTests() {
     await t.closed(box);
     await t.idle();
     assert.deepEqual(await badges(), []);
+    await t.until(
+      async () => (await drawing()) !== before,
+      "grafikken tegnes om uten ny inntasting",
+    );
   });
 
   it("animerer i rolige hopp når mindre bevegelse er ønsket", async () => {

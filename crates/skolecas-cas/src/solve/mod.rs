@@ -30,11 +30,12 @@ use skolecas_expr::msg;
 
 mod candidates;
 mod cases;
+pub(crate) mod edge;
 mod forms;
 mod inversion;
 mod nsolve;
 mod parametric;
-mod polynomials;
+pub(crate) mod polynomials;
 mod stretch;
 mod systems;
 
@@ -258,7 +259,16 @@ impl Root {
             return decimal_complex(&self.value);
         }
         let e = convert::to_expr(&self.value)?;
-        if self.exact { Ok(e) } else { numeric::approximate(&e, DIGITS) }
+        if self.exact {
+            return Ok(e);
+        }
+        if let Some(v) = numeric::value(&self.value)
+            && v.fract() != 0.
+            && numeric::round_significant(v, DIGITS).fract() == 0.
+        {
+            return numeric::decimal_expr(v, 17);
+        }
+        numeric::approximate(&e, DIGITS)
     }
 }
 

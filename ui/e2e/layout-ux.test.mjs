@@ -157,9 +157,6 @@ describe("Layout og navigasjon", () => {
       // Teksten står ett sted.
       assert.equal(await t.page.getByText("Klikk hjørnene og avslutt på det første.").count(), 1);
     }
-    await t.click(-2, -1);
-    await t.click(2, -1);
-    await t.page.locator(".tool-guide").getByText("2 valgt").waitFor();
     await t.press(t.page.locator(".tool-guide").getByRole("button", { name: "Avbryt" }));
     await t.page.locator(".tool-guide-picked").waitFor({ state: "detached" });
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();

@@ -47,6 +47,7 @@ mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[do
   template-klasser eller `.map` i JSX står igjen. `prefs.ts:211` (zoom til Tauri) og `RegressionPanel.tsx:171`
   (speiler til global `shownModel`) er ekte sideeffekter og står som effekter.
 - **F2 Solid:** `SheetStatsDialog.tsx:228`/`:236` henter uten `.catch`, og ingen `<Errored>` finnes i `ui/src`. [kode]
+  **Status 2026-12-12:** E32 rettet med lokal feilhåndtering i begge visningene.
 - **F3 Solid:** 13 props lest på toppnivå i komponentkroppen og 7 `createSignal(props.x)`; oppfører seg som i 1.x, og
   omskriving endrer semantikk (fase 3). [kode] **Status 2026-12-11 (S13):** øyeblikksbildene står, med begrunnet
   `solid/reactivity`-unntak; `PythonFigure` (markører og mønstre) fulgte ikke skalaen `k` og er rettet.

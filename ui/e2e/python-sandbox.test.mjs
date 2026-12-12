@@ -152,13 +152,13 @@ test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", {
       "print('builtins:', getattr(builtins, 'hemmelig', None))",
       "print('tmp:', os.path.exists('/tmp/hemmelig.txt'))",
       "print('cwd:', os.path.exists('hemmelig.txt'))",
-      "print('indexedDB:', getattr(js, 'indexedDB', None), 'caches:', getattr(js, 'caches', None), 'storage:', getattr(js.navigator, 'storage', None))",
+      "print('indexedDB:', getattr(js, 'indexedDB', None), 'caches:', getattr(js, 'caches', None), 'storage:', getattr(js.navigator, 'storage', None), 'buckets:', getattr(js.navigator, 'storageBuckets', None))",
     ].join("\n"),
   );
   assert.match(out, /globalThis: None/);
   assert.match(out, /builtins: None/);
   assert.match(out, /tmp: False/);
   assert.match(out, /cwd: False/);
-  assert.match(out, /indexedDB: None caches: None storage: None/);
+  assert.match(out, /indexedDB: None caches: None storage: None buckets: None/);
   await app.rpc("exam_end");
 });

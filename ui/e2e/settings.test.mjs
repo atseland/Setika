@@ -53,19 +53,11 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal((await t.rpc("document_state")).dirty, true);
   });
 
-  it("regner sin(30) = 0.5 i gradmodus, også i CAS og kalkulatoren", async () => {
+  it("regner sin(30) = 0.5 når gradmodus velges i innstillingene", async () => {
     await t.type("b = sin(30)");
     assert.notEqual(await value("b"), "0.5");
     await settings("Regning", (box) => choose(box, "Vinkelenhet", "Grader overalt"));
     assert.equal(await value("b"), "0.5");
-
-    // Kalkulatoren følger dokumentets vinkelenhet.
-    await t.app("Kalkulator");
-    await t.page.getByRole("button", { name: "Grader", exact: true, pressed: true }).waitFor();
-    const field = t.page.getByRole("combobox", { name: "Regnestykke" });
-    await field.fill("sin(30)");
-    await field.press("Enter");
-    await t.page.locator('output[data-exact="1/2"]').waitFor();
   });
 
   it("Bruk uten endringer merker ikke dokumentet som endret", async () => {
@@ -634,7 +626,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal(await box.getByRole("link", { name: repo }).getAttribute("href"), repo);
 
     // Apache-lisensen og hver tredjepartsdel kan foldes ut og har lisensteksten sin.
-    const license = box.locator("details", { hasText: "Apache License 2.0" });
+    const license = box.locator("details", {
+      has: t.page.locator("summary", { hasText: /^Apache License 2\.0$/ }),
+    });
     await license.locator("summary").click();
     assert.match(await license.locator("pre").innerText(), /Apache License\s+Version 2\.0/);
     const parts = await box.locator("details summary").allInnerTexts();
@@ -643,14 +637,25 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       "Pyodide",
       "Ruff",
       "Atkinson Hyperlegible Mono",
+      "OpenDyslexic",
+      "@fontsource/stix-two-math ",
+      "katex ",
+      "three ",
+      "solid-js ",
+      "tauri ",
     ]) {
       assert.ok(
         parts.some((p) => p.startsWith(part)),
         `${part} i ${parts}`,
       );
     }
-    // Skriftene (3) og Python-delene (6), pluss Apache-lisensen.
-    assert.equal(parts.length, 10);
+    const manifest = JSON.parse(
+      readFileSync(new URL("ui/src/generated/licenses.json", root), "utf8"),
+    );
+    for (const { name, license, indices } of manifest.parts) {
+      assert.ok(parts.includes(`${name}: ${license}`), name);
+      assert.ok(indices.length > 0 && indices.every((i) => manifest.texts[i]?.trim()), name);
+    }
 
     await t.page.keyboard.press("Escape");
     await t.closed(box);

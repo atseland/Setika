@@ -65,6 +65,7 @@ export default function CasComposer(props: { ctx: CasCtx }) {
           <InputError
             error={e()}
             id={`cas-error-${composer()}`}
+            onCorrect={(source) => ctx.rewrite(composer(), source)}
             onCreateSliders={() => void show(composer(), true, true)}
           />
         )}

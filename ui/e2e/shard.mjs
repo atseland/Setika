@@ -40,9 +40,6 @@ const SECONDS = {
   "shell.test.mjs": 7,
   "files.test.mjs": 5,
   "touch.test.mjs": 4,
-  "i18n-text.test.mjs": 1,
-  "queue.test.mjs": 1,
-  "shared-ui.test.mjs": 1,
 };
 /** Antatt tid for en fil som ikke står over. */
 const UNKNOWN = 30;

@@ -198,6 +198,7 @@ export class PythonRunner {
     const result = new Promise<RunResult>((done) => (this.pending = { id, done }));
     await this.start();
     if (!this.isPending(id)) return result; // Stoppet mens Python startet.
+    if (this.shared) Atomics.store(new Int32Array(this.shared.interrupt), 0, 0);
     this.setState("running");
     this.send({ type: "run", id, code, files });
     return result;

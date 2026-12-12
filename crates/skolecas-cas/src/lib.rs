@@ -246,7 +246,12 @@ pub fn expand(expr: &Expr) -> Result<Expr> {
     })
 }
 
-/// Faktoriser over de rasjonale tallene. Heltall primtallsfaktoriseres.
+/// Faktoriser med komplekse røtter også for andregradsfaktorer.
+pub fn complex_factor(expr: &Expr) -> Result<Expr> {
+    budget::run(&[expr], || map_parts(expr, &|n| factor::over(&n, Domain::Complex)))
+}
+
+/// Faktoriser med reelle røtter. Heltall primtallsfaktoriseres.
 pub fn factor(expr: &Expr) -> Result<Expr> {
     budget::run(&[expr], || map_parts(expr, &|n| factor::factor(&n)))
 }
@@ -612,23 +617,25 @@ fn roots_found(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<
     })
 }
 
-/// Lokale topp- og bunnpunkter. Med `range` er funksjonen definert på det lukkede intervallet, og
-/// endepunktene teller med.
-pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
-    let ends = range.map(|(a, b)| (bound(a), bound(b)));
-    let kinds = [PointKind::Maximum, PointKind::Minimum];
-    let points = stationary_points(expr, var, range, ends.as_ref().map(|(a, b)| (a, b)), &kinds)?;
-    Ok(points.into_iter().map(|(_, point)| point).collect())
+/// Et intervall med en pol må ikke gi en tilsynelatende global ekstremverdi.
+pub fn has_pole(expr: &Expr, var: &str, a: f64, b: f64) -> Result<bool> {
+    budget::run(&[expr], || {
+        Ok(integrate::definite::singularity(
+            &function_node(expr)?,
+            &domain_of(expr, var)?,
+            var,
+            a,
+            b,
+            true,
+        ))
+    })
 }
 
-/// Endepunktet `v` som uttrykk: et helt tall er eksakt.
-fn bound(v: f64) -> Expr {
-    let positive = if v.fract() == 0.0 && v.abs() < 1e15 {
-        Expr::int(v.abs() as i64)
-    } else {
-        skolecas_expr::Number::decimal(v.abs()).map_or(Expr::int(0), Expr::Number)
-    };
-    if v < 0.0 { Expr::negate(positive) } else { positive }
+/// Lokale topp- og bunnpunkter i det indre av definisjonsmengden.
+pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
+    let kinds = [PointKind::Maximum, PointKind::Minimum];
+    let points = stationary_points(expr, var, range, None, &kinds)?;
+    Ok(points.into_iter().map(|(_, point)| point).collect())
 }
 
 /// Punktene av typene `wanted` (topp, bunn, terrasse) i stigende rekkefølge etter `x`, med typen
@@ -653,7 +660,6 @@ pub fn stationary_points(
             found_ends = [Some(root(a)?), Some(root(b)?)];
         } else if let Some(given) = given_ends(expr, var) {
             range = range.or(given.range());
-            found_ends = [given.lower, given.upper].map(|end| end.and_then(|(_, e)| root(&e).ok()));
         }
         let found = analysis::stationary(
             &function_node(expr)?,

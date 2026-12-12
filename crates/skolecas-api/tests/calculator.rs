@@ -198,3 +198,19 @@ fn the_history_is_not_touched_when_the_figure_changes() {
     assert_eq!(reply(&mut host, "a + b"), "a + b");
     assert_eq!(host.calc_history()[..before.len()], before[..]);
 }
+
+#[test]
+fn fallback_is_marked_in_both_calculator_forms() {
+    let a = answer(&Session::new(), "Løs(cos(x)=x; x)", &[]);
+    assert_eq!(a.note.unwrap().code, "solve.approximate");
+    for line in a.result.iter().chain(&a.decimal_result) {
+        assert_eq!(line.sign, skolecas_api::ResultSign::Approx);
+    }
+}
+
+#[test]
+fn decimal_input_keeps_exact_value_for_reuse() {
+    let a = answer(&Session::new(), "1.5/7", &[]);
+    assert_eq!(a.result, a.decimal_result);
+    assert_ne!(a.exact.text, a.result[0].value.text);
+}

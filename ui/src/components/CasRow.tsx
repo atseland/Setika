@@ -1,5 +1,5 @@
 // Én lagret rad i CAS-loggen: radnummer, øye, inntasting, svar med merker («Definisjon»/«Likning»,
-// «Fra figuren», «Nye punkter»), S⇔D, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
+// «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
 // fra bølge 1R festes i CasRowExtras (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
 import { type Accessor, Show } from "solid-js";
 import { type CasRow as CasRowDto } from "../api";
@@ -8,6 +8,7 @@ import { rowLines } from "../lists";
 import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../sliders";
 import Clip from "./Clip";
 import Formula from "./Formula";
+import DecimalSuggestion from "./DecimalSuggestion";
 import InputError from "./InputError";
 import ResultLines from "./ResultLines";
 import Note from "./Note";
@@ -31,6 +32,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     ctx;
   const { reading, setReading, flip, interpret, check, remove, focusRow, setUnreadable } = ctx;
   const row = index + 1;
+  const flipLabel = () => t(slot().showingDecimal ? "cas.toExact" : "cas.toDecimal", { row });
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = () => rowObject(slot());
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
@@ -183,6 +185,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             <InputError
               error={e()}
               id={`cas-error-${row}`}
+              onCorrect={(source) => ctx.rewrite(row, source)}
               onCreateSliders={() => void show(row, true, true)}
             />
           )}
@@ -283,17 +286,13 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 <button
                   type="button"
                   class="ikonknapp cas-flip"
-                  aria-label={t("cas.flip", { row })}
-                  title={t("cas.flip", { row })}
+                  aria-label={flipLabel()}
+                  title={flipLabel()}
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void flip(row)}
                 >
-                  <svg class="ik cas-flip-ik" viewBox="0 0 44 18" aria-hidden="true">
-                    <path d="M10 4.5C8.5 2 2 2 2 5.5S10 8.5 10 12.5 3.5 17 1.5 14" />
-                    <path d="M15 7h14M15 11h14M17.5 4.5 14.5 9l3 4.5M26.5 4.5l3 4.5-3 4.5" />
-                    <path d="M32 1.5v15h4a7.5 7.5 0 0 0 0-15z" />
-                  </svg>
+                  <span aria-hidden="true">{slot().showingDecimal ? "=" : "≈"}</span>
                 </button>
               </Show>
             </div>
@@ -325,6 +324,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               </div>
             )}
           </Show>
+          <Show when={slot().decimalSuggestion}>
+            {(source) => (
+              <DecimalSuggestion
+                source={source()}
+                onAccept={(text) => ctx.rewrite(row, text, slot().mode)}
+              />
+            )}
+          </Show>
           <Show when={slot().fromFigure}>
             {(figure) => <Note class="hint cas-figure" note={figure()} />}
           </Show>
@@ -339,12 +346,21 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           {/* Ett navn har én definisjon (R-a): feilen og påstanden peker til raden som definerer. */}
+          <Show when={!slot().error && slot().note}>
+            {(note) => (
+              <Note
+                class={
+                  slot().definedIn
+                    ? "hint cas-figure cas-defined-above"
+                    : "hint cas-figure cas-note"
+                }
+                note={note()}
+              />
+            )}
+          </Show>
           <Show when={slot().definedIn}>
             {(at) => (
               <>
-                <Show when={!slot().error && slot().note}>
-                  {(note) => <Note class="hint cas-figure cas-defined-above" note={note()} />}
-                </Show>
                 <button
                   type="button"
                   class="tekstknapp kant cas-go-to"

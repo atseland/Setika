@@ -542,7 +542,7 @@ export default function RegressionPanel() {
                     <Show when={!blank(point())}>
                       <button
                         type="button"
-                        class="icon-button"
+                        class="ikonknapp"
                         tabindex="-1"
                         disabled={locked()}
                         aria-label={t("table.removeRow", { row: row + 1 })}
@@ -608,6 +608,22 @@ export default function RegressionPanel() {
                       </select>
                     </label>
                   </Show>
+                  <Show when={kind === "exponential" || kind === "power"}>
+                    <div class="model-option">
+                      <For each={[false, true]}>
+                        {(direct) => (
+                          <button
+                            type="button"
+                            class="tekstknapp kant mat"
+                            aria-pressed={ariaBool(options().direct === direct)}
+                            onClick={() => setOption({ direct })}
+                          >
+                            {t(direct ? "regression.direct" : "regression.logFit")}
+                          </button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
                   <Show when={kind === "exponential"}>
                     <div class="model-option" role="group" aria-label={t("regression.form")}>
                       <button
@@ -653,7 +669,7 @@ export default function RegressionPanel() {
         <div class="regression-actions">
           <button
             type="button"
-            class="primary"
+            class="tekstknapp primar"
             disabled={!chosenFits() || locked()}
             onClick={apply}
           >

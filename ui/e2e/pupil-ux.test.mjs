@@ -278,7 +278,7 @@ describe("Elev- og lærerflyt", () => {
     // Punktene settes som formler, så teksten sjekkes bare i starten.
     await view
       .locator(".cas-new-points")
-      .getByText(/^Nye punkter:/)
+      .getByText(/^Punkter:/)
       .waitFor();
     // Sirkelen og punktene A og B eies av raden, så objektlisten er tom og står ikke.
     assert.equal(await view.getByRole("heading", { name: "Objekter", exact: true }).count(), 0);

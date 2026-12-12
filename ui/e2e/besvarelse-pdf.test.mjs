@@ -263,7 +263,7 @@ describe("PDF-forhåndsvisningen", () => {
       "vedlegget",
     );
     const appendix = (await pageTexts()).find((text) => /Vedlegg: CAS-logg/.test(text));
-    assert.match(appendix, /Nye punkter:/);
+    assert.match(appendix, /Punkter:/);
     assert.ok(
       appendix.includes(broken.error.message),
       `feilmeldingen «${broken.error.message}» står i vedlegget`,

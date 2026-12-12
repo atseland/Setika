@@ -488,6 +488,7 @@ pub enum GridType {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct View3d {
+    pub axis_names: [String; 3],
     pub camera: Camera,
     /// Kameraet er lagret av en visning. Uten dette har filen bare standardverdiene.
     pub camera_saved: bool,

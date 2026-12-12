@@ -80,7 +80,8 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "set_settings" => {
             // Valgene gjelder hele dokumentet, så alle oppgavene får dem.
             let settings = arguments::<NewSettings>(args)?.settings;
-            host.each_session(|session| session.set_settings(settings.clone()));
+            host.session.set_settings(settings);
+            host.sync_document_settings();
             reply(host.session.settings())
         }
         "view_state" => reply(host.session.view_state()),
@@ -104,5 +105,19 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(host.exam_status())
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
+    }
+}
+
+#[test]
+fn document_settings_undo_and_redo_affect_all_tasks() {
+    let mut h = Host::new(None);
+    h.task_add(None).unwrap();
+    let old = h.session.settings();
+    let mut new = old.clone();
+    new.angle_unit = skolecas_doc::AngleUnit::Degrees;
+    rpc(&mut h, "set_settings", serde_json::json!({"settings":new})).unwrap();
+    for (action, expected) in [("undo", old), ("redo", new)] {
+        crate::rpc::call(&mut h, action, serde_json::json!({})).unwrap();
+        assert!(h.sessions().all(|(_, s)| s.settings() == expected));
     }
 }

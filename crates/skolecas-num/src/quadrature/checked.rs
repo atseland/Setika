@@ -76,7 +76,7 @@ fn refusal(f: &dyn Fn(f64) -> f64, panel: (f64, f64), range: (f64, f64)) -> Refu
 }
 
 /// Flest punkter integranden kan ha strukturen sin samlet rundt.
-const MAX_FEATURES: usize = 40;
+pub const MAX_FEATURES: usize = 40;
 
 /// Delepunkter rundt origo i tierpotenser og jevnt utover, ellers forsvinner en smal topp i et
 /// bredt intervall.

@@ -94,7 +94,7 @@ function Values(props: { only?: number }) {
         <Show when={loaded()}>
           <div class="empty-state">
             <p class="hint">{t("table.noFunctions")}</p>
-            <button type="button" class="primary" onClick={toInput}>
+            <button type="button" class="tekstknapp primar" onClick={toInput}>
               {t("layout.table.goInput")}
             </button>
           </div>
@@ -333,7 +333,7 @@ function Points() {
                     <Show when={!blank(point())}>
                       <button
                         type="button"
-                        class="icon-button"
+                        class="ikonknapp"
                         aria-label={t("table.removeRow", { row: row + 1 })}
                         onClick={() => remove(row)}
                       >

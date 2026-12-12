@@ -63,9 +63,102 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     }
 }
 
+/// Skilletegn mellom tall i oppsummeringskommandoer, uten komma i f.eks. lister og punkter.
+pub(crate) fn summary_commas(src: &str) -> Option<Vec<usize>> {
+    use crate::commands::{Op, Owner, find_any_case};
+    use crate::lexer::{ParseContext, Tok, lex};
+
+    if !src.contains(',') || !src.contains('(') {
+        return None;
+    }
+    let tokens = lex(src, &ParseContext::default()).ok()?;
+    let mut stack = Vec::new();
+    let mut changes = Vec::new();
+
+    for (i, token) in tokens.iter().enumerate() {
+        match token.tok {
+            Tok::LParen => {
+                let summary = i > 0
+                    && matches!(&tokens[i - 1].tok, Tok::Name { name, .. }
+                    if matches!(find_any_case(Owner::List, name).map(|cmd| cmd.op),
+                        Some(Op::List(op)) if op.summarizes()));
+                stack.push((summary, changes.len()));
+            }
+            Tok::LBrack | Tok::LBrace | Tok::LAngle => stack.push((false, changes.len())),
+            Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => {
+                stack.pop()?;
+            }
+            // Semikolon skiller f.eks. summetegnets uttrykk fra indeks og grenser.
+            Tok::Semi => {
+                if let Some((active, start)) = stack.last_mut() {
+                    if *active {
+                        changes.truncate(*start);
+                    }
+                    *active = false;
+                }
+            }
+            Tok::Comma
+                if matches!(stack.last(), Some((true, _)))
+                    && matches!(tokens[i - 1].tok, Tok::Num(_))
+                    && matches!(tokens.get(i + 1)?.tok, Tok::Num(_)) =>
+            {
+                changes.push(token.span.start);
+            }
+            _ => {}
+        }
+    }
+    (!changes.is_empty()).then_some(changes)
+}
+
+/// Mulig desimalkomma i et gyldig statistikkall. Bare et forslag: argumentene
+/// i det opprinnelige uttrykket skal fortsatt regnes hver for seg.
+pub fn summary_decimal_suggestion(src: &str) -> Option<String> {
+    let mut fixed = None;
+    // Ett siffer kan ikke brukes på begge sider av to desimaltegn i f.eks. 1,2,3.
+    let mut used_until = 0;
+    for pos in summary_commas(src)? {
+        if let Some(found) = at(src, pos)
+            && found.span.start >= used_until
+        {
+            fixed.get_or_insert_with(|| src.to_owned()).replace_range(pos..pos + 1, ".");
+            used_until = found.span.end;
+        }
+    }
+    fixed
+}
+
 #[cfg(test)]
 mod tests {
     use crate::parse;
+
+    #[test]
+    fn only_unspaced_summary_arguments_offer_decimals() {
+        use super::summary_decimal_suggestion as suggest;
+        for (input, wanted) in [
+            ("Maks(2,5)", "Maks(2.5)"),
+            ("Sum(2,5, 4)", "Sum(2.5, 4)"),
+            ("Snitt(1,5, 2,5)", "Snitt(1.5, 2.5)"),
+            ("2*Median(-1,5, 3)", "2*Median(-1.5, 3)"),
+            ("Mean(1,5, 4)", "Mean(1.5, 4)"),
+            ("Sum(1,2,3)", "Sum(1.2,3)"),
+        ] {
+            assert_eq!(suggest(input).as_deref(), Some(wanted), "{input}");
+        }
+        for input in [
+            "Maks(2, 5)",
+            "Maks(2.5,4)",
+            "Sum(k^2; k,1,10)",
+            "Sum({2,5})",
+            "Sum((2,5), 7)",
+            "Sum(sin(2,5), 7)",
+            "Liste(1,2)",
+            "A = (2,5)",
+            "f(2,5)",
+            "2,5",
+        ] {
+            assert_eq!(suggest(input), None, "{input}");
+        }
+    }
 
     #[test]
     fn a_comma_that_looks_like_a_decimal_separator_is_explained() {

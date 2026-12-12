@@ -410,7 +410,13 @@ fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
     match value {
         Expr::Number(_) | Expr::Constant(_) => true,
         Expr::Symbol(name) => match locals.get(name) {
-            Some(function) => !function,
+            Some(function) => {
+                !function
+                    && !c
+                        .find(name)
+                        .and_then(|id| c.get(id))
+                        .is_some_and(|o| matches!(o.kind, ObjectKind::Point | ObjectKind::Point3))
+            }
             None => c
                 .find(name)
                 .and_then(|id| c.get(id))
@@ -822,6 +828,7 @@ fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
 }
 
 struct Outcome {
+    approximate: bool,
     output: Option<ValueDto>,
     status: CasStatus,
     error: Option<ErrorDto>,
@@ -847,6 +854,7 @@ impl Outcome {
             lines: Vec::new(),
             decimal: None,
             boolean: None,
+            approximate: false,
             note: None,
             used: Vec::new(),
         }
@@ -867,6 +875,7 @@ impl Outcome {
             lines: Vec::new(),
             decimal: None,
             boolean: None,
+            approximate: false,
             note: None,
             used: Vec::new(),
         }
@@ -901,7 +910,24 @@ fn measured_from(
         // Er alt objektene bygger på skrevet inn, regner motoren målingen eksakt i navnene
         // objektene er skrevet med; ellers er det tallet i figuren som måles.
         let value = match exact_measure(name, args, c) {
-            Some(exact) => measured_from(&exact, c, definitions, used),
+            Some(exact) => {
+                // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
+                let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
+                // Figurens parametre tilhører konstruksjonen, også når en CAS-rad skygger for dem.
+                // Behold frie glidere i Løs og la CAS regne røtter eksakt.
+                use symbolic::{Binding, Lookup};
+                let lookup = symbolic::lookup(c);
+                let expanded = rewrite(&exact, &|node| {
+                    let Expr::Symbol(name) = node else { return None };
+                    let local = definitions.get(name)?;
+                    let Binding::Value(value) = lookup.binding(name)? else { return None };
+                    if *local == Definition::plain(None, value.clone()) {
+                        return None;
+                    }
+                    Some(value)
+                });
+                measured_from(&expanded, c, definitions, used)
+            }
             None => symbolic::number(c.eval(e).ok()?).ok()?,
         };
         used.borrow_mut().extend(args.iter().filter_map(|a| match a {
@@ -992,6 +1018,7 @@ fn run(
         error: None,
         result: Some(result),
         boolean: None,
+        approximate: false,
         note: None,
         used: Vec::new(),
     };
@@ -1013,12 +1040,25 @@ fn run(
         return Outcome { used, ..ok(&readable(&result), shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    let approximate = skolecas_cas::was_approximated();
+    let asked = cas_engine::with_command(mode, &expr);
+    let solve = crate::solve_note::operation(&asked);
+    use commands::CasOp;
+    let carried = if mode == CasMode::Numeric && answer.is_ok() {
+        cas.evaluate(CasMode::Exact, &expr, definitions).ok()
+    } else {
+        answer
+            .as_ref()
+            .ok()
+            .filter(|_| approximate || matches!(solve, Some(CasOp::Solve | CasOp::ComplexSolve)))
+            .cloned()
+    };
     used.extend(measured_names());
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
     // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
     // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
     let decimal_row = mode != CasMode::Numeric
-        && (skolecas_cas::was_approximated()
+        && (approximate
             || skolecas_cas::has_decimal(&expr)
             || used.iter().any(|n| {
                 definitions
@@ -1042,28 +1082,42 @@ fn run(
     });
     match answer {
         Ok(result) => {
-            let question = cas_engine::with_command(mode, &expr);
-            let question = cas_engine::with_functions(&question, definitions);
+            let question = cas_engine::with_functions(&asked, definitions);
             let mut read = angles::read_back(c.degrees(), &question, &result);
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()
                 && mode == CasMode::Numeric
-                && let Ok(exact) = cas.evaluate(CasMode::Exact, &expr, definitions)
-                && let Some(angles) = skolecas_cas::degree_solutions(&question, &exact)
+                && let Some(exact) = &carried
+                && let Some(angles) = skolecas_cas::degree_solutions(&question, exact)
                 && let Ok(decimal) = cas_engine::decimal_of(true, &angles)
             {
                 read = decimal;
             }
-            let asked = cas_engine::with_command(mode, &expr);
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
+            if approximate {
+                read = rewrite(&read, &|e| {
+                    let Expr::Number(skolecas_expr::Number::Decimal { value, .. }) = e else {
+                        return None;
+                    };
+                    let rounded = skolecas_expr::format::round_significant(*value, 12);
+                    if rounded.fract() == 0.0 && value.fract() != 0.0 {
+                        return None;
+                    }
+                    skolecas_expr::Number::decimal(rounded).map(Expr::Number)
+                });
+            }
             let value = shown(&format::rounded_expr(&read));
             let decided = match predicate {
                 true => predicate_truth(&result),
                 false => decided(mode, &expr, &result),
             };
-            let mut outcome = Outcome { note, used, ..ok(&read, value, result) };
+            let mut outcome = Outcome { note, used, ..ok(&read, value, carried.unwrap_or(result)) };
+            outcome.approximate = approximate;
+            if approximate && let Some(note) = crate::solve_note::approximation(solve) {
+                outcome.note = Some(note);
+            }
             outcome.decimal = result::decimal_lines(mode, &read, &outcome.lines, c.degrees());
             if mode == CasMode::Exact
                 && let Some(before) = exact_text
@@ -1168,17 +1222,30 @@ fn with_parameters(
     full: &Expr,
     outcome: Outcome,
     local: impl Fn(&str) -> bool,
+    scopes: (&Definitions, &mut Definitions),
     c: &Construction,
     cas: &SymbolicCas,
-    definitions: &Definitions,
 ) -> Outcome {
+    let (definitions, parameters) = scopes;
     if outcome.error.is_some() || !matches!(full, Expr::Assign { params: Some(_), .. }) {
         return outcome;
     }
     // Glidere i figuren, også de en rad viser (`a := 2` med glider); et lokalt tall med samme
     // navn er ingen glider.
-    let sliders: Vec<String> = full
-        .free_symbols()
+    let names = names_in(full);
+    let mut symbols = full.free_symbols();
+    for d in names.iter().filter_map(|name| parameters.get(name)) {
+        for piece in &d.pieces {
+            symbols.extend(
+                piece
+                    .value
+                    .free_symbols()
+                    .into_iter()
+                    .filter(|s| !d.params.iter().flatten().any(|p| p == s)),
+            );
+        }
+    }
+    let sliders: Vec<String> = symbols
         .into_iter()
         .filter(|n| c.find(n).and_then(|id| c.get(id)).is_some_and(|o| o.slider.is_some()))
         .filter(|n| !local(n))
@@ -1187,12 +1254,21 @@ fn with_parameters(
         return outcome;
     }
     let mut without = definitions.clone();
+    // Bare visningen arver de symbolske funksjonene. Tallverdien brukes fortsatt i g(2).
+    for name in names {
+        if let Some(d) = parameters.get(&name) {
+            without.insert(name, d.clone());
+        }
+    }
     for name in &sliders {
         without.remove(name);
     }
     let symbolic = run(saved.mode, full.clone(), c, cas, &without);
     if symbolic.error.is_some() || symbolic.output.is_none() {
         return outcome;
+    }
+    if let Some(Expr::Assign { name, params, pieces }) = symbolic.result {
+        parameters.insert(name, Definition::pieces(params, pieces));
     }
     Outcome { lines: symbolic.lines, output: symbolic.output, decimal: symbolic.decimal, ..outcome }
 }
@@ -1269,6 +1345,7 @@ fn pass(
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
+    let mut parameters = Definitions::new();
     let mut sequential = figure_definitions.clone();
     sequential.retain(|name, _| !locals.is_below(name));
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
@@ -1309,6 +1386,9 @@ fn pass(
             let trace = &r.last.traces[index];
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
+                if let Some(d) = &trace.parameterized {
+                    parameters.insert(name.clone(), d.clone());
+                }
                 match &trace.after {
                     Some(definition) => sequential.insert(name.clone(), definition.clone()),
                     None => sequential.remove(name),
@@ -1337,6 +1417,7 @@ fn pass(
         // navn som ikke var definert: får et av dem en definisjon, kan svaret bli et annet
         // (Codex F4).
         let seen = cas_engine::Seen::start();
+        let mut circle = None;
         let mut after = None;
         let mut defined = None;
         let mut equation = false;
@@ -1352,8 +1433,13 @@ fn pass(
         let definitions = &sequential;
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
         let edit_latex = edit_latex(&saved.input, &locals.context);
+        let mut derivative = saved.mode == CasMode::Derivative;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
+                if let Expr::Call { name, .. } = &expr {
+                    derivative |= commands::named(name)
+                        .any(|r| matches!(r.op, Op::Cas(commands::CasOp::Derivative)));
+                }
                 reads.extend(names_in(&expr));
                 interpretation = choice;
                 let references_rows = !refs.is_empty();
@@ -1408,7 +1494,7 @@ fn pass(
                             true => Outcome::echo(full.clone()),
                             false => run(CasMode::Keep, full.clone(), c, cas, definitions),
                         };
-                        figure_outcome(saved, kept, c, cas, definitions)
+                        figure_outcome(saved, kept, c, cas, definitions, &mut circle)
                     }
                     (_, _, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
@@ -1436,7 +1522,7 @@ fn pass(
                         } else if builds_figure(saved, full, &outcome, c, &locals) {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
-                            figure_outcome(saved, kept, c, cas, definitions)
+                            figure_outcome(saved, kept, c, cas, definitions, &mut circle)
                         } else if defines_by_cases(full, &outcome) {
                             run(CasMode::Keep, full.clone(), c, cas, definitions)
                         } else {
@@ -1474,7 +1560,15 @@ fn pass(
                 let outcome = match (&full, sequence.is_none() && !is_figure) {
                     (Some(full), true) => {
                         let local = |n: &str| locals.contains_key(n) && !live(rows, c, n);
-                        with_parameters(saved, full, outcome, local, c, cas, definitions)
+                        with_parameters(
+                            saved,
+                            full,
+                            outcome,
+                            local,
+                            (definitions, &mut parameters),
+                            c,
+                            cas,
+                        )
                     }
                     _ => outcome,
                 };
@@ -1520,13 +1614,15 @@ fn pass(
                 sequential.insert(name.clone(), d.clone());
             }
         }
-        let shown = saved.object(c).is_some();
+        let shown =
+            saved.object(c).is_some_and(|o| o.kind != ObjectKind::Function || o.style.visible);
         let undefined_names = match outcome.error.is_none() {
             true => wanted_sliders(c, rows, row, &locals, &mut trial),
             false => Vec::new(),
         };
-        // Et svar som bare er et tall, gir ingenting å vise i grafikken.
-        let number_only = outcome.error.is_none()
+        // En konstant derivert kan vises som en vannrett graf i planet.
+        let number_only = !(derivative && c.dimension() == Dimension::Plane)
+            && outcome.error.is_none()
             && outcome.boolean.is_none()
             && defined.is_none()
             && !shown
@@ -1536,17 +1632,19 @@ fn pass(
                     && r.free_symbols().is_empty()
                     && skolecas_expr::eval_f64(r, &skolecas_expr::EmptyEnv).is_ok()
             });
-        let result = outcome.result;
+        // Navnet beholder konstruksjonen, mens $n og #n får likningen.
+        let result = circle.or(outcome.result);
         let conic = match outcome.error {
             None => conic_answer(saved, c, is_figure),
             Some(_) => None,
         };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
         let alternate = outcome.decimal.is_some() && conic.is_none();
+        let showing_decimal = alternate && (form == AnswerForm::Decimal) != saved.flipped;
         let mut lines = outcome.lines;
         let mut output = outcome.output;
         if let Some(decimal) = outcome.decimal
-            && (form == AnswerForm::Decimal) != saved.flipped
+            && showing_decimal
         {
             // Opplesing, lagret svar og eksport følger formen raden står i. `$n` og definisjoner
             // bruker fortsatt det eksakte uttrykket (`result`).
@@ -1564,15 +1662,34 @@ fn pass(
         let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
         reads.extend(figure.iter().cloned());
         reads.extend(seen.finish());
+        let refs = placeholders(&saved.input).1;
+        let approximate = outcome.approximate
+            || refs.iter().any(|n| {
+                n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
+            })
+            || outcome.used.iter().any(|name| {
+                traces
+                    .iter()
+                    .rev()
+                    .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
+                    .is_some_and(|t| t.approximate)
+            });
+        if approximate {
+            for line in &mut lines {
+                line.sign = ResultSign::Approx;
+            }
+        }
         let trace = Trace {
+            approximate,
             saved: saved.clone(),
             result: result.clone(),
             marks: figure.clone(),
+            parameterized: passed.as_ref().and_then(|(name, ..)| parameters.get(name)).cloned(),
             passed: passed.clone(),
             after,
             listed,
             reads,
-            refs: placeholders(&saved.input).1,
+            refs,
         };
         if let Some(r) = reuse {
             // Raden er regnet ut på nytt. Gir den radene under noe annet enn navnene, numrene og
@@ -1600,14 +1717,20 @@ fn pass(
             output,
             result: lines,
             alternate,
+            showing_decimal,
             boolean: outcome.boolean,
             status: outcome.status,
-            error: outcome.error,
             shown,
             number_only,
             defines: defined,
             equation,
             interpretation,
+            decimal_suggestion: if outcome.error.is_none() {
+                skolecas_expr::summary_decimal_suggestion(&saved.input)
+            } else {
+                None
+            },
+            error: outcome.error,
             note: outcome.note.map(Into::into),
             from_figure,
             new_points,
@@ -1629,6 +1752,7 @@ fn pass(
 /// for å regnes ut igjen ([`Reuse`]).
 #[derive(Clone)]
 struct Trace {
+    approximate: bool,
     saved: Row,
     /// Det `$n` til raden gir.
     result: Option<Expr>,
@@ -1638,6 +1762,7 @@ struct Trace {
     passed: Option<(String, bool, bool)>,
     /// Definisjonen av `passed` radene under ser etter raden; `None` når navnet er tatt bort.
     after: Option<Definition>,
+    parameterized: Option<Definition>,
     /// Punktene raden er den første som nevner som nye (`new_points`).
     listed: Vec<ObjectId>,
     /// Navnene raden leser: i teksten, i uttrykket, dem motoren slo opp og objektene svaret
@@ -1650,11 +1775,13 @@ struct Trace {
 impl Trace {
     fn marker(saved: &Row) -> Trace {
         Trace {
+            approximate: false,
             saved: saved.clone(),
             result: None,
             marks: BTreeSet::new(),
             passed: None,
             after: None,
+            parameterized: None,
             listed: Vec::new(),
             reads: BTreeSet::new(),
             refs: Vec::new(),
@@ -1666,7 +1793,8 @@ impl Trace {
     /// andre rader leser teksten selv (`others_build_on`, `graphics_source`). Hva navnet
     /// betyr, sjekkes for hver rad under (`dirty`).
     fn same_for_others(&self, now: &Trace) -> bool {
-        self.passed == now.passed
+        self.approximate == now.approximate
+            && self.passed == now.passed
             && self.listed == now.listed
             && (self.saved.input == now.saved.input
                 || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))
@@ -1860,6 +1988,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         output: None,
         result: Vec::new(),
         alternate: false,
+        showing_decimal: false,
         status: CasStatus::Ok,
         error: None,
         boolean: None,
@@ -1868,6 +1997,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         defines: None,
         equation: false,
         interpretation: None,
+        decimal_suggestion: None,
         note: again.map(Into::into),
         from_figure: None,
         new_points: None,
@@ -2608,6 +2738,8 @@ pub(crate) struct Groups<'c> {
     /// Sidene til hver mangekant: linjestykkene den er den siste mangekanten før, med
     /// endepunktene som nabohjørner. En side to mangekanter deler, lages bare med den første.
     sides: HashMap<ObjectId, Vec<ObjectId>>,
+    // To identiske kall eier hvert sitt sett løsninger, i opprettelsesrekkefølge.
+    owner: HashMap<ObjectId, ObjectId>,
 }
 
 impl<'c> Groups<'c> {
@@ -2620,6 +2752,7 @@ impl<'c> Groups<'c> {
             by_command: HashMap::new(),
             by_parent: HashMap::new(),
             sides: HashMap::new(),
+            owner: HashMap::new(),
         };
         for r in rows {
             if let Some(id) = r.graphics {
@@ -2662,6 +2795,13 @@ impl<'c> Groups<'c> {
                 groups.calls.insert(o.id, (name, args));
             }
         }
+        for &main in &groups.in_rows {
+            for id in groups.candidates(main) {
+                if main < id {
+                    groups.owner.entry(id).and_modify(|m| *m = (*m).max(main)).or_insert(main);
+                }
+            }
+        }
         groups
     }
 
@@ -2673,6 +2813,13 @@ impl<'c> Groups<'c> {
 
     /// Se [`companions`].
     pub(crate) fn of(&self, main: ObjectId) -> Vec<ObjectId> {
+        self.candidates(main)
+            .into_iter()
+            .filter(|id| self.owner.get(id).is_none_or(|m| *m == main))
+            .collect()
+    }
+
+    fn candidates(&self, main: ObjectId) -> Vec<ObjectId> {
         let Some(object) = self.c.get(main) else { return Vec::new() };
         let free = |id: &ObjectId| !self.in_rows.contains(id);
         if matches!(object.definition, Built::Polygon { .. }) {
@@ -2788,14 +2935,18 @@ pub(crate) fn set_shown(
             drop_old_sides(c, &sides);
             Ok(())
         }
-        (true, Some(_)) => Ok(()),
+        (true, Some(id)) => c.set_visible(id, true),
         (false, None) => {
             rows[row - 1].graphics = None;
             Ok(())
         }
         (false, Some(id)) => {
-            rows[row - 1].graphics = None;
-            withdraw(c, rows, id)
+            withdraw(c, rows, id)?;
+            // En avhengig graf trenger funksjonen også mens den er skjult.
+            if !c.get(id).is_some_and(|o| o.kind == ObjectKind::Function) {
+                rows[row - 1].graphics = None;
+            }
+            Ok(())
         }
         (true, None) => {
             let expr = graphics_source(rows, row, c)?;
@@ -3304,7 +3455,7 @@ fn part_of_later(c: &Construction, created: &[ObjectId], i: usize) -> bool {
 }
 
 /// Punktene `main` er bygget på, og som bare er en del av det (endepunktet til et linjestykke med
-/// fast lengde), settes inn i definisjonen: `Linjestykke(A, PunktIAvstand(A, 3, 0))`. Raden kan da
+/// fast lengde), settes inn i definisjonen: `LinjestykkeMedLengde(A, 3)`. Raden kan da
 /// skrives uten dem, og de kan slettes uten å ta `main` med seg (M7).
 fn inline_parts(
     c: &mut Construction,
@@ -3645,7 +3796,7 @@ fn drop_unused_points(
 // Hvert objekt har en rad.
 
 /// Det raden som viser `id`, eier: objektet, det teksten lager i tillegg ([`companions`]) og de
-/// frie punktene det er laget av («Nye punkter»). `groups` er oppslaget for radene.
+/// frie punktene det er laget av («Punkter»). `groups` er oppslaget for radene.
 fn owned_with(c: &Construction, groups: &Groups, id: ObjectId) -> Vec<ObjectId> {
     let mut owned = vec![id];
     owned.extend(groups.of(id));
@@ -3700,6 +3851,25 @@ pub(crate) fn give_rows_above(
     row: usize,
     made: &[ObjectId],
 ) -> usize {
+    insert_object_rows(c, rows, row, made, 0)
+}
+
+pub(crate) fn give_rows_replacing(
+    c: &Construction,
+    rows: &mut Vec<Row>,
+    row: usize,
+    made: &[ObjectId],
+) -> usize {
+    insert_object_rows(c, rows, row, made, 1)
+}
+
+fn insert_object_rows(
+    c: &Construction,
+    rows: &mut Vec<Row>,
+    row: usize,
+    made: &[ObjectId],
+    replaced: usize,
+) -> usize {
     let before = rows.len();
     give_rows(c, rows, made);
     let added = rows.len() - before;
@@ -3709,7 +3879,11 @@ pub(crate) fn give_rows_above(
     let new: Vec<Row> = rows.split_off(before);
     for later in rows.iter_mut().skip(row - 1) {
         let shifted = map_marks_outside_text::<std::convert::Infallible>(&later.input, '$', |n| {
-            Ok(if n >= row { format!("${}", n + added) } else { format!("${n}") })
+            Ok(if n >= row + replaced {
+                format!("${}", n + added - replaced)
+            } else {
+                format!("${n}")
+            })
         });
         later.input = shifted.unwrap_or_default();
     }
@@ -3782,7 +3956,7 @@ pub(crate) fn follow_definitions(
     }
 }
 
-/// «Nye punkter: A = (0, 0), B = (4, 0)» under raden som viser et objekt laget av frie punkter
+/// «Punkter: A = (0, 0), B = (4, 0)» under raden som viser et objekt laget av frie punkter
 /// ingen rad viser. Et punkt står under den første raden som bruker det; `listed` er punktene
 /// som alt står under en rad.
 fn new_points(
@@ -3895,10 +4069,14 @@ fn figure_outcome(
     c: &Construction,
     cas: &SymbolicCas,
     definitions: &Definitions,
+    circle: &mut Option<Expr>,
 ) -> Outcome {
     let mut outcome = Outcome { lines: Vec::new(), ..kept };
     let object = saved.object(c);
-    if let Some((equation, exact)) = object.and_then(|o| circle_answer(c, o.id, cas, definitions)) {
+    if let Some((equation, exact, expr)) =
+        object.and_then(|o| circle_answer(c, o.id, cas, definitions))
+    {
+        *circle = Some(expr);
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
@@ -3971,7 +4149,7 @@ fn circle_answer(
     id: ObjectId,
     cas: &SymbolicCas,
     definitions: &Definitions,
-) -> Option<(ValueDto, bool)> {
+) -> Option<(ValueDto, bool, Expr)> {
     use skolecas_expr::BinaryOp::{Add, Pow, Sub};
     let object = c.get(id)?;
     if object.kind != ObjectKind::Circle {
@@ -4027,25 +4205,42 @@ fn circle_answer(
         let simple = |e: Expr| {
             let e = measured(&e, c, definitions);
             let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
-            Ok::<_, Message>(match skolecas_cas::has_decimal(&e) {
-                true => skolecas_cas::decimalize(&answer, cas_engine::DIGITS).unwrap_or(answer),
-                false => answer,
-            })
+            // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret.
+            let display = if skolecas_cas::has_decimal(&e) {
+                skolecas_cas::decimalize(&answer, cas_engine::DIGITS).ok()
+            } else {
+                None
+            };
+            Ok::<_, Message>((shown(display.as_ref().unwrap_or(&answer)), answer))
         };
         let inner = |name: &str, at: Expr| {
             let symbol = Expr::symbol(name);
-            let term = simple(Expr::binary(Sub, symbol.clone(), at)).ok()?;
-            Some((term != symbol).then(|| shown(&term)))
+            let (display, term) = simple(Expr::binary(Sub, symbol.clone(), at)).ok()?;
+            Some(((term != symbol).then_some(display), term))
         };
-        let radius = simple(square_of_radius).ok()?;
-        Some(crate::object::circle_form(inner("x", cx)?, inner("y", cy)?, shown(&radius)))
+        let (radius_display, radius) = simple(square_of_radius).ok()?;
+        let (x, dx) = inner("x", cx)?;
+        let (y, dy) = inner("y", cy)?;
+        let display = crate::object::circle_form(x, y, radius_display);
+        Some((display, Expr::equation(Expr::binary(Add, square(dx), square(dy)), radius)))
     };
-    if let Some(equation) = exact() {
-        return Some((equation, true));
+    if let Some((equation, expr)) = exact() {
+        return Some((equation, true, expr));
     }
     match &object.value {
         skolecas_geo::GeoValue::Circle { center, radius } => {
-            Some((crate::object::circle_equation(*center, *radius), false))
+            let term = |n: &str, v: f64| {
+                Some(Expr::binary(
+                    Pow,
+                    Expr::binary(Sub, Expr::symbol(n), symbolic::number(v).ok()?),
+                    Expr::int(2),
+                ))
+            };
+            let expr = Expr::equation(
+                Expr::binary(Add, term("x", center.x)?, term("y", center.y)?),
+                symbolic::number(radius * radius).ok()?,
+            );
+            Some((crate::object::circle_equation(*center, *radius), false, expr))
         }
         _ => None,
     }

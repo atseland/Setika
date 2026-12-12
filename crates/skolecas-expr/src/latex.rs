@@ -13,7 +13,7 @@ pub fn to_latex(e: &Expr) -> String {
         Expr::Symbol(s) => symbol(s),
         Expr::Constant(c) => match c {
             Constant::Pi => r"\pi".into(),
-            Constant::E => "e".into(),
+            Constant::E => r"\mathrm{e}".into(),
             Constant::I => "i".into(),
             Constant::Infinity => r"\infty".into(),
         },
@@ -402,7 +402,7 @@ fn call(name: &str, args: &[Expr]) -> String {
         ("abs", [x]) => fenced("|", "|", &to_latex(x)),
         ("floor", [x]) => fenced(r"\lfloor", r"\rfloor", &to_latex(x)),
         ("ceil", [x]) => fenced(r"\lceil", r"\rceil", &to_latex(x)),
-        ("exp", [x]) => format!("e^{{{}}}", to_latex(x)),
+        ("exp", [x]) => format!(r"\mathrm{{e}}^{{{}}}", to_latex(x)),
         ("factorial", [x]) => unary(UnaryOp::Factorial, x),
         ("log", [b, x]) => format!(r"\log_{{{}}}{}", to_latex(b), parens(&to_latex(x))),
         ("nCr" | "binom", [n, k]) => format!(r"\binom{{{}}}{{{}}}", to_latex(n), to_latex(k)),

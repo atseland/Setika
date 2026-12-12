@@ -219,7 +219,21 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Expr> {
 /// regner i radianer, som for funksjoner), og definisjonene settes inn.
 fn read(cx: &Ctx, e: &Expr) -> Option<Expr> {
     let written = if cx.c.degrees() { angles::radian_form(e) } else { e.clone() };
-    symbolic::expand(&written, cx.lookup).ok()
+    // En målefunksjon gir et flyttall, også når den står inne i en annen definisjon.
+    struct ExactLookup<'a>(&'a dyn Lookup, std::cell::Cell<bool>);
+    impl Lookup for ExactLookup<'_> {
+        fn binding(&self, name: &str) -> Option<symbolic::Binding> {
+            self.0.binding(name)
+        }
+        fn hook(&self, name: &str, args: &[Expr]) -> Option<Expr> {
+            let value = self.0.hook(name, args)?;
+            self.1.set(true);
+            Some(value)
+        }
+    }
+    let lookup = ExactLookup(cx.lookup, std::cell::Cell::new(false));
+    let expanded = symbolic::expand(&written, &lookup).ok()?;
+    (!lookup.1.get()).then_some(expanded)
 }
 
 /// En kurve skrevet som likning, eller som uttrykk i `x` (`y = uttrykk`).

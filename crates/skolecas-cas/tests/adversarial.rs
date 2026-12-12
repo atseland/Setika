@@ -335,7 +335,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(sign(x) > 0; x)", "{x > 0}"),
     ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
     ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),
-    ("Substituer(Løs(sqrt(x) = a; x); a = 3)", "x = 9"),
+    ("Bytt(Løs(sqrt(x) = a; x); a = 3)", "x = 9"),
     ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "x = 2"),
     ("NLøs(x^2 = 4, 0 <= x <= 5)", "x = 2"),
     ("NLøs(x^2 = -1, -3 <= x <= 3; x)", "{}"),
@@ -528,10 +528,7 @@ const REGRESSIONS: &[(&str, &str)] = &[
     ("NLøs(sqrt(x) = x)", "{x = 0, x = 1}"),
     // Betingelser som forenklingen fjerner, og en dobbeltrot med full presisjon.
     ("Nullpunkt(1/x^2 + 0 ln(x) - 5)", "{x = sqrt(5)/5}"),
-    (
-        "Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)",
-        "{Toppunkt = (-11/2, 29/4), Bunnpunkt = (-2, -5), Toppunkt = (25/4, 1009/16)}",
-    ),
+    ("Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)", "{Bunnpunkt = (-2, -5)}"),
     ("Løs(e^(x^2 - 3x + 2) = abs(x - 1))", "{x = 2}"),
     // Delvis utslokning: bare de pålitelige sifrene vises.
     ("Numerisk(1 - cos(0.0001))", "0.000000005"),

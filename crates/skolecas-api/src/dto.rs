@@ -285,6 +285,9 @@ pub struct ObjectDto {
     pub color: String,
     /// Strektykkelse i grafikkvisningen.
     pub line_width: f32,
+    /// Heltrukken strek valgt eksplisitt, til forskjell fra automatisk strek.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub solid_line: bool,
     /// Vises eksakt (`true`) eller som desimaltall.
     pub exact: bool,
     /// Eksakt forenklet form fra CAS, når den finnes og skiller seg fra definisjonen.
@@ -404,6 +407,9 @@ pub struct CasRowDto {
     /// grensesnittet knappen som bytter form (`cas_flip`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub alternate: bool,
+    /// Raden viser desimalformen, også når desimaltallet er eksakt.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub showing_decimal: bool,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
     /// Raden er en sammenligning av tall som er avgjort: sann eller usann. Grensesnittet skriver
@@ -431,12 +437,15 @@ pub struct CasRowDto {
     /// Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
+    /// Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decimal_suggestion: Option<String>,
     /// «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
     /// med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
     /// er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_figure: Option<ErrorDto>,
-    /// «Nye punkter: A = (0, 0), B = (4, 0)»: de frie punktene objektet raden viser er laget av,
+    /// «Punkter: A = (0, 0), B = (4, 0)»: de frie punktene objektet raden viser er laget av,
     /// når ingen rad viser dem selv. Et punkt står under den første raden som bruker det.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_points: Option<ErrorDto>,
@@ -675,6 +684,9 @@ pub struct CalcDto {
     /// Forklaringen under en tom løsningsmengde.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<ErrorDto>,
+    /// Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decimal_suggestion: Option<String>,
     /// Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
     /// følger språkvalget.
     pub translations: Vec<CalcTranslation>,

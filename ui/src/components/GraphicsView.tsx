@@ -182,7 +182,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     return `(${at[0].toFixed(decimals)}, ${at[1].toFixed(decimals)})`;
   };
 
-  const selectedText = () => objects().find((o) => o.id === selected())?.text;
+  const selectedText = () => {
+    const text = objects().find((o) => o.id === selected())?.text;
+    return text ? ` ${t("graphics.selected", { text })}` : "";
+  };
 
   onSettled(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -236,9 +239,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         <AxisNames view={view} list={list()} camera={camera()} size={size()} />
         <p id={`${view}-description`} class="visually-hidden">
           {summary()}
-          <Show when={selectedText()}>
-            {(text) => ` ${t("graphics.selected", { text: text() })}`}
-          </Show>
+          {selectedText()}
         </p>
         <A11yNavigator
           view={view}

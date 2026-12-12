@@ -123,12 +123,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * **Polynomer over grad 40** løses med det numeriske søket uten kontroll av antall røtter.
 * **Funksjonsdrøfting**: nullpunkter, topp-, bunn-, terrasse- og vendepunkter bygger på de samme
   søkene. Topp-, bunn- og terrassepunkter klassifiseres etter fortegnet til `f'` på hver side
-  (ikke `f''`, som er null i `x^4` og `x^3`). Med intervall er definisjonsmengden det lukkede
-  intervallet: endepunktene er topp- eller bunnpunkter etter hvilken vei `f` går inn i
-  intervallet (`Toppunkt(x^2, -1, 2)` gir begge endepunktene), og et stasjonært endepunkt
-  rapporteres bare som endepunkt. Et endepunkt der `f` ikke er definert, er åpent og tas ikke
-  med, og kanten av den naturlige definisjonsmengden (`sqrt(x)` i 0) gjelder bare når den også
-  er et endepunkt av intervallet. Et terrassepunkt krever at `f'` er null der; en knekk eller
+  (ikke `f''`, som er null i `x^4` og `x^3`). Lokale ekstremalpunkter utelater endepunktene.
+  På avgrensede intervaller kan `Maks(f)` og `Min(f)` også gi verdier i lukkede ender. Et terrassepunkt krever at `f'` er null der; en knekk eller
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
   brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` for en graf i
   Utforsk er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
@@ -149,12 +145,18 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   eller `-∞`. Går verdiene ut av flyttallenes område før tre tierpotenser er prøvd
   (`Grense((1 + 1/x)^(x^2)/e^x, inf)`, sann verdi `e^(-1/2)`), avvises grensen. En funksjon som først endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure
   anslaget.
-* **Numerisk integrasjon** deler tett rundt endepunktene og nullpunktene til den deriverte. Når
-  de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), deles det i stedet
-  tett der polynomdelene og andre indre uttrykk (eksponenter, argumenter og grunntall) er null
-  eller snur, og to ulike oppdelinger må være enige. Det søkes i høyst 8 indre uttrykk og tas
-  med høyst 60 slike punkter. En smal topp som ikke ligger i noe av dem, i en integrand som
-  også har annet innhold, kan bli oversett begge ganger uten varsel.
+* **Numerisk integrasjon** bruker en felles periode når variabelen bare inngår i sinus
+  og cosinus med samme absolutte rasjonale frekvens. Hele perioder og resten regnes hver for seg.
+  Uten kjent oversikt over stasjonære punkter søker motoren i opptil åtte indre uttrykk.
+  Kjente hjelpepunkter fordeles på høyst 32 delintervaller med opptil 60 punkter i hvert.
+  Ved overskredet grense eller uenighet mellom oppdelingene får eleven en melding.
+  En ukjent topp som faller mellom alle prøvepunktene kan fortsatt overses.
+* **Røtter nær åpne kanter og poler** undersøkes på hver side av lineære grenser.
+  Motoren flytter origo til grensen med brøkregning og halverer intervaller med fortegnsskifte.
+  Ekstrakontrollen støtter korte uttrykk med rasjonale tall, sum, produkt, heltallspotenser
+  fra −12 til 12 og naturlig logaritme. Den finner ikke nødvendigvis røtter uten
+  fortegnsskifte, flere røtter svært tett sammen eller røtter som avrundes til selve kanten.
+  Logaritmen bruker flyttall med en sikkerhetsmargin, så kontrollen er ikke et formelt bevis.
 
 ## Definisjonsmengder
 

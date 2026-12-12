@@ -71,7 +71,19 @@ pub fn export_cas_rows_markdown(
             CasMode::Keep => msg!("export.cas.keep"),
         });
         let result = row.output.as_ref().map_or("", |o| o.text.as_str());
-        let mut result = markdown_cell(result);
+        // Ett løsningssett skrives uten klammer på skjermen. Ved innliming trenger
+        // parseren klammene for å skille likningene fra separate inndata.
+        let mut result = if result.contains(", ")
+            && result.contains(" = ")
+            && let wrapped = format!("{{{result}}}")
+            && let Ok(skolecas_expr::Expr::List(items)) = skolecas_expr::parse(&wrapped)
+            && items.len() > 1
+            && items.iter().all(|e| matches!(e, skolecas_expr::Expr::Equation { .. }))
+        {
+            markdown_cell(&wrapped)
+        } else {
+            markdown_cell(result)
+        };
         if let Some(Some(mark)) = from_figure.get(index) {
             result.push_str("<br>");
             result.push_str(&text(mark.clone()));

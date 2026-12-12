@@ -450,17 +450,7 @@ export class SpaceRenderer {
     material.resolution.set(this.size.width, this.size.height);
     const line = new Line2(geometry, material);
     const mark = this.pattern(item.object);
-    // Mønsteret (valget «Skill objekter med mønster og form») bytter motorens strek på kurver;
-    // andre objekter beholder sin egen strek og får mønsteret bare når de ikke har noen.
-    const dash = mark
-      ? mark.rotating
-        ? mark.dash
-        : item.style.dashed
-          ? [9, 5]
-          : mark.dash
-      : item.style.dashed
-        ? [9, 5]
-        : null;
+    const dash = item.style.dashed ? [9, 5] : (mark?.dash ?? null);
     if (dash) {
       const unit = this.span / 70 / 9;
       material.dashed = true;

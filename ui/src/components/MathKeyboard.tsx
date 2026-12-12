@@ -151,7 +151,7 @@ export default function MathKeyboard(props: { docked?: boolean }) {
         </div>
         <button
           type="button"
-          class="icon-button"
+          class="ikonknapp"
           aria-label={t("keyboard.close")}
           title={t("keyboard.close")}
           onClick={closeKeyboard}

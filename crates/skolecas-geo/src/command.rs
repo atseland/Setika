@@ -381,6 +381,15 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
 /// Kommandouttrykket for en definisjon, `None` for frie punkter og uttrykk.
 pub(crate) fn describe(state: &State, def: &Definition) -> Option<Expr> {
     let (tag, args) = encode(state, def).ok()?;
+    if tag == "Segment"
+        && let [start, Expr::Call { name, args: end }] = args.as_slice()
+        && tag_of(name) == Some("PointAtDistance")
+        && let [base, length, angle] = end.as_slice()
+        && start == base
+        && *angle == Expr::int(0)
+    {
+        return Some(Expr::call(written_name("FixedSegment")?, vec![base.clone(), length.clone()]));
+    }
     let spec = spec_tagged(tag)?;
     Some(Expr::call(spec.row.name(), args))
 }
@@ -444,6 +453,21 @@ fn resolve(
     args: &[Expr],
     written: &mut BTreeMap<String, Expr>,
 ) -> Result<Vec<Definition>, GeoError> {
+    if tag_of(name) == Some("FixedSegment")
+        && let [from, length] = args
+    {
+        let end = Expr::call(
+            written_name("PointAtDistance")
+                .ok_or(GeoError::InvalidDefinition(msg!("geo.unknownTool")))?,
+            vec![from.clone(), length.clone(), Expr::int(0)],
+        );
+        return resolve(
+            scratch,
+            written_name("Segment").ok_or(GeoError::InvalidDefinition(msg!("geo.unknownTool")))?,
+            &[from.clone(), end],
+            written,
+        );
+    }
     // Hvert skrevet argument lages én gang, uansett hvor mange varianter som prøves.
     let mut made: Vec<Option<Result<String, GeoError>>> = vec![None; args.len()];
     let mut failed_argument = None;

@@ -109,6 +109,7 @@ pub(super) fn is_vector(state: &State, name: &str, args: &[Expr]) -> bool {
 /// Slaget argument.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ty {
+    Curve,
     Point,
     Vector,
     Straight,
@@ -128,6 +129,7 @@ fn type_of(state: &State, arg: &Expr) -> Ty {
             Ok(K::Point | K::Point3) => Ty::Point,
             Ok(K::Vector | K::Vector3) => Ty::Vector,
             Ok(K::Line | K::Segment | K::Ray | K::Line3 | K::Segment3) => Ty::Straight,
+            Ok(K::Curve3) => Ty::Curve,
             Ok(K::Plane) => Ty::Plane,
             Ok(K::Sphere) => Ty::Sphere,
             Ok(K::Polygon | K::Polygon3) => Ty::Polygon,
@@ -221,6 +223,13 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
         }
         (Cmd::Intersect, [T::Straight, T::Straight]) => K::Point3,
         (Cmd::Intersect, [T::Straight, T::Plane] | [T::Plane, T::Straight]) => K::Point3,
+        (
+            Cmd::Intersect,
+            [T::Curve, T::Plane]
+            | [T::Plane, T::Curve]
+            | [T::Curve, T::Plane, T::Number]
+            | [T::Plane, T::Curve, T::Number],
+        ) => K::Point3,
         (Cmd::Intersect, [T::Plane, T::Plane]) => K::Line3,
         (Cmd::Intersect, [T::Plane, T::Sphere] | [T::Sphere, T::Plane]) => K::Circle3,
         (Cmd::Intersect, [T::Straight, T::Sphere, T::Number]) => K::Point3,
@@ -229,13 +238,64 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
     })
 }
 
-/// Skjæringen mellom en rett kurve og en kule uten nummer: to punkter.
-pub(super) fn needs_index(state: &State, name: &str, args: &[Expr]) -> bool {
-    find(state, name, args) == Some(Cmd::Intersect)
-        && matches!(
-            types(state, args).as_slice(),
-            [Ty::Straight, Ty::Sphere] | [Ty::Sphere, Ty::Straight]
-        )
+pub(super) fn curve_plane(state: &State, args: &[Expr]) -> bool {
+    matches!(types(state, args).as_slice(), [Ty::Curve, Ty::Plane] | [Ty::Plane, Ty::Curve])
+}
+
+/// Uten løsningsnummer får hvert treff en egen definisjon.
+pub(super) fn solution_count(state: &State, name: &str, args: &[Expr]) -> Option<i64> {
+    if find(state, name, args) != Some(Cmd::Intersect) {
+        return None;
+    }
+    match types(state, args).as_slice() {
+        [Ty::Straight, Ty::Sphere] | [Ty::Sphere, Ty::Straight] => Some(2),
+        [Ty::Curve, Ty::Plane] | [Ty::Plane, Ty::Curve] => {
+            let hits = curve_hits(&arguments(state, args)).unwrap_or_default();
+            Some(hits.len().max(1) as i64)
+        }
+        _ => None,
+    }
+}
+
+fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
+    let i = usize::from(type_of(a.state, &a.args[0]) == Ty::Plane);
+    let plane = a.plane(1 - i)?;
+    let Expr::Symbol(name) = &a.args[i] else { return None };
+    let expr = a.state.by_name(name).ok()?.effective_expr()?;
+    let env = GeoEnv::new(a.state);
+    let skolecas_space::Kind3::ParametricCurve { components, param, range } =
+        super::kind3(a.state, expr, &env)?
+    else {
+        return None;
+    };
+    let (lo, hi) = match range {
+        Some([lo, hi]) => (eval_f64(&lo, &env).ok()?, eval_f64(&hi, &env).ok()?),
+        None => skolecas_space::Quality::default().curve_range,
+    };
+    if !(lo.is_finite() && hi.is_finite() && lo < hi) {
+        return None;
+    }
+    let at = |t| {
+        let bound = skolecas_expr::BindVar { name: &param, value: t, parent: &env };
+        let [x, y, z] = components.each_ref().map(|c| eval_f64(c, &bound).unwrap_or(f64::NAN));
+        Vec3::new(x, y, z)
+    };
+    let distance = |t| plane.signed_distance(at(t));
+    // Varier avstanden mellom prøvene så en periodisk kurve ikke alltid treffes i samme fase.
+    if (0..=16).all(|k| distance(lo + (hi - lo) * (f64::from(k) / 16.0).powf(1.5)).abs() < 1e-12) {
+        return None;
+    }
+    let roots = skolecas_num::roots_in_checked(&distance, lo, hi, &|_| false);
+    let mut hits = Vec::new();
+    for t in roots.points {
+        let p = at(t);
+        if plane.signed_distance(p).abs() < 1e-7
+            && !hits.iter().any(|q: &Point3| q.distance(p) < 1e-8)
+        {
+            hits.push(p);
+        }
+    }
+    Some(hits)
 }
 
 pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, GeoError> {
@@ -365,9 +425,35 @@ fn platonic(a: &Args<'_>, tys: &[Ty], kind: Regular) -> Option<Polyhedron> {
     Polyhedron::regular_on_edge(kind, first, second, toward).ok()
 }
 
+fn arguments<'a>(state: &'a State, args: &'a [Expr]) -> Args<'a> {
+    let nested = args
+        .iter()
+        .map(|a| match a {
+            Expr::Equation { .. } => {
+                super::evaluate(state, ObjectKind::Plane, a).map(GeoValue::Space)
+            }
+            _ => {
+                let (cmd, args, _) = inner(state, a)?;
+                evaluate(state, cmd, args).map(GeoValue::Space)
+            }
+        })
+        .collect();
+    Args { state, args, nested }
+}
+
 fn intersect(a: &Args<'_>, tys: &[Ty]) -> Option<SpaceValue> {
     use Ty as T;
     match tys {
+        [T::Curve, T::Plane] | [T::Plane, T::Curve] => {
+            curve_hits(a)?.first().copied().map(SpaceValue::Point)
+        }
+        [T::Curve, T::Plane, T::Number] | [T::Plane, T::Curve, T::Number] => {
+            let index = a.number(2)?;
+            if index.fract() != 0.0 || index < 1.0 {
+                return None;
+            }
+            curve_hits(a)?.get(index as usize - 1).copied().map(SpaceValue::Point)
+        }
         [T::Straight, T::Straight] => {
             let (p, q) = (a.straight(0)?, a.straight(1)?);
             match line_line(&p.line, &q.line) {
@@ -425,19 +511,7 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
     use Ty as T;
     let tys = types(state, args);
     signature(cmd, &tys)?;
-    let nested = args
-        .iter()
-        .map(|a| match a {
-            Expr::Equation { .. } => {
-                super::evaluate(state, ObjectKind::Plane, a).map(GeoValue::Space)
-            }
-            _ => {
-                let (cmd, args, _) = inner(state, a)?;
-                evaluate(state, cmd, args).map(GeoValue::Space)
-            }
-        })
-        .collect();
-    let a = Args { state, args, nested };
+    let a = arguments(state, args);
     Some(match cmd {
         Cmd::Line => {
             let p = a.point(0)?;

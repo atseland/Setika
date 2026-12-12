@@ -163,16 +163,22 @@ pub(crate) fn claims(state: &State, name: &str, args: &[Expr]) -> bool {
     command::find(state, name, args).is_some()
 }
 
-/// Kommandoer med to løsninger (`Skjæring(linje, kule)`) deles i ett uttrykk per løsning.
+/// Skjæringer med flere treff deles i ett uttrykk per løsning.
 pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     let (name, value) = match expr {
         Expr::Assign { name, params: None, pieces } => (Some(name), &pieces[0].value),
         other => (None, other),
     };
     let Expr::Call { name: call, args } = value else { return None };
-    command::needs_index(state, call, args).then(|| {
-        (1..=2)
+    command::solution_count(state, call, args).map(|count| {
+        let dynamic = command::curve_plane(state, args);
+        (1..=count)
             .map(|index| {
+                // Behold kallet uten nummer på første treff. Da kan vi skille
+                // alle treff fra en eksplisitt bestilling av bare treff 1.
+                if dynamic && index == 1 {
+                    return expr.clone();
+                }
                 let value = Expr::call(
                     call.clone(),
                     args.iter().cloned().chain([Expr::int(index)]).collect(),
@@ -184,6 +190,43 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
             })
             .collect()
     })
+}
+
+/// Bare når en eksisterende kurve får flere treff. Nummererte punkter som
+/// midlertidig er udefinert, brukes igjen med samme navn og stil.
+pub(crate) fn new_intersections(before: &State, state: &State) -> Vec<Expr> {
+    if state.dimension != Dimension::Space {
+        return vec![];
+    }
+    let mut missing = Vec::new();
+    for obj in state.objects.values().filter(|o| o.kind == ObjectKind::Point3) {
+        let Some(Expr::Call { name, args }) = obj.definition.expr() else { continue };
+        if args.len() != 2 {
+            continue;
+        }
+        let Ok(old) = before.get(obj.id) else { continue };
+        if std::ptr::eq(old, obj.as_ref())
+            || old.definition != obj.definition
+            || !command::curve_plane(state, args)
+        {
+            continue;
+        }
+        let Some(count) = command::solution_count(state, name, args) else { continue };
+        if count <= 1 {
+            continue;
+        }
+        let previous = command::solution_count(before, name, args).unwrap_or(1);
+        for index in previous + 1..=count {
+            let expr =
+                Expr::call(name.clone(), args.iter().cloned().chain([Expr::int(index)]).collect());
+            if !state.objects.values().any(|o| o.definition.expr() == Some(&expr))
+                && !missing.contains(&expr)
+            {
+                missing.push(expr);
+            }
+        }
+    }
+    missing
 }
 
 fn invalid(message: Message) -> GeoError {

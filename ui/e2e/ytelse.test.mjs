@@ -113,7 +113,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.type("A = (0, 0)");
     await t.type("B = (3, 1)");
     await t.type("s = Linjestykke(A, B)");
-    // En valgt rad har forslag, som ikke skal hentes for hvert steg.
+    await t.type("f(x) = x^2 + 5");
     await t.casField(1).focus();
     await t.idle();
     const sent = record();
@@ -135,10 +135,18 @@ describe("ytelse: bevegelser i nettleseren", () => {
     sent.length = 0;
     await t.page.mouse.up();
     await t.idle();
-    // CAS henter forslag bare når «Flere» er åpen for en funksjon, så de er ikke med her.
+    assert.ok(!sent.includes("suggestions"));
     for (const command of ["a11y_view", "a11y_speech"]) {
       assert.ok(sent.includes(command), `${command} etter slippet: ${sent.join(",")}`);
     }
+    await t.casField(4).focus();
+    await t.page
+      .getByRole("group", { name: "Neste steg for rad 4", exact: true })
+      .getByRole("button", { name: "Flere", exact: true })
+      .click();
+    await t.until(() => sent.includes("suggestions"), "forslag etter slippet");
+    await t.idle();
+    assert.equal(sent.filter((c) => c === "suggestions").length, 1);
   });
 
   it("sender ett kall for hvert steg når knotten i grafikkfeltet dras", async () => {

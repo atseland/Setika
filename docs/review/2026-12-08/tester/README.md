@@ -1,6 +1,17 @@
 # Gjennomgang av alle testene, 2026-12-08
 
-Bestilt av brukeren: Haiku-agenter lister alle testene, deretter går Opus 5.5 (medium) gjennom dem og finner svakheter og endringer som minsker testbyrden uten konsekvenser. Ingenting er endret eller kjørt. Alt som fjernes, godkjennes av brukeren.
+Bestilt av brukeren: Haiku-agenter lister alle testene, deretter går Opus 5.5 (medium) gjennom dem og finner svakheter og endringer som minsker testbyrden uten konsekvenser. Tallene nedenfor beskriver koden 8. desember.
+
+## Oppfølging 2026-12-12
+
+Brukeren godkjente sletting og sammenslåing etter kontroll mot koden. Flere foreslåtte dubletter var allerede borte. Behold tester med selvstendig dekning.
+
+- A1 og A2. Matematikk og feilmeldinger som var dekket i Rust er tatt ut av nettlesertestene. Intervalltilfellet med tangens er bevart i API-testen. Ytterverdier for verditabellen er flyttet til `sheet.rs`. Tidsmålingen uten påstander er fjernet fra `sample.rs`.
+- B. Ellipsens egenskaper ved flytting av brennpunkt testes i `skolecas-geo/tests/conics.rs`.
+- D. Lagring og navneoppslag er samlet i Python-testene. Innholdet i hjelpen testes i `ui/unit/python-help.test.mjs`. Rust sjekker at dataene kan leses, mens eksemplene kjøres i appen.
+- E. Trykkflater måles under axe-kjøringen i lyst tema. Størrelse på hjelpepillen og avbryt har egne kontroller. Fremdrift ved klikk måles i den eksisterende testen av overlegget.
+
+De opprinnelige tallene for FLYTT NED og RETT er ikke en opptelling av det som står igjen. Se B16 i gjenstår-listen.
 
 ## Filer
 - `inventar.tsv`: alle 1743 testene (1374 Rust, 369 e2e-testkall), én rad per test med «sjekker» og flagg. Skjelettet (fil, linje, navn) er laget maskinelt og er komplett. «sjekker» og flaggene er skrevet av Haiku og kan være feil. Flere flagg er motbevist i rapportene.
