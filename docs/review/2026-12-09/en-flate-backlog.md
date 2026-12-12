@@ -26,10 +26,12 @@ M14 ble fullført 2026-12-12. Redigering til verktøykall er testet med tre utda
 - Ctrl/Cmd+Skift+mellomrom merker raden. Senere definisjon gir feil. «Integral …» settes inn ved markøren og Egenskaper er en dialog i begge visningene.
 - Fast lengde skrives `LinjestykkeMedLengde(A, 3)`. Punkter får både form og farge.
 
-## Ikke sett i appen
-Ingen har prøvd dette for hånd: «Lag glidere» som setter rader over, «Gå til rad n»,
-slettemeldingen med angre, 3D med CAS-panelet, og størrelsen på mønstermerket ved øyet.
-Disse er siden sett i skjermbilder fra den ekte appen (`ui/e2e-app/gjennomgang.test.mjs`), ikke for hånd.
+## Prøvd i appen 2026-12-12
+
+P4. Direkte i WKWebView med mus og tastatur, uten WebDriver-økt. «Lag glidere» satte a og b
+over f. Ny a sendte meg tilbake til rad 1 via «Gå til rad 1». Sletting av a tok også f, og Angre
+ga begge tilbake. I 3D var flaten og punktet synlige sammen med CAS-panelet. Punktmerket lå under
+øyet. A5 i `gjennomgang.test.mjs` målte 24 × 14 CSS-piksler for merket og 44 × 44 for knappen.
 
 ## Fra gjennomgangen i den ekte appen (A1–A5)
 - F3: lappen «Likning» på påstandsrader er borte med Q13 (påstander finnes ikke lenger med `=`).

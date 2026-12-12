@@ -164,7 +164,8 @@ async function python() {
       runner.stop();
       const result = await running;
       const ms = Math.round(performance.now() - before);
-      if (!result.interrupted) throw new Error(`forsøk ${i + 1}: ikke avbrutt`);
+      if (!result.interrupted)
+        throw new Error(`forsøk ${i + 1}: ${result.error?.traceback ?? "ikke avbrutt"}`);
       if (ms > 1500) throw new Error(`forsøk ${i + 1}: omstart i stedet for avbrudd (${ms} ms)`);
       times.push(ms);
     }

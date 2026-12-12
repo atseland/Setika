@@ -35,6 +35,28 @@ function run(code) {
   return JSON.parse(py.runPython('_skolepy.run(source, ["hjelper"])'));
 }
 
+test("Stopp mens Python klargjør modulene avbryter før elevkoden", () => {
+  py.runPython(`
+import importlib
+_original = importlib.invalidate_caches
+def _stop():
+    raise KeyboardInterrupt
+importlib.invalidate_caches = _stop
+`);
+  try {
+    assert.deepEqual(run('print("skal ikke kjøres")'), {
+      interrupted: true,
+      stoppedAt: null,
+      error: null,
+    });
+    assert.deepEqual(output, []);
+  } finally {
+    py.runPython("importlib.invalidate_caches = _original");
+  }
+  assert.equal(run("print(42)").error, null);
+  assert.deepEqual(output, ["42"]);
+});
+
 test("nytt navnerom per kjøring, NumPy fra appens pakker", () => {
   assert.equal(run("import numpy as np\na = np.arange(4)\nprint(a.sum())").error, null);
   assert.deepEqual(output, ["6"]);
