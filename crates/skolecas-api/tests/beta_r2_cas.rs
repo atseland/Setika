@@ -119,6 +119,24 @@ fn small_answers_use_powers_of_ten() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-6: `Bytt` med verdien betingelsen unntar, tar bort grenen uten å regne den ut.
+#[test]
+fn substitution_skips_excluded_branches() {
+    let failures: Vec<String> = [
+        (&["Løs(a x^2 + x = 0; x)", "Bytt($1; a=0)"][..], "gives x = 0"),
+        (&["Løs(a x = 1; x)", "Bytt($1; a=0)"][..], "equals {}"),
+        (&["Løs(a x = 1; x)", "Bytt($1; a=3)"][..], "gives x = 1/3"),
+        (&["Løs(a x^2 + x = 0; x)", "Bytt($1; a=1)"][..], "gives x = 0 ∨ x = -1"),
+    ]
+    .iter()
+    .filter_map(|(rows, want)| {
+        let got = first(rows);
+        (got != *want).then(|| format!("{rows:?}\n    ventet: {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-C-4: også når radene spilles av etter en endring i en annen rad, beholdes `≈`.
 #[test]
 fn rounded_answers_stay_approximate_after_an_edit() {

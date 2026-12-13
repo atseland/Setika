@@ -118,7 +118,20 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
             Expr::binary(*op, go(lhs)?, go(rhs)?)
         }
         // En gren med en betingelse som er blitt et usant tallutsagn (etter `Bytt`), faller bort.
-        Expr::List(v) => Expr::List(all(v)?.into_iter().filter(|e| !never(e)).collect()),
+        // Betingelsene avgjøres før verdien regnes ut: i `x = -1/a når a ≠ 0` med a = 0 er
+        // verdien ikke definert, men grenen gjelder ikke (runde 2: L2-C-6).
+        // En gren som gjelder og er en mengde (`{} når a = 0`), blir den mengden.
+        Expr::List(v) => {
+            let mut out = Vec::with_capacity(v.len());
+            for e in v.iter().filter(|e| !excluded(e, f)) {
+                match go(e)? {
+                    Expr::List(items) if is_when(e) => out.extend(items),
+                    mapped if !never(&mapped) => out.push(mapped),
+                    _ => {}
+                }
+            }
+            Expr::List(out)
+        }
         Expr::Tuple(v) => Expr::Tuple(all(v)?),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
             start: Box::new(go(start)?),
@@ -178,6 +191,20 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
 fn never(e: &Expr) -> bool {
     let Expr::Call { name, args } = e else { return false };
     name == condition::WHEN && args.iter().skip(1).any(|c| decide(c) == Some(false))
+}
+
+/// `Når(verdi, betingelser)` der en av betingelsene blir et usant tallutsagn med `f`. Verdien
+/// regnes ikke ut. Lar en betingelse seg ikke regne ut, avgjør resten som før.
+fn excluded(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> bool {
+    let Expr::Call { args, .. } = e else { return false };
+    is_when(e) && args.iter().skip(1).any(|c| {
+        !matches!(c, Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER)
+            && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
+    })
+}
+
+fn is_when(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if name == condition::WHEN)
 }
 
 /// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.
