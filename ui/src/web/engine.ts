@@ -26,6 +26,16 @@ const STOPPED = JSON.stringify({
   error: { code: ENGINE_PANIC, message: "engine panic", params: {} } satisfies EngineError,
 });
 
+/**
+ * Oppgave-id-ene telles fra 1 i hver motor (`tasks.rs`, `next_task_id`), så etter en stopp kan en id
+ * fra før peke på en annen oppgave i den nye. Til grensesnittet har hentet oppgavene på nytt
+ * (`task_list`, `followTasks` i `state.ts`), avvises derfor kall med `task`, som i motoren.
+ */
+let oldTasks = false;
+const OLD_TASK = JSON.stringify({
+  error: { code: "task.notActive", message: "task not active", params: {} } satisfies EngineError,
+});
+
 let worker: Worker | undefined;
 let lost = () => {};
 /** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
@@ -66,6 +76,7 @@ function stopped(from: Worker, reason: string) {
   console.error(`motoren stoppet: ${reason}`);
   from.terminate();
   worker = undefined;
+  oldTasks = true;
   const waiting = [...pending.values()];
   pending.clear();
   for (const answer of waiting) answer(STOPPED);
@@ -84,8 +95,11 @@ export async function webCall(command: Command, args: string): Promise<string> {
     window.print();
     return JSON.stringify({ ok: { done: false } });
   }
+  const parsed = JSON.parse(args) as { path?: unknown; task?: unknown };
+  if (command === "task_list") oldTasks = false;
+  else if (oldTasks && parsed.task !== undefined) return OLD_TASK;
   let file: WebFile | undefined;
-  const fromRecent = (JSON.parse(args) as { path?: unknown }).path != null;
+  const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
     file = (await pickFile(ACCEPT[command] ?? "")) ?? undefined;
   }

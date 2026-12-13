@@ -67,4 +67,43 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     assert.equal(stopped.length, 1);
     t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped.includes(e)));
   });
+
+  // En ekte panic skjer midt i et kall. Her svarer workeren «stoppet» på neste kall i stedet for å
+  // regne, to ganger på rad innen to sekunder: hver nye motor har andre oppgave-id-er.
+  it("regner videre når et kall stopper motoren, også to ganger på rad", async () => {
+    await t.show("CAS");
+    await t.casEnter(1, "a := 5");
+    await t.until(async () => (await t.casRows()).length === 1, "rad 1");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    let before;
+    for (const round of [1, 2]) {
+      const engine = await t.until(
+        () => t.page.workers().find((w) => w.url().includes("engine.worker") && w !== before),
+        `motor ${round}`,
+      );
+      before = engine;
+      await engine.evaluate(() =>
+        self.addEventListener(
+          "message",
+          (event) => {
+            event.stopImmediatePropagation();
+            self.postMessage({ type: "crashed", reason: "test" });
+          },
+          { capture: true, once: true },
+        ),
+      );
+      await t.casEnter(2, `a + ${round}`);
+      await t.idle();
+    }
+    await t.casEnter(2, "a + 1");
+    await t.until(
+      async () => (await t.casRows())[1]?.output?.text === "6",
+      "rad 2 i den tredje motoren",
+    );
+    assert.equal((await t.casRows())[0]?.output?.text, "a = 5");
+    const stopped = t.errors.filter((e) => e.includes("motoren stoppet"));
+    assert.equal(stopped.length, 2, t.errors.join("\n"));
+    t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped.includes(e)));
+  });
 });

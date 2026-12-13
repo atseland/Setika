@@ -40,7 +40,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   ikke prøvd i webappen.
 
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
-`e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 21 bestått, 6 hoppet over
+`e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 22 bestått, 6 hoppet over
 (de fem over og eksamensmodus, som er slått av også i appen), 0 feil.
 
 ## Virker
@@ -74,8 +74,8 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
 - **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring.
   Angrehistorikken og endringer i de siste 300 ms er borte. Grensesnittet henter da oppgavene på nytt
   (den nye motoren har nye oppgave-id-er). Et kall som alt sto i kø, kan feile én gang med
-  «Oppgaven ble byttet». `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`; en ekte
-  panic er ikke prøvd: release-bygget har ingen kommando som gir panic, og ingen inntasting som ga
+  «Oppgaven ble byttet». `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både
+  uten kall underveis og midt i et kall (to ganger innen to sekunder); en ekte panic er ikke prøvd: release-bygget har ingen kommando som gir panic, og ingen inntasting som ga
   stack overflow ble funnet.
 - Eksamensmodus (slått av også i appen) og Python-selvtesten finnes bare i appen.
 - **Bare Chromium er prøvd.** Firefox og Safari er ikke testet.

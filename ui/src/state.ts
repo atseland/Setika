@@ -443,8 +443,21 @@ let recovered = 0;
 onEngineCrash(() => {
   pauseAll();
   warnUser(() => t("engine.crashed"));
+  const tasks = inWeb ? followNewEngine() : Promise.resolve();
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
-  // I webappen er motoren en ny worker fra kopien, med nye oppgave-id-er (`web/engine.ts`).
-  void (inWeb ? followTasks().then(refresh) : refresh());
+  void tasks.then(refresh);
 });
+
+let following: Promise<void> | undefined;
+/**
+ * I webappen er motoren etter hver stopp en ny worker fra kopien, med andre oppgave-id-er
+ * (`web/engine.ts`), så oppgavene hentes hver gang. Ikke mens en henting pågår: stopper den
+ * motoren, ville det gå i ring.
+ */
+function followNewEngine(): Promise<void> {
+  following ??= followTasks().finally(() => {
+    following = undefined;
+  });
+  return following;
+}
