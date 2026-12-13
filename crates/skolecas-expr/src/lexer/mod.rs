@@ -158,10 +158,18 @@ impl Lexer<'_> {
         Ok(())
     }
 
-    /// Stedene [`legacy_exponents`] skal skille.
-    fn run_marking(mut self) -> Result<Vec<usize>, ParseError> {
-        self.scan()?;
-        Ok(self.marks.unwrap_or_default())
+    /// Stedene [`legacy_exponents`] skal skille. Et tegn som ikke kan leses (`$` i `$1`), hoppes
+    /// over, så resten av teksten også blir sett. Å merke for mye er ufarlig: før B18 sluttet et
+    /// tall alltid foran `e`, så `2e` og `2 e` ga de samme symbolene.
+    fn run_marking(mut self) -> Vec<usize> {
+        let mut pos = 0;
+        while let Some(c) = char_at(self.src, pos) {
+            pos = match c {
+                c if c.is_whitespace() => pos + c.len_utf8(),
+                c => self.next(c, pos).unwrap_or(pos + c.len_utf8()),
+            };
+        }
+        self.marks.unwrap_or_default()
     }
 
     fn run(mut self) -> Result<Vec<Token>, ParseError> {
@@ -219,8 +227,8 @@ pub(crate) fn lex(src: &str, ctx: &ParseContext) -> Result<Vec<Token>, ParseErro
 /// Tekst skrevet før e-notasjon ble lest som tall (B18), skrevet om så den betyr det samme nå:
 /// et mellomrom settes foran `e` eller `E` som ellers ville begynt en eksponent (`2e-3` blir
 /// `2 e-3`, fortsatt `2·e − 3`). Mellomrommet gir de samme symbolene som før; en `*` ville ikke
-/// alltid det (`sin 2e-3` er `sin(2e) − 3`, men `sin 2*e-3` er `sin(2)·e − 3`). Tekst som ikke kan
-/// leses, og tekst uten slike steder, gis tilbake urørt.
+/// alltid det (`sin 2e-3` er `sin(2e) − 3`, men `sin 2*e-3` er `sin(2)·e − 3`). Tegn som ikke kan
+/// leses (`$` i `$1`), hoppes over. Tekst uten slike steder gis tilbake urørt.
 ///
 /// ```
 /// use skolecas_expr::legacy_exponents;
@@ -232,7 +240,7 @@ pub fn legacy_exponents(src: &str) -> std::borrow::Cow<'_, str> {
     let ctx = ParseContext::default();
     let lexer =
         Lexer { src, ctx: &ctx, out: Vec::new(), splits: 0, known: None, marks: Some(Vec::new()) };
-    let Ok(marks) = lexer.run_marking() else { return src.into() };
+    let marks = lexer.run_marking();
     if marks.is_empty() {
         return src.into();
     }

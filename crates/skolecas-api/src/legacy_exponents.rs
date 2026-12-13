@@ -5,7 +5,9 @@
 //!
 //! Regnearket røres ikke: datatall har alltid lest `2e3` som 2000, og en formel med e-notasjon
 //! var og er en feil som ber eleven velge (`cell.exponent`), med samme regel for hva som er
-//! e-notasjon. Tekstsvar og bildetekster er ikke uttrykk.
+//! e-notasjon. Det regnearkets skanner ikke regner som e-notasjon (`=2e-3A1`), leses alltid
+//! gjennom `legacy_exponents` (`skolecas_sheet::formula`), uansett filformat. Tekstsvar og
+//! bildetekster er ikke uttrykk.
 
 use std::borrow::Cow;
 

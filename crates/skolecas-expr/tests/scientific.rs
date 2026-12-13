@@ -116,7 +116,9 @@ fn old_text_keeps_its_meaning() {
         assert_eq!(text(&rewritten), *then, "{old} → {rewritten}");
     }
     close(&legacy_exponents("2e-3"), 2.0 * std::f64::consts::E - 3.0);
-    // Tekst uten e-notasjon, og tekst som ikke kan leses, røres ikke.
+    // Tekst uten e-notasjon røres ikke. Tegn lexeren ikke kan lese (`$n` i en CAS-rad), stopper
+    // ikke omskrivingen av resten.
     assert_eq!(legacy_exponents("2*10^(-3) + e"), "2*10^(-3) + e");
-    assert_eq!(legacy_exponents("2e-3 + \"x"), "2e-3 + \"x");
+    assert_eq!(legacy_exponents("$1*2e-3"), "$1*2 e-3");
+    assert_eq!(legacy_exponents("2e-3 + \"x"), "2 e-3 + \"x");
 }
