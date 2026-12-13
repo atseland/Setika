@@ -235,6 +235,21 @@ fn a_parabola_touching_a_circle_or_ellipse_gives_the_touch_point() {
 }
 
 #[test]
+fn equal_graphs_say_so_instead_of_zoom_out() {
+    let mut c = Construction::new();
+    add(&mut c, "f(x) = x^2");
+    add(&mut c, "g(x) = x^2 + 0");
+    let ask = c.parse("Skjæring(f, g)").unwrap();
+    let message = c.input(ask).unwrap_err().to_string();
+    assert!(message.contains("faller sammen"), "{message}");
+    // Ulike grafer uten skjæring får fortsatt meldingen om utsnittet.
+    add(&mut c, "h(x) = x^2 + 1");
+    let ask = c.parse("Skjæring(f, h)").unwrap();
+    let message = c.input(ask).unwrap_err().to_string();
+    assert!(!message.contains("faller sammen"), "{message}");
+}
+
+#[test]
 fn a_saved_interval_opens_and_has_no_value() {
     // Filer fra før lagrer intervallet. De åpnes, men objektet har ingen verdi før brukeren
     // legger definisjonsmengden på funksjonen.

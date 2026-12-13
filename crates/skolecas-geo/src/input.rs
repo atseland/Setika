@@ -627,8 +627,39 @@ impl Construction {
         Ok(created)
     }
 
+    /// Faller to grafer sammen? Sant når de har samme verdi (innenfor avrundingsfeil) i minst fem
+    /// av seksten ujevnt plasserte prøvepunkter der begge er definert.
+    fn same_graph(&self, a: ObjectId, b: ObjectId) -> bool {
+        let both = [a, b].iter().all(|id| self.get(*id).is_some_and(graph::is_graph));
+        if !both {
+            return false;
+        }
+        let mut compared = 0;
+        for k in 0..16 {
+            let x = -9.37 + 1.213 * f64::from(k);
+            let (Some(fa), Some(fb)) = (self.eval_function(a, &[x]), self.eval_function(b, &[x]))
+            else {
+                return false;
+            };
+            if !fa.is_finite() || !fb.is_finite() {
+                continue;
+            }
+            if (fa - fb).abs() > 1e-9 * (1.0 + fa.abs().max(fb.abs())) {
+                return false;
+            }
+            compared += 1;
+        }
+        compared >= 5
+    }
+
     /// Feilen å melde når grafen bare kunne søkes numerisk; `None` når alle løsninger er prøvd.
     fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
+        // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke.
+        if let (GraphKind::Intersections, [a, b]) = (kind, ids)
+            && self.same_graph(*a, *b)
+        {
+            return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+        }
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;
         let (from, to) = WHOLE_LINE;
