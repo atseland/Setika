@@ -124,6 +124,9 @@ struct Entry {
     /// Bokmål, nynorsk og engelsk.
     text: [&'static str; 3],
     examples: &'static [Example],
+    /// Grensesnittet utfører kommandoen i planet (`Owner::View`); ingen motor kjenner den. Den
+    /// foreslås derfor ikke i 3D, og testene kjører ikke eksemplene mot en motor.
+    interface: bool,
 }
 
 impl Entry {
@@ -135,7 +138,12 @@ impl Entry {
         text: [&'static str; 3],
         examples: &'static [Example],
     ) -> Self {
-        Entry { names, hidden: &[], category, kind, forms, text, examples }
+        Entry { names, hidden: &[], category, kind, forms, text, examples, interface: false }
+    }
+
+    const fn interface(mut self) -> Self {
+        self.interface = true;
+        self
     }
 
     const fn command(

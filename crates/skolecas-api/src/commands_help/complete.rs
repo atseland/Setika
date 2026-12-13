@@ -5,7 +5,7 @@ use skolecas_expr::Expr;
 use skolecas_geo::Definition;
 
 use super::{Entry, Field, Form, Kind, Language, MORE, find, localize, registry, signature, utf16};
-use crate::{Session, document};
+use crate::{Session, SurfaceKind, document};
 
 /// Flest forslag mens brukeren skriver, og når brukeren ber om listen.
 const SHOWN: usize = 8;
@@ -408,7 +408,7 @@ fn suggestions(
 
     for entry in registry::ENTRIES {
         let forms = entry.forms_in(field);
-        if forms.is_empty() {
+        if forms.is_empty() || entry.interface && session.selected_surface() != SurfaceKind::Plane {
             continue;
         }
         let preferred = entry.preferred(context.language);

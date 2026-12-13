@@ -108,6 +108,10 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["\"Formel\"", "\"Formel\"", "\"Formula\""],
     ["\"Tekst\"", "\"Tekst\"", "\"Text\""],
     ["x-liste", "x-liste", "x-list"],
+    ["x-min", "x-min", "x min"],
+    ["x-maks", "x-maks", "x max"],
+    ["y-min", "y-min", "y min"],
+    ["y-maks", "y-maks", "y max"],
     ["x-verdi", "x-verdi", "x value"],
     ["y-liste", "y-liste", "y-list"],
 ];
