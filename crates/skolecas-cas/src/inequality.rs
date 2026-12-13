@@ -248,7 +248,6 @@ fn collect(
 
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
 /// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp.
-#[expect(clippy::float_cmp, reason = "like verdier på begge sider er en likhet i punktet")]
 fn between(
     op: RelOp,
     l: &Fun,

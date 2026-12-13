@@ -400,7 +400,8 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
         return Ok(if v > 0.0 { inf } else { Expr::negate(inf) });
     }
     let magnitude = v.abs();
-    let rounded_away = v != unrounded && magnitude >= 10f64.powi(i32::from(digits));
+    let rounded_away =
+        v.to_bits() != unrounded.to_bits() && magnitude >= 10f64.powi(i32::from(digits));
     if magnitude >= 1e15 || rounded_away {
         return standard_form(magnitude, v < 0.0, digits);
     }
