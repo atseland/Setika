@@ -99,3 +99,17 @@ fn numeric_counts_are_checked_exactly() {
         ("NLøs(GeometriskSum(1, 2, n) = 2^30 - 1; n)", "{n = 30}"),
     ]);
 }
+
+/// L2-C-5 = L2-G-5: nær en pol eller kanten av definisjonsmengden vises bare sifrene som holder
+/// (fasit fra SymPy: 10^10, 147169273.65, 1.41427642·10^-6).
+#[test]
+fn decimals_near_poles_keep_only_true_digits() {
+    table(&[
+        ("Numerisk(tan(pi/2 - 10^-10))", "1*10^10"),
+        ("Numerisk(tan(1.57079632))", "1.4716927*10^8"),
+        ("Numerisk(acos(1 - 10^-12))", "0.000001414"),
+        ("Numerisk(tan(1.5))", "14.10141995"),
+        // L2-C-9: cos(10^-8) er 1 i flyttall; sifrene er borte, tallet er ikke for stort.
+        ("Numerisk(acos(cos(10^-8)))", "cas.unreliableDecimal"),
+    ]);
+}

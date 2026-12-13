@@ -492,12 +492,28 @@ fn error_bound(node: &Node) -> Option<(f64, f64)> {
                     moved[i] = node::num(BigRational::from_float(x)?);
                     raw_value(&Node::Func(name.clone(), moved)).filter(|v| v.is_finite())
                 };
-                let h = (av.abs() * 1e-7).max(ae).max(1e-300);
-                let slope = match (at(av + h), at(av - h)) {
-                    (Some(p), Some(q)) => (p - q) / (2.0 * h),
-                    (Some(p), None) => (p - value) / h,
-                    (None, Some(q)) => (value - q) / h,
-                    (None, None) => return None,
+                // Nær en pol eller kanten av definisjonsmengden (`tan(π/2 - 10^-10)`,
+                // `acos(1 - 10^-12)`) går steget over den, og stigningen blir mange tierpotenser
+                // for liten. Steget gjøres da mindre til stigningene på hver side stemmer; stemmer
+                // de aldri, gjelder den største (runde 2: L2-C-5).
+                let floor = ae.max(av.abs() * UNIT).max(1e-300);
+                let mut h = (av.abs() * 1e-7).max(floor);
+                let slope = loop {
+                    let forward = at(av + h).map(|p| (p - value) / h);
+                    let backward = at(av - h).map(|q| (value - q) / h);
+                    let last = h <= floor;
+                    match (forward, backward) {
+                        (Some(f), Some(b))
+                            if (f - b).abs() * ae <= UNIT * value.abs()
+                                || (f - b).abs() <= 0.1 * f.abs().max(b.abs()) =>
+                        {
+                            break (f + b) / 2.0;
+                        }
+                        (Some(f), Some(b)) if last => break f.abs().max(b.abs()),
+                        (Some(s), None) | (None, Some(s)) if last => break s,
+                        (None, None) if last => return None,
+                        _ => h = (h / 1000.0).max(floor),
+                    }
                 };
                 error += slope.abs() * ae;
             }
@@ -591,7 +607,9 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
                 decimal_expr(w, digits)
             }
-            Value::Cancelled(_) => unsupported(msg!("cas.unreliableDecimal")),
+            // 0 i flyttall som ikke kan vises å være 0 (`acos(cos(10^-8))`): sifrene er borte,
+            // tallet er ikke for stort (runde 2: L2-C-9).
+            Value::Cancelled(_) | Value::Good(0.0) => unsupported(msg!("cas.unreliableDecimal")),
             _ => unsupported(msg!("cas.decimalOutOfRange")),
         };
     }
