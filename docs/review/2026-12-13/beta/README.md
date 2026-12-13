@@ -57,4 +57,7 @@ Hva som er funnet så langt:
 
 ## Logg over uenighet og avgjørelser
 
-(tom)
+- 2026-12-13, brukeren: W1 (WebAssembly i nettleseren) er godkjent for webappen.
+- 2026-12-13, brukeren: «Du styrer avgjørelsene herfra og ut.» Orkestratoren avgjør fra nå av. Grensene i CLAUDE.md og de globale reglene gjelder fortsatt: ting som ikke kan angres, krever brukerens ja.
+- 2026-12-13, orkestratoren: W1 kjøres som eget spor parallelt med review-rundene. Webappen skal gjøre testingen enklere, så den bør komme tidlig. Opus high implementerer fase 1, og GPT-6.3 medium tar review av diffen.
+- 2026-12-13, orkestratoren: gamle byggemapper i `target/debug/build`, urørt i over 2 døgn, ble slettet (fra 35 til 69 GB ledig). Det er byggemellomlager som cargo lager på nytt.
