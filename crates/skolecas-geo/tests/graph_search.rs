@@ -234,6 +234,39 @@ fn a_parabola_touching_a_circle_or_ellipse_gives_the_touch_point() {
     assert_points(&found, &[(0.0, 1.0)]);
 }
 
+/// L3-G-1/L3-C-2: med desimalradius skal ikke r² regnes i flyttall (0.7·0.7 = 0.48999…), for da
+/// blir dobbeltroten to komplekse røtter, og berøringspunktet forsvinner eller forskyves.
+#[test]
+fn a_decimal_radius_keeps_the_touch_point() {
+    for r in [0.7, 1.1, 1.3] {
+        // r − x² berører toppen av sirkelen og skjærer den der x² = 2r − 1: x²(x² − (2r − 1)) = 0.
+        let found =
+            crossing_points(&[&format!("k = Sirkel((0, 0), {r})"), &format!("f(x) = {r} - x^2")]);
+        let side = (2.0 * r - 1.0_f64).sqrt();
+        let low = r - side * side;
+        assert_points(&found, &[(-side, low), (0.0, r), (side, low)]);
+    }
+    // x² mot sirkelen med sentrum (0, r) og radius r: berører i origo.
+    let found = crossing_points(&["k = Sirkel((0, 0.7), 0.7)", "f(x) = x^2"]);
+    let side = 0.4_f64.sqrt();
+    assert_points(&found, &[(-side, 0.4), (0.0, 0.0), (side, 0.4)]);
+    // Radiusen skrevet som uttrykk: to berøringspunkter (±2/√5, 0.8).
+    let found = crossing_points(&["k = Sirkel((0, 1.3), sqrt(1.05))", "f(x) = x^2"]);
+    let x = 2.0 / 5f64.sqrt();
+    assert_points(&found, &[(-x, 0.8), (x, 0.8)]);
+    // Den samme sirkelen skrevet som likning (slik CAS-raden lager den): 1.69 − 1.05 i flyttall
+    // er 0.6399999999999999.
+    let found = crossing_points(&["k: x^2 + (y - 1.3)^2 = 1.05", "f(x) = x^2"]);
+    assert_points(&found, &[(-x, 0.8), (x, 0.8)]);
+    let found = crossing_points(&["k: x^2 + y^2 = 1.21", "f(x) = 1.1 - x^2"]);
+    let side = 1.2_f64.sqrt();
+    assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
+    // Sirkelen gitt ved sentrum og et punkt på den.
+    let found = crossing_points(&["k = Sirkel((0, 0), (0, 1.1))", "f(x) = 1.1 - x^2"]);
+    let side = 1.2_f64.sqrt();
+    assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
+}
+
 #[test]
 fn equal_graphs_say_so_instead_of_zoom_out() {
     let mut c = Construction::new();

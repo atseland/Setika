@@ -749,7 +749,9 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
         let numeric = Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
-        let exact = exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r, value));
+        let r2 = radius_squared(state, other, r);
+        let exact =
+            exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r2.clone()?, value));
         return numeric_beside_exact(exact, numeric);
     }
     if let GeoValue::Locus(lines) = &other.value {
@@ -760,7 +762,11 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
-        let exact = exact_crossings(state, a, from, to, &f, |value| conic_equation(&c.q, value));
+        let written = written_equation(other);
+        let exact = exact_crossings(state, a, from, to, &f, |value| match &written {
+            Some(e) => Some(replace_y(e, &value)),
+            None => conic_equation(&c.q, value),
+        });
         let Some((lo, hi)) = area else { return numeric_beside_exact(exact, Answer::of_none()) };
         let (xs, incomplete) = numeric_zeros(&at, lo, hi);
         let searched = search::is_whole(from, to).then_some((lo, hi));
@@ -813,14 +819,82 @@ fn exact_crossings(
     Some(skolecas_cas::with_time_limit(limit, || crossings(state, targets, from, to, f)))
 }
 
-/// `(x − cx)² + (v − cy)² − r²`.
-fn circle_equation(center: Point2, radius: f64, v: Expr) -> Option<Expr> {
+fn square(e: Expr) -> Expr {
+    Expr::binary(BinaryOp::Pow, e, Expr::int(2))
+}
+
+/// `r²` for sirkelen, kvadrert symbolsk (L3-G-1): `0.7·0.7` i flyttall er `0.48999…`, og da blir
+/// en dobbeltrot to komplekse røtter, så berøringspunktet forsvinner. Radien skrevet som
+/// uttrykk uten navn (`sqrt(1.05)`) kvadreres som uttrykk, og sirkelen gjennom et punkt får
+/// `dx² + dy²` av koordinatene; ellers kvadreres tallet radien har.
+fn radius_squared(state: &State, circle: &GeoObject, radius: f64) -> Option<Expr> {
     let num = |n| crate::construction::literal(n).ok();
-    let square = |e| Expr::binary(BinaryOp::Pow, e, Expr::int(2));
+    let closed = |e: &Expr| {
+        e.free_symbols().is_empty()
+            && eval_f64(e, &skolecas_expr::EmptyEnv)
+                .is_ok_and(|v| (v - radius).abs() <= 1e-12 * radius.max(1.0))
+    };
+    if let Some(written) = written_radius(circle).filter(|e| closed(e)) {
+        return Some(square(written.clone()));
+    }
+    if let Some((c, p)) = center_and_through(state, circle) {
+        let dx = Expr::binary(BinaryOp::Sub, num(p.x)?, num(c.x)?);
+        let dy = Expr::binary(BinaryOp::Sub, num(p.y)?, num(c.y)?);
+        return Some(Expr::binary(BinaryOp::Add, square(dx), square(dy)));
+    }
+    Some(square(num(radius)?))
+}
+
+/// Radien slik den er skrevet i `Sirkel(sentrum, radius)`, også inne i en annen kommando.
+fn written_radius(circle: &GeoObject) -> Option<&Expr> {
+    match &circle.definition {
+        Definition::CircleCenterRadius { radius, .. } => Some(radius),
+        Definition::Inline(d) if d.tool() == "CircleCenterRadius" => d.arguments().get(1),
+        _ => None,
+    }
+}
+
+/// Sentrum og punktet på sirkelen i `Sirkel(sentrum, punkt)`.
+fn center_and_through(state: &State, circle: &GeoObject) -> Option<(Point2, Point2)> {
+    let point = |id: &ObjectId| state.objects.get(id)?.value.as_point();
+    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    match &circle.definition {
+        Definition::CircleCenterPoint { center, through } => {
+            Some((point(center)?, point(through)?))
+        }
+        Definition::Inline(d) if d.tool() == "CircleCenterPoint" => match d.arguments() {
+            [center, through] => Some((argument(center)?, argument(through)?)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `(x − cx)² + (v − cy)² − r²`.
+fn circle_equation(center: Point2, radius_squared: Expr, v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
     let dx = Expr::binary(BinaryOp::Sub, Expr::symbol("x"), num(center.x)?);
     let dy = Expr::binary(BinaryOp::Sub, v, num(center.y)?);
     let sum = Expr::binary(BinaryOp::Add, square(dx), square(dy));
-    Some(Expr::binary(BinaryOp::Sub, sum, num(radius * radius)?))
+    Some(Expr::binary(BinaryOp::Sub, sum, radius_squared))
+}
+
+/// `venstre − høyre` for et kjeglesnitt skrevet som likning i bare `x` og `y`. Koeffisientene
+/// er regnet i flyttall (`1.69 − 1.05` blir `0.6399999999999999`), og som i [`radius_squared`]
+/// ødelegger det en dobbeltrot; likningen slik den er skrevet, er eksakt.
+fn written_equation(conic: &GeoObject) -> Option<Expr> {
+    let Some(Expr::Equation { lhs, rhs }) = conic.effective_expr() else { return None };
+    let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
+    (plain(lhs) && plain(rhs))
+        .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// `expr` med `y` byttet ut med `value`.
+fn replace_y(expr: &Expr, value: &Expr) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s == "y" => value.clone(),
+        other => other.map_children(|e| replace_y(e, value)),
+    }
 }
 
 /// `q0·x² + q1·x·v + q2·v² + q3·x + q4·v + q5`.
@@ -828,7 +902,6 @@ fn conic_equation(q: &[f64; 6], v: Expr) -> Option<Expr> {
     let num = |n| crate::construction::literal(n).ok();
     let x = || Expr::symbol("x");
     let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
-    let square = |e| Expr::binary(BinaryOp::Pow, e, Expr::int(2));
     let terms = [
         mul(num(q[0])?, square(x())),
         mul(num(q[1])?, mul(x(), v.clone())),
