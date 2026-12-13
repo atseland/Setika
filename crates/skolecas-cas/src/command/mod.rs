@@ -412,14 +412,24 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                     },
                     None => crate::solve::default_variable(&args[0].free_symbols()).ok()?,
                 };
-                let least = counts.iter().filter(|(n, _)| *n == var).map(|(_, a)| *a).max()?;
-                Some((var, least))
+                let mine: Vec<counts::Count> = counts
+                    .iter()
+                    .filter(|c| c.bound.free_symbols().contains(&var))
+                    .cloned()
+                    .collect();
+                (!mine.is_empty()).then_some((var, mine))
             });
-            if let Some((var, least)) = &count
+            // Likningen slik den står, til kontrollen av røttene i `NLøs`.
+            let equation = args[0].clone();
+            // Med antakelser (`n > 0`) godtar løseren bare én likning, så grensene sjekkes
+            // etterpå i stedet (runde 2: L2-G-4).
+            let assumed = args.iter().skip(1).any(is_condition);
+            if let Some((_, counts)) = &count
                 && command(op) == Command::Solve
                 && !matches!(args[0], Expr::List(_))
+                && !assumed
             {
-                args[0] = counts::bounded(&args[0], var, *least);
+                args[0] = counts::bounded(&args[0], counts);
             }
             let solving = matches!(
                 command(op),
@@ -434,10 +444,10 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             };
             let result = run(command(op), &args, mode, &wrong)?;
             let result = match &count {
-                Some((var, least)) if command(op) == Command::NumericSolve => {
-                    counts::whole_numeric(result, var, *least)?
+                Some((var, counts)) if command(op) == Command::NumericSolve => {
+                    counts::whole_numeric(result, var, counts, &equation)?
                 }
-                Some((var, _)) => counts::whole(result, var)?,
+                Some((var, counts)) => counts::whole(result, var, counts)?,
                 None => result,
             };
             match mode {

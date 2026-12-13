@@ -1,0 +1,84 @@
+//! Regresjonstester for beta-review runde 2, gruppen R2-CAS
+//! (docs/review/2026-12-13/beta/runde2/funn.md). Et galt svar er aldri lov; der motoren ikke
+//! klarer oppgaven, godtas en ærlig feilmelding.
+
+use skolecas_cas::{Mode, eval_command};
+use skolecas_expr::{Expr, parse, to_text};
+
+fn code_mode(input: &str, mode: Mode) -> String {
+    let expr = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+    let Expr::Call { name, args } = expr else { panic!("ikke en kommando: {input}") };
+    match eval_command(&name, &args, mode) {
+        Ok(e) => to_text(&e),
+        Err(e) => e.message().code.to_string(),
+    }
+}
+
+fn code(input: &str) -> String {
+    code_mode(input, Mode::Exact)
+}
+
+/// Krev nøyaktig disse svarene (eller feilkodene); alle avvik rapporteres samlet.
+fn table(cases: &[(&str, &str)]) {
+    let failures: Vec<String> = cases
+        .iter()
+        .filter(|(input, expected)| code(input) != *expected)
+        .map(|(input, expected)| {
+            format!("{input}\n    ventet: {expected}\n    fikk:   {}", code(input))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// L2-C-1 = L2-G-1: grensen er et uttrykk i n (`2n`, `n + 1`, `n − 1`). Både n og grensen må
+/// være hele tall, og grensen minst så stor at summen er tom.
+#[test]
+fn counts_with_expression_bounds() {
+    table(&[
+        ("Løs(Sum(k; k, 1, 2n) = 55; n)", "{n = 5}"),
+        ("Løs(Sum(2k; k, 1, 2n) = 110; n)", "{n = 5}"),
+        ("Løs(Sum(k; k, 1, 3n) = 45; n)", "{n = 3}"),
+        ("Løs(Sum(2k - 1; k, 1, n + 1) = 36; n)", "{n = 5}"),
+        ("Løs(AritmetiskSum(1, 2, 2n) = 100)", "{n = 5}"),
+        ("Løs(AritmetiskSum(3, 4, n - 1) = 210)", "{n = 11}"),
+        ("Løs(AritmetiskLedd(3, 4, 2n) = 43)", "cas.countNotWhole"),
+        ("Løs(Sum(k; k, 0, n - 1) = 10; n)", "{n = 5}"),
+        ("Løs(Sum(k; k, 0, n - 1) = 15; n)", "{n = 6}"),
+        ("Løs(Sum(2^k; k, 0, n - 1) = 30; n)", "cas.countNotWhole"),
+        ("Løs(Sum(2^k; k, 0, n - 1) = 31; n)", "{n = 5}"),
+        ("NLøs(Sum(k; k, 1, 2n) = 55; n)", "{n = 5}"),
+        ("NLøs(Sum(k; k, 0, n - 1) = 10; n)", "{n = 5}"),
+    ]);
+}
+
+/// L2-G-2: et intervall uten hele antall ledd er ingen løsning.
+#[test]
+fn count_intervals_without_whole_numbers() {
+    table(&[
+        ("Løs(100 < Sum(2k; k, 1, n) < 110; n)", "{}"),
+        ("Løs(100 < GeometriskSum(1, 2, n) < 120; n)", "{}"),
+        // Uendret: intervaller med hele tall står som før.
+        ("Løs(Sum(k; k, 1, n) > 100; n)", "{n > 3*sqrt(89)/2 - 1/2}"),
+    ]);
+}
+
+/// L2-G-4: en antakelse om antallet (`n > 0`) går sammen med grensen.
+#[test]
+fn count_with_assumption() {
+    table(&[
+        ("Løs(Sum(2k; k, 1, n) = 110, n > 0; n)", "{n = 10}"),
+        ("Løs(Sum(2k; k, 1, n) = 110, n >= 0; n)", "{n = 10}"),
+        ("Løs(Sum(3k + 1; k, 1, n) = 144, n > 0; n)", "{n = 9}"),
+        ("Løs(AritmetiskSum(3, 4, n) = 210, n > 0)", "{n = 10}"),
+        ("Løs(Sum(2k; k, 1, n) = 110, n > 20; n)", "{}"),
+    ]);
+}
+
+/// L2-G-6: `NLøs` godtar bare et helt antall som passer eksakt i likningen.
+#[test]
+fn numeric_counts_are_checked_exactly() {
+    table(&[
+        ("NLøs(GeometriskSum(1, 2, n) = 2^30; n)", "cas.countNotWhole"),
+        ("NLøs(GeometriskSum(1, 2, n) = 2^30 - 1; n)", "{n = 30}"),
+    ]);
+}
