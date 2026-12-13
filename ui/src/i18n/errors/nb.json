@@ -388,6 +388,7 @@
   "error.expect.lineAndPoint": "en linje og et punkt",
   "error.expect.twoPointsOrSegment": "to punkter eller et linjestykke",
   "error.expect.angleBisector": "tre punkter eller to rette linjer",
+  "error.expect.angle": "tre punkter, to rette linjer eller to vektorer",
   "error.expect.circle": "et sentrum og et punkt, et sentrum og en radius, eller tre punkter",
   "error.expect.polygon": "minst tre punkter",
   "error.expect.regularPolygon": "to punkter og antall hjørner",

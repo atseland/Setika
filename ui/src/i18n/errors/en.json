@@ -388,6 +388,7 @@
   "error.expect.lineAndPoint": "a line and a point",
   "error.expect.twoPointsOrSegment": "two points or a segment",
   "error.expect.angleBisector": "three points or two straight lines",
+  "error.expect.angle": "three points, two straight lines or two vectors",
   "error.expect.circle": "a centre and a point, a centre and a radius, or three points",
   "error.expect.polygon": "at least three points",
   "error.expect.regularPolygon": "two points and the number of vertices",

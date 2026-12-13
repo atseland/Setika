@@ -638,7 +638,7 @@ fn expected(name: &str) -> Message {
         "Translate" => msg!("expect.translate"),
         "Dilate" => msg!("expect.dilate"),
         "Distance" => msg!("expect.distance"),
-        "Angle" => msg!("expect.threePoints"),
+        "Angle" => msg!("expect.angle"),
         "Area" => msg!("expect.area"),
         "Slope" => msg!("expect.slope"),
         "Root" | "Extremum" | "YIntercept" => msg!("expect.graph"),
