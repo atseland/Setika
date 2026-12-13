@@ -238,6 +238,11 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     if mode != CasMode::Numeric {
         return Ok(result);
     }
+    // En rad med desimaltall får desimaltall i svaret (`2.02*x`, ikke `101*x/50`), og `e` og `π`
+    // står som de er mellom ukjente. Rader uten desimaltall regnes ut som før (L4-C-2).
+    if skolecas_cas::has_decimal(expr) {
+        return skolecas_cas::decimalize(&result, DIGITS).map_err(|e| e.message());
+    }
     skolecas_cas::eval_command(
         commands::norwegian(Op::Cas(CasOp::Numeric)),
         &[result],

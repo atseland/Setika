@@ -246,3 +246,18 @@ fn zip_shadows_local_definitions_in_graphics() {
     };
     assert!(row.error.is_none() && row.shown, "{row:?}");
 }
+
+/// L4-C-2: ≈ på en definisjon og en regresjon viser desimaltall, ikke brøker med store heltall.
+#[test]
+fn approximate_rows_show_decimals_not_fractions() {
+    let mut s = Session::new();
+    for (i, input, want) in [
+        (1, "f(x):=2.02x-0.05", "f(x) = 2.02*x - 0.05"),
+        (2, "RegEkspE({(0,3),(1,5.5),(2,13),(3,22),(4,52)})", "e^"),
+    ] {
+        let CasResult::Ok { row } = s.cas_eval(i, input, CasMode::Numeric) else { panic!() };
+        let text = row.output.map(|o| o.text).unwrap_or_default();
+        assert!(text.contains(want) && !text.contains("/50"), "{input}: {text}");
+        assert!(!text.contains("2.718"), "{text}");
+    }
+}
