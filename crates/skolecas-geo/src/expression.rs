@@ -129,9 +129,11 @@ impl Measurement for Hook {
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
             // Vinkelen mellom to linjer (L3-C-7), eller mellom en linje og en vektor.
-            (Hook::Angle, [a, b]) => {
-                [a, b].iter().all(|k| matches!(k, K::Point | K::Vector) || k.is_straight())
+            // Et punkt står for posisjonsvektoren sin, og hører bare sammen med punkter og vektorer.
+            (Hook::Angle, [a, b]) if a.is_straight() || b.is_straight() => {
+                [a, b].iter().all(|k| k.has_direction())
             }
+            (Hook::Angle, [a, b]) => [a, b].iter().all(|k| matches!(k, K::Point | K::Vector)),
             (Hook::Dot, [a, b]) => [a, b].iter().all(|k| matches!(k, K::Point | K::Vector)),
             (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
                 [a, b].iter().all(|k| k.has_direction() || **k == K::Point)

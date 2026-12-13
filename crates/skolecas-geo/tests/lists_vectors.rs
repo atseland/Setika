@@ -339,4 +339,7 @@ fn the_angle_between_two_lines_is_the_smaller_one() {
     near(value(&mut c, "Vinkel(Vektor((-1, 1)), m)"), FRAC_PI_4);
     near(value(&mut c, "Vinkel(l, n)"), 2.0 * FRAC_PI_4);
     near(value(&mut c, "Vinkel(Vektor((-1, 1)), Vektor((1, 0)))"), 3.0 * FRAC_PI_4);
+    // Et punkt og en linje har ingen vinkel; meldingen nevner formene som virker.
+    let message = refused(&mut c, "Vinkel((1, 2), l)");
+    assert!(message.contains("to rette linjer"), "{message}");
 }
