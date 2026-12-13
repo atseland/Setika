@@ -6,7 +6,7 @@
 - `Re`, `Im`, `Konjugert` og `Arg` regner med komplekse tall. Øyet på raden `z:=3+4i` viser punktet (3,4) i 2D.
 - `Histogram(L,5)` viser frekvenser i fem like brede klasser. `Boksplott(L)` bruker skolens kvartilmetode.
 - `Løs(sin(x)>1/2)` gjentar løsningene med en heltallsparameter. Metoden krever lineære vinkler med samme absolutte vinkelfart.
-- I en ny 2D-rad endrer `ZoomInn(2)`, `ZoomUt(2)` og `Vinduoppsett(-5,5,-2,8)` hovedfeltet direkte. Grensene er x-min, x-maks, y-min og y-maks. `Vinduoppsett()` gjenoppretter standardutsnittet. De tre er UI-kommandoer i `ui/src/viewstate.ts`, ikke i registeret `COMMANDS`, så hjelpen og fullføringen kjenner dem ikke (funnet ved gjennomgangen 2026-12-13).
+- I en ny 2D-rad endrer `ZoomInn(2)`, `ZoomUt(2)` og `Vinduoppsett(-5,5,-2,8)` hovedfeltet direkte. Grensene er x-min, x-maks, y-min og y-maks. `Vinduoppsett()` gjenoppretter standardutsnittet. De tre står i registeret `COMMANDS` (`Op::View`, eier `Owner::View`), hjelpen og fullføringen i 2D kjenner dem, og grensesnittet utfører dem (`ui/src/viewstate.ts`, `viewCommand`). Ingen motor kjenner dem.
 - Grafikk kan lagres som en egen PDF med ett rasterbilde fra 2D eller 3D.
 
 Dato: 2026-12-03, statusene oppdatert mot koden 2026-12-08 og rettet for én flate 2026-12-09 (Graf, Geometri og Utforsk er fjernet, se [en-flate.md](en-flate.md); delappene er nå `cas`, `threeD`, `sheet`, `python`, `probability`, `calculator`). Åpne punkter fra denne analysen står også i [gjenstar.md](gjenstar.md). Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,
@@ -115,7 +115,7 @@ Verifisert mot `commands.rs` (`COMMANDS`), `registry.rs` og UI-nøkler.
 | Regresjon fra algebralister | Finnes | `RegLin`, `RegPoly`, `RegEksp`, `RegPot`, `RegLog`, `RegLogistisk` (`Op::Regression`) |
 | Polynomdivisjon (rest) | Mangler | Ingen treff. `Delbrøk` finnes |
 | Vis / Skjul / Farge som kommandoer | Finnes | `Op::Action` i `commands.rs` |
-| ZoomInn / ZoomUt / Vinduoppsett som kommandoer | Mangler | Finnes som UI-handlinger |
+| ZoomInn / ZoomUt / Vinduoppsett som kommandoer | Finnes | `Op::View` i `commands.rs`; utføres av `viewCommand` i `viewstate.ts` |
 | Histogram / boksplott som kommando | Mangler | Finnes i regnearkdialogen (`SheetStatsDialog.tsx`) |
 | Integral mellom to kurver | Ikke verifisert | Bestemt `Integral` finnes. Areal mellom kurver er ikke sjekket |
 
@@ -157,7 +157,7 @@ brukeren; de står også under «Senere» i [gjenstar.md](gjenstar.md). Kommando
 | 3 | `Re`, `Im`, `Konjugert`, `Arg` og kompleks visning | M |
 | 4 | Polynomdivisjon med rest | S |
 | 5 | Histogram og boksplott som kommandoer | S–M |
-| 6 | `ZoomInn`, `ZoomUt`, `Vinduoppsett` som kommandoer | S |
+| 6 | `ZoomInn`, `ZoomUt`, `Vinduoppsett` som kommandoer | S (bygd) |
 | 7 | PDF-eksport av bilde | M |
 | 8 | Trig-ulikheter uten intervall | L |
 | 9 | Dokking av paneler | L |

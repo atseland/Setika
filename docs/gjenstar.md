@@ -27,10 +27,6 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 
 Ingen åpne avklaringer fra runden 2026-12-12.
 
-| Kode | Punkt | Kilde | Status |
-|---|---|---|---|
-| V19 | `ZoomInn`, `ZoomUt` og `Vinduoppsett` er UI-kommandoer (`ui/src/viewstate.ts`) utenfor registeret `COMMANDS`, i strid med regelen om at kommandonavn bare står der. Hjelpen og fullføringen kjenner dem ikke. Registrere dem, eller la dem være UI-kommandoer? | [gap-analyse](gap-analyse.md), gjennomgangen 2026-12-13 | [kode] Ingen treff på `ZoomInn` i Rust. [forslag] Registrer dem. |
-
 ## Kjente feil elever eller lærere kan treffe (E)
 
 Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke sett i appen.

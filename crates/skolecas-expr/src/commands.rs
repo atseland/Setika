@@ -8,6 +8,9 @@
 //!
 //! Slik legges en kommando til: en rad i [`COMMANDS`] (og en variant i operasjonen), grenen i
 //! motoren, og en oppføring med hjelpetekst i `skolecas-api/src/commands_help/registry.rs`.
+//! Utsnittskommandoene ([`Owner::View`]) har ingen motor: grensesnittet utfører dem, og navnene
+//! går til det gjennom `VIEW_COMMANDS` i `ui/src/generated/contract.ts`. Oppføringen i hjelpen
+//! merkes `.interface()`.
 //!
 //! Rekkefølgen i tabellen betyr noe på to måter: konstruksjonsvarianter som deler navn prøves i
 //! den rekkefølgen, og den første skrivemåten av en konstruksjonskommando er den som lagres og

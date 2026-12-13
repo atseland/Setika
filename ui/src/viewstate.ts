@@ -2,6 +2,7 @@
 // om, og kan lagres med dokumentet.
 import { createSignal, type Signal } from "solid-js";
 import type { ViewId, Viewport } from "./api";
+import { VIEW_COMMANDS } from "./generated/contract";
 import type { Bounds } from "./prefsApi";
 import { toWorld, type Camera, type Size } from "./render";
 
@@ -39,16 +40,27 @@ export function cameraFor(bounds: Bounds, size: Size): Camera {
   };
 }
 
+type ViewKind = keyof typeof VIEW_COMMANDS;
+
+// Skrivemåtene kommer fra kommandoregisteret (`VIEW_COMMANDS`, generert), ikke fra en egen liste.
+const VIEW_NAMES = new Map<string, ViewKind>(
+  (Object.keys(VIEW_COMMANDS) as ViewKind[]).flatMap((kind) =>
+    VIEW_COMMANDS[kind].map((name) => [name.toLowerCase(), kind] as const),
+  ),
+);
+const VIEW_CALL = new RegExp(
+  `^\\s*(${[...VIEW_NAMES.keys()].join("|")})\\s*\\(([^()]*)\\)\\s*$`,
+  "i",
+);
+
 /** Engangshandlinger på hovedfeltet. De skal ikke kjøres på nytt ved omregning. */
 export function viewCommand(source: string, ratio: number) {
-  const match = /^\s*(zoominn|zoomin|zoomut|zoomout|vinduoppsett|setview)\s*\(([^()]*)\)\s*$/i.exec(
-    source,
-  );
+  const match = VIEW_CALL.exec(source);
   if (!match) return false;
-  const name = match[1].toLowerCase();
+  const kind = VIEW_NAMES.get(match[1].toLowerCase());
   const args = match[2].trim();
   const set = cameras.graphics[1];
-  if (name === "vinduoppsett" || name === "setview") {
+  if (kind === "setView") {
     if (!args) {
       set(HOME);
       return true;
@@ -71,7 +83,7 @@ export function viewCommand(source: string, ratio: number) {
   }
   const factor = args ? Number(args) : 1.4;
   if (!Number.isFinite(factor) || factor <= 0) return false;
-  const change = name === "zoomut" || name === "zoomout" ? 1 / factor : factor;
+  const change = kind === "zoomOut" ? 1 / factor : factor;
   set((cam) => ({ ...cam, scale: Math.min(1e9, Math.max(1e-9, cam.scale * change)) }));
   return true;
 }
