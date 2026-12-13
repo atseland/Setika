@@ -243,12 +243,16 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     if skolecas_cas::has_decimal(expr) {
         return skolecas_cas::decimalize(&result, DIGITS).map_err(|e| e.message());
     }
-    skolecas_cas::eval_command(
+    // Avrundingen her er selve den numeriske modusen: raden gir det eksakte svaret videre
+    // (`carried`), så den merkes ikke som tilnærmet av `Numerisk`.
+    let approximated = skolecas_cas::was_approximated();
+    let decimal = skolecas_cas::eval_command(
         commands::norwegian(Op::Cas(CasOp::Numeric)),
         &[result],
         skolecas_cas::Mode::Numeric { digits: DIGITS },
-    )
-    .map_err(|e| e.message())
+    );
+    skolecas_cas::set_approximation(approximated);
+    decimal.map_err(|e| e.message())
 }
 
 thread_local! {

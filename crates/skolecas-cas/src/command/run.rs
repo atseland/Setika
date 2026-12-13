@@ -558,7 +558,13 @@ fn decimals(first: &Expr, rest: &[Expr], mode: Mode, wrong: Wrong) -> Result<Exp
         ([d], _) => whole(d, 15.0).filter(|d| *d > 0).ok_or_else(wrong)? as u8,
         _ => return Err(wrong()),
     };
-    crate::numeric(first, digits)
+    let result = crate::numeric(first, digits)?;
+    // Et avrundet tall er tilnærmet: regnes det videre med (`Numerisk(2^60) + 1`), er svaret
+    // ikke eksakt (runde 2: L2-C-4).
+    if crate::decide(&Expr::equation(first.clone(), result.clone())) != Some(true) {
+        crate::budget::mark_approximated();
+    }
+    Ok(result)
 }
 
 fn partial_fractions(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {

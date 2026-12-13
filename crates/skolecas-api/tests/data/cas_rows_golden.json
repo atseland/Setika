@@ -8381,7 +8381,7 @@
             ],
             "result": [
               {
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "g(x) = x^{2} a + 3.354101966",
                   "text": "g(x) = x^2*a + 3.354101966"
@@ -8434,7 +8434,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "3.354101966",
                   "text": "3.354101966"
@@ -8806,7 +8806,7 @@
             ],
             "result": [
               {
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "g(x) = x^{2} a + 3.354101966",
                   "text": "g(x) = x^2*a + 3.354101966"
@@ -8859,7 +8859,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "3.354101966",
                   "text": "3.354101966"
@@ -9657,7 +9657,7 @@
             ],
             "result": [
               {
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "g(x) = x^{2} a + 3.354101966",
                   "text": "g(x) = x^2*a + 3.354101966"
@@ -9710,7 +9710,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "3.354101966",
                   "text": "3.354101966"
