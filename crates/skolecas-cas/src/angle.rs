@@ -236,6 +236,18 @@ fn has_degree_marker(e: &Expr) -> bool {
         || e.children().into_iter().any(has_degree_marker)
 }
 
+/// Løsningen i en gren fra [`degree_solutions`] (`x = asin(2/3)` i `Når(x = asin(2/3), Grader())`)
+/// når gradmerket er den eneste betingelsen.
+pub fn degree_marked(e: &Expr) -> Option<&Expr> {
+    match e {
+        Expr::Call { name, args } if name == WHEN => match args.as_slice() {
+            [value, Expr::Call { name, args }] if name == DEGREES && args.is_empty() => Some(value),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Desimalformen av et svar fra [`degree_solutions`]. `None` for svar uten gradmerke.
 pub fn degree_decimal(read: &Expr, digits: u8) -> Option<Result<Expr>> {
     has_degree_marker(read).then(|| inverses_in_degrees(read).and_then(|e| numeric(&e, digits)))

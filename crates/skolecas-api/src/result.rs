@@ -88,6 +88,10 @@ fn heavy(expr: &Expr) -> bool {
 
 /// Er det eksakte svaret så uhåndterlig at desimalverdien bør stå ved siden av?
 pub(crate) fn unwieldy(expr: &Expr) -> bool {
+    // En løsning i gradmodus (`x = asin(2/3)` med gradtegn) vurderes som løsningen selv (L2-C-3).
+    if let Some(value) = skolecas_cas::degree_marked(expr) {
+        return unwieldy(value);
+    }
     match expr {
         Expr::List(items) | Expr::Tuple(items) => items.iter().any(unwieldy),
         Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => {
@@ -128,6 +132,13 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
     let each = |items: &[Expr]| {
         items.iter().map(|i| approximation(i, degrees)).collect::<Option<Vec<_>>>()
     };
+    // Løsninger i gradmodus: `asin(2/3)` regnes ut i grader og står med gradtegn (L2-C-3).
+    if degrees && skolecas_cas::degree_marked(read).is_some() {
+        let decimal = cas_engine::decimal_of(true, read).ok()?;
+        let value = skolecas_cas::degree_marked(&decimal)?;
+        let Expr::Equation { rhs, .. } = value else { return None };
+        return rhs.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)));
+    }
     if let Some(groups) = skolecas_cas::solution_groups(read) {
         let parts = groups
             .iter()
@@ -136,6 +147,10 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
         return Some(joined_solutions(parts));
     }
     match read {
+        // Løsninger med gradtegn står med ∨ mellom, som det eksakte svaret.
+        Expr::List(items) if items.iter().all(|i| skolecas_cas::degree_marked(i).is_some()) => {
+            Some(joined_solutions(each(items)?.into_iter().map(|v| vec![v]).collect()))
+        }
         Expr::List(items) => Some(joined(each(items)?, ["{", "}"], [r"\{", r"\}"])),
         Expr::Tuple(items) => Some(joined(each(items)?, ["(", ")"], ["(", ")"])),
         Expr::Equation { lhs, rhs } => {

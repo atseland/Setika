@@ -67,3 +67,23 @@ fn sum_equations_in_a_row_give_whole_counts() {
     assert_eq!(exact(&["Løs(Sum(k; k, 1, n) >= 55; n)"]), ["gives {n >= 10}"]);
     assert_eq!(exact(&["Løs(AritmetiskLedd(3, 4, n) = 40)"]), ["ERR cas.countNotWhole"]);
 }
+
+/// L2-C-3: i gradmodus får løsninger med `asin`/`acos`/`atan` en ≈-linje i grader, som i radianer.
+#[test]
+fn degree_solutions_get_a_decimal_line() {
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(
+        degrees("Løs(3sin(x) = 2, 0 <= x <= 360)"),
+        ["gives x = asin(2/3) ∨ x = 180° - asin(2/3)", "approx x = 41.8103149° ∨ x = 138.1896851°"]
+    );
+    assert_eq!(
+        degrees("Løs(tan(x) = 2, 0 <= x <= 360)"),
+        ["gives x = atan(2) ∨ x = 180° + atan(2)", "approx x = 63.43494882° ∨ x = 243.4349488°"]
+    );
+    assert_eq!(
+        degrees("Løs(sin(x) = 2/3, 0 <= x <= 90)"),
+        ["gives x = asin(2/3)", "approx x = 41.8103149°"]
+    );
+    // Uendret: eksakte vinkler trenger ingen ≈-linje.
+    assert_eq!(degrees("Løs(2sin(x) = 1, 0 <= x <= 360)"), ["gives x = 30° ∨ x = 150°"]);
+}
