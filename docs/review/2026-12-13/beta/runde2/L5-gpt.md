@@ -1,0 +1,15 @@
+VERDICT: BLOCKERS (L5-G-1, L5-G-2). Dekket: R-FIL, sikkerhetskopier, CSV, PDF-tidsavbrudd, webmotorens lagring, gjenoppretting, avbrudd og lukkevarsler. Ikke dekket: full gjennomgang av angrehistorikk, panikksteder, oversettelser og tilgjengelighet. Ikke verifisert: faktisk nettleseratferd, Windows, OneDrive, skjermlesere og utskrift; gjennomgangen var statisk på 3022a5ca. Rapportmål: docs/review/2026-12-13/beta/runde2/L5-gpt.md, ikke skrevet. 2 blokkere, 2 viktige, 0 mindre.
+
+Full review comments:
+
+- [P0] L5-G-1: Behold ulagret-status til nedlastingen er bekreftet — /Users/mainframe/ATSeland/SkoleCAS/ui/src/files.ts:63-69
+  **Blokker. [kode] Bevist, normal bruk.** Webappen, alle språk. Skriv `2+2` i CAS, trykk Ctrl+S, avbryt nettleserens lagringsdialog og velg deretter Ny. Motoren har allerede merket dokumentet som lagret, og appen melder «Lagret» selv om ingen fil finnes. Dokumentet forkastes uten spørsmål. `CloseDialog.tsx:83–92` setter bare `downloadUnconfirmed` når lagringen startet fra spørsmålet før dokumentbytte. La også vanlig Lagre og Lagre som beholde ulagret-status til brukeren bekrefter nedlastingen. Sikkerhet: høy.
+
+- [P1] L5-G-2: Varsle før nettleseren forkaster en redigert celle — /Users/mainframe/ATSeland/SkoleCAS/ui/src/files.ts:156-159
+  **Blokker. [kode] Bevist, normal bruk.** Webappen, regneark, alle språk. Åpne en lagret fil, skriv `=12345+67890` i formellinjen til A1 uten å trykke Enter, og last siden på nytt. Redigeringen finnes bare i `sheetEditing.ts:44–52`, og ingen kontroll for usendt celletekst er registrert. Når motoren ellers er ferdig og dokumentet rent, hindrer derfor ikke `beforeunload` at teksten går tapt. Registrer endret celletekst med `onUnsentEdits`, også for redigering direkte i cellen. Sikkerhet: høy.
+
+- [P2] L5-G-3: Ta med usendt PDF-topptekst i lukkevarselet — /Users/mainframe/ATSeland/SkoleCAS/ui/src/documentScope.ts:36-39
+  **Viktig. [kode] Bevist, kanttilfelle.** Webappen, PDF-forhåndsvisning, alle språk. Åpne et lagret dokument, lim inn `Matematikk R1` som fag og lukk fanen innen 400 ms, etter at eventuelle andre motorkall er ferdige. `delivery.ts:53–66` holder teksten lokalt til tidsfristen, og `delivery.ts:95` registrerer bare den asynkrone tømmingen. Nettleserens synkrone lukkevarsel ser derfor ikke utkastet. Registrer også topptekstens `draft` med `onUnsentEdits`. Sikkerhet: høy.
+
+- [P2] L5-G-4: Begrens filstørrelsen før webappen leser hele filen — /Users/mainframe/ATSeland/SkoleCAS/ui/src/web/files.ts:31-35
+  **Viktig. [kode] Bevist, kanttilfelle.** Webappen, filimport, alle språk. Velg eksempelvis en CSV-fil på 500 MiB i regnearket. `arrayBuffer()` leser hele filen, `engine.ts:145–153` sender en kopi til workeren, og `engine.rs:83–95` mottar innholdet som en Rust-vektor før CSV-grensen på 4 MiB kontrolleres. Dermed kan importen bruke svært mye minne før den avvises. Kontroller `file.size` før innlesing eller les høyst grensen pluss én byte for den aktuelle kommandoen. Den faktiske minnebruken og eventuell nettleserkrasj er ikke målt. Sikkerhet: høy.
