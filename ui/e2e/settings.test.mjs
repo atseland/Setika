@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { NO_RELOAD, start, WEB, webSkip } from "./harness.mjs";
 import { EXAM_SKIP } from "./exam-off.mjs";
 
 let t;
@@ -103,7 +103,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   // I 3D, der Egenskaper før var en visning i Utforsk; nå er det dialogen fra CAS-raden, som i planet.
   // Ctrl+S rett fra dialogen testes i document-state.test.mjs; her lukkes den med «Ferdig» først.
-  it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", async () => {
+  it("bildetekst skrevet i Egenskaper kommer med når dokumentet lagres", {
+    skip: webSkip("lagrer som nedlasting; navnet brukeren velger der, når ikke dokumentet"),
+  }, async () => {
     await t.app("3D");
     await t.type("A = (1, 2, 3)");
     const box = await properties("A");
@@ -154,7 +156,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     }
   });
 
-  it("husker språk og skriftstørrelse i appen", async () => {
+  it("husker språk og skriftstørrelse i appen", { skip: NO_RELOAD }, async () => {
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
     await box.getByRole("tab", { name: "Lesing og syn" }).click();
@@ -197,7 +199,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
   });
 
   // Lesemodus og storskjerm står som attributter på roten, både ved oppstart og etter et bytte.
-  it("setter data-dysleksi og data-storskjerm på roten fra appens valg", async () => {
+  it("setter data-dysleksi og data-storskjerm på roten fra appens valg", {
+    skip: NO_RELOAD,
+  }, async () => {
     const attributes = () =>
       t.page.evaluate(() => [
         document.documentElement.hasAttribute("data-dysleksi"),
@@ -279,7 +283,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.closed(view);
   });
 
-  it("lagrer utsnitt og paneler med dokumentet", async () => {
+  it("lagrer utsnitt og paneler med dokumentet", {
+    skip: webSkip("lagrer som nedlasting; navnet brukeren velger der, når ikke dokumentet"),
+  }, async () => {
     // Et bytte av appens valg i et urørt dokument må ikke stoppe lagringen av utsnittet.
     await t.chooseTheme("Mørkt");
     await t.until(async () => (await t.rpc("app_settings")).theme !== null, "appens valg");
@@ -354,6 +360,8 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await box.getByRole("textbox", { name: "Vis bare når" }).fill("");
     await box.getByRole("button", { name: "Ferdig" }).click();
     await box.waitFor({ state: "detached" });
+    // Resten laster siden på nytt, og da er dokumentet borte i webappen (NO_RELOAD).
+    if (WEB) return;
 
     // Fargen på prikken i Utforsk (merket med objektets farge) finnes ikke på CAS-raden, som har øyet.
     await t.reload();

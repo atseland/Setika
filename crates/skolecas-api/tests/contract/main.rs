@@ -16,7 +16,7 @@ use skolecas_api::contract::{
     PYTHON_FONT_SIZES, PYTHON_SPLIT, READ_COMMANDS, SHELL_COMMANDS, SLIDER_PX, THEMES, VIEW_IDS,
     WRITE_COMMANDS, app_ids, tool_ids,
 };
-use skolecas_api::rpc::FILE_COMMANDS;
+use skolecas_api::rpc::{FILE_COMMANDS, reads_file};
 use typescript::{Entry, input, listed, out};
 
 const DTO: &str = "skolecas-api/src/dto.rs";
@@ -344,7 +344,9 @@ fn generated_constants_are_up_to_date() {
          /** Alle kommandoene grensesnittet kan sende. */\n\
          export type Command ={union};\n\n\
          /** Kommandoer som kan vise en filvelger. */\n\
-         export const FILE_COMMANDS: readonly Command[] = [{files}\n];\n\n\
+         export const FILE_COMMANDS: readonly Command[] = [{files}\n];\n\
+         /** Filkommandoene som leser en fil brukeren velger (webappen viser velgeren først). */\n\
+         export const FILE_READS: readonly Command[] = [{reads}\n];\n\n\
          {lists}\n\
          /** Skrivemåtene til utsnittskommandoene, fra kommandoregisteret. Grensesnittet utfører dem. */\n\
          export const VIEW_COMMANDS = {{{view}\n}} as const;\n\n\
@@ -371,6 +373,7 @@ fn generated_constants_are_up_to_date() {
          /** CSS-variablene objekter får farge fra, i rekkefølge. */\n\
          export const OBJECT_PALETTE = [{palette}\n] as const;\n",
         files = quoted(&FILE_COMMANDS),
+        reads = quoted(&FILE_COMMANDS.into_iter().filter(|c| reads_file(c)).collect::<Vec<_>>()),
         view = view_commands(),
         lists = [
             list("DISTRIBUTIONS", "Distribution", &distributions),

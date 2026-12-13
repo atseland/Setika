@@ -17,7 +17,7 @@ import { viewCommand } from "../viewstate";
 import { itemAt } from "../arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { afterSpaceMove, tabChoice } from "../layout";
-import { EngineFailure, onSurface, inApp } from "../transport";
+import { EngineFailure, onSurface, canCancel, inWeb } from "../transport";
 import { conversionsDone, converts } from "./MathField";
 import { isMathField, withPlaceholders } from "../cas/field";
 import { errorText, t, type Key } from "../i18n";
@@ -95,9 +95,13 @@ function sameRow(a: CasRow, b: CasRow): boolean {
   return plain(a) === plain(b);
 }
 
-/** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
-let nextRequest = Date.now();
+/**
+ * Jobbnummeret til siste utregning som kan avbrytes. I webappen går avbruddet gjennom en
+ * `Int32Array` (`web/engine.ts`), så numrene er små positive heltall der; ellers starter de på tiden.
+ */
+let nextRequest = inWeb ? 0 : Date.now();
 export const [slowRequests, setSlowRequests] = createSignal<number[]>([]);
+/** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
 export const NEW_SUBTASK_SHORTCUT = "Alt+D";
 
 /** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
@@ -437,7 +441,7 @@ export function createCasController(): CasCtx {
     const before = onScreen() ? count() : undefined;
     const fromComposer = before === undefined ? composed : row === before + 1;
     evaluating++;
-    const request = inApp ? ++nextRequest : 0;
+    const request = canCancel ? ++nextRequest : 0;
     const timer = request
       ? window.setTimeout(() => setSlowRequests((all) => [...all, request]), 1000)
       : undefined;

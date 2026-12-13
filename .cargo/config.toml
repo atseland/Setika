@@ -1,0 +1,5 @@
+# Bare for WebAssembly-bygget av motoren (`crates/skolecas-web`, docs/webapp.md). Appen kjører
+# motoren på en tråd med 64 MB stakk (`deep.rs`, `budget.rs`); i nettleseren finnes ingen tråder, så
+# hele motoren får like stor stakk her.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=-zstack-size=67108864"]

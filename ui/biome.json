@@ -8,6 +8,7 @@
       "**/*.js",
       "!src/generated",
       "!!dist",
+      "!!dist-web",
       "!!public",
       "!!e2e-traces"
     ]

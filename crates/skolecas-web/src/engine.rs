@@ -1,0 +1,221 @@
+//! Det JavaScript ser av motoren (`wasm-bindgen`).
+
+use std::cell::RefCell;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use js_sys::{Array, Int32Array, Object, Reflect, Uint8Array};
+use serde_json::{Value, json};
+use skolecas_api::rpc::{self, FileChooser, lock};
+use skolecas_api::{ErrorDto, Host, msg};
+use wasm_bindgen::prelude::*;
+
+/// Filen brukeren valgte, ligger her mens filkommandoen kjører.
+const CHOSEN: &str = "/valgt";
+/// Det filkommandoene lagrer, skrives hit og lastes ned.
+const SAVED: &str = "/lagret";
+
+thread_local! {
+    /// Én motor per worker, uten datamappe: ingenting skrives utenom det brukeren laster ned.
+    static HOST: Mutex<Host> = Mutex::new(Host::new(None));
+    /// Jobben siden har avbrutt (`Int32Array` over en SharedArrayBuffer).
+    static CANCEL: RefCell<Option<Int32Array>> = const { RefCell::new(None) };
+}
+
+/// Filvelgeren i nettleseren: siden har alt vist velgeren før kallet. Lagring blir nedlasting med
+/// det foreslåtte navnet; nettleseren spør selv hvor, eller legger filen i nedlastingsmappen.
+struct Chooser(Option<PathBuf>);
+
+impl FileChooser for Chooser {
+    fn open_path(&self) -> Option<PathBuf> {
+        self.0.clone()
+    }
+
+    fn save_path(&self, suggested: &str) -> Option<PathBuf> {
+        Some(Path::new(SAVED).join(Path::new(suggested).file_name()?))
+    }
+}
+
+fn raw(text: impl std::fmt::Display) -> ErrorDto {
+    msg!("raw", text = text.to_string()).into()
+}
+
+fn reply(result: Result<Value, ErrorDto>) -> String {
+    match result {
+        Ok(value) => json!({ "ok": value }),
+        Err(error) => json!({ "error": error }),
+    }
+    .to_string()
+}
+
+fn parse(args: &str) -> Result<Value, ErrorDto> {
+    serde_json::from_str(args).map_err(raw)
+}
+
+fn js_error(error: impl std::fmt::Display) -> JsValue {
+    JsValue::from_str(&error.to_string())
+}
+
+#[wasm_bindgen(start)]
+fn start() {
+    console_error_panic_hook::set_once();
+}
+
+/// Utfør en kommando. Svaret er `{"ok": …}` eller `{"error": …}`, som fra testserveren.
+#[wasm_bindgen]
+pub fn call(command: &str, args: &str) -> String {
+    reply(parse(args).and_then(|args| {
+        HOST.with(|host| match command {
+            // Skallets kommandoer: nettleseren har ikke noe vindu å lukke (grensesnittet spør med
+            // `beforeunload`).
+            "check_before_closing" => Ok(Value::Null),
+            "test_title" => Ok(json!(lock(host).title())),
+            c => rpc::call_guarded(host, c, args),
+        })
+    }))
+}
+
+/// Utfør en filkommando. `name` og `bytes` er filen brukeren valgte (uten dem er velgeren
+/// avbrutt). Svaret er `{ reply, files }`: `reply` som fra [`call`], og `files` det kommandoen
+/// lagret, som `{ name, bytes }`.
+#[wasm_bindgen]
+pub fn call_file(
+    command: &str,
+    args: &str,
+    name: Option<String>,
+    bytes: Option<Vec<u8>>,
+) -> Result<JsValue, JsValue> {
+    let chosen = match (name, bytes) {
+        (Some(name), Some(bytes)) => Path::new(&name).file_name().map(|file| {
+            let path = Path::new(CHOSEN).join(file);
+            skolecas_doc::web::put(path.clone(), bytes);
+            path
+        }),
+        _ => None,
+    };
+    drop(skolecas_doc::web::take_written());
+    let result = parse(args).and_then(|args| {
+        HOST.with(|host| rpc::call_file(host, command, args, &Chooser(chosen.clone())))
+    });
+    if let Some(path) = &chosen {
+        skolecas_doc::web::remove(path);
+    }
+    let files = Array::new();
+    for (path, data) in skolecas_doc::web::take_written() {
+        let file = Object::new();
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Reflect::set(&file, &"name".into(), &name.into())?;
+        Reflect::set(&file, &"bytes".into(), &Uint8Array::from(data.as_slice()).into())?;
+        files.push(&file);
+    }
+    let out = Object::new();
+    Reflect::set(&out, &"reply".into(), &reply(result).into())?;
+    Reflect::set(&out, &"files".into(), &files.into())?;
+    Ok(out.into())
+}
+
+/// Innholdsnummeret, om noe er ulagret, oppgaven som er valgt og appvalgene, som tekst. Er den
+/// endret, gir [`snapshot`] noe nytt.
+#[wasm_bindgen]
+pub fn state() -> String {
+    HOST.with(|host| {
+        let host = lock(host);
+        let mut settings = DefaultHasher::new();
+        serde_json::to_string(&host.app_settings()).unwrap_or_default().hash(&mut settings);
+        format!(
+            "{}:{}:{}:{}",
+            host.document_revision(),
+            host.dirty(),
+            host.active_task_id(),
+            settings.finish()
+        )
+    })
+}
+
+/// Er noe i dokumentet endret siden det ble lagret eller åpnet?
+#[wasm_bindgen]
+pub fn dirty() -> bool {
+    HOST.with(|host| lock(host).dirty())
+}
+
+/// Id-en neste oppgave får, som tall i JavaScript. Siden følger den etter hvert kall, så en ny motor
+/// også hopper over id-er som er gitt ut etter siste kopi.
+#[wasm_bindgen]
+pub fn task_mark() -> f64 {
+    #[expect(clippy::cast_precision_loss, reason = "id-ene er små")]
+    let mark = skolecas_api::task_id_mark() as f64;
+    mark
+}
+
+/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty, active }`, med
+/// dokumentet som innholdet i en `.skcas`-fil, innstillingene som JSON og plassen til oppgaven som
+/// er valgt (id-grensen følger siden med hvert svar, [`task_mark`]). Lar dokumentet seg ikke lagre
+/// (f.eks. over filgrensen), er svaret `{ error }` med motorens melding, og motoren er like hel. Et unntak
+/// herfra er derfor en panic.
+#[wasm_bindgen]
+pub fn snapshot() -> Result<JsValue, JsValue> {
+    HOST.with(|host| {
+        let mut host = lock(host);
+        let copy = host
+            .to_document()
+            .and_then(|document| skolecas_doc::to_bytes(&document).map_err(|e| e.message()))
+            .map_err(ErrorDto::from)
+            .and_then(|bytes| Ok((bytes, rpc::call(&mut host, "app_settings", json!({}))?)));
+        let out = Object::new();
+        match copy {
+            Ok((bytes, settings)) => {
+                Reflect::set(&out, &"document".into(), &Uint8Array::from(bytes.as_slice()).into())?;
+                Reflect::set(&out, &"settings".into(), &settings.to_string().into())?;
+                Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
+                Reflect::set(&out, &"active".into(), &host.active_task_index().into())?;
+            }
+            Err(error) => {
+                let error = serde_json::to_string(&error).map_err(js_error)?;
+                Reflect::set(&out, &"error".into(), &error.into())?;
+            }
+        }
+        Ok(out.into())
+    })
+}
+
+/// Gi oppgavene id-er fra `next` og oppover, så ingen fra en tidligere motor brukes om igjen. Kalles
+/// i en ny motor før noe annet, også når det ikke finnes noen kopi: den første oppgaven lages ved
+/// første kall.
+#[wasm_bindgen]
+pub fn continue_task_ids(next: f64) {
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "id-ene er små")]
+    skolecas_api::continue_task_ids(next as u64);
+}
+
+/// Bygg motoren opp igjen fra en kopi fra [`snapshot`]: oppgave `active` velges. Svaret er som fra
+/// [`call`].
+#[wasm_bindgen]
+pub fn restore(document: &[u8], settings: &str, active: usize) -> String {
+    reply(HOST.with(|host| {
+        let mut host = lock(host);
+        let settings = parse(settings)?;
+        rpc::call(&mut host, "set_app_settings", json!({ "settings": settings }))?;
+        let document = skolecas_doc::from_bytes(document).map_err(raw)?;
+        host.restore_copy(&document)?;
+        // Finnes ikke plassen (skal ikke skje), står den første.
+        let _ = host.select_task_index(active);
+        Ok(Value::Null)
+    }))
+}
+
+/// Les avbrudd fra `flag` (`Int32Array` over en SharedArrayBuffer, plass 0): siden skriver
+/// nummeret på jobben som skal avbrytes, som `cancel_calculation` i appen.
+#[wasm_bindgen]
+pub fn set_cancel_flag(flag: Int32Array) {
+    CANCEL.with(|c| *c.borrow_mut() = Some(flag));
+    skolecas_api::set_cancel_probe(cancelled);
+}
+
+fn cancelled() -> u64 {
+    CANCEL.with(|c| {
+        let flag = c.borrow();
+        let id = flag.as_ref().and_then(|f| js_sys::Atomics::load(f, 0).ok()).unwrap_or(0);
+        u64::try_from(id).unwrap_or(0)
+    })
+}

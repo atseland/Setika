@@ -9,8 +9,6 @@ use crate::files::done;
 use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -714,10 +712,7 @@ pub(crate) fn import_file(
     let a: Import = arguments(args)?;
     let document = lock(host).document();
     let Some(path) = chooser.open_tools_path() else { return done(false) };
-    let mut bytes = Vec::new();
-    fs::File::open(path)
-        .and_then(|f| f.take(MAX_TOOL_BYTES + 1).read_to_end(&mut bytes))
-        .map_err(Reason::reason)?;
+    let bytes = skolecas_doc::read_up_to(&path, MAX_TOOL_BYTES).map_err(Reason::reason)?;
     let imported = {
         let mut host = lock(host);
         host.same_document(document)?;

@@ -1,4 +1,5 @@
-// Veien til motoren: Tauri-kommandoer i appen, HTTP mot testserveren i nettleseren
+// Veien til motoren, en av tre: Tauri-kommandoer i appen, WebAssembly i en Web Worker i webappen
+// (`pnpm build:web`, `web/engine.ts`), og ellers HTTP mot testserveren
 // (crates/skolecas-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -7,9 +8,27 @@ import type { EngineError, SurfaceKind } from "./generated/dto";
 import { errorText, t } from "./i18n";
 import { carriedThroughQueues, serial } from "./queue";
 
-export const cancelCalculation = (request: number) =>
-  invoke<void>("cancel_calculation", { request });
 export const inApp = "__TAURI_INTERNALS__" in window;
+/** Webappen (W1, docs/webapp.md): bygget med `vite build --mode web`. */
+export const inWeb = import.meta.env.MODE === "web" && !inApp;
+/**
+ * Motoren i webappen. Lastes bare der, så appen og testbygget ikke får den med: modusen står først,
+ * så Vite ser at betingelsen er usann i de byggene og fjerner importen.
+ */
+const web = import.meta.env.MODE === "web" && !inApp ? import("./web/engine") : undefined;
+/** Motoren i webappen når den er lastet, til det som må leses med en gang. */
+let loaded: Awaited<typeof web>;
+void web?.then((engine) => (loaded = engine));
+
+/** Generasjonen til webappens motor; øker hver gang den har stoppet (`web/engine.ts`). */
+export const webGeneration = () => loaded?.webEngineGeneration() ?? 0;
+
+/** Kan en lang CAS-utregning avbrytes? I webappen krever det at siden er cross-origin-isolert. */
+export const canCancel = inApp || (inWeb && globalThis.crossOriginIsolated === true);
+export const cancelCalculation = (request: number): Promise<void> =>
+  web
+    ? web.then((engine) => engine.webCancel(request))
+    : invoke<void>("cancel_calculation", { request });
 
 // Grunnlaget for `window.__skolecasIdle()`, som nettlesertestene venter på: antall kall og
 // utsatte sendinger som er underveis, og hvor mange som noen gang er startet.
@@ -27,20 +46,25 @@ export function track(): () => void {
   };
 }
 
-if (!inApp) {
-  const frame = () => new Promise((done) => requestAnimationFrame(done));
-  /** Ferdig når ingenting er underveis, og ingenting nytt starter mens skjermen tegnes. */
-  const idle = async () => {
-    for (;;) {
-      const before = started;
-      await new Promise((done) => setTimeout(done));
-      await frame();
-      await frame();
-      if (busy === 0 && started === before) return;
-    }
-  };
-  Object.assign(window, { __skolecasIdle: idle });
-}
+const frame = () => new Promise((done) => requestAnimationFrame(done));
+/** Ferdig når ingenting er underveis, og ingenting nytt starter mens skjermen tegnes (ikke i appen,
+ * der kallene ikke telles). */
+export const idle = async () => {
+  for (;;) {
+    const before = started;
+    await new Promise((done) => setTimeout(done));
+    await frame();
+    await frame();
+    if (busy === 0 && started === before) return;
+  }
+};
+if (!inApp) Object.assign(window, { __skolecasIdle: idle });
+
+/**
+ * Kan noe gå tapt om webappen lukkes nå: noe ulagret i motoren, eller et kall eller en utsatt
+ * sending som er underveis? Leses med en gang, i `beforeunload` (`files.ts`).
+ */
+export const webUnsaved = () => busy > 0 || (loaded?.webDirty() ?? false);
 
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */
@@ -98,25 +122,57 @@ function engineError(error: unknown): unknown {
 const reported = <T>(reply: Promise<T>) =>
   reply.catch((error: unknown) => Promise.reject(engineError(error)));
 
-async function send<T>(body: string): Promise<T> {
+/** Svaret fra testserveren eller webappens motor, `{ ok }` eller `{ error }`, som tekst. */
+function parsed<T>(text: string): T {
+  const reply = JSON.parse(text) as { ok?: T; error?: EngineError };
+  if (reply.error !== undefined) throw engineError(reply.error);
+  return reply.ok as T;
+}
+
+async function fetchRpc(body: string): Promise<string> {
   const response = await fetch("/rpc", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const reply = (await response.json()) as { ok?: T; error?: EngineError };
-  if (reply.error !== undefined) throw engineError(reply.error);
-  return reply.ok as T;
+  return response.text();
+}
+
+/** Kommandoen som tekst til motoren: til workeren i webappen, ellers over HTTP. */
+function raw(command: Command, args: object): Promise<string> {
+  // Argumentene leses nå, ikke når køen kommer til dem.
+  if (!web) {
+    const body = JSON.stringify({ command, args });
+    return posts(() => fetchRpc(body));
+  }
+  const text = JSON.stringify(args);
+  // Oppgave-id-ene i kallet hører til oppgavelisten grensesnittet har nå. Før motoren er lastet,
+  // har ingen motor stoppet, så generasjonen er 0.
+  const listed = loaded?.webTaskGeneration() ?? 0;
+  return posts(async () => (await web).webCall(command, text, listed));
 }
 
 function post<T>(command: Command, args: object): Promise<T> {
-  // Argumentene leses nå, ikke når køen kommer til dem.
-  const body = JSON.stringify({ command, args });
   const done = track();
-  const reply = posts(() => send<T>(body));
+  const reply = raw(command, args).then(parsed<T>);
   void reply.then(done, done);
   return reply;
+}
+
+// Testene kaller motoren i webappen utenom grensesnittet, i samme kø (`ui/e2e/harness.mjs`), og
+// avbryter som Avbryt-knappen gjør.
+if (web) {
+  void web.then((engine) => engine.onLost(() => crashed()));
+  Object.assign(window, {
+    __skolecasCancel: cancelCalculation,
+    __skolecasRpc: (command: Command, args: object = {}) => {
+      const done = track();
+      const reply = raw(command, args).then((text) => JSON.parse(text) as unknown);
+      void reply.then(done, done);
+      return reply;
+    },
+  });
 }
 
 // Flaten et kall gjelder. Hver motorkommando får den med som `surface`, så motoren kjører den på den

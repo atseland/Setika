@@ -12,6 +12,8 @@ pub use calculator::{CalcEntry, CalcRun};
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_cas::cancel_calculation;
+#[cfg(target_arch = "wasm32")]
+pub use skolecas_cas::set_cancel_probe;
 pub use skolecas_doc::Language;
 pub use skolecas_expr::{Message, Param, msg};
 pub use skolecas_geo::Sliders;
@@ -121,7 +123,7 @@ pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use subtasks::{Subtask, SubtaskRow, Subtasks};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
-pub use tasks::{TaskDto, TaskList};
+pub use tasks::{TaskDto, TaskList, continue_task_ids, task_id_mark};
 pub use toolbox::{ValueKind, ValueQuestion};
 
 #[cfg(test)]

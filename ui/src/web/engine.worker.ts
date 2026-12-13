@@ -1,0 +1,126 @@
+// Motoren i webappen: WebAssembly-bygget av `crates/skolecas-web`, i en egen worker så en lang
+// utregning ikke låser siden. Kommandoene kjøres én om gangen, i den rekkefølgen de kommer.
+import type { FromWorker, Snapshot, ToWorker, WebFile } from "./protocol";
+
+/** Det `wasm-bindgen` lager (`crates/skolecas-web/src/engine.rs`). */
+type Engine = {
+  default(init: { module_or_path: string }): Promise<unknown>;
+  call(command: string, args: string): string;
+  call_file(
+    command: string,
+    args: string,
+    name: string | undefined,
+    bytes: Uint8Array | undefined,
+  ): { reply: string; files: WebFile[] };
+  state(): string;
+  dirty(): boolean;
+  task_mark(): number;
+  /** `{ error }` når dokumentet ikke lar seg lagre; et unntak er en panic. */
+  snapshot(): Snapshot | { error: string };
+  restore(document: Uint8Array, settings: string, active: number): string;
+  continue_task_ids(next: number): void;
+  set_cancel_flag(flag: Int32Array): void;
+};
+
+/** Hvor lenge etter siste endring kopien tas. */
+const SNAPSHOT_DELAY_MS = 300;
+
+const scope = self as unknown as {
+  postMessage(message: FromWorker, transfer?: Transferable[]): void;
+  onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
+  close(): void;
+};
+const post = (message: FromWorker, transfer: Transferable[] = []) =>
+  scope.postMessage(message, transfer);
+
+let engine: Engine | undefined;
+/** Meldinger som kom før motoren var lastet. */
+const early: ToWorker[] = [];
+let lastState = "";
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Motoren har stoppet: siden starter en ny worker. Denne tar ikke imot mer. */
+function crashed(reason: unknown) {
+  engine = undefined;
+  post({ type: "crashed", reason: String(reason) });
+  scope.onmessage = null;
+  scope.close();
+}
+
+function snapshot() {
+  timer = undefined;
+  if (!engine) return;
+  try {
+    const copy = engine.snapshot();
+    // En vanlig feil (dokumentet lar seg ikke lagre) stopper ikke motoren; siden varsler eleven.
+    if ("error" in copy) post({ type: "copyFailed", error: copy.error });
+    else post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
+  } catch (reason) {
+    crashed(reason);
+  }
+}
+
+/** Ta en ny kopi litt etter at innholdet eller «ulagret» har endret seg. */
+function watch(running: Engine) {
+  const now = running.state();
+  if (now === lastState) return;
+  lastState = now;
+  clearTimeout(timer);
+  timer = setTimeout(snapshot, SNAPSHOT_DELAY_MS);
+}
+
+/** Det siden følger etter hvert kall: om noe er ulagret, og id-en neste oppgave får. */
+const after = (running: Engine) => ({ dirty: running.dirty(), nextTask: running.task_mark() });
+
+function run(message: ToWorker) {
+  if (message.type !== "call" || !engine) return;
+  const running = engine;
+  try {
+    if (message.fileCommand) {
+      const { reply, files } = running.call_file(
+        message.command,
+        message.args,
+        message.file?.name,
+        message.file?.bytes,
+      );
+      post(
+        { type: "reply", id: message.id, reply, files, ...after(running) },
+        files.map((f) => f.bytes.buffer),
+      );
+    } else {
+      const reply = running.call(message.command, message.args);
+      post({ type: "reply", id: message.id, reply, files: [], ...after(running) });
+    }
+    watch(running);
+  } catch (reason) {
+    // En panic i WebAssembly stopper hele instansen; den kan ikke brukes videre.
+    crashed(reason);
+  }
+}
+
+async function start(message: Extract<ToWorker, { type: "start" }>) {
+  const glue = (await import(/* @vite-ignore */ `${message.engineUrl}skolecas_web.js`)) as Engine;
+  await glue.default({ module_or_path: `${message.engineUrl}skolecas_web_bg.wasm` });
+  if (message.cancel) glue.set_cancel_flag(new Int32Array(message.cancel));
+  // Før noe annet: også en motor uten kopi skal ikke gi oppgave-id-er den forrige alt har gitt.
+  glue.continue_task_ids(message.nextTask);
+  if (message.restore) {
+    const { document, settings, active } = message.restore;
+    const restored = JSON.parse(glue.restore(document, settings, active)) as {
+      error?: unknown;
+    };
+    if (restored.error !== undefined)
+      console.error("kunne ikke gjenopprette dokumentet", restored.error);
+  }
+  engine = glue;
+  lastState = glue.state();
+  post({ type: "ready" });
+  for (const waiting of early.splice(0)) run(waiting);
+}
+
+scope.onmessage = (event) => {
+  const message = event.data;
+  if (message.type === "start") start(message).catch(crashed);
+  else if (engine) run(message);
+  else early.push(message);
+};

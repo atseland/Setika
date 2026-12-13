@@ -9,6 +9,7 @@ members = [
     "crates/skolecas-api",
     "crates/skolecas-sheet",
     "crates/skolecas-space",
+    "crates/skolecas-web",
     "src-tauri",
 ]
 
@@ -76,3 +77,10 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# WebAssembly-bygget av motoren (`pnpm -C ui build:web`, docs/webapp.md). Egen profil, så
+# `release` for appen står urørt.
+[profile.web]
+inherits = "release"
+lto = true
+codegen-units = 1

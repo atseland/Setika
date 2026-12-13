@@ -118,8 +118,21 @@ impl Tasks {
 /// En id ingen annen oppgave har hatt mens appen har kjørt, heller ikke i et tidligere dokument.
 /// Da kan et kall sendt fra en oppgave i forrige dokument aldri forveksles med en i dette.
 fn next_task_id() -> u64 {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.fetch_add(1, Ordering::Relaxed)
+    NEXT_TASK_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+static NEXT_TASK_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Id-en neste oppgave får. I nettleseren bygges motoren opp igjen fra en kopi etter en panic
+/// (`skolecas-web`); den nye fortsetter herfra med [`continue_task_ids`], så ingen id grensesnittet
+/// har fra den forrige, brukes om igjen.
+pub fn task_id_mark() -> u64 {
+    NEXT_TASK_ID.load(Ordering::Relaxed)
+}
+
+/// Gi bare oppgave-id-er fra `next` og oppover (se [`task_id_mark`]).
+pub fn continue_task_ids(next: u64) {
+    NEXT_TASK_ID.fetch_max(next, Ordering::Relaxed);
 }
 
 /// Navnet en ny oppgave får: «Oppgave n» på brukerens språk, med det første n fra antallet som
@@ -261,8 +274,22 @@ impl Host {
     }
 
     /// Id-en til oppgaven som er valgt.
-    pub(crate) fn active_task_id(&self) -> u64 {
+    pub fn active_task_id(&self) -> u64 {
         self.tasks.list[self.tasks.active].id
+    }
+
+    /// Plassen til oppgaven som er valgt, i fanerekkefølge.
+    pub fn active_task_index(&self) -> usize {
+        self.tasks.active
+    }
+
+    /// Velg oppgaven på plass `index`, f.eks. den som var valgt i en kopi som er lest inn på nytt
+    /// ([`Host::restore_copy`]). Feil når det ikke finnes noen oppgave der.
+    pub fn select_task_index(&mut self, index: usize) -> Result<(), Message> {
+        if index >= self.tasks.list.len() {
+            return Err(NOT_FOUND);
+        }
+        self.activate(index)
     }
 
     /// Hører oppgaven `id` til dokumentet som er åpent (også den sist slettede)? Id-er brukes aldri

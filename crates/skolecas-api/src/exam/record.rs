@@ -1,7 +1,7 @@
 //! Det loggen fra en eksamen består av: hendelsene, opptellingen og teksten.
 
 use std::fmt::Write;
-use std::time::{SystemTime, UNIX_EPOCH};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use skolecas_doc::Language;

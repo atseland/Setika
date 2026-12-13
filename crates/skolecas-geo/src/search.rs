@@ -51,7 +51,7 @@ fn ask(state: &State, wanted: Wanted, target: &Expr, at: Where) -> Option<GraphP
     let lookup = StateLookup(state);
     let key = format!("{}|{at:?}", memo::key(&ask, &lookup, state.degrees));
     let answer = memo::get_points(&key).unwrap_or_else(|| {
-        let start = std::time::Instant::now();
+        let start = web_time::Instant::now();
         let ready = if state.degrees { angles::radian_form(&ask) } else { ask };
         let answer = symbolic::graph_points(&ready, &lookup, at);
         memo::put_points(key, &answer, start.elapsed());

@@ -195,6 +195,13 @@ export const FILE_COMMANDS: readonly Command[] = [
   "python_export_file",
   "python_save_bytes",
 ];
+/** Filkommandoene som leser en fil brukeren velger (webappen viser velgeren først). */
+export const FILE_READS: readonly Command[] = [
+  "customtool_import",
+  "open",
+  "sheet_import_csv",
+  "python_open_file",
+];
 
 export const DISTRIBUTIONS = [
   "binomial",

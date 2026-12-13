@@ -61,6 +61,8 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_functi
 
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
+#[cfg(target_arch = "wasm32")]
+pub use budget::set_cancel_probe;
 pub use budget::{
     cancel_calculation, cancellable, independent_calculations_allowed, with_time_limit,
 };

@@ -1,6 +1,5 @@
 //! CSV-filer inn og ut av regnearket.
 
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -51,12 +50,9 @@ impl Host {
 
 /// Tekst fra en CSV-fil. Filer som ikke er UTF-8 leses som Latin-1, som eldre regneark bruker.
 fn read_csv(path: &Path) -> Result<String, Message> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|f| f.take(MAX_CSV_BYTES + 1).read_to_end(&mut bytes))
-        .map_err(|e| {
-            msg!("file.csvRead", path = path.display().to_string(), reason = e.to_string())
-        })?;
+    let bytes = skolecas_doc::read_up_to(path, MAX_CSV_BYTES).map_err(|e| {
+        msg!("file.csvRead", path = path.display().to_string(), reason = e.to_string())
+    })?;
     if bytes.len() as u64 > MAX_CSV_BYTES {
         return Err(msg!("sheet.csvTooLarge"));
     }

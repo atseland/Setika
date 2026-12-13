@@ -137,10 +137,16 @@ fn new_stamp() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     static RUN: OnceLock<String> = OnceLock::new();
     let run = RUN.get_or_init(|| {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let nanos = web_time::SystemTime::now()
+            .duration_since(web_time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());
-        format!("{nanos:x}-{:x}", std::process::id())
+        // I nettleseren finnes ingen prosess-id (`process::id` gir panic der); tiden skiller da
+        // en omstartet motor fra den forrige.
+        #[cfg(target_arch = "wasm32")]
+        let process = 0;
+        #[cfg(not(target_arch = "wasm32"))]
+        let process = std::process::id();
+        format!("{nanos:x}-{process:x}")
     });
     format!("{run}.{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }

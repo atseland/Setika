@@ -15,6 +15,8 @@ import { t } from "./i18n";
 import {
   call,
   EngineCrashed,
+  idle,
+  inWeb,
   logError,
   onEngineCrash,
   onHostFailure,
@@ -24,6 +26,7 @@ import {
   onTaskSource,
   reasonText,
   track,
+  webGeneration,
 } from "./transport";
 import { warnUser } from "./toast";
 import { coalescing } from "./queue";
@@ -252,11 +255,15 @@ export function refresh(): Promise<void> {
  * valgt, før noe annet sendes. Motoren avviser kall med en id fra forrige dokument
  * (`rpc::check_task`).
  */
-export async function followTasks(): Promise<void> {
+export async function followTasks(): Promise<TaskList | undefined> {
   try {
-    setTaskList(await call<TaskList>("task_list", {}));
+    const list = await call<TaskList>("task_list", {});
+    setTaskList(list);
+    // `taskList()` gir den nye listen først etter neste oppdatering (Solid 2), så den gis her.
+    return list;
   } catch (reason) {
     fail(reason);
+    return undefined;
   }
 }
 
@@ -442,7 +449,52 @@ let recovered = 0;
 onEngineCrash(() => {
   pauseAll();
   warnUser(() => t("engine.crashed"));
+  if (inWeb) return followNewEngine();
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
   void refresh();
 });
+
+const restartFollowers = new Set<(tasks: TaskList) => void>();
+/**
+ * Webappen: `moved` kalles når en ny motor har gitt oppgavene nye id-er, med den nye listen, før
+ * innholdet hentes (f.eks. svarutkast i `answers.ts`).
+ */
+export function onEngineRestart(moved: (tasks: TaskList) => void) {
+  restartFollowers.add(moved);
+  return () => void restartFollowers.delete(moved);
+}
+
+/** Motoren (`webGeneration`) grensesnittet sist har hentet alt fra, og om det pågår nå. */
+let followed = 0;
+let following = false;
+/** Pågår hentingen etter en ny motor? Det som vises, er da det samme dokumentet, ikke et nytt. */
+export const followingEngine = () => following;
+/** Hentinger på rad der motoren stoppet igjen underveis. */
+let interrupted = 0;
+/**
+ * I webappen er motoren etter hver stopp en ny worker fra kopien, med andre oppgave-id-er og
+ * kanskje uten det siste eleven gjorde (`web/engine.ts`), så oppgavene og innholdet hentes etter
+ * hver ny motor. Én gang per motor: stoppet ga feil i alle kallene som ventet. Stopper motoren under
+ * hentingen eller tegningen etterpå, prøves det én gang til; stopper den da også, gis det opp, for
+ * det ville gått i ring.
+ */
+function followNewEngine() {
+  const engine = webGeneration();
+  if (following || engine === followed) return;
+  followed = engine;
+  following = true;
+  void followTasks()
+    // Før innholdet hentes: det som venter på oppgavene, flyttes til de nye id-ene.
+    .then((tasks) => {
+      if (tasks) for (const moved of restartFollowers) moved(tasks);
+    })
+    .then(refresh)
+    // Det som tegnes etter hentingen, hører med.
+    .then(() => Promise.race([idle(), new Promise((done) => setTimeout(done, RECOVER_MS))]))
+    .finally(() => {
+      following = false;
+      if (webGeneration() === followed) interrupted = 0;
+      else if (++interrupted < 2) followNewEngine();
+    });
+}

@@ -4,17 +4,29 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
-import { flushEdits, settleEdits, whileLeaving } from "./documentScope";
+import { flushEdits, hasUnsentEdits, settleEdits, whileLeaving } from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
-import { logError, reasonText } from "./transport";
+import { inWeb, logError, reasonText, webUnsaved } from "./transport";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
+
+/**
+ * Webappen: lagring er en nedlasting, og siden får ikke vite om filen ble lagret. Fra nedlastingen
+ * før Ny/Åpne starter (`CloseDialog`) til brukeren svarer ja på at filen ble lagret, regnes
+ * dokumentet som ulagret her, selv om motoren regner det som lagret: svarer brukeren nei, eller
+ * lukker fanen mens spørsmålet står åpent, varsles det. Bare et ja eller et faktisk dokumentbytte
+ * (`replacing`) fjerner det; et oppgavebytte, en vanlig lagring eller en ny motor gjør det ikke.
+ */
+let downloadUnconfirmed = false;
+export const setDownloadUnconfirmed = (unconfirmed: boolean) =>
+  void (downloadUnconfirmed = unconfirmed);
+export const isDownloadUnconfirmed = () => downloadUnconfirmed;
 
 export async function save(saveAs = false): Promise<boolean> {
   try {
@@ -48,7 +60,10 @@ export function replacing(action: () => Promise<unknown>) {
       // 4b F1). `loadView` slipper grafikken.
       holdDrawing();
       try {
-        await action();
+        const result = await action();
+        // Byttet skjedde (Åpne svarer `done: false` når velgeren ble avbrutt): den ubekreftede
+        // nedlastingen gjaldt dokumentet som nå er borte.
+        if ((result as { done?: boolean } | undefined)?.done !== false) downloadUnconfirmed = false;
         setTool("move");
       } catch (reason) {
         logError(reason);
@@ -79,7 +94,7 @@ export function replacing(action: () => Promise<unknown>) {
     if (keys.some((key) => engine[key] !== shown[key])) await refresh();
     // Kan en endring ha kommet etter at tilstanden ble lest (en lagring som pågikk, svarte
     // `dirty: false`), viser den siste hentingen det: spør da heller én gang for mye (Codex F1).
-    return engine.dirty || documentState().dirty;
+    return engine.dirty || documentState().dirty || downloadUnconfirmed;
   })
     .then(async (dirty) => {
       if (dirty) setWaiting(() => run);
@@ -106,4 +121,16 @@ export function fileCommand(id: MenuAction | AppDialog) {
   else if (id === "saveAs") void save(true);
 }
 
-export const recentFiles = () => api.recentFiles().catch((reason) => (fail(reason), []));
+// Lukker brukeren fanen i webappen mens noe kan gå tapt, spør nettleseren først (siden kan ikke vise
+// egen tekst). Det leses med en gang: motorens svar på siste kall, kall og sendinger underveis,
+// utkast som ikke er sendt, og en nedlasting som ikke er bekreftet.
+if (inWeb) {
+  window.addEventListener("beforeunload", (event) => {
+    if (webUnsaved() || hasUnsentEdits() || documentState().dirty || downloadUnconfirmed)
+      event.preventDefault();
+  });
+}
+
+/** Nylig brukte filer. Webappen har ingen: filene den åpnet, kan ikke åpnes igjen uten velgeren. */
+export const recentFiles = () =>
+  inWeb ? Promise.resolve([]) : api.recentFiles().catch((reason) => (fail(reason), []));

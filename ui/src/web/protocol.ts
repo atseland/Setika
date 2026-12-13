@@ -1,0 +1,54 @@
+// Meldingene mellom siden og motorens worker i webappen (W1, docs/webapp.md).
+
+/** En fil brukeren valgte, eller en motoren lagret og siden laster ned. */
+export type WebFile = { name: string; bytes: Uint8Array };
+
+/**
+ * Kopien motoren bygges opp igjen fra etter en panic (`snapshot` i `crates/skolecas-web`): `active`
+ * er plassen til oppgaven som var valgt.
+ */
+export type Snapshot = {
+  document: Uint8Array;
+  settings: string;
+  dirty: boolean;
+  active: number;
+};
+
+export type ToWorker =
+  | {
+      type: "start";
+      /** Mappen med `skolecas_web.js` og `skolecas_web_bg.wasm` (fra `pnpm build:web`). */
+      engineUrl: string;
+      /** Plass 0: jobben siden har avbrutt. Bare når siden er cross-origin-isolert. */
+      cancel: SharedArrayBuffer | null;
+      /** Id-en den nye motorens første oppgave tidligst får (`continue_task_ids`), med eller uten kopi. */
+      nextTask: number;
+      restore: Snapshot | null;
+    }
+  | {
+      type: "call";
+      id: number;
+      command: string;
+      args: string;
+      /** En filkommando (`FILE_COMMANDS`): kjøres med `call_file`. */
+      fileCommand: boolean;
+      /** Filen brukeren valgte, til en kommando i `FILE_READS`. */
+      file?: WebFile;
+    };
+
+export type FromWorker =
+  | { type: "ready" }
+  /** `dirty`: er noe ulagret etter kallet? `nextTask`: id-en neste oppgave får (`task_mark`). */
+  | {
+      type: "reply";
+      id: number;
+      reply: string;
+      files: WebFile[];
+      dirty: boolean;
+      nextTask: number;
+    }
+  | { type: "snapshot"; snapshot: Snapshot }
+  /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */
+  | { type: "copyFailed"; error: string }
+  /** Motoren stoppet (panic i WebAssembly, eller den lot seg ikke laste). */
+  | { type: "crashed"; reason: string };

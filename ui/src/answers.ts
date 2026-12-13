@@ -6,10 +6,10 @@
 // eleven skrev, og alltid før oppgavebytte, sletting, lagring, åpning og lukking
 // (`onPendingEdits`). Avviser motoren det, står utkastet igjen i feltet, og byttet stopper.
 import { createSignal } from "solid-js";
-import { leavingDocument, onNewDocument, onPendingEdits } from "./documentScope";
+import { leavingDocument, onNewDocument, onPendingEdits, onUnsentEdits } from "./documentScope";
 import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
-import { change, refresh, setTaskList, taskList } from "./state";
+import { change, followingEngine, onEngineRestart, refresh, setTaskList, taskList } from "./state";
 import { call, EngineFailure } from "./transport";
 
 /** Figuren i panelet, i CSS-piksler (som i skissen). */
@@ -204,12 +204,46 @@ export const include = (surface: SurfaceKind, row: number, input: string, includ
 // Lagring, åpning, oppgavebytte og lukking venter på svarene; et nytt dokument starter uten utkast.
 // Utkastene sendes før dokumentet byttes (`flushEdits`), og et bytte stopper hvis de avvises.
 onPendingEdits(flushAnswers);
+// Utkastene står til motoren har bekreftet dem, også de den avviste.
+onUnsentEdits(() => drafts.size > 0);
 onNewDocument(() => {
   // Her er utkastene alt sendt: et bytte stopper når de avvises, og feltene tar ikke imot tekst
-  // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet.
-  for (const draft of drafts.values()) clearTimeout(draft.timer);
-  drafts.clear();
+  // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet. Unntaket er hentingen etter
+  // en ny motor i webappen: dokumentet er det samme, og utkastene er flyttet (`moveDrafts`).
+  if (!followingEngine()) {
+    for (const draft of drafts.values()) clearTimeout(draft.timer);
+    drafts.clear();
+  }
   confirmed.clear();
   writes.clear();
   touched();
 });
+
+/**
+ * Webappen: motoren stoppet, og den nye har gitt oppgavene nye id-er (`followNewEngine` i
+ * `state.ts`). Utkastene ville ellers blitt slettet i stillhet, eller sendt med en id motoren ikke
+ * kjenner, så Lagre, Ny og Åpne feilet. Utkastene går til oppgaven den nye motoren har valgt og
+ * sendes på nytt: motoren tar bare imot svar til den, og bare der vises utkastet. Det er samme
+ * oppgave som før stoppet (utkast finnes bare for oppgaven som vises, et bytte sender dem først, og
+ * kopien tar med valgt oppgave), med ett unntak: var kopien eldre enn siste fanebytte, havner teksten
+ * i oppgaven kopien hadde valgt, synlig i feltet der.
+ */
+function moveDrafts(after: TaskList) {
+  if (drafts.size === 0) return;
+  const moved = [...drafts.values()];
+  drafts.clear();
+  for (const draft of moved) {
+    clearTimeout(draft.timer);
+    const task = after.active;
+    const id = key(task, draft.letter);
+    const there = drafts.get(id);
+    clearTimeout(there?.timer);
+    // To utkast til samme felt (fra to oppgaver): ingen tekst forsvinner.
+    const text = there ? `${there.text}\n${draft.text}` : draft.text;
+    const timer = setTimeout(() => void send(id).catch(() => undefined), SEND_MS);
+    drafts.set(id, { task, letter: draft.letter, text, timer });
+  }
+  confirmed.clear();
+  touched();
+}
+onEngineRestart(moveDrafts);

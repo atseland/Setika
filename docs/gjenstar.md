@@ -25,8 +25,13 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 
 ## Må tas stilling til (V)
 
+V1–V3 er fra webappen (W1 fase 1, [webapp.md](webapp.md)).
+
 | Kode | Punkt | Kilde | Status |
 |---|---|---|---|
+| V1 | Webappen husker ingenting etter omlasting: dokumentet, appvalg, perspektiver, verktøybibliotek og sikkerhetskopi. | «Virker ikke» i [webapp.md](webapp.md) | [kode] Ingen datamappe i `skolecas-web`. [forslag] Appvalg og sikkerhetskopi i nettleserens lager (IndexedDB). |
+| V2 | Lagring i webappen er en ny nedlasting hver gang, og navnet brukeren velger, når ikke appen (tittelen blir «Uten navn»). | «Virker ikke» i [webapp.md](webapp.md) | [kode] `Chooser::save_path` i `skolecas-web/src/engine.rs`. [forslag] File System Access i Chromium, med nedlasting som reserve. |
+| V3 | Hosting og domene for webappen. Hosten må sende COOP, COEP og CSP som `ui/scripts/serve-web.mjs`. | W1-oppdraget | Ikke startet (utenfor fase 1). |
 | V4 | **Venter på brukerens valg:** hvordan tierpotens skal skrives i uttrykk (`1e-8`, `2E3`). Nå leses `2e-3` som `2·e − 3`, `2e+3` som `2·e + 3` og `2e3` som `2·e3`. | L3-C-3 i [beta runde 1](review/2026-12-13/beta/runde1/funn.md) | [kode] Åpen. Et forsøk i R-GEO (`e`/`E` rett etter sifre leses som tierpotens) ble rullet tilbake: det endrer betydningen av `2e-3`, `2e+3` og `2e3` i lagrede filer, som tolkes på nytt ved åpning (`document.rs`, `cas_rows.rs`). Lagrede filer må beholde dagens tolkning, så en ny skrivemåte må ha egen syntaks eller en versjonert tolkning per fil. Datatall (celler, tabeller, tallfelt) leser allerede `2e3` som 2000. Omvei: `2*10^(-3)`. |
 
 ## Kjente feil elever eller lærere kan treffe (E)
@@ -57,6 +62,7 @@ Gjenstående kontroller og målinger.
 | Kode | Punkt | Kilde | Status |
 |---|---|---|---|
 | P1 | VoiceOver (WKWebView), NVDA og JAWS er ikke prøvd. Sjekklisten i `universell-utforming.md` («Sjekkliste for VoiceOver») har ingen avkrysning. Navnet på en rad og hva VoiceOver leser først må sjekkes. | [universell-utforming.md](universell-utforming.md), [python-ui-forslag.md](python-ui-forslag.md) | [kode] Alle punktene er `[ ]`. |
+| P4 | Webappen: Firefox og Safari, ny motor etter en ekte panic (omstarten er prøvd med en simulert `crashed`), Python-kode som var på vei da motoren stoppet (svarutkast flyttes og er prøvd; Python-koden er ikke fulgt opp), import av CSV, egne verktøy og Python-filer, GIF- og verktøyeksport, PDF-en nettleserens utskriftsdialog lager, og lastetid for 12 MB wasm over nett. | «Virker ikke» og «Målinger» i [webapp.md](webapp.md) | Bare Chromium lokalt er kjørt (`smoke:web`, `e2e:web`). |
 | P3 | Bildebudsjett ved tung tegning og gliderslipp. | [Ytelse](ytelse.md) | Første tegning 35 ms i median. Siste slipp i scenario g 161 ms i median med parallelle midtpunkter. Minne for 100 angresteg med 9 000 endrede celler gikk fra 143 til 104 MiB. |
 
 

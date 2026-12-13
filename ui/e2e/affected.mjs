@@ -36,8 +36,15 @@ if (!paths.length)
   );
 const files = new Set();
 let smoke = false;
+// Webappen (docs/webapp.md): det bare den bruker, og delte filer der den har egen kode.
+const WEB_ONLY =
+  /^crates\/skolecas-web\/|^ui\/src\/web\/|^ui\/scripts\/(serve|build)-web|^ui\/e2e\/web\.test/;
+const WEB_TOO = /^ui\/src\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
+let web = false;
 for (const path of paths) {
   if (path.startsWith("docs/") || path.startsWith("ui/unit/")) continue;
+  if (WEB_ONLY.test(path) || WEB_TOO.test(path)) web = true;
+  if (WEB_ONLY.test(path)) continue;
   if (/^ui\/e2e\/.+\.test\.mjs$/.test(path) && existsSync(resolve("..", path))) {
     files.add(path.slice(3));
     continue;
@@ -49,5 +56,6 @@ for (const path of paths) {
     for (const name of names.split(" ")) files.add("e2e/" + name + ".test.mjs");
 }
 if (smoke) console.log("pnpm -C ui smoke");
+if (web) console.log("pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs");
 if (files.size)
   console.log("pnpm -C ui e2e:files", ...[...files].sort((a, b) => a.localeCompare(b)));

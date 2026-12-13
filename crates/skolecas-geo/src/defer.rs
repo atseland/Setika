@@ -5,7 +5,8 @@
 
 use skolecas_expr::Message;
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use skolecas_expr::Expr;
 

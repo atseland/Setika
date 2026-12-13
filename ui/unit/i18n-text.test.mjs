@@ -17,8 +17,8 @@ const ts = createRequire(join(ui, "package.json"))("typescript-api");
  */
 const SKIPPED = ["i18n", "generated", "styles", "selftest"];
 
-/** Det samme på alle språk: appens navn og ord i inntastingsspråket. */
-const NAMES = new Set(["SkoleCAS", "ans", "Skjæring"]);
+/** Det samme på alle språk: appens navn, ord i inntastingsspråket og filendelser. */
+const NAMES = new Set(["SkoleCAS", "ans", "Skjæring", ".skverktøy"]);
 
 /** Tastenavn (`KeyboardEvent.key`) og plattformen, som er ett ord med stor forbokstav. */
 const KEYS = new Set([

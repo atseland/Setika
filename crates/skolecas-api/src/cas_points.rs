@@ -24,7 +24,8 @@
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use skolecas_cas::{CasError, Solution};
 use skolecas_expr::commands::{self, CasOp, Op};

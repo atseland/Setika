@@ -1,6 +1,8 @@
 /target
 node_modules/
 dist/
+# Webappen (pnpm -C ui build:web, docs/webapp.md)
+dist-web/
 .study/
 *.cany/
 .DS_Store

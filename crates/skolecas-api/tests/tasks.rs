@@ -431,3 +431,29 @@ fn a_new_document_has_timestamps() {
     assert!(saved.metadata.created > 0);
     assert!(saved.metadata.created <= saved.metadata.modified);
 }
+
+fn ids(host: &mut Host) -> Vec<u64> {
+    let tasks = list(host)["tasks"].as_array().unwrap().clone();
+    tasks.iter().map(|t| t["id"].as_u64().unwrap()).collect()
+}
+
+/// Webappen bygger motoren opp igjen fra en kopi etter en panic (`skolecas-web`): oppgaven som var
+/// valgt, velges igjen, og den nye motoren gir ingen id grensesnittet har fra den forrige.
+#[test]
+fn a_copy_restored_in_a_new_engine_keeps_the_active_task_and_gives_new_ids() {
+    let mut host = Host::new(None);
+    two_tasks(&mut host);
+    assert_eq!(host.active_task_index(), 1);
+    let document = host.to_document().unwrap();
+    let old = ids(&mut host);
+
+    skolecas_api::continue_task_ids(skolecas_api::task_id_mark() + 1000);
+    let mut fresh = Host::new(None);
+    fresh.restore_copy(&document).unwrap();
+    fresh.select_task_index(1).unwrap();
+    let restored = ids(&mut fresh);
+    assert_eq!(list(&mut fresh)["active"], restored[1]);
+    assert!(restored.iter().all(|id| !old.contains(id)), "{restored:?} mot {old:?}");
+    assert_eq!(text(&fresh, "f").as_deref(), Some("f(x) = x + 1"));
+    assert!(fresh.select_task_index(2).is_err());
+}

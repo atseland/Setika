@@ -20,8 +20,32 @@ pub fn cancel_calculation(id: u64) {
 }
 fn cancelled() -> bool {
     let id = REQUEST.get();
-    id != 0 && CANCELLED.load(Ordering::Acquire) == id
+    id != 0 && cancelled_request() == id
 }
+
+/// I nettleseren (WebAssembly) går motoren i en Web Worker uten tråder, så ingen kan skrive i
+/// `CANCELLED` mens den regner. Der spør den i stedet `probe`, som leser jobben siden har avbrutt
+/// fra en SharedArrayBuffer (`skolecas-web`).
+#[cfg(target_arch = "wasm32")]
+static PROBE: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
+
+/// Bruk `probe` til å se hvilken jobb som er avbrutt (bare i nettleseren).
+#[cfg(target_arch = "wasm32")]
+pub fn set_cancel_probe(probe: fn() -> u64) {
+    let _ = PROBE.set(probe);
+}
+
+fn cancelled_request() -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(probe) = PROBE.get() {
+        return probe();
+    }
+    CANCELLED.load(Ordering::Acquire)
+}
+
+/// Spør om avbrudd ved hver [`charge`]: på skrivebordet er det en atomisk lesing. I nettleseren
+/// er det et kall ut til JavaScript, så der spørres det bare når tiden kontrolleres.
+const CANCEL_EVERY_CHARGE: bool = cfg!(not(target_arch = "wasm32"));
 /// Jobbene kommer i rekkefølge på den ene motortråden.
 pub fn cancellable<T>(id: u64, job: impl FnOnce() -> T) -> Option<T> {
     struct Guard(u64);
@@ -37,7 +61,8 @@ pub fn cancellable<T>(id: u64, job: impl FnOnce() -> T) -> Option<T> {
     let value = job();
     (!cancelled()).then_some(value)
 }
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use skolecas_expr::{BinaryOp, Expr};
 
@@ -144,9 +169,9 @@ pub(crate) fn charge(units: u64) -> bool {
         s.used = s.used.saturating_add(units);
         if s.used - s.checked > 200 {
             s.checked = s.used;
-            s.exhausted |= s.start.elapsed() > s.limit;
+            s.exhausted |= s.start.elapsed() > s.limit || (!CANCEL_EVERY_CHARGE && cancelled());
         }
-        s.exhausted |= s.used > UNITS || cancelled();
+        s.exhausted |= s.used > UNITS || (CANCEL_EVERY_CHARGE && cancelled());
         cell.set(Some(s));
         s.exhausted
     })
@@ -219,7 +244,9 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
     for e in inputs {
         heaviest = heaviest.max(check(e)?);
     }
-    if heaviest <= INLINE_WEIGHT {
+    // I nettleseren (WebAssembly) finnes ingen tråder; stakken er satt stor nok ved lenkingen
+    // (`.cargo/config.toml`), så alt regnes direkte.
+    if heaviest <= INLINE_WEIGHT || cfg!(target_arch = "wasm32") {
         return budgeted(job);
     }
     // Merket hører til tråden; bring det med tilbake fra stakktråden.

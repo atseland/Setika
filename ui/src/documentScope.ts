@@ -27,6 +27,17 @@ export const onSurfaceChange = (reset: () => void) => register(surfaceResets, re
 /** `settled` er ferdig når endringene modulen holder i kø, er sendt og utført. */
 export const onPendingEdits = (settled: () => unknown) => register(queues, settled);
 
+const unsentProbes = new Set<() => boolean>();
+/**
+ * `unsent` svarer med en gang om modulen holder noe eleven har skrevet som ikke er sendt ennå, eller
+ * som motoren avviste. Webappen spør før siden lukkes (`beforeunload`, `files.ts`), der det ikke er
+ * tid til å vente på køene. Returverdien melder den av.
+ */
+export const onUnsentEdits = (unsent: () => boolean) => register(unsentProbes, unsent);
+
+/** Holder noen modul noe som ikke er sendt til motoren? */
+export const hasUnsentEdits = () => [...unsentProbes].some((unsent) => unsent());
+
 /**
  * Send det som er halvskrevet, før dokumentet kanskje byttes ut: feltet med fokus forlates et
  * øyeblikk, som sender innholdet der feltet gjør det, og køene ventes ut.
