@@ -577,7 +577,16 @@ impl Construction {
             Expr::Assign { name, params: None, .. } => Some(name.clone()),
             _ => None,
         };
-        let created = match self.classify(expr)? {
+        let intent = self.classify(expr)?;
+        // Like grafer sies fra om før det søkes: et numerisk søk kan finne «skjæringer» i
+        // avrundingsstøyen (L3-C-3).
+        if let Intent::Graph(GraphKind::Intersections, ids) = &intent
+            && let [a, b] = ids.as_slice()
+            && self.same_graph(*a, *b)
+        {
+            return Err(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+        }
+        let created = match intent {
             // Handlingene er utført før.
             Intent::Value | Intent::Action => return Ok(None),
             Intent::Graph(kind, ids) if name.is_none() => self.graph_command(kind, &ids)?,
@@ -658,7 +667,7 @@ impl Construction {
     fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
         // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke.
         if let (GraphKind::Intersections, [a, b]) = (kind, ids)
-            && self.same_graph(*a, *b)
+            && (self.same_graph(*a, *b) || graph::coincide(&self.state, *a, *b))
         {
             return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
         }

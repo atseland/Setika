@@ -50,6 +50,9 @@ pub struct GraphPoints {
     pub needs_view: bool,
     /// Uendelig mange eksakte punkter, en familie per generell løsning med heltallsparameter.
     pub families: Vec<PointFamily>,
+    /// Nullpunkter: funksjonen er null overalt (`2^x − e^(x·ln 2)`, to like grafer). Da er det
+    /// ingen punkter å vise, og det letes ikke numerisk, der avrundingsstøyen gir fortegnsskifter.
+    pub everywhere: bool,
 }
 
 /// Punktene `x(k)` for alle heltall `k`: en generell løsning (`π/6 + k·2π`) som CAS har løst én
@@ -147,6 +150,7 @@ impl GraphPoints {
             searched: None,
             needs_view: false,
             families: Vec::new(),
+            everywhere: false,
         }
     }
 }
@@ -185,6 +189,8 @@ struct Attempt {
     points: Vec<GraphPoint>,
     approximate: bool,
     complete: bool,
+    /// Motoren viste at funksjonen er null overalt.
+    everywhere: bool,
 }
 
 fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> Attempt {
@@ -193,8 +199,14 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
     let result = run(wanted, f, var, range);
     let (approximate, incomplete) = (budget::take_approximated(), budget::take_incomplete());
     match result {
-        Ok((points, exact)) => {
-            Attempt { points, approximate: approximate || !exact, complete: !incomplete }
+        Ok((points, exact)) => Attempt {
+            points,
+            approximate: approximate || !exact,
+            complete: !incomplete,
+            everywhere: false,
+        },
+        Err(CasError::InvalidInput(m)) if m.is("cas.zeroEverywhere") => {
+            Attempt { points: Vec::new(), approximate: false, complete: true, everywhere: true }
         }
         // Et intervallsøk uten treff (`nothing_found`) eller en strekning av nuller er ikke et søk
         // som mistet noe. `noSolutionTryInterval` (hele tallinja, ingen treff) er ikke et bevis.
@@ -202,6 +214,7 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
             points: Vec::new(),
             approximate,
             complete: !incomplete && is_empty_answer(&e, range),
+            everywhere: false,
         },
     }
 }
@@ -267,6 +280,7 @@ fn done(a: Attempt, range: Option<(f64, f64)>, searched: Option<(f64, f64)>) -> 
         searched,
         needs_view: false,
         families: Vec::new(),
+        everywhere: a.everywhere,
     }
 }
 

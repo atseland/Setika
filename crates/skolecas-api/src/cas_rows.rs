@@ -1619,7 +1619,8 @@ fn pass(
                             .error
                             .as_ref()
                             .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
-                            || (outcome.error.is_none() && outcome.result.as_ref() == Some(full));
+                            || (outcome.error.is_none()
+                                && left_as_written(outcome.result.as_ref(), full));
                         let refused = match unanswered && saved.object(c).is_none() {
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
@@ -2305,6 +2306,15 @@ fn wanted_sliders(
     match tried {
         Err(GeoError::UndefinedNames(names)) => names,
         _ => Vec::new(),
+    }
+}
+
+/// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn
+/// (`Skjæring(f, g)` blir `Skjæring(x^2, x^2)`, L3-C-8)?
+fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
+    match (result, full) {
+        (Some(Expr::Call { name: a, .. }), Expr::Call { name: b, .. }) => a == b,
+        (result, full) => result == Some(full),
     }
 }
 

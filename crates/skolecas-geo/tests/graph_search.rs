@@ -294,6 +294,37 @@ fn equal_graphs_say_so_instead_of_zoom_out() {
     assert!(!message.contains("faller sammen"), "{message}");
 }
 
+/// L3-C-3: like eksponentialfunksjoner på ulik form gir ikke skjæringspunkter i avrundingsstøyen,
+/// verken med eller uten navn, og heller ikke når en glider gjør grafene like etterpå.
+#[test]
+fn equal_exponentials_give_no_points_in_the_noise() {
+    for (f, g) in [("2^x", "e^(x*ln(2))"), ("1.05^x", "e^(x*ln(1.05))"), ("10^x", "e^(x*ln(10))")] {
+        let mut c = Construction::new();
+        c.set_search_view(Some((-10.0, 10.0)));
+        add(&mut c, &format!("f(x) = {f}"));
+        add(&mut c, &format!("g(x) = {g}"));
+        for text in ["Skjæring(f, g)", "S = Skjæring(f, g)"] {
+            let made = c.parse(text).map(|e| c.input(e));
+            let message = match made {
+                Ok(Err(e)) => e.to_string(),
+                other => panic!("{f} og {g}: {text} ga {other:?}"),
+            };
+            assert!(message.contains("faller sammen"), "{f} og {g}: {message}");
+        }
+    }
+    // En glider gjør grafene like etter at punktene er laget: ingen punkter i støyen.
+    let mut c = Construction::new();
+    c.set_search_view(Some((-10.0, 10.0)));
+    let a = add(&mut c, "a = 3")[0];
+    add(&mut c, "f(x) = a^x");
+    add(&mut c, "g(x) = e^(x*ln(2))");
+    let made = add(&mut c, "Skjæring(f, g)");
+    c.set_number(a, 2.0).unwrap();
+    let defined =
+        made.iter().filter(|id| c.value(**id).is_some_and(skolecas_geo::GeoValue::is_defined));
+    assert_eq!(defined.count(), 0);
+}
+
 #[test]
 fn a_saved_interval_opens_and_has_no_value() {
     // Filer fra før lagrer intervallet. De åpnes, men objektet har ingen verdi før brukeren

@@ -559,7 +559,7 @@
   "error.geo.nestedAmbiguous": "«{name}» inne i ein annan kommando kan ha fleire løysingar; skriv kva for ei du meiner som siste argument, til dømes {name}(…, 1)",
   "error.geo.noRoots": "fann ingen nullpunkt i det synlege utsnittet (numerisk søk). Zoom ut, eller legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.geo.noExtrema": "fann ingen topp- eller botnpunkt i det synlege utsnittet (numerisk søk). Zoom ut, eller legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
-  "error.geo.sameGraphs": "grafane fell saman, så dei har skjeringspunkt overalt",
+  "error.geo.sameGraphs": "Grafane fell saman, så dei har skjeringspunkt overalt.",
   "error.geo.noGraphIntersections":"fann ingen skjeringspunkt i det synlege utsnittet (numerisk søk). Zoom ut",
   "error.geo.incompleteSearch": "{result}. Funksjonen svingar tettare enn søket kan sjå, så nokre kan vere oversette",
   "error.geo.severalSolutions": "kommandoen gir {count} løysingar; oppgi kva for ei løysing du meiner",

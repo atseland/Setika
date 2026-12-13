@@ -164,6 +164,8 @@ pub(crate) struct Answer {
     pub approximate: bool,
     /// Området det er søkt numerisk i fordi hele tallinja ikke lot seg løse.
     pub searched: Option<(f64, f64)>,
+    /// Motoren viste at differansen er null overalt: grafene faller sammen (L3-C-3).
+    pub everywhere: bool,
 }
 
 impl Answer {
@@ -180,6 +182,7 @@ impl Answer {
             incomplete: !found.complete,
             approximate: found.approximate,
             searched: found.searched,
+            everywhere: found.everywhere,
         }
     }
 
@@ -318,6 +321,13 @@ pub(crate) fn definitions(
 
 fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) {
     if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
+}
+
+/// Har motoren vist at grafene `a` og `b` faller sammen (differansen er null overalt)?
+pub(crate) fn coincide(state: &State, a: ObjectId, b: ObjectId) -> bool {
+    let (a, b) = graph_first(state, a, b);
+    let (from, to) = search::WHOLE_LINE;
+    intersection_answer(state, a, b, from, to).everywhere
 }
 
 /// Definisjonen av løsning nr. `index` av en grafkommando, enten den finnes akkurat nå eller ikke.
@@ -545,6 +555,7 @@ impl Answer {
             rows.extend(part.points.iter().copied().zip(part.kinds.iter().copied()));
             all.incomplete |= part.incomplete;
             all.approximate |= part.approximate;
+            all.everywhere |= part.everywhere;
             all.searched = match (all.searched, part.searched) {
                 (Some((a, b)), Some((c, d))) => Some((a.min(c), b.max(d))),
                 (one, other) => one.or(other),
@@ -938,6 +949,7 @@ fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
         incomplete: exact.incomplete && numeric.incomplete,
         approximate: exact.approximate || extra,
         searched: exact.searched.or(numeric.searched),
+        everywhere: false,
     }
 }
 
