@@ -1837,11 +1837,7 @@ fn pass(
         if approximate {
             for line in &mut lines {
                 line.sign = ResultSign::Approx;
-                if let Some(standard) =
-                    format::rounded_whole_in_powers(&line.value.text, cas_engine::DIGITS)
-                {
-                    line.value = cas_engine::shown(&standard);
-                }
+                line.value = format::rounded_whole_in_powers(&line.value, cas_engine::DIGITS);
             }
         }
         let trace = Trace {

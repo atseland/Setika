@@ -120,12 +120,13 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         // En gren med en betingelse som er blitt et usant tallutsagn (etter `Bytt`), faller bort.
         // Betingelsene avgjøres før verdien regnes ut: i `x = -1/a når a ≠ 0` med a = 0 er
         // verdien ikke definert, men grenen gjelder ikke (runde 2: L2-C-6).
-        // En gren som gjelder og er en mengde (`{} når a = 0`), blir den mengden.
+        // En gren `{} når a = 0` som gjelder, er ingen løsning. Andre mengder står som de er: et
+        // løsningspar i et system er `{{x = …, y = …}}`.
         Expr::List(v) => {
             let mut out = Vec::with_capacity(v.len());
             for e in v.iter().filter(|e| !excluded(e, f)) {
                 match go(e)? {
-                    Expr::List(items) if is_when(e) => out.extend(items),
+                    Expr::List(items) if is_when(e) && items.is_empty() => {}
                     mapped if !never(&mapped) => out.push(mapped),
                     _ => {}
                 }

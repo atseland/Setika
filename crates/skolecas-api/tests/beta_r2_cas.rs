@@ -76,6 +76,11 @@ fn rounded_whole_numbers_use_standard_form() {
         (&[("Numerisk(Numerisk(2^40))", e)][..], "approx 1.099511628*10^12"),
         (&[("N := 8*10^9*1.01^100", e), ("N", e)][..], "approx 2.163851064*10^10"),
         (&[("Numerisk(2^40)", e), ("2*$1", e)][..], "approx 2.199023256*10^12"),
+        (
+            &[("N := 8*10^9*1.01^100", e), ("Løs(x^2 = N^2)", e)][..],
+            "approx x = -2.163851064*10^10 ∨ x = 2.163851064*10^10",
+        ),
+        (&[("N := 8*10^9*1.01^100", e), ("{N, 2}", e)][..], "approx {2.163851064*10^10, 2}"),
         // Et eksakt heltall i en rad med desimaltall står som heltall.
         (&[("1.5*10^10", e)][..], "equals 15000000000"),
         // E33: avrundet til et tall med én gjeldende siffer.
@@ -132,6 +137,9 @@ fn substitution_skips_excluded_branches() {
         (&["Løs(a x = 1; x)", "Bytt($1; a=0)"][..], "equals {}"),
         (&["Løs(a x = 1; x)", "Bytt($1; a=3)"][..], "gives x = 1/3"),
         (&["Løs(a x^2 + x = 0; x)", "Bytt($1; a=1)"][..], "gives x = 0 ∨ x = -1"),
+        // Et løsningspar i et system blir ikke til to løsninger; vist som `Løs` viser et par.
+        (&["Løs({a x + y = 1, x - y = 0}; x, y)", "Bytt($1; a=2)"][..], "gives x = 1/3, y = 1/3"),
+        (&["Løs({a x + y = 1, x - y = 0}; x, y)", "Bytt($1; a=-1)"][..], "equals {}"),
     ]
     .iter()
     .filter_map(|(rows, want)| {
