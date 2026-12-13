@@ -42,13 +42,13 @@ Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E3
 
 | ID | Alvor | Funn | Merknad |
 |---|---|---|---|
-| L1-G-1 = L5-G-1 = L1-C-03 = L5-C-2 | blokker | Ctrl+S i webappen regner dokumentet som lagret selv om nedlastingen ble avbrutt. Ny eller lukking forkaster arbeidet | begge: blokker |
-| L5-G-2 = L1-G-3 | viktig | En celle som redigeres uten Enter, går tapt ved omlasting uten varsel | GPT: blokker, Claude: viktig |
-| L1-C-02 | viktig | En filvelger som åpnes sent (over ca. 5 s), låser motorkøen for godt | |
-| L1-C-01 = L5-C-1 | viktig | «Lagre som kopi …» foreslår samme filnavn som filen dialogen advarer mot (skrivebord) | |
-| L5-G-4 | viktig | Webappen leser hele filen før størrelsesgrensen sjekkes | |
-| L1-G-2 = L5-G-3 | mindre | Topptekst i PDF som ikke er sendt ennå (400 ms), varsles ikke ved lukking | Claude: mindre |
-| L5-C-4, C-5, C-6, L1-C-06 | mindre | Lagring uten endring gir «Filen er endret»; UTF-16-CSV; tom gjenoppretting; Ctrl+N i nettleseren | |
+| L1-G-1 = L5-G-1 = L1-C-03 = L5-C-2 | blokker | Ctrl+S i webappen regner dokumentet som lagret selv om nedlastingen ble avbrutt. Ny eller lukking forkaster arbeidet | begge: blokker. Rettet: «Ble filen lagret?» etter hver lagring i webappen, «Lagret» først etter ja (`saveDocument` i `files.ts`) |
+| L5-G-2 = L1-G-3 | viktig | En celle som redigeres uten Enter, går tapt ved omlasting uten varsel | GPT: blokker, Claude: viktig. Rettet: endret celle meldes med `onUnsentEdits`, bare fokus gir ikke varsel |
+| L1-C-02 | viktig | En filvelger som åpnes sent (over ca. 5 s), låser motorkøen for godt | Rettet: uten brukeraktivering vises ingen velger, kallet svarer som avbrutt og eleven får beskjed. Rest i E35 |
+| L1-C-01 = L5-C-1 | viktig | «Lagre som kopi …» foreslår samme filnavn som filen dialogen advarer mot (skrivebord) | Rettet: «navn (kopi)», og den endrede fila kontrolleres igjen hvis den velges. Mappen: E35 |
+| L5-G-4 | viktig | Webappen leser hele filen før størrelsesgrensen sjekkes | Rettet: høyst `MAX_FILE_BYTES` + 1 byte leses |
+| L1-G-2 = L5-G-3 | mindre | Topptekst i PDF som ikke er sendt ennå (400 ms), varsles ikke ved lukking | Claude: mindre. Rettet: utkastet meldes med `onUnsentEdits` |
+| L5-C-4, C-5, C-6, L1-C-06 | mindre | Lagring uten endring gir «Filen er endret»; UTF-16-CSV; tom gjenoppretting; Ctrl+N i nettleseren | Rettet: C-5 (UTF-16 med merke), C-6 delvis (eleven får melding), L1-C-06 (Ctrl+N vises ikke i webappen). C-4 og resten av C-6: E35 |
 
 ## R2-STAT: Regneark, statistikk og sannsynlighet
 
