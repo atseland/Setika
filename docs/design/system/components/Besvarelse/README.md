@@ -8,6 +8,8 @@ Panelet til høyre for arbeidsområdet (`section.answer-panel`) som setter samme
 - **Seksjon per deloppgave** (`.answer-section`, overskrift `b)`): radene fra CAS-loggen, figuren og svarfeltet. Rader uten merke samles i en første seksjon uten bokstav. En seksjon uten svar får merknaden «Mangler svar» (`.answer-missing`).
 - **Rader** (`.answer-row`): radnummer i parentes (`.answer-nr`, med merket «3D» i `.tag3d` for rader fra 3D), inndata og svar (`.answer-math`), og en knapp til høyre (`.answer-toggle`, `aria-pressed`) som tar raden med (●) eller ut (○) av besvarelsen. En rad som er tatt ut, dempes (`.off`). En rad med feil viser «feil i raden» (`.answer-failed`) og blir ikke med i PDF-en.
 - **Figur** (`.answer-figure`): bildet av grafikken for deloppgaven, med knappen «Juster» som åpner en dialog der figuren flyttes (dra) og zoomes (rull eller knapper), med «Tilpass» og «Ferdig».
+- **3D-figur** (`.answer-space`): bildet av de inkluderte 3D-radene for deloppgaven, med oppgavens kamera.
+- **Vedlegg** (`.answer-attachments`, «Vedlegg til denne oppgaven»): to avkrysninger, «Regneark» og «Python-kode». Uten avkrysning kommer ingen av dem med i PDF-en.
 - **Svarfelt** (`.answer-field`): en tekstboks per bokstav, «Skriv svaret ditt her …». Det som skrives, lagres av motoren. Avviser motoren det, står feilen under feltet (`.answer-error`, `role="alert"`).
 - **Svar uten deloppgave** (`.answer-orphan`, `role="note"`): finnes svaret til en bokstav som ikke lenger har noe merke i loggen, vises det med «Slett». Slettingen kan angres fra beskjeden etterpå.
 - **Tom tilstand:** «Ingen deloppgaver ennå. Skriv a) i CAS.»

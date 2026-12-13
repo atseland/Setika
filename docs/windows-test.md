@@ -1,7 +1,7 @@
 # Windows-testmiljøet på hermes
 
 En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windows. Satt opp
-2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester) var grønn der 2026-12-10, to løyper på rad
+2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
 ## Kontroll 2026-12-13

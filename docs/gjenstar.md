@@ -27,6 +27,10 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 
 Ingen åpne avklaringer fra runden 2026-12-12.
 
+| Kode | Punkt | Kilde | Status |
+|---|---|---|---|
+| V19 | `ZoomInn`, `ZoomUt` og `Vinduoppsett` er UI-kommandoer (`ui/src/viewstate.ts`) utenfor registeret `COMMANDS`, i strid med regelen om at kommandonavn bare står der. Hjelpen og fullføringen kjenner dem ikke. Registrere dem, eller la dem være UI-kommandoer? | [gap-analyse](gap-analyse.md), gjennomgangen 2026-12-13 | [kode] Ingen treff på `ZoomInn` i Rust. [forslag] Registrer dem. |
+
 ## Kjente feil elever eller lærere kan treffe (E)
 
 Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke sett i appen.
@@ -52,7 +56,7 @@ Gjenstående kontroller og målinger.
 
 | Kode | Punkt | Kilde | Status |
 |---|---|---|---|
-| P1 | VoiceOver (WKWebView), NVDA og JAWS er ikke prøvd. Sjekklisten i `universell-utforming.md` (linje 141–163) har ingen avkrysning. Navnet på en rad og hva VoiceOver leser først må sjekkes. | [universell-utforming.md](universell-utforming.md), [python-ui-forslag.md](python-ui-forslag.md) | [kode] Alle punktene er `[ ]`. |
+| P1 | VoiceOver (WKWebView), NVDA og JAWS er ikke prøvd. Sjekklisten i `universell-utforming.md` («Sjekkliste for VoiceOver») har ingen avkrysning. Navnet på en rad og hva VoiceOver leser først må sjekkes. | [universell-utforming.md](universell-utforming.md), [python-ui-forslag.md](python-ui-forslag.md) | [kode] Alle punktene er `[ ]`. |
 | P3 | Bildebudsjett ved tung tegning og gliderslipp. | [Ytelse](ytelse.md) | Første tegning 35 ms i median. Siste slipp i scenario g 161 ms i median med parallelle midtpunkter. Minne for 100 angresteg med 9 000 endrede celler gikk fra 143 til 104 MiB. |
 
 
@@ -90,7 +94,7 @@ Bygget og sjekket. Fjernes neste gang lista ryddes. (Punktene fra ryddingen 2026
 | P7 | `cas-rows.test.mjs` sjekker at siste svar er synlig, kan rulles opp og går klar av parameterhjelpen etter rulling. |
 | E20c | Brukerens valg O1 og O2. Matrise ganger punkt eller vektor følger endringer i 2D og 3D. `Element(A; rad,kolonne)` teller fra 1. Testet i `cas_matrix_series.rs` og `cas.test.mjs`. O3 følger også polygoner, linjer, linjestykker og kjeglesnitt i 2D. Se `values.rs` og `matrix_figures_in_cas`. |
 | B16 | [Gjennomgang](review/2026-12-08/tester/README.md). Styrket tester og erstattet faste pauser. Flyttet 60 Python-eksempler og matematiske kontroller i grafikk og 3D til lavere testlag. Agentens begrunnelse for å beholde tester av brukerhandlinger står i gjennomgangen. |
-| B12 | `pnpm -C ui python:core` kjører 66 tester uten UI. Lagt til i `.githooks/pre-push` etter brukerens valg. |
+| B12 | `pnpm -C ui python:core` kjører 67 tester uten UI. Lagt til i `.githooks/pre-push` etter brukerens valg. |
 | B15 | MathLive i CAS er bygget og testet i `mattefelt.test.mjs`, `cas.test.mjs` og Mac-appen (`smoke.test.mjs`). Brukerens valg er bevart i [arkitekturen](ARCHITECTURE.md#latex-inngangen-cas-feltet-i-mathlive-b15). |
 | E20d | Alle åtte eksempler gir eksakte antideriverte. `numeric_leftovers.rs` sammenligner den numeriske deriverte med integranden. |
 | E20e | `Rekke(r^k; k,0,∞)` gir symbolsk sum med konvergensvilkår i `cas_matrix_series.rs` og `cas.test.mjs`. |

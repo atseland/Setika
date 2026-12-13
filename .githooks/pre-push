@@ -4,9 +4,10 @@
 # Nødutgang: `git push --no-verify`, bare når brukeren sier det.
 #
 # Steg, billigst først: fmt, ui-bygg (Biome, oxlint, tsc, vite), clippy, alle Rust-tester
-# (nextest og doc-tester, kontrakten med), LU-filene og eksamenstesten i shell, og røyktesten
-# mot den ekte appen (e2e:app). e2e går gjennom køen (testkjor), som gir lagret resultat på
-# samme kode. Hele G3 på en commit som har bestått, hoppes over.
+# (nextest og doc-tester, kontrakten med), LP (python:core), LU (unit, Vitest), røyktesten i
+# Chromium og WebKit (smoke) og alle filene i ui/e2e-app mot den ekte appen (e2e:app). e2e går
+# gjennom køen (testkjor), som gir lagret resultat på samme kode. Hele G3 på en commit som har
+# bestått, hoppes over.
 #
 # Hooken tester arbeidstreet. Derfor må commiten som pushes være HEAD, og sporede filer må
 # være uendret; ellers kunne en ucommittet rettelse gi grønt på kode som ikke pushes.

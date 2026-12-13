@@ -6,7 +6,7 @@
 - `Re`, `Im`, `Konjugert` og `Arg` regner med komplekse tall. Øyet på raden `z:=3+4i` viser punktet (3,4) i 2D.
 - `Histogram(L,5)` viser frekvenser i fem like brede klasser. `Boksplott(L)` bruker skolens kvartilmetode.
 - `Løs(sin(x)>1/2)` gjentar løsningene med en heltallsparameter. Metoden krever lineære vinkler med samme absolutte vinkelfart.
-- I en ny 2D-rad endrer `ZoomInn(2)`, `ZoomUt(2)` og `Vinduoppsett(-5,5,-2,8)` hovedfeltet direkte. Grensene er x-min, x-maks, y-min og y-maks. `Vinduoppsett()` gjenoppretter standardutsnittet.
+- I en ny 2D-rad endrer `ZoomInn(2)`, `ZoomUt(2)` og `Vinduoppsett(-5,5,-2,8)` hovedfeltet direkte. Grensene er x-min, x-maks, y-min og y-maks. `Vinduoppsett()` gjenoppretter standardutsnittet. De tre er UI-kommandoer i `ui/src/viewstate.ts`, ikke i registeret `COMMANDS`, så hjelpen og fullføringen kjenner dem ikke (funnet ved gjennomgangen 2026-12-13).
 - Grafikk kan lagres som en egen PDF med ett rasterbilde fra 2D eller 3D.
 
 Dato: 2026-12-03, statusene oppdatert mot koden 2026-12-08 og rettet for én flate 2026-12-09 (Graf, Geometri og Utforsk er fjernet, se [en-flate.md](en-flate.md); delappene er nå `cas`, `threeD`, `sheet`, `python`, `probability`, `calculator`). Åpne punkter fra denne analysen står også i [gjenstar.md](gjenstar.md). Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,

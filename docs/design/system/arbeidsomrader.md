@@ -35,26 +35,24 @@ Oppgavefanene er ikke panelfaner: panelet har fortsatt aldri egne faner.
 
 Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven lager, er en rad i CAS-loggen, og loggen eier objektene. Verktøyene i grafikken gir nye rader, og øyet på hver rad viser eller skjuler objektet i grafikken. Det finnes ingen egen Utforsk-liste og ingen egne Graf- eller Geometri-faner.
 
-- **CAS-panel** (standard 580 px) og **grafikk** (resten). Panelhodet har knappen «Vis grafikken» (`aria-pressed`) som viser eller skjuler grafikken. Skjult grafikk gir panelet hele bredden.
-- **Panelhodet** (`.panelhode`) har til høyre vinkelmerket «Grader» (bare når vinkelenheten er grader; et trykk bytter tilbake til radianer), Verditabell, Regresjon og Steg for steg (i 3D bare Steg for steg) og «Vis grafikken».
+- **Verktøylinja** (`Verktoykolonne`) er ett kort over hele arbeidsflaten, over CAS-panelet og grafikken. Den har både regnegruppene (Algebra, Løs, Analyse, Graf) og konstruksjonsgruppene, «Alle verktøy» og en hale med «Grader», Verditabell, Regresjon, Steg for steg og «Vis grafikken». Se komponenten for grupper, kompakt form og valg av rad eller objekt.
+- **CAS-panel** (standard 580 px) og **grafikk** (resten). «Vis grafikken» (`aria-pressed`) i verktøylinja viser eller skjuler grafikken. Skjult grafikk gir panelet hele bredden.
+- **Panelhodet** (`.panelhode`) vises i CAS-panelet bare når en drill-visning er åpen, med tilbakepilen og vinkelmerket «Grader» (bare når vinkelenheten er grader; et trykk bytter tilbake til radianer).
 - **Radene** (`.casrad`) har radnummer og øye til venstre, inndata i `mono` og svaret i `matte` i midten, og Egenskaper og Slett til høyre. En deloppgave vises som et eget merke (`b)`) som overskrift i loggen. Se komponentene CASrad og Deloppgavemerke.
-- **Den aktive raden** får neste-steg-knapper: Løs = 0, Faktoriser, Integrer og Flere ▾.
-- **Komponisten** heter «Rad *n*» og har ↑-knappen «Regn ut (Enter)». Til høyre over feltet står «Ny deloppgave *d*)» (Alt+D).
+- **Den aktive raden** (også når den er valgt fra grafikken) får neste-steg-knapper som passer raden: for en funksjon i planet Nullpunkt, Ekstremalpunkt, Deriver og Skjæring; for en likning Løs, Løs numerisk og Faktoriser; ellers Løs = 0, Faktoriser, Integrer og Flere ▾.
+- **Komponisten** heter «Rad *n*» og har ↑-knappen «Regn ut (Enter)». Til høyre over feltet står «Ny deloppgave *d*)» (Alt+D). Mens en beregning tar tid, står «Avbryt» på samme plass.
 - **Drill-visninger:** Verditabell, Regresjon og Steg for steg åpnes inne i CAS-panelet i stedet for loggen. Panelhodet får da en tilbakepil, «Tilbake til CAS». Loggen beholder teksten og valget mens en drill-visning er åpen. Steg for steg gjør panelet bredere (640 px) mens det er åpent.
-- **Regresjon** (`Regresjonstabell`) velges fra panelhodet eller fra «Regresjon …» under et datasett. «Bruk modellen» legger modellen til som en rad i CAS, og en beskjed sier hvilken. Visningen blir stående; tilbakepilen lukker den.
-- **Verktøyhodet** (`Verktoykolonne`, 60 px høyt, i flukt med CAS-panelhodet) ligger øverst inne i 2D-grafikken (ingen sidekolonne som tar bredde):
-  - Seks faste verktøygrupper med hurtigtast 1–6 (ikon over kort norsk navn): Flytt, Punkt ▾, Linje ▾ (linjer + konstruksjoner), Mangekant ▾, Sirkel ▾ og Mål ▾.
-  - Klikk på gruppeknappen velger alltid sist brukte variant (standard første gang); den separate pilen eller `Pil ned` åpner variantmenyen rett under, med hake på valgt variant.
-  - Til høyre står «Alle verktøy» (`Alt+V`, sekundær `.kant`). Blir grafikkortet smalt, trekkes ytterste grupper inn i «Alle verktøy» én og én mens teksten beholdes.
+- **Regresjon** (`Regresjonstabell`) velges fra verktøylinja eller fra «Regresjon …» under et datasett. «Bruk modellen» legger modellen til som en rad i CAS, og en beskjed sier hvilken. Visningen blir stående; tilbakepilen lukker den.
 - **Hjelpepillen** (`Hjelpepille`) står øverst og midt i grafikken. Den viser ikonet og navnet til aktivt verktøy, «**Verktøy:** hva du gjør nå» og «Avbryt Esc».
-- **«Alle verktøy»** åpner et vindu med søk (som også treffer vanlige skoleord som «vinkelrett», «speil», «glider»), «Sist brukt» øverst og navngitte grupper. Ingen brukerstyrt festing (pin).
+- **«Alle verktøy»** åpner et vindu med søk (som også treffer vanlige skoleord som «vinkelrett», «speil», «glider», «likning», «toppunkt»), «Sist brukt» øverst og navngitte grupper, også regnegruppene. Ingen brukerstyrt festing (pin).
 - **Matematisk tastatur** åpnes over grafikken, aldri over panelet.
 - **Grafikken** har visningsknappene nederst til høyre (`ui/src/components/ViewCorner.tsx`): Innstillinger for grafikken, Akser og rutenett, Startvisning, Zoom inn og Zoom ut.
 
 ## 3D
 
-- **CAS-panel** (standard 440 px) og **3D-kort** med samme **verktøyhode** øverst som i 2D (60 px, i flukt med CAS-panelhodet). Loggen eier objektene her også, og romverktøyene gir rader.
-- **Verktøyhodet i 3D** har fem faste grupper (hurtigtast 1–5): Flytt, Punkt ▾, Linje, Plan og Legeme ▾, knappen «Alle verktøy» (`Alt+V`) og menyen **«Visning ▾»** helt til høyre (Standard visning, Ovenfra, Forfra, Fra siden). Begge de to siste knappene forblir synlige også når panelet blir smalt.
+- **CAS-panel** (standard 440 px) og **3D-kort**, med samme **verktøylinje** over begge som i 2D. Loggen eier objektene her også, og romverktøyene gir rader.
+- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Analyse, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Visning ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
+- **Aksenavnene** (`.space-axis`) kan velges med tastatur og endres.
 - **Hjelpepillen** brukes også i 3D.
 - Se «Grafer og figurer» for hvordan flater og legemer tegnes.
 

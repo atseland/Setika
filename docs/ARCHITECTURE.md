@@ -20,10 +20,12 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 - **Tauri 2** desktop-skall. All logikk (parsing, CAS, geometri, numerikk, dokumentmodell, lagring) i Rust.
 - **Frontend** (`ui/`): TypeScript + Vite + SolidJS. Kun rendering og input. Tegner grafikk på
   Canvas 2D fra ferdige primitive tegnelister som backend leverer; 3D via WebGL (three.js).
-  Matte-visning med KaTeX (LaTeX produseres av Rust).
+  Matte-visning med KaTeX (LaTeX produseres av Rust); CAS-feltet er MathLive (se B15 under).
 - Kommunikasjon: Tauri-kommandoer (`invoke`) med serde-JSON-typer definert i `skolecas-api`.
 - Lisens: Apache-2.0 med `NOTICE` (kreditering og navnet). Om-dialogen (`ui/src/components/AboutDialog.tsx`)
-  viser `NOTICE`, `LICENSE` og tredjepartslisensene i `docs/lisenser-*.md` og `docs/lisenser/`.
+  viser `NOTICE`, `LICENSE` og tredjepartslisensene i `docs/lisenser-*.md` og `docs/lisenser/`, pluss
+  pakkelisten `ui/src/generated/licenses.json` fra låste pnpm- og cargo-pakker (lages med
+  `python3 ui/scripts/licenses.py` etter endringer i avhengigheter).
 
 ## Cargo-workspace
 
@@ -208,7 +210,8 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
 - Argumentene leses og svaret pakkes med `wire::{arguments, reply}`; ingen modul har egne.
 - Kommandoer som kan vise en filvelger, står én gang i tabellen i `files.rs`, med hva de gjør med
   filen og hvem som utfører dem. `rpc::FILE_COMMANDS` leses derfra, og de kjøres med
-  `rpc::call_file`.
+  `rpc::call_file`. Blant dem er `export_graphic_pdf`, som lagrer 2D- eller 3D-grafikken som PDF
+  med ett rasterbilde.
 
 ## LaTeX-inngangen (CAS-feltet i MathLive, B15)
 
@@ -263,8 +266,8 @@ omfang gjelder bokmål. Svar regnes ut av dokumentet ved hvert bilde og følger 
 Kalkulatorens historikk (`calculator/history.rs`, hos `Host`) regnes ikke ut på nytt, så hvert
 svar har med de andre ordlydene (`CalcDto::translations`). Filens språk bytter aldri brukerens.
 
-**I grensesnittet** går all tekst gjennom `t()`; `e2e/i18n-text.test.mjs` finner tekst som står
-utenfor. Tekst som kan stå framme når språket byttes (varsler, forklaringer ved felt), lagres som en
+**I grensesnittet** går all tekst gjennom `t()`; `unit/i18n-text.test.mjs` (`pnpm -C ui unit`) finner
+tekst som står utenfor. Tekst som kan stå framme når språket byttes (varsler, forklaringer ved felt), lagres som en
 funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 
 ## Frontend-struktur
@@ -671,6 +674,10 @@ så lagring, angring og navnebytte følger med.
 - **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen
   uten å vente (`rpc::try_lock`), og legger resten i motorens kø (`src-tauri/src/engine.rs`):
   kommandoer, eksamenshendelser (med tidspunktet de skjedde) og automatisk sikkerhetskopi.
+- **Avbryt en treg utregning.** `cas_eval` tar en `request`-id. Tauri-kommandoen
+  `cancel_calculation(request)` går utenom motorkøen og setter avbruddsflagget i
+  `skolecas-cas/src/budget.rs`, så motoren kan stoppe midt i en utregning. Grensesnittet bruker
+  den fra `ui/src/transport.ts` («Avbryt» i komponisten).
 - **Panic stopper ikke motoren.** Alt går gjennom `rpc::call_guarded`/`rpc::guarded` (også i
   testserveren) og `rpc::call_file`. Svaret er `enginePanic`, som grensesnittet oversetter.
   `Construction::edit` ruller selv tilbake en endring; i tillegg forkastes åpne grupper
@@ -745,7 +752,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 
 - **Desimaltegnet er punktum** i all inndata og visning. Komma skiller argumenter og listeledd.
   Ser et komma ut som et desimaltegn i tekst som ikke kan leses, svarer parseren «Bruk punktum
-  som desimaltegn: 2.5» (`skolecas_expr::decimal_comma`, feilkode `decimalComma`). Tallfelt i
+  som desimaltegn: 2.5» (`skolecas_expr::decimal_comma`, feilkode `decimalComma`). Kan teksten
+  leses (`Sum(2,5, 4)` gir 11), beholdes svaret, og `decimal_suggestion` på raden bærer teksten
+  med punktum. Den brukes først når eleven klikker forslaget (`DecimalSuggestion.tsx`, E31). Tallfelt i
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
@@ -813,6 +822,6 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Grafikkvisningene.** `GraphicsView.tsx` og `SpaceView.tsx` setter sammen hver sine moduler i
   `ui/src/graphics/` og `ui/src/space/` (pekere, taster, innhold). Det 2D og 3D gjør likt, står
   ett sted: hjul, klyp og klikkterskel i `canvasGestures.ts`, de felles tastene og hakket et punkt
-  flyttes med i `canvasKeys.ts`, hjørneknappene i `ViewCorner.tsx` og `HistoryCorner.tsx`.
+  flyttes med i `canvasKeys.ts`, hjørneknappene i `ViewCorner.tsx`.
 - **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/queue.ts`.
 - **Valg som huskes i nettleseren** står i `ui/src/choices.ts`.

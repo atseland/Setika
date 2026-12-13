@@ -6,7 +6,7 @@ Backend i Rust (Tauri 2), grensesnitt i SolidJS. Se [docs/ARCHITECTURE.md](docs/
 
 ## Forutsetninger
 
-- Rust 1.92 eller nyere
+- Rust 1.100 eller nyere
 - Node 20.19+ eller 22.12+, og pnpm
 - Tauri CLI: `cargo install tauri-cli --version ^2 --locked`
 - Systempakkene Tauri krever for din plattform (på macOS: Xcode Command Line Tools)
