@@ -225,7 +225,7 @@ mod tests {
         assert_eq!(text([6.123233995736766e-17, 1.0]), "(0, 1)");
         assert_eq!(text([8.498308346e-16, -2.0]), "(0, -2)");
         assert_eq!(text([-4.440892098500626e-16, 2.0]), "(0, 2)");
-        assert_eq!(text([2.0, -2.2204460492503131e-16]), "(2, 0)");
+        assert_eq!(text([2.0, -2.220_446_049_250_313e-16]), "(2, 0)");
         // Ekte små verdier: begge små, eller bare liten nok til å være et tall noen skrev.
         assert_eq!(text([1e-9, 3.0]), "(1·10^-9, 3)");
         assert_eq!(text([3e-14, 4e-14]), "(3·10^-14, 4·10^-14)");
