@@ -1,5 +1,6 @@
 //! Ulikheter i én variabel, løst med fortegnsskjema.
 
+use num_rational::BigRational;
 use skolecas_expr::msg;
 use std::cmp::Ordering;
 
@@ -191,10 +192,20 @@ fn piecewise_zeros(f: &Node, var: &str) -> Result<Vec<solve::Root>> {
     if out.iter().any(|r| r.param.is_some()) {
         return unsupported(msg!("cas.trigInequality"));
     }
+    let mut kinks: Vec<(f64, &Node)> =
+        out.iter().filter_map(|r| Some((numeric::value(&r.value)?, &r.value))).collect();
+    kinks.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // Ulike knekkpunkter som er samme flyttall (`10^17` og `10^17 + 1`), har et intervall mellom
+    // seg som ikke kan prøves.
+    if kinks.windows(2).any(|w| {
+        w[0].0.total_cmp(&w[1].0).is_eq()
+            && !simplify::is_zero(&node::sub(w[0].1.clone(), w[1].1.clone()))
+    }) {
+        return Err(CasError::CannotSolve);
+    }
     let mut ends = vec![f64::NEG_INFINITY];
-    ends.extend(out.iter().filter_map(|r| numeric::value(&r.value)));
+    ends.extend(kinks.iter().map(|k| k.0));
     ends.push(f64::INFINITY);
-    ends.sort_by(f64::total_cmp);
     ends.dedup();
     for w in ends.windows(2) {
         let (a, b) = (w[0], w[1]);
@@ -244,12 +255,17 @@ fn without_abs(f: &Node, var: &str, samples: &[f64]) -> Result<Node> {
         && name == "abs"
         && let [u] = args.as_slice()
     {
-        let fun = Fun::new(u, var)?;
-        let signs: Vec<f64> = samples.iter().map(|x| fun.at(*x)).collect();
+        // Fortegnet avgjøres eksakt i prøvepunktet, ikke av avrundingen.
+        let sign_at = |x: f64| -> Result<i8> {
+            let at = node::num(BigRational::from_float(x).ok_or(CasError::CannotSolve)?);
+            let value = simplify(&u.subs(var, &at)).map_err(|_| CasError::CannotSolve)?;
+            simplify::sign_proven(&value).ok_or(CasError::CannotSolve)
+        };
+        let signs = samples.iter().map(|x| sign_at(*x)).collect::<Result<Vec<i8>>>()?;
         let inner = without_abs(u, var, samples)?;
-        return if signs.iter().all(|s| *s > 0.0) {
+        return if signs.iter().all(|s| *s > 0) {
             Ok(inner)
-        } else if signs.iter().all(|s| *s < 0.0) {
+        } else if signs.iter().all(|s| *s < 0) {
             Ok(node::neg(inner))
         } else {
             Err(CasError::CannotSolve)
@@ -265,6 +281,20 @@ fn without_abs(f: &Node, var: &str, samples: &[f64]) -> Result<Node> {
     failed.map_or(Ok(out), Err)
 }
 
+/// Er `f` null i roten `r`? Avgjort eksakt: `2·10^-7` er ikke null. Et tilnærmet punkt eller et
+/// fortegn som ikke kan bevises, gir feil.
+fn exact_zero(f: &Node, var: &str, r: &solve::Root) -> Result<bool> {
+    if !r.exact {
+        return Err(CasError::CannotSolve);
+    }
+    match simplify(&f.subs(var, &r.value)) {
+        Ok(value) => simplify::sign_proven(&value).map(|s| s == 0).ok_or(CasError::CannotSolve),
+        // Udefinert i punktet (en pol i `u`): ikke et nullpunkt.
+        Err(CasError::Undefined) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 fn collect(
     points: &mut Vec<Critical>,
     f: &Node,
@@ -273,6 +303,8 @@ fn collect(
     special: &[f64],
     sides: &Sides,
 ) -> Result<()> {
+    // Fra det stykkevise søket avgjøres hvert nullpunkt eksakt.
+    let mut piecewise = false;
     let roots = match solve::zeros(&solve::prepare(f, var), var, Domain::Real, 0) {
         Ok(r) => r.list,
         Err(CasError::CannotSolve | CasError::TooLarge) => {
@@ -300,6 +332,7 @@ fn collect(
         // `|x − 1| + |x + 1| − 2` er null på hele `[−1, 1]`: knekkpunktene og nullpunktene
         // mellom dem blir delepunkter, og prøvepunktene avgjør hvert intervall (L2-C-13).
         Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManySolutions").code => {
+            piecewise = true;
             piecewise_zeros(f, var)?
         }
         Err(e) => return Err(e),
@@ -310,7 +343,13 @@ fn collect(
         }
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
-        let zero = zero && (!r.needs_check() || solve::satisfies(f, var, &r));
+        let zero = if !zero {
+            false
+        } else if piecewise {
+            exact_zero(f, var, &r)?
+        } else {
+            !r.needs_check() || solve::satisfies(f, var, &r)
+        };
         let mut apart = false;
         let mut found = None;
         for p in points.iter_mut() {
@@ -487,13 +526,13 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
         .map(|c| Ok((Fun::new(c.argument(), var)?, c)))
         .collect::<Result<Vec<_>>>()?;
     // Fortegnet til den eksakte differansen i et prøvepunkt der flyttallene ikke skiller sidene.
-    let exact = |x: f64| -> Option<i8> {
+    let exact_at = |at: &Node| -> Option<i8> {
         if identical {
             return Some(0);
         }
-        let at = node::num(num_rational::BigRational::from_float(x)?);
-        simplify::sign_proven(&simplify(&difference.subs(var, &at)).ok()?)
+        simplify::sign_proven(&simplify(&difference.subs(var, at)).ok()?)
     };
+    let exact = |x: f64| exact_at(&node::num(BigRational::from_float(x)?));
     // Annenhver gang et åpent intervall og et punkt.
     let mut truth = Vec::with_capacity(points.len() * 2 + 1);
     for i in 0..=points.len() {
@@ -508,7 +547,15 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
             matches!(op, RelOp::Le | RelOp::Ge)
         } else {
             let (a, b) = (l.at(p.value), r.at(p.value));
-            a.is_finite() && b.is_finite() && compare(op, a, b)
+            if !(a.is_finite() && b.is_finite()) {
+                false
+            } else if p.exact && (a - b).abs() <= 1e-12 * a.abs().max(b.abs()) {
+                // Nesten like sider i et eksakt punkt avgjøres eksakt, som i `between`.
+                let s = exact_at(&p.node).ok_or(CasError::CannotSolve)?;
+                compare(op, f64::from(s), 0.0)
+            } else {
+                compare(op, a, b)
+            }
         };
         truth.push(value);
     }

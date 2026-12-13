@@ -313,6 +313,26 @@ fn abs_zero_interval_outside_the_domain() {
     ]);
 }
 
+/// Review runde 2, P1: et knekkpunkt der uttrykket er lite, men ikke null (2·10^-7 i x = −1),
+/// er ikke et nullpunkt.
+#[test]
+fn small_values_at_kinks_are_not_zeros() {
+    exact(&[
+        ("Løs((abs(x) - x)*(abs(x + 1) + 1)/10000000 > 0)", "{x < 0}"),
+        ("Løs((abs(x) - x)*(abs(x + 1) + 1)/10000000 >= 0)", "{Alle(x)}"),
+        ("Løs((abs(x) - x)*(abs(x + 1) + 1)/10000000 <= 0)", "{x >= 0}"),
+        ("Løs((abs(x) - x)*(abs(x + 1) + 1)/10000000 < 0)", "{}"),
+        ("Løs((abs(x) - x)*(abs(x - 1/1000) + 1/10^9) > 0)", "{x < 0}"),
+        // Sidene er like i flyttall i knekkpunktet x = −1 (10^17 + 2 og 10^17).
+        ("Løs((abs(x) - x)*(abs(x + 1) + 1) + 10^17 > 10^17)", "{x < 0}"),
+    ]);
+    // Knekkpunkter som er samme flyttall, gir en feilmelding, ikke et gjettet svar.
+    right_or_refused(&[(
+        "Løs(abs(x - 10^17) + abs(x - 10^17 - 1) - 1 > 0)",
+        "{x < 100000000000000000, x > 100000000000000001}",
+    )]);
+}
+
 /// Samme mønster som F2: grenser som er like i flyttall (`10^17 + 4` og `10^17 + 5`), gjør ikke
 /// intervallet tomt. Det finnes en løsning `π/2 + 2kπ ≈ 10^17 + 4.23` der.
 #[test]
