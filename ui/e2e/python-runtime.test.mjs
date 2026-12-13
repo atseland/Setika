@@ -116,8 +116,8 @@ test("matplotlib gir ett bilde per show(), mellom utskriftene", async () => {
 });
 
 test("pakker som ikke er med, gir en vanlig ModuleNotFoundError", async () => {
-  const text = await runCode("import pandas");
-  assert.match(text, /Modulen «pandas» finnes ikke her/);
+  const text = await runCode("import sklearn");
+  assert.match(text, /Modulen «sklearn» finnes ikke her/);
   assert.match(text, /ModuleNotFoundError/);
 });
 
