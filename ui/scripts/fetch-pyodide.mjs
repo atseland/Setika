@@ -14,7 +14,7 @@
 // Låsefila skrives på nytt med bare pakkene som er med, så appen aldri prøver å hente noe den ikke
 // har.
 //
-// Hele settet forhåndskompileres til .pyc med `pyodide py-compile` (pyodide-build, kjørt med uv og
+// Hele settet forhåndskompileres til .pyc med `precompile.py` (pyodide-build, kjørt med uv og
 // Python 3.14 som Pyodide). Python slipper da å kompilere kilden ved hver import: målt i Node er
 // kjernen ca. 4 ganger raskere å starte (stdlib) og numpy, matplotlib og scipy 4 til 5 ganger
 // raskere å importere, til ca. 7 MB mer på disk (se docs/python-kjoring.md). py-compile gir
@@ -40,7 +40,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Pakkene elevene kan importere. Avhengighetene tas med automatisk. */
-export const PACKAGES = ["numpy", "matplotlib", "scipy"];
+export const PACKAGES = ["numpy", "matplotlib", "scipy", "pandas"];
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const core = join(ui, "node_modules", "pyodide");
@@ -82,7 +82,7 @@ const wheels = join(root, "wheels");
 const site = join(root, "site");
 /** pyodide-build for py-compile; fastsatt så settet blir det samme hver gang. */
 const BUILD_TOOL = "pyodide-build==0.39.4";
-const stamp = JSON.stringify({ version, names, pyc: BUILD_TOOL });
+const stamp = JSON.stringify({ version, names, pyc: BUILD_TOOL, separateOutput: true });
 const stampFile = join(site, ".complete");
 
 async function wheel(entry) {
@@ -111,8 +111,19 @@ function precompile(dir) {
   cpSync(dir, copy, { recursive: true });
   try {
     execFileSync(
-      "uvx",
-      ["--python", "3.14", "--from", BUILD_TOOL, "pyodide", "py-compile", "--silent", copy],
+      "uv",
+      [
+        "run",
+        "--no-project",
+        "--python",
+        "3.14",
+        "--with",
+        BUILD_TOOL,
+        "python",
+        join(ui, "scripts", "precompile.py"),
+        dir,
+        copy,
+      ],
       {
         stdio: ["ignore", "pipe", "pipe"],
       },

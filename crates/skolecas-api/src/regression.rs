@@ -60,6 +60,8 @@ pub struct ModelOptions {
     pub degree: u32,
     /// `a·e^(kx)` i stedet for `a·b^x`.
     pub natural: bool,
+    #[serde(default)]
+    pub direct: bool,
     pub custom: String,
 }
 
@@ -130,6 +132,9 @@ fn command(
         ModelKind::Custom => {
             let model = options.custom.trim();
             (!model.is_empty()).then(|| format!("{name}({data}; {model})"))
+        }
+        ModelKind::Power | ModelKind::Exponential if options.direct => {
+            Some(format!("{name}({data}; \"L2\")"))
         }
         _ => Some(format!("{name}({data})")),
     }
@@ -402,6 +407,8 @@ impl Session {
 
 #[derive(Deserialize)]
 struct DataSet {
+    #[serde(default)]
+    points: Vec<u64>,
     id: Option<u64>,
     rows: Vec<[String; 2]>,
 }
@@ -448,7 +455,15 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
     match command {
         "regression_datasets" => reply(s.regression_datasets()),
         "regression_data_set" => {
-            let a: DataSet = arguments(args)?;
+            let mut a: DataSet = arguments(args)?;
+            for id in a.points {
+                let Some(skolecas_geo::GeoValue::Point(p)) =
+                    s.construction().get(ObjectId(id)).map(|o| &o.value)
+                else {
+                    return Err(msg!("list.needsPoints"));
+                };
+                a.rows.push([p.x.to_string(), p.y.to_string()]);
+            }
             reply(match s.regression_data_set(a.id, &a.rows) {
                 Ok(id) => DataReply { id, error: None },
                 Err(error) => DataReply { id: a.id, error: Some(error) },

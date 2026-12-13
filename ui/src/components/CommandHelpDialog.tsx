@@ -39,7 +39,7 @@ function Contents(props: { request: HelpRequest }) {
   // Fra Python-editoren gjelder bare Python-kategorien; ellers vises den ikke (eksempler har ingen plass å havne).
   const [category, setCategory] = createSignal<Category | null>(python ? "python" : null);
   const [items, setItems] = createSignal<HelpItem[]>([]);
-  const [selected, setSelected] = createSignal(topic);
+  const [selected, setSelected] = createSignal(topic, { ownedWrite: true });
   const [details, setDetails] = createSignal<Help[]>([]);
   const [problem, setProblem] = createSignal<string>();
   const search = newest();

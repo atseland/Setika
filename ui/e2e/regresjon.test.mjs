@@ -28,7 +28,10 @@ describe("regresjon i CAS", () => {
   const inputs = async () => (await t.casRows()).map((r) => r.input);
 
   async function open() {
-    await header().getByRole("button", { name: "Regresjon", exact: true }).click();
+    await t.page
+      .locator(".verktoyhode")
+      .getByRole("button", { name: "Regresjon", exact: true })
+      .click();
     await cell("x", 1).waitFor();
   }
 
@@ -44,6 +47,24 @@ describe("regresjon i CAS", () => {
   }
 
   const rowWith = (text) => t.until(async () => (await inputs()).includes(text) || undefined, text);
+
+  it("åpner markerte grafpunkter i regresjon", async () => {
+    await t.type("A = (1, 1)");
+    await t.type("B = (2, 3)");
+    for (const p of [
+      [1, 1],
+      [2, 3],
+    ]) {
+      const [x, y] = await t.screen(...p);
+      await t.page.mouse.move(x, y);
+      await t.page.keyboard.down("ControlOrMeta");
+      await t.page.mouse.click(x, y);
+      await t.page.keyboard.up("ControlOrMeta");
+      await t.idle();
+    }
+    await open();
+    await rowWith("data := {(1, 1), (2, 3)}");
+  });
 
   it("tabellen lager dataraden, modellen tegnes og følger med når et tall rettes", async () => {
     await open();
@@ -279,7 +300,21 @@ describe("regresjon i CAS", () => {
     await t.idle();
     const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab");
     assert.equal(await tabs.count(), 1, "ingen ny oppgave");
+    await t.page
+      .locator(".verktoyhode")
+      .getByRole("button", { name: "Steg for steg", exact: true })
+      .click();
+    await t.idle();
+    assert.ok(await panel().isVisible(), "verktøylinjen skal ikke lukke et avvist utkast");
     assert.equal(await cell("y", 2).inputValue(), "abc");
+    await panel().getByRole("button", { name: "Forkast utkast" }).click();
+    await t.until(async () => (await cell("y", 2).inputValue()) === "", "utkast fjernet");
+    assert.equal(await cell("y", 1).inputValue(), "2");
+    assert.deepEqual(await inputs(), ["data := {(1, 2)}"]);
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await tabs.count()) === 2, "bytte tillatt");
+    await tabs.first().click();
+    await t.until(async () => (await inputs()).length === 1, "tilbake");
     assert.deepEqual(await inputs(), ["data := {(1, 2)}"]);
   });
 

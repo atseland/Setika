@@ -20,6 +20,12 @@ const MAX_RECURSION: u32 = 40;
 pub(crate) type Factors = Vec<(MPoly, u32)>;
 
 pub(crate) fn factor_mpoly(p: &MPoly) -> Result<(BigRational, Factors)> {
+    decompose(p, false)
+}
+
+// Utvidet faktorsøk er for Faktoriser. Likningsløsing og forenkling
+// må beholde budsjettet til å finne og kontrollere røttene.
+fn decompose(p: &MPoly, extended: bool) -> Result<(BigRational, Factors)> {
     if p.total_degree() > MAX_DEGREE {
         return Err(CasError::TooLarge);
     }
@@ -28,7 +34,7 @@ pub(crate) fn factor_mpoly(p: &MPoly) -> Result<(BigRational, Factors)> {
     }
     let (unit, prim) = p.primitive();
     let mut list = Vec::new();
-    split(&prim, 1, 0, &mut list)?;
+    split(&prim, 1, 0, &mut list, extended)?;
     let mut merged: Factors = Vec::new();
     for (f, m) in list {
         match merged.iter_mut().find(|(g, _)| *g == f) {
@@ -54,7 +60,7 @@ fn push(out: &mut Factors, f: MPoly, mult: u32) {
     }
 }
 
-fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
+fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) -> Result<()> {
     if p.as_constant().is_some() {
         return Ok(());
     }
@@ -73,13 +79,13 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
             }
             let rest = p.exact_div(&MPoly::var(v, low)).ok_or(CasError::TooLarge)?;
             out.push((x, low * mult));
-            return split(&rest, mult, depth + 1, out);
+            return split(&rest, mult, depth + 1, out, extended);
         }
     }
     if let [v] = vars.as_slice() {
         let coeffs: Vec<BigRational> =
             p.coeffs(*v).iter().map(|c| c.as_constant().unwrap_or_else(|| arith::int(0))).collect();
-        let (_, factors) = UPoly::new(coeffs).factor();
+        let (_, factors) = UPoly::new(coeffs).factor_with_search(extended);
         for (f, m) in factors {
             push(out, from_upoly(&f, *v)?, m * mult);
         }
@@ -91,8 +97,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
         if c.as_constant().is_none()
             && let Some(rest) = p.exact_div(&c)
         {
-            split(&c, mult, depth + 1, out)?;
-            return split(&rest, mult, depth + 1, out);
+            split(&c, mult, depth + 1, out, extended)?;
+            return split(&rest, mult, depth + 1, out, extended);
         }
     }
     // Gjentatte faktorer.
@@ -101,8 +107,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
         if g.as_constant().is_none()
             && let Some(rest) = p.exact_div(&g)
         {
-            split(&g, mult, depth + 1, out)?;
-            return split(&rest, mult, depth + 1, out);
+            split(&g, mult, depth + 1, out, extended)?;
+            return split(&rest, mult, depth + 1, out, extended);
         }
     }
     if let Some(parts) = homogeneous(p, &vars)? {
@@ -113,8 +119,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
     }
     for &v in &vars {
         if let Some((a, b)) = quadratic_split(p, v)? {
-            split(&a, mult, depth + 1, out)?;
-            return split(&b, mult, depth + 1, out);
+            split(&a, mult, depth + 1, out, extended)?;
+            return split(&b, mult, depth + 1, out, extended);
         }
     }
     push(out, p.clone(), mult);
@@ -207,20 +213,44 @@ fn order(a: &MPoly, b: &MPoly) -> Ordering {
         .then_with(|| b.0.keys().rev().cmp(a.0.keys().rev()))
 }
 
-fn factor_list(factors: &Factors, gens: &Gens) -> Result<Vec<Expr>> {
+fn factor_list(factors: &Factors, gens: &Gens, domain: crate::Domain) -> Result<Vec<Expr>> {
     let mut sorted = factors.clone();
     sorted.sort_by(|a, b| order(&a.0, &b.0));
-    sorted
-        .iter()
-        .map(|(f, m)| {
-            let base = convert::to_expr(&f.to_node(gens))?;
-            Ok(if *m == 1 {
+    let mut out = Vec::new();
+    for (f, m) in sorted {
+        let mut push = |base| {
+            out.push(if m == 1 {
                 base
             } else {
-                Expr::binary(BinaryOp::Pow, base, Expr::int(i64::from(*m)))
-            })
-        })
-        .collect()
+                Expr::binary(BinaryOp::Pow, base, Expr::int(i64::from(m)))
+            });
+        };
+        let vars = f.vars();
+        if vars.len() == 1
+            && let Some(&v) = vars.iter().next()
+            && f.degree(v) == 2
+        {
+            let c = f.coeffs(v);
+            let a = c[2].to_node(gens);
+            let roots = crate::solve::polynomials::quadratic(
+                &a,
+                &c[1].to_node(gens),
+                &c[0].to_node(gens),
+                domain,
+            )?;
+            if roots.len() == 2 {
+                if a != node::n(1) {
+                    push(convert::to_expr(&a)?);
+                }
+                for root in roots.into_iter().rev() {
+                    push(convert::to_expr(&node::sub(gens.list[v].clone(), root.value))?);
+                }
+                continue;
+            }
+        }
+        push(convert::to_expr(&f.to_node(gens))?);
+    }
+    Ok(out)
 }
 
 fn multiply(items: Vec<Expr>) -> Option<Expr> {
@@ -251,6 +281,10 @@ fn integer_factorisation(r: &BigRational) -> Result<Option<Expr>> {
 
 /// Faktorisert form av et uttrykk. Heltall primtallsfaktoriseres.
 pub(crate) fn factor(node: &Node) -> Result<Expr> {
+    over(node, crate::Domain::Real)
+}
+
+pub(crate) fn over(node: &Node, domain: crate::Domain) -> Result<Expr> {
     if let Some(r) = node.as_num() {
         return match integer_factorisation(r)? {
             Some(e) => Ok(e),
@@ -263,11 +297,11 @@ pub(crate) fn factor(node: &Node) -> Result<Expr> {
     if rat.n.is_zero() {
         return Ok(Expr::int(0));
     }
-    let (nu, nf) = factor_mpoly(&rat.n)?;
-    let (du, df) = factor_mpoly(&rat.d)?;
+    let (nu, nf) = decompose(&rat.n, true)?;
+    let (du, df) = decompose(&rat.d, true)?;
     let coeff = nu / du;
-    let mut top = factor_list(&nf, &gens)?;
-    let mut bottom = factor_list(&df, &gens)?;
+    let mut top = factor_list(&nf, &gens, domain)?;
+    let mut bottom = factor_list(&df, &gens, domain)?;
     let negative = coeff.is_negative();
     let coeff = coeff.abs();
     if !coeff.numer().is_one() {

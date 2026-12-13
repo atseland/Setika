@@ -12,10 +12,12 @@ import {
   type Setter,
 } from "solid-js";
 import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
+import { ratioOf } from "../prefs";
+import { viewCommand } from "../viewstate";
 import { itemAt } from "../arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
-import { setApp } from "../layout";
-import { EngineFailure, onSurface } from "../transport";
+import { afterSpaceMove, tabChoice } from "../layout";
+import { EngineFailure, onSurface, inApp } from "../transport";
 import { conversionsDone, converts } from "./MathField";
 import { isMathField, withPlaceholders } from "../cas/field";
 import { errorText, t, type Key } from "../i18n";
@@ -28,6 +30,8 @@ import { type MenuItem } from "./ContextMenu";
 import { type SourcedFailure } from "./InputError";
 import { serial } from "../queue";
 import { createSlidersKey } from "../sliders";
+import { linearAnswer } from "../linearCas";
+import { copiedInside } from "../exam";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 
 /** Knappene som står framme under en rad; resten ligger under «Flere». */
@@ -92,6 +96,8 @@ function sameRow(a: CasRow, b: CasRow): boolean {
 }
 
 /** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
+let nextRequest = Date.now();
+export const [slowRequests, setSlowRequests] = createSignal<number[]>([]);
 export const NEW_SUBTASK_SHORTCUT = "Alt+D";
 
 /** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
@@ -204,7 +210,7 @@ export interface CasCtx {
   /** Raden hører til 3D (`RowOffer`): flytt den dit og bytt til 3D. */
   moveToSpace: (row: number) => Promise<void>;
   /** Raden hører til en annen flate; regn ut `text` i stedet (`RowOffer`). */
-  rewrite: (row: number, text: string) => void;
+  rewrite: (row: number, text: string, mode?: CasMode) => void;
   substitute: (variable: string, value: string) => void;
   moreItems: (row: number) => MenuItem[];
   readingItems: (row: number) => MenuItem[];
@@ -329,6 +335,11 @@ export function createCasController(): CasCtx {
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
     const composed = row === count() + 1;
+    if (composed && home === "plane" && viewCommand(source, ratioOf("graphics"))) {
+      setDraft(row, undefined);
+      setError(undefined);
+      return focusRow(row);
+    }
     // En utregning som venter i køen, skal ikke havne i et nytt dokument. Et flatebytte stopper den
     // ikke: kallet går til flaten raden står på, og brukerens inntasting går ikke tapt.
     void queue(row, (at) =>
@@ -423,20 +434,45 @@ export function createCasController(): CasCtx {
     composed: boolean,
   ) {
     const born = documentEpoch();
-    const fromComposer = onScreen() ? row === count() + 1 : composed;
+    const before = onScreen() ? count() : undefined;
+    const fromComposer = before === undefined ? composed : row === before + 1;
     evaluating++;
-    const result = await change(onHome(() => api.casEval(row, source, mode))).finally(
-      () => evaluating--,
+    const request = inApp ? ++nextRequest : 0;
+    const timer = request
+      ? window.setTimeout(() => setSlowRequests((all) => [...all, request]), 1000)
+      : undefined;
+    const result = await change(onHome(() => api.casEval(row, source, mode, request))).finally(
+      () => {
+        evaluating--;
+        clearTimeout(timer);
+        setSlowRequests((all) => all.filter((n) => n !== request));
+      },
     );
     if (!result || born !== documentEpoch()) return undefined;
     const here = onScreen();
+    // Et eget verktøy kan erstatte én rad med flere. Utkast og kø følger radene under.
+    if (
+      result.status === "ok" &&
+      here &&
+      before !== undefined &&
+      !fromComposer &&
+      count() > before
+    ) {
+      const shift = { at: row, delta: count() - before };
+      setDrafts((all) =>
+        Object.fromEntries(
+          Object.entries(all).map(([key, text]) => [movedRow(Number(key), shift), text]),
+        ),
+      );
+      listener(shift);
+    }
     // Har brukeren gått videre i mellomtiden, blir markøren stående.
     const stayed = here && current() === row;
     // Raden slik den står nå: utkastet, ellers den lagrede (som svaret er, når flaten ikke vises).
     const now = () =>
       drafts()[row] ?? (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
     if (result.status === "error") {
-      setDraft(row, source);
+      if (now() === source || now() === undefined) setDraft(row, source);
       if (here) setError({ ...result, source, row });
     } else if (now() === source || now() === result.row.input) {
       // Er raden skrevet videre på, beholdes det nye utkastet.
@@ -454,6 +490,9 @@ export function createCasController(): CasCtx {
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.
     if (here && result.status === "ok") {
+      if (fromComposer) {
+        queueMicrotask(() => list?.children[row - 1]?.scrollIntoView({ block: "nearest" }));
+      }
       const { output, error, fromFigure } = result.row;
       // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
       const explained = fromFigure ? `. ${errorText(fromFigure)}` : "";
@@ -531,10 +570,15 @@ export function createCasController(): CasCtx {
     insert(`${copy ? "#" : "$"}${row}`);
   }
 
+  let deleting = false;
   async function remove(row: number) {
+    if (deleting) return;
+    deleting = true;
     setDrafts({});
     setError(undefined);
-    const report = await change(onHome(() => api.casDelete(row)));
+    const report = await change(onHome(() => api.casDelete(row))).finally(() => {
+      deleting = false;
+    });
     // Forsvant det mer enn raden eier, sies det hva, med angre (som Utforsk gjorde).
     // Er en annen flate kommet fram i mellomtiden, er angre-meldingen og fokuset ikke hennes.
     if (!onScreen()) return;
@@ -568,6 +612,7 @@ export function createCasController(): CasCtx {
 
   /** Velg hvordan raden leses; inntastingen står som den er. */
   async function interpret(row: number, choice: Interpretation | undefined) {
+    if (deleting) return;
     const result = await change(onHome(() => api.casInterpret(row, choice)));
     if (result?.status === "error") setError({ ...result, source: text(row), row });
     else setError(undefined);
@@ -581,6 +626,7 @@ export function createCasController(): CasCtx {
     // Ett klikk om gangen: etter første flytting har neste rad rykket opp til samme nummer.
     if (moving) return;
     moving = true;
+    const choice = tabChoice();
     try {
       // Raden legges sist i 3D. Et utkast nederst der (rad etter de lagrede) flyttes ned én, så Enter
       // ikke erstatter den flyttede raden.
@@ -608,13 +654,14 @@ export function createCasController(): CasCtx {
       }
       return next;
     });
-    setApp("threeD");
+    afterSpaceMove(choice);
   }
 
   /** «Mente du: …»: raden regnes ut på nytt med teksten motoren foreslo. */
-  function rewrite(row: number, source: string) {
+  function rewrite(row: number, source: string, mode: CasMode = "exact") {
+    if (deleting) return;
     setDraft(row, source);
-    run(row, "exact", false, source);
+    run(row, mode, false, source);
   }
 
   /**
@@ -622,7 +669,12 @@ export function createCasController(): CasCtx {
    * `input` er teksten eleven så på knappen: er raden en annen nå, gjør motoren ingenting.
    */
   async function check(row: number, input: string) {
+    if (deleting) return;
+    const born = documentEpoch();
+    const task = homeTask();
+    const pending = drafts()[row];
     const result = await change(onHome(() => api.casCheck(row, input)));
+    if (born !== documentEpoch() || homeTask() !== task || drafts()[row] !== pending) return;
     if (result?.status === "error") setError({ ...result, source: text(row), row });
     else {
       setError(undefined);
@@ -721,6 +773,21 @@ export function createCasController(): CasCtx {
               ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => go(mode) })),
               { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
             ]),
+        ...(saved && !changed(row) && casRows()[row - 1].result.length
+          ? [
+              {
+                label: t("cas.copyText"),
+                run: () => {
+                  const slot = casRows()[row - 1];
+                  const value = slot.input + "\n" + linearAnswer(slot);
+                  void navigator.clipboard
+                    .writeText(value)
+                    .then(() => copiedInside(value))
+                    .catch(fail);
+                },
+              },
+            ]
+          : []),
         ...casRowMenuItems(ctx, row),
         ...(saved ? [{ label: t("cas.delete", { row }), run: () => void remove(row) }] : []),
       ];

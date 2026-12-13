@@ -309,7 +309,181 @@ impl UPoly {
         None
     }
 
-    fn split_square_free(&self) -> Vec<UPoly> {
+    /// Kronecker for tredjegrad. Ledende koeffisient og verdiene i
+    /// 0, 1 og −1 bestemmer kandidaten entydig.
+    fn cubic_factor(&self) -> Option<UPoly> {
+        let p = self.primitive().1;
+        let signed = |x| {
+            let values = arith::divisors(p.eval(&arith::int(x)).numer())?;
+            Some(values.into_iter().flat_map(|v| [-&v, v]).collect::<Vec<_>>())
+        };
+        let leads = arith::divisors(p.lead().numer())?;
+        let zeros = signed(0)?;
+        let plus = signed(1)?;
+        let minus = signed(-1)?;
+        if [leads.len(), zeros.len(), plus.len(), minus.len()]
+            .into_iter()
+            .fold(1usize, usize::saturating_mul)
+            > MAX_KRONECKER_TRIES
+        {
+            return None;
+        }
+        for u in &plus {
+            for v in &minus {
+                if (u - v).is_odd() {
+                    continue;
+                }
+                for d in &zeros {
+                    for a in &leads {
+                        if crate::budget::charge(p.0.len() as u64 * 8) {
+                            return None;
+                        }
+                        let b = (u + v) / 2 - d;
+                        let c = (u - v) / 2 - a;
+                        let q = UPoly::new(
+                            [d.clone(), c, b, a.clone()]
+                                .into_iter()
+                                .map(BigRational::from_integer)
+                                .collect(),
+                        );
+                        if p.exact_div(&q).is_some() {
+                            return Some(q.primitive().1);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    // De øverste koeffisientene bestemmer A entydig når p = A² - B²
+    // og graden til B² er lavere enn graden til A.
+    fn square_part(&self) -> Option<Self> {
+        let d = self.degree() / 2;
+        if self.degree() != 2 * d || d > 32 {
+            return None;
+        }
+        let mut a = vec![BigRational::zero(); d + 1];
+        a[d] = arith::rational_sqrt(&self.lead())?;
+        let twice = &a[d] + &a[d];
+        for i in (0..d).rev() {
+            let mut v = self.coeff(d + i);
+            for j in i + 1..d {
+                v -= &a[j] * &a[d + i - j];
+            }
+            a[i] = v / &twice;
+            if a[i].denom() != &BigInt::one() || crate::budget::exhausted() {
+                return None;
+            }
+        }
+        Some(Self::new(a))
+    }
+
+    fn difference_of_squares(&self) -> Option<Self> {
+        let a = self.square_part()?;
+        let rem = a.mul(&a).sub(self);
+        if rem.is_zero() || rem.degree() >= a.degree() {
+            return None;
+        }
+        let b = rem.square_part()?;
+        (b.mul(&b) == rem).then(|| a.sub(&b).primitive().1)
+    }
+
+    /// Kronecker med Newton-interpolasjon. En heltallsfaktor må ta en
+    /// divisorverdi i hvert prøvepunkt, og alle delte differanser må
+    /// være heltall. Forkast en umulig gren før neste prøvepunkt.
+    fn interpolated_factor(&self) -> Option<Self> {
+        fn search(
+            p: &UPoly,
+            leads: &[BigInt],
+            samples: &[(BigRational, Vec<BigInt>)],
+            q: &UPoly,
+            basis: &UPoly,
+            left: &mut usize,
+        ) -> Option<UPoly> {
+            let Some(((x, values), rest)) = samples.split_first() else {
+                // Basispolynomet er monisk. Bare positive divisorer av
+                // ledende koeffisient kan fullføre interpolasjonen.
+                for lead in leads {
+                    if *left == 0 || crate::budget::exhausted() {
+                        return None;
+                    }
+                    *left -= 1;
+                    let candidate = q.add(&basis.scale(&BigRational::from_integer(lead.clone())));
+                    if p.exact_div(&candidate).is_some() {
+                        return Some(candidate.primitive().1);
+                    }
+                }
+                return None;
+            };
+            if crate::budget::exhausted() {
+                return None;
+            }
+            let divisor = basis.eval(x).to_integer();
+            let known = q.eval(x).to_integer();
+            let next = basis.mul(&UPoly::new(vec![-x, arith::int(1)]));
+            for v in values {
+                if *left == 0 || crate::budget::charge(8) {
+                    return None;
+                }
+                *left -= 1;
+                let (k, r) = (v - &known).div_rem(&divisor);
+                if !r.is_zero() {
+                    continue;
+                }
+                let candidate = q.add(&basis.scale(&BigRational::from_integer(k)));
+                if let Some(f) = search(p, leads, rest, &candidate, &next, left) {
+                    return Some(f);
+                }
+            }
+            None
+        }
+        let leads = arith::divisors(self.lead().numer())?;
+        let mut samples = Vec::new();
+        for i in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5] {
+            let x = arith::int(i);
+            let y = self.eval(&x);
+            if let Some(ds) = arith::divisors(y.numer()) {
+                samples.push((x, ds.into_iter().flat_map(|v| [-&v, v]).collect::<Vec<_>>()));
+            }
+        }
+        samples.sort_by_key(|(_, v)| v.len());
+        let mut left = MAX_KRONECKER_TRIES;
+        for degree in 4..=(self.degree() / 2).min(8) {
+            if let Some(q) = search(
+                self,
+                &leads,
+                samples.get(..degree)?,
+                &UPoly::new(vec![]),
+                &UPoly::constant(arith::int(1)),
+                &mut left,
+            ) {
+                return Some(q);
+            }
+        }
+        None
+    }
+
+    // En rasjonal rot a i polynomet i t = x^k gir faktoren x^k - a.
+    fn power_factor(&self) -> Option<Self> {
+        let k = self
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !c.is_zero())
+            .fold(0usize, |g, (i, _)| g.gcd(&i));
+        if k < 2 || k == self.degree() {
+            return None;
+        }
+        let compressed = Self::new(self.0.iter().step_by(k).cloned().collect());
+        let a = compressed.rational_roots().into_iter().next()?;
+        let mut coeffs = vec![BigRational::zero(); k + 1];
+        coeffs[0] = -a;
+        coeffs[k] = arith::int(1);
+        Some(Self::new(coeffs).primitive().1)
+    }
+
+    fn split_square_free(&self, extended: bool) -> Vec<UPoly> {
         let mut rest = self.primitive().1;
         let mut out = Vec::new();
         for r in rest.rational_roots() {
@@ -323,10 +497,26 @@ impl UPoly {
             }
         }
         while rest.degree() >= 4 {
-            let Some(f) = rest.quadratic_factor() else { break };
+            let Some(f) = (if extended { rest.power_factor() } else { None })
+                .or_else(|| rest.quadratic_factor())
+                .or_else(|| if rest.degree() >= 6 { rest.cubic_factor() } else { None })
+                .or_else(|| {
+                    if extended && rest.degree() >= 8 {
+                        rest.difference_of_squares().or_else(|| rest.interpolated_factor())
+                    } else {
+                        None
+                    }
+                })
+            else {
+                break;
+            };
             let Some(q) = rest.exact_div(&f) else { break };
             rest = q;
-            out.push(f);
+            if f.degree() >= 4 {
+                out.extend(f.split_square_free(extended));
+            } else {
+                out.push(f);
+            }
         }
         if rest.degree() > 0 {
             out.push(rest.primitive().1);
@@ -336,9 +526,13 @@ impl UPoly {
 
     /// Faktorisering over Q: tallfaktor og primitive faktorer med multiplisitet.
     pub(crate) fn factor(&self) -> (BigRational, Vec<(UPoly, u32)>) {
+        self.factor_with_search(false)
+    }
+
+    pub(crate) fn factor_with_search(&self, extended: bool) -> (BigRational, Vec<(UPoly, u32)>) {
         let mut out = Vec::new();
         for (part, mult) in self.square_free() {
-            for f in part.split_square_free() {
+            for f in part.split_square_free(extended) {
                 out.push((f, mult));
             }
         }

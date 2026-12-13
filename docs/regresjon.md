@@ -22,7 +22,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   «Bruk modellen» skriver `g(x) := …` som bygger på `data`, så modellen følger med når et tall rettes.
 - **Q7** Måledata er låst i grafikken; de rettes i tabellen (ikke ved å dra punkter).
 - **Q8** Innganger i første versjon: A (knapp i CAS-hodet) og B («Regresjon …» i «Neste steg» under
-  en listerad). C (meny på punkter i grafikken) venter.
+  en listerad). C er lagt til 2026-12-12.
 - **Q9** Navn: `data`, `data_2` … for data; modellen får neste ledige funksjonsnavn (`f`, `g`, `h`)
   slik CAS navngir i dag. Eleven kan gi nytt navn som vanlig.
 - **Q10 og Q12** Alle modellene i én versjon, også harmonisk:
@@ -35,9 +35,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - **Q13** R² regnes likt for alle modeller (sentrert: 1 − SSE/Σ(y − ȳ)²), så modellene kan
   sammenlignes. Den kan bli lav eller negativ og vises som tall. Modeller uten konstantledd merkes
   (y = kx «gjennom origo»).
-- **Q14** Eksponentiell og potens regnes som i dag (via logaritmer), slik fasiter trolig er laget.
-  Ekte minste kvadrater bygges også, som skyggekode: testet, men ikke koblet til grensesnittet eller
-  kommandoene, til vi tester mot ekte oppgaver.
+- **Q14** Brukerens valg 2026-12-12. Logaritmisk tilpasning er standard. Direkte minste kvadrater er et valg for potens og begge eksponentialformene. Metoden følger CAS-raden, for eksempel `RegPot(data; "L2")`.
 
 ## Agentens forslag (godtatt eller ikke motsagt 2026-12-10)
 - «Bruk modellen» legger til raden og lar visningen stå, så eleven kan prøve en modell til
@@ -58,9 +56,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - **Harmonisk:** frekvenser fra en halv periode over dataene til Nyquist ved median avstand, et lineært
   steg per frekvens, de fire beste videre til Levenberg–Marquardt. Minst 4 punkter; ellers, og når
   ingen sinus passer, en feilmelding.
-- **Skyggekode (Q14):** ekte minste kvadrater for eksponentiell (begge formene) og potens ligger i
-  `crates/skolecas-num/src/regression/nonlinear.rs` med tester, ikke koblet til kommandoene eller
-  grensesnittet.
+- **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
 - **Visningen:** `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`; motorsiden er
   `crates/skolecas-api/src/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
@@ -84,16 +80,14 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
   tusenskille), limes ikke inn.
 
+Når motoren avviser punktene, står utkastet og feilen i tabellen. Eleven kan rette
+eller velge «Forkast utkast» (brukerens valg 2026-12-10). Da vises de siste godkjente
+punktene igjen. For et nytt datasett uten godkjente punkter blir tabellen tom.
+
 ## Åpent
 - Agentens forslag som brukeren tar i polish-runden (2026-12-10): kommandonavnene (`RegProp`,
   `RegOmvProp`, `RegEkspE`, `RegSin`, `RegModell`), tekstene «gjennom origo» / «uten konstantledd» /
   «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.
-- En avvist skriving stopper lagring, oppgave- og dokumentbytte og tilbakepilen til den er rettet.
-  Etter en innliming langt over 1000 rader må radene slettes én og én. Bestemt, ikke bygget: en knapp
-  som forkaster hele utkastet i tabellen (brukerens valg 2026-12-10, polish-runden).
-- Q6: hva som skjer med statistikkdialogen i regnearket (`SheetStatsDialog.tsx`).
-- Inngang C (punkter i grafikken).
-- Om ekte minste kvadrater skal bli standard eller et valg (Q14), etter test mot ekte oppgaver.
 - Markering fra punktet i grafikken til raden i tabellen. Tabell → graf er bygget (ringen rundt punktet);
   den andre veien krever at punktene i en liste kan velges hver for seg, et nytt mønster.
 

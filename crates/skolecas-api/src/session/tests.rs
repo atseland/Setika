@@ -795,3 +795,39 @@ fn a_waiting_tool_says_what_it_asks_for() {
         assert_eq!(s.tool_value("3").status, ToolStatus::Created, "{tool}");
     }
 }
+
+#[test]
+fn document_choices_follow_edits_in_history() {
+    let mut s = Session::new();
+    let initial = s.settings();
+    let mut changed = initial.clone();
+    changed.space_axes[2] = "Høyde".into();
+    ok(&mut s, "A = (1,2)");
+    s.set_settings(changed.clone());
+    ok(&mut s, "B = (2,3)");
+    assert!(s.undo());
+    assert_eq!(s.settings(), changed);
+    assert!(s.undo());
+    assert_eq!(s.settings(), initial);
+    assert_eq!(s.construction().len(), 1);
+    assert!(s.redo());
+    assert_eq!(s.settings(), changed);
+    assert!(s.redo());
+    assert_eq!(s.construction().len(), 2);
+}
+
+#[test]
+fn cancelled_calculation_ends_the_active_gesture() {
+    let mut s = Session::new();
+    let a = ok(&mut s, "a = 1");
+    s.set_slider(a.id, 2., Some(7));
+    let request = u64::MAX - 27;
+    skolecas_cas::cancel_calculation(request);
+    s.cas_request(request, 1, "3+4", CasMode::Exact);
+    assert!(s.surface.gesture.is_none());
+    s.set_slider(a.id, 3., None);
+    assert!(s.undo());
+    assert_eq!(named(&s, "a").text, "a = 2");
+    assert!(s.undo());
+    assert_eq!(named(&s, "a").text, "a = 1");
+}

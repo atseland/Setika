@@ -41,6 +41,11 @@
   pointer-events: none;
 }
 
+/* Hold angremeldingen over inntastingsfeltet og sendeknappen. */
+.body:has(.cas-panel .sendknapp) .toasts:has(.toast-action) {
+  bottom: 120px;
+}
+
 /* Der hele siden ruller, står de nederst i vinduet. */
 @media (max-width: 760px), (max-height: 480px) {
   .toasts {

@@ -164,7 +164,11 @@ export default function PythonSendDialog(props: {
           <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
-          <button type="submit" class="primary" aria-disabled={ariaBool(busy() || count() === 0)}>
+          <button
+            type="submit"
+            class="tekstknapp primar"
+            aria-disabled={ariaBool(busy() || count() === 0)}
+          >
             {t("python.send.submit")}
           </button>
         </div>

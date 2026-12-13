@@ -15,6 +15,7 @@ import { inform } from "../toast";
 import "../styles/calculator.css";
 import Formula from "./Formula";
 import KeyboardToggle from "./KeyboardToggle";
+import DecimalSuggestion from "./DecimalSuggestion";
 import InputError, { type SourcedFailure } from "./InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
 import Note from "./Note";
@@ -92,7 +93,7 @@ export default function CalculatorPanel() {
   const [input, setInput] = createSignal("");
   const [error, setError] = createSignal<SourcedFailure>();
   /** Tasten som har tabulatorstoppet i verktøylinjen. */
-  const [stop, setStop] = createSignal("f0");
+  const [stop, setStop] = createSignal("f0", { ownedWrite: true });
   /** Hvor langt tilbake i historikken piltastene har bladd. */
   let back = 0;
   let busy = false;
@@ -109,8 +110,7 @@ export default function CalculatorPanel() {
     { defer: true },
   );
 
-  async function run() {
-    const source = input();
+  async function run(source = input()) {
     if (busy || source.trim() === "") return;
     busy = true;
     try {
@@ -491,6 +491,11 @@ export default function CalculatorPanel() {
                   <ResultLines lines={lines(entry.answer)} />
                 </output>
               </button>
+              <Show when={entry.answer.decimalSuggestion}>
+                {(source) => (
+                  <DecimalSuggestion source={source()} onAccept={(text) => void run(text)} />
+                )}
+              </Show>
               <Show when={entry.answer.note}>
                 {(note) => <Note class="hint calc-note" note={note()} />}
               </Show>
@@ -528,7 +533,19 @@ export default function CalculatorPanel() {
           {t("calc.input")}
         </label>
         {/* Rett over feltet, som i algebrafeltet. */}
-        <Show when={error()}>{(e) => <InputError error={e()} id="calc-error" />}</Show>
+        <Show when={error()}>
+          {(e) => (
+            <InputError
+              error={e()}
+              id="calc-error"
+              onCorrect={(source) => {
+                replace(source);
+                field.focus();
+                void run(source);
+              }}
+            />
+          )}
+        </Show>
         <form
           class="inntasting"
           onSubmit={(event) => {

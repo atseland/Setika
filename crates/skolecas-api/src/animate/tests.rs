@@ -73,6 +73,7 @@ fn a_slider_becomes_a_gif_and_the_document_is_untouched() {
     let revision = host.session.revision();
     let (bytes, host) = export(host, request(a, "gif"), "a.gif");
     assert!(bytes.starts_with(b"GIF89a"));
+    assert!(String::from_utf8_lossy(&bytes).contains("Animasjon a:"));
     let mut options = gif::DecodeOptions::new();
     options.set_color_output(gif::ColorOutput::RGBA);
     let mut decoder = options.read_info(Cursor::new(&bytes)).unwrap();
@@ -115,6 +116,7 @@ fn frames_are_pngs_in_a_zip_and_a_full_turn_does_not_repeat() {
     assert_eq!((job.value(0), job.value(4)), (-2.0, 2.0));
     let (bytes, _) = export(host, args, "p.zip");
     assert!(bytes.starts_with(b"PK"));
+    assert!(String::from_utf8_lossy(&bytes).contains("iTXtDescription"));
     assert!(bytes.windows(14).any(|w| w == b"bilde_0005.png"));
     assert!(bytes.windows(4).any(|w| w == b"\x89PNG"));
 }

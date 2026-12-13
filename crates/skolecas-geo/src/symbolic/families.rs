@@ -39,6 +39,12 @@ pub(super) fn family(name: &str) -> Option<Family> {
         CasOp::Ode => Family::Ode,
         CasOp::Simplify
         | CasOp::Expand
+        | CasOp::PolynomialDivision
+        | CasOp::RealPart
+        | CasOp::ImaginaryPart
+        | CasOp::Conjugate
+        | CasOp::Argument
+        | CasOp::ComplexFactor
         | CasOp::Factor
         | CasOp::Numeric
         | CasOp::PartialFractions
@@ -243,7 +249,8 @@ pub(super) fn command_variables(
         (Family::Derivative, 3) => at(1),
         (Family::NumericSolve, 2..) => at(1),
         (Family::Integral, 2 | 4) => at(1),
-        (Family::Substitute, 2 | 3) => at(1),
+        (Family::Substitute, 3) if matches!(args[1], Expr::Symbol(_)) => at(1),
+        (Family::Substitute, 2..) => args[1..].iter().flat_map(symbols_in).collect(),
         (Family::Limit, 3 | 4) => at(1),
         _ => Vec::new(),
     };

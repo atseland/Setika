@@ -705,7 +705,11 @@ pub(crate) fn speak_answer(
         None => (text, None),
     };
     let alternatives: Vec<&str> = body.split(" ∨ ").collect();
-    if integer.is_none() && alternatives.len() == 1 && split_conditions(body).is_none() {
+    if integer.is_none()
+        && alternatives.len() == 1
+        && !body.contains('≈')
+        && split_conditions(body).is_none()
+    {
         return None;
     }
     let speaker = Speaker { lang };
@@ -716,7 +720,13 @@ pub(crate) fn speak_answer(
             Some((base, conditions)) => (base, Some(conditions)),
             None => (alternative, None),
         };
-        let mut line = said(base)?;
+        let mut line = if let Some((left, right)) = base.split_once('≈') {
+            let relation =
+                speaker.t("er omtrent lik", "er om lag lik", "is approximately equal to");
+            format!("{} {relation} {}", said(left.trim())?, said(right.trim())?)
+        } else {
+            said(base)?
+        };
         if let Some(conditions) = conditions {
             let conditions: Option<Vec<String>> = conditions.into_iter().map(said).collect();
             let and = format!(" {} ", speaker.t("og", "og", "and"));

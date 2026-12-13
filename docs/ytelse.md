@@ -1,5 +1,69 @@
 # Ytelse
 
+## Synkronisering og geometrisk sted 2026-12-13
+
+- E10. Når én rad synkroniseres, bygger motoren fortsatt lokale definisjoner og
+  radreferanser over den. Den kontrollerer grafikkuttrykket bare for raden som skal vises.
+  Forsøket med direkte sammenligning av CAS-rader i `ui_snapshot` ga ingen tydelig gevinst
+  (30,2 ms før og 30,8 ms i median etter for uendret dokument) og er tatt ut.
+- P3. Ved ferdig tegning av et geometrisk sted fra en glider via en funksjon til et
+  ekstremalpunkt eller nullpunkt kan første runde beregne midtpunktene på en egen tråd.
+  Avbrytbare jobber beholder én tråd. `parallel_midpoints_match_serial_search` sammenligner
+  alle punktene. Siste slipp i `bench_interaktiv g` tok 191 ms før (én måling) og
+  165, 161 og 161 ms etter, avrundet. Dette er fortsatt over bildebudsjettet.
+
+## Oppfølging 2026-12-13
+
+Tre release-kjøringer på Mac mens andre tester kjørte. Tallene viser nivået og er
+ikke en kontrollert før-og-etter-måling.
+
+- E10. `bench_dokument --cas` tok 328, 268 og 270 ms for ny rad. Lokale definisjoner
+  slås opp etter navn uten å kopiere alle tidligere uttrykk for hver funksjon.
+  Rader uten egne navn trenger bare søk etter radreferanser ved flytting til rommet.
+  Ved uendret ID-rekkefølge sammenlignes objektene direkte i øyeblikksbildet.
+  Hele lista serialiseres fortsatt, og `sync_where` kan fortsatt gå gjennom tidligere rader flere ganger.
+- P3. `bench_interaktiv f` tok 38, 35 og 31 ms for første tegning. Kryssede kanter
+  representeres med fire bit per rute uten egen vektor. I siste del av g tok slipp
+  204, 204 og 205 ms. Det numeriske ekstremalpunktsøket er fremdeles tregt.
+
+## Stor fil, grafikk og angrelogg 2026-12-12
+
+- `bench_dokument --cas` med 5 000 objekter og 10 000 celler. Ny CAS-rad tok
+  512 ms før og 281 ms etter i median over tre kjøringer. `edit_latex` låner navnelista
+  for rader uten referanser. Med delte rader i tillegg tok det 285 ms i en full kjøring.
+- `bench_interaktiv f` måler nå første tegning separat fra glidertrekk. Fire implisitte
+  kurver og tolv grafer tok 63 ms før og 41 ms etter i median over tre kjøringer.
+  Rutenettet gjenbruker talluttrykk langs én akse. Halvering på kantene er uendret.
+- I scenario g prøver kvadratrotberegningen primtall fra en delt tabell og beholder
+  budsjettkontrollene. Slipp tok 195 ms mot 317 ms med forrige versjon.
+- Angreloggen deler uendrede CAS-rader. I `bench_dokument` gikk minnet for 200 steg
+  med vekselvis punktflytting og celleendring fra 93,6 til 58,1 MiB. Med 100 glidertrekk
+  som endrer 9 000 celler hver, gikk det fra 142,9 til 103,6 MiB. Én måling av hver.
+
+## Tidligere måling 2026-12-12
+
+Én runde i Chromium med `e2e:ytelse`, scenarioene oppstart, oppgave og dokument, ga ett
+`ui_snapshot`, ett `draw_list` og ett `a11y_view` i hvert tilfelle, også ved bytte til CAS-fila.
+Oppstart lar `loadView` hente radene etter innstillingene. Tegning og opplesning venter på
+utsnittet. Ved oppgavebytte avslutter motoren stegvisningen før den bytter oppgave.
+
+Scenario e i `bench_interaktiv` kan kjøres igjen. Med nye verdier var p95 for UI-runden
+10,68 ms og slipp 31,91 ms. Med tidligere verdier var tallene 7,71 og 0,94 ms.
+I `bench_dokument` tok ny CAS-rad i stor fil 544 ms før og 556 ms etter endringene
+i hver sin enkeltmåling. Det viser ingen sikker forbedring. Synkronisering gjenbruker nå
+navnekontrollen fra samme gjennomgang som bygger grafikkuttrykket, og tegnevalget
+tolker funksjonsraden én gang. Flere berørte rader krever fortsatt flere gjennomganger.
+
+Scenario g avgrenser nå funksjonen til [−20, 20] før `Ekstremalpunkt(f, 1)`.
+Geometrisk sted gjennom et ekstremalpunkt tok 7,16 ms p95 ved nye gliderverdier,
+men 3,93 sekunder ved slipp. Profilering viste at `extract_root` laget store heltall
+ved hvert forsøk på å dele ut kvadratfaktorer. Med samme prøvedivisjon i `u64` når
+tallet får plass, tok slipp 370 ms med nye verdier og 620 ms ved gjentakelse under
+samtidig testkjøring. Uten andre testjobber tok slipp 317 ms i begge tilfeller.
+UI-runden under bevegelse hadde da p95 på 8,50 og 7,06 ms. Dette er enkeltmålinger. Den eldre målingen brukte andre argumenter.
+Med 100 angresteg der 9 000 celler endret verdi tok loggen 142,9 MiB og angre tok 60 ms.
+Begge ytelsestestene i `skolecas-geo/tests/perf.rs` besto med avgrenset sinusfunksjon.
+
 Mål: ett steg under draing eller med en glider (endring + omregning + tegneliste for et utsnitt på
 1200×800) skal holde seg innenfor **16 ms** i motoren.
 
@@ -1002,16 +1066,10 @@ den symbolske motoren husker svar til en definisjon den slo opp, endrer seg. Med
 
 ## Det som gjenstår
 
-- Scenario e er godt innenfor budsjettet i median, men p95 (20–26 ms under høy last) er over. Det
-  som ikke kan utsettes (numeriske grafsøk og sampling av kurver som faktisk endres), koster
-  fortsatt tid, og slippet koster det de utsatte utregningene koster (opptil 87 ms her).
-- Første tegning av tunge implisitte kurver (og hver endring av utsnittet) koster som før.
-- CAS-radene regnes fortsatt ved hver endring og hver henting, men vokser nå lineært (se
-  «Retting av cas_rows»). En ny CAS-rad i et dokument med 300 rader sender fortsatt ca. 3,9 MB.
-- `objects` følger med i `ui_snapshot` ved hver endring (ca. 0,73 kB per objekt). Med 5000
-  objekter blir det rundt 3,6 MB per endring; det krever at grensesnittet bare henter endrede
-  objekter.
-- `bench_interaktiv` e og siste del av g stopper på `Ekstremalpunkt(f, 1, -20, 20)` (`cas.usage`).
+- Tunge grafsøk og første tegning kan fortsatt overskride bildebudsjettet. Se målingene øverst.
+- Ved endring av en tidlig CAS-rad kan mange senere rader trenge ny tolkning.
+  Motoren bygger også hele objektlista før den skiller ut endringene for `ui_snapshot`.
+- Oppdatert 2026-12-12. Både e og g kjører. Den siste delen av g har fortsatt tregt slipp. Se målingen øverst.
 - Oppstart til første skjerm er ca. 15 ms tregere etter stack-oppdateringen (60 mot 74 ms i
   Chromium); årsaken er ikke funnet.
 - Tegnelisten sendes fortsatt som JSON. Den kostet lite nok i målingene til at et eget format ikke

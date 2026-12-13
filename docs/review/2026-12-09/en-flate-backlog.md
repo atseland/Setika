@@ -3,62 +3,45 @@
 Fra Codex-reviewen av `integrasjon/en-flate` (motor og UI), agentrapportene og orkestratorens
 gjennomgang. Funnene som ble rettet, står i `crates/skolecas-api/tests/en_flate_review.rs` og
 `ui/e2e/cas-review.test.mjs`. Det som står her, er bevisst ikke rettet ennå. Samlet liste over alle åpne punkter: [gjenstar.md](../../gjenstar.md).
-(M14: nye rader med eget verktøy som tekst virker siden `fee6435`; bare redigering av en rad til et verktøykall gir fortsatt `tool.inputOnly`.)
+M14 ble fullført 2026-12-12. Redigering til verktøykall er testet med tre utdata og Angre (E9).
+
+**F14 rettet 2026-12-12.** Import av eldre filer gir bare så mange nye rader som det er plass til.
+Alle objekter beholdes. Testet i `legacy_objects_do_not_overflow_the_saved_row_limit`.
 
 ## Ikke rettet (orkestratorens vurdering)
-- **F14:** et eldre dokument med over 10 000 objekter uten CAS-rader får én rad per objekt ved
-  åpning, og kan da ikke lagres (`file.tooManyRows`). Brukeren har sagt at ingen gamle filer finnes.
 - **F16:** eierskapsoppslag (`companions`) går gjennom hele loggen for hver rad og kan vokse kubisk.
   Glider-drag ble målt til under 2 ms per drag med 21 rader før review-rettingene; motoragenten så
   at full `sync` per drag tok 120 s i én test, og lot derfor drag synkronisere bare `$n`-rader.
   Ikke målt med 50 rader etter rettingene.
-- **H3:** en rad med feil som senere blir gyldig, vises ikke av seg selv. Krever et lagret «ønsket
-  vist» per rad, altså en endring i filformatet.
-- **R2 gjennom flere ledd:** en definisjonsrad viser glidernavn som symboler bare når glideren
-  brukes direkte. `g(x) := f(x) + 1` viser verdien satt inn.
-- **Mønstervalget** overstyrer en strek eleven selv har valgt på funksjoner, likninger, kurver og
-  kjeglesnitt, fordi motorens egen strek ikke kan skilles fra en valgt.
-- **Objekter uten rad i eldre filer** får rader nederst ved åpning, så CAS-rader over dem ser dem
-  som frie symboler (følge av Q10 R-b).
-- **M14:** et eget verktøy skrevet som tekst virker bare i en ny rad; redigeres en rad til et
-  verktøykall, gir det `tool.inputOnly`.
+- **H3:** Brukeren regner V5 som løst gjennom `Bytt`. Automatisk visning etter endring i en annen rad utgår.
+- **R2 gjennom flere ledd** er rettet 2026-12-12 (E7). Glidernavnet følger med gjennom f, g og h.
+- **Mønstervalget** er rettet 2026-12-12 (E8). Kurver beholder en angitt strek, også når
+  motoren selv har tildelt den. Automatisk strek får mønster etter fargen.
+- **Avsluttet E19.** Brukeren bekrefter at ingen eldre dokumenter finnes. Rekkefølgen fra Q10 R-b beholdes.
 - **Rad 1 som bruker navn fra rader under** er nå løst av Q10 (frie symboler).
-- `docs/screenshots/3d.png` viser fortsatt Utforsk. Skriptet `ui/e2e/space-screenshot.mjs` er oppdatert til CAS-loggen i 3D; lag bildet på nytt med `pnpm -C ui build` og så `node e2e/space-screenshot.mjs` fra `ui/` (se P6 i [gjenstar.md](../../gjenstar.md)).
+- P6 er lukket 2026-12-12. `docs/screenshots/3d.png` viser CAS-loggen og det nye verktøyhodet.
 
-## Fjernet fordi det fantes bare i Utforsk (agentenes valg, ikke vedtatt av brukeren)
-- Forklaringene under raden for tom mengde og komplekse løsninger (2F).
-- Feilen «Ukjent funksjon «Q»» (2F).
-- Formelen under tittelen i Egenskaper (2F).
-- Tegnet i kanten av lange rader (`.clip-mark`) og merknaden om CAS-definisjoner (2F).
-- Prikken med form (44 px) og fokusrammen på raden i 3D; øyet på CAS-raden er 28×24 px (3D).
-- `ytelse.test.mjs` sjekker ikke lenger at forslag hentes etter et slipp, fordi CAS bare henter
-  dem når «Flere» er åpen (2F).
+## Avklart av brukeren 2026-12-12
+- Behold forklaringer under raden, feil ved ukjent Q, formel i Egenskaper, rullemerke og fokusramme. Merknaden om CAS-definisjoner utgår. Test forslag ved åpning av «Flere» etter en drabevegelse.
+- Ctrl/Cmd+Skift+mellomrom merker raden. Senere definisjon gir feil. «Integral …» settes inn ved markøren og Egenskaper er en dialog i begge visningene.
+- Fast lengde skrives `LinjestykkeMedLengde(A, 3)`. Punkter får både form og farge.
 
-## Agentenes UX-valg som brukeren ikke har tatt stilling til
-- Ctrl/Cmd+Skift+mellomrom merker en rad (Ctrl/Cmd+mellomrom er forslagslista og Spotlight).
-- En graf som bruker et navn definert under raden, gir feil i stedet for å tilby «Lag glidere» (M1).
-- Linjestykke med fast lengde skrives `Linjestykke(A, PunktIAvstand(A, 3, 0))` (M7).
-- «Integral …» settes inn ved markøren når feltet nederst har tekst (U6).
-- Egenskaper er alltid en dialog, også i 3D (3D).
-- Punkter får mønstermerke etter tur og beholder det per id; punktene får ikke palettfarge (Q9, U10).
+## Prøvd i appen 2026-12-12
 
-## Ikke sett i appen
-Ingen har prøvd dette for hånd: «Lag glidere» som setter rader over, «Gå til rad n»,
-slettemeldingen med angre, 3D med CAS-panelet, og størrelsen på mønstermerket ved øyet.
-Disse er siden sett i skjermbilder fra den ekte appen (`ui/e2e-app/gjennomgang.test.mjs`), ikke for hånd.
+P4. Direkte i WKWebView med mus og tastatur, uten WebDriver-økt. «Lag glidere» satte a og b
+over f. Ny a sendte meg tilbake til rad 1 via «Gå til rad 1». Sletting av a tok også f, og Angre
+ga begge tilbake. I 3D var flaten og punktet synlige sammen med CAS-panelet. Punktmerket lå under
+øyet. A5 i `gjennomgang.test.mjs` målte 24 × 14 CSS-piksler for merket og 44 × 44 for knappen.
 
-## Fra gjennomgangen i den ekte appen (A1–A5), ikke rettet
+## Fra gjennomgangen i den ekte appen (A1–A5)
 - F3: lappen «Likning» på påstandsrader er borte med Q13 (påstander finnes ikke lenger med `=`).
-- F4: angremeldingen etter sletting dekker sendeknappen og «Alle verktøy» mens den vises.
-- F5: i 3D-panelet (440 px) bryter «Likning i z» ned på egen linje under «Mente du:».
-- F6: strek-merket for f(x) er bare ca. 1,75 px tykt i en 24×14-boks.
+- F4 rettet 2026-12-12. A3 sjekker at meldingen står over sendeknappen. «Alle verktøy» står i verktøyhodet.
+- F5 lot seg ikke gjenskape 2026-12-12. I 3D vises `z = 5` og `z = x^2 + y^2` direkte uten spørsmålet «Likning i z».
+- F6 rettet 2026-12-12. Streken i `PatternBadge` beholder 3 px tykkelse ved skalering.
 
 ## Fra Codex-review av Q11/Q13 før push, utsatt eller avvist (orkestratorens vurdering)
-- Utsatt: `B = A` der A er et punkt spør «Mente du», fordi `Locals` bare vet om et navn er en
-  funksjon, ikke verditypen. Det samme gjelder `L := {1,2}` og `a = L`.
-- Utsatt: skriver eleven i raden mens «Sjekk i stedet» venter på svar, kan det nye utkastet slettes
-  (`CasController.check`); vinduet er svært kort.
-- Utsatt: `(a == 3)` i parentes som hele raden blir lest som en definisjon av a.
+- Rettet 2026-12-12 (E12). Punktaliaset `B = A` leses som definisjon, `(a == 3)` som sjekk,
+  og «Sjekk i stedet» bevarer nyere utkast. Listealiaset `L := {1,2}` og `a = L` er fortsatt utsatt.
 - Avvist: en lagret Likning-rad `a = 3` under `a := b + 1` nektes nå. Det følger brukerens regel om at
   et navn definert over ikke kan stå på venstresiden med `=`.
 - Avvist: et brukernavn som begynner med `Zref` kan bli lest som en radreferanse (`$n`); prefikset er

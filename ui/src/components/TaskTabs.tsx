@@ -7,7 +7,15 @@ import type { Task } from "../generated/dto";
 import { t } from "../i18n";
 import { deliveryMode, exportPdf, setDeliveryMode, type DeliveryMode } from "../delivery";
 import { taskList } from "../state";
-import { addTask, deleteTask, renameTask, selectTask, settledTask, switchingTask } from "../tasks";
+import {
+  addTask,
+  deleteTask,
+  moveTask,
+  renameTask,
+  selectTask,
+  settledTask,
+  switchingTask,
+} from "../tasks";
 import { leftWithWindow } from "../windowFocus";
 import Dialog from "./Dialog";
 import { ariaBool } from "../aria";
@@ -21,6 +29,8 @@ export default function TaskTabs() {
   onSettled(() => onNewDocument(() => setEditing(undefined)));
   let row!: HTMLElement;
 
+  let dragging: number | undefined;
+  const move = (id: number, to: number) => void moveTask(id, to).then(() => focusTab(id));
   const several = () => taskList().tasks.length > 1;
   /** «Mangler svar: a), c)» når oppgaven har deloppgaver uten svar (K9). */
   const missing = (task: Task) =>
@@ -64,6 +74,11 @@ export default function TaskTabs() {
     const tabs = [...row.querySelectorAll<HTMLElement>('[role="tab"]')];
     const at = tabs.indexOf(event.currentTarget as HTMLElement);
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (step && event.altKey && event.shiftKey) {
+      event.preventDefault();
+      move(task.id, at + step);
+      return;
+    }
     let next: number;
     if (step) next = (at + step + tabs.length) % tabs.length;
     else if (event.key === "Home") next = 0;
@@ -92,6 +107,29 @@ export default function TaskTabs() {
                       aria-selected={ariaBool(active())}
                       tabindex={active() ? 0 : -1}
                       title={t("tasks.renameHint")}
+                      draggable={ariaBool(several())}
+                      aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+                      onDragStart={(e) => {
+                        dragging = task().id;
+                        e.dataTransfer?.setData("text/plain", task().name);
+                      }}
+                      onDragOver={(e) => {
+                        if (dragging !== undefined) e.preventDefault();
+                      }}
+                      onDragEnd={() => {
+                        dragging = undefined;
+                      }}
+                      onDrop={(e) => {
+                        if (dragging === undefined) return;
+                        e.preventDefault();
+                        const id = dragging;
+                        dragging = undefined;
+                        if (id !== task().id)
+                          move(
+                            id,
+                            taskList().tasks.findIndex((x) => x.id === task().id),
+                          );
+                      }}
                       aria-description={missing(task())}
                       onClick={() => selectTask(task().id)}
                       onDblClick={() => setEditing(task().id)}
@@ -197,7 +235,7 @@ export default function TaskTabs() {
               </button>
               <button
                 type="button"
-                class="primary"
+                class="tekstknapp primar"
                 autofocus
                 onClick={() => {
                   // Før dialogen lukkes: etterpå kan `task()` ikke leses.

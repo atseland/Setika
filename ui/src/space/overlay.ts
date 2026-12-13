@@ -1,4 +1,6 @@
 // Tekstene og punktmerkene ligger som vanlige elementer over lerretet.
+import { applySettings, docSettings } from "../prefs";
+import { fail } from "../state";
 import type { Vec3 } from "../spaceApi";
 import { viewBox } from "./camera";
 import { MARKS, markOf, type Mark } from "./marks";
@@ -25,6 +27,7 @@ export function spaceOverlay(host: () => HTMLElement, color: (name: string) => s
         tint: string,
       ) => {
         const node = document.createElement("span");
+        node.setAttribute("aria-hidden", "true");
         node.className = `space-${kind} ${mark.className}`;
         node.textContent = text;
         // Størrelse, skrift og lapp kommer fra designets klasser; her settes bare farge og plass.
@@ -37,6 +40,33 @@ export function spaceOverlay(host: () => HTMLElement, color: (name: string) => s
       marks = labels.map((l) =>
         element("label", markOf(l.style.color), l.pos, l.text, l.style.color),
       );
+      let axis = 0;
+      labels.forEach((label, i) => {
+        const mark = marks[i];
+        if (label.style.color !== "--axis" || axis >= 3) return;
+        const index = axis++;
+        const input = document.createElement("input");
+        input.className = mark.element.className + " space-axis";
+        input.style.cssText = mark.element.style.cssText;
+        input.value = label.text;
+        input.maxLength = 40;
+        input.setAttribute("aria-label", ["x", "y", "z"][index] ?? label.text);
+        input.onfocus = () => input.select();
+        input.onkeydown = (event) => {
+          event.stopPropagation();
+          if (event.key === "Escape") input.value = label.text;
+          if (event.key === "Enter" || event.key === "Escape") input.blur();
+        };
+        input.onblur = () => {
+          const value = input.value.trim();
+          if (value === label.text) return;
+          const settings = docSettings();
+          const spaceAxes: typeof settings.spaceAxes = [...settings.spaceAxes];
+          spaceAxes[index] = value;
+          void applySettings({ ...settings, spaceAxes }).catch(fail);
+        };
+        mark.element = input;
+      });
       for (const p of points) {
         const mark = element("point", MARKS.point, p.pos, p.label ?? "", p.style.color);
         if (p.object !== null) mark.element.dataset.object = String(p.object);

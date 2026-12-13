@@ -124,7 +124,7 @@ function launch(args) {
 export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 /** `args` er flagg til Chromium; andre nettlesere får dem ikke. */
-export async function start({ args = [] } = {}) {
+export async function start({ args = [], editorClock = false } = {}) {
   const binary = process.env.E2E_SERVER_BIN || buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
@@ -195,6 +195,7 @@ export async function start({ args = [] } = {}) {
       );
     }
     page = await context.newPage();
+    if (editorClock) await page.clock.install();
     page.setDefaultTimeout(TIMEOUT);
     await page.emulateMedia(media);
     // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
@@ -396,30 +397,20 @@ export async function start({ args = [] } = {}) {
   const tabs = () => page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ });
   const app = (name) => press(tabs().getByRole("tab", { name, exact: true }));
   /**
-   * Velg et verktøy: fra kolonnen i CAS når det står der, ellers fra «Alle verktøy», som åpnes fra
-   * kolonnen (CAS) eller fra «Verktøy» i korthodet (3D).
+   * Velg et verktøy: direkte fra verktøyhodet når knappen står der (klikk på gruppeknappen velger
+   * uten å åpne meny), ellers fra «Alle verktøy».
    */
   const tool = async (name) => {
+    if (name === "Sirkel") name = "Sirkel med sentrum og punkt";
     await idle();
-    const direct = page.getByRole("button", { name, exact: true });
+    const direct = page.locator(".verktoyhode").getByRole("button", { name, exact: true });
     if (await direct.count()) {
-      await press(direct);
-      // Knapper med varianter åpner også en meny ved siden av; den lukkes, så den ikke ligger over figuren.
-      const menu = page.getByRole("menu");
-      if (await menu.count()) {
-        await page.keyboard.press("Escape");
-        await menu.waitFor({ state: "detached" });
-      }
+      await press(direct.first());
       return;
     }
     const all = page.getByRole("dialog", { name: "Alle verktøy", exact: true });
     if (!(await all.count())) {
-      const opener = page.getByRole("button", { name: "Alle verktøy", exact: true });
-      await press(
-        (await opener.count())
-          ? opener
-          : page.getByRole("button", { name: "Verktøy", exact: true }),
-      );
+      await press(page.getByRole("button", { name: "Alle verktøy", exact: true }));
     }
     return press(all.getByRole("button", { name, exact: true }).first());
   };
@@ -466,7 +457,7 @@ export async function start({ args = [] } = {}) {
           "funksjonen",
         );
       }
-      await press(header.getByRole("button", { name, exact: true }));
+      await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
       return header.locator("h2", { hasText: /^Verditabell$/ }).waitFor();
     }
     throw new Error(`show(«${name}») finnes ikke`);
@@ -767,7 +758,7 @@ export async function start({ args = [] } = {}) {
       await casOpen();
       const header = page.locator("#panel-cas .panelhode");
       if (await header.locator("h2", { hasText: /^Steg for steg$/ }).count()) return;
-      await press(header.getByRole("button", { name, exact: true }));
+      await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
       return header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
     }
     if (name === "Verditabell") {

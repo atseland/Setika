@@ -153,7 +153,7 @@ impl GraphPoints {
 
 /// Punktene til `f` (en funksjon med eventuell definisjonsmengde, eller et uttrykk) i variabelen
 /// `var`. Uten `range` gjelder hele definisjonsmengden. Med `range` er det punktene i det lukkede
-/// intervallet; topp- og bunnpunktene er da bare de indre og endene av definisjonsmengden.
+/// intervallet. Lokale topp- og bunnpunkter utelater endene av definisjonsmengden.
 pub fn graph_points(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> GraphPoints {
     marked(|| search(wanted, f, var, range))
 }

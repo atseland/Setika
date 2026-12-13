@@ -85,7 +85,7 @@ export function sheetKeyboard(
     else if (command && key === "a") {
       setSelection({ active: { col: 0, row: 0 }, end: { col: lastCol, row: lastRow } });
     } else if (command && key === "b") commands.toggleBold();
-    else if (command && key === "d") fillDown();
+    else if (command && (key === "d" || key === "r")) fill(key === "d");
     else if (command && key === "z") (event.shiftKey ? redo : undo)();
     else if (command && key === "y") redo();
     else return;
@@ -93,15 +93,16 @@ export function sheetKeyboard(
     event.stopPropagation();
   }
 
-  /** Øverste rad i merkingen fylt nedover i resten av den. */
-  function fillDown() {
+  /** Fyll fra øverste rad eller venstre kolonne. */
+  function fill(down: boolean) {
     const b = bounds(selection());
-    if (b.bottom <= b.top) return;
+    const count = down ? b.bottom - b.top : b.right - b.left;
+    if (count <= 0) return;
     const source = rangeName({
       active: { col: b.left, row: b.top },
-      end: { col: b.right, row: b.top },
+      end: { col: down ? b.right : b.left, row: down ? b.top : b.bottom },
     });
-    void edit(() => sheetApi.fill(source, true, b.bottom - b.top));
+    void edit(() => sheetApi.fill(source, down, count));
   }
 
   return { keys, editorKeys };

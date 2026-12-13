@@ -37,7 +37,7 @@ pub(crate) fn color(name: &str) -> &str {
     if skolecas_geo::hex_digits(name).is_some() { name } else { INK }
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

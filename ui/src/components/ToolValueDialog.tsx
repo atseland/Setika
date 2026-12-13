@@ -61,7 +61,7 @@ function Value(props: { question: ValueQuestion }) {
           <button type="button" onClick={() => void cancel()}>
             {t("common.cancel")}
           </button>
-          <button type="submit" class="primary">
+          <button type="submit" class="tekstknapp primar">
             {t("common.ok")}
           </button>
         </div>

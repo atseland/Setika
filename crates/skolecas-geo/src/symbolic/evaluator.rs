@@ -44,6 +44,18 @@ fn all_of(parts: Vec<Expr>) -> Option<Expr> {
     parts.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))
 }
 
+fn complex_part(name: &str) -> bool {
+    matches!(
+        cas::command_op(name),
+        Some(CasOp::RealPart | CasOp::ImaginaryPart | CasOp::Conjugate | CasOp::Argument)
+    )
+}
+
+fn contains_complex_part(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, .. } if complex_part(name))
+        || expr.children().into_iter().any(contains_complex_part)
+}
+
 impl Evaluator<'_> {
     /// Funksjonen `name` settes inn med argumentet `argument`: ligger det utenfor
     /// definisjonsmengden `domain` (ulikheter om parameteren), er det en feil. Kan det ikke
@@ -230,6 +242,25 @@ impl Evaluator<'_> {
         }
         if !is_builtin_function(name) {
             if let [argument] = walked.as_slice()
+                && primed(name).is_some()
+                && self.lookup.binding(name).is_none()
+                && self.is_piecewise(name)
+            {
+                let param = self.piecewise_parameter(name, depth)?;
+                let parts = self.function_pieces(name, &param, keep, depth)?;
+                let inner = Names::from([param.clone()]);
+                let p = self.chosen_piece(
+                    name,
+                    std::slice::from_ref(&param),
+                    &parts,
+                    &walked,
+                    &inner,
+                    keep,
+                    depth,
+                )?;
+                return Ok(substitute(&p.value, &[(param, argument.clone())]));
+            }
+            if let [argument] = walked.as_slice()
                 && let Some((param, body)) = self.derivative(name, keep, depth)?
             {
                 return Ok(substitute(&body, &[(param, argument.clone())]));
@@ -253,7 +284,7 @@ impl Evaluator<'_> {
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
                     let out = substitute(&body, &values);
                     // Et ledd `a(n)` i funksjonen kan først regnes ut når `n` har fått en verdi.
-                    if self.has_sequence_call(&out) {
+                    if self.has_sequence_call(&out) || contains_complex_part(&out) {
                         return self.walk(&out, bound, keep, depth + 1);
                     }
                     return Ok(out);
@@ -262,6 +293,13 @@ impl Evaluator<'_> {
                     return self.sequence_call(name, &sequence, walked, depth);
                 }
                 Some(_) => return Err(msg!("fn.notFunction", name = name)),
+                None if name.chars().count() == 1
+                    && name.starts_with(char::is_uppercase)
+                    && commands::named(name).next().is_none()
+                    && !bound.contains(name) =>
+                {
+                    return Err(msg!("unknownFunction", name = name));
+                }
                 None => {}
             }
         }
@@ -384,6 +422,12 @@ impl Evaluator<'_> {
             let points = cas::eval_graph(name, &ready, query.at).map_err(|e| e.message())?;
             query.answer = Some(points);
             return Ok(Expr::List(Vec::new()));
+        }
+        // En funksjonsparameter kan få en kompleks verdi ved kallet.
+        if complex_part(name)
+            && ready.iter().any(|arg| arg.free_symbols().iter().any(|s| bound.contains(s)))
+        {
+            return Ok(Expr::call(name, ready));
         }
         let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
         Ok(match result {
@@ -521,7 +565,31 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        let walked = if op == lists::Op::Filter {
+        if matches!(op, lists::Op::Max | lists::Op::Min)
+            && let [Expr::Symbol(s)] = args
+            && !bound.contains(s)
+            && !keep.contains(s)
+            && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
+            && let [var] = params.as_slice()
+            && pieces.iter().all(|p| p.condition.is_some())
+        {
+            let parts = self.function_pieces(s, var, keep, depth)?;
+            return piecewise::global_value(&parts, var, op == lists::Op::Max, name);
+        }
+        let walked = if op == lists::Op::Zip {
+            lists::zip_names(args)?;
+            // Sett inn leddene før kommandoer som Derivert regnes ut.
+            let mut out = vec![args[0].clone()];
+            for pair in args[1..].as_chunks::<2>().0 {
+                out.push(pair[0].clone());
+                out.push(self.walk(&pair[1], bound, keep, depth)?);
+            }
+            let expanded = lists::apply(op, name, &out)?;
+            if size(&expanded) > MAX_NODES {
+                return Err(too_large());
+            }
+            return self.walk(&expanded, bound, keep, depth + 1);
+        } else if op == lists::Op::Filter {
             // Variabelen i vilkåret settes inn ledd for ledd, ikke fra definisjonene.
             let mut inner = keep.clone();
             inner.extend(lists::bound_in_filter(args, self.lookup));

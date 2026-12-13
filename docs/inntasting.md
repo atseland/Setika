@@ -39,7 +39,9 @@ Gjelder CAS-raden, algebrafeltet og kalkulatoren. Regnearket beholder Excel-navn
 - **A7.** Én eier per regning: CAS eier eksakte svar, `skolecas-num` desimalsvar. Regnearket og rekkeutvidelsen i geo kaller den felles koden.
 - Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand` osv.) beholdes.
 
-Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` (og P-variantene) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte. Variadiske tall åpner igjen hullet for desimalkomma (`Maks(2,5)` er to tall) til inntastingsrunden har tatt det.
+Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` (og P-variantene) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte.
+
+**Brukerens valg O1 (E31, 2026-12-12).** Komma skiller fortsatt argumenter. CAS og kalkulatoren viser svaret og et klikkbart forslag når to tall i en slik kommando står tett rundt kommaet. `Sum(2,5, 4)` gir 11 og forslaget `Sum(2.5, 4)`. Etter klikk gir det 6.5. `Sum(2, 5, 4)` gir 11 uten forslag. Forslaget gjelder ikke komma inni lister, koordinater eller indeksgrenser etter semikolon.
 
 ## Delt forskrift: modell K2 (bruker)
 Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden fra P1. `Node` i skolecas-cas endres ikke.
@@ -54,7 +56,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - `Løs`/`NLøs`/`Nullpunkt`/`Topp`/`Bunn`/`Terrasse`/`Vendepunkt`/`Ekstremalpunkt` regnes per bit og slås sammen.
     Et knekkpunkt kan være topp- eller bunnpunkt når f er definert der (lukket ende hos én bit). Svaret følger samme regel for endepunkter som P1.
   - `Deriver(f)` gir en ny delt forskrift, derivert per bit. Knekkpunktene er ikke med, fordi det er elevens jobb å undersøke dem.
-  - Bestemt `Integral` deles ved knekkpunktene. Ubestemt integral med skjøting (F18 B2) er senere arbeid. Til da gis det en melding.
+  - Bestemt `Integral` deles ved knekkpunktene. Ubestemt integral skjøtes med én felles konstant der intervallene henger sammen og funksjonen er kontinuerlig. Hull gir uavhengige konstanter. Ved sprang forklarer en melding hvorfor det ikke finnes en antiderivert gjennom spranget.
   - Grafen tegner hver bit med fylt eller åpen ring i endene.
   - Et uttrykk der f står inni noe annet (`f(x) + 1`, `2 f(x)`) løftes til en delt forskrift med operasjonen i hver bit. To delte forskrifter i samme uttrykk (`f(x) + g(x)`) deles på felles knekkpunkter.
   - En kommando som ikke støtter delt forskrift ennå, gir en tydelig melding, aldri et stille feil svar.
@@ -65,11 +67,11 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
 - A8 tas før denne runden (se A8 over).
 - Følger (bruker): egen kommando `Følge`, som U1. Eksplisitt `a(n) := Følge(2n + 1; n >= 1)`, rekursiv `a(n) := Følge(2a(n − 1), a(1) = 2; n >= 2)`, endelig `Følge(2n + 1; 1 <= n <= 5)` (vises som ledd), og uten valg n ≥ 1. Uten `Følge` er `a(n) := …, n >= 1` alltid en vanlig funksjon, og gjettingen av følger ut fra formen (F9) er fjernet. `Følge(e, n, a, b)` og den rekursive kommaformen er erstattet (bygd; feil gir `error.parse.sequence*` og `error.list.sequence*`).
 
-## Åpne punkter etter rådgiverens gjennomgang (forslag, venter på brukeren)
-- R2 slik den står, tillater valg etter komma når bare ett element står foran (`Deriver(f, x)`), mens U1 sier at valgene alltid står etter `;`. `Løs`/`NLøs` følger U1 (`u1_solve.rs`) og `Sum` gir feil med komma; at alle kommandoer gjør det, er ikke sjekket.
-- Biter med parametre (`a x² + 3x − 4, x < −2`) og symbolske knekkpunkter (`x < k`). Overlapp kan bare sjekkes når grensene er tall. Ellers står bitene i den rekkefølgen eleven skrev dem.
-- `Grense(f'(x), x, −2, −)` i et knekkpunkt som `Deriver` har tatt ut, må virke (ensidig grense per bit).
-- Følger under R2: `a(n) := 2n + 1, n >= 1` er i dag en funksjon med reell definisjonsmengde (F9).
+## Avklart av brukeren 2026-12-12
+- U1 gjelder der en kommando har valg. Skriv `Deriver(f; x)`. Se `semicolon.rs`.
+- Biter kan ha parametre og symbolske grenser. Når grensene har verdi, brukes den til å velge bit.
+- `Grense(f'(x); x, -1, -)` og motsatt side testes i `piecewise_commands.rs`.
+- Uten `Følge` er `a(n) := 2n + 1, n >= 1` en funksjon med reell definisjonsmengde.
 - NLøs med betingelse (`NLøs({x³ − x = 0.2, x >= 0.5, x <= 2})`) virker nå (`u1_solve.rs`); en ensidig grense uten øvre grense gir `cas.numericRange`. Løs med betingelse gir det samme som intervallformen (testet).
 
 ## Akseptkontrakt (forslag)

@@ -31,6 +31,15 @@ describe("To flater: 2D og 3D", () => {
   const lines = () => t.page.locator(".cas-row");
   const inputs = async () => (await t.casRows()).map((row) => row.input);
 
+  it("et produkt beholder mellomrommet når raden åpnes og lagres igjen", async () => {
+    await t.casType("a b");
+    await t.casField(1).focus();
+    assert.equal(await t.casField(1).inputValue(), "a b");
+    await t.casField(1).press("Enter");
+    await t.idle();
+    assert.deepEqual(await inputs(), ["a b"]);
+  });
+
   it("en rad skrevet i 2D står ikke i 3D", async () => {
     await t.casType("A = (1, 2)");
     assert.deepEqual(await inputs(), ["A = (1, 2)"]);
@@ -194,6 +203,97 @@ describe("To flater: 2D og 3D", () => {
     return { arrived, release };
   }
 
+  it("Angre venter på bekreftelse også ved rask retur til 2D", async () => {
+    await t.casType("2+2");
+    const hold = await holdReply("set_surface");
+    await tab("3D").click();
+    await hold.arrived;
+    try {
+      await tab("2D").click();
+      await t.page.keyboard.press("ControlOrMeta+z");
+      assert.ok(await undoButton().isDisabled());
+    } finally {
+      hold.release();
+    }
+    await t.idle();
+    assert.equal((await inputs()).length, 1);
+  });
+
+  it("slipp av et 2D-punkt sendes til planet selv etter fanebytte", async () => {
+    await t.casType("A = (1, 2)");
+    const startAt = await t.screen(1, 2);
+    const endAt = await t.screen(2, 3);
+    const held = await holdReply("move_point");
+    const released = t.page.waitForRequest(
+      (r) => r.url().endsWith("/rpc") && r.postDataJSON()?.command === "end_gesture",
+    );
+    await t.page.mouse.move(...startAt);
+    await t.idle();
+    await t.page.mouse.down();
+    await t.idle();
+    await t.page.mouse.move(...endAt);
+    await held.arrived;
+    try {
+      await t.page.mouse.up();
+      await tab("3D").click();
+    } finally {
+      held.release();
+    }
+    assert.equal((await released).postDataJSON().args.surface, "plane");
+    await t.idle();
+  });
+
+  it("tre mislykkede hentinger bekrefter returen i motoren", async () => {
+    await t.casType("2+2");
+    let failures = 0;
+    await t.page.route("**/rpc", (route) => {
+      if (route.request().postDataJSON()?.command === "ui_snapshot" && failures < 3) {
+        failures++;
+        return route.fulfill({ status: 500, body: "feil" });
+      }
+      return route.fallback();
+    });
+    await tab("3D").click();
+    await t.until(
+      async () => failures === 3 && (await tab("2D").getAttribute("aria-selected")) === "true",
+      "retur",
+    );
+    assert.equal(await surface(), "plane");
+    await t.page.unroute("**/rpc");
+    t.errors.length = 0;
+  });
+
+  it("et sent flyttesvar overstyrer ikke valget av Python", async () => {
+    await t.casType("(1, 2, 3)", { rejected: true });
+    const hold = await holdReply("cas_move_to_space");
+    await t.page.getByRole("button", { name: "Flytt til 3D", exact: true }).click();
+    await hold.arrived;
+    try {
+      await tab("Python").click();
+    } finally {
+      hold.release();
+    }
+    await t.idle();
+    assert.equal(await tab("Python").getAttribute("aria-selected"), "true");
+    assert.equal(await surface(), "plane");
+  });
+
+  it("Mente du kan ikke treffe neste rad mens sletting venter", async () => {
+    await go("3D");
+    await t.casType("(2, 1)", { rejected: true });
+    await t.casType("7+8");
+    const hold = await holdReply("cas_delete");
+    await t.page.getByRole("button", { name: "Slett rad 1", exact: true }).click();
+    await hold.arrived;
+    try {
+      await t.page.getByRole("button", { name: "Mente du: (2, 1, 0)", exact: true }).click();
+    } finally {
+      hold.release();
+    }
+    await t.idle();
+    assert.equal(await t.casAnswer(1), "15");
+  });
+
   it("et sent svar fra 2D rører ikke utkastene i 3D, og utkastet som ble skrevet videre følger raden", async () => {
     // Utkast i 3D på rad 1.
     await go("3D");
@@ -324,9 +424,7 @@ describe("To flater: 2D og 3D", () => {
 
   it("Verditabell finnes bare i 2D", async () => {
     const table = () =>
-      t.page
-        .locator("#panel-cas .panelhode")
-        .getByRole("button", { name: "Verditabell", exact: true });
+      t.page.locator(".verktoyhode").getByRole("button", { name: "Verditabell", exact: true });
     assert.equal(await table().count(), 1, "2D");
     await go("3D");
     assert.equal(await table().count(), 0, "3D");

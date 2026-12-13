@@ -1,6 +1,7 @@
 // Statistikk og regresjon for tallene i et område. Alle tall regnes ut i Rust; her tegnes
 // histogrammet, boksplottet og spredningsplottet som SVG i designsystemets farger.
 import { createDeferred, createSignal, For, isPending, Show } from "solid-js";
+import { regressionFrom } from "../regression";
 import { showCopied } from "../dataView";
 import { errorText, t, type Key } from "../i18n";
 import {
@@ -17,6 +18,10 @@ import { change, fail, revision } from "../state";
 import Dialog from "./Dialog";
 import Formula from "./Formula";
 import { ariaBool } from "../aria";
+import { reasonText } from "../transport";
+
+const unavailable = (reason: unknown) => ({ status: "unavailable" as const, reason });
+type Unavailable = ReturnType<typeof unavailable>;
 
 const WIDTH = 352;
 
@@ -225,25 +230,28 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
 
   // I den andre modusen hentes ingenting, og forrige svar står (som `latest` i 1.x).
   const one = createDeferred(
-    (previous?: Awaited<ReturnType<typeof sheetApi.statsOne>>) => {
+    (previous?: Awaited<ReturnType<typeof sheetApi.statsOne>> | Unavailable) => {
       if (mode() !== "one") return previous;
       revision();
-      return sheetApi.statsOne(part());
+      return sheetApi.statsOne(part()).catch(unavailable);
     },
     { loadingValue: undefined },
   );
   const two = createDeferred(
-    (previous?: Awaited<ReturnType<typeof sheetApi.regression>>) => {
+    (previous?: Awaited<ReturnType<typeof sheetApi.regression>> | Unavailable) => {
       if (mode() !== "two") return previous;
       revision();
-      return sheetApi.regression(range, model());
+      return sheetApi.regression(range, model()).catch(unavailable);
     },
     { loadingValue: undefined },
   );
-  const result = <T,>(reply: { status: "ok"; result: T } | { status: "error" } | undefined) =>
-    reply?.status === "ok" ? reply.result : undefined;
+  const result = <T,>(
+    reply: { status: "ok"; result: T } | { status: "error" } | Unavailable | undefined,
+  ) => (reply?.status === "ok" ? reply.result : undefined);
   const failure = () => {
     const reply = mode() === "one" ? one() : two();
+    if (reply?.status === "unavailable")
+      return t("engine.failed", { reason: reasonText(reply.reason) });
     return reply?.status === "error" ? errorText(reply.error) : problem();
   };
 
@@ -430,6 +438,22 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             {t("sheet.stats.copy")}
           </button>
           <Show when={mode() === "two"}>
+            <button
+              type="button"
+              class="tekstknapp kant"
+              disabled={!result(two())}
+              onClick={() => {
+                const points = result(two())?.points;
+                if (points)
+                  void regressionFrom(
+                    points.map(([x, y]) => [String(x), String(y)]),
+                    [],
+                    props.onClose,
+                  );
+              }}
+            >
+              {t("cas.next.regression")}
+            </button>
             <button
               type="button"
               class="tekstknapp primar"

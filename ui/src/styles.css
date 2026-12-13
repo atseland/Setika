@@ -139,12 +139,6 @@ button[aria-disabled="true"] {
   cursor: default;
 }
 
-button.primary {
-  border-color: var(--primar);
-  background: var(--primar);
-  color: var(--pa-primar);
-}
-
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
@@ -168,20 +162,6 @@ button.primary {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.icon-button {
-  display: inline-grid;
-  place-items: center;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 6px;
-  border-color: transparent;
-  background: transparent;
-}
-
-.icon-button:hover:not(:disabled) {
-  background: var(--accent-soft);
 }
 
 .panel {

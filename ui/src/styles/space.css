@@ -53,3 +53,21 @@
   paint-order: stroke fill;
   stroke-linejoin: round;
 }
+
+.space-overlay.clickable .space-axis {
+  pointer-events: auto;
+}
+
+.space-overlay .space-axis {
+  field-sizing: content;
+  min-width: 1.5em;
+  max-width: 14em;
+  border: 0;
+  background: transparent;
+  cursor: text;
+}
+
+.space-axis:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}

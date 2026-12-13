@@ -471,16 +471,22 @@ pub(crate) fn extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Answer
         });
         let answer = Answer::together(found);
         match g {
-            Some(Graph::Piecewise { var, pieces }) => knots_rechecked(state, var, pieces, answer),
+            Some(Graph::Piecewise { var, pieces }) => {
+                knots_rechecked(state, var, pieces, answer, interval(from, to))
+            }
             _ => answer,
         }
     })
 }
 
-/// Et knekkpunkt er en ende av en bit. Biten alene sier at en lukket ende er topp eller bunn når
-/// funksjonen leder inn i den fra riktig side, men naboen kan snu det: stiger f gjennom knekket, er
-/// det ikke noe ekstremalpunkt. Punktene i endene avgjøres her på nytt mot hele funksjonen.
-fn knots_rechecked(state: &State, var: &str, pieces: &[Piece], answer: Answer) -> Answer {
+/// Hver bit gir bare indre punkter. Sjekk skjøtene mot hele funksjonen.
+fn knots_rechecked(
+    state: &State,
+    var: &str,
+    pieces: &[Piece],
+    answer: Answer,
+    range: Option<(f64, f64)>,
+) -> Answer {
     let env = GeoEnv::new(state);
     let g = Graph::Piecewise { var, pieces };
     let knots: Vec<f64> = pieces
@@ -489,43 +495,44 @@ fn knots_rechecked(state: &State, var: &str, pieces: &[Piece], answer: Answer) -
         .flat_map(|s| s.finite_ends())
         .map(|(x, _)| x)
         .collect();
-    let is_knot = |x: f64| knots.iter().any(|k| (k - x).abs() <= 1e-9 * k.abs().max(1.0));
-    let (mut points, mut kinds) = (Vec::new(), Vec::new());
-    for (p, kind) in answer.points.iter().zip(&answer.kinds) {
-        if !is_knot(p.x) {
-            points.push(*p);
-            kinds.push(*kind);
+    let mut seams = Answer::default();
+    for x in knots {
+        if range.is_some_and(|(a, b)| x < a || x > b) {
             continue;
         }
-        let y = g.at(&env, p.x);
-        if let Some(kind) = knot_kind(&|x| g.at(&env, x), p.x) {
-            points.push(Point2::new(p.x, y));
-            kinds.push(Some(kind));
+        if let Some(kind) = knot_kind(&|t| g.at(&env, t), x) {
+            seams.points.push(Point2::new(x, g.at(&env, x)));
+            seams.kinds.push(Some(kind));
         }
     }
-    Answer { points, kinds, ..answer }
+    Answer::together([answer, seams])
 }
 
-/// Er `x` et topp- eller bunnpunkt, sett fra begge sider? Sider der funksjonen ikke er definert,
-/// teller ikke med.
-fn knot_kind(f: &dyn Fn(f64) -> f64, x: f64) -> Option<PointKind> {
-    let h = 1e-6 * x.abs().max(1.0);
+pub(crate) fn knot_kind(f: &dyn Fn(f64) -> f64, x: f64) -> Option<PointKind> {
+    let h = 1e-5 * x.abs().max(1.0);
     let middle = f(x);
     if !middle.is_finite() {
         return None;
     }
-    let tolerance = 1e-9 * middle.abs().max(1.0);
-    let sides: Vec<f64> = [f(x - h), f(x + h)].into_iter().filter(|v| v.is_finite()).collect();
-    if sides.is_empty() {
-        return None;
+    let tolerance = 16.0 * f64::EPSILON * middle.abs();
+    // Ved f.eks. 1+x^4 rundes begge naboverdiene til 1 på første forsøk.
+    // Øk avstanden bare mens ingen av sidene kan skilles fra midten.
+    for step in [h, 10. * h, 100. * h] {
+        let sides = [f(x - step), f(x + step)];
+        if !sides.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        if sides.iter().all(|v| middle > v + tolerance) {
+            return Some(PointKind::Maximum);
+        }
+        if sides.iter().all(|v| middle < v - tolerance) {
+            return Some(PointKind::Minimum);
+        }
+        if sides.iter().any(|v| (v - middle).abs() > tolerance) {
+            break;
+        }
     }
-    if sides.iter().all(|v| middle > v + tolerance) {
-        Some(PointKind::Maximum)
-    } else if sides.iter().all(|v| middle < v - tolerance) {
-        Some(PointKind::Minimum)
-    } else {
-        None
-    }
+    None
 }
 
 impl Answer {
@@ -1020,6 +1027,19 @@ pub(crate) fn graph_point(
         | Definition::YIntercept { object } => Some((std::mem::discriminant(def), *object)),
         Definition::GraphIntersection { a, .. } => Some((std::mem::discriminant(def), *a)),
         _ => None,
+    }
+}
+
+impl crate::Construction {
+    /// Et endelig punkt nær midten av utsnittet for grafer uten kjente særpunkter.
+    pub fn graph_anchor(&self, id: ObjectId, left: f64, right: f64) -> Option<(f64, f64)> {
+        let graph = graph(&self.state, id)?;
+        let env = GeoEnv::new(&self.state);
+        std::iter::once(16).chain((1..=16).flat_map(|i| [16 - i, 16 + i])).find_map(|i| {
+            let x = left + (right - left) * f64::from(i) / 32.;
+            let y = graph.at(&env, x);
+            y.is_finite().then_some((x, y))
+        })
     }
 }
 

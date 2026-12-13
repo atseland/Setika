@@ -86,7 +86,12 @@ export default function CloseDialog() {
           <button type="button" onClick={dismiss}>
             {t("close.cancel")}
           </button>
-          <button type="button" class="primary" autofocus onClick={() => void answer(true)}>
+          <button
+            type="button"
+            class="tekstknapp primar"
+            autofocus
+            onClick={() => void answer(true)}
+          >
             {t(documentState().name === null ? "close.saveAs" : "close.save")}
           </button>
         </div>

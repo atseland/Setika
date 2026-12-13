@@ -2,6 +2,9 @@
 import { For } from "solid-js";
 
 const PATHS = {
+  analysis: ["M17 4c-6-3-5 5-6 10s-2 8-6 6M7 12h9"],
+  graph: ["M3 12h18M12 3v18M4 4Q12 31 20 4"],
+  solve: ["M3 8l6 8M9 8l-6 8M13 10h8M13 14h8"],
   algebra: ["M5 7h6M5 17h6", "M8 4v6", "M14 9l5 6M19 9l-5 6"],
   tools: ["M4 19L13 5l7 14z", "M13 5v.01"],
   table: ["M4 5h16v14H4z", "M4 10h16M12 5v14"],

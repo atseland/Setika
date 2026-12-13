@@ -172,7 +172,7 @@ Orkestratorens valg:
   planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
   ingen likning på én linje og svarer som før. `≈` når tallene i likningen er avrundet.
 - **«Fra figuren» (B1, agentens funn):** merket står fortsatt for punkter et verktøy lager uten
-  egen rad («Nye punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
+  egen rad («Punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
 
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:

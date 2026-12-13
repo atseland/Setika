@@ -29,6 +29,8 @@ enum Command {
     Simplify,
     Expand,
     Factor,
+    Parts(CasOp),
+    ComplexFactor,
     Solve,
     ComplexSolve,
     NumericSolve,
@@ -61,6 +63,12 @@ fn command(op: CasOp) -> Command {
         CasOp::Ode => Command::Ode,
         CasOp::Simplify => Command::Simplify,
         CasOp::Expand => Command::Expand,
+        op @ (CasOp::PolynomialDivision
+        | CasOp::RealPart
+        | CasOp::ImaginaryPart
+        | CasOp::Conjugate
+        | CasOp::Argument) => Command::Parts(op),
+        CasOp::ComplexFactor => Command::ComplexFactor,
         CasOp::Factor => Command::Factor,
         CasOp::Solve => Command::Solve,
         CasOp::ComplexSolve => Command::ComplexSolve,
@@ -223,6 +231,9 @@ fn derivative_order(e: &Expr, wrong: impl Fn() -> CasError) -> Result<u32> {
 }
 
 fn solutions(list: Vec<Solution>) -> Expr {
+    if list.iter().any(|s| matches!(s, Solution::Values { exact: false, .. })) {
+        crate::budget::mark_approximated();
+    }
     Expr::List(list.iter().map(Solution::to_expr).collect())
 }
 

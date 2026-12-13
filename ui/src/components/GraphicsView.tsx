@@ -1,3 +1,4 @@
+import { registerPick } from "../workTools";
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { patterned, trackPatterns, type A11yObject } from "../a11y";
@@ -29,12 +30,12 @@ import {
   sizes,
   viewportOf,
 } from "../viewstate";
-import { allToolsOpen, hasColumn } from "../geometryTools";
+
 import A11yNavigator from "./A11yNavigator";
-import AllTools from "./AllTools";
+import { activeObject, chooseGraph } from "./CasTools";
 import AxisNames from "./AxisNames";
 import GraphicsTexts from "./GraphicsTexts";
-import ToolColumn from "./ToolColumn";
+
 import ToolGuide from "./ToolGuide";
 import TraceControls from "./TraceControls";
 import ViewCorner from "./ViewCorner";
@@ -43,8 +44,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» eller «graphics2» som tekst
   const view = props.view;
   let canvas!: HTMLCanvasElement;
-  // Verktøykolonnen står i grafikken i CAS (der lager verktøyene rader).
-  const columned = () => hasColumn() && view === "graphics";
+
   const [base, setCamera] = cameras[view];
   // Målestokken loddrett følger dokumentets innstillinger.
   const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(view) }));
@@ -53,7 +53,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   createEffect(
     () => ({ saved: pending()[view], s: size() }),
     ({ saved, s }) => {
-      if (!saved || s.width < 1) return;
+      if (!saved || s.width < 1 || s.height < 1) return;
       setCamera(cameraFor(saved, s));
       setPending(({ [view]: _, ...rest }) => rest);
     },
@@ -73,7 +73,12 @@ export default function GraphicsView(props: { view: ViewId }) {
   const regression = regressionOverlay(view, camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
-  const [selected, setSelected] = createSignal<number | null>(null);
+  onSettled(() => (view === "graphics" ? registerPick(toolOn) : undefined));
+  const [selected, rememberSelected] = createSignal<number | null>(null);
+  const setSelected = (id: number | null) => {
+    rememberSelected(id);
+    if ((app() === "cas" || app() === "threeD") && tool() === "move") chooseGraph(id);
+  };
   // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
@@ -85,7 +90,11 @@ export default function GraphicsView(props: { view: ViewId }) {
       colors();
       // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
       const highlight = new Set([...picked(), ...marked()]);
-      for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
+      for (const id of [
+        hover()?.object,
+        view === "graphics" && tool() === "move" ? (activeObject() ?? selected()) : selected(),
+      ])
+        if (id != null) highlight.add(id);
       // Mønstrene følger brukerens valg og fargene, så de spores her. `patterned` skriver det som
       // tegnes (`setDrawn`), og Solid 2 tillater ikke skriving i beregningen, så den kalles i
       // anvendelsen.
@@ -107,7 +116,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     },
   );
 
-  const visible = () => (size().width >= 1 ? viewportOf(camera(), size()) : undefined);
+  const visible = () =>
+    !pending()[view] && size().width >= 1 && size().height >= 1
+      ? viewportOf(camera(), size())
+      : undefined;
 
   /** Et klikk i punktet `(x, y)`, med pekeren eller skrevet inn med tastaturet. */
   function toolAt(x: number, y: number, object: number | null = null) {
@@ -164,6 +176,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   });
 
   const keys = graphicsKeys({
+    list,
     camera,
     points: () => pointsOf(list()),
     pan,
@@ -182,7 +195,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     return `(${at[0].toFixed(decimals)}, ${at[1].toFixed(decimals)})`;
   };
 
-  const selectedText = () => objects().find((o) => o.id === selected())?.text;
+  const selectedText = () => {
+    const text = objects().find((o) => o.id === selected())?.text;
+    return text ? ` ${t("graphics.selected", { text })}` : "";
+  };
 
   onSettled(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -203,11 +219,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   });
 
   return (
-    <div class={["graphics", { "med-kolonne": columned() }]}>
-      {/* Nøklet på delappen: et bytte av delapp lager kolonnen på nytt. */}
-      <Show when={columned() ? app() : undefined} keyed>
-        {(_current) => <ToolColumn />}
-      </Show>
+    <div class="graphics">
       {/* Tegneflaten med alt som ligger oppå den, også hjelpepillen. */}
       <div class="graphics-surface">
         <canvas
@@ -236,9 +248,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         <AxisNames view={view} list={list()} camera={camera()} size={size()} />
         <p id={`${view}-description`} class="visually-hidden">
           {summary()}
-          <Show when={selectedText()}>
-            {(text) => ` ${t("graphics.selected", { text: text() })}`}
-          </Show>
+          {selectedText()}
         </p>
         <A11yNavigator
           view={view}
@@ -270,9 +280,6 @@ export default function GraphicsView(props: { view: ViewId }) {
         </Show>
         <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       </div>
-      <Show when={columned() && allToolsOpen()}>
-        <AllTools />
-      </Show>
     </div>
   );
 }

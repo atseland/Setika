@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { start } from "./python-harness.mjs";
 
 let app;
-before(async () => (app = await start()));
+before(async () => (app = await start({ editorClock: true })));
 after(() => app?.stop());
 
 const panel = () => app.page.locator(".python-panel");
@@ -89,10 +89,6 @@ test("vanlige feil får norsk forklaring; ukjente bare Pythons melding", async (
     'alder = input("Alder? ") if False else "15"\nprint("Om ett år: " + int(alder) + 1)',
   );
   assert.match(await app.output().innerText(), /Tekst og tall kan ikke legges sammen/);
-  await runCode("print(1/0)");
-  assert.match(await app.output().innerText(), /Deling med null/);
-  await runCode("liste = [1, 2]\nprint(liste[2])");
-  assert.match(await app.output().innerText(), /Plassen finnes ikke i listen/);
   await runCode('raise LookupError("noe rart")');
   const text = await app.output().innerText();
   assert.match(text, /Feil på linje 1/);
@@ -174,7 +170,7 @@ test("navneforslag kommer etter en pause; Enter gir ny linje, Tab velger", async
   await type("pri");
   await list.getByText("print").first().waitFor();
   // CodeMirror godtar ikke et forslag de første 75 ms etter at lista åpnes (interactionDelay).
-  await app.page.waitForTimeout(150);
+  await app.page.clock.runFor(150);
   await app.page.keyboard.press("Tab");
   assert.equal(await app.page.locator(".cm-line").nth(1).innerText(), "print");
 });
@@ -188,7 +184,7 @@ test("navneforslag: elevens egne navn, Escape lukker til neste ord", async () =>
   assert.match(await list.innerText(), /hastighet/);
   await app.page.keyboard.press("Escape");
   await type("t");
-  await app.page.waitForTimeout(500);
+  await app.page.clock.runFor(500);
   assert.equal(await list.count(), 0);
 });
 

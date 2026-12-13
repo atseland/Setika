@@ -5,7 +5,7 @@
         "defines": "g",
         "error": null,
         "input": "g(x) := a x^2",
-        "inputLatex": "g(x):=ax^{2}",
+        "inputLatex": "g(x):=a\\,x^{2}",
         "inputViewLatex": "g(x) \\coloneqq a x^{2}",
         "mode": "exact",
         "object": 1,
@@ -161,7 +161,7 @@
           "defines": "g",
           "error": null,
           "input": "g(x) := a x^2",
-          "inputLatex": "g(x):=ax^{2}",
+          "inputLatex": "g(x):=a\\,x^{2}",
           "inputViewLatex": "g(x) \\coloneqq a x^{2}",
           "mode": "exact",
           "object": 1,
@@ -475,7 +475,7 @@
       },
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -1116,7 +1116,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-1",
           "decimalValue": {
             "latex": "(3, 2)",
             "text": "(3, 2)"
@@ -1769,7 +1769,7 @@
         "defines": "h",
         "error": null,
         "input": "h(x) := b x + 1",
-        "inputLatex": "h(x):=bx+1",
+        "inputLatex": "h(x):=b\\,x+1",
         "inputViewLatex": "h(x) \\coloneqq b x + 1",
         "mode": "exact",
         "object": 2,
@@ -1952,7 +1952,7 @@
           "defines": "h",
           "error": null,
           "input": "h(x) := b x",
-          "inputLatex": "h(x):=bx",
+          "inputLatex": "h(x):=b\\,x",
           "inputViewLatex": "h(x) \\coloneqq b x",
           "mode": "exact",
           "object": 2,
@@ -2149,7 +2149,7 @@
           "defines": "h",
           "error": null,
           "input": "h(x) := b x + 1",
-          "inputLatex": "h(x):=bx+1",
+          "inputLatex": "h(x):=b\\,x+1",
           "inputViewLatex": "h(x) \\coloneqq b x + 1",
           "mode": "exact",
           "object": 2,
@@ -2287,7 +2287,7 @@
             "defines": "h",
             "error": null,
             "input": "h(x) := b x + 1",
-            "inputLatex": "h(x):=bx+1",
+            "inputLatex": "h(x):=b\\,x+1",
             "inputViewLatex": "h(x) \\coloneqq b x + 1",
             "mode": "exact",
             "object": 2,
@@ -2468,7 +2468,7 @@
             "defines": "h",
             "error": null,
             "input": "h(x) := b x + 1",
-            "inputLatex": "h(x):=bx+1",
+            "inputLatex": "h(x):=b\\,x+1",
             "inputViewLatex": "h(x) \\coloneqq b x + 1",
             "mode": "exact",
             "object": 2,
@@ -2649,7 +2649,7 @@
             "defines": "h",
             "error": null,
             "input": "h(x) := b x + 1",
-            "inputLatex": "h(x):=bx+1",
+            "inputLatex": "h(x):=b\\,x+1",
             "inputViewLatex": "h(x) \\coloneqq b x + 1",
             "mode": "exact",
             "object": 2,
@@ -4072,7 +4072,7 @@
     "svar": [
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -4091,7 +4091,7 @@
       },
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-2",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -4110,7 +4110,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-3",
           "decimalValue": {
             "latex": "(2, 1.5)",
             "text": "(2, 1.5)"
@@ -6329,7 +6329,7 @@
           }
         },
         "input": "f(x) := a x^2",
-        "inputLatex": "f(x):=ax^{2}",
+        "inputLatex": "f(x):=a\\,x^{2}",
         "inputViewLatex": "f(x) \\coloneqq a x^{2}",
         "mode": "exact",
         "object": 7,
@@ -6472,7 +6472,7 @@
         "mode": "exact",
         "newPoints": {
           "code": "cas.newPoints",
-          "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+          "message": "Punkter: A = (2, 2), B = (3, 1)",
           "params": {
             "names": [
               {
@@ -6494,8 +6494,8 @@
         },
         "object": 10,
         "output": {
-          "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-          "text": "g(x) = 3*x^2 + sqrt(2)"
+          "latex": "g(x) = x^{2} a + \\sqrt{2}",
+          "text": "g(x) = x^2*a + sqrt(2)"
         },
         "owns": [
           10,
@@ -6506,8 +6506,8 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 3*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             }
           }
         ],
@@ -6736,7 +6736,7 @@
     "svar": [
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -6755,7 +6755,7 @@
       },
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-2",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -6804,7 +6804,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-3",
           "decimalValue": {
             "latex": "(2, 1.5)",
             "text": "(2, 1.5)"
@@ -6906,7 +6906,7 @@
             }
           },
           "input": "f(x) := a x^2",
-          "inputLatex": "f(x):=ax^{2}",
+          "inputLatex": "f(x):=a\\,x^{2}",
           "inputViewLatex": "f(x) \\coloneqq a x^{2}",
           "mode": "exact",
           "object": 7,
@@ -7058,7 +7058,7 @@
           "mode": "exact",
           "newPoints": {
             "code": "cas.newPoints",
-            "message": "Nye punkter: A = (1, 2), B = (3, 1)",
+            "message": "Punkter: A = (1, 2), B = (3, 1)",
             "params": {
               "names": [
                 {
@@ -7080,8 +7080,8 @@
           },
           "object": 10,
           "output": {
-            "latex": "g(x) = 2 x^{2} + \\sqrt{5}",
-            "text": "g(x) = 2*x^2 + sqrt(5)"
+            "latex": "g(x) = x^{2} a + \\sqrt{5}",
+            "text": "g(x) = x^2*a + sqrt(5)"
           },
           "owns": [
             10,
@@ -7092,8 +7092,8 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "g(x) = 2 x^{2} + \\sqrt{5}",
-                "text": "g(x) = 2*x^2 + sqrt(5)"
+                "latex": "g(x) = x^{2} a + \\sqrt{5}",
+                "text": "g(x) = x^2*a + sqrt(5)"
               }
             }
           ],
@@ -7355,7 +7355,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -7498,7 +7498,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+              "message": "Punkter: A = (2, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -7520,8 +7520,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 2*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
               10,
@@ -7532,8 +7532,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
-                  "text": "g(x) = 2*x^2 + sqrt(2)"
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
                 }
               }
             ],
@@ -7780,7 +7780,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -7923,7 +7923,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+              "message": "Punkter: A = (2, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -7945,8 +7945,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 3*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
               10,
@@ -7957,8 +7957,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-                  "text": "g(x) = 3*x^2 + sqrt(2)"
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
                 }
               }
             ],
@@ -8206,7 +8206,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -8349,7 +8349,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (-1, 0.5)",
+              "message": "Punkter: A = (2, 2), B = (-1, 0.5)",
               "params": {
                 "names": [
                   {
@@ -8371,8 +8371,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + 3.354101966",
-              "text": "g(x) = 3*x^2 + 3.354101966"
+              "latex": "g(x) = x^{2} a + 3.354101966",
+              "text": "g(x) = x^2*a + 3.354101966"
             },
             "owns": [
               10,
@@ -8383,8 +8383,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + 3.354101966",
-                  "text": "g(x) = 3*x^2 + 3.354101966"
+                  "latex": "g(x) = x^{2} a + 3.354101966",
+                  "text": "g(x) = x^2*a + 3.354101966"
                 }
               }
             ],
@@ -8631,7 +8631,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -8774,7 +8774,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (-1, 0.5)",
+              "message": "Punkter: A = (2, 2), B = (-1, 0.5)",
               "params": {
                 "names": [
                   {
@@ -8796,8 +8796,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + 3.354101966",
-              "text": "g(x) = 3*x^2 + 3.354101966"
+              "latex": "g(x) = x^{2} a + 3.354101966",
+              "text": "g(x) = x^2*a + 3.354101966"
             },
             "owns": [
               10,
@@ -8808,8 +8808,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + 3.354101966",
-                  "text": "g(x) = 3*x^2 + 3.354101966"
+                  "latex": "g(x) = x^{2} a + 3.354101966",
+                  "text": "g(x) = x^2*a + 3.354101966"
                 }
               }
             ],
@@ -9056,7 +9056,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -9199,7 +9199,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+              "message": "Punkter: A = (2, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -9221,8 +9221,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 3*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
               10,
@@ -9233,8 +9233,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-                  "text": "g(x) = 3*x^2 + sqrt(2)"
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
                 }
               }
             ],
@@ -9482,7 +9482,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -9625,7 +9625,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (-1, 0.5)",
+              "message": "Punkter: A = (2, 2), B = (-1, 0.5)",
               "params": {
                 "names": [
                   {
@@ -9647,8 +9647,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + 3.354101966",
-              "text": "g(x) = 3*x^2 + 3.354101966"
+              "latex": "g(x) = x^{2} a + 3.354101966",
+              "text": "g(x) = x^2*a + 3.354101966"
             },
             "owns": [
               10,
@@ -9659,8 +9659,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + 3.354101966",
-                  "text": "g(x) = 3*x^2 + 3.354101966"
+                  "latex": "g(x) = x^{2} a + 3.354101966",
+                  "text": "g(x) = x^2*a + 3.354101966"
                 }
               }
             ],
@@ -9907,7 +9907,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -10050,7 +10050,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+              "message": "Punkter: A = (2, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -10072,8 +10072,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 3*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
               10,
@@ -10084,8 +10084,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-                  "text": "g(x) = 3*x^2 + sqrt(2)"
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
                 }
               }
             ],
@@ -10333,7 +10333,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -10476,7 +10476,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+              "message": "Punkter: A = (2, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -10498,8 +10498,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 2*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
               10,
@@ -10510,8 +10510,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
-                  "text": "g(x) = 2*x^2 + sqrt(2)"
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
                 }
               }
             ],
@@ -10758,7 +10758,7 @@
               }
             },
             "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=ax^{2}",
+            "inputLatex": "f(x):=a\\,x^{2}",
             "inputViewLatex": "f(x) \\coloneqq a x^{2}",
             "mode": "exact",
             "object": 7,
@@ -10901,7 +10901,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (2, 2), B = (3, 1)",
+              "message": "Punkter: A = (2, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -10923,8 +10923,8 @@
             },
             "object": 10,
             "output": {
-              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-              "text": "g(x) = 3*x^2 + sqrt(2)"
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
               10,
@@ -10935,8 +10935,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
-                  "text": "g(x) = 3*x^2 + sqrt(2)"
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
                 }
               }
             ],
@@ -12017,7 +12017,7 @@
     "svar": [
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -12036,7 +12036,7 @@
       },
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-2",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -12085,7 +12085,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-3",
           "decimalValue": {
             "latex": "(2, 1.5)",
             "text": "(2, 1.5)"
@@ -12199,7 +12199,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-4",
           "decimalValue": {
             "latex": "({-1, 3})",
             "text": "(-1, 3)"
@@ -12942,7 +12942,7 @@
     "svar": [
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -12961,7 +12961,7 @@
       },
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-2",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -13010,7 +13010,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-3",
           "decimalValue": {
             "latex": "(2, 1.5)",
             "text": "(2, 1.5)"
@@ -13154,7 +13154,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-6",
           "decimalValue": {
             "latex": "({-1, 3})",
             "text": "(-1, 3)"
@@ -13203,7 +13203,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-2",
           "decimalValue": {
             "latex": "({-1, 0})",
             "text": "(-1, 0)"
@@ -13233,7 +13233,7 @@
       },
       {
         "object": {
-          "color": "--geo-dependent",
+          "color": "--obj-4",
           "decimalValue": {
             "latex": "(0, -1)",
             "text": "(0, -1)"
@@ -14051,7 +14051,7 @@
         "defines": "f",
         "error": null,
         "input": "f(x) := c x",
-        "inputLatex": "f(x):=cx",
+        "inputLatex": "f(x):=c\\,x",
         "inputViewLatex": "f(x) \\coloneqq c x",
         "mode": "exact",
         "output": {
@@ -14301,7 +14301,7 @@
           "defines": "f",
           "error": null,
           "input": "f(x) := c x",
-          "inputLatex": "f(x):=cx",
+          "inputLatex": "f(x):=c\\,x",
           "inputViewLatex": "f(x) \\coloneqq c x",
           "mode": "exact",
           "output": {
@@ -14487,7 +14487,7 @@
             "defines": "f",
             "error": null,
             "input": "f(x) := c x",
-            "inputLatex": "f(x):=cx",
+            "inputLatex": "f(x):=c\\,x",
             "inputViewLatex": "f(x) \\coloneqq c x",
             "mode": "exact",
             "output": {
@@ -14667,7 +14667,7 @@
             "defines": "f",
             "error": null,
             "input": "f(x) := c x",
-            "inputLatex": "f(x):=cx",
+            "inputLatex": "f(x):=c\\,x",
             "inputViewLatex": "f(x) \\coloneqq c x",
             "mode": "exact",
             "output": {
@@ -14924,7 +14924,7 @@
           "defines": "f",
           "error": null,
           "input": "f(x) := c x",
-          "inputLatex": "f(x):=cx",
+          "inputLatex": "f(x):=c\\,x",
           "inputViewLatex": "f(x) \\coloneqq c x",
           "mode": "exact",
           "output": {
@@ -15141,7 +15141,7 @@
             "defines": "f",
             "error": null,
             "input": "f(x) := c x",
-            "inputLatex": "f(x):=cx",
+            "inputLatex": "f(x):=c\\,x",
             "inputViewLatex": "f(x) \\coloneqq c x",
             "mode": "exact",
             "output": {
@@ -15365,7 +15365,7 @@
         "defines": "h",
         "error": null,
         "input": "h(x) := a x + b",
-        "inputLatex": "h(x):=ax+b",
+        "inputLatex": "h(x):=a\\,x+b",
         "inputViewLatex": "h(x) \\coloneqq a x + b",
         "mode": "exact",
         "object": 4,
@@ -15699,7 +15699,7 @@
           "defines": "h",
           "error": null,
           "input": "h(x) := a x + b",
-          "inputLatex": "h(x):=ax+b",
+          "inputLatex": "h(x):=a\\,x+b",
           "inputViewLatex": "h(x) \\coloneqq a x + b",
           "mode": "exact",
           "object": 4,
@@ -16403,7 +16403,7 @@
         "mode": "exact",
         "newPoints": {
           "code": "cas.newPoints",
-          "message": "Nye punkter: A = (0, 0), B = (2, 3)",
+          "message": "Punkter: A = (0, 0), B = (2, 3)",
           "params": {
             "names": [
               {
@@ -16531,7 +16531,7 @@
     "svar": [
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -16550,7 +16550,7 @@
       },
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-2",
           "decimalValue": null,
           "error": null,
           "exact": true,
@@ -16628,7 +16628,7 @@
           "mode": "exact",
           "newPoints": {
             "code": "cas.newPoints",
-            "message": "Nye punkter: A = (1, 2), B = (3, 1)",
+            "message": "Punkter: A = (1, 2), B = (3, 1)",
             "params": {
               "names": [
                 {
@@ -16821,7 +16821,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (1, 2), B = (3, 1)",
+              "message": "Punkter: A = (1, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -16947,7 +16947,7 @@
         ],
         "svar": {
           "object": {
-            "color": "--geo-ink",
+            "color": "--obj-1",
             "decimalValue": null,
             "error": null,
             "exact": true,
@@ -17024,7 +17024,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (1, 2), B = (3, 1)",
+              "message": "Punkter: A = (1, 2), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -17150,7 +17150,7 @@
         ],
         "svar": {
           "object": {
-            "color": "--geo-ink",
+            "color": "--obj-1",
             "decimalValue": null,
             "error": null,
             "exact": true,
@@ -17228,7 +17228,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (0, 0), B = (3, 1)",
+              "message": "Punkter: A = (0, 0), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -17412,7 +17412,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (0, 0), Q = (3, 1)",
+              "message": "Punkter: A = (0, 0), Q = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -17538,7 +17538,7 @@
         ],
         "svar": {
           "object": {
-            "color": "--geo-ink",
+            "color": "--obj-2",
             "decimalValue": null,
             "error": null,
             "exact": true,
@@ -17616,7 +17616,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (0, 0), Q = (1, 1)",
+              "message": "Punkter: A = (0, 0), Q = (1, 1)",
               "params": {
                 "names": [
                   {
@@ -17801,7 +17801,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (0, 0), Q = (3, 1)",
+              "message": "Punkter: A = (0, 0), Q = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -17986,7 +17986,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (0, 0), B = (3, 1)",
+              "message": "Punkter: A = (0, 0), B = (3, 1)",
               "params": {
                 "names": [
                   {
@@ -18171,7 +18171,7 @@
             "mode": "exact",
             "newPoints": {
               "code": "cas.newPoints",
-              "message": "Nye punkter: A = (0, 0), B = (2, 3)",
+              "message": "Punkter: A = (0, 0), B = (2, 3)",
               "params": {
                 "names": [
                   {
@@ -20547,7 +20547,7 @@
     "svar": [
       {
         "object": {
-          "color": "--geo-ink",
+          "color": "--obj-1",
           "decimalValue": null,
           "error": null,
           "exact": true,

@@ -240,6 +240,18 @@ fn to_expr(m: &Matrix) -> Result<Expr> {
 
 /// Regn ut uttrykket og bruk `f` på hvert element (eller på svaret, når det blir et tall).
 pub(crate) fn apply(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
+    if let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = e
+        && let Expr::Tuple(v) = &**rhs
+    {
+        let m = matrix_of(lhs)?;
+        if rows(&m) != v.len() || columns(&m) != v.len() || !matches!(v.len(), 2 | 3) {
+            return invalid(msg!("cas.matrixTransform", size = size(&m), count = v.len()));
+        }
+        let column = literal(&v.iter().cloned().map(|x| vec![x]).collect::<Vec<_>>())?;
+        return Ok(Expr::Tuple(
+            product(&m, &column)?.into_iter().flatten().map(f).collect::<Result<_>>()?,
+        ));
+    }
     Ok(match value(e)? {
         Value::Scalar(n) => f(n)?,
         Value::Matrix(m) => Expr::Matrix(

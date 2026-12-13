@@ -1,3 +1,4 @@
+import { refreshSettings } from "./prefs";
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
 import { createEffect, createRoot, createSignal, untrack } from "solid-js";
 import { reducedMotion } from "./a11y";
@@ -17,6 +18,8 @@ import {
   logError,
   onEngineCrash,
   onHostFailure,
+  currentSurface,
+  onSurface,
   onSurfaceSource,
   onTaskSource,
   reasonText,
@@ -296,11 +299,12 @@ export function dragSender<A extends unknown[]>(send: (...args: A) => Promise<un
  * har utsatt underveis.
  */
 export async function release(sender: { idle: () => Promise<void> }, gesture: number) {
+  const surface = currentSurface();
   releases++;
   const before = moves;
   try {
     await sender.idle();
-    if (await api.endGesture(gesture)) await refresh();
+    if (await onSurface(surface, () => api.endGesture(gesture))) await refresh();
   } catch (reason) {
     fail(reason);
   } finally {
@@ -419,12 +423,12 @@ export function play(id: number) {
 
 export function undo() {
   pauseAll();
-  void change(api.undo());
+  void change(api.undo(), refreshSettings);
 }
 
 export function redo() {
   pauseAll();
-  void change(api.redo());
+  void change(api.redo(), refreshSettings);
 }
 
 onHostFailure(fail);

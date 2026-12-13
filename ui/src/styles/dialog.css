@@ -1,5 +1,5 @@
 /* Dialoger og menyer i det nye designet (designsystemets Dialog, Felt, Avkrysning og Meny).
-   Gamle klassenavn (.actions, .field-row, .hint, button.primary) beholdes, og får det nye utseendet her. */
+   Gamle klassenavn (.actions, .field-row, .hint) beholdes, og får det nye utseendet her. */
 dialog.dialog {
   width: min(520px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -139,9 +139,8 @@ dialog.dialog h2 {
   margin-right: auto;
 }
 
-.dialog .actions button,
-.dialog .dialogfot button:not(.tekstknapp):not(.ikonknapp):not(.primary),
-.dialog .dialogfot button.primary {
+.dialog .actions button:not(.tekstknapp):not(.ikonknapp),
+.dialog .dialogfot button:not(.tekstknapp):not(.ikonknapp) {
   min-height: 48px;
   padding: 0 20px;
   border: 1.5px solid var(--kontur);
@@ -151,15 +150,8 @@ dialog.dialog h2 {
   font: 500 16px/1.2 var(--font-tekst);
 }
 
-.dialog .actions button.primary,
-.dialog .dialogfot button.primary {
-  border-color: var(--primar);
-  background: var(--primar);
-  color: var(--pa-primar);
-  font-weight: 700;
-}
-
 /* Hovedknappen (`tekstknapp primar`, farger fra designsystemet) i samme størrelse som de andre. */
+.dialog .actions .tekstknapp.primar,
 .dialog .dialogfot .tekstknapp.primar {
   justify-content: center;
   min-height: 48px;
@@ -700,7 +692,7 @@ dialog.dialog.lag-verktoy {
   max-height: 200px;
 }
 
-.dialog .actions button.tekstknapp {
+.dialog .actions button.tekstknapp:not(.primar) {
   min-height: 44px;
   padding: 0 12px;
   border-color: transparent;

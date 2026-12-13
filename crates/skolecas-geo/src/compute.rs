@@ -175,6 +175,41 @@ pub(crate) fn evaluate(state: &State, object: &GeoObject) -> GeoValue {
     try_evaluate(state, object).unwrap_or(GeoValue::Undefined).finite()
 }
 
+fn matrix_figure(state: &State, expr: &skolecas_expr::Expr) -> Option<GeoValue> {
+    use crate::geom::Vec2;
+    use GeoValue as V;
+    use skolecas_expr::Expr;
+    let Expr::Binary { lhs, rhs, .. } = expr else { return None };
+    let Expr::Symbol(name) = &**rhs else { return None };
+    let m = crate::symbolic::matrix_value(state, lhs)?;
+    let V::Matrix(rows) = expression::value(ObjectKind::Matrix, &m, &GeoEnv::new(state))? else {
+        return None;
+    };
+    let [r, s] = rows.as_slice() else { return None };
+    let (&[a, b], &[c, d]) = (r.as_slice(), s.as_slice()) else { return None };
+    let det = a * d - b * c;
+    let map = |p: Point2| Point2::new(a * p.x + b * p.y, c * p.x + d * p.y);
+    Some(match &state.by_name(name).ok()?.value {
+        V::Polygon(points) => V::Polygon(points.iter().copied().map(map).collect()),
+        V::Line(l) => V::Line(crate::Line::through(map(l.origin), map(l.origin + l.dir))?),
+        V::Segment { start, end } => V::Segment { start: map(*start), end: map(*end) },
+        src if det != 0.0 => {
+            let q = match src {
+                V::Circle { center, radius } => crate::Conic::circle(*center, *radius)?.q,
+                V::Conic(k) => k.q,
+                _ => return None,
+            };
+            V::Conic(crate::Conic::from_coefficients(conic::in_frame(
+                &q,
+                Point2::new(0., 0.),
+                Vec2::new(d / det, -c / det),
+                Vec2::new(-b / det, a / det),
+            ))?)
+        }
+        _ => return None,
+    })
+}
+
 fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
     use Definition as D;
 
@@ -218,6 +253,7 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::GraphIntersection { a, b, index, from, to } => {
             graphs::intersection(state, [*a, *b], *index, *from, *to)
         }
+        D::Expression(expr) if crate::symbolic::figure(state, expr) => matrix_figure(state, expr),
         D::Expression(_) if object.kind.is_space() => {
             let expr = object.effective_expr()?;
             Some(GeoValue::Space(crate::space::evaluate(state, object.kind, expr)?))

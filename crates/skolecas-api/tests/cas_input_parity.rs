@@ -296,3 +296,42 @@ fn a_cas_row_draws_what_explore_drew() {
     }
     assert!(wrong.is_empty(), "{} ulike:\n{}", wrong.len(), wrong.join("\n"));
 }
+
+#[test]
+fn piecewise_graphs_separate_segments_and_mark_only_jumps() {
+    use skolecas_api::DrawItem;
+    let mut s = Session::new();
+    s.cas_eval(1, "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1", CasMode::Exact);
+    s.cas_eval(2, "g(x) := 0, x < 1; 3, x >= 1", CasMode::Exact);
+    let items = s.draw_list("graphics", &VP).items;
+    let lines = |name| {
+        let id = s.construction().find(name).unwrap().0;
+        items
+            .iter()
+            .filter_map(|item| match item {
+                DrawItem::Polyline { object: Some(n), points, .. } if *n == id => Some(points),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let f = lines("f");
+    assert_eq!(f.len(), 3);
+    for (line, (min, max)) in
+        f.iter().zip([(f64::NEG_INFINITY, -1.), (-1., 1.), (1., f64::INFINITY)])
+    {
+        assert!(line.len() >= 2 && line.iter().all(|[x, _]| *x >= min - 1e-9 && *x <= max + 1e-9));
+    }
+    let g = lines("g");
+    assert_eq!(g.len(), 2);
+    for line in g {
+        assert!(line.len() >= 2 && line.iter().all(|p| (p[1] - line[0][1]).abs() < 1e-12));
+    }
+    let at = |p: &[f64; 2], x: f64, y: f64| (p[0] - x).abs() < 1e-9 && (p[1] - y).abs() < 1e-9;
+    assert!(items.iter().any(|i| matches!(i,DrawItem::Point{pos,..} if at(pos,1.,3.))));
+    assert!(items.iter().any(|i|matches!(i,DrawItem::Marker{pos,shape:skolecas_geo::PointStyle::Ring,..} if at(pos,1.,0.))));
+    assert!(
+        !items.iter().any(
+            |i| matches!(i,DrawItem::Point{pos,..}|DrawItem::Marker{pos,..} if at(pos,-1.,0.))
+        )
+    );
+}

@@ -22,7 +22,7 @@ fn factors_follow_the_students_order() {
 #[test]
 fn constants_stay_first() {
     let out = run("Løs(A = π r^2; r)");
-    assert!(out.contains("π") && !out.contains("r*π"), "{out}");
+    assert_eq!(out, "{r = -sqrt(A/π) når A ≥ 0, r = sqrt(A/π) når A ≥ 0}");
 }
 
 #[test]

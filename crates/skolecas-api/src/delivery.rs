@@ -14,7 +14,7 @@ use skolecas_expr::{Message, msg};
 
 use crate::answers::OrphanAnswer;
 use crate::wire::{arguments, reply};
-use crate::{CasRowDto, Host, Session, SurfaceKind};
+use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
 
 /// Figuren per deloppgave i PDF-en, i CSS-piksler: dobbelt så stor som i panelet, med samme
 /// sideforhold, så et utsnitt eleven har justert viser det samme.
@@ -53,12 +53,25 @@ pub struct DeliverySection {
     pub missing: bool,
     /// Figuren som SVG, [`FIGURE_W`] × [`FIGURE_H`]; `None` når deloppgaven ikke har noe å tegne.
     pub figure: Option<String>,
+    pub space_figure: bool,
+}
+
+/// Bare brukte celler sendes, med opprinnelige koordinater.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DeliveryCell {
+    pub row: u16,
+    pub col: u16,
+    pub text: String,
 }
 
 /// En oppgave i PDF-en.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryTask {
+    pub source: u64,
+    pub camera: Option<OrbitState>,
+    pub sheet: Option<Vec<DeliveryCell>>,
+    pub python: Option<String>,
     pub name: String,
     pub sections: Vec<DeliverySection>,
     /// Svar uten merke (P4); de kommer med, merket.
@@ -79,9 +92,31 @@ pub struct DeliveryView {
     pub tasks: Vec<DeliveryTask>,
 }
 
+// Grensen gjelder den samlede SVG-teksten i én visning, på tvers av oppgaver.
+const FIGURE_BYTES: usize = 32 * 1024 * 1024;
+
+fn reserve_figure(left: &mut usize, svg: &str) -> Result<(), Message> {
+    *left = left.checked_sub(svg.len()).ok_or_else(|| msg!("delivery.figuresTooLarge"))?;
+    Ok(())
+}
+
+#[test]
+fn figures_share_one_budget() {
+    let mut left = 6;
+    reserve_figure(&mut left, "abcd").unwrap();
+    reserve_figure(&mut left, "ø").unwrap();
+    assert!(reserve_figure(&mut left, "a").is_err());
+}
+
 impl Session {
     /// Oppgaven slik den står i PDF-en. Loggen tas med når `log`.
-    fn delivered(&self, name: &str, log: bool) -> Result<DeliveryTask, Message> {
+    fn delivered(
+        &self,
+        source: u64,
+        name: &str,
+        log: bool,
+        left: &mut usize,
+    ) -> Result<DeliveryTask, Message> {
         let view = self.answer_view();
         let mut sections = Vec::with_capacity(view.sections.len());
         for section in view.sections {
@@ -101,12 +136,16 @@ impl Session {
             } else {
                 None
             };
+            if let Some(svg) = &figure {
+                reserve_figure(left, svg)?;
+            }
             sections.push(DeliverySection {
                 letter: section.letter,
                 rows,
                 answer: section.answer,
                 missing: section.missing,
                 figure,
+                space_figure: section.space_figure,
             });
         }
         let log = if log {
@@ -121,7 +160,28 @@ impl Session {
         } else {
             Vec::new()
         };
-        Ok(DeliveryTask { name: name.to_owned(), sections, orphans: view.orphans, log })
+        let sheet = view.attach_sheet.then(|| {
+            let data = self.construction_of(SurfaceKind::Plane).sheet();
+            data.cells()
+                .filter(|cell| !data.input(*cell).is_empty())
+                .map(|cell| DeliveryCell {
+                    row: cell.row(),
+                    col: cell.col(),
+                    text: data.display_with(cell, crate::format::precision()),
+                })
+                .collect()
+        });
+        let python = view.attach_python.then(|| self.python_code().text);
+        Ok(DeliveryTask {
+            source,
+            camera: crate::camera::saved(&self.frame),
+            sheet,
+            python,
+            name: name.to_owned(),
+            sections,
+            orphans: view.orphans,
+            log,
+        })
     }
 }
 
@@ -137,17 +197,30 @@ fn header_field(text: &str) -> Result<String, Message> {
 impl Host {
     /// Revisjonen [`DeliveryView::revision`] gir.
     pub(crate) fn delivery_revision(&self) -> String {
-        format!("{:016x}", self.document_revision())
+        // Kamerabevegelser gjør ikke dokumentet ulagret, men endrer 3D-bildet i PDF-en.
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hash = DefaultHasher::new();
+        self.document_revision().hash(&mut hash);
+        for (_, session) in self.sessions() {
+            crate::camera::saved(&session.frame)
+                .map(|c| {
+                    [c.azimuth, c.elevation, c.half, c.center[0], c.center[1], c.center[2]]
+                        .map(f64::to_bits)
+                })
+                .hash(&mut hash);
+        }
+        format!("{:016x}", hash.finish())
     }
 
     /// Hele besvarelsen, alle oppgavene i fanerekkefølge.
     pub fn delivery_view(&self) -> Result<DeliveryView, Message> {
+        let mut left = FIGURE_BYTES;
         let log = self.tasks.cas_log_attached;
         let tasks = self
-            .sessions()
-            .map(|(name, session)| {
+            .delivery_sessions()
+            .map(|(source, name, session)| {
                 let _format = session.format_scope();
-                session.delivered(name, log)
+                session.delivered(source, name, log, &mut left)
             })
             .collect::<Result<_, _>>()?;
         let header = &self.tasks.header;

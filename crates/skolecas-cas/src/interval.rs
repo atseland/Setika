@@ -449,7 +449,7 @@ fn inequality_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>>
             start_closed: start % 2 == 0,
             end_closed: end % 2 == 0,
         };
-        out.push(Solution::Interval { var: var.to_owned(), interval });
+        out.push(Solution::Interval { conditions: vec![], var: var.to_owned(), interval });
     }
     Ok(out)
 }

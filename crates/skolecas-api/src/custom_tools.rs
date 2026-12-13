@@ -267,6 +267,10 @@ fn failed(e: Message, text: &str) -> InputResult {
 impl Session {
     /// Inntasting som bruker et eget verktøy. `None` når teksten ikke gjør det.
     pub(crate) fn eval_custom(&mut self, text: &str) -> Option<InputResult> {
+        self.eval_custom_at(text, None)
+    }
+
+    pub(crate) fn eval_custom_at(&mut self, text: &str, row: Option<usize>) -> Option<InputResult> {
         // Et objekt med samme navn går foran: da er `Navn(…)` et vanlig uttrykk.
         let known = |name: &&CustomTool| self.surface.construction.find(&name.name).is_none();
         let used: Vec<&CustomTool> =
@@ -296,7 +300,27 @@ impl Session {
             }
         }
         self.surface.protocol_step = None;
-        let made = self.surface.construction.apply_tool(&tool, &args, call.given);
+        let c = &mut self.surface.construction;
+        let made = c.transaction(|c| {
+            let mut rows = crate::document::rows(c);
+            let Some(at) = row.filter(|n| (1..=rows.len()).contains(n)) else {
+                return c.apply_tool(&tool, &args, call.given);
+            };
+            // Behold radnummeret for første utdata. Resten forskyver bare radene under.
+            if let Some(id) = rows[at - 1].graphics {
+                crate::cas_rows::withdraw(c, &rows, id)?;
+            }
+            let old = rows.remove(at - 1);
+            let ids = c.apply_tool(&tool, &args, call.given)?;
+            let count = crate::cas_rows::give_rows_replacing(c, &mut rows, at, &ids);
+            if count == 0 {
+                return Err(skolecas_geo::GeoError::Symbolic(msg!("notFound")));
+            }
+            rows[at - 1].included = old.included;
+            crate::cas_rows::sync(c, &mut rows, at + count);
+            c.set_rows(rows.iter().map(crate::document::text_row).collect());
+            Ok(ids)
+        });
         Some(match made {
             Ok(ids) => match ids.first().and_then(|id| self.object(id.0)) {
                 Some(object) => InputResult::Ok { object: Box::new(object) },
@@ -306,7 +330,7 @@ impl Session {
         })
     }
 
-    /// En redigert rad kan ikke bli til et verktøykall.
+    /// Egenskapsfeltet for ett objekt kan ikke lage flere verktøyutdata.
     pub(crate) fn reject_custom(&self, text: &str) -> Option<InputResult> {
         let tool = self
             .tools

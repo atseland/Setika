@@ -104,6 +104,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("B3", true), "=A3*10");
     await shows("B3", "30");
 
+    await goTo("B1:D3");
+    await key("Control+r");
+    await expect("D1:D3", "1000\n2000\n3000");
+    assert.equal(await copy("D3", true), "=C3*10");
+
     // Formellinjen viser råteksten, F2 redigerer, og Escape forkaster.
     await cell("B2").click();
     await t.until(async () => (await formula().inputValue()) === "=A2*10", "formellinjen");
@@ -194,6 +199,47 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.until(
       async () => (await t.named("liste2"))?.decimalValue?.text === "{1, 2, 3}",
       "tallisten",
+    );
+  });
+
+  it("viser kontaktfeil i statistikkdialogen og kan hente tall igjen", async () => {
+    await open();
+    await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
+    await goTo("A1:B4");
+    const intercept = async (route) => {
+      const { command } = route.request().postDataJSON();
+      if (["stats_regression", "stats_one"].includes(command))
+        return route.fulfill({ json: { error: { code: "offline", message: "Frakoblet" } } });
+      return route.continue();
+    };
+    await t.page.route("**/rpc", intercept);
+    const dialog = t.page.getByRole("dialog");
+    try {
+      await menu("A1", "Statistikk og regresjon");
+      await dialog.getByRole("alert").filter({ hasText: "Frakoblet" }).waitFor();
+      await dialog.getByRole("button", { name: "Én variabel" }).click();
+      await t.idle();
+      assert.match(await dialog.getByRole("alert").innerText(), /Frakoblet/);
+    } finally {
+      await t.page.unroute("**/rpc", intercept);
+    }
+    await dialog.getByRole("button", { name: "Regresjon", exact: true }).click();
+    await dialog.getByText("R² = 1", { exact: true }).waitFor();
+    assert.equal(await dialog.getByRole("alert").count(), 0);
+  });
+
+  it("åpner utvalget i den felles regresjonstabellen", async () => {
+    await open();
+    await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
+    await goTo("A1:B4");
+    await menu("A1", "Statistikk og regresjon");
+    await t.page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Regresjon …", exact: true })
+      .click();
+    await t.page.locator(".regression-panel").waitFor();
+    assert.ok(
+      (await t.casRows()).some((r) => r.input === "data := {(0, 1), (1, 3), (2, 5), (3, 7)}"),
     );
   });
 

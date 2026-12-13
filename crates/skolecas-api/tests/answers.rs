@@ -446,3 +446,27 @@ fn r7_move_to_3d_keeps_the_include_choice() {
     rpc(&mut host, "undo", json!({ "surface": "space" }));
     assert!(host.session.cas_rows_of(SurfaceKind::Space).is_empty());
 }
+
+#[test]
+fn graph_only_figure_includes_vertex_and_roots() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x):=(x-50)^2-25"] {
+        put(&mut host.session, text);
+    }
+    let v = figure(&mut host, Some("a"));
+    for (x, y) in [(45., 0.), (55., 0.), (50., -25.)] {
+        assert!(inside(&v["bounds"], x, y), "{v}");
+    }
+}
+
+#[test]
+fn fitted_graph_keeps_the_constant_and_both_intersections() {
+    let mut h = Host::new(None);
+    for text in ["a)", "f(x):=x^2", "g(x):=5"] {
+        put(&mut h.session, text);
+    }
+    let v = figure(&mut h, Some("a"));
+    for (x, y) in [(0., 0.), (-5f64.sqrt(), 5.), (5f64.sqrt(), 5.)] {
+        assert!(inside(&v["bounds"], x, y), "{v}");
+    }
+}

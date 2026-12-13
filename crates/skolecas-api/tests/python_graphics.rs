@@ -95,7 +95,7 @@ fn names_come_from_labels_with_a_fallback() {
         &mut host,
         json!({ "series": [
             scatter("Måling 1", json!([[0, 1]])),
-            scatter("$y = x^2$", json!([[0, 1]])),
+            scatter("$y = x^2$", json!([[0, 0],[1, 2],[2, 1]])),
             scatter("sin", json!([[0, 1]])),
             scatter("1. forsøk", json!([[0, 1]])),
             scatter("Måling 1", json!([[5, 5]])),
@@ -105,13 +105,6 @@ fn names_come_from_labels_with_a_fallback() {
     assert_eq!(names(&sent["created"]), ["Måling1", "data1", "data2", "data3", "Måling12"]);
     // Det skrevne navnet er selve navnet, ikke et produkt av bokstaver.
     ok(&mut host, "Måling1Linje = Polylinje(Måling1)");
-}
-
-#[test]
-fn a_defined_name_reads_as_one_symbol_inside_polyline() {
-    // `data1` er definert, og `Polylinje(data1)` tolkes som navnet, ikke d·a·t·a1.
-    let mut host = Host::new(None);
-    send(&mut host, json!({ "series": [plot("", json!([[0, 0], [1, 2], [2, 1]]))] })).unwrap();
     ok(&mut host, "s = Polylinje(data1)");
     ok(&mut host, "P = PunktPå(s, 0.5)");
     ok(&mut host, "v = Verdi(s, 1)");

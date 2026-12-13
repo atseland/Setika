@@ -138,11 +138,11 @@ def _forget_modules(names):
 
 def run(code, modules=()):
     """Kjør elevens kode i et nytt navnerom. Gir JSON: {interrupted, stoppedAt, error}."""
-    _forget_modules(list(modules))
     try:
+        _forget_modules(list(modules))
         return _run(code)
     except KeyboardInterrupt:
-        # Et nytt avbrudd mens det forrige ble behandlet (Stopp skriver signalet på nytt).
+        # Stopp under modulklargjøring eller et nytt avbrudd mens det forrige ble behandlet.
         sys.stdout = _stdout
         sys.stderr = _stderr
         return json.dumps({"interrupted": True, "stoppedAt": None, "error": None})

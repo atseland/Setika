@@ -61,6 +61,12 @@ pub enum CasOp {
     Simplify,
     Expand,
     Factor,
+    PolynomialDivision,
+    RealPart,
+    ImaginaryPart,
+    Conjugate,
+    Argument,
+    ComplexFactor,
     Solve,
     ComplexSolve,
     NumericSolve,
@@ -150,6 +156,8 @@ pub enum OdeOp {
 /// Kommandoene som lager eller leser et sted (`GeoValue::Locus`) i et vanlig uttrykk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PathOp {
+    Histogram,
+    BoxPlot,
     /// `Polylinje(liste)`: et sted gjennom punktene i en liste.
     Polyline,
     /// `Verdi(sted, x)`: y-verdien til et sted som er en graf.
@@ -172,6 +180,7 @@ pub enum MeasureOp {
     Radius,
     Perimeter,
     Dot,
+    Cross,
     IsParallel,
     IsPerpendicular,
 }
@@ -191,6 +200,7 @@ pub enum ListOp {
     Make,
     /// `Matrise(1, 2; 3, 4)`: parseren gjør den om til en matrise.
     MatrixOf,
+    Zip,
     Element,
     Sort,
     Reverse,
@@ -223,6 +233,7 @@ impl ListOp {
             self,
             ListOp::Make
                 | ListOp::MatrixOf
+                | ListOp::Zip
                 | ListOp::Element
                 | ListOp::Sort
                 | ListOp::Reverse
@@ -523,7 +534,9 @@ impl Command {
                 _ => Layout::Flat,
             },
             // `NLøsODE(y' = x - y; 0, 1, 3)`: likningen er «hva», startverdiene og sluttverdien valg.
-            Op::NumericOde(OdeOp::Solve) => Layout::After(1),
+            Op::NumericOde(OdeOp::Solve) | Op::List(ListOp::Element | ListOp::Zip) => {
+                Layout::After(1)
+            }
             Op::Series(_) | Op::Regression(_) => Layout::Grouped,
             Op::List(ListOp::Sum | ListOp::Product) => Layout::Grouped,
             _ => Layout::Flat,
@@ -734,8 +747,19 @@ use SpaceOp as S;
 pub static COMMANDS: &[Command] = &[
     // Den symbolske motoren. Navnene godtas uansett store og små bokstaver.
     cas(C::Ode, (1, ANY), signature::ODE, &[nb("LøsODE"), alt("Losode"), en("SolveODE")]),
+    cas(
+        C::PolynomialDivision,
+        (2, 2),
+        &["Polynom", "Polynom"],
+        &[nb("Polynomdivisjon"), en("PolynomialDivision")],
+    ),
+    cas(C::RealPart, (1, 1), signature::EXPRESSION, &[both("Re")]),
+    cas(C::ImaginaryPart, (1, 1), signature::EXPRESSION, &[both("Im")]),
+    cas(C::Conjugate, (1, 1), signature::EXPRESSION, &[nb("Konjugert"), en("Conjugate")]),
+    cas(C::Argument, (1, 1), signature::EXPRESSION, &[both("Arg")]),
     cas(C::Simplify, (1, 1), signature::EXPRESSION, &[nb("Forenkle"), en("Simplify")]),
     cas(C::Expand, (1, 1), signature::EXPRESSION, &[nb("Utvid"), en("Expand")]),
+    cas(C::ComplexFactor, (1, 1), signature::EXPRESSION, &[nb("CFaktoriser"), en("CFactor")]),
     cas(C::Factor, (1, 1), signature::EXPRESSION, &[nb("Faktoriser"), en("Factor")]),
     cas(C::Solve, (1, ANY), signature::SOLVE, &[nb("Løs"), alt("Los"), en("Solve")]),
     cas(
@@ -762,7 +786,7 @@ pub static COMMANDS: &[Command] = &[
         signature::INTEGRAL,
         &[both("Integral"), nb("Integrer"), en("Integrate")],
     ),
-    cas(C::Substitute, (2, 3), signature::SUBSTITUTE, &[nb("Substituer"), en("Substitute")]),
+    cas(C::Substitute, (2, ANY), signature::SUBSTITUTE, &[nb("Bytt"), en("Substitute")]),
     cas(C::Roots, (1, 3), signature::FUNCTION, &[nb("Nullpunkt"), en("Root")]),
     cas(C::Extremum, (1, 3), signature::FUNCTION, &[nb("Ekstremalpunkt"), en("Extremum")]),
     cas(C::LocalMaximum, (1, 3), signature::FUNCTION, &[nb("Toppunkt"), en("LocalMaximum")]),
@@ -854,6 +878,7 @@ pub static COMMANDS: &[Command] = &[
     build("Center", &[O], 1, &[nb("Sentrum"), en("Center"), nb("Midtpunkt"), en("Midpoint")]),
     build("PointAtDistance", &[O, Expr, Number], 3, &[nb("PunktIAvstand"), en("PointAtDistance")]),
     build("LineThrough", &[O, O], 2, &[nb("Linje"), en("Line")]),
+    build("FixedSegment", &[O, Expr], 2, &[nb("LinjestykkeMedLengde"), en("SegmentWithLength")]),
     build("Segment", &[O, O], 2, &[nb("Linjestykke"), en("Segment")]),
     build("Ray", &[O, O], 2, &[nb("Stråle"), en("Ray")]),
     build("Vector", &[O, O], 2, &[nb("Vektor"), en("Vector")]),
@@ -945,6 +970,8 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")]),
     row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]),
     // Steder fra uttrykk.
+    row(Op::Path(PathOp::Histogram), (1, 2), &[both("Histogram")]),
+    row(Op::Path(PathOp::BoxPlot), (1, 1), &[nb("Boksplott"), en("BoxPlot")]),
     row(Op::Path(PathOp::Polyline), (1, 1), &[nb("Polylinje"), en("Polyline")]),
     row(Op::Path(PathOp::ValueAt), (2, 2), &[nb("Verdi"), en("ValueAt")]),
     // Målefunksjoner.
@@ -961,6 +988,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Measure(M::Volume), (1, 1), &[en("Volume"), nb("Volum")]),
     row(Op::Measure(M::SurfaceArea), (1, 1), &[en("SurfaceArea"), nb("Overflate")]),
     row(Op::Measure(M::Dot), (2, 2), &[nb("Skalarprodukt"), en("ScalarProduct")]),
+    row(Op::Measure(M::Cross), (2, 2), &[nb("Kryssprodukt"), en("CrossProduct")]),
     row(Op::Measure(M::IsParallel), (2, 2), &[nb("ErParallell"), en("IsParallel")]),
     row(Op::Measure(M::IsPerpendicular), (2, 2), &[nb("ErVinkelrett"), en("IsPerpendicular")]),
     // Summer, produkter og følger.
@@ -974,12 +1002,13 @@ pub static COMMANDS: &[Command] = &[
     // Lister.
     row(Op::List(L::Make), (0, ANY), &[nb("Liste"), en("List")]),
     row(Op::List(L::MatrixOf), (1, ANY), &[nb("Matrise"), en("Matrix")]),
-    row(Op::List(L::Element), (2, 2), &[both("Element")]),
+    row(Op::List(L::Element), (2, 3), &[both("Element")]),
     row(Op::List(L::Sort), (1, 1), &[nb("Sorter"), en("Sort")]),
     row(Op::List(L::Reverse), (1, 1), &[nb("Snu"), en("Reverse")]),
     row(Op::List(L::Unique), (1, 1), &[nb("Unik"), en("Unique")]),
     row(Op::List(L::Filter), (2, 3), &[nb("Filtrer"), en("Filter")]),
     row(Op::List(L::Take), (2, 3), &[nb("Del"), en("Take")]),
+    row(Op::List(L::Zip), (3, ANY), &[both("Zip")]),
     row(Op::List(L::Join), (2, ANY), &[nb("Kombiner"), en("Join")]),
     // `Punkter(sted)` gir punktene til et sted; `Punkter(xer, yer)` setter dem sammen av to lister.
     row(Op::List(L::Points), (1, 2), &[nb("Punkter"), en("Points")]),
@@ -1180,7 +1209,11 @@ pub fn layout_of(written: &str) -> Layout {
 /// Antall «hva»-argumenter når alle radene med navnet har valgene etter et fast antall.
 /// Bare da er et komma foran valgene en feil; delte navn (`Nullpunkt` hos geometrien) kan tolke
 /// kommaene annerledes.
-pub fn strict_main(written: &str) -> Option<usize> {
+pub fn strict_main(written: &str, arity: usize) -> Option<usize> {
+    // Element(liste, nummer) og Element(matrise; rad, kolonne).
+    if arity == 2 && rows_named(written).any(|r| r.op == Op::List(ListOp::Element)) {
+        return None;
+    }
     let mut rows = rows_named(written).peekable();
     rows.peek()?;
     let mut main = None;

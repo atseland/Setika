@@ -191,7 +191,7 @@ export default function AdjustFigure(props: {
         <button type="button" onClick={() => props.onClose()}>
           {t("common.cancel")}
         </button>
-        <button type="button" class="primary" onClick={() => void finish()}>
+        <button type="button" class="tekstknapp primar" onClick={() => void finish()}>
           {t("answers.done")}
         </button>
       </div>

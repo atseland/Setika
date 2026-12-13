@@ -309,7 +309,16 @@ pub(crate) fn single(
         .iter()
         .map(|r| {
             Ok(Solution::Values {
-                values: vec![(var.to_owned(), r.to_expr()?)],
+                values: vec![(
+                    var.to_owned(),
+                    if !r.exact
+                        && let Some(v) = numeric::value(&r.value)
+                    {
+                        numeric::decimal_expr(v, 17)?
+                    } else {
+                        r.to_expr()?
+                    },
+                )],
                 exact: r.exact,
                 conditions: r.conditions.iter().map(condition::relation).collect::<Result<_>>()?,
             })

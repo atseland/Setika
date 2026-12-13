@@ -22,7 +22,9 @@ import { t } from "../i18n";
 import { rowLines } from "../lists";
 import { svgUrl } from "../canvas";
 import { leavingDocument } from "../documentScope";
-import { calmRevision, fail, refresh } from "../state";
+import { answerPicture } from "../space/snapshot";
+import { orbit } from "../space/orbit";
+import { calmRevision, fail, refresh, taskList } from "../state";
 import { inform } from "../toast";
 import { reasonText } from "../transport";
 import AdjustFigure from "./AdjustFigure";
@@ -78,7 +80,26 @@ export default function AnswerPanel() {
         </Show>
       </header>
       <div class="answer-doc">
-        <Show when={empty()}>
+        <fieldset class="answer-attachments" disabled={!view() || leavingDocument()}>
+          <legend>{t("answers.attachments")}</legend>
+          <label>
+            <input
+              type="checkbox"
+              checked={view()?.attachSheet ?? false}
+              onChange={(e) => void answerApi.attach("sheet", e.currentTarget.checked)}
+            />
+            {t("answers.sheet")}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={view()?.attachPython ?? false}
+              onChange={(e) => void answerApi.attach("python", e.currentTarget.checked)}
+            />
+            {t("answers.python")}
+          </label>
+        </fieldset>
+        <Show when={empty() && !view()?.attachSheet && !view()?.attachPython}>
           <p class="hint">{t("answers.none")}</p>
         </Show>
         {/* Etter plass, ikke etter objekt: hver henting gir nye objekter, og svarfeltet eleven
@@ -150,11 +171,56 @@ function Section(props: { section: AnswerSection }) {
           <FigureBox letter={letter()} />
         </Show>
       </div>
+      <Show when={props.section.spaceFigure}>
+        <AnswerSpace letter={letter()} />
+      </Show>
       {/* Ett felt per bokstav: får seksjonen en annen bokstav, er det et annet felt. */}
       <Show when={letter()} keyed>
         {(l) => <AnswerField letter={l} saved={props.section.answer ?? ""} />}
       </Show>
     </div>
+  );
+}
+
+function AnswerSpace(props: { letter: string | null }) {
+  const [picture, setPicture] = createSignal<string>();
+  let version = 0;
+  onCleanup(() => version++);
+  createEffect(
+    () => ({
+      letter: props.letter,
+      source: taskList().active,
+      camera: orbit(),
+      revision: calmRevision(),
+    }),
+    ({ letter, source, camera }) => {
+      const mine = ++version;
+      const timer = setTimeout(() => {
+        void answerPicture(source, letter, camera).then(
+          (url) => {
+            if (mine === version) setPicture(url);
+          },
+          (reason) => {
+            if (mine === version && !outdated(reason)) {
+              setPicture(undefined);
+              fail(reason);
+            }
+          },
+        );
+      }, 120);
+      return () => clearTimeout(timer);
+    },
+  );
+  return (
+    <Show when={picture()}>
+      {(url) => (
+        <img
+          class="answer-space"
+          src={url()}
+          alt={t("answers.spaceImage", { letter: label(props.letter) })}
+        />
+      )}
+    </Show>
   );
 }
 

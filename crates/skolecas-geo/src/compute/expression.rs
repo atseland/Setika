@@ -37,6 +37,9 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
     let pair = |items: &[Expr]| Some(Point2::new(eval(items.first()?)?, eval(items.get(1)?)?));
     Some(match (kind, expr) {
         (ObjectKind::Function, _) => GeoValue::Function,
+        (ObjectKind::Vector, Expr::Tuple(items)) if items.len() == 2 => {
+            GeoValue::Vector { start: Point2::new(0., 0.), end: pair(items)? }
+        }
         (ObjectKind::Point, Expr::Tuple(items)) => GeoValue::Point(pair(items)?),
         (ObjectKind::Text, Expr::Text(text)) => GeoValue::Text(text.clone()),
         (ObjectKind::Text, _) => GeoValue::Text(expression::text_parts(expr)?.text.to_owned()),

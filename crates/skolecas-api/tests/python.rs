@@ -108,11 +108,7 @@ fn the_program_survives_save_open_backup_and_new_document() {
     other.new_document().unwrap();
     assert_eq!(code(&mut other), "");
     assert_eq!(other.to_document().unwrap().tasks[0].python, None);
-}
 
-#[test]
-fn a_document_saved_without_python_opens_as_before() {
-    let dir = TempDir::new();
     let mut host = Host::new(None);
     let path = dir.join("uten.skcas");
     host.save_to(path.clone()).unwrap();

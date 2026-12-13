@@ -3,7 +3,24 @@
 use super::*;
 
 /// Ligger det en ikke-integrerbar singularitet inne i `(a, b)`?
-fn singular_inside(f: &Node, expr_conditions: &[Constraint], x: &str, a: f64, b: f64) -> bool {
+pub(crate) fn singular_inside(
+    f: &Node,
+    expr_conditions: &[Constraint],
+    x: &str,
+    a: f64,
+    b: f64,
+) -> bool {
+    singularity(f, expr_conditions, x, a, b, false)
+}
+
+pub(crate) fn singularity(
+    f: &Node,
+    expr_conditions: &[Constraint],
+    x: &str,
+    a: f64,
+    b: f64,
+    extrema: bool,
+) -> bool {
     let mut suspects: Vec<f64> = Vec::new();
     let mut targets: Vec<Node> = expr_conditions.iter().map(|c| c.argument().clone()).collect();
     if let Ok(d) = crate::factor::denominator(f) {
@@ -27,6 +44,10 @@ fn singular_inside(f: &Node, expr_conditions: &[Constraint], x: &str, a: f64, b:
     }
     let Ok(fun) = Fun::new(f, x) else { return false };
     suspects.into_iter().filter(|s| *s >= a - 1e-12 && *s <= b + 1e-12).any(|s| {
+        // Også en integrerbar indre singularitet kan gjøre funksjonen ubegrenset.
+        if extrema && s > a && s < b && !fun.at(s).is_finite() {
+            return true;
+        }
         // |f| vokser minst som 1/|x − s| når singulariteten ikke er integrerbar.
         let side = |direction: f64| {
             let near = (fun.at(s + direction * 1e-6) * 1e-6).abs();
@@ -141,8 +162,6 @@ pub(crate) fn definite(
     if let Some(value) = abs::split(&f, conditions, x, a, b) {
         return Ok((value, true));
     }
-    let found = OnceCell::new();
-    let hinted = OnceCell::new();
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
         if !low.is_finite() || !high.is_finite() {
             return unsupported(msg!("cas.improperUnknown"));
@@ -151,15 +170,7 @@ pub(crate) fn definite(
         if numeric::lost_period(&f) {
             return unsupported(msg!("cas.trigTooLarge"));
         }
-        let fun = Fun::new(&f, x)?;
-        let features = found.get_or_init(|| features(&f, x));
-        let range = (low.min(high), low.max(high));
-        let hints: &[f64] = match features {
-            Some(_) => &[],
-            None => hinted.get_or_init(|| peak_hints(&f, x, range)),
-        };
-        let known = quadrature::Known { features: features.as_deref(), hints };
-        numeric::quadrature(&|t| fun.at(t), low, high, known, piecewise(&f))
+        peaks::integrate_numeric(&f, x, low, high)
     };
     // En antiderivert uten endelig grense viser at integralet divergerer.
     let diverges = Cell::new(false);

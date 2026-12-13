@@ -110,6 +110,18 @@ export default function MathField(props: {
       if (event.key === "'") element.insert("'", { format: "latex" });
       return;
     }
+    // MathLive bruker ellers mellomrom til navigering. Etter komma er det et bevisst skille.
+    if (
+      event.key === " " &&
+      element.selectionIsCollapsed &&
+      element.position > 0 &&
+      element.getValue(element.position - 1, element.position) === ","
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      element.insert("\\,", { format: "latex", selectionMode: "after" });
+      return;
+    }
     // MathLive sender `input` en stund etter tasten. Kommer Enter før den, har ikke feltets siste
     // tegn blitt til tekst ennå, og Enter ville regnet ut den gamle teksten (og så satt den tilbake).
     if (event.key === "Enter" && element.value !== converted) changed(element);

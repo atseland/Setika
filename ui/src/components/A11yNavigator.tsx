@@ -7,7 +7,7 @@ import { api, type Viewport } from "../api";
 import { errorText, language, t } from "../i18n";
 import { tool } from "../layout";
 import { openProperties } from "../selection";
-import { calmRevision, change, fail, newGesture, pause } from "../state";
+import { calmRevision, change, drawingHeld, fail, newGesture, pause } from "../state";
 import { picked } from "../tools";
 import { track } from "../transport";
 import { newest, serial } from "../queue";
@@ -80,10 +80,11 @@ export default function A11yNavigator(props: NavigatorProps) {
     () => {
       calmRevision();
       language();
-      props.viewport();
+      if (drawingHeld() || !props.viewport()) return undefined;
       return open() ? 60 : SETTLE_MS;
     },
     (delay) => {
+      if (delay === undefined) return;
       // Den utsatte hentingen regnes som underveis.
       const done = track();
       const timer = setTimeout(() => {

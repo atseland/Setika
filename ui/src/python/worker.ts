@@ -101,7 +101,6 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
   pyodide.setStdout(writer("stdout"));
   pyodide.setStderr(writer("stderr"));
   pyodide.setStdin({ stdin: () => readLine() ?? null });
-  if (shared) pyodide.setInterruptBuffer(new Int32Array(shared.interrupt));
 
   const lock = (await (await fetch(`${baseUrl}pyodide-lock.json`)).json()) as {
     packages: Record<string, { imports: string[] }>;
@@ -288,19 +287,24 @@ function execute(id: number, code: string, files: UserFile[], modules: UserFile[
   // Eleven stoppet mens koden ventet på pakker; grensesnittet har allerede gått videre.
   if (cancelled.delete(id)) return;
   current = id;
-  if (shared) Atomics.store(new Int32Array(shared.interrupt), 0, 0);
-  const before = prepare(files);
-  const result = JSON.parse(
-    runPy(
-      code,
-      modules.map((m) => m.name.slice(0, -3)),
-    ),
-  ) as Omit<Extract<FromWorker, { type: "done" }>, "type" | "id" | "files">;
-  const written = collect(before);
-  post(
-    { type: "done", id, ...result, files: written },
-    written.flatMap((f) => (f.bytes ? [f.bytes.buffer] : [])),
-  );
+  // Bare synkron elevkode skal se SIGINT. Pakkeutpakking kan fortsette straks vi gir fra oss tråden.
+  if (shared) pyodide.setInterruptBuffer(new Int32Array(shared.interrupt));
+  try {
+    const before = prepare(files);
+    const result = JSON.parse(
+      runPy(
+        code,
+        modules.map((m) => m.name.slice(0, -3)),
+      ),
+    ) as Omit<Extract<FromWorker, { type: "done" }>, "type" | "id" | "files">;
+    const written = collect(before);
+    post(
+      { type: "done", id, ...result, files: written },
+      written.flatMap((f) => (f.bytes ? [f.bytes.buffer] : [])),
+    );
+  } finally {
+    if (shared) pyodide.setInterruptBuffer(new Int32Array(1));
+  }
 }
 
 function fail(message: ToWorker, error: unknown) {

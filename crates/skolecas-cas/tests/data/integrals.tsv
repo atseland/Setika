@@ -1,0 +1,9 @@
+Integral(x^2; x, 0, 2)	8/3
+Integral(x^3 - 2*x; x, -1, 2)	3/4
+Integral(x^4 + 2*x^2; x, -2, 2)	352/15
+Integral(sqrt(x); x, 0, 4)	16/3
+Integral(abs(x + 1); x, -3, 0)	5/2
+Integral(abs(x + 1); x, 0, 1)	3/2
+Integral(sin(x); x, 0, π)	2
+Integral(cos(x)^2; x, 0, π)	π/2
+Integral(exp(x); x, 0, 1)	-1 + e

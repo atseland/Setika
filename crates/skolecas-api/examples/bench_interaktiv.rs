@@ -195,6 +195,8 @@ fn scenario_f() {
     }
     input(&mut h, "P = (a, 1)");
     let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));
+    let (elapsed, bytes, _) = call(&mut h, draw.0, draw.1.clone());
+    println!("Første tegning: {elapsed:?}, {bytes} byte");
     slide(&mut h, a, draw, "(f) glider ved siden av 4 implisitte kurver og 12 grafer");
 }
 
@@ -264,8 +266,8 @@ fn scenario_g() {
     let a = slider(&mut h, "a");
     for text in [
         "b = 1",
-        "f(x) = x^3 - 3*b*x + a",
-        "E = Ekstremalpunkt(f, 1, -20, 20)",
+        "f(x) := x^3 - 3*b*x + a, -20 <= x <= 20",
+        "E = Ekstremalpunkt(f, 1)",
         "s = GeometriskSted(E, b)",
     ] {
         input(&mut h, text);

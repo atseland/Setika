@@ -369,6 +369,49 @@ impl Plan {
             .filter(|p| p.x.abs() < FAR && p.y.abs() < FAR)
     }
 
+    // Første runde deler alle intervallene. For en glider som styrer et
+    // grafsøk kan midtpunktene derfor regnes samtidig med endepunktene.
+    fn initial_midpoints(
+        &self,
+        state: &State,
+        quality: &Quality,
+        started: Instant,
+    ) -> Option<std::thread::JoinHandle<Vec<Option<Point2>>>> {
+        if quality.partial
+            || quality.max < 2 * quality.start + 1
+            || !matches!(self.key.drive, Drive::Number { .. })
+            || !matches!(
+                self.key.chain.as_slice(),
+                [
+                    (_, Definition::Expression(_)),
+                    (_, Definition::Extremum { .. } | Definition::Root { .. })
+                ]
+            )
+            || !skolecas_cas::independent_calculations_allowed()
+        {
+            return None;
+        }
+        let mut scratch = self.scratch(state);
+        let plan = Plan { key: self.key.clone(), driver: self.driver, needed: Vec::new() };
+        let n = quality.start;
+        let limit = time_limit(quality);
+        std::thread::Builder::new()
+            .stack_size(8 << 20)
+            .spawn(move || {
+                let _own = graph::Unshared::begin();
+                let mut points = Vec::with_capacity(n);
+                for i in 0..n {
+                    if started.elapsed() > limit {
+                        break;
+                    }
+                    let u = (i as f64 / n as f64).midpoint((i + 1) as f64 / n as f64);
+                    points.push(plan.point_at(&mut scratch, plan.key.domain.at(u)));
+                }
+                points
+            })
+            .ok()
+    }
+
     /// Kurven, eller `None` når den ikke ble ferdig innen tiden.
     fn sample(&self, state: &State, quality: &Quality) -> Option<Vec<Vec<Point2>>> {
         let started = Instant::now();
@@ -376,13 +419,18 @@ impl Plan {
         let _own = graph::Unshared::begin();
         let mut scratch = self.scratch(state);
         let mut at = |u: f64| self.point_at(&mut scratch, self.key.domain.at(u));
+        let worker = self.initial_midpoints(state, quality, started);
         let mut samples = Vec::with_capacity(quality.start + 1);
         for i in 0..=quality.start {
             if i % 8 == 0 && i > 0 && started.elapsed() > time_limit(quality) {
-                return None;
+                break;
             }
             let u = i as f64 / quality.start as f64;
             samples.push((u, at(u)));
+        }
+        let mut midpoints = worker.and_then(|h| h.join().ok()).unwrap_or_default().into_iter();
+        if samples.len() != quality.start + 1 {
+            return None;
         }
         let scale = Scale::of(&samples);
         let mut open = vec![true; quality.start];
@@ -398,7 +446,7 @@ impl Plan {
                 let ((u, a), (v, b)) = (pair[0], pair[1]);
                 if *wanted && count < quality.max && started.elapsed() <= time_limit(quality) {
                     let middle = f64::midpoint(u, v);
-                    let m = at(middle);
+                    let m = midpoints.next().unwrap_or_else(|| at(middle));
                     count += 1;
                     let split = match (a, m, b) {
                         (Some(a), Some(m), Some(b)) => {
@@ -589,6 +637,24 @@ mod tests {
     fn add(c: &mut Construction, text: &str) -> ObjectId {
         let expr = c.parse(text).expect("tolkes");
         c.input(expr).expect("legges inn")[0]
+    }
+
+    #[test]
+    fn parallel_midpoints_match_serial_search() {
+        let mut c = Construction::new();
+        let driver = add(&mut c, "b = 1");
+        add(&mut c, "f(x) := x^3 - 3*b*x + 1, -20 <= x <= 20");
+        let point = add(&mut c, "E = Ekstremalpunkt(f, 1)");
+        let plan = Plan::new(&c.state, point, driver).unwrap();
+        let quality = Quality { start: 8, max: 25, ..HEAVY };
+        let parallel = plan.sample(&c.state, &quality).unwrap();
+        let serial = skolecas_cas::cancellable(101, || {
+            assert!(!skolecas_cas::independent_calculations_allowed());
+            plan.sample(&c.state, &quality).unwrap()
+        })
+        .unwrap();
+        assert!(!parallel.is_empty());
+        assert_eq!(parallel, serial);
     }
 
     /// Et sted nødbremsen stanset da det ble laget, og driveren.

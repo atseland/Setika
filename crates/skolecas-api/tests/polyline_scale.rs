@@ -49,6 +49,13 @@ fn five_thousand_points_make_save_and_open() {
     let mut other = Host::new(None);
     other.open(path).unwrap();
     timed("åpne", t);
+    let c = other.session.construction();
+    let Some(GeoValue::Locus(lines)) = c.value(c.find("s").unwrap()) else {
+        panic!("mangler polylinje")
+    };
+    assert_eq!(lines[0].len(), POINTS);
+    let middle = lines[0][POINTS / 2];
+    assert!((middle.x - 25.).abs() < 1e-9 && (middle.y - (25_f64 * 0.7).sin() * 3.).abs() < 0.0001);
     let again = other.session.eval_input("Verdi(s, 25)");
     assert!(matches!(again, InputResult::Ok { .. }), "{again:?}");
     let _ = std::fs::remove_dir_all(&dir);

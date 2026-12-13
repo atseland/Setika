@@ -120,6 +120,7 @@ const TYPES: &[Entry] = &[
     input("skolecas-api/src/delivery.rs", "HeaderDto", "DeliveryHeader"),
     out("skolecas-api/src/delivery.rs", "DeliveryRow", "DeliveryRow"),
     out("skolecas-api/src/delivery.rs", "DeliverySection", "DeliverySection"),
+    out("skolecas-api/src/delivery.rs", "DeliveryCell", "DeliveryCell"),
     out("skolecas-api/src/delivery.rs", "DeliveryTask", "DeliveryTask"),
     out("skolecas-api/src/delivery.rs", "DeliveryView", "DeliveryView"),
     out(SNAPSHOT, "ObjectList", "ObjectList"),
@@ -373,4 +374,13 @@ fn generated_constants_are_up_to_date() {
         palette = quoted(&skolecas_geo::PALETTE),
     );
     check("contract.ts", &text);
+}
+
+#[test]
+fn app_versions_match_workspace() {
+    for path in ["src-tauri/tauri.conf.json", "ui/package.json"] {
+        let file = std::fs::read_to_string(root().join(path)).expect(path);
+        let config: serde_json::Value = serde_json::from_str(&file).expect(path);
+        assert_eq!(config["version"], env!("CARGO_PKG_VERSION"), "{path}");
+    }
 }

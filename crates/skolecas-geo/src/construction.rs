@@ -111,7 +111,8 @@ pub(crate) struct State {
     /// Navnene på de midlertidige objektene i en kladd (se [`crate::inline`]), holdt utenfor
     /// `names` så kladden deler navnetabellen. Tom ellers.
     pub(crate) temporary_names: BTreeMap<String, ObjectId>,
-    pub(crate) rows: Vec<TextRow>,
+    // Glider- og cellesteg beholder normalt samme CAS-logg.
+    pub(crate) rows: Arc<[TextRow]>,
     /// Vinkelenheten verdiene er regnet ut med.
     pub(crate) degrees: bool,
     /// Utsnittet av grafen (`x` fra og til) punkter på grafer uten definisjonsmengde er søkt i;
@@ -140,7 +141,7 @@ impl PartialEq for State {
                 .zip(other.objects.iter())
                 .all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || x == y))
             && (Arc::ptr_eq(&self.names, &other.names) || self.names == other.names)
-            && self.rows == other.rows
+            && (Arc::ptr_eq(&self.rows, &other.rows) || self.rows == other.rows)
             && self.sheet == other.sheet
             && self.panels == other.panels
     }
@@ -419,9 +420,12 @@ impl Construction {
     }
 
     pub fn set_rows(&mut self, rows: Vec<TextRow>) {
+        if self.rows() == rows.as_slice() {
+            return;
+        }
         // Radene har ingen krav som kan feile.
         let _ = self.edit(|state| {
-            state.rows = rows;
+            state.rows = rows.into();
             Ok(())
         });
     }
@@ -618,55 +622,70 @@ impl Construction {
         name: Option<String>,
         definition: Definition,
     ) -> Result<(), GeoError> {
-        let mut definition = normalize(definition);
         let labeling = self.labeling;
         let reserved = self.reserved.clone();
-        self.edit(|state| {
-            if state.objects.contains_key(&id) {
-                return Err(GeoError::InvalidDefinition(msg!("geo.idInUse")));
-            }
-            // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
-            if let Some(name) = &name {
-                if !is_valid_name(name) {
-                    return Err(name_error(name));
-                }
-                if state.names.contains_key(name) {
-                    return Err(GeoError::NameInUse(name.clone()));
-                }
-            }
-            let analysis = analyze(state, &definition)?;
-            let name = name.unwrap_or_else(|| {
-                // Bildet av `A` under en avbildning heter `A'` når det er ledig.
-                image_name(state, &definition).unwrap_or_else(|| {
-                    let taken = |n: &str| state.names.contains_key(n) || reserved.contains(n);
-                    match &definition {
-                        Definition::Polygon { points } => polygon_name(points.len(), taken),
-                        _ => auto_name(analysis.kind, taken),
-                    }
-                })
-            });
-            set_function_name(definition.expr_mut(), &name);
-            let object = GeoObject {
-                id,
-                name: name.clone(),
-                style: labeling.apply(analysis.kind, default_style(analysis.kind, &definition)),
-                definition,
-                kind: analysis.kind,
-                value: GeoValue::Undefined,
-                auxiliary: false,
-                slider: None,
-                parents: analysis.parents,
-                derived: None,
-                named: false,
-                incomplete: false,
-                approximate: false,
-            };
-            Arc::make_mut(&mut state.names).insert(name, id);
-            state.objects.insert(id, Arc::new(object));
-            state.refresh(id);
-            Ok(())
-        })?;
+        self.edit(|state| Self::insert_object(state, id, name, definition, labeling, &reserved))?;
         self.next_id = self.next_id.max(id.0);
+        Ok(())
+    }
+
+    fn insert_object(
+        state: &mut State,
+        id: ObjectId,
+        name: Option<String>,
+        definition: Definition,
+        labeling: Labeling,
+        reserved: &BTreeSet<String>,
+    ) -> Result<(), GeoError> {
+        let mut definition = normalize(definition);
+        if state.objects.contains_key(&id) {
+            return Err(GeoError::InvalidDefinition(msg!("geo.idInUse")));
+        }
+        // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
+        if let Some(name) = &name {
+            if !is_valid_name(name) {
+                return Err(name_error(name));
+            }
+            if state.names.contains_key(name) {
+                return Err(GeoError::NameInUse(name.clone()));
+            }
+        }
+        let analysis = analyze(state, &definition)?;
+        let name = name.unwrap_or_else(|| {
+            // Bildet av `A` under en avbildning heter `A'` når det er ledig.
+            image_name(state, &definition).unwrap_or_else(|| {
+                let taken = |n: &str| state.names.contains_key(n) || reserved.contains(n);
+                match &definition {
+                    Definition::Polygon { points } => polygon_name(points.len(), taken),
+                    _ => auto_name(analysis.kind, taken),
+                }
+            })
+        });
+        set_function_name(definition.expr_mut(), &name);
+        let mut style = labeling.apply(analysis.kind, default_style(analysis.kind, &definition));
+        if matches!(analysis.kind, ObjectKind::Point | ObjectKind::Point3) {
+            let index = state.objects.values().filter(|o| o.kind == analysis.kind).count();
+            let palette = crate::style::PALETTE;
+            style.color = palette[index % palette.len()].to_owned();
+        }
+        let object = GeoObject {
+            id,
+            name: name.clone(),
+            style,
+            definition,
+            kind: analysis.kind,
+            value: GeoValue::Undefined,
+            auxiliary: false,
+            slider: None,
+            parents: analysis.parents,
+            derived: None,
+            named: false,
+            incomplete: false,
+            approximate: false,
+        };
+        Arc::make_mut(&mut state.names).insert(name, id);
+        state.objects.insert(id, Arc::new(object));
+        state.refresh(id);
         Ok(())
     }
 

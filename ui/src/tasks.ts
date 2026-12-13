@@ -17,6 +17,7 @@ const taskApi = {
   select: (id: number) => call<TaskList>("task_select", { id }),
   add: () => call<TaskList>("task_add", {}),
   rename: (id: number, name: string) => call<TaskList>("task_rename", { id, name }),
+  move: (id: number, to: number) => call<TaskList>("task_move", { id, to }),
   remove: (id: number) => call<TaskList>("task_delete", { id }),
   restore: () => call<TaskList>("task_restore", {}),
 };
@@ -112,6 +113,16 @@ export function selectTask(id: number) {
 }
 
 export const addTask = () => void switching(taskApi.add);
+
+export async function moveTask(id: number, to: number) {
+  if (busy() || to < 0 || to >= taskList().tasks.length) return;
+  try {
+    setTaskList(await taskApi.move(id, to));
+    await refresh();
+  } catch (reason) {
+    refused(reason);
+  }
+}
 
 export async function renameTask(id: number, name: string) {
   try {

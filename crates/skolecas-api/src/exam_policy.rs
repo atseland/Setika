@@ -155,6 +155,7 @@ impl FileChooser for Watched<'_> {
 /// Dokumentvalgene uten teksten eleven kan ha skrevet inn i dem.
 pub(crate) fn without_free_text(defaults: &DocSettings) -> DocSettings {
     let mut out = defaults.clone();
+    out.space_axes = Default::default();
     for view in [&mut out.graphics, &mut out.graphics2] {
         view.x_label.clear();
         view.y_label.clear();
@@ -186,6 +187,7 @@ impl Host {
     pub(crate) fn keeping_hidden_text(&self, mut new: AppSettings) -> AppSettings {
         if self.exam_hides_stored_text() {
             let old = &self.app.defaults;
+            new.defaults.space_axes.clone_from(&old.space_axes);
             for (new, old) in [
                 (&mut new.defaults.graphics, &old.graphics),
                 (&mut new.defaults.graphics2, &old.graphics2),

@@ -279,3 +279,12 @@
   gap: 6px;
   margin-right: auto;
 }
+
+.answer-attachments {
+  display:flex;flex-wrap:wrap;gap:6px 16px;
+  border:0;border-bottom:1px solid var(--linje);
+  padding: 6px 0 12px;margin:0 0 12px;
+}
+.answer-attachments legend {font-weight:600;padding:0;}
+.answer-attachments label {display:flex;align-items:center;gap:6px;cursor:pointer;}
+.answer-space {width:100%; display:block; margin:8px 0;}

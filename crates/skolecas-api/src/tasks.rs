@@ -184,6 +184,7 @@ impl Session {
             && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
             // Elevens svar er innhold, også når merket det hørte til er borte (P4).
             && self.frame.answers.is_empty()
+            && !self.frame.attach_sheet && !self.frame.attach_python
             && self.frame.figures.is_empty()
     }
 }
@@ -211,6 +212,28 @@ impl Host {
         session.tools.library = self.session.tools.library.clone();
     }
 
+    // Bare oppgaven der valget ble gjort får et angretrinn.
+    pub(crate) fn sync_document_settings(&mut self) {
+        let settings = self.session.settings();
+        let chosen = self.session.frame.settings.chosen;
+        let id = self.session.settings_id;
+        self.each_session(|s| {
+            if s.settings() != settings || s.frame.settings.chosen != chosen {
+                s.restore_settings(settings.clone(), chosen);
+            }
+            s.settings_id = id;
+        });
+    }
+
+    pub(crate) fn history_step(&mut self, redo: bool) -> bool {
+        let moves = self.session.settings_moves;
+        let moved = if redo { self.session.redo() } else { self.session.undo() };
+        if moves != self.session.settings_moves {
+            self.sync_document_settings();
+        }
+        moved
+    }
+
     /// Alle øktene: den aktive, de parkerte og den slettede.
     pub(crate) fn each_session(&mut self, mut f: impl FnMut(&mut Session)) {
         f(&mut self.session);
@@ -219,12 +242,15 @@ impl Host {
         parked.chain(deleted).for_each(f);
     }
 
+    pub(crate) fn delivery_sessions(&self) -> impl Iterator<Item = (u64, &str, &Session)> {
+        self.tasks.list.iter().map(|slot| {
+            (slot.id, slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session))
+        })
+    }
+
     /// Øktene i fanerekkefølge, med navnene.
     pub(crate) fn sessions(&self) -> impl Iterator<Item = (&str, &Session)> {
-        self.tasks
-            .list
-            .iter()
-            .map(|slot| (slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session)))
+        self.delivery_sessions().map(|(_, name, s)| (name, s))
     }
 
     /// Er `id` en annen oppgave enn den valgte: en parkert, den slettede eller en fra et dokument
@@ -271,6 +297,9 @@ impl Host {
         }
         let incoming =
             self.tasks.list.get_mut(index).and_then(|slot| slot.session.take()).ok_or(NOT_FOUND)?;
+        // Stegvisningen tilhører panelet som forlates. Rydd før byttet,
+        // mens kommandoene fortsatt gjelder den gamle oppgaven.
+        self.session.set_protocol_step(None);
         let outgoing = self.swap_session(incoming);
         self.tasks.list[self.tasks.active].session = Some(outgoing);
         self.tasks.active = index;
@@ -309,7 +338,9 @@ impl Host {
         };
         let mut session = self.fresh_session();
         // Valgene gjelder hele dokumentet.
-        session.set_settings(self.session.settings());
+        session.restore_settings(self.session.settings(), self.session.frame.settings.chosen);
+        session.settings_id = self.session.settings_id;
+
         // Filen hører til dokumentet: «Lagre» skal ikke spørre etter en ny bare fordi den nye
         // oppgaven er valgt.
         match self.path() {

@@ -337,3 +337,72 @@ fn a_function_of_two_variables_is_shown_as_a_surface_on_enter() {
     };
     assert!(!row.shown, "ingen flate i 2D");
 }
+
+#[test]
+fn curve_plane_intersection_in_the_cas_log() {
+    let mut s = space_session();
+    for row in
+        ["h := Kurve(t,t,t^2-1,t,-2,2)", "p := Plan((0,0,0),(1,0,0),(0,1,0))", "Skjæring(p,h)"]
+    {
+        let result = eval(&mut s, row);
+        assert!(matches!(&result,CasResult::Ok{row} if row.error.is_none()), "{result:?}");
+    }
+    assert_eq!(
+        s.construction().objects().filter(|o| o.kind == skolecas_geo::ObjectKind::Point3).count(),
+        2
+    );
+}
+
+#[test]
+fn meshes_follow_the_written_equations_and_drag_quality() {
+    use skolecas_api::SceneQuality;
+    use skolecas_space::{Item3, ViewBox};
+    let mut s = space_session();
+    for input in [
+        "z = x^2 + y^2",
+        "M = (1,0,0)",
+        "k = Kule(M,2)",
+        "A = (1,0,0)",
+        "B = (0,2,0)",
+        "C = (0,0,3)",
+        "p = Plan(A,B,C)",
+    ] {
+        assert!(matches!(eval(&mut s, input), CasResult::Ok { .. }), "{input}");
+    }
+    let mesh = |id, quality| {
+        s.scene3(ViewBox::cube(5.), quality)
+            .items
+            .into_iter()
+            .find_map(|item| match item {
+                Item3::Mesh { object: Some(n), mesh, .. } if n == id => Some(mesh),
+                _ => None,
+            })
+            .expect("synlig trekantnett")
+    };
+    let surface = s
+        .construction()
+        .objects()
+        .find(|o| o.kind == skolecas_geo::ObjectKind::Surface)
+        .unwrap()
+        .id
+        .0;
+    let fine = mesh(surface, SceneQuality::Fine);
+    assert!(fine.positions.len() > 500);
+    assert_eq!(fine.normals.len(), fine.positions.len());
+    assert!(!fine.indices.is_empty() && !fine.edges.is_empty());
+    assert!(mesh(surface, SceneQuality::Coarse).positions.len() * 2 < fine.positions.len());
+    for [x, y, z] in fine.positions {
+        assert!(z <= 5.001 && (z - x * x - y * y).abs() < 0.05, "{x}, {y}, {z}");
+    }
+    for name in ["k", "p"] {
+        let m = mesh(id(&s, name), SceneQuality::Fine);
+        assert!(!m.positions.is_empty());
+        for [x, y, z] in m.positions {
+            if name == "k" {
+                assert!(((x - 1.).hypot(y).hypot(z) - 2.).abs() < 1e-5);
+            } else {
+                assert!((6. * x + 3. * y + 2. * z - 6.).abs() < 1e-4);
+            }
+        }
+    }
+}

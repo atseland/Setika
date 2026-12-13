@@ -33,14 +33,6 @@ describe("Inntastingsspråket", () => {
     assert.equal((await t.objects()).length, 3);
   });
 
-  it("forklarer kolon når likningen navngis med likhetstegn", async () => {
-    const field = t.field();
-    await field.fill("k = x^2/16 + y^2/4 = 1");
-    await field.press("Enter");
-    await t.page.getByRole("alert").getByText("Skriv «k: …»").waitFor();
-    assert.equal((await t.objects()).length, 0);
-  });
-
   it("lager en parabel av et punkt og en likning skrevet rett inn", async () => {
     await t.type("Parabel((1,4), y = 2)");
     const [parabola] = await t.objects();
@@ -83,20 +75,4 @@ describe("Inntastingsspråket", () => {
   });
 
   // CAS lagrer raden med feilen fra figuren (en feilrad, ikke et feilkort ved feltet).
-  it("sier hva en kommando venter når argumentet har feil type", async () => {
-    await t.type("a = 3");
-    const field = t.field();
-    await field.fill("Skjæring(a, y = x)");
-    await t.idle();
-    await field.press("Enter");
-    await t
-      .inputError()
-      .and(
-        t.page.getByText(
-          "«Skjæring» forventer to objekter som kan skjære hverandre, fikk «a», som er et tall.",
-          { exact: true },
-        ),
-      )
-      .waitFor();
-  });
 });

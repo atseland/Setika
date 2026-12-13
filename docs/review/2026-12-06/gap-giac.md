@@ -178,8 +178,7 @@ Brukerens beslutninger:
 - V3: `Toppunkt`, `Bunnpunkt` og `Terrassepunkt` klassifiserer med fortegnet til f'. Funksjonsdrøftingen får
   navnet `Toppunkt`, og kjeglesnittet heter `KjeglesnittToppunkt`.
 - V4: sammenligninger uten ukjente gir sann/usann.
-- V5: faktorisering over irrasjonale tall skal være en egen kommando. Vanlig `Faktoriser` er uendret.
-  Ikke bygget ennå.
+- V5, brukerens endring 2026-12-12. `Faktoriser` inkluderer reelle irrasjonale røtter. `CFaktoriser` inkluderer komplekse røtter.
 - V6: mellomrom er ikke skjult gange. Bare `5x`, `2pi` og lignende.
 - V7: `Grense(f, x, a, +/-)` gir ensidig grense. Uten fjerde argument er grensen tosidig.
 - O3: `Ekstremalpunkt` gir topp- og bunnpunkter, ikke terrassepunkter, fordi et terrassepunkt ikke er et
@@ -188,10 +187,9 @@ Brukerens beslutninger:
   uttrykk må forenkles før integrasjon, for eksempel `sqrt(1 + f'(x)^2)` når 1 + f'(x)^2 er et fullstendig
   kvadrat. Ikke bygget ennå.
 
+- Brukerens valg 2026-12-12. Lokale ekstremalpunkter utelater endene. Bruk `Maks(f)` og `Min(f)` for globale verdier på avgrensede intervaller.
+
 Åpne avklaringer:
-- Endepunkter i `Toppunkt`, `Bunnpunkt` og `Ekstremalpunkt`. Ta dem med alle, bare når de gir global
-  største/minste verdi, eller aldri? Hvordan skal åpen og lukket definisjonsmengde skrives? Det er omdiskutert
-  i norsk skole. I dag tas endepunktene i `(f, a, b)` med som om intervallet var lukket (forslag fra agenten).
 - Skal desimalregelen (V1) også gjelde i algebrafeltet og kalkulatoren?
 
 Gjenstår fra gap-analysen: G6 trigonometri på intervall, G7 kjente rekker, G9 sannsynlighet, V5 og noen

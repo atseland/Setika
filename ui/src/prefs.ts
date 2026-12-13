@@ -36,6 +36,7 @@ export const [docSettings, setDocSettings] = createSignal<DocSettings>({
   labeling: "automatic",
   graphics: GRAPHICS,
   graphics2: GRAPHICS,
+  spaceAxes: ["", "", ""],
 });
 export const [appSettings, setAppSettings] = createSignal<AppSettings>();
 export const [fontSize, setFontSizeSignal] = createSignal(BASE_FONT);
@@ -191,6 +192,10 @@ export async function saveAppSettings(change: Partial<AppSettings>, current = ap
   setAppSettings(next);
   setAppSettings(await prefsApi.setAppSettings(next));
   // Et urørt dokument får nye standardvalg straks.
+  await refreshSettings();
+}
+
+export async function refreshSettings() {
   setDocSettings((await prefsApi.viewState()).settings);
   await refresh();
 }

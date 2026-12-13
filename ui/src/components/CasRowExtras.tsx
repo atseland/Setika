@@ -159,7 +159,7 @@ export function useCasRowExtras(ctx: CasCtx) {
  * Derivert: en ny rad `f'(x) := Derivert(f)` som tegner den deriverte, som i Utforsk. `Derivert(f)`
  * alene svarer bare med uttrykket. Står den deriverte alt i en rad, går markøren dit.
  */
-function derive(ctx: CasCtx, fn: ObjectDto) {
+export function derive(ctx: CasCtx, fn: ObjectDto) {
   const name = `${fn.name}'`;
   const there = casRows().findIndex((r) => r.defines === name);
   if (there >= 0) return ctx.focusRow(there + 1);

@@ -4,6 +4,30 @@ En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windo
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Kontroll 2026-12-13
+
+[2ef62f35](https://github.com/atseland/SkoleCAS/actions/runs/49044873111) besto alle 25
+Python-sjekker i GitHub Actions. Byggeloggen viser 14 pakker og ingen advarsel om
+ukompilerte pakker. Windows-programmet inneholder alle 14 forventede hjulnavn,
+blant dem `cycler-0.12.1-cp314-none-any.whl` der forrige bygg hadde `py3-none-any`.
+Alle 37 app-tester i WebView2 på Windows 11-VM-en besto på 104 sekunder med samme
+commit for appen og testene. Fysisk skjermskalering gjenstår under B5.
+
+## Kontroll 2026-12-12
+
+- [4b2bc296](https://github.com/atseland/SkoleCAS/actions/runs/49014497891) besto alle 35 app-testene
+  i VM-en. Python-selvtesten feilet på Stopp i Actions og på tre av tre forsøk i VM-en.
+- [cd34116d](https://github.com/atseland/SkoleCAS/actions/runs/49015236022) håndterer avbrudd også
+  mens Python klargjør moduler. Alle 23 sjekker besto i Actions og på tre av tre forsøk i VM-en.
+  Lengste avbrudd i VM-en var 38 ms på 30 forsøk. Alle 35 app-testene besto også her.
+- B1, B5 og P8 ble også prøvd via Windows-tastatur og mus uten WebDriver-økt på 4b2bc296,
+  med midlertidig datamappe. Alt+Tab og retur beholdt 731 i CAS og i A1. Videre tastetrykk ga
+  7319 begge steder. Aksenavnet tid forble redigerbart. Sannsynlighetsfeltet viste 17 mens
+  grafen fremdeles brukte 10 til Enter ble trykket.
+- Escape lukket «Om SkoleCAS» både fra WebDriver og via Windows. Ctrl+O åpnet systemdialogen
+  og Escape ga fokus tilbake. Visning → Stor ble kontrollert i 2D og regnearket på 1280 × 800.
+  Dette dekker appens tekststørrelse. Fysisk PC med Windows-skjermskalering gjenstår.
+
 ## Hvor det bor
 - **VM-en:** containeren `windows-test` (dockur/windows, Windows 11 Enterprise Evaluation, 4 GB RAM,
   2 kjerner, norsk tastatur og tid). Oppsettet og driftskommandoene står i maskin-repoet:
@@ -36,12 +60,12 @@ Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` 
 
 ## Kjente begrensninger
 - WebDriver-pluginen slår på fokusemulering i WebView2, så et ekte vindusbytte gir ingen focus/blur
-  under en økt (B1 i gjenstar.md må prøves for hånd).
+  under en økt. Derfor er B1 også prøvd uten økt.
 - VM-en har ingen GPU; WebGL 2 går i programvare.
 - Norsk tastatur i VM-en: amerikanske taster fra noVNC blir feil («+» sendes som `-`, «=» som
   `Shift+0`).
 - Samba-leases slås av i containeren av `kjor.sh` ved første kjøring etter start; ellers ser
   Windows ikke nye jobber.
-- Ikke prøvd her: filvelgeren, skalering og en ekte PC (B5). PDF-eksporten
+- PDF-eksporten
   (`sh ui/e2e-app/windows/kjor.sh <run-id> e2e-app/pdf.test.mjs`, B9 fase 4) går forbi filvelgeren
   med testkroken `e2e_next_path`; grønn i VM-en 2026-12-10 (GitHub-kjøring 48627773929).

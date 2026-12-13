@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 import { fileURLToPath } from "node:url";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -18,7 +18,7 @@ const ts = createRequire(join(ui, "package.json"))("typescript-api");
 const SKIPPED = ["i18n", "generated", "styles", "selftest"];
 
 /** Det samme på alle språk: appens navn og ord i inntastingsspråket. */
-const NAMES = new Set(["SkoleCAS", "ans"]);
+const NAMES = new Set(["SkoleCAS", "ans", "Skjæring"]);
 
 /** Tastenavn (`KeyboardEvent.key`) og plattformen, som er ett ord med stor forbokstav. */
 const KEYS = new Set([

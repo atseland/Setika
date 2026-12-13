@@ -39,6 +39,23 @@ export default function Dialog(props: {
       ref={dialog}
       class={["dialog", props.size && `dialog-${props.size}`, props.class]}
       aria-labelledby={titleId}
+      // WebView2 kan sende Escape til knappen uten å sende cancel til dialogen.
+      // La redigeringsfelt og åpne menyer håndtere tasten selv.
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          event.isComposing ||
+          !(event.target instanceof HTMLButtonElement) ||
+          event.target.closest("dialog") !== dialog ||
+          event.target.closest('[role="menu"]') ||
+          event.target.getAttribute("aria-expanded") === "true"
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        props.onCancel?.();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         props.onCancel?.();

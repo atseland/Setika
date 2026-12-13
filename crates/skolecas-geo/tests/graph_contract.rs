@@ -22,8 +22,8 @@ fn the_extremum_of_a_function_with_a_domain_ends_where_the_domain_does() {
     add(&mut c, "f(x) := (5 - x)*(200 - 100*0.8^x), 0 <= x < 5");
     let made = add(&mut c, "Ekstremalpunkt(f)");
     let points: Vec<_> = made.iter().map(|id| common::point(&c, *id)).collect();
-    // Det lukkede endepunktet x = 0 er et ekstremalpunkt.
-    assert!(points.iter().any(|p| near(p.x, 0.0) && near(p.y, 500.0)), "{points:?}");
+    // Heller ikke det lukkede endepunktet er et lokalt ekstremalpunkt.
+    assert!(points.iter().all(|p| p.x > 0.0), "{points:?}");
     // Det åpne endepunktet x = 5 er aldri et punkt.
     assert!(points.iter().all(|p| p.x < 5.0), "{points:?}");
     // Den indre topp- eller bunnen er CAS' svar på samme spørsmål.

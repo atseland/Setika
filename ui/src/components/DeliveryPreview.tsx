@@ -104,8 +104,26 @@ export default function DeliveryPreview() {
           </p>
         </Show>
       </section>
-      <div class="delivery-scroll" aria-label={t("delivery.pages")} tabindex={0}>
-        <Show when={view()}>{(v) => <DeliveryPages view={v()} header={header} />}</Show>
+      <div
+        class="delivery-scroll"
+        aria-label={t("delivery.pages")}
+        tabindex={0}
+        ref={(el: HTMLDivElement) => {
+          // A4 med 16 px luft på hver side. Behold lesbar størrelse i svært smale vinduer.
+          const observer = new ResizeObserver(([entry]) => {
+            const width = (210 * 96) / 25.4 + 32;
+            el.style.setProperty(
+              "--page-scale",
+              String(Math.max(0.75, Math.min(1, entry.contentRect.width / width))),
+            );
+          });
+          observer.observe(el);
+          onCleanup(() => observer.disconnect());
+        }}
+      >
+        <Show when={view()}>
+          {(v) => <DeliveryPages view={v()} header={header} onFailed={fail} />}
+        </Show>
       </div>
     </div>
   );
@@ -119,7 +137,12 @@ export function DeliveryPrint() {
         <Portal>
           {/* Bare for utskriften: skjermlesere har sidene i forhåndsvisningen. */}
           <div class="delivery-print" aria-hidden="true">
-            <DeliveryPages view={job.view} header={() => job.view.header} onReady={job.ready} />
+            <DeliveryPages
+              view={job.view}
+              header={() => job.view.header}
+              onReady={job.ready}
+              onFailed={job.failed}
+            />
           </div>
         </Portal>
       )}

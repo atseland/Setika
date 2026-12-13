@@ -12,7 +12,9 @@ export type Command =
   | "anim_save"
   | "anim_start"
   | "anim_step"
+  | "answer_attachments"
   | "answer_figure"
+  | "answer_scene"
   | "answer_set"
   | "answer_set_figure"
   | "answer_view"
@@ -66,6 +68,7 @@ export type Command =
   | "exam_status"
   | "exam_summary"
   | "export_csv"
+  | "export_graphic_pdf"
   | "export_markdown"
   | "export_pdf"
   | "export_png"
@@ -179,6 +182,7 @@ export const FILE_COMMANDS: readonly Command[] = [
   "save",
   "open",
   "export_svg",
+  "export_graphic_pdf",
   "export_png",
   "export_markdown",
   "export_csv",

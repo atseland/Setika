@@ -64,6 +64,11 @@ fn table_of_values_and_manual_points() {
     assert!(s.table_values(&[id], 0.0, 1.0, -1.0).is_err());
     assert!(s.table_values(&[id], 0.0, 1e9, 1.0).unwrap().truncated);
 
+    for (start, end, step) in [(0.0, 1.0, 1e-300), (0.0, 1e20, 1.0), (0.0, 1e300, 1e-5)] {
+        let table = s.table_values(&[], start, end, step).unwrap();
+        assert!(table.truncated, "{start} {end} {step}");
+        assert!(!table.rows.is_empty(), "{start} {end} {step}");
+    }
     let row = |x: &str, y: &str| [x.to_owned(), y.to_owned()];
     let list = s.table_manual_set(None, &[row("1", "2.5"), row("", "")]).unwrap();
     assert_eq!(s.table_manual()[0].rows, [row("1", "2.5")]);

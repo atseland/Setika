@@ -368,7 +368,7 @@ impl Construction {
     pub fn input_with(&mut self, expr: Expr, sliders: Sliders) -> Result<Vec<ObjectId>, GeoError> {
         self.transaction(|c| {
             let mut made = Vec::new();
-            let created = c.input_inner(expr, sliders, &mut made)?;
+            let created = c.input_inner(expr, &mut made)?;
             undefined_unless_created(sliders, made)?;
             Ok(created)
         })
@@ -377,16 +377,23 @@ impl Construction {
     fn input_inner(
         &mut self,
         expr: Expr,
-        sliders: Sliders,
         made: &mut Vec<String>,
     ) -> Result<Vec<ObjectId>, GeoError> {
         // `Farge`, `Vis`, `Skjul` og `SettVerdi`.
         if let Some(changed) = self.input_action(&expr) {
             return changed;
         }
-        if let Some(created) = self.input_command(&expr, sliders, made)? {
+        if let Some(created) = self.input_command(&expr, made)? {
             return Ok(created);
         }
+        self.input_value(expr, made)
+    }
+
+    fn input_value(
+        &mut self,
+        expr: Expr,
+        made: &mut Vec<String>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
         let chosen = matches!(&expr, Expr::Assign { params: None, .. });
         let Parsed { name, expr } = self.shape(expr, None)?;
         if let Some(id) = name.as_deref().and_then(|n| self.find(n)) {
@@ -564,7 +571,6 @@ impl Construction {
     fn input_command(
         &mut self,
         expr: &Expr,
-        sliders: Sliders,
         made: &mut Vec<String>,
     ) -> Result<Option<Vec<ObjectId>>, GeoError> {
         let name = match expr {
@@ -589,7 +595,7 @@ impl Construction {
             Intent::Split(parts) => {
                 let mut created = Vec::new();
                 for part in parts {
-                    created.extend(self.input_inner(part, sliders, made)?);
+                    created.extend(self.input_value(part, made)?);
                 }
                 created
             }

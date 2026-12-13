@@ -122,6 +122,10 @@ fn conditional_with_several_branches() {
 fn equality_in_conditions() {
     close("If(1 == 1, 2, 3)", 2.0);
     close("If(1 = 2, 2, 3)", 3.0);
+    close("If(0.1 + 0.2 > 0.3, 1, 2)", 2.0);
+    close("If(0.30000000000000004 > 0.3, 1, 2)", 1.0);
+    close("ceil((0.1 + 0.2) * 10)", 3.0);
+    close("floor(0.29 * 100)", 29.0);
     close("If(0.1 + 0.2 == 0.3, 2, 3)", 2.0);
     close("If(0.1 + 0.2 != 0.3, 2, 3)", 3.0);
     close("If(1 == 1 and 2 == 2, 2, 3)", 2.0);

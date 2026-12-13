@@ -44,7 +44,7 @@ export const PRESETS: Record<AppId, Preset> = {
   cas: {
     panels: ["cas", "graphics"],
     // Planverktøyene: kolonnen i grafikken (CORE i geometryTools.ts) og «Alle verktøy». Det de
-    // lager, blir rader i loggen. «Substituer» står blant operasjonene i CAS-panelet.
+    // lager, blir rader i loggen. «Bytt» står blant operasjonene i CAS-panelet.
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
@@ -179,7 +179,15 @@ export const surfaceOf = (on: AppId): SurfaceKind => (on === "threeD" ? "space" 
  * Er innholdet som vises, fra flaten fanen hører til? Mellom et fanebytte og svaret fra motoren er
  * det ikke det, og da vises ikke arbeidsflaten: objektene og radene er den forrige flatens.
  */
-export const surfaceReady = () => documentState().surface === surfaceOf(app());
+const [switching, setSwitching] = createSignal(false);
+const matchesTab = () => documentState().surface === surfaceOf(app());
+export const surfaceReady = () => !switching() && matchesTab();
+let choice = 0;
+export const tabChoice = () => choice;
+export function afterSpaceMove(start: number) {
+  if (start === choice) setApp("threeD");
+  else syncSurface(app());
+}
 
 /** Kallene som bytter flate går i rekkefølge, og bare det siste fanevalget får gjøre noe med feil. */
 const surfaceCalls = serial();
@@ -191,7 +199,9 @@ const surfaceRequests = newest();
  * stående der og avbrutt på den nye flaten i stedet.
  */
 function syncSurface(on: AppId, cancelTool = false) {
+  choice++;
   const current = surfaceRequests();
+  if (surfaceOf(on) !== documentState().surface) setSwitching(true);
   const call = surfaceCalls(async () => {
     if (cancelTool) await api.toolCancel();
     return api.setSurface(surfaceOf(on));
@@ -227,22 +237,28 @@ export async function restoringSurface(restore: () => void): Promise<() => Promi
   };
 }
 
-/**
- * Står innholdet som vises, fortsatt på feil flate etter at byttet er forsøkt (byttet eller hentingen
- * feilet), hentes det på nytt, én gang til hvis hentingen feilet. Går det ikke, går fanen tilbake til
- * flaten som sist ble bekreftet, ellers blir arbeidsflaten stående tom. Siste fanevalg avgjør: et nytt
- * valg underveis overstyrer alt dette.
- */
+/** Hold arbeidsflaten stengt til siste valg eller returen er bekreftet. */
 async function confirmSurface(current: () => boolean) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (!current() || surfaceReady()) return;
+  if (!current()) return;
+  for (let attempt = 0; !matchesTab() && attempt < 2; attempt++) {
     const before = revision();
     await refresh();
-    // Hver vellykket henting øker `revision`; uten det feilet hentingen.
+    if (!current()) return;
     if (revision() !== before) break;
+    if (attempt === 1) {
+      // Ingen henting lyktes. Be motoren bekrefte flaten vi fortsatt har data for.
+      const target = documentState().surface;
+      try {
+        const restored = await surfaceCalls(() => api.setSurface(target));
+        if (!current() || restored.surface !== target) return;
+      } catch (reason) {
+        fail(reason);
+        return;
+      }
+    }
   }
-  if (!current() || surfaceReady()) return;
-  setAppSignal(documentState().surface === "space" ? "threeD" : DEFAULT_APP);
+  if (!matchesTab()) setAppSignal(documentState().surface === "space" ? "threeD" : DEFAULT_APP);
+  setSwitching(false);
 }
 
 export function setApp(next: AppId) {

@@ -46,6 +46,21 @@ struct Written {
 struct Png {
     /// Bildet som base64.
     data: String,
+    // 3D-bildet kommer direkte fra lerretet, uten en 2D-forespørsel.
+    request: Option<ImageRequest>,
+}
+
+/// Ukomprimert UTF-8 i en iTXt-blokk rett etter PNG-overskriften (IHDR).
+pub(crate) fn describe_png(mut png: Vec<u8>, description: &str) -> Vec<u8> {
+    if png.get(8..16) != Some(b"\0\0\0\rIHDR") || png.len() < 45 {
+        return png;
+    }
+    let mut chunk = b"iTXtDescription\0\0\0\0\0".to_vec();
+    chunk.extend(description.bytes().filter(|b| *b != 0));
+    let length = ((chunk.len() - 4) as u32).to_be_bytes();
+    chunk.extend(crc32fast::hash(&chunk).to_be_bytes());
+    png.splice(33..33, length.into_iter().chain(chunk));
+    png
 }
 
 impl Session {
@@ -61,7 +76,12 @@ impl Session {
         if list.items.is_empty() && !crate::grid::drawable(vp) {
             return Err(msg!("anim.badViewport"));
         }
-        Ok(svg::render(&list, vp, scale, request.transparent))
+        let mut image = svg::render(&list, vp, scale, request.transparent);
+        let text = self.a11y_view(&request.view, vp, self.language).summary;
+        if let Some(end) = image.find('>') {
+            image.insert_str(end + 1, &format!("<desc>{}</desc>", svg::escape(&text)));
+        }
+        Ok(image)
     }
 
     /// CAS-radene på den valgte flaten som Markdown-tabeller, med deloppgavemerkene som
@@ -86,6 +106,58 @@ impl Session {
     }
 }
 
+fn graphic_pdf(bytes: &[u8], summary: &str) -> Option<Vec<u8>> {
+    use lopdf::{Document, Object, Stream, dictionary};
+    let w = u32::from_be_bytes(bytes.get(16..20)?.try_into().ok()?);
+    let h = u32::from_be_bytes(bytes.get(20..24)?.try_into().ok()?);
+    if w.checked_mul(h)? > 64_000_000 || f64::from(w.max(h)) > MAX_PIXELS {
+        return None;
+    }
+    let pix = tiny_skia::Pixmap::decode_png(bytes).ok()?;
+    let rgb = pix
+        .pixels()
+        .iter()
+        .flat_map(|p| {
+            let bg = 255 - p.alpha();
+            [p.red() + bg, p.green() + bg, p.blue() + bg]
+        })
+        .collect();
+    let mut doc = Document::with_version("1.5");
+    let pages = doc.new_object_id();
+    let image = doc.add_object(Stream::new(
+        dictionary! {
+        "Type"=>"XObject","Subtype"=>"Image","Width"=>i64::from(w),"Height"=>i64::from(h),
+        "ColorSpace"=>"DeviceRGB","BitsPerComponent"=>8,"Alt"=>lopdf::text_string(summary)
+        },
+        rgb,
+    ));
+    let scale = 842.0 / f64::from(w.max(h));
+    let (x, y) = (f64::from(w) * scale, f64::from(h) * scale);
+    let content = doc.add_object(Stream::new(
+        dictionary! {},
+        format!("q {x:.5} 0 0 {y:.5} 0 0 cm /Graph Do Q").into_bytes(),
+    ));
+    let page = doc.add_object(dictionary! {"Type"=>"Page","Parent"=>pages,"Contents"=>content,
+    "MediaBox"=>vec![0.into(),0.into(),Object::from(x),Object::from(y)],
+    "Resources"=>dictionary!{"XObject"=>dictionary!{"Graph"=>image}}});
+    doc.objects
+        .insert(pages, dictionary! {"Type"=>"Pages","Kids"=>vec![page.into()],"Count"=>1}.into());
+    let root = doc.add_object(dictionary! {"Type"=>"Catalog","Pages"=>pages});
+    doc.trailer.set("Root", root);
+    doc.compress();
+    let mut output = Vec::new();
+    doc.save_to(&mut output).ok()?;
+    Some(output)
+}
+
+#[test]
+fn single_graph_page() {
+    let png = tiny_skia::Pixmap::new(40, 20).unwrap().encode_png().unwrap();
+    let pdf = graphic_pdf(&png, "Øvelse").unwrap();
+    let doc = lopdf::Document::load_mem(&pdf).unwrap();
+    assert_eq!(doc.get_pages().len(), 1);
+}
+
 fn image_bytes(data: &str) -> Result<Vec<u8>, Message> {
     base64::decode(data).ok_or_else(|| msg!("export.badBase64"))
 }
@@ -99,6 +171,7 @@ pub(crate) fn call_file(
 ) -> Result<Value, Message> {
     let extension = match command {
         "export_svg" => "svg",
+        "export_graphic_pdf" => "pdf",
         "export_png" => "png",
         "export_markdown" => "md",
         "export_csv" => "csv",
@@ -123,12 +196,33 @@ fn save(
             "export_svg" => {
                 host.session.export_svg(&arguments::<ImageRequest>(args)?)?.into_bytes()
             }
-            "export_png" => {
-                let bytes = image_bytes(&arguments::<Png>(args)?.data)?;
+            "export_png" | "export_graphic_pdf" => {
+                let input = arguments::<Png>(args)?;
+                let bytes = image_bytes(&input.data)?;
                 if !bytes.starts_with(PNG_MAGIC) {
                     return Err(msg!("export.notPng"));
                 }
-                bytes
+                let session = &host.session;
+                let view = match input.request {
+                    Some(r) => session.a11y_view(&r.view, &r.viewport, session.language),
+                    None => session.a11y_view(
+                        "graphics3d",
+                        &Viewport {
+                            xmin: 0.,
+                            xmax: 0.,
+                            ymin: 0.,
+                            ymax: 0.,
+                            width_px: 0.,
+                            height_px: 0.,
+                        },
+                        session.language,
+                    ),
+                };
+                if command == "export_graphic_pdf" {
+                    graphic_pdf(&bytes, &view.summary).ok_or_else(|| msg!("export.notPng"))?
+                } else {
+                    describe_png(bytes, &view.summary)
+                }
             }
             "export_markdown" => host.session.export_markdown()?.into_bytes(),
             "export_csv" => host.session.export_csv()?.into_bytes(),

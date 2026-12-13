@@ -24,7 +24,7 @@
   outline-color: #1b1004;
 }
 
-.print-actions button:not(.primary) {
+.print-actions button:not(.primar) {
   color: var(--ink);
 }
 

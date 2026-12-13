@@ -1,5 +1,14 @@
 # Gap-analyse: SkoleCAS mot studiene og læreplanen
 
+**Oppdatering 2026-12-12.** S6 i [gjenstår-listen](gjenstar.md) erstatter de eldre statusene for kommandoer i avsnitt 4. Brukeren forkastet flytende paneler.
+
+- Bruk `Polynomdivisjon(p,q)` for listen med kvotient og rest, `Kryssprodukt(u,v)` i 3D og `Zip(u+v; u,L,v,M)` for parallelle lister.
+- `Re`, `Im`, `Konjugert` og `Arg` regner med komplekse tall. Øyet på raden `z:=3+4i` viser punktet (3,4) i 2D.
+- `Histogram(L,5)` viser frekvenser i fem like brede klasser. `Boksplott(L)` bruker skolens kvartilmetode.
+- `Løs(sin(x)>1/2)` gjentar løsningene med en heltallsparameter. Metoden krever lineære vinkler med samme absolutte vinkelfart.
+- I en ny 2D-rad endrer `ZoomInn(2)`, `ZoomUt(2)` og `Vinduoppsett(-5,5,-2,8)` hovedfeltet direkte. Grensene er x-min, x-maks, y-min og y-maks. `Vinduoppsett()` gjenoppretter standardutsnittet.
+- Grafikk kan lagres som en egen PDF med ett rasterbilde fra 2D eller 3D.
+
 Dato: 2026-12-03, statusene oppdatert mot koden 2026-12-08 og rettet for én flate 2026-12-09 (Graf, Geometri og Utforsk er fjernet, se [en-flate.md](en-flate.md); delappene er nå `cas`, `threeD`, `sheet`, `python`, `probability`, `calculator`). Åpne punkter fra denne analysen står også i [gjenstar.md](gjenstar.md). Kilder: `docs/study/classic6.md`, `docs/study/calculator-suite.md`, `docs/*.md`,
 `crates/skolecas-cas/LIMITATIONS.md`, kommandoregisteret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`), hjelperegisteret
 `crates/skolecas-api/src/commands_help/registry.rs`, `ui/src/layout.ts`, `ui/src/tools.ts`, `ui/e2e/*.test.mjs`. Ingen kode er endret, ingen tester er kjørt.

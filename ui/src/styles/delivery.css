@@ -151,6 +151,13 @@
   font-family: var(--font-matte);
 }
 
+/* Behold bokstavens Unicode-verdi i PDF-teksten også når WebKit
+   ellers velger matematiske kursivtegn fra et eget skriftutsnitt. */
+.d-math mi.d-variable {
+  font-style: italic;
+  font-family: var(--font-tekst);
+}
+
 .d-note {
   margin: 0;
   color: #4a5160;
@@ -256,6 +263,10 @@
   font: 12px/1.4 var(--font-tekst);
 }
 
+.delivery-scroll .d-pages {
+  zoom: var(--page-scale, 1);
+}
+
 .delivery-scroll {
   flex: 1;
   min-width: 0;
@@ -329,3 +340,10 @@
     break-after: auto;
   }
 }
+
+.d-space img { display:block;width:110mm;max-width:100%;margin:0 auto 3mm; }
+.d-code {font:10pt/1.4 var(--font-mono),monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;}
+.d-cells {display:flex;font-size:10pt;line-height:1.3;font-variant-numeric:tabular-nums;}
+.d-cells > * {flex:1 1 0;min-width:0;padding:1.3mm;white-space:pre-wrap;overflow-wrap:anywhere;border:0.2mm solid #bbc3ca;}
+.d-cells > :first-child {flex:0 0 11mm;}
+.d-cells b {background:#edf1f4;text-align:center;}

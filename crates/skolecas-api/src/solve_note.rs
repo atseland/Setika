@@ -6,6 +6,23 @@ use skolecas_expr::{Expr, Message, msg};
 
 use crate::{CasMode, ValueDto};
 
+pub(crate) fn operation(question: &Expr) -> Option<CasOp> {
+    let q = match question {
+        Expr::Assign { pieces, .. } => &pieces.first()?.value,
+        other => other,
+    };
+    let Expr::Call { name, .. } = q else { return None };
+    skolecas_cas::command_op(name)
+}
+
+pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
+    match op {
+        Some(CasOp::Solve | CasOp::ComplexSolve) => Some(msg!("solve.approximate")),
+        Some(CasOp::NumericSolve) => Some(msg!("solve.partial")),
+        _ => None,
+    }
+}
+
 /// Lengste tekst for de komplekse løsningene i selve beskjeden.
 const LENGTH: usize = 60;
 

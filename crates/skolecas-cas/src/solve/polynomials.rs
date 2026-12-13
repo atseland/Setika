@@ -85,7 +85,7 @@ pub(super) fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>
         .collect())
 }
 
-pub(super) fn quadratic(a: &Node, b: &Node, c: &Node, domain: Domain) -> Result<Vec<Root>> {
+pub(crate) fn quadratic(a: &Node, b: &Node, c: &Node, domain: Domain) -> Result<Vec<Root>> {
     let disc = node::sub(
         node::pow(b.clone(), node::n(2)),
         node::mul(vec![node::n(4), a.clone(), c.clone()]),

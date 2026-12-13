@@ -129,12 +129,18 @@ fn is_point(e: &Expr) -> bool {
 /// Datapunktene og graden etter reglene til U1: punktene som argumenter, eller én liste med
 /// punkter, foran semikolonet; kolonnene `RegLin(0, 1, 2; 1, 3, 4)` er x-verdiene foran og
 /// y-verdiene etter; graden til `RegPoly` står etter semikolonet.
+fn direct_fit(model: Model, args: &[Expr]) -> bool {
+    matches!(model, Model::Power | Model::Exponential | Model::NaturalExponential)
+        && matches!(Expr::call_groups("",args).1,Some([Expr::Text(method)]) if method == "L2")
+}
+
 pub(crate) fn points(model: Model, args: &[Expr]) -> Result<(Vec<(f64, f64)>, usize), Message> {
     if model == Model::Custom {
         let (data, _) = custom_parts(args)?;
         return Ok((custom_points(data)?, 0));
     }
     let (main, options) = Expr::call_groups("", args);
+    let options = if direct_fit(model, args) { None } else { options };
     let degree = match (model, options) {
         (Model::Polynomial, Some([degree])) => {
             let n = coordinate(degree)?;
@@ -202,12 +208,18 @@ fn custom_points(data: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
 
 /// Tilpass en av de faste modellene til argumentene, der alle navn er satt inn.
 fn fit(model: Model, args: &[Expr]) -> Result<Fit, Message> {
+    let direct = direct_fit(model, args);
     let (points, degree) = points(model, args)?;
     match model {
         Model::Proportional => proportional_regression(&points),
         Model::Linear => linear_regression(&points),
         Model::InverseProportional => inverse_proportional_regression(&points),
         Model::Polynomial => polynomial_regression(&points, degree),
+        Model::Power if direct => skolecas_num::power_least_squares(&points),
+        Model::Exponential if direct => skolecas_num::exponential_least_squares(&points),
+        Model::NaturalExponential if direct => {
+            skolecas_num::natural_exponential_least_squares(&points)
+        }
         Model::Exponential => exponential_regression(&points),
         Model::NaturalExponential => natural_exponential_regression(&points),
         Model::Power => power_regression(&points),

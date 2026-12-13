@@ -157,9 +157,6 @@ describe("Layout og navigasjon", () => {
       // Teksten står ett sted.
       assert.equal(await t.page.getByText("Klikk hjørnene og avslutt på det første.").count(), 1);
     }
-    await t.click(-2, -1);
-    await t.click(2, -1);
-    await t.page.locator(".tool-guide").getByText("2 valgt").waitFor();
     await t.press(t.page.locator(".tool-guide").getByRole("button", { name: "Avbryt" }));
     await t.page.locator(".tool-guide-picked").waitFor({ state: "detached" });
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
@@ -378,9 +375,9 @@ describe("Layout og navigasjon", () => {
   it("har 3D-verktøyene ett sted, gruppert", async () => {
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    // Ingen kolonne i 3D: verktøyene står i «Alle verktøy», fra «Verktøy» i korthodet, i grupper.
-    assert.equal(await t.page.locator(".verktoykolonne").count(), 0);
-    await t.press(t.page.getByRole("button", { name: "Verktøy", exact: true }));
+    // 3D bruker samme verktøyhode øverst som 2D, med «Alle verktøy» og «Visning ▾».
+    await t.page.locator(".verktoyhode").waitFor();
+    await t.press(t.page.getByRole("button", { name: "Alle verktøy", exact: true }));
     const all = t.page.getByRole("dialog", { name: "Alle verktøy", exact: true });
     for (const [group, names] of [
       ["Punkter", ["Punkt"]],

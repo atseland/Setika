@@ -1,6 +1,6 @@
 # Testregime for SkoleCAS
 
-**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (V3, V4, B12, B13).
+**Status (oppdatert 2026-12-10):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (B1, B5, B9).
 
 **Innført og sjekket i repoet 2026-12-09:**
 - e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes. Sperren mot samme fil på samme kode (2026-12-08) er erstattet av køens lagrede resultat (2026-12-09).
@@ -8,11 +8,11 @@
 - T2: fem e2e-filer samtidig, og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08). Full kjøring er ikke målt på nytt.
 - Køen og det lagrede resultatet: `pnpm e2e`-skriptene går gjennom `maskin/bin/testkjor.py`; samme kode og kommando gir det lagrede resultatet (brukerens valg 2026-12-09).
 - Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
-- `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Dette erstatter ikke røyktesten som er foreslått under L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
+- `pnpm -C ui e2e:app`: røyktest mot den ekte Tauri-appen (WKWebView) i `ui/e2e-app/smoke.test.mjs`, med featuren `e2e-webdriver` (bare debug-bygg). Kjøres i tillegg til L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
 
-**G3-hooken (bygget 2026-12-11):** `.githooks/pre-push`, se avsnitt 3.
+**G3-hooken** aktiveres med `git config core.hooksPath .githooks`. Etter fmt, bygg, Clippy, nextest og dokumentasjonstestene kjører den `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. Røyktesten krever elleve beståtte elevflyter i hver nettleser, inkludert eksamen og tilgjengelighet. Se `ui/e2e/smoke.mjs`.
 
-**Fortsatt forslag, ikke bygget:** LP lokalt, fasitfilene (Q4 utsatt), den vanlige røyktesten per område i Chromium og WebKit, T1 (tabell fra sti til e2e-filer), T3 (én testbinær per crate), LU (Vitest) og FLYTT NED-gjennomgangen. Tallene i avsnitt 6 er målt før T2 og e2e:app, bortsett fra det som er merket «Målt 2026-12-08».
+**Brukerens valg 2026-12-12.** Lagret fasit, Vitest uten jsdom, testvalg fra endrede stier og røyktest i to nettlesere er innført. LP er lagt til i G3. Se [oppfølgingen av testgjennomgangen](review/2026-12-08/tester/README.md).
 
 Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
 
@@ -27,17 +27,17 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | Samme kode og kommando gir det lagrede resultatet fra køen; hele suiten og `--på-nytt` krever `# godkjent-av-bruker`. | brukeren (2026-12-08, endret 2026-12-09) | bestemt, bygget (`agent-guard.sh`, `testkjor.py`) |
 | GIAC eller SymPy kan brukes som fasit for matematisk riktighet. GIAC er antatt raskest. | brukeren | bestemt |
 | G3 (før push) håndheves med en hook. | brukeren | bestemt, bygget (`.githooks/pre-push`) |
-| I hooken betyr LU de tre filene uten nettleser, og røyktesten betyr `e2e:app` og eksamenstesten i `shell.test.mjs`, til laget per område finnes. LP kjøres ikke, for det finnes ikke lokalt. | agenten (2026-12-11) | forslag, bygget |
+| LU, to nettlesere og appen i G3 | brukeren | bygget, se `.githooks/pre-push` |
 | Appen skal støtte Windows og macOS ved lansering (Q7). | brukeren | bestemt |
 | Tester på Windows/WebView2 mangler og er et hull (H4). | brukeren | bestemt |
 | Windows-appen testes i GitHub Actions hvis kjøringen kommer i gang med en gang, ellers finnes en annen løsning (Q8). | brukeren | bestemt, bygget: Actions bygger appen, VM-en på hermes kjører `ui/e2e-app` ([windows-test.md](windows-test.md)) |
-| Røyktesten kjøres i både Chromium (WebView2) og WebKit (WKWebView) lokalt. | agenten | forslag |
-| Om fasitsvarene lagres som filer eller GIAC kjøres i testene (Q4). | brukeren | utsatt. Agentens forslag står under L2. |
+| Røyktesten kjøres i Chromium og WebKit lokalt. | brukeren | bygget i `smoke.mjs` |
+| Fasit fra SymPy lagres i repoet. | brukeren | første sett i `integrals.tsv` |
 | Måling av faktiske tider før regimet innføres. | brukeren | ikke nå. e2e-tid per fil er likevel målt utenom Python, se avsnitt 6. |
 | T1: en tabell fra endrede stier til e2e-filer avgjør hva «berørt» betyr. | agenten | forslag |
 | T2: flere e2e-filer samtidig (forslaget var to; innført som fem, avsnitt 3). | agenten foreslo, brukeren valgte 2026-12-08 | innført; stabilitet under last målt bare én gang (Q9) |
 | T3: én integrasjonstest-binær per crate. | agenten | forslag, måles først |
-| LU: rene UI-funksjoner testes med Vitest uten nettleser. | agenten | forslag |
+| LU med Vitest uten jsdom | brukeren | bygget |
 | Lag, merkelapper, budsjetter og prosessen under. | agenten | forslag |
 
 ## 1. Prinsipp
@@ -71,20 +71,25 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 - **Sammenligning med GIAC/SymPy:** svaret skal være matematisk likt, ikke ha lik tekst. Det betyr at differansen forenkles til 0, eller at verdiene er like i tilfeldige punkter. GeoGebra bruker GIAC, så vi sammenligner aldri hvordan svaret skrives (clean room).
 - **Egenskapstester:** regler som gjelder for alle input. En løsning satt inn i likningen gjør den sann, den deriverte av et integral gir uttrykket tilbake, og like uttrykk har samme verdi i tilfeldige punkter.
 - **Avvik fra fasiten:** når vi og fasiten er uenige, føres tilfellet i en liste over kjente avvik med begrunnelse. Det skal ikke slettes stille.
-- **Q4, agentens forslag:** fasitsvarene lages på forhånd av et skript som kjører SymPy eller GIAC, og lagres som filer i repoet. Testene leser filene og trenger ikke fasitverktøyet installert. Skriptet kjøres på nytt når tabellen får nye rader. Ikke bestemt.
+- **Q4.** Regenerer med `uv run crates/skolecas-cas/tests/data/integrals.py`. SymPy er versjonsfestet i skriptet. `arc_length.rs` leser bare TSV-filen og sjekker matematisk likhet ved ulik skrivemåte.
 
 ### L3 Kontrakt
 - I en gate kjøres `cargo test -p skolecas-api --test contract` uten `UPDATE_TS`. Da feiler testen når `ui/src/generated/` ikke stemmer med Rust. Med `UPDATE_TS=1` skrives filene på nytt uten sammenligning, så den varianten er bare for å oppdatere dem.
 - Kommandoregisteret og feilkodene på nb, nn og en skal være komplette.
 
 ### LP Python uten UI
-En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes uten å starte appen. Gjennomgangen avklarer hvordan, og om `python-selftest` allerede dekker noe av det. Det er ikke sjekket.
+Brukerens valg er å kjøre LP før push av main. Etter `pnpm -C ui pyodide` eller UI-bygget
+kjører `pnpm -C ui python:core` faste testprogrammer med lokal Pyodide, NumPy og SciPy i Node.
+Hjelpeeksemplene fordeles av `needsBrowser` i `python-examples.mjs`. Eksempler med inndata eller grafikk kjøres i nettleseren.
+Testene dekker navnerom, modulbytte, filer, avbrudd, feilmeldinger og skilpaddegeometri.
+En egen prosess tester `lockDown` med en simulert worker. Nettleserens faktiske sperrer og
+visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 
-### LU UI-logikk uten nettleser (forslag)
-- **I dag:** tre filer i `ui/e2e/` kjører uten motor og nettleser. `queue.test.mjs` importerer `ui/src/queue.ts` direkte, og `shared-ui` og `i18n-text` leser kildefilene som tekst. Resten av UI-logikken testes gjennom nettleseren.
+### LU UI-logikk uten nettleser
+- `pnpm -C ui unit` kjører kølogikk, språk, Python-hjelp og delte UI-regler fra `ui/unit/` med Vitest i Node.
 - **Hvorfor `node --test` ikke rekker:** Node leser ikke `.tsx`, og heller ikke `.ts`-filer som importerer andre filer uten filendelse (`from "../api"`), slik koden i `ui/src` gjør. `queue.ts` virker fordi den ikke importerer noe lokalt. Kontrollert 2026-12-08 på `graphics/pointer.ts` og `components/Formula.tsx`.
-- **Forslag:** Vitest uten jsdom, som bruker Vite-oppsettet som finnes og leser både `.tsx` og importer uten filendelse. Eksempler på kandidater: fortegnsregelen i `Formula.tsx` og flyttingen av utkast i `CasPanel.tsx`.
-- Laget innføres når gjennomgangen (avsnitt 5) finner e2e-tester som bare sjekker slik logikk. Det bygges ikke på forhånd, fordi en ekstra testkjører koster i regler, hooks og agentenes kontekst.
+- Bruk Vitest til ren logikk. Oppførsel som avhenger av en nettleser prøves i L4.
+
 - Komponenttester i et simulert nettlesermiljø (jsdom med Solid Testing Library) og Vitests nettlesermodus tas bare inn når et konkret behov er vist. jsdom viser ikke layout, KaTeX-gjengivelse eller canvas, så slike sjekker blir i L4.
 
 ### L4 e2e
@@ -100,7 +105,7 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
   - **Fra review 2026-12-08:** skjermbildene i `/tmp` og byggingen av testserveren per fil er rettet (sjekket 2026-12-10: `cas.test.mjs` skriver ikke til `/tmp`, serveren bygges i `global-setup.mjs`). Ikke kontrollert: om to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`).
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - **Forslag:** røyktesten kjøres i både Chromium og WebKit. Det dekker begge nettlesermotorene uten ventetid.
-  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Filvelger, skalering og en ekte PC er ikke prøvd (B5 i [gjenstar.md](gjenstar.md)).
+  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Åpne-dialogen og stor tekst er prøvd i VM-en. Fysisk PC med Windows-skjermskalering gjenstår (B5 i [gjenstar.md](gjenstar.md)).
   - **Alternativ hvis Actions er for tregt:** en Windows 11 ARM-VM på macen, eventuelt som self-hosted runner. Raskere å starte, men trenger 4–8 GB av macens 24 GB og må vedlikeholdes.
 
 ## 3. Gates
@@ -112,16 +117,16 @@ En tredjedel av e2e-filene gjelder Python. Logikk i Python-delen skal testes ute
 | G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten; i hooken også fmt, clippy og `pnpm -C ui build` | `.githooks/pre-push` (brukerens valg), se under |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
 
-**G3-hooken (`.githooks/pre-push`):** slås på per klon med `git config core.hooksPath .githooks` (ikke globalt; det slår av hooks i `.git/hooks`, der det bare ligger eksempelfiler). Den sjekker bare push til `main`; andre grener slipper gjennom. Commiten som pushes må være `HEAD`, og sporede filer må være uendret, fordi hooken tester arbeidstreet (agentens valg). Stegene, billigst først: `cargo fmt --all --check`, `pnpm -C ui build` (Biome, oxlint, tsc), clippy med `-D warnings`, `cargo nextest run --workspace` (kontrakten med, uten `UPDATE_TS`), `cargo test --doc --workspace`, `pnpm -C ui e2e:files` med `queue`, `shared-ui`, `i18n-text` (LU i dag) og `shell` (eksamenstesten), og `pnpm -C ui e2e:app`. e2e går gjennom køen og gir lagret resultat på samme kode, også en lagret feil: den kjøres bare om igjen med ny kode eller `--på-nytt` (brukerens ord). En commit som har bestått, hoppes over (`<git-common-dir>/pre-push/ok-<sha>`, agentens valg); loggene ligger i samme mappe. Ved feil skrives halen av loggen (cargo, pnpm) eller hele køsammendraget (e2e) og stien. Kode 75 betyr at køen er full, ikke en testfeil. LP mangler (B12 i gjenstar), og røyktesten per område er ikke bygget (B13). Målt 2026-12-11 med varm cargo-target i en worktree: 85–151 s uten lagrede testresultater, 42 s med køens lagrede e2e-resultat. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
+**G3-hooken (`.githooks/pre-push`):** slås på per klon med `git config core.hooksPath .githooks` (ikke globalt; det slår av hooks i `.git/hooks`, der det bare ligger eksempelfiler). Den sjekker bare push til `main`; andre grener slipper gjennom. Commiten som pushes må være `HEAD`, og sporede filer må være uendret, fordi hooken tester arbeidstreet (agentens valg). Stegene, billigst først: `cargo fmt --all --check`, `pnpm -C ui build` (Biome, oxlint, tsc), clippy med `-D warnings`, `cargo nextest run --workspace` (kontrakten med, uten `UPDATE_TS`), `cargo test --doc --workspace`, `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. e2e går gjennom køen og gir lagret resultat på samme kode, også en lagret feil: den kjøres bare om igjen med ny kode eller `--på-nytt` (brukerens ord). En commit som har bestått, hoppes over (`<git-common-dir>/pre-push/ok-<sha>`, agentens valg); loggene ligger i samme mappe. Ved feil skrives halen av loggen (cargo, pnpm) eller hele køsammendraget (e2e) og stien. Kode 75 betyr at køen er full, ikke en testfeil. Målt 2026-12-11 med varm cargo-target i en worktree: 85–151 s uten lagrede testresultater, 42 s med køens lagrede e2e-resultat. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
 
 **Endring i en delt crate eller i `ui/src/generated/`** (`skolecas-expr`, `skolecas-api` o.l.): «berørte e2e» kan ikke bety alle filene. Da kjøres L1–L3, røyktesten og i tillegg e2e-filene som bruker akkurat det som ble endret. Eksempler: en endret kommandosignatur i registeret utløser `autocomplete`, og en endret konstant i `generated/` utløser filene som tester den. Røyktesten alene er ikke nok, for den dekker ett eksempel per område. Full e2e bare på forespørsel.
 
 **Bare CSS, tekst eller dokumentasjon:** G1 og `pnpm -C ui build`. Ingen e2e. Dette er det eneste unntaket fra G2.
 
-### Hva «berørt» betyr (T1, forslag)
-I dag velger agenten e2e-filer etter skjønn. Ingen verktøy finner dem automatisk, fordi e2e-filene ikke importerer kildekoden de tester. Forslaget er en håndskrevet tabell:
-- En fil i `ui/e2e/` med mønstre for stier og hvilke e2e-filer de utløser, f.eks. `ui/src/components/Cas*` → `cas`, `pupil-ux`.
-- Et skript leser `git diff` mot `main` og skriver ut filene som skal kjøres. Agenten kjører den listen, verken mer eller mindre.
+### Hva «berørt» betyr (T1)
+`pnpm -C ui affected` sammenligner med felles utgangspunkt på main og tar med nye filer. Oppgi eventuelt stier fra reporoten som argumenter. Skriptet skriver ut kommandoene som passer.
+- Stitabellen ligger i `ui/e2e/affected.mjs`.
+
 - Delte filer (kommandoregisteret, `ui/src/generated/`, felles typer, `harness.mjs`) utløser røyktesten og filene som bruker det endrede, ikke hele listen.
 - En endret sti som ikke står i tabellen, utløser røyktesten, og skriptet sier fra at tabellen mangler en rad. En ukjent sti skal aldri bety «ingen tester».
 - Den som legger til en e2e-fil eller en ny mappe, legger til raden i samme commit.
@@ -248,7 +253,7 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 
 | Hull | Alvor | Dekkes av |
 |---|---|---|
-| H1 Python mangler et lag uten UI | kritisk | LP |
+| H1 Python uten UI (innført) | kritisk | LP |
 | H2 Eksamensmodus er ikke en fast gate | kritisk | røyktesten |
 | H3 Gamle lagrede filer testes ikke systematisk | kritisk | L1 |
 | H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; filvelger, skalering og ekte PC mangler | kritisk (brukeren) | delvis dekket, se L4 og B5 i gjenstar.md |
@@ -256,14 +261,14 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming er ikke en gate | middels | røyktesten |
 | H8 Nesten all UI-logikk testes bare gjennom nettleseren | middels | LU |
-| H9 Hva som er «berørte e2e» avgjøres av agentens skjønn | middels | T1 |
+| H9 Stier uten egen regel i affected.mjs utløser bare røyktest | middels | T1 |
 
 ## 8. Åpne spørsmål
 
-- **Q4:** Lagres fasitsvarene som filer, eller kjøres GIAC i testene? Utsatt av brukeren. Agentens forslag: filer laget på forhånd (L2).
+- **Q4.** Brukeren valgte lagrede fasiter.
 - **Q8:** Besvart 2026-12-10: Actions bygger Windows-appen, og testene kjøres i VM-en på hermes ([windows-test.md](windows-test.md)).
-- **Q9:** Tåler e2e to filer samtidig uten ustabile tester (T2)? Avgjøres ved neste fulle kjøring.
-- **Q10:** Er lenking en stor del av `cargo test`-tiden (T3)? Avgjøres med én `--timings`-kjøring.
+- **Q9.** Fem samtidige filer beholdes. Åtte berørte filer ga 95 bestått, to hoppet over og ingen feil 2026-12-12.
+- **Q10.** På Mac tok bygg i `cargo test -p skolecas-api --timings` 5,26 s med varm hurtigbuffer. En separat bygging av `regression_view` med lenkerstatistikk tok 0,33 s totalt. Dette viser ingen sikker gevinst for T3. Testfilene beholdes separat.
 
 ## 9. Verktøy som er vurdert (2026-12-08)
 
@@ -271,8 +276,8 @@ Vurdert av agenten etter et forslag fra ChatGPT og et søk på nett. Ingenting h
 
 | Verktøy | Vurdering | Hvorfor |
 |---|---|---|
-| Vitest uten jsdom | foreslått (LU), når gjennomgangen viser behovet | leser `.tsx` og importer uten filendelse, som `node --test` ikke gjør |
-| Tabell fra sti til e2e-filer | foreslått (T1) | ingen verktøy velger e2e-filer fra en endring |
+| Vitest uten jsdom | bygget | `pnpm -C ui unit` |
+| Tabell fra sti til e2e-filer | bygget | `pnpm -C ui affected` |
 | Én testbinær per crate | foreslått etter måling (T3) | Cargos egne tester ble ca. 3 ganger raskere å bygge slik (matklad, «Delete Cargo Integration Tests») |
 | `cargo-nextest` | i bruk (brukerens valg 2026-12-08) | kjører tester parallelt, men kutter ikke bygge- og lenketid. Kjører ikke doctester, så `cargo test --doc` kjøres i tillegg. Installert med `mise`. |
 | Overgang til `@playwright/test` | nei | 55 filer må skrives om, og dagens oppsett har allerede én nettleser per fil og ny kontekst per test |

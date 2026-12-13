@@ -100,8 +100,9 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * **Numerisk rotsøk** dekker `[-10^6, 10^6]` (tett i `[-100, 100]`). Røtter utenfor oppdages bare
   når funksjonen skifter fortegn i utvalgte fjerne punkter. To røtter tettere enn prøveavstanden
   (0,01) uten pol, definisjonskant eller derivert nullpunkt i nærheten finnes bare når prøvene
-  viser en dump ned mot null (`|f| < 1`) mellom dem, og kan ellers overses. Det samme kan en
-  dobbeltrot som ikke gir fortegnsskifte, og en spiss rot i et irrasjonalt punkt som ikke er
+  viser en dump ned mot null (`|f| < 1`) mellom dem, og kan ellers overses.
+  For dobbeltrøtter prøves også større verdier når tre prøver ligner en parabel som
+  tangerer aksen. Søket kan fortsatt overse en dobbeltrot eller en spiss rot som ikke er
   rot i en egen del av uttrykket (`abs(cbrt(x^2 - 2) + x - sqrt(2))`).
 * **Verdier nær flyttallsstøyen**: en funksjon som går ned til under `10^-12` i en lukket kant
   av definisjonsmengden (`NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)`), eller har en dump under
@@ -123,12 +124,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * **Polynomer over grad 40** løses med det numeriske søket uten kontroll av antall røtter.
 * **Funksjonsdrøfting**: nullpunkter, topp-, bunn-, terrasse- og vendepunkter bygger på de samme
   søkene. Topp-, bunn- og terrassepunkter klassifiseres etter fortegnet til `f'` på hver side
-  (ikke `f''`, som er null i `x^4` og `x^3`). Med intervall er definisjonsmengden det lukkede
-  intervallet: endepunktene er topp- eller bunnpunkter etter hvilken vei `f` går inn i
-  intervallet (`Toppunkt(x^2, -1, 2)` gir begge endepunktene), og et stasjonært endepunkt
-  rapporteres bare som endepunkt. Et endepunkt der `f` ikke er definert, er åpent og tas ikke
-  med, og kanten av den naturlige definisjonsmengden (`sqrt(x)` i 0) gjelder bare når den også
-  er et endepunkt av intervallet. Et terrassepunkt krever at `f'` er null der; en knekk eller
+  (ikke `f''`, som er null i `x^4` og `x^3`). Lokale ekstremalpunkter utelater endepunktene.
+  På avgrensede intervaller kan `Maks(f)` og `Min(f)` også gi verdier i lukkede ender. Et terrassepunkt krever at `f'` er null der; en knekk eller
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
   brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` for en graf i
   Utforsk er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
@@ -149,12 +146,21 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   eller `-∞`. Går verdiene ut av flyttallenes område før tre tierpotenser er prøvd
   (`Grense((1 + 1/x)^(x^2)/e^x, inf)`, sann verdi `e^(-1/2)`), avvises grensen. En funksjon som først endrer seg langt ute (f.eks. et ledd som `x/10^12`) kan lure
   anslaget.
-* **Numerisk integrasjon** deler tett rundt endepunktene og nullpunktene til den deriverte. Når
-  de ikke kan finnes (også med `abs`, `min`, `max` og funksjoner med sprang), deles det i stedet
-  tett der polynomdelene og andre indre uttrykk (eksponenter, argumenter og grunntall) er null
-  eller snur, og to ulike oppdelinger må være enige. Det søkes i høyst 8 indre uttrykk og tas
-  med høyst 60 slike punkter. En smal topp som ikke ligger i noe av dem, i en integrand som
-  også har annet innhold, kan bli oversett begge ganger uten varsel.
+* **Numerisk integrasjon** bruker en felles periode når variabelen bare inngår i sinus
+  og cosinus med samme absolutte rasjonale frekvens. Hele perioder og resten regnes hver for seg.
+  Uten kjent oversikt over stasjonære punkter søker motoren i opptil åtte indre uttrykk.
+  Kjente hjelpepunkter fordeles på høyst 32 delintervaller med opptil 60 punkter i hvert.
+  Ved overskredet grense eller uenighet mellom oppdelingene får eleven en melding.
+  Ved kjente punkter, også endepunkter, som er over 100 ganger høyere i absoluttverdi enn naboene innenfor intervallet
+  i avstand 10⁻¹² prøves også avstander ned til 10⁻²⁰. En ukjent topp mellom alle prøvepunktene kan fortsatt overses.
+* **Røtter nær åpne kanter og poler** undersøkes på hver side av lineære grenser
+  og rasjonale nullpunkter til polynomer opp til grad 12. For grad 2–12 prøves også
+  irrasjonale grenser med eksakt forskyvning rundt en tilnærmet rot. Numerisk søk kan overse en grense.
+  Motoren flytter origo til grensen med brøkregning og halverer intervaller med fortegnsskifte.
+  Ekstrakontrollen støtter korte uttrykk med rasjonale tall, sum, produkt, heltallspotenser
+  fra −12 til 12 og naturlig logaritme. For positive heltallspotenser av hele differansen søker den også i grunntallet. Den finner ikke nødvendigvis røtter uten
+  fortegnsskifte, flere røtter svært tett sammen eller røtter som avrundes til selve kanten.
+  Logaritmen bruker flyttall med en sikkerhetsmargin, så kontrollen er ikke et formelt bevis.
 
 ## Definisjonsmengder
 
@@ -201,21 +207,24 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 ## Mangler
 
-* Faktorisering finner ikke alle faktorer av grad 3 eller høyere uten rasjonale røtter
-  (`(x^3+x+1)(x^3-x+1)` står uendret). Svaret er likt inndata, men ikke fullt faktorisert.
-* Matrisene i Utforsk (`A = [[1, 2], [3, 4]]`) tegnes ikke, kan ikke brukes i funksjoner
-  av `x`, og tall hentet ut av en matrise finnes ikke. Punkter og vektorer kan ikke ganges med en
-  matrise; skriv en kolonne (`[[1], [2]]`).
-* I Utforsk kan ukjente bokstaver i en uendelig rekke bare bli glidere med verdien 1 (knappen
-  «Lag glidere» i feilen), og da gir `Rekke(r^k, k, 0, ∞)` «konvergerer ikke». Definer `r` først,
-  eller bruk CAS.
+* Faktorisering søker etter andre- og tredjegradsfaktorer med heltallskoeffisienter.
+  `Faktoriser` prøver rasjonale røtter i t når polynomet kan skrives i t = x^k,
+  for eksempel (x^9 + 2)(x^9 + 3). Kommandoen prøver i tillegg grad 4–8 for polynomer i én variabel med Newton-interpolasjon
+  av divisorverdier og eksakt divisjonskontroll. Likningsløseren bruker det kortere søket.
+  Søket kan stoppe ved mer enn 20 000 kandidater eller når regnebudsjettet er brukt opp.
+  For polynomer av partallsgrad fra 8 til 64 prøves også A² − B² når graden til B²
+  er mindre enn graden til A og A og B har heltallskoeffisienter.
+  Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet.
+* Matriser tegnes ikke som egne figurer. For `A := [[1,2],[3,4]]` virker
+  `f(x) := Determinant(A)*x`. Bruk `A*[[1],[2]]` for et kolonneprodukt.
+  I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
+  `A*(1,2)` gir punktet `(5,11)`. `Element(A; 1,2)` gir 2. Rad og kolonne telles fra 1.
+  Hele figurer transformeres ikke.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
   den ukjente selv er en vinkel (også når trigonometrien står i en definert funksjon av én
   variabel).
 * I appen setter geometrilaget inn dokumentets definisjoner før motoren får uttrykket: en
   definert løpevariabel i `Produkt`/`PartialFractions` kan komme i veien.
-* Antiderivasjon mangler bl.a. `sqrt(x^2+1)`, `sqrt(1-x^2)`, `sin(ln x)`, `x·|x|`, `sin(x)^4`,
-  `sin(x)^2 cos(x)^2`, `1/(x^2+1)^2` og `x/(x^4+1)`. Bestemte integraler av slike regnes numerisk.
 * Dype uttrykk (inntil 600 nivåer) regnes på en egen tråd med stor stakk. Enkelte operasjoner
   på slike, f.eks. integrasjon av hundrevis av nøstede funksjoner, kan ta inntil ca. 10 s i
   debug-bygg før de gir opp.

@@ -67,28 +67,76 @@ fn out_of_budget(p: u64, rest: &BigInt) -> bool {
     p % 128 == 127 && crate::budget::charge(8 * (1 + rest.bits() / 64))
 }
 
+// Bare primtall kan dele resten når alle mindre faktorer er tatt ut.
+// Behold budsjettkontrollene ved samme kandidater som i den vanlige løkka.
+static SQUARE_TRIALS: std::sync::LazyLock<Vec<u64>> = std::sync::LazyLock::new(|| {
+    let limit = TRIAL_LIMIT as usize;
+    let mut composite = vec![false; limit + 1];
+    let mut trials = Vec::new();
+    for p in 2..=limit {
+        if !composite[p] {
+            if p <= limit / p {
+                for multiple in (p * p..=limit).step_by(p) {
+                    composite[multiple] = true;
+                }
+            }
+            trials.push(p as u64);
+        } else if p % 128 == 127 {
+            trials.push(p as u64);
+        }
+    }
+    trials
+});
+
 /// Skriv `n^(1/q)` som `utenfor * innenfor^(1/indeks)` for `n > 0` og `q >= 2`.
 pub(crate) fn extract_root(n: &BigInt, q: u32) -> (BigInt, BigInt, u32) {
     let mut rest = n.clone();
     let mut outside = BigInt::one();
     let mut inside = BigInt::one();
-    let mut p: u64 = 2;
-    while p <= TRIAL_LIMIT {
-        if out_of_budget(p, &rest) {
-            break;
+    // Desimaler fra glidere gir ofte store heltall under kvadratroten.
+    // Samme prøvedivisjon og budsjett, uten å bygge BigInt for hver kandidat.
+    if q == 2
+        && let Some(mut value) = rest.to_u64()
+    {
+        for &p in SQUARE_TRIALS.iter() {
+            if (p % 128 == 127 && out_of_budget(p, &BigInt::from(value))) || p * p > value {
+                break;
+            }
+            if value.is_multiple_of(p) {
+                value /= p;
+                let mut count = 1;
+                while value.is_multiple_of(p) {
+                    value /= p;
+                    count += 1;
+                }
+                outside *= p.pow(count / 2);
+                if count % 2 != 0 {
+                    inside *= p;
+                }
+            }
         }
-        let bp = BigInt::from(p);
-        if num_traits::pow(bp.clone(), q as usize) > rest {
-            break;
+        rest = BigInt::from(value);
+    } else {
+        let mut p: u64 = 2;
+        while p <= TRIAL_LIMIT {
+            if out_of_budget(p, &rest) {
+                break;
+            }
+            let bp = BigInt::from(p);
+            if num_traits::pow(bp.clone(), q as usize) > rest {
+                break;
+            }
+            let mut count = 0u32;
+            while rest.is_multiple_of(&bp) {
+                rest /= &bp;
+                count += 1;
+            }
+            if count > 0 {
+                outside *= num_traits::pow(bp.clone(), (count / q) as usize);
+                inside *= num_traits::pow(bp, (count % q) as usize);
+            }
+            p += if p == 2 { 1 } else { 2 };
         }
-        let mut count = 0u32;
-        while rest.is_multiple_of(&bp) {
-            rest /= &bp;
-            count += 1;
-        }
-        outside *= num_traits::pow(bp.clone(), (count / q) as usize);
-        inside *= num_traits::pow(bp, (count % q) as usize);
-        p += if p == 2 { 1 } else { 2 };
     }
     if let Some(r) = exact_root(&rest, q) {
         outside *= r;
@@ -109,6 +157,22 @@ pub(crate) fn extract_root(n: &BigInt, q: u32) -> (BigInt, BigInt, u32) {
         }
     }
     (outside, inside, index)
+}
+
+#[test]
+fn square_root_trial_division_preserves_large_integers() {
+    for (n, out, rest) in [
+        (1_u64, 1_u64, 1_u64),
+        (72, 6, 2),
+        (1 << 63, 1 << 31, 2),
+        (99_991_u64.pow(2) * 7, 99_991, 7),
+        (u64::MAX, 1, u64::MAX),
+    ] {
+        assert_eq!(
+            extract_root(&BigInt::from(n), 2),
+            (BigInt::from(out), BigInt::from(rest), if rest == 1 { 1 } else { 2 })
+        );
+    }
 }
 
 /// Primfaktorer med multiplisitet. Det som ikke deles av små primtall blir én siste faktor.

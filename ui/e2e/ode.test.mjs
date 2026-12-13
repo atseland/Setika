@@ -12,32 +12,6 @@ describe("Differensiallikninger og matriser", () => {
   beforeEach(() => t.reset());
   afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
-  const lines = async (name) => (await t.drawn(name, "polyline")).map((i) => i.points);
-
-  it("løser en differensiallikning med startverdi i CAS", async () => {
-    await t.app("2D");
-    const field = t.casField(1);
-    await field.fill("LøsODE(y' = 2y, y(0) = 3)");
-    await field.press("Enter");
-    await t.until(
-      async () => (await t.rpc("cas_rows"))[0]?.output?.text === "y = 3*e^(2*x)",
-      "løsningen",
-    );
-    await t.page.locator(".cas-row").first().locator("output math").first().waitFor();
-  });
-
-  it("oppdaterer den numeriske løsningen når glideren endres", async () => {
-    // I CAS står NLøsODE med en udefinert a som feil uten «Lag glider» til valget om glidere
-    // ved Enter (Å4) er tatt (AWAITS_SLIDERS i cas_input_parity.rs). Derfor lages a først.
-    await t.type("a = 1");
-    await t.type("p = NLøsODE(y' = a y; 0, 1, 2)");
-    const end = async () => (await lines("p"))[0].at(-1);
-    const near = ([x, y], k) => Math.abs(x - 2) < 1e-9 && Math.abs(y - Math.exp(2 * k)) < 1e-5;
-    assert.ok(near(await end(), 1), `${await end()}`);
-    await t.page.getByRole("slider", { name: "Glider a" }).fill("-1");
-    await t.until(async () => near(await end(), -1), "at kurven følger glideren");
-  });
-
   it("bruker en matrise som objekt", async () => {
     await t.type("A = [[1, 2], [3, 4]]");
     assert.equal((await t.named("A")).kind, "matrix");

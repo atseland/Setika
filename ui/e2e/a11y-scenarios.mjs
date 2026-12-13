@@ -324,9 +324,9 @@ export const SCENARIOS = {
       .click();
     await t.page
       .getByRole("menu", { name: "Flere" })
-      .getByRole("menuitem", { name: "Substituer", exact: true })
+      .getByRole("menuitem", { name: "Bytt", exact: true })
       .click();
-    await t.dialog("Substituer").waitFor();
+    await t.dialog("Bytt").waitFor();
     await check(name);
   },
   // Lappene i CAS og feil ved feltet. Beskjeden med «Angre» etter sletting og merknaden «Definert i

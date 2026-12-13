@@ -62,7 +62,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
           <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
-          <button type="submit" class="primary">
+          <button type="submit" class="tekstknapp primar">
             {t("rename.submit")}
           </button>
         </div>

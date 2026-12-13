@@ -91,6 +91,10 @@ fn settings_mark_the_document_as_changed() {
     assert!(!s.dirty());
     decimals(&mut s, 4);
     assert!(s.dirty());
+    assert!(s.undo());
+    assert!(!s.dirty());
+    assert!(s.redo());
+    assert!(s.dirty());
     s.new_document();
     // Et nytt dokument får appens standardvalg, ikke forrige dokuments.
     assert_eq!(s.settings(), DocSettings::default());
@@ -201,7 +205,7 @@ fn properties_apply_to_several_objects_and_survive_saving() {
     // Ett angresteg for hele endringen.
     s.undo();
     s.undo();
-    assert_eq!(s.object_props(&[a])[0].color, "--geo-ink");
+    assert_eq!(s.object_props(&[a])[0].color, "--obj-1");
     assert_eq!(s.object_props(&[b])[0].condition, "");
 
     let bad = ObjectPatch { condition: Some("ukjent_1 > 0".into()), ..ObjectPatch::default() };
@@ -267,6 +271,7 @@ fn inequalities_texts_and_sliders_are_drawn_and_exported() {
         transparent: false,
     };
     let svg = s.export_svg(&request).unwrap();
+    assert!(svg.contains("<desc>Grafikkfeltet"));
     assert!(svg.starts_with("<svg xmlns=") && svg.trim_end().ends_with("</svg>"));
     assert!(svg.contains(r#"width="1000" height="1000" viewBox="0 0 500 500""#), "{svg}");
     assert!(svg.contains(&format!(r#"data-object="{f}""#)));
@@ -402,6 +407,13 @@ fn app_settings_and_exam_mode_through_the_commands() {
 
     let status = rpc::call(&mut host, "exam_start", json!({ "blockPaste": true })).unwrap();
     assert_eq!(status["active"], true);
+    let mut doc = host.session.settings();
+    doc.space_axes[2] = "Høgd".into();
+    doc.graphics.x_label = "Tid".into();
+    rpc::call(&mut host, "set_settings", json!({"settings":doc})).unwrap();
+    assert_eq!(host.session.settings(), doc);
+    assert_eq!(reload(&host.session).settings(), doc);
+    assert!(host.app_settings().defaults.space_axes[2].is_empty());
     assert_eq!(rpc::call(&mut host, "recent_files", json!({})).unwrap(), json!([]));
     let summary = rpc::call(&mut host, "exam_end", json!({})).unwrap();
     assert_eq!(summary["focusLosses"], 0);

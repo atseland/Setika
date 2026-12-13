@@ -343,13 +343,46 @@ impl crate::Construction {
 pub(crate) fn is_literal_angle(name: &str, args: &[Expr]) -> bool {
     commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Angle))
         && matches!(args.len(), 2 | 3)
-        && args.iter().all(|a| matches!(a, Expr::Tuple(v) if v.len() == 2))
+        && [2, 3].iter().any(|n| args.iter().all(|a| matches!(a, Expr::Tuple(v) if v.len() == *n)))
+}
+
+/// I rommet er vinkelen uorientert. Bruk skalarproduktet og lengdene.
+fn space_angle(args: &[Expr]) -> Option<Expr> {
+    let tuples = args
+        .iter()
+        .map(|a| match a {
+            Expr::Tuple(v) if v.len() == 3 => Some(v.as_slice()),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let delta = |a: &[Expr], b: &[Expr]| {
+        a.iter().zip(b).map(|(x, y)| bin(BinaryOp::Sub, x.clone(), y.clone())).collect::<Vec<_>>()
+    };
+    let (u, v) = match tuples.as_slice() {
+        [a, b] => (a.to_vec(), b.to_vec()),
+        [a, b, c] => (delta(a, b), delta(c, b)),
+        _ => return None,
+    };
+    let product = |a: &[Expr], b: &[Expr]| {
+        bin(
+            BinaryOp::Add,
+            dot(&a[0], &a[1], &b[0], &b[1]),
+            bin(BinaryOp::Mul, a[2].clone(), b[2].clone()),
+        )
+    };
+    let length = Expr::call("sqrt", vec![bin(BinaryOp::Mul, product(&u, &u), product(&v, &v))]);
+    Some(Expr::call("acos", vec![bin(BinaryOp::Div, product(&u, &v), length)]))
 }
 
 /// Vinkelen mellom to vektorer (i `[0, π]`), eller for tre punkter vinkelen ved det midterste,
 /// mot urviseren fra det første til det siste (i `[0, 2π⟩`), slik geometrien måler dem. `None` når
 /// omløpsretningen til tre punkter ikke kan avgjøres.
 pub(crate) fn literal_angle(args: &[Expr]) -> Option<Expr> {
+    if let Some(Expr::Tuple(v)) = args.first()
+        && v.len() == 3
+    {
+        return space_angle(args);
+    }
     let pairs: Vec<(&Expr, &Expr)> = args
         .iter()
         .map(|a| match a {

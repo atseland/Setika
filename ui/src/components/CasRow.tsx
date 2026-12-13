@@ -1,13 +1,18 @@
+import { chooseRow } from "./CasTools";
+import { tool } from "../layout";
+import { pickFromRow, graphTarget, setGraphTarget } from "../workTools";
 // Én lagret rad i CAS-loggen: radnummer, øye, inntasting, svar med merker («Definisjon»/«Likning»,
-// «Fra figuren», «Nye punkter»), S⇔D, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
+// «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
 // fra bølge 1R festes i CasRowExtras (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
 import { type Accessor, Show } from "solid-js";
 import { type CasRow as CasRowDto } from "../api";
 import { errorText, t } from "../i18n";
 import { rowLines } from "../lists";
 import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../sliders";
+import { linearCas, linearAnswer } from "../linearCas";
 import Clip from "./Clip";
 import Formula from "./Formula";
+import DecimalSuggestion from "./DecimalSuggestion";
 import InputError from "./InputError";
 import ResultLines from "./ResultLines";
 import Note from "./Note";
@@ -31,6 +36,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     ctx;
   const { reading, setReading, flip, interpret, check, remove, focusRow, setUnreadable } = ctx;
   const row = index + 1;
+  const flipLabel = () => t(slot().showingDecimal ? "cas.toExact" : "cas.toDecimal", { row });
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = () => rowObject(slot());
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
@@ -41,6 +47,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   };
   // Raden er et mattefelt mens den er valgt, endret eller har en feil; ellers vises inndataen som
   // matte (brukerens valg g), og fokus på den gjør den til et felt.
+  const chosen = () =>
+    graphTarget() !== undefined ? graphTarget() === slot().object : current() === row;
   const editing = () => current() === row || changed(row) || failure() !== undefined;
   const latex = () => slot().inputDisplay ?? (slot().inputViewLatex || undefined);
   const isMarked = () => {
@@ -61,6 +69,26 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // Ctrl/Cmd-trykket gir ikke fokus: en vist rad blir ellers et mattefelt før klikket kommer, og
   // klikket går tapt. Av samme grunn tømmes merkingen ved trykket, ikke ved klikket.
   function markPress(event: MouseEvent) {
+    if (
+      !event.ctrlKey &&
+      !event.metaKey &&
+      event.button === 0 &&
+      !(event.target as Element).closest("button, .nestesteg, .cas-side")
+    ) {
+      const id = slot().object;
+      if (id !== undefined && tool() !== "move" && (event.target as Element).closest(".svar")) {
+        event.preventDefault();
+        event.stopPropagation();
+        pickFromRow(id);
+        return;
+      }
+      if (chooseRow(row)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if ((event.target as Element).closest(".svar")) setActive(row);
+    }
     if (event.ctrlKey || event.metaKey) {
       if (object()) event.preventDefault();
     } else if (!(event.target as Element).closest(".cas-side, .nestesteg")) clearMarks();
@@ -74,8 +102,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       class={[
         "cas-row casrad",
         {
-          selected: current() === row,
-          "er-aktiv": current() === row,
+          selected: chosen(),
+          "er-aktiv": chosen(),
           marked: isMarked(),
           "cas-merke": !!subtask(),
         },
@@ -153,9 +181,12 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 data-text={slot().input}
                 aria-label={t("cas.input", { row })}
                 aria-description={subtaskLabel()}
-                onFocus={() => setActive(row)}
+                onFocus={() => {
+                  setGraphTarget(undefined);
+                  setActive(row);
+                }}
               >
-                <Show when={!subtask() && latex()} fallback={slot().input}>
+                <Show when={!linearCas() && !subtask() && latex()} fallback={slot().input}>
                   {(shown) => <Formula latex={shown()} text={slot().input} wrap />}
                 </Show>
               </div>
@@ -172,7 +203,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               known={{ text: slot().input, latex: slot().inputLatex || null }}
               onInput={(value) => setDraft(row, value)}
               onUnreadable={(error) => setUnreadable(row, error)}
-              onFocus={() => setActive(row)}
+              onFocus={() => {
+                setGraphTarget(undefined);
+                setActive(row);
+              }}
               onKeyDown={(event) => keys(event, row)}
               autofocus={current() === row}
             />
@@ -183,6 +217,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             <InputError
               error={e()}
               id={`cas-error-${row}`}
+              onCorrect={(source) => ctx.rewrite(row, source)}
               onCreateSliders={() => void show(row, true, true)}
             />
           )}
@@ -218,7 +253,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               <Show when={slot().result.length > 0}>
                 <Clip>
                   <output class="mat">
-                    <ResultLines lines={rowLines(slot())} wrap />
+                    <Show
+                      when={linearCas()}
+                      fallback={<ResultLines lines={rowLines(slot())} wrap />}
+                    >
+                      <span class="kode" style={{ "white-space": "pre-wrap" }}>
+                        {linearAnswer(slot())}
+                      </span>
+                    </Show>
                   </output>
                 </Clip>
               </Show>
@@ -283,17 +325,13 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 <button
                   type="button"
                   class="ikonknapp cas-flip"
-                  aria-label={t("cas.flip", { row })}
-                  title={t("cas.flip", { row })}
+                  aria-label={flipLabel()}
+                  title={flipLabel()}
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void flip(row)}
                 >
-                  <svg class="ik cas-flip-ik" viewBox="0 0 44 18" aria-hidden="true">
-                    <path d="M10 4.5C8.5 2 2 2 2 5.5S10 8.5 10 12.5 3.5 17 1.5 14" />
-                    <path d="M15 7h14M15 11h14M17.5 4.5 14.5 9l3 4.5M26.5 4.5l3 4.5-3 4.5" />
-                    <path d="M32 1.5v15h4a7.5 7.5 0 0 0 0-15z" />
-                  </svg>
+                  <span aria-hidden="true">{slot().showingDecimal ? "=" : "≈"}</span>
                 </button>
               </Show>
             </div>
@@ -325,6 +363,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               </div>
             )}
           </Show>
+          <Show when={slot().decimalSuggestion}>
+            {(source) => (
+              <DecimalSuggestion
+                source={source()}
+                onAccept={(text) => ctx.rewrite(row, text, slot().mode)}
+              />
+            )}
+          </Show>
           <Show when={slot().fromFigure}>
             {(figure) => <Note class="hint cas-figure" note={figure()} />}
           </Show>
@@ -339,12 +385,21 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           {/* Ett navn har én definisjon (R-a): feilen og påstanden peker til raden som definerer. */}
+          <Show when={!slot().error && slot().note}>
+            {(note) => (
+              <Note
+                class={
+                  slot().definedIn
+                    ? "hint cas-figure cas-defined-above"
+                    : "hint cas-figure cas-note"
+                }
+                note={note()}
+              />
+            )}
+          </Show>
           <Show when={slot().definedIn}>
             {(at) => (
               <>
-                <Show when={!slot().error && slot().note}>
-                  {(note) => <Note class="hint cas-figure cas-defined-above" note={note()} />}
-                </Show>
                 <button
                   type="button"
                   class="tekstknapp kant cas-go-to"
@@ -390,7 +445,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
-          <Show when={current() === row && slot().status === "ok"}>
+          <Show when={chosen() && slot().status === "ok"}>
             <NextSteps ctx={ctx} row={row} saved figure={slot().figure} object={slot().object} />
           </Show>
         </Show>

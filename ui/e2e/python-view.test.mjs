@@ -219,9 +219,10 @@ test("sanntidssjekk: bare reelle feil, etter en pause, aldri på linjen markøre
   assert.equal(await mark.innerText(), "raduis");
   // Ingen merknad på linjen eleven skriver i.
   await app.page.keyboard.press("ControlOrMeta+End");
-  await app.page.keyboard.type("\nprint(hoyde)");
-  await app.page.waitForTimeout(1500);
-  assert.equal(await mark.count(), 1);
+  // En ny feil på linjen over viser at sjekken har kjørt på den nye teksten.
+  await app.page.keyboard.type("\nprint(bredde)\nprint(hoyde)");
+  await mark.filter({ hasText: "bredde" }).waitFor();
+  assert.equal(await mark.count(), 2);
   // F8 går til merknaden og leser den opp.
   await app.page.keyboard.press("F8");
   assert.equal(await app.page.locator(".cm-activeLine").innerText(), "print(raduis)");
@@ -231,7 +232,7 @@ test("sanntidssjekk: bare reelle feil, etter en pause, aldri på linjen markøre
     .waitFor();
   // Nå står markøren på linje 2: merknaden der skjules, og linjen eleven forlot, får sin.
   await mark.filter({ hasText: "hoyde" }).waitFor();
-  assert.equal(await mark.count(), 1);
+  assert.equal(await mark.count(), 2);
   await choose("Sjekk koden mens jeg skriver");
   await app.page.keyboard.press("Escape");
   assert.equal(await mark.count(), 0);

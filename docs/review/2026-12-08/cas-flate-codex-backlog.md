@@ -20,17 +20,18 @@ Sjekket mot koden ved opprydding ([gjenstar.md](../../gjenstar.md) har de åpne)
 |---|---|---|
 | A3 | **Rettet** | Raden holder objektets id i minnet; filen lagrer navn og leser det om til id (commit `961fb84`; `crates/skolecas-api/tests/cas_tool_rows.rs:126` og `:143`) [kode]. |
 | A9/B3 | **Rettet** | `a11y_tool_pick` (`crates/skolecas-api/src/a11y.rs:518`) kaller `pick_in`, som i CAS går gjennom `as_cas_row` og `adopt` (`session/tools.rs:76–107`). `cas_every_object.rs:244–255` plukker to punkter med `a11y_tool_pick` og får raden `a := Linjestykke(A, B)`; ett angresteg tar alt [kode]. Beskrivelsen i tabellen under («går rett til `plane_pick`») stemmer ikke lenger. |
-| A7 | Åpen | Ikke gjenskapt; ingen lagret «ønsket vist» (se H3 i [en-flate-backlog.md](../2026-12-09/en-flate-backlog.md)) [docs]. |
-| A5 | Åpen | Ikke gjenskapt; ingen test med `cos(60)` i `crates/skolecas-api` [docs]. |
-| B4 | Åpen | `number_only` i `crates/skolecas-api/src/cas_rows.rs:1331` skjuler øyet for alle svar som er et tall uten frie symboler, også `Deriver(2x + 3)` [kode]. |
+| A7 | Testet 2026-12-12 | Direkte retting virker (E2). H3 ved endring i en annen rad står igjen som V5. |
+| A5 | Rettet | Gradmodus kontrollert med `cos(60)` i `school.rs`. |
+| B4 | Rettet | Konstant derivert kan tegnes i 2D. Se `gjennomgang.test.mjs`. |
 | B7 | Uklart | `speak_answer` (`crates/skolecas-api/src/a11y/speech.rs:691`) deler på « ∨ », men om ≈-svar tolkes, er ikke sjekket [docs]. |
-| A4, A6, A8, A11, B6 | Åpne | Ikke sjekket ved opprydding utover at de ikke står som rettet i git-loggen [docs]. |
+| B6 | Rettet | Markdown-svaret kan limes tilbake i CAS, se `school.rs`. |
+| A4, A6, A8, A11 | Lukket 2026-12-12 | A6 virket allerede. De øvrige er rettet. Testet i `cas_consistency.rs` (E14–E17). |
 
 ## Avvist
 
 | Kode | Funn | Grunn |
 |---|---|---|
-| A1 | Slett rad fjerner også punkter laget i Geometri-fanen | **Brukerens valg (Q5):** punktene som står under raden som «Nye punkter», går med raden; ett angresteg tar alt tilbake. Testen `deleting_a_typed_row_takes_unlisted_points_from_another_tab_and_one_undo_restores_all` dekker det. Ordet «Nye» passer dårlig for punkter fra en annen fane; vurder ordlyden. |
+| A1 | Slett rad fjerner også punkter laget i Geometri-fanen | **Brukerens valg (Q5):** punktene som står under raden som «Punkter», går med raden; ett angresteg tar alt tilbake. Testen `deleting_a_typed_row_takes_unlisted_points_from_another_tab_and_one_undo_restores_all` dekker det. Brukeren valgte «Punkter» (V10, O3) 2026-12-12. |
 
 ## Venter
 

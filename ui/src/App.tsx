@@ -32,16 +32,24 @@ import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
 import { openHelp } from "./help";
 import { onMac } from "./shortcuts";
-import { CORE, hasColumn, selectTool, variantOf } from "./geometryTools";
-import { app, graphicsShown, setTool, surfaceReady, tool } from "./layout";
-import { documentState, redo, refresh, undo } from "./state";
+import {
+  allToolsOpen,
+  coreOfApp,
+  hasToolHeader,
+  selectTool,
+  setAllToolsOpen,
+  variantOf,
+} from "./geometryTools";
+import { pendingOperation, setPendingOperation } from "./workTools";
+import { app, setTool, surfaceReady, tool } from "./layout";
+import { documentState, redo, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
 import { ariaBool } from "./aria";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
-import "./styles/utforsk.css";
+import "./styles/input-menu.css";
 import "./styles/egenskaper.css";
 import "./styles/shell.css";
 import "./styles/geometri.css";
@@ -110,20 +118,48 @@ export default function App() {
       void cancel().then((had) => had || setTool("move"));
       return;
     }
-    // Kjerneverktøy 1–6 der verktøykolonnen vises; i felt og menyer er sifrene vanlige tegn.
+    // Verktøygruppene 1–6 (2D) / 1–5 (3D) der verktøyhodet vises; i felt og menyer er sifrene tegn.
+    if (event.key === "Escape" && !event.defaultPrevented && !previewing && pendingOperation()) {
+      event.preventDefault();
+      setPendingOperation(undefined);
+      return;
+    }
+    const groups = hasToolHeader() ? coreOfApp() : [];
     if (
       !previewing &&
-      hasColumn() &&
-      graphicsShown() &&
-      /^[1-6]$/.test(event.key) &&
+      groups.length > 0 &&
+      /^[1-9]$/.test(event.key) &&
       !(event.metaKey || event.ctrlKey || event.altKey)
+    ) {
+      const index = Number(event.key) - 1;
+      const into = event.target;
+      const typing =
+        writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
+      if (
+        index < groups.length &&
+        !typing &&
+        !(into instanceof Element && into.closest('[role="menu"], [role="dialog"]'))
+      ) {
+        event.preventDefault();
+        selectTool(variantOf(groups[index]));
+        return;
+      }
+    }
+    // Alt+V åpner eller lukker «Alle verktøy» (tasten, ikke tegnet: ⌥V gir √ på Mac).
+    if (
+      !previewing &&
+      groups.length > 0 &&
+      event.altKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      event.code === "KeyV"
     ) {
       const into = event.target;
       const typing =
         writes(into) || into instanceof HTMLInputElement || into instanceof HTMLSelectElement;
-      if (!typing && !(into instanceof Element && into.closest('[role="menu"], [role="dialog"]'))) {
+      if (!typing && !(into instanceof Element && into.closest('[role="menu"], dialog[open]'))) {
         event.preventDefault();
-        selectTool(variantOf(CORE[Number(event.key) - 1]));
+        setAllToolsOpen(!allToolsOpen());
         return;
       }
     }
@@ -151,6 +187,10 @@ export default function App() {
     }
     // Tekstfelt har sin egen angring.
     if (previewing || writes(event.target)) return;
+    if (!surfaceReady() && (key === "z" || key === "y")) {
+      event.preventDefault();
+      return;
+    }
     if (key === "z") (event.shiftKey ? redo : undo)();
     else if (key === "y") redo();
     else return;
@@ -162,7 +202,7 @@ export default function App() {
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
     const unmenu = onHost<MenuAction>("menu", fileCommand);
-    void refresh();
+    // startPreferences laster dokumentet én gang etter at språk og utsnitt er klare.
     void showAppNotices();
     const unexam = watchExam();
     void refreshExam().then(() => (void offerPendingLog(), startPreferences()));

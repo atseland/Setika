@@ -162,6 +162,8 @@ struct Preview {
 
 #[derive(Deserialize)]
 struct CasInput {
+    #[serde(default)]
+    request: u64,
     row: usize,
     text: String,
     mode: CasMode,
@@ -374,8 +376,8 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             host.session.set_surface(arguments::<Surface>(args)?.surface);
             reply(host.document_state())
         }
-        "undo" => reply(host.session.undo()),
-        "redo" => reply(host.session.redo()),
+        "undo" => reply(host.history_step(false)),
+        "redo" => reply(host.history_step(true)),
         "tool_click" => reply(host.session.tool_click(&arguments::<Click>(args)?.click)),
         "tool_value" => reply(host.session.tool_value(&arguments::<Text>(args)?.text)),
         "tool_cancel" => reply(host.session.tool_cancel()),
@@ -386,7 +388,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "cas_rows" => reply(host.session.cas_rows()),
         "cas_eval" => {
             let a: CasInput = arguments(args)?;
-            reply(host.session.cas_eval(a.row, &a.text, a.mode))
+            reply(host.session.cas_request(a.request, a.row, &a.text, a.mode))
         }
         "cas_add_subtask" => reply(host.session.cas_add_subtask()),
         "cas_delete" => reply(host.session.cas_delete_reporting(arguments::<Row>(args)?.row)),

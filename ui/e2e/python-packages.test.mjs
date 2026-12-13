@@ -13,9 +13,9 @@ const packages = async () => ((await app.panel().getAttribute("data-packages")) 
 const status = () => app.page.locator(".python-phase-text");
 
 /** Siden på nytt, med scipy-hjulet bremset så ventingen er lett å treffe. */
-async function slowScipy() {
+async function slowScipy(wait = () => sleep(3000)) {
   await app.page.route("**/scipy-*.whl", async (route) => {
-    await sleep(3000);
+    await wait();
     await route.continue();
   });
   await app.page.reload();
@@ -51,20 +51,47 @@ test("Kjør før pakken er lastet viser «Laster scipy …» og gir så riktig r
   assert.doesNotMatch(await status().innerText(), /Laster/);
 });
 
-test("Stopp mens kjøringen venter på en pakke", async () => {
+test("Stopp av elevkode under bakgrunnslasting lar scipy fullføre", async () => {
   await slowScipy();
+  await app.setCode('print("start")\nwhile True:\n    pass');
+  await app.run();
+  await app.output().getByText("start", { exact: false }).first().waitFor();
+  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+  await app.setCode("import scipy, numpy, packaging.version\nprint('klar')");
+  await app.run();
+  await app.finished();
+  assert.match(await app.output().innerText(), /^klar/m);
+});
+
+test("pandas kan lese og summere en tabell uten nett", async () => {
+  await app.setCode("import pandas as pd\nprint(pd.DataFrame({'pris': [5, 7]})['pris'].sum())");
+  await app.run();
+  await app.finished();
+  assert.match(await app.output().innerText(), /^12\s/);
+});
+
+test("Stopp mens kjøringen venter på en pakke", async () => {
+  const gate = Promise.withResolvers();
+  await slowScipy(() => gate.promise);
   await app.setCode('import scipy\nprint("skal ikke vises")');
   await app.run();
   await status()
     .filter({ hasText: /Laster .*scipy/ })
     .waitFor({ timeout: 10_000 });
-  const before = Date.now();
-  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
-  await app.finished();
-  assert.ok(Date.now() - before < 2000, "Stopp svarer med en gang");
+  try {
+    await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+    await app.finished();
+  } finally {
+    gate.resolve();
+  }
   assert.match(await app.output().innerText(), /Stoppet/);
   // Koden kjøres ikke når pakken er ferdig, og en ny kjøring virker.
-  await sleep(4000);
+  await app.page.waitForFunction(
+    () => document.querySelector(".python-panel")?.dataset.packages?.split(",").includes("scipy"),
+    null,
+    { timeout: 120_000 },
+  );
   assert.doesNotMatch(await app.output().innerText(), /skal ikke vises/);
   await app.setCode("import scipy\nprint('ok')");
   await app.run();

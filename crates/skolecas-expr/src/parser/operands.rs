@@ -170,12 +170,21 @@ impl Parser {
                 _ => fail(msg!("parse.listSemicolon", name = &name)),
             };
         }
+        if groups.len() == 1
+            && groups[0].len() == 2
+            && commands::find_any_case(commands::Owner::Measure, &name).map(|c| c.op)
+                == Some(Op::Measure(commands::MeasureOp::Cross))
+        {
+            let mut args = groups.swap_remove(0);
+            let right = args.remove(1);
+            return Ok(Expr::binary(crate::BinaryOp::Cross, args.remove(0), right));
+        }
         let layout = commands::layout_of(&name);
         match groups.len() {
             1 => {
                 let args = groups.swap_remove(0);
                 // `Deriver(f; x)`: valgene står etter semikolon.
-                if let Some(main) = commands::strict_main(&name)
+                if let Some(main) = commands::strict_main(&name, args.len())
                     && args.len() > main
                 {
                     let example = crate::to_text(&Expr::Call { name: name.clone(), args });

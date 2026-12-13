@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { assertWebviewVisible, casSet, startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, casFocus, casSet, startApp, SHOTS } from "./app.mjs";
 import { contentIn, cropToPng, decodePng } from "./png.mjs";
 
 let app;
@@ -18,7 +18,6 @@ const until = (what, check, timeout = 30_000) =>
 const fieldSelector = (row) => `[aria-label="CAS-inntasting for rad ${row}"]`;
 const field = (row) => b.$(fieldSelector(row));
 const tab = (name) => b.$(`//*[@role="tab"][normalize-space()="${name}"]`);
-const button = (name) => b.$(`//button[normalize-space()="${name}"]`);
 
 /** Antall lagrede rader: feltene er ett per rad, pluss feltet nederst. */
 const savedRows = () =>
@@ -120,6 +119,93 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     { timeout: 120_000 },
   );
   afterEach(() => app?.stop());
+
+  it("E28 beholder produktet når eleven redigerer og lagrer på nytt", async () => {
+    await type("a b");
+    await casFocus(b, 1);
+    assert.equal((await inputs())[0], "a b");
+    await b.keys("End");
+    await b.keys("+");
+    await b.keys("1");
+    await b.keys("Enter");
+    await until("produktet står med mellomrom", async () =>
+      /^a b\s*\+\s*1$/.test((await inputs())[0]),
+    );
+  });
+
+  it("E20 teller alle toppene og viser roten på riktig side av kanten", async () => {
+    await type("Integral(1+10^5*e^(-10^10*sin(x)^2); x,1,1+100π)");
+    assert.match(await answer(1), /491[.,]40/);
+    await type("NLøs(ln(x-1)+27+x=0,0<=x<=3; x)");
+    assert.match(await answer(2), /1[.,]00000000000069/);
+    await casSet(b, 3, "Integral(1+10^5*e^(-10^10*sin(x)^2)+x/1000; x,1,1+2000π)");
+    await b.keys("Enter");
+    await until("advarsel om smal topp", async () =>
+      b.execute(() => document.body.innerText.includes("smal topp")),
+    );
+    assert.equal(await answer(3), "");
+  });
+
+  it("Avrundet visning beholder eksakt verdi i neste rad", async () => {
+    await type("sqrt(2)");
+    await (await b.$(".cas-flip")).click();
+    await until("avrundet rot", async () => /1[.,]41/.test(await answer(1)));
+    await type("$1^2");
+    const square = await b.execute(() => {
+      const row = document.querySelectorAll(".cas-row")[1];
+      const line = row.querySelector("output .result-line");
+      return [
+        line?.dataset.sign,
+        line?.querySelector("math mn")?.textContent,
+        row.querySelector("output")?.textContent,
+      ];
+    });
+    assert.deepEqual(square.slice(0, 2), ["equals", "2"], JSON.stringify(square));
+  });
+
+  it("Reelle og komplekse faktorer og numerisk løsning", async () => {
+    await type("Faktoriser(x^2+1)");
+    await type("CFaktoriser(x^2+1)");
+    await type("Løs(cos(x)=x; x)");
+    await until("numerisk løsning", async () => /0[.,]73/.test(await answer(3)));
+    assert.doesNotMatch(await answer(1), /i/);
+    assert.match(await answer(2), /i/);
+    await until("forklaring under løsningen", async () =>
+      b.execute(() => document.body.innerText.includes("Fant ingen eksakt løsning")),
+    );
+  });
+
+  it("Skjøting og lokale og globale ekstremverdier", async () => {
+    await type("f(x) := x, x < 1; 2*x-1, x >= 1");
+    await type("Integral(f)");
+    await until("felles konstant", async () => (await answer(2)).includes("C"));
+    await type("g(x) := x^2, -1 <= x <= 2");
+    await type("Maks(g)");
+    await type("Ekstremalpunkt(g)");
+    await until("indre minimum", async () => (await answer(5)).includes("Bunnpunkt"));
+    assert.doesNotMatch(await answer(5), /Toppunkt/);
+    assert.match(await answer(4), /4/);
+  });
+
+  it("Bytt lager en ny funksjon med tre bytter", async () => {
+    await type("f(x) := a*x^2+b*x+c");
+    await type("g(x) := Bytt(f; a=2, b=3, c=1)");
+    await type("g(2)");
+    await until("g(2) er 15", async () => (await answer(3)).includes("15"));
+    assert.match(await answer(1), /a/);
+  });
+
+  it("E16 skjuler og viser f mens g bruker den", async () => {
+    await type("f(x) := x^2");
+    await type("g(x) := f(x)+1");
+    await until("begge grafer vises", async () => (await shownRows()).join() === "1,2");
+    for (const expected of ["2", "1,2"]) {
+      await (await b.$$(".cas-row .cas-eye"))[0].click();
+      await until("synlige rader " + expected, async () => (await shownRows()).join() === expected);
+    }
+    await type("g(2)");
+    await until("g(2) er 5", async () => (await answer(3)).includes("5"));
+  });
 
   it("A1: «Lag glidere» setter gliderradene over raden", async () => {
     await type("f(x) = a x^2 + b");
@@ -264,6 +350,12 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     assert.match(text, /Slettet A og 2 objekter som bygde på det: B, s/, text);
     assert.match(text, /Angre/);
     assert.equal(await savedRows(), 0, "punktet og de avhengige radene er borte");
+    const free = await b.execute(() => {
+      const toast = document.querySelector(".toast").getBoundingClientRect();
+      const send = document.querySelector("#panel-cas .sendknapp").getBoundingClientRect();
+      return toast.bottom <= send.top;
+    });
+    assert.ok(free, "angremeldingen står over sendeknappen");
     await shot("A3-melding");
 
     await (await toast.$(".toast-action")).click();
@@ -274,7 +366,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await shot("A3-etter-angre");
   });
 
-  it("A4: 3D med CAS-panelet: flate og punkt fra CAS, romverktøyene i «Verktøy»", async () => {
+  it("A4: 3D med CAS-panelet: flate og punkt fra CAS, romverktøyene i «Alle verktøy»", async () => {
     await assertWebviewVisible(b);
     await (await tab("3D")).click();
     await (await b.$(".space[data-quality]")).waitForExist();
@@ -304,7 +396,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
       `bare ${(content.share * 100).toFixed(2)} % av lerretet avviker fra bakgrunnen`,
     );
 
-    await (await button("Verktøy")).click();
+    await (await b.$('button[data-key="all"]')).click();
     const dialog = await b.$(".alle-verktoy");
     await dialog.waitForDisplayed();
     const tools = await dialog.$$(".verktoyrad");
@@ -383,5 +475,53 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     );
     await shot("A5-merker");
     await shotOf("ol.cas-rows", "A5-merker-utsnitt");
+    const drawing = () => b.execute(() => document.querySelector(".graphics canvas").toDataURL());
+    const before = await drawing();
+    await (await b.$('[aria-label="Meny"]')).click();
+    await (await b.$('//*[@role="menuitem"][contains(., "Innstillinger")]')).click();
+    await (await tab("Lesing og syn")).click();
+    await (
+      await b.$(
+        '//*[@role="switch" and @aria-labelledby=//*[normalize-space()="Skill objekter med mønster og form"]/@id]',
+      )
+    ).click();
+    await (await b.$('//button[normalize-space()="Bruk"]')).click();
+    await until(
+      "merkene forsvinner og lerretet tegnes om",
+      async () =>
+        (await b.$$(".cas-row .pattern-badge")).length === 0 && (await drawing()) !== before,
+    );
+    await shot("A5-uten-merker");
+  });
+
+  it("komma i Sum er skilletegn til eleven velger forslaget", async () => {
+    await type("Sum(2,5, 4)");
+    const offer = await b.$(".decimal-suggestion button");
+    await offer.waitForDisplayed();
+    assert.equal(await offer.getText(), "Mente du Sum(2.5, 4)?");
+    assert.match(await answer(1), /11/);
+    await shot("sum-komma");
+    await offer.click();
+    await until(
+      "samme rad får rettet sum",
+      async () => (await inputs())[0] === "Sum(2.5, 4)" && /6[.,]5/.test(await answer(1)),
+    );
+    await type("Maks(2, 5)");
+    assert.equal((await b.$$(".decimal-suggestion")).length, 0);
+    await shot("sum-rettet");
+  });
+
+  it("desimalkomma kan rettes, og en konstant derivert kan tegnes", async () => {
+    await casSet(b, 1, "2,5*4");
+    await b.keys("Enter");
+    await (await b.$('//button[normalize-space()="Mente du 2.5?"]')).click();
+    await until(
+      "rettet regnestykke",
+      async () => (await savedRows()) === 1 && (await answer(1)).includes("10"),
+    );
+    await type("Deriver(2x + 3)");
+    await (await b.$(".cas-row .cas-eye")).click();
+    await until("derivert vises", async () => (await shownRows()).join() === "2");
+    await shot("konstant-derivert");
   });
 });

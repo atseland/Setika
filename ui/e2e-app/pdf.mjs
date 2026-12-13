@@ -32,7 +32,30 @@ export async function readPdf(file) {
       const text = items.join(" ");
       const ops = await page.getOperatorList();
       const images = ops.fnArray.filter((op) => IMAGE_OPS.has(op)).length;
-      pages.push({ width, height, text, items, images });
+      // Tell bare bilder med synlig kontrast i selve PDF-en. En blank 3D-flate
+      // kan ellers bestå fordi webviewen har lagt inn et bildeobjekt.
+      let hasDrawing = false;
+      for (const [index, op] of ops.fnArray.entries()) {
+        if (op !== OPS.paintImageXObject && op !== OPS.paintInlineImageXObject) continue;
+        const ref = ops.argsArray[index][0];
+        const image =
+          typeof ref === "string"
+            ? await new Promise((resolve) =>
+                (ref.startsWith("g_") ? page.commonObjs : page.objs).get(ref, resolve),
+              )
+            : ref;
+        if (!image?.data || image.width < 100 || image.height < 100) continue;
+        const stride = image.data.length / (image.width * image.height);
+        if (stride !== 3 && stride !== 4) continue;
+        let contrast = 0;
+        for (let i = stride; i < image.data.length; i += stride) {
+          if (Math.abs(image.data[i] - image.data[0]) > 32 && ++contrast > 50) {
+            hasDrawing = true;
+            break;
+          }
+        }
+      }
+      pages.push({ width, height, text, items, images, hasDrawing });
     }
     return { pages };
   } finally {

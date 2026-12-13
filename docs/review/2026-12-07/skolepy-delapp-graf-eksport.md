@@ -9,6 +9,7 @@ inn med Python-delappen eller polylinjene.
 - **Hva:** `ui/src/python/sandbox.ts` fjerner varige lagre fra en sperreliste (indexedDB, caches,
   navigator.storage og flere). `navigator.storageBuckets` står ikke på lista, så elevkode kan fortsatt
   lagre data der.
+- **Status 2026-12-12:** E21 rettet i `sandbox.ts` og testet i `python-sandbox.test.mjs`.
 - **Rotårsak:** en sperreliste blir aldri komplett når nettleserne legger til nye API-er.
 - **Hvorfor det kan vente:** eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Uten
   eksamen er det ingen grense å smugle data over.

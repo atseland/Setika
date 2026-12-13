@@ -22,18 +22,23 @@ pub(crate) struct Entry {
     /// `None` når steget ikke rørte arket.
     sheet: Option<SheetPatch>,
     revision: u64,
+    pub document: Option<String>,
 }
 
 impl Entry {
     /// Steget fra `before` til `after`.
     pub fn new(mut before: Snapshot, after: &State) -> Entry {
         let sheet = before.state.sheet.detach(&after.sheet);
-        Entry { state: before.state, sheet, revision: before.revision }
+        Entry { state: before.state, sheet, revision: before.revision, document: None }
     }
 
     /// Gå til tilstanden steget husker. Gir den, nummeret og steget tilbake til `current`.
     pub fn swap(mut self, mut current: State, revision: u64) -> (State, u64, Entry) {
         let back = self.state.sheet.attach(&mut current.sheet, self.sheet);
-        (self.state, self.revision, Entry { state: current, sheet: back, revision })
+        (
+            self.state,
+            self.revision,
+            Entry { state: current, sheet: back, revision, document: self.document },
+        )
     }
 }

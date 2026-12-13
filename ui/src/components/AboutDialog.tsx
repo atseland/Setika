@@ -5,6 +5,8 @@ import { For, Show } from "solid-js";
 import { version } from "../../package.json";
 import LICENSE from "../../../LICENSE?raw";
 import NOTICE from "../../../NOTICE?raw";
+import licenses from "../generated/licenses.json";
+import dyslexic from "../../../docs/lisenser/OpenDyslexic-OFL.txt?raw";
 import fontsTable from "../../../docs/lisenser-skrifter.md?raw";
 import pythonTable from "../../../docs/lisenser-python.md?raw";
 import { examActive } from "../exam";
@@ -50,6 +52,17 @@ function parts(table: string): Part[] {
 const groups = [
   { title: "about.fonts", parts: parts(fontsTable) },
   { title: "about.python", parts: parts(pythonTable) },
+  {
+    title: "about.libraries",
+    parts: [
+      { name: "OpenDyslexic", license: "OFL-1.1", text: dyslexic },
+      ...licenses.parts.map(({ name, license, indices, source }) => ({
+        name,
+        license,
+        text: [source, ...indices.map((i) => licenses.texts[i])].join("\n\n"),
+      })),
+    ],
+  },
 ] as const;
 
 /** En adresse fra NOTICE. Under eksamen bare som tekst; i appen åpner skallet den i nettleseren. */
@@ -133,7 +146,7 @@ export default function AboutDialog(props: { onClose: () => void }) {
           </For>
         </section>
         <div class="actions">
-          <button type="button" class="primary" onClick={() => props.onClose()}>
+          <button type="button" class="tekstknapp primar" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
         </div>

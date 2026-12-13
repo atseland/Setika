@@ -64,6 +64,15 @@ fn inverse_functions_are_read_in_degrees() {
 
 #[test]
 fn intervals_are_given_in_the_angle_unit() {
+    for (text, _) in everywhere(true, "Løs(sin(x)>1/2; x)") {
+        assert!(
+            text.contains("30°")
+                && text.contains("150°")
+                && text.contains("360°")
+                && text.contains('ℤ'),
+            "{text}"
+        );
+    }
     for line in ["Løs(sin(x) = 1/2, 0 <= x <= 360; x)", "Løs(sin(x) = 1/2, 0° <= x <= 360°; x)"]
     {
         for (text, _) in everywhere(true, line) {
@@ -121,6 +130,22 @@ fn matrices_in_cas_rows_can_be_named() {
 
 /// Grensesnittet ber om opplesing av svarteksten slik den vises.
 #[test]
+fn approximate_answers_are_spoken() {
+    use skolecas_api::Language;
+    let s = session(false);
+    for (lang, relation, alternative) in [
+        (Language::Nb, "er omtrent lik", ", eller "),
+        (Language::Nn, "er om lag lik", ", eller "),
+        (Language::En, "is approximately equal to", ", or "),
+    ] {
+        let lines = s.a11y_speech(&["x ≈ -1.414 ∨ x ≈ 1.414".into(), "x ≈ 2".into()], lang);
+        assert_eq!(lines[0].matches(relation).count(), 2, "{}", lines[0]);
+        assert!(lines[0].contains(alternative));
+        assert_eq!(lines[1], format!("x {relation} 2"));
+    }
+}
+
+#[test]
 fn answers_are_spoken_as_they_are_shown() {
     let spoken = |degrees: bool, line: &str| {
         let shown = match session(degrees).cas_eval(1, line, CasMode::Exact) {
@@ -164,4 +189,59 @@ fn answers_are_spoken_as_they_are_shown() {
             assert!(!said.contains(raw), "{line}: {said}");
         }
     }
+}
+
+fn cas_row(s: &mut Session, nr: usize, line: &str) -> skolecas_api::CasRowDto {
+    let CasResult::Ok { row } = s.cas_eval(nr, line, CasMode::Exact) else { panic!("{line}") };
+    assert!(row.error.is_none(), "{line}: {:?}", row.error);
+    *row
+}
+
+#[test]
+fn degree_measure_uses_the_same_coordinates_as_the_point() {
+    let mut s = session(true);
+    cas_row(&mut s, 1, "A = (cos(60), 0)");
+    cas_row(&mut s, 2, "B = (0, 0)");
+    assert_eq!(cas_row(&mut s, 3, "Avstand(A, B)").output.unwrap().text, "1/2");
+}
+
+#[test]
+fn exported_system_solution_can_be_pasted_back() {
+    let mut s = session(false);
+    cas_row(&mut s, 1, "Løs({x + y = 3, x - y = -1}; x, y)");
+    let md = s.export_markdown().unwrap();
+    let answer = md.lines().last().unwrap().rsplit('|').nth(1).unwrap().trim();
+    assert_eq!(answer, "{x = 1, y = 2}");
+    assert_eq!(cas_row(&mut s, 2, answer).output.unwrap().text, answer);
+}
+
+#[test]
+fn constant_derivative_can_be_shown_but_plain_numbers_have_no_eye() {
+    let mut s = session(false);
+    assert!(cas_row(&mut s, 1, "2").number_only);
+    assert!(!cas_row(&mut s, 2, "Deriver(2x + 3)").number_only);
+    let CasResult::Ok { row } = s.cas_show(2, true) else { panic!() };
+    assert!(row.shown);
+    assert_eq!(row.output.unwrap().text, "f(x) = 2");
+}
+
+#[test]
+fn euler_is_upright() {
+    assert_eq!(cas_row(&mut session(false), 1, "e").output.unwrap().latex, r"\mathrm{e}");
+    assert_eq!(skolecas_expr::to_latex(&skolecas_expr::Expr::Symbol("e".into())), "e");
+}
+
+#[test]
+fn comma_suggestion_keeps_the_original_result_until_accepted() {
+    let mut s = session(false);
+    let row = cas_row(&mut s, 1, "Sum(2,5, 4)");
+    assert_eq!(row.output.unwrap().text, "11");
+    let corrected = row.decimal_suggestion.unwrap();
+    assert_eq!(corrected, "Sum(2.5, 4)");
+    let fixed = cas_row(&mut s, 1, &corrected);
+    assert!(fixed.decimal_suggestion.is_none());
+    assert_eq!(fixed.output.unwrap().text, "6.5");
+    let CalcResult::Ok { answer } = s.calculate("Maks(2,5)", &[]) else { panic!() };
+    assert_eq!(answer.exact.text, "5");
+    assert_eq!(answer.decimal_suggestion.as_deref(), Some("Maks(2.5)"));
 }

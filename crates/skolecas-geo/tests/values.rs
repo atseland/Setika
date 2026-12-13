@@ -9,6 +9,48 @@ fn add(c: &mut Construction, text: &str) -> ObjectId {
     c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))[0]
 }
 
+#[test]
+fn statistical_paths_follow_the_data() {
+    let mut c = Construction::new();
+    add(&mut c, "a=4");
+    add(&mut c, "L={1,2,3,a}");
+    let plots = [add(&mut c, "Histogram(L,2)"), add(&mut c, "Boksplott(L)")];
+    for max in [4., 5.] {
+        set(&mut c, "a", max);
+        for id in plots {
+            let Some(GeoValue::Locus(lines)) = c.value(id) else { panic!() };
+            assert!(lines.iter().flatten().any(|p| (p.x - max).abs() < 1e-9), "{max} {lines:?}");
+        }
+    }
+}
+
+#[test]
+fn matrix_figures_follow_entries() {
+    let mut c = Construction::new();
+    for s in [
+        "a=2",
+        "M=[[a,0],[0,1]]",
+        "A=(1,0)",
+        "B=(0,1)",
+        "C=(0,0)",
+        "p=Mangekant(A,B,C)",
+        "l=Linje(A,B)",
+        "s=Linjestykke(A,B)",
+        "k=Sirkel(C,1)",
+        "q:x^2+2*y^2=1",
+    ] {
+        add(&mut c, s);
+    }
+    for s in ["M*p", "M*l", "M*s", "M*k", "M*q"] {
+        let id = add(&mut c, s);
+        let before = c.value(id).unwrap().clone();
+        assert!(before.is_defined(), "{s}");
+        set(&mut c, "a", 3.);
+        assert_ne!(c.value(id).unwrap(), &before, "{s}");
+        set(&mut c, "a", 2.);
+    }
+}
+
 fn set(c: &mut Construction, name: &str, value: f64) {
     let id = c.find(name).unwrap();
     c.set_number(id, value).unwrap();

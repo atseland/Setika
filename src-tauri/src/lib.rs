@@ -170,6 +170,17 @@ impl FileChooser for Dialogs<'_> {
     /// Webviewen skriver ut til en midlertidig fil, som leses og fjernes.
     fn print_pdf(&self) -> Result<Vec<u8>, skolecas_api::Message> {
         let window = self.0.get_webview_window(MAIN_WINDOW).ok_or(msg!("export.pdfUnavailable"))?;
+        #[cfg(feature = "e2e-webdriver")]
+        if let Some(dir) = std::env::var_os("SKOLECAS_E2E_TEMP_DATA") {
+            use std::io::Write;
+            if let Ok(mut log) = std::fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(PathBuf::from(dir).join("pdf-attempts"))
+            {
+                let _ = log.write_all(b".");
+            }
+        }
         pdf::print(&window)
     }
 }
@@ -183,6 +194,11 @@ impl Answer for Channel<EngineReply> {
 /// Kommandoer uten filvelger. Synkrone Tauri-kommandoer kjøres på hovedtråden i den rekkefølgen
 /// de kommer, så her legges de bare i kø (det tar ingen tid). Én egen motortråd tar dem i samme
 /// rekkefølge og svarer på `reply`. Slik låser en tung CAS-utregning (opptil ~4 s) aldri vinduet.
+#[tauri::command]
+fn cancel_calculation(request: u64) {
+    skolecas_api::cancel_calculation(request);
+}
+
 #[tauri::command]
 fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineReply>) {
     let job = coalesce::Job { command, args, replies: vec![reply.clone()] };
@@ -564,6 +580,7 @@ pub fn run() {
     let builder = if selftest::enabled() {
         builder.invoke_handler(tauri::generate_handler![
             engine,
+            cancel_calculation,
             log_frontend_error,
             file,
             close_window,
@@ -580,6 +597,7 @@ pub fn run() {
     } else {
         builder.invoke_handler(tauri::generate_handler![
             engine,
+            cancel_calculation,
             log_frontend_error,
             file,
             close_window,

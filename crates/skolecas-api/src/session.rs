@@ -54,6 +54,9 @@ pub struct Session {
     pub(crate) defaults: DocSettings,
     /// Øker når valg i dokumentet endres utenom konstruksjonene.
     pub(crate) frame_revision: u64,
+    // Oppdater visningen ved hvert angresteg, men gjenkjenn lagret innhold etter angring.
+    pub(crate) settings_moves: u64,
+    pub(crate) settings_id: u64,
     /// Skiller dokumentet fra det forrige; nytt bare når dokumentet byttes ut (`Ny`, `Åpne`,
     /// gjenoppretting), ikke ved flatebytte. Utsnitt- og oppsettoppdateringer og «Lagre som»
     /// sjekkes mot denne. Flatenes egen `generation` gjelder innholdet.
@@ -122,6 +125,8 @@ impl Session {
             preserved: Preserved::default(),
             defaults,
             frame_revision: 0,
+            settings_moves: 0,
+            settings_id: 0,
             document_generation: settings::next_generation(),
             defer: None,
             perspectives: Vec::new(),
@@ -278,13 +283,31 @@ impl Session {
     pub fn undo(&mut self) -> bool {
         self.end_gesture();
         self.surface.history_moves += 1;
-        self.surface.construction.undo()
+        self.move_history(false)
     }
 
     pub fn redo(&mut self) -> bool {
         self.end_gesture();
         self.surface.history_moves += 1;
-        self.surface.construction.redo()
+        self.move_history(true)
+    }
+
+    fn move_history(&mut self, redo: bool) -> bool {
+        let frame = &self.frame;
+        let settings_id = self.settings_id;
+        let c = &mut self.surface.construction;
+        let saved = c.swap_document(redo, || {
+            serde_json::to_string(&(DocSettings::of(frame), frame.settings.chosen, settings_id))
+                .unwrap_or_default()
+        });
+        let moved = if redo { c.redo() } else { c.undo() };
+        if let Some(saved) = saved
+            && let Ok((settings, chosen, id)) = serde_json::from_str(&saved)
+        {
+            self.settings_id = id;
+            self.restore_settings(settings, chosen);
+        }
+        moved
     }
 
     pub fn dirty(&self) -> bool {
@@ -304,7 +327,8 @@ impl Session {
         let mut hasher = DefaultHasher::new();
         let plane = self.construction_of(SurfaceKind::Plane).revision();
         let space = self.construction_of(SurfaceKind::Space).revision();
-        (plane, space, self.frame_revision).hash(&mut hasher);
+        (plane, space, self.frame_revision - self.settings_moves, self.settings_id)
+            .hash(&mut hasher);
         hasher.finish()
     }
 

@@ -67,7 +67,7 @@ fn rows_have_a_local_scope() {
     assert_eq!(next(&mut s, "x^2", CasMode::Integral), "x^3/3");
     assert_eq!(next(&mut s, "$4", CasMode::Numeric), "12.33333333");
     assert_eq!(next(&mut s, "1 + 1", CasMode::Keep), "1 + 1");
-    assert_eq!(next(&mut s, "Substituer(x^2 + a; x = 2)", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "Bytt(x^2 + a; x = 2)", CasMode::Exact), "7");
     assert_eq!(next(&mut s, "sum(i^2; i, 1, 3)", CasMode::Exact), "14");
     assert_eq!(next(&mut s, "Produkt(e; e, 1, 4)", CasMode::Exact), "24");
     // Det statiske nummeret kopierer svaret; `$` følger det.
@@ -886,4 +886,16 @@ fn a_function_defined_above_is_not_redefined_by_an_equals_sign() {
     let mut s = session();
     next_any(&mut s, "g(x) = 2");
     assert!(s.cas_rows()[0].defined_in.is_none());
+}
+
+#[test]
+fn bytt_specializes_a_function_without_changing_the_original() {
+    for target in ["f", "f(x)"] {
+        let mut s = Session::new();
+        next(&mut s, "f(x) = a*x^2+b*x+c", CasMode::Exact);
+        assert_eq!(s.cas_substitution(1, "f(x) = a*x^2+b*x+c", "a", "2").unwrap().row, 2);
+        next(&mut s, &format!("g(x) := Bytt({target}; a=2, b=3, c=1)"), CasMode::Exact);
+        assert_eq!(next(&mut s, "g(2)", CasMode::Exact), "15");
+        assert!(next(&mut s, "f(2)", CasMode::Exact).contains('a'));
+    }
 }

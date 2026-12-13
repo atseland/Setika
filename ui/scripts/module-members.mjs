@@ -19,6 +19,7 @@ export const MODULES = [
   "numpy",
   "numpy.linalg",
   "numpy.random",
+  "pandas",
   "matplotlib.pyplot",
   "scipy.integrate",
   "scipy.optimize",
@@ -42,7 +43,9 @@ if (!existsSync(join(indexURL, "pyodide-lock.json"))) {
 }
 
 const pyodide = await loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
-await pyodide.loadPackage(["numpy", "matplotlib", "scipy"], { messageCallback: () => {} });
+await pyodide.loadPackage(["numpy", "matplotlib", "scipy", "pandas"], {
+  messageCallback: () => {},
+});
 
 const result = pyodide.runPython(`
 import importlib, inspect, json, warnings

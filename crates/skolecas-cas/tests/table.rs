@@ -288,13 +288,13 @@ fn solve_complex_and_numeric() {
     check(&[
         ("KLøs(x^2 + 1 = 0)", "{x = -i, x = i}"),
         ("KLøs(x^2 - 2x + 5 = 0)", "{x = 1 - 2*i, x = 1 + 2*i}"),
-        ("NLøs(x^2 = 2)", "{x = -1.41421356237, x = 1.41421356237}"),
-        ("NLøs(cos(x) = x)", "{x = 0.739085133215}"),
+        ("NLøs(x^2 = 2)", "{x = -1.414213562373095, x = 1.414213562373095}"),
+        ("NLøs(cos(x) = x)", "{x = 0.7390851332151607}"),
         ("NLøs(x^2 = 4; x)", "{x = -2, x = 2}"),
         ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "{x = 2}"),
-        ("NLøs(sin(x) = 0, 1 <= x <= 4; x)", "{x = 3.14159265359}"),
-        ("Løs(cos(x) = x)", "{x = 0.739085133215}"),
-        ("Løs(x^5 - x - 1 = 0)", "{x = 1.16730397826}"),
+        ("NLøs(sin(x) = 0, 1 <= x <= 4; x)", "{x = 3.141592653589793}"),
+        ("Løs(cos(x) = x)", "{x = 0.7390851332151607}"),
+        ("Løs(x^5 - x - 1 = 0)", "{x = 1.1673039782614187}"),
     ]);
 }
 
@@ -369,10 +369,10 @@ fn definite_integrals() {
 #[test]
 fn substitution_roots_and_analysis() {
     check(&[
-        ("Substituer(x^2 + 1; x = 3)", "10"),
-        ("Substituer(x^2 + y; x, 2)", "y + 4"),
-        ("Substituer(x + y; {x = y, y = 1})", "y + 1"),
-        ("Substituer(sin(x); x = π/2)", "1"),
+        ("Bytt(x^2 + 1; x = 3)", "10"),
+        ("Bytt(x^2 + y; x, 2)", "y + 4"),
+        ("Bytt(x + y; x = y, y = 1)", "y + 1"),
+        ("Bytt(sin(x); x = π/2)", "1"),
         ("Nullpunkt(x^2 - 4)", "{x = -2, x = 2}"),
         ("Nullpunkt(sin(x), 1, 7)", "{x = π, x = 2*π}"),
         ("Ekstremalpunkt(x^2 - 4x + 3)", "{Bunnpunkt = (2, -1)}"),
@@ -545,7 +545,7 @@ fn periodic_and_interval_display() {
             "Løs(K = K0 (1 + r/100)^n; r)",
             "{r = 100*(K/K0)^(1/n) - 100 når K/K0 > 0 og n ≠ 0 og K0 ≠ 0}",
         ),
-        ("Substituer(Løs(sin(x) = 1/2); k = 1)", "x = 13*π/6 ∨ x = 17*π/6"),
+        ("Bytt(Løs(sin(x) = 1/2); k = 1)", "x = 13*π/6 ∨ x = 17*π/6"),
     ] {
         let expr = parse(input).unwrap();
         let Expr::Call { name, args } = expr else { panic!("{input}") };

@@ -89,12 +89,6 @@
 .segment button:hover { background: var(--flate); }
 .segment button[aria-pressed="true"] { background: var(--blekk); color: var(--pa-blekk); }
 
-/* Utforsk: objektliste */
-.objekt { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--linje); }
-.objekt.er-valgt { background: var(--matte-flate); }
-.objekt .innhold { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; min-width: 0; }
-.objekt .handlinger { display: flex; align-items: center; gap: 2px; }
-.objekt .ekstra { grid-column: 1 / 4; margin-top: 8px; }
 .merke-knapp { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; cursor: pointer; }
 .merke-knapp:hover { border-color: var(--kontur); }
 .merke-knapp svg { width: 28px; height: 20px; overflow: visible; }
@@ -175,8 +169,6 @@
 .tastknapp.handling { font: 500 16px/1 var(--font-tekst); gap: 8px; display: flex; justify-content: center; align-items: center; }
 .tastknapp.primar { background: var(--blekk); border-color: var(--blekk); color: var(--pa-blekk); }
 
-/* Varsel nederst */
-.varsel { position: absolute; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; background: var(--flate); border: 1.5px solid var(--kontur); border-radius: var(--radius-l); color: var(--blekk); }
 .forslag { min-height: 56px; padding: 6px 12px; display: flex; align-items: center; gap: 12px; }
 
 /* CAS */
@@ -332,13 +324,25 @@
 .menyvalg[role="menuitemradio"] .hake { width: 22px; flex: none; color: var(--matte); }
 .tabell.tett td { height: 36px; }
 
-/* Verktøykolonne fast i grafikk-kortet */
-.verktoykolonne { position: absolute; left: 0; top: 0; bottom: 0; width: 104px; display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; background: var(--flate); border-right: 1px solid var(--linje); z-index: 2; }
-.verktoykolonne hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--linje); }
-.verktoykolonne .merkelapp { padding: 0 6px; font-size: 13px; text-align: center; }
-.stripeknapp { position: relative; }
-.variantmerke { position: absolute; right: 9px; top: 11px; width: 6px; height: 6px; border-right: 2px solid var(--blekk-dempet); border-bottom: 2px solid var(--blekk-dempet); transform: rotate(45deg); }
-.stripeknapp:hover .variantmerke, .stripeknapp[aria-pressed="true"] .variantmerke { border-color: var(--blekk); }
+/* Verktøyhode øverst i grafikkortet (2D og 3D), i høydeflukt med .panelhode (60px). */
+.verktoyhode { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; min-width: 0; padding: 0 10px; overflow: hidden; background: var(--flate); border-bottom: 1px solid var(--linje); z-index: 2; }
+.verktoyhode-rom { flex: 1 1 auto; min-width: 4px; }
+.verktoyhode-hale { flex: none; display: flex; align-items: center; }
+.verktoy-gruppe { flex: none; display: inline-flex; align-items: stretch; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; }
+.verktoy-gruppe:hover { border-color: var(--kontur); }
+.verktoy-gruppe.er-valgt { background: var(--matte-flate); border-color: var(--matte); box-shadow: inset 0 0 0 1px var(--matte); }
+.verktoyknapp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 46px; min-width: 48px; padding: 3px 8px; border: 0; border-radius: calc(var(--radius-m) - 2px); background: transparent; color: var(--blekk); font: 500 13px/1.15 var(--font-tekst); text-align: center; white-space: nowrap; cursor: pointer; }
+.verktoy-gruppe.har-varianter .verktoyknapp { padding-right: 4px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.verktoy-gruppe.er-valgt .verktoyknapp { font-weight: 700; }
+.verktoyknapp .ik { width: 20px; height: 20px; }
+.verktoy-pil { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 44px; padding: 0 2px; border: 0; border-left: 1px solid transparent; border-radius: 0 calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px) 0; background: transparent; color: var(--blekk-dempet); cursor: pointer; }
+.verktoy-gruppe:hover .verktoy-pil, .verktoy-gruppe.er-valgt .verktoy-pil { border-left-color: var(--linje); color: var(--blekk); }
+.verktoy-pil:hover { background: var(--papir); }
+.verktoy-pil .ik { width: 14px; height: 14px; }
+.alle-verktoy-knapp { flex: none; min-height: 44px; padding: 0 12px; gap: 6px; font-size: 14px; white-space: nowrap; }
+.alle-verktoy-knapp.er-valgt { background: var(--matte-flate); border-color: var(--matte); box-shadow: inset 0 0 0 1px var(--matte); font-weight: 700; }
+.visning-knapp { flex: none; min-height: 44px; padding: 0 10px 0 12px; gap: 4px; font-size: 14px; white-space: nowrap; }
+.visning-knapp .ik { width: 16px; height: 16px; }
 .hjelpepille { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 12px; max-width: 600px; min-height: 52px; padding: 4px 4px 4px 14px; background: var(--flate); border: 1.5px solid var(--kontur); border-radius: var(--radius-pille); font: 500 17px/1.3 var(--font-tekst); color: var(--blekk); white-space: nowrap; }
 .hjelpepille .ik { color: var(--matte); }
 .hjelpepille .tekstknapp { border-radius: var(--radius-pille); }

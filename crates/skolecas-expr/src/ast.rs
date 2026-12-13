@@ -187,7 +187,7 @@ impl Expr {
         {
             return (rest, Some(options));
         }
-        match crate::commands::strict_main(name) {
+        match crate::commands::strict_main(name, args.len()) {
             Some(main) if args.len() > main => (&args[..main], Some(&args[main..])),
             _ => (args, None),
         }

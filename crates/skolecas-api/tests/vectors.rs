@@ -22,6 +22,54 @@ fn run_on(surface: SurfaceKind, mode: CasMode, rows: &[&str]) -> String {
     last
 }
 
+#[test]
+fn arithmetic_extensions() {
+    for (expr, expected) in [
+        ("Re(3+2i)", "3"),
+        ("Im((1+i)^2)", "2"),
+        ("Arg(i)", "π/2"),
+        ("Element(Polynomdivisjon(x^2+1,x-1);2)", "2"),
+        ("Element(Zip(u+v;u,{1,2},v,{3,4,5});2)", "6"),
+    ] {
+        assert_eq!(run(&[expr]), expected, "{expr}");
+    }
+}
+
+#[test]
+fn complex_domains() {
+    for text in ["Im((-1)^(1/4))", "Im(ln(-1))", "Im(ln(-1)+i)"] {
+        let answer = run(&[text]);
+        assert!(answer.starts_with("ERR"), "{text}: {answer}");
+    }
+}
+
+#[test]
+fn complex_results() {
+    for (text, x, y) in [("Konjugert(3+4i)", 3., -4.), ("sqrt(-4)", 0., 2.), ("z^2", -7., 24.)] {
+        let mut s = Session::new();
+        s.cas_eval(1, "z:=3+4i", CasMode::Exact);
+        let CasResult::Ok { row } = s.cas_eval(2, text, CasMode::Exact) else { panic!() };
+        let r = to_value(row).unwrap();
+        assert_eq!(r["shown"], false, "{text} {r}");
+        s.cas_show(2, true);
+        assert!(s.construction().objects().any(|o|matches!(&o.value,skolecas_geo::GeoValue::Point(p) if (p.x-x).abs()<1e-10 && (p.y-y).abs()<1e-10)),"{text} {r}");
+    }
+}
+
+#[test]
+fn complex_eye() {
+    let mut s = Session::new();
+    let CasResult::Ok { row } = s.cas_eval(1, "z:=3+4*i", CasMode::Exact) else { panic!() };
+    assert_eq!(to_value(row).unwrap()["shown"], false);
+    let CasResult::Ok { row } = s.cas_show(1, true) else { panic!() };
+    let r = to_value(row).unwrap();
+    assert_eq!(r["shown"], true, "{r}");
+    assert!(s.construction().objects().any(|o|matches!(&o.value,skolecas_geo::GeoValue::Point(p) if (p.x-3.).abs()<1e-10 && (p.y-4.).abs()<1e-10)));
+    let CasResult::Ok { row } = s.cas_eval(2, "Im(z)", CasMode::Exact) else { panic!() };
+    let r = to_value(row).unwrap();
+    assert_eq!(r["output"]["text"], "4", "{r}");
+}
+
 /// Radene i 2D.
 fn run(rows: &[&str]) -> String {
     run_on(SurfaceKind::Plane, CasMode::Exact, rows)
@@ -78,6 +126,7 @@ fn lengths_and_products_in_space() {
         (&["u := (1, 2, 3)", "v := (4, 5, 6)", "u · v"], "32"),
         (&["(1, 2, 3) × (4, 0, -1)"], "(-2, 13, -8)"),
         (&["u := (2, 3, 6)", "v := (1, 0, 0)", "u × v"], "(0, 6, -3)"),
+        (&["u := (2, 3, 6)", "v := (1, 0, 0)", "Kryssprodukt(u, v)"], "(0, 6, -3)"),
         (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
         (&["Enhetsvektor((2, 3, 6))"], "(2/7, 3/7, 6/7)"),
         (&["Projeksjon((1, 2, 3), (1, 0, 0))"], "(1, 0, 0)"),
@@ -170,4 +219,30 @@ fn a_vector_answer_has_decimals_in_numeric_mode() {
         run_on(SurfaceKind::Space, CasMode::Numeric, &rows),
         "(0.3333333333, 0.6666666667, 1)"
     );
+}
+
+#[test]
+fn complex_parts_wait_for_function_arguments() {
+    assert_eq!(run(&["f(x):=Im(x)", "f(2+i)"]), "1");
+    assert_eq!(run(&["f(x):=Re(x)", "f(2+i)"]), "2");
+    assert_eq!(run(&["f(x):=Im(x)+1", "f(2+i)"]), "2");
+    assert_eq!(run(&["f(x):=Im(x^2)", "f(2+i)"]), "4");
+}
+
+#[test]
+fn zip_runs_commands_after_binding() {
+    assert_eq!(run(&["Zip(Zip(u;u,{3,4});u,{1,2})"]), "{{3, 4}, {3, 4}}");
+    assert_eq!(run(&["Zip(Derivert(u; x);u,{x,x^2})"]), "{1, 2*x}");
+}
+
+#[test]
+fn zip_shadows_local_definitions_in_graphics() {
+    let mut s = Session::new();
+    s.cas_eval(1, "u:=5", CasMode::Exact);
+    let CasResult::Ok { row } =
+        s.cas_eval(2, "Histogram(Zip(u+v;u,{1,2},v,{10,20}))", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert!(row.error.is_none() && row.shown, "{row:?}");
 }

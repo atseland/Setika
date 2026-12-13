@@ -168,8 +168,23 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
         }
         if i > 0 && i + 1 < points.len() {
             let (p, q) = (values[i - 1], values[i + 1]);
-            if y.abs() < p.abs() && y.abs() < q.abs() && (p < 0.0) == (q < 0.0) && y.abs() < 1.0 {
-                if let Some(pair) = close_pair(f, points[i - 1], points[i + 1], p, charge) {
+            // Nær en skalert dobbeltrot er sqrt(|f|) omtrent lineær på hver side.
+            // Sjekk formen før et ekstra søk, så et sprang ved en pol ikke teller.
+            let tangent = || {
+                if !p.is_finite() || !q.is_finite() || y.signum() != p.signum() {
+                    return false;
+                }
+                let (left, right) = (p.abs().sqrt(), q.abs().sqrt());
+                ((left - right).abs() - 2. * y.abs().sqrt()).abs() < 0.01 * (left + right)
+            };
+            if y.abs() < p.abs()
+                && y.abs() < q.abs()
+                && (p < 0.0) == (q < 0.0)
+                && (y.abs() < 1.0 || tangent())
+            {
+                if y.abs() < 1.0
+                    && let Some(pair) = close_pair(f, points[i - 1], points[i + 1], p, charge)
+                {
                     out.extend(pair);
                     continue;
                 }
@@ -435,4 +450,12 @@ fn zero_within_rounding(f: &dyn Fn(f64) -> f64, x: f64, y: f64, inner: f64) -> b
     let step = 1e-7 * (inner - x);
     let slope = (f(x + step) - y) / step;
     y.abs() < 1e-8 && (y / slope).abs() <= 16.0 * f64::EPSILON * x.abs().max(1.0)
+}
+
+#[test]
+fn scaled_tangent() {
+    let roots =
+        |offset| roots_in(&|x| 1e12 * (x - 0.123456789).powi(2) + offset, 0., 1., &|_| false);
+    assert!(roots(0.).iter().any(|x| (x - 0.123456789).abs() < 1e-10));
+    assert!(roots(1.).is_empty());
 }

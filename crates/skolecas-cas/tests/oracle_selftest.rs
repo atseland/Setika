@@ -32,6 +32,7 @@ fn bound(text: &str) -> Expr {
 
 fn interval(a: &str, b: &str, left: bool, right: bool) -> Solution {
     Solution::Interval {
+        conditions: vec![],
         var: "x".into(),
         interval: Expr::Interval {
             start: Box::new(bound(a)),
@@ -91,6 +92,24 @@ fn right_roots_pass() {
         let verdict = oracle::equation(&p(equation), "x", &answer);
         assert!(verdict.is_ok(), "{equation}: {verdict:?}");
     }
+}
+
+#[test]
+fn periodic_endpoints_must_be_present_exactly_when_allowed() {
+    let sine = p("sin(x) <= 0");
+    let mut answer = skolecas_cas::solve(&sine, &["x".into()]).unwrap();
+    oracle::inequality(&sine, "x", &answer).unwrap();
+    answer.retain(|s| !matches!(s, Solution::Values { .. }));
+    assert!(oracle::inequality(&sine, "x", &answer).is_err(), "mangler 0");
+    let cot = p("0*cot(x) >= -2");
+    let mut answer = skolecas_cas::solve(&cot, &["x".into()]).unwrap();
+    oracle::inequality(&cot, "x", &answer).unwrap();
+    for part in &mut answer {
+        if let Solution::Interval { interval: Expr::Interval { start_closed, .. }, .. } = part {
+            *start_closed = true;
+        }
+    }
+    assert!(oracle::inequality(&cot, "x", &answer).is_err(), "tok med en pol");
 }
 
 #[test]

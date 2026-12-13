@@ -133,9 +133,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(C | K, &["Matrise"]),
         ],
         [
-            "Løser en likning, en ulikhet eller et system eksakt. En betingelse som v > 0 eller 0 <= x <= 2π avgrenser svaret. Ukjente skrives etter semikolon.",
-            "Løyser ei likning, ein ulikskap eller eit system eksakt. Eit vilkår som v > 0 eller 0 <= x <= 2π avgrensar svaret. Ukjende skrivast etter semikolon.",
-            "Solves an equation, inequality or system exactly. A condition such as v > 0 or 0 <= x <= 2π narrows the answer. Unknowns go after a semicolon.",
+            "Løser en likning, en ulikhet eller et system. Når eksakt løsning mangler, prøver Løs et numerisk søk og merker tilnærminger med ≈. En betingelse som v > 0 eller 0 <= x <= 2π avgrenser svaret. Ukjente skrives etter semikolon.",
+            "Løyser ei likning, ein ulikskap eller eit system. Når eksakt løysing manglar, prøver Løys eit numerisk søk og merkjer tilnærmingar med ≈. Eit vilkår som v > 0 eller 0 <= x <= 2π avgrensar svaret. Ukjende skrivast etter semikolon.",
+            "Solves an equation, inequality or system. When an exact solution is unavailable, Solve tries a numerical search and marks approximations with ≈. A condition such as v > 0 or 0 <= x <= 2π narrows the answer. Unknowns go after a semicolon.",
         ],
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
@@ -168,12 +168,23 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Algebra,
+        &["CFaktoriser", "CFactor"],
+        &[f(SYM, signature::EXPRESSION)],
+        [
+            "Faktoriserer også med komplekse røtter.",
+            "Faktoriserer òg med komplekse røter.",
+            "Factors using complex roots as well.",
+        ],
+        &[ex(SYM, "CFaktoriser(x^2 + 1)")],
+    ),
+    command(
+        Category::Algebra,
         &["Faktoriser", "Factor"],
         &[f(SYM, signature::EXPRESSION)],
         [
-            "Skriver et uttrykk eller et helt tall som et produkt av faktorer.",
-            "Skriv eit uttrykk eller eit heilt tal som eit produkt av faktorar.",
-            "Writes an expression or an integer as a product of factors.",
+            "Faktoriserer med reelle røtter. Bruk CFaktoriser for komplekse røtter. Heltall deles i primfaktorer.",
+            "Faktoriserer med reelle røter. Bruk CFaktoriser for komplekse røter. Heiltal blir delte i primfaktorar.",
+            "Factors using real roots. Use CFactor for complex roots. Integers are split into prime factors.",
         ],
         &[ex(SYM, "Faktoriser(x^2 - 9)"), ex(SYM, "Faktoriser(360)")],
     ),
@@ -190,14 +201,14 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Algebra,
-        &["Substituer", "Substitute"],
-        &[f(SYM, &["Uttrykk", "Variabel", "Verdi"]), f(SYM, signature::SUBSTITUTE)],
+        &["Bytt", "Substitute"],
+        &[f(SYM, signature::SUBSTITUTE)],
         [
             "Setter en verdi eller et annet uttrykk inn for en variabel.",
             "Set ein verdi eller eit anna uttrykk inn for ein variabel.",
             "Puts a value or another expression in place of a variable.",
         ],
-        &[ex(SYM, "Substituer(x^2 + 1; x, 3)"), ex(SYM, "Substituer(a b + 1; {a = 2, b = 5})")],
+        &[ex(SYM, "Bytt(x^2 + 1; x = 3)"), ex(SYM, "Bytt(a b + 1; a = 2, b = 5)")],
     ),
     constant(
         &["pi", "π"],
@@ -309,9 +320,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(SYM, signature::INTEGRAL),
         ],
         [
-            "Finner en antiderivert, eller det bestemte integralet mellom to grenser.",
-            "Finn ein antiderivert, eller det bestemde integralet mellom to grenser.",
-            "Finds an antiderivative, or the definite integral between two limits.",
+            "Finner en antiderivert eller et bestemt integral. For delt forskrift skjøtes delene med én konstant per sammenhengende intervall.",
+            "Finn ein antiderivert eller eit bestemt integral. For delt forskrift blir delane skøytte med éin konstant per samanhengande intervall.",
+            "Finds an antiderivative or a definite integral. Piecewise primitives share one constant per connected interval.",
         ],
         &[ex(SYM, "Integral(3x^2)"), ex(SYM, "Integral(x^2; x, 0, 3)")],
     ),
@@ -352,11 +363,11 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(C | K, &["Funksjon", "Variabel"]),
         ],
         [
-            "Finner topp- og bunnpunktene til en funksjon, hver merket med typen. Terrassepunkter er ikke ekstremalpunkter; de finnes med Terrassepunkt. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, teller de lukkede endepunktene med. I Utforsk blir topp- og bunnpunktene punkter på grafen.",
-            "Finn topp- og botnpunkta til ein funksjon, kvart merkt med typen. Terrassepunkt er ikkje ekstremalpunkt; dei finst med Terrassepunkt. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, tel dei lukka endepunkta med. I Utforsk blir topp- og botnpunkta punkt på grafen.",
-            "Finds the maximum and minimum points of a function, each labelled with its type. Stationary inflection points are not extrema; use StationaryInflection for them. If the function has a domain, f(x) := …, 0 <= x <= 5, its closed end points count. In Explore the maximum and minimum points become points on the graph.",
+            "Finner lokale topp- og bunnpunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
+            "Finn lokale topp- og botnpunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
+            "Finds local maxima and minima inside the domain. Use Max or Min to include closed endpoints.",
         ],
-        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"), with(DOMAIN, "Ekstremalpunkt(f)")],
+        &[with(CUBIC, "Ekstremalpunkt(f)"), ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"), with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)")],
     ),
     command(
         Category::Functions,
@@ -366,9 +377,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(C | K, &["Funksjon", "Variabel"]),
         ],
         [
-            "Finner toppunktene til en funksjon: der den deriverte skifter fra pluss til minus. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, og et lukket endepunkt der funksjonen synker inn i intervallet fra venstre (eller stiger inn fra høyre), er et toppunkt. For kjeglesnitt heter kommandoen KjeglesnittToppunkt. I Utforsk blir svaret en liste.",
-            "Finn toppunkta til ein funksjon: der den deriverte skiftar frå pluss til minus. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, og eit lukka endepunkt der funksjonen søkk inn i intervallet frå venstre (eller stig inn frå høgre), er eit toppunkt. For kjeglesnitt heiter kommandoen KjeglesnittToppunkt. I Utforsk blir svaret ei liste.",
-            "Finds the local maximum points of a function: where the derivative changes from plus to minus. If the function has a domain, f(x) := …, 0 <= x <= 5, a closed end point where the function leads into the interval downwards is a maximum point too. For conics the command is KjeglesnittToppunkt (Vertex). In Explore the answer is a list.",
+            "Finner lokale toppunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
+            "Finn lokale toppunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
+            "Finds local maxima inside the domain. Use Max or Min to include closed endpoints.",
         ],
         &[ex(SYM, "Toppunkt(x^3 - 3x)"), with(DOMAIN, "Toppunkt(f)")],
     ),
@@ -380,9 +391,9 @@ pub(super) static ENTRIES: &[Entry] = &[
             f(C | K, &["Funksjon", "Variabel"]),
         ],
         [
-            "Finner bunnpunktene til en funksjon: der den deriverte skifter fra minus til pluss. Har funksjonen en definisjonsmengde, f(x) := …, 0 <= x <= 5, og et lukket endepunkt der funksjonen stiger inn i intervallet fra venstre (eller synker inn fra høyre), er et bunnpunkt. I Utforsk blir svaret en liste.",
-            "Finn botnpunkta til ein funksjon: der den deriverte skiftar frå minus til pluss. Har funksjonen ei definisjonsmengd, f(x) := …, 0 <= x <= 5, og eit lukka endepunkt der funksjonen stig inn i intervallet frå venstre (eller søkk inn frå høgre), er eit botnpunkt. I Utforsk blir svaret ei liste.",
-            "Finds the local minimum points of a function: where the derivative changes from minus to plus. If the function has a domain, f(x) := …, 0 <= x <= 5, a closed end point where the function leads into the interval upwards is a minimum point too. In Explore the answer is a list.",
+            "Finner lokale bunnpunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
+            "Finn lokale botnpunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
+            "Finds local minima inside the domain. Use Max or Min to include closed endpoints.",
         ],
         &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), with(DOMAIN, "Bunnpunkt(f)")],
     ),
@@ -845,13 +856,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["Element"],
-        &[f(A | C, &["Liste", "Nummer"])],
+        &[f(A | C, &["Liste", "Nummer"]),f(A | C, &["Matrise","Rad","Kolonne"])],
         [
-            "Leddet med et bestemt nummer i en liste, regnet fra 1.",
-            "Leddet med eit bestemt nummer i ei liste, rekna frå 1.",
-            "The item with a given number in a list, counting from 1.",
+            "Leddet med et bestemt nummer i en liste eller verdien i en matrise etter rad og kolonne. Tell fra 1.",
+            "Leddet med eit bestemt nummer i ei liste eller verdien i ei matrise etter rad og kolonne. Tel frå 1.",
+            "A list item by position or a matrix entry by row and column, counting from 1.",
         ],
-        &[ex(A | C, "Element({4, 7, 9}, 2)")],
+        &[ex(A | C, "Element({4, 7, 9}, 2)"),ex(A | C,"Element([[1,2],[3,4]]; 1,2)")],
     ),
     command(
         Category::Lists,
@@ -904,6 +915,9 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A | C, "Del({4, 5, 6, 7}, 2)"), ex(A | C, "Del({4, 5, 6, 7}, 2, 3)")],
     ),
+    command(Category::Lists,&["Histogram"],&[f(A | C,&["Liste"]),f(A | C,&["Liste","Antall"])],["Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser.","Teiknar frekvensar i like breie klassar. Vel eventuelt talet på klassar.","Plots frequencies in equal-width bins with an optional bin count."],&[ex(A | C,"Histogram({1, 2, 3, 4}, 2)")]),
+    command(Category::Lists,&["Boksplott","BoxPlot"],&[f(A | C,&["Liste"])],["Tegner et boksplott med minimum, kvartiler, median og maksimum.","Teiknar eit boksplott med minimum, kvartilar, median og maksimum.","Draws a box plot with minimum, quartiles, median and maximum."],&[ex(A | C,"Boksplott({1, 2, 3, 4})")]),
+    command(Category::Lists,&["Zip"],&[f(A | C,&["Uttrykk","Variabel","Liste","Variabel","Liste"])],["Setter inn ett ledd fra hver liste om gangen. Stopper ved den korteste listen.","Set inn eitt ledd frå kvar liste om gongen. Stoppar ved den kortaste lista.","Evaluates the expression in parallel over the lists, stopping at the shortest."],&[ex(A | C,"Zip(u + v; u, {1, 2}, v, {3, 4})")]),
     command(
         Category::Lists,
         &["Kombiner", "Join"],
@@ -960,15 +974,15 @@ pub(super) static ENTRIES: &[Entry] = &[
     command(
         Category::Lists,
         &["Min"],
-        &[f(A | C, &["Liste"])],
-        ["Det minste tallet i en liste.", "Det minste talet i ei liste.", "The smallest number in a list."],
+        &[f(A | C, &["Liste"]), f(C,&["Funksjon"])],
+        ["Det minste tallet i en liste eller den minste verdien en funksjon oppnår på et avgrenset intervall.", "Det minste talet i ei liste eller den minste verdien ein funksjon oppnår på eit avgrensa intervall.", "The minimum of a list or the smallest value attained on a bounded interval."],
         &[ex(A | C, "Min({4, 2, 9})")],
     ),
     command(
         Category::Lists,
         &["Maks", "Max"],
-        &[f(A | C, &["Liste"])],
-        ["Det største tallet i en liste.", "Det største talet i ei liste.", "The largest number in a list."],
+        &[f(A | C, &["Liste"]), f(C,&["Funksjon"])],
+        ["Det største tallet i en liste eller den største verdien en funksjon oppnår på et avgrenset intervall.", "Det største talet i ei liste eller den største verdien ein funksjon oppnår på eit avgrensa intervall.", "The maximum of a list or the largest value attained on a bounded interval."],
         &[ex(A | C, "Maks({4, 2, 9})")],
     ),
     command(
@@ -1851,6 +1865,13 @@ pub(super) static ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
+        &["LinjestykkeMedLengde", "SegmentWithLength"],
+        &[f(A, &["Punkt", "Lengde"])],
+        ["Et vannrett linjestykke mot høyre fra punktet.", "Eit vassrett linjestykke mot høgre frå punktet.", "A horizontal segment extending right from the point."],
+        &[with(AB, "LinjestykkeMedLengde(A, 3)")],
+    ),
+    command(
+        Category::Geometry,
         &["PunktIAvstand", "PointAtDistance"],
         &[f(A, &["Punkt", "Avstand", "Retning i radianer"])],
         [
@@ -2013,7 +2034,23 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(AB, "y(B)")],
     ),
+    command(Category::Algebra, &["Polynomdivisjon", "PolynomialDivision"], &[f(C, &["Polynom", "Polynom"])], ["Gir en liste med kvotient og rest.","Gir ei liste med kvotient og rest.","Returns the quotient and remainder as a list."], &[ex(C,"Polynomdivisjon(x^3 + 1, x + 1)")]),
+    command(Category::Algebra, &["Re"], &[f(C, signature::EXPRESSION)], ["Realdelen av tallet.","Realdelen av talet.","The real part of a number."], &[ex(C,"Re(3 + 2i)")]),
+    command(Category::Algebra, &["Im"], &[f(C, signature::EXPRESSION)], ["Imaginærdelen av tallet.","Imaginærdelen av talet.","The imaginary part of a number."], &[ex(C,"Im(3 + 2i)")]),
+    command(Category::Algebra, &["Konjugert", "Conjugate"], &[f(C, signature::EXPRESSION)], ["Det komplekskonjugerte tallet.","Det komplekskonjugerte talet.","The complex conjugate."], &[ex(C,"Konjugert(3 + 2i)")]),
+    command(Category::Algebra, &["Arg"], &[f(C, signature::EXPRESSION)], ["Vinkelen fra positiv realakse.","Vinkelen frå positiv realakse.","Angle from the positive real axis."], &[ex(C,"Arg(1 + i)")]),
     // 3D.
+    command(
+        Category::Space,
+        &["Kryssprodukt", "CrossProduct"],
+        &[f(C, &["Vektor", "Vektor"])],
+        [
+            "Kryssproduktet u × v av to romvektorer.",
+            "Kryssproduktet u × v av to romvektorar.",
+            "The cross product u × v of two vectors in space.",
+        ],
+        &[ex(C, "Kryssprodukt((1, 0, 0), (0, 1, 0))")],
+    ),
     function(
         Category::Space,
         &["z"],

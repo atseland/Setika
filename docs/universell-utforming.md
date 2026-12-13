@@ -70,8 +70,8 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | CAS-rad med objekt | ⌘/Ctrl + Skift + Mellomrom | Merk eller avmerk (merk flere) |
 | Grafikkfeltet | Piltaster | Flytt utsnittet |
 | Grafikkfeltet | + / − / Home | Zoom inn / ut / hjem |
-| Grafikkfeltet | N | Velg neste punkt |
-| Grafikkfeltet | Skift + piltast | Flytt valgt punkt litt |
+| Grafikkfeltet | N | Velg neste punkt, gliderfelt eller flyttbare tekst |
+| Grafikkfeltet | Skift + piltast | Flytt valgt punkt, gliderfelt eller tekst litt |
 | Grafikkfeltet | Enter | Åpne objektlisten, eller gi verktøyet det valgte punktet |
 | Grafikkfeltet | Shift+F10 | Egenskaper for det valgte |
 | Objektliste | Tab eller piltaster | Neste objekt |
@@ -92,21 +92,24 @@ en glider eller rotasjon i 3D, går den i hopp, ett i sekundet. Zoom skjer allti
 | Regneark | F2 / Enter / Tab | Rediger / ned / til høyre |
 | Regneark | Alt + piltast venstre/høyre | Kolonnebredde |
 | Regneark | ⌘/Ctrl+D | Fyll nedover |
+| Regneark | ⌘/Ctrl+R | Fyll mot høyre fra venstre kolonne i merkingen |
 | Regneark | Shift+F10 | Meny |
 | Sannsynlighetsgraf | Piltaster (Skift: nedre grense) | Flytt grensene |
 
+## Bildeeksport
+
+SVG har en beskrivelse i `desc`, PNG i `iTXt` (Description) og GIF i en kommentar.
+Animasjoner oppgir objekt og intervall. PNG-serier oppgir også bildenummer.
+Visningsprogrammet avgjør om teksten leses opp. Feilmeldinger for animasjoner og egne
+verktøy finnes i språkfilene for bokmål, nynorsk og engelsk.
+
 ## Kjente mangler
 
-- Eksporterte animasjoner (GIF og PNG-bilder) har ingen tekstlig beskrivelse.
-- Feilmeldingene fra egne verktøy og animasjonseksport finnes bare på bokmål.
 - VoiceOver i WKWebView er ikke prøvd (se under). NVDA og JAWS er heller ikke prøvd; appen bygges i
   dag for macOS.
-- Plasseringen av gliderfelt og tekstobjekter i grafikkfeltet kan bare endres med pekeren (verdiene
-  kan endres med tastatur).
-- Fylling mot høyre i regnearket krever pekeren (nedover har ⌘/Ctrl+D).
 - Mønstervalget gjelder ikke 3D eller
   eksporterte bilder.
-- Eksporterte SVG- og PNG-bilder har ingen tekstlig beskrivelse. Utskriftsvisningens bilde har bare
+- Utskriftsvisningens bilde har bare
   en kort alternativ tekst, men objektene står som tekst under.
 - Egne objektfarger og bakgrunnsfarger brukeren velger, kontrolleres ikke for kontrast.
 - Rutenettlinjer er med vilje svake (bortsett fra med «mer kontrast»); akser og tall holder kravene.

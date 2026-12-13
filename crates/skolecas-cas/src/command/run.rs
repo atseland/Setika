@@ -17,6 +17,11 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
             alone(rest, wrong)?;
             crate::expand(first)
         }
+        Command::Parts(op) => crate::parts::evaluate(op, args, wrong),
+        Command::ComplexFactor => {
+            alone(rest, wrong)?;
+            crate::complex_factor(first)
+        }
         Command::Factor => {
             alone(rest, wrong)?;
             crate::factor(first)
@@ -356,11 +361,13 @@ fn integral(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 
 fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let pairs: Vec<(String, Expr)> = match rest {
-        [v, value] => vec![(symbol(v).ok_or_else(wrong)?.to_owned(), value.clone())],
-        [assignments] => {
-            let items = match assignments {
-                Expr::List(v) => v.clone(),
-                other => vec![other.clone()],
+        [v, value] if symbol(v).is_some() => {
+            vec![(symbol(v).ok_or_else(wrong)?.to_owned(), value.clone())]
+        }
+        [_, ..] => {
+            let items = match rest {
+                [Expr::List(v)] => v.as_slice(),
+                other => other,
             };
             items
                 .iter()

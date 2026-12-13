@@ -12,6 +12,10 @@
     "lint": "oxlint --type-aware",
     "build": "node scripts/check-design.mjs && biome format . && pnpm lint && pnpm pyodide && tsc --noEmit && vite build",
     "preview": "vite preview",
+    "python:core": "node --test scripts/python-core.test.mjs scripts/python-sandbox.test.mjs",
+    "unit": "vitest run --environment node unit/",
+    "smoke": "sh e2e/testkjor.sh --bygg 'pnpm build' -- node e2e/smoke.mjs",
+    "affected": "node e2e/affected.mjs",
     "e2e": "sh e2e/testkjor.sh --hele-suiten --bygg 'pnpm build' -- node --test --test-concurrency=5 --test-global-setup=e2e/global-setup.mjs e2e/*.test.mjs",
     "e2e:files": "sh e2e/testkjor.sh --bygg 'pnpm build' -- node --test --test-concurrency=5 --test-global-setup=e2e/global-setup.mjs",
     "e2e:app": "sh e2e/testkjor.sh --bygg 'sh e2e-app/bygg.sh' -- node --test e2e-app/*.test.mjs",
@@ -60,6 +64,7 @@
     "typescript": "~7.0.2",
     "typescript-api": "npm:typescript@~6.0.3",
     "vite": "^8.4.2",
+    "vitest": "^5.1.2",
     "webdriverio": "^10.2.0"
   }
 }

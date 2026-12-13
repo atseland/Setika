@@ -20,7 +20,6 @@ use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas_engine::SymbolicCas;
 use crate::cas_points::Found;
-use std::collections::HashMap;
 
 use crate::cas_rows::{self, Groups, Locals, Row, follows_text};
 use crate::{
@@ -32,7 +31,7 @@ use crate::{
 /// endres med visningen uten at innholdet får nytt nummer; de regnes hver gang.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Names {
-    /// Følgeobjektene hver rad selv lager ([`Claims::own_companions`]), for alle radene.
+    /// Følgeobjektene hver rad selv lager ([`Groups::of`]), for alle radene.
     companions: Option<Vec<Vec<ObjectId>>>,
     /// Følger objektet raden viser, teksten ([`follows_text`])? `None`: ikke regnet ut.
     follows: Vec<Option<bool>>,
@@ -63,8 +62,8 @@ pub(crate) fn name_rows(
 ) {
     // Alt under regnes én gang for alle radene, ikke én gang per rad.
     let companions = names.companions.get_or_insert_with(|| {
-        let claims = Claims::new(c, rows, &Groups::new(c, rows));
-        (0..rows.len()).map(|index| claims.own_companions(index)).collect()
+        let groups = Groups::new(c, rows);
+        rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect()
     });
     // Objektene hver rad viser, først for alle radene: grafikkilden regnes bare fram til den siste
     // raden som viser noe. Radene under kan bygge store uttrykk på hverandre (Codex F1).
@@ -164,7 +163,8 @@ fn name_row(
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
     // får de eksakte koordinatene.
     if named.iter().all(|o| o.id != main.id)
-        && exact.at(main).is_some()
+        && (exact.at(main).is_some()
+            || dto.result.first().is_some_and(|l| is_stale_point(c, main, &l.value.text)))
         && dto.result.first().is_some_and(|first| answers_value(main, &first.value.text))
     {
         let lines = lines_of(main);
@@ -289,55 +289,6 @@ fn is_stale_point(c: &Construction, o: &GeoObject, text: &str) -> bool {
         let tolerance = 0.5 * 10f64.powi(-i32::try_from(decimals).unwrap_or(9)) + 1e-9;
         (v - now).abs() > tolerance * (1.0 + now.abs())
     })
-}
-
-/// Hvilke rader hvert objekt er følgeobjekt for ([`cas_rows::companions`]), regnet én gang.
-struct Claims {
-    /// Hovedobjektet og følgeobjektene til hver rad (`graphics`, også et merkes), etter radindeks.
-    rows: Vec<Option<(ObjectId, Vec<ObjectId>)>>,
-    /// Radene (indeks og hovedobjekt) som regner objektet som sitt følgeobjekt.
-    by_object: HashMap<ObjectId, Vec<(usize, ObjectId)>>,
-}
-
-impl Claims {
-    fn new(c: &Construction, rows: &[Row], groups: &Groups) -> Claims {
-        let rows: Vec<Option<(ObjectId, Vec<ObjectId>)>> = rows
-            .iter()
-            .map(|r| r.graphics.filter(|id| c.get(*id).is_some()).map(|id| (id, groups.of(id))))
-            .collect();
-        let mut by_object: HashMap<ObjectId, Vec<(usize, ObjectId)>> = HashMap::new();
-        for (index, (main, theirs)) in
-            rows.iter().enumerate().filter_map(|(i, r)| Some((i, r.as_ref()?)))
-        {
-            for o in theirs {
-                by_object.entry(*o).or_default().push((index, *main));
-            }
-        }
-        Claims { rows, by_object }
-    }
-
-    /// Objektene raden selv lager i tillegg til hovedobjektet. Lager to rader samme kall
-    /// (`Nullpunkt(f)` to ganger), regner `companions` begge settene med til begge radene; punktet
-    /// hører til raden med det siste hovedobjektet foran seg.
-    fn own_companions(&self, index: usize) -> Vec<ObjectId> {
-        let Some((main, mine)) = &self.rows[index] else { return Vec::new() };
-        let main = *main;
-        mine.iter()
-            .copied()
-            .filter(|o| {
-                let claimed_by: Vec<ObjectId> = self
-                    .by_object
-                    .get(o)
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .filter(|(i, _)| *i != index)
-                    .map(|(_, m)| *m)
-                    .collect();
-                claimed_by.is_empty()
-                    || (main < *o && claimed_by.iter().all(|m| !(main < *m && *m < *o)))
-            })
-            .collect()
-    }
 }
 
 /// Har svaret `text` formen til verdien av `o`? `x = 0` er ikke verdien til et punkt, og en

@@ -45,6 +45,7 @@ ytelse og nye async-mønstre hører til fase 3. Merking: **[kode]** = sjekket i 
   Der kilden var «av» i 1.x, returnerer beregningen `previous` [kode]. SheetStatsDialog har ingen
   `catch`, som på `main`; motoren svarer med `{status: "error"}`, så et avvist løfte er bare
   IPC-feil, og den kastes ved lesing slik `.latest` gjorde [kode].
+  **Status 2026-12-12:** E32 rettet. Begge kallene fanger avvisning og viser feilen i dialogen.
 - **`startPreferences`:** `flush()` kommer etter en `await` og kalles fra `.then` i App, altså uten
   eier [kode].
 
@@ -67,6 +68,16 @@ kastet i runden; står i `docs/gjenstar.md`.
 
 ## Dev-advarsler (bygget med `NODE_ENV=development`, normal bruk)
 
+Oppdatert 2026-12-12. Fokus i kalkulatoren, matematikktastaturet, varslene og kommandohjelpen
+og lukking av forslag ved fokusbytte bruker nå `ownedWrite`. Regnearket deler lesing av celler,
+kolonneplassering og markering per rad. I utviklingsbygget med 8 480 celler i et forstørret
+rutenett ga skriving og flytting av markeringen ingen feil og ingen `HUGE_FAN_OUT`.
+`STRICT_READ_UNTRACKED` er fortsatt synlig. Tabellen under beskriver utgangspunktet.
+
+2026-12-13 ble filtreringen i `selection.ts` flyttet inn i `setMarked` slik at en nyere
+markering i samme oppdatering beholdes. Ny prøve med 8 480 celler ga bare
+`STRICT_READ_UNTRACKED`. Advarselen er fortsatt aktiv.
+
 Bare `STRICT_READ_UNTRACKED` og én `HUGE_FAN_OUT` etter rettingene. Ingen vakt er bygget (oppdraget).
 
 | Sted | Hvorfor | Vurdering |
@@ -82,7 +93,7 @@ Bare `STRICT_READ_UNTRACKED` og én `HUGE_FAN_OUT` etter rettingene. Ingen vakt 
 | `CalculatorPanel` og `ToolColumn`: `index()` i `For`-barnet | listene er faste | lik 1.x |
 | `ContextMenu` (`at().x`, `returnFocus`) og `panels()`, `t()` i komponentkropper | props/D | lik 1.x |
 | `SettingsPreferences` øyeblikksbilder på toppnivå | D, bevisst | lik 1.x |
-| `GraphicsView` `<Show when={selectedText()}>{(text) => ...}`: strengen bygges én gang | Show-barn var usporet i 1.x også | feil som fantes på `main` |
+| `GraphicsView` `<Show when={selectedText()}>{(text) => ...}`: strengen bygges én gang | Show-barn var usporet i 1.x også | feil som fantes på `main` (E25 rettet 2026-12-12 med reaktiv tekst i `GraphicsView`) |
 | `HUGE_FAN_OUT` i SheetPanel: en memo med 3000 til 5000 abonnenter (cellene) | ytelse | fase 3 |
 
 Alle «med vilje» kan pakkes i `untrack()` for å få stille konsoll; ikke gjort (oppdraget ba om en liste).
@@ -104,9 +115,8 @@ Alle «med vilje» kan pakkes i `untrack()` for å få stille konsoll; ikke gjor
 - Ikke nådd i dev-runden: TraceControls, Skriv ut fra 3D (der `picture`/`image` hentes),
   kontekstmenyen i grafikken (syntetisk hendelse åpnet ingenting), toasts, animasjonseksport med et
   objekt som kan animeres, automatisk rotering i 3D.
-- Sett i dev, ikke sjekket mot `main`: Home i Steg for steg (til steg 0) lar fokus falle til `body`.
-  Trolig et kappløp mellom fokus og den nye hentingen av stegene (`go(0)` returnerer før
-  oppslaget som de andre stegene venter på). Står i `docs/gjenstar.md`.
+- P10 rettet 2026-12-12. Stegradene beholder fokus ved Home og End (`cas-tools.test.mjs`).
+- P9 kontrollert 2026-12-12. Mac-appen tegner punktene på nytt når mønstervalget endres (A5).
 
 ## Minst sikker (til Codex-review)
 

@@ -4,6 +4,26 @@ use super::*;
 use crate::DeleteReport;
 
 impl Session {
+    pub(crate) fn cas_request(
+        &mut self,
+        id: u64,
+        row: usize,
+        text: &str,
+        mode: CasMode,
+    ) -> CasResult {
+        if id == 0 {
+            return self.cas_eval(row, text, mode);
+        }
+        // Tilbakerulling må aldri gjenåpne angregruppen til en avsluttet gest.
+        self.end_gesture();
+        let before = self.surface.construction.clone();
+        skolecas_cas::cancellable(id, || self.cas_eval(row, text, mode)).unwrap_or_else(|| {
+            self.surface.construction = before;
+            self.surface.row_memo.take();
+            self.surface.draw_cache.take();
+            input_failure(msg!("cas.cancelled"), text)
+        })
+    }
     /// CAS-radene på den valgte flaten.
     pub fn cas_rows(&self) -> Vec<CasRowDto> {
         self.rows_of(&self.surface)
@@ -94,8 +114,7 @@ impl Session {
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
         let result = self.with_rows(|s| {
-            let new_row = row > document::rows(&s.surface.construction).len();
-            let custom = if new_row { s.eval_custom(text) } else { s.reject_custom(text) };
+            let custom = s.eval_custom_at(text, Some(row));
             match custom {
                 Some(InputResult::Ok { object }) => {
                     made = Some(ObjectId(object.id));

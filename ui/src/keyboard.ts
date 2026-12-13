@@ -4,7 +4,7 @@ import { createSignal, flush } from "solid-js";
 import { keyboardChoice, setKeyboardChoice } from "./choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./cas/field";
 
-export const [keyboardOpen, setKeyboardOpen] = createSignal(false);
+export const [keyboardOpen, setKeyboardOpen] = createSignal(false, { ownedWrite: true });
 let target: HTMLInputElement | CasMathField | undefined;
 
 const mathInput = (node: EventTarget | null) =>

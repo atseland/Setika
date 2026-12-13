@@ -169,20 +169,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_text_exists_in_all_languages() {
-        for entry in entries() {
-            for language in Language::ALL {
-                assert!(!entry.description.get(language).trim().is_empty(), "{}", entry.id);
-                for example in &entry.examples {
-                    let code = match &example.code {
-                        Code::Shared(lines) => lines,
-                        Code::Per(per) => per.get(language),
-                    };
-                    assert!(code.iter().any(|l| !l.trim().is_empty()), "{}", entry.id);
-                }
-            }
-            assert!(!entry.signatures.is_empty() && !entry.examples.is_empty(), "{}", entry.id);
-        }
-        assert!(entries().len() >= 40);
+    fn the_python_help_file_matches_the_engine_schema() {
+        // Tekst og innhold sjekkes samlet i ui/unit/python-help.test.mjs.
+        assert!(!entries().is_empty());
     }
 }

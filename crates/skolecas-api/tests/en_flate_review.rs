@@ -348,6 +348,25 @@ fn m14_a_document_tool_typed_in_cas_works_and_gets_rows() {
     assert!(rows.iter().all(|r| r.error.is_none()), "{rows:?}");
     // Raden som ble skrevet, er ikke igjen som tekst.
     assert!(!inputs(&host.session).iter().any(|t| t.contains("Normalen")));
+    let s = &mut host.session;
+    assert!(s.undo());
+    eval(s, next, "h(x) := x^2");
+    eval(s, next + 1, "2 + 3");
+    eval(s, next + 2, &format!("${}", next + 1));
+    let previous = inputs(s);
+    assert!(matches!(
+        s.cas_eval(next, "Normalen(A, ukjent)", CasMode::Exact),
+        CasResult::Error { .. }
+    ));
+    assert_eq!(inputs(s), previous);
+    let result = s.cas_eval(next, "Normalen(A, B)", CasMode::Exact);
+    assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
+    assert_eq!(inputs(s).len(), previous.len() + 2);
+    assert_eq!(inputs(s)[next + 2], "2 + 3");
+    assert_eq!(inputs(s)[next + 3], format!("${}", next + 3));
+    assert!(!names(s).iter().any(|n| n == "h"));
+    assert!(s.undo());
+    assert_eq!(inputs(s), previous);
 }
 
 fn answer(s: &Session, row: usize) -> f64 {

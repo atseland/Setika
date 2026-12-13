@@ -39,6 +39,43 @@ export function cameraFor(bounds: Bounds, size: Size): Camera {
   };
 }
 
+/** Engangshandlinger på hovedfeltet. De skal ikke kjøres på nytt ved omregning. */
+export function viewCommand(source: string, ratio: number) {
+  const match = /^\s*(zoominn|zoomin|zoomut|zoomout|vinduoppsett|setview)\s*\(([^()]*)\)\s*$/i.exec(
+    source,
+  );
+  if (!match) return false;
+  const name = match[1].toLowerCase();
+  const args = match[2].trim();
+  const set = cameras.graphics[1];
+  if (name === "vinduoppsett" || name === "setview") {
+    if (!args) {
+      set(HOME);
+      return true;
+    }
+    const values = args.split(/[,;]/).map((x) => (x.trim() ? Number(x) : NaN));
+    const [xmin, xmax, ymin, ymax] = values;
+    const size = sizes.graphics[0]();
+    if (
+      !size ||
+      values.length !== 4 ||
+      !values.every(Number.isFinite) ||
+      xmin >= xmax ||
+      ymin >= ymax
+    )
+      return false;
+    const scale = Math.min(size.width / (xmax - xmin), size.height / ((ymax - ymin) * ratio));
+    if (scale < 1e-9 || scale > 1e9) return false;
+    set({ cx: xmin / 2 + xmax / 2, cy: ymin / 2 + ymax / 2, scale });
+    return true;
+  }
+  const factor = args ? Number(args) : 1.4;
+  if (!Number.isFinite(factor) || factor <= 0) return false;
+  const change = name === "zoomut" || name === "zoomout" ? 1 / factor : factor;
+  set((cam) => ({ ...cam, scale: Math.min(1e9, Math.max(1e-9, cam.scale * change)) }));
+  return true;
+}
+
 type Waiting = (size: Size) => void;
 /** Visningene noen venter på størrelsen til, for å legge utsnittet etter den. */
 export const [fitRequests, setFitRequests] = createSignal<Partial<Record<ViewId, Waiting>>>({});

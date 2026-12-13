@@ -30,11 +30,12 @@ use skolecas_expr::msg;
 
 mod candidates;
 mod cases;
+pub(crate) mod edge;
 mod forms;
 mod inversion;
 mod nsolve;
 mod parametric;
-mod polynomials;
+pub(crate) mod polynomials;
 mod stretch;
 mod systems;
 
@@ -80,7 +81,7 @@ pub enum Solution {
     /// (`a ≥ 0`, `g ≠ 0`) som må gjelde for at løsningen skal gjelde; vanligvis tom.
     Values { values: Vec<(String, Expr)>, exact: bool, conditions: Vec<Expr> },
     /// Et sammenhengende intervall ([`Expr::Interval`]) fra en ulikhet.
-    Interval { var: String, interval: Expr },
+    Interval { var: String, interval: Expr, conditions: Vec<Expr> },
     /// Alle reelle tall (der uttrykkene er definert).
     All { vars: Vec<String> },
 }
@@ -89,7 +90,9 @@ impl Solution {
     /// Betingelsene løsningen gjelder under.
     pub fn conditions(&self) -> &[Expr] {
         match self {
-            Solution::Values { conditions, .. } => conditions,
+            Solution::Values { conditions, .. } | Solution::Interval { conditions, .. } => {
+                conditions
+            }
             _ => &[],
         }
     }
@@ -117,7 +120,7 @@ impl Solution {
                     .collect();
                 if list.len() == 1 { list.remove(0) } else { Expr::List(list) }
             }
-            Solution::Interval { var, interval } => interval_relation(var, interval),
+            Solution::Interval { var, interval, .. } => interval_relation(var, interval),
             Solution::All { vars } => everything(vars.iter().map(String::as_str)),
         }
     }
@@ -258,7 +261,16 @@ impl Root {
             return decimal_complex(&self.value);
         }
         let e = convert::to_expr(&self.value)?;
-        if self.exact { Ok(e) } else { numeric::approximate(&e, DIGITS) }
+        if self.exact {
+            return Ok(e);
+        }
+        if let Some(v) = numeric::value(&self.value)
+            && v.fract() != 0.
+            && numeric::round_significant(v, DIGITS).fract() == 0.
+        {
+            return numeric::decimal_expr(v, 17);
+        }
+        numeric::approximate(&e, DIGITS)
     }
 }
 

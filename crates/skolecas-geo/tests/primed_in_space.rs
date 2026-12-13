@@ -114,7 +114,7 @@ fn an_equation_without_z_is_read_in_the_room_it_is_written_in() {
     let mut plane = Construction::new();
     input(&mut plane, "f(x) = x^3");
     input(&mut plane, "a: y = f'(x) + 1");
-    assert!(!matches!(of(&plane, "a").0, K::Surface | K::Plane), "{:?}", of(&plane, "a"));
+    assert_eq!(of(&plane, "a").0, K::Equation);
 }
 
 #[test]

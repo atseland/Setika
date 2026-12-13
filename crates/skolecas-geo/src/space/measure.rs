@@ -181,6 +181,6 @@ pub(crate) fn apply(hook: Hook, values: &[&GeoValue]) -> Option<f64> {
         },
         Hook::Slope => None,
         // Vektorregningen gjelder planet.
-        Hook::Dot | Hook::IsParallel | Hook::IsPerpendicular => None,
+        Hook::Dot | Hook::Cross | Hook::IsParallel | Hook::IsPerpendicular => None,
     }
 }

@@ -134,6 +134,8 @@ export interface ObjectDto {
   color: string;
   /** Strektykkelse i grafikkvisningen. */
   lineWidth: number;
+  /** Heltrukken strek valgt eksplisitt, til forskjell fra automatisk strek. */
+  solidLine?: boolean;
   /** Vises eksakt (`true`) eller som desimaltall. */
   exact: boolean;
   /** Eksakt forenklet form fra CAS, når den finnes og skiller seg fra definisjonen. */
@@ -232,6 +234,8 @@ export interface CasRow {
    * grensesnittet knappen som bytter form (`cas_flip`).
    */
   alternate?: boolean;
+  /** Raden viser desimalformen, også når desimaltallet er eksakt. */
+  showingDecimal?: boolean;
   status: CasStatus;
   error: EngineError | null;
   /**
@@ -261,6 +265,8 @@ export interface CasRow {
   interpretation?: CasInterpretation;
   /** Forklaringen under svaret: hva en tom løsningsmengde betyr (brukes i utskriften). */
   note?: EngineError;
+  /** Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk. */
+  decimalSuggestion?: string;
   /**
    * «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
    * med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
@@ -268,7 +274,7 @@ export interface CasRow {
    */
   fromFigure?: EngineError;
   /**
-   * «Nye punkter: A = (0, 0), B = (4, 0)»: de frie punktene objektet raden viser er laget av,
+   * «Punkter: A = (0, 0), B = (4, 0)»: de frie punktene objektet raden viser er laget av,
    * når ingen rad viser dem selv. Et punkt står under den første raden som bruker det.
    */
   newPoints?: EngineError;
@@ -471,6 +477,8 @@ export interface CalcAnswer {
   decimalResult: ResultLine[];
   /** Forklaringen under en tom løsningsmengde. */
   note?: EngineError;
+  /** Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk. */
+  decimalSuggestion?: string;
   /**
    * Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
    * følger språkvalget.
@@ -682,6 +690,7 @@ export interface AnswerSection {
   missing: boolean;
   /** Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur. */
   figure: boolean;
+  spaceFigure: boolean;
 }
 
 /** Et svar til en bokstav som ikke har noe merke lenger: «Svar uten deloppgave (b)» (P4). */
@@ -692,6 +701,8 @@ export interface OrphanAnswer {
 
 /** Besvarelsen til den valgte oppgaven. */
 export interface AnswerView {
+  attachSheet: boolean;
+  attachPython: boolean;
   sections: AnswerSection[];
   /** Svar uten merke, etter bokstav. */
   orphans: OrphanAnswer[];
@@ -737,10 +748,22 @@ export interface DeliverySection {
   missing: boolean;
   /** Figuren som SVG, `FIGURE_W` × `FIGURE_H`; `None` når deloppgaven ikke har noe å tegne. */
   figure: string | null;
+  spaceFigure: boolean;
+}
+
+/** Bare brukte celler sendes, med opprinnelige koordinater. */
+export interface DeliveryCell {
+  row: number;
+  col: number;
+  text: string;
 }
 
 /** En oppgave i PDF-en. */
 export interface DeliveryTask {
+  source: number;
+  camera: Orbit | null;
+  sheet: DeliveryCell[] | null;
+  python: string | null;
   name: string;
   sections: DeliverySection[];
   /** Svar uten merke (P4); de kommer med, merket. */
@@ -829,6 +852,7 @@ export interface DocSettings {
   labeling: Labeling;
   graphics: GraphicsSettings;
   graphics2: GraphicsSettings;
+  spaceAxes: [string, string, string];
 }
 
 /** Hvordan editoren og utskriften ligger i forhold til hverandre. */
@@ -1269,6 +1293,7 @@ export interface RegressionOptions {
   degree: number;
   /** `a·e^(kx)` i stedet for `a·b^x`. */
   natural: boolean;
+  direct?: boolean;
   custom: string;
 }
 

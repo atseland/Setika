@@ -446,6 +446,10 @@ fn main() {
         call(&mut h, "cas_eval", json!({ "row": rows + 1, "text": "z = 5", "mode": "exact" }));
     });
     timed("lagre etter innskrivingen", || h.save_to(dir.join("ut2.skcas")).expect("lagring"));
+    if args.iter().any(|a| a == "--cas") {
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    }
     timed("skrive i inntastingsfeltet (w = 7)", || input(&mut h, "w = 7"));
     timed("lagre etter innskrivingen", || h.save_to(dir.join("ut3.skcas")).expect("lagring"));
 

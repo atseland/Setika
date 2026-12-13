@@ -38,6 +38,49 @@ describe("Tall og vinkler i alle delapper", () => {
   const signs = (scope) =>
     scope.locator(".result-line").evaluateAll((all) => all.map((e) => e.dataset.sign));
 
+  it("beholder summen til eleven velger desimalforslaget, også etter angre", async () => {
+    await t.casType("Sum(2,5, 4)");
+    const offer = t.page.getByRole("button", { name: "Mente du Sum(2.5, 4)?" });
+    await offer.waitFor();
+    assert.equal(await t.casAnswer(1), "11");
+    await offer.click();
+    await t.until(async () => (await t.casAnswer(1)) === "6.5", "rettet sum");
+    await t.idle();
+    assert.equal(await offer.count(), 0);
+    await t.rpc("undo");
+    await t.until(async () => (await t.casAnswer(1)) === "11", "opprinnelig sum");
+    await t.casType("Snitt(1,5, 2,5)");
+    await t.page.getByRole("button", { name: "Mente du Snitt(1.5, 2.5)?" }).click();
+    await t.until(async () => Number(await t.casAnswer(2)) === 2, "begge kommaene rettet");
+  });
+
+  it("bevarer mellomrom etter komma ved tastetrykk og ved redigering", async () => {
+    await t.app("2D");
+    await t.field().pressSequentially("Maks(2, 5)");
+    await t.idle();
+    assert.match(await t.field().inputValue(), /2, 5/);
+    await t.field().press("Enter");
+    await t.until(async () => (await t.casAnswer(1)) === "5", "to tall");
+    await t.casType("Sum(2, 5)");
+    await cas(2).focus();
+    await t.page.keyboard.press("End");
+    await t.page.keyboard.type("+1");
+    await t.idle();
+    assert.match(await cas(2).inputValue(), /2, 5/);
+    assert.equal(await t.page.locator(".decimal-suggestion").count(), 0);
+  });
+
+  it("beholder regnestykket i kalkulatoren og legger rettingen på neste linje", async () => {
+    await t.app("Kalkulator");
+    await enter(calculator(), "Maks(2,5)");
+    const results = t.page.locator(".calc-row output");
+    assert.equal(await results.first().getAttribute("data-exact"), "5");
+    await t.page.getByRole("button", { name: "Mente du Maks(2.5)?" }).click();
+    await results.nth(1).waitFor();
+    assert.equal(await results.nth(1).getAttribute("data-decimal"), "2.5");
+    assert.equal(await results.first().getAttribute("data-exact"), "5");
+  });
+
   it("forklarer desimalkomma i CAS, Kalkulator, Sannsynlighet og Regneark", async () => {
     await enter(algebra(), "f(x) = 100*1,03^x");
     await t.page.getByRole("alert").getByText(HELP("1.03")).waitFor();
@@ -46,10 +89,14 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.app("2D");
     await enter(cas(1), "2,5*4");
     await t.page.getByText(HELP("2.5")).waitFor();
+    await t.page.getByRole("button", { name: "Mente du 2.5?" }).click();
+    await t.until(async () => (await t.casAnswer(1)) === "10", "retter bare desimaltallet i CAS");
 
     await t.app("Kalkulator");
     await enter(calculator(), "2,5*4");
     await t.page.getByRole("alert").getByText(HELP("2.5")).waitFor();
+    await t.page.getByRole("button", { name: "Mente du 2.5?" }).click();
+    await t.page.locator('output.svar[data-exact="10"]').first().waitFor();
 
     await t.app("Sannsynlighet");
     await probability().locator(".probability-value output").waitFor();
@@ -63,7 +110,7 @@ describe("Tall og vinkler i alle delapper", () => {
     assert.equal(await t.rpc("sheet_copy", { range: "A1", inputs: false }), "");
   });
 
-  it("viser 1000·1.03^10 både eksakt og som desimaltall", async () => {
+  it("viser 1000·1.03^10 som desimaltall og beholder eksakt verdi", async () => {
     // Objektet har begge formene; Utforsk viste dem som to linjer, CAS-raden viser desimaltallet.
     await t.type("a = 1000*1.03^10");
     const signsOf = async (name) => (await t.named(name))?.result.map((r) => r.sign).join();
@@ -79,7 +126,14 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.app("Kalkulator");
     await enter(calculator(), "1000*1.03^10");
     const answer = t.page.locator(".calc-row").first();
-    await t.until(async () => (await signs(answer)).join() === "equals,approx", "to linjer");
+    await t.until(
+      async () => (await signs(answer)).join() === "approx",
+      "desimalsvar i kalkulatoren",
+    );
+    assert.equal(
+      await answer.locator("output").getAttribute("data-exact"),
+      "134391637934412192049/100000000000000000",
+    );
 
     // Samme regel som i sannsynlighet: `=` når desimalverdien er nøyaktig (1/2 = 0.5), `≈` ellers.
     await enter(calculator(), "1/2");

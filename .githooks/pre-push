@@ -83,7 +83,9 @@ steg "ui build (lint, tsc)" pnpm -C ui build
 steg "cargo clippy" cargo clippy --workspace --all-targets -- -D warnings
 steg "cargo nextest (workspace)" cargo nextest run --workspace
 steg "cargo test --doc" cargo test --doc --workspace
-steg "LU + eksamenstest (e2e)" pnpm -C ui e2e:files e2e/queue.test.mjs e2e/shared-ui.test.mjs e2e/i18n-text.test.mjs e2e/shell.test.mjs
+steg "LP" pnpm -C ui python:core
+steg "LU" pnpm -C ui unit
+steg "Chromium og WebKit" pnpm -C ui smoke
 steg "røyktest (e2e:app)" pnpm -C ui e2e:app
 
 echo "$(date '+%Y-%m-%d %H:%M'), $(($(date +%s) - start_alt)) s" >"$mappe/ok-$head"
