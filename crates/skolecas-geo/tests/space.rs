@@ -527,3 +527,17 @@ fn distance_uses_segment_extent() {
     assert!(near(number(&c, "d6"), 0.0));
     assert!(near(number(&c, "d7"), 1.0));
 }
+
+/// Et linjestykke som treffer planet har nøyaktig avstand 0, ikke en avrundingsrest.
+#[test]
+fn segment_crossing_a_plane_has_exactly_zero_distance() {
+    let mut c = Construction::new_space();
+    for text in [
+        "p = Plan((0,0,0),(1,0,0),(0,1,0))",
+        "s = Linjestykke((0,0,1),(0,0,-48))",
+        "d = Avstand(s, p)",
+    ] {
+        input(&mut c, text);
+    }
+    assert_eq!(number(&c, "d"), 0.0);
+}

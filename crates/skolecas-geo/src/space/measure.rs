@@ -89,6 +89,9 @@ fn straight_plane(s: &Straight, plane: &Plane) -> f64 {
     // Nullpunktet t0 ligger i intervallet: stykket treffer planet. Ellers er nærmeste punkt
     // endepunktet nærmest t0 (alltid endelig, siden t0 er det).
     let t0 = -f0 / k;
+    if (s.min..=s.max).contains(&t0) {
+        return 0.0;
+    }
     let t = t0.clamp(s.min, s.max);
     (f0 + k * t).abs()
 }

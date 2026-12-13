@@ -71,9 +71,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ("2πr", "2*π*r", r"2 \pi r"),
     ("pix", "π*x", r"\pi x"),
     ("2e", "2*e", r"2 \mathrm{e}"),
-    // Vitenskapelig notasjon (L3-C-3); `2e3` er 2·e3 bare når `e3` er et navn i dokumentet.
-    ("2e3", "2000", "2000"),
-    ("1e-8", "0.00000001", "0.00000001"),
+    ("2e3", "2*e3", "2 e_{3}"),
     ("3sin(x)", "3*sin(x)", r"3 \sin(x)"),
     ("xsin(x)", "x*sin(x)", r"x \sin(x)"),
     ("x1+x_2", "x1 + x_2", "x_{1} + x_{2}"),

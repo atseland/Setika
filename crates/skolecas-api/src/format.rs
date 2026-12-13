@@ -135,11 +135,16 @@ fn decimal_latex(value: f64) -> String {
 
 /// Koordinatene til et punkt eller en vektor slik de vises: en komponent som er mindre enn
 /// `1e-12` av den største i samme punkt, er flyttallsstøy (`cos 90° = 6.1·10^-17`) og vises som 0.
-/// Bare visningen rettes; verdien i konstruksjonen er den samme. Et tall alene, og komponenter
-/// som er like små som resten av punktet, beholdes: ekte små tall skal ikke skjules.
+/// Bare visningen rettes; verdien i konstruksjonen er den samme. En komponent skjules bare når den
+/// også er under `1e-10` i seg selv: `(10^6, 10^-7)` og `(10^12, 1)` er ekte koordinater. Et tall
+/// alene, og komponenter som er like små som resten av punktet, beholdes.
 pub(crate) fn tidy_coordinates<const N: usize>(parts: [f64; N]) -> [f64; N] {
     let largest = parts.iter().filter(|v| v.is_finite()).fold(0.0_f64, |m, v| m.max(v.abs()));
-    parts.map(|v| if v.is_finite() && v.abs() <= 1e-12 * largest { 0.0 } else { v })
+    parts.map(
+        |v| {
+            if v.is_finite() && v.abs() <= 1e-12 * largest && v.abs() < 1e-10 { 0.0 } else { v }
+        },
+    )
 }
 
 /// En utregnet verdi: ett tall, et punkt eller en liste.
@@ -230,6 +235,14 @@ mod tests {
         assert_eq!(text([1e-9, 3.0]), "(1·10^-9, 3)");
         assert_eq!(text([3e-14, 4e-14]), "(3·10^-14, 4·10^-14)");
         assert_eq!(text([0.0, 0.0]), "(0, 0)");
+    }
+
+    /// Codex-review: støy skjules bare når komponenten også er liten i seg selv.
+    #[test]
+    fn coordinate_noise_needs_absolute_smallness_too() {
+        assert_eq!(tidy_coordinates([1e6, 1e-7]), [1e6, 1e-7]);
+        assert_eq!(tidy_coordinates([1e12, 1.0]), [1e12, 1.0]);
+        assert_eq!(tidy_coordinates([1e12, 1e-13]), [1e12, 0.0]);
     }
 
     #[test]

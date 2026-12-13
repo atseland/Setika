@@ -644,7 +644,8 @@ impl Construction {
             if !fa.is_finite() || !fb.is_finite() {
                 continue;
             }
-            if (fa - fb).abs() > 1e-9 * (1.0 + fa.abs().max(fb.abs())) {
+            // Nær maskinpresisjon, så `x^2 + 10^10` og `x^2 + 10^10 + 1` ikke regnes som like.
+            if (fa - fb).abs() > 1e-12 * (1.0 + fa.abs().max(fb.abs())) {
                 return false;
             }
             compared += 1;

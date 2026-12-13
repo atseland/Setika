@@ -247,6 +247,12 @@ fn equal_graphs_say_so_instead_of_zoom_out() {
     let ask = c.parse("Skjæring(f, h)").unwrap();
     let message = c.input(ask).unwrap_err().to_string();
     assert!(!message.contains("faller sammen"), "{message}");
+    // Stort konstantledd: differansen 1 er liten mot verdiene, men grafene er ulike.
+    add(&mut c, "p(x) = x^2 + 10000000000");
+    add(&mut c, "q(x) = x^2 + 10000000001");
+    let ask = c.parse("Skjæring(p, q)").unwrap();
+    let message = c.input(ask).unwrap_err().to_string();
+    assert!(!message.contains("faller sammen"), "{message}");
 }
 
 #[test]

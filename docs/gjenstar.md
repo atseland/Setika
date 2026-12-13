@@ -25,7 +25,9 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 
 ## Må tas stilling til (V)
 
-Ingen åpne avklaringer fra runden 2026-12-12.
+| Kode | Punkt | Kilde | Status |
+|---|---|---|---|
+| V1 | **Venter på brukerens valg:** hvordan tierpotens skal skrives i uttrykk (`1e-8`, `2E3`). Nå leses `2e-3` som `2·e − 3`, `2e+3` som `2·e + 3` og `2e3` som `2·e3`. | L3-C-3 i [beta runde 1](review/2026-12-13/beta/runde1/funn.md) | [kode] Åpen. Et forsøk i R-GEO (`e`/`E` rett etter sifre leses som tierpotens) ble rullet tilbake: det endrer betydningen av `2e-3`, `2e+3` og `2e3` i lagrede filer, som tolkes på nytt ved åpning (`document.rs`, `cas_rows.rs`). Lagrede filer må beholde dagens tolkning, så en ny skrivemåte må ha egen syntaks eller en versjonert tolkning per fil. Datatall (celler, tabeller, tallfelt) leser allerede `2e3` som 2000. Omvei: `2*10^(-3)`. |
 
 ## Kjente feil elever eller lærere kan treffe (E)
 
