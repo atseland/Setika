@@ -748,7 +748,9 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
         let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
-        return Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
+        let numeric = Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
+        let exact = exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r, value));
+        return numeric_beside_exact(exact, numeric);
     }
     if let GeoValue::Locus(lines) = &other.value {
         let points = crate::polyline::with_function(lines, &f, from, to);
@@ -758,10 +760,13 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
-        let Some((lo, hi)) = area else { return Answer::of_none() };
+        let exact = exact_crossings(state, a, from, to, &f, |value| conic_equation(&c.q, value));
+        let Some((lo, hi)) = area else { return numeric_beside_exact(exact, Answer::of_none()) };
         let (xs, incomplete) = numeric_zeros(&at, lo, hi);
         let searched = search::is_whole(from, to).then_some((lo, hi));
-        return Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
+        let numeric =
+            Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
+        return numeric_beside_exact(exact, numeric);
     }
     let (first, second) = (branches(state, a), branches(state, b));
     if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
@@ -769,6 +774,98 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
     }
     let targets = first.iter().flat_map(|x| second.iter().map(move |y| difference(x, y))).collect();
     crossings(state, targets, from, to, &f)
+}
+
+/// Punktene der grafen møter en sirkel eller et kjeglesnitt, spurt hos den symbolske motoren.
+/// `equation` setter grafens verdi inn i likningen til kurven, slik at venstresiden er null i
+/// skjæringene. Polynomer løses eksakt, også der kurvene bare berører hverandre (en dobbeltrot
+/// gir ikke fortegnsskifte, og det numeriske søket ser den ikke alltid). `None` når grafen ikke
+/// kan skrives som uttrykk i `x`.
+fn exact_crossings(
+    state: &State,
+    id: ObjectId,
+    from: f64,
+    to: f64,
+    f: &dyn Fn(f64) -> f64,
+    equation: impl Fn(Expr) -> Option<Expr>,
+) -> Option<Answer> {
+    let own = branches(state, id);
+    if own.is_empty() {
+        return None;
+    }
+    let targets = own
+        .into_iter()
+        .map(|branch| {
+            let value = equation(branch.value)?;
+            Some(match branch.condition {
+                None => value,
+                Some(c) => Expr::Assign {
+                    name: "h".to_owned(),
+                    params: Some(vec!["x".to_owned()]),
+                    pieces: vec![Piece::new(value, Some(c))],
+                },
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    // Sirkler og kjeglesnitt hadde bare det numeriske søket før; et tungt polynom skal ikke
+    // holde opp tegningen, så motoren får kort tid og det numeriske svaret står igjen.
+    let limit = std::time::Duration::from_millis(300);
+    Some(skolecas_cas::with_time_limit(limit, || crossings(state, targets, from, to, f)))
+}
+
+/// `(x − cx)² + (v − cy)² − r²`.
+fn circle_equation(center: Point2, radius: f64, v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let square = |e| Expr::binary(BinaryOp::Pow, e, Expr::int(2));
+    let dx = Expr::binary(BinaryOp::Sub, Expr::symbol("x"), num(center.x)?);
+    let dy = Expr::binary(BinaryOp::Sub, v, num(center.y)?);
+    let sum = Expr::binary(BinaryOp::Add, square(dx), square(dy));
+    Some(Expr::binary(BinaryOp::Sub, sum, num(radius * radius)?))
+}
+
+/// `q0·x² + q1·x·v + q2·v² + q3·x + q4·v + q5`.
+fn conic_equation(q: &[f64; 6], v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let x = || Expr::symbol("x");
+    let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
+    let square = |e| Expr::binary(BinaryOp::Pow, e, Expr::int(2));
+    let terms = [
+        mul(num(q[0])?, square(x())),
+        mul(num(q[1])?, mul(x(), v.clone())),
+        mul(num(q[2])?, square(v.clone())),
+        mul(num(q[3])?, x()),
+        mul(num(q[4])?, v),
+        num(q[5])?,
+    ];
+    terms.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Add, a, b))
+}
+
+/// Det eksakte svaret med det numeriske søket som sikkerhet: punkter bare det numeriske søket
+/// fant (utenfor det motoren kunne løse), beholdes. Dobbeltrøtter og andre berøringer står i det
+/// eksakte svaret.
+fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
+    let Some(exact) = exact else { return numeric };
+    let known =
+        |p: &Point2| exact.points.iter().any(|e| (e.x - p.x).abs() <= 1e-6 * p.x.abs().max(1.0));
+    let (mut points, mut kinds) = (exact.points.clone(), exact.kinds.clone());
+    let mut extra = false;
+    for (p, kind) in numeric.points.iter().zip(&numeric.kinds) {
+        if !known(p) {
+            points.push(*p);
+            kinds.push(*kind);
+            extra = true;
+        }
+    }
+    let mut rows: Vec<_> = points.into_iter().zip(kinds).collect();
+    rows.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+    let (points, kinds) = rows.into_iter().unzip();
+    Answer {
+        points,
+        kinds,
+        incomplete: exact.incomplete && numeric.incomplete,
+        approximate: exact.approximate || extra,
+        searched: exact.searched.or(numeric.searched),
+    }
 }
 
 /// Punktene der differansen er null, spurt hos den symbolske motoren. Motoren holder seg

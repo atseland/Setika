@@ -190,6 +190,50 @@ fn a_numbered_solution_counts_all_roots() {
     assert!(loaded.value(loaded.find("g").unwrap()).unwrap().is_defined());
 }
 
+/// Punktene `Skjæring(f, k)` gir, sortert etter x, som (x, y).
+fn crossing_points(setup: &[&str]) -> Vec<(f64, f64)> {
+    let mut c = Construction::new();
+    for text in setup {
+        add(&mut c, text);
+    }
+    let made = add(&mut c, "Skjæring(f, k)");
+    let mut found: Vec<(f64, f64)> = made
+        .iter()
+        .filter(|id| c.value(**id).is_some_and(skolecas_geo::GeoValue::is_defined))
+        .map(|id| {
+            let p = common::point(&c, *id);
+            (p.x, p.y)
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found
+}
+
+#[track_caller]
+fn assert_points(found: &[(f64, f64)], expected: &[(f64, f64)]) {
+    assert_eq!(found.len(), expected.len(), "{found:?} != {expected:?}");
+    for (f, e) in found.iter().zip(expected) {
+        assert!((f.0 - e.0).abs() < 1e-6 && (f.1 - e.1).abs() < 1e-6, "{found:?} != {expected:?}");
+    }
+}
+
+/// L3-G-2: en dobbeltrot (berøring uten fortegnsskifte) skal ikke utelates.
+#[test]
+fn a_parabola_touching_a_circle_or_ellipse_gives_the_touch_point() {
+    // x²(x² − 1) = 0: tre punkter.
+    let found = crossing_points(&["k = Sirkel((0, 0), 1)", "f(x) = 1 - x^2"]);
+    assert_points(&found, &[(-1.0, 0.0), (0.0, 1.0), (1.0, 0.0)]);
+    let found = crossing_points(&["k = Sirkel((0, 0), 1)", "f(x) = x^2 - 1"]);
+    assert_points(&found, &[(-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)]);
+    // Ellipsen: y = 2 − x² berører toppunktet (0, 2), og skjærer ved y = −14/9.
+    let found = crossing_points(&["k: x^2/9 + y^2/4 = 1", "f(x) = 2 - x^2"]);
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert_points(&found[1..2], &[(0.0, 2.0)]);
+    // Konstantfunksjonen som tangerer toppen av sirkelen.
+    let found = crossing_points(&["k = Sirkel((0, 0), 1)", "f(x) = 1"]);
+    assert_points(&found, &[(0.0, 1.0)]);
+}
+
 #[test]
 fn a_saved_interval_opens_and_has_no_value() {
     // Filer fra før lagrer intervallet. De åpnes, men objektet har ingen verdi før brukeren
