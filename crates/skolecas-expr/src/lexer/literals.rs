@@ -3,11 +3,10 @@
 //! E-notasjon (B18, brukerens valg 2026-12-13: «tierpotens skrives som 10^n, med støtte for
 //! e-notasjon»): et tall direkte fulgt av `e` eller `E` og et heltall med valgfritt fortegn, uten
 //! mellomrom, er ett tall `mantisse·10^eksponent` (`2e-3`, `1.5E10`), som parseren gjør til
-//! samme tre som `2*10^(-3)`. Står det en bokstav, `_` eller en apostrof rett etter en eksponent
-//! uten fortegn, er det et navn som før (`2e3x` er `2·e3x`); med fortegn er `2e-3x` tallet
-//! ganger `x`. Et punktum rett etter (`2e-3.5`) gir ingen eksponent. Alt annet leses som før:
-//! `2e`, `2e+x`, `e^2`, `2*e-3` og `2 e-3` har Eulers tall. Valget om fortegn og bokstav etter er
-//! implementererens (B18), ikke brukerens.
+//! samme tre som `2*10^(-3)`. Står det en bokstav, `_`, `.` eller en apostrof rett etter
+//! eksponenten, er det ingen eksponent, og teksten leses som før (`2e3x` er `2·e3x`, `2e-3x` er
+//! `2·e − 3x`). Alt annet leses også som før: `2e`, `2e+x`, `e^2`, `2*e-3` og `2 e-3` har Eulers
+//! tall. Regelen for tegnet etter er implementererens forslag (B18), ikke brukerens valg.
 
 use super::{Lexer, Tok, char_at, integer, take_while};
 use crate::lexical::{is_prime, superscript};
@@ -20,18 +19,22 @@ fn exponent(src: &str, at: usize) -> Option<(bool, &str, usize)> {
         return None;
     }
     let mut pos = at + 1;
-    let sign = match char_at(src, pos) {
-        Some(c @ ('-' | '−')) => Some((true, c.len_utf8())),
-        Some('+') => Some((false, 1)),
-        _ => None,
+    let negative = match char_at(src, pos) {
+        Some(c @ ('-' | '−')) => {
+            pos += c.len_utf8();
+            true
+        }
+        Some('+') => {
+            pos += 1;
+            false
+        }
+        _ => false,
     };
-    let negative = sign.is_some_and(|(negative, _)| negative);
-    pos += sign.map_or(0, |(_, len)| len);
     let end = take_while(src, pos, |c| c.is_ascii_digit());
-    // Uten fortegn kan `e3x` være et navn. Med fortegn er `2e-3x` tallet ganger `x`.
-    let continues = char_at(src, end).is_some_and(|c| {
-        c == '.' || (sign.is_none() && (c.is_alphabetic() || c == '_' || is_prime(c)))
-    });
+    // Samme regel som regnearkets formler (`skolecas-sheet/src/scan.rs`, `exponent`), så en
+    // formel aldri leser tallet annerledes enn skanneren som avgjør om den er tvetydig.
+    let continues =
+        char_at(src, end).is_some_and(|c| c.is_alphabetic() || c == '_' || c == '.' || is_prime(c));
     if end == pos || continues {
         return None;
     }

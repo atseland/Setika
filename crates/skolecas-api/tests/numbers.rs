@@ -150,16 +150,27 @@ fn every_number_field_reads_data_numbers_alike() {
     assert_eq!(written["result"], plain["result"]);
 }
 
-/// Dokumentert begrensning (KJ-15): i uttrykk er `e` tallet e eller første bokstav i et navn, så
-/// tierpotens skrives `2*10^3`. Bare datatall (celler, tabeller og tallfelt) leser `2e3` som
-/// 2000.
+/// B18 (brukerens valg 2026-12-13): tierpotens skrives som `10^n`, og e-notasjon leses som
+/// tierpotens også i uttrykk, som datatall (celler, tabeller og tallfelt) alltid har gjort. Svaret
+/// skrives aldri med `e`. Regelen står i `skolecas-expr/src/lexer/literals.rs`.
 #[test]
-fn expressions_do_not_read_exponent_notation() {
+fn expressions_read_exponent_notation() {
     let mut h = host();
     call(&mut h, "sheet_set", json!({ "cell": "A1", "text": "2e3" }));
     assert_eq!(call(&mut h, "sheet_cell", json!({ "cell": "A1" }))["text"], "2000");
-    assert_eq!(calculated(&mut h, "2e3"), ["= 2*e3"]);
+    assert_eq!(calculated(&mut h, "2e3"), ["= 2000"]);
     assert_eq!(calculated(&mut h, "2*10^3"), ["= 2000"]);
+    assert_eq!(calculated(&mut h, "1e-8 * 1e8"), ["= 1"]);
+    // Samme svar som tierpotensen skrevet ut.
+    assert_eq!(calculated(&mut h, "2e-3"), calculated(&mut h, "2*10^(-3)"));
+    // CAS-raden viser og redigerer inndataen som tierpotens.
+    let row = &cas(&mut h, 1, "1.5e10")["row"];
+    assert_eq!(row["inputViewLatex"], r"1.5 \cdot 10^{10}", "{row}");
+    assert_eq!(row["inputLatex"], r"1.5\cdot 10^{10}", "{row}");
+    assert_eq!(row["output"]["text"], "15000000000", "{row}");
+    // `e` alene og `2e` er fortsatt Eulers tall.
+    assert_eq!(calculated(&mut h, "2e"), ["= 2*e"]);
+    assert_eq!(calculated(&mut h, "2e3x + 1"), calculated(&mut h, "2*e3*x + 1"));
 }
 
 #[test]

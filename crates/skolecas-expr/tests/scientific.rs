@@ -44,7 +44,9 @@ fn the_number_is_one_unit() {
     close("2e3^2", 4e6);
     close("-2e-3^2", -4e-6);
     close("sin 2e-3", 0.002f64.sin());
-    assert_eq!(text("2e-3x"), "2*10^-3*x");
+    assert_eq!(text("2e-3 x"), "2*10^-3*x");
+    // En bokstav rett etter eksponenten: ingen e-notasjon, som i regnearkets formler.
+    assert_eq!(text("2e-3x"), "2*e - 3*x");
 }
 
 #[test]
