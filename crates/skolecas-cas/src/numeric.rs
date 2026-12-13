@@ -652,24 +652,6 @@ pub(crate) fn large_standard_form(expr: &Expr, digits: u8) -> bool {
             if k.parse::<i64>().is_ok_and(|k| k >= i64::from(digits)))
 }
 
-/// Verdien til et heltall med minst `digits + 1` siffer, der høyst de `digits` første ikke er
-/// null (`21638510640`, `-10^12`).
-fn trailing_zeros(expr: &Expr, digits: u8) -> Option<f64> {
-    let (text, sign) = match expr {
-        Expr::Number(Number::Integer(n)) => (n.as_str(), 1.0),
-        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => match &**expr {
-            Expr::Number(Number::Integer(n)) => (n.as_str(), -1.0),
-            _ => return None,
-        },
-        _ => return None,
-    };
-    let digits = usize::from(digits);
-    if text.len() <= digits || text.trim_end_matches('0').len() > digits {
-        return None;
-    }
-    text.parse::<f64>().ok().map(|v| sign * v)
-}
-
 /// Har uttrykket et desimaltall skrevet som desimaltall?
 pub fn has_decimal(expr: &Expr) -> bool {
     matches!(expr, Expr::Number(Number::Decimal { .. }))
@@ -690,12 +672,6 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
     let go = |e: &Expr| decimalized(e, digits, false);
     let each = |e: &Expr| decimalized(e, digits, alone);
     let constant = expr.free_symbols().is_empty();
-    // Et heltall fra 10^digits med nuller i stedet for de siste sifrene (`21638510640`) kan være
-    // regnet av et avrundet tall; skrevet ut ser nullene eksakte ut. Det står på standardform,
-    // og `=` blir stående bare når verdien er den samme (runde 2: L2-C-3).
-    if alone && let Some(v) = trailing_zeros(expr, digits) {
-        return standard_form(v.abs(), v < 0.0, digits);
-    }
     Ok(match expr {
         Expr::Number(Number::Rational { .. }) => approximate(expr, digits)?,
         Expr::Number(_) | Expr::Symbol(_) | Expr::Text(_) => expr.clone(),

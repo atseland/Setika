@@ -75,6 +75,9 @@ fn rounded_whole_numbers_use_standard_form() {
         (&[("-2^40", n)][..], "approx -1.099511628*10^12"),
         (&[("Numerisk(Numerisk(2^40))", e)][..], "approx 1.099511628*10^12"),
         (&[("N := 8*10^9*1.01^100", e), ("N", e)][..], "approx 2.163851064*10^10"),
+        (&[("Numerisk(2^40)", e), ("2*$1", e)][..], "approx 2.199023256*10^12"),
+        // Et eksakt heltall i en rad med desimaltall står som heltall.
+        (&[("1.5*10^10", e)][..], "equals 15000000000"),
         // E33: avrundet til et tall med én gjeldende siffer.
         (&[("Numerisk(9999999999.7)", e)][..], "approx 1*10^10"),
         // Uendret: eksakte heltall og tall med plass til alle sifrene (numerisk modus viser

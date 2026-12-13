@@ -96,6 +96,42 @@ pub(crate) fn small_in_powers(expr: &Expr) -> Expr {
     out
 }
 
+/// Et svar med `≈`, der heltall med nuller i stedet for de siste sifrene (`21638510640`, regnet
+/// av et avrundet tall) står på standardform med `digits` gjeldende siffer: skrevet ut ser
+/// nullene eksakte ut (runde 2: L2-C-3). `None` når ingenting endres eller teksten ikke kan leses.
+pub(crate) fn rounded_whole_in_powers(text: &str, digits: u8) -> Option<Expr> {
+    let mut expr = skolecas_expr::parse(text).ok()?;
+    let mut changed = false;
+    whole_powers(&mut expr, usize::from(digits), &mut changed);
+    changed.then_some(expr)
+}
+
+fn whole_powers(expr: &mut Expr, digits: usize, changed: &mut bool) {
+    match expr {
+        Expr::Number(Number::Integer(n))
+            if n.len() > digits && n.trim_end_matches('0').len() <= digits =>
+        {
+            if let Some(standard) =
+                n.parse::<f64>().ok().and_then(|v| skolecas_cas::standard_form(v, digits as u8))
+            {
+                *expr = standard;
+                *changed = true;
+            }
+        }
+        Expr::Unary { expr: inner, .. } => whole_powers(inner, digits, changed),
+        Expr::Binary { lhs, rhs, .. }
+        | Expr::Equation { lhs, rhs }
+        | Expr::Relation { lhs, rhs, .. } => {
+            whole_powers(lhs, digits, changed);
+            whole_powers(rhs, digits, changed);
+        }
+        Expr::List(items) | Expr::Tuple(items) => {
+            items.iter_mut().for_each(|i| whole_powers(i, digits, changed));
+        }
+        _ => {}
+    }
+}
+
 fn powers(expr: &mut Expr) {
     match expr {
         Expr::Number(Number::Decimal { value, .. }) if value.abs() < 1e-7 => {

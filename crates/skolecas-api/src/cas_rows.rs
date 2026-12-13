@@ -1833,9 +1833,15 @@ fn pass(
                     .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
                     .is_some_and(|t| t.approximate)
             });
+        // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
             for line in &mut lines {
                 line.sign = ResultSign::Approx;
+                if let Some(standard) =
+                    format::rounded_whole_in_powers(&line.value.text, cas_engine::DIGITS)
+                {
+                    line.value = cas_engine::shown(&standard);
+                }
             }
         }
         let trace = Trace {
