@@ -137,6 +137,18 @@ fn substitution_skips_excluded_branches() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-8: eksempelet i feilmeldingen viser radreferansen slik eleven skrev den.
+#[test]
+fn error_examples_show_row_references() {
+    let mut session = Session::new();
+    let CasResult::Ok { .. } = session.cas_eval(1, "Løs(x^2=a; x)", CasMode::Exact) else {
+        panic!()
+    };
+    let result = to_value(session.cas_eval(2, "Bytt($1, a=4)", CasMode::Exact)).unwrap();
+    let text = result.to_string();
+    assert!(text.contains("Bytt($1; a = 4)") && !text.contains("Zref"), "{text}");
+}
+
 /// L2-C-4: også når radene spilles av etter en endring i en annen rad, beholdes `≈`.
 #[test]
 fn rounded_answers_stay_approximate_after_an_edit() {

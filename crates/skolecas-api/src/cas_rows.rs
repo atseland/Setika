@@ -609,6 +609,27 @@ pub(crate) fn parse_row(
     parse_row_read(saved, row, c, locals).map(|(expr, refs, _)| (expr, refs))
 }
 
+/// Plassholderne for `$n` i en melding skrevet tilbake som `$n`, så eksempelet i
+/// `Bytt(Zref_1, a = 4)` blir `Bytt($1; a = 4)` (runde 2: L2-C-8).
+fn refs_written_back(message: &mut skolecas_expr::Message, refs: &[usize]) {
+    fn param(p: &mut skolecas_expr::Param, refs: &[usize]) {
+        use skolecas_expr::Param;
+        match p {
+            Param::Text(text) => {
+                let mut sorted = refs.to_vec();
+                // Høyeste nummer først, så `Zref_1` ikke treffer begynnelsen av `Zref_12`.
+                sorted.sort_unstable_by(|a, b| b.cmp(a));
+                for n in sorted {
+                    *text = text.replace(&format!("{PLACEHOLDER}_{n}"), &format!("${n}"));
+                }
+            }
+            Param::Message(inner) => refs_written_back(inner, refs),
+            Param::List(items) => items.iter_mut().for_each(|i| param(i, refs)),
+        }
+    }
+    message.params.values_mut().for_each(|p| param(p, refs));
+}
+
 /// Som [`parse_row`], med hva eleven kan velge når raden både kan være definisjon og likning.
 fn parse_row_read(
     saved: &Row,
@@ -644,6 +665,8 @@ fn parse_row_read(
         }
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
+        let mut message = message;
+        refs_written_back(&mut message, &refs);
         RowError { error: message, span }
     })?;
     if let Some(message) = crate::errors::ambiguity(&expr) {
