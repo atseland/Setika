@@ -423,25 +423,45 @@ fn a_surface_switch_does_not_stale_view_updates() {
 
 /// F5: en stor `order` i en fil gir aldri en plan-id i 3D-området, eller omvendt utenfor flaten.
 #[test]
+fn legacy_objects_do_not_overflow_the_saved_row_limit() {
+    let mut s = Session::new();
+    input(&mut s, "A = (1, 2)");
+    input(&mut s, "B = (2, 3)");
+    let mut doc = s.to_document().unwrap();
+    let rows = &mut doc.tasks[0].plane.cas_rows;
+    rows.clear();
+    rows.resize_with(skolecas_doc::MAX_CAS_ROWS - 1, Default::default);
+    s.load_document(&doc).unwrap();
+    let saved = s.to_document().unwrap();
+    assert_eq!(saved.tasks[0].plane.cas_rows.len(), skolecas_doc::MAX_CAS_ROWS);
+    assert_eq!(saved.tasks[0].plane.objects.len(), 2);
+    s.load_document(&saved).unwrap();
+    assert_eq!(s.objects().len(), 2);
+}
+
+#[test]
 fn a_huge_order_keeps_ids_inside_the_surface_range() {
     let mut s = Session::new();
     input(&mut s, "A = (1, 2)");
     on(&mut s, SurfaceKind::Space);
     input(&mut s, "B = (1, 2, 3)");
+    input(&mut s, "C = (2, 3, 4)");
     let mut document = s.to_document().unwrap();
     let task = &mut document.tasks[0];
     for content in [&mut task.plane, &mut task.space] {
         for object in &mut content.objects {
             let tool = object.tool_definition.as_mut().expect("verktøydefinisjon");
-            tool["order"] = json!(1_u64 << 45);
+            tool["order"] = json!((1_u64 << 53) - SPACE_FIRST_ID - 2);
         }
     }
     let mut loaded = Session::new();
     loaded.load_document(&document).unwrap();
     assert!(loaded.objects().iter().all(|o| o.id < SPACE_FIRST_ID), "{:?}", loaded.objects());
     on(&mut loaded, SurfaceKind::Space);
+    input(&mut loaded, "D = (3, 4, 5)");
+    assert_eq!(loaded.objects().len(), 3);
     assert!(
-        loaded.objects().iter().all(|o| (SPACE_FIRST_ID..(1 << 53)).contains(&o.id)),
+        loaded.objects().iter().all(|o| (SPACE_FIRST_ID..SPACE_FIRST_ID + 10).contains(&o.id)),
         "{:?}",
         loaded.objects()
     );

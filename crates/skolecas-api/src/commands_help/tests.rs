@@ -482,7 +482,7 @@ fn the_full_list_starts_with_what_pupils_use_and_keeps_constants_apart() {
     // I én kategori er listen alfabetisk, med konstantene til slutt.
     let algebra = command_list("", Some(Category::Algebra), Language::Nb);
     assert!(algebra.iter().all(|i| i.group != Some(HelpGroup::Common)));
-    assert_eq!(algebra[0].id, "Bytt");
+    assert_eq!(algebra[0].id, "Arg");
     assert_eq!(constants(&algebra), ["e", "i", "inf", "pi"]);
     // Et søk rangerer etter treffet.
     assert!(command_list("pi", None, Language::Nb).iter().all(|i| i.group.is_none()));

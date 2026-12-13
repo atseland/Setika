@@ -21,7 +21,7 @@ function Close(props: { onClose: () => void }) {
 
 export default function Toasts() {
   // Beskjeden blir stående så lenge pekeren eller fokus er på den.
-  const [held, setHeld] = createSignal(false);
+  const [held, setHeld] = createSignal(false, { ownedWrite: true });
   createEffect(
     () => [toast(), held()] as const,
     ([shown, held]) => {

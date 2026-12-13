@@ -93,7 +93,7 @@ export default function CalculatorPanel() {
   const [input, setInput] = createSignal("");
   const [error, setError] = createSignal<SourcedFailure>();
   /** Tasten som har tabulatorstoppet i verktøylinjen. */
-  const [stop, setStop] = createSignal("f0");
+  const [stop, setStop] = createSignal("f0", { ownedWrite: true });
   /** Hvor langt tilbake i historikken piltastene har bladd. */
   let back = 0;
   let busy = false;

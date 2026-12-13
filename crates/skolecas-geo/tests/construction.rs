@@ -459,6 +459,29 @@ fn redefine_detects_cycles_and_reorders() {
 }
 
 #[test]
+fn unchanged_rows_are_shared_but_edits_survive_undo_redo() {
+    let mut c = Construction::new();
+    let a = free(&mut c, 0.0, 0.0);
+    let rows = vec![skolecas_geo::TextRow { input: "a := 2".into(), tag: "exact".into() }];
+    c.set_rows(rows.clone());
+    let first = c.rows().as_ptr();
+    c.drag_point(a, 1.0, 0.0).unwrap();
+    c.set_rows(rows.clone());
+    assert_eq!(first, c.rows().as_ptr());
+    let mut changed = rows.clone();
+    changed[0].tag = "numeric".into();
+    c.set_rows(changed.clone());
+    assert!(c.undo());
+    assert_eq!(c.rows(), rows);
+    assert!(c.undo());
+    assert_point(&c, a, 0., 0.);
+    assert_eq!(c.rows(), rows);
+    assert!(c.redo() && c.redo());
+    assert_point(&c, a, 1., 0.);
+    assert_eq!(c.rows(), changed);
+}
+
+#[test]
 fn undo_redo_and_groups() {
     let mut c = Construction::new();
     assert!(!c.can_undo() && !c.undo());

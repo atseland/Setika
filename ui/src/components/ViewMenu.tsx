@@ -1,5 +1,6 @@
 // «Visning»: valg som gjelder hele appen og virker med en gang, i en liten flate under toppfeltet.
 import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import { linearCas, setLinearCas } from "../linearCas";
 import { setDialog } from "../commands";
 import type { PythonFigures } from "../generated/dto";
 import { t, type Key } from "../i18n";
@@ -224,6 +225,12 @@ export default function ViewMenu() {
               ["readable", t("view.figures.readable")],
             ]}
             onChange={(pythonFigures) => choose({ pythonFigures })}
+          />
+          <Switch
+            label="view.linear"
+            help="view.linearHelp"
+            checked={linearCas()}
+            onChange={setLinearCas}
           />
           <Switch
             label="view.largeScreen"

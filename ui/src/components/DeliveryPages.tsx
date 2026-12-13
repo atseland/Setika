@@ -270,6 +270,13 @@ const tooWide = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
  * flyttes figuren under radene, og det som ennå er for bredt, krympes til det får plass.
  */
 function fitWidth(node: HTMLElement) {
+  // WebKit bytter ellers x med matematisk kursiv-𝑥 før PDF-skriften velges.
+  for (const mi of node.querySelectorAll(".d-math mi:not([mathvariant])")) {
+    if (/^[a-zA-Z]$/.test(mi.textContent)) {
+      mi.setAttribute("mathvariant", "normal");
+      mi.classList.add("d-variable");
+    }
+  }
   const rows = () => [...node.querySelectorAll<HTMLElement>(".d-row")];
   if (
     node.classList.contains("d-work") &&
@@ -279,12 +286,15 @@ function fitWidth(node: HTMLElement) {
     node.classList.add("d-stacked");
   }
   for (const row of rows()) {
-    let zoom = Number(row.style.zoom || 1);
-    // Målt på nytt for hvert steg: bredden som er til rådighet, endres med zoomen.
-    while (tooWide(row) && zoom > 0.02) {
-      zoom *= Math.min(0.95, (row.clientWidth / row.scrollWidth) * 0.98);
-      row.style.zoom = String(zoom);
-    }
+    if (!tooWide(row) || row.clientWidth === 0) continue;
+    // WebKit har en minste skriftstørrelse for MathML ved CSS-zoom.
+    // Mål ved full størrelse og skaler hele raden, også indeksene.
+    const width = row.scrollWidth + 2;
+    const scale = row.clientWidth / width;
+    row.style.width = width + "px";
+    row.style.transformOrigin = "top left";
+    row.style.transform = `scale(${scale})`;
+    row.style.marginBottom = -(1 - scale) * row.offsetHeight + "px";
   }
 }
 

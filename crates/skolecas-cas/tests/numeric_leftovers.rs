@@ -445,6 +445,42 @@ fn quadratic_log_boundary_isolated_on_the_defined_side() {
 }
 
 #[test]
+fn cubic_extrema_with_an_interval_keep_only_interior_points() {
+    exact(&[
+        ("Ekstremalpunkt(x^3-3*x+5,0,20)", "{Bunnpunkt = (1, 3)}"),
+        ("Ekstremalpunkt(x^3-3*x+5,-20,0)", "{Toppunkt = (-1, 7)}"),
+    ]);
+}
+
+#[test]
+fn roots_next_to_irrational_domain_edges() {
+    let answer = shown("NLøs(ln(x^2-2)+27+x=0,0<=x<=3; x)");
+    let x = answer
+        .trim_start_matches("{x = ")
+        .trim_end_matches('}')
+        .parse::<f64>()
+        .unwrap_or_else(|_| panic!("{answer}"));
+    assert!(x > 2.0_f64.sqrt() && ((x * x - 2.0).ln() + 27.0 + x).abs() < 0.003, "{answer}");
+    no_answer(&["NLøs(ln(x^2-2)+27+x=0,0<=x<=1.4; x)"]);
+}
+
+#[test]
+fn higher_degree_factors_and_edges() {
+    for d in [4, 5, 9, 12] {
+        let input = format!("Faktoriser(x^{}+6*x^{d}-x^2+9)", 2 * d);
+        let s = shown(&input);
+        assert!(
+            s.contains(&format!("(x^{d} - x + 3)")) && s.contains(&format!("(x^{d} + x + 3)")),
+            "{s}"
+        );
+    }
+    let root = shown("NLøs(ln(x^3-1)+27+x=0,0<=x<=3; x)");
+    assert!(root.starts_with("{x = 1.00000000000023"), "{root}");
+    assert_eq!(shown("NLøs((ln(x^3-1)+27+x)^2=0,0<=x<=3; x)"), root);
+    no_answer(&["NLøs(ln(x^3-1)+27+x=0,0<=x<=1; x)"]);
+}
+
+#[test]
 fn cubic_factors_without_rational_roots() {
     exact(&[("Faktoriser(x^6+2*x^3-x^2+1)", "(x^3 - x + 1)*(x^3 + x + 1)")]);
 }
@@ -486,4 +522,22 @@ fn primitives_match_the_integrand() {
             );
         }
     }
+}
+
+#[test]
+fn cubic_irrational_edge() {
+    let answer = shown("NLøs(ln(x^3-2)+27+x=0,0<=x<=3; x)");
+    let x = answer
+        .trim_start_matches("{x = ")
+        .trim_end_matches('}')
+        .parse::<f64>()
+        .unwrap_or_else(|_| panic!("{answer}"));
+    assert!(x > 2.0_f64.cbrt() && ((x * x * x - 2.0).ln() + 27.0 + x).abs() < 0.005, "{answer}");
+    no_answer(&["NLøs(ln(x^3-2)+27+x=0,0<=x<=1.25; x)"]);
+}
+
+#[test]
+fn sparse_composition() {
+    let answer = shown("Faktoriser(x^18+5*x^9+6)");
+    assert!(answer.contains("x^9 + 2") && answer.contains("x^9 + 3"), "{answer}");
 }

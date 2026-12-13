@@ -21,6 +21,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Blått", "Blått", "Blue"],
     ["Brennpunkt", "Brennpunkt", "Focus"],
     ["Brøk", "Brøk", "Fraction"],
+    ["Polynom", "Polynom", "Polynomial"],
     ["Differensiallikning", "Differensiallikning", "Differential equation"],
     ["Divisor", "Divisor", "Divisor"],
     ["Endepunkt", "Endepunkt", "End point"],

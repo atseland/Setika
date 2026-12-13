@@ -5,6 +5,38 @@
 //! slipper dermed aldri ut, selv om en indre feil blir svelget underveis.
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicU64, Ordering};
+static CANCELLED: AtomicU64 = AtomicU64::new(0);
+thread_local! {static REQUEST:Cell<u64>=const{Cell::new(0)};}
+/// En selvstendig utregning kan bare flyttes når den ikke arver en
+/// avbrytbar jobb, et pågående budsjett eller en lokal søkegrense.
+pub fn independent_calculations_allowed() -> bool {
+    REQUEST.get() == 0 && STATE.get().is_none() && LIMIT.get().is_none() && !BEST_EFFORT.get()
+}
+
+/// Avbryt den angitte regnejobben på motortråden.
+pub fn cancel_calculation(id: u64) {
+    CANCELLED.store(id, Ordering::Release);
+}
+fn cancelled() -> bool {
+    let id = REQUEST.get();
+    id != 0 && CANCELLED.load(Ordering::Acquire) == id
+}
+/// Jobbene kommer i rekkefølge på den ene motortråden.
+pub fn cancellable<T>(id: u64, job: impl FnOnce() -> T) -> Option<T> {
+    struct Guard(u64);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            REQUEST.set(self.0);
+        }
+    }
+    let _guard = Guard(REQUEST.replace(id));
+    if cancelled() {
+        return None;
+    }
+    let value = job();
+    (!cancelled()).then_some(value)
+}
 use std::time::{Duration, Instant};
 
 use skolecas_expr::{BinaryOp, Expr};
@@ -114,10 +146,25 @@ pub(crate) fn charge(units: u64) -> bool {
             s.checked = s.used;
             s.exhausted |= s.start.elapsed() > s.limit;
         }
-        s.exhausted |= s.used > UNITS;
+        s.exhausted |= s.used > UNITS || cancelled();
         cell.set(Some(s));
         s.exhausted
     })
+}
+
+#[test]
+fn cancel_during_calculation() {
+    let id = 999_991;
+    let value = cancellable(id, || {
+        budgeted(|| {
+            assert!(!charge(1));
+            std::thread::spawn(move || cancel_calculation(id)).join().unwrap();
+            assert!(charge(1));
+            Ok(())
+        })
+    });
+    assert!(value.is_none());
+    assert_eq!(cancellable(id + 1, || 42), Some(42));
 }
 
 /// Avbryt hele kallet: resultatet ville blitt urimelig stort.
@@ -176,12 +223,14 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
         return budgeted(job);
     }
     // Merket hører til tråden; bring det med tilbake fra stakktråden.
+    let request = REQUEST.get();
     let effort = is_best_effort();
     let limit = LIMIT.with(Cell::get);
     let (result, approximated, incomplete) = std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
             .stack_size(LARGE_STACK)
             .spawn_scoped(scope, || {
+                REQUEST.set(request);
                 LIMIT.with(|l| l.set(limit));
                 let result = best_effort_if(effort, || budgeted(job));
                 (result, take_approximated(), take_incomplete())
@@ -203,6 +252,9 @@ fn best_effort_if<T>(on: bool, job: impl FnOnce() -> T) -> T {
 }
 
 fn budgeted<T>(job: impl FnOnce() -> Result<T>) -> Result<T> {
+    if cancelled() {
+        return Err(CasError::TooLarge);
+    }
     let limit = LIMIT.with(Cell::get).map_or(TIME, |l| l.min(TIME));
     let state = State { used: 0, checked: 0, start: Instant::now(), limit, exhausted: false };
     STATE.with(|cell| cell.set(Some(state)));

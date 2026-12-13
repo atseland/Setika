@@ -21,6 +21,35 @@ describe("CAS-radene eier objektene sine", () => {
   const functions = async () =>
     (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
+  it("lineær tekst og kopiering fra en lagret rad", async () => {
+    const row = await t.casType("1/2");
+    const view = t.page.getByRole("button", { name: "Visning", exact: true });
+    await t.press(view);
+    const toggle = t.page.getByRole("switch", { name: "Lineær matematikk" });
+    await t.press(toggle);
+    await t.page.keyboard.press("Escape");
+    const out = t.casLine(row).locator("output");
+    assert.match(await out.innerText(), /1\s*\/\s*2/);
+    await t.page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await t.casMenuItem(row, "Kopier som tekst");
+    await t.until(
+      async () => (await t.page.evaluate(() => navigator.clipboard.readText())).includes("1/2"),
+      "kopiert svar",
+    );
+    await t.press(view);
+    await t.press(toggle);
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("utsnitt uten nye rader", async () => {
+    await t.casOpen();
+    for (const text of ["ZoomInn(2)", "ZoomUt(2)", "Vinduoppsett(-2, 2, -3, 3)"]) {
+      await t.casEnter(1, text);
+      await t.idle();
+      assert.equal((await t.casRows()).length, 0);
+    }
+  });
+
   it("siste svar er synlig og kan rulles opp på tavla", async () => {
     for (let i = 1; i <= 12; i++) await t.casType(i + "+1");
     const log = t.page.locator(".cas-rows").first();

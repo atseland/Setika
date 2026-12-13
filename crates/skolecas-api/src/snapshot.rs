@@ -174,6 +174,16 @@ fn objects_since(
     let before = usable(base, known, scope);
     let list = match before {
         None => ObjectList::All { items },
+        // Ved drag står ID-ene vanligvis i samme rekkefølge.
+        Some(base) if base.items.iter().map(|x| x.0).eq(encoded.iter().map(|x| x.0)) => {
+            let changed = items
+                .into_iter()
+                .zip(&encoded)
+                .zip(&base.items)
+                .filter_map(|((item, now), was)| (now != was).then_some(item))
+                .collect();
+            ObjectList::Changes { changed, removed: Vec::new(), order: None }
+        }
         Some(base) => {
             let was: HashMap<u64, &[u8]> =
                 base.items.iter().map(|(id, json)| (*id, json.as_slice())).collect();

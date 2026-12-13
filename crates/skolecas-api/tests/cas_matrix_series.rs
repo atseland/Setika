@@ -19,6 +19,49 @@ fn run(rows: &[&str]) -> String {
 }
 
 #[test]
+fn matrix_figures_in_cas() {
+    let mut s = Session::new();
+    for (i, text) in [
+        "M:=[[2,0],[0,1]]",
+        "A:=(1,0)",
+        "B:=(0,1)",
+        "C:=(0,0)",
+        "p:=Mangekant(A,B,C)",
+        "d:=M*p",
+        "k:=Sirkel(C,1)",
+        "w:=M*k",
+        "l:=Linje(A,B)",
+        "h:=M*l",
+        "s:=Linjestykke(A,B)",
+        "j:=M*s",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let result = s.cas_eval(i + 1, text, CasMode::Exact);
+        let r = to_value(result).unwrap();
+        if text.contains("M*") {
+            assert_eq!(r["row"]["shown"], true, "{text} {r}");
+        }
+    }
+    let doc = s.to_document().unwrap();
+    let mut restored = Session::new();
+    restored.load_document(&doc).unwrap();
+    for name in ["d", "w", "h", "j"] {
+        let c = restored.construction();
+        assert!(c.value(c.find(name).unwrap()).unwrap().is_defined(), "{name}");
+    }
+}
+
+#[test]
+fn periodic_inequalities() {
+    for e in ["Løs(sin(x)>0)", "Løs(cos(2*x)>=1/2)", "Løs(tan(x)<1)"] {
+        let s = run(&[e]);
+        assert!(s.contains("ℤ"), "{e}: {s}");
+    }
+}
+
+#[test]
 fn free_ratio_retains_convergence_condition() {
     assert_eq!(run(&["Rekke(r^k; k,0,∞)"]), "-1/(r - 1) når |r| < 1");
 }

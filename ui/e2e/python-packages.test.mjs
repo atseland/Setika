@@ -64,6 +64,13 @@ test("Stopp av elevkode under bakgrunnslasting lar scipy fullføre", async () =>
   assert.match(await app.output().innerText(), /^klar/m);
 });
 
+test("pandas kan lese og summere en tabell uten nett", async () => {
+  await app.setCode("import pandas as pd\nprint(pd.DataFrame({'pris': [5, 7]})['pris'].sum())");
+  await app.run();
+  await app.finished();
+  assert.match(await app.output().innerText(), /^12\s/);
+});
+
 test("Stopp mens kjøringen venter på en pakke", async () => {
   const gate = Promise.withResolvers();
   await slowScipy(() => gate.promise);

@@ -131,9 +131,9 @@ async function paintScene(
   return canvas;
 }
 
-export async function save3dPng(scale: number, transparent: boolean) {
+export async function save3dPng(scale: number, transparent: boolean, pdf = false) {
   const canvas = await snapshot3d(scale, transparent);
-  return prefsApi.savePng(pngData(canvas));
+  return prefsApi.savePng(pngData(canvas), undefined, pdf);
 }
 
 export const copy3dImage = (scale: number, transparent: boolean) =>

@@ -182,9 +182,14 @@ impl Construction {
             Dimension::Plane => crate::SPACE_FIRST_ID,
             Dimension::Space => 1 << 53,
         };
+        // Eksport skriver løpende plassnumre. Komprimer også store sprang ved import,
+        // slik at neste nyopprettede objekt fortsatt får en eksakt id.
+        let mut orders: Vec<_> = records.iter().map(|r| r.order).filter(|&n| n != 0).collect();
+        orders.sort_unstable();
+        orders.dedup();
         let mut next = base.saturating_add(records.len() as u64);
         for record in records {
-            let mut id = if record.order == 0 { 0 } else { base.saturating_add(record.order) };
+            let mut id = orders.binary_search(&record.order).map_or(0, |i| base + i as u64 + 1);
             if id >= limit {
                 id = 0;
             }

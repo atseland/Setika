@@ -17,6 +17,7 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
             alone(rest, wrong)?;
             crate::expand(first)
         }
+        Command::Parts(op) => crate::parts::evaluate(op, args, wrong),
         Command::ComplexFactor => {
             alone(rest, wrong)?;
             crate::complex_factor(first)

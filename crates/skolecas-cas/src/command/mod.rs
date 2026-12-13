@@ -29,6 +29,7 @@ enum Command {
     Simplify,
     Expand,
     Factor,
+    Parts(CasOp),
     ComplexFactor,
     Solve,
     ComplexSolve,
@@ -62,6 +63,11 @@ fn command(op: CasOp) -> Command {
         CasOp::Ode => Command::Ode,
         CasOp::Simplify => Command::Simplify,
         CasOp::Expand => Command::Expand,
+        op @ (CasOp::PolynomialDivision
+        | CasOp::RealPart
+        | CasOp::ImaginaryPart
+        | CasOp::Conjugate
+        | CasOp::Argument) => Command::Parts(op),
         CasOp::ComplexFactor => Command::ComplexFactor,
         CasOp::Factor => Command::Factor,
         CasOp::Solve => Command::Solve,

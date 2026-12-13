@@ -20,6 +20,12 @@ const MAX_RECURSION: u32 = 40;
 pub(crate) type Factors = Vec<(MPoly, u32)>;
 
 pub(crate) fn factor_mpoly(p: &MPoly) -> Result<(BigRational, Factors)> {
+    decompose(p, false)
+}
+
+// Utvidet faktorsøk er for Faktoriser. Likningsløsing og forenkling
+// må beholde budsjettet til å finne og kontrollere røttene.
+fn decompose(p: &MPoly, extended: bool) -> Result<(BigRational, Factors)> {
     if p.total_degree() > MAX_DEGREE {
         return Err(CasError::TooLarge);
     }
@@ -28,7 +34,7 @@ pub(crate) fn factor_mpoly(p: &MPoly) -> Result<(BigRational, Factors)> {
     }
     let (unit, prim) = p.primitive();
     let mut list = Vec::new();
-    split(&prim, 1, 0, &mut list)?;
+    split(&prim, 1, 0, &mut list, extended)?;
     let mut merged: Factors = Vec::new();
     for (f, m) in list {
         match merged.iter_mut().find(|(g, _)| *g == f) {
@@ -54,7 +60,7 @@ fn push(out: &mut Factors, f: MPoly, mult: u32) {
     }
 }
 
-fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
+fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) -> Result<()> {
     if p.as_constant().is_some() {
         return Ok(());
     }
@@ -73,13 +79,13 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
             }
             let rest = p.exact_div(&MPoly::var(v, low)).ok_or(CasError::TooLarge)?;
             out.push((x, low * mult));
-            return split(&rest, mult, depth + 1, out);
+            return split(&rest, mult, depth + 1, out, extended);
         }
     }
     if let [v] = vars.as_slice() {
         let coeffs: Vec<BigRational> =
             p.coeffs(*v).iter().map(|c| c.as_constant().unwrap_or_else(|| arith::int(0))).collect();
-        let (_, factors) = UPoly::new(coeffs).factor();
+        let (_, factors) = UPoly::new(coeffs).factor_with_search(extended);
         for (f, m) in factors {
             push(out, from_upoly(&f, *v)?, m * mult);
         }
@@ -91,8 +97,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
         if c.as_constant().is_none()
             && let Some(rest) = p.exact_div(&c)
         {
-            split(&c, mult, depth + 1, out)?;
-            return split(&rest, mult, depth + 1, out);
+            split(&c, mult, depth + 1, out, extended)?;
+            return split(&rest, mult, depth + 1, out, extended);
         }
     }
     // Gjentatte faktorer.
@@ -101,8 +107,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
         if g.as_constant().is_none()
             && let Some(rest) = p.exact_div(&g)
         {
-            split(&g, mult, depth + 1, out)?;
-            return split(&rest, mult, depth + 1, out);
+            split(&g, mult, depth + 1, out, extended)?;
+            return split(&rest, mult, depth + 1, out, extended);
         }
     }
     if let Some(parts) = homogeneous(p, &vars)? {
@@ -113,8 +119,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors) -> Result<()> {
     }
     for &v in &vars {
         if let Some((a, b)) = quadratic_split(p, v)? {
-            split(&a, mult, depth + 1, out)?;
-            return split(&b, mult, depth + 1, out);
+            split(&a, mult, depth + 1, out, extended)?;
+            return split(&b, mult, depth + 1, out, extended);
         }
     }
     push(out, p.clone(), mult);
@@ -291,8 +297,8 @@ pub(crate) fn over(node: &Node, domain: crate::Domain) -> Result<Expr> {
     if rat.n.is_zero() {
         return Ok(Expr::int(0));
     }
-    let (nu, nf) = factor_mpoly(&rat.n)?;
-    let (du, df) = factor_mpoly(&rat.d)?;
+    let (nu, nf) = decompose(&rat.n, true)?;
+    let (du, df) = decompose(&rat.d, true)?;
     let coeff = nu / du;
     let mut top = factor_list(&nf, &gens, domain)?;
     let mut bottom = factor_list(&df, &gens, domain)?;

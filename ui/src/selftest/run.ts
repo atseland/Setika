@@ -5,7 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "../api";
 import { refresh } from "../state";
-import { call } from "../transport";
+import { cancelCalculation, call } from "../transport";
 import probe from "../python/sandbox_probe.py?raw";
 import { itemAt } from "../arrays";
 import { type FigureData, PythonRunner } from "../python/runner";
@@ -142,6 +142,10 @@ async function python() {
   await check("Pyodide starter", async () => {
     await runner.start();
     return `Python ${runner.python}`;
+  });
+  await check("pandas uten nett", async () => {
+    await run("import pandas as pd\nprint(pd.DataFrame({'x':[3,9]}).x.sum())");
+    if (stdout.trim() !== "12") throw new Error(stdout);
   });
   await check("delt minne i kjøringen (canShareMemory)", () => {
     if (!runner.canShareMemory) throw new Error("kjøringen bruker ikke delt minne");
@@ -308,6 +312,14 @@ export async function selftest() {
   log(`UA: ${navigator.userAgent}`);
   await platform();
   await python();
+  await check("Avbryt CAS uten å lagre raden", async () => {
+    const before = await api.casRows();
+    const request = Date.now();
+    await cancelCalculation(request);
+    const result = await api.casEval(before.length + 1, "2+2", "exact", request);
+    if (result.status !== "error" || (await api.casRows()).length !== before.length)
+      throw new Error(JSON.stringify(result));
+  });
   await scenario();
   // Grensesnittet viser det motoren nå har (til skjermbilde).
   await refresh();

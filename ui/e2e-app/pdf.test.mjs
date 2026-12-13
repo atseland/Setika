@@ -83,6 +83,27 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     if (out) rmSync(out, { recursive: true, force: true });
   });
 
+  it("første eksport fra Arbeid trenger ingen forhåndsvisning eller ny utskrift", async () => {
+    await until(
+      "Oppgave 1",
+      async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true",
+    );
+    await row("a)");
+    await row("1234 + 1");
+    await engine("answer_set", { letter: "a", text: "Direkte utskrift" });
+    const file = path.join(out, "direkte.pdf");
+    await nextPath(file);
+    await (await button("Eksporter PDF …")).click();
+    await until("direkte PDF", async () => existsSync(file) && statSync(file).size > 0);
+    assert.ok((await readPdf(file)).pages.some((p) => p.text.includes("Direkte utskrift")));
+    if (process.platform === "darwin") {
+      assert.equal(statSync(path.join(app.dir, "pdf-attempts")).size, 1);
+    }
+    await app.stop();
+    app = await startApp();
+    b = app.browser;
+  });
+
   it("«Eksporter PDF …» gir A4-sider med topptekst, svar og vedlegg, uten bilder og uten knapper", async () => {
     await until(
       "Oppgave 1",
@@ -96,12 +117,26 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       async () => (await (await tab("Oppgave 2")).getAttribute("aria-selected")) === "true",
     );
     for (const text of ["a)", "1 + 1"]) await row(text);
-    await engine("delivery_set_header", {
-      candidate: "1234",
-      subject: "Matematikk 1T",
-      date: "10.12.2026",
+    await (await button("Forhåndsvis PDF")).click();
+    await until(
+      "topptekst",
+      async () => (await b.$$(".delivery-side input[type=text]:enabled")).length === 3,
+    );
+    const fields = await b.$$(".delivery-side input[type=text]");
+    for (const [i, text] of ["1234", "Matematikk 1T", "10.12.2026"].entries()) {
+      await fields[i].setValue(text);
+    }
+    await (await b.$(".delivery-side input[type=checkbox]")).click();
+    await until("lagret topptekst og logg", async () => {
+      const view = await engine("delivery_view");
+      return (
+        view.casLogAttached &&
+        view.header.candidate === "1234" &&
+        view.header.subject === "Matematikk 1T" &&
+        view.header.date === "10.12.2026"
+      );
     });
-    await engine("delivery_set_log", { attached: true });
+    await (await button("Arbeid")).click();
 
     const target = path.join(out, "besvarelse.pdf");
     await nextPath(target);
@@ -110,6 +145,13 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await until("kvitteringen", async () =>
       (await b.$("body").getText()).includes("PDF-en er lagret"),
     );
+    if (process.platform === "darwin") {
+      assert.equal(
+        statSync(path.join(app.dir, "pdf-attempts")).size,
+        1,
+        "første utskrift skal ha innhold",
+      );
+    }
     // Til å se på etterpå, som skjermbildene.
     mkdirSync(SHOTS, { recursive: true });
     copyFileSync(target, path.join(SHOTS, "besvarelse.pdf"));
@@ -124,8 +166,9 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       assert.doesNotMatch(page.text, /Eksporter|Forhåndsvis|Arbeid/, "ingen knapper i PDF-en");
     }
     // a) har en figur (punktet A). Den skrives ut som vektorgrafikk (ingen bilder, se over) med
-    // aksetekstene og punktnavnet som egne tekstbiter. I CAS-radene kommer ikke variablene ut som
-    // tekst på macOS (`A` leses som `!`, docs/gjenstar.md), så en «A» for seg er figurens.
+    // aksetekstene og punktnavnet som egne tekstbiter. Kontroller også loggen uten figur.
+    assert.match(pages[2].text, /A\s*≔/);
+    assert.match(pages[2].text, /x\s*2\s*=\s*4/);
     for (const label of ["x", "y", "A"]) {
       assert.ok(
         pages[0].items.includes(label),
@@ -207,6 +250,85 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       date: "10.12.2026",
     });
     assert.equal(view.casLogAttached, true);
+  });
+
+  it("brede rader får plass og forhåndsvisningen skjermer arbeidet", async () => {
+    await (await b.$('button[aria-label="Ny oppgave"]')).click();
+    await until(
+      "Oppgave 3",
+      async () => (await (await tab("Oppgave 3")).getAttribute("aria-selected")) === "true",
+    );
+    await row("a)");
+    await row("A := (1,2)");
+    await row(Array.from({ length: 90 }, (_, i) => `y_${i + 1}`).join(" + "));
+    for (let i = 1; i <= 40; i++) await row(`${i} + ${i}`);
+    await engine("answer_set", { letter: "a", text: "Ord ".repeat(1500).trim() });
+    const before = await inputs();
+    await (await button("Forhåndsvis PDF")).click();
+    await until(
+      "flere sider med figur",
+      async () =>
+        await b.execute(() => document.querySelectorAll(".delivery-scroll .d-row").length >= 42),
+      5000,
+    ).catch(async (err) => {
+      throw new Error(
+        await b.execute(() =>
+          JSON.stringify([
+            document.body.innerText.slice(-450),
+            document.querySelectorAll(".d-row").length,
+            document.querySelectorAll(".d-body").length,
+          ]),
+        ),
+        { cause: err },
+      );
+    });
+    const checks = await b.execute(() => {
+      const bodies = [...document.querySelectorAll(".delivery-scroll .d-body")];
+      const scroll = document.querySelector(".delivery-scroll");
+      scroll.focus();
+      for (const key of ["z", "2"])
+        scroll.dispatchEvent(
+          new KeyboardEvent("keydown", { key, ctrlKey: key === "z", bubbles: true }),
+        );
+      return {
+        stacked: !!document.querySelector(".delivery-scroll .d-stacked .d-figure"),
+        pages: bodies.length > 1,
+        hidden: document.querySelector(".body > .content").hasAttribute("inert"),
+        overflow: bodies.some((el) => el.scrollHeight > el.clientHeight + 1),
+        clipped: bodies.flatMap((el) =>
+          [...el.querySelectorAll(".d-row")]
+            .filter(
+              (r) =>
+                r.scrollWidth > r.clientWidth + 1 ||
+                r.getBoundingClientRect().right > el.getBoundingClientRect().right + 1,
+            )
+            .map((r) => [
+              r.scrollWidth,
+              r.clientWidth,
+              r.style.transform,
+              r.innerText.slice(0, 20),
+            ]),
+        ),
+      };
+    });
+    assert.deepEqual(checks, {
+      stacked: true,
+      pages: true,
+      hidden: true,
+      overflow: false,
+      clipped: [],
+    });
+    assert.deepEqual(await inputs(), before);
+    const target = path.join(out, "brede-rader.pdf");
+    await nextPath(target);
+    await (await button("Eksporter PDF …")).click();
+    await until("brede rader i PDF", () => existsSync(target) && statSync(target).size > 0);
+    const pdf = await readPdf(target);
+    assert.ok(
+      pdf.pages.some((page) => /y\s*90/.test(page.text)),
+      "siste ledd mangler i PDF",
+    );
+    await (await button("Arbeid")).click();
   });
 
   it("en fil i format 2 avvises med file.formatTooOld", async () => {

@@ -1,5 +1,8 @@
 # Lint etter Solid 2, TS 7 og Rust 1.100 (2026-12-11)
 
+Oppdatert 2026-12-12. `src-tauri/build.rs` bruker også `unwrap_used` og `expect_used`.
+Feil ved opprettelse av byggmappen sendes videre med `?`.
+
 Kartlegging uten kodeendring, bestilt av brukeren. Målet er lint-regler som håndhever de nye mønstrene. Tall er målt med
 verktøyene i scratchpad (eslint-plugin-solid 0.20.1, oxlint 1.97 + oxlint-tsgolint 7.0, Biome 2.6.10, clippy 0.1.100)
 mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[docs]** fra dokumentasjon,
@@ -57,6 +60,9 @@ mot `main` 042128a9. Merking: **[målt]** kjørt, **[kode]** lest i koden, **[do
   SettingsProperties, CasController, AnswerPanel, DeliveryPages, DeliveryPreview, AdjustFigure).
 - **F5 TS:** manuelle mengdeoperasjoner (`selection.ts:14`, `GraphicsView.tsx:85`, `SettingsPrint.tsx:57`) kan bli
   Set-metoder med ES2025-lib, hvis WKWebView og WebView2 har dem (ikke sjekket). [kode]
+  **S15, vurdert 2026-12-13.** Beholder ES2022. Snitt av mengder kan endre rekkefølgen når
+  den minste mengden gjennomgås først. Grafikken kombinerer flere typer samlinger, og utskrift
+  filtrerer en objektliste også på synlighet. Ingen av disse trenger en ny kjøretidsavhengighet.
 - **F6 Rust:** lexeren slicer streng på byteindeks (`lexer/literals.rs:23`, `:34`, `words.rs:45`, `:75`); panikk ved
   æøå hvis indeksene ikke ligger på tegngrense. Ikke sjekket. [kode] **Status 2026-12-11:** ingen panikk; låst
   med `lexer/unicode_tests.rs` (E27 i gjenstar.md, `9a0d24e9`).

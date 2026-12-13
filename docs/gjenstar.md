@@ -22,7 +22,6 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 |---|---|---|---|
 | B1 | Vindusbytte med halvferdig tekst. Gjenstår på Linux (WebKitGTK). | F3 i [lærerinnspill](review/2026-12-08/laererinnspill-backlog.md) | [kode] Sjekket på macOS og i [Windows 11](windows-test.md) uten WebDriver-økt. |
 | B5 | Prøv filvelger, skalering og grensesnitt på en fysisk Windows-PC. | [Windows-test](windows-test.md), H4 og Q8 i [TESTING.md](TESTING.md) | [kode] Windows 11-VM på hermes har kjørt WebView2, Python, systemets åpne-dialog og stor tekst. Windows-skjermskalering på fysisk maskin gjenstår. |
-| B9 | Rester etter oppgaver, besvarelse og PDF. | [besvarelse.md](besvarelse.md) | [kode] Faneflytting, grafutsnitt, samlet figurgrense, kø for lange logger og opprydding av frie punkter er rettet. WebGL og PDF-eksport er testet i Mac-appen. 3D per deloppgave og valgfrie vedlegg for regneark og Python per oppgave er testet i eksportert PDF på Mac. Eksport og avbrudd i eksamensmodus er testet med simulert utskrift og logg i `tests/delivery.rs`. Gjenstår eksport i selve appen i eksamensmodus (avslått) og særskilt kontroll av U3/U4/U7/U11 fra fase 4 i appen. Kjente begrensninger: (1) den første PDF-utskriften i en økt i WKWebView blir blank, årsak ukjent; `export_pdf` sjekker sider og skrift og skriver ut på nytt. (2) På macOS leser pdftotext og pdfjs variablene i CAS-radene feil (`A` som `!`, `x` som `$`); PDF-en ser riktig ut, men søk og kopiering av matten gir feil tegn. Quartz bygger inn to utsnitt av STIX Two Math, og bare det ene har ToUnicode. Ikke rettet. |
 
 ## Må tas stilling til (V)
 
@@ -34,46 +33,33 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 
 | Kode | Feil | Kilde | Status |
 |---|---|---|---|
-| E10 | F16: kubikkveksten i `cas_rows` og grafpunktene i `draw_list` er rettet (ny CAS-rad 3,9 MB → 295 kB, bytte til CAS-fila 14,6 MB → 267 kB sammen med rettingen av doble hentinger). Igjen: (a) den store fila sendte 3,7 MB øyeblikksbilde per drasteg der under 1 kB er endret (rettet med K1/K2: 2 kB; flytte punkt 254 → 227 ms, men motoren bygger fortsatt alle listene for å sammenligne, og transporten på ca. 129 ms følger ikke bytene, se «Objekter og rader som endringer»), og `cas_rows` tok 135 ms rett etter en endring (rettet: radene som ikke kan være endret, spilles av, nå 47 ms; ny CAS-rad og nytt objekt regner fortsatt alt, ca. 250 ms i den store fila, og ca. 24 ms er fast arbeid per rad også ved avspilling, se «Rader etter en endring»); (b) dra i 100 objekter var 33 ms per steg; nå ett bilde (17 ms) i Chromium («Dra-steget i hovedtråden»), ikke målt i WKWebView og WebView2; (c) `sync_where` vokser med kvadratet av radene den berører (ikke målt). K1 og K2 er bygget; K3 (stilene som tabell i `draw_list`) krever endring i kontrakten. | [ytelse.md](ytelse.md) («Datamengden mellom motor og grensesnitt (11. desember 2026)», flaskehals 4) | [målt] 2026-12-11. K3 er [forslag]. |
-| E13 | Eldre dokument med over 10 000 objekter uten CAS-rader kan ikke lagres (`file.tooManyRows`). Brukeren har sagt at ingen gamle filer finnes. | F14 | [docs] Ikke rettet; trolig uten konsekvens. |
-| E19 | Objekter uten rad i eldre filer får rader nederst, så CAS-rader over dem ser dem som frie symboler. | en-flate-backlog.md | [docs] Følge av Q10 R-b. |
-| E20a | Svært smale topper, røtter uten fortegnsskifte og andre grenser enn lineære og rasjonale andregradsgrenser. | [Numeriske begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | [kode] `numeric_leftovers.rs` dekker nå også `ln(x^2-1)+27+x=0` like over 1. |
-| E20b | Faktorer av grad fire og høyere uten rasjonale røtter og store kandidatmengder. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | [kode] Eksempelet med to tredjegradsfaktorer er rettet og testet i `numeric_leftovers.rs`. |
-| E23 | Windows-bygget får Python-pakkene ukompilert (tregere import): `pyodide py-compile` (pyodide-build 0.39.4) krasjer på Windows med `WinError 32` når den sletter et hjul den selv har åpent. Før `a369e07` ble settet halvt kompilert, og contourpy ble nektet lastet («Failed to fetch», feil sjekksum). Nå kompileres en kopi, og feiler det, brukes originalen. Mulig retting: lag Pyodide-settet på Linux/macOS og bruk det i Windows-bygget (det er det samme wasm). | Selvtestkjøring 48348386865 | [kode] Feilen i pyodide-build er sett i loggen, ikke meldt oppstrøms. |
+| E10 | Store dokumenter. | [Ytelse](ytelse.md) | Ny CAS-rad i stor fil tok sist 270 ms i median. Grafikksvar kontrolleres bare for etterspurte rader. Gjenstår å redusere gjennomganger i `sync_where` ved endringer over mange viste rader og arbeidet med øyeblikksbilder under drag. K3 (egen stiltabell) er et forslag som endrer kontrakten. |
+| E20a | Smale topper, øvrige irrasjonale grenser og røtter uten fortegnsskifte i generelle uttrykk. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Tester dekker tredjegradsgrense, skalert dobbeltrot og smal topp ved begge endepunkter. Ukjente topper og røtter mellom prøvepunkter kan fortsatt overses. |
+| E20b | Faktorer med mange kandidater og høy grad. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Eksakt differanse av kvadrater dekker flere tilfeller. Variabelskifte gir også faktorer av grad 9 i et polynom av grad 18. Generelt søk er fortsatt begrenset. |
+| E23 | Verifiser forhåndskompilering i neste Windows-bygg. | [Python](python-kjoring.md) | `precompile.py` skriver til en annen mappe enn den som leses. På Mac stemmer alle 14 sjekksummene, og pakkene kan importeres. |
 
 
 ## Senere (S)
 
 | Kode | Punkt | Kilde | Hvem sa det |
 |---|---|---|---|
-| S1 | Lineær tekst og «kopier som tekst» for leselist (str. L). Ikke i første release; må prøves med ekte bruker. | F20a | brukerens valg |
+| S1 | Prøv lineær matematikk og «Kopier som tekst» med fysisk leselist før lansering. Bryteren og kopieringen er testet i `cas-rows.test.mjs`. | F20a | brukerens valg |
 | S2 | macOS App Store (sandkasse, sertifikater). | F23b | brukerens valg, senere release |
-| S3 | Avbryt tung beregning; mulig liten spinner etter 1 s. | F21 | brukerens «kanskje» |
-| S4 | Flytte og lukke paneler. Trolig løst av annen layout enn GeoGebra. | F6 | brukerens «kanskje» |
-| S5 | Skjæring kurve–kurve og kurve–flate i 3D (XL). | F25b | [forslag]: ikke prioritert |
-| S6 | Kommandoer og funksjoner fra [gap-analyse.md](gap-analyse.md) avsnitt 4: `Zip`, `Kryssprodukt`, `Re`/`Im`/`Konjugert`/`Arg` og kompleks visning, polynomdivisjon med rest, histogram og boksplott som kommandoer, `ZoomInn`/`ZoomUt`/`Vinduoppsett`, PDF-eksport av grafikken (besvarelsen har PDF, B9), trig-ulikheter uten intervall, dokking av paneler. [kode]: ingen av kommandonavnene står i `commands.rs`. | gap-analyse.md | [forslag] |
-| S7 | Pandas i Python. | [python-kjoring.md:12](python-kjoring.md) | utsatt (agent) |
-| S8 | Videre utbygging av testregimet: flytte tester ned, fasitfiler, Vitest. Se V4. | TESTING.md | [forslag] |
-| S12 | Ekstra kall ved bytte som fantes på main (Codex-review av `t3/dedupe-view-load-requests`): (F3) bytte fra 3D til en CAS-oppgave med et annet lagret utsnitt ber om én `draw_list` med det gamle kameraet før det lagrede (`ui/src/graphics/content.ts`); (F5) bytte mens Steg for steg viser et valgt steg gir et ekstra `ui_snapshot` fra oppryddingen i `ProtocolPanel` (`change(protocolApi.show(null))`). Bare ytelse, ikke feil innhold. | Codex 2026-12-11 | orkestratorens forslag |
-| S14 | Objekt-id-er over 2^53 (mulig fra en importert 3D-fil, `record.rs`) blir like tall i JS. Fantes på main for valg og kommandoer; med K1 kan i tillegg et nytt objekt i en endringsliste erstatte et annet i `ui/src/listChanges.ts`. Løses med id-er som tekst på tråden eller en grense ved import. Også: etter bytte fram og tilbake uten henting imellom sender motoren `changes`, ikke `all` (innholdet er riktig). | Codex 2026-12-11, K1 F1/F2 | orkestratorens forslag |
-| S13 | Lint trinn 2, etter ytelsesbølgen. **ui-delen er bygget** på grenen `t3/ui-solid2-lint-cleanup` (ikke flettet ennå): alle typebevisste regler, `solid/reactivity` (23 begrunnede unntak, 19 navn i `customReactiveFunctions`: orkestratorens forslag), `no-non-null-assertion` (3 unntak) og lint av `ui/e2e*` og `ui/scripts` (node:test-kallene unntatt fra `no-floating-promises`) er `error`; feil brukeren ser, går gjennom `reasonText`. F1/F4-rester står i kartleggingen. Merk: S11 (a) strider mot Solids råd om ikke å bruke `untrack` for å stille advarselen. **Rust-delen er bygget** på grenen `t3/enable-rust-clippy-lints` (ikke flettet ennå): `nonminimal_bool`, `cast_lossless`, `manual_midpoint`, `float_cmp`, `redundant_clone` og rustc `unused_qualifications` i rot-`Cargo.toml`; `unwrap_used`/`expect_used` som `#![warn]` i hver `lib.rs`/`main.rs` (hjelpekoden under `tests/`/`examples/` har treff i 94 filer; mekanismen er implementererens forslag) med `clippy.toml` som slipper dem i tester. F7 rettet (se kartleggingen). Svakhet: `#[expect(clippy::expect_used)]` står på hele store funksjoner (`run`, `python_to_graphics`, `stats_to_graphics`, `Memo::get`), så en ny `expect` i dem slipper gjennom; snevres inn til blokker eller hjelpefunksjoner ved neste berøring [forslag]. Lexeren er ryddet (`allow` på `mod lexer;` fjernet; `split_word` uten `expect`, `scan_word` har `#[expect]` fordi begge kallerne sjekker bokstaven). Gjenstår i Rust: `src-tauri/build.rs` dekkes ikke av unwrap-lintene. Ikke slått på (orkestratorens valg): casts (`cast_possible_truncation`, `cast_sign_loss`, `cast_possible_wrap`, `cast_precision_loss`, `as_conversions`), `needless_pass_by_value`, `match_same_arms`, hele `pedantic`: mye støy, liten gevinst. | [lint-kartlegging.md](review/2026-12-11/lint-kartlegging.md) L4, F1–F7 | brukerens valg (to trinn, 2026-12-11) |
-| S9 | Bygges ikke: egen konvertering til matematikkpunktskrift bygges ikke (brukerens valg, F20b). Leselist-programvaren konverterer selv. | F20b | brukerens valg: bygges ikke |
-| S11 | Solid 2, dev-konsollen: (a) lesinger som er usporet med vilje (`STRICT_READ_UNTRACKED`) kan pakkes i `untrack()`; (b) fokushåndterere som skriver signaler og ikke er merket `ownedWrite` (CalculatorPanel, MathKeyboard, Toasts, CommandHelpDialog, `focusin` i `keyboard.ts` og CompletionLayer) kaster i dev hvis en opprydding gir dem fokus; (c) `HUGE_FAN_OUT` i SheetPanel (3000–5000 celler leser samme memo), til ytelsesarbeidet. Bare dev, prod er uberørt. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | [forslag] fra agenten i fase 2 |
-
-| S15 | Manuelle mengdeoperasjoner (`selection.ts:14`, `GraphicsView.tsx:85`, `SettingsPrint.tsx:57`) kan bli Set-metoder med ES2025-lib, hvis WKWebView og WebView2 har dem. | F5 i [lint-kartlegging.md:57](review/2026-12-11/lint-kartlegging.md) | [forslag]; støtten i webvisningene er ikke sjekket |
+| S11 | Solid 2 i utviklingsmodus. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | Objektmerking filtreres fra siste verdi i skriveren. Regnearket deler abonnementer per rad. Utviklingsbygget med 8 480 celler ga ingen feil eller `HUGE_FAN_OUT`. `STRICT_READ_UNTRACKED` gjenstår for bevisst usporede lesinger. |
 
 ## Uprøvd (P)
 
-Ting som er bygget, men aldri prøvd der de brukes.
+Gjenstående kontroller og målinger.
 
 | Kode | Punkt | Kilde | Status |
 |---|---|---|---|
 | P1 | VoiceOver (WKWebView), NVDA og JAWS er ikke prøvd. Sjekklisten i `universell-utforming.md` (linje 141–163) har ingen avkrysning. Navnet på en rad og hva VoiceOver leser først må sjekkes. | [universell-utforming.md](universell-utforming.md), [python-ui-forslag.md](python-ui-forslag.md) | [kode] Alle punktene er `[ ]`. |
-| P2 | Eksamensmodus er avskrudd med vilje (`EXAM_MODE_ENABLED = false`, `crates/skolecas-api/src/contract.rs:10`). Vindushåndteringen (fullskjerm, lukking, minimering, «Avslutt» fra Dock, fokus rundt filvelgere) er enhetstestet, men ikke prøvd; prøv på hver plattform før den slås på. | [eksamensmodus.md:112](eksamensmodus.md) | [kode] Bekreftet at modusen er av. |
-| P3 | Ytelse over budsjett: p95 20–26 ms under høy last i scenario e; slipp koster opptil 87 ms; første tegning av tunge implisitte kurver; angrelogg med tusenvis av endrede objekter. `objects` følger nå med i `ui_snapshot` (ca. 0,73 kB per objekt). | [ytelse.md](ytelse.md) («Det som gjenstår») | [målt] 2026-12-11: scenario e kan ikke kjøres (`Ekstremalpunkt` gir `cas.usage`, se ytelse.md); resten ikke målt på nytt. |
-| P11 | Små doble kall som er igjen etter rettingen av flaskehals 4: oppstart henter `ui_snapshot` to ganger (begge små), og bytte til en CAS-fil henter `a11y_view` to ganger (kilden ikke sporet). | [ytelse.md](ytelse.md) («Retting av doble hentinger») | [målt] 2026-12-11. Ikke rettet. |
+| P3 | Bildebudsjett ved tung tegning og gliderslipp. | [Ytelse](ytelse.md) | Første tegning 35 ms i median. Siste slipp i scenario g 161 ms i median med parallelle midtpunkter. Minne for 100 angresteg med 9 000 endrede celler gikk fra 143 til 104 MiB. |
 
-| P12 | Hvilke filtyper eksamenssystemet (EPS) tar imot for besvarelsen. Udirs liste for gruppeopplasting har pdf, docx og ggb. | [besvarelse.md:220](besvarelse.md) | [docs] Ikke sjekket. |
+
+## Utsatt til SEB er på plass
+
+**P2 og eksamensdelen av B9.** Brukerens beslutning 2026-12-12 gjelder både vindushåndtering og PDF-eksport i eksamensmodus. Når SEB er på plass, gjenstår testing i appen på hver plattform. Simulert eksport og avbrudd er testet i `tests/delivery.rs`. Se [eksamensmodus.md](eksamensmodus.md).
 
 ## Lukket ved rydding (2026-12-12) + tidligere rettelser
 
@@ -81,12 +67,28 @@ Bygget og sjekket. Fjernes neste gang lista ryddes. (Punktene fra ryddingen 2026
 
 | Punkt | Bevis |
 |---|---|
+| B9 | Første PDF-utskrift kontrollert i to nye Mac-økter med og uten forhåndsvisning. Begge brukte ett utskriftsforsøk. Automatisk nytt forsøk er beholdt. Se [besvarelse](besvarelse.md). |
+| E19 | Brukeren bekreftet at det ikke finnes eldre dokumenter. Ingen omnummerering av rader ved åpning. |
+| S15 | Vurdert. Beholder ES2022 og eksisterende mengdeoperasjoner. Se [F5](review/2026-12-11/lint-kartlegging.md). |
+| E13 | Import beholder objektene og fyller bare ledige rader. `legacy_objects_do_not_overflow_the_saved_row_limit` tester ny lagring og gjenåpning. |
+| S8 | Avtalt testregime finnes i [TESTING.md](TESTING.md), med Vitest, fasit og flyttede tester. 18 enhetstester besto. |
+| S9 | Brukeren forkastet egen konvertering til matematikkpunktskrift. |
+| S12 | `content.ts` venter på lagret kamera. Motoren avslutter stegvisning før oppgavebytte. Testet med `leaving_a_task_ends_its_step_preview` og `ytelse-ui.mjs`. |
+| S13 | Lint i UI og Rust er aktivert. Også `src-tauri/build.rs` har nå unwrap- og expect-lint. Se [lintkartlegging](review/2026-12-11/lint-kartlegging.md). |
+| S14 | `record.rs` komprimerer plassnumre ved import. `a_huge_order_keeps_ids_inside_the_surface_range` dekker duplikater nær 2⁵³ og neste nye objekt. |
+| P11 | [Målt i Chromium](ytelse.md) 2026-12-12. Ett `ui_snapshot` og ett `a11y_view` ved oppstart og bytte til CAS-fil. |
+| P12 | [Udirs liste for EPS](besvarelse.md) er kontrollert. PDF er tillatt. |
+| S3 | Avbryt etter ett sekund i skrivebordsappens CAS. Regnemotoren sjekker avbrudd når den teller arbeid. Se `budget.rs` og `selftest/run.ts`. |
+| S4 | Brukeren forkastet flytende paneler. |
+| S5 | Numeriske, isolerte treff for kurve mot kurve eller flate i 3D. Se `isolated_curve_hits` i `space.rs`. |
+| S6 | Kommandoer, komplekse punkter og grafikk som PDF. Se `vectors.rs`, `cas_matrix_series.rs`, `paths.rs`, `viewstate.ts` og `export.rs`. Paneler utgår etter brukerens valg. |
+| S7 | Pandas er med i den lokale Python-pakken. Se `python-packages.test.mjs` og `selftest/run.ts`. |
 | P5 | Ekte Tauri-app prøvd på Mac og i Windows 11-VM, både med og uten WebDriver-økt. Se [Windows-test](windows-test.md) og P4. Fysisk PC følges i B5. |
 | P8 | Escape lukker «Om SkoleCAS» i Windows 11 både fra WebDriver og via systemets tastatur. Se `Dialog.tsx` og `smoke.test.mjs`. |
 | P4 | Alle fem flytene prøvd direkte i Mac-appen 2026-12-12. [Observasjoner](review/2026-12-09/en-flate-backlog.md) og `gjennomgang.test.mjs`. |
 | E22 | Tastatur for gliderfelt, tekst og fyll mot høyre i `a11y.test.mjs` og `sheet.test.mjs`. Bildebeskrivelser i `export.rs` og `animate/job.rs`. Samme 40 feilkoder for egne verktøy og animasjon på alle tre språk. |
 | P7 | `cas-rows.test.mjs` sjekker at siste svar er synlig, kan rulles opp og går klar av parameterhjelpen etter rulling. |
-| E20c | Brukerens valg O1 og O2. Matrise ganger punkt eller vektor følger endringer i 2D og 3D. `Element(A; rad,kolonne)` teller fra 1. Testet i `cas_matrix_series.rs` og `cas.test.mjs`. O3 (hele figurer) er et valgfritt fremtidig tillegg. |
+| E20c | Brukerens valg O1 og O2. Matrise ganger punkt eller vektor følger endringer i 2D og 3D. `Element(A; rad,kolonne)` teller fra 1. Testet i `cas_matrix_series.rs` og `cas.test.mjs`. O3 følger også polygoner, linjer, linjestykker og kjeglesnitt i 2D. Se `values.rs` og `matrix_figures_in_cas`. |
 | B16 | [Gjennomgang](review/2026-12-08/tester/README.md). Styrket tester og erstattet faste pauser. Flyttet 60 Python-eksempler og matematiske kontroller i grafikk og 3D til lavere testlag. Agentens begrunnelse for å beholde tester av brukerhandlinger står i gjennomgangen. |
 | B12 | `pnpm -C ui python:core` kjører 66 tester uten UI. Lagt til i `.githooks/pre-push` etter brukerens valg. |
 | B15 | MathLive i CAS er bygget og testet i `mattefelt.test.mjs`, `cas.test.mjs` og Mac-appen (`smoke.test.mjs`). Brukerens valg er bevart i [arkitekturen](ARCHITECTURE.md#latex-inngangen-cas-feltet-i-mathlive-b15). |

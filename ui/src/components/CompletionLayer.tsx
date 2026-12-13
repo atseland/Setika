@@ -53,10 +53,11 @@ interface Place {
   height: number;
 }
 
-const [popup, setPopup] = createSignal<Popup>();
-const [hint, setHint] = createSignal<Shown>();
+// Fokus kan flyttes under opprydding. Blur lukker forslagene synkront.
+const [popup, setPopup] = createSignal<Popup | undefined>(undefined, { ownedWrite: true });
+const [hint, setHint] = createSignal<Shown | undefined>(undefined, { ownedWrite: true });
 const [active, setActive] = createSignal(0);
-const [announcement, setAnnouncement] = createSignal("");
+const [announcement, setAnnouncement] = createSignal("", { ownedWrite: true });
 /** Øker når noe ruller, så listen følger feltet. */
 const [scrolled, setScrolled] = createSignal(0);
 

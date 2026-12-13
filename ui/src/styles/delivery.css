@@ -151,6 +151,13 @@
   font-family: var(--font-matte);
 }
 
+/* Behold bokstavens Unicode-verdi i PDF-teksten også når WebKit
+   ellers velger matematiske kursivtegn fra et eget skriftutsnitt. */
+.d-math mi.d-variable {
+  font-style: italic;
+  font-family: var(--font-tekst);
+}
+
 .d-note {
   margin: 0;
   color: #4a5160;

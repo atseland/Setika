@@ -41,6 +41,7 @@ mod numeric;
 mod ode;
 mod order;
 mod partial;
+mod parts;
 mod placeholder;
 mod precise;
 mod reduce;
@@ -60,7 +61,9 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_functi
 
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
-pub use budget::with_time_limit;
+pub use budget::{
+    cancel_calculation, cancellable, independent_calculations_allowed, with_time_limit,
+};
 pub use command::command_names;
 pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
 pub use condition::{

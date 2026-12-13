@@ -171,7 +171,7 @@ pub(crate) fn split(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
     };
     let Expr::Call { name: call, args } = value else { return None };
     command::solution_count(state, call, args).map(|count| {
-        let dynamic = command::curve_plane(state, args);
+        let dynamic = command::curve_intersection(state, args);
         (1..=count)
             .map(|index| {
                 // Behold kallet uten nummer på første treff. Da kan vi skille
@@ -207,7 +207,7 @@ pub(crate) fn new_intersections(before: &State, state: &State) -> Vec<Expr> {
         let Ok(old) = before.get(obj.id) else { continue };
         if std::ptr::eq(old, obj.as_ref())
             || old.definition != obj.definition
-            || !command::curve_plane(state, args)
+            || !command::curve_intersection(state, args)
         {
             continue;
         }

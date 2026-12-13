@@ -770,9 +770,10 @@ fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
 /// eller når LaTeX-en ikke gir det samme uttrykket tilbake.
 pub(crate) fn edit_latex(text: &str, context: &ParseContext) -> Option<String> {
     let (source, refs) = placeholders(text);
-    let mut ctx = context.clone();
+    // Ingen plassholdere betyr at vi kan låne hele navnelista uendret.
+    let mut ctx = std::borrow::Cow::Borrowed(context);
     for &n in &refs {
-        ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
+        ctx.to_mut().define_variable(format!("{PLACEHOLDER}_{n}"));
     }
     let expr = parse_with(&source, &ctx).ok()?;
     // Høyeste nummer først er ikke nødvendig: plassholderen står i klammer (`Zref_{1}`).
@@ -2086,6 +2087,15 @@ fn can_move(
 /// Bruker en annen rad enn `row` svaret på den (`$row`) eller ett av navnene `names`? Radene leses
 /// både som uttrykk og som tekst, så et navn står selv om raden ikke lar seg tolke.
 fn others_build_on(rows: &[Row], row: usize, c: &Construction, names: &BTreeSet<String>) -> bool {
+    // Uten egne navn kan bare en eksplisitt radreferanse binde raden.
+    if names.is_empty() {
+        return rows.iter().enumerate().any(|(i, other)| {
+            i + 1 != row
+                && !other.is_marker()
+                && other.input.contains('$')
+                && placeholders(&other.input).1.contains(&row)
+        });
+    }
     let mut locals = Locals::start(rows, c);
     for (index, other) in rows.iter().enumerate() {
         let n = index + 1;
@@ -2462,9 +2472,7 @@ pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
 // Visning i grafikken.
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
-#[derive(Clone)]
 struct Source {
-    name: String,
     params: Option<Vec<String>>,
     value: Expr,
 }
@@ -2475,25 +2483,46 @@ fn custom_model(name: &str) -> bool {
         .is_some_and(|c| matches!(c.op, Op::Regression(commands::RegressionOp::Custom)))
 }
 
-fn inline(expr: &Expr, sources: &[Source]) -> Expr {
-    let find = |name: &str| sources.iter().rev().find(|s| s.name == name);
+fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) -> bool) -> Expr {
+    let find = |name: &str| if hidden(name) { None } else { sources.get(name) };
     rewrite(expr, &|e| match e {
         Expr::Symbol(name) => find(name).map(|s| s.value.clone()),
+        // Zip binder navnene bare i uttrykket, ikke i listene.
+        Expr::Call { name, args }
+            if commands::find(commands::Owner::List, name).is_some_and(|cmd| {
+                cmd.op == Op::List(commands::ListOp::Zip) && cmd.arity.accepts(args.len())
+            }) =>
+        {
+            let local = |n: &str| {
+                hidden(n)
+                    || args
+                        .iter()
+                        .skip(1)
+                        .step_by(2)
+                        .any(|arg| matches!(arg, Expr::Symbol(s) if s == n))
+            };
+            let mut out = vec![inline(&args[0], sources, &local)];
+            for pair in args[1..].chunks(2) {
+                out.push(pair[0].clone());
+                if let Some(list) = pair.get(1) {
+                    out.push(inline(list, sources, hidden));
+                }
+            }
+            Some(Expr::call(name, out))
+        }
         // `RegModell(data; a x + b)`: navnene i modellen er variabelen og konstantene som
         // tilpasses, ikke definisjonene over raden (docs/regresjon.md).
         Expr::Call { name, args } if find(name).is_none() && custom_model(name) => {
             let (model, data) = args.split_last()?;
             let own = model.free_symbols();
-            let kept: Vec<Source> =
-                sources.iter().filter(|s| !own.contains(&s.name)).cloned().collect();
-            let mut args: Vec<Expr> = data.iter().map(|a| inline(a, sources)).collect();
-            args.push(inline(model, &kept));
+            let mut args: Vec<Expr> = data.iter().map(|a| inline(a, sources, hidden)).collect();
+            args.push(inline(model, sources, &|n| hidden(n) || own.contains(n)));
             Some(Expr::Call { name: name.clone(), args })
         }
         Expr::Call { name, args } => {
             let source = find(name)?;
             let params = source.params.as_ref().filter(|p| p.len() == args.len())?;
-            let args: Vec<Expr> = args.iter().map(|a| inline(a, sources)).collect();
+            let args: Vec<Expr> = args.iter().map(|a| inline(a, sources, hidden)).collect();
             Some(rewrite(&source.value, &|e| {
                 let Expr::Symbol(s) = e else { return None };
                 params.iter().position(|p| p == s).map(|i| args[i].clone())
@@ -2516,7 +2545,7 @@ pub(crate) fn graphics_source(
     if row == 0 || row > rows.len() {
         return Err(GeoError::Symbolic(msg!("row.missing")));
     }
-    let mut sources = graphics_sources(rows, row, c, Locals::start(rows, c));
+    let mut sources = collect_sources(rows, row..=row, c, Locals::start(rows, c), |_| {});
     sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
 }
 
@@ -2526,21 +2555,43 @@ pub(crate) fn graphics_sources(
     rows: &[Row],
     last: usize,
     c: &Construction,
-    mut locals: Locals,
+    locals: Locals,
 ) -> Vec<Result<Expr, GeoError>> {
-    let mut sources: Vec<Source> = Vec::new();
+    collect_sources(rows, 1..=last, c, locals, |_| {})
+}
+
+// Synkronisering må trekke tilbake objektet ved navnekonflikt, men beholde
+// det ved andre feil. Meld fra i samme gjennomgang som bygger kildene.
+fn collect_sources(
+    rows: &[Row],
+    wanted: std::ops::RangeInclusive<usize>,
+    c: &Construction,
+    mut locals: Locals,
+    mut rejected: impl FnMut(usize),
+) -> Vec<Result<Expr, GeoError>> {
+    let mut sources = HashMap::new();
     let mut built: Vec<Option<Expr>> = Vec::new();
-    let mut answers = Vec::with_capacity(last.min(rows.len()));
+    // Tidligere definisjoner og $-referanser trengs også når bare én rad
+    // synkroniseres. Bygg og kontroller grafikksvaret bare for ønskede rader.
+    let last = *wanted.end();
+    let mut answers = Vec::new();
     for (index, saved) in rows.iter().take(last).enumerate() {
         // Objektene raden selv og radene under eier, er ikke definert over raden (M1): det som er
         // under nå, og det raden eier som er under før den er gjennomgått.
-        let own_below: Vec<String> =
-            locals.owned_by(index + 1).iter().filter(|n| locals.is_below(n)).cloned().collect();
+        let emit = wanted.contains(&(index + 1));
+        let own_below: Vec<String> = locals
+            .owned_by(index + 1)
+            .iter()
+            .filter(|n| emit && locals.is_below(n))
+            .cloned()
+            .collect();
         let parsed = parse_row(saved, index + 1, c, &locals);
         let (expr, _) = match parsed {
             Ok(found) => found,
             Err(e) => {
-                answers.push(Err(GeoError::Symbolic(e.error)));
+                if emit {
+                    answers.push(Err(GeoError::Symbolic(e.error)));
+                }
                 advance(&mut locals, saved, index + 1, None);
                 built.push(None);
                 continue;
@@ -2550,17 +2601,23 @@ pub(crate) fn graphics_sources(
         // noe: som i svaret ([`compute`]) har den ingen kilde.
         let statement = statement_of(saved, &expr, &locals);
         if let Some(message) = name_taken(saved, &expr, &statement) {
-            answers.push(Err(GeoError::Symbolic(message)));
+            rejected(index + 1);
+            if emit {
+                answers.push(Err(GeoError::Symbolic(message)));
+            }
             advance(&mut locals, saved, index + 1, Some(&expr));
             built.push(None);
             continue;
         }
         if let Some((name, at)) = advance(&mut locals, saved, index + 1, Some(&expr)) {
-            answers.push(Err(GeoError::Symbolic(msg!(
-                "cas.alreadyDefined",
-                name = name,
-                row = at
-            ))));
+            rejected(index + 1);
+            if emit {
+                answers.push(Err(GeoError::Symbolic(msg!(
+                    "cas.alreadyDefined",
+                    name = name,
+                    row = at
+                ))));
+            }
             built.push(None);
             continue;
         }
@@ -2568,41 +2625,47 @@ pub(crate) fn graphics_sources(
         let full = substitute(&expr, &built).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
-                let own: Vec<Source> = sources
-                    .iter()
-                    .filter(|s| params.iter().flatten().all(|p| *p != s.name))
-                    .cloned()
-                    .collect();
+                let hidden = |n: &str| params.iter().flatten().any(|p| p == n);
                 let pieces: Vec<skolecas_expr::Piece> = pieces
                     .into_iter()
-                    .map(|p| skolecas_expr::Piece::new(inline(&p.value, &own), p.condition))
+                    .map(|p| {
+                        skolecas_expr::Piece::new(inline(&p.value, &sources, &hidden), p.condition)
+                    })
                     .collect();
                 match (cas_engine::command_of(saved.mode), pieces.as_slice()) {
                     (Some(_), [only]) => cas_engine::with_command(saved.mode, &only.value),
                     _ => Expr::Assign { name, params, pieces },
                 }
             }
-            other => cas_engine::with_command(saved.mode, &inline(&other, &sources)),
+            other => cas_engine::with_command(saved.mode, &inline(&other, &sources, &|_| false)),
         });
-        let mut answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
-        // Grafen binder ikke navn til objekter under raden; svaret har dem som frie symboler.
-        if let Ok(shown) = &answer {
-            let own = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
-            let params: BTreeSet<String> = match shown {
-                Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
-                _ => BTreeSet::new(),
-            };
-            let blocked = |n: &String| locals.is_below(n) || own_below.contains(n);
-            let below: Vec<String> = shown
-                .free_symbols()
-                .into_iter()
-                .filter(|n| blocked(n) && !params.contains(n) && Some(n) != own.as_ref())
-                .collect();
-            if !below.is_empty() {
-                answer = Err(GeoError::UndefinedNames(below));
+        if emit {
+            let mut answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
+            // Grafen binder ikke navn til objekter under raden; svaret har dem som frie symboler.
+            if let Ok(shown) = &answer {
+                let own = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
+                let params: BTreeSet<String> = match shown {
+                    Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
+                    _ => BTreeSet::new(),
+                };
+                let blocked = |n: &String| locals.is_below(n) || own_below.contains(n);
+                let below: Vec<String> = shown
+                    .free_symbols()
+                    .into_iter()
+                    .filter(|n| blocked(n) && !params.contains(n) && Some(n) != own.as_ref())
+                    .collect();
+                if !below.is_empty() {
+                    answer = Err(GeoError::UndefinedNames(below));
+                }
             }
+            if c.dimension() != Dimension::Space
+                && let Ok(e) = &answer
+                && let Some(point) = complex_point(e)
+            {
+                answer = Ok(point);
+            }
+            answers.push(answer);
         }
-        answers.push(answer);
         if let Some(name) = definition {
             // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
             let live = saved.shows(c, &name);
@@ -2613,7 +2676,7 @@ pub(crate) fn graphics_sources(
                 && !live
                 && !sequence
             {
-                sources.push(Source { name, params: params.clone(), value: value.clone() });
+                sources.insert(name, Source { params: params.clone(), value: value.clone() });
             }
         }
         built.push(full);
@@ -3002,21 +3065,16 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         if rows[row - 1].is_marker() {
             continue;
         }
-        // En rad som nå definerer et navn som er definert over (en rad over er skrevet om til
-        // det, R-a), gir feil og eier ikke lenger objektet.
-        let locals = locals_before(rows, row, c);
-        // Det samme gjelder en nektet rad (`a = 3` med a definert over, Q13): den tegnes ikke.
-        let redefines = parse_row(&rows[row - 1], row, c, &locals).is_ok_and(|(expr, _)| {
-            let saved = &rows[row - 1];
-            locals.redefinition(saved, &expr).is_some()
-                || name_taken(saved, &expr, &statement_of(saved, &expr, &locals)).is_some()
+        let mut redefines = false;
+        let mut sources = collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
+            redefines |= at == row;
         });
         if redefines {
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
             continue;
         }
-        let Ok(expr) = graphics_source(rows, row, c) else { continue };
+        let Some(Ok(expr)) = sources.pop() else { continue };
         let sides = companions(c, rows, id);
         if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
@@ -3075,22 +3133,38 @@ fn drop_old_sides(c: &mut Construction, before: &[ObjectId]) {
     }
 }
 
-/// Definerer raden `row` (fra 1) en funksjon av én variabel (`f(x) := x^2`), og ikke en følge?
-fn is_function_row(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
-    let locals = locals_before(rows, row, c);
-    let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
-    matches!(&expr, Expr::Assign { params: Some(p), .. } if p.len() == 1)
-        && defines(&saved.input, saved.mode, &expr).is_some()
-        && cas_sequences::classify(&saved.input, saved.mode, &expr).is_none()
-}
-
-/// Gir raden `row` (fra 1) tre koordinater av én variabel (`r(t) := (t, t^2, 3t)`)?
-fn is_space_curve(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
-    let locals = locals_before(rows, row, c);
-    let Ok((Expr::Assign { pieces, .. }, _)) = parse_row(saved, row, c, &locals) else {
-        return false;
+fn complex_point(expr: &Expr) -> Option<Expr> {
+    fn contains_i(e: &Expr) -> bool {
+        matches!(e, Expr::Constant(skolecas_expr::Constant::I))
+            || e.children().into_iter().any(contains_i)
+    }
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value()?,
+        other => other,
     };
-    !pieces.is_empty() && pieces.iter().all(|p| matches!(&p.value, Expr::Tuple(v) if v.len() == 3))
+    let resolved;
+    let value = match value {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Cas(commands::CasOp::Conjugate)) =>
+        {
+            resolved = skolecas_cas::eval_command(name, args, skolecas_cas::Mode::Exact).ok()?;
+            &resolved
+        }
+        Expr::Call { name, .. } if name == "sqrt" => {
+            resolved = skolecas_cas::simplify(value).ok()?;
+            &resolved
+        }
+        Expr::Binary { .. } | Expr::Unary { .. } | Expr::Constant(_) => value,
+        _ => return None,
+    };
+    if !contains_i(value) {
+        return None;
+    }
+    Some(Expr::Tuple(
+        [commands::CasOp::RealPart, commands::CasOp::ImaginaryPart]
+            .map(|op| Expr::call(commands::norwegian(Op::Cas(op)), vec![value.clone()]))
+            .to_vec(),
+    ))
 }
 
 /// Kan rad `row` (fra 1) tegnes, slik den er skrevet? En funksjon av én variabel kan det. Ellers
@@ -3099,17 +3173,23 @@ fn is_space_curve(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bo
 /// tegnes, avgjør [`drawable`].
 fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
     let space = c.dimension() == Dimension::Space;
-    if is_function_row(saved, row, rows, c) {
+    let locals = locals_before(rows, row, c);
+    let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
+    if let Expr::Assign { params: Some(p), pieces, .. } = &expr
+        && p.len() == 1
+        && defines(&saved.input, saved.mode, &expr).is_some()
+        && cas_sequences::classify(&saved.input, saved.mode, &expr).is_none()
+    {
         // En funksjon av én variabel er en kurve i planet. I 3D tegnes den bare når den gir et
         // punkt i rommet (`r(t) := (t, t^2, 3t)`, en romkurve); en tallfunksjon regnes ut, men
         // tegnes ikke (to flater, `docs/to-flater.md`).
-        return !space || is_space_curve(saved, row, rows, c);
+        return !space
+            || (!pieces.is_empty()
+                && pieces.iter().all(|p| matches!(&p.value, Expr::Tuple(v) if v.len() == 3)));
     }
     if cas_engine::command_of(saved.mode).is_some() {
         return false;
     }
-    let locals = locals_before(rows, row, c);
-    let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
     if cas_sequences::classify(&saved.input, saved.mode, &expr).is_some() {
         return false;
     }
@@ -3182,7 +3262,18 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
     let shown = c.transaction(|c| {
         set_shown(c, rows, row, true, SLIDERS_ON_ENTER)?;
         match rows[row - 1].object(c) {
-            Some(o) if drawable(o) => Ok(()),
+            Some(o) if drawable(o) => {
+                if let skolecas_geo::Definition::Expression(Expr::Tuple(parts)) = &o.definition
+                    && let [Expr::Call { name, args }, Expr::Call { name: im, .. }] =
+                        parts.as_slice()
+                    && name == commands::norwegian(Op::Cas(commands::CasOp::RealPart))
+                    && im == commands::norwegian(Op::Cas(commands::CasOp::ImaginaryPart))
+                    && args.first().is_some_and(|e| complex_point(e).is_some())
+                {
+                    return Err(GeoError::Symbolic(msg!("row.noObject")));
+                }
+                Ok(())
+            }
             // En handling er gjort og står; raden viser ikke noe eget objekt.
             None if graphics_source(rows, row, c).is_ok_and(|e| is_action(&e)) => Ok(()),
             _ => Err(GeoError::Symbolic(msg!("row.noObject"))),

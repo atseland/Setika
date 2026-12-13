@@ -7,6 +7,8 @@ import type { EngineError, SurfaceKind } from "./generated/dto";
 import { errorText, t } from "./i18n";
 import { carriedThroughQueues, serial } from "./queue";
 
+export const cancelCalculation = (request: number) =>
+  invoke<void>("cancel_calculation", { request });
 export const inApp = "__TAURI_INTERNALS__" in window;
 
 // Grunnlaget for `window.__skolecasIdle()`, som nettlesertestene venter på: antall kall og

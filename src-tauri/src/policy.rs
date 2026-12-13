@@ -30,7 +30,7 @@ pub(crate) fn filter(suggested: &str, language: Language) -> Filter {
         Some("dat") => ("DAT", &["dat"]),
         Some("txt") => (language.pick("Tekst", "Tekst", "Text"), &["txt"]),
         Some("gif") => ("GIF", &["gif"]),
-        Some("zip") => ("Zip", &["zip"]),
+        Some("zip") => ("ZIP", &["zip"]),
         Some("skverktøy") => tool_filter(language),
         _ => FILTER,
     }

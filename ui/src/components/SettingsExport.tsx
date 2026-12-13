@@ -34,6 +34,8 @@ export default function SettingsExport(props: { onClose: () => void }) {
 
   const request = () => imageRequest(view() as ViewId, scale(), transparent());
   const space = () => view() === "graphics3d";
+  const pdf = () =>
+    space() ? save3dPng(scale(), false, true) : savePng({ ...request(), transparent: false }, true);
   const png = () => (space() ? save3dPng(scale(), transparent()) : savePng(request()));
   const copy = () => (space() ? copy3dImage(scale(), transparent()) : copyImage(request()));
 
@@ -71,6 +73,9 @@ export default function SettingsExport(props: { onClose: () => void }) {
           <div class="export-buttons">
             <button type="button" class="tekstknapp kant" onClick={() => void run(png, "saved")}>
               {t("export.png")}
+            </button>
+            <button type="button" class="tekstknapp kant" onClick={() => void run(pdf, "saved")}>
+              {t("export.graphicPdf")}
             </button>
             <Show when={!space()}>
               <button

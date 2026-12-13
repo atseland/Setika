@@ -25,9 +25,9 @@ async function draw(request: ImageRequest): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-export async function savePng(request: ImageRequest) {
+export async function savePng(request: ImageRequest, pdf = false) {
   const canvas = await draw(request);
-  return prefsApi.savePng(pngData(canvas), request);
+  return prefsApi.savePng(pngData(canvas), request, pdf);
 }
 
 export const copyImage = (request: ImageRequest) => copyPng(draw(request));

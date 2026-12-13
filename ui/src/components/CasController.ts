@@ -12,10 +12,12 @@ import {
   type Setter,
 } from "solid-js";
 import { api, type CasMode, type CasRow, type Interpretation, type SurfaceKind } from "../api";
+import { ratioOf } from "../prefs";
+import { viewCommand } from "../viewstate";
 import { itemAt } from "../arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { afterSpaceMove, tabChoice } from "../layout";
-import { EngineFailure, onSurface } from "../transport";
+import { EngineFailure, onSurface, inApp } from "../transport";
 import { conversionsDone, converts } from "./MathField";
 import { isMathField, withPlaceholders } from "../cas/field";
 import { errorText, t, type Key } from "../i18n";
@@ -28,6 +30,8 @@ import { type MenuItem } from "./ContextMenu";
 import { type SourcedFailure } from "./InputError";
 import { serial } from "../queue";
 import { createSlidersKey } from "../sliders";
+import { linearAnswer } from "../linearCas";
+import { copiedInside } from "../exam";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 
 /** Knappene som står framme under en rad; resten ligger under «Flere». */
@@ -92,6 +96,8 @@ function sameRow(a: CasRow, b: CasRow): boolean {
 }
 
 /** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
+let nextRequest = Date.now();
+export const [slowRequests, setSlowRequests] = createSignal<number[]>([]);
 export const NEW_SUBTASK_SHORTCUT = "Alt+D";
 
 /** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
@@ -329,6 +335,11 @@ export function createCasController(): CasCtx {
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
     const composed = row === count() + 1;
+    if (composed && home === "plane" && viewCommand(source, ratioOf("graphics"))) {
+      setDraft(row, undefined);
+      setError(undefined);
+      return focusRow(row);
+    }
     // En utregning som venter i køen, skal ikke havne i et nytt dokument. Et flatebytte stopper den
     // ikke: kallet går til flaten raden står på, og brukerens inntasting går ikke tapt.
     void queue(row, (at) =>
@@ -426,8 +437,16 @@ export function createCasController(): CasCtx {
     const before = onScreen() ? count() : undefined;
     const fromComposer = before === undefined ? composed : row === before + 1;
     evaluating++;
-    const result = await change(onHome(() => api.casEval(row, source, mode))).finally(
-      () => evaluating--,
+    const request = inApp ? ++nextRequest : 0;
+    const timer = request
+      ? window.setTimeout(() => setSlowRequests((all) => [...all, request]), 1000)
+      : undefined;
+    const result = await change(onHome(() => api.casEval(row, source, mode, request))).finally(
+      () => {
+        evaluating--;
+        clearTimeout(timer);
+        setSlowRequests((all) => all.filter((n) => n !== request));
+      },
     );
     if (!result || born !== documentEpoch()) return undefined;
     const here = onScreen();
@@ -453,7 +472,7 @@ export function createCasController(): CasCtx {
     const now = () =>
       drafts()[row] ?? (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
     if (result.status === "error") {
-      setDraft(row, source);
+      if (now() === source || now() === undefined) setDraft(row, source);
       if (here) setError({ ...result, source, row });
     } else if (now() === source || now() === result.row.input) {
       // Er raden skrevet videre på, beholdes det nye utkastet.
@@ -754,6 +773,21 @@ export function createCasController(): CasCtx {
               ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => go(mode) })),
               { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
             ]),
+        ...(saved && !changed(row) && casRows()[row - 1].result.length
+          ? [
+              {
+                label: t("cas.copyText"),
+                run: () => {
+                  const slot = casRows()[row - 1];
+                  const value = slot.input + "\n" + linearAnswer(slot);
+                  void navigator.clipboard
+                    .writeText(value)
+                    .then(() => copiedInside(value))
+                    .catch(fail);
+                },
+              },
+            ]
+          : []),
         ...casRowMenuItems(ctx, row),
         ...(saved ? [{ label: t("cas.delete", { row }), run: () => void remove(row) }] : []),
       ];

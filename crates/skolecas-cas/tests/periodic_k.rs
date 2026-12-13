@@ -2,6 +2,11 @@
 use skolecas_cas::{Mode, eval_command, simplify};
 use skolecas_expr::{Expr, parse};
 
+#[test]
+fn closed_sine_interval_includes_zero() {
+    assert_eq!(shown("Løs(sin(x) <= 0)"), "x = k·2π ∨ π + k·2π ≤ x < 2*π + k·2π (k ∈ ℤ)");
+}
+
 fn shown(text: &str) -> String {
     let e = match text.split_once('(') {
         Some((head, rest)) if rest.contains(":=") && skolecas_cas::is_command(head) => {

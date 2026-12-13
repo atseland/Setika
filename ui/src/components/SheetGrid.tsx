@@ -1,6 +1,6 @@
 // Rutenettet: overskriftene, cellene i utsnittet, merkingen og inntastingsfeltet over den aktive
 // cellen.
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { t } from "../i18n";
 import { leftWithWindow } from "../windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../sheet";
@@ -122,50 +122,58 @@ export default function SheetGrid(props: {
           }}
         >
           <For keyed={false} each={view.rowList()}>
-            {(row) => (
-              <div
-                class="sheet-row"
-                role="row"
-                aria-rowindex={row() + 1}
-                style={{ top: `${row() * ROW_H}px` }}
-              >
-                <span class="visually-hidden" role="rowheader">
-                  {row() + 1}
-                </span>
-                <For keyed={false} each={view.colList()}>
-                  {(col) => {
-                    const content = () => view.cellAt({ col: col(), row: row() });
-                    const name = () => cellName({ col: col(), row: row() });
-                    return (
-                      <div
-                        class={[
-                          "sheet-cell",
-                          content()?.kind ?? "empty",
-                          `align-${content()?.align ?? "auto"}`,
-                          { bold: content()?.bold },
-                        ]}
-                        role="gridcell"
-                        data-cell={name()}
-                        aria-colindex={col() + 1}
-                        aria-selected={ariaBool(
-                          row() >= view.area().top &&
-                            row() <= view.area().bottom &&
-                            col() >= view.area().left &&
-                            col() <= view.area().right,
-                        )}
-                        title={content()?.kind === "error" ? content()?.input : undefined}
-                        style={{
-                          left: `${view.offsets()[col()]}px`,
-                          width: `${view.widthOf(col())}px`,
-                        }}
-                      >
-                        {content()?.text}
-                      </div>
-                    );
-                  }}
-                </For>
-              </div>
-            )}
+            {(row) => {
+              // Ett abonnement per synlig rad i stedet for ett per celle og attributt.
+              const offsets = createMemo(() => view.offsets());
+              const cells = createMemo(() => view.cells());
+              const selected = createMemo(() => {
+                const area = view.area();
+                return row() >= area.top && row() <= area.bottom ? area : undefined;
+              });
+              return (
+                <div
+                  class="sheet-row"
+                  role="row"
+                  aria-rowindex={row() + 1}
+                  style={{ top: `${row() * ROW_H}px` }}
+                >
+                  <span class="visually-hidden" role="rowheader">
+                    {row() + 1}
+                  </span>
+                  <For keyed={false} each={view.colList()}>
+                    {(col) => {
+                      const content = createMemo(() => cells().get(row() * COLS + col()));
+                      const marked = () => {
+                        const area = selected();
+                        return !!area && col() >= area.left && col() <= area.right;
+                      };
+                      const name = () => cellName({ col: col(), row: row() });
+                      return (
+                        <div
+                          class={[
+                            "sheet-cell",
+                            content()?.kind ?? "empty",
+                            `align-${content()?.align ?? "auto"}`,
+                            { bold: content()?.bold },
+                          ]}
+                          role="gridcell"
+                          data-cell={name()}
+                          aria-colindex={col() + 1}
+                          aria-selected={ariaBool(marked())}
+                          title={content()?.kind === "error" ? content()?.input : undefined}
+                          style={{
+                            left: `${offsets()[col()]}px`,
+                            width: `${offsets()[col() + 1] - offsets()[col()]}px`,
+                          }}
+                        >
+                          {content()?.text}
+                        </div>
+                      );
+                    }}
+                  </For>
+                </div>
+              );
+            }}
           </For>
           <div class="sheet-selection" style={view.box(selection())}>
             <span class="sheet-fill" aria-hidden="true" onPointerDown={pointer.startFill} />

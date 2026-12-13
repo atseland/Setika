@@ -11,8 +11,10 @@ createRoot(() =>
   createEffect(
     () => new Set(objects().map((o) => o.id)),
     (alive) => {
-      const kept = [...marked()].filter((id) => alive.has(id));
-      if (kept.length !== marked().size) setMarked(new Set(kept));
+      setMarked((current) => {
+        const kept = [...current].filter((id) => alive.has(id));
+        return kept.length === current.size ? current : new Set(kept);
+      });
     },
   ),
 );

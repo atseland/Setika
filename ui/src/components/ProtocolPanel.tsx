@@ -7,6 +7,7 @@ import { protocolApi, type ProtocolStep } from "../dynamicsApi";
 import { language, t } from "../i18n";
 import { api } from "../api";
 import { itemAt } from "../arrays";
+import { switchingTask } from "../tasks";
 import { change, fail, revision } from "../state";
 import { inform } from "../toast";
 import { printPage } from "../transport";
@@ -209,7 +210,8 @@ export default function ProtocolPanel() {
     // Bare tidsuret: signalet forsvinner med panelet, og en skriving her er en dev-feil i Solid 2.
     clearInterval(timer());
     // Noden er alt ryddet bort her (barn før eierens opprydding); den gir da siste verdi.
-    if (found()?.current != null) void change(protocolApi.show(null));
+    // Ved oppgavebytte har motoren allerede avsluttet steget på den gamle oppgaven.
+    if (!switchingTask() && found()?.current != null) void change(protocolApi.show(null));
   });
 
   async function breakpoint(step: ProtocolStep, on: boolean) {

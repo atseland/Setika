@@ -130,8 +130,8 @@ export const api = {
   toolPreview: (tool: string, viewport: Viewport, x: number, y: number) =>
     call<DrawList>("tool_preview", { tool, viewport, x, y }),
   casRows: () => call<CasRow[]>("cas_rows"),
-  casEval: (row: number, text: string, mode: CasMode) =>
-    call<CasResult>("cas_eval", { row, text, mode }),
+  casEval: (row: number, text: string, mode: CasMode, request = 0) =>
+    call<CasResult>("cas_eval", { row, text, mode, request }),
   /** Legg neste ledige deloppgavemerke til nederst; motoren velger bokstaven og raden. */
   casAddSubtask: () => call<CasResult>("cas_add_subtask"),
   /** Slett raden med det som bygger på objektet den viser; rapporten sier hva som gikk med. */

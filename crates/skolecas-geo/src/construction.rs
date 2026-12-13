@@ -111,7 +111,8 @@ pub(crate) struct State {
     /// Navnene på de midlertidige objektene i en kladd (se [`crate::inline`]), holdt utenfor
     /// `names` så kladden deler navnetabellen. Tom ellers.
     pub(crate) temporary_names: BTreeMap<String, ObjectId>,
-    pub(crate) rows: Vec<TextRow>,
+    // Glider- og cellesteg beholder normalt samme CAS-logg.
+    pub(crate) rows: Arc<[TextRow]>,
     /// Vinkelenheten verdiene er regnet ut med.
     pub(crate) degrees: bool,
     /// Utsnittet av grafen (`x` fra og til) punkter på grafer uten definisjonsmengde er søkt i;
@@ -140,7 +141,7 @@ impl PartialEq for State {
                 .zip(other.objects.iter())
                 .all(|((a, x), (b, y))| a == b && (Arc::ptr_eq(x, y) || x == y))
             && (Arc::ptr_eq(&self.names, &other.names) || self.names == other.names)
-            && self.rows == other.rows
+            && (Arc::ptr_eq(&self.rows, &other.rows) || self.rows == other.rows)
             && self.sheet == other.sheet
             && self.panels == other.panels
     }
@@ -419,9 +420,12 @@ impl Construction {
     }
 
     pub fn set_rows(&mut self, rows: Vec<TextRow>) {
+        if self.rows() == rows.as_slice() {
+            return;
+        }
         // Radene har ingen krav som kan feile.
         let _ = self.edit(|state| {
-            state.rows = rows;
+            state.rows = rows.into();
             Ok(())
         });
     }

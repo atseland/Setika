@@ -208,8 +208,9 @@ med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::
 bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
 webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
-  alle skrifter innebygd, æøå og matte kan søkes i. (Rettet i fase 4: variablene i CAS-radene
-  kan ikke hentes ut som tekst på macOS, se docs/gjenstar.md.)
+  alle skrifter innebygd, æøå og matte kan søkes i. I fase 4 ble A og x lest som ! og $ i CAS-loggen på Mac. Fra 2026-12-12 beholder
+  enkle latinske variabler tegnkoden sin ved utskrift. Tekstuttrekk for A og x kontrolleres i
+  `ui/e2e-app/pdf.test.mjs`. Brede rader skaleres samlet etter måling i full størrelse. Mac-testen sjekker at siste ledd i en sum med 90 ledd blir med i PDF-en.
 - Kjørt på Windows 11 (WebView2, VM-en på hermes, GitHub-kjøring 48568200012): samme resultat, 2
   A4-sider, ingen bilder, alle skrifter innebygd, æøå kan søkes i. Figurteksten ble Segoe UI.
 - For fase 4: alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen
@@ -228,6 +229,19 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
   i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
 
-## Åpent
-- Hvilke filtyper eksamenssystemet (EPS) tar imot. Udirs liste for gruppeopplasting har pdf, docx og
-  ggb; EPS er ikke sjekket.
+## Innlevering i EPS
+
+[Udirs veiledning for eksamen](https://www.udir.no/eksamen-og-prover/eksamen/administrere-eksamen/)
+oppgir blant annet PDF, DOCX og GGB som tillatte filtyper. SkoleCAS-formatet er ikke oppført.
+Ved besvarelse utenfor systemet anbefaler Udir én samlet PDF. Besvarelsen skal være anonym.
+Kontrollert 2026-12-12. Ingen fil ble levert til EPS.
+
+## Kontroll av PDF
+
+U3 og U4 dekkes av `besvarelse-pdf.test.mjs` og `e2e-app/pdf.test.mjs` for valg av forhåndsvisning,
+topptekst og eksport. Rust-testene i `tests/delivery.rs` prøver blank første utskrift, ny utskrift
+og vern av eksisterende fil ved feil. Mac-testen teller faktiske utskriftsforsøk i testbygget. Direkte eksport fra Arbeid og eksport
+etter forhåndsvisning starter hver sin app. Begge ga lesbar tekst på første forsøk, også før
+endringen som lar WebKit tegne ferdig etter at utskriftsstilen er lagt inn. Den tidligere
+blanke siden lot seg ikke gjenskape. Kontroll og nytt forsøk beholdes.
+Dette dokumentet definerer ingen U7 eller U11.

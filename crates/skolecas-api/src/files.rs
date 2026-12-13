@@ -27,13 +27,14 @@ const fn file(name: &'static str, access: Access, run: Run) -> FileSpec {
     FileSpec { name, access, run }
 }
 
-const FILES: [FileSpec; 17] = [
+const FILES: [FileSpec; 18] = [
     file("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser)),
     file("customtool_export", Writes, custom_tools::export_file),
     file("customtool_import", Reads, custom_tools::import_file),
     file("save", Writes, save),
     file("open", Reads, open),
     file("export_svg", Writes, export::call_file),
+    file("export_graphic_pdf", Writes, export::call_file),
     file("export_png", Writes, export::call_file),
     file("export_markdown", Writes, export::call_file),
     file("export_csv", Writes, export::call_file),

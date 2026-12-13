@@ -915,6 +915,9 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A | C, "Del({4, 5, 6, 7}, 2)"), ex(A | C, "Del({4, 5, 6, 7}, 2, 3)")],
     ),
+    command(Category::Lists,&["Histogram"],&[f(A | C,&["Liste"]),f(A | C,&["Liste","Antall"])],["Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser.","Teiknar frekvensar i like breie klassar. Vel eventuelt talet på klassar.","Plots frequencies in equal-width bins with an optional bin count."],&[ex(A | C,"Histogram({1, 2, 3, 4}, 2)")]),
+    command(Category::Lists,&["Boksplott","BoxPlot"],&[f(A | C,&["Liste"])],["Tegner et boksplott med minimum, kvartiler, median og maksimum.","Teiknar eit boksplott med minimum, kvartilar, median og maksimum.","Draws a box plot with minimum, quartiles, median and maximum."],&[ex(A | C,"Boksplott({1, 2, 3, 4})")]),
+    command(Category::Lists,&["Zip"],&[f(A | C,&["Uttrykk","Variabel","Liste","Variabel","Liste"])],["Setter inn ett ledd fra hver liste om gangen. Stopper ved den korteste listen.","Set inn eitt ledd frå kvar liste om gongen. Stoppar ved den kortaste lista.","Evaluates the expression in parallel over the lists, stopping at the shortest."],&[ex(A | C,"Zip(u + v; u, {1, 2}, v, {3, 4})")]),
     command(
         Category::Lists,
         &["Kombiner", "Join"],
@@ -2031,7 +2034,23 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[measure(AB, "y(B)")],
     ),
+    command(Category::Algebra, &["Polynomdivisjon", "PolynomialDivision"], &[f(C, &["Polynom", "Polynom"])], ["Gir en liste med kvotient og rest.","Gir ei liste med kvotient og rest.","Returns the quotient and remainder as a list."], &[ex(C,"Polynomdivisjon(x^3 + 1, x + 1)")]),
+    command(Category::Algebra, &["Re"], &[f(C, signature::EXPRESSION)], ["Realdelen av tallet.","Realdelen av talet.","The real part of a number."], &[ex(C,"Re(3 + 2i)")]),
+    command(Category::Algebra, &["Im"], &[f(C, signature::EXPRESSION)], ["Imaginærdelen av tallet.","Imaginærdelen av talet.","The imaginary part of a number."], &[ex(C,"Im(3 + 2i)")]),
+    command(Category::Algebra, &["Konjugert", "Conjugate"], &[f(C, signature::EXPRESSION)], ["Det komplekskonjugerte tallet.","Det komplekskonjugerte talet.","The complex conjugate."], &[ex(C,"Konjugert(3 + 2i)")]),
+    command(Category::Algebra, &["Arg"], &[f(C, signature::EXPRESSION)], ["Vinkelen fra positiv realakse.","Vinkelen frå positiv realakse.","Angle from the positive real axis."], &[ex(C,"Arg(1 + i)")]),
     // 3D.
+    command(
+        Category::Space,
+        &["Kryssprodukt", "CrossProduct"],
+        &[f(C, &["Vektor", "Vektor"])],
+        [
+            "Kryssproduktet u × v av to romvektorer.",
+            "Kryssproduktet u × v av to romvektorar.",
+            "The cross product u × v of two vectors in space.",
+        ],
+        &[ex(C, "Kryssprodukt((1, 0, 0), (0, 1, 0))")],
+    ),
     function(
         Category::Space,
         &["z"],

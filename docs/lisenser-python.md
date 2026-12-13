@@ -9,7 +9,7 @@ i `docs/lisenser/` og må følge med når appen distribueres. Versjonene står i
 |---|---|---|---|
 | Pyodide 314.0.8 (`pyodide.mjs`, `pyodide.asm.*`) | Python i nettleseren (WebAssembly) | MPL-2.0 | `lisenser/Pyodide-MPL-2.0.txt` |
 | CPython 3.14 (i `pyodide.asm.wasm` og `python_stdlib.zip`) | Python-språket og standardbiblioteket | PSF License | `lisenser/CPython-PSF.txt` |
-| numpy, matplotlib, scipy og det de trenger (contourpy, cycler, fonttools, kiwisolver, packaging, pillow, pyparsing, python-dateutil, pytz, six) | Pakkene elevene kan importere | BSD, PSF-lignende og MIT, hver for seg | `lisenser/Python-pakker.txt` |
+| numpy, matplotlib, scipy, pandas og det de trenger (contourpy, cycler, fonttools, kiwisolver, packaging, pillow, pyparsing, python-dateutil, pytz, six) | Pakkene elevene kan importere | BSD, PSF-lignende og MIT, hver for seg | `lisenser/Python-pakker.txt` |
 | CodeMirror 6 (`@codemirror/*`) og Lezer (`@lezer/highlight`) | Editoren, navneforslag og sanntidssjekkens markeringer | MIT | `lisenser/CodeMirror-MIT.txt` |
 | Ruff (`@astral-sh/ruff-wasm-web` 0.17.6) | Sanntidssjekken | MIT | `lisenser/Ruff-MIT.txt` |
 | Atkinson Hyperlegible Mono (`@fontsource/atkinson-hyperlegible-mono`) | Kodeskriften | SIL Open Font License 1.1 | `lisenser/Atkinson-Hyperlegible-Mono-OFL.txt` |

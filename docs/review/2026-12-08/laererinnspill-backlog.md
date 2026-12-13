@@ -49,14 +49,14 @@ Merkingen «Brukerens valg» betyr at brukeren har bestemt det 2026-12-08. Reste
 
 | Kode | Punkt | Notat |
 |---|---|---|
-| F6 | Flytte og lukke paneler | **Brukerens valg:** «kanskje»; trolig løst ved at appen har en annen layout enn GeoGebra. |
-| F21 | Avbryt tung beregning | **Brukerens valg:** «kanskje»; tidsgrenser i Rust tar det meste. Mulig liten spinner som vises etter 1 s når noe tar tid. |
+| F6 | Flytte og lukke paneler | Brukeren forkastet flytende paneler. |
+| F21 | Avbryt tung beregning | Avbryt er tilgjengelig etter ett sekund i CAS i skrivebordsappen. |
 
 ## Senere
 
 | Kode | Punkt | Notat |
 |---|---|---|
-| F20a | Lineær tekst og «kopier som tekst» for leselist | **Brukerens valg:** viktig, men ikke i første release; egen diskusjon. Str. L. Må prøves med leselist og ekte bruker. |
+| F20a | Lineær tekst og «kopier som tekst» for leselist | Lineær visning og kopiering er bygget. Brukeren vil teste med fysisk leselist før lansering. |
 | F23b | macOS App Store | **Brukerens valg:** del av en senere release; brukeren har kontoen klar hos Apple. Krever sandkasse, sertifikater og gjennomgang. |
 
 ## Bygges ikke
@@ -64,7 +64,7 @@ Merkingen «Brukerens valg» betyr at brukeren har bestemt det 2026-12-08. Reste
 | Kode | Punkt | Notat |
 |---|---|---|
 | F20b | Egen konvertering til matematikk-punktskrift | **Brukerens valg:** enig i å ikke bygge. Leselist-programvaren konverterer selv; appen leverer lineær tekst (F20a). |
-| F25b | Skjæring kurve–kurve og kurve–flate i 3D | Forslag: XL, ikke prioritert. |
+| F25b | Skjæring kurve–kurve og kurve–flate i 3D | Bygget for isolerte numeriske treff i angitt parameterområde. |
 
 ## Allerede løst (svar i tråden)
 

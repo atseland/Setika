@@ -53,7 +53,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   createEffect(
     () => ({ saved: pending()[view], s: size() }),
     ({ saved, s }) => {
-      if (!saved || s.width < 1) return;
+      if (!saved || s.width < 1 || s.height < 1) return;
       setCamera(cameraFor(saved, s));
       setPending(({ [view]: _, ...rest }) => rest);
     },
@@ -107,7 +107,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     },
   );
 
-  const visible = () => (size().width >= 1 ? viewportOf(camera(), size()) : undefined);
+  const visible = () =>
+    !pending()[view] && size().width >= 1 && size().height >= 1
+      ? viewportOf(camera(), size())
+      : undefined;
 
   /** Et klikk i punktet `(x, y)`, med pekeren eller skrevet inn med tastaturet. */
   function toolAt(x: number, y: number, object: number | null = null) {

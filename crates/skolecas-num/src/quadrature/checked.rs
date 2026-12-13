@@ -153,6 +153,39 @@ pub struct Known<'a> {
     pub hints: &'a [f64],
 }
 
+#[test]
+fn very_narrow_peak_at_known_center() {
+    let width = 1e-17;
+    let result = checked(
+        &|x| 1. + (-(x / width).powi(2)).exp() / width,
+        -1.,
+        1.,
+        Known { features: Some(&[0.]), hints: &[] },
+        false,
+    )
+    .unwrap();
+    assert!((result - 2. - std::f64::consts::PI.sqrt()).abs() < 1e-8, "{result}");
+}
+
+#[test]
+fn narrow_endpoint_peak() {
+    let width = 1e-17;
+    for (a, b) in [(0., 1.), (-1., 0.)] {
+        let result = checked(
+            &|x| {
+                assert!((a..=b).contains(&x));
+                1. + (-(x / width).powi(2)).exp() / width
+            },
+            a,
+            b,
+            Known::default(),
+            false,
+        )
+        .unwrap();
+        assert!((result - 1. - std::f64::consts::PI.sqrt() / 2.).abs() < 1e-8, "{result}");
+    }
+}
+
 /// Adaptiv numerisk integrasjon.
 ///
 /// Det deles tett rundt endepunktene og punktene i `known`. Uten fullstendige `features` må to
@@ -172,7 +205,19 @@ pub fn checked(
         let mut cuts = base_cuts(low, high, parts);
         for c in points {
             cuts.push(*c);
-            for k in -12..=5 {
+            // Fortsett under 10^-12 ved kjente topper så lenge
+            // bredden gir distinkte punkter rundt sentrum.
+            let narrow = || {
+                let peak = f(*c).abs();
+                let mut neighbors = [c - 1e-12, c + 1e-12]
+                    .into_iter()
+                    .filter(|x| (low..=high).contains(x) && !x.total_cmp(c).is_eq());
+                peak.is_finite()
+                    && neighbors.clone().next().is_some()
+                    && neighbors.all(|x| peak > 100. * f(x).abs())
+            };
+            let start = if (low..=high).contains(c) && narrow() { -20 } else { -12 };
+            for k in start..=5 {
                 for m in [1.0, 3.0] {
                     let d = m * 10f64.powi(k);
                     cuts.extend([c - d, c + d]);
@@ -186,7 +231,7 @@ pub fn checked(
     let result = adaptive(f, dense(32, &mut first), low, high)?;
     if features.is_none() {
         // Den andre oppdelingen deler på andre steder, men kjenner de samme hintene.
-        let other = adaptive(f, dense(47, &mut known.hints.iter()), low, high)?;
+        let other = adaptive(f, dense(47, &mut ends.iter().chain(known.hints)), low, high)?;
         let scale = result.total.abs().max(result.mass.min(1.0));
         let unseen = !piecewise && result.mass < 1e-12;
         if unseen || (result.total - other.total).abs() > 1e-8 * scale {

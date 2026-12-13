@@ -68,6 +68,7 @@ export type Command =
   | "exam_status"
   | "exam_summary"
   | "export_csv"
+  | "export_graphic_pdf"
   | "export_markdown"
   | "export_pdf"
   | "export_png"
@@ -181,6 +182,7 @@ export const FILE_COMMANDS: readonly Command[] = [
   "save",
   "open",
   "export_svg",
+  "export_graphic_pdf",
   "export_png",
   "export_markdown",
   "export_csv",

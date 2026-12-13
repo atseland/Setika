@@ -236,6 +236,9 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.ok(svg.startsWith("<svg "));
     assert.match(svg, new RegExp(`<path d="M[^"]+L[^"]+" fill="none"[^>]* data-object="${id}"/>`));
 
+    const pdf = await t.written("grafikk.pdf", press("Lagre grafikk som PDF …"));
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+    assert.ok(pdf.includes(Buffer.from("/Image")));
     const png = await t.written("bilde.png", press("Lagre PNG …"));
     assert.equal(png.subarray(1, 4).toString(), "PNG");
     const shown = await t.canvas().boundingBox();

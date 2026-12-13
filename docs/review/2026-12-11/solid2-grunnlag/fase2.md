@@ -68,6 +68,16 @@ kastet i runden; står i `docs/gjenstar.md`.
 
 ## Dev-advarsler (bygget med `NODE_ENV=development`, normal bruk)
 
+Oppdatert 2026-12-12. Fokus i kalkulatoren, matematikktastaturet, varslene og kommandohjelpen
+og lukking av forslag ved fokusbytte bruker nå `ownedWrite`. Regnearket deler lesing av celler,
+kolonneplassering og markering per rad. I utviklingsbygget med 8 480 celler i et forstørret
+rutenett ga skriving og flytting av markeringen ingen feil og ingen `HUGE_FAN_OUT`.
+`STRICT_READ_UNTRACKED` er fortsatt synlig. Tabellen under beskriver utgangspunktet.
+
+2026-12-13 ble filtreringen i `selection.ts` flyttet inn i `setMarked` slik at en nyere
+markering i samme oppdatering beholdes. Ny prøve med 8 480 celler ga bare
+`STRICT_READ_UNTRACKED`. Advarselen er fortsatt aktiv.
+
 Bare `STRICT_READ_UNTRACKED` og én `HUGE_FAN_OUT` etter rettingene. Ingen vakt er bygget (oppdraget).
 
 | Sted | Hvorfor | Vurdering |

@@ -93,7 +93,7 @@ export function KeyFace(props: { label: string; name?: Key }) {
 }
 
 export default function MathKeyboard(props: { docked?: boolean }) {
-  const [tab, setTab] = createSignal<(typeof TABS)[number]>("123");
+  const [tab, setTab] = createSignal<(typeof TABS)[number]>("123", { ownedWrite: true });
   const [upper, setUpper] = createSignal(false);
   const rows = () => {
     switch (tab()) {

@@ -297,6 +297,9 @@ impl Host {
         }
         let incoming =
             self.tasks.list.get_mut(index).and_then(|slot| slot.session.take()).ok_or(NOT_FOUND)?;
+        // Stegvisningen tilhører panelet som forlates. Rydd før byttet,
+        // mens kommandoene fortsatt gjelder den gamle oppgaven.
+        self.session.set_protocol_step(None);
         let outgoing = self.swap_session(incoming);
         self.tasks.list[self.tasks.active].session = Some(outgoing);
         self.tasks.active = index;

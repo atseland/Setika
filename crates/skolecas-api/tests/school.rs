@@ -64,6 +64,15 @@ fn inverse_functions_are_read_in_degrees() {
 
 #[test]
 fn intervals_are_given_in_the_angle_unit() {
+    for (text, _) in everywhere(true, "Løs(sin(x)>1/2; x)") {
+        assert!(
+            text.contains("30°")
+                && text.contains("150°")
+                && text.contains("360°")
+                && text.contains('ℤ'),
+            "{text}"
+        );
+    }
     for line in ["Løs(sin(x) = 1/2, 0 <= x <= 360; x)", "Løs(sin(x) = 1/2, 0° <= x <= 360°; x)"]
     {
         for (text, _) in everywhere(true, line) {

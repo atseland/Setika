@@ -41,7 +41,7 @@ import {
   variantOf,
 } from "./geometryTools";
 import { app, graphicsShown, setTool, surfaceReady, tool } from "./layout";
-import { documentState, redo, refresh, undo } from "./state";
+import { documentState, redo, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
 import { inApp, onHost } from "./transport";
@@ -196,7 +196,7 @@ export default function App() {
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
     const unmenu = onHost<MenuAction>("menu", fileCommand);
-    void refresh();
+    // startPreferences laster dokumentet én gang etter at språk og utsnitt er klare.
     void showAppNotices();
     const unexam = watchExam();
     void refreshExam().then(() => (void offerPendingLog(), startPreferences()));

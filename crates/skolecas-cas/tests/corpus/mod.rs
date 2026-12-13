@@ -317,6 +317,7 @@ pub const INEQUALITIES: &[&str] = &[
     "sign(x) > 0",
     "x - floor(x) < 0.5",
     "sin(x) > 0",
+    "sin(x) > 1/2",
     "cos(x) < 2",
     "x + sin(x) > 0",
     "x^(1/3) > 1",

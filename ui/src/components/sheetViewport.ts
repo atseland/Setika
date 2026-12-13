@@ -232,6 +232,7 @@ export function sheetViewport(dom: SheetDom) {
     rowList,
     colList,
     cellAt,
+    cells,
     inputOf,
     setKnown,
     area,

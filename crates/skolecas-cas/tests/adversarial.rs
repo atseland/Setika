@@ -612,7 +612,6 @@ const MUST_REFUSE: &[&str] = &[
     "AritmetiskSum(1, 1, 5/2)",
     "Prosentendring(0, 5)",
     "Vekstfaktor(15%)",
-    "Løs(sin(x) > 1/2; x)",
     "Løs(sin(x) = 1/2, 0 <= x <= inf; x)",
     "Løs(sin(x) = a, 0 <= x <= 6; x)",
     "Løs(floor(x) > 1, 0 <= x <= 6; x)",

@@ -83,6 +83,16 @@ fn two_tasks(host: &mut Host) {
     rpc(host, "python_set_code", json!({ "text": "print(2)" }));
 }
 
+#[test]
+fn leaving_a_task_ends_its_step_preview() {
+    let mut host = Host::new(None);
+    two_tasks(&mut host);
+    assert_eq!(rpc(&mut host, "protocol_step", json!({"step":0})), json!(0));
+    select(&mut host, "Oppgave 1");
+    select(&mut host, "Oppgave 2");
+    assert_eq!(rpc(&mut host, "protocol", json!({}))["current"], Value::Null);
+}
+
 /// Det `two_tasks` laget, finnes i `host`, uansett hvilken oppgave som er valgt.
 fn assert_two_tasks(host: &mut Host) {
     assert_eq!(names(host), ["Oppgave 1", "Oppgave 2"]);

@@ -221,6 +221,19 @@ fn is_solution(l: &Expr, r: &Expr, v: &Vals, var: &str, tol: f64) -> Check {
     {
         return Ok(());
     }
+    // En avrundet logaritme kan legge roten like utenfor en kvadratrot.
+    // Prøv nabotall i samme størrelsesorden før et absolutt søkevindu.
+    if x != 0.0 && x.abs() < 1e-6 && at(x).is_none() {
+        let mut lo = x;
+        let mut hi = x;
+        for _ in 0..64 {
+            lo = lo.next_down();
+            hi = hi.next_up();
+            if [lo, hi].into_iter().any(|t| at(t).is_some_and(|(d, s)| d.abs() <= tol * s)) {
+                return Ok(());
+            }
+        }
+    }
     let w = 1e-9 * size;
     if at(x).is_none() && both_sides(x, w) && both_sides(x, 1e-13 * size) {
         return Err(format!("{var} = {x} er en pol eller et hull"));
@@ -372,7 +385,7 @@ pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
                 let extra: Vec<String> =
                     symbols(e).into_iter().filter(|n| !params.contains(n)).collect();
                 let range: Vec<i64> =
-                    if extra.is_empty() { vec![0] } else { (-1500..=1500).collect() };
+                    if extra.is_empty() { vec![0] } else { (-10_000..=10_000).collect() };
                 let mut real = 0;
                 let mut seen = 0;
                 for k in range {
@@ -422,11 +435,14 @@ pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         let v = base.with(var, x);
         degenerate(&l, &v) || degenerate(&r, &v) || ev(&l, &v).abs() > 1e12
     };
+    found.sort_by(f64::total_cmp);
     for root in scan_roots(&l, &r, var, &base, -reach, reach, 40_000) {
         if hopeless(root) || root.abs() > reach {
             continue;
         }
-        if !found.iter().any(|x| (x - root).abs() <= 2e-4 * root.abs().max(1.0)) {
+        let eps = 2e-4 * root.abs().max(1.0);
+        let i = found.partition_point(|x| *x < root - eps);
+        if found.get(i).is_none_or(|x| *x > root + eps) {
             return Err(format!(
                 "mangler roten {var} ≈ {root} (fant {:?})",
                 &found[..found.len().min(12)]
@@ -486,8 +502,22 @@ fn degenerate(e: &Expr, v: &Vals) -> bool {
     e.children().iter().any(|c| degenerate(c, v))
 }
 
-/// Divisjon med null, logaritme av et ikke-positivt tall eller rot av et negativt (ikke bare
-/// overflyt) et sted i uttrykket.
+/// Poler ved multipler av π eller oddetallsmultipler av π/2.
+fn at_trig_pole(e: &Expr, v: &Vals) -> bool {
+    if let Expr::Call { name, args } = e
+        && let [arg] = args.as_slice()
+        && matches!(name.as_str(), "cot" | "tan")
+    {
+        let n = ev(arg, v) / std::f64::consts::PI;
+        let k = if name == "tan" { n - 0.5 } else { n };
+        if k.is_finite() && (k - k.round()).abs() <= 4. * f64::EPSILON * n.abs() {
+            return true;
+        }
+    }
+    e.children().iter().any(|c| at_trig_pole(c, v))
+}
+
+/// Divisjon med null, logaritme av et ikke-positivt tall eller rot av et negativt tall.
 fn outside_domain(e: &Expr, v: &Vals) -> bool {
     let here = match e {
         Expr::Binary { op: BinaryOp::Div, rhs, .. } => ev(rhs, v) == 0.0,
@@ -519,19 +549,48 @@ fn rounded_equal(e: &Expr, v: &Vals, var: &str) -> bool {
 
 /// En ulikhet: medlemskap i svaret skal stemme med sannhetsverdien i tette stikkprøver.
 pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
+    // Prøv fortsatt alle endepunktene for k fra -64 til 64. Ved prøver like
+    // utenfor en periode må også naboperioden kunne gi treff, og ved korte
+    // perioder ligger ±321,7 langt utenfor de første 64 repetisjonene.
+    let mut padding = Vec::new();
     // (nedre, øvre, nedre lukket, øvre lukket)
     let mut pieces = Vec::new();
     for s in sols {
         match s {
             Solution::All { .. } => pieces.push((f64::NEG_INFINITY, f64::INFINITY, false, false)),
             Solution::Values { values, .. } => {
-                let x = ev(&values[0].1, &Vals::default());
-                pieces.push((x, x, true, true));
+                let value = &values[0].1;
+                let params = symbols(value);
+                if let [k] = params.as_slice() {
+                    for n in -512_i32..=512 {
+                        let x = ev(value, &Vals::one(k, f64::from(n)));
+                        let target = if n.abs() <= 64 { &mut pieces } else { &mut padding };
+                        target.push((x, x, true, true));
+                    }
+                } else {
+                    let x = ev(value, &Vals::default());
+                    pieces.push((x, x, true, true));
+                }
             }
-            Solution::Interval { interval, .. } => {
+            Solution::Interval { interval, conditions, .. } => {
                 let Expr::Interval { start, end, start_closed, end_closed } = interval else {
                     return Err("ugyldig intervall".into());
                 };
+                if let [Expr::Call { name, args }] = conditions.as_slice()
+                    && name == "Heltall"
+                    && let [Expr::Symbol(k)] = args.as_slice()
+                {
+                    for n in -512_i32..=512 {
+                        let vals = Vals::one(k, f64::from(n));
+                        let (a, b) = (ev(start, &vals), ev(end, &vals));
+                        if !a.is_finite() || !b.is_finite() || a > b {
+                            return Err(format!("ugyldig intervall for {k}={n}"));
+                        }
+                        let target = if n.abs() <= 64 { &mut pieces } else { &mut padding };
+                        target.push((a, b, *start_closed, *end_closed));
+                    }
+                    continue;
+                }
                 let (a, b) = (bound(start), bound(end));
                 if a.is_nan() || b.is_nan() || a > b {
                     return Err(format!("ugyldig intervall {}", to_text(interval)));
@@ -544,13 +603,22 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         && pieces[0].0 == f64::NEG_INFINITY
         && pieces[0].1 == f64::INFINITY
         && matches!(sols[0], Solution::All { .. });
+    // Samme periodeskjøt regnes ut som både k*T og (k-1)*T + T.
+    // Avrundingen kan skille noen få ulp. Bare lukkede ender eier skjøten.
+    let same = |a: f64, b: f64| {
+        a == b
+            || (!padding.is_empty()
+                && a.is_finite()
+                && b.is_finite()
+                && (a - b).abs() <= 4. * f64::EPSILON * a.abs().max(b.abs()))
+    };
     let member = |x: f64| {
-        pieces
-            .iter()
-            .any(|(a, b, ca, cb)| (x > *a || (*ca && x == *a)) && (x < *b || (*cb && x == *b)))
+        pieces.iter().chain(&padding).any(|(a, b, ca, cb)| {
+            (if same(x, *a) { *ca } else { x > *a }) && (if same(x, *b) { *cb } else { x < *b })
+        })
     };
     let near = |x: f64| {
-        pieces.iter().any(|(a, b, ..)| {
+        pieces.iter().chain(&padding).any(|(a, b, ..)| {
             (x - a).abs() <= 1e-6 * x.abs().max(1.0) || (x - b).abs() <= 1e-6 * x.abs().max(1.0)
         })
     };
@@ -598,7 +666,10 @@ pub fn inequality(input: &Expr, var: &str, sols: &[Solution]) -> Check {
         {
             continue;
         }
-        let (t, m) = (truth(input, &v), member(x));
+        // Ved et periodisk endepunkt er cot(kπ) udefinert selv når
+        // flyttallsverdien av sin(kπ) er litt forskjellig fra null.
+        let t = truth(input, &v) && (padding.is_empty() || !at_trig_pole(input, &v));
+        let m = member(x);
         // Avrundede desimalendepunkter kan ligge på begge sider av det sanne endepunktet.
         let h = 2e-11 * x.abs().max(1.0);
         let rounded = !exactly_simple(x)
@@ -1268,7 +1339,7 @@ pub fn conditional(input: &Expr, var: &str, sols: &[Solution], signs: &[(&str, f
             }
             let extra: Vec<String> =
                 symbols(e).into_iter().filter(|n| !params.contains(n)).collect();
-            let range: Vec<i64> = if extra.is_empty() { vec![0] } else { (-60..=60).collect() };
+            let range: Vec<i64> = if extra.is_empty() { vec![0] } else { (-500..=500).collect() };
             // Grenser på heltallsparameteren (`k ≠ 0`) gjelder hvert medlem for seg.
             let (limits, conditions): (Vec<&Expr>, Vec<&Expr>) =
                 conditions.iter().partition(|c| symbols(c).iter().any(|n| extra.contains(n)));

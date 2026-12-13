@@ -35,6 +35,7 @@ type Lines = Vec<Vec<Point2>>;
 
 /// En kilde til et sted.
 enum Source<'a> {
+    Plot(PathOp, &'a [Expr]),
     /// `Polylinje(liste)`: punktene i listen, med grener der et punkt er udefinert.
     Polyline(&'a Expr),
     /// `NLøsODE(y' = f(x, y); x0, y0, x1)`: løsningen gjennom startpunktet, regnet ut numerisk.
@@ -56,6 +57,7 @@ fn source<'a>(state: &State, expr: &'a Expr) -> Option<Source<'a>> {
         return Some(Source::Ode(expr));
     }
     match (claimed(state, name, args)?, args.as_slice()) {
+        (op @ (PathOp::Histogram | PathOp::BoxPlot), _) => Some(Source::Plot(op, args)),
         (PathOp::Polyline, [list]) => Some(Source::Polyline(list)),
         _ => None,
     }
@@ -74,6 +76,13 @@ fn invalid(message: Message) -> GeoError {
 impl Source<'_> {
     fn check(&self, state: &State, parents: &mut BTreeSet<ObjectId>) -> Result<(), GeoError> {
         match self {
+            Source::Plot(_, args) => {
+                lists::check_list(state, &args[0], parents)?;
+                if let Some(n) = args.get(1) {
+                    expression::walk(state, n, &[], parents)?;
+                }
+                Ok(())
+            }
             // Samme sjekk som for kurven; bare typen er en annen.
             Source::Ode(expr) => {
                 parents.extend(crate::ode::check(state, expr)?.parents);
@@ -93,6 +102,45 @@ impl Source<'_> {
     /// Grenene av punkter; `None` når kilden ikke har noen verdi nå.
     fn lines(&self, state: &State, effort: Effort) -> Option<Lines> {
         match self {
+            Source::Plot(op, args) => {
+                let src = lists::Objects(state);
+                let data = lists::numbers(&src, &lists::items(&src, &args[0]).ok()?).ok()?;
+                let p = Point2::new;
+                if *op == PathOp::BoxPlot {
+                    let q = skolecas_num::quartiles(&data)?;
+                    let bar = |x| vec![p(x, 0.5), p(x, 1.5)];
+                    return Some(vec![
+                        bar(q.min),
+                        bar(q.max),
+                        bar(q.median),
+                        vec![p(q.min, 1.), p(q.q1, 1.)],
+                        vec![p(q.q3, 1.), p(q.max, 1.)],
+                        vec![p(q.q1, 0.5), p(q.q3, 0.5), p(q.q3, 1.5), p(q.q1, 1.5), p(q.q1, 0.5)],
+                    ]);
+                }
+                let n = match args.get(1) {
+                    Some(e) => eval_f64(e, &GeoEnv::new(state)).ok()?,
+                    None => (data.len() as f64).sqrt().ceil(),
+                };
+                if !(1.0..=1000.0).contains(&n) || n.fract() != 0.0 {
+                    return None;
+                }
+                Some(
+                    skolecas_num::histogram_equal_width(&data, n as usize)?
+                        .iter()
+                        .map(|b| {
+                            let h = b.count as f64;
+                            vec![
+                                p(b.start, 0.),
+                                p(b.start, h),
+                                p(b.end, h),
+                                p(b.end, 0.),
+                                p(b.start, 0.),
+                            ]
+                        })
+                        .collect(),
+                )
+            }
             Source::Ode(expr) => crate::ode::path(state, expr, effort),
             Source::Polyline(list) => {
                 let items = lists::items(&lists::Objects(state), list).ok()?;

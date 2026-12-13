@@ -480,7 +480,7 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
         Err(e @ (CasError::CannotSolve | CasError::Unsupported(_))) if opens_window(&e) => {
             return match inequality_with_bounds(expr, var)? {
                 Some(solutions) => Ok(solutions),
-                None => Err(e),
+                None => periodic_inequality(expr, var)?.ok_or(e),
             };
         }
         Err(e) => return Err(e),
@@ -499,6 +499,7 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
                 });
             }
             Ok(Solution::Interval {
+                conditions: vec![],
                 var: var.to_owned(),
                 interval: Expr::Interval {
                     start: Box::new(end_expr(&p.low)?),
@@ -509,6 +510,85 @@ pub(crate) fn solve_inequality(expr: &Expr, var: &str) -> Result<Vec<Solution>> 
             })
         })
         .collect()
+}
+
+fn periodic_inequality(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
+    // Alle forekomster av den ukjente må ligge i en trigonometrisk funksjon
+    // med samme vinkelfart. Ellers kan ikke ett vindu gjentas.
+    fn scan(e: &Expr, var: &str, speed: &mut Option<Node>) -> Option<()> {
+        if !e.free_symbols().contains(var) {
+            return Some(());
+        }
+        if let Expr::Call { name, args } = e
+            && matches!(name.as_str(), "sin" | "cos" | "tan" | "cot")
+            && let [arg] = args.as_slice()
+        {
+            let f = convert::from_expr(arg).ok()?;
+            let row = crate::linear::linear_row(&f, &[var.to_owned()]).ok()??;
+            let mut a = row[0].clone();
+            let v = skolecas_expr::eval_f64(&convert::to_expr(&a).ok()?, &skolecas_expr::EmptyEnv)
+                .ok()?;
+            if !v.is_finite() || v == 0. {
+                return None;
+            }
+            if v < 0. {
+                a = node::neg(a);
+            }
+            if speed.as_ref().is_some_and(|b| *b != a) {
+                return None;
+            }
+            *speed = Some(a);
+            return Some(());
+        }
+        if matches!(e, Expr::Symbol(_)) {
+            return None;
+        }
+        for child in e.children() {
+            scan(child, var, speed)?;
+        }
+        Some(())
+    }
+    let mut speed = None;
+    if scan(expr, var, &mut speed).is_none() {
+        return Ok(None);
+    }
+    let Some(a) = speed else { return Ok(None) };
+    let period = node::div(node::mul(vec![node::n(2), node::pi()]), a);
+    let mut out = crate::interval::solve(
+        expr,
+        var,
+        &Expr::int(0),
+        &convert::to_expr(&period)?,
+        (true, false),
+    )?;
+    let known = expr.free_symbols();
+    let Some(&k) = crate::angle::PERIODIC_NAMES.iter().find(|n| !known.contains(**n)) else {
+        return Ok(None);
+    };
+    let shift = |e: &Expr| {
+        convert::to_expr(&node::add(vec![
+            convert::from_expr(e)?,
+            node::mul(vec![period.clone(), node::sym(k)]),
+        ]))
+    };
+    for s in &mut out {
+        match s {
+            Solution::Interval {
+                interval: Expr::Interval { start, end, .. }, conditions, ..
+            } => {
+                **start = shift(start)?;
+                **end = shift(end)?;
+                conditions.push(Expr::call(crate::angle::INTEGER, vec![Expr::symbol(k)]));
+            }
+            Solution::Values { values, .. } => {
+                for (_, e) in values {
+                    *e = shift(e)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(Some(out))
 }
 
 /// Feil som betyr at ulikheten ikke lar seg løse på hele tallinja (uendelig mange delepunkter),

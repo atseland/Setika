@@ -132,6 +132,20 @@ export async function exportPdf(): Promise<void> {
     document.head.append(page);
     document.documentElement.classList.add("delivery-printing");
     try {
+      // La WebKit legge ut kopien med @page før filvelgeren åpnes.
+      // Skjulte vinduer kan ha stanset animasjonsrammer.
+      await document.fonts.ready;
+      if (!document.hidden) {
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, 250);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              clearTimeout(timer);
+              resolve();
+            }),
+          );
+        });
+      }
       const { done } = await call<{ done: boolean }>("export_pdf", {
         revision: view.revision,
         pages,

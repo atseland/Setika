@@ -276,6 +276,19 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
                 .ok_or_else(|| msg!("list.givesNoList", name = name))?;
             match op {
                 Op::Element => of(&element(source, args, depth)?)?,
+                Op::Zip => {
+                    let names = zip_names(args)?;
+                    let lists =
+                        args.iter().skip(2).step_by(2).map(of).collect::<Result<Vec<_>, _>>()?;
+                    let count = lists.iter().map(Vec::len).min().unwrap_or(0);
+                    (0..count)
+                        .map(|k| {
+                            zip_item(&args[0], &|s| {
+                                names.iter().position(|n| s == n).map(|i| lists[i][k].clone())
+                            })
+                        })
+                        .collect()
+                }
                 Op::Sort => sorted(source, of(&args[0])?)?,
                 Op::Reverse => {
                     let mut v = of(&args[0])?;
@@ -316,6 +329,41 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
         return Err(too_long());
     }
     Ok(out)
+}
+
+// Et indre Zip kan binde samme navn i uttrykket. Listene leses fortsatt
+// i det ytre navnerommet, og variabelnavnene er aldri verdier.
+fn zip_item(expr: &Expr, lookup: &dyn Fn(&str) -> Option<Expr>) -> Expr {
+    symbolic::rewrite(expr, &|e| match e {
+        Expr::Symbol(s) => lookup(s),
+        Expr::Call { name, args } if taking(name, args.len()) == Some(Op::Zip) => {
+            let names = zip_names(args).ok()?;
+            let mut inner = vec![zip_item(&args[0], &|s| {
+                if names.iter().any(|n| n == s) { None } else { lookup(s) }
+            })];
+            for pair in args[1..].as_chunks::<2>().0 {
+                inner.push(pair[0].clone());
+                inner.push(zip_item(&pair[1], lookup));
+            }
+            Some(Expr::call(name, inner))
+        }
+        _ => None,
+    })
+}
+
+pub(crate) fn zip_names(args: &[Expr]) -> Result<Vec<String>, Message> {
+    let mut names = Vec::new();
+    if args.len() < 3 || args.len().is_multiple_of(2) {
+        return Err(msg!("list.zipPairs"));
+    }
+    for a in args.iter().skip(1).step_by(2) {
+        let Expr::Symbol(n) = a else { return Err(msg!("list.zipPairs")) };
+        if names.contains(n) {
+            return Err(msg!("list.zipPairs"));
+        }
+        names.push(n.clone());
+    }
+    Ok(names)
 }
 
 fn sequence(source: &dyn Source, args: &[Expr]) -> Result<Vec<Expr>, Message> {
@@ -639,6 +687,13 @@ fn check_call(
     parents: &mut BTreeSet<crate::ObjectId>,
 ) -> Result<(), GeoError> {
     match op {
+        Op::Zip => {
+            let vars = zip_names(args).map_err(GeoError::Symbolic)?;
+            check_item(state, &args[0], &vars, parents)?;
+            for list in args.iter().skip(2).step_by(2) {
+                check_list(state, list, parents)?;
+            }
+        }
         // `Punkter(sted)`.
         Op::Points if args.len() == 1 && crate::paths::is_locus(state, &args[0]) => {
             crate::paths::check_locus(state, &args[0], parents)?;
@@ -710,6 +765,7 @@ pub(crate) fn item_kind(state: &State, expr: &Expr, at: Option<usize>, depth: u3
             }),
         Expr::Call { name, args } if is_sequence(name, args) => of_item(&args[0]),
         Expr::Call { name, args } => match named(name) {
+            Some(Op::Zip) => of_item(&args[0]),
             Some(Op::Points) => ObjectKind::Point,
             Some(Op::Join) => {
                 common(args.iter().map(|a| item_kind(state, a, None, depth + 1)).collect())
@@ -845,6 +901,11 @@ pub(crate) fn never_sliders(expr: &Expr, out: &mut BTreeSet<String>) {
     if let Expr::Call { name, args } = expr
         && let Some(op) = taking(name, args.len())
     {
+        if op == Op::Zip
+            && let Ok(names) = zip_names(args)
+        {
+            out.extend(names);
+        }
         let lists = match op {
             Op::Join | Op::Points => args.len(),
             op if op.summarizes() => 0,

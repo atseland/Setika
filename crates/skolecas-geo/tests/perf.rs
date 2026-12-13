@@ -66,7 +66,7 @@ fn graph_points_follow_a_slider() {
         ("f(x) = x^3 - a x", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
         ("f(x) = (x - a)(x + 2)(x - 3)", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
         ("f(x) = x^2 e^(-x) - a/10", ["A = Ekstremalpunkt(f, 1)", "B = Nullpunkt(f, 1)"]),
-        ("f(x) = sin(a x)", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
+        ("f(x) := sin(a x), -10 <= x <= 10", ["A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)"]),
         ("f(x) = x + e^x - a", ["A = Nullpunkt(f, 1)", "B = Nullpunkt(f, 1)"]),
     ] {
         let ms = slider_step(function, &commands);

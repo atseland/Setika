@@ -5,9 +5,10 @@ gjennomgang. Funnene som ble rettet, står i `crates/skolecas-api/tests/en_flate
 `ui/e2e/cas-review.test.mjs`. Det som står her, er bevisst ikke rettet ennå. Samlet liste over alle åpne punkter: [gjenstar.md](../../gjenstar.md).
 M14 ble fullført 2026-12-12. Redigering til verktøykall er testet med tre utdata og Angre (E9).
 
+**F14 rettet 2026-12-12.** Import av eldre filer gir bare så mange nye rader som det er plass til.
+Alle objekter beholdes. Testet i `legacy_objects_do_not_overflow_the_saved_row_limit`.
+
 ## Ikke rettet (orkestratorens vurdering)
-- **F14:** et eldre dokument med over 10 000 objekter uten CAS-rader får én rad per objekt ved
-  åpning, og kan da ikke lagres (`file.tooManyRows`). Brukeren har sagt at ingen gamle filer finnes.
 - **F16:** eierskapsoppslag (`companions`) går gjennom hele loggen for hver rad og kan vokse kubisk.
   Glider-drag ble målt til under 2 ms per drag med 21 rader før review-rettingene; motoragenten så
   at full `sync` per drag tok 120 s i én test, og lot derfor drag synkronisere bare `$n`-rader.
@@ -16,8 +17,7 @@ M14 ble fullført 2026-12-12. Redigering til verktøykall er testet med tre utda
 - **R2 gjennom flere ledd** er rettet 2026-12-12 (E7). Glidernavnet følger med gjennom f, g og h.
 - **Mønstervalget** er rettet 2026-12-12 (E8). Kurver beholder en angitt strek, også når
   motoren selv har tildelt den. Automatisk strek får mønster etter fargen.
-- **Objekter uten rad i eldre filer** får rader nederst ved åpning, så CAS-rader over dem ser dem
-  som frie symboler (følge av Q10 R-b).
+- **Avsluttet E19.** Brukeren bekrefter at ingen eldre dokumenter finnes. Rekkefølgen fra Q10 R-b beholdes.
 - **Rad 1 som bruker navn fra rader under** er nå løst av Q10 (frie symboler).
 - P6 er lukket 2026-12-12. `docs/screenshots/3d.png` viser CAS-loggen og det nye verktøyhodet.
 

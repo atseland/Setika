@@ -83,6 +83,17 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                     }
                     return;
                 }
+                Some(Reading::List(lists::Op::Zip)) => {
+                    if let Ok(names) = lists::zip_names(args) {
+                        let mut inner = bound.clone();
+                        inner.extend(names);
+                        scan_into(state, &args[0], &inner, false, out);
+                        for list in args.iter().skip(2).step_by(2) {
+                            scan_known(state, list, bound, out);
+                        }
+                    }
+                    return;
+                }
                 Some(Reading::List(op)) => {
                     for (i, a) in args.iter().enumerate() {
                         match i {

@@ -437,6 +437,27 @@ fn what_is_typed_as_a_plane() {
 }
 
 #[test]
+fn overlapping_curves_do_not_create_isolated_hits() {
+    let mut c = Construction::new_space();
+    input(&mut c, "h=Kurve(t,t^2,0,t,0,1)");
+    input(&mut c, "k=Kurve(s^2,s^4,0,s,0,1)");
+    let ids = input(&mut c, "Skjæring(h,k)");
+    assert!(ids.iter().all(|id| !c.value(*id).unwrap().is_defined()), "{ids:?}");
+}
+#[test]
+fn isolated_curve_hits() {
+    for other in ["k = Kurve(s,0,1,s,-2,2)", "k = Flate((u,v,1),u,-2,2,v,-2,2)"] {
+        let mut c = Construction::new_space();
+        input(&mut c, "h = Kurve(t,0,t^2,t,-2,2)");
+        input(&mut c, other);
+        let ids = input(&mut c, "Skjæring(h,k)");
+        assert_eq!(ids.len(), 2, "{other}");
+        for (id, x) in ids.into_iter().zip([-1., 1.]) {
+            assert!(near(point(&c, &c.get(id).unwrap().name).x, x));
+        }
+    }
+}
+#[test]
 fn curve_plane_hits_follow_the_parameter_interval() {
     let mut c = Construction::new_space();
     input(&mut c, "h = Kurve(t, t, t^2-1, t, -2, 2)");

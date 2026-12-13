@@ -19,6 +19,65 @@ struct Edge {
     vertical: bool,
 }
 
+fn evaluate(expr: &Expr, env: &dyn Env, x: f64, y: f64) -> f64 {
+    let with_x = BindVar { name: "x", value: x, parent: env };
+    eval_f64(expr, &BindVar { name: "y", value: y, parent: &with_x }).unwrap_or(f64::NAN)
+}
+
+// Bare ren aritmetikk. Et funksjonskall kan lese andre navn i miljøet.
+fn axes(expr: &Expr) -> u8 {
+    match expr {
+        Expr::Number(_) | Expr::Constant(_) => 0,
+        Expr::Symbol(s) if s == "x" => 1,
+        Expr::Symbol(s) if s == "y" => 2,
+        Expr::Binary {
+            op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Pow,
+            lhs,
+            rhs,
+        } => axes(lhs) | axes(rhs),
+        _ => 3,
+    }
+}
+
+// x⁴ regnes én gang per kolonne, y⁴ én gang per rad. Behold rekkefølgen
+// på regneoperasjonene og bruk vanlig evaluering ved halvering langs kantene.
+fn grid<'a>(
+    expr: &'a Expr,
+    env: &'a dyn Env,
+    xs: &'a [f64],
+    ys: &'a [f64],
+    depth: u8,
+) -> Box<dyn Fn(usize, usize) -> f64 + 'a> {
+    match axes(expr) {
+        0 => {
+            let v = evaluate(expr, env, 0., 0.);
+            return Box::new(move |_, _| v);
+        }
+        1 => {
+            let values: Vec<_> = xs.iter().map(|&x| evaluate(expr, env, x, 0.)).collect();
+            return Box::new(move |i, _| values[i]);
+        }
+        2 => {
+            let values: Vec<_> = ys.iter().map(|&y| evaluate(expr, env, 0., y)).collect();
+            return Box::new(move |_, j| values[j]);
+        }
+        _ => {}
+    }
+    if depth > 0
+        && let Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul), lhs, rhs } =
+            expr
+    {
+        let a = grid(lhs, env, xs, ys, depth - 1);
+        let b = grid(rhs, env, xs, ys, depth - 1);
+        return match op {
+            BinaryOp::Add => Box::new(move |i, j| a(i, j) + b(i, j)),
+            BinaryOp::Sub => Box::new(move |i, j| a(i, j) - b(i, j)),
+            _ => Box::new(move |i, j| a(i, j) * b(i, j)),
+        };
+    }
+    Box::new(move |i, j| evaluate(expr, env, xs[i], ys[j]))
+}
+
 /// Kurven `expr = 0` i variablene `x` og `y` innenfor utsnittet, som polylinjer. En likning
 /// (`x^2 + y^2 = 25`) leses som `venstre − høyre = 0`. Lukkede kurver ender i startpunktet.
 ///
@@ -42,17 +101,15 @@ pub fn implicit_curve(
         }
         other => other,
     };
-    let f = |x: f64, y: f64| {
-        let with_x = BindVar { name: "x", value: x, parent: env };
-        eval_f64(expr, &BindVar { name: "y", value: y, parent: &with_x }).unwrap_or(f64::NAN)
-    };
+    let f = |x, y| evaluate(expr, env, x, y);
 
     let nx = resolution.clamp(8, MAX_CELLS);
     let ny = ((nx as f64 * view.px_height / view.px_width).round() as usize).clamp(8, MAX_CELLS);
     let xs = crate::linspace(view.xmin, view.xmax, nx + 1);
     let ys = crate::linspace(view.ymin, view.ymax, ny + 1);
+    let sample = grid(expr, env, &xs, &ys, 8);
     let values: Vec<f64> =
-        ys.iter().flat_map(|&y| xs.iter().map(move |&x| (x, y))).map(|(x, y)| f(x, y)).collect();
+        (0..=ny).flat_map(|j| (0..=nx).map(move |i| (i, j))).map(|(i, j)| sample(i, j)).collect();
     let value = |i: usize, j: usize| values[j * (nx + 1) + i];
 
     let mut crossings: HashMap<Edge, Option<Point>> = HashMap::new();
@@ -85,16 +142,20 @@ pub fn implicit_curve(
                 Edge { i, j: j + 1, vertical: false },
                 Edge { i, j, vertical: true },
             ];
-            let cut: Vec<usize> = (0..4).filter(|&k| high[k] != high[(k + 1) % 4]).collect();
-            let pairs: &[(usize, usize)] = match cut.len() {
-                2 => &[(cut[0], cut[1])],
-                4 => {
+            // Ett bit per krysset kant. Behold kantrekkefølgen ved sammenføying.
+            let cut = u8::from(high[0] != high[1])
+                | (u8::from(high[1] != high[2]) << 1)
+                | (u8::from(high[2] != high[3]) << 2)
+                | (u8::from(high[3] != high[0]) << 3);
+            let pairs: &[(usize, usize)] = match cut {
+                0 => continue,
+                0b1111 => {
                     // Sadel: verdien midt i ruta avgjør hvilke hjørner som henger sammen.
                     let centre =
                         f(f64::midpoint(xs[i], xs[i + 1]), f64::midpoint(ys[j], ys[j + 1]));
                     if (centre >= 0.0) == high[0] { &[(0, 1), (2, 3)] } else { &[(3, 0), (1, 2)] }
                 }
-                _ => &[],
+                _ => &[(cut.trailing_zeros() as usize, cut.ilog2() as usize)],
             };
             for &(a, b) in pairs {
                 if let (Some(p), Some(q)) = (crossing(edges[a]), crossing(edges[b])) {
@@ -207,6 +268,27 @@ mod tests {
 
     fn closed(l: &Polyline) -> bool {
         l.first() == l.last()
+    }
+
+    #[test]
+    fn grid_preserves_the_exact_float_values() {
+        let xs = [-3.5, -0.0, 0.25, 1.5];
+        let ys = [-2., 0., 4.];
+        for s in ["x^4+y^4-3*x^2-y^2+sin(x*y)-3", "x^(1/2)+y", "1/(x-y)", "x*y+2"] {
+            let expr = parse(s).unwrap();
+            let sample = grid(&expr, &EmptyEnv, &xs, &ys, 8);
+            for (j, &y) in ys.iter().enumerate() {
+                for (i, &x) in xs.iter().enumerate() {
+                    let expected = evaluate(&expr, &EmptyEnv, x, y);
+                    let actual = sample(i, j);
+                    assert!(
+                        actual.to_bits() == expected.to_bits()
+                            || (actual.is_nan() && expected.is_nan()),
+                        "{s} ({x},{y})"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

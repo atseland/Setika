@@ -81,7 +81,7 @@ pub enum Solution {
     /// (`a ≥ 0`, `g ≠ 0`) som må gjelde for at løsningen skal gjelde; vanligvis tom.
     Values { values: Vec<(String, Expr)>, exact: bool, conditions: Vec<Expr> },
     /// Et sammenhengende intervall ([`Expr::Interval`]) fra en ulikhet.
-    Interval { var: String, interval: Expr },
+    Interval { var: String, interval: Expr, conditions: Vec<Expr> },
     /// Alle reelle tall (der uttrykkene er definert).
     All { vars: Vec<String> },
 }
@@ -90,7 +90,9 @@ impl Solution {
     /// Betingelsene løsningen gjelder under.
     pub fn conditions(&self) -> &[Expr] {
         match self {
-            Solution::Values { conditions, .. } => conditions,
+            Solution::Values { conditions, .. } | Solution::Interval { conditions, .. } => {
+                conditions
+            }
             _ => &[],
         }
     }
@@ -118,7 +120,7 @@ impl Solution {
                     .collect();
                 if list.len() == 1 { list.remove(0) } else { Expr::List(list) }
             }
-            Solution::Interval { var, interval } => interval_relation(var, interval),
+            Solution::Interval { var, interval, .. } => interval_relation(var, interval),
             Solution::All { vars } => everything(vars.iter().map(String::as_str)),
         }
     }

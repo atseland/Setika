@@ -9,7 +9,7 @@ som ikke vedlikeholdes som eget repo lenger.
 ## Stack
 
 - **Python:** Pyodide 314 (CPython 3.14) i en Web Worker. Pakkene numpy, matplotlib og scipy
-  følger med appen; pandas er utsatt.
+  følger med appen. Pandas lastes lokalt ved import.
 - **Grensesnitt:** SolidJS, Vite og TypeScript som resten av SkoleCAS.
 - **Editor:** CodeMirror 6 med Python-syntaks, navneforslag uten kodemaler og sanntidssjekk med
   Ruff (WASM, lastes først når sjekken trengs).
@@ -64,9 +64,10 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
   kjørekøen, så Stopp virker: runneren sender `cancel`, avslutter kjøringen som stoppet med en gang og
   lar lastingen gå ferdig; koden kjøres ikke. Pakker som ikke er med, gir en vanlig
   `ModuleNotFoundError`; låsefila inneholder bare pakkene som følger med.
-- **Forhåndskompilert til .pyc:** `ui/scripts/fetch-pyodide.mjs` kjører `pyodide py-compile`
-  (pyodide-build 0.39.4 via `uvx --python 3.14`, ikke installert globalt) på det ferdige settet:
-  hjulene og `python_stdlib.zip` får `.pyc` i stedet for `.py`, de rene Python-hjulene får nytt navn
+- **Forhåndskompilert til .pyc:** `ui/scripts/fetch-pyodide.mjs` kjører `precompile.py` med
+  pyodide-build 0.39.4 via `uv run` og Python 3.14. Resultatet skrives i en egen mappe slik
+  at Windows kan holde inndatafilene åpne under kompileringen.
+  Hjulene og `python_stdlib.zip` får `.pyc` i stedet for `.py`, de rene Python-hjulene får nytt navn
   (`cp314-none-any`) og låsefila skrives på nytt med nye sjekksummer. Uten uv brukes settet
   ukompilert, med en advarsel. Målt (Node, samme maskin, tre kjøringer hver, medianer, ms):
 

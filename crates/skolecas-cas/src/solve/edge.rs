@@ -71,6 +71,13 @@ fn interval(n: &Node, var: &str, x: Band) -> Option<Band> {
 }
 
 fn isolate(f: &Node, var: &str, mut l: f64, mut h: f64) -> Option<f64> {
+    // En positiv heltallspotens har akkurat de samme nullpunktene
+    // som grunntallet, også når eksponenten er et partall.
+    if let Node::Pow(base, power) = f
+        && power.as_num().is_some_and(|k| k.is_integer() && k.is_positive())
+    {
+        return isolate(base, var, l, h);
+    }
     let sign = |v| interval(f, var, Band(v, v))?.sign();
     if l >= h || interval(f, var, Band(l, h))?.sign().is_some() {
         return None;
@@ -109,11 +116,44 @@ pub(crate) fn recover(
         if matches!(c, Constraint::NonNegative(_)) || crate::budget::exhausted() {
             continue;
         }
-        let Some(p) = UPoly::of(c.argument(), &symbol).filter(|p| matches!(p.degree(), 1 | 2))
+        let Some(p) = UPoly::of(c.argument(), &symbol).filter(|p| matches!(p.degree(), 1..=12))
         else {
             continue;
         };
-        for edge in p.rational_roots() {
+        let mut edges = p.rational_roots();
+        if p.degree() == 2
+            && edges.is_empty()
+            && let Ok(roots) = quadratic(
+                &node::num(p.coeff(2)),
+                &node::num(p.coeff(1)),
+                &node::num(p.coeff(0)),
+                Domain::Real,
+            )
+        {
+            // Bare origo for koordinatskiftet avrundes. Horner beholder den
+            // eksakte resten, så en irrasjonal grense flyttes aldri til null.
+            edges.extend(
+                roots
+                    .iter()
+                    .filter_map(|r| numeric::value(&r.value))
+                    .filter_map(BigRational::from_float),
+            );
+        }
+        if p.degree() >= 3
+            && edges.len() < p.degree()
+            && let Some(coeffs) = p.0.iter().map(ToPrimitive::to_f64).collect::<Option<Vec<_>>>()
+            && coeffs.iter().all(|v| v.is_finite())
+        {
+            // Numeriske røtter er bare sentre for intervallprøven nedenfor.
+            for x in numeric::polynomial_roots(&coeffs) {
+                if let Some(root) = BigRational::from_float(x)
+                    && !edges.iter().any(|r| r.to_f64() == Some(x))
+                {
+                    edges.push(root);
+                }
+            }
+        }
+        for edge in edges {
             let Some(center) = edge.to_f64().filter(|x| x.is_finite()) else {
                 continue;
             };
@@ -128,14 +168,13 @@ pub(crate) fn recover(
                 if p.degree() == 1 {
                     return simplify(&raw);
                 }
-                let slope = p.coeff(1) + arith::int(2) * p.coeff(2) * &edge;
-                let local = node::mul(vec![
-                    symbol.clone(),
-                    node::add(vec![
-                        node::num(slope),
-                        node::mul(vec![node::num(p.coeff(2)), symbol.clone()]),
-                    ]),
-                ]);
+                // Horner med eksakte koeffisienter, også i konstantleddet.
+                let step = UPoly::new(vec![edge.clone(), arith::int(1)]);
+                let translated =
+                    p.0.iter().rev().fold(UPoly::new(vec![]), |q, k| {
+                        q.mul(&step).add(&UPoly::constant(k.clone()))
+                    });
+                let local = translated.to_node(&symbol);
                 simplify(&raw.replace(&c.argument().subs(var, &shifted), &local))
             };
             let Ok(local) = shift(f) else {

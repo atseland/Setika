@@ -39,6 +39,11 @@ pub(super) fn family(name: &str) -> Option<Family> {
         CasOp::Ode => Family::Ode,
         CasOp::Simplify
         | CasOp::Expand
+        | CasOp::PolynomialDivision
+        | CasOp::RealPart
+        | CasOp::ImaginaryPart
+        | CasOp::Conjugate
+        | CasOp::Argument
         | CasOp::ComplexFactor
         | CasOp::Factor
         | CasOp::Numeric

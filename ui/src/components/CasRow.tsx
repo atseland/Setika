@@ -6,6 +6,7 @@ import { type CasRow as CasRowDto } from "../api";
 import { errorText, t } from "../i18n";
 import { rowLines } from "../lists";
 import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../sliders";
+import { linearCas, linearAnswer } from "../linearCas";
 import Clip from "./Clip";
 import Formula from "./Formula";
 import DecimalSuggestion from "./DecimalSuggestion";
@@ -157,7 +158,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 aria-description={subtaskLabel()}
                 onFocus={() => setActive(row)}
               >
-                <Show when={!subtask() && latex()} fallback={slot().input}>
+                <Show when={!linearCas() && !subtask() && latex()} fallback={slot().input}>
                   {(shown) => <Formula latex={shown()} text={slot().input} wrap />}
                 </Show>
               </div>
@@ -221,7 +222,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               <Show when={slot().result.length > 0}>
                 <Clip>
                   <output class="mat">
-                    <ResultLines lines={rowLines(slot())} wrap />
+                    <Show
+                      when={linearCas()}
+                      fallback={<ResultLines lines={rowLines(slot())} wrap />}
+                    >
+                      <span class="kode" style={{ "white-space": "pre-wrap" }}>
+                        {linearAnswer(slot())}
+                      </span>
+                    </Show>
                   </output>
                 </Clip>
               </Show>

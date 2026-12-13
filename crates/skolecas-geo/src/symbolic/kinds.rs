@@ -48,9 +48,34 @@ fn transformed(state: &State, expr: &Expr) -> Option<ObjectKind> {
             Some(if state.dimension == crate::Dimension::Space { K::Vector3 } else { K::Vector })
         }
         Expr::Symbol(n) => Some(state.by_name(n).ok()?.kind)
-            .filter(|k| matches!(k, K::Point | K::Point3 | K::Vector | K::Vector3)),
+            .filter(|k| {
+                matches!(
+                    k,
+                    K::Point
+                        | K::Point3
+                        | K::Vector
+                        | K::Vector3
+                        | K::Polygon
+                        | K::Line
+                        | K::Segment
+                        | K::Circle
+                        | K::Conic
+                )
+            })
+            .map(|k| if k == K::Circle { K::Conic } else { k }),
         _ => None,
     }
+}
+
+pub(crate) fn figure(state: &State, expr: &Expr) -> bool {
+    matches!(
+        transformed(state, expr),
+        Some(ObjectKind::Polygon | ObjectKind::Line | ObjectKind::Segment | ObjectKind::Conic)
+    )
+}
+
+pub(crate) fn matrix_value(state: &State, expr: &Expr) -> Option<Expr> {
+    evaluate(expr, &StateLookup(state)).ok()
 }
 
 /// Typesjekken av en symbolsk definisjon.
@@ -81,6 +106,9 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<expression::Checked, G
 /// Svaret på en symbolsk definisjon, regnet ut mot gjeldende verdier.
 pub(crate) fn derive(state: &State, definition: &Definition) -> Option<Result<Expr, Message>> {
     let Definition::Expression(expr) = definition else { return None };
+    if figure(state, expr) {
+        return None;
+    }
     let lookup = StateLookup(state);
     contains(expr, &lookup).then(|| {
         let result = if !state.degrees {

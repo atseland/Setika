@@ -305,6 +305,13 @@ fn run(seeds: std::ops::Range<u64>) {
 }
 
 #[test]
+fn periodic_regressions() {
+    for seed in [559, 1331, 1890, 2740, 3478, 6419, 9922, 13486, 15389, 16907] {
+        run(seed..seed + 1);
+    }
+}
+
+#[test]
 fn fuzz_quick() {
     run(0..400);
 }
