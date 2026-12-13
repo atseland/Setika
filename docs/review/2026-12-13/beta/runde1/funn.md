@@ -9,7 +9,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 |---|---|---|
 | L4-C-1 = L4-G-04 | blokker | Halvveisverdier rundes ned ved valgt antall desimaler eller gjeldende siffer (`skolecas-expr/src/format.rs`) |
 
-## R-STAT: Statistikk og regneark
+## R-STAT: Statistikk og regneark (flettet 2026-12-13 etter to GPT-runder; rest i gjenstar E24)
 | ID | Alvor | Funn |
 |---|---|---|
 | L4-G-01 + L4-G-03 | blokker | Histogrammet mister største observasjon, og en observasjon på en indre klassegrense havner i feil søyle (`linspace` og eksakt sammenlikning) |
@@ -20,7 +20,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L4-C-6 | mindre | `C:C` virker ikke i regnearket |
 | L4-C-7 | mindre | Andelstesten har bare normaltilnærming, uten varsel |
 
-## R-GEO: Grafikk og geometri
+## R-GEO: Grafikk og geometri (flettet 2026-12-13 etter to GPT-runder; L3-C-3 venter på brukeren (V4), L3-C-4 i E21, rest i E22)
 | ID | Alvor | Funn |
 |---|---|---|
 | L3-C-1 | blokker | Falsk loddrett strek ved poler av like orden (`1/x²`) (`sample.rs`, `clip_segment`) |
