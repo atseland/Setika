@@ -136,7 +136,10 @@ export async function webCall(command: Command, args: string, listedThen: number
   let file: WebFile | undefined;
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
-    file = (await pickFile(ACCEPT[command] ?? "")) ?? undefined;
+    // Uten fil svarer motoren som når velgeren lukkes uten valg.
+    const picked = await pickFile(ACCEPT[command] ?? "");
+    if (picked === "expired") warnUser(() => t("file.pickerExpired"));
+    else file = picked ?? undefined;
   }
   const target = worker ?? startWorker();
   const id = nextId++;

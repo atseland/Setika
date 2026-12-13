@@ -175,6 +175,7 @@
   "file.open": "Opne …",
   "file.save": "Lagre",
   "file.saveAs": "Lagre som …",
+  "file.pickerExpired": "Nettlesaren viste ikkje filveljaren, fordi SkoleCAS var oppteken for lenge etter klikket. Prøv igjen.",
   "file.recent": "Opne «{name}»",
   "replace.text": "«{name}» har endringar som ikkje er lagra. Vil du lagre før du held fram?",
   "open.failed": "Kunne ikkje opne: {reason}",

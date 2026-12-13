@@ -175,6 +175,7 @@
   "file.open": "Open …",
   "file.save": "Save",
   "file.saveAs": "Save as …",
+  "file.pickerExpired": "The browser did not show the file picker because SkoleCAS was busy for too long after the click. Try again.",
   "file.recent": "Open “{name}”",
   "replace.text": "“{name}” has unsaved changes. Save before continuing?",
   "open.failed": "Could not open: {reason}",

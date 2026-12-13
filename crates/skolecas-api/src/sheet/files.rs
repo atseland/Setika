@@ -25,6 +25,10 @@ pub struct CsvImport {
 
 /// Største CSV-fil som leses.
 const MAX_CSV_BYTES: u64 = 4 * 1024 * 1024;
+// Webappen leser høyst `MAX_FILE_BYTES` + 1 byte av en valgt fil (`ui/src/web/files.ts`).
+const _: () = assert!(MAX_CSV_BYTES <= skolecas_doc::MAX_FILE_BYTES);
+const _: () = assert!(skolecas_doc::MAX_TOOL_BYTES <= skolecas_doc::MAX_FILE_BYTES);
+const _: () = assert!(skolecas_doc::MAX_PYTHON_FILE_BYTES <= skolecas_doc::MAX_FILE_BYTES);
 
 impl Host {
     /// Les CSV-tekst inn i dokumentet `document`. Svaret har med det brukeren bør få vite om

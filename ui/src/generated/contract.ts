@@ -202,6 +202,8 @@ export const FILE_READS: readonly Command[] = [
   "sheet_import_csv",
   "python_open_file",
 ];
+/** Den største filen en filkommando leser (`.skcas`); webappen leser aldri mer enn dette pluss én byte av en valgt fil, så motoren ser at den er for stor. */
+export const MAX_FILE_BYTES = 41943040;
 
 export const DISTRIBUTIONS = [
   "binomial",

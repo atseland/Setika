@@ -52,7 +52,11 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   på klokkeslettet).
 - **Åpne** `.skcas` med nettleserens filvelger (`<input type=file>`), også en fil i et format
   appen avviser (meldingen som i appen). Import av CSV, egne verktøy og Python-filer går samme vei,
-  men er ikke prøvd.
+  men er ikke prøvd. Nettleseren viser velgeren bare like etter et klikk (ca. 5 s i Chromium); er
+  den tiden gått før kallet kommer fram i køen (`navigator.userActivation`), vises velgeren ikke,
+  kallet svarer som ved avbrutt velger, og brukeren får beskjed om å prøve igjen (R2-WEB L1-C-02).
+  Av en valgt fil leses høyst `MAX_FILE_BYTES` + 1 byte (40 MiB, den største grensen en
+  filkommando har), så motoren avviser en for stor fil uten at hele er lest inn (L5-G-4).
 - **Lagre, Lagre som og eksport** (prøvd: `.skcas`, SVG, PNG, grafikk som PDF, Markdown og CSV):
   nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
   Siden får ikke vite om nedlastingen ble lagret. Etter hver lagring av dokumentet (Lagre, Lagre
