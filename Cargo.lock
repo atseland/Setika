@@ -3530,10 +3530,12 @@ dependencies = [
 name = "skolecas-doc"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "serde",
  "serde_json",
  "skolecas-expr",
  "web-time",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

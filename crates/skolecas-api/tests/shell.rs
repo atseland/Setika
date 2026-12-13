@@ -244,7 +244,8 @@ fn the_window_cannot_be_closed_during_an_exam() {
         assert!(rpc::prepare_close(&host, save, &chooser).is_err(), "save = {save}");
     }
     assert_eq!(lock(&host).exam_status().counts.close_attempts, 2);
-    // Sikkerhetskopien er ikke forkastet.
+    // Sikkerhetskopien er ikke forkastet: økten slutter, og neste tilbyr den.
+    drop(host);
     assert!(Host::with_exam(Some(data), true).recoverable().is_some());
     let _ = fs::remove_dir_all(dir);
 }

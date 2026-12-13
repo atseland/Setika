@@ -33,6 +33,11 @@ pub fn valid_file_name(name: &str) -> bool {
 pub struct PythonProgram {
     #[serde(skip)]
     pub text: String,
+    /// Arkivet hadde ikke oppføringen med programmet, selv om `document.json` sier at oppgaven har
+    /// et (en fil som er skadet eller redigert for hånd; appen skriver alltid oppføringen). Teksten
+    /// er da tom, og appen sier fra ved åpning. Settes bare ved lesing og lagres aldri.
+    #[serde(skip)]
+    pub missing: bool,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }

@@ -4,7 +4,7 @@ use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::path::{Path, PathBuf};
 
-use skolecas_doc::{Document, FILE_EXTENSION, Language, RecentFiles};
+use skolecas_doc::{DiskStamp, Document, FILE_EXTENSION, Language, RecentFiles};
 
 use crate::appdata::AppData;
 use crate::backup::Backup;
@@ -15,6 +15,16 @@ use crate::{AppSettings, DocumentState, RecentDto, Session, deep, document};
 const RECENT_FILE: &str = "recent.json";
 
 pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
+/// Fila på disk er ikke lenger den dokumentet ble åpnet eller sist lagret som; grensesnittet kjenner
+/// koden og spør brukeren (`ui/src/files.ts`).
+pub const CHANGED_ON_DISK: Message = msg!("file.changedOnDisk");
+
+/// Rydd bort etterlatte midlertidige filer fra avbrutte lagringer i mappen `path` ligger i.
+fn remove_stale_temp_files_beside(path: &Path) {
+    if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        skolecas_doc::remove_stale_temp_files(folder);
+    }
+}
 
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
@@ -25,6 +35,9 @@ pub struct Host {
     pub(crate) dir: Option<PathBuf>,
     recent: RecentFiles,
     pub(crate) backup: Backup,
+    /// Filen dokumentet ble åpnet fra eller sist lagret til, og avtrykket av innholdet den da fikk.
+    /// Gjelder bare så lenge stien er den samme som dokumentets ([`Host::path`]).
+    disk: Option<(PathBuf, DiskStamp)>,
     pub(crate) app: AppSettings,
     pub(crate) exam: Exam,
     /// Perspektivene som er lagret for alle dokumenter.
@@ -90,6 +103,7 @@ impl Host {
             dir,
             recent,
             backup,
+            disk: None,
             app,
             exam,
             exam_enabled,
@@ -146,12 +160,12 @@ impl Host {
         let Some(dir) = self.dir.clone() else { return Ok(()) };
         let revision = self.document_revision();
         let dirty = self.dirty();
-        if !self.backup.due(&dir, &self.files, dirty, revision, self.suspect)? {
+        if !self.backup.due(dirty, revision, self.suspect)? {
             return Ok(());
         }
         deep::run(self, |host| {
             let document = host.to_document()?;
-            skolecas_doc::write_autosave(&document, &dir).map_err(Reason::reason)
+            host.backup.write(&dir, &document).map_err(Reason::reason)
         })??;
         self.backup.written(revision);
         Ok(())
@@ -189,6 +203,11 @@ impl Host {
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
         self.mark_unsaved();
         self.backup.restored(self.document_revision());
+        // Samme melding som ved åpning: kopien kan ha mistet Python-programmet.
+        let name = Some(document.metadata.title.clone())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| self.untitled());
+        self.files.report_missing_programs(&name, &document);
         self.warn_if_newer();
         Ok(())
     }
@@ -214,7 +233,7 @@ impl Host {
     /// kjøring som brukeren ikke har tatt stilling til, blir liggende; bare [`Host::recover`]
     /// avgjør den.
     pub fn discard_autosave(&mut self) -> Result<(), Message> {
-        self.backup.remove(self.dir.as_deref(), &self.files)
+        self.backup.remove()
     }
 
     /// Brukeren lukker uten å lagre: fjern sikkerhetskopien, og ikke skriv den på nytt for det
@@ -269,11 +288,36 @@ impl Host {
         format!("{name}.{FILE_EXTENSION}")
     }
 
-    /// Lagre til en fil brukeren har valgt.
+    /// Lagre til `path`. Er det filen dokumentet kom fra, og den er endret på disk siden (av en
+    /// annen økt, eller en annen maskin via en synkronisert mappe), skrives ingenting og
+    /// [`CHANGED_ON_DISK`] gis. Skal fila likevel overskrives, bruk [`Host::save_over`].
     pub fn save_to(&mut self, path: PathBuf) -> Result<(), Message> {
+        self.check_unchanged_on_disk(&path)?;
+        self.save_over(path)
+    }
+
+    /// Lagre til en fil brukeren har valgt, uten å se om den er endret på disk: filvelgeren har
+    /// spurt om å erstatte den, eller brukeren har svart at den skal overskrives.
+    pub fn save_over(&mut self, path: PathBuf) -> Result<(), Message> {
         deep::run(self, |host| host.write_to(&path))??;
         self.remember(&path);
         self.discard_autosave()
+    }
+
+    /// Er fila på disk den dokumentet ble åpnet eller sist lagret som? Sammenligner innholdet, ikke
+    /// endringstiden, og bare for fila dokumentet hører til. Mangler fila, går lagringen an (ingenting
+    /// å overskrive). Kan den ikke leses, regnes den som endret: brukeren spørres heller enn at noe
+    /// ukjent skrives over.
+    fn check_unchanged_on_disk(&self, path: &Path) -> Result<(), Message> {
+        let Some((known, stamp)) = &self.disk else { return Ok(()) };
+        if known != path || self.path() != Some(path) {
+            return Ok(());
+        }
+        match skolecas_doc::disk_stamp(path) {
+            Ok(None) => Ok(()),
+            Ok(Some(now)) if now == *stamp => Ok(()),
+            _ => Err(CHANGED_ON_DISK),
+        }
     }
 
     /// Skriv alle oppgavene til `path`. Kan noe ikke åpnes igjen, blir den gamle fila stående.
@@ -288,28 +332,37 @@ impl Host {
         if let Some(stem) = path.file_stem() {
             out.metadata.title = stem.to_string_lossy().into_owned();
         }
-        skolecas_doc::save(&out, path).map_err(Reason::reason)?;
+        let stamp = skolecas_doc::save_stamped(&out, path).map_err(Reason::reason)?;
         self.tasks.metadata = out.metadata;
         self.kept_in(path);
+        self.disk = Some((path.to_owned(), stamp));
+        remove_stale_temp_files_beside(path);
         Ok(())
     }
 
     pub fn open(&mut self, path: PathBuf) -> Result<(), Message> {
         self.require_reading()?;
         let opened = deep::run(self, |host| {
-            let source = skolecas_doc::load(&path).map_err(Reason::reason)?;
+            let (source, stamp) = skolecas_doc::load_stamped(&path).map_err(Reason::reason)?;
             host.load(&source)?;
             host.kept_in(&path);
-            Ok::<_, Message>(())
+            host.disk = Some((path.clone(), stamp));
+            Ok::<_, Message>(source)
         });
-        if let Err(e) = opened.and_then(|r| r) {
-            if !path.exists() {
-                self.recent.remove(&path);
+        let source = match opened.and_then(|r| r) {
+            Ok(source) => source,
+            Err(e) => {
+                if !path.exists() {
+                    self.recent.remove(&path);
+                }
+                return Err(e);
             }
-            return Err(e);
-        }
+        };
         self.document_replaced();
         self.remember(&path);
+        remove_stale_temp_files_beside(&path);
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.files.report_missing_programs(&name, &source);
         self.warn_if_newer();
         self.discard_autosave()
     }
@@ -356,6 +409,7 @@ mod tests {
         let mut first = Host::new(Some(dir.clone()));
         first.session.eval_input("a = 1");
         first.autosave().unwrap();
+        drop(first);
         let host = Mutex::new(Host::new(Some(dir.clone())));
         let result = rpc::guarded(&host, |h| h.restore(|_, _| panic!("testpanikk")));
         assert!(result.unwrap_err().is(ENGINE_PANIC));
@@ -365,6 +419,82 @@ mod tests {
         host.recover(true).unwrap();
         assert_eq!(host.session.objects().len(), 1);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    fn temp_file(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("skolecas-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir.join("Øving æøå.skcas")
+    }
+
+    // L5-G-1: en økt som fortsetter etter at en annen har lagret samme fil (to vinduer, eller en
+    // annen maskin via en synkronisert mappe), skal ikke skrive over uten å spørre.
+    #[test]
+    fn saving_over_a_file_changed_on_disk_asks_first() {
+        let path = temp_file("endret");
+        let mut a = Host::new(None);
+        a.save_to(path.clone()).unwrap();
+        let mut b = Host::new(None);
+        b.open(path.clone()).unwrap();
+        a.session.eval_input("p = 1");
+        a.save_to(path.clone()).unwrap();
+        let from_a = fs::read(&path).unwrap();
+
+        b.session.eval_input("q = 2");
+        assert_eq!(b.save_to(path.clone()).unwrap_err(), CHANGED_ON_DISK);
+        assert_eq!(fs::read(&path).unwrap(), from_a, "fila er urørt");
+        assert!(b.dirty(), "endringene i B er fortsatt ulagret");
+
+        // «Skriv over» går gjennom, og B kan så lagre videre uten nytt spørsmål.
+        b.save_over(path.clone()).unwrap();
+        b.session.eval_input("r = 3");
+        b.save_to(path.clone()).unwrap();
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    // Innholdet avgjør, ikke endringstiden: en synkroniseringsklient som bare rører fila, gir ikke
+    // falsk alarm. En fil som er borte, kan lagres på nytt.
+    #[test]
+    fn touching_or_removing_the_file_does_not_block_saving() {
+        let path = temp_file("rort");
+        let mut host = Host::new(None);
+        host.session.eval_input("a = 1");
+        host.save_to(path.clone()).unwrap();
+        let bytes = fs::read(&path).unwrap();
+        fs::write(&path, &bytes).unwrap();
+        host.session.eval_input("b = 2");
+        host.save_to(path.clone()).unwrap();
+        fs::remove_file(&path).unwrap();
+        host.session.eval_input("c = 3");
+        host.save_to(path.clone()).unwrap();
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    // L5-C-5: en lagring som ble avbrutt, etterlot en `.skcas-…tmp` ved siden av dokumentet.
+    #[test]
+    fn saving_removes_stale_temp_files_beside_the_document() {
+        let path = temp_file("tmp");
+        let stale = path.with_file_name(".skcas-1-1.tmp");
+        let file = fs::File::create(&stale).unwrap();
+        file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
+            .unwrap();
+        let mut host = Host::new(None);
+        host.save_to(path.clone()).unwrap();
+        assert!(!stale.exists() && path.exists());
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    // En fil som ikke kan leses (her: ikke lenger et arkiv av tillatt størrelse), regnes som endret.
+    #[test]
+    fn an_unreadable_file_counts_as_changed() {
+        let path = temp_file("uleselig");
+        let mut host = Host::new(None);
+        host.save_to(path.clone()).unwrap();
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        assert_eq!(host.save_to(path.clone()).unwrap_err(), CHANGED_ON_DISK);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 
     // Webappen bygger motoren opp igjen fra en kopi etter en panic (`skolecas-web`).

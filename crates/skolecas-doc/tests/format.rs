@@ -231,7 +231,9 @@ fn full_task() -> Task {
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
         python: Some(PythonProgram {
-            text: "print('hei æøå')\n".into(), unknown: later("python")
+            text: "print('hei æøå')\n".into(),
+            unknown: later("python"),
+            missing: false,
         }),
         answers: BTreeMap::from([("a".into(), "x = 2 – æøå".into())]),
         figures: BTreeMap::from([(
@@ -578,6 +580,48 @@ fn answers_that_could_not_be_saved_again_are_refused_on_open() {
     assert_eq!(read.tasks[0].figures.keys().collect::<Vec<_>>(), ["", "b"]);
 }
 
+// L5-C-5: en lagring som ble avbrutt, etterlot `.skcas-<pid>-<n>.tmp` i brukerens mappe. Bare
+// gamle, vanlige filer med nøyaktig det navnet fjernes; alt annet står.
+#[test]
+fn stale_temp_files_from_an_interrupted_save_are_removed_and_nothing_else() {
+    let dir = TempDir::new();
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(3 * 3600);
+    let write = |name: &str, old: bool| {
+        let path = dir.0.join(name);
+        let file = fs::File::create(&path).unwrap();
+        if old {
+            file.set_modified(long_ago).unwrap();
+        }
+    };
+    write(".skcas-123-4.tmp", true);
+    write(".skcas-123-5.tmp", false);
+    for other in [
+        ".skcas-notater.tmp",
+        ".skcas-1-2.tmp.bak",
+        ".skcas--.tmp",
+        "skcas-1-2.tmp",
+        "øving.skcas",
+        "rapport.tmp",
+    ] {
+        write(other, true);
+    }
+    fs::create_dir(dir.0.join(".skcas-9-9.tmp")).unwrap();
+    remove_stale_temp_files(&dir.0);
+    assert_eq!(
+        dir.entries(),
+        [
+            ".skcas--.tmp",
+            ".skcas-1-2.tmp.bak",
+            ".skcas-123-5.tmp",
+            ".skcas-9-9.tmp",
+            ".skcas-notater.tmp",
+            "rapport.tmp",
+            "skcas-1-2.tmp",
+            "øving.skcas",
+        ]
+    );
+}
+
 #[test]
 fn saving_replaces_the_file_and_leaves_no_temp_files() {
     let dir = TempDir::new();
@@ -609,17 +653,96 @@ fn saving_replaces_the_file_and_leaves_no_temp_files() {
 fn autosave_can_be_written_recovered_and_discarded() {
     let dir = TempDir::new();
     let app = dir.0.join("data");
-    assert!(autosave_path(&app).starts_with(&app));
-    assert_eq!(recover_autosave(&app).unwrap(), None);
-    discard_autosave(&app).unwrap();
+    assert!(orphans(&app).is_empty());
+    let own = Autosave::create(&app).unwrap();
+    assert!(own.path().starts_with(&app));
+    own.discard().unwrap();
 
-    write_autosave(&full_document(), &app).unwrap();
-    assert_eq!(recover_autosave(&app).unwrap(), Some(full_document()));
-    discard_autosave(&app).unwrap();
-    assert_eq!(recover_autosave(&app).unwrap(), None);
+    own.write(&full_document()).unwrap();
+    // Mens økten lever, er kopien ikke foreldreløs; først etter at den er borte.
+    assert!(orphans(&app).is_empty());
+    drop(own);
+    let found = orphans(&app);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].load().unwrap(), full_document());
+    let name = found[0].name().to_owned();
+    drop(found);
 
-    fs::write(autosave_path(&app), "søppel").unwrap();
-    assert!(recover_autosave(&app).is_err());
+    // En ny økt overtar kopien; den gamle låsfilen er borte.
+    let next = Autosave::create(&app).unwrap();
+    orphans(&app).pop().unwrap().adopt(&next).unwrap();
+    assert!(orphans(&app).is_empty());
+    assert!(!app.join(&name).exists());
+    assert!(next.path().exists());
+    next.discard().unwrap();
+    drop(next);
+    assert_eq!(fs::read_dir(&app).unwrap().count(), 0, "ingen filer etter en avsluttet økt");
+
+    // Skadet kopi: gir en feil ved lesing og kan slippes.
+    let broken = Autosave::create(&app).unwrap();
+    fs::write(broken.path(), "søppel").unwrap();
+    drop(broken);
+    let found = orphans(&app);
+    assert!(found[0].load().is_err());
+}
+
+#[test]
+fn files_with_foreign_names_are_never_touched_by_recovery() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    fs::create_dir_all(&app).unwrap();
+    // Et vanlig dokument og en låsfil som ikke har det genererte navnet.
+    save(&full_document(), app.join("autosave-eksamen.skcas")).unwrap();
+    fs::write(app.join("autosave-eksamen.lock"), "ikke vår").unwrap();
+    // Riktig navn, men mapper er ikke vanlige filer.
+    fs::create_dir(app.join("autosave-000001781000000-1-1.skcas")).unwrap();
+    fs::create_dir(app.join("autosave-000001781000000-1-2.lock")).unwrap();
+    let list = || {
+        let mut names: Vec<_> = fs::read_dir(&app)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let before = list();
+    assert!(orphans(&app).is_empty());
+    assert_eq!(list(), before);
+    assert_eq!(load(app.join("autosave-eksamen.skcas")).unwrap(), full_document());
+    assert_eq!(fs::read(app.join("autosave-eksamen.lock")).unwrap(), "ikke vår".as_bytes());
+}
+
+#[test]
+fn a_fresh_lock_file_is_left_alone_until_it_is_old() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    fs::create_dir_all(&app).unwrap();
+    // En økt som har laget låsfilen, men ikke tatt låsen eller skrevet kopien ennå.
+    let lock = app.join("autosave-000001781000000-1-1.lock");
+    fs::write(&lock, "").unwrap();
+    assert!(orphans(&app).is_empty());
+    assert!(lock.exists(), "en ung låsfil uten kopi slettes ikke av andre");
+
+    // Er den gammel, er økten borte, og den ryddes.
+    let file = fs::OpenOptions::new().write(true).open(&lock).unwrap();
+    file.set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+    drop(file);
+    assert!(orphans(&app).is_empty());
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_live_session_is_never_offered_even_while_another_starts() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    let a = Autosave::create(&app).unwrap();
+    // A er nettopp startet og har ikke skrevet kopien; B leter og rører ikke A sin låsfil.
+    assert!(orphans(&app).is_empty());
+    let b = Autosave::create(&app).unwrap();
+    assert_ne!(a.path(), b.path());
+    a.write(&full_document()).unwrap();
+    assert!(orphans(&app).is_empty());
+    assert!(a.path().exists());
 }
 
 #[test]
@@ -746,11 +869,20 @@ fn documents_without_python_have_no_python_field_or_entries() {
 }
 
 #[test]
-fn a_python_program_missing_from_the_archive_is_empty() {
+fn a_python_program_missing_from_the_archive_is_empty_and_marked_missing() {
     let value = one_task(json!({"python": {}}));
     let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
     let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
     assert_eq!(program.text, "");
+    assert!(program.missing, "en manglende oppføring skal kunne meldes (L5-G-3)");
+    // En oppføring på null byte er et tomt program, ikke en manglende.
+    let bytes =
+        zip_with(&[("document.json", value.to_string().as_bytes()), ("python/1/main.py", b"")]);
+    let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
+    assert!(!program.missing);
+    // Merket lagres ikke: skrives dokumentet på nytt, er det en oppføring og ikke noe å melde.
+    let again = from_bytes(&to_bytes(&from_bytes(&bytes).unwrap()).unwrap()).unwrap();
+    assert!(!first(&again).python.as_ref().unwrap().missing);
 }
 
 #[test]

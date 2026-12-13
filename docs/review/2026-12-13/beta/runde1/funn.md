@@ -32,7 +32,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L3-C-4 | viktig | Punkt på en funksjonsgraf, og tangent til en graf, mangler |
 | L3-G-3, L3-G-5, L3-C-5, L3-C-6, L3-C-7 | mindre | Smal topp, toleranse ved tangering, villedende feilmeldinger, 3D-navn på blandet språk |
 
-## R-CAS: CAS (rettet i grenen `t3/rett-r-cas-beta-runde1`, ikke flettet; rest i gjenstar E25)
+## R-CAS: CAS (rettet i grenen `t3/rett-r-cas-beta-runde1`, ikke flettet; rest i gjenstar E33)
 | ID | Alvor | Funn |
 |---|---|---|
 | L2-G-1 | blokker | `Løs(x/x=1)` og lignende gir hele intervallet, fordi definisjonsmengden blir borte (`candidates.rs:556`) |
@@ -47,9 +47,9 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L2-C-5 | viktig | Polynomdivisjon med parameter gir en feilmelding som ikke stemmer |
 | L2-G-4, L2-C-7–11 | mindre | Gradtegn i lister, `abs` av komplekse tall, `Arg` i grader, grenser bare som ≈, «Hvis»-melding, `x 2^x` |
 
-Status i grenen [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r1.rs` og `crates/skolecas-api/tests/beta_r1_cas.rs`. Av de mindre er L2-G-4 og L2-C-7 rettet. Utelatt: L2-C-8 (`Arg` må inn i gradgrensen i `skolecas-geo/src/angles.rs`), L2-C-9, L2-C-10 og L2-C-11 (andre filer), og `e^(iπ)` fra L2-C-7. Kjente rester etter rettingene står i E25 i `docs/gjenstar.md`.
+Status i grenen [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r1.rs` og `crates/skolecas-api/tests/beta_r1_cas.rs`. Av de mindre er L2-G-4 og L2-C-7 rettet. Utelatt: L2-C-8 (`Arg` må inn i gradgrensen i `skolecas-geo/src/angles.rs`), L2-C-9, L2-C-10 og L2-C-11 (andre filer), og `e^(iπ)` fra L2-C-7. Kjente rester etter rettingene står i E33 i `docs/gjenstar.md`.
 
-## R-FIL: Filer og sikkerhetskopi
+## R-FIL: Filer og sikkerhetskopi (flettet 2026-12-13 etter review og én GPT-kontroll; L5-C-4 i E25, rest i E26)
 | ID | Alvor | Funn |
 |---|---|---|
 | L5-G-1 | blokker | Lagring overskriver en nyere versjon av fila uten varsel (`files.rs:107–122`) |
@@ -72,7 +72,8 @@ Status i grenen [kode]: alle blokkere og viktige funn er rettet, med tester i `c
 | L1-G-3, L1-G-4, L1-C-07–15 | mindre | Ikonknapper, ordbruk, PDF-skrift, tomme tilstander, «rate», meldingen etter eksport, linjebrudd i 3D |
 
 ## Til brukeren (produktvalg)
-- **L1-C-04:** Skal lærere kunne skrive oppgavetekst i dokumentet? I dag går det bare som en rad i anførselstegn, og `a) Løs likningen` gir en villedende feil. Orkestratoren foreslår at feilmeldingen rettes i R-UI, og at selve funksjonen legges fram for brukeren.
+- **L1-C-04:** Skal lærere kunne skrive oppgavetekst i dokumentet? I dag går det bare som en rad i anførselstegn, og `a) Løs likningen` gir en villedende feil. Orkestratoren foreslår at feilmeldingen rettes i R-UI, og at selve funksjonen legges fram for brukeren. **Brukerens valg 2026-12-13: nei, ikke viktig.** Bare feilmeldingen rettes (R-UI).
+- **L3-C-3 / V4:** **Brukerens valg 2026-12-13:** tierpotens skrives som 10^n, med støtte for e-notasjon. Bygges som B18 i `docs/gjenstar.md`.
 
 ## Telling
 12 blokkere (avrundingen telt én gang), omtrent 25 viktige og omtrent 35 mindre funn.

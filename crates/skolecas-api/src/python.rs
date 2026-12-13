@@ -62,8 +62,11 @@ impl Session {
         }
         // Felt fra nyere versjoner står igjen.
         let unknown = self.frame.python.as_ref().map(|p| p.unknown.clone()).unwrap_or_default();
-        let next =
-            (!text.is_empty() || !unknown.is_empty()).then_some(PythonProgram { text, unknown });
+        let next = (!text.is_empty() || !unknown.is_empty()).then_some(PythonProgram {
+            text,
+            unknown,
+            missing: false,
+        });
         if next != self.frame.python {
             self.frame.python = next;
             self.frame_revision += 1;

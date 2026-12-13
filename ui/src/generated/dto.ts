@@ -517,7 +517,7 @@ export interface ConicInfo {
 }
 
 /** Hva som er galt med en fil. */
-export type NoticeKind = "damaged" | "partial" | "locked" | "newerFormat";
+export type NoticeKind = "damaged" | "partial" | "locked" | "newerFormat" | "programMissing";
 
 /** Noe brukeren bør få vite om filene. Grensesnittet setter sammen teksten. */
 export interface AppNotice {
@@ -527,6 +527,8 @@ export interface AppNotice {
   movedTo?: string;
   /** Filformatet til et dokument fra en nyere versjon. */
   version?: string;
+  /** Oppgavenumrene meldingen gjelder («1, 3»). */
+  tasks?: string;
 }
 
 /** Svaret på en filkommando. */
