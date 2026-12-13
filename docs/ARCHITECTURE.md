@@ -235,7 +235,9 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   halvdel. En panic stopper hele WebAssembly-instansen. Siden gir da kallene som var underveis
   `enginePanic` (samme melding som i appen) og starter en ny worker fra siste kopi av dokumentet og
   appvalgene (`snapshot`/`restore`, tatt 300 ms etter hver endring). Angrehistorikken og endringer
-  fra de siste 300 ms er da borte.
+  fra de siste 300 ms er da borte. Den nye motoren har nye oppgave-id-er, så `state.ts` henter
+  oppgavene (`followTasks`) før visningen; stopper motoren uten at noe kall venter, sier
+  `onLost` fra.
 - **Avbryt** (`cancel_calculation` i appen): siden skriver jobbnummeret i en `SharedArrayBuffer`
   (`webCancel`), og motoren leser det med `Atomics.load` gjennom `budget::set_cancel_probe`, når
   tiden kontrolleres (hver 200. arbeidsenhet; på skrivebordet ved hver). Valgt fordi det beholder
