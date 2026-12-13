@@ -32,6 +32,8 @@ pub enum NoticeKind {
     Locked,
     /// Dokumentet kommer fra en nyere versjon.
     NewerFormat,
+    /// Arkivet manglet Python-programmet til noen oppgaver; de åpnes med tomt program.
+    ProgramMissing,
 }
 
 /// Noe brukeren bør få vite om filene. Grensesnittet setter sammen teksten.
@@ -47,6 +49,9 @@ pub struct AppNotice {
     /// Filformatet til et dokument fra en nyere versjon.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Oppgavenumrene meldingen gjelder («1, 3»).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tasks: Option<String>,
 }
 
 /// Det økten vet om datamappen.
@@ -105,7 +110,12 @@ impl AppData {
                 (NoticeKind::Locked, None)
             }
         };
-        self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
+        self.notices.push(AppNotice {
+            kind,
+            file: Some(file.to_owned()),
+            moved_to,
+            ..AppNotice::default()
+        });
     }
 
     /// Noe i fila kunne ikke leses: flytt originalen til side og skriv `kept`, det som kunne
@@ -128,7 +138,12 @@ impl AppData {
                 (NoticeKind::Locked, None)
             }
         };
-        self.notices.push(AppNotice { kind, file: Some(file.to_owned()), moved_to, version: None });
+        self.notices.push(AppNotice {
+            kind,
+            file: Some(file.to_owned()),
+            moved_to,
+            ..AppNotice::default()
+        });
     }
 
     /// Ligger det en uleselig fil der, som ikke skal overskrives? Er den ryddet bort siden, kan
@@ -149,6 +164,17 @@ impl AppData {
             return Err(msg!("file.appDataLocked", file = file));
         }
         store(dir, file, data)
+    }
+
+    /// Arkivet `file` manglet Python-programmet til oppgavene `tasks` (nummer fra 1).
+    pub(crate) fn programs_missing(&mut self, file: String, tasks: &[usize]) {
+        let tasks = tasks.iter().map(usize::to_string).collect::<Vec<_>>().join(", ");
+        self.notices.push(AppNotice {
+            kind: NoticeKind::ProgramMissing,
+            file: Some(file),
+            tasks: Some(tasks),
+            ..AppNotice::default()
+        });
     }
 
     pub(crate) fn newer_format(&mut self, format: FormatVersion) {

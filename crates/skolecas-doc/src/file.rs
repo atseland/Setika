@@ -151,7 +151,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
     Ok(document)
 }
 
-/// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt.
+/// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt og merkes
+/// `missing`, så appen kan si fra; en oppføring på null byte er et tomt program.
 fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
     if document.tasks.iter().all(|task| task.python.is_none()) {
         return Ok(());
@@ -162,7 +163,10 @@ fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
         let name = PythonProgram::entry_name(index);
         let entry = match archive.by_name(&name) {
             Ok(entry) => entry,
-            Err(ZipError::FileNotFound) => continue,
+            Err(ZipError::FileNotFound) => {
+                program.missing = true;
+                continue;
+            }
             Err(error) => return Err(archive_error(error)),
         };
         let mut data = Vec::new();

@@ -408,3 +408,27 @@ fn an_old_interval_command_opens_and_shows_the_error() {
     let a = saved.tasks[0].plane.objects.iter().find(|o| o.name == "A").unwrap();
     assert!(a.definition.contains("Nullpunkt(f, 1, -1, 1)"), "{}", a.definition);
 }
+
+// L5-G-3: et arkiv der Python-programmet har forsvunnet åpnes med tomt program, og eieren får
+// vite hvilken oppgave det gjelder. Ellers ser en delvis skadet fil ut som en frisk en.
+#[test]
+fn a_program_missing_from_the_archive_is_reported() {
+    let dir = TempDir::new();
+    let path = dir.join("python.skcas");
+    let mut host = Host::new(None);
+    call(&mut host, "python_set_code", json!({ "text": "print('hei')\n" })).unwrap();
+    host.save_to(path.clone()).unwrap();
+    // Et friskt arkiv har ingenting å melde.
+    let mut fresh = Host::new(None);
+    fresh.open(path.clone()).unwrap();
+    assert!(fresh.take_notices().iter().all(|n| n.kind != NoticeKind::ProgramMissing));
+    // Samme dokument uten `python/1/main.py`.
+    write(&path, &read(&path));
+    let mut damaged = Host::new(None);
+    damaged.open(path).unwrap();
+    let notices = damaged.take_notices();
+    let notice = notices.iter().find(|n| n.kind == NoticeKind::ProgramMissing).expect("melding");
+    assert_eq!(notice.tasks.as_deref(), Some("1"));
+    assert_eq!(notice.file.as_deref(), Some("python.skcas"));
+    assert_eq!(call(&mut damaged, "python_code", json!({})).unwrap()["text"], json!(""));
+}

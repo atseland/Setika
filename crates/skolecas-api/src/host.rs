@@ -342,17 +342,32 @@ impl Host {
             host.load(&source)?;
             host.kept_in(&path);
             host.disk = Some((path.clone(), stamp));
-            Ok::<_, Message>(())
+            let missing: Vec<usize> = source
+                .tasks
+                .iter()
+                .enumerate()
+                .filter(|(_, task)| task.python.as_ref().is_some_and(|p| p.missing))
+                .map(|(i, _)| i + 1)
+                .collect();
+            Ok::<_, Message>(missing)
         });
-        if let Err(e) = opened.and_then(|r| r) {
-            if !path.exists() {
-                self.recent.remove(&path);
+        let missing = match opened.and_then(|r| r) {
+            Ok(missing) => missing,
+            Err(e) => {
+                if !path.exists() {
+                    self.recent.remove(&path);
+                }
+                return Err(e);
             }
-            return Err(e);
-        }
+        };
         self.document_replaced();
         self.remember(&path);
         remove_stale_temp_files_beside(&path);
+        if !missing.is_empty() {
+            let name =
+                path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            self.files.programs_missing(name, &missing);
+        }
         self.warn_if_newer();
         self.discard_autosave()
     }

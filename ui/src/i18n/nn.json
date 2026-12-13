@@ -927,6 +927,7 @@
   "appdata.partial": "Noko i «{file}» i datamappa til appen kunne ikkje lesast. Heile den gamle fila er teken vare på som «{copy}».",
   "appdata.locked": "Fila «{file}» i datamappa til appen kunne korkje lesast eller flyttast. Ho blir ikkje skriven over, så endringar i henne blir ikkje lagra.",
   "appdata.newerFormat": "Dokumentet er laga med ein nyare versjon av SkoleCAS (filformat {version}). Noko av innhaldet kan gå tapt om du lagrar over fila.",
+  "appdata.programMissing": "Python-programmet i oppgåve {tasks} manglar i «{file}», så det er tomt. Resten av dokumentet er opna. Lagrar du over fila, er programmet borte for godt.",
   "toolguide.picked": "{count} valde",
   "toolguide.selected": "{names} er vald.",
   "toolguide.next.point": "Vel eitt punkt til.",

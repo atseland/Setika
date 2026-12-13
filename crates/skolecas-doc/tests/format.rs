@@ -231,7 +231,9 @@ fn full_task() -> Task {
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
         python: Some(PythonProgram {
-            text: "print('hei æøå')\n".into(), unknown: later("python")
+            text: "print('hei æøå')\n".into(),
+            unknown: later("python"),
+            missing: false,
         }),
         answers: BTreeMap::from([("a".into(), "x = 2 – æøå".into())]),
         figures: BTreeMap::from([(
@@ -808,11 +810,20 @@ fn documents_without_python_have_no_python_field_or_entries() {
 }
 
 #[test]
-fn a_python_program_missing_from_the_archive_is_empty() {
+fn a_python_program_missing_from_the_archive_is_empty_and_marked_missing() {
     let value = one_task(json!({"python": {}}));
     let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
     let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
     assert_eq!(program.text, "");
+    assert!(program.missing, "en manglende oppføring skal kunne meldes (L5-G-3)");
+    // En oppføring på null byte er et tomt program, ikke en manglende.
+    let bytes =
+        zip_with(&[("document.json", value.to_string().as_bytes()), ("python/1/main.py", b"")]);
+    let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
+    assert!(!program.missing);
+    // Merket lagres ikke: skrives dokumentet på nytt, er det en oppføring og ikke noe å melde.
+    let again = from_bytes(&to_bytes(&from_bytes(&bytes).unwrap()).unwrap()).unwrap();
+    assert!(!first(&again).python.as_ref().unwrap().missing);
 }
 
 #[test]

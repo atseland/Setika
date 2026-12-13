@@ -78,27 +78,6 @@ fn read_csv(path: &Path) -> Result<String, Message> {
     Ok(String::from_utf8(bytes).unwrap_or_else(|e| windows_1252(e.into_bytes())))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // L5-C-6: «€», «–» og typografiske anførselstegn fra norsk Excel, og æøå som før.
-    #[test]
-    fn a_csv_that_is_not_utf8_is_read_as_windows_1252() {
-        let path = std::env::temp_dir().join(format!("skolecas-csv-{}.csv", std::process::id()));
-        std::fs::write(&path, b"pris;\x80 5 \x96 \x93x\x94;\xe6\xf8\xe5 \xc6\xd8\xc5\r\n").unwrap();
-        let text = read_csv(&path).unwrap();
-        std::fs::remove_file(path).unwrap();
-        assert_eq!(text, "pris;€ 5 – “x”;æøå ÆØÅ\r\n");
-    }
-
-    #[test]
-    fn the_five_undefined_bytes_stay_control_characters() {
-        let text = windows_1252(vec![0x81, 0x8D, 0x8F, 0x90, 0x9D]);
-        assert_eq!(text, "\u{81}\u{8D}\u{8F}\u{90}\u{9D}");
-    }
-}
-
 pub(crate) fn import_file(
     host: &Mutex<Host>,
     _: &str,
@@ -136,4 +115,25 @@ pub(crate) fn export_file(
     };
     crate::appdata::write(&path, text.as_bytes())?;
     done(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // L5-C-6: «€», «–» og typografiske anførselstegn fra norsk Excel, og æøå som før.
+    #[test]
+    fn a_csv_that_is_not_utf8_is_read_as_windows_1252() {
+        let path = std::env::temp_dir().join(format!("skolecas-csv-{}.csv", std::process::id()));
+        std::fs::write(&path, b"pris;\x80 5 \x96 \x93x\x94;\xe6\xf8\xe5 \xc6\xd8\xc5\r\n").unwrap();
+        let text = read_csv(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(text, "pris;€ 5 – “x”;æøå ÆØÅ\r\n");
+    }
+
+    #[test]
+    fn the_five_undefined_bytes_stay_control_characters() {
+        let text = windows_1252(vec![0x81, 0x8D, 0x8F, 0x90, 0x9D]);
+        assert_eq!(text, "\u{81}\u{8D}\u{8F}\u{90}\u{9D}");
+    }
 }
