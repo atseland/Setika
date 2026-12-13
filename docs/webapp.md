@@ -27,8 +27,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 
 - `pnpm -C ui smoke:web`: de elleve elevflytene i `ui/e2e/smoke.mjs` mot webbygget, bare Chromium.
 - `pnpm -C ui e2e:web e2e/<fil>.test.mjs …`: vanlige e2e-filer i webmodus (`E2E_WEB=1`), gjennom
-  køen som `e2e:files`. `e2e/web.test.mjs` har det bare webappen har (avbryt og ny motor etter stopp) og hoppes over
-  utenfor webmodus.
+  køen som `e2e:files`. `e2e/web.test.mjs` har det bare webappen har (avbryt, ny motor etter stopp,
+  spørsmålet ved lukking og bekreftet nedlasting) og hoppes over utenfor webmodus.
 - I webmodus starter `ui/e2e/harness.mjs` `serve-web.mjs` i stedet for testserveren, kaller motoren
   gjennom `window.__skolecasRpc` i siden, gir filen testen har valgt (`test_set_dialog_path`) til
   filvelgeren og lagrer nedlastingene i arbeidsmappen.
@@ -41,25 +41,35 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
 `e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 22 bestått, 6 hoppet over
-(de fem over og eksamensmodus, som er slått av også i appen), 0 feil.
+(de fem over og eksamensmodus, som er slått av også i appen), 0 feil. Det var før rettingene etter
+reviewen; de fem nye testene i `web.test.mjs` (Avbryt-knappen, oppgaven etter omstart, to stopp på
+rad, spørsmålet ved lukking, bekreftet nedlasting) er ikke kjørt ennå.
 
 ## Virker
 
 - CAS, grafikk, 3D, regneark, sannsynlighet, kalkulator og Python (Pyodide), som i appen.
 - **Avbryt** av en lang CAS-utregning: svaret `cas.cancelled` kom 2–3 ms etter avbruddet (målt
-  med en faktorisering som ellers tok 1,1 s). Krever at siden er cross-origin-isolert.
+  med en faktorisering som ellers tok 1,1 s). Krever at siden er cross-origin-isolert. Jobbnummeret
+  går gjennom en `Int32Array`, så grensesnittet teller jobbene fra 1 i webappen (i appen starter de
+  på klokkeslettet).
 - **Åpne** `.skcas` med nettleserens filvelger (`<input type=file>`), også en fil i et format
   appen avviser (meldingen som i appen). Import av CSV, egne verktøy og Python-filer går samme vei,
   men er ikke prøvd.
 - **Lagre, Lagre som og eksport** (prøvd: `.skcas`, SVG, PNG, grafikk som PDF, Markdown og CSV):
   nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
+  Siden får ikke vite om nedlastingen ble lagret. Velger brukeren Lagre i spørsmålet før Ny eller
+  Åpne, spør siden derfor etterpå «Ble filen lagret?». Nei eller Esc beholder dokumentet, og det
+  regnes som ulagret (spørsmålet kommer igjen ved neste Ny/Åpne og ved lukking) til neste lagring.
 - **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
   skriver ut (`delivery.css`). Siden får ikke vite om brukeren lagret, så den melder ikke
   «eksportert». Prøvd: når utskriften starter, står siden i utskriftsmodus med besvarelsens sider.
   Ikke prøvd: PDF-en dialogen lager.
 - **Dype uttrykk:** motoren har 64 MB stakk (`.cargo/config.toml`). En sum med 559 ledd (dybde nær
   `MAX_DEPTH`) ble regnet ut; parseren avviser over 100 nivåer med parenteser som før.
-- Siden spør før den lukkes med ulagrede endringer.
+- Siden spør før den lukkes (`beforeunload`, `ui/src/files.ts`) når noe kan gå tapt. Det leses med
+  en gang: motoren melder «ulagret» med hvert svar, og kall eller utsatte sendinger underveis,
+  svarutkast og Python-tekst som ikke er sendt, og en nedlasting brukeren ikke har bekreftet, teller
+  også. Et kall som er underveis gir derfor et spørsmål selv om det bare leser.
 
 ## Virker ikke (fase 1)
 
@@ -71,12 +81,20 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   navn og lagring til samme fil; ikke brukt i fase 1, fordi `<input type=file>` og nedlasting
   virker i alle nettlesere og i testene.
 - **Nylige filer** vises ikke.
-- **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring.
-  Angrehistorikken og endringer i de siste 300 ms er borte. Grensesnittet henter da oppgavene på nytt
-  (den nye motoren har nye oppgave-id-er). Et kall som alt sto i kø, kan feile én gang med
-  «Oppgaven ble byttet». `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både
-  uten kall underveis og midt i et kall (to ganger innen to sekunder); en ekte panic er ikke prøvd: release-bygget har ingen kommando som gir panic, og ingen inntasting som ga
-  stack overflow ble funnet.
+- **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring av
+  innholdet, «ulagret», valgt oppgave eller appvalgene. Angrehistorikken og endringer i de siste
+  300 ms er borte. Oppgaven som var valgt, velges igjen. Den nye motoren gir oppgavene id-er videre
+  fra der den forrige slapp (`continue_task_ids`), så ingen gammel id treffer en ny oppgave.
+  Grensesnittet henter oppgavene og innholdet på nytt etter hver ny motor (`followNewEngine` i
+  `state.ts`). Stopper motoren under selve hentingen, prøves det én gang til, og så ikke mer (ellers
+  kunne det gått i ring). Kall med oppgave-id er merket med oppgavelisten grensesnittet hadde da de
+  ble lagt i kø; hører den til en tidligere motor, avvises kallet med «Oppgaven ble byttet».
+  `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både uten kall underveis og
+  midt i et kall (to ganger innen to sekunder); en ekte panic er ikke prøvd: release-bygget har
+  ingen kommando som gir panic, og ingen inntasting som ga stack overflow ble funnet.
+- **Kopien kan mangle:** lar dokumentet seg ikke lagre (f.eks. over filgrensen på 32 MiB), regner
+  motoren videre, og eleven får én melding om at kopien ikke kan tas, med motorens grunn. Den forrige
+  kopien står til en ny lykkes. Ikke prøvd i e2e (krever et dokument over grensen).
 - Eksamensmodus (slått av også i appen) og Python-selvtesten finnes bare i appen.
 - **Bare Chromium er prøvd.** Firefox og Safari er ikke testet.
 
