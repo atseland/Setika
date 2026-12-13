@@ -1,0 +1,60 @@
+# Klar for første offentlige beta (fra 2026-12-13)
+
+Gjennomgang og retting i runder, med Claude og GPT som blir enige. Orkestratoren er hovedøkten (Claude Opus).
+
+## Brukerens valg 2026-12-13
+
+- **Omfang:** kvalitet. Det vil si gjennomgang og retting av UI/UX, matematiske algoritmer, kanttilfeller osv. Signering, oppdatering og kanal for tilbakemeldinger er ikke med.
+- **Brukere:** lærere. Windows først, Mac også. Det skal også komme en webapp for å gjøre testingen enklere. Hvordan den skal bygges, er ikke avgjort (se «Webapp» under).
+- **Modeller:**
+  - GPT-6.3 Astra medium gjør review.
+  - GPT-6.3 Astra low løser opp implementeringer som står fast.
+  - Claude Opus 5.5 medium/high er partner for GPT i review og når noe står fast.
+  - Sonnet medium og Haiku brukes der de gir verdi.
+- **Uenighet:** Blir Claude og GPT ikke enige etter én runde med argumenter, avgjør orkestratoren det som kan rettes senere og skriver begrunnelsen i loggen under. Retning for UX og produkt går til brukeren.
+- **Eksamensmodus:** betaen lover ikke eksamensmodus. Den venter på SEB.
+- **Ferdig når:** en hel runde der begge modellene ikke finner noen blokker i noe område, og full e2e pluss `e2e:app` er grønt på Mac og i Windows-VM-en.
+- **Stopp når:** to runder på rad gir bare mindre funn, eller disken går under 40 GB uten at noe kan ryddes. Funn som krever et produktvalg, samles til brukeren uten at alt stopper.
+
+## Slik går én runde (orkestratorens forslag, godtatt av brukeren 2026-12-13)
+
+1. **Review** (bare lesing): hvert område gjennomgås av GPT-6.3 medium og Opus hver for seg. Rapportene legges i `runde<N>/`.
+2. **Krysskontroll:** hver modell sjekker den andres funn og svarer enig, uenig eller gjenskapt.
+3. **Felles liste** i `runde<N>/funn.md`, sortert etter alvorlighetsgrad.
+4. **Retting** i worktrees (maks 3 samtidig), av GPT-6.3 low eller Sonnet. Opus løser opp der det står fast.
+5. **Diffreview** av den andre modellfamilien.
+6. **Fletting**, de berørte e2e-filene, og push av `main`. Så starter neste runde.
+
+## Alvorlighetsgrad (orkestratorens forslag)
+
+- **Blokker:** et galt matematisk svar som vises som riktig, datatap eller ødelagt fil, krasj eller heng uten mulighet til å avbryte, sikkerhetshull, eller en lærerflyt som ikke lar seg fullføre. Lærerflytene er å lage et dokument med oppgaver, CAS, graf, konstruksjon, regneark, lagre og åpne, og eksportere PDF. Feil som bare finnes på Windows, teller like mye.
+- **Viktig:** noe en lærer treffer i vanlig bruk. Det kan være en feilmelding som villeder, et forvirrende grensesnitt, en tekst som mangler på ett språk, en barriere i tilgjengeligheten i en hovedflyt, eller en tydelig treghet i vanlige dokumenter.
+- **Mindre:** pussearbeid.
+
+Et funn blokkerer bare hvis en lærer kan treffe det i vanlig bruk (CLAUDE.md).
+
+## Områder i runde 1
+
+| Kode | Område |
+|---|---|
+| L1 | UI/UX for lærere i den ekte appen (skjermbilder i `skjermbilder/`), med Windows først |
+| L2 | CAS-matematikk: riktige svar, kanttilfeller, eksakt mot desimal, grader |
+| L3 | Geometri, grafikk og 3D: konstruksjoner, dynamikk, plotting, numerisk robusthet |
+| L4 | Regneark, sannsynlighet og statistikk, kalkulator, Python |
+| L5 | Robusthet og data: filformat, angre, avbryt, panikk, PDF, i18n, tilgjengelighet, Windows-stier, sikkerhet |
+
+## Webapp
+
+Brukeren vil slippe en webapp (2026-12-13). Den finnes ikke i dag [kode]: `crates/skolecas-api/examples/e2e_server.rs` er en testserver som bare lytter på 127.0.0.1. Valget av arkitektur legges fram for brukeren.
+
+Hva som er funnet så langt:
+- **Kompilering** [kjørt] 2026-12-13: `cargo check -p skolecas-api --target wasm32-unknown-unknown` går gjennom uten feil.
+- **Det som må gjøres i nettleseren** [kode], ikke prøvd:
+  - `Instant::now` brukes i blant annet `budget.rs`, `cas_points.rs` og `locus.rs`, og gir panikk i nettleseren.
+  - `budget.rs` starter en tråd.
+  - Filvelger, lagring og PDF går i dag gjennom Tauri.
+  - `ui/src/transport.ts` har allerede en HTTP-vei for testserveren.
+
+## Logg over uenighet og avgjørelser
+
+(tom)
