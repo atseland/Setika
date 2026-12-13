@@ -515,7 +515,7 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
 /// definisjonsmengde (`x` og `x²/x` er det ikke).
 pub fn defined_everywhere(expr: &Expr, var: &str) -> bool {
     let Ok(domain) = domain_of(expr, var) else { return false };
-    let none = condition::Assumptions::default();
+    let none = Assumptions::default();
     domain.iter().all(|c| c.proven(&none))
 }
 
