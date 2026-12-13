@@ -128,14 +128,38 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     expectStops(2);
   });
 
+  // Et svarutkast som ikke var sendt da motoren stoppet, følger oppgaven til den nye motoren.
+  it("sender et svarutkast fra før stoppet til den nye motoren", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    const field = t.page
+      .locator(".answer-panel")
+      .getByRole("textbox", { name: "Svar på a)", exact: true });
+    await field.waitFor();
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    // Stoppet kommer før utkastet sendes (400 ms etter siste tastetrykk).
+    await field.fill("Summen er 5.");
+    await crash();
+    await t.until(
+      async () => (await t.rpc("answer_view")).sections[0]?.answer === "Summen er 5.",
+      "svaret i den nye motoren",
+    );
+    await t.idle();
+    assert.equal(await field.inputValue(), "Summen er 5.");
+    expectStops(1);
+  });
+
+  /** Ville nettleseren spurt før siden lukkes nå? */
+  const asks = () =>
+    t.page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+
   // `beforeunload` ser endringen med en gang, ikke først når kopien er tatt 300 ms senere.
   it("spør før siden lukkes rett etter en endring", async () => {
-    const asks = () =>
-      t.page.evaluate(() => {
-        const event = new Event("beforeunload", { cancelable: true });
-        window.dispatchEvent(event);
-        return event.defaultPrevented;
-      });
     await t.idle();
     assert.equal(await asks(), false, "et tomt dokument");
     await t.rpc("eval_input", { text: "c = 1" });
@@ -143,9 +167,14 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   });
 
   // Nedlastingen kan avbrytes uten at siden får vite det: dokumentet byttes først når brukeren
-  // bekrefter at filen er lagret.
+  // bekrefter at filen er lagret. Til da regnes det som ulagret, også mens spørsmålet står og etter
+  // et oppgavebytte.
   it("spør om filen ble lagret før dokumentet byttes, og beholder det ved nei", async () => {
     await t.type("a = 5");
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await selected("Oppgave 2");
+    await taskTab("Oppgave 1").click();
+    await selected("Oppgave 1");
     const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
     for (const [answer, kept] of [
       ["Nei, behold dokumentet", true],
@@ -156,9 +185,21 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await dialog("Lagre endringene?")
         .getByRole("button", { name: /^Lagre/ })
         .click();
-      await dialog("Ble filen lagret?").getByRole("button", { name: answer, exact: true }).click();
+      const confirm = dialog("Ble filen lagret?");
+      await confirm.waitFor();
+      await t.idle();
+      assert.equal(await asks(), true, `${answer}: mens spørsmålet står`);
+      await confirm.getByRole("button", { name: answer, exact: true }).click();
       await t.idle();
       assert.equal((await t.named("a"))?.text === "a = 5", kept, answer);
+      if (!kept) continue;
+      // Et rent oppgavebytte gjør ikke dokumentet lagret; neste runde spør derfor på nytt.
+      await taskTab("Oppgave 2").click();
+      await selected("Oppgave 2");
+      await taskTab("Oppgave 1").click();
+      await selected("Oppgave 1");
+      await t.idle();
+      assert.equal(await asks(), true, "etter nei og oppgavebytte");
     }
   });
 

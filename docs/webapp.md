@@ -58,8 +58,12 @@ rad, spørsmålet ved lukking, bekreftet nedlasting) er ikke kjørt ennå.
 - **Lagre, Lagre som og eksport** (prøvd: `.skcas`, SVG, PNG, grafikk som PDF, Markdown og CSV):
   nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
   Siden får ikke vite om nedlastingen ble lagret. Velger brukeren Lagre i spørsmålet før Ny eller
-  Åpne, spør siden derfor etterpå «Ble filen lagret?». Nei eller Esc beholder dokumentet, og det
-  regnes som ulagret (spørsmålet kommer igjen ved neste Ny/Åpne og ved lukking) til neste lagring.
+  Åpne, spør siden derfor etterpå «Ble filen lagret?». Fra nedlastingen starter, regnes dokumentet
+  som ulagret: lukkes fanen mens spørsmålet står, spør nettleseren først. Nei eller Esc beholder
+  dokumentet, og det regnes fortsatt som ulagret (spørsmålet kommer igjen ved neste Ny/Åpne og ved
+  lukking). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
+  oppgavebytte, en ny motor eller en vanlig Lagre (Ctrl+S) gjør det ikke, for heller ikke da får
+  siden vite om filen ble lagret.
 - **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
   skriver ut (`delivery.css`). Siden får ikke vite om brukeren lagret, så den melder ikke
   «eksportert». Prøvd: når utskriften starter, står siden i utskriftsmodus med besvarelsens sider.
@@ -84,9 +88,14 @@ rad, spørsmålet ved lukking, bekreftet nedlasting) er ikke kjørt ennå.
 - **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring av
   innholdet, «ulagret», valgt oppgave eller appvalgene. Angrehistorikken og endringer i de siste
   300 ms er borte. Oppgaven som var valgt, velges igjen. Den nye motoren gir oppgavene id-er videre
-  fra der den forrige slapp (`continue_task_ids`), så ingen gammel id treffer en ny oppgave.
-  Grensesnittet henter oppgavene og innholdet på nytt etter hver ny motor (`followNewEngine` i
-  `state.ts`). Stopper motoren under selve hentingen, prøves det én gang til, og så ikke mer (ellers
+  fra der den forrige slapp (`continue_task_ids`, også når det ikke finnes noen kopi), så ingen
+  gammel id treffer en ny oppgave. Grensesnittet henter oppgavene og innholdet på nytt etter hver ny
+  motor (`followNewEngine` i `state.ts`). Svarutkast som ikke var bekreftet, flyttes til de nye
+  id-ene og sendes på nytt (`moveDrafts` i `answers.ts`): har listen samme oppgaver i samme
+  rekkefølge som før, følger hvert utkast oppgaven på samme plass, ellers går det til oppgaven som er
+  valgt (to utkast til samme felt slås da sammen, med linjeskift). Python-kode som var på vei da
+  motoren stoppet, er ikke fulgt opp på samme måte og ikke prøvd: den kan mangle i den nye motoren
+  selv om den står i panelet (P4 i `gjenstar.md`). Stopper motoren under selve hentingen, prøves det én gang til, og så ikke mer (ellers
   kunne det gått i ring). Kall med oppgave-id er merket med oppgavelisten grensesnittet hadde da de
   ble lagt i kø; hører den til en tidligere motor, avvises kallet med «Oppgaven ble byttet».
   `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både uten kall underveis og
