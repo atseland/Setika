@@ -85,7 +85,8 @@ e2e_gate() {
   while IFS= read -r seg; do
     case "$seg" in
     *--check*) ;;
-    *e2e:files*)
+    # e2e:web er e2e:files mot webappen (docs/webapp.md; implementerens forslag 2026-12-13).
+    *e2e:files* | *e2e:web*)
       grep -Eq '\.test\.mjs' <<<"$seg" || full=1
       grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
       ;;

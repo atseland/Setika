@@ -111,6 +111,14 @@ export const BROWSER = process.env.E2E_BROWSER || "chromium";
 export const WEB = process.env.E2E_WEB === "1";
 
 /**
+ * `skip` for en test som prøver noe webappen ikke har (se «Virker ikke» i docs/webapp.md): grunnen
+ * i webmodus, ellers `false`.
+ */
+export const webSkip = (reason) => WEB && `webappen: ${reason} (docs/webapp.md)`;
+/** Webappen har ingen datamappe og husker verken dokumentet eller appens valg etter omlasting. */
+export const NO_RELOAD = webSkip("husker ingenting etter omlasting");
+
+/**
  * Hvor langt et klikk i grafikkfeltet kan havne fra målet, i enheter: WebKit oppgir pekeren i hele
  * piksler, så der er det opptil halvannen piksel.
  */

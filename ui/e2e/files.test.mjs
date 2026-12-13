@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { start, webSkip } from "./harness.mjs";
 
 let t;
 
@@ -18,7 +18,9 @@ describe("Filer og appdata", () => {
 
   const notice = () => t.page.getByRole("alert");
 
-  it("melder fra om et skadet verktøybibliotek og tar vare på fila", async () => {
+  it("melder fra om et skadet verktøybibliotek og tar vare på fila", {
+    skip: webSkip("ingen datamappe og ingen omstart"),
+  }, async () => {
     const data = join(t.work, "data");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "tools.json"), "[{ avkuttet");
