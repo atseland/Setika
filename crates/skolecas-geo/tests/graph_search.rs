@@ -378,6 +378,48 @@ fn nearly_equal_graphs_still_meet_where_they_meet() {
     }
 }
 
+/// `Skjæring(f, g)` med forskriftene `f` og `g`: punktene, eller feilkoden.
+fn intersect(f: &str, g: &str) -> Result<Vec<(f64, f64)>, String> {
+    let mut c = Construction::new();
+    add(&mut c, &format!("f(x) := {f}"));
+    add(&mut c, &format!("g(x) := {g}"));
+    let expr = c.parse("Skjæring(f, g)").unwrap();
+    match c.input(expr) {
+        Ok(made) => Ok(made
+            .iter()
+            .map(|id| {
+                let p = common::point(&c, *id);
+                (p.x, p.y)
+            })
+            .collect()),
+        Err(skolecas_geo::GeoError::InvalidDefinition(m)) => Err(m.code.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// R2-GEO runde 2: grafer meldes som like bare når hele grafen er bevist lik, med samme
+/// definisjonsmengde. En gren som er lik, gjør ikke resten lik (P1), og en definisjonsmengde,
+/// et hull eller en logaritme som bare den ene har, gjør dem ulike (P2).
+#[test]
+fn graphs_are_equal_only_with_the_same_domain() {
+    // P1: like for x < 10, men skjæringen (11, 11) er et vanlig punkt.
+    assert_eq!(intersect("x", "x, x < 10; 2x - 11, x >= 10"), Ok(vec![(11.0, 11.0)]));
+    // P2 og hullene: grafene faller sammen bare der begge er definert.
+    for (f, g) in [
+        ("x", "x, x > 100"),
+        ("x", "x^2/x"),
+        ("sqrt(x)^2", "x"),
+        ("ln(x^2)", "2ln(x)"),
+        ("(x^2 - 1)/(x - 1)", "x + 1"),
+    ] {
+        assert_eq!(intersect(f, g), Err("geo.graphsOverlap".to_owned()), "{f} og {g}");
+    }
+    // Bevist like, med samme definisjonsmengde (hele tallinja).
+    for (f, g) in [("2^x", "e^(x*ln(2))"), ("sqrt(x^2)", "abs(x)"), ("(x + 1)^2", "x^2 + 2x + 1")] {
+        assert_eq!(intersect(f, g), Err("geo.sameGraphs".to_owned()), "{f} og {g}");
+    }
+}
+
 /// R2-GEO runde 1, F2: en radius med navn (et tall eller en avstand) kvadreres like eksakt som
 /// radiusen skrevet rett inn, så berøringspunktene ikke forskyves.
 #[test]

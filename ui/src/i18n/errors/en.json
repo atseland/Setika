@@ -561,6 +561,7 @@
   "error.geo.noRoots": "no zeros found in the visible window (numerical search). Zoom out, or put the domain on the function: f(x) := …, 0 <= x <= 5",
   "error.geo.noExtrema": "no maximum or minimum points found in the visible window (numerical search). Zoom out, or put the domain on the function: f(x) := …, 0 <= x <= 5",
   "error.geo.sameGraphs": "The graphs coincide, so they intersect everywhere.",
+  "error.geo.graphsOverlap": "The graphs coincide on an interval (where both are defined), so the intersection points cannot be listed one by one.",
   "error.geo.noGraphIntersections":"no intersection points found in the visible window (numerical search). Zoom out",
   "error.geo.incompleteSearch": "{result}. The function oscillates faster than the search can see, so some may have been missed",
   "error.geo.severalSolutions": "the command gives {count} solutions; say which one you mean",

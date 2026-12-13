@@ -580,7 +580,8 @@ impl Construction {
         let intent = self.classify(expr)?;
         // Like grafer sies fra om før det søkes: et numerisk søk kan finne «skjæringer» i
         // avrundingsstøyen (L3-C-3). Prøvepunktene alene avgjør ikke (`x` og `x + 10^-15·x` er
-        // like i alle), så motoren må ha vist at differansen er null overalt (runde 1, F1).
+        // like i alle), så hele grafen må være bevist lik, med samme definisjonsmengde
+        // (runde 1 og 2, [`graph::coincide`]).
         if let Intent::Graph(GraphKind::Intersections, ids) = &intent
             && let [a, b] = ids.as_slice()
             && self.same_graph(*a, *b)
@@ -667,11 +668,15 @@ impl Construction {
 
     /// Feilen å melde når grafen bare kunne søkes numerisk; `None` når alle løsninger er prøvd.
     fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
-        // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke.
-        if let (GraphKind::Intersections, [a, b]) = (kind, ids)
-            && (self.same_graph(*a, *b) || graph::coincide(&self.state, *a, *b))
-        {
-            return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+        // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke. Er de bare like
+        // der begge er definert (`x` og `x²/x`, eller `g` med definisjonsmengde), sies det.
+        if let (GraphKind::Intersections, [a, b]) = (kind, ids) {
+            if self.same_graph(*a, *b) && graph::coincide(&self.state, *a, *b) {
+                return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+            }
+            if graph::overlap(&self.state, *a, *b) {
+                return Some(GeoError::InvalidDefinition(msg!("geo.graphsOverlap")));
+            }
         }
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;

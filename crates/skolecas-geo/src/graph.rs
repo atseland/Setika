@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use skolecas_cas::{GraphPoint, GraphPoints, PointKind, Wanted};
 use skolecas_expr::domain::{self, Bounds};
-use skolecas_expr::{BinaryOp, BindVar, Expr, Piece, eval_f64, pieces};
+use skolecas_expr::{BinaryOp, BindVar, Expr, Piece, eval_f64, is_builtin_function, pieces};
 use skolecas_num::{
     Viewport, implicit_curve, roots_in_checked, sample_function, sample_parametric,
 };
@@ -336,11 +336,43 @@ fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) 
     if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
 }
 
-/// Har motoren vist at grafene `a` og `b` faller sammen (differansen er null overalt)?
-pub(crate) fn coincide(state: &State, a: ObjectId, b: ObjectId) -> bool {
+/// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt? Det kan gjelde bare
+/// én gren, eller bare der begge er definert (`x` og `x²/x`); se [`coincide`] for hele grafen.
+pub(crate) fn overlap(state: &State, a: ObjectId, b: ObjectId) -> bool {
     let (a, b) = graph_first(state, a, b);
     let (from, to) = search::WHOLE_LINE;
     intersection_answer(state, a, b, from, to).everywhere
+}
+
+/// Er grafene `a` og `b` bevist like, med samme definisjonsmengde (runde 2)? Begge må være én
+/// forskrift uten vilkår, bevist definert for alle `x`, og motoren må ha vist at differansen er
+/// null overalt. Er noe av dette usikkert, er svaret `false`.
+pub(crate) fn coincide(state: &State, a: ObjectId, b: ObjectId) -> bool {
+    let everywhere =
+        |id| plain_body(state, id).is_some_and(|e| skolecas_cas::defined_everywhere(&e, "x"));
+    everywhere(a) && everywhere(b) && overlap(state, a, b)
+}
+
+/// Forskriften til grafen i `x` med navnene satt inn, når den er én forskrift uten vilkår eller
+/// oppgitt definisjonsmengde og ikke kaller andre egne funksjoner (deres hull ville ikke synes).
+fn plain_body(state: &State, id: ObjectId) -> Option<Expr> {
+    let object = state.objects.get(&id)?;
+    if let Some(Expr::Assign { pieces, .. }) = object.effective_expr()
+        && pieces.iter().any(|p| p.condition.is_some())
+    {
+        return None;
+    }
+    let (body, var) = body(object)?;
+    let lookup = crate::symbolic::StateLookup(state);
+    let expanded = rename(&crate::symbolic::expand(body, &lookup).ok()?, var, "x");
+    let foreign = |e: &Expr| matches!(e, Expr::Call { name, .. } if !is_builtin_function(name));
+    let plain = expanded.free_symbols().iter().all(|s| s == "x") && !contains(&expanded, &foreign);
+    plain.then_some(expanded)
+}
+
+/// Finnes et deluttrykk som oppfyller `test`?
+fn contains(expr: &Expr, test: &dyn Fn(&Expr) -> bool) -> bool {
+    test(expr) || expr.children().into_iter().any(|c| contains(c, test))
 }
 
 /// Definisjonen av løsning nr. `index` av en grafkommando, enten den finnes akkurat nå eller ikke.

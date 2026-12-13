@@ -561,6 +561,7 @@
   "error.geo.noRoots": "fant ingen nullpunkter i det synlige utsnittet (numerisk søk). Zoom ut, eller legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.geo.noExtrema": "fant ingen topp- eller bunnpunkter i det synlige utsnittet (numerisk søk). Zoom ut, eller legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.geo.sameGraphs": "Grafene faller sammen, så de har skjæringspunkter overalt.",
+  "error.geo.graphsOverlap": "Grafene faller sammen i et område (der begge er definert), så skjæringspunktene kan ikke listes opp ett for ett.",
   "error.geo.noGraphIntersections":"fant ingen skjæringspunkter i det synlige utsnittet (numerisk søk). Zoom ut",
   "error.geo.incompleteSearch": "{result}. Funksjonen svinger tettere enn søket kan se, så noen kan være oversett",
   "error.geo.severalSolutions": "kommandoen gir {count} løsninger; oppgi hvilken løsning du mener",
