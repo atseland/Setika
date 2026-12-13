@@ -426,6 +426,7 @@
   "error.geo.equationVariables": "ei likning må innehalde x eller y",
   "error.geo.curveForm": "skriv Kurve(x(t), y(t), t, frå, til)",
   "error.geo.notNumberExpression": "uttrykket gir ikkje eit tal",
+  "error.histogram.forms": "Histogram tek Histogram(liste), Histogram(liste, tal) eller Histogram(klassegrenser, frekvensar), der det er éin frekvens per klasse, altså éi grense meir enn frekvensar.",
   "error.list.needsPoints": "Regresjonen treng ei liste med punkt.",
   "error.locus.needsPoints": "Polylinja treng ei liste med punkt.",
   "error.locus.notGraph": "Kurva er ikkje ein graf: x må veksa (eller minka) heile vegen utan loddrette stykke, og greinene kan ikkje overlappa i x.",

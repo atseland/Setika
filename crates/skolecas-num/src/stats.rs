@@ -227,6 +227,25 @@ pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
     )
 }
 
+/// Søylehøyder for grupperte data: `edges` er klassegrensene (stigende) og `frequencies` har én
+/// frekvens per klasse. Er alle klassene like brede, er høyden frekvensen; ellers er den
+/// frekvenstettheten, frekvens delt på klassebredde, slik at arealet viser frekvensen.
+/// `None` ved feil antall, grenser som ikke stiger, eller en negativ eller udefinert frekvens.
+pub fn grouped_heights(edges: &[f64], frequencies: &[f64]) -> Option<Vec<f64>> {
+    if edges.len() != frequencies.len() + 1
+        || frequencies.is_empty()
+        || !valid(edges)
+        || edges.windows(2).any(|w| w[0] >= w[1])
+        || frequencies.iter().any(|f| !f.is_finite() || *f < 0.0)
+    {
+        return None;
+    }
+    let widths: Vec<f64> = edges.windows(2).map(|w| w[1] - w[0]).collect();
+    let first = widths[0];
+    let equal = widths.iter().all(|w| (w - first).abs() <= 1e-9 * first);
+    Some(frequencies.iter().zip(&widths).map(|(f, w)| if equal { *f } else { f / w }).collect())
+}
+
 /// Histogram med `bins` like brede klasser fra minste til største verdi (høyst 10 000 klasser).
 #[expect(clippy::float_cmp, reason = "alle dataene er det samme tallet")]
 pub fn histogram_equal_width(data: &[f64], bins: usize) -> Option<Vec<Bin>> {
@@ -312,6 +331,19 @@ mod tests {
         assert_eq!(counts(histogram_equal_width(&[0.0, 0.1, 0.2, 0.3, 0.4], 4)), vec![1, 1, 1, 2]);
         // Verdier tydelig på hver side av en grense.
         assert_eq!(counts(histogram(&[0.99, 1.0, 1.01, 2.0], &[0.0, 1.0, 2.0])), vec![1, 3]);
+    }
+
+    /// L4-C-3: ulik klassebredde gir frekvenstetthet; lik bredde gir frekvensen selv.
+    #[test]
+    fn grouped_heights_use_density_for_unequal_widths() {
+        assert_eq!(
+            grouped_heights(&[0.0, 10.0, 20.0, 50.0], &[5.0, 8.0, 3.0]),
+            Some(vec![0.5, 0.8, 0.1])
+        );
+        assert_eq!(grouped_heights(&[0.0, 5.0, 10.0], &[4.0, 6.0]), Some(vec![4.0, 6.0]));
+        assert_eq!(grouped_heights(&[0.0, 10.0, 20.0], &[5.0]), None);
+        assert_eq!(grouped_heights(&[0.0, 10.0, 10.0], &[5.0, 1.0]), None);
+        assert_eq!(grouped_heights(&[0.0, 1.0, 2.0], &[5.0, -1.0]), None);
     }
 
     /// Summen av frekvensene er alltid n, for mange n og klasseantall.

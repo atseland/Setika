@@ -426,6 +426,7 @@
   "error.geo.equationVariables": "an equation must contain x or y",
   "error.geo.curveForm": "write Curve(x(t), y(t), t, from, to)",
   "error.geo.notNumberExpression": "the expression does not give a number",
+  "error.histogram.forms": "Histogram takes Histogram(list), Histogram(list, count) or Histogram(class limits, frequencies), with one frequency per class, so one more limit than frequencies.",
   "error.list.needsPoints": "The regression needs a list of points.",
   "error.locus.needsPoints": "The polyline needs a list of points.",
   "error.locus.notGraph": "The curve is not a graph: x must keep increasing (or decreasing) with no vertical parts, and branches cannot overlap in x.",
