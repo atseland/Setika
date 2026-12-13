@@ -85,9 +85,7 @@ e2e_gate() {
   while IFS= read -r seg; do
     case "$seg" in
     *--check*) ;;
-    # e2e:web er e2e:files mot webappen (docs/webapp.md; implementerens forslag 2026-12-13). Bare
-    # det eksakte navnet: e2e:webkit kjører hele suiten uansett filer.
-    *e2e:files* | *e2e:web | *e2e:web[!a-z]*)
+    *e2e:files*)
       grep -Eq '\.test\.mjs' <<<"$seg" || full=1
       grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
       ;;
