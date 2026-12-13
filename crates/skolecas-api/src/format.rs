@@ -133,6 +133,15 @@ fn decimal_latex(value: f64) -> String {
     number_latex(&decimal_text(value))
 }
 
+/// Koordinatene til et punkt eller en vektor slik de vises: en komponent som er mindre enn
+/// `1e-12` av den største i samme punkt, er flyttallsstøy (`cos 90° = 6.1·10^-17`) og vises som 0.
+/// Bare visningen rettes; verdien i konstruksjonen er den samme. Et tall alene, og komponenter
+/// som er like små som resten av punktet, beholdes: ekte små tall skal ikke skjules.
+pub(crate) fn tidy_coordinates<const N: usize>(parts: [f64; N]) -> [f64; N] {
+    let largest = parts.iter().filter(|v| v.is_finite()).fold(0.0_f64, |m, v| m.max(v.abs()));
+    parts.map(|v| if v.is_finite() && v.abs() <= 1e-12 * largest { 0.0 } else { v })
+}
+
 /// En utregnet verdi: ett tall, et punkt eller en liste.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Value {
@@ -204,6 +213,23 @@ mod tests {
         for (value, expected) in cases {
             assert_eq!(decimal_text(value), expected, "{value}");
         }
+    }
+
+    /// L3-C-2: støy ved siden av en vanlig koordinat vises som 0; ekte små tall beholdes.
+    #[test]
+    fn coordinate_noise_is_hidden_but_small_values_stay() {
+        let text = |p: [f64; 2]| {
+            let [x, y] = tidy_coordinates(p);
+            format!("({}, {})", decimal_text(x), decimal_text(y))
+        };
+        assert_eq!(text([6.123233995736766e-17, 1.0]), "(0, 1)");
+        assert_eq!(text([8.498308346e-16, -2.0]), "(0, -2)");
+        assert_eq!(text([-4.440892098500626e-16, 2.0]), "(0, 2)");
+        assert_eq!(text([2.0, -2.2204460492503131e-16]), "(2, 0)");
+        // Ekte små verdier: begge små, eller bare liten nok til å være et tall noen skrev.
+        assert_eq!(text([1e-9, 3.0]), "(1·10^-9, 3)");
+        assert_eq!(text([3e-14, 4e-14]), "(3·10^-14, 4·10^-14)");
+        assert_eq!(text([0.0, 0.0]), "(0, 0)");
     }
 
     #[test]

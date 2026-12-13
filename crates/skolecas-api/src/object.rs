@@ -6,7 +6,7 @@ use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as 
 
 use crate::cas_engine::SymbolicCas;
 use crate::flow::NoGraph;
-use crate::format::{self, Value, decimal_text, number_expr};
+use crate::format::{self, Value, decimal_text, number_expr, tidy_coordinates};
 use crate::{
     ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto,
     cas_engine, result,
@@ -114,7 +114,8 @@ fn value_of(value: &GeoValue) -> Option<Value> {
 }
 
 fn point(p: Point2) -> Value {
-    Value::Tuple(vec![Value::Number(p.x), Value::Number(p.y)])
+    let [x, y] = tidy_coordinates([p.x, p.y]);
+    Value::Tuple(vec![Value::Number(x), Value::Number(y)])
 }
 
 fn plain(text: String) -> ValueDto {
