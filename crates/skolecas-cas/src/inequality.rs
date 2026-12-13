@@ -186,7 +186,9 @@ fn kinks(f: &Node, var: &str, out: &mut Vec<solve::Root>) -> Result<()> {
 /// Mellom knekkpunktene har hver `|u|` fast fortegn, så der er `f` et uttrykk uten
 /// absoluttverdi, og nullpunktene til det i intervallet er nullpunktene til `f` der. Knekkpunktene
 /// alene er ikke nok: `(x − 100)(|x − 1| + |x + 1| − 2)` skifter fortegn i 100.
-fn piecewise_zeros(f: &Node, var: &str) -> Result<Vec<solve::Root>> {
+///
+/// Intervallene mellom knekkpunkter der `f` er null overalt, legges i `flat`.
+fn piecewise_zeros(f: &Node, var: &str, flat: &mut Vec<(f64, f64)>) -> Result<Vec<solve::Root>> {
     let mut out = Vec::new();
     kinks(f, var, &mut out)?;
     if out.iter().any(|r| r.param.is_some()) {
@@ -211,8 +213,10 @@ fn piecewise_zeros(f: &Node, var: &str) -> Result<Vec<solve::Root>> {
         let (a, b) = (w[0], w[1]);
         let piece = without_abs(f, var, &piece_samples(a, b)?)?;
         let roots = solve::zeros(&solve::prepare(&piece, var), var, Domain::Real, 0)?;
-        // Er `f` null på hele intervallet, avgjør prøvepunktene det.
+        // Er `f` null på hele intervallet, vet vi det eksakt; prøvepunktene ville latt avrundingen
+        // i `|x − 100| + |x − 100.001| − 0.001` avgjøre (runde 2: L2-C-2).
         if roots.all {
+            flat.push((a, b));
             continue;
         }
         for r in roots.list {
@@ -302,6 +306,7 @@ fn collect(
     zero: bool,
     special: &[f64],
     sides: &Sides,
+    flat: &mut Vec<(f64, f64)>,
 ) -> Result<()> {
     // Fra det stykkevise søket avgjøres hvert nullpunkt eksakt.
     let mut piecewise = false;
@@ -333,7 +338,7 @@ fn collect(
         // mellom dem blir delepunkter, og prøvepunktene avgjør hvert intervall (L2-C-13).
         Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManySolutions").code => {
             piecewise = true;
-            piecewise_zeros(f, var)?
+            piecewise_zeros(f, var, flat)?
         }
         Err(e) => return Err(e),
     };
@@ -343,12 +348,16 @@ fn collect(
         }
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
+        // En eksakt kandidat avgjøres eksakt: med toleranse er `(|x − 1| + |x + 1|)/10^6 − 10^-6`
+        // null i ±1/2 (runde 2: L2-G-3).
         let zero = if !zero {
             false
         } else if piecewise {
             exact_zero(f, var, &r)?
+        } else if !r.needs_check() {
+            true
         } else {
-            !r.needs_check() || solve::satisfies(f, var, &r)
+            exact_zero(f, var, &r).unwrap_or_else(|_| solve::satisfies(f, var, &r))
         };
         let mut apart = false;
         let mut found = None;
@@ -507,16 +516,18 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     let right_fun = if identical { Fun::new(&left, var)? } else { Fun::new(&right, var)? };
     let sides = Sides { left: Fun::new(&left, var)?, right: right_fun };
     let mut points = Vec::new();
+    // Intervallene der differansen er null overalt (fra det stykkevise søket).
+    let mut flat = Vec::new();
     if difference.depends_on(var) {
         let special = solve::boundaries(&conditions, var);
-        collect(&mut points, &difference, var, true, &special, &sides)?;
+        collect(&mut points, &difference, var, true, &special, &sides, &mut flat)?;
         let denominator = crate::factor::denominator(&difference)?;
         if denominator.depends_on(var) {
-            collect(&mut points, &denominator, var, false, &[], &sides)?;
+            collect(&mut points, &denominator, var, false, &[], &sides, &mut Vec::new())?;
         }
     }
     for c in &conditions {
-        collect(&mut points, c.argument(), var, false, &[], &sides)?;
+        collect(&mut points, c.argument(), var, false, &[], &sides, &mut Vec::new())?;
     }
     points
         .sort_by(|a, b| solve::compare_values((Some(&a.node), a.value), (Some(&b.node), b.value)));
@@ -538,7 +549,13 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     for i in 0..=points.len() {
         let low = i.checked_sub(1).map(|j| points[j].value);
         let high = points.get(i).map(|p| p.value);
-        truth.push(between(op, (l, r), &exact, &domain, low, high)?);
+        let zero_here = domain.is_empty()
+            && matches!((low, high), (Some(a), Some(b))
+                if flat.iter().any(|(x, y)| *x <= a && b <= *y));
+        truth.push(match zero_here {
+            true => matches!(op, RelOp::Le | RelOp::Ge),
+            false => between(op, (l, r), &exact, &domain, low, high)?,
+        });
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
         let value = if !defined {

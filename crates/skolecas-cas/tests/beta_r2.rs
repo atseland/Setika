@@ -100,6 +100,23 @@ fn numeric_counts_are_checked_exactly() {
     ]);
 }
 
+/// L2-G-3: en eksakt kandidat fra det vanlige nullpunktsøket avgjøres eksakt, ikke med toleranse.
+/// L2-C-2: et smalt intervall der abs-summen er lik høyre side, avgjøres eksakt (SymPy).
+#[test]
+fn abs_inequalities_decide_exactly() {
+    table(&[
+        ("Løs((abs(x-1)+abs(x+1))/1000000<=1/1000000)", "{}"),
+        ("Løs(abs(x-1)+abs(x+1)<=1.999999)", "{}"),
+        ("Løs(abs(x-100)+abs(x-100.001)<=0.001)", "{100 <= x and x <= 100001/1000}"),
+        ("Løs(abs(x-2.5)+abs(x-2.5001)<=0.0001)", "{5/2 <= x and x <= 25001/10000}"),
+        ("Løs(abs(x-1)+abs(x-1-10^-9)<=10^-9)", "{1 <= x and x <= 1000000001/1000000000}"),
+        ("Løs(abs(x-1)+abs(x-1-10^-9)>10^-9)", "{x < 1, x > 1000000001/1000000000}"),
+        ("Løs(abs(x-100)+abs(x-100.001)<0.001)", "{}"),
+        ("Løs((x-200)*(abs(x-100)+abs(x-100.001)-0.001)<=0)", "{x <= 200}"),
+        ("Løs(abs(x-1)+abs(x+1)<=2)", "{-1 <= x and x <= 1}"),
+    ]);
+}
+
 /// L2-C-5 = L2-G-5: nær en pol eller kanten av definisjonsmengden vises bare sifrene som holder
 /// (fasit fra SymPy: 10^10, 147169273.65, 1.41427642·10^-6).
 #[test]
