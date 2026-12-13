@@ -362,20 +362,32 @@ fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     }
 }
 
-/// Fjern midlertidige filer etter skrivinger som ble avbrutt. Bare til appens egen datamappe:
-/// i mapper brukeren har valgt, ryddes det ikke.
+/// Er `name` slik `create_temp` lager dem: `.skcas-<prosess>-<nummer>.tmp`? Strengt, så en fil
+/// brukeren selv har laget, aldri regnes med.
+fn is_temp_name(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    name.strip_prefix(TEMP_PREFIX)
+        .and_then(|rest| rest.strip_suffix(TEMP_SUFFIX))
+        .and_then(|ids| ids.split_once('-'))
+        .is_some_and(|(process, n)| digits(process) && digits(n))
+}
+
+/// Fjern midlertidige filer etter skrivinger som ble avbrutt (krasj eller strømbrudd mellom
+/// opprettelsen og navnebyttet). Kalles for appens datamappe og for mappen et dokument lagres til
+/// eller åpnes fra, så en etterlatt fil ikke blir liggende synlig i OneDrive. Bare vanlige filer
+/// med nøyaktig navnet `create_temp` lager og som er over en time gamle, fjernes: en nyere fil kan
+/// være en skriving som pågår i en annen kjøring.
 pub fn remove_stale_temp_files(folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name();
-        let temp =
-            name.to_str().is_some_and(|n| n.starts_with(TEMP_PREFIX) && n.ends_with(TEMP_SUFFIX));
-        // En ny fil kan være en skriving som pågår i en annen kjøring.
-        let old = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| t.elapsed().is_ok_and(|age| age > STALE_TEMP));
-        if temp && old {
+        if !name.to_str().is_some_and(is_temp_name) {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        // `DirEntry::metadata` følger ikke lenker, så en lenke er ikke en vanlig fil her.
+        let old = meta.modified().is_ok_and(|t| t.elapsed().is_ok_and(|age| age > STALE_TEMP));
+        if meta.is_file() && old {
             let _ = fs::remove_file(entry.path());
         }
     }

@@ -19,6 +19,13 @@ pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 /// koden og spør brukeren (`ui/src/files.ts`).
 pub const CHANGED_ON_DISK: Message = msg!("file.changedOnDisk");
 
+/// Rydd bort etterlatte midlertidige filer fra avbrutte lagringer i mappen `path` ligger i.
+fn remove_stale_temp_files_beside(path: &Path) {
+    if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        skolecas_doc::remove_stale_temp_files(folder);
+    }
+}
+
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
     /// Oppgaven som er valgt. Alle kommandoene virker på den; se [`crate::tasks`].
@@ -324,6 +331,7 @@ impl Host {
         self.tasks.metadata = out.metadata;
         self.kept_in(path);
         self.disk = Some((path.to_owned(), stamp));
+        remove_stale_temp_files_beside(path);
         Ok(())
     }
 
@@ -344,6 +352,7 @@ impl Host {
         }
         self.document_replaced();
         self.remember(&path);
+        remove_stale_temp_files_beside(&path);
         self.warn_if_newer();
         self.discard_autosave()
     }
@@ -449,6 +458,20 @@ mod tests {
         fs::remove_file(&path).unwrap();
         host.session.eval_input("c = 3");
         host.save_to(path.clone()).unwrap();
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    // L5-C-5: en lagring som ble avbrutt, etterlot en `.skcas-…tmp` ved siden av dokumentet.
+    #[test]
+    fn saving_removes_stale_temp_files_beside_the_document() {
+        let path = temp_file("tmp");
+        let stale = path.with_file_name(".skcas-1-1.tmp");
+        let file = fs::File::create(&stale).unwrap();
+        file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
+            .unwrap();
+        let mut host = Host::new(None);
+        host.save_to(path.clone()).unwrap();
+        assert!(!stale.exists() && path.exists());
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
 

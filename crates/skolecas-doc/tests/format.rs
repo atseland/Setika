@@ -578,6 +578,48 @@ fn answers_that_could_not_be_saved_again_are_refused_on_open() {
     assert_eq!(read.tasks[0].figures.keys().collect::<Vec<_>>(), ["", "b"]);
 }
 
+// L5-C-5: en lagring som ble avbrutt, etterlot `.skcas-<pid>-<n>.tmp` i brukerens mappe. Bare
+// gamle, vanlige filer med nøyaktig det navnet fjernes; alt annet står.
+#[test]
+fn stale_temp_files_from_an_interrupted_save_are_removed_and_nothing_else() {
+    let dir = TempDir::new();
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(3 * 3600);
+    let write = |name: &str, old: bool| {
+        let path = dir.0.join(name);
+        let file = fs::File::create(&path).unwrap();
+        if old {
+            file.set_modified(long_ago).unwrap();
+        }
+    };
+    write(".skcas-123-4.tmp", true);
+    write(".skcas-123-5.tmp", false);
+    for other in [
+        ".skcas-notater.tmp",
+        ".skcas-1-2.tmp.bak",
+        ".skcas--.tmp",
+        "skcas-1-2.tmp",
+        "øving.skcas",
+        "rapport.tmp",
+    ] {
+        write(other, true);
+    }
+    fs::create_dir(dir.0.join(".skcas-9-9.tmp")).unwrap();
+    remove_stale_temp_files(&dir.0);
+    assert_eq!(
+        dir.entries(),
+        [
+            ".skcas--.tmp",
+            ".skcas-1-2.tmp.bak",
+            ".skcas-123-5.tmp",
+            ".skcas-9-9.tmp",
+            ".skcas-notater.tmp",
+            "rapport.tmp",
+            "skcas-1-2.tmp",
+            "øving.skcas",
+        ]
+    );
+}
+
 #[test]
 fn saving_replaces_the_file_and_leaves_no_temp_files() {
     let dir = TempDir::new();
