@@ -644,8 +644,9 @@ impl Construction {
             if !fa.is_finite() || !fb.is_finite() {
                 continue;
             }
-            // Nær maskinpresisjon, så `x^2 + 10^10` og `x^2 + 10^10 + 1` ikke regnes som like.
-            if (fa - fb).abs() > 1e-12 * (1.0 + fa.abs().max(fb.abs())) {
+            // Bare avrundingsstøy (noen få ulp), så `x^2 + 10^13` og `x^2 + 10^13 + 1` ikke regnes
+            // som like, mens `(x + 1)^2` og `x^2 + 2x + 1` gjør det.
+            if (fa - fb).abs() > 64.0 * f64::EPSILON * (1.0 + fa.abs().max(fb.abs())) {
                 return false;
             }
             compared += 1;

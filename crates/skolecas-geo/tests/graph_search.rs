@@ -242,14 +242,20 @@ fn equal_graphs_say_so_instead_of_zoom_out() {
     let ask = c.parse("Skjæring(f, g)").unwrap();
     let message = c.input(ask).unwrap_err().to_string();
     assert!(message.contains("faller sammen"), "{message}");
+    // Samme graf skrevet på to måter gir avrundingsstøy, men faller fortsatt sammen.
+    add(&mut c, "s(x) = (x + 1)^2 / 3");
+    add(&mut c, "t(x) = x^2 / 3 + 2x / 3 + 1 / 3");
+    let ask = c.parse("Skjæring(s, t)").unwrap();
+    let message = c.input(ask).unwrap_err().to_string();
+    assert!(message.contains("faller sammen"), "{message}");
     // Ulike grafer uten skjæring får fortsatt meldingen om utsnittet.
     add(&mut c, "h(x) = x^2 + 1");
     let ask = c.parse("Skjæring(f, h)").unwrap();
     let message = c.input(ask).unwrap_err().to_string();
     assert!(!message.contains("faller sammen"), "{message}");
     // Stort konstantledd: differansen 1 er liten mot verdiene, men grafene er ulike.
-    add(&mut c, "p(x) = x^2 + 10000000000");
-    add(&mut c, "q(x) = x^2 + 10000000001");
+    add(&mut c, "p(x) = x^2 + 10000000000000");
+    add(&mut c, "q(x) = x^2 + 10000000000001");
     let ask = c.parse("Skjæring(p, q)").unwrap();
     let message = c.input(ask).unwrap_err().to_string();
     assert!(!message.contains("faller sammen"), "{message}");

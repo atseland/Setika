@@ -142,7 +142,7 @@ pub(crate) fn tidy_coordinates<const N: usize>(parts: [f64; N]) -> [f64; N] {
     let largest = parts.iter().filter(|v| v.is_finite()).fold(0.0_f64, |m, v| m.max(v.abs()));
     parts.map(
         |v| {
-            if v.is_finite() && v.abs() <= 1e-12 * largest && v.abs() < 1e-10 { 0.0 } else { v }
+            if v.is_finite() && v.abs() < 1e-12 * largest && v.abs() < 1e-10 { 0.0 } else { v }
         },
     )
 }
@@ -243,6 +243,8 @@ mod tests {
         assert_eq!(tidy_coordinates([1e6, 1e-7]), [1e6, 1e-7]);
         assert_eq!(tidy_coordinates([1e12, 1.0]), [1e12, 1.0]);
         assert_eq!(tidy_coordinates([1e12, 1e-13]), [1e12, 0.0]);
+        // Akkurat på den relative grensen er tallet ekte.
+        assert_eq!(tidy_coordinates([1.0, 1e-12]), [1.0, 1e-12]);
     }
 
     #[test]
