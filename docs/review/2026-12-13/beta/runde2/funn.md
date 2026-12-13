@@ -65,7 +65,7 @@ Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E3
 
 | ID | Alvor | Funn |
 |---|---|---|
-| L1-C-04 | viktig | Ved Storskjerm, eller 150 % på 1366 × 768, stables CAS og grafikk, og inntastingsfeltet havner under kanten |
+| L1-C-04 | utelatt | Ved Storskjerm, eller 150 % på 1366 × 768, stables CAS og grafikk, og inntastingsfeltet havner under kanten. Brukerens valg 2026-12-13: «nei, ikke viktig» |
 | L5-C-3 | viktig | `.skcas` er ikke knyttet til appen, så lærere kan ikke dobbeltklikke en elevfil |
 | L1-C-05 | mindre | Zoomstripen dekker navnet på x-aksen ved 535 px høyde |
 
