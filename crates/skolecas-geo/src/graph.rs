@@ -166,6 +166,9 @@ pub(crate) struct Answer {
     pub searched: Option<(f64, f64)>,
     /// Motoren viste at differansen er null overalt: grafene faller sammen (L3-C-3).
     pub everywhere: bool,
+    /// Bare det numeriske søket er gjort fordi en bevegelse pågår; det eksakte svaret kommer når
+    /// den slippes (L3-C-4).
+    pub coarse: bool,
 }
 
 impl Answer {
@@ -183,6 +186,7 @@ impl Answer {
             approximate: found.approximate,
             searched: found.searched,
             everywhere: found.everywhere,
+            coarse: false,
         }
     }
 
@@ -203,18 +207,22 @@ pub(crate) struct Flags {
     pub incomplete: bool,
     /// Noe er funnet numerisk.
     pub approximate: bool,
+    /// Det eksakte søket er utsatt til bevegelsen slippes.
+    pub coarse: bool,
 }
 
 thread_local! {
-    /// Antall søk så langt som ikke kunne se alle løsningene, og antall som svarte tilnærmet.
-    static NOTED: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+    /// Antall søk så langt som ikke kunne se alle løsningene, som svarte tilnærmet, og som
+    /// utsatte det eksakte søket.
+    static NOTED: Cell<(u64, u64, u64)> = const { Cell::new((0, 0, 0)) };
 }
 
 fn note(answer: &Answer) {
-    let (incomplete, approximate) = NOTED.get();
+    let (incomplete, approximate, coarse) = NOTED.get();
     NOTED.set((
         incomplete.wrapping_add(u64::from(answer.incomplete)),
         approximate.wrapping_add(u64::from(answer.approximate)),
+        coarse.wrapping_add(u64::from(answer.coarse)),
     ));
 }
 
@@ -223,7 +231,12 @@ pub(crate) fn watching<T>(run: impl FnOnce() -> T) -> (T, Flags) {
     let before = NOTED.get();
     let result = run();
     let after = NOTED.get();
-    (result, Flags { incomplete: after.0 != before.0, approximate: after.1 != before.1 })
+    let flags = Flags {
+        incomplete: after.0 != before.0,
+        approximate: after.1 != before.1,
+        coarse: after.2 != before.2,
+    };
+    (result, flags)
 }
 
 /// Et søk på en graf: slaget, grafene og intervallet.
@@ -556,6 +569,7 @@ impl Answer {
             all.incomplete |= part.incomplete;
             all.approximate |= part.approximate;
             all.everywhere |= part.everywhere;
+            all.coarse |= part.coarse;
             all.searched = match (all.searched, part.searched) {
                 (Some((a, b)), Some((c, d))) => Some((a.min(c), b.max(d))),
                 (one, other) => one.or(other),
@@ -751,6 +765,9 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         return crossings(state, targets, from, to, &f).filtered(|p| p.is_finite() && on_line(p));
     }
     // Sirkler og kjeglesnitt er geometri, og avgrenser søket selv; motoren eier dem ikke.
+    // Under en bevegelse gjøres bare det numeriske søket: det symbolske kan ta hundrevis av
+    // millisekunder per steg (L3-C-4). Punktene merkes ventende og regnes eksakt ved slipp.
+    let coarse = state.deferred.active.is_some();
     let bounded = |lo: f64, hi: f64| {
         let (lo, hi) = (from.max(lo), to.min(hi));
         if lo > hi { None } else { Some((lo, hi)) }
@@ -760,6 +777,9 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
         let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
         let numeric = Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
+        if coarse {
+            return Answer { coarse, ..numeric };
+        }
         let r2 = radius_squared(state, other, r);
         let exact =
             exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r2.clone()?, value));
@@ -774,16 +794,22 @@ fn find_intersections(state: &State, a: ObjectId, b: ObjectId, from: f64, to: f6
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
         let written = written_equation(other);
-        let exact = exact_crossings(state, a, from, to, &f, |value| match &written {
-            Some(e) => Some(replace_y(e, &value)),
-            None => conic_equation(&c.q, value),
-        });
-        let Some((lo, hi)) = area else { return numeric_beside_exact(exact, Answer::of_none()) };
+        let exact = (!coarse)
+            .then(|| {
+                exact_crossings(state, a, from, to, &f, |value| match &written {
+                    Some(e) => Some(replace_y(e, &value)),
+                    None => conic_equation(&c.q, value),
+                })
+            })
+            .flatten();
+        let Some((lo, hi)) = area else {
+            return Answer { coarse, ..numeric_beside_exact(exact, Answer::of_none()) };
+        };
         let (xs, incomplete) = numeric_zeros(&at, lo, hi);
         let searched = search::is_whole(from, to).then_some((lo, hi));
         let numeric =
             Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
-        return numeric_beside_exact(exact, numeric);
+        return Answer { coarse, ..numeric_beside_exact(exact, numeric) };
     }
     let (first, second) = (branches(state, a), branches(state, b));
     if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
@@ -950,6 +976,7 @@ fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
         approximate: exact.approximate || extra,
         searched: exact.searched.or(numeric.searched),
         everywhere: false,
+        coarse: false,
     }
 }
 

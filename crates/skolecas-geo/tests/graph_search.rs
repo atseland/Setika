@@ -267,6 +267,40 @@ fn a_decimal_radius_keeps_the_touch_point() {
     assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
 }
 
+/// L3-C-4: under draing gjøres bare det numeriske skjæringssøket mot sirkelen; punktene står
+/// ventende og regnes eksakt når bevegelsen slippes, så berøringspunktet er tilbake.
+#[test]
+fn crossings_with_a_circle_are_exact_again_after_a_drag() {
+    let mut c = Construction::new();
+    let a = add(&mut c, "a = 0")[0];
+    add(&mut c, "k = Sirkel((0, 0), 1.1)");
+    add(&mut c, "f(x) = 1.1 - x^2 + a");
+    let made = add(&mut c, "Skjæring(f, k)");
+    let points = |c: &Construction| {
+        made.iter()
+            .map(|id| c.value(*id).cloned().map(|v| format!("{v:?}")).unwrap_or_default())
+            .collect::<Vec<_>>()
+    };
+    let before = points(&c);
+    c.begin_gesture(Some(skolecas_geo::DeferPolicy::default()));
+    c.set_number(a, 0.3).expect("glider");
+    assert!(made.iter().any(|id| c.is_pending(*id)), "skjæringen venter ikke under draingen");
+    c.set_number(a, 0.0).expect("glider");
+    c.end_group();
+    assert!(made.iter().all(|id| !c.is_pending(*id)));
+    assert_eq!(points(&c), before);
+    let side = 1.2_f64.sqrt();
+    let mut found: Vec<(f64, f64)> = made
+        .iter()
+        .map(|id| {
+            let p = common::point(&c, *id);
+            (p.x, p.y)
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
+}
+
 #[test]
 fn equal_graphs_say_so_instead_of_zoom_out() {
     let mut c = Construction::new();
