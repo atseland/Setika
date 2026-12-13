@@ -695,7 +695,10 @@ så lagring, angring og navnebytte følger med.
   `Session::load_task_from` får filens format. Før 3.4 var `2e-3` lik `2·e − 3`; i slike filer
   setter `legacy_exponents` (`skolecas-api/src/legacy_exponents.rs`, regelen i
   `skolecas_expr::legacy_exponents`) et mellomrom foran `e` (`2 e-3`), så svarene ikke endres.
-  Det gjelder også feltene i sannsynlighetspanelet som går til parseren; rene tall står urørt.
+  Det gjelder også feltene i sannsynlighetspanelet som går til parseren; rene tall står urørt, og
+  et ledd i en liste, der mellomrom skiller leddene, får tallet i parentes (`(2)e-3`). Hver
+  omskriving kontrolleres mot den gamle lesingen (`skolecas_expr::parse_legacy_with`, som
+  regnearkets formler alltid bruker); passer ingen form, åpnes ikke filen (`file.legacyExponent`).
   Appen lagrer deretter som 3.4 med den omskrevne teksten. `skolecas_doc::to_bytes` alene
   skriver ikke om, så et dokument fra en eldre underversjon beholder merket sitt.
 

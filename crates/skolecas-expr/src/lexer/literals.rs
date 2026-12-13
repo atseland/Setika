@@ -46,8 +46,8 @@ impl Lexer<'_> {
         let (mantissa, end) = self.plain_number(start)?;
         let scientific = exponent(self.src, end);
         if let (Some(marks), Some(_)) = (&mut self.marks, scientific) {
-            // Merking av eldre tekst (`legacy`): tallet leses som før, og stedet huskes.
-            marks.push(end);
+            // Lesing som før B18: tallet slutter foran `e`, og tallet huskes.
+            marks.push((start, end));
         }
         match scientific {
             Some((negative, digits, exp_end)) if self.marks.is_none() => {

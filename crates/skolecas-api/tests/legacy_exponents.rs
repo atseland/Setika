@@ -197,9 +197,45 @@ fn a_file_saved_before_b18_gives_the_answers_it_gave_then() {
     let state = &saved["tasks"][0]["probability"];
     assert_eq!(state["params"]["normal"], json!({ "mu": "2 e-3*2", "sigma": "5e-1" }));
     assert_eq!(state["b"], "2e-3");
-    assert_eq!(state["test"]["fields"], json!({ "data": "2*e-3*2 1 2 2e-3", "mu0": "2e-3" }));
+    assert_eq!(state["test"]["fields"], json!({ "data": "(2)e-3*2 1 2 2e-3", "mu0": "2e-3" }));
     assert_eq!(state["test"]["alpha"], "5e-2");
     assert_eq!(main_answers(&opened(&again)), then);
+}
+
+/// Fiksturen fra main med dataene i hypotesetesten byttet ut.
+fn with_data(dir: &TempDir, data: &str) -> PathBuf {
+    let path = dir.join(&format!("data-{}.skcas", data.len()));
+    fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/b18_main_3_3.skcas"), &path)
+        .unwrap();
+    let mut document = read(&path);
+    document["tasks"][0]["probability"]["test"]["fields"]["data"] = json!(data);
+    write(&path, &document);
+    path
+}
+
+/// Et ledd i en liste kan ikke få mellomrom, og en `*` ville endret `sin√2e+3` fra
+/// `sin(√2·e) + 3` til `sin(√2)·e + 3` (GPT-review av B18, runde 2). Tallet settes i parentes.
+#[test]
+fn a_list_item_keeps_its_grouping() {
+    let dir = TempDir::new();
+    let mut host = opened(&with_data(&dir, "sin√2e+3 2e-3*2"));
+    let e = std::f64::consts::E;
+    let mean = ((2f64.sqrt() * e).sin() + 3.0 + 2.0 * e - 6.0) / 2.0;
+    let found = main_answers(&host)["test"]["result"]["sample"][0]["text"].clone();
+    assert_eq!(found, json!(format!("{mean:.6}")), "{mean}");
+    let again = dir.join("igjen.skcas");
+    host.save_to(again.clone()).unwrap();
+    let fields = &read(&again)["tasks"][0]["probability"]["test"]["fields"];
+    assert_eq!(fields["data"], "sin√(2)e+3 (2)e-3*2");
+}
+
+/// Tekst som ikke kan skrives om med samme betydning, åpnes ikke, i stedet for å gi et annet svar.
+#[test]
+fn text_that_cannot_keep_its_meaning_is_refused() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    let error = host.open(with_data(&dir, "1 sin.5e1")).unwrap_err();
+    assert_eq!(error.code, "file.legacyExponent", "{error:?}");
 }
 
 /// Regnearket er det samme i gamle og nye filer: formelen med e-notasjon var og er en feil som ber

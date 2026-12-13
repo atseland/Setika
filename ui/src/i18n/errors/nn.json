@@ -602,6 +602,7 @@
   "error.file.missingDocument": "Fila manglar document.json og kan ikkje opnast som eit SkoleCAS-dokument",
   "error.file.json": "Innhaldet i dokumentet er ugyldig: {reason}",
   "error.file.invalid": "Ugyldig dokument: {reason}",
+  "error.file.legacyExponent": "Fila er laga av ein eldre versjon av SkoleCAS, der «{text}» tydde noko anna enn no, og teksten kunne ikkje skrivast om så han tyder det same. Meld frå om feilen.",
   "error.file.tooLarge": "Dokumentet er for stort: {reason}",
   "error.file.newer": "Fila er laga med ein nyare versjon av SkoleCAS (filformat {found}). Denne versjonen støttar filformat {major}.x. Oppdater SkoleCAS for å opne fila.",
   "error.file.listTooLong": "Dokumentet er for stort: ei liste har over {max} ledd",

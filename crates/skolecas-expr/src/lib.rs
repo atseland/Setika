@@ -83,7 +83,9 @@ pub use latex_input::{editable_latex, input_latex, latex_to_input, to_input_late
 pub use lexer::{ParseContext, legacy_exponents};
 pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};
 pub use number::Number;
-pub use parser::{TopEquality, as_check, parse, parse_stored, parse_with, top_level_equality};
+pub use parser::{
+    TopEquality, as_check, parse, parse_legacy_with, parse_stored, parse_with, top_level_equality,
+};
 pub use text::to_text;
 
 #[cfg(test)]
