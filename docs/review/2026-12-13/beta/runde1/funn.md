@@ -57,7 +57,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L5-C-4 | mindre | Lange avhengighetskjeder gjør åpning kvadratisk treg (henger sammen med E10) |
 | L5-G-3 | mindre | Et delvis skadet arkiv åpnes med tomt Python-program |
 
-## R-UI: UI, Windows og PDF
+## R-UI: UI, Windows og PDF (flettet 2026-12-13 etter review og én GPT-kontroll; L1-C-07/09 er produktvalg, L1-C-08 delvis, L1-C-10–15 ikke rettet)
 | ID | Alvor | Funn |
 |---|---|---|
 | L1-C-01 | viktig | Startvinduet (1200 × 780) er høyere enn skjermen på vanlige lærer-PC-er |
