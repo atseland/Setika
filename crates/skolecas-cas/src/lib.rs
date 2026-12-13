@@ -504,8 +504,14 @@ pub fn solve_ode(args: &[Expr]) -> Result<Expr> {
 /// Desimaltilnærming med `digits` gjeldende siffer (1–15).
 pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     budget::run(&[expr], || {
-        let exact = simplify(expr)?;
-        numeric::approximate(&exact, digits.clamp(1, 15))
+        let digits = digits.clamp(1, 15);
+        // `Numerisk(Numerisk(2^40))`: et avrundet tall på standardform forenkles ikke til et
+        // heltall med oppdiktede nuller (runde 2: L2-C-3).
+        let exact = match numeric::large_standard_form(expr, digits) {
+            true => expr.clone(),
+            false => simplify(expr)?,
+        };
+        numeric::approximate(&exact, digits)
     })
 }
 

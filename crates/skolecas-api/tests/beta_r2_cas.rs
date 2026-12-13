@@ -63,6 +63,34 @@ fn rounded_answers_stay_approximate() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-3: et stort heltall som er avrundet, skrives på standardform, ikke med nuller i stedet
+/// for sifrene som er borte (`2^35 ≈ 34359738370`).
+#[test]
+fn rounded_whole_numbers_use_standard_form() {
+    let n = CasMode::Numeric;
+    let e = CasMode::Exact;
+    let failures: Vec<String> = [
+        (&[("2^35", n)][..], "approx 3.435973837*10^10"),
+        (&[("12345678901", n)][..], "approx 1.23456789*10^10"),
+        (&[("-2^40", n)][..], "approx -1.099511628*10^12"),
+        (&[("Numerisk(Numerisk(2^40))", e)][..], "approx 1.099511628*10^12"),
+        (&[("N := 8*10^9*1.01^100", e), ("N", e)][..], "approx 2.163851064*10^10"),
+        // Uendret: eksakte heltall og tall med plass til alle sifrene (numerisk modus viser
+        // alltid `≈`, `result::row`).
+        (&[("Numerisk(10^12)", e)][..], "equals 1000000000000"),
+        (&[("10^12", n)][..], "approx 1000000000000"),
+        (&[("37!/30!", n)][..], "approx 51889178880"),
+        (&[("1.5*12345678901234", e)][..], "equals 18518518351851"),
+    ]
+    .iter()
+    .filter_map(|(rows, want)| {
+        let got = lines(rows).remove(0);
+        (got != *want).then(|| format!("{rows:?}\n    ventet: {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-C-4: også når radene spilles av etter en endring i en annen rad, beholdes `≈`.
 #[test]
 fn rounded_answers_stay_approximate_after_an_edit() {
