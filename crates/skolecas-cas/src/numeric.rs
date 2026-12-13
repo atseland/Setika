@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use skolecas_expr::msg;
-use skolecas_expr::{EmptyEnv, Env, Expr, Number, eval_f64};
+use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, Number, eval_f64};
 
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
@@ -386,8 +386,11 @@ pub(crate) fn round_significant(v: f64, digits: u8) -> f64 {
     skolecas_expr::format::round_significant(v, digits.clamp(1, 17))
 }
 
-/// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler.
+/// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler. Tall der avrundingen har
+/// gjort om sifre foran desimalpunktet, og tall fra 10^15, skrives på standardform
+/// (`1.152921505*10^18`), så nullene ikke ser ut som eksakte sifre (L2-C-2).
 pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
+    let unrounded = v;
     let v = round_significant(v, digits) + 0.0;
     if v.is_nan() {
         return Err(CasError::Undefined);
@@ -397,12 +400,35 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
         return Ok(if v > 0.0 { inf } else { Expr::negate(inf) });
     }
     let magnitude = v.abs();
-    let number = if v.fract() == 0.0 && magnitude < 1e15 {
+    let rounded_away = v != unrounded && magnitude >= 10f64.powi(i32::from(digits));
+    if magnitude >= 1e15 || rounded_away {
+        return standard_form(magnitude, v < 0.0, digits);
+    }
+    let number = if v.fract() == 0.0 {
         Expr::int(magnitude as i64)
     } else {
         Expr::Number(Number::decimal(magnitude).ok_or(CasError::Undefined)?)
     };
     Ok(if v < 0.0 { Expr::negate(number) } else { number })
+}
+
+/// `±mantisse * 10^eksponent` med `digits` gjeldende siffer; `magnitude` er positiv.
+fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
+    let mut exponent = magnitude.log10().floor() as i32;
+    let mut mantissa = round_significant(magnitude / 10f64.powi(exponent), digits);
+    if mantissa >= 10.0 {
+        (mantissa, exponent) = (round_significant(mantissa / 10.0, digits), exponent + 1);
+    } else if mantissa < 1.0 {
+        (mantissa, exponent) = (round_significant(mantissa * 10.0, digits), exponent - 1);
+    }
+    let mantissa = if mantissa.fract() == 0.0 {
+        Expr::int(mantissa as i64)
+    } else {
+        Expr::Number(Number::decimal(mantissa).ok_or(CasError::Undefined)?)
+    };
+    let mantissa = if negative { Expr::negate(mantissa) } else { mantissa };
+    let power = Expr::binary(BinaryOp::Pow, Expr::int(10), Expr::int(i64::from(exponent)));
+    Ok(Expr::binary(BinaryOp::Mul, mantissa, power))
 }
 
 /// Avrundingen i én flyttallsoperasjon.
@@ -561,7 +587,7 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
     let go = |e: &Expr| approximate(e, digits);
     Ok(match expr {
         // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
-        Expr::Binary { op: op @ skolecas_expr::BinaryOp::Pow, lhs, rhs }
+        Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs }
             if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
         {
             Expr::binary(*op, go(lhs)?, (**rhs).clone())
@@ -591,7 +617,6 @@ pub fn decimalize(expr: &Expr, digits: u8) -> Result<Expr> {
 /// `alone`: uttrykket er hele svaret eller en hel verdi i en liste, et punkt eller en likning.
 /// Da regnes også `π` og `e` ut; inni et uttrykk med ukjente (`e^(-0.4t)`) står de som de er.
 fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
-    use skolecas_expr::BinaryOp;
     let go = |e: &Expr| decimalized(e, digits, false);
     let each = |e: &Expr| decimalized(e, digits, alone);
     let constant = expr.free_symbols().is_empty();
@@ -622,7 +647,6 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
 
 /// Tallfaktorene i et produkt slås sammen til ett desimaltall: `-2*t*0.2` blir `-0.4*t`.
 fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
-    use skolecas_expr::BinaryOp;
     fn factors(e: &Expr, out: &mut Vec<Expr>) {
         match e {
             Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
@@ -659,7 +683,6 @@ fn is_literal_number(expr: &Expr) -> bool {
 /// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall. Andre brøker er
 /// eksponenter som `-2t/5` i `e^(-2t/5)`, og blir desimaltall.
 fn keeps_exponent(rhs: &Expr) -> bool {
-    use skolecas_expr::BinaryOp;
     match rhs {
         Expr::Number(Number::Integer(_)) => true,
         Expr::Unary { expr, .. } => keeps_exponent(expr),

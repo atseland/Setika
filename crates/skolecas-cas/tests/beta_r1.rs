@@ -151,6 +151,22 @@ fn abs_sums_equal_on_an_interval() {
     ]);
 }
 
+/// L2-C-2: store tall får ikke oppdiktede sifre som ser eksakte ut.
+#[test]
+fn large_decimals_use_standard_form() {
+    exact(&[
+        ("Numerisk(123456789012345678)", "1.23456789*10^17"),
+        ("Numerisk(2^60)", "1.152921505*10^18"),
+        ("Numerisk(-2^60)", "-1.152921505*10^18"),
+        ("Numerisk(10^17 + 1)", "1*10^17"),
+        ("Numerisk(2^40)", "1.099511628*10^12"),
+        // Uendret: tall der alle sifrene er med.
+        ("Numerisk(10^12)", "1000000000000"),
+        ("Numerisk(1234567890)", "1234567890"),
+        ("Numerisk(1/7)", "0.1428571429"),
+    ]);
+}
+
 /// L2-C-12: en logaritme med grunntall som ikke er positivt, eller er 1, finnes ikke.
 #[test]
 fn logarithm_needs_a_proper_base() {
