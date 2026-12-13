@@ -692,7 +692,7 @@ dialog.dialog.lag-verktoy {
   max-height: 200px;
 }
 
-.dialog .actions button.tekstknapp {
+.dialog .actions button.tekstknapp:not(.primar) {
   min-height: 44px;
   padding: 0 12px;
   border-color: transparent;

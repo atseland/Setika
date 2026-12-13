@@ -1,3 +1,6 @@
+import { chooseRow } from "./CasTools";
+import { tool } from "../layout";
+import { pickFromRow, graphTarget, setGraphTarget } from "../workTools";
 // Én lagret rad i CAS-loggen: radnummer, øye, inntasting, svar med merker («Definisjon»/«Likning»,
 // «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
 // fra bølge 1R festes i CasRowExtras (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
@@ -44,6 +47,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   };
   // Raden er et mattefelt mens den er valgt, endret eller har en feil; ellers vises inndataen som
   // matte (brukerens valg g), og fokus på den gjør den til et felt.
+  const chosen = () =>
+    graphTarget() !== undefined ? graphTarget() === slot().object : current() === row;
   const editing = () => current() === row || changed(row) || failure() !== undefined;
   const latex = () => slot().inputDisplay ?? (slot().inputViewLatex || undefined);
   const isMarked = () => {
@@ -64,6 +69,26 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // Ctrl/Cmd-trykket gir ikke fokus: en vist rad blir ellers et mattefelt før klikket kommer, og
   // klikket går tapt. Av samme grunn tømmes merkingen ved trykket, ikke ved klikket.
   function markPress(event: MouseEvent) {
+    if (
+      !event.ctrlKey &&
+      !event.metaKey &&
+      event.button === 0 &&
+      !(event.target as Element).closest("button, .nestesteg, .cas-side")
+    ) {
+      const id = slot().object;
+      if (id !== undefined && tool() !== "move" && (event.target as Element).closest(".svar")) {
+        event.preventDefault();
+        event.stopPropagation();
+        pickFromRow(id);
+        return;
+      }
+      if (chooseRow(row)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if ((event.target as Element).closest(".svar")) setActive(row);
+    }
     if (event.ctrlKey || event.metaKey) {
       if (object()) event.preventDefault();
     } else if (!(event.target as Element).closest(".cas-side, .nestesteg")) clearMarks();
@@ -77,8 +102,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       class={[
         "cas-row casrad",
         {
-          selected: current() === row,
-          "er-aktiv": current() === row,
+          selected: chosen(),
+          "er-aktiv": chosen(),
           marked: isMarked(),
           "cas-merke": !!subtask(),
         },
@@ -156,7 +181,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 data-text={slot().input}
                 aria-label={t("cas.input", { row })}
                 aria-description={subtaskLabel()}
-                onFocus={() => setActive(row)}
+                onFocus={() => {
+                  setGraphTarget(undefined);
+                  setActive(row);
+                }}
               >
                 <Show when={!linearCas() && !subtask() && latex()} fallback={slot().input}>
                   {(shown) => <Formula latex={shown()} text={slot().input} wrap />}
@@ -175,7 +203,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               known={{ text: slot().input, latex: slot().inputLatex || null }}
               onInput={(value) => setDraft(row, value)}
               onUnreadable={(error) => setUnreadable(row, error)}
-              onFocus={() => setActive(row)}
+              onFocus={() => {
+                setGraphTarget(undefined);
+                setActive(row);
+              }}
               onKeyDown={(event) => keys(event, row)}
               autofocus={current() === row}
             />
@@ -414,7 +445,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
-          <Show when={current() === row && slot().status === "ok"}>
+          <Show when={chosen() && slot().status === "ok"}>
             <NextSteps ctx={ctx} row={row} saved figure={slot().figure} object={slot().object} />
           </Show>
         </Show>

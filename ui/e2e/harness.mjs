@@ -401,6 +401,7 @@ export async function start({ args = [], editorClock = false } = {}) {
    * uten å åpne meny), ellers fra «Alle verktøy».
    */
   const tool = async (name) => {
+    if (name === "Sirkel") name = "Sirkel med sentrum og punkt";
     await idle();
     const direct = page.locator(".verktoyhode").getByRole("button", { name, exact: true });
     if (await direct.count()) {
@@ -456,7 +457,7 @@ export async function start({ args = [], editorClock = false } = {}) {
           "funksjonen",
         );
       }
-      await press(header.getByRole("button", { name, exact: true }));
+      await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
       return header.locator("h2", { hasText: /^Verditabell$/ }).waitFor();
     }
     throw new Error(`show(«${name}») finnes ikke`);
@@ -757,7 +758,7 @@ export async function start({ args = [], editorClock = false } = {}) {
       await casOpen();
       const header = page.locator("#panel-cas .panelhode");
       if (await header.locator("h2", { hasText: /^Steg for steg$/ }).count()) return;
-      await press(header.getByRole("button", { name, exact: true }));
+      await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
       return header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
     }
     if (name === "Verditabell") {

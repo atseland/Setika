@@ -424,9 +424,7 @@ describe("To flater: 2D og 3D", () => {
 
   it("Verditabell finnes bare i 2D", async () => {
     const table = () =>
-      t.page
-        .locator("#panel-cas .panelhode")
-        .getByRole("button", { name: "Verditabell", exact: true });
+      t.page.locator(".verktoyhode").getByRole("button", { name: "Verditabell", exact: true });
     assert.equal(await table().count(), 1, "2D");
     await go("3D");
     assert.equal(await table().count(), 0, "3D");

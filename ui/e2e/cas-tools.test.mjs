@@ -20,7 +20,7 @@ describe("verktøyene i CAS-flaten", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const bar = () => t.page.getByRole("toolbar", { name: "Konstruksjonsverktøy" });
+  const bar = () => t.page.getByRole("toolbar", { name: "Matematikk og konstruksjon" });
   const button = (name) => bar().getByRole("button", { name, exact: true });
   const allTools = () => t.page.getByRole("dialog", { name: "Alle verktøy", exact: true });
   /** Gruppeknappen `name` er valgt i verktøyhodet. */
@@ -45,6 +45,8 @@ describe("verktøyene i CAS-flaten", () => {
     const search = dialog.getByRole("searchbox");
     await search.fill("vinkelrett");
     await dialog.getByRole("button", { name: "Normal", exact: true }).waitFor();
+    await search.fill("bunnpunkt");
+    await dialog.getByRole("button", { name: "Ekstremalpunkt", exact: true }).waitFor();
     await search.fill("speil");
     await dialog.getByRole("button", { name: "Speiling", exact: true }).waitFor();
     await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
@@ -103,7 +105,7 @@ describe("verktøyene i CAS-flaten", () => {
   it("tastene 1–6 velger verktøygrupper, og klikk i CAS endrer ikke aktivt verktøy", async () => {
     await t.page.locator(".graphics canvas").first().focus();
     await t.page.keyboard.press("5");
-    await chosen("Sirkel");
+    await chosen("Figur");
     await t.page.keyboard.press("2");
     await chosen("Punkt");
     // Klikk/fokus i CAS-feltet skal aldri endre aktivt verktøy.
@@ -118,23 +120,17 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await button("Linje").getAttribute("aria-pressed"), "false");
   });
 
-  it("smalt grafikkort trekker ytterste grupper inn i «Alle verktøy» og beholder tekst", async () => {
-    // 2D ved smalt to-kolonners vindu (960 px): grafikkortet blir ~344 px bredt og folder inn grupper.
+  it("samler grupper i smale vinduer og beholder søket", async () => {
     await t.page.setViewportSize({ width: 960, height: 640 });
-    await t.until(
-      async () => (await bar().locator(".verktoy-gruppe").count()) < 6,
-      "ytterste 2D-grupper foldes inn",
-    );
+    await button("Regn").waitFor();
+    await button("Konstruer").waitFor();
     await button("Alle verktøy").waitFor();
     assert.equal((await button("Alle verktøy").innerText()).trim(), "Alle verktøy");
 
     // 3D ved smalt vindu: både «Alle verktøy» og «Visning» forblir synlige med tekst.
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
-    await t.until(
-      async () => (await bar().locator(".verktoy-gruppe").count()) < 5,
-      "ytterste 3D-grupper foldes inn",
-    );
+    await button("Konstruer").waitFor();
     await button("Alle verktøy").waitFor();
     const viewBtn = bar().getByRole("button", { name: "Visning", exact: true });
     await viewBtn.waitFor();
@@ -145,7 +141,7 @@ describe("verktøyene i CAS-flaten", () => {
     await t.casConstruct("Punkt", [1, 1]);
     await t.casField(2).fill("1 +");
     const header = t.page.locator("#panel-cas .panelhode");
-    await header.getByRole("button", { name: "Steg for steg", exact: true }).click();
+    await bar().getByRole("button", { name: "Steg for steg", exact: true }).click();
     await header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
     const first = t.page.locator('.protocol-table [data-step="1"] button');
     await first.press("Home");
@@ -161,5 +157,31 @@ describe("verktøyene i CAS-flaten", () => {
     await header.getByRole("button", { name: "Tilbake til CAS", exact: true }).click();
     await t.page.locator(".cas-panel").waitFor();
     assert.equal(await t.casField(2).inputValue(), "1 +", "utkastet står der fortsatt");
+  });
+
+  it("velger første funksjon i grafen og andre i CAS", async () => {
+    await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
+    await t.casField(3).fill("4 +");
+    await t.click(1, -3);
+    await t.casLine(1).getByRole("button", { name: "Skjæring", exact: true }).click();
+    await t.casLine(2).locator(".svar").click();
+    await t.until(async () => (await t.casRows())[2]?.input === "Skjæring(f, g)", "skjæring");
+    assert.equal(await t.casField(4).inputValue(), "4 +");
+  });
+
+  it("velger analyse før grafen og lager en navngitt derivert", async () => {
+    await t.casTypeAll("f(x):=x^2-4");
+    await button("Analyse").click();
+    await t.page.getByRole("menuitem", { name: "Derivert", exact: true }).click();
+    await t.click(1, -3);
+    await t.until(async () => (await t.casRows())[1]?.defines === "f'", "derivert");
+  });
+
+  it("beholder verktøylinjen uten graf og åpner grafen ved konstruksjon", async () => {
+    await button("Vis grafikken").click();
+    await t.page.locator("#panel-graphics").waitFor({ state: "hidden" });
+    await button("Punkt").click();
+    await t.page.locator("#panel-graphics").waitFor();
+    await chosen("Punkt");
   });
 });

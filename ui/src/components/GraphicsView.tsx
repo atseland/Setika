@@ -1,3 +1,4 @@
+import { registerPick } from "../workTools";
 import { toolHint } from "../customTools";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { patterned, trackPatterns, type A11yObject } from "../a11y";
@@ -29,12 +30,12 @@ import {
   sizes,
   viewportOf,
 } from "../viewstate";
-import { allToolsOpen, hasToolHeader } from "../geometryTools";
+
 import A11yNavigator from "./A11yNavigator";
-import AllTools from "./AllTools";
+import { activeObject, chooseGraph } from "./CasTools";
 import AxisNames from "./AxisNames";
 import GraphicsTexts from "./GraphicsTexts";
-import ToolColumn from "./ToolColumn";
+
 import ToolGuide from "./ToolGuide";
 import TraceControls from "./TraceControls";
 import ViewCorner from "./ViewCorner";
@@ -43,8 +44,7 @@ export default function GraphicsView(props: { view: ViewId }) {
   // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» eller «graphics2» som tekst
   const view = props.view;
   let canvas!: HTMLCanvasElement;
-  // Verktøyhodet står øverst i grafikken i 2D (der lager verktøyene rader); ikke i regnearket.
-  const headed = () => hasToolHeader() && view === "graphics";
+
   const [base, setCamera] = cameras[view];
   // Målestokken loddrett følger dokumentets innstillinger.
   const camera = createMemo<Camera>(() => ({ ...base(), ratio: ratioOf(view) }));
@@ -73,7 +73,12 @@ export default function GraphicsView(props: { view: ViewId }) {
   const regression = regressionOverlay(view, camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
-  const [selected, setSelected] = createSignal<number | null>(null);
+  onSettled(() => (view === "graphics" ? registerPick(toolOn) : undefined));
+  const [selected, rememberSelected] = createSignal<number | null>(null);
+  const setSelected = (id: number | null) => {
+    rememberSelected(id);
+    if ((app() === "cas" || app() === "threeD") && tool() === "move") chooseGraph(id);
+  };
   // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");
   let enterList: (() => void) | undefined;
@@ -85,7 +90,11 @@ export default function GraphicsView(props: { view: ViewId }) {
       colors();
       // Merkede objekter (Ctrl/Cmd-klikk) vises med glorie, som det valgte.
       const highlight = new Set([...picked(), ...marked()]);
-      for (const id of [hover()?.object, selected()]) if (id != null) highlight.add(id);
+      for (const id of [
+        hover()?.object,
+        view === "graphics" && tool() === "move" ? (activeObject() ?? selected()) : selected(),
+      ])
+        if (id != null) highlight.add(id);
       // Mønstrene følger brukerens valg og fargene, så de spores her. `patterned` skriver det som
       // tegnes (`setDrawn`), og Solid 2 tillater ikke skriving i beregningen, så den kalles i
       // anvendelsen.
@@ -211,10 +220,6 @@ export default function GraphicsView(props: { view: ViewId }) {
 
   return (
     <div class="graphics">
-      {/* Nøklet på delappen: et bytte av delapp lager verktøyhodet på nytt. */}
-      <Show when={headed() ? app() : undefined} keyed>
-        {(_current) => <ToolColumn />}
-      </Show>
       {/* Tegneflaten med alt som ligger oppå den, også hjelpepillen. */}
       <div class="graphics-surface">
         <canvas
@@ -275,9 +280,6 @@ export default function GraphicsView(props: { view: ViewId }) {
         </Show>
         <ToolGuide hint={tool() === "move" ? undefined : toolHint(tool())} />
       </div>
-      <Show when={headed() && allToolsOpen()}>
-        <AllTools />
-      </Show>
     </div>
   );
 }

@@ -240,3 +240,67 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Én linje for hele arbeidsflaten. Bredden følger også besvarelsespanelet. */
+.verktoyhode.felles {
+  margin: 0 12px 8px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-m);
+  height: auto;
+  min-height: 56px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.felles .menygruppe .navn::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 3px 7px;
+  border: solid var(--blekk-dempet);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.felles .verktoy-gruppe:first-child {
+  margin-right: 6px;
+}
+.felles .verktoyhode-hale {
+  border-left: 1px solid var(--linje);
+  padding-left: 5px;
+  gap: 2px;
+}
+.felles.kompakt .verktoyknapp {
+  flex-direction: row;
+  gap: 5px;
+  min-height: 40px;
+  padding: 3px 7px;
+}
+.felles.kompakt .verktoy-pil {
+  min-height: 40px;
+}
+.felles.kompakt {
+  min-height: 48px;
+}
+.felles.kompakt .ekstra-handling {
+  display: none;
+}
+.work-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 3px 8px;
+  margin: 0 12px 8px;
+  background: var(--matte-flate);
+  border-radius: var(--radius-m);
+  color: var(--blekk);
+}
+@media (max-width: 880px) {
+  .felles.kompakt .verktoyknapp {
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px 4px;
+  }
+}

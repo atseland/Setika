@@ -1,244 +1,228 @@
-// Verktøyhodet øverst i grafikkortet (2D og 3D): faste grupper (hurtigtast 1–6 / 1–5) med
-// ikon over norsk navn, separat pil for variantmeny, og «Alle verktøy» (Alt+V) til høyre.
-// Måler tilgjengelig bredde og trekker ytterste grupper inn i «Alle verktøy» uten å droppe tekst.
+// Verktøylinjen hører til hele arbeidsflaten. Tastene 1–6 følger alltid
+// de opprinnelige geometrigruppene, også når flere grupper deler meny.
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, createMemo, For, onSettled, Show } from "solid-js";
 import { ariaBool } from "../aria";
-import { loadTools, toolTitle } from "../customTools";
+import { loadTools } from "../customTools";
 import {
   allToolsOpen,
   coreOfApp,
   coreTools,
+  displayTitle,
+  groupsOf,
   iconFor,
   selectTool,
   setAllToolsOpen,
   variantOf,
   type CoreTool,
 } from "../geometryTools";
-import { language, t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { app, tool } from "../layout";
-import ContextMenu, { type MenuSection } from "./ContextMenu";
+import { mathGroups, operationOf, pendingOperation, operationId } from "../workTools";
+import ContextMenu from "./ContextMenu";
 import { iconPath, ToolIcon } from "./Icon";
 
-export default function ToolColumn(props: {
-  /** Ekstra kontroll helt til høyre i hodet (f.eks. «Visning ▾» i 3D), alltid synlig. */
-  trailing?: JSX.Element;
-}) {
-  let bar!: HTMLDivElement;
-  let allButton!: HTMLButtonElement;
-  let trailingBox: HTMLDivElement | undefined;
-  const cores = () => coreOfApp(app());
-  void loadTools();
+interface Group {
+  label: Key;
+  icon: string;
+  sections: { title?: Key; tools: string[] }[];
+  core?: CoreTool;
+  shortcut?: number;
+}
+function groups(space: boolean, compact: boolean): Group[] {
+  const cores = coreOfApp(space ? "threeD" : "cas");
+  const geo = (i: number): Group => {
+    const core = cores[i];
+    return {
+      label: core.label,
+      icon: core.tools[0] ?? "line",
+      sections: core.sections ?? [{ tools: core.tools }],
+      core,
+      shortcut: i + 1,
+    };
+  };
+  const math = mathGroups(space);
+  const out: Group[] = [geo(0)];
+  if (compact) out.push({ label: "work.calculate", icon: "algebra", sections: math.slice(0, 2) });
+  else
+    out.push(
+      { label: "work.algebra", icon: "algebra", sections: [{ tools: math[0].tools }] },
+      { label: "cas.mode.solve", icon: "solve", sections: [{ tools: math[1].tools }] },
+    );
+  out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
+  if (!space)
+    out.push({ label: "work.graph", icon: "graph", sections: [{ tools: math[3].tools }] });
+  const categories = groupsOf(space ? "threeD" : "cas");
+  if (compact)
+    out.push({
+      label: "work.construct",
+      icon: "tools",
+      sections: categories.filter(
+        (g) =>
+          ![
+            "group.basic",
+            "group.measure",
+            "group.other",
+            "group.transform",
+            "group.triangle",
+            "group.locus",
+            "group.arcs",
+          ].includes(g.title),
+      ),
+    });
+  else if (space) out.push(geo(1), geo(2), geo(3), geo(4));
+  else
+    out.push(geo(1), geo(2), {
+      label: "work.shape",
+      icon: "polygon",
+      sections: categories.filter((g) =>
+        ["group.shapes", "group.circles", "group.conics"].includes(g.title),
+      ),
+    });
+  if (space)
+    out.push({
+      label: "toolcolumn.measure",
+      icon: "distance",
+      sections: [{ tools: ["distance", "volume"] }],
+    });
+  else out.push(geo(5));
+  return out;
+}
 
+export default function ToolColumn(props: { trailing?: JSX.Element }) {
+  let bar!: HTMLDivElement;
+  void loadTools();
+  const [compact, setCompact] = createSignal(false);
   const [menu, setMenu] = createSignal<{
-    core: CoreTool;
+    group: Group;
     x: number;
     y: number;
-    returnFocus?: HTMLElement;
+    opener: HTMLElement;
   }>();
-  // Den ene tabulatorstoppen i verktøyhodet: sist fokuserte knapp, ellers aktiv gruppe.
-  // `ownedWrite`: «Alle verktøy» gir fokus tilbake hit i sin opprydding, og fokus setter denne.
   const [rover, setRover] = createSignal<string | undefined>(undefined, { ownedWrite: true });
-
-  // Antall synlige verktøygrupper, styrt av målt bredde. Starter med alle, måles etter tegning.
-  const [visibleCount, setVisibleCount] = createSignal(cores().length);
-  const groupWidths = new Map<number, number>();
-  let barWidth = 0;
-
-  function recompute() {
-    const all = cores();
-    const style = getComputedStyle(bar);
-    const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-    const gap = parseFloat(style.columnGap || style.gap) || 4;
-    // Mål synlige grupper som står i DOM nå.
-    for (const el of bar.querySelectorAll<HTMLElement>("[data-group-index]")) {
-      const idx = Number(el.dataset.groupIndex);
-      const w = el.getBoundingClientRect().width;
-      if (w > 0) groupWidths.set(idx, w);
-    }
-    const fixed =
-      allButton.getBoundingClientRect().width +
-      (trailingBox ? trailingBox.getBoundingClientRect().width + gap : 0);
-    const available = Math.max(0, barWidth - pad - fixed);
-    let used = 0;
-    let count = 0;
-    for (let i = 0; i < all.length; i++) {
-      const w = groupWidths.get(i) ?? 72;
-      const next = used + w + gap;
-      if (next <= available + 0.5) {
-        used = next;
-        count = i + 1;
-      } else {
-        break;
-      }
-    }
-    setVisibleCount(count);
-  }
-
-  // Ved språk- eller delappbytte endres etikettene: mål alle grupper på nytt.
-  createEffect(
-    () => [language(), app()] as const,
-    () => {
-      groupWidths.clear();
-      setVisibleCount(cores().length);
-      queueMicrotask(() => {
-        barWidth = bar.clientWidth;
-        recompute();
-      });
-    },
-    { defer: true },
-  );
-
+  const shown = createMemo(() => groups(app() === "threeD", compact()));
+  const active = () => {
+    const job = pendingOperation();
+    return job ? operationId(job.op) : tool();
+  };
+  const pressed = (g: Group) => g.sections.some((s) => s.tools.includes(active()));
+  const activeKey = () => {
+    const index = shown().findIndex(pressed);
+    return index < 0 ? "all" : "core:" + index;
+  };
+  const stop = (key: string) => ((rover() ?? activeKey()) === key ? 0 : -1);
   onSettled(() => {
-    barWidth = bar.clientWidth;
-    recompute();
+    let frame = 0;
     const observer = new ResizeObserver(([entry]) => {
-      barWidth = entry.contentRect.width;
-      recompute();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const narrow = entry.contentRect.width < (app() === "threeD" ? 1020 : 1040);
+        if (narrow !== compact()) {
+          setCompact(narrow);
+          setRover(undefined);
+          setMenu(undefined);
+        }
+      });
     });
     observer.observe(bar);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   });
-
-  const shownCores = createMemo(() => cores().slice(0, visibleCount()));
-
-  // Er aktivt verktøy utenfor de synlige gruppene (valgt fra katalogen eller innfoldet gruppe)?
-  const activeOutside = createMemo(() => {
-    const current = tool();
-    if (current === "move") return false;
-    return !shownCores().some((c) => (coreTools(c) as string[]).includes(current));
-  });
-
-  const activeKey = createMemo(() => {
-    const idx = shownCores().findIndex((c) => (coreTools(c) as string[]).includes(tool()));
-    if (idx >= 0) return `core:${idx}`;
-    return "all";
-  });
-
-  const stop = (key: string) => {
-    const current = rover();
-    if (current) {
-      if (current === "all" || current === "trailing") return current === key ? 0 : -1;
-      if (current.startsWith("core:") || current.startsWith("arrow:")) {
-        const idx = Number(current.split(":")[1]);
-        if (idx < visibleCount()) return current === key ? 0 : -1;
-      }
-    }
-    return activeKey() === key ? 0 : -1;
-  };
-
-  function openMenu(core: CoreTool, anchor: HTMLElement, returnFocus?: HTMLElement) {
-    const box = anchor.getBoundingClientRect();
-    setMenu({ core, x: box.left, y: box.bottom + 4, returnFocus });
+  function open(group: Group, opener: HTMLElement) {
+    const box = (opener.parentElement ?? opener).getBoundingClientRect();
+    setMenu({ group, x: box.left, y: box.bottom + 4, opener });
   }
-
-  function menuSections(core: CoreTool): MenuSection[] {
-    const toItem = (id: string) => ({
-      label: toolTitle(id),
-      icon: iconPath(id),
-      checked: tool() === id,
-      run: () => selectTool(id),
-    });
-    if (core.sections) {
-      return core.sections.map((s) => ({
-        heading: t(s.title),
-        items: s.tools.map(toItem),
-      }));
-    }
-    return [{ items: core.tools.map(toItem) }];
-  }
-
-  function onToolbarKeyDown(event: KeyboardEvent) {
-    // Pilene i variantmenyen (eller Visning-menyen) er menyens egne.
-    if ((event.target as HTMLElement).closest('[role="menu"]')) return;
+  function keys(event: KeyboardEvent) {
     const target = event.target as HTMLElement;
-    // Pil ned på en gruppeknapp med varianter åpner variantmenyen direkte.
-    if (event.key === "ArrowDown") {
-      const groupEl = target.closest<HTMLElement>("[data-group-index]");
-      if (groupEl) {
-        const idx = Number(groupEl.dataset.groupIndex);
-        const list = shownCores();
-        const core = idx >= 0 && idx < list.length ? list[idx] : undefined;
-        if (core && coreTools(core).length > 1) {
-          event.preventDefault();
-          openMenu(core, groupEl, target);
-          return;
-        }
+    if (target.closest('[role="menu"]')) return;
+    const el = target.closest<HTMLElement>("[data-group-index]");
+    if (event.key === "ArrowDown" && el) {
+      const g = shown().at(Number(el.dataset.groupIndex));
+      if (g && (!g.core || coreTools(g.core).length > 1)) {
+        event.preventDefault();
+        open(g, target);
+        return;
       }
     }
+    const buttons = [...bar.querySelectorAll<HTMLElement>("button:not(:disabled)")].filter(
+      (b) => b.offsetWidth,
+    );
+    const at = buttons.indexOf(target);
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    const items = [...bar.querySelectorAll<HTMLElement>("button:not(:disabled)")];
-    const at = items.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
-    let next: number;
-    if (step) next = (at + step + items.length) % items.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = items.length - 1;
-    else return;
-    event.preventDefault();
-    items[next]?.focus();
+    const next = step
+      ? (at + step + buttons.length) % buttons.length
+      : event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? buttons.length - 1
+          : -1;
+    if (next >= 0) {
+      event.preventDefault();
+      buttons[next]?.focus();
+    }
   }
-
   return (
     <div
+      class={["verktoyhode felles", { kompakt: compact() }]}
       ref={bar}
-      class="verktoyhode"
       role="toolbar"
-      aria-label={t("toolcolumn.label")}
-      aria-orientation="horizontal"
-      onKeyDown={onToolbarKeyDown}
-      onFocusIn={(event) => {
-        const key = (event.target as HTMLElement).dataset.key;
-        if (key) setRover(key);
+      aria-label={t("work.label")}
+      onKeyDown={keys}
+      onFocusIn={(e) => {
+        const k = (e.target as HTMLElement).dataset.key;
+        if (k) setRover(k);
       }}
     >
-      <For each={shownCores()}>
-        {(core, index) => {
-          const allIds = () => coreTools(core);
-          const variants = () => allIds().length > 1;
-          const name = () => t(core.label);
-          const pressed = () => (allIds() as string[]).includes(tool());
-          const chosen = () => variantOf(core);
-          const mainKey = () => `core:${index()}`;
-          const arrowKey = () => `arrow:${index()}`;
-          const title = () =>
-            t(variants() ? "toolcolumn.tipVariants" : "toolcolumn.tip", {
-              name: name(),
-              key: index() + 1,
-            });
+      <For each={shown()}>
+        {(g, i) => {
+          const variants = () => !!g.core && coreTools(g.core).length > 1;
+          const label = () => t(g.label);
+          const main = () => "core:" + i();
+          const arrow = () => "arrow:" + i();
+          const choice = () => (g.core ? variantOf(g.core) : g.icon);
           return (
             <div
-              class={["verktoy-gruppe", { "er-valgt": pressed(), "har-varianter": variants() }]}
-              data-group-index={index()}
+              class={[
+                "verktoy-gruppe",
+                { "er-valgt": pressed(g), "har-varianter": variants(), menygruppe: !g.core },
+              ]}
+              data-group-index={i()}
             >
               <button
                 type="button"
                 class="verktoyknapp"
-                data-key={mainKey()}
-                tabindex={stop(mainKey())}
-                aria-pressed={ariaBool(pressed())}
-                aria-keyshortcuts={String(index() + 1)}
-                title={title()}
-                onClick={() => selectTool(chosen())}
+                tabindex={stop(main())}
+                data-key={main()}
+                aria-pressed={ariaBool(pressed(g))}
+                aria-haspopup={g.core ? undefined : "menu"}
+                aria-expanded={g.core ? undefined : ariaBool(menu()?.group === g)}
+                aria-keyshortcuts={g.shortcut ? String(g.shortcut) : undefined}
+                title={
+                  g.shortcut
+                    ? t(variants() ? "toolcolumn.tipVariants" : "toolcolumn.tip", {
+                        name: displayTitle(choice()),
+                        key: g.shortcut,
+                      })
+                    : label()
+                }
+                onClick={(e) => (g.core ? selectTool(choice()) : open(g, e.currentTarget))}
               >
-                <ToolIcon name={iconFor(chosen())} />
-                <span class="navn">{name()}</span>
+                <ToolIcon name={choice()} />
+                <span class="navn">{label()}</span>
               </button>
               <Show when={variants()}>
                 <button
                   type="button"
                   class="verktoy-pil"
-                  data-key={arrowKey()}
-                  tabindex={stop(arrowKey())}
-                  aria-label={t("toolcolumn.variants", { name: name() })}
-                  title={t("toolcolumn.variants", { name: name() })}
+                  data-key={arrow()}
+                  tabindex={stop(arrow())}
                   aria-haspopup="menu"
-                  aria-expanded={ariaBool(menu()?.core === core)}
-                  onClick={(event) => {
-                    const group = event.currentTarget.parentElement ?? event.currentTarget;
-                    if (menu()?.core === core) setMenu(undefined);
-                    else openMenu(core, group, event.currentTarget);
-                  }}
+                  aria-label={t("toolcolumn.variants", { name: label() })}
+                  aria-expanded={ariaBool(menu()?.group === g)}
+                  onClick={(e) => open(g, e.currentTarget)}
                 >
                   <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m6 9 6 6 6-6" />
@@ -251,14 +235,13 @@ export default function ToolColumn(props: {
       </For>
       <span class="verktoyhode-rom" />
       <button
-        ref={allButton}
         type="button"
-        class={["tekstknapp kant alle-verktoy-knapp", { "er-valgt": activeOutside() }]}
+        class={["tekstknapp kant alle-verktoy-knapp", { "er-valgt": activeKey() === "all" }]}
         data-key="all"
         tabindex={stop("all")}
         aria-haspopup="dialog"
         aria-expanded={ariaBool(allToolsOpen())}
-        aria-pressed={ariaBool(allToolsOpen() || activeOutside())}
+        aria-pressed={ariaBool(allToolsOpen() || activeKey() === "all")}
         aria-keyshortcuts="Alt+V"
         title={t("toolcolumn.tip", { name: t("tools.all"), key: "Alt+V" })}
         onClick={() => setAllToolsOpen(!allToolsOpen())}
@@ -268,20 +251,24 @@ export default function ToolColumn(props: {
         </svg>
         <span>{t("tools.all")}</span>
       </button>
-      <Show when={props.trailing}>
-        <div ref={trailingBox} class="verktoyhode-hale">
-          {props.trailing}
-        </div>
-      </Show>
+      <div class="verktoyhode-hale">{props.trailing}</div>
       <Show when={menu()}>
-        {(open) => (
+        {(m) => (
           <ContextMenu
-            x={open().x}
-            y={open().y}
-            label={t(open().core.label)}
-            returnFocus={open().returnFocus}
+            x={m().x}
+            y={m().y}
+            label={t(m().group.label)}
+            returnFocus={m().opener}
             onClose={() => setMenu(undefined)}
-            sections={menuSections(open().core)}
+            sections={m().group.sections.map((s) => ({
+              heading: s.title ? t(s.title) : undefined,
+              items: s.tools.map((id) => ({
+                label: displayTitle(id),
+                icon: iconPath(iconFor(id)),
+                checked: operationOf(id) ? undefined : tool() === id,
+                run: () => selectTool(id),
+              })),
+            }))}
           />
         )}
       </Show>

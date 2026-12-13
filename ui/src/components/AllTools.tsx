@@ -11,9 +11,10 @@ import {
 } from "solid-js";
 import { setDialog } from "../commands";
 import { CUSTOM_TOOLS_ENABLED } from "../flags";
-import { loadTools, PREFIX, toolTitle, usableTools } from "../customTools";
+import { loadTools, PREFIX, usableTools } from "../customTools";
 import {
   groupsOf,
+  displayTitle,
   iconFor,
   recent,
   selectTool,
@@ -21,6 +22,7 @@ import {
   toolMatches,
 } from "../geometryTools";
 import { t } from "../i18n";
+import { mathGroups, operationId } from "../workTools";
 import { app } from "../layout";
 import { ToolIcon } from "./Icon";
 
@@ -52,7 +54,12 @@ export default function AllTools() {
     const own = usableTools().map((x) => PREFIX + x.name);
     const all: Group[] = [
       { title: t("tools.recent"), tools: q ? [] : recent() },
-      ...groupsOf().map((g) => ({ title: t(g.title), tools: g.tools as string[] })),
+      ...mathGroups(app() === "threeD").map((g) => ({ title: t(g.title), tools: g.tools })),
+      ...groupsOf().map((g) => ({
+        title: t(g.title),
+        tools:
+          g.title === "group.basic" ? [...g.tools, operationId("protocol")] : (g.tools as string[]),
+      })),
       { title: t("tools.custom"), tools: allowCustom() ? own : [] },
     ];
     return all
@@ -156,7 +163,7 @@ export default function AllTools() {
                             close();
                           }}
                         >
-                          {toolTitle(id)}
+                          {displayTitle(id)}
                         </button>
                       </li>
                     )}

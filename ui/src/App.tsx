@@ -40,7 +40,8 @@ import {
   setAllToolsOpen,
   variantOf,
 } from "./geometryTools";
-import { app, graphicsShown, setTool, surfaceReady, tool } from "./layout";
+import { pendingOperation, setPendingOperation } from "./workTools";
+import { app, setTool, surfaceReady, tool } from "./layout";
 import { documentState, redo, undo } from "./state";
 import { applyTheme } from "./theme";
 import { cancel } from "./tools";
@@ -118,7 +119,12 @@ export default function App() {
       return;
     }
     // Verktøygruppene 1–6 (2D) / 1–5 (3D) der verktøyhodet vises; i felt og menyer er sifrene tegn.
-    const groups = hasToolHeader() && graphicsShown() ? coreOfApp() : [];
+    if (event.key === "Escape" && !event.defaultPrevented && !previewing && pendingOperation()) {
+      event.preventDefault();
+      setPendingOperation(undefined);
+      return;
+    }
+    const groups = hasToolHeader() ? coreOfApp() : [];
     if (
       !previewing &&
       groups.length > 0 &&

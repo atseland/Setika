@@ -97,12 +97,15 @@ export function onRegressionClose(settle: () => Promise<unknown>) {
  */
 export async function closeRegression() {
   try {
-    await beforeClose?.();
+    const settle = beforeClose;
+    await settle?.();
+    if (settle !== beforeClose) return false;
   } catch (reason) {
     if (!(reason instanceof EngineFailure)) fail(reason);
-    return;
+    return false;
   }
   setDrill(undefined);
+  return true;
 }
 
 /** Datasettene i dokumentet, for «Regresjon …» under en listerad. */

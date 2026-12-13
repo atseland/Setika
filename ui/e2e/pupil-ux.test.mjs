@@ -130,13 +130,12 @@ describe("Elev- og lærerflyt", () => {
     await rows.nth(0).locator(".cas-tag", { hasText: "Likning" }).waitFor();
     await enter(2, "Løs(x^2 + 1 = 0)");
     await rows.nth(1).locator("output").waitFor();
-    assert.equal(await rows.nth(1).getByText("Ingen reelle løsninger").count(), 0);
+    assert.match(await rows.nth(1).locator(".cas-note").innerText(), /Ingen reelle løsninger/);
     await t.page
       .locator(".cas-keys")
       .getByText("«Løs» løser en likning")
       .waitFor({ state: "attached" });
     assert.deepEqual(await violations(), []);
-    // Utforsk forklarte den tomme mengden under raden; CAS-raden gjør det ikke (sjekket over).
 
     await t.app("Kalkulator");
     const calc = t.page.getByRole("combobox", { name: "Regnestykke" });
@@ -166,8 +165,7 @@ describe("Elev- og lærerflyt", () => {
       });
     };
     const check = async (note) => {
-      // Opplesningen kommer fra motoren etter formelen; før ventet Utforsk-sjekken først, nå er
-      // kalkulatoren den eneste.
+      // Opplesningen kommer fra motoren etter formelen.
       await t.until(async () => (await shown(note)).said, "opplesningen av formelen");
       const { text, formula, said } = await shown(note);
       assert.equal(text, lead);
@@ -175,16 +173,15 @@ describe("Elev- og lærerflyt", () => {
       assert.ok(said && !said.includes("*"), said);
     };
 
-    // Utforsk viste hintet under raden; i CAS står det bare i kalkulatoren (under).
+    // Samme hint i CAS og kalkulatoren.
     await t.app("2D");
     const field = t.page.getByRole("combobox", { name: "Rad 1", exact: false });
     await field.fill("Løs(x^2 = -4)");
     await t.idle();
     await field.press("Enter");
     await t.idle();
-    // CAS-raden har ikke lenger forklaringen under svaret.
     await t.page.locator(".cas-row").first().locator("output").waitFor();
-    assert.equal(await t.page.locator(".cas-row").first().locator("p.hint").count(), 0);
+    await check(t.page.locator(".cas-row").first().locator(".cas-note"));
 
     await t.app("Kalkulator");
     const calc = t.page.getByRole("combobox", { name: "Regnestykke" });
@@ -289,7 +286,7 @@ describe("Elev- og lærerflyt", () => {
   it("verktøynavn, CAS-feltet og fokusrammen får plass", async () => {
     await size(1440, 900);
     await t.show("Verktøy");
-    for (const name of ["Linje", "Mangekant"]) {
+    for (const name of ["Linje", "Figur"]) {
       const label = t.page
         .locator(".verktoyhode")
         .getByRole("button", { name, exact: true })

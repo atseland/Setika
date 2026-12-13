@@ -1,3 +1,7 @@
+import { hasToolHeader, allToolsOpen, selectTool } from "../geometryTools";
+import { operationId, pendingOperation, setPendingOperation, operationTitle } from "../workTools";
+import ToolColumn from "./ToolColumn";
+import AllTools from "./AllTools";
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
 import {
   createEffect,
@@ -13,9 +17,9 @@ import {
 import { t } from "../i18n";
 import { ANALYSIS_ICONS } from "../objectActions";
 import { keyboardOpen } from "../keyboard";
-import { marked, setPropertiesFor } from "../selection";
-import { closeRegression, openRegression, regressionFrom } from "../regression";
-import { objects, documentState } from "../state";
+import { setPropertiesFor } from "../selection";
+import { closeRegression } from "../regression";
+
 import {
   app,
   drill,
@@ -131,47 +135,7 @@ function Header(props: { panel: PanelId }) {
       <Show when={["cas", "sheet"].includes(props.panel)}>
         <AngleBadge />
       </Show>
-      {/* Hele verditabellen (flere funksjoner og Punkter) og Steg for steg vises i stedet for loggen. */}
-      <Show when={!opened() && cas()}>
-        {/* Verditabellen regnes ut i planet (`table_*`), så den hører til 2D. */}
-        <Show when={documentState().surface === "plane"}>
-          <button
-            type="button"
-            class="tekstknapp"
-            aria-pressed="false"
-            onClick={() => setDrill("table")}
-          >
-            <Glyph d={ICON.table} />
-            {t("panel.table")}
-          </button>
-          {/* Regresjon tegner i grafikken i planet. */}
-          <button
-            type="button"
-            class="tekstknapp"
-            aria-pressed="false"
-            onClick={() => {
-              const points = objects()
-                .filter((o) => marked().has(o.id) && o.kind === "point")
-                .map((o) => o.id);
-              if (points.length >= 2) void regressionFrom([], points);
-              else openRegression();
-            }}
-          >
-            <Glyph d={ICON.regression} />
-            {t("panel.regression")}
-          </button>
-        </Show>
-        <button
-          type="button"
-          class="tekstknapp"
-          aria-pressed="false"
-          onClick={() => setDrill("protocol")}
-        >
-          <Glyph d={ICON.protocol} />
-          {t("panel.protocol")}
-        </button>
-      </Show>
-      <Show when={graphicsHideable() && ["cas", "sheet"].includes(props.panel)}>
+      <Show when={graphicsHideable() && props.panel === "sheet"}>
         <button
           type="button"
           class="ikonknapp"
@@ -188,8 +152,55 @@ function Header(props: { panel: PanelId }) {
 }
 
 const HEADED: PanelId[] = ["cas", "sheet"];
-/** 3D-kortet har sitt eget hode (tittel, «Se fra» og «Verktøy»), tegnet i SpaceView. */
+/** SpaceView legger visningsmenyen i den felles verktøylinjen. */
 const OWN_HEADER: PanelId[] = ["graphics3d"];
+
+function SharedActions() {
+  return (
+    <>
+      <AngleBadge />
+      <Show when={app() === "cas"}>
+        <For each={["table", "regression"] as const}>
+          {(id) => (
+            <button
+              type="button"
+              class="ikonknapp ekstra-handling"
+              aria-label={t(`panel.${id}`)}
+              title={t(`panel.${id}`)}
+              onClick={() => selectTool(operationId(id))}
+            >
+              <Glyph d={ICON[id]} />
+            </button>
+          )}
+        </For>
+      </Show>
+      <button
+        type="button"
+        class="ikonknapp"
+        aria-label={t("panel.protocol")}
+        title={t("panel.protocol")}
+        onClick={() => selectTool(operationId("protocol"))}
+      >
+        <Glyph d={ICON.protocol} />
+      </button>
+      <Show when={graphicsHideable()}>
+        <button
+          type="button"
+          class="ikonknapp"
+          aria-pressed={ariaBool(graphicsShown())}
+          aria-label={t("panel.showGraphics")}
+          title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
+          onClick={toggleGraphics}
+        >
+          <Glyph d={ICON.graphics} />
+        </button>
+      </Show>
+      <Show when={app() === "threeD"}>
+        <div id="space-actions" />
+      </Show>
+    </>
+  );
+}
 
 export default function Workspace() {
   // Egenskapsdialogen hører til delappen; en gammel forespørsel følger ikke med videre.
@@ -211,51 +222,84 @@ export default function Workspace() {
     return () => watch.disconnect();
   });
   return (
-    <main class="workspace kropp" ref={main}>
-      <For each={panels()}>
-        {(panel) => (
-          <section
-            id={`panel-${panel}`}
-            class={[`panel panel-${panel}`, { "panel-fast": fixed(panel) !== undefined }]}
-            style={fixed(panel) ? { "--bredde": `${fixed(panel)}px` } : undefined}
-            aria-label={t(`panel.${panel}`)}
-          >
-            <Show
-              when={HEADED.includes(panel)}
-              fallback={
-                <Show when={!OWN_HEADER.includes(panel)}>
-                  <h2 class="visually-hidden">{t(`panel.${panel}`)}</h2>
-                </Show>
-              }
-            >
-              <Header panel={panel} />
+    <>
+      <Show when={hasToolHeader() ? app() : undefined} keyed>
+        {(_app) => (
+          <section aria-label={t("work.label")}>
+            <ToolColumn trailing={<SharedActions />} />
+            <Show when={allToolsOpen()}>
+              <AllTools />
             </Show>
-            <Content panel={panel} />
-            {/* Over grafikken, aldri over panelet. */}
-            <Show when={grid(panel) && keyboardOpen()}>
-              <MathKeyboard />
-            </Show>
-            {/* Uten grafikk (Kalkulator, skjult grafikk) er tastaturet dokket nederst i det siste panelet,
-                så feltet og tastene over det rykker opp i stedet for å bli dekket. */}
-            <Show
-              when={keyboardOpen() && !graphicsShown() && panel === panels()[panels().length - 1]}
-            >
-              <MathKeyboard docked />
+            <Show when={pendingOperation()}>
+              {(job) => (
+                <div class="work-pick" role="status">
+                  <b>{operationTitle(job().op)}</b>
+                  {t(
+                    job().first !== undefined
+                      ? "work.second"
+                      : ["roots", "extrema", "intersections"].includes(job().op)
+                        ? "work.function"
+                        : "work.pick",
+                  )}
+                  <button
+                    type="button"
+                    class="tekstknapp"
+                    onClick={() => setPendingOperation(undefined)}
+                  >
+                    {t("work.cancel")}
+                  </button>
+                </div>
+              )}
             </Show>
           </section>
         )}
-      </For>
-      <Show when={sizedSplit()}>
-        {(split) => (
-          <Splitter
-            value={split().width}
-            default={split().fallback}
-            room={room}
-            controls={`panel-${split().panel}`}
-            onChange={setPanelWidth}
-          />
-        )}
       </Show>
-    </main>
+      <main class="workspace kropp" ref={main}>
+        <For each={panels()}>
+          {(panel) => (
+            <section
+              id={`panel-${panel}`}
+              class={[`panel panel-${panel}`, { "panel-fast": fixed(panel) !== undefined }]}
+              style={fixed(panel) ? { "--bredde": `${fixed(panel)}px` } : undefined}
+              aria-label={t(`panel.${panel}`)}
+            >
+              <Show
+                when={HEADED.includes(panel) && (panel !== "cas" || !!drill())}
+                fallback={
+                  <Show when={!OWN_HEADER.includes(panel)}>
+                    <h2 class="visually-hidden">{t(`panel.${panel}`)}</h2>
+                  </Show>
+                }
+              >
+                <Header panel={panel} />
+              </Show>
+              <Content panel={panel} />
+              {/* Over grafikken, aldri over panelet. */}
+              <Show when={grid(panel) && keyboardOpen()}>
+                <MathKeyboard />
+              </Show>
+              {/* Uten grafikk (Kalkulator, skjult grafikk) er tastaturet dokket nederst i det siste panelet,
+                så feltet og tastene over det rykker opp i stedet for å bli dekket. */}
+              <Show
+                when={keyboardOpen() && !graphicsShown() && panel === panels()[panels().length - 1]}
+              >
+                <MathKeyboard docked />
+              </Show>
+            </section>
+          )}
+        </For>
+        <Show when={sizedSplit()}>
+          {(split) => (
+            <Splitter
+              value={split().width}
+              default={split().fallback}
+              room={room}
+              controls={`panel-${split().panel}`}
+              onChange={setPanelWidth}
+            />
+          )}
+        </Show>
+      </main>
+    </>
   );
 }

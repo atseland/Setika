@@ -1,5 +1,15 @@
 // Verktøyhodet (2D og 3D) og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
 // Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se choices.ts).
+import {
+  mathGroups,
+  operationId,
+  modes,
+  operationOf,
+  operationTitle,
+  operationIcon,
+  setPendingOperation,
+} from "./workTools";
+import { graphicsShown, toggleGraphics } from "./layout";
 import { createSignal } from "solid-js";
 import { chosenVariants, recentTools, setChosenVariants, setRecentTools } from "./choices";
 import { PREFIX, toolTitle, usableTools } from "./customTools";
@@ -77,7 +87,13 @@ export const [allToolsOpen, setAllToolsOpen] = createSignal(false, { ownedWrite:
 onSurfaceChange(() => setAllToolsOpen(false));
 
 /** Ikonet til et verktøy; et av brukerens egne har det ikonet brukeren valgte. */
+export function displayTitle(id: string) {
+  const op = operationOf(id);
+  return op ? operationTitle(op) : toolTitle(id);
+}
 export function iconFor(id: string): string {
+  const op = operationOf(id);
+  if (op) return operationIcon(op);
   if (!id.startsWith(PREFIX)) return id;
   const own = usableTools().find((x) => x.name === id.slice(PREFIX.length));
   return iconOr(own?.icon ?? "", "tools");
@@ -96,6 +112,8 @@ export const coreOf = (id: string, on: AppId = app()): CoreTool | undefined =>
 /** Alle verktøy en delapp har; de brukeren har laget kommer sist (i 2D). */
 export function toolsOf(on: AppId = app()): string[] {
   const own = groupsOf(on).flatMap((group) => group.tools) as string[];
+  if (hasToolHeader(on))
+    own.push(...mathGroups(on === "threeD").flatMap((g) => g.tools), operationId("protocol"));
   return on === "cas" ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 
@@ -114,8 +132,11 @@ export function onToolAction(id: string, run: () => void): () => void {
 }
 
 /** Velg et verktøy fra verktøyhodet, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
-export function selectTool(id: string) {
-  const action = toolActions.get(id);
+export function selectTool(id: string, runAction?: () => void) {
+  const action = runAction ?? toolActions.get(id);
+  setPendingOperation(undefined);
+  if (!action && operationOf(id)) return;
+  if (!action && id !== "move" && app() === "cas" && !graphicsShown()) toggleGraphics();
   setTool(action ? "move" : id);
   action?.();
   const core = coreOf(id);
@@ -137,7 +158,7 @@ export const recent = (): string[] => recentTools().filter((id) => toolsOf().inc
 function aliasesOf(id: string): string {
   const raw = t("tools.aliases");
   for (const part of raw.split("|")) {
-    const sep = part.indexOf(":");
+    const sep = part.lastIndexOf(":");
     if (sep > 0 && part.slice(0, sep) === id) return part.slice(sep + 1);
   }
   return "";
@@ -146,6 +167,16 @@ function aliasesOf(id: string): string {
 /** Om verktøyet `id` treffer søketeksten `query` (navn eller vanlige skoleord). */
 export function toolMatches(id: string, query: string): boolean {
   if (!query) return true;
-  if (toolTitle(id).toLocaleLowerCase().includes(query)) return true;
+  if (
+    displayTitle(id).toLocaleLowerCase().includes(query) ||
+    modes.some(
+      (m) =>
+        operationId(m) === id &&
+        t(`cas.mode.${m}` as Key)
+          .toLocaleLowerCase()
+          .includes(query),
+    )
+  )
+    return true;
   return aliasesOf(id).toLocaleLowerCase().includes(query);
 }

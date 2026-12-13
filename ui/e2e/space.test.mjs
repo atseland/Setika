@@ -71,7 +71,7 @@ describe("3D", () => {
   const view = async (name) => {
     await t.idle();
     await t.page
-      .locator(".space-view")
+      .locator(".verktoyhode")
       .getByRole("button", { name: "Visning", exact: true })
       .click();
     const menu = t.page.getByRole("menu", { name: "Visninger", exact: true });

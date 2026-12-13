@@ -297,9 +297,12 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 5", "rad 5");
     await field(4).focus();
-    await mode("Integrer").waitFor();
+    await t.page
+      .locator(".verktoyhode")
+      .getByRole("button", { name: "Analyse", exact: true })
+      .click();
     // Neste steg fører svaret på rad 4 videre i en ny rad.
-    await mode("Integrer").click();
+    await t.page.getByRole("menuitem", { name: "Integral", exact: true }).click();
     await line(5)
       .getByText(/antiderivert/)
       .waitFor();
@@ -650,7 +653,7 @@ describe("CAS og kalkulator i nettleseren", () => {
 
   it("sirkelverktøyet i grafikken gir én rad som eier sirkelen, og slettes raden, går sirkelen", async () => {
     await t.app("2D");
-    const toolbar = t.page.getByRole("toolbar", { name: "Konstruksjonsverktøy" });
+    const toolbar = t.page.getByRole("toolbar", { name: "Matematikk og konstruksjon" });
     await toolbar.getByRole("button", { name: "Alle verktøy", exact: true }).waitFor();
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
     const [row] = await rows();

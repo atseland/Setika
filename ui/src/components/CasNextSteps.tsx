@@ -1,10 +1,14 @@
 // «Neste steg»-knappene. Under en rad fører de svaret videre; under inntastingen virker de på det
 // som er skrevet. «Flere» åpner radens meny (`CasCtx.moreItems`), som CasPanel tegner.
 import { For, Show } from "solid-js";
-import { type CasMode } from "../api";
+
 import { t } from "../i18n";
 import { isDataset, openRegression } from "../regression";
-import { documentState } from "../state";
+import { casRows, documentState } from "../state";
+import { selectTool } from "../geometryTools";
+import { operationId, operationTitle, type Operation } from "../workTools";
+import { operate } from "./CasTools";
+import { rowObject } from "./CasRowObject";
 import { PRIMARY, type CasCtx } from "./CasController";
 import { ariaBool } from "../aria";
 
@@ -18,10 +22,18 @@ export default function CasNextSteps(props: {
 }) {
   // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
   const ctx = props.ctx;
-  const label = (mode: CasMode) =>
-    props.saved && mode === "solve" ? t("cas.next.solve") : ctx.modeLabel(mode);
-  const go = (mode: CasMode) =>
-    props.saved ? ctx.next(props.row, mode) : ctx.run(props.row, mode, false);
+  const shortcuts = (): Operation[] => {
+    if (props.figure) return [];
+    const slot = props.saved ? casRows()[props.row - 1] : undefined;
+    if (slot && documentState().surface === "plane" && rowObject(slot)?.kind === "function")
+      return ["roots", "extrema", "derivative", "intersections"];
+    if (slot && !slot.defines && slot.input.includes("=")) return ["solve", "nSolve", "factor"];
+    return PRIMARY;
+  };
+  const label = (op: Operation) =>
+    props.saved && op === "solve" && !ctx.text(props.row).includes("=")
+      ? t("cas.next.solve")
+      : operationTitle(op);
   return (
     <div
       class="nestesteg"
@@ -32,9 +44,13 @@ export default function CasNextSteps(props: {
       onMouseDown={(e) => e.preventDefault()}
     >
       {/* En figurrad regnes ikke videre på: bare «Flere», med objektvalgene. */}
-      <For keyed={false} each={props.figure ? [] : PRIMARY}>
+      <For keyed={false} each={shortcuts()}>
         {(mode) => (
-          <button type="button" class="tekstknapp kant" onClick={() => go(mode())}>
+          <button
+            type="button"
+            class="tekstknapp kant"
+            onClick={() => selectTool(operationId(mode()), () => operate(ctx, mode(), props.row))}
+          >
             {label(mode())}
           </button>
         )}

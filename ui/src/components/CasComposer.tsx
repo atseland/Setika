@@ -1,3 +1,4 @@
+import { setGraphTarget, graphTarget } from "../workTools";
 // Inntastingen nederst i CAS-flaten: den neste raden, som ennå ikke er lagret, med «Neste steg»,
 // feilen for det som er skrevet og knappen «Ny deloppgave d)» (Alt+D, U5).
 import { Show } from "solid-js";
@@ -35,7 +36,10 @@ export default function CasComposer(props: { ctx: CasCtx }) {
       onSubmit={() => run(composer(), enterMode(composer()), true)}
       send={t("cas.send")}
       onKeyDown={(event) => keys(event, composer())}
-      onFocus={() => setActive(composer())}
+      onFocus={() => {
+        setGraphTarget(undefined);
+        setActive(composer());
+      }}
       invalid={composerFailure() !== undefined}
       describedBy={composerFailure() ? `cas-error-${composer()}` : "cas-keys"}
       rowNumber={composer()}
@@ -73,7 +77,11 @@ export default function CasComposer(props: { ctx: CasCtx }) {
         </Show>
       }
     >
-      <Show when={current() === composer() && text(composer()).trim() !== ""}>
+      <Show
+        when={
+          graphTarget() === undefined && current() === composer() && text(composer()).trim() !== ""
+        }
+      >
         <NextSteps ctx={props.ctx} row={composer()} saved={false} />
       </Show>
       <Show when={composerFailure()}>

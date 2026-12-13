@@ -442,3 +442,7 @@
   white-space: normal;
   text-align: left;
 }
+.cas-row .nestesteg .tekstknapp {
+  padding-inline: 7px;
+  font-size: 13px;
+}

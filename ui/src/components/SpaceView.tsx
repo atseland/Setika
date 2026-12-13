@@ -1,10 +1,11 @@
+import { registerPick } from "../workTools";
 // 3D-visningen: scenen, tegningen og verktøyene. Innholdet regnes ut av motoren og tegnes av
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { patternOf, type A11yObject } from "../a11y";
 import type { Vec2, Viewport } from "../api";
-import { allToolsOpen } from "../geometryTools";
+import { Portal } from "@solidjs/web";
 import { t, type Key } from "../i18n";
 import { app, PRESETS, tool } from "../layout";
 import { standard, viewBox, type StandardView } from "../space/camera";
@@ -21,10 +22,10 @@ import { colors } from "../theme";
 import { apply, needsValue, picked } from "../tools";
 import { reasonText, track } from "../transport";
 import A11yNavigator from "./A11yNavigator";
-import AllTools from "./AllTools";
+import { chooseGraph } from "./CasTools";
 import ContextMenu from "./ContextMenu";
 import Icon from "./Icon";
-import ToolColumn from "./ToolColumn";
+
 import ToolGuide from "./ToolGuide";
 import { coalescing, serial } from "../queue";
 import { cssColors, pixelRatio } from "../canvas";
@@ -51,7 +52,12 @@ export default function SpaceView() {
     revision: number;
   }>();
   const [failure, setFailure] = createWording();
-  const [selected, setSelected] = createSignal<number | null>(null);
+  onSettled(() => registerPick((id) => useTool(id)));
+  const [selected, rememberSelected] = createSignal<number | null>(null);
+  const setSelected = (id: number | null) => {
+    rememberSelected(id);
+    if ((app() === "cas" || app() === "threeD") && tool() === "move") chooseGraph(id);
+  };
   const [hover, setHover] = createSignal<Hit>();
   const [spinning, setSpinning] = createSignal(false);
   const [viewMenu, setViewMenu] = createSignal<{ x: number; y: number; button: HTMLElement }>();
@@ -279,31 +285,28 @@ export default function SpaceView() {
 
   return (
     <div class="space-view">
-      <ToolColumn
-        trailing={
-          <button
-            type="button"
-            class="tekstknapp kant visning-knapp"
-            data-key="trailing"
-            aria-haspopup="menu"
-            aria-expanded={ariaBool(viewMenu() !== undefined)}
-            onClick={(event) => {
-              const btn = event.currentTarget as HTMLElement;
-              if (viewMenu()) {
-                setViewMenu(undefined);
-              } else {
-                const box = btn.getBoundingClientRect();
-                setViewMenu({ x: box.left, y: box.bottom + 4, button: btn });
-              }
-            }}
-          >
-            <span>{t("space.viewButton")}</span>
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-        }
-      />
+      <Portal mount={document.getElementById("space-actions") ?? document.body}>
+        <button
+          type="button"
+          class="tekstknapp kant visning-knapp"
+          aria-haspopup="menu"
+          aria-expanded={ariaBool(viewMenu() !== undefined)}
+          onClick={(event) => {
+            const btn = event.currentTarget as HTMLElement;
+            if (viewMenu()) {
+              setViewMenu(undefined);
+            } else {
+              const box = btn.getBoundingClientRect();
+              setViewMenu({ x: box.left, y: box.bottom + 4, button: btn });
+            }
+          }}
+        >
+          <span>{t("space.viewButton")}</span>
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </Portal>
       <Show when={viewMenu()}>
         {(open) => (
           <ContextMenu
@@ -320,9 +323,7 @@ export default function SpaceView() {
           />
         )}
       </Show>
-      <Show when={allToolsOpen()}>
-        <AllTools />
-      </Show>
+
       <div
         ref={container}
         class="space"
