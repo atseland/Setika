@@ -212,6 +212,7 @@ pub(super) fn whole_numeric(
     var: &str,
     counts: &[Count],
     equation: &Expr,
+    conditions: &[Expr],
 ) -> Result<Expr> {
     let Expr::List(items) = result else { return Ok(result) };
     let mut kept = Vec::new();
@@ -224,7 +225,7 @@ pub(super) fn whole_numeric(
                 return unsupported(msg!("cas.countWithParameters"));
             }
             let v = eval_f64(rhs, &EmptyEnv).map_err(|_| CasError::CannotSolve)?;
-            let Some(m) = exact_near(var, v, counts) else {
+            let Some(m) = exact_near(var, v, counts, conditions) else {
                 dropped = true;
                 continue;
             };
@@ -253,30 +254,50 @@ pub(super) fn whole_numeric(
 }
 
 /// Den eksakte verdien av `var` nær roten `v` der den første grensen er et helt tall: `n = 5` for
-/// grensen `n`, `n = 11/2` for grensen `2n` når 2n ≈ 11. `None` når grensen ikke er nær et helt
-/// tall der, eller verdien ikke kan finnes eksakt.
-fn exact_near(var: &str, v: f64, counts: &[Count]) -> Option<Expr> {
+/// grensen `n`, `n = 11/2` for grensen `2n` når 2n ≈ 11. Av flere kandidater gjelder den nærmeste
+/// som ikke bryter søkebetingelsene (`0 ≤ n ≤ 1`; rettingsrunde 2: ±10^-7 ligger begge nær 10^-7).
+/// `None` når grensen ikke er nær et helt tall der, eller verdien ikke kan finnes eksakt.
+fn exact_near(var: &str, v: f64, counts: &[Count], conditions: &[Expr]) -> Option<Expr> {
     let near = |x: f64| x.abs() < 1e15 && (x - x.round()).abs() <= 1e-9 * x.abs().max(1.0);
     let at_v = |e: &Expr| {
         let point = Expr::Number(skolecas_expr::Number::decimal(v)?);
         eval_f64(&crate::substitute(e, var, &point).ok()?, &EmptyEnv).ok()
     };
-    let Some(c) = counts.first() else { return near(v).then(|| Expr::int(v.round() as i64)) };
-    let b = at_v(&c.bound).filter(|b| near(*b))?;
-    let target = Expr::int(b.round() as i64);
-    if matches!(&c.bound, Expr::Symbol(s) if s == var) {
-        return Some(target);
-    }
-    crate::solve(&Expr::equation(c.bound.clone(), target), &[var.to_owned()])
-        .ok()?
-        .into_iter()
-        .find_map(|s| match s {
-            Solution::Values { values, exact: true, conditions } if conditions.is_empty() => {
-                let [(name, x)] = values.as_slice() else { return None };
-                let close =
-                    eval_f64(x, &EmptyEnv).is_ok_and(|x| (x - v).abs() <= 1e-6 * v.abs().max(1.0));
-                (name == var && close).then(|| x.clone())
-            }
-            _ => None,
+    let allowed = |x: &Expr| {
+        conditions.iter().all(|c| {
+            crate::substitute(c, var, x).map_or(true, |c| crate::decide(&c) != Some(false))
         })
+    };
+    let candidates = match counts.first() {
+        None => vec![Expr::int(v.round() as i64)].into_iter().filter(|_| near(v)).collect(),
+        Some(c) => {
+            let b = at_v(&c.bound).filter(|b| near(*b))?;
+            let target = Expr::int(b.round() as i64);
+            if matches!(&c.bound, Expr::Symbol(s) if s == var) {
+                vec![target]
+            } else {
+                crate::solve(&Expr::equation(c.bound.clone(), target), &[var.to_owned()])
+                    .ok()?
+                    .into_iter()
+                    .filter_map(|s| match s {
+                        Solution::Values { values, exact: true, conditions }
+                            if conditions.is_empty() =>
+                        {
+                            match values.as_slice() {
+                                [(name, x)] if name == var => Some(x.clone()),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            }
+        }
+    };
+    candidates
+        .into_iter()
+        .filter_map(|x| eval_f64(&x, &EmptyEnv).ok().map(|f| ((f - v).abs(), x)))
+        .filter(|(d, x)| *d <= 1e-6 * v.abs().max(1.0) && allowed(x))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, x)| x)
 }

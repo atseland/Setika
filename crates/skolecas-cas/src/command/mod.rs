@@ -421,6 +421,16 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             });
             // Likningen slik den står, til kontrollen av røttene i `NLøs`.
             let equation = count.as_ref().map(|_| args[0].clone());
+            // Søkebetingelsene (`0 ≤ n ≤ 1`), som en eksakt kandidat i `NLøs` ikke må bryte.
+            let conditions: Vec<Expr> = args
+                .iter()
+                .skip(1)
+                .filter(|a| is_condition(a))
+                .flat_map(|a| match a {
+                    Expr::List(items) => items.clone(),
+                    other => vec![other.clone()],
+                })
+                .collect();
             // Med antakelser (`n > 0`) godtar løseren bare én likning, så grensene i en likning
             // sjekkes etterpå i stedet (runde 2: L2-G-4). En ulikhet trenger grensen i oppgaven.
             let assumed = matches!(equation, Some(Expr::Equation { .. }))
@@ -446,7 +456,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             let result = run(command(op), &args, mode, &wrong)?;
             let result = match (&count, &equation) {
                 (Some((var, counts)), Some(equation)) if command(op) == Command::NumericSolve => {
-                    counts::whole_numeric(result, var, counts, equation)?
+                    counts::whole_numeric(result, var, counts, equation, &conditions)?
                 }
                 (Some((var, counts)), _) => counts::whole(result, var, counts)?,
                 (None, _) => result,
