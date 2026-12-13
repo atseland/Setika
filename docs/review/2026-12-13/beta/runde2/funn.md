@@ -24,17 +24,19 @@ Kilder: `L1–L5-gpt.md`, `L1–L5-claude.md`, `kryss-gpt-om-claude.md` og `krys
 
 ## R2-GEO: Geometri og grafikk (skolecas-geo)
 
+Status 2026-12-14: rettet på grenen `t3/fix-r2-geo-findings` unntatt det som står i `docs/gjenstar.md` (L3-C-6, vinkelverktøyet for linjer, flyttallsradius i kjeglesnitt fra verktøy og sirkel gjennom tre punkter). Rettingsrunde 1 etter GPT-review: like grafer avvises før søket bare når motoren har vist at differansen er null overalt (`x` mot `x + 10^-15·x` gir origo), radius med navn kvadreres eksakt, og snappingen av kvarte omdreininger gjelder bare avrunding fra gradomregning. Rettingsrunde 2: `geo.sameGraphs` bare når begge grafene er én forskrift uten vilkår, bevist definert for alle x, og motoren viser at differansen er null. En lik gren gir de andre punktene (`x` mot `x, x < 10; 2x - 11, x >= 10` gir (11, 11)), og like grafer med ulik definisjonsmengde (`x²/x`, `sqrt(x)^2`, `ln(x²)` mot `2ln x`, `x, x > 100`) gir den nye meldingen `geo.graphsOverlap`.
+
 | ID | Alvor | Funn | Merknad |
 |---|---|---|---|
-| L3-G-1 = L3-C-2 | blokker | Røring mellom graf og sirkel med desimalradius mister punktet eller forskyver det | begge: blokker |
-| L3-C-3 | blokker | `Skjæring` av like grafer (`2^x`, `e^(x ln 2)`) gir 50 falske punkter | begge: blokker |
-| L3-C-5 = L3-G-3 | viktig | `Mangekant(A,B,C,A)` meldes som at den krysser seg selv (regresjon fra R-GEO) | |
-| L3-C-4 | viktig | Eksakt skjæring mellom graf og sirkel gjør draing treg (50–180 ms per omregning; regresjon fra R-GEO) | |
-| L3-C-1 | viktig | Avrundingsstøy i avledede verdier (`y = 6.1·10^-17`) | |
-| L3-C-7 | viktig | `Vinkel(linje, linje)` virker ikke i 2D | |
-| L3-G-4 = L3-C-8 | mindre | Like grafer blir stående uregnet i CAS uten melding | Claude: mindre |
-| L3-G-2 | mindre | Kryssjekken av mangekanter omgås med beregnede hjørner | Claude: mindre |
-| L3-C-6 | mindre | Kryssende areal blir `?` uten forklaring i 2D | |
+| L3-G-1 = L3-C-2 | blokker | Røring mellom graf og sirkel med desimalradius mister punktet eller forskyver det | begge: blokker. Rettet: r² kvadreres eksakt fra radiusen slik den er skrevet, også i sirkel gjennom et punkt og i kjeglesnitt skrevet som likning |
+| L3-C-3 | blokker | `Skjæring` av like grafer (`2^x`, `e^(x ln 2)`) gir 50 falske punkter | begge: blokker. Rettet: motoren melder «null overalt», og figuren gir `geo.sameGraphs` |
+| L3-C-5 = L3-G-3 | viktig | `Mangekant(A,B,C,A)` meldes som at den krysser seg selv (regresjon fra R-GEO) | Rettet: like nabohjørner er en kant med lengde null |
+| L3-C-4 | viktig | Eksakt skjæring mellom graf og sirkel gjør draing treg (50–180 ms per omregning; regresjon fra R-GEO) | Rettet: under en bevegelse bare numerisk, eksakt ved slipp. Målt 30–1200 ms før, 1–5 ms etter per steg (release, Mac mini) |
+| L3-C-1 | viktig | Avrundingsstøy i avledede verdier (`y = 6.1·10^-17`) | Rettet ved kilden: eksakte sin/cos for hele kvarte omdreininger. Andre vinkler (30°) har fortsatt vanlig flyttallsavrunding |
+| L3-C-7 | viktig | `Vinkel(linje, linje)` virker ikke i 2D | Rettet for skrevet kommando (0°–90°, som i 3D). Verktøyet står i `docs/gjenstar.md` |
+| L3-G-4 = L3-C-8 | mindre | Like grafer blir stående uregnet i CAS uten melding | Claude: mindre. Rettet: CAS-raden gir `geo.sameGraphs` |
+| L3-G-2 | mindre | Kryssjekken av mangekanter omgås med beregnede hjørner | Rettet: `(2,1)+(2,2)`, `2*(2,1.5)`, `(8,6)/2` og `-(-4,-3)` kontrolleres |
+| L3-C-6 | mindre | Kryssende areal blir `?` uten forklaring i 2D | Ikke rettet, står i `docs/gjenstar.md` |
 
 ## R2-WEB: Webappen og filer
 

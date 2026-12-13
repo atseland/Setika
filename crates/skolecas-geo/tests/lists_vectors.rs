@@ -321,3 +321,25 @@ fn renaming_follows_into_lists_and_vectors() {
     assert_eq!(shown(&c, c.find("u").unwrap()), "u = P + B");
     near(c.eval_function(c.find("f").unwrap(), &[3.0]).unwrap(), 6.0);
 }
+
+/// L3-C-7: vinkelen mellom to linjer i planet er den minste vinkelen mellom retningene, som i
+/// rommet. Vektorer beholder vinkelen mellom retningene (opptil 180°).
+#[test]
+fn the_angle_between_two_lines_is_the_smaller_one() {
+    use std::f64::consts::FRAC_PI_4;
+    let mut c = Construction::new();
+    all(&mut c, &["l = Linje((0, 0), (1, 1))", "m = Linje((0, 0), (1, 0))"]);
+    let angle = one(&mut c, "α = Vinkel(l, m)");
+    assert_eq!(kind(&c, angle), K::Angle);
+    near(number(&c, angle), FRAC_PI_4);
+    // Linjen gjennom (0, 0) og (-1, 1) danner 135° med m som retninger, men 45° som linjer.
+    all(&mut c, &["n = Linje((0, 0), (-1, 1))", "s = Linjestykke((0, 0), (3, 0))"]);
+    near(value(&mut c, "Vinkel(n, m)"), FRAC_PI_4);
+    near(value(&mut c, "Vinkel(s, n)"), FRAC_PI_4);
+    near(value(&mut c, "Vinkel(Vektor((-1, 1)), m)"), FRAC_PI_4);
+    near(value(&mut c, "Vinkel(l, n)"), 2.0 * FRAC_PI_4);
+    near(value(&mut c, "Vinkel(Vektor((-1, 1)), Vektor((1, 0)))"), 3.0 * FRAC_PI_4);
+    // Et punkt og en linje har ingen vinkel; meldingen nevner formene som virker.
+    let message = refused(&mut c, "Vinkel((1, 2), l)");
+    assert!(message.contains("to rette linjer"), "{message}");
+}

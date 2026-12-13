@@ -217,6 +217,10 @@ impl State {
             object.approximate = flags.approximate;
         }
         crate::paths::mark_pending(self, id);
+        // Et skjæringssøk som bare er gjort numerisk under bevegelsen, gjøres eksakt ved slipp.
+        if flags.coarse {
+            self.deferred.pending.insert(id);
+        }
     }
 
     /// Regn ut `changed` og alt som avhenger av dem på nytt.
