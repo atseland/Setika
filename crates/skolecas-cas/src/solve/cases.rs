@@ -212,6 +212,14 @@ pub(super) fn cases(vars: &[String], level: &Level, out: &mut Vec<Solution>) -> 
             continue;
         }
         let mut raw = general.clone();
+        // Betingelser fra likningene som fortsatt avhenger av en fri ukjent, står på svaret:
+        // `x = y − 1` med `x − 1 ≠ 0` gjelder bare for `y ≠ 2` (runde 2: L2-C-10).
+        for c in &level.unknown_conditions {
+            let c = assignment.iter().fold(c.clone(), |acc, (v, x)| acc.subs(v, x));
+            if vars.iter().any(|v| c.argument().depends_on(v)) && !raw.contains(&c) {
+                raw.push(c);
+            }
+        }
         if assignment.is_empty() {
             let Some(rest) = finish_conditions(&raw)? else { continue };
             if equalities.is_empty() && rest.is_empty() {

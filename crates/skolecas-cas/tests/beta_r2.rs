@@ -77,6 +77,20 @@ fn count_with_assumption() {
     ]);
 }
 
+/// L2-C-10: et system med uendelig mange løsninger beholder definisjonsmengden til likningene.
+#[test]
+fn systems_keep_the_domain() {
+    table(&[
+        ("Løs({y = (x^2 - 1)/(x - 1), y = x + 1}; x, y)", "{Når(x = y - 1, y != 2)}"),
+        ("Løs({x/x = 1, x + y = 2}; x, y)", "{Når(x = 2 - y, y != 2)}"),
+        // Uendret: enkeltløsninger sjekkes mot definisjonsmengden som før.
+        ("Løs({y = (x^2 - 1)/(x - 1), y = 3}; x, y)", "{{x = 2, y = 3}}"),
+        ("Løs({y = (x^2 - 1)/(x - 1), y = 2}; x, y)", "{}"),
+        ("Løs({x + y = 2, x - y = 0}; x, y)", "{{x = 1, y = 1}}"),
+        ("Løs({x + y = 2, 2x + 2y = 4}; x, y)", "{x = 2 - y}"),
+    ]);
+}
+
 /// L2-G-6: `NLøs` godtar bare et helt antall som passer eksakt i likningen.
 #[test]
 fn numeric_counts_are_checked_exactly() {
