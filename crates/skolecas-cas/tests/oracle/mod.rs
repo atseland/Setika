@@ -369,12 +369,44 @@ pub fn equation(input: &Expr, var: &str, sols: &[Solution]) -> Check {
     params.retain(|n| n != var);
     let base =
         Vals(params.iter().enumerate().map(|(i, n)| (n.clone(), 2.7 + 1.3 * i as f64)).collect());
+    // En identitet der uttrykket er definert (`x/x = 1` gir `x < 0, x > 0`): likningen skal
+    // holde inne i intervallene og ikke ha løsninger utenfor dem.
+    let intervals: Vec<(f64, f64)> = sols
+        .iter()
+        .filter_map(|s| match s {
+            Solution::Interval { interval: Expr::Interval { start, end, .. }, .. } => {
+                Some((ev(start, &base), ev(end, &base)))
+            }
+            _ => None,
+        })
+        .collect();
+    if !intervals.is_empty() {
+        if sols.iter().any(|s| !matches!(s, Solution::Interval { .. })) {
+            return Err("intervall blandet med andre svar på en likning".into());
+        }
+        for x in POINTS {
+            let inside = intervals.iter().any(|(a, b)| x > *a && x < *b);
+            match residual(&l, &r, &base.with(var, x)) {
+                Some((d, s)) if inside && d.abs() > 1e-7 * s => {
+                    return Err(format!("intervallet er galt i {var} = {x}"));
+                }
+                None if inside => {
+                    return Err(format!("intervallet tar med {var} = {x}, der det er udefinert"));
+                }
+                Some((d, s)) if !inside && d.abs() <= 1e-7 * s => {
+                    return Err(format!("intervallene mangler {var} = {x}"));
+                }
+                _ => {}
+            }
+        }
+        return Ok(());
+    }
     let mut found = Vec::new();
     let mut all = false;
     for s in sols {
         match s {
             Solution::All { .. } => all = true,
-            Solution::Interval { .. } => return Err("intervall som svar på en likning".into()),
+            Solution::Interval { .. } => unreachable!("intervallene er behandlet over"),
             Solution::Values { values, exact, .. } => {
                 let Some((_, e)) = values.iter().find(|(n, _)| n == var) else {
                     return Err("løsningen mangler den ukjente".into());

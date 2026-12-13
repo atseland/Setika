@@ -11,7 +11,7 @@ use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
 use crate::sign;
-use crate::simplify::simplify;
+use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Solution};
 
 /// Et endepunkt: `node` er `None` for uendelig.
@@ -337,7 +337,11 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     if numeric::has_steps(&difference) {
         return unsupported(msg!("cas.inequalitySteps"));
     }
-    let sides = Sides { left: Fun::new(&left, var)?, right: Fun::new(&right, var)? };
+    // Er sidene like (`(x² − 1)/(x + 1) ≤ x − 1`), skal ikke avrunding i flyttallene avgjøre:
+    // samme side på begge sider gjør dem like overalt der uttrykket er definert.
+    let identical = simplify::is_zero(&difference);
+    let right_fun = if identical { Fun::new(&left, var)? } else { Fun::new(&right, var)? };
+    let sides = Sides { left: Fun::new(&left, var)?, right: right_fun };
     let mut points = Vec::new();
     if difference.depends_on(var) {
         let special = solve::boundaries(&conditions, var);
@@ -433,10 +437,7 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
         Expr::Equation { .. } => {
             let roots = solve::equation(expr, var, Domain::Real)?;
             if roots.all {
-                return Ok(vec![Piece {
-                    low: End::infinite(f64::NEG_INFINITY),
-                    high: End::infinite(f64::INFINITY),
-                }]);
+                return defined(expr, var);
             }
             let mut out = Vec::new();
             for r in roots.list {
@@ -454,6 +455,25 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
         }
         _ => unsupported(msg!("cas.expectedInequality")),
     }
+}
+
+/// Der `expr` er definert, slik det er skrevet: en identitet som `x/x = 1` gjelder bare der
+/// (`x ≠ 0`), og ikke på hele tallinja.
+fn defined(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
+    let mut conditions = Vec::new();
+    constraint::as_written(expr, var, &mut conditions);
+    let mut acc =
+        vec![Piece { low: End::infinite(f64::NEG_INFINITY), high: End::infinite(f64::INFINITY) }];
+    for c in &conditions {
+        let op = match c {
+            Constraint::NonZero(_) => RelOp::Ne,
+            Constraint::Positive(_) => RelOp::Gt,
+            Constraint::NonNegative(_) => RelOp::Ge,
+        };
+        let condition = Expr::relation(op, convert::to_expr(c.argument())?, Expr::int(0));
+        acc = intersect(&acc, &set(&condition, var)?);
+    }
+    Ok(acc)
 }
 
 fn end_expr(e: &End) -> Result<Expr> {
