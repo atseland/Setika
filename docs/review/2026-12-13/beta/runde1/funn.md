@@ -32,7 +32,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L3-C-4 | viktig | Punkt på en funksjonsgraf, og tangent til en graf, mangler |
 | L3-G-3, L3-G-5, L3-C-5, L3-C-6, L3-C-7 | mindre | Smal topp, toleranse ved tangering, villedende feilmeldinger, 3D-navn på blandet språk |
 
-## R-CAS: CAS (rettet i grenen `t3/rett-r-cas-beta-runde1`, ikke flettet; rettingsrunde 1 og 2 etter review gjort (runde 2: knekkpunkter og fortegn i det stykkevise søket avgjøres eksakt): nullpunkter ved siden av abs-nullintervall, eksakt likhet i fortegnsskjemaet og mellom grensene, eksakte vilkår i `Bytt`; rest i gjenstar E33)
+## R-CAS: CAS (flettet 2026-12-13 etter review og to rettingsrunder; siste GPT-kontroll ren (runde 2: knekkpunkter og fortegn i det stykkevise søket avgjøres eksakt): nullpunkter ved siden av abs-nullintervall, eksakt likhet i fortegnsskjemaet og mellom grensene, eksakte vilkår i `Bytt`; rest i gjenstar E33)
 | ID | Alvor | Funn |
 |---|---|---|
 | L2-G-1 | blokker | `Løs(x/x=1)` og lignende gir hele intervallet, fordi definisjonsmengden blir borte (`candidates.rs:556`) |
