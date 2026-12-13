@@ -157,6 +157,26 @@ impl Sides {
     }
 }
 
+/// Nullpunktene til `u` i hver `|u|` i `f`, merket for kontroll (der er `f` null bare hvis
+/// den opprinnelige siden er det).
+fn kinks(f: &Node, var: &str, out: &mut Vec<solve::Root>) -> Result<()> {
+    if let Node::Func(name, args) = f
+        && name == "abs"
+        && let [u] = args.as_slice()
+        && u.depends_on(var)
+    {
+        let roots = solve::zeros(&solve::prepare(u, var), var, Domain::Real, 0)?;
+        if roots.all {
+            return Err(CasError::CannotSolve);
+        }
+        out.extend(roots.list.into_iter().map(solve::Root::checked));
+    }
+    for c in f.children() {
+        kinks(c, var, out)?;
+    }
+    Ok(())
+}
+
 fn collect(
     points: &mut Vec<Critical>,
     f: &Node,
@@ -188,6 +208,13 @@ fn collect(
                 return Err(CasError::CannotSolve);
             }
             found.into_iter().filter_map(solve::Root::approximate).collect()
+        }
+        // `|x − 1| + |x + 1| − 2` er null på hele `[−1, 1]`: knekkpunktene blir delepunkter, og
+        // prøvepunktene avgjør hvert intervall (L2-C-13).
+        Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManySolutions").code => {
+            let mut out = Vec::new();
+            kinks(f, var, &mut out)?;
+            out
         }
         Err(e) => return Err(e),
     };
@@ -260,7 +287,8 @@ fn between(
             undefined += 1;
             continue;
         }
-        if p == q {
+        // Like sider kan skille seg i siste siffer (`|x − 3| − |x + 1|` er 4 for x < −1).
+        if (p - q).abs() <= 1e-12 * p.abs().max(q.abs()) {
             equal = true;
             continue;
         }
@@ -272,6 +300,8 @@ fn between(
     }
     match verdict {
         Some(true) if undefined > 0 => Err(CasError::CannotSolve),
+        // Like sider i noen prøvepunkter og ikke i andre: et nullintervall uten delepunkter rundt.
+        Some(v) if equal && v != matches!(op, RelOp::Le | RelOp::Ge) => Err(CasError::CannotSolve),
         Some(v) => Ok(v),
         // Sidene er like i hele intervallet, eller udefinerte i hele intervallet.
         None => Ok(equal && matches!(op, RelOp::Le | RelOp::Ge)),

@@ -251,6 +251,11 @@ impl Root {
         Root { value: self.value.subs(p, &node::n(k)), param: None, ..self.clone() }
     }
 
+    /// Roten merket for kontroll i den opprinnelige likningen.
+    pub(crate) fn checked(self) -> Root {
+        Root { check: true, ..self }
+    }
+
     /// Kommer roten fra en omforming som kan gi falske løsninger?
     pub(crate) fn needs_check(&self) -> bool {
         self.check

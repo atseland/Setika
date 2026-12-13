@@ -135,6 +135,22 @@ fn substituted_false_conditions_drop_the_branch() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-13: en ulikhet der sidene er like på et helt intervall, løses med fortegnsskjema.
+#[test]
+fn abs_sums_equal_on_an_interval() {
+    exact(&[
+        ("Løs(abs(x - 1) + abs(x + 1) < 2)", "{}"),
+        ("Løs(abs(x - 1) + abs(x + 1) >= 2)", "{Alle(x)}"),
+        ("Løs(abs(x - 1) + abs(x + 1) <= 2)", "{-1 <= x and x <= 1}"),
+        ("Løs(abs(x - 1) + abs(x + 1) > 2)", "{x < -1, x > 1}"),
+        ("Løs(abs(x - 3) - abs(x + 1) < 4)", "{x > -1}"),
+        ("Løs(abs(x - 1) + abs(x + 1) < 2, -5 <= x <= 5)", "{}"),
+        // Uendret.
+        ("Løs(abs(x - 1) + abs(x + 1) <= 4)", "{-2 <= x and x <= 2}"),
+        ("Løs(abs(x) > x)", "{x < 0}"),
+    ]);
+}
+
 /// L2-C-12: en logaritme med grunntall som ikke er positivt, eller er 1, finnes ikke.
 #[test]
 fn logarithm_needs_a_proper_base() {
