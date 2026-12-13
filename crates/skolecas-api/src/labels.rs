@@ -3,18 +3,22 @@
 use skolecas_expr::to_text;
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, LabelContent};
 
-use crate::format::decimal_text;
+use crate::format::{decimal_text, tidy_coordinates};
 use crate::object;
 
 /// Verdien slik etiketten viser den, eller `None` når objektet ikke har noen å vise.
 pub(crate) fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
     Some(match &o.value {
-        GeoValue::Point(p) => format!("({}, {})", decimal_text(p.x), decimal_text(p.y)),
+        GeoValue::Point(p) => {
+            let [x, y] = tidy_coordinates([p.x, p.y]);
+            format!("({}, {})", decimal_text(x), decimal_text(y))
+        }
         GeoValue::Number(v) => decimal_text(*v),
         GeoValue::Space(_) if object::decimal_value(o).is_some() => object::decimal_value(o)?.text,
         GeoValue::Segment { start, end } => decimal_text(start.distance(*end)),
         GeoValue::Vector { start, end } => {
-            format!("({}, {})", decimal_text(end.x - start.x), decimal_text(end.y - start.y))
+            let [x, y] = tidy_coordinates([end.x - start.x, end.y - start.y]);
+            format!("({}, {})", decimal_text(x), decimal_text(y))
         }
         _ if o.kind.is_sampled() || matches!(o.definition, Definition::Expression(_)) => {
             let text = to_text(&c.definition_expr(o.id).ok()?);

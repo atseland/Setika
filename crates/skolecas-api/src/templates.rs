@@ -3,7 +3,7 @@
 use skolecas_expr::{Expr, to_text};
 use skolecas_geo::{Construction, GeoObject, GeoValue, TextPiece};
 
-use crate::format::decimal_text;
+use crate::format::{decimal_text, tidy_coordinates};
 use crate::object;
 
 /// Verdien av et objekt nevnt i en tekst.
@@ -11,7 +11,10 @@ fn of_object(c: &Construction, o: &GeoObject) -> String {
     match &o.value {
         GeoValue::Number(v) => decimal_text(*v),
         GeoValue::Segment { start, end } => decimal_text(start.distance(*end)),
-        GeoValue::Point(p) => format!("({}, {})", decimal_text(p.x), decimal_text(p.y)),
+        GeoValue::Point(p) => {
+            let [x, y] = tidy_coordinates([p.x, p.y]);
+            format!("({}, {})", decimal_text(x), decimal_text(y))
+        }
         GeoValue::Undefined => "?".to_owned(),
         GeoValue::Text(text) => text.clone(),
         // Verdiene, ikke definisjonen (`A^-1`).

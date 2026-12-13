@@ -12,7 +12,7 @@ use skolecas_expr::msg;
 use skolecas_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
 use skolecas_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
-use crate::format::{Value, decimal_text, pixel_decimals};
+use crate::format::{Value, decimal_text, pixel_decimals, tidy_coordinates};
 use crate::toolbox;
 use crate::{Session, ToolResult, ValueDto, labels};
 
@@ -369,7 +369,8 @@ fn encode(scene: Scene3) -> SceneDto {
 // Verdier i algebrafeltet.
 
 fn tuple(v: Vec3) -> Value {
-    Value::Tuple(vec![Value::Number(v.x), Value::Number(v.y), Value::Number(v.z)])
+    let [x, y, z] = tidy_coordinates([v.x, v.y, v.z]);
+    Value::Tuple(vec![Value::Number(x), Value::Number(y), Value::Number(z)])
 }
 
 /// Heltallskoeffisienter forkortes med største felles faktor.

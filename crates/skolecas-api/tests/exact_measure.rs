@@ -59,6 +59,53 @@ fn area_of_a_written_polygon_is_exact() {
     assert_eq!(answer(&eval(&mut s, 1, "Areal(T)", CasMode::Exact)), "6");
 }
 
+/// L3-G-4: en mangekant som krysser seg selv har ikke noe areal; raden sier hvorfor i stedet for
+/// å vise 0 eller et tall fra trekantene som kansellerer hverandre.
+#[test]
+fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
+    let code = |s: &mut Session, text: &str| match s.cas_eval(1, text, CasMode::Exact) {
+        CasResult::Error { error, .. } => error.code,
+        CasResult::Ok { row } => {
+            row.error.map(|e| e.code).unwrap_or_else(|| panic!("{text}: {:?}", row.output))
+        }
+    };
+    let mut s = Session::new();
+    for text in [
+        "A = (0, 0)",
+        "B = (2, 2)",
+        "C = (0, 2)",
+        "D = (2, 0)",
+        "p = Mangekant(A, B, C, D)",
+        // Asymmetrisk: lisseformelen gir 9/2, riktig fylt areal er 5,1.
+        "E = (0, 0)",
+        "F = (4, 3)",
+        "G = (0, 3)",
+        "H = (1, 0)",
+        "q = Mangekant(E, F, G, H)",
+        // Samme hjørner i rekkefølge uten kryss: et vanlig areal.
+        "r = Mangekant(A, D, B, C)",
+    ] {
+        make(&mut s, text);
+    }
+    assert_eq!(code(&mut s, "Areal(p)"), "geo.polygonCrosses");
+    assert_eq!(code(&mut s, "Areal(q)"), "geo.polygonCrosses");
+    assert_eq!(code(&mut s, "Areal(Mangekant((0,0),(4,3),(0,3),(1,0)))"), "geo.polygonCrosses");
+    assert_eq!(answer(&eval(&mut s, 1, "Areal(r)", CasMode::Exact)), "4");
+
+    // Hjørner med navn: en glider og en CAS-definisjon er oppløst før kontrollen (Codex-review).
+    make(&mut s, "t = 4");
+    assert_eq!(code(&mut s, "Areal(Mangekant((0,0),(t,3),(0,3),(1,0)))"), "geo.polygonCrosses");
+    let mut d = Session::new();
+    eval(&mut d, 1, "u := 4", CasMode::Exact);
+    assert_eq!(
+        match d.cas_eval(2, "Areal(Mangekant((0,0),(u,3),(0,3),(1,0)))", CasMode::Exact) {
+            CasResult::Error { error, .. } => error.code,
+            CasResult::Ok { row } => row.error.map(|e| e.code).unwrap_or_default(),
+        },
+        "geo.polygonCrosses"
+    );
+}
+
 #[test]
 fn perimeter_of_a_written_polygon_is_exact() {
     let mut s = triangle();

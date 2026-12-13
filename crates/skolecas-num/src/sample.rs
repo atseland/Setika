@@ -270,6 +270,16 @@ fn clip(lines: Vec<Polyline>, rect: Rect) -> Vec<Polyline> {
 
 /// Liang–Barsky.
 fn clip_segment(a: Point, b: Point, r: Rect) -> Option<(Point, Point)> {
+    // Begge endepunktene utenfor samme side: segmentet er helt utenfor. Parameterregningen under
+    // kan ikke avgjøre det når y-verdiene er enorme (a.1 + t·d.1 kansellerer), og ga en falsk
+    // loddrett strek ved poler av like orden.
+    if (a.0 < r.x0 && b.0 < r.x0)
+        || (a.0 > r.x1 && b.0 > r.x1)
+        || (a.1 < r.y0 && b.1 < r.y0)
+        || (a.1 > r.y1 && b.1 > r.y1)
+    {
+        return None;
+    }
     let d = (b.0 - a.0, b.1 - a.1);
     let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
     for (p, q) in [(-d.0, a.0 - r.x0), (d.0, r.x1 - a.0), (-d.1, a.1 - r.y0), (d.1, r.y1 - a.1)] {
@@ -426,6 +436,33 @@ mod tests {
         let lines = plot("1/(x-0.0123)^2", -5.0, 5.0);
         assert_eq!(lines.len(), 2);
         assert_clipped(&lines);
+    }
+
+    /// L3-C-1: polen av like orden havner på et prøvepunkt. Segmentet mellom et punkt med y ~ 1e30
+    /// og et med y ~ 1e9 ligger helt over rammen og skal forkastes, ikke bli en loddrett strek.
+    #[test]
+    fn even_pole_on_sample_point_is_not_bridged() {
+        for (src, xmin, xmax, px) in [
+            ("1/(x-1)^2", -5.0, 5.0, 800.0),
+            ("1/x^2", -5.0, 5.0, 1000.0),
+            ("1/x^2", -10.0, 10.0, 640.0),
+            ("1/x^2", -10.0, 10.0, 1920.0),
+            ("1/x^4", -5.0, 5.0, 1000.0),
+            ("1/x^2-3", -5.0, 5.0, 1000.0),
+            ("(x+1)/(x-2)^2", -6.0, 10.0, 800.0),
+        ] {
+            let e = parse(src).unwrap();
+            let lines = sample_function(&e, "x", &EmptyEnv, xmin, xmax, px, (-5.0, 5.0));
+            assert_eq!(lines.len(), 2, "{src} {px}: {lines:?}");
+            assert_clipped(&lines);
+            // Ingen loddrett strek som går fra x-aksen og opp.
+            for line in &lines {
+                for w in line.windows(2) {
+                    let vertical = (w[1].0 - w[0].0).abs() < 1e-3 && (w[1].1 - w[0].1).abs() > 5.0;
+                    assert!(!vertical, "{src} {px}: loddrett strek {w:?}");
+                }
+            }
+        }
     }
 
     #[expect(clippy::float_cmp, reason = "en trinnfunksjon har nøyaktig samme y på hvert trinn")]

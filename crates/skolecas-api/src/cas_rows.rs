@@ -889,6 +889,85 @@ pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions)
     measured_from(expr, c, definitions, &RefCell::default())
 }
 
+/// Navn oppløst til tall for kontrollen av mangekanter: enkle definisjoner (`t = 4`) og tall i
+/// konstruksjonen (glidere).
+struct CornerEnv<'a> {
+    c: &'a Construction,
+    definitions: &'a Definitions,
+    depth: u8,
+}
+
+impl skolecas_expr::Env for CornerEnv<'_> {
+    fn var(&self, name: &str) -> Option<f64> {
+        if let Some(d) = self.definitions.get(name) {
+            let plain = d.params.is_none() && d.sequence.is_none() && d.pieces.len() == 1;
+            let deeper = CornerEnv { depth: self.depth.checked_sub(1)?, ..*self };
+            return plain.then(|| skolecas_expr::eval_f64(&d.pieces[0].value, &deeper).ok())?;
+        }
+        self.c
+            .find(name)
+            .and_then(|id| self.c.value(id))
+            .and_then(skolecas_geo::GeoValue::as_number)
+    }
+}
+
+/// Hjørnet slik det ligger nå: et punkt i konstruksjonen, et navn definert som punkt, eller
+/// `(x, y)` der navnene i uttrykkene er oppløst.
+fn corner_point(
+    corner: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+    depth: u8,
+) -> Option<skolecas_geo::geom::Point2> {
+    let env = CornerEnv { c, definitions, depth };
+    match corner {
+        Expr::Tuple(xy) if xy.len() == 2 => {
+            let at = |e| skolecas_expr::eval_f64(e, &env).ok();
+            Some(skolecas_geo::geom::Point2::new(at(&xy[0])?, at(&xy[1])?))
+        }
+        Expr::Symbol(name) => {
+            if let Some(point) =
+                c.find(name).and_then(|id| c.value(id)).and_then(skolecas_geo::GeoValue::as_point)
+            {
+                return Some(point);
+            }
+            let d = definitions.get(name)?;
+            let plain = d.params.is_none() && d.sequence.is_none() && d.pieces.len() == 1;
+            let depth = depth.checked_sub(1)?;
+            plain.then(|| corner_point(&d.pieces[0].value, c, definitions, depth))?
+        }
+        _ => None,
+    }
+}
+
+/// Spør uttrykket etter arealet av en mangekant som krysser seg selv (L3-G-4)? Arealet er da ikke
+/// entydig, og raden sier fra i stedet for å vise et tall som ser riktig ut. Hjørner skrevet med
+/// navn (glidere og definisjoner) er oppløst før kontrollen.
+fn asks_area_of_crossing_polygon(expr: &Expr, c: &Construction, definitions: &Definitions) -> bool {
+    let crossing = |arg: &Expr| match arg {
+        Expr::Symbol(name) => c
+            .find(name)
+            .and_then(|id| c.value(id))
+            .and_then(skolecas_geo::GeoValue::as_polygon)
+            .is_some_and(skolecas_geo::geom::crosses_itself),
+        // Mangekanten skrevet rett inn.
+        Expr::Call { args: corners, .. } => {
+            let points: Option<Vec<skolecas_geo::geom::Point2>> =
+                corners.iter().map(|corner| corner_point(corner, c, definitions, 8)).collect();
+            points.is_some_and(|p| skolecas_geo::geom::crosses_itself(&p))
+        }
+        _ => false,
+    };
+    let is_area =
+        |name: &str| commands::named(name).any(|row| row.op == Op::Measure(MeasureOp::Area));
+    match expr {
+        Expr::Call { name, args } if is_area(name) && args.len() == 1 && crossing(&args[0]) => true,
+        other => {
+            other.children().into_iter().any(|e| asks_area_of_crossing_polygon(e, c, definitions))
+        }
+    }
+}
+
 /// Som [`measured`], og navnene på objektene som ble målt, legges i `used`.
 fn measured_from(
     expr: &Expr,
@@ -1029,6 +1108,9 @@ fn run(
     if mode == CasMode::Keep {
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
+    }
+    if asks_area_of_crossing_polygon(&expr, c, definitions) {
+        return Outcome::failed(msg!("geo.polygonCrosses"));
     }
     let predicate = is_predicate(&expr);
     let measures = RefCell::default();
