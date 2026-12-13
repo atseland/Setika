@@ -60,14 +60,16 @@ use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_function};
 
 pub use analysis::PointKind;
-pub use angle::{degree_decimal, degree_solutions, periodic_parts, signed_terms};
+pub use angle::{degree_decimal, degree_marked, degree_solutions, periodic_parts, signed_terms};
 #[cfg(target_arch = "wasm32")]
 pub use budget::set_cancel_probe;
 pub use budget::{
     cancel_calculation, cancellable, independent_calculations_allowed, with_time_limit,
 };
 pub use command::command_names;
-pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
+pub use command::{
+    Mode, Where, command_op, eval_command, eval_command_written, eval_graph, is_command,
+};
 pub use condition::{
     ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,
     join_solutions, solution_groups, split_condition,
@@ -115,7 +117,8 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
             Expr::binary(*op, go(lhs)?, go(rhs)?)
         }
-        Expr::List(v) => Expr::List(all(v)?),
+        // En gren med en betingelse som er blitt et usant tallutsagn (etter `Bytt`), faller bort.
+        Expr::List(v) => Expr::List(all(v)?.into_iter().filter(|e| !never(e)).collect()),
         Expr::Tuple(v) => Expr::Tuple(all(v)?),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
             start: Box::new(go(start)?),
@@ -154,10 +157,9 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
                     }
                     _ => {
                         let c = go(a)?;
-                        // Betingelser som er blitt tall som stemmer, faller bort.
-                        if i == 0
-                            || !(c.free_symbols().is_empty() && eval_f64(&c, &EmptyEnv) == Ok(1.0))
-                        {
+                        // Betingelser som er blitt tallutsagn som stemmer, faller bort. Avgjort
+                        // eksakt: `10^17 ≥ 10^17 + 1` er sant i flyttall.
+                        if i == 0 || decide(&c) != Some(true) {
                             out.push(c);
                         }
                     }
@@ -168,6 +170,14 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         other if matrix::involves(other) => matrix::apply(other, f)?,
         other => f(convert::from_expr(other)?)?,
     })
+}
+
+/// `Når(verdi, betingelser)` der en betingelse er et tallutsagn som ikke stemmer, som
+/// `x = 2i når −16 ≥ 0` etter `Bytt(…; k = 0)` (L2-C-6). Avgjort eksakt: flyttall ville slettet
+/// grenen i `a ≠ 10^12` med `a = 10^12 + 1`.
+fn never(e: &Expr) -> bool {
+    let Expr::Call { name, args } = e else { return false };
+    name == condition::WHEN && args.iter().skip(1).any(|c| decide(c) == Some(false))
 }
 
 /// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.

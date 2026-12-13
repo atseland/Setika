@@ -81,15 +81,24 @@ pub(crate) fn evaluate(node: &Node) -> Option<BigRational> {
             if q > 1 {
                 base = root(&base, q)?;
             }
-            let p = x.numer().to_i64().filter(|p| p.unsigned_abs() <= 200)?;
+            let p = x.numer().to_i64()?;
             if base.is_zero() {
                 return (p > 0).then(BigRational::zero);
             }
-            let size = base.numer().bits().max(base.denom().bits());
-            if size.saturating_mul(p.unsigned_abs()) > MAX_BITS {
-                return None;
+            // Kvadrering med avrunding etter hvert steg: `(1 + 10^-12)^(10^12)` tar 40 steg.
+            // Den relative feilen dobles per steg, og 64 steg er langt unna de 390 bitene.
+            let mut left = p.unsigned_abs();
+            let mut square = base;
+            let mut power = BigRational::one();
+            while left > 0 {
+                if left & 1 == 1 {
+                    power = trim(power * &square)?;
+                }
+                left >>= 1;
+                if left > 0 {
+                    square = trim(&square * &square)?;
+                }
             }
-            let power = num_traits::pow(base, p.unsigned_abs() as usize);
             trim(if p < 0 { power.recip() } else { power })
         }
         _ => None,

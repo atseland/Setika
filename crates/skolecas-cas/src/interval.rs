@@ -167,8 +167,26 @@ fn solution(var: &str, f: &Found) -> Result<Solution> {
     })
 }
 
+pub(crate) fn retry_between(e: &CasError) -> bool {
+    match e {
+        CasError::CannotSolve => true,
+        CasError::Unsupported(m) => m.code == msg!("cas.veryManySolutions").code,
+        _ => false,
+    }
+}
+
 fn zeros_in(equation: &Expr, var: &str, range: &Range) -> Result<Option<(Vec<Found>, bool)>> {
-    let roots = solve::equation(equation, var, Domain::Real)?;
+    let roots = match solve::equation(equation, var, Domain::Real) {
+        // Uten grenser kan familien ikke skrives med unntak; i intervallet prøves hvert medlem.
+        Err(e) if retry_between(&e) => {
+            let (Some(a), Some(b)) = (numeric::value(&range.low), numeric::value(&range.high))
+            else {
+                return Err(e);
+            };
+            solve::equation_between(equation, var, a, b).map_err(|_| e)?
+        }
+        other => other?,
+    };
     if roots.all {
         return Ok(None);
     }
@@ -185,7 +203,15 @@ fn zeros_in(equation: &Expr, var: &str, range: &Range) -> Result<Option<(Vec<Fou
 
 fn equation_on(expr: &Expr, var: &str, range: &Range) -> Result<Vec<Solution>> {
     let Some((mut list, approximate)) = zeros_in(expr, var, range)? else {
-        return unsupported(msg!("cas.identity"));
+        // En identitet gjelder der den er definert: `a = b` er da det samme som `a ≤ b`, og
+        // fortegnsskjemaet tar med definisjonsmengden (`tan(x) = sin(x)/cos(x)` uten `π/2`).
+        return match expr {
+            Expr::Equation { lhs, rhs } => {
+                let relation = Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone());
+                inequality_on(&relation, var, range)
+            }
+            _ => unsupported(msg!("cas.identity")),
+        };
     };
     list.sort_by(|a, b| a.value.total_cmp(&b.value));
     let mut kept: Vec<Found> = Vec::new();

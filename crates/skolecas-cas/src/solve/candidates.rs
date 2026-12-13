@@ -533,7 +533,15 @@ impl Prepared {
     /// Mulige løsninger, og om de måtte søkes numerisk.
     pub(super) fn candidates(&self, var: &str, domain: Domain) -> Result<(Roots, bool)> {
         let prepared = double_angles(&tangent_as_ratio(&prepare(&self.f, var)));
-        match zeros(&prepared, var, domain, 0) {
+        let found = zeros(&prepared, var, domain, 0).or_else(|e| {
+            // `2 sin(x) cos(x) = 1/2` går via `sin(2x)` (L2-C-4).
+            let halved = half_angle_products(&prepared);
+            if halved == prepared || !matches!(e, CasError::CannotSolve) {
+                return Err(e);
+            }
+            zeros(&halved, var, domain, 0).map_err(|_| e)
+        });
+        match found {
             Ok(mut r) => {
                 name_parameter(&mut r, &self.taken);
                 Ok((r, false))
@@ -575,6 +583,50 @@ pub(crate) fn equation(expr: &Expr, var: &str, domain: Domain) -> Result<Roots> 
         edge::supplement(&mut roots.list, &p.f, var, &p.conditions, SEARCHED);
     }
     finish(roots, domain)
+}
+
+/// Som [`equation`], for løsningene mellom `low` og `high`: periodiske familier deles i
+/// medlemmene der, så betingelser som bare noen av dem oppfyller, kan prøves for hvert
+/// (`cos(x)/(1 + sin(x)) = 0` har `π/2`, men ikke `3π/2`, L2-C-4). Medlemmer like utenfor
+/// grensene er med; kalleren sorterer dem bort.
+pub(crate) fn equation_between(expr: &Expr, var: &str, low: f64, high: f64) -> Result<Roots> {
+    const MAX_MEMBERS: i64 = 1_000;
+    let p = Prepared::new(expr, var, Domain::Real)?;
+    if p.is_identity(var) || p.f.symbols().iter().any(|s| s != var) {
+        return Err(CasError::CannotSolve);
+    }
+    let (roots, searched) = p.candidates(var, Domain::Real)?;
+    if searched {
+        return Err(CasError::CannotSolve);
+    }
+    let mut list = Vec::new();
+    for mut root in roots.list {
+        root.conditions.clear();
+        if root.param.is_none() {
+            list.push(root);
+            continue;
+        }
+        let at = |k: i64| numeric::value(&root.member(k).value);
+        let (Some(o), Some(one), Some(two)) = (at(0), at(1), at(2)) else {
+            return Err(CasError::CannotSolve);
+        };
+        let period = one - o;
+        // Bare familier med fast avstand (`a + k·p`) kan telles.
+        if period == 0.0
+            || !period.is_finite()
+            || ((two - one) - period).abs() > 1e-9 * period.abs()
+        {
+            return Err(CasError::CannotSolve);
+        }
+        let (x, y) = ((low - o) / period, (high - o) / period);
+        let (first, last) = (x.min(y).floor() - 1.0, x.max(y).ceil() + 1.0);
+        if !(last - first).is_finite() || last - first > MAX_MEMBERS as f64 {
+            return Err(CasError::CannotSolve);
+        }
+        list.extend((first as i64..=last as i64).map(|k| root.member(k)));
+    }
+    let list = admissible(list, &p.test(var)).ok_or(CasError::CannotSolve)?;
+    finish(Roots::of(list), Domain::Real)
 }
 
 pub(super) fn finish(mut roots: Roots, domain: Domain) -> Result<Roots> {

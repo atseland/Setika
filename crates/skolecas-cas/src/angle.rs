@@ -200,7 +200,19 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
         Some([Expr::Symbol(s)]) => s.clone(),
         _ => solve::default_variable(&first.free_symbols()).ok()?,
     };
-    let angle = has_call(first, &TRIG) && only_angle(first, &var);
+    // `Løs({sin(x) = 1/2, 0 <= x <= 180}; x)`: grensene i lista sier ikke om x er en vinkel;
+    // likningene gjør det (L2-G-4).
+    let equations: Vec<&Expr> = match first {
+        Expr::List(items) => items
+            .iter()
+            .filter(|i| {
+                !matches!(i, Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. })
+            })
+            .collect(),
+        other => vec![other],
+    };
+    let angle = !equations.is_empty()
+        && equations.iter().all(|e| has_call(e, &TRIG) && only_angle(e, &var));
     let list = |v: &Expr| match v {
         Expr::List(items) if !items.is_empty() => {
             items.iter().map(|i| degree_item(i, angle)).collect::<Option<_>>().map(Expr::List)
@@ -234,6 +246,18 @@ fn inverses_in_degrees(e: &Expr) -> Result<Expr> {
 fn has_degree_marker(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, .. } if name == DEGREES)
         || e.children().into_iter().any(has_degree_marker)
+}
+
+/// Løsningen i en gren fra [`degree_solutions`] (`x = asin(2/3)` i `Når(x = asin(2/3), Grader())`)
+/// når gradmerket er den eneste betingelsen.
+pub fn degree_marked(e: &Expr) -> Option<&Expr> {
+    match e {
+        Expr::Call { name, args } if name == WHEN => match args.as_slice() {
+            [value, Expr::Call { name, args }] if name == DEGREES && args.is_empty() => Some(value),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Desimalformen av et svar fra [`degree_solutions`]. `None` for svar uten gradmerke.

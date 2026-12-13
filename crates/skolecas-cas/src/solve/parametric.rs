@@ -299,6 +299,19 @@ pub(crate) fn single(
         assumed(equation(expr, var, domain)?, var, assumptions)?
     };
     if roots.all {
+        // `x/x = 1` gjelder for `x ≠ 0`: der definisjonsmengden er et endelig antall intervaller,
+        // gis de. Ellers (periodiske unntak) står «alle tall der uttrykket er definert».
+        if let Expr::Equation { lhs, rhs } = expr
+            && !parameters
+            && domain == Domain::Real
+            && assumptions.is_empty()
+            && let Ok(pieces) = crate::inequality::solve_inequality(
+                &Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone()),
+                var,
+            )
+        {
+            return Ok(pieces);
+        }
         return Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
     }
     if roots.list.is_empty() && symbolic_power(expr, var) {

@@ -1,5 +1,6 @@
 //! Ulikheter i én variabel, løst med fortegnsskjema.
 
+use num_rational::BigRational;
 use skolecas_expr::msg;
 use std::cmp::Ordering;
 
@@ -11,7 +12,7 @@ use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
 use crate::sign;
-use crate::simplify::simplify;
+use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Solution};
 
 /// Et endepunkt: `node` er `None` for uendelig.
@@ -157,6 +158,143 @@ impl Sides {
     }
 }
 
+/// Nullpunktene og polene til `u` i hver `|u|` i `f`, merket for kontroll (der er `f` null
+/// bare hvis den opprinnelige siden er det). Mellom dem har hver `u` fast fortegn.
+fn kinks(f: &Node, var: &str, out: &mut Vec<solve::Root>) -> Result<()> {
+    if let Node::Func(name, args) = f
+        && name == "abs"
+        && let [u] = args.as_slice()
+        && u.depends_on(var)
+    {
+        let below = crate::factor::denominator(u)?;
+        let parts = if below.depends_on(var) { vec![u.clone(), below] } else { vec![u.clone()] };
+        for part in &parts {
+            let roots = solve::zeros(&solve::prepare(part, var), var, Domain::Real, 0)?;
+            if roots.all {
+                return Err(CasError::CannotSolve);
+            }
+            out.extend(roots.list.into_iter().map(solve::Root::checked));
+        }
+    }
+    for c in f.children() {
+        kinks(c, var, out)?;
+    }
+    Ok(())
+}
+
+/// Nullpunktene til `f` når en `|u|` i den gjør `f` null på et helt intervall (L2-C-13).
+/// Mellom knekkpunktene har hver `|u|` fast fortegn, så der er `f` et uttrykk uten
+/// absoluttverdi, og nullpunktene til det i intervallet er nullpunktene til `f` der. Knekkpunktene
+/// alene er ikke nok: `(x − 100)(|x − 1| + |x + 1| − 2)` skifter fortegn i 100.
+fn piecewise_zeros(f: &Node, var: &str) -> Result<Vec<solve::Root>> {
+    let mut out = Vec::new();
+    kinks(f, var, &mut out)?;
+    if out.iter().any(|r| r.param.is_some()) {
+        return unsupported(msg!("cas.trigInequality"));
+    }
+    let mut kinks: Vec<(f64, &Node)> =
+        out.iter().filter_map(|r| Some((numeric::value(&r.value)?, &r.value))).collect();
+    kinks.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // Ulike knekkpunkter som er samme flyttall (`10^17` og `10^17 + 1`), har et intervall mellom
+    // seg som ikke kan prøves.
+    if kinks.windows(2).any(|w| {
+        w[0].0.total_cmp(&w[1].0).is_eq()
+            && !simplify::is_zero(&node::sub(w[0].1.clone(), w[1].1.clone()))
+    }) {
+        return Err(CasError::CannotSolve);
+    }
+    let mut ends = vec![f64::NEG_INFINITY];
+    ends.extend(kinks.iter().map(|k| k.0));
+    ends.push(f64::INFINITY);
+    ends.dedup();
+    for w in ends.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let piece = without_abs(f, var, &piece_samples(a, b)?)?;
+        let roots = solve::zeros(&solve::prepare(&piece, var), var, Domain::Real, 0)?;
+        // Er `f` null på hele intervallet, avgjør prøvepunktene det.
+        if roots.all {
+            continue;
+        }
+        for r in roots.list {
+            if r.param.is_some() {
+                return unsupported(msg!("cas.trigInequality"));
+            }
+            let Some(v) = numeric::value(&r.value) else { continue };
+            // Utenfor intervallet er det ikke `f` som er null; i kanten er det et knekkpunkt.
+            let slack = 1e-9 * (1.0 + v.abs());
+            if v > a - slack && v < b + slack {
+                out.push(r.checked());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Prøvepunkter inni det åpne intervallet `(a, b)`, der fortegnet til hver `u` prøves.
+fn piece_samples(a: f64, b: f64) -> Result<Vec<f64>> {
+    let samples: Vec<f64> = match (a.is_finite(), b.is_finite()) {
+        (true, true) => [0.5, 0.01, 0.99].iter().map(|t| a + (b - a) * t).collect(),
+        (false, true) => [1.0, 1e-3, 1e3].iter().map(|d| b - d).collect(),
+        (true, false) => [1.0, 1e-3, 1e3].iter().map(|d| a + d).collect(),
+        (false, false) => vec![0.0, -1e3, 1e3],
+    };
+    // Knekkpunkter som er (nesten) samme flyttall, har ingen punkter mellom seg.
+    if samples.iter().any(|x| !(*x > a && *x < b)) {
+        return Err(CasError::CannotSolve);
+    }
+    Ok(samples)
+}
+
+/// `f` med hver `|u|` byttet ut med `u` eller `−u` etter fortegnet til `u` i prøvepunktene.
+/// Skifter `u` fortegn mellom dem, gir vi opp.
+fn without_abs(f: &Node, var: &str, samples: &[f64]) -> Result<Node> {
+    if !f.depends_on(var) {
+        return Ok(f.clone());
+    }
+    if let Node::Func(name, args) = f
+        && name == "abs"
+        && let [u] = args.as_slice()
+    {
+        // Fortegnet avgjøres eksakt i prøvepunktet, ikke av avrundingen.
+        let sign_at = |x: f64| -> Result<i8> {
+            let at = node::num(BigRational::from_float(x).ok_or(CasError::CannotSolve)?);
+            let value = simplify(&u.subs(var, &at)).map_err(|_| CasError::CannotSolve)?;
+            simplify::sign_proven(&value).ok_or(CasError::CannotSolve)
+        };
+        let signs = samples.iter().map(|x| sign_at(*x)).collect::<Result<Vec<i8>>>()?;
+        let inner = without_abs(u, var, samples)?;
+        return if signs.iter().all(|s| *s > 0) {
+            Ok(inner)
+        } else if signs.iter().all(|s| *s < 0) {
+            Ok(node::neg(inner))
+        } else {
+            Err(CasError::CannotSolve)
+        };
+    }
+    let mut failed = None;
+    let out = f.map(&mut |c| {
+        without_abs(c, var, samples).unwrap_or_else(|e| {
+            failed = Some(e);
+            c.clone()
+        })
+    });
+    failed.map_or(Ok(out), Err)
+}
+
+/// Er `f` null i roten `r`? Avgjort eksakt: `2·10^-7` er ikke null. Et tilnærmet punkt eller et
+/// fortegn som ikke kan bevises, gir feil.
+fn exact_zero(f: &Node, var: &str, r: &solve::Root) -> Result<bool> {
+    if !r.exact {
+        return Err(CasError::CannotSolve);
+    }
+    match simplify(&f.subs(var, &r.value)) {
+        Ok(value) => simplify::sign_proven(&value).map(|s| s == 0).ok_or(CasError::CannotSolve),
+        // Udefinert i punktet (en pol i `u`): ikke et nullpunkt.
+        Err(CasError::Undefined) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 fn collect(
     points: &mut Vec<Critical>,
     f: &Node,
@@ -165,6 +303,8 @@ fn collect(
     special: &[f64],
     sides: &Sides,
 ) -> Result<()> {
+    // Fra det stykkevise søket avgjøres hvert nullpunkt eksakt.
+    let mut piecewise = false;
     let roots = match solve::zeros(&solve::prepare(f, var), var, Domain::Real, 0) {
         Ok(r) => r.list,
         Err(CasError::CannotSolve | CasError::TooLarge) => {
@@ -189,6 +329,12 @@ fn collect(
             }
             found.into_iter().filter_map(solve::Root::approximate).collect()
         }
+        // `|x − 1| + |x + 1| − 2` er null på hele `[−1, 1]`: knekkpunktene og nullpunktene
+        // mellom dem blir delepunkter, og prøvepunktene avgjør hvert intervall (L2-C-13).
+        Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManySolutions").code => {
+            piecewise = true;
+            piecewise_zeros(f, var)?
+        }
         Err(e) => return Err(e),
     };
     for r in roots {
@@ -197,7 +343,13 @@ fn collect(
         }
         let Some(value) = numeric::value(&r.value) else { continue };
         // Falske røtter (etter kvadrering o.l.) er bare vanlige delepunkter.
-        let zero = zero && (!r.needs_check() || solve::satisfies(f, var, &r));
+        let zero = if !zero {
+            false
+        } else if piecewise {
+            exact_zero(f, var, &r)?
+        } else {
+            !r.needs_check() || solve::satisfies(f, var, &r)
+        };
         let mut apart = false;
         let mut found = None;
         for p in points.iter_mut() {
@@ -220,12 +372,12 @@ fn collect(
 }
 
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
-/// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp.
-#[expect(clippy::float_cmp, reason = "like verdier på begge sider er en likhet i punktet")]
+/// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp. Der sidene
+/// er like i flyttall, avgjør `exact` (fortegnet til den eksakte differansen i punktet).
 fn between(
     op: RelOp,
-    l: &Fun,
-    r: &Fun,
+    (l, r): (&Fun, &Fun),
+    exact: &dyn Fn(f64) -> Option<i8>,
     domain: &[(Fun, &Constraint)],
     a: Option<f64>,
     b: Option<f64>,
@@ -260,11 +412,21 @@ fn between(
             undefined += 1;
             continue;
         }
-        if p == q {
-            equal = true;
-            continue;
-        }
-        let t = compare(op, p, q);
+        // Like sider kan skille seg i siste siffer (`|x − 3| − |x + 1|` er 4 for x < −1), og
+        // ulike sider kan bli like (`x + 2000000000001 > x + 2000000000000`): nær likhet avgjøres
+        // eksakt, og kan den ikke det, gir vi opp.
+        let t = if (p - q).abs() <= 1e-12 * p.abs().max(q.abs()) {
+            match exact(*x) {
+                Some(0) => {
+                    equal = true;
+                    continue;
+                }
+                Some(s) => compare(op, f64::from(s), 0.0),
+                None => return Err(CasError::CannotSolve),
+            }
+        } else {
+            compare(op, p, q)
+        };
         if verdict.is_some_and(|v| v != t) {
             return Err(CasError::CannotSolve);
         }
@@ -272,6 +434,8 @@ fn between(
     }
     match verdict {
         Some(true) if undefined > 0 => Err(CasError::CannotSolve),
+        // Like sider i noen prøvepunkter og ikke i andre: et nullintervall uten delepunkter rundt.
+        Some(v) if equal && v != matches!(op, RelOp::Le | RelOp::Ge) => Err(CasError::CannotSolve),
         Some(v) => Ok(v),
         // Sidene er like i hele intervallet, eller udefinerte i hele intervallet.
         None => Ok(equal && matches!(op, RelOp::Le | RelOp::Ge)),
@@ -337,7 +501,11 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     if numeric::has_steps(&difference) {
         return unsupported(msg!("cas.inequalitySteps"));
     }
-    let sides = Sides { left: Fun::new(&left, var)?, right: Fun::new(&right, var)? };
+    // Er sidene like (`(x² − 1)/(x + 1) ≤ x − 1`), skal ikke avrunding i flyttallene avgjøre:
+    // samme side på begge sider gjør dem like overalt der uttrykket er definert.
+    let identical = simplify::is_zero(&difference);
+    let right_fun = if identical { Fun::new(&left, var)? } else { Fun::new(&right, var)? };
+    let sides = Sides { left: Fun::new(&left, var)?, right: right_fun };
     let mut points = Vec::new();
     if difference.depends_on(var) {
         let special = solve::boundaries(&conditions, var);
@@ -357,11 +525,20 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
         .iter()
         .map(|c| Ok((Fun::new(c.argument(), var)?, c)))
         .collect::<Result<Vec<_>>>()?;
+    // Fortegnet til den eksakte differansen i et prøvepunkt der flyttallene ikke skiller sidene.
+    let exact_at = |at: &Node| -> Option<i8> {
+        if identical {
+            return Some(0);
+        }
+        simplify::sign_proven(&simplify(&difference.subs(var, at)).ok()?)
+    };
+    let exact = |x: f64| exact_at(&node::num(BigRational::from_float(x)?));
     // Annenhver gang et åpent intervall og et punkt.
     let mut truth = Vec::with_capacity(points.len() * 2 + 1);
     for i in 0..=points.len() {
         let low = i.checked_sub(1).map(|j| points[j].value);
-        truth.push(between(op, l, r, &domain, low, points.get(i).map(|p| p.value))?);
+        let high = points.get(i).map(|p| p.value);
+        truth.push(between(op, (l, r), &exact, &domain, low, high)?);
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
         let value = if !defined {
@@ -370,7 +547,15 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
             matches!(op, RelOp::Le | RelOp::Ge)
         } else {
             let (a, b) = (l.at(p.value), r.at(p.value));
-            a.is_finite() && b.is_finite() && compare(op, a, b)
+            if !(a.is_finite() && b.is_finite()) {
+                false
+            } else if p.exact && (a - b).abs() <= 1e-12 * a.abs().max(b.abs()) {
+                // Nesten like sider i et eksakt punkt avgjøres eksakt, som i `between`.
+                let s = exact_at(&p.node).ok_or(CasError::CannotSolve)?;
+                compare(op, f64::from(s), 0.0)
+            } else {
+                compare(op, a, b)
+            }
         };
         truth.push(value);
     }
@@ -433,10 +618,7 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
         Expr::Equation { .. } => {
             let roots = solve::equation(expr, var, Domain::Real)?;
             if roots.all {
-                return Ok(vec![Piece {
-                    low: End::infinite(f64::NEG_INFINITY),
-                    high: End::infinite(f64::INFINITY),
-                }]);
+                return defined(expr, var);
             }
             let mut out = Vec::new();
             for r in roots.list {
@@ -454,6 +636,25 @@ fn set(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
         }
         _ => unsupported(msg!("cas.expectedInequality")),
     }
+}
+
+/// Der `expr` er definert, slik det er skrevet: en identitet som `x/x = 1` gjelder bare der
+/// (`x ≠ 0`), og ikke på hele tallinja.
+fn defined(expr: &Expr, var: &str) -> Result<Vec<Piece>> {
+    let mut conditions = Vec::new();
+    constraint::as_written(expr, var, &mut conditions);
+    let mut acc =
+        vec![Piece { low: End::infinite(f64::NEG_INFINITY), high: End::infinite(f64::INFINITY) }];
+    for c in &conditions {
+        let op = match c {
+            Constraint::NonZero(_) => RelOp::Ne,
+            Constraint::Positive(_) => RelOp::Gt,
+            Constraint::NonNegative(_) => RelOp::Ge,
+        };
+        let condition = Expr::relation(op, convert::to_expr(c.argument())?, Expr::int(0));
+        acc = intersect(&acc, &set(&condition, var)?);
+    }
+    Ok(acc)
 }
 
 fn end_expr(e: &End) -> Result<Expr> {
@@ -605,10 +806,6 @@ fn opens_window(e: &CasError) -> bool {
 
 /// Ulikheter (og likninger) med grenser på begge sider av den ukjente, `{f(t) > c, t >= 0,
 /// t <= 24}`, løses som `Løs(…, 0 <= t <= 24; t)`: periodiske delepunkter settes inn for k i vinduet.
-#[expect(
-    clippy::float_cmp,
-    reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
-)]
 fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
@@ -620,13 +817,14 @@ fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>
             None => rest.push(leaf.clone()),
         }
     }
-    let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else { return Ok(None) };
+    let (Some(low), Some(high)) = window(&bounds) else { return Ok(None) };
     if rest.is_empty() {
         return Ok(None);
     }
-    if lv > hv || (lv == hv && !(lc && hc)) {
+    if empty_window(&low, &high)? {
         return Ok(Some(Vec::new()));
     }
+    let ((_, ln, lc), (_, hn, hc)) = (low, high);
     let inner = match rest.as_slice() {
         [one] => one.clone(),
         _ => Expr::List(rest),
@@ -683,6 +881,19 @@ fn bound_of(e: &Expr, var: &str) -> Option<Bound> {
 
 /// Den strengeste nedre eller øvre grensen: `(verdi, node, lukket)`.
 type Edge = (f64, Node, bool);
+
+/// Er det ingen tall mellom grensene? Grenser som er like i flyttall, sammenlignes eksakt:
+/// `10^17 + 4 < x < 10^17 + 5` er ikke tomt. Kan det ikke avgjøres, gir vi opp.
+fn empty_window((lv, ln, lc): &Edge, (hv, hn, hc): &Edge) -> Result<bool> {
+    if (lv - hv).abs() > 1e-12 * lv.abs().max(hv.abs()) {
+        return Ok(lv > hv);
+    }
+    match simplify::sign_proven(&simplify(&node::sub(hn.clone(), ln.clone()))?) {
+        Some(0) => Ok(!(*lc && *hc)),
+        Some(s) => Ok(s < 0),
+        None => Err(CasError::CannotSolve),
+    }
+}
 
 #[expect(clippy::float_cmp, reason = "et endepunkt som er det samme tallet")]
 fn window(bounds: &[Bound]) -> (Option<Edge>, Option<Edge>) {
@@ -828,10 +1039,6 @@ fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<S
 /// Én likning krysset med grenser på den ukjente. `None` når de vanlige delepunktene rekker
 /// (alle løsninger er tall). Periodiske løsninger telles opp i vinduet fra grensene, og
 /// løsninger med parametre prøves mot grensene symbolsk. Det som ikke kan avgjøres, gir feil.
-#[expect(
-    clippy::float_cmp,
-    reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
-)]
 fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
@@ -843,17 +1050,31 @@ fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>>
         .map(|e| bound_of(e, var))
         .collect();
     let Some(bounds) = bounds.filter(|b| !b.is_empty()) else { return Ok(None) };
-    let roots = solve::equation(equation, var, Domain::Real)?;
+    let roots = match solve::equation(equation, var, Domain::Real) {
+        // En familie der bare noen medlemmer er definert (`cos(x)/(1 + sin(x)) = 0`), kan løses
+        // i et begrenset intervall, medlem for medlem (L2-C-4).
+        Err(e) if crate::interval::retry_between(&e) => {
+            let (Some(low), Some(high)) = window(&bounds) else { return Err(e) };
+            if empty_window(&low, &high)? {
+                return Ok(Some(Vec::new()));
+            }
+            let ((_, ln, lc), (_, hn, hc)) = (low, high);
+            let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
+            return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
+        }
+        other => other?,
+    };
     if roots.all {
         return Ok(None);
     }
     if roots.list.iter().any(|r| r.param.is_some()) {
-        let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else {
+        let (Some(low), Some(high)) = window(&bounds) else {
             return one_sided(&roots.list, &bounds, var).map(Some);
         };
-        if lv > hv || (lv == hv && !(lc && hc)) {
+        if empty_window(&low, &high)? {
             return Ok(Some(Vec::new()));
         }
+        let ((_, ln, lc), (_, hn, hc)) = (low, high);
         let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
         return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
     }
