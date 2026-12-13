@@ -687,6 +687,65 @@ fn autosave_can_be_written_recovered_and_discarded() {
 }
 
 #[test]
+fn files_with_foreign_names_are_never_touched_by_recovery() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    fs::create_dir_all(&app).unwrap();
+    // Et vanlig dokument og en låsfil som ikke har det genererte navnet.
+    save(&full_document(), app.join("autosave-eksamen.skcas")).unwrap();
+    fs::write(app.join("autosave-eksamen.lock"), "ikke vår").unwrap();
+    // Riktig navn, men mapper er ikke vanlige filer.
+    fs::create_dir(app.join("autosave-000001781000000-1-1.skcas")).unwrap();
+    fs::create_dir(app.join("autosave-000001781000000-1-2.lock")).unwrap();
+    let list = || {
+        let mut names: Vec<_> = fs::read_dir(&app)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    let before = list();
+    assert!(orphans(&app).is_empty());
+    assert_eq!(list(), before);
+    assert_eq!(load(app.join("autosave-eksamen.skcas")).unwrap(), full_document());
+    assert_eq!(fs::read(app.join("autosave-eksamen.lock")).unwrap(), "ikke vår".as_bytes());
+}
+
+#[test]
+fn a_fresh_lock_file_is_left_alone_until_it_is_old() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    fs::create_dir_all(&app).unwrap();
+    // En økt som har laget låsfilen, men ikke tatt låsen eller skrevet kopien ennå.
+    let lock = app.join("autosave-000001781000000-1-1.lock");
+    fs::write(&lock, "").unwrap();
+    assert!(orphans(&app).is_empty());
+    assert!(lock.exists(), "en ung låsfil uten kopi slettes ikke av andre");
+
+    // Er den gammel, er økten borte, og den ryddes.
+    let file = fs::OpenOptions::new().write(true).open(&lock).unwrap();
+    file.set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+    drop(file);
+    assert!(orphans(&app).is_empty());
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_live_session_is_never_offered_even_while_another_starts() {
+    let dir = TempDir::new();
+    let app = dir.0.join("data");
+    let a = Autosave::create(&app).unwrap();
+    // A er nettopp startet og har ikke skrevet kopien; B leter og rører ikke A sin låsfil.
+    assert!(orphans(&app).is_empty());
+    let b = Autosave::create(&app).unwrap();
+    assert_ne!(a.path(), b.path());
+    a.write(&full_document()).unwrap();
+    assert!(orphans(&app).is_empty());
+    assert!(a.path().exists());
+}
+
+#[test]
 fn recent_files_are_limited_ordered_and_persisted() {
     let dir = TempDir::new();
     let app = dir.0.join("data");

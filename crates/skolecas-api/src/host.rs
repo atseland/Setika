@@ -203,6 +203,11 @@ impl Host {
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
         self.mark_unsaved();
         self.backup.restored(self.document_revision());
+        // Samme melding som ved åpning: kopien kan ha mistet Python-programmet.
+        let name = Some(document.metadata.title.clone())
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| self.untitled());
+        self.files.report_missing_programs(&name, &document);
         self.warn_if_newer();
         Ok(())
     }
@@ -342,17 +347,10 @@ impl Host {
             host.load(&source)?;
             host.kept_in(&path);
             host.disk = Some((path.clone(), stamp));
-            let missing: Vec<usize> = source
-                .tasks
-                .iter()
-                .enumerate()
-                .filter(|(_, task)| task.python.as_ref().is_some_and(|p| p.missing))
-                .map(|(i, _)| i + 1)
-                .collect();
-            Ok::<_, Message>(missing)
+            Ok::<_, Message>(source)
         });
-        let missing = match opened.and_then(|r| r) {
-            Ok(missing) => missing,
+        let source = match opened.and_then(|r| r) {
+            Ok(source) => source,
             Err(e) => {
                 if !path.exists() {
                     self.recent.remove(&path);
@@ -363,11 +361,8 @@ impl Host {
         self.document_replaced();
         self.remember(&path);
         remove_stale_temp_files_beside(&path);
-        if !missing.is_empty() {
-            let name =
-                path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            self.files.programs_missing(name, &missing);
-        }
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.files.report_missing_programs(&name, &source);
         self.warn_if_newer();
         self.discard_autosave()
     }

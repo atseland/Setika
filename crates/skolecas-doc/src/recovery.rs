@@ -66,9 +66,14 @@ impl Autosave {
                     Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
                     Err(error) => return Err(io_error(error)),
                 };
-            // En ny fil kan ikke være låst av andre. Støtter ikke filsystemet låser, brukes kopien
-            // likevel; den kan da ikke skilles fra en foreldreløs ([`orphans`]).
-            let _ = lock.try_lock();
+            match lock.try_lock() {
+                Ok(()) => {}
+                // Noen andre har allerede låst filen vi nettopp laget: ta et nytt navn.
+                Err(TryLockError::WouldBlock) => continue,
+                // Filsystemet har ingen låser. Da avgjør [`orphans`] eierskapet ved å se om
+                // prosessen med PID-en i navnet lever.
+                Err(TryLockError::Error(_)) => {}
+            }
             return Ok(Autosave { dir: dir.to_owned(), id, lock: Some(lock) });
         }
     }
@@ -146,12 +151,103 @@ impl Orphan {
     }
 }
 
+/// PID-en i en id på formen `<15 sifre tidsstempel>-<pid>-<teller>`, som [`Autosave::create`]
+/// lager. Alt annet er ikke vårt og gir `None`.
+fn id_pid(id: &str) -> Option<u32> {
+    let mut parts = id.split('-');
+    let (millis, pid, n) = (parts.next()?, parts.next()?, parts.next()?);
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if parts.next().is_some() || millis.len() != 15 || !digits(millis) || !digits(n) {
+        return None;
+    }
+    if !digits(pid) {
+        return None;
+    }
+    pid.parse().ok()
+}
+
 fn copy_id(name: &str) -> Option<&str> {
-    name.strip_prefix(COPY_PREFIX)?.strip_suffix(COPY_SUFFIX).filter(|id| !id.is_empty())
+    let id = name.strip_prefix(COPY_PREFIX)?.strip_suffix(COPY_SUFFIX)?;
+    id_pid(id).map(|_| id)
 }
 
 fn lock_id(name: &str) -> Option<&str> {
-    name.strip_prefix(COPY_PREFIX)?.strip_suffix(LOCK_SUFFIX).filter(|id| !id.is_empty())
+    let id = name.strip_prefix(COPY_PREFIX)?.strip_suffix(LOCK_SUFFIX)?;
+    id_pid(id).map(|_| id)
+}
+
+/// Vanlig fil (ikke mappe eller lenke), uten å følge lenker.
+fn is_regular_file(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file())
+}
+
+/// Så gammel en låsfil må være før en annen økt rører den. Mellom at en økt lager låsfilen og
+/// har tatt låsen (og lagt kopien), ser filen ut som en uten eier.
+const LOCK_GRACE: std::time::Duration = std::time::Duration::from_secs(60);
+
+fn is_young(path: &Path) -> bool {
+    // Ukjent eller framtidig tidspunkt regnes som ung: da rører vi ikke filen.
+    fs::symlink_metadata(path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|modified| modified.elapsed().ok())
+        .is_none_or(|age| age < LOCK_GRACE)
+}
+
+/// Lever prosessen? `None` når det ikke kan avgjøres.
+#[cfg(unix)]
+fn process_alive(pid: u32) -> Option<bool> {
+    let pid = rustix::process::Pid::from_raw(i32::try_from(pid).ok()?)?;
+    match rustix::process::test_kill_process(pid) {
+        Ok(()) => Some(true),
+        Err(rustix::io::Errno::SRCH) => Some(false),
+        // Finnes, men tilhører en annen bruker.
+        Err(rustix::io::Errno::PERM) => Some(true),
+        Err(_) => None,
+    }
+}
+
+#[cfg(windows)]
+fn process_alive(pid: u32) -> Option<bool> {
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, GetLastError,
+    };
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    const STILL_ACTIVE: u32 = 259;
+    // SAFETY: rene Windows-kall med verdier vi eier; håndtaket lukkes før vi går ut.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return match GetLastError() {
+                ERROR_INVALID_PARAMETER => Some(false),
+                ERROR_ACCESS_DENIED => Some(true),
+                _ => None,
+            };
+        }
+        let mut code = 0u32;
+        let ok = GetExitCodeProcess(handle, &mut code) != 0;
+        CloseHandle(handle);
+        ok.then_some(code == STILL_ACTIVE)
+    }
+}
+
+/// Andre plattformer (WebAssembly): kan ikke avgjøres.
+#[cfg(not(any(unix, windows)))]
+fn process_alive(_pid: u32) -> Option<bool> {
+    None
+}
+
+/// Kan kopien overtas etter dette låseforsøket? Bare når låsen faktisk ble tatt, eller når
+/// filsystemet ikke har låser og prosessen med PID-en i navnet bevislig er borte. Alt som ikke
+/// kan avgjøres, gir nei: ukjent eierskap er ikke det samme som ingen eier.
+fn takeable(lock: Result<(), TryLockError>, pid_alive: impl FnOnce() -> Option<bool>) -> bool {
+    match lock {
+        Ok(()) => true,
+        Err(TryLockError::WouldBlock) => false,
+        Err(TryLockError::Error(_)) => pid_alive() == Some(false),
+    }
 }
 
 /// Kopiene i `dir` som ingen levende økt eier, eldste først: kopien fra før hver økt fikk sin
@@ -162,7 +258,13 @@ pub fn orphans(dir: &Path) -> Vec<Orphan> {
     let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
     let mut copies = Vec::new();
     let mut ids = std::collections::BTreeSet::new();
-    for name in entries.flatten().filter_map(|e| e.file_name().into_string().ok()) {
+    // Bare vanlige filer med navn vi selv har laget (eller den gamle `autosave.skcas`) er våre;
+    // alt annet i mappen, som et dokument kalt `autosave-eksamen.skcas`, røres aldri.
+    for entry in entries.flatten() {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
         if name == LEGACY_COPY {
             copies.push(Orphan { dir: dir.to_owned(), name, id: None, lock: None });
         } else if let Some(id) = copy_id(&name).or_else(|| lock_id(&name)) {
@@ -170,21 +272,28 @@ pub fn orphans(dir: &Path) -> Vec<Orphan> {
         }
     }
     for id in ids {
-        let lock = match OpenOptions::new().write(true).open(lock_path(dir, &id)) {
-            Ok(lock) => match lock.try_lock() {
-                Ok(()) => Some(lock),
-                // Eid av en levende økt.
-                Err(TryLockError::WouldBlock) => continue,
-                // Filsystemet har ingen låser: ingen kan eie den, så kopien regnes som foreldreløs.
-                Err(TryLockError::Error(_)) => Some(lock),
-            },
+        let lock_file = lock_path(dir, &id);
+        let copy_exists = is_regular_file(&copy_path(dir, &id));
+        let lock = if is_regular_file(&lock_file) {
+            // En ung låsfil kan høre til en økt som ikke er ferdig med å ta den.
+            if !copy_exists && is_young(&lock_file) {
+                continue;
+            }
+            let Ok(lock) = OpenOptions::new().write(true).open(&lock_file) else { continue };
+            if !takeable(lock.try_lock(), || id_pid(&id).and_then(process_alive)) {
+                continue;
+            }
+            Some(lock)
+        } else if lock_file.exists() {
+            // Noe annet enn en vanlig fil på låsnavnet: ikke vårt å røre.
+            continue;
+        } else {
             // Ingen låsfil: ingen eier.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-            Err(_) => continue,
+            None
         };
         let name = format!("{COPY_PREFIX}{id}{COPY_SUFFIX}");
         let orphan = Orphan { dir: dir.to_owned(), name, id: Some(id), lock };
-        if copy_path(dir, orphan.id.as_deref().unwrap_or_default()).exists() {
+        if copy_exists {
             copies.push(orphan);
         } else {
             orphan.release();
@@ -250,5 +359,59 @@ impl RecentFiles {
 
     pub fn files(&self) -> &[PathBuf] {
         &self.files
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unsupported() -> Result<(), TryLockError> {
+        Err(TryLockError::Error(io::Error::from(io::ErrorKind::Unsupported)))
+    }
+
+    #[test]
+    fn unknown_ownership_is_never_taken() {
+        assert!(takeable(Ok(()), || unreachable!()));
+        assert!(!takeable(Err(TryLockError::WouldBlock), || unreachable!()));
+        // Uten låser: bare når prosessen bevislig er borte.
+        assert!(takeable(unsupported(), || Some(false)));
+        assert!(!takeable(unsupported(), || Some(true)));
+        assert!(!takeable(unsupported(), || None));
+    }
+
+    #[test]
+    fn only_generated_names_count() {
+        let id = "000001781000000-4242-7";
+        assert_eq!(copy_id(&format!("autosave-{id}.skcas")), Some(id));
+        assert_eq!(lock_id(&format!("autosave-{id}.lock")), Some(id));
+        assert_eq!(id_pid(id), Some(4242));
+        for name in [
+            "autosave-eksamen.skcas",
+            "autosave-.skcas",
+            "autosave-1-2-3.skcas",
+            "autosave-000001781000000-4242.skcas",
+            "autosave-000001781000000-4242-7-8.skcas",
+            "autosave-000001781000000-x-7.skcas",
+            "autosave-000001781000000--7.skcas",
+        ] {
+            assert_eq!(copy_id(name), None, "{name}");
+            assert_eq!(lock_id(&name.replace(".skcas", ".lock")), None, "{name}");
+        }
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn dead_and_live_processes_are_told_apart() {
+        assert_eq!(process_alive(std::process::id()), Some(true));
+        // En avsluttet barneprosess (og dens PID) er borte.
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert_eq!(process_alive(pid), Some(false));
     }
 }

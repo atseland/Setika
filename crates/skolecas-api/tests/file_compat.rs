@@ -432,3 +432,36 @@ fn a_program_missing_from_the_archive_is_reported() {
     assert_eq!(notice.file.as_deref(), Some("python.skcas"));
     assert_eq!(call(&mut damaged, "python_code", json!({})).unwrap()["text"], json!(""));
 }
+
+// Samme melding når en sikkerhetskopi uten Python-programmet gjenopprettes (F4 i review).
+#[test]
+fn a_program_missing_from_a_backup_is_reported_on_recovery_and_not_on_decline() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    let path = dir.join("python.skcas");
+    let mut host = Host::new(None);
+    call(&mut host, "python_set_code", json!({ "text": "print('hei')\n" })).unwrap();
+    host.save_to(path.clone()).unwrap();
+    write(&path, &read(&path));
+    // Kopien en krasjet økt ville etterlatt: samme arkiv, uten `python/1/main.py`.
+    let leave = || {
+        let leftover = skolecas_doc::Autosave::create(&data).unwrap();
+        fs::copy(&path, leftover.path()).unwrap();
+    };
+    leave();
+    let mut again = Host::new(Some(data.clone()));
+    assert!(again.recoverable().is_some());
+    // Før brukeren har valgt, er ingenting gjenopprettet og ingenting meldt.
+    assert!(again.take_notices().iter().all(|n| n.kind != NoticeKind::ProgramMissing));
+    again.recover(true).unwrap();
+    let notices = again.take_notices();
+    let notice = notices.iter().find(|n| n.kind == NoticeKind::ProgramMissing).expect("melding");
+    assert_eq!(notice.tasks.as_deref(), Some("1"));
+
+    // Forkastes kopien, er det ikke noe å melde.
+    drop(again);
+    leave();
+    let mut declined = Host::new(Some(data));
+    declined.recover(false).unwrap();
+    assert!(declined.take_notices().iter().all(|n| n.kind != NoticeKind::ProgramMissing));
+}

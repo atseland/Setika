@@ -166,8 +166,27 @@ impl AppData {
         store(dir, file, data)
     }
 
+    /// Meld fra om oppgavene i `document` der Python-programmet manglet i arkivet. Felles for
+    /// vanlig åpning og gjenoppretting av en sikkerhetskopi.
+    pub(crate) fn report_missing_programs(
+        &mut self,
+        file: &str,
+        document: &skolecas_doc::Document,
+    ) {
+        let tasks: Vec<usize> = document
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, task)| task.python.as_ref().is_some_and(|p| p.missing))
+            .map(|(i, _)| i + 1)
+            .collect();
+        if !tasks.is_empty() {
+            self.programs_missing(file.to_owned(), &tasks);
+        }
+    }
+
     /// Arkivet `file` manglet Python-programmet til oppgavene `tasks` (nummer fra 1).
-    pub(crate) fn programs_missing(&mut self, file: String, tasks: &[usize]) {
+    fn programs_missing(&mut self, file: String, tasks: &[usize]) {
         let tasks = tasks.iter().map(usize::to_string).collect::<Vec<_>>().join(", ");
         self.notices.push(AppNotice {
             kind: NoticeKind::ProgramMissing,

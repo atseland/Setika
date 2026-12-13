@@ -494,6 +494,15 @@ fn a_backup_from_before_per_session_files_is_still_offered() {
         .find(|p| p.extension().is_some_and(|x| x == "skcas"))
         .unwrap();
     fs::rename(&copy, data.join("autosave.skcas")).unwrap();
+    // Låsfilen etter den gamle økten ryddes først når den er over et minutt gammel.
+    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
+    for lock in fs::read_dir(&data)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "lock"))
+    {
+        fs::File::options().write(true).open(lock.path()).unwrap().set_modified(old).unwrap();
+    }
 
     let mut next = Host::new(Some(data.clone()));
     assert!(next.recoverable().is_some());
