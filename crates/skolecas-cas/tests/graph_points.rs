@@ -30,6 +30,23 @@ fn polynomials_and_exponentials_are_exact_and_complete() {
     close(&xs(&roots("ln(x) - 5", None)), &[5f64.exp()]);
 }
 
+/// L3-C-3: en funksjon som er null overalt (to like grafer skrevet på ulik form), sier det. Den
+/// skal ikke søkes numerisk i utsnittet, der avrundingsstøyen gir fortegnsskifter.
+#[test]
+fn a_function_that_is_zero_everywhere_says_so() {
+    for text in ["2^x - e^(x*ln(2))", "10^x - e^(x*ln(10))", "x^2 - x^2"] {
+        let found = roots(text, None);
+        assert!(
+            found.everywhere && found.points.is_empty() && !found.needs_view,
+            "{text}: {found:?}"
+        );
+        // Også i et valgt intervall.
+        let found = roots(text, Some((-10.0, 10.0)));
+        assert!(found.everywhere && found.points.is_empty(), "{text}: {found:?}");
+    }
+    assert!(!roots("x^2 - 1", None).everywhere);
+}
+
 #[test]
 fn extrema_come_with_their_kind_and_value() {
     let f = parse("x^3 - 3x").unwrap();
