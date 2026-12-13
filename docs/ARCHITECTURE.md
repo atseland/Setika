@@ -819,7 +819,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
-  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
+  `10^-7 ≤ |v| < 10^15`, skrevet `2.5·10^-12`, aldri med `e`; bare utklippstavlen i regnearket
+  bruker `e`, så tallet kan limes inn i andre program), `?` og `∞`. E-notasjon i inndata (`2e-3`)
+  leses av lexeren som samme tre som `2*10^(-3)` (B18). CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
   eksport og opplesning går gjennom den. Ikke formater tall i TypeScript. Avrundingsregelen
   (skolens): siffer 5 eller mer runder opp, negative tall vekk fra null (`1/8` → `0.13`, `−2.5` →
   `−3`). Den ligger bare i `Digits` der og rundt tallets korteste desimaltekst, ikke i
