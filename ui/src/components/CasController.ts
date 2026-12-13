@@ -17,7 +17,7 @@ import { viewCommand } from "../viewstate";
 import { itemAt } from "../arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../documentScope";
 import { afterSpaceMove, tabChoice } from "../layout";
-import { EngineFailure, onSurface, inApp } from "../transport";
+import { EngineFailure, onSurface, canCancel } from "../transport";
 import { conversionsDone, converts } from "./MathField";
 import { isMathField, withPlaceholders } from "../cas/field";
 import { errorText, t, type Key } from "../i18n";
@@ -437,7 +437,7 @@ export function createCasController(): CasCtx {
     const before = onScreen() ? count() : undefined;
     const fromComposer = before === undefined ? composed : row === before + 1;
     evaluating++;
-    const request = inApp ? ++nextRequest : 0;
+    const request = canCancel ? ++nextRequest : 0;
     const timer = request
       ? window.setTimeout(() => setSlowRequests((all) => [...all, request]), 1000)
       : undefined;

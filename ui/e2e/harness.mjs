@@ -105,6 +105,12 @@ export function buildServer() {
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
 
 /**
+ * Webappen (W1, docs/webapp.md) i stedet for testserveren: `pnpm smoke:web` og `pnpm e2e:web`.
+ * Motoren kjører da som WebAssembly i siden; filvelgeren og lagring er nettleserens.
+ */
+export const WEB = process.env.E2E_WEB === "1";
+
+/**
  * Hvor langt et klikk i grafikkfeltet kan havne fra målet, i enheter: WebKit oppgir pekeren i hele
  * piksler, så der er det opptil halvannen piksel.
  */
@@ -125,14 +131,26 @@ export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 /** `args` er flagg til Chromium; andre nettlesere får dem ikke. */
 export async function start({ args = [], editorClock = false } = {}) {
-  const binary = process.env.E2E_SERVER_BIN || buildServer();
   const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
   // E2E_DIST lar to agenter i samme mappe teste hvert sitt bygg (`vite build --outDir`).
-  const dist = process.env.E2E_DIST ?? join(ui, "dist");
-  const server = spawn(binary, ["--dist", dist, "--work", work], {
-    stdio: ["pipe", "pipe", "inherit"],
-  });
+  // I webmodus (E2E_WEB=1) er det webappen (`pnpm build:web`) bak en statisk server; motoren
+  // kjører i siden.
+  const dist = process.env.E2E_DIST ?? join(ui, WEB ? "dist-web" : "dist");
+  const server = WEB
+    ? spawn(
+        process.execPath,
+        [join(ui, "scripts/serve-web.mjs"), "--dist", dist, "--port", "0", "--stdin"],
+        {
+          stdio: ["pipe", "pipe", "inherit"],
+        },
+      )
+    : spawn(process.env.E2E_SERVER_BIN || buildServer(), ["--dist", dist, "--work", work], {
+        stdio: ["pipe", "pipe", "inherit"],
+      });
+  /** Webmodus: filen «brukeren velger» i neste filvelger, og nedlastinger som ikke er lagret ennå. */
+  let chosen = null;
+  const downloads = new Set();
   let browser;
   let context;
   let page;
@@ -195,6 +213,24 @@ export async function start({ args = [], editorClock = false } = {}) {
       );
     }
     page = await context.newPage();
+    if (WEB) {
+      // Filvelgeren og lagringen er nettleserens: filen testen har «valgt» (`test_set_dialog_path`)
+      // gis til velgeren, og nedlastinger lagres i arbeidsmappen under samme navn.
+      page.on("download", (download) => {
+        const saved = download.saveAs(join(work, chosen ?? download.suggestedFilename()));
+        downloads.add(saved);
+        void saved.finally(() => downloads.delete(saved));
+      });
+      page.on("filechooser", async (chooser) => {
+        await Promise.all(downloads);
+        await chooser.setFiles(chosen ? [join(work, chosen)] : []);
+      });
+      // Spørsmålet ved lukking med ulagrede endringer (`beforeunload`): siden lastes på nytt som i
+      // appen, der testserveren ikke spør. Andre dialoger avvises, som uten lytter.
+      page.on("dialog", (dialog) =>
+        dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss(),
+      );
+    }
     if (editorClock) await page.clock.install();
     page.setDefaultTimeout(TIMEOUT);
     await page.emulateMedia(media);
@@ -241,14 +277,35 @@ export async function start({ args = [], editorClock = false } = {}) {
     throw error;
   }
 
-  /** Kall en kommando i motoren utenom grensesnittet. */
-  async function rpc(command, args = {}) {
+  async function httpRpc(command, args) {
     const response = await fetch(`${url}/rpc`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ command, args }),
     });
-    const reply = await response.json();
+    return response.json();
+  }
+
+  /**
+   * Webmodus: motoren er i siden (`window.__skolecasRpc`, se ui/src/transport.ts). Testserverens
+   * egne kommandoer gjøres her: en ny kontekst (`reset`) er allerede en tom motor.
+   */
+  async function webRpc(command, args) {
+    if (command === "test_reset") return { ok: null };
+    if (command === "test_set_dialog_path") {
+      chosen = args.name ?? null;
+      return { ok: null };
+    }
+    if (command === "test_restart" || command === "test_close_check") {
+      throw new Error(`${command} finnes ikke i webmodus`);
+    }
+    await page.waitForFunction(() => window.__skolecasRpc);
+    return page.evaluate(([c, a]) => window.__skolecasRpc(c, a), [command, args]);
+  }
+
+  /** Kall en kommando i motoren utenom grensesnittet. */
+  async function rpc(command, args = {}) {
+    const reply = WEB ? await webRpc(command, args) : await httpRpc(command, args);
     // Motorens feil er en kode med parametre; meldingen er teksten på bokmål.
     if (reply.error !== undefined) {
       throw Object.assign(new Error(reply.error.message), { error: reply.error });

@@ -11,7 +11,7 @@ import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
-import { logError, reasonText } from "./transport";
+import { inWeb, logError, reasonText } from "./transport";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -106,4 +106,6 @@ export function fileCommand(id: MenuAction | AppDialog) {
   else if (id === "saveAs") void save(true);
 }
 
-export const recentFiles = () => api.recentFiles().catch((reason) => (fail(reason), []));
+/** Nylig brukte filer. Webappen har ingen: filene den åpnet, kan ikke åpnes igjen uten velgeren. */
+export const recentFiles = () =>
+  inWeb ? Promise.resolve([]) : api.recentFiles().catch((reason) => (fail(reason), []));

@@ -3,6 +3,7 @@ import { run } from "node:test";
 import { spec } from "node:test/reporters";
 import { resolve } from "node:path";
 import { globalSetup, CONCURRENCY } from "./global-setup.mjs";
+import { WEB } from "./harness.mjs";
 const checks = {
   cas: "regner ut CAS-rader",
   numbers: "beholder summen til eleven",
@@ -17,7 +18,8 @@ const checks = {
   a11y: "består axe også med høy kontrast",
 };
 globalSetup();
-for (const browser of ["chromium", "webkit"]) {
+// Webappen (`pnpm smoke:web`, E2E_WEB=1) er i fase 1 bare prøvd i Chromium (docs/webapp.md).
+for (const browser of WEB ? ["chromium"] : ["chromium", "webkit"]) {
   console.log(browser);
   process.env.E2E_BROWSER = browser;
   const pending = new Set(Object.values(checks));

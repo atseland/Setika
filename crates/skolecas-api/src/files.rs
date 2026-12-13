@@ -64,6 +64,12 @@ fn find(command: &str) -> Option<&'static FileSpec> {
     FILES.iter().find(|f| f.name == command)
 }
 
+/// Leser filkommandoen en fil brukeren velger? Webappen må vise filvelgeren før kallet sendes
+/// (`FILE_READS` i `ui/src/generated/contract.ts`).
+pub fn reads_file(command: &str) -> bool {
+    matches!(access(command), Some(Reads))
+}
+
 /// Hva filkommandoen gjør med filen, `None` for en som ikke står i tabellen.
 pub(crate) fn access(command: &str) -> Option<Access> {
     find(command).map(|f| f.access)

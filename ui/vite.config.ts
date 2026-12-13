@@ -8,7 +8,10 @@ const isolation = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
-export default defineConfig({
+// `--mode web` bygger webappen (`pnpm build:web`, docs/webapp.md): relative stier, så den kan
+// ligge i hvilken som helst mappe på en statisk server.
+export default defineConfig(({ mode }) => ({
+  base: mode === "web" ? "./" : "/",
   plugins: [solid()],
   clearScreen: false,
   // Porten må stemme med devUrl i src-tauri/tauri.conf.json.
@@ -31,4 +34,4 @@ export default defineConfig({
   },
   preview: { headers: isolation },
   worker: { format: "es" },
-});
+}));

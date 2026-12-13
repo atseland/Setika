@@ -114,10 +114,13 @@ pub fn call_file(
     Ok(out.into())
 }
 
-/// Nummeret på dokumentets innhold; et nytt nummer betyr at [`snapshot`] gir noe nytt.
+/// Innholdsnummeret og om noe er ulagret, som tekst. Er den endret, gir [`snapshot`] noe nytt.
 #[wasm_bindgen]
-pub fn revision() -> String {
-    HOST.with(|host| lock(host).document_revision().to_string())
+pub fn state() -> String {
+    HOST.with(|host| {
+        let host = lock(host);
+        format!("{}:{}", host.document_revision(), host.dirty())
+    })
 }
 
 /// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty }`, med

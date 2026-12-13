@@ -44,7 +44,7 @@ pub trait FileChooser {
     }
 }
 
-pub use crate::files::FILE_COMMANDS;
+pub use crate::files::{FILE_COMMANDS, reads_file};
 
 // Vern mot panic, se `guard.rs`.
 pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, try_lock};
