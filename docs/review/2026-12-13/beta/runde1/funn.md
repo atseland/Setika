@@ -70,7 +70,8 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L1-G-3, L1-G-4, L1-C-07–15 | mindre | Ikonknapper, ordbruk, PDF-skrift, tomme tilstander, «rate», meldingen etter eksport, linjebrudd i 3D |
 
 ## Til brukeren (produktvalg)
-- **L1-C-04:** Skal lærere kunne skrive oppgavetekst i dokumentet? I dag går det bare som en rad i anførselstegn, og `a) Løs likningen` gir en villedende feil. Orkestratoren foreslår at feilmeldingen rettes i R-UI, og at selve funksjonen legges fram for brukeren.
+- **L1-C-04:** Skal lærere kunne skrive oppgavetekst i dokumentet? I dag går det bare som en rad i anførselstegn, og `a) Løs likningen` gir en villedende feil. Orkestratoren foreslår at feilmeldingen rettes i R-UI, og at selve funksjonen legges fram for brukeren. **Brukerens valg 2026-12-13: nei, ikke viktig.** Bare feilmeldingen rettes (R-UI).
+- **L3-C-3 / V4:** **Brukerens valg 2026-12-13:** tierpotens skrives som 10^n, med støtte for e-notasjon. Bygges som B18 i `docs/gjenstar.md`.
 
 ## Telling
 12 blokkere (avrundingen telt én gang), omtrent 25 viktige og omtrent 35 mindre funn.

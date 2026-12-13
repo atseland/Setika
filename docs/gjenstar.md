@@ -22,6 +22,7 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 |---|---|---|---|
 | B1 | Vindusbytte med halvferdig tekst. Gjenstår på Linux (WebKitGTK). | F3 i [lærerinnspill](review/2026-12-08/laererinnspill-backlog.md) | [kode] Sjekket på macOS og i [Windows 11](windows-test.md) uten WebDriver-økt. |
 | B5 | Prøv filvelger, skalering og grensesnitt på en fysisk Windows-PC. | [Windows-test](windows-test.md), H4 og Q8 i [TESTING.md](TESTING.md) | [kode] Windows 11-VM på hermes har kjørt WebView2, Python, systemets åpne-dialog og stor tekst. Windows-skjermskalering på fysisk maskin gjenstår. |
+| B18 | Tierpotens: skrives som 10^n, med støtte for e-notasjon (`1e-8`, `2E3`, `2e-3` som tierpotens). Brukerens valg 2026-12-13. Lagrede filer beholder dagens tolkning (`2e-3` = `2·e − 3`): orkestratorens valg er at tekst i filer fra før endringen skrives om ved åpning (f.eks. `2e-3` → `2*e-3`), så svarene ikke endres. | L3-C-3 i [beta runde 1](review/2026-12-13/beta/runde1/funn.md) | [kode] Ikke bygget. Et tidligere forsøk ligger i R-GEO-grenens historikk (`literals.rs`, `scientific.rs`, før tilbakestillingen i 86aecf36). Datatall (celler, tabeller, tallfelt) leser allerede `2e3` som 2000. |
 
 ## Må tas stilling til (V)
 
@@ -32,7 +33,6 @@ V1–V3 er fra webappen (W1 fase 1, [webapp.md](webapp.md)).
 | V1 | Webappen husker ingenting etter omlasting: dokumentet, appvalg, perspektiver, verktøybibliotek og sikkerhetskopi. | «Virker ikke» i [webapp.md](webapp.md) | [kode] Ingen datamappe i `skolecas-web`. [forslag] Appvalg og sikkerhetskopi i nettleserens lager (IndexedDB). |
 | V2 | Lagring i webappen er en ny nedlasting hver gang, og navnet brukeren velger, når ikke appen (tittelen blir «Uten navn»). | «Virker ikke» i [webapp.md](webapp.md) | [kode] `Chooser::save_path` i `skolecas-web/src/engine.rs`. [forslag] File System Access i Chromium, med nedlasting som reserve. |
 | V3 | Hosting og domene for webappen. Hosten må sende COOP, COEP og CSP som `ui/scripts/serve-web.mjs`. | W1-oppdraget | Ikke startet (utenfor fase 1). |
-| V4 | **Venter på brukerens valg:** hvordan tierpotens skal skrives i uttrykk (`1e-8`, `2E3`). Nå leses `2e-3` som `2·e − 3`, `2e+3` som `2·e + 3` og `2e3` som `2·e3`. | L3-C-3 i [beta runde 1](review/2026-12-13/beta/runde1/funn.md) | [kode] Åpen. Et forsøk i R-GEO (`e`/`E` rett etter sifre leses som tierpotens) ble rullet tilbake: det endrer betydningen av `2e-3`, `2e+3` og `2e3` i lagrede filer, som tolkes på nytt ved åpning (`document.rs`, `cas_rows.rs`). Lagrede filer må beholde dagens tolkning, så en ny skrivemåte må ha egen syntaks eller en versjonert tolkning per fil. Datatall (celler, tabeller, tallfelt) leser allerede `2e3` som 2000. Omvei: `2*10^(-3)`. |
 
 ## Kjente feil elever eller lærere kan treffe (E)
 
