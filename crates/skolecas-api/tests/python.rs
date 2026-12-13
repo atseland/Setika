@@ -90,7 +90,10 @@ fn the_program_survives_save_open_backup_and_new_document() {
     let mut host = Host::new(Some(data.clone()));
     set(&mut host, PROGRAM).unwrap();
     // Sikkerhetskopien tar det med.
-    host.autosave().unwrap();
+    // Kopien en økt som krasjet, ville etterlatt (selve økten lever videre her).
+    let leftover = skolecas_doc::Autosave::create(&data).unwrap();
+    leftover.write(&host.to_document().unwrap()).unwrap();
+    drop(leftover);
     let mut again = Host::new(Some(data));
     assert!(again.recoverable().is_some());
     again.recover(true).unwrap();

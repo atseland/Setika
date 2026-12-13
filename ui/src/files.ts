@@ -11,7 +11,7 @@ import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
-import { inWeb, logError, reasonText, webUnsaved } from "./transport";
+import { EngineFailure, inWeb, logError, reasonText, webUnsaved } from "./transport";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -28,12 +28,39 @@ export const setDownloadUnconfirmed = (unconfirmed: boolean) =>
   void (downloadUnconfirmed = unconfirmed);
 export const isDownloadUnconfirmed = () => downloadUnconfirmed;
 
-export async function save(saveAs = false): Promise<boolean> {
+/** Brukerens svar når fila er endret på disk siden den ble åpnet eller lagret. */
+type ChangedChoice = "copy" | "overwrite" | "cancel";
+
+/** Spørsmålet «Filen er endret» står åpent når dette er satt; kallet svarer og lukker det. */
+export const [changedAnswer, setChangedAnswer] = createSignal<(choice: ChangedChoice) => void>();
+
+/** Motorens feilkode når lagring ville skrevet over en fil som er endret (`CHANGED_ON_DISK`). */
+const isChangedOnDisk = (reason: unknown) =>
+  reason instanceof EngineFailure && reason.error.code === "file.changedOnDisk";
+export { isChangedOnDisk };
+
+const askChanged = () =>
+  new Promise<ChangedChoice>((resolve) =>
+    setChangedAnswer(() => (choice: ChangedChoice) => {
+      setChangedAnswer(undefined);
+      resolve(choice);
+    }),
+  );
+
+/** Spør hva som skal skje med en fil som er endret på disk, og gjør det. `true` hvis dokumentet ble lagret. */
+export async function resolveChangedOnDisk(): Promise<boolean> {
+  const choice = await askChanged();
+  if (choice === "copy") return save(true);
+  if (choice === "overwrite") return save(false, true);
+  return false;
+}
+
+export async function save(saveAs = false, overwrite = false): Promise<boolean> {
   try {
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
     await settleEdits();
     await flushView();
-    const { done } = await api.save(saveAs);
+    const { done } = await api.save(saveAs, overwrite);
     await refresh();
     // Kvittering: filnavnet øverst er lett å overse.
     if (done) {
@@ -42,6 +69,8 @@ export async function save(saveAs = false): Promise<boolean> {
     }
     return done;
   } catch (reason) {
+    // Ingenting er skrevet; brukeren velger kopi, overskriving eller avbryt.
+    if (isChangedOnDisk(reason)) return resolveChangedOnDisk();
     logError(reason);
     warnUser(() => t("save.failed", { reason: reasonText(reason) }));
     return false;

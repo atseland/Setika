@@ -2,6 +2,7 @@ import { createEffect, onSettled, Show } from "solid-js";
 import A11yAnnouncer from "./components/A11yAnnouncer";
 import "./styles/a11y.css";
 import { showAppNotices } from "./appdata";
+import ChangedDialog from "./components/ChangedDialog";
 import CloseDialog from "./components/CloseDialog";
 import ExamBanner from "./components/ExamBanner";
 import SettingsDialogs from "./components/SettingsDialogs";
@@ -246,6 +247,7 @@ export default function App() {
       <DeliveryPrint />
       <ToolValueDialog />
       <CloseDialog />
+      <ChangedDialog />
       <RecoveryDialog />
       <SettingsDialogs />
       <CustomToolDialogs />

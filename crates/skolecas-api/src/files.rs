@@ -102,6 +102,9 @@ pub(crate) fn done(done: bool) -> Result<Value, Message> {
 struct Save {
     /// «Lagre som»: spør om filen selv om dokumentet har en.
     save_as: bool,
+    /// Skriv over fila selv om den er endret på disk siden den ble åpnet eller lagret
+    /// (`file.changedOnDisk`); brukeren har svart at det er riktig.
+    overwrite: bool,
 }
 
 fn save(
@@ -116,16 +119,22 @@ fn save(
         let known = host.path().map(PathBuf::from);
         (known, host.suggested_file_name(), host.whole_document())
     };
-    let path = match known.filter(|_| !a.save_as) {
-        Some(path) => path,
+    // Fila dokumentet kom fra, kontrolleres mot disken; en fil velgeren ga, har velgeren spurt om
+    // å erstatte.
+    let (path, ask_disk) = match known.filter(|_| !a.save_as) {
+        Some(path) => (path, !a.overwrite),
         None => match chooser.save_path(&suggested) {
-            Some(path) => path,
+            Some(path) => (path, false),
             None => return done(false),
         },
     };
     let mut host = lock(host);
     host.same_whole_document(document)?;
-    host.save_to(path)?;
+    if ask_disk {
+        host.save_to(path)?;
+    } else {
+        host.save_over(path)?;
+    }
     done(true)
 }
 

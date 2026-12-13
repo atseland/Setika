@@ -644,7 +644,7 @@
   "error.exam.recoveryFirst": "svar på spørsmålet om gjenoppretting først",
   "error.exam.notActive": "eksamensmodus er ikkje aktiv",
   "error.file.documentReplaced": "dokumentet vart bytt medan filveljaren var framme, så ingenting er gjort",
-  "error.file.oldBackup": "den gamle tryggingskopien er uleseleg og blir ikkje skriven over",
+  "error.file.changedOnDisk": "fila er endra sidan du opna eller lagra ho, så ho vart ikkje skriven over",
   "error.file.tooBig": "fila er for stor",
   "error.file.notRecent": "fila står ikkje i lista over nyleg brukte",
   "error.anim.cannotDraw": "biletet kan ikkje teiknast",

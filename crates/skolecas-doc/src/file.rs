@@ -151,7 +151,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
     Ok(document)
 }
 
-/// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt.
+/// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt og merkes
+/// `missing`, så appen kan si fra; en oppføring på null byte er et tomt program.
 fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
     if document.tasks.iter().all(|task| task.python.is_none()) {
         return Ok(());
@@ -162,7 +163,10 @@ fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
         let name = PythonProgram::entry_name(index);
         let entry = match archive.by_name(&name) {
             Ok(entry) => entry,
-            Err(ZipError::FileNotFound) => continue,
+            Err(ZipError::FileNotFound) => {
+                program.missing = true;
+                continue;
+            }
             Err(error) => return Err(archive_error(error)),
         };
         let mut data = Vec::new();
@@ -198,12 +202,63 @@ fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
 
 /// Lagre dokumentet. En eksisterende fil blir enten helt erstattet eller stående urørt.
 pub fn save(document: &Document, path: impl AsRef<Path>) -> Result<(), DocError> {
-    write_atomic(path.as_ref(), &to_bytes(document)?)
+    save_stamped(document, path).map(|_| ())
 }
 
 /// Åpne en `.skcas`-fil.
 pub fn load(path: impl AsRef<Path>) -> Result<Document, DocError> {
-    from_bytes(&read_file(path.as_ref())?)
+    load_stamped(path).map(|(document, _)| document)
+}
+
+/// Avtrykket av innholdet i en fil: lengden og en hash av bytene. Appen husker det fra fila ble
+/// åpnet eller sist lagret, og sammenligner det med fila på disk før den skrives over
+/// ([`disk_stamp`]). Innholdet avgjør, ikke endringstiden: en synkroniseringsklient (OneDrive) kan
+/// røre endringstiden uten å endre noe, og skal ikke gi falsk alarm. Avtrykket lever bare i minnet,
+/// så `DefaultHasher` (uten tilfeldig nøkkel) holder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiskStamp {
+    len: u64,
+    hash: u64,
+}
+
+impl DiskStamp {
+    fn of(bytes: &[u8]) -> Self {
+        use std::hash::Hasher;
+        let mut hasher = std::hash::DefaultHasher::new();
+        hasher.write(bytes);
+        DiskStamp { len: bytes.len() as u64, hash: hasher.finish() }
+    }
+}
+
+/// Som [`load`], med avtrykket av bytene som ble tolket (ikke en ny lesing av fila).
+pub fn load_stamped(path: impl AsRef<Path>) -> Result<(Document, DiskStamp), DocError> {
+    let bytes = read_file(path.as_ref())?;
+    let stamp = DiskStamp::of(&bytes);
+    Ok((from_bytes(&bytes)?, stamp))
+}
+
+/// Som [`save`], med avtrykket av bytene som ble skrevet.
+pub fn save_stamped(document: &Document, path: impl AsRef<Path>) -> Result<DiskStamp, DocError> {
+    let bytes = to_bytes(document)?;
+    write_atomic(path.as_ref(), &bytes)?;
+    Ok(DiskStamp::of(&bytes))
+}
+
+/// Avtrykket av fila slik den ligger nå. `None` når den ikke finnes (og alltid i nettleseren, der
+/// lagring er en nedlasting og det ikke er noen fil å overskrive). Andre feil, som en fil som ikke
+/// kan leses, gis videre: da kan ikke fila sammenlignes.
+pub fn disk_stamp(path: impl AsRef<Path>) -> Result<Option<DiskStamp>, DocError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = path;
+        Ok(None)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    match read_file(path.as_ref()) {
+        Ok(bytes) => Ok(Some(DiskStamp::of(&bytes))),
+        Err(DocError::Io { source, .. }) if source.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, DocError> {
@@ -311,20 +366,32 @@ fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     }
 }
 
-/// Fjern midlertidige filer etter skrivinger som ble avbrutt. Bare til appens egen datamappe:
-/// i mapper brukeren har valgt, ryddes det ikke.
+/// Er `name` slik `create_temp` lager dem: `.skcas-<prosess>-<nummer>.tmp`? Strengt, så en fil
+/// brukeren selv har laget, aldri regnes med.
+fn is_temp_name(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    name.strip_prefix(TEMP_PREFIX)
+        .and_then(|rest| rest.strip_suffix(TEMP_SUFFIX))
+        .and_then(|ids| ids.split_once('-'))
+        .is_some_and(|(process, n)| digits(process) && digits(n))
+}
+
+/// Fjern midlertidige filer etter skrivinger som ble avbrutt (krasj eller strømbrudd mellom
+/// opprettelsen og navnebyttet). Kalles for appens datamappe og for mappen et dokument lagres til
+/// eller åpnes fra, så en etterlatt fil ikke blir liggende synlig i OneDrive. Bare vanlige filer
+/// med nøyaktig navnet `create_temp` lager og som er over en time gamle, fjernes: en nyere fil kan
+/// være en skriving som pågår i en annen kjøring.
 pub fn remove_stale_temp_files(folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name();
-        let temp =
-            name.to_str().is_some_and(|n| n.starts_with(TEMP_PREFIX) && n.ends_with(TEMP_SUFFIX));
-        // En ny fil kan være en skriving som pågår i en annen kjøring.
-        let old = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| t.elapsed().is_ok_and(|age| age > STALE_TEMP));
-        if temp && old {
+        if !name.to_str().is_some_and(is_temp_name) {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        // `DirEntry::metadata` følger ikke lenker, så en lenke er ikke en vanlig fil her.
+        let old = meta.modified().is_ok_and(|t| t.elapsed().is_ok_and(|age| age > STALE_TEMP));
+        if meta.is_file() && old {
             let _ = fs::remove_file(entry.path());
         }
     }

@@ -703,6 +703,22 @@ så lagring, angring og navnebytte følger med.
   ikke flytte, overskrives den ikke. Kan bare noe av en fil leses, flyttes originalen til side og
   det leselige skrives tilbake.
 - En sikkerhetskopi fra forrige kjøring fjernes bare når brukeren har svart (`Host::recover`).
+- **Hver økt har sin egen sikkerhetskopi** (`skolecas_doc::Autosave`, `backup.rs`): `autosave-<id>.skcas`
+  i datamappen, eid av en lås (`autosave-<id>.lock`, `File::try_lock`) som operativsystemet slipper
+  når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
+  (`skolecas_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
+  blir liggende til neste oppstart. Dermed kan to vinduer aldri tilby eller slette hverandres
+  kopi. Filsystemer uten låser (noen nettverksmapper) kan ikke skille levende fra foreldreløs;
+  da regnes alle kopier som foreldreløse.
+- **Lagring over en fil som er endret på disk:** `Host` husker et avtrykk (lengde og hash av
+  bytene) av fila slik den ble åpnet eller sist lagret (`skolecas_doc::DiskStamp`). Vanlig lagring
+  til dokumentets egen fil (`Host::save_to`) leser fila på nytt og gir `file.changedOnDisk` hvis
+  innholdet er et annet; grensesnittet spør (kopi, skriv over, avbryt) og kaller `save` med
+  `overwrite`. Innholdet avgjør, ikke endringstiden, fordi en synkroniseringsklient kan røre
+  endringstiden uten å endre noe. «Lagre som» og lagring av et dokument uten fil kontrolleres ikke
+  (filvelgeren har spurt om å erstatte). Sjekken og skrivingen er ikke én atomisk operasjon: en
+  skriving fra en annen økt akkurat mellom dem merkes ikke. Webappen har ingen fil å sammenligne
+  med (`disk_stamp` gir `None`).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i

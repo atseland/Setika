@@ -383,7 +383,7 @@ fn cas_rows_are_computed_once_per_change() {
     eval(&mut host.session, 3, "x^3", CasMode::Derivative);
     host.snapshot(&Default::default()).unwrap();
     host.autosave().unwrap();
-    assert!(skolecas_doc::autosave_path(&dir).exists());
+    assert!(host.backup.path().unwrap().exists());
     host.session.to_document().unwrap();
     assert_eq!(work(&host.session), (passes + 1, engine + 1));
     // Et nytt objekt radene ikke bruker.

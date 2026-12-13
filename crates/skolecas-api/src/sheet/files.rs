@@ -48,7 +48,26 @@ impl Host {
     }
 }
 
-/// Tekst fra en CSV-fil. Filer som ikke er UTF-8 leses som Latin-1, som eldre regneark bruker.
+/// Tegnene til byte 0x80–0x9F i Windows-1252, som norsk Excel skriver for «CSV (semikolondelt)».
+/// De fem udefinerte byteverdiene (0x81, 0x8D, 0x8F, 0x90 og 0x9D) gir det samme kontrolltegnet som
+/// Latin-1. Resten av byteverdiene (0xA0–0xFF, med æ, ø og å) er like i Latin-1 og Windows-1252.
+const WINDOWS_1252_80_9F: [char; 32] = [
+    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž', '\u{8F}',
+    '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}', 'ž', 'Ÿ',
+];
+
+fn windows_1252(bytes: Vec<u8>) -> String {
+    bytes
+        .into_iter()
+        .map(|byte| match byte {
+            0x80..=0x9F => WINDOWS_1252_80_9F[usize::from(byte - 0x80)],
+            _ => char::from(byte),
+        })
+        .collect()
+}
+
+/// Tekst fra en CSV-fil. Filer som ikke er UTF-8 leses som Windows-1252, som norsk Excel på
+/// Windows skriver (og som Latin-1 for de fleste tegn).
 fn read_csv(path: &Path) -> Result<String, Message> {
     let bytes = skolecas_doc::read_up_to(path, MAX_CSV_BYTES).map_err(|e| {
         msg!("file.csvRead", path = path.display().to_string(), reason = e.to_string())
@@ -56,8 +75,7 @@ fn read_csv(path: &Path) -> Result<String, Message> {
     if bytes.len() as u64 > MAX_CSV_BYTES {
         return Err(msg!("sheet.csvTooLarge"));
     }
-    Ok(String::from_utf8(bytes)
-        .unwrap_or_else(|e| e.into_bytes().into_iter().map(char::from).collect()))
+    Ok(String::from_utf8(bytes).unwrap_or_else(|e| windows_1252(e.into_bytes())))
 }
 
 pub(crate) fn import_file(
@@ -97,4 +115,25 @@ pub(crate) fn export_file(
     };
     crate::appdata::write(&path, text.as_bytes())?;
     done(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // L5-C-6: «€», «–» og typografiske anførselstegn fra norsk Excel, og æøå som før.
+    #[test]
+    fn a_csv_that_is_not_utf8_is_read_as_windows_1252() {
+        let path = std::env::temp_dir().join(format!("skolecas-csv-{}.csv", std::process::id()));
+        std::fs::write(&path, b"pris;\x80 5 \x96 \x93x\x94;\xe6\xf8\xe5 \xc6\xd8\xc5\r\n").unwrap();
+        let text = read_csv(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(text, "pris;€ 5 – “x”;æøå ÆØÅ\r\n");
+    }
+
+    #[test]
+    fn the_five_undefined_bytes_stay_control_characters() {
+        let text = windows_1252(vec![0x81, 0x8D, 0x8F, 0x90, 0x9D]);
+        assert_eq!(text, "\u{81}\u{8D}\u{8F}\u{90}\u{9D}");
+    }
 }

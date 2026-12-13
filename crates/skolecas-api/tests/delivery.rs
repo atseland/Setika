@@ -169,7 +169,10 @@ fn the_header_and_the_log_choice_follow_saving_opening_and_the_backup() {
     rpc(&mut host, "delivery_set_log", json!({ "attached": true }));
     let expected = view(&mut host);
 
-    host.autosave().unwrap();
+    // Kopien en økt som krasjet, ville etterlatt (selve økten lever videre her).
+    let leftover = skolecas_doc::Autosave::create(&data).unwrap();
+    leftover.write(&host.to_document().unwrap()).unwrap();
+    drop(leftover);
     let mut recovered = Host::new(Some(data));
     recovered.recover(true).unwrap();
     let v = view(&mut recovered);

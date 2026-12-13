@@ -185,7 +185,7 @@ mod tests {
         let host = Mutex::new(Host::new(Some(dir.clone())));
         call_guarded(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
         lock(&host).autosave().unwrap();
-        let backup = skolecas_doc::autosave_path(&dir);
+        let backup = lock(&host).backup.path().unwrap();
         let good = fs::read(&backup).unwrap();
         call_guarded(&host, "eval_input", json!({ "text": "b = 2" })).unwrap();
         {
