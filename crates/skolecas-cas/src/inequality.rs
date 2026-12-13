@@ -759,10 +759,6 @@ fn opens_window(e: &CasError) -> bool {
 
 /// Ulikheter (og likninger) med grenser på begge sider av den ukjente, `{f(t) > c, t >= 0,
 /// t <= 24}`, løses som `Løs(…, 0 <= t <= 24; t)`: periodiske delepunkter settes inn for k i vinduet.
-#[expect(
-    clippy::float_cmp,
-    reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
-)]
 fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
@@ -774,13 +770,14 @@ fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>
             None => rest.push(leaf.clone()),
         }
     }
-    let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else { return Ok(None) };
+    let (Some(low), Some(high)) = window(&bounds) else { return Ok(None) };
     if rest.is_empty() {
         return Ok(None);
     }
-    if lv > hv || (lv == hv && !(lc && hc)) {
+    if empty_window(&low, &high)? {
         return Ok(Some(Vec::new()));
     }
+    let ((_, ln, lc), (_, hn, hc)) = (low, high);
     let inner = match rest.as_slice() {
         [one] => one.clone(),
         _ => Expr::List(rest),
@@ -837,6 +834,19 @@ fn bound_of(e: &Expr, var: &str) -> Option<Bound> {
 
 /// Den strengeste nedre eller øvre grensen: `(verdi, node, lukket)`.
 type Edge = (f64, Node, bool);
+
+/// Er det ingen tall mellom grensene? Grenser som er like i flyttall, sammenlignes eksakt:
+/// `10^17 + 4 < x < 10^17 + 5` er ikke tomt. Kan det ikke avgjøres, gir vi opp.
+fn empty_window((lv, ln, lc): &Edge, (hv, hn, hc): &Edge) -> Result<bool> {
+    if (lv - hv).abs() > 1e-12 * lv.abs().max(hv.abs()) {
+        return Ok(lv > hv);
+    }
+    match simplify::sign_proven(&simplify(&node::sub(hn.clone(), ln.clone()))?) {
+        Some(0) => Ok(!(*lc && *hc)),
+        Some(s) => Ok(s < 0),
+        None => Err(CasError::CannotSolve),
+    }
+}
 
 #[expect(clippy::float_cmp, reason = "et endepunkt som er det samme tallet")]
 fn window(bounds: &[Bound]) -> (Option<Edge>, Option<Edge>) {
@@ -982,10 +992,6 @@ fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<S
 /// Én likning krysset med grenser på den ukjente. `None` når de vanlige delepunktene rekker
 /// (alle løsninger er tall). Periodiske løsninger telles opp i vinduet fra grensene, og
 /// løsninger med parametre prøves mot grensene symbolsk. Det som ikke kan avgjøres, gir feil.
-#[expect(
-    clippy::float_cmp,
-    reason = "et intervall med like endepunkter er tomt når ikke begge er lukket"
-)]
 fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
@@ -1001,11 +1007,11 @@ fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>>
         // En familie der bare noen medlemmer er definert (`cos(x)/(1 + sin(x)) = 0`), kan løses
         // i et begrenset intervall, medlem for medlem (L2-C-4).
         Err(e) if crate::interval::retry_between(&e) => {
-            let Some((lv, ln, lc)) = window(&bounds).0 else { return Err(e) };
-            let Some((hv, hn, hc)) = window(&bounds).1 else { return Err(e) };
-            if lv > hv || (lv == hv && !(lc && hc)) {
+            let (Some(low), Some(high)) = window(&bounds) else { return Err(e) };
+            if empty_window(&low, &high)? {
                 return Ok(Some(Vec::new()));
             }
+            let ((_, ln, lc), (_, hn, hc)) = (low, high);
             let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
             return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
         }
@@ -1015,12 +1021,13 @@ fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>>
         return Ok(None);
     }
     if roots.list.iter().any(|r| r.param.is_some()) {
-        let (Some((lv, ln, lc)), Some((hv, hn, hc))) = window(&bounds) else {
+        let (Some(low), Some(high)) = window(&bounds) else {
             return one_sided(&roots.list, &bounds, var).map(Some);
         };
-        if lv > hv || (lv == hv && !(lc && hc)) {
+        if empty_window(&low, &high)? {
             return Ok(Some(Vec::new()));
         }
+        let ((_, ln, lc), (_, hn, hc)) = (low, high);
         let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
         return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
     }

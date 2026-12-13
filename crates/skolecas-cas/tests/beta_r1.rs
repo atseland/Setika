@@ -278,7 +278,7 @@ fn identity_keeps_the_domain() {
 /// absoluttverdifaktor er null på et helt intervall.
 #[test]
 fn abs_factor_keeps_other_zeros() {
-    right_or_refused(&[
+    exact(&[
         ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) > 0)", "{x > 100}"),
         ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x and x < 100}"),
         ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{-1 <= x and x <= 1, x >= 100}"),
@@ -299,15 +299,54 @@ fn abs_factor_keeps_other_zeros() {
     ]);
 }
 
+/// Review runde 1, F1 der nullintervallet er utenfor definisjonsmengden (nevner, logaritme).
+#[test]
+fn abs_zero_interval_outside_the_domain() {
+    exact(&[
+        ("Løs(1/(abs(x - 1) + abs(x + 1) - 2) > 0)", "{x < -1, x > 1}"),
+        ("Løs((x - 100)/(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x and x < 100}"),
+        (
+            "Løs(ln(abs(x - 1) + abs(x + 1) - 2) < 5)",
+            "{-1 - e^5/2 < x and x < -1, 1 < x and x < 1 + e^5/2}",
+        ),
+        ("Løs(sqrt(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{Alle(x)}"),
+    ]);
+}
+
+/// Samme mønster som F2: grenser som er like i flyttall (`10^17 + 4` og `10^17 + 5`), gjør ikke
+/// intervallet tomt. Det finnes en løsning `π/2 + 2kπ ≈ 10^17 + 4.23` der.
+#[test]
+fn float_equal_bounds_are_not_an_empty_interval() {
+    let failures: Vec<String> = [
+        "Løs(cos(x)/(1 + sin(x)) = 0, 100000000000000004 < x < 100000000000000005)",
+        "Løs(cos(x) = 0, 100000000000000004 < x < 100000000000000005)",
+    ]
+    .iter()
+    .filter_map(|input| {
+        let got = run_mode(input, Mode::Exact).ok()?;
+        (got == "{}").then(|| format!("{input}\n    fikk tomt svar"))
+    })
+    .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+    exact(&[
+        ("Løs(x = 1, 10^17 < x < 10^17 + 1)", "{}"),
+        ("Løs(cos(x)/(1 + sin(x)) = 0, 0 < x < 2)", "{x = π/2}"),
+    ]);
+}
+
 /// Review runde 1, F2: sider som skiller seg i siste siffer, er ikke like.
 #[test]
 fn nearly_equal_sides_are_not_equal() {
-    right_or_refused(&[
+    exact(&[
         ("Løs(x + 2000000000001 > x + 2000000000000; x)", "{Alle(x)}"),
         ("Løs(x + 2000000000001 <= x + 2000000000000; x)", "{}"),
         ("Løs(abs(x) + 2000000000001 > abs(x) + 2000000000000; x)", "{Alle(x)}"),
         // Like flyttall: 2^53 + 1 kan ikke skrives som et flyttall.
         ("Løs(x + 2^53 + 1 > x + 2^53)", "{Alle(x)}"),
+        // Like sider med røtter: likheten bevises, ellers gir vi opp.
+        ("Løs((sqrt(x) + 1)^2 >= x + 2 sqrt(x) + 1)", "{x >= 0}"),
+        ("Løs((sqrt(x) + 1)^2 > x + 2 sqrt(x) + 1)", "{}"),
+        ("Løs(sin(2x) < 2 sin(x) cos(x), 0 <= x <= 3)", "{}"),
     ]);
 }
 
