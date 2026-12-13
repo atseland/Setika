@@ -33,11 +33,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     );
 
   // Avbryt-knappen med jobbnumrene grensesnittet selv lager: før gikk de ikke gjennom `Int32Array`.
-  // Knappen kommer etter ett sekund; faktoriseringen her (grad 99, rett under grensen på 100) tar
-  // lenger.
+  // Knappen kommer etter ett sekund. Faktoriseringen her (grad 98, under grensen på 100) nådde
+  // tidsgrensen på 4 s målt i Node 2026-12-13; uten avbrudd får raden den feilen.
   it("Avbryt-knappen stopper en lang utregning", async () => {
     await t.show("CAS");
-    await t.casEnter(1, slow(1, 100));
+    await t.casEnter(1, slow(7, 99));
     const cancel = t.page.getByRole("button", { name: "Avbryt", exact: true });
     await cancel.waitFor({ timeout: 3000 });
     const clicked = Date.now();
