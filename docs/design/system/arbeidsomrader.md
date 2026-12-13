@@ -51,7 +51,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 ## 3D
 
 - **CAS-panel** (standard 440 px) og **3D-kort**, med samme **verktøylinje** over begge som i 2D. Loggen eier objektene her også, og romverktøyene gir rader.
-- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Analyse, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Visning ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
+- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Analyse, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Kamera ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
 - **Aksenavnene** (`.space-axis`) kan velges med tastatur og endres.
 - **Hjelpepillen** brukes også i 3D.
 - Se «Grafer og figurer» for hvordan flater og legemer tegnes.

@@ -34,7 +34,7 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  min-height: 64px;
+  min-height: var(--toppfelt);
   padding: 0 12px 0 16px;
   background: var(--papir);
   color: var(--blekk);
@@ -118,7 +118,7 @@ header {
    linjer; valget følger den faktiske bredden og virker likt med CSS-zoom og webview-zoom. */
 .apps .hovedfane {
   flex: 0 0 auto;
-  min-height: 44px;
+  min-height: var(--mal-min);
 }
 
 .topbar-actions {

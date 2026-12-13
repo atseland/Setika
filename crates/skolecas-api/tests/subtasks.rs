@@ -53,6 +53,27 @@ fn a_marker_is_stored_as_input_and_has_no_answer() {
     assert!(matches!(s.cas_eval(n, "ab)", CasMode::Exact), CasResult::Error { .. }));
 }
 
+/// L1-C-04: `a) Løs likningen` er ikke et merke. Feilen sier at merket må stå alene, og at
+/// oppgaveteksten skrives på en egen rad i anførselstegn, ikke «) har ingen tilhørende start».
+#[test]
+fn a_marker_with_text_on_the_same_row_says_how_to_write_it() {
+    let mut s = Session::new();
+    for text in ["a) Løs likningen", "B) x + 1"] {
+        let n = s.cas_rows().len() + 1;
+        match s.cas_eval(n, text, CasMode::Exact) {
+            CasResult::Error { error, .. } => {
+                let shown = format!("{error:?}");
+                assert!(shown.contains("markerWithText"), "{text}: {shown}");
+                assert!(!shown.contains("parse.unmatched"), "{text}: {shown}");
+            }
+            CasResult::Ok { row } => panic!("{text}: skulle gitt feil, fikk {row:?}"),
+        }
+    }
+    // Teksten i anførselstegn på egen rad og merket alene er den riktige skrivemåten.
+    assert!(put(&mut s, "a)").error.is_none());
+    assert!(put(&mut s, "\"Løs likningen\"").error.is_none());
+}
+
 #[test]
 fn the_same_letter_twice_in_one_log_gives_a_message_on_the_second() {
     let mut s = Session::new();

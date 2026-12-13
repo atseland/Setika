@@ -11,17 +11,26 @@
 //! (`skolecas_api::files`), så en utskrift som feiler, aldri ødelegger en fil som fantes.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, mpsc};
+use std::time::{Duration, Instant};
 
 use skolecas_api::{Message, msg};
 
 /// Lengste tid en utskrift får. Den tar et sekund eller to; henger webviewen, gir vi opp å vente.
 const PRINT_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// En utskrift er i gang (også en som ventingen har gitt opp): webviewen tar bare én om gangen.
-static BUSY: AtomicBool = AtomicBool::new(false);
+/// Utskriften som er i gang (også en som ventingen har gitt opp): nummer og starttid. Webviewen tar
+/// bare én om gangen, men en som har holdt på lenger enn [`PRINT_TIMEOUT`] regnes som hengt og
+/// tas over av neste, ellers måtte appen startes på nytt etter én hengt utskrift.
+static BUSY: Mutex<Option<(u64, Instant)>> = Mutex::new(None);
+
+/// Nummer til neste utskrift.
+static NEXT_JOB: AtomicU64 = AtomicU64::new(1);
+
+fn busy() -> std::sync::MutexGuard<'static, Option<(u64, Instant)>> {
+    BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// Mappen med appens midlertidige PDF-er.
 fn temp_dir() -> PathBuf {
@@ -50,6 +59,7 @@ fn temp_path() -> PathBuf {
 /// Én utskrift. Jobben eier tempfila og svaret til webviewen er ferdig eller har feilet, også etter
 /// at [`print`] har gitt opp å vente: da slettes fila når jobben slippes, og svaret går ingen steder.
 pub(crate) struct Job {
+    id: u64,
     path: PathBuf,
     reply: mpsc::Sender<Result<Vec<u8>, Message>>,
 }
@@ -63,15 +73,20 @@ impl Job {
         let _ = self.reply.send(printed);
     }
 
-    fn failed(self, text: impl Into<String>) {
-        self.finish(Err(msg!("export.pdfFailed", text = text.into())));
+    fn failed(self, why: Message) {
+        self.finish(Err(why));
     }
 }
 
 impl Drop for Job {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.path);
-        BUSY.store(false, Ordering::SeqCst);
+        // Bare hvis det fortsatt er denne som holder låsen: en som ble tatt over, skal ikke
+        // frigi den nye utskriften.
+        let mut busy = busy();
+        if busy.is_some_and(|(id, _)| id == self.id) {
+            *busy = None;
+        }
     }
 }
 
@@ -79,23 +94,24 @@ impl Drop for Job {
 /// startes der, og denne venter på svaret. Gir ventingen opp, går jobben videre for seg selv, og en
 /// ny utskrift avvises til den er ferdig.
 pub(crate) fn print(window: &tauri::WebviewWindow) -> Result<Vec<u8>, Message> {
-    if BUSY.swap(true, Ordering::SeqCst) {
-        return Err(msg!("export.pdfFailed", text = "en utskrift pågår fortsatt"));
+    let id = NEXT_JOB.fetch_add(1, Ordering::Relaxed);
+    {
+        let mut busy = busy();
+        if busy.is_some_and(|(_, since)| since.elapsed() < PRINT_TIMEOUT) {
+            return Err(msg!("export.pdfBusy"));
+        }
+        *busy = Some((id, Instant::now()));
     }
     let (reply, finished) = mpsc::channel();
-    let job = Job { path: temp_path(), reply };
+    let job = Job { id, path: temp_path(), reply };
     // Feiler `with_webview`, slippes lukkeren og jobben med den (`Drop` frigjør `BUSY`).
     window
         .with_webview(move |webview| start(&webview, job))
         .map_err(|e| msg!("export.pdfFailed", text = e.to_string()))?;
     match finished.recv_timeout(PRINT_TIMEOUT) {
         Ok(result) => result,
-        Err(mpsc::RecvTimeoutError::Timeout) => {
-            Err(msg!("export.pdfFailed", text = "utskriften ble ikke ferdig"))
-        }
-        Err(mpsc::RecvTimeoutError::Disconnected) => {
-            Err(msg!("export.pdfFailed", text = "utskriften stoppet"))
-        }
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(msg!("export.pdfTimeout")),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(msg!("export.pdfStopped")),
     }
 }
 
@@ -155,7 +171,7 @@ mod macos {
                 if success.as_bool() {
                     job.finish(Ok(()));
                 } else {
-                    job.failed("utskriften feilet");
+                    job.failed(msg!("export.pdfPrintFailed"));
                 }
             }
         }
@@ -176,10 +192,10 @@ mod macos {
 
     pub(super) fn start(webview: &tauri::webview::PlatformWebview, job: Job) {
         let Some(mtm) = MainThreadMarker::new() else {
-            return job.failed("ikke på hovedtråden");
+            return job.failed(msg!("export.pdfPrintFailed"));
         };
         let Some(path) = job.path.to_str().map(NSString::from_str) else {
-            return job.failed("stien er ikke gyldig tekst");
+            return job.failed(msg!("export.pdfBadPath"));
         };
         // SAFETY: tauri gir pekere til WKWebView og NSWindow, og lukkeren kjøres på hovedtråden.
         unsafe {
@@ -246,7 +262,7 @@ mod webview2 {
             }
         }) && let Some(job) = take(&shared)
         {
-            job.failed(e.to_string());
+            job.failed(msg!("export.pdfFailed", text = e.to_string()));
         }
     }
 
@@ -276,13 +292,11 @@ mod webview2 {
             let handler = PrintToPdfCompletedHandler::create(Box::new(move |result, ok| {
                 let outcome = match result {
                     Ok(()) if ok => Ok(()),
-                    Ok(()) => Err("PrintToPdf feilet".to_owned()),
-                    Err(e) => Err(e.to_string()),
+                    Ok(()) => Err(skolecas_api::msg!("export.pdfPrintFailed")),
+                    Err(e) => Err(skolecas_api::msg!("export.pdfFailed", text = e.to_string())),
                 };
                 if let Some(done) = done.take() {
-                    done(
-                        outcome.map_err(|text| skolecas_api::msg!("export.pdfFailed", text = text)),
-                    );
+                    done(outcome);
                 }
                 Ok(())
             }));

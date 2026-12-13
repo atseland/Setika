@@ -85,7 +85,7 @@
 
 /* Segment (egen variant av Segmentvalg der etikettene er ulike lange) */
 .segment { display: inline-flex; gap: 4px; padding: 4px; border: 1.5px solid var(--kontur); border-radius: var(--radius-m); background: var(--papir); }
-.segment button { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--blekk); font: 500 16px/1 var(--font-tekst); white-space: nowrap; cursor: pointer; }
+.segment button { min-height: var(--mal-min); padding: 0 14px; border: 0; border-radius: var(--radius-s); background: transparent; color: var(--blekk); font: 500 16px/1 var(--font-tekst); white-space: nowrap; cursor: pointer; }
 .segment button:hover { background: var(--flate); }
 .segment button[aria-pressed="true"] { background: var(--blekk); color: var(--pa-blekk); }
 
@@ -238,10 +238,10 @@
 .korthode h2 { margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -.01em; }
 
 /* Arbeidsområder i toppfeltet: piller */
-.hovedfane { align-self: center; min-height: 44px; padding: 0 12px; border-radius: var(--radius-pille); font-size: 16px; }
+.hovedfane { align-self: center; min-height: var(--mal-min); padding: 0 12px; border-radius: var(--radius-pille); font-size: 16px; }
 .hovedfane:hover { box-shadow: inset 0 0 0 1px var(--kontur); }
 .hovedfane[aria-selected="true"] { background: var(--matte-flate); color: var(--blekk); box-shadow: inset 0 0 0 1.5px var(--matte); font-weight: 700; }
-.filknapp { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 10px 4px 12px; border: 1px solid transparent; border-radius: var(--radius-m); background: transparent; color: var(--blekk); text-align: left; cursor: pointer; }
+.filknapp { display: inline-flex; align-items: center; gap: 10px; min-height: calc(var(--mal-min) + 4px); padding: 4px 10px 4px 12px; border: 1px solid transparent; border-radius: var(--radius-m); background: transparent; color: var(--blekk); text-align: left; cursor: pointer; }
 .filknapp:hover, .filknapp[aria-expanded="true"] { border-color: var(--kontur); background: var(--flate); }
 
 /* Statusmerke for kjøring */
@@ -275,13 +275,13 @@
 /* ---------- Versjon 4: mindre støy ----------
    Ett felles inntastingsfelt nederst i panelet, verktøy der de brukes. */
 .liste { flex: 1 1 auto; min-height: 0; overflow: hidden; list-style: none; margin: 0; padding: 0; }
-.komponist { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-top: 1px solid var(--linje); background: var(--flate); }
+.komponist { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; padding: var(--komponist-luft); border-top: 1px solid var(--linje); background: var(--flate); }
 .komponist .linje { display: flex; gap: 8px; align-items: center; }
-.inntasting { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0; min-height: 52px; padding: 2px 2px 2px 14px; border: 1.5px solid var(--kontur); border-radius: var(--radius-m); background: var(--flate); }
+.inntasting { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0; min-height: var(--komponist-felt); padding: 2px 2px 2px 14px; border: 1.5px solid var(--kontur); border-radius: var(--radius-m); background: var(--flate); }
 .inntasting:hover { border-color: var(--blekk); }
 .inntasting:focus-within, .inntasting.er-fokus { border-color: var(--fokus); background: var(--flate); box-shadow: 0 0 0 1px var(--fokus); outline: 3px solid var(--fokus); outline-offset: 2px; }
 .inntasting.er-feil { border-color: var(--penn); border-width: 2px; }
-.inntasting input { flex: 1 1 auto; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; color: var(--blekk); font: 400 17px/1.2 var(--font-mono); }
+.inntasting input { flex: 1 1 auto; min-width: 0; height: calc(var(--komponist-felt) - 8px); padding: 0; border: 0; background: transparent; color: var(--blekk); font: 400 17px/1.2 var(--font-mono); }
 .inntasting input:focus { outline: none; }
 .inntasting input::placeholder { color: var(--blekk-dempet); opacity: 1; }
 .inntasting .ikonknapp { color: var(--blekk-dempet); }
@@ -293,7 +293,7 @@
 .mattefelt math-field:focus, .mattefelt math-field:focus-within { outline: 3px solid var(--fokus); outline-offset: 2px; }
 .inntasting .mattefelt math-field:focus, .inntasting .mattefelt math-field:focus-within { outline: none; }
 .mattefelt math-field::part(menu-toggle), .mattefelt math-field::part(virtual-keyboard-toggle) { display: none; }
-.inntasting .mattefelt math-field { min-height: 44px; display: grid; align-items: center; }
+.inntasting .mattefelt math-field { min-height: calc(var(--komponist-felt) - 8px); display: grid; align-items: center; }
 .inntasting .ikonknapp:hover { color: var(--blekk); }
 .inntasting .ikonknapp[aria-pressed="true"] { color: var(--blekk); }
 
@@ -309,7 +309,7 @@
 .tomtilstand { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; padding: 24px; }
 
 /* Send-knapp inne i inntastingsfeltet: feltet får plassen */
-.sendknapp { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-s); background: var(--blekk); color: var(--pa-blekk); cursor: pointer; }
+.sendknapp { flex: none; display: inline-grid; place-items: center; width: var(--sendknapp); height: var(--sendknapp); margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-s); background: var(--blekk); color: var(--pa-blekk); cursor: pointer; }
 .sendknapp:hover { background: var(--matte); }
 .sendknapp .ik { width: 24px; height: 24px; stroke-width: 2.4; }
 [data-theme="dark"] .sendknapp { background: var(--matte); }
@@ -331,11 +331,11 @@
 .verktoy-gruppe { flex: none; display: inline-flex; align-items: stretch; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; }
 .verktoy-gruppe:hover { border-color: var(--kontur); }
 .verktoy-gruppe.er-valgt { background: var(--matte-flate); border-color: var(--matte); box-shadow: inset 0 0 0 1px var(--matte); }
-.verktoyknapp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 46px; min-width: 48px; padding: 3px 8px; border: 0; border-radius: calc(var(--radius-m) - 2px); background: transparent; color: var(--blekk); font: 500 13px/1.15 var(--font-tekst); text-align: center; white-space: nowrap; cursor: pointer; }
+.verktoyknapp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--verktoyknapp); min-width: 48px; padding: 3px 8px; border: 0; border-radius: calc(var(--radius-m) - 2px); background: transparent; color: var(--blekk); font: 500 13px/1.15 var(--font-tekst); text-align: center; white-space: nowrap; cursor: pointer; }
 .verktoy-gruppe.har-varianter .verktoyknapp { padding-right: 4px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .verktoy-gruppe.er-valgt .verktoyknapp { font-weight: 700; }
 .verktoyknapp .ik { width: 20px; height: 20px; }
-.verktoy-pil { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 44px; padding: 0 2px; border: 0; border-left: 1px solid transparent; border-radius: 0 calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px) 0; background: transparent; color: var(--blekk-dempet); cursor: pointer; }
+.verktoy-pil { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: var(--verktoyknapp); padding: 0 2px; border: 0; border-left: 1px solid transparent; border-radius: 0 calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px) 0; background: transparent; color: var(--blekk-dempet); cursor: pointer; }
 .verktoy-gruppe:hover .verktoy-pil, .verktoy-gruppe.er-valgt .verktoy-pil { border-left-color: var(--linje); color: var(--blekk); }
 .verktoy-pil:hover { background: var(--papir); }
 .verktoy-pil .ik { width: 14px; height: 14px; }
@@ -377,7 +377,7 @@
 .historikkrad .svar { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 
 /* Kalkulator v2: én samlet enhet */
-.kalk-tast { min-height: 56px; border-color: var(--kant-tydelig); }
+.kalk-tast { min-height: var(--kalkulatortast); border-color: var(--kant-tydelig); }
 .kalk-tast.op { background: var(--papir); font-weight: 700; font-size: 24px; }
 .kalk-tast.tall { background: var(--flate); }
 .historikkrad .svar .tilnaerming { font: 400 15px/1.2 var(--font-mono); color: var(--blekk-dempet); }
@@ -390,7 +390,7 @@
 sup .brok { font-size: .9em; vertical-align: .1em; line-height: 1.05; }
 .kalk-tast .brok { font-size: .78em; }
 /* ans som radnummer til venstre */
-.historikkrad { min-height: 72px; padding: 10px 28px 10px 16px; }
+.historikkrad { min-height: var(--historikkrad); padding: 10px 28px 10px 16px; }
 .historikkrad .nr { flex: none; width: 48px; font: 400 15px/1.2 var(--font-mono); color: var(--blekk-dempet); text-align: right; }
 /* ans-pille: tonet bakgrunn som virker på både flate og papir, lys og mørk */
 .historikkrad { gap: 16px; }

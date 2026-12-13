@@ -257,6 +257,10 @@
   font: 12px/1.4 var(--font-tekst);
 }
 
+.delivery-side .delivery-choose-rows {
+  align-self: flex-start;
+}
+
 .delivery-side .delivery-error {
   margin: 0;
   color: var(--penn);

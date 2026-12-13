@@ -127,14 +127,14 @@ describe("verktøyene i CAS-flaten", () => {
     await button("Alle verktøy").waitFor();
     assert.equal((await button("Alle verktøy").innerText()).trim(), "Alle verktøy");
 
-    // 3D ved smalt vindu: både «Alle verktøy» og «Visning» forblir synlige med tekst.
+    // 3D ved smalt vindu: både «Alle verktøy» og «Kamera» forblir synlige med tekst.
     await t.app("3D");
     await t.page.locator(".space[data-quality]").waitFor();
     await button("Konstruer").waitFor();
     await button("Alle verktøy").waitFor();
-    const viewBtn = bar().getByRole("button", { name: "Visning", exact: true });
+    const viewBtn = bar().getByRole("button", { name: "Kamera", exact: true });
     await viewBtn.waitFor();
-    assert.equal((await viewBtn.innerText()).trim(), "Visning");
+    assert.equal((await viewBtn.innerText()).trim(), "Kamera");
   });
 
   it("Steg for steg åpnes i CAS-panelet, og tilbakepilen gir loggen igjen", async () => {
