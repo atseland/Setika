@@ -77,9 +77,8 @@ describe("Feil på valgt språk", () => {
   it("oversetter filfeil, og sender dem i samme form som andre feil", async () => {
     await language("nn");
     await t.rpc("test_set_dialog_path", { name: "finst-ikkje.skcas" });
+    // Bare språket er byttet, så dokumentet er urørt og Åpne spør ikke om lagring først.
     await t.page.keyboard.press("Control+o");
-    // Innstillinger-dialogen rører dokumentets valg, så Åpne spør først om endringene.
-    await t.press(t.page.getByRole("dialog").getByRole("button", { name: "Ikkje lagre" }));
     await t.page
       .getByText(/^Kunne ikkje opne: Kunne ikkje lese eller skrive «.*finst-ikkje\.skcas»: /)
       .waitFor();
