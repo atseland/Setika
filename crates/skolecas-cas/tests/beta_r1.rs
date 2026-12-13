@@ -98,9 +98,33 @@ fn sum_equations_give_whole_counts() {
         ("Løs(Sum(k; k, 1, n) = 56; n)", "cas.countNotWhole"),
         ("Løs(AritmetiskLedd(3, 4, n) = 40; n)", "cas.countNotWhole"),
         ("Løs(Sum(5*1.03^(k-1); k, 1, n) = 100; n)", "cas.countNotWhole"),
-        // Med bokstaver kan ikke heltallet kontrolleres.
         // Røtter med bokstaver kan ikke sjekkes mot grensen: ærlig nei, ikke en negativ rot.
         ("Løs(Sum(k; k, 1, n) = a; n)", "cas.boundUndecided"),
+    ];
+    let failures: Vec<String> = table
+        .iter()
+        .filter(|(input, expected)| code(input) != *expected)
+        .map(|(input, expected)| {
+            format!("{input}\n    ventet: {expected}\n    fikk:   {}", code(input))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// L2-C-12: en logaritme med grunntall som ikke er positivt, eller er 1, finnes ikke.
+#[test]
+fn logarithm_needs_a_proper_base() {
+    let table = [
+        ("Løs(log(-2, x) = 2; x)", "cas.undefined"),
+        ("Løs(log(1, x) = 2; x)", "cas.undefined"),
+        ("Forenkle(log(1, 1))", "cas.undefined"),
+        ("Forenkle(log(0, 5))", "cas.undefined"),
+        ("Forenkle(log(-π, x))", "cas.undefined"),
+        // Uendret: vanlige grunntall.
+        ("Løs(log(2, x) = 3; x)", "{x = 8}"),
+        ("Løs(log(b, 8) = 3; b)", "{b = 2}"),
+        ("Forenkle(log(1/2, 8))", "-3"),
+        ("Løs(log(b, 1) = 0; b)", "{0 < b and b < 1, b > 1}"),
     ];
     let failures: Vec<String> = table
         .iter()

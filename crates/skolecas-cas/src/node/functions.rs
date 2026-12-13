@@ -137,6 +137,11 @@ pub(super) fn logarithm(base: Node, x: Node) -> Node {
     if base == e() {
         return natural_log(x);
     }
+    // Grunntallet må være positivt og ulikt 1, ellers finnes ingen logaritme: `log(1, 1)` er ikke
+    // 0, og `log(−2, x) = 2` har ingen løsning (L2-C-12).
+    if base.is_one() || constant_sign(&base).is_some_and(|s| s <= 0) {
+        return Node::Undefined;
+    }
     if let (Some(b), Some(v)) = (base.as_num(), x.as_num()) {
         if let Some(r) = arith::exact_log(b, v) {
             return num(r);
