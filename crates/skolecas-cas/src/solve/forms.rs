@@ -420,6 +420,33 @@ pub(super) fn double_angles(f: &Node) -> Node {
     out
 }
 
+/// `sin(u)·cos(u)` skrevet som `sin(2u)/2`, så `2 sin(x) cos(x) = 1/2` løses som
+/// `sin(2x) = 1/2` (L2-C-4). Uendret når ingen produkter passer.
+pub(super) fn half_angle_products(f: &Node) -> Node {
+    let f = f.map(&mut half_angle_products);
+    let Node::Mul(factors) = &f else { return f };
+    let argument = |name: &str, g: &Node| match g {
+        Node::Func(n, args) if n == name && args.len() == 1 => Some(args[0].clone()),
+        _ => None,
+    };
+    for (i, s) in factors.iter().enumerate() {
+        let Some(u) = argument("sin", s) else { continue };
+        let Some(j) = factors.iter().position(|c| argument("cos", c).as_ref() == Some(&u)) else {
+            continue;
+        };
+        let mut rest: Vec<Node> = factors
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| *k != i && *k != j)
+            .map(|(_, g)| g.clone())
+            .collect();
+        rest.push(node::func1("sin", node::mul(vec![node::n(2), u])));
+        rest.push(node::div(node::n(1), node::n(2)));
+        return node::mul(rest);
+    }
+    f
+}
+
 /// To ledd med eksponentialfunksjoner: ta logaritmen av begge sider.
 pub(super) fn exponentials(
     poly: &MPoly,

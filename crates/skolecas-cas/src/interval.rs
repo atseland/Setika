@@ -167,8 +167,26 @@ fn solution(var: &str, f: &Found) -> Result<Solution> {
     })
 }
 
+pub(crate) fn retry_between(e: &CasError) -> bool {
+    match e {
+        CasError::CannotSolve => true,
+        CasError::Unsupported(m) => m.code == msg!("cas.veryManySolutions").code,
+        _ => false,
+    }
+}
+
 fn zeros_in(equation: &Expr, var: &str, range: &Range) -> Result<Option<(Vec<Found>, bool)>> {
-    let roots = solve::equation(equation, var, Domain::Real)?;
+    let roots = match solve::equation(equation, var, Domain::Real) {
+        // Uten grenser kan familien ikke skrives med unntak; i intervallet prøves hvert medlem.
+        Err(e) if retry_between(&e) => {
+            let (Some(a), Some(b)) = (numeric::value(&range.low), numeric::value(&range.high))
+            else {
+                return Err(e);
+            };
+            solve::equation_between(equation, var, a, b).map_err(|_| e)?
+        }
+        other => other?,
+    };
     if roots.all {
         return Ok(None);
     }

@@ -41,8 +41,8 @@ mod systems;
 
 use candidates::*;
 pub(crate) use candidates::{
-    KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, family_limits,
-    has_unreal_constant, in_hole, is_unreal, satisfies,
+    KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
+    family_limits, has_unreal_constant, in_hole, is_unreal, satisfies,
 };
 use cases::{Level, cases};
 use forms::*;

@@ -893,7 +893,20 @@ fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>>
         .map(|e| bound_of(e, var))
         .collect();
     let Some(bounds) = bounds.filter(|b| !b.is_empty()) else { return Ok(None) };
-    let roots = solve::equation(equation, var, Domain::Real)?;
+    let roots = match solve::equation(equation, var, Domain::Real) {
+        // En familie der bare noen medlemmer er definert (`cos(x)/(1 + sin(x)) = 0`), kan løses
+        // i et begrenset intervall, medlem for medlem (L2-C-4).
+        Err(e) if crate::interval::retry_between(&e) => {
+            let Some((lv, ln, lc)) = window(&bounds).0 else { return Err(e) };
+            let Some((hv, hn, hc)) = window(&bounds).1 else { return Err(e) };
+            if lv > hv || (lv == hv && !(lc && hc)) {
+                return Ok(Some(Vec::new()));
+            }
+            let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
+            return crate::interval::solve(equation, var, &a, &b, (lc, hc)).map(Some);
+        }
+        other => other?,
+    };
     if roots.all {
         return Ok(None);
     }

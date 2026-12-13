@@ -190,6 +190,22 @@ fn polynomial_division_with_parameters() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-4: dobbel vinkel og familier der bare noen medlemmer er definert, i et intervall.
+#[test]
+fn double_angles_on_an_interval() {
+    exact(&[
+        (
+            "Løs(2sin(x)cos(x) = 1/2, 0 <= x <= 2π; x)",
+            "{x = π/12, x = 5*π/12, x = 13*π/12, x = 17*π/12}",
+        ),
+        ("Løs(cos(x)/(1 + sin(x)) = 0, 0 <= x <= 2π; x)", "{x = π/2}"),
+        ("Løs(sin(x)/(1 + cos(x)) = 0, 0 <= x <= 2π; x)", "{x = 0, x = 2*π}"),
+        ("Løs(sin(x)/(1 + cos(x)) = 0, -π <= x <= π; x)", "{x = 0}"),
+        // Uendret.
+        ("Løs(sin(x)cos(x) = 0, 0 <= x <= 2π; x)", "{x = 0, x = π/2, x = π, x = 3*π/2, x = 2*π}"),
+    ]);
+}
+
 /// L2-C-12: en logaritme med grunntall som ikke er positivt, eller er 1, finnes ikke.
 #[test]
 fn logarithm_needs_a_proper_base() {
