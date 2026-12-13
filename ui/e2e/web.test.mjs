@@ -104,7 +104,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.idle();
     // Motor 2 tar ingen kopi, så rad 2 finnes ikke i motor 3.
     const second = await t.until(
-      () => t.page.workers().filter((w) => w.url().includes("engine.worker")).at(-1),
+      () =>
+        t.page
+          .workers()
+          .filter((w) => w.url().includes("engine.worker"))
+          .at(-1),
       "motor 2",
     );
     await second.evaluate(() => {
@@ -149,7 +153,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     ]) {
       await t.rpc("test_set_dialog_path", { name: "lagret.skcas" });
       await t.menu("Ny");
-      await dialog("Lagre endringene?").getByRole("button", { name: /^Lagre/ }).click();
+      await dialog("Lagre endringene?")
+        .getByRole("button", { name: /^Lagre/ })
+        .click();
       await dialog("Ble filen lagret?").getByRole("button", { name: answer, exact: true }).click();
       await t.idle();
       assert.equal((await t.named("a"))?.text === "a = 5", kept, answer);
