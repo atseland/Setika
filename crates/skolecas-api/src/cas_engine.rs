@@ -72,8 +72,8 @@ struct Remembered {
     /// Navnene motoren slo opp mens den regnet, og det den fikk (`None`: ikke definert).
     looked_up: BTreeMap<String, Option<Definition>>,
     answer: Answer,
-    /// Motoren regnet en del av svaret numerisk, se [`skolecas_cas::was_approximated`].
-    approximated: bool,
+    /// Svaret er avrundet eller delvis regnet numerisk, se [`skolecas_cas::approximation`].
+    approximated: skolecas_cas::Approximation,
     /// Når svaret sist ble brukt.
     used: u64,
 }
@@ -235,7 +235,8 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
         return Err(msg!("tool.drawnInGraphics", name = name));
     }
     let result = symbolic::evaluate(&with_command(mode, expr), scope)?;
-    if mode != CasMode::Numeric {
+    // `Numerisk(1/3; 15)` i numerisk modus: sifrene eleven ba om, står (rettingsrunde 1).
+    if mode != CasMode::Numeric || calls(expr, CasOp::Numeric) {
         return Ok(result);
     }
     // En rad med desimaltall får desimaltall i svaret (`2.02*x`, ikke `101*x/50`), og `e` og `π`
@@ -245,7 +246,7 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     }
     // Avrundingen her er selve den numeriske modusen: raden gir det eksakte svaret videre
     // (`carried`), så den merkes ikke som tilnærmet av `Numerisk`.
-    let approximated = skolecas_cas::was_approximated();
+    let approximated = skolecas_cas::approximation();
     let decimal = skolecas_cas::eval_command(
         commands::norwegian(Op::Cas(CasOp::Numeric)),
         &[result],
@@ -378,7 +379,7 @@ impl SymbolicCas {
         }
         let scope = Scope::new(definitions);
         let answer = skolecas_cas::with_display_order(expr, || compute(mode, expr, &scope));
-        let approximated = skolecas_cas::was_approximated();
+        let approximated = skolecas_cas::approximation();
         #[cfg(test)]
         {
             memory.computed += 1;

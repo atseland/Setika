@@ -560,9 +560,10 @@ fn decimals(first: &Expr, rest: &[Expr], mode: Mode, wrong: Wrong) -> Result<Exp
     };
     let result = crate::numeric(first, digits)?;
     // Et avrundet tall er tilnærmet: regnes det videre med (`Numerisk(2^60) + 1`), er svaret
-    // ikke eksakt (runde 2: L2-C-4).
-    if crate::decide(&Expr::equation(first.clone(), result.clone())) != Some(true) {
-        crate::budget::mark_approximated();
+    // ikke eksakt (runde 2: L2-C-4). Merket sier bare at svaret er avrundet; sifrene som ble bedt
+    // om, står (rettingsrunde 1). `Numerisk(x + 1)` er ikke avrundet.
+    if !crate::same_value(first, &result) {
+        crate::budget::mark_rounded();
     }
     Ok(result)
 }

@@ -176,3 +176,41 @@ fn rounded_answers_stay_approximate_after_an_edit() {
     let row = to_value(row).unwrap();
     assert_eq!(row["result"][0]["sign"], "approx", "{row}");
 }
+
+/// Rettingsrunde 1 (GPT-review av grenen): `Numerisk(…; sifre)` beholder sifrene eleven ba om
+/// og rundes ikke av på nytt (V5); et eksakt heltall som ikke er avrundet, står som heltall
+/// uansett hvordan det er skrevet (V6); et uttrykk som ikke er avrundet, får ikke `≈` (V8).
+/// Et avrundet svar gir fortsatt `≈` videre (L2-C-4).
+#[test]
+fn numeric_keeps_what_was_asked() {
+    let wanted = [
+        (&["Numerisk(1/3; 15)"][..], "approx 0.333333333333333"),
+        (&["Numerisk(2/3*10^20; 15)"][..], "approx 6.66666666666667*10^19"),
+        (&["Numerisk(2/3; 12)"][..], "approx 0.666666666667"),
+        (&["Numerisk(3*10^12)"][..], "equals 3000000000000"),
+        (&["Numerisk(10^12)"][..], "equals 1000000000000"),
+        (&["Numerisk(-3*10^12)"][..], "equals -3000000000000"),
+        (&["Numerisk(9999999999.7)"][..], "approx 1*10^10"),
+        (&["Numerisk(1/3; 15)", "3*$1"][..], "approx 1"),
+        (&["Numerisk(sqrt(2)*x)"][..], "approx 1.414213562*x"),
+        (&["Numerisk(sqrt(2)*x)", "2*$1"][..], "approx f(x) = 2.828427124*x"),
+    ];
+    let not_approximate =
+        [&["Numerisk(x + 1)"][..], &["Numerisk(x + 1)", "2*$1"], &["Numerisk(2x^2 - 1)"]];
+    let failures: Vec<String> = wanted
+        .iter()
+        .filter_map(|(rows, want)| {
+            let got = first(rows);
+            (got != *want).then(|| format!("{rows:?}\n    ventet: {want}\n    fikk:   {got}"))
+        })
+        .chain(not_approximate.iter().filter_map(|rows| {
+            let got = first(rows);
+            got.starts_with("approx")
+                .then(|| format!("{rows:?}\n    ventet: ikke ≈\n    fikk:   {got}"))
+        }))
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+    // Også i numerisk modus står sifrene eleven ba om.
+    let numeric = lines(&[("Numerisk(1/3; 15)", CasMode::Numeric)]);
+    assert_eq!(numeric, ["approx 0.333333333333333"]);
+}

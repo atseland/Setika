@@ -86,18 +86,25 @@ pub use order::with_display_order;
 /// eksakt form (et integral uten elementær antiderivert, en grense funnet numerisk)? Merket
 /// gjelder tråden og leses av kalleren, som bestemmer hvordan svaret vises.
 pub fn was_approximated() -> bool {
+    budget::peek_approximated() == Approximation::Numeric
+}
+
+/// Hvor langt svaret siden forrige [`clear_approximation`] er fra eksakt: også et tall avrundet
+/// med `Numerisk` teller (se [`Approximation`]).
+pub fn approximation() -> Approximation {
     budget::peek_approximated()
 }
 
 /// Sett merket til `value`; brukes av en kaller som husker et svar sammen med merket.
-pub fn set_approximation(value: bool) {
+pub fn set_approximation(value: Approximation) {
     budget::set_approximated(value);
 }
 
 /// Nullstill merket før et nytt spørsmål.
 pub fn clear_approximation() {
-    budget::set_approximated(false);
+    budget::set_approximated(Approximation::Exact);
 }
+pub use budget::Approximation;
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, reduce};
@@ -270,6 +277,31 @@ pub fn decide(expr: &Expr) -> Option<bool> {
         return None;
     }
     budget::run(&[expr], || convert::truth(expr)).ok().flatten()
+}
+
+/// Er `a` og `b` nøyaktig samme svar (`1/2` og `0.5`, `x + 1` og `x + 1`)? Like former først,
+/// så lister, likninger og tilordninger del for del, tall avgjort eksakt med [`decide`] og
+/// uttrykk med ukjente ved at forskjellen forenkles til 0. Det som ikke kan avgjøres, teller som
+/// forskjellig.
+pub fn same_value(a: &Expr, b: &Expr) -> bool {
+    let all = |a: &[Expr], b: &[Expr]| {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_value(x, y))
+    };
+    match (a, b) {
+        _ if a == b => true,
+        (Expr::Assign { pieces: p, .. }, Expr::Assign { pieces: q, .. }) => {
+            p.len() == q.len() && p.iter().zip(q).all(|(p, q)| same_value(&p.value, &q.value))
+        }
+        (Expr::List(a), Expr::List(b)) | (Expr::Tuple(a), Expr::Tuple(b)) => all(a, b),
+        (Expr::Equation { lhs: a, rhs: b }, Expr::Equation { lhs: c, rhs: d }) => {
+            same_value(a, c) && same_value(b, d)
+        }
+        _ if a.free_symbols().is_empty() && b.free_symbols().is_empty() => {
+            decide(&Expr::equation(a.clone(), b.clone())) == Some(true)
+        }
+        _ => simplify(&Expr::binary(BinaryOp::Sub, a.clone(), b.clone()))
+            .is_ok_and(|d| d == Expr::int(0)),
+    }
 }
 
 /// Multipliser ut parenteser.

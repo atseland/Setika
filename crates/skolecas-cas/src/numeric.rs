@@ -638,15 +638,9 @@ pub(crate) fn large_standard_form(expr: &Expr, digits: u8) -> bool {
     };
     let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = unsigned(expr) else { return false };
     let Expr::Binary { op: BinaryOp::Pow, lhs: ten, rhs: exponent } = *rhs else { return false };
-    // `1*10^10` fra `Numerisk(9999999999.7)` har en mantisse uten desimaler.
-    let mantissa = match unsigned(&lhs) {
-        Expr::Number(Number::Decimal { .. }) => true,
-        Expr::Number(Number::Integer(m)) => {
-            matches!(m.as_str(), "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9")
-        }
-        _ => false,
-    };
-    mantissa
+    // Bare en desimalmantisse viser at tallet er avrundet: `3*10^12` er et eksakt heltall
+    // (rettingsrunde 1).
+    matches!(unsigned(&lhs), Expr::Number(Number::Decimal { .. }))
         && matches!(&*ten, Expr::Number(Number::Integer(t)) if t == "10")
         && matches!(&*exponent, Expr::Number(Number::Integer(k))
             if k.parse::<i64>().is_ok_and(|k| k >= i64::from(digits)))

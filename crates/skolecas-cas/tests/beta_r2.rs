@@ -30,8 +30,9 @@ fn table(cases: &[(&str, &str)]) {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// L2-C-1 = L2-G-1: grensen er et uttrykk i n (`2n`, `n + 1`, `n − 1`). Både n og grensen må
-/// være hele tall, og grensen minst så stor at summen er tom.
+/// L2-C-1 = L2-G-1: grensen er et uttrykk i n (`2n`, `n + 1`, `n − 1`). Grensen må være et helt
+/// tall, minst så stor at summen er tom; n selv trenger ikke være det (rettingsrunde 1: ledd
+/// nummer 2n = 11 gir n = 11/2).
 #[test]
 fn counts_with_expression_bounds() {
     table(&[
@@ -41,7 +42,12 @@ fn counts_with_expression_bounds() {
         ("Løs(Sum(2k - 1; k, 1, n + 1) = 36; n)", "{n = 5}"),
         ("Løs(AritmetiskSum(1, 2, 2n) = 100)", "{n = 5}"),
         ("Løs(AritmetiskSum(3, 4, n - 1) = 210)", "{n = 11}"),
-        ("Løs(AritmetiskLedd(3, 4, 2n) = 43)", "cas.countNotWhole"),
+        ("Løs(AritmetiskLedd(3, 4, 2n) = 43)", "{n = 11/2}"),
+        ("Løs(AritmetiskLedd(3, 4, 2n) = 41)", "cas.countNotWhole"),
+        // To gyldige grenser, 2n = 3 og 2n = 6: ingen av dem faller bort.
+        ("Løs(Sum(k - 5; k, 1, 2n) = -9; n)", "{n = 3/2, n = 3}"),
+        ("NLøs(AritmetiskLedd(3, 4, 2n) = 43; n)", "{n = 11/2}"),
+        ("NLøs(Sum(k - 5; k, 1, 2n) = -9; n)", "{n = 3/2, n = 3}"),
         ("Løs(Sum(k; k, 0, n - 1) = 10; n)", "{n = 5}"),
         ("Løs(Sum(k; k, 0, n - 1) = 15; n)", "{n = 6}"),
         ("Løs(Sum(2^k; k, 0, n - 1) = 30; n)", "cas.countNotWhole"),

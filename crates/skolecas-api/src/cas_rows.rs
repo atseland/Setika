@@ -1166,7 +1166,11 @@ fn run(
         return Outcome { used, ..ok(&readable(&result), shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    // `approximate`: motoren regnet numerisk, og svaret rundes og skrives med desimaler.
+    // `rounded_by_command`: `Numerisk` avrundet et tall; sifrene står, men svaret og radene som
+    // bruker det, får `≈` (rettingsrunde 1).
     let approximate = skolecas_cas::was_approximated();
+    let rounded_by_command = skolecas_cas::approximation() == skolecas_cas::Approximation::Rounded;
     let asked = cas_engine::with_command(mode, &expr);
     let solve = crate::solve_note::operation(&asked);
     use commands::CasOp;
@@ -1242,9 +1246,11 @@ fn run(
             // Svaret radene under får, er det avrundede desimalsvaret: da er det tilnærmet, og
             // radene som bruker det, får `≈` (runde 2: L2-C-4).
             let rounded = carried.is_none()
-                && exact_answer.as_ref().is_some_and(|exact| !same_answer(exact, &result));
+                && exact_answer
+                    .as_ref()
+                    .is_some_and(|exact| !skolecas_cas::same_value(exact, &result));
             let mut outcome = Outcome { note, used, ..ok(&read, value, carried.unwrap_or(result)) };
-            outcome.approximate = approximate || rounded;
+            outcome.approximate = approximate || rounded || rounded_by_command;
             if approximate && let Some(note) = crate::solve_note::approximation(solve) {
                 outcome.note = Some(note);
             }
@@ -1266,32 +1272,6 @@ fn run(
         }
         // Navnene motoren slo opp før den ga opp, følger med (Codex F1).
         Err(message) => Outcome { used, ..Outcome::engine(message) },
-    }
-}
-
-/// Er desimalsvaret nøyaktig det samme som det eksakte svaret (`0.5` og `1/2`)? Avgjort eksakt;
-/// det som ikke kan avgjøres, teller som avrundet.
-fn same_answer(exact: &Expr, decimal: &Expr) -> bool {
-    let all = |a: &[Expr], b: &[Expr]| {
-        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_answer(x, y))
-    };
-    match (exact, decimal) {
-        _ if exact == decimal => true,
-        (Expr::Assign { pieces: a, .. }, Expr::Assign { pieces: b, .. }) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(p, q)| same_answer(&p.value, &q.value))
-        }
-        (Expr::List(a), Expr::List(b)) | (Expr::Tuple(a), Expr::Tuple(b)) => all(a, b),
-        (Expr::Equation { lhs: a, rhs: b }, Expr::Equation { lhs: c, rhs: d }) => {
-            same_answer(a, c) && same_answer(b, d)
-        }
-        _ if exact.free_symbols().is_empty() && decimal.free_symbols().is_empty() => {
-            skolecas_cas::decide(&Expr::equation(exact.clone(), decimal.clone())) == Some(true)
-        }
-        _ => {
-            let difference =
-                Expr::binary(skolecas_expr::BinaryOp::Sub, exact.clone(), decimal.clone());
-            skolecas_cas::simplify(&difference).is_ok_and(|d| d == Expr::int(0))
-        }
     }
 }
 

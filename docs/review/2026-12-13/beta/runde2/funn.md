@@ -24,6 +24,8 @@ Kilder: `L1–L5-gpt.md`, `L1–L5-claude.md`, `kryss-gpt-om-claude.md` og `krys
 
 Status i grenen `t3/fix-r2-cas-findings` [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r2.rs` og `crates/skolecas-api/tests/beta_r2_cas.rs`. Av de mindre er L2-G-6, L2-C-8 og L2-C-9 rettet. To av tre saker i L2-C-11 gir nå `n = 5`. Ikke rettet: L2-C-11 med negativt ledd (`-54`) og L2-C-12 (`Løys`). L2-C-7 er rettet i visningen av CAS-svaret (`skolecas-api/src/format.rs`), ikke i tallene motoren regner videre med. Restene står i E34 i `docs/gjenstar.md`.
 
+Rettingsrunde 1 etter GPT-review av grenen [kode]: med grensen `2n` er det grensen som må være et helt tall (`AritmetiskLedd(3, 4, 2n) = 43` gir `n = 11/2`, også i `NLøs`). `Numerisk` merker svaret som avrundet med et eget nivå (`skolecas_cas::Approximation::Rounded`), som gir `≈` videre uten å runde av på nytt, så `Numerisk(1/3; 15)` beholder 15 sifre, også i numerisk modus. `Numerisk(3*10^12)` gir `3000000000000` som `Numerisk(10^12)`. `Numerisk(x + 1)` er ikke avrundet og får ikke `≈`. Testene: `counts_with_expression_bounds` og `numeric_keeps_what_was_asked`.
+
 ## R2-GEO: Geometri og grafikk (skolecas-geo)
 
 | ID | Alvor | Funn | Merknad |

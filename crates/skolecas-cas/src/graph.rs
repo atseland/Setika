@@ -191,7 +191,8 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
     budget::take_approximated();
     budget::take_incomplete();
     let result = run(wanted, f, var, range);
-    let (approximate, incomplete) = (budget::take_approximated(), budget::take_incomplete());
+    let approximate = budget::take_approximated() == budget::Approximation::Numeric;
+    let incomplete = budget::take_incomplete();
     match result {
         Ok((points, exact)) => {
             Attempt { points, approximate: approximate || !exact, complete: !incomplete }

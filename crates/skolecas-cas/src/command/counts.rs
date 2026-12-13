@@ -3,11 +3,10 @@
 //! Den lukkede formen av en rekke med bokstav i grensen (`n(n + 1)`) er et polynom som også har
 //! negative og ikke-hele røtter, men rekken er bare definert når grensen er et helt tall fra
 //! `nedre − 1` (tom sum) og oppover. Rekkekallene leses før de regnes ut: grensen legges til
-//! oppgaven, og løsningene der grensen eller den ukjente ikke er et helt tall, tas bort.
+//! oppgaven, og løsningene der grensen ikke er et helt tall, tas bort.
 //!
-//! Grensen kan være et uttrykk (`2n`, `n − 1`; runde 2: L2-C-1). Da må både den ukjente og
-//! grensen være hele tall: «summen av de 2n første leddene» har n = 11/2 som rot når 2n = 11,
-//! men n er da ikke et antall.
+//! Grensen kan være et uttrykk (`2n`, `n − 1`; runde 2: L2-C-1). Da er det grensen som må være et
+//! helt tall, ikke den ukjente: ledd nummer 2n = 11 gir n = 11/2 (rettingsrunde 1).
 
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, RelOp, eval_f64, msg};
 
@@ -16,6 +15,7 @@ use crate::condition::WHEN;
 use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::school::Helper;
+use crate::solve::Solution;
 
 /// En grense i en rekke som avhenger av en bokstav (`n`, `2n`, `n − 1`), med minste verdi
 /// rekken er definert for.
@@ -80,15 +80,10 @@ fn is_whole(value: &Expr) -> Option<bool> {
     crate::decide(&Expr::equation(value.clone(), Expr::int(v.round() as i64)))
 }
 
-/// Er `var = value` et gyldig antall: den ukjente og hver grense er hele tall, og grensen er
-/// minst den minste verdien. `None` når det ikke kan avgjøres.
+/// Er `var = value` et gyldig antall: hver grense er et helt tall, minst den minste verdien.
+/// `None` når det ikke kan avgjøres.
 fn valid(var: &str, value: &Expr, counts: &[Count]) -> Result<Option<bool>> {
     let mut known = true;
-    match is_whole(value) {
-        Some(false) => return Ok(Some(false)),
-        None => known = false,
-        Some(true) => {}
-    }
     for c in counts {
         let bound = crate::substitute(&c.bound, var, value)?;
         if !bound.free_symbols().is_empty() {
@@ -196,7 +191,9 @@ pub(super) fn whole(result: Expr, var: &str, counts: &[Count]) -> Result<Expr> {
             Expr::Call { name, .. } if name == WHEN && item.free_symbols().contains(var) => {
                 return unsupported(msg!("cas.countWithParameters"));
             }
-            _ if without_whole(&item, var) => {}
+            // Med grensen `2n` kan et intervall uten hele n ha hele 2n; det står som det er.
+            _ if counts.iter().all(|c| matches!(&c.bound, Expr::Symbol(s) if s == var))
+                && without_whole(&item, var) => {}
             _ => kept.push(item),
         }
     }
@@ -227,9 +224,11 @@ pub(super) fn whole_numeric(
                 return unsupported(msg!("cas.countWithParameters"));
             }
             let v = eval_f64(rhs, &EmptyEnv).map_err(|_| CasError::CannotSolve)?;
-            let near = (v - v.round()).abs() <= 1e-9 * v.abs().max(1.0) && v.abs() < 1e15;
-            let m = Expr::int(v.round() as i64);
-            if !near || valid(var, &m, counts)? != Some(true) {
+            let Some(m) = exact_near(var, v, counts) else {
+                dropped = true;
+                continue;
+            };
+            if valid(var, &m, counts)? != Some(true) {
                 dropped = true;
                 continue;
             }
@@ -251,4 +250,33 @@ pub(super) fn whole_numeric(
         return unsupported(msg!("cas.countNotWhole"));
     }
     Ok(Expr::List(kept))
+}
+
+/// Den eksakte verdien av `var` nær roten `v` der den første grensen er et helt tall: `n = 5` for
+/// grensen `n`, `n = 11/2` for grensen `2n` når 2n ≈ 11. `None` når grensen ikke er nær et helt
+/// tall der, eller verdien ikke kan finnes eksakt.
+fn exact_near(var: &str, v: f64, counts: &[Count]) -> Option<Expr> {
+    let near = |x: f64| x.abs() < 1e15 && (x - x.round()).abs() <= 1e-9 * x.abs().max(1.0);
+    let at_v = |e: &Expr| {
+        let point = Expr::Number(skolecas_expr::Number::decimal(v)?);
+        eval_f64(&crate::substitute(e, var, &point).ok()?, &EmptyEnv).ok()
+    };
+    let Some(c) = counts.first() else { return near(v).then(|| Expr::int(v.round() as i64)) };
+    let b = at_v(&c.bound).filter(|b| near(*b))?;
+    let target = Expr::int(b.round() as i64);
+    if matches!(&c.bound, Expr::Symbol(s) if s == var) {
+        return Some(target);
+    }
+    crate::solve(&Expr::equation(c.bound.clone(), target), &[var.to_owned()])
+        .ok()?
+        .into_iter()
+        .find_map(|s| match s {
+            Solution::Values { values, exact: true, conditions } if conditions.is_empty() => {
+                let [(name, x)] = values.as_slice() else { return None };
+                let close =
+                    eval_f64(x, &EmptyEnv).is_ok_and(|x| (x - v).abs() <= 1e-6 * v.abs().max(1.0));
+                (name == var && close).then(|| x.clone())
+            }
+            _ => None,
+        })
 }
