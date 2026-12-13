@@ -10,9 +10,12 @@ import { carriedThroughQueues, serial } from "./queue";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 /** Webappen (W1, docs/webapp.md): bygget med `vite build --mode web`. */
-export const inWeb = !inApp && import.meta.env.MODE === "web";
-/** Motoren i webappen. Lastes bare der, så appen og testbygget ikke får den med. */
-const web = inWeb ? import("./web/engine") : undefined;
+export const inWeb = import.meta.env.MODE === "web" && !inApp;
+/**
+ * Motoren i webappen. Lastes bare der, så appen og testbygget ikke får den med: modusen står først,
+ * så Vite ser at betingelsen er usann i de byggene og fjerner importen.
+ */
+const web = import.meta.env.MODE === "web" && !inApp ? import("./web/engine") : undefined;
 
 /** Kan en lang CAS-utregning avbrytes? I webappen krever det at siden er cross-origin-isolert. */
 export const canCancel = inApp || (inWeb && globalThis.crossOriginIsolated === true);
