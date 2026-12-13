@@ -116,6 +116,9 @@ fn what_is_not_a_number_with_an_exponent_is_read_as_before() {
     assert_eq!(number("=1E$3"), 7.0);
     assert_eq!(number("=2*e - 1"), 2.0 * std::f64::consts::E - 1.0);
     assert_eq!(number("=2e - 1"), 2.0 * std::f64::consts::E - 1.0);
+    // Ikke e-notasjon for skanneren (en referanse rett etter), så heller ikke for parseren, selv
+    // om parseren får `2e-3 D3` (B18): fortsatt `2·e − 3·D3`.
+    assert_eq!(number("=2e-3D3"), 2.0 * std::f64::consts::E - 15.0);
     assert_eq!(sheet("=\"1E3\"").value(at("B1")), &Value::Text("1E3".into()));
     // En vanlig celle leser skrivemåten som et tall.
     assert_eq!(sheet("1E3").value(at("B1")), &Value::Number(1000.0));

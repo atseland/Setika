@@ -4,7 +4,9 @@ use skolecas_expr::msg;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use skolecas_expr::{Expr, Message, ParseContext, RelOp, UnaryOp, is_builtin_function, parse_with};
+use skolecas_expr::{
+    Expr, Message, ParseContext, RelOp, UnaryOp, is_builtin_function, parse_legacy_with,
+};
 
 use crate::error::CellError;
 use crate::functions::{self, EQUALS};
@@ -115,11 +117,14 @@ fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellErr
             _ => {}
         }
     }
+    // E-notasjon i en formel avgjøres av skanneren (`Piece::Exponent`, en feil som ber eleven
+    // velge). Teksten parseren får, kan likevel ha `2e-3` foran en referanse eller et kall
+    // (`=2e-3A1` blir `2e-3 A1`), og den skal leses som før B18: `2·e − 3·A1`.
     let text = scan::parse_text(pieces);
     if pieces.iter().any(|p| matches!(p, Piece::Text(t) if t.contains(":="))) {
         return Err(CellError::Syntax(msg!("cell.walrus")));
     }
-    let expr = parse_with(&text, &ctx).map_err(|e| CellError::Syntax(e.message))?;
+    let expr = parse_legacy_with(&text, &ctx).map_err(|e| CellError::Syntax(e.message))?;
     Ok(comparisons(expr))
 }
 
