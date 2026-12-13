@@ -147,6 +147,9 @@ pub fn round_significant(value: f64, digits: u8) -> f64 {
 /// Tallet avrundet til `places` desimaler, skrevet med nøyaktig så mange (`2.00`). Negative tall
 /// som blir null, skrives uten minus.
 pub fn round_decimals_text(value: f64, places: usize) -> String {
+    if !value.is_finite() {
+        return special(value).unwrap_or("?").to_owned();
+    }
     let mut d = Digits::of(value);
     d.round_decimals(places);
     signed(value, d.is_zero(), d.fixed(places))
@@ -348,6 +351,9 @@ mod tests {
         assert_eq!(round_significant(0.9995, 3), 1.0);
         assert_eq!(round_significant(-0.0, 3).to_bits(), (-0.0f64).to_bits());
         assert_eq!(round_decimals_text(2.5, 0), "3");
+        assert_eq!(round_decimals_text(f64::NAN, 2), "?");
+        assert_eq!(round_decimals_text(f64::INFINITY, 2), "∞");
+        assert_eq!(round_decimals_text(f64::NEG_INFINITY, 2), "-∞");
     }
 
     #[test]
