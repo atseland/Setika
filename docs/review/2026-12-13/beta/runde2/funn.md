@@ -22,6 +22,8 @@ Kilder: `L1–L5-gpt.md`, `L1–L5-claude.md`, `kryss-gpt-om-claude.md` og `krys
 | L2-G-6 | mindre | `NLøs` godtar en rot som ikke er et heltall som antall ledd | |
 | L2-C-8, C-9, C-11, C-12 | mindre | Se `L2-claude.md` | |
 
+Status i grenen `t3/fix-r2-cas-findings` [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r2.rs` og `crates/skolecas-api/tests/beta_r2_cas.rs`. Av de mindre er L2-G-6, L2-C-8 og L2-C-9 rettet. To av tre saker i L2-C-11 gir nå `n = 5`. Ikke rettet: L2-C-11 med negativt ledd (`-54`) og L2-C-12 (`Løys`). L2-C-7 er rettet i visningen av CAS-svaret (`skolecas-api/src/format.rs`), ikke i tallene motoren regner videre med. Restene står i E34 i `docs/gjenstar.md`.
+
 ## R2-GEO: Geometri og grafikk (skolecas-geo)
 
 | ID | Alvor | Funn | Merknad |
