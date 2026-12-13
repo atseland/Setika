@@ -420,10 +420,11 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 (!mine.is_empty()).then_some((var, mine))
             });
             // Likningen slik den står, til kontrollen av røttene i `NLøs`.
-            let equation = args[0].clone();
-            // Med antakelser (`n > 0`) godtar løseren bare én likning, så grensene sjekkes
-            // etterpå i stedet (runde 2: L2-G-4).
-            let assumed = args.iter().skip(1).any(is_condition);
+            let equation = count.as_ref().map(|_| args[0].clone());
+            // Med antakelser (`n > 0`) godtar løseren bare én likning, så grensene i en likning
+            // sjekkes etterpå i stedet (runde 2: L2-G-4). En ulikhet trenger grensen i oppgaven.
+            let assumed = matches!(equation, Some(Expr::Equation { .. }))
+                && args.iter().skip(1).any(is_condition);
             if let Some((_, counts)) = &count
                 && command(op) == Command::Solve
                 && !matches!(args[0], Expr::List(_))
@@ -443,12 +444,12 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 main: row.main_parameters(),
             };
             let result = run(command(op), &args, mode, &wrong)?;
-            let result = match &count {
-                Some((var, counts)) if command(op) == Command::NumericSolve => {
-                    counts::whole_numeric(result, var, counts, &equation)?
+            let result = match (&count, &equation) {
+                (Some((var, counts)), Some(equation)) if command(op) == Command::NumericSolve => {
+                    counts::whole_numeric(result, var, counts, equation)?
                 }
-                Some((var, counts)) => counts::whole(result, var, counts)?,
-                None => result,
+                (Some((var, counts)), _) => counts::whole(result, var, counts)?,
+                (None, _) => result,
             };
             match mode {
                 Mode::Exact => Ok(result),

@@ -71,6 +71,9 @@ fn count_with_assumption() {
         ("Løs(Sum(3k + 1; k, 1, n) = 144, n > 0; n)", "{n = 9}"),
         ("Løs(AritmetiskSum(3, 4, n) = 210, n > 0)", "{n = 10}"),
         ("Løs(Sum(2k; k, 1, n) = 110, n > 20; n)", "{}"),
+        // En ulikhet med betingelse beholder grensen n ≥ 0.
+        ("Løs(Sum(k; k, 1, n) < 10, n < 20; n)", "{0 <= n and n < 4}"),
+        ("Løs(Sum(k; k, 1, n) > 100, n < 20; n)", "{3*sqrt(89)/2 - 1/2 < n and n < 20}"),
     ]);
 }
 
