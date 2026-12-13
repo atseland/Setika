@@ -246,3 +246,39 @@ fn zip_shadows_local_definitions_in_graphics() {
     };
     assert!(row.error.is_none() && row.shown, "{row:?}");
 }
+
+/// L4-C-4 og L4-C-5: ugyldige parametre og `R2` uten modell gir en feilmelding, ikke en rad som
+/// står uregnet.
+#[test]
+fn invalid_distribution_parameters_and_bare_r2_are_errors() {
+    let mut s = Session::new();
+    for (i, input, code) in [
+        (1, "Binomisk(10,1.3,3,false)", "prob.commandParameters"),
+        (2, "Normal(0,-1,1)", "prob.commandParameters"),
+        (3, "InversT(5,1.5)", "prob.commandParameters"),
+        (4, "Binomisk(10,0.3)", "prob.commandArity"),
+        (5, "R2({(1,2),(2,3.9),(3,6.1),(4,8)})", "fit.input"),
+    ] {
+        let CasResult::Ok { row } = s.cas_eval(i, input, CasMode::Exact) else { panic!() };
+        assert_eq!(row.error.map(|e| e.code), Some(code.to_owned()), "{input}");
+    }
+    let CasResult::Ok { row } = s.cas_eval(6, "Binomisk(10,0.3,3,false)", CasMode::Exact) else {
+        panic!()
+    };
+    assert!(row.error.is_none());
+}
+
+/// L4-C-2: ≈ på en definisjon og en regresjon viser desimaltall, ikke brøker med store heltall.
+#[test]
+fn approximate_rows_show_decimals_not_fractions() {
+    let mut s = Session::new();
+    for (i, input, want) in [
+        (1, "f(x):=2.02x-0.05", "f(x) = 2.02*x - 0.05"),
+        (2, "RegEkspE({(0,3),(1,5.5),(2,13),(3,22),(4,52)})", "e^"),
+    ] {
+        let CasResult::Ok { row } = s.cas_eval(i, input, CasMode::Numeric) else { panic!() };
+        let text = row.output.map(|o| o.text).unwrap_or_default();
+        assert!(text.contains(want) && !text.contains("/50"), "{input}: {text}");
+        assert!(!text.contains("2.718"), "{text}");
+    }
+}

@@ -24,6 +24,23 @@ fn statistical_paths_follow_the_data() {
     }
 }
 
+/// L4-C-3: klassegrenser og frekvenser; ulik bredde gir frekvenstetthet som høyde.
+#[test]
+fn grouped_histogram_uses_frequency_density() {
+    let mut c = Construction::new();
+    let id = add(&mut c, "Histogram({0,10,20,50},{5,8,3})");
+    let Some(GeoValue::Locus(bars)) = c.value(id) else { panic!() };
+    let heights: Vec<f64> = bars.iter().map(|b| b[1].y).collect();
+    assert_eq!(bars.len(), 3);
+    for (h, want) in heights.iter().zip([0.5, 0.8, 0.1]) {
+        assert!((h - want).abs() < 1e-12, "{heights:?}");
+    }
+    assert!((bars[2][2].x - 50.0).abs() < 1e-12);
+    // Feil antall frekvenser gir en feilmelding.
+    let expr = c.parse("Histogram({0,10,20,50},{5,8})").unwrap();
+    assert!(c.input(expr).is_err());
+}
+
 #[test]
 fn matrix_figures_follow_entries() {
     let mut c = Construction::new();

@@ -9,7 +9,7 @@ const rules = [
   [/calculator|number|rounding|result\.rs/i, "cas numbers"],
   [/\/format\.rs$/, "cas numbers sheet probability"],
   [/space|3d/i, "space space-ticks conics"],
-  [/settings|prefs|axisnames/i, "settings"],
+  [/settings|prefs|axisnames/i, "settings language error-language"],
   [/python/i, "python-ui python-runtime"],
   [/probability/i, "probability"],
   [/document|history|session|files/i, "files document-state tasks"],

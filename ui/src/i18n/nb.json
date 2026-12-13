@@ -372,7 +372,7 @@
   "probability.test": "Test",
   "probability.test.zMean": "z-test for forventningsverdi",
   "probability.test.tMean": "t-test for forventningsverdi",
-  "probability.test.proportion": "z-test for en andel",
+  "probability.test.proportion": "z-test for en andel (normaltilnærming)",
   "probability.test.welch": "t-test for to utvalg (Welch)",
   "probability.test.chiFit": "Kjikvadrattest: tilpasning",
   "probability.test.chiIndependence": "Kjikvadrattest: uavhengighet",

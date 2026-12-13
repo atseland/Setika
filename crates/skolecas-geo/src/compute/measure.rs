@@ -28,7 +28,8 @@ pub fn angle(a: Point2, vertex: Point2, c: Point2) -> Option<AngleValue> {
 
 pub fn area(v: &GeoValue) -> Option<f64> {
     match v {
-        GeoValue::Polygon(p) => Some(geom::signed_area(p).abs()),
+        // En mangekant som krysser seg selv har ikke noe entydig areal (L3-G-4).
+        GeoValue::Polygon(p) => geom::polygon_area(p),
         GeoValue::Circle { radius, .. } => Some(PI * radius * radius),
         GeoValue::Arc(a) if a.sector => Some(a.area()),
         GeoValue::Conic(c) => c.area(),

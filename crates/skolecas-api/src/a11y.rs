@@ -19,7 +19,7 @@ use skolecas_geo::{
 
 use skolecas_expr::format::{Precision, number_text};
 
-use crate::format::decimal_text;
+use crate::format::{decimal_text, tidy_coordinates};
 
 use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
 use skolecas_doc::Language;
@@ -102,11 +102,13 @@ fn short(value: f64, lang: Language) -> String {
 }
 
 fn point(p: Point2, lang: Language) -> String {
-    lang.tuple(&[number(p.x, lang), number(p.y, lang)])
+    let [x, y] = tidy_coordinates([p.x, p.y]);
+    lang.tuple(&[number(x, lang), number(y, lang)])
 }
 
 fn point3(p: skolecas_space::Point3, lang: Language) -> String {
-    lang.tuple(&[number(p.x, lang), number(p.y, lang), number(p.z, lang)])
+    let [x, y, z] = tidy_coordinates([p.x, p.y, p.z]);
+    lang.tuple(&[number(x, lang), number(y, lang), number(z, lang)])
 }
 
 /// Uttrykket til høyre for navnet i en definisjon.
@@ -299,15 +301,18 @@ fn describe_value(
             if points.len() > LISTED {
                 corners.push("…".to_owned());
             }
-            format!(
-                "{head} {} {} {}: {}; {} {}",
+            let mut said = format!(
+                "{head} {} {} {}: {}",
                 t("med", "med", "with"),
                 points.len(),
                 t("hjørner", "hjørne", "corners"),
                 corners.join(", "),
-                t("areal", "areal", "area"),
-                short(skolecas_geo::geom::signed_area(points).abs(), lang)
-            )
+            );
+            // En mangekant som krysser seg selv har ikke noe areal.
+            if let Some(area) = skolecas_geo::geom::polygon_area(points) {
+                said.push_str(&format!("; {} {}", t("areal", "areal", "area"), short(area, lang)));
+            }
+            said
         }
         GeoValue::Function => {
             let spoken = c.definition_expr(o.id).map_or_else(|_| name.clone(), |e| speak(&e, lang));

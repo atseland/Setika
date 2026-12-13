@@ -9,7 +9,7 @@ use skolecas_expr::lexical::{is_greek, is_prime, is_word_letter};
 use skolecas_expr::{ParseContext, is_builtin_function};
 
 use crate::functions;
-use crate::refs::{CellRange, CellRef, RefSpec};
+use crate::refs::{CellRange, CellRef, MAX_ROWS, RefSpec, column_index};
 use crate::sheet::parse_number;
 
 /// Navnet områder får i uttrykket: `A1:B5` blir `CellRange(A1, B5)`.
@@ -84,6 +84,26 @@ fn range_tail(s: &str) -> Option<(Option<RefSpec>, usize)> {
     Some((Some(spec), read(&after[len..])))
 }
 
+/// En hel kolonne, `C:C` eller `A:C`, i starten av `s`: området fra første til siste rad. Radene
+/// er låst, så området står som `C$1:C$9999` og følger ikke med når formelen kopieres nedover.
+/// Gir også antall byte lest.
+fn column_range(s: &str) -> Option<(RefSpec, RefSpec, usize)> {
+    let upper = |s: &str| span(s, |c| c.is_ascii_uppercase());
+    let first_len = upper(s);
+    let after = s[first_len..].strip_prefix(':')?;
+    let second_len = upper(after);
+    // Hele ordet må være bokstavene: `C:C1` er et vanlig område, `C:f(x)` er ikke kolonner.
+    let rest = &after[second_len..];
+    if rest.starts_with(|c| is_word_part(c) || c == '(' || c == '=' || c == '.') {
+        return None;
+    }
+    let (left, right) = (column_index(&s[..first_len])?, column_index(&after[..second_len])?);
+    let spec = |col, row| {
+        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col: false, abs_row: true })
+    };
+    Some((spec(left, 0)?, spec(right, MAX_ROWS - 1)?, s.len() - rest.len()))
+}
+
 /// Del opp formelteksten (uten det ledende `=`).
 pub(crate) fn scan(src: &str, ctx: &ParseContext) -> Vec<Piece> {
     let mut out = Vec::new();
@@ -108,6 +128,9 @@ pub(crate) fn scan(src: &str, ctx: &ParseContext) -> Vec<Piece> {
             out_push(&mut out, &mut text, piece);
             rest = &rest[len + tail..];
             continue;
+        } else if let Some((first, second, n)) = column_range(rest) {
+            len = n;
+            piece = Some(Piece::Range(first, second));
         } else if is_word_start(c) {
             let n = span(rest, is_word_part);
             let word = &rest[..n];
@@ -299,7 +322,7 @@ impl Shift {
     }
 
     fn limit(self) -> u32 {
-        u32::from(if self.rows { crate::MAX_ROWS } else { crate::MAX_COLS })
+        u32::from(if self.rows { MAX_ROWS } else { crate::MAX_COLS })
     }
 
     /// Ny plass for en celle; `None` hvis den slettes eller skyves ut av arket.
@@ -327,6 +350,11 @@ impl Shift {
         let (lo, hi) = if swapped { (b, a) } else { (a, b) };
         let (l, h) = (u32::from(self.index(lo.cell)), u32::from(self.index(hi.cell)));
         let (at, n) = (u32::from(self.at), u32::from(self.count));
+        // En hel kolonne (`C:C`, første til siste rad) forblir en hel kolonne når rader settes
+        // inn eller slettes.
+        if self.rows && l == 0 && h == self.limit() - 1 {
+            return Some((a, b));
+        }
         let (l, h) = if self.delete {
             if l >= at && h < at + n {
                 return None;

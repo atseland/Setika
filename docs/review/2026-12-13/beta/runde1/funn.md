@@ -28,7 +28,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L3-G-2 | blokker | Skjæring utelater berøringspunktet mellom parabel og sirkel eller ellipse |
 | L3-G-4 | viktig | Kryssende firkant får galt eller tomt areal uten forklaring |
 | L3-C-2 | viktig | Flyttallsstøy vises som koordinater (`6.1·10^-17`) |
-| L3-C-3 | viktig | `1e-8` leses som `1·e − 8` (også i CAS) |
+| L3-C-3 | viktig | `1e-8` leses som `1·e − 8` (også i CAS). **Åpen, venter på brukerens valg** (V1 i gjenstar.md): rettingen ble rullet tilbake fordi den endrer lagrede filer |
 | L3-C-4 | viktig | Punkt på en funksjonsgraf, og tangent til en graf, mangler |
 | L3-G-3, L3-G-5, L3-C-5, L3-C-6, L3-C-7 | mindre | Smal topp, toleranse ved tangering, villedende feilmeldinger, 3D-navn på blandet språk |
 

@@ -34,9 +34,9 @@ pub use regression::{
 pub use sample::{Polyline, sample_function, sample_parametric};
 pub use search::{Roots, roots_in_checked};
 pub use stats::{
-    Bin, Quartiles, RunningSum, histogram_equal_width, maximum, mean, median, median_by,
-    median_places, minimum, product, quartile_halves, quartiles, quartiles_by, stddev_population,
-    stddev_sample, sum, summarize, variance_population, variance_sample,
+    Bin, Quartiles, RunningSum, grouped_heights, histogram_equal_width, maximum, mean, median,
+    median_by, median_places, minimum, product, quartile_halves, quartiles, quartiles_by,
+    stddev_population, stddev_sample, sum, summarize, variance_population, variance_sample,
 };
 pub use viewport::Viewport;
 

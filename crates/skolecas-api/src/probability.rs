@@ -887,9 +887,20 @@ fn uses_distribution(expr: &Expr) -> bool {
         || expr.children().into_iter().any(uses_distribution)
 }
 
+/// Ingen ukjente, bortsett fra sann og usann.
+fn is_constant(expr: &Expr) -> bool {
+    expr.free_symbols().iter().all(|n| matches!(n.as_str(), "true" | "false" | "sann" | "usann"))
+}
+
 /// Verdien av en CAS-rad med en fordelingskommando. Den symbolske motoren kjenner dem ikke, så
-/// de regnes ut numerisk. `None` for andre rader og når raden ikke gir et tall.
-pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<Expr> {
+/// de regnes ut numerisk. `None` for andre rader og når raden ikke gir et tall. En fordelingskommando
+/// med bare tall som argumenter, men feil antall eller parametre fordelingen avviser (`p = 1.3`,
+/// `σ < 0`), gir en feilmelding i stedet for å bli stående uregnet.
+pub(crate) fn cas_value(
+    mode: CasMode,
+    expr: &Expr,
+    c: &Construction,
+) -> Option<Result<Expr, Message>> {
     if !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;
     }
@@ -897,16 +908,38 @@ pub(crate) fn cas_value(mode: CasMode, expr: &Expr, c: &Construction) -> Option<
         Expr::Assign { name, params: None, pieces } => (Some(name), &pieces[0].value),
         other => (None, other),
     };
+    if let Expr::Call { name: command, args } = target
+        && let Some(found) = distribution_command(command)
+        && !found.accepts(args.len())
+        && args.iter().all(is_constant)
+        // `Normal` er også normalvektoren i geometrien, som har sin egen forklaring.
+        && !command.eq_ignore_ascii_case("Normal")
+    {
+        return Some(Err(msg!("prob.commandArity", name = command)));
+    }
     if !uses_distribution(target) {
         return None;
     }
-    let value = c.eval(target).ok().filter(|v| v.is_finite())?;
+    let value = match c.eval(target) {
+        Ok(v) if v.is_finite() => v,
+        // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
+        _ => {
+            return match target {
+                Expr::Call { name: command, .. }
+                    if distribution_command(command).is_some() && is_constant(target) =>
+                {
+                    Some(Err(msg!("prob.commandParameters", name = command)))
+                }
+                _ => None,
+            };
+        }
+    };
     // Senere rader regner videre med full presisjon; raden selv avrunder visningen.
     let number = skolecas_expr::parse(&crate::format::unrounded(|| decimal_text(value))).ok()?;
-    Some(match name {
+    Some(Ok(match name {
         Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
-    })
+    }))
 }
 
 // Økten.

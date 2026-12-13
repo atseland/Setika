@@ -127,8 +127,25 @@ const stable = (value: unknown): string =>
       : v,
   );
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Feltene som er endret fra `initial` til `next`, lagt på `current`. Valg som endres utenfor
+ *  dialogen mens den er åpen (som 2D-utsnittet), blir dermed ikke skrevet over med utkastets kopi. */
+function changedOnto<T>(current: T, initial: T, next: T): T {
+  if (!isRecord(current) || !isRecord(initial) || !isRecord(next)) {
+    return stable(next) === stable(initial) ? current : next;
+  }
+  const out: Record<string, unknown> = { ...current };
+  for (const key of Object.keys(next)) {
+    out[key] = changedOnto(current[key], initial[key], next[key]);
+  }
+  return out as T;
+}
+
 export default function SettingsPreferences(props: { onClose: () => void }) {
-  const [draft, setDraft] = createStore<DocSettings>(structuredClone(snapshot(docSettings())));
+  const initial = structuredClone(snapshot(docSettings()));
+  const [draft, setDraft] = createStore<DocSettings>(structuredClone(initial));
   const opened = { language: language(), theme: theme() };
   function cancel() {
     if (language() !== opened.language) setLanguage(opened.language);
@@ -178,8 +195,9 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     event.preventDefault();
     try {
       const next = result();
+      const changed = changedOnto(docSettings(), initial, next);
       // Et dokument som ikke er rørt, skal ikke merkes som endret av at innstillingene åpnes og brukes.
-      const docChanged = stable(next) !== stable(docSettings());
+      const docChanged = stable(changed) !== stable(docSettings());
       const size = chosenFont();
       if (size !== fontSize()) setFontSize(size);
       const current = appSettings();
@@ -193,7 +211,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         python: { ...current!.python, ...python },
         ...(asDefault() && { defaults: next }),
       });
-      if (docChanged) await applySettings(next);
+      if (docChanged) await applySettings(changed);
       setPatterns(chosenPatterns());
       props.onClose();
     } catch (reason) {

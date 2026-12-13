@@ -5,7 +5,20 @@ use crate::aggregate::{Collected, Ordered};
 /// Likhet i regnearket, med litt slingringsmonn for avrunding.
 #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 pub(crate) fn approx(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
+    // Uendelig er bare lik seg selv; ellers ville alle tall vært «like nok» med uendelig.
+    if a == b {
+        return true;
+    }
+    if !a.is_finite() || !b.is_finite() {
+        return false;
+    }
+    // Under 2^53 er alle heltall eksakte, så toleransen holdes under 1: to ulike heltall er aldri
+    // like. Den samme grensen for alle tall (ikke bare heltall) holder «like nok» sammenhengende
+    // i en sortert liste, som `count_sorted` forutsetter.
+    const EXACT: f64 = 9_007_199_254_740_992.0; // 2^53
+    let size = a.abs().max(b.abs());
+    let tolerance = 1e-12 * size;
+    (a - b).abs() <= if size < EXACT { tolerance.min(0.49) } else { tolerance }
 }
 
 /// En sammenlikning med et tall.
@@ -24,10 +37,11 @@ impl Comparison {
         match self {
             Comparison::Equal => approx(v, wanted),
             Comparison::Unequal => !approx(v, wanted),
-            Comparison::Less => v < wanted,
-            Comparison::LessOrEqual => v <= wanted,
-            Comparison::Greater => v > wanted,
-            Comparison::GreaterOrEqual => v >= wanted,
+            // Samme likhetsregel overalt: en verdi som er «lik», er verken mindre eller større.
+            Comparison::Less => v < wanted && !approx(v, wanted),
+            Comparison::LessOrEqual => v < wanted || approx(v, wanted),
+            Comparison::Greater => v > wanted && !approx(v, wanted),
+            Comparison::GreaterOrEqual => v > wanted || approx(v, wanted),
         }
     }
 
@@ -46,17 +60,16 @@ impl Comparison {
     /// `wanted`. Tallene som er like nok, står samlet.
     fn count_sorted(self, sorted: &[f64], wanted: f64) -> usize {
         let before = |test: &dyn Fn(f64) -> bool| sorted.partition_point(|&v| test(v));
-        let equal = || {
-            before(&|v| v < wanted || approx(v, wanted))
-                - before(&|v| v < wanted && !approx(v, wanted))
-        };
+        // Mindre enn, og mindre enn eller lik, med samme likhetsregel som `holds`.
+        let less = |v: f64| v < wanted && !approx(v, wanted);
+        let at_most = |v: f64| v < wanted || approx(v, wanted);
         match self {
-            Comparison::Equal => equal(),
-            Comparison::Unequal => sorted.len() - equal(),
-            Comparison::Less => before(&|v| v < wanted),
-            Comparison::LessOrEqual => before(&|v| v <= wanted),
-            Comparison::Greater => sorted.len() - before(&|v| v <= wanted),
-            Comparison::GreaterOrEqual => sorted.len() - before(&|v| v < wanted),
+            Comparison::Equal => before(&at_most) - before(&less),
+            Comparison::Unequal => sorted.len() - (before(&at_most) - before(&less)),
+            Comparison::Less => before(&less),
+            Comparison::LessOrEqual => before(&at_most),
+            Comparison::Greater => sorted.len() - before(&at_most),
+            Comparison::GreaterOrEqual => sorted.len() - before(&less),
         }
     }
 }

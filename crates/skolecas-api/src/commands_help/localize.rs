@@ -26,6 +26,8 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Divisor", "Divisor", "Divisor"],
     ["Endepunkt", "Endepunkt", "End point"],
     ["Faktor", "Faktor", "Factor"],
+    ["Frekvenser", "Frekvensar", "Frequencies"],
+    ["Grenser", "Grenser", "Limits"],
     ["Fargetone", "Fargetone", "Hue"],
     ["Figur", "Figur", "Figure"],
     ["Forventning", "Forventing", "Mean"],

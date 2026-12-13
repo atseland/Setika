@@ -91,6 +91,17 @@ e2e_gate() {
       grep -Eq '\.test\.mjs' <<<"$seg" || full=1
       grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
       ;;
+    # e2e:web er e2e:files mot webappen (docs/webapp.md; implementerens forslag 2026-12-13, godtatt av
+    # orkestratoren). Selve skriptargumentet må være e2e:web: e2e:webkit kjører hele suiten uansett
+    # filer, og en kommentar som nevner e2e:web, gjør ikke en annen kommando til e2e:web.
+    *e2e:web*)
+      if grep -Eq '^pnpm([[:space:]]+(-C|--dir)[[:space:]=]+[^[:space:]]+)*[[:space:]]+(run[[:space:]]+)?e2e:web([[:space:]]|$)' <<<"$seg"; then
+        grep -Eq '\.test\.mjs' <<<"$seg" || full=1
+        grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
+      else
+        full=1
+      fi
+      ;;
     # e2e:app kjører én fast fil mot den ekte Tauri-appen (ui/e2e-app/), ikke suiten.
     # Bare skriptet alene (med -C/--dir og en omdirigering til slutt) er unntatt: argumenter etter det
     # (filer, mapper, globmønster) legges bak `node --test`, og en kommentar kan skjule et annet skript.
