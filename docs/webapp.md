@@ -40,10 +40,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   ikke prøvd i webappen.
 
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
-`e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 22 bestått, 6 hoppet over
-(de fem over og eksamensmodus, som er slått av også i appen), 0 feil. Det var før rettingene etter
-reviewen; de fem nye testene i `web.test.mjs` (Avbryt-knappen, oppgaven etter omstart, to stopp på
-rad, spørsmålet ved lukking, bekreftet nedlasting) er ikke kjørt ennå.
+`e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 28 bestått, 6 hoppet over
+(de fem over og eksamensmodus, som er slått av også i appen), 0 feil, etter andre rettingsrunde.
 
 ## Virker
 
