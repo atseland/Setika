@@ -228,8 +228,8 @@ onNewDocument(() => {
  * kopien tar med valgt oppgave), med ett unntak: var kopien eldre enn siste fanebytte, havner teksten
  * i oppgaven kopien hadde valgt, synlig i feltet der.
  */
-function moveDrafts(before: TaskList, after: TaskList) {
-  if (after === before || drafts.size === 0) return;
+function moveDrafts(after: TaskList) {
+  if (drafts.size === 0) return;
   const moved = [...drafts.values()];
   drafts.clear();
   for (const draft of moved) {

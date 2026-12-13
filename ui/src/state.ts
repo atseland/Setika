@@ -255,11 +255,15 @@ export function refresh(): Promise<void> {
  * valgt, før noe annet sendes. Motoren avviser kall med en id fra forrige dokument
  * (`rpc::check_task`).
  */
-export async function followTasks(): Promise<void> {
+export async function followTasks(): Promise<TaskList | undefined> {
   try {
-    setTaskList(await call<TaskList>("task_list", {}));
+    const list = await call<TaskList>("task_list", {});
+    setTaskList(list);
+    // `taskList()` gir den nye listen først etter neste oppdatering (Solid 2), så den gis her.
+    return list;
   } catch (reason) {
     fail(reason);
+    return undefined;
   }
 }
 
@@ -451,12 +455,12 @@ onEngineCrash(() => {
   void refresh();
 });
 
-const restartFollowers = new Set<(before: TaskList, after: TaskList) => void>();
+const restartFollowers = new Set<(tasks: TaskList) => void>();
 /**
- * Webappen: `moved` kalles når en ny motor har gitt oppgavene nye id-er, med listen fra før og
- * etter, før innholdet hentes (f.eks. svarutkast i `answers.ts`).
+ * Webappen: `moved` kalles når en ny motor har gitt oppgavene nye id-er, med den nye listen, før
+ * innholdet hentes (f.eks. svarutkast i `answers.ts`).
  */
-export function onEngineRestart(moved: (before: TaskList, after: TaskList) => void) {
+export function onEngineRestart(moved: (tasks: TaskList) => void) {
   restartFollowers.add(moved);
   return () => void restartFollowers.delete(moved);
 }
@@ -480,12 +484,10 @@ function followNewEngine() {
   if (following || engine === followed) return;
   followed = engine;
   following = true;
-  const before = untrack(taskList);
   void followTasks()
     // Før innholdet hentes: det som venter på oppgavene, flyttes til de nye id-ene.
-    .then(() => {
-      const after = untrack(taskList);
-      for (const moved of restartFollowers) moved(before, after);
+    .then((tasks) => {
+      if (tasks) for (const moved of restartFollowers) moved(tasks);
     })
     .then(refresh)
     // Det som tegnes etter hentingen, hører med.
