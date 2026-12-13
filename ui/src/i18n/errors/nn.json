@@ -157,6 +157,8 @@
   "error.cas.ode.secondLinear": "Likningar av andre orden er berre støtta når dei er lineære med konstante koeffisientar. Prøv NLøsODE.",
   "error.cas.ode.linear": "Likninga må vere lineær.",
   "error.cas.polynomialDivision": "Venta to polynom i same variabel.",
+  "error.cas.polynomialDivisionVariable": "Med fleire bokstavar blir det delt i x. Skriv polynoma i x; dei andre bokstavane blir rekna som konstantar.",
+  "error.cas.polynomialDivisionLeading": "Divisoren må ha eit tal framfor den høgaste potensen av x. Med ein bokstav der avheng svaret av om bokstaven er null.",
   "error.cas.partialNotRational": "Delbrøkoppspalting krev ein rasjonal funksjon i éin variabel med brøktal som koeffisientar.",
   "error.cas.partialDegree": "Nemnaren har ein faktor av grad 3 eller høgare. Delbrøkoppspalting støttar lineære og irreduktible andregradsfaktorar.",
   "error.cas.expectedNumberOrExpression": "Venta eit tal eller eit uttrykk.",

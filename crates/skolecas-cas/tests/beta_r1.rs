@@ -167,6 +167,29 @@ fn large_decimals_use_standard_form() {
     ]);
 }
 
+/// L2-C-5: polynomdivisjon i x med bokstaver som koeffisienter.
+#[test]
+fn polynomial_division_with_parameters() {
+    let table = [
+        ("Polynomdivisjon(x^3 + k x - 6, x - 2)", "{x^2 + k + 2*x + 4, 2*k + 2}"),
+        ("Polynomdivisjon(a x^2 + b, x - 1)", "{a*x + a, a + b}"),
+        ("Polynomdivisjon(x^2 + 2a x + a^2, x + a)", "{a + x, 0}"),
+        ("Polynomdivisjon(x^2 + 1/k, x - 1)", "{x + 1, (k + 1)/k}"),
+        ("Polynomdivisjon(x^3 + k x - 6, a x - 2)", "cas.polynomialDivisionLeading"),
+        ("Polynomdivisjon(t^3 + k t, t - 1)", "cas.polynomialDivisionVariable"),
+        // Uendret.
+        ("Polynomdivisjon(x^3 - 6, x - 2)", "{x^2 + 2*x + 4, 2}"),
+    ];
+    let failures: Vec<String> = table
+        .iter()
+        .filter(|(input, expected)| code(input) != *expected)
+        .map(|(input, expected)| {
+            format!("{input}\n    ventet: {expected}\n    fikk:   {}", code(input))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-C-12: en logaritme med grunntall som ikke er positivt, eller er 1, finnes ikke.
 #[test]
 fn logarithm_needs_a_proper_base() {

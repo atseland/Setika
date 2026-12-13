@@ -157,6 +157,8 @@
   "error.cas.ode.secondLinear": "Likninger av andre orden støttes bare når de er lineære med konstante koeffisienter. Prøv NLøsODE.",
   "error.cas.ode.linear": "Likningen må være lineær.",
   "error.cas.polynomialDivision": "Forventet to polynomer i samme variabel.",
+  "error.cas.polynomialDivisionVariable": "Med flere bokstaver deles det i x. Skriv polynomene i x; de andre bokstavene regnes som konstanter.",
+  "error.cas.polynomialDivisionLeading": "Divisoren må ha et tall foran den høyeste potensen av x. Med en bokstav der avhenger svaret av om bokstaven er null.",
   "error.cas.partialNotRational": "Delbrøkoppspalting krever en rasjonal funksjon i én variabel med brøktall som koeffisienter.",
   "error.cas.partialDegree": "Nevneren har en faktor av grad 3 eller høyere. Delbrøkoppspalting støtter lineære og irreduktible andregradsfaktorer.",
   "error.cas.expectedNumberOrExpression": "Forventet et tall eller et uttrykk.",
