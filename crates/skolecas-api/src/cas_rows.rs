@@ -963,6 +963,31 @@ fn corner_point(
             let depth = depth.checked_sub(1)?;
             plain.then(|| corner_point(&d.pieces[0].value, c, definitions, depth))?
         }
+        // Punktregning (`(2,1)+(2,2)`, `2*(2,1.5)`), så et beregnet hjørne ikke slipper unna
+        // kontrollen (L3-G-2).
+        Expr::Binary { op, lhs, rhs } => {
+            let point = |e| corner_point(e, c, definitions, depth);
+            let number = |e| skolecas_expr::eval_f64(e, &env).ok();
+            let scaled = |p: skolecas_geo::geom::Point2, k: f64| {
+                skolecas_geo::geom::Point2::new(p.x * k, p.y * k)
+            };
+            use skolecas_expr::BinaryOp;
+            match op {
+                BinaryOp::Add => Some(point(lhs)? + point(rhs)?),
+                BinaryOp::Sub => Some(point(lhs)? - point(rhs)?),
+                BinaryOp::Mul => match (point(lhs), point(rhs)) {
+                    (Some(p), None) => Some(scaled(p, number(rhs)?)),
+                    (None, Some(p)) => Some(scaled(p, number(lhs)?)),
+                    _ => None,
+                },
+                BinaryOp::Div => Some(scaled(point(lhs)?, 1.0 / number(rhs)?)),
+                _ => None,
+            }
+        }
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => {
+            let p = corner_point(expr, c, definitions, depth)?;
+            Some(skolecas_geo::geom::Point2::new(-p.x, -p.y))
+        }
         _ => None,
     }
 }
@@ -1651,7 +1676,8 @@ fn pass(
                             .error
                             .as_ref()
                             .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
-                            || (outcome.error.is_none() && outcome.result.as_ref() == Some(full));
+                            || (outcome.error.is_none()
+                                && left_as_written(outcome.result.as_ref(), full));
                         let refused = match unanswered && saved.object(c).is_none() {
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
@@ -2339,6 +2365,15 @@ fn wanted_sliders(
     match tried {
         Err(GeoError::UndefinedNames(names)) => names,
         _ => Vec::new(),
+    }
+}
+
+/// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn
+/// (`Skjæring(f, g)` blir `Skjæring(x^2, x^2)`, L3-C-8)?
+fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
+    match (result, full) {
+        (Some(Expr::Call { name: a, .. }), Expr::Call { name: b, .. }) => a == b,
+        (result, full) => result == Some(full),
     }
 }
 

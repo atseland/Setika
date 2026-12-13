@@ -57,7 +57,8 @@ impl Point2 {
     }
 
     pub fn polar(angle: f64) -> Vec2 {
-        Vec2::new(angle.cos(), angle.sin())
+        let (s, c) = sin_cos(angle);
+        Vec2::new(c, s)
     }
 
     pub fn midpoint(self, other: Point2) -> Point2 {
@@ -106,6 +107,28 @@ impl Neg for Point2 {
 pub fn normalize_angle(a: f64) -> f64 {
     let a = a.rem_euclid(TAU);
     if TAU - a < 1e-12 { 0.0 } else { a }
+}
+
+/// `(sin, cos)`, eksakt for hele kvarte omdreininger (L3-C-1): `cos(π)` er `-1`, men `sin(π)` i
+/// flyttall er `1.2e-16`, og da får et punkt dreid 180° om origo en støy-koordinat i stedet for 0.
+/// Vinkelen regnes som en kvart omdreining bare når den ligger innenfor avrundingen fra en
+/// gradomregning (noen få ulp) og er så liten at den avrundingen er mye mindre enn en kvart
+/// omdreining; alle andre vinkler gir `f64::sin_cos`.
+pub fn sin_cos(angle: f64) -> (f64, f64) {
+    let quarters = angle / std::f64::consts::FRAC_PI_2;
+    let n = quarters.round();
+    // Gradomregningen og delingen gir hver høyst ett par ulp. Over 2^20 kvarte omdreininger
+    // (262 144 hele) snappes ingenting.
+    let rounding = 8.0 * f64::EPSILON * n.abs().max(1.0);
+    if !quarters.is_finite() || n.abs() > 1_048_576.0 || (quarters - n).abs() > rounding {
+        return angle.sin_cos();
+    }
+    match n.rem_euclid(4.0) as u8 {
+        0 => (0.0, 1.0),
+        1 => (1.0, 0.0),
+        2 => (0.0, -1.0),
+        _ => (-1.0, 0.0),
+    }
 }
 
 /// Vinkelen mot klokka fra `from` til `to`, i `[0, 2π)`.
@@ -235,8 +258,20 @@ pub fn polygon_area(points: &[Point2]) -> Option<f64> {
 /// Krysser eller berører mangekanten seg selv? To kanter som ikke støter inntil hverandre, og
 /// som har et punkt felles, gjør at «arealet» ikke er entydig: omløp med fortegn, fylt område og
 /// partallsregel gir ulike tall. Skolens areal gjelder enkle mangekanter, så slike mangekanter
-/// har ikke noe areal (L3-G-4).
+/// har ikke noe areal (L3-G-4). Et hjørne som gjentas rett etter seg selv, også første hjørne
+/// skrevet på nytt til slutt, er bare en kant med lengde null (L3-C-5).
 pub fn crosses_itself(points: &[Point2]) -> bool {
+    let same = |a: Point2, b: Point2| (a - b).norm() <= EPS;
+    let mut corners: Vec<Point2> = Vec::with_capacity(points.len());
+    for &p in points {
+        if !corners.last().is_some_and(|&q| same(p, q)) {
+            corners.push(p);
+        }
+    }
+    while corners.len() > 1 && same(corners[0], corners[corners.len() - 1]) {
+        corners.pop();
+    }
+    let points = corners.as_slice();
     let n = points.len();
     if n < 4 {
         return false;
@@ -363,7 +398,7 @@ impl Affine {
     }
 
     pub fn rotation(center: Point2, angle: f64) -> Affine {
-        let (s, c) = angle.sin_cos();
+        let (s, c) = sin_cos(angle);
         Self::about([[c, -s], [s, c]], center)
     }
 
@@ -490,6 +525,46 @@ mod tests {
         // Et hjørne som berører en annen kant er heller ikke en enkel mangekant.
         let pinched = [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 4.0), p(2.0, 0.0), p(0.0, 4.0)];
         assert!(crosses_itself(&pinched));
+    }
+
+    /// L3-C-5/L3-G-3: et hjørne som gjentas rett etter seg selv (også første hjørne skrevet på
+    /// nytt til slutt) er en kant med lengde null, ikke et kryss.
+    #[test]
+    fn a_repeated_neighbour_corner_is_not_a_crossing() {
+        let (a, b, c) = (p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0));
+        assert_eq!(polygon_area(&[a, b, c, a]), Some(6.0));
+        assert_eq!(polygon_area(&[a, b, b, c]), Some(6.0));
+        let square = [p(0.0, 0.0), p(2.0, 0.0), p(2.0, 2.0), p(0.0, 2.0), p(0.0, 0.0)];
+        assert_eq!(polygon_area(&square), Some(4.0));
+        // Et hjørne som besøkes igjen senere, berører mangekanten selv.
+        let d = p(0.0, 3.0);
+        assert!(crosses_itself(&[a, b, c, b, d]));
+    }
+
+    /// L3-C-1: en kvart, halv eller hel omdreining gir eksakte koordinater, ikke `6.1e-17`.
+    #[test]
+    fn quarter_turns_are_exact() {
+        let a = p(1.0, 0.0);
+        let half = Affine::rotation(p(0.0, 0.0), 180f64.to_radians()).point(a);
+        assert_eq!(half, p(-1.0, 0.0));
+        assert_eq!(Affine::rotation(p(0.0, 0.0), PI).point(a), p(-1.0, 0.0));
+        assert_eq!(Affine::rotation(p(0.0, 0.0), FRAC_PI_2).point(a), p(0.0, 1.0));
+        assert_eq!(Affine::rotation(p(0.0, 0.0), -FRAC_PI_2).point(a), p(0.0, -1.0));
+        assert_eq!(Affine::rotation(p(0.0, 0.0), 270f64.to_radians()).point(a), p(0.0, -1.0));
+        assert_eq!(Affine::rotation(p(0.0, 0.0), 3600f64.to_radians()).point(a), a);
+        assert_eq!(Point2::polar(FRAC_PI_2), p(0.0, 1.0));
+        assert_eq!(Point2::polar(PI), p(-1.0, 0.0));
+        // Andre vinkler røres ikke.
+        let (s, c) = 0.5f64.sin_cos();
+        assert_eq!(Point2::polar(0.5), p(c, s));
+        assert_eq!(Point2::polar(FRAC_PI_2 + 1e-9).x, (FRAC_PI_2 + 1e-9).cos());
+        assert!(Point2::polar(f64::NAN).x.is_nan());
+        // Runde 1, F3: mange omdreininger pluss 45° er ikke en kvart omdreining.
+        for turns in [1e6, 1e12, 1e15] {
+            let angle = turns * FRAC_PI_2 + PI / 4.0;
+            assert_eq!(sin_cos(angle), angle.sin_cos(), "{turns}");
+        }
+        assert_eq!(Affine::rotation(p(0.0, 0.0), 36000f64.to_radians()).point(a), a);
     }
 
     #[test]

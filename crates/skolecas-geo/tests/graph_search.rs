@@ -234,6 +234,76 @@ fn a_parabola_touching_a_circle_or_ellipse_gives_the_touch_point() {
     assert_points(&found, &[(0.0, 1.0)]);
 }
 
+/// L3-G-1/L3-C-2: med desimalradius skal ikke r² regnes i flyttall (0.7·0.7 = 0.48999…), for da
+/// blir dobbeltroten to komplekse røtter, og berøringspunktet forsvinner eller forskyves.
+#[test]
+fn a_decimal_radius_keeps_the_touch_point() {
+    for r in [0.7, 1.1, 1.3] {
+        // r − x² berører toppen av sirkelen og skjærer den der x² = 2r − 1: x²(x² − (2r − 1)) = 0.
+        let found =
+            crossing_points(&[&format!("k = Sirkel((0, 0), {r})"), &format!("f(x) = {r} - x^2")]);
+        let side = (2.0 * r - 1.0_f64).sqrt();
+        let low = r - side * side;
+        assert_points(&found, &[(-side, low), (0.0, r), (side, low)]);
+    }
+    // x² mot sirkelen med sentrum (0, r) og radius r: berører i origo.
+    let found = crossing_points(&["k = Sirkel((0, 0.7), 0.7)", "f(x) = x^2"]);
+    let side = 0.4_f64.sqrt();
+    assert_points(&found, &[(-side, 0.4), (0.0, 0.0), (side, 0.4)]);
+    // Radiusen skrevet som uttrykk: to berøringspunkter (±2/√5, 0.8).
+    let found = crossing_points(&["k = Sirkel((0, 1.3), sqrt(1.05))", "f(x) = x^2"]);
+    let x = 2.0 / 5f64.sqrt();
+    assert_points(&found, &[(-x, 0.8), (x, 0.8)]);
+    // Den samme sirkelen skrevet som likning (slik CAS-raden lager den): 1.69 − 1.05 i flyttall
+    // er 0.6399999999999999.
+    let found = crossing_points(&["k: x^2 + (y - 1.3)^2 = 1.05", "f(x) = x^2"]);
+    assert_points(&found, &[(-x, 0.8), (x, 0.8)]);
+    let found = crossing_points(&["k: x^2 + y^2 = 1.21", "f(x) = 1.1 - x^2"]);
+    let side = 1.2_f64.sqrt();
+    assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
+    // Sirkelen gitt ved sentrum og et punkt på den.
+    let found = crossing_points(&["k = Sirkel((0, 0), (0, 1.1))", "f(x) = 1.1 - x^2"]);
+    let side = 1.2_f64.sqrt();
+    assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
+}
+
+/// L3-C-4: under draing gjøres bare det numeriske skjæringssøket mot sirkelen; punktene står
+/// ventende og regnes eksakt når bevegelsen slippes, så berøringspunktet er tilbake.
+#[test]
+fn crossings_with_a_circle_are_exact_again_after_a_drag() {
+    // Sirkelen og kjeglesnittet skrevet som likning går hver sin vei i søket.
+    for circle in ["k = Sirkel((0, 0), 1.1)", "k: x^2 + y^2 = 1.21"] {
+        let mut c = Construction::new();
+        let a = add(&mut c, "a = 0")[0];
+        add(&mut c, circle);
+        add(&mut c, "f(x) = 1.1 - x^2 + a");
+        let made = add(&mut c, "Skjæring(f, k)");
+        let points = |c: &Construction| {
+            made.iter()
+                .map(|id| c.value(*id).cloned().map(|v| format!("{v:?}")).unwrap_or_default())
+                .collect::<Vec<_>>()
+        };
+        let before = points(&c);
+        c.begin_gesture(Some(skolecas_geo::DeferPolicy::default()));
+        c.set_number(a, 0.3).expect("glider");
+        assert!(made.iter().any(|id| c.is_pending(*id)), "skjæringen venter ikke under draingen");
+        c.set_number(a, 0.0).expect("glider");
+        c.end_group();
+        assert!(made.iter().all(|id| !c.is_pending(*id)), "{circle}");
+        assert_eq!(points(&c), before, "{circle}");
+        let side = 1.2_f64.sqrt();
+        let mut found: Vec<(f64, f64)> = made
+            .iter()
+            .map(|id| {
+                let p = common::point(&c, *id);
+                (p.x, p.y)
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_points(&found, &[(-side, -0.1), (0.0, 1.1), (side, -0.1)]);
+    }
+}
+
 #[test]
 fn equal_graphs_say_so_instead_of_zoom_out() {
     let mut c = Construction::new();
@@ -259,6 +329,117 @@ fn equal_graphs_say_so_instead_of_zoom_out() {
     let ask = c.parse("Skjæring(p, q)").unwrap();
     let message = c.input(ask).unwrap_err().to_string();
     assert!(!message.contains("faller sammen"), "{message}");
+}
+
+/// L3-C-3: like eksponentialfunksjoner på ulik form gir ikke skjæringspunkter i avrundingsstøyen,
+/// verken med eller uten navn, og heller ikke når en glider gjør grafene like etterpå.
+#[test]
+fn equal_exponentials_give_no_points_in_the_noise() {
+    for (f, g) in [("2^x", "e^(x*ln(2))"), ("1.05^x", "e^(x*ln(1.05))"), ("10^x", "e^(x*ln(10))")] {
+        let mut c = Construction::new();
+        c.set_search_view(Some((-10.0, 10.0)));
+        add(&mut c, &format!("f(x) = {f}"));
+        add(&mut c, &format!("g(x) = {g}"));
+        for text in ["Skjæring(f, g)", "S = Skjæring(f, g)"] {
+            let made = c.parse(text).map(|e| c.input(e));
+            let message = match made {
+                Ok(Err(e)) => e.to_string(),
+                other => panic!("{f} og {g}: {text} ga {other:?}"),
+            };
+            assert!(message.contains("faller sammen"), "{f} og {g}: {message}");
+        }
+    }
+    // En glider gjør grafene like etter at punktene er laget: ingen punkter i støyen.
+    let mut c = Construction::new();
+    c.set_search_view(Some((-10.0, 10.0)));
+    let a = add(&mut c, "a = 3")[0];
+    add(&mut c, "f(x) = a^x");
+    add(&mut c, "g(x) = e^(x*ln(2))");
+    let made = add(&mut c, "Skjæring(f, g)");
+    c.set_number(a, 2.0).unwrap();
+    let defined =
+        made.iter().filter(|id| c.value(**id).is_some_and(skolecas_geo::GeoValue::is_defined));
+    assert_eq!(defined.count(), 0);
+}
+
+/// R2-GEO runde 1, F1: grafer som er nesten like i alle prøvepunktene, men ikke like, møtes der
+/// motoren sier; de avvises ikke som like før søket.
+#[test]
+fn nearly_equal_graphs_still_meet_where_they_meet() {
+    for text in ["Skjæring(f, g)", "S = Skjæring(f, g)"] {
+        let mut c = Construction::new();
+        add(&mut c, "f(x) = x");
+        add(&mut c, "g(x) = x + 10^(-15)*x");
+        let made = c.parse(text).map(|e| c.input(e));
+        let Ok(Ok(made)) = made else { panic!("{text} ga {made:?}") };
+        let points: Vec<_> = made.iter().map(|id| common::point(&c, *id)).collect();
+        assert_eq!(points.len(), 1, "{text}: {points:?}");
+        assert!(points[0].x.abs() < 1e-12 && points[0].y.abs() < 1e-12, "{text}: {points:?}");
+    }
+}
+
+/// `Skjæring(f, g)` med forskriftene `f` og `g`: punktene, eller feilkoden.
+fn intersect(f: &str, g: &str) -> Result<Vec<(f64, f64)>, String> {
+    let mut c = Construction::new();
+    add(&mut c, &format!("f(x) := {f}"));
+    add(&mut c, &format!("g(x) := {g}"));
+    let expr = c.parse("Skjæring(f, g)").unwrap();
+    match c.input(expr) {
+        Ok(made) => Ok(made
+            .iter()
+            .map(|id| {
+                let p = common::point(&c, *id);
+                (p.x, p.y)
+            })
+            .collect()),
+        Err(skolecas_geo::GeoError::InvalidDefinition(m)) => Err(m.code.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// R2-GEO runde 2: grafer meldes som like bare når hele grafen er bevist lik, med samme
+/// definisjonsmengde. En gren som er lik, gjør ikke resten lik (P1), og en definisjonsmengde,
+/// et hull eller en logaritme som bare den ene har, gjør dem ulike (P2).
+#[test]
+fn graphs_are_equal_only_with_the_same_domain() {
+    // P1: like for x < 10, men skjæringen (11, 11) er et vanlig punkt.
+    assert_eq!(intersect("x", "x, x < 10; 2x - 11, x >= 10"), Ok(vec![(11.0, 11.0)]));
+    // P2 og hullene: grafene faller sammen bare der begge er definert.
+    for (f, g) in [
+        ("x", "x, x > 100"),
+        ("x", "x^2/x"),
+        ("sqrt(x)^2", "x"),
+        ("ln(x^2)", "2ln(x)"),
+        ("(x^2 - 1)/(x - 1)", "x + 1"),
+    ] {
+        assert_eq!(intersect(f, g), Err("geo.graphsOverlap".to_owned()), "{f} og {g}");
+    }
+    // Bevist like, med samme definisjonsmengde (hele tallinja).
+    for (f, g) in [("2^x", "e^(x*ln(2))"), ("sqrt(x^2)", "abs(x)"), ("(x + 1)^2", "x^2 + 2x + 1")] {
+        assert_eq!(intersect(f, g), Err("geo.sameGraphs".to_owned()), "{f} og {g}");
+    }
+}
+
+/// R2-GEO runde 1, F2: en radius med navn (et tall eller en avstand) kvadreres like eksakt som
+/// radiusen skrevet rett inn, så berøringspunktene ikke forskyves.
+#[test]
+fn a_named_radius_keeps_the_touch_points() {
+    let x = 2.0 / 5f64.sqrt();
+    for setup in [
+        &["r = sqrt(1.05)", "k = Sirkel((0, 1.3), r)"][..],
+        &["A = (0, 0)", "B = (1, 0)", "d = Avstand(A, B) * sqrt(1.05)", "k = Sirkel((0, 1.3), d)"],
+        &["A = (0, 0)", "B = (1, 0)", "k = Sirkel((0, 1.3), Avstand(A, B) * sqrt(1.05))"],
+    ] {
+        let mut all = setup.to_vec();
+        all.push("f(x) = x^2");
+        let found = crossing_points(&all);
+        // Uten eksakt r² ligger punktene 2·10^-8 unna, i par.
+        assert_eq!(found.len(), 2, "{setup:?}: {found:?}");
+        for (f, e) in found.iter().zip([(-x, 0.8), (x, 0.8)]) {
+            let near = (f.0 - e.0).abs() < 1e-9 && (f.1 - e.1).abs() < 1e-9;
+            assert!(near, "{setup:?}: {found:?}");
+        }
+    }
 }
 
 #[test]

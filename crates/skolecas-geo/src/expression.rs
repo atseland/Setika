@@ -75,6 +75,11 @@ fn direction(value: &GeoValue) -> Option<Vec2> {
     }
 }
 
+/// En linje, stråle eller et linjestykke: en retning uten fram og tilbake.
+fn straight(value: &GeoValue) -> bool {
+    !matches!(value, GeoValue::Vector { .. }) && value.as_linear().is_some()
+}
+
 /// Skalarprodukt, vinkel og parallell/vinkelrett mellom to retninger.
 fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
     let (dot, cross) = (a.dot(b), a.x * b.y - a.y * b.x);
@@ -123,9 +128,13 @@ impl Measurement for Hook {
                     || (*b == K::Point && a.is_straight())
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
-            (Hook::Angle | Hook::Dot, [a, b]) => {
-                [a, b].iter().all(|k| matches!(k, K::Point | K::Vector))
+            // Vinkelen mellom to linjer (L3-C-7), eller mellom en linje og en vektor.
+            // Et punkt står for posisjonsvektoren sin, og hører bare sammen med punkter og vektorer.
+            (Hook::Angle, [a, b]) if a.is_straight() || b.is_straight() => {
+                [a, b].iter().all(|k| k.has_direction())
             }
+            (Hook::Angle, [a, b]) => [a, b].iter().all(|k| matches!(k, K::Point | K::Vector)),
+            (Hook::Dot, [a, b]) => [a, b].iter().all(|k| matches!(k, K::Point | K::Vector)),
             (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
                 [a, b].iter().all(|k| k.has_direction() || **k == K::Point)
             }
@@ -153,6 +162,12 @@ impl Measurement for Hook {
             (Hook::X, [GeoValue::Vector { start, end }]) => Some(end.x - start.x),
             (Hook::Y, [GeoValue::Vector { start, end }]) => Some(end.y - start.y),
             (Hook::Distance, [a, b]) => measure::distance(a, b),
+            (Hook::Angle, [a, b]) if straight(a) || straight(b) => {
+                // En linje har ingen retning fram eller tilbake, så vinkelen er den minste av de
+                // to, slik som i rommet: 0° til 90°.
+                let angle = between(self, direction(a)?, direction(b)?)?;
+                Some(angle.min(std::f64::consts::PI - angle))
+            }
             (Hook::Angle | Hook::Dot | Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
                 between(self, direction(a)?, direction(b)?)
             }

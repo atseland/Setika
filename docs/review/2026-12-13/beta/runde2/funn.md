@@ -22,23 +22,25 @@ Kilder: `L1–L5-gpt.md`, `L1–L5-claude.md`, `kryss-gpt-om-claude.md` og `krys
 | L2-G-6 | mindre | `NLøs` godtar en rot som ikke er et heltall som antall ledd | |
 | L2-C-8, C-9, C-11, C-12 | mindre | Se `L2-claude.md` | |
 
-Status i grenen `t3/fix-r2-cas-findings` [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r2.rs` og `crates/skolecas-api/tests/beta_r2_cas.rs`. Av de mindre er L2-G-6, L2-C-8 og L2-C-9 rettet. To av tre saker i L2-C-11 gir nå `n = 5`. Ikke rettet: L2-C-11 med negativt ledd (`-54`) og L2-C-12 (`Løys`). L2-C-7 er rettet i visningen av CAS-svaret (`skolecas-api/src/format.rs`), ikke i tallene motoren regner videre med. Restene står i E34 i `docs/gjenstar.md`.
+Status i grenen `t3/fix-r2-cas-findings` [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r2.rs` og `crates/skolecas-api/tests/beta_r2_cas.rs`. Av de mindre er L2-G-6, L2-C-8 og L2-C-9 rettet. To av tre saker i L2-C-11 gir nå `n = 5`. Ikke rettet: L2-C-11 med negativt ledd (`-54`) og L2-C-12 (`Løys`). L2-C-7 er rettet i visningen av CAS-svaret (`skolecas-api/src/format.rs`), ikke i tallene motoren regner videre med. Restene står i E35 i `docs/gjenstar.md`.
 
 Rettingsrunde 1 etter GPT-review av grenen [kode]: med grensen `2n` er det grensen som må være et helt tall (`AritmetiskLedd(3, 4, 2n) = 43` gir `n = 11/2`, også i `NLøs`). `Numerisk` merker svaret som avrundet med et eget nivå (`skolecas_cas::Approximation::Rounded`), som gir `≈` videre uten å runde av på nytt, så `Numerisk(1/3; 15)` beholder 15 sifre, også i numerisk modus. `Numerisk(3*10^12)` gir `3000000000000` som `Numerisk(10^12)`. `Numerisk(x + 1)` er ikke avrundet og får ikke `≈`. Testene: `counts_with_expression_bounds` og `numeric_keeps_what_was_asked`.
 
 ## R2-GEO: Geometri og grafikk (skolecas-geo)
 
+Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E34 (6) i `docs/gjenstar.md`). Rettet unntatt det som står i `docs/gjenstar.md` (L3-C-6, vinkelverktøyet for linjer, flyttallsradius i kjeglesnitt fra verktøy og sirkel gjennom tre punkter). Rettingsrunde 1 etter GPT-review: like grafer avvises før søket bare når motoren har vist at differansen er null overalt (`x` mot `x + 10^-15·x` gir origo), radius med navn kvadreres eksakt, og snappingen av kvarte omdreininger gjelder bare avrunding fra gradomregning. Rettingsrunde 2: `geo.sameGraphs` bare når begge grafene er én forskrift uten vilkår, bevist definert for alle x, og motoren viser at differansen er null. En lik gren gir de andre punktene (`x` mot `x, x < 10; 2x - 11, x >= 10` gir (11, 11)), og like grafer med ulik definisjonsmengde (`x²/x`, `sqrt(x)^2`, `ln(x²)` mot `2ln x`, `x, x > 100`) gir den nye meldingen `geo.graphsOverlap`.
+
 | ID | Alvor | Funn | Merknad |
 |---|---|---|---|
-| L3-G-1 = L3-C-2 | blokker | Røring mellom graf og sirkel med desimalradius mister punktet eller forskyver det | begge: blokker |
-| L3-C-3 | blokker | `Skjæring` av like grafer (`2^x`, `e^(x ln 2)`) gir 50 falske punkter | begge: blokker |
-| L3-C-5 = L3-G-3 | viktig | `Mangekant(A,B,C,A)` meldes som at den krysser seg selv (regresjon fra R-GEO) | |
-| L3-C-4 | viktig | Eksakt skjæring mellom graf og sirkel gjør draing treg (50–180 ms per omregning; regresjon fra R-GEO) | |
-| L3-C-1 | viktig | Avrundingsstøy i avledede verdier (`y = 6.1·10^-17`) | |
-| L3-C-7 | viktig | `Vinkel(linje, linje)` virker ikke i 2D | |
-| L3-G-4 = L3-C-8 | mindre | Like grafer blir stående uregnet i CAS uten melding | Claude: mindre |
-| L3-G-2 | mindre | Kryssjekken av mangekanter omgås med beregnede hjørner | Claude: mindre |
-| L3-C-6 | mindre | Kryssende areal blir `?` uten forklaring i 2D | |
+| L3-G-1 = L3-C-2 | blokker | Røring mellom graf og sirkel med desimalradius mister punktet eller forskyver det | begge: blokker. Rettet: r² kvadreres eksakt fra radiusen slik den er skrevet, også i sirkel gjennom et punkt og i kjeglesnitt skrevet som likning |
+| L3-C-3 | blokker | `Skjæring` av like grafer (`2^x`, `e^(x ln 2)`) gir 50 falske punkter | begge: blokker. Rettet: motoren melder «null overalt», og figuren gir `geo.sameGraphs` |
+| L3-C-5 = L3-G-3 | viktig | `Mangekant(A,B,C,A)` meldes som at den krysser seg selv (regresjon fra R-GEO) | Rettet: like nabohjørner er en kant med lengde null |
+| L3-C-4 | viktig | Eksakt skjæring mellom graf og sirkel gjør draing treg (50–180 ms per omregning; regresjon fra R-GEO) | Rettet: under en bevegelse bare numerisk, eksakt ved slipp. Målt 30–1200 ms før, 1–5 ms etter per steg (release, Mac mini) |
+| L3-C-1 | viktig | Avrundingsstøy i avledede verdier (`y = 6.1·10^-17`) | Rettet ved kilden: eksakte sin/cos for hele kvarte omdreininger. Andre vinkler (30°) har fortsatt vanlig flyttallsavrunding |
+| L3-C-7 | viktig | `Vinkel(linje, linje)` virker ikke i 2D | Rettet for skrevet kommando (0°–90°, som i 3D). Verktøyet står i `docs/gjenstar.md` |
+| L3-G-4 = L3-C-8 | mindre | Like grafer blir stående uregnet i CAS uten melding | Claude: mindre. Rettet: CAS-raden gir `geo.sameGraphs` |
+| L3-G-2 | mindre | Kryssjekken av mangekanter omgås med beregnede hjørner | Rettet: `(2,1)+(2,2)`, `2*(2,1.5)`, `(8,6)/2` og `-(-4,-3)` kontrolleres |
+| L3-C-6 | mindre | Kryssende areal blir `?` uten forklaring i 2D | Ikke rettet, står i `docs/gjenstar.md` |
 
 ## R2-WEB: Webappen og filer
 
@@ -67,7 +69,7 @@ Rettingsrunde 1 etter GPT-review av grenen [kode]: med grensen `2n` er det grens
 
 | ID | Alvor | Funn |
 |---|---|---|
-| L1-C-04 | viktig | Ved Storskjerm, eller 150 % på 1366 × 768, stables CAS og grafikk, og inntastingsfeltet havner under kanten |
+| L1-C-04 | utelatt | Ved Storskjerm, eller 150 % på 1366 × 768, stables CAS og grafikk, og inntastingsfeltet havner under kanten. Brukerens valg 2026-12-13: «nei, ikke viktig» |
 | L5-C-3 | viktig | `.skcas` er ikke knyttet til appen, så lærere kan ikke dobbeltklikke en elevfil |
 | L1-C-05 | mindre | Zoomstripen dekker navnet på x-aksen ved 535 px høyde |
 

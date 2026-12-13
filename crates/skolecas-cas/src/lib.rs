@@ -583,6 +583,16 @@ pub fn standard_form(value: f64, digits: u8) -> Option<Expr> {
         .flatten()
 }
 
+/// Er forskriften i `var` bevist definert for alle reelle tall, slik den er skrevet: ingen
+/// nevner, rot, logaritme eller oppgitt definisjonsmengde som kan utelukke en verdi? Det som
+/// ikke kan avgjøres, gir `false`. Til å avgjøre om to grafer er like med samme
+/// definisjonsmengde (`x` og `x²/x` er det ikke).
+pub fn defined_everywhere(expr: &Expr, var: &str) -> bool {
+    let Ok(domain) = domain_of(expr, var) else { return false };
+    let none = Assumptions::default();
+    domain.iter().all(|c| c.proven(&none))
+}
+
 /// Definisjonsbetingelsene til en funksjon: de implisitte slik den er skrevet, og den
 /// definisjonsmengden brukeren ga den (`f(x) := …, 0 <= x < 5`), i samme form.
 fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
