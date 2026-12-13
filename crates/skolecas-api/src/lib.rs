@@ -12,6 +12,8 @@ pub use calculator::{CalcEntry, CalcRun};
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_cas::cancel_calculation;
+#[cfg(target_arch = "wasm32")]
+pub use skolecas_cas::set_cancel_probe;
 pub use skolecas_doc::Language;
 pub use skolecas_expr::{Message, Param, msg};
 pub use skolecas_geo::Sliders;

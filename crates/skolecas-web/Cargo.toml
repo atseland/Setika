@@ -1,0 +1,25 @@
+[package]
+name = "skolecas-web"
+description = "Motoren som WebAssembly for webappen (W1): kjører i en Web Worker i nettleseren"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Alt her gjelder bare WebAssembly. På skrivebordet er cratet tomt, så `cargo clippy --workspace`
+# og `cargo nextest` går som før. Bygges med `pnpm -C ui build:web` (`ui/scripts/build-web.mjs`).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+skolecas-api.workspace = true
+skolecas-doc.workspace = true
+serde_json.workspace = true
+# Låst til samme versjon som `wasm-bindgen`-verktøyet i `mise.toml`; de må være like.
+wasm-bindgen = "=0.2.130"
+js-sys = "=0.3.107"
+# Skriver panic-meldingen til konsollen før motoren stopper.
+console_error_panic_hook = "0.1.7"
+
+[lints]
+workspace = true

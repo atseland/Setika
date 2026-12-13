@@ -625,6 +625,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "console_error_panic_hook"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a06aeb73f470f66dcdbf7223caeebb85984942f22f1adb2a088cf9668146bbbc"
+dependencies = [
+ "cfg-if",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3479,6 +3489,7 @@ dependencies = [
  "syn 3.0.10",
  "tiny-skia",
  "ttf-parser",
+ "web-time",
  "zip",
 ]
 
@@ -3512,6 +3523,7 @@ dependencies = [
  "num-traits",
  "skolecas-expr",
  "skolecas-num",
+ "web-time",
 ]
 
 [[package]]
@@ -3521,6 +3533,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skolecas-expr",
+ "web-time",
  "zip",
 ]
 
@@ -3547,6 +3560,7 @@ dependencies = [
  "skolecas-num",
  "skolecas-sheet",
  "skolecas-space",
+ "web-time",
 ]
 
 [[package]]
@@ -3577,6 +3591,18 @@ dependencies = [
  "serde",
  "serde_json",
  "skolecas-expr",
+]
+
+[[package]]
+name = "skolecas-web"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "js-sys",
+ "serde_json",
+ "skolecas-api",
+ "skolecas-doc",
+ "wasm-bindgen",
 ]
 
 [[package]]

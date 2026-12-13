@@ -1,6 +1,7 @@
 //! Selve jobben: øyeblikksbildet, tegningen av bildene og filen de pakkes i.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use skolecas_doc::Archive;
 use skolecas_expr::{Message, msg};

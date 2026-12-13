@@ -13,6 +13,7 @@ mod model;
 mod python;
 mod recovery;
 mod toolfile;
+mod web_files;
 
 pub use error::DocError;
 pub use export::{export_cas_rows_markdown, export_objects_csv};
@@ -37,3 +38,6 @@ pub use recovery::{
     write_autosave,
 };
 pub use toolfile::{Archive, MAX_TOOL_BYTES, TOOL_EXTENSION, tools_from_bytes, tools_to_bytes};
+pub use web_files::read_up_to;
+#[cfg(target_arch = "wasm32")]
+pub use web_files::web;

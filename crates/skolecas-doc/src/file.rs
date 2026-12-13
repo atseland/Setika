@@ -1,4 +1,8 @@
 //! Filformatet `.skcas`: en zip-fil med `document.json` og `README.txt`.
+#![cfg_attr(
+    target_arch = "wasm32",
+    expect(unused_imports, reason = "i nettleseren skrives det ikke til disk (`web_files`)")
+)]
 
 use skolecas_expr::msg;
 use std::borrow::Cow;
@@ -29,6 +33,7 @@ const STALE_TEMP: Duration = Duration::from_secs(60 * 60);
 /// Navnet på de midlertidige filene begynner og slutter slik.
 const TEMP_PREFIX: &str = ".skcas-";
 const TEMP_SUFFIX: &str = ".tmp";
+#[cfg(not(target_arch = "wasm32"))]
 /// Lengste kjede av symbolske lenker som følges.
 const MAX_LINKS: usize = 40;
 
@@ -203,19 +208,39 @@ pub fn load(path: impl AsRef<Path>) -> Result<Document, DocError> {
 
 fn read_file(path: &Path) -> Result<Vec<u8>, DocError> {
     let io_error = |source| DocError::Io { path: path.to_owned(), source };
-    let file = File::open(path).map_err(io_error)?;
-    // Størrelsen sjekkes før noe leses, og lesingen stoppes uansett ved grensen.
-    check_file_size(file.metadata().map_err(io_error)?.len())?;
-    let mut bytes = Vec::new();
-    file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(io_error)?;
-    check_file_size(bytes.len() as u64)?;
-    Ok(bytes)
+    #[cfg(target_arch = "wasm32")]
+    {
+        check_file_size(crate::web_files::web::len(path).map_err(io_error)?)?;
+        crate::web_files::read_up_to(path, MAX_FILE_BYTES).map_err(io_error)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let file = File::open(path).map_err(io_error)?;
+        // Størrelsen sjekkes før noe leses, og lesingen stoppes uansett ved grensen.
+        check_file_size(file.metadata().map_err(io_error)?.len())?;
+        let mut bytes = Vec::new();
+        file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(io_error)?;
+        check_file_size(bytes.len() as u64)?;
+        Ok(bytes)
+    }
 }
 
 /// Skriv en fil slik at den enten blir helt erstattet eller stående urørt: til en midlertidig
 /// fil i samme mappe, som deretter får det endelige navnet. En symbolsk lenke følges, så den
-/// blir stående, og en skrivebeskyttet fil erstattes ikke.
+/// blir stående, og en skrivebeskyttet fil erstattes ikke. I nettleseren blir filen en
+/// nedlasting (`web_files`).
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), DocError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::web_files::web::write(path, data);
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    write_to_disk(path, data)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn write_to_disk(path: &Path, data: &[u8]) -> Result<(), DocError> {
     let io_error = |source| DocError::Io { path: path.to_owned(), source };
     let target = follow_links(path).map_err(io_error)?;
     if fs::metadata(&target).is_ok_and(|m| m.is_file() && m.permissions().readonly()) {
@@ -237,6 +262,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), DocError> {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Stien en kjede av symbolske lenker ender i, også når fila ikke finnes ennå.
 fn follow_links(path: &Path) -> io::Result<PathBuf> {
     let mut at = path.to_owned();
@@ -251,6 +277,7 @@ fn follow_links(path: &Path) -> io::Result<PathBuf> {
     Err(io::Error::other(msg!("file.linkLoop")))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Sørg for at navnebyttet er skrevet til disken. Ikke alle filsystemer støtter det, og fila er
 /// uansett på plass.
 fn sync_folder(target: &Path) {
@@ -265,6 +292,7 @@ fn sync_folder(target: &Path) {
     let _ = target;
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn create_temp(path: &Path) -> io::Result<(PathBuf, File)> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     if path.file_name().is_none() {
@@ -302,6 +330,7 @@ pub fn remove_stale_temp_files(folder: &Path) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn fill(mut file: File, target: &Path, data: &[u8]) -> io::Result<()> {
     // Behold rettighetene til filen som erstattes.
     if let Ok(existing) = fs::metadata(target) {

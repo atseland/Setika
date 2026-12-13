@@ -10,6 +10,11 @@ pub(crate) fn run<T: Send, R: Send>(
     value: &mut T,
     job: impl FnOnce(&mut T) -> R + Send,
 ) -> Result<R, Message> {
+    // I nettleseren (WebAssembly) finnes ingen tråder; stakken er satt stor ved lenkingen
+    // (`.cargo/config.toml`), så arbeidet gjøres direkte.
+    if cfg!(target_arch = "wasm32") {
+        return Ok(job(value));
+    }
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
             .stack_size(STACK)

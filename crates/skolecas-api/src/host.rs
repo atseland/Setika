@@ -193,6 +193,16 @@ impl Host {
         Ok(())
     }
 
+    /// Ta inn en kopi av dokumentet i en motor som er startet på nytt. I nettleseren stopper en
+    /// panic hele motoren (WebAssembly), og `skolecas-web` bygger den opp igjen fra kopien. Som
+    /// ved gjenoppretting regnes innholdet som ulagret.
+    pub fn restore_copy(&mut self, document: &Document) -> Result<(), Message> {
+        deep::run(self, |host| host.load(document))??;
+        self.document_replaced();
+        self.mark_unsaved();
+        Ok(())
+    }
+
     /// Erstatt alle oppgavene med dem i `document`. Ved feil endres ingenting.
     pub fn load(&mut self, document: &Document) -> Result<(), Message> {
         let sessions = self.sessions_of(document)?;
