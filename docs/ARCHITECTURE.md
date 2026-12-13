@@ -55,6 +55,8 @@ crates/
                     Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV). Svaret
                     på `draw_list` sendes med forenklede kurver (`draw::slim`); eksport,
                     spor og skjermleser bruker de fulle.
+  skolecas-web      Motoren som WebAssembly for webappen (wasm-bindgen): `call` og `call_file` over
+                    JSON rundt `skolecas_api::rpc`. Se «Webappen» under.
 src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `skolecas_api::rpc`,
                     PDF-utskrift (`pdf.rs`), eksamenspolicy og Python-selvtesten.
 ui/                 Frontend.
@@ -69,6 +71,7 @@ sier):
 - `expr, num ← sheet` (regnearket regner flyttall med `skolecas_num::exact` og leser medianer og kvartiler fra num); `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
+- `api, doc ← web` (bare for målet `wasm32`; på andre mål er craten tom).
 
 ## Kjernekontrakter
 
@@ -212,6 +215,39 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
   filen og hvem som utfører dem. `rpc::FILE_COMMANDS` leses derfra, og de kjøres med
   `rpc::call_file`. Blant dem er `export_graphic_pdf`, som lagrer 2D- eller 3D-grafikken som PDF
   med ett rasterbilde.
+
+## Webappen (W1)
+
+Webappen er det samme grensesnittet med motoren som WebAssembly i nettleseren: en statisk side uten
+server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og målinger:
+[webapp.md](webapp.md).
+
+- **Tre veier til motoren** (`ui/src/transport.ts`): Tauri-kommandoer i appen (`inApp`), en Web
+  Worker i webappen (`inWeb`: bygget med `vite build --mode web`) og ellers HTTP mot testserveren.
+  Webveien lastes med en dynamisk import bak `import.meta.env.MODE === "web"`, så appen og
+  testbygget ikke får den med. Kallene går i samme kø (`serial`) som HTTP-veien.
+- **Motoren** er `crates/skolecas-web`: én `Host` i workeren, `call` (som `rpc::call_guarded`) og
+  `call_file` (som `rpc::call_file`). Andre crates er endret bare der WebAssembly krever det:
+  tid fra `web-time` (som er `std::time` utenfor WebAssembly), ingen tråder (`budget::run` og
+  `deep::run` regner direkte; stakken er 64 MB, satt i `.cargo/config.toml`), prosess-id 0 i
+  sikkerhetskopiens stempel.
+- **Workeren** (`ui/src/web/engine.worker.ts`) eier motoren; `ui/src/web/engine.ts` er sidens
+  halvdel. En panic stopper hele WebAssembly-instansen. Siden gir da kallene som var underveis
+  `enginePanic` (samme melding som i appen) og starter en ny worker fra siste kopi av dokumentet og
+  appvalgene (`snapshot`/`restore`, tatt 300 ms etter hver endring). Angrehistorikken og endringer
+  fra de siste 300 ms er da borte.
+- **Avbryt** (`cancel_calculation` i appen): siden skriver jobbnummeret i en `SharedArrayBuffer`
+  (`webCancel`), og motoren leser det med `Atomics.load` gjennom `budget::set_cancel_probe`, når
+  tiden kontrolleres (hver 200. arbeidsenhet; på skrivebordet ved hver). Valgt fordi det beholder
+  dokumentet og angringen, i motsetning til å stoppe workeren, og fordi siden uansett må være
+  cross-origin-isolert for Python. Uten isolering er avbryt slått av (`canCancel`).
+- **Filer** (`skolecas-doc/src/web_files.rs`): motoren leser og skriver et minnelager i stedet for
+  disken, så filkommandoene i `files.rs` kjører uendret. En fil brukeren velger
+  (`<input type=file>`, `ui/src/web/files.ts`) legges inn før kallet; det motoren skrev, kommer
+  tilbake med svaret og lastes ned. `FILE_READS` (fra `files.rs` gjennom kontrakten) sier hvilke
+  kommandoer som viser velgeren først. `export_pdf` åpner nettleserens utskrift i stedet.
+- **Ingen datamappe:** appvalg, perspektiver, verktøybibliotek, nylige filer og sikkerhetskopi
+  huskes ikke etter omlasting. Siden spør før den lukkes med ulagrede endringer (`beforeunload`).
 
 ## LaTeX-inngangen (CAS-feltet i MathLive, B15)
 
