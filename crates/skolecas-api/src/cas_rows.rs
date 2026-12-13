@@ -941,6 +941,31 @@ fn corner_point(
             let depth = depth.checked_sub(1)?;
             plain.then(|| corner_point(&d.pieces[0].value, c, definitions, depth))?
         }
+        // Punktregning (`(2,1)+(2,2)`, `2*(2,1.5)`), så et beregnet hjørne ikke slipper unna
+        // kontrollen (L3-G-2).
+        Expr::Binary { op, lhs, rhs } => {
+            let point = |e| corner_point(e, c, definitions, depth);
+            let number = |e| skolecas_expr::eval_f64(e, &env).ok();
+            let scaled = |p: skolecas_geo::geom::Point2, k: f64| {
+                skolecas_geo::geom::Point2::new(p.x * k, p.y * k)
+            };
+            use skolecas_expr::BinaryOp;
+            match op {
+                BinaryOp::Add => Some(point(lhs)? + point(rhs)?),
+                BinaryOp::Sub => Some(point(lhs)? - point(rhs)?),
+                BinaryOp::Mul => match (point(lhs), point(rhs)) {
+                    (Some(p), None) => Some(scaled(p, number(rhs)?)),
+                    (None, Some(p)) => Some(scaled(p, number(lhs)?)),
+                    _ => None,
+                },
+                BinaryOp::Div => Some(scaled(point(lhs)?, 1.0 / number(rhs)?)),
+                _ => None,
+            }
+        }
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => {
+            let p = corner_point(expr, c, definitions, depth)?;
+            Some(skolecas_geo::geom::Point2::new(-p.x, -p.y))
+        }
         _ => None,
     }
 }

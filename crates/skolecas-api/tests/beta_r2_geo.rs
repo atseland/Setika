@@ -30,3 +30,26 @@ fn equal_graphs_say_so_in_a_cas_row() {
         assert!(row.owns.is_empty(), "{f}, {g}: {:?}", row.owns);
     }
 }
+
+fn answer(row: &CasRowDto) -> String {
+    row.output.as_ref().map(|o| o.text.clone()).unwrap_or_else(|| panic!("{:?}", row.error))
+}
+
+/// L3-C-5/L3-G-3: en mangekant avsluttet med første hjørne har areal.
+#[test]
+fn a_polygon_closed_with_its_first_corner_has_an_area() {
+    assert_eq!(answer(&last(&["Areal(Mangekant((0,0),(4,0),(4,3),(0,0)))"])), "6");
+    let row = last(&["p:=Mangekant((0,0),(2,0),(2,2),(0,2),(0,0))", "Areal(p)"]);
+    assert_eq!(answer(&row), "4");
+}
+
+/// L3-G-2: et hjørne skrevet som regnestykke omgår ikke kontrollen av kryssende mangekanter.
+#[test]
+fn computed_corners_are_checked_for_crossings() {
+    for corner in ["(4,3)", "(2,1)+(2,2)", "2*(2,1.5)", "(2,1.5)*2", "(8,6)/2", "-(-4,-3)"] {
+        let text = format!("Areal(Mangekant((0,0),{corner},(0,3),(1,0)))");
+        assert_eq!(code(&last(&[&text])).as_deref(), Some("geo.polygonCrosses"), "{text}");
+    }
+    // Det samme hjørnet i en enkel mangekant gir arealet.
+    assert_eq!(answer(&last(&["Areal(Mangekant((0,0),(1,0),(2,1)+(2,2),(0,3)))"])), "15/2");
+}

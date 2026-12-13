@@ -235,8 +235,20 @@ pub fn polygon_area(points: &[Point2]) -> Option<f64> {
 /// Krysser eller berører mangekanten seg selv? To kanter som ikke støter inntil hverandre, og
 /// som har et punkt felles, gjør at «arealet» ikke er entydig: omløp med fortegn, fylt område og
 /// partallsregel gir ulike tall. Skolens areal gjelder enkle mangekanter, så slike mangekanter
-/// har ikke noe areal (L3-G-4).
+/// har ikke noe areal (L3-G-4). Et hjørne som gjentas rett etter seg selv, også første hjørne
+/// skrevet på nytt til slutt, er bare en kant med lengde null (L3-C-5).
 pub fn crosses_itself(points: &[Point2]) -> bool {
+    let same = |a: Point2, b: Point2| (a - b).norm() <= EPS;
+    let mut corners: Vec<Point2> = Vec::with_capacity(points.len());
+    for &p in points {
+        if !corners.last().is_some_and(|&q| same(p, q)) {
+            corners.push(p);
+        }
+    }
+    while corners.len() > 1 && same(corners[0], corners[corners.len() - 1]) {
+        corners.pop();
+    }
+    let points = corners.as_slice();
     let n = points.len();
     if n < 4 {
         return false;
@@ -490,6 +502,20 @@ mod tests {
         // Et hjørne som berører en annen kant er heller ikke en enkel mangekant.
         let pinched = [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 4.0), p(2.0, 0.0), p(0.0, 4.0)];
         assert!(crosses_itself(&pinched));
+    }
+
+    /// L3-C-5/L3-G-3: et hjørne som gjentas rett etter seg selv (også første hjørne skrevet på
+    /// nytt til slutt) er en kant med lengde null, ikke et kryss.
+    #[test]
+    fn a_repeated_neighbour_corner_is_not_a_crossing() {
+        let (a, b, c) = (p(0.0, 0.0), p(4.0, 0.0), p(4.0, 3.0));
+        assert_eq!(polygon_area(&[a, b, c, a]), Some(6.0));
+        assert_eq!(polygon_area(&[a, b, b, c]), Some(6.0));
+        let square = [p(0.0, 0.0), p(2.0, 0.0), p(2.0, 2.0), p(0.0, 2.0), p(0.0, 0.0)];
+        assert_eq!(polygon_area(&square), Some(4.0));
+        // Et hjørne som besøkes igjen senere, berører mangekanten selv.
+        let d = p(0.0, 3.0);
+        assert!(crosses_itself(&[a, b, c, b, d]));
     }
 
     #[test]
