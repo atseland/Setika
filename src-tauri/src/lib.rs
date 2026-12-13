@@ -470,16 +470,15 @@ fn autosave_regularly(jobs: Queue) {
     });
 }
 
-/// Innerflaten vinduet skal ha når konfigurasjonens størrelse ikke får plass på skjermen musepekeren
-/// står på (ellers hovedskjermen), regnet i logiske px. `None`: størrelsen passer, eller skjermen
-/// er ukjent.
+/// Innerflaten vinduet skal ha når konfigurasjonens størrelse ikke får plass på hovedskjermen,
+/// regnet i logiske px. `None`: størrelsen passer, eller skjermen er ukjent. Det må være
+/// hovedskjermen: `center()` i tauri-runtime-wry 2.13 sentrerer på hovedskjermen når vinduet ikke
+/// har en posisjon, og størrelse og plassering må regnes på samme skjerm.
 fn fitted_to_screen(
     app: &AppHandle,
     window: &tauri::utils::config::WindowConfig,
-) -> Option<(f64, f64)> {
-    let under_cursor =
-        app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
-    let monitor = under_cursor.or_else(|| app.primary_monitor().ok().flatten())?;
+) -> Option<window_fit::Fit> {
+    let monitor = app.primary_monitor().ok().flatten()?;
     let area = monitor.work_area();
     let scale = monitor.scale_factor();
     let work = (f64::from(area.size.width) / scale, f64::from(area.size.height) / scale);
@@ -502,8 +501,11 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
     let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
     // Størrelsen i konfigurasjonen er ikke alltid mulig: på 1366 × 768 er arbeidsområdet lavere enn
     // 780 px, og inntastingsfeltet nederst havner under oppgavelinja (L1-C-01).
-    if let Some((width, height)) = fitted_to_screen(app.handle(), window) {
-        builder = builder.inner_size(width, height).center();
+    if let Some(fit) = fitted_to_screen(app.handle(), window) {
+        builder = builder
+            .min_inner_size(fit.min.0, fit.min.1)
+            .inner_size(fit.inner.0, fit.inner.1)
+            .center();
     }
     if selftest::background() {
         // Over andre vinduer uten fokus: et vindu bak et annet program regnes av WebKit som skjult

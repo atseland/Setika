@@ -78,7 +78,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 ## Tilgjengelighet
 
 - Mål: WCAG 2.2 AA i begge tema og alle tekststørrelser.
-- Trykkflater er minst 44 × 44px.
+- Trykkflater er minst 44 × 44px, på lav flate 40 og så 36px (se «Avstand og form»; forslag, ikke brukerens valg).
 - Alt kan brukes med tastatur:
   - Verktøylister og tastaturer er én tabulatorstopp med piltaster inni (`role="toolbar"`).
   - Delelinjen i Python flyttes med piltastene (`role="separator"`).

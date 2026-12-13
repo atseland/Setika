@@ -86,7 +86,8 @@
 /* Lav flate: en lærer-PC på 1366 × 768 har ca. 690 px innerflate ved 100 % skalering, ca. 535 px
    ved 125 % og 1920 × 1080 ved 150 % ca. 630 px. Faste deler (topplinje, faner, verktøylinje,
    inntasting, kalkulatortaster) får mindre mål slik at loggen beholder minst 3 til 4 rader. Bare
-   høyden endres; skrift og klikkmål holder seg over 36 px. Appen kan ikke bli lavere enn 480 px. */
+   høyden endres; skrift og klikkmål holder seg over 36 px. Appen er minst 480 px høy, eller hele arbeidsområdet når skjermen er lavere enn det
+   (src-tauri/src/window_fit.rs). */
 @media (max-height: 680px) {
   :root {
     --toppfelt: 54px;

@@ -45,7 +45,8 @@
 }
 
 .kalk-topp .segment button {
-  min-height: calc(var(--mal-min) - 4px);
+  /* Aldri under 36 px, minstemålet på lav flate (docs/design/system/README.md). */
+  min-height: max(36px, calc(var(--mal-min) - 4px));
 }
 
 .kalk-topp .fyll {
