@@ -61,3 +61,11 @@ Hva som er funnet så langt:
 - 2026-12-13, brukeren: «Du styrer avgjørelsene herfra og ut.» Orkestratoren avgjør fra nå av. Grensene i CLAUDE.md og de globale reglene gjelder fortsatt: ting som ikke kan angres, krever brukerens ja.
 - 2026-12-13, orkestratoren: W1 kjøres som eget spor parallelt med review-rundene. Webappen skal gjøre testingen enklere, så den bør komme tidlig. Opus high implementerer fase 1, og GPT-6.3 medium tar review av diffen.
 - 2026-12-13, orkestratoren: gamle byggemapper i `target/debug/build`, urørt i over 2 døgn, ble slettet (fra 35 til 69 GB ledig). Det er byggemellomlager som cargo lager på nytt.
+- 2026-12-13, orkestratoren, runde 1: Claude og GPT var uenige om alvoret i seks funn etter én argumentrunde. Alle seks avgjøres i GPTs favør, etter mandatets definisjon: et galt svar som vises som riktig, og datatap, er blokker.
+  - **L2-G-1** (`Løs(x/x=1)` gir alle reelle tall): blokker.
+  - **L3-G-1** (avstand 0 for skrå linjestykker): blokker.
+  - **L4-G-02** (`AntallHvis` teller dobbelt): blokker.
+  - **L4-G-03** (klassegrensene): blokker. Samme rotårsak som L4-G-01.
+  - **L5-G-1** (lagring over en nyere versjon): blokker. Lærere jobber i samme synkroniserte fil hjemme og på skolen.
+  - **L1-G-2** (PDF-hjelpen lover at utelatte rader blir borte): viktig.
+  - Claude begrunnet nedgraderingene med at tilfellene er sjeldne, men eksemplene er vanlige i undervisningen.
