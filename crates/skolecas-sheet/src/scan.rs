@@ -322,7 +322,7 @@ impl Shift {
     }
 
     fn limit(self) -> u32 {
-        u32::from(if self.rows { crate::MAX_ROWS } else { crate::MAX_COLS })
+        u32::from(if self.rows { MAX_ROWS } else { crate::MAX_COLS })
     }
 
     /// Ny plass for en celle; `None` hvis den slettes eller skyves ut av arket.
