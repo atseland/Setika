@@ -252,16 +252,28 @@ pub(crate) fn with_points(mut state: Value) -> Value {
             })
             .collect();
     };
+    fields(&mut state, single, list);
+    state
+}
+
+/// Gå gjennom tallfeltene i panelets lagrede tilstand: `single` får felt med ett tall eller
+/// uttrykk (grensene, parametrene, signifikansnivået og testfeltene), `list` felt med en liste
+/// (dataene, frekvensene og krysstabellen, se `hypothesis`).
+pub(crate) fn fields(
+    state: &mut Value,
+    mut single: impl FnMut(&mut Value),
+    mut list: impl FnMut(&mut Value),
+) {
     for key in ["a", "b"] {
-        state.get_mut(key).map(single);
+        state.get_mut(key).map(&mut single);
     }
     if let Some(families) = state.get_mut("params").and_then(Value::as_object_mut) {
         for values in families.values_mut().filter_map(Value::as_object_mut) {
-            values.values_mut().for_each(single);
+            values.values_mut().for_each(&mut single);
         }
     }
     if let Some(test) = state.get_mut("test") {
-        test.get_mut("alpha").map(single);
+        test.get_mut("alpha").map(&mut single);
         if let Some(fields) = test.get_mut("fields").and_then(Value::as_object_mut) {
             for (key, value) in fields {
                 let listed = key.starts_with("data")
@@ -270,7 +282,6 @@ pub(crate) fn with_points(mut state: Value) -> Value {
             }
         }
     }
-    state
 }
 
 // Tall.

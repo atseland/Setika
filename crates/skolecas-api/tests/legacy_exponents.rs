@@ -67,7 +67,9 @@ fn document(dir: &TempDir) -> Value {
     read(&path)
 }
 
-/// Det `document` ville vært lagret som før 3.4: formatet 3.3, og objektet skrevet `2e-3`.
+/// Det `document` ville vært lagret som før 3.4: formatet 3.3, og objektet skrevet `2e-3`. Laget
+/// på denne grenen; main skriver objektet `2*e - 3` (se fiksturen i testen under). Objektet med
+/// `2e-3` er altså en fil skrevet for hånd.
 fn as_old(mut document: Value) -> Value {
     document["format"] = json!({ "major": 3, "minor": 3 });
     let objects = document["tasks"][0]["plane"]["objects"].as_array_mut().unwrap();
@@ -133,6 +135,71 @@ fn an_old_file_keeps_e_as_eulers_number() {
     assert_eq!(answers(&host), found);
     let rows = host.session.cas_rows();
     assert_eq!(rows.last().unwrap().output.as_ref().unwrap().text, "0.002");
+}
+
+/// Svarene i en fil som `tests/data/b18_main_3_3.json`: utdataene til CAS-radene, verdiene til
+/// objektene, cellene A1 til A3, parametrene, momentene og sannsynligheten i
+/// sannsynlighetspanelet, og hypotesetesten. Samme kode som `b18_main_3_3.rs.txt`, uten
+/// CAS-inndataene (de skrives om).
+fn main_answers(host: &Host) -> Value {
+    let rows: Vec<Value> =
+        host.session.cas_rows().iter().map(|r| json!(r.output.as_ref().map(|o| &o.text))).collect();
+    let objects: Vec<Value> = host
+        .session
+        .objects()
+        .into_iter()
+        .map(|o| json!([o.name, o.decimal_value.map(|v| v.text)]))
+        .collect();
+    let cells: Vec<Value> = ["A1", "A2", "A3"]
+        .iter()
+        .map(|c| serde_json::to_value(host.session.sheet_cell(c).unwrap()).unwrap()["text"].clone())
+        .collect();
+    let s = host.session.probability_settings();
+    let computed = serde_json::to_value(host.session.probability(&s, None)).unwrap();
+    let params: Vec<Value> =
+        computed["params"].as_array().unwrap().iter().map(|p| p["value"].clone()).collect();
+    let computed = json!({
+        "params": params,
+        "moments": computed["moments"],
+        "probability": computed["result"]["probabilityText"],
+    });
+    let tested = serde_json::to_value(host.session.hypothesis_test(&s.test)).unwrap();
+    json!({ "cas": rows, "objects": objects, "cells": cells, "probability": computed, "test": tested })
+}
+
+/// En fil lagret av main (53b47f84, format 3.3) med `tests/data/b18_main_3_3.rs.txt`, og svarene
+/// main ga da den ble åpnet igjen (`b18_main_3_3.json`).
+#[test]
+fn a_file_saved_before_b18_gives_the_answers_it_gave_then() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let mut then: Value =
+        serde_json::from_str(&fs::read_to_string(data.join("b18_main_3_3.json")).unwrap()).unwrap();
+    for row in then["cas"].as_array_mut().unwrap() {
+        *row = row[1].take();
+    }
+    // `2e-3*2` er 2·e − 6 i parameteren μ og i dataene; σ = `5e-1`, b = `2e-3`, μ₀ = `2e-3` og
+    // det siste dataleddet `2e-3` er rene tall og var e-notasjon også før.
+    assert!(then["probability"]["params"][0].as_f64().unwrap() < -0.56, "{then}");
+    assert_eq!(then["test"]["result"]["sample"][0]["text"], "0.609641");
+
+    let dir = TempDir::new();
+    let old = dir.join("main.skcas");
+    fs::copy(data.join("b18_main_3_3.skcas"), &old).unwrap();
+    assert_eq!(read(&old)["format"], json!({ "major": 3, "minor": 3 }));
+    let mut host = opened(&old);
+    assert_eq!(main_answers(&host), then);
+
+    // Lagret igjen er filen 3.4 med teksten skrevet om, og svarene er de samme.
+    let again = dir.join("igjen.skcas");
+    host.save_to(again.clone()).unwrap();
+    let saved = read(&again);
+    assert_eq!(saved["format"], json!({ "major": 3, "minor": 4 }));
+    let state = &saved["tasks"][0]["probability"];
+    assert_eq!(state["params"]["normal"], json!({ "mu": "2 e-3*2", "sigma": "5e-1" }));
+    assert_eq!(state["b"], "2e-3");
+    assert_eq!(state["test"]["fields"], json!({ "data": "2*e-3*2 1 2 2e-3", "mu0": "2e-3" }));
+    assert_eq!(state["test"]["alpha"], "5e-2");
+    assert_eq!(main_answers(&opened(&again)), then);
 }
 
 /// Regnearket er det samme i gamle og nye filer: formelen med e-notasjon var og er en feil som ber
