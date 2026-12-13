@@ -11,6 +11,7 @@ impl Parser {
         matches!(
             self.peek(),
             Tok::Num(_)
+                | Tok::Scientific { .. }
                 | Tok::Name { .. }
                 | Tok::LogBase(_)
                 | Tok::Const(_)

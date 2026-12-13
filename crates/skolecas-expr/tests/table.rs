@@ -71,7 +71,10 @@ const CASES: &[(&str, &str, &str)] = &[
     ("2πr", "2*π*r", r"2 \pi r"),
     ("pix", "π*x", r"\pi x"),
     ("2e", "2*e", r"2 \mathrm{e}"),
-    ("2e3", "2*e3", "2 e_{3}"),
+    // E-notasjon er en tierpotens (B18); `2e3x` og `2 e3` er fortsatt `2·e3…`.
+    ("2e3", "2*10^3", r"2 \cdot 10^{3}"),
+    ("1e-8", "1*10^-8", r"1 \cdot 10^{-8}"),
+    ("2e3x", "2*e3*x", "2 e_{3} x"),
     ("3sin(x)", "3*sin(x)", r"3 \sin(x)"),
     ("xsin(x)", "x*sin(x)", r"x \sin(x)"),
     ("x1+x_2", "x1 + x_2", "x_{1} + x_{2}"),

@@ -30,6 +30,13 @@ pub(crate) enum NameKind {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Tok {
     Num(Number),
+    /// E-notasjon: `mantissa·10^exponent`, med minus foran eksponenten når `negative` (B18).
+    /// Leses som ett tall, så `1/2e3` er 1/2000.
+    Scientific {
+        mantissa: Number,
+        exponent: Number,
+        negative: bool,
+    },
     Name {
         name: String,
         kind: NameKind,
@@ -112,6 +119,9 @@ struct Lexer<'a> {
     /// Antall biter delt av ukjente ord, og oppslaget som lages når de blir mange.
     splits: usize,
     known: Option<words::Known<'a>>,
+    /// Bare i [`legacy_exponents`]: e-notasjon leses som før B18, og stedene der `e` eller `E`
+    /// ville begynt en eksponent, samles her.
+    marks: Option<Vec<usize>>,
 }
 
 impl Lexer<'_> {
@@ -140,11 +150,22 @@ impl Lexer<'_> {
         }
     }
 
-    fn run(mut self) -> Result<Vec<Token>, ParseError> {
+    fn scan(&mut self) -> Result<(), ParseError> {
         let mut pos = 0;
         while let Some(c) = char_at(self.src, pos) {
             pos = if c.is_whitespace() { pos + c.len_utf8() } else { self.next(c, pos)? };
         }
+        Ok(())
+    }
+
+    /// Stedene [`legacy_exponents`] skal skille.
+    fn run_marking(mut self) -> Result<Vec<usize>, ParseError> {
+        self.scan()?;
+        Ok(self.marks.unwrap_or_default())
+    }
+
+    fn run(mut self) -> Result<Vec<Token>, ParseError> {
+        self.scan()?;
         let len = self.src.len();
         self.push(Tok::Eof, len, len);
         self.coordinate_calls();
@@ -192,5 +213,32 @@ pub(crate) fn integer(digits: &str) -> Number {
 }
 
 pub(crate) fn lex(src: &str, ctx: &ParseContext) -> Result<Vec<Token>, ParseError> {
-    Lexer { src, ctx, out: Vec::new(), splits: 0, known: None }.run()
+    Lexer { src, ctx, out: Vec::new(), splits: 0, known: None, marks: None }.run()
+}
+
+/// Tekst skrevet før e-notasjon ble lest som tall (B18), skrevet om så den betyr det samme nå:
+/// et mellomrom settes foran `e` eller `E` som ellers ville begynt en eksponent (`2e-3` blir
+/// `2 e-3`, fortsatt `2·e − 3`). Mellomrommet gir de samme symbolene som før; en `*` ville ikke
+/// alltid det (`sin 2e-3` er `sin(2e) − 3`, men `sin 2*e-3` er `sin(2)·e − 3`). Tekst som ikke kan
+/// leses, og tekst uten slike steder, gis tilbake urørt.
+///
+/// ```
+/// use skolecas_expr::legacy_exponents;
+/// assert_eq!(legacy_exponents("2e-3 + x"), "2 e-3 + x");
+/// assert_eq!(legacy_exponents("\"2e-3\" + 1.5E3"), "\"2e-3\" + 1.5 E3");
+/// assert_eq!(legacy_exponents("x2e-3 + 2e"), "x2e-3 + 2e");
+/// ```
+pub fn legacy_exponents(src: &str) -> std::borrow::Cow<'_, str> {
+    let ctx = ParseContext::default();
+    let lexer =
+        Lexer { src, ctx: &ctx, out: Vec::new(), splits: 0, known: None, marks: Some(Vec::new()) };
+    let Ok(marks) = lexer.run_marking() else { return src.into() };
+    if marks.is_empty() {
+        return src.into();
+    }
+    let mut out = src.to_owned();
+    for at in marks.into_iter().rev() {
+        out.insert(at, ' ');
+    }
+    out.into()
 }

@@ -86,6 +86,7 @@ fn glued_not_equal(src: &str, tokens: &[Token]) -> Option<Span> {
         matches!(
             tok,
             Tok::Num(_)
+                | Tok::Scientific { .. }
                 | Tok::Name { .. }
                 | Tok::Const(_)
                 | Tok::RParen
