@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use skolecas_expr::msg;
-use skolecas_expr::{EmptyEnv, Env, Expr, Number, eval_f64};
+use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, Number, eval_f64};
 
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
@@ -386,8 +386,11 @@ pub(crate) fn round_significant(v: f64, digits: u8) -> f64 {
     skolecas_expr::format::round_significant(v, digits.clamp(1, 17))
 }
 
-/// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler.
+/// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler. Tall der avrundingen har
+/// gjort om sifre foran desimalpunktet, og tall fra 10^15, skrives på standardform
+/// (`1.152921505*10^18`), så nullene ikke ser ut som eksakte sifre (L2-C-2).
 pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
+    let unrounded = v;
     let v = round_significant(v, digits) + 0.0;
     if v.is_nan() {
         return Err(CasError::Undefined);
@@ -397,7 +400,12 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
         return Ok(if v > 0.0 { inf } else { Expr::negate(inf) });
     }
     let magnitude = v.abs();
-    let number = if v.fract() == 0.0 && magnitude < 1e15 {
+    let rounded_away =
+        v.to_bits() != unrounded.to_bits() && magnitude >= 10f64.powi(i32::from(digits));
+    if magnitude >= 1e15 || rounded_away {
+        return standard_form(magnitude, v < 0.0, digits);
+    }
+    let number = if v.fract() == 0.0 {
         Expr::int(magnitude as i64)
     } else {
         Expr::Number(Number::decimal(magnitude).ok_or(CasError::Undefined)?)
@@ -405,18 +413,142 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
     Ok(if v < 0.0 { Expr::negate(number) } else { number })
 }
 
-/// Hvor mange av de ønskede sifrene overlever utslokningen når uttrykket bare kan regnes i
-/// flyttall?
+/// `±mantisse * 10^eksponent` med `digits` gjeldende siffer; `magnitude` er positiv.
+fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
+    let mut exponent = magnitude.log10().floor() as i32;
+    let mut mantissa = round_significant(magnitude / 10f64.powi(exponent), digits);
+    if mantissa >= 10.0 {
+        (mantissa, exponent) = (round_significant(mantissa / 10.0, digits), exponent + 1);
+    } else if mantissa < 1.0 {
+        (mantissa, exponent) = (round_significant(mantissa * 10.0, digits), exponent - 1);
+    }
+    let mantissa = if mantissa.fract() == 0.0 {
+        Expr::int(mantissa as i64)
+    } else {
+        Expr::Number(Number::decimal(mantissa).ok_or(CasError::Undefined)?)
+    };
+    let mantissa = if negative { Expr::negate(mantissa) } else { mantissa };
+    let power = Expr::binary(BinaryOp::Pow, Expr::int(10), Expr::int(i64::from(exponent)));
+    Ok(Expr::binary(BinaryOp::Mul, mantissa, power))
+}
+
+/// Avrundingen i én flyttallsoperasjon.
+const UNIT: f64 = f64::EPSILON / 2.0;
+
+/// Flyttallsverdien til et konstant uttrykk og et anslag over den absolutte feilen i den, når
+/// alle deluttrykkene regnes i flyttall. Feilen følger med gjennom hver operasjon: avrundingen i
+/// tallene og i operasjonen selv, forsterket av det som kommer etter (en potens ganger den
+/// relative feilen med eksponenten, `sin` nær et nullpunkt deler på en liten verdi). Den
+/// deriverte av en funksjon anslås med en differansekvotient. `None` når det ikke kan anslås.
+fn error_bound(node: &Node) -> Option<(f64, f64)> {
+    let value = raw_value(node).filter(|v| v.is_finite())?;
+    let error = match node {
+        Node::Num(r) => {
+            if BigRational::from_float(value).as_ref() == Some(r) {
+                0.0
+            } else {
+                UNIT * value.abs()
+            }
+        }
+        Node::Const(Cn::Pi | Cn::E) => UNIT * value.abs(),
+        Node::Add(terms) => {
+            let mut error = 0.0;
+            let mut size = 0.0;
+            for t in terms {
+                let (v, e) = error_bound(t)?;
+                error += e;
+                size += v.abs();
+            }
+            error + (terms.len() as f64 - 1.0) * UNIT * size
+        }
+        Node::Mul(factors) => {
+            let mut relative = (factors.len() as f64 - 1.0) * UNIT;
+            for f in factors {
+                let (v, e) = error_bound(f)?;
+                if v == 0.0 {
+                    return (e == 0.0).then_some((value, 0.0));
+                }
+                relative += e / v.abs();
+            }
+            relative * value.abs()
+        }
+        Node::Pow(b, x) => {
+            let (bv, be) = error_bound(b)?;
+            let (xv, xe) = error_bound(x)?;
+            if bv == 0.0 {
+                return None;
+            }
+            (xv.abs() * be / bv.abs() + bv.abs().ln().abs() * xe + UNIT) * value.abs()
+        }
+        Node::Func(name, args) => {
+            let mut error = UNIT * value.abs();
+            for (i, a) in args.iter().enumerate() {
+                let (av, ae) = error_bound(a)?;
+                if ae == 0.0 {
+                    continue;
+                }
+                let at = |x: f64| {
+                    let mut moved = args.clone();
+                    moved[i] = node::num(BigRational::from_float(x)?);
+                    raw_value(&Node::Func(name.clone(), moved)).filter(|v| v.is_finite())
+                };
+                let h = (av.abs() * 1e-7).max(ae).max(1e-300);
+                let slope = match (at(av + h), at(av - h)) {
+                    (Some(p), Some(q)) => (p - q) / (2.0 * h),
+                    (Some(p), None) => (p - value) / h,
+                    (None, Some(q)) => (value - q) / h,
+                    (None, None) => return None,
+                };
+                error += slope.abs() * ae;
+            }
+            error
+        }
+        _ => return None,
+    };
+    Some((value, error))
+}
+
+/// Hvor mange gjeldende siffer flyttallsverdien av uttrykket har, ifølge [`error_bound`]: et
+/// siffer teller når feilen er under en halv enhet på den plassen. `None` når feilen ikke kan
+/// anslås.
+fn bound_digits(node: &Node) -> Option<f64> {
+    let (value, error) = error_bound(node)?;
+    if value == 0.0 {
+        return None;
+    }
+    if error == 0.0 {
+        return Some(17.0);
+    }
+    Some((value.abs().log10().floor() + 1.0 - (2.0 * error).log10()).floor())
+}
+
+/// Hvor mange av de ønskede sifrene overlever i flyttall? Utslokning i summer og forsterket
+/// avrunding ([`error_bound`]) teller begge.
 fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
     let loss = cancellation(node);
-    if loss >= 1e-3 || precise::evaluate(node).is_some() {
+    if precise::evaluate(node).is_some() {
         return Ok(wanted);
     }
-    let left = (15.0 + loss.log10()).floor();
+    let mut left = if loss >= 1e-3 { 17.0 } else { (15.0 + loss.log10()).floor() };
+    if let Some(digits) = bound_digits(node) {
+        left = left.min(digits);
+    }
+    if left >= f64::from(wanted) {
+        return Ok(wanted);
+    }
     if left < 3.0 {
         return unsupported(msg!("cas.unreliableDecimal"));
     }
     Ok(wanted.min(left as u8))
+}
+
+/// Verdien med høy presisjon når flyttallene har mistet sifre som trengs.
+fn more_precise(node: &Node, wanted: u8) -> Option<f64> {
+    if bound_digits(node).is_none_or(|d| d >= f64::from(wanted)) {
+        return None;
+    }
+    let exact = precise::evaluate(node)?;
+    ToPrimitive::to_f64(&exact).filter(|w| w.is_finite() && *w != 0.0)
 }
 
 /// Erstatt alle konstante deluttrykk med desimaltilnærminger.
@@ -441,9 +573,10 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return unsupported(msg!("cas.trigTooLarge"));
         }
         return match reliable(&node) {
-            Value::Good(w) if w.is_finite() && w != 0.0 => {
-                decimal_expr(w, trusted_digits(&node, digits)?)
-            }
+            Value::Good(w) if w.is_finite() && w != 0.0 => match more_precise(&node, digits) {
+                Some(better) => decimal_expr(better, digits),
+                None => decimal_expr(w, trusted_digits(&node, digits)?),
+            },
             Value::Good(w) if w.is_nan() => decimal_expr(w, digits),
             Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
                 decimal_expr(w, digits)
@@ -455,7 +588,7 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
     let go = |e: &Expr| approximate(e, digits);
     Ok(match expr {
         // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
-        Expr::Binary { op: op @ skolecas_expr::BinaryOp::Pow, lhs, rhs }
+        Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs }
             if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
         {
             Expr::binary(*op, go(lhs)?, (**rhs).clone())
@@ -485,7 +618,6 @@ pub fn decimalize(expr: &Expr, digits: u8) -> Result<Expr> {
 /// `alone`: uttrykket er hele svaret eller en hel verdi i en liste, et punkt eller en likning.
 /// Da regnes også `π` og `e` ut; inni et uttrykk med ukjente (`e^(-0.4t)`) står de som de er.
 fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
-    use skolecas_expr::BinaryOp;
     let go = |e: &Expr| decimalized(e, digits, false);
     let each = |e: &Expr| decimalized(e, digits, alone);
     let constant = expr.free_symbols().is_empty();
@@ -516,7 +648,6 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
 
 /// Tallfaktorene i et produkt slås sammen til ett desimaltall: `-2*t*0.2` blir `-0.4*t`.
 fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
-    use skolecas_expr::BinaryOp;
     fn factors(e: &Expr, out: &mut Vec<Expr>) {
         match e {
             Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
@@ -553,7 +684,6 @@ fn is_literal_number(expr: &Expr) -> bool {
 /// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall. Andre brøker er
 /// eksponenter som `-2t/5` i `e^(-2t/5)`, og blir desimaltall.
 fn keeps_exponent(rhs: &Expr) -> bool {
-    use skolecas_expr::BinaryOp;
     match rhs {
         Expr::Number(Number::Integer(_)) => true,
         Expr::Unary { expr, .. } => keeps_exponent(expr),

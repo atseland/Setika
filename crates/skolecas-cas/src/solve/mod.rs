@@ -41,8 +41,8 @@ mod systems;
 
 use candidates::*;
 pub(crate) use candidates::{
-    KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, family_limits,
-    has_unreal_constant, in_hole, is_unreal, satisfies,
+    KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,
+    family_limits, has_unreal_constant, in_hole, is_unreal, satisfies,
 };
 use cases::{Level, cases};
 use forms::*;
@@ -249,6 +249,11 @@ impl Root {
     pub(crate) fn member(&self, k: i64) -> Root {
         let Some(p) = &self.param else { return self.clone() };
         Root { value: self.value.subs(p, &node::n(k)), param: None, ..self.clone() }
+    }
+
+    /// Roten merket for kontroll i den opprinnelige likningen.
+    pub(crate) fn checked(self) -> Root {
+        Root { check: true, ..self }
     }
 
     /// Kommer roten fra en omforming som kan gi falske løsninger?

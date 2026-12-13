@@ -7,7 +7,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 
 | Eksempel | Hvorfor |
 |---|---|
-| `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. |
+| `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. Meldingen sier «svært mange løsninger». Med intervall telles løsningene opp: `Løs(sin(6x)/cos(x) = 0, 0 <= x <= π; x)`. |
 | `Løs(tan(x) = 2sin(x))` og andre trigonometriske likninger uten kjent metode | Uendelig mange løsninger; en liste med de 20 nærmeste ville sett komplett ut. |
 | `NLøs(sin(x) = 0)` uten intervall | Samme grunn. Bruk `NLøs(likning, x, a, b)`. |
 | `Løs(x^2 = cot(x + 3))`, `NLøs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `NLøs` med intervall. |
@@ -20,10 +20,12 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Taylor(ln(x), x, 0, 3)`, `Taylor(sqrt(x), x, 0, 1)`, `Taylor(abs(x), x, 0, 1)`, `Taylor(sin(x)/x, x, 0, 2)`, funksjoner med sprang | Funksjonen må være definert og deriverbar i en omegn av utviklingspunktet, kontrollert på uttrykket slik det er skrevet (også hevbare hull avvises). Orden høyst 20. |
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
 | `Løs((x - 10^20)(x - 10^20 - 1) < 0)` | Delepunktene er samme flyttall, så fortegnet mellom dem kan ikke etterprøves. Likningen løses eksakt. |
-| `Løs(floor(x) = 2)` | Hele intervaller er løsninger. |
+| `Løs(floor(x) = 2)`, `Løs(abs(x - 3) + abs(x + 1) = 4)` | Hele intervaller er løsninger. Den tilsvarende ulikheten (`abs(x - 3) + abs(x + 1) <= 4`) løses. |
 | `Nullpunkt(root(abs(x) - x, 3), -5.5, 6.25)`, `NLøs(abs(x) = x, x, -5, 5)` | Funksjonen er null på et helt intervall, så nullpunktene kan ikke listes opp. Meldingen oppgir et slikt stykke. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
+| `Polynomdivisjon(x^2 + 1, k x + 1)`, `Polynomdivisjon(a^2 + k, a - 1)` | Med bokstaver som koeffisienter må divisoren ha et tall som ledende koeffisient i `x` (ellers kunne den vært null), og den variable må hete `x`. Uten bokstaver kan variabelen hete hva som helst. |
+| `Løs(Sum(k; k, 1, n) = 12; n)`, `Løs(Sum(k; k, 1, n) = a; n)` | Et antall ledd må være et helt tall som ikke er mindre enn startverdien. Finnes ingen slik løsning, sier meldingen det; avhenger den av en bokstav, gis ikke noe svar. Gjelder `Løs` og `NLøs`, ikke likningssystemer. |
 | `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
 | `Sum(1/k, k, 1, n)`, `Sum(k·2^k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer og geometriske rekker, og ikke for produkter. |
 | `Sum(2^k, k, 0, ∞)`, `GeometriskSum(1, -1, ∞)`, andre uendelige rekker enn geometriske | Rekken konvergerer ikke, eller det finnes ingen lukket form. Med bokstav som kvotient gis summen med vilkåret `\|r\| < 1`. |
@@ -39,6 +41,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Faktorisering av heltall over 200 biter, eller med to svært store primfaktorer | Et sammensatt tall skal aldri vises som primfaktor. |
 | `Numerisk(1 - cos(10^-9))` | Leddene nuller ut hverandre; bare uttrykk med tall, røtter, π og e regnes med høy presisjon. |
 | `Numerisk(10^400)`, `Numerisk(1/10^400)` | Utenfor flyttallenes område. |
+| `Numerisk((sin(π + 10^-16) - sin(π))/10^-16)` og andre uttrykk der feilgrensen viser at ingen sifre kan stoles på | Et desimaltall med feil fortegn eller feil størrelse ville sett riktig ut. I en eksakt rad utelates da ≈-linja. Store tall gis i standardform (`1.152921505·10^18`) i stedet for med oppdiktede sifre. |
 | `Numerisk(sin(10^23))`, `Numerisk(sin(10^6 π + 1/3))`, `Integral(cot(e^30) x, x, 3, 7)` | Argumentet til en trigonometrisk funksjon er over `10^6` og ikke et eksakt flyttall, så desimalene ville vært meningsløse. `abs` av slike står uregnet, og integralet av en konstant (`Integral(cot(e^30), x, 3, 7)`) gis eksakt. |
 | `Faktoriser(x^105 - 1)` | Faktorisering stopper ved grad 100. |
 | `Deriver(f, x, 25)`, `Sum(k, k, 1, 10^13)` | Høyst orden 20, og summegrenser høyst `10^12` i tallverdi. |
@@ -175,8 +178,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Kjerneregelen gir `0/0` der en radikand er null på et helt stykke: den deriverte av
   `root(abs(x) - x, 3)` er `0` for `x > 0`, men formelen som vises, har ingen verdi der.
 * Heltallsparameteren i periodiske løsninger får et navn som ikke står i likningen.
-* `Løs` kan svare «alle reelle tall» for identiteter; det betyr alle tall der uttrykket er
-  definert.
+* For identiteter svarer `Løs` med alle tall der uttrykket er definert (`Løs(x/x = 1)` gir
+  `x < 0, x > 0`), også med grenser på den ukjente.
 * `Løs` av én likning med parametre gir betingede svar: `Løs(sqrt(x) = a, x)` gir
   `x = a^2 når a ≥ 0`. Betingelsene utledes av omformingene og definisjonsmengdene og
   kontrolleres med stikkprøver av begge fortegn. En betingelse fjernes bare når den er bevist ut
@@ -219,6 +222,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
   `A*(1,2)` gir punktet `(5,11)`. `Element(A; 1,2)` gir 2. Rad og kolonne telles fra 1.
   Hele figurer transformeres ikke.
+* Antall ledd i en sum kontrolleres bare når `Sum(…)` eller en av skolehjelperne står skrevet i
+  `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
+  `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
+  roten `n = -11`.
+* `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk
+  (`abs(e^i)`, `abs(sqrt(i))`) står uregnet.
+* I gradmodus står `Løs(sin(x) = sin(40))` som `asin(sin(40))` uten gradtegn.
+  Løsninger med `asin`, `acos` eller `atan` av andre tall får en ≈-linje i grader.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og
   den ukjente selv er en vinkel (også når trigonometrien står i en definert funksjon av én
   variabel).

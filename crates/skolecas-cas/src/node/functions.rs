@@ -137,6 +137,11 @@ pub(super) fn logarithm(base: Node, x: Node) -> Node {
     if base == e() {
         return natural_log(x);
     }
+    // Grunntallet må være positivt og ulikt 1, ellers finnes ingen logaritme: `log(1, 1)` er ikke
+    // 0, og `log(−2, x) = 2` har ingen løsning (L2-C-12).
+    if base.is_one() || constant_sign(&base).is_some_and(|s| s <= 0) {
+        return Node::Undefined;
+    }
     if let (Some(b), Some(v)) = (base.as_num(), x.as_num()) {
         if let Some(r) = arith::exact_log(b, v) {
             return num(r);
@@ -268,7 +273,8 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                 }
             }
             "abs" => {
-                if is_nonneg(a) {
+                // `sqrt(i)` er ikke et ikke-negativt tall, selv om roten ellers er det.
+                if is_nonneg(a) && !a.any(&|x| matches!(x, Node::Const(Cn::I))) {
                     return a.clone();
                 }
                 if let Node::Num(r) = a {
@@ -283,6 +289,16 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                 }
                 if *a == Node::Const(Cn::I) {
                     return n(1);
+                }
+                // `abs(3 + 4i) = 5`: et tall a + bi uten bokstaver har lengden sqrt(a² + b²) (L2-C-7).
+                if !a.has_symbols()
+                    && a.any(&|x| matches!(x, Node::Const(Cn::I)))
+                    && !a.any(&|x| matches!(x, Node::Const(Cn::Inf) | Node::Undefined))
+                    && let Ok((x, y)) = crate::parts::split(a)
+                    && !x.any(&|v| matches!(v, Node::Const(Cn::I)))
+                    && !y.any(&|v| matches!(v, Node::Const(Cn::I)))
+                {
+                    return pow(add(vec![pow(x, n(2)), pow(y, n(2))]), ratio(1, 2));
                 }
                 if negative {
                     return func1(name, make_term(-c, rest));
