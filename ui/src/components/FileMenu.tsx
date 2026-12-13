@@ -30,7 +30,7 @@ export function MenuButton() {
       type="button"
       class="ikonknapp"
       aria-label={t("filemenu.button")}
-      title={t("filemenu.button")}
+      title={t("filemenu.hint")}
       aria-haspopup="menu"
       aria-expanded={ariaBool(menu() !== undefined)}
       onClick={(e) => void show(e.currentTarget, true)}
@@ -113,7 +113,7 @@ export default function FileMenu() {
       <button
         type="button"
         class="filknapp"
-        title={`${name()}. ${status()}`}
+        title={`${t("filemenu.hint")}. ${name()}. ${status()}`}
         aria-haspopup="menu"
         aria-expanded={ariaBool(menu() !== undefined)}
         onClick={(e) => void show(e.currentTarget)}

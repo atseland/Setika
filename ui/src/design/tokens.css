@@ -69,12 +69,52 @@
   --sendknapp: 44px;
   --verktoykolonne: 104px;
   --kalkulatortast: 56px;
+  --fanerad: 44px;
+  --verktoyrad: 56px;
+  --verktoyknapp: 46px;
+  --komponist-luft: 12px;
+  --historikkrad: 72px;
   --lesebredde: 34em;
   --font-display: Figtree, "Trebuchet MS", system-ui, sans-serif;
   --font-tekst: "Atkinson Hyperlegible Next", Verdana, system-ui, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, Menlo, monospace;
   --font-matte: "STIX Two Math", "Cambria Math", "STIX Two Text", "Times New Roman", serif;
   --font-dysleksi: OpenDyslexic, "Atkinson Hyperlegible Next", Verdana, sans-serif;
+  /* Brøkdelen av loggen som står tom under siste rad, så siste svar kan rulles opp på tavla. */
+  --logg-hale: 50%;
+}
+/* Lav flate: en lærer-PC på 1366 × 768 har ca. 690 px innerflate ved 100 % skalering, ca. 535 px
+   ved 125 % og 1920 × 1080 ved 150 % ca. 630 px. Faste deler (topplinje, faner, verktøylinje,
+   inntasting, kalkulatortaster) får mindre mål slik at loggen beholder minst 3 til 4 rader. Bare
+   høyden endres; skrift og klikkmål holder seg over 36 px. Appen er minst 480 px høy, eller hele arbeidsområdet når skjermen er lavere enn det
+   (src-tauri/src/window_fit.rs). */
+@media (max-height: 680px) {
+  :root {
+    --toppfelt: 54px;
+    --mal-min: 40px;
+    --fanerad: 40px;
+    --verktoyrad: 50px;
+    --verktoyknapp: 42px;
+    --komponist-felt: 46px;
+    --komponist-luft: 8px;
+    --sendknapp: 40px;
+    --kalkulatortast: 46px;
+    --historikkrad: 60px;
+    --logg-hale: 0px;
+  }
+}
+@media (max-height: 580px) {
+  :root {
+    --toppfelt: 48px;
+    --mal-min: 36px;
+    --fanerad: 36px;
+    --verktoyrad: 46px;
+    --verktoyknapp: 38px;
+    --komponist-felt: 42px;
+    --sendknapp: 38px;
+    --kalkulatortast: 38px;
+    --historikkrad: 52px;
+  }
 }
 .dialogtittel { font-family: var(--font-display); font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
 .paneltittel { font-family: var(--font-display); font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }

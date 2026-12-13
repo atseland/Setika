@@ -111,12 +111,13 @@ export const [printing, setPrinting] = createSignal<{
   failed: (reason: unknown) => void;
 }>();
 
-let exporting = false;
+/** Eksporten pågår (L1-G-3): knappen viser «Lager PDF …» og tar ikke nye trykk. */
+export const [exporting, setExporting] = createSignal(false);
 
 /** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
 export async function exportPdf(): Promise<void> {
-  if (exporting) return;
-  exporting = true;
+  if (exporting()) return;
+  setExporting(true);
   try {
     // Glidere som går, stoppes, og det siste de sendte er med; det samme med svar og topptekst
     // som ikke er sendt. Ellers kunne dokumentet endre seg under utskriften (`export.pdfOutdated`).
@@ -160,6 +161,6 @@ export async function exportPdf(): Promise<void> {
     warnUser(() => t("delivery.exportFailed", { reason: reasonText(reason) }));
   } finally {
     setPrinting(undefined);
-    exporting = false;
+    setExporting(false);
   }
 }

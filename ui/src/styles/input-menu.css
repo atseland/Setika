@@ -15,7 +15,7 @@
 
 /* Komponisten. */
 .komponist .field {
-  height: 44px;
+  height: calc(var(--komponist-felt) - 8px);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -37,7 +37,9 @@
 
 /* Feilkortet over feltet: aldri rødt, med forklaringen i elevens ord. */
 .melding-boks.error {
-  padding: 14px 16px;
+  max-height: 30vh;
+  overflow-y: auto;
+  padding: calc(var(--komponist-luft) + 2px) 16px;
   border: 0;
   border-radius: var(--radius-l);
   font-size: 17px;

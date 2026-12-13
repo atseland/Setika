@@ -54,6 +54,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Kort og dialoger har `radius-xl`, menyer og feilkort `radius-l`, knapper og felt `radius-m`, små felt og taster `radius-s`. Hovedfaner, statuschip, hjelpepille og sendknappen er `radius-pille`.
 - Alt som kan klikkes, er minst `mal-min` (44 × 44px).
 - Panel- og korthoder er `panelhode-hoyde` (60px). Toppfeltet er `toppfelt` (64px).
+- **Lav flate** (forslag fra beta-runde 1, ikke brukerens valg): 1366 × 768 med oppgavelinje og 125 til 150 % skalering gir 430 til 630 px vindushøyde. Under 680 px høyde (og igjen under 580 px) krymper `tokens.css` de loddrette målene i trinn: `toppfelt`, `mal-min` (40, så 36px; fortsatt over WCAG 2.5.8 sine 24px), `fanerad`, `verktoyrad`, `verktoyknapp`, `komponist-felt`, `komponist-luft`, `sendknapp`, `kalkulatortast` og `historikkrad`. Komponentene bruker bare disse tokenene for høyde, aldri faste tall, så trinnene virker overalt. `logg-hale` (tom plass under siste CAS-rad) er 0 under 680px. I kalkulatoren skjules feltetiketten visuelt, og tastaturet ligger ved siden av tallene i stedet for under (`max-height: 680px`).
 
 ## Tilstander
 
@@ -77,7 +78,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 ## Tilgjengelighet
 
 - Mål: WCAG 2.2 AA i begge tema og alle tekststørrelser.
-- Trykkflater er minst 44 × 44px.
+- Trykkflater er minst 44 × 44px, på lav flate 40 og så 36px (se «Avstand og form»; forslag, ikke brukerens valg).
 - Alt kan brukes med tastatur:
   - Verktøylister og tastaturer er én tabulatorstopp med piltaster inni (`role="toolbar"`).
   - Delelinjen i Python flyttes med piltastene (`role="separator"`).
