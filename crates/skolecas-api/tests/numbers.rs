@@ -150,16 +150,17 @@ fn every_number_field_reads_data_numbers_alike() {
     assert_eq!(written["result"], plain["result"]);
 }
 
-/// Dokumentert begrensning (KJ-15): i uttrykk er `e` tallet e eller første bokstav i et navn, så
-/// tierpotens skrives `2*10^3`. Bare datatall (celler, tabeller og tallfelt) leser `2e3` som
-/// 2000.
+/// L3-C-3 (var KJ-15: «tierpotens skrives `2*10^3`»): `2e3` og `1e-8` leses som tall også i
+/// uttrykk. Sifre rett foran `e` med sifre rett etter er vitenskapelig notasjon; `2e`, `2e^3`
+/// og `e` alene er Eulers tall som før (se `skolecas-expr/tests/scientific.rs`).
 #[test]
-fn expressions_do_not_read_exponent_notation() {
+fn expressions_read_exponent_notation() {
     let mut h = host();
     call(&mut h, "sheet_set", json!({ "cell": "A1", "text": "2e3" }));
     assert_eq!(call(&mut h, "sheet_cell", json!({ "cell": "A1" }))["text"], "2000");
-    assert_eq!(calculated(&mut h, "2e3"), ["= 2*e3"]);
+    assert_eq!(calculated(&mut h, "2e3"), ["= 2000"]);
     assert_eq!(calculated(&mut h, "2*10^3"), ["= 2000"]);
+    assert_eq!(calculated(&mut h, "1e-8 * 1e8"), ["= 1"]);
 }
 
 #[test]
