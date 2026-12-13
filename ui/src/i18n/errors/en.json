@@ -273,6 +273,7 @@
   "error.word.on": "on",
   "error.word.off": "off",
   "error.word.untitled": "Untitled",
+  "error.word.copyOf": "{name} (copy)",
   "error.task.defaultName": "Task {n}",
   "error.task.notFound": "The task no longer exists.",
   "error.task.emptyName": "The task must have a name.",

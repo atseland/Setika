@@ -70,14 +70,32 @@ fn windows_1252(bytes: Vec<u8>) -> String {
         .collect()
 }
 
-/// Tekst fra en CSV-fil. Filer som ikke er UTF-8 leses som Windows-1252, som norsk Excel på
-/// Windows skriver (og som Latin-1 for de fleste tegn).
+/// UTF-16 med merke (`FF FE` eller `FE FF`), som Excel skriver for «Unicode-tekst». Tegn som ikke
+/// er gyldig UTF-16, blir �.
+fn utf16(bytes: &[u8]) -> Option<String> {
+    let unit: fn([u8; 2]) -> u16 = match bytes.get(..2)? {
+        [0xFF, 0xFE] => u16::from_le_bytes,
+        [0xFE, 0xFF] => u16::from_be_bytes,
+        _ => return None,
+    };
+    let units = bytes[2..].chunks(2).map(|pair| match *pair {
+        [a, b] => unit([a, b]),
+        _ => 0xFFFD,
+    });
+    Some(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect())
+}
+
+/// Tekst fra en CSV-fil. UTF-16 med merke leses som det; andre filer som ikke er UTF-8, leses som
+/// Windows-1252, som norsk Excel på Windows skriver (og som Latin-1 for de fleste tegn).
 fn read_csv(path: &Path) -> Result<String, Message> {
     let bytes = skolecas_doc::read_up_to(path, MAX_CSV_BYTES).map_err(|e| {
         msg!("file.csvRead", path = path.display().to_string(), reason = e.to_string())
     })?;
     if bytes.len() as u64 > MAX_CSV_BYTES {
         return Err(msg!("sheet.csvTooLarge"));
+    }
+    if let Some(text) = utf16(&bytes) {
+        return Ok(text);
     }
     Ok(String::from_utf8(bytes).unwrap_or_else(|e| windows_1252(e.into_bytes())))
 }
@@ -133,6 +151,29 @@ mod tests {
         let text = read_csv(&path).unwrap();
         std::fs::remove_file(path).unwrap();
         assert_eq!(text, "pris;€ 5 – “x”;æøå ÆØÅ\r\n");
+    }
+
+    // R2-WEB L5-C-5: Excel «Unicode-tekst» er UTF-16LE med merke og tabulator mellom feltene. Den
+    // ble lest som Windows-1252, med et NUL-tegn etter hvert tegn.
+    #[test]
+    fn a_csv_in_utf16_with_a_byte_order_mark_is_read_as_utf16() {
+        let text = "x\ty\r\næ\t2,5\r\n";
+        let le: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(text.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        let be: Vec<u8> = [0xFE, 0xFF]
+            .into_iter()
+            .chain(text.encode_utf16().flat_map(u16::to_be_bytes))
+            .collect();
+        for (name, bytes) in [("le", le), ("be", be)] {
+            let path = std::env::temp_dir()
+                .join(format!("skolecas-csv16{name}-{}.csv", std::process::id()));
+            std::fs::write(&path, bytes).unwrap();
+            let read = read_csv(&path).unwrap();
+            std::fs::remove_file(path).unwrap();
+            assert_eq!(read, text, "{name}");
+        }
     }
 
     #[test]

@@ -273,6 +273,7 @@
   "error.word.on": "på",
   "error.word.off": "av",
   "error.word.untitled": "Uten navn",
+  "error.word.copyOf": "{name} (kopi)",
   "error.task.defaultName": "Oppgave {n}",
   "error.task.notFound": "Oppgaven finnes ikke lenger.",
   "error.task.emptyName": "Oppgaven må ha et navn.",

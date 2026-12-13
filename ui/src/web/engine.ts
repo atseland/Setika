@@ -101,6 +101,9 @@ function receive(from: Worker, message: FromWorker) {
     copyFailing = true;
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.copyFailed", { reason }));
+  } else if (message.type === "restoreFailed") {
+    const reason = errorText(JSON.parse(message.error) as EngineError);
+    warnUser(() => t("engine.restoreFailed", { reason }));
   } else if (message.type === "crashed") stopped(from, message.reason);
 }
 

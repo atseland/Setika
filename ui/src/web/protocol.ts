@@ -50,5 +50,7 @@ export type FromWorker =
   | { type: "snapshot"; snapshot: Snapshot }
   /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */
   | { type: "copyFailed"; error: string }
+  /** Den nye motoren kunne ikke bygge dokumentet fra kopien; `error` er motorens feil som JSON. */
+  | { type: "restoreFailed"; error: string }
   /** Motoren stoppet (panic i WebAssembly, eller den lot seg ikke laste). */
   | { type: "crashed"; reason: string };

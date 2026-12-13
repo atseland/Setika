@@ -71,6 +71,7 @@
   "engine.failed": "Får ikke kontakt med SkoleCAS-motoren: {reason}",
   "engine.crashed": "Noe gikk galt i SkoleCAS, så den siste handlingen ble ikke fullført. Du kan arbeide videre.",
   "engine.copyFailed": "SkoleCAS kan ikke ta vare på dokumentet hvis noe går galt: {reason} Lagre det nå, eller gjør det mindre.",
+  "engine.restoreFailed": "SkoleCAS stoppet, og dokumentet kunne ikke hentes tilbake: {reason} Det du ser nå, er et tomt dokument.",
   "replace.downloadTitle": "Ble filen lagret?",
   "replace.downloadText": "Nettleseren har startet nedlastingen av «{name}». Sjekk at filen er lagret før dokumentet lukkes.",
   "replace.downloadYes": "Ja, filen er lagret",

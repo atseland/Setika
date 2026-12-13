@@ -70,7 +70,7 @@ const askChanged = () =>
 /** Spør hva som skal skje med en fil som er endret på disk, og gjør det. `true` hvis dokumentet ble lagret. */
 export async function resolveChangedOnDisk(): Promise<boolean> {
   const choice = await askChanged();
-  if (choice === "copy") return save(true);
+  if (choice === "copy") return (await saveDocument(true, false, { copy: true })) === "saved";
   if (choice === "overwrite") return save(false, true);
   return false;
 }
@@ -84,14 +84,17 @@ export type SaveOutcome = "saved" | "unconfirmed" | "failed";
 /** Webappen: lagringen som venter på svar om nedlastingen; en ny Ctrl+S får samme svar. */
 let asking: Promise<SaveOutcome> | undefined;
 
-/** `replacing`: lagringen kommer fra spørsmålet før Ny/Åpne (`CloseDialog`). */
+/**
+ * `replacing`: lagringen kommer fra spørsmålet før Ny/Åpne (`CloseDialog`). `copy`: «Lagre som kopi
+ * …» fra «Filen er endret»; velgeren foreslår «navn (kopi)».
+ */
 export function saveDocument(
   saveAs = false,
   overwrite = false,
-  { replacing = false } = {},
+  { replacing = false, copy = false } = {},
 ): Promise<SaveOutcome> {
   if (asking) return asking;
-  const saving = runSave(saveAs, overwrite, replacing);
+  const saving = runSave(saveAs, overwrite, copy, replacing);
   if (!inWeb) return saving;
   asking = saving;
   void saving.finally(() => (asking = undefined));
@@ -101,6 +104,7 @@ export function saveDocument(
 async function runSave(
   saveAs: boolean,
   overwrite: boolean,
+  copy: boolean,
   replacing: boolean,
 ): Promise<SaveOutcome> {
   // Webappen: fra nedlastingen starter, er dokumentet ulagret til brukeren har bekreftet den (også
@@ -112,7 +116,7 @@ async function runSave(
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
     await settleEdits();
     await flushView();
-    ({ done } = await api.save(saveAs, overwrite));
+    ({ done } = await api.save(saveAs, overwrite, copy));
     await refresh();
   } catch (reason) {
     downloadUnconfirmed = before;

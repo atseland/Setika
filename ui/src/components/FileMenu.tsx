@@ -9,6 +9,7 @@ import { openHelp } from "../help";
 import { t, type Key } from "../i18n";
 import { shortcut, type ShortcutId } from "../shortcuts";
 import { documentState } from "../state";
+import { inWeb } from "../transport";
 import ContextMenu, { type MenuItem, type MenuSection } from "./ContextMenu";
 import { ariaBool } from "../aria";
 
@@ -54,7 +55,8 @@ export default function FileMenu() {
   const sections = (recent: RecentFile[]): MenuSection[] => [
     {
       items: [
-        command("new", "file.new", "new"),
+        // Chrome og Edge gir ikke Ctrl+N til siden (nytt nettleservindu), så webappen viser den ikke.
+        command("new", "file.new", inWeb ? undefined : "new"),
         command("open", "file.open", "open"),
         command("save", "file.save", "save"),
         command("saveAs", "file.saveAs", "saveAs"),

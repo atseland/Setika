@@ -71,6 +71,7 @@
   "engine.failed": "Cannot reach the SkoleCAS engine: {reason}",
   "engine.crashed": "Something went wrong in SkoleCAS, so the last action was not completed. You can keep working.",
   "engine.copyFailed": "SkoleCAS cannot keep a copy of the document in case something goes wrong: {reason} Save it now, or make it smaller.",
+  "engine.restoreFailed": "SkoleCAS stopped, and the document could not be brought back: {reason} What you see now is an empty document.",
   "replace.downloadTitle": "Was the file saved?",
   "replace.downloadText": "The browser has started downloading “{name}”. Check that the file is saved before the document is closed.",
   "replace.downloadYes": "Yes, the file is saved",
