@@ -4,17 +4,32 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
-import { flushEdits, settleEdits, whileLeaving } from "./documentScope";
+import {
+  flushEdits,
+  hasUnsentEdits,
+  onNewDocument,
+  settleEdits,
+  whileLeaving,
+} from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
-import { inWeb, logError, reasonText } from "./transport";
+import { inWeb, logError, reasonText, webUnsaved } from "./transport";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
+
+/**
+ * Webappen: lagring er en nedlasting, og siden får ikke vite om filen ble lagret. Svarte brukeren
+ * nei på spørsmålet om det (`CloseDialog`), regnes dokumentet som ulagret her, selv om motoren
+ * regner det som lagret, til neste lagring eller til dokumentet byttes ut.
+ */
+let downloadUnconfirmed = false;
+export const keepUnconfirmed = () => void (downloadUnconfirmed = true);
+onNewDocument(() => void (downloadUnconfirmed = false));
 
 export async function save(saveAs = false): Promise<boolean> {
   try {
@@ -22,6 +37,7 @@ export async function save(saveAs = false): Promise<boolean> {
     await settleEdits();
     await flushView();
     const { done } = await api.save(saveAs);
+    if (done) downloadUnconfirmed = false;
     await refresh();
     // Kvittering: filnavnet øverst er lett å overse.
     if (done) {
@@ -79,7 +95,7 @@ export function replacing(action: () => Promise<unknown>) {
     if (keys.some((key) => engine[key] !== shown[key])) await refresh();
     // Kan en endring ha kommet etter at tilstanden ble lest (en lagring som pågikk, svarte
     // `dirty: false`), viser den siste hentingen det: spør da heller én gang for mye (Codex F1).
-    return engine.dirty || documentState().dirty;
+    return engine.dirty || documentState().dirty || downloadUnconfirmed;
   })
     .then(async (dirty) => {
       if (dirty) setWaiting(() => run);
@@ -104,6 +120,16 @@ export function fileCommand(id: MenuAction | AppDialog) {
   else if (id === "open") openDocument();
   else if (id === "save") void save();
   else if (id === "saveAs") void save(true);
+}
+
+// Lukker brukeren fanen i webappen mens noe kan gå tapt, spør nettleseren først (siden kan ikke vise
+// egen tekst). Det leses med en gang: motorens svar på siste kall, kall og sendinger underveis,
+// utkast som ikke er sendt, og en nedlasting som ikke er bekreftet.
+if (inWeb) {
+  window.addEventListener("beforeunload", (event) => {
+    if (webUnsaved() || hasUnsentEdits() || documentState().dirty || downloadUnconfirmed)
+      event.preventDefault();
+  });
 }
 
 /** Nylig brukte filer. Webappen har ingen: filene den åpnet, kan ikke åpnes igjen uten velgeren. */

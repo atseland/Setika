@@ -16,6 +16,12 @@ export const inWeb = import.meta.env.MODE === "web" && !inApp;
  * så Vite ser at betingelsen er usann i de byggene og fjerner importen.
  */
 const web = import.meta.env.MODE === "web" && !inApp ? import("./web/engine") : undefined;
+/** Motoren i webappen når den er lastet, til det som må leses med en gang. */
+let loaded: Awaited<typeof web>;
+void web?.then((engine) => (loaded = engine));
+
+/** Generasjonen til webappens motor; øker hver gang den har stoppet (`web/engine.ts`). */
+export const webGeneration = () => loaded?.webEngineGeneration() ?? 0;
 
 /** Kan en lang CAS-utregning avbrytes? I webappen krever det at siden er cross-origin-isolert. */
 export const canCancel = inApp || (inWeb && globalThis.crossOriginIsolated === true);
@@ -40,20 +46,25 @@ export function track(): () => void {
   };
 }
 
-if (!inApp) {
-  const frame = () => new Promise((done) => requestAnimationFrame(done));
-  /** Ferdig når ingenting er underveis, og ingenting nytt starter mens skjermen tegnes. */
-  const idle = async () => {
-    for (;;) {
-      const before = started;
-      await new Promise((done) => setTimeout(done));
-      await frame();
-      await frame();
-      if (busy === 0 && started === before) return;
-    }
-  };
-  Object.assign(window, { __skolecasIdle: idle });
-}
+const frame = () => new Promise((done) => requestAnimationFrame(done));
+/** Ferdig når ingenting er underveis, og ingenting nytt starter mens skjermen tegnes (ikke i appen,
+ * der kallene ikke telles). */
+export const idle = async () => {
+  for (;;) {
+    const before = started;
+    await new Promise((done) => setTimeout(done));
+    await frame();
+    await frame();
+    if (busy === 0 && started === before) return;
+  }
+};
+if (!inApp) Object.assign(window, { __skolecasIdle: idle });
+
+/**
+ * Kan noe gå tapt om webappen lukkes nå: noe ulagret i motoren, eller et kall eller en utsatt
+ * sending som er underveis? Leses med en gang, i `beforeunload` (`files.ts`).
+ */
+export const webUnsaved = () => busy > 0 || (loaded?.webDirty() ?? false);
 
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */
@@ -136,7 +147,10 @@ function raw(command: Command, args: object): Promise<string> {
     return posts(() => fetchRpc(body));
   }
   const text = JSON.stringify(args);
-  return posts(async () => (await web).webCall(command, text));
+  // Oppgave-id-ene i kallet hører til oppgavelisten grensesnittet har nå. Før motoren er lastet,
+  // har ingen motor stoppet, så generasjonen er 0.
+  const listed = loaded?.webTaskGeneration() ?? 0;
+  return posts(async () => (await web).webCall(command, text, listed));
 }
 
 function post<T>(command: Command, args: object): Promise<T> {

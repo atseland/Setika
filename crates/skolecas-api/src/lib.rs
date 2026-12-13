@@ -123,7 +123,7 @@ pub use space::{SceneQuality, SpaceToolClick};
 pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use subtasks::{Subtask, SubtaskRow, Subtasks};
 pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
-pub use tasks::{TaskDto, TaskList};
+pub use tasks::{TaskDto, TaskList, continue_task_ids, task_id_mark};
 pub use toolbox::{ValueKind, ValueQuestion};
 
 #[cfg(test)]

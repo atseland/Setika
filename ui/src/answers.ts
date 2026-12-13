@@ -6,7 +6,7 @@
 // eleven skrev, og alltid før oppgavebytte, sletting, lagring, åpning og lukking
 // (`onPendingEdits`). Avviser motoren det, står utkastet igjen i feltet, og byttet stopper.
 import { createSignal } from "solid-js";
-import { leavingDocument, onNewDocument, onPendingEdits } from "./documentScope";
+import { leavingDocument, onNewDocument, onPendingEdits, onUnsentEdits } from "./documentScope";
 import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
 import { change, refresh, setTaskList, taskList } from "./state";
@@ -204,6 +204,8 @@ export const include = (surface: SurfaceKind, row: number, input: string, includ
 // Lagring, åpning, oppgavebytte og lukking venter på svarene; et nytt dokument starter uten utkast.
 // Utkastene sendes før dokumentet byttes (`flushEdits`), og et bytte stopper hvis de avvises.
 onPendingEdits(flushAnswers);
+// Utkastene står til motoren har bekreftet dem, også de den avviste.
+onUnsentEdits(() => drafts.size > 0);
 onNewDocument(() => {
   // Her er utkastene alt sendt: et bytte stopper når de avvises, og feltene tar ikke imot tekst
   // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet.

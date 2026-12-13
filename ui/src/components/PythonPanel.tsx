@@ -8,7 +8,7 @@ import "../styles/python.css";
 import { createMemo, createSignal, createUniqueId, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../python/runner";
-import { onPendingEdits } from "../documentScope";
+import { onPendingEdits, onUnsentEdits } from "../documentScope";
 import {
   checkBeforeClosing,
   copyImage,
@@ -169,8 +169,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       flushSaves();
       return pythonSaved();
     });
+    const stopTelling = onUnsentEdits(() => pendingCode !== null || pythonRejected());
     return () => {
       stopWaiting();
+      stopTelling();
       flushSaves();
       window.removeEventListener("pagehide", flushSaves);
       runner.dispose();

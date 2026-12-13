@@ -15,6 +15,7 @@ import { t } from "./i18n";
 import {
   call,
   EngineCrashed,
+  idle,
   inWeb,
   logError,
   onEngineCrash,
@@ -25,6 +26,7 @@ import {
   onTaskSource,
   reasonText,
   track,
+  webGeneration,
 } from "./transport";
 import { warnUser } from "./toast";
 import { coalescing } from "./queue";
@@ -443,21 +445,36 @@ let recovered = 0;
 onEngineCrash(() => {
   pauseAll();
   warnUser(() => t("engine.crashed"));
-  const tasks = inWeb ? followNewEngine() : Promise.resolve();
+  if (inWeb) return followNewEngine();
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
-  void tasks.then(refresh);
+  void refresh();
 });
 
-let following: Promise<void> | undefined;
+/** Motoren (`webGeneration`) grensesnittet sist har hentet alt fra, og om det pågår nå. */
+let followed = 0;
+let following = false;
+/** Hentinger på rad der motoren stoppet igjen underveis. */
+let interrupted = 0;
 /**
- * I webappen er motoren etter hver stopp en ny worker fra kopien, med andre oppgave-id-er
- * (`web/engine.ts`), så oppgavene hentes hver gang. Ikke mens en henting pågår: stopper den
- * motoren, ville det gå i ring.
+ * I webappen er motoren etter hver stopp en ny worker fra kopien, med andre oppgave-id-er og
+ * kanskje uten det siste eleven gjorde (`web/engine.ts`), så oppgavene og innholdet hentes etter
+ * hver ny motor. Én gang per motor: stoppet ga feil i alle kallene som ventet. Stopper motoren under
+ * hentingen eller tegningen etterpå, prøves det én gang til; stopper den da også, gis det opp, for
+ * det ville gått i ring.
  */
-function followNewEngine(): Promise<void> {
-  following ??= followTasks().finally(() => {
-    following = undefined;
-  });
-  return following;
+function followNewEngine() {
+  const engine = webGeneration();
+  if (following || engine === followed) return;
+  followed = engine;
+  following = true;
+  void followTasks()
+    .then(refresh)
+    // Det som tegnes etter hentingen, hører med.
+    .then(() => Promise.race([idle(), new Promise((done) => setTimeout(done, RECOVER_MS))]))
+    .finally(() => {
+      following = false;
+      if (webGeneration() === followed) interrupted = 0;
+      else if (++interrupted < 2) followNewEngine();
+    });
 }

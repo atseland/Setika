@@ -3,8 +3,17 @@
 /** En fil brukeren valgte, eller en motoren lagret og siden laster ned. */
 export type WebFile = { name: string; bytes: Uint8Array };
 
-/** Kopien motoren bygges opp igjen fra etter en panic (`snapshot` i `crates/skolecas-web`). */
-export type Snapshot = { document: Uint8Array; settings: string; dirty: boolean };
+/**
+ * Kopien motoren bygges opp igjen fra etter en panic (`snapshot` i `crates/skolecas-web`): `active`
+ * er plassen til oppgaven som var valgt, `nextTask` id-en den nye motoren gir først.
+ */
+export type Snapshot = {
+  document: Uint8Array;
+  settings: string;
+  dirty: boolean;
+  active: number;
+  nextTask: number;
+};
 
 export type ToWorker =
   | {
@@ -28,7 +37,10 @@ export type ToWorker =
 
 export type FromWorker =
   | { type: "ready" }
-  | { type: "reply"; id: number; reply: string; files: WebFile[] }
+  /** `dirty`: er noe ulagret etter kallet? */
+  | { type: "reply"; id: number; reply: string; files: WebFile[]; dirty: boolean }
   | { type: "snapshot"; snapshot: Snapshot }
+  /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */
+  | { type: "copyFailed"; error: string }
   /** Motoren stoppet (panic i WebAssembly, eller den lot seg ikke laste). */
   | { type: "crashed"; reason: string };

@@ -1,6 +1,7 @@
 //! Det JavaScript ser av motoren (`wasm-bindgen`).
 
 use std::cell::RefCell;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -114,41 +115,80 @@ pub fn call_file(
     Ok(out.into())
 }
 
-/// Innholdsnummeret og om noe er ulagret, som tekst. Er den endret, gir [`snapshot`] noe nytt.
+/// Innholdsnummeret, om noe er ulagret, oppgaven som er valgt og appvalgene, som tekst. Er den
+/// endret, gir [`snapshot`] noe nytt.
 #[wasm_bindgen]
 pub fn state() -> String {
     HOST.with(|host| {
         let host = lock(host);
-        format!("{}:{}", host.document_revision(), host.dirty())
+        let mut settings = DefaultHasher::new();
+        serde_json::to_string(&host.app_settings()).unwrap_or_default().hash(&mut settings);
+        format!(
+            "{}:{}:{}:{}",
+            host.document_revision(),
+            host.dirty(),
+            host.active_task_id(),
+            settings.finish()
+        )
     })
 }
 
-/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty }`, med
-/// dokumentet som innholdet i en `.skcas`-fil og innstillingene som JSON.
+/// Er noe i dokumentet endret siden det ble lagret eller åpnet?
+#[wasm_bindgen]
+pub fn dirty() -> bool {
+    HOST.with(|host| lock(host).dirty())
+}
+
+/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty, active,
+/// nextTask }`, med dokumentet som innholdet i en `.skcas`-fil, innstillingene som JSON, plassen til
+/// oppgaven som er valgt, og id-en neste oppgave skal få. Lar dokumentet seg ikke lagre (f.eks.
+/// over filgrensen), er svaret `{ error }` med motorens melding, og motoren er like hel. Et unntak
+/// herfra er derfor en panic.
 #[wasm_bindgen]
 pub fn snapshot() -> Result<JsValue, JsValue> {
     HOST.with(|host| {
         let mut host = lock(host);
-        let document = host.to_document().map_err(js_error)?;
-        let bytes = skolecas_doc::to_bytes(&document).map_err(js_error)?;
-        let settings = rpc::call(&mut host, "app_settings", json!({})).map_err(js_error)?;
+        let copy = host
+            .to_document()
+            .and_then(|document| skolecas_doc::to_bytes(&document).map_err(|e| e.message()))
+            .map_err(ErrorDto::from)
+            .and_then(|bytes| Ok((bytes, rpc::call(&mut host, "app_settings", json!({}))?)));
         let out = Object::new();
-        Reflect::set(&out, &"document".into(), &Uint8Array::from(bytes.as_slice()).into())?;
-        Reflect::set(&out, &"settings".into(), &settings.to_string().into())?;
-        Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
+        match copy {
+            Ok((bytes, settings)) => {
+                Reflect::set(&out, &"document".into(), &Uint8Array::from(bytes.as_slice()).into())?;
+                Reflect::set(&out, &"settings".into(), &settings.to_string().into())?;
+                Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
+                Reflect::set(&out, &"active".into(), &host.active_task_index().into())?;
+                // Som tall i JavaScript; id-ene kommer aldri i nærheten av 2^53.
+                #[expect(clippy::cast_precision_loss, reason = "id-ene er små")]
+                let next = skolecas_api::task_id_mark() as f64;
+                Reflect::set(&out, &"nextTask".into(), &next.into())?;
+            }
+            Err(error) => {
+                let error = serde_json::to_string(&error).map_err(js_error)?;
+                Reflect::set(&out, &"error".into(), &error.into())?;
+            }
+        }
         Ok(out.into())
     })
 }
 
-/// Bygg motoren opp igjen fra en kopi fra [`snapshot`]. Svaret er som fra [`call`].
+/// Bygg motoren opp igjen fra en kopi fra [`snapshot`]: oppgave `active` velges, og oppgavene får
+/// id-er fra `next_task` og oppover, så ingen fra forrige motor brukes om igjen. Svaret er som fra
+/// [`call`].
 #[wasm_bindgen]
-pub fn restore(document: &[u8], settings: &str) -> String {
+pub fn restore(document: &[u8], settings: &str, active: usize, next_task: f64) -> String {
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "id-ene er små")]
+    skolecas_api::continue_task_ids(next_task as u64);
     reply(HOST.with(|host| {
         let mut host = lock(host);
         let settings = parse(settings)?;
         rpc::call(&mut host, "set_app_settings", json!({ "settings": settings }))?;
         let document = skolecas_doc::from_bytes(document).map_err(raw)?;
         host.restore_copy(&document)?;
+        // Finnes ikke plassen (skal ikke skje), står den første.
+        let _ = host.select_task_index(active);
         Ok(Value::Null)
     }))
 }

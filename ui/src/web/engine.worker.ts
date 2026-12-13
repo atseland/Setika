@@ -13,8 +13,10 @@ type Engine = {
     bytes: Uint8Array | undefined,
   ): { reply: string; files: WebFile[] };
   state(): string;
-  snapshot(): Snapshot;
-  restore(document: Uint8Array, settings: string): string;
+  dirty(): boolean;
+  /** `{ error }` når dokumentet ikke lar seg lagre; et unntak er en panic. */
+  snapshot(): Snapshot | { error: string };
+  restore(document: Uint8Array, settings: string, active: number, nextTask: number): string;
   set_cancel_flag(flag: Int32Array): void;
 };
 
@@ -48,7 +50,9 @@ function snapshot() {
   if (!engine) return;
   try {
     const copy = engine.snapshot();
-    post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
+    // En vanlig feil (dokumentet lar seg ikke lagre) stopper ikke motoren; siden varsler eleven.
+    if ("error" in copy) post({ type: "copyFailed", error: copy.error });
+    else post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
   } catch (reason) {
     crashed(reason);
   }
@@ -75,16 +79,12 @@ function run(message: ToWorker) {
         message.file?.bytes,
       );
       post(
-        { type: "reply", id: message.id, reply, files },
+        { type: "reply", id: message.id, reply, files, dirty: running.dirty() },
         files.map((f) => f.bytes.buffer),
       );
     } else {
-      post({
-        type: "reply",
-        id: message.id,
-        reply: running.call(message.command, message.args),
-        files: [],
-      });
+      const reply = running.call(message.command, message.args);
+      post({ type: "reply", id: message.id, reply, files: [], dirty: running.dirty() });
     }
     watch(running);
   } catch (reason) {
@@ -98,9 +98,10 @@ async function start(message: Extract<ToWorker, { type: "start" }>) {
   await glue.default({ module_or_path: `${message.engineUrl}skolecas_web_bg.wasm` });
   if (message.cancel) glue.set_cancel_flag(new Int32Array(message.cancel));
   if (message.restore) {
-    const restored = JSON.parse(
-      glue.restore(message.restore.document, message.restore.settings),
-    ) as { error?: unknown };
+    const { document, settings, active, nextTask } = message.restore;
+    const restored = JSON.parse(glue.restore(document, settings, active, nextTask)) as {
+      error?: unknown;
+    };
     if (restored.error !== undefined)
       console.error("kunne ikke gjenopprette dokumentet", restored.error);
   }

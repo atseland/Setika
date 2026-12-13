@@ -3,6 +3,8 @@
 // har stoppet.
 import { ENGINE_PANIC, FILE_COMMANDS, FILE_READS, type Command } from "../generated/contract";
 import type { EngineError } from "../generated/dto";
+import { errorText, t } from "../i18n";
+import { warnUser } from "../toast";
 import { ACCEPT, download, pickFile } from "./files";
 import type { FromWorker, Snapshot, ToWorker, WebFile } from "./protocol";
 
@@ -27,23 +29,38 @@ const STOPPED = JSON.stringify({
 });
 
 /**
- * Oppgave-id-ene telles fra 1 i hver motor (`tasks.rs`, `next_task_id`), så etter en stopp kan en id
- * fra før peke på en annen oppgave i den nye. Til grensesnittet har hentet oppgavene på nytt
- * (`task_list`, `followTasks` i `state.ts`), avvises derfor kall med `task`, som i motoren.
+ * Hver worker er en generasjon; den øker når motoren stopper. En ny motor gir oppgavene nye id-er
+ * (`continue_task_ids` i `crates/skolecas-api/src/tasks.rs`). Et kall med `task` er merket med
+ * generasjonen oppgavelisten grensesnittet hadde da kallet ble lagt i kø (`listed`); er det en
+ * annen enn motorens, avvises det som i motoren («Oppgaven ble byttet»), også når det kommer fram
+ * etter at listen er hentet på nytt (`followTasks` i `state.ts`).
  */
-let oldTasks = false;
+let generation = 0;
+let listed = 0;
 const OLD_TASK = JSON.stringify({
   error: { code: "task.notActive", message: "task.notActive", params: {} } satisfies EngineError,
 });
+
+/** Generasjonen til motoren som kjører nå. */
+export const webEngineGeneration = () => generation;
+/** Generasjonen til oppgavelisten grensesnittet sist fikk; kall merkes med den. */
+export const webTaskGeneration = () => listed;
 
 let worker: Worker | undefined;
 let lost = () => {};
 /** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
 export const onLost = (handler: () => void) => void (lost = handler);
 let nextId = 1;
-const pending = new Map<number, (reply: string) => void>();
+const pending = new Map<number, { command: Command; answer: (reply: string) => void }>();
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
 let latest: Snapshot | null = null;
+/** Er noe ulagret etter siste svar fra motoren? */
+let dirty = false;
+/** Kopien kunne ikke tas sist; eleven er varslet til en kopi lykkes igjen. */
+let copyFailing = false;
+
+/** Er noe ulagret i motoren nå (ikke bare i siste kopi)? */
+export const webDirty = () => dirty;
 
 function startWorker(): Worker {
   const started = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
@@ -64,10 +81,21 @@ function receive(from: Worker, message: FromWorker) {
   if (from !== worker) return;
   if (message.type === "reply") {
     for (const file of message.files) download(file);
-    pending.get(message.id)?.(message.reply);
+    dirty = message.dirty;
+    const call = pending.get(message.id);
     pending.delete(message.id);
-  } else if (message.type === "snapshot") latest = message.snapshot;
-  else if (message.type === "crashed") stopped(from, message.reason);
+    if (call?.command === "task_list" && message.reply.startsWith('{"ok"')) listed = generation;
+    call?.answer(message.reply);
+  } else if (message.type === "snapshot") {
+    latest = message.snapshot;
+    copyFailing = false;
+  } else if (message.type === "copyFailed") {
+    // Motoren regner videre; bare kopien mangler. Eleven får vite det én gang.
+    if (copyFailing) return;
+    copyFailing = true;
+    const reason = errorText(JSON.parse(message.error) as EngineError);
+    warnUser(() => t("engine.copyFailed", { reason }));
+  } else if (message.type === "crashed") stopped(from, message.reason);
 }
 
 /** Motoren stoppet: kallene som ventet, får feilen, og neste kall starter en ny worker. */
@@ -76,19 +104,20 @@ function stopped(from: Worker, reason: string) {
   console.error(`motoren stoppet: ${reason}`);
   from.terminate();
   worker = undefined;
-  oldTasks = true;
+  generation++;
   const waiting = [...pending.values()];
   pending.clear();
-  for (const answer of waiting) answer(STOPPED);
+  for (const { answer } of waiting) answer(STOPPED);
   if (waiting.length === 0) lost();
 }
 
 /**
  * Send en kommando til motoren. `args` er JSON. Svaret er JSON, `{ ok }` eller `{ error }`, som
  * fra testserveren. Kalleren sender én kommando om gangen (`posts` i `transport.ts`), så
- * filvelgeren holder igjen kommandoene etter, som en dialog i appen.
+ * filvelgeren holder igjen kommandoene etter, som en dialog i appen. `listedThen` er
+ * [`webTaskGeneration`] da kallet ble lagt i kø.
  */
-export async function webCall(command: Command, args: string): Promise<string> {
+export async function webCall(command: Command, args: string, listedThen: number): Promise<string> {
   // Nettleserens utskrift lager PDF-en: «Lagre som PDF» i utskriftsdialogen. Om brukeren lagret
   // eller avbrøt, får siden ikke vite, så det meldes ikke som eksportert.
   if (command === "export_pdf") {
@@ -96,8 +125,8 @@ export async function webCall(command: Command, args: string): Promise<string> {
     return JSON.stringify({ ok: { done: false } });
   }
   const parsed = JSON.parse(args) as { path?: unknown; task?: unknown };
-  if (command === "task_list") oldTasks = false;
-  else if (oldTasks && parsed.task !== undefined) return OLD_TASK;
+  if (command !== "task_list" && parsed.task !== undefined && listedThen !== generation)
+    return OLD_TASK;
   let file: WebFile | undefined;
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
@@ -106,7 +135,7 @@ export async function webCall(command: Command, args: string): Promise<string> {
   const target = worker ?? startWorker();
   const id = nextId++;
   return new Promise((resolve) => {
-    pending.set(id, resolve);
+    pending.set(id, { command, answer: resolve });
     const message: ToWorker = {
       type: "call",
       id,
@@ -118,9 +147,3 @@ export async function webCall(command: Command, args: string): Promise<string> {
     target.postMessage(message);
   });
 }
-
-// Lukker brukeren fanen med ulagrede endringer, spør nettleseren først. Siden kan ikke vise egen
-// tekst her, og kopien tas litt etter hver endring, så en endring rett før lukking kan mangle.
-window.addEventListener("beforeunload", (event) => {
-  if (latest?.dirty) event.preventDefault();
-});
