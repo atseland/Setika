@@ -69,3 +69,9 @@ Hva som er funnet så langt:
   - **L5-G-1** (lagring over en nyere versjon): blokker. Lærere jobber i samme synkroniserte fil hjemme og på skolen.
   - **L1-G-2** (PDF-hjelpen lover at utelatte rader blir borte): viktig.
   - Claude begrunnet nedgraderingene med at tilfellene er sjeldne, men eksemplene er vanlige i undervisningen.
+- 2026-12-13, orkestratoren, runde 1, flettinger og avgjørelser:
+  - **R-AVR, R-GEO og R-STAT er flettet.** R-GEO og R-STAT gikk to rettingsrunder hver med GPT-kontroll. Det som gjensto etter runde to, er kanttilfeller ved ekstreme tall (rundt 2⁵³, 10¹³–10¹⁵) eller fantes på main. Det står i `docs/gjenstar.md` (E22, E24).
+  - **Tierpotens (L3-C-3) er tatt ut av R-GEO.** `2e-3` betyr i dag `2·e − 3`, og lagrede filer tolkes på nytt ved åpning, så en ny regel ville endret svar i eksisterende besvarelser. Hvordan tierpotens skal skrives, er lagt fram som valg for brukeren (V4 i `docs/gjenstar.md`).
+  - **Språktesten som feilet på main (E23)** var en ekte feil: Lagre i innstillingsdialogen sendte et gammelt 2D-utsnitt og laget et angresteg, så Ctrl+Z etter et språkbytte angret utsnittet i stedet for raden. Rettet i 898095a2 ved at dialogen bare sender feltene som er endret.
+  - **Vakta:** `e2e:web` med filer behandles som `e2e:files`, bare når skriptargumentet er nøyaktig `e2e:web` (implementerens forslag, strammet inn etter GPT-kontroll, godtatt av orkestratoren).
+  - **W1 (webappen):** GPT fant ni funn i første review og fem i kontrollen. Rettingsrunde 2 pågår.
