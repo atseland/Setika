@@ -507,7 +507,7 @@ fn error_bound(node: &Node) -> Option<(f64, f64)> {
                             if (f - b).abs() * ae <= UNIT * value.abs()
                                 || (f - b).abs() <= 0.1 * f.abs().max(b.abs()) =>
                         {
-                            break (f + b) / 2.0;
+                            break f64::midpoint(f, b);
                         }
                         (Some(f), Some(b)) if last => break f.abs().max(b.abs()),
                         (Some(s), None) | (None, Some(s)) if last => break s,
