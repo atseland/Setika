@@ -40,4 +40,31 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     const reply = await t.rpc("cas_eval", { row: 1, text: "1/3 + 1/4", mode: "exact", request: 2 });
     assert.equal(reply.row.output.text, "7/12");
   });
+
+  // En panic stopper hele WebAssembly-instansen. Release-bygget har ingen kommando som gir panic, så
+  // testen sender workerens melding om det selv; siden skal starte en ny motor fra kopien.
+  it("starter motoren på nytt fra kopien når den har stoppet", async () => {
+    await t.show("CAS");
+    await t.casEnter(1, "a := 5");
+    await t.until(async () => (await t.casRows()).length === 1, "rad 1");
+    await t.idle();
+    // Kopien tas 300 ms etter siste endring.
+    await t.page.waitForTimeout(600);
+    const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
+    assert.ok(engine, "fant ikke motorens worker");
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await t.until(
+      async () => (await t.casRows())[0]?.output?.text === "a = 5",
+      "rad 1 i den nye motoren",
+    );
+    await t.casEnter(2, "a + 1");
+    await t.until(
+      async () => (await t.casRows())[1]?.output?.text === "6",
+      "rad 2 i den nye motoren",
+    );
+    // Meldingen om stoppet motor er ventet her.
+    const stopped = t.errors.filter((e) => e.includes("motoren stoppet"));
+    assert.equal(stopped.length, 1);
+    t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped.includes(e)));
+  });
 });

@@ -15,6 +15,7 @@ import { t } from "./i18n";
 import {
   call,
   EngineCrashed,
+  inWeb,
   logError,
   onEngineCrash,
   onHostFailure,
@@ -444,5 +445,6 @@ onEngineCrash(() => {
   warnUser(() => t("engine.crashed"));
   if (Date.now() - recovered < RECOVER_MS) return;
   recovered = Date.now();
-  void refresh();
+  // I webappen er motoren en ny worker fra kopien, med nye oppgave-id-er (`web/engine.ts`).
+  void (inWeb ? followTasks().then(refresh) : refresh());
 });

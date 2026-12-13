@@ -149,6 +149,7 @@ function post<T>(command: Command, args: object): Promise<T> {
 // Testene kaller motoren i webappen utenom grensesnittet, i samme kø (`ui/e2e/harness.mjs`), og
 // avbryter som Avbryt-knappen gjør.
 if (web) {
+  void web.then((engine) => engine.onLost(() => crashed()));
   Object.assign(window, {
     __skolecasCancel: cancelCalculation,
     __skolecasRpc: (command: Command, args: object = {}) => {

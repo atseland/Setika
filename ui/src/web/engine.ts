@@ -27,6 +27,9 @@ const STOPPED = JSON.stringify({
 });
 
 let worker: Worker | undefined;
+let lost = () => {};
+/** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
+export const onLost = (handler: () => void) => void (lost = handler);
 let nextId = 1;
 const pending = new Map<number, (reply: string) => void>();
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
@@ -66,6 +69,7 @@ function stopped(from: Worker, reason: string) {
   const waiting = [...pending.values()];
   pending.clear();
   for (const answer of waiting) answer(STOPPED);
+  if (waiting.length === 0) lost();
 }
 
 /**
