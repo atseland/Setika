@@ -149,7 +149,20 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
         value => {
             let radians = if degrees { angles::radian_form(value) } else { value.clone() };
             if let Some(v) = eval_f64(&radians, &EmptyEnv).ok().filter(|v| v.is_finite()) {
-                return Some(Value::Number(v).dto());
+                // Motoren vet når flyttallene har mistet sifre (`(1 + 10^-12)^(10^12)`, L2-G-2):
+                // da gir den en bedre verdi eller ingen, og et galt tall vises ikke.
+                return match &cas_engine::decimal_of(degrees, value) {
+                    Err(skolecas_cas::CasError::Unsupported(m))
+                        if m.code == skolecas_expr::msg!("cas.unreliableDecimal").code =>
+                    {
+                        None
+                    }
+                    Ok(Expr::Number(n)) => Some(Value::Number(n.to_f64()).dto()),
+                    Ok(Expr::Unary { op: UnaryOp::Neg, expr }) if let Expr::Number(n) = &**expr => {
+                        Some(Value::Number(-n.to_f64()).dto())
+                    }
+                    _ => Some(Value::Number(v).dto()),
+                };
             }
             let decimal = cas_engine::decimal_of(degrees, value).ok()?;
             decimal.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)))
