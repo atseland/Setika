@@ -157,24 +157,112 @@ impl Sides {
     }
 }
 
-/// Nullpunktene til `u` i hver `|u|` i `f`, merket for kontroll (der er `f` null bare hvis
-/// den opprinnelige siden er det).
+/// Nullpunktene og polene til `u` i hver `|u|` i `f`, merket for kontroll (der er `f` null
+/// bare hvis den opprinnelige siden er det). Mellom dem har hver `u` fast fortegn.
 fn kinks(f: &Node, var: &str, out: &mut Vec<solve::Root>) -> Result<()> {
     if let Node::Func(name, args) = f
         && name == "abs"
         && let [u] = args.as_slice()
         && u.depends_on(var)
     {
-        let roots = solve::zeros(&solve::prepare(u, var), var, Domain::Real, 0)?;
-        if roots.all {
-            return Err(CasError::CannotSolve);
+        let below = crate::factor::denominator(u)?;
+        let parts = if below.depends_on(var) { vec![u.clone(), below] } else { vec![u.clone()] };
+        for part in &parts {
+            let roots = solve::zeros(&solve::prepare(part, var), var, Domain::Real, 0)?;
+            if roots.all {
+                return Err(CasError::CannotSolve);
+            }
+            out.extend(roots.list.into_iter().map(solve::Root::checked));
         }
-        out.extend(roots.list.into_iter().map(solve::Root::checked));
     }
     for c in f.children() {
         kinks(c, var, out)?;
     }
     Ok(())
+}
+
+/// Nullpunktene til `f` når en `|u|` i den gjør `f` null på et helt intervall (L2-C-13).
+/// Mellom knekkpunktene har hver `|u|` fast fortegn, så der er `f` et uttrykk uten
+/// absoluttverdi, og nullpunktene til det i intervallet er nullpunktene til `f` der. Knekkpunktene
+/// alene er ikke nok: `(x − 100)(|x − 1| + |x + 1| − 2)` skifter fortegn i 100.
+fn piecewise_zeros(f: &Node, var: &str) -> Result<Vec<solve::Root>> {
+    let mut out = Vec::new();
+    kinks(f, var, &mut out)?;
+    if out.iter().any(|r| r.param.is_some()) {
+        return unsupported(msg!("cas.trigInequality"));
+    }
+    let mut ends = vec![f64::NEG_INFINITY];
+    ends.extend(out.iter().filter_map(|r| numeric::value(&r.value)));
+    ends.push(f64::INFINITY);
+    ends.sort_by(f64::total_cmp);
+    ends.dedup();
+    for w in ends.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let piece = without_abs(f, var, &piece_samples(a, b)?)?;
+        let roots = solve::zeros(&solve::prepare(&piece, var), var, Domain::Real, 0)?;
+        // Er `f` null på hele intervallet, avgjør prøvepunktene det.
+        if roots.all {
+            continue;
+        }
+        for r in roots.list {
+            if r.param.is_some() {
+                return unsupported(msg!("cas.trigInequality"));
+            }
+            let Some(v) = numeric::value(&r.value) else { continue };
+            // Utenfor intervallet er det ikke `f` som er null; i kanten er det et knekkpunkt.
+            let slack = 1e-9 * (1.0 + v.abs());
+            if v > a - slack && v < b + slack {
+                out.push(r.checked());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Prøvepunkter inni det åpne intervallet `(a, b)`, der fortegnet til hver `u` prøves.
+fn piece_samples(a: f64, b: f64) -> Result<Vec<f64>> {
+    let samples: Vec<f64> = match (a.is_finite(), b.is_finite()) {
+        (true, true) => [0.5, 0.01, 0.99].iter().map(|t| a + (b - a) * t).collect(),
+        (false, true) => [1.0, 1e-3, 1e3].iter().map(|d| b - d).collect(),
+        (true, false) => [1.0, 1e-3, 1e3].iter().map(|d| a + d).collect(),
+        (false, false) => vec![0.0, -1e3, 1e3],
+    };
+    // Knekkpunkter som er (nesten) samme flyttall, har ingen punkter mellom seg.
+    if samples.iter().any(|x| !(*x > a && *x < b)) {
+        return Err(CasError::CannotSolve);
+    }
+    Ok(samples)
+}
+
+/// `f` med hver `|u|` byttet ut med `u` eller `−u` etter fortegnet til `u` i prøvepunktene.
+/// Skifter `u` fortegn mellom dem, gir vi opp.
+fn without_abs(f: &Node, var: &str, samples: &[f64]) -> Result<Node> {
+    if !f.depends_on(var) {
+        return Ok(f.clone());
+    }
+    if let Node::Func(name, args) = f
+        && name == "abs"
+        && let [u] = args.as_slice()
+    {
+        let fun = Fun::new(u, var)?;
+        let signs: Vec<f64> = samples.iter().map(|x| fun.at(*x)).collect();
+        let inner = without_abs(u, var, samples)?;
+        return if signs.iter().all(|s| *s > 0.0) {
+            Ok(inner)
+        } else if signs.iter().all(|s| *s < 0.0) {
+            Ok(node::neg(inner))
+        } else {
+            Err(CasError::CannotSolve)
+        };
+    }
+    let mut failed = None;
+    let out = f.map(&mut |c| {
+        without_abs(c, var, samples).unwrap_or_else(|e| {
+            failed = Some(e);
+            c.clone()
+        })
+    });
+    failed.map_or(Ok(out), Err)
 }
 
 fn collect(
@@ -209,12 +297,10 @@ fn collect(
             }
             found.into_iter().filter_map(solve::Root::approximate).collect()
         }
-        // `|x − 1| + |x + 1| − 2` er null på hele `[−1, 1]`: knekkpunktene blir delepunkter, og
-        // prøvepunktene avgjør hvert intervall (L2-C-13).
+        // `|x − 1| + |x + 1| − 2` er null på hele `[−1, 1]`: knekkpunktene og nullpunktene
+        // mellom dem blir delepunkter, og prøvepunktene avgjør hvert intervall (L2-C-13).
         Err(CasError::Unsupported(m)) if m.code == msg!("cas.infinitelyManySolutions").code => {
-            let mut out = Vec::new();
-            kinks(f, var, &mut out)?;
-            out
+            piecewise_zeros(f, var)?
         }
         Err(e) => return Err(e),
     };
@@ -247,11 +333,12 @@ fn collect(
 }
 
 /// Sannhetsverdien i det åpne intervallet `(a, b)` uten delepunkter, etterprøvd i flere punkter.
-/// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp.
+/// Uenighet betyr at et delepunkt mangler eller at avrunding avgjør, og da gir vi opp. Der sidene
+/// er like i flyttall, avgjør `exact` (fortegnet til den eksakte differansen i punktet).
 fn between(
     op: RelOp,
-    l: &Fun,
-    r: &Fun,
+    (l, r): (&Fun, &Fun),
+    exact: &dyn Fn(f64) -> Option<i8>,
     domain: &[(Fun, &Constraint)],
     a: Option<f64>,
     b: Option<f64>,
@@ -286,12 +373,21 @@ fn between(
             undefined += 1;
             continue;
         }
-        // Like sider kan skille seg i siste siffer (`|x − 3| − |x + 1|` er 4 for x < −1).
-        if (p - q).abs() <= 1e-12 * p.abs().max(q.abs()) {
-            equal = true;
-            continue;
-        }
-        let t = compare(op, p, q);
+        // Like sider kan skille seg i siste siffer (`|x − 3| − |x + 1|` er 4 for x < −1), og
+        // ulike sider kan bli like (`x + 2000000000001 > x + 2000000000000`): nær likhet avgjøres
+        // eksakt, og kan den ikke det, gir vi opp.
+        let t = if (p - q).abs() <= 1e-12 * p.abs().max(q.abs()) {
+            match exact(*x) {
+                Some(0) => {
+                    equal = true;
+                    continue;
+                }
+                Some(s) => compare(op, f64::from(s), 0.0),
+                None => return Err(CasError::CannotSolve),
+            }
+        } else {
+            compare(op, p, q)
+        };
         if verdict.is_some_and(|v| v != t) {
             return Err(CasError::CannotSolve);
         }
@@ -390,11 +486,20 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
         .iter()
         .map(|c| Ok((Fun::new(c.argument(), var)?, c)))
         .collect::<Result<Vec<_>>>()?;
+    // Fortegnet til den eksakte differansen i et prøvepunkt der flyttallene ikke skiller sidene.
+    let exact = |x: f64| -> Option<i8> {
+        if identical {
+            return Some(0);
+        }
+        let at = node::num(num_rational::BigRational::from_float(x)?);
+        simplify::sign_proven(&simplify(&difference.subs(var, &at)).ok()?)
+    };
     // Annenhver gang et åpent intervall og et punkt.
     let mut truth = Vec::with_capacity(points.len() * 2 + 1);
     for i in 0..=points.len() {
         let low = i.checked_sub(1).map(|j| points[j].value);
-        truth.push(between(op, l, r, &domain, low, points.get(i).map(|p| p.value))?);
+        let high = points.get(i).map(|p| p.value);
+        truth.push(between(op, (l, r), &exact, &domain, low, high)?);
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
         let value = if !defined {

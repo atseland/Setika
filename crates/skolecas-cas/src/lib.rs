@@ -157,10 +157,9 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
                     }
                     _ => {
                         let c = go(a)?;
-                        // Betingelser som er blitt tall som stemmer, faller bort.
-                        if i == 0
-                            || !(c.free_symbols().is_empty() && eval_f64(&c, &EmptyEnv) == Ok(1.0))
-                        {
+                        // Betingelser som er blitt tallutsagn som stemmer, faller bort. Avgjort
+                        // eksakt: `10^17 ≥ 10^17 + 1` er sant i flyttall.
+                        if i == 0 || decide(&c) != Some(true) {
                             out.push(c);
                         }
                     }
@@ -174,15 +173,11 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
 }
 
 /// `Når(verdi, betingelser)` der en betingelse er et tallutsagn som ikke stemmer, som
-/// `x = 2i når −16 ≥ 0` etter `Bytt(…; k = 0)` (L2-C-6).
+/// `x = 2i når −16 ≥ 0` etter `Bytt(…; k = 0)` (L2-C-6). Avgjort eksakt: flyttall ville slettet
+/// grenen i `a ≠ 10^12` med `a = 10^12 + 1`.
 fn never(e: &Expr) -> bool {
     let Expr::Call { name, args } = e else { return false };
-    name == condition::WHEN
-        && args.iter().skip(1).any(|c| {
-            matches!(c, Expr::Relation { .. } | Expr::Equation { .. } | Expr::Binary { .. })
-                && c.free_symbols().is_empty()
-                && eval_f64(c, &EmptyEnv) == Ok(0.0)
-        })
+    name == condition::WHEN && args.iter().skip(1).any(|c| decide(c) == Some(false))
 }
 
 /// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.

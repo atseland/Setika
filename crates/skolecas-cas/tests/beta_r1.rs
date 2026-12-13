@@ -273,3 +273,67 @@ fn identity_keeps_the_domain() {
         ("Løs((x^2 - 1)/(x + 1) < x - 1)", "{}"),
     ]);
 }
+
+/// Review runde 1, F1: nullpunktene fra de andre faktorene forsvinner ikke når en
+/// absoluttverdifaktor er null på et helt intervall.
+#[test]
+fn abs_factor_keeps_other_zeros() {
+    right_or_refused(&[
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) > 0)", "{x > 100}"),
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x and x < 100}"),
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{-1 <= x and x <= 1, x >= 100}"),
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) <= 0)", "{x <= 100}"),
+        (
+            "Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) > 0, -5 <= x <= 200)",
+            "{100 < x and x <= 200}",
+        ),
+        (
+            "Løs((x^2 - 4)*(abs(x - 1) + abs(x + 1) - 2) >= 0)",
+            "{x <= -2, -1 <= x and x <= 1, x >= 2}",
+        ),
+        ("Løs((x - 0.5)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{x >= -1}"),
+        // Nullpunktet ligger mellom knekkpunktene uten å være en faktor (x ≈ 50,01).
+        ("Løs(abs(x - 1) + abs(x + 1) - 2 > 1/(x - 50))", "{x < 50, x > 51/2 + 3*sqrt(267)/2}"),
+        ("Løs(abs(abs(x) - 1) + abs(x) - 1 > 0)", "{x < -1, x > 1}"),
+        ("Løs(abs(1/x - 1) + abs(1/x + 1) - 2 > 0)", "{-1 < x and x < 0, 0 < x and x < 1}"),
+    ]);
+}
+
+/// Review runde 1, F2: sider som skiller seg i siste siffer, er ikke like.
+#[test]
+fn nearly_equal_sides_are_not_equal() {
+    right_or_refused(&[
+        ("Løs(x + 2000000000001 > x + 2000000000000; x)", "{Alle(x)}"),
+        ("Løs(x + 2000000000001 <= x + 2000000000000; x)", "{}"),
+        ("Løs(abs(x) + 2000000000001 > abs(x) + 2000000000000; x)", "{Alle(x)}"),
+        // Like flyttall: 2^53 + 1 kan ikke skrives som et flyttall.
+        ("Løs(x + 2^53 + 1 > x + 2^53)", "{Alle(x)}"),
+    ]);
+}
+
+/// Review runde 1, F3: et vilkår som bare nesten er usant i flyttall, sletter ikke grenen.
+#[test]
+fn nearly_false_conditions_keep_the_branch() {
+    let cases = [
+        ("{Når(x = 1, a ≠ 1000000000000)}", "a", "1000000000001", "{x = 1}"),
+        ("{Når(x = 1, a > 1000000000000)}", "a", "1000000000001", "{x = 1}"),
+        ("{Når(x = 1, a = 1000000000000)}", "a", "1000000000001", "{}"),
+        ("{Når(x = 1, a ≠ 1000000000000)}", "a", "1000000000000", "{}"),
+        // Et vilkår som bare er sant i flyttall, faller ikke bort som oppfylt.
+        ("{Når(x = 1, a >= 10^17 + 1)}", "a", "10^17", "{}"),
+        ("{Når(x = 1, a = 10^16)}", "a", "10^16 + 1", "{}"),
+        ("{Når(x = 1, a >= 10^17 + 1)}", "a", "10^17 + 1", "{x = 1}"),
+    ];
+    let failures: Vec<String> = cases
+        .iter()
+        .filter_map(|(expr, var, value, expected)| {
+            let got = skolecas_cas::substitute(&parse(expr).unwrap(), var, &parse(value).unwrap())
+                .map(|e| to_text(&e))
+                .unwrap_or_else(|e| format!("FEIL: {e}"));
+            (got != *expected).then(|| {
+                format!("{expr}, {var} = {value}\n    ventet: {expected}\n    fikk:   {got}")
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
