@@ -1000,6 +1000,15 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     }
 }
 
+/// `R2(punkter)` uten modell: bare en regresjon (`R2(RegLin(punkter))`) eller en funksjon
+/// (`R2(punkter, f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5).
+fn bare_r_squared(expr: &Expr) -> bool {
+    let Expr::Call { name, args } = expr else { return false };
+    matches!(args.as_slice(), [Expr::List(_)])
+        && commands::find(commands::Owner::Regression, name)
+            .is_some_and(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))
+}
+
 fn run(
     mode: CasMode,
     expr: Expr,
@@ -1030,11 +1039,18 @@ fn run(
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
     }
+    if bare_r_squared(&expr) {
+        return Outcome::failed(msg!("fit.input"));
+    }
     let predicate = is_predicate(&expr);
     let measures = RefCell::default();
     let expr = measured_from(&expr, c, definitions, &measures);
     let measured_names = || measures.take();
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
+        let result = match result {
+            Ok(result) => result,
+            Err(message) => return Outcome::failed(message),
+        };
         // Fordelingene regnes mot objektene, ikke av motoren.
         let used = expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
         let shown_result = shown(&display(&result));
@@ -1482,6 +1498,9 @@ fn pass(
                     (Some(message), ..) => Outcome::failed(message.clone()),
                     // Ett navn har én definisjon (R-a): raden regnes ikke ut.
                     (_, Some(message), _, _) => Outcome::failed(message.clone()),
+                    (_, _, Some(full), None) if bare_r_squared(full) => {
+                        Outcome::failed(msg!("fit.input"))
+                    }
                     (_, _, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
                     (_, _, Some(full), None)
                         if figure_row(saved, full, c)
