@@ -199,13 +199,19 @@ pub struct Bin {
     pub density: f64,
 }
 
-/// Histogram med gitte klassegrenser (stigende, minst to). Tall utenfor grensene telles ikke.
-#[expect(clippy::float_cmp, reason = "siste klasse tar med det høyre endepunktet")]
+/// Histogram med gitte klassegrenser (stigende, minst to). Klassene er halvåpne, [a, b⟩, og den
+/// siste er lukket. En verdi innenfor flyttallsstøy av en grense regnes som på grensen
+/// (`0.1 + 0.2` er på 0.3). Tall utenfor grensene telles ikke.
 pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
     let v = sorted(data)?;
     if edges.len() < 2 || !valid(edges) || edges.windows(2).any(|w| w[0] >= w[1]) {
         return None;
     }
+    let tol = 1e-9 * (edges[edges.len() - 1] - edges[0]);
+    // Antall verdier under grensen; en verdi på grensen regnes ikke som under.
+    let below = |e: f64| v.partition_point(|&x| x < e - tol);
+    // Antall verdier høyst lik grensen; en verdi på grensen regnes med.
+    let upto = |e: f64| v.partition_point(|&x| x <= e + tol);
     let last = edges.len() - 2;
     Some(
         edges
@@ -213,13 +219,35 @@ pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
             .enumerate()
             .map(|(i, w)| {
                 let (start, end) = (w[0], w[1]);
-                let from = v.partition_point(|&x| x < start);
-                let to = v.partition_point(|&x| x < end || (i == last && x == end));
-                let count = to - from;
+                let to = if i == last { upto(end) } else { below(end) };
+                let count = to - below(start);
                 Bin { start, end, count, density: count as f64 / (end - start) }
             })
             .collect(),
     )
+}
+
+/// Søylehøyder for grupperte data: `edges` er klassegrensene (stigende) og `frequencies` har én
+/// frekvens per klasse. Er alle klassene like brede, er høyden frekvensen; ellers er den
+/// frekvenstettheten, frekvens delt på klassebredde, slik at arealet viser frekvensen.
+/// `None` ved feil antall, grenser som ikke stiger, eller en negativ eller udefinert frekvens.
+pub fn grouped_heights(edges: &[f64], frequencies: &[f64]) -> Option<Vec<f64>> {
+    if edges.len() != frequencies.len() + 1
+        || frequencies.is_empty()
+        || !valid(edges)
+        || edges.windows(2).any(|w| w[0] >= w[1])
+        || frequencies.iter().any(|f| !f.is_finite() || *f < 0.0)
+    {
+        return None;
+    }
+    let widths: Vec<f64> = edges.windows(2).map(|w| w[1] - w[0]).collect();
+    let first = widths[0];
+    // Hver bredde er en differanse av to grenser, så den kan ha en avrundingsfeil på flere
+    // enheter i siste siffer av den største grensen.
+    let biggest = edges.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
+    let slack = 1e-9 * first + 8.0 * f64::EPSILON * biggest;
+    let equal = widths.iter().all(|w| (w - first).abs() <= slack);
+    Some(frequencies.iter().zip(&widths).map(|(f, w)| if equal { *f } else { f / w }).collect())
 }
 
 /// Histogram med `bins` like brede klasser fra minste til største verdi (høyst 10 000 klasser).
@@ -230,7 +258,15 @@ pub fn histogram_equal_width(data: &[f64], bins: usize) -> Option<Vec<Bin>> {
         return None;
     }
     let (lo, hi) = if q.min == q.max { (q.min - 0.5, q.max + 0.5) } else { (q.min, q.max) };
-    histogram(data, &crate::linspace(lo, hi, bins + 1))
+    // Yttergrensene er nøyaktig minste og største verdi; de indre regnes fra dem.
+    let edges: Vec<f64> = (0..=bins)
+        .map(|i| match i {
+            0 => lo,
+            i if i == bins => hi,
+            i => lo + (hi - lo) * i as f64 / bins as f64,
+        })
+        .collect();
+    histogram(data, &edges)
 }
 
 #[cfg(test)]
@@ -280,5 +316,54 @@ mod tests {
         assert_eq!(h.iter().map(|b| b.count).sum::<usize>(), 8);
         assert_eq!(h[6].count, 1);
         assert_eq!(histogram_equal_width(&[2.0, 2.0], 1).unwrap()[0].count, 2);
+    }
+
+    fn counts(h: Option<Vec<Bin>>) -> Vec<usize> {
+        h.unwrap().iter().map(|b| b.count).collect()
+    }
+
+    /// L4-G-01: største observasjon ligger i siste klasse.
+    #[test]
+    fn histogram_keeps_the_maximum() {
+        assert_eq!(counts(histogram_equal_width(&[0.2, 0.9], 2)), vec![1, 1]);
+    }
+
+    /// L4-G-03: en verdi på en indre grense hører til klassen som starter der.
+    #[test]
+    fn histogram_inner_edge_goes_right() {
+        assert_eq!(counts(histogram_equal_width(&[0.1, 0.2, 0.3, 0.4], 3)), vec![1, 1, 2]);
+        assert_eq!(counts(histogram_equal_width(&[0.0, 0.1, 0.2, 0.3, 0.4], 4)), vec![1, 1, 1, 2]);
+        // Verdier tydelig på hver side av en grense.
+        assert_eq!(counts(histogram(&[0.99, 1.0, 1.01, 2.0], &[0.0, 1.0, 2.0])), vec![1, 3]);
+    }
+
+    /// L4-C-3: ulik klassebredde gir frekvenstetthet; lik bredde gir frekvensen selv.
+    #[test]
+    fn grouped_heights_use_density_for_unequal_widths() {
+        assert_eq!(
+            grouped_heights(&[0.0, 10.0, 20.0, 50.0], &[5.0, 8.0, 3.0]),
+            Some(vec![0.5, 0.8, 0.1])
+        );
+        assert_eq!(grouped_heights(&[0.0, 5.0, 10.0], &[4.0, 6.0]), Some(vec![4.0, 6.0]));
+        // Grenser som er like brede i teorien, men ikke i flyttall.
+        assert_eq!(
+            grouped_heights(&[100_000_000.0, 100_000_000.1, 100_000_000.2], &[5.0, 8.0]),
+            Some(vec![5.0, 8.0])
+        );
+        assert_eq!(grouped_heights(&[0.0, 10.0, 20.0], &[5.0]), None);
+        assert_eq!(grouped_heights(&[0.0, 10.0, 10.0], &[5.0, 1.0]), None);
+        assert_eq!(grouped_heights(&[0.0, 1.0, 2.0], &[5.0, -1.0]), None);
+    }
+
+    /// Summen av frekvensene er alltid n, for mange n og klasseantall.
+    #[test]
+    fn histogram_counts_sum_to_n() {
+        for n in 2..40usize {
+            let data: Vec<f64> = (0..n).map(|i| i as f64 * 0.1 + 0.05).collect();
+            for bins in 1..15 {
+                let total: usize = counts(histogram_equal_width(&data, bins)).iter().sum();
+                assert_eq!(total, n, "n={n} bins={bins}");
+            }
+        }
     }
 }

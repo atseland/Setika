@@ -367,7 +367,7 @@
   "probability.test": "Test",
   "probability.test.zMean": "z-test for forventingsverdi",
   "probability.test.tMean": "t-test for forventingsverdi",
-  "probability.test.proportion": "z-test for ein andel",
+  "probability.test.proportion": "z-test for ein andel (normaltilnærming)",
   "probability.test.welch": "t-test for to utval (Welch)",
   "probability.test.chiFit": "Kjikvadrattest: tilpassing",
   "probability.test.chiIndependence": "Kjikvadrattest: uavhengnad",

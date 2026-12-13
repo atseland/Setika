@@ -137,9 +137,10 @@ fn counting_against_undefined_and_infinite_thresholds() {
         ("=AntallHvis(A1:A100; x < 1/0)", 100.0),
         ("=AntallHvis(A1:A100; x > 1/0)", 0.0),
         ("=AntallHvis(A1:A100; sqrt(-1))", 0.0),
-        // Likhet med slingringsmonn mot uendelig slår til for alt.
-        ("=AntallHvis(A1:A100; x = 1/0)", 100.0),
-        ("=AntallHvis(A1:A100; 1/0)", 100.0),
+        // Uendelig er bare lik seg selv (L4-G-02: én likhetsregel for alle sammenlikninger).
+        ("=AntallHvis(A1:A100; x = 1/0)", 0.0),
+        ("=AntallHvis(A1:A100; 1/0)", 0.0),
+        ("=AntallHvis(A1:A100; x <> 1/0)", 100.0),
     ];
     for (row, (formula, _)) in formulas.iter().enumerate() {
         // To like, så den andre bruker det den første leste.

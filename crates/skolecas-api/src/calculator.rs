@@ -200,7 +200,8 @@ impl Session {
         // Fordelinger kjenner den symbolske motoren ikke.
         let mut used = Vec::new();
         let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
-            Some(value) => value,
+            Some(Ok(value)) => value,
+            Some(Err(message)) => return failure(refusal(message), text),
             None => {
                 let (answer, names) = cas.evaluate_tracked(CasMode::Exact, &asked, &definitions);
                 used = names;

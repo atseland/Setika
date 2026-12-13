@@ -367,7 +367,7 @@
   "probability.test": "Test",
   "probability.test.zMean": "z-test for a mean",
   "probability.test.tMean": "t-test for a mean",
-  "probability.test.proportion": "z-test for a proportion",
+  "probability.test.proportion": "z-test for a proportion (normal approximation)",
   "probability.test.welch": "Two-sample t-test (Welch)",
   "probability.test.chiFit": "Chi-squared goodness of fit",
   "probability.test.chiIndependence": "Chi-squared test of independence",

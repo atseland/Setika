@@ -53,6 +53,23 @@ fn one_variable_statistics() {
     assert!(s.stats_one("C1:C3").is_err());
 }
 
+/// L4-G-01 og L4-G-03 i statistikkdialogen: største verdi telles, og en verdi på en indre
+/// klassegrense havner i klassen som starter der. 0, 0.1, … 0.4 gir tre klasser: Sturges.
+#[test]
+fn dialog_histogram_counts_every_value_once() {
+    let mut s = Session::new();
+    s.sheet_paste("A1", "0.2\n0.9").unwrap();
+    let counts = |s: &Session, range| -> Vec<usize> {
+        s.stats_one(range).unwrap().bins.iter().map(|b| b.count).collect()
+    };
+    assert_eq!(counts(&s, "A1:A2"), vec![1, 1]);
+    s.sheet_paste("B1", "0\n0.1\n0.2\n0.3\n0.4").unwrap();
+    let bins = counts(&s, "B1:B5");
+    assert_eq!(bins.iter().sum::<usize>(), 5, "{bins:?}");
+    // Sturges gir 4 klasser, og 0.3 hører til [0.3, 0.4].
+    assert_eq!(bins, vec![1, 1, 1, 2]);
+}
+
 #[test]
 fn table_of_values_and_manual_points() {
     let mut s = Session::new();

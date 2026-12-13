@@ -69,6 +69,11 @@ pub(crate) fn is_value_command(name: &str) -> bool {
     commands::find(Owner::Path, name).is_some_and(|row| row.op == Command::Path(PathOp::ValueAt))
 }
 
+/// Er det andre argumentet til `Histogram` en liste (frekvenser), ikke et antall klasser?
+fn grouped_second(state: &State, arg: &Expr) -> bool {
+    lists::is_list(arg, &StateLookup(state))
+}
+
 fn invalid(message: Message) -> GeoError {
     GeoError::InvalidExpression(message)
 }
@@ -78,6 +83,16 @@ impl Source<'_> {
         match self {
             Source::Plot(_, args) => {
                 lists::check_list(state, &args[0], parents)?;
+                // `Histogram(grenser, frekvenser)`: klassegrenser og én frekvens per klasse.
+                if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
+                    lists::check_list(state, freq, parents)?;
+                    if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)
+                        && e.len() != f.len() + 1
+                    {
+                        return Err(invalid(msg!("histogram.forms")));
+                    }
+                    return Ok(());
+                }
                 if let Some(n) = args.get(1) {
                     expression::walk(state, n, &[], parents)?;
                 }
@@ -117,6 +132,18 @@ impl Source<'_> {
                         vec![p(q.q3, 1.), p(q.max, 1.)],
                         vec![p(q.q1, 0.5), p(q.q3, 0.5), p(q.q3, 1.5), p(q.q1, 1.5), p(q.q1, 0.5)],
                     ]);
+                }
+                if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
+                    let frequencies = lists::numbers(&src, &lists::items(&src, freq).ok()?).ok()?;
+                    let heights = skolecas_num::grouped_heights(&data, &frequencies)?;
+                    return Some(
+                        data.windows(2)
+                            .zip(heights)
+                            .map(|(w, h)| {
+                                vec![p(w[0], 0.), p(w[0], h), p(w[1], h), p(w[1], 0.), p(w[0], 0.)]
+                            })
+                            .collect(),
+                    );
                 }
                 let n = match args.get(1) {
                     Some(e) => eval_f64(e, &GeoEnv::new(state)).ok()?,

@@ -915,7 +915,20 @@ pub(super) static ENTRIES: &[Entry] = &[
         ],
         &[ex(A | C, "Del({4, 5, 6, 7}, 2)"), ex(A | C, "Del({4, 5, 6, 7}, 2, 3)")],
     ),
-    command(Category::Lists,&["Histogram"],&[f(A | C,&["Liste"]),f(A | C,&["Liste","Antall"])],["Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser.","Teiknar frekvensar i like breie klassar. Vel eventuelt talet på klassar.","Plots frequencies in equal-width bins with an optional bin count."],&[ex(A | C,"Histogram({1, 2, 3, 4}, 2)")]),
+    command(
+        Category::Lists,
+        &["Histogram"],
+        &[f(A | C, &["Liste"]), f(A | C, &["Liste", "Antall"]), f(A | C, &["Grenser", "Frekvenser"])],
+        [
+            "Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser. Med klassegrenser og en frekvens per klasse tegnes grupperte data: høyden er frekvensen, eller frekvens delt på bredde (frekvenstetthet) når klassene er ulikt brede.",
+            "Teiknar frekvensar i like breie klassar. Vel eventuelt talet på klassar. Med klassegrenser og ein frekvens per klasse blir grupperte data teikna: høgda er frekvensen, eller frekvens delt på breidd (frekvenstettleik) når klassane er ulikt breie.",
+            "Plots frequencies in equal-width bins with an optional bin count. With class limits and one frequency per class it plots grouped data: the height is the frequency, or frequency divided by width (frequency density) when the classes differ in width.",
+        ],
+        &[
+            ex(A | C, "Histogram({1, 2, 3, 4}, 2)"),
+            ex(A | C, "Histogram({0, 10, 20, 50}, {5, 8, 3})"),
+        ],
+    ),
     command(Category::Lists,&["Boksplott","BoxPlot"],&[f(A | C,&["Liste"])],["Tegner et boksplott med minimum, kvartiler, median og maksimum.","Teiknar eit boksplott med minimum, kvartilar, median og maksimum.","Draws a box plot with minimum, quartiles, median and maximum."],&[ex(A | C,"Boksplott({1, 2, 3, 4})")]),
     command(Category::Lists,&["Zip"],&[f(A | C,&["Uttrykk","Variabel","Liste","Variabel","Liste"])],["Setter inn ett ledd fra hver liste om gangen. Stopper ved den korteste listen.","Set inn eitt ledd frå kvar liste om gongen. Stoppar ved den kortaste lista.","Evaluates the expression in parallel over the lists, stopping at the shortest."],&[ex(A | C,"Zip(u + v; u, {1, 2}, v, {3, 4})")]),
     command(
