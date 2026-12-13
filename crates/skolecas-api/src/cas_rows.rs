@@ -611,9 +611,8 @@ pub(crate) fn parse_row(
 
 /// Plassholderne for `$n` i en melding skrevet tilbake som `$n`, så eksempelet i
 /// `Bytt(Zref_1, a = 4)` blir `Bytt($1; a = 4)` (runde 2: L2-C-8).
-fn refs_written_back(message: &mut skolecas_expr::Message, refs: &[usize]) {
-    fn param(p: &mut skolecas_expr::Param, refs: &[usize]) {
-        use skolecas_expr::Param;
+fn refs_written_back(message: &mut Message, refs: &[usize]) {
+    fn param(p: &mut Param, refs: &[usize]) {
         match p {
             Param::Text(text) => {
                 let mut sorted = refs.to_vec();
