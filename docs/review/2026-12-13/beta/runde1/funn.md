@@ -4,7 +4,7 @@ Grunnlaget er rapportene `L*-gpt.md` og `L*-claude.md`, krysskontrollene `kryss-
 
 Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, deretter de viktige funnene. De mindre funnene tas med når de ligger i de samme filene.
 
-## R-AVR: Avrunding (i gang)
+## R-AVR: Avrunding (flettet 2026-12-13, Codex-review ren, NaN-funnet rettet)
 | ID | Alvor | Funn |
 |---|---|---|
 | L4-C-1 = L4-G-04 | blokker | Halvveisverdier rundes ned ved valgt antall desimaler eller gjeldende siffer (`skolecas-expr/src/format.rs`) |
