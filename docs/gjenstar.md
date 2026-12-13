@@ -36,7 +36,6 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E10 | Store dokumenter. | [Ytelse](ytelse.md) | Ny CAS-rad i stor fil tok sist 270 ms i median. Grafikksvar kontrolleres bare for etterspurte rader. Gjenstår å redusere gjennomganger i `sync_where` ved endringer over mange viste rader og arbeidet med øyeblikksbilder under drag. K3 (egen stiltabell) er et forslag som endrer kontrakten. |
 | E20a | Smale topper, øvrige irrasjonale grenser og røtter uten fortegnsskifte i generelle uttrykk. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Tester dekker tredjegradsgrense, skalert dobbeltrot og smal topp ved begge endepunkter. Ukjente topper og røtter mellom prøvepunkter kan fortsatt overses. |
 | E20b | Faktorer med mange kandidater og høy grad. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Eksakt differanse av kvadrater dekker flere tilfeller. Variabelskifte gir også faktorer av grad 9 i et polynom av grad 18. Generelt søk er fortsatt begrenset. |
-| E23 | Verifiser forhåndskompilering i neste Windows-bygg. | [Python](python-kjoring.md) | `precompile.py` skriver til en annen mappe enn den som leses. På Mac stemmer alle 14 sjekksummene, og pakkene kan importeres. |
 
 
 ## Senere (S)
@@ -70,6 +69,7 @@ Bygget og sjekket. Fjernes neste gang lista ryddes. (Punktene fra ryddingen 2026
 | B9 | Første PDF-utskrift kontrollert i to nye Mac-økter med og uten forhåndsvisning. Begge brukte ett utskriftsforsøk. Automatisk nytt forsøk er beholdt. Se [besvarelse](besvarelse.md). |
 | E19 | Brukeren bekreftet at det ikke finnes eldre dokumenter. Ingen omnummerering av rader ved åpning. |
 | S15 | Vurdert. Beholder ES2022 og eksisterende mengdeoperasjoner. Se [F5](review/2026-12-11/lint-kartlegging.md). |
+| E23 | Forhåndskompilering bekreftet på Windows i [2ef62f35](windows-test.md). Alle 25 Python-sjekker og 37 app-tester besto. |
 | E13 | Import beholder objektene og fyller bare ledige rader. `legacy_objects_do_not_overflow_the_saved_row_limit` tester ny lagring og gjenåpning. |
 | S8 | Avtalt testregime finnes i [TESTING.md](TESTING.md), med Vitest, fasit og flyttede tester. 18 enhetstester besto. |
 | S9 | Brukeren forkastet egen konvertering til matematikkpunktskrift. |

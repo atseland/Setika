@@ -4,6 +4,15 @@ En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windo
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Kontroll 2026-12-13
+
+[2ef62f35](https://github.com/atseland/SkoleCAS/actions/runs/49044873111) besto alle 25
+Python-sjekker i GitHub Actions. Byggeloggen viser 14 pakker og ingen advarsel om
+ukompilerte pakker. Windows-programmet inneholder alle 14 forventede hjulnavn,
+blant dem `cycler-0.12.1-cp314-none-any.whl` der forrige bygg hadde `py3-none-any`.
+Alle 37 app-tester i WebView2 på Windows 11-VM-en besto på 104 sekunder med samme
+commit for appen og testene. Fysisk skjermskalering gjenstår under B5.
+
 ## Kontroll 2026-12-12
 
 - [4b2bc296](https://github.com/atseland/SkoleCAS/actions/runs/49014497891) besto alle 35 app-testene
