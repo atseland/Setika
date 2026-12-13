@@ -117,7 +117,8 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
             Expr::binary(*op, go(lhs)?, go(rhs)?)
         }
-        Expr::List(v) => Expr::List(all(v)?),
+        // En gren med en betingelse som er blitt et usant tallutsagn (etter `Bytt`), faller bort.
+        Expr::List(v) => Expr::List(all(v)?.into_iter().filter(|e| !never(e)).collect()),
         Expr::Tuple(v) => Expr::Tuple(all(v)?),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
             start: Box::new(go(start)?),
@@ -170,6 +171,18 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         other if matrix::involves(other) => matrix::apply(other, f)?,
         other => f(convert::from_expr(other)?)?,
     })
+}
+
+/// `Når(verdi, betingelser)` der en betingelse er et tallutsagn som ikke stemmer, som
+/// `x = 2i når −16 ≥ 0` etter `Bytt(…; k = 0)` (L2-C-6).
+fn never(e: &Expr) -> bool {
+    let Expr::Call { name, args } = e else { return false };
+    name == condition::WHEN
+        && args.iter().skip(1).any(|c| {
+            matches!(c, Expr::Relation { .. } | Expr::Equation { .. } | Expr::Binary { .. })
+                && c.free_symbols().is_empty()
+                && eval_f64(c, &EmptyEnv) == Ok(0.0)
+        })
 }
 
 /// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.

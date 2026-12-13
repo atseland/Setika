@@ -111,6 +111,30 @@ fn sum_equations_give_whole_counts() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-6: en gren der betingelsen blir et usant tallutsagn etter `Bytt`, faller bort.
+#[test]
+fn substituted_false_conditions_drop_the_branch() {
+    let cases = [
+        ("{Når(x = -sqrt(a), a >= 0), Når(x = sqrt(a), a >= 0)}", "a", "-4", "{}"),
+        ("{Når(x = a^2, a >= 0)}", "a", "-2", "{}"),
+        ("{Når(x = ln(k), k > 0)}", "k", "-1", "{}"),
+        ("{Når(x = -sqrt(a), a >= 0), Når(x = sqrt(a), a >= 0)}", "a", "4", "{x = -2, x = 2}"),
+        ("{Når(x = 1, a > 0), Når(x = 2, a < 0)}", "a", "3", "{x = 1}"),
+    ];
+    let failures: Vec<String> = cases
+        .iter()
+        .filter_map(|(expr, var, value, expected)| {
+            let got = skolecas_cas::substitute(&parse(expr).unwrap(), var, &parse(value).unwrap())
+                .map(|e| to_text(&e))
+                .unwrap_or_else(|e| format!("FEIL: {e}"));
+            (got != *expected).then(|| {
+                format!("{expr}, {var} = {value}\n    ventet: {expected}\n    fikk:   {got}")
+            })
+        })
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-C-12: en logaritme med grunntall som ikke er positivt, eller er 1, finnes ikke.
 #[test]
 fn logarithm_needs_a_proper_base() {
