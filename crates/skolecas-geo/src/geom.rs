@@ -111,12 +111,16 @@ pub fn normalize_angle(a: f64) -> f64 {
 
 /// `(sin, cos)`, eksakt for hele kvarte omdreininger (L3-C-1): `cos(π)` er `-1`, men `sin(π)` i
 /// flyttall er `1.2e-16`, og da får et punkt dreid 180° om origo en støy-koordinat i stedet for 0.
-/// Vinkelen regnes som en kvart omdreining når den ligger innenfor avrundingen fra en
-/// gradomregning; alle andre vinkler gir `f64::sin_cos`.
+/// Vinkelen regnes som en kvart omdreining bare når den ligger innenfor avrundingen fra en
+/// gradomregning (noen få ulp) og er så liten at den avrundingen er mye mindre enn en kvart
+/// omdreining; alle andre vinkler gir `f64::sin_cos`.
 pub fn sin_cos(angle: f64) -> (f64, f64) {
     let quarters = angle / std::f64::consts::FRAC_PI_2;
     let n = quarters.round();
-    if !quarters.is_finite() || (quarters - n).abs() > 1e-12 * n.abs().max(1.0) {
+    // Gradomregningen og delingen gir hver høyst ett par ulp. Over 2^20 kvarte omdreininger
+    // (262 144 hele) snappes ingenting.
+    let rounding = 8.0 * f64::EPSILON * n.abs().max(1.0);
+    if !quarters.is_finite() || n.abs() > 1_048_576.0 || (quarters - n).abs() > rounding {
         return angle.sin_cos();
     }
     match n.rem_euclid(4.0) as u8 {
@@ -555,6 +559,12 @@ mod tests {
         assert_eq!(Point2::polar(0.5), p(c, s));
         assert_eq!(Point2::polar(FRAC_PI_2 + 1e-9).x, (FRAC_PI_2 + 1e-9).cos());
         assert!(Point2::polar(f64::NAN).x.is_nan());
+        // Runde 1, F3: mange omdreininger pluss 45° er ikke en kvart omdreining.
+        for turns in [1e6, 1e12, 1e15] {
+            let angle = turns * FRAC_PI_2 + PI / 4.0;
+            assert_eq!(sin_cos(angle), angle.sin_cos(), "{turns}");
+        }
+        assert_eq!(Affine::rotation(p(0.0, 0.0), 36000f64.to_radians()).point(a), a);
     }
 
     #[test]

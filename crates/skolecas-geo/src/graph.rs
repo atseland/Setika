@@ -862,7 +862,7 @@ fn square(e: Expr) -> Expr {
 
 /// `r²` for sirkelen, kvadrert symbolsk (L3-G-1): `0.7·0.7` i flyttall er `0.48999…`, og da blir
 /// en dobbeltrot to komplekse røtter, så berøringspunktet forsvinner. Radien skrevet som
-/// uttrykk uten navn (`sqrt(1.05)`) kvadreres som uttrykk, og sirkelen gjennom et punkt får
+/// uttrykk (`sqrt(1.05)`, også med navn satt inn) kvadreres som uttrykk, og sirkelen gjennom et punkt får
 /// `dx² + dy²` av koordinatene; ellers kvadreres tallet radien har.
 fn radius_squared(state: &State, circle: &GeoObject, radius: f64) -> Option<Expr> {
     let num = |n| crate::construction::literal(n).ok();
@@ -871,8 +871,11 @@ fn radius_squared(state: &State, circle: &GeoObject, radius: f64) -> Option<Expr
             && eval_f64(e, &skolecas_expr::EmptyEnv)
                 .is_ok_and(|v| (v - radius).abs() <= 1e-12 * radius.max(1.0))
     };
-    if let Some(written) = written_radius(circle).filter(|e| closed(e)) {
-        return Some(square(written.clone()));
+    // Navn (`r = sqrt(1.05)`, `Avstand(A, B)`) settes inn før kvadreringen (runde 1, F2).
+    let lookup = crate::symbolic::StateLookup(state);
+    let expanded = written_radius(circle).and_then(|e| crate::symbolic::expand(e, &lookup).ok());
+    if let Some(written) = expanded.filter(|e| closed(e)) {
+        return Some(square(written));
     }
     if let Some((c, p)) = center_and_through(state, circle) {
         let dx = Expr::binary(BinaryOp::Sub, num(p.x)?, num(c.x)?);

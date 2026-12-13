@@ -362,6 +362,44 @@ fn equal_exponentials_give_no_points_in_the_noise() {
     assert_eq!(defined.count(), 0);
 }
 
+/// R2-GEO runde 1, F1: grafer som er nesten like i alle prøvepunktene, men ikke like, møtes der
+/// motoren sier; de avvises ikke som like før søket.
+#[test]
+fn nearly_equal_graphs_still_meet_where_they_meet() {
+    for text in ["Skjæring(f, g)", "S = Skjæring(f, g)"] {
+        let mut c = Construction::new();
+        add(&mut c, "f(x) = x");
+        add(&mut c, "g(x) = x + 10^(-15)*x");
+        let made = c.parse(text).map(|e| c.input(e));
+        let Ok(Ok(made)) = made else { panic!("{text} ga {made:?}") };
+        let points: Vec<_> = made.iter().map(|id| common::point(&c, *id)).collect();
+        assert_eq!(points.len(), 1, "{text}: {points:?}");
+        assert!(points[0].x.abs() < 1e-12 && points[0].y.abs() < 1e-12, "{text}: {points:?}");
+    }
+}
+
+/// R2-GEO runde 1, F2: en radius med navn (et tall eller en avstand) kvadreres like eksakt som
+/// radiusen skrevet rett inn, så berøringspunktene ikke forskyves.
+#[test]
+fn a_named_radius_keeps_the_touch_points() {
+    let x = 2.0 / 5f64.sqrt();
+    for setup in [
+        &["r = sqrt(1.05)", "k = Sirkel((0, 1.3), r)"][..],
+        &["A = (0, 0)", "B = (1, 0)", "d = Avstand(A, B) * sqrt(1.05)", "k = Sirkel((0, 1.3), d)"],
+        &["A = (0, 0)", "B = (1, 0)", "k = Sirkel((0, 1.3), Avstand(A, B) * sqrt(1.05))"],
+    ] {
+        let mut all = setup.to_vec();
+        all.push("f(x) = x^2");
+        let found = crossing_points(&all);
+        // Uten eksakt r² ligger punktene 2·10^-8 unna, i par.
+        assert_eq!(found.len(), 2, "{setup:?}: {found:?}");
+        for (f, e) in found.iter().zip([(-x, 0.8), (x, 0.8)]) {
+            let near = (f.0 - e.0).abs() < 1e-9 && (f.1 - e.1).abs() < 1e-9;
+            assert!(near, "{setup:?}: {found:?}");
+        }
+    }
+}
+
 #[test]
 fn a_saved_interval_opens_and_has_no_value() {
     // Filer fra før lagrer intervallet. De åpnes, men objektet har ingen verdi før brukeren

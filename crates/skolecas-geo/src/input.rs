@@ -579,10 +579,12 @@ impl Construction {
         };
         let intent = self.classify(expr)?;
         // Like grafer sies fra om før det søkes: et numerisk søk kan finne «skjæringer» i
-        // avrundingsstøyen (L3-C-3).
+        // avrundingsstøyen (L3-C-3). Prøvepunktene alene avgjør ikke (`x` og `x + 10^-15·x` er
+        // like i alle), så motoren må ha vist at differansen er null overalt (runde 1, F1).
         if let Intent::Graph(GraphKind::Intersections, ids) = &intent
             && let [a, b] = ids.as_slice()
             && self.same_graph(*a, *b)
+            && graph::coincide(&self.state, *a, *b)
         {
             return Err(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
         }

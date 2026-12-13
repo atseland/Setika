@@ -24,7 +24,7 @@ Kilder: `L1–L5-gpt.md`, `L1–L5-claude.md`, `kryss-gpt-om-claude.md` og `krys
 
 ## R2-GEO: Geometri og grafikk (skolecas-geo)
 
-Status 2026-12-14: rettet på grenen `t3/fix-r2-geo-findings` unntatt det som står i `docs/gjenstar.md` (L3-C-6, vinkelverktøyet for linjer, flyttallsradius i kjeglesnitt fra verktøy og sirkel gjennom tre punkter).
+Status 2026-12-14: rettet på grenen `t3/fix-r2-geo-findings` unntatt det som står i `docs/gjenstar.md` (L3-C-6, vinkelverktøyet for linjer, flyttallsradius i kjeglesnitt fra verktøy og sirkel gjennom tre punkter). Rettingsrunde 1 etter GPT-review: like grafer avvises før søket bare når motoren har vist at differansen er null overalt (`x` mot `x + 10^-15·x` gir origo), radius med navn kvadreres eksakt, og snappingen av kvarte omdreininger gjelder bare avrunding fra gradomregning.
 
 | ID | Alvor | Funn | Merknad |
 |---|---|---|---|
