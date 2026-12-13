@@ -178,8 +178,8 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Kjerneregelen gir `0/0` der en radikand er null på et helt stykke: den deriverte av
   `root(abs(x) - x, 3)` er `0` for `x > 0`, men formelen som vises, har ingen verdi der.
 * Heltallsparameteren i periodiske løsninger får et navn som ikke står i likningen.
-* `Løs` kan svare «alle reelle tall» for identiteter; det betyr alle tall der uttrykket er
-  definert.
+* For identiteter svarer `Løs` med alle tall der uttrykket er definert (`Løs(x/x = 1)` gir
+  `x < 0, x > 0`), også med grenser på den ukjente.
 * `Løs` av én likning med parametre gir betingede svar: `Løs(sqrt(x) = a, x)` gir
   `x = a^2 når a ≥ 0`. Betingelsene utledes av omformingene og definisjonsmengdene og
   kontrolleres med stikkprøver av begge fortegn. En betingelse fjernes bare når den er bevist ut
@@ -222,8 +222,12 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
   `A*(1,2)` gir punktet `(5,11)`. `Element(A; 1,2)` gir 2. Rad og kolonne telles fra 1.
   Hele figurer transformeres ikke.
-* Likningssystemer kontrollerer ikke at et antall ledd i en sum er et helt tall. `Løs` og
-  `NLøs` av én likning gjør det.
+* Antall ledd i en sum kontrolleres bare når `Sum(…)` eller en av skolehjelperne står skrevet i
+  `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
+  `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
+  roten `n = -11`.
+* `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk
+  (`abs(e^i)`, `abs(sqrt(i))`) står uregnet.
 * I gradmodus står `Løs(sin(x) = sin(40))` som `asin(sin(40))` uten gradtegn.
   Løsninger med `asin`, `acos` eller `atan` av andre tall får en ≈-linje i grader.
 * I gradmodus får løsninger gradtegn bare når spørsmålet er en `Løs`- eller `NLøs`-kommando og

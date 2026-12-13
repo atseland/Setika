@@ -273,7 +273,8 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                 }
             }
             "abs" => {
-                if is_nonneg(a) {
+                // `sqrt(i)` er ikke et ikke-negativt tall, selv om roten ellers er det.
+                if is_nonneg(a) && !a.any(&|x| matches!(x, Node::Const(Cn::I))) {
                     return a.clone();
                 }
                 if let Node::Num(r) = a {

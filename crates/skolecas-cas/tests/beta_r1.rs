@@ -245,6 +245,8 @@ fn abs_of_complex_numbers() {
         ("Forenkle(abs(1/(1 + i)))", "sqrt(2)/2"),
         // Uendret: med bokstaver vet vi ikke om delene er reelle.
         ("Forenkle(abs(x + i))", "abs(x + i)"),
+        // Fantes på main: `sqrt(i)` ble regnet som et ikke-negativt tall.
+        ("Forenkle(abs(sqrt(i)))", "abs(sqrt(i))"),
     ]);
 }
 
