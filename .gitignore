@@ -15,3 +15,6 @@ ui/e2e/.skjermbilder/
 ui/e2e-app/skjermbilder/
 # Trace fra e2e-tester som feilet (ui/e2e/harness.mjs)
 ui/e2e-traces/
+
+# Navnearbeid før public beta (lokalt, ikke i repoet)
+branding/
