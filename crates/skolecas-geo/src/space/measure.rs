@@ -5,8 +5,7 @@ use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op};
 use skolecas_space::{
     Plane, Point3, Vec3, angle_between, angle_line_line, angle_line_plane, angle_plane_plane,
-    distance_line_line, distance_line_plane, distance_plane_plane, distance_point_line,
-    distance_point_plane, distance_point_segment,
+    distance_line_line, distance_plane_plane, distance_point_plane,
 };
 
 use super::command::is_space_argument;
@@ -72,32 +71,63 @@ fn thing(v: &GeoValue) -> Option<Thing> {
         .or_else(|| value::plane(v).map(Thing::Plane))
 }
 
-#[expect(clippy::float_cmp, reason = "et segment har parameteren nøyaktig fra 0 til 1")]
+/// Avstanden fra punktet til den delen av linjen `s` dekker (linje, stråle eller linjestykke).
 fn point_straight(p: Point3, s: &Straight) -> f64 {
-    let t = s.line.parameter_of(p);
-    if s.min == 0.0 && s.max == 1.0 {
-        distance_point_segment(
-            p,
-            &skolecas_space::Segment3 { a: s.line.at(0.0), b: s.line.at(1.0) },
-        )
-    } else if t < s.min {
-        p.distance(s.line.at(s.min))
-    } else {
-        distance_point_line(p, &s.line)
-    }
+    let t = s.line.parameter_of(p).clamp(s.min, s.max);
+    p.distance(s.line.at(t))
 }
 
-/// Linjer og linjestykker måles som hele linjer mot hverandre og mot plan.
+/// Minste avstand fra den delen av linjen `s` dekker til planet. Er stykket på begge sider av
+/// planet eller berører det, er avstanden 0.
+fn straight_plane(s: &Straight, plane: &Plane) -> f64 {
+    // Den signerte avstanden er lineær i parameteren: f(t) = f0 + k·t.
+    let f0 = plane.signed_distance(s.line.point);
+    let k = plane.normal.dot(s.line.dir) / plane.normal.length();
+    if k.abs() <= 1e-12 * s.line.dir.length() {
+        return f0.abs();
+    }
+    // Nullpunktet t0 ligger i intervallet: stykket treffer planet. Ellers er nærmeste punkt
+    // endepunktet nærmest t0 (alltid endelig, siden t0 er det).
+    let t0 = -f0 / k;
+    let t = t0.clamp(s.min, s.max);
+    (f0 + k * t).abs()
+}
+
+/// Minste avstand mellom de delene av to linjer `s` og `r` dekker.
+///
+/// Avstanden som funksjon av de to parameterne er konveks, så minimum ligger enten der de to
+/// linjenes nærmeste punkter ligger innenfor begge intervallene, eller på kanten: da er ett av
+/// endepunktene det ene punktet.
+fn straight_straight(s: &Straight, r: &Straight) -> f64 {
+    let mut best = f64::INFINITY;
+    if !skolecas_space::parallel(s.line.dir, r.line.dir) {
+        let n = s.line.dir.cross(r.line.dir);
+        let w = r.line.point - s.line.point;
+        let a = w.cross(r.line.dir).dot(n) / n.length_squared();
+        let b = w.cross(s.line.dir).dot(n) / n.length_squared();
+        if (s.min..=s.max).contains(&a) && (r.min..=r.max).contains(&b) {
+            best = s.line.at(a).distance(r.line.at(b));
+        }
+    }
+    for (from, to) in [(s, r), (r, s)] {
+        for t in [from.min, from.max] {
+            if t.is_finite() {
+                best = best.min(point_straight(from.line.at(t), to));
+            }
+        }
+    }
+    if best.is_finite() { best } else { distance_line_line(&s.line, &r.line) }
+}
+
+/// Linjer, stråler og linjestykker måles med den delen de faktisk dekker (L3-G-1).
 fn distance(a: &GeoValue, b: &GeoValue) -> Option<f64> {
     use Thing as T;
     Some(match (thing(a)?, thing(b)?) {
         (T::Point(p), T::Point(q)) => p.distance(q),
         (T::Point(p), T::Straight(s)) | (T::Straight(s), T::Point(p)) => point_straight(p, &s),
         (T::Point(p), T::Plane(e)) | (T::Plane(e), T::Point(p)) => distance_point_plane(p, &e),
-        (T::Straight(s), T::Straight(r)) => distance_line_line(&s.line, &r.line),
-        (T::Straight(s), T::Plane(e)) | (T::Plane(e), T::Straight(s)) => {
-            distance_line_plane(&s.line, &e)
-        }
+        (T::Straight(s), T::Straight(r)) => straight_straight(&s, &r),
+        (T::Straight(s), T::Plane(e)) | (T::Plane(e), T::Straight(s)) => straight_plane(&s, &e),
         (T::Plane(e), T::Plane(f)) => distance_plane_plane(&e, &f),
         _ => return None,
     })

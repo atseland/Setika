@@ -493,3 +493,37 @@ fn curve_plane_adds_new_hits_and_reuses_their_ids() {
     assert_eq!(c.len(), n + 1);
     assert!(near(point(&c, &c.get(second).unwrap().name).x, 1.));
 }
+
+/// L3-G-1: avstand fra linjestykke eller stråle bruker selve stykket, ikke hele linjen.
+#[test]
+fn distance_uses_segment_extent() {
+    let mut c = Construction::new_space();
+    for text in [
+        "p = Plan((0,0,0),(1,0,0),(0,1,0))",
+        "s = Linjestykke((0,0,1),(0,0,2))",
+        "t = Linjestykke((0,0,4),(0,0,5))",
+        "u = Linjestykke((0,0,1),(1,0,2))",
+        "v = Linjestykke((0,0,-1),(0,0,2))",
+        "w = Linjestykke((0,0,0),(1,0,0))",
+        "m = Linjestykke((3,1,0),(3,2,0))",
+        "g = Linje((0,0,4),(0,0,5))",
+        "d1 = Avstand(s, p)",
+        "d2 = Avstand(s, t)",
+        "d3 = Avstand(u, p)",
+        "d4 = Avstand(v, p)",
+        "d5 = Avstand(w, m)",
+        "d6 = Avstand(s, g)",
+        "d7 = Avstand(p, u)",
+    ] {
+        input(&mut c, text);
+    }
+    assert!(near(number(&c, "d1"), 1.0), "{}", number(&c, "d1"));
+    assert!(near(number(&c, "d2"), 2.0), "{}", number(&c, "d2"));
+    assert!(near(number(&c, "d3"), 1.0), "{}", number(&c, "d3"));
+    // Stykket krysser planet: avstand 0.
+    assert!(near(number(&c, "d4"), 0.0));
+    assert!(near(number(&c, "d5"), 5f64.sqrt()), "{}", number(&c, "d5"));
+    // En hel linje på samme akse har avstand 0 til stykket, og symmetrisk i argumentene.
+    assert!(near(number(&c, "d6"), 0.0));
+    assert!(near(number(&c, "d7"), 1.0));
+}
