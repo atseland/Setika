@@ -299,15 +299,18 @@ fn describe_value(
             if points.len() > LISTED {
                 corners.push("…".to_owned());
             }
-            format!(
-                "{head} {} {} {}: {}; {} {}",
+            let mut said = format!(
+                "{head} {} {} {}: {}",
                 t("med", "med", "with"),
                 points.len(),
                 t("hjørner", "hjørne", "corners"),
                 corners.join(", "),
-                t("areal", "areal", "area"),
-                short(skolecas_geo::geom::signed_area(points).abs(), lang)
-            )
+            );
+            // En mangekant som krysser seg selv har ikke noe areal.
+            if let Some(area) = skolecas_geo::geom::polygon_area(points) {
+                said.push_str(&format!("; {} {}", t("areal", "areal", "area"), short(area, lang)));
+            }
+            said
         }
         GeoValue::Function => {
             let spoken = c.definition_expr(o.id).map_or_else(|_| name.clone(), |e| speak(&e, lang));

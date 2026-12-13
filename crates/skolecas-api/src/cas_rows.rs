@@ -889,6 +889,39 @@ pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions)
     measured_from(expr, c, definitions, &RefCell::default())
 }
 
+/// Spør uttrykket etter arealet av en mangekant som krysser seg selv (L3-G-4)? Arealet er da ikke
+/// entydig, og raden sier fra i stedet for å vise et tall som ser riktig ut.
+fn asks_area_of_crossing_polygon(expr: &Expr, c: &Construction) -> bool {
+    let crossing = |arg: &Expr| match arg {
+        Expr::Symbol(name) => c
+            .find(name)
+            .and_then(|id| c.value(id))
+            .and_then(skolecas_geo::GeoValue::as_polygon)
+            .is_some_and(skolecas_geo::geom::crosses_itself),
+        // Mangekanten skrevet rett inn med tall.
+        Expr::Call { args: corners, .. } => {
+            let points: Option<Vec<skolecas_geo::geom::Point2>> = corners
+                .iter()
+                .map(|corner| match corner {
+                    Expr::Tuple(xy) if xy.len() == 2 => {
+                        let at = |e| skolecas_expr::eval_f64(e, &skolecas_expr::EmptyEnv).ok();
+                        Some(skolecas_geo::geom::Point2::new(at(&xy[0])?, at(&xy[1])?))
+                    }
+                    _ => None,
+                })
+                .collect();
+            points.is_some_and(|p| skolecas_geo::geom::crosses_itself(&p))
+        }
+        _ => false,
+    };
+    let is_area =
+        |name: &str| commands::named(name).any(|row| row.op == Op::Measure(MeasureOp::Area));
+    match expr {
+        Expr::Call { name, args } if is_area(name) && args.len() == 1 && crossing(&args[0]) => true,
+        other => other.children().into_iter().any(|e| asks_area_of_crossing_polygon(e, c)),
+    }
+}
+
 /// Som [`measured`], og navnene på objektene som ble målt, legges i `used`.
 fn measured_from(
     expr: &Expr,
@@ -1029,6 +1062,9 @@ fn run(
     if mode == CasMode::Keep {
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
+    }
+    if asks_area_of_crossing_polygon(&expr, c) {
+        return Outcome::failed(msg!("geo.polygonCrosses"));
     }
     let predicate = is_predicate(&expr);
     let measures = RefCell::default();

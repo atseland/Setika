@@ -227,6 +227,66 @@ pub fn signed_area(points: &[Point2]) -> f64 {
     edges(points).map(|(a, b)| (a - first).cross(b - first)).sum::<f64>() / 2.0
 }
 
+/// Arealet av en enkel mangekant, eller `None` når den krysser seg selv ([`crosses_itself`]).
+pub fn polygon_area(points: &[Point2]) -> Option<f64> {
+    (!crosses_itself(points)).then(|| signed_area(points).abs())
+}
+
+/// Krysser eller berører mangekanten seg selv? To kanter som ikke støter inntil hverandre, og
+/// som har et punkt felles, gjør at «arealet» ikke er entydig: omløp med fortegn, fylt område og
+/// partallsregel gir ulike tall. Skolens areal gjelder enkle mangekanter, så slike mangekanter
+/// har ikke noe areal (L3-G-4).
+pub fn crosses_itself(points: &[Point2]) -> bool {
+    let n = points.len();
+    if n < 4 {
+        return false;
+    }
+    let sides: Vec<(Point2, Point2)> = edges(points).collect();
+    for i in 0..n {
+        for j in i + 1..n {
+            // Naboer deler et hjørne, og første og siste kant også.
+            if j == i + 1 || (i == 0 && j == n - 1) {
+                continue;
+            }
+            if segments_meet(sides[i], sides[j]) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Har de to linjestykkene et punkt felles (også i endepunktene)?
+fn segments_meet((a, b): (Point2, Point2), (c, d): (Point2, Point2)) -> bool {
+    // Fortegnet til `p` sett fra `from`→`to`, med toleranse for punkter på linja.
+    let side = |from: Point2, to: Point2, p: Point2| {
+        let (u, v) = (to - from, p - from);
+        let scale = u.norm() * v.norm().max(u.norm());
+        let cross = u.cross(v);
+        if cross.abs() <= EPS * 1e-3 * scale {
+            0
+        } else if cross > 0.0 {
+            1
+        } else {
+            -1
+        }
+    };
+    let on_segment = |from: Point2, to: Point2, p: Point2| {
+        let (lo_x, hi_x) = (from.x.min(to.x) - EPS, from.x.max(to.x) + EPS);
+        let (lo_y, hi_y) = (from.y.min(to.y) - EPS, from.y.max(to.y) + EPS);
+        (lo_x..=hi_x).contains(&p.x) && (lo_y..=hi_y).contains(&p.y)
+    };
+    let (d1, d2) = (side(a, b, c), side(a, b, d));
+    let (d3, d4) = (side(c, d, a), side(c, d, b));
+    if d1 * d2 < 0 && d3 * d4 < 0 {
+        return true;
+    }
+    (d1 == 0 && on_segment(a, b, c))
+        || (d2 == 0 && on_segment(a, b, d))
+        || (d3 == 0 && on_segment(c, d, a))
+        || (d4 == 0 && on_segment(c, d, b))
+}
+
 /// Kantene i en lukket mangekant.
 pub fn edges(points: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> + '_ {
     points.iter().zip(points.iter().cycle().skip(1)).map(|(a, b)| (*a, *b))
@@ -409,6 +469,27 @@ mod tests {
         assert_eq!(polygon_project(&square, p(3.0, 1.0)), 0.375);
         assert!(polygon_contains(&square, p(1.0, 1.0)));
         assert!(!polygon_contains(&square, p(3.0, 1.0)));
+    }
+
+    /// L3-G-4: en mangekant som krysser seg selv har ikke noe areal.
+    #[test]
+    fn crossing_polygons_have_no_area() {
+        let bow_tie = [p(0.0, 0.0), p(2.0, 2.0), p(0.0, 2.0), p(2.0, 0.0)];
+        assert!(crosses_itself(&bow_tie));
+        assert_eq!(polygon_area(&bow_tie), None);
+        // Asymmetrisk: lisseformelen gir 9/2, men fylt areal er 5,1.
+        let lopsided = [p(0.0, 0.0), p(4.0, 3.0), p(0.0, 3.0), p(1.0, 0.0)];
+        assert!(crosses_itself(&lopsided));
+        assert_eq!(polygon_area(&lopsided), None);
+        // Enkle mangekanter, også ikke-konvekse, og trekanter har areal.
+        let square = [p(0.0, 0.0), p(2.0, 0.0), p(2.0, 2.0), p(0.0, 2.0)];
+        assert_eq!(polygon_area(&square), Some(4.0));
+        let dart = [p(0.0, 0.0), p(4.0, 0.0), p(2.0, 1.0), p(4.0, 4.0)];
+        assert!(!crosses_itself(&dart));
+        assert_eq!(polygon_area(&[p(0.0, 0.0), p(4.0, 0.0), p(0.0, 3.0)]), Some(6.0));
+        // Et hjørne som berører en annen kant er heller ikke en enkel mangekant.
+        let pinched = [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 4.0), p(2.0, 0.0), p(0.0, 4.0)];
+        assert!(crosses_itself(&pinched));
     }
 
     #[test]

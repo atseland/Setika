@@ -229,7 +229,7 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
             crate::conic::decimal(object, c).filter(|v| !equation || !repeats(object, &v.text))
         }
         GeoValue::Polygon(points) => {
-            Some(Value::Number(skolecas_geo::geom::signed_area(points).abs()).dto())
+            skolecas_geo::geom::polygon_area(points).map(|area| Value::Number(area).dto())
         }
         value @ GeoValue::Space(_) => {
             let typed = matches!(
