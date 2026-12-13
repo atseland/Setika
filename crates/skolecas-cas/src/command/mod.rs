@@ -383,7 +383,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             args
         };
     // `Løs(Sum(2k; k, 1, n) = 110)`: antallet ledd må leses før rekken regnes ut (L2-C-1).
-    let counted = (command(op) == Command::Solve).then(|| {
+    let counted = matches!(command(op), Command::Solve | Command::NumericSolve).then(|| {
         let mut out = Vec::new();
         counts::counted(&args[0], &mut out);
         if let Some(written) = written {
@@ -416,6 +416,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 Some((var, least))
             });
             if let Some((var, least)) = &count
+                && command(op) == Command::Solve
                 && !matches!(args[0], Expr::List(_))
             {
                 args[0] = counts::bounded(&args[0], var, *least);
@@ -433,6 +434,9 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             };
             let result = run(command(op), &args, mode, &wrong)?;
             let result = match &count {
+                Some((var, least)) if command(op) == Command::NumericSolve => {
+                    counts::whole_numeric(result, var, *least)?
+                }
                 Some((var, _)) => counts::whole(result, var)?,
                 None => result,
             };

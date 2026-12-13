@@ -32,7 +32,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L3-C-4 | viktig | Punkt på en funksjonsgraf, og tangent til en graf, mangler |
 | L3-G-3, L3-G-5, L3-C-5, L3-C-6, L3-C-7 | mindre | Smal topp, toleranse ved tangering, villedende feilmeldinger, 3D-navn på blandet språk |
 
-## R-CAS: CAS
+## R-CAS: CAS (rettet i grenen `t3/rett-r-cas-beta-runde1`, ikke flettet; rest i gjenstar E25)
 | ID | Alvor | Funn |
 |---|---|---|
 | L2-G-1 | blokker | `Løs(x/x=1)` og lignende gir hele intervallet, fordi definisjonsmengden blir borte (`candidates.rs:556`) |
@@ -46,6 +46,8 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L2-C-4 | viktig | `Løs` med intervall gir opp på standardlikninger med dobbel vinkel |
 | L2-C-5 | viktig | Polynomdivisjon med parameter gir en feilmelding som ikke stemmer |
 | L2-G-4, L2-C-7–11 | mindre | Gradtegn i lister, `abs` av komplekse tall, `Arg` i grader, grenser bare som ≈, «Hvis»-melding, `x 2^x` |
+
+Status i grenen [kode]: alle blokkere og viktige funn er rettet, med tester i `crates/skolecas-cas/tests/beta_r1.rs` og `crates/skolecas-api/tests/beta_r1_cas.rs`. Av de mindre er L2-G-4 og L2-C-7 rettet. Utelatt: L2-C-8 (`Arg` må inn i gradgrensen i `skolecas-geo/src/angles.rs`), L2-C-9, L2-C-10 og L2-C-11 (andre filer), og `e^(iπ)` fra L2-C-7. Kjente rester etter rettingene står i E25 i `docs/gjenstar.md`.
 
 ## R-FIL: Filer og sikkerhetskopi
 | ID | Alvor | Funn |

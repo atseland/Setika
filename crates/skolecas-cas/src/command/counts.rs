@@ -85,3 +85,33 @@ pub(super) fn whole(result: Expr, var: &str) -> Result<Expr> {
     }
     Ok(Expr::List(kept))
 }
+
+/// `NLøs`: tilnærmede løsninger der antallet er et helt tall fra `least` og oppover. `NLøs` tar
+/// ikke imot grensen som betingelse, så røttene sjekkes etterpå (`n = -11` tas bort).
+pub(super) fn whole_numeric(result: Expr, var: &str, least: i64) -> Result<Expr> {
+    let Expr::List(items) = result else { return Ok(result) };
+    let mut kept = Vec::new();
+    let mut dropped = false;
+    for item in items {
+        if let Expr::Equation { lhs, rhs } = &item
+            && matches!(&**lhs, Expr::Symbol(s) if s == var)
+        {
+            if !rhs.free_symbols().is_empty() {
+                return unsupported(msg!("cas.countWithParameters"));
+            }
+            let v = eval_f64(rhs, &EmptyEnv).map_err(|_| crate::error::CasError::CannotSolve)?;
+            let near = (v - v.round()).abs() <= 1e-9 * v.abs().max(1.0);
+            if near && v.round() >= least as f64 {
+                kept.push(item);
+            } else {
+                dropped = true;
+            }
+        } else {
+            kept.push(item);
+        }
+    }
+    if kept.is_empty() && dropped {
+        return unsupported(msg!("cas.countNotWhole"));
+    }
+    Ok(Expr::List(kept))
+}
