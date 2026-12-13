@@ -13,7 +13,7 @@
 .cas-rows:not(.cas-rows-tom)::after {
   content: "";
   display: block;
-  height: 50%;
+  height: var(--logg-hale);
   pointer-events: none;
 }
 
@@ -445,4 +445,34 @@
 .cas-row .nestesteg .tekstknapp {
   padding-inline: 7px;
   font-size: 13px;
+}
+
+/* Lav flate (se «Lav flate» i design/tokens.css): radene tar ca. 20 px mindre, så loggen viser flere. */
+@media (max-height: 680px) {
+  .cas-row .cas-eye {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cas-row .nr {
+    height: 20px;
+    padding-top: 3px;
+  }
+
+  .cas-row .inn {
+    min-height: 28px;
+    padding-block: 2px;
+  }
+
+  .cas-row .cas-input-vist {
+    padding-block: 2px;
+  }
+
+  .cas-row .svar {
+    font-size: 19px;
+  }
+
+  .cas-row.casrad {
+    padding-block: 2px;
+  }
 }

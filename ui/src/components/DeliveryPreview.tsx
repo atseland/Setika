@@ -3,11 +3,13 @@
 // svar. `DeliveryPrint` er kopien som skrives ut ved eksport, med de samme sidene.
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
+import { setAnswersOpen } from "../choices";
 import {
   attachLog,
   deliveryApi,
   headerFailure,
   printing,
+  setDeliveryMode,
   shownHeader,
   writeHeader,
 } from "../delivery";
@@ -91,6 +93,20 @@ export default function DeliveryPreview() {
           {t("delivery.attachLog")}
         </label>
         <p class="hint">{t("delivery.leftOut")}</p>
+        {/* ●/○ står bare på radene i Besvarelse-panelet (L1-C-05): knappen går dit. */}
+        <button
+          type="button"
+          class="tekstknapp kant delivery-choose-rows"
+          onClick={() => {
+            setAnswersOpen(true);
+            setDeliveryMode("work");
+          }}
+        >
+          {t("delivery.chooseRows")}
+        </button>
+        <Show when={view()?.casLogAttached}>
+          <p class="hint">{t("delivery.logAll")}</p>
+        </Show>
         <Show when={missing().length}>
           <p class="hint delivery-missing">
             <For each={missing()}>
@@ -121,7 +137,14 @@ export default function DeliveryPreview() {
           onCleanup(() => observer.disconnect());
         }}
       >
-        <Show when={view()}>
+        <Show
+          when={view()}
+          fallback={
+            <p class="hint" role="status">
+              {t("delivery.loading")}
+            </p>
+          }
+        >
           {(v) => <DeliveryPages view={v()} header={header} onFailed={fail} />}
         </Show>
       </div>

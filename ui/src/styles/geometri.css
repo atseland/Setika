@@ -247,7 +247,7 @@
   border: 1px solid var(--linje);
   border-radius: var(--radius-m);
   height: auto;
-  min-height: 56px;
+  min-height: var(--verktoyrad);
   flex-wrap: wrap;
   padding: 4px 8px;
   gap: 4px;
@@ -273,14 +273,14 @@
 .felles.kompakt .verktoyknapp {
   flex-direction: row;
   gap: 5px;
-  min-height: 40px;
+  min-height: calc(var(--verktoyknapp) - 4px);
   padding: 3px 7px;
 }
 .felles.kompakt .verktoy-pil {
-  min-height: 40px;
+  min-height: calc(var(--verktoyknapp) - 4px);
 }
 .felles.kompakt {
-  min-height: 48px;
+  min-height: calc(var(--verktoyrad) - 8px);
 }
 .felles.kompakt .ekstra-handling {
   display: none;

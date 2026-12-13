@@ -3,7 +3,7 @@
   display: flex;
   align-items: stretch;
   gap: 4px;
-  min-height: 44px;
+  min-height: var(--fanerad);
   padding: 0 12px 0 16px;
   border-bottom: 1px solid var(--linje);
   background: var(--papir);

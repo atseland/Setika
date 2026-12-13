@@ -27,6 +27,7 @@ mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
 mod selftest;
+mod window_fit;
 
 use engine::{Answer, EngineReply, Message, Observed};
 use policy::{CSV_FILTER, FILTER, PYTHON_FILTER, filter, tool_filter};
@@ -469,6 +470,23 @@ fn autosave_regularly(jobs: Queue) {
     });
 }
 
+/// Innerflaten vinduet skal ha når konfigurasjonens størrelse ikke får plass på skjermen musepekeren
+/// står på (ellers hovedskjermen), regnet i logiske px. `None`: størrelsen passer, eller skjermen
+/// er ukjent.
+fn fitted_to_screen(
+    app: &AppHandle,
+    window: &tauri::utils::config::WindowConfig,
+) -> Option<(f64, f64)> {
+    let under_cursor =
+        app.cursor_position().ok().and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten());
+    let monitor = under_cursor.or_else(|| app.primary_monitor().ok().flatten())?;
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let work = (f64::from(area.size.width) / scale, f64::from(area.size.height) / scale);
+    let min = (window.min_width.unwrap_or(0.0), window.min_height.unwrap_or(0.0));
+    window_fit::fitted_inner_size((window.width, window.height), min, work)
+}
+
 /// Hovedvinduet lages her og ikke fra `tauri.conf.json` (`"create": false`), fordi Tauri bare
 /// setter CSP på HTML-svar. Python-workeren er en egen JS-fil og ville ellers kjørt uten CSP, så
 /// elevkoden kunne nådd nettet. Vi legger konfigurasjonens CSP på alle svar som mangler den.
@@ -482,6 +500,11 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
         .ok_or_else(|| tauri::Error::WindowNotFound)?;
     let csp = config.app.security.csp.as_ref().map(ToString::to_string);
     let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), window)?;
+    // Størrelsen i konfigurasjonen er ikke alltid mulig: på 1366 × 768 er arbeidsområdet lavere enn
+    // 780 px, og inntastingsfeltet nederst havner under oppgavelinja (L1-C-01).
+    if let Some((width, height)) = fitted_to_screen(app.handle(), window) {
+        builder = builder.inner_size(width, height).center();
+    }
     if selftest::background() {
         // Over andre vinduer uten fokus: et vindu bak et annet program regnes av WebKit som skjult
         // (`document.visibilityState`), og da tegner ikke WebGL.

@@ -16,6 +16,17 @@ pub(crate) fn marker(input: &str) -> Option<char> {
         .then(|| letter.to_ascii_lowercase())
 }
 
+/// Bokstaven når `input` starter som et merke, men har mer på samme rad: `a) Løs likningen`
+/// (beta-review L1-C-04). Merket må stå alene, så raden er ikke et merke og leses som uttrykk, og
+/// `)` har da ingen start. Brukes til å si hvordan det skrives i stedet.
+pub(crate) fn marker_with_text(input: &str) -> Option<char> {
+    let trimmed = input.trim_start();
+    let mut chars = trimmed.chars();
+    let (letter, paren) = (chars.next()?, chars.next()?);
+    (letter.is_ascii_alphabetic() && paren == ')' && !chars.as_str().trim().is_empty())
+        .then(|| letter.to_ascii_lowercase())
+}
+
 /// En rad i en deloppgave.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -119,6 +130,18 @@ mod tests {
         }
         for text in ["b", ")", "ab)", "b))", "b )", "(b)", "1)", "æ)", "b) x", "f(x)", "$1)", ""] {
             assert_eq!(marker(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn markers_with_text_on_the_same_row() {
+        for (text, letter) in [("a) Løs likningen", 'a'), (" B) x + 1", 'b'), ("c) \"tekst\"", 'c')]
+        {
+            assert_eq!(marker_with_text(text), Some(letter), "{text}");
+        }
+        // Selve merket, og alt som ikke starter som et merke, er ikke «merke med tekst».
+        for text in ["b)", " a) ", "f(x) = 1", "1) x", "ab) x", "(b) x", "", "æ) x"] {
+            assert_eq!(marker_with_text(text), None, "{text}");
         }
     }
 

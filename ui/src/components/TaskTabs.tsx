@@ -5,7 +5,13 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { onNewDocument } from "../documentScope";
 import type { Task } from "../generated/dto";
 import { t } from "../i18n";
-import { deliveryMode, exportPdf, setDeliveryMode, type DeliveryMode } from "../delivery";
+import {
+  deliveryMode,
+  exportPdf,
+  exporting,
+  setDeliveryMode,
+  type DeliveryMode,
+} from "../delivery";
 import { taskList } from "../state";
 import {
   addTask,
@@ -217,9 +223,11 @@ export default function TaskTabs() {
         <button
           type="button"
           class={["tekstknapp", deliveryMode() === "pdf" ? "primar" : "kant"]}
+          aria-busy={ariaBool(exporting())}
+          aria-disabled={ariaBool(exporting())}
           onClick={() => void exportPdf()}
         >
-          {t("delivery.export")}
+          {exporting() ? t("delivery.exporting") : t("delivery.export")}
         </button>
       </div>
       <Show when={asking()}>

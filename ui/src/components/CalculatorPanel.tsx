@@ -427,6 +427,13 @@ export default function CalculatorPanel() {
     all[next].focus();
   }
 
+  const chooseAngle = (degrees: boolean) => {
+    if (inDegrees() === degrees) return;
+    void setDegrees(degrees)
+      .then(() => inform(() => t(degrees ? "calc.angleSetDegrees" : "calc.angleSetRadians")))
+      .catch(fail);
+  };
+
   const choice = (label: Key, pressed: boolean, choose: () => void) => (
     <button type="button" aria-pressed={ariaBool(pressed)} onClick={choose}>
       {t(label)}
@@ -436,9 +443,11 @@ export default function CalculatorPanel() {
   return (
     <div class={["panel-body kalk", { "med-tall": numberKeys() }]}>
       <div class="kalk-topp">
-        <div class="segment" role="group" aria-label={t("calc.angle")}>
-          {choice("calc.radians", !inDegrees(), () => void setDegrees(false).catch(fail))}
-          {choice("calc.degrees", inDegrees(), () => void setDegrees(true).catch(fail))}
+        {/* Vinkelmålet hører til dokumentet (CAS, grafikk og 3D), ikke til kalkulatoren (L1-C-06):
+            tittelen sier det ved valget, og en beskjed gjentar det når valget byttes. */}
+        <div class="segment" role="group" aria-label={t("calc.angle")} title={t("calc.angleHint")}>
+          {choice("calc.radians", !inDegrees(), () => chooseAngle(false))}
+          {choice("calc.degrees", inDegrees(), () => chooseAngle(true))}
         </div>
         <div class="segment" role="group" aria-label={t("calc.display")}>
           {choice("calc.exact", !decimal(), () => setDecimal(false))}

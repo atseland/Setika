@@ -72,9 +72,9 @@ describe("3D", () => {
     await t.idle();
     await t.page
       .locator(".verktoyhode")
-      .getByRole("button", { name: "Visning", exact: true })
+      .getByRole("button", { name: "Kamera", exact: true })
       .click();
-    const menu = t.page.getByRole("menu", { name: "Visninger", exact: true });
+    const menu = t.page.getByRole("menu", { name: "Kameravinkler", exact: true });
     await menu.getByRole("menuitemradio", { name, exact: true }).click();
     await menu.waitFor({ state: "detached" });
     await t.idle();
