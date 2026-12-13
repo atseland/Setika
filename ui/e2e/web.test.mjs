@@ -16,8 +16,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   });
 
   /** Et polynom av grad 59 som tar rundt ett sekund å faktorisere; `k` gir et nytt hver gang. */
-  const slow = (k) =>
-    `Faktoriser(${Array.from({ length: 60 }, (_, i) => `${((i * 7919 + k) % 23) + 1}*x^${i}`).join("+")})`;
+  const slow = (k, terms = 60) =>
+    `Faktoriser(${Array.from({ length: terms }, (_, i) => `${((i * 7919 + k) % 23) + 1}*x^${i}`).join("+")})`;
 
   /** Regn ut `text` som jobb `request` og avbryt etter `after` ms, som Avbryt-knappen gjør. */
   const cancelled = (text, request, after) =>
@@ -31,6 +31,130 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       },
       [text, request, after],
     );
+
+  // Avbryt-knappen med jobbnumrene grensesnittet selv lager: før gikk de ikke gjennom `Int32Array`.
+  // Faktoriseringen her tar lenger enn tidsgrensen (4 s); uten avbrudd ville raden fått den feilen.
+  it("Avbryt-knappen stopper en lang utregning", async () => {
+    await t.show("CAS");
+    await t.casEnter(1, slow(1, 140));
+    const cancel = t.page.getByRole("button", { name: "Avbryt", exact: true });
+    await cancel.waitFor({ timeout: 3000 });
+    const clicked = Date.now();
+    await cancel.click();
+    await t.page.getByText("Beregningen ble avbrutt.").first().waitFor({ timeout: 2000 });
+    const ms = Date.now() - clicked;
+    assert.ok(ms < 1500, `svaret kom ${ms} ms etter klikket`);
+    assert.equal((await t.casRows()).length, 0, "den avbrutte raden er ikke lagret");
+  });
+
+  /** La motorens worker melde at den har stoppet, som ved en panic. */
+  async function crash() {
+    const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
+    assert.ok(engine, "fant ikke motorens worker");
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+  }
+
+  /** Meldingene om stoppet motor er ventet; de tas ut av konsollfeilene. */
+  function expectStops(count) {
+    const stopped = t.errors.filter((e) => e.includes("motoren stoppet"));
+    assert.equal(stopped.length, count, t.errors.join("\n"));
+    t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped.includes(e)));
+  }
+
+  const taskTab = (name) =>
+    t.page
+      .getByRole("tablist", { name: "Oppgave", exact: true })
+      .getByRole("tab", { name, exact: true });
+  const selected = (name) =>
+    t.until(async () => (await taskTab(name).getAttribute("aria-selected")) === "true", name);
+
+  // Kopien tar med oppgaven som er valgt, og et rent fanebytte gir en ny kopi.
+  it("velger samme oppgave i den nye motoren, også etter bare et fanebytte", async () => {
+    await t.type("a = 5");
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await selected("Oppgave 2");
+    await t.type("b = 7");
+    await t.idle();
+    await taskTab("Oppgave 1").click();
+    await selected("Oppgave 1");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    await taskTab("Oppgave 2").click();
+    await selected("Oppgave 2");
+    await t.idle();
+    // Kopien tas 300 ms etter siste endring; her er bare fanen byttet.
+    await t.page.waitForTimeout(600);
+    await crash();
+    await t.until(async () => (await t.named("b"))?.text === "b = 7", "b i den nye motoren");
+    await selected("Oppgave 2");
+    assert.ok(!(await t.named("a")), "a hører til oppgave 1");
+    expectStops(1);
+  });
+
+  // To stopp tett etter hverandre, med en endring imellom som ikke kom med i kopien: grensesnittet
+  // viser det den nye motoren har (før ble innholdet ikke hentet ved andre stopp innen to sekunder).
+  it("viser innholdet fra den nye motoren også etter to stopp på rad", async () => {
+    await t.show("CAS");
+    await t.casEnter(1, "a := 5");
+    await t.until(async () => (await t.casRows()).length === 1, "rad 1");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    await crash();
+    await t.until(async () => (await t.casRows())[0]?.output?.text === "a = 5", "rad 1 i motor 2");
+    await t.idle();
+    // Motor 2 tar ingen kopi, så rad 2 finnes ikke i motor 3.
+    const second = await t.until(
+      () => t.page.workers().filter((w) => w.url().includes("engine.worker")).at(-1),
+      "motor 2",
+    );
+    await second.evaluate(() => {
+      const send = self.postMessage.bind(self);
+      self.postMessage = (message, transfer) =>
+        message?.type === "snapshot" ? undefined : send(message, transfer);
+    });
+    await t.casEnter(2, "b := 6");
+    await t.until(async () => (await t.casRows()).length === 2, "rad 2");
+    await t.idle();
+    await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await t.until(async () => (await t.casRows()).length === 1, "motor 3 uten rad 2");
+    await t.until(
+      async () => (await t.page.locator('[data-cas-row="3"]').count()) === 0,
+      "grensesnittet viser ikke rad 2",
+    );
+    expectStops(2);
+  });
+
+  // `beforeunload` ser endringen med en gang, ikke først når kopien er tatt 300 ms senere.
+  it("spør før siden lukkes rett etter en endring", async () => {
+    const asks = () =>
+      t.page.evaluate(() => {
+        const event = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+    await t.idle();
+    assert.equal(await asks(), false, "et tomt dokument");
+    await t.rpc("eval_input", { text: "c = 1" });
+    assert.equal(await asks(), true, "rett etter endringen");
+  });
+
+  // Nedlastingen kan avbrytes uten at siden får vite det: dokumentet byttes først når brukeren
+  // bekrefter at filen er lagret.
+  it("spør om filen ble lagret før dokumentet byttes, og beholder det ved nei", async () => {
+    await t.type("a = 5");
+    const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
+    for (const [answer, kept] of [
+      ["Nei, behold dokumentet", true],
+      ["Ja, filen er lagret", false],
+    ]) {
+      await t.rpc("test_set_dialog_path", { name: "lagret.skcas" });
+      await t.menu("Ny");
+      await dialog("Lagre endringene?").getByRole("button", { name: /^Lagre/ }).click();
+      await dialog("Ble filen lagret?").getByRole("button", { name: answer, exact: true }).click();
+      await t.idle();
+      assert.equal((await t.named("a"))?.text === "a = 5", kept, answer);
+    }
+  });
 
   it("avbryter en lang CAS-utregning, og motoren regner videre etterpå", async () => {
     const { code, ms } = await cancelled(slow(1), 1, 50);
