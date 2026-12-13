@@ -140,19 +140,18 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       "motoren",
     );
 
-  /** La motoren stoppe når svarutkastet kommer fram, som en panic midt i `answer_set`. */
+  /**
+   * La motoren stoppe når svarutkastet kommer fram, som en panic midt i `answer_set`: svaret når
+   * ikke motoren. (Workerens `onmessage` byttes; en lytter ved siden av kom etter den.)
+   */
   const crashOnAnswer = async () =>
-    (await newest()).evaluate(() =>
-      self.addEventListener(
-        "message",
-        (event) => {
-          if (event.data?.command !== "answer_set") return;
-          event.stopImmediatePropagation();
-          self.postMessage({ type: "crashed", reason: "test" });
-        },
-        { capture: true },
-      ),
-    );
+    (await newest()).evaluate(() => {
+      const handle = self.onmessage;
+      self.onmessage = (event) =>
+        event.data?.command === "answer_set"
+          ? self.postMessage({ type: "crashed", reason: "test" })
+          : handle?.call(self, event);
+    });
 
   const answerField = () =>
     t.page.locator(".answer-panel").getByRole("textbox", { name: "Svar på a)", exact: true });
