@@ -3,7 +3,7 @@
 use super::pratt::{BP_REL, BP_UNARY, Parser, describe};
 use crate::commands::{self, Op};
 use crate::lexer::{self, NameKind, Tok};
-use crate::{Expr, ParseError, UnaryOp, builtins, msg};
+use crate::{BinaryOp, Expr, ParseError, UnaryOp, builtins, msg};
 
 impl Parser {
     pub(super) fn prefix(&mut self) -> Result<Expr, ParseError> {
@@ -35,6 +35,14 @@ impl Parser {
             Tok::Num(n) => {
                 self.bump();
                 Ok(Expr::Number(n))
+            }
+            // Samme tre som `2*10^(-3)`, men ett tall: `2e3^2` er `(2*10^3)^2`.
+            Tok::Scientific { mantissa, exponent, negative } => {
+                self.bump();
+                let exponent = Expr::Number(exponent);
+                let exponent = if negative { Expr::negate(exponent) } else { exponent };
+                let power = Expr::binary(BinaryOp::Pow, Expr::int(10), exponent);
+                Ok(Expr::binary(BinaryOp::Mul, Expr::Number(mantissa), power))
             }
             Tok::Const(c) => {
                 self.bump();
@@ -177,7 +185,7 @@ impl Parser {
         {
             let mut args = groups.swap_remove(0);
             let right = args.remove(1);
-            return Ok(Expr::binary(crate::BinaryOp::Cross, args.remove(0), right));
+            return Ok(Expr::binary(BinaryOp::Cross, args.remove(0), right));
         }
         let layout = commands::layout_of(&name);
         match groups.len() {

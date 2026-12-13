@@ -687,9 +687,20 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.3** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.4** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
-  (3.2), samt valgfrie regneark- og Python-vedlegg per oppgave (3.3). Filer i 2.x avvises med en lesbar melding.
+  (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), og e-notasjon som tierpotens
+  (3.4, B18). Filer i 2.x avvises med en lesbar melding.
+- **Tekst i eldre filer skrives om ved lasting når betydningen av syntaksen har endret seg.**
+  `Session::load_task_from` får filens format. Før 3.4 var `2e-3` lik `2·e − 3`; i slike filer
+  setter `legacy_exponents` (`skolecas-api/src/legacy_exponents.rs`, regelen i
+  `skolecas_expr::legacy_exponents`) et mellomrom foran `e` (`2 e-3`), så svarene ikke endres.
+  Det gjelder også feltene i sannsynlighetspanelet som går til parseren; rene tall står urørt, og
+  et ledd i en liste, der mellomrom skiller leddene, får tallet i parentes (`(2)e-3`). Hver
+  omskriving kontrolleres mot den gamle lesingen (`skolecas_expr::parse_legacy_with`, som
+  regnearkets formler alltid bruker); passer ingen form, åpnes ikke filen (`file.legacyExponent`).
+  Appen lagrer deretter som 3.4 med den omskrevne teksten. `skolecas_doc::to_bytes` alene
+  skriver ikke om, så et dokument fra en eldre underversjon beholder merket sitt.
 
 - **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst
   fra filer med `parse_stored`, som har romsligere grenser (lengde, tegnenheter, nøsting og høyden på
@@ -813,7 +824,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
-  `10^-7 ≤ |v| < 10^15`), `?` og `∞`. CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
+  `10^-7 ≤ |v| < 10^15`, skrevet `2.5·10^-12`, aldri med `e`; bare utklippstavlen i regnearket
+  bruker `e`, så tallet kan limes inn i andre program), `?` og `∞`. E-notasjon i inndata (`2e-3`)
+  leses av lexeren som samme tre som `2*10^(-3)` (B18). CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
   eksport og opplesning går gjennom den. Ikke formater tall i TypeScript. Avrundingsregelen
   (skolens): siffer 5 eller mer runder opp, negative tall vekk fra null (`1/8` → `0.13`, `−2.5` →
   `−3`). Den ligger bare i `Digits` der og rundt tallets korteste desimaltekst, ikke i

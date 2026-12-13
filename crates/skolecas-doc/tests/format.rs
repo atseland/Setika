@@ -285,7 +285,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 3}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 4}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -423,6 +423,21 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     // Ved lagring merkes filen med formatet den faktisk skrives i.
     let saved = from_bytes(&to_bytes(&document).unwrap()).unwrap();
     assert_eq!(saved.format, FormatVersion::CURRENT);
+}
+
+/// B18: i en 3.3-fil er `2e-3` lik 2·e − 3. Lest og skrevet igjen uten å gå gjennom appen er
+/// teksten den samme, og da må merket også være det, ellers leses den som 0,002 neste gang.
+#[test]
+fn an_older_minor_version_keeps_its_mark_when_written_again() {
+    let mut value = serde_json::to_value(full_document()).unwrap();
+    value["format"] = json!({"major": 3, "minor": 3});
+    value["tasks"][0]["plane"]["casRows"][0]["input"] = json!("2e-3");
+    let document = from_bytes(&file_with(&value)).unwrap();
+    let saved = from_bytes(&to_bytes(&document).unwrap()).unwrap();
+    let old = FormatVersion { major: 3, minor: 3 };
+    assert_eq!(saved.format, old);
+    assert!(!saved.format.reads_e_as_power());
+    assert_eq!(first(&saved).plane.cas_rows[0].input, "2e-3");
 }
 
 #[test]
