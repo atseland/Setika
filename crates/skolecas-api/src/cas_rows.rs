@@ -1212,7 +1212,7 @@ fn run(
                     skolecas_expr::Number::decimal(rounded).map(Expr::Number)
                 });
             }
-            let value = shown(&format::rounded_expr(&read));
+            let value = shown(&format::small_in_powers(&format::rounded_expr(&read)));
             let decided = match predicate {
                 true => predicate_truth(&result),
                 false => decided(mode, &expr, &result),

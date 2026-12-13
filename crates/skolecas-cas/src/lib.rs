@@ -515,6 +515,14 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     })
 }
 
+/// `value` på standardform, `m·10^k` med `1 ≤ |m| < 10` og `digits` gjeldende siffer, til
+/// visning. `None` for 0 og tall som ikke er endelige.
+pub fn standard_form(value: f64, digits: u8) -> Option<Expr> {
+    (value.is_finite() && value != 0.0)
+        .then(|| numeric::standard_form(value.abs(), value < 0.0, digits.clamp(1, 15)).ok())
+        .flatten()
+}
+
 /// Definisjonsbetingelsene til en funksjon: de implisitte slik den er skrevet, og den
 /// definisjonsmengden brukeren ga den (`f(x) := …, 0 <= x < 5`), i samme form.
 fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {

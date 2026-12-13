@@ -91,6 +91,34 @@ fn rounded_whole_numbers_use_standard_form() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-7: et lite tall i svaret skrives med tierpotens under 10^-7, som i `format.rs`, ikke
+/// med 18 nuller. Verdien motoren regner videre med, er den samme.
+#[test]
+fn small_answers_use_powers_of_ten() {
+    let n = CasMode::Numeric;
+    let e = CasMode::Exact;
+    let failures: Vec<String> = [
+        (&[("6.63*10^-34*3*10^8/(500*10^-9)", e)][..], "equals 3.978*10^-19"),
+        (&[("1.6*10^-19", n)][..], "approx 1.6*10^-19"),
+        (&[("1/3*10^-20", n)][..], "approx 3.333333333*10^-21"),
+        (&[("-0.5*10^-8", e)][..], "equals -5*10^-9"),
+        (&[("x := 2.5*10^-9", e), ("3x", e)][..], "equals 7.5*10^-9"),
+        (&[("x := 2.5*10^-9", e), ("3x", e), ("$2*10^9", e)][..], "equals 7.5"),
+        // Under det minste normale flyttallet er sifrene borte (fasit 2.822350730·10^-324).
+        (&[("exp(-745)", n)][..], "ERR cas.decimalOutOfRange"),
+        // Grensen og tall som ikke er små, er uendret.
+        (&[("0.0000001", e)][..], "equals 0.0000001"),
+        (&[("0.25*0.5", e)][..], "equals 0.125"),
+    ]
+    .iter()
+    .filter_map(|(rows, want)| {
+        let got = lines(rows).remove(0);
+        (got != *want).then(|| format!("{rows:?}\n    ventet: {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-C-4: også når radene spilles av etter en endring i en annen rad, beholdes `≈`.
 #[test]
 fn rounded_answers_stay_approximate_after_an_edit() {

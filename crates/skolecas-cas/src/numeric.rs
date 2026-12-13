@@ -414,7 +414,7 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
 }
 
 /// `±mantisse * 10^eksponent` med `digits` gjeldende siffer; `magnitude` er positiv.
-fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
+pub(crate) fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
     let mut exponent = magnitude.log10().floor() as i32;
     let mut mantissa = round_significant(magnitude / 10f64.powi(exponent), digits);
     if mantissa >= 10.0 {
@@ -579,6 +579,10 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return unsupported(msg!("cas.trigTooLarge"));
         }
         return match reliable(&node) {
+            // Under det minste normale flyttallet (`exp(-745)`) er det nesten ingen sifre igjen.
+            Value::Good(w) if w != 0.0 && w.abs() < f64::MIN_POSITIVE => {
+                unsupported(msg!("cas.decimalOutOfRange"))
+            }
             Value::Good(w) if w.is_finite() && w != 0.0 => match more_precise(&node, digits) {
                 Some(better) => decimal_expr(better, digits),
                 None => decimal_expr(w, trusted_digits(&node, digits)?),

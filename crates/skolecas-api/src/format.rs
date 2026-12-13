@@ -6,7 +6,7 @@ use skolecas_doc::{Language, Rounding, RoundingMode};
 use skolecas_expr::format::{
     Precision, number_latex, number_text, round_decimals_text, trim_zeros,
 };
-use skolecas_expr::{Expr, LanguageScope, Number, language_scope};
+use skolecas_expr::{Expr, LanguageScope, Number, UnaryOp, language_scope};
 use skolecas_geo::Construction;
 use skolecas_geo::spreadsheet::parse_number;
 
@@ -85,6 +85,50 @@ pub(crate) fn short_expr(expr: &Expr) -> Expr {
     let mut out = expr.clone();
     round_numbers(&mut out);
     out
+}
+
+/// Uttrykket til visning med små desimaltall (`0 < |v| < 10^-7`) på standardform, slik
+/// `skolecas_expr::format` skriver tall: `3.978*10^-19`, ikke 18 nuller (runde 2: L2-C-7). Bare
+/// for teksten; tallet motoren regner videre med, er det samme desimaltallet.
+pub(crate) fn small_in_powers(expr: &Expr) -> Expr {
+    let mut out = expr.clone();
+    powers(&mut out);
+    out
+}
+
+fn powers(expr: &mut Expr) {
+    match expr {
+        Expr::Number(Number::Decimal { value, .. }) if value.abs() < 1e-7 => {
+            // Sifrene står allerede avrundet i tallet; 15 siffer tar bare bort flyttallsstøy.
+            if let Some(standard) = skolecas_cas::standard_form(*value, 15) {
+                *expr = standard;
+            }
+        }
+        // `-5*10^-9`, ikke `-(5*10^-9)`.
+        Expr::Unary { op: UnaryOp::Neg, expr: inner }
+            if let Expr::Number(Number::Decimal { value, .. }) = **inner
+                && value.abs() < 1e-7
+                && let Some(standard) = skolecas_cas::standard_form(-value, 15) =>
+        {
+            *expr = standard;
+        }
+        Expr::Unary { expr, .. } => powers(expr),
+        Expr::Binary { lhs, rhs, .. }
+        | Expr::Equation { lhs, rhs }
+        | Expr::Relation { lhs, rhs, .. } => {
+            powers(lhs);
+            powers(rhs);
+        }
+        Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
+            items.iter_mut().for_each(powers);
+        }
+        Expr::Assign { pieces, .. } => {
+            for piece in pieces {
+                powers(&mut piece.value);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn round_numbers(expr: &mut Expr) {
