@@ -139,6 +139,15 @@ pub fn dirty() -> bool {
     HOST.with(|host| lock(host).dirty())
 }
 
+/// Id-en neste oppgave får, som tall i JavaScript. Siden følger den etter hvert kall, så en ny motor
+/// også hopper over id-er som er gitt ut etter siste kopi.
+#[wasm_bindgen]
+pub fn task_mark() -> f64 {
+    #[expect(clippy::cast_precision_loss, reason = "id-ene er små")]
+    let mark = skolecas_api::task_id_mark() as f64;
+    mark
+}
+
 /// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty, active,
 /// nextTask }`, med dokumentet som innholdet i en `.skcas`-fil, innstillingene som JSON, plassen til
 /// oppgaven som er valgt, og id-en neste oppgave skal få. Lar dokumentet seg ikke lagre (f.eks.
@@ -160,10 +169,7 @@ pub fn snapshot() -> Result<JsValue, JsValue> {
                 Reflect::set(&out, &"settings".into(), &settings.to_string().into())?;
                 Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
                 Reflect::set(&out, &"active".into(), &host.active_task_index().into())?;
-                // Som tall i JavaScript; id-ene kommer aldri i nærheten av 2^53.
-                #[expect(clippy::cast_precision_loss, reason = "id-ene er små")]
-                let next = skolecas_api::task_id_mark() as f64;
-                Reflect::set(&out, &"nextTask".into(), &next.into())?;
+                Reflect::set(&out, &"nextTask".into(), &task_mark().into())?;
             }
             Err(error) => {
                 let error = serde_json::to_string(&error).map_err(js_error)?;

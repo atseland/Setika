@@ -14,6 +14,7 @@ type Engine = {
   ): { reply: string; files: WebFile[] };
   state(): string;
   dirty(): boolean;
+  task_mark(): number;
   /** `{ error }` når dokumentet ikke lar seg lagre; et unntak er en panic. */
   snapshot(): Snapshot | { error: string };
   restore(document: Uint8Array, settings: string, active: number, nextTask: number): string;
@@ -67,6 +68,9 @@ function watch(running: Engine) {
   timer = setTimeout(snapshot, SNAPSHOT_DELAY_MS);
 }
 
+/** Det siden følger etter hvert kall: om noe er ulagret, og id-en neste oppgave får. */
+const after = (running: Engine) => ({ dirty: running.dirty(), nextTask: running.task_mark() });
+
 function run(message: ToWorker) {
   if (message.type !== "call" || !engine) return;
   const running = engine;
@@ -79,12 +83,12 @@ function run(message: ToWorker) {
         message.file?.bytes,
       );
       post(
-        { type: "reply", id: message.id, reply, files, dirty: running.dirty() },
+        { type: "reply", id: message.id, reply, files, ...after(running) },
         files.map((f) => f.bytes.buffer),
       );
     } else {
       const reply = running.call(message.command, message.args);
-      post({ type: "reply", id: message.id, reply, files: [], dirty: running.dirty() });
+      post({ type: "reply", id: message.id, reply, files: [], ...after(running) });
     }
     watch(running);
   } catch (reason) {

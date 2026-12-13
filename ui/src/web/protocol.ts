@@ -37,8 +37,15 @@ export type ToWorker =
 
 export type FromWorker =
   | { type: "ready" }
-  /** `dirty`: er noe ulagret etter kallet? */
-  | { type: "reply"; id: number; reply: string; files: WebFile[]; dirty: boolean }
+  /** `dirty`: er noe ulagret etter kallet? `nextTask`: id-en neste oppgave får (`task_mark`). */
+  | {
+      type: "reply";
+      id: number;
+      reply: string;
+      files: WebFile[];
+      dirty: boolean;
+      nextTask: number;
+    }
   | { type: "snapshot"; snapshot: Snapshot }
   /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */
   | { type: "copyFailed"; error: string }

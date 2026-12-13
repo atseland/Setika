@@ -56,6 +56,8 @@ const pending = new Map<number, { command: Command; answer: (reply: string) => v
 let latest: Snapshot | null = null;
 /** Er noe ulagret etter siste svar fra motoren? */
 let dirty = false;
+/** Den høyeste id-en neste oppgave skulle fått, fra alle svarene; en ny motor starter der. */
+let nextTask = 1;
 /** Kopien kunne ikke tas sist; eleven er varslet til en kopi lykkes igjen. */
 let copyFailing = false;
 
@@ -70,7 +72,8 @@ function startWorker(): Worker {
     type: "start",
     engineUrl: ENGINE_URL,
     cancel: cancelBuffer,
-    restore: latest,
+    // Oppgaver lagt til etter kopien har fått id-er den ikke kjenner; de brukes ikke om igjen.
+    restore: latest && { ...latest, nextTask: Math.max(latest.nextTask, nextTask) },
   };
   started.postMessage(start);
   worker = started;
@@ -82,6 +85,7 @@ function receive(from: Worker, message: FromWorker) {
   if (message.type === "reply") {
     for (const file of message.files) download(file);
     dirty = message.dirty;
+    nextTask = Math.max(nextTask, message.nextTask);
     const call = pending.get(message.id);
     pending.delete(message.id);
     if (call?.command === "task_list" && message.reply.startsWith('{"ok"')) listed = generation;
