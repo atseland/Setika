@@ -10,6 +10,7 @@ publish.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 skolecas-expr.workspace = true
+# Instant og SystemTime som også virker i WebAssembly (webappen); ellers std::time.
 web-time = "1.1.0"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 

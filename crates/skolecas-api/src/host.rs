@@ -366,4 +366,16 @@ mod tests {
         assert_eq!(host.session.objects().len(), 1);
         let _ = fs::remove_dir_all(dir);
     }
+
+    // Webappen bygger motoren opp igjen fra en kopi etter en panic (`skolecas-web`).
+    #[test]
+    fn a_restored_copy_has_the_objects_and_counts_as_unsaved() {
+        let mut first = Host::new(None);
+        first.session.eval_input("a = 1");
+        let bytes = skolecas_doc::to_bytes(&first.to_document().unwrap()).unwrap();
+        let mut copy = Host::new(None);
+        copy.restore_copy(&skolecas_doc::from_bytes(&bytes).unwrap()).unwrap();
+        assert_eq!(copy.session.objects().len(), 1);
+        assert!(copy.dirty());
+    }
 }

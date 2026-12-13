@@ -13,6 +13,7 @@ skolecas-num.workspace = true
 skolecas-sheet.workspace = true
 skolecas-space.workspace = true
 serde.workspace = true
+# Instant og SystemTime som også virker i WebAssembly (webappen); ellers std::time.
 web-time = "1.1.0"
 
 [lints]

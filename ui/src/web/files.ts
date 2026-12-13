@@ -5,7 +5,7 @@ import type { WebFile } from "./protocol";
 
 /**
  * Filtypene velgeren viser for hver kommando i `FILE_READS`, som i appens dialoger
- * (`src-tauri/src/policy.rs`). `unit/web-files.test.ts` sjekker at alle er med.
+ * (`src-tauri/src/policy.rs`). `unit/web-files.test.mjs` sjekker at alle er med.
  */
 export const ACCEPT: Partial<Record<Command, string>> = {
   open: ".skcas",
