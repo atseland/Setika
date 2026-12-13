@@ -151,8 +151,7 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   Uten kjent oversikt over stasjonære punkter søker motoren i opptil åtte indre uttrykk.
   Kjente hjelpepunkter fordeles på høyst 32 delintervaller med opptil 60 punkter i hvert.
   Ved overskredet grense eller uenighet mellom oppdelingene får eleven en melding.
-  Ved kjente punkter, også endepunkter, som er over 100 ganger høyere i absoluttverdi enn naboene innenfor intervallet
-  i avstand 10⁻¹² prøves også avstander ned til 10⁻²⁰ [docs: grensene 100 og 10⁻²⁰ ble ikke funnet i koden ved gjennomgangen 2026-12-13]. En ukjent topp mellom alle prøvepunktene kan fortsatt overses.
+  En ukjent topp mellom alle prøvepunktene kan fortsatt overses.
 * **Røtter nær åpne kanter og poler** undersøkes på hver side av lineære grenser
   og rasjonale nullpunkter til polynomer opp til grad 12. For grad 2–12 prøves også
   irrasjonale grenser med eksakt forskyvning rundt en tilnærmet rot. Numerisk søk kan overse en grense.

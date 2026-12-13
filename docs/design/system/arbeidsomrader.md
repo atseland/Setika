@@ -10,7 +10,7 @@ Komponent: `Toppfelt`. Toppfeltet ligger rett på `papir` og har tre deler fra v
 
 - **Venstre:** logomerket og «SkoleCAS». Ved siden av står filknappen med dokumentnavn og status («Uten navn», «Ikke lagret»/«Lagret»). Den åpner Arkiv-menyen.
 - **Midten:** de seks arbeidsområdene som hovedfaner (`.fane.hovedfane`, `role="tab"`), i fast rekkefølge: 2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator. Fanen «2D» er CAS-arbeidsområdet (`app.cas`); panelet i den heter CAS-panelet. Valgt fane har `matte-flate` og `matte`-kant. Faner som er skjult i Innstillinger, forsvinner herfra, men fanen som er framme, blir stående.
-- **Høyre:** Angre, Gjør om og en skillelinje. Så kommer «Besvarelse» (knapp som viser eller skjuler besvarelsen ved siden av arbeidet), «Visning» med meny og menyknappen ☰ som åpner samme Arkiv-meny som filknappen. «Visning» har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Storskjerm og lenken «Flere innstillinger».
+- **Høyre:** Angre, Gjør om og en skillelinje. Så kommer «Besvarelse» (knapp som viser eller skjuler besvarelsen ved siden av arbeidet), «Visning» med meny og menyknappen ☰ som åpner samme Arkiv-meny som filknappen. «Visning» har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Lineær matematikk, Storskjerm og lenken «Flere innstillinger».
 - **Trange vinduer:** toppfeltet velger form etter hva som får plass: normal, kompakt (navnet og «Visning» står bare for skjermleser) og brutt (arbeidsområdene på en egen linje).
 
 **Arkiv-menyen** har disse gruppene:

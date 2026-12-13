@@ -38,7 +38,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | Kode | Feil | Kilde | Status |
 |---|---|---|---|
 | E10 | Store dokumenter. | [Ytelse](ytelse.md) | Ny CAS-rad i stor fil tok sist 270 ms i median. Grafikksvar kontrolleres bare for etterspurte rader. Gjenstår å redusere gjennomganger i `sync_where` ved endringer over mange viste rader og arbeidet med øyeblikksbilder under drag. K3 (egen stiltabell) er et forslag som endrer kontrakten. |
-| E20a | Smale topper, øvrige irrasjonale grenser og røtter uten fortegnsskifte i generelle uttrykk. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Tester dekker tredjegradsgrense, skalert dobbeltrot og smal topp ved begge endepunkter. Ukjente topper og røtter mellom prøvepunkter kan fortsatt overses. |
+| E20a | Smale topper, øvrige irrasjonale grenser og røtter uten fortegnsskifte i generelle uttrykk. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Tester dekker tredjegradsgrense, skalert dobbeltrot og smal topp ved begge endepunkter. Ukjente topper og røtter mellom prøvepunkter kan fortsatt overses. 2ef62f35 skrev i LIMITATIONS.md at kjente punkter over 100 ganger høyere enn naboene prøves ned til avstand 10⁻²⁰. [kode] Grensene ble ikke funnet i `skolecas-cas` 2026-12-13, så setningen er tatt ut til den er bygget og testet. |
 | E20b | Faktorer med mange kandidater og høy grad. | [Begrensninger](../crates/skolecas-cas/LIMITATIONS.md) | Eksakt differanse av kvadrater dekker flere tilfeller. Variabelskifte gir også faktorer av grad 9 i et polynom av grad 18. Generelt søk er fortsatt begrenset. |
 
 
@@ -85,7 +85,7 @@ Bygget og sjekket. Fjernes neste gang lista ryddes. (Punktene fra ryddingen 2026
 | S3 | Avbryt etter ett sekund i skrivebordsappens CAS. Regnemotoren sjekker avbrudd når den teller arbeid. Se `budget.rs` og `selftest/run.ts`. |
 | S4 | Brukeren forkastet flytende paneler. |
 | S5 | Numeriske, isolerte treff for kurve mot kurve eller flate i 3D. Se `isolated_curve_hits` i `space.rs`. |
-| S6 | Kommandoer, komplekse punkter og grafikk som PDF. Se `vectors.rs`, `cas_matrix_series.rs`, `paths.rs`, `viewstate.ts` og `export.rs`. Paneler utgår etter brukerens valg. |
+| S6 | Kommandoer, komplekse punkter og grafikk som PDF. Se `vectors.rs`, `cas_matrix_series.rs`, `paths.rs`, `viewstate.ts` og `export.rs`. Flytende paneler er forkastet av brukeren (S4, 2026-12-12). |
 | S7 | Pandas er med i den lokale Python-pakken. Se `python-packages.test.mjs` og `selftest/run.ts`. |
 | P5 | Ekte Tauri-app prøvd på Mac og i Windows 11-VM, både med og uten WebDriver-økt. Se [Windows-test](windows-test.md) og P4. Fysisk PC følges i B5. |
 | P8 | Escape lukker «Om SkoleCAS» i Windows 11 både fra WebDriver og via systemets tastatur. Se `Dialog.tsx` og `smoke.test.mjs`. |
@@ -99,11 +99,11 @@ Bygget og sjekket. Fjernes neste gang lista ryddes. (Punktene fra ryddingen 2026
 | E20d | Alle åtte eksempler gir eksakte antideriverte. `numeric_leftovers.rs` sammenligner den numeriske deriverte med integranden. |
 | E20e | `Rekke(r^k; k,0,∞)` gir symbolsk sum med konvergensvilkår i `cas_matrix_series.rs` og `cas.test.mjs`. |
 | B17 | «Forkast utkast» gjenoppretter godkjente punkter etter avvisning. Oppgavebytte er testet i `regresjon.test.mjs`. |
-| B2 | Brukerens valg. Aksenavn lagres i 3D og kan angres. Dokumentets navn kan endres under eksamen. Testet i `space.test.mjs` og `session/tests/settings.rs`. |
+| B2 | Brukerens valg B2a og B2b: aksenavn kan redigeres i 3D og under eksamen. At de lagres og kan angres, er agentens utforming. Testet i `space.test.mjs` og `session/tests/settings.rs`. |
 | B13 | Brukerens valg. `smoke.mjs` krever elleve beståtte elevflyter i hver av Chromium og WebKit før push. |
 | V1 | Brukerens valg. Forklaringer, ukjent Q, formel, rullemerke, fokus og forslag er sjekket i `CasRow`, `Clip`, `SettingsProperties`, `cas_tool_rows.rs` og `ytelse.test.mjs`. Merknaden om definisjoner utgår. |
 | V2 | Brukerens valg. Radmerking, feil ved senere definisjon, innsetting ved markøren og dialogene beholdes. Punkt får form og farge. `cas_tool_rows.rs` tester `LinjestykkeMedLengde(A, 3)` fra verktøy og tastatur. |
-| V3 | Brukerens valg. Godkjenning av testgjennomgangen. Se B16. |
+| V3 | Brukeren sa ja til agentens anbefaling «gjennomgå og godkjenn» (V3a, samlet svar 2026-12-12). Agenten kontrollerte mot koden og slettet og slo sammen tester. Brukeren har ikke godkjent hver sletting. Se B16. |
 | V4 | Brukerens valg. Vitest, lagret SymPy-fasit, fem samtidige testfiler, testvalg fra stier og to nettlesere. Se `TESTING.md`. Ingen samling av alle testbinærer uten målt gevinst. |
 | V6 | Brukerens valg. Fra regneark og markerte punkter til regresjon. Direkte minste kvadrater er valgfritt. Testet i `regresjon.test.mjs`, `sheet.test.mjs` og `regression_view.rs`. |
 | V7 | Brukerens valg. `Skjæring(kurve, plan)` søker numerisk i parameterintervallet, ellers i [−10, 10]. Se `space_rows.rs` og `space.rs`. |

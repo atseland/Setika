@@ -86,7 +86,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Matematikk har et uttalt navn for skjermleser: «16 opphøyd i en halv er lik 4, ans1».
 - Hver graf og figur har en tekstbeskrivelse laget fra det som er tegnet.
 - Kurver skilles med strektype, punktmerker og navn ved kurven, aldri bare farge. Innstillingen «Skill objekter med mønster og form» er på som standard.
-- Visning-menyen (og Innstillinger → Lesing og syn) har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Storskjerm og Figurer fra Python.
+- Visning-menyen (og Innstillinger → Lesing og syn) har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Lineær matematikk og Storskjerm.
 - Brukeren kan skjule arbeidsområder i toppfeltet (Innstillinger → Generelt) for å få færre valg.
 
 ## Avviklet – skal ikke bygges

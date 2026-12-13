@@ -4,7 +4,7 @@ Bestilt av brukeren: Haiku-agenter lister alle testene, deretter går Opus 5.5 (
 
 ## Oppfølging 2026-12-12
 
-Brukeren godkjente sletting og sammenslåing etter kontroll mot koden. Flere foreslåtte dubletter var allerede borte. Behold tester med selvstendig dekning.
+Brukeren sa ja til agentens anbefaling om å gjennomgå og godkjenne sletting og sammenslåing (V3a, samlet svar 2026-12-12); agenten kontrollerte mot koden og godkjente de enkelte slettingene. Flere foreslåtte dubletter var allerede borte. Behold tester med selvstendig dekning.
 
 - A1 og A2. Matematikk og feilmeldinger som var dekket i Rust er tatt ut av nettlesertestene. Intervalltilfellet med tangens er bevart i API-testen. Ytterverdier for verditabellen er flyttet til `sheet.rs`. Tidsmålingen uten påstander er fjernet fra `sample.rs`.
 - B. Ellipsens egenskaper ved flytting av brennpunkt testes i `skolecas-geo/tests/conics.rs`.
