@@ -19,6 +19,19 @@ fn shown(formula: &str, data: &[(&str, &str)]) -> String {
     s.display_text(at("Z1"))
 }
 
+// L4-G-02: en verdi på grensen telles bare i én av mindre, lik og større.
+#[test]
+fn a_boundary_value_is_counted_in_one_category_only() {
+    let data = [("B1", "=0.1+0.2"), ("B2", "=1.2-1")];
+    assert_eq!(shown("=AntallHvis(B1:B1; 0.3)", &data), "1");
+    assert_eq!(shown("=AntallHvis(B1:B1; \">0.3\")", &data), "0");
+    assert_eq!(shown("=AntallHvis(B1:B1; \"<=0.3\")", &data), "1");
+    assert_eq!(shown("=AntallHvis(B1:B1; \"<0.3\")", &data), "0");
+    assert_eq!(shown("=AntallHvis(B1:B1; \">=0.3\")", &data), "1");
+    assert_eq!(shown("=AntallHvis(B2:B2; \"<0.2\")", &data), "0");
+    assert_eq!(shown("=AntallHvis(B2:B2; \">0.2\")", &data), "0");
+}
+
 // KJ-8.
 #[test]
 fn undefined_conditions_are_not_counted_as_true() {
