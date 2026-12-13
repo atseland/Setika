@@ -9,6 +9,7 @@ function text(notice: AppNotice): string {
     file: notice.file ?? "",
     copy: notice.movedTo ?? "",
     version: notice.version ?? "",
+    tasks: notice.tasks ?? "",
   };
   return t(`appdata.${notice.kind}`, params);
 }

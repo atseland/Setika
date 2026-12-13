@@ -85,6 +85,8 @@ impl Server {
             // Som å starte appen på nytt: bare det som ligger på disk overlever.
             "test_restart" => {
                 let mut host = lock(&self.host);
+                // Den gamle økten slutter først, så låsen på kopien slippes (som ved et krasj).
+                *host = Host::new(None);
                 *host = self.new_host();
                 Ok(Value::Null)
             }
@@ -92,6 +94,8 @@ impl Server {
             "test_reset" => {
                 let mut host = lock(&self.host);
                 let data = self.work.join("data");
+                // Den gamle økten slutter først, så ingen fil i mappen er åpen (Windows).
+                *host = Host::new(None);
                 if data.exists() {
                     std::fs::remove_dir_all(&data).map_err(raw)?;
                 }

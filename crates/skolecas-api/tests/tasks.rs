@@ -181,6 +181,8 @@ fn the_backup_restores_every_task() {
     let mut host = Host::new(Some(data.clone()));
     two_tasks(&mut host);
     host.autosave().unwrap();
+    // Økten krasjer.
+    drop(host);
     let mut again = Host::new(Some(data));
     assert!(again.recoverable().is_some());
     again.recover(true).unwrap();

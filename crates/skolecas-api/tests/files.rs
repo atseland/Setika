@@ -415,23 +415,103 @@ fn an_unanswered_backup_survives_saving_and_closing() {
     let mut first = Host::new(Some(data.clone()));
     input(&mut first, "a = 41");
     first.autosave().unwrap();
+    // Økten krasjer: operativsystemet slipper låsen, og kopien blir liggende.
+    drop(first);
 
     let mut second = Host::new(Some(data.clone()));
     assert!(second.recoverable().is_some());
     input(&mut second, "b = 1");
     second.save_to(dir.join("annen.skcas")).unwrap();
     assert!(second.recoverable().is_some(), "lagring forkastet spørsmålet");
-    assert!(Host::new(Some(data.clone())).recoverable().is_some(), "lagring slettet kopien");
+    // Økten krasjer før svaret.
+    drop(second);
+    let mut second = Host::new(Some(data.clone()));
+    assert!(second.recoverable().is_some(), "lagring slettet kopien");
     // Lukking uten å lagre.
     second.discard_autosave().unwrap();
-    assert!(Host::new(Some(data.clone())).recoverable().is_some(), "lukking slettet kopien");
+    drop(second);
+    let mut second = Host::new(Some(data.clone()));
+    assert!(second.recoverable().is_some(), "lukking slettet kopien");
 
     second.recover(true).unwrap();
     assert!(second.session.objects().iter().any(|o| o.name.as_deref() == Some("a")));
+    // Gjenopprettet og ulagret: kopien står fortsatt, og tilbys etter et nytt krasj.
+    drop(second);
 
     let mut third = Host::new(Some(data.clone()));
+    assert!(third.recoverable().is_some());
     third.recover(false).unwrap();
+    drop(third);
     assert!(Host::new(Some(data)).recoverable().is_none());
+}
+
+// L5-C-1 / L5-G-2: to økter mot samme datamappe (to vinduer) har hver sin kopi og rører aldri
+// hverandres.
+#[test]
+fn two_live_sessions_keep_their_own_backups() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    let mut a = Host::new(Some(data.clone()));
+    input(&mut a, "a = 1");
+    a.autosave().unwrap();
+
+    // B startes mens A lever: A sin kopi er ikke en kopi etter et krasj.
+    let mut b = Host::new(Some(data.clone()));
+    assert!(b.recoverable().is_none(), "B tilbyr kopien til A, som lever");
+    input(&mut b, "b = 2");
+    b.autosave().unwrap();
+    // Å forkaste og lagre i B sletter ikke A sin kopi, og omvendt.
+    b.save_to(dir.join("b.skcas")).unwrap();
+    let c = Host::new(Some(data.clone()));
+    assert!(c.recoverable().is_none(), "A sin kopi tilbys en tredje økt mens A lever");
+    drop(c);
+    input(&mut a, "a2 = 3");
+    a.autosave().unwrap();
+
+    // A krasjer; B lever videre. Neste økt tilbyr bare A sin kopi.
+    drop(a);
+    let mut next = Host::new(Some(data));
+    assert!(next.recoverable().is_some(), "A sin kopi ble borte");
+    next.recover(true).unwrap();
+    let names: Vec<_> = next.session.objects().iter().filter_map(|o| o.name.clone()).collect();
+    assert!(names.contains(&"a".to_owned()) && names.contains(&"a2".to_owned()), "{names:?}");
+    drop(b);
+}
+
+// Kopien fra før hver økt fikk sin egen (`autosave.skcas`) tas fortsatt imot.
+#[test]
+fn a_backup_from_before_per_session_files_is_still_offered() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    let mut first = Host::new(Some(data.clone()));
+    input(&mut first, "a = 41");
+    first.autosave().unwrap();
+    drop(first);
+    let copy = fs::read_dir(&data)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "skcas"))
+        .unwrap();
+    fs::rename(&copy, data.join("autosave.skcas")).unwrap();
+    // Låsfilen etter den gamle økten ryddes først når den er over et minutt gammel.
+    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
+    for lock in fs::read_dir(&data)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "lock"))
+    {
+        fs::File::options().write(true).open(lock.path()).unwrap().set_modified(old).unwrap();
+    }
+
+    let mut next = Host::new(Some(data.clone()));
+    assert!(next.recoverable().is_some());
+    next.recover(false).unwrap();
+    drop(next);
+    assert!(Host::new(Some(data.clone())).recoverable().is_none());
+    // Rent etter en vanlig avslutning: ingen kopier og ingen låsfiler.
+    let left: Vec<_> = fs::read_dir(&data).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert!(left.iter().all(|n| !n.to_string_lossy().starts_with("autosave")), "{left:?}");
 }
 
 // CSV-eksport av tekst som ser ut som formler.
