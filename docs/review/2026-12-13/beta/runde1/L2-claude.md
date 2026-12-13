@@ -1,6 +1,6 @@
 # L2 CAS-matematikk, runde 1 (Claude Opus 5.5)
 
-Korpus: 560 oppgaver i lærebokstil (1T, 1P, R1, R2, S1, S2) i to runder, pluss ca. 90 oppfølgingssaker.
+Korpus: 560 oppgaver i lærebokstil (1T, 1P, R1, R2, S1, S2) i to runder, pluss ca. 170 oppfølgingssaker.
 Alt kjørt gjennom `gap_runner` (debug-bygg, main 37615588) og sammenlignet med SymPy (tall og
 uttrykk sammenlignes numerisk i flere punkter; mengder, intervaller og meldinger er lest for hånd).
 Skript og rådata: `/tmp/skolecas-beta-r1/L2-claude/` (`corpus.py`, `corpus2.py`, `run.py`,
@@ -123,23 +123,27 @@ fant av feil eller villedende svar.
   semikolon), eller si i meldingen at bokstaver utenom variabelen ikke støttes.
 - Sikkerhet: høy
 
-### L2-C-6: Bytt i en løsning med betingelse viser løsningen selv når betingelsen er usann
+### L2-C-6: Bytt i en løsning med betingelse viser løsningen selv når betingelsen blir usann
 - Alvor: viktig
-- Hvor: CAS, `Bytt` på en rad med `Løs` og parameter (arbeidsflyten V5 i `docs/gjenstar.md`)
+- Hvor: CAS, `Bytt` på en rad med `Løs` og parameter (samme kommando som V5 i `docs/gjenstar.md`,
+  der den brukes på en funksjon)
 - Gjenskaping: rad 1 `Løs(x^2 + k x + 4 = 0; x)`, rad 2 `Bytt($1; k = 0)`. Tilsvarende
   `Løs(x^2 = a; x)` med `Bytt($1; a = -4)`, `Løs(sqrt(x) = a; x)` med `Bytt($1; a = -2)` og
   `Løs(e^x = k; x)` med `Bytt($1; k = -1)`.
 - Observert: `{x = -2*i når -16 ≥ 0, x = 2*i når -16 ≥ 0}`; `{x = -2*i når -4 ≥ 0, x = 2*i når
   -4 ≥ 0}`; `{x = 4 når -2 ≥ 0}`; `{x = ln(-1) når -1 > 0}`. Betingelsen er et tallutsagn som er
   usant, men står igjen som vilkår, og løsningene vises med «→». I det tredje tilfellet er
-  `x = 4` en falsk løsning av `sqrt(x) = -2`.
-- Forventet: `{}` (ingen reelle løsninger) når betingelsen blir et usant tallutsagn, og
-  betingelsen fjernet når den blir sann. Å løse med parameter og så sette inn verdier
-  («for hvilke k har likningen to løsninger, prøv k = 0») er en vanlig R1/S1-oppgave.
-- Bevis: [kjørt] `p7.jsonl` b0–b4. LIMITATIONS.md:189 nevner at motstridende antakelser kan gi
-  betingelser som aldri holder, men ikke at `Bytt` med tall lar usanne tallutsagn stå.
-- Forslag: regn ut betingelser uten bokstaver etter `Bytt`; usann fjerner grenen, sann fjerner
-  vilkåret.
+  `x = 4` en falsk løsning av `sqrt(x) = -2`. Når betingelsen blir sann, virker det:
+  `Bytt($1; k = 5)` gir `x = -4 ∨ x = -1` og `Bytt($1; a = 4)` gir `x = -2 ∨ x = 2`, uten vilkår.
+- Forventet: `{}` (ingen reelle løsninger) når betingelsen blir et usant tallutsagn. Å løse med
+  parameter og så sette inn verdier («for hvilke k har likningen to løsninger, prøv k = 0») er en
+  vanlig R1/S1-oppgave, og det er nettopp verdiene utenfor betingelsen læreren vil vise.
+- Bevis: [kjørt] `p7.jsonl` b0–b4, `p10.jsonl` c1–c2. LIMITATIONS.md:189-190 sier at «motstridende
+  antakelser kan gi en løsning med betingelser som aldri holder» (eksempelet er antakelser i
+  `Løs`). Her er det ingen antakelse, bare et tallutsagn som motoren alt fjerner når det er sant,
+  så jeg regner det som udokumentert.
+- Forslag: når et tallutsagn i betingelsen er usant etter `Bytt`, fjern grenen (og gi `{}` når
+  ingen er igjen), slik sanne utsagn alt fjernes.
 - Sikkerhet: høy på at det skjer; middels på hvor ofte lærere bruker `Bytt` på løsninger
 
 ### L2-C-7: Absoluttverdien av et komplekst tall står uregnet, også med Numerisk
@@ -218,6 +222,23 @@ fant av feil eller villedende svar.
 - Forslag: avvis tallgrunntall ≤ 0 eller lik 1 før inversjonen, eller prøv vilkår uten den ukjente.
 - Sikkerhet: høy på symptomet; middels på årsaken
 
+### L2-C-13: Ulikhet med abs-sum sier «Likningen har uendelig mange løsninger», også når ingen x passer
+- Alvor: mindre (abs-summer er sjeldne i VGS, men meldingen sier det motsatte av svaret)
+- Hvor: CAS
+- Gjenskaping: `Løs(abs(x - 1) + abs(x + 1) < 2)`, `Løs(abs(x - 1) + abs(x + 1) >= 2)`,
+  `Løs(abs(x - 1) + abs(x + 1) <= 2)`
+- Observert: alle tre gir feilen `cas.infinitelyManySolutions`: «Likningen har uendelig mange
+  løsninger.» Ulikheter med samme venstreside og annen høyreside virker:
+  `Løs(abs(x - 1) + abs(x + 1) <= 4)` gir `{-2 <= x and x <= 2}`.
+- Forventet: `{}`, `{x ∈ ℝ}` og `{-1 <= x and x <= 1}`. Den første har ingen løsninger, men
+  meldingen sier uendelig mange.
+- Bevis: [kjørt] `p9.jsonl` h6, `p10.jsonl` c3–c6. [kode] `inequality.rs:168-192`: fortegnsskjemaet
+  henter nullpunktene til `venstre − høyre` med `solve::zeros`; når differansen er null på et helt
+  intervall, gir det feilen for likningen, og den sendes uendret videre (`Err(e) => return Err(e)`).
+- Forslag: i ulikheter, la et nullintervall bli to delepunkter (endene) i fortegnsskjemaet, eller
+  i det minste fang feilen og gi en melding om ulikheten.
+- Sikkerhet: høy
+
 ## Ikke rapportert som funn (står i LIMITATIONS eller er bevisste valg)
 
 - Kommaform `Integral(f, x, 0, 1)`, `Grense(f, x, 0)`, `Sum(k, k, 1, n)` gir klare meldinger med
@@ -228,8 +249,7 @@ fant av feil eller villedende svar.
   `{x ∈ ℝ}` sier bokstavelig noe som er galt. Ikke blokker, siden det er dokumentert.
 - `Løs(abs(x) = x)` og `Løs(sqrt(x^2) = x)` gir «uendelig mange løsninger» i stedet for `x ≥ 0`
   (samme klasse som `floor(x) = 2` i LIMITATIONS). Det samme gjelder `Løs(abs(x - 3) + abs(x + 1) = 4)`
-  (svar `-1 ≤ x ≤ 3`), og ulikheten `Løs(abs(x - 1) + abs(x + 1) <= 2)` gir samme feil med ordet
-  «Likningen». Hvis dette ikke er ment å dekkes av LIMITATIONS, er det et mindre funn.
+  (svar `-1 ≤ x ≤ 3`). Ulikhetene i samme klasse er L2-C-13.
 - `Sum(1/(k(k + 1)); k, 1, n)` står uregnet; `Sum(1/k^2; k, 1, ∞)` avvises (LIMITATIONS).
 - Riktige, men tunge former: `Sum(1/2^k; k, 0, n)` gir `2 - 2*(1/2)^(n + 1)`,
   `Faktoriser(0.5x^2 - 2)` gir `(x - 2)*(x + 2)*0.5`, `Polynomdivisjon(x^3, x - 0.5)` gir
@@ -257,7 +277,10 @@ fant av feil eller villedende svar.
 - Kodelesing: `solve/mod.rs`, `solve/candidates.rs` (numerisk søk, `search`, kontroll av kandidater),
   `solve/inversion.rs` og `solve/forms.rs` (kvadrering, abs, logaritmer, sin/cos-former,
   eksponentialformer: hvilke omforminger som merker kandidaten for kontroll),
-  `constraint.rs` (definisjonsmengde), `series.rs`, `numeric.rs`/`number.rs` (formatering).
+  `constraint.rs:282-306` (vilkår for definisjonsmengde per funksjon), `inequality.rs:160-405`
+  (ulikheter løses med fortegnsskjema over nullpunkter, nevnerens nullpunkter og grensene for
+  definisjonsmengden, og hvert intervall prøves i flere punkter; det ganges ikke gjennom med
+  uttrykk som kan skifte fortegn), `series.rs`, `numeric.rs`/`number.rs` (formatering).
   Etter kodelesingen kjørte jeg 65 målrettede saker mot de umerkede stiene (`p8`, `p9`: log med
   tallgrunntall, asin/acos/atan utenfor verdimengden, også i grader, `x^(1/n)` med negativ høyre
   side, `ln(x^2) = 2ln(x + 1)`, abs-summer, ulikheter med nevnere og røtter, bestemte integraler
@@ -268,8 +291,8 @@ fant av feil eller villedende svar.
 
 - `LøsODE`, `Taylorpolynom`, `Delbrøk` utover ett tilfelle, `Produkt`, vektorer i CAS.
 - `NLøs`/`Nullpunkt` med intervall utover enkelttilfeller.
-- Kodelesing av `solve/cases.rs`, `solve/edge.rs`, `inequality.rs` og `integrate/definite.rs`.
-  Disse er bare dekket med svartesting (over).
+- Kodelesing av `solve/cases.rs`, `solve/edge.rs` og `integrate/definite.rs`, og resten av
+  `constraint.rs`. Disse er bare dekket med svartesting (over).
 - Nynorsk og engelsk kommandonavn og meldinger.
 
 ## Ikke verifisert
@@ -278,5 +301,8 @@ fant av feil eller villedende svar.
   CAS-visningen (for eksempel om «=»-linjen i L2-C-2 vises sammen med en ≈-linje), har jeg bare
   lest av `ResultLines.tsx`, ikke sett.
 - Om kalkulatoren og regnearket bruker samme formatering av store tall som i L2-C-2.
+- L2-C-6 er kjørt med `$1` i `gap_runner`; at radreferansen og `Bytt` oppfører seg likt i appen,
+  er ikke sett.
+- Årsaken i L2-C-12 (hvorfor vilkårene fra `constraint.rs` ikke stopper kandidaten) er ikke sporet.
 - Årsaken i L2-C-4: at meldingen kommer fra det globale søket, er lest i koden; hvorfor intervallet
   ikke begrenser det, er ikke sporet.
