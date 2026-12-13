@@ -265,7 +265,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.equal(names.filter((n) => n === "Løs").length, 1);
     // Valget av en kategori viser den alfabetisk, med konstantene til slutt.
     await help().getByRole("combobox", { name: "Kategori" }).selectOption("algebra");
-    await t.until(async () => (await sections())[0][1][0] === "Bytt", "algebra");
+    await t.until(async () => (await sections())[0][1][0] === "Arg", "algebra");
     const algebra = await sections();
     assert.deepEqual(
       algebra.map(([h]) => h),

@@ -20,6 +20,8 @@ fn engines() -> Vec<(&'static str, Vec<&'static str>)> {
         ("konstanter", skolecas_expr::constant_names().collect()),
         ("CAS", skolecas_cas::command_names().collect()),
         ("regneark", skolecas_geo::spreadsheet::function_names().collect()),
+        // Grensesnittet utfører disse; hjelpen må likevel kjenne dem.
+        ("grensesnitt", commands::names(Owner::View).collect()),
     ]
 }
 
@@ -153,6 +155,9 @@ fn run_on(
         Some(alias) => spelled(entry, &prepared.line, alias),
         None => prepared.line,
     };
+    if entry.interface {
+        return view_example(&line);
+    }
     match field {
         Field::Algebra => match s.eval_input(&line) {
             InputResult::Ok { object } => match object.error {
@@ -183,6 +188,41 @@ fn run_on(
             if shown["kind"] == "number" { Ok(()) } else { Err(shown.to_string()) }
         }
     }
+}
+
+/// Utsnittskommandoene utføres av grensesnittet, ikke av en motor. Eksempelet er riktig når det
+/// leses som ett kall til en rad i registeret med `Owner::View`, som tar antallet argumenter.
+fn view_example(line: &str) -> Result<(), String> {
+    // Parseren kjenner ikke navnene (grensesnittet leser teksten selv), så kallet deles for hånd.
+    let call = line.strip_suffix(')').and_then(|head| head.split_once('('));
+    let Some((name, inner)) = call else { return Err(format!("{line} er ikke et kall")) };
+    let count = if inner.trim().is_empty() { 0 } else { inner.split(',').count() };
+    match commands::find_any_case(Owner::View, name) {
+        Some(row) if row.arity.accepts(count) => Ok(()),
+        _ => Err(format!("{line}: ingen utsnittskommando tar {count} argumenter")),
+    }
+}
+
+/// Utsnittskommandoene kjenner ingen motor: teksten som når en motor, gir det den ga før de ble
+/// registrert, og de tilbys ikke i 3D.
+#[test]
+fn view_commands_are_only_for_the_interface() {
+    for text in ["ZoomInn(2)", "ZoomUt()", "ZoomIn(2)", "Vinduoppsett(-2, 2, -3, 3)", "SetView()"] {
+        let mut s = session();
+        assert!(
+            matches!(s.eval_input(text), InputResult::Error { ref error, .. } if error.code == "unknownFunction"),
+            "{text}"
+        );
+        assert!(!skolecas_geo::engine_command_names().any(|n| text.starts_with(n)), "{text}");
+    }
+    let suggested = |surface| {
+        let mut s = session();
+        s.set_surface(surface);
+        let context = CompletionContext { field: Field::Cas, ..Default::default() };
+        at_end(&s, "Zoom", &context).suggestions.iter().any(|x| x.id == "ZoomInn")
+    };
+    assert!(suggested(SurfaceKind::Plane));
+    assert!(!suggested(SurfaceKind::Space));
 }
 
 /// Linjen med et annet av oppføringens navn.
@@ -676,7 +716,8 @@ fn every_command_name_of_every_engine_is_read_as_a_call() {
     let constants: BTreeSet<&str> = skolecas_expr::constant_names().collect();
     let mut failures = Vec::new();
     for (engine, names) in engines() {
-        if engine == "konstanter" {
+        // Utsnittskommandoene leses av grensesnittet som tekst (`viewCommand`), ikke av parseren.
+        if engine == "konstanter" || engine == "grensesnitt" {
             continue;
         }
         for name in names {

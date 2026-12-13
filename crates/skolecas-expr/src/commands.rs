@@ -8,6 +8,9 @@
 //!
 //! Slik legges en kommando til: en rad i [`COMMANDS`] (og en variant i operasjonen), grenen i
 //! motoren, og en oppføring med hjelpetekst i `skolecas-api/src/commands_help/registry.rs`.
+//! Utsnittskommandoene ([`Owner::View`]) har ingen motor: grensesnittet utfører dem, og navnene
+//! går til det gjennom `VIEW_COMMANDS` i `ui/src/generated/contract.ts`. Oppføringen i hjelpen
+//! merkes `.interface()`.
 //!
 //! Rekkefølgen i tabellen betyr noe på to måter: konstruksjonsvarianter som deler navn prøves i
 //! den rekkefølgen, og den første skrivemåten av en konstruksjonskommando er den som lagres og
@@ -286,6 +289,15 @@ pub enum ActionOp {
     SetValue,
 }
 
+/// Kommandoene som flytter utsnittet i grafikkfeltet. Grensesnittet utfører dem; ingen motor gjør.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewOp {
+    ZoomIn,
+    ZoomOut,
+    /// `Vinduoppsett()` gjenoppretter standardutsnittet; med fire tall er det xmin, xmaks, ymin, ymaks.
+    SetView,
+}
+
 /// Sannsynlighetsfordelingene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Distribution {
@@ -423,6 +435,7 @@ pub enum Op {
         inverse: bool,
     },
     Sheet(SheetOp),
+    View(ViewOp),
 }
 
 /// Motoren, eller delen av en motor, som tolker en kommando.
@@ -444,6 +457,8 @@ pub enum Owner {
     Action,
     Distribution,
     Sheet,
+    /// Grensesnittet, ikke en motor.
+    View,
 }
 
 impl Op {
@@ -465,6 +480,7 @@ impl Op {
             Op::Action(_) => Owner::Action,
             Op::Distribution { .. } => Owner::Distribution,
             Op::Sheet(_) => Owner::Sheet,
+            Op::View(_) => Owner::View,
         }
     }
 }
@@ -593,7 +609,7 @@ fn parameter(word: &str) -> Message {
 /// Eierne, i den rekkefølgen de går foran hverandre når de deler et navn. En eier som står foran
 /// [`Owner::Construction`] og kjenner igjen argumentene, tar kallet fra konstruksjonskommandoen
 /// med samme navn (`Normal` med tall er fordelingen, `Vektor(P)` er en stedsvektor).
-pub const PRECEDENCE: [Owner; 16] = [
+pub const PRECEDENCE: [Owner; 17] = [
     Owner::Action,
     Owner::Space,
     Owner::Distribution,
@@ -610,6 +626,7 @@ pub const PRECEDENCE: [Owner; 16] = [
     Owner::Cas,
     Owner::Measure,
     Owner::Sheet,
+    Owner::View,
 ];
 
 /// Rekken `Sum(k^2; k, 1, 10)` og `Produkt(k; k, 1, 5)`: leddet, løpevariabelen og grensene som
@@ -742,6 +759,7 @@ use MeasureOp as M;
 use Param::{Count, Expr, Index, Number, Object as O, Objects};
 use RegressionOp as R;
 use SpaceOp as S;
+use ViewOp as V;
 
 /// Alle kommandoene.
 pub static COMMANDS: &[Command] = &[
@@ -1048,6 +1066,11 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Action(A::Show), (1, ANY), &[nb("Vis"), en("Show")]),
     row(Op::Action(A::Hide), (1, ANY), &[nb("Skjul"), en("Hide")]),
     row(Op::Action(A::SetValue), (2, 2), &[nb("SettVerdi"), en("SetValue")]),
+    // Utsnittet i grafikkfeltet; grensesnittet utfører dem. `Vinduoppsett` tar ingen eller fire
+    // tall, men raden kan bare si 0 til 4; grensesnittet avviser de andre antallene.
+    row(Op::View(V::ZoomIn), (0, 1), &[nb("ZoomInn"), en("ZoomIn")]),
+    row(Op::View(V::ZoomOut), (0, 1), &[nb("ZoomUt"), en("ZoomOut")]),
+    row(Op::View(V::SetView), (0, 4), &[nb("Vinduoppsett"), en("SetView")]),
     // Sannsynlighetsfordelinger.
     distribution(Distribution::Binomial, false, &[nb("Binomisk"), en("Binomial")]),
     distribution(Distribution::Binomial, true, &[nb("InversBinomisk"), en("InverseBinomial")]),

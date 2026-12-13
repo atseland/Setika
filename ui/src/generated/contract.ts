@@ -299,6 +299,22 @@ export const TOOL_IDS = [
 ] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 
+/** Skrivemåtene til utsnittskommandoene, fra kommandoregisteret. Grensesnittet utfører dem. */
+export const VIEW_COMMANDS = {
+  zoomIn: [
+    "ZoomInn",
+    "ZoomIn",
+  ],
+  zoomOut: [
+    "ZoomUt",
+    "ZoomOut",
+  ],
+  setView: [
+    "Vinduoppsett",
+    "SetView",
+  ],
+} as const;
+
 /** Feilkoden når motoren har krasjet og blitt startet på nytt. */
 export const ENGINE_PANIC = "enginePanic";
 /** Foran navnet på et verktøy brukeren har laget. */

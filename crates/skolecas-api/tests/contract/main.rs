@@ -311,6 +311,19 @@ fn list(name: &str, one: &str, values: &[&str]) -> String {
     )
 }
 
+/// Utsnittskommandoene med alle skrivemåtene fra registeret, som oppføringer i et objekt.
+fn view_commands() -> String {
+    use skolecas_expr::commands::{self, Op, ViewOp};
+    [("zoomIn", ViewOp::ZoomIn), ("zoomOut", ViewOp::ZoomOut), ("setView", ViewOp::SetView)]
+        .iter()
+        .map(|(key, op)| {
+            let row = commands::get(Op::View(*op)).expect("utsnittskommandoen står i registeret");
+            let names: Vec<&str> = row.spellings().collect();
+            format!("\n  {key}: [{}\n  ],", quoted(&names).replace("\n  ", "\n    "))
+        })
+        .collect()
+}
+
 #[test]
 fn generated_types_are_up_to_date() {
     let types = typescript::declarations(&root().join("crates"), TYPES, OVERRIDES);
@@ -333,6 +346,8 @@ fn generated_constants_are_up_to_date() {
          /** Kommandoer som kan vise en filvelger. */\n\
          export const FILE_COMMANDS: readonly Command[] = [{files}\n];\n\n\
          {lists}\n\
+         /** Skrivemåtene til utsnittskommandoene, fra kommandoregisteret. Grensesnittet utfører dem. */\n\
+         export const VIEW_COMMANDS = {{{view}\n}} as const;\n\n\
          /** Feilkoden når motoren har krasjet og blitt startet på nytt. */\n\
          export const ENGINE_PANIC = \"{ENGINE_PANIC}\";\n\
          /** Foran navnet på et verktøy brukeren har laget. */\n\
@@ -356,6 +371,7 @@ fn generated_constants_are_up_to_date() {
          /** CSS-variablene objekter får farge fra, i rekkefølge. */\n\
          export const OBJECT_PALETTE = [{palette}\n] as const;\n",
         files = quoted(&FILE_COMMANDS),
+        view = view_commands(),
         lists = [
             list("DISTRIBUTIONS", "Distribution", &distributions),
             list("LANGUAGES", "Language", &languages),

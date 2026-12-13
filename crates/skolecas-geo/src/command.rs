@@ -690,7 +690,8 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
         | Owner::Path
         | Owner::Series
         | Owner::Regression
-        | Owner::Sheet => false,
+        | Owner::Sheet
+        | Owner::View => false,
     }
 }
 
