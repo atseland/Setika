@@ -67,7 +67,9 @@ pub use budget::{
     cancel_calculation, cancellable, independent_calculations_allowed, with_time_limit,
 };
 pub use command::command_names;
-pub use command::{Mode, Where, command_op, eval_command, eval_graph, is_command};
+pub use command::{
+    Mode, Where, command_op, eval_command, eval_command_written, eval_graph, is_command,
+};
 pub use condition::{
     ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,
     join_solutions, solution_groups, split_condition,

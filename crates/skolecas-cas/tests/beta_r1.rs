@@ -73,6 +73,45 @@ fn sensitive_functions_are_not_guessed() {
     ]);
 }
 
+/// Feilkoden, eller svaret som tekst.
+fn code(input: &str) -> String {
+    match run_mode(input, Mode::Exact) {
+        Ok(text) => text,
+        Err(e) => e.message().code.to_string(),
+    }
+}
+
+/// L2-C-1: antall ledd er et helt tall, minst så stort at summen er tom.
+#[test]
+fn sum_equations_give_whole_counts() {
+    let table = [
+        ("Løs(Sum(2k; k, 1, n) = 110; n)", "{n = 10}"),
+        ("Løs(Sum(k; k, 1, n) = 55; n)", "{n = 10}"),
+        ("Løs(Sum(k; k, 0, n) = 55)", "{n = 10}"),
+        ("Løs(AritmetiskSum(3, 4, n) = 210; n)", "{n = 10}"),
+        ("Løs(Sum(3k + 2; k, 1, n) = 670; n)", "{n = 20}"),
+        ("Løs(GeometriskSum(2, 3, n) = 242; n)", "{n = 5}"),
+        ("Løs(AritmetiskLedd(3, 4, n) = 39; n)", "{n = 10}"),
+        ("Løs(Sum(k; k, 1, n) = 0; n)", "{n = 0}"),
+        ("Løs(Sum(k; k, 1, n) > 100; n)", "{n > 3*sqrt(89)/2 - 1/2}"),
+        // Ingen hele tall passer: en melding som viser til ulikheten.
+        ("Løs(Sum(k; k, 1, n) = 56; n)", "cas.countNotWhole"),
+        ("Løs(AritmetiskLedd(3, 4, n) = 40; n)", "cas.countNotWhole"),
+        ("Løs(Sum(5*1.03^(k-1); k, 1, n) = 100; n)", "cas.countNotWhole"),
+        // Med bokstaver kan ikke heltallet kontrolleres.
+        // Røtter med bokstaver kan ikke sjekkes mot grensen: ærlig nei, ikke en negativ rot.
+        ("Løs(Sum(k; k, 1, n) = a; n)", "cas.boundUndecided"),
+    ];
+    let failures: Vec<String> = table
+        .iter()
+        .filter(|(input, expected)| code(input) != *expected)
+        .map(|(input, expected)| {
+            format!("{input}\n    ventet: {expected}\n    fikk:   {}", code(input))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-G-1: en identitet gjelder bare der uttrykket er definert, også med grenser på den ukjente.
 #[test]
 fn identity_keeps_the_domain() {

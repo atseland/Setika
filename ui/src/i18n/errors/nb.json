@@ -165,6 +165,8 @@
   "error.cas.percentOfZero": "Prosentvis endring er ikke definert når den gamle verdien er 0.",
   "error.cas.argumentCount": "Feil antall argumenter.",
   "error.cas.termCount": "Antall ledd (n) må være et helt tall som er minst 1.",
+  "error.cas.countNotWhole": "Ingen hele antall ledd passer. Bruk en ulikhet, for eksempel Sum(…) ≥ 100, for å finne hvor mange ledd som trengs.",
+  "error.cas.countWithParameters": "Antallet ledd avhenger av en bokstav, så det kan ikke avgjøres om det er et helt tall. Sett inn et tall for bokstaven.",
   "error.cas.geometricDiverges": "Den geometriske rekken konvergerer ikke: |k| ≥ 1.",
   "error.cas.geometricOnlyBelowOne": "Den geometriske rekken konvergerer bare når |k| < 1.",
   "error.cas.geometricUnknown": "Kan ikke avgjøre om |k| < 1.",

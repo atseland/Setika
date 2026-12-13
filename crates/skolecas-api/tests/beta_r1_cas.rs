@@ -57,3 +57,13 @@ fn the_decimal_line_keeps_its_digits() {
     let numeric = lines(&[("(sin(π + 10^-16) - sin(π))/10^-16", CasMode::Numeric)], false);
     assert_eq!(numeric, ["ERR cas.unreliableDecimal"]);
 }
+
+/// L2-C-1: i en rad regnes `Sum(…)` ut før `Løs` får likningen, så antallet ledd må leses fra
+/// raden slik den er skrevet.
+#[test]
+fn sum_equations_in_a_row_give_whole_counts() {
+    assert_eq!(exact(&["Løs(Sum(2k; k, 1, n) = 110; n)"]), ["gives n = 10"]);
+    assert_eq!(exact(&["Løs(GeometriskSum(2, 3, n) = 242)"]), ["gives n = 5"]);
+    assert_eq!(exact(&["Løs(Sum(k; k, 1, n) >= 55; n)"]), ["gives {n >= 10}"]);
+    assert_eq!(exact(&["Løs(AritmetiskLedd(3, 4, n) = 40)"]), ["ERR cas.countNotWhole"]);
+}

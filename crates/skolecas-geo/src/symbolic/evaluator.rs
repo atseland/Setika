@@ -429,7 +429,12 @@ impl Evaluator<'_> {
         {
             return Ok(Expr::call(name, ready));
         }
-        let result = cas::eval_command(name, &ready, cas::Mode::Exact).map_err(|e| e.message())?;
+        // Første argument slik det står skrevet: `Løs` leser antall ledd i rekker der (L2-C-1).
+        let result = match args.first() {
+            Some(written) => cas::eval_command_written(name, &ready, cas::Mode::Exact, written),
+            None => cas::eval_command(name, &ready, cas::Mode::Exact),
+        }
+        .map_err(|e| e.message())?;
         Ok(match result {
             Expr::Assign { params: Some(_), mut pieces, .. } if pieces.len() == 1 => {
                 pieces.remove(0).value

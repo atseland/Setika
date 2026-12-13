@@ -4,6 +4,7 @@ use skolecas_expr::commands::{self, CasOp, Op, Owner};
 use skolecas_expr::msg;
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_function};
 
+mod counts;
 mod run;
 
 use run::run;
@@ -344,6 +345,17 @@ fn implicit_products(e: &Expr, var: &str) -> Expr {
 
 /// Utfør kommandoen `name` med argumentene `args`.
 pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
+    eval_counting(name, args, mode, None)
+}
+
+/// Som [`eval_command`] for argumenter som allerede er regnet ut, med første argument slik det
+/// var skrevet (`written`). Der leses antall ledd i rekker før `Sum(…)` ble en lukket form, så
+/// `Løs(Sum(2k; k, 1, n) = 110)` bare gir hele `n` (L2-C-1).
+pub fn eval_command_written(name: &str, args: &[Expr], mode: Mode, written: &Expr) -> Result<Expr> {
+    eval_counting(name, args, mode, Some(written))
+}
+
+fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) -> Result<Expr> {
     let Some((op, row)) = lookup(name) else {
         return Err(CasError::UnknownCommand(name.to_owned()));
     };
@@ -370,6 +382,16 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
         } else {
             args
         };
+    // `Løs(Sum(2k; k, 1, n) = 110)`: antallet ledd må leses før rekken regnes ut (L2-C-1).
+    let counted = (command(op) == Command::Solve).then(|| {
+        let mut out = Vec::new();
+        counts::counted(&args[0], &mut out);
+        if let Some(written) = written {
+            counts::counted(written, &mut out);
+        }
+        out
+    });
+    let counted = counted.filter(|c| !c.is_empty());
     let inputs: Vec<&Expr> = args.iter().collect();
     crate::constraint::computed_scope(|| {
         crate::budget::run(&inputs, || {
@@ -381,7 +403,23 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
                     Mode::Numeric { digits } => crate::numeric::approximate(&result?, digits),
                 };
             }
-            let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+            let mut args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
+            let count = counted.and_then(|counts| {
+                let var = match args.get(1).and_then(variables) {
+                    Some(vars) => match vars.as_slice() {
+                        [only] => only.clone(),
+                        _ => return None,
+                    },
+                    None => crate::solve::default_variable(&args[0].free_symbols()).ok()?,
+                };
+                let least = counts.iter().filter(|(n, _)| *n == var).map(|(_, a)| *a).max()?;
+                Some((var, least))
+            });
+            if let Some((var, least)) = &count
+                && !matches!(args[0], Expr::List(_))
+            {
+                args[0] = counts::bounded(&args[0], var, *least);
+            }
             let solving = matches!(
                 command(op),
                 Command::Solve | Command::ComplexSolve | Command::NumericSolve
@@ -394,6 +432,10 @@ pub fn eval_command(name: &str, args: &[Expr], mode: Mode) -> Result<Expr> {
                 main: row.main_parameters(),
             };
             let result = run(command(op), &args, mode, &wrong)?;
+            let result = match &count {
+                Some((var, _)) => counts::whole(result, var)?,
+                None => result,
+            };
             match mode {
                 Mode::Exact => Ok(result),
                 Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),

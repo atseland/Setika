@@ -165,6 +165,8 @@
   "error.cas.percentOfZero": "Percentage change is not defined when the old value is 0.",
   "error.cas.argumentCount": "Wrong number of arguments.",
   "error.cas.termCount": "The number of terms (n) must be an integer of at least 1.",
+  "error.cas.countNotWhole": "No whole number of terms fits. Use an inequality, such as Sum(…) ≥ 100, to find how many terms are needed.",
+  "error.cas.countWithParameters": "The number of terms depends on a letter, so it cannot be decided whether it is a whole number. Put in a number for the letter.",
   "error.cas.geometricDiverges": "The geometric series does not converge: |k| ≥ 1.",
   "error.cas.geometricOnlyBelowOne": "The geometric series converges only when |k| < 1.",
   "error.cas.geometricUnknown": "Cannot decide whether |k| < 1.",
