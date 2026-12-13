@@ -231,6 +231,19 @@ fn logarithm_needs_a_proper_base() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// L2-C-7: absoluttverdien av et komplekst tall er lengden sqrt(a² + b²).
+#[test]
+fn abs_of_complex_numbers() {
+    exact(&[
+        ("Forenkle(abs(3 + 4i))", "5"),
+        ("Forenkle(abs(1 + i))", "sqrt(2)"),
+        ("Forenkle(abs((1 + i)^3))", "2*sqrt(2)"),
+        ("Forenkle(abs(1/(1 + i)))", "sqrt(2)/2"),
+        // Uendret: med bokstaver vet vi ikke om delene er reelle.
+        ("Forenkle(abs(x + i))", "abs(x + i)"),
+    ]);
+}
+
 /// L2-G-1: en identitet gjelder bare der uttrykket er definert, også med grenser på den ukjente.
 #[test]
 fn identity_keeps_the_domain() {

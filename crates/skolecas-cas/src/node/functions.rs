@@ -289,6 +289,16 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                 if *a == Node::Const(Cn::I) {
                     return n(1);
                 }
+                // `abs(3 + 4i) = 5`: et tall a + bi uten bokstaver har lengden sqrt(a² + b²) (L2-C-7).
+                if !a.has_symbols()
+                    && a.any(&|x| matches!(x, Node::Const(Cn::I)))
+                    && !a.any(&|x| matches!(x, Node::Const(Cn::Inf) | Node::Undefined))
+                    && let Ok((x, y)) = crate::parts::split(a)
+                    && !x.any(&|v| matches!(v, Node::Const(Cn::I)))
+                    && !y.any(&|v| matches!(v, Node::Const(Cn::I)))
+                {
+                    return pow(add(vec![pow(x, n(2)), pow(y, n(2))]), ratio(1, 2));
+                }
                 if negative {
                     return func1(name, make_term(-c, rest));
                 }

@@ -21,7 +21,7 @@ fn product((a, b): Pair, (c, d): Pair) -> Result<Pair> {
     Ok((node::sub(mul(&a, &c), mul(&b, &d)), node::add(vec![mul(&a, &d), mul(&b, &c)])))
 }
 
-fn split(value: &Node) -> Result<Pair> {
+pub(crate) fn split(value: &Node) -> Result<Pair> {
     let imaginary = Node::Const(Cn::I);
     if !value.any(&|v| v == &imaginary) {
         if value.any(&|n| {
