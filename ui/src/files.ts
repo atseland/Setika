@@ -4,13 +4,7 @@ import { createSignal } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
-import {
-  flushEdits,
-  hasUnsentEdits,
-  onNewDocument,
-  settleEdits,
-  whileLeaving,
-} from "./documentScope";
+import { flushEdits, hasUnsentEdits, settleEdits, whileLeaving } from "./documentScope";
 import { examRules } from "./exam";
 import { t } from "./i18n";
 import { setTool } from "./layout";
@@ -23,13 +17,16 @@ import { inWeb, logError, reasonText, webUnsaved } from "./transport";
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
 
 /**
- * Webappen: lagring er en nedlasting, og siden får ikke vite om filen ble lagret. Svarte brukeren
- * nei på spørsmålet om det (`CloseDialog`), regnes dokumentet som ulagret her, selv om motoren
- * regner det som lagret, til neste lagring eller til dokumentet byttes ut.
+ * Webappen: lagring er en nedlasting, og siden får ikke vite om filen ble lagret. Fra nedlastingen
+ * før Ny/Åpne starter (`CloseDialog`) til brukeren svarer ja på at filen ble lagret, regnes
+ * dokumentet som ulagret her, selv om motoren regner det som lagret: svarer brukeren nei, eller
+ * lukker fanen mens spørsmålet står åpent, varsles det. Bare et ja eller et faktisk dokumentbytte
+ * (`replacing`) fjerner det; et oppgavebytte, en vanlig lagring eller en ny motor gjør det ikke.
  */
 let downloadUnconfirmed = false;
-export const keepUnconfirmed = () => void (downloadUnconfirmed = true);
-onNewDocument(() => void (downloadUnconfirmed = false));
+export const setDownloadUnconfirmed = (unconfirmed: boolean) =>
+  void (downloadUnconfirmed = unconfirmed);
+export const isDownloadUnconfirmed = () => downloadUnconfirmed;
 
 export async function save(saveAs = false): Promise<boolean> {
   try {
@@ -37,7 +34,6 @@ export async function save(saveAs = false): Promise<boolean> {
     await settleEdits();
     await flushView();
     const { done } = await api.save(saveAs);
-    if (done) downloadUnconfirmed = false;
     await refresh();
     // Kvittering: filnavnet øverst er lett å overse.
     if (done) {
@@ -64,7 +60,10 @@ export function replacing(action: () => Promise<unknown>) {
       // 4b F1). `loadView` slipper grafikken.
       holdDrawing();
       try {
-        await action();
+        const result = await action();
+        // Byttet skjedde (Åpne svarer `done: false` når velgeren ble avbrutt): den ubekreftede
+        // nedlastingen gjaldt dokumentet som nå er borte.
+        if ((result as { done?: boolean } | undefined)?.done !== false) downloadUnconfirmed = false;
         setTool("move");
       } catch (reason) {
         logError(reason);

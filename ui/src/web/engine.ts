@@ -72,8 +72,10 @@ function startWorker(): Worker {
     type: "start",
     engineUrl: ENGINE_URL,
     cancel: cancelBuffer,
-    // Oppgaver lagt til etter kopien har fått id-er den ikke kjenner; de brukes ikke om igjen.
-    restore: latest && { ...latest, nextTask: Math.max(latest.nextTask, nextTask) },
+    // Ingen id grensesnittet har sett, brukes om igjen: heller ikke uten kopi, eller for oppgaver
+    // lagt til etter kopien.
+    nextTask,
+    restore: latest,
   };
   started.postMessage(start);
   worker = started;

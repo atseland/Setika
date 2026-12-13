@@ -5,14 +5,13 @@ export type WebFile = { name: string; bytes: Uint8Array };
 
 /**
  * Kopien motoren bygges opp igjen fra etter en panic (`snapshot` i `crates/skolecas-web`): `active`
- * er plassen til oppgaven som var valgt, `nextTask` id-en den nye motoren gir først.
+ * er plassen til oppgaven som var valgt.
  */
 export type Snapshot = {
   document: Uint8Array;
   settings: string;
   dirty: boolean;
   active: number;
-  nextTask: number;
 };
 
 export type ToWorker =
@@ -22,6 +21,8 @@ export type ToWorker =
       engineUrl: string;
       /** Plass 0: jobben siden har avbrutt. Bare når siden er cross-origin-isolert. */
       cancel: SharedArrayBuffer | null;
+      /** Id-en den nye motorens første oppgave tidligst får (`continue_task_ids`), med eller uten kopi. */
+      nextTask: number;
       restore: Snapshot | null;
     }
   | {

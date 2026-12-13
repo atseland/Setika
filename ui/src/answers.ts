@@ -9,7 +9,7 @@ import { createSignal } from "solid-js";
 import { leavingDocument, onNewDocument, onPendingEdits, onUnsentEdits } from "./documentScope";
 import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
-import { change, refresh, setTaskList, taskList } from "./state";
+import { change, followingEngine, onEngineRestart, refresh, setTaskList, taskList } from "./state";
 import { call, EngineFailure } from "./transport";
 
 /** Figuren i panelet, i CSS-piksler (som i skissen). */
@@ -208,10 +208,43 @@ onPendingEdits(flushAnswers);
 onUnsentEdits(() => drafts.size > 0);
 onNewDocument(() => {
   // Her er utkastene alt sendt: et bytte stopper når de avvises, og feltene tar ikke imot tekst
-  // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet.
-  for (const draft of drafts.values()) clearTimeout(draft.timer);
-  drafts.clear();
+  // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet. Unntaket er hentingen etter
+  // en ny motor i webappen: dokumentet er det samme, og utkastene er flyttet (`moveDrafts`).
+  if (!followingEngine()) {
+    for (const draft of drafts.values()) clearTimeout(draft.timer);
+    drafts.clear();
+  }
   confirmed.clear();
   writes.clear();
   touched();
 });
+
+/**
+ * Webappen: motoren stoppet, og den nye har gitt oppgavene nye id-er (`followNewEngine` i
+ * `state.ts`). Utkastene ville ellers blitt slettet i stillhet, eller sendt med en id motoren ikke
+ * kjenner, så Lagre, Ny og Åpne feilet. Har listene samme rekkefølge og navn, følger hvert utkast
+ * oppgaven på samme plass; ellers går det til oppgaven som er valgt nå. Det sendes på nytt.
+ */
+function moveDrafts(before: TaskList, after: TaskList) {
+  if (after === before || drafts.size === 0) return;
+  const same =
+    before.tasks.length === after.tasks.length &&
+    before.tasks.every((task, i) => task.name === after.tasks[i]?.name);
+  const moved = [...drafts.values()];
+  drafts.clear();
+  for (const draft of moved) {
+    clearTimeout(draft.timer);
+    const place = before.tasks.findIndex((task) => task.id === draft.task);
+    const task = (same ? after.tasks[place]?.id : undefined) ?? after.active;
+    const id = key(task, draft.letter);
+    const there = drafts.get(id);
+    clearTimeout(there?.timer);
+    // To utkast til samme felt (bare når oppgavene ikke fulgte plassen): ingen tekst forsvinner.
+    const text = there ? `${there.text}\n${draft.text}` : draft.text;
+    const timer = setTimeout(() => void send(id).catch(() => undefined), SEND_MS);
+    drafts.set(id, { task, letter: draft.letter, text, timer });
+  }
+  confirmed.clear();
+  touched();
+}
+onEngineRestart(moveDrafts);

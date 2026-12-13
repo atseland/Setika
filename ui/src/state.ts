@@ -451,9 +451,21 @@ onEngineCrash(() => {
   void refresh();
 });
 
+const restartFollowers = new Set<(before: TaskList, after: TaskList) => void>();
+/**
+ * Webappen: `moved` kalles når en ny motor har gitt oppgavene nye id-er, med listen fra før og
+ * etter, før innholdet hentes (f.eks. svarutkast i `answers.ts`).
+ */
+export function onEngineRestart(moved: (before: TaskList, after: TaskList) => void) {
+  restartFollowers.add(moved);
+  return () => void restartFollowers.delete(moved);
+}
+
 /** Motoren (`webGeneration`) grensesnittet sist har hentet alt fra, og om det pågår nå. */
 let followed = 0;
 let following = false;
+/** Pågår hentingen etter en ny motor? Det som vises, er da det samme dokumentet, ikke et nytt. */
+export const followingEngine = () => following;
 /** Hentinger på rad der motoren stoppet igjen underveis. */
 let interrupted = 0;
 /**
@@ -468,7 +480,13 @@ function followNewEngine() {
   if (following || engine === followed) return;
   followed = engine;
   following = true;
+  const before = untrack(taskList);
   void followTasks()
+    // Før innholdet hentes: det som venter på oppgavene, flyttes til de nye id-ene.
+    .then(() => {
+      const after = untrack(taskList);
+      for (const moved of restartFollowers) moved(before, after);
+    })
     .then(refresh)
     // Det som tegnes etter hentingen, hører med.
     .then(() => Promise.race([idle(), new Promise((done) => setTimeout(done, RECOVER_MS))]))

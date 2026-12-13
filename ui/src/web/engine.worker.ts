@@ -17,7 +17,8 @@ type Engine = {
   task_mark(): number;
   /** `{ error }` når dokumentet ikke lar seg lagre; et unntak er en panic. */
   snapshot(): Snapshot | { error: string };
-  restore(document: Uint8Array, settings: string, active: number, nextTask: number): string;
+  restore(document: Uint8Array, settings: string, active: number): string;
+  continue_task_ids(next: number): void;
   set_cancel_flag(flag: Int32Array): void;
 };
 
@@ -101,9 +102,11 @@ async function start(message: Extract<ToWorker, { type: "start" }>) {
   const glue = (await import(/* @vite-ignore */ `${message.engineUrl}skolecas_web.js`)) as Engine;
   await glue.default({ module_or_path: `${message.engineUrl}skolecas_web_bg.wasm` });
   if (message.cancel) glue.set_cancel_flag(new Int32Array(message.cancel));
+  // Før noe annet: også en motor uten kopi skal ikke gi oppgave-id-er den forrige alt har gitt.
+  glue.continue_task_ids(message.nextTask);
   if (message.restore) {
-    const { document, settings, active, nextTask } = message.restore;
-    const restored = JSON.parse(glue.restore(document, settings, active, nextTask)) as {
+    const { document, settings, active } = message.restore;
+    const restored = JSON.parse(glue.restore(document, settings, active)) as {
       error?: unknown;
     };
     if (restored.error !== undefined)

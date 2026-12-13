@@ -1,7 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { settleEdits } from "../documentScope";
-import { keepUnconfirmed, save, setWaiting, waiting } from "../files";
+import { isDownloadUnconfirmed, save, setDownloadUnconfirmed, setWaiting, waiting } from "../files";
 import { t } from "../i18n";
 import { documentState, pauseAll, refresh } from "../state";
 import { inWeb, logError, onHost, reasonText } from "../transport";
@@ -63,9 +63,16 @@ export default function CloseDialog() {
       return;
     }
     const action = waiting();
-    if (keep && !(await save())) return;
-    // I webappen er lagring en nedlasting som kan avbrytes uten at siden får vite det: spør før
-    // dokumentet forkastes.
+    // I webappen er lagring en nedlasting som kan avbrytes uten at siden får vite det: fra den
+    // starter, til brukeren svarer ja på at filen ble lagret, regnes dokumentet som ulagret (også om
+    // fanen lukkes mens spørsmålet står åpent).
+    const unconfirmed = isDownloadUnconfirmed();
+    if (keep && inWeb) setDownloadUnconfirmed(true);
+    if (keep && !(await save())) {
+      setDownloadUnconfirmed(unconfirmed);
+      return;
+    }
+    // Spør før dokumentet forkastes.
     if (keep && inWeb) {
       setDownloaded(documentState().name ?? t("document.untitled"));
       return;
@@ -79,7 +86,8 @@ export default function CloseDialog() {
     const action = waiting();
     setDownloaded(undefined);
     dismiss();
-    if (!saved) return keepUnconfirmed();
+    if (!saved) return;
+    setDownloadUnconfirmed(false);
     await action?.();
   }
 

@@ -148,10 +148,10 @@ pub fn task_mark() -> f64 {
     mark
 }
 
-/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty, active,
-/// nextTask }`, med dokumentet som innholdet i en `.skcas`-fil, innstillingene som JSON, plassen til
-/// oppgaven som er valgt, og id-en neste oppgave skal få. Lar dokumentet seg ikke lagre (f.eks.
-/// over filgrensen), er svaret `{ error }` med motorens melding, og motoren er like hel. Et unntak
+/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty, active }`, med
+/// dokumentet som innholdet i en `.skcas`-fil, innstillingene som JSON og plassen til oppgaven som
+/// er valgt (id-grensen følger siden med hvert svar, [`task_mark`]). Lar dokumentet seg ikke lagre
+/// (f.eks. over filgrensen), er svaret `{ error }` med motorens melding, og motoren er like hel. Et unntak
 /// herfra er derfor en panic.
 #[wasm_bindgen]
 pub fn snapshot() -> Result<JsValue, JsValue> {
@@ -169,7 +169,6 @@ pub fn snapshot() -> Result<JsValue, JsValue> {
                 Reflect::set(&out, &"settings".into(), &settings.to_string().into())?;
                 Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
                 Reflect::set(&out, &"active".into(), &host.active_task_index().into())?;
-                Reflect::set(&out, &"nextTask".into(), &task_mark().into())?;
             }
             Err(error) => {
                 let error = serde_json::to_string(&error).map_err(js_error)?;
@@ -180,13 +179,19 @@ pub fn snapshot() -> Result<JsValue, JsValue> {
     })
 }
 
-/// Bygg motoren opp igjen fra en kopi fra [`snapshot`]: oppgave `active` velges, og oppgavene får
-/// id-er fra `next_task` og oppover, så ingen fra forrige motor brukes om igjen. Svaret er som fra
+/// Gi oppgavene id-er fra `next` og oppover, så ingen fra en tidligere motor brukes om igjen. Kalles
+/// i en ny motor før noe annet, også når det ikke finnes noen kopi: den første oppgaven lages ved
+/// første kall.
+#[wasm_bindgen]
+pub fn continue_task_ids(next: f64) {
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "id-ene er små")]
+    skolecas_api::continue_task_ids(next as u64);
+}
+
+/// Bygg motoren opp igjen fra en kopi fra [`snapshot`]: oppgave `active` velges. Svaret er som fra
 /// [`call`].
 #[wasm_bindgen]
-pub fn restore(document: &[u8], settings: &str, active: usize, next_task: f64) -> String {
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "id-ene er små")]
-    skolecas_api::continue_task_ids(next_task as u64);
+pub fn restore(document: &[u8], settings: &str, active: usize) -> String {
     reply(HOST.with(|host| {
         let mut host = lock(host);
         let settings = parse(settings)?;
