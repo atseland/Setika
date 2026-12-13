@@ -22,13 +22,137 @@ pub enum Precision {
     Significant(u8),
 }
 
+/// Sifrene i et tall: verdien er `0.d₀d₁d₂… · 10^point`. Ingen sifre betyr 0.
+///
+/// Avrunding skjer her og bare her (skoleregelen): siffer 5 eller mer runder opp, og siden vi
+/// runder tallets størrelse, rundes negative tall vekk fra null. Sifrene er den korteste
+/// desimalteksten som gir tilbake samme `f64` (`1.005`, ikke `1.00499999999999989…`), slik
+/// eleven leser tallet. `format!("{:.2}")` runder derimot den eksakte binærverdien med halv til
+/// partall og gir `0.12` for `1/8`.
+struct Digits {
+    digits: Vec<u8>,
+    point: i32,
+}
+
+impl Digits {
+    /// Størrelsen til et endelig tall.
+    fn of(value: f64) -> Self {
+        let text = format!("{:e}", value.abs());
+        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+        let digits = mantissa.bytes().filter(u8::is_ascii_digit).map(|b| b - b'0').collect();
+        let mut out = Self { digits, point: exponent.parse::<i32>().unwrap_or(0) + 1 };
+        out.trim();
+        out
+    }
+
+    fn trim(&mut self) {
+        while self.digits.last() == Some(&0) {
+            self.digits.pop();
+        }
+        if self.digits.is_empty() {
+            self.point = 0;
+        }
+    }
+
+    /// Behold `keep` sifre fra starten (negativt: ingen), og rund opp når neste siffer er ≥ 5.
+    fn round_to(&mut self, keep: i64) {
+        let Ok(keep) = usize::try_from(keep) else {
+            self.digits.clear();
+            return self.trim();
+        };
+        if keep >= self.digits.len() {
+            return;
+        }
+        let up = self.digits[keep] >= 5;
+        self.digits.truncate(keep);
+        if up {
+            let mut i = keep;
+            loop {
+                if i == 0 {
+                    self.digits.insert(0, 1);
+                    self.point += 1;
+                    break;
+                }
+                i -= 1;
+                if self.digits[i] == 9 {
+                    self.digits[i] = 0;
+                } else {
+                    self.digits[i] += 1;
+                    break;
+                }
+            }
+        }
+        self.trim();
+    }
+
+    fn round_decimals(&mut self, places: usize) {
+        self.round_to(i64::from(self.point) + places as i64);
+    }
+
+    fn round_significant(&mut self, digits: u8) {
+        self.round_to(i64::from(digits.max(1)));
+    }
+
+    fn is_zero(&self) -> bool {
+        self.digits.is_empty()
+    }
+
+    fn text(&self) -> String {
+        self.digits.iter().map(|d| char::from(b'0' + d)).collect()
+    }
+
+    /// Skrevet ut med nøyaktig `places` desimaler.
+    fn fixed(&self, places: usize) -> String {
+        let digit = |i: i64| {
+            let digit = usize::try_from(i).ok().and_then(|i| self.digits.get(i));
+            digit.map_or('0', |d| char::from(b'0' + d))
+        };
+        let point = i64::from(self.point);
+        let mut out = if point <= 0 { "0".to_owned() } else { (0..point).map(digit).collect() };
+        if places > 0 {
+            out.push('.');
+            out.extend((0..places as i64).map(|i| digit(point + i)));
+        }
+        out
+    }
+
+    /// Mantissen `d.ddd` og tierpotensen. Tallet må ikke være null.
+    fn scientific(&self) -> (String, i32) {
+        let text = self.text();
+        let (first, rest) = text.split_at(1);
+        let mantissa = if rest.is_empty() { first.to_owned() } else { format!("{first}.{rest}") };
+        (mantissa, self.point - 1)
+    }
+}
+
+/// `-` foran teksten for et negativt tall, men ikke når alt ble rundet til null.
+fn signed(value: f64, zero: bool, text: String) -> String {
+    if value < 0.0 && !zero { format!("-{text}") } else { text }
+}
+
 /// Tallet avrundet til `digits` gjeldende siffer.
 pub fn round_significant(value: f64, digits: u8) -> f64 {
-    if !value.is_finite() {
+    if !value.is_finite() || value == 0.0 {
         return value;
     }
-    let places = usize::from(digits.max(1)) - 1;
-    format!("{value:.places$e}").parse().unwrap_or(value)
+    let mut d = Digits::of(value);
+    d.round_significant(digits);
+    if d.is_zero() {
+        return 0.0;
+    }
+    let sign = if value < 0.0 { "-" } else { "" };
+    format!("{sign}0.{}e{}", d.text(), d.point).parse().unwrap_or(value)
+}
+
+/// Tallet avrundet til `places` desimaler, skrevet med nøyaktig så mange (`2.00`). Negative tall
+/// som blir null, skrives uten minus.
+pub fn round_decimals_text(value: f64, places: usize) -> String {
+    if !value.is_finite() {
+        return special(value).unwrap_or("?").to_owned();
+    }
+    let mut d = Digits::of(value);
+    d.round_decimals(places);
+    signed(value, d.is_zero(), d.fixed(places))
 }
 
 /// Fjern overflødige nuller etter desimalpunktet.
@@ -48,18 +172,24 @@ fn special(value: f64) -> Option<&'static str> {
     }
 }
 
-/// Høyst `digits` gjeldende siffer, uten overflødige nuller. Sifre foran desimalpunktet beholdes.
-fn significant(value: f64, digits: u8) -> String {
-    let digits = i32::from(digits.max(1));
-    let magnitude = value.abs().log10().floor() as i32;
-    if !PLAIN.contains(&magnitude) {
-        let places = (digits - 1) as usize;
-        let text = format!("{value:.places$e}");
-        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-        return format!("{}·10^{exponent}", trim_zeros(mantissa));
+/// Høyst `digits` gjeldende siffer, uten overflødige nuller. Med `keep_integer` beholdes alle
+/// sifre foran desimalpunktet (standardvisningen); ellers rundes også de (`12300`).
+fn significant(value: f64, digits: u8, keep_integer: bool) -> String {
+    let mut d = Digits::of(value);
+    let keep_all = keep_integer && d.point <= 15;
+    let keep =
+        if keep_all { i32::from(digits.max(1)).max(d.point) } else { i32::from(digits.max(1)) };
+    d.round_to(i64::from(keep));
+    if d.is_zero() {
+        return "0".to_owned();
     }
-    let decimals = (digits - 1 - magnitude).max(0) as usize;
-    trim_zeros(&format!("{value:.decimals$}")).to_owned()
+    let text = if PLAIN.contains(&(d.point - 1)) {
+        d.fixed((d.digits.len() as i32 - d.point).max(0) as usize)
+    } else {
+        let (mantissa, exponent) = d.scientific();
+        format!("{mantissa}·10^{exponent}")
+    };
+    signed(value, false, text)
 }
 
 /// Tallet slik det vises med valgt nøyaktighet.
@@ -68,20 +198,14 @@ pub fn number_text(value: f64, precision: Precision) -> String {
         return text.to_owned();
     }
     match precision {
-        Precision::Standard => significant(value, STANDARD_DIGITS),
-        // Rund av først, så sifrene foran desimalpunktet også følger valget.
-        Precision::Significant(digits) => {
-            significant(round_significant(value, digits), digits.max(1))
-        }
+        Precision::Standard => significant(value, STANDARD_DIGITS, true),
+        // Sifrene foran desimalpunktet følger også valget.
+        Precision::Significant(digits) => significant(value, digits, false),
         Precision::Decimals(digits) => {
             if value.abs() >= 1e15 {
-                return significant(value, STANDARD_DIGITS);
+                return significant(value, STANDARD_DIGITS, true);
             }
-            let places = usize::from(digits.min(15));
-            match trim_zeros(&format!("{value:.places$}")) {
-                "-0" => "0".to_owned(),
-                other => other.to_owned(),
-            }
+            trim_zeros(&round_decimals_text(value, usize::from(digits.min(15)))).to_owned()
         }
     }
 }
@@ -97,14 +221,9 @@ pub fn fixed_text(value: f64, decimals: u8) -> String {
         return number_text(value, Precision::Standard);
     }
     if value.abs() >= 1e15 {
-        return significant(value, STANDARD_DIGITS);
+        return significant(value, STANDARD_DIGITS, true);
     }
-    let places = usize::from(decimals.min(15));
-    let text = format!("{value:.places$}");
-    match text.strip_prefix('-') {
-        Some(rest) if rest.bytes().all(|b| b == b'0' || b == b'.') => rest.to_owned(),
-        _ => text,
-    }
+    round_decimals_text(value, usize::from(decimals.min(15)))
 }
 
 /// Tall på en akse får tierpotens fra denne størrelsen, så merkene ikke går i hverandre.
@@ -170,6 +289,88 @@ mod tests {
             (-0.0, "0"),
             (f64::NAN, "?"),
             (f64::NEG_INFINITY, "-∞"),
+        ] {
+            assert_eq!(standard(value), expected, "{value}");
+        }
+    }
+
+    #[test]
+    fn halves_round_up_away_from_zero() {
+        use Precision::{Decimals, Significant};
+        for (precision, value, expected) in [
+            (Decimals(2), 1.0 / 8.0, "0.13"),
+            (Decimals(2), 9.0 / 8.0, "1.13"),
+            (Decimals(2), 1.005, "1.01"),
+            (Decimals(2), 0.045, "0.05"),
+            (Decimals(1), 0.25, "0.3"),
+            (Decimals(1), 0.35, "0.4"),
+            (Decimals(0), 0.5, "1"),
+            (Decimals(0), 2.5, "3"),
+            (Decimals(0), 12.5, "13"),
+            (Decimals(2), -0.125, "-0.13"),
+            (Decimals(0), -2.5, "-3"),
+            (Decimals(1), -0.35, "-0.4"),
+            (Decimals(2), 9.995, "10"),
+            (Decimals(2), 0.995, "1"),
+            (Decimals(2), 0.004, "0"),
+            (Decimals(2), -0.004, "0"),
+            (Decimals(2), -0.005, "-0.01"),
+            (Decimals(0), -0.4, "0"),
+            (Decimals(3), 1e-9, "0"),
+            (Significant(2), 0.125, "0.13"),
+            (Significant(2), 1.25, "1.3"),
+            (Significant(2), -1.25, "-1.3"),
+            (Significant(3), 0.9995, "1"),
+            (Significant(3), 99.95, "100"),
+            (Significant(2), 99.5, "100"),
+            (Significant(1), 0.95, "1"),
+            (Significant(2), 1e15 * 0.995, "1·10^15"),
+            (Significant(2), 1.25e20, "1.3·10^20"),
+            (Significant(2), 1.25e-20, "1.3·10^-20"),
+            (Significant(3), 9.995e-8, "0.0000001"),
+            (Significant(3), 12350.0, "12400"),
+            (Significant(3), 1e300, "1·10^300"),
+            (Significant(3), 1.2345e-300, "1.23·10^-300"),
+            (Significant(3), f64::MAX, "1.8·10^308"),
+            (Significant(3), 5e-324, "5·10^-324"),
+        ] {
+            assert_eq!(number_text(value, precision), expected, "{precision:?} {value}");
+        }
+        assert_eq!(fixed_text(1.0 / 8.0, 2), "0.13");
+        assert_eq!(fixed_text(1.005, 2), "1.01");
+        assert_eq!(fixed_text(9.995, 2), "10.00");
+        assert_eq!(fixed_text(-2.5, 0), "-3");
+        assert_eq!(fixed_text(-0.004, 2), "0.00");
+        assert_eq!(fixed_text(0.0, 2), "0.00");
+        assert_eq!(fixed_text(-0.0, 2), "0.00");
+        assert_eq!(fixed_text(-0.0, 0), "0");
+        assert_eq!(fixed_text(123_456_789.987_654, 3), "123456789.988");
+        assert_eq!(number_text(-0.0, Decimals(2)), "0");
+        assert_eq!(round_significant(0.125, 2), 0.13);
+        assert_eq!(round_significant(-1.25, 2), -1.3);
+        assert_eq!(round_significant(0.9995, 3), 1.0);
+        assert_eq!(round_significant(-0.0, 3).to_bits(), (-0.0f64).to_bits());
+        assert_eq!(round_decimals_text(2.5, 0), "3");
+        assert_eq!(round_decimals_text(f64::NAN, 2), "?");
+        assert_eq!(round_decimals_text(f64::INFINITY, 2), "∞");
+        assert_eq!(round_decimals_text(f64::NEG_INFINITY, 2), "-∞");
+    }
+
+    #[test]
+    fn standard_is_unchanged_for_ordinary_numbers() {
+        let standard = |v| number_text(v, Precision::Standard);
+        for (value, expected) in [
+            (0.1 + 0.2, "0.3"),
+            (0.1 * 3.0, "0.3"),
+            (2.0 / 3.0, "0.6666666667"),
+            (std::f64::consts::PI, "3.141592654"),
+            (123456789012.0, "123456789012"),
+            (123456.789, "123456.789"),
+            (99999.999999999, "100000"),
+            (-1.5, "-1.5"),
+            (0.5, "0.5"),
+            (100.0, "100"),
+            (1234567890123456.0, "1.23456789·10^15"),
         ] {
             assert_eq!(standard(value), expected, "{value}");
         }

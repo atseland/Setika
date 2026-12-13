@@ -3,7 +3,9 @@
 use std::cell::Cell;
 
 use skolecas_doc::{Language, Rounding, RoundingMode};
-use skolecas_expr::format::{Precision, number_latex, number_text, trim_zeros};
+use skolecas_expr::format::{
+    Precision, number_latex, number_text, round_decimals_text, trim_zeros,
+};
 use skolecas_expr::{Expr, LanguageScope, Number, language_scope};
 use skolecas_geo::Construction;
 use skolecas_geo::spreadsheet::parse_number;
@@ -167,7 +169,7 @@ impl Value {
 pub(crate) fn number_expr(value: f64, decimals: usize) -> Expr {
     let value = if value.is_finite() { value } else { 0.0 };
     let magnitude = value.abs();
-    let text = trim_zeros(&format!("{magnitude:.decimals$}")).to_owned();
+    let text = trim_zeros(&round_decimals_text(magnitude, decimals)).to_owned();
     let number = if text.contains('.') {
         Number::Decimal { value: text.parse().unwrap_or(magnitude), text: text.clone() }
     } else {
@@ -226,6 +228,25 @@ mod tests {
     }
 
     #[test]
+    fn chosen_rounding_takes_halves_up() {
+        use RoundingMode::{Decimals, SignificantFigures};
+        let cases = [
+            (Decimals, 2, 1.0 / 8.0, "0.13"),
+            (Decimals, 2, 1.005, "1.01"),
+            (Decimals, 1, 0.25, "0.3"),
+            (Decimals, 0, 0.5, "1"),
+            (Decimals, 0, 2.5, "3"),
+            (Decimals, 0, -2.5, "-3"),
+            (SignificantFigures, 2, 0.125, "0.13"),
+            (SignificantFigures, 2, 1.25, "1.3"),
+        ];
+        for (mode, digits, value, expected) in cases {
+            let _scope = scope(Some(Rounding { mode, digits }), false);
+            assert_eq!(decimal_text(value), expected, "{mode:?} {digits} {value}");
+        }
+    }
+
+    #[test]
     fn numbers_look_parsed() {
         let cases = [(3.0, 2, "3"), (-0.25, 2, "-0.25"), (0.30000000000000004, 1, "0.3")];
         for (value, decimals, expected) in cases {
@@ -234,5 +255,6 @@ mod tests {
             assert_eq!(skolecas_expr::parse(expected).unwrap(), expr);
         }
         assert_eq!(to_text(&number_expr(-0.001, 1)), "0");
+        assert_eq!(to_text(&number_expr(0.125, 2)), "0.13");
     }
 }

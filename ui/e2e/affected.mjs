@@ -7,6 +7,7 @@ const rules = [
   [/regress|regresjon|\/fit\.rs/i, "regresjon sheet"],
   [/sheet|table|spreadsheet/i, "sheet"],
   [/calculator|number|rounding|result\.rs/i, "cas numbers"],
+  [/\/format\.rs$/, "cas numbers sheet probability"],
   [/space|3d/i, "space space-ticks conics"],
   [/settings|prefs|axisnames/i, "settings"],
   [/python/i, "python-ui python-runtime"],

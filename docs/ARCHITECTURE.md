@@ -795,7 +795,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
   `10^-7 ≤ |v| < 10^15`), `?` og `∞`. CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
-  eksport og opplesning går gjennom den. Ikke formater tall i TypeScript.
+  eksport og opplesning går gjennom den. Ikke formater tall i TypeScript. Avrundingsregelen
+  (skolens): siffer 5 eller mer runder opp, negative tall vekk fra null (`1/8` → `0.13`, `−2.5` →
+  `−3`). Den ligger bare i `Digits` der og rundt tallets korteste desimaltekst, ikke i
+  `format!("{:.n}")`, som runder halvt til partall. Nye flater bruker `number_text`,
+  `fixed_text` eller `round_decimals_text`.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
   ligger i `skolecas_api::result` (modulkommentaren) og testes i `tests/numbers.rs`.
