@@ -1,6 +1,6 @@
 # Gap-analyse: SkoleCAS mot studiene og læreplanen
 
-**Oppdatering 2026-12-12.** S6 i [gjenstår-listen](gjenstar.md) erstatter de eldre statusene for kommandoer i avsnitt 4. Brukeren forkastet flytende paneler.
+**Oppdatering 2026-12-12, statusene rettet 2026-12-13.** S6 i [gjenstår-listen](gjenstar.md) ble bygget; tabellene og avsnitt 4 er rettet etter koden. Brukeren forkastet flytende paneler.
 
 - Bruk `Polynomdivisjon(p,q)` for listen med kvotient og rest, `Kryssprodukt(u,v)` i 3D og `Zip(u+v; u,L,v,M)` for parallelle lister.
 - `Re`, `Im`, `Konjugert` og `Arg` regner med komplekse tall. Øyet på raden `z:=3+4i` viser punktet (3,4) i 2D.
@@ -41,7 +41,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | **Kan ha:** Grafikk 2 | Finnes | `layout.ts` (`graphics2`); `Workspace.tsx` rendrer `GraphicsView view="graphics2"` |
 | **Kan ha:** dynamisk farge | Finnes | `ColorRule` i `skolecas-geo/src/actions.rs`; `Farge`-kommandoen; `dynamicColour` i `SettingsProperties.tsx` |
 | **Kan ha:** tekst i grafikk | Finnes | `components/GraphicsTexts.tsx`; e2e «tegner tekster og glidere i grafikkfeltet» |
-| **Kan ha:** regresjon og statistikkpanel med boksplott | Delvis | Regresjon er algebrakommandoer (`RegLin`, `RegPoly` osv.). `SheetStatsDialog.tsx` («Histogram og boksplott», `sheet.stats.plot`); histogram og boksplott er ikke kommandoer |
+| **Kan ha:** regresjon og statistikkpanel med boksplott | Finnes | Regresjon er algebrakommandoer (`RegLin`, `RegPoly` osv.). `SheetStatsDialog.tsx` («Histogram og boksplott», `sheet.stats.plot`), og `Histogram` og `Boksplott` som kommandoer |
 | **Kan ha:** delingslenker | Mangler | Bevisst utelatt; lokal lagring er prinsippet (ARCHITECTURE) |
 
 ### 1b. Classic 6, funksjonsseksjoner
@@ -49,7 +49,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Funksjon | Status | Bevis |
 |---|---|---|
 | Delapper: CAS (med grafikk og planverktøy), 3D, Regneark, Sannsynlighet, Kalkulator, Python | Finnes | `APPS` i `ui/src/generated/contract.ts` (cas, threeD, sheet, python, probability, calculator), `SubApp` i `crates/skolecas-doc/src/model.rs` og `PANELS` i `layout.ts`. Graf og Geometri finnes ikke som egne delapper; gamle filer åpnes i CAS |
-| Perspektiver med flere paneler samtidig, dra/dokke | Delvis | Hver delapp har faste paneler (`PRESETS` i `layout.ts`); grafikken kan skjules og bredden dras (`widthOf`). Ingen dokking, og `togglePanel`/`weight` finnes ikke lenger |
+| Perspektiver med flere paneler samtidig, dra/dokke | Delvis | Hver delapp har faste paneler (`PRESETS` i `layout.ts`); grafikken kan skjules og bredden dras (`widthOf`). Ingen dokking, og `togglePanel`/`weight` finnes ikke lenger. Brukeren forkastet å flytte og lukke paneler (S4, 2026-12-12) |
 | Verktøy: Flytt, Punkt, Linje, Vinkelrett/parallell | Finnes | `layout.ts` (`perpendicular`, `parallel`) |
 | Median i trekant, aksedeling | Finnes | `median` og `angleBisector` i `layout.ts` (gruppen `group.triangle`) |
 | Mangekant og regulær mangekant | Finnes | `polygon`, `regularPolygon` i `layout.ts` |
@@ -66,7 +66,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Sannsynlighet: fordelinger, t-test | Finnes | `probability.test.mjs`: binomisk, normal, t-test |
 | Egenskaper: stil, linjetykkelse, punktform | Finnes | `props.tab.style` i `SettingsProperties.tsx` |
 | Betingelse for synlighet | Finnes | e2e «skjuler objekter etter vilkår» |
-| Eksport bilde (PNG, SVG, PDF) | Delvis | PNG og SVG finnes (`skolecas-api/src/svg.rs`, `skolecas-doc/src/export.rs`). PDF finnes ikke |
+| Eksport bilde (PNG, SVG, PDF) | Finnes | PNG og SVG finnes (`skolecas-api/src/svg.rs`, `skolecas-doc/src/export.rs`). PDF med ett rasterbilde (`export_graphic_pdf`) |
 | Utskrift | Finnes | `SettingsPrint.tsx`; e2e «viser utskriftsvisningen» |
 
 ### 1c. Calculator Suite, «Det beste fra Suite» (seksjon bakerst)
@@ -96,7 +96,7 @@ Verifisert mot `commands.rs` (`COMMANDS`), `registry.rs` og UI-nøkler.
 | Kommando / funksjon | Status | Merknad |
 |---|---|---|
 | Lister (`{…}`), `Element`, `Sorter`, `Filtrer`, `Unik`, `Snu`, `Median` | Finnes | `Op::List` i `commands.rs`; `skolecas-geo/src/lists.rs`. Listelengde heter `Antall`; `Lengde` er segment og vektor |
-| `Zip` | Mangler | Ingen treff. `Følge` (`Sequence`) finnes |
+| `Zip` | Finnes | `ListOp::Zip` i `commands.rs`. `Følge` (`Sequence`) finnes også |
 | Sum, Produkt, Følge | Finnes | `commands.rs` |
 | Geometrisk sted (`GeometriskSted`, `Locus`) | Finnes | `skolecas-geo/src/locus.rs`; verktøyet `locus` |
 | Spor | Finnes | `skolecas-api/src/trace.rs`; `TraceControls.tsx`. Egenskap ved objektet, ikke en kommando |
@@ -105,18 +105,18 @@ Verifisert mot `commands.rs` (`COMMANDS`), `registry.rs` og UI-nøkler.
 | Grafikk 2 | Finnes | Panel, ikke kommando |
 | Dynamiske farger | Finnes | `Farge` med kanaler, `ColorRule` |
 | Animasjonseksport | Finnes | GIF og PNG-bilder i zip: `skolecas-api/src/animate.rs`; `AnimationExportDialog.tsx` |
-| Vektorregning 2D | Delvis | `Skalarprodukt`, `Projeksjon`, `Vektor`, `Vinkel` finnes. `Kryssprodukt` finnes ikke |
+| Vektorregning 2D | Finnes | `Skalarprodukt`, `Projeksjon`, `Vektor`, `Vinkel` og `Kryssprodukt` (`MeasureOp::Cross`) finnes |
 | Matriser | Finnes | `Matrise`, `Determinant`, `Invers`, `Rang`, `Trappeform` i `commands.rs`; `skolecas-geo/src/matrices.rs`. Begrensninger i LIMITATIONS |
-| Komplekse tall i UI | Delvis | `i` er en konstant, `KLøs` finnes. Ingen `Re`, `Im`, `Konjugert`, `Arg`, og ingen kompleks visning i grafikk |
+| Komplekse tall i UI | Finnes | `i` er en konstant, `KLøs`, `Re`, `Im`, `Konjugert` og `Arg` finnes, og øyet på en rad som `z:=3+4i` viser punktet i 2D |
 | Differensiallikninger | Finnes | `LøsODE` (analytisk), `NLøsODE`, `Retningsfelt` |
 | Rekker / Taylor | Finnes | `Taylor` (`Taylorpolynom`), `Rekke` (alias for `Sum`), `GeometriskSum` |
-| Trigonometriske likninger i grader | Delvis | Gradmodus finnes. Trig-likninger uten kjent metode avvises, og trig-ulikheter krever intervall (LIMITATIONS) |
+| Trigonometriske likninger i grader | Delvis | Gradmodus finnes. Trig-likninger uten kjent metode avvises. Trig-ulikheter løses uten intervall når den ukjente bare står i trig-funksjoner med samme vinkelfart; ellers kreves intervall (LIMITATIONS) |
 | Prosent / vekstfaktor | Finnes | `Prosent`, `Vekstfaktor`, `Helhet` i `commands.rs` |
 | Regresjon fra algebralister | Finnes | `RegLin`, `RegPoly`, `RegEksp`, `RegPot`, `RegLog`, `RegLogistisk` (`Op::Regression`) |
-| Polynomdivisjon (rest) | Mangler | Ingen treff. `Delbrøk` finnes |
+| Polynomdivisjon (rest) | Finnes | `Polynomdivisjon(p,q)` gir kvotient og rest. `Delbrøk` finnes også |
 | Vis / Skjul / Farge som kommandoer | Finnes | `Op::Action` i `commands.rs` |
 | ZoomInn / ZoomUt / Vinduoppsett som kommandoer | Finnes | `Op::View` i `commands.rs`; utføres av `viewCommand` i `viewstate.ts` |
-| Histogram / boksplott som kommando | Mangler | Finnes i regnearkdialogen (`SheetStatsDialog.tsx`) |
+| Histogram / boksplott som kommando | Finnes | `Histogram` og `Boksplott` (`PathOp`), og i regnearkdialogen (`SheetStatsDialog.tsx`) |
 | Integral mellom to kurver | Ikke verifisert | Bestemt `Integral` finnes. Areal mellom kurver er ikke sjekket |
 
 `Normal` er både fordelingen og den vinkelrette linjen. Motoren avgjør etter argumentene (tall gir
@@ -130,14 +130,14 @@ fordelingen, geometri gir linjen), og hjelpen viser begge (`commands_help/tests.
 | 1T | Funksjoner og grafer, derivasjon | Finnes |
 | 1P | Prosent og vekst | Finnes (`Prosent`, `Vekstfaktor`) |
 | 1P | Sannsynlighet, kombinatorikk (`nCr`, `nPr`, `Fakultet`) | Finnes |
-| R1 | Vektorer i planet, skalarprodukt | Finnes (`Skalarprodukt`, `Projeksjon`); kryssprodukt mangler |
+| R1 | Vektorer i planet, skalarprodukt | Finnes (`Skalarprodukt`, `Projeksjon`, `Kryssprodukt`) |
 | R1 | Trigonometri i grader og likninger | Delvis |
 | R2 | Derivasjon, integrasjon, grenser | Finnes |
 | R2 | Differensiallikninger | Finnes (`LøsODE`, `NLøsODE`) |
 | R2 | Rekker og Taylor-rekker | Finnes (`Taylor`, `Rekke`) |
-| R2 | Matriser og komplekse tall | Matriser finnes; komplekse tall delvis |
+| R2 | Matriser og komplekse tall | Finnes |
 | R2 | Kurver (parameter) | Finnes (`Kurve`) |
-| S1 | Statistikk, histogram, boksplott | Delvis (regneark; ikke som kommandoer) |
+| S1 | Statistikk, histogram, boksplott | Finnes (regneark og kommandoer) |
 | S1 | Regresjon fra data | Finnes (regneark og `RegLin` m.fl.) |
 | S2 | Normal, binomisk, konfidensintervall, hypotesetest | Finnes (e2e `probability.test.mjs`, t-test og intervall) |
 | Del 2 på eksamen | Eksamensmodus, utskrift, eksport | Finnes |
@@ -146,21 +146,21 @@ fordelingen, geometri gir linjen), og hjelpen viser begge (`commands_help/tests.
 
 Den opprinnelige listen «Top 15 anbefalinger for neste bølge» er erstattet av denne. Resten av den
 (liste- og regresjonskommandoer, prosent, matriser, Taylor, ODE, sted, spor, konstruksjonsforklaring,
-dynamisk farge, manglende verktøy, makroer, animasjonseksport) er bygget. Punktene under er agentens forslag, ikke vedtatt av
-brukeren; de står også under «Senere» i [gjenstar.md](gjenstar.md). Kommandonavnene 1–6 er sjekket mot `commands.rs`
-2026-12-09: ingen finnes (`Zip`, `Kryssprodukt`, `Konjugert`, `Histogram`, `ZoomInn`, polynomdivisjon). Størrelse: S = én implementer-økt, M = en til to økter, L = flere.
+dynamisk farge, manglende verktøy, makroer, animasjonseksport) er bygget. Punktene under var agentens forslag, ikke vedtatt av
+brukeren. Per 2026-12-13 er 1–8 bygget og 9 forkastet; ingen tiltak fra listen gjenstår. Statusene er sjekket mot
+`commands.rs` og koden 2026-12-13 [kode], ikke prøvd i appen.
 
-| # | Tiltak | Størrelse |
+| # | Tiltak | Status |
 |---|---|---|
-| 1 | `Zip` for lister | S |
-| 2 | `Kryssprodukt` | S |
-| 3 | `Re`, `Im`, `Konjugert`, `Arg` og kompleks visning | M |
-| 4 | Polynomdivisjon med rest | S |
-| 5 | Histogram og boksplott som kommandoer | S–M |
-| 6 | `ZoomInn`, `ZoomUt`, `Vinduoppsett` som kommandoer | S (bygd) |
-| 7 | PDF-eksport av bilde | M |
-| 8 | Trig-ulikheter uten intervall | L |
-| 9 | Dokking av paneler | L |
+| 1 | `Zip` for lister | Bygget (`ListOp::Zip`) |
+| 2 | `Kryssprodukt` | Bygget (`MeasureOp::Cross`) |
+| 3 | `Re`, `Im`, `Konjugert`, `Arg` og kompleks visning | Bygget (CAS-kommandoer; punktet vises i 2D) |
+| 4 | Polynomdivisjon med rest | Bygget (`Polynomdivisjon`) |
+| 5 | Histogram og boksplott som kommandoer | Bygget (`PathOp::Histogram`, `PathOp::BoxPlot`) |
+| 6 | `ZoomInn`, `ZoomUt`, `Vinduoppsett` som kommandoer | Bygget (V19, `Op::View`) |
+| 7 | PDF-eksport av bilde | Bygget, som ett rasterbilde (`export_graphic_pdf`) |
+| 8 | Trig-ulikheter uten intervall | Bygget når den ukjente bare står i sin, cos, tan eller cot med samme vinkelfart (`periodic_inequality` i `inequality.rs`); ellers kreves intervall |
+| 9 | Dokking av paneler | Forkastet av brukeren (S4 «Flytte og lukke paneler», 2026-12-12) |
 
 - Gjennomgangen av registeret er gjort med grep på navn. Kommandoer som bare finnes i motoren uten
   registerpost, kan være undervurdert der det er merket «Delvis» eller «Mangler».
