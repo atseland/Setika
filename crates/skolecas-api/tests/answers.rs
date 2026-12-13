@@ -109,7 +109,10 @@ fn answers_follow_task_switches_saving_opening_and_the_backup() {
     // Prikken stemmer også for den parkerte oppgaven.
     assert_two_tasks(&mut host);
 
-    host.autosave().unwrap();
+    // Kopien en økt som krasjet, ville etterlatt (selve økten lever videre her).
+    let leftover = skolecas_doc::Autosave::create(&data).unwrap();
+    leftover.write(&host.to_document().unwrap()).unwrap();
+    drop(leftover);
     let mut again = Host::new(Some(data));
     again.recover(true).unwrap();
     assert_two_tasks(&mut again);

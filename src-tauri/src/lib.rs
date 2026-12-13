@@ -721,7 +721,7 @@ mod tests {
         let app = state(Host::new(Some(dir.clone())));
         edit(&app.0.host);
         app.0.queue().send(autosave_job()).unwrap();
-        run_queued(app);
+        drop(run_queued(app));
         assert!(Host::new(Some(dir.clone())).recoverable().is_some());
         let _ = fs::remove_dir_all(dir);
     }

@@ -153,12 +153,12 @@ impl Host {
         let Some(dir) = self.dir.clone() else { return Ok(()) };
         let revision = self.document_revision();
         let dirty = self.dirty();
-        if !self.backup.due(&dir, &self.files, dirty, revision, self.suspect)? {
+        if !self.backup.due(dirty, revision, self.suspect)? {
             return Ok(());
         }
         deep::run(self, |host| {
             let document = host.to_document()?;
-            skolecas_doc::write_autosave(&document, &dir).map_err(Reason::reason)
+            host.backup.write(&dir, &document).map_err(Reason::reason)
         })??;
         self.backup.written(revision);
         Ok(())
@@ -221,7 +221,7 @@ impl Host {
     /// kjøring som brukeren ikke har tatt stilling til, blir liggende; bare [`Host::recover`]
     /// avgjør den.
     pub fn discard_autosave(&mut self) -> Result<(), Message> {
-        self.backup.remove(self.dir.as_deref(), &self.files)
+        self.backup.remove()
     }
 
     /// Brukeren lukker uten å lagre: fjern sikkerhetskopien, og ikke skriv den på nytt for det
@@ -390,6 +390,7 @@ mod tests {
         let mut first = Host::new(Some(dir.clone()));
         first.session.eval_input("a = 1");
         first.autosave().unwrap();
+        drop(first);
         let host = Mutex::new(Host::new(Some(dir.clone())));
         let result = rpc::guarded(&host, |h| h.restore(|_, _| panic!("testpanikk")));
         assert!(result.unwrap_err().is(ENGINE_PANIC));

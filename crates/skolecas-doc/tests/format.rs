@@ -609,17 +609,37 @@ fn saving_replaces_the_file_and_leaves_no_temp_files() {
 fn autosave_can_be_written_recovered_and_discarded() {
     let dir = TempDir::new();
     let app = dir.0.join("data");
-    assert!(autosave_path(&app).starts_with(&app));
-    assert_eq!(recover_autosave(&app).unwrap(), None);
-    discard_autosave(&app).unwrap();
+    assert!(orphans(&app).is_empty());
+    let own = Autosave::create(&app).unwrap();
+    assert!(own.path().starts_with(&app));
+    own.discard().unwrap();
 
-    write_autosave(&full_document(), &app).unwrap();
-    assert_eq!(recover_autosave(&app).unwrap(), Some(full_document()));
-    discard_autosave(&app).unwrap();
-    assert_eq!(recover_autosave(&app).unwrap(), None);
+    own.write(&full_document()).unwrap();
+    // Mens økten lever, er kopien ikke foreldreløs; først etter at den er borte.
+    assert!(orphans(&app).is_empty());
+    drop(own);
+    let found = orphans(&app);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].load().unwrap(), full_document());
+    let name = found[0].name().to_owned();
+    drop(found);
 
-    fs::write(autosave_path(&app), "søppel").unwrap();
-    assert!(recover_autosave(&app).is_err());
+    // En ny økt overtar kopien; den gamle låsfilen er borte.
+    let next = Autosave::create(&app).unwrap();
+    orphans(&app).pop().unwrap().adopt(&next).unwrap();
+    assert!(orphans(&app).is_empty());
+    assert!(!app.join(&name).exists());
+    assert!(next.path().exists());
+    next.discard().unwrap();
+    drop(next);
+    assert_eq!(fs::read_dir(&app).unwrap().count(), 0, "ingen filer etter en avsluttet økt");
+
+    // Skadet kopi: gir en feil ved lesing og kan slippes.
+    let broken = Autosave::create(&app).unwrap();
+    fs::write(broken.path(), "søppel").unwrap();
+    drop(broken);
+    let found = orphans(&app);
+    assert!(found[0].load().is_err());
 }
 
 #[test]

@@ -1,33 +1,56 @@
-//! Sikkerhetskopien i datamappen: den som skrives mens brukeren jobber, og den forrige kjøring
-//! etterlot.
+//! Sikkerhetskopien i datamappen: den økten skriver mens brukeren jobber, og den en tidligere
+//! økt etterlot. Hver økt har sin egen fil (`skolecas_doc::Autosave`), så to vinduer aldri tilbyr
+//! eller sletter hverandres kopi.
 
-use skolecas_doc::Document;
+use skolecas_doc::{Autosave, DocError, Document};
 use skolecas_expr::Message;
-use skolecas_expr::msg;
 use std::path::Path;
 
 use crate::appdata::AppData;
 use crate::errors::Reason;
 
-const AUTOSAVE_FILE: &str = "autosave.skcas";
-
 #[derive(Default)]
 pub(crate) struct Backup {
-    /// Kopien fra forrige kjøring, til brukeren har tatt stilling til den.
+    /// Kopien en tidligere økt etterlot, til brukeren har tatt stilling til den. Den er overtatt
+    /// som denne øktens egen kopi (`own`), så den kan hverken tilbys eller slettes av andre.
     found: Option<Document>,
     /// Innholdsnummeret i den siste kopien som er skrevet.
     written: Option<u64>,
+    /// Denne øktens kopi. Opprettes første gang noe skal skrives, eller når en kopi overtas.
+    own: Option<Autosave>,
 }
 
 impl Backup {
-    /// Se etter en kopi forrige kjøring etterlot.
+    /// Se etter en kopi en tidligere økt etterlot, og ta den over. Er det flere, tilbys den eldste;
+    /// de andre blir liggende til neste oppstart.
     pub(crate) fn find(dir: &Path, files: &mut AppData) -> Backup {
-        let found = skolecas_doc::recover_autosave(dir).unwrap_or_else(|_| {
-            // En skadet kopi flyttes til side, så den ikke overskrives og ikke meldes igjen.
-            files.set_aside(dir, AUTOSAVE_FILE);
-            None
-        });
-        Backup { found, written: None }
+        let mut backup = Backup::default();
+        for orphan in skolecas_doc::orphans(dir) {
+            match orphan.load() {
+                Ok(document) => {
+                    // Kan kopien ikke overtas, blir den liggende og tilbys neste gang.
+                    if let Ok(own) = Autosave::create(dir)
+                        && orphan.adopt(&own).is_ok()
+                    {
+                        backup.found = Some(document);
+                        backup.own = Some(own);
+                    }
+                    break;
+                }
+                Err(DocError::Io { source, .. })
+                    if source.kind() == std::io::ErrorKind::NotFound =>
+                {
+                    orphan.release();
+                }
+                Err(_) => {
+                    // En skadet kopi flyttes til side, så den ikke meldes igjen.
+                    let name = orphan.name().to_owned();
+                    files.set_aside(dir, &name);
+                    orphan.release();
+                }
+            }
+        }
+        backup
     }
 
     /// Kopien brukeren ikke har tatt stilling til.
@@ -50,8 +73,6 @@ impl Backup {
     /// Innholdet `suspect` skrives ikke. Etter skrivingen meldes det med [`Backup::written`].
     pub(crate) fn due(
         &mut self,
-        dir: &Path,
-        files: &AppData,
         dirty: bool,
         revision: u64,
         suspect: Option<u64>,
@@ -60,16 +81,22 @@ impl Backup {
         if self.found.is_some() {
             return Ok(false);
         }
-        if files.is_locked(dir, AUTOSAVE_FILE) {
-            return Err(msg!("file.oldBackup"));
-        }
         if !dirty {
             if self.written.take().is_some() {
-                skolecas_doc::discard_autosave(dir).map_err(Reason::reason)?;
+                self.discard()?;
             }
             return Ok(false);
         }
         Ok(self.written != Some(revision) && suspect != Some(revision))
+    }
+
+    /// Skriv kopien. Mappen og denne øktens kopi opprettes ved behov.
+    pub(crate) fn write(&mut self, dir: &Path, document: &Document) -> Result<(), DocError> {
+        let own = match &mut self.own {
+            Some(own) => own,
+            none => none.insert(Autosave::create(dir)?),
+        };
+        own.write(document)
     }
 
     /// Innholdet `revision` er kopiert.
@@ -77,15 +104,24 @@ impl Backup {
         self.written = Some(revision);
     }
 
-    /// Fjern kopien i `dir`. En fra forrige kjøring som brukeren ikke har tatt stilling til, blir
-    /// liggende.
-    pub(crate) fn remove(&mut self, dir: Option<&Path>, files: &AppData) -> Result<(), Message> {
+    /// Fjern denne øktens kopi. En fra en tidligere økt som brukeren ikke har tatt stilling til,
+    /// blir liggende.
+    pub(crate) fn remove(&mut self) -> Result<(), Message> {
         self.written = None;
-        let Some(dir) = dir else { return Ok(()) };
-        if self.found.is_some() || files.is_locked(dir, AUTOSAVE_FILE) {
+        if self.found.is_some() {
             return Ok(());
         }
-        skolecas_doc::discard_autosave(dir).map_err(Reason::reason)
+        self.discard()
+    }
+
+    fn discard(&self) -> Result<(), Message> {
+        self.own.as_ref().map_or(Ok(()), |own| own.discard().map_err(Reason::reason))
+    }
+
+    /// Der denne øktens kopi ligger, når den er opprettet.
+    #[cfg(test)]
+    pub(crate) fn path(&self) -> Option<std::path::PathBuf> {
+        self.own.as_ref().map(Autosave::path)
     }
 
     /// Innholdet `revision` skal ikke kopieres igjen.

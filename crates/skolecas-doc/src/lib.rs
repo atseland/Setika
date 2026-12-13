@@ -36,10 +36,7 @@ pub use python::{
     FILE_TYPES as PYTHON_FILE_TYPES, MAIN_PROGRAM as PYTHON_MAIN, PythonProgram,
     valid_file_name as valid_python_file_name,
 };
-pub use recovery::{
-    MAX_RECENT_FILES, RecentFiles, autosave_path, discard_autosave, recover_autosave, set_aside,
-    write_autosave,
-};
+pub use recovery::{Autosave, MAX_RECENT_FILES, Orphan, RecentFiles, orphans, set_aside};
 pub use toolfile::{Archive, MAX_TOOL_BYTES, TOOL_EXTENSION, tools_from_bytes, tools_to_bytes};
 pub use web_files::read_up_to;
 #[cfg(target_arch = "wasm32")]

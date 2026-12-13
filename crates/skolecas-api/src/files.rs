@@ -131,9 +131,9 @@ fn save(
     let mut host = lock(host);
     host.same_whole_document(document)?;
     if ask_disk {
-        host.save_to(path)?
+        host.save_to(path)?;
     } else {
-        host.save_over(path)?
+        host.save_over(path)?;
     }
     done(true)
 }

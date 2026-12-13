@@ -643,7 +643,6 @@
   "error.exam.recoveryFirst": "answer the recovery question first",
   "error.exam.notActive": "exam mode is not active",
   "error.file.documentReplaced": "the document was replaced while the file chooser was open, so nothing was done",
-  "error.file.oldBackup": "the old backup cannot be read and is not overwritten",
   "error.file.changedOnDisk": "the file has changed since you opened or saved it, so it was not overwritten",
   "error.file.tooBig": "the file is too large",
   "error.file.notRecent": "the file is not in the list of recently used files",

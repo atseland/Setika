@@ -747,12 +747,24 @@ fn unsaved_work_is_recovered_after_a_crash() {
     assert!(next.dirty() && next.path().is_none());
     next.new_document().unwrap();
     next.autosave().unwrap();
-    assert!(Host::new(Some(data.clone())).recoverable().is_none());
+    let copies = |data: &std::path::Path| {
+        std::fs::read_dir(data)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".skcas"))
+            .count()
+    };
+    assert_eq!(copies(&data), 0, "et nytt dokument beholdt kopien");
 
     input(&mut next.session, "b = 1");
     next.autosave().unwrap();
+    assert_eq!(copies(&data), 1);
+    // Økten krasjer; neste tilbyr kopien, og avslaget fjerner den.
+    drop(next);
     let mut third = Host::new(Some(data.clone()));
+    assert!(third.recoverable().is_some());
     third.recover(false).unwrap();
+    drop(third);
     assert!(Host::new(Some(data)).recoverable().is_none());
     std::fs::remove_dir_all(dir).unwrap();
 }
