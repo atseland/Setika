@@ -8,6 +8,11 @@
 //! e-notasjon. Det regnearkets skanner ikke regner som e-notasjon (`=2e-3A1`), leses alltid
 //! gjennom `legacy_exponents` (`skolecas_sheet::formula`), uansett filformat. Tekstsvar og
 //! bildetekster er ikke uttrykk.
+//!
+//! Feltene i sannsynlighet, hypotesetest og tabell skrives heller ikke om: `format::field_value`
+//! leser et rent tall som `2e-3` som 0,002 også før B18, og bare et sammensatt uttrykk med
+//! e-notasjon (`2e-3*2`) endrer verdi. Å skrive om feltene ville gjort `2e-3` til Eulers tall der
+//! (forslag fra implementereren).
 
 use std::borrow::Cow;
 
