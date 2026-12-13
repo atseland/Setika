@@ -198,12 +198,63 @@ fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
 
 /// Lagre dokumentet. En eksisterende fil blir enten helt erstattet eller stående urørt.
 pub fn save(document: &Document, path: impl AsRef<Path>) -> Result<(), DocError> {
-    write_atomic(path.as_ref(), &to_bytes(document)?)
+    save_stamped(document, path).map(|_| ())
 }
 
 /// Åpne en `.skcas`-fil.
 pub fn load(path: impl AsRef<Path>) -> Result<Document, DocError> {
-    from_bytes(&read_file(path.as_ref())?)
+    load_stamped(path).map(|(document, _)| document)
+}
+
+/// Avtrykket av innholdet i en fil: lengden og en hash av bytene. Appen husker det fra fila ble
+/// åpnet eller sist lagret, og sammenligner det med fila på disk før den skrives over
+/// ([`disk_stamp`]). Innholdet avgjør, ikke endringstiden: en synkroniseringsklient (OneDrive) kan
+/// røre endringstiden uten å endre noe, og skal ikke gi falsk alarm. Avtrykket lever bare i minnet,
+/// så `DefaultHasher` (uten tilfeldig nøkkel) holder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiskStamp {
+    len: u64,
+    hash: u64,
+}
+
+impl DiskStamp {
+    fn of(bytes: &[u8]) -> Self {
+        use std::hash::Hasher;
+        let mut hasher = std::hash::DefaultHasher::new();
+        hasher.write(bytes);
+        DiskStamp { len: bytes.len() as u64, hash: hasher.finish() }
+    }
+}
+
+/// Som [`load`], med avtrykket av bytene som ble tolket (ikke en ny lesing av fila).
+pub fn load_stamped(path: impl AsRef<Path>) -> Result<(Document, DiskStamp), DocError> {
+    let bytes = read_file(path.as_ref())?;
+    let stamp = DiskStamp::of(&bytes);
+    Ok((from_bytes(&bytes)?, stamp))
+}
+
+/// Som [`save`], med avtrykket av bytene som ble skrevet.
+pub fn save_stamped(document: &Document, path: impl AsRef<Path>) -> Result<DiskStamp, DocError> {
+    let bytes = to_bytes(document)?;
+    write_atomic(path.as_ref(), &bytes)?;
+    Ok(DiskStamp::of(&bytes))
+}
+
+/// Avtrykket av fila slik den ligger nå. `None` når den ikke finnes (og alltid i nettleseren, der
+/// lagring er en nedlasting og det ikke er noen fil å overskrive). Andre feil, som en fil som ikke
+/// kan leses, gis videre: da kan ikke fila sammenlignes.
+pub fn disk_stamp(path: impl AsRef<Path>) -> Result<Option<DiskStamp>, DocError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = path;
+        Ok(None)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    match read_file(path.as_ref()) {
+        Ok(bytes) => Ok(Some(DiskStamp::of(&bytes))),
+        Err(DocError::Io { source, .. }) if source.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, DocError> {

@@ -18,7 +18,10 @@ mod web_files;
 pub use error::DocError;
 pub use export::{export_cas_rows_markdown, export_objects_csv};
 pub use file::remove_stale_temp_files;
-pub use file::{FILE_EXTENSION, from_bytes, load, save, to_bytes, write_atomic};
+pub use file::{
+    DiskStamp, FILE_EXTENSION, disk_stamp, from_bytes, load, load_stamped, save, save_stamped,
+    to_bytes, write_atomic,
+};
 pub use limits::{
     MAX_ANSWER_CHARS, MAX_CAS_ROWS, MAX_CELLS, MAX_HEADER_CHARS, MAX_PYTHON_FILE_BYTES,
     MAX_TASK_NAME_CHARS, MAX_TASKS, is_subtask_letter,

@@ -1,7 +1,15 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { settleEdits } from "../documentScope";
-import { isDownloadUnconfirmed, save, setDownloadUnconfirmed, setWaiting, waiting } from "../files";
+import {
+  isChangedOnDisk,
+  isDownloadUnconfirmed,
+  resolveChangedOnDisk,
+  save,
+  setDownloadUnconfirmed,
+  setWaiting,
+  waiting,
+} from "../files";
 import { t } from "../i18n";
 import { documentState, pauseAll, refresh } from "../state";
 import { inWeb, logError, onHost, reasonText } from "../transport";
@@ -58,6 +66,12 @@ export default function CloseDialog() {
         if (keep) await settleEdits();
         if (await api.closeWindow(keep)) dismiss();
       } catch (reason) {
+        // Fila er endret på disk: ingenting er skrevet. Er den nå lagret (kopi eller overskriving),
+        // er det bare å lukke.
+        if (isChangedOnDisk(reason)) {
+          if ((await resolveChangedOnDisk()) && (await api.closeWindow(false))) dismiss();
+          return;
+        }
         setProblem(t("save.failed", { reason: reasonText(reason) }));
       }
       return;
