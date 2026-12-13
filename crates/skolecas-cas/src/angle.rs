@@ -200,7 +200,19 @@ pub fn degree_solutions(question: &Expr, answer: &Expr) -> Option<Expr> {
         Some([Expr::Symbol(s)]) => s.clone(),
         _ => solve::default_variable(&first.free_symbols()).ok()?,
     };
-    let angle = has_call(first, &TRIG) && only_angle(first, &var);
+    // `Løs({sin(x) = 1/2, 0 <= x <= 180}; x)`: grensene i lista sier ikke om x er en vinkel;
+    // likningene gjør det (L2-G-4).
+    let equations: Vec<&Expr> = match first {
+        Expr::List(items) => items
+            .iter()
+            .filter(|i| {
+                !matches!(i, Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. })
+            })
+            .collect(),
+        other => vec![other],
+    };
+    let angle = !equations.is_empty()
+        && equations.iter().all(|e| has_call(e, &TRIG) && only_angle(e, &var));
     let list = |v: &Expr| match v {
         Expr::List(items) if !items.is_empty() => {
             items.iter().map(|i| degree_item(i, angle)).collect::<Option<_>>().map(Expr::List)

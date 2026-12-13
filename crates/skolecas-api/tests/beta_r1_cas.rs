@@ -87,3 +87,12 @@ fn degree_solutions_get_a_decimal_line() {
     // Uendret: eksakte vinkler trenger ingen ≈-linje.
     assert_eq!(degrees("Løs(2sin(x) = 1, 0 <= x <= 360)"), ["gives x = 30° ∨ x = 150°"]);
 }
+
+/// L2-G-4: grensene i en liste skal ikke ta bort gradtegnet.
+#[test]
+fn degree_bounds_in_a_list_keep_the_degree_sign() {
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(degrees("Løs({sin(x) = 1/2, 0 <= x <= 180}; x)"), ["gives x = 30° ∨ x = 150°"]);
+    // Et likningssystem uten vinkler får fortsatt ikke grader.
+    assert_eq!(degrees("Løs({x + y = 3, x - y = 1}; x, y)"), ["gives x = 2, y = 1"]);
+}
