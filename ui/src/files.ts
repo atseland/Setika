@@ -17,16 +17,36 @@ import { EngineFailure, inWeb, logError, reasonText, webUnsaved } from "./transp
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
 
 /**
- * Webappen: lagring er en nedlasting, og siden får ikke vite om filen ble lagret. Fra nedlastingen
- * før Ny/Åpne starter (`CloseDialog`) til brukeren svarer ja på at filen ble lagret, regnes
- * dokumentet som ulagret her, selv om motoren regner det som lagret: svarer brukeren nei, eller
- * lukker fanen mens spørsmålet står åpent, varsles det. Bare et ja eller et faktisk dokumentbytte
- * (`replacing`) fjerner det; et oppgavebytte, en vanlig lagring eller en ny motor gjør det ikke.
+ * Webappen: lagring er en nedlasting, og siden får ikke vite om filen ble lagret. Fra hver
+ * nedlasting av dokumentet starter ([`saveDocument`]: Lagre, Lagre som, Ctrl+S og Lagre før
+ * Ny/Åpne) til brukeren svarer ja på at filen ble lagret, regnes dokumentet som ulagret her, selv
+ * om motoren regner det som lagret: svarer brukeren nei, eller lukker fanen mens spørsmålet står
+ * åpent, varsles det. Bare et ja eller et faktisk dokumentbytte (`replacing`) fjerner det; et
+ * oppgavebytte eller en ny motor gjør det ikke.
  */
 let downloadUnconfirmed = false;
-export const setDownloadUnconfirmed = (unconfirmed: boolean) =>
-  void (downloadUnconfirmed = unconfirmed);
 export const isDownloadUnconfirmed = () => downloadUnconfirmed;
+
+/** Webappen: spørsmålet «Ble filen lagret?» står åpent; `answer` svarer og lukker det. */
+interface DownloadQuestion {
+  name: string;
+  /** Lagringen kom fra spørsmålet før Ny/Åpne; teksten og nei-knappen sier det. */
+  replacing: boolean;
+  answer: (saved: boolean) => void;
+}
+export const [downloadQuestion, setDownloadQuestion] = createSignal<DownloadQuestion>();
+
+const askDownloaded = (name: string, replacing: boolean) =>
+  new Promise<boolean>((resolve) =>
+    setDownloadQuestion({
+      name,
+      replacing,
+      answer: (saved) => {
+        setDownloadQuestion(undefined);
+        resolve(saved);
+      },
+    }),
+  );
 
 /** Brukerens svar når fila er endret på disk siden den ble åpnet eller lagret. */
 type ChangedChoice = "copy" | "overwrite" | "cancel";
@@ -55,27 +75,70 @@ export async function resolveChangedOnDisk(): Promise<boolean> {
   return false;
 }
 
-export async function save(saveAs = false, overwrite = false): Promise<boolean> {
+/**
+ * Utfallet av en lagring: `saved` er lagret (i webappen: brukeren har bekreftet nedlastingen),
+ * `unconfirmed` er en nedlasting brukeren svarte nei på (webappen), `failed` er avbrutt eller feilet.
+ */
+export type SaveOutcome = "saved" | "unconfirmed" | "failed";
+
+/** Webappen: lagringen som venter på svar om nedlastingen; en ny Ctrl+S får samme svar. */
+let asking: Promise<SaveOutcome> | undefined;
+
+/** `replacing`: lagringen kommer fra spørsmålet før Ny/Åpne (`CloseDialog`). */
+export function saveDocument(
+  saveAs = false,
+  overwrite = false,
+  { replacing = false } = {},
+): Promise<SaveOutcome> {
+  if (asking) return asking;
+  const saving = runSave(saveAs, overwrite, replacing);
+  if (!inWeb) return saving;
+  asking = saving;
+  void saving.finally(() => (asking = undefined));
+  return saving;
+}
+
+async function runSave(
+  saveAs: boolean,
+  overwrite: boolean,
+  replacing: boolean,
+): Promise<SaveOutcome> {
+  // Webappen: fra nedlastingen starter, er dokumentet ulagret til brukeren har bekreftet den (også
+  // om fanen lukkes mens kallet går). Startet den ikke, gjelder det som gjaldt før.
+  const before = downloadUnconfirmed;
+  if (inWeb) downloadUnconfirmed = true;
+  let done: boolean;
   try {
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
     await settleEdits();
     await flushView();
-    const { done } = await api.save(saveAs, overwrite);
+    ({ done } = await api.save(saveAs, overwrite));
     await refresh();
-    // Kvittering: filnavnet øverst er lett å overse.
-    if (done) {
-      const name = documentState().name ?? "";
-      inform(() => t("filemenu.saved", { name }));
-    }
-    return done;
   } catch (reason) {
+    downloadUnconfirmed = before;
     // Ingenting er skrevet; brukeren velger kopi, overskriving eller avbryt.
-    if (isChangedOnDisk(reason)) return resolveChangedOnDisk();
+    if (isChangedOnDisk(reason)) return (await resolveChangedOnDisk()) ? "saved" : "failed";
     logError(reason);
     warnUser(() => t("save.failed", { reason: reasonText(reason) }));
-    return false;
+    return "failed";
   }
+  if (!done) {
+    downloadUnconfirmed = before;
+    return "failed";
+  }
+  const name = documentState().name ?? t("document.untitled");
+  if (inWeb) {
+    if (!(await askDownloaded(name, replacing))) return "unconfirmed";
+    downloadUnconfirmed = false;
+  }
+  // Kvittering: filnavnet øverst er lett å overse.
+  inform(() => t("filemenu.saved", { name }));
+  return "saved";
 }
+
+/** Lagre; `true` når dokumentet er lagret (i webappen: når brukeren har bekreftet nedlastingen). */
+export const save = async (saveAs = false, overwrite = false) =>
+  (await saveDocument(saveAs, overwrite)) === "saved";
 
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {

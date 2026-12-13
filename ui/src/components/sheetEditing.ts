@@ -1,6 +1,6 @@
 // Merkingen og redigeringen av den aktive cellen.
 import { createEffect, createSignal, onSettled } from "solid-js";
-import { onNewDocument } from "../documentScope";
+import { onNewDocument, onUnsentEdits } from "../documentScope";
 import { cellName, edit, rangeName, selection, setSelection, sheetApi, type Pos } from "../sheet";
 import { moved, type SheetDom, type SheetViewport } from "./sheetViewport";
 
@@ -10,7 +10,13 @@ export interface Editing {
   at: Pos;
   mode: Mode;
   text: string;
+  /** Det cellen inneholdt da redigeringen startet. */
+  original: string;
 }
+
+/** Er teksten i cellen som redigeres, endret og ikke sendt? Bare fokus i en celle teller ikke. */
+export const changedCell = (editing: Editing | undefined) =>
+  editing !== undefined && editing.text !== editing.original;
 
 export type SheetEditing = ReturnType<typeof sheetEditing>;
 
@@ -19,6 +25,8 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   const [editing, setEditing] = createSignal<Editing | undefined>(undefined, { ownedWrite: true });
   // Det halvskrevne hører til dokumentet; byttes det ut, skal det ikke skrives dit.
   onSettled(() => onNewDocument(() => setEditing(undefined)));
+  // Webappen spør før siden lukkes når en endret celle ikke er sendt (uten Enter, R2-WEB L5-G-2).
+  onSettled(() => onUnsentEdits(() => changedCell(editing())));
 
   function select(active: Pos, end: Pos = active) {
     setSelection({ active, end });
@@ -38,7 +46,7 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
     view.reveal(at);
     const value = text ?? view.inputOf(at);
     setSelection({ active: at, end: at });
-    setEditing({ at, mode, text: value });
+    setEditing({ at, mode, text: value, original: view.inputOf(at) });
   }
 
   const setText = (text: string) => setEditing((e) => e && { ...e, text });

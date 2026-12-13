@@ -75,6 +75,8 @@
   "replace.downloadText": "Nettleseren har startet nedlastingen av «{name}». Sjekk at filen er lagret før dokumentet lukkes.",
   "replace.downloadYes": "Ja, filen er lagret",
   "replace.downloadNo": "Nei, behold dokumentet",
+  "save.downloadText": "Nettleseren har startet nedlastingen av «{name}». Sjekk at filen er lagret. Til du svarer ja, regnes dokumentet som ulagret.",
+  "save.downloadNo": "Nei, ikke lagret",
   "graphics.zoomIn": "Zoom inn",
   "graphics.zoomOut": "Zoom ut",
   "graphics.home": "Startvisning",
