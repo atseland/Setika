@@ -47,7 +47,7 @@ Rettingsgrupper: hver gruppe rettes i én worktree. Den tar blokkerne først, de
 | L2-C-5 | viktig | Polynomdivisjon med parameter gir en feilmelding som ikke stemmer |
 | L2-G-4, L2-C-7–11 | mindre | Gradtegn i lister, `abs` av komplekse tall, `Arg` i grader, grenser bare som ≈, «Hvis»-melding, `x 2^x` |
 
-## R-FIL: Filer og sikkerhetskopi
+## R-FIL: Filer og sikkerhetskopi (flettet 2026-12-13 etter review og én GPT-kontroll; L5-C-4 i E25, rest i E26)
 | ID | Alvor | Funn |
 |---|---|---|
 | L5-G-1 | blokker | Lagring overskriver en nyere versjon av fila uten varsel (`files.rs:107–122`) |
