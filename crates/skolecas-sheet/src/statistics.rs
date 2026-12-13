@@ -6,7 +6,19 @@ use crate::aggregate::{Collected, Ordered};
 #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 pub(crate) fn approx(a: f64, b: f64) -> bool {
     // Uendelig er bare lik seg selv; ellers ville alle tall vært «like nok» med uendelig.
-    a == b || (a.is_finite() && b.is_finite() && (a - b).abs() <= 1e-12 * a.abs().max(b.abs()))
+    if a == b {
+        return true;
+    }
+    if !a.is_finite() || !b.is_finite() {
+        return false;
+    }
+    // Under 2^53 er alle heltall eksakte, så toleransen holdes under 1: to ulike heltall er aldri
+    // like. Den samme grensen for alle tall (ikke bare heltall) holder «like nok» sammenhengende
+    // i en sortert liste, som `count_sorted` forutsetter.
+    const EXACT: f64 = 9_007_199_254_740_992.0; // 2^53
+    let size = a.abs().max(b.abs());
+    let tolerance = 1e-12 * size;
+    (a - b).abs() <= if size < EXACT { tolerance.min(0.49) } else { tolerance }
 }
 
 /// En sammenlikning med et tall.

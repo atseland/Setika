@@ -4,7 +4,7 @@ use skolecas_expr::msg;
 use std::cell::RefCell;
 
 use skolecas_expr::commands::{self, Op, Owner};
-use skolecas_expr::{BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
+use skolecas_expr::{BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
 
 use crate::aggregate::{Aggregates, Collected, Gathered, Ordered, Spread, Totals};
 use crate::error::CellError;
@@ -438,10 +438,50 @@ impl<'a> Scope<'a> {
         let mut count = 0usize;
         for v in numbers {
             let bound = BindVar { name: "x", value: v, parent: self };
-            let holds = eval_f64(criterion, &bound)?;
+            let holds = criterion_truth(criterion, &bound)?;
             count += usize::from(!holds.is_nan() && holds != 0.0);
         }
         Ok(count as f64)
+    }
+}
+
+/// Sannhetsverdien (1, 0 eller NaN for ukjent) til et vilkår i `x`. En sammenlikning av `x` med
+/// noe annet bruker [`Comparison::holds`], som `x<=0.3` alene, så et sammensatt vilkår som
+/// `(x>0.3)&&(x<=0.6)` ikke teller en verdi to ganger eller ingen ganger. Resten regnes ut som
+/// vanlige formler.
+fn criterion_truth(criterion: &Expr, env: &BindVar<'_>) -> Result<f64, EvalError> {
+    let not = |v: f64| if v.is_nan() { v } else { f64::from(v == 0.0) };
+    // Usant så snart én side er usann, selv om den andre er ukjent.
+    let and = |a: f64, b: f64| {
+        if a == 0.0 || b == 0.0 {
+            0.0
+        } else if a.is_nan() || b.is_nan() {
+            f64::NAN
+        } else {
+            1.0
+        }
+    };
+    match criterion {
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            Ok(and(criterion_truth(lhs, env)?, criterion_truth(rhs, env)?))
+        }
+        Expr::Binary { op: BinaryOp::Or, lhs, rhs } => {
+            Ok(not(and(not(criterion_truth(lhs, env)?), not(criterion_truth(rhs, env)?))))
+        }
+        Expr::Unary { op: UnaryOp::Not, expr } if comparison_with_x(criterion).is_none() => {
+            Ok(not(criterion_truth(expr, env)?))
+        }
+        _ => {
+            let Some((comparison, other)) = comparison_with_x(criterion) else {
+                return eval_f64(criterion, env);
+            };
+            let wanted = eval_f64(other, env)?;
+            Ok(if wanted.is_nan() || env.value.is_nan() {
+                f64::NAN
+            } else {
+                f64::from(comparison.holds(env.value, wanted))
+            })
+        }
     }
 }
 

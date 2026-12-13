@@ -350,6 +350,11 @@ impl Shift {
         let (lo, hi) = if swapped { (b, a) } else { (a, b) };
         let (l, h) = (u32::from(self.index(lo.cell)), u32::from(self.index(hi.cell)));
         let (at, n) = (u32::from(self.at), u32::from(self.count));
+        // En hel kolonne (`C:C`, første til siste rad) forblir en hel kolonne når rader settes
+        // inn eller slettes.
+        if self.rows && l == 0 && h == self.limit() - 1 {
+            return Some((a, b));
+        }
         let (l, h) = if self.delete {
             if l >= at && h < at + n {
                 return None;

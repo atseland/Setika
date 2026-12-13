@@ -242,7 +242,11 @@ pub fn grouped_heights(edges: &[f64], frequencies: &[f64]) -> Option<Vec<f64>> {
     }
     let widths: Vec<f64> = edges.windows(2).map(|w| w[1] - w[0]).collect();
     let first = widths[0];
-    let equal = widths.iter().all(|w| (w - first).abs() <= 1e-9 * first);
+    // Hver bredde er en differanse av to grenser, så den kan ha en avrundingsfeil på flere
+    // enheter i siste siffer av den største grensen.
+    let biggest = edges.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
+    let slack = 1e-9 * first + 8.0 * f64::EPSILON * biggest;
+    let equal = widths.iter().all(|w| (w - first).abs() <= slack);
     Some(frequencies.iter().zip(&widths).map(|(f, w)| if equal { *f } else { f / w }).collect())
 }
 
@@ -341,6 +345,11 @@ mod tests {
             Some(vec![0.5, 0.8, 0.1])
         );
         assert_eq!(grouped_heights(&[0.0, 5.0, 10.0], &[4.0, 6.0]), Some(vec![4.0, 6.0]));
+        // Grenser som er like brede i teorien, men ikke i flyttall.
+        assert_eq!(
+            grouped_heights(&[100_000_000.0, 100_000_000.1, 100_000_000.2], &[5.0, 8.0]),
+            Some(vec![5.0, 8.0])
+        );
         assert_eq!(grouped_heights(&[0.0, 10.0, 20.0], &[5.0]), None);
         assert_eq!(grouped_heights(&[0.0, 10.0, 10.0], &[5.0, 1.0]), None);
         assert_eq!(grouped_heights(&[0.0, 1.0, 2.0], &[5.0, -1.0]), None);
