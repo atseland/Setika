@@ -33,7 +33,7 @@ const STOPPED = JSON.stringify({
  */
 let oldTasks = false;
 const OLD_TASK = JSON.stringify({
-  error: { code: "task.notActive", message: "task not active", params: {} } satisfies EngineError,
+  error: { code: "task.notActive", message: "task.notActive", params: {} } satisfies EngineError,
 });
 
 let worker: Worker | undefined;
