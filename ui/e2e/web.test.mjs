@@ -129,25 +129,91 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     expectStops(2);
   });
 
-  // Et svarutkast som ikke var sendt da motoren stoppet, følger oppgaven til den nye motoren.
+  /** Den nyeste motorens worker. */
+  const newest = () =>
+    t.until(
+      () =>
+        t.page
+          .workers()
+          .filter((w) => w.url().includes("engine.worker"))
+          .at(-1),
+      "motoren",
+    );
+
+  /** La motoren stoppe når svarutkastet kommer fram, som en panic midt i `answer_set`. */
+  const crashOnAnswer = async () =>
+    (await newest()).evaluate(() =>
+      self.addEventListener(
+        "message",
+        (event) => {
+          if (event.data?.command !== "answer_set") return;
+          event.stopImmediatePropagation();
+          self.postMessage({ type: "crashed", reason: "test" });
+        },
+        { capture: true },
+      ),
+    );
+
+  const answerField = () =>
+    t.page.locator(".answer-panel").getByRole("textbox", { name: "Svar på a)", exact: true });
+
+  const openAnswers = async () => {
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await answerField().waitFor();
+    await t.idle();
+  };
+
+  // Et svarutkast motoren stoppet på, følger oppgaven til den nye motoren.
   it("sender et svarutkast fra før stoppet til den nye motoren", async () => {
     await t.casTypeAll("a)", "2 + 3");
-    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
-    const field = t.page
-      .locator(".answer-panel")
-      .getByRole("textbox", { name: "Svar på a)", exact: true });
-    await field.waitFor();
-    await t.idle();
+    await openAnswers();
     await t.page.waitForTimeout(600);
-    // Stoppet kommer før utkastet sendes (400 ms etter siste tastetrykk).
-    await field.fill("Summen er 5.");
-    await crash();
+    await crashOnAnswer();
+    await answerField().fill("Summen er 5.");
     await t.until(
       async () => (await t.rpc("answer_view")).sections[0]?.answer === "Summen er 5.",
       "svaret i den nye motoren",
     );
     await t.idle();
-    assert.equal(await field.inputValue(), "Summen er 5.");
+    assert.equal(await answerField().inputValue(), "Summen er 5.");
+    expectStops(1);
+  });
+
+  // Kopien er eldre enn siste fanebytte: teksten havner i oppgaven den nye motoren har valgt, er
+  // synlig der, og Ny stopper ikke på et utkast motoren ikke tar imot.
+  it("beholder svarutkastet synlig når kopien er eldre enn fanebyttet", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await selected("Oppgave 2");
+    await t.casTypeAll("a)", "1 + 1");
+    await taskTab("Oppgave 1").click();
+    await selected("Oppgave 1");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    // Ingen kopi etter dette: den nye motoren velger oppgave 1.
+    await (await newest()).evaluate(() => {
+      const send = self.postMessage.bind(self);
+      self.postMessage = (message, transfer) =>
+        message?.type === "snapshot" ? undefined : send(message, transfer);
+    });
+    await taskTab("Oppgave 2").click();
+    await selected("Oppgave 2");
+    await openAnswers();
+    await crashOnAnswer();
+    await answerField().fill("To.");
+    await selected("Oppgave 1");
+    await t.until(
+      async () => (await t.rpc("answer_view")).sections[0]?.answer === "To.",
+      "svaret i oppgaven den nye motoren valgte",
+    );
+    await t.idle();
+    assert.equal(await answerField().inputValue(), "To.");
+    await t.menu("Ny");
+    await t.page
+      .getByRole("dialog", { name: "Lagre endringene?", exact: true })
+      .getByRole("button", { name: "Ikke lagre", exact: true })
+      .click();
+    await t.until(async () => (await t.casRows()).length === 0, "nytt dokument");
     expectStops(1);
   });
 

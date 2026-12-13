@@ -89,9 +89,11 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   fra der den forrige slapp (`continue_task_ids`, også når det ikke finnes noen kopi), så ingen
   gammel id treffer en ny oppgave. Grensesnittet henter oppgavene og innholdet på nytt etter hver ny
   motor (`followNewEngine` i `state.ts`). Svarutkast som ikke var bekreftet, flyttes til de nye
-  id-ene og sendes på nytt (`moveDrafts` i `answers.ts`): har listen samme oppgaver i samme
-  rekkefølge som før, følger hvert utkast oppgaven på samme plass, ellers går det til oppgaven som er
-  valgt (to utkast til samme felt slås da sammen, med linjeskift). Python-kode som var på vei da
+  id-ene og sendes på nytt (`moveDrafts` i `answers.ts`), til oppgaven den nye motoren har valgt:
+  den tar bare imot svar til den. Det er oppgaven eleven så før stoppet, unntatt når kopien var
+  eldre enn siste fanebytte; da havner teksten i oppgaven kopien hadde valgt, synlig i feltet, og
+  erstatter et svar som stod der på samme bokstav. To utkast til samme felt slås sammen med
+  linjeskift. Python-kode som var på vei da
   motoren stoppet, er ikke fulgt opp på samme måte og ikke prøvd: den kan mangle i den nye motoren
   selv om den står i panelet (P4 i `gjenstar.md`). Stopper motoren under selve hentingen, prøves det én gang til, og så ikke mer (ellers
   kunne det gått i ring). Kall med oppgave-id er merket med oppgavelisten grensesnittet hadde da de

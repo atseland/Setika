@@ -222,24 +222,23 @@ onNewDocument(() => {
 /**
  * Webappen: motoren stoppet, og den nye har gitt oppgavene nye id-er (`followNewEngine` i
  * `state.ts`). Utkastene ville ellers blitt slettet i stillhet, eller sendt med en id motoren ikke
- * kjenner, så Lagre, Ny og Åpne feilet. Har listene samme rekkefølge og navn, følger hvert utkast
- * oppgaven på samme plass; ellers går det til oppgaven som er valgt nå. Det sendes på nytt.
+ * kjenner, så Lagre, Ny og Åpne feilet. Utkastene går til oppgaven den nye motoren har valgt og
+ * sendes på nytt: motoren tar bare imot svar til den, og bare der vises utkastet. Det er samme
+ * oppgave som før stoppet (utkast finnes bare for oppgaven som vises, et bytte sender dem først, og
+ * kopien tar med valgt oppgave), med ett unntak: var kopien eldre enn siste fanebytte, havner teksten
+ * i oppgaven kopien hadde valgt, synlig i feltet der.
  */
 function moveDrafts(before: TaskList, after: TaskList) {
   if (after === before || drafts.size === 0) return;
-  const same =
-    before.tasks.length === after.tasks.length &&
-    before.tasks.every((task, i) => task.name === after.tasks[i]?.name);
   const moved = [...drafts.values()];
   drafts.clear();
   for (const draft of moved) {
     clearTimeout(draft.timer);
-    const place = before.tasks.findIndex((task) => task.id === draft.task);
-    const task = (same ? after.tasks[place]?.id : undefined) ?? after.active;
+    const task = after.active;
     const id = key(task, draft.letter);
     const there = drafts.get(id);
     clearTimeout(there?.timer);
-    // To utkast til samme felt (bare når oppgavene ikke fulgte plassen): ingen tekst forsvinner.
+    // To utkast til samme felt (fra to oppgaver): ingen tekst forsvinner.
     const text = there ? `${there.text}\n${draft.text}` : draft.text;
     const timer = setTimeout(() => void send(id).catch(() => undefined), SEND_MS);
     drafts.set(id, { task, letter: draft.letter, text, timer });
