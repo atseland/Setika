@@ -27,6 +27,7 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 | Matrise | `Matrise(1, 2; 3, 4)` |
 | Intervall | som ulikhet `0 <= x < 5`. `[a, b]`, `⟨a, b⟩` og `x ∈ …`/`D_f = …` i definisjonsmengde er fortsatt lov. |
 | Regneark | følger Excel som før (`;` = argumentskille). Egen verden. |
+| Tierpotens (B18, brukerens valg 2026-12-13) | skrives `2*10^(-3)`, og e-notasjon leses som det samme: `1e-8`, `2E3`, `2e-3`, `1.5e10`. Bare et tall direkte fulgt av `e`/`E` og et heltall med valgfritt fortegn, uten mellomrom. Svar og visning skriver `10^n`, aldri `e`. `2e`, `2e+x`, `e^2`, `2*e-3`, `2 e-3` og `xe-3` har Eulers tall; med en bokstav rett etter eksponenten (`2e3x`, `2e-3x`) er det heller ingen e-notasjon (forslag fra implementereren, samme regel som regnearkets formler). Regnearkets formler ber fortsatt eleven velge (`cell.exponent`). |
 
 ## A8: ett navn, én betydning (bruker, 2026-12-07)
 Gjelder CAS-raden, algebrafeltet og kalkulatoren. Regnearket beholder Excel-navnene, men regner med den felles koden.

@@ -46,19 +46,27 @@ pub fn parse(src: &str) -> Result<Expr, ParseError> {
 
 /// Tolk en inntasting der navnene i `ctx` er definert fra før.
 pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &TYPED).map_err(|e| crate::decimal_comma::explain(src, e))
+    parse_within(src, ctx, &TYPED, lexer::lex).map_err(|e| crate::decimal_comma::explain(src, e))
+}
+
+/// Tolk en inntasting slik den ble lest før B18, da e-notasjon ikke fantes: `2e-3` er `2·e − 3`.
+/// For regnearkets formler, og for å kontrollere [`crate::legacy_exponents`].
+pub fn parse_legacy_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
+    parse_within(src, ctx, &TYPED, lexer::lex_legacy)
+        .map_err(|e| crate::decimal_comma::explain(src, e))
 }
 
 /// Tolk kanonisk tekst fra en lagret fil, med romslige grenser: det som kunne lagres, skal kunne
 /// åpnes igjen.
 pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &STORED)
+    parse_within(src, ctx, &STORED, lexer::lex)
 }
 
 fn parse_within(
     src: &str,
     ctx: &ParseContext,
     limits: &'static Limits,
+    lex: fn(&str, &ParseContext) -> Result<Vec<Token>, ParseError>,
 ) -> Result<Expr, ParseError> {
     let too_long = || ParseError::new(msg!("parse.tooLong"), Span::new(0, src.len()));
     if src.len() > limits.bytes {
@@ -68,7 +76,7 @@ fn parse_within(
         return Err(ParseError::new(msg!("parse.empty"), Span::new(0, src.len())));
     }
     let extended = definition::extended_context(src, ctx);
-    let tokens = lexer::lex(src, extended.as_ref().unwrap_or(ctx))?;
+    let tokens = lex(src, extended.as_ref().unwrap_or(ctx))?;
     if tokens.len() > limits.tokens {
         return Err(too_long());
     }
@@ -86,6 +94,7 @@ fn glued_not_equal(src: &str, tokens: &[Token]) -> Option<Span> {
         matches!(
             tok,
             Tok::Num(_)
+                | Tok::Scientific { .. }
                 | Tok::Name { .. }
                 | Tok::Const(_)
                 | Tok::RParen

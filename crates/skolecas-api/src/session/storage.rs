@@ -72,8 +72,11 @@ impl Session {
     /// Erstatt innholdet med `source`, lest fra en fil i `format`. Angrehistorikken tømmes, og
     /// oppgaven regnes som lagret uten fil. Ved feil endres ingenting.
     pub fn load_task_from(&mut self, source: &Task, format: FormatVersion) -> Result<(), Message> {
+        // E-notasjon i filer fra før 3.4 beholder betydningen `2·e − 3`. Det skrives om først, så
+        // navnereparasjonen under leser teksten slik den nå skal leses.
+        let source = crate::legacy_exponents::repaired(source, format)?;
         // Objekter med navnet til en kommando får nytt navn.
-        let mut frame = crate::legacy_names::repaired(source).into_owned();
+        let mut frame = crate::legacy_names::repaired(&source).into_owned();
         // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
         if !frame.settings.chosen {
             self.defaults.write(&mut frame);

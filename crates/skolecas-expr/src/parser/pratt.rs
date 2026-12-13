@@ -26,7 +26,7 @@ fn relation_op(tok: &Tok) -> Option<RelOp> {
 
 pub(super) fn describe(tok: &Tok) -> Message {
     let symbol = match tok {
-        Tok::Num(_) => return msg!("token.number"),
+        Tok::Num(_) | Tok::Scientific { .. } => return msg!("token.number"),
         Tok::Name { .. } | Tok::LogBase(_) => return msg!("token.name"),
         Tok::Const(_) => return msg!("token.constant"),
         Tok::Str(_) => return msg!("token.text"),
@@ -142,7 +142,7 @@ impl Parser {
         let expr = self.expr(0)?;
         match self.peek() {
             Tok::Eof => Ok(expr),
-            Tok::Num(_) => Err(self.error(msg!("parse.missingOperator"))),
+            Tok::Num(_) | Tok::Scientific { .. } => Err(self.error(msg!("parse.missingOperator"))),
             Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => {
                 Err(self.error(msg!("parse.unmatched", token = describe(self.peek()))))
             }

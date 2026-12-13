@@ -100,7 +100,7 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<usize>> {
             Tok::Comma
                 if matches!(stack.last(), Some((true, _)))
                     && matches!(tokens[i - 1].tok, Tok::Num(_))
-                    && matches!(tokens.get(i + 1)?.tok, Tok::Num(_)) =>
+                    && matches!(tokens.get(i + 1)?.tok, Tok::Num(_) | Tok::Scientific { .. }) =>
             {
                 changes.push(token.span.start);
             }

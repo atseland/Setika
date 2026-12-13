@@ -62,6 +62,7 @@ mod host;
 mod labels;
 mod latex_input;
 pub use latex_input::{InputLatexDto, LatexInputDto};
+mod legacy_exponents;
 mod legacy_names;
 mod props;
 mod python;
