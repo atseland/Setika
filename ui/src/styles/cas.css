@@ -348,9 +348,14 @@
   width: 32px;
 }
 
+/* Navn og verdi (K1): egen bredde og luft mot nedre grense, så «a = −2.5» og «−5» ikke leses som
+   ett regnestykke. Grensene er mindre og dempet. */
 .cas-row .slider-navn {
   flex: none;
-  font: 400 14px/1 var(--font-mono);
+  min-width: 8ch;
+  margin-right: 8px;
+  font: 600 14px/1 var(--font-tekst);
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
 
@@ -360,7 +365,7 @@
 
 .cas-row .slider-grense {
   flex: none;
-  font: 400 14px/1 var(--font-mono);
+  font: 400 12px/1 var(--font-mono);
   color: var(--blekk-dempet);
 }
 
