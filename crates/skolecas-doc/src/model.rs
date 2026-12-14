@@ -46,6 +46,7 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.5: poster fra sannsynlighetspanelet som CAS-rader (`CasRow::probability`, B20).
     /// 3.4: e-notasjon (`2e-3`) i uttrykk er en tierpotens (B18). Tekst fra eldre filer skrives
     /// om ved lasting så den betyr det samme som før ([`FormatVersion::reads_e_as_power`]).
     /// 3.3: valgfrie regneark- og Python-vedlegg per oppgave.
@@ -54,7 +55,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 4 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 5 };
 
     /// Leses `2e-3` i uttrykkene som tierpotensen 2·10^(-3)? Før 3.4 var det `2·e − 3`.
     pub fn reads_e_as_power(self) -> bool {
@@ -371,6 +372,11 @@ pub struct CasRow {
     /// rader med feil er ute, resten inne (P5).
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
     pub included: Option<bool>,
+    /// Raden er en post fra sannsynlighetspanelet (B20, 3.5): fordelingen med parametrene og
+    /// hendelsen. Svaret regnes ut på nytt når raden leses; `output` er bare mellomlagret.
+    /// `input` er posten skrevet ut, så eldre apper viser noe lesbart. Tolkes ikke her.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub probability: Option<Value>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }

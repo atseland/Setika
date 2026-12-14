@@ -136,6 +136,7 @@ pub const WRITE_COMMANDS: &[&str] = &[
     "nudge_point",
     "perspective_delete",
     "perspective_save",
+    "probability_post",
     "probability_save",
     "protocol_step",
     "python_set_code",

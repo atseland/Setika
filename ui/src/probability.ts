@@ -25,6 +25,7 @@ import type {
   TestOutcome,
   TestReply,
   Tick,
+  CasResult,
 } from "./generated/dto";
 export type {
   Mode,
@@ -59,6 +60,8 @@ export const probabilityApi = {
   nudge: (settings: Settings, bound: BoundKey, up: boolean) =>
     call<Settings | null>("probability_nudge", { settings, bound, up }),
   test: (test: TestSettings) => call<TestReply>("probability_test", { test }),
+  /** Utregningen som er vist, som en post nederst i CAS-loggen (B20). */
+  post: (settings: Settings) => call<CasResult>("probability_post", { settings }),
 };
 
 // Tilstand.

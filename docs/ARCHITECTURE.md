@@ -690,10 +690,17 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.4** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.5** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
-  (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), og e-notasjon som tierpotens
-  (3.4, B18). Filer i 2.x avvises med en lesbar melding.
+  (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
+  (3.4, B18) og poster fra sannsynlighetspanelet som CAS-rader (3.5, B20). Filer i 2.x avvises
+  med en lesbar melding.
+- **En post fra sannsynlighetspanelet er en CAS-rad med feltet `probability`** (fordeling,
+  parametre, intervall og grenser; `probability::Post`). I økta ligger den i radens tag etter `@`
+  (`document.rs`). Posten er kilden: inndatateksten skrives ut fra den, og svaret regnes ut på
+  nytt hver gang loggen regnes (`cas_rows::post_row`, samme visning som en fordelingskommando i
+  CAS). Det lagrede svaret i fila er ikke fasit. Kommandoen `probability_post` legger posten
+  nederst i 2D-loggen.
 - **Tekst i eldre filer skrives om ved lasting når betydningen av syntaksen har endret seg.**
   `Session::load_task_from` får filens format. Før 3.4 var `2e-3` lik `2·e − 3`; i slike filer
   setter `legacy_exponents` (`skolecas-api/src/legacy_exponents.rs`, regelen i
@@ -702,7 +709,7 @@ så lagring, angring og navnebytte følger med.
   et ledd i en liste, der mellomrom skiller leddene, får tallet i parentes (`(2)e-3`). Hver
   omskriving kontrolleres mot den gamle lesingen (`skolecas_expr::parse_legacy_with`, som
   regnearkets formler alltid bruker); passer ingen form, åpnes ikke filen (`file.legacyExponent`).
-  Appen lagrer deretter som 3.4 med den omskrevne teksten. `skolecas_doc::to_bytes` alene
+  Appen lagrer deretter i gjeldende format med den omskrevne teksten. `skolecas_doc::to_bytes` alene
   skriver ikke om, så et dokument fra en eldre underversjon beholder merket sitt.
 
 - **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst

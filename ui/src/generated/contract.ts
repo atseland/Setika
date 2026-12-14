@@ -95,6 +95,7 @@ export type Command =
   | "pick"
   | "probability_compute"
   | "probability_nudge"
+  | "probability_post"
   | "probability_save"
   | "probability_settings"
   | "probability_test"
