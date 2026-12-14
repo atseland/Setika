@@ -2,7 +2,7 @@
 
 use super::shape::{is_curve, polygon_sides};
 use super::{Intent, Sliders, no_points, several_solutions, undefined_unless_created};
-use crate::graph::{self};
+use crate::graph;
 use crate::search::WHOLE_LINE;
 use crate::style::PALETTE;
 use crate::{Construction, Definition, GeoError, ObjectId};

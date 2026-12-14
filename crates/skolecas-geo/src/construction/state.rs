@@ -265,7 +265,7 @@ pub(super) fn default_style(kind: ObjectKind, definition: &Definition) -> Style 
     style
 }
 
-pub(super) fn is_free(def: &Definition) -> bool {
+fn is_free(def: &Definition) -> bool {
     matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
         || matches!(def, Definition::Inline(d) if d.is_point_on_object())
         || crate::space::is_free_point(def)

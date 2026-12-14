@@ -3,6 +3,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::*;
+use crate::Definition;
 
 fn text(c: &Construction) -> Vec<String> {
     c.rows().iter().map(|r| format!("{r:?}")).collect()

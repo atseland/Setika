@@ -8,7 +8,7 @@ use crate::command::{self, Kind as GraphKind};
 use crate::compute;
 use crate::construction::literal_value;
 use crate::expression;
-use crate::graph::{self};
+use crate::graph;
 use crate::naming::typed_number_name;
 use crate::search::WHOLE_LINE;
 use crate::symbolic;

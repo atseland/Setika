@@ -1,0 +1,251 @@
+//! Tegning og treff: polylinjene til en graf, endepunkter, avstand til en graf og ankerpunkt.
+
+use super::intersect::borders;
+use super::source::{Graph, body, bounds_of, graph, graph_of, piecewise, value_of, within_domain};
+use crate::construction::{GeoObject, State};
+use crate::expression::{self, GeoEnv};
+use crate::geom::{self, Point2};
+use crate::{Definition, GeoValue, ObjectId, ObjectKind};
+use skolecas_expr::{BinaryOp, BindVar, Expr, Piece, eval_f64, pieces};
+use skolecas_num::{Viewport, implicit_curve, sample_function, sample_parametric};
+
+/// Rutebredden i piksler når implisitte kurver spores.
+const IMPLICIT_CELL_PX: f64 = 4.0;
+/// Prøver når avstanden til en parameterkurve anslås.
+const CURVE_PROBES: u32 = 800;
+
+/// Polylinjene som tegner et samplet objekt i utsnittet. Når en utregning når taket for dybde
+/// eller kall, stopper samplingen, og objektet tegnes ikke: en halv graf ville sett ut som om
+/// resten var udefinert.
+pub(crate) fn curves(state: &State, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
+    let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
+        return Vec::new();
+    };
+    // Parametrisert, ikke sporet i et rutenett.
+    if let GeoValue::Conic(c) = &object.value {
+        return c.polylines(view);
+    }
+    let env = GeoEnv::stopping(state);
+    let lines = sampled_curves(state, object, &env, view);
+    if env.limit_reached() { Vec::new() } else { lines }
+}
+
+fn sampled_curves(
+    state: &State,
+    object: &GeoObject,
+    env: &GeoEnv<'_>,
+    view: &Viewport,
+) -> Vec<Vec<(f64, f64)>> {
+    if let Some((body, var)) = body(object) {
+        let range = (view.ymin, view.ymax);
+        let g = Graph::Body { body, var, domain: bounds_of(object) };
+        // Grafen tegnes bare over definisjonsmengden.
+        let Some((from, to)) = within_domain(&g, env, view.xmin, view.xmax) else {
+            return Vec::new();
+        };
+        let width = view.px_width * (to - from) / (view.xmax - view.xmin);
+        return sample_function(body, var, env, from, to, width.max(2.0), range);
+    }
+    if let Some((var, pieces)) = piecewise(object) {
+        return piece_curves(pieces, var, env, view);
+    }
+    let Some(expr) = object.effective_expr() else { return Vec::new() };
+    let resolution = (view.px_width / IMPLICIT_CELL_PX).clamp(100.0, 400.0) as usize;
+    match (object.kind, &object.value) {
+        (ObjectKind::Equation, _) => implicit_curve(expr, env, view, resolution),
+        (ObjectKind::Inequality, _) => {
+            let mut sides = Vec::new();
+            borders(expr, &mut sides);
+            sides.iter().flat_map(|s| implicit_curve(s, env, view, resolution)).collect()
+        }
+        (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
+            crate::ode::curves(state, expr, view)
+        }
+        (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::curve_parts(expr)
+            .map_or_else(Vec::new, |c| {
+                sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
+            }),
+        _ => Vec::new(),
+    }
+}
+
+/// Hver bit tegnes for seg på sitt eget intervall, så det ikke blir en strek over et sprang eller
+/// et hull. Biter som ikke kan leses som et intervall, tegnes ikke.
+fn piece_curves(
+    pieces: &[Piece],
+    var: &str,
+    env: &GeoEnv<'_>,
+    view: &Viewport,
+) -> Vec<Vec<(f64, f64)>> {
+    let mut out = Vec::new();
+    for piece in pieces {
+        let Some(span) = pieces::span(piece, var, env) else { continue };
+        let (from, to) = (span.from.max(view.xmin), span.to.min(view.xmax));
+        if from > to || span.is_empty() {
+            continue;
+        }
+        let width = view.px_width * (to - from) / (view.xmax - view.xmin);
+        out.extend(sample_function(
+            &piece.value,
+            var,
+            env,
+            from,
+            to,
+            width.max(2.0),
+            (view.ymin, view.ymax),
+        ));
+    }
+    out
+}
+
+/// Et endepunkt på grafen til en funksjon med definisjonsmengde eller delt forskrift.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GraphEnd {
+    pub x: f64,
+    pub y: f64,
+    /// Funksjonen har verdien her (fylt ring); ellers nærmer grafen seg bare (åpen ring).
+    pub closed: bool,
+}
+
+/// Endene av bitene som ligger i utsnittet, med verdien biten gir der. Der to biter møtes med
+/// samme verdi (en sammenhengende overgang), tegnes verken ring eller prikk (brukerens valg
+/// 2026-12-07). Funksjoner uten definisjonsmengde har ingen ender.
+pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd> {
+    let Some(object) = state.objects.get(&id).filter(|o| o.value.is_defined()) else {
+        return Vec::new();
+    };
+    let env = GeoEnv::new(state);
+    let (var, pieces): (&str, &[Piece]) = match (piecewise(object), object.effective_expr()) {
+        (Some(found), _) => found,
+        (None, Some(Expr::Assign { params: Some(params), pieces, .. }))
+            if object.kind == ObjectKind::Function && pieces.len() == 1 =>
+        {
+            match params.as_slice() {
+                [var] => (var.as_str(), pieces.as_slice()),
+                _ => return Vec::new(),
+            }
+        }
+        _ => return Vec::new(),
+    };
+    let spans: Vec<Option<pieces::Span>> =
+        pieces.iter().map(|p| pieces::span(p, var, &env)).collect();
+    let value = |piece: &Piece, x: f64| value_of(&piece.value, var, &env, x);
+    let mut out: Vec<GraphEnd> = Vec::new();
+    for (i, piece) in pieces.iter().enumerate() {
+        let Some(span) = spans[i].filter(|s| !s.is_empty()) else { continue };
+        for (x, closed) in span.finite_ends() {
+            let y = value(piece, x);
+            if !y.is_finite() || x < view.xmin || x > view.xmax {
+                continue;
+            }
+            // En åpen ende som en annen bit fyller, eller en lukket ende som en annen bit
+            // starter fra, med samme verdi: sammenhengende overgang, ingen markering.
+            let joined = pieces.iter().zip(&spans).enumerate().any(|(j, (other, s))| {
+                let Some(s) = s.filter(|_| j != i) else { return false };
+                let meets = if closed {
+                    s.finite_ends().iter().any(|(e, _)| (e - x).abs() <= 1e-9 * x.abs().max(1.0))
+                } else {
+                    s.contains(x)
+                };
+                meets && (value(other, x) - y).abs() <= 1e-9 * y.abs().max(1.0)
+            });
+            let end = GraphEnd { x, y, closed };
+            if !joined && !out.iter().any(|e| same_end(e, &end)) {
+                out.push(end);
+            }
+        }
+    }
+    out
+}
+
+fn same_end(a: &GraphEnd, b: &GraphEnd) -> bool {
+    a.closed == b.closed
+        && (a.x - b.x).abs() <= 1e-9 * b.x.abs().max(1.0)
+        && (a.y - b.y).abs() <= 1e-9 * b.y.abs().max(1.0)
+}
+
+/// Omtrentlig avstand fra `p` til et samplet objekt, når den er innenfor `tolerance`.
+pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -> Option<f64> {
+    let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
+    let env = GeoEnv::new(state);
+    let nearest = |points: &mut dyn Iterator<Item = Point2>| {
+        let mut last: Option<Point2> = None;
+        let mut best = f64::INFINITY;
+        for q in points {
+            if !q.is_finite() {
+                last = None;
+                continue;
+            }
+            let d = match last {
+                Some(from) => geom::segment(from, q).distance(p),
+                None => q.distance(p),
+            };
+            best = best.min(d);
+            last = Some(q);
+        }
+        (best <= tolerance).then_some(best)
+    };
+    if let Some(g) = graph_of(object) {
+        return nearest(&mut (0..=32).map(|i| {
+            let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
+            Point2::new(x, g.at(&env, x))
+        }));
+    }
+    let expr = object.effective_expr()?;
+    match (object.kind, &object.value) {
+        (ObjectKind::Equation, _) => {
+            let Expr::Equation { lhs, rhs } = expr else { return None };
+            let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+            let f = |x: f64, y: f64| {
+                let with_x = BindVar { name: "x", value: x, parent: &env };
+                let both = BindVar { name: "y", value: y, parent: &with_x };
+                eval_f64(&difference, &both).unwrap_or(f64::NAN)
+            };
+            // Første ordens anslag: |F| / |∇F|.
+            let h = tolerance * 1e-3;
+            let gradient = ((f(p.x + h, p.y) - f(p.x - h, p.y)) / (2.0 * h))
+                .hypot((f(p.x, p.y + h) - f(p.x, p.y - h)) / (2.0 * h));
+            let d = f(p.x, p.y).abs() / gradient;
+            (d <= tolerance).then_some(d)
+        }
+        (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
+            crate::ode::distance(state, expr, p, tolerance)
+        }
+        (ObjectKind::Curve, GeoValue::Curve { from, to }) => {
+            let c = expression::curve_parts(expr)?;
+            nearest(&mut (0..=CURVE_PROBES).map(|i| {
+                let t = from + (to - from) * f64::from(i) / f64::from(CURVE_PROBES);
+                let at = BindVar { name: c.param, value: t, parent: &env };
+                let value = |e: &Expr| eval_f64(e, &at).unwrap_or(f64::NAN);
+                Point2::new(value(c.x), value(c.y))
+            }))
+        }
+        _ => None,
+    }
+}
+
+/// Definisjoner som gir et punkt på en graf, og nummeret de har.
+pub(crate) fn graph_point(
+    def: &Definition,
+) -> Option<(std::mem::Discriminant<Definition>, ObjectId)> {
+    match def {
+        Definition::Root { object, .. }
+        | Definition::Extremum { object, .. }
+        | Definition::YIntercept { object } => Some((std::mem::discriminant(def), *object)),
+        Definition::GraphIntersection { a, .. } => Some((std::mem::discriminant(def), *a)),
+        _ => None,
+    }
+}
+
+impl crate::Construction {
+    /// Et endelig punkt nær midten av utsnittet for grafer uten kjente særpunkter.
+    pub fn graph_anchor(&self, id: ObjectId, left: f64, right: f64) -> Option<(f64, f64)> {
+        let graph = graph(&self.state, id)?;
+        let env = GeoEnv::new(&self.state);
+        std::iter::once(16).chain((1..=16).flat_map(|i| [16 - i, 16 + i])).find_map(|i| {
+            let x = left + (right - left) * f64::from(i) / 32.;
+            let y = graph.at(&env, x);
+            y.is_finite().then_some((x, y))
+        })
+    }
+}
