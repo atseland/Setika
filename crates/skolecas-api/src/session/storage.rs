@@ -78,11 +78,13 @@ impl Session {
             self.defaults.write(&mut frame);
         }
         // Begge flatene leses før noe byttes, så en feil ikke etterlater halve oppgaven.
-        let plane = document::read(&frame, SurfaceKind::Plane, format)?;
-        let space = document::read(&frame, SurfaceKind::Space, format)?;
+        let mut plane = document::read(&frame, SurfaceKind::Plane, format)?;
+        let mut space = document::read(&frame, SurfaceKind::Space, format)?;
         self.preserved = Preserved::of(&frame, [&plane, &space]);
         frame.plane = Default::default();
         frame.space = Default::default();
+        give_loaded_rows(&mut plane);
+        give_loaded_rows(&mut space);
         self.replace_surfaces(plane, space);
         self.read_dynamics(&frame);
         self.read_custom_tools(&frame);
@@ -134,5 +136,25 @@ impl Session {
         self.read_dynamics(&Task::default());
         self.read_custom_tools(&Task::default());
         self.file = FileStatus::untouched(self.document_revision());
+    }
+}
+
+/// Objekter ingen rad eier, får hver sin rad slik et objekt fra Python eller regnearket gjør, så
+/// loggen eier alt. Også dagens filer har slike objekter: et objekt som er skjult men brukt av
+/// andre (raden mister koblingen, `set_shown`), og en rad som er gjort om til en deloppgaveoverskrift. Det er en del av innlastingen, ikke
+/// et angresteg.
+fn give_loaded_rows(c: &mut Construction) {
+    let rows = document::rows(c);
+    // Foreldre før barn: en rad ser bare oppover (R-b), og et objekt kan være redefinert til
+    // å bruke et som ble laget senere.
+    let all: Vec<ObjectId> = c.topological_order();
+    let mut given = rows.clone();
+    crate::cas::rows::give_rows(c, &mut given, &all);
+    // Det kan være flere objekter enn det er plass til rader.
+    // Behold alle objektene og de opprinnelige radnumrene ved ny lagring.
+    given.truncate(skolecas_doc::MAX_CAS_ROWS);
+    if given.len() != rows.len() {
+        c.set_rows(given.iter().map(document::text_row).collect());
+        c.clear_history();
     }
 }

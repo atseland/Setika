@@ -421,6 +421,23 @@ fn a_surface_switch_does_not_stale_view_updates() {
 
 /// F5: en stor `order` i en fil gir aldri en plan-id i 3D-området, eller omvendt utenfor flaten.
 #[test]
+fn objects_without_rows_do_not_overflow_the_saved_row_limit() {
+    let mut s = Session::new();
+    input(&mut s, "A = (1, 2)");
+    input(&mut s, "B = (2, 3)");
+    let mut doc = s.to_document().unwrap();
+    let rows = &mut doc.tasks[0].plane.cas_rows;
+    rows.clear();
+    rows.resize_with(skolecas_doc::MAX_CAS_ROWS - 1, Default::default);
+    s.load_document(&doc).unwrap();
+    let saved = s.to_document().unwrap();
+    assert_eq!(saved.tasks[0].plane.cas_rows.len(), skolecas_doc::MAX_CAS_ROWS);
+    assert_eq!(saved.tasks[0].plane.objects.len(), 2);
+    s.load_document(&saved).unwrap();
+    assert_eq!(s.objects().len(), 2);
+}
+
+#[test]
 fn a_huge_order_keeps_ids_inside_the_surface_range() {
     let mut s = Session::new();
     input(&mut s, "A = (1, 2)");

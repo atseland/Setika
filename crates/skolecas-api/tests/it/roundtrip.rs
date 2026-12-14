@@ -646,6 +646,8 @@ fn assert_same_surface(before: &Session, after: &Session) {
     assert_eq!(strip(before), strip(after));
     // Radene peker på objektene med id; ved åpning nummereres de på nytt, så de sammenlignes
     // med navnet. (En rad fra et romverktøy kan ha slettet det teksten ikke lager, og gir hull.)
+    // Merknaden «Fra figuren» faller bort når objektet har fått sin egen rad (se under), så det
+    // er det radene regner ut, som sammenlignes.
     let rows = |s: &Session| {
         let name =
             |id: u64| s.construction().get(skolecas_geo::ObjectId(id)).map(|o| o.name.clone());
@@ -657,7 +659,15 @@ fn assert_same_surface(before: &Session, after: &Session) {
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(rows(before), rows(after));
+    // Objekter laget utenfor loggen (her uten rad etter `eval_input`) får hver
+    // sin rad ved åpning, etter radene filen hadde, og raden viser objektet. (Et objekt uten
+    // verdi, som `Punkter({1, 2}, n_5)` med ulike lengder, står med feilen sin også i raden.)
+    let mut kept = rows(after);
+    let given = kept.split_off(before.cas_rows().len());
+    assert_eq!(rows(before), kept);
+    for (input, _, _, _, _, shown) in &given {
+        assert!(shown.is_some(), "{input} viser ikke objektet");
+    }
 }
 
 struct Chosen(Mutex<Option<std::path::PathBuf>>);

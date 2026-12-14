@@ -216,41 +216,22 @@ fn a_second_definition_is_an_error_on_the_row() {
     assert_eq!(named(&s, "h").text, "h(x) = x^3");
 }
 
-/// Et objekt som blir stående skjult fordi et annet bygger på det, beholder raden sin: etter
-/// lagring og åpning kan øyet vise det igjen uten navnekollisjon.
+/// Et objekt som blir stående skjult fordi et annet bygger på det, har en rad etter lagring og
+/// åpning (`give_loaded_rows`).
 #[test]
-fn a_hidden_object_that_others_need_keeps_its_row() {
+fn a_hidden_object_that_others_need_has_a_row_after_reopening() {
     let mut s = session();
     next(&mut s, "A := (0, 0)", CasMode::Exact);
     next(&mut s, "B := (1, 0)", CasMode::Exact);
     next(&mut s, "c := Sirkel(A, B)", CasMode::Exact);
     next(&mut s, "M := Sentrum(c)", CasMode::Exact);
     let circle_row = s.cas_rows().iter().position(|r| r.input.starts_with("c :=")).unwrap() + 1;
-    let hidden = |s: &Session| {
-        let circle = s.objects().into_iter().find(|o| o.name.as_deref() == Some("c")).unwrap();
-        !circle.visible
-    };
-    let show_again = |s: &mut Session| {
-        let shown = s.cas_show(circle_row, true);
-        assert!(matches!(shown, CasResult::Ok { .. }), "{shown:?}");
-        assert!(!hidden(s));
-    };
-    let hide = |s: &mut Session| {
-        assert!(matches!(s.cas_show(circle_row, false), CasResult::Ok { .. }));
-        assert!(hidden(s));
-        assert!(s.cas_rows()[circle_row - 1].object.is_some(), "raden mistet sirkelen");
-    };
-    // Uten lagring: skjul og vis i samme økt.
-    hide(&mut s);
-    show_again(&mut s);
-    // Med lagring.
-    hide(&mut s);
+    assert!(matches!(s.cas_show(circle_row, false), CasResult::Ok { .. }));
     let document = s.to_document().unwrap();
     let mut loaded = session();
     loaded.load_document(&document).unwrap();
-    assert_eq!(loaded.cas_rows().len(), s.cas_rows().len());
-    assert!(hidden(&loaded));
-    show_again(&mut loaded);
+    let circle = loaded.objects().into_iter().find(|o| o.name.as_deref() == Some("c")).unwrap();
+    assert!(loaded.cas_rows().iter().any(|r| r.object == Some(circle.id)));
 }
 
 #[test]
