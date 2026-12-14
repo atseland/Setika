@@ -61,7 +61,7 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 
 ### L1 Rust-enhet
 - **Parser:** `parse(print(x)) == x`, desimalkomma og implisitt multiplikasjon. En fuzz-test sjekker at parseren aldri krasjer.
-- **Lagrede filer:** et sett gamle dokumentfiler i repoet skal alltid kunne åpnes og gi samme innhold. En ny filversjon legger til en fil i settet, den fjerner ingen.
+- **Lagrede filer:** et dokument lagret av dagens app skal åpnes og gi samme innhold (rundtur). Det finnes ingen eldre filer som skal kunne åpnes før appen er signert for Mac (CLAUDE.md); en fil med nyere hovedversjon eller eldre enn 3.x avvises med en melding.
 - **Heng:** tunge eller patologiske uttrykk gir svar eller en tidsavbruddsfeil innen fast tid.
 - **Feilkoder:** `msg!`-sjekken som finnes i dag.
 

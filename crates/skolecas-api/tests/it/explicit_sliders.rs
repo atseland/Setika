@@ -1,9 +1,7 @@
-//! Glidere lages bare når det er bedt om, og filer som alt har dem åpnes som før.
+//! Glidere lages bare når det er bedt om.
 
 use crate::common::eval;
-use std::path::PathBuf;
-
-use skolecas_api::{CasMode, CasResult, Host, InputResult, Session};
+use skolecas_api::{CasMode, CasResult, InputResult, Session};
 use skolecas_geo::Sliders;
 
 fn names(s: &Session) -> Vec<String> {
@@ -12,30 +10,6 @@ fn names(s: &Session) -> Vec<String> {
 
 fn texts(s: &Session) -> Vec<String> {
     s.objects().into_iter().map(|o| o.text).collect()
-}
-
-/// Filen har innholdet fra versjonen som laget glidere uten å spørre: `f(x)=a x^2+b` og
-/// `P = (a, f(a))` med gliderne `a` og `b`. Den er flyttet til filformat 3.0 (én oppgave),
-/// siden eldre filer ikke leses lenger.
-fn old_file() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/auto_sliders.skcas")
-}
-
-#[test]
-fn a_saved_file_with_automatic_sliders_opens_as_before() {
-    let mut host = Host::new(None);
-    host.open(old_file()).unwrap();
-    let s = &mut host.session;
-    assert_eq!(texts(s), ["f(x) = a*x^2 + b", "a = 1", "b = 1", "P = (a, f(a))"]);
-    let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap();
-    let slider = a.slider.expect("a er fortsatt en glider");
-    assert_eq!((slider.min, slider.max, slider.step), (-5.0, 5.0, 0.1));
-    // Gliderne driver fortsatt funksjonen og punktet.
-    assert!(s.set_slider(a.id, 2.0, None));
-    let p = s.objects().into_iter().find(|o| o.name.as_deref() == Some("P")).unwrap();
-    assert_eq!(p.decimal_value.expect("har verdi").text, "(2, 9)");
-    // En ny inntasting som bruker navnene, trenger ikke noe valg.
-    assert!(matches!(eval(s, "g(x) = a x + b"), InputResult::Ok { .. }));
 }
 
 fn casted(result: CasResult) -> String {

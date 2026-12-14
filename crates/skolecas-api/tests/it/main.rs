@@ -46,7 +46,6 @@ mod g5_decimals;
 mod g7_series;
 mod if_in_cas;
 mod language;
-mod legacy_exponents;
 mod literal_angle;
 mod numbers;
 mod object_edits;

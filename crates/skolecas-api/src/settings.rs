@@ -331,17 +331,9 @@ impl AppSettings {
     }
 
     pub(crate) fn load(dir: &Path, files: &mut AppData) -> Self {
-        let Some(mut raw) = files.read::<serde_json::Value>(dir, SETTINGS_FILE) else {
+        let Some(raw) = files.read::<serde_json::Value>(dir, SETTINGS_FILE) else {
             return AppSettings::default();
         };
-        // Eldre filer har Storskjerm under `python.large`. Den globale bryteren overtar, med
-        // mindre filen allerede har valgt den.
-        if let Some(object) = raw.as_object_mut()
-            && !object.contains_key("largeScreen")
-            && object.get("python").and_then(|p| p.get("large")) == Some(&true.into())
-        {
-            object.insert("largeScreen".into(), true.into());
-        }
         // Gyldig JSON med feil felttype er like ødelagt som ugyldig JSON: sett filen til side og
         // varsle, så neste lagring ikke overskriver originalen.
         match serde_json::from_value::<AppSettings>(raw) {

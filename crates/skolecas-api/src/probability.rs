@@ -7,7 +7,6 @@
 mod cas;
 mod chart;
 mod dto;
-mod legacy;
 mod post;
 #[cfg(test)]
 mod tests;
@@ -22,7 +21,6 @@ pub use dto::{
     Settings,
 };
 pub(crate) use dto::{field_error, unread};
-pub(crate) use legacy::{fields, with_points};
 pub(crate) use post::Post;
 use skolecas_expr::Message;
 use skolecas_expr::msg;

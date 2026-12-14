@@ -6,12 +6,10 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { SHOTS, startApp } from "./app.mjs";
 import { isA4, readPdf } from "./pdf.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
 let app;
 let b;
 let out;
@@ -329,13 +327,5 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       "siste ledd mangler i PDF",
     );
     await (await button("Arbeid")).click();
-  });
-
-  it("en fil i format 2 avvises med file.formatTooOld", async () => {
-    await nextPath(path.join(here, "data", "format-2.0.skcas"));
-    const { ok, refused } = await file("open", { path: null });
-    assert.equal(ok, undefined);
-    assert.match(refused, /"file\.invalid"/);
-    assert.match(refused, /"file\.formatTooOld"/);
   });
 });

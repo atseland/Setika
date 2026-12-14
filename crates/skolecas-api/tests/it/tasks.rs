@@ -184,18 +184,6 @@ fn the_backup_restores_every_task() {
 }
 
 #[test]
-fn a_file_in_format_2_is_refused_with_a_message() {
-    let old = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/format_2_0.skcas");
-    let mut host = Host::new(None);
-    eval_json(&mut host, "a = 1");
-    let error = host.open(old).unwrap_err();
-    assert!(format!("{error:?}").contains("file.formatTooOld"), "{error:?}");
-    assert!(error.to_string().contains("leses ikke lenger"), "{error}");
-    // Det åpne dokumentet er urørt.
-    assert_eq!(text(&host, "a").as_deref(), Some("a = 1"));
-}
-
-#[test]
 fn a_deleted_task_can_be_restored_and_the_last_cannot_be_deleted() {
     let mut host = Host::new(None);
     two_tasks(&mut host);

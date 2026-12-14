@@ -68,7 +68,7 @@ når noe bygger på objektet slik det er.
 
 Kameraet lagres med dokumentet (`views.view3d` i `.skcas`): `target` er midten av boksen, og
 `distance` er `6,6 ·` halve sidekanten. `cameraSaved` skiller et lagret kamera fra formatets
-standardverdier. Å snu på visningen gjør ikke dokumentet ulagret. Nye og eldre dokumenter starter i
+standardverdier. Å snu på visningen gjør ikke dokumentet ulagret. Dokumenter uten lagret kamera starter i
 utgangsvisningen.
 
 ### Eksport og utskrift

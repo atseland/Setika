@@ -74,7 +74,7 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
 - **P2 Filformat 3.0 (godtatt).** `document.json` får topptekst og en liste med oppgaver. Ny major
   gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`). Brukeren: ingen gamle filer
   finnes, og bakoverkompatibilitet er ikke viktig. Derfor ingen migrering: en 2.x-fil avvises som
-  for gammel (`file.formatTooOld`), og testfilen `auto_sliders.skcas` skrives på nytt.
+  for gammel (`file.formatTooOld`).
 - **P3 Merket er en rad med bare `b)`.** Den tolkes ikke som uttrykk (i dag gir den feilen
   `parse.unmatched`) og lagres som vanlig inndata, så merket trenger ikke noe nytt felt. Rader før
   første merke står øverst uten bokstav. Samme bokstav i 2D og 3D er samme deloppgave: 2D-radene
