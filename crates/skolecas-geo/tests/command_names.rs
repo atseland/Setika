@@ -1,7 +1,7 @@
-//! Kommandonavn som objektnavn (GEO-1): de avvises, og filer som alt har dem, kan fortsatt åpnes.
+//! Kommandonavn som objektnavn (GEO-1): de avvises.
 
 use skolecas_geo::spreadsheet::CellRef;
-use skolecas_geo::{Construction, GeoError, Record};
+use skolecas_geo::{Construction, GeoError};
 
 fn input(c: &mut Construction, text: &str) -> Result<(), GeoError> {
     let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
@@ -83,82 +83,6 @@ fn stored_calls_survive_an_object_with_the_same_lower_case_name() {
     assert_eq!(number(&c, "r"), 2.0);
 }
 
-/// En fil fra før navnene ble reservert: bygd med lovlige navn og så skrevet om til det gamle.
-fn old_file(lines: &[&str], names: &[(&str, &str)]) -> Vec<Record> {
-    let mut records = typed(lines).export().expect("kan lagres");
-    for record in &mut records {
-        for (now, old) in names {
-            if record.name == *now {
-                record.name = (*old).to_owned();
-            }
-            record.definition = record.definition.replace(now, old);
-            for arg in &mut record.args {
-                *arg = arg.replace(now, old);
-            }
-        }
-    }
-    records
-}
-
-fn open(records: &[Record]) -> Construction {
-    let c = Construction::import(records, Vec::new()).expect("gamle filer kan åpnes");
-    // Det reparerte dokumentet kan lagres og åpnes igjen.
-    reloaded(&c)
-}
-
-#[test]
-fn old_files_with_command_named_objects_can_be_opened() {
-    let c = open(&old_file(
-        &["l = {1, 5, 9}", "qa := 3", "m = Snitt(l)", "n = 2 qa"],
-        &[("qa", "Snitt")],
-    ));
-    assert_eq!(number(&c, "Snitt_1"), 3.0);
-    assert_eq!(number(&c, "m"), 5.0);
-    assert_eq!(number(&c, "n"), 6.0);
-
-    let c = open(&old_file(
-        &["l = {4, 5, 9}", "qa := 2", "m = Element(l, qa)", "s = Sorter(l)", "qb := 1"],
-        &[("qa", "Element"), ("qb", "Sorter")],
-    ));
-    assert_eq!(number(&c, "m"), 5.0);
-    assert_eq!(number(&c, "Sorter_1"), 1.0);
-
-    let c = open(&old_file(
-        &["qa := 3", "p = 2 Binomisk(2, 0.5, 1)", "q = qa + p"],
-        &[("qa", "Binomisk")],
-    ));
-    assert_eq!(number(&c, "q"), 4.0);
-}
-
-#[test]
-fn old_files_keep_calls_to_a_command_named_function() {
-    let c = open(&old_file(
-        &["l = {1, 5, 9}", "qf(x) := 2x", "y_1 = qf(4)", "m = Sum(l)"],
-        &[("qf", "Sum")],
-    ));
-    assert_eq!(number(&c, "y_1"), 8.0);
-    assert_eq!(number(&c, "m"), 15.0);
-}
-
-/// Et kommandokall med et annet antall argumenter enn funksjonen med samme navn er kommandoen.
-#[test]
-fn old_files_keep_commands_next_to_a_function_with_the_same_name() {
-    let c = open(&old_file(
-        &["p = 2 Binomisk(2, 0.5, 1)", "qf(x) := 2x", "q = qf(4) + p"],
-        &[("qf", "Binomisk")],
-    ));
-    assert_eq!(number(&c, "p"), 1.0);
-    assert_eq!(number(&c, "q"), 9.0);
-
-    let c = open(&old_file(
-        &["r = Rang([[1, 2], [3, 4]])", "qf(x) := 2x", "q = qf(4)"],
-        &[("qf", "Rang")],
-    ));
-    assert_eq!(number(&c, "r"), 2.0);
-    assert_eq!(number(&c, "q"), 8.0);
-}
-
-/// `R2` er forklaringsgraden og kan, som andre kommandonavn, ikke navngi et objekt.
 #[test]
 fn r2_cannot_name_objects() {
     for line in ["R2 = 3", "R2 := 3", "R2(x) := 2x"] {
@@ -200,34 +124,6 @@ fn r2_is_a_call_next_to_the_cell_r2() {
     }
     let records = c.export().expect("kan lagres");
     Construction::check_records(&records).expect("kan leses");
-}
-
-/// En fil fra før `R2` ble reservert: objektet får nytt navn, og kommandoen blir stående.
-#[test]
-fn old_files_with_an_object_named_r2_are_repaired() {
-    let c = open(&old_file(
-        &[
-            "l = {(0, 0), (1, 1), (2, 3)}",
-            "f(x) = RegLin(l)",
-            "q = 2 R2(f) + 1",
-            "qa := 3",
-            "n = 2 qa",
-        ],
-        &[("qa", "R2")],
-    ));
-    assert_eq!(number(&c, "R2_1"), 3.0);
-    assert_eq!(number(&c, "n"), 6.0);
-    assert!((number(&c, "q") - (2.0 * 0.964285714286 + 1.0)).abs() < 1e-9);
-
-    let c = open(&old_file(&["qf(x) := 2x", "y_1 = qf(4)"], &[("qf", "R2")]));
-    assert_eq!(number(&c, "y_1"), 8.0);
-}
-
-#[test]
-fn a_free_name_is_chosen_for_repaired_objects() {
-    let c = open(&old_file(&["qa := 3", "Snitt_1 := 4", "n = qa + Snitt_1"], &[("qa", "Snitt")]));
-    assert_eq!(number(&c, "Snitt_2"), 3.0);
-    assert_eq!(number(&c, "n"), 7.0);
 }
 
 /// Hvert kommandonavn avvises som objektnavn, eller kan brukes uten at dokumentet blir uleselig.

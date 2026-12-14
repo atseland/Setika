@@ -9,9 +9,7 @@ use skolecas_expr::{Expr, ParseContext, parse_stored, to_text};
 
 use crate::command::{self, EXPRESSION};
 use crate::construction::{TextRow, define_cell_commands, parse_context};
-use crate::{
-    Construction, Dimension, GeoError, NameRepairs, ObjectId, ObjectKind, SliderSpec, Style,
-};
+use crate::{Construction, Dimension, GeoError, ObjectId, ObjectKind, SliderSpec, Style};
 
 /// Ett objekt slik det lagres.
 #[derive(Debug, Clone, PartialEq)]
@@ -156,18 +154,6 @@ impl Construction {
         rows: Vec<TextRow>,
         degrees: bool,
     ) -> Result<Construction, LoadError> {
-        // Objekter med navnet til en kommando får nytt navn.
-        let repairs = NameRepairs::plan(
-            records.iter().map(|r| (r.name.as_str(), r.kind, r.definition.as_str())),
-        );
-        let repaired;
-        let (records, rows) = match repairs.is_empty() {
-            true => (records, rows),
-            false => {
-                repaired = repairs.records(records);
-                (repaired.as_slice(), repairs.rows(rows))
-            }
-        };
         let ctx = reading_context(records)?;
         let mut c = Construction::new_in(dimension);
         c.set_degrees(degrees);

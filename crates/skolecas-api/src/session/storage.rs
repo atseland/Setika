@@ -72,8 +72,7 @@ impl Session {
     /// Erstatt innholdet med `source`, lest fra en fil i `format`. Angrehistorikken tømmes, og
     /// oppgaven regnes som lagret uten fil. Ved feil endres ingenting.
     pub fn load_task_from(&mut self, source: &Task, format: FormatVersion) -> Result<(), Message> {
-        // Objekter med navnet til en kommando får nytt navn.
-        let mut frame = crate::storage::legacy_names::repaired(&source).into_owned();
+        let mut frame = source.clone();
         // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
         if !frame.settings.chosen {
             self.defaults.write(&mut frame);
