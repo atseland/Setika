@@ -9,6 +9,7 @@
 mod a11y;
 mod calculator;
 pub use calculator::{CalcEntry, CalcRun};
+mod commands;
 mod flow;
 pub use flow::DeleteReport;
 pub use skolecas_cas::cancel_calculation;

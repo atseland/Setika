@@ -581,10 +581,6 @@ struct Move {
     to: usize,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with("task_")
-}
-
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "task_list" => reply(host.task_list()),

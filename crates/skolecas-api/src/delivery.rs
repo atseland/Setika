@@ -269,10 +269,6 @@ struct SetLog {
     attached: bool,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with("delivery_")
-}
-
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "delivery_view" => reply(host.delivery_view()?),

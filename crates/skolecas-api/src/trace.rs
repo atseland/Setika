@@ -22,8 +22,6 @@ const POINTS: usize = 2000;
 const SHAPES: usize = 200;
 /// Flest steg i et spor etter en graf eller et geometrisk sted.
 const CURVES: usize = 80;
-/// Navnet på kommandoene.
-const PREFIX: &str = "trace_";
 
 /// Det objektet var i ett steg.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -276,10 +274,6 @@ struct Clear {
 #[derive(Deserialize)]
 struct Keep {
     keep: bool,
-}
-
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with(PREFIX)
 }
 
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {

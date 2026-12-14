@@ -24,7 +24,6 @@ use crate::rpc::{FileChooser, lock};
 use crate::{Host, InputResult, ObjectKind, Session};
 
 pub(crate) use crate::contract::CUSTOM_TOOL_PREFIX as PREFIX;
-const COMMANDS: &str = "customtool_";
 const LIBRARY_FILE: &str = "tools.json";
 const MAX_TOOLS: usize = 100;
 const MAX_NAME: usize = 40;
@@ -632,10 +631,6 @@ struct Export {
 #[derive(Deserialize)]
 struct Import {
     scope: Scope,
-}
-
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with(COMMANDS)
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {

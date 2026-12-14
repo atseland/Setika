@@ -573,6 +573,30 @@ fn create_main_window(app: &tauri::App) -> tauri::Result<()> {
 #[cfg(all(feature = "e2e-webdriver", not(debug_assertions)))]
 compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)");
 
+/// Tauri-kommandoene i begge modusene: de vanlige står her, og selvtestmodusen legger sine til
+/// etter dem. Den eneste lista, så en kommando ikke kan mangle i den ene modusen.
+macro_rules! shell_handlers {
+    ($($extra:path),* $(,)?) => {
+        tauri::generate_handler![
+            engine,
+            cancel_calculation,
+            log_frontend_error,
+            file,
+            close_window,
+            check_before_closing,
+            print_page,
+            set_zoom,
+            open_notice_link,
+            launched_file,
+            open_launched,
+            forget_launched,
+            #[cfg(feature = "e2e-webdriver")]
+            selftest::e2e_next_path,
+            $($extra),*
+        ]
+    };
+}
+
 #[expect(clippy::expect_used, reason = "kan ikke appen starte, er det ingenting å vise feilen i")]
 pub fn run() {
     // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`. Et dobbeltklikk
@@ -646,42 +670,13 @@ pub fn run() {
             }
         });
     let builder = if selftest::enabled() {
-        builder.invoke_handler(tauri::generate_handler![
-            engine,
-            cancel_calculation,
-            log_frontend_error,
-            file,
-            close_window,
-            check_before_closing,
-            print_page,
-            set_zoom,
-            open_notice_link,
-            launched_file,
-            open_launched,
-            forget_launched,
-            #[cfg(feature = "e2e-webdriver")]
-            selftest::e2e_next_path,
+        builder.invoke_handler(shell_handlers![
             selftest::selftest_config,
             selftest::selftest_log,
             selftest::selftest_report
         ])
     } else {
-        builder.invoke_handler(tauri::generate_handler![
-            engine,
-            cancel_calculation,
-            log_frontend_error,
-            file,
-            close_window,
-            check_before_closing,
-            print_page,
-            set_zoom,
-            open_notice_link,
-            launched_file,
-            open_launched,
-            forget_launched,
-            #[cfg(feature = "e2e-webdriver")]
-            selftest::e2e_next_path
-        ])
+        builder.invoke_handler(shell_handlers![])
     };
     menu::install(builder)
         .build(tauri::generate_context!())

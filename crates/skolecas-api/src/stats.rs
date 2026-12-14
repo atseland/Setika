@@ -310,10 +310,6 @@ struct Fitting {
 }
 
 /// Er kommandoen en av modulens?
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with("stats_")
-}
-
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {

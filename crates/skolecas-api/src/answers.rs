@@ -443,10 +443,6 @@ struct SetFigure {
     bounds: Option<ViewportBounds>,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with("answer_")
-}
-
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "answer_attachments" => {

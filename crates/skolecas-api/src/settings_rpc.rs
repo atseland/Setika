@@ -9,27 +9,6 @@ use skolecas_expr::msg;
 use crate::export::ImageRequest;
 use crate::{AppSettings, DocSettings, ExamEventKind, Host, ViewUpdate};
 
-const COMMANDS: [&str; 14] = [
-    "app_settings",
-    "set_app_settings",
-    "set_settings",
-    "view_state",
-    "set_view_state",
-    "object_props",
-    "move_slider",
-    "render_svg",
-    "exam_start",
-    "exam_status",
-    "exam_event",
-    "exam_end",
-    "exam_summary",
-    "exam_log_seen",
-];
-
-pub(crate) fn handles(command: &str) -> bool {
-    COMMANDS.contains(&command)
-}
-
 #[derive(Deserialize)]
 struct NewAppSettings {
     settings: AppSettings,
