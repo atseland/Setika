@@ -4,7 +4,7 @@ use skolecas_expr::msg;
 
 use super::need;
 use crate::construction::State;
-use crate::graph::{self, Flags};
+use crate::graph;
 use crate::{GeoError, GeoValue, ObjectId, ObjectKind as K};
 
 fn need_graph(state: &State, id: ObjectId) -> Result<(), GeoError> {
@@ -68,11 +68,9 @@ pub(super) fn root(
     index: usize,
     from: f64,
     to: f64,
-) -> (Option<GeoValue>, Flags) {
-    if removed_interval_guard(from, to).is_none() {
-        return (None, Flags::default());
-    }
-    point_of(graph::roots(state, object, from, to), index)
+) -> Option<GeoValue> {
+    removed_interval_guard(from, to)?;
+    Some(GeoValue::Point(*graph::root_points(state, object, from, to).get(index)?))
 }
 
 pub(super) fn extremum(
@@ -81,17 +79,9 @@ pub(super) fn extremum(
     index: usize,
     from: f64,
     to: f64,
-) -> (Option<GeoValue>, Flags) {
-    if removed_interval_guard(from, to).is_none() {
-        return (None, Flags::default());
-    }
-    point_of(graph::extrema(state, object, from, to), index)
-}
-
-/// Punkt nr. `index` i svaret, og flaggene til søket.
-fn point_of(answer: graph::Answer, index: usize) -> (Option<GeoValue>, Flags) {
-    let flags = answer.flags();
-    (answer.points.get(index).map(|p| GeoValue::Point(*p)), flags)
+) -> Option<GeoValue> {
+    removed_interval_guard(from, to)?;
+    Some(GeoValue::Point(*graph::extremum_points(state, object, from, to).get(index)?))
 }
 
 pub(super) fn y_intercept(state: &State, object: ObjectId) -> Option<GeoValue> {
@@ -104,6 +94,6 @@ pub(super) fn intersection(
     index: usize,
     from: f64,
     to: f64,
-) -> (Option<GeoValue>, Flags) {
-    point_of(graph::intersection_answer(state, a, b, from, to), index)
+) -> Option<GeoValue> {
+    Some(GeoValue::Point(*graph::intersections(state, a, b, from, to).get(index)?))
 }

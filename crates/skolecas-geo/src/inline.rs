@@ -17,7 +17,6 @@ use crate::command;
 use crate::compute::{self, analyze};
 use crate::construction::{GeoObject, State, literal};
 use crate::expression::{self, Checked};
-use crate::graph::Flags;
 use crate::{Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, Style};
 use crate::{fit, lists};
 
@@ -104,7 +103,7 @@ fn next_id() -> ObjectId {
 pub(crate) fn add_temporary(
     scratch: &mut State,
     mut definition: Definition,
-) -> Result<(String, Flags), GeoError> {
+) -> Result<String, GeoError> {
     let analysis = analyze(scratch, &definition)?;
     let id = next_id();
     // Navnet kan ikke skrives inn, så det kolliderer aldri med brukerens navn.
@@ -129,8 +128,8 @@ pub(crate) fn add_temporary(
     };
     scratch.temporary_names.insert(name.clone(), id);
     scratch.objects.insert(id, Arc::new(object));
-    let flags = scratch.refresh(id);
-    Ok((name, flags))
+    scratch.refresh(id);
+    Ok(name)
 }
 
 /// Et skrevet uttrykk som definisjon: et punkt, en likning, et tall – eller en funksjon av `x`.
@@ -149,18 +148,12 @@ fn expression_definition(state: &State, arg: &Expr) -> Definition {
 /// Gjør et skrevet argument til et midlertidig objekt. Gir navnet i kladden og den entydige
 /// skrivemåten: en nøstet kommando får med løsningsnummeret, så den tolkes likt senere.
 pub(crate) fn materialize(scratch: &mut State, arg: &Expr) -> Result<(String, Expr), GeoError> {
-    materialize_flagged(scratch, arg).map(|(name, written, _)| (name, written))
-}
-
-/// [`materialize`] og hva grafsøkene i det midlertidige objektet meldte.
-fn materialize_flagged(scratch: &mut State, arg: &Expr) -> Result<(String, Expr, Flags), GeoError> {
     if let Expr::Call { name, args } = arg
         && command::takes(scratch, name, args)
     {
         match command::nested(scratch, name, args) {
             Ok((definition, canonical)) => {
-                let (name, flags) = add_temporary(scratch, definition)?;
-                return Ok((name, canonical, flags));
+                return Ok((add_temporary(scratch, definition)?, canonical));
             }
             // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
             Err(e) => {
@@ -169,22 +162,19 @@ fn materialize_flagged(scratch: &mut State, arg: &Expr) -> Result<(String, Expr,
                 }
                 let definition = expression_definition(scratch, arg);
                 return match add_temporary(scratch, definition) {
-                    Ok((temporary, flags)) => Ok((temporary, arg.clone(), flags)),
+                    Ok(temporary) => Ok((temporary, arg.clone())),
                     Err(_) => Err(e),
                 };
             }
         }
     }
     let definition = expression_definition(scratch, arg);
-    let (name, flags) = add_temporary(scratch, definition)?;
-    Ok((name, arg.clone(), flags))
+    Ok((add_temporary(scratch, definition)?, arg.clone()))
 }
 
-/// Kladden med de skrevne argumentene som objekter, og kommandoen uttrykt med id-er der. Gir også
-/// hva grafsøkene i argumentene meldte.
-fn build(state: &State, def: &InlineDef) -> Result<(State, Definition, Flags), GeoError> {
+/// Kladden med de skrevne argumentene som objekter, og kommandoen uttrykt med id-er der.
+fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError> {
     let mut scratch = state.draft();
-    let mut flags = Flags::default();
     let args = def
         .arguments()
         .iter()
@@ -193,13 +183,11 @@ fn build(state: &State, def: &InlineDef) -> Result<(State, Definition, Flags), G
             if matches!(arg, Expr::Symbol(_)) || !command::object_slot(&def.tag, i) {
                 return Ok(arg.clone());
             }
-            let (name, _, found) = materialize_flagged(&mut scratch, arg)?;
-            flags = flags.or(found);
-            Ok(Expr::Symbol(name))
+            Ok(Expr::Symbol(materialize(&mut scratch, arg)?.0))
         })
         .collect::<Result<Vec<_>, GeoError>>()?;
     let plain = command::decode(&scratch, &def.tag, &args)?;
-    Ok((scratch, plain, flags))
+    Ok((scratch, plain))
 }
 
 /// Objektene i `state` (ikke de midlertidige) som de nye objektene i kladden bygger på.
@@ -222,7 +210,7 @@ fn real_parents(state: &State, scratch: &State, direct: &[ObjectId]) -> Vec<Obje
 
 /// Typen og foreldrene til en kommando med skrevne argumenter.
 pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError> {
-    let (scratch, plain, _) = build(state, def)?;
+    let (scratch, plain) = build(state, def)?;
     let analysis = analyze(&scratch, &plain)?;
     Ok(Checked { kind: analysis.kind, parents: real_parents(state, &scratch, &analysis.parents) })
 }
@@ -233,17 +221,14 @@ pub(crate) fn limited_search(state: &State, def: &InlineDef) -> Option<(f64, f64
     if !def.searches_interval() {
         return None;
     }
-    let (scratch, plain, _) = build(state, def).ok()?;
+    let (scratch, plain) = build(state, def).ok()?;
     crate::graph::limited_search(&scratch, &plain)
 }
 
-/// Verdien, og hva grafsøkene i argumentene og i selve kommandoen meldte.
-pub(crate) fn evaluate(state: &State, def: &InlineDef) -> (Option<GeoValue>, Flags) {
-    let Ok((mut scratch, plain, args)) = build(state, def) else { return (None, Flags::default()) };
-    let Ok((name, own)) = add_temporary(&mut scratch, plain) else {
-        return (None, args);
-    };
-    (scratch.by_name(&name).ok().map(|o| o.value.clone()), args.or(own))
+pub(crate) fn evaluate(state: &State, def: &InlineDef) -> Option<GeoValue> {
+    let (mut scratch, plain) = build(state, def).ok()?;
+    let name = add_temporary(&mut scratch, plain).ok()?;
+    scratch.by_name(&name).ok().map(|o| o.value.clone())
 }
 
 /// Et skrevet argument til en målefunksjon, `Avstand((0, 0), A)`: typen og foreldrene.
@@ -264,7 +249,7 @@ pub(crate) fn argument_value(state: &State, arg: &Expr) -> Option<(ObjectKind, G
 
 /// Verdien av den skrevne kurven et punkt ligger på.
 pub(crate) fn carrier(state: &State, def: &InlineDef) -> Option<GeoValue> {
-    let (scratch, plain, _) = build(state, def).ok()?;
+    let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
     scratch.get(object).ok().map(|o| o.value.clone())
 }
@@ -274,7 +259,7 @@ pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<
     if !def.is_point_on_object() {
         return None;
     }
-    let (scratch, plain, _) = build(state, def).ok()?;
+    let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
     let param = compute::project(&scratch.get(object).ok()?.value, target)?;
     let mut args = def.arguments().to_vec();

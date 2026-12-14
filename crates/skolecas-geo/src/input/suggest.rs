@@ -47,27 +47,21 @@ impl Construction {
 
     /// Hvor mange punkter forslaget finner, og om det numeriske søket meldte at det kan mangle noen.
     pub fn suggestion_count_checked(&self, id: ObjectId, suggestion: Suggestion) -> (usize, bool) {
-        let (count, flags) = self.count_solutions(id, suggestion);
+        let (count, flags) = graph::watching(|| self.count_solutions(id, suggestion));
         (count, flags.incomplete)
     }
 
-    fn count_solutions(&self, id: ObjectId, suggestion: Suggestion) -> (usize, graph::Flags) {
+    fn count_solutions(&self, id: ObjectId, suggestion: Suggestion) -> usize {
         let (from, to) = WHOLE_LINE;
-        let state = &self.state;
-        let counted = |answer: graph::Answer| (answer.points.len(), answer.flags());
         match suggestion {
-            Suggestion::Roots => counted(graph::roots(state, id, from, to)),
-            Suggestion::Extrema => counted(graph::extrema(state, id, from, to)),
-            Suggestion::YIntercept => {
-                (usize::from(graph::y_intercept(state, id).is_some()), graph::Flags::default())
-            }
-            Suggestion::Intersections => {
-                self.other_graphs(id).into_iter().fold((0, graph::Flags::default()), |sum, b| {
-                    let (count, flags) =
-                        counted(graph::intersection_answer(state, id, b, from, to));
-                    (sum.0 + count, sum.1.or(flags))
-                })
-            }
+            Suggestion::Roots => graph::root_points(&self.state, id, from, to).len(),
+            Suggestion::Extrema => graph::extremum_points(&self.state, id, from, to).len(),
+            Suggestion::YIntercept => usize::from(graph::y_intercept(&self.state, id).is_some()),
+            Suggestion::Intersections => self
+                .other_graphs(id)
+                .into_iter()
+                .map(|b| graph::intersections(&self.state, id, b, from, to).len())
+                .sum(),
         }
     }
 

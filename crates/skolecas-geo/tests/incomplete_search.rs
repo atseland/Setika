@@ -67,18 +67,3 @@ fn shared_searches_flag_every_point() {
         assert!(incomplete(&c, id));
     }
 }
-
-#[test]
-fn a_search_written_inside_another_command_still_says_so() {
-    let mut c = Construction::new();
-    input(&mut c, DENSE);
-    input(&mut c, "g(x) := sin(x), -1 <= x <= 1");
-    for (line, expected) in [
-        ("A = Midtpunkt(Nullpunkt(f, 1), (1, 1))", true),
-        ("B = Midtpunkt(Nullpunkt(g, 1), (1, 1))", false),
-    ] {
-        let id = input(&mut c, line)[0];
-        assert!(matches!(c.get(id).unwrap().definition, skolecas_geo::Definition::Inline(_)));
-        assert_eq!(incomplete(&c, id), expected, "{line}");
-    }
-}

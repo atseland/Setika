@@ -176,14 +176,13 @@ impl State {
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
     }
 
-    /// Regn ut `id` på nytt. Gir hva grafsøkene underveis meldte.
-    pub(crate) fn refresh(&mut self, id: ObjectId) -> graph::Flags {
-        let Some(object) = self.objects.get(&id).cloned() else { return graph::Flags::default() };
+    pub(crate) fn refresh(&mut self, id: ObjectId) {
+        let Some(object) = self.objects.get(&id).cloned() else { return };
         // Samples med egne regler for bildebudsjettet.
         if let Definition::Locus { point, driver } = object.definition {
             drop(object);
             crate::locus::refresh(self, id, point, driver);
-            return graph::Flags::default();
+            return;
         }
         // Objektet skrives bare når noe er nytt, så uendrede objekter forblir delt.
         let derived = defer::derive(self, &object);
@@ -194,8 +193,10 @@ impl State {
         {
             object.derived = derived;
         }
-        let Some((value, flags)) = self.objects.get(&id).map(|o| compute::evaluate(self, o)) else {
-            return graph::Flags::default();
+        let Some((value, flags)) =
+            self.objects.get(&id).map(|o| graph::watching(|| compute::evaluate(self, o)))
+        else {
+            return;
         };
         if self.objects.get(&id).is_some_and(|o| {
             o.value != value
@@ -212,7 +213,6 @@ impl State {
         if flags.coarse {
             self.deferred.pending.insert(id);
         }
-        flags
     }
 
     /// Regn ut `changed` og alt som avhenger av dem på nytt.
