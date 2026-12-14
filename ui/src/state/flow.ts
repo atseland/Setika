@@ -15,7 +15,6 @@ export const flowApi = {
   /** Lim inn: fra øyeblikksbildet når teksten er den som ble kopiert her. */
   sheetPasteClip: (destination: string, text: string) =>
     call("sheet_paste_clip", { destination, text }),
-  deleteReporting: (id: number) => call("delete_reporting", { id }),
   /** Angre, men bare hvis innholdet fortsatt har nummeret `revision`. */
   undoAt: (revision: number) => call("undo_at", { revision }),
   nudgePoint: (id: number, delta: [number, number, number], unitsPerPx: number) =>

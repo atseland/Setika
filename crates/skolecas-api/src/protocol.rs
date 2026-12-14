@@ -149,7 +149,7 @@ fn by_kind(object: &GeoObject) -> &'static str {
 }
 
 /// Den ene linjen forklaringen har plass til: desimalverdien når det eksakte svaret er så
-/// uhåndterlig at den står i tillegg, ellers svaret slik algebrafeltet viser det.
+/// uhåndterlig at den står i tillegg, ellers svaret slik CAS-raden viser det.
 fn in_brief(
     mut lines: Vec<ResultLine>,
     exact: Option<ValueDto>,

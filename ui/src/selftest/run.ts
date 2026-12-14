@@ -74,11 +74,27 @@ function pointOf(o: ObjectDto): [number, number] {
   if (n.length < 2) throw new Error(`ikke et punkt: ${valueText(o)}`);
   return [n[0], n[1]];
 }
+/** Raden `input` laget sist; `check` rydder den bort igjen. */
+let lastRow = 0;
+/** Skriver teksten som ny CAS-rad nederst og viser den i figuren; gir objektet raden eier. */
 async function input(text: string): Promise<ObjectDto> {
-  const r = await api.evalInput(text);
-  if (r.status !== "ok") throw new Error(`${text}: ${r.code} ${r.message}`);
-  log(`  ${text}  ->  ${r.object.result.map((l) => l.value.text).join(" | ")}`);
-  return r.object;
+  const at = (await api.casRows()).length + 1;
+  const made = await api.casEval(at, text, "exact");
+  if (made.status !== "ok") throw new Error(`${text}: ${made.code} ${made.message}`);
+  let row = made.row;
+  if (row.object === undefined) {
+    const shown = await api.casShow(at, true);
+    if (shown.status !== "ok") throw new Error(`${text}: ${shown.code} ${shown.message}`);
+    row = shown.row;
+  }
+  if (row.error) throw new Error(`${text}: ${row.error.code} ${row.error.message}`);
+  const { objects } = await call("ui_snapshot", {});
+  if (objects.kind !== "all") throw new Error(`${text}: objektlisten var ikke hel`);
+  const object = objects.items.find((o) => o.id === row.object);
+  if (!object) throw new Error(`${text}: raden laget ikke noe objekt`);
+  lastRow = at;
+  log(`  ${text}  ->  ${object.result.map((l) => l.value.text).join(" | ")}`);
+  return object;
 }
 const near = (a: number, b: number, tol: number, what: string) => {
   if (!(Math.abs(a - b) <= tol)) throw new Error(`${what}: ${a} er ikke ${b} (±${tol})`);
@@ -131,10 +147,10 @@ async function platform() {
     if (snapshot.objects.kind !== "all") throw new Error("objektlisten var ikke hel");
     return `${snapshot.objects.items.length} objekter`;
   });
-  await check("IPC til motoren (eval_input)", async () => {
+  await check("IPC til motoren (cas_eval)", async () => {
     const o = await input("a = 2 + 3");
     near(numbers(valueText(o))[0], 5, 0, "2 + 3");
-    await api.deleteObject(o.id);
+    await api.casDelete(lastRow);
   });
 }
 

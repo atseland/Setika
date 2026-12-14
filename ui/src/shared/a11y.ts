@@ -27,10 +27,9 @@ export const a11yApi = {
     }),
   describe: (ids: number[]) => call("a11y_describe", { ids, language: language() }),
   speech: (texts: string[]) => call("a11y_speech", { texts, language: language() }),
-  /** Valg fra tastaturet; `app` er delappen, så valget i CAS gir samme rad som et klikk. */
+  /** Valg fra tastaturet; `app` velger flate (plan eller rom). Valget gir samme rad som et klikk. */
   toolPick: (app: string, tool: string, id: number, viewport: Viewport) =>
     call("a11y_tool_pick", {
-      app,
       tool,
       id,
       viewport,

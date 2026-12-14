@@ -428,9 +428,9 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   it("sier fra om en funksjon som er for tung å regne ut", async () => {
     // Hvert ledd kaller det forrige, så a_70 går dypere enn taket for dybde.
-    await t.rpc("eval_input", { text: "a_1(x) = x + 1" });
+    await t.eval("a_1(x) = x + 1");
     for (let i = 2; i < 70; i++) {
-      await t.rpc("eval_input", { text: `a_${i}(x) = a_${i - 1}(x) + 1` });
+      await t.eval(`a_${i}(x) = a_${i - 1}(x) + 1`);
     }
     await t.type("a_70(x) = a_69(x) + 1");
     await (await t.casRowFor("a_70(x) = a_69(x) + 1"))

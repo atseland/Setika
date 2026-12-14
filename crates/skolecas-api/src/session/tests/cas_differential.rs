@@ -172,7 +172,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         log.push(format!("rad {line}: {text} ({mode:?})"));
         s.cas_eval(line, &text, mode);
     }
-    // Halvparten av løpene er en åpnet fil, der objektene fra algebrafeltet har rader.
+    // Halvparten av løpene er en åpnet fil, der objektene har rader.
     if dice.below(2) == 0 {
         reload(&mut s);
         log.push("last inn igjen".to_owned());
@@ -245,7 +245,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
                     .pick(&["P = (%, 1)", "k = %", "g(x) = A1 x + k", "g(x) = A1 x", "Q = (%, 3)"])
                     .replace('%', &dice.small().to_string());
                 eval(&mut s, &input);
-                format!("algebrafeltet: {input}")
+                format!("rad som lager objekt: {input}")
             }
             93..97 => {
                 s.undo();

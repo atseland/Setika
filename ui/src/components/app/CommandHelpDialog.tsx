@@ -1,14 +1,7 @@
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
 import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
-import {
-  exampleField,
-  fieldOf,
-  helpRequest,
-  insertLine,
-  setHelpRequest,
-  type HelpRequest,
-} from "../../cas/help";
+import { fieldOf, helpRequest, insertLine, setHelpRequest, type HelpRequest } from "../../cas/help";
 import {
   CATEGORIES,
   helpApi,
@@ -26,11 +19,8 @@ import type { Field } from "../../backend/helpApi";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 
-/** Feltene en skrivemåte virker i. Utforsk (`algebra`) er borte; det den tok, tar CAS. */
-const fieldNames = (fields: Field[]) =>
-  [...new Set(fields.map((f) => (f === "algebra" ? "cas" : f)))]
-    .map((f) => t(`panel.${f}`))
-    .join(", ");
+/** Feltene en skrivemåte virker i. */
+const fieldNames = (fields: Field[]) => [...new Set(fields)].map((f) => t(`panel.${f}`)).join(", ");
 
 function Contents(props: { request: HelpRequest }) {
   // oxlint-disable-next-line solid/reactivity -- fast: `Show keyed` lager ny Contents for en ny forespørsel
@@ -110,7 +100,7 @@ function Contents(props: { request: HelpRequest }) {
       return;
     }
     const origin = props.request.origin;
-    const field = origin?.isConnected ? fieldOf(origin) : exampleField(example.fields);
+    const field = origin?.isConnected ? fieldOf(origin) : example.fields[0];
     let prepared;
     try {
       prepared = await helpApi.example(entry.id, example.index, field, language());

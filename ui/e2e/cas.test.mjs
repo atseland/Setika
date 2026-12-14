@@ -711,7 +711,7 @@ describe("CAS og kalkulator i nettleseren", () => {
       settings: { ...before, rounding: { mode: "decimals", digits: 3 } },
     });
     for (const text of ["A = (0, 0)", "B = (4, 0)", "C = (2, 3)", "T = Mangekant(A, B, C)"]) {
-      await t.rpc("eval_input", { text });
+      await t.eval(text);
     }
     await enter(1, "Omkrets(T)");
     await t.until(async () => (await rows()).length === 1, "rad 1");

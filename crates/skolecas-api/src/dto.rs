@@ -140,7 +140,7 @@ pub struct DrawList {
     pub items: Vec<DrawItem>,
 }
 
-/// Hva slags objekt en rad i algebrafeltet er.
+/// Hva slags objekt det er.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ObjectKind {
@@ -270,7 +270,7 @@ impl ErrorDto {
     }
 }
 
-/// Et objekt i algebrafeltet.
+/// Et objekt, slik en CAS-rad eier det.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ObjectDto {

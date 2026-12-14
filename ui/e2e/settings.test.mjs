@@ -304,7 +304,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       const at = await centre();
       return at && Math.abs(at[0] + 2) < 0.1 && Math.abs(at[1] - 1) < 0.1 && at;
     }, "at utsnittet sendes");
-    await t.rpc("eval_input", { text: "A = (1, 1)" });
+    await t.eval("A = (1, 1)");
     await t.rpc("test_set_dialog_path", { name: "utsnitt.skcas" });
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "utsnitt – SkoleCAS", "lagringen");

@@ -300,7 +300,7 @@ pub struct ExampleDto {
     /// Nummeret til eksempelet i oppføringen.
     pub index: usize,
     pub line: String,
-    /// Linjene i algebrafeltet som lager objektene eksempelet bruker.
+    /// Linjene (CAS-rader og kommandoer) som lager objektene eksempelet bruker.
     pub setup: Vec<String>,
     pub fields: Vec<Field>,
 }
