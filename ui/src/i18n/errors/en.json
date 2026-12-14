@@ -644,6 +644,7 @@
   "error.file.linkLoop": "too many symbolic links in a row",
   "error.file.noName": "the path has no file name",
   "error.file.tooManyDamaged": "too many damaged copies",
+  "error.cas.conicAxisPoint": "“Toppunkt” only applies to functions. For the endpoints of the axes of a conic, write AxisPoint(k).",
   "error.rootRenamed": "“root” does not exist. Write nroot(8, 3) for the n-th root, or Zeros(f) for the zeros of a function.",
   "error.enginePanic": "The engine hit an internal error. The action was cancelled.",
   "error.exam.noOpening": "files cannot be opened in exam mode",

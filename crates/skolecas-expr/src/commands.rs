@@ -937,12 +937,7 @@ pub static COMMANDS: &[Command] = &[
     build("ParabolaFocus", &[O, O], 2, &[nb("Parabel"), en("Parabola")]),
     build("ConicFivePoints", &[O, O, O, O, O], 5, &[nb("Kjeglesnitt"), en("Conic")]),
     build("ConicFocus", &[O, Index], 1, &[nb("Brennpunkt"), en("Focus")]),
-    build(
-        "ConicVertex",
-        &[O, Index],
-        1,
-        &[nb("KjeglesnittToppunkt"), en("Vertex"), alt("Toppunkt")],
-    ),
+    build("ConicVertex", &[O, Index], 1, &[nb("Aksepunkt"), en("AxisPoint")]),
     build("ConicAsymptote", &[O, Index], 1, &[both("Asymptote")]),
     build("ConicDirectrix", &[O, Index], 1, &[nb("Styrelinje"), en("Directrix")]),
     build("ConicAxis", &[O, Index], 1, &[nb("Akse"), en("Axes"), en("Axis")]),

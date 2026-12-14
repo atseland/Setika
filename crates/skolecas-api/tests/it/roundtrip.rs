@@ -467,7 +467,7 @@ fn conics(s: &mut Session) {
         "k_8 = Ellipse(F_8, G_8, P_8)",
         "h_8 = Hyperbel(F_8, G_8, w_1 + 1)",
         "Brennpunkt(k_8)",
-        "Toppunkt(k_8)",
+        "Aksepunkt(k_8)",
         "Asymptote(h_8)",
         "Styrelinje(h_8)",
         "Akse(k_8)",

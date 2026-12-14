@@ -108,7 +108,7 @@ fn the_domain_on_the_function_limits_the_search() {
 #[test]
 fn the_removed_interval_form_gives_the_domain_hint() {
     let (mut c, _) = function("sin(x)");
-    for text in ["Nullpunkt(f, 100, 110)", "Ekstremalpunkt(f, 100, 110)", "Toppunkt(f, 0, 5)"] {
+    for text in ["Nullpunkt(f, 100, 110)", "Ekstremalpunkt(f, 100, 110)", "Toppunkt(f; 0, 5)"] {
         let ask = c.parse(text).unwrap();
         let message = c.input(ask).unwrap_err().to_string();
         assert!(message.contains("f(x) :="), "{text}: {message}");

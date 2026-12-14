@@ -211,6 +211,20 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        // `Toppunkt` er bare maksimum for funksjoner; kjeglesnittets punkter heter `Aksepunkt`.
+        if is_local_maximum(name)
+            && match args.first() {
+                Some(Expr::Equation { .. }) => true,
+                Some(Expr::Symbol(s)) => {
+                    !bound.contains(s)
+                        && !keep.contains(s)
+                        && matches!(self.lookup.binding(s), Some(Binding::Unusable))
+                }
+                _ => false,
+            }
+        {
+            return Err(msg!("cas.conicAxisPoint"));
+        }
         match reading(name, args, self.lookup) {
             Some(Reading::List(op)) => return self.list(op, name, args, bound, keep, depth),
             Some(Reading::Regression(command)) => {
@@ -816,4 +830,11 @@ fn is_integral_of_variable(e: &Expr) -> bool {
         if args.len() == 4
             && matches!(args[1], Expr::Symbol(_))
             && cas::command_op(name) == Some(CasOp::Integral))
+}
+
+/// Er `name` `Toppunkt` (uansett store og små bokstaver)?
+fn is_local_maximum(name: &str) -> bool {
+    use skolecas_expr::commands::{self, CasOp, Op, Owner};
+    commands::find_any_case(Owner::Cas, name)
+        .is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
 }

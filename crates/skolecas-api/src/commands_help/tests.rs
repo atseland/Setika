@@ -602,8 +602,6 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
 const DISPATCHED: &[(&str, &[&str])] = &[
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
-    // Hjørnene i en mangekant og toppunktene til et kjeglesnitt.
-    ("Vertex", &["Hjørne", "KjeglesnittToppunkt"]),
 ];
 
 #[test]
