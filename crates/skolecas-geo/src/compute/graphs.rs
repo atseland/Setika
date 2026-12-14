@@ -56,12 +56,6 @@ pub(super) fn intersection_kind(
     Ok(K::Point)
 }
 
-/// Nullpunkter og ekstremalpunkter med intervall som argument finnes ikke lenger; se
-/// [`crate::Definition::removed_interval`].
-fn removed_interval_guard(from: f64, to: f64) -> Option<()> {
-    crate::search::is_whole(from, to).then_some(())
-}
-
 pub(super) fn root(
     state: &State,
     object: ObjectId,
@@ -69,7 +63,6 @@ pub(super) fn root(
     from: f64,
     to: f64,
 ) -> Option<GeoValue> {
-    removed_interval_guard(from, to)?;
     Some(GeoValue::Point(*graph::root_points(state, object, from, to).get(index)?))
 }
 
@@ -80,7 +73,6 @@ pub(super) fn extremum(
     from: f64,
     to: f64,
 ) -> Option<GeoValue> {
-    removed_interval_guard(from, to)?;
     Some(GeoValue::Point(*graph::extremum_points(state, object, from, to).get(index)?))
 }
 

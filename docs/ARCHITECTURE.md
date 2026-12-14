@@ -80,7 +80,7 @@ Modulene er gruppert etter ansvar (O2 steg 3, 2026-12-14, ren flytting; hver map
 Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`, `commands_help` og re-eksportene i `lib.rs`) er uendret.
 
 - `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space, base64, animate (bilder, scener og eksport).
-- `storage/`: files, backup, appdata, preserved, legacy_exponents, legacy_names, document, host, deep (filer, appens data og eldre format).
+- `storage/`: files, backup, appdata, preserved, document, host, deep (filer og appens data).
 - `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
 - `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
 - `cas/`: CAS-radene (kartet under).
@@ -426,7 +426,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
   Forklaring brukes i CAS-fanen, ved siden av grafikken. Delapper har ingen
   nummererte hurtigtaster; raden nås med Tab og piltaster, så tastaturrekkefølgen følger den
   visuelle. Appen husker ikke siste delapp. Delappen kommer fra dokumentet: et dokument med lagret
-  oppsett åpnes i den delappen (gamle filer og perspektiver som før), og et dokument uten (første
+  oppsett åpnes i den delappen, og et dokument uten (første
   oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/state/prefs.ts`).
   `Layout::sub_app` er `Cas` når feltet mangler, og en fil lagret i Graf eller Geometri åpnes i CAS
   (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
@@ -643,7 +643,7 @@ ingen egen AST-variant. Kanonisk tekst bruker kolon når verdien er en likning, 
 logisk uttrykk (`k: x^2 + y^2 = 4`), ellers `=`. Objektet lagrer fortsatt den nakne likningen som
 definisjon. At brukeren har valgt navnet (ved inntasting eller navnebytte) står i
 `GeoObject::named`; da skriver `definition_expr` navnet foran. I `.skcas` bæres valget av
-definisjonsteksten, så formatet er uendret og eldre filer åpnes som før.
+definisjonsteksten, så formatet er uendret.
 
 **Skrevne argumenter.** Der en 2D-kommando venter et objekt, kan det stå et uttrykk: punkt, tall,
 likning, funksjonsuttrykk eller en annen kommando. Da blir definisjonen
@@ -808,16 +808,8 @@ så lagring, angring og navnebytte følger med.
   nytt hver gang loggen regnes (`post_row` i `cas/rows/compute.rs`, samme visning som en fordelingskommando i
   CAS). Det lagrede svaret i fila er ikke fasit. Kommandoen `probability_post` legger posten
   nederst i 2D-loggen.
-- **Tekst i eldre filer skrives om ved lasting når betydningen av syntaksen har endret seg.**
-  `Session::load_task_from` får filens format. Før 3.4 var `2e-3` lik `2·e − 3`; i slike filer
-  setter `legacy_exponents` (`skolecas-api/src/storage/legacy_exponents.rs`, regelen i
-  `skolecas_expr::legacy_exponents`) et mellomrom foran `e` (`2 e-3`), så svarene ikke endres.
-  Det gjelder også feltene i sannsynlighetspanelet som går til parseren; rene tall står urørt, og
-  et ledd i en liste, der mellomrom skiller leddene, får tallet i parentes (`(2)e-3`). Hver
-  omskriving kontrolleres mot den gamle lesingen (`skolecas_expr::parse_legacy_with`, som
-  regnearkets formler alltid bruker); passer ingen form, åpnes ikke filen (`file.legacyExponent`).
-  Appen lagrer deretter i gjeldende format med den omskrevne teksten. `skolecas_doc::to_bytes` alene
-  skriver ikke om, så et dokument fra en eldre underversjon beholder merket sitt.
+- **Regnearkets formler leses med `skolecas_expr::parse_formula_with`**, uten e-notasjon i parseren:
+  skanneren i regnearket (`Piece::Exponent`) avgjør om `2e-3` i en formel er tvetydig.
 
 - **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst
   fra filer med `parse_stored`, som har romsligere grenser (lengde, tegnenheter, nøsting og høyden på
@@ -925,9 +917,7 @@ så lagring, angring og navnebytte følger med.
 - Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Intervallformen
   (`Nullpunkt(f, a, b)`, også for `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og
   `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS og
-  algebrafeltet feilen `cas.intervalRemoved`. Eldre filer med intervallet åpnes uendret
-  (`Definition::removed_interval`); objektet har ingen verdi og viser den samme feilen til
-  brukeren legger domenet på funksjonen. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
+  algebrafeltet feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
   fortsatt sine intervaller.
 
 ## Tall, vinkler og resultatform

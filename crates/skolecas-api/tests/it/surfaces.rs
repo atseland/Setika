@@ -421,7 +421,7 @@ fn a_surface_switch_does_not_stale_view_updates() {
 
 /// F5: en stor `order` i en fil gir aldri en plan-id i 3D-området, eller omvendt utenfor flaten.
 #[test]
-fn legacy_objects_do_not_overflow_the_saved_row_limit() {
+fn objects_without_rows_do_not_overflow_the_saved_row_limit() {
     let mut s = Session::new();
     input(&mut s, "A = (1, 2)");
     input(&mut s, "B = (2, 3)");

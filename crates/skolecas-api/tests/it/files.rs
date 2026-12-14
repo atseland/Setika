@@ -192,8 +192,12 @@ fn notices(host: &mut Host) -> Vec<Value> {
 
 #[test]
 fn files_from_older_versions_are_refused_with_a_message() {
-    // Filformat 2.0 (to flater) leser ikke filer fra før det (Q6 i docs/to-flater.md).
-    for format in [json!({ "major": 1 }), json!({ "major": 0, "minor": 3 })] {
+    // Bare gjeldende hovedversjon leses.
+    for format in [
+        json!({ "major": 2, "minor": 0 }),
+        json!({ "major": 1 }),
+        json!({ "major": 0, "minor": 3 }),
+    ] {
         let dir = TempDir::new();
         let path = document_file(
             &dir,
@@ -287,7 +291,6 @@ fn unreadable_appdata_is_set_aside_and_reported() {
         ("settings.json", "{\"theme\": \"dark\", \"fontSize\": \"stor\"}"),
         ("perspectives.json", "[{\"name\""),
         ("recent.json", "{\"files\": ["),
-        ("autosave.skcas", "ikke en zip"),
     ] {
         let dir = TempDir::new();
         let stem = file.split('.').next().unwrap();
@@ -477,42 +480,6 @@ fn two_live_sessions_keep_their_own_backups() {
     let names: Vec<_> = next.session.objects().iter().filter_map(|o| o.name.clone()).collect();
     assert!(names.contains(&"a".to_owned()) && names.contains(&"a2".to_owned()), "{names:?}");
     drop(b);
-}
-
-// Kopien fra før hver økt fikk sin egen (`autosave.skcas`) tas fortsatt imot.
-#[test]
-fn a_backup_from_before_per_session_files_is_still_offered() {
-    let dir = TempDir::new();
-    let data = dir.join("data");
-    let mut first = Host::new(Some(data.clone()));
-    input(&mut first, "a = 41");
-    first.autosave().unwrap();
-    drop(first);
-    let copy = fs::read_dir(&data)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|x| x == "skcas"))
-        .unwrap();
-    fs::rename(&copy, data.join("autosave.skcas")).unwrap();
-    // Låsfilen etter den gamle økten ryddes først når den er over et minutt gammel.
-    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
-    for lock in fs::read_dir(&data)
-        .unwrap()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "lock"))
-    {
-        fs::File::options().write(true).open(lock.path()).unwrap().set_modified(old).unwrap();
-    }
-
-    let mut next = Host::new(Some(data.clone()));
-    assert!(next.recoverable().is_some());
-    next.recover(false).unwrap();
-    drop(next);
-    assert!(Host::new(Some(data.clone())).recoverable().is_none());
-    // Rent etter en vanlig avslutning: ingen kopier og ingen låsfiler.
-    let left: Vec<_> = fs::read_dir(&data).unwrap().flatten().map(|e| e.file_name()).collect();
-    assert!(left.iter().all(|n| !n.to_string_lossy().starts_with("autosave")), "{left:?}");
 }
 
 // CSV-eksport av tekst som ser ut som formler.

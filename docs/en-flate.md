@@ -138,8 +138,7 @@ Orkestratorens valg:
        som `=` gjør i dag (løsning eller likning, ikke sann/usann); det finnes ingen ny logikk for
        «identisk likhet». Sjekken er `sann`/`usann` når begge sider er tall etter innsetting.
     6. **Agentens forslag:** nekting er en feil på raden (`error`, `CasRowDto::can_check`), utledd
-       hver gang og ikke lagret, så gamle filer med påstandsrader åpnes uten feil og viser den nye
-       meldingen. Knappen er `cas_check` og er én vanlig redigering av raden (ett angresteg).
+       hver gang og ikke lagret. Knappen er `cas_check` og er én vanlig redigering av raden (ett angresteg).
     7. **Agentens forslag:** `$2 = 6` (`=` med et svar fra en rad) var en definisjon av «Zref_2»
        og er nå en likning, så den behandles som andre `=`-rader (nektet, med «Sjekk i stedet»).
     8. **Avgrensninger (agentens valg, ikke avklart med brukeren):**
@@ -158,9 +157,7 @@ Orkestratorens valg:
     når den senere blir gyldig. Raden har ikke noe lagret «ønsket vist»; uten det kan ikke en rad
     som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer
     radformatet (filformatet), så det trenger et valg fra brukeren.
-  - Agentens forslag: filer åpnes uten migrering. Objekter uten rad (eldre filer) får rader i
-    avhengighetsrekkefølge ved innlasting, nederst, så en CAS-rad over dem ser navnene deres som
-    frie symboler.
+  - Agentens forslag: filer åpnes uten migrering.
   - C8b og R1 (orkestratorens valg tidligere 2026-12-09) er erstattet av dette.
 - **Definisjoner med glidere står med glidernavnet (R2, B2-a, orkestratorens valg 2026-12-09):**
   `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`, slik Utforsk viste definisjonen. Rader

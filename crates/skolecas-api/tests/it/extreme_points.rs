@@ -208,31 +208,6 @@ fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
     assert!(matches!(eval(&mut s, "Vertex(k)"), InputResult::Error { .. }));
 }
 
-/// `Toppunkt`, `Bunnpunkt` og `Terrassepunkt` er nå kommandonavn. Et objekt med et av dem som
-/// navn i en eldre fil får nytt navn ved lasting, og alt som viser til det følger med.
-#[test]
-fn an_old_object_named_like_a_new_command_is_renamed_on_load() {
-    let mut s = Session::new();
-    input(&mut s, "qa := 3");
-    input(&mut s, "P = (qa, 1)");
-    let mut document = s.to_document().unwrap();
-    let old = |text: &str| text.replace("qa", "Bunnpunkt");
-    for object in &mut document.tasks[0].plane.objects {
-        object.name = old(&object.name);
-        object.definition = old(&object.definition);
-        if let Some(args) = object.tool_definition.as_mut().and_then(|t| t.get_mut("args")) {
-            *args = serde_json::from_str(&old(&args.to_string())).unwrap();
-        }
-    }
-    let mut loaded = Session::new();
-    loaded.load_document(&document).expect("gamle filer kan åpnes");
-    let names = objects(&loaded);
-    assert!(!names.iter().any(|n| n == "Bunnpunkt"), "{names:?}");
-    let point = loaded.objects().into_iter().find(|o| o.name.as_deref() == Some("P")).unwrap();
-    assert_eq!(point.error, None, "{point:?}");
-    assert!(point.visible, "{point:?}");
-}
-
 #[test]
 fn second_derivative_checks_the_seam_again() {
     let f = "f(x):=x^2,x<0;2*x^2,x>=0";

@@ -660,7 +660,7 @@ fn assert_same_surface(before: &Session, after: &Session) {
             })
             .collect::<Vec<_>>()
     };
-    // Objekter laget utenfor loggen (her med `eval_input`, som i Utforsk i en eldre fil) får hver
+    // Objekter laget utenfor loggen (her uten rad etter `eval_input`) får hver
     // sin rad ved åpning, etter radene filen hadde, og raden viser objektet. (Et objekt uten
     // verdi, som `Punkter({1, 2}, n_5)` med ulike lengder, står med feilen sin også i raden.)
     let mut kept = rows(after);

@@ -191,37 +191,6 @@ fn spreadsheet_cells_do_not_read_a_comma_as_decimal_separator() {
 }
 
 #[test]
-fn old_documents_with_decimal_commas_open_with_the_same_values() {
-    let dir = std::env::temp_dir().join(format!("skolecas-numbers-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("gammel.skcas");
-    let mut document = skolecas_doc::Document {
-        tasks: vec![skolecas_doc::Task::default()],
-        ..skolecas_doc::Document::new("gammel")
-    };
-    document.tasks[0].spreadsheet.insert("A1".to_owned(), "2,5".to_owned());
-    document.tasks[0].spreadsheet.insert("B1".to_owned(), "=A1*2".to_owned());
-    document.tasks[0].spreadsheet.insert("C1".to_owned(), "'1,5".to_owned());
-    document.tasks[0].probability = Some(json!({
-        "distribution": "binomial",
-        "params": { "binomial": { "n": "10", "p": "0,5" } },
-        "test": { "kind": "tMean", "alpha": "0,01", "fields": { "data": "1,5 2,5; 3" } },
-    }));
-    skolecas_doc::save(&document, &path).unwrap();
-
-    let mut h = host();
-    h.open(path).unwrap();
-    assert_eq!(rpc(&mut h, "sheet_cell", json!({ "cell": "A1" }))["input"], "2.5");
-    assert_eq!(rpc(&mut h, "sheet_cell", json!({ "cell": "B1" }))["text"], "5");
-    assert_eq!(rpc(&mut h, "sheet_cell", json!({ "cell": "C1" }))["text"], "1,5");
-    let settings = rpc(&mut h, "probability_settings", json!({}));
-    assert_eq!(settings["params"]["binomial"]["p"], "0.5");
-    assert_eq!(settings["test"]["alpha"], "0.01");
-    assert_eq!(settings["test"]["fields"]["data"], "1.5 2.5; 3");
-    std::fs::remove_dir_all(dir).unwrap();
-}
-
-#[test]
 fn spreadsheet_statistics_and_table_follow_the_documents_rounding() {
     let mut h = host();
     rpc(&mut h, "sheet_set", json!({ "cell": "A1", "text": "=1/3" }));

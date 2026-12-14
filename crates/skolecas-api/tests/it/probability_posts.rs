@@ -230,28 +230,6 @@ fn posts_are_saved_as_3_5_and_read_back() {
 }
 
 #[test]
-fn a_3_4_file_opens_unchanged() {
-    let dir = TempDir::new();
-    let path = dir.join("gammel.skcas");
-    let mut host = Host::new(None);
-    put(&mut host.session, "a)");
-    put(&mut host.session, "Binomisk(20, 0.3, 7, sann)");
-    put(&mut host.session, "x^2 = 4");
-    host.save_to(path.clone()).unwrap();
-    let mut old = read(&path);
-    old["format"] = json!({"major": 3, "minor": 4});
-    write(&path, &old);
-
-    let mut reopened = Host::new(None);
-    reopened.open(path.clone()).unwrap();
-    assert!(reopened.session.cas_rows().iter().all(|r| !r.post));
-    reopened.save_to(path.clone()).unwrap();
-    let saved = read(&path);
-    assert_eq!(saved["format"], json!({"major": 3, "minor": 5}));
-    assert_eq!(saved["tasks"], old["tasks"]);
-}
-
-#[test]
 fn the_command_runs_on_the_plane_and_rejects_what_the_panel_rejects() {
     let mut host = Host::new(None);
     let reply = call(
