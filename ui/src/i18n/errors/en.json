@@ -92,6 +92,7 @@
   "error.cas.integralImprecise": "The integral could not be computed accurately enough numerically. The integrand may be improper, or hard to evaluate in floating point.",
   "error.cas.improperUnknown": "The improper integral cannot be computed: no exact limit was found, and numerical integration does not support infinite bounds. It may well converge.",
   "error.cas.finiteBounds": "The bounds of the interval must be finite numbers.",
+  "error.cas.formulaNotValid": "The answer only holds when {condition}. Substitute the value into the equation and solve it again.",
   "error.cas.endpointUnknown": "Cannot decide whether a solution lies on the edge of the interval.",
   "error.cas.familyNotCountable": "The family of solutions cannot be listed over the interval.",
   "error.cas.manySolutionsInInterval": "The interval contains too many solutions.",

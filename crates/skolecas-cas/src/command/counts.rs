@@ -63,6 +63,14 @@ pub(super) fn counted(e: &Expr, out: &mut Vec<Count>) {
     }
 }
 
+/// Navnene i grensene [`counted`] leser i `e` (`m` og `n` i `Sum(k; k, 1, m*n)`). Den som kjenner
+/// verdiene, setter dem inn før `Løs` kontrollerer grensen (T4-G-3).
+pub fn counted_names(e: &Expr) -> std::collections::BTreeSet<String> {
+    let mut out = Vec::new();
+    counted(e, &mut out);
+    out.iter().flat_map(|c| c.bound.free_symbols()).collect()
+}
+
 /// Oppgaven med grensene på antallet lagt til: `Sum(…) = 110` blir `Sum(…) = 110 og n ≥ 0`.
 pub(super) fn bounded(first: &Expr, counts: &[Count]) -> Expr {
     counts.iter().fold(first.clone(), |acc, c| {

@@ -377,7 +377,14 @@ fn nearly_false_conditions_keep_the_branch() {
         ("{Når(x = 1, a ≠ 1000000000000)}", "a", "1000000000001", "{x = 1}"),
         ("{Når(x = 1, a > 1000000000000)}", "a", "1000000000001", "{x = 1}"),
         ("{Når(x = 1, a = 1000000000000)}", "a", "1000000000001", "{}"),
-        ("{Når(x = 1, a ≠ 1000000000000)}", "a", "1000000000000", "{}"),
+        // Et usant `≠`-vilkår er utenfor formelen, ikke «ingen løsning» (T4-C-1).
+        (
+            "{Når(x = 1, a ≠ 1000000000000)}",
+            "a",
+            "1000000000000",
+            "FEIL: Svaret gjelder bare når a ≠ 1000000000000. Sett verdien inn i likningen, og løs \
+             den på nytt.",
+        ),
         // Et vilkår som bare er sant i flyttall, faller ikke bort som oppfylt.
         ("{Når(x = 1, a >= 10^17 + 1)}", "a", "10^17", "{}"),
         ("{Når(x = 1, a = 10^16)}", "a", "10^16 + 1", "{}"),
