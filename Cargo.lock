@@ -3517,6 +3517,7 @@ dependencies = [
 name = "skolecas-cas"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "num-bigint",
  "num-integer",
  "num-rational",

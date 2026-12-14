@@ -72,6 +72,26 @@ use crate::error::{CasError, Result};
 const UNITS: u64 = 20_000_000;
 /// Sikkerhetsnett i tid, for arbeid som koster mer enn enhetene tilsier.
 const TIME: Duration = Duration::from_secs(4);
+
+/// Klokka [`TIME`] og [`with_time_limit`] måles med. Eleven venter på veggklokka, så appen,
+/// webappen og e2e-serveren bruker den. Under nextest (`NEXTEST=1`, debug-bygg på Unix) måles i
+/// stedet CPU-tiden motortråden har brukt: på veggklokka gikk grensen ut for svar som tar 2 s
+/// alene når maskinen var under last (pre-push mens agenter bygger, 7 s), og testene ble ustabile.
+fn clock() -> Duration {
+    #[cfg(all(debug_assertions, unix))]
+    {
+        static UNDER_NEXTEST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *UNDER_NEXTEST.get_or_init(|| std::env::var_os("NEXTEST").is_some_and(|v| v == "1")) {
+            let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+            // SAFETY: `t` er en gyldig, skrivbar timespec, og klokka finnes på macOS og Linux.
+            if unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) } == 0 {
+                return Duration::new(t.tv_sec as u64, t.tv_nsec as u32);
+            }
+        }
+    }
+    static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    EPOCH.get_or_init(Instant::now).elapsed()
+}
 /// Dypeste uttrykkstre som godtas.
 const MAX_DEPTH: usize = 600;
 /// Tyngste gren (se [`weight`]) som regnes direkte på kallerens stakk. Motoren er rekursiv, så
@@ -85,7 +105,7 @@ const MAX_NODES: usize = 20_000;
 struct State {
     used: u64,
     checked: u64,
-    start: Instant,
+    start: Duration,
     limit: Duration,
     exhausted: bool,
 }
@@ -193,7 +213,8 @@ pub(crate) fn charge(units: u64) -> bool {
         s.used = s.used.saturating_add(units);
         if s.used - s.checked > 200 {
             s.checked = s.used;
-            s.exhausted |= s.start.elapsed() > s.limit || (!CANCEL_EVERY_CHARGE && cancelled());
+            s.exhausted |=
+                clock().saturating_sub(s.start) > s.limit || (!CANCEL_EVERY_CHARGE && cancelled());
         }
         s.exhausted |= s.used > UNITS || (CANCEL_EVERY_CHARGE && cancelled());
         cell.set(Some(s));
@@ -305,9 +326,30 @@ fn budgeted<T>(job: impl FnOnce() -> Result<T>) -> Result<T> {
         return Err(CasError::TooLarge);
     }
     let limit = LIMIT.with(Cell::get).map_or(TIME, |l| l.min(TIME));
-    let state = State { used: 0, checked: 0, start: Instant::now(), limit, exhausted: false };
+    let state = State { used: 0, checked: 0, start: clock(), limit, exhausted: false };
     STATE.with(|cell| cell.set(Some(state)));
     let _reset = Reset;
     let result = job();
     if exhausted() { Err(CasError::TooLarge) } else { result }
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::*;
+
+    /// Under nextest teller bare tid motortråden regner (`clock`): å vente (som når maskinen er
+    /// travel og tråden ikke får kjøre) bruker ikke av budsjettet. Med veggklokka gikk det ut.
+    #[test]
+    fn waiting_does_not_use_the_budget_under_nextest() {
+        if std::env::var_os("NEXTEST").is_none_or(|v| v != "1") || !cfg!(unix) {
+            return;
+        }
+        let result = with_time_limit(Duration::from_millis(50), || {
+            budgeted(|| {
+                std::thread::sleep(Duration::from_millis(200));
+                Ok(charge(1_000))
+            })
+        });
+        assert_eq!(result, Ok(false), "ventetid ble regnet som arbeid");
+    }
 }

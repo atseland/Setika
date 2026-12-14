@@ -45,14 +45,9 @@ impl Report {
     fn run(&mut self, label: &str, job: impl FnOnce() -> Outcome + Send + Clone + 'static) {
         self.total += 1;
         let start = Instant::now();
-        let mut outcome = guarded(label.to_owned(), job.clone());
-        // `cas.tooLarge` kommer også når tidsbudsjettet går ut, og det skjer oftere når maskinen
-        // er travel (flere bygg og tester samtidig). Ett nytt forsøk skiller last fra et ekte
-        // avslag, så taket på avslag ikke blir en ustabil test.
-        if matches!(&outcome, Ok(Some(m)) if *m == skolecas_cas::CasError::TooLarge.to_string()) {
-            outcome = guarded(label.to_owned(), job);
-        }
-        match outcome {
+        // Under nextest måles tidsbudsjettet i CPU-tid (`budget::clock`), så last fra andre
+        // prosesser gir ikke flere `cas.tooLarge`.
+        match guarded(label.to_owned(), job) {
             Ok(None) => {}
             Ok(Some(m)) => self.refused.push(format!("{label}: {m}")),
             Err(m) => self.wrong.push(format!("{label}: {m}")),

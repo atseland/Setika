@@ -16,5 +16,9 @@ num-integer.workspace = true
 # Instant og SystemTime som også virker i WebAssembly (webappen); ellers std::time.
 web-time = "1.1.0"
 
+# CPU-tiden til motortråden, som tidsbudsjettet måles med under nextest (`budget::clock`).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
+
 [lints]
 workspace = true
