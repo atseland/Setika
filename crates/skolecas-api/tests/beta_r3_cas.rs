@@ -97,6 +97,31 @@ fn a_called_name_is_not_drawn_as_a_product() {
     let row = last.unwrap();
     assert_eq!(answer(&row), "equals 12");
     assert!(row.get("object").is_none_or(Value::is_null), "{row}");
+    // Mattefeltet leser `g(2)` med de samme navnene: som kall, ikke som produktet `a(2)` er.
+    assert_eq!(session.edit_latex("g(2)").as_deref(), Some("g(2)"));
+    let mut product = Session::new();
+    run_in(&mut product, &["a := 3"]);
+    assert_eq!(product.edit_latex("a(2)").as_deref(), Some(r"a\cdot 2"));
+}
+
+/// T2-C-1: et navn som holder et tall regnet fra en funksjon (`k := f'(1)`), ganges og tegnes
+/// som før: ettpunktsformelen `k(x - 1) + 1` er en linje.
+#[test]
+fn a_number_from_a_function_is_still_a_product() {
+    for definition in ["k := f'(1)", "k := f(1)"] {
+        let mut session = Session::new();
+        let rows = ["f(x) := x^2", definition, "k(x - 1) + 1"];
+        let mut last = None;
+        for (i, text) in rows.iter().enumerate() {
+            let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+                panic!("{text}")
+            };
+            last = Some(to_value(row).unwrap());
+        }
+        let row = last.unwrap();
+        assert!(row.get("object").is_some_and(|o| !o.is_null()), "{definition}: {row}");
+    }
+    check(&[(&["s := Sum(k; k, 1, 10)", "s(3)!"], "equals 330")]);
 }
 
 /// T2-C-1: også når en rad over endres og radene regnes ut på nytt.

@@ -190,20 +190,20 @@ impl Evaluator<'_> {
                 }
             }
             Expr::Call { name, args } => self.call(name, args, bound, keep, depth)?,
-            // `s(2)^2` der `s` holder et tall, er `s·2²`, som da `s(` ble lest som et produkt
-            // (T2-C-1); kallet i `call` ville gitt `(s·2)²`.
+            // `s(2)^2` og `s(3)!` der `s` holder et tall, er `s·2²` og `s·3!`, som da `s(` ble
+            // lest som et produkt (T2-C-1); kallet i `call` ville gitt `(s·2)²`.
             Expr::Binary { op: BinaryOp::Pow, lhs, rhs }
-                if let Expr::Call { name, args } = lhs.as_ref()
-                    && let [argument] = args.as_slice()
-                    && reading(name, args, self.lookup).is_none()
-                    && self.lookup.hook(name, args).is_none()
-                    && let Some(Binding::Value(value)) = self.binding(name, depth)?
-                    && let value = self.walk(&value, &Names::new(), keep, depth + 1)?
-                    && value.free_symbols().is_empty() =>
+                if let Some((value, argument)) = self.number_call(lhs, keep, depth)? =>
             {
                 let argument = self.walk(argument, bound, keep, depth)?;
                 let exponent = self.walk(rhs, bound, keep, depth)?;
                 Expr::binary(BinaryOp::Mul, value, Expr::binary(BinaryOp::Pow, argument, exponent))
+            }
+            Expr::Unary { op: UnaryOp::Factorial, expr: inner }
+                if let Some((value, argument)) = self.number_call(inner, keep, depth)? =>
+            {
+                let argument = self.walk(argument, bound, keep, depth)?;
+                Expr::binary(BinaryOp::Mul, value, Expr::unary(UnaryOp::Factorial, argument))
             }
             Expr::Assign { params: Some(params), .. } => {
                 let mut inner = bound.clone();
@@ -216,6 +216,23 @@ impl Evaluator<'_> {
             return Err(too_large());
         }
         Ok(out)
+    }
+
+    /// `s(a)` der `s` er bundet til en verdi som er et tall: tallet, regnet ut, og `a`.
+    fn number_call<'e>(
+        &mut self,
+        e: &'e Expr,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Option<(Expr, &'e Expr)>, Message> {
+        let Expr::Call { name, args } = e else { return Ok(None) };
+        let [argument] = args.as_slice() else { return Ok(None) };
+        if reading(name, args, self.lookup).is_some() || self.lookup.hook(name, args).is_some() {
+            return Ok(None);
+        }
+        let Some(Binding::Value(value)) = self.binding(name, depth)? else { return Ok(None) };
+        let value = self.walk(&value, &Names::new(), keep, depth + 1)?;
+        Ok(value.free_symbols().is_empty().then_some((value, argument)))
     }
 
     fn call(

@@ -715,7 +715,9 @@ fn holding(expr: &Expr, locals: &Locals) -> bool {
     piece.condition.is_none() && plain && !is_number(&piece.value, locals)
 }
 
-/// Er `e` beviselig et tall, lest som tekst ([`holding`])?
+/// Er `e` beviselig et tall, lest som tekst ([`holding`])? En funksjon fra radene over eller
+/// figuren av tall (`f(1)`, `f'(1)`) regnes som et tall; tar det feil (`f(x) := a x`), blir
+/// `k(` et produkt, som før T2-C-1.
 fn is_number(e: &Expr, locals: &Locals) -> bool {
     let context = locals.context();
     match e {
@@ -724,7 +726,9 @@ fn is_number(e: &Expr, locals: &Locals) -> bool {
         Expr::Unary { expr, .. } => is_number(expr, locals),
         Expr::Binary { lhs, rhs, .. } => is_number(lhs, locals) && is_number(rhs, locals),
         Expr::Call { name, args } => {
-            is_builtin_function(name) && args.iter().all(|a| is_number(a, locals))
+            let function = name.trim_end_matches('\'');
+            (is_builtin_function(name) || context.is_function(function))
+                && args.iter().all(|a| is_number(a, locals))
         }
         _ => false,
     }
