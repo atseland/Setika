@@ -190,3 +190,20 @@ fn the_median_of_a_triangle_is_not_the_median_of_numbers() {
     assert!(matches!(eval(&mut s, "m = Medianlinje(A, B, C)"), InputResult::Ok { .. }));
     assert!(matches!(eval(&mut s, "n = Median(A, B, C)"), InputResult::Error { .. }));
 }
+
+/// B21: skrivemåter som bare skiller seg i store og små bokstaver gir samme svar, også med
+/// symboler i argumentene.
+#[test]
+fn spellings_differing_in_case_answer_alike_with_symbols() {
+    for (small, capital) in [("sum", "Sum"), ("product", "Product"), ("min", "Min"), ("max", "Max")]
+    {
+        for args in ["x, 1", "x, y", "a, b, c", "x"] {
+            let mut s = Session::new();
+            let (a, b) = (
+                cas(&mut s, &format!("{small}({args})")),
+                cas(&mut s, &format!("{capital}({args})")),
+            );
+            assert_eq!(a, b, "{small}({args}) mot {capital}({args})");
+        }
+    }
+}

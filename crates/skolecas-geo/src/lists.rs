@@ -82,7 +82,7 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
 ///
 /// Oppsummeringene (`Sum`, `Maks`, `Snitt`, …) tar en liste eller flere ledd, og betyr det samme
 /// uansett hvordan navnet skrives. Unntakene er rekken `Sum(k^2; k, 1, 10)` (se
-/// [`commands::series_arguments`]) og de innebygde funksjonene `min`, `max`, `sum` og `product` med
+/// [`commands::series_arguments`]) og de innebygde funksjonene `min` og `max` med
 /// navn som ikke er definert (`max(x, 1)` i en funksjon): de er funksjoner, ikke oppsummeringer.
 /// Kall med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) tas også, så de kan gi en feilmelding
 /// i stedet for å bli stående uregnet.
@@ -103,7 +103,10 @@ pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<O
         return Some(op);
     }
     let open = || args.iter().any(|a| a.free_symbols().iter().any(|s| !lookup.defines(s)));
-    if skolecas_expr::is_builtin_function(name)
+    // `sum` og `product` er den samme summen og det samme produktet som `Sum` og `Produkt`, også
+    // med symboler; bare `min` og `max` blir stående som funksjoner.
+    if !matches!(op, Op::Sum | Op::Product)
+        && skolecas_expr::is_builtin_function(name)
         && open()
         && !(args.len() == 1 && is_list(&args[0], lookup))
     {
