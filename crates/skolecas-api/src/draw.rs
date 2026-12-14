@@ -3,6 +3,7 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
+use skolecas_geo::simplify::{Limits, simplify_polyline};
 use skolecas_geo::{
     Conic, ConicShape, Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectId, ObjectKind,
     Point2, PointStyle, Shape,
@@ -612,19 +613,13 @@ pub(crate) fn selected_ring(pos: [f64; 2], style: &skolecas_geo::Style) -> DrawI
 /// Samplingen deler til kurven er flat innenfor 0,25 px, men også til hvert stykke er under 8 px
 /// (`skolecas-num`, `sample.rs`), så en bratt eller rett graf får hundrevis av punkter på rette
 /// stykker.
-const SLIM_PX: f64 = 0.05;
-/// Forenklingen gjøres i vinduer med så mange punkter, så tiden vokser lineært med punktene også
-/// for kurver som svinger fram og tilbake.
-const SLIM_WINDOW: usize = 256;
-/// Hvor mye kortere (piksler) en polylinje høyst blir av forenklingen, så et strekmønster langs
-/// den ikke forskyves synlig.
-const SLIM_SHORTER_PX: f64 = 0.25;
+const SLIM: Limits = Limits { tolerance_px: 0.05, window: 256, max_shorter_px: 0.25 };
 
 /// Tegnelisten slik den sendes til grensesnittet: punkter i polylinjene som ligger innenfor
-/// [`SLIM_PX`] fra linjen mellom naboene, tas ut, så det som tegnes, ser likt ut. Punktene som
+/// [`SLIM`] (0,05 px) fra linjen mellom naboene, tas ut, så det som tegnes, ser likt ut. Punktene som
 /// står igjen, er uendret. En polylinje med flere enn to punkter beholder minst tre, fordi
 /// grensesnittet legger vannrette og loddrette linjer med to punkter på pikselgitteret
-/// (`crisp` i `ui/src/render.ts`), og ingen blir mer enn [`SLIM_SHORTER_PX`] kortere, så et
+/// (`crisp` i `ui/src/render.ts`), og ingen blir mer enn 0,25 px kortere, så et
 /// strekmønster ikke forskyves. Bare svaret på `draw_list` forenkles; eksporten, sporet og
 /// skjermleseren bruker de fulle kurvene.
 pub(crate) fn slim(list: &mut crate::DrawList, vp: &Viewport) {
@@ -640,78 +635,9 @@ pub(crate) fn slim(list: &mut crate::DrawList, vp: &Viewport) {
             && points.len() > 2
             && points.first() != points.last()
         {
-            *points = slimmed(points, kx, ky);
+            *points = simplify_polyline(points, kx, ky, &SLIM);
         }
     }
-}
-
-fn slimmed(points: &[[f64; 2]], kx: f64, ky: f64) -> Vec<[f64; 2]> {
-    let px: Vec<(f64, f64)> = points.iter().map(|p| (p[0] * kx, p[1] * ky)).collect();
-    let last = points.len() - 1;
-    let mut keep = vec![false; points.len()];
-    let mut stack = Vec::new();
-    let length = |indices: &mut dyn Iterator<Item = usize>| {
-        let mut previous = indices.next();
-        let mut sum = 0.0;
-        for i in indices {
-            sum += previous.map_or(0.0, |p| (px[i].0 - px[p].0).hypot(px[i].1 - px[p].1));
-            previous = Some(i);
-        }
-        sum
-    };
-    let mut shortened = 0.0;
-    for start in (0..last).step_by(SLIM_WINDOW - 1) {
-        let end = (start + SLIM_WINDOW - 1).min(last);
-        stack.push((start, end));
-        split(&px, &mut stack, &mut keep);
-        // Strekmønsteret følger lengden langs linjen: blir den kortere (en kurve som svinger
-        // tettere enn toleransen), beholdes vinduet som det er.
-        let lost = length(&mut (start..=end)) - length(&mut (start..=end).filter(|&i| keep[i]));
-        if shortened + lost > SLIM_SHORTER_PX {
-            keep[start..=end].fill(true);
-        } else {
-            shortened += lost;
-        }
-    }
-    // Midtpunktet beholdes, og de to halvdelene sjekkes på nytt, så også de nye linjestykkene er
-    // innenfor toleransen (Codex F3).
-    let middle = last / 2;
-    if keep.iter().filter(|k| **k).count() == 2 {
-        stack.push((0, middle));
-        stack.push((middle, last));
-        split(&px, &mut stack, &mut keep);
-    }
-    points.iter().zip(keep).filter_map(|(p, k)| k.then_some(*p)).collect()
-}
-
-/// Douglas–Peucker på stykkene i `stack`: endene beholdes, og et stykke deles ved punktet lengst
-/// fra linjen mellom endene så lenge det ligger mer enn [`SLIM_PX`] unna.
-fn split(px: &[(f64, f64)], stack: &mut Vec<(usize, usize)>, keep: &mut [bool]) {
-    while let Some((a, b)) = stack.pop() {
-        keep[a] = true;
-        keep[b] = true;
-        let farthest = (a + 1..b)
-            .map(|i| (segment_distance(px[i], px[a], px[b]), i))
-            .max_by(|x, y| x.0.total_cmp(&y.0));
-        if let Some((distance, i)) = farthest
-            && (distance > SLIM_PX || distance.is_nan())
-        {
-            stack.push((a, i));
-            stack.push((i, b));
-        }
-    }
-}
-
-/// Avstanden fra `p` til linjestykket `a`–`b`.
-fn segment_distance(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
-    let d = (b.0 - a.0, b.1 - a.1);
-    let len2 = d.0 * d.0 + d.1 * d.1;
-    let t = if len2 > 0.0 {
-        (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / len2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    (p.0 - a.0 - t * d.0).hypot(p.1 - a.1 - t * d.1)
 }
 
 /// Gummistrikken til et verktøy.
@@ -726,6 +652,8 @@ pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawIte
 #[cfg(test)]
 mod slim_tests {
     use serde_json::json;
+
+    use skolecas_geo::simplify::segment_distance;
 
     use super::*;
     use crate::{GraphicsFrame, Host, InputResult};
@@ -749,7 +677,7 @@ mod slim_tests {
             .collect()
     }
 
-    /// Hvert punkt som er tatt ut, ligger innenfor `SLIM_PX` fra linjestykket mellom punktene som
+    /// Hvert punkt som er tatt ut, ligger innenfor `SLIM.tolerance_px` fra linjestykket mellom punktene som
     /// står igjen på hver side, og de som står igjen, er de samme punktene i samme rekkefølge.
     fn assert_same_drawing(full: &[[f64; 2]], slim: &[[f64; 2]]) {
         let (kx, ky) = (VIEW.width_px / 24.0, VIEW.height_px / 16.0);
@@ -767,7 +695,7 @@ mod slim_tests {
             }
             let (a, b) = (slim[next - 1], slim[next]);
             let d = segment_distance(px(*p), px(a), px(b));
-            assert!(d <= SLIM_PX, "punkt {i} ligger {d} px fra linjen");
+            assert!(d <= SLIM.tolerance_px, "punkt {i} ligger {d} px fra linjen");
         }
         assert_eq!(next, slim.len(), "punkter som ikke finnes i den fulle linjen");
     }
@@ -823,7 +751,7 @@ mod slim_tests {
     /// flyttet 0,05 px til siden gjør, og ingen piksel mer enn omtrent ett trinn i
     /// kantutjevningen. Motoren gir selv kurve nr. 2, 3 og 4 hvert sitt strekmønster; i tillegg
     /// prøves alle med samme mønster. `sin(1/x)` svinger tettere enn toleransen nær 0, så der
-    /// holder lengdegrensen (`SLIM_SHORTER_PX`) strekmønsteret på plass.
+    /// holder lengdegrensen (`SLIM.max_shorter_px`) strekmønsteret på plass.
     #[test]
     fn slimmed_curves_paint_the_same_picture() {
         let shift = 0.05 * (VIEW.xmax - VIEW.xmin) / VIEW.width_px;
@@ -854,7 +782,7 @@ mod slim_tests {
     #[test]
     fn a_straight_line_keeps_three_points() {
         let line: Vec<[f64; 2]> = (0..=100).map(|i| [f64::from(i) * 0.1 - 5.0, 3.0]).collect();
-        let slim = slimmed(&line, 50.0, 50.0);
+        let slim = simplify_polyline(&line, 50.0, 50.0, &SLIM);
         assert_eq!(slim, vec![line[0], line[50], line[100]]);
     }
 }
