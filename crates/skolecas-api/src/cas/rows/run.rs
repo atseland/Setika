@@ -284,7 +284,9 @@ fn unvalued_slider(message: skolecas_expr::Message, c: &Construction) -> skoleca
         _ => None,
     };
     match unknown {
-        Some(name) if super::Display::of(c).shows(&name) => msg!("cas.sliderNeedsValue", name = name),
+        Some(name) if super::Display::of(c).shows(&name) => {
+            msg!("cas.sliderNeedsValue", name = name)
+        }
         _ => message,
     }
 }

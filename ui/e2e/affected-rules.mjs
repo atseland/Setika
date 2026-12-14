@@ -16,7 +16,10 @@ export const rules = [
   [/document|history|session|files/i, "files document-state tasks"],
   [/exam|shell|aboutdialog/i, "shell"],
   [/a11y|aria|styles|design\/.*css/i, "a11y a11y-axe"],
-  [/casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i, "cas cas-rows pupil-ux cas-review"],
+  [
+    /casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i,
+    "cas cas-rows cas-row-sliders pupil-ux cas-review",
+  ],
   [/selection|marking/i, "cas-merking"],
   [/geo\/src|tools|geometry/i, "cas-tools geometry-dynamics"],
   [/i18n|language/i, "language error-language"],
