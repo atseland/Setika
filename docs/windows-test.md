@@ -58,6 +58,25 @@ offentlig; de er bare debug-bygg.
 Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` (jobbkøen i VM-en),
 `e2e.ps1` (én jobb).
 
+## Installasjonspakken (NSIS)
+Filtilknytningen for `.skcas` (dobbeltklikk, «Åpne med») skrives bare av installasjonsprogrammet, så
+installasjon og dobbeltklikk prøves med pakken, ikke med debug-appen over (R3 T1-C-1). Macen kan
+ikke lage pakken.
+1. Bygg på GitHub: `gh workflow run windows-installer.yml --ref <gren>` (grenen må være pushet).
+   Workflowen bygger appen i release uten `e2e-webdriver` og lager bare NSIS-pakken. Den er
+   usignert. Finn kjøringen med `gh run list --workflow windows-installer.yml --limit 1`.
+2. Last ned på macen: `gh run download <run-id> -n skolecas-windows-installer -D /tmp/skolecas-pakke`.
+   Fila heter `SkoleCAS_<versjon>_x64-setup.exe`. Artefakten ligger i 14 dager.
+3. Kopier til VM-en: `scp /tmp/skolecas-pakke/*-setup.exe hermes:~/.local/share/windows-test/shared/`.
+4. I VM-en, som `elev` (ingen administratorrettigheter): dobbeltklikk pakken i Shared (Z:). Windows
+   SmartScreen advarer om en ukjent utgiver, fordi pakken er usignert: velg «Mer info» og «Kjør likevel» («More info», «Run anyway»).
+   NSIS installerer for brukeren under `%LOCALAPPDATA%` og lager en snarvei i Start.
+5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.skcas` sier at den
+   åpnes med SkoleCAS, og et dobbeltklikk på en `.skcas` åpner den. Trinnene for dobbeltklikk,
+   gjenoppretting og Lagre som står under «Ikke verifisert» i
+   `docs/review/2026-12-13/beta/runde3/T1-claude.md`.
+6. Avinstaller fra Innstillinger > Apper, eller gå tilbake til øyeblikksbildet «Ren Windows».
+
 ## Kjente begrensninger
 - WebDriver-pluginen slår på fokusemulering i WebView2, så et ekte vindusbytte gir ingen focus/blur
   under en økt. Derfor er B1 også prøvd uten økt.
