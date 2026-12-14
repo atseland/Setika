@@ -35,7 +35,7 @@ export const rules = [
 
   // Svar, deloppgaver og levering (docs/besvarelse.md).
   [/answers?\.(ts|rs|css)$|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
-  [/delivery|Delivery|SettingsPrint/, "besvarelse besvarelse-pdf"],
+  [/delivery|Delivery|SettingsPrint|answers\/header/, "besvarelse besvarelse-pdf"],
   // Flatene, bevegelser og vindusfokus.
   [/viewstate|^ui\/src\/(graphics|space)\//, "to-flater"],
   [/canvasGestures|\/pointer\.ts$|\/orbit\.ts$|pointDrag/, "touch ytelse"],
