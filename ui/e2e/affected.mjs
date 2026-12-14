@@ -1,29 +1,8 @@
-// Stier er relative til repoet. Ukjente endringer gir alltid minst røyktesten.
+// Stier er relative til repoet. Reglene ligger i affected-rules.mjs (enhetstesten sjekker dem). Ukjente endringer gir alltid minst røyktesten.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-const rules = [
-  [/commands|autocomplete|komponist|mathfield/i, "autocomplete mattefelt input-language"],
-  [/regress|regresjon|\/fit\.rs/i, "regresjon sheet"],
-  [/sheet|table|spreadsheet/i, "sheet"],
-  [/calculator|number|rounding|result\.rs/i, "cas numbers"],
-  [/\/format\.rs$/, "cas numbers sheet probability"],
-  [/space|3d/i, "space space-ticks conics"],
-  [/settings|prefs|axisnames/i, "settings language error-language"],
-  [/python/i, "python-ui python-runtime"],
-  [/probability/i, "probability"],
-  [/document|history|session|files/i, "files document-state tasks"],
-  [/exam|shell|aboutdialog/i, "shell"],
-  [/a11y|aria|styles|design\/.*css/i, "a11y a11y-axe"],
-  [/casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i, "cas cas-rows pupil-ux"],
-  [/selection|marking/i, "cas-merking"],
-  [/geo\/src|tools|geometry/i, "cas-tools geometry-dynamics"],
-  [/i18n|language/i, "language error-language"],
-  [/graph|curve|draw/i, "graph-search"],
-  [/generated\/|harness\.mjs|contract\.rs/i, "autocomplete"],
-  [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
-  [/^ui\/src\/(App|state|layout|components\/Workspace)\./, "app layout-ux"],
-];
+import { testsFor } from "./affected-rules.mjs";
 const git = (...args) =>
   execFileSync("git", args, { cwd: resolve(".."), encoding: "utf8" })
     .split("\0")
@@ -49,11 +28,10 @@ for (const path of paths) {
     files.add(path.slice(3));
     continue;
   }
-  const matches = rules.filter(([re]) => re.test(path));
-  if (!matches.length) console.warn("Mangler regel:", path);
-  if (!matches.length || /commands|generated|contract|harness|^crates\//.test(path)) smoke = true;
-  for (const [, names] of matches)
-    for (const name of names.split(" ")) files.add("e2e/" + name + ".test.mjs");
+  const names = testsFor(path);
+  if (!names.length) console.warn("Mangler regel:", path);
+  if (!names.length || /commands|generated|contract|harness|^crates\//.test(path)) smoke = true;
+  for (const name of names) files.add("e2e/" + name + ".test.mjs");
 }
 if (smoke) console.log("pnpm -C ui smoke");
 if (web) console.log("pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs");
