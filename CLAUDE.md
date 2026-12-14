@@ -31,7 +31,8 @@ Mange worktrees bygger parallelt. Unngå `--release` med mindre oppgaven krever 
 `cargo clean` i worktreen når arbeidet er committet og ferdig. Orkestratoren kjører maks 3
 byggende agenter samtidig (vakta teller worktrees, maks 3). Worktrees slettes ikke for hånd:
 `~/ATSeland/maskin/bin/rydd-worktrees.sh` fjerner dem som er merget, rene og urørte i 24 timer, hver
-natt (`--tørr` viser hva den ville gjort).
+natt (`--tørr` viser hva den ville gjort). Orkestratoren frigjør plassen rett etter en fletting og push med
+`--nå <worktree>`, som hopper over alderskravet men sjekker resten (brukerens go 2026-12-14).
 
 ## Arbeidsmåte for orkestrator og agenter
 Fra review av agentenes arbeid 2026-12-04. `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill`, globale installasjoner og e2e. For e2e nekter vakta hele suiten og `--på-nytt` uten `# godkjent-av-bruker`, og e2e startet direkte med `node`, utenom køen (tekst i anførselstegn, som i grep og sed, telles ikke). Samme kode og kommando gir det lagrede resultatet fra køen (brukerens valg 2026-12-09).
