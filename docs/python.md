@@ -37,9 +37,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Programmet heter `main.py`** i panelhodet og ved eksport (SkolePy kalte det `program.py`). Hver
   oppgave har ett program; det finnes ingen filfaner.
 - **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og
-  stables over hverandre når det er smalt. Grafikk og andre paneler legges til i perspektivmodus
-  (sjekket: Python + Utforsk + Grafikk i 1280 px). «Send til grafikk» kan gjøre Grafikk til en del av
-  oppsettet senere. Panelet hører bare til delappen Python (`PRESETS` i `state/layout.ts`); det finnes
+  stables over hverandre når det er smalt. Delappen har ingen andre paneler. Panelet hører bare til delappen Python (`PRESETS` i `state/layout.ts`); det finnes
   ikke noe sidefelt, så det erstatter ingen andre.
 - **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
   sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
@@ -50,7 +48,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Pyodide i `dist`:** `vite build` kopierer innholdet i symlenka (ikke lenka selv) inn i
   `dist/pyodide`, så Tauri-bygget (`frontendDist: ../ui/dist`) får filene med. Settet er
   forhåndskompilert til `.pyc` (python-kjoring.md); størrelsene står der.
-- **Delappraden har sju knapper**, så topplinjen bryter app-velgeren til en egen linje under
+- **Delappraden har seks knapper**, så topplinjen bryter app-velgeren til en egen linje under
   1240 px (var 1140 px; `layout-ux.css`).
 
 ### F1-hjelpen for Python
@@ -100,7 +98,7 @@ Typene står i `ui/src/generated/dto.ts` og
   redigering. Feilkoder: `file.pythonNotText` og `file.entryTooLarge`.
 - Filer i format 2.x leses ikke lenger (`file.formatTooOld`); se `docs/besvarelse.md` (P2).
 - `SubApp::Python` (serde-navn `python`, app-id `python`) i `Layout::sub_app`. En app som ikke
-  kjenner varianten, leser den som standard (Graf) (`lenient` i `model.rs`); den feiler ikke.
+  kjenner varianten, leser den som standard (CAS) (`lenient` i `model.rs`); den feiler ikke.
 
 ### Kommandoer (`skolecas-api/src/panels/python.rs`)
 

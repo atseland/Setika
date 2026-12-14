@@ -164,4 +164,4 @@ brukeren. Per 2026-12-13 er 1–8 bygget og 9 forkastet; ingen tiltak fra listen
 
 - Gjennomgangen av registeret er gjort med grep på navn. Kommandoer som bare finnes i motoren uten
   registerpost, kan være undervurdert der det er merket «Delvis» eller «Mangler».
-- Forslag for «spesielle punkter» i algebrafeltet og areal mellom kurver er ikke verifisert.
+- Forslag for «spesielle punkter» i CAS-radene og areal mellom kurver er ikke verifisert.

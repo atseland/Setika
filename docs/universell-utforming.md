@@ -113,7 +113,7 @@ verktøy finnes i språkfilene for bokmål, nynorsk og engelsk.
   en kort alternativ tekst, men objektene står som tekst under.
 - Egne objektfarger og bakgrunnsfarger brukeren velger, kontrolleres ikke for kontrast.
 - Rutenettlinjer er med vilje svake (bortsett fra med «mer kontrast»); akser og tall holder kravene.
-- Navnet på en rad i Utforsk er den skrevne formen; den opplest formen ligger som beskrivelse på raden og
+- Navnet på en CAS-rad er den skrevne formen; den opplest formen ligger som beskrivelse på raden og
   som etikett på formelen. Hva VoiceOver faktisk leser først, må sjekkes.
 - Regnearkets celler leses uten kolonnenavn i overskriften for raden; cellens adresse står i
   redigeringsfeltets navn.
@@ -153,7 +153,7 @@ Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. V
 - [ ] Skriv `A = (1, 2)`, velg A i listen og flytt med pilene: ny posisjon leses, uten opphopning.
       (Pilene må nå appen; slå eventuelt av Hurtignavigering i VoiceOver.)
 - [ ] Skriv `a = 2`: glideren i listen leses som glider og justeres med pilene.
-- [ ] Geometri: velg «Linjestykke», velg to punkter i listen; fremdrift og «Laget: …» leses.
+- [ ] Planverktøy: velg «Linjestykke», velg to punkter i listen; fremdrift og «Laget: …» leses.
 - [ ] 3D: skriv `P = (1, 2, 3)`, flytt det fra listen med piler og Page Up.
 - [ ] CAS: regn ut `x^2 = 4` med «Løs»: svaret leses.
 - [ ] Kalkulator: regn ut `sqrt(8)`: svaret leses.
