@@ -89,10 +89,10 @@ Merk:
 * Uten `x` eller `t` i likningen er variabelen `x`; skriv `dN/dt` eller `N'(t)` for en annen.
 * Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
   `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
-* I Utforsk er en løsning uten frie konstanter en funksjon som tegnes; en generell løsning
-  vises som en liste og tegnes ikke.
+* En løsning uten frie konstanter er en funksjon som tegnes; en generell løsning vises som en
+  liste og tegnes ikke.
 
-`NLøsODE` og `Retningsfelt` finnes bare i Utforsk. Den numeriske kurven stopper ved
+Den numeriske kurven fra `NLøsODE` stopper ved
 singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før
 sluttverdien (grensen er 20 000 skritt i hver retning).
 
@@ -130,8 +130,7 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   (ikke `f''`, som er null i `x^4` og `x^3`). Lokale ekstremalpunkter utelater endepunktene.
   På avgrensede intervaller kan `Maks(f)` og `Min(f)` også gi verdier i lukkede ender. Et terrassepunkt krever at `f'` er null der; en knekk eller
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
-  brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` for en graf i
-  Utforsk er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
+  brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
   søket grafen bruker, ser bare på det indre og på topp- og bunnpunkter. `Ekstremalpunkt(f)` gir
   aldri terrassepunkter.
 * **Generelle løsninger på grafen**: familier med heltallsparameter (`sin(x) = 0`, `f' = 0`)

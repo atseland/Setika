@@ -197,7 +197,7 @@ fn type_rows(s: &mut Session, texts: &[&str]) {
 
 #[test]
 fn deleting_a_point_row_deletes_what_builds_on_it_with_its_rows() {
-    // C5 (orkestratorens valg 2026-12-09): som i Utforsk går s med A, og raden til s går også.
+    // C5 (orkestratorens valg 2026-12-09): s går med A, og raden til s går også.
     let mut s = Session::new();
     type_rows(&mut s, &["A = (0, 0)", "B = (2, 0)", "s = Linjestykke(A, B)", "Avstand(A, B)"]);
     assert_eq!(names(&s), ["A", "B", "s"]);

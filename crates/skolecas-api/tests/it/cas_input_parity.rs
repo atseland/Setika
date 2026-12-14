@@ -220,7 +220,7 @@ fn host_for(text: &str, setup: &[&str]) -> Host {
     host
 }
 
-/// CAS: Enter. Trengte Utforsk glidere, trykkes øyet med «Lag glider» etterpå, siden glidere
+/// CAS: Enter. Trenger raden glidere, trykkes øyet med «Lag glider» etterpå, siden glidere
 /// ved Enter (Å4) venter på et valg.
 fn cas(text: &str, setup: &[&str], sliders: bool) -> Snap {
     let mut host = host_for(text, setup);
