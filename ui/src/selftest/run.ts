@@ -308,7 +308,7 @@ async function scenario() {
     return `${shown} (venter ${slope.toFixed(3)}x + ${(my - slope * mx).toFixed(3)})`;
   });
   await check("(b) NLøsODE(y' = y; 0, 1, 2) er et sted med PunktPå", async () => {
-    const p = await input("ode = NLøsODE(y' = y; 0, 1, 2)");
+    const p = await input("ode := NLøsODE(y' = y; 0, 1, 2)");
     if (p.kind !== "locus") throw new Error(`type ${p.kind}`);
     const q = pointOf(await input("Q = PunktPå(ode, 0.5)"));
     near(q[1], Math.exp(q[0]), 0.01, "y = e^x på banen");

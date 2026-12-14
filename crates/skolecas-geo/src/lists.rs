@@ -12,7 +12,7 @@ use skolecas_expr::msg;
 use std::collections::BTreeSet;
 
 use skolecas_cas as cas;
-use skolecas_expr::commands::{self, Op as Command, Owner, SeriesOp};
+use skolecas_expr::commands::{self, Op as Command, Owner, PathOp, SeriesOp};
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
 use skolecas_num as num;
 
@@ -181,6 +181,14 @@ impl Source for Literal {
             Expr::Equation { rhs, .. } => constant(rhs).map_or(Datum::Other, Datum::Number),
             other => constant(other).map_or(Datum::Other, Datum::Number),
         }
+    }
+
+    /// `Polylinje(liste)` med navnene innsatt: punktene er leddene i listen.
+    fn locus_points(&self, expr: &Expr) -> Option<Result<Vec<Expr>, Message>> {
+        let Expr::Call { name, args } = expr else { return None };
+        let row = commands::find(Owner::Path, name)?;
+        (row.op == Command::Path(PathOp::Polyline) && args.len() == 1)
+            .then(|| items(self, &args[0]))
     }
 }
 

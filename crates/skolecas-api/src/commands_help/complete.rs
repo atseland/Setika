@@ -719,10 +719,12 @@ pub(super) fn command_at(text: &str, caret: usize) -> Option<CommandAt> {
     reason = "søket går gjennom uendelig mange navn, og bare endelig mange er tatt"
 )]
 pub(super) fn rename_taken(session: &Session, setup: &[&str], line: &str) -> (Vec<String>, String) {
+    // Navn objektene har, og navn raden definerer uten å lage objekt (`A := 2`).
     let mut taken: Vec<String> = session.construction().objects().map(|o| o.name.clone()).collect();
+    taken.extend(session.cas_rows().into_iter().filter_map(|r| r.defines));
     let defined: Vec<&str> = setup
         .iter()
-        .filter_map(|l| l.split_once('='))
+        .filter_map(|l| l.split_once(":=").or_else(|| l.split_once('=')))
         .map(|(head, _)| head.split('(').next().unwrap_or_default().trim())
         .collect();
     let mut renames: Vec<(String, String)> = Vec::new();

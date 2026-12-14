@@ -166,13 +166,6 @@ fn run_on(
             {
                 Ok(())
             }
-            // `Punkter(s)` leser raden til `s` som en liste; en polylinje er ikke det (gjenstar.md).
-            CasResult::Ok { row }
-                if entry.name() == "Punkter"
-                    && row.error.as_ref().is_some_and(|e| e.code == "list.givesNoList") =>
-            {
-                Ok(())
-            }
             other => Err(format!("{other:?}")),
         },
         Field::Calculator => match s.calculate(&line, &[]) {
@@ -954,4 +947,25 @@ fn python_help_stays_outside_the_registry() {
     let found = command_list("sqrt", Some(Category::Python), Language::Nb);
     assert!(found.iter().any(|i| i.id == "python:math.sqrt"));
     assert!(!found.is_empty() && found.iter().all(|i| i.category == Category::Python));
+}
+
+/// Areal og Omkrets setter begge opp trekanten `poly := Mangekant(A, B, C)`. Den andre får nye
+/// navn, siden raden til den første definerer `poly`.
+#[test]
+fn a_second_example_with_the_same_setup_gets_fresh_names() {
+    let mut s = Session::new();
+    let first = s.prepare_example("Areal", 0, Field::Cas, Language::Nb).unwrap();
+    assert_eq!(first.line, "Areal(poly)");
+    let second = s.prepare_example("Omkrets", 0, Field::Cas, Language::Nb).unwrap();
+    assert_eq!(second.line, "Omkrets(poly_1)");
+    assert!(second.added.iter().any(|l| l == "poly_1 := Mangekant(A_1, B_1, C_1)"), "{second:?}");
+}
+
+/// Et navn bare en rad definerer (`A := 2`, uten objekt) er tatt for eksempelet også.
+#[test]
+fn a_name_only_a_row_defines_is_taken_for_examples() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "A := 2", CasMode::Exact), CasResult::Ok { .. }));
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb).unwrap();
+    assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
 }
