@@ -448,9 +448,9 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
 /// Topp- og bunnpunktene som familier med heltallsparameter: `(π/2 + k·2π, 1)` med `k ∈ ℤ`.
 /// Typen står foran punktet når flere typer er med, som i den endelige listen.
 fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
-    let node = crate::function_node(f)?;
-    let strict = crate::given_domain(f).is_some();
-    let domain = crate::domain_of(f, var)?;
+    let node = crate::function::function_node(f)?;
+    let strict = crate::analysis::domain::given_domain(f).is_some();
+    let domain = crate::analysis::domain::domain_of(f, var)?;
     let Some(families) = crate::analysis::periodic::extrema(&node, var, (&domain, strict))? else {
         return unsupported(msg!("cas.infinitelyManyPoints"));
     };
@@ -493,9 +493,9 @@ fn general_extrema(f: &Expr, var: &str, kinds: &[PointKind]) -> Result<Expr> {
 /// Den generelle løsningen av `f = 0`, som `Løs` skriver den. Har funksjonen en definisjonsmengde
 /// med grenser på den ukjente, følger de med som i `Løs({f = 0, x ≥ 0}; x)`.
 fn general_zeros(f: &Expr, var: &str, wrong: Wrong) -> Result<Expr> {
-    let body = crate::body(f)?;
+    let body = crate::function::body(f)?;
     let equation = Expr::equation(body.clone(), Expr::int(0));
-    if let Some(domain) = crate::given_domain(f) {
+    if let Some(domain) = crate::analysis::domain::given_domain(f) {
         let Some(bounds) = restricted_solve(f, &[], domain) else {
             return unsupported(msg!("cas.infinitelyManyPoints"));
         };

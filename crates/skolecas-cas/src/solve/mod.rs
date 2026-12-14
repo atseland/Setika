@@ -28,6 +28,7 @@ use crate::simplify::{self, sign, simplify};
 use crate::verify;
 use skolecas_expr::msg;
 
+mod assuming;
 mod candidates;
 mod cases;
 pub(crate) mod edge;
@@ -39,6 +40,8 @@ pub(crate) mod polynomials;
 mod stretch;
 mod systems;
 
+pub use assuming::solve_assuming;
+pub(crate) use assuming::{as_equations, is_inequality, unknown};
 use candidates::*;
 pub(crate) use candidates::{
     KLimits, Test, add_edge_roots, add_factor_roots, boundaries, equation, equation_between,

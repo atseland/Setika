@@ -28,12 +28,14 @@ mod convert;
 mod error;
 mod factor;
 mod funcs;
+mod function;
 mod graph;
 mod growth;
 mod inequality;
 mod integrate;
 mod interval;
 mod linear;
+mod map_parts;
 mod matrix;
 mod mpoly;
 mod node;
@@ -55,9 +57,7 @@ mod upoly;
 mod vector;
 mod verify;
 
-use crate::error::unsupported;
-use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_function};
+use skolecas_expr::{BinaryOp, Expr};
 
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_marked, degree_solutions, periodic_parts, signed_terms};
@@ -110,199 +110,15 @@ pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, reduce};
 pub use series::{product, sum};
-pub use solve::{Domain, Solution, default_variable};
+pub use solve::{Domain, Solution, default_variable, solve_assuming};
 pub use vector::lower as lower_vectors;
 
+use analysis::domain::{domain_of, given_ends};
+use analysis::found::roots_found;
+use function::{body, function_node, vector_parts};
+use map_parts::map_parts;
 use node::Node;
-
-/// Bruk `f` på hver algebraisk del av likninger, ulikheter, lister og definisjoner.
-fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
-    let go = |e: &Expr| map_parts(e, f);
-    let all = |v: &[Expr]| v.iter().map(go).collect::<Result<Vec<_>>>();
-    Ok(match expr {
-        Expr::Equation { lhs, rhs } => Expr::equation(go(lhs)?, go(rhs)?),
-        Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),
-        Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
-            Expr::binary(*op, go(lhs)?, go(rhs)?)
-        }
-        // En gren med en betingelse som er blitt et usant tallutsagn (etter `Bytt`), faller bort.
-        // Betingelsene avgjøres før verdien regnes ut: i `x = -1/a når a ≠ 0` med a = 0 er
-        // verdien ikke definert, men grenen gjelder ikke (runde 2: L2-C-6).
-        // En gren `{} når a = 0` som gjelder, er ingen løsning. Andre mengder står som de er: et
-        // løsningspar i et system er `{{x = …, y = …}}`.
-        // Faller alle grenene bort fordi et `≠`-vilkår er usant, er verdien utenfor formelen,
-        // ikke uten løsning: `x = (…)/k når k ≠ 0` med k = 0 (T4-C-1). Da gir raden en feil, med
-        // mindre en gren `{} når …` gjelder.
-        Expr::List(v) => {
-            let mut out = Vec::with_capacity(v.len());
-            let mut outside = None;
-            let mut empty = false;
-            for e in v {
-                let mapped = match excluded(e, f) {
-                    true => None,
-                    false => match go(e)? {
-                        Expr::List(items) if is_when(e) && items.is_empty() => {
-                            empty = true;
-                            None
-                        }
-                        mapped => (!never(&mapped)).then_some(mapped),
-                    },
-                };
-                match mapped {
-                    Some(mapped) => out.push(mapped),
-                    None if outside.is_none() => outside = false_unequal(e, f),
-                    None => {}
-                }
-            }
-            if let (true, false, Some(condition)) = (out.is_empty(), empty, outside) {
-                return error::invalid(msg!(
-                    "cas.formulaNotValid",
-                    condition = condition::condition_text(&condition, false)
-                ));
-            }
-            Expr::List(out)
-        }
-        Expr::Tuple(v) => Expr::Tuple(all(v)?),
-        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
-            start: Box::new(go(start)?),
-            end: Box::new(go(end)?),
-            start_closed: *start_closed,
-            end_closed: *end_closed,
-        },
-        Expr::Assign { name, params, pieces } => Expr::Assign {
-            name: name.clone(),
-            params: params.clone(),
-            pieces: pieces
-                .iter()
-                .map(|p| Ok(Piece::new(go(&p.value)?, p.condition.clone())))
-                .collect::<Result<_>>()?,
-        },
-        Expr::Text(_) => expr.clone(),
-        Expr::Call { name, .. } if name == ALL => expr.clone(),
-        Expr::Call { name, args } if name == condition::WHEN => {
-            let mut out = Vec::with_capacity(args.len());
-            for (i, a) in args.iter().enumerate() {
-                match a {
-                    Expr::Call { name, .. } if i > 0 && name == angle::DEGREES => {
-                        out.push(a.clone());
-                    }
-                    Expr::Call { name, args } if i > 0 && name == angle::INTEGER => {
-                        let inner = all(args)?;
-                        // Et tall satt inn for heltallsparameteren velger ett medlem av familien.
-                        match inner.as_slice() {
-                            [k] if k.free_symbols().is_empty() => {
-                                if !eval_f64(k, &EmptyEnv).is_ok_and(|v| v.fract() == 0.0) {
-                                    return error::invalid(msg!("cas.periodInteger"));
-                                }
-                            }
-                            _ => out.push(Expr::call(name.clone(), inner)),
-                        }
-                    }
-                    _ => {
-                        let c = go(a)?;
-                        // Betingelser som er blitt tallutsagn som stemmer, faller bort. Avgjort
-                        // eksakt: `10^17 ≥ 10^17 + 1` er sant i flyttall.
-                        if i == 0 || decide(&c) != Some(true) {
-                            out.push(c);
-                        }
-                    }
-                }
-            }
-            if out.len() == 1 { out.remove(0) } else { Expr::call(name.clone(), out) }
-        }
-        other if matrix::involves(other) => matrix::apply(other, f)?,
-        other => f(convert::from_expr(other)?)?,
-    })
-}
-
-/// `Når(verdi, betingelser)` der en betingelse er et tallutsagn som ikke stemmer, som
-/// `x = 2i når −16 ≥ 0` etter `Bytt(…; k = 0)` (L2-C-6). Avgjort eksakt: flyttall ville slettet
-/// grenen i `a ≠ 10^12` med `a = 10^12 + 1`.
-fn never(e: &Expr) -> bool {
-    let Expr::Call { name, args } = e else { return false };
-    name == condition::WHEN && args.iter().skip(1).any(|c| decide(c) == Some(false))
-}
-
-/// `Når(verdi, betingelser)` der en av betingelsene blir et usant tallutsagn med `f`. Verdien
-/// regnes ikke ut. Lar en betingelse seg ikke regne ut, avgjør resten som før.
-fn excluded(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> bool {
-    let Expr::Call { args, .. } = e else { return false };
-    is_when(e) && args.iter().skip(1).any(|c| {
-        !matches!(c, Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER)
-            && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
-    })
-}
-
-/// Det første `≠`-vilkåret i grenen `Når(verdi, betingelser)` som blir usant med `f`, slik det
-/// står skrevet (`k ≠ 0`).
-fn false_unequal(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Option<Expr> {
-    fn parts<'a>(c: &'a Expr, out: &mut Vec<&'a Expr>) {
-        match c {
-            Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
-                parts(lhs, out);
-                parts(rhs, out);
-            }
-            other => out.push(other),
-        }
-    }
-    let Expr::Call { args, .. } = e else { return None };
-    if !is_when(e) {
-        return None;
-    }
-    let mut all = Vec::new();
-    for c in args.iter().skip(1) {
-        parts(c, &mut all);
-    }
-    all.into_iter()
-        .find(|c| {
-            matches!(c, Expr::Relation { op: skolecas_expr::RelOp::Ne, .. })
-                && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
-        })
-        .cloned()
-}
-
-fn is_when(e: &Expr) -> bool {
-    matches!(e, Expr::Call { name, .. } if name == condition::WHEN)
-}
-
-/// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.
-fn body(expr: &Expr) -> Result<&Expr> {
-    match expr {
-        Expr::Assign { name, pieces, .. } => match Piece::only(name, pieces) {
-            Ok(piece) => Ok(&piece.value),
-            Err(message) => unsupported(message),
-        },
-        Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == "y") => Ok(rhs),
-        Expr::Equation { lhs, rhs } if function_head(lhs).is_some() => Ok(rhs),
-        Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_) => {
-            error::invalid(msg!("cas.expectedFunction"))
-        }
-        other => Ok(other),
-    }
-}
-
-/// Parameteren i et funksjonshode `f(x)`. Inne i en kommando leses `f(x) = …` som en likning.
-fn function_head(expr: &Expr) -> Option<&str> {
-    match expr {
-        Expr::Call { name, args } if !is_builtin_function(name) => match args.as_slice() {
-            [Expr::Symbol(p)] => Some(p),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// Komponentene når uttrykket (eller funksjonsdefinisjonen) er en vektor.
-fn vector_parts(expr: &Expr) -> Option<&[Expr]> {
-    match body(expr).ok()? {
-        Expr::Tuple(v) => Some(v),
-        _ => None,
-    }
-}
-
-fn function_node(expr: &Expr) -> Result<Node> {
-    convert::from_expr(body(expr)?)
-}
+use solve::{as_equations, unknown};
 
 /// Forenkle: regn eksakt, slå sammen like ledd, forkort brøker og bruk kjente identiteter.
 pub fn simplify(expr: &Expr) -> Result<Expr> {
@@ -381,40 +197,6 @@ pub fn factor(expr: &Expr) -> Result<Expr> {
     budget::run(&[expr], || map_parts(expr, &|n| factor::factor(&n)))
 }
 
-/// `navn = verdi` på øverste nivå er en likning når den skal løses.
-fn as_equations(expr: &Expr) -> Expr {
-    match expr {
-        Expr::Assign { name, params: None, .. } => match expr.assigned_value() {
-            Some(value) => Expr::equation(Expr::symbol(name.clone()), value.clone()),
-            None => expr.clone(),
-        },
-        Expr::Assign { .. } => expr.assigned_value().unwrap_or(expr).clone(),
-        Expr::List(v) => Expr::List(v.iter().map(as_equations).collect()),
-        Expr::Binary { op: op @ (BinaryOp::And | BinaryOp::Or), lhs, rhs } => {
-            Expr::binary(*op, as_equations(lhs), as_equations(rhs))
-        }
-        other => other.clone(),
-    }
-}
-
-fn is_inequality(e: &Expr) -> bool {
-    match e {
-        Expr::Relation { .. } => true,
-        Expr::Binary { op: BinaryOp::And | BinaryOp::Or, lhs, rhs } => {
-            is_inequality(lhs) || is_inequality(rhs)
-        }
-        _ => false,
-    }
-}
-
-fn unknown(expr: &Expr, vars: &[String]) -> Result<String> {
-    match vars {
-        [] => default_variable(&expr.free_symbols()),
-        [v] => Ok(v.clone()),
-        _ => unsupported(msg!("cas.oneVariableInequality")),
-    }
-}
-
 /// Løs en likning, ulikhet eller et system (liste, eller likninger bundet med «og») over de
 /// reelle tallene. Tom `vars` velger ukjente automatisk.
 pub fn solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
@@ -424,65 +206,6 @@ pub fn solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
 /// Som [`solve()`], men med valgfritt tallområde.
 pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solution>> {
     solve_assuming(expr, vars, domain, &Assumptions::default())
-}
-
-/// Som [`solve_in`], med antakelser om fortegnet til symbolene. Betingelser som følger av
-/// antakelsene vises ikke, og løsninger som strider mot dem faller bort.
-pub fn solve_assuming(
-    expr: &Expr,
-    vars: &[String],
-    domain: Domain,
-    assumptions: &Assumptions,
-) -> Result<Vec<Solution>> {
-    budget::run(&[expr], || {
-        let expr = as_equations(expr);
-        let one_equation = match &expr {
-            Expr::List(items) => items.len() == 1,
-            Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => false,
-            e => !is_inequality(e),
-        };
-        if !assumptions.is_empty() && !one_equation {
-            return unsupported(msg!("cas.assumptionOneEquation"));
-        }
-        match &expr {
-            Expr::List(items) if items.len() == 1 => {
-                solve_assuming(&items[0], vars, domain, assumptions)
-            }
-            Expr::List(items) if items.iter().any(is_inequality) => {
-                inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
-            }
-            Expr::List(items) => solve::system(items, vars),
-            e if is_inequality(e) => inequality::solve_inequality(e, &unknown(e, vars)?),
-            Expr::Binary { op: BinaryOp::And, .. } => {
-                let mut parts = Vec::new();
-                command::leaves(&expr, BinaryOp::And, &mut parts);
-                let parts: Vec<Expr> = parts.into_iter().cloned().collect();
-                solve::system(&parts, vars)
-            }
-            Expr::Binary { op: BinaryOp::Or, .. } => {
-                let mut parts = Vec::new();
-                command::leaves(&expr, BinaryOp::Or, &mut parts);
-                let var = unknown(&expr, vars)?;
-                let mut out: Vec<Solution> = Vec::new();
-                for p in parts {
-                    for s in solve::single(p, &var, domain, assumptions)? {
-                        if !out.contains(&s) {
-                            out.push(s);
-                        }
-                    }
-                }
-                Ok(out)
-            }
-            _ if vars.len() > 1 => solve::system(std::slice::from_ref(&expr), vars),
-            _ => {
-                let var = unknown(&expr, vars)?;
-                match solve::linear_cases(&expr, &var, domain, assumptions)? {
-                    Some(cases) => Ok(cases),
-                    None => solve::single(&expr, &var, domain, assumptions),
-                }
-            }
-        }
-    })
 }
 
 /// Numeriske løsninger av en likning eller et system.
@@ -643,70 +366,6 @@ pub fn defined_everywhere(expr: &Expr, var: &str) -> bool {
     domain.iter().all(|c| c.proven(&none))
 }
 
-/// Definisjonsbetingelsene til en funksjon: de implisitte slik den er skrevet, og den
-/// definisjonsmengden brukeren ga den (`f(x) := …, 0 <= x < 5`), i samme form.
-fn domain_of(expr: &Expr, var: &str) -> Result<Vec<constraint::Constraint>> {
-    let body = body(expr)?;
-    if solve::has_unreal_constant(body) {
-        return Err(CasError::Undefined);
-    }
-    let mut out = Vec::new();
-    constraint::as_written(body, var, &mut out);
-    if let Some(domain) = given_domain(expr) {
-        constraint::given(domain, &mut out)?;
-    }
-    Ok(out)
-}
-
-/// Endene av den oppgitte definisjonsmengden, som tall og som eksakte uttrykk. En ende som mangler
-/// eller ikke kan regnes ut, er `None`.
-struct Ends {
-    lower: Option<(f64, Expr)>,
-    upper: Option<(f64, Expr)>,
-}
-
-impl Ends {
-    /// Intervallet det kan letes numerisk i, når begge endene er endelige.
-    fn range(&self) -> Option<(f64, f64)> {
-        let (a, b) = (self.lower.as_ref()?.0, self.upper.as_ref()?.0);
-        (a < b).then_some((a, b))
-    }
-}
-
-/// Definisjonsmengden brukeren ga funksjonen. En delt forskrift har ingen felles mengde, og
-/// kommandoene avviser den før de kommer hit (se [`body`]).
-fn given_domain(expr: &Expr) -> Option<&Expr> {
-    match expr {
-        Expr::Assign { pieces, .. } => match pieces.as_slice() {
-            [Piece { condition: Some(domain), .. }] => Some(domain),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn given_ends(expr: &Expr, var: &str) -> Option<Ends> {
-    let domain = given_domain(expr)?;
-    let bounds = skolecas_expr::domain::bounds(domain, var).ok()?;
-    let value = |b: Option<skolecas_expr::domain::Bound>| {
-        let e = b?.value;
-        let exact = simplify::simplify(&convert::from_expr(&e).ok()?).ok()?;
-        Some((numeric::value(&exact)?, e))
-    };
-    Some(Ends { lower: value(bounds.lower), upper: value(bounds.upper) })
-}
-
-/// Området et numerisk søk går over for funksjonen `expr`: endene av definisjonsmengden den har,
-/// og `view` på en side som mangler en ende (eller på begge, uten definisjonsmengde). `None` når
-/// det mangler en ende og det ikke finnes noe utsnitt, eller området er tomt.
-fn search_area(expr: &Expr, var: &str, view: Option<(f64, f64)>) -> Option<(f64, f64)> {
-    let ends = given_ends(expr, var);
-    let end = |own: Option<&(f64, Expr)>, seen: Option<f64>| own.map(|(v, _)| *v).or(seen);
-    let a = end(ends.as_ref().and_then(|e| e.lower.as_ref()), view.map(|v| v.0))?;
-    let b = end(ends.as_ref().and_then(|e| e.upper.as_ref()), view.map(|v| v.1))?;
-    (a < b).then_some((a, b))
-}
-
 /// Nullpunktene til en funksjon som likninger `x = …`, eventuelt bare i et intervall. Er noen av
 /// dem funnet numerisk, merkes svaret tilnærmet ([`was_approximated`]).
 pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
@@ -715,55 +374,6 @@ pub fn roots(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Ex
         budget::mark_approximated();
     }
     found.iter().map(|r| Ok(Expr::equation(Expr::symbol(var), r.to_expr()?))).collect()
-}
-
-/// Lot ikke likningen seg løse for hele tallinja: ingen eksakt form, eller uendelig mange løsninger?
-/// Da letes det i definisjonsmengden, hvis funksjonen har en.
-fn is_open_ended<T>(found: &Result<T>) -> bool {
-    match found {
-        Err(CasError::CannotSolve) => true,
-        Err(CasError::Unsupported(m)) => m.code == msg!("cas.infinitelyManyPoints").code,
-        _ => false,
-    }
-}
-
-/// Nullpunktene til [`roots`] som løsninger, med det de vet om hvor eksakte de er.
-fn roots_found(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<solve::Root>> {
-    budget::run(&[expr], || {
-        let body = body(expr)?;
-        let (f, domain) = (function_node(expr)?, domain_of(expr, var)?);
-        // Også en definisjonsmengde med begge ender er et intervall funksjonen kan være null på.
-        let stretch_range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
-        if let Some(range) = stretch_range
-            && let Some((from, to)) = solve::zero_stretch(&f, var, &domain, range)
-        {
-            return Err(CasError::Unsupported(msg!("cas.zeroOnInterval", from = from, to = to)));
-        }
-        let mut found = analysis::roots(&f, var, range, &domain);
-        // Med en oppgitt definisjonsmengde løses likningen først eksakt, og mengden fjerner
-        // løsningene utenfor. Går det ikke, letes det numerisk i mengden.
-        let mut range = range;
-        if range.is_none()
-            && is_open_ended(&found)
-            && let Some(inside) = given_ends(expr, var).and_then(|e| e.range())
-        {
-            range = Some(inside);
-            found = analysis::roots(&f, var, range, &domain);
-        }
-        // Et numerisk søk uten treff er ikke et bevis for at det ikke finnes nullpunkter.
-        match (found, range) {
-            (Ok(list), Some((a, b)))
-                if list.is_empty() && !solve::proves_no_roots(body, var, (a, b)) =>
-            {
-                Err(solve::nothing_found(a, b))
-            }
-            (Err(CasError::CannotSolve), None) if solve::search_is_empty(body, var) => {
-                let (a, b) = solve::SEARCHED;
-                Err(solve::nothing_found(a, b))
-            }
-            (found, _) => found,
-        }
-    })
 }
 
 /// Et intervall med en pol må ikke gi en tilsynelatende global ekstremverdi.

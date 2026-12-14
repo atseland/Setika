@@ -135,8 +135,8 @@ pub(crate) fn evaluate(op: CasOp, args: &[Expr], wrong: &dyn Fn() -> CasError) -
     if op == CasOp::PolynomialDivision {
         let [p, q] = args else { return Err(wrong()) };
         return crate::budget::run(&[p, q], || {
-            let p = convert::from_expr(crate::body(p)?)?;
-            let q = convert::from_expr(crate::body(q)?)?;
+            let p = convert::from_expr(crate::function::body(p)?)?;
+            let q = convert::from_expr(crate::function::body(q)?)?;
             let mut vars = p.symbols();
             vars.extend(q.symbols());
             let bad = || CasError::InvalidInput(msg!("cas.polynomialDivision"));
@@ -162,7 +162,7 @@ pub(crate) fn evaluate(op: CasOp, args: &[Expr], wrong: &dyn Fn() -> CasError) -
     }
     let [arg] = args else { return Err(wrong()) };
     crate::budget::run(&[arg], || {
-        let (x, y) = split(&convert::from_expr(crate::body(arg)?)?)?;
+        let (x, y) = split(&convert::from_expr(crate::function::body(arg)?)?)?;
         convert::to_expr(&match op {
             CasOp::RealPart => x,
             CasOp::ImaginaryPart => y,

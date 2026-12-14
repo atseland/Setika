@@ -13,6 +13,8 @@ use crate::numeric::{self, Fun};
 use crate::simplify::{self, simplify};
 use crate::solve::{self, Domain, Root};
 
+pub(crate) mod domain;
+pub(crate) mod found;
 pub(crate) mod periodic;
 
 /// Nullpunktene til `f` som løsninger, i stigende rekkefølge. Et numerisk søk i et intervall ser

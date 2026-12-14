@@ -490,7 +490,7 @@ pub(crate) fn solve(
 ) -> Result<Vec<Solution>> {
     crate::budget::run(&[expr, low, high], || {
         let range = Range::new(low, high, closed, var)?;
-        let mut expr = crate::as_equations(expr);
+        let mut expr = solve::as_equations(expr);
         if let Expr::List(items) = &expr
             && items.len() == 1
         {
@@ -499,7 +499,7 @@ pub(crate) fn solve(
         if expr.free_symbols().iter().any(|s| s != var) {
             return unsupported(msg!("cas.numbersForParameters"));
         }
-        if crate::is_inequality(&expr) {
+        if solve::is_inequality(&expr) {
             return inequality_on(&expr, var, &range);
         }
         if matches!(expr, Expr::List(_) | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }) {

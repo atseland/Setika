@@ -167,7 +167,7 @@ pub fn graph_points(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64
 /// tilnærmet og har området i [`GraphPoints::searched`]. Forsøket på å løse for hele tallinja
 /// gjøres ikke her; det er [`graph_points`] sitt svar, som kalleren kan huske.
 pub fn graph_points_in(wanted: Wanted, f: &Expr, var: &str, view: (f64, f64)) -> GraphPoints {
-    marked(|| match crate::search_area(f, var, Some(view)) {
+    marked(|| match crate::analysis::domain::search_area(f, var, Some(view)) {
         Some(area) => done(attempt(wanted, f, var, Some(area)), None, Some(area)),
         None => GraphPoints { complete: true, ..GraphPoints::default() },
     })
@@ -238,7 +238,7 @@ fn run(
 ) -> Result<(Vec<GraphPoint>, bool)> {
     match wanted {
         Wanted::Roots => {
-            let roots = crate::roots_found(f, var, range)?;
+            let roots = crate::analysis::found::roots_found(f, var, range)?;
             let exact = roots.iter().all(|r| r.exact);
             let points = roots.iter().filter_map(zero).collect();
             Ok((points, exact))
@@ -289,22 +289,26 @@ fn done(a: Attempt, range: Option<(f64, f64)>, searched: Option<(f64, f64)>) -> 
 /// funksjon med oppgitt definisjonsmengde får ikke det; den har sitt eget (endelige) søk.
 fn periodic_answer(wanted: Wanted, f: &Expr, var: &str) -> Option<GraphPoints> {
     // En definisjonsmengde med to ender har sitt eget (endelige) søk.
-    let given = crate::given_domain(f).is_some();
-    if given && crate::search_area(f, var, None).is_some() {
+    let given = crate::analysis::domain::given_domain(f).is_some();
+    if given && crate::analysis::domain::search_area(f, var, None).is_some() {
         return None;
     }
     let found = budget::run(&[f], || {
-        let node = crate::function_node(f)?;
+        let node = crate::function::function_node(f)?;
         let (fixed, families) = match wanted {
             Wanted::Roots => {
-                let domain = crate::domain_of(f, var)?;
+                let domain = crate::analysis::domain::domain_of(f, var)?;
                 let Some(found) = periodic::zeros(&node, var, &domain, given)? else {
                     return Ok(None);
                 };
                 (found.fixed, found.families)
             }
             Wanted::Extrema => {
-                match periodic::extrema(&node, var, (&crate::domain_of(f, var)?, given))? {
+                match periodic::extrema(
+                    &node,
+                    var,
+                    (&crate::analysis::domain::domain_of(f, var)?, given),
+                )? {
                     Some(families) => (Vec::new(), families),
                     None => return Ok(None),
                 }
@@ -353,7 +357,7 @@ fn search(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> Gra
         return general;
     }
     // Bare en definisjonsmengde med begge ender gir et sted å lete uten utsnitt.
-    match crate::search_area(f, var, None) {
+    match crate::analysis::domain::search_area(f, var, None) {
         Some(area) => done(attempt(wanted, f, var, Some(area)), None, Some(area)),
         None => GraphPoints { needs_view: true, ..done(whole, None, None) },
     }

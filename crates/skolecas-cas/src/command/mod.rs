@@ -179,10 +179,11 @@ fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
                 Err(message) => unsupported(message),
             }
         }
-        Expr::Equation { lhs, .. } => {
-            Ok((crate::body(e)?.clone(), crate::function_head(lhs).map(str::to_owned)))
-        }
-        other => Ok((crate::body(other)?.clone(), None)),
+        Expr::Equation { lhs, .. } => Ok((
+            crate::function::body(e)?.clone(),
+            crate::function::function_head(lhs).map(str::to_owned),
+        )),
+        other => Ok((crate::function::body(other)?.clone(), None)),
     }
 }
 
