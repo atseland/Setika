@@ -412,14 +412,35 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                     },
                     None => crate::solve::default_variable(&args[0].free_symbols()).ok()?,
                 };
-                let least = counts.iter().filter(|(n, _)| *n == var).map(|(_, a)| *a).max()?;
-                Some((var, least))
+                let mine: Vec<counts::Count> = counts
+                    .iter()
+                    .filter(|c| c.bound.free_symbols().contains(&var))
+                    .cloned()
+                    .collect();
+                (!mine.is_empty()).then_some((var, mine))
             });
-            if let Some((var, least)) = &count
+            // Likningen slik den står, til kontrollen av røttene i `NLøs`.
+            let equation = count.as_ref().map(|_| args[0].clone());
+            // Søkebetingelsene (`0 ≤ n ≤ 1`), som en eksakt kandidat i `NLøs` ikke må bryte.
+            let conditions: Vec<Expr> = args
+                .iter()
+                .skip(1)
+                .filter(|a| is_condition(a))
+                .flat_map(|a| match a {
+                    Expr::List(items) => items.clone(),
+                    other => vec![other.clone()],
+                })
+                .collect();
+            // Med antakelser (`n > 0`) godtar løseren bare én likning, så grensene i en likning
+            // sjekkes etterpå i stedet (runde 2: L2-G-4). En ulikhet trenger grensen i oppgaven.
+            let assumed = matches!(equation, Some(Expr::Equation { .. }))
+                && args.iter().skip(1).any(is_condition);
+            if let Some((_, counts)) = &count
                 && command(op) == Command::Solve
                 && !matches!(args[0], Expr::List(_))
+                && !assumed
             {
-                args[0] = counts::bounded(&args[0], var, *least);
+                args[0] = counts::bounded(&args[0], counts);
             }
             let solving = matches!(
                 command(op),
@@ -433,12 +454,12 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 main: row.main_parameters(),
             };
             let result = run(command(op), &args, mode, &wrong)?;
-            let result = match &count {
-                Some((var, least)) if command(op) == Command::NumericSolve => {
-                    counts::whole_numeric(result, var, *least)?
+            let result = match (&count, &equation) {
+                (Some((var, counts)), Some(equation)) if command(op) == Command::NumericSolve => {
+                    counts::whole_numeric(result, var, counts, equation, &conditions)?
                 }
-                Some((var, _)) => counts::whole(result, var)?,
-                None => result,
+                (Some((var, counts)), _) => counts::whole(result, var, counts)?,
+                (None, _) => result,
             };
             match mode {
                 Mode::Exact => Ok(result),

@@ -86,18 +86,25 @@ pub use order::with_display_order;
 /// eksakt form (et integral uten elementær antiderivert, en grense funnet numerisk)? Merket
 /// gjelder tråden og leses av kalleren, som bestemmer hvordan svaret vises.
 pub fn was_approximated() -> bool {
+    budget::peek_approximated() == Approximation::Numeric
+}
+
+/// Hvor langt svaret siden forrige [`clear_approximation`] er fra eksakt: også et tall avrundet
+/// med `Numerisk` teller (se [`Approximation`]).
+pub fn approximation() -> Approximation {
     budget::peek_approximated()
 }
 
 /// Sett merket til `value`; brukes av en kaller som husker et svar sammen med merket.
-pub fn set_approximation(value: bool) {
+pub fn set_approximation(value: Approximation) {
     budget::set_approximated(value);
 }
 
 /// Nullstill merket før et nytt spørsmål.
 pub fn clear_approximation() {
-    budget::set_approximated(false);
+    budget::set_approximated(Approximation::Exact);
 }
+pub use budget::Approximation;
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, reduce};
@@ -118,7 +125,21 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
             Expr::binary(*op, go(lhs)?, go(rhs)?)
         }
         // En gren med en betingelse som er blitt et usant tallutsagn (etter `Bytt`), faller bort.
-        Expr::List(v) => Expr::List(all(v)?.into_iter().filter(|e| !never(e)).collect()),
+        // Betingelsene avgjøres før verdien regnes ut: i `x = -1/a når a ≠ 0` med a = 0 er
+        // verdien ikke definert, men grenen gjelder ikke (runde 2: L2-C-6).
+        // En gren `{} når a = 0` som gjelder, er ingen løsning. Andre mengder står som de er: et
+        // løsningspar i et system er `{{x = …, y = …}}`.
+        Expr::List(v) => {
+            let mut out = Vec::with_capacity(v.len());
+            for e in v.iter().filter(|e| !excluded(e, f)) {
+                match go(e)? {
+                    Expr::List(items) if is_when(e) && items.is_empty() => {}
+                    mapped if !never(&mapped) => out.push(mapped),
+                    _ => {}
+                }
+            }
+            Expr::List(out)
+        }
         Expr::Tuple(v) => Expr::Tuple(all(v)?),
         Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
             start: Box::new(go(start)?),
@@ -178,6 +199,20 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
 fn never(e: &Expr) -> bool {
     let Expr::Call { name, args } = e else { return false };
     name == condition::WHEN && args.iter().skip(1).any(|c| decide(c) == Some(false))
+}
+
+/// `Når(verdi, betingelser)` der en av betingelsene blir et usant tallutsagn med `f`. Verdien
+/// regnes ikke ut. Lar en betingelse seg ikke regne ut, avgjør resten som før.
+fn excluded(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> bool {
+    let Expr::Call { args, .. } = e else { return false };
+    is_when(e) && args.iter().skip(1).any(|c| {
+        !matches!(c, Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER)
+            && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
+    })
+}
+
+fn is_when(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if name == condition::WHEN)
 }
 
 /// Funksjonsuttrykket i `f(x) = …`, `y = …` eller et rent uttrykk.
@@ -242,6 +277,31 @@ pub fn decide(expr: &Expr) -> Option<bool> {
         return None;
     }
     budget::run(&[expr], || convert::truth(expr)).ok().flatten()
+}
+
+/// Er `a` og `b` nøyaktig samme svar (`1/2` og `0.5`, `x + 1` og `x + 1`)? Like former først,
+/// så lister, likninger og tilordninger del for del, tall avgjort eksakt med [`decide`] og
+/// uttrykk med ukjente ved at forskjellen forenkles til 0. Det som ikke kan avgjøres, teller som
+/// forskjellig.
+pub fn same_value(a: &Expr, b: &Expr) -> bool {
+    let all = |a: &[Expr], b: &[Expr]| {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_value(x, y))
+    };
+    match (a, b) {
+        _ if a == b => true,
+        (Expr::Assign { pieces: p, .. }, Expr::Assign { pieces: q, .. }) => {
+            p.len() == q.len() && p.iter().zip(q).all(|(p, q)| same_value(&p.value, &q.value))
+        }
+        (Expr::List(a), Expr::List(b)) | (Expr::Tuple(a), Expr::Tuple(b)) => all(a, b),
+        (Expr::Equation { lhs: a, rhs: b }, Expr::Equation { lhs: c, rhs: d }) => {
+            same_value(a, c) && same_value(b, d)
+        }
+        _ if a.free_symbols().is_empty() && b.free_symbols().is_empty() => {
+            decide(&Expr::equation(a.clone(), b.clone())) == Some(true)
+        }
+        _ => simplify(&Expr::binary(BinaryOp::Sub, a.clone(), b.clone()))
+            .is_ok_and(|d| d == Expr::int(0)),
+    }
 }
 
 /// Multipliser ut parenteser.
@@ -504,9 +564,23 @@ pub fn solve_ode(args: &[Expr]) -> Result<Expr> {
 /// Desimaltilnærming med `digits` gjeldende siffer (1–15).
 pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
     budget::run(&[expr], || {
-        let exact = simplify(expr)?;
-        numeric::approximate(&exact, digits.clamp(1, 15))
+        let digits = digits.clamp(1, 15);
+        // `Numerisk(Numerisk(2^40))`: et avrundet tall på standardform forenkles ikke til et
+        // heltall med oppdiktede nuller (runde 2: L2-C-3).
+        let exact = match numeric::large_standard_form(expr, digits) {
+            true => expr.clone(),
+            false => simplify(expr)?,
+        };
+        numeric::approximate(&exact, digits)
     })
+}
+
+/// `value` på standardform, `m·10^k` med `1 ≤ |m| < 10` og `digits` gjeldende siffer, til
+/// visning. `None` for 0 og tall som ikke er endelige.
+pub fn standard_form(value: f64, digits: u8) -> Option<Expr> {
+    (value.is_finite() && value != 0.0)
+        .then(|| numeric::standard_form(value.abs(), value < 0.0, digits.clamp(1, 15)).ok())
+        .flatten()
 }
 
 /// Er forskriften i `var` bevist definert for alle reelle tall, slik den er skrevet: ingen

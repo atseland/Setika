@@ -94,8 +94,8 @@ thread_local! {
     static STATE: Cell<Option<State>> = const { Cell::new(None) };
     /// Kortere tidsgrense enn [`TIME`] for kallene som kjører nå, satt av [`with_time_limit`].
     static LIMIT: Cell<Option<Duration>> = const { Cell::new(None) };
-    /// Er en del av svaret regnet numerisk (flyttall) fordi motoren ikke fant eksakt form?
-    static APPROXIMATED: Cell<bool> = const { Cell::new(false) };
+    /// Er svaret avrundet, eller en del av det regnet numerisk? Se [`Approximation`].
+    static APPROXIMATED: Cell<Approximation> = const { Cell::new(Approximation::Exact) };
     /// Kunne det numeriske søket ikke se alle løsningene?
     static INCOMPLETE: Cell<bool> = const { Cell::new(false) };
     /// Gir et søk som ikke ser alt, det det fant (merket [`mark_incomplete`]) i stedet for en feil?
@@ -125,23 +125,47 @@ pub(crate) fn is_best_effort() -> bool {
     BEST_EFFORT.with(Cell::get)
 }
 
+/// Hvor langt svaret er fra eksakt. Nivåene er ordnet: det sterkeste merket gjelder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Approximation {
+    /// Eksakt.
+    #[default]
+    Exact,
+    /// Et tall er avrundet til sifrene som ble bedt om (`Numerisk(1/3; 15)`): svaret er ikke
+    /// eksakt, men sifrene står som de ble bedt om og rundes ikke av på nytt (rettingsrunde 1).
+    Rounded,
+    /// Motoren falt tilbake til numerikk midt i regningen (et integral uten elementær
+    /// antiderivert); svaret er bare tilnærmet.
+    Numeric,
+}
+
 /// Motoren falt tilbake til numerikk midt i regningen; svaret er derfor bare tilnærmet.
 pub(crate) fn mark_approximated() {
-    APPROXIMATED.with(|f| f.set(true));
+    raise_approximated(Approximation::Numeric);
+}
+
+/// Et tall er avrundet til sifrene som ble bedt om (`Numerisk`).
+pub(crate) fn mark_rounded() {
+    raise_approximated(Approximation::Rounded);
+}
+
+/// Sett merket til minst `level`.
+pub(crate) fn raise_approximated(level: Approximation) {
+    APPROXIMATED.with(|f| f.set(f.get().max(level)));
 }
 
 /// Les merket.
-pub(crate) fn peek_approximated() -> bool {
+pub(crate) fn peek_approximated() -> Approximation {
     APPROXIMATED.with(Cell::get)
 }
 
 /// Les merket og nullstill det.
-pub(crate) fn take_approximated() -> bool {
-    APPROXIMATED.with(|f| f.replace(false))
+pub(crate) fn take_approximated() -> Approximation {
+    APPROXIMATED.with(|f| f.replace(Approximation::Exact))
 }
 
 /// Sett merket, brukt av kallere som husker et svar.
-pub(crate) fn set_approximated(value: bool) {
+pub(crate) fn set_approximated(value: Approximation) {
     APPROXIMATED.with(|f| f.set(value));
 }
 
@@ -265,9 +289,7 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
             .map_err(|_| CasError::TooLarge)?;
         Ok::<_, CasError>(thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
     })?;
-    if approximated {
-        mark_approximated();
-    }
+    raise_approximated(approximated);
     if incomplete {
         mark_incomplete();
     }

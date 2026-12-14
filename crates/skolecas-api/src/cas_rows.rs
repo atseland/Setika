@@ -609,6 +609,26 @@ pub(crate) fn parse_row(
     parse_row_read(saved, row, c, locals).map(|(expr, refs, _)| (expr, refs))
 }
 
+/// Plassholderne for `$n` i en melding skrevet tilbake som `$n`, så eksempelet i
+/// `Bytt(Zref_1, a = 4)` blir `Bytt($1; a = 4)` (runde 2: L2-C-8).
+fn refs_written_back(message: &mut Message, refs: &[usize]) {
+    fn param(p: &mut Param, refs: &[usize]) {
+        match p {
+            Param::Text(text) => {
+                let mut sorted = refs.to_vec();
+                // Høyeste nummer først, så `Zref_1` ikke treffer begynnelsen av `Zref_12`.
+                sorted.sort_unstable_by(|a, b| b.cmp(a));
+                for n in sorted {
+                    *text = text.replace(&format!("{PLACEHOLDER}_{n}"), &format!("${n}"));
+                }
+            }
+            Param::Message(inner) => refs_written_back(inner, refs),
+            Param::List(items) => items.iter_mut().for_each(|i| param(i, refs)),
+        }
+    }
+    message.params.values_mut().for_each(|p| param(p, refs));
+}
+
 /// Som [`parse_row`], med hva eleven kan velge når raden både kan være definisjon og likning.
 fn parse_row_read(
     saved: &Row,
@@ -644,6 +664,8 @@ fn parse_row_read(
         }
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
+        let mut message = message;
+        refs_written_back(&mut message, &refs);
         RowError { error: message, span }
     })?;
     if let Some(message) = crate::errors::ambiguity(&expr) {
@@ -1169,7 +1191,11 @@ fn run(
         return Outcome { used, ..ok(&readable(&result), shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    // `approximate`: motoren regnet numerisk, og svaret rundes og skrives med desimaler.
+    // `rounded_by_command`: `Numerisk` avrundet et tall; sifrene står, men svaret og radene som
+    // bruker det, får `≈` (rettingsrunde 1).
     let approximate = skolecas_cas::was_approximated();
+    let rounded_by_command = skolecas_cas::approximation() == skolecas_cas::Approximation::Rounded;
     let asked = cas_engine::with_command(mode, &expr);
     let solve = crate::solve_note::operation(&asked);
     use commands::CasOp;
@@ -1237,13 +1263,19 @@ fn run(
                     skolecas_expr::Number::decimal(rounded).map(Expr::Number)
                 });
             }
-            let value = shown(&format::rounded_expr(&read));
+            let value = shown(&format::small_in_powers(&format::rounded_expr(&read)));
             let decided = match predicate {
                 true => predicate_truth(&result),
                 false => decided(mode, &expr, &result),
             };
+            // Svaret radene under får, er det avrundede desimalsvaret: da er det tilnærmet, og
+            // radene som bruker det, får `≈` (runde 2: L2-C-4).
+            let rounded = carried.is_none()
+                && exact_answer
+                    .as_ref()
+                    .is_some_and(|exact| !skolecas_cas::same_value(exact, &result));
             let mut outcome = Outcome { note, used, ..ok(&read, value, carried.unwrap_or(result)) };
-            outcome.approximate = approximate;
+            outcome.approximate = approximate || rounded || rounded_by_command;
             if approximate && let Some(note) = crate::solve_note::approximation(solve) {
                 outcome.note = Some(note);
             }
@@ -1807,9 +1839,11 @@ fn pass(
                     .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
                     .is_some_and(|t| t.approximate)
             });
+        // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
             for line in &mut lines {
                 line.sign = ResultSign::Approx;
+                line.value = format::rounded_whole_in_powers(&line.value, cas_engine::DIGITS);
             }
         }
         let trace = Trace {

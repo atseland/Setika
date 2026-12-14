@@ -25,7 +25,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
 | `Polynomdivisjon(x^2 + 1, k x + 1)`, `Polynomdivisjon(a^2 + k, a - 1)` | Med bokstaver som koeffisienter må divisoren ha et tall som ledende koeffisient i `x` (ellers kunne den vært null), og den variable må hete `x`. Uten bokstaver kan variabelen hete hva som helst. |
-| `Løs(Sum(k; k, 1, n) = 12; n)`, `Løs(Sum(k; k, 1, n) = a; n)` | Et antall ledd må være et helt tall som ikke er mindre enn startverdien. Finnes ingen slik løsning, sier meldingen det; avhenger den av en bokstav, gis ikke noe svar. Gjelder `Løs` og `NLøs`, ikke likningssystemer. |
+| `Løs(Sum(k; k, 1, n) = 12; n)`, `Løs(Sum(k; k, 1, n) = a; n)` | Et antall ledd må være et helt tall som ikke er mindre enn startverdien. Er grensen et uttrykk (`Sum(k; k, 1, 2n)`, `AritmetiskSum(1, 2, n - 1)`), er det grensen som må være et helt tall, ikke `n`: `AritmetiskLedd(3, 4, 2n) = 43` gir `n = 11/2`. Et intervall i `n` står da som det er, også når det ikke har hele tall. Finnes ingen slik løsning, sier meldingen det; avhenger den av en bokstav, gis ikke noe svar. I ulikheter tas intervaller uten hele tall bort. En antakelse (`n > 0`) i en likning brukes ikke på grensen, men løsningene kontrolleres mot den. `NLøs` godtar bare en rot der grensen eksakt er et helt tall, og den eksakte verdien må passe i likningen og i søkebetingelsene (`0 <= n <= 1`). Gjelder `Løs` og `NLøs`, ikke likningssystemer. |
 | `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
 | `Sum(1/k, k, 1, n)`, `Sum(k·2^k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer og geometriske rekker, og ikke for produkter. |
 | `Sum(2^k, k, 0, ∞)`, `GeometriskSum(1, -1, ∞)`, andre uendelige rekker enn geometriske | Rekken konvergerer ikke, eller det finnes ingen lukket form. Med bokstav som kvotient gis summen med vilkåret `\|r\| < 1`. |
@@ -40,8 +40,8 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Grense(1/sqrt(x), x, -inf)`, `Grense(asin(x), inf)` | Funksjonen er ikke definert når variabelen går den veien. |
 | Faktorisering av heltall over 200 biter, eller med to svært store primfaktorer | Et sammensatt tall skal aldri vises som primfaktor. |
 | `Numerisk(1 - cos(10^-9))` | Leddene nuller ut hverandre; bare uttrykk med tall, røtter, π og e regnes med høy presisjon. |
-| `Numerisk(10^400)`, `Numerisk(1/10^400)` | Utenfor flyttallenes område. |
-| `Numerisk((sin(π + 10^-16) - sin(π))/10^-16)` og andre uttrykk der feilgrensen viser at ingen sifre kan stoles på | Et desimaltall med feil fortegn eller feil størrelse ville sett riktig ut. I en eksakt rad utelates da ≈-linja. Store tall gis i standardform (`1.152921505·10^18`) i stedet for med oppdiktede sifre. |
+| `Numerisk(10^400)`, `Numerisk(1/10^400)`, `Numerisk(e^(-745))` | Utenfor flyttallenes område, eller under det minste normale flyttallet, der nesten alle sifre er borte. |
+| `Numerisk((sin(π + 10^-16) - sin(π))/10^-16)`, `Numerisk(acos(cos(10^-8)))` og andre uttrykk der feilgrensen viser at ingen sifre kan stoles på | Et desimaltall med feil fortegn eller feil størrelse ville sett riktig ut. I en eksakt rad utelates da ≈-linja. Nær en pol eller kanten av definisjonsmengden (`tan(π/2 - 10^-10)`, `acos(1 - 10^-12)`) vises bare sifrene feilgrensen holder. Store tall gis i standardform (`1.152921505·10^18`) i stedet for med oppdiktede sifre, også avrundede heltall fra 10^10 (`2^35` i numerisk modus gir `3.435973837·10^10`). |
 | `Numerisk(sin(10^23))`, `Numerisk(sin(10^6 π + 1/3))`, `Integral(cot(e^30) x, x, 3, 7)` | Argumentet til en trigonometrisk funksjon er over `10^6` og ikke et eksakt flyttall, så desimalene ville vært meningsløse. `abs` av slike står uregnet, og integralet av en konstant (`Integral(cot(e^30), x, 3, 7)`) gis eksakt. |
 | `Faktoriser(x^105 - 1)` | Faktorisering stopper ved grad 100. |
 | `Deriver(f, x, 25)`, `Sum(k, k, 1, 10^13)` | Høyst orden 20, og summegrenser høyst `10^12` i tallverdi. |
@@ -226,6 +226,13 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
   `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
   roten `n = -11`.
+* Et avrundet svar som brukes videre (`N := 8*10^9*1.01^100`, så `N/8`), gir `≈`, men regnes med
+  den avrundede verdien, så siste siffer kan være feil med én (`N/8 ≈ 2704813830`, sant
+  2704813829.42). Numerisk modus gir det eksakte svaret videre.
+* `Løs(a x^2 + b x = 0; x)` gir `{x = 0, x = -b/a når a ≠ 0}` uten tilfellet `a = b = 0`, der alle
+  `x` er løsninger; `Bytt` med `a = 0, b = 0` gir derfor bare `x = 0`.
+* `Løs(GeometriskLedd(2, -3, n) = -54)` (negativ kvotient og negativt ledd) løses ikke
+  (`cas.cannotSolve`); `GeometriskLedd(2, -3, n) = 162` gir `n = 5`.
 * `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk
   (`abs(e^i)`, `abs(sqrt(i))`) står uregnet.
 * I gradmodus står `Løs(sin(x) = sin(40))` som `asin(sin(40))` uten gradtegn.
