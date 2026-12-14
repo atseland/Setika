@@ -13,7 +13,7 @@ Gjennomgang og retting i runder, med Claude og GPT som blir enige. Orkestratoren
   - Sonnet medium og Haiku brukes der de gir verdi.
 - **Uenighet:** Blir Claude og GPT ikke enige etter én runde med argumenter, avgjør orkestratoren det som kan rettes senere og skriver begrunnelsen i loggen under. Retning for UX og produkt går til brukeren.
 - **Eksamensmodus:** betaen lover ikke eksamensmodus. Den venter på SEB.
-- **Ferdig når:** en hel runde der begge modellene ikke finner noen blokker i noe område, og full e2e pluss `e2e:app` er grønt på Mac og i Windows-VM-en.
+- **Ferdig når:** erstattet 2026-12-14 av T3 under. Opprinnelig: en hel runde der begge modellene ikke finner noen blokker i noe område, og full e2e pluss `e2e:app` er grønt på Mac og i Windows-VM-en.
 - **Stopp når:** to runder på rad gir bare mindre funn, eller disken går under 40 GB uten at noe kan ryddes. Funn som krever et produktvalg, samles til brukeren uten at alt stopper.
 
 ## Slik går én runde (orkestratorens forslag, godtatt av brukeren 2026-12-13)
@@ -33,6 +33,23 @@ Gjennomgang og retting i runder, med Claude og GPT som blir enige. Orkestratoren
 - **F4, tidlig test på Windows:** VM-en kjører `ui/e2e-app` på main etter hver bølge, ikke først til slutt.
 - **F5, rydding:** `rydd-worktrees.sh` kan fjerne én navngitt worktree med en gang når den er flettet og ren, uten å vente 30 minutter.
 - **F6, runde 3:** briefen rettes mot lærerflyter i den ekte appen på Windows (installasjon, åpne `.skcas`, lagre, PDF), ikke mot flere matematiske kanttilfeller.
+
+## Justeringer 2026-12-14, del 2 (brukerens valg: T1, T2, T3 og T5)
+
+Bakgrunn: i runde 1 og 2 tok review og krysskontroll rundt en halvtime per runde, mens retting, kontroll og ny retting tok fire timer. Det meste av rettingen gjaldt mindre funn og konstruerte kanttilfeller. Disse reglene gjelder foran F1 og trinn 4 og 5 i rundebeskrivelsen over, og de gjelder fra nå av, også for grenene som er i arbeid.
+
+- **T1, bare blokkere og viktige funn rettes.** Mindre funn rettes ikke i betaen. Orkestratoren fører dem i `docs/gjenstar.md` uten å starte en agent.
+- **T5, triage før retting (som D-84 i agentoppsettet).** Hver reviewer merker hvert funn med «vanlig bruk» eller «kanttilfelle». Orkestratoren avgjør hvert funn før rettebriefen skrives. Merket er bare et hint.
+  - Vanlig bruk betyr at en lærer eller elev treffer det i en vanlig oppgave. Slike funn rettes hvis de er blokkere eller viktige.
+  - Kanttilfelle betyr at det krever uvanlig inndata, ekstreme tall, timing eller oppsett. Slike funn rettes bare hvis følgen er datatap, en ødelagt fil eller et sikkerhetshull. Ellers går de til `docs/gjenstar.md` med én setning om hvorfor.
+  - Rettebriefen lister bare funnene som skal rettes. Den sier aldri «rett det som holder».
+  - En ny test eller fil for et kanttilfelle krever en begrunnelse i briefen.
+- **T2, én rettingsrunde per gren.** Etter rettingen kommer én GPT-kontroll med ett spørsmål: er grenen verre enn `main` i vanlig bruk?
+  - Er svaret nei, flettes grenen, og restene føres i `docs/gjenstar.md`.
+  - Er svaret ja, rettes bare den regresjonen, med den minste rettingen. Orkestratoren sjekker rettingen med testen og fletter uten ny GPT-kontroll.
+- **T3, ferdig når og stopp når.**
+  - **Ferdig når:** lærerflytene i runde 3 (T1 og T2 i `runde3/BRIEF.md`: installere, åpne `.skcas`, lage et dokument, lagre og åpne igjen, PDF) er prøvd i den ekte appen på Windows-VM-en og på Mac uten blokker i vanlig bruk, og full e2e pluss `e2e:app` er grønt på Mac og i Windows-VM-en.
+  - **Stopp når:** runde 3 er den siste. Det som står igjen etter rettingen i runde 3, går i `docs/gjenstar.md`, og betaen er klar. Det gjelder ikke en blokker i vanlig bruk; den legges fram for brukeren. Disken under 40 GB gjelder fortsatt.
 
 ## Alvorlighetsgrad (orkestratorens forslag)
 
