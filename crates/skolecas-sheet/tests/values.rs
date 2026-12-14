@@ -74,6 +74,9 @@ fn a_whole_column_is_a_range() {
     assert_eq!(shown("=Sum(C:D)", &data), "16.5");
     assert_eq!(shown("=AntallHvis(C:C; \">1\")", &data), "2");
     assert_eq!(shown("=Sum(C1:C2)", &data), "3");
+    // L4-C-7: `$` foran kolonnen, slik Excel-brukere skriver det.
+    assert_eq!(shown("=Sum($C:$C)", &data), "6.5");
+    assert_eq!(shown("=Sum($C:D)", &data), "16.5");
 }
 
 // KJ-8.

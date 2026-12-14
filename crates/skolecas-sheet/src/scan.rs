@@ -86,22 +86,28 @@ fn range_tail(s: &str) -> Option<(Option<RefSpec>, usize)> {
 
 /// En hel kolonne, `C:C` eller `A:C`, i starten av `s`: området fra første til siste rad. Radene
 /// er låst, så området står som `C$1:C$9999` og følger ikke med når formelen kopieres nedover.
-/// Gir også antall byte lest.
+/// Gir også antall byte lest. `$C:$C` låser også kolonnen (L4-C-7).
 fn column_range(s: &str) -> Option<(RefSpec, RefSpec, usize)> {
-    let upper = |s: &str| span(s, |c| c.is_ascii_uppercase());
-    let first_len = upper(s);
-    let after = s[first_len..].strip_prefix(':')?;
-    let second_len = upper(after);
+    // Kolonnen i starten av `s`, om den er låst, og resten etter den.
+    fn column(s: &str) -> Option<(u16, bool, &str)> {
+        let (locked, s) = s.strip_prefix('$').map_or((false, s), |s| (true, s));
+        let len = span(s, |c| c.is_ascii_uppercase());
+        Some((column_index(&s[..len])?, locked, &s[len..]))
+    }
+    let (left, left_locked, after) = column(s)?;
+    let (right, right_locked, rest) = column(after.strip_prefix(':')?)?;
     // Hele ordet må være bokstavene: `C:C1` er et vanlig område, `C:f(x)` er ikke kolonner.
-    let rest = &after[second_len..];
     if rest.starts_with(|c| is_word_part(c) || c == '(' || c == '=' || c == '.') {
         return None;
     }
-    let (left, right) = (column_index(&s[..first_len])?, column_index(&after[..second_len])?);
-    let spec = |col, row| {
-        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col: false, abs_row: true })
+    let spec = |col, row, abs_col| {
+        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col, abs_row: true })
     };
-    Some((spec(left, 0)?, spec(right, MAX_ROWS - 1)?, s.len() - rest.len()))
+    Some((
+        spec(left, 0, left_locked)?,
+        spec(right, MAX_ROWS - 1, right_locked)?,
+        s.len() - rest.len(),
+    ))
 }
 
 /// Del opp formelteksten (uten det ledende `=`).
