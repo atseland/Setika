@@ -17,8 +17,11 @@ const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Ke
 const minus = (value: number) => String(value).replace("-", "−");
 
 export default function SliderControl(props: {
-  object: ObjectDto;
+  /** Objektet glideren styrer; for en radglider er navnet visningsnavnet (`a`). */
+  object: Pick<ObjectDto, "id" | "name">;
   slider: NonNullable<ObjectDto["slider"]>;
+  /** Skriv navnet foran glideren (radglidere har ingen egen rad som viser det). */
+  showName?: boolean;
 }) {
   const [editing, setEditing] = createSignal(false);
   const [problem, setProblem] = createWording();
@@ -65,6 +68,9 @@ export default function SliderControl(props: {
         >
           <Icon name={isPlaying() ? "pause" : "play"} />
         </button>
+        <Show when={props.showName}>
+          <span class="slider-navn">{name()}</span>
+        </Show>
         <span class="slider-grense" aria-hidden="true">
           {minus(slider().min)}
         </span>

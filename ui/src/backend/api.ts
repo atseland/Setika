@@ -141,6 +141,11 @@ export const api = {
    * `setSurface`. To angresteg, ett per flate. Feiler med `cas.cannotMove` uten tilbudet.
    */
   casMoveToSpace: (row: number) => call("cas_move_to_space", { row }),
+  /**
+   * Teksten som setter radglidernes verdier inn i raden (`g(x) := Bytt(f(x); a = 3)`). Feiler
+   * med `cas.noRowSliders` uten glidere. Raden endres ikke.
+   */
+  casUseValues: (row: number) => call("cas_use_values", { row }),
   /** Regn ut med de tidligere svarene som `ans`; motoren husker utregningen. */
   calcRun: (text: string) => call("calc_run", { text }),
   calcHistory: () => call("calc_history"),
