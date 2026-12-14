@@ -78,3 +78,40 @@ fn a_shown_row_edited_to_need_sliders_keeps_its_object() {
     assert!(s.undo());
     assert_eq!(texts(&s), ["f(x) = x^2"]);
 }
+
+/// Å skrive raden er en dokumentendring; at visningen avvises, er det ikke, selv om den er
+/// prøvd ut og rullet tilbake inne i motoren.
+#[test]
+fn a_refused_input_changes_nothing_at_all() {
+    let mut s = Session::new();
+    assert!(matches!(eval(&mut s, "k = 2"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "f(x) = k x"), InputResult::Ok { .. }));
+    let objects = texts(&s);
+    for text in ["g(x) = a x^2 + b", "k = c + 1", "h(x) = k x + m"] {
+        let at = s.cas_rows().len() + 1;
+        s.cas_eval(at, text, CasMode::Exact);
+        let before = s.document_state();
+        let refused = s.cas_show_with(at, true, Sliders::Reject);
+        assert!(matches!(refused, CasResult::Error { .. }), "{text}: {refused:?}");
+        let after = s.document_state();
+        assert_eq!(after.revision, before.revision, "{text}");
+        assert_eq!(after.dirty, before.dirty, "{text}");
+        assert_eq!(after.can_undo, before.can_undo, "{text}");
+        assert_eq!(after.can_redo, before.can_redo, "{text}");
+        assert_eq!(texts(&s), objects, "{text}");
+    }
+}
+
+#[test]
+fn a_row_reaches_the_sliders_through_a_figure_function() {
+    let mut s = Session::new();
+    s.cas_eval(1, "f(x) = a x^2 + b", CasMode::Exact);
+    assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
+    let at = s.cas_rows().len() + 1;
+    let CasResult::Ok { row } = s.cas_eval(at, "f(2)", CasMode::Exact) else { panic!() };
+    assert_eq!(row.output.unwrap().text, "5");
+    let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap().id;
+    assert!(s.set_slider(a, 2.0, None));
+    let row = s.cas_rows().into_iter().find(|r| r.row == at).unwrap();
+    assert_eq!(row.output.unwrap().text, "9");
+}
