@@ -75,6 +75,17 @@ Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E3
 | L5-C-3 | viktig | `.skcas` er ikke knyttet til appen, så lærere kan ikke dobbeltklikke en elevfil |
 | L1-C-05 | mindre | Zoomstripen dekker navnet på x-aksen ved 535 px høyde |
 
+### Status R2-UI (grenen `t3/tauri-file-association`, 2026-12-14)
+
+- **L5-C-3, rettet i koden.** `fileAssociations` for `skcas` står i `tauri.conf.json`, med en egen macOS-type `no.skolecas.document`. Skallet (`src-tauri/src/launch.rs`) tar fila fra startargumentet (Windows), fra `RunEvent::Opened` (macOS) og fra en ny kopi av appen gjennom `tauri-plugin-single-instance` (Windows). Grensesnittet åpner den med samme flyt som Fil > Åpne: eksamensregelen, spørsmålet om ulagrede endringer og `open` i motoren. Stien går ikke gjennom grensesnittet.
+  - Agentens valg (forslag): dobbeltklikk mens appen kjører åpner fila i vinduet som er åpent.
+  - Agentens valg (forslag): starter appen med en sikkerhetskopi som kan gjenopprettes, venter fila til spørsmålet om kopien er besvart.
+  - Agentens valg (forslag): flere filer på en gang åpner den første.
+  - Verifisert: enhetstester i `launch.rs`. Den ekte appen på macOS åpner en fil gitt som argument. Windows-målet er sjekket med clippy.
+  - Ikke verifisert: dobbeltklikk i Utforsker og Finder etter installasjon, og pluginen for én kopi i Windows. Det krever et installert bygg (Windows-VM-en og en `.app`); repoet lager ingen installasjonspakker ennå.
+- **Fant i tillegg (fantes på main), rettet:** Windows-delen av `src-tauri/src/pdf.rs` manglet importen av `msg!`, så appen kompilerte ikke for Windows. Kom inn med 596f3e52.
+- **L1-C-05, rettet.** Under 680 px høyde ligger zoomstripen vannrett langs bunnen. Sjekket på skjermbilder fra den ekte appen ved 1093 × 535: 2D, Regneark med graf og 3D.
+
 ## Rekkefølge (orkestratoren)
 
 Det kan være maks tre worktrees samtidig. B18 (tierpotens) holder én til den er flettet. Først R2-CAS og R2-GEO, som har fem av seks blokkere. Så R2-WEB, når B18 er flettet. Deretter R2-STAT og R2-UI.
