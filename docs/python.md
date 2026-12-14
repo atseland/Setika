@@ -174,7 +174,7 @@ orkestratoren bestemte om ny sending av samme navn.
   utsnittet blir stående. Svaret har `view` med det som ble satt (`null` når det manglet eller var
   ugyldig). Grensesnittet eier utsnittet mens det lever, så det må bruke `view` fra svaret
   (ellers overskriver dets neste `set_view_state` det).
-- **`Polylinje(data1)`:** sjekket i `tests/python_graphics.rs`: er `data1` definert, leses det som ett
+- **`Polylinje(data1)`:** sjekket i `skolecas-api/tests/it/python_graphics.rs`: er `data1` definert, leses det som ett
   navn i skrevet tekst (`Polylinje(data1)`, `PunktPå(s, 0.5)` virker). Et flerbokstavsnavn som ikke
   er definert, leses derimot som et produkt (`rekke = {1, 2}` gir «likning må inneholde x eller y»);
   det rammer bare tekst som skrives inn, ikke denne kommandoen, som bygger `Expr::Symbol` direkte.

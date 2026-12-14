@@ -1,0 +1,141 @@
+//! Målinger på figurobjekter i CAS: eksakte når alt objektet bygger på er skrevet inn, ellers
+//! numeriske. Begge får merket «Fra figuren».
+
+use crate::common::{answer, make, mark, row};
+use skolecas_api::{CasMode, CasResult, CasRowDto, Session};
+
+fn eval(s: &mut Session, line: usize, text: &str, mode: CasMode) -> CasRowDto {
+    row(s.cas_eval(line, text, mode))
+}
+
+/// Glideren `t = 1` og trekanten `T` med hjørnene `A = (0, 0)`, `B = (4, 0)` og `C = (t, 3)`.
+fn triangle() -> Session {
+    let mut s = Session::new();
+    for text in ["t = 1", "A = (0, 0)", "B = (4, 0)", "C = (t, 3)", "T = Mangekant(A, B, C)"] {
+        make(&mut s, text);
+    }
+    s
+}
+
+fn id(s: &Session, name: &str) -> u64 {
+    s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name).id
+}
+
+#[test]
+fn distance_between_written_points_is_exact_and_marked() {
+    let mut s = triangle();
+    let r = eval(&mut s, 1, "Avstand(A, C)", CasMode::Exact);
+    assert_eq!(answer(&r), "sqrt(10)");
+    let mark = mark(&r).expect("merket");
+    assert!(mark.starts_with("Fra figuren: "), "{mark}");
+    assert!(mark.contains("t = 1"), "{mark}");
+}
+
+#[test]
+fn area_of_a_written_polygon_is_exact() {
+    let mut s = triangle();
+    assert_eq!(answer(&eval(&mut s, 1, "Areal(T)", CasMode::Exact)), "6");
+}
+
+/// L3-G-4: en mangekant som krysser seg selv har ikke noe areal; raden sier hvorfor i stedet for
+/// å vise 0 eller et tall fra trekantene som kansellerer hverandre.
+#[test]
+fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
+    let code = |s: &mut Session, text: &str| match s.cas_eval(1, text, CasMode::Exact) {
+        CasResult::Error { error, .. } => error.code,
+        CasResult::Ok { row } => {
+            row.error.map(|e| e.code).unwrap_or_else(|| panic!("{text}: {:?}", row.output))
+        }
+    };
+    let mut s = Session::new();
+    for text in [
+        "A = (0, 0)",
+        "B = (2, 2)",
+        "C = (0, 2)",
+        "D = (2, 0)",
+        "p = Mangekant(A, B, C, D)",
+        // Asymmetrisk: lisseformelen gir 9/2, riktig fylt areal er 5,1.
+        "E = (0, 0)",
+        "F = (4, 3)",
+        "G = (0, 3)",
+        "H = (1, 0)",
+        "q = Mangekant(E, F, G, H)",
+        // Samme hjørner i rekkefølge uten kryss: et vanlig areal.
+        "r = Mangekant(A, D, B, C)",
+    ] {
+        make(&mut s, text);
+    }
+    assert_eq!(code(&mut s, "Areal(p)"), "geo.polygonCrosses");
+    assert_eq!(code(&mut s, "Areal(q)"), "geo.polygonCrosses");
+    assert_eq!(code(&mut s, "Areal(Mangekant((0,0),(4,3),(0,3),(1,0)))"), "geo.polygonCrosses");
+    assert_eq!(answer(&eval(&mut s, 1, "Areal(r)", CasMode::Exact)), "4");
+
+    // Hjørner med navn: en glider og en CAS-definisjon er oppløst før kontrollen (Codex-review).
+    make(&mut s, "t = 4");
+    assert_eq!(code(&mut s, "Areal(Mangekant((0,0),(t,3),(0,3),(1,0)))"), "geo.polygonCrosses");
+    let mut d = Session::new();
+    eval(&mut d, 1, "u := 4", CasMode::Exact);
+    assert_eq!(
+        match d.cas_eval(2, "Areal(Mangekant((0,0),(u,3),(0,3),(1,0)))", CasMode::Exact) {
+            CasResult::Error { error, .. } => error.code,
+            CasResult::Ok { row } => row.error.map(|e| e.code).unwrap_or_default(),
+        },
+        "geo.polygonCrosses"
+    );
+}
+
+#[test]
+fn perimeter_of_a_written_polygon_is_exact() {
+    let mut s = triangle();
+    let r = eval(&mut s, 1, "Omkrets(T)", CasMode::Exact);
+    let text = answer(&r);
+    assert!(text.contains("sqrt"), "eksakt uttrykk, ikke desimaltall: {text}");
+    assert!(!text.contains('.'), "{text}");
+}
+
+#[test]
+fn the_slider_is_the_unknown_when_solving_for_it() {
+    let mut s = triangle();
+    let sides = eval(&mut s, 1, "Løs(Avstand(A, C) + Avstand(B, C) + 4 = 12; t)", CasMode::Exact);
+    assert_eq!(answer(&sides), "t = 0 ∨ t = 4");
+    let perimeter = eval(&mut s, 2, "Løs(Omkrets(T) = 12; t)", CasMode::Exact);
+    assert_eq!(answer(&perimeter), "t = 0 ∨ t = 4");
+}
+
+#[test]
+fn the_exact_measure_follows_the_slider() {
+    let mut s = triangle();
+    eval(&mut s, 1, "Avstand(A, C)", CasMode::Exact);
+    assert!(s.set_slider(id(&s, "t"), 2.0, None));
+    let moved = &s.cas_rows()[0];
+    assert_eq!(answer(moved), "sqrt(13)");
+    assert!(mark(moved).is_some_and(|m| m.contains("t = 2")), "{:?}", mark(moved));
+}
+
+#[test]
+fn points_with_decimal_coordinates_are_measured_with_decimals() {
+    let mut s = Session::new();
+    make(&mut s, "P = (1.25, 0)");
+    make(&mut s, "Q = (0, 2.5)");
+    let r = eval(&mut s, 1, "Avstand(P, Q)", CasMode::Exact);
+    assert_eq!(answer(&r), "2.795084972");
+    assert_eq!(mark(&r).as_deref(), Some("Fra figuren: P, Q"));
+}
+
+#[test]
+fn points_found_by_construction_are_still_measured_numerically() {
+    let mut s = triangle();
+    make(&mut s, "M = Midtpunkt(A, C)");
+    let r = eval(&mut s, 1, "Avstand(A, M)", CasMode::Exact);
+    assert_eq!(answer(&r), "1.58113883");
+    assert!(mark(&r).is_some());
+}
+
+#[test]
+fn the_unknown_of_a_solve_row_is_not_in_the_mark() {
+    let mut s = Session::new();
+    make(&mut s, "t = 1");
+    let solved = eval(&mut s, 1, "t^2 = 4", CasMode::Solve);
+    assert_eq!(answer(&solved), "t = -2 ∨ t = 2");
+    assert_eq!(mark(&solved), None);
+}

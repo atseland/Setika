@@ -381,7 +381,7 @@ Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
 - `cas_move_to_space` sjekker flyttetilbudet mot en ny utregning av alle radene, ikke mot de
   huskede.
 
-Radene er de samme: låsetesten `tests/cas_rows_unchanged.rs` har fått ni tilfeller som logger
+Radene er de samme: låsetesten `skolecas-api/tests/it/cas_rows_unchanged.rs` har fått ni tilfeller som logger
 radene etter hvert steg (flytte punkt, glider, endret rad med `$n` og definisjoner under, angre og
 gjøre om, skjule og omdøpe, celler og følger, utsnitt flyttet før en flytting, Codex F1–F3, og
 flytting i en lastet fil der objektene har rader). Fasiten for dem er laget med koden før
@@ -611,7 +611,7 @@ målt; den fila åpnes ikke i `e2e:ytelse`.
 ## Retting av cas_rows (11. desember 2026)
 
 Retter flaskehals 1–3 under (grenen `t3/optimize-cas-rows`). Radene som sendes til grensesnittet
-er de samme som før: `crates/skolecas-api/tests/cas_rows_unchanged.rs` låser svarene og radene
+er de samme som før: `crates/skolecas-api/tests/it/cas_rows_unchanged.rs` låser svarene og radene
 (plan og rom) for mangekanter, skjæringer, like kall, merker og R-a, avvist omskriving, flyttet
 utsnitt, grafikkvalg, lastet fil, referanser og rommet mot `tests/data/cas_rows_golden.json`,
 laget med koden før rettingen. Formatet, angreloggen og DTO-ene er ikke endret.

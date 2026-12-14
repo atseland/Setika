@@ -198,6 +198,7 @@ Funn merkes [kode] eller [docs].
 5. Neste område. Python og CAS tidlig, fordi de trolig har flest e2e-tester som hører hjemme på et lavere lag (antakelse).
 
 ### Rust: færre testbinærer (T3, forslag)
+- **Bygget for `skolecas-api` (2026-12-14, K5):** de 69 testfilene ligger som moduler i `crates/skolecas-api/tests/it/` (én binær `it`; `contract` er egen binær). Delte hjelpere ligger i `tests/it/common.rs`, uten `allow(dead_code)`. Kjør én fil: `cargo nextest run -p skolecas-api -E 'test(/^vectors::/)'`. De andre cratene er ikke gjort.
 - Det finnes ca. 1350 Rust-tester: 950 under `crates/*/tests/` og 404 i `src/`. Testene under `tests/` ligger i 117 filer pluss `contract/main.rs`, altså 118 programmer som lenkes hver for seg, og `cargo test` kjører dem etter hverandre. `skolecas-api` har 40 slike filer, `skolecas-geo` 33 og `skolecas-cas` 25.
 - Forslag: én binær per crate (`tests/it/main.rs` med én modul per dagens fil). Testene og filtreringen på navn er som før: `cargo test -p skolecas-api --test it cas_tool_rows`.
 - `contract` blir stående som egen binær, fordi kommandoen i `CLAUDE.md` peker på den. `fuzz` i `skolecas-cas` og `perf` i `skolecas-space` beholdes også, eller `.github/workflows/slow-tests.yml` oppdateres.
