@@ -144,6 +144,10 @@ fn a_count_no_form_accepts_is_not_given_a_semicolon_suggestion() {
     // `Histogram(1; 2, 3, 4)` ville ikke virket heller: kallet blir stående og meldes av motoren.
     assert!(parse("Histogram(1, 2, 3, 4)").is_ok());
     assert!(parse("Sorter(3, 1, 2)").is_ok());
+    // Løse tall er ingen liste: `Histogram(1; 2)` ville heller ikke virket.
+    assert!(parse("Histogram(1, 2)").is_ok());
+    assert!(parse("Del(3, 1)").is_ok());
+    assert_eq!(error_code("Del(l, 1)"), "parse.optionsSemicolon");
 }
 
 #[test]

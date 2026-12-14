@@ -82,6 +82,8 @@ fn a_list_command_with_the_wrong_arguments_is_an_error_never_a_call_left_as_writ
         "Unik(2, 1, 2)",
         "Boksplott(1, 2, 3, 4)",
         "Histogram(1, 2, 3, 4)",
+        "Histogram(1, 2)",
+        "Del(3, 1)",
         "Sorter(3)",
         "Snu(3)",
         "Unik(3)",

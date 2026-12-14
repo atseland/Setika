@@ -388,11 +388,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Statistics,
         &["Forklaringsgrad", "R2", "RSquared"],
-        &[
-            f(KF | C, &["Regresjon"]),
-            f(KF | C, &["Punkt", "Punkt", "…", "Funksjon"]),
-            f(KF | C, &["Punktliste", "Funksjon"]),
-        ],
+        &[f(KF | C, &["Regresjon"]), f(KF | C, &["Punktliste", "Funksjon"])],
         [
             "Forklaringsgraden R² til en regresjon, eller til en funksjon mot datapunkter.",
             "Forklaringsgraden R² til ein regresjon, eller til ein funksjon mot datapunkt.",

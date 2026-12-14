@@ -1003,3 +1003,22 @@ fn an_example_with_setup_is_accepted_from_the_last_row() {
     assert_eq!(prepared.added.len(), 2);
     assert_eq!(s.cas_rows().len(), 3);
 }
+
+/// Malen som settes inn for listekommandoene har valgene etter semikolon, og `…` er aldri en
+/// plassholder (Q2).
+#[test]
+fn list_command_templates_put_the_options_after_a_semicolon() {
+    let s = session();
+    for (word, id, insert) in [
+        ("Forklaringsgr", "Forklaringsgrad", "Forklaringsgrad(<Punktliste>; <Funksjon>)"),
+        ("Filtre", "Filtrer", "Filtrer(<Liste>; <Vilkår>)"),
+        ("Histo", "Histogram", "Histogram(<Liste>; <Antall>)"),
+        ("Punkt", "Punkter", "Punkter(<x-liste>; <y-liste>)"),
+    ] {
+        let c = at_end(&s, word, &context(Field::Cas));
+        let found = c.suggestions.iter().filter(|x| x.id == id);
+        let inserts: Vec<_> = found.map(|x| x.insert.as_str()).collect();
+        assert!(inserts.contains(&insert), "{id}: {inserts:?}");
+        assert!(inserts.iter().all(|i| !i.contains('…')), "{id}: {inserts:?}");
+    }
+}

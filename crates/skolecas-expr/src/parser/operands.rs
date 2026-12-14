@@ -195,6 +195,11 @@ impl Parser {
                 if let Some(main) = commands::strict_main(&name)
                     && args.len() > main
                     && commands::accepts_count(&name, args.len())
+                    // `Histogram(1, 2)`: løse tall er ingen liste, og `Histogram(1; 2)` hjelper ikke.
+                    && !(matches!(args.first(), Some(Expr::Number(_)))
+                        && [commands::Owner::List, commands::Owner::Path]
+                            .iter()
+                            .any(|o| commands::find_any_case(*o, &name).is_some()))
                 {
                     let example = crate::to_text(&Expr::Call { name: name.clone(), args });
                     return fail(msg!("parse.optionsSemicolon", name = &name, example = example));
