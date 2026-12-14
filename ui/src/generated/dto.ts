@@ -180,7 +180,7 @@ export type InputResult =
   | { status: "ok"; object: ObjectDto }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
-/** Knappen som ble brukt på en CAS-rad. Filmodellen eier typen; API-kontrakten bruker den som den er. */
+/** Knappen som ble brukt på en CAS-rad. */
 export type CasMode = "exact" | "numeric" | "solve" | "factor" | "expand" | "derivative" | "integral" | "nSolve" | "keep";
 
 /** Hvor godt utfallet av en CAS-rad er. */

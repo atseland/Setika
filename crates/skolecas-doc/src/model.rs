@@ -383,7 +383,7 @@ pub enum Interpretation {
     Equation,
 }
 
-/// Knappen som ble brukt på en CAS-rad. Filmodellen eier typen; API-kontrakten bruker den som den er.
+/// Knappen som ble brukt på en CAS-rad.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CasMode {
