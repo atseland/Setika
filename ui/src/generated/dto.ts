@@ -1699,7 +1699,7 @@ export interface Outcome {
   /** Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger). */
   inexact: boolean;
   approximation: Approximation | null;
-  /** Kommandoen som gir samme verdi i algebrafeltet; bare `P(X ≤ b)` har en. */
+  /** Kommandoen som gir samme verdi i en CAS-rad; bare `P(X ≤ b)` har en. */
   command: string | null;
   chart: Chart;
 }

@@ -31,7 +31,7 @@ pub struct ConicDto {
 }
 
 pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
-    let GeoValue::Conic(c) = &object.value else { return None };
+    let GeoValue::Conic(_) = &object.value else { return None };
     Some(ConicDto { general: object.style.look.general_form })
 }
 
