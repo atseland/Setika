@@ -167,3 +167,20 @@ fn an_edge_root_and_its_close_neighbour_are_both_given() {
     let got = shown("NLøs(sqrt(x)*(x-0.0000005)*(x+e^x)=0)");
     assert_eq!(got, "{x = 0, x = 0.0000005}");
 }
+
+#[test]
+fn a_slowly_repeating_equation_is_still_endless_without_an_interval() {
+    let got = shown("NLøs(sin(x/200000)=0.5; x)");
+    assert!(got.starts_with("FEIL"), "{got}");
+}
+
+#[test]
+fn a_one_item_list_solves_like_the_equation() {
+    close(&numbers(&shown("NLøs({x^2 = 4}; x)")), &[-2.0, 2.0], 1e-14);
+}
+
+#[test]
+fn a_heavy_system_falls_back_to_the_numeric_search() {
+    let got = shown("NLøs({y=(x+1)^10-(x-2)^10+x, x^2+y^2=4}; x, y)");
+    assert_eq!(numbers(&got).len(), 4, "{got}");
+}

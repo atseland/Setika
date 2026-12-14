@@ -71,8 +71,21 @@ const TANGENT: f64 = 1e-9;
 /// `x² − 2x + 1` har avrundingsfeil i bunnen som ikke er mindre enn tallene i leddene).
 /// Begge deler skalerer med funksjonen, så å gange den med en konstant gir samme svar.
 fn is_tangent_root(f: &dyn Fn(f64) -> f64, m: f64, around: f64) -> bool {
+    // Nabopunktene i søket kan ligge langt unna (hele tallinja er prøvd med steg på flere enheter),
+    // og da er `|f|` der så stor at nesten alt ser ut som en bunn. Mål også tett ved `m`.
+    let reach = (1e-4 * m.abs().max(1.0)).min(1e-2);
+    let around = around.min(f(m - reach).abs()).min(f(m + reach).abs());
     let bottom = f(m);
-    let scatter = noise(f, m, bottom, 1e-10 * m.abs().max(1.0));
+    let step = 64.0 * f64::EPSILON * m.abs().max(1.0);
+    let scatter = (1..=4).map(|k| noise(f, m, bottom, f64::from(k) * step)).fold(0.0, f64::max);
+    // Avrundingen i bunnen er ikke mindre enn tallene i leddene, som for et utvidet uttrykk ligner
+    // `f` en enhet unna. Støyen kan være flat (alle prøvene like), så den måles ikke bare i bunnen.
+    let size = [m - 1.0, m + 1.0]
+        .into_iter()
+        .map(|x| f(x).abs())
+        .filter(|v| v.is_finite())
+        .fold(0.0, f64::max);
+    let scatter = if size > 1e-100 { scatter.max(size * f64::EPSILON) } else { scatter };
     bottom.abs() <= TANGENT * around + 16.0 * scatter
 }
 

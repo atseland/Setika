@@ -211,19 +211,24 @@ pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solu
 
 /// Numeriske løsninger av en likning eller et system.
 pub fn nsolve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
-    if let Some(found) = solve::exact_first(expr, vars, None) {
+    if let Some(found) = solve::exact_first(expr, vars, None)? {
         return Ok(found);
     }
-    budget::run(&[expr], || match as_equations(expr) {
+    budget::run(&[expr], || numeric_solve(expr, vars))
+}
+
+/// Det numeriske søket alene, i budsjettet kalleren har satt opp.
+fn numeric_solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
+    match as_equations(expr) {
         Expr::List(items) if items.len() > 1 => solve::numeric_system(&items, vars),
-        Expr::List(items) if items.len() == 1 => nsolve(&items[0], vars),
+        Expr::List(items) if items.len() == 1 => numeric_solve(&items[0], vars),
         e => solve::numeric_roots(&e, &unknown(&e, vars)?, None),
-    })
+    }
 }
 
 /// Alle numeriske løsninger i `[a, b]`.
 pub fn nsolve_interval(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
-    if let Some(found) = solve::exact_first(expr, &[var.to_owned()], Some((a, b))) {
+    if let Some(found) = solve::exact_first(expr, &[var.to_owned()], Some((a, b)))? {
         return Ok(found);
     }
     budget::run(&[expr], || solve::numeric_roots(&as_equations(expr), var, Some((a, b))))

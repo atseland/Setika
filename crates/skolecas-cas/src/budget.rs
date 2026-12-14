@@ -206,6 +206,24 @@ pub fn with_time_limit<T>(limit: Duration, job: impl FnOnce() -> T) -> T {
     job()
 }
 
+/// Kjør `job` utenfor budsjettet som gjelder nå, så et kall inn i motoren i den får et eget (og
+/// kanskje kortere, se [`with_time_limit`]). Det ytre budsjettet er urørt når `job` er ferdig, og
+/// tiden `job` brukte teller ikke mot det.
+pub(crate) fn outside<T>(job: impl FnOnce() -> T) -> T {
+    /// Setter det ytre budsjettet tilbake, også når `job` går i panic.
+    struct Restore(Option<State>, Duration);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let spent = clock().saturating_sub(self.1);
+            STATE.with(|cell| {
+                cell.set(self.0.map(|s| State { start: s.start + spent, ..s }));
+            });
+        }
+    }
+    let _restore = Restore(STATE.with(Cell::take), clock());
+    job()
+}
+
 /// Meld forbruk. `true` betyr at budsjettet er brukt opp og løkken skal avslutte.
 pub(crate) fn charge(units: u64) -> bool {
     STATE.with(|cell| {

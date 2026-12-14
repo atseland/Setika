@@ -94,7 +94,7 @@ fn roots_one_apart_far_out_are_kept_apart() {
 #[test]
 fn noise_around_a_double_root_is_still_one_root() {
     // Utgangen er grunnet i avrundingsstøy: 1 - 2x + x^2 har en dobbeltrot i 1.
-    near(&roots("x^2 - 2*x + 1", 0.5, 1.7), &[1.], 1e-6);
+    near(&roots("x^2 - 2*x + 1", 0., 2.), &[1.], 1e-6);
     near(&roots("x^3 - 3*x^2 + 3*x - 1", 0.5, 1.7), &[1.], 1e-3);
 }
 
@@ -154,4 +154,17 @@ fn a_parabola_and_a_cosine_meet_twice() {
 fn a_simple_system_still_has_all_its_solutions() {
     let found = system(2, &["x^2 + y^2 - 25", "x - y - 1"]);
     assert_eq!(found.len(), 2, "{found:?}");
+}
+
+#[test]
+fn a_wide_interval_gives_no_false_tangent_roots() {
+    assert!(roots("cos(x) - 1 - 1e-12", -300., 300.).is_empty());
+    assert!(roots("(x - 500)^2 * (2 + sin(x)) + 1e-12", 400., 600.).is_empty());
+    assert!(roots_global(&fun("cos(x) - 1 - 1e-9"), &|_| false).is_empty());
+}
+
+#[test]
+fn a_wide_interval_still_finds_real_tangent_roots() {
+    assert_eq!(roots("cos(x) - 1", -300., 300.).len(), 95);
+    near(&roots("(x - 500)^2 * (2 + sin(x))", 400., 600.), &[500.], 1e-6);
 }

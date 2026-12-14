@@ -19,19 +19,27 @@ pub(crate) fn exact_first(
     expr: &Expr,
     vars: &[String],
     range: Option<(f64, f64)>,
-) -> Option<Vec<Solution>> {
+) -> Result<Option<Vec<Solution>>> {
     let approximated = budget::peek_approximated();
     let incomplete = budget::take_incomplete();
-    let found =
+    // Kommandoene kjører allerede i ett budsjett: uten `outside` ville forsøket spist av det, og
+    // gått det tomt, hadde det numeriske søket fått `TooLarge` uten å ha regnet.
+    let found = budget::outside(|| {
         budget::with_time_limit(EXACT_LIMIT, || budget::run(&[expr], || exact(expr, vars, range)))
-            .ok()
-            .flatten();
+    });
     budget::set_approximated(approximated);
     budget::take_incomplete();
     if incomplete {
         budget::mark_incomplete();
     }
-    found
+    match found {
+        Ok(found) => Ok(found),
+        // Uendelig mange løsninger er et bevist svar, ikke noe søket skal prøve på nytt.
+        Err(CasError::Unsupported(m)) if m.code == "cas.verySolutions" => {
+            Err(CasError::Unsupported(m))
+        }
+        Err(_) => Ok(None),
+    }
 }
 
 fn exact(expr: &Expr, vars: &[String], range: Option<(f64, f64)>) -> Result<Option<Vec<Solution>>> {
@@ -78,6 +86,9 @@ fn exact_equation(
         Some(_) => return Ok(None),
     };
     // En periodisk familie uten intervall er uendelig mange løsninger: der gjelder dagens melding.
+    if range.is_none() && !roots.all && roots.list.iter().any(|r| r.param.is_some()) {
+        return unsupported(msg!("cas.verySolutions"));
+    }
     // Røtter som bare er funnet av et søk, er ikke bevist; det gjør det numeriske søket bedre.
     if roots.all || roots.list.iter().any(|r| r.param.is_some() || !(r.exact || r.proven)) {
         return Ok(None);
