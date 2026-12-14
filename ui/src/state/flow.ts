@@ -1,7 +1,7 @@
 // Flyten i grensesnittet: beskjeder med «Angre», og de motorkommandoene den trenger
 // (crates/skolecas-api/src/flow.rs og sheet/clipboard.rs).
 import { t } from "../i18n";
-import { change, documentState, pauseAll } from "../state";
+import { change, documentState, pauseAll } from "./index";
 import "../styles/flow.css";
 import { inform } from "./toast";
 import type { Wording } from "../shared/wording";

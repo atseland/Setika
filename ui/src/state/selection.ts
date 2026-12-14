@@ -1,7 +1,7 @@
 // Objektene som er merket for felles endring, og hvilke egenskapsdialogen viser.
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { onNewDocument, onSurfaceChange } from "./documentScope";
-import { objects } from "../state";
+import { objects } from "./index";
 
 export const [marked, setMarked] = createSignal<ReadonlySet<number>>(new Set<number>());
 

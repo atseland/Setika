@@ -11,7 +11,7 @@ import {
   type ExamStatus,
   type ExamSummary,
 } from "../backend/prefsApi";
-import { fail } from "../state";
+import { fail } from "./index";
 import { inform } from "./toast";
 import { inApp } from "../backend/transport";
 

@@ -12,7 +12,7 @@ import {
   type GraphicsSettings,
 } from "../backend/prefsApi";
 import { orbit, restoreOrbit } from "../space/orbit";
-import { fail, holdDrawing, refresh, releaseDrawing, revision } from "../state";
+import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "../backend/transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";

@@ -4,7 +4,7 @@ import { api, type SurfaceKind } from "../backend/api";
 import { APPS, type AppId, type ToolId } from "../generated/contract";
 import type { Key } from "../i18n";
 import { newest, serial } from "../backend/queue";
-import { change, documentState, fail, refresh, revision } from "../state";
+import { change, documentState, fail, refresh, revision } from "./index";
 
 export { APPS, type AppId };
 
