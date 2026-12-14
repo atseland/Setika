@@ -416,6 +416,16 @@ describe("Besvarelsen", () => {
     assert.ok(first.includes("Binomisk(20, 0.3): P(X ≥ 8)"), first);
     assert.ok(first.includes("0.2277282026"), first);
 
+    // Og PDF-en.
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    const pages = t.page.locator(".delivery-preview .d-page");
+    await pages.first().waitFor();
+    await t.idle();
+    const printed = (await pages.allInnerTexts()).join("\n");
+    for (const text of ["Binomisk(20, 0.3): P(X ≥ 8)", "0.2277282026", "P(3 ≤ X ≤ 6)"]) {
+      assert.ok(printed.includes(text), `${text} i PDF-en:\n${printed}`);
+    }
+
     await t.rpc("test_set_dialog_path", { name: "poster.skcas" });
     await t.rpc("save", { saveAs: true });
     await t.rpc("new_document", {});

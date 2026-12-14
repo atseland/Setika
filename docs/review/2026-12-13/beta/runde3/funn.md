@@ -63,9 +63,10 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 
 ## B20
 
-**Status (grenen `t3/include-probability-answers`, 2026-12-14):** ikke bygget. Venter på valg fra brukeren, fordi veien som følger mønsteret for vedlegg krever en endring i filformatet.
-- [kode] Besvarelsen får innhold utenom CAS-radene bare som vedlegg per oppgave: `Task::attach_sheet` og `Task::attach_python` (filformat 3.3) gjennom `answer_view` til `delivered` (`delivery.rs`) og blokkene i `DeliveryPages.tsx`.
-- [kode] Panelet lagrer én tilstand per oppgave (`Task::probability`). Et vedlegg viser derfor bare den siste utregningen, og det hører ikke til en deloppgave.
-- [kode] Grafen i panelet tegnes på canvas i grensesnittet (`ProbabilityChart.tsx`). Figurene i PDF-en er SVG fra motoren, så grafen er ikke en enkel kopi av mønsteret.
-- O1 (agentens forslag): vedlegget «Sannsynlighet» ved siden av Regneark og Python. Motoren regner ut panelets innstillinger på nytt når besvarelsen lages, så alle tre intervalltypene kommer med. Det krever det nye feltet `attachProbability` i oppgaven (filformat 3.5).
-- O2: «Sett inn i CAS» i panelet for alle tre intervalltypene. Det krever ingen formatendring, gir flere utregninger og hører til deloppgaven. PDF-en viser da kommandoen (`1 - Binomisk(20, 0.3, 7, sann)`), ikke `P(X ≥ 8)`.
+**Status (grenen `t3/include-probability-answers`, 2026-12-14):** bygget etter brukerens valg O3 (2026-12-14): posten i deloppgaven, filformat 3.5. Grafen og hypotesetestene er ikke med (brukerens valg).
+- [kode] Knappen «Sett inn i besvarelsen» i sannsynlighetspanelet (`ProbabilityDistribution.tsx`) sender innstillingene som vises, til `probability_post`. Motoren legger en post nederst i 2D-loggen, altså i den siste deloppgaven, der en ny CAS-rad også havner (`Session::cas_add_post`). Posten følger ●/○, Slett og Angre som andre rader.
+- [kode] Posten lagrer fordeling, parametre, intervall og grensene (`probability::Post`), i fila som feltet `probability` på CAS-raden (`skolecas-doc`, format 3.5). Inndatateksten skrives ut fra posten, og svaret regnes ut på nytt hver gang loggen regnes (`cas_rows::post_row`). Det lagrede svaret er ikke fasit. Filer i 3.4 og eldre åpnes uendret.
+- [kode] Visning i loggen, besvarelsen og PDF-en: «Binomisk(20, 0.3): P(X ≥ 8)» og svaret `≈ 0.2277282026`. `=`/`≈` og antall sifre følger regelen for fordelingskommandoer i CAS (ti sifre). I loggen er posten ikke et felt, har merket «Sannsynlighet» og verken øye eller «Neste steg».
+- [kode] `probability_save` beholder panelets siste tilstand som før.
+- Avvik fra briefen: eksempelet «≈ 0,2277» får ikke komma eller fire sifre. Dokumentet har ingen innstilling for desimaltegn (CAS viser `.`), og CAS-regelen gir ti sifre.
+- Tester: `probability_posts.rs` i skolecas-api (lagring, omregning, 3.4-fil uendret, ●/○, angre, glider, slettet parameter), utvidet `every_row_choice_survives_the_tag` og e2e i `besvarelse.test.mjs` (to poster i to deloppgaver, besvarelsen, PDF-forhåndsvisningen, lagre og åpne).
