@@ -42,9 +42,12 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   // cellen videre der, så det som skrives etter Ctrl+S, ikke går tapt.
   onSettled(() =>
     onPendingEdits(() => {
-      if (changedCell(untrack(editing))) {
+      const current = untrack(editing);
+      if (current && changedCell(current)) {
         commit();
-        if (document.activeElement === dom.bar) begin("bar");
+        // Det sendte er nå cellens innhold (lesingen av rutenettet ser det først etter neste flush).
+        if (document.activeElement === dom.bar)
+          setEditing({ ...current, mode: "bar", original: current.text });
       }
       return settled();
     }),
