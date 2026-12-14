@@ -241,6 +241,7 @@ mod macos {
 #[cfg(windows)]
 mod webview2 {
     use ::windows::core::{HSTRING, Interface};
+    use skolecas_api::msg;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_7, ICoreWebView2Environment6,
     };
