@@ -1,0 +1,672 @@
+# binomial [10.0, 0.5]
+spread 1.5811388300841898 bounds (3.0, 7.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.0009765624999999889 upper 1.0
+x 0.0 cdf 0.0009765624999999889 upper 1.0
+x 1e-9 cdf 0.0009765624999999889 upper 1.0
+x 0.5 cdf 0.0009765624999999889 upper 0.9990234375
+x 2.9999999999 cdf 0.1718750000000014 upper 0.9453124999999996
+x 3.0 cdf 0.1718750000000014 upper 0.9453124999999996
+x 3.0000000001 cdf 0.1718750000000014 upper 0.9453124999999996
+x 3.0000000011 cdf 0.1718750000000014 upper 0.8281249999999986
+x 10.0 cdf 1.0 upper 0.0009765624999999889
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(11)
+ub 1e-10 Some(10)
+ub 1e-9 Some(10)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(10.0), None))
+solve Between 1e-9 Some((Some(5.0), Some(5.0)))
+solve Left 0.01 Some((None, Some(1.0)))
+solve Right 0.01 Some((Some(9.0), None))
+solve Between 0.01 Some((Some(5.0), Some(5.0)))
+solve Left 0.05 Some((None, Some(2.0)))
+solve Right 0.05 Some((Some(8.0), None))
+solve Between 0.05 Some((Some(5.0), Some(5.0)))
+solve Left 0.171875 Some((None, Some(3.0)))
+solve Right 0.171875 Some((Some(7.0), None))
+solve Between 0.171875 Some((Some(5.0), Some(5.0)))
+solve Left 0.5 Some((None, Some(5.0)))
+solve Right 0.5 Some((Some(5.0), None))
+solve Between 0.5 Some((Some(4.0), Some(6.0)))
+solve Left 0.95 Some((None, Some(8.0)))
+solve Right 0.95 Some((Some(2.0), None))
+solve Between 0.95 Some((Some(2.0), Some(8.0)))
+solve Left 0.99999 Some((None, Some(10.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(10.0)))
+solve Left 0.999999999999 Some((None, Some(10.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(10.0)))
+solve Left 1.0 Some((None, Some(10.0)))
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 Some((Some(0.0), Some(10.0)))
+# binomial [1000.0, 0.01]
+spread 3.146426544510455 bounds (7.0, 13.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 4.317124741070644e-5 upper 1.0
+x 0.0 cdf 4.317124741070644e-5 upper 1.0
+x 1e-9 cdf 4.317124741070644e-5 upper 1.0
+x 0.5 cdf 4.317124741070644e-5 upper 0.9999568287525893
+x 2.9999999999 cdf 0.010072654772019877 upper 0.9973205680062075
+x 3.0 cdf 0.010072654772019877 upper 0.9973205680062075
+x 3.0000000001 cdf 0.010072654772019877 upper 0.9973205680062075
+x 3.0000000011 cdf 0.010072654772019877 upper 0.9899273452279801
+x 10.0 cdf 0.5830408033008192 upper 0.5426994078247555
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(1001)
+ub 1e-10 Some(36)
+ub 1e-9 Some(34)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(34.0), None))
+solve Between 1e-9 Some((Some(10.0), Some(10.0)))
+solve Left 0.01 Some((None, Some(3.0)))
+solve Right 0.01 Some((Some(18.0), None))
+solve Between 0.01 Some((Some(10.0), Some(10.0)))
+solve Left 0.05 Some((None, Some(5.0)))
+solve Right 0.05 Some((Some(15.0), None))
+solve Between 0.05 Some((Some(10.0), Some(10.0)))
+solve Left 0.171875 Some((None, Some(7.0)))
+solve Right 0.171875 Some((Some(13.0), None))
+solve Between 0.171875 Some((Some(9.0), Some(11.0)))
+solve Left 0.5 Some((None, Some(10.0)))
+solve Right 0.5 Some((Some(10.0), None))
+solve Between 0.5 Some((Some(8.0), Some(12.0)))
+solve Left 0.95 Some((None, Some(15.0)))
+solve Right 0.95 Some((Some(5.0), None))
+solve Between 0.95 Some((Some(4.0), Some(17.0)))
+solve Left 0.99999 Some((None, Some(26.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(27.0)))
+solve Left 0.999999999999 Some((None, Some(39.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(39.0)))
+solve Left 1.0 Some((None, Some(1000.0)))
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 Some((Some(0.0), Some(1000.0)))
+# binomial [10.0, 0.0]
+spread 1.0 bounds (0.0, 0.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 1.0 upper 1.0
+x 0.0 cdf 1.0 upper 1.0
+x 1e-9 cdf 1.0 upper 1.0
+x 0.5 cdf 1.0 upper 0.0
+x 2.9999999999 cdf 1.0 upper 0.0
+x 3.0 cdf 1.0 upper 0.0
+x 3.0000000001 cdf 1.0 upper 0.0
+x 3.0000000011 cdf 1.0 upper 0.0
+x 10.0 cdf 1.0 upper 0.0
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(11)
+ub 1e-10 Some(0)
+ub 1e-9 Some(0)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(0.0), None))
+solve Between 1e-9 Some((Some(0.0), Some(0.0)))
+solve Left 0.01 Some((None, Some(0.0)))
+solve Right 0.01 Some((Some(0.0), None))
+solve Between 0.01 Some((Some(0.0), Some(0.0)))
+solve Left 0.05 Some((None, Some(0.0)))
+solve Right 0.05 Some((Some(0.0), None))
+solve Between 0.05 Some((Some(0.0), Some(0.0)))
+solve Left 0.171875 Some((None, Some(0.0)))
+solve Right 0.171875 Some((Some(0.0), None))
+solve Between 0.171875 Some((Some(0.0), Some(0.0)))
+solve Left 0.5 Some((None, Some(0.0)))
+solve Right 0.5 Some((Some(0.0), None))
+solve Between 0.5 Some((Some(0.0), Some(0.0)))
+solve Left 0.95 Some((None, Some(0.0)))
+solve Right 0.95 Some((Some(0.0), None))
+solve Between 0.95 Some((Some(0.0), Some(0.0)))
+solve Left 0.99999 Some((None, Some(0.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(0.0)))
+solve Left 0.999999999999 Some((None, Some(0.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(0.0)))
+solve Left 1.0 Some((None, Some(10.0)))
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 Some((Some(0.0), Some(10.0)))
+# binomial [10.0, 1.0]
+spread 1.0 bounds (10.0, 10.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.0 upper 1.0
+x 0.0 cdf 0.0 upper 1.0
+x 1e-9 cdf 0.0 upper 1.0
+x 0.5 cdf 0.0 upper 1.0
+x 2.9999999999 cdf 0.0 upper 1.0
+x 3.0 cdf 0.0 upper 1.0
+x 3.0000000001 cdf 0.0 upper 1.0
+x 3.0000000011 cdf 0.0 upper 1.0
+x 10.0 cdf 1.0 upper 1.0
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(11)
+ub 1e-10 Some(10)
+ub 1e-9 Some(10)
+ub 0.9999999999 Some(10)
+solve Left 1e-9 Some((None, Some(10.0)))
+solve Right 1e-9 Some((Some(10.0), None))
+solve Between 1e-9 Some((Some(10.0), Some(10.0)))
+solve Left 0.01 Some((None, Some(10.0)))
+solve Right 0.01 Some((Some(10.0), None))
+solve Between 0.01 Some((Some(10.0), Some(10.0)))
+solve Left 0.05 Some((None, Some(10.0)))
+solve Right 0.05 Some((Some(10.0), None))
+solve Between 0.05 Some((Some(10.0), Some(10.0)))
+solve Left 0.171875 Some((None, Some(10.0)))
+solve Right 0.171875 Some((Some(10.0), None))
+solve Between 0.171875 Some((Some(10.0), Some(10.0)))
+solve Left 0.5 Some((None, Some(10.0)))
+solve Right 0.5 Some((Some(10.0), None))
+solve Between 0.5 Some((Some(10.0), Some(10.0)))
+solve Left 0.95 Some((None, Some(10.0)))
+solve Right 0.95 Some((Some(10.0), None))
+solve Between 0.95 Some((Some(10.0), Some(10.0)))
+solve Left 0.99999 Some((None, Some(10.0)))
+solve Right 0.99999 Some((Some(10.0), None))
+solve Between 0.99999 Some((Some(10.0), Some(10.0)))
+solve Left 0.999999999999 Some((None, Some(10.0)))
+solve Right 0.999999999999 Some((Some(10.0), None))
+solve Between 0.999999999999 Some((Some(10.0), Some(10.0)))
+solve Left 1.0 Some((None, Some(10.0)))
+solve Right 1.0 Some((Some(1.0), None))
+solve Between 1.0 Some((Some(1.0), Some(10.0)))
+# binomial [20.0, 0.0001]
+spread 0.0447191234261138 bounds (0.0, 0.0)
+rounded 0 1234.57
+rounded 2 1234.5679
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.9980018988604843 upper 1.0
+x 0.0 cdf 0.9980018988604843 upper 1.0
+x 1e-9 cdf 0.9980018988604843 upper 1.0
+x 0.5 cdf 0.9980018988604843 upper 0.0019981011395156572
+x 2.9999999999 cdf 0.9999999999995162 upper 1.1385474298525134e-9
+x 3.0 cdf 0.9999999999995162 upper 1.1385474298525134e-9
+x 3.0000000001 cdf 0.9999999999995162 upper 1.1385474298525134e-9
+x 3.0000000011 cdf 0.9999999999995162 upper 4.838802274450051e-13
+x 10.0 cdf 1.0 upper 1.845881092664478e-35
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(21)
+ub 1e-10 Some(3)
+ub 1e-9 Some(3)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(3.0), None))
+solve Between 1e-9 Some((Some(0.0), Some(0.0)))
+solve Left 0.01 Some((None, Some(0.0)))
+solve Right 0.01 Some((Some(0.0), None))
+solve Between 0.01 Some((Some(0.0), Some(0.0)))
+solve Left 0.05 Some((None, Some(0.0)))
+solve Right 0.05 Some((Some(0.0), None))
+solve Between 0.05 Some((Some(0.0), Some(0.0)))
+solve Left 0.171875 Some((None, Some(0.0)))
+solve Right 0.171875 Some((Some(0.0), None))
+solve Between 0.171875 Some((Some(0.0), Some(0.0)))
+solve Left 0.5 Some((None, Some(0.0)))
+solve Right 0.5 Some((Some(0.0), None))
+solve Between 0.5 Some((Some(0.0), Some(0.0)))
+solve Left 0.95 Some((None, Some(0.0)))
+solve Right 0.95 Some((Some(0.0), None))
+solve Between 0.95 Some((Some(0.0), Some(0.0)))
+solve Left 0.99999 Some((None, Some(1.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(1.0)))
+solve Left 0.999999999999 Some((None, Some(3.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(3.0)))
+solve Left 1.0 Some((None, Some(20.0)))
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 Some((Some(0.0), Some(20.0)))
+# binomial [20.0, 0.9999]
+spread 0.04471912342611134 bounds (20.0, 20.0)
+rounded 0 1234.57
+rounded 2 1234.5679
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 9.999999999977855e-81 upper 1.0
+x 0.0 cdf 9.999999999977855e-81 upper 1.0
+x 1e-9 cdf 9.999999999977855e-81 upper 1.0
+x 0.5 cdf 9.999999999977855e-81 upper 1.0
+x 2.9999999999 cdf 1.1396770305968866e-65 upper 1.0
+x 3.0 cdf 1.1396770305968866e-65 upper 1.0
+x 3.0000000001 cdf 1.1396770305968866e-65 upper 1.0
+x 3.0000000011 cdf 1.1396770305968866e-65 upper 1.0
+x 10.0 cdf 1.845881092662406e-35 upper 1.0
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(21)
+ub 1e-10 Some(20)
+ub 1e-9 Some(20)
+ub 0.9999999999 Some(17)
+solve Left 1e-9 Some((None, Some(17.0)))
+solve Right 1e-9 Some((Some(20.0), None))
+solve Between 1e-9 Some((Some(20.0), Some(20.0)))
+solve Left 0.01 Some((None, Some(20.0)))
+solve Right 0.01 Some((Some(20.0), None))
+solve Between 0.01 Some((Some(20.0), Some(20.0)))
+solve Left 0.05 Some((None, Some(20.0)))
+solve Right 0.05 Some((Some(20.0), None))
+solve Between 0.05 Some((Some(20.0), Some(20.0)))
+solve Left 0.171875 Some((None, Some(20.0)))
+solve Right 0.171875 Some((Some(20.0), None))
+solve Between 0.171875 Some((Some(20.0), Some(20.0)))
+solve Left 0.5 Some((None, Some(20.0)))
+solve Right 0.5 Some((Some(20.0), None))
+solve Between 0.5 Some((Some(20.0), Some(20.0)))
+solve Left 0.95 Some((None, Some(20.0)))
+solve Right 0.95 Some((Some(20.0), None))
+solve Between 0.95 Some((Some(20.0), Some(20.0)))
+solve Left 0.99999 Some((None, Some(20.0)))
+solve Right 0.99999 Some((Some(19.0), None))
+solve Between 0.99999 Some((Some(19.0), Some(20.0)))
+solve Left 0.999999999999 Some((None, Some(20.0)))
+solve Right 0.999999999999 Some((Some(17.0), None))
+solve Between 0.999999999999 Some((Some(17.0), Some(20.0)))
+solve Left 1.0 Some((None, Some(20.0)))
+solve Right 1.0 Some((Some(1.0), None))
+solve Between 1.0 Some((Some(1.0), Some(20.0)))
+# hypergeometric [50.0, 10.0, 5.0]
+spread 0.8571428571428572 bounds (0.0, 2.0)
+rounded 0 1234.6
+rounded 2 1234.568
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.31056278200458004 upper 1.0
+x 0.0 cdf 0.31056278200458004 upper 1.0
+x 1e-9 cdf 0.31056278200458004 upper 1.0
+x 0.5 cdf 0.31056278200458004 upper 0.68943721799542
+x 2.9999999999 cdf 0.9959164794502443 upper 0.04826030319621096
+x 3.0 cdf 0.9959164794502443 upper 0.04826030319621096
+x 3.0000000001 cdf 0.9959164794502443 upper 0.04826030319621096
+x 3.0000000011 cdf 0.9959164794502443 upper 0.004083520549755719
+x 10.0 cdf 1.0 upper 0.0
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 Some(6)
+ub 1e-10 Some(5)
+ub 1e-9 Some(5)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(5.0), None))
+solve Between 1e-9 Some((Some(1.0), Some(1.0)))
+solve Left 0.01 Some((None, Some(0.0)))
+solve Right 0.01 Some((Some(3.0), None))
+solve Between 0.01 Some((Some(1.0), Some(1.0)))
+solve Left 0.05 Some((None, Some(0.0)))
+solve Right 0.05 Some((Some(2.0), None))
+solve Between 0.05 Some((Some(1.0), Some(1.0)))
+solve Left 0.171875 Some((None, Some(0.0)))
+solve Right 0.171875 Some((Some(2.0), None))
+solve Between 0.171875 Some((Some(1.0), Some(1.0)))
+solve Left 0.5 Some((None, Some(1.0)))
+solve Right 0.5 Some((Some(1.0), None))
+solve Between 0.5 Some((Some(0.0), Some(2.0)))
+solve Left 0.95 Some((None, Some(2.0)))
+solve Right 0.95 Some((Some(0.0), None))
+solve Between 0.95 Some((Some(0.0), Some(3.0)))
+solve Left 0.99999 Some((None, Some(5.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(5.0)))
+solve Left 0.999999999999 Some((None, Some(5.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(5.0)))
+solve Left 1.0 Some((None, Some(5.0)))
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 Some((Some(0.0), Some(5.0)))
+# poisson [0.001]
+spread 0.03162277660168379 bounds (0.0, 0.0)
+rounded 0 1234.57
+rounded 2 1234.5679
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.999000499833375 upper 1.0
+x 0.0 cdf 0.999000499833375 upper 1.0
+x 1e-9 cdf 0.999000499833375 upper 1.0
+x 0.5 cdf 0.999000499833375 upper 0.0009995001666250082
+x 2.9999999999 cdf 0.9999999999999584 upper 1.6654171665278094e-10
+x 3.0 cdf 0.9999999999999584 upper 1.6654171665278094e-10
+x 3.0000000001 cdf 0.9999999999999584 upper 1.6654171665278094e-10
+x 3.0000000011 cdf 0.9999999999999584 upper 4.163334721825485e-14
+x 10.0 cdf 1.0 upper 2.7532278594284126e-37
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 None
+ub 1e-10 Some(3)
+ub 1e-9 Some(2)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(2.0), None))
+solve Between 1e-9 Some((Some(0.0), Some(0.0)))
+solve Left 0.01 Some((None, Some(0.0)))
+solve Right 0.01 Some((Some(0.0), None))
+solve Between 0.01 Some((Some(0.0), Some(0.0)))
+solve Left 0.05 Some((None, Some(0.0)))
+solve Right 0.05 Some((Some(0.0), None))
+solve Between 0.05 Some((Some(0.0), Some(0.0)))
+solve Left 0.171875 Some((None, Some(0.0)))
+solve Right 0.171875 Some((Some(0.0), None))
+solve Between 0.171875 Some((Some(0.0), Some(0.0)))
+solve Left 0.5 Some((None, Some(0.0)))
+solve Right 0.5 Some((Some(0.0), None))
+solve Between 0.5 Some((Some(0.0), Some(0.0)))
+solve Left 0.95 Some((None, Some(0.0)))
+solve Right 0.95 Some((Some(0.0), None))
+solve Between 0.95 Some((Some(0.0), Some(0.0)))
+solve Left 0.99999 Some((None, Some(1.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(1.0)))
+solve Left 0.999999999999 Some((None, Some(3.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(3.0)))
+solve Left 1.0 None
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 None
+# poisson [4.0]
+spread 2.0 bounds (2.0, 6.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.018315638888734182 upper 1.0
+x 0.0 cdf 0.018315638888734182 upper 1.0
+x 1e-9 cdf 0.018315638888734182 upper 1.0
+x 0.5 cdf 0.018315638888734182 upper 0.9816843611112658
+x 2.9999999999 cdf 0.43347012036670907 upper 0.7618966944464557
+x 3.0 cdf 0.43347012036670907 upper 0.7618966944464557
+x 3.0000000001 cdf 0.43347012036670907 upper 0.7618966944464557
+x 3.0000000011 cdf 0.43347012036670907 upper 0.5665298796332909
+x 10.0 cdf 0.9971602338794863 upper 0.008132242796933711
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 None
+ub 1e-10 Some(22)
+ub 1e-9 Some(21)
+ub 0.9999999999 Some(0)
+solve Left 1e-9 Some((None, Some(0.0)))
+solve Right 1e-9 Some((Some(21.0), None))
+solve Between 1e-9 Some((Some(4.0), Some(4.0)))
+solve Left 0.01 Some((None, Some(0.0)))
+solve Right 0.01 Some((Some(9.0), None))
+solve Between 0.01 Some((Some(4.0), Some(4.0)))
+solve Left 0.05 Some((None, Some(1.0)))
+solve Right 0.05 Some((Some(8.0), None))
+solve Between 0.05 Some((Some(4.0), Some(4.0)))
+solve Left 0.171875 Some((None, Some(2.0)))
+solve Right 0.171875 Some((Some(6.0), None))
+solve Between 0.171875 Some((Some(3.0), Some(4.0)))
+solve Left 0.5 Some((None, Some(4.0)))
+solve Right 0.5 Some((Some(4.0), None))
+solve Between 0.5 Some((Some(3.0), Some(5.0)))
+solve Left 0.95 Some((None, Some(8.0)))
+solve Right 0.95 Some((Some(1.0), None))
+solve Between 0.95 Some((Some(1.0), Some(8.0)))
+solve Left 0.99999 Some((None, Some(15.0)))
+solve Right 0.99999 Some((Some(0.0), None))
+solve Between 0.99999 Some((Some(0.0), Some(15.0)))
+solve Left 0.999999999999 Some((None, Some(25.0)))
+solve Right 0.999999999999 Some((Some(0.0), None))
+solve Between 0.999999999999 Some((Some(0.0), Some(25.0)))
+solve Left 1.0 None
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 None
+# poisson [1000.0]
+spread 31.622776601683793 bounds (968.0, 1032.0)
+rounded 0 1230.0
+rounded 2 1234.6
+rounded 6 1234.56789
+x -1.0 cdf 0.0 upper 1.0
+x -1e-9 cdf 0.0 upper 1.0
+x 0.0 cdf 0.0 upper 1.0
+x 1e-9 cdf 0.0 upper 1.0
+x 0.5 cdf 0.0 upper 1.0
+x 2.9999999999 cdf 0.0 upper 1.0
+x 3.0 cdf 0.0 upper 1.0
+x 3.0000000001 cdf 0.0 upper 1.0
+x 3.0000000011 cdf 0.0 upper 1.0
+x 10.0 cdf 0.0 upper 1.0
+x 1000000.0 cdf 1.0 upper 0.0
+x inf cdf 1.0 upper 0.0
+ub 0.0 None
+ub 1e-10 Some(1208)
+ub 1e-9 Some(1195)
+ub 0.9999999999 Some(807)
+solve Left 1e-9 Some((None, Some(816.0)))
+solve Right 1e-9 Some((Some(1195.0), None))
+solve Between 1e-9 Some((Some(1000.0), Some(1000.0)))
+solve Left 0.01 Some((None, Some(927.0)))
+solve Right 0.01 Some((Some(1074.0), None))
+solve Between 0.01 Some((Some(999.0), Some(1000.0)))
+solve Left 0.05 Some((None, Some(948.0)))
+solve Right 0.05 Some((Some(1052.0), None))
+solve Between 0.05 Some((Some(998.0), Some(1002.0)))
+solve Left 0.171875 Some((None, Some(970.0)))
+solve Right 0.171875 Some((Some(1030.0), None))
+solve Between 0.171875 Some((Some(993.0), Some(1007.0)))
+solve Left 0.5 Some((None, Some(1000.0)))
+solve Right 0.5 Some((Some(1000.0), None))
+solve Between 0.5 Some((Some(979.0), Some(1021.0)))
+solve Left 0.95 Some((None, Some(1052.0)))
+solve Right 0.95 Some((Some(948.0), None))
+solve Between 0.95 Some((Some(938.0), Some(1062.0)))
+solve Left 0.99999 Some((None, Some(1138.0)))
+solve Right 0.99999 Some((Some(868.0), None))
+solve Between 0.99999 Some((Some(863.0), Some(1143.0)))
+solve Left 0.999999999999 Some((None, Some(1230.0)))
+solve Right 0.999999999999 Some((Some(787.0), None))
+solve Between 0.999999999999 Some((Some(784.0), Some(1234.0)))
+solve Left 1.0 None
+solve Right 1.0 Some((Some(1.0), None))
+solve Between 1.0 None
+# normal [0.0, 1.0]
+spread 1.0 bounds (-1.0, 1.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+solve Left 1e-9 Some((None, Some(-5.997807015007687)))
+solve Right 1e-9 Some((Some(5.9978070196016375), None))
+solve Between 1e-9 Some((Some(-1.2533140322964466e-9), Some(1.2533141714422682e-9)))
+solve Left 0.01 Some((None, Some(-2.3263478740408416)))
+solve Right 0.01 Some((Some(2.3263478740408408), None))
+solve Between 0.01 Some((Some(-0.0125334695080692), Some(0.0125334695080692)))
+solve Left 0.05 Some((None, Some(-1.6448536269514706)))
+solve Right 0.05 Some((Some(1.6448536269514706), None))
+solve Between 0.05 Some((Some(-0.06270677794321378), Some(0.06270677794321378)))
+solve Left 0.171875 Some((None, Some(-0.9467817563010457)))
+solve Right 0.171875 Some((Some(0.9467817563010457), None))
+solve Between 0.171875 Some((Some(-0.21710694721012969), Some(0.21710694721012969)))
+solve Left 0.5 Some((None, Some(0.0)))
+solve Right 0.5 Some((Some(0.0), None))
+solve Between 0.5 Some((Some(-0.6744897501960816), Some(0.6744897501960816)))
+solve Left 0.95 Some((None, Some(1.6448536269514706)))
+solve Right 0.95 Some((Some(-1.6448536269514706), None))
+solve Between 0.95 Some((Some(-1.9599639845400527), Some(1.9599639845400527)))
+solve Left 0.99999 Some((None, Some(4.264890793923842)))
+solve Right 0.99999 Some((Some(-4.264890793923842), None))
+solve Between 0.99999 Some((Some(-4.417173413470007), Some(4.417173413467605)))
+solve Left 0.999999999999 Some((None, Some(7.0344869100478356)))
+solve Right 0.999999999999 Some((Some(-7.0344869100478356), None))
+solve Between 0.999999999999 Some((Some(-7.130509892879273), Some(7.130494613066505)))
+solve Left 1.0 None
+solve Right 1.0 None
+solve Between 1.0 None
+# normal [1000.0, 0.001]
+spread 0.001 bounds (999.999, 1000.001)
+rounded 0 1234.568
+rounded 2 1234.56789
+rounded 6 1234.56789
+solve Left 1e-9 Some((None, Some(999.994002192985)))
+solve Right 1e-9 Some((Some(1000.0059978070196), None))
+solve Between 1e-9 Some((Some(999.9999999999987), Some(1000.0000000000013)))
+solve Left 0.01 Some((None, Some(999.997673652126)))
+solve Right 0.01 Some((Some(1000.002326347874), None))
+solve Between 0.01 Some((Some(999.9999874665305), Some(1000.0000125334695)))
+solve Left 0.05 Some((None, Some(999.998355146373)))
+solve Right 0.05 Some((Some(1000.001644853627), None))
+solve Between 0.05 Some((Some(999.999937293222), Some(1000.000062706778)))
+solve Left 0.171875 Some((None, Some(999.9990532182437)))
+solve Right 0.171875 Some((Some(1000.0009467817563), None))
+solve Between 0.171875 Some((Some(999.9997828930528), Some(1000.0002171069472)))
+solve Left 0.5 Some((None, Some(1000.0)))
+solve Right 0.5 Some((Some(1000.0), None))
+solve Between 0.5 Some((Some(999.9993255102498), Some(1000.0006744897502)))
+solve Left 0.95 Some((None, Some(1000.001644853627)))
+solve Right 0.95 Some((Some(999.998355146373), None))
+solve Between 0.95 Some((Some(999.9980400360155), Some(1000.0019599639845)))
+solve Left 0.99999 Some((None, Some(1000.0042648907939)))
+solve Right 0.99999 Some((Some(999.9957351092061), None))
+solve Between 0.99999 Some((Some(999.9955828265865), Some(1000.0044171734135)))
+solve Left 0.999999999999 Some((None, Some(1000.00703448691)))
+solve Right 0.999999999999 Some((Some(999.99296551309), None))
+solve Between 0.999999999999 Some((Some(999.9928694901071), Some(1000.0071304946131)))
+solve Left 1.0 None
+solve Right 1.0 None
+solve Between 1.0 None
+# studentT [10.0]
+spread 1.118033988749895 bounds (-1.0, 1.0)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+solve Left 1e-9 Some((None, Some(-20.144697766673993)))
+solve Right 1e-9 Some((Some(20.144697824931782), None))
+solve Between 1e-9 Some((Some(-1.2849889097920522e-9), Some(1.284989052454492e-9)))
+solve Left 0.01 Some((None, Some(-2.763769458112698)))
+solve Right 0.01 Some((Some(2.763769458112696), None))
+solve Between 0.01 Some((Some(-0.01285027918857129), Some(0.01285027918857129)))
+solve Left 0.05 Some((None, Some(-1.812461122811678)))
+solve Right 0.05 Some((Some(1.8124611228116771), None))
+solve Between 0.05 Some((Some(-0.06429814614428289), Some(0.06429814614428289)))
+solve Left 0.171875 Some((None, Some(-0.9938182911160309)))
+solve Right 0.171875 Some((Some(0.9938182911160309), None))
+solve Between 0.171875 Some((Some(-0.22286746822364822), Some(0.22286746822364822)))
+solve Left 0.5 Some((None, Some(0.0)))
+solve Right 0.5 Some((Some(0.0), None))
+solve Between 0.5 Some((Some(-0.6998120613124299), Some(0.6998120613124299)))
+solve Left 0.95 Some((None, Some(1.8124611228116771)))
+solve Right 0.95 Some((Some(-1.8124611228116771), None))
+solve Between 0.95 Some((Some(-2.228138851986275), Some(2.228138851986275)))
+solve Left 0.99999 Some((None, Some(7.526954019343625)))
+solve Right 0.99999 Some((Some(-7.526954019343625), None))
+solve Between 0.99999 Some((Some(-8.15028655890002), Some(8.15028655888974)))
+solve Left 0.999999999999 Some((None, Some(40.53218634381146)))
+solve Right 0.999999999999 Some((Some(-40.53218634381146), None))
+solve Between 0.999999999999 Some((Some(-43.457001115662806), Some(43.4565163239147)))
+solve Left 1.0 None
+solve Right 1.0 None
+solve Between 1.0 None
+# exponential [1.0]
+spread 1.0 bounds (0.29, 1.39)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+solve Left 1e-9 Some((None, Some(1.0000000005000001e-9)))
+solve Right 1e-9 Some((Some(20.723265865228342), None))
+solve Between 1e-9 Some((Some(0.6931471795599453), Some(0.6931471815599454)))
+solve Left 0.01 Some((None, Some(0.010050335853501442)))
+solve Right 0.01 Some((Some(4.605170185988091), None))
+solve Between 0.01 Some((Some(0.6831968497067772), Some(0.7031975164134467)))
+solve Left 0.05 Some((None, Some(0.051293294387550536)))
+solve Right 0.05 Some((Some(2.99573227355399), None))
+solve Between 0.05 Some((Some(0.6443570163905132), Some(0.7444404749474959)))
+solve Left 0.171875 Some((None, Some(0.18859116980755003)))
+solve Right 0.171875 Some((Some(1.7609878105613013), None))
+solve Between 0.171875 Some((Some(0.5345421503833068), Some(0.8817383503674954)))
+solve Left 0.5 Some((None, Some(0.6931471805599453)))
+solve Right 0.5 Some((Some(0.6931471805599453), None))
+solve Between 0.5 Some((Some(0.2876820724517809), Some(1.3862943611198906)))
+solve Left 0.95 Some((None, Some(2.99573227355399)))
+solve Right 0.95 Some((Some(0.05129329438755058), None))
+solve Between 0.95 Some((Some(0.025317807984289897), Some(3.6888794541139354)))
+solve Left 0.99999 Some((None, Some(11.51292546497478)))
+solve Right 0.99999 Some((Some(1.0000050000287824e-5), None))
+solve Between 0.99999 Some((Some(5.000012500018911e-6), Some(12.206072645523623)))
+solve Left 0.999999999999 Some((None, Some(27.63104323789336)))
+solve Right 0.999999999999 Some((Some(9.999778782803785e-13), None))
+solve Between 0.999999999999 Some((Some(4.999889391400643e-13), Some(28.324079399857574)))
+solve Left 1.0 None
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 None
+# chiSquared [4.0]
+spread 2.8284271247461903 bounds (1.92, 5.39)
+rounded 0 1235.0
+rounded 2 1234.57
+rounded 6 1234.56789
+solve Left 1e-9 Some((None, Some(8.944405246065536e-5)))
+solve Right 1e-9 Some((Some(47.87945579007457), None))
+solve Between 1e-9 Some((Some(3.356693976841674), Some(3.3566939832249707)))
+solve Left 0.01 Some((None, Some(0.29710948050653185)))
+solve Right 0.01 Some((Some(13.276704135987622), None))
+solve Between 0.01 Some((Some(3.3248795044147563), Some(3.3887143254359557)))
+solve Left 0.05 Some((None, Some(0.7107230213973241)))
+solve Right 0.05 Some((Some(9.487729036781154), None))
+solve Between 0.05 Some((Some(3.1995724886242023), Some(3.5189685667266666)))
+solve Left 0.171875 Some((None, Some(1.4916190690225029)))
+solve Right 0.171875 Some((Some(6.3896879019487205), None))
+solve Between 0.171875 Some((Some(2.8342362448138747), Some(3.940905447664461)))
+solve Left 0.5 Some((None, Some(3.356693980033321)))
+solve Right 0.5 Some((Some(3.356693980033321), None))
+solve Between 0.5 Some((Some(1.9225575262295544), Some(5.385269057779393)))
+solve Left 0.95 Some((None, Some(9.487729036781154)))
+solve Right 0.95 Some((Some(0.7107230213973244), None))
+solve Between 0.95 Some((Some(0.48441855708793014), Some(11.143286781877794)))
+solve Left 0.99999 Some((None, Some(28.473255424015775)))
+solve Right 0.99999 Some((Some(0.008957632636895144), None))
+solve Between 0.99999 Some((Some(0.006331231665458204), Some(29.95447542367156)))
+solve Left 0.999999999999 Some((None, Some(62.19979205810759)))
+solve Right 0.999999999999 Some((Some(2.828397173041252e-6), None))
+solve Between 0.999999999999 Some((Some(1.999978544809759e-6), Some(63.62992806337816)))
+solve Left 1.0 None
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 None
+# uniform [0.0, 1.0]
+spread 0.28867513459481287 bounds (0.25, 0.75)
+rounded 0 1234.6
+rounded 2 1234.568
+rounded 6 1234.56789
+solve Left 1e-9 Some((None, Some(1e-9)))
+solve Right 1e-9 Some((Some(0.999999999), None))
+solve Between 1e-9 Some((Some(0.4999999995), Some(0.5000000005)))
+solve Left 0.01 Some((None, Some(0.01)))
+solve Right 0.01 Some((Some(0.99), None))
+solve Between 0.01 Some((Some(0.495), Some(0.505)))
+solve Left 0.05 Some((None, Some(0.05)))
+solve Right 0.05 Some((Some(0.95), None))
+solve Between 0.05 Some((Some(0.475), Some(0.525)))
+solve Left 0.171875 Some((None, Some(0.171875)))
+solve Right 0.171875 Some((Some(0.828125), None))
+solve Between 0.171875 Some((Some(0.4140625), Some(0.5859375)))
+solve Left 0.5 Some((None, Some(0.5)))
+solve Right 0.5 Some((Some(0.5), None))
+solve Between 0.5 Some((Some(0.25), Some(0.75)))
+solve Left 0.95 Some((None, Some(0.95)))
+solve Right 0.95 Some((Some(0.050000000000000044), None))
+solve Between 0.95 Some((Some(0.025000000000000022), Some(0.975)))
+solve Left 0.99999 Some((None, Some(0.99999)))
+solve Right 0.99999 Some((Some(9.99999999995449e-6), None))
+solve Between 0.99999 Some((Some(4.999999999977245e-6), Some(0.999995)))
+solve Left 0.999999999999 Some((None, Some(0.999999999999)))
+solve Right 0.999999999999 Some((Some(9.999778782798785e-13), None))
+solve Between 0.999999999999 Some((Some(4.999889391399392e-13), Some(0.9999999999995)))
+solve Left 1.0 Some((None, Some(1.0)))
+solve Right 1.0 Some((Some(0.0), None))
+solve Between 1.0 Some((Some(0.0), Some(1.0)))

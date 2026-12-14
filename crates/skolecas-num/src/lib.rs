@@ -7,6 +7,7 @@
 mod dist;
 mod func;
 mod implicit;
+pub mod interval;
 pub mod limit;
 pub mod linear;
 mod ode;
