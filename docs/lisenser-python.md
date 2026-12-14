@@ -1,6 +1,6 @@
 # Lisenser for Python-delappen
 
-Python-delappen (`ui/src/python/`, `ui/src/components/Python*`) bruker kjøretid, pakker, en editor
+Python-delappen (`ui/src/python/`, `ui/src/components/python/Python*`) bruker kjøretid, pakker, en editor
 og en skrift fra andre prosjekter. Ingenting er hentet fra referanseappene. Lisenstekstene ligger
 i `docs/lisenser/` og må følge med når appen distribueres. Versjonene står i `ui/package.json`
 (fastlåst i `ui/pnpm-lock.yaml`); Pyodide-pakkene i `ui/scripts/fetch-pyodide.mjs`.

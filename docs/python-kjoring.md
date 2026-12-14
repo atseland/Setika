@@ -88,7 +88,7 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
 ## Grensesnittet (`ui/src/components/`)
 
 Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene ligger i
-`ui/src/components/Python*.tsx` og `python*.ts`; hjelpefiler uten tilhørighet til én komponent
+`ui/src/components/python/Python*.tsx` og `python*.ts`; hjelpefiler uten tilhørighet til én komponent
 (`announcer.ts`, `consoleModel.ts`, `figureText.ts`, `sheetImage.ts`, `turtleScene.ts`) ligger i
 `ui/src/python/`:
 
@@ -102,19 +102,19 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
 - **`PythonFileMenu`**: «Program» med «Åpne .py …» og «Eksporter som .py …».
 - **`PythonDocumentBar`**: filnavn, lagringstilstand, skriftstørrelse (gjelder kode og resultat) og
   **`PythonViewMenu`** (Visning): Storskjerm, plassering, linjebryting, sanntidssjekk, navneforslag,
-  nøkkelord og hvor mye skjermleseren leser. Valgene ligger i `pythonSettings.ts` og huskes (se python.md).
+  nøkkelord og hvor mye skjermleseren leser. Valgene ligger i `components/python/pythonSettings.ts` og huskes (se python.md).
   Storskjerm har egen husket skriftstørrelse, tykkere markør og bryter alltid linjene.
 - **`PythonSplitter`**: skillelinjen side ved side; dras, eller flyttes med piltaster (Home/End til
   ytterpunktene, Enter til midten). Andelen huskes.
 - **`PythonEditor`** (CodeMirror 6): fem syntaksfarger, feillinjen med merke i margen, Esc og
-  deretter Tab går ut av editoren. Navneforslag fra `pythonCompletion.ts`: etter 200 ms pause, fra
+  deretter Tab går ut av editoren. Navneforslag fra `components/python/pythonCompletion.ts`: etter 200 ms pause, fra
   to tegn, aldri i tekst, kommentarer eller etter tall, Tab velger og Enter gir ny linje,
   Escape lukker til neste ord, høyst seks forslag, nøkkelord bak én bryter, aldri kodemaler.
   Etter punktum kommer forslag bare for importerte moduler (`np.lin` gir `linspace`, også
   undermoduler som `np.random.`): importene leses fra syntakstreet, og navnelistene
-  (`pythonMembers.json`, lages med `pnpm members` fra Pyodide) lastes først når de trengs. Navnene
-  fra oppslaget (`pythonHelp.json`) står først.
-  Sanntidssjekk fra `pythonLint.ts`: Ruff med bare regler for reelle feil (syntaks, ukjente navn,
+  (`components/python/pythonMembers.json`, lages med `pnpm members` fra Pyodide) lastes først når de trengs. Navnene
+  fra oppslaget (`components/python/pythonHelp.json`) står først.
+  Sanntidssjekk fra `components/python/pythonLint.ts`: Ruff med bare regler for reelle feil (syntaks, ukjente navn,
   break/continue/return på feil sted, `is` mot tall eller tekst), etter 1 s pause og aldri på linjen
   markøren står i. Norsk tekst når feilen er kjent, Ruffs melding alltid i parentes. F8 går til neste
   merknad og leser den opp.
@@ -130,14 +130,14 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
   dokumentet (`ui/src/python/store.ts`, se python.md).
 - **`PythonTurtle`**: lerretet for turtle, med alt-tekst (antall streker, fylte figurer, prikker og
   tekst) når tegningen er ferdig, og Kopier og Lagre som for plott.
-- **`PythonErrorCard`** og **`pythonErrors.ts`**: norsk tittel og råd for de vanligste feilene,
+- **`PythonErrorCard`** og **`components/python/pythonErrors.ts`**: norsk tittel og råd for de vanligste feilene,
   Pythons egen melding alltid med, «Gå til linje». Ukjente feil får bare originalmeldingen.
 - **`announcer.ts`**: skjermleserkanalen. Resultatfeltet er en navngitt region, ikke en live
   region; utskriften leses i porsjoner (400 ms stillhet, senest 2 s) og oppsummeres over 5 linjer
   eller 400 tegn. Feil går til `role="alert"`.
 - **Tastatur**: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6/Shift+F6 bytter mellom
   editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad.
-- **`pythonHelp.json`** og **`pythonHelp.ts`**: innholdet til Python-kategorien i SkoleCAS'
+- **`components/python/pythonHelp.json`** og **`components/python/pythonHelp.ts`**: innholdet til Python-kategorien i SkoleCAS'
   kommandohjelp (F1): 61 oppføringer med hele eksempelprogrammer på nb, nn og en.
   `ui/e2e/python-help.test.mjs` kjører hvert eksempel. F1 i editoren åpner kommandohjelpen med Python-kategorien (se python.md).
 

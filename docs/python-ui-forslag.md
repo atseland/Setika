@@ -3,7 +3,7 @@
 Designgjennomgang av Claude Fable 5.2 (medium), 3. desember 2026. Gjennomgangen ble bevisst gjort
 løsrevet fra dagens design: den kjente bare formålet, målgruppen, rammene og hva kjøremotoren kan.
 
-> Status: forslaget er bygget i `ui/src/components/Python*.tsx`, `python*.ts` og `ui/src/python/` (se python-kjoring.md), og F1-oppslaget og eksamenssperren for innliming er på plass (python.md). Ikke gjort: prøving av skjermleserkanalen med NVDA, JAWS og VoiceOver (ikke sjekket i koden).
+> Status: forslaget er bygget i `ui/src/components/python/Python*.tsx`, `python*.ts` og `ui/src/python/` (se python-kjoring.md), og F1-oppslaget og eksamenssperren for innliming er på plass (python.md). Ikke gjort: prøving av skjermleserkanalen med NVDA, JAWS og VoiceOver (ikke sjekket i koden).
 
 ## Beslutninger etter gjennomgangen
 

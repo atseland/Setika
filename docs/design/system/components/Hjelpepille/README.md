@@ -2,7 +2,7 @@ Kode: ui/src/components/toolbar/ToolGuide.tsx, ui/src/styles/geometri.css, ui/sr
 
 # Hjelpepille
 
-Forteller hva det aktive verktøyet i grafikken venter på. Den brukes i både 2D (`GraphicsView.tsx`) og 3D (`SpaceView.tsx`).
+Forteller hva det aktive verktøyet i grafikken venter på. Den brukes i både 2D (`components/view/GraphicsView.tsx`) og 3D (`components/view/SpaceView.tsx`).
 
 - Pillen (`.hjelpepille`) står øverst og midt i grafikken. Den har `flate`, `kontur`-kant og `radius-pille`. Teksten ligger i en `aria-live`-region (`role="status"`).
 - Den viser ikonet til verktøyet (i `matte`), «**Verktøy:** neste steg» med elevens ord og «Avbryt Esc» (en `.tekstknapp.kant`). Når flere objekter er valgt, står antallet ved siden av.

@@ -1,5 +1,5 @@
 // Merket til et objekt i grafikken (strek eller punktmerke), vist ved øyet i CAS-raden, så raden kan
-// kobles til figuren uten farge. Merket kommer fra `patternOf` (a11y.ts), samme som tegningen bruker.
+// kobles til figuren uten farge. Merket kommer fra `patternOf` (shared/a11y.ts), samme som tegningen bruker.
 import { Show } from "solid-js";
 import { type PatternMark } from "../../shared/a11y";
 

@@ -1,4 +1,4 @@
-// Navneforslag etter punktum: medlemmer av importerte moduler (pythonMembers.json), og ingenting ellers.
+// Navneforslag etter punktum: medlemmer av importerte moduler (components/python/pythonMembers.json), og ingenting ellers.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { start } from "./python-harness.mjs";

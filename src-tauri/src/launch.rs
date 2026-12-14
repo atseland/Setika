@@ -3,7 +3,7 @@
 //! vindu (brukerens valg 2026-12-14, R3 Q4). macOS gir den som `RunEvent::Opened`, også til en app
 //! som alt kjører.
 //!
-//! Skallet holder stien, og grensesnittet åpner den med samme flyt som Fil > Åpne (`ui/src/files.ts`,
+//! Skallet holder stien, og grensesnittet åpner den med samme flyt som Fil > Åpne (`ui/src/document/files.ts`,
 //! `replacing`): først spørsmålet om ulagrede endringer, så `open` i motoren med eksamensreglene og
 //! kontrollene av format og versjon i `Host::open`. Stien går aldri gjennom grensesnittet, så `open`
 //! godtar fortsatt bare stier fra filvelgeren og listen over nylig brukte.

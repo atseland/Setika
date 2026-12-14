@@ -37,7 +37,7 @@ export const ICONS = [
   "parabola",
 ] as const satisfies readonly ToolId[];
 
-// Samlingen følger innholdet gjennom øyeblikksbildet i state.ts.
+// Samlingen følger innholdet gjennom øyeblikksbildet i state/snapshot.ts.
 export { shelves };
 
 export const loadTools = () =>

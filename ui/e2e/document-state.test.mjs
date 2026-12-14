@@ -531,7 +531,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.page.keyboard.press("Shift+ArrowRight");
     held.release();
     await t.idle();
-    // Ett hakk er 10 piksler (NUDGE_PX i canvasKeys.ts), tre trykk gir tre hakk.
+    // Ett hakk er 10 piksler (NUDGE_PX i canvas/canvasKeys.ts), tre trykk gir tre hakk.
     const view = (await t.rpc("view_state")).graphics;
     const perPixel = (view.xmax - view.xmin) / (await canvas.boundingBox()).width;
     const [x] = coordinates(await t.named("A"));

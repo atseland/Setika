@@ -1,4 +1,4 @@
-/* Besvarelsen som PDF (components/DeliveryPages.tsx, DeliveryPreview.tsx). Sidene er faste A4-bokser
+/* Besvarelsen som PDF (components/answers/DeliveryPages.tsx, components/answers/DeliveryPreview.tsx). Sidene er faste A4-bokser
    med egne marger og topptekst; samme regler gir forhåndsvisningen og PDF-en. Arket er papir: svart
    på hvitt, uansett tema. */
 /* Sentrert med `margin-inline: auto` på sidene, som faller tilbake til venstre når vinduet er

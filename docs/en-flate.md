@@ -107,7 +107,7 @@ Orkestratorens valg:
     Et navn en rad definerer i tekst, regnes som tall; at det kan være en liste, ser ikke raden.
     Rader som programmet setter inn (`Lag glidere`, `give_rows`) skrives med `:=` og spør aldri.
   - H1 (orkestratorens valg 2026-12-09): «Lag glidere» på en rad setter gliderradene rett over
-    raden som spurte (`cas_rows::give_rows_above`), så raden og radene under ser dem og grafen
+    raden som spurte (`cas::rows::give_rows::give_rows_above`), så raden og radene under ser dem og grafen
     følger samme regel som svaret. `$n` i radene fra den raden og nedover flyttes med. Angre
     fjerner gliderne og gir raden tilbake som før.
   - H2 (orkestratorens valg 2026-12-09): `f(x) = 2` etter `f(x) := x` tilbyr ikke «Definer». Den
@@ -200,12 +200,12 @@ Maks tre byggende agenter samtidig. Filer med én eier per bølge.
 | Bølge | Spor | Eier av |
 |---|---|---|
 | 0 | **0M motor:** V1–V6, Å1, Å2, Å4, Å6, Å7, A3 | `crates/` (rader, adopt, cas/rows, session) |
-| 0 | **0U UI-oppdeling:** `CasPanel.tsx` deles i rad-, verktøy- og loggkomponenter uten endret oppførsel; e2e-harness får hjelpere for CAS-flaten | `ui/src/components/Cas*`, `ui/e2e/harness.mjs` |
+| 0 | **0U UI-oppdeling:** `components/cas/CasPanel.tsx` deles i rad-, verktøy- og loggkomponenter uten endret oppførsel; e2e-harness får hjelpere for CAS-flaten | `ui/src/components/cas/Cas*`, `ui/e2e/harness.mjs` |
 | 0b | **0R hvert objekt har en rad:** Python, regneark, tastaturvalg (app i RPC), egne verktøy, ett sted i `Session` | `crates/skolecas-api/src/session/`, RPC-kontrakt |
-| 1 | **1V verktøy:** alle planverktøy i CAS-flaten med varianter, Alle verktøy, egne verktøy, festet/nylig, taster 1–6, Steg for steg | `ToolColumn`, `AllTools`, `geometryTools.ts`, `GraphicsView.tsx` |
-| 1 | **1R radfunksjoner:** glider som kan dras i raden, egenskaper (farge, stil, lag osv.), gi nytt navn, dupliser, analyse, søk-notater, verditabell | CAS-radkomponentene fra 0U, `SettingsProperties.tsx`, `TablePanel.tsx` |
-| 2 | **2F fjern fanene:** `SubApp`/`APPS`, `PRESETS`, panel `algebra`, i18n, innstillinger, Header; e2e flyttes til CAS-flaten | `layout.ts`, `settings.rs`, `model.rs`, `ui/e2e/` |
-| 3 | **3D:** CAS-panel i 3D, romverktøy gir rader | `SpaceView.tsx`, `session/space.rs` |
+| 1 | **1V verktøy:** alle planverktøy i CAS-flaten med varianter, Alle verktøy, egne verktøy, festet/nylig, taster 1–6, Steg for steg | `ToolColumn`, `AllTools`, `toolbox/geometryTools.ts`, `components/view/GraphicsView.tsx` |
+| 1 | **1R radfunksjoner:** glider som kan dras i raden, egenskaper (farge, stil, lag osv.), gi nytt navn, dupliser, analyse, søk-notater, verditabell | CAS-radkomponentene fra 0U, `components/settings/SettingsProperties.tsx`, `components/sheet/TablePanel.tsx` |
+| 2 | **2F fjern fanene:** `SubApp`/`APPS`, `PRESETS`, panel `algebra`, i18n, innstillinger, Header; e2e flyttes til CAS-flaten | `state/layout.ts`, `settings.rs`, `model.rs`, `ui/e2e/` |
+| 3 | **3D:** CAS-panel i 3D, romverktøy gir rader | `components/view/SpaceView.tsx`, `session/space.rs` |
 | Slutt | Full e2e én gang, Codex safe-to-merge per modul, funn sjekkes i koden og vurderes før retting, flett til main | orkestrator |
 
 Regler for agentene:

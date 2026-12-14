@@ -295,7 +295,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     assert.equal(await inRow2(".cas-tag"), 0, "en avgjort sjekk har ikke lappen «Likning»");
     assert.equal((await inputs())[0], "a = 5", "rad 1 er uendret");
     // ≟: likhetstegnet har et spørsmålstegn over seg i den formaterte raden.
-    // Formelen er MathML (Formula.tsx), og tegnet er ≟ (ett tegn; `\overset{?}{=}` ga ugyldig MathML).
+    // Formelen er MathML (components/common/Formula.tsx), og tegnet er ≟ (ett tegn; `\overset{?}{=}` ga ugyldig MathML).
     await until("formelen over svaret", async () => (await inRow2(".cas-input-vist math")) === 1);
     const shown = await b.execute(
       () =>

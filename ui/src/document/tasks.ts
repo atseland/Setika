@@ -33,7 +33,7 @@ const [busy, setBusy] = createSignal(false);
 export { busy as switchingTask };
 
 // Byttene kjøres ett om gangen, i den rekkefølgen de ble bedt om. En vanlig løftekjede, ikke
-// `serial()`: den ville holdt fast oppgaven som var valgt da byttet ble bedt om (`transport.ts`), og
+// `serial()`: den ville holdt fast oppgaven som var valgt da byttet ble bedt om (`backend/transport.ts`), og
 // kallene etter byttet skal gjelde den nye.
 let chain: Promise<unknown> = Promise.resolve();
 function inTurn<T>(job: () => Promise<T>): Promise<T> {

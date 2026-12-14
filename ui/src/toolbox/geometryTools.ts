@@ -1,5 +1,5 @@
 // Verktøyhodet (2D og 3D) og «Alle verktøy»: hvilke verktøy som står hvor, og hva som huskes.
-// Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se choices.ts).
+// Selve verktøyene ligger i Rust; her er bare oppstillingen og valget som huskes (se state/choices.ts).
 import {
   mathGroups,
   operationId,
@@ -75,7 +75,7 @@ export const hasToolHeader = (on: AppId = app()) => HEADER_APPS.includes(on);
 export const coreOfApp = (on: AppId = app()): readonly CoreTool[] =>
   on === "cas" ? CORE_2D : on === "threeD" ? CORE_3D : [];
 
-/** Verktøygruppene en delapp har (`PRESETS` i layout.ts), til «Alle verktøy» og sist brukt. */
+/** Verktøygruppene en delapp har (`PRESETS` i state/layout.ts), til «Alle verktøy» og sist brukt. */
 export const groupsOf = (on: AppId = app()): readonly ToolGroup[] => PRESETS[on].tools;
 
 const MAX_RECENT = 8;

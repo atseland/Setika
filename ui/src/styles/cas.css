@@ -390,7 +390,7 @@
   }
 }
 
-/* Lange svar og inndata brytes ved relasjoner og regnetegn (se mathBreak.ts); hver del står samlet. */
+/* Lange svar og inndata brytes ved relasjoner og regnetegn (se cas/mathBreak.ts); hver del står samlet. */
 .cas-row .math-part {
   display: inline-block;
   white-space: nowrap;

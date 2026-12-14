@@ -151,7 +151,7 @@ sjekket i den ekte appen.
     PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
     og «Ferdig». «Tilpass» lagrer «ingen valg».
-  - Om panelet er åpent, huskes i nettleseren (`choices.ts`), ikke i dokumentet.
+  - Om panelet er åpent, huskes i nettleseren (`state/choices.ts`), ikke i dokumentet.
   - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
   - Etter review: en fil med et svar under noe annet enn en bokstav a–z, eller et svar over
     grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
@@ -168,7 +168,7 @@ sjekket i den ekte appen.
     (`appdata::write`) er de samme som for andre filer. I eksamensmodus er eksporten tillatt som
     lagring; utskriftspanelet vises aldri. Motoren sjekker at revisjonen er den grensesnittet la ut
     sidene for, før og etter utskriften (`delivery.outdated`).
-  - Grensesnittet deler selv i A4-sider (`components/DeliveryPages.tsx`), ikke `@page`-marger:
+  - Grensesnittet deler selv i A4-sider (`components/answers/DeliveryPages.tsx`), ikke `@page`-marger:
     toppteksten står i hver side, og forhåndsvisningen er de samme sidene som skrives ut. Rader
     deles mellom sider (figuren står på den første), lange svar deles på ord, en overskrift
     flyttes med det som følger, og det som ikke får plass, krympes (aldri klippes).

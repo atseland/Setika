@@ -13,13 +13,13 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 | Hva | Hvor |
 | --- | --- |
 | Kjøringen: runner, worker, protokoll, delt minne, `skolepy*.py` | `ui/src/python/` |
-| Panelet og delkomponentene | `ui/src/components/Python*.tsx` |
-| Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python/python*.ts` (`pythonHelp.json`, `pythonMembers.json`) |
+| Panelet og delkomponentene | `ui/src/components/python/Python*.tsx` |
+| Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python/python*.ts` (`components/python/pythonHelp.json`, `components/python/pythonMembers.json`) |
 | Skjermleserkanal, resultatmodell, figurtekst, arkbilde, turtle-tegning | `ui/src/python/{announcer,consoleModel,figureText,sheetImage,turtleScene}.ts` |
 | Stil (bare SkoleCAS' fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
 | Språktekster | `python.*`-nøklene i `ui/src/i18n/{nb,nn,en}.json`, og `panel.python`, `app.python` |
 | Pyodide og pakkene | hentes av `ui/scripts/fetch-pyodide.mjs` til et delt mellomlager; `ui/public/pyodide` er en symlenke dit (gitignorert) |
-| Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `pythonMembers.json` |
+| Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `components/python/pythonMembers.json` |
 | Tester | `ui/e2e/python-*.test.mjs` med `python-harness.mjs` |
 | Lisenser | [lisenser-python.md](lisenser-python.md) |
 | Kjøring og grensesnitt, forslag og prototype | [python-kjoring.md](python-kjoring.md), [python-ui-forslag.md](python-ui-forslag.md), [python-spike-tauri.md](python-spike-tauri.md) |
@@ -29,9 +29,9 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Alt lagring og filvelging går gjennom `ui/src/python/store.ts`** og kommandoene under:
   `loadPython`, `savePython` (samlet med `coalescing`, etterfulgt av `refresh()` så topplinjen viser
   «ulagret»), `openFile`, `exportFile`, `saveBytes` (base64), og `copyImage` (utklippstavla, egen
-  fordi `canvas.ts` tar et lerret, ikke en PNG-blob). Panelet melder seg med `onPendingEdits`, og
-  `save()` i `files.ts` venter nå på køene (`settleEdits` i `documentScope.ts`), så det eleven nettopp
-  har skrevet, er med i fila. Visningsvalgene er `AppSettings.python` (`pythonSettings.ts` leser og
+  fordi `canvas/canvas.ts` tar et lerret, ikke en PNG-blob). Panelet melder seg med `onPendingEdits`, og
+  `save()` i `document/files.ts` venter nå på køene (`settleEdits` i `state/documentScope.ts`), så det eleven nettopp
+  har skrevet, er med i fila. Visningsvalgene er `AppSettings.python` (`components/python/pythonSettings.ts` leser og
   skriver dem gjennom `prefsApi.setAppSettings`, samlet). Ingenting havner i `localStorage`; kode og
   filer bor bare i dokumentet. Rust sjekker filnavn og størrelse; panelet leser opp feilen.
 - **Programmet heter `main.py`** i panelhodet og ved eksport (SkolePy kalte det `program.py`). Hver
@@ -39,7 +39,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 - **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og
   stables over hverandre når det er smalt. Grafikk og andre paneler legges til i perspektivmodus
   (sjekket: Python + Utforsk + Grafikk i 1280 px). «Send til grafikk» kan gjøre Grafikk til en del av
-  oppsettet senere. Panelet hører bare til delappen Python (`PRESETS` i `layout.ts`); det finnes
+  oppsettet senere. Panelet hører bare til delappen Python (`PRESETS` i `state/layout.ts`); det finnes
   ikke noe sidefelt, så det erstatter ingen andre.
 - **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
   sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
@@ -63,12 +63,12 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
   `abs`, `round`, `sin` og `sqrt` ville kollidert med CAS-kommandoene. Oppføringene vises bare når
   `help_list` får kategorien `python`; id-ene har forstavelsen `python:` (`python:math.sqrt`).
   Testen `python_help_stays_outside_the_registry` vokter regelen.
-- **F1 i Python-editoren** (`PythonEditor.tsx`) åpner hjelpen med bare Python-kategorien, med ordet
+- **F1 i Python-editoren** (`components/python/PythonEditor.tsx`) åpner hjelpen med bare Python-kategorien, med ordet
   ved markøren som søk. Eksempler er hele programmer (kodeblokk), og «Sett inn» legger dem i editoren:
   på den tomme linjen markøren står på, ellers på en ny linje under. Forslag fra UI-agenten for
   hjelpen (ikke brukerens beslutning): fra andre steder vises ikke Python-kategorien, siden
   eksemplene ikke har noe sted å havne der.
-- **Eksamen:** innlimingssperren (`exam.ts`, lyttere på `document` i fangstfasen) dekker også
+- **Eksamen:** innlimingssperren (`state/exam.ts`, lyttere på `document` i fangstfasen) dekker også
   CodeMirror-editoren og dra-og-slipp; testet i `e2e/python-help-f1.test.mjs`.
 
 ### Sandkassen rundt elevkode
@@ -130,7 +130,7 @@ Typene står i `ui/src/generated/dto.ts` og
   innholdet høyst 32 MiB; filtypen i dialogen følger endelsen (`png`, `svg`, `gif` …).
 - Eksamen: `python_open_file` leser og avvises (`exam.noOpening`); de to andre skriver og virker.
   `FileChooser` har `open_python_path`/`save_python_path` (standard: `open_path`/`save_path`).
-- Visningsvalgene (`pythonSettings.ts`) ligger i appinnstillingene: `AppSettings.python:
+- Visningsvalgene (`components/python/pythonSettings.ts`) ligger i appinnstillingene: `AppSettings.python:
   PythonSettings { completion, completionKeywords, liveCheck, wrap, large, layout, verbosity,
   fontSize, fontSizeLarge, split }`. `layout`: `auto | side | stacked`; `verbosity`: `all | summary
   | status`; størrelsene er en av `PYTHON_FONT_SIZES` (12 til 32), `split` mellom
@@ -189,7 +189,7 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
   med NaN eller ±∞ og serier uten endelige punkter tas ikke med; tekstakser og datoer hoppes over.
   Alt følger med figuren (`FigureData` i `protocol.ts`, `data` i `figure`-hendelsen og i resultatlisten).
   Figurer uten serier (søyler, kake) har ikke knappen.
-- **Dialogen** (`PythonSendDialog.tsx`, SkoleCAS' `Dialog`): én rad per serie med navn, «linje» eller
+- **Dialogen** (`components/python/PythonSendDialog.tsx`, SkoleCAS' `Dialog`): én rad per serie med navn, «linje» eller
   «punktsett» og antall punkter, avkryssing (alle på), og «Bruk plottets utsnitt i grafikken» (på).
   Uten navn står `data1`, `data2` … (første som ikke er brukt av et objekt); en liste som finnes fra
   før med samme navn merkes «(oppdateres)». Dette er bare forhåndsvisning (`listName` speiler regelen

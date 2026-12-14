@@ -36,7 +36,7 @@ describe("Feil på valgt språk", () => {
   }
 
   // CAS-raden gir forklaringen fra figuren, som Utforsk ga, ikke motorens «Forventet et uttrykk,
-  // ikke et punkt.» (`figure_refusal` i cas_rows.rs).
+  // ikke et punkt.» (`figure_refusal` i cas/rows/figure_notes.rs).
   it("oversetter en feil med deler satt inn i hverandre", async () => {
     await t.type("A = (0, 0)");
     await refused("Midtpunkt(A, 3, 4)");

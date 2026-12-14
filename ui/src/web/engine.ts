@@ -46,7 +46,7 @@ const STOPPED = JSON.stringify({
  * (`continue_task_ids` i `crates/skolecas-api/src/tasks.rs`). Et kall med `task` er merket med
  * generasjonen oppgavelisten grensesnittet hadde da kallet ble lagt i kø (`listed`); er det en
  * annen enn motorens, avvises det som i motoren («Oppgaven ble byttet»), også når det kommer fram
- * etter at listen er hentet på nytt (`followTasks` i `state.ts`).
+ * etter at listen er hentet på nytt (`followTasks` i `state/snapshot.ts`).
  */
 let generation = 0;
 let listed = 0;
@@ -157,7 +157,7 @@ function stopped(from: Worker, reason: string) {
 
 /**
  * Send en kommando til motoren. `args` er JSON. Svaret er JSON, `{ ok }` eller `{ error }`, som
- * fra testserveren. Kalleren sender én kommando om gangen (`posts` i `transport.ts`), så
+ * fra testserveren. Kalleren sender én kommando om gangen (`posts` i `backend/transport.ts`), så
  * filvelgeren holder igjen kommandoene etter, som en dialog i appen. `listedThen` er
  * [`webTaskGeneration`] da kallet ble lagt i kø.
  */
@@ -249,7 +249,7 @@ function send(
  * motoren lagret, til filen. Svaret er `done: true` først når filen er skrevet. Avbryter eleven, er
  * svaret `done: false`, og motoren er ikke spurt. Mangler tillatelsen eller feiler skrivingen, er
  * svaret en feil (`file.webWriteDenied`, `file.webWriteFailed`), og grensesnittet regner dokumentet
- * som ulagret (`runSave` i `ui/src/files.ts`), selv om motoren har lagret.
+ * som ulagret (`runSave` i `ui/src/document/files.ts`), selv om motoren har lagret.
  */
 async function saveToFile(args: string): Promise<string> {
   const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean; overwrite?: boolean };

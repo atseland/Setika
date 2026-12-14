@@ -3,7 +3,7 @@
 // fullfører eller setter inn kode av seg selv; eksempler settes inn bare med et bevisst klikk.
 //
 // Hvorfor denne formen:
-// - Det oppløste resultatet (`PythonHelp`) speiler `Help` i SkoleCAS' helpApi.ts: id, name,
+// - Det oppløste resultatet (`PythonHelp`) speiler `Help` i SkoleCAS' backend/helpApi.ts: id, name,
 //   aliases, category, description, signatures og examples. Dialogen kan da vise Python-oppføringer
 //   med samme mal som de andre. Det som skiller seg ut, er bevisst: kategorien er alltid "python",
 //   `group` deler kategorien i underoverskrifter (math, numpy, …), signaturer har ingen felt

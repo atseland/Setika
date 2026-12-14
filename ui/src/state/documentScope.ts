@@ -30,7 +30,7 @@ export const onPendingEdits = (settled: () => unknown) => register(queues, settl
 const unsentProbes = new Set<() => boolean>();
 /**
  * `unsent` svarer med en gang om modulen holder noe eleven har skrevet som ikke er sendt ennå, eller
- * som motoren avviste. Webappen spør før siden lukkes (`beforeunload`, `files.ts`), der det ikke er
+ * som motoren avviste. Webappen spør før siden lukkes (`beforeunload`, `document/files.ts`), der det ikke er
  * tid til å vente på køene. Returverdien melder den av.
  */
 export const onUnsentEdits = (unsent: () => boolean) => register(unsentProbes, unsent);

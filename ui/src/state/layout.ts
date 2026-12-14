@@ -43,7 +43,7 @@ const MOVE: ToolGroup = { title: "group.basic", tools: ["move"] };
 export const PRESETS: Record<AppId, Preset> = {
   cas: {
     panels: ["cas", "graphics"],
-    // Planverktøyene: kolonnen i grafikken (CORE i geometryTools.ts) og «Alle verktøy». Det de
+    // Planverktøyene: kolonnen i grafikken (CORE i toolbox/geometryTools.ts) og «Alle verktøy». Det de
     // lager, blir rader i loggen. «Bytt» står blant operasjonene i CAS-panelet.
     tools: [
       MOVE,

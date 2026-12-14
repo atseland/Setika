@@ -135,7 +135,7 @@ bilde); det er ikke CPU-tid, og ventetid på tidtakere telles med. CPU-tiden st�
 (`Performance.getMetrics` fra CDP). «Synlig» er tiden fram til bildet er tegnet etter siste kall
 som påvirker skjermen; «ferdig» tar med de utsatte kallene for skjermleseren (`a11y_*`, ca. 600
 ms senere). Lagringen av utsnittet (`set_view_state`, 200 ms etter siste endring,
-`ui/src/prefs.ts`) telles ikke i «synlig». Første steg i hver bevegelse er oppvarming og telles
+`ui/src/state/prefs.ts`) telles ikke i «synlig». Første steg i hver bevegelse er oppvarming og telles
 ikke. `--profil` lagrer CPU-profiler (`.cpuprofile`). Sammendraget har en andre tabell med alle
 kallene i steget og antall `ui_snapshot`, `draw_list`, `set_surface`, `a11y_view` og
 `a11y_speech`; i `maalinger.json` viser `commands` utsnittet for hver `draw_list` og antall
@@ -261,7 +261,7 @@ tegner det samme.
 som står igjen (`draw::slim`, kalt fra `rpc.rs`; Douglas–Peucker i vinduer på 256 punkter, så
 tiden vokser lineært også for kurver som svinger). Punktene som står igjen, er de samme tallene
 som før. En polylinje med flere enn to punkter beholder minst tre, fordi `crisp` i
-`ui/src/render.ts` legger vannrette og loddrette linjer med to punkter på pikselgitteret. Ingen
+`ui/src/canvas/render.ts` legger vannrette og loddrette linjer med to punkter på pikselgitteret. Ingen
 polylinje blir mer enn 0,25 px kortere (et vindu som ville gjort den kortere, beholdes helt), så
 strekmønsteret står der det stod; motoren gir selv kurve nr. 2, 3 og 4 hvert sitt strekmønster.
 Bare svaret på `draw_list` endres: eksporten (`export_svg`), sporet, skjermleseren og avstanden
@@ -331,19 +331,19 @@ endringer (11. desember 2026)». K3 er ikke bygget.
   grensesnittet (ikke målt der; den store fila åpnes ikke i `e2e:ytelse`). Motoren må vite hvilke
   objekter som er endret, ellers må den fortsatt regne og sammenligne alt, og punkt 1 over står
   igjen. Berørte filer: `crates/skolecas-api/src/snapshot.rs` (`Known`, `Snapshot`),
-  `dto.rs`, `ui/src/generated/`, `ui/src/state.ts` (fletter endringene inn).
+  `dto.rs`, `ui/src/generated/`, `ui/src/state/snapshot.ts` (fletter endringene inn).
 - **K2. Merke på `subtasks`**, som på `casRows`: 150 kB per runde i den store fila, 9 kB i
-  CAS-fila. Berørte filer: `snapshot.rs`, `ui/src/generated/`, `ui/src/state.ts`.
+  CAS-fila. Berørte filer: `snapshot.rs`, `ui/src/generated/`, `ui/src/state/snapshot.ts`.
 - **K3. Stilene som tabell i `draw_list`** (hvert element peker på en stil): 240 kB → noen få kB i
   den store fila, ca. 20 → 14 kB i middels. Berørte filer: `dto.rs` (`DrawItem`, `DrawList`),
-  `draw.rs`, `ui/src/render.ts`, `ui/src/a11y.ts`, og `svg.rs` og `raster.rs`, som tegner samme
+  `draw.rs`, `ui/src/canvas/render.ts`, `ui/src/shared/a11y.ts`, og `svg.rs` og `raster.rs`, som tegner samme
   liste. Lav prioritet.
 
 ## Rader etter en endring (11. desember 2026)
 
 Grenen `t3/reuse-unchanged-cas-rows`. Retter punkt 1 i «Det som står igjen» over.
 
-Årsak [kode]: `cas_rows::Memo` husket hele radlisten med konstruksjonens revisjon som nøkkel, så
+Årsak [kode]: `cas/rows/memo.rs` (`Memo`) husket hele radlisten med konstruksjonens revisjon som nøkkel, så
 enhver endring (ett punkt flyttet) regnet ut alle radene på nytt. CAS-motoren husket svarene,
 men hver rad kostet likevel formatering, tolking og `wanted_sliders` (`sample` på den store
 fila: 90–110 ms per gjennomgang). I tillegg regnet `name_rows` grafikkildene for alle radene ved
@@ -522,7 +522,7 @@ Spor (`--profil --spor`) av «dra punkt (100 objekter): steg» før rettingen, r
 | inndataens tidsstempel | Chromium leverer `pointermove` ved starten av neste bilde | ca. 15,6 |
 | `pointermove` | svar på `move_point` | 1,5 |
 | | svar på `ui_snapshot` (motor ca. 4) | 5,6 |
-| | Solid tar imot bildet (`flush`), med en tvungen layout i `Clip.tsx` | 5,1 + 0,4 |
+| | Solid tar imot bildet (`flush`), med en tvungen layout i `components/common/Clip.tsx` | 5,1 + 0,4 |
 | | svar på `draw_list`, tegningen på lerretet | 0,9 + 0,3 |
 | ferdig tegnet (13,9) | neste bilde | ca. 3,5 |
 
@@ -538,22 +538,22 @@ Solid selv). Regnearket var ikke med i profilen, og tegningen tok 0,5 ms.
 
 ### Rettingen
 
-1. **`pointerrawupdate`** (`ui/src/graphics/pointer.ts`, `GraphicsView.tsx`): draing som sendes
+1. **`pointerrawupdate`** (`ui/src/graphics/pointer.ts`, `components/view/GraphicsView.tsx`): draing som sendes
    til motoren (punkt, objekt, gliderknott, gliderfelt), følger `pointerrawupdate` der den finnes,
    og steget sendes straks. `pointermove` som kommer etterpå med samme sted, sender ingenting nytt.
    Panorering, klyp og pekerstedet følger `pointermove` som før. WKWebView har ikke hendelsen
    [målt i `e2e:app`: `"onpointerrawupdate" in window` er `false`], så Mac-appen bruker
    `pointermove` som før; der leverer WebKit den uten å vente på bildet [målt i Playwright-WebKit,
    ikke i appen]. WebView2 er Chromium, men er ikke målt.
-2. **Tegnelisten samtidig med øyeblikksbildet** (`state.ts`, `graphics/content.ts`): tegnelistene
+2. **Tegnelisten samtidig med øyeblikksbildet** (`state/snapshot.ts`, `graphics/content.ts`): tegnelistene
    følger `drawRevision`. Når noe bare flyttes (draing, animasjon), øker den før `ui_snapshot`
    sendes, så `draw_list` går rett etter, mens grensesnittet tar imot bildet. Motoren svarer i
    rekkefølge, så listen gjelder samme innhold. Ved andre hentinger (der flaten eller dokumentet kan
    byttes) øker den etter bildet, som før.
-3. **Uendrede elementer beholdes** (`state.ts`, `kept`): objekter, CAS-rader, oppgavelisten og
+3. **Uendrede elementer beholdes** (`state/snapshot.ts`, `kept`): objekter, CAS-rader, oppgavelisten og
    deloppgavene som har samme innhold som i forrige bilde, beholder referansen, så signalene ikke
    varsler om dem. Under draing regnes da bare de endrede radene ut på nytt.
-4. **`Clip.tsx`** måler ikke lenger med en gang etter en endring (det tvang fram layout); en
+4. **`components/common/Clip.tsx`** måler ikke lenger med en gang etter en endring (det tvang fram layout); en
    `ResizeObserver` melder de nye elementene etter layout i samme bilde. Det ga ingen målbar
    forskjell alene (se slipp under).
 
@@ -776,7 +776,7 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
    én gang, husk `name_rows` sammen med resten av radene, og sjekk stempelet før radene regnes.
 2. **Ny CAS-rad i et dokument med 300 rader tar 2,4 s** (2393 / 2409 ms; `cas_eval` ca. 1,1 s og
    `ui_snapshot` ca. 1,0 s), og hver endring sender 3,6 MB tegneliste. [målt] Årsak [kode]: `cas_eval` tolker alle
-   radene på nytt (`locals_before`, `cas_rows.rs:657`), og samme kjede som i punkt 1. Forslag:
+   radene på nytt (`locals_before`, `cas_rows.rs:657`, nå i `cas/rows/`), og samme kjede som i punkt 1. Forslag:
    som punkt 1. Tegnelisten var punktene i grafene; rettet, se «Datamengden mellom motor og
    grensesnitt».
 3. **En fil med 5000 objekter tar 6,3 s å åpne og kommer ikke til første skjerm** (åpning 6,1–6,6
@@ -789,9 +789,9 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
    til middels tar 334 / 333 ms, 276 ms av det i motoren. Bytte dokument med en CAS-fil henter
    `ui_snapshot` to ganger à ca. 1 s og `draw_list` fire ganger à 3,5 MB (1375 / 1364 ms). Å åpne
    den middels fila gir ca. 100 kall til `a11y_speech`. Årsak [kode]: to veier ber hver om en ny
-   henting: `switching` i `ui/src/tasks.ts:75` (`refresh()` etter `loadView`) og flatebyttet i
-   `ui/src/layout.ts:188` (`change(set_surface)`, som også kaller `refresh`). `refresh`
-   (`ui/src/state.ts:127`) slår sammen kall som kommer mens en henting pågår, men til én ny
+   henting: `switching` i `ui/src/document/tasks.ts:75` (`refresh()` etter `loadView`) og flatebyttet i
+   `ui/src/state/layout.ts:188` (`change(set_surface)`, som også kaller `refresh`). `refresh`
+   (`ui/src/state/snapshot.ts`) slår sammen kall som kommer mens en henting pågår, men til én ny
    henting, ikke ingen. Hver henting ber om to `draw_list`, derav fire (hvorfor to, er ikke sporet). Kilden
    til de mange `a11y_speech`-kallene er ikke sporet. Forslag: én henting per bytte (vent på
    flatebyttet før `refresh`, eller hopp over hentingen når ingenting er endret siden forrige), og
@@ -799,10 +799,10 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
 5. **Tvungen layout i CAS-lista ved bytte.** Rettet i `Formula`, se «Oppstart og layout i
    CAS-lista» under; årsaken var formler som ble satt på nytt, ikke `Clip`. [målt] Bytte dokument til CAS-fila bruker ca. 24 ms i
    layout per bytte (CDP). I CPU-profilen (én runde, fire bytter) står lesingen av `scrollWidth`
-   for 189 ms i gammel utgave og `Clip.tsx:10` for 90 ms i ny (og `getPropertyValue` 90 ms, kalleren
-   ikke sporet), altså ca. 20–50 ms per bytte. Årsak [kode]: `ui/src/components/Clip.tsx:10` leser
+   for 189 ms i gammel utgave og `components/common/Clip.tsx:10` for 90 ms i ny (og `getPropertyValue` 90 ms, kalleren
+   ikke sporet), altså ca. 20–50 ms per bytte. Årsak [kode]: `ui/src/components/common/Clip.tsx:10` leser
    `scrollWidth` for hver rad. Forslag: mål `Clip` med `ResizeObserver`. Fan-ut i regnearket (hver
-   celle leser `view.cellAt` og `view.area()`, `SheetGrid.tsx:135-150`, `HUGE_FAN_OUT` i
+   celle leser `view.cellAt` og `view.area()`, `components/sheet/SheetGrid.tsx:135-150`, `HUGE_FAN_OUT` i
    `SheetPanel`) koster høyst 1–3 ms per steg [målt]: skrive én celle 33,1 / 32,9 ms, rulle
    16,0 / 15,7 ms i median.
 
@@ -841,23 +841,23 @@ Hva som var galt [kode, sporet med utsnittet i `draw_list` i `commands`]:
 
 - **To hentinger per bytte.** `loadView` → `restoreLayout`/`showDefaultApp` → `setApp` →
   `syncSurface` sendte `set_surface` og hentet så selv, uten at noen ventet, og den som lastet
-  (`tasks.ts`, `files.ts`, `RecoveryDialog`, `PythonSendDialog`), hentet i tillegg. Nå samler
-  `restoringSurface` (`ui/src/layout.ts`) flatebyttene under `loadView`, og `loadView` henter én
+  (`document/tasks.ts`, `files.ts`, `RecoveryDialog`, `PythonSendDialog`), hentet i tillegg. Nå samler
+  `restoringSurface` (`ui/src/state/layout.ts`) flatebyttene under `loadView`, og `loadView` henter én
   gang når de er utført; den som kaller, henter ikke selv. Et flatebytte som feiler, rettes opp
   etterpå som før (`confirmSurface`).
-- **Et øyeblikksbilde bare for å lese `dirty`.** Før «Åpne» hentet `replacing` (`ui/src/files.ts`)
+- **Et øyeblikksbilde bare for å lese `dirty`.** Før «Åpne» hentet `replacing` (`ui/src/document/files.ts`)
   hele øyeblikksbildet av dokumentet som forlates, for å spørre om lagring; for CAS-fila ca. 1 s
   (`cas_rows`, flaskehals 1). Nå holder `document_state`, og innholdet hentes bare hvis
   sendingen av det halvskrevne endret noe som ikke vises.
 - **Tegnelister for det gamle innholdet.** Mens `loadView` satte innstillinger, kamera og
   lagret utsnitt, ba den gamle grafikkvisningen om tegnelister (to like), før arbeidsflaten ble
   bygget på nytt og ba om sin egen. Nå venter grafikken fra `loadView` starter til innholdet er
-  hentet (`drawingHeld` i `ui/src/state.ts`, også ved oppstart til første henting), og samme
+  hentet (`drawingHeld` i `ui/src/state/held.ts`, også ved oppstart til første henting), og samme
   innhold og utsnitt bes ikke om to ganger (`ui/src/graphics/content.ts`).
 - **Ett `a11y_speech`-kall per formel.** Hver formel hadde sin egen tidtaker på 150 ms, og hver
   tidtaker sendte sitt eget kall, så samlingen i `flush` fikk aldri mer enn ett uttrykk. Nå
   samler én felles tidtaker alt som ber om opplesning innen 150 ms (`requestSpeech` i
-  `ui/src/a11y.ts`). Ingen endring i kontrakten. Forskjell: før ble et uttrykk sendt 150 ms
+  `ui/src/shared/a11y.ts`). Ingen endring i kontrakten. Forskjell: før ble et uttrykk sendt 150 ms
   etter sin egen siste endring, nå 150 ms etter første forespørsel i vinduet. Uttrykk i
   bevegelse venter fortsatt til de står stille (`inMotion`), og ingen `Formula` får tekst som
   endres per tastetrykk [kode, sjekket i kallstedene].
@@ -890,18 +890,18 @@ av buntene [kode]. `--profil` profilerer nå også oppstarten (den tredje), men 
 `e2e:ytelse`, kategorien `devtools.timeline` med stakk) viste per bytte til CAS-fila to fulle,
 tvungne layoutomganger [målt]:
 
-1. `painter` i `ui/src/render.ts:49` (grafikken tegner etter at radene er bygget):
+1. `painter` i `ui/src/canvas/render.ts:49` (grafikken tegner etter at radene er bygget):
    `getComputedStyle(canvas).getPropertyValue("--font-mono")` tvinger stil (ca. 8 ms) og layout
    av hele siden (ca. 15 ms, 17 525 av 17 607 objekter). Dette er kalleren av `getPropertyValue`
    i CPU-profilen. At det blir layout og ikke bare stil, kommer trolig av at lerretet ligger i
    `.graphics { container-type: inline-size }` [ikke verifisert].
-2. `check` i `Clip` (`ui/src/components/Clip.tsx:10`), kalt fra `MutationObserver`: ca. 4 ms stil
+2. `check` i `Clip` (`ui/src/components/common/Clip.tsx:10`), kalt fra `MutationObserver`: ca. 4 ms stil
    og 11 ms layout (10 359 objekter skitne). Bare én omgang per bytte, ikke én per rad: de andre
    299 lesingene treffer en ren layout.
 
-Mellom de to ble alle formlene satt på nytt [kode]: `useSpeech` (`ui/src/a11y.ts`) setter den
+Mellom de to ble alle formlene satt på nytt [kode]: `useSpeech` (`ui/src/shared/a11y.ts`) setter den
 opplest etiketten i en effekt etter første tegning, også når den ligger i minnet, og `html` i
-`ui/src/components/Formula.tsx` avhang av etiketten (for `aria-hidden` på `<math>`). Hver formel
+`ui/src/components/common/Formula.tsx` avhang av etiketten (for `aria-hidden` på `<math>`). Hver formel
 kjørte derfor KaTeX og byttet `innerHTML` to ganger, og hele CAS-lista måtte legges ut på nytt.
 Rettingen: MathML-en lages uten etiketten, og en effekt setter eller fjerner bare `aria-hidden`
 på `<math>` (inne i KaTeX sitt `span.katex`). Det som vises og leses opp er det samme;
@@ -1035,7 +1035,7 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
   kjøringer før og etter: motorsteget har samme median (høyst 0,06 ms forskjell) og p95 innen
   støyen; `d` og `f`, én kjøring: samme median.
 - **Kalltaket**: når en utregning når taket for dybde eller antall funksjonskall
-  (`skolecas-geo/src/expression.rs`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
+  (`skolecas-geo/src/expression/`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
   objektet. Sjekken av funksjoner av én variabel (`flow::no_graph`) stopper ved første punkt som
   når taket, i stedet for å prøve alle, og raden får `too_heavy` («For tung å regne ut,
   dobbeltsjekk oppgaven.») i stedet for `no_values`.

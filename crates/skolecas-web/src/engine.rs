@@ -45,7 +45,7 @@ impl FileChooser for Chooser {
 
 /// Siden fikk ikke skrevet dokumentet til filen brukeren valgte. Motoren har lagret (navnet og
 /// «lagret»), men grensesnittet regner dokumentet som ulagret til en skriving lykkes
-/// (`documentDirty` i `ui/src/files.ts`).
+/// (`documentDirty` i `ui/src/document/files.ts`).
 fn write_failed(args: &Value) -> Result<Value, ErrorDto> {
     let name = args["name"].as_str().unwrap_or_default().to_owned();
     // Uten grunn fikk siden ikke lov til å skrive.

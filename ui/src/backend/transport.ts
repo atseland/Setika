@@ -186,7 +186,7 @@ if (web) {
 // flaten uansett hvilken som er valgt der nå (`rpc::call`). Valget (`set_surface`) styrer bare hva
 // `ui_snapshot` viser og hvor bevegelser ender; ingen kommando skal avhenge av det.
 let surfaceSource: () => SurfaceKind = () => "plane";
-/** `get` gir flaten som vises; kall uten annen beskjed gjelder den. Settes av `state.ts`. */
+/** `get` gir flaten som vises; kall uten annen beskjed gjelder den. Settes av `state/content.ts`. */
 export const onSurfaceSource = (get: () => SurfaceKind) => void (surfaceSource = get);
 
 let pinned: SurfaceKind | undefined;
@@ -212,7 +212,7 @@ export function onSurface<T>(surface: SurfaceKind, work: () => T): T {
 // motoren avviser kallet hvis en annen oppgave er valgt da det kommer fram (`rpc::check_task`). Et
 // kall som ligger i kø eller er underveis når oppgaven byttes, treffer da ikke den nye.
 let taskSource: () => number = () => 0;
-/** `get` gir id-en til oppgaven som vises (0 før den er kjent). Settes av `state.ts`. */
+/** `get` gir id-en til oppgaven som vises (0 før den er kjent). Settes av `state/content.ts`. */
 export const onTaskSource = (get: () => number) => void (taskSource = get);
 
 let pinnedTask: number | undefined;

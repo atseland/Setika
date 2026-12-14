@@ -87,7 +87,7 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 
 ### LU UI-logikk uten nettleser
 - `pnpm -C ui unit` kjører kølogikk, språk, Python-hjelp og delte UI-regler fra `ui/unit/` med Vitest i Node.
-- **Hvorfor `node --test` ikke rekker:** Node leser ikke `.tsx`, og heller ikke `.ts`-filer som importerer andre filer uten filendelse (`from "../api"`), slik koden i `ui/src` gjør. `queue.ts` virker fordi den ikke importerer noe lokalt. Kontrollert 2026-12-08 på `graphics/pointer.ts` og `components/Formula.tsx`.
+- **Hvorfor `node --test` ikke rekker:** Node leser ikke `.tsx`, og heller ikke `.ts`-filer som importerer andre filer uten filendelse (`from "../api"`), slik koden i `ui/src` gjør. `backend/queue.ts` virker fordi den ikke importerer noe lokalt. Kontrollert 2026-12-08 på `graphics/pointer.ts` og `components/common/Formula.tsx`.
 - Bruk Vitest til ren logikk. Oppførsel som avhenger av en nettleser prøves i L4.
 
 - Komponenttester i et simulert nettlesermiljø (jsdom med Solid Testing Library) og Vitests nettlesermodus tas bare inn når et konkret behov er vist. jsdom viser ikke layout, KaTeX-gjengivelse eller canvas, så slike sjekker blir i L4.

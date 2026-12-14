@@ -22,7 +22,7 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
   Canvas 2D fra ferdige primitive tegnelister som backend leverer; 3D via WebGL (three.js).
   Matte-visning med KaTeX (LaTeX produseres av Rust); CAS-feltet er MathLive (se B15 under).
 - Kommunikasjon: Tauri-kommandoer (`invoke`) med serde-JSON-typer definert i `skolecas-api`.
-- Lisens: Apache-2.0 med `NOTICE` (kreditering og navnet). Om-dialogen (`ui/src/components/AboutDialog.tsx`)
+- Lisens: Apache-2.0 med `NOTICE` (kreditering og navnet). Om-dialogen (`ui/src/components/app/AboutDialog.tsx`)
   viser `NOTICE`, `LICENSE` og tredjepartslisensene i `docs/lisenser-*.md` og `docs/lisenser/`, pluss
   pakkelisten `ui/src/generated/licenses.json` fra låste pnpm- og cargo-pakker (lages med
   `python3 ui/scripts/licenses.py` etter endringer i avhengigheter).
@@ -107,6 +107,62 @@ hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og 
 | `cas/rows/give_rows.rs` | «Hvert objekt har en rad»: `give_rows`, `follow_definitions` |
 | `cas/rows/figure_answer.rs` | Svar til rader figuren eier: kjeglesnitt, sirkler, gradervisning |
 
+### Kart over `skolecas-geo/src/` (mapper)
+
+Mapper som ble delt ved O2 steg 1–2 (ren flytting; ansvaret er `//!`-linjen øverst i hver fil).
+
+| Mappe/fil | Ansvar |
+| --- | --- |
+| `construction/` | Konstruksjonen: `mod.rs` (objektene og avhengighetsgrafen), `state.rs` (`GeoObject`, `State`, utregning av ett objekt), `edit.rs` (add, redefine, rename, delete, utseende), `drag.rs` (hva som kan flyttes), `history.rs` (angrelogg, transaksjoner) |
+| `input/` | Fra tolket uttrykk til objekter: `entry.rs` (`input`, klassifisering, kommandoer), `shape.rs` (navn, definisjon, glidere, utseende), `edit.rs` (redigere og kopiere), `suggest.rs` (nullpunkt, ekstremalpunkt og skjæringer som forslag) |
+| `graph/` | Grafer, kurver og områder: `source.rs` (`Graph`, grafen bak et objekt), `curves.rs` (polylinjer og treff), `features.rs` (`GraphFeatures`), `roots.rs` (nullpunkter og topp/bunn), `intersect.rs` (skjæringer), `answer.rs` (`Answer` og deling av søk) |
+| `expression/` | Uttrykk som viser til objekter: `check.rs` (validering), `env.rs` (`GeoEnv`, evaluatorens syn på konstruksjonen), `hooks.rs` (målefunksjonene `x(A)`, `Distance`), `parts.rs` (deler av `Kurve`/`Tekst`, formspørsmål), `tests.rs` |
+
+### Kart over `skolecas-cas/src/` (nye filer og mapper)
+
+Bare det som ble flyttet ut av `lib.rs`, `inequality.rs` og `numeric.rs`; resten av filene er som før.
+
+| Fil | Ansvar |
+| --- | --- |
+| `map_parts.rs` | Bruker en omskriving på hver algebraisk del av et uttrykk (likninger, lister, `Når`, definisjoner) |
+| `function.rs` | Funksjonsuttrykket og funksjonshodet i `f(x) = …`, `y = …` eller et rent uttrykk |
+| `decimal.rs` | Visning av tall: avrunding til gjeldende siffer, desimaluttrykk, standardform, `decimalize` (regner ikke; verdi og pålitelighet kommer fra `numeric.rs`) |
+| `solve/assuming.rs` | Inngangen til `solve`: velger løser for likning, ulikhet, system og «eller» |
+| `analysis/domain.rs` | Definisjonsmengden en funksjon er gitt, og området et numerisk søk går over |
+| `analysis/found.rs` | Nullpunktene til en funksjon som løsninger med eksakthetsmerke |
+| `inequality/` | Ulikheter i én variabel: `mod.rs` (inngang), `sign_chart.rs` (fortegnsskjema), `pieces.rs` (endepunkter og intervallstykker), `window.rs` (grenser på begge sider og periodiske ulikheter) |
+
+### Kart over `ui/src/`
+
+Rotfilene ligger i mapper etter O2 steg 1–2 (ren flytting). `state/index.ts` er fasaden: kallerne importerer
+tilstanden derfra.
+
+| Mappe | Ansvar |
+| --- | --- |
+| `backend/` | Veien til motoren: `transport.ts` (Tauri, WebAssembly eller HTTP), `api.ts` og `*Api.ts` (typede kommandoer), `queue.ts` (rekkefølge mot motoren) |
+| `state/` | Delt tilstand. `index.ts` (fasade), `content.ts` (signalene), `snapshot.ts` (henting og flette), `change.ts` og `drag.ts` (endringer og dra), `animation.ts`, `recovery.ts` (motoren stopper), `held.ts`, `fail.ts`; i tillegg `layout.ts` (delapper og paneler), `prefs.ts`, `theme.ts`, `choices.ts` (valg i nettleseren), `viewstate.ts`, `selection.ts`, `flow.ts`, `toast.ts`, `commands.ts` (dialoger som er framme), `documentScope.ts`, `listChanges.ts`, `exam.ts`, `flags.ts`, `calm.ts` |
+| `document/` | Dokumentkommandoer: `files.ts` (nytt, åpne, lagre), `tasks.ts` (oppgavefaner), `exporting.ts` (bilder), `appdata.ts` (meldinger om filer som ikke kan leses) |
+| `answers/` | Besvarelsen: `answers.ts` (svar per deloppgave), `draft.ts` (ubekreftede utkast), `delivery.ts` (PDF-levering) |
+| `sheet/` | Regneark og regresjon sett fra UI: `sheet.ts`, `regression.ts`, `dataView.ts` (måledata til grafikk) |
+| `probability/` | `probability.ts`: typer og tilstand for sannsynlighetspanelet |
+| `toolbox/` | Verktøy: `tools.ts` (aktivt verktøy), `geometryTools.ts` (verktøyhode, Alle verktøy), `workTools.ts` og `objectActions.ts` (handlinger ved CAS-rader og objekter), `sliders.ts`, `customTools.ts` |
+| `cas/` | Mattefeltet og inntasting: `field.ts`, `mathlive.ts`, `latexBridge.ts` (LaTeX til motortekst), `keyboard.ts` (skjermtastatur), `help.ts` (autoforslag og kommandohjelp), `linearCas.ts`, `lists.ts`, `mathBreak.ts` (linjebrudd i svar) |
+| `canvas/` | Felles for 2D og 3D: `render.ts` (tegnelister på Canvas 2D), `canvas.ts` (farger, oppløsning, bilde), `canvasGestures.ts` og `canvasKeys.ts` |
+| `shared/` | Småhjelpere uten eget område: `a11y.ts`, `aria.ts`, `focus.ts`, `popup.ts`, `shortcuts.ts`, `windowFocus.ts`, `crash.ts`, `cover.ts`, `color.ts`, `arrays.ts`, `wording.ts`, `glidestil.ts` |
+| `components/answers/` | Besvarelsespanelet og leveringssidene (`AnswerPanel`, `DeliveryPages`, `DeliveryPreview`) |
+| `components/app/` | Skallet: `Header`, `Workspace`, `TaskTabs`, `FileMenu`, `ExamBanner`/`ExamDialogs`, og dialoger for lukking, gjenoppretting, endret fil, om og kommandohjelp |
+| `components/cas/` | CAS-panelet og radene (`CasPanel`, `CasRow*`, `CasComposer`, `CasLog`, `CasController`, `CasTools`), `CalculatorPanel`, notater og forslag |
+| `components/common/` | Delte byggeklosser: `Dialog`, `ContextMenu`, `Icon`, `Splitter`, `Panelhode`, `Toasts`, `Formula`, `Clip` |
+| `components/math/` | Matteinndata: `MathField`, `MathKeyboard`, `Komponist`, `DecimalInput`, `DecimalSuggestion`, `CompletionLayer`, `InputError`, `KeyboardToggle` |
+| `components/probability/` | Sannsynlighetspanelet: fordeling, diagram, tabell, tester, bryter |
+| `components/python/` | Python-delappen: panel, editor, konsoll, figur og skilpadde, feilkort, sendedialog, og editorens hjelpefiler (`python*.ts`, `pythonHelp.json`, `pythonMembers.json`) |
+| `components/settings/` | Egenskaper, innstillinger, eksport og utskrift (`Settings*`) |
+| `components/sheet/` | Regneark og tabell: `SheetPanel`, `SheetGrid`, `sheet*.ts` (utklipp, redigering, tastatur, peker, utsnitt), `TablePanel`, `RegressionPanel`, `SheetStatsDialog` |
+| `components/toolbar/` | Verktøykolonnen: `ToolColumn`, `AllTools`, `ToolGuide`, `ToolValueDialog`, `CustomToolDialogs` |
+| `components/view/` | Grafikk og 3D: `GraphicsView`, `SpaceView`, `ViewCorner`, `ViewMenu`, `ProtocolPanel`, `SliderControl`, `TraceControls`, `AdjustFigure`, `AnimationExportDialog`, tekster og navn |
+
+Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `space/` (3D), `python/` (Pyodide-løperen i Web Worker), `web/` (webmotoren), `i18n/`, `generated/` (skrives av `contract`-testen, aldri for hånd), `design/` og `styles/` (CSS), `selftest/`.
+
 ## Kjernekontrakter
 
 - `skolecas_expr::Expr` – AST (tall, symbol, binær/unær op, funksjonskall, liste, likning, ulikhet, punkt/vektor-tuppel).
@@ -163,11 +219,11 @@ hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og 
 - `DrawList` – liste av primitiver (`DrawItem`: polylinje, punkt, tekst, polygon, sirkel, markør,
   tekstboks) i verdenskoordinater med stil; frontend transformerer til skjerm. Aksenavnene er
   `DrawItem::Text` med feltet `axis`; lerretet hopper over dem, og UI tegner dem som redigerbare
-  bokser (`ui/src/components/AxisNames.tsx`). Eksport (SVG, PNG, GIF) tegner dem som vanlig tekst.
+  bokser (`ui/src/components/view/AxisNames.tsx`). Eksport (SVG, PNG, GIF) tegner dem som vanlig tekst.
   Tomt aksenavn i `GraphicsView` betyr standardnavnet x eller y.
 
 **Oppgaver (B9 fase 1, filformat 3.0).** Et dokument har én eller flere oppgaver
-(`skolecas_doc::Task`), vist som faner under toppfeltet (`ui/src/components/TaskTabs.tsx`). Hver
+(`skolecas_doc::Task`), vist som faner under toppfeltet (`ui/src/components/app/TaskTabs.tsx`). Hver
 oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
 sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`skolecas-api/src/tasks.rs`,
 `Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
@@ -179,17 +235,17 @@ ulagret-status og «Lagre som» gjelder hele dokumentet (`Host::dirty`, `documen
 `whole_document`). Den sist slettede oppgaven kan gis tilbake med `task_restore` til dokumentet
 byttes ut; den siste oppgaven kan ikke slettes. Filer i format 2.x avvises (`file.formatTooOld`).
 Oppgave-id-ene brukes aldri på nytt mens appen kjører. Grensesnittet sender id-en til oppgaven som
-vises, med hvert kall som `task` (`ui/src/transport.ts`, holdt fast gjennom køene som `surface`), og
+vises, med hvert kall som `task` (`ui/src/backend/transport.ts`, holdt fast gjennom køene som `surface`), og
 `rpc::check_task` avviser et kall med en annen id enn den valgte oppgavens (`task.notActive`), også
 en fra et dokument som er byttet ut: et kall som var underveis da oppgaven eller dokumentet ble
 byttet, treffer ikke det nye. Etter nytt, åpne, gjenoppretting og eksamensstart henter grensesnittet
-derfor den nye id-en (`followTasks` i `ui/src/state.ts`) før det sender noe annet. Grensesnittet
-bytter én oppgave om gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/tasks.ts`), og
+derfor den nye id-en (`followTasks` i `ui/src/state/snapshot.ts`) før det sender noe annet. Grensesnittet
+bytter én oppgave om gangen, med arbeidsflaten `inert` til den nye vises (`ui/src/document/tasks.ts`), og
 CAS-utkastene står per oppgave og flate. Felt utenfor arbeidsflaten (besvarelsen) tar ikke imot
-tekst mens et bytte pågår (`whileLeaving` i `ui/src/documentScope.ts`).
+tekst mens et bytte pågår (`whileLeaving` i `ui/src/state/documentScope.ts`).
 
 **Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`skolecas-api/src/subtasks.rs`
-eier regelen, grupperingen og neste bokstav). Merket er vanlig inndata: `cas_rows::compute` tolker
+eier regelen, grupperingen og neste bokstav). Merket er vanlig inndata: `cas/rows/compute.rs` tolker
 det ikke, gir det ikke svar og setter `CasRowDto::subtask` (og `note` `cas.subtaskAgain` når bokstaven
 alt står over i loggen); `check_row` slipper det gjennom. Skrives en rad med objekt om til et merke,
 tar `write_row` bort objektet ut fra den gamle teksten; bygger andre på det, står det skjult, og
@@ -207,9 +263,9 @@ alle oppgaver, også parkerte) og figuren per deloppgave (`answer_figure`: objek
 lager i 2D, utvidet med `Construction::lineage`, tegnet med eget `DrawCache` i et utsnitt tilpasset
 objektene eller lagret i `Task::figures`). ●/○ er `CasRow::included` (tomt: regelen
 `included_by_rule`, rader med feil er ute) og lagres i radens tagg som `*1`/`*0`, så det angres
-som en radendring (`cas_include`). I grensesnittet eier `ui/src/answers.ts` utkastene: de sendes
+som en radendring (`cas_include`). I grensesnittet eier `ui/src/answers/answers.ts` utkastene: de sendes
 etter en kort pause og alltid før dokumentet byttes (`onPendingEdits`), og et avvist utkast
-stopper byttet. Panelet (`components/AnswerPanel.tsx`) står ved siden av `.content` i alle
+stopper byttet. Panelet (`components/answers/AnswerPanel.tsx`) står ved siden av `.content` i alle
 arbeidsområder og bygges på nytt med dokumentet.
 
 **3D og vedlegg i besvarelsen (B9, filformat 3.3).** Brukeren valgte at figuren følger
@@ -226,8 +282,8 @@ vedlegg (`cas_log_attached`); begge endrer revisjonen og gjør dokumentet ulagre
 filkommando (`files.rs`) som ber skallet skrive ut (`FileChooser::print_pdf`, `src-tauri/src/pdf.rs`:
 WKWebView på macOS, WebView2 `PrintToPdf` på Windows) og skriver fila selv, etter å ha sjekket at
 PDF-en har sidetallet grensesnittet la ut og tekst på hver side (`check_pdf`, `lopdf`). Grensesnittet eier sidene:
-`ui/src/delivery.ts` (utkast til topptekst, sendt før bytte som svarene, og eksporten) og
-`components/DeliveryPages.tsx` (deler i A4-sider), brukt både i forhåndsvisningen og i kopien som
+`ui/src/answers/delivery.ts` (utkast til topptekst, sendt før bytte som svarene, og eksporten) og
+`components/answers/DeliveryPages.tsx` (deler i A4-sider), brukt både i forhåndsvisningen og i kopien som
 skrives ut (`delivery.css`).
 
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
@@ -256,7 +312,7 @@ Webappen er det samme grensesnittet med motoren som WebAssembly i nettleseren: e
 server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og målinger:
 [webapp.md](webapp.md).
 
-- **Tre veier til motoren** (`ui/src/transport.ts`): Tauri-kommandoer i appen (`inApp`), en Web
+- **Tre veier til motoren** (`ui/src/backend/transport.ts`): Tauri-kommandoer i appen (`inApp`), en Web
   Worker i webappen (`inWeb`: bygget med `vite build --mode web`) og ellers HTTP mot testserveren.
   Webveien lastes med en dynamisk import bak `import.meta.env.MODE === "web"`, så appen og
   testbygget ikke får den med. Kallene går i samme kø (`serial`) som HTTP-veien.
@@ -270,7 +326,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   `enginePanic` (samme melding som i appen) og starter en ny worker fra siste kopi av dokumentet og
   appvalgene (`snapshot`/`restore`, tatt 300 ms etter hver endring). Angrehistorikken og endringer
   fra de siste 300 ms er da borte. Oppgave-id-ene telles fra 1 i hver motor, så en id fra før kan
-  peke på en annen oppgave i den nye: `web/engine.ts` avviser kall med `task` til `state.ts` har
+  peke på en annen oppgave i den nye: `web/engine.ts` avviser kall med `task` til `state/snapshot.ts` har
   hentet oppgavene på nytt (`followTasks`, etter hver stopp). Stopper motoren uten at noe kall
   venter, sier `onLost` fra.
 - **Avbryt** (`cancel_calculation` i appen): siden skriver jobbnummeret i en `SharedArrayBuffer`
@@ -291,7 +347,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
 
 ## LaTeX-inngangen (CAS-feltet i MathLive, B15)
 
-Brukerens valg 2026-12-11 gjelder CAS først. `MathField.tsx` bruker MathLive med STIX
+Brukerens valg 2026-12-11 gjelder CAS først. `components/math/MathField.tsx` bruker MathLive med STIX
 og appens eget `MathKeyboard`. Lagrede rader viser matematikk frem til redigering.
 Ved skriving blir eleven i eksponent og brøk til hen går ut med pil eller mellomrom.
 Ved kanten av eksponent, indeks, rot og absoluttverdi går pilen ut av boksen.
@@ -344,7 +400,7 @@ svar har med de andre ordlydene (`CalcDto::translations`). Filens språk bytter 
 
 **I grensesnittet** går all tekst gjennom `t()`; `unit/i18n-text.test.mjs` (`pnpm -C ui unit`) finner
 tekst som står utenfor. Tekst som kan stå framme når språket byttes (varsler, forklaringer ved felt), lagres som en
-funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
+funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
 
 ## Frontend-struktur
 
@@ -357,21 +413,21 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
   nummererte hurtigtaster; raden nås med Tab og piltaster, så tastaturrekkefølgen følger den
   visuelle. Appen husker ikke siste delapp. Delappen kommer fra dokumentet: et dokument med lagret
   oppsett åpnes i den delappen (gamle filer og perspektiver som før), og et dokument uten (første
-  oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/prefs.ts`).
+  oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/state/prefs.ts`).
   `Layout::sub_app` er `Cas` når feltet mangler, og en fil lagret i Graf eller Geometri åpnes i CAS
   (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
 - **Én henting per åpning og bytte.** Etter at dokumentet eller oppgaven er byttet i motoren, henter
-  `loadView` (`ui/src/prefs.ts`) innholdet én gang, etter flatebyttet (`restoringSurface` i
-  `ui/src/layout.ts`); den som kaller, henter ikke selv. Grafikken ber ikke om tegnelister mens
-  `loadView` pågår (`drawingHeld` i `ui/src/state.ts`), og opplest matematikk samles i ett
-  `a11y_speech`-kall (`ui/src/a11y.ts`). `e2e/ytelse.test.mjs` låser antall kall.
+  `loadView` (`ui/src/state/prefs.ts`) innholdet én gang, etter flatebyttet (`restoringSurface` i
+  `ui/src/state/layout.ts`); den som kaller, henter ikke selv. Grafikken ber ikke om tegnelister mens
+  `loadView` pågår (`drawingHeld` i `ui/src/state/held.ts`), og opplest matematikk samles i ett
+  `a11y_speech`-kall (`ui/src/shared/a11y.ts`). `e2e/ytelse.test.mjs` låser antall kall.
 - **Utforsk (panel-id `algebra`) er fjernet** (bølge 3 i [en-flate.md](en-flate.md)). 3D har
   CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
   Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»). En fil lagret med panelet `algebra` åpnes med CAS i stedet
   (`restoreLayout`), og objekter uten rad får en rad når filen åpnes (`give_loaded_rows`).
   `Field::Algebra` i kommandohjelpen og i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder
   det interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
-- Paneler (`PANELS` i `ui/src/layout.ts`): CAS, Verditabell,
+- Paneler (`PANELS` i `ui/src/state/layout.ts`): CAS, Verditabell,
   Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`) er en Python-editor med Pyodide i en Web
   Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister
@@ -381,7 +437,7 @@ funksjon (`Wording`, `ui/src/wording.ts`), ikke som en ferdig streng.
 - Verktøylinje med verktøygrupper, inntastingsfelt med autoforslag, matematisk tastatur.
 - Språk: norsk bokmål (standard), nynorsk og engelsk via i18n-filer.
 - **Vindusbytte sender ikke inn** (F3, brukerens valg): et felt som sender inn på `blur`, må spørre
-  `leftWithWindow(event)` i `ui/src/windowFocus.ts` og la teksten stå når vinduet mistet fokus.
+  `leftWithWindow(event)` i `ui/src/shared/windowFocus.ts` og la teksten stå når vinduet mistet fokus.
   Tekstfelt som sender inn med `change`, er dekket av `holdChangeOnWindowSwitch()` (installert i
   `index.tsx`) uten endring. Målt i WKWebView: ved vindusbytte kommer `change`, `blur` på feltet og
   `blur` på `window`, og aktivt element er fortsatt feltet; ingen `focusout` eller `visibilitychange`.
@@ -614,7 +670,7 @@ så lagring, angring og navnebytte følger med.
 - **Regresjonsvisningen** i CAS-panelet (`Drill` `regression`): x/y-tabell, modelliste med R²,
   stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `skolecas-api/src/regression.rs`
   (`regression_*`), som prøver modellene i en kopi av konstruksjonen; grensesnittet er
-  `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`. Valg og det som er åpent:
+  `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`. Valg og det som er åpent:
   [regresjon.md](regresjon.md).
 - **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
 - **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
@@ -732,7 +788,7 @@ så lagring, angring og navnebytte følger med.
 - **En post fra sannsynlighetspanelet er en CAS-rad med feltet `probability`** (fordeling,
   parametre, intervall og grenser; `probability::Post`). I økta ligger den i radens tag etter `@`
   (`document.rs`). Posten er kilden: inndatateksten skrives ut fra den, og svaret regnes ut på
-  nytt hver gang loggen regnes (`cas_rows::post_row`, samme visning som en fordelingskommando i
+  nytt hver gang loggen regnes (`post_row` i `cas/rows/compute.rs`, samme visning som en fordelingskommando i
   CAS). Det lagrede svaret i fila er ikke fasit. Kommandoen `probability_post` legger posten
   nederst i 2D-loggen.
 - **Tekst i eldre filer skrives om ved lasting når betydningen av syntaksen har endret seg.**
@@ -788,7 +844,7 @@ så lagring, angring og navnebytte følger med.
 - **Avbryt en treg utregning.** `cas_eval` tar en `request`-id. Tauri-kommandoen
   `cancel_calculation(request)` går utenom motorkøen og setter avbruddsflagget i
   `skolecas-cas/src/budget.rs`, så motoren kan stoppe midt i en utregning. Grensesnittet bruker
-  den fra `ui/src/transport.ts` («Avbryt» i komponisten).
+  den fra `ui/src/backend/transport.ts` («Avbryt» i komponisten).
 - **Panic stopper ikke motoren.** Alt går gjennom `rpc::call_guarded`/`rpc::guarded` (også i
   testserveren) og `rpc::call_file`. Svaret er `enginePanic`, som grensesnittet oversetter.
   `Construction::edit` ruller selv tilbake en endring; i tillegg forkastes åpne grupper
@@ -865,8 +921,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   Ser et komma ut som et desimaltegn i tekst som ikke kan leses, svarer parseren «Bruk punktum
   som desimaltegn: 2.5» (`skolecas_expr::decimal_comma`, feilkode `decimalComma`). Kan teksten
   leses (`Sum(2,5, 4)` gir 11), beholdes svaret, og `decimal_suggestion` på raden bærer teksten
-  med punktum. Den brukes først når eleven klikker forslaget (`DecimalSuggestion.tsx`, E31). Tallfelt i
-  grensesnittet er tekstfelt som leses av motoren (`number_fields`, `DecimalInput.tsx`).
+  med punktum. Den brukes først når eleven klikker forslaget (`components/math/DecimalSuggestion.tsx`, E31). Tallfelt i
+  grensesnittet er tekstfelt som leses av motoren (`number_fields`, `components/math/DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
 - **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
   `10^-7 ≤ |v| < 10^15`, skrevet `2.5·10^-12`, aldri med `e`; bare utklippstavlen i regnearket
@@ -883,7 +939,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Desimaltall i en CAS-rad gir desimalsvar** (brukerens valg 2026-12-07: oppgaver med
   desimalkoeffisienter er praktiske oppgaver med målte tall). Står et desimaltall i raden, eller
   i en definisjon raden bruker, skrives svaret med desimaler (`skolecas_cas::decimalize`, kalt i
-  `skolecas_api::cas_rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
+  `skolecas_api::cas::rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
   heltallseksponenter og røtter står som de er; `Deriver(0.5x^2, x)` gir `x`. Definisjonen en rad
   lager lagres i desimalform, så regelen følger den videre. Rader uten desimaltall regnes og
   vises eksakt som før. Motoren regner likevel eksakt inni: et desimaltall er et eksakt tall, og
@@ -904,7 +960,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 ## Grensesnittets tilstand og kontrakten mot Rust
 
 - **Modultilstand som hører til ett dokument** (utkast, merking, åpne dialoger, valg som ikke
-  lagres i Rust) **skal melde seg med `onNewDocument`** (`ui/src/documentScope.ts`), som nullstiller
+  lagres i Rust) **skal melde seg med `onNewDocument`** (`ui/src/state/documentScope.ts`), som nullstiller
   den når et annet dokument tar over. Holder modulen endringer i kø, melder den seg også med
   `onPendingEdits`, så de sendes før dokumentet byttes. Tilstand i en komponent trenger ingenting:
   arbeidsflaten bygges opp på nytt.
@@ -917,7 +973,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   **Argumenter og svar per kommando** står i `tests/contract/signatures.rs` (én rad per kommando i
   `Command`; en test krever at tabellen dekker nøyaktig kommandolistene). Argumentene er structen
   handleren leser (kildefil og navn, feltene skrives ut), svaret er Rust-typen i `reply(…)`. Det gir
-  `ui/src/generated/commands.ts` (`Commands`), og `call(command, args)` i `transport.ts` er typet etter
+  `ui/src/generated/commands.ts` (`Commands`), og `call(command, args)` i `backend/transport.ts` er typet etter
   det: `tsc` feiler når ui sender noe annet enn Rust leser, eller leser svaret som noe annet. En ny
   kommando må ha en rad der. Det ingen test kan se, er at svaret handleren gir, er typen oppgitt i
   raden; det er skrevet for hånd, og filkommandoene (funksjonspekere) har ingen gren å sjekke
@@ -931,22 +987,22 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   om). Ellers, og første gang, kommer hele lista (`kind: "all"`). `subtasks` og `tools` sendes
   bare når de er endret. Merkene er tellere for kjøringen, ikke hasher av innholdet, så et tapt
   svar eller et kall uten merker gir hele lista neste gang. Flettingen i grensesnittet står i
-  `ui/src/listChanges.ts`; passer endringene ikke, hentes alt på nytt.
-- **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state.ts`).
+  `ui/src/state/listChanges.ts`; passer endringene ikke, hentes alt på nytt.
+- **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state/drag.ts`).
   Henting som ikke trenger å følge hvert bilde (forslag, opplesning, utklipp) abonnerer på
   `calmRevision`, ikke `revision`. `e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
   Draing på 2D-lerretet følger `pointerrawupdate` der nettleseren har den (Chromium, WebView2), så
   steget ikke venter på neste bilde før det sendes. Tegnelistene følger `drawRevision`, som ved en
   ren flytting øker før øyeblikksbildet hentes, så `draw_list` sendes rett etter `ui_snapshot`.
-  `state.ts` beholder objektene, radene og oppgavene som er uendret i et nytt øyeblikksbilde (samme
+  `state/snapshot.ts` beholder objektene, radene og oppgavene som er uendret i et nytt øyeblikksbilde (samme
   referanse), så bare det som er endret, regnes ut på nytt i grensesnittet. For endringer gjør
   flettingen det; den dype sammenligningen (`kept`) brukes bare på hele lister og oppgavene.
   Verdiene regnes i motoren: knotten dras med pekerens plass på sporet (`drag_slider`), og en
   animert glider får tiden bildene har tatt (`sweep_slider`; farten og vendingen står i
   `session/slider.rs`). Grensesnittet eier bare bildetakten, også de rolige hoppene.
-- **Grafikkvisningene.** `GraphicsView.tsx` og `SpaceView.tsx` setter sammen hver sine moduler i
+- **Grafikkvisningene.** `components/view/GraphicsView.tsx` og `components/view/SpaceView.tsx` setter sammen hver sine moduler i
   `ui/src/graphics/` og `ui/src/space/` (pekere, taster, innhold). Det 2D og 3D gjør likt, står
-  ett sted: hjul, klyp og klikkterskel i `canvasGestures.ts`, de felles tastene og hakket et punkt
-  flyttes med i `canvasKeys.ts`, hjørneknappene i `ViewCorner.tsx`.
-- **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/queue.ts`.
-- **Valg som huskes i nettleseren** står i `ui/src/choices.ts`.
+  ett sted: hjul, klyp og klikkterskel i `canvas/canvasGestures.ts`, de felles tastene og hakket et punkt
+  flyttes med i `canvas/canvasKeys.ts`, hjørneknappene i `components/view/ViewCorner.tsx`.
+- **Rekkefølge mot motoren:** bruk `serial`, `coalescing` eller `newest` fra `ui/src/backend/queue.ts`.
+- **Valg som huskes i nettleseren** står i `ui/src/state/choices.ts`.

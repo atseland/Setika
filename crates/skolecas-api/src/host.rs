@@ -16,7 +16,7 @@ const RECENT_FILE: &str = "recent.json";
 
 pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 /// Fila på disk er ikke lenger den dokumentet ble åpnet eller sist lagret som; grensesnittet kjenner
-/// koden og spør brukeren (`ui/src/files.ts`).
+/// koden og spør brukeren (`ui/src/document/files.ts`).
 pub const CHANGED_ON_DISK: Message = msg!("file.changedOnDisk");
 
 /// Rydd bort etterlatte midlertidige filer fra avbrutte lagringer i mappen `path` ligger i.

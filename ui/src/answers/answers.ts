@@ -207,7 +207,7 @@ onNewDocument(() => {
 
 /**
  * Webappen: motoren stoppet, og den nye har gitt oppgavene nye id-er (`followNewEngine` i
- * `state.ts`). Utkastene ville ellers blitt slettet i stillhet, eller sendt med en id motoren ikke
+ * `state/recovery.ts`). Utkastene ville ellers blitt slettet i stillhet, eller sendt med en id motoren ikke
  * kjenner, så Lagre, Ny og Åpne feilet. Utkastene går til oppgaven den nye motoren har valgt og
  * sendes på nytt: motoren tar bare imot svar til den, og bare der vises utkastet. Det er samme
  * oppgave som før stoppet (utkast finnes bare for oppgaven som vises, et bytte sender dem først, og

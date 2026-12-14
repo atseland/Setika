@@ -224,7 +224,7 @@ fn engine(app: AppHandle, command: String, args: Value, reply: Channel<EngineRep
     }
 }
 
-/// Feil i grensesnittet (se `ui/src/crash.ts`), skrevet til stderr.
+/// Feil i grensesnittet (se `ui/src/shared/crash.ts`), skrevet til stderr.
 #[tauri::command]
 fn log_frontend_error(text: String) {
     eprintln!("[grensesnitt] {text}");

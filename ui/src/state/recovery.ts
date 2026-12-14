@@ -27,7 +27,7 @@ onEngineCrash(() => {
 const restartFollowers = new Set<(tasks: TaskList) => void>();
 /**
  * Webappen: `moved` kalles når en ny motor har gitt oppgavene nye id-er, med den nye listen, før
- * innholdet hentes (f.eks. svarutkast i `answers.ts`).
+ * innholdet hentes (f.eks. svarutkast i `answers/answers.ts`).
  */
 export function onEngineRestart(moved: (tasks: TaskList) => void) {
   restartFollowers.add(moved);

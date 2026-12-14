@@ -3,7 +3,7 @@
 import type { MathfieldElement } from "mathlive";
 
 /**
- * `<math-field>` slik `MathField.tsx` setter det opp: `text` er tekstformen motoren leser
+ * `<math-field>` slik `components/math/MathField.tsx` setter det opp: `text` er tekstformen motoren leser
  * (utkastet), og `setText` setter tekst fra programmet (innliming, `$n`, hjelpen, e2e-testene).
  */
 export interface CasMathField extends MathfieldElement {

@@ -619,7 +619,7 @@ const SLIM: Limits = Limits { tolerance_px: 0.05, window: 256, max_shorter_px: 0
 /// [`SLIM`] (0,05 px) fra linjen mellom naboene, tas ut, så det som tegnes, ser likt ut. Punktene som
 /// står igjen, er uendret. En polylinje med flere enn to punkter beholder minst tre, fordi
 /// grensesnittet legger vannrette og loddrette linjer med to punkter på pikselgitteret
-/// (`crisp` i `ui/src/render.ts`), og ingen blir mer enn 0,25 px kortere, så et
+/// (`crisp` i `ui/src/canvas/render.ts`), og ingen blir mer enn 0,25 px kortere, så et
 /// strekmønster ikke forskyves. Bare svaret på `draw_list` forenkles; eksporten, sporet og
 /// skjermleseren bruker de fulle kurvene.
 pub(crate) fn slim(list: &mut crate::DrawList, vp: &Viewport) {

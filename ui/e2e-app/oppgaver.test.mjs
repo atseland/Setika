@@ -33,7 +33,7 @@ async function enter(text) {
 }
 
 /**
- * En motorkommando gjennom skallets kø, slik grensesnittet sender den (`call` i transport.ts).
+ * En motorkommando gjennom skallets kø, slik grensesnittet sender den (`call` i backend/transport.ts).
  * Svaret kommer på en Tauri-kanal; `__CHANNEL__:<id>` er kanalens form i @tauri-apps/api 2.
  */
 const engine = (command, args = {}) =>

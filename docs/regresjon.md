@@ -13,7 +13,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 ## Bestemt av brukeren (2026-12-10)
 - **CAS eier objektene.** Visningen der eleven skriver inn verdier, lager lister som CAS-objekter
   (rader). Modellen blir en vanlig rad som bygger på datalisten. Ingen egen lagring i visningen.
-- **U1 Egen visning i CAS-panelet**, som Verditabell og Steg for steg (`drill` i `ui/src/layout.ts`):
+- **U1 Egen visning i CAS-panelet**, som Verditabell og Steg for steg (`drill` i `ui/src/state/layout.ts`):
   den tar plassen til loggen, grafikkfeltet blir stående og viser punkter og modeller.
 - **Flyten (hovedveien, inngang A):** «Regresjon» i CAS-hodet åpner visningen med tom x/y-tabell.
   Første verdi lager raden `data := {(x, y)}`, nye punkter legges i samme rad og tegnes med en gang.
@@ -57,13 +57,13 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   steg per frekvens, de fire beste videre til Levenberg–Marquardt. Minst 4 punkter; ellers, og når
   ingen sinus passer, en feilmelding.
 - **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
-- **Visningen:** `ui/src/components/RegressionPanel.tsx` og `ui/src/regression.ts`; motorsiden er
+- **Visningen:** `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`; motorsiden er
   `crates/skolecas-api/src/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
 - **Desimaltegn (brukerens valg 2026-12-03 og 2026-12-10, O2b):** punktum som ellers i appen. Skrevet
   for hånd gir `2,5` feilen «Bruk punktum som desimaltegn: 2.5» (`number` i
   `crates/skolecas-api/src/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
-  om til punktum, og eleven får beskjed (`paste` i `RegressionPanel.tsx`).
+  om til punktum, og eleven får beskjed (`paste` i `components/sheet/RegressionPanel.tsx`).
 - **Agentens valg (forslag, ikke vedtatt av brukeren):** punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
   etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir
   borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som

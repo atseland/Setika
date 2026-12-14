@@ -1,5 +1,5 @@
 //! Differensialtest for objektene og radene som endringer i `ui_snapshot`: et grensesnitt som
-//! fletter inn svarene (`apply_objects`, `apply_rows`, som `ui/src/listChanges.ts`), skal etter
+//! fletter inn svarene (`apply_objects`, `apply_rows`, som `ui/src/state/listChanges.ts`), skal etter
 //! hvert steg ha nøyaktig de samme listene som motoren gir nå, sammenlignet som JSON. Stegene er
 //! tilfeldige endringer med faste frø; kjør også i release:
 //! `cargo nextest run --release -p skolecas-api snapshot`. Flere frø med `SNAPSHOT_DIFF_SEEDS`.

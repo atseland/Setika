@@ -49,7 +49,7 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   `perspectives`, `tools`, `clipboard`, `language`, `cas`.
 - Valgt flate settes med kommandoen `set_surface { surface: "plane" | "space" }` når fanen byttes.
   Andre kommandoer virker på valgt flate, med mindre argumentene har `surface` (`rpc::call`;
-  grensesnittet sender det alltid, se `ui/src/transport.ts`). `revision` og `generation` gjelder valgt flate.
+  grensesnittet sender det alltid, se `ui/src/backend/transport.ts`). `revision` og `generation` gjelder valgt flate.
 - 3D-objekter får id-er fra 2^40, så en id aldri finnes på begge flater.
 - Angring per flate (agentens forslag): hver `Construction` har sin egen angrelogg.
 - Regneark, Python, statistikk og tabellens «Punkter» hører til 2D (agentens forslag).
@@ -72,8 +72,8 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
 | Bølge | Spor | Eier | Avhenger av |
 |---|---|---|---|
 | 1 | A: tolkning per `Dimension` i geo/space (`space::shaped`, `claims`, `expression::check`, primitives) og feilkodene | `crates/skolecas-geo`, `crates/skolecas-space`, `ui/src/i18n/errors/` | bølge 0 |
-| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `api.ts`, `ui/e2e/harness.mjs` | `crates/skolecas-api` (ikke `cas/rows/`), `crates/skolecas-doc`, `src-tauri/` | bølge 0 |
-| 1 | C: fanen heter «2D», `show("2D")` i e2e | `ui/src/layout.ts`, `ui/e2e/*.test.mjs` | etter B |
+| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `backend/api.ts`, `ui/e2e/harness.mjs` | `crates/skolecas-api` (ikke `cas/rows/`), `crates/skolecas-doc`, `src-tauri/` | bølge 0 |
+| 1 | C: fanen heter «2D», `show("2D")` i e2e | `ui/src/state/layout.ts`, `ui/e2e/*.test.mjs` | etter B |
 | 2 | D: `cas_rows` leser i 3D, `RowOfferDto`, `cas_move_to_space` | `cas/rows/`, `dto.rs` | A og B |
 | 2 | E: grensesnitt per flate (state, Workspace per flate, utvalg, knappene i CasRow, angring i Header) | `ui/src/` | B, så D |
 | 3 | e2e: ny `to-flater.test.mjs`, `e2e-app`, ARCHITECTURE og gjenstar | `ui/e2e/`, `docs/` | D og E |

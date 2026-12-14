@@ -85,7 +85,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   som ulagret: lukkes fanen mens spørsmålet står, spør nettleseren først. Nei eller Esc beholder
   dokumentet, og det regnes fortsatt som ulagret (filknappen viser «Ikke lagret», tittelen har •,
   Ny og Åpne spør om lagring, og nettleseren spør ved lukking; én kilde: `documentDirty` i
-  `ui/src/files.ts`). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
+  `ui/src/document/files.ts`). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
   oppgavebytte eller en ny motor gjør det ikke. En ny Ctrl+S mens spørsmålet står, starter ingen ny
   nedlasting. I testene svarer `harness.mjs` ja selv, med mindre testen svarer (`answerDownloads`).
 - **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
@@ -94,7 +94,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   Ikke prøvd: PDF-en dialogen lager.
 - **Dype uttrykk:** motoren har 64 MB stakk (`.cargo/config.toml`). En sum med 559 ledd (dybde nær
   `MAX_DEPTH`) ble regnet ut; parseren avviser over 100 nivåer med parenteser som før.
-- Siden spør før den lukkes (`beforeunload`, `ui/src/files.ts`) når noe kan gå tapt. Det leses med
+- Siden spør før den lukkes (`beforeunload`, `ui/src/document/files.ts`) når noe kan gå tapt. Det leses med
   en gang: motoren melder «ulagret» med hvert svar, og kall eller utsatte sendinger underveis,
   svarutkast og Python-tekst som ikke er sendt, og en nedlasting brukeren ikke har bekreftet, teller
   også. Et kall som er underveis gir derfor et spørsmål selv om det bare leser.
@@ -113,8 +113,8 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   300 ms er borte. Oppgaven som var valgt, velges igjen. Den nye motoren gir oppgavene id-er videre
   fra der den forrige slapp (`continue_task_ids`, også når det ikke finnes noen kopi), så ingen
   gammel id treffer en ny oppgave. Grensesnittet henter oppgavene og innholdet på nytt etter hver ny
-  motor (`followNewEngine` i `state.ts`). Svarutkast som ikke var bekreftet, flyttes til de nye
-  id-ene og sendes på nytt (`moveDrafts` i `answers.ts`), til oppgaven den nye motoren har valgt:
+  motor (`followNewEngine` i `state/recovery.ts`). Svarutkast som ikke var bekreftet, flyttes til de nye
+  id-ene og sendes på nytt (`moveDrafts` i `answers/answers.ts`), til oppgaven den nye motoren har valgt:
   den tar bare imot svar til den. Det er oppgaven eleven så før stoppet, unntatt når kopien var
   eldre enn siste fanebytte; da havner teksten i oppgaven kopien hadde valgt, synlig i feltet, og
   erstatter et svar som stod der på samme bokstav. To utkast til samme felt slås sammen med

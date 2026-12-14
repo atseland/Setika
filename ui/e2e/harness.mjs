@@ -927,7 +927,7 @@ export async function start({ args = [], editorClock = false } = {}) {
   async function emulateMedia(change) {
     media = { ...media, ...change };
     await page.emulateMedia(change);
-    // «Som systemet» løses i appen (theme.ts) når nettleseren melder at fargevalget er endret; vent
+    // «Som systemet» løses i appen (state/theme.ts) når nettleseren melder at fargevalget er endret; vent
     // til roten har fått det nye temaet, så neste lesing ikke ser det gamle.
     if (
       change.colorScheme &&

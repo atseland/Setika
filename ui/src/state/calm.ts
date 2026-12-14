@@ -1,5 +1,5 @@
 // Er noe i bevegelse, altså dras eller animeres? Da holdes henting som ikke trenger å følge hvert
-// bilde; den gjøres én gang når bevegelsen er over. state.ts melder fra.
+// bilde; den gjøres én gang når bevegelsen er over. `drag.ts` og `animation.ts` melder fra.
 import { createSignal } from "solid-js";
 
 export const [dragging, setDragging] = createSignal(false);

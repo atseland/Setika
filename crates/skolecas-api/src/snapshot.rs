@@ -9,7 +9,7 @@
 //! endret når JSON-en er en annen enn den som ble sendt, byte for byte.
 //!
 //! Slik flettes endringene inn (likt i [`apply_objects`], [`apply_rows`] og
-//! `ui/src/listChanges.ts`):
+//! `ui/src/state/listChanges.ts`):
 //! - Objektene: ta bort id-ene i `removed`, bytt ut objektene i `changed` som fantes der de står,
 //!   og legg de nye sist, i rekkefølgen de har i `changed`. Står `order` der, er det alle id-ene i
 //!   riktig rekkefølge; den sendes bare når reglene over gir en annen.
@@ -258,7 +258,7 @@ fn unless_known<T: Serialize>(value: T, known: &str) -> Result<(Option<T>, Strin
 }
 
 /// `shown` med objektene i `next` flettet inn, eller `None` når endringene ikke passer.
-/// Grensesnittet gjør det samme i `ui/src/listChanges.ts`; differensialtesten bruker denne.
+/// Grensesnittet gjør det samme i `ui/src/state/listChanges.ts`; differensialtesten bruker denne.
 #[cfg(test)]
 pub(crate) fn apply_objects(shown: &[ObjectDto], next: &ObjectList) -> Option<Vec<ObjectDto>> {
     let ObjectList::Changes { changed, removed, order } = next else {

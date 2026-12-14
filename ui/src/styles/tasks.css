@@ -54,7 +54,7 @@
   cursor: pointer;
 }
 
-/* Krysset holder plassen på fanene som ikke er valgt (TaskTabs.tsx). */
+/* Krysset holder plassen på fanene som ikke er valgt (components/app/TaskTabs.tsx). */
 .task-close:not(.shown) {
   visibility: hidden;
 }
