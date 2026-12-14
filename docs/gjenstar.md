@@ -69,6 +69,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E48 | Mattetastaturet har egne `{` og `}`-taster (`ui/src/components/math/MathKeyboard.tsx:75`, Gresk-fanen). Lovlig etter R3 (`{…}` godtas), men synlig for eleven, som kan lese det som at krøllparenteser er påkrevd (R1). Ikke rettet; bestemt av brukeren 2026-12-14 (F11): bare føres. | Semikolonregelen 2026-12-14 | [kode] |
 | E49 | `e2e/regresjon.test.mjs` «tabellen lager dataraden …» feiler (knappen «Regresjon …» under dataraden dukker ikke opp etter `f(10)`), også på `main` (sjekket 2026-12-14 ved å kjøre testen med `crates/` fra `main`). Ikke undersøkt videre. | Semikolonrunden 2026-12-14 | [kode] |
 | E50 | `Forklaringsgrad(f)` etter `f := RegLin(…)` i CAS-raden gir et stille uregnet kall tilbake (bryter A6). Fantes på `main` før semikolonrunden (sjekket med `gap_runner` 2026-12-14). Geo-testene for `Forklaringsgrad(f)` er grønne. | Semikolonrunden 2026-12-14 | [kode] |
+| E51 | Rester etter G1 (radglidere), Codex-review 2026-12-14, kanttilfeller som ikke er rettet: (1) det skjulte navnet (`a_r1`) kan kollidere med et fritt symbol eleven alt har skrevet; da gir elevens rad «Ukjent navn» ved ny utregning (`row_sliders.rs` `hidden_name` reserverer ikke frie symboler); (2) en celle i regnearket kan slå opp `=a_r1` og få gliderverdien (`GeoEnv::var` sjekker ikke eierskap). | G1-review 2026-12-14 | Ikke rettet (kanttilfelle). |
 
 ## Senere (S)
 
