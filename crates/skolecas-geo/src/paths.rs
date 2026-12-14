@@ -78,7 +78,7 @@ fn invalid(message: Message) -> GeoError {
     GeoError::InvalidExpression(message)
 }
 
-/// `Histogram(grenser, frekvenser)` med faste tall som ikke kan bli et histogram: ingen
+/// `Histogram(grenser; frekvenser)` med faste tall som ikke kan bli et histogram: ingen
 /// frekvenser, grenser som ikke stiger eller negative frekvenser (L4-C-5). Sjekkes bare ved ny
 /// inntasting, ikke i [`Source::check`]: en fil lagret før denne sjekken kan ha slike objekter
 /// (de viser «?»), og den skal fortsatt kunne åpnes.
@@ -110,7 +110,7 @@ impl Source<'_> {
         match self {
             Source::Plot(_, args) => {
                 lists::check_list(state, &args[0], parents)?;
-                // `Histogram(grenser, frekvenser)`: klassegrenser og én frekvens per klasse.
+                // `Histogram(grenser; frekvenser)`: klassegrenser og én frekvens per klasse.
                 if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
                     lists::check_list(state, freq, parents)?;
                     if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)

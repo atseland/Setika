@@ -192,11 +192,18 @@ impl Parser {
             1 => {
                 let args = groups.swap_remove(0);
                 // `Deriver(f; x)`: valgene står etter semikolon.
-                if let Some(main) = commands::strict_main(&name, args.len())
+                if let Some(main) = commands::strict_main(&name)
                     && args.len() > main
+                    && commands::accepts_count(&name, args.len())
                 {
                     let example = crate::to_text(&Expr::Call { name: name.clone(), args });
                     return fail(msg!("parse.optionsSemicolon", name = &name, example = example));
+                }
+                // `Polylinje(A, B, (4, 1))` er det samme som `Polylinje({A, B, (4, 1)})`.
+                let polyline = commands::find_any_case(commands::Owner::Path, &name).map(|c| c.op)
+                    == Some(Op::Path(commands::PathOp::Polyline));
+                if polyline && (args.len() > 1 || matches!(args.first(), Some(Expr::Tuple(_)))) {
+                    return Ok(Expr::Call { name, args: vec![Expr::List(args)] });
                 }
                 Ok(Expr::Call { name, args })
             }

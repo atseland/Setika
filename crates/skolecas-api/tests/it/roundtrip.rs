@@ -415,13 +415,13 @@ fn lists(s: &mut Session) {
         "n_5 = {3, 1/3, w_1, 3}",
         "s_5 = Sorter(n_5)",
         "r_5 = Snu(Unik(n_5))",
-        "d_5 = Del(s_5, 2, 3)",
+        "d_5 = Del(s_5; 2, 3)",
         "k_5 = Kombiner(d_5, {7})",
-        "q_5 = Filtrer(l_5, y > 701)",
-        "t_5 = Filtrer(l_5, x(Z) > 0, Z)",
-        "p_5 = Punkter({1, 2, 3, 4}, n_5)",
+        "q_5 = Filtrer(l_5; y > 701)",
+        "t_5 = Filtrer(l_5; x(Z) > 0, Z)",
+        "p_5 = Punkter({1, 2, 3, 4}; n_5)",
         "F_5 = Følge((k, 710 + k); 1 <= k <= 3)",
-        "E_5 = Element(l_5, 2)",
+        "E_5 = Element(l_5; 2)",
         "m_5 = Snitt(n_5) + Median(n_5) + Stdav(n_5) + Antall(l_5)",
         "f_5 = RegLin(l_5)",
         "g_5 = RegPoly(l_5; 2)",
@@ -662,7 +662,7 @@ fn assert_same_surface(before: &Session, after: &Session) {
     };
     // Objekter laget utenfor loggen (her uten rad etter `eval_input`) får hver
     // sin rad ved åpning, etter radene filen hadde, og raden viser objektet. (Et objekt uten
-    // verdi, som `Punkter({1, 2}, n_5)` med ulike lengder, står med feilen sin også i raden.)
+    // verdi, som `Punkter({1, 2}; n_5)` med ulike lengder, står med feilen sin også i raden.)
     let mut kept = rows(after);
     let given = kept.split_off(before.cas_rows().len());
     assert_eq!(rows(before), kept);

@@ -8,8 +8,13 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
   Kontinuitet i et punkt: eleven definerer f, setter de to ensidige grensene lik hverandre og løser. Det finnes ingen `Kontinuerlig`-kommando.
 - **R1.** Vanlige parenteser er de eneste klammene eleven må skrive. `{}` og `[]` er aldri påkrevd.
 - **R2.** Komma skiller elementer. Semikolon skiller grupper, både rader (delt forskrift, matrise) og «hva» fra «hvordan» i en kommando.
-  Semikolon er påkrevd når flere elementer står foran valgene. Står det bare ett element foran, kan valgene også stå etter komma (`Deriver(f, x)` = `Deriver(f; x)`).
+  Valgene står alltid etter semikolon (`Deriver(f; x)`, U1); komma foran valgene gir en feilmelding med riktig skrivemåte, også med bare ett element foran (`Deriver(f, x)`).
 - **R3.** `{…}` godtas, men kreves aldri. Svar viser `{…}` der matematikken bruker det (løsningsmengde).
+- **Q1 (bruker, 2026-12-14).** Lister er et eget matematisk objekt, og der er `{…}` riktig. Svar og inndata kan vise lister som `{1, 2, 3}`; eksempler med `{…}` rundt en liste av tall er greie.
+- **Q2 (bruker, 2026-12-14).** I listekommandoene står indekser, vilkår, variabelvalg, antall og x/y-kolonner etter semikolon, som regresjonen (`RegPoly(…; 2)`, `RegEksp(0, 1, 2; 2, 5, 13)`). Etter U1 gir kommaformen en feilmelding med riktig skrivemåte. Bygd (`commands.rs`, `Layout::After(1)`):
+  `Element(l; 2)`, `Element(M; 1, 2)`, `Del(l; 2)`, `Del(l; 2, 3)`, `Filtrer(l; x > 3)`, `Filtrer(l; k < 3, k)`, `Histogram(l; 4)`, `Histogram(grenser; frekvenser)`, `Punkter(xs; ys)`, `Forklaringsgrad(data; f)`. `Kombiner(l1, l2)` og `Zip` er uendret.
+- **Løse punkter (forslag).** `Polylinje((1, 2), (3, 4), (5, 1))`, `Polylinje(A, B, (4, 1))` og `Forklaringsgrad((0, 1), (1, 3), (2, 4); f)` virker som `RegLin((0, 1), (1, 3), (2, 4))`; `Polylinje` leses av parseren som `Polylinje({…})`.
+- **A6 for listekommandoer.** Feil antall argumenter i `Sorter`, `Snu`, `Unik`, `Filtrer`, `Del`, `Element`, `Kombiner`, `Punkter`, `Histogram` og `Boksplott` (`Sorter(3, 1, 2)`, `Boksplott(1, 2, 3, 4)`), og et tall der det skal stå en liste (`Boksplott(3)`), gir `list.required`, ikke et uregnet kall.
 - Ingen bakoverkompatibilitet: det finnes ingen lagrede filer. Gamle skrivemåter som blir overflødige, fjernes.
 
 ## Skrivemåter (bruker)
@@ -73,7 +78,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
 - Biter kan ha parametre og symbolske grenser. Når grensene har verdi, brukes den til å velge bit.
 - `Grense(f'(x); x, -1, -)` og motsatt side testes i `piecewise_commands.rs`.
 - Uten `Følge` er `a(n) := 2n + 1, n >= 1` en funksjon med reell definisjonsmengde.
-- NLøs med betingelse (`NLøs({x³ − x = 0.2, x >= 0.5, x <= 2})`) virker nå (`u1_solve.rs`); en ensidig grense uten øvre grense gir `cas.numericRange`. Løs med betingelse gir det samme som intervallformen (testet).
+- NLøs med betingelse (`NLøs(x³ − x = 0.2, x >= 0.5, x <= 2)`) virker nå (`u1_solve.rs`); en ensidig grense uten øvre grense gir `cas.numericRange`. Løs med betingelse gir det samme som intervallformen (testet).
 
 ## Akseptkontrakt (forslag)
 Eksamensoppgavene om kontinuitet i gap-settet skal kunne løses slik eleven gjør det for hånd: definer f, ta ensidige grenser, sett dem lik og løs. Det gjelder r1-eks-2026h-d2-o2a, r1-eks-2025h-d2-o2b-ab, r1-eks-2025h-d2-o2b-ck, r1-eks-2025v-d2-o3 og s1-eks-26h-d2-2. Bare uttrykkene står i testene, aldri oppgavetekst.

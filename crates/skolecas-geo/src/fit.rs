@@ -103,6 +103,14 @@ pub(crate) fn data(args: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
     }
 }
 
+/// Datapunktene til `Forklaringsgrad(data; f)`: løse punkter, eller en liste med punkter.
+pub(crate) fn r_squared_data(args: &[Expr]) -> Result<Vec<(f64, f64)>, Message> {
+    if args.len() > 1 && args.iter().all(is_point) {
+        return custom_points(args);
+    }
+    data(args)
+}
+
 fn points_of_list(points: &Expr) -> Result<Vec<(f64, f64)>, Message> {
     lists::items(&Literal, points)?
         .iter()

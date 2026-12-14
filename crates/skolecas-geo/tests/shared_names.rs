@@ -163,7 +163,7 @@ fn mixed_expressions_keep_their_kind_and_value() {
         ("Produkt(l) - Produkt(n; n, 1, 3)", K::Number, 6.0),
         ("Sum(Følge(n; 1 <= n <= 4))", K::Number, 10.0),
         ("Sum(n; n, 1, Antall(l))", K::Number, 6.0),
-        ("Element(l, 3) + u*u", K::Number, 22.0),
+        ("Element(l; 3) + u*u", K::Number, 22.0),
         ("Sum({u*u, 1})", K::Number, 17.0),
         ("abs(u) + max(l)", K::Number, 10.0),
     ];
@@ -178,8 +178,8 @@ fn mixed_expressions_keep_their_kind_and_value() {
     for (command, kind) in [
         ("Følge(n; 1 <= n <= 3)", K::List),
         ("{u*u, Antall(l)}", K::List),
-        ("u + Element({u, 2 u}, 2)", K::Point),
-        ("Element({A, B}, 2) + u", K::Point),
+        ("u + Element({u, 2 u}; 2)", K::Point),
+        ("Element({A, B}; 2) + u", K::Point),
     ] {
         let mut c = prepared(Dimension::Plane);
         let made = input(&mut c, &format!("t = {command}")).expect(command);

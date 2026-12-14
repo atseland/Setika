@@ -642,7 +642,7 @@ fn cas_rows_see_lists_made_by_commands() {
         assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
     let CasResult::Ok { row } =
-        s.cas_eval(s.cas_rows().len() + 1, "Sum(s) + Element(s, 1)", CasMode::Exact)
+        s.cas_eval(s.cas_rows().len() + 1, "Sum(s) + Element(s; 1)", CasMode::Exact)
     else {
         panic!("raden")
     };

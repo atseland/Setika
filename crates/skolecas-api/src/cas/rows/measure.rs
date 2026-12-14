@@ -240,7 +240,7 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
 }
 
 /// `R2(punkter)` uten modell: bare en regresjon (`R2(RegLin(punkter))`) eller en funksjon
-/// (`R2(punkter, f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5). Det samme
+/// (`R2(punkter; f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5). Det samme
 /// gjelder et navn som står for en liste, `pk:={…}` (L4-C-4).
 pub(super) fn bare_r_squared(expr: &Expr, definitions: &Definitions) -> bool {
     let Expr::Call { name, args } = expr else { return false };
@@ -256,6 +256,37 @@ pub(super) fn bare_r_squared(expr: &Expr, definitions: &Definitions) -> bool {
     matches!(args.as_slice(), [a] if list(a))
         && commands::find(commands::Owner::Regression, name)
             .is_some_and(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))
+}
+
+/// Et kall av en listekommando med antall argumenter den ikke har (`Sorter(3, 1, 2)`,
+/// `Histogram(1, 2, 3, 4)`). Uten melding sto kallet uregnet (A6). Et navn brukeren har
+/// definert selv, er ikke kommandoen.
+pub(super) fn wrong_list_arity(expr: &Expr, definitions: &Definitions) -> bool {
+    use commands::{ListOp, PathOp};
+    let listy = |op: Op| {
+        matches!(
+            op,
+            Op::List(
+                ListOp::Element
+                    | ListOp::Sort
+                    | ListOp::Reverse
+                    | ListOp::Unique
+                    | ListOp::Filter
+                    | ListOp::Take
+                    | ListOp::Join
+                    | ListOp::Points
+            ) | Op::Path(PathOp::Histogram | PathOp::BoxPlot)
+        )
+    };
+    if let Expr::Call { name, args } = expr
+        && !definitions.contains_key(name.as_str())
+    {
+        let mut rows = commands::named(name).peekable();
+        if rows.peek().is_some() && rows.all(|r| listy(r.op) && !r.arity.accepts(args.len())) {
+            return true;
+        }
+    }
+    expr.children().into_iter().any(|e| wrong_list_arity(e, definitions))
 }
 
 /// Svaret på en fordeling, `read` med alle sifrene: visningen har ti, og et avrundet tall får `≈`

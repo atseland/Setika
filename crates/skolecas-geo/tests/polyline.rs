@@ -172,8 +172,8 @@ fn points_of_a_locus_as_a_list() {
         }
         other => panic!("{other:?}"),
     }
-    // Og det er fortsatt `Punkter(xer, yer)`.
-    let m = one(&mut c, "m = Punkter({1, 2}, {3, 4})");
+    // Og det er fortsatt `Punkter(xer; yer)`.
+    let m = one(&mut c, "m = Punkter({1, 2}; {3, 4})");
     assert!(matches!(c.value(m), Some(GeoValue::List(items)) if items.len() == 2));
 }
 

@@ -186,7 +186,7 @@ fn r_squared_of_a_named_list_without_a_model_is_an_error() {
     let pk = "pk:={(1,2),(2,3.9),(3,6.1),(4,8)}";
     assert_eq!(exact(&[pk, "R2(pk)"]), "ERR fit.input");
     assert_eq!(exact(&[pk, "R2(RegLin(pk))"]), "equals 0.999118511263");
-    assert_eq!(exact(&[pk, "f(x):=RegLin(pk)", "R2(pk, f)"]), "equals 0.999118511263");
+    assert_eq!(exact(&[pk, "f(x):=RegLin(pk)", "R2(pk; f)"]), "equals 0.999118511263");
 }
 
 /// L4-C-5: `Histogram` i CAS gir meldingen om formene, og grenser som ikke stiger eller negative
@@ -194,10 +194,10 @@ fn r_squared_of_a_named_list_without_a_model_is_an_error() {
 #[test]
 fn histogram_rows_explain_what_is_wrong() {
     let failures: Vec<String> = [
-        (&["Histogram({0,10,20,50},{5,8})"][..], "ERR histogram.forms"),
-        (&["g:={0,10,20,50}", "fr:={5,8}", "Histogram(g,fr)"][..], "ERR histogram.forms"),
-        (&["Histogram({0,20,10,50},{5,8,3})"][..], "ERR histogram.groupedValues"),
-        (&["Histogram({0,10,20,50},{5,-8,3})"][..], "ERR histogram.groupedValues"),
+        (&["Histogram({0,10,20,50};{5,8})"][..], "ERR histogram.forms"),
+        (&["g:={0,10,20,50}", "fr:={5,8}", "Histogram(g;fr)"][..], "ERR histogram.forms"),
+        (&["Histogram({0,20,10,50};{5,8,3})"][..], "ERR histogram.groupedValues"),
+        (&["Histogram({0,10,20,50};{5,-8,3})"][..], "ERR histogram.groupedValues"),
     ]
     .iter()
     .filter_map(|(rows, want)| {
@@ -207,7 +207,7 @@ fn histogram_rows_explain_what_is_wrong() {
     .collect();
     check(&failures);
     // Uendret: et riktig histogram lager en figur.
-    let ok = exact(&["Histogram({0,10,20,50},{5,8,3})"]);
+    let ok = exact(&["Histogram({0,10,20,50};{5,8,3})"]);
     assert!(!ok.starts_with("ERR"), "{ok}");
 }
 
@@ -240,9 +240,9 @@ fn an_invalid_histogram_is_refused_but_files_with_one_still_open() {
         InputResult::Ok { .. } => "ok".to_owned(),
     };
     let mut s = Session::new();
-    assert_eq!(code(eval(&mut s, "Histogram({0,20,10,50},{5,8,3})")), "histogram.groupedValues");
-    assert_eq!(code(eval(&mut s, "Histogram({5},{})")), "histogram.forms");
-    assert_eq!(code(eval(&mut s, "h=Histogram({0,10,20,50},{5,8,3})")), "ok");
+    assert_eq!(code(eval(&mut s, "Histogram({0,20,10,50};{5,8,3})")), "histogram.groupedValues");
+    assert_eq!(code(eval(&mut s, "Histogram({5};{})")), "histogram.forms");
+    assert_eq!(code(eval(&mut s, "h=Histogram({0,10,20,50};{5,8,3})")), "ok");
     let text = serde_json::to_string(&s.to_document().unwrap()).unwrap();
     let saved = text.replace("{0, 10, 20, 50}", "{0, 20, 10, 50}");
     assert_ne!(saved, text);

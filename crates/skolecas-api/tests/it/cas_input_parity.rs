@@ -63,7 +63,7 @@ const CASES: &[(&[&str], &str)] = &[
     (&["u = Vektor((1, 2))", "v = Vektor((2, -1))"], "s = Skalarprodukt(u, v)"),
     (&["u = Vektor((1, 2))", "v = Vektor((2, -1))"], "w = u + v"),
     (&["u = Vektor((1, 2))", "v = Vektor((2, -1))"], "p = ErVinkelrett(u, v)"),
-    (&["l = {1, 5, 2, 8}"], "h = Filtrer(l, x > 3)"),
+    (&["l = {1, 5, 2, 8}"], "h = Filtrer(l; x > 3)"),
     (&["A = (0, 0)", "B = (4, 2)", "g = Linje(A, B)", "C = (1, 3)"], "h = Normal(g, C)"),
     (&[], "p = Normal(0, 1, 0)"),
     (&[], "q = Normalfordeling(0, 1, 0)"),

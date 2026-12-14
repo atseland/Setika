@@ -46,6 +46,7 @@ mod g5_decimals;
 mod g7_series;
 mod if_in_cas;
 mod language;
+mod list_semicolon;
 mod literal_angle;
 mod numbers;
 mod object_edits;

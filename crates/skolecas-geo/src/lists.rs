@@ -549,7 +549,7 @@ fn filter(
     Ok(out)
 }
 
-/// `Del(l, n)` er de `n` første leddene, `Del(l, a, b)` leddene fra nummer `a` til og med `b`.
+/// `Del(l; n)` er de `n` første leddene, `Del(l; a, b)` leddene fra nummer `a` til og med `b`.
 fn take(source: &dyn Source, list: Vec<Expr>, args: &[Expr]) -> Result<Vec<Expr>, Message> {
     let bound = |e: &Expr| whole(source, e, msg!("list.what.index"));
     let (from, to) = match args {

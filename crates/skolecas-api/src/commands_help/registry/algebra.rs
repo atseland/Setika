@@ -19,7 +19,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
-            ex(SYM, "Løs({x + y = 5, x - y = 1}; x, y)"),
+            ex(SYM, "Løs(x + y = 5, x - y = 1; x, y)"),
             ex(SYM, "Løs(sin(x) = 1/2, 0 <= x <= 2π)"),
         ],
     )

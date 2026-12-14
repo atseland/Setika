@@ -81,7 +81,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Leddet med eit bestemt nummer i ei liste eller verdien i ei matrise etter rad og kolonne. Tel frå 1.",
             "A list item by position or a matrix entry by row and column, counting from 1.",
         ],
-        &[ex(KF | C, "Element({4, 7, 9}, 2)"), ex(KF | C, "Element([[1,2],[3,4]]; 1,2)")],
+        &[ex(KF | C, "Element({4, 7, 9}; 2)"), ex(KF | C, "Element(Matrise(1, 2; 3, 4); 1, 2)")],
     ),
     command(
         Category::Lists,
@@ -126,8 +126,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The items that meet the condition. Use x for the item (x and y for points), or name the variable.",
         ],
         &[
-            ex(KF | C, "Filtrer({1, 5, 2, 8}, x > 3)"),
-            ex(KF | C, "Filtrer({1, 5, 2, 8}, k < 3, k)"),
+            ex(KF | C, "Filtrer({1, 5, 2, 8}; x > 3)"),
+            ex(KF | C, "Filtrer({1, 5, 2, 8}; k < 3, k)"),
         ],
     ),
     command(
@@ -139,7 +139,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Dei første ledda i ei liste, eller ledda frå eitt nummer til eit anna.",
             "The first items of a list, or the items from one number to another.",
         ],
-        &[ex(KF | C, "Del({4, 5, 6, 7}, 2)"), ex(KF | C, "Del({4, 5, 6, 7}, 2, 3)")],
+        &[ex(KF | C, "Del({4, 5, 6, 7}; 2)"), ex(KF | C, "Del({4, 5, 6, 7}; 2, 3)")],
     ),
     command(
         Category::Lists,
@@ -155,8 +155,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Plots frequencies in equal-width bins with an optional bin count. With class limits and one frequency per class it plots grouped data: the height is the frequency, or frequency divided by width (frequency density) when the classes differ in width.",
         ],
         &[
-            ex(KF | C, "Histogram({1, 2, 3, 4}, 2)"),
-            ex(KF | C, "Histogram({0, 10, 20, 50}, {5, 8, 3})"),
+            ex(KF | C, "Histogram({1, 2, 3, 4}; 2)"),
+            ex(KF | C, "Histogram({0, 10, 20, 50}; {5, 8, 3})"),
         ],
     ),
     command(
@@ -202,22 +202,22 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Makes a list of points from a list of x values and a list of y values, or from the points of a locus (Locus, Polyline, a differential equation solution). The points of a numeric differential equation solution are unevenly spaced: they are dense where the curve bends most. A list with even x values is made with Sequence and ValueAt.",
         ],
         &[
-            ex(KF | C, "Punkter({1, 2, 3}, {2, 4, 8})"),
-            with(&["s = Polylinje({(0, 1), (2, 5), (4, 3)})"], "Punkter(s)"),
+            ex(KF | C, "Punkter({1, 2, 3}; {2, 4, 8})"),
+            with(&["s = Polylinje((0, 1), (2, 5), (4, 3))"], "Punkter(s)"),
         ],
     ),
     command(
         Category::Lists,
         &["Polylinje", "Polyline"],
-        &[f(KF, &["Punktliste"])],
+        &[f(KF, &["Punkt", "Punkt", "…"]), f(KF, &["Punktliste"])],
         [
             "Et sted (en kurve) gjennom punktene i en liste, i rekkefølgen de står. Listen kan bygge på objekter og følger dem. Et udefinert punkt deler kurven i grener. Stedet kan brukes med PunktPå, Skjæring, Verdi og Punkter.",
             "Eit stad (ei kurve) gjennom punkta i ei liste, i den rekkjefølgja dei står. Lista kan byggje på objekt og følgjer dei. Eit udefinert punkt deler kurva i greiner. Staden kan brukast med PunktPå, Skjæring, Verdi og Punkter.",
             "A locus (a curve) through the points of a list, in the order they stand. The list can build on objects and follows them. An undefined point splits the curve into branches. The locus works with PointOn, Intersect, ValueAt and Points.",
         ],
         &[
-            ex(KF, "Polylinje({(1, 2), (3, 4), (5, 1)})"),
-            with(&["A = (0, 0)", "B = (2, 3)"], "Polylinje({A, B, (4, 1)})"),
+            ex(KF, "Polylinje((1, 2), (3, 4), (5, 1))"),
+            with(&["A = (0, 0)", "B = (2, 3)"], "Polylinje(A, B, (4, 1))"),
         ],
     ),
     command(
@@ -230,8 +230,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The y value of a locus at x, with straight lines between neighbouring points. The locus must be a graph: x keeps increasing (or decreasing) in every branch, with no vertical parts, and branches do not overlap in x. Outside the x range of the points the value is undefined. x can be x(A), and the value follows the point.",
         ],
         &[
-            with(&["s = Polylinje({(0, 0), (2, 4), (6, 0)})"], "Verdi(s, 1)"),
-            with(&["s = Polylinje({(0, 0), (2, 4), (6, 0)})", "A = (5, 0)"], "Verdi(s, x(A))"),
+            with(&["s = Polylinje((0, 0), (2, 4), (6, 0))"], "Verdi(s, 1)"),
+            with(&["s = Polylinje((0, 0), (2, 4), (6, 0))", "A = (5, 0)"], "Verdi(s, x(A))"),
         ],
     ),
     command(
@@ -284,7 +284,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Proporsjonal samanheng y = k·x tilpassa punkta: linja gjennom origo.",
             "The proportional relation y = k·x fitted to the points: the line through the origin.",
         ],
-        &[ex(KF | C, "RegProp({(1, 2.1), (2, 3.9), (3, 6.2)})")],
+        &[ex(KF | C, "RegProp((1, 2.1), (2, 3.9), (3, 6.2))")],
     ),
     command(
         Category::Statistics,
@@ -295,7 +295,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Omvendt proporsjonal samanheng y = k/x tilpassa punkta. Ingen x-verdi kan vere 0.",
             "The inverse proportional relation y = k/x fitted to the points. No x value can be 0.",
         ],
-        &[ex(KF | C, "RegOmvProp({(1, 12), (2, 6.1), (4, 2.9)})")],
+        &[ex(KF | C, "RegOmvProp((1, 12), (2, 6.1), (4, 2.9))")],
     ),
     command(
         Category::Statistics,
@@ -317,7 +317,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksponentialfunksjonen a·b^x tilpassa punkta. y-verdiane må vere positive.",
             "The exponential a·b^x fitted to the points. The y values must be positive.",
         ],
-        &[ex(KF | C, "RegEksp({(0, 2), (1, 5), (2, 13)})")],
+        &[ex(KF | C, "RegEksp((0, 2), (1, 5), (2, 13))")],
     ),
     command(
         Category::Statistics,
@@ -328,7 +328,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksponentialfunksjonen a·e^(kx) tilpassa punkta, same kurve som a·b^x. y-verdiane må vere positive.",
             "The exponential a·e^(kx) fitted to the points, the same curve as a·b^x. The y values must be positive.",
         ],
-        &[ex(KF | C, "RegEkspE({(0, 2), (1, 5), (2, 13)})")],
+        &[ex(KF | C, "RegEkspE((0, 2), (1, 5), (2, 13))")],
     ),
     command(
         Category::Statistics,
@@ -339,7 +339,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Potensfunksjonen a·x^b tilpassa punkta. Alle verdiar må vere positive.",
             "The power function a·x^b fitted to the points. All values must be positive.",
         ],
-        &[ex(KF | C, "RegPot({(1, 3), (2, 11), (3, 28)})")],
+        &[ex(KF | C, "RegPot((1, 3), (2, 11), (3, 28))")],
     ),
     command(
         Category::Statistics,
@@ -350,7 +350,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Logaritmefunksjonen a + b·ln x tilpassa punkta. x-verdiane må vere positive.",
             "The logarithmic function a + b·ln x fitted to the points. The x values must be positive.",
         ],
-        &[ex(KF | C, "RegLog({(1, 1), (2, 2), (4, 3)})")],
+        &[ex(KF | C, "RegLog((1, 1), (2, 2), (4, 3))")],
     ),
     command(
         Category::Statistics,
@@ -361,7 +361,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Logistisk funksjon tilpassa punkta, for vekst mot ei øvre grense.",
             "A logistic function fitted to the points, for growth towards a limit.",
         ],
-        &[ex(KF | C, "RegLogistisk({(0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5)})")],
+        &[ex(KF | C, "RegLogistisk((0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5))")],
     ),
     command(
         Category::Statistics,
@@ -372,10 +372,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sinusfunksjonen a·sin(bx + c) + d tilpassa punkta, for svingingar. Krev minst fire punkt.",
             "The sine function a·sin(bx + c) + d fitted to the points, for oscillations. Needs at least four points.",
         ],
-        &[ex(
-            KF | C,
-            "RegSin({(0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1)})",
-        )],
+        &[ex(KF | C, "RegSin((0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1))")],
     ),
     command(
         Category::Statistics,
@@ -386,21 +383,25 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Din eigen modell tilpassa punkta. Skriv modellen etter semikolon med konstantar som skal finnast, som a x^2 + b ln(x) + c. Alle namn utanom x er konstantar, og modellen må vere ein sum av ledd med éin konstant framfor kvart.",
             "Your own model fitted to the points. Write the model after a semicolon with the constants to find, as in a x^2 + b ln(x) + c. Every name except x is a constant, and the model must be a sum of terms with one constant in front of each.",
         ],
-        &[ex(KF | C, "RegModell({(1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6)}; a x^2 + b ln(x) + c)")],
+        &[ex(KF | C, "RegModell((1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6); a x^2 + b ln(x) + c)")],
     ),
     command(
         Category::Statistics,
         &["Forklaringsgrad", "R2", "RSquared"],
-        &[f(KF | C, &["Regresjon"]), f(KF | C, &["Punktliste", "Funksjon"])],
+        &[
+            f(KF | C, &["Regresjon"]),
+            f(KF | C, &["Punkt", "Punkt", "…", "Funksjon"]),
+            f(KF | C, &["Punktliste", "Funksjon"]),
+        ],
         [
             "Forklaringsgraden R² til en regresjon, eller til en funksjon mot datapunkter.",
             "Forklaringsgraden R² til ein regresjon, eller til ein funksjon mot datapunkt.",
             "The coefficient of determination R² of a fit, or of a function against data points.",
         ],
         &[
-            ex(KF | C, "Forklaringsgrad(RegLin({(0, 1), (1, 3), (2, 4)}))"),
+            ex(KF | C, "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))"),
             with(&["l = {(0, 1), (1, 3), (2, 4)}", "f = RegLin(l)"], "Forklaringsgrad(f)"),
-            with(&["f(x) = 2x + 1"], "Forklaringsgrad({(0, 1), (1, 3), (2, 4)}, f)"),
+            with(&["f(x) = 2x + 1"], "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)"),
         ],
     ),
     command(
