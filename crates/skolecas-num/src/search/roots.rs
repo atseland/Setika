@@ -58,6 +58,24 @@ fn approach_edge(f: &dyn Fn(f64) -> f64, edge: f64, from: f64, charge: Charge, o
     }
 }
 
+/// Hvor mye av nabopunktenes verdi bunnen i et minimum av `|f|` kan ha og fortsatt være en rot.
+const TANGENT: f64 = 1e-9;
+
+/// Er minimumet av `|f|` i `m` en rot uten fortegnsskifte, og ikke bare et sted der funksjonen
+/// holder seg litt over (eller under) null? `around` er `|f|` i nabopunktene.
+///
+/// Dumpen må gå klart mot null i forhold til funksjonens egen størrelse: en liten funksjon som
+/// holder seg unna null (`(x² + 1)·e^−40`) har ingen rot, og det har heller ikke `cos(x) − 1 − 10⁻¹²`,
+/// som aldri kommer nærmere enn 10⁻¹² (en fast grense i `|f|` godtok begge). Grensen er `TANGENT`
+/// ganger nabopunktenes verdi pluss støyen i `f` rundt `m` (et uttrykk med utvidede ledd som
+/// `x² − 2x + 1` har avrundingsfeil i bunnen som ikke er mindre enn tallene i leddene).
+/// Begge deler skalerer med funksjonen, så å gange den med en konstant gir samme svar.
+fn is_tangent_root(f: &dyn Fn(f64) -> f64, m: f64, around: f64) -> bool {
+    let bottom = f(m);
+    let scatter = noise(f, m, bottom, 1e-10 * m.abs().max(1.0));
+    bottom.abs() <= TANGENT * around + 16.0 * scatter
+}
+
 /// En rot uten fortegnsskifte finnes bare med halve presisjonen av `|f|` alene. Prøv et pent
 /// tall i nærheten, ellers nullpunktet for den numeriske deriverte.
 fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
@@ -73,7 +91,7 @@ fn refine_tangent(f: &dyn Fn(f64) -> f64, m: f64) -> f64 {
     }
     (a, b) = bisection(a, b, 40, |c| Half::first_if((slope(c) > 0.0) == rising));
     let c = f64::midpoint(a, b);
-    if f(c).abs() < 1e-10 { c } else { m }
+    if f(c).abs() <= f(m).abs() { c } else { m }
 }
 
 /// To røtter mellom `a` og `b`, der `f` har samme fortegn som `outer`: skifter `f` fortegn et
@@ -92,12 +110,51 @@ fn close_pair(
         return None;
     }
     let (first, second) = (bisect(f, a, m, charge)?, bisect(f, m, b, charge)?);
-    (!same_root(first, second)).then_some([first, second])
+    tell_apart(f, first, second).then_some([first, second])
 }
 
-/// Så tette røtter kan ikke skilles fra avrundingsstøy rundt en dobbeltrot.
-fn same_root(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-6 * b.abs().max(1.0)
+/// Roter nærmere hverandre enn dette (relativt) kontrolleres med [`tell_apart`]. Lenger fra
+/// hverandre er de alltid to.
+const NEAR: f64 = 1e-6;
+
+/// Støyen i `f` rundt `x`: største avvik fra `f(x)` i noen punkter nær ved (flere avrundingsfeil
+/// enn endring). Er `f(x)` ikke større enn en femtedel av dette, sier verdien ingenting.
+fn noise(f: &dyn Fn(f64) -> f64, x: f64, y: f64, step: f64) -> f64 {
+    [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+        .into_iter()
+        .map(|k| (f(x + k * step) - y).abs())
+        .fold(0.0, f64::max)
+}
+
+/// Fortegnet til `f` i `x`, når verdien er stor nok til å være noe annet enn avrundingsstøy.
+fn clear_sign(f: &dyn Fn(f64) -> f64, x: f64, step: f64) -> Option<bool> {
+    let y = f(x);
+    (y.is_finite() && y != 0.0 && y.abs() > 5.0 * noise(f, x, y, step)).then_some(y > 0.0)
+}
+
+/// Er `a` og `b` to røtter, og ikke to anslag for samme rot?
+///
+/// Det avgjøres av hva `f` gjør mellom dem, ikke av avstanden alene: to enkle røtter har et
+/// tydelig fortegnsskifte i hver, mens anslag rundt en dobbeltrot (avrundingsstøy, eller en
+/// tangentrot funnet to ganger) ikke har det. Fortegnene måles en fjerdedels avstand utenfor
+/// begge røttene og midt imellom, og bare verdier som er klart over støyen teller.
+fn tell_apart(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> bool {
+    let (a, b) = (a.min(b), a.max(b));
+    let size = a.abs().max(b.abs());
+    let gap = b - a;
+    if gap > NEAR * size.max(1.0) {
+        return true;
+    }
+    // Så tett at ingen flyttall ligger imellom som kan si noe.
+    if gap <= 64.0 * f64::EPSILON * size {
+        return false;
+    }
+    let (eta, mid) = (gap / 4.0, f64::midpoint(a, b));
+    let step = (gap * 1e-3).max(16.0 * f64::EPSILON * size);
+    match (clear_sign(f, a - eta, step), clear_sign(f, mid, step), clear_sign(f, b + eta, step)) {
+        (Some(left), Some(middle), Some(right)) => left != middle && middle != right,
+        _ => false,
+    }
 }
 
 /// Mindre verdier enn dette tett ved en null betyr at funksjonen har underflytet.
@@ -177,8 +234,9 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
                 let (left, right) = (p.abs().sqrt(), q.abs().sqrt());
                 ((left - right).abs() - 2. * y.abs().sqrt()).abs() < 0.01 * (left + right)
             };
+            // Likt langt fra to like prøver (en symmetrisk bunn) teller bare for den ene siden.
             if y.abs() < p.abs()
-                && y.abs() < q.abs()
+                && y.abs() <= q.abs()
                 && (p < 0.0) == (q < 0.0)
                 && (y.abs() < 1.0 || tangent())
             {
@@ -189,10 +247,7 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
                     continue;
                 }
                 let m = golden_min_abs(f, points[i - 1], points[i + 1]);
-                // Dumpen må gå klart mot null: en liten funksjon som holder seg unna null
-                // (`(x² + 1)·e^−40`) har ingen rot.
-                let bottom = f(m).abs();
-                if bottom < 1e-10 && bottom <= 1e-2 * p.abs().min(q.abs()) {
+                if is_tangent_root(f, m, p.abs().min(q.abs())) {
                     out.push(refine_tangent(f, m));
                 }
             }
@@ -205,7 +260,7 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
 fn closest(f: &dyn Fn(f64) -> f64, mut roots: Vec<f64>) -> Vec<f64> {
     roots.retain(|r| r.is_finite());
     roots.sort_by(f64::total_cmp);
-    let near = same_root;
+    let near = |a: f64, b: f64| !tell_apart(f, a, b);
     let mut out = Vec::new();
     let mut i = 0;
     while i < roots.len() {
@@ -229,10 +284,17 @@ fn closest(f: &dyn Fn(f64) -> f64, mut roots: Vec<f64>) -> Vec<f64> {
     out
 }
 
+/// Fjerner røtter som ligger nærmere hverandre enn relativt `1e-6`. For røtter som bare er tall
+/// (polynomet); røtter fra et søk i en funksjon slås sammen av [`closest`], som ser på funksjonen.
 pub(super) fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
     roots.retain(|r| r.is_finite());
     roots.sort_by(f64::total_cmp);
-    roots.dedup_by(|a, b| (*a - *b).abs() <= 1e-6 * b.abs().max(1.0));
+    roots.dedup_by(|a, b| (*a - *b).abs() <= NEAR * b.abs().max(1.0));
+    tidy(roots)
+}
+
+/// Rydder bort avrundingsstøy i røttene.
+fn tidy(roots: Vec<f64>) -> Vec<f64> {
     roots
         .into_iter()
         .map(|r| {
@@ -241,7 +303,14 @@ pub(super) fn dedupe(mut roots: Vec<f64>) -> Vec<f64> {
             // Bare ren avrundingsstøy: små røtter skal ikke miste sifre.
             if (near - r).abs() <= 1e-13 * r.abs() || r.abs() < 1e-13 { near + 0.0 } else { r }
         })
-        .collect()
+        .collect::<Vec<_>>()
+        .into_iter()
+        .fold(Vec::new(), |mut out, r| {
+            if out.last() != Some(&r) {
+                out.push(r);
+            }
+            out
+        })
 }
 
 /// Flest røtter et intervallsøk lister opp.
@@ -321,7 +390,7 @@ fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize, charge: C
             out.push(end);
         }
     }
-    dedupe(closest(f, out))
+    tidy(closest(f, out))
 }
 
 /// Skifter `f` fortegn et sted langt forbi den ytterste kjente roten i retning `side`?
@@ -376,7 +445,7 @@ pub fn roots_global_around(
     }
     let mut out = Vec::new();
     scan_points(f, &points, charge, &mut out);
-    let mut out = dedupe(closest(f, out));
+    let mut out = tidy(closest(f, out));
     // Ved uendelig mange røtter beholdes de nærmest origo.
     let truncated = out.len() > MAX_ROOTS;
     if truncated {
