@@ -432,6 +432,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     for (let i = 2; i < 70; i++) {
       await t.eval(`a_${i}(x) = a_${i - 1}(x) + 1`);
     }
+    // Radene er laget i motoren; lasten på nytt viser dem, så den siste kommer på rad 70.
+    await t.reload();
     await t.type("a_70(x) = a_69(x) + 1");
     await (await t.casRowFor("a_70(x) = a_69(x) + 1"))
       .getByText("For tung å regne ut, dobbeltsjekk oppgaven.")
