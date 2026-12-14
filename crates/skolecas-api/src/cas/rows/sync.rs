@@ -69,8 +69,9 @@ pub(crate) fn set_shown(
         }
         (false, Some(id)) => {
             withdraw(c, rows, id)?;
-            // En avhengig graf trenger funksjonen også mens den er skjult.
-            if !c.get(id).is_some_and(|o| o.kind == ObjectKind::Function) {
+            // Et objekt andre bygger på, blir stående skjult og beholder raden sin (hvert objekt
+            // har en rad); er det borte, er koblingen det også.
+            if c.get(id).is_none() {
                 rows[row - 1].graphics = None;
             }
             Ok(())
