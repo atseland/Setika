@@ -33,9 +33,8 @@ fn close(got: &[f64], want: &[f64], tol: f64) {
 /// Svaret skal være en feil eller den tomme mengden, aldri et punkt.
 #[track_caller]
 fn nothing(input: &str) {
-    match run(input) {
-        Ok(got) => assert_eq!(got, "{}", "{input}"),
-        Err(_) => {}
+    if let Ok(got) = run(input) {
+        assert_eq!(got, "{}", "{input}");
     }
 }
 
@@ -106,7 +105,7 @@ fn an_interval_gives_the_periodic_solutions_in_it() {
     let got = shown("NLøs(sin(x)=0.5, 0 <= x <= 7; x)");
     close(
         &numbers(&got),
-        &[0.523_598_775_598_298_9, 2.617_993_877_991_494, 6.806_784_082_777_885],
+        &[std::f64::consts::FRAC_PI_6, 2.617_993_877_991_494, 6.806_784_082_777_885],
         1e-14,
     );
     nothing("NLøs(sin(x)=2, 0 <= x <= 7; x)");
