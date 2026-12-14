@@ -40,6 +40,9 @@ export const rules = [
   [/conic/i, "conics"],
   [/customTool|CustomTool|custom-tools/, "custom-tools"],
   [/cas-?subtask|SubtaskMark/i, "cas-subtasks"],
+  // Delt utkast (besvarelse og topptekst) og delt popup (menyene).
+  [/^ui\/src\/draft\.ts$/, "besvarelse cas-subtasks"],
+  [/^ui\/src\/popup\.ts$|ContextMenu|ViewMenu|FileMenu/, "python-view python-files files a11y"],
 ];
 
 /** Python, fint kartlagt per område (ui/src/python/, Python*-komponenter, pythonX.ts).
