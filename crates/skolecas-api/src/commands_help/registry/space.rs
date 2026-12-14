@@ -3,8 +3,8 @@
 use super::*;
 
 const BASE3: &[&str] =
-    &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "grunnflate = Mangekant(A, B, C)"];
-const SOLID: &[&str] = &["M = (0, 0, 0)", "terning = Kube(M, 2)"];
+    &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "grunnflate := Mangekant(A, B, C)"];
+const SOLID: &[&str] = &["M = (0, 0, 0)", "terning := Kube(M, 2)"];
 const LOCUS_CIRCLE: &[&str] =
     &["O = (0, 0)", "c = Sirkel(O, 2)", "A = PunktPå(c, 1)", "B = (4, 0)", "M = Midtpunkt(A, B)"];
 
@@ -34,7 +34,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Plan", "Plane"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"]), f(A, &["Punkt", "Normal eller retning"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"]), f(KF, &["Punkt", "Normal eller retning"])],
         [
             "Planet gjennom tre punkter, eller gjennom et punkt med en gitt normalvektor, linje eller parallelt plan.",
             "Planet gjennom tre punkt, eller gjennom eit punkt med ein gitt normalvektor, linje eller parallelt plan.",
@@ -45,7 +45,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Kule", "Sphere"],
-        &[f(A, &["Sentrum", "Radius"]), f(A, &["Sentrum", "Punkt"])],
+        &[f(KF, &["Sentrum", "Radius"]), f(KF, &["Sentrum", "Punkt"])],
         [
             "Kuleflaten med gitt sentrum og radius eller punkt.",
             "Kuleflata med gitt sentrum og radius eller punkt.",
@@ -56,7 +56,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Prisme", "Prism"],
-        &[f(A, &["Grunnflate", "Høyde"]), f(A, &["Grunnflate", "Toppunkt"])],
+        &[f(KF, &["Grunnflate", "Høyde"]), f(KF, &["Grunnflate", "Toppunkt"])],
         [
             "Et prisme med en mangekant som grunnflate.",
             "Eit prisme med ein mangekant som grunnflate.",
@@ -67,7 +67,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Pyramide", "Pyramid"],
-        &[f(A, &["Grunnflate", "Høyde"]), f(A, &["Grunnflate", "Toppunkt"])],
+        &[f(KF, &["Grunnflate", "Høyde"]), f(KF, &["Grunnflate", "Toppunkt"])],
         [
             "En pyramide med en mangekant som grunnflate.",
             "Ein pyramide med ein mangekant som grunnflate.",
@@ -78,7 +78,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Kube", "Cube"],
-        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Sentrum", "Sidekant"]), f(KF, &["Punkt", "Punkt"])],
         [
             "En terning gitt ved sentrum og sidekant, eller ved en sidekant.",
             "Ein terning gitt ved sentrum og sidekant, eller ved ein sidekant.",
@@ -89,7 +89,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Tetraeder", "Tetrahedron"],
-        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Sentrum", "Sidekant"]), f(KF, &["Punkt", "Punkt"])],
         [
             "Et regulært tetraeder med fire trekantede sideflater.",
             "Eit regulært tetraeder med fire trekanta sideflater.",
@@ -100,7 +100,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Oktaeder", "Octahedron"],
-        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Sentrum", "Sidekant"]), f(KF, &["Punkt", "Punkt"])],
         [
             "Et regulært oktaeder med åtte trekantede sideflater.",
             "Eit regulært oktaeder med åtte trekanta sideflater.",
@@ -111,7 +111,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Dodekaeder", "Dodecahedron"],
-        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Sentrum", "Sidekant"]), f(KF, &["Punkt", "Punkt"])],
         [
             "Et regulært dodekaeder med tolv femkantede sideflater.",
             "Eit regulært dodekaeder med tolv femkanta sideflater.",
@@ -122,7 +122,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Ikosaeder", "Icosahedron"],
-        &[f(A, &["Sentrum", "Sidekant"]), f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Sentrum", "Sidekant"]), f(KF, &["Punkt", "Punkt"])],
         [
             "Et regulært ikosaeder med tjue trekantede sideflater.",
             "Eit regulært ikosaeder med tjue trekanta sideflater.",
@@ -133,7 +133,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Sylinder", "Cylinder"],
-        &[f(A, &["Punkt", "Punkt", "Radius"]), f(A, &["Sirkel", "Høyde"])],
+        &[f(KF, &["Punkt", "Punkt", "Radius"]), f(KF, &["Sirkel", "Høyde"])],
         [
             "En sylinder mellom to punkter, eller reist opp fra en sirkel.",
             "Ein sylinder mellom to punkt, eller reist opp frå ein sirkel.",
@@ -144,7 +144,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Kjegle", "Cone"],
-        &[f(A, &["Punkt", "Toppunkt", "Radius"]), f(A, &["Sirkel", "Høyde"])],
+        &[f(KF, &["Punkt", "Toppunkt", "Radius"]), f(KF, &["Sirkel", "Høyde"])],
         [
             "En kjegle med grunnflate og toppunkt, eller reist opp fra en sirkel.",
             "Ei kjegle med grunnflate og toppunkt, eller reist opp frå ein sirkel.",
@@ -155,13 +155,13 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Flate", "Surface"],
-        &[f(A, &["x(u,v)", "y(u,v)", "z(u,v)", "u", "Fra", "Til", "v", "Fra", "Til"])],
+        &[f(KF, &["x(u,v)", "y(u,v)", "z(u,v)", "u", "Fra", "Til", "v", "Fra", "Til"])],
         [
             "En parameterflate i rommet med to parametre.",
             "Ei parameterflate i rommet med to parametrar.",
             "A parametric surface in space with two parameters.",
         ],
-        &[ex(A, "Flate(u cos(v), u sin(v), u, u, 0, 2, v, 0, 2pi)")],
+        &[ex(KF, "Flate(u cos(v), u sin(v), u, u, 0, 2, v, 0, 2pi)")],
     ),
     command(
         Category::Space,
@@ -188,7 +188,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["GeometriskSted", "Locus"],
-        &[f(A, &["Avhengig punkt", "Punkt på objekt eller glider"])],
+        &[f(KF, &["Avhengig punkt", "Punkt på objekt eller glider"])],
         [
             "Banen til et avhengig punkt mens et punkt på et objekt går langs objektet, eller en glider går mellom grensene.",
             "Bana til eit avhengig punkt medan eit punkt på eit objekt går langs objektet, eller ein glidar går mellom grensene.",
@@ -203,9 +203,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         Category::Geometry,
         &["Farge", "SetColor"],
         &[
-            f(A, &["Objekt", "\"Farge\""]),
-            f(A, &["Objekt", "Fargetone"]),
-            f(A, &["Objekt", "Rødt", "Grønt", "Blått"]),
+            f(KF, &["Objekt", "\"Farge\""]),
+            f(KF, &["Objekt", "Fargetone"]),
+            f(KF, &["Objekt", "Rødt", "Grønt", "Blått"]),
         ],
         [
             "Farger et objekt med et fargenavn eller #rrggbb. Tall fra 0 til 1 gir en dynamisk farge som følger objektene de bygger på.",
@@ -217,14 +217,14 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vis", "Show"],
-        &[f(A, &["Objekt"]), f(A, &["Objekt", "Objekt", MORE])],
+        &[f(KF, &["Objekt"]), f(KF, &["Objekt", "Objekt", MORE])],
         ["Viser skjulte objekter.", "Viser skjulte objekt.", "Shows hidden objects."],
         &[with(AB, "Vis(A, B)")],
     ),
     command(
         Category::Geometry,
         &["Skjul", "Hide"],
-        &[f(A, &["Objekt"]), f(A, &["Objekt", "Objekt", MORE])],
+        &[f(KF, &["Objekt"]), f(KF, &["Objekt", "Objekt", MORE])],
         [
             "Skjuler objekter uten å slette dem.",
             "Skjuler objekt utan å slette dei.",
@@ -235,7 +235,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["SettVerdi", "SetValue"],
-        &[f(A, &["Glider eller fritt punkt", "Verdi"])],
+        &[f(KF, &["Glider eller fritt punkt", "Verdi"])],
         [
             "Setter verdien til en glider, eller flytter et fritt punkt.",
             "Set verdien til ein glidar, eller flyttar eit fritt punkt.",

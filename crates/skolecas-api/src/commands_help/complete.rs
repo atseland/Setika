@@ -227,7 +227,6 @@ fn recency(context: &CompletionContext, id: &str) -> u32 {
 fn at_home(entry: &Entry, field: Field) -> bool {
     use super::Category as C;
     match field {
-        Field::Algebra => matches!(entry.category, C::Functions | C::Geometry | C::Algebra),
         Field::Cas => matches!(entry.category, C::Cas | C::Algebra | C::Functions),
         Field::Calculator => matches!(entry.category, C::Functions | C::Probability),
         Field::Sheet => matches!(entry.category, C::Sheet | C::Statistics),
@@ -464,9 +463,9 @@ fn suggestions(
         }
     }
 
-    // Brukerens egne verktøy hører til algebrafeltet.
+    // Brukerens egne verktøy skrives i CAS-radene.
     for (order, tool) in session.tools.visible().enumerate() {
-        if field != Field::Algebra {
+        if field != Field::Cas {
             break;
         }
         let matched = if query.is_empty() {
@@ -604,7 +603,7 @@ fn hint(
         if let Some(function) = own.iter().find(|o| o.name == name && !o.params.is_empty()) {
             return Some(own_hint(function, open.commas));
         }
-        if context.field == Field::Algebra
+        if context.field == Field::Cas
             && let Some(tool) = session.tools.find(name)
         {
             let params = tool.inputs.iter().map(|i| i.name.clone()).collect();

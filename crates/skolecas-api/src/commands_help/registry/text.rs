@@ -6,27 +6,27 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Text,
         &["Tekst", "Text"],
-        &[f(A, &["\"Tekst\"", "Punkt"])],
+        &[f(KF, &["\"Tekst\"", "Punkt"])],
         [
             "En tekst i grafikkfeltet, plassert i et punkt. %navn eller %Areal(t) i teksten viser verdien.",
             "Ein tekst i grafikkfeltet, plassert i eit punkt. %namn eller %Areal(t) i teksten viser verdien.",
             "A text in the graphics view, placed at a point. %name or %Area(t) in the text shows the value.",
         ],
         &[
-            ex(A, "Tekst(\"Toppunkt\", (1, 2))"),
+            ex(KF, "Tekst(\"Toppunkt\", (1, 2))"),
             with(TRIANGLE, "Tekst(\"Areal = %Areal(poly)\", (1, 2))"),
         ],
     ),
     command(
         Category::Text,
         &["LaTeX"],
-        &[f(A, &["\"Formel\"", "Punkt"])],
+        &[f(KF, &["\"Formel\"", "Punkt"])],
         [
             "En formel skrevet med LaTeX i grafikkfeltet.",
             "Ein formel skriven med LaTeX i grafikkfeltet.",
             "A formula written in LaTeX in the graphics view.",
         ],
-        &[ex(A, "LaTeX(\"x^2 + y^2\", (1, 2))")],
+        &[ex(KF, "LaTeX(\"x^2 + y^2\", (1, 2))")],
     ),
     command(
         Category::Algebra,
@@ -119,9 +119,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         Category::Functions,
         &["NLøsODE", "NSolveODE"],
         &[
-            f(A, &["f(x, y)", "x0", "y0"]),
-            f(A, &["f(x, y)", "x0", "y0", "Slutt"]),
-            f(A, &["f(x, y)", "Punkt"]),
+            f(KF, &["f(x, y)", "x0", "y0"]),
+            f(KF, &["f(x, y)", "x0", "y0", "Slutt"]),
+            f(KF, &["f(x, y)", "Punkt"]),
         ],
         [
             "Tegner løsningen av y' = f(x, y) gjennom et startpunkt, regnet ut numerisk (Runge–Kutta). Uten sluttverdi følges kurven begge veier over hele utsnittet. Med sluttverdi blir løsningen en kurve (et sted) som du kan sette punkter på og skjære med andre objekter; punktene er ujevnt fordelt, tettest der kurven krummer.",
@@ -129,21 +129,21 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Draws the solution of y' = f(x, y) through a starting point, computed numerically (Runge–Kutta). Without an end value the curve is followed both ways across the view. With an end value the solution becomes a curve (a locus) you can put points on and intersect with other objects; its points are unevenly spaced, densest where the curve bends.",
         ],
         &[
-            ex(A, "NLøsODE(y' = x - y; 0, 1)"),
-            ex(A, "NLøsODE(y' = y (1 - y/5); 0, 1, 10)"),
+            ex(KF, "NLøsODE(y' = x - y; 0, 1)"),
+            ex(KF, "NLøsODE(y' = y (1 - y/5); 0, 1, 10)"),
             with(&["A = (0, 1)"], "NLøsODE(y' = x - y; A)"),
         ],
     ),
     command(
         Category::Functions,
         &["Retningsfelt", "SlopeField"],
-        &[f(A, &["f(x, y)"]), f(A, &["f(x, y)", "Antall"])],
+        &[f(KF, &["f(x, y)"]), f(KF, &["f(x, y)", "Antall"])],
         [
             "Tegner retningsfeltet til y' = f(x, y): en kort strek med stigningen f i hvert punkt i et rutenett.",
             "Teiknar retningsfeltet til y' = f(x, y): ein kort strek med stigninga f i kvart punkt i eit rutenett.",
             "Draws the slope field of y' = f(x, y): a short dash with slope f at each point of a grid.",
         ],
-        &[ex(A, "Retningsfelt(y' = x - y)"), ex(A, "Retningsfelt(x/y, 15)")],
+        &[ex(KF, "Retningsfelt(y' = x - y)"), ex(KF, "Retningsfelt(x/y, 15)")],
     ),
     command(
         Category::Functions,
