@@ -255,7 +255,7 @@ impl<'a> Scope<'a> {
         }
         match f {
             Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
-            Function::Stdev | Function::Stdevp | Function::Variance | Function::Variancep => {
+            Function::Stdev | Function::StdevSample | Function::Variance | Function::VarianceSample => {
                 self.spread(f, args)
             }
             _ => self.totals(f, args),
@@ -302,14 +302,14 @@ impl<'a> Scope<'a> {
         }
         let mut all = found.loose;
         found.stretches.iter().for_each(|s| all.merge(&s.data));
-        let sample = matches!(f, Function::Stdev | Function::Variance);
+        let sample = matches!(f, Function::StdevSample | Function::VarianceSample);
         let n = all.count;
         if n < 1 + u64::from(sample) {
             return Ok(self.too_few_numbers());
         }
         let divisor = n - u64::from(sample);
         Ok(match f {
-            Function::Stdev | Function::Stdevp => {
+            Function::Stdev | Function::StdevSample => {
                 exact::deviation(&all.sum, &all.squares, n, divisor)
             }
             _ => exact::variance(&all.sum, &all.squares, n, divisor),

@@ -128,8 +128,11 @@ fn lists_of_numbers() {
     near(value(&mut c, "max(l) - min(l)"), 2.0);
     near(value(&mut c, "Snitt(l)"), 2.25);
     near(value(&mut c, "Median(l)"), 2.5);
-    near(value(&mut c, "StandardavvikP({2, 4, 4, 4, 5, 5, 7, 9})"), 2.0);
-    near(value(&mut c, "Stdav({1, 3})"), 2f64.sqrt());
+    near(value(&mut c, "Standardavvik({2, 4, 4, 4, 5, 5, 7, 9})"), 2.0);
+    near(value(&mut c, "UtvalgStandardavvik({1, 3})"), 2f64.sqrt());
+    near(value(&mut c, "Stdav({1, 3})"), 1.0);
+    near(value(&mut c, "SampleVariance({1, 3})"), 2.0);
+    near(value(&mut c, "Varians({1, 3})"), 1.0);
     near(value(&mut c, "2 Snitt(Filtrer(l, x > 1)) + 1"), 19.0 / 3.0);
     near(value(&mut c, "Sum(Sorter(l)) + Antall(Unik(l))"), 12.0);
     near(value(&mut c, "Sum(Følge(k; 1 <= k <= 100))"), 5050.0);
