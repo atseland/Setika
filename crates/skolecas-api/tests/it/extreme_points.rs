@@ -256,4 +256,8 @@ fn a_tangent_from_a_point_off_the_graph_is_an_error() {
         "ERR cas.tangentOffGraph"
     );
     assert_eq!(run_rows(&["f(x) := x^2", "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    // Et punkt utenfor definisjonsmengden ligger ikke på grafen, selv om formelen passer.
+    let domain = "f(x) := x^2, 0 <= x <= 2";
+    assert_eq!(run_rows(&[domain, "A := (-1, 1)", "Tangent(A, f)"]), "ERR cas.tangentOffGraph");
+    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
 }

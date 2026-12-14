@@ -380,6 +380,14 @@ impl Evaluator<'_> {
         Ok(substitute(written, &values))
     }
 
+    /// Navnet er en funksjon med en definisjonsmengde.
+    fn has_domain(&self, name: &str) -> bool {
+        matches!(
+            self.lookup.binding(name),
+            Some(Binding::Function { pieces, .. }) if pieces.iter().any(|p| p.condition.is_some())
+        )
+    }
+
     fn run_command(
         &mut self,
         kind: Family,
@@ -410,9 +418,12 @@ impl Evaluator<'_> {
             // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
             let function = match a {
                 // `Tangent` skiller punktet fra funksjonen på de frie variablene, så den får bare
-                // uttrykket.
+                // uttrykket, unntatt når funksjonen har en definisjonsmengde: da følger den med
+                // som funksjon, så et punkt utenfor mengden ikke ligger på grafen.
                 Expr::Symbol(s)
-                    if kind != Family::Tangent && !bound.contains(s) && !inner.contains(s) =>
+                    if (kind != Family::Tangent || self.has_domain(s))
+                        && !bound.contains(s)
+                        && !inner.contains(s) =>
                 {
                     if self.graph.is_none() && self.is_piecewise(s) {
                         let param = self.piecewise_parameter(s, depth)?;

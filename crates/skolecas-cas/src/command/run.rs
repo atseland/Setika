@@ -519,7 +519,10 @@ fn label(kind: PointKind) -> &'static str {
 fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let [second] = rest else { return Err(wrong()) };
     // Både Tangent(a, f), Tangent(punkt, f) og Tangent(f, a) godtas.
-    let is_position = |e: &Expr| matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty();
+    let is_position = |e: &Expr| {
+        !matches!(e, Expr::Assign { .. })
+            && (matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty())
+    };
     let (at, f) =
         if is_position(first) && !is_position(second) { (first, second) } else { (second, first) };
     let (body, hint) = function(f)?;
@@ -536,7 +539,13 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     {
         return Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")));
     }
-    crate::tangent(&keep_domain(f, body), &var, x)
+    match crate::tangent(&keep_domain(f, body), &var, x) {
+        // Punktet passer formelen, men x ligger utenfor definisjonsmengden: ikke på grafen.
+        Err(CasError::Undefined) if matches!(at, Expr::Tuple(_)) => {
+            Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")))
+        }
+        other => other,
+    }
 }
 
 fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
