@@ -342,4 +342,86 @@ describe("Besvarelsen", () => {
     const figure = await t.rpc("answer_figure", { letter: "a", widthPx: 132, heightPx: 104 });
     assert.equal(figure.adjusted, true, "utsnittet er lagret");
   });
+
+  // B20 (O3): utregningen i sannsynlighetspanelet blir en post nederst i CAS-loggen, altså i den
+  // siste deloppgaven, og står i besvarelsen og i fila.
+  it("poster fra sannsynlighetspanelet står i deloppgavene og i fila", async () => {
+    const probability = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
+    const enter = async (name, text) => {
+      await t.idle();
+      const input = probability().getByRole("textbox", { name, exact: true });
+      await input.fill(text);
+      await input.press("Enter");
+      await t.idle();
+    };
+    const mode = async (name) => {
+      await t.idle();
+      await probability().getByRole("button", { name, exact: true }).click();
+      await t.idle();
+    };
+    const post = async (shown) => {
+      await t.until(
+        async () =>
+          (await probability().locator(".probability-value output").textContent()) === shown,
+        `«${shown}»`,
+      );
+      await probability()
+        .getByRole("button", { name: "Sett inn i besvarelsen", exact: true })
+        .click();
+      await t.idle();
+    };
+    /** Radene per deloppgave slik besvarelsen har dem: «● inndata ≈ svar». */
+    const answered = async () =>
+      (await t.rpc("answer_view")).sections.map((s) => [
+        s.letter,
+        s.rows.map((r) => `${r.included ? "●" : "○"} ${r.row.input} ${r.row.output?.text ?? ""}`),
+      ]);
+    const expected = [
+      ["a", ["● Binomisk(20, 0.3): P(X ≥ 8) 0.2277282026"]],
+      ["b", ["● Binomisk(20, 0.3): P(3 ≤ X ≤ 6) 0.5725266799"]],
+    ];
+
+    await t.casTypeAll("a)");
+    await t.app("Sannsynlighet");
+    await probability().locator(".probability-value output").waitFor();
+    await enter("n", "20");
+    await enter("p", "0.3");
+    await mode("P(X ≥ a)");
+    await enter("Nedre grense a", "8");
+    await post("P(X ≥ 8) ≈ 0.227728");
+    await t.casTypeAll("b)");
+    await t.app("Sannsynlighet");
+    await mode("P(a ≤ X ≤ b)");
+    await enter("Nedre grense a", "3");
+    await enter("Øvre grense b", "6");
+    await post("P(3 ≤ X ≤ 6) ≈ 0.572527");
+    await t.until(async () => (await answered()).length === 2, "to deloppgaver");
+    assert.deepEqual(await answered(), expected);
+
+    // I CAS-loggen: kompakt, merket og ikke et felt.
+    await t.app("2D");
+    const posts = t.page.locator(".cas-row", {
+      has: t.page.locator(".cas-tag", { hasText: "Sannsynlighet" }),
+    });
+    await t.until(async () => (await posts.count()) === 2, "to poster i loggen");
+    await posts.first().locator(".cas-input-vist").click();
+    await t.idle();
+    assert.equal(await posts.first().locator("math-field").count(), 0, "posten skrives ikke i");
+
+    // Besvarelsen viser posten med svaret.
+    await openPanel();
+    const rows = panel().locator(".answer-row");
+    await t.until(async () => (await rows.count()) === 2, "to rader i besvarelsen");
+    const first = await rows.first().innerText();
+    assert.ok(first.includes("Binomisk(20, 0.3): P(X ≥ 8)"), first);
+    assert.ok(first.includes("0.2277282026"), first);
+
+    await t.rpc("test_set_dialog_path", { name: "poster.skcas" });
+    await t.rpc("save", { saveAs: true });
+    await t.rpc("new_document", {});
+    await t.until(async () => (await answered()).length === 0, "nytt dokument");
+    await t.rpc("open", {});
+    await t.until(async () => (await answered()).length === 2, "fila er åpnet");
+    assert.deepEqual(await answered(), expected);
+  });
 });
