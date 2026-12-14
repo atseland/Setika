@@ -229,6 +229,29 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
   i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
 
+## Regnearket i besvarelsen (2026-12-14)
+Ikke bygget; åpne punkter i `gjenstar.md` B22, B23 og B25.
+
+Bestemt av brukeren:
+- **Besvarelsen er det eneste dokumentet.** Eleven leverer den, og sensor retter den. Regnearket
+  vises der både slik eleven ser det og med alle formlene; det finnes ikke noe eget vedlegg.
+- **Deloppgaveskille i regnearket.** Eleven gjør et skille mellom to rader til en deloppgave fra
+  radmenyen. Skillet ligger mellom radene og har ikke eget radnummer, så ingen celler, formler
+  eller områder flytter seg. Radene under skillet b) hører til deloppgave b til neste skille.
+- **Deloppgavene ordnes alfabetisk** i besvarelsen, uansett om de kommer fra CAS, regnearket eller
+  begge. Bokstaven foreslås automatisk som før (neste ledige).
+- **Deloppgaver kan få nytt navn etter at de er laget.** Agentens forslag, godtatt av brukeren:
+  «Endre navn» på overskriften i besvarelsespanelet (og på skillet i regnearket) endrer alle
+  merkene med bokstaven i CAS (2D og 3D) og regnearket, og flytter tekstsvaret og utsnittet, som
+  ett angresteg. Finnes bokstaven fra før, slås radene sammen; har begge tekstsvar, nektes det med
+  en melding. Å skrive om en merkerad i CAS for hånd flytter ikke svaret (P4).
+
+Agentens forslag, ikke vedtatt:
+- Regnearket før CAS-radene når én deloppgave har begge, så tekstsvaret.
+- Regnearket over første skille står under «Før første deloppgave», som CAS-radene.
+- Et diagram over arket hører til deloppgaven der hjørnet øverst til venstre er festet.
+- Ikke avklart: hva avkrysningen for regnearket per oppgave betyr når arket har skiller.
+
 ## Innlevering i EPS
 
 [Udirs veiledning for eksamen](https://www.udir.no/eksamen-og-prover/eksamen/administrere-eksamen/)
