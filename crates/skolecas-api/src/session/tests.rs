@@ -109,6 +109,93 @@ fn json_shape_matches_the_frontend() {
     assert_eq!(patch.slider_max, Some(9.0));
 }
 
+fn texts(session: &Session) -> Vec<String> {
+    session.objects().into_iter().map(|o| o.text).collect()
+}
+
+/// Skriv raden og vis den; `Sliders::Create` gjør ukjente navn til glidere.
+fn show(s: &mut Session, row: usize, text: &str, sliders: Sliders) -> Result<ObjectDto, String> {
+    match s.cas_eval(row, text, CasMode::Exact) {
+        CasResult::Ok { row: r } if r.error.is_none() => {}
+        CasResult::Ok { row: r } => return Err(r.error.unwrap().code.to_string()),
+        CasResult::Error { error, .. } => return Err(error.code.to_string()),
+    }
+    match s.cas_show_with(row, true, sliders) {
+        CasResult::Ok { row: r } => {
+            let id = r.object.ok_or_else(|| "ingen objekt".to_string())?;
+            Ok(s.objects().into_iter().find(|o| o.id == id).unwrap())
+        }
+        CasResult::Error { error, .. } => Err(error.code.to_string()),
+    }
+}
+
+#[test]
+fn undefined_parameters_become_sliders_only_when_asked() {
+    let mut s = Session::new();
+    // Uten valget lager raden ingen glidere.
+    s.cas_eval(1, "f(x)=a x^2+b", CasMode::Exact);
+    let refused = s.cas_show_with(1, true, Sliders::Reject);
+    let CasResult::Error { error, .. } = refused else { panic!("{refused:?}") };
+    assert!(error.code.starts_with("geo.undefinedName"), "{error:?}");
+    assert!(s.objects().is_empty());
+    // Med valget lager den funksjonen og gliderne.
+    show(&mut s, 1, "f(x)=a x^2+b", Sliders::Create).unwrap();
+    assert_eq!(texts(&s), ["f(x) = a*x^2 + b", "a = 1", "b = 1"]);
+    let a = named(&s, "a").slider.unwrap();
+    assert_eq!((a.value, a.min, a.max, a.step), (1.0, -5.0, 5.0, 0.1));
+    // Ett angresteg fjerner funksjonen og gliderne den laget.
+    assert!(s.undo());
+    assert!(s.objects().is_empty());
+    assert!(s.redo());
+    assert_eq!(s.objects().len(), 3);
+}
+
+#[test]
+fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
+    let mut s = Session::new();
+    show(&mut s, 1, "f(x) = x^2", Sliders::Reject).unwrap();
+    let CasResult::Ok { row } = s.cas_eval(1, "f(x) = a x^2", CasMode::Exact) else { panic!() };
+    // Raden sier hvilket navn som mangler, og figuren beholder den gamle definisjonen.
+    assert_eq!(row.undefined_names, ["a"]);
+    assert_eq!(texts(&s), ["f(x) = x^2"]);
+    let redefined = show(&mut s, 1, "f(x) = a x^2", Sliders::Create).unwrap();
+    assert_eq!(redefined.text, "f(x) = a*x^2");
+    assert_eq!(texts(&s), ["f(x) = a*x^2", "a = 1"]);
+    // Ett angresteg tar tilbake både definisjonen og glideren.
+    assert!(s.undo());
+    assert_eq!(texts(&s), ["f(x) = x^2"]);
+}
+
+/// Neste ledige radnummer; glidere som lages legger til egne rader.
+fn next(s: &Session) -> usize {
+    s.cas_rows().len() + 1
+}
+
+#[test]
+fn circular_definitions_are_rejected() {
+    let mut s = Session::new();
+    assert_eq!(show(&mut s, 1, "f(x) = f(x)", Sliders::Reject).unwrap_err(), "geo.cycle");
+    assert!(show(&mut s, 2, "a = a + 1", Sliders::Reject).is_err());
+    let at = next(&s);
+    show(&mut s, at, "a = b", Sliders::Create).unwrap();
+    let at = next(&s);
+    assert!(show(&mut s, at, "b = a", Sliders::Reject).is_err());
+    assert_eq!(texts(&s), ["a = b", "b = 1"]);
+}
+
+#[test]
+fn redefinition_replaces_and_defines_names() {
+    let mut s = Session::new();
+    let first = show(&mut s, 1, "areal := 5", Sliders::Reject).unwrap();
+    assert_eq!(show(&mut s, 2, "2areal", Sliders::Reject).unwrap().text, "a = 2*areal");
+    let second = show(&mut s, 1, "areal = 7", Sliders::Reject).unwrap();
+    assert_eq!(second.id, first.id);
+    assert_eq!(s.objects().len(), 2);
+    show(&mut s, 3, "g(x) = x", Sliders::Reject).unwrap();
+    // `a` er tatt av rad 2, så det neste navnet er `b`.
+    assert_eq!(show(&mut s, 4, "g(2)", Sliders::Reject).unwrap().text, "b = g(2)");
+}
+
 #[test]
 fn solve_unknowns_and_coordinates_are_not_offered_as_sliders() {
     let mut s = Session::new();
