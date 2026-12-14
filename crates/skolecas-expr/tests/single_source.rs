@@ -45,6 +45,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ),
     // Kolonneoverskriften i konstruksjonsforklaringen.
     ("skolecas-api/src/protocol.rs", &["Verdi"]),
+    // `Normal` er også normalvektoren, så feil antall argumenter gir ikke fordelingsmeldingen.
+    ("skolecas-api/src/probability/cas.rs", &["Normal"]),
     // Filtypen i lagringsdialogen.
     ("src-tauri/src/policy.rs", &["Tekst"]),
 ];
@@ -74,7 +76,15 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
 
 /// Strengene i programkoden: uten kommentarer og uten testmodulen nederst.
 fn literals(source: &str) -> BTreeSet<String> {
-    let code = source.split("#[cfg(test)]\nmod ").next().unwrap_or_default();
+    // Bare en testmodul skrevet i fila (`mod tests {`) avslutter programkoden; `mod tests;` peker til
+    // en annen fil, og alt etter den er fortsatt programkode.
+    let code = source
+        .match_indices("#[cfg(test)]\nmod ")
+        .find(|(at, _)| {
+            let rest = &source[at + "#[cfg(test)]\nmod ".len()..];
+            rest.split('\n').next().is_some_and(|line| line.trim_end().ends_with('{'))
+        })
+        .map_or(source, |(at, _)| &source[..at]);
     let mut found = BTreeSet::new();
     for line in code.lines().filter(|l| !l.trim_start().starts_with("//")) {
         let mut chars = line.chars();
