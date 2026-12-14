@@ -31,8 +31,8 @@
 //!
 //! Funksjoner (norske og engelske navn, uavhengig av store og små bokstaver): `Sum`/`Summer`,
 //! `Mean`/`Snitt`/`Gjennomsnitt`/`Average`, `Median`, `Min`, `Max`/`Maks`, `Count`/`Antall`,
-//! `Stdav`/`Stdev` (utvalg), `Stdavp`/`Stdevp` (populasjon), `Variance`/`Varians` (utvalg),
-//! `Variancep`/`Variansp`, `Q1`/`Kvartil1`, `Q3`/`Kvartil3`, `CountIf`/`AntallHvis`,
+//! `Stdav`/`Stdev` (deler på n), `UtvalgStandardavvik`/`SampleSD` (deler på n − 1),
+//! `Variance`/`Varians` (n), `VariansUtvalg`/`SampleVariance` (n − 1), `Q1`/`Kvartil1`, `Q3`/`Kvartil3`, `CountIf`/`AntallHvis`,
 //! `If`/`Hvis`.
 //!
 //! I `AntallHvis(område, vilkår)` er vilkåret en tekst (`">=4"`, `"<>0"`, `"ja"`), et uttrykk

@@ -299,7 +299,7 @@ export const layoutState = () => ({
   })),
 });
 
-/** Filen kan ha andre paneler enn de som finnes; her brukes bare delappen og om grafikken vises. */
+/** Fra en fil brukes bare delappen, bredden på første panel og om grafikken vises. */
 export function restoreLayout(state: {
   app: string;
   perspective: boolean;
@@ -321,7 +321,7 @@ export function restoreLayout(state: {
   ) {
     setCustom({ [next]: clampWidth(wide) });
   }
-  // En fil med bare ukjente paneler gir delappen, og grafikken vises.
+  // En fil med bare ukjente paneler (f.eks. «tools») gir delappen, og grafikken vises.
   const shown = known.length === 0 || known.some((p) => p.id === "graphics");
   if (HIDEABLE_GRAPHICS.includes(next) && !shown) setHiddenGraphics({ [next]: true });
 }

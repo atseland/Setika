@@ -80,11 +80,11 @@ pub mod polynomial;
 pub mod sequence;
 pub use latex::{cases_block, fenced, is_equation_set, to_latex};
 pub use latex_input::{editable_latex, input_latex, latex_to_input, to_input_latex};
-pub use lexer::{ParseContext, is_command_name, legacy_exponents};
+pub use lexer::{ParseContext, is_command_name};
 pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};
 pub use number::Number;
 pub use parser::{
-    TopEquality, as_check, parse, parse_legacy_with, parse_stored, parse_with, top_level_equality,
+    TopEquality, as_check, parse, parse_formula_with, parse_stored, parse_with, top_level_equality,
 };
 pub use text::to_text;
 

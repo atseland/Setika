@@ -45,12 +45,9 @@ fn archive_error(error: impl std::fmt::Display) -> DocError {
 pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
     check_finite(document)?;
     limits::check_counts(document)?;
-    // Filen merkes med formatet den faktisk skrives i, også om den kom fra en nyere underversjon.
-    // En eldre underversjon beholder merket: innholdet er lest, ikke skrevet om (B18: `2e-3` i en
-    // 3.3-fil er 2·e − 3). Det skrives om når appen leser oppgaven, og appen lagrer i gjeldende
-    // format.
+    // Filen merkes med formatet den faktisk skrives i, også om den kom fra en annen underversjon.
     let mut document = Cow::Borrowed(document);
-    if document.format.minor_is_newer() {
+    if document.format != FormatVersion::CURRENT {
         document.to_mut().format = FormatVersion::CURRENT;
     }
     let json = serde_json::to_vec(document.as_ref())?;

@@ -181,8 +181,8 @@ fn graph_points_and_the_interval_search_agree_on_well_behaved_functions() {
 fn roots_of_a_product_include_the_roots_of_its_factors() {
     const LEFT: [&str; 6] = ["x + 1", "x - 2", "x^2 - 1/4", "2x - 7", "x", "x + 3"];
     const RIGHT: [&str; 8] = [
-        "root(x, 2)",
-        "root(x, 3)",
+        "nroot(x, 2)",
+        "nroot(x, 3)",
         "ln(x + 2)",
         "cot(x + 1/7)",
         "sec(x)",

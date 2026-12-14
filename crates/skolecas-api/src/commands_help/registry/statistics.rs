@@ -26,45 +26,51 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Standardavvik", "Stdev", "Stdav"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         [
+            "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik.",
+            "Standardavviket til tala som ein heil populasjon (deler på n). For eit utval: UtvalgStandardavvik.",
+            "The standard deviation of the numbers as a whole population (divides by n). For a sample, use SampleSD.",
+        ],
+        &[ex(ALL, "Standardavvik(2, 4, 6, 8)"), ex(SYM, "Standardavvik({2, 4, 6, 8})")],
+    )
+    .hidden(&["stddev"]),
+    command(
+        Category::Statistics,
+        &["UtvalgStandardavvik", "SampleSD"],
+        &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
+        [
             "Standardavviket til et utvalg (deler på n − 1).",
             "Standardavviket til eit utval (deler på n − 1).",
             "The standard deviation of a sample (divides by n − 1).",
         ],
-        &[ex(ALL, "Standardavvik(2, 4, 6, 8)"), ex(SYM, "Standardavvik({2, 4, 6, 8})")],
-    )
-    .hidden(&["stddev", "stdavs"]),
-    command(
-        Category::Statistics,
-        &["StandardavvikP", "Stdevp", "Stdavp"],
-        &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
-        [
-            "Standardavviket til en hel populasjon (deler på n).",
-            "Standardavviket til ein heil populasjon (deler på n).",
-            "The standard deviation of a whole population (divides by n).",
+        &[
+            ex(ALL, "UtvalgStandardavvik(2, 4, 6, 8)"),
+            ex(SYM, "UtvalgStandardavvik({2, 4, 6, 8})"),
         ],
-        &[ex(ALL, "StandardavvikP(2, 4, 6, 8)"), ex(SYM, "StandardavvikP({2, 4, 6, 8})")],
     )
-    .hidden(&["stddevp"]),
+    .hidden(&["stdavs"]),
     command(
         Category::Statistics,
         &["Varians", "Variance"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
-        ["Variansen til et utvalg.", "Variansen til eit utval.", "The variance of a sample."],
+        [
+            "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg.",
+            "Variansen til tala som ein heil populasjon (deler på n). For eit utval: VariansUtvalg.",
+            "The variance of the numbers as a whole population (divides by n). For a sample, use SampleVariance.",
+        ],
         &[ex(ALL, "Varians(2, 4, 6, 8)"), ex(SYM, "Varians({2, 4, 6, 8})")],
     )
     .hidden(&["var"]),
     command(
         Category::Statistics,
-        &["VariansP", "Variancep"],
+        &["VariansUtvalg", "SampleVariance"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         [
-            "Variansen til en hel populasjon.",
-            "Variansen til ein heil populasjon.",
-            "The variance of a whole population.",
+            "Variansen til et utvalg (deler på n − 1).",
+            "Variansen til eit utval (deler på n − 1).",
+            "The variance of a sample (divides by n − 1).",
         ],
-        &[ex(ALL, "VariansP(2, 4, 6, 8)"), ex(SYM, "VariansP({2, 4, 6, 8})")],
-    )
-    .hidden(&["varp"]),
+        &[ex(ALL, "VariansUtvalg(2, 4, 6, 8)"), ex(SYM, "VariansUtvalg({2, 4, 6, 8})")],
+    ),
     command(
         Category::Statistics,
         &["Kvartil1", "Quartile1"],

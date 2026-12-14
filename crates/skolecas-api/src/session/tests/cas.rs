@@ -216,6 +216,24 @@ fn a_second_definition_is_an_error_on_the_row() {
     assert_eq!(named(&s, "h").text, "h(x) = x^3");
 }
 
+/// Et objekt som blir stående skjult fordi et annet bygger på det, har en rad etter lagring og
+/// åpning (`give_loaded_rows`).
+#[test]
+fn a_hidden_object_that_others_need_has_a_row_after_reopening() {
+    let mut s = session();
+    next(&mut s, "A := (0, 0)", CasMode::Exact);
+    next(&mut s, "B := (1, 0)", CasMode::Exact);
+    next(&mut s, "c := Sirkel(A, B)", CasMode::Exact);
+    next(&mut s, "M := Sentrum(c)", CasMode::Exact);
+    let circle_row = s.cas_rows().iter().position(|r| r.input.starts_with("c :=")).unwrap() + 1;
+    assert!(matches!(s.cas_show(circle_row, false), CasResult::Ok { .. }));
+    let document = s.to_document().unwrap();
+    let mut loaded = session();
+    loaded.load_document(&document).unwrap();
+    let circle = loaded.objects().into_iter().find(|o| o.name.as_deref() == Some("c")).unwrap();
+    assert!(loaded.cas_rows().iter().any(|r| r.object == Some(circle.id)));
+}
+
 #[test]
 fn rows_and_symbolic_objects_survive_saving() {
     let mut s = session();

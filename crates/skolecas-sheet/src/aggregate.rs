@@ -354,9 +354,10 @@ mod tests {
         ("Q1(", ")"),
         ("Q3(", ")"),
         ("Stdev(", ")"),
-        ("Stdevp(", ")"),
+        ("SampleSD(", ")"),
         ("Varians(", ")"),
-        ("Variansp(", ")"),
+        ("VariansUtvalg(", ")"),
+        ("Varians(", ")"),
         ("AntallHvis(", "; \">0\")"),
         ("AntallHvis(", "; \"<=0.5\")"),
         ("AntallHvis(", "; \"tekst\")"),
@@ -484,7 +485,7 @@ mod tests {
             ("Median(", ")"),
             ("Q1(", ")"),
             ("Stdev(", ")"),
-            ("Variansp(", ")"),
+            ("VariansUtvalg(", ")"),
             ("AntallHvis(", "; \">50\")"),
             ("AntallHvis(", "; x < A1)"),
         ];
@@ -511,7 +512,7 @@ mod tests {
         assert_eq!(sheet.value(cell(1, 9998)), &Value::Number(50.0));
         let (sheet, _) = cells_read(|k| format!("=AntallHvis(A$1:A{k}; 7)"));
         assert_eq!(sheet.value(cell(1, 9998)), &Value::Number(100.0));
-        let (sheet, _) = cells_read(|k| format!("=Variansp(A{k}:A{})", (k + 99).min(9999)));
+        let (sheet, _) = cells_read(|k| format!("=Varians(A{k}:A{})", (k + 99).min(9999)));
         assert_eq!(sheet.value(cell(1, 0)), &Value::Number(833.25));
     }
 }

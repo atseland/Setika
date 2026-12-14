@@ -96,7 +96,7 @@ fn conditions_with_several_branches_and_both_ways_of_unequal() {
     assert_eq!(shown("=Hvis(A1<1; \"a\"; A1<3; \"b\"; \"c\")", &data), "b");
     assert_eq!(shown("=Hvis(A1==2; 1; 0)", &data), "1");
     assert_eq!(shown("=Hvis(A1<>2; 1; 0)", &data), "0");
-    // KJ-6: i en formel betyr `!=` ulik, også uten mellomrom (eldre filer).
+    // KJ-6: i en formel betyr `!=` ulik, også uten mellomrom.
     assert_eq!(shown("=Hvis(A1!=3; 1; 0)", &data), "1");
 }
 

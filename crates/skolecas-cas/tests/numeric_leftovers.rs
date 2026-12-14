@@ -189,7 +189,7 @@ fn stretch(input: &str, code: &str, from: &str, to: &str) {
 #[test]
 fn a_function_that_is_zero_on_a_stretch_says_so() {
     for (input, from, to) in [
-        ("Nullpunkt(root(abs(x) - x, 3), -5.5, 6.25)", "0", "6.25"),
+        ("Nullpunkt(nroot(abs(x) - x, 3), -5.5, 6.25)", "0", "6.25"),
         ("Nullpunkt(abs(x - 1) + abs(x - 2) - 1, -5, 5)", "1", "2"),
         ("Nullpunkt(floor(x) - 1, -3, 3)", "1", "2"),
         // Før: bare `x = -2`, selv om hele `[-5, 1]` er nullpunkter.

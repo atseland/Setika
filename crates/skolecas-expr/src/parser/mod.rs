@@ -49,10 +49,10 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     parse_within(src, ctx, &TYPED, lexer::lex).map_err(|e| crate::decimal_comma::explain(src, e))
 }
 
-/// Tolk en inntasting slik den ble lest før B18, da e-notasjon ikke fantes: `2e-3` er `2·e − 3`.
-/// For regnearkets formler, og for å kontrollere [`crate::legacy_exponents`].
-pub fn parse_legacy_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &TYPED, lexer::lex_legacy)
+/// Tolk en regnearkformel: e-notasjon leses ikke her (`2e-3A1` er `2·e − 3·A1`), for skanneren i
+/// regnearket avgjør om en formel er tvetydig.
+pub fn parse_formula_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
+    parse_within(src, ctx, &TYPED, lexer::lex_formula)
         .map_err(|e| crate::decimal_comma::explain(src, e))
 }
 

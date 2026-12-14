@@ -79,10 +79,10 @@ fn lost_angle(e: &Expr) -> bool {
 }
 
 /// Er et radikand i `e` null både i `x` og tett på begge sider? Da er kjerneregelens `0/0` der
-/// (`root(abs(x) - x, 3)` for `x > 0`), selv om funksjonen er konstant og har en derivert.
+/// (`nroot(abs(x) - x, 3)` for `x > 0`), selv om funksjonen er konstant og har en derivert.
 fn flat_zero_radicand(e: &Expr, var: &str, x: f64) -> bool {
     let radicand = match e {
-        Expr::Call { name, args } if matches!(name.as_str(), "sqrt" | "cbrt" | "root") => {
+        Expr::Call { name, args } if matches!(name.as_str(), "sqrt" | "cbrt" | "nroot") => {
             args.first()
         }
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs }

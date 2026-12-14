@@ -199,7 +199,7 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
     match (name, args.len()) {
         ("sqrt", 1) => return sqrt(args.remove(0)),
         ("cbrt", 1) => return pow(args.remove(0), ratio(1, 3)),
-        ("root", 2) => {
+        ("nroot", 2) => {
             let k = args.remove(1);
             return pow(args.remove(0), pow(k, n(-1)));
         }

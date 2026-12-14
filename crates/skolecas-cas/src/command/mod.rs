@@ -112,7 +112,7 @@ fn command(op: CasOp) -> Command {
 
 /// Raden i kommandoregisteret for navnet, uten hensyn til store og små bokstaver.
 fn lookup(name: &str) -> Option<(CasOp, &'static commands::Command)> {
-    // Innebygde funksjoner med små bokstaver (`root(8, 3)`, `sum(...)`) er ikke kommandoer.
+    // Innebygde funksjoner med små bokstaver (`nroot(8, 3)`, `sum(...)`) er ikke kommandoer.
     if !name.starts_with(char::is_uppercase) && is_builtin_function(name) {
         return None;
     }

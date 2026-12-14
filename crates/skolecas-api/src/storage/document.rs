@@ -506,7 +506,6 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
     // Regneark og sannsynlighet hører til planet.
     if kind == SurfaceKind::Plane {
         if let Some(state) = &document.probability {
-            let state = crate::probability::with_points(state.clone());
             c.set_panel_state(crate::probability::PANEL, state.to_string());
             c.clear_history();
         }

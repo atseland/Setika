@@ -227,7 +227,7 @@ fn python_display_options_default_are_cleaned_and_survive_a_restart() {
 }
 
 #[test]
-fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
+fn app_wide_display_options_default_are_cleaned() {
     let dir = TempDir::new();
     let data = dir.join("data");
     fs::create_dir_all(&data).unwrap();
@@ -239,10 +239,6 @@ fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
         (&fresh["hiddenApps"], &fresh["dyslexia"], &fresh["largeScreen"], &fresh["pythonFigures"]),
         (&json!([]), &json!(false), &json!(false), &json!("asPython"))
     );
-    // Gammel fil: Storskjerm lå under python.
-    fs::write(data.join("settings.json"), json!({ "python": { "large": true } }).to_string())
-        .unwrap();
-    assert_eq!(load(&data)["largeScreen"], true);
     // Ukjente id-er filtreres bort, og minst ett arbeidsområde er synlig.
     let hidden = json!({ "hiddenApps": ["python", "nope", "python", "cas"], "dyslexia": "ja" });
     fs::write(data.join("settings.json"), hidden.to_string()).unwrap();
@@ -253,16 +249,13 @@ fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
     let all = json!({ "hiddenApps": ["cas", "graph", "geometry", "threeD", "sheet", "python", "probability", "calculator"] });
     fs::write(data.join("settings.json"), all.to_string()).unwrap();
     assert_eq!(load(&data)["hiddenApps"].as_array().unwrap().len(), 5);
-    // En hel fil i formatet fra før redesignet leses som før og settes ikke til side.
-    let mut old = fresh;
-    let object = old.as_object_mut().unwrap();
-    for key in ["hiddenApps", "dyslexia", "largeScreen", "pythonFigures"] {
-        object.remove(key);
-    }
+    // En gyldig fil leses og settes ikke til side.
+    let mut valid = fresh;
+    let object = valid.as_object_mut().unwrap();
     object.insert("theme".into(), json!("dark"));
     object.insert("fontSize".into(), json!(18));
-    object["python"]["large"] = json!(true);
-    fs::write(data.join("settings.json"), old.to_string()).unwrap();
+    object.insert("largeScreen".into(), json!(true));
+    fs::write(data.join("settings.json"), valid.to_string()).unwrap();
     let loaded = load(&data);
     assert_eq!(
         (&loaded["theme"], &loaded["fontSize"], &loaded["largeScreen"]),
@@ -272,5 +265,5 @@ fn app_wide_display_options_default_are_cleaned_and_migrate_old_files() {
         .unwrap()
         .flatten()
         .any(|e| e.file_name().to_string_lossy().contains("damaged"));
-    assert!(!aside, "en gyldig gammel fil skal ikke settes til side");
+    assert!(!aside, "en gyldig fil skal ikke settes til side");
 }

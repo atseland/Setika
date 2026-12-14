@@ -108,7 +108,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ("√2x", "sqrt(2)*x", r"\sqrt{2} x"),
     ("√x²", "sqrt(x^2)", r"\sqrt{x^{2}}"),
     ("∛8", "cbrt(8)", r"\sqrt[3]{8}"),
-    ("root(x, 4)", "root(x, 4)", r"\sqrt[4]{x}"),
+    ("nroot(x, 4)", "nroot(x, 4)", r"\sqrt[4]{x}"),
     ("nCr(5, 2)", "nCr(5, 2)", r"\binom{5}{2}"),
     ("sum(k^2; k, 1, 10)", "sum(k^2; k, 1, 10)", r"\sum_{k = 1}^{10} k^{2}"),
     ("Linje(A, B)", "Linje(A, B)", r"\operatorname{Linje}(A, B)"),

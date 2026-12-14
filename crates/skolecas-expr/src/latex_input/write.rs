@@ -344,7 +344,7 @@ fn call(out: &mut L, name: &str, args: &[Expr]) {
             out.push(&format!(r"\sqrt{{{}}}", inner.0));
             return;
         }
-        ("root", [x, n]) => {
+        ("nroot", [x, n]) => {
             let mut inner = out.child();
             write(&mut inner, x);
             let mut index = out.child();

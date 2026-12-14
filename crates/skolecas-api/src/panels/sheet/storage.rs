@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use skolecas_doc::Task;
 use skolecas_expr::{Message, msg};
-use skolecas_geo::spreadsheet::{CellFormat, CellRef, column_index, column_name, comma_number};
+use skolecas_geo::spreadsheet::{CellFormat, CellRef, column_index, column_name};
 use skolecas_geo::{Construction, SheetCell};
 
 use crate::errors::Reason;
@@ -53,9 +53,7 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
     };
     let mut cells: BTreeMap<CellRef, (String, CellFormat)> = BTreeMap::new();
     for (name, input) in &document.spreadsheet {
-        // Eldre dokumenter lagret tall skrevet med komma; de var tall og skal fortsatt være det.
-        let input = comma_number(input).unwrap_or_else(|| input.clone());
-        cells.entry(address(name)?).or_default().0 = input;
+        cells.entry(address(name)?).or_default().0 = input.clone();
     }
     for (name, format) in &layout.formats {
         cells.entry(address(name)?).or_default().1 = *format;

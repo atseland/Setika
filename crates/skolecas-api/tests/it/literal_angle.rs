@@ -25,7 +25,7 @@ fn row(host: &mut Host, at: usize, text: &str) -> String {
 #[test]
 fn angles_of_written_pairs_and_atan2_are_exact_in_both_units() {
     for (unit, right, half, three) in
-        [("radians", "π/2", "π/4", "3*π/2"), ("degrees", "90", "45", "270")]
+        [("radians", "π/2", "π/4", "3*π/4"), ("degrees", "90", "45", "135")]
     {
         let mut host = Host::new(None);
         let mut settings = rpc(&mut host, "view_state", json!({}))["settings"].clone();
@@ -34,7 +34,7 @@ fn angles_of_written_pairs_and_atan2_are_exact_in_both_units() {
         for (at, (text, expected)) in [
             ("Vinkel((1, 0), (0, 1))", right),
             ("atan2(1, 1)", half),
-            ("Vinkel((0, 1), (0, 0), (1, 0))", three),
+            ("Vinkel((1, 0), (0, 0), (-1, -1))", three),
         ]
         .into_iter()
         .enumerate()

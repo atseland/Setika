@@ -320,7 +320,7 @@ fn replace_constant(expr: &Expr, constant: Constant, name: &str) -> Expr {
 }
 
 /// Reell potens: negative grunntall med odde rasjonal-nevner (f.eks. `(-8)^(1/3)`) gir reelt svar.
-/// Nevnere til og med 99 kjennes igjen; `root(x, n)` gjelder alle odde `n`.
+/// Nevnere til og med 99 kjennes igjen; `nroot(x, n)` gjelder alle odde `n`.
 #[expect(clippy::float_cmp, reason = "rem_euclid(2.0) er nøyaktig 1 for odde heltall")]
 fn pow(a: f64, b: f64) -> f64 {
     if a < 0.0 && b.fract() != 0.0 {
@@ -434,7 +434,7 @@ fn in_radians(name: &str, v: &[f64], env: &dyn Env) -> Result<f64, EvalError> {
         "round" => one(f64::round),
         "sign" => one(|x| if x == 0.0 { 0.0 } else { x.signum() }),
         "atan2" => two(f64::atan2),
-        "root" => two(|x, n| {
+        "nroot" => two(|x, n| {
             if x < 0.0 && n.rem_euclid(2.0) == 1.0 { -(-x).powf(1.0 / n) } else { pow(x, 1.0 / n) }
         }),
         "mod" => two(f64::rem_euclid),

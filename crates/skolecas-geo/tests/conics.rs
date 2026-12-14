@@ -147,8 +147,8 @@ fn every_command_and_its_english_name() {
     }
     assert_eq!(input(&mut c, "Brennpunkt(h)").len(), 2);
     assert_eq!(input(&mut c, "Focus(p)").len(), 1);
-    assert_eq!(input(&mut c, "Toppunkt(h)").len(), 2);
-    assert_eq!(input(&mut c, "Vertex(p)").len(), 1);
+    assert_eq!(input(&mut c, "Aksepunkt(h)").len(), 2);
+    assert_eq!(input(&mut c, "AxisPoint(p)").len(), 1);
     assert_eq!(input(&mut c, "Asymptote(h)").len(), 2);
     assert_eq!(input(&mut c, "Styrelinje(h)").len(), 2);
     assert_eq!(input(&mut c, "Directrix(p)").len(), 1);
@@ -164,13 +164,13 @@ fn every_command_and_its_english_name() {
         let id = one(&mut c, text);
         assert_eq!(c.get(id).unwrap().kind, K::Line, "{text}");
     }
-    // En ellipse har fire toppunkter og ingen asymptoter.
+    // En ellipse har fire aksepunkter og ingen asymptoter.
     let e = one(&mut c, "x^2/9 + y^2/4 = 1");
     let name = c.get(e).unwrap().name.clone();
-    assert_eq!(input(&mut c, &format!("Toppunkt({name})")).len(), 4);
+    assert_eq!(input(&mut c, &format!("Aksepunkt({name})")).len(), 4);
     let expr = c.parse(&format!("Asymptote({name})")).unwrap();
     assert!(c.input(expr).is_err());
-    // Et toppunkt i en mangekant virker som før.
+    // Et hjørne i en mangekant virker som før.
     one(&mut c, "poly = Mangekant(F, G, P)");
     assert_eq!(input(&mut c, "Vertex(poly, 3)").len(), 1);
     // Egenskapene til en eksplisitt parabel virker også.

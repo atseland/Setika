@@ -29,7 +29,7 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A12 | `prefers-contrast: more` finnes ikke i designet. | Appens høykontrast-overstyringer beholdes, med feilfarge byttet fra rød til mørk rav. | [agent] (1F) |
 | A13 | Kodemarkering i editoren har ikke eget token. | `color-mix` av `matte` og `flate`. | [agent] (1F) |
 | A14 | Brøker: motoren lager `\frac`, KaTeX stabler dem. Skråstrek kan bare dukke opp der appen viser ren tekst. | Ingen endring i motoren. | [agent] (1F, verifisert i grafikken) |
-| A15 | Storskjerm finnes i Visning (globalt) og i Python. | Én kilde: global `largeScreen`. `python.large` i gamle innstillinger migreres. | [agent] (1R) |
+| A15 | Storskjerm finnes i Visning (globalt) og i Python. | Én kilde: global `largeScreen`. | [agent] (1R) |
 | A17 | Skjuler eleven alle arbeidsområder i Innstillinger, vises CAS igjen. | Minst ett må synes. | [agent] (1R) |
 | A20 | Tekststørrelse Normal/Stor/Størst. | 14, 18 og 22 px (100/129/157 % zoom). | [agent] (2S) |
 | A22 | Paneler med fast bredde; ingen dragbar delelinje utenom Python («Tilpass oppsett» er avviklet). | Rettet 2026-12-08 [bruker]: dragbar delelinje mellom første panel og grafikken (mus, finger, piltaster; dobbeltklikk/Enter gir standard). Bredden lagres per panel i dokumentet; Steg for steg kan justeres, men lagres ikke [agent]. Under 900 px stables kortene og delelinjen skjules. | [agent] (2S) |

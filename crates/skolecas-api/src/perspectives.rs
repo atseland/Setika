@@ -225,7 +225,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("skolecas-test-{}-views", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let mut host = Host::new(Some(dir.clone()));
-        let mine = layout(&[("algebra", 1.0), ("graphics", 2.5)]);
+        let mine = layout(&[("notes", 1.0), ("graphics", 2.5)]);
         host.save_perspective(" Tegning ", Scope::Document, mine.clone()).unwrap();
         assert!(host.session.dirty());
         host.save_perspective("Felles", Scope::App, layout(&[("cas", 1.0)])).unwrap();

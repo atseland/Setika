@@ -14,7 +14,7 @@ Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i
 `Parabel((1, 4), y = 2)`, `Skjæring(Linje(A, B), Sirkel(C, 2))`.
 
 Eksplisitte grafer som `y = x^2 - 4` er fortsatt **grafer**, med nullpunkter, ekstremalpunkter og
-forslag. Kommandoene for brennpunkt, toppunkt, akser og de andre virker likevel på dem.
+forslag. Kommandoene for brennpunkt, aksepunkt, akser og de andre virker likevel på dem.
 
 ### Kommandoer
 
@@ -25,7 +25,7 @@ forslag. Kommandoene for brennpunkt, toppunkt, akser og de andre virker likevel 
 | `Parabel(F, g)` | `Parabola` | parabelen med brennpunkt og styrelinje |
 | `Kjeglesnitt(A, B, C, D, E)` | `Conic` | kjeglesnittet gjennom fem punkter |
 | `Brennpunkt(k)` | `Focus` | brennpunktene |
-| `KjeglesnittToppunkt(k)` (gammel skrivemåte `Toppunkt(k)`) | `Vertex` | toppunktene (ellipse: storaksen først) |
+| `Aksepunkt(k)` | `AxisPoint` | endepunktene på aksene (ellipse: storaksen først) |
 | `Asymptote(k)` | samme | asymptotene til en hyperbel |
 | `Styrelinje(k)` | `Directrix` | styrelinjene |
 | `Akse(k)` | `Axes`, `Axis` | symmetriaksene |
@@ -68,7 +68,7 @@ når noe bygger på objektet slik det er.
 
 Kameraet lagres med dokumentet (`views.view3d` i `.skcas`): `target` er midten av boksen, og
 `distance` er `6,6 ·` halve sidekanten. `cameraSaved` skiller et lagret kamera fra formatets
-standardverdier. Å snu på visningen gjør ikke dokumentet ulagret. Nye og eldre dokumenter starter i
+standardverdier. Å snu på visningen gjør ikke dokumentet ulagret. Dokumenter uten lagret kamera starter i
 utgangsvisningen.
 
 ### Eksport og utskrift

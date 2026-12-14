@@ -220,10 +220,11 @@ pub enum ListOp {
     Max,
     Mean,
     Median,
+    /// Standardavvik og varians deler på n; utvalgsvariantene deler på n − 1.
     Deviation,
-    DeviationP,
+    DeviationSample,
     Variance,
-    VarianceP,
+    VarianceSample,
     Quartile1,
     Quartile3,
 }
@@ -375,9 +376,9 @@ pub enum SheetOp {
     Max,
     Count,
     Stdev,
-    Stdevp,
+    StdevSample,
     Variance,
-    Variancep,
+    VarianceSample,
     Quartile1,
     Quartile3,
     CountIf,
@@ -396,9 +397,9 @@ impl SheetOp {
             SheetOp::Max => "Max",
             SheetOp::Count => "Count",
             SheetOp::Stdev => "Stdev",
-            SheetOp::Stdevp => "Stdevp",
+            SheetOp::StdevSample => "StdevSample",
             SheetOp::Variance => "Variance",
-            SheetOp::Variancep => "Variancep",
+            SheetOp::VarianceSample => "VarianceSample",
             SheetOp::Quartile1 => "Quartile1",
             SheetOp::Quartile3 => "Quartile3",
             SheetOp::CountIf => "CountIf",
@@ -805,7 +806,7 @@ pub static COMMANDS: &[Command] = &[
         &[both("Integral"), nb("Integrer"), en("Integrate")],
     ),
     cas(C::Substitute, (2, ANY), signature::SUBSTITUTE, &[nb("Bytt"), en("Substitute")]),
-    cas(C::Roots, (1, 3), signature::FUNCTION, &[nb("Nullpunkt"), en("Root")]),
+    cas(C::Roots, (1, 3), signature::FUNCTION, &[nb("Nullpunkt"), en("Zeros")]),
     cas(C::Extremum, (1, 3), signature::FUNCTION, &[nb("Ekstremalpunkt"), en("Extremum")]),
     cas(C::LocalMaximum, (1, 3), signature::FUNCTION, &[nb("Toppunkt"), en("LocalMaximum")]),
     cas(C::LocalMinimum, (1, 3), signature::FUNCTION, &[nb("Bunnpunkt"), en("LocalMinimum")]),
@@ -926,7 +927,7 @@ pub static COMMANDS: &[Command] = &[
     build("Angle", &[O, O, O], 3, &[nb("Vinkel"), en("Angle")]),
     build("Area", &[O], 1, &[nb("Areal"), en("Area")]),
     build("Slope", &[O], 1, &[nb("Stigning"), en("Slope")]),
-    build("Root", &[O, Index, Number, Number], 1, &[nb("Nullpunkt"), en("Root")]),
+    build("Root", &[O, Index, Number, Number], 1, &[nb("Nullpunkt"), en("Zeros")]),
     build("Extremum", &[O, Index, Number, Number], 1, &[nb("Ekstremalpunkt"), en("Extremum")]),
     build("YIntercept", &[O], 1, &[nb("SkjæringYAkse"), en("YIntercept")]),
     build("EllipsePoint", &[O, O, O], 3, &[both("Ellipse")]),
@@ -936,12 +937,7 @@ pub static COMMANDS: &[Command] = &[
     build("ParabolaFocus", &[O, O], 2, &[nb("Parabel"), en("Parabola")]),
     build("ConicFivePoints", &[O, O, O, O, O], 5, &[nb("Kjeglesnitt"), en("Conic")]),
     build("ConicFocus", &[O, Index], 1, &[nb("Brennpunkt"), en("Focus")]),
-    build(
-        "ConicVertex",
-        &[O, Index],
-        1,
-        &[nb("KjeglesnittToppunkt"), en("Vertex"), alt("Toppunkt")],
-    ),
+    build("ConicVertex", &[O, Index], 1, &[nb("Aksepunkt"), en("AxisPoint")]),
     build("ConicAsymptote", &[O, Index], 1, &[both("Asymptote")]),
     build("ConicDirectrix", &[O, Index], 1, &[nb("Styrelinje"), en("Directrix")]),
     build("ConicAxis", &[O, Index], 1, &[nb("Akse"), en("Axes"), en("Axis")]),
@@ -1039,9 +1035,9 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::Mean), (1, ANY), &[nb("Snitt"), en("Mean"), nb("Gjennomsnitt"), en("Average")]),
     row(Op::List(L::Median), (1, ANY), &[both("Median")]),
     row(Op::List(L::Deviation), (1, ANY), &[nb("Standardavvik"), en("Stdev"), nb("Stdav")]),
-    row(Op::List(L::DeviationP), (1, ANY), &[nb("StandardavvikP"), en("Stdevp"), nb("Stdavp")]),
+    row(Op::List(L::DeviationSample), (1, ANY), &[nb("UtvalgStandardavvik"), en("SampleSD")]),
     row(Op::List(L::Variance), (1, ANY), &[nb("Varians"), en("Variance")]),
-    row(Op::List(L::VarianceP), (1, ANY), &[nb("VariansP"), en("Variancep")]),
+    row(Op::List(L::VarianceSample), (1, ANY), &[nb("VariansUtvalg"), en("SampleVariance")]),
     row(Op::List(L::Quartile1), (1, ANY), &[nb("Kvartil1"), en("Quartile1")]),
     row(Op::List(L::Quartile3), (1, ANY), &[nb("Kvartil3"), en("Quartile3")]),
     // Vektorregning i planet.
@@ -1111,18 +1107,14 @@ pub static COMMANDS: &[Command] = &[
     sheet(SheetOp::Min, (1, ANY), &[both("min"), both("minimum")]),
     sheet(SheetOp::Max, (1, ANY), &[en("max"), nb("maks"), both("maksimum")]),
     sheet(SheetOp::Count, (1, ANY), &[en("count"), nb("antall")]),
+    sheet(SheetOp::Stdev, (1, ANY), &[en("stdev"), nb("stdav"), en("stddev"), nb("standardavvik")]),
     sheet(
-        SheetOp::Stdev,
+        SheetOp::StdevSample,
         (1, ANY),
-        &[en("stdev"), nb("stdav"), en("stddev"), alt("stdavs"), nb("standardavvik")],
-    ),
-    sheet(
-        SheetOp::Stdevp,
-        (1, ANY),
-        &[en("stdevp"), nb("stdavp"), en("stddevp"), nb("standardavvikp")],
+        &[en("samplesd"), nb("utvalgstandardavvik"), alt("stdavs")],
     ),
     sheet(SheetOp::Variance, (1, ANY), &[en("variance"), nb("varians"), alt("var")]),
-    sheet(SheetOp::Variancep, (1, ANY), &[en("variancep"), nb("variansp"), alt("varp")]),
+    sheet(SheetOp::VarianceSample, (1, ANY), &[en("samplevariance"), nb("variansutvalg")]),
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
     sheet(SheetOp::CountIf, (2, 2), &[en("countif"), nb("antallhvis")]),
@@ -1316,5 +1308,57 @@ mod tests {
         for c in COMMANDS {
             assert_eq!(PRECEDENCE.iter().filter(|o| **o == c.owner()).count(), 1);
         }
+    }
+
+    /// Hva raden betyr, uavhengig av hvilken motor som eier den: navnet på operasjonen. Regnearkets
+    /// `Stdev` er det samme som listens `Deviation`.
+    fn meaning(op: Op) -> String {
+        match op {
+            Op::Construction { tag, .. } => tag.to_owned(),
+            Op::Sheet(SheetOp::Stdev) => "Deviation".to_owned(),
+            Op::Sheet(SheetOp::StdevSample) => "DeviationSample".to_owned(),
+            other => {
+                let text = format!("{other:?}");
+                text.split_once('(').map_or(text.clone(), |(_, rest)| {
+                    rest.trim_end_matches(')').split([' ', '{']).next().unwrap_or("").to_owned()
+                })
+            }
+        }
+    }
+
+    /// B21: store og små bokstaver er samme kommando. To skrivemåter som bare skiller seg i
+    /// store og små bokstaver, må derfor bety det samme (`sum` og `Sum`, `antall` og `Antall`).
+    /// Samme skrivemåte hos flere eiere er et annet spørsmål: motorene velger på argumentene.
+    #[test]
+    fn spellings_differing_only_in_case_mean_the_same() {
+        let mut by_folded: HashMap<String, HashMap<&str, BTreeSet<String>>> = HashMap::new();
+        for c in COMMANDS {
+            for name in c.spellings() {
+                by_folded
+                    .entry(name.to_lowercase())
+                    .or_default()
+                    .entry(name)
+                    .or_default()
+                    .insert(meaning(c.op));
+            }
+        }
+        let mut clashes = Vec::new();
+        for (folded, spellings) in &by_folded {
+            let meanings: BTreeSet<&String> = spellings.values().flatten().collect();
+            if spellings.len() > 1 && meanings.len() > 1 {
+                clashes.push(format!("{folded}: {spellings:?}"));
+            }
+        }
+        assert!(clashes.is_empty(), "{clashes:#?}");
+    }
+
+    /// Prøver at testen over finner en kollisjon: `Areal` og `areal` med ulik betydning.
+    #[test]
+    fn the_meaning_test_sees_a_clash() {
+        let a = meaning(Op::Measure(MeasureOp::Area));
+        let b = meaning(Op::Measure(MeasureOp::Distance));
+        assert_ne!(a, b);
+        assert_eq!(meaning(Op::Sheet(SheetOp::Sum)), meaning(Op::List(ListOp::Sum)));
+        assert_eq!(meaning(Op::Sheet(SheetOp::Stdev)), meaning(Op::List(ListOp::Deviation)));
     }
 }

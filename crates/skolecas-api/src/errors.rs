@@ -1,7 +1,7 @@
 //! Feilene på vei til grensesnittet.
 
 use skolecas_doc::DocError;
-use skolecas_expr::{Expr, Message, Param, find_decimal_comma, msg};
+use skolecas_expr::{Message, Param, find_decimal_comma, msg};
 use skolecas_geo::{GeoError, LoadError};
 
 /// Kodene som sier at et kall har feil antall argumenter.
@@ -58,14 +58,3 @@ macro_rules! foreign_reasons {
 }
 
 foreign_reasons!(serde_json::Error, std::io::Error, gif::EncodingError);
-
-/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene: den ene skrivemåten med liten forbokstav og
-/// ett argument er ment som den andre. `Some` med forklaringen når uttrykket har et slikt kall.
-pub(crate) fn ambiguity(expr: &Expr) -> Option<Message> {
-    match expr {
-        Expr::Call { name, args } if name == "root" && args.len() == 1 => {
-            Some(msg!("rootAmbiguous"))
-        }
-        other => other.children().into_iter().find_map(ambiguity),
-    }
-}

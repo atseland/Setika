@@ -218,7 +218,7 @@ fn conic_commands_take_written_arguments() {
     let mut c = Construction::new();
     let parabola = one(&mut c, "Parabel((1, 4), y = 2)");
     assert_eq!(kind(&c, parabola), K::Conic);
-    let named = format!("Toppunkt({}, 1)", c.get(parabola).unwrap().name);
+    let named = format!("Aksepunkt({}, 1)", c.get(parabola).unwrap().name);
     let vertex = one(&mut c, &named);
     assert_point(&c, vertex, 1.0, 3.0);
     let id = one(&mut c, "Ellipse((-3, 0), (3, 0), 5)");
@@ -421,7 +421,7 @@ fn the_remaining_command_families_take_written_arguments() {
     assert_point(&c, crossing, 0.0, -3.0);
     assert_eq!(input(&mut c, "Styrelinje(x^2/25 + y^2/9 = 1)").len(), 2);
     assert_eq!(input(&mut c, "Akse(x^2/25 + y^2/9 = 1)").len(), 2);
-    assert_eq!(input(&mut c, "Toppunkt(x^2/25 + y^2/9 = 1)").len(), 4);
+    assert_eq!(input(&mut c, "Aksepunkt(x^2/25 + y^2/9 = 1)").len(), 4);
     let bisectors = input(&mut c, "Halveringslinje(y = x, y = -x)");
     assert_eq!(bisectors.len(), 2);
     line_through(&c, bisectors[0], 3.0, 0.0);

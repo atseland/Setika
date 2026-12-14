@@ -108,7 +108,7 @@ fn the_domain_on_the_function_limits_the_search() {
 #[test]
 fn the_removed_interval_form_gives_the_domain_hint() {
     let (mut c, _) = function("sin(x)");
-    for text in ["Nullpunkt(f, 100, 110)", "Ekstremalpunkt(f, 100, 110)", "Toppunkt(f, 0, 5)"] {
+    for text in ["Nullpunkt(f, 100, 110)", "Ekstremalpunkt(f, 100, 110)", "Toppunkt(f; 0, 5)"] {
         let ask = c.parse(text).unwrap();
         let message = c.input(ask).unwrap_err().to_string();
         assert!(message.contains("f(x) :="), "{text}: {message}");
@@ -440,16 +440,4 @@ fn a_named_radius_keeps_the_touch_points() {
             assert!(near, "{setup:?}: {found:?}");
         }
     }
-}
-
-#[test]
-fn a_saved_interval_opens_and_has_no_value() {
-    // Filer fra før lagrer intervallet. De åpnes, men objektet har ingen verdi før brukeren
-    // legger definisjonsmengden på funksjonen.
-    let (mut c, f) = function("(x + 30)(x - 5)");
-    let made = c.apply_suggestion(f, Suggestion::Roots, -20.0, 20.0).unwrap();
-    assert!(!c.value(made[0]).is_some_and(skolecas_geo::GeoValue::is_defined));
-    let loaded = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
-    let id = loaded.find("A").unwrap();
-    assert!(!loaded.value(id).is_some_and(skolecas_geo::GeoValue::is_defined));
 }

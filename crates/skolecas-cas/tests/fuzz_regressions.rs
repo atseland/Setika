@@ -31,8 +31,8 @@ fn extrema(text: &str) -> Vec<String> {
 fn root_just_inside_the_domain_edge_keeps_the_edge() {
     for text in [
         "e^(-11) >= sqrt(x + 3)",
-        "e^(x^2 + 6x - 2) >= root(x + 3, 2)",
-        "e^(x^2 + 6x - 2) < root(x + 3, 2)",
+        "e^(x^2 + 6x - 2) >= nroot(x + 3, 2)",
+        "e^(x^2 + 6x - 2) < nroot(x + 3, 2)",
     ] {
         let found = solve(text).unwrap();
         oracle::inequality(&p(text), "x", &found).unwrap_or_else(|m| panic!("{text}: {m}"));
@@ -47,7 +47,7 @@ fn root_just_inside_the_domain_edge_keeps_the_edge() {
 /// Frø 999 og 11896: `sin(π)` er null, også under en rot (feilen lå i fasiten).
 #[test]
 fn sine_of_pi_is_zero_under_a_root() {
-    let f = p("root(sin(pi), 4) - cot(x)");
+    let f = p("nroot(sin(pi), 4) - cot(x)");
     let g = skolecas_cas::integrate(&f, "x").unwrap();
     assert_eq!(to_text(&g), "-ln(abs(sin(x)))");
     oracle::is_derivative(&g, &f, "x").unwrap();
@@ -66,7 +66,7 @@ fn integrals_of_lost_angles_stay_exact_or_are_refused() {
 /// Frø 3311: for `x > 0` er radikanden null, og kjerneregelen gir `0/0`; for `x < 0` gjelder den.
 #[test]
 fn derivative_of_a_root_that_is_flat_on_one_side() {
-    let f = p("root(abs(x) - x, 3)");
+    let f = p("nroot(abs(x) - x, 3)");
     let d = skolecas_cas::derivative(&f, "x", 1).unwrap();
     oracle::derivative(&f, "x", &d).unwrap();
     let at = |e: &Expr| oracle::ev(e, &oracle::Vals::one("x", -2.0));
@@ -83,7 +83,7 @@ fn no_extremum_in_a_hole() {
 /// Frø 9244: en så bratt spiss at nabopunktene ligger langt over bunnen, er likevel et bunnpunkt.
 #[test]
 fn steep_cusps_are_extrema() {
-    assert_eq!(extrema("root(root(x*x, 3), 4) + 3"), ["(0, 3)"]);
+    assert_eq!(extrema("nroot(nroot(x*x, 3), 4) + 3"), ["(0, 3)"]);
     assert_eq!(extrema("abs(x)^(1/6)"), ["(0, 0)"]);
 }
 
@@ -126,9 +126,9 @@ fn slow_divergence_with_a_small_factor() {
 /// Frø 19698: i en spiss rot er verdien langt fra null i alle flyttall tett ved.
 #[test]
 fn cusp_roots_are_found() {
-    assert_eq!(zeros("abs((x + 2) root(x, 3))"), ["x = -2", "x = 0"]);
-    assert_eq!(zeros("abs(root(x^2 - 2, 3))"), ["x = -1.41421356237", "x = 1.41421356237"]);
-    let found = skolecas_cas::nsolve_interval(&p("abs((x + 2) root(x, 3)) = 0"), "x", -5.0, 5.0);
+    assert_eq!(zeros("abs((x + 2) nroot(x, 3))"), ["x = -2", "x = 0"]);
+    assert_eq!(zeros("abs(nroot(x^2 - 2, 3))"), ["x = -1.41421356237", "x = 1.41421356237"]);
+    let found = skolecas_cas::nsolve_interval(&p("abs((x + 2) nroot(x, 3)) = 0"), "x", -5.0, 5.0);
     assert_eq!(found.unwrap().len(), 2);
     // Et hull i et irrasjonalt punkt er ingen rot, heller ikke når flyttallet nærmest hullet gir
     // uttrykket en verdi.
@@ -143,5 +143,5 @@ fn cusp_roots_are_found() {
         assert!(found.is_err(), "{text}: {found:?}");
     }
     // Der resten av uttrykket ikke har en verdi, er det ingen rot.
-    assert_eq!(zeros("abs(root(x, 3) (x - 1)/x)"), ["x = 1"]);
+    assert_eq!(zeros("abs(nroot(x, 3) (x - 1)/x)"), ["x = 1"]);
 }
