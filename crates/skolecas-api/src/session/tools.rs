@@ -5,8 +5,6 @@ use crate::format::pixel_decimals;
 use crate::toolbox;
 use skolecas_geo::{Click, NextPick};
 
-/// Delappen der verktøyene i grafikken lager CAS-rader.
-
 /// Det et verktøyvalg i planet pekte på.
 pub(crate) enum Pointed {
     /// Et sted i grafikkfeltet; `tolerance` er treffradien.

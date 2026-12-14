@@ -208,9 +208,8 @@ fn a_function_without_values_says_so() {
         InputResult::Ok { object } => object.no_values,
         other => panic!("{text}: {other:?}"),
     };
-    for text in ["k(x) = sqrt(-x^2 - 1)"] {
-        assert!(undefined(text), "{text}");
-    }
+    let text = "k(x) = sqrt(-x^2 - 1)";
+    assert!(undefined(text), "{text}");
     for text in [
         "f(x) = x^2",
         "g(x) = sqrt(x - 100)",

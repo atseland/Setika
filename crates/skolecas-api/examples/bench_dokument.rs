@@ -154,9 +154,7 @@ fn draw() -> Value {
 }
 
 fn first_screen(h: &mut Host) {
-    for command in ["ui_snapshot"] {
-        call(h, command, json!({}));
-    }
+    call(h, "ui_snapshot", json!({}));
     call(h, "draw_list", draw());
 }
 
