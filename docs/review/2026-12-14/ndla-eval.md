@@ -21,7 +21,7 @@ med Giac, SymPy og NDLAs fasit? Svaret er tenkt som backlog for motoren. Den for
 
 ¹ Inkludert én sak uten svar fra noen av motorene (1T).
 
-Mot NDLAs fasit (5580 saker har fasit):
+Mot NDLAs fasit (5582 saker har fasit):
 
 | Fag | Med fasit | SkoleCAS = fasit | Giac = fasit | SymPy = fasit | Fasit mistenkt |
 |---|---|---|---|---|---|
@@ -36,7 +36,8 @@ Mot NDLAs fasit (5580 saker har fasit):
 
 - 1P, 1T og 2P er i praksis dekket. Avstanden til Giac og SymPy ligger i R1, R2, S1 og S2.
 - R2 har de fleste hullene: linjer, plan og kuler i rommet (N6), rekker og uegentlige integraler.
-- 22 saker ga et svar som ser riktig ut, men er galt (N1–N4). Det er de alvorligste funnene.
+- 16 saker ga et svar som ser riktig ut, men er galt (N1–N4). Det er de alvorligste funnene. I tillegg
+  ga agentenes førsteforsøk 147 stille feil i inntastingen (N4).
 - «Fasit mistenkt» betyr at Giac og SymPy er enige med hverandre og ikke med fasit. Stikkprøver viser
   avrunding, ombyttede deloppgaver og fasit i en annen form. De er ikke talt som feil i motoren.
 
@@ -48,7 +49,7 @@ Mot NDLAs fasit (5580 saker har fasit):
 - **Oversetting:** 29 Sonnet-agenter skrev hver oppgave som CAS-rader slik en elev ville skrevet dem, og den
   samme utregningen i Giac og SymPy. Agentene fikk rette skrivefeil og bruksfeil, men måtte logge første
   forsøk. Oppgavetekst og saker ligger lokalt utenfor dette repoet (brukerens valg). Eksemplene under er
-  omskrevet med andre tall og verifisert på nytt.
+  skrevet om med egne tall og kjørt på nytt.
 - **Kjøring:** `crates/skolecas-api/examples/gap_runner.rs` på `main` (519e2c85) kjører hver sak i en ny
   økt med 10 s tidsgrense, i rommet når saken krever det (`space`). Giac 2.0 og SymPy 1.14 (conda-forge,
   pixi) er brukt lokalt som testverktøy. De er ikke en del av bygget, og kildekoden er ikke lest.
@@ -62,8 +63,8 @@ Mot NDLAs fasit (5580 saker har fasit):
 ### Begrensninger
 - Sammenligningen ser ikke om svaret er forenklet. `Forenkle(ln(2) + ln(3))` gir `ln(2) + ln(3)` og teller
   som lik (N9).
-- Gradtegn leses som radianer i sammenligningen. 8 «feil» med `sin(90° - …)` og `sin(110°)^2 + …` er
-  riktige i SkoleCAS og ikke talt som funn.
+- Gradtegn leses som radianer i sammenligningen. 8 «feil» med gradtegn inni uttrykket (som
+  `sin(30°)^2 + cos(30°)^2`, som gir 1) er riktige i SkoleCAS og ikke talt som funn.
 - Agentene satte numerisk modus på mange avrundede svar. En del av «bare desimalsvar» er derfor støy fra
   oversettelsen, ikke motoren.
 - Uavklart (56) er mest grenser i sammenligningen: plan- og sirkellikninger, komplekse potenser,
@@ -84,46 +85,55 @@ Brukerens beslutning 2026-12-07 er at alle kommandoer regner innenfor definisjon
 - `T(x) := 0.5x^2 - 4x + 25, x >= 5` og `NLøs(T(x) = 20)` gir også x ≈ 1,55.
 - `f(x) := x^3 + 3x^2, -1 <= x <= 4` og `Løs(f'(x) > 0; x)` gir `{x < -2, x > 0}`. Fortegnslinja
   skal bare dekke definisjonsmengden.
-- Trolig samme feil: `NLøs(Integral(f(t); t, 0, T) = 500; T)` ga også en negativ T.
+- Trolig samme feil: `NLøs` på en likning med et integral fra 0 til T ga også en negativ T.
 
 ### N2 Stille feil: `Deriver(f(t))` deriverer med hensyn på feil variabel (6 saker, R1)
 Uten variabel velger `Deriver` en variabel ut fra uttrykket, ikke ut fra funksjonen.
-- `f(t) := 2x^3 - 4t^2 + t` og `Deriver(f(t))` gir `6x^2`. `f'(t)` gir riktig `1 - 8t`.
-- `k(x) := 3b` og `Deriver(k(x))` gir `3`. Riktig er 0, fordi k ikke avhenger av x.
+- `g(s) := 5x^2 + s^3 - 2s` og `Deriver(g(s))` gir `10x`. `g'(s)` gir riktig `3s^2 - 2`.
+- `k(x) := 7c` og `Deriver(k(x))` gir `7`. Riktig er 0, fordi k ikke avhenger av x.
 
 Oppgavene øver nettopp på hvilken bokstav som er variabelen, så dette treffer det eleven skal lære.
 
 ### N3 Stille feil: `Vinkel` i gradmodus med en vektor fra en funksjon (1 sak, R2)
 - I rommet med grader: `r(t) := (t, 2t, 5t)` og `Vinkel(r(3), (0, 0, 1))` gir
-  `atan(sqrt(5)/5)*(π/180)` ≈ 0,0073. Riktig er ca. 24,1°.
-- Skrevet direkte gir `Vinkel((3, 6, 15), (0, 0, 1))` riktig svar.
+  `atan(sqrt(5)/5)*(π/180)`, numerisk 0,4205. Det er vinkelen i radianer, uten varsel. Riktig er ca. 24,1°.
+- Skrevet direkte gir `Vinkel((3, 6, 15), (0, 0, 1))` riktig svar, 24,09°.
 
 ### N4 Stille feil i inntasting (147 førsteforsøk, 1 sak i resultatet)
-Agentene rettet disse før kjøring, så de teller ikke som feil. En elev får et svar uten varsel:
+Agentene rettet disse før kjøring, så de teller ikke som feil. En elev får et svar uten varsel. Bokstaver
+ved siden av hverandre leses som produkt; funnet er at det skjer uten varsel, ikke regelen selv:
 - **Enheter:** `40 cm * 15 cm` gir `600*c^2*m^2`. Den vanligste stille feilen i førsteforsøkene.
 - **Navn med flere bokstaver** som ikke er definert: `2 fart` gir `2*f*a*r*t`. Definerte navn virker.
 - **`root`:** `root(27, 3)` gir `(27*r*o^2*t, 3*r*o^2*t)` (23 førsteforsøk). Riktig navn er `nroot`.
 - **Desimalkomma i `Løs`:** `Løs(x + 0,5x = 30; x)` gir `{}` uten melding. Den samme raden uten `Løs`
   gir `decimalComma`.
 
-### N5 Flere betingelser i `Løs` (15 saker, 1T–R2)
-Gjelder fortsatt G1 fra forrige gap-analyse. Én betingelse virker (`Løs(y = x^2, x >= 0; x)`), men
-en ulikhet med betingelse eller flere betingelser gir feil:
-- `Løs(6/x <= 2, x > 0; x)` gir `cas.assumptionOneEquation`.
-- `cas.assumptionForm` for intervaller skrevet som én betingelse.
+### N5 Flere ulikheter i `Løs` (15 saker, 1T–R2)
+G1 fra forrige gap-analyse er rettet: `Løs(cos(x) = 1/2, x > 0, x < 2pi; x)` gir π/3 og 5π/3, også med
+mengdeklammer. Det som gjenstår:
+- **Skrivemåte (7 saker):** flere ulikheter etter hverandre uten mengdeklammer gir feil.
+  `Løs(6/x <= 2, x > 0; x)` gir `cas.assumptionOneEquation` og `Løs(x + 1 > 0, x - 3 > 0; x)` gir
+  `cas.assumptionForm`, mens `Løs({6/x <= 2, x > 0}; x)` gir `x >= 3`. Meldingen sier hva eleven skal
+  gjøre, men likninger godtar begge formene.
+- **Hull (8 saker):** fortegnskrav for to trigonometriske funksjoner på et intervall,
+  `Løs({sin(x) < 0, cos(x) > 0, 0 <= x < 2pi}; x)`, gir `cas.oneOnInterval`. En likning med vilkår i
+  grader gir `cas.boundUndecided`, og et likningssystem med positive ukjente gir
+  `cas.oneVariableInequality`.
 
 ### N6 Linjer, plan og kuler (ca. 50 saker, mest R2)
 G2 (vektorer) er løst på romflaten: lengde, vinkel og kryssprodukt virker. Objektene som bygger på dem
 virker ikke i CAS-radene:
-- `Avstand((1, 2, 3), Plan(2x - y + 2z = 4))` og `Avstand` til en linje i rommet blir stående uregnet
-  (19 saker med `Avstand`).
+- `Avstand((1, 2, 3), Plan(2x - y + 2z = 4))` og `Avstand` til en linje i rommet blir stående uregnet,
+  også med planet som eget navn (19 saker med `Avstand`).
 - `Sentrum(Kule((1, -2, 3), 4))` gir `space.planeOnly` (7 saker). `Radius` og `Skjæring` står uregnet.
-- I planet blir `Stigning(Linje((1, 2), (3, 8)))` også stående uregnet (9 saker).
+- I planet blir `Stigning(Linje((1, 2), (3, 8)))` og `Stigning(y = 3x - 1)` stående uregnet (9 saker).
+  Med en navngitt linje, `l := Linje((1, 2), (3, 8))` og `Stigning(l)`, kommer 3.
 
 ### N7 Manglende kommandoer (37 saker)
 - `Asymptote(f)` for funksjoner gir `geo.arguments`, fordi den bare tar kjeglesnitt (16 saker, R1, S1).
   Se også E38 (5).
-- Ingen kommando for standardform (tierpotens) av et tall (11 saker). Agentene gjettet `Standardform`.
+- Ingen kommando som skriver et tall på standardform (11 saker). Agentene gjettet `Standardform`.
+  Visningen bruker tierpotens bare utenfor 10^-7 til 10^15 (B18), så `1200000` vises ikke som `1.2*10^6`.
 - Ingen kommandoer for typetall, øvre og nedre trappesum, trapesmetoden og areal mellom grafer
   (10 saker, 2P, R2, S2).
 
@@ -157,16 +167,20 @@ Agentene rettet disse. Tallene viser hvor ofte en elev kan bli stoppet:
 - `cas.usageOptions` når `e` brukes som ukjent, eller en ukjent har flere bokstaver (9).
 
 ## Ikke motorfeil (fra gjennomgangen)
-- `Toppunkt` og `Bunnpunkt` tar ikke med endepunkter (8 saker der NDLA regner endepunkter som topp- eller
+- `Toppunkt` og `Bunnpunkt` tar ikke med endepunkter (7 saker der NDLA regner endepunkter som topp- eller
   bunnpunkt). Det følger brukerens valg 2026-12-12: bruk `Maks(f)` og `Min(f)` for globale verdier.
   `f(x) := cos(x), 0 <= x < 2pi` gir `Toppunkt(f) = {}` og `Maks(f) = 1`.
 - `Løs` med en parameter gir tilfelleanalyse (for eksempel «når b ≠ -3»). Det er riktig.
-- `Løs(Sum(4k - 1; k, 1, n) = 78; n)` gir bare n = 6. Det er forsvarlig, fordi n er et antall.
+- `Løs(Sum(2k + 1; k, 1, n) = 120; n)` gir bare n = 10, ikke den negative roten. Det er forsvarlig, fordi
+  n er et antall.
+- `Løs(y = 4x^2, x >= 0; x)` gir også greina `x = -sqrt(y)/2 når sqrt(y) ≤ 0 og y ≥ 0`. Den gjelder bare
+  y = 0 og er riktig, men forvirrende å lese. Sammenligningen telte den som feil.
 - `cas.noLimit` (6), `cas.seriesDiverges` (2), divergent integral og `tan(90°)` udefinert er riktige svar.
 - `Skjæring` med to svar på hver sin linje og gradtegn (se Begrensninger) er grenser i sammenligningen.
 
 ## Sammenlignet med gap-analysen 2026-12-06
-- G1: delvis rettet. Én betingelse virker, flere gjør det ikke (N5).
+- G1: rettet. Flere ulikheter krever mengdeklammer, og fortegnskrav for to trigonometriske funksjoner
+  mangler (N5).
 - G2: vektorer i rommet virker på romflaten. Linjer, plan og kuler gjør det ikke (N6).
 - G3: sannsynligheter gir fortsatt desimaltall (N9).
 - G7: ζ(2) og lignende rekker mangler fortsatt (N8).
