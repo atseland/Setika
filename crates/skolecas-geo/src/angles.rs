@@ -93,7 +93,8 @@ fn restored(expr: &Expr, held: &[Expr]) -> Expr {
         && let Some(read) =
             name.strip_prefix("\u{3}v").and_then(|n| held.get(n.parse::<usize>().ok()?))
     {
-        return read.clone();
+        // Et holdt kall kan selv inneholde holdte kall (`decimal_in_degrees`).
+        return restored(read, held);
     }
     expr.map_children(|child| restored(child, held))
 }
@@ -151,6 +152,54 @@ pub fn degree_form(expr: &Expr) -> Expr {
         ),
         other => other.map_children(degree_form),
     }
+}
+
+/// En vinkelfunksjon med ukjente i argumentet (`sin(x)`, `asin(x/2)`).
+fn free_angle_call(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { name, args }
+        if (takes_angle(name) && args.len() == 1 || angle_valued(expr))
+            && args.iter().any(|a| !a.free_symbols().is_empty()))
+}
+
+/// Står det en vinkelfunksjon med ukjente i argumentet i uttrykket?
+pub fn has_free_angle(expr: &Expr) -> bool {
+    free_angle_call(expr) || expr.children().into_iter().any(has_free_angle)
+}
+
+/// Et eksakt radiansvar med tallene avrundet av `decimal`, for gradmodus. Vinkelfunksjonene med
+/// ukjente leses i grader mens `π/180` ennå er eksakt, og bare argumentene deres avrundes. Ellers
+/// ville `π/180` blitt et desimaltall først, og `180/π` kunne ikke strykes mot det
+/// (`sin(12500000001*x/12500000000)`, L4-C-2). Svaret er på radianform som før, så
+/// [`degree_form`] leser det.
+pub fn decimal_in_degrees(
+    exact: &Expr,
+    decimal: &dyn Fn(&Expr) -> skolecas_cas::Result<Expr>,
+) -> skolecas_cas::Result<Expr> {
+    fn hold(
+        expr: &Expr,
+        held: &mut Vec<Expr>,
+        decimal: &dyn Fn(&Expr) -> skolecas_cas::Result<Expr>,
+    ) -> skolecas_cas::Result<Expr> {
+        if let Expr::Call { name, args } = expr
+            && free_angle_call(expr)
+        {
+            // Argumentet er i grader; vinkelfunksjoner med tall i det regnes som grader. De med
+            // ukjente holdes også, så de står i gradform til siste omregning og ikke regnes om to
+            // ganger (`sin(30 + asin(x))`).
+            let args = args
+                .iter()
+                .map(|a| decimal(&radian_form(&hold(a, held, decimal)?)))
+                .collect::<Result<_, _>>()?;
+            held.push(Expr::call(name.clone(), args));
+            return Ok(Expr::symbol(format!("\u{3}v{}", held.len() - 1)));
+        }
+        expr.try_map_children(|child| hold(child, held, decimal))
+    }
+    let mut held = Vec::new();
+    let bare = hold(&degree_form(exact), &mut held, decimal)?;
+    // Vinkelfunksjonene uten ukjente regnes ut med verdien de har i grader.
+    let rounded = decimal(&radian_form(&bare))?;
+    Ok(radian_form(&restored(&rounded, &held)))
 }
 
 /// Motorens svar slik det leses i dokumentets vinkelenhet. `question` er spørsmålet slik det ble

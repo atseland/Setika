@@ -240,8 +240,14 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
         return Ok(result);
     }
     // En rad med desimaltall får desimaltall i svaret (`2.02*x`, ikke `101*x/50`), og `e` og `π`
-    // står som de er mellom ukjente. Rader uten desimaltall regnes ut som før (L4-C-2).
-    if skolecas_cas::has_decimal(expr) {
+    // står som de er mellom ukjente. Rader uten desimaltall regnes ut som før (L4-C-2). Det samme
+    // gjelder et svar motoren regnet med desimaltall, som en regresjon på heltallsdata eller på
+    // en navngitt liste (L4-C-1, L4-G-02). Et tall alene rundes som før.
+    let number = |e: &Expr| matches!(e, Expr::Number(_));
+    let alone = number(&result)
+        || matches!(&result, Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } if number(expr));
+    let decimal_formula = skolecas_cas::has_decimal(&result) && !alone;
+    if skolecas_cas::has_decimal(expr) || decimal_formula {
         return skolecas_cas::decimalize(&result, DIGITS).map_err(|e| e.message());
     }
     // Avrundingen her er selve den numeriske modusen: raden gir det eksakte svaret videre

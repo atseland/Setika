@@ -1132,10 +1132,20 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
 }
 
 /// `R2(punkter)` uten modell: bare en regresjon (`R2(RegLin(punkter))`) eller en funksjon
-/// (`R2(punkter, f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5).
-fn bare_r_squared(expr: &Expr) -> bool {
+/// (`R2(punkter, f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5). Det samme
+/// gjelder et navn som står for en liste, `pk:={…}` (L4-C-4).
+fn bare_r_squared(expr: &Expr, definitions: &Definitions) -> bool {
     let Expr::Call { name, args } = expr else { return false };
-    matches!(args.as_slice(), [Expr::List(_)])
+    let list = |e: &Expr| match e {
+        Expr::List(_) => true,
+        Expr::Symbol(s) => definitions.get(s.as_str()).is_some_and(|d| {
+            d.params.is_none()
+                && d.sequence.is_none()
+                && matches!(d.pieces.as_slice(), [p] if matches!(p.value, Expr::List(_)))
+        }),
+        _ => false,
+    };
+    matches!(args.as_slice(), [a] if list(a))
         && commands::find(commands::Owner::Regression, name)
             .is_some_and(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))
 }
@@ -1173,7 +1183,7 @@ fn run(
     if asks_area_of_crossing_polygon(&expr, c, definitions) {
         return Outcome::failed(msg!("geo.polygonCrosses"));
     }
-    if bare_r_squared(&expr) {
+    if bare_r_squared(&expr, definitions) {
         return Outcome::failed(msg!("fit.input"));
     }
     let predicate = is_predicate(&expr);
@@ -1191,6 +1201,17 @@ fn run(
         return Outcome { used, ..ok(&readable(&result), shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
+    // desimaltall (L4-C-3).
+    let distributions = std::cell::Cell::new(false);
+    let computed = |a: Expr| match crate::probability::computed_in_answer(&a, c) {
+        Some(found) => {
+            distributions.set(true);
+            found
+        }
+        None => Ok(a),
+    };
+    let answer = answer.and_then(computed);
     // `approximate`: motoren regnet numerisk, og svaret rundes og skrives med desimaler.
     // `rounded_by_command`: `Numerisk` avrundet et tall; sifrene står, men svaret og radene som
     // bruker det, får `≈` (rettingsrunde 1).
@@ -1200,7 +1221,7 @@ fn run(
     let solve = crate::solve_note::operation(&asked);
     use commands::CasOp;
     let carried = if mode == CasMode::Numeric && answer.is_ok() {
-        cas.evaluate(CasMode::Exact, &expr, definitions).ok()
+        cas.evaluate(CasMode::Exact, &expr, definitions).and_then(computed).ok()
     } else {
         answer
             .as_ref()
@@ -1212,14 +1233,16 @@ fn run(
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
     // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
     // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
-    let decimal_row = mode != CasMode::Numeric
-        && (approximate
-            || skolecas_cas::has_decimal(&expr)
-            || used.iter().any(|n| {
-                definitions
-                    .get(n)
-                    .is_some_and(|d| d.pieces.iter().any(|p| skolecas_cas::has_decimal(&p.value)))
-            }));
+    // Fordelinger regnet ut i svaret er desimaltall i begge modusene (L4-C-3).
+    let decimal_row = distributions.get()
+        || mode != CasMode::Numeric
+            && (approximate
+                || skolecas_cas::has_decimal(&expr)
+                || used.iter().any(|n| {
+                    definitions.get(n).is_some_and(|d| {
+                        d.pieces.iter().any(|p| skolecas_cas::has_decimal(&p.value))
+                    })
+                }));
     // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
     let mut exact_text = None;
     let mut exact_answer = None;
@@ -1235,6 +1258,19 @@ fn run(
         },
         false => result,
     });
+    // I gradmodus avrundes vinkelfunksjoner med ukjente av det eksakte svaret, mens `π/180` ennå
+    // kan strykes (L4-C-2).
+    let degree_source = match mode {
+        CasMode::Numeric => carried.as_ref(),
+        _ => exact_answer.as_ref(),
+    };
+    let answer = match degree_source {
+        Some(exact) if c.degrees() && angles::has_free_angle(exact) => answer.map(|result| {
+            let decimal = |e: &Expr| skolecas_cas::decimalize(e, cas_engine::DIGITS);
+            angles::decimal_in_degrees(exact, &decimal).unwrap_or(result)
+        }),
+        _ => answer,
+    };
     match answer {
         Ok(result) => {
             let question = cas_engine::with_functions(&asked, definitions);
@@ -1642,7 +1678,7 @@ fn pass(
                     (Some(message), ..) => Outcome::failed(message.clone()),
                     // Ett navn har én definisjon (R-a): raden regnes ikke ut.
                     (_, Some(message), _, _) => Outcome::failed(message.clone()),
-                    (_, _, Some(full), None) if bare_r_squared(full) => {
+                    (_, _, Some(full), None) if bare_r_squared(full, definitions) => {
                         Outcome::failed(msg!("fit.input"))
                     }
                     (_, _, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
@@ -4251,9 +4287,10 @@ fn new_points(
 }
 
 /// Feilene motoren gir for en kommando som bygger en figur: den regner ikke med punkter som skal
-/// konstrueres, likninger som argument, tekst plassert i figuren eller en regresjon den ikke
-/// kjenner.
-const FIGURE_ERRORS: [&str; 4] = ["cas.notPoint", "cas.notRelation", "cas.notText", "fit.input"];
+/// konstrueres, likninger som argument, tekst plassert i figuren, en regresjon den ikke kjenner
+/// eller lister den ikke tar (`Histogram` med klassegrenser og frekvenser, L4-C-5).
+const FIGURE_ERRORS: [&str; 5] =
+    ["cas.notList", "cas.notPoint", "cas.notRelation", "cas.notText", "fit.input"];
 
 /// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
 /// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med

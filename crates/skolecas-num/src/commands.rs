@@ -88,6 +88,11 @@ fn continuous(d: &impl Continuous, value: f64, cumulative: bool, inverse: bool) 
 }
 
 impl DistributionCommand {
+    /// Fordelingen kommandoen hører til.
+    pub fn family(self) -> Family {
+        self.family
+    }
+
     /// Passer antallet argumenter?
     pub fn accepts(self, arity: usize) -> bool {
         let base = usize::from(self.family.parameters()) + 1;

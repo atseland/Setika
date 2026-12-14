@@ -230,7 +230,11 @@ impl Session {
                 .map(drop)
                 .map_err(|_| GeoError::InvalidDefinition(msg!("sheet.csvUnreadable")))
         })?;
-        kept_as_text(comma_numbers(text))
+        kept_as_text(comma_numbers(text))?;
+        if comma_split(text) {
+            return Err(msg!("sheet.csvCommaColumns").into());
+        }
+        Ok(())
     }
 
     /// Regnearket som CSV med komma som skilletegn og punktum som desimaltegn.
@@ -246,6 +250,16 @@ fn single_column(text: &str) -> bool {
         && lines().any(|l| !l.contains(','))
         && lines().all(|l| l.matches(',').count() <= 1)
         && lines().any(|l| comma_number(l).is_some())
+}
+
+/// Har hver linje ett komma mellom to tall (`5,5`)? Da kan filen være én kolonne med
+/// desimalkomma like gjerne som to kolonner med heltall. Den leses som to kolonner, og brukeren
+/// får vite det (L4-C-8).
+fn comma_split(text: &str) -> bool {
+    let mut lines = text.lines().filter(|l| !l.trim().is_empty()).peekable();
+    !text.contains([';', '\t', '"'])
+        && lines.peek().is_some()
+        && lines.all(|l| comma_number(l).is_some())
 }
 
 /// Tallet med punktum, når celleteksten er et tall med desimalkomma skrevet som tekst.
