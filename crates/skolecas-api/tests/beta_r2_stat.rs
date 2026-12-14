@@ -138,7 +138,11 @@ fn distribution_rows_follow_their_variables() {
 /// restledd fra `π/180` regnet med ti siffer (`sin(12500000001*x/12500000000)`).
 #[test]
 fn degree_functions_with_decimals_keep_their_argument() {
-    let cases: [(&str, CasMode, &str); 9] = [
+    let cases: [(&str, CasMode, &str); 12] = [
+        // En vinkelfunksjon inne i argumentet regnes bare om én gang.
+        ("sin(30+asin(x))", CasMode::Numeric, "sin(asin(x) + 30)"),
+        ("cos(acos(x)+60)", CasMode::Numeric, "cos(acos(x) + 60)"),
+        ("0.5*sin(30+asin(x))", CasMode::Exact, "sin(asin(x) + 30)"),
         ("0.5*sin(x)", CasMode::Exact, "sin(x)"),
         ("1.5*cos(x)", CasMode::Exact, "cos(x)"),
         ("0.5*sin(2x)", CasMode::Exact, "sin(2*x)"),

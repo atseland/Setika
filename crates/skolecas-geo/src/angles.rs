@@ -93,7 +93,8 @@ fn restored(expr: &Expr, held: &[Expr]) -> Expr {
         && let Some(read) =
             name.strip_prefix("\u{3}v").and_then(|n| held.get(n.parse::<usize>().ok()?))
     {
-        return read.clone();
+        // Et holdt kall kan selv inneholde holdte kall (`decimal_in_degrees`).
+        return restored(read, held);
     }
     expr.map_children(|child| restored(child, held))
 }
@@ -182,8 +183,13 @@ pub fn decimal_in_degrees(
         if let Expr::Call { name, args } = expr
             && free_angle_call(expr)
         {
-            // Argumentet er i grader; vinkelfunksjoner med tall i det regnes som grader.
-            let args = args.iter().map(|a| decimal(&radian_form(a))).collect::<Result<_, _>>()?;
+            // Argumentet er i grader; vinkelfunksjoner med tall i det regnes som grader. De med
+            // ukjente holdes også, så de står i gradform til siste omregning og ikke regnes om to
+            // ganger (`sin(30 + asin(x))`).
+            let args = args
+                .iter()
+                .map(|a| decimal(&radian_form(&hold(a, held, decimal)?)))
+                .collect::<Result<_, _>>()?;
             held.push(Expr::call(name.clone(), args));
             return Ok(Expr::symbol(format!("\u{3}v{}", held.len() - 1)));
         }
