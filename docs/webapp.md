@@ -64,7 +64,10 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   «Ble filen lagret?» spørres ikke, og «Lagret «…».» vises. Avbryter eleven dialogen, er ingenting
   lagret. Avviser nettleseren skrivingen eller feiler den, får eleven `file.webWriteDenied` eller
   `file.webWriteFailed`, og dokumentet regnes som ulagret (`documentDirty`) selv om motoren har
-  lagret; neste Ctrl+S prøver samme fil igjen. Eksport og import går som før. Prøvd med velgere i
+  lagret; neste Ctrl+S prøver samme fil igjen. Siden husker `lastModified` og størrelsen etter Åpne
+  og hver skriving. Er filen endret siden (f.eks. lagret fra en annen fane), spør Lagre med
+  desktop-appens «Filen er endret» før den skriver (kopi, skriv over eller avbryt); Lagre som til en
+  ny fil spør ikke. Eksport og import går som før. Prøvd med velgere i
   minnet, ikke med de ekte dialogene.
 - **Åpne** uten File System Access (Firefox, Safari) og **import**: `.skcas` med nettleserens
   filvelger (`<input type=file>`), også en fil i et format
