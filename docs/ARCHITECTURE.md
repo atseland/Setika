@@ -364,6 +364,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
 Brukerens valg 2026-12-11 gjelder CAS først. `components/math/MathField.tsx` bruker MathLive med STIX
 og appens eget `MathKeyboard`. Lagrede rader viser matematikk frem til redigering.
 Ved skriving blir eleven i eksponent og brøk til hen går ut med pil eller mellomrom.
+`)` går ikke ut av eksponenten (brukerens valg 2026-12-14 etter visuell eval U1).
 Ved kanten av eksponent, indeks, rot og absoluttverdi går pilen ut av boksen.
 Høyrepil går fra slutten av telleren til nevneren og fra slutten av nevneren ut av brøken.
 Opp og ned bytter mellom teller og nevner. Innlimt tekst og tekst fra motoren følger vanlig regnerekkefølge.

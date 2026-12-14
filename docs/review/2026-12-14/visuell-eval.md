@@ -12,7 +12,7 @@ med fasit. Funnene etter orkestratorens triage:
 | Alvor | Antall | Koder |
 |---|---|---|
 | Blokker | 2 | U2, U3 |
-| Følger av et valg, bør vurderes | 1 | U1 |
+| Følger av et valg (står, brukerens valg 2026-12-14) | 1 | U1 |
 | Viktig | 12 | U4–U15 |
 | Mindre | ca. 60 | samlet under U16 |
 
@@ -47,7 +47,7 @@ svaret galt uten melding: `2^(3)+1` gir 16. Oppførselen følger brukerens valg 
   treffer trolig flere hindringer.
 - Én kjøring per oppgave. Funn merket «sett av agenten» er ikke gjentatt av orkestratoren.
 
-## Følger av et valg, bør vurderes
+## Følger av et valg
 
 ### U1 Eksponent med parentes fanger resten av raden (3 oppgaver) [kjørt med ekte tastetrykk]
 - Brukerens valg 2026-12-11 ([ARCHITECTURE.md](../../ARCHITECTURE.md), «LaTeX-inngangen»): eleven blir i
@@ -60,7 +60,7 @@ svaret galt uten melding: `2^(3)+1` gir 16. Oppførselen følger brukerens valg 
 - Med andre tall blir det et stille galt svar: `2^(3)+1` gir 16, og `f(x):=e^(-x)+1` gir `e^(1-x)` og
   `f(0) = e`. Feltet viser eksponenten hevet mens eleven skriver, så en elev som ser etter, kan oppdage det.
 - e2e-testene setter teksten direkte i feltet (`fill`) og skriver ikke tast for tast, så dette fanges ikke.
-- Om valget skal justeres, står i V21 i `gjenstar.md`.
+- Avgjort av brukeren 2026-12-14: `)` skal ikke avslutte eksponenten; valget står.
 
 ## Blokkere
 
@@ -75,7 +75,8 @@ svaret galt uten melding: `2^(3)+1` gir 16. Oppførselen følger brukerens valg 
 - En elev regnet a) med parametrene a og k (`Løs(f'(x) = 0; x)` gir x = 1/k), og trykket så «Lag
   glidere a, k» for c). Gliderne kom øverst, og alle radene i a) ble regnet om med tallene. I besvarelsen
   og PDF-en står nå tallsvar der eleven hadde regnet med a og k. Det kom ingen advarsel.
-- Om glidere skal gjelde rader over seg, er et produktvalg (V21).
+- Gliderne settes rett over raden som spurte (H1 i [en-flate.md](../../en-flate.md)), så radene under
+  ser dem. Om det skal varsles, er åpent (V21).
 
 ## Viktige
 
@@ -132,7 +133,8 @@ uttrykket gir ikke et tall» (sett av agenten, med oppgavens tall). Lærebøkene
 
 ### U13 En funksjon kan ikke endres ved å definere den på nytt (1 oppgave) [sett av agenten]
 `G(x) := …` en gang til gir «G er alt definert i rad 2» med knappen «Gå til rad 2». Oppgaven ba eleven
-endre modellen, og eleven brukte nye navn (D2, D3). Om dette skal være slik, er et produktvalg (V21).
+endre modellen, og eleven brukte nye navn (D2, D3). Avgjort av brukeren 2026-12-14: slik skal det være. En ny funksjon må ha
+nytt navn i samme oppgave, også når oppgaveteksten bruker samme navn.
 
 ### U14 Mangekant navngir sidene uten skolens konvensjon (1 oppgave)
 I en trekant fikk sidene navnene a, b og c etter rekkefølgen de ble tegnet. Skolen bruker a om siden
@@ -165,7 +167,7 @@ forklarer ikke hva eleven kan bruke i stedet.
 - Tre deloppgaver ble feil fordi agenten modellerte feil; appen regnet riktig.
 
 ## Forslag til prioritering (forslag fra orkestratoren, ikke besluttet)
-1. U2 (stille feil) og U1 (valget i V21). Rettingen er trolig liten i begge.
+1. U2 (stille feil). Rettingen er trolig liten.
 2. U5 og U6: grafer i besvarelsen og PDF-en, og utsnittet. Det er det læreren ser.
 3. U4, U9 og U8: inntasting og hjelp, som stopper elever oftest.
 4. U7 og U3 når Python og glidere skal være en del av besvarelsen.
