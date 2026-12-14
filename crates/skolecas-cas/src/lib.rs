@@ -25,6 +25,7 @@ mod command;
 mod condition;
 mod constraint;
 mod convert;
+mod decimal;
 mod error;
 mod factor;
 mod funcs;
@@ -76,11 +77,11 @@ pub use condition::{
     join_solutions, solution_groups, split_condition,
 };
 pub use constraint::computed_scope;
+pub use decimal::{decimalize, has_decimal};
 pub use error::{CasError, Result};
 pub use graph::{
     GraphPoint, GraphPoints, MAX_FAMILY_POINTS, PointFamily, Wanted, graph_points, graph_points_in,
 };
-pub use numeric::{decimalize, has_decimal};
 pub use order::with_display_order;
 
 /// Har et kall siden forrige [`clear_approximation`] regnet noe numerisk fordi motoren ikke fant
@@ -265,7 +266,7 @@ pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<
             &convert::from_expr(b)?,
         )?;
         let value = convert::to_expr(&value)?;
-        if exact { Ok(value) } else { numeric::approximate(&value, 12) }
+        if exact { Ok(value) } else { decimal::approximate(&value, 12) }
     })
 }
 
@@ -298,7 +299,7 @@ pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> 
             return Err(CasError::NoLimit);
         }
         let value = convert::to_expr(&value)?;
-        if exact { Ok(value) } else { numeric::approximate(&value, 6) }
+        if exact { Ok(value) } else { decimal::approximate(&value, 6) }
     })
 }
 
@@ -340,11 +341,11 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
         let digits = digits.clamp(1, 15);
         // `Numerisk(Numerisk(2^40))`: et avrundet tall på standardform forenkles ikke til et
         // heltall med oppdiktede nuller (runde 2: L2-C-3).
-        let exact = match numeric::large_standard_form(expr, digits) {
+        let exact = match decimal::large_standard_form(expr, digits) {
             true => expr.clone(),
             false => simplify(expr)?,
         };
-        numeric::approximate(&exact, digits)
+        decimal::approximate(&exact, digits)
     })
 }
 
@@ -352,7 +353,7 @@ pub fn numeric(expr: &Expr, digits: u8) -> Result<Expr> {
 /// visning. `None` for 0 og tall som ikke er endelige.
 pub fn standard_form(value: f64, digits: u8) -> Option<Expr> {
     (value.is_finite() && value != 0.0)
-        .then(|| numeric::standard_form(value.abs(), value < 0.0, digits.clamp(1, 15)).ok())
+        .then(|| decimal::standard_form(value.abs(), value < 0.0, digits.clamp(1, 15)).ok())
         .flatten()
 }
 

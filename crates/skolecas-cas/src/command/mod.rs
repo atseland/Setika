@@ -12,6 +12,7 @@ use run::run;
 
 use crate::angle;
 use crate::condition::Assumptions;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::matrix::{self, Operation};
 use crate::school::{self, Helper};
@@ -402,7 +403,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             {
                 return match mode {
                     Mode::Exact => result,
-                    Mode::Numeric { digits } => crate::numeric::approximate(&result?, digits),
+                    Mode::Numeric { digits } => decimal::approximate(&result?, digits),
                 };
             }
             let mut args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
@@ -465,7 +466,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             };
             match mode {
                 Mode::Exact => Ok(result),
-                Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
+                Mode::Numeric { digits } => decimal::approximate(&result, digits),
             }
         })
     })

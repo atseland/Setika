@@ -13,6 +13,7 @@ use skolecas_expr::{BinaryOp, BindVar, EmptyEnv, Expr, RelOp, eval_f64};
 use crate::calculus;
 use crate::constraint::{self, Constraint};
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::funcs;
 use crate::node::{self, Cn, Node};
@@ -159,7 +160,7 @@ fn same(a: &Found, b: &Found) -> Result<bool> {
 
 fn solution(var: &str, f: &Found) -> Result<Solution> {
     let e = convert::to_expr(&f.node)?;
-    let e = if f.exact { e } else { numeric::approximate(&e, 12)? };
+    let e = if f.exact { e } else { decimal::approximate(&e, 12)? };
     Ok(Solution::Values {
         values: vec![(var.to_owned(), e)],
         exact: f.exact,

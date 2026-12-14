@@ -10,6 +10,7 @@ use super::pieces::{
 };
 use crate::constraint::{self, Constraint};
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
@@ -395,7 +396,7 @@ pub(super) fn end_expr(e: &End) -> Result<Expr> {
     match &e.node {
         Some(n) => {
             let x = convert::to_expr(n)?;
-            if e.exact { Ok(x) } else { numeric::approximate(&x, 12) }
+            if e.exact { Ok(x) } else { decimal::approximate(&x, 12) }
         }
         None => {
             let inf = Expr::Constant(Constant::Infinity);

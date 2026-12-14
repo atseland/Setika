@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, EmptyEnv, Env, Expr, Number, eval_f64};
+use skolecas_expr::{EmptyEnv, Env, Expr, eval_f64};
 
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
@@ -378,60 +378,6 @@ pub(crate) fn has_steps(f: &Node) -> bool {
     f.any(&|x| matches!(x, Node::Func(n, _) if funcs::has_jumps(n)))
 }
 
-/// Avrund til `digits` gjeldende siffer.
-pub(crate) fn round_significant(v: f64, digits: u8) -> f64 {
-    if v == 0.0 {
-        return v;
-    }
-    skolecas_expr::format::round_significant(v, digits.clamp(1, 17))
-}
-
-/// Desimaltall som uttrykk. Heltallige verdier skrives uten desimaler. Tall der avrundingen har
-/// gjort om sifre foran desimalpunktet, og tall fra 10^15, skrives på standardform
-/// (`1.152921505*10^18`), så nullene ikke ser ut som eksakte sifre (L2-C-2).
-pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
-    let unrounded = v;
-    let v = round_significant(v, digits) + 0.0;
-    if v.is_nan() {
-        return Err(CasError::Undefined);
-    }
-    if v.is_infinite() {
-        let inf = Expr::Constant(skolecas_expr::Constant::Infinity);
-        return Ok(if v > 0.0 { inf } else { Expr::negate(inf) });
-    }
-    let magnitude = v.abs();
-    let rounded_away =
-        v.to_bits() != unrounded.to_bits() && magnitude >= 10f64.powi(i32::from(digits));
-    if magnitude >= 1e15 || rounded_away {
-        return standard_form(magnitude, v < 0.0, digits);
-    }
-    let number = if v.fract() == 0.0 {
-        Expr::int(magnitude as i64)
-    } else {
-        Expr::Number(Number::decimal(magnitude).ok_or(CasError::Undefined)?)
-    };
-    Ok(if v < 0.0 { Expr::negate(number) } else { number })
-}
-
-/// `±mantisse * 10^eksponent` med `digits` gjeldende siffer; `magnitude` er positiv.
-pub(crate) fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
-    let mut exponent = magnitude.log10().floor() as i32;
-    let mut mantissa = round_significant(magnitude / 10f64.powi(exponent), digits);
-    if mantissa >= 10.0 {
-        (mantissa, exponent) = (round_significant(mantissa / 10.0, digits), exponent + 1);
-    } else if mantissa < 1.0 {
-        (mantissa, exponent) = (round_significant(mantissa * 10.0, digits), exponent - 1);
-    }
-    let mantissa = if mantissa.fract() == 0.0 {
-        Expr::int(mantissa as i64)
-    } else {
-        Expr::Number(Number::decimal(mantissa).ok_or(CasError::Undefined)?)
-    };
-    let mantissa = if negative { Expr::negate(mantissa) } else { mantissa };
-    let power = Expr::binary(BinaryOp::Pow, Expr::int(10), Expr::int(i64::from(exponent)));
-    Ok(Expr::binary(BinaryOp::Mul, mantissa, power))
-}
-
 /// Avrundingen i én flyttallsoperasjon.
 const UNIT: f64 = f64::EPSILON / 2.0;
 
@@ -540,7 +486,7 @@ fn bound_digits(node: &Node) -> Option<f64> {
 
 /// Hvor mange av de ønskede sifrene overlever i flyttall? Utslokning i summer og forsterket
 /// avrunding ([`error_bound`]) teller begge.
-fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
+pub(crate) fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
     let loss = cancellation(node);
     if precise::evaluate(node).is_some() {
         return Ok(wanted);
@@ -559,185 +505,12 @@ fn trusted_digits(node: &Node, wanted: u8) -> Result<u8> {
 }
 
 /// Verdien med høy presisjon når flyttallene har mistet sifre som trengs.
-fn more_precise(node: &Node, wanted: u8) -> Option<f64> {
+pub(crate) fn more_precise(node: &Node, wanted: u8) -> Option<f64> {
     if bound_digits(node).is_none_or(|d| d >= f64::from(wanted)) {
         return None;
     }
     let exact = precise::evaluate(node)?;
     ToPrimitive::to_f64(&exact).filter(|w| w.is_finite() && *w != 0.0)
-}
-
-/// Erstatt alle konstante deluttrykk med desimaltilnærminger.
-pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
-    let constant = expr.free_symbols().is_empty();
-    if constant
-        && matches!(
-            expr,
-            Expr::Number(_)
-                | Expr::Constant(_)
-                | Expr::Unary { .. }
-                | Expr::Binary { .. }
-                | Expr::Call { .. }
-        )
-        && let Ok(v) = eval_f64(expr, &EmptyEnv)
-    {
-        // Et desimaltall på standardform med flere sifre foran komma enn `digits`
-        // (`3.435973837*10^10`) er alt avrundet: skrevet ut ville nullene se eksakte ut. Det
-        // står på standardform, med mantissen avrundet (runde 2: L2-C-3).
-        if large_standard_form(expr, digits) && v.is_finite() && v != 0.0 {
-            return standard_form(v.abs(), v < 0.0, digits);
-        }
-        let Ok(node) = convert::from_expr(expr) else { return decimal_expr(v, digits) };
-        if node.is_zero() || node.any(&|x| *x == Node::Const(Cn::Inf)) {
-            return decimal_expr(v, digits);
-        }
-        if lost_period(&node) {
-            return unsupported(msg!("cas.trigTooLarge"));
-        }
-        return match reliable(&node) {
-            // Under det minste normale flyttallet (`exp(-745)`) er det nesten ingen sifre igjen.
-            Value::Good(w) if w != 0.0 && w.abs() < f64::MIN_POSITIVE => {
-                unsupported(msg!("cas.decimalOutOfRange"))
-            }
-            Value::Good(w) if w.is_finite() && w != 0.0 => match more_precise(&node, digits) {
-                Some(better) => decimal_expr(better, digits),
-                None => decimal_expr(w, trusted_digits(&node, digits)?),
-            },
-            Value::Good(w) if w.is_nan() => decimal_expr(w, digits),
-            Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
-                decimal_expr(w, digits)
-            }
-            // 0 i flyttall som ikke kan vises å være 0 (`acos(cos(10^-8))`): sifrene er borte,
-            // tallet er ikke for stort (runde 2: L2-C-9).
-            Value::Cancelled(_) | Value::Good(0.0) => unsupported(msg!("cas.unreliableDecimal")),
-            _ => unsupported(msg!("cas.decimalOutOfRange")),
-        };
-    }
-    let go = |e: &Expr| approximate(e, digits);
-    Ok(match expr {
-        // Heltallseksponenter beholdes eksakte: x^2, ikke x^2.0.
-        Expr::Binary { op: op @ BinaryOp::Pow, lhs, rhs }
-            if matches!(&**rhs, Expr::Number(Number::Integer(_))) =>
-        {
-            Expr::binary(*op, go(lhs)?, (**rhs).clone())
-        }
-        // En ukjent alene på venstresiden blir stående.
-        Expr::Equation { lhs, rhs } if matches!(**lhs, Expr::Symbol(_)) => {
-            Expr::equation((**lhs).clone(), go(rhs)?)
-        }
-        other => other.try_map_children(go)?,
-    })
-}
-
-/// Er `expr` et desimaltall ganger en tierpotens med eksponent minst `digits`
-/// (`-3.435973837*10^10`)?
-pub(crate) fn large_standard_form(expr: &Expr, digits: u8) -> bool {
-    let unsigned = |e: &Expr| match e {
-        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => (**expr).clone(),
-        other => other.clone(),
-    };
-    let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = unsigned(expr) else { return false };
-    let Expr::Binary { op: BinaryOp::Pow, lhs: ten, rhs: exponent } = *rhs else { return false };
-    // Bare en desimalmantisse viser at tallet er avrundet: `3*10^12` er et eksakt heltall
-    // (rettingsrunde 1).
-    matches!(unsigned(&lhs), Expr::Number(Number::Decimal { .. }))
-        && matches!(&*ten, Expr::Number(Number::Integer(t)) if t == "10")
-        && matches!(&*exponent, Expr::Number(Number::Integer(k))
-            if k.parse::<i64>().is_ok_and(|k| k >= i64::from(digits)))
-}
-
-/// Har uttrykket et desimaltall skrevet som desimaltall?
-pub fn has_decimal(expr: &Expr) -> bool {
-    matches!(expr, Expr::Number(Number::Decimal { .. }))
-        || expr.children().into_iter().any(has_decimal)
-}
-
-/// Svaret til en rad med desimaltall (brukerens valg 2026-12-07): alle eksakte tall som ikke er
-/// heltall, og konstante deluttrykk som `ln(3)/60`, blir desimaltall. Heltall, heltallseksponenter
-/// og røtter (`x^(1/2)`) står som de er, det samme gjør desimaltall som allerede finnes. En
-/// brøk `a/n` med konstant nevner blir `0.2*a`, så ingen brøker står igjen mellom desimaltallene.
-pub fn decimalize(expr: &Expr, digits: u8) -> Result<Expr> {
-    decimalized(expr, digits, true)
-}
-
-/// `alone`: uttrykket er hele svaret eller en hel verdi i en liste, et punkt eller en likning.
-/// Da regnes også `π` og `e` ut; inni et uttrykk med ukjente (`e^(-0.4t)`) står de som de er.
-fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
-    let go = |e: &Expr| decimalized(e, digits, false);
-    let each = |e: &Expr| decimalized(e, digits, alone);
-    let constant = expr.free_symbols().is_empty();
-    Ok(match expr {
-        Expr::Number(Number::Rational { .. }) => approximate(expr, digits)?,
-        Expr::Number(_) | Expr::Symbol(_) | Expr::Text(_) => expr.clone(),
-        Expr::Constant(_) if !alone => expr.clone(),
-        Expr::Constant(_) | Expr::Unary { .. } | Expr::Binary { .. } | Expr::Call { .. }
-            if constant && !is_literal_number(expr) =>
-        {
-            approximate(expr, digits)?
-        }
-        Expr::Binary { op: BinaryOp::Div, lhs, rhs } if rhs.free_symbols().is_empty() => {
-            let inverse = Expr::binary(BinaryOp::Div, Expr::int(1), (**rhs).clone());
-            let product = Expr::binary(BinaryOp::Mul, go(lhs)?, approximate(&inverse, digits)?);
-            fold_numbers(product, digits)?
-        }
-        Expr::Binary { op: BinaryOp::Mul, .. } => fold_numbers(expr.try_map_children(go)?, digits)?,
-        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if keeps_exponent(rhs) => {
-            Expr::binary(BinaryOp::Pow, go(lhs)?, (**rhs).clone())
-        }
-        Expr::List(_) | Expr::Tuple(_) | Expr::Equation { .. } | Expr::Relation { .. } => {
-            expr.try_map_children(each)?
-        }
-        other => other.try_map_children(go)?,
-    })
-}
-
-/// Tallfaktorene i et produkt slås sammen til ett desimaltall: `-2*t*0.2` blir `-0.4*t`.
-fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
-    fn factors(e: &Expr, out: &mut Vec<Expr>) {
-        match e {
-            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
-                factors(lhs, out);
-                factors(rhs, out);
-            }
-            other => out.push(other.clone()),
-        }
-    }
-    let mut all = Vec::new();
-    factors(&product, &mut all);
-    let (numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
-    if numbers.len() < 2 || rest.is_empty() {
-        return Ok(product);
-    }
-    let value = numbers
-        .into_iter()
-        .reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
-        .map_or(Ok(Expr::int(1)), |p| approximate(&p, digits))?;
-    let mut out = vec![value];
-    out.extend(rest);
-    Ok(out.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b)).unwrap_or(product))
-}
-
-/// `5`, `-5` og `1/2` er tall som står som de er; resten av konstante uttrykk regnes ut.
-fn is_literal_number(expr: &Expr) -> bool {
-    match expr {
-        Expr::Number(_) => true,
-        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => is_literal_number(expr),
-        _ => false,
-    }
-}
-
-/// Heltall og røtter (`1/n`) som eksponent skrives ikke som desimaltall. Andre brøker er
-/// eksponenter som `-2t/5` i `e^(-2t/5)`, og blir desimaltall.
-fn keeps_exponent(rhs: &Expr) -> bool {
-    match rhs {
-        Expr::Number(Number::Integer(_)) => true,
-        Expr::Unary { expr, .. } => keeps_exponent(expr),
-        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
-            matches!(&**lhs, Expr::Number(Number::Integer(n)) if n == "1")
-                && matches!(&**rhs, Expr::Number(Number::Integer(_)))
-        }
-        _ => false,
-    }
 }
 
 #[cfg(test)]

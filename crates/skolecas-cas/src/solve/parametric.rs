@@ -1,6 +1,7 @@
 //! Likninger med parametre og antakelser: løsninger med betingelser.
 
 use super::*;
+use crate::decimal;
 
 /// Betingelsene roten gjelder under, forenklet. `None` når den aldri gjelder.
 pub(super) fn root_conditions(
@@ -327,7 +328,7 @@ pub(crate) fn single(
                     if !r.exact
                         && let Some(v) = numeric::value(&r.value)
                     {
-                        numeric::decimal_expr(v, 17)?
+                        decimal::decimal_expr(v, 17)?
                     } else {
                         r.to_expr()?
                     },

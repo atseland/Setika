@@ -7,6 +7,7 @@ use skolecas_expr::msg;
 use crate::calculus;
 use crate::constraint::{self, Constraint};
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self, Fun};
@@ -90,7 +91,7 @@ fn point_with(root: &Root, y: &Node) -> Result<Option<Expr>> {
         y
     } else {
         crate::budget::mark_approximated();
-        numeric::approximate(&y, 12)?
+        decimal::approximate(&y, 12)?
     };
     Ok(Some(Expr::Tuple(vec![x, y])))
 }

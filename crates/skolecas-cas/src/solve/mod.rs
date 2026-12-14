@@ -14,6 +14,7 @@ use crate::calculus;
 use crate::condition::{self, Assumptions, Sign};
 use crate::constraint::{self, Constraint};
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::factor;
 use crate::funcs;
@@ -192,10 +193,10 @@ fn decimal_complex(value: &Node) -> Result<Expr> {
     }
     let imaginary = Expr::binary(
         BinaryOp::Mul,
-        numeric::decimal_expr(im.abs(), DIGITS)?,
+        decimal::decimal_expr(im.abs(), DIGITS)?,
         Expr::Constant(Constant::I),
     );
-    let real = numeric::decimal_expr(re, DIGITS)?;
+    let real = decimal::decimal_expr(re, DIGITS)?;
     let op = if im < 0.0 { BinaryOp::Sub } else { BinaryOp::Add };
     Ok(if re == 0.0 {
         if im < 0.0 { Expr::negate(imaginary) } else { imaginary }
@@ -274,11 +275,11 @@ impl Root {
         }
         if let Some(v) = numeric::value(&self.value)
             && v.fract() != 0.
-            && numeric::round_significant(v, DIGITS).fract() == 0.
+            && decimal::round_significant(v, DIGITS).fract() == 0.
         {
-            return numeric::decimal_expr(v, 17);
+            return decimal::decimal_expr(v, 17);
         }
-        numeric::approximate(&e, DIGITS)
+        decimal::approximate(&e, DIGITS)
     }
 }
 

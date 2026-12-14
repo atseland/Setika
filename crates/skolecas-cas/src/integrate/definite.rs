@@ -1,6 +1,7 @@
 //! Bestemte integraler.
 
 use super::*;
+use crate::decimal;
 
 /// Ligger det en ikke-integrerbar singularitet inne i `(a, b)`?
 pub(crate) fn singular_inside(
@@ -225,7 +226,7 @@ pub(crate) fn definite(
     }
     let (Some(low), Some(high)) = (low, high) else { return Err(CasError::CannotIntegrate) };
     let v = numeric_value(low, high)?;
-    let v = numeric::round_significant(v, 12);
+    let v = decimal::round_significant(v, 12);
     let rational = BigRational::from_float(v).ok_or(CasError::DivergentIntegral)?;
     crate::budget::mark_approximated();
     Ok((node::num(rational), false))

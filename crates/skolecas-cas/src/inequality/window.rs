@@ -6,6 +6,7 @@ use skolecas_expr::{BinaryOp, Expr, RelOp};
 
 use crate::constraint::Constraint;
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node};
 use crate::numeric::{self};
@@ -325,7 +326,7 @@ fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<S
         let shown = if r.exact {
             convert::to_expr(&r.value)?
         } else {
-            numeric::approximate(&convert::to_expr(&r.value)?, 12)?
+            decimal::approximate(&convert::to_expr(&r.value)?, 12)?
         };
         out.push(Solution::Values {
             values: vec![(var.to_owned(), shown)],
@@ -419,7 +420,7 @@ pub(super) fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<
         let shown = if r.exact {
             convert::to_expr(&r.value)?
         } else {
-            numeric::approximate(&convert::to_expr(&r.value)?, 12)?
+            decimal::approximate(&convert::to_expr(&r.value)?, 12)?
         };
         out.push(Solution::Values {
             values: vec![(var.to_owned(), shown)],
