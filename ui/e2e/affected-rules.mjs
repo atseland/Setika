@@ -23,6 +23,11 @@ export const rules = [
   [/graph|curve|draw/i, "graph-search"],
   [/generated\/|harness\.mjs|contract\.rs/i, "autocomplete"],
   [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
+  // Gruppemappene i skolecas-api (mod.rs er bare modullister).
+  [/^crates\/skolecas-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
+  [/^crates\/skolecas-api\/src\/storage\/mod\.rs$/, "files document-state"],
+  [/^crates\/skolecas-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
+  [/^crates\/skolecas-api\/src\/assignments\/mod\.rs$/, "tasks besvarelse shell"],
   [
     /^ui\/src\/(App\.|state\/(index|layout|content|held|snapshot|change|drag|animation|recovery|fail)\.|components\/app\/Workspace\.)/,
     "app layout-ux",
