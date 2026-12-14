@@ -63,7 +63,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | S1 | Prøv lineær matematikk og «Kopier som tekst» med fysisk leselist før lansering. Bryteren og kopieringen er testet i `cas-rows.test.mjs`. | F20a | brukerens valg |
 | S2 | macOS App Store (sandkasse, sertifikater). | F23b | brukerens valg, senere release |
 | S11 | Solid 2 i utviklingsmodus. | [fase2.md](review/2026-12-11/solid2-grunnlag/fase2.md) | Objektmerking filtreres fra siste verdi i skriveren. Regnearket deler abonnementer per rad. Utviklingsbygget med 8 480 celler ga ingen feil eller `HUGE_FAN_OUT`. `STRICT_READ_UNTRACKED` gjenstår for bevisst usporede lesinger. |
-| S16 | Struktur- og vedlikeholdsklager fra seks agenter (K1–K10): store filer, kommandonavn registrert flere steder, utypede UI-kall, testhjelpere uten felles modul, matematikk i api-laget. K4 (`affected.mjs`) tas nå. | [klager](review/2026-12-14/klager/README.md) | Forslag fra agentene; brukeren ba om gjennomgangen. |
+| S16 | Struktur- og vedlikeholdsklager fra seks agenter (K1–K10): store filer, kommandonavn registrert flere steder, utypede UI-kall, testhjelpere uten felles modul, matematikk i api-laget. K4 er bygget 2026-12-14 (`ui/e2e/affected-rules.mjs`, sjekket av `ui/unit/affected-rules.test.mjs`). | [klager](review/2026-12-14/klager/README.md) | Forslag fra agentene; brukeren ba om gjennomgangen. |
 
 ## Uprøvd (P)
 
