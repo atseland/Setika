@@ -575,7 +575,6 @@ pub struct SuggestionResult {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolClick {
-    pub app: String,
     pub tool: String,
     pub view: String,
     /// Klikket i verdenskoordinater.

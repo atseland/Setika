@@ -95,7 +95,6 @@ fn input(s: &mut Session, text: &str) {
 
 fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolStatus {
     let result = s.tool_click(&ToolClick {
-        app: "geometry".to_owned(),
         tool: tool.to_owned(),
         view: "graphics".to_owned(),
         x,

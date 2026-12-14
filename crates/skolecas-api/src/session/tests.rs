@@ -46,10 +46,6 @@ fn value(session: &Session, name: &str) -> String {
     named(session, name).decimal_value.expect("har verdi").text
 }
 
-fn texts(session: &Session) -> Vec<String> {
-    session.objects().into_iter().map(|o| o.text).collect()
-}
-
 fn viewport() -> Viewport {
     Viewport { xmin: -5.0, xmax: 5.0, ymin: -5.0, ymax: 5.0, width_px: 500.0, height_px: 500.0 }
 }
@@ -533,7 +529,6 @@ fn objects_are_dragged_as_a_whole() {
 
 fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolResult {
     s.tool_click(&ToolClick {
-        app: "geometry".to_owned(),
         tool: tool.to_owned(),
         view: "graphics".to_owned(),
         x,

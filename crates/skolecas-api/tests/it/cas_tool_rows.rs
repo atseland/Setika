@@ -1,12 +1,10 @@
 //! Verktøy i grafikken i CAS-delappen: én handling gir én CAS-rad, og raden eier objektet.
 
-use crate::common::delete_object;
 use crate::common::{id, inputs, names};
 use skolecas_api::{CasMode, CasResult, CasRowDto, Session, ToolClick, ToolStatus};
 
-fn click(s: &mut Session, app: &str, tool: &str, x: f64, y: f64) -> ToolStatus {
+fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolStatus {
     let click = ToolClick {
-        app: app.into(),
         tool: tool.into(),
         view: "graphics".into(),
         x,
@@ -21,7 +19,7 @@ fn click(s: &mut Session, app: &str, tool: &str, x: f64, y: f64) -> ToolStatus {
 fn cas(s: &mut Session, tool: &str, at: &[(f64, f64)]) {
     let mut last = ToolStatus::Ignored;
     for &(x, y) in at {
-        last = click(s, "cas", tool, x, y);
+        last = click(s, tool, x, y);
     }
     assert_eq!(last, ToolStatus::Created, "{tool}");
 }
@@ -109,23 +107,6 @@ fn a_point_is_named_under_the_first_row_that_uses_it() {
 fn point_at(s: &Session, name: &str) -> Option<(f64, f64)> {
     let object = s.construction().objects().find(|o| o.name == name)?;
     object.value.as_point().map(|p| (p.x, p.y))
-}
-
-#[test]
-fn a_new_object_that_takes_a_deleted_objects_name_is_not_the_rows() {
-    // A3: raden peker på objektet med id, ikke navn.
-    let mut s = Session::new();
-    cas(&mut s, "point", &[(1.0, 1.0)]);
-    assert!({ let a = id(&s, "A"); delete_object(&mut s, a) });
-    assert_eq!(click(&mut s, "geometry", "point", 5.0, 5.0), ToolStatus::Created);
-    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
-    assert!(!s.cas_rows()[0].shown);
-    // En ny rad regner ut og oppdaterer radene; det nye punktet flyttes ikke.
-    assert!(matches!(s.cas_eval(2, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
-    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
-    // Å slette raden sletter ikke det nye punktet.
-    assert!(s.cas_delete(1));
-    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
 }
 
 #[test]
@@ -310,16 +291,6 @@ fn dragging_a_slider_updates_the_text_and_the_rows_after() {
 }
 
 #[test]
-fn the_geometry_app_makes_no_rows() {
-    let mut s = Session::new();
-    for (x, y) in [(0.0, 0.0), (4.0, 0.0), (1.0, 3.0), (0.0, 0.0)] {
-        click(&mut s, "geometry", "polygon", x, y);
-    }
-    assert!(inputs(&s).is_empty());
-    assert_eq!(names(&s).len(), 7, "mangekanten med sider, som før");
-}
-
-#[test]
 fn tool_rows_survive_saving_and_opening() {
     let mut s = Session::new();
     circle(&mut s);
@@ -336,24 +307,6 @@ fn tool_rows_survive_saving_and_opening() {
     assert!(loaded.cas_delete(1));
     assert_eq!(names(&loaded), ["C"]);
     std::fs::remove_dir_all(dir).ok();
-}
-
-#[test]
-fn deleting_a_typed_row_takes_unlisted_points_from_another_tab_and_one_undo_restores_all() {
-    // Punkter laget i Geometri står under raden som «Punkter» og går med raden.
-    let mut s = Session::new();
-    for (x, y) in [(0.0, 0.0), (4.0, 0.0)] {
-        assert_eq!(click(&mut s, "geometry", "point", x, y), ToolStatus::Created);
-    }
-    assert!(matches!(s.cas_eval(1, "c = Sirkel(A, B)", CasMode::Exact), CasResult::Ok { .. }));
-    assert!(matches!(s.cas_show(1, true), CasResult::Ok { .. }));
-    assert_eq!(new_points(&s.cas_rows()[0]).as_deref(), Some("Punkter: A = (0, 0), B = (4, 0)"));
-    assert!(s.cas_delete(1));
-    assert!(names(&s).is_empty() && inputs(&s).is_empty(), "{:?}", names(&s));
-    assert!(s.undo());
-    assert_eq!(names(&s), ["A", "B", "c"]);
-    assert_eq!(inputs(&s), ["c = Sirkel(A, B)"]);
-    assert!(s.cas_rows()[0].shown);
 }
 
 #[test]
@@ -445,7 +398,7 @@ fn a_tool_circle_with_decimal_points_answers_with_decimals() {
 #[test]
 fn a_tool_that_asks_for_a_value_gives_one_row_and_one_undo_step() {
     let mut s = Session::new();
-    assert_eq!(click(&mut s, "cas", "circleRadius", 0.0, 0.0), ToolStatus::NeedsValue);
+    assert_eq!(click(&mut s, "circleRadius", 0.0, 0.0), ToolStatus::NeedsValue);
     assert_eq!(s.tool_value("3").status, ToolStatus::Created);
     assert_eq!(inputs(&s), ["c := Sirkel(A, 3)"]);
     assert!(s.cas_rows()[0].error.is_none());
@@ -526,7 +479,7 @@ fn unknown_uppercase_call_and_symbolic_function_are_distinct() {
 #[test]
 fn fixed_length_tool_writes_the_same_short_command() {
     let mut s = Session::new();
-    assert_eq!(click(&mut s, "cas", "segmentFixed", 0., 0.), ToolStatus::NeedsValue);
+    assert_eq!(click(&mut s, "segmentFixed", 0., 0.), ToolStatus::NeedsValue);
     assert_eq!(s.tool_value("3").status, ToolStatus::Created);
     assert!(inputs(&s)[0].ends_with("LinjestykkeMedLengde(A, 3)"), "{:?}", inputs(&s));
 }

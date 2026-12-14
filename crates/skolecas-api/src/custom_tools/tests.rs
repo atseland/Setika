@@ -176,7 +176,6 @@ fn clicks_and_the_object_list_use_the_tool() {
     let mut host = Host::new(None);
     with_tool(&mut host, false);
     let click = |x: f64, y: f64| ToolClick {
-        app: "geometry".to_owned(),
         tool: "custom:MinNormal".to_owned(),
         view: "graphics".to_owned(),
         object: None,
@@ -201,9 +200,9 @@ fn clicks_and_the_object_list_use_the_tool() {
         height_px: 480.0,
     };
     let (a, b) = (named(&host.session, "A").id, named(&host.session, "B").id);
-    let first = host.session.a11y_tool_pick("", "custom:MinNormal", a, &vp);
+    let first = host.session.a11y_tool_pick("custom:MinNormal", a, &vp);
     assert_eq!(first.selected, [a]);
-    let made = host.session.a11y_tool_pick("", "custom:MinNormal", b, &vp);
+    let made = host.session.a11y_tool_pick("custom:MinNormal", b, &vp);
     assert_eq!(made.created.len(), 1);
 }
 

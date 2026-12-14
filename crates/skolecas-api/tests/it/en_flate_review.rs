@@ -99,7 +99,6 @@ fn tool(s: &mut Session, tool: &str, at: &[(f64, f64)]) -> skolecas_api::ToolRes
     let mut last = None;
     for &(x, y) in at {
         last = Some(s.tool_click(&skolecas_api::ToolClick {
-            app: "cas".into(),
             tool: tool.into(),
             view: "graphics".into(),
             x,
