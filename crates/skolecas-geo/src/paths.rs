@@ -87,7 +87,7 @@ impl Source<'_> {
                 if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
                     lists::check_list(state, freq, parents)?;
                     if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)
-                        && e.len() != f.len() + 1
+                        && (e.len() != f.len() + 1 || f.is_empty())
                     {
                         return Err(invalid(msg!("histogram.forms")));
                     }
