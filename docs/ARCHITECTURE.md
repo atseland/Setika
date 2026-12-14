@@ -738,8 +738,9 @@ så lagring, angring og navnebytte følger med.
   `overwrite`. Innholdet avgjør, ikke endringstiden, fordi en synkroniseringsklient kan røre
   endringstiden uten å endre noe. «Lagre som» og lagring av et dokument uten fil kontrolleres ikke
   (filvelgeren har spurt om å erstatte). Sjekken og skrivingen er ikke én atomisk operasjon: en
-  skriving fra en annen økt akkurat mellom dem merkes ikke. Webappen har ingen fil å sammenligne
-  med (`disk_stamp` gir `None`).
+  skriving fra en annen økt akkurat mellom dem merkes ikke. I webappen gir `disk_stamp` `None`;
+  med File System Access sjekker siden selv `lastModified` og størrelsen før Lagre skriver til
+  kjent fil, og svarer med samme `file.changedOnDisk` (`saveToFile` i `ui/src/web/engine.ts`).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
