@@ -1,5 +1,6 @@
 // «Visning»: valg som gjelder hele appen og virker med en gang, i en liten flate under toppfeltet.
-import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createUniqueId, For, Show } from "solid-js";
+import { createPopup } from "../popup";
 import { linearCas, setLinearCas } from "../linearCas";
 import { setDialog } from "../commands";
 import type { PythonFigures } from "../generated/dto";
@@ -127,38 +128,8 @@ export function Switch(props: {
 }
 
 export default function ViewMenu() {
-  const [open, setOpen] = createSignal(false);
-  let button!: HTMLButtonElement;
-  let panel: HTMLDivElement | undefined;
+  const popup = createPopup({ focus: "button" });
   const titleId = createUniqueId();
-
-  const close = (focusButton = true) => {
-    setOpen(false);
-    if (focusButton) button.focus();
-  };
-  const outside = (event: Event) => {
-    const target = event.target as Node;
-    if (!panel?.contains(target) && !button.contains(target)) close(false);
-  };
-  const escape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    // Appens egen Escape (verktøy, tastatur) skal ikke ta den.
-    event.preventDefault();
-    event.stopPropagation();
-    close();
-  };
-
-  // Lyttere og fokus følger om flaten er åpen.
-  createEffect(open, (isOpen) => {
-    if (!isOpen) return;
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", escape, true);
-    queueMicrotask(() => panel?.querySelector<HTMLElement>("button")?.focus());
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("keydown", escape, true);
-    };
-  });
 
   const settings = () => appSettings();
   const choose = (change: Parameters<typeof saveAppSettings>[0]) =>
@@ -172,13 +143,13 @@ export default function ViewMenu() {
   return (
     <>
       <button
-        ref={button}
+        ref={popup.setButton}
         type="button"
         class="tekstknapp"
         aria-haspopup="dialog"
-        aria-expanded={ariaBool(open())}
-        aria-pressed={ariaBool(open())}
-        onClick={() => setOpen(!open())}
+        aria-expanded={ariaBool(popup.open())}
+        aria-pressed={ariaBool(popup.open())}
+        onClick={popup.toggle}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 19 8.5 5h1L15 19M5.2 14h7.6" />
@@ -189,8 +160,8 @@ export default function ViewMenu() {
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      <Show when={open()}>
-        <div ref={panel} class="dialog visning" role="dialog" aria-labelledby={titleId}>
+      <Show when={popup.open()}>
+        <div ref={popup.setPanel} class="dialog visning" role="dialog" aria-labelledby={titleId}>
           <h2 id={titleId}>{t("view.title")}</h2>
           <Switch
             below
@@ -242,7 +213,7 @@ export default function ViewMenu() {
             type="button"
             class="lenkeknapp"
             onClick={() => {
-              close(false);
+              popup.close(false);
               setDialog("settings");
             }}
           >

@@ -1,8 +1,9 @@
 // Python-valg: det som bare gjelder Python (plassering, kodehjelp, hva skjermleseren leser). Tekststørrelse,
 // fargetema, storskjerm og figurer ligger i Visning-menyen i toppfeltet. Et ikke-modalt panel under knappen;
 // Escape eller klikk utenfor lukker det, og fokus går tilbake til knappen.
-import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { createUniqueId, For, Show } from "solid-js";
 import { t } from "../i18n";
+import { createPopup } from "../popup";
 import type { Verbosity } from "../python/announcer";
 import { type Layout, settings } from "./pythonSettings";
 import { ariaBool } from "../aria";
@@ -77,40 +78,21 @@ function Choice<T extends string>(props: {
 }
 
 export default function PythonViewMenu() {
-  const [open, setOpen] = createSignal(false);
-  const panelId = createUniqueId();
-  let button!: HTMLButtonElement;
-  let panel: HTMLDivElement | undefined;
-
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) button.focus();
-  };
-  const outside = (event: PointerEvent) => {
-    const target = event.target as Node;
-    if (open() && !panel?.contains(target) && !button.contains(target)) close(false);
-  };
-  onSettled(() => {
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  });
+  const popup = createPopup({ focus: "input" });
+  const panelId = popup.panelId;
 
   return (
     <span class="python-view">
       <button
-        ref={button}
+        ref={popup.setButton}
         type="button"
         class="ikonknapp"
         aria-label={t("python.view")}
         title={t("python.view")}
         aria-haspopup="dialog"
-        aria-expanded={ariaBool(open())}
+        aria-expanded={ariaBool(popup.open())}
         aria-controls={panelId}
-        onClick={() => {
-          const opening = !open();
-          setOpen(opening);
-          if (opening) queueMicrotask(() => panel?.querySelector<HTMLElement>("input")?.focus());
-        }}
+        onClick={popup.toggle}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
@@ -118,20 +100,13 @@ export default function PythonViewMenu() {
           <circle cx="8" cy="17" r="2" />
         </svg>
       </button>
-      <Show when={open()}>
+      <Show when={popup.open()}>
         <div
-          ref={panel}
+          ref={popup.setPanel}
           id={panelId}
           class="meny python-view-panel"
           role="group"
           aria-label={t("python.view")}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              close(true);
-            }
-          }}
         >
           <Choice
             legend={t("python.view.layout")}
