@@ -39,6 +39,6 @@ workspace = true
 
 [dev-dependencies]
 # Leser DTO-ene i kildene og skriver TypeScript-typene, se tests/contract.
-syn = { version = "3", features = ["full"] }
+syn = { version = "3", features = ["full", "visit"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 skolecas-api = { path = ".", features = ["exam-testing"] }
