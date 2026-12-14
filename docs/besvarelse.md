@@ -239,7 +239,7 @@ Kontrollert 2026-12-12. Ingen fil ble levert til EPS.
 ## Kontroll av PDF
 
 U3 og U4 dekkes av `besvarelse-pdf.test.mjs` og `e2e-app/pdf.test.mjs` for valg av forhåndsvisning,
-topptekst og eksport. Rust-testene i `tests/delivery.rs` prøver blank første utskrift, ny utskrift
+topptekst og eksport. Rust-testene i `skolecas-api/tests/it/delivery.rs` prøver blank første utskrift, ny utskrift
 og vern av eksisterende fil ved feil. Mac-testen teller faktiske utskriftsforsøk i testbygget. Direkte eksport fra Arbeid og eksport
 etter forhåndsvisning starter hver sin app. Begge ga lesbar tekst på første forsøk, også før
 endringen som lar WebKit tegne ferdig etter at utskriftsstilen er lagt inn. Den tidligere

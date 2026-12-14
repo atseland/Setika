@@ -744,7 +744,7 @@ så lagring, angring og navnebytte følger med.
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
-  `skolecas-api/tests/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
+  `skolecas-api/tests/it/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
 
 ## Skallet: motorkø, panic og avslutning
 
@@ -845,7 +845,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `fixed_text` eller `round_decimals_text`.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
-  ligger i `skolecas_api::result` (modulkommentaren) og testes i `tests/numbers.rs`.
+  ligger i `skolecas_api::result` (modulkommentaren) og testes i `skolecas-api/tests/it/numbers.rs`.
 - **Desimaltall i en CAS-rad gir desimalsvar** (brukerens valg 2026-12-07: oppgaver med
   desimalkoeffisienter er praktiske oppgaver med målte tall). Står et desimaltall i raden, eller
   i en definisjon raden bruker, skrives svaret med desimaler (`skolecas_cas::decimalize`, kalt i
