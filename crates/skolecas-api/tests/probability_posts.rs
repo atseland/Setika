@@ -196,7 +196,7 @@ fn posts_are_saved_as_3_5_and_read_back() {
     changed["tasks"][0]["plane"]["casRows"][1]["input"] = json!("noe annet");
     write(&path, &changed);
     let mut again = Host::new(None);
-    again.open(path.clone()).unwrap();
+    again.open(path).unwrap();
     let rows = again.session.cas_rows();
     assert!(rows[1].post);
     assert_eq!(shown(&rows[1]), "Binomisk(20, 0.3): P(X ≥ 8) approx 0.2277282026");

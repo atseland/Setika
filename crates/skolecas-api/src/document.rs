@@ -481,7 +481,9 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
             let post: Option<crate::probability::Post> =
                 r.probability.as_ref().and_then(|p| serde_json::from_value(p.clone()).ok());
             let row = Row {
-                input: post.as_ref().map_or_else(|| r.input.clone(), |p| p.text()),
+                input: post
+                    .as_ref()
+                    .map_or_else(|| r.input.clone(), crate::probability::Post::text),
                 mode: api_mode(r.mode),
                 graphics: None,
                 interpretation: r.interpretation,
