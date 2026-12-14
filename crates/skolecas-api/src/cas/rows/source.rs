@@ -214,7 +214,8 @@ pub(super) fn collect_sources(
             }
             // Bare grafen følger raden sine glidere; svaret og radene under har `a` fritt (G1).
             if let Ok(shown) = &answer {
-                answer = Ok(with_own_sliders(shown, saved, c));
+                answer =
+                    Ok(with_foreign_keys(&with_own_sliders(shown, saved, c), &rows[..index], c));
             }
             answers.push(answer);
         }
@@ -267,6 +268,51 @@ fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
         }
         _ => None,
     })
+}
+
+/// `Bytt(f(x); a = 3)` på en funksjon en rad over har glidere for: grafen bygger på objektet `f`,
+/// som er definert med det skjulte navnet, så nøkkelen `a` må bli det skjulte navnet for at byttet
+/// skal treffe (ellers følger `g` glideren til `f`). Svaret beholder `a`, for det regner med
+/// radens tekst.
+fn with_foreign_keys(expr: &Expr, above: &[Row], c: &Construction) -> Expr {
+    if above.iter().all(|r| r.sliders.is_empty()) {
+        return expr.clone();
+    }
+    rewrite(expr, &|e| match e {
+        Expr::Call { name, args } if is_substitute(name) && args.len() > 1 => {
+            let used = std::cell::RefCell::new(BTreeSet::new());
+            rewrite(&args[0], &|inner| {
+                if let Expr::Symbol(n) | Expr::Call { name: n, .. } = inner {
+                    used.borrow_mut().insert(n.clone());
+                }
+                None
+            });
+            let used = used.into_inner();
+            let hidden = |key: &str| {
+                above.iter().find_map(|r| {
+                    let owner = r.object(c)?;
+                    let slider = r.sliders.iter().find(|s| s.name == key)?;
+                    used.contains(&owner.name).then(|| c.get(slider.id).map(|o| o.name.clone()))?
+                })
+            };
+            let mut args = args.clone();
+            for arg in args.iter_mut().skip(1) {
+                if let Expr::Equation { lhs, .. } = arg
+                    && let Expr::Symbol(key) = &**lhs
+                    && let Some(new) = hidden(key)
+                {
+                    **lhs = Expr::symbol(new);
+                }
+            }
+            Some(Expr::Call { name: name.clone(), args })
+        }
+        _ => None,
+    })
+}
+
+fn is_substitute(name: &str) -> bool {
+    commands::find(commands::Owner::Cas, name)
+        .is_some_and(|cmd| cmd.op == Op::Cas(commands::CasOp::Substitute))
 }
 
 /// Er objektet rad `row` (fra 1) viser, det raden sier nå? Skrives en vist rad om til noe

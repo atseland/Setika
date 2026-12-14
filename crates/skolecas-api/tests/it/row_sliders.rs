@@ -223,6 +223,19 @@ fn use_the_values_gives_a_text_with_a_decimal_point_and_a_free_name() {
     assert!(row.undefined_names.is_empty(), "{row:?}");
     assert_eq!(output(&s, 2), "g(x) = 3*x*e^(-2.5*x)");
     assert!(s.cas_rows()[1].row_sliders.is_empty());
+    // Grafen til g er den med verdiene satt inn: den følger ikke gliderne til f.
+    let before = graph(&s, 2);
+    assert!(
+        before
+            .iter()
+            .all(|[x, y]| (y - 3.0 * x * (-2.5 * x).exp()).abs() <= 1e-3 * (1.0 + y.abs()))
+    );
+    set(&mut s, 1, "a", 1.0);
+    set(&mut s, 1, "k", 0.5);
+    assert_eq!(graph(&s, 2), before);
+    assert_ne!(graph(&s, 1), before);
+    set(&mut s, 1, "a", 3.0);
+    set(&mut s, 1, "k", 2.5);
     let at3 = eval(&mut s, 3, "g(2)");
     let value = at3.output.unwrap().text;
     assert!(value.starts_with("0.04042"), "{value}"); // 6 e^(-5)
@@ -248,4 +261,65 @@ impl From<Result<String, skolecas_expr::Message>> for CasResultErr {
     fn from(result: Result<String, skolecas_expr::Message>) -> Self {
         Self(result.unwrap_err().code.into_owned())
     }
+}
+
+#[test]
+fn a_stepped_slider_value_is_written_without_float_noise() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 0.1 + 0.2);
+    assert_eq!(s.cas_use_values(1).unwrap(), "g(x) := Bytt(f(x); a = 0.3)");
+}
+
+#[test]
+fn deleting_the_row_takes_the_rows_that_build_on_it_and_all_their_sliders() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    eval(&mut s, 3, "h(x) := b x");
+    make_sliders(&mut s, 3);
+    assert_eq!(s.objects().len(), 5);
+    assert!(s.cas_delete(1));
+    // f og g går; h og glideren til h blir.
+    let rows = s.cas_rows();
+    assert_eq!(rows.iter().map(|r| r.input.as_str()).collect::<Vec<_>>(), ["h(x) := b x"]);
+    assert_eq!(s.objects().len(), 2, "{:?}", s.objects());
+    assert_eq!(values(&s, 1), [("b".to_string(), 1.0)]);
+    assert!(s.undo());
+    assert_eq!(s.objects().len(), 5);
+    assert_eq!(s.cas_rows().len(), 3);
+}
+
+#[test]
+fn a_bad_rewrite_keeps_the_sliders_and_their_values() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 4.0);
+    let refused = s.cas_eval(1, "f(x) := a x^", CasMode::Exact);
+    assert!(matches!(refused, CasResult::Error { .. }), "{refused:?}");
+    assert_eq!(values(&s, 1), [("a".to_string(), 4.0), ("b".to_string(), 1.0)]);
+    // En ny glider for et nytt navn kommer til, de gamle står.
+    let row = eval(&mut s, 1, "f(x) := a x^2 + b + c");
+    assert_eq!(row.undefined_names, ["c"]);
+    assert_eq!(values(&s, 1), [("a".to_string(), 4.0), ("b".to_string(), 1.0)]);
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1).len(), 3);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - (4.0 * x * x + 2.0)).abs() < 1e-6));
+}
+
+#[test]
+fn no_hidden_name_reaches_the_texts_of_the_rows() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    for (i, text) in
+        ["g(x) := f(x) + 1", "f'(x)", "Tangent(1, f)", "P := (1, f(1))", "f(2)"].iter().enumerate()
+    {
+        eval(&mut s, i + 2, text);
+    }
+    let json = serde_json::to_string(&s.cas_rows()).unwrap();
+    assert!(!json.contains("_r1") && !json.contains("_{r1}"), "{json}");
 }

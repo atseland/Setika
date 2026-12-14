@@ -77,6 +77,11 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; backend bygget, UI gjenst�
   over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er fortsatt
   `Reject`.
 - **Rader under ser ikke radens glidere**: `f(2)` og `Løs(f'(x) = 0; x)` står symbolsk.
+  En rad under som tegner noe bygget på funksjonen (`g(x) := f(x) + 1`, `Tangent(1, f)`,
+  `P := (1, f(1))`) har objektet `f` som forelder, så figuren følger gliderne til `f` mens svaret
+  står med `a` (kjent, ikke rettet; `Ekstremalpunkt(f)` gir «Ukjent navn a» i svaret selv om punktet
+  tegnes). `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til det skjulte navnet i grafen
+  (`source::with_foreign_keys`), så `g` ikke følger `f`.
 - **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
   navn fjerner glideren som ikke brukes lenger (`drop_unused_sliders`).
 - **Verdiene brukes videre med `Bytt`.** `cas_use_values(row)` gir teksten
