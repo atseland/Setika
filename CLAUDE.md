@@ -4,6 +4,7 @@ Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, stå
 
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
+Ingen bakoverkompatibilitet før appen er signert for Mac (public beta): det finnes ingen gamle filer som skal kunne åpnes. Ikke skriv kode, tester eller docs for å lese eldre format, navn eller oppsett, og fjern slike spor du finner. Bevaring av ukjente felt fra nyere filer er framoverkompatibilitet og gjelder ikke.
 Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Sonnet) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
 Remote: `origin` er det offentlige repoet github.com/atseland/SkoleCAS.
 
