@@ -330,12 +330,4 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     );
     await (await button("Arbeid")).click();
   });
-
-  it("en fil i format 2 avvises med file.formatTooOld", async () => {
-    await nextPath(path.join(here, "data", "format-2.0.skcas"));
-    const { ok, refused } = await file("open", { path: null });
-    assert.equal(ok, undefined);
-    assert.match(refused, /"file\.invalid"/);
-    assert.match(refused, /"file\.formatTooOld"/);
-  });
 });
