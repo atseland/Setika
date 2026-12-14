@@ -25,7 +25,9 @@ fn last(rows: &[(&str, CasMode)], degrees: bool) -> String {
         .as_array()
         .unwrap()
         .iter()
-        .map(|l| format!("{} {}", l["sign"].as_str().unwrap(), l["value"]["text"].as_str().unwrap()))
+        .map(|l| {
+            format!("{} {}", l["sign"].as_str().unwrap(), l["value"]["text"].as_str().unwrap())
+        })
         .collect::<Vec<_>>()
         .join(" | ")
 }
@@ -88,4 +90,66 @@ fn regression_in_numeric_mode_keeps_decimals() {
     assert!(shown.contains("(x - 2017)"), "{shown}");
     let at = last(&[(year, CasMode::Numeric), ("h(2025)", CasMode::Numeric)], false);
     assert_eq!(at, "approx 212.9714286");
+}
+
+/// L4-C-3 og L4-G-04: en fordelingskommando regnes ut også når argumentene blir tall først etter
+/// at motoren har satt inn en variabel, regnet ut `Sum` eller `Zip` eller satt inn en egen
+/// funksjon. Ugyldige parametre gir en melding, ikke et uregnet svar.
+#[test]
+fn distributions_are_computed_inside_other_expressions() {
+    let failures: Vec<String> = [
+        (&["n:=10", "Binomisk(n,0.3,3,false)"][..], "0.266827932"),
+        (&["Sum(Binomisk(10,0.3,k,false); k, 0, 3)"][..], "0.6496107184"),
+        (
+            &["Zip(Binomisk(10,0.3,k,false); k, {0,1,2})"][..],
+            "{0.0282475249, 0.121060821, 0.2334744405}",
+        ),
+        (&["f(x):=Normal(0,1,x,false)", "f(1)"][..], "0.2419707245"),
+        (&["n:=10", "1-Binomisk(n,0.3,3,true)"][..], "0.3503892816"),
+        (&["p:=1.3", "Binomisk(10,p,3,false)"][..], "ERR prob.p"),
+        (&["p:=1.3", "1-Binomisk(10,p,3)"][..], "ERR prob.p"),
+        // Uendret: en funksjon av x står som funksjon.
+        (&["f(x):=Normal(0,1,x,false)"][..], "f(x) = Normal(0, 1, x, false)"),
+    ]
+    .iter()
+    .filter_map(|(rows, want)| {
+        let got = exact(rows);
+        let ok = if want.starts_with("ERR") { got == *want } else { got.ends_with(want) };
+        (!ok).then(|| format!("{rows:?}\n    ventet: … {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    check(&failures);
+}
+
+/// L4-C-3: raden følger variabelen den regnet med.
+#[test]
+fn distribution_rows_follow_their_variables() {
+    let mut session = Session::new();
+    for (row, text) in [(1, "n:=10"), (2, "Binomisk(n,0.3,3,false)"), (1, "n:=12")] {
+        assert!(matches!(session.cas_eval(row, text, CasMode::Exact), CasResult::Ok { .. }));
+    }
+    let rows = to_value(session.cas_rows()).unwrap();
+    let shown = rows[1]["output"]["text"].as_str().unwrap().to_owned();
+    // P(X = 3) for n = 12 og p = 0.3.
+    assert_eq!(shown, "0.2397004256");
+}
+
+/// L4-C-6: meldingen sier hvilken parameter som er feil, og en liste som argument gir meldingen
+/// om lister.
+#[test]
+fn distribution_errors_name_the_parameter() {
+    let failures: Vec<String> = [
+        ("Binomisk(10,0.3,{0,1,2,3},false)", "ERR cas.notList"),
+        ("Normal(0,-1,1)", "ERR prob.sigmaPositive"),
+        ("Binomisk(10,1.3,3,false)", "ERR prob.p"),
+        ("Binomisk(10.5,0.3,3,false)", "ERR prob.n"),
+        ("Poisson(-1,2)", "ERR prob.positiveLimit"),
+    ]
+    .iter()
+    .filter_map(|(row, want)| {
+        let got = exact(&[row]);
+        (got != *want).then(|| format!("{row}\n    ventet: {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    check(&failures);
 }

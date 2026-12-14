@@ -253,8 +253,9 @@ fn zip_shadows_local_definitions_in_graphics() {
 fn invalid_distribution_parameters_and_bare_r2_are_errors() {
     let mut s = Session::new();
     for (i, input, code) in [
-        (1, "Binomisk(10,1.3,3,false)", "prob.commandParameters"),
-        (2, "Normal(0,-1,1)", "prob.commandParameters"),
+        // Meldingen sier hvilken parameter som er feil (R2-STAT, L4-C-6).
+        (1, "Binomisk(10,1.3,3,false)", "prob.p"),
+        (2, "Normal(0,-1,1)", "prob.sigmaPositive"),
         (3, "InversT(5,1.5)", "prob.commandParameters"),
         (4, "Binomisk(10,0.3)", "prob.commandArity"),
         (5, "R2({(1,2),(2,3.9),(3,6.1),(4,8)})", "fit.input"),

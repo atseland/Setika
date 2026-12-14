@@ -1191,6 +1191,17 @@ fn run(
         return Outcome { used, ..ok(&readable(&result), shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
+    // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
+    // desimaltall (L4-C-3).
+    let distributions = std::cell::Cell::new(false);
+    let computed = |a: Expr| match crate::probability::computed_in_answer(&a, c) {
+        Some(found) => {
+            distributions.set(true);
+            found
+        }
+        None => Ok(a),
+    };
+    let answer = answer.and_then(computed);
     // `approximate`: motoren regnet numerisk, og svaret rundes og skrives med desimaler.
     // `rounded_by_command`: `Numerisk` avrundet et tall; sifrene står, men svaret og radene som
     // bruker det, får `≈` (rettingsrunde 1).
@@ -1200,7 +1211,7 @@ fn run(
     let solve = crate::solve_note::operation(&asked);
     use commands::CasOp;
     let carried = if mode == CasMode::Numeric && answer.is_ok() {
-        cas.evaluate(CasMode::Exact, &expr, definitions).ok()
+        cas.evaluate(CasMode::Exact, &expr, definitions).and_then(computed).ok()
     } else {
         answer
             .as_ref()
@@ -1212,14 +1223,16 @@ fn run(
     // Brukerens valg 2026-12-07: en rad med desimaltall, direkte eller via en definisjon, har
     // praktiske tall som svaret skal skrives med desimaler. Det samme gjelder når motoren selv
     // har regnet en del numerisk, så en desimalbrøk aldri står som eksakt.
-    let decimal_row = mode != CasMode::Numeric
-        && (approximate
-            || skolecas_cas::has_decimal(&expr)
-            || used.iter().any(|n| {
-                definitions
-                    .get(n)
-                    .is_some_and(|d| d.pieces.iter().any(|p| skolecas_cas::has_decimal(&p.value)))
-            }));
+    // Fordelinger regnet ut i svaret er desimaltall i begge modusene (L4-C-3).
+    let decimal_row = distributions.get()
+        || mode != CasMode::Numeric
+            && (approximate
+                || skolecas_cas::has_decimal(&expr)
+                || used.iter().any(|n| {
+                    definitions.get(n).is_some_and(|d| {
+                        d.pieces.iter().any(|p| skolecas_cas::has_decimal(&p.value))
+                    })
+                }));
     // Svaret før det ble skrevet med desimaler; en avrundet verdi får `≈`.
     let mut exact_text = None;
     let mut exact_answer = None;
