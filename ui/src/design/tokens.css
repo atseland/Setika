@@ -78,7 +78,8 @@
   --font-display: Figtree, "Trebuchet MS", system-ui, sans-serif;
   --font-tekst: "Atkinson Hyperlegible Next", Verdana, system-ui, sans-serif;
   --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, Menlo, monospace;
-  --font-matte: "STIX Two Math", "Cambria Math", "STIX Two Text", "Times New Roman", serif;
+  --font-matte: "Lete Sans Math", var(--font-stix);
+  --font-stix: "STIX Two Math", "Cambria Math", "STIX Two Text", "Times New Roman", serif;
   --font-dysleksi: OpenDyslexic, "Atkinson Hyperlegible Next", Verdana, sans-serif;
   /* Brøkdelen av loggen som står tom under siste rad, så siste svar kan rulles opp på tavla. */
   --logg-hale: 50%;
@@ -133,6 +134,9 @@
 .formel-stor { font-family: var(--font-matte); font-size: 32px; line-height: 1.2; font-weight: 400; }
 .objektnavn { font-family: var(--font-matte); font-size: 24px; line-height: 1.1; font-weight: 400; font-style: italic; }
 .dysleksi-tekst { font-family: var(--font-dysleksi); font-size: 17px; line-height: 1.8; font-weight: 400; letter-spacing: 0.05em; }
+@font-face { font-family: "Lete Sans Math"; src: url("fonts/LeteSansMath.otf") format("opentype"); font-weight: 400; font-display: swap; }
+[data-math-font="stix"] { --font-matte: var(--font-stix); }
+[data-math-font="lete"] { --font-matte: "Lete Sans Math", var(--font-stix); }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 

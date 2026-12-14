@@ -549,6 +549,7 @@
   "prefs.theme.system": "Som systemet",
   "prefs.theme.light": "Lyst",
   "prefs.theme.dark": "Mørkt",
+  "prefs.mathFont": "Matematikkskrift",
   "prefs.fontSize": "Skriftstørrelse",
   "prefs.rounding": "Avrunding",
   "prefs.rounding.standard": "Standard (10 gjeldende siffer)",

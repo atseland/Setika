@@ -7,7 +7,8 @@ import { createStore, snapshot } from "solid-js";
 import { patterns, setPatterns } from "../../shared/a11y";
 import type { ViewId } from "../../backend/api";
 import { APPS, type AppId } from "../../state/layout";
-import type { PythonFigures, PythonSettings } from "../../generated/dto";
+import Formula from "../common/Formula";
+import type { MathFont, PythonFigures, PythonSettings } from "../../generated/dto";
 import { language, LANGUAGES, setLanguage, t, type Key, type Language } from "../../i18n";
 import {
   appSettings,
@@ -162,6 +163,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   // Valgene som hører til appen og ikke dokumentet.
   const app = appSettings();
   const [hidden, setHidden] = createSignal<string[]>(app?.hiddenApps ?? []);
+  const [mathFont, setMathFont] = createSignal<MathFont>(app?.mathFont ?? "lete");
   const [dyslexia, setDyslexia] = createSignal(app?.dyslexia ?? false);
   const [largeScreen, setLargeScreen] = createSignal(app?.largeScreen ?? false);
   const [figures, setFigures] = createSignal<PythonFigures>(app?.pythonFigures ?? "asPython");
@@ -204,6 +206,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       await saveAppSettings({
         ...(size !== current?.fontSize && { fontSize: size }),
         hiddenApps: hidden(),
+        mathFont: mathFont(),
         dyslexia: dyslexia(),
         largeScreen: largeScreen(),
         pythonFigures: figures(),
@@ -454,6 +457,15 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         options={THEMES.map((v) => [v, t(`prefs.theme.${v}`)])}
         onChange={chooseTheme}
       />
+      <Segment<MathFont>
+        label="prefs.mathFont"
+        value={mathFont()}
+        options={[["lete", "Lete Sans Math"], ["stix", "STIX Two Math"]]}
+        onChange={setMathFont}
+      />
+      <div data-math-font={mathFont()} class="math-preview">
+        <Formula latex={"x = 1 \\pm \\sqrt{3}"} />
+      </div>
       <Segment<number>
         label="view.textSize"
         value={nearestTextStep(chosenFont())}

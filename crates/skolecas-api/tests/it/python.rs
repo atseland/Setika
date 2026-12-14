@@ -235,6 +235,9 @@ fn app_wide_display_options_default_are_cleaned() {
         call(&mut Host::new(Some(data.to_path_buf())), "app_settings", json!({})).unwrap()
     };
     let fresh = load(&data);
+    assert_eq!(fresh["mathFont"], "lete");
+    fs::write(data.join("settings.json"), r#"{"mathFont":"stix"}"#).unwrap();
+    assert_eq!(load(&data)["mathFont"], "stix");
     assert_eq!(
         (&fresh["hiddenApps"], &fresh["dyslexia"], &fresh["largeScreen"], &fresh["pythonFigures"]),
         (&json!([]), &json!(false), &json!(false), &json!("asPython"))

@@ -209,11 +209,13 @@ export async function refreshSettings() {
 createRoot(() => {
   createEffect(
     () => ({
+      mathFont: appSettings()?.mathFont ?? "lete",
       dyslexia: appSettings()?.dyslexia ?? false,
       large: appSettings()?.largeScreen ?? false,
     }),
-    ({ dyslexia, large }) => {
+    ({ dyslexia, large, mathFont }) => {
       const root = document.documentElement;
+      root.dataset.mathFont = mathFont;
       root.toggleAttribute("data-dysleksi", dyslexia);
       root.toggleAttribute("data-storskjerm", large);
     },

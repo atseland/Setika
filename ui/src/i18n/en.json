@@ -549,6 +549,7 @@
   "prefs.theme.system": "Same as system",
   "prefs.theme.light": "Light",
   "prefs.theme.dark": "Dark",
+  "prefs.mathFont": "Math font",
   "prefs.fontSize": "Font size",
   "prefs.rounding": "Rounding",
   "prefs.rounding.standard": "Standard (10 significant figures)",

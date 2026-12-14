@@ -24,7 +24,7 @@ pub struct Grid {
 
 impl Default for Grid {
     fn default() -> Self {
-        Grid { nu: 100, nv: 100, lines: 20 }
+        Grid { nu: 100, nv: 100, lines: 10 }
     }
 }
 

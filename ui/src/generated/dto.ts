@@ -872,6 +872,9 @@ export type PythonLayout = "auto" | "side" | "stacked";
 /** Hvor mye av kjøringen som leses opp. */
 export type PythonVerbosity = "all" | "summary" | "status";
 
+/** Skrift for satt matematikk i visningen. */
+export type MathFont = "lete" | "stix";
+
 /** Hvordan figurer fra Python (matplotlib) vises. */
 export type PythonFigures = "asPython" | "readable";
 
@@ -909,6 +912,7 @@ export interface AppSettings {
    * synlig.
    */
   hiddenApps: string[];
+  mathFont: MathFont;
   /** Lesemodus for dysleksi. */
   dyslexia: boolean;
   /**

@@ -2,6 +2,7 @@
 // Feltet selv er `components/MathField.tsx`; veien mellom feltets LaTeX og motorens tekst er
 // `latexBridge.ts`. Korpuset `crates/skolecas-expr/tests/data/mathlive-corpus.json` viser hva
 // tastingen gir (spiken M0, B15).
+import lete from "../design/fonts/LeteSansMath.otf?url";
 import type { MathfieldElement } from "mathlive";
 import { track } from "../backend/transport";
 import textRegular from "@fontsource/stix-two-text/files/stix-two-text-latin-400-normal.woff2?url";
@@ -51,16 +52,16 @@ export function harden(field: MathfieldElement) {
 }
 
 /**
- * STIX i feltet (brukerens valg f). MathLive setter matte i KaTeX-familiene; bokstaver, sifre og
- * gresk i `KaTeX_Main` og `KaTeX_Math` hentes her fra STIX Two Text (samme filer som svarene).
+ * Valgt matematikkfont i feltet. MathLive setter matte i KaTeX-familiene; bokstaver, sifre og
+ * gresk i `KaTeX_Main` og `KaTeX_Math` hentes fra Lete Sans Math eller STIX Two Text.
  * Reglene står etter MathLives egne, så de vinner for tegnene i `unicode-range`; alt annet
  * (store parenteser, rottegn, AMS-tegn) blir KaTeX.
  */
-function stixFaces() {
+function fieldFaces(stix: boolean) {
   const LATIN = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2212";
   const GREEK = "U+0370-03FF";
   const face = (family: string, style: string, weight: number, url: string, range: string) =>
-    `@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(${url}) format("woff2");unicode-range:${range}}`;
+    `@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(${stix ? url : lete});unicode-range:${range}}`;
   return [
     face("KaTeX_Main", "normal", 400, textRegular, LATIN),
     face("KaTeX_Main", "italic", 400, textItalic, LATIN),
@@ -93,7 +94,11 @@ export function loadMathlive() {
       mathlive.MathfieldElement.computeEngine = null;
       const style = document.createElement("style");
       style.dataset.mathlive = "";
-      style.textContent = stixFaces();
+      const updateFont = () => {
+        style.textContent = fieldFaces(document.documentElement.dataset.mathFont === "stix");
+      };
+      updateFont();
+      new MutationObserver(updateFont).observe(document.documentElement, { attributeFilter: ["data-math-font"] });
       document.head.append(style);
       return mathlive;
     })

@@ -132,6 +132,7 @@ const TYPES: &[Entry] = &[
     out(SETTINGS, "DocSettings", "DocSettings"),
     out(SETTINGS, "PythonLayout", "PythonLayout"),
     out(SETTINGS, "PythonVerbosity", "PythonVerbosity"),
+    out(SETTINGS, "MathFont", "MathFont"),
     out(SETTINGS, "PythonFigures", "PythonFigures"),
     out(SETTINGS, "PythonSettings", "PythonSettings"),
     out(SETTINGS, "AppSettings", "AppSettings"),

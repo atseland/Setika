@@ -168,6 +168,8 @@ pub struct AppSettings {
     /// synlig.
     #[serde(deserialize_with = "lenient")]
     pub hidden_apps: Vec<String>,
+    #[serde(deserialize_with = "lenient")]
+    pub math_font: MathFont,
     /// Lesemodus for dysleksi.
     #[serde(deserialize_with = "lenient")]
     pub dyslexia: bool,
@@ -178,6 +180,15 @@ pub struct AppSettings {
     /// Hvordan figurer fra Python vises.
     #[serde(deserialize_with = "lenient")]
     pub python_figures: PythonFigures,
+}
+
+/// Skrift for satt matematikk i visningen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MathFont {
+    #[default]
+    Lete,
+    Stix,
 }
 
 /// Hvordan figurer fra Python (matplotlib) vises.

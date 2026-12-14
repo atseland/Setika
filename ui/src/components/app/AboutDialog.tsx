@@ -6,6 +6,7 @@ import { version } from "../../../package.json";
 import LICENSE from "../../../../LICENSE?raw";
 import NOTICE from "../../../../NOTICE?raw";
 import licenses from "../../generated/licenses.json";
+import lete from "../../../../docs/lisenser/LeteSansMath-OFL.txt?raw";
 import dyslexic from "../../../../docs/lisenser/OpenDyslexic-OFL.txt?raw";
 import fontsTable from "../../../../docs/lisenser-skrifter.md?raw";
 import pythonTable from "../../../../docs/lisenser-python.md?raw";
@@ -55,6 +56,7 @@ const groups = [
   {
     title: "about.libraries",
     parts: [
+      { name: "Lete Sans Math", license: "OFL-1.1", text: lete },
       { name: "OpenDyslexic", license: "OFL-1.1", text: dyslexic },
       ...licenses.parts.map(({ name, license, indices, source }) => ({
         name,
