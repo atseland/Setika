@@ -74,7 +74,7 @@ Hver oppgave har ett Python-program. Det finnes ingen filfaner.
 
 ## Sannsynlighet
 
-- **Panel** med segmentet Fordelinger / Hypotesetest, valg av fordeling og en rad per parameter (felt og glider). Under kommer valg av intervall (P(X ≤ b), P(a ≤ X ≤ b), P(X ≥ a)), formelkortet og «Forventning og spredning» som kan foldes ut.
+- **Panel** med segmentet Fordelinger / Hypotesetest, valg av fordeling og en rad per parameter (felt og glider). Under kommer valg av intervall (P(X ≤ b), P(a ≤ X ≤ b), P(X ≥ a)), formelkortet med knappen «Sett inn i besvarelsen» (`.probability-post`, `tekstknapp kant`, bare når det finnes et svar) og «Forventning og spredning» som kan foldes ut. Knappen legger utregningen som vises, til som en post nederst i CAS-loggen, altså i den siste deloppgaven (se CASrad), og bekrefter med en beskjed («Satt inn i besvarelsen: …»). Panelets egen tilstand lagres som før og er noe annet enn postene.
 - **Diagramkort** med segmentet Graf / Tabell og knappene Kumulativ og Normaltilnærming.
 
 ## Kalkulator

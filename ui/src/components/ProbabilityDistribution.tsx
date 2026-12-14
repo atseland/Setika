@@ -5,7 +5,7 @@ import type { JSX } from "@solidjs/web";
 import { documentEpoch } from "../documentScope";
 import { newest, serial } from "../queue";
 import { arrowNav } from "../focus";
-import { t, type Key } from "../i18n";
+import { errorText, t, type Key } from "../i18n";
 import {
   commit,
   DISTRIBUTIONS,
@@ -25,7 +25,8 @@ import {
   type Settings,
   fieldErrorText,
 } from "../probability";
-import { fail, revision } from "../state";
+import { change as apply, fail, revision } from "../state";
+import { inform } from "../toast";
 import ProbabilityChart from "./ProbabilityChart";
 import ProbabilitySwitch from "./ProbabilitySwitch";
 import ProbabilityTable from "./ProbabilityTable";
@@ -162,6 +163,18 @@ export default function ProbabilityDistribution() {
       if (now.a !== asked.a || now.b !== asked.b) return;
       change({ ...now, a: next.a, b: next.b });
     }).catch(fail);
+  }
+
+  /** Utregningen som er vist, som en post nederst i besvarelsen (B20). */
+  async function post() {
+    const born = documentEpoch();
+    const reply = await apply(probabilityApi.post(s()));
+    if (!reply || born !== documentEpoch()) return;
+    if (reply.status === "error") inform(() => errorText(reply), "error");
+    else {
+      const text = reply.row.input;
+      inform(() => t("probability.posted", { post: text }));
+    }
   }
 
   const parameterText = (p: Parameter) => s().params[s().distribution]?.[p.key] ?? p.text;
@@ -481,6 +494,15 @@ export default function ProbabilityDistribution() {
                   )}
                 </Show>
               </div>
+              <Show when={result()}>
+                <button
+                  type="button"
+                  class="tekstknapp kant probability-post"
+                  onClick={() => void post()}
+                >
+                  {t("probability.post")}
+                </button>
+              </Show>
             </div>
           </div>
 

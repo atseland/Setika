@@ -147,6 +147,12 @@
   margin-top: -8px;
 }
 
+/* «Sett inn i besvarelsen» (B20): så bred som teksten, under svaret. */
+.probability-post {
+  align-self: start;
+  justify-self: start;
+}
+
 .ss-momenter summary .ik {
   transition: transform 0.15s;
 }

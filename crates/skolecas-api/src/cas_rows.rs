@@ -39,6 +39,8 @@ pub(crate) struct Row {
     /// Elevens valg om raden er med i besvarelsen (●/○); `None` gir regelen i
     /// [`crate::answers::included_by_rule`].
     pub included: Option<bool>,
+    /// Raden er en post fra sannsynlighetspanelet (B20); `input` er posten skrevet ut.
+    pub post: Option<crate::probability::Post>,
 }
 
 impl Row {
@@ -1222,6 +1224,22 @@ fn bare_r_squared(expr: &Expr, definitions: &Definitions) -> bool {
             .is_some_and(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))
 }
 
+/// Svaret på en fordeling, `read` med alle sifrene: visningen har ti, og et avrundet tall får `≈`
+/// (T2-G-1). Postene fra sannsynlighetspanelet (B20) skrives med samme regel.
+pub(crate) fn distribution_lines(
+    mode: CasMode,
+    read: &Expr,
+    degrees: bool,
+) -> (ValueDto, Vec<ResultLine>) {
+    let output = shown(&format::short_expr(&format::small_in_powers(read)));
+    let rounded = output.text != shown(read).text;
+    let mut lines = result::row(mode, read, output.clone(), degrees);
+    if rounded && let Some(line) = lines.first_mut() {
+        line.sign = ResultSign::Approx;
+    }
+    (output, lines)
+}
+
 fn run(
     mode: CasMode,
     expr: Expr,
@@ -1268,15 +1286,9 @@ fn run(
         };
         // Fordelingene regnes mot objektene, ikke av motoren.
         let used = expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
-        // Tallet har alle sifrene; visningen har ti, og et avrundet tall får `≈` (T2-G-1).
         let read = readable(&result);
-        let shown_result = shown(&format::short_expr(&format::small_in_powers(&read)));
-        let rounded = shown_result.text != shown(&read).text;
-        let mut outcome = Outcome { used, ..ok(&read, shown_result, result) };
-        if rounded && let Some(line) = outcome.lines.first_mut() {
-            line.sign = ResultSign::Approx;
-        }
-        return outcome;
+        let (shown_result, lines) = distribution_lines(mode, &read, c.degrees());
+        return Outcome { used, lines, ..ok(&read, shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
@@ -1648,6 +1660,21 @@ fn pass(
             out.push(marker_row(row, saved, letter, first));
             traces.push(Trace::marker(saved));
             redone.push(false);
+            continue;
+        }
+        // En post fra sannsynlighetspanelet (B20) regnes ut av panelet, alltid på nytt: parametrene
+        // kan være glidere. Sannsynligheten går videre til `$n` som fra en fordelingskommando, og
+        // radene som viser til posten, regnes derfor også alltid ut på nytt.
+        if let Some(post) = &saved.post {
+            let value = post.value(c);
+            let mut trace = Trace::marker(saved);
+            trace.result = value.as_ref().ok().cloned();
+            results.push(trace.result.clone());
+            marks.push(BTreeSet::new());
+            locals.pass(row, None);
+            out.push(post_row(row, saved, value));
+            traces.push(trace);
+            redone.push(true);
             continue;
         }
         let owns: Vec<u64> = saved
@@ -2047,6 +2074,7 @@ fn pass(
             can_check,
             offer,
             subtask: None,
+            post: false,
         });
     }
     Some(Pass { dtos: out, results, figure_definitions, owned: locals.owned, redone, traces })
@@ -2315,6 +2343,30 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         can_check: false,
         offer: None,
         subtask: Some(letter),
+        post: false,
+    }
+}
+
+/// En post fra sannsynlighetspanelet (B20): svaret regnet ut mot objektene nå, skrevet med samme
+/// regel som en fordeling i en CAS-rad ([`distribution_lines`]).
+fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto {
+    let (output, result, error) = match value {
+        Ok(read) => {
+            let (output, lines) = distribution_lines(CasMode::Exact, &read, false);
+            (Some(output), lines, None)
+        }
+        Err(error) => (None, Vec::new(), Some(error)),
+    };
+    CasRowDto {
+        status: if error.is_some() { CasStatus::Error } else { CasStatus::Ok },
+        output,
+        result,
+        error,
+        number_only: true,
+        subtask: None,
+        post: true,
+        // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
+        ..marker_row(row, saved, 'a', row)
     }
 }
 
@@ -3971,6 +4023,7 @@ pub(crate) fn adopt(
         interpretation: None,
         flipped: false,
         included: None,
+        post: None,
     });
     Ok(kept)
 }
@@ -4250,6 +4303,7 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
             interpretation: None,
             flipped: false,
             included: None,
+            post: None,
         });
         groups.add_row(id, &rows[rows.len() - 1].input);
         owned.extend(owned_with(c, &groups, id));

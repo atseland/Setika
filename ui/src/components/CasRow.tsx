@@ -49,7 +49,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // matte (brukerens valg g), og fokus på den gjør den til et felt.
   const chosen = () =>
     graphTarget() !== undefined ? graphTarget() === slot().object : current() === row;
-  const editing = () => current() === row || changed(row) || failure() !== undefined;
+  // En post fra sannsynlighetspanelet (B20) skrives ikke i: den endres i panelet og slettes her.
+  const editing = () =>
+    !slot().post && (current() === row || changed(row) || failure() !== undefined);
   const latex = () => slot().inputDisplay ?? (slot().inputViewLatex || undefined);
   const isMarked = () => {
     const found = object();
@@ -184,6 +186,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 onFocus={() => {
                   setGraphTarget(undefined);
                   setActive(row);
+                }}
+                // En post blir ikke et felt; piltastene flytter likevel som fra et felt.
+                onKeyDown={(event) => {
+                  if (!slot().post) return;
+                  if (event.key === "ArrowUp") focusRow(row - 1);
+                  else if (event.key === "ArrowDown") focusRow(row + 1);
+                  else return;
+                  event.preventDefault();
                 }}
               >
                 <Show when={!linearCas() && !subtask() && latex()} fallback={slot().input}>
@@ -320,6 +330,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                   )}
                 </Show>
               </Show>
+              <Show when={slot().post}>
+                <span class="cas-tag">{t("cas.tag.post")}</span>
+              </Show>
               {/* Bytter svaret i denne raden mellom eksakt form og desimalform. */}
               <Show when={slot().alternate}>
                 <button
@@ -445,7 +458,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
-          <Show when={chosen() && slot().status === "ok"}>
+          <Show when={chosen() && slot().status === "ok" && !slot().post}>
             <NextSteps ctx={ctx} row={row} saved figure={slot().figure} object={slot().object} />
           </Show>
         </Show>

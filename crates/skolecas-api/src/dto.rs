@@ -494,6 +494,11 @@ pub struct CasRowDto {
     /// loggen. Utledes av inndataen, så det lagres ikke.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subtask: Option<String>,
+    /// Raden er en post fra sannsynlighetspanelet (B20): `input` er posten skrevet ut
+    /// (`Binomisk(20, 0.3): P(X ≥ 8)`), og svaret er regnet ut av panelet. Raden kan ikke
+    /// redigeres, bare slettes og tas med eller ut av besvarelsen. Utledes av raden.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub post: bool,
 }
 
 /// Tilbudet en rad får når den står på feil flate (to flater, `docs/to-flater.md`).

@@ -85,3 +85,14 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 - T2-C-6 til T2-C-12.
 - T3-C-4, T3-C-5 og T3-C-6.
 - T4-C-3 til T4-C-6.
+
+## B20
+
+**Status (grenen `t3/include-probability-answers`, 2026-12-14):** bygget etter brukerens valg O3 (2026-12-14): posten i deloppgaven, filformat 3.5. Grafen og hypotesetestene er ikke med (brukerens valg).
+- [kode] Knappen «Sett inn i besvarelsen» i sannsynlighetspanelet (`ProbabilityDistribution.tsx`) sender innstillingene som vises, til `probability_post`. Motoren legger en post nederst i 2D-loggen, altså i den siste deloppgaven, der en ny CAS-rad også havner (`Session::cas_add_post`). Posten følger ●/○, Slett og Angre som andre rader.
+- [kode] Posten lagrer fordeling, parametre, intervall og grensene (`probability::Post`), i fila som feltet `probability` på CAS-raden (`skolecas-doc`, format 3.5). Inndatateksten skrives ut fra posten, og svaret regnes ut på nytt hver gang loggen regnes (`cas_rows::post_row`). Det lagrede svaret er ikke fasit. Filer i 3.4 og eldre åpnes uendret.
+- [kode] Visning i loggen, besvarelsen og PDF-en: «Binomisk(20, 0.3): P(X ≥ 8)» og svaret `≈ 0.2277282026`. `=`/`≈` og antall sifre følger regelen for fordelingskommandoer i CAS (ti sifre). I loggen er posten ikke et felt, har merket «Sannsynlighet» og verken øye eller «Neste steg».
+- [kode] `probability_save` beholder panelets siste tilstand som før.
+- [kode] Rettet etter GPT-kontrollen (F1, [B20-kontroll-gpt.md](B20-kontroll-gpt.md)): `$n` til en post gir sannsynligheten med full presisjon, som fra fordelingskommandoen, og radene som viser til posten, regnes ut på nytt sammen med den (`cas_rows::pass`). F2 og F3 er ikke rettet.
+- Avvik fra briefen: eksempelet «≈ 0,2277» får ikke komma eller fire sifre. Dokumentet har ingen innstilling for desimaltegn (CAS viser `.`), og CAS-regelen gir ti sifre.
+- Tester: `probability_posts.rs` i skolecas-api (lagring, omregning, 3.4-fil uendret, ●/○, angre, glider, slettet parameter), utvidet `every_row_choice_survives_the_tag` og e2e i `besvarelse.test.mjs` (to poster i to deloppgaver, besvarelsen, PDF-forhåndsvisningen, lagre og åpne).

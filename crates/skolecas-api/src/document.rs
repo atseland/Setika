@@ -88,6 +88,10 @@ const FLIP: char = '^';
 /// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
 const INCLUDE: char = '*';
 
+/// Først i merket til en post fra sannsynlighetspanelet (B20), fulgt av posten som JSON. Et merke
+/// for en vanlig rad starter med modusen, et ord.
+const POST: char = '@';
+
 /// Foran id-en til objektet i merket. Uten står navnet der, slik det er lest fra en fil.
 const BY_ID: char = '#';
 
@@ -99,6 +103,14 @@ pub(crate) fn text_row(row: &Row) -> TextRow {
 
 /// Raden med `shown` (id-en med [`BY_ID`] foran, eller navnet) som objektet den viser.
 fn tagged(row: &Row, shown: Option<String>) -> TextRow {
+    if let Some(post) = &row.post {
+        let mut tag = format!("{POST}{}", serde_json::to_string(post).unwrap_or_default());
+        if let Some(included) = row.included {
+            tag.push(INCLUDE);
+            tag.push(if included { '1' } else { '0' });
+        }
+        return TextRow { input: row.input.clone(), tag };
+    }
     let mut tag = serde_json::to_value(row.mode)
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
@@ -130,6 +142,20 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 Some((rest, "0")) => (rest, Some(false)),
                 _ => (r.tag.as_str(), None),
             };
+            // JSON-en i en post slutter med `}`, så `*` over er valget ●/○, ikke en del av posten.
+            if let Some(post) =
+                tag.strip_prefix(POST).and_then(|json| serde_json::from_str(json).ok())
+            {
+                return Row {
+                    input: r.input.clone(),
+                    mode: CasMode::Exact,
+                    graphics: None,
+                    interpretation: None,
+                    flipped: false,
+                    included,
+                    post: Some(post),
+                };
+            }
             let (flipped_tag, flipped) = match tag.strip_suffix(FLIP) {
                 Some(rest) => (rest, true),
                 None => (tag, false),
@@ -157,6 +183,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 interpretation,
                 flipped,
                 included,
+                post: None,
             }
         })
         .collect()
@@ -346,6 +373,7 @@ pub(crate) fn write(
             interpretation: row.interpretation,
             flipped: row.flipped,
             included: row.included,
+            probability: row.post.as_ref().and_then(|p| serde_json::to_value(p).ok()),
             output: result.output.as_ref().map(|o| CasOutput {
                 text: o.text.clone(),
                 latex: Some(o.latex.clone()),
@@ -449,13 +477,19 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
         .cas_rows
         .iter()
         .map(|r| {
+            // En post som kan leses, er fasit for teksten; ellers står raden som en vanlig rad.
+            let post: Option<crate::probability::Post> =
+                r.probability.as_ref().and_then(|p| serde_json::from_value(p.clone()).ok());
             let row = Row {
-                input: r.input.clone(),
+                input: post
+                    .as_ref()
+                    .map_or_else(|| r.input.clone(), crate::probability::Post::text),
                 mode: api_mode(r.mode),
                 graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,
                 included: r.included,
+                post,
             };
             tagged(&row, r.graphics.clone())
         })
@@ -512,10 +546,31 @@ mod tests {
                             interpretation,
                             flipped,
                             included,
+                            post: None,
                         });
                     }
                 }
             }
+        }
+        // En post (B20) med tegnene merket ellers deles på, i parametrene og grensene.
+        let post: crate::probability::Post = serde_json::from_value(serde_json::json!({
+            "distribution": "binomial",
+            "params": { "n": "|a|*1", "p": "1/3~d^" },
+            "mode": "between",
+            "a": "#1|*0",
+            "b": "@b*1",
+        }))
+        .unwrap();
+        for included in [None, Some(true), Some(false)] {
+            written.push(Row {
+                input: post.text(),
+                mode: CasMode::Exact,
+                graphics: None,
+                interpretation: None,
+                flipped: false,
+                included,
+                post: Some(post.clone()),
+            });
         }
         c.set_rows(written.iter().map(text_row).collect());
         assert_eq!(rows(&c), written);
