@@ -5,8 +5,10 @@
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod dist;
+pub mod fraction;
 mod func;
 mod implicit;
+pub mod interval;
 pub mod limit;
 pub mod linear;
 mod ode;

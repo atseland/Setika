@@ -12,6 +12,7 @@ use skolecas_expr::msg;
 use skolecas_geo::{
     Conic, ConicShape, ConicType, Construction, GeoObject, GeoValue, ObjectId, Point2,
 };
+use skolecas_num::fraction;
 
 use crate::format::decimal_text;
 
@@ -58,33 +59,7 @@ pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
 
 /// `v` som brøk med liten nevner.
 fn rational(v: f64) -> Option<(i64, i64)> {
-    if !v.is_finite() || v.abs() > 1e12 {
-        return None;
-    }
-    let tolerance = EXACT * v.abs().max(1.0);
-    // Kjedebrøken gir de beste tilnærmingene i stigende nevner.
-    let (mut h0, mut h1, mut k0, mut k1) = (0i64, 1i64, 1i64, 0i64);
-    let mut x = v;
-    for _ in 0..40 {
-        let a = x.floor();
-        if a.abs() > 1e12 {
-            return None;
-        }
-        let h = (a as i64).checked_mul(h1)?.checked_add(h0)?;
-        let k = (a as i64).checked_mul(k1)?.checked_add(k0)?;
-        if k > DENOMINATOR {
-            return None;
-        }
-        (h0, h1, k0, k1) = (h1, h, k1, k);
-        if (h as f64 / k as f64 - v).abs() <= tolerance {
-            return Some((h, k));
-        }
-        x = 1.0 / (x - a);
-        if !x.is_finite() {
-            return None;
-        }
-    }
-    None
+    fraction::rational(v, DENOMINATOR, EXACT)
 }
 
 /// Teksten og LaTeX-en bygges side om side. Tallene skrives eksakt eller med desimaler.
@@ -346,33 +321,10 @@ impl Writer {
     }
 }
 
-fn divisor(a: i64, b: i64) -> i64 {
-    if b == 0 { a.abs() } else { divisor(b, a % b) }
-}
-
 /// Koeffisientene skalert så de blir små hele tall når forholdene mellom dem er brøker, ellers så
 /// det første leddet får koeffisienten én. Det første leddet er positivt.
 fn normalised(q: [f64; 6]) -> [f64; 6] {
-    let largest = q.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    let Some(pivot) = q.iter().copied().find(|v| v.abs() > 1e-12 * largest) else { return q };
-    let ratios = q.map(|v| if v.abs() <= 1e-12 * largest { 0.0 } else { v / pivot });
-    let whole = || -> Option<[f64; 6]> {
-        let parts = ratios.map(rational);
-        let mut multiple = 1i64;
-        for part in &parts {
-            let (_, k) = (*part)?;
-            multiple = multiple.checked_mul(k / divisor(multiple, k))?;
-            (multiple <= DENOMINATOR).then_some(())?;
-        }
-        let mut out = [0i64; 6];
-        for (slot, part) in out.iter_mut().zip(parts) {
-            let (h, k) = part?;
-            *slot = h.checked_mul(multiple / k)?;
-        }
-        let common = out.iter().fold(0, |g, v| divisor(g, *v)).max(1);
-        Some(out.map(|v| (v / common) as f64))
-    };
-    whole().unwrap_or(ratios)
+    fraction::scale_to_integers(q, DENOMINATOR, EXACT)
 }
 
 fn written(conic: &Conic, general: bool, exact: bool) -> Option<ValueDto> {

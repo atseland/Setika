@@ -38,7 +38,8 @@ crates/
                     rotfinning (ett søk: `roots_in_checked`), numerisk integrasjon, differensiallikninger,
                     regresjon, statistikk (`summarize`: den ene flyttallsregningen for Sum, Maks, Snitt,
                     Median, kvartiler m.fl., og `exact`: nøyaktige summer for regnearket) og
-                    sannsynlighetsfordelinger.
+                    sannsynlighetsfordelinger (`interval`: haler, kvantiler og standardgrenser for
+                    sannsynlighetspanelet) og brøker med liten nevner (`fraction`).
   skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
                     `reduce` er den eksakte regningen for Sum, Produkt, Min, Maks, Snitt, Median,
@@ -48,7 +49,7 @@ crates/
   skolecas-space    3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
   skolecas-geo      Geometrikjernen og objektmodellen: objektgraf (DAG) med avhengigheter,
                     konstruksjonsverktøy, drag, angre/gjør om. Eier også regnearket og 3D-objektene
-                    i et dokument.
+                    i et dokument. `simplify`: linjeforenkling (Douglas–Peucker) av polylinjer.
   skolecas-doc      Dokumentmodell og lagring i eget format (.skcas = zip med JSON), grenser for
                     filinnhold, sikker skriving og listen over nylige filer.
   skolecas-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.

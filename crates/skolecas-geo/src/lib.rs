@@ -41,6 +41,7 @@ mod picks;
 mod polyline;
 mod polynomial;
 mod search;
+pub mod simplify;
 pub use search::WHOLE_LINE;
 mod distributions;
 mod engines;
