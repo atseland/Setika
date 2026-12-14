@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
 
-use super::registry::ENTRIES;
+use super::registry::entries;
 use super::*;
 use crate::{CalcResult, CasMode, CasResult, CasStatus, InputResult, SurfaceKind};
 
@@ -28,8 +28,7 @@ fn engines() -> Vec<(&'static str, Vec<&'static str>)> {
 #[test]
 fn every_name_the_engines_dispatch_is_documented() {
     let mut missing = Vec::new();
-    let documented: BTreeSet<String> =
-        ENTRIES.iter().flat_map(Entry::all_names).map(folded).collect();
+    let documented: BTreeSet<String> = entries().flat_map(Entry::all_names).map(folded).collect();
     for (engine, names) in engines() {
         missing.extend(
             names.iter().filter(|n| !documented.contains(&folded(n))).map(|n| (engine, *n)),
@@ -43,8 +42,7 @@ fn every_documented_name_is_dispatched_by_an_engine() {
     // Tegnene leses av leksikalanalysen som konstantene.
     const SYMBOLS: [&str; 2] = ["π", "∞"];
     let engines = engines();
-    let unknown: Vec<&str> = ENTRIES
-        .iter()
+    let unknown: Vec<&str> = entries()
         .flat_map(Entry::all_names)
         .filter(|name| !SYMBOLS.contains(name))
         .filter(|name| {
@@ -58,8 +56,7 @@ fn every_documented_name_is_dispatched_by_an_engine() {
 #[test]
 fn every_cas_usage_is_a_documented_signature() {
     for row in commands::of(Owner::Cas) {
-        let entry = ENTRIES
-            .iter()
+        let entry = entries()
             .find(|e| e.all_names().any(|n| n == row.name()))
             .unwrap_or_else(|| panic!("{} mangler", row.name()));
         assert!(
@@ -76,7 +73,7 @@ fn every_cas_usage_is_a_documented_signature() {
 #[test]
 fn every_documented_signature_fits_an_arity_in_the_command_table() {
     let mut wrong = Vec::new();
-    for entry in ENTRIES {
+    for entry in entries() {
         for name in entry.all_names() {
             let rows: Vec<_> = commands::COMMANDS
                 .iter()
@@ -95,7 +92,7 @@ fn every_documented_signature_fits_an_arity_in_the_command_table() {
 #[test]
 fn entries_are_complete() {
     let mut names = BTreeSet::new();
-    for entry in ENTRIES {
+    for entry in entries() {
         assert!(names.insert(entry.name()), "{} står to ganger", entry.name());
         assert!(entry.text.iter().all(|t| !t.is_empty()), "{}", entry.name());
         assert!(!entry.forms.is_empty(), "{}", entry.name());
@@ -236,7 +233,7 @@ fn spelled(entry: &Entry, line: &str, alias: &str) -> String {
 #[test]
 fn every_example_runs_in_every_field_it_claims() {
     let mut failures = Vec::new();
-    for entry in ENTRIES {
+    for entry in entries() {
         for (index, example) in entry.examples.iter().enumerate() {
             for field in Field::in_mask(example.contexts) {
                 if let Err(why) = run(entry, index, field, None) {
@@ -252,7 +249,7 @@ fn every_example_runs_in_every_field_it_claims() {
 #[test]
 fn every_english_example_runs_with_english_names() {
     let mut failures = Vec::new();
-    for entry in ENTRIES {
+    for entry in entries() {
         for (index, example) in entry.examples.iter().enumerate() {
             for field in Field::in_mask(example.contexts) {
                 if let Err(why) = run_in(entry, index, field, None, Language::En) {
@@ -295,8 +292,7 @@ fn every_parameter_word_is_translated() {
     // `x`, `a1`, `f(x, y)` og «…».
     let symbol =
         |w: &str| w.chars().nth(1).is_none_or(|second| second.is_ascii_digit() || second == '(');
-    let missing: BTreeSet<&str> = ENTRIES
-        .iter()
+    let missing: BTreeSet<&str> = entries()
         .flat_map(|e| e.forms.iter())
         .flat_map(|f| f.params.iter().copied())
         .filter(|w| !symbol(w) && !localize::WORDS.iter().any(|row| row[0] == *w))
@@ -306,8 +302,7 @@ fn every_parameter_word_is_translated() {
 
 #[test]
 fn every_field_a_signature_claims_has_an_example() {
-    let unproven: Vec<_> = ENTRIES
-        .iter()
+    let unproven: Vec<_> = entries()
         .filter_map(|e| {
             let shown = e.examples.iter().fold(0, |mask, x| mask | x.contexts);
             (shown != e.contexts()).then(|| (e.name(), Field::in_mask(e.contexts() & !shown)))
@@ -320,7 +315,7 @@ fn every_field_a_signature_claims_has_an_example() {
 #[test]
 fn every_suggested_alias_works_in_the_same_fields() {
     let mut failures = Vec::new();
-    for entry in ENTRIES {
+    for entry in entries() {
         for alias in &entry.names[1..] {
             for (index, example) in entry.examples.iter().enumerate() {
                 if spelled(entry, example.line, alias) == example.line {
@@ -516,7 +511,7 @@ fn the_full_list_starts_with_what_pupils_use_and_keeps_constants_apart() {
     };
     assert_eq!(constants(&all), ["e", "i", "inf", "pi"]);
     // Resten står etter kategori og navn, hver kommando én gang.
-    assert_eq!(all.len(), ENTRIES.len());
+    assert_eq!(all.len(), entries().count());
     let rest: Vec<_> = all.iter().filter(|i| i.group.is_none()).collect();
     assert!(rest.windows(2).all(|w| w[0].category <= w[1].category));
     // I én kategori er listen alfabetisk, med konstantene til slutt.
@@ -533,7 +528,7 @@ fn help_search_and_lookup() {
     let found = command_list("nullp", None, Language::Nb);
     assert_eq!(found[0].id, "Nullpunkt");
     assert_eq!(command_list("zeros", None, Language::En)[0].id, "Nullpunkt");
-    assert_eq!(command_list("", None, Language::Nb).len(), ENTRIES.len());
+    assert_eq!(command_list("", None, Language::Nb).len(), entries().count());
     let geometry = command_list("", Some(Category::Geometry), Language::Nb);
     assert!(geometry.iter().all(|i| i.category == Category::Geometry));
     let help = command_help("solve", Language::Nn);
@@ -614,7 +609,7 @@ const DISPATCHED: &[(&str, &[&str])] = &[
 #[test]
 fn no_name_stands_in_two_entries_unless_dispatched() {
     let mut found: std::collections::BTreeMap<&str, BTreeSet<&str>> = Default::default();
-    for entry in ENTRIES {
+    for entry in entries() {
         for name in entry.all_names() {
             found.entry(name).or_default().insert(entry.name());
         }
@@ -741,7 +736,7 @@ fn every_command_name_of_every_engine_is_read_as_a_call() {
 #[test]
 fn every_command_works_in_lower_case_in_every_field() {
     let mut failures = Vec::new();
-    for entry in ENTRIES {
+    for entry in entries() {
         for name in entry.all_names() {
             let lower = name.to_lowercase();
             // `root(…)` er n-te rot og har sin egen test; `r2` er en celle.
@@ -940,7 +935,7 @@ fn python_help_stays_outside_the_registry() {
     }
     assert!(command_help("python:finnes-ikke", Language::Nb).is_empty());
     // Ordene på Python-siden er uendret: registeret, forslagene og søket kjenner dem ikke.
-    assert!(ENTRIES.iter().all(|e| e.category != Category::Python));
+    assert!(entries().all(|e| e.category != Category::Python));
     assert!(!is_registered("math.sqrt"));
     let cas_sum: Vec<_> = command_help("sum", Language::Nb);
     assert!(cas_sum.iter().all(|h| h.category != Category::Python && !h.id.starts_with("python:")));

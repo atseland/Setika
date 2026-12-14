@@ -597,7 +597,7 @@ expr fordi leksikalanalysen er den laveste som trenger den.
   registrerte skrivemåten (`ParseContext::define_command`); finnes flere, vinner den første med stor
   forbokstav, så rekkefølgen i tabellen teller. Geometrien og fordelingene slår deretter opp
   nøyaktig, CAS og regnearket uten forskjell.
-- Hjelpetekstene (`skolecas-api/src/commands_help/registry.rs`) skriver navnene selv; testene der
+- Hjelpetekstene (`skolecas-api/src/commands_help/registry/`), en fil per seksjon, skriver navnene selv; testene der
   holder navn, signaturer og antall argumenter i takt med tabellen.
 - `skolecas-expr/tests/single_source.rs` feiler hvis en kildefil skriver et norsk eller felles kommandonavn som
   egen streng. Unntakene (ord brukt i en annen betydning) står i testen.

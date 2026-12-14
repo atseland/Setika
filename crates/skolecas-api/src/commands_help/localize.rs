@@ -168,8 +168,7 @@ pub(super) fn example(line: &str, language: Language) -> Cow<'_, str> {
 /// Ordet i et engelsk eksempel; `called` når det står foran en parentes.
 fn english(word: &str, called: bool) -> &str {
     if called {
-        return registry::ENTRIES
-            .iter()
+        return registry::entries()
             .find(|e| e.kind == Kind::Command && e.name() == word)
             .map_or(word, |e| e.preferred(Language::En));
     }
