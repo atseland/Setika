@@ -240,7 +240,7 @@ describe("Sannsynlighet", () => {
     await t.until(async () => (await stored()).test.kind === "chiIndependence", "lagringen");
   });
 
-  it("fordelingene virker som kommandoer i algebrafeltet", async () => {
+  it("fordelingene virker som kommandoer i CAS-raden", async () => {
     // Et rent tall uten navn blir et svar i raden, ikke et objekt (én flate, orkestratorens valg).
     const row = await t.casType("Binomial(10, 0.5, 3, true)");
     assert.equal(await t.casAnswer(row), "0.171875");

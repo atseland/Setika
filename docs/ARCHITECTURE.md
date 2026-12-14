@@ -222,7 +222,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
   `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1, også i regnearket. De tar én liste eller flere
-  ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små
+  ledd og betyr det samme i CAS-raden og kalkulatoren, uansett store og små
   bokstaver (`max` er et alias). Eksakt regning er `skolecas_cas::reduce`, flyttall er
   `skolecas_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
   regnemåten. Kallet med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) gir en feilmelding.
@@ -915,8 +915,8 @@ så lagring, angring og navnebytte følger med.
   DTO-ene.
 - Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Intervallformen
   (`Nullpunkt(f, a, b)`, også for `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og
-  `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS og
-  algebrafeltet feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
+  `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS-raden
+  feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
   fortsatt sine intervaller.
 
 ## Tall, vinkler og resultatform
