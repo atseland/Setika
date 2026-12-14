@@ -1,5 +1,5 @@
-// Utkastene til besvarelsen (src/answers.ts): tidtaker, bekreftet, avvist og flere endringer før
-// svar. Skrevet mot oppførselen før utkastmaskineriet ble delt med toppteksten (src/draft.ts), og
+// Utkastene til besvarelsen (src/answers/answers.ts): tidtaker, bekreftet, avvist og flere endringer før
+// svar. Skrevet mot oppførselen før utkastmaskineriet ble delt med toppteksten (src/answers/draft.ts), og
 // kjøres mot begge. Motoren (`call`) og tilstanden rundt er byttet ut.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +7,7 @@ const sent: { letter: string; text: string; task: number }[] = [];
 let answer: (text: string) => Promise<unknown> = async () => ({ active: 1 });
 const refresh = vi.fn();
 
-vi.mock("../src/transport", () => ({
+vi.mock("../src/backend/transport", () => ({
   call: vi.fn((_cmd: string, args: { letter: string; text: string; task: number }) => {
     sent.push(args);
     return answer(args.text);
@@ -24,8 +24,8 @@ vi.mock("../src/state", () => ({
 }));
 vi.mock("../src/python/store", () => ({ checkBeforeClosing: vi.fn() }));
 
-const mod = await import("../src/answers");
-const scope = await import("../src/documentScope");
+const mod = await import("../src/answers/answers");
+const scope = await import("../src/state/documentScope");
 
 const tick = () => vi.advanceTimersByTimeAsync(0);
 

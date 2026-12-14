@@ -1,7 +1,7 @@
-import { refreshSettings } from "./prefs";
+import { refreshSettings } from "./state/prefs";
 // Delt tilstand. Innholdet eies av Rust; her ligger en kopi og valgene for visningen.
 import { createEffect, createRoot, createSignal, untrack } from "solid-js";
-import { reducedMotion } from "./a11y";
+import { reducedMotion } from "./shared/a11y";
 import {
   api,
   type CasRow,
@@ -9,8 +9,8 @@ import {
   type ObjectDto,
   type Slider,
   type SweepPhase,
-} from "./api";
-import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./documentScope";
+} from "./backend/api";
+import { enterDocument, enterSurface, onNewDocument, onSurfaceChange } from "./state/documentScope";
 import { t } from "./i18n";
 import {
   call,
@@ -27,13 +27,13 @@ import {
   reasonText,
   track,
   webGeneration,
-} from "./transport";
-import { warnUser } from "./toast";
-import { coalescing } from "./queue";
-import { inMotion, setAnimating, setDragging } from "./calm";
-import type { Shelves } from "./customToolsApi";
+} from "./backend/transport";
+import { warnUser } from "./state/toast";
+import { coalescing } from "./backend/queue";
+import { inMotion, setAnimating, setDragging } from "./state/calm";
+import type { Shelves } from "./backend/customToolsApi";
 import type { Snapshot, Subtasks, TaskList } from "./generated/dto";
-import { applyObjects, applyRows, OutOfStep } from "./listChanges";
+import { applyObjects, applyRows, OutOfStep } from "./state/listChanges";
 
 // Bare denne modulen skriver innholdet; resten leser.
 const [objects, setObjects] = createSignal<ObjectDto[]>([]);

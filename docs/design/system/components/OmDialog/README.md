@@ -1,4 +1,4 @@
-Kode: ui/src/components/AboutDialog.tsx, ui/src/components/SettingsDialogs.tsx, ui/src/styles/dialog.css
+Kode: ui/src/components/app/AboutDialog.tsx, ui/src/components/settings/SettingsDialogs.tsx, ui/src/styles/dialog.css
 
 # Om-dialog
 

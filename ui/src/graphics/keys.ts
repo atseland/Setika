@@ -1,9 +1,9 @@
 // Tastene på 2D-lerretet: panorering, flytting av det valgte punktet, valg og egenskaper.
-import type { DrawList, Vec2 } from "../api";
-import { nudgePoint, sharedKey, type KeyedView } from "../canvasKeys";
-import { tool } from "../layout";
-import type { Camera } from "../render";
-import { openProperties } from "../selection";
+import type { DrawList, Vec2 } from "../backend/api";
+import { nudgePoint, sharedKey, type KeyedView } from "../canvas/canvasKeys";
+import { tool } from "../state/layout";
+import type { Camera } from "../canvas/render";
+import { openProperties } from "../state/selection";
 import type { PointItem } from "./hit";
 
 export const ZOOM_STEP = 1.4;

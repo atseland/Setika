@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { VIEW_COMMANDS } from "../src/generated/contract";
-import { cameras, HOME, viewCommand } from "../src/viewstate";
+import { cameras, HOME, viewCommand } from "../src/state/viewstate";
 
 describe("utsnittskommandoene", () => {
   test("hver skrivemåte i registeret kjennes igjen, uansett store og små bokstaver", () => {

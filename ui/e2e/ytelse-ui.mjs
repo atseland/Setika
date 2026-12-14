@@ -170,7 +170,7 @@ const INSTRUMENT = `(() => {
   Y.arm = () => { Y.calls = []; Y.longtasks = []; Y.t0 = null; Y.armed = true; };
   // Opplesningen (a11y_view, a11y_speech) hentes etter en rolig periode (calmRevision), ikke for
   // bildet. «Synlig» stopper ved første slike kall; «ferdig» tar med alt. Lagringen av utsnittet
-  // (set_view_state) sendes 200 ms etter siste endring (ui/src/prefs.ts) og endrer ikke bildet,
+  // (set_view_state) sendes 200 ms etter siste endring (ui/src/state/prefs.ts) og endrer ikke bildet,
   // så den telles heller ikke med i «synlig».
   const calm = (c) => c.command.startsWith("a11y_");
   Y.collect = () => {

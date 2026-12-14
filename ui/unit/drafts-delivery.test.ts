@@ -1,12 +1,12 @@
-// Toppteksten til besvarelsen (src/delivery.ts): samme utkastoppførsel som svarene, med ett utkast
-// i stedet for ett per felt. Skrevet mot oppførselen før utkastmaskineriet ble delt (src/draft.ts).
+// Toppteksten til besvarelsen (src/answers/delivery.ts): samme utkastoppførsel som svarene, med ett utkast
+// i stedet for ett per felt. Skrevet mot oppførselen før utkastmaskineriet ble delt (src/answers/draft.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sent: unknown[] = [];
 let accept: (header: unknown) => Promise<unknown> = async () => ({});
 const refresh = vi.fn();
 
-vi.mock("../src/transport", () => ({
+vi.mock("../src/backend/transport", () => ({
   call: vi.fn((_cmd: string, header: unknown) => {
     sent.push(header);
     return accept(header);
@@ -20,12 +20,12 @@ vi.mock("../src/state", () => ({
   stopAnimations: vi.fn(),
 }));
 vi.mock("../src/python/store", () => ({ checkBeforeClosing: vi.fn() }));
-vi.mock("../src/prefs", () => ({ flushView: vi.fn() }));
-vi.mock("../src/toast", () => ({ inform: vi.fn(), warnUser: vi.fn() }));
+vi.mock("../src/state/prefs", () => ({ flushView: vi.fn() }));
+vi.mock("../src/state/toast", () => ({ inform: vi.fn(), warnUser: vi.fn() }));
 vi.mock("../src/i18n", () => ({ t: String }));
 
-const mod = await import("../src/delivery");
-const scope = await import("../src/documentScope");
+const mod = await import("../src/answers/delivery");
+const scope = await import("../src/state/documentScope");
 
 type Header = Parameters<typeof mod.shownHeader>[0];
 const saved: Header = { candidate: "", subject: "", date: "" };

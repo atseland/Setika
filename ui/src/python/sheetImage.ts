@@ -1,10 +1,10 @@
 // «Kopier som bilde»: resultatarket tegnet på et lerret, til lysbilder, oppgaver og innleveringer.
 // Tegnes på nytt fra elementlisten (ikke et skjermbilde av DOM-en), så bildet alltid er lyst,
 // skarpt og uten knapper, uansett tema og skriftstørrelse.
-import { context2d } from "../canvas";
+import { context2d } from "../canvas/canvas";
 import { t } from "../i18n";
 import type { Chunk } from "./consoleModel";
-import { errorTitle } from "../components/PythonErrorCard";
+import { errorTitle } from "../components/python/PythonErrorCard";
 
 const WIDTH = 760;
 const PAD = 24;

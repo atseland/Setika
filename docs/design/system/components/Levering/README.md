@@ -1,4 +1,4 @@
-Kode: ui/src/components/TaskTabs.tsx, ui/src/components/DeliveryPreview.tsx, ui/src/components/DeliveryPages.tsx, ui/src/styles/delivery.css, ui/src/delivery.ts
+Kode: ui/src/components/app/TaskTabs.tsx, ui/src/components/answers/DeliveryPreview.tsx, ui/src/components/answers/DeliveryPages.tsx, ui/src/styles/delivery.css, ui/src/answers/delivery.ts
 
 # Levering og PDF
 

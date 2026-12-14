@@ -1,4 +1,4 @@
-Kode: ui/src/components/Toasts.tsx, ui/src/toast.ts, ui/src/styles/layout-ux.css
+Kode: ui/src/components/common/Toasts.tsx, ui/src/state/toast.ts, ui/src/styles/layout-ux.css
 
 # Varsel
 

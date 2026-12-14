@@ -1,7 +1,7 @@
 // Tekstene og punktmerkene ligger som vanlige elementer over lerretet.
-import { applySettings, docSettings } from "../prefs";
+import { applySettings, docSettings } from "../state/prefs";
 import { fail } from "../state";
-import type { Vec3 } from "../spaceApi";
+import type { Vec3 } from "../backend/spaceApi";
 import { viewBox } from "./camera";
 import { MARKS, markOf, type Mark } from "./marks";
 import { orbit } from "./orbit";

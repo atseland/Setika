@@ -1,4 +1,4 @@
-Kode: ui/src/components/CasRow.tsx, ui/src/components/CasComposer.tsx, ui/src/styles/cas.css, crates/skolecas-api/src/subtasks.rs
+Kode: ui/src/components/cas/CasRow.tsx, ui/src/components/cas/CasComposer.tsx, ui/src/styles/cas.css, crates/skolecas-api/src/subtasks.rs
 
 # Deloppgavemerke
 

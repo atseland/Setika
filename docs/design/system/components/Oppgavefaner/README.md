@@ -1,4 +1,4 @@
-Kode: ui/src/components/TaskTabs.tsx, ui/src/styles/tasks.css, ui/src/tasks.ts
+Kode: ui/src/components/app/TaskTabs.tsx, ui/src/styles/tasks.css, ui/src/document/tasks.ts
 
 # Oppgavefaner
 

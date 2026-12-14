@@ -2,8 +2,8 @@
 // animerer dem på et lerret i farten eleven har valgt med speed(). Med speed(0), tracer(0), redusert
 // bevegelse eller «Vis ferdig» tegnes alt med en gang. Den ferdige tegningen kan også lages uten
 // animasjon (til Kopier, Lagre og «Kopier som bilde»).
-import { itemAt } from "../arrays";
-import { context2d, pixelRatio } from "../canvas";
+import { itemAt } from "../shared/arrays";
+import { context2d, pixelRatio } from "../canvas/canvas";
 
 /** Kommandoene slik Python sender dem; se skolepy_turtle.py for feltene. */
 type Op = [string, ...unknown[]];

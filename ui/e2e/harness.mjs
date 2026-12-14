@@ -315,7 +315,7 @@ export async function start({ args = [], editorClock = false } = {}) {
   }
 
   /**
-   * Webmodus: motoren er i siden (`window.__skolecasRpc`, se ui/src/transport.ts). Testserverens
+   * Webmodus: motoren er i siden (`window.__skolecasRpc`, se ui/src/backend/transport.ts). Testserverens
    * egne kommandoer gjøres her: en ny kontekst (`reset`) er allerede en tom motor.
    */
   async function webRpc(command, args) {
@@ -348,7 +348,7 @@ export async function start({ args = [], editorClock = false } = {}) {
 
   /**
    * Vent til grensesnittet er ledig: ingen kall eller utsatte sendinger underveis, og skjermen
-   * tegnet (`window.__skolecasIdle`, se ui/src/transport.ts).
+   * tegnet (`window.__skolecasIdle`, se ui/src/backend/transport.ts).
    */
   async function idle(timeout = TIMEOUT) {
     const deadline = Date.now() + timeout;

@@ -1,6 +1,6 @@
 // Vindusbytte (alt-tab, Cmd-Tab, klikk i et annet program) sender ikke inn halvferdig inntasting.
 // Hendelsene er de som WKWebView ga i den ekte appen (ui/e2e-app/vindusbytte.test.mjs og
-// ui/src/windowFocus.ts): `change`, så `blur` på feltet mens det fortsatt er aktivt element, så
+// ui/src/shared/windowFocus.ts): `change`, så `blur` på feltet mens det fortsatt er aktivt element, så
 // `blur` på `window`; ved retur `focus` på `window` og på feltet.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";

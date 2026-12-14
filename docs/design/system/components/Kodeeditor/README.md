@@ -1,4 +1,4 @@
-Kode: ui/src/components/PythonEditor.tsx, ui/src/components/PythonPanel.tsx, ui/src/styles/python.css, ui/src/design/components.css
+Kode: ui/src/components/python/PythonEditor.tsx, ui/src/components/python/PythonPanel.tsx, ui/src/styles/python.css, ui/src/design/components.css
 
 # Kodeeditor
 

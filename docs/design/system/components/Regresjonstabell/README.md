@@ -1,4 +1,4 @@
-Kode: ui/src/components/RegressionPanel.tsx, ui/src/regression.ts, ui/src/styles/regression.css, ui/src/components/Workspace.tsx
+Kode: ui/src/components/sheet/RegressionPanel.tsx, ui/src/sheet/regression.ts, ui/src/styles/regression.css, ui/src/components/app/Workspace.tsx
 
 # Regresjonstabell
 

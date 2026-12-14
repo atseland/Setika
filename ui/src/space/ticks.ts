@@ -1,7 +1,7 @@
 // Plassen til tallene på aksene i 3D, felles for visningen (overlay.ts) og bildet av den
 // (snapshot.ts). Hvert tall står en fast skjermavstand fra sitt eget aksemerke, vinkelrett ut fra
 // aksen slik den ser ut på skjermen. Tall som havner oppå hverandre eller nær origo, utelates.
-import type { Vec3 } from "../spaceApi";
+import type { Vec3 } from "../backend/spaceApi";
 
 export interface Screen {
   x: number;

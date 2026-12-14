@@ -7,7 +7,7 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { BROWSER, CLICK_ERROR, injectAxe, start, VIEWPORT } from "./harness.mjs";
 
 const CUSTOM_TOOLS_SKIP =
-  "Egne verktøy er bevisst koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED i ui/src/flags.ts";
+  "Egne verktøy er bevisst koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED i ui/src/state/flags.ts";
 
 let t;
 

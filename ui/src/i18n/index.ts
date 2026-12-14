@@ -1,5 +1,5 @@
 // Alle tekster i grensesnittet går gjennom `t()`.
-import { language, rememberLanguage, type Language } from "../choices";
+import { language, rememberLanguage, type Language } from "../state/choices";
 import type { EngineError, ErrorMessage, ErrorParam } from "../generated/dto";
 import en from "./en.json";
 import enErrors from "./errors/en.json";

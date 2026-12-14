@@ -3,11 +3,11 @@
 // Python-kjøringen, og akseptscenarioet gjennom motoren. Resultatet sendes til Rust, som skriver
 // det til terminalen og avslutter. Lastes bare når skallet svarer på `selftest_config`.
 import { invoke } from "@tauri-apps/api/core";
-import { api } from "../api";
+import { api } from "../backend/api";
 import { refresh } from "../state";
-import { cancelCalculation, call } from "../transport";
+import { cancelCalculation, call } from "../backend/transport";
 import probe from "../python/sandbox_probe.py?raw";
-import { itemAt } from "../arrays";
+import { itemAt } from "../shared/arrays";
 import { type FigureData, PythonRunner } from "../python/runner";
 import type { ObjectDto } from "../generated/dto";
 

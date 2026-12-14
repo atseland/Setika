@@ -1,7 +1,7 @@
-// De felles køene (ui/src/queue.ts). Trenger verken motor eller nettleser.
+// De felles køene (ui/src/backend/queue.ts). Trenger verken motor eller nettleser.
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { coalescing, newest, serial } from "../src/queue.ts";
+import { coalescing, newest, serial } from "../src/backend/queue.ts";
 
 /** Et løfte testen selv løser. */
 const gate = () => {

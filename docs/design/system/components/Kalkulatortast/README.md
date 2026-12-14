@@ -1,4 +1,4 @@
-Kode: ui/src/components/CalculatorPanel.tsx, ui/src/components/MathKeyboard.tsx, ui/src/styles/calculator.css
+Kode: ui/src/components/cas/CalculatorPanel.tsx, ui/src/components/math/MathKeyboard.tsx, ui/src/styles/calculator.css
 
 # Kalkulatortast
 

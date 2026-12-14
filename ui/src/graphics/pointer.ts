@@ -1,11 +1,11 @@
 // Pekerne på 2D-lerretet: panorer og klyp, klikk til verktøyene, og draing av punkter, objekter,
 // glidere og tekster.
-import { api, type DrawList, type Vec2 } from "../api";
-import { beyondClick, localPoint, pinch } from "../canvasGestures";
-import { tool } from "../layout";
-import { prefsApi } from "../prefsApi";
-import { sliderGeometry, toWorld, type Camera, type Size } from "../render";
-import { clearMarks, openProperties, toggleMark } from "../selection";
+import { api, type DrawList, type Vec2 } from "../backend/api";
+import { beyondClick, localPoint, pinch } from "../canvas/canvasGestures";
+import { tool } from "../state/layout";
+import { prefsApi } from "../backend/prefsApi";
+import { sliderGeometry, toWorld, type Camera, type Size } from "../canvas/render";
+import { clearMarks, openProperties, toggleMark } from "../state/selection";
 import { dragSender, fail, newGesture, pauseAll, release } from "../state";
 import { menuTarget, pointAt, widgetAt, type PointItem, type Shown, type SliderItem } from "./hit";
 

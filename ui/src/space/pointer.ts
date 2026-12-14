@@ -1,8 +1,8 @@
 // Pekerne på 3D-lerretet: roter, panorer og klyp, klikk til verktøyene, og draing av punkter.
-import type { Vec2 } from "../api";
-import { beyondClick, localPoint, pinch } from "../canvasGestures";
+import type { Vec2 } from "../backend/api";
+import { beyondClick, localPoint, pinch } from "../canvas/canvasGestures";
 import { pauseAll } from "../state";
-import { tool } from "../layout";
+import { tool } from "../state/layout";
 import { pan, turn, zoom } from "./motion";
 import { pointDragging, type PointDrag } from "./pointDrag";
 import type { Hit, SpaceRenderer } from "./renderer";

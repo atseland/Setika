@@ -1,8 +1,8 @@
 // Tastene på 3D-lerretet: kameraet, valg av punkt og flytting av det valgte.
-import type { Vec2 } from "../api";
-import { nudgePoint, sharedKey, type KeyedView } from "../canvasKeys";
-import { tool } from "../layout";
-import type { Vec3 } from "../spaceApi";
+import type { Vec2 } from "../backend/api";
+import { nudgePoint, sharedKey, type KeyedView } from "../canvas/canvasKeys";
+import { tool } from "../state/layout";
+import type { Vec3 } from "../backend/spaceApi";
 import { pan, turn, zoom } from "./motion";
 import type { PointItem, SpaceRenderer } from "./renderer";
 

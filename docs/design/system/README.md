@@ -1,6 +1,6 @@
 SkoleCAS er et CAS-, graf- og Python-verktøy for elever fra 13 til 19 år i norsk skole. Systemet bygger på Lektor Seland-profilen, men er laget for en arbeidsflate eleven sitter i lenge: rolig, tydelig og universelt utformet (WCAG 2.2 AA).
 
-Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/src/design/tokens.css` og `ui/src/design/components.css` og ikonene i `ui/src/components/Icon.tsx`. Dokumentene her forklarer valgene og hvordan delene brukes. Designet kom opprinnelig fra Claude Design (importert 2026-12-08); de tegnede flatene derfra er fjernet 2026-12-11 (brukerens valg), og de ligger i git-historien. Se «Slik holdes systemet oppdatert» nederst.
+Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/src/design/tokens.css` og `ui/src/design/components.css` og ikonene i `ui/src/components/common/Icon.tsx`. Dokumentene her forklarer valgene og hvordan delene brukes. Designet kom opprinnelig fra Claude Design (importert 2026-12-08); de tegnede flatene derfra er fjernet 2026-12-11 (brukerens valg), og de ligger i git-historien. Se «Slik holdes systemet oppdatert» nederst.
 
 ## Prinsipper
 
@@ -72,8 +72,8 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Tegn ikoner som innebygd SVG med `viewBox="0 0 24 24"`, `stroke="currentColor"`, strekbredde 2, runde ender og hjørner, uten fyll. Bruk `.ik` (22px) eller `.ik-s` (18px).
 - Ikonet er alltid `aria-hidden="true"`. Knappen får navnet sitt fra `aria-label` (ikonknapper) eller synlig tekst.
 - Ikonknapper får også `title` med det samme navnet og eventuell hurtigtast: `title="Kjør main.py (Ctrl + Enter)"`.
-- Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. SVG-kopier i designmappen ville bare blitt utdatert, så de er fjernet.
-- Logomerket (`Logo` i `ui/src/components/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «SkoleCAS» i toppfeltet.
+- Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. SVG-kopier i designmappen ville bare blitt utdatert, så de er fjernet.
+- Logomerket (`Logo` i `ui/src/components/common/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «SkoleCAS» i toppfeltet.
 
 ## Tilgjengelighet
 
@@ -105,16 +105,16 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Bruke systemet i kode
 
-- Last `ui/src/design/tokens.css` og så `ui/src/design/components.css`. Sett `data-theme="light"` eller `"dark"` på roten (appen gjør det i `ui/src/theme.ts`).
+- Last `ui/src/design/tokens.css` og så `ui/src/design/components.css`. Sett `data-theme="light"` eller `"dark"` på roten (appen gjør det i `ui/src/state/theme.ts`).
 - Klassenavnene i komponentbeskrivelsene er de samme som i koden: `.tekstknapp`, `.ikonknapp`, `.inntasting` + `.sendknapp`, `.segment`, `.bryter`, `.meny`/`.menyvalg`, `.dialog` og så videre. Hver beskrivelse starter med `Kode:` og navner filene som bygger komponenten.
-- `ui/src/shortcuts.ts` gir hurtigtasten som tekst for Windows, Mac eller Chromebook, og verdien til `aria-keyshortcuts`.
+- `ui/src/shared/shortcuts.ts` gir hurtigtasten som tekst for Windows, Mac eller Chromebook, og verdien til `aria-keyshortcuts`.
 - Skriftene pakkes med appen (`ui/src/design/fonts.ts`, og OpenDyslexic i `ui/src/design/fonts/`), så appen kjører uten nett. Forhåndsvisningene (`components/*/preview.html`) laster de samme CSS-filene med relativ sti og skriftene fra Google Fonts.
 
 ## Slik holdes systemet oppdatert
 
 Forslag fra agenten (brukerens ønske 2026-12-11 er at designsystemet skal gjenspeile appen og være operasjonelt).
 
-- **Koden er kilden.** Tokens og de delte komponentreglene står bare i `ui/src/design/tokens.css` og `ui/src/design/components.css`. CSS som hører til ett arbeidsområde eller én visning, ligger i `ui/src/styles/*.css` og navnes i `Kode:`-linjen til komponenten. Ikonene står i `ui/src/components/Icon.tsx`. Det finnes ingen kopier i denne mappen.
+- **Koden er kilden.** Tokens og de delte komponentreglene står bare i `ui/src/design/tokens.css` og `ui/src/design/components.css`. CSS som hører til ett arbeidsområde eller én visning, ligger i `ui/src/styles/*.css` og navnes i `Kode:`-linjen til komponenten. Ikonene står i `ui/src/components/common/Icon.tsx`. Det finnes ingen kopier i denne mappen.
 - **Én UI-endring, én dokumentendring.** Endrer du hvordan en komponent ser ut eller virker, oppdaterer du beskrivelsen i `docs/design/system/components/<Navn>/README.md` i samme commit. Ny komponent: ny mappe med `README.md` som har `Kode: <sti>, <sti>` som første linje. Endrer et arbeidsområde seg, oppdateres `arbeidsomrader.md`.
 - **Maskinen passer på.** `ui/scripts/check-design.mjs` kjører først i `pnpm -C ui build`. Den feiler når en komponentbeskrivelse mangler `Kode:`-linjen, peker på en fil som ikke finnes, nevner en CSS-klasse (`.klasse` i backticks) som ikke finnes i `ui/src`, eller nevner en sti (`ui/`, `crates/`, `docs/`, `src-tauri/`) som ikke finnes. Sjekken fanger bare navn som forsvinner. At teksten fortsatt beskriver riktig oppførsel, må den som endrer UI-et selv vurdere.
 - **Bilder av appen, ikke tegnede flater.** Skjermbilder lages fra den kjørende appen med `ui/e2e/skjermbilder.mjs` (arbeidsområdene, lyst og mørkt), `ui/e2e/skjermbilder-dialoger.mjs` (dialoger og menyer) og `ui/e2e/skjermbilder-python.mjs` (Python). Kjør dem etter `pnpm -C ui build`; bildene havner i den skjulte mappen «.skjermbilder» under `ui/e2e` (som er ignorert av git) og sjekkes ikke inn.

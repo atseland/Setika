@@ -1,6 +1,6 @@
 # Arbeidsområder og layout
 
-Beskrivelsen følger appen slik den er bygget (2026-12-11). Koden er fasit: `ui/src/layout.ts` (hvilke paneler hver fane viser og standardbredder), `ui/src/components/Workspace.tsx` (panelene) og `ui/src/styles/shell.css` (toppfelt og skall). Mål er bare tatt med der de står i koden. Standardbredder kan dras: et panel kan være fra 280 px, og grafikken beholder minst 320 px.
+Beskrivelsen følger appen slik den er bygget (2026-12-11). Koden er fasit: `ui/src/state/layout.ts` (hvilke paneler hver fane viser og standardbredder), `ui/src/components/app/Workspace.tsx` (panelene) og `ui/src/styles/shell.css` (toppfelt og skall). Mål er bare tatt med der de står i koden. Standardbredder kan dras: et panel kan være fra 280 px, og grafikken beholder minst 320 px.
 
 Under toppfeltet (`toppfelt`, 64 px) ligger oppgaveradene (se «Oppgavefaner»), og under dem arbeidsflaten (`.kropp`) med `avstand-3` (12 px) mellom kortene og langs kantene. Besvarelsen (`.answer-panel`) kan stå til høyre for arbeidsflaten i alle arbeidsområder.
 
@@ -19,7 +19,7 @@ Komponent: `Toppfelt`. Toppfeltet ligger rett på `papir` og har tre deler fra v
 - Eksporter …, Eksporter animasjon …, Skriv ut …
 - Innstillinger …, Hjelp og hurtigtaster …, Om SkoleCAS
 
-«Egne verktøy» (Lag nytt verktøy, Administrer verktøy) er koblet ut (`CUSTOM_TOOLS_ENABLED` i `ui/src/flags.ts`) og står ikke i menyen.
+«Egne verktøy» (Lag nytt verktøy, Administrer verktøy) er koblet ut (`CUSTOM_TOOLS_ENABLED` i `ui/src/state/flags.ts`) og står ikke i menyen.
 
 ## Oppgavefaner
 
@@ -46,7 +46,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 - **Hjelpepillen** (`Hjelpepille`) står øverst og midt i grafikken. Den viser ikonet og navnet til aktivt verktøy, «**Verktøy:** hva du gjør nå» og «Avbryt Esc».
 - **«Alle verktøy»** åpner et vindu med søk (som også treffer vanlige skoleord som «vinkelrett», «speil», «glider», «likning», «toppunkt»), «Sist brukt» øverst og navngitte grupper, også regnegruppene. Ingen brukerstyrt festing (pin).
 - **Matematisk tastatur** åpnes over grafikken, aldri over panelet.
-- **Grafikken** har visningsknappene nederst til høyre (`ui/src/components/ViewCorner.tsx`): Innstillinger for grafikken, Akser og rutenett, Startvisning, Zoom inn og Zoom ut. Kortet står loddrett, men vannrett langs bunnen når vinduet er lavere enn 680 px, så det ikke dekker x-aksen og navnet på den i startvisningen.
+- **Grafikken** har visningsknappene nederst til høyre (`ui/src/components/view/ViewCorner.tsx`): Innstillinger for grafikken, Akser og rutenett, Startvisning, Zoom inn og Zoom ut. Kortet står loddrett, men vannrett langs bunnen når vinduet er lavere enn 680 px, så det ikke dekker x-aksen og navnet på den i startvisningen.
 
 ## 3D
 

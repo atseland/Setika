@@ -1,4 +1,4 @@
-Kode: ui/src/components/ToolGuide.tsx, ui/src/styles/geometri.css, ui/src/design/components.css
+Kode: ui/src/components/toolbar/ToolGuide.tsx, ui/src/styles/geometri.css, ui/src/design/components.css
 
 # Hjelpepille
 

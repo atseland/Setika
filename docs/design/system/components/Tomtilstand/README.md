@@ -1,4 +1,4 @@
-Kode: ui/src/components/PythonConsole.tsx, ui/src/styles/python.css, ui/src/design/components.css
+Kode: ui/src/components/python/PythonConsole.tsx, ui/src/styles/python.css, ui/src/design/components.css
 
 # Tomtilstand
 

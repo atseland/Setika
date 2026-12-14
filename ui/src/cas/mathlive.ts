@@ -3,7 +3,7 @@
 // `latexBridge.ts`. Korpuset `crates/skolecas-expr/tests/data/mathlive-corpus.json` viser hva
 // tastingen gir (spiken M0, B15).
 import type { MathfieldElement } from "mathlive";
-import { track } from "../transport";
+import { track } from "../backend/transport";
 import textRegular from "@fontsource/stix-two-text/files/stix-two-text-latin-400-normal.woff2?url";
 import textItalic from "@fontsource/stix-two-text/files/stix-two-text-latin-400-italic.woff2?url";
 import textBold from "@fontsource/stix-two-text/files/stix-two-text-latin-700-normal.woff2?url";

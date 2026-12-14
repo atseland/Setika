@@ -1,4 +1,4 @@
-Kode: ui/src/components/Dialog.tsx, ui/src/styles/dialog.css, ui/src/design/components.css
+Kode: ui/src/components/common/Dialog.tsx, ui/src/styles/dialog.css, ui/src/design/components.css
 
 # Dialog
 

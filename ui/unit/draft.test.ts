@@ -1,6 +1,6 @@
-// Den delte utkastmodulen (src/draft.ts): tidtaker, bekreftet, avvist og flere endringer før svar.
+// Den delte utkastmodulen (src/answers/draft.ts): tidtaker, bekreftet, avvist og flere endringer før svar.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDraft, SEND_MS } from "../src/draft";
+import { createDraft, SEND_MS } from "../src/answers/draft";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

@@ -1,6 +1,6 @@
 // Draing av et punkt i rommet: vannrett, eller loddrett med skifttasten.
-import type { Vec2 } from "../api";
-import { spaceApi, type Vec3 } from "../spaceApi";
+import type { Vec2 } from "../backend/api";
+import { spaceApi, type Vec3 } from "../backend/spaceApi";
 import { dragSender, newGesture, release } from "../state";
 import { outward, screenAxes } from "./camera";
 import { orbit } from "./orbit";

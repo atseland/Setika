@@ -1,6 +1,6 @@
 // Panorering og zoom i en grafikkvisning.
-import type { Vec2 } from "../api";
-import { toWorld, type Camera, type Size } from "../render";
+import type { Vec2 } from "../backend/api";
+import { toWorld, type Camera, type Size } from "../canvas/render";
 
 const MIN_SCALE = 1e-9;
 const MAX_SCALE = 1e9;
