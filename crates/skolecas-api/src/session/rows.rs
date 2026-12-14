@@ -149,6 +149,28 @@ impl Session {
         self.cas_eval(row, &format!("{letter})"), CasMode::Exact)
     }
 
+    /// Legg posten til nederst på den valgte flaten, i ett angresteg (B20). Den havner i den
+    /// siste deloppgaven, der en ny CAS-rad også havner.
+    pub(crate) fn cas_add_post(&mut self, post: crate::probability::Post) -> CasResult {
+        self.end_gesture();
+        let mut rows = document::rows(&self.surface.construction);
+        let input = post.text();
+        rows.push(Row {
+            input: input.clone(),
+            mode: CasMode::Exact,
+            graphics: None,
+            interpretation: None,
+            flipped: false,
+            included: None,
+            post: Some(post),
+        });
+        let row = rows.len();
+        match self.change_rows(rows, |_, _| Ok(())) {
+            Ok(()) => self.row_result(row),
+            Err(e) => input_failure(geo_error(&e, None), &input),
+        }
+    }
+
     fn write_row(
         &mut self,
         row: usize,
@@ -178,7 +200,15 @@ impl Session {
             rows.get(row - 1).is_some_and(|r| r.input == text && r.mode == mode && r.flipped);
         // ●/○ hører til raden, ikke til teksten: valget står når raden skrives om.
         let included = rows.get(row - 1).map_or(new_included, |r| r.included);
-        let saved = Row { input: text.clone(), mode, graphics, interpretation, flipped, included };
+        let saved = Row {
+            input: text.clone(),
+            mode,
+            graphics,
+            interpretation,
+            flipped,
+            included,
+            post: None,
+        };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
         }

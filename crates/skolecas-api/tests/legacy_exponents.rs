@@ -116,13 +116,13 @@ fn an_old_file_keeps_e_as_eulers_number() {
     assert!(found[4].starts_with("2.4365"), "{found:?}");
     assert_eq!(found[5..], sheet_answers(), "{found:?}");
 
-    // En ny rad skrevet etter åpningen er e-notasjon. Lagret igjen er filen 3.4 med den gamle
+    // En ny rad skrevet etter åpningen er e-notasjon. Lagret igjen er filen i gjeldende format med den gamle
     // teksten skrevet om, og begge radene beholder svaret.
     host.session.cas_eval(6, "2e-3", CasMode::Numeric);
     let again = dir.join("igjen.skcas");
     host.save_to(again.clone()).unwrap();
     let saved = read(&again);
-    assert_eq!(saved["format"], json!({ "major": 3, "minor": 4 }));
+    assert_eq!(saved["format"], json!({ "major": 3, "minor": 5 }));
     let inputs: Vec<&str> = saved["tasks"][0]["plane"]["casRows"]
         .as_array()
         .unwrap()
@@ -189,11 +189,11 @@ fn a_file_saved_before_b18_gives_the_answers_it_gave_then() {
     let mut host = opened(&old);
     assert_eq!(main_answers(&host), then);
 
-    // Lagret igjen er filen 3.4 med teksten skrevet om, og svarene er de samme.
+    // Lagret igjen er filen i gjeldende format med teksten skrevet om, og svarene er de samme.
     let again = dir.join("igjen.skcas");
     host.save_to(again.clone()).unwrap();
     let saved = read(&again);
-    assert_eq!(saved["format"], json!({ "major": 3, "minor": 4 }));
+    assert_eq!(saved["format"], json!({ "major": 3, "minor": 5 }));
     let state = &saved["tasks"][0]["probability"];
     assert_eq!(state["params"]["normal"], json!({ "mu": "2 e-3*2", "sigma": "5e-1" }));
     assert_eq!(state["b"], "2e-3");

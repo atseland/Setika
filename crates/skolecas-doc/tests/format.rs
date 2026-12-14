@@ -285,7 +285,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 4}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 5}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];

@@ -332,6 +332,12 @@ export interface CasRow {
    * loggen. Utledes av inndataen, så det lagres ikke.
    */
   subtask?: string;
+  /**
+   * Raden er en post fra sannsynlighetspanelet (B20): `input` er posten skrevet ut
+   * (`Binomisk(20, 0.3): P(X ≥ 8)`), og svaret er regnet ut av panelet. Raden kan ikke
+   * redigeres, bare slettes og tas med eller ut av besvarelsen. Utledes av raden.
+   */
+  post?: boolean;
 }
 
 /** Svaret fra `cas_eval`. */

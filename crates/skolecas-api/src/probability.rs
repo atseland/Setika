@@ -5,12 +5,14 @@
 //! Feltene kan inneholde uttrykk (`1/3`, `95 %`, navnet på en glider); desimaltegnet er punktum.
 
 mod chart;
+mod post;
 #[cfg(test)]
 mod tests;
 
 use crate::ErrorDto;
 use crate::errors::Reason;
 use crate::wire::{arguments, reply};
+pub(crate) use post::Post;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::collections::BTreeMap;
@@ -1052,6 +1054,15 @@ impl Session {
         Ok(true)
     }
 
+    /// «Sett inn i besvarelsen» (B20): utregningen panelet viser med `settings`, som en post nederst
+    /// i CAS-loggen i 2D. Ett angresteg. Panelets egen tilstand (`probability_save`) endres ikke.
+    pub fn probability_post(&mut self, settings: &Settings) -> crate::CasResult {
+        self.on_plane(|s| match Post::from_panel(s.construction(), settings) {
+            Ok(post) => s.cas_add_post(post),
+            Err(error) => crate::CasResult::Error { error, start: 0, end: 0 },
+        })
+    }
+
     /// Alt panelet viser for disse innstillingene. Endrer ingenting.
     pub fn probability(&self, settings: &Settings, target: Option<&str>) -> Computed {
         compute(self.construction(), settings, target)
@@ -1104,6 +1115,10 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         "probability_save" => {
             let a: Save = arguments(args)?;
             reply(session.set_probability_settings(&a.settings)?)
+        }
+        "probability_post" => {
+            let a: Save = arguments(args)?;
+            reply(session.probability_post(&a.settings))
         }
         "probability_compute" => {
             let a: Compute = arguments(args)?;
