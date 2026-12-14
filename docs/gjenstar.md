@@ -23,15 +23,16 @@ sannhet for detaljene; denne filen peker dit og kopierer ikke lange notater.
 | B1 | Vindusbytte med halvferdig tekst. Gjenstår på Linux (WebKitGTK). | F3 i [lærerinnspill](review/2026-12-08/laererinnspill-backlog.md) | [kode] Sjekket på macOS og i [Windows 11](windows-test.md) uten WebDriver-økt. |
 | B5 | Prøv filvelger, skalering og grensesnitt på en fysisk Windows-PC. | [Windows-test](windows-test.md), H4 og Q8 i [TESTING.md](TESTING.md) | [kode] Windows 11-VM på hermes har kjørt WebView2, Python, systemets åpne-dialog og stor tekst. Windows-skjermskalering på fysisk maskin gjenstår. |
 | B18 | Tierpotens skrives som 10^n, med støtte for e-notasjon (brukerens valg 2026-12-13). Svar under 10^-7 i CAS-raden vises nå med tierpotens også i numerisk modus (`1e-20` gir `≈ 1*10^-20`), i visningen (`format::small_in_powers`, R2-CAS L2-C-7). Kjent begrensning ved fletting (orkestratorens valg etter to rettingsrunder): omskrivingen av eldre filer kontrolleres mot mains lesing uten dokumentets egne navn. Et listeledd i sannsynlighetspanelet der begge lesingene feiler uten navnene (variabel `tco = 2`, leddet `tcosin.4+sin.5e-3`), kan derfor få endret betydning uten feilkode. [forslag] Sammenlign med konstruksjonens navnekontekst, eller avvis når begge feiler. | L3-C-3 i [beta runde 1](review/2026-12-13/beta/runde1/funn.md) | [kode] E-notasjon i inndata og omskriving av filer før format 3.4 er bygget (`lexer/literals.rs`, `skolecas-api/src/legacy_exponents.rs`, [inntasting.md](inntasting.md)). Det små svaret lages i `decimal_expr` (`skolecas-cas/src/numeric.rs`), som skriver standardform fra 10^15 (R-CAS). Prøvd 2026-12-13: samme `standard_form` under 10^-7 brøt mellomregninger, fordi `decimal_expr` også lager tall inni uttrykk (`x Integral(sin(x^2); x, 0, 1)` ga `3.102683017*10^11*x*10^-12`, test `g5_decimals`). [forslag] Skriv tierpotensen først når hele svaret vises, ikke i `decimal_expr`. |
+| B19 | Webappen lagrer med File System Access i Chromium, så navnet eleven velger, blir brukt, og senere lagringer går til samme fil. Nedlasting er reserve i andre nettlesere (brukerens valg 2026-12-14, Q2; var V2). | T3-C-2 i [beta runde 3](review/2026-12-13/beta/runde3/funn.md), [webapp.md](webapp.md) | [kode] Ikke bygget. `Chooser::save_path` i `skolecas-web/src/engine.rs` laster ned hver gang. |
+| B20 | Svar fra sannsynlighetspanelet kommer med i besvarelsen og PDF-en (brukerens valg 2026-12-14, Q3). | T2-C-3 i [beta runde 3](review/2026-12-13/beta/runde3/funn.md) | [kode] Ikke bygget. |
 
 ## Må tas stilling til (V)
 
-V1–V3 er fra webappen (W1 fase 1, [webapp.md](webapp.md)).
+V1 og V3 er fra webappen (W1 fase 1, [webapp.md](webapp.md)).
 
 | Kode | Punkt | Kilde | Status |
 |---|---|---|---|
-| V1 | Webappen husker ingenting etter omlasting: dokumentet, appvalg, perspektiver, verktøybibliotek og sikkerhetskopi. | «Virker ikke» i [webapp.md](webapp.md) | [kode] Ingen datamappe i `skolecas-web`. [forslag] Appvalg og sikkerhetskopi i nettleserens lager (IndexedDB). |
-| V2 | Lagring i webappen er en ny nedlasting hver gang, og navnet brukeren velger, når ikke appen (tittelen blir «Uten navn»). | «Virker ikke» i [webapp.md](webapp.md) | [kode] `Chooser::save_path` i `skolecas-web/src/engine.rs`. [forslag] File System Access i Chromium, med nedlasting som reserve. |
+| V1 | Webappen husker ingenting etter omlasting: dokumentet, appvalg, perspektiver, verktøybibliotek og sikkerhetskopi. Brukerens valg 2026-12-14 (Q1): tas sammen med hosting (V3). Til da varsler webappen om det (T3-C-3). | «Virker ikke» i [webapp.md](webapp.md) | [kode] Ingen datamappe i `skolecas-web`. [forslag] Appvalg og sikkerhetskopi i nettleserens lager (IndexedDB). |
 | V3 | Hosting og domene for webappen. Hosten må sende COOP, COEP og CSP som `ui/scripts/serve-web.mjs`. | W1-oppdraget | Ikke startet (utenfor fase 1). |
 
 ## Kjente feil elever eller lærere kan treffe (E)
