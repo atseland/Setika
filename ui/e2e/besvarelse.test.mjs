@@ -407,6 +407,25 @@ describe("Besvarelsen", () => {
     await posts.first().locator(".cas-input-vist").click();
     await t.idle();
     assert.equal(await posts.first().locator("math-field").count(), 0, "posten skrives ikke i");
+    // Piltastene går inn i og ut av posten som mellom felt.
+    const focused = () =>
+      t.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
+    const reaches = (row) =>
+      t.until(async () => (await focused()) === `CAS-inntasting for rad ${row}`, `rad ${row}`);
+    await t.page.keyboard.press("ArrowDown");
+    await reaches(3);
+    await t.casField(3).press("ArrowDown");
+    await reaches(4);
+    await t.page.keyboard.press("ArrowUp");
+    await reaches(3);
+    // En henvisning mens posten er valgt, havner i feltet nederst; posten står urørt.
+    await posts.first().locator(".cas-input-vist").click();
+    await t.idle();
+    await t.page.locator(".cas-row").first().locator(".cas-number").click();
+    await t.until(async () => (await t.casField(5).inputValue()) === "$1", "henvisningen nederst");
+    assert.equal(await posts.first().locator(".svar output").count(), 1, "svaret står");
+    await t.casField(5).fill("");
+    await t.idle();
 
     // Besvarelsen viser posten med svaret.
     await openPanel();

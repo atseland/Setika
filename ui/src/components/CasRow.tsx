@@ -187,6 +187,14 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                   setGraphTarget(undefined);
                   setActive(row);
                 }}
+                // En post blir ikke et felt; piltastene flytter likevel som fra et felt.
+                onKeyDown={(event) => {
+                  if (!slot().post) return;
+                  if (event.key === "ArrowUp") focusRow(row - 1);
+                  else if (event.key === "ArrowDown") focusRow(row + 1);
+                  else return;
+                  event.preventDefault();
+                }}
               >
                 <Show when={!linearCas() && !subtask() && latex()} fallback={slot().input}>
                   {(shown) => <Formula latex={shown()} text={slot().input} wrap />}

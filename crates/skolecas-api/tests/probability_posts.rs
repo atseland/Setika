@@ -194,14 +194,21 @@ fn posts_are_saved_as_3_5_and_read_back() {
     let mut changed = saved.clone();
     changed["tasks"][0]["plane"]["casRows"][1]["output"]["text"] = json!("0.99");
     changed["tasks"][0]["plane"]["casRows"][1]["input"] = json!("noe annet");
+    // Et felt fra en nyere underversjon skrives tilbake uendret.
+    changed["tasks"][0]["plane"]["casRows"][1]["probability"]["framtid"] = json!({"x": 1});
     write(&path, &changed);
     let mut again = Host::new(None);
-    again.open(path).unwrap();
+    again.open(path.clone()).unwrap();
     let rows = again.session.cas_rows();
     assert!(rows[1].post);
     assert_eq!(shown(&rows[1]), "Binomisk(20, 0.3): P(X ≥ 8) approx 0.2277282026");
     assert!(!again.session.answer_view().sections[0].rows[0].included);
     assert_eq!(again.session.probability_settings(), before);
+    again.save_to(path.clone()).unwrap();
+    assert_eq!(
+        read(&path)["tasks"][0]["plane"]["casRows"][1]["probability"]["framtid"],
+        json!({"x": 1})
+    );
 }
 
 #[test]

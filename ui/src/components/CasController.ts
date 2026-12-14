@@ -570,7 +570,9 @@ export function createCasController(): CasCtx {
   }
 
   function reference(row: number, copy: boolean) {
-    focusRow(current() > row ? current() : count() + 1);
+    // En post fra sannsynlighetspanelet er ikke et felt; henvisningen går da til feltet nederst.
+    const editable = current() > row && !casRows()[current() - 1]?.post;
+    focusRow(editable ? current() : count() + 1);
     insert(`${copy ? "#" : "$"}${row}`);
   }
 

@@ -27,6 +27,9 @@ pub(crate) struct Post {
     /// Øvre grense; tom for `P(X ≥ a)`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub b: String,
+    /// Felt fra en nyere underversjon, som skrives tilbake uendret.
+    #[serde(flatten)]
+    pub unknown: skolecas_doc::UnknownFields,
 }
 
 impl Post {
@@ -48,6 +51,7 @@ impl Post {
             mode: settings.mode,
             a,
             b,
+            unknown: skolecas_doc::UnknownFields::new(),
         };
         let size = serde_json::to_string(&post).map_or(usize::MAX, |t| t.len());
         if size > MAX_STATE {
