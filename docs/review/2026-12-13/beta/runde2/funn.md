@@ -87,9 +87,9 @@ Rettet, med test i `crates/skolecas-api/tests/beta_r2_stat.rs` der ikke annet st
 - **L4-C-8:** CSV der hver linje er to tall med ett komma, gir meldingen `sheet.csvCommaColumns`. Filen leses fortsatt som to kolonner; den tolkes ikke om (test i `tests/sheet.rs`).
 - **L4-G-01:** toleransen for klassegrenser er 64·ε·største |grense| (test i `skolecas-num`).
 - **L4-C-4:** `R2(pk)` med en navngitt punktliste gir `fit.input`.
-- **L4-C-5:** `Histogram` i CAS gir `histogram.forms` (også med navngitte lister), og faste grenser som ikke stiger eller negative frekvenser gir den nye `histogram.groupedValues`, også i algebrafeltet.
+- **L4-C-5:** `Histogram` i CAS gir `histogram.forms` (også med navngitte lister), og faste grenser som ikke stiger eller negative frekvenser gir den nye `histogram.groupedValues`, også i algebrafeltet. Verdisjekken gjelder bare ny inntasting (`input_with`, `edit_input_with`): en fil lagret før med et slikt histogram (vist som «?») åpnes fortsatt. Bivirkning av at `cas.notList` nå regnes som en figurfeil i CAS: `Midtpunkt({1,2},(1,1))`, `Linje(…)` og `Mangekant({…})` gir geometriens `geo.arguments` i stedet for `cas.notList`, og `Tekst({1,2})` blir en tekstfigur, som `Tekst(5)`.
 - **L4-C-7:** `$C:$C` og `$C:D` leses som hele kolonner (test i `skolecas-sheet/tests/values.rs`).
-- **L4-C-9:** kalkulatoren leser `Ans` og `ANS` som `ans` (test i `tests/calculator.rs`).
+- **L4-C-9:** kalkulatoren leser `Ans` og `ANS` som `ans`, også med nummer (`Ans1`, `ANS2`) (test i `tests/calculator.rs`).
 
 Ikke rettet:
 - **L4-C-7:** `c:c` og `C2:C` gir fortsatt `#SYNTAKS`. Etter kopiering står en hel kolonne som `C$1:C$9999`, ikke `C:C`. Å skrive `X:X` tilbake endrer formelteksten som lagres i dokumentet, så det venter på brukerens valg.

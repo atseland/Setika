@@ -140,10 +140,16 @@ impl Session {
         let radians = |e: Expr| if degrees { angles::radian_form(&e) } else { e };
         let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
         let mut ctx = c.parse_context();
-        // Alle numrene er navn, ellers leses `ans5` før det finnes som `ans·5`.
-        let names: Vec<String> = (1..=MAX_ANSWERS)
-            .map(|n| format!("{ANSWER}{n}"))
-            .chain([ANSWER, "Ans", "ANS"].map(str::to_owned))
+        // Alle numrene er navn, ellers leses `ans5` før det finnes som `ans·5`. Også `Ans` og
+        // `ANS`, som på lommeregnerne (L4-C-9).
+        let names: Vec<String> = [ANSWER, "Ans", "ANS"]
+            .into_iter()
+            .flat_map(|a| {
+                (0..=MAX_ANSWERS).map(move |n| match n {
+                    0 => a.to_owned(),
+                    n => format!("{a}{n}"),
+                })
+            })
             .collect();
         for name in &names {
             ctx.define_variable(name.clone());

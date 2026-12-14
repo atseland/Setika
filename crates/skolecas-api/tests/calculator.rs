@@ -117,6 +117,10 @@ fn ans_is_read_in_any_case() {
         assert_eq!(answer(&s, input, &earlier).exact.text, "3", "{input}");
     }
     assert_eq!(refused(&s, "Ans + 1", &[]).0, "noAnswer");
+    // Med nummer: `Ans1` er det første svaret, ikke `Ans·1`.
+    let earlier = ["2".to_owned(), "3".to_owned()];
+    assert_eq!(answer(&s, "Ans1 + 1", &earlier).exact.text, "3");
+    assert_eq!(answer(&s, "ANS2", &earlier).exact.text, "3");
 }
 
 #[test]

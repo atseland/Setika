@@ -78,6 +78,33 @@ fn invalid(message: Message) -> GeoError {
     GeoError::InvalidExpression(message)
 }
 
+/// `Histogram(grenser, frekvenser)` med faste tall som ikke kan bli et histogram: ingen
+/// frekvenser, grenser som ikke stiger eller negative frekvenser (L4-C-5). Sjekkes bare ved ny
+/// inntasting, ikke i [`Source::check`]: en fil lagret før denne sjekken kan ha slike objekter
+/// (de viser «?»), og den skal fortsatt kunne åpnes.
+pub(crate) fn histogram_refusal(state: &State, expr: &Expr) -> Result<(), GeoError> {
+    let value = expr.assigned_value().unwrap_or(expr);
+    let Expr::Call { name, args } = value else { return Ok(()) };
+    let [Expr::List(e), Expr::List(f)] = args.as_slice() else { return Ok(()) };
+    if !commands::find(Owner::Path, name).is_some_and(|r| r.op == Command::Path(PathOp::Histogram))
+        || !e.iter().chain(f).all(|x| x.free_symbols().is_empty())
+    {
+        return Ok(());
+    }
+    if f.is_empty() {
+        return Err(invalid(msg!("histogram.forms")));
+    }
+    let src = lists::Objects(state);
+    match (lists::numbers(&src, e), lists::numbers(&src, f)) {
+        (Ok(e), Ok(f))
+            if e.len() == f.len() + 1 && skolecas_num::grouped_heights(&e, &f).is_none() =>
+        {
+            Err(invalid(msg!("histogram.groupedValues")))
+        }
+        _ => Ok(()),
+    }
+}
+
 impl Source<'_> {
     fn check(&self, state: &State, parents: &mut BTreeSet<ObjectId>) -> Result<(), GeoError> {
         match self {
@@ -87,21 +114,9 @@ impl Source<'_> {
                 if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
                     lists::check_list(state, freq, parents)?;
                     if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)
-                        && (e.len() != f.len() + 1 || f.is_empty())
+                        && e.len() != f.len() + 1
                     {
                         return Err(invalid(msg!("histogram.forms")));
-                    }
-                    // Faste tall som ikke kan bli et histogram (grenser som ikke stiger, negative
-                    // frekvenser), gir en melding i stedet for et objekt uten verdi (L4-C-5).
-                    if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)
-                        && e.iter().chain(f).all(|x| x.free_symbols().is_empty())
-                    {
-                        let src = lists::Objects(state);
-                        if let (Ok(e), Ok(f)) = (lists::numbers(&src, e), lists::numbers(&src, f))
-                            && skolecas_num::grouped_heights(&e, &f).is_none()
-                        {
-                            return Err(invalid(msg!("histogram.groupedValues")));
-                        }
                     }
                     return Ok(());
                 }

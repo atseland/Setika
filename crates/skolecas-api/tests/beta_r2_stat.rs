@@ -2,7 +2,7 @@
 //! fordelinger og statistikk i CAS-radene.
 
 use serde_json::{Value, to_value};
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult, InputResult, Session};
 use skolecas_doc::AngleUnit;
 
 /// Radene kjørt i rekkefølge i én økt; den siste raden som `tegn verdi`, eller feilkoden.
@@ -224,4 +224,25 @@ fn distribution_errors_name_the_parameter() {
     })
     .collect();
     check(&failures);
+}
+
+/// L4-C-5: algebrafeltet avviser et histogram med faste tall som ikke kan tegnes, men en fil
+/// lagret før sjekken, med et slikt objekt, åpnes fortsatt.
+#[test]
+fn an_invalid_histogram_is_refused_but_old_files_still_open() {
+    let code = |r: InputResult| match r {
+        InputResult::Error { error, .. } => error.code,
+        InputResult::Ok { .. } => "ok".to_owned(),
+    };
+    let mut s = Session::new();
+    assert_eq!(code(s.eval_input("Histogram({0,20,10,50},{5,8,3})")), "histogram.groupedValues");
+    assert_eq!(code(s.eval_input("Histogram({5},{})")), "histogram.forms");
+    assert_eq!(code(s.eval_input("h=Histogram({0,10,20,50},{5,8,3})")), "ok");
+    let text = serde_json::to_string(&s.to_document().unwrap()).unwrap();
+    let saved = text.replace("{0, 10, 20, 50}", "{0, 20, 10, 50}");
+    assert_ne!(saved, text);
+    let document: skolecas_doc::Document = serde_json::from_str(&saved).unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    assert_eq!(loaded.objects().len(), 1);
 }

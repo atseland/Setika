@@ -366,6 +366,7 @@ impl Construction {
     /// er nøyaktig dem inntastingen ellers ville laget glidere av, og en feil som ellers ville
     /// kommet, kommer fortsatt først.
     pub fn input_with(&mut self, expr: Expr, sliders: Sliders) -> Result<Vec<ObjectId>, GeoError> {
+        crate::paths::histogram_refusal(&self.state, &expr)?;
         self.transaction(|c| {
             let mut made = Vec::new();
             let created = c.input_inner(expr, &mut made)?;
@@ -769,6 +770,7 @@ impl Construction {
         expr: Expr,
         sliders: Sliders,
     ) -> Result<(), GeoError> {
+        crate::paths::histogram_refusal(&self.state, &expr)?;
         self.transaction(|c| {
             let mut made = Vec::new();
             let old = c.state.get(id)?.name.clone();
