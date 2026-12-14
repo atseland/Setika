@@ -327,6 +327,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::eval;
     use super::*;
     use crate::{DrawItem, InputResult, ObjectPatch, Viewport};
 
@@ -340,7 +341,7 @@ mod tests {
     };
 
     fn input(s: &mut Session, text: &str) -> u64 {
-        match s.eval_input(text) {
+        match eval(s, text) {
             InputResult::Ok { object } => object.id,
             other => panic!("{text}: {other:?}"),
         }

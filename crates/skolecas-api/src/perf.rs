@@ -114,13 +114,14 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::eval;
     use std::time::Duration;
 
     use super::*;
     use crate::InputResult;
 
     fn input(s: &mut Session, text: &str) -> u64 {
-        match s.eval_input(text) {
+        match eval(s, text) {
             InputResult::Ok { object } => object.id,
             other => panic!("{text}: {other:?}"),
         }

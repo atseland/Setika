@@ -60,6 +60,8 @@ pub mod probability;
 pub mod rpc;
 mod session;
 mod snapshot;
+#[cfg(test)]
+mod test_support;
 mod solve_note;
 mod toolbox;
 mod wire;

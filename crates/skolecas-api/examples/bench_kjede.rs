@@ -4,18 +4,19 @@
 
 use std::time::Instant;
 
-use skolecas_api::{InputResult, Session, Viewport};
+use skolecas_api::{CasMode, CasResult, Session, Viewport};
 
 fn main() {
     let mut s = Session::new();
     let start = Instant::now();
-    for i in 0..=40 {
+    for i in 0..=40usize {
         let text = if i == 0 {
             "a_0(x) = x".to_owned()
         } else {
             format!("a_{i}(x) = a_{}(x) + a_{}(x)", i - 1, i - 1)
         };
-        assert!(matches!(s.eval_input(&text), InputResult::Ok { .. }), "{text}");
+        let written = s.cas_eval(i + 1, &text, CasMode::Exact);
+        assert!(matches!(&written, CasResult::Ok { row } if row.error.is_none()), "{text}");
     }
     println!("41 objekter skrevet inn: {:?}", start.elapsed());
     let start = Instant::now();

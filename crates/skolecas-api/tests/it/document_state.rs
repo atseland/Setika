@@ -1,5 +1,6 @@
 //! Dokumenttilstand, utklipp, angring av beskjeder og flyt (fiksbølge R3c).
 
+use crate::common::eval;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -201,7 +202,7 @@ fn deleting_a_point_tells_what_else_disappeared() {
 #[test]
 fn a_function_without_values_says_so() {
     let mut s = Session::new();
-    let mut undefined = |text: &str| match s.eval_input(text) {
+    let mut undefined = |text: &str| match eval(&mut s, text) {
         InputResult::Ok { object } => object.no_values,
         other => panic!("{text}: {other:?}"),
     };
@@ -231,7 +232,7 @@ fn a_function_too_deep_to_calculate_says_so() {
             1 => "a_1(x) = x + 1".to_string(),
             _ => format!("a_{i}(x) = a_{}(x) + 1", i - 1),
         };
-        match s.eval_input(&text) {
+        match eval(&mut s, &text) {
             InputResult::Ok { object } => chain.push(object),
             other => panic!("{text}: {other:?}"),
         }
@@ -240,7 +241,7 @@ fn a_function_too_deep_to_calculate_says_so() {
     assert_eq!(flags(&chain[9]), (false, false), "a_10 har verdier");
     assert_eq!(flags(&chain[69]), (false, true), "a_70 er for tung");
     assert!(chain.iter().all(|f| !(f.no_values && f.too_heavy)));
-    match s.eval_input("h(x) = 1/0") {
+    match eval(&mut s, "h(x) = 1/0") {
         InputResult::Ok { object } => assert_eq!(flags(&object), (true, false)),
         other => panic!("{other:?}"),
     }

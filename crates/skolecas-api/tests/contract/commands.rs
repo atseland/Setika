@@ -188,19 +188,25 @@ fn reading_commands_change_nothing() {
     let mut host = host();
     let ids: Vec<u64> = ["A = (1, 2)", "a = 2", "f(x) = a x^2"]
         .iter()
-        .map(|text| {
-            let reply = call(&mut host, "eval_input", json!({ "text": text })).expect("inndata");
-            reply["object"]["id"].as_u64().expect("et objekt")
+        .enumerate()
+        .map(|(i, text)| {
+            let row = i + 1;
+            call(&mut host, "cas_eval", json!({ "row": row, "text": text, "mode": "exact" }))
+                .expect("inndata");
+            let reply = call(&mut host, "cas_show", json!({ "row": row, "shown": true }))
+                .expect("vis raden");
+            reply["row"]["object"].as_u64().expect("et objekt")
         })
         .collect();
     for (cell, text) in [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "2"), ("B2", "4")] {
         call(&mut host, "sheet_set", json!({ "cell": cell, "text": text })).expect("celle");
     }
     // Det som kan angres og gjøres om, skal begge stå urørt.
-    call(&mut host, "eval_input", json!({ "text": "b = 1" })).expect("inndata");
+    call(&mut host, "cas_eval", json!({ "row": 4, "text": "b = 1", "mode": "exact" }))
+        .expect("inndata");
     call(&mut host, "undo", json!({})).expect("angre");
     let state = |host: &mut Host| {
-        ["document_state", "objects", "cas_rows"]
+        ["document_state", "ui_snapshot", "cas_rows"]
             .map(|c| call(host, c, json!({})).expect("tilstanden"))
     };
     let before = state(&mut host);

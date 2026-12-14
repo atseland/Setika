@@ -5,7 +5,7 @@ mod bench_felles;
 
 use std::fmt::Write as _;
 
-use bench_felles::{Step, call, host, id_of, input, release, step, viewport};
+use bench_felles::{Step, call, host, id_of, input, release, step, try_input, viewport};
 use serde_json::json;
 use skolecas_api::Host;
 
@@ -172,11 +172,12 @@ fn scenario_e() {
         "F = Faktoriser(x^6 - a*x^2)",
         "N = Ekstremalpunkt(f)",
     ] {
-        match h.session.eval_input_with(text, skolecas_geo::Sliders::Create) {
-            skolecas_api::InputResult::Ok { object } => {
-                println!("{} {:?}", object.text, object.error);
+        match try_input(&mut h, text) {
+            Ok(id) => {
+                let object = h.session.objects().into_iter().find(|o| o.id == id);
+                println!("{:?}", object.map(|o| (o.text, o.error)));
             }
-            other => println!("{text}: utelatt ({other:?})"),
+            Err(error) => println!("{text}: utelatt ({error})"),
         }
     }
     let draw = ("draw_list", json!({ "view": "graphics", "viewport": viewport() }));

@@ -200,9 +200,9 @@ mod tests {
         let slide = |boom| json!({ "id": 1, "value": 1.0, "gesture": 7, "boom": boom });
         jobs.send(job("set_slider", slide(false), 1)).unwrap();
         jobs.send(job("set_slider", slide(true), 2)).unwrap();
-        jobs.send(job("eval_input", json!({ "text": "a = 1" }), 3)).unwrap();
+        jobs.send(job("cas_eval", json!({ "row": 1, "text": "A = (1, 1)", "mode": "exact" }), 3)).unwrap();
         jobs.send(Message::Task(Box::new(|_| panic!("testpanikk i en oppgave")))).unwrap();
-        jobs.send(job("objects", json!({}), 4)).unwrap();
+        jobs.send(job("cas_rows", json!({}), 4)).unwrap();
         drop(jobs);
         let host = Mutex::new(Host::new(None));
         run(&inbox, &host, execute, |_| {});
@@ -245,7 +245,7 @@ mod tests {
     fn the_shell_sees_the_chosen_language() {
         let (jobs, inbox) = mpsc::channel::<Message<Waiting>>();
         let settings = json!({ "settings": { "language": "en" } });
-        for (command, args) in [("objects", json!({})), ("set_app_settings", settings)] {
+        for (command, args) in [("cas_rows", json!({})), ("set_app_settings", settings)] {
             let job = Job { command: command.to_owned(), args, replies: Vec::new() };
             jobs.send(Message::Command(job)).unwrap();
             jobs.send(Message::Task(Box::new(|_| {}))).unwrap();
@@ -264,8 +264,8 @@ mod tests {
         let engine_host = Arc::clone(&host);
         let engine = std::thread::spawn(move || run(&inbox, &engine_host, rpc::call, |_| {}));
         let job = Job {
-            command: "eval_input".to_owned(),
-            args: json!({ "text": "a = 1" }),
+            command: "cas_eval".to_owned(),
+            args: json!({ "row": 1, "text": "A = (1, 1)", "mode": "exact" }),
             replies: Vec::new(),
         };
         jobs.send(Message::Command(job)).unwrap();

@@ -3,6 +3,7 @@
 //! enten leddene står som argumenter, i en liste eller i et navn, og uansett store og små
 //! bokstaver.
 
+use crate::common::eval;
 use skolecas_api::{CalcResult, CasMode, CasResult, InputResult, Session};
 use skolecas_expr::{EmptyEnv, eval_f64, parse};
 
@@ -58,7 +59,7 @@ fn cas(s: &mut Session, line: &str) -> String {
 }
 
 fn algebra(s: &mut Session, line: &str) -> String {
-    match s.eval_input(&format!("r = {line}")) {
+    match eval(s, &format!("r = {line}")) {
         InputResult::Ok { object } => match (object.exact_value, object.decimal_value) {
             (Some(v), _) | (None, Some(v)) => v.text,
             _ => format!("FEIL uten verdi: {}", object.text),
@@ -114,7 +115,7 @@ fn a_name_means_the_same_in_the_cas_row_the_algebra_field_and_the_calculator() {
 fn a_name_given_a_named_list_agrees_with_the_listed_terms() {
     for (name, want) in expected() {
         let mut s = Session::new();
-        assert!(matches!(s.eval_input("l = {4, 2, 9}"), InputResult::Ok { .. }));
+        assert!(matches!(eval(&mut s, "l = {4, 2, 9}"), InputResult::Ok { .. }));
         let call = format!("{name}(l)");
         // Kalkulatoren kjenner ikke listene i dokumentet.
         for text in [cas(&mut s, &call), algebra(&mut s, &call)] {
@@ -168,8 +169,8 @@ fn length_is_geometric_and_the_count_of_a_list_is_count() {
     for (written, count) in [("Antall({4, 2, 9})", "3"), ("Count({4, 2, 9})", "3")] {
         assert_eq!(cas(&mut s, written), count);
     }
-    assert!(matches!(s.eval_input("A = (0, 0)"), InputResult::Ok { .. }));
-    assert!(matches!(s.eval_input("B = (3, 4)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "A = (0, 0)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "B = (3, 4)"), InputResult::Ok { .. }));
     assert_eq!(algebra(&mut s, "Lengde(Vektor(A, B))"), "5");
     assert!(algebra(&mut s, "Lengde({4, 2, 9})").starts_with("FEIL"));
 }
@@ -178,8 +179,8 @@ fn length_is_geometric_and_the_count_of_a_list_is_count() {
 fn the_median_of_a_triangle_is_not_the_median_of_numbers() {
     let mut s = Session::new();
     for p in ["A = (0, 0)", "B = (4, 0)", "C = (1, 3)"] {
-        assert!(matches!(s.eval_input(p), InputResult::Ok { .. }));
+        assert!(matches!(eval(&mut s, p), InputResult::Ok { .. }));
     }
-    assert!(matches!(s.eval_input("m = Medianlinje(A, B, C)"), InputResult::Ok { .. }));
-    assert!(matches!(s.eval_input("n = Median(A, B, C)"), InputResult::Error { .. }));
+    assert!(matches!(eval(&mut s, "m = Medianlinje(A, B, C)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "n = Median(A, B, C)"), InputResult::Error { .. }));
 }

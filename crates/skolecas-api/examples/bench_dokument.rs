@@ -154,7 +154,7 @@ fn draw() -> Value {
 }
 
 fn first_screen(h: &mut Host) {
-    for command in ["objects", "cas_rows", "document_state"] {
+    for command in ["ui_snapshot"] {
         call(h, command, json!({}));
     }
     call(h, "draw_list", draw());
@@ -195,8 +195,8 @@ fn scale(groups: &[u32], kinds: &[bool]) {
     let dir = std::env::temp_dir().join(format!("skolecas-skala-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("mappe");
     println!(
-        "{:<22} {:>10} {:>10} {:>10} {:>10} {:>10} {:>9}",
-        "objekter", "åpne", "cas_rows", "ui_snapsh", "objects", "draw_list", "kB snap"
+        "{:<22} {:>10} {:>10} {:>10} {:>10} {:>9}",
+        "objekter", "åpne", "cas_rows", "ui_snapsh", "draw_list", "kB snap"
     );
     for &points_only in kinds {
         for &g in groups {
@@ -209,15 +209,13 @@ fn scale(groups: &[u32], kinds: &[bool]) {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
             let (rows, _, _) = call(&mut h, "cas_rows", json!({}));
             let (snap, bytes, _) = call(&mut h, "ui_snapshot", json!({}));
-            let (objects, _, _) = call(&mut h, "objects", json!({}));
             let (drawn, _, _) = call(&mut h, "draw_list", draw());
             let kind = if points_only { "punkter" } else { "blandet" };
             println!(
-                "{:<22} {open:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>9}",
+                "{:<22} {open:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>9}",
                 format!("{} {kind}", g * 5),
                 ms(rows),
                 ms(snap),
-                ms(objects),
                 ms(drawn),
                 bytes / 1024
             );
@@ -294,7 +292,7 @@ fn bytes(path: &str, depth: usize) {
     let (again, ..) = call(&mut h, "ui_snapshot", known);
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
     print!("samme ui_snapshot igjen {:.1} ms; rett etter en ny flytting:", ms(again));
-    for (i, command) in ["objects", "cas_rows", "document_state"].into_iter().enumerate() {
+    for (i, command) in ["ui_snapshot"].into_iter().enumerate() {
         let x = 0.6 + 0.1 * i as f64;
         let args = json!({ "id": point, "x": x, "y": 0.5, "unitsPerPx": 0.02, "gesture": 1 });
         call(&mut h, "move_point", args);

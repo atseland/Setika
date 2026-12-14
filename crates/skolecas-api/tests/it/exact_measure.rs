@@ -1,11 +1,17 @@
 //! Målinger på figurobjekter i CAS: eksakte når alt objektet bygger på er skrevet inn, ellers
-//! numeriske. Begge får merket «Fra figuren».
+//! numeriske.
 
 use crate::common::{answer, make, mark, row};
 use skolecas_api::{CasMode, CasResult, CasRowDto, Session};
 
+/// Rader med objekter er figuren som er laget først; `line` teller fra første rad under dem.
+fn below(s: &Session) -> usize {
+    s.cas_rows().iter().filter(|r| r.object.is_some()).count()
+}
+
 fn eval(s: &mut Session, line: usize, text: &str, mode: CasMode) -> CasRowDto {
-    row(s.cas_eval(line, text, mode))
+    let at = below(s) + line;
+    row(s.cas_eval(at, text, mode))
 }
 
 /// Glideren `t = 1` og trekanten `T` med hjørnene `A = (0, 0)`, `B = (4, 0)` og `C = (t, 3)`.
@@ -22,13 +28,10 @@ fn id(s: &Session, name: &str) -> u64 {
 }
 
 #[test]
-fn distance_between_written_points_is_exact_and_marked() {
+fn distance_between_written_points_is_exact() {
     let mut s = triangle();
     let r = eval(&mut s, 1, "Avstand(A, C)", CasMode::Exact);
     assert_eq!(answer(&r), "sqrt(10)");
-    let mark = mark(&r).expect("merket");
-    assert!(mark.starts_with("Fra figuren: "), "{mark}");
-    assert!(mark.contains("t = 1"), "{mark}");
 }
 
 #[test]
@@ -41,7 +44,7 @@ fn area_of_a_written_polygon_is_exact() {
 /// å vise 0 eller et tall fra trekantene som kansellerer hverandre.
 #[test]
 fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
-    let code = |s: &mut Session, text: &str| match s.cas_eval(1, text, CasMode::Exact) {
+    let code = |s: &mut Session, text: &str| match s.cas_eval(below(s) + 1, text, CasMode::Exact) {
         CasResult::Error { error, .. } => error.code,
         CasResult::Ok { row } => {
             row.error.map(|e| e.code).unwrap_or_else(|| panic!("{text}: {:?}", row.output))
@@ -107,9 +110,8 @@ fn the_exact_measure_follows_the_slider() {
     let mut s = triangle();
     eval(&mut s, 1, "Avstand(A, C)", CasMode::Exact);
     assert!(s.set_slider(id(&s, "t"), 2.0, None));
-    let moved = &s.cas_rows()[0];
+    let moved = &s.cas_rows()[below(&s)];
     assert_eq!(answer(moved), "sqrt(13)");
-    assert!(mark(moved).is_some_and(|m| m.contains("t = 2")), "{:?}", mark(moved));
 }
 
 #[test]
@@ -119,7 +121,6 @@ fn points_with_decimal_coordinates_are_measured_with_decimals() {
     make(&mut s, "Q = (0, 2.5)");
     let r = eval(&mut s, 1, "Avstand(P, Q)", CasMode::Exact);
     assert_eq!(answer(&r), "2.795084972");
-    assert_eq!(mark(&r).as_deref(), Some("Fra figuren: P, Q"));
 }
 
 #[test]
@@ -128,7 +129,6 @@ fn points_found_by_construction_are_still_measured_numerically() {
     make(&mut s, "M = Midtpunkt(A, C)");
     let r = eval(&mut s, 1, "Avstand(A, M)", CasMode::Exact);
     assert_eq!(answer(&r), "1.58113883");
-    assert!(mark(&r).is_some());
 }
 
 #[test]

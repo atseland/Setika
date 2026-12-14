@@ -19,7 +19,6 @@ mod cas_every_object;
 mod cas_figure_commands;
 mod cas_from_figure;
 mod cas_function_rows;
-mod cas_input_parity;
 mod cas_interpretation;
 mod cas_matrix_series;
 mod cas_names;

@@ -123,8 +123,8 @@ mod tests {
     }
 
     fn seen(host: &Mutex<Host>) -> (Value, u64, bool, bool) {
-        let mut host = lock(host);
-        let objects = rpc::call(&mut host, "objects", json!({})).unwrap();
+        let host = lock(host);
+        let objects = serde_json::to_value(host.session.cas_rows()).unwrap();
         let state = host.document_state();
         (objects, host.document_revision(), state.dirty, state.can_undo)
     }
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn a_panic_answers_with_an_error_and_leaves_nothing_half_done() {
         let host = Mutex::new(Host::new(None));
-        call_guarded(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+        call_guarded(&host, "cas_eval", json!({ "row": 1, "text": "a = 1", "mode": "exact" })).unwrap();
         for during in ["nothing", "transaction", "gesture"] {
             let before = seen(&host);
             let result = call_guarded(&host, "test_panic", json!({ "during": during }));
@@ -141,7 +141,7 @@ mod tests {
             assert_eq!(seen(&host), before, "{during}");
         }
         // Motoren svarer som før, og angreloggen er hel.
-        call_guarded(&host, "eval_input", json!({ "text": "b = a + 1" })).unwrap();
+        call_guarded(&host, "cas_eval", json!({ "row": 2, "text": "b = a + 1", "mode": "exact" })).unwrap();
         assert_eq!(call_guarded(&host, "undo", json!({})).unwrap(), true);
         assert_eq!(call_guarded(&host, "undo", json!({})).unwrap(), true);
         assert!(lock(&host).session.objects().is_empty());
@@ -183,11 +183,11 @@ mod tests {
     fn a_document_that_cannot_be_written_leaves_the_backup_alone() {
         let dir = folder("suspect");
         let host = Mutex::new(Host::new(Some(dir.clone())));
-        call_guarded(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+        call_guarded(&host, "cas_eval", json!({ "row": 1, "text": "a = 1", "mode": "exact" })).unwrap();
         lock(&host).autosave().unwrap();
         let backup = lock(&host).backup.path().unwrap();
         let good = fs::read(&backup).unwrap();
-        call_guarded(&host, "eval_input", json!({ "text": "b = 2" })).unwrap();
+        call_guarded(&host, "cas_eval", json!({ "row": 2, "text": "b = 2", "mode": "exact" })).unwrap();
         {
             let mut host = lock(&host);
             host.suspect = Some(host.document_revision());
@@ -195,7 +195,7 @@ mod tests {
         }
         assert_eq!(fs::read(&backup).unwrap(), good);
         // En ny endring prøves igjen.
-        call_guarded(&host, "eval_input", json!({ "text": "c = 3" })).unwrap();
+        call_guarded(&host, "cas_eval", json!({ "row": 3, "text": "c = 3", "mode": "exact" })).unwrap();
         lock(&host).autosave().unwrap();
         assert_ne!(fs::read(&backup).unwrap(), good);
         let _ = fs::remove_dir_all(dir);

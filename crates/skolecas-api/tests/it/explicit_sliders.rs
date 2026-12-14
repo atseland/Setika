@@ -1,5 +1,6 @@
 //! Glidere lages bare når det er bedt om, og filer som alt har dem åpnes som før.
 
+use crate::common::{eval, eval_with};
 use std::path::PathBuf;
 
 use skolecas_api::{CasMode, CasResult, Host, InputResult, Session};
@@ -34,7 +35,7 @@ fn a_saved_file_with_automatic_sliders_opens_as_before() {
     let p = s.objects().into_iter().find(|o| o.name.as_deref() == Some("P")).unwrap();
     assert_eq!(p.decimal_value.expect("har verdi").text, "(2, 9)");
     // En ny inntasting som bruker navnene, trenger ikke noe valg.
-    assert!(matches!(s.eval_input("g(x) = a x + b"), InputResult::Ok { .. }));
+    assert!(matches!(eval(s, "g(x) = a x + b"), InputResult::Ok { .. }));
 }
 
 fn casted(result: CasResult) -> String {
@@ -83,14 +84,14 @@ fn a_shown_row_edited_to_need_sliders_keeps_its_object() {
 #[test]
 fn a_refused_input_changes_nothing_at_all() {
     let mut s = Session::new();
-    assert!(matches!(s.eval_input("k = 2"), InputResult::Ok { .. }));
-    assert!(matches!(s.eval_input("f(x) = k x"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "k = 2"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "f(x) = k x"), InputResult::Ok { .. }));
     assert!(s.undo());
     let before = s.document_state();
     assert!(before.can_redo && before.can_undo);
     let objects = texts(&s);
     for text in ["g(x) = a x^2 + b", "k = c + 1", "h(x) = k x + m"] {
-        assert!(matches!(s.eval_input(text), InputResult::Error { .. }), "{text}");
+        assert!(matches!(eval(&mut s, text), InputResult::Error { .. }), "{text}");
         let after = s.document_state();
         assert_eq!(after.revision, before.revision, "{text}");
         assert_eq!(after.dirty, before.dirty, "{text}");
@@ -106,7 +107,7 @@ fn a_refused_input_changes_nothing_at_all() {
 fn a_row_reaches_the_sliders_through_a_figure_function() {
     use skolecas_api::CasMode;
     let mut s = Session::new();
-    s.eval_input_with("f(x) = a x^2 + b", Sliders::Create);
+    eval_with(&mut s, "f(x) = a x^2 + b", Sliders::Create);
     let CasResult::Ok { row } = s.cas_eval(1, "f(2)", CasMode::Exact) else { panic!() };
     assert_eq!(row.output.unwrap().text, "5");
     let mark = |s: &Session| s.cas_rows()[0].from_figure.clone().unwrap().message;

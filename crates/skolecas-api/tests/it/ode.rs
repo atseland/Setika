@@ -1,5 +1,6 @@
 //! Differensiallikninger, matriser i algebrafeltet og vekstformler, gjennom [`Session`].
 
+use crate::common::{eval, eval_with};
 use skolecas_api::{
     CasMode, CasResult, DrawItem, InputResult, ObjectDto, ObjectKind, Session, Viewport,
 };
@@ -11,7 +12,7 @@ fn session() -> Session {
 #[track_caller]
 fn input(s: &mut Session, text: &str) -> ObjectDto {
     // Parametrene i formlene blir glidere.
-    match s.eval_input_with(text, skolecas_geo::Sliders::Create) {
+    match eval_with(s, text, skolecas_geo::Sliders::Create) {
         InputResult::Ok { object } => {
             assert!(object.error.is_none(), "{text}: {:?}", object.error);
             *object
@@ -111,7 +112,7 @@ fn matrices_are_objects() {
     assert_eq!(cas(&mut s, 1, "Determinant(A)"), "-2");
     assert_eq!(cas(&mut s, 2, "A^2"), "[[7, 10], [15, 22]]");
     for bad in ["A + 1", "f(x) = x*A", "Invers([[1, 2], [2, 4]])"] {
-        assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
+        assert!(matches!(eval(&mut s, bad), InputResult::Error { .. }), "{bad}");
     }
     let said = s.a11y_describe(&[object(&s, "A").id], skolecas_api::Language::Nb);
     assert!(said[0].starts_with("Matrisen A: matrise med 2 rader"), "{said:?}");
@@ -297,6 +298,6 @@ fn the_slope_field_is_drawn_and_updates() {
     assert_eq!(texts, 0);
     reloaded(&s);
     for bad in ["Retningsfelt()", "NLøsODE(y' = y; 0)", "NLøsODE(y' = y; 0, q(1))"] {
-        assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
+        assert!(matches!(eval(&mut s, bad), InputResult::Error { .. }), "{bad}");
     }
 }

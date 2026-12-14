@@ -604,6 +604,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::eval;
     use super::*;
 
     const VIEW: Viewport = Viewport {
@@ -625,7 +626,7 @@ mod tests {
     fn session(lines: &[&str]) -> Session {
         let mut s = Session::new();
         for line in lines {
-            s.eval_input(line);
+            eval(&mut s, line);
         }
         s
     }

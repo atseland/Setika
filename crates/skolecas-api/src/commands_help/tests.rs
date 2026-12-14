@@ -1,3 +1,4 @@
+use crate::test_support::eval;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
@@ -156,7 +157,7 @@ fn run_on(
         return view_example(&line);
     }
     match field {
-        Field::Algebra => match s.eval_input(&line) {
+        Field::Algebra => match eval(&mut s, &line) {
             InputResult::Ok { object } => match object.error {
                 None if object.decimal_value.as_ref().is_none_or(|v| v.text != "?") => Ok(()),
                 _ => Err(format!("{object:?}")),
@@ -207,7 +208,7 @@ fn view_commands_are_only_for_the_interface() {
     for text in ["ZoomInn(2)", "ZoomUt()", "ZoomIn(2)", "Vinduoppsett(-2, 2, -3, 3)", "SetView()"] {
         let mut s = session();
         assert!(
-            matches!(s.eval_input(text), InputResult::Error { ref error, .. } if error.code == "unknownFunction"),
+            matches!(eval(&mut s, text), InputResult::Error { ref error, .. } if error.code == "unknownFunction"),
             "{text}"
         );
         assert!(!skolecas_geo::engine_command_names().any(|n| text.starts_with(n)), "{text}");
@@ -390,7 +391,7 @@ fn english_interface_inserts_english_names() {
 fn own_objects_are_suggested_and_finished_words_left_alone() {
     let mut s = session();
     for input in ["areal1 := 3", "volumfunksjon(r) := r^3", "a = 1", "b = 2"] {
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
     let algebra = context(Field::Algebra);
     let c = at_end(&s, "2 + are", &algebra);
@@ -540,11 +541,11 @@ fn help_search_and_lookup() {
 #[test]
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();
-    assert!(matches!(s.eval_input("A = (9, 9)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "A = (9, 9)"), InputResult::Ok { .. }));
     let prepared = s.prepare_example("Midtpunkt", 0, Field::Algebra, Language::Nb).unwrap();
     assert_eq!(prepared.added, ["A_1 = (0, 0)", "B = (4, 2)"]);
     assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
-    assert!(matches!(s.eval_input(&prepared.line), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, &prepared.line), InputResult::Ok { .. }));
     let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).unwrap();
     assert_eq!(a.text, "A = (9, 9)");
 }
@@ -627,11 +628,11 @@ fn no_name_stands_in_two_entries_unless_dispatched() {
 fn both_meanings_of_normal_work_and_are_explained() {
     let mut s = session();
     for input in ["A = (0, 0)", "B = (4, 2)", "g = Linje(A, B)", "P = (1, 3)"] {
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
-    let InputResult::Ok { object } = s.eval_input("h = Normal(g, P)") else { panic!("linjen") };
+    let InputResult::Ok { object } = eval(&mut s, "h = Normal(g, P)") else { panic!("linjen") };
     assert_eq!(object.text, "h = Vinkelrett(g, P)");
-    let InputResult::Ok { object } = s.eval_input("p = Normal(0, 1, 0)") else { panic!("tallet") };
+    let InputResult::Ok { object } = eval(&mut s, "p = Normal(0, 1, 0)") else { panic!("tallet") };
     assert_eq!(object.decimal_value.map(|v| v.text), Some("0.5".to_owned()));
     let help = command_help("Normal", Language::Nb);
     let ids: BTreeSet<&str> = help.iter().map(|h| h.id.as_str()).collect();
@@ -642,7 +643,7 @@ fn both_meanings_of_normal_work_and_are_explained() {
 fn cas_rows_see_lists_made_by_commands() {
     let mut s = session();
     for input in ["l = {3, 1, 2}", "s = Sorter(l)"] {
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
     let CasResult::Ok { row } = s.cas_eval(1, "Sum(s) + Element(s, 1)", CasMode::Exact) else {
         panic!("raden")
@@ -764,14 +765,14 @@ fn every_command_works_in_lower_case_in_every_field() {
 #[test]
 fn statistics_of_lists_work_with_lower_case_names_outside_the_sheet() {
     let mut s = session();
-    assert!(matches!(s.eval_input("L = {1, 2, 3, 10}"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "L = {1, 2, 3, 10}"), InputResult::Ok { .. }));
     for (name, want) in [("median", "5/2"), ("mean", "4"), ("gjennomsnitt", "4")] {
         let CasResult::Ok { row } = s.cas_eval(1, &format!("{name}({{1,2,3,10}})"), CasMode::Exact)
         else {
             panic!("raden {name}")
         };
         assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{name}: {:?}", row.error);
-        let InputResult::Ok { object } = s.eval_input(&format!("{name}(L)")) else {
+        let InputResult::Ok { object } = eval(&mut s, &format!("{name}(L)")) else {
             panic!("algebra {name}")
         };
         assert!(object.error.is_none(), "{name}: {object:?}");
@@ -789,7 +790,7 @@ fn small_cas_names_are_not_read_as_products_of_letters() {
         let CasResult::Ok { row } = s.cas_eval(1, input, CasMode::Exact) else { panic!("{input}") };
         assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{input}: {:?}", row.error);
     }
-    let InputResult::Ok { object } = s.eval_input("transpose([[1,2],[3,4]])") else { panic!() };
+    let InputResult::Ok { object } = eval(&mut s, "transpose([[1,2],[3,4]])") else { panic!() };
     assert!(object.text.contains("Transpose("), "{}", object.text);
     let CalcResult::Ok { answer } = s.calculate("series(k;k,1,5)", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "15");
@@ -820,7 +821,7 @@ fn no_two_spellings_differ_only_in_case() {
 fn root_with_one_argument_explains_the_two_meanings() {
     let mut s = session();
     let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
-    let InputResult::Error { error, .. } = s.eval_input("root(x^2 - 1)") else { panic!("algebra") };
+    let InputResult::Error { error, .. } = eval(&mut s, "root(x^2 - 1)") else { panic!("algebra") };
     assert!(explains(&error.message), "{error}");
     let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
     assert!(explains(&error.message), "{error}");
@@ -829,7 +830,7 @@ fn root_with_one_argument_explains_the_two_meanings() {
     };
     assert!(explains(&error.message), "{error}");
     // Begge skrivemåtene virker som før.
-    assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "a = root(8, 3)"), InputResult::Ok { .. }));
     let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
         panic!("Root")
     };
@@ -841,13 +842,13 @@ fn root_with_one_argument_explains_the_two_meanings() {
 #[test]
 fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
     let mut s = session();
-    let InputResult::Ok { object } = s.eval_input("løs(x^2 = 4)") else { panic!("løsningen") };
+    let InputResult::Ok { object } = eval(&mut s, "løs(x^2 = 4)") else { panic!("løsningen") };
     assert_eq!(object.name.as_deref(), Some("L"));
     assert!(object.text.starts_with("L = Løs("), "{}", object.text);
-    let InputResult::Ok { object } = s.eval_input("NLøs(x^3 = 20)") else { panic!("numerisk") };
+    let InputResult::Ok { object } = eval(&mut s, "NLøs(x^3 = 20)") else { panic!("numerisk") };
     assert_eq!(object.name.as_deref(), Some("L_1"));
     // Et valgt navn beholdes.
-    let InputResult::Ok { object } = s.eval_input("S = Solve(x^2 = 9)") else { panic!("S") };
+    let InputResult::Ok { object } = eval(&mut s, "S = Solve(x^2 = 9)") else { panic!("S") };
     assert_eq!(object.name.as_deref(), Some("S"));
 }
 

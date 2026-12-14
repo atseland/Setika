@@ -1,6 +1,7 @@
 //! `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og `Ekstremalpunkt` på funksjoner, og kjeglesnittets
 //! toppunkt under det nye navnet `KjeglesnittToppunkt` (med `Toppunkt` som gammel skrivemåte).
 
+use crate::common::eval;
 use crate::common::run_rows;
 use serde_json::to_value;
 use skolecas_api::{CasMode, InputResult, Session};
@@ -130,7 +131,7 @@ fn the_interval_form_is_gone_in_the_algebra_field_too() {
     let mut s = Session::new();
     input(&mut s, "f(x) = x^2");
     for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f, 0, 5)", "Nullpunkt(f, -1, 1)"] {
-        let InputResult::Error { error, .. } = s.eval_input(text) else {
+        let InputResult::Error { error, .. } = eval(&mut s, text) else {
             panic!("{text}: skulle gitt en feil")
         };
         assert_eq!(error.code, "cas.intervalRemoved", "{text}");
@@ -172,7 +173,7 @@ fn objects(s: &Session) -> Vec<String> {
 }
 
 fn input(s: &mut Session, text: &str) {
-    assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
+    assert!(matches!(eval(s, text), InputResult::Ok { .. }), "{text}");
 }
 
 #[test]

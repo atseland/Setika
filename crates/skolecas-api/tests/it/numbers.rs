@@ -1,6 +1,7 @@
 //! Tall, vinkler og resultatform gjennom kommandotolken, slik grensesnittet ser dem: desimalpunktum
 //! overalt, én vinkelenhet per dokument og én regel for når `≈` vises i tillegg til eksakt svar.
 
+use crate::common::eval_json;
 use crate::common::{calculate, rpc};
 use serde_json::{Value, json};
 use skolecas_api::Host;
@@ -10,7 +11,7 @@ fn host() -> Host {
 }
 
 fn input(host: &mut Host, text: &str) -> Value {
-    rpc(host, "eval_input", json!({ "text": text }))
+    eval_json(host, text)
 }
 
 fn object(host: &mut Host, text: &str) -> Value {

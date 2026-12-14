@@ -1,5 +1,6 @@
 //! Verktøy i grafikken i CAS-delappen: én handling gir én CAS-rad, og raden eier objektet.
 
+use crate::common::delete_object;
 use crate::common::{id, inputs, names};
 use skolecas_api::{CasMode, CasResult, CasRowDto, Session, ToolClick, ToolStatus};
 
@@ -115,7 +116,7 @@ fn a_new_object_that_takes_a_deleted_objects_name_is_not_the_rows() {
     // A3: raden peker på objektet med id, ikke navn.
     let mut s = Session::new();
     cas(&mut s, "point", &[(1.0, 1.0)]);
-    assert!(s.delete_object(id(&s, "A")));
+    assert!({ let a = id(&s, "A"); delete_object(&mut s, a) });
     assert_eq!(click(&mut s, "geometry", "point", 5.0, 5.0), ToolStatus::Created);
     assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
     assert!(!s.cas_rows()[0].shown);

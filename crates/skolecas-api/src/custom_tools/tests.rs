@@ -1,3 +1,4 @@
+use crate::test_support::eval;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -11,7 +12,7 @@ use crate::rpc;
 use crate::{ToolClick, Viewport};
 
 fn run(s: &mut Session, line: &str) {
-    match s.eval_input(line) {
+    match eval(s, line) {
         InputResult::Ok { .. } => {}
         error => panic!("{line}: {error:?}"),
     }
@@ -126,7 +127,7 @@ fn the_command_form_makes_outputs_that_follow_and_survive_saving() {
         .unwrap();
     assert!(host.session.dirty());
     assert!((line_x(&host.session, "m") - 15.0).abs() < 1e-9);
-    assert!(matches!(host.session.eval_input("k = MinNormal(A, C)"), InputResult::Error { .. }));
+    assert!(matches!(eval(&mut host.session, "k = MinNormal(A, C)"), InputResult::Error { .. }));
 }
 
 #[test]
@@ -141,7 +142,7 @@ fn wrong_calls_are_refused_without_making_anything() {
         "MinNormal(A, c)",
         "g = MinNormal(A, B)",
     ] {
-        assert!(matches!(host.session.eval_input(line), InputResult::Error { .. }), "{line}");
+        assert!(matches!(eval(&mut host.session, line), InputResult::Error { .. }), "{line}");
     }
     assert_eq!(host.session.objects().len(), before);
     let g = named(&host.session, "g").id;
@@ -269,7 +270,7 @@ fn the_library_and_tool_files_carry_tools_between_documents() {
         run(&mut host.session, "A = (0, 0)");
         run(&mut host.session, "B = (2, 0)");
         // Uten verktøyet leses inntastingen ikke som kommandoen.
-        let _ = host.session.eval_input("m = MinNormal(A, B)");
+        let _ = eval(&mut host.session, "m = MinNormal(A, B)");
         assert!(!host.session.objects().iter().any(|o| o.kind == ObjectKind::Line));
         assert!(
             call(&mut host, "customtool_copy", json!({ "scope": "library", "name": "MinNormal" }))

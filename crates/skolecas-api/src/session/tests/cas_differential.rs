@@ -5,6 +5,7 @@
 //!
 //! Frøene er faste, så en feil kan kjøres igjen. Testen skriver frøet og stegene til stderr.
 
+use crate::test_support::eval;
 use super::*;
 
 /// Små, faste tilfeldige tall (splitmix64), så testen ikke trenger en avhengighet.
@@ -162,7 +163,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
             s.sheet_set("A1", "2").unwrap();
         }
         log.push(input.to_owned());
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
     let lines = 5 + dice.below(5);
     for line in 1..=lines {
@@ -243,7 +244,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
                 let input = dice
                     .pick(&["P = (%, 1)", "k = %", "g(x) = A1 x + k", "g(x) = A1 x", "Q = (%, 3)"])
                     .replace('%', &dice.small().to_string());
-                s.eval_input(&input);
+                eval(&mut s, &input);
                 format!("algebrafeltet: {input}")
             }
             93..97 => {

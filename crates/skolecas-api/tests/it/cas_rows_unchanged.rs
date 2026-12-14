@@ -6,6 +6,7 @@
 //! Skriv fasiten på nytt (bare når atferden skal endres): `UPDATE_GOLDEN=1 cargo test -p
 //! skolecas-api --test cas_rows_unchanged`.
 
+use crate::common::eval_with;
 use std::collections::BTreeMap;
 
 use skolecas_api::{CasMode, ObjectPatch, Session, Sliders, SurfaceKind, ViewUpdate};
@@ -430,7 +431,7 @@ fn run(steps: &[Step]) -> serde_json::Value {
                 log.push(serde_json::to_value(result).expect("JSON"));
             }
             Input(text) => {
-                let result = s.eval_input_with(text, Sliders::Create);
+                let result = eval_with(&mut s, text, Sliders::Create);
                 log.push(serde_json::to_value(result).expect("JSON"));
             }
             Show(row, on) => {

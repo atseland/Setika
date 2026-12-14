@@ -72,6 +72,7 @@ pub(crate) fn repaired(document: &Task) -> Cow<'_, Task> {
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::eval;
     use crate::{CasMode, CasResult, InputResult, Session};
 
     /// Et dokument med de nye navnene `qa` og `qb` skrevet om til kommandonavn, slik en eldre
@@ -80,7 +81,7 @@ mod tests {
     fn an_old_document_with_command_named_objects_opens() {
         let mut s = Session::new();
         for input in ["l = {1, 5, 9}", "qa := 3", "m = Snitt(l)", "P = (qa, 1)"] {
-            let made = s.with_rows(|s| s.eval_input(input));
+            let made = s.with_rows(|s| eval(s, input));
             assert!(matches!(made, InputResult::Ok { .. }), "{input}");
         }
         let result = s.cas_eval(100, "qa + Snitt(l)", CasMode::Exact);
@@ -129,7 +130,7 @@ mod tests {
     fn an_old_document_with_an_object_named_r2_keeps_the_cells() {
         let mut s = Session::new();
         for input in ["qa := 3", "n = 2 qa"] {
-            assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+            assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
         }
         for (cell, input) in [("R1", "1"), ("R2", "5"), ("A1", "=R2*2"), ("A2", "=sum(R1:R2)")] {
             s.sheet_set(cell, input).unwrap();

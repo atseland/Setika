@@ -1,6 +1,7 @@
 //! Beta-review runde 3, gruppen R3-CAS (docs/review/2026-12-13/beta/runde3/funn.md): det som
 //! skjer i CAS-radene.
 
+use crate::common::eval;
 use serde_json::{Value, to_value};
 use skolecas_api::{CasMode, CasResult, InputResult, Session};
 
@@ -186,7 +187,7 @@ fn unknown_commands_are_errors() {
 #[test]
 fn figure_names_shaped_like_commands_still_work() {
     let mut session = Session::new();
-    let made = session.eval_input("Pris(x) = 3x");
+    let made = eval(&mut session, "Pris(x) = 3x");
     assert!(matches!(made, InputResult::Ok { .. }), "{:?}", to_value(&made).unwrap());
     assert_eq!(run_in(&mut session, &["Pris(2)", "Pris'(2)"]), ["equals 6", "equals 3"]);
 }

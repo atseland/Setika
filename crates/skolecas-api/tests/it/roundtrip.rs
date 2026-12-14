@@ -1,6 +1,7 @@
 //! Lagring og lasting: hver definisjonsvariant og hvert verktøy, med verdiene sammenlignet før og
 //! etter.
 
+use crate::common::eval_with;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::mem::discriminant;
@@ -86,7 +87,7 @@ fn shape_variant(s: &S) -> &'static str {
 
 #[track_caller]
 fn input(s: &mut Session, text: &str) {
-    if let InputResult::Error { error, .. } = s.eval_input_with(text, skolecas_geo::Sliders::Create)
+    if let InputResult::Error { error, .. } = eval_with(s, text, skolecas_geo::Sliders::Create)
     {
         panic!("{text}: {error}");
     }

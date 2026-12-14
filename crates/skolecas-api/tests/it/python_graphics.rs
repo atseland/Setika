@@ -1,5 +1,6 @@
 //! «Send til grafikk» fra Python: `python_to_graphics`.
 
+use crate::common::eval;
 use serde_json::{Value, json};
 use skolecas_api::rpc::call;
 use skolecas_api::{Host, InputResult, PythonSeries, PythonSeriesDto, SeriesKind};
@@ -52,7 +53,7 @@ fn series(items: &[(&str, &[[f64; 2]])]) -> PythonSeries {
 }
 
 fn ok(host: &mut Host, text: &str) {
-    let r = host.session.eval_input(text);
+    let r = eval(&mut host.session, text);
     assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 

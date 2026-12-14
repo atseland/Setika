@@ -1,5 +1,6 @@
 //! Økten med den symbolske motoren koblet til.
 
+use crate::test_support::eval as typed;
 use super::*;
 use crate::{CalcDto, ErrorDto, Host};
 use skolecas_expr::Param;
@@ -45,7 +46,7 @@ fn exact_values_in_the_algebra_panel() {
     let solutions = ok(&mut s, "Løs(x^2 = 4)");
     assert_eq!(solutions.kind, ObjectKind::List);
     assert_eq!(solutions.exact_value.unwrap().text, "x = -2 ∨ x = 2");
-    let rejected = s.eval_input("Integral(x^x)");
+    let rejected = typed(&mut s, "Integral(x^x)");
     assert!(
         matches!(rejected, InputResult::Error { ref error, .. } if error.code.starts_with("cas.")),
         "{rejected:?}"
@@ -834,7 +835,7 @@ fn a_sheet_that_is_edited_again_is_no_new_definition() {
         s.with_rows(|s| s.sheet_set("A1", text).unwrap());
         s.with_rows(|s| s.sheet_set("B1", "=A1*2").unwrap());
     }
-    s.with_rows(|s| s.eval_input("P = (A1, B1)"));
+    s.with_rows(|s| typed(s, "P = (A1, B1)"));
     s.with_rows(|s| s.sheet_set("A1", "5").unwrap());
     let rows = s.cas_rows();
     assert!(rows.iter().all(|r| r.error.is_none() && r.defined_in.is_none()), "{rows:?}");

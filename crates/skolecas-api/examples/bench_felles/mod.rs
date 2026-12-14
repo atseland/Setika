@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use skolecas_api::rpc;
-use skolecas_api::{Host, InputResult};
+use skolecas_api::{CasMode, CasResult, Host, Sliders};
 
 /// Utsnittet målingene bruker: 1200×800 piksler.
 pub fn viewport() -> Value {
@@ -23,16 +23,34 @@ pub fn host() -> Host {
     Host::new(None)
 }
 
-/// Legg inn og krev at det lyktes; en feilvei ville målt som «rask». Gir id-en. Parametre som
-/// ikke er definert, blir glidere.
-pub fn input(host: &mut Host, text: &str) -> u64 {
-    match host.session.eval_input_with(text, skolecas_geo::Sliders::Create) {
-        InputResult::Ok { object } => {
-            assert!(object.error.is_none(), "«{text}»: {:?}", object.error);
-            object.id
+/// Skriv linjen som ny rad nederst i CAS-loggen og vis den; navn som ikke er definert, blir
+/// glidere. Gir id-en til objektet raden laget, eller hvorfor ikke.
+pub fn try_input(host: &mut Host, text: &str) -> Result<u64, String> {
+    let at = host.session.cas_rows().len() + 1;
+    for step in 0..2 {
+        let result = if step == 0 {
+            host.session.cas_eval(at, text, CasMode::Exact)
+        } else {
+            host.session.cas_show_with(at, true, Sliders::Create)
+        };
+        match result {
+            CasResult::Ok { row } => {
+                if let Some(error) = row.error {
+                    return Err(format!("{error:?}"));
+                }
+                if step == 1 {
+                    return row.object.ok_or_else(|| format!("raden laget ikke noe objekt: {row:?}"));
+                }
+            }
+            CasResult::Error { error, .. } => return Err(format!("{error:?}")),
         }
-        other => panic!("«{text}» feilet: {other:?}"),
     }
+    Err("uten svar".to_owned())
+}
+
+/// Som [`try_input`] og krev at det lyktes; en feilvei ville målt som «rask». Gir id-en.
+pub fn input(host: &mut Host, text: &str) -> u64 {
+    try_input(host, text).unwrap_or_else(|e| panic!("«{text}» feilet: {e}"))
 }
 
 pub fn id_of(host: &Host, name: &str) -> u64 {
@@ -91,7 +109,7 @@ pub struct Step {
     /// Etter at bevegelsen slippes (utsatte utregninger, hvis motoren har noen).
     pub release: Samples,
     pub draw_bytes: usize,
-    pub objects_bytes: usize,
+    pub snapshot_bytes: usize,
 }
 
 impl Step {
@@ -109,7 +127,7 @@ impl Step {
                 println!("{name:<28} {}", s.report());
             }
         }
-        println!("byte: tegning {}, objekter {}", self.draw_bytes, self.objects_bytes);
+        println!("byte: tegning {}, ui_snapshot {}", self.draw_bytes, self.snapshot_bytes);
     }
 }
 
@@ -117,16 +135,14 @@ impl Step {
 pub fn step(host: &mut Host, out: &mut Step, change: (&str, Value), draw: (&str, Value)) -> Value {
     let (changed, _, reply) = call(host, change.0, change.1);
     assert_ne!(reply, Value::Bool(false), "{} ble avvist", change.0);
-    let (objects, objects_bytes, _) = call(host, "objects", json!({}));
-    let (rows, ..) = call(host, "cas_rows", json!({}));
-    let (state, ..) = call(host, "document_state", json!({}));
+    let (snapshot, snapshot_bytes, _) = call(host, "ui_snapshot", json!({}));
     let (drawn, draw_bytes, picture) = call(host, draw.0, draw.1);
     out.change.add(changed);
     out.draw.add(drawn);
     out.engine.add(changed + drawn);
-    out.round.add(changed + objects + rows + state + drawn);
+    out.round.add(changed + snapshot + drawn);
     out.draw_bytes = draw_bytes;
-    out.objects_bytes = objects_bytes;
+    out.snapshot_bytes = snapshot_bytes;
     picture
 }
 
@@ -134,7 +150,7 @@ pub fn step(host: &mut Host, out: &mut Step, change: (&str, Value), draw: (&str,
 pub fn release(host: &mut Host, out: &mut Step, draw: (&str, Value)) {
     let start = Instant::now();
     if rpc::call(host, "end_gesture", json!({})).is_ok() {
-        std::hint::black_box(rpc::call(host, "objects", json!({})).ok());
+        std::hint::black_box(rpc::call(host, "ui_snapshot", json!({})).ok());
         std::hint::black_box(rpc::call(host, draw.0, draw.1).ok());
         out.release.add(start.elapsed());
     }

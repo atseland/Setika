@@ -472,7 +472,14 @@ impl Session {
         let (setup, line) = complete::rename_taken(self, &setup, &line);
         let mut added = Vec::new();
         for input in setup {
-            if let crate::InputResult::Error { error, .. } = self.eval_input(&input) {
+            // Oppsettet skrives som rader nederst i loggen, som om eleven skrev det selv.
+            let at = self.cas_rows().len() + 1;
+            let failed = match self.cas_eval(at, &input, crate::CasMode::Exact) {
+                crate::CasResult::Error { error, .. } => Some(error),
+                crate::CasResult::Ok { row } => row.error,
+            };
+            if let Some(error) = failed {
+                self.cas_delete(at);
                 return Err(error.into());
             }
             added.push(input);

@@ -1,12 +1,13 @@
 //! Objekter endres på én måte, `update_object`: reglene er de samme om endringen kommer fra
 //! algebrafeltet, egenskapsdialogen eller protokollen.
 
+use crate::common::eval_json;
 use crate::common::rpc;
 use serde_json::{Value, json};
 use skolecas_api::Host;
 
 fn input(host: &mut Host, text: &str) -> u64 {
-    let reply = rpc(host, "eval_input", json!({ "text": text }));
+    let reply = eval_json(host, text);
     reply["object"]["id"].as_u64().unwrap_or_else(|| panic!("{text}: {reply}"))
 }
 

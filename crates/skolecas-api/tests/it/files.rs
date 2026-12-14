@@ -1,6 +1,7 @@
 //! Filer og appdata: alt som kan lagres skal kunne åpnes, skadede filer skal ikke forsvinne, og
 //! skriving skal ikke kunne gi halve filer.
 
+use crate::common::eval;
 use std::fs;
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
@@ -53,7 +54,7 @@ impl FileChooser for Chooses {
 }
 
 fn input(host: &mut Host, text: &str) {
-    match host.session.eval_input(text) {
+    match eval(&mut host.session, text) {
         InputResult::Ok { .. } => {}
         other => panic!("{}: {other:?}", &text[..text.len().min(60)]),
     }

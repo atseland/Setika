@@ -1,6 +1,7 @@
 //! Beta-review runde 2, gruppen R2-STAT (docs/review/2026-12-13/beta/runde2/funn.md): regresjon,
 //! fordelinger og statistikk i CAS-radene.
 
+use crate::common::eval;
 use serde_json::{Value, to_value};
 use skolecas_api::{CasMode, CasResult, InputResult, Session};
 use skolecas_doc::AngleUnit;
@@ -239,9 +240,9 @@ fn an_invalid_histogram_is_refused_but_old_files_still_open() {
         InputResult::Ok { .. } => "ok".to_owned(),
     };
     let mut s = Session::new();
-    assert_eq!(code(s.eval_input("Histogram({0,20,10,50},{5,8,3})")), "histogram.groupedValues");
-    assert_eq!(code(s.eval_input("Histogram({5},{})")), "histogram.forms");
-    assert_eq!(code(s.eval_input("h=Histogram({0,10,20,50},{5,8,3})")), "ok");
+    assert_eq!(code(eval(&mut s, "Histogram({0,20,10,50},{5,8,3})")), "histogram.groupedValues");
+    assert_eq!(code(eval(&mut s, "Histogram({5},{})")), "histogram.forms");
+    assert_eq!(code(eval(&mut s, "h=Histogram({0,10,20,50},{5,8,3})")), "ok");
     let text = serde_json::to_string(&s.to_document().unwrap()).unwrap();
     let saved = text.replace("{0, 10, 20, 50}", "{0, 20, 10, 50}");
     assert_ne!(saved, text);

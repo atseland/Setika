@@ -1,3 +1,4 @@
+use crate::common::eval;
 use skolecas_api::{CasMode, CasResult, CasRowDto, Session};
 fn put(s: &mut Session, n: usize, text: &str) -> CasRowDto {
     match s.cas_eval(n, text, CasMode::Exact) {
@@ -56,7 +57,7 @@ fn point_alias_is_a_definition_and_double_equals_never_defines() {
 fn measurement_uses_the_parameter_in_the_figure() {
     let mut s = Session::new();
     for t in ["t = 1", "A = (t,0)", "B = (0,0)"] {
-        s.eval_input(t);
+        eval(&mut s, t);
     }
     fill(&mut s, &["t := 3", "Avstand(A,B)", "t+1"]);
     assert_eq!(answer(&s, 2), "1");

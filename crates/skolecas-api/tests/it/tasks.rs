@@ -1,6 +1,7 @@
 //! Oppgavene i et dokument (B9, P1 og P2): hver har sitt eget innhold, sin angring og sine navn,
 //! og alt følger med gjennom lagring, åpning og sikkerhetskopi.
 
+use crate::common::eval_json;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -66,11 +67,11 @@ fn python(host: &mut Host) -> Value {
 
 /// To oppgaver med hver sin f, sitt regneark og sin Python.
 fn two_tasks(host: &mut Host) {
-    rpc(host, "eval_input", json!({ "text": "f(x) = x^2" }));
+    eval_json(host, "f(x) = x^2");
     rpc(host, "sheet_set", json!({ "cell": "A1", "text": "1" }));
     rpc(host, "python_set_code", json!({ "text": "print(1)" }));
     rpc(host, "task_add", json!({}));
-    rpc(host, "eval_input", json!({ "text": "f(x) = x + 1" }));
+    eval_json(host, "f(x) = x + 1");
     rpc(host, "sheet_set", json!({ "cell": "A1", "text": "2" }));
     rpc(host, "python_set_code", json!({ "text": "print(2)" }));
 }
@@ -186,7 +187,7 @@ fn the_backup_restores_every_task() {
 fn a_file_in_format_2_is_refused_with_a_message() {
     let old = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/format_2_0.skcas");
     let mut host = Host::new(None);
-    rpc(&mut host, "eval_input", json!({ "text": "a = 1" }));
+    eval_json(&mut host, "a = 1");
     let error = host.open(old).unwrap_err();
     assert!(format!("{error:?}").contains("file.formatTooOld"), "{error:?}");
     assert!(error.to_string().contains("leses ikke lenger"), "{error}");
@@ -305,16 +306,20 @@ fn a_call_sent_from_another_task_is_refused() {
     // Et kall som var underveis fra oppgave 1 da oppgave 2 ble valgt, treffer ikke oppgave 2.
     let stale = json!({ "text": "print(9)", "task": first });
     assert_eq!(refused(&mut host, "python_set_code", stale), "task.notActive");
-    let stale = json!({ "text": "a = 9", "task": first });
-    assert_eq!(refused(&mut host, "eval_input", stale), "task.notActive");
+    let stale = json!({ "row": 1, "text": "a = 9", "mode": "exact", "task": first });
+    assert_eq!(refused(&mut host, "cas_eval", stale), "task.notActive");
     assert_eq!(python(&mut host), "");
     assert_eq!(text(&host, "a"), None);
     // Fra den valgte og uten `task` virker kallet.
     rpc(&mut host, "python_set_code", json!({ "text": "print(2)", "task": second }));
-    rpc(&mut host, "eval_input", json!({ "text": "b = 2" }));
+    rpc(&mut host, "cas_eval", json!({ "row": 1, "text": "b = 2", "mode": "exact" }));
     // En ukjent id er heller ikke den valgte.
     assert_eq!(
-        refused(&mut host, "eval_input", json!({ "text": "c = 3", "task": 0 })),
+        refused(
+            &mut host,
+            "cas_eval",
+            json!({ "row": 2, "text": "c = 3", "mode": "exact", "task": 0 })
+        ),
         "task.notActive"
     );
     // Kommandoene som velger oppgave eller henter den valgte, sjekkes ikke.
@@ -337,13 +342,17 @@ fn a_call_sent_from_a_replaced_document_is_refused() {
     // Et svar som var underveis fra forrige dokument, havner ikke i det nye.
     let late = json!({ "letter": "a", "text": "gammelt", "task": old });
     assert_eq!(refused(&mut host, "answer_set", late), "task.notActive");
-    let late = json!({ "text": "a = 1", "task": old });
-    assert_eq!(refused(&mut host, "eval_input", late), "task.notActive");
+    let late = json!({ "row": 1, "text": "a = 1", "mode": "exact", "task": old });
+    assert_eq!(refused(&mut host, "cas_eval", late), "task.notActive");
     assert_eq!(text(&host, "a"), None);
     // Det grensesnittet gjør rett etter byttet, virker med den gamle id-en.
     let fresh = rpc(&mut host, "task_list", json!({ "task": old }))["active"].as_u64().unwrap();
     rpc(&mut host, "ui_snapshot", json!({ "task": old }));
-    rpc(&mut host, "eval_input", json!({ "text": "b = 2", "task": fresh }));
+    rpc(
+        &mut host,
+        "cas_eval",
+        json!({ "row": 1, "text": "b = 2", "mode": "exact", "task": fresh }),
+    );
 }
 
 #[test]
@@ -388,7 +397,7 @@ fn a_new_task_belongs_to_the_documents_file() {
 #[test]
 fn new_defaults_do_not_split_the_settings_between_tasks() {
     let mut host = Host::new(None);
-    rpc(&mut host, "eval_input", json!({ "text": "a = 1" }));
+    eval_json(&mut host, "a = 1");
     rpc(&mut host, "task_add", json!({}));
     let before = host.session.settings().angle_unit;
     let mut app = host.app_settings();

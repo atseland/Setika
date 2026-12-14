@@ -1,6 +1,8 @@
 //! Filer fra nyere underversjoner: felt appen ikke kjenner, skal overleve at filen åpnes og
 //! lagres.
 
+use crate::common::delete_object;
+use crate::common::eval;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -189,7 +191,7 @@ fn unknown_fields_are_not_moved_to_other_content() {
     let mut host = Host::new(None);
     host.open(path.clone()).unwrap();
     let point = host.session.objects().iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
-    assert!(host.session.delete_object(point));
+    assert!(delete_object(&mut host.session, point));
     input(&mut host, "A = (5, 5)");
     host.session.cas_eval(2, "x^2 - 9", CasMode::Factor);
     host.session.sheet_set("A1", "4").unwrap();
@@ -350,7 +352,7 @@ fn an_old_interval_command_opens_and_shows_the_error() {
     let mut s = Session::new();
     for text in ["f(x) = x^2 - 1", "A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)", "C = (1, 2)"]
     {
-        assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
+        assert!(matches!(eval(&mut s, text), InputResult::Ok { .. }), "{text}");
     }
     let mut document = s.to_document().unwrap();
     for object in &mut document.tasks[0].plane.objects {
