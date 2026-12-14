@@ -49,36 +49,6 @@ pub(crate) fn tool_parts(definition: &Value) -> (String, Vec<String>, UnknownFie
     (tool.tool, tool.args, tool.unknown)
 }
 
-fn doc_mode(mode: CasMode) -> skolecas_doc::CasMode {
-    use skolecas_doc::CasMode as D;
-    match mode {
-        CasMode::Exact => D::Exact,
-        CasMode::Numeric => D::Numeric,
-        CasMode::Solve => D::Solve,
-        CasMode::Factor => D::Factor,
-        CasMode::Expand => D::Expand,
-        CasMode::Derivative => D::Derivative,
-        CasMode::Integral => D::Integral,
-        CasMode::NSolve => D::NSolve,
-        CasMode::Keep => D::Keep,
-    }
-}
-
-fn api_mode(mode: skolecas_doc::CasMode) -> CasMode {
-    use skolecas_doc::CasMode as D;
-    match mode {
-        D::Exact => CasMode::Exact,
-        D::Numeric => CasMode::Numeric,
-        D::Solve => CasMode::Solve,
-        D::Factor => CasMode::Factor,
-        D::Expand => CasMode::Expand,
-        D::Derivative => CasMode::Derivative,
-        D::Integral => CasMode::Integral,
-        D::NSolve => CasMode::NSolve,
-        D::Keep => CasMode::Keep,
-    }
-}
-
 /// Skiller operasjonen fra navnet på objektet raden vises som i merket på en rad.
 const SHOWN: char = '|';
 /// Etter navnet i merket: valget mellom definisjon (`d`) og likning (`e`).
@@ -369,7 +339,7 @@ pub(crate) fn write(
             // Med objektet et merke holder skjult (`Row::parked`), så koblingen følger fila.
             graphics: row.graphics.and_then(|id| c.get(id)).map(|o| o.name.clone()),
             input: row.input,
-            mode: doc_mode(row.mode),
+            mode: row.mode,
             interpretation: row.interpretation,
             flipped: row.flipped,
             included: row.included,
@@ -484,7 +454,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 input: post
                     .as_ref()
                     .map_or_else(|| r.input.clone(), crate::probability::Post::text),
-                mode: api_mode(r.mode),
+                mode: r.mode,
                 graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,

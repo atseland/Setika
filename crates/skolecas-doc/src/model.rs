@@ -383,6 +383,7 @@ pub enum Interpretation {
     Equation,
 }
 
+/// Knappen som ble brukt på en CAS-rad.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CasMode {
@@ -394,7 +395,9 @@ pub enum CasMode {
     Expand,
     Derivative,
     Integral,
+    /// Løs numerisk.
     NSolve,
+    /// Behold inntastingen uregnet.
     Keep,
 }
 

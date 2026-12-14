@@ -67,7 +67,7 @@ const TYPES: &[Entry] = &[
     out(DTO, "ErrorDto", "EngineError"),
     out(DTO, "ObjectDto", "ObjectDto"),
     out(DTO, "InputResult", "InputResult"),
-    out(DTO, "CasMode", "CasMode"),
+    out(MODEL, "CasMode", "CasMode"),
     out(DTO, "CasStatus", "CasStatus"),
     out(DTO, "CasReading", "CasReading"),
     out(DTO, "InterpretationDto", "CasInterpretation"),

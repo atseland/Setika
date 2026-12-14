@@ -1,6 +1,6 @@
 // Ett utkast som ikke er bekreftet av motoren: det som eleven har skrevet, en tidtaker som sender det
 // litt etter siste tastetrykk, og feilen når motoren avviser det. Brukes av svarene (`answers.ts`,
-// ett utkast per felt) og toppteksten (`delivery.ts`, ett utkast). Rammeverksfri: eieren speiler
+// ett utkast per felt) og toppteksten (`header.ts`, ett utkast). Rammeverksfri: eieren speiler
 // tilstanden inn i signaler gjennom `onChange`.
 //
 // Å miste det eleven skrev, er den verste feilen her. Utkastet står derfor til motoren har bekreftet

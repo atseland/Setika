@@ -4,15 +4,8 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import { setAnswersOpen } from "../../state/choices";
-import {
-  attachLog,
-  deliveryApi,
-  headerFailure,
-  printing,
-  setDeliveryMode,
-  shownHeader,
-  writeHeader,
-} from "../../answers/delivery";
+import { attachLog, deliveryApi, printing, setDeliveryMode } from "../../answers/delivery";
+import { headerFailure, shownHeader, writeHeader } from "../../answers/header";
 import type { DeliveryHeader, DeliveryView } from "../../generated/dto";
 import { t, type Key } from "../../i18n";
 import { leavingDocument } from "../../state/documentScope";
