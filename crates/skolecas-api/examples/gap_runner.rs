@@ -1,6 +1,7 @@
 //! Kjører saker fra en gap-analyse gjennom CAS-radene, slik appen gjør.
 //!
-//! Inn (stdin, én JSON per linje): `{"id": "...", "rows": [{"input": "...", "mode": "exact"}], "degrees": false}`.
+//! Inn (stdin, én JSON per linje): `{"id": "...", "rows": [{"input": "...", "mode": "exact"}], "degrees": false,
+//! "space": false}`. `space: true` kjører saken med 3D-flaten valgt, slik eleven gjør i rommet.
 //! `mode` er valgfri (standard `exact`). Ut (stdout, én JSON per linje): sakens id, hver rad slik
 //! `cas_eval` ga den, tid og eventuelt `timeout` eller `panic`. Hver sak får en ny økt.
 //!
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult, Session, SurfaceKind};
 use skolecas_doc::AngleUnit;
 
 #[derive(Deserialize)]
@@ -21,6 +22,8 @@ struct Case {
     rows: Vec<Row>,
     #[serde(default)]
     degrees: bool,
+    #[serde(default)]
+    space: bool,
 }
 
 #[derive(Deserialize)]
@@ -41,6 +44,9 @@ fn run(case: &Case) -> Vec<Value> {
     let mut settings = session.settings();
     settings.angle_unit = if case.degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
     session.set_settings(settings);
+    if case.space {
+        session.set_surface(SurfaceKind::Space);
+    }
     case.rows
         .iter()
         .enumerate()
