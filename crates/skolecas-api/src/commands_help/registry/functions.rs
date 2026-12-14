@@ -125,9 +125,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Tangent"],
         &[
             f(SYM, signature::TANGENT),
-            f(A, &["Punkt", "Sirkel"]),
-            f(A, &["Punkt", "Sirkel", "Nummer"]),
-            f(A, &["Punkt", "Kjeglesnitt"]),
+            f(KF, &["Punkt", "Sirkel"]),
+            f(KF, &["Punkt", "Sirkel", "Nummer"]),
+            f(KF, &["Punkt", "Kjeglesnitt"]),
         ],
         [
             "Tangenten til en graf ved en x-verdi, eller tangentene fra eller i et punkt til en sirkel eller et kjeglesnitt.",
@@ -143,7 +143,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Functions,
         &["SkjæringYAkse", "YIntercept"],
-        &[f(A, &["Funksjon"])],
+        &[f(KF, &["Funksjon"])],
         [
             "Punktet der grafen skjærer y-aksen.",
             "Punktet der grafen skjer y-aksen.",
@@ -154,7 +154,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Functions,
         &["GrafSkjæring", "GraphIntersect"],
-        &[f(A, &["Funksjon", "Funksjon", "Nummer", "Fra", "Til"])],
+        &[f(KF, &["Funksjon", "Funksjon", "Nummer", "Fra", "Til"])],
         [
             "Skjæringspunkt nummer n mellom to grafer i et intervall.",
             "Skjeringspunkt nummer n mellom to grafar i eit intervall.",
@@ -166,8 +166,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         Category::Functions,
         &["Kurve", "Curve"],
         &[
-            f(A, &["x(t)", "y(t)", "Parameter", "Fra", "Til"]),
-            f(A, &["x(t)", "y(t)", "z(t)", "Parameter", "Fra", "Til"]),
+            f(KF, &["x(t)", "y(t)", "Parameter", "Fra", "Til"]),
+            f(KF, &["x(t)", "y(t)", "z(t)", "Parameter", "Fra", "Til"]),
         ],
         [
             "En parameterkurve i planet eller i rommet.",
@@ -175,8 +175,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A parametric curve in the plane or in space.",
         ],
         &[
-            ex(A, "Kurve(3cos(t), 2sin(t), t, 0, 2pi)"),
-            ex(A, "Kurve(cos(t), sin(t), t/4, t, 0, 4pi)"),
+            ex(KF, "Kurve(3cos(t), 2sin(t), t, 0, 2pi)"),
+            ex(KF, "Kurve(cos(t), sin(t), t/4, t, 0, 4pi)"),
         ],
     ),
     function(

@@ -56,7 +56,7 @@ export interface GraphicsFrame extends DrawList {
   pointerDecimals: number;
 }
 
-/** Hva slags objekt en rad i algebrafeltet er. */
+/** Hva slags objekt det er. */
 export type ObjectKind = "number" | "function" | "equation" | "point" | "list" | "text" | "angle" | "line" | "segment" | "ray" | "circle" | "polygon" | "vector" | "curve" | "inequality" | "point3" | "vector3" | "line3" | "segment3" | "plane" | "sphere" | "circle3" | "polygon3" | "solid" | "surface" | "curve3" | "conic" | "matrix" | "locus" | "arc" | "sector";
 
 /** En utregnet verdi, klar til visning. */
@@ -121,7 +121,7 @@ export interface EngineError {
   message: string;
 }
 
-/** Et objekt i algebrafeltet. */
+/** Et objekt, slik en CAS-rad eier det. */
 export interface ObjectDto {
   id: number;
   name: string | null;
@@ -381,7 +381,6 @@ export interface SuggestionResult {
 
 /** Et klikk i en visning med et verktøy valgt. */
 export interface ToolClick {
-  app: string;
   tool: string;
   view: string;
   /** Klikket i verdenskoordinater. */
@@ -1083,8 +1082,6 @@ export interface ObjectPatch {
   breakpoint?: boolean;
   /** Tom liste fjerner den dynamiske fargen. */
   colorRule?: string[];
-  /** En ny definisjon lager glidere for navn som ikke er definert, i stedet for å avvises. */
-  createSliders?: boolean;
 }
 
 export type ExamEventKind = "started" | "focusLost" | "focusGained" | "closeAttempt" | "minimizeAttempt" | "pasteBlocked" | "restarted" | "ended" | "fileDialogOpened" | "fileDialogClosed" | "focusLostInDialog";
@@ -1524,7 +1521,7 @@ export interface Scene {
 }
 
 /** Feltet det skrives i. */
-export type Field = "algebra" | "cas" | "calculator" | "sheet";
+export type Field = "cas" | "calculator" | "sheet";
 
 export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text", "python"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -1538,7 +1535,7 @@ export interface Example {
   /** Nummeret til eksempelet i oppføringen. */
   index: number;
   line: string;
-  /** Linjene i algebrafeltet som lager objektene eksempelet bruker. */
+  /** Linjene (CAS-rader og kommandoer) som lager objektene eksempelet bruker. */
   setup: string[];
   fields: Field[];
 }

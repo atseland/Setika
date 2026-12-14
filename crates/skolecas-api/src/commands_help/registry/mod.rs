@@ -19,12 +19,12 @@ mod text;
 mod triangle;
 mod view;
 
-use super::{ALGEBRA, CALCULATOR, CAS, Category, Entry, Example, Form, MORE, SHEET};
+use super::{CALCULATOR, CAS, CONSTRUCTION, Category, Entry, Example, Form, MORE, SHEET};
 // Parameternavnene CAS skriver i brukstekstene sine.
 use skolecas_expr::commands::signature;
 
-/// Algebrafeltet.
-const A: u8 = ALGEBRA;
+/// Konstruksjonsform: lager figurobjekter; i CAS når kommandoen ikke har en egen CAS-form.
+const KF: u8 = CONSTRUCTION;
 /// CAS-radene.
 const C: u8 = CAS;
 /// Kalkulatoren.
@@ -32,11 +32,11 @@ const K: u8 = CALCULATOR;
 /// Regnearket.
 const S: u8 = SHEET;
 /// Overalt.
-const ALL: u8 = A | C | K | S;
+const ALL: u8 = KF | C | K | S;
 /// Der symbolske svar kan vises.
-const SYM: u8 = A | C | K;
+const SYM: u8 = KF | C | K;
 /// Fordelinger og målinger: kalkulatoren regner dem ikke ut.
-const M: u8 = A | C | S;
+const M: u8 = KF | C | S;
 
 const fn f(contexts: u8, params: &'static [&'static str]) -> Form {
     Form { contexts, params }
@@ -48,7 +48,7 @@ const fn ex(contexts: u8, line: &'static str) -> Example {
 
 /// Et eksempel som trenger objekter laget på forhånd.
 const fn with(setup: &'static [&'static str], line: &'static str) -> Example {
-    Example { contexts: A, setup, line }
+    Example { contexts: KF, setup, line }
 }
 
 /// En måling av objekter laget på forhånd.
@@ -95,7 +95,7 @@ const NUMBER: &[Form] = &[f(ALL, &["Tall"])];
 
 const AB: &[&str] = &["A = (0, 0)", "B = (4, 2)"];
 const ABC: &[&str] = &["A = (0, 0)", "B = (4, 0)", "C = (1, 3)"];
-const TRIANGLE: &[&str] = &["A = (0, 0)", "B = (4, 0)", "C = (1, 3)", "poly = Mangekant(A, B, C)"];
+const TRIANGLE: &[&str] = &["A = (0, 0)", "B = (4, 0)", "C = (1, 3)", "poly := Mangekant(A, B, C)"];
 const TWO_GRAPHS: &[&str] = &["f(x) = x^2 - 4", "g(x) = x + 2"];
 const SPACE3: &[&str] = &["A = (0, 0, 0)", "B = (3, 0, 0)", "C = (0, 3, 0)", "D = (0, 0, 3)"];
 const POLE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)", "P = (8, 2)"];

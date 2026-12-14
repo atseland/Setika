@@ -5,9 +5,6 @@ use crate::format::pixel_decimals;
 use crate::toolbox;
 use skolecas_geo::{Click, NextPick};
 
-/// Delappen der verktøyene i grafikken lager CAS-rader.
-const CAS_APP: &str = "cas";
-
 /// Det et verktøyvalg i planet pekte på.
 pub(crate) enum Pointed {
     /// Et sted i grafikkfeltet; `tolerance` er treffradien.
@@ -68,23 +65,18 @@ impl Session {
             position: Point2::new(click.x, click.y),
             tolerance: HIT_PX * click.units_per_px,
         });
-        self.pick_in(&click.app, &click.tool, pointed, click.x_range, click.units_per_px)
+        self.pick_in(&click.tool, pointed, click.x_range, click.units_per_px)
     }
 
-    /// Et valg i delappen `app`, med pekeren eller fra tastaturet. I CAS blir det verktøyet lager,
-    /// en rad; `units_per_px` gir desimalene nye punkter rundes til.
+    /// Et valg med pekeren eller fra tastaturet. Det verktøyet lager, blir en CAS-rad;
+    /// `units_per_px` gir desimalene nye punkter rundes til.
     pub(crate) fn pick_in(
         &mut self,
-        app: &str,
         tool: &str,
         pointed: Option<Pointed>,
         view: Option<[f64; 2]>,
         units_per_px: f64,
     ) -> ToolResult {
-        if app != CAS_APP {
-            self.surface.cas_tool = None;
-            return self.plane_pick(tool, pointed, view);
-        }
         let decimals = pixel_decimals(units_per_px);
         self.surface.cas_tool = Some(decimals);
         // Hvert utdata fra et eget verktøy er noe eleven har valgt; ingenting av det slettes.
@@ -172,10 +164,8 @@ impl Session {
         if let Some(result) = self.space_tool_value(text) {
             return result;
         }
-        match self.surface.cas_tool {
-            Some(decimals) => self.as_cas_row(decimals, false, |s| s.plane_value(text)),
-            None => self.plane_value(text),
-        }
+        let decimals = self.surface.cas_tool.unwrap_or(2);
+        self.as_cas_row(decimals, false, |s| s.plane_value(text))
     }
 
     fn plane_value(&mut self, text: &str) -> ToolResult {

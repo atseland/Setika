@@ -405,6 +405,7 @@ impl Host {
 
 #[cfg(test)]
 mod tests {
+    use crate::test_support::eval;
     use std::fs;
     use std::sync::Mutex;
 
@@ -417,7 +418,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("skolecas-restore-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let mut first = Host::new(Some(dir.clone()));
-        first.session.eval_input("a = 1");
+        eval(&mut first.session, "a = 1");
         first.autosave().unwrap();
         drop(first);
         let host = Mutex::new(Host::new(Some(dir.clone())));
@@ -447,18 +448,18 @@ mod tests {
         a.save_to(path.clone()).unwrap();
         let mut b = Host::new(None);
         b.open(path.clone()).unwrap();
-        a.session.eval_input("p = 1");
+        eval(&mut a.session, "p = 1");
         a.save_to(path.clone()).unwrap();
         let from_a = fs::read(&path).unwrap();
 
-        b.session.eval_input("q = 2");
+        eval(&mut b.session, "q = 2");
         assert_eq!(b.save_to(path.clone()).unwrap_err(), CHANGED_ON_DISK);
         assert_eq!(fs::read(&path).unwrap(), from_a, "fila er urørt");
         assert!(b.dirty(), "endringene i B er fortsatt ulagret");
 
         // «Skriv over» går gjennom, og B kan så lagre videre uten nytt spørsmål.
         b.save_over(path.clone()).unwrap();
-        b.session.eval_input("r = 3");
+        eval(&mut b.session, "r = 3");
         b.save_to(path.clone()).unwrap();
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
@@ -469,14 +470,14 @@ mod tests {
     fn touching_or_removing_the_file_does_not_block_saving() {
         let path = temp_file("rort");
         let mut host = Host::new(None);
-        host.session.eval_input("a = 1");
+        eval(&mut host.session, "a = 1");
         host.save_to(path.clone()).unwrap();
         let bytes = fs::read(&path).unwrap();
         fs::write(&path, &bytes).unwrap();
-        host.session.eval_input("b = 2");
+        eval(&mut host.session, "b = 2");
         host.save_to(path.clone()).unwrap();
         fs::remove_file(&path).unwrap();
-        host.session.eval_input("c = 3");
+        eval(&mut host.session, "c = 3");
         host.save_to(path.clone()).unwrap();
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
@@ -511,7 +512,7 @@ mod tests {
     #[test]
     fn a_restored_copy_has_the_objects_and_counts_as_unsaved() {
         let mut first = Host::new(None);
-        first.session.eval_input("a = 1");
+        eval(&mut first.session, "a = 1");
         let bytes = skolecas_doc::to_bytes(&first.to_document().unwrap()).unwrap();
         let mut copy = Host::new(None);
         copy.restore_copy(&skolecas_doc::from_bytes(&bytes).unwrap()).unwrap();

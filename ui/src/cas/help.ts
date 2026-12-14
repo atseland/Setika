@@ -114,9 +114,7 @@ export function writeMath(
 const frame = () => new Promise((done) => requestAnimationFrame(done));
 
 function mainInput(field: Field) {
-  // Utforsk (`algebra`) er borte; det som hørte til der, skrives i CAS.
   const selector: Record<Field, string> = {
-    algebra: 'math-field[data-complete="cas"]',
     cas: 'math-field[data-complete="cas"]',
     calculator: 'input[data-complete="calculator"]',
     sheet: 'input[data-complete="sheet"]',
@@ -125,18 +123,14 @@ function mainInput(field: Field) {
   return fieldInput([...document.querySelectorAll(selector[field])].at(-1));
 }
 
-/**
- * Feltet et eksempel settes inn i når hjelpen ikke er åpnet fra et felt. Utforsk (`algebra`) er
- * borte, og CAS tar alt den tok, så et eksempel derfra går til CAS.
- */
-export function exampleField(fields: Field[]): Field {
-  const [first] = fields;
-  return first === "algebra" ? "cas" : first;
+/** Ble hjelpen åpnet fra raden nederst i CAS, eller ikke fra en CAS-rad? Motoren avviser et eksempel med oppsett ellers. */
+export function fromLastRow(origin?: TextTarget) {
+  return !origin?.isConnected || fieldOf(origin) !== "cas" || origin === mainInput("cas");
 }
 
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
 export async function insertLine(line: string, to: Field, origin?: TextTarget) {
-  const field = to === "algebra" ? "cas" : to;
+  const field = to;
   // CAS skjuler inntastingen mens Verditabell eller Steg for steg er åpen.
   if (field === "cas" && drill() !== undefined) {
     setDrill(undefined);

@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::{Known, ObjectList, RowList, apply_objects, apply_rows};
 use crate::session::tests::cas_differential::Dice;
+use crate::test_support::eval;
 use crate::{CasRowDto, Host, ObjectDto, Subtasks};
 
 /// Det grensesnittet har: merkene og listene slik de er flettet inn.
@@ -89,7 +90,7 @@ fn setup(host: &mut Host) {
     for text in
         ["P = (1, 2)", "Q = (3, 1)", "k = 2", "s = Linjestykke(P, Q)", "M = Midtpunkt(P, Q)"]
     {
-        rpc(host, "eval_input", json!({ "text": text }));
+        eval(&mut host.session, text);
     }
     rpc(host, "sheet_set", json!({ "cell": "A1", "text": "2" }));
     for (row, text) in [(1, "a := k + 1"), (2, "b)"), (3, "x(P) + a"), (4, "f(x) := k x")] {
@@ -97,8 +98,8 @@ fn setup(host: &mut Host) {
     }
 }
 
-/// Inntastinger i algebrafeltet: nye objekter, nye definisjoner (også en som flytter `P` bak
-/// `Q` i rekkefølgen) og objekter i rommet.
+/// Nye rader nederst i loggen: nye objekter, nye definisjoner (også en som flytter `P` bak `Q` i
+/// rekkefølgen) og objekter i rommet.
 const INPUTS: &[&str] = &[
     "P = (%, 1)",
     "P = Q + (1, 0)",
@@ -167,13 +168,19 @@ fn run(seed: u64, steps: usize, tally: &mut Tally, dir: &std::path::Path) {
             40..50 => {
                 let template = dice.pick(INPUTS);
                 let input = text(&mut dice, template);
-                rpc(&mut host, "eval_input", json!({ "text": input }));
-                format!("algebrafeltet: {input}")
+                let row = rows + 1;
+                rpc(&mut host, "cas_eval", json!({ "row": row, "text": input, "mode": "exact" }));
+                format!("ny rad {row}: {input}")
             }
             50..55 => {
                 let Some(id) = any(&mut dice) else { continue };
-                rpc(&mut host, "delete_object", json!({ "id": id }));
-                format!("slett objekt {id}")
+                let rows_now = host.session.cas_rows();
+                let Some(row) = rows_now.iter().find(|r| r.object == Some(id)).map(|r| r.row)
+                else {
+                    continue;
+                };
+                rpc(&mut host, "cas_delete", json!({ "row": row }));
+                format!("slett raden til objekt {id}")
             }
             55..60 => {
                 let Some(id) = any(&mut dice) else { continue };
@@ -299,7 +306,7 @@ fn merged_changes_match_the_full_lists() {
 fn a_new_order_is_sent_and_followed() {
     let mut host = Host::new(None);
     for text in ["A = (1, 2)", "B = (3, 1)", "c = 4", "d = 5", "E = (0, 0)"] {
-        rpc(&mut host, "eval_input", json!({ "text": text }));
+        eval(&mut host.session, text);
     }
     let all = host.session.objects();
     let scope = host.scope();

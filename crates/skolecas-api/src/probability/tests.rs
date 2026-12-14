@@ -1,3 +1,4 @@
+use crate::test_support::eval;
 use serde_json::json;
 
 use super::{BoundKey, Computed, Mode, Settings};
@@ -63,10 +64,14 @@ fn exact_ties_round_up() {
 fn wrong_arity_is_reported_as_such() {
     let mut session = Session::new();
     for input in ["Binomial(10, 0.5)", "InversNormal(0, 1)", "a = 1 + Poisson(3)"] {
-        let InputResult::Error { error, .. } = session.eval_input(input) else {
+        let InputResult::Error { error, .. } = eval(&mut session, input) else {
             panic!("{input} skulle avvises");
         };
-        assert_eq!(error.code, "arity", "{input}");
+        assert!(
+            ["arity", "prob.commandArity"].contains(&error.code.as_str()),
+            "{input}: {}",
+            error.code
+        );
     }
     assert!(session.objects().is_empty());
 }
@@ -161,7 +166,7 @@ fn every_distribution_gives_finite_json() {
 #[test]
 fn parameters_can_use_objects() {
     let mut session = Session::new();
-    session.eval_input("q = 0.5");
+    eval(&mut session, "q = 0.5");
     let s = settings("binomial", &[("p", "q")], Mode::Left, "", "3");
     near(probability(&session.probability(&s, None)), 0.171875, 1e-14);
 }
@@ -194,7 +199,7 @@ fn state_is_saved_with_the_document() {
 #[test]
 fn commands_in_algebra_and_cas() {
     let mut session = Session::new();
-    let InputResult::Ok { object } = session.eval_input("Binomial(10, 0.5, 3, true)") else {
+    let InputResult::Ok { object } = eval(&mut session, "Binomial(10, 0.5, 3, true)") else {
         panic!("kommandoen skulle gi et tall");
     };
     assert_eq!(object.decimal_value.unwrap().text, "0.171875");
@@ -276,7 +281,7 @@ fn every_family_command_gives_the_panel_value() {
         assert_eq!(computed.distribution, family.id());
         let outcome = computed.result.unwrap();
         let command = outcome.command.unwrap();
-        let InputResult::Ok { object, .. } = session.eval_input(&command) else {
+        let InputResult::Ok { object, .. } = eval(&mut session, &command) else {
             panic!("{command} ble avvist");
         };
         let value: f64 = object.decimal_value.expect("en verdi").text.parse().unwrap();

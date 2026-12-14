@@ -1,6 +1,7 @@
 //! Beta-review runde 3, gruppen R3-CAS (docs/review/2026-12-13/beta/runde3/funn.md): det som
 //! skjer i CAS-radene.
 
+use crate::common::eval;
 use serde_json::{Value, to_value};
 use skolecas_api::{CasMode, CasResult, InputResult, Session};
 
@@ -23,8 +24,10 @@ fn answer(row: &Value) -> String {
 /// Radene kjørt i rekkefølge i `session`; svaret på hver rad.
 fn run_in(session: &mut Session, rows: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
+    // Radene skrives under dem som alt står der.
+    let first = session.cas_rows().len() + 1;
     for (i, text) in rows.iter().enumerate() {
-        let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+        let CasResult::Ok { row } = session.cas_eval(first + i, text, CasMode::Exact) else {
             panic!("{text}: kunne ikke leses")
         };
         out.push(answer(&to_value(row).unwrap()));
@@ -186,7 +189,7 @@ fn unknown_commands_are_errors() {
 #[test]
 fn figure_names_shaped_like_commands_still_work() {
     let mut session = Session::new();
-    let made = session.eval_input("Pris(x) = 3x");
+    let made = eval(&mut session, "Pris(x) = 3x");
     assert!(matches!(made, InputResult::Ok { .. }), "{:?}", to_value(&made).unwrap());
     assert_eq!(run_in(&mut session, &["Pris(2)", "Pris'(2)"]), ["equals 6", "equals 3"]);
 }

@@ -58,7 +58,7 @@ matplotlib og scipy varierer mellom 1,2 og 5,5 s etter hva annet maskinen gjør.
 | Atomics.wait/notify mellom tråder | virker (`ok:42`, 2 ms) |
 | WebAssembly under CSP | virker |
 | `fetch` utenfor appen | blokkert |
-| IPC til motoren (`ui_snapshot`, `eval_input`) | virker med headerne |
+| IPC til motoren (`ui_snapshot`, `cas_eval`) | virker med headerne |
 | Pyodide starter | 0,8 s (Python 3.14.2) |
 | print, `input()` via delt minne | virker |
 | Stopp 10 ganger på rad | alle `KeyboardInterrupt`, høyst 0,1 s |

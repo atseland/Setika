@@ -189,8 +189,9 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   bærer flaten sin (`surface`); `set_surface` styrer bare visningen. Regneark, Python, statistikk og
   tabell hører til 2D (`rpc::is_plane_command`). Angreloggen og gruppene står i
   `construction/history.rs`, dragingen i `construction/drag.rs`.
-- `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
-  `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
+- `Session` har metodene bak kommandoene, blant annet `draw_list`, `undo`/`redo`,
+  `cas_eval` og `cas_delete` (CAS-raden er det eneste inngangspunktet for å lage og slette objekter;
+  `session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
 - Navnet objektet har, står også i CAS-raden (`skolecas-api/src/cas/names.rs`), uansett om navnelappen
   vises i grafikken (`style.label_visible` brukes ikke; brukerens valg 2026-12-10, «navnelappen
@@ -307,7 +308,7 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
 ## Kommandotolken (rpc)
 
 - Tauri-appen og e2e-testserveren (`crates/skolecas-api/examples/e2e_server.rs`) deler én
-  kommandotolk, `skolecas_api::rpc`: JSON inn og ut. Kommandonavnene er blant annet `eval_input`,
+  kommandotolk, `skolecas_api::rpc`: JSON inn og ut. Kommandonavnene er blant annet
   `draw_list`, `ui_snapshot`, `tool_click`, `tool_value`, `tool_preview`, `cas_eval`, `undo`, `save`
   og `open`; hele listen står i `skolecas_api::contract`.
 - En modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
@@ -438,8 +439,11 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
   CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
   Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»). En fil lagret med panelet `algebra` åpnes med CAS i stedet
   (`restoreLayout`), og objekter uten rad får en rad når filen åpnes (`give_loaded_rows`).
-  `Field::Algebra` i kommandohjelpen og i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder
-  det interne navnet. Kommandokategorien «Algebra» er faget, ikke flaten, og står.
+  `Field::Algebra` er borte (brukerens valg 2026-12-14): kommandohjelpen har feltene CAS, Kalkulator
+  og Regneark, og en skrivemåte som lager figurobjekter (`CONSTRUCTION`, kort `KF` i registeret) gjelder
+  i CAS når kommandoen ikke har egen CAS-form (`Field::accepts`). Egne verktøy foreslås i CAS.
+  i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder det interne navnet. Kommandokategorien
+  «Algebra» er faget, ikke flaten, og står.
 - Paneler (`PANELS` i `ui/src/state/layout.ts`): CAS, Verditabell,
   Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`) er en Python-editor med Pyodide i en Web
@@ -505,8 +509,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
     `input_with`/`edit_input_with` med `Sliders::Create` lager dem i samme angresteg. Feilen er en
     tørrkjøring: den samme koden lager gliderne og rulles tilbake, så navnene er nøyaktig dem
     valget ville laget, og en feil som ellers ville kommet, kommer først. Grensesnittets knapp
-    «Lag glidere a, b» sender den samme inntastingen på nytt med `createSliders` (`eval_input`,
-    `ObjectPatch`, `cas_show`). Filer, angre, sikkerhetskopi og egne verktøy går utenom `input`
+    «Lag glidere a, b» viser raden på nytt med `createSliders` (`cas_show`). Filer, angre, sikkerhetskopi og egne verktøy går utenom `input`
     og er uberørt.
   - En CAS-rad som bruker navn hentet fra dokumentets objekter, merkes med
     `CasRowDto.from_figure` («Fra figuren: a = 1, b = 1»). Merket regnes ut av de samme oppslagene

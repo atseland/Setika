@@ -341,7 +341,20 @@ export async function start({ args = [], editorClock = false } = {}) {
     return reply.ok;
   }
 
-  const objects = () => rpc("objects");
+  const objects = async () => (await rpc("ui_snapshot")).objects.items;
+  /** Skriv teksten som ny CAS-rad nederst og vis den; svarer som inntastingen: `{ status, object }`. */
+  const evalText = async (text) => {
+    const at = (await rpc("cas_rows")).length + 1;
+    const made = await rpc("cas_eval", { row: at, text, mode: "exact" });
+    if (made.status !== "ok") return made;
+    let row = made.row;
+    if (!row.error && (row.object === null || row.object === undefined)) {
+      row = (await rpc("cas_show", { row: at, shown: true })).row;
+    }
+    if (row.error) return { status: "error", ...row.error };
+    const object = (await objects()).find((o) => o.id === row.object);
+    return { status: "ok", object, row };
+  };
   const named = async (name) => (await objects()).find((o) => o.name === name);
   /** Velg flaten motoren arbeider på: «plane» (2D) eller «space» (3D). Svaret er dokumenttilstanden. */
   const setSurface = (surface) => rpc("set_surface", { surface });
@@ -996,6 +1009,7 @@ export async function start({ args = [], editorClock = false } = {}) {
     rpc,
     objects,
     named,
+    eval: evalText,
     setSurface,
     idle,
     until,

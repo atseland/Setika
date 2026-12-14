@@ -77,22 +77,6 @@ pub(crate) fn no_graph(c: &Construction, object: &GeoObject) -> Option<NoGraph> 
 }
 
 impl Session {
-    /// Slett objektet og alt som avhenger av det, og si hva det var. `None` når det ikke finnes.
-    pub fn delete_reporting(&mut self, id: u64) -> Option<DeleteReport> {
-        let c = self.construction();
-        let own = ObjectId(id);
-        let name = c.get(own)?.name.clone();
-        let dependents = c
-            .deletion_set(&[own])
-            .into_iter()
-            .filter(|other| *other != own)
-            .filter_map(|other| c.get(other))
-            .filter(|o| !o.auxiliary)
-            .map(|o| o.name.clone())
-            .collect();
-        self.delete_object(id).then(|| DeleteReport { name, dependents, revision: self.step() })
-    }
-
     /// Nummeret på innholdet slik grensesnittet får det. Det skiller de samme tilstandene som
     /// [`Session::revision`], men holder seg innenfor tallene JavaScript gjengir nøyaktig. Flaten
     /// er med (bit 32), så et nummer fra den ene flaten aldri passer med den andre.
@@ -175,11 +159,6 @@ impl Session {
 }
 
 #[derive(Deserialize)]
-struct Id {
-    id: u64,
-}
-
-#[derive(Deserialize)]
 struct At {
     revision: u64,
 }
@@ -207,7 +186,6 @@ struct Substitute {
 
 pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "delete_reporting" => reply(s.delete_reporting(arguments::<Id>(args)?.id)),
         "undo_at" => Ok(json!(s.undo_at(arguments::<At>(args)?.revision))),
         "nudge_point" => {
             let a: Nudge = arguments(args)?;

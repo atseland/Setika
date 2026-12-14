@@ -92,13 +92,6 @@ fn row_failure(text: &str, e: crate::cas::rows::RowError) -> Box<CasResult> {
     Box::new(CasResult::Error { error, start, end })
 }
 
-fn defined_name(expr: &Expr) -> Option<&str> {
-    match expr {
-        Expr::Assign { name, .. } => Some(name),
-        _ => None,
-    }
-}
-
 const SUGGESTIONS: [(Suggestion, &str); 4] = [
     (Suggestion::Roots, "roots"),
     (Suggestion::Extrema, "extrema"),
@@ -395,44 +388,6 @@ impl Session {
                 end: utf16(text, end),
             })
         })
-    }
-
-    /// Tolk en inntasting og legg den til. En ny definisjon av et navn erstatter den gamle. Navn
-    /// som ikke er definert, avvises og navngis i feilen.
-    pub fn eval_input(&mut self, text: &str) -> InputResult {
-        self.eval_input_with(text, Sliders::Reject)
-    }
-
-    /// Som [`Self::eval_input`], men navn som ikke er definert, blir glidere hvis `sliders`
-    /// sier det. Det er det knappen i feilen ber om.
-    pub fn eval_input_with(&mut self, text: &str, sliders: Sliders) -> InputResult {
-        self.end_gesture();
-        if let Some(result) = self.eval_custom(text) {
-            return result;
-        }
-        let expr = match self.parse(text) {
-            Ok(expr) => expr,
-            Err(result) => return *result,
-        };
-        let own = defined_name(&expr).map(str::to_owned);
-        // Spor følger også verdier som settes ved inntasting.
-        self.surface.protocol_step = None;
-        self.record_traces();
-        let result = self.avoiding_row_names(|s| s.surface.construction.input_with(expr, sliders));
-        self.record_traces();
-        match result {
-            Ok(ids) => match ids.first() {
-                Some(id) => self.ok(*id),
-                None => input_error(msg!("notFound"), text),
-            },
-            Err(e) => input_error(geo_error(&e, own.as_deref()), text),
-        }
-    }
-
-    /// Slett objektet og alt som avhenger av det.
-    pub fn delete_object(&mut self, id: u64) -> bool {
-        self.end_gesture();
-        self.surface.construction.delete(ObjectId(id)).is_ok()
     }
 
     /// Kopi av et objekt, med nytt navn.

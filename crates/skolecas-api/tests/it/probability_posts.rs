@@ -2,6 +2,8 @@
 //! står i deloppgaven den legges i, følger ●/○, sletting og angring, lagres (format 3.5) og regnes
 //! ut på nytt når den leses. Filer fra 3.4 åpnes som før.
 
+use crate::common::delete_object;
+use crate::common::eval;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -129,16 +131,16 @@ fn writing_over_a_post_makes_an_ordinary_row() {
 #[test]
 fn a_post_is_computed_again_from_a_slider() {
     let mut host = Host::new(None);
-    let InputResult::Ok { object } = host.session.eval_input("n = 20") else { panic!() };
+    let InputResult::Ok { object } = eval(&mut host.session, "n = 20") else { panic!() };
     let first = post(
         &mut host.session,
         &panel("binomial", json!({"n": "n", "p": "0.5"}), "left", "", "10"),
     );
     assert_eq!(shown(&first), "Binomisk(n, 0.5): P(X ≤ 10) approx 0.588098526");
     assert!(host.session.set_slider(object.id, 10.0, None));
-    assert_eq!(host.session.cas_rows()[0].result[0].value.text, "1");
+    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "1");
     // Uten et tall for n har posten en feil og er ute av besvarelsen.
-    host.session.delete_object(object.id);
+    delete_object(&mut host.session, object.id);
     let row = &host.session.cas_rows()[0];
     assert!(row.error.is_some(), "{row:?}");
     assert!(!host.session.answer_view().sections[0].rows[0].included);
@@ -176,12 +178,12 @@ fn rows_below_read_the_post_with_dollar_n() {
 
     // Regnes posten ut på nytt, følger raden under.
     let mut host = Host::new(None);
-    let InputResult::Ok { object } = host.session.eval_input("n = 20") else { panic!() };
+    let InputResult::Ok { object } = eval(&mut host.session, "n = 20") else { panic!() };
     post(&mut host.session, &panel("binomial", json!({"n": "n", "p": "0.5"}), "left", "", "10"));
-    put(&mut host.session, "1-$1");
-    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0.411901474");
+    put(&mut host.session, "1-$2");
+    assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0.411901474");
     assert!(host.session.set_slider(object.id, 10.0, None));
-    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0");
+    assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0");
 }
 
 #[test]

@@ -711,18 +711,18 @@ describe("CAS og kalkulator i nettleseren", () => {
       settings: { ...before, rounding: { mode: "decimals", digits: 3 } },
     });
     for (const text of ["A = (0, 0)", "B = (4, 0)", "C = (2, 3)", "T = Mangekant(A, B, C)"]) {
-      await t.rpc("eval_input", { text });
+      await t.type(text);
     }
-    await enter(1, "Omkrets(T)");
-    await t.until(async () => (await rows()).length === 1, "rad 1");
-    const flip = line(1).locator(".cas-flip");
+    await enter(5, "Omkrets(T)");
+    await t.until(async () => (await rows()).length === 5, "rad 5");
+    const flip = line(5).locator(".cas-flip");
     await flip.waitFor();
     assert.equal(await flip.textContent(), "≈");
-    const answer = async () => (await rows())[0].result[0];
+    const answer = async () => (await rows())[4].result[0];
     assert.equal((await answer()).sign, "equals");
     assert.match((await answer()).value.text, /sqrt\(13\)/);
     // Raden blir ikke høyere av knappen.
-    const height = () => line(1).evaluate((el) => el.getBoundingClientRect().height);
+    const height = () => line(5).evaluate((el) => el.getBoundingClientRect().height);
     const withButton = await height();
     const button = flip;
     await button.evaluate((el) => (el.style.display = "none"));
@@ -733,8 +733,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => (await answer()).value.text === "11.211", "desimalformen");
     assert.equal((await answer()).sign, "approx");
     assert.equal(await flip.textContent(), "=");
-    await line(1).locator("output math").first().waitFor();
-    assert.match(await line(1).locator("output").innerText(), /11[.,]211/);
+    await line(5).locator("output math").first().waitFor();
+    assert.match(await line(5).locator("output").innerText(), /11[.,]211/);
 
     await t.rpc("undo");
     await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "angret til eksakt");
@@ -747,14 +747,14 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "eksakt via knappen");
 
     // Et svar som er likt i begge former har ingen knapp, og et tall uten navn har ikke øye.
-    await enter(2, "6");
-    await t.until(async () => (await rows()).length === 2, "rad 2");
+    await enter(6, "6");
+    await t.until(async () => (await rows()).length === 6, "rad 6");
     assert.equal(
-      await line(2)
+      await line(6)
         .getByRole("button", { name: /^Bytt mellom/ })
         .count(),
       0,
     );
-    assert.equal(await line(2).locator(".cas-eye").count(), 0, "tallsvar har ikke øye");
+    assert.equal(await line(6).locator(".cas-eye").count(), 0, "tallsvar har ikke øye");
   });
 });

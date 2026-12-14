@@ -1,5 +1,6 @@
 //! Rettinger etter Codex-reviewen av motoren for én flate (M1–M14): hver test gjenskaper et funn.
 
+use crate::common::eval;
 use crate::common::{id, inputs, names, put_at};
 use skolecas_api::{CasMode, CasResult, Session};
 use skolecas_geo::Sliders;
@@ -98,7 +99,6 @@ fn tool(s: &mut Session, tool: &str, at: &[(f64, f64)]) -> skolecas_api::ToolRes
     let mut last = None;
     for &(x, y) in at {
         last = Some(s.tool_click(&skolecas_api::ToolClick {
-            app: "cas".into(),
             tool: tool.into(),
             view: "graphics".into(),
             x,
@@ -254,7 +254,7 @@ fn value_of_row(s: &Session, i: usize) -> String {
 fn m10_a_typed_function_skips_names_that_a_row_defines() {
     let mut s = Session::new();
     put_at(&mut s, 1, "f := 2");
-    let result = s.eval_input("x^2");
+    let result = eval(&mut s, "x^2");
     assert!(matches!(result, skolecas_api::InputResult::Ok { .. }), "{result:?}");
     assert!(!names(&s).contains(&"f".to_string()), "{:?}", names(&s));
 }

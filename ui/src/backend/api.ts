@@ -89,12 +89,9 @@ export type Failure = Extract<InputResult, { status: "error" }>;
 export const api = {
   // Verdiene i tallfelt, lest av motoren.
   numberFields: (texts: string[]) => call("number_fields", { texts }),
-  /** `createSliders` lager glidere for navn som ikke er definert; ellers avvises inntastingen. */
-  evalInput: (text: string, createSliders = false) => call("eval_input", { text, createSliders }),
   /** Endre definisjon, utseende eller innstillinger, som ett angresteg. */
   updateObjects: (ids: number[], patch: ObjectPatch) => call("update_object", { ids, patch }),
   updateObject: (id: number, patch: ObjectPatch) => call("update_object", { ids: [id], patch }),
-  deleteObject: (id: number) => call("delete_object", { id }),
   duplicateObject: (id: number) => call("duplicate_object", { id }),
   setSlider: (id: number, value: number, gesture: number | null) =>
     call("set_slider", { id, value, gesture }),
@@ -111,7 +108,6 @@ export const api = {
   endGesture: (gesture: number) => call("end_gesture", { gesture }),
   refreshPending: () => call("refresh_pending"),
   pick: (x: number, y: number, unitsPerPx: number) => call("pick", { x, y, unitsPerPx }),
-  objects: () => call("objects"),
   drawList: (view: ViewId, viewport: Viewport) => call("draw_list", { view, viewport }),
   suggestions: (id: number) => call("suggestions", { id }),
   applySuggestion: (id: number, key: string) => call("apply_suggestion", { id, key }),

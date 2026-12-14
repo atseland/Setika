@@ -152,7 +152,7 @@ mod tests {
     fn saved(dir: &Path) -> PathBuf {
         let path = dir.join("Ola.skcas");
         let mut host = Host::new(None);
-        host.session.eval_input("a = 1");
+        host.session.cas_eval(1, "a = 1", skolecas_api::CasMode::Exact);
         host.save_to(path.clone()).unwrap();
         path
     }

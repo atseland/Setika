@@ -61,6 +61,8 @@ pub mod rpc;
 mod session;
 mod snapshot;
 mod solve_note;
+#[cfg(test)]
+mod test_support;
 mod toolbox;
 mod wire;
 

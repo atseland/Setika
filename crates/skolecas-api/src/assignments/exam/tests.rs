@@ -1,3 +1,4 @@
+use crate::test_support::eval;
 use std::fs;
 use std::path::PathBuf;
 
@@ -23,7 +24,7 @@ fn dates() {
 fn an_exam_survives_a_restart_and_is_logged() {
     let dir = folder("restart");
     let mut host = Host::with_exam(Some(dir.clone()), true);
-    host.session.eval_input("a = 1");
+    eval(&mut host.session, "a = 1");
     let existing = dir.join("x.skcas");
     fs::create_dir_all(&dir).unwrap();
     host.save_to(existing.clone()).unwrap();

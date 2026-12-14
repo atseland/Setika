@@ -1,5 +1,6 @@
 //! Differensiallikninger, matriser i algebrafeltet og vekstformler, gjennom [`Session`].
 
+use crate::common::{eval, eval_with};
 use skolecas_api::{
     CasMode, CasResult, DrawItem, InputResult, ObjectDto, ObjectKind, Session, Viewport,
 };
@@ -11,7 +12,7 @@ fn session() -> Session {
 #[track_caller]
 fn input(s: &mut Session, text: &str) -> ObjectDto {
     // Parametrene i formlene blir glidere.
-    match s.eval_input_with(text, skolecas_geo::Sliders::Create) {
+    match eval_with(s, text, skolecas_geo::Sliders::Create) {
         InputResult::Ok { object } => {
             assert!(object.error.is_none(), "{text}: {:?}", object.error);
             *object
@@ -108,10 +109,10 @@ fn matrices_are_objects() {
     let t = object(&s, "t");
     assert!(s.set_slider(t.id, 3.0, None));
     assert_eq!(decimal(&object(&s, "e1")), "6");
-    assert_eq!(cas(&mut s, 1, "Determinant(A)"), "-2");
-    assert_eq!(cas(&mut s, 2, "A^2"), "[[7, 10], [15, 22]]");
+    assert_eq!(cas(&mut s, 20, "Determinant(A)"), "-2");
+    assert_eq!(cas(&mut s, 21, "A^2"), "[[7, 10], [15, 22]]");
     for bad in ["A + 1", "f(x) = x*A", "Invers([[1, 2], [2, 4]])"] {
-        assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
+        assert!(matches!(eval(&mut s, bad), InputResult::Error { .. }), "{bad}");
     }
     let said = s.a11y_describe(&[object(&s, "A").id], skolecas_api::Language::Nb);
     assert!(said[0].starts_with("Matrisen A: matrise med 2 rader"), "{said:?}");
@@ -130,7 +131,8 @@ fn matrices_and_curves_work_with_texts_protocol_and_colours() {
     assert!(shown, "{:?}", s.draw_list("graphics", &view()).items);
     input(&mut s, "F = Retningsfelt(y' = x - y)");
     input(&mut s, "p = NLøsODE(y' = x - y; 0, 1, 3)");
-    input(&mut s, "Farge(p, \"rød\")");
+    let at = s.cas_rows().len() + 1;
+    cas(&mut s, at, "Farge(p, \"rød\")");
     let steps = s.protocol().steps;
     let value = steps.iter().find(|p| p.name == "B").and_then(|p| p.value.clone());
     assert!(value.is_some_and(|v| v.value.latex.contains("bmatrix")));
@@ -157,12 +159,11 @@ fn degree_signs_follow_through_defined_functions() {
     settings["angleUnit"] = "degrees".into();
     s.set_settings(serde_json::from_value(settings).unwrap());
     input(&mut s, "f(x) = sin(x) - 0.5");
-    assert_eq!(exact(&input(&mut s, "Løs(f(x) = 0, 0 <= x <= 360; x)")), "x = 30° ∨ x = 150°");
-    assert_eq!(cas(&mut s, 1, "Løs(f(x) = 0, 0 <= x <= 360; x)"), "x = 30° ∨ x = 150°");
-    assert_eq!(cas(&mut s, 2, "g(x) := 2cos(x) - 1"), "g(x) = 2*cos(x) - 1");
-    assert_eq!(cas(&mut s, 3, "Løs(g(x) = 0, 0 <= x <= 360; x)"), "x = 60° ∨ x = 300°");
-    assert_eq!(cas(&mut s, 4, "h(x) := x - 30"), "h(x) = x - 30");
-    assert_eq!(cas(&mut s, 5, "Løs(h(x) = 0; x)"), "x = 30");
+    assert_eq!(cas(&mut s, 2, "Løs(f(x) = 0, 0 <= x <= 360; x)"), "x = 30° ∨ x = 150°");
+    assert_eq!(cas(&mut s, 3, "g(x) := 2cos(x) - 1"), "g(x) = 2*cos(x) - 1");
+    assert_eq!(cas(&mut s, 4, "Løs(g(x) = 0, 0 <= x <= 360; x)"), "x = 60° ∨ x = 300°");
+    assert_eq!(cas(&mut s, 5, "h(x) := x - 30"), "h(x) = x - 30");
+    assert_eq!(cas(&mut s, 6, "Løs(h(x) = 0; x)"), "x = 30");
 }
 
 #[test]
@@ -209,6 +210,7 @@ fn follows(line: &[[f64; 2]], exact: impl Fn(f64) -> f64) {
 #[test]
 fn numeric_solutions_are_curves_that_follow_sliders() {
     let mut s = session();
+    input(&mut s, "a = 1");
     let curve = input(&mut s, "p = NLøsODE(y' = a y; 0, 1, 2)");
     // Med sluttverdi er løsningen et sted (se `a_solution_with_an_end_value_is_a_locus`).
     assert_eq!(curve.kind, ObjectKind::Locus);
@@ -272,6 +274,7 @@ fn a_solution_with_an_end_value_is_a_locus() {
 #[test]
 fn the_slope_field_is_drawn_and_updates() {
     let mut s = session();
+    input(&mut s, "k = 1");
     let field = input(&mut s, "F = Retningsfelt(y' = k x - y)");
     assert_eq!(field.kind, ObjectKind::Curve);
     let k = object(&s, "k").id;
@@ -297,6 +300,6 @@ fn the_slope_field_is_drawn_and_updates() {
     assert_eq!(texts, 0);
     reloaded(&s);
     for bad in ["Retningsfelt()", "NLøsODE(y' = y; 0)", "NLøsODE(y' = y; 0, q(1))"] {
-        assert!(matches!(s.eval_input(bad), InputResult::Error { .. }), "{bad}");
+        assert!(matches!(eval(&mut s, bad), InputResult::Error { .. }), "{bad}");
     }
 }

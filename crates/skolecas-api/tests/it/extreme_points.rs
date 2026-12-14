@@ -1,6 +1,7 @@
 //! `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og `Ekstremalpunkt` på funksjoner, og kjeglesnittets
 //! endepunkter på aksene under navnet `Aksepunkt`. `Toppunkt` er bare maksimum for funksjoner.
 
+use crate::common::eval;
 use crate::common::run_rows;
 use serde_json::to_value;
 use skolecas_api::{CasMode, InputResult, Session};
@@ -135,7 +136,7 @@ fn the_interval_form_is_gone_in_the_algebra_field_too() {
     let mut s = Session::new();
     input(&mut s, "f(x) = x^2");
     for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f; 0, 5)", "Nullpunkt(f, -1, 1)"] {
-        let InputResult::Error { error, .. } = s.eval_input(text) else {
+        let InputResult::Error { error, .. } = eval(&mut s, text) else {
             panic!("{text}: skulle gitt en feil")
         };
         assert_eq!(error.code, "cas.intervalRemoved", "{text}");
@@ -177,7 +178,8 @@ fn objects(s: &Session) -> Vec<String> {
 }
 
 fn input(s: &mut Session, text: &str) {
-    assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
+    let r = eval(s, text);
+    assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 
 #[test]
@@ -195,7 +197,7 @@ fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
     input(&mut s, "Aksepunkt(x^2/25 + y^2/9 = 1)");
     // Et kjeglesnitt i `Toppunkt` og `Vertex` gir en feil som viser til `Aksepunkt`.
     for text in ["Toppunkt(k)", "toppunkt(k)", "Toppunkt(x^2/25 + y^2/9 = 1)"] {
-        match s.eval_input(text) {
+        match eval(&mut s, text) {
             InputResult::Error { error, .. } => {
                 assert!(error.message.contains("Aksepunkt"), "{text}: {}", error.message);
             }
@@ -203,7 +205,7 @@ fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
         }
     }
     // `Vertex` er bare hjørnet i en mangekant.
-    assert!(matches!(s.eval_input("Vertex(k)"), InputResult::Error { .. }));
+    assert!(matches!(eval(&mut s, "Vertex(k)"), InputResult::Error { .. }));
 }
 
 /// `Toppunkt`, `Bunnpunkt` og `Terrassepunkt` er nå kommandonavn. Et objekt med et av dem som
@@ -256,7 +258,7 @@ fn a_tangent_from_a_point_off_the_graph_is_an_error() {
     input(&mut s, "A = (1, 1)");
     input(&mut s, "B = (1, 5)");
     input(&mut s, "t = Tangent(A, f)");
-    match s.eval_input("u = Tangent(B, f)") {
+    match eval(&mut s, "u = Tangent(B, f)") {
         InputResult::Error { error, .. } => assert_eq!(error.code, "cas.tangentOffGraph"),
         other => panic!("{other:?}"),
     }
