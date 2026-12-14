@@ -125,7 +125,7 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 
 ### Hva «berørt» betyr (T1)
 `pnpm -C ui affected` sammenligner med felles utgangspunkt på main og tar med nye filer. Oppgi eventuelt stier fra reporoten som argumenter. Skriptet skriver ut kommandoene som passer.
-- Stitabellen ligger i `ui/e2e/affected.mjs`.
+- Stitabellen ligger i `ui/e2e/affected-rules.mjs`; `ui/unit/affected-rules.test.mjs` feiler hvis en `ui/e2e/*.test.mjs` ikke står i noen regel (unntak: `web`, som `WEB_ONLY` dekker) eller en regel peker på en fil som ikke finnes, og en Python-sti uten spesifikk regel gir alle `python-*`-filene.
 
 - Delte filer (kommandoregisteret, `ui/src/generated/`, felles typer, `harness.mjs`) utløser røyktesten og filene som bruker det endrede, ikke hele listen.
 - En endret sti som ikke står i tabellen, utløser røyktesten, og skriptet sier fra at tabellen mangler en rad. En ukjent sti skal aldri bety «ingen tester».

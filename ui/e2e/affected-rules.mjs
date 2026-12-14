@@ -1,0 +1,108 @@
+// Stitabellen til `pnpm -C ui affected` (ui/e2e/affected.mjs). Ren data og ren funksjon, uten git og
+// uten bivirkninger ved import, så ui/unit/affected-rules.test.mjs kan lese den.
+// Stier er relative til repoet. Hver ui/e2e/*.test.mjs må stå i en regel, i FALLBACKS eller i
+// NOT_ROUTED; enhetstesten feiler ellers (F6: en e2e-fil skal ikke være stille uoppnåelig).
+
+/** [sti-regex, mellomromsskilt liste over e2e-filer uten `.test.mjs`]. Alle treff gjelder. */
+export const rules = [
+  [/commands|autocomplete|komponist|mathfield/i, "autocomplete mattefelt input-language"],
+  [/regress|regresjon|\/fit\.rs/i, "regresjon sheet"],
+  [/sheet|table|spreadsheet/i, "sheet"],
+  [/calculator|number|rounding|result\.rs/i, "cas numbers"],
+  [/\/format\.rs$/, "cas numbers sheet probability"],
+  [/space|3d/i, "space space-ticks conics to-flater"],
+  [/settings|prefs|axisnames/i, "settings language error-language"],
+  [/probability/i, "probability"],
+  [/document|history|session|files/i, "files document-state tasks"],
+  [/exam|shell|aboutdialog/i, "shell"],
+  [/a11y|aria|styles|design\/.*css/i, "a11y a11y-axe"],
+  [/casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i, "cas cas-rows pupil-ux cas-review"],
+  [/selection|marking/i, "cas-merking"],
+  [/geo\/src|tools|geometry/i, "cas-tools geometry-dynamics"],
+  [/i18n|language/i, "language error-language"],
+  [/graph|curve|draw/i, "graph-search"],
+  [/generated\/|harness\.mjs|contract\.rs/i, "autocomplete"],
+  [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
+  [/^ui\/src\/(App|state|layout|components\/Workspace)\./, "app layout-ux"],
+
+  // Svar, deloppgaver og levering (docs/besvarelse.md).
+  [/answers?\.(ts|rs|css)$|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
+  [/delivery|Delivery|SettingsPrint/, "besvarelse besvarelse-pdf"],
+  // Flatene, bevegelser og vindusfokus.
+  [/viewstate|^ui\/src\/(graphics|space)\//, "to-flater"],
+  [/canvasGestures|\/pointer\.ts$|\/orbit\.ts$|pointDrag/, "touch ytelse"],
+  [/sliders?\.ts$|Slider/i, "ytelse"],
+  [/windowFocus/, "vindusbytte"],
+  // Lister, vektorer, matriser, differensiallikninger, kjeglesnitt og egne verktøy.
+  [/listChanges|snapshot/, "list-changes"],
+  [/\/lists?\.(ts|rs)$|vector/i, "lists-vectors"],
+  [/\/(ode|matrix)(\/|\.rs$)|cas_matrix|\/ode\.rs$/, "ode"],
+  [/conic/i, "conics"],
+  [/customTool|CustomTool|custom-tools/, "custom-tools"],
+  [/cas-?subtask|SubtaskMark/i, "cas-subtasks"],
+];
+
+/** Python, fint kartlagt per område (ui/src/python/, Python*-komponenter, pythonX.ts).
+ * Treffer en Python-sti ingen av disse, gir PYTHON_FALLBACK hele settet. */
+export const pythonRules = [
+  [
+    /python\/(sandbox|worker|shared|protocol|runner)|sandbox_probe|e2e_server|^ui\/src\/csp/i,
+    "python-sandbox python-runtime python-fallback",
+  ],
+  [/python\/(runner|worker|protocol|consoleModel|store)|skolepy\.py/, "python-runtime python-ui"],
+  [
+    /python\/store|PythonFileMenu|PythonPanel|pythonSettings|python_to_graphics/,
+    "python-save python-files",
+  ],
+  [
+    /pythonImports|pythonModules|python\/(runner|worker)|PythonErrorCard|pythonErrors/,
+    "python-packages",
+  ],
+  [/turtle|PythonTurtle/i, "python-turtle"],
+  [
+    /PythonFigure|skolepy_mpl|sheetImage|PythonSendDialog|python\/figureText|python_to_graphics/,
+    "python-graphics python-view python-lettlest",
+  ],
+  [/readableFigure|figureText|lettlest/i, "python-lettlest python-a11y"],
+  [/pythonHelp|pythonCompletion|PythonEditor/, "python-help python-help-f1 python-members"],
+  [/pythonMembers|pythonCompletion/, "python-members python-ui"],
+  [/python\/announcer|PythonConsole|PythonRunStrip|python\.css/, "python-a11y python-ui"],
+  [/PythonViewMenu|PythonSplitter|pythonLint|PythonRunStrip|PythonFigureActions/, "python-view"],
+  [/PythonPanel|PythonConsole|PythonEditor/, "python-ui python-runtime"],
+];
+
+/** Alle Python-testene: en Python-sti uten spesifikk regel i `rules` gir hele settet. */
+export const PYTHON_FALLBACK =
+  "python-a11y python-fallback python-files python-graphics python-help-f1 python-help python-lettlest python-members python-packages python-runtime python-sandbox python-save python-turtle python-ui python-view";
+const PYTHON_PATH = /python/i;
+
+/** E2e-filer uten stiregel, med grunn. Enhetstesten godtar bare disse. */
+export const NOT_ROUTED = {
+  // Webappen kjøres av WEB_ONLY-grenen i affected.mjs (`pnpm -C ui e2e:web e2e/web.test.mjs`).
+  web: "dekket av WEB_ONLY/WEB_TOO i affected.mjs",
+};
+
+/** Navn (uten e2e/ og .test.mjs) som en endret sti gir. Tom liste betyr «mangler regel». */
+export function testsFor(path) {
+  const names = new Set();
+  let python = false;
+  for (const [re, list] of rules) {
+    if (re.test(path)) for (const name of list.split(" ")) names.add(name);
+  }
+  for (const [re, list] of pythonRules) {
+    if (!re.test(path)) continue;
+    python = true;
+    for (const name of list.split(" ")) names.add(name);
+  }
+  if (PYTHON_PATH.test(path) && !python)
+    for (const name of PYTHON_FALLBACK.split(" ")) names.add(name);
+  return [...names];
+}
+
+/** Alle navn som reglene kan gi (også fallbacken). */
+export function routedNames() {
+  const names = new Set(PYTHON_FALLBACK.split(" "));
+  for (const [, list] of [...rules, ...pythonRules])
+    for (const name of list.split(" ")) names.add(name);
+  return names;
+}
