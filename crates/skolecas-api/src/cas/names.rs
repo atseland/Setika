@@ -6,7 +6,7 @@
 //! `defines` sier navnet. Inndataen skrives ikke om. Navnet står uansett om navnelappen vises i
 //! grafikken (brukerens valg 2026-12-10); mangekanter og sidene i dem er holdt utenfor.
 //!
-//! Punktene `Skjæring`, `Nullpunkt` og `Ekstremalpunkt` lager, får eksakt verdi fra `cas_points`
+//! Punktene `Skjæring`, `Nullpunkt` og `Ekstremalpunkt` lager, får eksakt verdi fra `cas/points.rs`
 //! når motoren kan gi den (ellers ≈). Det gjelder også punktet raden har navnet på i inndataen.
 //!
 //! Navnene legges på **etter** at radene er husket ([`name_rows`], kalt av `Session::rows_of`), ikke

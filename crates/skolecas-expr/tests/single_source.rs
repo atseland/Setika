@@ -23,7 +23,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("skolecas-api/src/python_graphics.rs", &["Linje"]),
     // Knappene i CAS-feltet og avvisningen av tegnekommandoene der.
     (
-        "skolecas-api/src/cas_engine.rs",
+        "skolecas-api/src/cas/engine.rs",
         &[
             "Deriver",
             "Faktoriser",

@@ -62,7 +62,7 @@ impl Session {
         let mut memo = surface.row_memo.borrow_mut();
         let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
         // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
-        // følger visningen, og den endrer ikke nøkkelen over (`cas_names`).
+        // følger visningen, og den endrer ikke nøkkelen over (`cas/names.rs`).
         crate::cas::names::name_rows(
             &mut answers,
             &rows,

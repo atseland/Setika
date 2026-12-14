@@ -103,7 +103,7 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
 - **U6** «Juster» på hver figur åpner flytting og zoom av utsnittet (A3).
 
 ## Faser (forslag)
-Fase 1–4 rører de samme filene (`host.rs`, `session/`, `model.rs`, `file.rs`, `cas_rows.rs`, `dto.rs`)
+Fase 1–4 rører de samme filene (`host.rs`, `session/`, `model.rs`, `file.rs`, `cas/rows/`, `dto.rs`)
 og tas etter hverandre med én implementer. Bare fase 0 kan gå samtidig. Hver fase: kontrakten skrives
 på nytt der DTO-ene endres, de berørte e2e-filene kjøres, Codex-review før fletting, og «ferdig» er
 sjekket i den ekte appen.

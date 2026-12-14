@@ -74,7 +74,7 @@ cargo run -p skolecas-app --features custom-protocol
 | `ui` | grensesnittet; `src/api.ts` speiler DTO-ene |
 
 `skolecas-api` bruker den symbolske motoren (`skolecas-cas`) direkte, blant annet i
-`cas_engine.rs`. Tauri-appen og testserveren kaller samme kommandotolk
+`skolecas-api/src/cas/engine.rs`. Tauri-appen og testserveren kaller samme kommandotolk
 (`crates/skolecas-api/src/rpc.rs`).
 
 Ikonet lages fra `src-tauri/app-icon.svg` (sirkel, Windows og resten) med

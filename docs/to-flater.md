@@ -72,9 +72,9 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
 | Bølge | Spor | Eier | Avhenger av |
 |---|---|---|---|
 | 1 | A: tolkning per `Dimension` i geo/space (`space::shaped`, `claims`, `expression::check`, primitives) og feilkodene | `crates/skolecas-geo`, `crates/skolecas-space`, `ui/src/i18n/errors/` | bølge 0 |
-| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `api.ts`, `ui/e2e/harness.mjs` | `crates/skolecas-api` (ikke `cas_rows.rs`), `crates/skolecas-doc`, `src-tauri/` | bølge 0 |
+| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `api.ts`, `ui/e2e/harness.mjs` | `crates/skolecas-api` (ikke `cas/rows/`), `crates/skolecas-doc`, `src-tauri/` | bølge 0 |
 | 1 | C: fanen heter «2D», `show("2D")` i e2e | `ui/src/layout.ts`, `ui/e2e/*.test.mjs` | etter B |
-| 2 | D: `cas_rows` leser i 3D, `RowOfferDto`, `cas_move_to_space` | `cas_rows.rs`, `dto.rs` | A og B |
+| 2 | D: `cas_rows` leser i 3D, `RowOfferDto`, `cas_move_to_space` | `cas/rows/`, `dto.rs` | A og B |
 | 2 | E: grensesnitt per flate (state, Workspace per flate, utvalg, knappene i CasRow, angring i Header) | `ui/src/` | B, så D |
 | 3 | e2e: ny `to-flater.test.mjs`, `e2e-app`, ARCHITECTURE og gjenstar | `ui/e2e/`, `docs/` | D og E |
 
@@ -83,7 +83,7 @@ Hver gren får Codex-review før fletting, maks to rettingsrunder.
 ### Valg underveis (agentens forslag, 2026-12-10)
 
 - `Dimension` står i `State`, ikke i `Construction`, så angring og kladder beholder rommet.
-- **Hvilke rader kan flyttes til 3D** (`can_move` i `cas_rows.rs`): ikke en rad med `$n`, ikke en
+- **Hvilke rader kan flyttes til 3D** (`can_move` i `cas/rows/surface.rs`): ikke en rad med `$n`, ikke en
   rad som andre rader bruker (med `$n` eller navnet den definerer), og ikke en rad som leser navn
   definert i 2D. Tilbudet gis bare hvis en tom 3D-flate godtar raden, og selve flyttingen regner
   raden i 3D før noe skrives. Følge: en kjede som `A := (1,2,3)`, `B := (4,5,6)`, `Avstand(A, B)`
