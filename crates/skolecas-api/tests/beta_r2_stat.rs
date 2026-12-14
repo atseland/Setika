@@ -174,6 +174,38 @@ fn degree_functions_with_decimals_keep_their_argument() {
     }
 }
 
+/// L4-C-4 og L4-G-03: `R2` med en navngitt punktliste og uten modell gir samme melding som med
+/// listen skrevet rett inn. En regresjon gir fortsatt forklaringsgraden.
+#[test]
+fn r_squared_of_a_named_list_without_a_model_is_an_error() {
+    let pk = "pk:={(1,2),(2,3.9),(3,6.1),(4,8)}";
+    assert_eq!(exact(&[pk, "R2(pk)"]), "ERR fit.input");
+    assert_eq!(exact(&[pk, "R2(RegLin(pk))"]), "equals 0.999118511263");
+    assert_eq!(exact(&[pk, "f(x):=RegLin(pk)", "R2(pk, f)"]), "equals 0.999118511263");
+}
+
+/// L4-C-5: `Histogram` i CAS gir meldingen om formene, og grenser som ikke stiger eller negative
+/// frekvenser gir en melding i stedet for et tomt objekt.
+#[test]
+fn histogram_rows_explain_what_is_wrong() {
+    let failures: Vec<String> = [
+        (&["Histogram({0,10,20,50},{5,8})"][..], "ERR histogram.forms"),
+        (&["g:={0,10,20,50}", "fr:={5,8}", "Histogram(g,fr)"][..], "ERR histogram.forms"),
+        (&["Histogram({0,20,10,50},{5,8,3})"][..], "ERR histogram.groupedValues"),
+        (&["Histogram({0,10,20,50},{5,-8,3})"][..], "ERR histogram.groupedValues"),
+    ]
+    .iter()
+    .filter_map(|(rows, want)| {
+        let got = exact(rows);
+        (got != *want).then(|| format!("{rows:?}\n    ventet: {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    check(&failures);
+    // Uendret: et riktig histogram lager en figur.
+    let ok = exact(&["Histogram({0,10,20,50},{5,8,3})"]);
+    assert!(!ok.starts_with("ERR"), "{ok}");
+}
+
 /// L4-C-6: meldingen sier hvilken parameter som er feil, og en liste som argument gir meldingen
 /// om lister.
 #[test]

@@ -91,6 +91,18 @@ impl Source<'_> {
                     {
                         return Err(invalid(msg!("histogram.forms")));
                     }
+                    // Faste tall som ikke kan bli et histogram (grenser som ikke stiger, negative
+                    // frekvenser), gir en melding i stedet for et objekt uten verdi (L4-C-5).
+                    if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)
+                        && e.iter().chain(f).all(|x| x.free_symbols().is_empty())
+                    {
+                        let src = lists::Objects(state);
+                        if let (Ok(e), Ok(f)) = (lists::numbers(&src, e), lists::numbers(&src, f))
+                            && skolecas_num::grouped_heights(&e, &f).is_none()
+                        {
+                            return Err(invalid(msg!("histogram.groupedValues")));
+                        }
+                    }
                     return Ok(());
                 }
                 if let Some(n) = args.get(1) {

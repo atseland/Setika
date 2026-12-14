@@ -433,6 +433,7 @@
   "error.geo.curveForm": "skriv Kurve(x(t), y(t), t, fra, til)",
   "error.geo.notNumberExpression": "uttrykket gir ikke et tall",
   "error.histogram.forms": "Histogram tar Histogram(liste), Histogram(liste, antall) eller Histogram(klassegrenser, frekvenser), der det er én frekvens per klasse, altså én grense mer enn frekvenser.",
+  "error.histogram.groupedValues": "Klassegrensene må stige fra venstre mot høyre, og ingen frekvens kan være negativ.",
   "error.list.needsPoints": "Regresjonen trenger en liste med punkter.",
   "error.locus.needsPoints": "Polylinjen trenger en liste med punkter.",
   "error.locus.notGraph": "Kurven er ikke en graf: x må vokse (eller avta) hele veien uten loddrette stykker, og grenene kan ikke overlappe i x.",
