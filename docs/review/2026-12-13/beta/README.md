@@ -27,8 +27,6 @@ Gjennomgang og retting i runder, med Claude og GPT som blir enige. Orkestratoren
 
 ## Justeringer 2026-12-14 (orkestratorens forslag F1–F6, godtatt av brukeren: «Fiks og fortsett»)
 
-- **F1, terskel:** kontrollen etter en rettingsrunde spør bare etter blokkere, det vil si noe som er verre enn main, eller noe en lærer eller elev treffer i vanlig bruk. Konstruerte kanttilfeller som ikke er verre enn main, gir ingen ny runde. De føres i `docs/gjenstar.md`.
-- **F2, smale rettinger:** briefen ber om den minste rettingen som fjerner det gale svaret. En feilkode er ofte bedre enn ny logikk. Bakgrunnen er at de brede rettingene med symbolske bevis i R2-GEO og R2-CAS ga nye regresjoner i hver runde.
 - **F3, én eier av `docs/gjenstar.md`:** agentene skriver restene i sin del av `runde<N>/funn.md`. Orkestratoren gir E-numre og fører dem inn i `gjenstar.md` ved fletting. E34 og E35 ble tatt av to grener samtidig.
 - **F4, tidlig test på Windows:** VM-en kjører `ui/e2e-app` på main etter hver bølge, ikke først til slutt.
 - **F5, rydding:** `rydd-worktrees.sh` kan fjerne én navngitt worktree med en gang når den er flettet og ren, uten å vente 30 minutter.
@@ -38,15 +36,7 @@ Gjennomgang og retting i runder, med Claude og GPT som blir enige. Orkestratoren
 
 Bakgrunn: i runde 1 og 2 tok review og krysskontroll rundt en halvtime per runde, mens retting, kontroll og ny retting tok fire timer. Det meste av rettingen gjaldt mindre funn og konstruerte kanttilfeller. Disse reglene gjelder foran F1 og trinn 4 og 5 i rundebeskrivelsen over, og de gjelder fra nå av, også for grenene som er i arbeid.
 
-- **T1, bare blokkere og viktige funn rettes.** Mindre funn rettes ikke i betaen. Orkestratoren fører dem i `docs/gjenstar.md` uten å starte en agent.
-- **T5, triage før retting (som D-84 i agentoppsettet).** Hver reviewer merker hvert funn med «vanlig bruk» eller «kanttilfelle». Orkestratoren avgjør hvert funn før rettebriefen skrives. Merket er bare et hint.
-  - Vanlig bruk betyr at en lærer eller elev treffer det i en vanlig oppgave. Slike funn rettes hvis de er blokkere eller viktige.
-  - Kanttilfelle betyr at det krever uvanlig inndata, ekstreme tall, timing eller oppsett. Slike funn rettes bare hvis følgen er datatap, en ødelagt fil eller et sikkerhetshull. Ellers går de til `docs/gjenstar.md` med én setning om hvorfor.
-  - Rettebriefen lister bare funnene som skal rettes. Den sier aldri «rett det som holder».
-  - En ny test eller fil for et kanttilfelle krever en begrunnelse i briefen.
-- **T2, én rettingsrunde per gren.** Etter rettingen kommer én GPT-kontroll med ett spørsmål: er grenen verre enn `main` i vanlig bruk?
-  - Er svaret nei, flettes grenen, og restene føres i `docs/gjenstar.md`.
-  - Er svaret ja, rettes bare den regresjonen, med den minste rettingen. Orkestratoren sjekker rettingen med testen og fletter uten ny GPT-kontroll.
+- **T1, T2 og T5** (hva som rettes, triage før retting, én rettingsrunde), og F1 og F2, står nå bare i `CLAUDE.md` under «Review og rettingsrunder» (R3, 2026-12-14).
 - **T3, ferdig når og stopp når.**
   - **Ferdig når:** lærerflytene i runde 3 (T1 og T2 i `runde3/BRIEF.md`: installere, åpne `.skcas`, lage et dokument, lagre og åpne igjen, PDF) er prøvd i den ekte appen på Windows-VM-en og på Mac uten blokker i vanlig bruk, og full e2e pluss `e2e:app` er grønt på Mac og i Windows-VM-en.
   - **Stopp når:** runde 3 er den siste. Det som står igjen etter rettingen i runde 3, går i `docs/gjenstar.md`, og betaen er klar. Det gjelder ikke en blokker i vanlig bruk; den legges fram for brukeren. Disken under 40 GB gjelder fortsatt.
