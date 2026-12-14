@@ -931,7 +931,7 @@ pub(crate) fn cas_value(
     if !uses_distribution(target) {
         return None;
     }
-    let value = match c.eval(target) {
+    let value = match eval(target, c) {
         Ok(v) if v.is_finite() => v,
         // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
         _ => {
@@ -952,9 +952,20 @@ pub(crate) fn cas_value(
     }))
 }
 
+/// Verdien av et uttrykk fra en CAS-rad. Raden og motorens svar er på radianform
+/// (`angles::radian_form`). I gradmodus leser konstruksjonen vinkler i grader, så uttrykket
+/// skrives i grader før det regnes ut; ellers regnes en vinkel om to ganger (T4-G-2).
+fn eval(e: &Expr, c: &Construction) -> Result<f64, skolecas_geo::GeoError> {
+    if c.degrees() { c.eval(&skolecas_geo::angles::degree_form(e)) } else { c.eval(e) }
+}
+
 /// Tallet med full presisjon: senere rader regner videre med det, og raden selv avrunder visningen.
+/// Standardvisningen har ti gjeldende sifre, så tallet skrives med alle sifrene flyttallet har
+/// (T2-G-1, T4-G-1).
 fn full_number(value: f64) -> Option<Expr> {
-    skolecas_expr::parse(&crate::format::unrounded(|| decimal_text(value))).ok()
+    let number = skolecas_expr::Number::decimal(value)?;
+    let skolecas_expr::Number::Decimal { text, .. } = &number else { return None };
+    skolecas_expr::parse(text).ok()
 }
 
 /// Hvorfor en fordelingskommando med bare tall som argumenter ikke har noen verdi: en liste der
@@ -972,7 +983,7 @@ fn parameter_error(command: &str, args: &[Expr], c: &Construction) -> Message {
     let values: Option<Vec<f64>> = args
         .iter()
         .take(usize::from(family.parameters()))
-        .map(|a| c.eval(a).ok().filter(|v| v.is_finite()))
+        .map(|a| eval(a, c).ok().filter(|v| v.is_finite()))
         .collect();
     match values.map(|v| model(family.id(), &v)) {
         Some(Err(field)) => field.error.into(),
@@ -991,7 +1002,7 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             && is_constant(e)
         {
             *found = true;
-            return match c.eval(e) {
+            return match eval(e, c) {
                 Ok(v) if v.is_finite() => full_number(v).ok_or_else(|| msg!("prob.number")),
                 _ => Err(parameter_error(name, args, c)),
             };
@@ -1005,7 +1016,7 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
                 items.into_iter().map(|i| reduced(i, c)).collect::<Result<_, _>>().map(Expr::List)
             }
             e if is_constant(&e)
-                && let Some(n) = c.eval(&e).ok().and_then(full_number) =>
+                && let Some(n) = eval(&e, c).ok().and_then(full_number) =>
             {
                 Ok(n)
             }

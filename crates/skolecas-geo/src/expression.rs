@@ -128,11 +128,14 @@ impl Measurement for Hook {
                     || (*b == K::Point && a.is_straight())
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
-            // Vinkelen mellom to linjer (L3-C-7), eller mellom en linje og en vektor.
+            // Vinkelen mellom to linjer (L3-C-7), eller mellom en linje og noe annet med retning.
             // Et punkt står for posisjonsvektoren sin, og hører bare sammen med punkter og vektorer.
-            (Hook::Angle, [a, b]) if a.is_straight() || b.is_straight() => {
+            (Hook::Angle, [a, b]) if *a == K::Line || *b == K::Line => {
                 [a, b].iter().all(|k| k.has_direction())
             }
+            // Linjestykker og stråler uten en linje: den minste vinkelen kan være feil hjørne
+            // (T4-C-2), så de avvises som før L3-C-7.
+            (Hook::Angle, [a, b]) if a.is_straight() || b.is_straight() => false,
             (Hook::Angle, [a, b]) => [a, b].iter().all(|k| matches!(k, K::Point | K::Vector)),
             (Hook::Dot, [a, b]) => [a, b].iter().all(|k| matches!(k, K::Point | K::Vector)),
             (Hook::IsParallel | Hook::IsPerpendicular, [a, b]) => {
@@ -164,7 +167,8 @@ impl Measurement for Hook {
             (Hook::Distance, [a, b]) => measure::distance(a, b),
             (Hook::Angle, [a, b]) if straight(a) || straight(b) => {
                 // En linje har ingen retning fram eller tilbake, så vinkelen er den minste av de
-                // to, slik som i rommet: 0° til 90°.
+                // to, slik som i rommet: 0° til 90°. `accepts` slipper bare gjennom par med en
+                // linje i.
                 let angle = between(self, direction(a)?, direction(b)?)?;
                 Some(angle.min(std::f64::consts::PI - angle))
             }
