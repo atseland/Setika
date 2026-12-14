@@ -20,8 +20,6 @@ fn create_dir(dir: &Path) -> Result<(), DocError> {
     fs::create_dir_all(dir).map_err(|source| DocError::Io { path: dir.to_owned(), source })
 }
 
-/// Navnet på kopien fra før hver økt fikk sin egen. En slik fil regnes som en foreldreløs kopi.
-const LEGACY_COPY: &str = "autosave.skcas";
 const COPY_PREFIX: &str = "autosave-";
 const COPY_SUFFIX: &str = ".skcas";
 const LOCK_SUFFIX: &str = ".lock";
@@ -250,24 +248,21 @@ fn takeable(lock: Result<(), TryLockError>, pid_alive: impl FnOnce() -> Option<b
     }
 }
 
-/// Kopiene i `dir` som ingen levende økt eier, eldste først: kopien fra før hver økt fikk sin
-/// egen, og dem der låsen kan tas. En kopi en annen økt eier, tas aldri med. En låsfil uten kopi
+/// Kopiene i `dir` som ingen levende økt eier, eldste først: dem der låsen kan tas. En kopi en annen økt eier, tas aldri med. En låsfil uten kopi
 /// etter en økt som er slutt, ryddes bort. Hver kopi som gis, er låst til den overtas eller
 /// slippes.
 pub fn orphans(dir: &Path) -> Vec<Orphan> {
     let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
     let mut copies = Vec::new();
     let mut ids = std::collections::BTreeSet::new();
-    // Bare vanlige filer med navn vi selv har laget (eller den gamle `autosave.skcas`) er våre;
+    // Bare vanlige filer med navn vi selv har laget er våre;
     // alt annet i mappen, som et dokument kalt `autosave-eksamen.skcas`, røres aldri.
     for entry in entries.flatten() {
         let Ok(name) = entry.file_name().into_string() else { continue };
         if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
             continue;
         }
-        if name == LEGACY_COPY {
-            copies.push(Orphan { dir: dir.to_owned(), name, id: None, lock: None });
-        } else if let Some(id) = copy_id(&name).or_else(|| lock_id(&name)) {
+        if let Some(id) = copy_id(&name).or_else(|| lock_id(&name)) {
             ids.insert(id.to_owned());
         }
     }

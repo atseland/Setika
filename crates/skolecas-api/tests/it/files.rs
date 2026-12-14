@@ -478,42 +478,6 @@ fn two_live_sessions_keep_their_own_backups() {
     drop(b);
 }
 
-// Kopien fra før hver økt fikk sin egen (`autosave.skcas`) tas fortsatt imot.
-#[test]
-fn a_backup_from_before_per_session_files_is_still_offered() {
-    let dir = TempDir::new();
-    let data = dir.join("data");
-    let mut first = Host::new(Some(data.clone()));
-    input(&mut first, "a = 41");
-    first.autosave().unwrap();
-    drop(first);
-    let copy = fs::read_dir(&data)
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|x| x == "skcas"))
-        .unwrap();
-    fs::rename(&copy, data.join("autosave.skcas")).unwrap();
-    // Låsfilen etter den gamle økten ryddes først når den er over et minutt gammel.
-    let old = std::time::SystemTime::now() - Duration::from_secs(3600);
-    for lock in fs::read_dir(&data)
-        .unwrap()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "lock"))
-    {
-        fs::File::options().write(true).open(lock.path()).unwrap().set_modified(old).unwrap();
-    }
-
-    let mut next = Host::new(Some(data.clone()));
-    assert!(next.recoverable().is_some());
-    next.recover(false).unwrap();
-    drop(next);
-    assert!(Host::new(Some(data.clone())).recoverable().is_none());
-    // Rent etter en vanlig avslutning: ingen kopier og ingen låsfiler.
-    let left: Vec<_> = fs::read_dir(&data).unwrap().flatten().map(|e| e.file_name()).collect();
-    assert!(left.iter().all(|n| !n.to_string_lossy().starts_with("autosave")), "{left:?}");
-}
-
 // CSV-eksport av tekst som ser ut som formler.
 
 #[test]
