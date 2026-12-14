@@ -1,4 +1,4 @@
-// Radfunksjonene i CAS-flaten (spor 1R): det eleven kunne gjøre med et objekt i Utforsk, gjøres fra
+// Radfunksjonene i CAS-flaten (spor 1R): det eleven gjør med et objekt, gjøres fra
 // raden som eier objektet: glider, egenskaper, nytt navn, dupliser, analyse og verditabell.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";

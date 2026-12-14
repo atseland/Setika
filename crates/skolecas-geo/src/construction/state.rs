@@ -24,7 +24,7 @@ pub struct GeoObject {
     pub kind: ObjectKind,
     pub value: GeoValue,
     pub style: Style,
-    /// Hjelpeobjekt: kan skjules i algebrafeltet.
+    /// Hjelpeobjekt: skjules fra CAS-radene.
     pub auxiliary: bool,
     pub slider: Option<SliderSpec>,
     pub(crate) parents: Vec<ObjectId>,

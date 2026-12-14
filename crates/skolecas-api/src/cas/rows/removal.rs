@@ -8,7 +8,7 @@ use super::row::Row;
 use skolecas_geo::{Construction, GeoError, ObjectId};
 use std::collections::BTreeSet;
 
-/// Det som går når en rad slettes (C5, som Utforsk slettet): objektet raden viser med det teksten
+/// Det som går når en rad slettes (C5): objektet raden viser med det teksten
 /// lager i tillegg, alt som bygger på dem, og radene som viser noe av det.
 pub(crate) struct Removal {
     /// Radene som slettes (fra 1, stigende); raden det ble bedt om, er alltid med.

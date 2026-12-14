@@ -1,4 +1,4 @@
-/* Egenskaper som visning inne i Utforsk (design: Egenskaper.png): felt med etikett over,
+/* Egenskaper som visning i dialogen (design: Egenskaper.png): felt med etikett over,
    brytere til høyre, og «Ferdig» nederst. */
 .panelhode .panelhode-tekst {
   flex: 1 1 auto;

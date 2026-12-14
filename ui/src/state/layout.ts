@@ -102,7 +102,7 @@ export const panels = (): PanelId[] =>
 
 /** Standardbredden i piksler; paneler uten bredde deler resten av plassen. */
 const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
-  // Smalere enn i planet, så 3D-visningen beholder plassen den hadde ved siden av Utforsk.
+  // Smalere enn i 2D, så 3D-visningen får mest mulig plass.
   threeD: { cas: 440 },
   cas: { cas: 580 },
   sheet: { sheet: 680 },
@@ -299,23 +299,21 @@ export const layoutState = () => ({
   })),
 });
 
-/** Eldre filer kan ha perspektiver og andre paneler; her brukes bare delappen og om grafikken vises. */
+/** Filen kan ha andre paneler enn de som finnes; her brukes bare delappen og om grafikken vises. */
 export function restoreLayout(state: {
   app: string;
   perspective: boolean;
   panels: { id: string; size: number }[];
 }) {
   const next = APPS.find((a) => a === state.app);
-  // Utforsk (`algebra`) i en eldre 3D-fil er CAS-loggen nå, og beholder bredden eleven ga den.
-  const panelsOf = state.panels.map((p) => (p.id === "algebra" ? { ...p, id: "cas" } : p));
-  const known = panelsOf.filter((p) => (PANELS as readonly string[]).includes(p.id));
+  const known = state.panels.filter((p) => (PANELS as readonly string[]).includes(p.id));
   if (!next) return;
   // Dokumentets visningstilstand starter blank: ingen åpen Verditabell og ingen skjult grafikk fra før.
   setApp(next);
   setHiddenGraphics({});
-  // Bredden gjelder bare det første panelet; størrelse 1 (eldre filer) betyr standardbredden.
+  // Bredden gjelder bare det første panelet; størrelse 1 betyr standardbredden.
   setCustom({});
-  const wide = panelsOf.find((p) => p.id === PRESETS[next].panels[0])?.size;
+  const wide = state.panels.find((p) => p.id === PRESETS[next].panels[0])?.size;
   if (
     wide !== undefined &&
     WIDTHS[next]?.[PRESETS[next].panels[0]] !== undefined &&
@@ -323,7 +321,7 @@ export function restoreLayout(state: {
   ) {
     setCustom({ [next]: clampWidth(wide) });
   }
-  // En eldre fil med bare ukjente paneler (f.eks. «tools») gir delappen, og grafikken vises.
+  // En fil med bare ukjente paneler gir delappen, og grafikken vises.
   const shown = known.length === 0 || known.some((p) => p.id === "graphics");
   if (HIDEABLE_GRAPHICS.includes(next) && !shown) setHiddenGraphics({ [next]: true });
 }

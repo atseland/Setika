@@ -143,8 +143,7 @@ impl Session {
     }
 }
 
-/// Objekter ingen rad eier (laget i Utforsk i en eldre fil), får hver sin rad slik et objekt
-/// fra Python eller regnearket gjør, så loggen eier alt. Det er en del av innlastingen, ikke
+/// Objekter ingen rad eier (laget av Python eller regnearket), får hver sin rad, så loggen eier alt. Det er en del av innlastingen, ikke
 /// et angresteg.
 fn give_loaded_rows(c: &mut Construction) {
     let rows = document::rows(c);
@@ -153,7 +152,7 @@ fn give_loaded_rows(c: &mut Construction) {
     let all: Vec<ObjectId> = c.topological_order();
     let mut given = rows.clone();
     crate::cas::rows::give_rows(c, &mut given, &all);
-    // Eldre filer kan ha flere objekter enn det er plass til rader.
+    // En fil kan ha flere objekter enn det er plass til rader.
     // Behold alle objektene og de opprinnelige radnumrene ved ny lagring.
     given.truncate(skolecas_doc::MAX_CAS_ROWS);
     if given.len() != rows.len() {

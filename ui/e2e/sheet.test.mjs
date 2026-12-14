@@ -157,7 +157,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await key("Enter");
     await shows("A1", "20");
 
-    await panel("Utforsk");
+    await panel("CAS");
     await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
     await t.type("b = A1 + 1");
     assert.equal((await t.named("b")).decimalValue.text, "31");
@@ -486,8 +486,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const table = t.page.getByRole("table", { name: "Verditabell" });
     const last = () => table.locator("tbody tr").last().locator("td").textContent();
     await t.until(async () => (await last()) === "10", "g(5) = 10");
-    // Glideren står i Utforsk; regnearket og tabellen følger den når de kommer fram igjen.
-    await panel("Utforsk");
+    // Glideren står i CAS-loggen; regnearket og tabellen følger den når de kommer fram igjen.
+    await panel("CAS");
     await t.page.getByRole("slider", { name: "Glider fart" }).fill("3");
     await panel("Verditabell");
     await t.until(async () => (await last()) === "15", "g(5) = 15");

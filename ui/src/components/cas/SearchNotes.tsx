@@ -1,5 +1,5 @@
 // Merknadene om hvordan et punkt er funnet: topp- eller bunnpunkt, numerisk søk i et intervall,
-// ufullstendig søk og avrundede verdier. Delt av Utforsk og CAS-raden som eier objektet.
+// ufullstendig søk og avrundede verdier. Vises under CAS-raden som eier objektet.
 import { Show } from "solid-js";
 import { type ObjectDto } from "../../backend/api";
 import { t } from "../../i18n";

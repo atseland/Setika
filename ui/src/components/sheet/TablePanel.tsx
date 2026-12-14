@@ -81,7 +81,7 @@ function Values(props: { only?: number }) {
     setLeftOut(next);
   };
 
-  /** Vis inntastingen (CAS, eller Utforsk i 3D), som tabellen har byttet ut, og sett markøren i den. */
+  /** Vis inntastingen (CAS-raden nederst), som tabellen har byttet ut, og sett markøren i den. */
   function toInput() {
     setDrill(undefined);
     queueMicrotask(() => mainInput()?.focus());

@@ -59,7 +59,7 @@ fn a_zero_vector_has_no_angle() {
     );
 }
 
-/// Inne i et symbolsk uttrykk i algebrafeltet gir vinkelen det samme i begge vinkelenheter.
+/// Inne i et symbolsk uttrykk i en CAS-rad gir vinkelen det samme i begge vinkelenheter.
 #[test]
 fn symbolic_objects_use_the_same_angle() {
     for (degrees, expected) in [(false, std::f64::consts::PI), (true, 180.0)] {

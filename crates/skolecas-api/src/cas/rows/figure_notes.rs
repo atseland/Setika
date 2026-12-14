@@ -72,7 +72,7 @@ pub(super) fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
 }
 
 /// Forklaringen figuren gir når en konstruksjonskommando får argumenter den ikke kan bruke
-/// (`Midtpunkt(A, 3, 4)`, `Skjæring(a, y = x)`, `Normal(1, 2)`), slik Utforsk ga den. Motoren
+/// (`Midtpunkt(A, 3, 4)`, `Skjæring(a, y = x)`, `Normal(1, 2)`). Motoren
 /// har da bare en uklar feil (`cas.notPoint`) eller lar kallet stå uregnet. Kallet prøves på en
 /// kopi av konstruksjonen (`trial`), som rulles tilbake. `None` når figuren godtar kallet, eller
 /// feilen ikke forklarer argumentene (et navn som ikke er definert, gir «Lag glidere»).

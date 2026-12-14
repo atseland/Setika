@@ -12,7 +12,7 @@ fn session(degrees: bool) -> Session {
     s
 }
 
-/// Svaret i CAS-raden, kalkulatoren og algebrafeltet.
+/// Svaret i CAS-raden, kalkulatoren og objektet.
 fn everywhere(degrees: bool, line: &str) -> [(String, String); 3] {
     let row = match session(degrees).cas_eval(1, line, CasMode::Exact) {
         CasResult::Ok { row } => row.output.unwrap_or_else(|| panic!("{line}: {:?}", row.error)),

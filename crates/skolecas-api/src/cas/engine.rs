@@ -1,4 +1,4 @@
-//! Koblingen til `skolecas-cas`: motoren bak CAS-radene og de eksakte verdiene i algebrafeltet.
+//! Koblingen til `skolecas-cas`: motoren bak CAS-radene og de eksakte verdiene objektene viser.
 
 use skolecas_expr::Message;
 use skolecas_expr::msg;

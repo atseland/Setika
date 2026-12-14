@@ -487,7 +487,7 @@ impl Session {
     }
 
     /// Fjern en CAS-rad med objektet den viser, alt som bygger på det, og radene som viser det
-    /// (C5, som Utforsk slettet), som ett angresteg. Radene etter får nye numre. Rapporten sier hva
+    /// (C5), som ett angresteg. Radene etter får nye numre. Rapporten sier hva
     /// som gikk med, til meldingen med angre. `None` når raden ikke finnes eller ikke kunne slettes.
     pub fn cas_delete_reporting(&mut self, row: usize) -> Option<DeleteReport> {
         self.end_gesture();

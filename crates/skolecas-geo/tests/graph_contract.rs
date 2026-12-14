@@ -1,4 +1,4 @@
-//! CAS eier nullpunkter, ekstremalpunkter og skjæringer: grafen, algebrafeltet og skjermleseren
+//! CAS eier nullpunkter, ekstremalpunkter og skjæringer: grafen, CAS-radene og skjermleseren
 //! får det samme svaret som CAS-kommandoene.
 
 mod common;

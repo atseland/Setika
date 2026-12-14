@@ -837,7 +837,7 @@ fn root_with_one_argument_explains_the_two_meanings() {
     assert_eq!(row.status, CasStatus::Ok, "{row:?}");
 }
 
-/// En løsning skrevet i algebrafeltet får et navn som sier hva den er, og kommandoen den
+/// En løsning skrevet i en CAS-rad får et navn som sier hva den er, og kommandoen den
 /// registrerte skrivemåten.
 #[test]
 fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {

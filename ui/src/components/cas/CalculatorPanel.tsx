@@ -541,7 +541,7 @@ export default function CalculatorPanel() {
         <label class="etikett" for="kalk-inn">
           {t("calc.input")}
         </label>
-        {/* Rett over feltet, som i algebrafeltet. */}
+        {/* Rett over feltet. */}
         <Show when={error()}>
           {(e) => (
             <InputError

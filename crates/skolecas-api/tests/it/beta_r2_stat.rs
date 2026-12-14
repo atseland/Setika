@@ -231,10 +231,10 @@ fn distribution_errors_name_the_parameter() {
     check(&failures);
 }
 
-/// L4-C-5: algebrafeltet avviser et histogram med faste tall som ikke kan tegnes, men en fil
-/// lagret før sjekken, med et slikt objekt, åpnes fortsatt.
+/// L4-C-5: en CAS-rad avviser et histogram med faste tall som ikke kan tegnes, men en fil
+/// med et slikt objekt åpnes likevel.
 #[test]
-fn an_invalid_histogram_is_refused_but_old_files_still_open() {
+fn an_invalid_histogram_is_refused_but_files_with_one_still_open() {
     let code = |r: InputResult| match r {
         InputResult::Error { error, .. } => error.code,
         InputResult::Ok { .. } => "ok".to_owned(),

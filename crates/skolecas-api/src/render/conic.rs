@@ -1,5 +1,4 @@
-//! Kjeglesnitt i grensesnittet: likningen på standardform og generell form, undertypen
-//! algebrafeltet viser, og valget mellom de to formene.
+//! Kjeglesnitt i grensesnittet: likningen på standardform og generell form, og valget mellom de to formene.
 //!
 //! Den eksakte visningen brukes når alle tallene i formen er brøker med liten nevner, også for
 //! dreide kjeglesnitt der aksene har rasjonal stigning.
