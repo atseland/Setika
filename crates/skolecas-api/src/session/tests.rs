@@ -117,15 +117,15 @@ fn texts(session: &Session) -> Vec<String> {
 fn show(s: &mut Session, row: usize, text: &str, sliders: Sliders) -> Result<ObjectDto, String> {
     match s.cas_eval(row, text, CasMode::Exact) {
         CasResult::Ok { row: r } if r.error.is_none() => {}
-        CasResult::Ok { row: r } => return Err(r.error.unwrap().code.to_string()),
-        CasResult::Error { error, .. } => return Err(error.code.to_string()),
+        CasResult::Ok { row: r } => return Err(r.error.unwrap().code),
+        CasResult::Error { error, .. } => return Err(error.code),
     }
     match s.cas_show_with(row, true, sliders) {
         CasResult::Ok { row: r } => {
             let id = r.object.ok_or_else(|| "ingen objekt".to_string())?;
             Ok(s.objects().into_iter().find(|o| o.id == id).unwrap())
         }
-        CasResult::Error { error, .. } => Err(error.code.to_string()),
+        CasResult::Error { error, .. } => Err(error.code),
     }
 }
 
