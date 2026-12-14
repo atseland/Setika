@@ -3,7 +3,7 @@
 use super::state::default_style;
 use super::{Construction, GeoObject, State, literal, normalize};
 use crate::compute::analyze;
-use crate::expression::{self};
+use crate::expression;
 use crate::naming::{auto_name, is_valid_name, name_error, polygon_name};
 use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
 use skolecas_expr::msg;

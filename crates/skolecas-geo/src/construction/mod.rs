@@ -10,7 +10,7 @@ use crate::expression::{self, GeoEnv, LimitReached};
 use crate::graph;
 use crate::history::{Entry, Snapshot};
 use crate::naming::is_valid_name;
-use crate::sheet::{self};
+use crate::sheet;
 use crate::{GeoError, GeoValue, Labeling, ObjectId, ObjectKind};
 
 /// Rommet en konstruksjon tolker rader og objekter i (to flater, brukerens valg 2026-12-10;

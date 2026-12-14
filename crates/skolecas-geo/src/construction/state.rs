@@ -4,7 +4,7 @@ use super::Dimension;
 use crate::command;
 use crate::compute::{self, analyze};
 use crate::defer::{self, Deferral};
-use crate::expression::{self};
+use crate::expression;
 use crate::graph;
 use crate::object_table::Objects;
 use crate::sheet::SheetData;
