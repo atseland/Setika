@@ -1465,6 +1465,29 @@
         "status": "ok"
       },
       {
+        "error": null,
+        "input": "A1 + 1",
+        "inputLatex": "A1+1",
+        "inputViewLatex": "A_{1} + 1",
+        "mode": "exact",
+        "output": {
+          "latex": "A_{1} + 1",
+          "text": "A1 + 1"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "A_{1} + 1",
+              "text": "A1 + 1"
+            }
+          }
+        ],
+        "row": 3,
+        "shown": false,
+        "status": "ok"
+      },
+      {
         "defines": "u",
         "error": null,
         "input": "u(1) := 4",
@@ -1481,30 +1504,6 @@
             "value": {
               "latex": "u(1) = 4",
               "text": "u(1) = 4"
-            }
-          }
-        ],
-        "row": 3,
-        "shown": false,
-        "status": "ok"
-      },
-      {
-        "defines": "u",
-        "error": null,
-        "input": "u(1) := 2",
-        "inputLatex": "u(1):=2",
-        "inputViewLatex": "u(1) \\coloneqq 2",
-        "mode": "exact",
-        "output": {
-          "latex": "u(1) = 2",
-          "text": "u(1) = 2"
-        },
-        "result": [
-          {
-            "sign": "check",
-            "value": {
-              "latex": "u(1) = 2",
-              "text": "u(1) = 2"
             }
           }
         ],
@@ -1544,15 +1543,15 @@
         "mode": "exact",
         "numberOnly": true,
         "output": {
-          "latex": "14",
-          "text": "14"
+          "latex": "16",
+          "text": "16"
         },
         "result": [
           {
             "sign": "equals",
             "value": {
-              "latex": "14",
-              "text": "14"
+              "latex": "16",
+              "text": "16"
             }
           }
         ],
@@ -1908,7 +1907,7 @@
               }
             }
           ],
-          "row": 3,
+          "row": 4,
           "shown": false,
           "status": "ok"
         },
@@ -1974,6 +1973,29 @@
             "status": "ok"
           },
           {
+            "error": null,
+            "input": "A1 + 1",
+            "inputLatex": "A1+1",
+            "inputViewLatex": "A_{1} + 1",
+            "mode": "exact",
+            "output": {
+              "latex": "A_{1} + 1",
+              "text": "A1 + 1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "A_{1} + 1",
+                  "text": "A1 + 1"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
             "defines": "u",
             "error": null,
             "input": "u(1) := 4",
@@ -1990,30 +2012,6 @@
                 "value": {
                   "latex": "u(1) = 4",
                   "text": "u(1) = 4"
-                }
-              }
-            ],
-            "row": 3,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "u",
-            "error": null,
-            "input": "u(1) := 2",
-            "inputLatex": "u(1):=2",
-            "inputViewLatex": "u(1) \\coloneqq 2",
-            "mode": "exact",
-            "output": {
-              "latex": "u(1) = 2",
-              "text": "u(1) = 2"
-            },
-            "result": [
-              {
-                "sign": "check",
-                "value": {
-                  "latex": "u(1) = 2",
-                  "text": "u(1) = 2"
                 }
               }
             ],
@@ -2053,15 +2051,15 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "14",
-              "text": "14"
+              "latex": "16",
+              "text": "16"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "14",
-                  "text": "14"
+                  "latex": "16",
+                  "text": "16"
                 }
               }
             ],
@@ -2131,6 +2129,29 @@
             "status": "ok"
           },
           {
+            "error": null,
+            "input": "A1 + 1",
+            "inputLatex": "A1+1",
+            "inputViewLatex": "A_{1} + 1",
+            "mode": "exact",
+            "output": {
+              "latex": "A_{1} + 1",
+              "text": "A1 + 1"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "A_{1} + 1",
+                  "text": "A1 + 1"
+                }
+              }
+            ],
+            "row": 3,
+            "shown": false,
+            "status": "ok"
+          },
+          {
             "defines": "u",
             "error": null,
             "input": "u(1) := 4",
@@ -2147,30 +2168,6 @@
                 "value": {
                   "latex": "u(1) = 4",
                   "text": "u(1) = 4"
-                }
-              }
-            ],
-            "row": 3,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "u",
-            "error": null,
-            "input": "u(1) := 2",
-            "inputLatex": "u(1):=2",
-            "inputViewLatex": "u(1) \\coloneqq 2",
-            "mode": "exact",
-            "output": {
-              "latex": "u(1) = 2",
-              "text": "u(1) = 2"
-            },
-            "result": [
-              {
-                "sign": "check",
-                "value": {
-                  "latex": "u(1) = 2",
-                  "text": "u(1) = 2"
                 }
               }
             ],
@@ -2210,15 +2207,15 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "14",
-              "text": "14"
+              "latex": "16",
+              "text": "16"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "14",
-                  "text": "14"
+                  "latex": "16",
+                  "text": "16"
                 }
               }
             ],
@@ -3419,9 +3416,9 @@
           "code": "cas.undefined",
           "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
         },
-        "input": "1 / ($4 - 2)",
-        "inputLatex": "\\frac{1}{\\$4-2}",
-        "inputViewLatex": "\\frac{1}{\\$ 4 - 2}",
+        "input": "1 / ($5 - 2)",
+        "inputLatex": "\\frac{1}{\\$5-2}",
+        "inputViewLatex": "\\frac{1}{\\$ 5 - 2}",
         "mode": "exact",
         "output": null,
         "result": [],
@@ -3785,9 +3782,9 @@
             "code": "cas.undefined",
             "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
           },
-          "input": "1 / ($4 - 2)",
-          "inputLatex": "\\frac{1}{\\$4-2}",
-          "inputViewLatex": "\\frac{1}{\\$ 4 - 2}",
+          "input": "1 / ($5 - 2)",
+          "inputLatex": "\\frac{1}{\\$5-2}",
+          "inputViewLatex": "\\frac{1}{\\$ 5 - 2}",
           "mode": "exact",
           "output": null,
           "result": [],
@@ -3974,9 +3971,9 @@
           },
           {
             "error": null,
-            "input": "1 / ($4 - 2)",
-            "inputLatex": "\\frac{1}{\\$4-2}",
-            "inputViewLatex": "\\frac{1}{\\$ 4 - 2}",
+            "input": "1 / ($5 - 2)",
+            "inputLatex": "\\frac{1}{\\$5-2}",
+            "inputViewLatex": "\\frac{1}{\\$ 5 - 2}",
             "mode": "exact",
             "numberOnly": true,
             "output": {
@@ -4181,9 +4178,9 @@
               "code": "cas.undefined",
               "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
             },
-            "input": "1 / ($4 - 2)",
-            "inputLatex": "\\frac{1}{\\$4-2}",
-            "inputViewLatex": "\\frac{1}{\\$ 4 - 2}",
+            "input": "1 / ($5 - 2)",
+            "inputLatex": "\\frac{1}{\\$5-2}",
+            "inputViewLatex": "\\frac{1}{\\$ 5 - 2}",
             "mode": "exact",
             "output": null,
             "result": [],
@@ -7056,19 +7053,28 @@
         "status": "ok"
       },
       {
-        "error": {
-          "code": "cas.notPoint",
-          "message": "Forventet et uttrykk, ikke et punkt."
-        },
-        "input": "$2 + 1",
-        "inputLatex": "\\$2+1",
-        "inputViewLatex": "\\$ 2 + 1",
+        "error": null,
+        "input": "$8 + 1",
+        "inputLatex": "\\$8+1",
+        "inputViewLatex": "\\$ 8 + 1",
         "mode": "exact",
-        "output": null,
-        "result": [],
+        "numberOnly": true,
+        "output": {
+          "latex": "4",
+          "text": "4"
+        },
+        "result": [
+          {
+            "sign": "equals",
+            "value": {
+              "latex": "4",
+              "text": "4"
+            }
+          }
+        ],
         "row": 9,
         "shown": false,
-        "status": "error"
+        "status": "ok"
       },
       {
         "defines": "g",
@@ -7453,19 +7459,28 @@
       },
       {
         "row": {
-          "error": {
-            "code": "cas.notPoint",
-            "message": "Forventet et uttrykk, ikke et punkt."
-          },
-          "input": "$2 + 1",
-          "inputLatex": "\\$2+1",
-          "inputViewLatex": "\\$ 2 + 1",
+          "error": null,
+          "input": "$8 + 1",
+          "inputLatex": "\\$8+1",
+          "inputViewLatex": "\\$ 8 + 1",
           "mode": "exact",
-          "output": null,
-          "result": [],
+          "numberOnly": true,
+          "output": {
+            "latex": "3",
+            "text": "3"
+          },
+          "result": [
+            {
+              "sign": "equals",
+              "value": {
+                "latex": "3",
+                "text": "3"
+              }
+            }
+          ],
           "row": 9,
           "shown": false,
-          "status": "error"
+          "status": "ok"
         },
         "status": "ok"
       },
@@ -7899,19 +7914,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -8323,19 +8347,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -8744,19 +8777,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -9164,19 +9206,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -9588,19 +9639,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -10009,19 +10069,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -10433,19 +10502,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -10862,19 +10940,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -11286,19 +11373,28 @@
             "status": "ok"
           },
           {
-            "error": {
-              "code": "cas.notPoint",
-              "message": "Forventet et uttrykk, ikke et punkt."
-            },
-            "input": "$2 + 1",
-            "inputLatex": "\\$2+1",
-            "inputViewLatex": "\\$ 2 + 1",
+            "error": null,
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "output": null,
-            "result": [],
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "row": 9,
             "shown": false,
-            "status": "error"
+            "status": "ok"
           },
           {
             "defines": "g",
@@ -12196,6 +12292,33 @@
         "status": "ok"
       },
       {
+        "defines": "s",
+        "error": null,
+        "figure": true,
+        "input": "s = Linjestykke(A, B)",
+        "inputLatex": "s=Linjestykke(A,B)",
+        "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "s"
+        },
+        "mode": "exact",
+        "object": 3,
+        "output": {
+          "latex": "s = \\operatorname{Linjestykke}(A, B)",
+          "text": "s = Linjestykke(A, B)"
+        },
+        "owns": [
+          3,
+          1,
+          2
+        ],
+        "result": [],
+        "row": 3,
+        "shown": true,
+        "status": "ok"
+      },
+      {
         "defines": "M",
         "error": null,
         "figure": true,
@@ -12226,7 +12349,7 @@
             }
           }
         ],
-        "row": 3,
+        "row": 4,
         "shown": true,
         "status": "ok"
       },
@@ -12261,7 +12384,7 @@
             }
           }
         ],
-        "row": 4,
+        "row": 5,
         "shown": true,
         "status": "ok"
       },
@@ -12293,7 +12416,7 @@
             }
           }
         ],
-        "row": 5,
+        "row": 6,
         "shown": true,
         "status": "ok"
       },
@@ -12317,7 +12440,7 @@
           2
         ],
         "result": [],
-        "row": 6,
+        "row": 7,
         "shown": true,
         "status": "ok"
       },
@@ -12325,9 +12448,9 @@
         "defines": "C",
         "error": null,
         "figure": true,
-        "input": "Skjæring(c, Linje(A, M))",
-        "inputLatex": "Skjæring(c,Linje(A,M))",
-        "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
+        "input": "Skjæring(c, Linje(A, M), 1)",
+        "inputLatex": "Skjæring(c,Linje(A,M),1)",
+        "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
         "mode": "exact",
         "object": 11,
         "output": {
@@ -12336,7 +12459,6 @@
         },
         "owns": [
           11,
-          12,
           1
         ],
         "result": [
@@ -12346,16 +12468,9 @@
               "latex": "C = ({-1, 3})",
               "text": "C = (-1, 3)"
             }
-          },
-          {
-            "sign": "approx",
-            "value": {
-              "latex": "D = (3, 1)",
-              "text": "D = (3, 1)"
-            }
           }
         ],
-        "row": 7,
+        "row": 8,
         "shown": true,
         "status": "ok"
       },
@@ -12366,13 +12481,13 @@
         "inputLatex": "f(x):=x^{2}-n",
         "inputViewLatex": "f(x) \\coloneqq x^{2} - n",
         "mode": "exact",
-        "object": 13,
+        "object": 12,
         "output": {
           "latex": "f(x) = x^{2} - n",
           "text": "f(x) = x^2 - n"
         },
         "owns": [
-          13
+          12
         ],
         "result": [
           {
@@ -12383,7 +12498,7 @@
             }
           }
         ],
-        "row": 8,
+        "row": 9,
         "shown": true,
         "sliders": [
           7
@@ -12391,19 +12506,19 @@
         "status": "ok"
       },
       {
-        "defines": "E",
+        "defines": "D",
         "error": null,
         "input": "Ekstremalpunkt(f)",
         "inputLatex": "Ekstremalpunkt(f)",
         "inputViewLatex": "\\operatorname{Ekstremalpunkt}(f)",
         "mode": "exact",
-        "object": 14,
+        "object": 13,
         "output": {
           "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-2.5})\\}",
           "text": "{Bunnpunkt = (0, -2.5)}"
         },
         "owns": [
-          14
+          13
         ],
         "result": [
           {
@@ -12416,36 +12531,8 @@
           {
             "sign": "approx",
             "value": {
-              "latex": "E = (0, -2.5)",
-              "text": "E = (0, -2.5)"
-            }
-          }
-        ],
-        "row": 9,
-        "shown": true,
-        "status": "ok"
-      },
-      {
-        "defines": "g",
-        "error": null,
-        "input": "Tangent(1, f)",
-        "inputLatex": "Tangent(1,f)",
-        "inputViewLatex": "\\operatorname{Tangent}(1, f)",
-        "mode": "exact",
-        "object": 15,
-        "output": {
-          "latex": "g: y = 2 x - 3.5",
-          "text": "g: y = 2*x - 3.5"
-        },
-        "owns": [
-          15
-        ],
-        "result": [
-          {
-            "sign": "gives",
-            "value": {
-              "latex": "g: y = 2 x - 3.5",
-              "text": "g: y = 2*x - 3.5"
+              "latex": "D = (0, -2.5)",
+              "text": "D = (0, -2.5)"
             }
           }
         ],
@@ -12454,7 +12541,7 @@
         "status": "ok"
       },
       {
-        "defines": "F",
+        "defines": "E",
         "error": null,
         "fromFigure": {
           "code": "cas.fromFigure",
@@ -12475,20 +12562,20 @@
         "inputLatex": "(a,3)",
         "inputViewLatex": "(a, 3)",
         "mode": "exact",
-        "object": 16,
+        "object": 15,
         "output": {
-          "latex": "F = (1.118033989, 3)",
-          "text": "F = (1.118033989, 3)"
+          "latex": "E = (1.118033989, 3)",
+          "text": "E = (1.118033989, 3)"
         },
         "owns": [
-          16
+          15
         ],
         "result": [
           {
             "sign": "approx",
             "value": {
-              "latex": "F = (1.118033989, 3)",
-              "text": "F = (1.118033989, 3)"
+              "latex": "E = (1.118033989, 3)",
+              "text": "E = (1.118033989, 3)"
             }
           }
         ],
@@ -12707,20 +12794,34 @@
         "status": "ok"
       },
       {
-        "code": "geo.invalidExpression",
-        "end": 24,
-        "message": "Ugyldig uttrykk: kommandoen gir 2 løsninger; oppgi hvilken løsning du mener, for eksempel Skjæring(c, Linje(A, M), 1).",
-        "params": {
-          "reason": {
-            "code": "geo.severalSolutionsExample",
-            "params": {
-              "count": "2",
-              "example": "Skjæring(c, Linje(A, M), 1)"
+        "object": {
+          "color": "--obj-4",
+          "decimalValue": {
+            "latex": "({-1, 3})",
+            "text": "(-1, 3)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 11,
+          "kind": "point",
+          "latex": "C = \\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
+          "lineWidth": 2.0,
+          "name": "C",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "({-1, 3})",
+                "text": "(-1, 3)"
+              }
             }
-          }
+          ],
+          "slider": null,
+          "text": "C = Skjæring(c, Linje(A, M), 1)",
+          "visible": true
         },
-        "start": 0,
-        "status": "error"
+        "status": "ok"
       },
       {
         "row": {
@@ -12730,13 +12831,13 @@
           "inputLatex": "f(x):=x^{2}-n",
           "inputViewLatex": "f(x) \\coloneqq x^{2} - n",
           "mode": "exact",
-          "object": 13,
+          "object": 12,
           "output": {
             "latex": "f(x) = x^{2} - n",
             "text": "f(x) = x^2 - n"
           },
           "owns": [
-            13
+            12
           ],
           "result": [
             {
@@ -12758,19 +12859,19 @@
       },
       {
         "row": {
-          "defines": "E",
+          "defines": "D",
           "error": null,
           "input": "Ekstremalpunkt(f)",
           "inputLatex": "Ekstremalpunkt(f)",
           "inputViewLatex": "\\operatorname{Ekstremalpunkt}(f)",
           "mode": "exact",
-          "object": 14,
+          "object": 13,
           "output": {
             "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-2.5})\\}",
             "text": "{Bunnpunkt = (0, -2.5)}"
           },
           "owns": [
-            14
+            13
           ],
           "result": [
             {
@@ -12783,8 +12884,8 @@
             {
               "sign": "approx",
               "value": {
-                "latex": "E = (0, -2.5)",
-                "text": "E = (0, -2.5)"
+                "latex": "D = (0, -2.5)",
+                "text": "D = (0, -2.5)"
               }
             }
           ],
@@ -12802,13 +12903,13 @@
           "inputLatex": "Tangent(1,f)",
           "inputViewLatex": "\\operatorname{Tangent}(1, f)",
           "mode": "exact",
-          "object": 15,
+          "object": 14,
           "output": {
             "latex": "g: y = 2 x - 3.5",
             "text": "g: y = 2*x - 3.5"
           },
           "owns": [
-            15
+            14
           ],
           "result": [
             {
@@ -12838,7 +12939,7 @@
       },
       {
         "row": {
-          "defines": "F",
+          "defines": "E",
           "error": null,
           "fromFigure": {
             "code": "cas.fromFigure",
@@ -12859,20 +12960,20 @@
           "inputLatex": "(a,3)",
           "inputViewLatex": "(a, 3)",
           "mode": "exact",
-          "object": 16,
+          "object": 15,
           "output": {
-            "latex": "F = (1.118033989, 3)",
-            "text": "F = (1.118033989, 3)"
+            "latex": "E = (1.118033989, 3)",
+            "text": "E = (1.118033989, 3)"
           },
           "owns": [
-            16
+            15
           ],
           "result": [
             {
               "sign": "approx",
               "value": {
-                "latex": "F = (1.118033989, 3)",
-                "text": "F = (1.118033989, 3)"
+                "latex": "E = (1.118033989, 3)",
+                "text": "E = (1.118033989, 3)"
               }
             }
           ],
@@ -13175,9 +13276,9 @@
         "defines": "E",
         "error": null,
         "figure": true,
-        "input": "Skjæring(c, Linje(A, M))",
-        "inputLatex": "Skjæring(c,Linje(A,M))",
-        "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
+        "input": "Skjæring(c, Linje(A, M), 1)",
+        "inputLatex": "Skjæring(c,Linje(A,M),1)",
+        "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
         "mode": "exact",
         "object": 13,
         "output": {
@@ -13186,7 +13287,6 @@
         },
         "owns": [
           13,
-          14,
           1
         ],
         "result": [
@@ -13195,13 +13295,6 @@
             "value": {
               "latex": "E = ({-1, 3})",
               "text": "E = (-1, 3)"
-            }
-          },
-          {
-            "sign": "approx",
-            "value": {
-              "latex": "F = (3, 1)",
-              "text": "F = (3, 1)"
             }
           }
         ],
@@ -13220,13 +13313,13 @@
           "variable": "x"
         },
         "mode": "exact",
-        "object": 15,
+        "object": 14,
         "output": {
           "latex": "f(x) = x^{2} - 1",
           "text": "f(x) = x^2 - 1"
         },
         "owns": [
-          15
+          14
         ],
         "result": [
           {
@@ -13242,20 +13335,20 @@
         "status": "ok"
       },
       {
-        "defines": "G",
+        "defines": "F",
         "error": null,
         "input": "Nullpunkt(f)",
         "inputLatex": "Nullpunkt(f)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
         "mode": "exact",
-        "object": 16,
+        "object": 15,
         "output": {
           "latex": "x = {-1} \\lor x = 1",
           "text": "x = -1 ∨ x = 1"
         },
         "owns": [
-          16,
-          17
+          15,
+          16
         ],
         "result": [
           {
@@ -13268,15 +13361,15 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "G = ({-1}, 0)",
-              "text": "G = (-1, 0)"
+              "latex": "F = ({-1}, 0)",
+              "text": "F = (-1, 0)"
             }
           },
           {
             "sign": "gives",
             "value": {
-              "latex": "H = (1, 0)",
-              "text": "H = (1, 0)"
+              "latex": "G = (1, 0)",
+              "text": "G = (1, 0)"
             }
           }
         ],
@@ -13285,19 +13378,19 @@
         "status": "ok"
       },
       {
-        "defines": "I",
+        "defines": "H",
         "error": null,
         "input": "Ekstremalpunkt(f)",
         "inputLatex": "Ekstremalpunkt(f)",
         "inputViewLatex": "\\operatorname{Ekstremalpunkt}(f)",
         "mode": "exact",
-        "object": 18,
+        "object": 17,
         "output": {
           "latex": "\\{\\mathrm{Bunnpunkt} = (0, {-1})\\}",
           "text": "{Bunnpunkt = (0, -1)}"
         },
         "owns": [
-          18
+          17
         ],
         "result": [
           {
@@ -13310,8 +13403,8 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "I = (0, {-1})",
-              "text": "I = (0, -1)"
+              "latex": "H = (0, {-1})",
+              "text": "H = (0, -1)"
             }
           }
         ],
@@ -13582,20 +13675,34 @@
         "status": "ok"
       },
       {
-        "code": "geo.invalidExpression",
-        "end": 24,
-        "message": "Ugyldig uttrykk: kommandoen gir 2 løsninger; oppgi hvilken løsning du mener, for eksempel Skjæring(c, Linje(A, M), 1).",
-        "params": {
-          "reason": {
-            "code": "geo.severalSolutionsExample",
-            "params": {
-              "count": "2",
-              "example": "Skjæring(c, Linje(A, M), 1)"
+        "object": {
+          "color": "--obj-6",
+          "decimalValue": {
+            "latex": "({-1, 3})",
+            "text": "(-1, 3)"
+          },
+          "error": null,
+          "exact": true,
+          "exactValue": null,
+          "id": 14,
+          "kind": "point",
+          "latex": "E = \\text{Skjæring}(c, \\operatorname{Linje}(A, M), 1)",
+          "lineWidth": 2.0,
+          "name": "E",
+          "result": [
+            {
+              "sign": "approx",
+              "value": {
+                "latex": "({-1, 3})",
+                "text": "(-1, 3)"
+              }
             }
-          }
+          ],
+          "slider": null,
+          "text": "E = Skjæring(c, Linje(A, M), 1)",
+          "visible": true
         },
-        "start": 0,
-        "status": "error"
+        "status": "ok"
       },
       {
         "object": {
@@ -13604,7 +13711,7 @@
           "error": null,
           "exact": true,
           "exactValue": null,
-          "id": 16,
+          "id": 15,
           "kind": "function",
           "latex": "f(x) = x^{2} - 1",
           "lineWidth": 3.0,
@@ -13634,7 +13741,7 @@
       },
       {
         "object": {
-          "color": "--obj-4",
+          "color": "--obj-3",
           "decimalValue": {
             "latex": "(0, -1)",
             "text": "(0, -1)"
@@ -13643,11 +13750,11 @@
           "exact": true,
           "exactValue": null,
           "extremum": "min",
-          "id": 19,
+          "id": 18,
           "kind": "point",
-          "latex": "I = \\operatorname{Ekstremalpunkt}(f, 1)",
+          "latex": "H = \\operatorname{Ekstremalpunkt}(f, 1)",
           "lineWidth": 2.0,
-          "name": "I",
+          "name": "H",
           "result": [
             {
               "sign": "approx",
@@ -13658,7 +13765,7 @@
             }
           ],
           "slider": null,
-          "text": "I = Ekstremalpunkt(f, 1)",
+          "text": "H = Ekstremalpunkt(f, 1)",
           "visible": true
         },
         "status": "ok"
@@ -14455,21 +14562,20 @@
       },
       {
         "error": null,
-        "input": "$1 + 1",
-        "inputLatex": "\\$1+1",
-        "inputViewLatex": "\\$ 1 + 1",
+        "input": "$2 + 1",
+        "inputLatex": "\\$2+1",
+        "inputViewLatex": "\\$ 2 + 1",
         "mode": "exact",
-        "numberOnly": true,
         "output": {
-          "latex": "3",
-          "text": "3"
+          "latex": "a + 1",
+          "text": "a + 1"
         },
         "result": [
           {
             "sign": "equals",
             "value": {
-              "latex": "3",
-              "text": "3"
+              "latex": "a + 1",
+              "text": "a + 1"
             }
           }
         ],
@@ -14574,30 +14680,24 @@
         "status": "ok"
       },
       {
-        "error": null,
-        "input": "d",
-        "inputLatex": "d",
-        "inputViewLatex": "d",
-        "mode": "exact",
-        "output": {
-          "latex": "d",
-          "text": "d"
-        },
-        "result": [
-          {
-            "sign": "equals",
-            "value": {
-              "latex": "d",
-              "text": "d"
-            }
+        "definedIn": 8,
+        "error": {
+          "code": "cas.alreadyDefined",
+          "message": "P er alt definert i rad 8.",
+          "params": {
+            "name": "P",
+            "row": "8"
           }
-        ],
+        },
+        "input": "P := (3, 2)",
+        "inputLatex": "P:=(3,2)",
+        "inputViewLatex": "P \\coloneqq (3, 2)",
+        "mode": "exact",
+        "output": null,
+        "result": [],
         "row": 9,
         "shown": false,
-        "status": "ok",
-        "undefinedNames": [
-          "d"
-        ]
+        "status": "error"
       },
       {
         "error": {
@@ -14615,27 +14715,19 @@
         "status": "error"
       },
       {
-        "error": null,
-        "input": "$9 + 1",
-        "inputLatex": "\\$9+1",
-        "inputViewLatex": "\\$ 9 + 1",
-        "mode": "exact",
-        "output": {
-          "latex": "d + 1",
-          "text": "d + 1"
+        "error": {
+          "code": "cas.unknownRowUnnamed",
+          "message": "Det finnes ingen tidligere rad."
         },
-        "result": [
-          {
-            "sign": "equals",
-            "value": {
-              "latex": "d + 1",
-              "text": "d + 1"
-            }
-          }
-        ],
+        "input": "$10 + 1",
+        "inputLatex": "\\$10+1",
+        "inputViewLatex": "\\$ 10 + 1",
+        "mode": "exact",
+        "output": null,
+        "result": [],
         "row": 11,
         "shown": false,
-        "status": "ok"
+        "status": "error"
       }
     ],
     "rom": [],
@@ -14717,21 +14809,20 @@
       {
         "row": {
           "error": null,
-          "input": "$1 + 1",
-          "inputLatex": "\\$1+1",
-          "inputViewLatex": "\\$ 1 + 1",
+          "input": "$2 + 1",
+          "inputLatex": "\\$2+1",
+          "inputViewLatex": "\\$ 2 + 1",
           "mode": "exact",
-          "numberOnly": true,
           "output": {
-            "latex": "3",
-            "text": "3"
+            "latex": "a + 1",
+            "text": "a + 1"
           },
           "result": [
             {
               "sign": "equals",
               "value": {
-                "latex": "3",
-                "text": "3"
+                "latex": "a + 1",
+                "text": "a + 1"
               }
             }
           ],
@@ -14904,21 +14995,21 @@
           },
           {
             "error": null,
-            "input": "$1 + 1",
-            "inputLatex": "\\$1+1",
-            "inputViewLatex": "\\$ 1 + 1",
+            "input": "$2 + 1",
+            "inputLatex": "\\$2+1",
+            "inputViewLatex": "\\$ 2 + 1",
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "4",
-              "text": "4"
+              "latex": "2",
+              "text": "2"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "4",
-                  "text": "4"
+                  "latex": "2",
+                  "text": "2"
                 }
               }
             ],
@@ -15083,21 +15174,20 @@
           },
           {
             "error": null,
-            "input": "$1 + 1",
-            "inputLatex": "\\$1+1",
-            "inputViewLatex": "\\$ 1 + 1",
+            "input": "$2 + 1",
+            "inputLatex": "\\$2+1",
+            "inputViewLatex": "\\$ 2 + 1",
             "mode": "exact",
-            "numberOnly": true,
             "output": {
-              "latex": "3",
-              "text": "3"
+              "latex": "a + 1",
+              "text": "a + 1"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "3",
-                  "text": "3"
+                  "latex": "a + 1",
+                  "text": "a + 1"
                 }
               }
             ],
@@ -15255,58 +15345,42 @@
       },
       {
         "row": {
-          "error": null,
-          "input": "$9 + 1",
-          "inputLatex": "\\$9+1",
-          "inputViewLatex": "\\$ 9 + 1",
-          "mode": "exact",
-          "output": {
-            "latex": "d + 1",
-            "text": "d + 1"
+          "error": {
+            "code": "cas.unknownRowUnnamed",
+            "message": "Det finnes ingen tidligere rad."
           },
-          "result": [
-            {
-              "sign": "equals",
-              "value": {
-                "latex": "d + 1",
-                "text": "d + 1"
-              }
-            }
-          ],
+          "input": "$10 + 1",
+          "inputLatex": "\\$10+1",
+          "inputViewLatex": "\\$ 10 + 1",
+          "mode": "exact",
+          "output": null,
+          "result": [],
           "row": 11,
           "shown": false,
-          "status": "ok"
+          "status": "error"
         },
         "status": "ok"
       },
       {
         "row": {
-          "defines": "P",
-          "error": null,
+          "definedIn": 8,
+          "error": {
+            "code": "cas.alreadyDefined",
+            "message": "P er alt definert i rad 8.",
+            "params": {
+              "name": "P",
+              "row": "8"
+            }
+          },
           "input": "P := (3, 2)",
           "inputLatex": "P:=(3,2)",
           "inputViewLatex": "P \\coloneqq (3, 2)",
           "mode": "exact",
-          "object": 12,
-          "output": {
-            "latex": "P = (3, 2)",
-            "text": "P = (3, 2)"
-          },
-          "owns": [
-            12
-          ],
-          "result": [
-            {
-              "sign": "gives",
-              "value": {
-                "latex": "P = (3, 2)",
-                "text": "P = (3, 2)"
-              }
-            }
-          ],
-          "row": 8,
-          "shown": true,
-          "status": "ok"
+          "output": null,
+          "result": [],
+          "row": 9,
+          "shown": false,
+          "status": "error"
         },
         "status": "ok"
       },
@@ -15385,21 +15459,20 @@
         },
         {
           "error": null,
-          "input": "$1 + 1",
-          "inputLatex": "\\$1+1",
-          "inputViewLatex": "\\$ 1 + 1",
+          "input": "$2 + 1",
+          "inputLatex": "\\$2+1",
+          "inputViewLatex": "\\$ 2 + 1",
           "mode": "exact",
-          "numberOnly": true,
           "output": {
-            "latex": "3",
-            "text": "3"
+            "latex": "a + 1",
+            "text": "a + 1"
           },
           "result": [
             {
               "sign": "equals",
               "value": {
-                "latex": "3",
-                "text": "3"
+                "latex": "a + 1",
+                "text": "a + 1"
               }
             }
           ],
@@ -15478,14 +15551,14 @@
         {
           "defines": "P",
           "error": null,
-          "input": "P := (3, 2)",
-          "inputLatex": "P:=(3,2)",
-          "inputViewLatex": "P \\coloneqq (3, 2)",
+          "input": "P := (2, 2)",
+          "inputLatex": "P:=(2,2)",
+          "inputViewLatex": "P \\coloneqq (2, 2)",
           "mode": "exact",
           "object": 12,
           "output": {
-            "latex": "P = (3, 2)",
-            "text": "P = (3, 2)"
+            "latex": "P = (2, 2)",
+            "text": "P = (2, 2)"
           },
           "owns": [
             12
@@ -15494,8 +15567,8 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "P = (3, 2)",
-                "text": "P = (3, 2)"
+                "latex": "P = (2, 2)",
+                "text": "P = (2, 2)"
               }
             }
           ],
@@ -15504,78 +15577,54 @@
           "status": "ok"
         },
         {
-          "error": null,
-          "input": "d",
-          "inputLatex": "d",
-          "inputViewLatex": "d",
-          "mode": "exact",
-          "output": {
-            "latex": "d",
-            "text": "d"
-          },
-          "result": [
-            {
-              "sign": "equals",
-              "value": {
-                "latex": "d",
-                "text": "d"
-              }
+          "definedIn": 8,
+          "error": {
+            "code": "cas.alreadyDefined",
+            "message": "P er alt definert i rad 8.",
+            "params": {
+              "name": "P",
+              "row": "8"
             }
-          ],
+          },
+          "input": "P := (3, 2)",
+          "inputLatex": "P:=(3,2)",
+          "inputViewLatex": "P \\coloneqq (3, 2)",
+          "mode": "exact",
+          "output": null,
+          "result": [],
           "row": 9,
           "shown": false,
-          "status": "ok",
-          "undefinedNames": [
-            "d"
-          ]
+          "status": "error"
         },
         {
-          "defines": "d",
-          "error": null,
+          "error": {
+            "code": "cas.undefined",
+            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          },
           "input": "d := 1 / (x(P) - 2)",
           "inputLatex": "d:=\\frac{1}{x(P)-2}",
           "inputViewLatex": "d \\coloneqq \\frac{1}{x(P) - 2}",
           "mode": "exact",
-          "output": {
-            "latex": "d = 1",
-            "text": "d = 1"
-          },
-          "result": [
-            {
-              "sign": "gives",
-              "value": {
-                "latex": "d = 1",
-                "text": "d = 1"
-              }
-            }
-          ],
+          "output": null,
+          "result": [],
           "row": 10,
           "shown": false,
-          "status": "ok"
+          "status": "error"
         },
         {
-          "error": null,
-          "input": "$9 + 1",
-          "inputLatex": "\\$9+1",
-          "inputViewLatex": "\\$ 9 + 1",
-          "mode": "exact",
-          "numberOnly": true,
-          "output": {
-            "latex": "2",
-            "text": "2"
+          "error": {
+            "code": "cas.unknownRowUnnamed",
+            "message": "Det finnes ingen tidligere rad."
           },
-          "result": [
-            {
-              "sign": "equals",
-              "value": {
-                "latex": "2",
-                "text": "2"
-              }
-            }
-          ],
+          "input": "$10 + 1",
+          "inputLatex": "\\$10+1",
+          "inputViewLatex": "\\$ 10 + 1",
+          "mode": "exact",
+          "output": null,
+          "result": [],
           "row": 11,
           "shown": false,
-          "status": "ok"
+          "status": "error"
         }
       ],
       {
@@ -15655,21 +15704,20 @@
           },
           {
             "error": null,
-            "input": "$1 + 1",
-            "inputLatex": "\\$1+1",
-            "inputViewLatex": "\\$ 1 + 1",
+            "input": "$2 + 1",
+            "inputLatex": "\\$2+1",
+            "inputViewLatex": "\\$ 2 + 1",
             "mode": "exact",
-            "numberOnly": true,
             "output": {
-              "latex": "3",
-              "text": "3"
+              "latex": "a + 1",
+              "text": "a + 1"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "3",
-                  "text": "3"
+                  "latex": "a + 1",
+                  "text": "a + 1"
                 }
               }
             ],
@@ -15774,30 +15822,24 @@
             "status": "ok"
           },
           {
-            "error": null,
-            "input": "d",
-            "inputLatex": "d",
-            "inputViewLatex": "d",
-            "mode": "exact",
-            "output": {
-              "latex": "d",
-              "text": "d"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "d",
-                  "text": "d"
-                }
+            "definedIn": 8,
+            "error": {
+              "code": "cas.alreadyDefined",
+              "message": "P er alt definert i rad 8.",
+              "params": {
+                "name": "P",
+                "row": "8"
               }
-            ],
+            },
+            "input": "P := (3, 2)",
+            "inputLatex": "P:=(3,2)",
+            "inputViewLatex": "P \\coloneqq (3, 2)",
+            "mode": "exact",
+            "output": null,
+            "result": [],
             "row": 9,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "d"
-            ]
+            "status": "error"
           },
           {
             "error": {
@@ -15815,27 +15857,19 @@
             "status": "error"
           },
           {
-            "error": null,
-            "input": "$9 + 1",
-            "inputLatex": "\\$9+1",
-            "inputViewLatex": "\\$ 9 + 1",
-            "mode": "exact",
-            "output": {
-              "latex": "d + 1",
-              "text": "d + 1"
+            "error": {
+              "code": "cas.unknownRowUnnamed",
+              "message": "Det finnes ingen tidligere rad."
             },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "d + 1",
-                  "text": "d + 1"
-                }
-              }
-            ],
+            "input": "$10 + 1",
+            "inputLatex": "\\$10+1",
+            "inputViewLatex": "\\$ 10 + 1",
+            "mode": "exact",
+            "output": null,
+            "result": [],
             "row": 11,
             "shown": false,
-            "status": "ok"
+            "status": "error"
           }
         ]
       }
@@ -21565,35 +21599,20 @@
         "status": "ok"
       },
       {
-        "row": {
-          "defines": "f",
-          "error": null,
-          "input": "f(x) := sin(x)",
-          "inputLatex": "f(x):=\\sin(x)",
-          "inputViewLatex": "f(x) \\coloneqq \\sin(x)",
-          "mode": "exact",
-          "object": 2,
-          "output": {
-            "latex": "f(x) = \\sin(x)",
-            "text": "f(x) = sin(x)"
-          },
-          "owns": [
-            2
-          ],
-          "result": [
-            {
-              "sign": "gives",
-              "value": {
-                "latex": "f(x) = \\sin(x)",
-                "text": "f(x) = sin(x)"
-              }
+        "code": "geo.invalidExpression",
+        "end": 12,
+        "message": "Ugyldig uttrykk: kommandoen gir 7 løsninger; oppgi hvilken løsning du mener, for eksempel Nullpunkt(f, 1).",
+        "params": {
+          "reason": {
+            "code": "geo.severalSolutionsExample",
+            "params": {
+              "count": "7",
+              "example": "Nullpunkt(f, 1)"
             }
-          ],
-          "row": 2,
-          "shown": true,
-          "status": "ok"
+          }
         },
-        "status": "ok"
+        "start": 0,
+        "status": "error"
       },
       true,
       {
@@ -22128,14 +22147,14 @@
       },
       {
         "code": "geo.invalidExpression",
-        "end": 14,
-        "message": "Ugyldig uttrykk: kommandoen gir 3 løsninger; oppgi hvilken løsning du mener, for eksempel Skjæring(f, l, 1).",
+        "end": 17,
+        "message": "Ugyldig uttrykk: kommandoen gir 2 løsninger; oppgi hvilken løsning du mener, for eksempel Ekstremalpunkt(f, 1).",
         "params": {
           "reason": {
             "code": "geo.severalSolutionsExample",
             "params": {
-              "count": "3",
-              "example": "Skjæring(f, l, 1)"
+              "count": "2",
+              "example": "Ekstremalpunkt(f, 1)"
             }
           }
         },
