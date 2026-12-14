@@ -119,15 +119,6 @@ pub fn comma_numbers(text: &str) -> usize {
 }
 
 impl Sheet {
-    /// Et nytt regneark fra CSV, med øverste venstre felt i `A1`.
-    pub fn from_csv(text: &str, external: &dyn Env) -> Result<Self, SheetError> {
-        let mut sheet = Sheet::new();
-        if let Some(a1) = CellRef::new(0, 0) {
-            sheet.import_csv(text, a1, external)?;
-        }
-        Ok(sheet)
-    }
-
     /// Les CSV inn med øverste venstre felt i `at`. Skilletegnet oppdages automatisk, og tall
     /// har desimalpunktum. Tomme felt tømmer cellen. Felt som starter med `=` blir formler.
     pub fn import_csv(

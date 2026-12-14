@@ -191,8 +191,8 @@ fn tools_with_values() {
     assert_near(c.value(ids[1]).unwrap().as_circle().unwrap().1, 3.0);
 
     let mut s = ToolSession::new(Tool::SegmentFixedLength);
-    s.set_value(Expr::int(5));
-    let ids = created(s.click_world(&mut c, pt(10.0, 0.0), TOL));
+    assert_eq!(click(&mut s, &mut c, 10.0, 0.0), ToolOutcome::NeedsValue);
+    let ids = created(s.provide_value(&mut c, Expr::int(5)));
     assert_eq!(ids.len(), 3);
     assert_near(number(&c, ids[2]), 5.0);
 
@@ -208,9 +208,9 @@ fn tools_with_values() {
     assert_eq!(c.len(), before);
 
     let mut s = ToolSession::new(Tool::Rotate);
-    s.set_value(skolecas_expr::parse("180°").unwrap());
     assert_eq!(click(&mut s, &mut c, 10.0, 0.0), ToolOutcome::Pending);
-    let ids = created(s.click_world(&mut c, pt(11.0, 0.0), TOL));
+    assert_eq!(click(&mut s, &mut c, 11.0, 0.0), ToolOutcome::NeedsValue);
+    let ids = created(s.provide_value(&mut c, skolecas_expr::parse("180°").unwrap()));
     assert_point(&c, ids[1], 12.0, 0.0);
 }
 

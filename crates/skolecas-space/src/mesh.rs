@@ -46,16 +46,6 @@ impl Mesh3 {
             .sum()
     }
 
-    /// Volumet innenfor et lukket nett, positivt når trekantene vender utover.
-    pub fn signed_volume(&self) -> f64 {
-        (0..self.triangle_count())
-            .map(|i| {
-                let [a, b, c] = self.triangle(i);
-                a.dot(b.cross(c)) / 6.0
-            })
-            .sum()
-    }
-
     pub(crate) fn push_vertex(&mut self, position: Point3, normal: Vec3) -> u32 {
         let index = self.positions.len() as u32;
         self.positions.push(position.to_f32());

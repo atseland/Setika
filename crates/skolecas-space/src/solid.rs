@@ -42,12 +42,6 @@ impl Polyhedron {
         Ok(Polyhedron { vertices, faces })
     }
 
-    /// Rett prisme med høyde `height`; negativ høyde går mot omløpsnormalen til grunnflaten.
-    pub fn right_prism(base: &[Point3], height: f64) -> Result<Self, SpaceError> {
-        let normal = base_normal(base)?;
-        Polyhedron::prism(base, normal * height)
-    }
-
     pub fn pyramid(base: &[Point3], apex: Point3) -> Result<Self, SpaceError> {
         let first = *base.first().ok_or(SpaceError::Degenerate(msg!("space.baseCorners")))?;
         let base = oriented_base(base, apex - first)?;
@@ -57,12 +51,6 @@ impl Polyhedron {
         let mut faces = vec![(0..n).rev().collect()];
         faces.extend((0..n).map(|i| vec![i, (i + 1) % n, n]));
         Ok(Polyhedron { vertices, faces })
-    }
-
-    /// Pyramide med toppunktet rett over gjennomsnittet av hjørnene i grunnflaten.
-    pub fn right_pyramid(base: &[Point3], height: f64) -> Result<Self, SpaceError> {
-        let normal = base_normal(base)?;
-        Polyhedron::pyramid(base, mean(base) + normal * height)
     }
 
     /// Regulært polyeder med sentrum i `center` og sidekant `edge`.

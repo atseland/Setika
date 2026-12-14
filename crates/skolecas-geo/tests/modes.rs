@@ -174,9 +174,10 @@ fn sliders_can_be_placed_in_the_view() {
     let mut c = Construction::new();
     let a = input(&mut c, "a = 1");
     c.set_slider_position(a, Some(Point2::new(-3.0, 2.0))).unwrap();
-    assert_eq!(c.slider_position(a), Some(Point2::new(-3.0, 2.0)));
+    let position = |c: &Construction| c.get(a).unwrap().slider.unwrap().position;
+    assert_eq!(position(&c), Some(Point2::new(-3.0, 2.0)));
     c.set_number(a, 2.0).unwrap();
-    assert_eq!(c.slider_position(a), Some(Point2::new(-3.0, 2.0)));
+    assert_eq!(position(&c), Some(Point2::new(-3.0, 2.0)));
     c.set_slider_position(a, None).unwrap();
-    assert_eq!(c.slider_position(a), None);
+    assert_eq!(position(&c), None);
 }

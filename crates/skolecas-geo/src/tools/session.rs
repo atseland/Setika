@@ -1,7 +1,5 @@
 //! En pågående bruk av et verktøy på verktøylinja.
 
-use skolecas_expr::Expr;
-
 use super::resolve::{Choice, Pick, intersection_near, resolve_click, resolve_world};
 use super::{Click, NextPick, Slot, Tool, ToolOutcome, build};
 use crate::picks::{Clicks, Rules, Session};
@@ -205,11 +203,6 @@ impl Session<Builtin> {
     /// Hva neste valg bør være; `None` når verktøyet ikke tar flere.
     pub fn next_pick(&self) -> Option<NextPick> {
         self.rules.tool.slot(&self.clicks.picks).map(NextPick::from)
-    }
-
-    /// Oppgi verdien på forhånd (lengde, radius, vinkel, antall hjørner eller gliderverdi).
-    pub fn set_value(&mut self, value: Expr) {
-        self.clicks.value = Some(value);
     }
 
     /// Gummistrikk: formene verktøyet ville laget hvis det ble klikket ved `mouse`, eller en

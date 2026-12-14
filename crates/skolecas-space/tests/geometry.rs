@@ -159,7 +159,7 @@ fn check_outward(solid: &Polyhedron) {
 #[test]
 fn prisms_and_pyramids() {
     for height in [4.0, -4.0] {
-        let box_ = Polyhedron::right_prism(&square(3.0), height).unwrap();
+        let box_ = Polyhedron::prism(&square(3.0), v(0.0, 0.0, height)).unwrap();
         close(box_.volume(), 36.0, 1e-12);
         close(box_.surface_area(), 66.0, 1e-12);
         assert_eq!((box_.vertices.len(), box_.faces.len(), box_.edges().len()), (8, 6, 12));
@@ -170,7 +170,7 @@ fn prisms_and_pyramids() {
     let mut clockwise = square(6.0);
     clockwise.reverse();
     for base in [square(6.0), clockwise] {
-        let p = Polyhedron::right_pyramid(&base, 4.0).unwrap();
+        let p = Polyhedron::pyramid(&base, v(3.0, 3.0, 4.0)).unwrap();
         close(p.volume(), 48.0, 1e-12);
         close(p.surface_area(), 36.0 + 4.0 * 15.0, 1e-12);
         check_outward(&p);
@@ -183,7 +183,7 @@ fn prisms_and_pyramids() {
     // L-formet grunnflate.
     let l = [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0], [1.0, 2.0], [0.0, 2.0]]
         .map(|[x, y]| v(x, y, 0.0));
-    let prism = Polyhedron::right_prism(&l, 2.0).unwrap();
+    let prism = Polyhedron::prism(&l, v(0.0, 0.0, 2.0)).unwrap();
     close(prism.volume(), 6.0, 1e-12);
     close(prism.surface_area(), 6.0 + 16.0, 1e-12);
 }

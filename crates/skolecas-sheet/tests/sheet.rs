@@ -17,6 +17,12 @@ fn sheet(cells: &[(&str, &str)]) -> Sheet {
     s
 }
 
+fn from_csv(text: &str) -> Result<Sheet, SheetError> {
+    let mut sheet = Sheet::new();
+    sheet.import_csv(text, at("A1"), &EmptyEnv)?;
+    Ok(sheet)
+}
+
 fn num(s: &Sheet, c: &str) -> f64 {
     match s.value(at(c)) {
         Value::Number(v) => *v,
@@ -444,7 +450,7 @@ fn serde_round_trip() {
 #[test]
 fn csv_keeps_a_decimal_comma_as_text() {
     let text = "\u{feff}x;y;merknad\r\n1.5;2;\"a;b\"\r\n1 234.5;-3.25;\"sa \"\"hei\"\"\"\r\n;=A2+B2;\"to\nlinjer\"\r\n2,5;1 234,5;\r\n";
-    let s = Sheet::from_csv(text, &EmptyEnv).unwrap();
+    let s = from_csv(text).unwrap();
     assert_eq!(num(&s, "A2"), 1.5);
     assert_eq!(num(&s, "A3"), 1234.5);
     assert_eq!(s.input(at("A3")), "1234.5");
@@ -462,7 +468,7 @@ fn csv_keeps_a_decimal_comma_as_text() {
     let semicolon = CsvOptions { delimiter: ';', ..CsvOptions::default() };
     let out = s.export_csv(semicolon);
     assert!(out.starts_with("x;y;merknad\r\n1.5;2;\"a;b\"\r\n1234.5;-3.25;"), "{out}");
-    let again = Sheet::from_csv(&out, &EmptyEnv).unwrap();
+    let again = from_csv(&out).unwrap();
     assert_eq!(again.export_csv(semicolon), out);
     let formulas = s.export_csv(CsvOptions { formulas: true, ..semicolon });
     assert!(formulas.contains(";=A2+B2;"), "{formulas}");
@@ -474,7 +480,7 @@ fn csv_with_comma_delimiter() {
     s.import_csv("a,b\n1.5,\"2.5\"\n3", at("B2"), &EmptyEnv).unwrap();
     assert_eq!((num(&s, "B3"), num(&s, "C3"), num(&s, "B4")), (1.5, 2.5, 3.0));
     assert_eq!(s.export_csv(CsvOptions::default()), ",,\r\n,a,b\r\n,1.5,2.5\r\n,3,\r\n");
-    assert_eq!(Sheet::from_csv("1\t2.5", &EmptyEnv).map(|s| num(&s, "B1")), Ok(2.5));
+    assert_eq!(from_csv("1\t2.5").map(|s| num(&s, "B1")), Ok(2.5));
     assert_eq!(s.import_csv("\"åpen", at("A1"), &EmptyEnv), Err(SheetError::UnterminatedQuote));
     assert_eq!(s.import_csv("1,2", at("ZZ1"), &EmptyEnv), Err(SheetError::OutOfBounds));
 }
