@@ -21,6 +21,19 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 | T1-C-2 | viktig | Lagre som, PDF og «Lagre som kopi» starter ikke i dokumentets mappe. Dobbeltklikk gjør dette vanligere. Retter også E36 (3). |
 | T3-C-3 | viktig | Webappen sier ingen steder at den mangler sikkerhetskopi, nylige filer og husket oppsett. Dette er den minste dempingen av V1 og V2. |
 
+**Status R3-APP (2026-12-14, grenen `t3/beta-r3-app-funn`, ikke pushet):**
+- **T1-G-1 = T3-G-1, rettet [kode, kjørt]:** regnearket melder en endret celle til `onPendingEdits` (`ui/src/components/sheetEditing.ts`). Lagring, «Lagre endringene?», lukking og bytte sender derfor cellen og venter til den er utført, før fila lages. Står markøren i formellinjen, redigeres cellen videre der. Regnearket ber også skallet sjekke grensesnittet før lukking (`check_before_closing`), så et lagret dokument med en celle som ikke er sendt, ikke lukkes rett ut. Testen `sheet.test.mjs` «lagrer det som står i formellinjen uten Enter» var rød før rettingen i skrivebordsmodus og er grønn i både skrivebords- og webmodus.
+- **T1-C-6, rettet [kode]:** etter «Gjenopprett» glemmer skallet fila fra dobbeltklikket (`forget_launched`), så det gjenopprettede dokumentet blir stående og «Lagre endringene?» ikke kommer. Valget følger forslaget i T1-claude.md, ikke eksemplet i briefen (å beholde sikkerhetskopien). Dobbeltklikker læreren fila igjen, er «Ikke lagre» et bevisst valg.
+- **T1-C-1, bygget, ikke kjørt [kode]:** `.github/workflows/windows-installer.yml` (`workflow_dispatch`) lager NSIS-pakken i release, uten `e2e-webdriver`. Fremgangsmåten for VM-en står i `docs/windows-test.md`, «Installasjonspakken». Kommandoen `cargo tauri build --debug --no-bundle --ci -- --locked` er prøvd på macen.
+- **T1-C-2, rettet [kode, kjørt]:** Lagre som, «Lagre som kopi» og PDF ber velgeren starte i dokumentets mappe (`FileChooser::save_path_in`, `set_directory` i `src-tauri/src/lib.rs`). Rust-testene viser at mappen sendes. At velgeren i Windows faktisk åpner der, er ikke prøvd.
+- **T3-C-3, rettet [kode, kjørt]:** I webappen er første gruppe i Arkiv merket med «Nettleserversjon: ingen sikkerhetskopi, og filer og oppsett huskes ikke. Lagre (last ned) selv.» på nb, nn og en. Teksten må endres når B19 (File System Access) bygges.
+
+**Rester etter R3-APP (ikke rettet, F2):**
+- Webappen: etter svaret på «Ble filen lagret?» står markøren i formellinjen, men nye tegn kommer ikke fram før feltet klikkes igjen. Fantes før R3 [kjørt, også uten endring i cellen]. Tegnene vises ikke, så ingenting går tapt i det skjulte.
+- T1-C-6: kom dobbeltklikket fra en annen fil enn sikkerhetskopien, åpnes den ikke etter «Gjenopprett». Læreren må dobbeltklikke den på nytt.
+- Lukking i skrivebordsappen med en celle som ikke er sendt, har ingen e2e-test. Den går gjennom samme `settleEdits` som Python-panelet.
+- Q4 (flere vinduer på Windows, brukerens valg 2026-12-14 i `../README.md`) står ikke i R3-APP-tabellen og er ikke bygget på denne grenen.
+
 ### R3-CAS: CAS-motoren (skolecas-cas, skolecas-expr)
 
 | ID | Alvor | Funn |
