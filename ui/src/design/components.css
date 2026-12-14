@@ -317,10 +317,6 @@
 /* Send-knappen som i chat-apper: rund med pil opp */
 .sendknapp { border-radius: 50%; }
 
-/* Sortering i Utforsk */
-.gruppehode { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 16px 0 12px; border: 0; border-bottom: 1px solid var(--linje); background: var(--papir); color: var(--blekk); font: 700 15px/1.2 var(--font-tekst); text-align: left; cursor: pointer; }
-.gruppehode:hover { background: var(--matte-flate); }
-.gruppehode .antall { min-width: 24px; padding: 2px 8px; border-radius: var(--radius-pille); background: var(--flate); border: 1px solid var(--linje); font: 500 13px/1.2 var(--font-tekst); color: var(--blekk-dempet); text-align: center; }
 .menyvalg[role="menuitemradio"] .hake { width: 22px; flex: none; color: var(--matte); }
 .tabell.tett td { height: 36px; }
 
