@@ -1,0 +1,94 @@
+//! Delene av `Kurve` og `Tekst` og enkle spørsmål om formen til et uttrykk (koordinater, område, lineær likning).
+
+use super::{COORDINATES, is_curve, text_command};
+
+use crate::polynomial;
+use skolecas_expr::commands::TextOp;
+use skolecas_expr::{BinaryOp, Expr, UnaryOp};
+
+/// Delene av `Kurve(x(t), y(t), t, fra, til)`.
+pub(crate) struct CurveParts<'a> {
+    pub x: &'a Expr,
+    pub y: &'a Expr,
+    pub param: &'a str,
+    pub from: &'a Expr,
+    pub to: &'a Expr,
+}
+
+pub(crate) fn curve_parts(expr: &Expr) -> Option<CurveParts<'_>> {
+    let Expr::Call { name, args } = expr else { return None };
+    if !is_curve(name) {
+        return None;
+    }
+    match args.as_slice() {
+        [x, y, Expr::Symbol(param), from, to] => Some(CurveParts { x, y, param, from, to }),
+        _ => None,
+    }
+}
+
+/// Delene av `Tekst("…", posisjon)` eller `Tekst("…", posisjon, 1)` for LaTeX.
+pub(crate) struct TextParts<'a> {
+    pub text: &'a str,
+    pub at: &'a Expr,
+    pub latex: bool,
+}
+
+pub(crate) fn text_parts(expr: &Expr) -> Option<TextParts<'_>> {
+    let expr = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value()?,
+        other => other,
+    };
+    let Expr::Call { name, args } = expr else { return None };
+    let command = text_command(name)?;
+    let (text, at, flag) = match args.as_slice() {
+        [Expr::Text(text), at] => (text, at, None),
+        [Expr::Text(text), at, Expr::Number(flag)] => (text, at, Some(flag.to_f64())),
+        _ => return None,
+    };
+    let latex = flag.map_or(command == TextOp::Latex, |f| f != 0.0);
+    Some(TextParts { text, at, latex })
+}
+
+/// Sammenligning eller en logisk sammensetning av sammenligninger.
+fn is_condition(expr: &Expr) -> bool {
+    matches!(
+        expr,
+        Expr::Relation { .. }
+            | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
+            | Expr::Unary { op: UnaryOp::Not, .. }
+    )
+}
+
+pub(crate) fn uses_coordinates(expr: &Expr) -> bool {
+    let symbols = expr.free_symbols();
+    symbols.contains("x") || symbols.contains("y")
+}
+
+/// Brukes en av koordinatene `x`, `y` eller `z`?
+pub(crate) fn mentions_coordinate(expr: &Expr) -> bool {
+    COORDINATES.iter().any(|c| expr.mentions(c))
+}
+
+/// Likning eller ulikhet i `x` og `y`.
+pub(crate) fn is_region(expr: &Expr) -> bool {
+    matches!(expr, Expr::Equation { .. }) || (is_condition(expr) && uses_coordinates(expr))
+}
+
+pub(super) fn coordinate_names() -> Vec<String> {
+    vec!["x".to_owned(), "y".to_owned()]
+}
+
+/// Likningen `y = g(x)` eller `g(x) = y`: høyresiden `g`.
+pub(crate) fn explicit_graph(expr: &Expr) -> Option<&Expr> {
+    let Expr::Equation { lhs, rhs } = expr else { return None };
+    [(lhs, rhs), (rhs, lhs)].into_iter().find_map(|(side, other)| match &**side {
+        Expr::Symbol(s) if s == "y" && !other.free_symbols().contains("y") => Some(&**other),
+        _ => None,
+    })
+}
+
+/// Er likningen en rett linje, uansett hvilke verdier parametrene får?
+pub(crate) fn is_linear_equation(expr: &Expr) -> bool {
+    let Expr::Equation { lhs, rhs } = expr else { return false };
+    polynomial::is_linear(lhs, rhs, &polynomial::LINE)
+}
