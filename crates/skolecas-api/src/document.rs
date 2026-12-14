@@ -15,7 +15,7 @@ use skolecas_geo::{
     SliderSpec, Style, TextRow,
 };
 
-use crate::cas_rows::Row;
+use crate::cas::rows::Row;
 use crate::settings::DocSettings;
 use crate::{CasMode, CasRowDto, SurfaceKind};
 

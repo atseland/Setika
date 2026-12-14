@@ -52,7 +52,7 @@ pub(crate) fn empty_solution(
             let found = complex(Expr::call(asked, args.clone()));
             Some(match found {
                 Some(found @ Expr::List(_)) if !matches!(&found, Expr::List(v) if v.is_empty()) => {
-                    let solutions = crate::cas_engine::shown(&found);
+                    let solutions = crate::cas::engine::shown(&found);
                     if solutions.text.chars().count() > LENGTH {
                         msg!("solve.noRealUseComplex")
                     } else {

@@ -213,7 +213,7 @@ impl Session {
                     // Raden som viser objektet, definerer det nye navnet, og radene som
                     // bruker det, bruker det nye.
                     let mut rows = crate::document::rows(c);
-                    if crate::cas_rows::rename_rows(c, &mut rows, id, &old) {
+                    if crate::cas::rows::rename_rows(c, &mut rows, id, &old) {
                         c.set_rows(rows.iter().map(crate::document::text_row).collect());
                     }
                 }

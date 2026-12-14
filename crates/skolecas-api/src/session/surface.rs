@@ -11,7 +11,6 @@ use std::cell::RefCell;
 use skolecas_geo::{Construction, Dimension};
 
 use super::active::ActiveTool;
-use crate::cas_rows;
 use crate::perf::DrawCache;
 use crate::settings;
 
@@ -54,7 +53,7 @@ pub(crate) struct Surface {
     /// så venter på (radius, vinkel, tekst), gir da også en rad.
     pub(crate) cas_tool: Option<u8>,
     pub(crate) gesture: Option<Gesture>,
-    pub(crate) row_memo: RefCell<cas_rows::Memo>,
+    pub(crate) row_memo: RefCell<crate::cas::rows::Memo>,
     pub(crate) draw_cache: RefCell<DrawCache>,
     pub(crate) traces: crate::trace::Traces,
     /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.

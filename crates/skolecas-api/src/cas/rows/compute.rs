@@ -15,10 +15,10 @@ use skolecas_geo::Sliders;
 use skolecas_geo::{Construction, Definition as Built, Dimension, GeoError, ObjectId, ObjectKind};
 use skolecas_geo::{angles, symbolic};
 
-use crate::cas_engine::{self, shown};
-use crate::cas_engine::{Definition, Definitions, SymbolicCas};
-use crate::cas_names::Names;
-use crate::cas_sequences;
+use crate::cas::engine::{self, shown};
+use crate::cas::engine::{Definition, Definitions, SymbolicCas};
+use crate::cas::names::Names;
+use crate::cas::sequences;
 use crate::format;
 use crate::result;
 use crate::{CasMode, CasReading, CasRowDto, CasStatus, ErrorDto, InterpretationDto, RowOfferDto};
@@ -165,7 +165,7 @@ impl Locals {
     fn redefinition(&self, saved: &Row, expr: &Expr) -> Option<(String, usize)> {
         let (name, _) = defines(&saved.input, saved.mode, expr)?;
         let at = self.defined_at(name)?;
-        let sequence = cas_sequences::classify(&saved.input, saved.mode, expr).is_some();
+        let sequence = sequences::classify(&saved.input, saved.mode, expr).is_some();
         (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
     }
 
@@ -311,7 +311,7 @@ fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool {
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
 /// `None` for en rad med `:=` og for knappene som utfører en kommando; der er `=` det den alltid var.
 fn top_equality(saved: &Row) -> Option<TopEquality> {
-    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() {
+    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() {
         return None;
     }
     skolecas_expr::top_level_equality(&saved.input)
@@ -335,8 +335,7 @@ struct Statement {
 /// nektet (Q13, brukerens valg 2026-12-09, se [`refusal`]). `f(x) = 2` med f definert over er en
 /// likning i x (H2) og leses fortsatt slik, med merknaden «f er definert i rad n».
 fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<Statement> {
-    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() || is_check(saved)
-    {
+    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() || is_check(saved) {
         return None;
     }
     let (name, rhs, function) = match expr {
@@ -446,8 +445,7 @@ fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
 /// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`), og reserven er
 ///   likning; eller navnet er nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
 fn readable(saved: &Row, expr: &Expr, c: &Construction, locals: &Locals) -> Option<Readable> {
-    if saved.input.contains(":=") || cas_engine::command_of(saved.mode).is_some() || is_check(saved)
-    {
+    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() || is_check(saved) {
         return None;
     }
     let (name, params, value) = match expr {
@@ -685,14 +683,14 @@ fn parse_row_read(
 fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bool)> {
     // `a(1) := 2` er en startverdi i følgen `a`.
     if text.contains(":=")
-        && cas_engine::command_of(mode).is_none()
+        && engine::command_of(mode).is_none()
         && let Some((name, _, _)) = skolecas_expr::sequence::start_value(expr)
     {
         return Some((name, true));
     }
     // `a = 3` er allerede skrevet om til en definisjon når eleven eller reglene har valgt det.
     let Expr::Assign { name, params, .. } = expr else { return None };
-    cas_engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
+    engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
 }
 
 /// Holder `expr`, en definisjon uten parametre (`g := Deriver(f)`), noe annet enn et tall? Da er
@@ -776,7 +774,7 @@ fn advance(
     let redefined = expr.and_then(|e| locals.redefinition(saved, e));
     let defined = expr.filter(|_| redefined.is_none()).and_then(|e| {
         let (name, function) = defines(&saved.input, saved.mode, e)?;
-        let sequence = cas_sequences::classify(&saved.input, saved.mode, e).is_some();
+        let sequence = sequences::classify(&saved.input, saved.mode, e).is_some();
         Some((name, function, sequence, holding(e, locals)))
     });
     locals.pass(row, defined);
@@ -1157,7 +1155,7 @@ fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
             Some(Expr::Tuple(vec![symbolic::number(*x).ok()?, symbolic::number(*y).ok()?]))
         }
         Built::Expression(pair @ Expr::Tuple(items))
-            if items.len() == 2 && cas_engine::written_all_the_way(c, object) =>
+            if items.len() == 2 && engine::written_all_the_way(c, object) =>
         {
             Some(pair.clone())
         }
@@ -1307,7 +1305,7 @@ fn run(
     // bruker det, får `≈` (rettingsrunde 1).
     let approximate = skolecas_cas::was_approximated();
     let rounded_by_command = skolecas_cas::approximation() == skolecas_cas::Approximation::Rounded;
-    let asked = cas_engine::with_command(mode, &expr);
+    let asked = engine::with_command(mode, &expr);
     let solve = crate::solve_note::operation(&asked);
     use commands::CasOp;
     let carried = if mode == CasMode::Numeric && answer.is_ok() {
@@ -1338,7 +1336,7 @@ fn run(
     let mut exact_answer = None;
     let answer = answer.map(|result| match decimal_row {
         // Lar motoren svaret eksakt stå når det ikke lar seg skrive som desimaltall.
-        true => match skolecas_cas::decimalize(&result, cas_engine::DIGITS) {
+        true => match skolecas_cas::decimalize(&result, engine::DIGITS) {
             Ok(decimal) => {
                 exact_text = Some(skolecas_cas::display_text(&result));
                 exact_answer = Some(result.clone());
@@ -1356,21 +1354,21 @@ fn run(
     };
     let answer = match degree_source {
         Some(exact) if c.degrees() && angles::has_free_angle(exact) => answer.map(|result| {
-            let decimal = |e: &Expr| skolecas_cas::decimalize(e, cas_engine::DIGITS);
+            let decimal = |e: &Expr| skolecas_cas::decimalize(e, engine::DIGITS);
             angles::decimal_in_degrees(exact, &decimal).unwrap_or(result)
         }),
         _ => answer,
     };
     match answer {
         Ok(result) => {
-            let question = cas_engine::with_functions(&asked, definitions);
+            let question = engine::with_functions(&asked, definitions);
             let mut read = angles::read_back(c.degrees(), &question, &result);
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()
                 && mode == CasMode::Numeric
                 && let Some(exact) = &carried
                 && let Some(angles) = skolecas_cas::degree_solutions(&question, exact)
-                && let Ok(decimal) = cas_engine::decimal_of(true, &angles)
+                && let Ok(decimal) = engine::decimal_of(true, &angles)
             {
                 read = decimal;
             }
@@ -1432,7 +1430,7 @@ fn run(
 
 /// La senere rader se følgen raden definerer eller føyer en startverdi til.
 fn define_sequence(
-    row: &cas_sequences::Row,
+    row: &sequences::Row,
     outcome: Outcome,
     definitions: &mut Definitions,
 ) -> Outcome {
@@ -1440,7 +1438,7 @@ fn define_sequence(
         definitions.remove(row.name());
         return outcome;
     }
-    match cas_sequences::define(row, definitions) {
+    match sequences::define(row, definitions) {
         Ok(()) => outcome,
         Err(message) => Outcome::failed(message),
     }
@@ -1632,7 +1630,7 @@ fn pass(
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
-    let figure_definitions = cas_engine::definitions(c);
+    let figure_definitions = engine::definitions(c);
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
@@ -1722,7 +1720,7 @@ fn pass(
         // Alle navnene motoren slår opp for raden, også i utregninger som ikke blir svaret og
         // navn som ikke var definert: får et av dem en definisjon, kan svaret bli et annet
         // (Codex F4).
-        let seen = cas_engine::Seen::start();
+        let seen = engine::Seen::start();
         let mut circle = None;
         let mut after = None;
         let mut defined = None;
@@ -1754,7 +1752,7 @@ fn pass(
                 passed = defines(&saved.input, saved.mode, &expr)
                     .filter(|_| redefined.is_none())
                     .map(|(name, function)| {
-                        let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr);
+                        let sequence = sequences::classify(&saved.input, saved.mode, &expr);
                         let holds = holding(&expr, &locals);
                         (name.to_owned(), function, sequence.is_some(), holds)
                     });
@@ -1769,9 +1767,8 @@ fn pass(
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));
                 // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
-                let sequence = full
-                    .as_ref()
-                    .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
+                let sequence =
+                    full.as_ref().and_then(|e| sequences::classify(&saved.input, saved.mode, e));
                 // En ukjent kommando (`Nullpunkter(f)`) regnes heller ikke ut: den ville stått
                 // som et ekko med `=` (T2-C-5).
                 let already = redefined
@@ -2007,7 +2004,7 @@ fn pass(
         if approximate {
             for line in &mut lines {
                 line.sign = ResultSign::Approx;
-                line.value = format::rounded_whole_in_powers(&line.value, cas_engine::DIGITS);
+                line.value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
             }
         }
         let trace = Trace {
@@ -2384,7 +2381,7 @@ fn room_error(c: &Construction, saved: &Row, expr: &Expr, locals: &Locals) -> Op
         Expr::Symbol(name) if bound(name) => Some(Expr::symbol(format!("{name}_bound"))),
         _ => None,
     });
-    c.check_room(&cas_engine::with_command(saved.mode, &seen)).err().map(|e| e.message())
+    c.check_room(&engine::with_command(saved.mode, &seen)).err().map(|e| e.message())
 }
 
 /// Feilkodene til en rad som hører til 3D, og som kan flyttes dit.
@@ -2432,7 +2429,7 @@ fn can_move(
         return false;
     }
     let room = Construction::new_space();
-    if room.check_room(&cas_engine::with_command(saved.mode, expr)).is_err() {
+    if room.check_room(&engine::with_command(saved.mode, expr)).is_err() {
         return false;
     }
     let mut mine: BTreeSet<String> = locals.owned_by(row).iter().cloned().collect();
@@ -2997,12 +2994,12 @@ fn collect_sources(
                         skolecas_expr::Piece::new(inline(&p.value, &sources, &hidden), p.condition)
                     })
                     .collect();
-                match (cas_engine::command_of(saved.mode), pieces.as_slice()) {
-                    (Some(_), [only]) => cas_engine::with_command(saved.mode, &only.value),
+                match (engine::command_of(saved.mode), pieces.as_slice()) {
+                    (Some(_), [only]) => engine::with_command(saved.mode, &only.value),
                     _ => Expr::Assign { name, params, pieces },
                 }
             }
-            other => cas_engine::with_command(saved.mode, &inline(&other, &sources, &|_| false)),
+            other => engine::with_command(saved.mode, &inline(&other, &sources, &|_| false)),
         });
         if emit {
             let mut answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
@@ -3043,7 +3040,7 @@ fn collect_sources(
             // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
             let live = saved.shows(c, &name);
             // En følge regnes av motoren, ikke av innsetting av formelen.
-            let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr).is_some();
+            let sequence = sequences::classify(&saved.input, saved.mode, &expr).is_some();
             if let Some(Expr::Assign { params, .. }) = &full
                 && let Some(value) = full.as_ref().and_then(Expr::assigned_value)
                 && !live
@@ -3551,7 +3548,7 @@ fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
     if let Expr::Assign { params: Some(p), pieces, .. } = &expr
         && p.len() == 1
         && defines(&saved.input, saved.mode, &expr).is_some()
-        && cas_sequences::classify(&saved.input, saved.mode, &expr).is_none()
+        && sequences::classify(&saved.input, saved.mode, &expr).is_none()
     {
         // En funksjon av én variabel er en kurve i planet. I 3D tegnes den bare når den gir et
         // punkt i rommet (`r(t) := (t, t^2, 3t)`, en romkurve); en tallfunksjon regnes ut, men
@@ -3560,10 +3557,10 @@ fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
             || (!pieces.is_empty()
                 && pieces.iter().all(|p| matches!(&p.value, Expr::Tuple(v) if v.len() == 3)));
     }
-    if cas_engine::command_of(saved.mode).is_some() {
+    if engine::command_of(saved.mode).is_some() {
         return false;
     }
-    if cas_sequences::classify(&saved.input, saved.mode, &expr).is_some() {
+    if sequences::classify(&saved.input, saved.mode, &expr).is_some() {
         return false;
     }
     let value = match &expr {
@@ -4697,7 +4694,7 @@ fn circle_answer(
             let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
             // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret.
             let display = if skolecas_cas::has_decimal(&e) {
-                skolecas_cas::decimalize(&answer, cas_engine::DIGITS).ok()
+                skolecas_cas::decimalize(&answer, engine::DIGITS).ok()
             } else {
                 None
             };

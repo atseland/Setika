@@ -2,7 +2,7 @@
 //! besvarelsen» legger utregningen panelet viser, til nederst i CAS-loggen i 2D, som en egen rad.
 //! Raden følger ●/○, deloppgavene, sletting og angring som andre CAS-rader. Den lagrer fordelingen,
 //! parametrene og hendelsen; svaret regnes ut på nytt hver gang raden vises
-//! (`cas_rows::post_row`), så det mellomlagrede svaret i filen er ikke fasit.
+//! (`rows::post_row`), så det mellomlagrede svaret i filen er ikke fasit.
 
 use serde::{Deserialize, Serialize};
 use skolecas_expr::{Expr, msg};

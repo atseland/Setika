@@ -125,7 +125,7 @@ pub(crate) fn rounded_whole_in_powers(value: &ValueDto, digits: u8) -> ValueDto 
                 && run.trim_end_matches('0').len() <= usize::from(digits))
             .then(|| run.parse::<f64>().ok().and_then(|v| skolecas_cas::standard_form(v, digits)))
             .flatten()
-            .map(|e| crate::cas_engine::shown(&e));
+            .map(|e| crate::cas::engine::shown(&e));
             match standard {
                 Some(s) if latex => out.push_str(&s.latex),
                 Some(s) => out.push_str(&s.text),

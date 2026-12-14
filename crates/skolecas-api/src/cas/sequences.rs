@@ -7,7 +7,7 @@ use skolecas_expr::{Expr, Piece};
 use skolecas_geo::symbolic::Sequence;
 
 use crate::CasMode;
-use crate::cas_engine::{self, Definition, Definitions};
+use crate::cas::engine::{self, Definition, Definitions};
 
 /// Hva en rad gjør med en følge.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,7 +53,7 @@ fn calls(expr: &Expr, name: &str) -> bool {
 
 /// Er raden en del av en følgedefinisjon? Knappene som utfører en kommando definerer ingenting.
 pub(crate) fn classify(text: &str, mode: CasMode, expr: &Expr) -> Option<Row> {
-    if cas_engine::command_of(mode).is_some() {
+    if engine::command_of(mode).is_some() {
         return None;
     }
     if let Some(parts) = sequence::parts(expr) {

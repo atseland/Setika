@@ -305,16 +305,16 @@ impl Session {
             };
             // Behold radnummeret for første utdata. Resten forskyver bare radene under.
             if let Some(id) = rows[at - 1].graphics {
-                crate::cas_rows::withdraw(c, &rows, id)?;
+                crate::cas::rows::withdraw(c, &rows, id)?;
             }
             let old = rows.remove(at - 1);
             let ids = c.apply_tool(&tool, &args, call.given)?;
-            let count = crate::cas_rows::give_rows_replacing(c, &mut rows, at, &ids);
+            let count = crate::cas::rows::give_rows_replacing(c, &mut rows, at, &ids);
             if count == 0 {
                 return Err(skolecas_geo::GeoError::Symbolic(msg!("notFound")));
             }
             rows[at - 1].included = old.included;
-            crate::cas_rows::sync(c, &mut rows, at + count);
+            crate::cas::rows::sync(c, &mut rows, at + count);
             c.set_rows(rows.iter().map(crate::document::text_row).collect());
             Ok(ids)
         });

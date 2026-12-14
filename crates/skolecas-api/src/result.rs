@@ -10,7 +10,7 @@
 use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Number, UnaryOp, eval_f64};
 use skolecas_geo::angles;
 
-use crate::cas_engine::{self, shown};
+use crate::cas::engine::{self, shown};
 use crate::format::{Value, rounded_expr};
 use crate::{CasMode, ResultLine, ResultSign, ValueDto};
 
@@ -134,7 +134,7 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
     };
     // Løsninger i gradmodus: `asin(2/3)` regnes ut i grader og står med gradtegn (L2-C-3).
     if degrees && skolecas_cas::degree_marked(read).is_some() {
-        let decimal = cas_engine::decimal_of(true, read).ok()?;
+        let decimal = engine::decimal_of(true, read).ok()?;
         let value = skolecas_cas::degree_marked(&decimal)?;
         let Expr::Equation { rhs, .. } = value else { return None };
         return rhs.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)));
@@ -166,7 +166,7 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
             if let Some(v) = eval_f64(&radians, &EmptyEnv).ok().filter(|v| v.is_finite()) {
                 // Motoren vet når flyttallene har mistet sifre (`(1 + 10^-12)^(10^12)`, L2-G-2):
                 // da gir den en bedre verdi eller ingen, og et galt tall vises ikke.
-                return match &cas_engine::decimal_of(degrees, value) {
+                return match &engine::decimal_of(degrees, value) {
                     Err(skolecas_cas::CasError::Unsupported(m))
                         if m.code == skolecas_expr::msg!("cas.unreliableDecimal").code =>
                     {
@@ -179,7 +179,7 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
                     _ => Some(Value::Number(v).dto()),
                 };
             }
-            let decimal = cas_engine::decimal_of(degrees, value).ok()?;
+            let decimal = engine::decimal_of(degrees, value).ok()?;
             decimal.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)))
         }
     }

@@ -152,7 +152,7 @@ fn give_loaded_rows(c: &mut Construction) {
     // å bruke et som ble laget senere.
     let all: Vec<ObjectId> = c.topological_order();
     let mut given = rows.clone();
-    cas_rows::give_rows(c, &mut given, &all);
+    crate::cas::rows::give_rows(c, &mut given, &all);
     // Eldre filer kan ha flere objekter enn det er plass til rader.
     // Behold alle objektene og de opprinnelige radnumrene ved ny lagring.
     given.truncate(skolecas_doc::MAX_CAS_ROWS);
