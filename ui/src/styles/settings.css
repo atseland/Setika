@@ -1,4 +1,5 @@
 /* Innstillinger, egenskaper, eksport, utskrift og tillegg i grafikkvisningen. */
+.math-preview { font-size: 21px; padding: 8px 0; }
 :root {
   --grid-minor: var(--papir);
 }

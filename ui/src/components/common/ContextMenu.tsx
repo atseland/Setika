@@ -1,3 +1,4 @@
+import { ToolIcon } from "./Icon";
 import { createEffect, For, onSettled, Show } from "solid-js";
 import { arrowNav } from "../../shared/focus";
 import { ariaBool } from "../../shared/aria";
@@ -13,8 +14,8 @@ export interface MenuItem {
   detail?: string;
   /** Teksten som vises, når den er kortere enn navnet knappen leses opp som. */
   short?: string;
-  /** Banen til et strekikon på et 24×24-rutenett, foran navnet. */
-  icon?: string;
+  /** Samme verktøyikon som på hovedknappen. */
+  toolIcon?: string;
   /** Valget er ikke tilgjengelig ennå: vises dempet, og gjør ingenting. */
   disabled?: boolean;
   /** Et valg i en gruppe der ett er valgt: vises med hake og leses som radioknapp. */
@@ -28,6 +29,7 @@ export interface MenuSection {
 }
 
 export default function ContextMenu(props: {
+  toolFamily?: string;
   x: number;
   y: number;
   label: string;
@@ -114,13 +116,7 @@ export default function ContextMenu(props: {
           {item.checked ? "✓" : ""}
         </span>
       </Show>
-      <Show when={item.icon}>
-        {(d) => (
-          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-            <path d={d()} />
-          </svg>
-        )}
-      </Show>
+      <Show when={item.toolIcon}>{(name) => <ToolIcon name={name()} />}</Show>
       <span class="menu-label">
         {item.short ?? item.label}
         <Show when={item.detail}>
@@ -142,6 +138,7 @@ export default function ContextMenu(props: {
     <div
       ref={menu}
       class="menu meny"
+      data-family={props.toolFamily}
       role="menu"
       aria-label={props.label}
       onFocusIn={(event) => {

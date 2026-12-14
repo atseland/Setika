@@ -1,21 +1,27 @@
 /* SkoleCAS: designtokens. Dette er kilden; docs/design/system beskriver dem. */
 :root, [data-theme="light"] {
-  --navy: #0d2044;
+  --topp: #102e36;
+  --topp-tekst: #f1faf9;
+  --topp-valgt: #8bf1d4;
+  --algebra: #1754ac;
+  --graf: #6f39b0;
+  --geometri: #ac420d;
+  --navy: #152936;
   --teal: #44b6ad;
   --rav: #f1b555;
-  --papir: #f4f6fa;
+  --papir: #f0f5f5;
   --flate: #ffffff;
-  --blekk: #0d2044;
-  --blekk-dempet: #4a5672;
+  --blekk: #152936;
+  --blekk-dempet: #506171;
   --pa-blekk: #ffffff;
-  --primar: #0d2044;
+  --primar: #152936;
   --pa-primar: #ffffff;
-  --linje: #d7dde8;
+  --linje: #d4dddf;
   --kontur: #7a869e;
   /* Kanten på celler og tastflater: i lyst tema som --linje (1,36:1 mot flaten), i mørkt løftet til 3,45:1. */
   --kant-tydelig: var(--linje);
-  --matte: #0e766d;
-  --matte-flate: #e3f4f2;
+  --matte: #006b63;
+  --matte-flate: #d6f2ea;
   --fysikk: #9a5a00;
   --fysikk-flate: #fcf0da;
   --penn: var(--fysikk);
@@ -31,14 +37,17 @@
   --py-blekk: #000000;
 }
 [data-theme="dark"] {
-  --papir: #0b1226;
-  --flate: #131c36;
+  --algebra: #8dbfff;
+  --graf: #c7a7ff;
+  --geometri: #ffac79;
+  --papir: #0e192b;
+  --flate: #142334;
   --blekk: #eef2f8;
   --blekk-dempet: #a9b4cb;
-  --pa-blekk: #0b1226;
+  --pa-blekk: #0e192b;
   --primar: #5ccabf;
-  --pa-primar: #0b1226;
-  --linje: #263354;
+  --pa-primar: #0e192b;
+  --linje: #304356;
   --kontur: #7d89a3;
   --kant-tydelig: #64718f;
   --matte: #5ccabf;
@@ -57,10 +66,10 @@
   --avstand-6: 40px;
   --avstand-7: 56px;
   --avstand-8: 88px;
-  --radius-s: 8px;
-  --radius-m: 12px;
-  --radius-l: 14px;
-  --radius-xl: 18px;
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: 8px;
+  --radius-xl: 10px;
   --radius-pille: 999px;
   --mal-min: 44px;
   --toppfelt: 64px;
@@ -136,7 +145,7 @@
 .dysleksi-tekst { font-family: var(--font-dysleksi); font-size: 17px; line-height: 1.8; font-weight: 400; letter-spacing: 0.05em; }
 @font-face { font-family: "Lete Sans Math"; src: url("fonts/LeteSansMath.otf") format("opentype"); font-weight: 400; font-display: swap; }
 [data-math-font="stix"] { --font-matte: var(--font-stix); }
-[data-math-font="lete"] { --font-matte: "Lete Sans Math", var(--font-stix); }
+[data-math-font="lete"] { --felt-variabel: "Lete Sans Math", KaTeX_Math; --font-matte: "Lete Sans Math", var(--font-stix); }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 

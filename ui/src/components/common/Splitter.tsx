@@ -63,10 +63,11 @@ export default function Splitter(props: {
       }}
       onPointerMove={(event) => {
         if (!handle.hasPointerCapture(event.pointerId)) return;
-        // Arbeidsflaten har 12 px kant; linja står midt i mellomrommet etter panelet.
-        const area = handle.parentElement?.getBoundingClientRect();
-        if (!area) return;
-        set(event.clientX - area.left - 12 - 6);
+        // Grepet ligger midt over kanten. Gjør om fra skjermpiksler ved tekstzoom.
+        const parent = handle.parentElement;
+        if (!parent) return;
+        const area = parent.getBoundingClientRect();
+        if (area.width) set(((event.clientX - area.left) * parent.clientWidth) / area.width);
       }}
     >
       <span class="grep" aria-hidden="true" />

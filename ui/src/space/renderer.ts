@@ -39,7 +39,7 @@ import {
   type Vec3,
 } from "../backend/spaceApi";
 import { distance, FOV, outward, type Orbit } from "./camera";
-import { classify, levels, SOLID_OPACITY, STEPS, SURFACE_OPACITY } from "./shading";
+import { classify, levels, SOLID_OPACITY, STEPS } from "./shading";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
@@ -86,7 +86,6 @@ interface Surface {
   tint: Color;
   /** Farger fyllet, blandet mot fokusfargen når objektet er uthevet. */
   paint: (color: Color, focus: number) => void;
-  edges?: LineSegments2;
 }
 
 /** Kantene på et legeme: heltrukket der de er synlige, stiplet bak legemet. */
@@ -112,11 +111,11 @@ varying vec3 vWorld;
 void main() {
   vec2 d = abs(vWorld.xy - uCenter) / uHalf;
   float fade = 1.0 - smoothstep(0.45, 1.0, max(d.x, d.y));
-  gl_FragColor = vec4(uColor, 0.9 * fade);
+  gl_FragColor = vec4(uColor, 0.55 * fade);
 #include <colorspace_fragment>
 }`;
 
-const SPHERE_VERTEX = `
+const SURFACE_VERTEX = `
 #include <clipping_planes_pars_vertex>
 varying vec3 vNormal;
 void main() {
@@ -139,6 +138,23 @@ void main() {
   float t = clamp(length(n.xy - vec2(-0.28, 0.36)) / 1.5, 0.0, 1.0);
   float rim = smoothstep(0.93, 0.975, length(n.xy));
   gl_FragColor = vec4(uColor, mix(mix(0.14, 0.42, t), 1.0, rim));
+#include <colorspace_fragment>
+}`;
+
+// Sammenhengende lys over åpne flater. Konturen blir tydeligere langs silhuetten.
+const SURFACE_FRAGMENT = `
+#include <clipping_planes_pars_fragment>
+uniform vec3 uColor;
+uniform float uDark;
+varying vec3 vNormal;
+void main() {
+#include <clipping_planes_fragment>
+  vec3 n = normalize(vNormal);
+  float light = abs(dot(n, normalize(vec3(-0.46, 0.58, 0.68))));
+  float rim = 1.0 - smoothstep(0.0, 0.23, abs(n.z));
+  vec3 paint = uColor * mix(0.42, 1.0, light);
+  float alpha = mix(0.34, 0.65, light) + 0.13 * uDark;
+  gl_FragColor = vec4(paint, mix(alpha, 0.87, rim));
 #include <colorspace_fragment>
 }`;
 
@@ -285,16 +301,17 @@ export class SpaceRenderer {
       polygonOffsetUnits: 1,
       clippingPlanes: this.clip,
     };
-    if (shape.sphere) {
+    const dark = new Color(color("--flate")).g < 0.4;
+    if (shape.sphere || !shape.closed) {
       geometry.setIndex(new BufferAttribute(indices, 1));
       const material = this.keep(
         new ShaderMaterial({
           ...common,
-          vertexShader: SPHERE_VERTEX,
-          fragmentShader: SPHERE_FRAGMENT,
-          uniforms: { uColor: { value: tint.clone() } },
+          vertexShader: SURFACE_VERTEX,
+          fragmentShader: shape.sphere ? SPHERE_FRAGMENT : SURFACE_FRAGMENT,
+          side: shape.sphere ? FrontSide : DoubleSide,
+          uniforms: { uColor: { value: tint.clone() }, uDark: { value: Number(dark) } },
           clipping: true,
-          side: FrontSide,
         }),
       );
       surface.paint = (c, mix) => material.uniforms.uColor.value.copy(c).lerp(this.focus, mix);
@@ -312,8 +329,7 @@ export class SpaceRenderer {
         if (order.length > start) groups.push([start, order.length - start, step]);
       }
       geometry.setIndex(new BufferAttribute(new Uint32Array(order), 1));
-      const opacities = shape.closed ? SOLID_OPACITY : SURFACE_OPACITY;
-      const materials = opacities.map((opacity) =>
+      const materials = SOLID_OPACITY.map((opacity) =>
         this.keep(
           new MeshBasicMaterial({
             ...common,
@@ -334,22 +350,39 @@ export class SpaceRenderer {
     const edges = integers(item.edges);
     if (shape.closed) this.addRim(positions, edges, shape.sphere, tint, surface.mesh.geometry);
     else if (edges.length) {
-      // Nettet på flaten: glisne, tydelige streker i flatens farge.
       const net: number[] = [];
-      for (const i of edges) net.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]);
-      const wire = this.keep(new LineSegmentsGeometry());
-      wire.setPositions(net);
-      const ink = this.keep(
-        new LineMaterial({
-          color: tint.getHex(),
-          linewidth: EDGE_WIDTH,
-          clippingPlanes: this.clip,
-        }),
-      );
-      ink.resolution.set(this.size.width, this.size.height);
-      this.nets.push(ink);
-      surface.edges = new LineSegments2(wire, ink);
-      this.scene.add(surface.edges);
+      const rim: number[] = [];
+      for (let k = 0; k < edges.length; k += 2) {
+        const a = edges[k],
+          b = edges[k + 1];
+        const target = shape.boundary?.(a, b) ? rim : net;
+        target.push(
+          ...positions.subarray(3 * a, 3 * a + 3),
+          ...positions.subarray(3 * b, 3 * b + 3),
+        );
+      }
+      const draw = (segments: number[], outline: boolean) => {
+        if (!segments.length) return;
+        const wire = this.keep(new LineSegmentsGeometry());
+        wire.setPositions(segments);
+        const ink = this.keep(
+          new LineMaterial({
+            color: tint.getHex(),
+            linewidth: outline ? 1.25 : 0.85,
+            transparent: true,
+            opacity: outline ? 0.9 : dark ? 0.43 : 0.58,
+            depthWrite: false,
+            clippingPlanes: this.clip,
+          }),
+        );
+        ink.resolution.set(this.size.width, this.size.height);
+        this.nets.push(ink);
+        const lines = new LineSegments2(wire, ink);
+        lines.renderOrder = 1;
+        this.scene.add(lines);
+      };
+      draw(net, false);
+      draw(rim, true);
     }
   }
 

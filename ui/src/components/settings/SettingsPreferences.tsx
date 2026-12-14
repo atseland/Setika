@@ -460,7 +460,10 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <Segment<MathFont>
         label="prefs.mathFont"
         value={mathFont()}
-        options={[["lete", "Lete Sans Math"], ["stix", "STIX Two Math"]]}
+        options={[
+          ["lete", "Lete Sans Math"],
+          ["stix", "STIX Two Math"],
+        ]}
         onChange={setMathFont}
       />
       <div data-math-font={mathFont()} class="math-preview">

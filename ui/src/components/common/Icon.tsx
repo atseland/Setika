@@ -92,14 +92,58 @@ export type IconName = keyof typeof PATHS;
 export const iconOr = (name: string, fallback: IconName): IconName =>
   Object.hasOwn(PATHS, name) ? (name as IconName) : fallback;
 
-/** Banen til et ikon som én tekst, for menyer (`MenuItem.icon`). */
-export const iconPath = (name: string): string => PATHS[iconOr(name, "point")].join(" ");
+const iconPath = (name: string): string => PATHS[iconOr(name, "point")].join(" ");
+
+// Verktøy har større silhuetter enn kommandosymbolene i resten av appen.
+const toolMarks: Partial<
+  Record<IconName, { path: string; dots?: [number, number, number?][]; fill?: number }>
+> = {
+  move: { path: "M4 2.5 21 12 13 13.5 9 21Z", fill: 1 },
+  algebra: { path: "M2 7h8M6 3v8M2 17h8M13 9q2-2 4 4t5 4M13 17q2 2 4-4t5-4" },
+  solve: { path: "M2 7q2-2 5 5t5 5M2 17q2 2 5-5t5-5M15 9h7M15 15h7" },
+  analysis: { path: "M3 21Q8 24 10 13L12 7Q13 1 17 3M6 10h10M21 3l-2 5" },
+  graph: { path: "M5 2v18h17M2 6Q9 28 21 3", dots: [[11, 16, 2.2]] },
+  point: { path: "M12 2v3M12 19v3M2 12h3M19 12h3", dots: [[12, 12, 4.5]] },
+  segment: {
+    path: "M2 21 22 3",
+    dots: [
+      [6, 17.4, 2.8],
+      [18, 6.6, 2.8],
+    ],
+  },
+  polygon: {
+    path: "M3 9 12 3 21 9 18 20 6 20Z",
+    fill: 0.13,
+    dots: [
+      [3, 9],
+      [12, 3],
+      [21, 9],
+      [18, 20],
+      [6, 20],
+    ],
+  },
+  angle: {
+    path: "M3 20 16 3M3 20H22M3 20 10 11A11.4 11.4 0 0 1 14.4 20Z",
+    fill: 0.17,
+    dots: [[3, 20]],
+  },
+};
 
 /** Ikonet i designsystemets stil (`.ik`: strek i `currentColor`), for knapper og rader. */
 export function ToolIcon(props: { name: string }) {
+  const mark = () => toolMarks[iconOr(props.name, "point")];
   return (
     <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={iconPath(props.name)} />
+      <path
+        d={mark()?.path ?? iconPath(props.name)}
+        fill="currentColor"
+        fill-opacity={mark()?.fill ?? 0}
+      />
+      <For each={mark()?.dots}>
+        {([x, y, radius]) => (
+          <circle cx={x} cy={y} r={radius ?? 2} fill="currentColor" stroke="none" />
+        )}
+      </For>
     </svg>
   );
 }
@@ -121,7 +165,7 @@ export function Logo() {
         width="31"
         height="31"
         rx="9"
-        fill="#0d2044"
+        fill="#152936"
         stroke="#44b6ad"
         stroke-opacity="0.35"
       />

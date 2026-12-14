@@ -128,8 +128,8 @@
 
 /* Knappene i hjørnet av grafikken: ett kort med en strek mellom innstillingene og zoom. */
 .corner.bottom-right {
-  gap: 4px;
-  padding: 6px;
+  gap: 2px;
+  padding: 4px;
   border-color: var(--linje);
   border-radius: var(--radius-l);
 }
@@ -141,9 +141,9 @@
   background: var(--linje);
 }
 
-/* Lav flate (samme grense som tokenene): loddrett ville kortet dekket midten av grafikken, der
-   x-aksen og navnet på den står i startvisningen (L1-C-05). Vannrett tar det bare bunnen. */
-@media (max-height: 680px) {
+/* Hold midten fri. Smale paneler får kontrollene i en kolonne. */
+.panel-graphics, .panel-graphics2, .panel-graphics3d { container-type: inline-size; }
+@container (min-width: 320px) {
   .corner.bottom-right {
     flex-direction: row;
   }

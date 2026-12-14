@@ -358,10 +358,10 @@ mod tests {
 
     #[test]
     fn colours_are_read_like_the_svg() {
-        assert_eq!(rgb("--obj-1"), (0x0e, 0x76, 0x6d));
+        assert_eq!(rgb("--obj-1"), (0x00, 0x6b, 0x63));
         assert_eq!(rgb("#abc"), (0xaa, 0xbb, 0xcc));
         assert_eq!(rgb("tull"), rgb(svg::INK));
-        assert_eq!(rgb(svg::INK), (0x0d, 0x20, 0x44));
+        assert_eq!(rgb(svg::INK), (0x15, 0x29, 0x36));
     }
 
     #[test]

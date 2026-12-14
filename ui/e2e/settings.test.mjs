@@ -156,10 +156,31 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     }
   });
 
+  it("bruker Lete i kursiv for variabler under inntasting", async () => {
+    await t.field().fill("x^2+a");
+    const variable = t.page.locator("#cas-ny .ML__mathit").first();
+    const font = await variable.evaluate(async (el) => {
+      const css = getComputedStyle(el);
+      const loaded = await document.fonts.load(
+        css.fontStyle + " " + css.fontSize + " " + css.fontFamily,
+        "x",
+      );
+      return [css.fontStyle, css.fontFamily, loaded.length];
+    });
+    assert.equal(font[0], "italic");
+    assert.match(font[1], /^["']?Lete Sans Math/);
+    assert.ok(font[2] > 0);
+  });
+
   it("husker språk og skriftstørrelse i appen", { skip: NO_RELOAD }, async () => {
     await t.menu("Innstillinger …");
     const box = t.dialog("Innstillinger");
     await box.getByRole("tab", { name: "Lesing og syn" }).click();
+    const fonts = box.getByRole("group", { name: "Matematikkskrift" });
+    const preview = box.locator(".math-preview math");
+    assert.match(await preview.evaluate((el) => getComputedStyle(el).fontFamily), /Lete Sans Math/);
+    await fonts.getByRole("button", { name: "STIX Two Math" }).click();
+    assert.match(await preview.evaluate((el) => getComputedStyle(el).fontFamily), /STIX Two Math/);
     await choose(box, "Skriftstørrelse", "18 px");
     await box.getByRole("tab", { name: "Generelt" }).click();
     await choose(box, "Språk i appen", "Nynorsk");
@@ -169,7 +190,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     await t.closed(renamed);
     await t.until(async () => {
       const saved = await t.rpc("app_settings");
-      return saved.language === "nn" && saved.fontSize === 18;
+      return saved.language === "nn" && saved.fontSize === 18 && saved.mathFont === "stix";
     }, "appens valg");
     await t.page.evaluate(() => localStorage.clear());
     await t.reload();
@@ -178,6 +199,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       () => t.page.evaluate(() => document.documentElement.lang === "nn"),
       "nynorsk etter omlasting",
     );
+    assert.equal(await t.page.evaluate(() => document.documentElement.dataset.mathFont), "stix");
     const zoom = await t.page.evaluate(() => Number(document.documentElement.style.zoom));
     assert.ok(Math.abs(zoom - 18 / 14) < 1e-3, `zoom ${zoom}`);
   });

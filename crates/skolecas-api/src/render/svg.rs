@@ -7,24 +7,24 @@ use std::fmt::Write;
 use crate::{DrawItem, DrawList, Style, Viewport};
 
 /// Blekkfargen i det lyse temaet: skriften i eksporterte filer, og fargen når navnet ikke kjennes.
-pub(crate) const INK: &str = "#0d2044";
+pub(crate) const INK: &str = "#152936";
 
 /// Fargene i det lyse temaet; navnene er CSS-variablene i grensesnittet.
 const PALETTE: [(&str, &str); 14] = [
     ("--surface", "#ffffff"),
     ("--ink", INK),
-    ("--grid", "#d7dde8"),
-    ("--grid-minor", "#f4f6fa"),
-    ("--axis", "#0d2044"),
-    ("--axis-label", "#4a5672"),
-    ("--obj-1", "#0e766d"),
+    ("--grid", "#d4dddf"),
+    ("--grid-minor", "#f0f5f5"),
+    ("--axis", "#152936"),
+    ("--axis-label", "#506171"),
+    ("--obj-1", "#006b63"),
     ("--obj-2", "#9a5a00"),
     ("--obj-3", "#8c47e1"),
     ("--obj-4", "#740666"),
     ("--obj-5", "#1337a9"),
     ("--obj-6", "#363f08"),
-    ("--geo-ink", "#0d2044"),
-    ("--geo-dependent", "#4a5672"),
+    ("--geo-ink", "#152936"),
+    ("--geo-dependent", "#506171"),
 ];
 
 const FONT: &str = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -450,7 +450,7 @@ mod tests {
 
     #[test]
     fn colours_and_text_are_safe() {
-        assert_eq!(color("--obj-1"), "#0e766d");
+        assert_eq!(color("--obj-1"), "#006b63");
         assert_eq!(color("#abcdef"), "#abcdef");
         assert_eq!(color("#abc"), "#abc");
         assert_eq!(color(r#"red" onload="x"#), INK);

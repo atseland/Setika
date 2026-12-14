@@ -84,6 +84,13 @@ describe("verktøyene i CAS-flaten", () => {
     // Klikk på den separate pilen åpner variantmenyen med både Linjer og Konstruksjoner.
     await button("Flere varianter for Linje").click();
     const menu = t.page.getByRole("menu", { name: "Linje" });
+    const mark = (item) =>
+      item
+        .locator("svg.ik")
+        .first()
+        .evaluate((el) => [el.innerHTML, getComputedStyle(el).color]);
+    const segment = menu.getByRole("menuitemradio", { name: "Linjestykke", exact: true });
+    assert.deepEqual(await mark(segment), await mark(button("Linje")));
     await menu.getByRole("menuitemradio", { name: "Linjestykke med lengde" }).click();
     await menu.waitFor({ state: "detached" });
     await chosen("Linje");

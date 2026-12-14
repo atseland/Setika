@@ -1,6 +1,7 @@
 // Oppgavefanene: en egen rad under toppfeltet. Velg en oppgave, legg til med «+», gi nytt navn med
 // dobbeltklikk (eller F2), og slett med × (eller Delete). En oppgave med innhold slettes først
 // etter et spørsmål, og slettingen kan angres fra beskjeden etterpå.
+import { answersOpen, setAnswersOpen } from "../../state/choices";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { onNewDocument } from "../../state/documentScope";
 import type { Task } from "../../generated/dto";
@@ -207,6 +208,16 @@ export default function TaskTabs() {
       <span class="fyll" />
       {/* Arbeid eller sidene slik de leveres (K10, U3), og eksporten som hovedhandling. */}
       <div class="delivery-actions">
+        <button
+          type="button"
+          class="answer-toggle-panel"
+          aria-pressed={ariaBool(answersOpen())}
+          title={t("answers.toggleHint")}
+          onClick={() => setAnswersOpen(!answersOpen())}
+        >
+          {t("answers.title")}
+        </button>
+
         <div class="segment" role="group" aria-label={t("delivery.view")}>
           <For each={["work", "pdf"] as DeliveryMode[]}>
             {(mode) => (

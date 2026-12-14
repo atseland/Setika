@@ -219,14 +219,15 @@
   cursor: pointer;
 }
 
-/* Knappen i toppfeltet: en pille som er fylt når panelet er åpent. */
+/* Besvarelse hører til oppgavens visninger. */
 .answer-toggle-panel {
   padding: 5px 11px;
-  border: 1.5px solid var(--linje);
-  border-radius: var(--radius-pille);
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
   background: none;
   color: var(--blekk-dempet);
-  font: 600 13px/1.2 var(--font-tekst);
+  font: 600 15px/1.2 var(--font-tekst);
   white-space: nowrap;
   cursor: pointer;
 }

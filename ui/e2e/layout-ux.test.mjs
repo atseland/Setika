@@ -529,7 +529,9 @@ describe("Layout og navigasjon", () => {
       await t.page.keyboard.press("Home");
       assert.equal(await now(), 280);
       await t.page.keyboard.press("End");
-      assert.ok((await now()) <= 1440 - 24 - 12 - 320, "grafikken beholder plass");
+      const graphics = await t.page.locator(".panel-graphics").boundingBox();
+      assert.ok(graphics.width >= 320, "grafikken beholder plass");
+      assert.equal(await now(), await panelWidth());
       await t.page.keyboard.press("Enter");
       assert.equal(await now(), 580);
       // Dra med musen.

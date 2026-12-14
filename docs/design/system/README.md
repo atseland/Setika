@@ -2,15 +2,19 @@ SkoleCAS er et CAS-, graf- og Python-verktøy for elever fra 13 til 19 år i nor
 
 Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/src/design/tokens.css` og `ui/src/design/components.css` og ikonene i `ui/src/components/common/Icon.tsx`. Dokumentene her forklarer valgene og hvordan delene brukes. Designet kom opprinnelig fra Claude Design (importert 2026-12-08); de tegnede flatene derfra er fjernet 2026-12-11 (brukerens valg), og de ligger i git-historien. Se «Slik holdes systemet oppdatert» nederst.
 
+## Arbeidsflaten fra 14. desember 2026
+
+Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikoner i fire verktøyfamilier, valgfri matematikkskrift og 3D-visning S2. De konkrete fargeverdiene, målene og plasseringen under «Lesing og syn» er implementasjonsvalg fra Codex. CSS og tegnekoden er fasit for disse detaljene.
+
 ## Prinsipper
 
-1. **Én hovedknapp per visning.** Bare den viktigste handlingen får `primar`-fyll: «Kjør main.py», den runde ↑-knappen i inntastingsfeltet, «Regn ut =» i kalkulatoren. Alt annet er `.tekstknapp`, `.tekstknapp.kant` eller `.ikonknapp`. Når et program venter på svar, er Stopp en vanlig knapp (`.kant`), fordi svaret er hovedhandlingen.
-2. **Matematikk ser ut som i læreboka.** Vist matematikk settes i `matte` (STIX Two Math, med STIX Two Text som reserve) med variabler i kursiv. Brøker er alltid stablet med vannrett brøkstrek (`.brok`), aldri skråstrek. Se «Matematisk notasjon».
+1. **Én hovedknapp per visning.** Bare den viktigste handlingen får `primar`-fyll: «Kjør main.py», ↑-knappen i inntastingsfeltet, «Regn ut =» i kalkulatoren. Alt annet er `.tekstknapp`, `.tekstknapp.kant` eller `.ikonknapp`. Når et program venter på svar, er Stopp en vanlig knapp (`.kant`), fordi svaret er hovedhandlingen.
+2. **Eleven velger matematikkskrift.** Vist matematikk settes i `matte` (Lete Sans Math som standard, STIX Two Math som alternativ) med variabler i kursiv. Brøker er alltid stablet med vannrett brøkstrek (`.brok`), aldri skråstrek. Se «Matematisk notasjon».
 3. **Det eleven ser, stemmer med det eleven skriver.** Python-figurer vises som matplotlib tegner dem. Når SkoleCAS tilpasser noe, står det «Tilpasset av SkoleCAS» rett ved.
 4. **Aldri farge alene.** Kurver skilles med strektype (heltrukket `matte`, stiplet `fysikk` 10 7) og navn ved kurven. Status har både ikon og ord. Valgt tilstand har både fyll og kant.
 5. **Kanter, ikke skygger.** Kort, menyer og dialoger skilles fra bakgrunnen med `linje`-kant og `papir`/`flate`-kontrast. Systemet har ingen skyggetokens.
 6. **Ett panel per arbeidsområde.** Toppfeltet bytter arbeidsområde. Inne i et panel går du videre med en rad eller knapp og tilbake med tilbakepilen i panelhodet (Verditabell, Regresjon og Steg for steg åpnes slik i CAS-panelet). Panelet har aldri egne faner. Oppgavefanene er en egen rad under toppfeltet og velger oppgave, ikke visning i panelet. Innstillinger har faner (navigasjon) inne i dialogen.
-7. **Inntasting nederst.** I paneler med inntasting ligger feltet nederst, med den runde ↑-knappen inne i feltet (som i chatteapper). Det gjelder CAS-panelet (2D og 3D), kalkulatoren og input i Python.
+7. **Inntasting nederst.** I paneler med inntasting ligger feltet nederst, med ↑-knappen inne i feltet (som i chatteapper). Det gjelder CAS-panelet (2D og 3D), kalkulatoren og input i Python.
 8. **Feil er aldri røde.** Feil vises med `penn` (ikon, bølgestrek, kant) på `fysikk-flate`, alltid med en forklaring i elevens ord og en handling.
 
 ## Språk og tekst
@@ -27,13 +31,13 @@ Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/
 ## Farger
 
 - Sett bakgrunnen bak arbeidsflaten i `papir`, og kort, paneler, menyer og dialoger i `flate`.
-- Skriv all tekst, matte og ikoner i `blekk`. Hjelpetekst, radnummer, linjenummer, ans-piller og akseverdier i `blekk-dempet`.
+- Tekst og matematikk bruker `blekk`. Sekundærtekst bruker `blekk-dempet`. Verktøyikonene har egne familiefarger, mens navnene bruker `blekk`.
 - Fyll den ene hovedknappen med `primar` og tekst i `pa-primar`. Mørkt tema bytter automatisk til matte-grønn med mørk tekst.
-- Vis valgt tilstand med `matte-flate`-fyll og `matte`-kant (1,5px inset), aldri med mørkt fyll. Det gjelder hovedfaner, segmenter, verktøy, valgte rader og innstillingsnavigasjon.
+- Aktiv hovedfane får mintfarget understreking på petrol. Valgt verktøy har lysere bakgrunn, fet tekst og understreking. Segmenter i dialoger beholder fyll og ramme.
 - Bruk `matte` for den første kurven, fokusringen og nøkkelord i kode, og `fysikk` for den andre kurven (alltid stiplet) og tall/strenger i kode.
 - Bruk `fysikk-flate` med `penn` for feil og advarsler.
 - Bruk `linje` bare til dekor (skillelinjer, kortkanter). Kanter som må synes (felt, avkrysning, bryterspor) får `kontur`.
-- `kant-tydelig` er kanten på regnearkets celler og kalkulatortastene: i lyst tema `linje` (1,36:1 mot `flate`), i mørkt `#64718f` (3,45:1 mot `flate`, 3,81:1 mot `papir`; `linje` ga 1,35:1). Grafenes rutenett (`--grid`) er bevisst dempet og er like svakt i begge tema.
+- `kant-tydelig` brukes på regnearkceller og kalkulatortaster. Det følger `linje` i lyst tema og er lysere i mørkt tema.
 - `navy`, `teal` og `rav` er merkefarger for logomerket og omslag. Ikke bruk dem i grensesnittet.
 - `py-*`-fargene brukes bare inne i Python-figurer (se «Grafer og figurer»).
 
@@ -43,16 +47,16 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 - **`tekst`** (Atkinson Hyperlegible Next) for all tekst i grensesnittet: `brodtekst` 17/1.5 er standard, `knappetekst` 16, `etikett` 15 fet, `hjelp` 15.
 - **`display`** (Figtree) bare for titler: `paneltittel` 20 fet, `dialogtittel` 24 fet.
-- **`mono`** (Atkinson Hyperlegible Mono) for alt eleven skriver: inntastingsfelt, CAS-inndata, Python-kode (`kodelinje` 17/28), hurtigtaster (`hurtigtast` 14) og radnummer.
-- **`matte`** (STIX Two Math, med STIX Two Text som reserve) bare for vist matematikk og objektnavn. Aldri for vanlig tekst, heller ikke i dialoger.
+- **`mono`** (Atkinson Hyperlegible Mono) for lineær inntasting, Python-kode (`kodelinje` 17/28), hurtigtaster (`hurtigtast` 14) og radnummer.
+- **`matte`** (Lete Sans Math som standard, STIX Two Math som alternativ) bare for vist matematikk og objektnavn. Aldri for vanlig tekst, heller ikke i dialoger.
 - Når «Lesemodus for dysleksi» er på, byttes `tekst` til `dysleksi-tekst` (OpenDyslexic, ekstra bokstav-, ord- og linjeavstand). Matte og kode beholder sine skrifter.
 - Tekststørrelse Normal / Stor / Størst skalerer alle stiler; layouten skal tåle 200 %.
 
 ## Avstand og form
 
-- Arbeidsflaten (`.kropp`) har `avstand-3` (12px) mellom kortene og langs kantene (0 12px 12px).
-- Kort og dialoger har `radius-xl`, menyer og feilkort `radius-l`, knapper og felt `radius-m`, små felt og taster `radius-s`. Hovedfaner, statuschip, hjelpepille og sendknappen er `radius-pille`.
-- Alt som kan klikkes, er minst `mal-min` (44 × 44px).
+- Arbeidsflaten (`.kropp`) fyller bredden. Panelene deler en 1 px skillelinje uten ytre marg eller avrunding.
+- Radiene er 4, 6, 8 og 10 px fra `radius-s` til `radius-xl`. Inntasting og sendeknapp deler `radius-m`.
+- Ordinære ikonknapper bruker `mal-min` (44 px). Separate menypiler i verktøylinjen har minst 24 px bredde.
 - Panel- og korthoder er `panelhode-hoyde` (60px). Toppfeltet er `toppfelt` (64px).
 - **Lav flate** (forslag fra beta-runde 1, ikke brukerens valg): 1366 × 768 med oppgavelinje og 125 til 150 % skalering gir 430 til 630 px vindushøyde. Under 680 px høyde (og igjen under 580 px) krymper `tokens.css` de loddrette målene i trinn: `toppfelt`, `mal-min` (40, så 36px; fortsatt over WCAG 2.5.8 sine 24px), `fanerad`, `verktoyrad`, `verktoyknapp`, `komponist-felt`, `komponist-luft`, `sendknapp`, `kalkulatortast` og `historikkrad`. Komponentene bruker bare disse tokenene for høyde, aldri faste tall, så trinnene virker overalt. `logg-hale` (tom plass under siste CAS-rad) er 0 under 680px. I kalkulatoren skjules feltetiketten visuelt, og tastaturet ligger ved siden av tallene i stedet for under (`max-height: 680px`).
 
@@ -69,10 +73,10 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Ikoner
 
-- Tegn ikoner som innebygd SVG med `viewBox="0 0 24 24"`, `stroke="currentColor"`, strekbredde 2, runde ender og hjørner, uten fyll. Bruk `.ik` (22px) eller `.ik-s` (18px).
+- Tegn ikoner som innebygd SVG med `viewBox="0 0 24 24"`, `stroke="currentColor"`, strekbredde 2, runde ender og hjørner, med selektivt fyll for verktøyenes silhuetter. Bruk `.ik` (22px) eller `.ik-s` (18px).
 - Ikonet er alltid `aria-hidden="true"`. Knappen får navnet sitt fra `aria-label` (ikonknapper) eller synlig tekst.
 - Ikonknapper får også `title` med det samme navnet og eventuell hurtigtast: `title="Kjør main.py (Ctrl + Enter)"`.
-- Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. SVG-kopier i designmappen ville bare blitt utdatert, så de er fjernet.
+- Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. Forhåndsvisningene av toppfelt, oppgaverad, verktøylinje og CAS-rad viser statiske eksempler hentet fra Mac-appen.
 - Logomerket (`Logo` i `ui/src/components/common/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «SkoleCAS» i toppfeltet.
 
 ## Tilgjengelighet
@@ -108,7 +112,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Last `ui/src/design/tokens.css` og så `ui/src/design/components.css`. Sett `data-theme="light"` eller `"dark"` på roten (appen gjør det i `ui/src/state/theme.ts`).
 - Klassenavnene i komponentbeskrivelsene er de samme som i koden: `.tekstknapp`, `.ikonknapp`, `.inntasting` + `.sendknapp`, `.segment`, `.bryter`, `.meny`/`.menyvalg`, `.dialog` og så videre. Hver beskrivelse starter med `Kode:` og navner filene som bygger komponenten.
 - `ui/src/shared/shortcuts.ts` gir hurtigtasten som tekst for Windows, Mac eller Chromebook, og verdien til `aria-keyshortcuts`.
-- Skriftene pakkes med appen (`ui/src/design/fonts.ts`, og OpenDyslexic i `ui/src/design/fonts/`), så appen kjører uten nett. Forhåndsvisningene (`components/*/preview.html`) laster de samme CSS-filene med relativ sti og skriftene fra Google Fonts.
+- Skriftene pakkes med appen (`ui/src/design/fonts.ts`, og Lete Sans Math og OpenDyslexic i `ui/src/design/fonts/`), så appen kjører uten nett. Forhåndsvisningene (`components/*/preview.html`) laster de samme CSS-filene med relativ sti og skriftene fra Google Fonts.
 
 ## Slik holdes systemet oppdatert
 

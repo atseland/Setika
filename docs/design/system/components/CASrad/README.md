@@ -4,6 +4,8 @@ Kode: ui/src/components/cas/CasRow.tsx, ui/src/components/math/MathField.tsx, ui
 
 Visning → Lineær matematikk viser lagrede uttrykk og svar med vanlig tekst i CAS. Flere → Kopier som tekst tar med inntasting, svar og eventuelle vilkår. Redigering skjer i mattefeltet.
 
+Lete Sans Math er standard for satt matematikk. STIX Two Math kan velges under Lesing og syn. Øyeknappen viser status med åpent eller overstrøket øye, og definisjoner har en dempet tekstknapp uten fylt bakgrunn.
+
 En rad i CAS-loggen: inndata over og svaret under, begge i `matte`. CAS-loggen eier alle objekter i 2D og 3D: en rad er en definisjon, et uttrykk, et punkt, en funksjon eller et legeme, og det eleven lager med verktøyene i grafikken, blir også rader. Raden er `li.cas-row.casrad`.
 
 - **Venstre kolonne** (`.cas-left`): radnummeret (`.nr`, en knapp som setter inn en henvisning til raden) og øyet (`.cas-eye`, `aria-pressed`) som viser eller skjuler objektet i grafikken. En konstant derivert kan vises med øyet som en vannrett graf i 2D. Et rent tall får ikke øye. Når «Skill objekter med mønster og form» er på, står objektets merke (`.pattern-badge`) ved øyet. Merket følger valgt strek. En figurrad har en fargeprikk (`.cas-dot`) foran inndataen; den har objektets egen farge (som merket), med `matte` som reserve.

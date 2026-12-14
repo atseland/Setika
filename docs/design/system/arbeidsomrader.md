@@ -1,16 +1,16 @@
 # Arbeidsområder og layout
 
-Beskrivelsen følger appen slik den er bygget (2026-12-11). Koden er fasit: `ui/src/state/layout.ts` (hvilke paneler hver fane viser og standardbredder), `ui/src/components/app/Workspace.tsx` (panelene) og `ui/src/styles/shell.css` (toppfelt og skall). Mål er bare tatt med der de står i koden. Standardbredder kan dras: et panel kan være fra 280 px, og grafikken beholder minst 320 px.
+Beskrivelsen følger appen slik den er bygget (2026-12-14). Koden er fasit: `ui/src/state/layout.ts` (hvilke paneler hver fane viser og standardbredder), `ui/src/components/app/Workspace.tsx` (panelene) og `ui/src/styles/shell.css` (toppfelt og skall). Mål er bare tatt med der de står i koden. Standardbredder kan dras: et panel kan være fra 280 px, og grafikken beholder minst 320 px.
 
-Under toppfeltet (`toppfelt`, 64 px) ligger oppgaveradene (se «Oppgavefaner»), og under dem arbeidsflaten (`.kropp`) med `avstand-3` (12 px) mellom kortene og langs kantene. Besvarelsen (`.answer-panel`) kan stå til høyre for arbeidsflaten i alle arbeidsområder.
+Under toppfeltet (`toppfelt`, 64 px) ligger oppgaveradene (se «Oppgavefaner»), og under dem arbeidsflaten (`.kropp`) med en 1 px skillelinje mellom panelene. Besvarelsen (`.answer-panel`) kan stå til høyre for arbeidsflaten i alle arbeidsområder.
 
 ## Toppfeltet
 
-Komponent: `Toppfelt`. Toppfeltet ligger rett på `papir` og har tre deler fra venstre til høyre:
+Komponent: `Toppfelt`. Toppfeltet bruker `topp` i begge temaer og har tre deler fra venstre til høyre:
 
 - **Venstre:** logomerket og «SkoleCAS». Ved siden av står filknappen med dokumentnavn og status («Uten navn», «Ikke lagret»/«Lagret»). Den åpner Arkiv-menyen.
-- **Midten:** de seks arbeidsområdene som hovedfaner (`.fane.hovedfane`, `role="tab"`), i fast rekkefølge: 2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator. Fanen «2D» er CAS-arbeidsområdet (`app.cas`); panelet i den heter CAS-panelet. Valgt fane har `matte-flate` og `matte`-kant. Faner som er skjult i Innstillinger, forsvinner herfra, men fanen som er framme, blir stående.
-- **Høyre:** Angre, Gjør om og en skillelinje. Så kommer «Besvarelse» (knapp som viser eller skjuler besvarelsen ved siden av arbeidet), «Visning» med meny og menyknappen ☰ som åpner samme Arkiv-meny som filknappen. «Visning» har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Lineær matematikk, Storskjerm og lenken «Flere innstillinger».
+- **Midten:** de seks arbeidsområdene som hovedfaner (`.fane.hovedfane`, `role="tab"`), i fast rekkefølge: 2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator. Fanen «2D» er CAS-arbeidsområdet (`app.cas`); panelet i den heter CAS-panelet. Valgt fane har mintfarget tekst og understreking. Faner som er skjult i Innstillinger, forsvinner herfra, men fanen som er framme, blir stående.
+- **Høyre:** Angre, Gjør om og en skillelinje. Så kommer «Visning» med meny og menyknappen ☰ som åpner samme Arkiv-meny som filknappen. «Visning» har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Lineær matematikk, Storskjerm og lenken «Flere innstillinger».
 - **Trange vinduer:** toppfeltet velger form etter hva som får plass: normal, kompakt (navnet og «Visning» står bare for skjermleser) og brutt (arbeidsområdene på en egen linje).
 
 **Arkiv-menyen** har disse gruppene:
@@ -26,7 +26,7 @@ Komponent: `Toppfelt`. Toppfeltet ligger rett på `papir` og har tre deler fra v
 Komponent: `Oppgavefaner`. En egen rad rett under toppfeltet, felles for alle arbeidsområder. Hver oppgave har sin egen CAS, grafikk, regneark og sitt eget Python-program.
 
 - **Venstre:** oppgavene som faner (`.fane` i `.task-tabs`), «+» for ny oppgave. Dobbeltklikk eller F2 gir nytt navn, kryss eller Delete sletter. En oppgave med innhold slettes først etter et spørsmål, og slettingen kan angres.
-- **Høyre:** segmentet Arbeid / Forhåndsvis PDF og hovedknappen «Eksporter PDF …». Se «Besvarelse og levering» under.
+- **Høyre:** «Besvarelse», segmentet Arbeid / Forhåndsvis PDF og «Eksporter PDF …». Se «Besvarelse og levering» under.
 - Fanen får en liten prikk (`.task-missing`) når en deloppgave mangler svar.
 
 Oppgavefanene er ikke panelfaner: panelet har fortsatt aldri egne faner.
@@ -89,7 +89,7 @@ Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Me
 
 ## Besvarelse og levering
 
-- **Besvarelsen** (`Besvarelse`) står til høyre for arbeidsområdet når «Besvarelse» i toppfeltet er på. Den viser den valgte oppgaven med én seksjon per deloppgave: radene med ●/○ for å ta dem med eller ut, figuren med «Juster» og svarfeltet.
+- **Besvarelsen** (`Besvarelse`) står til høyre for arbeidsområdet når «Besvarelse» i oppgaveraden er på. Den viser den valgte oppgaven med én seksjon per deloppgave: radene med ●/○ for å ta dem med eller ut, figuren med «Juster» og svarfeltet.
 - **Forhåndsvis PDF** (`Levering og PDF`) legger sidene slik de leveres over arbeidet: toppteksten (kandidatnummer, fag, dato), valget «Legg ved CAS-loggen» og hva som mangler svar til venstre, A4-sidene til høyre. Arbeidet står urørt under og tar ikke imot noe mens forhåndsvisningen er på.
 - **Eksporter PDF …** er hovedknappen i oppgaveraden.
 

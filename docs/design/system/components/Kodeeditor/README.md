@@ -4,6 +4,7 @@ Kode: ui/src/components/python/PythonEditor.tsx, ui/src/components/python/Python
 
 Python-editoren. Den er bygget på CodeMirror 6 (`components/python/PythonEditor.tsx`), ikke på egne klasser. Utseendet settes med et CodeMirror-tema i samme fil, som bare bruker designets tokens. Hver oppgave har ett program, og editoren har ingen filfaner.
 
+- Filnavnet i editorhodet har 16 px avstand til venstre kant.
 - Koden står i `kodelinje` (mono 17/28). Linjenummer står i `blekk-dempet`. Aktiv linje får `papir`, og nummeret blir fet `blekk`.
 - Syntaksfarger kommer fra variablene `--syn-keyword`, `--syn-string`, `--syn-number`, `--syn-comment` og `--syn-def` (satt øverst i `ui/src/styles/python.css`, fra designets tokens):
   - nøkkelord fet `matte`

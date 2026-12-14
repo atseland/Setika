@@ -243,9 +243,10 @@
 
 /* Én linje for hele arbeidsflaten. Bredden følger også besvarelsespanelet. */
 .verktoyhode.felles {
-  margin: 0 12px 8px;
-  border: 1px solid var(--linje);
-  border-radius: var(--radius-m);
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--linje);
+  border-radius: 0;
   height: auto;
   min-height: var(--verktoyrad);
   flex-wrap: wrap;
@@ -262,8 +263,25 @@
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-.felles .verktoy-gruppe:first-child {
-  margin-right: 6px;
+.felles .verktoyknapp .ik { width: 26px; height: 26px; }
+.felles .verktoyknapp { font-size: 15px; }
+.felles.kompakt .verktoyknapp .ik { width: 22px; height: 22px; }
+[data-family="move"] { --tool-color: var(--matte); }
+[data-family="algebra"] { --tool-color: var(--algebra); }
+[data-family="graph"] { --tool-color: var(--graf); }
+[data-family="geometry"] { --tool-color: var(--geometri); }
+.felles .verktoyknapp .ik, .meny[data-family] .menyvalg .ik { color: var(--tool-color); }
+.felles .verktoy-gruppe.er-valgt { border-color: transparent; box-shadow: inset 0 -3px var(--matte); }
+.felles:not(.kompakt) :is([data-family="move"], [data-family="graph"], [data-family="algebra"]:has(+ [data-family="graph"])) {
+  position: relative;
+  margin-right: 14px;
+}
+.felles:not(.kompakt) .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="algebra"]:has(+ [data-family="graph"]))::after {
+  content: "";
+  position: absolute;
+  inset: 5px -11px 5px auto;
+  width: 1px;
+  background: var(--linje);
 }
 .felles .verktoyhode-hale {
   border-left: 1px solid var(--linje);

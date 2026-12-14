@@ -8,15 +8,15 @@
   - andre kurve stiplet i `fysikk` (`stroke-dasharray="10 7"`)
   - flere kurver får egne strektyper, aldri bare ny farge
 - **Navn:** hver kurve har navnet sitt (*f*, *g*) i kursiv `matte` ved enden, i samme farge som kurven og på en liten `flate`-lapp.
-- **Punkter:** fylte sirkler i `blekk` med `flate`-kant (`.g-punkt`). Navnet (*A*, *B*) står i kursiv STIX 21px (`.g-punkt-h`).
+- **Punkter:** fylte sirkler i `blekk` med `flate`-kant (`.g-punkt`). Navnet (*A*, *B*) følger valgt matematikkskrift i kursiv, 21 px (`.g-punkt-h`).
 - **Merket i CAS-loggen** (`.pattern-badge` ved øyet på raden) viser det samme som tegnes: en kort strek med samme strektype, et punkt eller en liten flate.
 
 ## 3D
 
 - **Kamera:** 26° dreiing (azimut −0,45 rad) og 26° høyde (π/7), sett ovenfra og på skrå. Ikke bruk 45° eller 40°: da ser du langs de rette linjene i sadelflaten, og den kollapser til en linje. Unngå 0° og 90°, der en akse forsvinner.
 - **Navn:** flater heter *f* og skrives «*f*(*x*, *y*) = …» i CAS-loggen. Bare aksen heter *z*.
-- **Flater:** svakt gjennomsiktig `matte`-fyll i seks trinn (7–22 %), etter hvor mye hver bit vender mot lyset. Nettet på flaten er `matte` 1,5px.
-- **Rekkefølge:** først fyllet, så gulvrutenettet, så nettet på flaten, aksene og til slutt legemene.
+- **Flater (brukerens valg S2)** har jevn lyssetting mellom hjørnene. Standardnettet har omtrent ti intervaller per retning, uavhengig av antall trekanter. Hjelpelinjene er 0,85 px med 58 % dekkevne i lyst tema og 43 % i mørkt. Ytterkanter i nettet tegnes med 1,25 px og 90 % dekkevne. Silhuetten får ekstra fylde ved slake synsvinkler. Lukkede legemer beholder sine egne konturer. Se `crates/skolecas-space/src/surface.rs`, `ui/src/space/shading.ts` og `ui/src/space/renderer.ts`.
+- Hjelpenettet tegnes over flatefyllet. Akser, punkter og navn har egne tegneregler.
 - **Legemer** er gjennomsiktige:
   - Kuben har `blekk`-fyll på 5, 11 og 16 % på de tre synlige sidene.
   - Kula har et radialt `fysikk`-fyll fra 14 til 42 %, så den ser rund ut og skiller seg fra bakgrunnen.

@@ -1,10 +1,12 @@
 # Matematisk notasjon
 
-Vist matematikk skal se ut som i læreboka og kunne leses høyt. Det eleven skriver inn, er vanlig tekst i `mono`, med tegnene på tastaturet.
+Brukerens valg er Lete Sans Math som standard og STIX Two Math som alternativ. Innstillinger → Lesing og syn → Matematikkskrift viser et eksempel før eleven trykker «Bruk». Valget følger appen på tvers av dokumenter. MathML setter brøker og røtter. MathLive bruker Lete eller STIX Two Text for bokstaver og tall og beholder egne spesialtegn. Lineær inntasting og lesemodus er uavhengige valg.
+
+Vist matematikk skal se ut som i læreboka og kunne leses høyt. Lineær inntasting bruker `mono` med tegnene på tastaturet.
 
 ## Skrift og tegn
 
-- Sett vist matematikk i `matte` (`.mat`): STIX Two Math (STIX Two Text som reserve), 21px i lister, 19px i løpende tekst (`.mat-s`), 26–32px i kalkulatoren.
+- Sett vist matematikk i `matte` (`.mat`): Lete Sans Math eller STIX Two Math, 21px i lister, 19px i løpende tekst (`.mat-s`), 26–32px i kalkulatoren.
 - Skriv variabler og objektnavn i kursiv (`<i>x</i>`, `<i>f</i>`). Funksjons- og kommandonavn står rett: sin, ln, Kule, Nullpunkt.
 - Bruk ekte minus (U+2212 −), gangetegn · og ≈ for tilnærminger. I inntasting skriver eleven `-`, `*` og `^`.
 - `=` bare når tallet som står der, er verdien uten avrunding; ellers `≈` (en avrundet verdi skal aldri se ut som et eksakt svar). I sannsynlighetsvisningen avgjør motoren det per tall (`probability_exact`, `percent_exact`, `shows_exactly` i `probability.rs`): `=` når avrundingen ikke endret verdien (toleranse 1e-12), f.eks. 0.5, 1 og 0.171875; `≈` ellers, f.eks. 0.945313 og 94.53 %. Gjelder overskriften over grafen, tegnet foran sannsynlighetsfeltet, den skjulte `<output>`, målingen når pekeren står i grafen og forklaringsteksten («er omtrent 94.53 %», nn «er om lag», en «is about»). Skjermleseren får «er omtrent lik» (`a11y.approx`) der tegnet er ≈. Normaltilnærmingen står med kolon, uten likhetstegn.

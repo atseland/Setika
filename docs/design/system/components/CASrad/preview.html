@@ -1,20 +1,30 @@
-<!-- @dsCard group="Lister" height=300 -->
+<!-- @dsCard group="Matematikk" height=130 width=580 -->
 <!doctype html>
-<html lang="nb">
+<html lang="nb" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>CASrad</title>
+<title>CAS-rad</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Figtree:wght@600;700;800&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="../../../../../ui/src/design/tokens.css">
 <link rel="stylesheet" href="../../../../../ui/src/design/components.css">
-<style>body { margin: 0; background: var(--papir); color: var(--blekk); font: 400 17px/1.5 var(--font-tekst); }</style>
+<link rel="stylesheet" href="../../../../../ui/src/styles.css">
+<link rel="stylesheet" href="../../../../../ui/src/styles/cas.css">
+<style>body { margin: 0; background: var(--flate); color: var(--blekk); max-width: 580px }</style>
 </head>
 <body>
-<div class="ds-ramme">
-<ol class="liste ds-kort" aria-label="CAS-rader" style="width: 580px; margin: 0; padding: 0; list-style: none">
-<li class="casrad"><span class="nr">1</span><div><button class="inn">f(x) := x^3 - 3x</button><div class="svar"><span class="mat"><i>f</i>(<i>x</i>) := <i>x</i><sup>3</sup> − 3<i>x</i></span></div></div><div></div></li>
-<li class="casrad er-aktiv"><span class="nr">2</span><div><button class="inn">Deriver(f)</button><div class="svar"><span class="mat">= 3<i>x</i><sup>2</sup> − 3</span></div><div class="nestesteg" role="group" aria-label="Neste steg for rad 2"><button class="tekstknapp kant">Løs = 0</button><button class="tekstknapp kant">Faktoriser</button><button class="tekstknapp kant">Integrer</button><button class="tekstknapp" aria-haspopup="menu">Flere<svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div><div style="display: flex; flex-direction: column; gap: 4px"><button class="ikonknapp" aria-pressed="false" aria-label="Vis som desimaltall" title="Vis som desimaltall"><span class="mat" style="font-size: 24px; color: inherit">≈</span></button><button class="ikonknapp" aria-pressed="false" aria-label="Vis i grafikken" title="Vis i grafikken"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></li>
-</ol>
-</div>
+<!-- Statisk eksempel fra Mac-appen. -->
+<ol class="cas-rows">
+<li class="cas-row casrad">
+<div class="cas-left">
+<button type="button" class="cas-number nr" aria-label="Sett inn $1" title="Klikk for $1 (følger svaret), Shift-klikk for #1 (kopierer det)">1</button>
+<button type="button" class="ikonknapp cas-eye" aria-pressed="false" aria-label="Vis i grafikk for rad 1" title="Vis i grafikk"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle><path d="M4 20 20 4"></path></svg></button></div>
+<div class="row-body"><form>
+<div class="inn cas-input cas-input-vist" tabindex="0" data-cas-row="1" data-text="Løs(x^2=3)" aria-label="CAS-inntasting for rad 1"><span class="math" role="math" aria-label="Løs av x i andre er lik 3"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-hidden="true"><semantics><mrow><mtext>Løs</mtext><mo stretchy="false">(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>=</mo><mn>3</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\text{Løs}(x^{2} = 3)</annotation></semantics></math></span></span></div></form>
+<div class="svar">
+<div class="clip" data-more="false"><output class="mat">
+<div class="result-line" data-sign="gives"><span class="math" role="math" aria-label="gir x er lik minus kvadratroten av 3 eller x er lik kvadratroten av 3"><span class="math-part"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-hidden="true"><semantics><mrow><mo>→</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">\rightarrow x </annotation></semantics></math></span></span><wbr><span class="math-part"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-hidden="true"><semantics><mrow><mo form="infix">=</mo><mrow><mo>−</mo><msqrt><mn>3</mn></msqrt></mrow></mrow><annotation encoding="application/x-tex">= {-\sqrt{3}} </annotation></semantics></math></span></span><wbr><span class="math-part"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-hidden="true"><semantics><mrow><mo form="infix">∨</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">\lor x </annotation></semantics></math></span></span><wbr><span class="math-part"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" aria-hidden="true"><semantics><mrow><mo form="infix">=</mo><msqrt><mn>3</mn></msqrt></mrow><annotation encoding="application/x-tex">= \sqrt{3}</annotation></semantics></math></span></span></span></div></output><span class="clip-mark" aria-hidden="true">…</span></div>
+<button type="button" class="ikonknapp cas-flip" aria-label="Vis desimalsvar (rad 1)" title="Vis desimalsvar (rad 1)"><span aria-hidden="true">≈</span></button></div></div>
+<div class="cas-side">
+<button type="button" class="ikonknapp" aria-label="Slett rad 1" title="Slett rad 1"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div></li></ol>
 </body>
 </html>

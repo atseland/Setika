@@ -35,7 +35,7 @@ interface Painter {
   ctx: CanvasRenderingContext2D;
   color: (name: string) => string;
   font: string;
-  /** Navn og objekttekster står i kursiv STIX (--font-matte), slik grafikk.md ber om. */
+  /** Navn og objekttekster står i valgt matematikkskrift i kursiv (--font-matte), slik grafikk.md ber om. */
   matte: string;
   /** Skriften til tallene på aksene (mono, dempet), slik grafikk.md ber om. */
   mono: string;

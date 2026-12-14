@@ -42,7 +42,7 @@
 .knapperad { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* Tekst */
-.mat { font-family: "STIX Two Text", "Cambria Math", "Times New Roman", serif; font-size: 21px; line-height: 1.35; color: var(--blekk); font-variant-numeric: lining-nums; }
+.mat { font-family: var(--font-matte); font-size: 21px; line-height: 1.35; color: var(--blekk); font-variant-numeric: lining-nums; }
 .mat i { font-style: italic; }
 .mat sup { font-size: .66em; line-height: 0; vertical-align: .62em; }
 .mat sub { font-size: .66em; line-height: 0; }
@@ -157,13 +157,13 @@
 .g-lapp { position: absolute; white-space: nowrap; pointer-events: none; }
 .g-tall-h { font: 400 14px/1 var(--font-mono); color: var(--blekk-dempet); }
 .g-navn-h { padding: 0 4px; border-radius: 4px; background: var(--flate); font: italic 400 24px/1.1 "STIX Two Text", "Cambria Math", serif; }
-.g-punkt-h { padding: 0 4px; border-radius: 4px; background: var(--flate); font: italic 400 21px/1.1 "STIX Two Text", "Cambria Math", serif; color: var(--blekk); }
+.g-punkt-h { padding: 0 4px; border-radius: 4px; background: var(--flate); font: italic 400 21px/1.1 var(--font-matte); color: var(--blekk); }
 .farge-matte { color: var(--matte); } .farge-fysikk { color: var(--fysikk); } .farge-blekk { color: var(--blekk); }
 
 /* Matematisk tastatur */
 .tastatur { position: absolute; bottom: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 20px; background: var(--flate); border-top: 1.5px solid var(--kontur); }
 .tastgrid { display: grid; grid-template-columns: repeat(4, 72px); grid-auto-rows: 48px; gap: 8px; }
-.tastknapp { display: grid; place-items: center; padding: 0; border: 1.5px solid var(--kontur); border-radius: var(--radius-s); background: var(--flate); color: var(--blekk); font: 400 19px/1 "STIX Two Text", "Cambria Math", serif; cursor: pointer; }
+.tastknapp { display: grid; place-items: center; padding: 0; border: 1.5px solid var(--kontur); border-radius: var(--radius-s); background: var(--flate); color: var(--blekk); font: 400 19px/1 var(--font-matte); cursor: pointer; }
 .tastknapp:hover { border-color: var(--blekk); }
 .tastknapp.tall { font: 400 19px/1 var(--font-mono); background: var(--papir); }
 .tastknapp.handling { font: 500 16px/1 var(--font-tekst); gap: 8px; display: flex; justify-content: center; align-items: center; }
@@ -227,20 +227,15 @@
 .menyvalg.to-linjer { min-height: 60px; padding: 8px 12px; align-items: flex-start; }
 .menyvalg.to-linjer .ik { margin-top: 2px; }
 
-/* ---------- Versjon 3: kort på papir ----------
-   Arbeidsflaten er papir; paneler, grafikk og editor ligger som kort med luft rundt.
-   Dybde vises med flate og linje, ingen skygger. */
-.kropp { padding: 0 12px 12px; gap: 12px; }
+/* Paneler deler arbeidsflaten. Frittstående kort beholder sin egen kant. */
+.kropp { padding: 0; gap: 1px; }
 .grafikk { border: 1px solid var(--linje); border-radius: var(--radius-xl); }
 .tastatur { border: 1px solid var(--linje); border-radius: var(--radius-xl); }
 .kort { display: flex; flex-direction: column; min-height: 0; background: var(--flate); border: 1px solid var(--linje); border-radius: var(--radius-xl); overflow: hidden; }
 .korthode { flex: none; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--linje); }
 .korthode h2 { margin: 0; font: 700 20px/1.2 var(--font-display); letter-spacing: -.01em; }
 
-/* Arbeidsområder i toppfeltet: piller */
-.hovedfane { align-self: center; min-height: var(--mal-min); padding: 0 12px; border-radius: var(--radius-pille); font-size: 16px; }
-.hovedfane:hover { box-shadow: inset 0 0 0 1px var(--kontur); }
-.hovedfane[aria-selected="true"] { background: var(--matte-flate); color: var(--blekk); box-shadow: inset 0 0 0 1.5px var(--matte); font-weight: 700; }
+.hovedfane { align-self: stretch; min-height: var(--mal-min); padding: 0 12px; border-radius: 0; font-size: 16px; }
 .filknapp { display: inline-flex; align-items: center; gap: 10px; min-height: calc(var(--mal-min) + 4px); padding: 4px 10px 4px 12px; border: 1px solid transparent; border-radius: var(--radius-m); background: transparent; color: var(--blekk); text-align: left; cursor: pointer; }
 .filknapp:hover, .filknapp[aria-expanded="true"] { border-color: var(--kontur); background: var(--flate); }
 
@@ -275,7 +270,7 @@
 /* ---------- Versjon 4: mindre støy ----------
    Ett felles inntastingsfelt nederst i panelet, verktøy der de brukes. */
 .liste { flex: 1 1 auto; min-height: 0; overflow: hidden; list-style: none; margin: 0; padding: 0; }
-.komponist { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; padding: var(--komponist-luft); border-top: 1px solid var(--linje); background: var(--flate); }
+.komponist { position: relative; flex: none; display: flex; flex-direction: column; gap: 8px; padding: var(--komponist-luft); border-top: 1px solid var(--linje); background: var(--papir); }
 .komponist .linje { display: flex; gap: 8px; align-items: center; }
 .inntasting { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0; min-height: var(--komponist-felt); padding: 2px 2px 2px 14px; border: 1.5px solid var(--kontur); border-radius: var(--radius-m); background: var(--flate); }
 .inntasting:hover { border-color: var(--blekk); }
@@ -285,7 +280,7 @@
 .inntasting input:focus { outline: none; }
 .inntasting input::placeholder { color: var(--blekk-dempet); opacity: 1; }
 .inntasting .ikonknapp { color: var(--blekk-dempet); }
-/* Mattefeltet (MathLive, B15): matte i STIX som svarene, ingen egen fokusring (bare vår), ingen
+/* Mattefeltet (MathLive, B15): valgt matematikkskrift, ingen egen fokusring (bare vår), ingen
    knapper inne i feltet. Fargene til markør, merking og boksen markøren står i følger temaet. */
 .mattefelt { flex: 1 1 auto; min-width: 0; }
 .mattefelt math-field { display: block; width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--blekk); font-size: 20px; --caret-color: var(--blekk); --selection-background-color: color-mix(in srgb, var(--fokus) 35%, transparent); --selection-color: var(--blekk); --contains-highlight-background-color: color-mix(in srgb, var(--matte) 10%, transparent); --placeholder-color: var(--blekk-dempet); --placeholder-opacity: 1; --text-highlight-background-color: transparent; --primary-color: var(--matte); }
@@ -309,18 +304,16 @@
 .tomtilstand { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; padding: 24px; }
 
 /* Send-knapp inne i inntastingsfeltet: feltet får plassen */
-.sendknapp { flex: none; display: inline-grid; place-items: center; width: var(--sendknapp); height: var(--sendknapp); margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-s); background: var(--blekk); color: var(--pa-blekk); cursor: pointer; }
-.sendknapp:hover { background: var(--matte); }
+.sendknapp { flex: none; display: inline-grid; place-items: center; width: var(--sendknapp); height: var(--sendknapp); margin-left: 4px; padding: 0; border: 0; border-radius: var(--radius-m); background: var(--matte); color: var(--pa-primar); cursor: pointer; }
+.sendknapp:hover { background: var(--primar); }
 .sendknapp .ik { width: 24px; height: 24px; stroke-width: 2.4; }
 [data-theme="dark"] .sendknapp { background: var(--matte); }
 [data-theme="dark"] .sendknapp:hover { background: var(--teal); }
-/* Send-knappen som i chat-apper: rund med pil opp */
-.sendknapp { border-radius: 50%; }
 
 .menyvalg[role="menuitemradio"] .hake { width: 22px; flex: none; color: var(--matte); }
 .tabell.tett td { height: 36px; }
 
-/* Verktøyhode øverst i grafikkortet (2D og 3D), i høydeflukt med .panelhode (60px). */
+/* Felles verktøyhode over 2D og 3D. Responsiv gruppering i verktoy.css. */
 .verktoyhode { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; min-width: 0; padding: 0 10px; overflow: hidden; background: var(--flate); border-bottom: 1px solid var(--linje); z-index: 2; }
 .verktoyhode-rom { flex: 1 1 auto; min-width: 4px; }
 .verktoyhode-hale { flex: none; display: flex; align-items: center; }
@@ -355,7 +348,7 @@
 .formelfelt.er-fokus { border-color: var(--blekk); outline: 3px solid var(--fokus); outline-offset: 2px; }
 
 /* Kalkulator: display og tastatur side om side */
-.kalk-tast { display: grid; place-items: center; min-height: 76px; padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-m); background: var(--papir); color: var(--blekk); font: 400 20px/1 "STIX Two Text", "Cambria Math", serif; cursor: pointer; }
+.kalk-tast { display: grid; place-items: center; min-height: 76px; padding: 0 4px; border: 1px solid transparent; border-radius: var(--radius-m); background: var(--papir); color: var(--blekk); font: 400 20px/1 var(--font-matte); cursor: pointer; }
 .kalk-tast:hover { border-color: var(--kontur); }
 .kalk-tast.tall { background: var(--flate); border-color: var(--kant-tydelig); font: 500 24px/1 var(--font-mono); }
 .kalk-tast.tall:hover { border-color: var(--kontur); }

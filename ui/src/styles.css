@@ -179,7 +179,7 @@ button[aria-disabled="true"] {
   min-height: 0;
 }
 
-/* Vist matematikk er MathML, satt av nettleseren i STIX Two Math (token --font-matte). Fargen
+/* Vist matematikk er MathML, satt av nettleseren i valgt matematikkskrift (token --font-matte). Fargen
    arves fra teksten rundt, så tema, høy kontrast og utskrift virker som for annen tekst. */
 math {
   font-family: var(--font-matte);

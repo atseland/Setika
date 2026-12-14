@@ -1,4 +1,4 @@
-/* Skallet: toppfelt, kort på papir med fast bredde, panelhode og Visning. Bruker designets klasser
+/* Skallet: toppfelt, sammenhengende paneler, panelhode og Visning. Bruker designets klasser
    (design/components.css) og tokens. Importeres sist i App.tsx. */
 
 .app {
@@ -28,7 +28,7 @@ header {
   z-index: var(--z-navigator);
 }
 
-/* Toppfeltet ligger rett på papir. */
+/* Fast petrol i begge temaer. Menyer følger dokumenttemaet. */
 .topbar {
   display: flex;
   align-items: center;
@@ -36,8 +36,8 @@ header {
   gap: 8px 12px;
   min-height: var(--toppfelt);
   padding: 0 12px 0 16px;
-  background: var(--papir);
-  color: var(--blekk);
+  background: var(--topp);
+  color: var(--topp-tekst);
   font-size: 17px;
 }
 
@@ -244,14 +244,14 @@ header {
   cursor: pointer;
 }
 
-/* Kortene står på papir med 12 pikslers mellomrom. */
+/* Delt arbeidsflate med en smal skillelinje og et bredere draområde. */
 .workspace {
   position: relative;
   display: flex;
   flex: 1;
-  gap: 12px;
+  gap: 1px;
   min-height: 0;
-  padding: 0 12px 12px;
+  background: var(--linje);
   overflow: hidden;
 }
 
@@ -262,8 +262,8 @@ header {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--linje);
-  border-radius: var(--radius-l);
+  border: 0;
+  border-radius: 0;
   background: var(--flate);
   overflow: hidden;
 }
@@ -271,15 +271,15 @@ header {
 .workspace > .panel-fast {
   flex: 0 0 var(--bredde);
   /* Grafikken beholder minst 320 px, også når vinduet blir smalere enn den lagrede bredden. */
-  max-width: calc(100% - 332px);
+  max-width: calc(100% - 321px);
 }
 
 /* Delelinjen står i mellomrommet etter det første panelet (designets .delelinje). */
 .workspace > .panel-splitter {
   position: absolute;
   top: 0;
-  bottom: 12px;
-  left: calc(12px + min(var(--bredde), 100% - 356px));
+  bottom: 0;
+  left: calc(min(var(--bredde), 100% - 321px) - 6px);
   z-index: var(--z-local-top);
 }
 
@@ -377,4 +377,54 @@ header {
     flex: 0 0 auto;
     height: max(420px, 80vh);
   }
+}
+
+.topbar :is(.filknapp, .topbar-actions > button, .hovedfane) {
+  color: var(--topp-tekst);
+  border-color: transparent;
+  --focus: var(--topp-valgt);
+  --fokus: var(--topp-valgt);
+}
+.topbar .filstatus { color: #c3d3d5; }
+.topbar .skille { background: #547078; }
+.topbar :is(.filknapp, .topbar-actions > button, .hovedfane):is(:hover, [aria-expanded="true"]) {
+  color: white;
+  background: #234750;
+}
+.topbar .hovedfane { align-self: stretch; border-radius: 0; }
+.topbar .hovedfane[aria-selected="true"] {
+  color: var(--topp-valgt);
+  background: transparent;
+  box-shadow: inset 0 -4px var(--topp-valgt);
+}
+.topbar .hovedfane:focus-visible { outline-offset: -4px; }
+.topbar .logo rect { fill: none; stroke: none; }
+.topbar .logo path { stroke: var(--topp-valgt); }
+@media (max-width: 680px) { .task-row { flex-wrap: wrap; } }
+.task-row .fane { border-radius: 0; }
+.task-row .fane[aria-selected="true"] { box-shadow: inset 0 -3px var(--matte); }
+.task-row .delivery-actions { flex-wrap: wrap; max-width: 100%; }
+.delivery-actions .tekstknapp.kant {
+  border-color: var(--kontur);
+  background: var(--flate);
+}
+.delivery-actions .tekstknapp.kant:hover { border-color: var(--matte); }
+.delivery-actions .segment {
+  position: relative;
+  margin-inline-start: 8px;
+  border-color: transparent;
+  background: transparent;
+}
+.delivery-actions .segment::before {
+  content: "";
+  position: absolute;
+  inset: 6px auto 6px -9px;
+  width: 1px;
+  background: var(--kontur);
+}
+.delivery-actions .segment button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--matte);
+  box-shadow: inset 0 -3px var(--matte);
+  border-radius: 0;
 }

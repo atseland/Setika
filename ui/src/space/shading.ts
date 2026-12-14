@@ -10,14 +10,14 @@ const LIGHT: [number, number, number] = (() => {
 
 /** Antall trinn i fyllet. */
 export const STEPS = 6;
-/** Flater: 7–22 % etter hvor mye biten vender mot lyset. */
-export const SURFACE_OPACITY = [0.07, 0.1, 0.13, 0.16, 0.19, 0.22];
 /** Legemer: 5–16 %, mørkest på sidene som vender bort fra lyset. */
 export const SOLID_OPACITY = [0.05, 0.072, 0.094, 0.116, 0.138, 0.16];
 
 export interface Shape {
   /** Hver kant deles av nøyaktig to trekanter. */
   closed: boolean;
+  /** Bruk den samme kanttellingen til å skille rand fra hjelpenett. */
+  boundary?: (a: number, b: number) => boolean;
   sphere?: { center: [number, number, number]; radius: number };
 }
 
@@ -54,7 +54,14 @@ export function classify(
       edges.set(key, (edges.get(key) ?? 0) + 1);
     }
   }
-  for (const uses of edges.values()) if (uses !== 2) return { closed: false };
+  for (const uses of edges.values())
+    if (uses !== 2) {
+      return {
+        closed: false,
+        boundary: (a, b) =>
+          edges.get(Math.min(id[a], id[b]) * stride + Math.max(id[a], id[b])) === 1,
+      };
+    }
   // Kule: alle hjørner like langt fra midten av omrisset.
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];

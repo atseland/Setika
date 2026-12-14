@@ -2,7 +2,7 @@ Kode: ui/src/components/answers/AnswerPanel.tsx, ui/src/components/view/AdjustFi
 
 # Besvarelse
 
-Panelet til høyre for arbeidsområdet (`section.answer-panel`) som setter sammen svaret på den valgte oppgaven. Eleven slår det på og av med «Besvarelse» i toppfeltet. Motoren regner ut alt (`answer_view`); panelet viser det og sender elevens valg. Panelet står ved siden av alle arbeidsområdene, er `min(400px, 42%)` bredt og har `linje`-kant til venstre.
+Panelet til høyre for arbeidsområdet (`section.answer-panel`) som setter sammen svaret på den valgte oppgaven. Eleven slår det på og av med «Besvarelse» i oppgaveraden. Motoren regner ut alt (`answer_view`); panelet viser det og sender elevens valg. Panelet står ved siden av alle arbeidsområdene, er `min(400px, 42%)` bredt og har `linje`-kant til venstre.
 
 - **Hode** (`.answer-head`): «Besvarelse» og en status (`.answer-status`): «Alle deloppgaver har svar» eller «Mangler svar: a), c)». Statusen står bare når oppgaven har deloppgaver.
 - **Seksjon per deloppgave** (`.answer-section`, overskrift `b)`): radene fra CAS-loggen, figuren og svarfeltet. Brukeren har valgt alfabetisk rekkefølge for bokstavene fra CAS og regneark. «Endre navn» flytter også svaret og utsnittet. Rader uten merke samles i en første seksjon uten bokstav. En seksjon uten svar får merknaden «Mangler svar» (`.answer-missing`).

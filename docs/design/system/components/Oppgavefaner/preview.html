@@ -1,0 +1,32 @@
+<!-- @dsCard group="Rammeverk" height=55 width=1200 -->
+<!doctype html>
+<html lang="nb" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Oppgavefaner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Figtree:wght@600;700;800&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="../../../../../ui/src/design/tokens.css">
+<link rel="stylesheet" href="../../../../../ui/src/design/components.css">
+<link rel="stylesheet" href="../../../../../ui/src/styles.css">
+<link rel="stylesheet" href="../../../../../ui/src/styles/tasks.css">
+<link rel="stylesheet" href="../../../../../ui/src/styles/answers.css">
+<link rel="stylesheet" href="../../../../../ui/src/styles/delivery.css">
+<link rel="stylesheet" href="../../../../../ui/src/styles/shell.css">
+<style>body { margin: 0; background: var(--flate); color: var(--blekk); max-width: 1200px }</style>
+</head>
+<body>
+<!-- Statisk eksempel fra Mac-appen. -->
+
+<nav class="task-row" aria-label="Oppgaver">
+<div class="task-tabs" role="tablist" aria-label="Oppgave">
+<div class="task-tab active">
+<button type="button" class="fane" role="tab" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight" data-task="1" aria-selected="true" tabindex="0" title="Dobbeltklikk for å gi nytt navn. Dra eller bruk Alt+Shift+←/→ for å flytte" draggable="false">Oppgave 1</button></div></div>
+<button type="button" class="task-add" aria-label="Ny oppgave" title="Ny oppgave"><svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button><span class="fyll"></span>
+<div class="delivery-actions">
+<button type="button" class="answer-toggle-panel" aria-pressed="false" title="Vis besvarelsen ved siden av arbeidet">Besvarelse</button>
+<div class="segment" role="group" aria-label="Visning">
+<button type="button" aria-pressed="true">Arbeid</button>
+<button type="button" aria-pressed="false">Forhåndsvis PDF</button></div>
+<button type="button" class="tekstknapp kant" aria-busy="false" aria-disabled="false">Eksporter PDF …</button></div></nav>
+</body>
+</html>

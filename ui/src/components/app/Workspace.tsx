@@ -222,7 +222,7 @@ export default function Workspace() {
   let main!: HTMLElement;
   const [room, setRoom] = createSignal(0);
   onSettled(() => {
-    const watch = new ResizeObserver(() => setRoom(main.clientWidth - 24 - 12));
+    const watch = new ResizeObserver(() => setRoom(main.clientWidth - 1));
     watch.observe(main);
     return () => watch.disconnect();
   });

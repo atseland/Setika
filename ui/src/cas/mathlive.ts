@@ -61,7 +61,7 @@ function fieldFaces(stix: boolean) {
   const LATIN = "U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2212";
   const GREEK = "U+0370-03FF";
   const face = (family: string, style: string, weight: number, url: string, range: string) =>
-    `@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(${stix ? url : lete});unicode-range:${range}}`;
+    `@font-face{font-family:${family};font-style:${style};font-weight:${weight};font-display:swap;src:url(${stix || style === "italic" || weight === 700 ? url : lete});unicode-range:${range}}`;
   return [
     face("KaTeX_Main", "normal", 400, textRegular, LATIN),
     face("KaTeX_Main", "italic", 400, textItalic, LATIN),
@@ -98,7 +98,9 @@ export function loadMathlive() {
         style.textContent = fieldFaces(document.documentElement.dataset.mathFont === "stix");
       };
       updateFont();
-      new MutationObserver(updateFont).observe(document.documentElement, { attributeFilter: ["data-math-font"] });
+      new MutationObserver(updateFont).observe(document.documentElement, {
+        attributeFilter: ["data-math-font"],
+      });
       document.head.append(style);
       return mathlive;
     })

@@ -161,9 +161,14 @@ export default function MathField(props: {
       element.shadowRoot?.addEventListener("focusin", (event) => placeCaret(event.target));
       // Tastemottakeren får høyden bare fra en tom linje (`line-height: 0.5`), og den kan falle
       // til 0 (sett etter språkbytte i Innstillinger). Med 0 × 0 tar Chromium ikke imot tekst.
-      const sinkSize = document.createElement("style");
-      sinkSize.textContent = ".ML__keyboard-sink { min-width: 1px; min-height: 1px; }";
-      element.shadowRoot?.append(sinkSize);
+      const fieldStyle = document.createElement("style");
+      // Lete har kursiv som matematiske Unicode-tegn, mens MathLive setter vanlige bokstaver
+      // i kursiv. La nettleseren skråstille den rette skriften i stedet for å merke den kursiv.
+      fieldStyle.textContent = `
+        .ML__keyboard-sink { min-width: 1px; min-height: 1px; }
+        :host .ML__mathit { font-family: var(--felt-variabel, KaTeX_Math); font-style: italic; }
+      `;
+      element.shadowRoot?.append(fieldStyle);
       element.addEventListener("move-out", (event) => {
         const { direction }: MoveOutEvent = event.detail;
         if (direction !== "upward" && direction !== "downward") return;

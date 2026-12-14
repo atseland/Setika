@@ -20,7 +20,7 @@ import { t, type Key } from "../../i18n";
 import { app, tool } from "../../state/layout";
 import { mathGroups, operationOf, pendingOperation, operationId } from "../../toolbox/workTools";
 import ContextMenu from "../common/ContextMenu";
-import { iconPath, ToolIcon } from "../common/Icon";
+import { ToolIcon } from "../common/Icon";
 
 interface Group {
   label: Key;
@@ -29,6 +29,11 @@ interface Group {
   core?: CoreTool;
   shortcut?: number;
 }
+function family(group: Group) {
+  if (group.icon === "move" || group.icon === "graph") return group.icon;
+  return ["algebra", "solve", "analysis"].includes(group.icon) ? "algebra" : "geometry";
+}
+
 function groups(space: boolean, compact: boolean): Group[] {
   const cores = coreOfApp(space ? "threeD" : "cas");
   const geo = (i: number): Group => {
@@ -189,6 +194,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                 "verktoy-gruppe",
                 { "er-valgt": pressed(g), "har-varianter": variants(), menygruppe: !g.core },
               ]}
+              data-family={family(g)}
               data-group-index={i()}
             >
               <button
@@ -258,13 +264,14 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
             x={m().x}
             y={m().y}
             label={t(m().group.label)}
+            toolFamily={family(m().group)}
             returnFocus={m().opener}
             onClose={() => setMenu(undefined)}
             sections={m().group.sections.map((s) => ({
               heading: s.title ? t(s.title) : undefined,
               items: s.tools.map((id) => ({
                 label: displayTitle(id),
-                icon: iconPath(iconFor(id)),
+                toolIcon: iconFor(id),
                 checked: operationOf(id) ? undefined : tool() === id,
                 run: () => selectTool(id),
               })),

@@ -5,6 +5,7 @@ Kode: ui/src/components/common/ContextMenu.tsx, ui/src/shared/popup.ts, ui/src/d
 Menyer for Arkiv, høyreklikk og ⋯ på rader, «Flere» under neste steg, tolkningsmerket i CAS og varianter av verktøy.
 
 - `.meny` har `role="menu"` og `.menyvalg` har `role="menuitem"` (`menuitemradio` med `aria-checked` for valg). Valget har ikon først, tekst og eventuell hurtigtast i `.snarvei` til høyre.
+- Variantmenyene bruker samme verktøyikon og familiefarge som hovedknappen. Navnet vises ved siden av ikonet.
 - Hurtigtasten skrives for plattformen (`shortcut()` i `ui/src/shared/shortcuts.ts`): `Ctrl+D` på Windows og Chromebook, `⌘D` på Mac.
 - Menyvalg som åpner en dialog, slutter med « …». Slett står alltid sist, etter en skillelinje, med navnet på objektet.
 - Grupper skilles med `<hr>` og eventuelt en `.merkelapp`.

@@ -3,7 +3,7 @@
    fra designsystemet. */
 .workspace > .panel.panel-probability {
   flex-direction: row;
-  gap: 12px;
+  gap: 1px;
   min-width: 0;
   border: 0;
   border-radius: 0;
@@ -35,8 +35,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--linje);
-  border-radius: var(--radius-l);
+  border: 0;
+  border-radius: 0;
   background: var(--flate);
   overflow: hidden;
 }

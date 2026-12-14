@@ -36,6 +36,8 @@
 
 .python-code-card,
 .python-result-card {
+  border: 0;
+  border-radius: 0;
   min-width: 0;
 }
 
@@ -47,6 +49,11 @@
   flex: var(--split-output, 45) 1 0;
 }
 
+.python-panel .python-splitter {
+  background: linear-gradient(to right, var(--flate) calc(50% - 0.5px), var(--linje) calc(50% - 0.5px) calc(50% + 0.5px), var(--flate) calc(50% + 0.5px));
+  border-radius: 0;
+}
+
 /* Dobbeltklikk på delelinjen: resultatet får hele bredden. */
 .python-panel[data-full] .python-code-card {
   display: none;
@@ -56,7 +63,7 @@
 @container (max-width: 900px) {
   .python-panel[data-layout="auto"] {
     flex-direction: column;
-    gap: 12px;
+    gap: 1px;
     overflow: auto;
   }
 
@@ -77,7 +84,7 @@
 
 .python-panel[data-layout="stacked"] {
   flex-direction: column;
-  gap: 12px;
+  gap: 1px;
   overflow: auto;
 }
 
@@ -94,7 +101,7 @@
 /* Editorhodet */
 .python-head {
   position: relative;
-  padding-left: 8px;
+  padding-left: 16px;
 }
 
 .python-program-name {
