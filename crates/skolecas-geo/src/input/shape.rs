@@ -134,6 +134,24 @@ impl Construction {
             .collect()
     }
 
+    /// Lag en glider med verdien 1 og navnet `name`, som et hjelpeobjekt (`auxiliary`): en rad
+    /// eier den, og navnet er ikke et navn eleven skriver (G1, brukerens valg 2026-12-14). Navnet
+    /// må være ledig og gyldig.
+    pub fn add_hidden_slider(&mut self, name: &str) -> Result<ObjectId, GeoError> {
+        self.transaction(|c| {
+            if c.name_taken(name) {
+                return Err(GeoError::NameInUse(name.to_owned()));
+            }
+            let id = c.insert(Some(name.to_owned()), Definition::Expression(Expr::int(1)))?;
+            c.dress(id, true)?;
+            c.edit(|state| {
+                state.get_mut(id)?.auxiliary = true;
+                Ok(())
+            })?;
+            Ok(id)
+        })
+    }
+
     /// Utseendet et inntastet objekt får: glider på frie tall og, for nye objekter, farge etter
     /// tur.
     pub(super) fn dress(&mut self, id: ObjectId, new: bool) -> Result<(), GeoError> {

@@ -193,7 +193,10 @@ pub(super) fn collect_sources(
                     Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
                     _ => BTreeSet::new(),
                 };
-                let blocked = |n: &String| locals.is_below(n) || own_below.contains(n);
+                let blocked = |n: &String| {
+                    (locals.is_below(n) || own_below.contains(n))
+                        && !saved.sliders.iter().any(|s| s.name == *n)
+                };
                 let below: Vec<String> = shown
                     .free_symbols()
                     .into_iter()
@@ -208,6 +211,10 @@ pub(super) fn collect_sources(
                 && let Some(point) = complex_point(e)
             {
                 answer = Ok(point);
+            }
+            // Bare grafen følger raden sine glidere; svaret og radene under har `a` fritt (G1).
+            if let Ok(shown) = &answer {
+                answer = Ok(with_own_sliders(shown, saved, c));
             }
             answers.push(answer);
         }
@@ -235,6 +242,31 @@ pub(super) fn collect_sources(
         built.push(full);
     }
     answers
+}
+
+/// `expr` med navnene raden eier glidere for (`a`), byttet ut med gliderne (G1, brukerens valg
+/// 2026-12-14). Det er den eneste veien fra radens `a` til objektet: grafen følger gliderne,
+/// mens svaret og alle andre rader har `a` som et fritt navn. Parametrene til en funksjon
+/// skygger for gliderne.
+fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
+    let hidden: HashMap<&str, &str> = saved
+        .sliders
+        .iter()
+        .filter_map(|s| Some((s.name.as_str(), c.get(s.id)?.name.as_str())))
+        .collect();
+    if hidden.is_empty() {
+        return expr.clone();
+    }
+    let params: BTreeSet<&String> = match expr {
+        Expr::Assign { params: Some(p), .. } => p.iter().collect(),
+        _ => BTreeSet::new(),
+    };
+    rewrite(expr, &|e| match e {
+        Expr::Symbol(name) if !params.contains(name) => {
+            hidden.get(name.as_str()).map(|h| Expr::symbol((*h).to_owned()))
+        }
+        _ => None,
+    })
 }
 
 /// Er objektet rad `row` (fra 1) viser, det raden sier nå? Skrives en vist rad om til noe

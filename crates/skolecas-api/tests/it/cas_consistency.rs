@@ -30,8 +30,10 @@ fn repaired_function_appears_but_deliberately_hidden_one_stays_hidden() {
 #[test]
 fn inherited_slider_is_symbolic_only_in_the_display() {
     let mut s = Session::new();
-    put(&mut s, 1, "f(x) := a*x");
-    s.cas_show_with(1, true, skolecas_geo::Sliders::Create);
+    // En glider eleven lager selv er felles for alle rader (G1).
+    put(&mut s, 1, "a := 1");
+    s.cas_show(1, true);
+    put(&mut s, 2, "f(x) := a*x");
     put(&mut s, 3, "g(x) := f(x)+1");
     put(&mut s, 4, "h(x) := g(x)+1");
     put(&mut s, 5, "h(2)");

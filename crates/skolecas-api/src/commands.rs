@@ -164,6 +164,7 @@ registry! {
         "cas_interpret" => Core,
         "cas_move_to_space" => Core,
         "cas_show" => Core,
+        "cas_use_values" => Core,
         "conic_form" => Conic,
         "customtool_copy" => CustomTools,
         "customtool_create" => CustomTools,

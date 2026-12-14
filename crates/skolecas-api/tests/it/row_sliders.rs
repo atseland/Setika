@@ -1,0 +1,251 @@
+//! Gliderne eies av raden som lagde dem (G1, brukerens valg 2026-12-14).
+
+use skolecas_api::{CasMode, CasResult, CasRowDto, DrawItem, Session, Viewport};
+use skolecas_geo::Sliders;
+
+fn eval(s: &mut Session, row: usize, text: &str) -> CasRowDto {
+    match s.cas_eval(row, text, CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{text}: {error:?}"),
+    }
+}
+
+fn make_sliders(s: &mut Session, row: usize) -> CasRowDto {
+    match s.cas_show_with(row, true, Sliders::Create) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{error:?}"),
+    }
+}
+
+fn output(s: &Session, row: usize) -> String {
+    s.cas_rows()[row - 1].output.clone().map(|o| o.text).unwrap_or_default()
+}
+
+fn slider_id(s: &Session, row: usize, name: &str) -> u64 {
+    s.cas_rows()[row - 1].row_sliders.iter().find(|x| x.name == name).unwrap().id
+}
+
+/// Gliderne til raden, som `(navn, verdi)`.
+fn values(s: &Session, row: usize) -> Vec<(String, f64)> {
+    s.cas_rows()[row - 1].row_sliders.iter().map(|r| (r.name.clone(), r.slider.value)).collect()
+}
+
+fn set(s: &mut Session, row: usize, name: &str, value: f64) {
+    assert!(s.set_slider(slider_id(s, row, name), value, None), "{name}");
+}
+
+/// Punktene på grafen til objektet raden viser, i et fast utsnitt.
+fn graph(s: &Session, row: usize) -> Vec<[f64; 2]> {
+    let object = s.cas_rows()[row - 1].object.expect("raden viser et objekt");
+    let vp = Viewport {
+        xmin: -5.0,
+        xmax: 5.0,
+        ymin: -50.0,
+        ymax: 50.0,
+        width_px: 400.0,
+        height_px: 400.0,
+    };
+    s.draw_list("graphics", &vp)
+        .items
+        .into_iter()
+        .find_map(|i| match i {
+            DrawItem::Polyline { points, object: Some(o), .. } if o == object => Some(points),
+            _ => None,
+        })
+        .expect("grafen er tegnet")
+}
+
+fn new_session_from(s: &Session) -> Session {
+    let dir = std::env::temp_dir().join(format!("skolecas-row-sliders-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("rad.skcas");
+    skolecas_doc::save(&s.to_document().unwrap(), &path).unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&skolecas_doc::load(&path).unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    loaded
+}
+
+#[test]
+fn a_general_answer_stays_general_when_the_row_has_sliders() {
+    let mut s = Session::new();
+    let f = eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    assert_eq!(f.undefined_names, ["a", "k"]);
+    let made = make_sliders(&mut s, 1);
+    assert_eq!(made.row, 1);
+    // Ingen gliderrader settes inn over raden.
+    assert_eq!(s.cas_rows().len(), 1);
+    assert!(s.cas_rows()[0].undefined_names.is_empty());
+    eval(&mut s, 2, "Løs(f'(x) = 0; x)");
+    let before = output(&s, 2);
+    assert!(before.contains("1/k"), "{before}");
+    for (name, value) in [("a", 3.0), ("k", 2.0)] {
+        set(&mut s, 1, name, value);
+    }
+    assert_eq!(output(&s, 2), before);
+    assert_eq!(output(&s, 1), "f(x) = a*x*e^(-x*k)", "{:?}", s.cas_rows()[0]);
+}
+
+#[test]
+fn the_row_below_can_solve_for_the_names_of_the_row_above() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    // Gliderne står på 1 og 1 her; likningen skal likevel løses for a og b.
+    eval(&mut s, 2, "Løs(f(1) = 3, f(2) = 9; a, b)");
+    let solved = output(&s, 2);
+    assert!(solved.contains("a = 2") && solved.contains("b = 1"), "{solved}");
+    set(&mut s, 1, "a", 4.0);
+    assert_eq!(output(&s, 2), solved);
+}
+
+#[test]
+fn two_rows_own_their_own_a() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x");
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 1);
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 5.0);
+    assert_eq!(values(&s, 1), [("a".to_string(), 2.0)]);
+    assert_eq!(values(&s, 2), [("a".to_string(), 5.0)]);
+    assert_ne!(slider_id(&s, 1, "a"), slider_id(&s, 2, "a"));
+    // Hver graf følger sin egen glider.
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - 2.0 * x).abs() < 1e-6));
+    assert!(graph(&s, 2).iter().all(|[x, y]| (y - 5.0 * x * x).abs() < 1e-6));
+    set(&mut s, 1, "a", -1.0);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y + x).abs() < 1e-6));
+    assert_eq!(values(&s, 2), [("a".to_string(), 5.0)]);
+    // Ingen av dem er et navn en annen rad kan skrive: `a` er fortsatt udefinert.
+    let third = eval(&mut s, 3, "a + 1");
+    assert_eq!(third.output.unwrap().text, "a + 1");
+}
+
+#[test]
+fn the_button_is_only_offered_on_a_row_that_draws() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    eval(&mut s, 2, "f(1/k)");
+    eval(&mut s, 3, "Løs(a x + k = 0; x)");
+    eval(&mut s, 4, "a + k");
+    assert_eq!(s.cas_rows()[0].undefined_names, ["a", "k"]);
+    for row in 2..=4 {
+        assert!(s.cas_rows()[row - 1].undefined_names.is_empty(), "{:?}", s.cas_rows()[row - 1]);
+    }
+    // Er navnet definert over, er det ikke udefinert, og det er ingen knapp.
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    eval(&mut s, 2, "f(x) := a x");
+    assert!(s.cas_rows()[1].undefined_names.is_empty());
+}
+
+#[test]
+fn sliders_are_saved_and_reopened_with_their_owner() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    eval(&mut s, 2, "g(x) := a x");
+    make_sliders(&mut s, 1);
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.5);
+    set(&mut s, 1, "b", -3.0);
+    set(&mut s, 2, "a", 0.0);
+    let mut loaded = new_session_from(&s);
+    assert_eq!(values(&loaded, 1), [("a".to_string(), 2.5), ("b".to_string(), -3.0)]);
+    assert_eq!(values(&loaded, 2), [("a".to_string(), 0.0)]);
+    assert_eq!(loaded.cas_rows().len(), 2);
+    // Ingen rader har blitt lagt til for gliderne ved lasting.
+    assert!(loaded.cas_rows().iter().all(|r| r.row_sliders.len() <= 2));
+    assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - (2.5 * x * x - 3.0)).abs() < 1e-6));
+    // Gliderne er fortsatt levende etter åpning: å dra dem flytter grafen.
+    set(&mut loaded, 1, "b", 1.0);
+    assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - (2.5 * x * x + 1.0)).abs() < 1e-6));
+    // Og de følger raden når den slettes.
+    assert!(loaded.cas_delete(1));
+    assert_eq!(loaded.objects().len(), 2, "{:?}", loaded.objects());
+    assert_eq!(values(&loaded, 1), [("a".to_string(), 0.0)]);
+}
+
+#[test]
+fn deleting_the_row_removes_its_sliders_and_undo_brings_them_back() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 3.0);
+    assert_eq!(s.objects().len(), 3);
+    assert!(s.cas_delete(1));
+    assert!(s.cas_rows().is_empty());
+    assert!(s.objects().is_empty(), "{:?}", s.objects());
+    assert!(s.undo());
+    assert_eq!(s.objects().len(), 3);
+    assert_eq!(values(&s, 1), [("a".to_string(), 3.0), ("b".to_string(), 1.0)]);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - (3.0 * x * x + 1.0)).abs() < 1e-6));
+    assert!(s.redo());
+    assert!(s.objects().is_empty());
+    // Å slette en annen rad rører ikke gliderne.
+    assert!(s.undo());
+    eval(&mut s, 2, "1 + 1");
+    assert!(s.cas_delete(2));
+    assert_eq!(s.objects().len(), 3);
+}
+
+#[test]
+fn rewriting_the_row_drops_sliders_it_no_longer_uses() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    assert_eq!(s.objects().len(), 3);
+    // `b` er borte fra raden: glideren går med, `a` blir.
+    eval(&mut s, 1, "f(x) := a x^2");
+    let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names, ["a"]);
+    assert_eq!(s.objects().len(), 2, "{:?}", s.objects());
+    // Skrives raden uten navn, forsvinner alle.
+    eval(&mut s, 1, "f(x) := x^2");
+    assert!(values(&s, 1).is_empty());
+    assert_eq!(s.objects().len(), 1);
+    assert!(s.undo());
+    assert_eq!(values(&s, 1).len(), 1);
+}
+
+#[test]
+fn use_the_values_gives_a_text_with_a_decimal_point_and_a_free_name() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 3.0);
+    set(&mut s, 1, "k", 2.5);
+    let text = s.cas_use_values(1).unwrap();
+    assert_eq!(text, "g(x) := Bytt(f(x); a = 3, k = 2.5)");
+    // Teksten kjøres som den er, og gir en vanlig funksjon uten glidere.
+    let row = eval(&mut s, 2, &text);
+    assert!(row.error.is_none(), "{row:?}");
+    assert!(row.undefined_names.is_empty(), "{row:?}");
+    assert_eq!(output(&s, 2), "g(x) = 3*x*e^(-2.5*x)");
+    assert!(s.cas_rows()[1].row_sliders.is_empty());
+    let at3 = eval(&mut s, 3, "g(2)");
+    let value = at3.output.unwrap().text;
+    assert!(value.starts_with("0.04042"), "{value}"); // 6 e^(-5)
+    // `g` er tatt, så neste gang er navnet `h`.
+    assert!(s.cas_use_values(1).unwrap().starts_with("h(x) := "));
+    // Verdien null skrives som 0, og et negativt tall som tall.
+    set(&mut s, 1, "a", 0.0);
+    set(&mut s, 1, "k", -1.5);
+    assert!(s.cas_use_values(1).unwrap().ends_with("Bytt(f(x); a = 0, k = -1.5)"));
+}
+
+#[test]
+fn use_the_values_needs_a_row_with_sliders() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := x^2");
+    let CasResultErr(code) = CasResultErr::from(s.cas_use_values(1));
+    assert_eq!(code, "cas.noRowSliders");
+}
+
+struct CasResultErr(String);
+
+impl From<Result<String, skolecas_expr::Message>> for CasResultErr {
+    fn from(result: Result<String, skolecas_expr::Message>) -> Self {
+        Self(result.unwrap_err().code.into_owned())
+    }
+}

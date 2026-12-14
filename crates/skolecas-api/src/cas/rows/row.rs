@@ -24,6 +24,18 @@ pub(crate) struct Row {
     pub included: Option<bool>,
     /// Raden er en post fra sannsynlighetspanelet (B20); `input` er posten skrevet ut.
     pub post: Option<crate::probability::Post>,
+    /// Gliderne raden eier («Lag glidere», G1, brukerens valg 2026-12-14): bare raden og grafen den
+    /// viser følger dem, og de går med raden. Navnene i raden (`a`) står for dem i grafen
+    /// ([`super::source::graphics_source`]); i alle andre rader er `a` fortsatt et fritt navn.
+    pub sliders: Vec<RowSlider>,
+}
+
+/// En glider en rad eier: navnet slik raden skriver det, og tall-objektet (med et skjult navn)
+/// som holder verdien.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RowSlider {
+    pub name: String,
+    pub id: ObjectId,
 }
 
 impl Row {

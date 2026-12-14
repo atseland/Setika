@@ -3,8 +3,9 @@
 
 use super::locals::Locals;
 use super::row::Row;
+use super::row_sliders::{make_sliders, undefined_in};
 use super::source::graphics_source;
-use super::sync::{may_draw, set_shown};
+use super::sync::may_draw;
 use crate::ErrorDto;
 use crate::cas::engine::SymbolicCas;
 use skolecas_expr::Expr;
@@ -43,23 +44,20 @@ pub(super) fn wanted_sliders(
         return Vec::new();
     }
     let copy = trial.get_or_insert_with(|| c.clone());
+    let names = undefined_in(copy, rows, row);
+    if names.is_empty() {
+        return names;
+    }
+    // Knappen tilbys bare på en rad som selv tegner noe som avhenger av navnene (G1): en rad som
+    // `f(1/k)` svarer symbolsk, og tegner ingenting. Prøves som «Lag glidere» på kopien.
     let mut rows = rows.to_vec();
-    let tried = copy.transaction(|copy| {
-        match rows[row - 1].object(copy).map(|o| o.id) {
-            // En vist rad som er skrevet om: prøv å gjøre objektet til det raden sier.
-            Some(id) => {
-                let expr = graphics_source(&rows, row, copy)?;
-                copy.edit_input_with(id, expr, Sliders::Reject)?;
-            }
-            None => set_shown(copy, &mut rows, row, true, Sliders::Reject)?,
-        }
-        // Alt prøves bare; kopien rulles tilbake.
+    let mut draws = false;
+    let _ = copy.transaction(|copy| {
+        make_sliders(copy, &mut rows, row, &names)?;
+        draws = rows[row - 1].object(copy).is_some_and(crate::cas::rows::drawable);
         Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
     });
-    match tried {
-        Err(GeoError::UndefinedNames(names)) => names,
-        _ => Vec::new(),
-    }
+    if draws { names } else { Vec::new() }
 }
 
 /// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn

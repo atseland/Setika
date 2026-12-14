@@ -17,6 +17,8 @@ pub(crate) struct Removal {
     group: Vec<ObjectId>,
     /// Frie punkter radene som slettes, er laget av; de går også når ingenting annet bruker dem.
     points: Vec<ObjectId>,
+    /// Gliderne radene som slettes, eier (G1); de går med raden.
+    sliders: Vec<ObjectId>,
     /// Navnet på objektet raden viser; uten objekt er det inntastingen.
     pub name: String,
     /// Navnene på objektene som bygde på det og går med, utenom det raden selv eier.
@@ -32,6 +34,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             rows: vec![row],
             group: Vec::new(),
             points: Vec::new(),
+            sliders: saved.sliders.iter().map(|s| s.id).collect(),
             name,
             dependents: Vec::new(),
         };
@@ -87,8 +90,9 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             points.push(p);
         }
     }
+    let sliders = doomed.iter().flat_map(|&r| rows[r - 1].sliders.iter().map(|s| s.id)).collect();
     let name = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
-    Removal { rows: doomed, group, points, name, dependents }
+    Removal { rows: doomed, group, points, sliders, name, dependents }
 }
 
 /// Slett radene og objektene i `removal`. Radene etter får nye numre.
@@ -103,6 +107,12 @@ pub(crate) fn remove_rows(
     }
     if !removal.group.is_empty() {
         c.delete_many(&removal.group)?;
+    }
+    // Gliderne går med raden, etter objektet som bygde på dem.
+    let sliders: Vec<ObjectId> =
+        removal.sliders.iter().copied().filter(|id| c.get(*id).is_some()).collect();
+    if !sliders.is_empty() {
+        c.delete_many(&sliders)?;
     }
     drop_unused_points(c, rows, &removal.points)
 }

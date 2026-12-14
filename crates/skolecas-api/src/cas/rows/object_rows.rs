@@ -349,6 +349,7 @@ pub(crate) fn adopt(
         flipped: false,
         included: None,
         post: None,
+        sliders: Vec::new(),
     });
     Ok(kept)
 }

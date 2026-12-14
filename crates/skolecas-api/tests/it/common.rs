@@ -50,9 +50,67 @@ pub fn eval(s: &mut Session, text: &str) -> InputResult {
     eval_with(s, text, Sliders::Reject)
 }
 
-/// Som `eval`; med `Sliders::Create` får navn som ikke er definert, glidere, slik knappen «Lag
-/// glidere» på raden gjør.
+/// Som `eval`; med `Sliders::Create` får navn som ikke er definert, felles glidere (`a := 1`
+/// i rader før raden), slik eleven kan lage dem selv.
 pub fn eval_with(s: &mut Session, text: &str, sliders: Sliders) -> InputResult {
+    let len = s.cas_rows().len();
+    let first = eval_once(s, text, sliders == Sliders::Create);
+    // Glidere som eleven lager selv (`a := 1`, rader før raden): de er felles for alle rader.
+    // «Lag glidere» på raden gir derimot glidere bare raden eier (G1, `row_sliders`).
+    if sliders == Sliders::Create
+        && let InputResult::Error { error, .. } = &first
+        && let Some(names) = undefined_in(error)
+    {
+        if s.cas_rows().len() > len {
+            s.cas_delete(len + 1);
+        }
+        global_sliders(s, names);
+        return eval_once(s, text, sliders == Sliders::Create);
+    }
+    first
+}
+
+/// Skriv raden `text` på plass `at` og vis den; navn som ikke er definert, blir felles glidere
+/// (rader før raden). Raden flyttes ned når den må skrives på nytt.
+pub fn show_globals(s: &mut Session, at: usize, text: &str) -> CasResult {
+    let shown = s.cas_show_with(at, true, Sliders::Reject);
+    if let CasResult::Error { error, .. } = &shown
+        && let Some(names) = undefined_in(error)
+    {
+        s.cas_delete(at);
+        global_sliders(s, names);
+        let at = s.cas_rows().len() + 1;
+        s.cas_eval(at, text, CasMode::Exact);
+        return s.cas_show_with(at, true, Sliders::Reject);
+    }
+    shown
+}
+
+fn undefined_in(error: &skolecas_api::ErrorDto) -> Option<Vec<String>> {
+    if !error.code.starts_with("geo.undefinedName") {
+        return None;
+    }
+    let Some(skolecas_expr::Param::List(names)) = error.params.get("names") else { return None };
+    Some(
+        names
+            .iter()
+            .filter_map(|n| match n {
+                skolecas_expr::Param::Text(t) => Some(t.clone()),
+                _ => None,
+            })
+            .collect(),
+    )
+}
+
+fn global_sliders(s: &mut Session, names: Vec<String>) {
+    for name in names {
+        let next = s.cas_rows().len() + 1;
+        s.cas_eval(next, &format!("{name} := 1"), CasMode::Exact);
+        s.cas_show_with(next, true, Sliders::Reject);
+    }
+}
+
+fn eval_once(s: &mut Session, text: &str, reshow: bool) -> InputResult {
     let before: Vec<u64> = s.objects().iter().map(|o| o.id).collect();
     let at = s.cas_rows().len() + 1;
     let row = match s.cas_eval(at, text, CasMode::Exact) {
@@ -64,8 +122,11 @@ pub fn eval_with(s: &mut Session, text: &str, sliders: Sliders) -> InputResult {
     }
     // En rad som bare gir et tall eller en verdi, har ikke tegnet noe ennå: øyet viser den.
     let mut row = row;
-    if row.object.is_none() || sliders == Sliders::Create {
-        row = match s.cas_show_with(at, true, sliders) {
+    // En rad som alt er vist, vises på nytt med `Create` når `eval_with` fikk det valget; navn som
+    // ikke er definert, er da alt gjort til felles glidere.
+    if row.object.is_none() || reshow {
+        let how = if row.object.is_some() { Sliders::Create } else { Sliders::Reject };
+        row = match s.cas_show_with(at, true, how) {
             CasResult::Ok { row } => *row,
             CasResult::Error { error, start, end } => {
                 return InputResult::Error { error, start, end };

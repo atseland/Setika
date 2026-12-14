@@ -18,6 +18,7 @@ mod references;
 mod removal;
 mod reuse;
 mod row;
+mod row_sliders;
 mod run;
 mod source;
 mod surface;
@@ -37,7 +38,10 @@ pub(crate) use point_rows::follow_points;
 pub(crate) use point_rows::number_form;
 pub(crate) use references::copy_outputs;
 pub(crate) use removal::{Removal, removal, remove_rows};
-pub(crate) use row::{Row, RowError};
+pub(crate) use row::{Row, RowError, RowSlider};
+pub(crate) use row_sliders::{
+    drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,
+};
 pub(crate) use source::{follows_text, graphics_source, graphics_sources, same_command};
 pub(crate) use surface::fits_surface;
 pub(crate) use sync::{drawable, set_shown, show_on_enter, sync, sync_references, withdraw};

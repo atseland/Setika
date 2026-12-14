@@ -4,7 +4,7 @@ use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_doc::{
-    AngleUnit, CasOutput, CasRow, Interpretation, LabelMode, LineDash, ObjectRecord,
+    AngleUnit, CasOutput, CasRow, CasSlider, Interpretation, LabelMode, LineDash, ObjectRecord,
     PointStyle as DocPoint, Style as DocStyle, SurfaceContent, Task, UnknownFields,
 };
 use skolecas_expr::Message;
@@ -15,7 +15,7 @@ use skolecas_geo::{
     SliderSpec, Style, TextRow,
 };
 
-use crate::cas::rows::Row;
+use crate::cas::rows::{Row, RowSlider};
 use crate::settings::DocSettings;
 use crate::{CasMode, CasRowDto, SurfaceKind};
 
@@ -62,17 +62,23 @@ const INCLUDE: char = '*';
 /// for en vanlig rad starter med modusen, et ord.
 const POST: char = '@';
 
+/// Sist i merket til en vanlig rad: gliderne raden eier (G1), `navn=objekt` skilt med komma, der
+/// objektet er id-en med [`BY_ID`] foran, eller navnet slik det står i en fil.
+const SLIDERS: char = '&';
+
 /// Foran id-en til objektet i merket. Uten står navnet der, slik det er lest fra en fil.
 const BY_ID: char = '#';
 
 /// CAS-radene lagres i objektmodellen, så de følger samme angrelogg. Objektet raden viser, står
 /// med id-en i merket; navnet hentes først når dokumentet skrives.
 pub(crate) fn text_row(row: &Row) -> TextRow {
-    tagged(row, row.graphics.map(|id| format!("{BY_ID}{}", id.0)))
+    let sliders = row.sliders.iter().map(|s| (s.name.clone(), format!("{BY_ID}{}", s.id.0)));
+    tagged(row, row.graphics.map(|id| format!("{BY_ID}{}", id.0)), sliders.collect())
 }
 
-/// Raden med `shown` (id-en med [`BY_ID`] foran, eller navnet) som objektet den viser.
-fn tagged(row: &Row, shown: Option<String>) -> TextRow {
+/// Raden med `shown` (id-en med [`BY_ID`] foran, eller navnet) som objektet den viser, og
+/// `sliders` (navnet i raden og objektet, på samme måte) som gliderne den eier.
+fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> TextRow {
     if let Some(post) = &row.post {
         let mut tag = format!("{POST}{}", serde_json::to_string(post).unwrap_or_default());
         if let Some(included) = row.included {
@@ -100,6 +106,12 @@ fn tagged(row: &Row, shown: Option<String>) -> TextRow {
         tag.push(INCLUDE);
         tag.push(if included { '1' } else { '0' });
     }
+    if !sliders.is_empty() {
+        let list: Vec<String> =
+            sliders.iter().map(|(name, object)| format!("{name}={object}")).collect();
+        tag.push(SLIDERS);
+        tag.push_str(&list.join(","));
+    }
     TextRow { input: row.input.clone(), tag }
 }
 
@@ -107,10 +119,25 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
     c.rows()
         .iter()
         .map(|r| {
-            let (tag, included) = match r.tag.rsplit_once(INCLUDE) {
+            let (tag, slider_refs) = match r.tag.rsplit_once(SLIDERS) {
+                Some((rest, list)) if !r.tag.starts_with(POST) => (rest, list),
+                _ => (r.tag.as_str(), ""),
+            };
+            let sliders = slider_refs
+                .split(',')
+                .filter_map(|entry| entry.split_once('='))
+                .filter_map(|(name, object)| {
+                    let id = match object.strip_prefix(BY_ID) {
+                        Some(id) => id.parse().ok().map(ObjectId),
+                        None => c.find(object),
+                    }?;
+                    Some(RowSlider { name: name.to_owned(), id })
+                })
+                .collect();
+            let (tag, included) = match tag.rsplit_once(INCLUDE) {
                 Some((rest, "1")) => (rest, Some(true)),
                 Some((rest, "0")) => (rest, Some(false)),
-                _ => (r.tag.as_str(), None),
+                _ => (tag, None),
             };
             // JSON-en i en post slutter med `}`, så `*` over er valget ●/○, ikke en del av posten.
             if let Some(post) =
@@ -124,6 +151,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                     flipped: false,
                     included,
                     post: Some(post),
+                    sliders: Vec::new(),
                 };
             }
             let (flipped_tag, flipped) = match tag.strip_suffix(FLIP) {
@@ -154,6 +182,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 flipped,
                 included,
                 post: None,
+                sliders,
             }
         })
         .collect()
@@ -344,6 +373,13 @@ pub(crate) fn write(
             flipped: row.flipped,
             included: row.included,
             probability: row.post.as_ref().and_then(|p| serde_json::to_value(p).ok()),
+            sliders: row
+                .sliders
+                .iter()
+                .filter_map(|s| {
+                    Some(CasSlider { name: s.name.clone(), object: c.get(s.id)?.name.clone() })
+                })
+                .collect(),
             output: result.output.as_ref().map(|o| CasOutput {
                 text: o.text.clone(),
                 latex: Some(o.latex.clone()),
@@ -460,8 +496,10 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 flipped: r.flipped,
                 included: r.included,
                 post,
+                sliders: Vec::new(),
             };
-            tagged(&row, r.graphics.clone())
+            let sliders = r.sliders.iter().map(|s| (s.name.clone(), s.object.clone())).collect();
+            tagged(&row, r.graphics.clone(), sliders)
         })
         .collect();
     let settings = DocSettings::of(document);
@@ -516,6 +554,7 @@ mod tests {
                             flipped,
                             included,
                             post: None,
+                            sliders: Vec::new(),
                         });
                     }
                 }
@@ -539,7 +578,31 @@ mod tests {
                 flipped: false,
                 included,
                 post: Some(post.clone()),
+                sliders: Vec::new(),
             });
+        }
+        // Glidere raden eier (G1) kommer sist i taggen, med og uten valg ellers.
+        let one = || Definition::Expression(Expr::Number(Number::from(1)));
+        let a = c.add_named("a_r1", one()).unwrap();
+        let k = c.add_named("k_r1", one()).unwrap();
+        for graphics in [None, shown] {
+            for interpretation in [None, Some(Interpretation::Equation)] {
+                for included in [None, Some(false)] {
+                    written.push(Row {
+                        input: "x".to_owned(),
+                        mode: CasMode::Exact,
+                        graphics,
+                        interpretation,
+                        flipped: true,
+                        included,
+                        post: None,
+                        sliders: vec![
+                            RowSlider { name: "a".to_owned(), id: a },
+                            RowSlider { name: "k".to_owned(), id: k },
+                        ],
+                    });
+                }
+            }
         }
         c.set_rows(written.iter().map(text_row).collect());
         assert_eq!(rows(&c), written);

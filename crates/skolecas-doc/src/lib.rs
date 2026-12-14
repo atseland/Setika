@@ -27,7 +27,7 @@ pub use limits::{
     MAX_PYTHON_FILE_BYTES, MAX_TASK_NAME_CHARS, MAX_TASKS, is_subtask_letter,
 };
 pub use model::{
-    AngleUnit, AnswerForm, Camera, CasMode, CasOutput, CasRow, Document, FormatVersion,
+    AngleUnit, AnswerForm, Camera, CasMode, CasOutput, CasRow, CasSlider, Document, FormatVersion,
     GraphicsView, GridType, Header, Interpretation, LabelMode, Labeling, Language, Layout,
     LineDash, Metadata, ObjectRecord, Panel, PointStyle, Rounding, RoundingMode, Settings, Style,
     SubApp, SurfaceContent, Task, UnknownFields, View3d, ViewportBounds, Views,

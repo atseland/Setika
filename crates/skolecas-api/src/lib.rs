@@ -76,8 +76,8 @@ pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasReading, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList,
     ErrorDto, Extremum, GraphicsFrame, InputResult, InterpretationDto, NextPickDto, ObjectDto,
-    ObjectKind, PickDto, RecentDto, ResultLine, ResultSign, RowOfferDto, SliderDto, Style,
-    SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
+    ObjectKind, PickDto, RecentDto, ResultLine, ResultSign, RowOfferDto, RowSliderDto, SliderDto,
+    Style, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
 };
 pub use exam_policy::ExamRules;
 pub use panels::python_graphics::{
