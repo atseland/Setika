@@ -82,7 +82,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   står med `a` (brukerens valg 2026-12-14 (D1), didaktisk usikkert: vurderes etter bruk; låst av
   `a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic`).
   `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
-  glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene.
+  glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene. Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
   `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til det skjulte navnet i grafen
   (`source::with_foreign_keys`), så `g` ikke følger `f`.
 - **Skjulte navn vises aldri.** Alt eleven ser (objekttekst og LaTeX, svarlinjer, feilmeldinger,

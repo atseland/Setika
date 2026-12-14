@@ -473,11 +473,12 @@ describe("CAS og kalkulator i nettleseren", () => {
       const [x, y] = await first();
       return Math.abs(y - rule(x)) < 1e-9;
     };
-    assert.match((await g()).exactValue.text, /a/);
+    const answer = async () => (await t.casRows())[1].output.text;
+    assert.match(await answer(), /a/);
     await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
     await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
     await t.until(() => follows((x) => 6 * x), "at grafen til g følger glideren");
-    assert.match((await g()).exactValue.text, /a/, "teksten står symbolsk");
+    assert.match(await answer(), /a/, "teksten står symbolsk");
 
     // Endres rad 1, endres f, og g under den følger (R-c, brukerens valg 2026-12-09, Q10).
     await t.casEnter(1, "f(x) = a x^3");

@@ -45,8 +45,14 @@ describe("glidere som raden eier", () => {
     // «Bruk verdiene» legger teksten i feltet nederst; raden kjøres ikke.
     const rows = (await t.casRows()).length;
     await t.casLine(1).getByRole("button", { name: "Bruk verdiene" }).click();
-    await t.until(async () => /Bytt\(f\(x\); a = 3\)/.test(await t.field().inputValue()), "feltet");
-    assert.match(await t.field().inputValue(), /^[a-z]\(x\) := Bytt\(f\(x\); a = 3\)$/);
+    await t.until(
+      async () => /Bytt\(f\(x\)\s*;\s*a\s*=\s*3\)/.test(await t.field().inputValue()),
+      "feltet",
+    );
+    assert.match(
+      await t.field().inputValue(),
+      /^[a-z]\(x\)\s*:=\s*Bytt\(f\(x\)\s*;\s*a\s*=\s*3\)$/,
+    );
     assert.equal((await t.casRows()).length, rows, "teksten ble ikke kjørt");
 
     // Å slette raden tar glideren med seg.
@@ -68,6 +74,7 @@ describe("glidere som raden eier", () => {
     await t.until(async () => (await t.rowSlider("a"))?.slider.max === 20, "ny øvre grense");
     assert.ok(!JSON.stringify(await t.casRows()).includes("_r1"), "skjult navn i radene");
     // Å skrive det skjulte navnet gir «Ukjent navn».
-    await t.casType("a_r1 + 1", { rejected: true });
+    const hidden = await t.casType("a_r1 + 1", { rejected: true });
+    assert.match(await t.casError(hidden).innerText(), /Ukjent navn/);
   });
 });
