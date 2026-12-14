@@ -163,7 +163,7 @@ pub(crate) fn use_values_text(
 /// Tallet med desimalpunktum, uten eksponent: komma ville gitt et par i en kommando.
 fn number_text(value: f64) -> String {
     match value {
-        v if v == 0.0 => "0".to_owned(),
+        0.0 => "0".to_owned(),
         v => format!("{v}"),
     }
 }
