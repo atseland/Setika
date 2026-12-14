@@ -397,6 +397,21 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("A1:B2"), "navn\tverdi\npi\t3.14");
   });
 
+  // R3 T1-G-1/T3-G-1: det som står i formellinjen uten Enter, skal med i fila ved Ctrl+S.
+  it("lagrer det som står i formellinjen uten Enter", async () => {
+    await open();
+    await cell("A1").click();
+    await formula().click();
+    await formula().fill("731");
+    await t.idle();
+    await t.rpc("test_set_dialog_path", { name: "formellinje.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => (await t.page.title()) === "formellinje – SkoleCAS", "lagringen");
+    await t.rpc("new_document");
+    await t.rpc("open", {});
+    assert.equal(await copy("A1"), "731");
+  });
+
   it("lager verditabell for f(x) = x^2 og følger glidere", async () => {
     await t.type("f(x) = x^2");
     await t.typeWithSliders("g(x) = a x");

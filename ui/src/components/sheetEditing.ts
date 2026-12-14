@@ -1,7 +1,17 @@
 // Merkingen og redigeringen av den aktive cellen.
-import { createEffect, createSignal, onSettled } from "solid-js";
-import { onNewDocument, onUnsentEdits } from "../documentScope";
-import { cellName, edit, rangeName, selection, setSelection, sheetApi, type Pos } from "../sheet";
+import { createEffect, createSignal, onSettled, untrack } from "solid-js";
+import { onNewDocument, onPendingEdits, onUnsentEdits } from "../documentScope";
+import { checkBeforeClosing } from "../python/store";
+import {
+  cellName,
+  edit,
+  rangeName,
+  selection,
+  setSelection,
+  settled,
+  sheetApi,
+  type Pos,
+} from "../sheet";
 import { moved, type SheetDom, type SheetViewport } from "./sheetViewport";
 
 /** `enter`: rett inntasting, `edit`: redigering i cellen, `bar`: i formellinjen. */
@@ -27,6 +37,14 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   onSettled(() => onNewDocument(() => setEditing(undefined)));
   // Webappen spør før siden lukkes når en endret celle ikke er sendt (uten Enter, R2-WEB L5-G-2).
   onSettled(() => onUnsentEdits(() => changedCell(editing())));
+  // Lagring, lukking og bytte sender en endret celle (også i formellinjen) og venter til den er
+  // utført, så det som står der, er med i fila (R3 T1-G-1).
+  onSettled(() =>
+    onPendingEdits(() => {
+      if (changedCell(untrack(editing))) commit();
+      return settled();
+    }),
+  );
 
   function select(active: Pos, end: Pos = active) {
     setSelection({ active, end });
@@ -45,11 +63,17 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   function begin(mode: Mode, text?: string, at = selection().active) {
     view.reveal(at);
     const value = text ?? view.inputOf(at);
+    const original = view.inputOf(at);
     setSelection({ active: at, end: at });
-    setEditing({ at, mode, text: value, original: view.inputOf(at) });
+    setEditing({ at, mode, text: value, original });
+    if (value !== original) checkBeforeClosing();
   }
 
-  const setText = (text: string) => setEditing((e) => e && { ...e, text });
+  // Et lagret dokument lukkes ellers uten at skallet spør grensesnittet (`check_before_closing`).
+  const setText = (text: string) => {
+    checkBeforeClosing();
+    setEditing((e) => e && { ...e, text });
+  };
 
   function commit() {
     const current = editing();
