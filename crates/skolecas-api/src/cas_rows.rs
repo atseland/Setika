@@ -1235,7 +1235,6 @@ fn run(
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
-    let display = |e: &Expr| format::rounded_expr(&readable(e));
     if mode == CasMode::Keep {
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
@@ -1257,8 +1256,15 @@ fn run(
         };
         // Fordelingene regnes mot objektene, ikke av motoren.
         let used = expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
-        let shown_result = shown(&display(&result));
-        return Outcome { used, ..ok(&readable(&result), shown_result, result) };
+        // Tallet har alle sifrene; visningen har ti, og et avrundet tall får `≈` (T2-G-1).
+        let read = readable(&result);
+        let shown_result = shown(&format::short_expr(&format::small_in_powers(&read)));
+        let rounded = shown_result.text != shown(&read).text;
+        let mut outcome = Outcome { used, ..ok(&read, shown_result, result) };
+        if rounded && let Some(line) = outcome.lines.first_mut() {
+            line.sign = ResultSign::Approx;
+        }
+        return outcome;
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som
@@ -1359,7 +1365,11 @@ fn run(
                     skolecas_expr::Number::decimal(rounded).map(Expr::Number)
                 });
             }
-            let value = shown(&format::small_in_powers(&format::rounded_expr(&read)));
+            // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
+            let value = match distributions.get() {
+                true => shown(&format::short_expr(&format::small_in_powers(&read))),
+                false => shown(&format::small_in_powers(&format::rounded_expr(&read))),
+            };
             let decided = match predicate {
                 true => predicate_truth(&result),
                 false => decided(mode, &expr, &result),
@@ -4393,27 +4403,48 @@ fn builds_figure(
             .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals))
 }
 
-/// En rad som viser en vinkel (`α := Vinkel(A, B, C)` fra vinkelverktøyet), svarer i gradmodus
-/// med gradtegn: `90°`, som vinkelen i figuren. Et tall skrevet uten objekt (`Vinkel((1, 0),
-/// (0, 1))`) svarer fortsatt med tallet.
+/// En rad som viser en vinkel (`α := Vinkel(A, B, C)` fra vinkelverktøyet), svarer med gradtegn:
+/// `90°`, som vinkelen i figuren. Det gjelder i gradmodus og i Standard, som regner i radianer men
+/// viser målte vinkler i grader (T2-C-2); der endres bare visningen, og radene under regner med
+/// radianene. Et tall skrevet uten objekt (`Vinkel((1, 0), (0, 1))`) svarer fortsatt med tallet.
 fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) -> Outcome {
-    let angle = saved.object(c).is_some_and(|o| o.kind == ObjectKind::Angle);
-    let Some(result) = outcome.result.as_ref().filter(|_| angle && c.degrees()) else {
+    let object = saved.object(c).filter(|o| o.kind == ObjectKind::Angle);
+    let standard = !c.degrees() && !format::radians();
+    let Some(result) =
+        outcome.result.as_ref().filter(|_| object.is_some() && (c.degrees() || standard))
+    else {
         return outcome;
     };
-    let degrees =
-        |e: &Expr| Expr::Unary { op: skolecas_expr::UnaryOp::Degree, expr: Box::new(e.clone()) };
+    // I Standard er svaret i radianer og avrundet; gradene tas av vinkelen i figuren, med alle
+    // sifrene. Tegnet (`≈`) er det radianene fikk.
+    let degrees = |e: &Expr| -> Option<Expr> {
+        let e = match standard {
+            true => {
+                let v = object?.value.as_number()?.to_degrees();
+                format::short_expr(&Expr::Number(skolecas_expr::Number::decimal(v)?))
+            }
+            false => e.clone(),
+        };
+        Some(Expr::Unary { op: skolecas_expr::UnaryOp::Degree, expr: Box::new(e) })
+    };
     // Svaret er `α = 90` eller bare `90`.
     let read = match angles::degree_form(result) {
         Expr::Assign { name, params: None, pieces }
             if pieces.len() == 1 && pieces[0].value.free_symbols().is_empty() =>
         {
-            Expr::assign(name, None, degrees(&pieces[0].value))
+            match degrees(&pieces[0].value) {
+                Some(value) => Expr::assign(name, None, value),
+                None => return outcome,
+            }
         }
-        Expr::Equation { lhs, rhs } if rhs.free_symbols().is_empty() => {
-            Expr::Equation { lhs, rhs: Box::new(degrees(&rhs)) }
-        }
-        number @ Expr::Number(_) => degrees(&number),
+        Expr::Equation { lhs, rhs } if rhs.free_symbols().is_empty() => match degrees(&rhs) {
+            Some(rhs) => Expr::Equation { lhs, rhs: Box::new(rhs) },
+            None => return outcome,
+        },
+        number @ Expr::Number(_) => match degrees(&number) {
+            Some(value) => value,
+            None => return outcome,
+        },
         _ => return outcome,
     };
     if outcome.error.is_some() {

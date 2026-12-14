@@ -40,6 +40,13 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 | T4-C-2 | blokker | `Vinkel` mellom to linjestykker eller stråler gir den spisse vinkelen også når vinkelen i hjørnet er stump. Regresjon fra R2-GEO (L3-C-7). |
 | T2-C-2 | viktig | Med vinkelenheten Standard står `Vinkel(B,A,C)` i CAS som `≈ 0.98` uten enhet, mens figuren viser 56.31°. |
 
+**Status (grenen `t3/r3-statgeo-rettinger`, 2026-12-14):** alle fire er rettet, med tester i `crates/skolecas-api/tests/beta_r3_statgeo.rs` og `crates/skolecas-geo/tests/lists_vectors.rs`.
+- T2-G-1 = T4-G-1: en fordeling regnes videre med alle sifrene flyttallet har, og visningen har ti. Et avrundet svar har `≈`, også `Binomisk(20,0.25,4,sann)` alene. `$1==$2` gir `≈ true`; `≈` kommer av regelen for rader som bygger på avrundede svar (L2-C-4). Svarene er ikke like i hvert bit (`$1-$2` gir `-1.6*10^-15`); `==` mellom desimaltall har en toleranse fra før, som også gjør `0.41484150253==0.41484150254` sann. Fasiten i `cas_rows_golden.json` er skrevet på nytt: bare `=` til `≈` på fordelingsrader.
+- T4-G-2: i gradmodus skrives uttrykket i grader før det regnes ut. Det gjelder også raden med bare tall, der `Normal(asin(0.5),5,30,true)` ga ≈ 0 fordi `asin` ble regnet om to ganger. Det fantes på main.
+- T4-C-2: regelen for 0° til 90° gjelder bare når en linje er med (`Linje` mot `Linje`, et linjestykke, en stråle eller en vektor). To linjestykker eller stråler uten en linje, og et linjestykke eller en stråle mot en vektor, avvises med `expect.angle`, som før L3-C-7 (agentens valg).
+- T2-C-2: en vinkelrad i Standard viser gradene til vinkelen i figuren. Radene under regner fortsatt med radianene. Testen i `cas_names.rs`, som ventet radianer i Standard, er endret.
+- Rester: i 3D gir `Vinkel` mellom to linjestykker fortsatt den spisse vinkelen (`space/measure.rs`, `Straight` mot `Straight`). Det er ikke rettet her. En rett vinkel i Standard står som `≈ 90°`, mens gradmodus viser `→ 90°`.
+
 ## Til brukeren (produktvalg, ikke rettet)
 
 - **V1 (webappen husker ingenting, T3-C-1):** krasjer nettleseren eller kaster den ut fanen, er arbeidet siden siste nedlasting borte. Det er datatap, men V1 er et åpent valg for brukeren. T3-C-3 rettes som demping.
