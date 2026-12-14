@@ -7,15 +7,17 @@ mod intersect;
 mod roots;
 mod source;
 
-pub(crate) use answer::{SharedSearches, Unshared, watching};
+pub(crate) use answer::{Answer, Flags, SharedSearches, Unshared};
 pub use curves::GraphEnd;
 pub(crate) use curves::{curves, distance, ends, graph_point};
 pub use features::{GraphFeatures, Turning};
 pub(crate) use features::{
-    features, intersections, limited_search, needs_engine, uses_view, y_intercept,
+    features, intersection_answer, intersections, limited_search, needs_engine, uses_view,
+    y_intercept,
 };
 pub(crate) use roots::{
-    coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
+    coincide, definition, definitions, definitions_flagged, extrema, extremum_points, knot_kind,
+    overlap, root_points, roots,
 };
 pub(crate) use source::{is_graph, meets_graphs};
 

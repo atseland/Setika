@@ -3,7 +3,7 @@
 use crate::ObjectId;
 use crate::geom::Point2;
 use skolecas_cas::{GraphPoint, GraphPoints, PointKind};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 /// Punktene et søk fant, og det kallerne trenger å vite om svaret.
@@ -65,32 +65,15 @@ pub(crate) struct Flags {
     pub coarse: bool,
 }
 
-thread_local! {
-    /// Antall søk så langt som ikke kunne se alle løsningene, som svarte tilnærmet, og som
-    /// utsatte det eksakte søket.
-    static NOTED: Cell<(u64, u64, u64)> = const { Cell::new((0, 0, 0)) };
-}
-
-fn note(answer: &Answer) {
-    let (incomplete, approximate, coarse) = NOTED.get();
-    NOTED.set((
-        incomplete.wrapping_add(u64::from(answer.incomplete)),
-        approximate.wrapping_add(u64::from(answer.approximate)),
-        coarse.wrapping_add(u64::from(answer.coarse)),
-    ));
-}
-
-/// Kjør `run`, og si hva søkene underveis meldte. Kan nøstes.
-pub(crate) fn watching<T>(run: impl FnOnce() -> T) -> (T, Flags) {
-    let before = NOTED.get();
-    let result = run();
-    let after = NOTED.get();
-    let flags = Flags {
-        incomplete: after.0 != before.0,
-        approximate: after.1 != before.1,
-        coarse: after.2 != before.2,
-    };
-    (result, flags)
+impl Flags {
+    /// Flaggene til begge.
+    pub(crate) fn or(self, other: Flags) -> Flags {
+        Flags {
+            incomplete: self.incomplete || other.incomplete,
+            approximate: self.approximate || other.approximate,
+            coarse: self.coarse || other.coarse,
+        }
+    }
 }
 
 /// Et søk på en graf: slaget, grafene og intervallet.
@@ -142,11 +125,11 @@ impl Drop for Unshared {
     }
 }
 
-/// Svaret på `search`, delt med de andre punktene på grafen mens omregningen pågår. Svaret melder
-/// seg til [`watching`] hver gang det brukes, også når det er husket.
+/// Svaret på `search`, delt med de andre punktene på grafen mens omregningen pågår. Flaggene
+/// følger med svaret ([`Answer::flags`]), også når det er husket.
 pub(super) fn shared(search: Search, find: impl FnOnce() -> Answer) -> Answer {
     let known = FOUND.with_borrow(|f| f.as_ref().and_then(|f| f.get(&search).cloned()));
-    let answer = known.unwrap_or_else(|| {
+    known.unwrap_or_else(|| {
         // Lånet slippes mens det søkes.
         let answer = find();
         FOUND.with_borrow_mut(|f| {
@@ -155,12 +138,15 @@ pub(super) fn shared(search: Search, find: impl FnOnce() -> Answer) -> Answer {
             }
         });
         answer
-    });
-    note(&answer);
-    answer
+    })
 }
 
 impl Answer {
+    /// Hva søket sa om svaret.
+    pub(crate) fn flags(&self) -> Flags {
+        Flags { incomplete: self.incomplete, approximate: self.approximate, coarse: self.coarse }
+    }
+
     /// Svarene fra flere spørringer til ett, stigende etter `x`. Et punkt som er funnet to ganger,
     /// beholdes én gang.
     pub(super) fn together(parts: impl IntoIterator<Item = Answer>) -> Self {

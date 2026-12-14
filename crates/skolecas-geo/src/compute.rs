@@ -165,14 +165,16 @@ fn analyze_kind(state: &State, def: &Definition) -> Result<Analysis, GeoError> {
 }
 
 /// Verdien til et objekt ut fra gjeldende verdier hos foreldrene.
-pub(crate) fn evaluate(state: &State, object: &GeoObject) -> GeoValue {
+/// Gir også hva grafsøkene underveis meldte (se [`crate::graph::Flags`]).
+pub(crate) fn evaluate(state: &State, object: &GeoObject) -> (GeoValue, crate::graph::Flags) {
     let all_defined =
         object.parents.iter().all(|p| state.objects.get(p).is_some_and(|o| o.value.is_defined()));
     // En tekst vises selv om en verdi i den er udefinert.
     if !all_defined && object.kind != ObjectKind::Text {
-        return GeoValue::Undefined;
+        return (GeoValue::Undefined, crate::graph::Flags::default());
     }
-    try_evaluate(state, object).unwrap_or(GeoValue::Undefined).finite()
+    let (value, flags) = try_evaluate(state, object);
+    (value.unwrap_or(GeoValue::Undefined).finite(), flags)
 }
 
 fn matrix_figure(state: &State, expr: &skolecas_expr::Expr) -> Option<GeoValue> {
@@ -210,7 +212,25 @@ fn matrix_figure(state: &State, expr: &skolecas_expr::Expr) -> Option<GeoValue> 
     })
 }
 
-fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
+/// Definisjonene som søker på grafer eller skriver argumentene rett inn, melder flaggene sine
+/// tilbake; alle andre er uten.
+fn try_evaluate(state: &State, object: &GeoObject) -> (Option<GeoValue>, crate::graph::Flags) {
+    use Definition as D;
+
+    match &object.definition {
+        D::Root { object, index, from, to } => graphs::root(state, *object, *index, *from, *to),
+        D::Extremum { object, index, from, to } => {
+            graphs::extremum(state, *object, *index, *from, *to)
+        }
+        D::GraphIntersection { a, b, index, from, to } => {
+            graphs::intersection(state, [*a, *b], *index, *from, *to)
+        }
+        D::Inline(def) => crate::inline::evaluate(state, def),
+        _ => (plain(state, object), crate::graph::Flags::default()),
+    }
+}
+
+fn plain(state: &State, object: &GeoObject) -> Option<GeoValue> {
     use Definition as D;
 
     match &object.definition {
@@ -245,14 +265,7 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
         D::Angle { a, vertex, c } => measure::angle_value(state, [*a, *vertex, *c]),
         D::Area { object } => measure::area_value(state, *object),
         D::Slope { line } => measure::slope_value(state, *line),
-        D::Root { object, index, from, to } => graphs::root(state, *object, *index, *from, *to),
-        D::Extremum { object, index, from, to } => {
-            graphs::extremum(state, *object, *index, *from, *to)
-        }
         D::YIntercept { object } => graphs::y_intercept(state, *object),
-        D::GraphIntersection { a, b, index, from, to } => {
-            graphs::intersection(state, [*a, *b], *index, *from, *to)
-        }
         D::Expression(expr) if crate::symbolic::figure(state, expr) => matrix_figure(state, expr),
         D::Expression(_) if object.kind.is_space() => {
             let expr = object.effective_expr()?;
@@ -262,7 +275,8 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
             expression::value(object.kind, object.effective_expr()?, &GeoEnv::new(state))
         }
         D::Conic(def) => conic::evaluate(state, def),
-        D::Inline(def) => crate::inline::evaluate(state, def),
+        // Se [`try_evaluate`].
+        D::Root { .. } | D::Extremum { .. } | D::GraphIntersection { .. } | D::Inline(_) => None,
         // Regnes ut i [`evaluate`].
         D::Locus { .. } => None,
         D::Shape(def) => crate::shapes::evaluate(state, def),

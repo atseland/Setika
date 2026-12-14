@@ -1,7 +1,7 @@
 //! Nullpunkter og topp- og bunnpunkter med eksakt løsning først, og kontroll av knekkpunkter.
 
-use super::answer::{Answer, shared};
-use super::features::{intersection_answer, intersections, straight};
+use super::answer::{Answer, Flags, shared};
+use super::features::{intersection_answer, straight};
 use super::source::{Graph, body, graph, is_graph, piecewise};
 use crate::construction::State;
 use crate::expression::GeoEnv;
@@ -24,17 +24,30 @@ pub(crate) fn definitions(
     from: f64,
     to: f64,
 ) -> Vec<Definition> {
+    definitions_flagged(state, kind, ids, from, to).0
+}
+
+/// [`definitions`] og hva søket sa om svaret.
+pub(crate) fn definitions_flagged(
+    state: &State,
+    kind: crate::command::Kind,
+    ids: &[ObjectId],
+    from: f64,
+    to: f64,
+) -> (Vec<Definition>, Flags) {
     use crate::command::Kind;
-    let found = match (kind, ids) {
-        (Kind::Roots, &[object]) => root_points(state, object, from, to).len(),
-        (Kind::Extrema, &[object]) => extremum_points(state, object, from, to).len(),
+    let answer = match (kind, ids) {
+        (Kind::Roots, &[object]) => roots(state, object, from, to),
+        (Kind::Extrema, &[object]) => extrema(state, object, from, to),
         (Kind::Intersections, &[a, b]) => {
             let (a, b) = graph_first(state, a, b);
-            intersections(state, a, b, from, to).len()
+            intersection_answer(state, a, b, from, to)
         }
-        _ => 0,
+        _ => Answer::default(),
     };
-    (0..found).filter_map(|index| definition(state, kind, ids, index, (from, to))).collect()
+    let found = answer.points.len();
+    let all = (0..found).filter_map(|index| definition(state, kind, ids, index, (from, to)));
+    (all.collect(), answer.flags())
 }
 
 fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) {
