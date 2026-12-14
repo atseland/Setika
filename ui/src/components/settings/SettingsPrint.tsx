@@ -5,6 +5,7 @@ import { imageRequest } from "../../document/exporting";
 import { t } from "../../i18n";
 import { panels } from "../../state/layout";
 import { booleanValue, rowLines } from "../../cas/lists";
+import { rowSliderValues } from "../../cas/sliderText";
 import { prefsApi } from "../../backend/prefsApi";
 import { snapshot3d } from "../../space/snapshot";
 import { casRows, documentState, fail, objects } from "../../state";
@@ -121,6 +122,8 @@ export default function SettingsPrint(props: { onClose: () => void }) {
                       <Formula latex={row.inputViewLatex} text={row.input} />
                     </Show>
                     <ResultLines lines={rowLines(row)} space="\\quad " />
+                    {/* Verdiene glidene raden eier har nå; svaret over står symbolsk. */}
+                    <Show when={rowSliderValues(row)}>{(values) => <p>{values()}</p>}</Show>
                     <Show when={row.fromFigure}>
                       {(figure) => <Note class="cas-figure" note={figure()} />}
                     </Show>

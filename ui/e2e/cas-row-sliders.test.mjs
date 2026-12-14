@@ -121,4 +121,26 @@ describe("glidere som raden eier", () => {
     assert.equal(await slider.getAttribute("data-keep"), "ja", "glideren ble byttet ut");
     assert.ok(await max.isVisible(), "grensefeltet lukket seg");
   });
+
+  // Radgliderne har ingen egen rad, så verdiene står under eierraden i besvarelsen, PDF-en og
+  // utskriften. Svaret står symbolsk.
+  it("viser gliderverdiene under raden i besvarelsen, PDF-en og utskriften", async () => {
+    await t.casTypeWithSliders("f(x) := a x^2 + b");
+    await t.casLine(1).getByRole("slider", { name: "Glider a" }).fill("3");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    const answer = t.page.locator(".answer-panel .answer-row").first();
+    await answer.getByText("a = 3, b = 1", { exact: true }).waitFor();
+    assert.ok(!(await answer.innerText()).includes("_r"), "skjult navn i besvarelsen");
+    // PDF-en.
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    const page = t.page.locator(".delivery-preview .d-page").first();
+    await page.getByText("a = 3, b = 1", { exact: true }).waitFor();
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    // Utskriften.
+    await t.menu("Skriv ut …");
+    await t.page.locator(".print-view ol").getByText("a = 3, b = 1", { exact: true }).waitFor();
+    await t.press(t.page.locator(".print-actions").getByRole("button", { name: "Lukk" }));
+    await t.page.locator(".print-view").waitFor({ state: "detached" });
+  });
 });

@@ -25,6 +25,7 @@ import { errorText, t } from "../../i18n";
 import { answerPicture } from "../../space/snapshot";
 import { columnName } from "../../sheet/sheet";
 import { rowLines } from "../../cas/lists";
+import { rowSliderValues } from "../../cas/sliderText";
 import { cellInk } from "../sheet/cellInk";
 import SheetChart from "../sheet/SheetChart";
 import Formula from "../common/Formula";
@@ -80,6 +81,10 @@ function Row(props: { row: DeliveryRow }) {
           <span class="d-out">
             <ResultLines lines={rowLines(row())} />
           </span>
+        </Show>
+        {/* Verdiene glidene raden eier har nå; svaret over står symbolsk. */}
+        <Show when={rowSliderValues(row())}>
+          {(values) => <span class="d-out">{values()}</span>}
         </Show>
         {/* Beskjedene CAS viser under raden, uten knappene. */}
         <Show when={row().fromFigure}>{(note) => <Note class="d-note" note={note()} />}</Show>
