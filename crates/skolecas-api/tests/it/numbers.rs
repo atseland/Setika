@@ -487,3 +487,37 @@ fn a_decimal_comma_is_explained_when_a_tool_asks_for_a_number() {
     comma(&answer, "2.5");
     assert_eq!(rpc(&mut h, "tool_value", json!({ "text": "2.5" }))["status"], "created");
 }
+
+/// Raden til et grafpunkt viser kommandoen med argumentene. Søkeområdet er aldri en del av raden:
+/// definisjonsmengden står på funksjonen, og utsnittet hører ikke til dokumentet.
+#[test]
+fn graph_points_keep_their_arguments_in_the_row() {
+    let mut h = host();
+    object(&mut h, "f(x) = x^2 - 4");
+    object(&mut h, "g(x) = x - 2");
+    for (text, shown) in [
+        ("E = Skjæring(f, g, 1)", r"(f, g, 1)"),
+        ("F = GrafSkjæring(f, g, 2, -20, 20)", r"(f, g, 2)"),
+        ("G = Skjæring(x^2, x + 2, 1)", r"(x^{2}, x + 2, 1)"),
+    ] {
+        let latex = object(&mut h, text)["latex"].as_str().unwrap().to_owned();
+        assert!(latex.ends_with(shown), "{text}: {latex}");
+    }
+}
+
+/// Funn (E40): `Nullpunkt(f, 1)` og `Ekstremalpunkt(f, 1)` med nummer gir `cas.usage` i CAS, mens
+/// `Skjæring(f, g, 1)` tar nummeret. Forslaget fra 0M er ikke vedtatt.
+#[test]
+#[ignore = "E40: Nullpunkt(f, n) og Ekstremalpunkt(f, n) finnes ikke i CAS"]
+fn zero_and_extreme_points_keep_their_index_in_the_row() {
+    let mut h = host();
+    object(&mut h, "f(x) = x^2 - 4");
+    for (text, shown) in [
+        ("A = Nullpunkt(f, 1)", r"(f, 1)"),
+        ("B = Nullpunkt(f, 2)", r"(f, 2)"),
+        ("C = Ekstremalpunkt(f, 1)", r"(f, 1)"),
+    ] {
+        let latex = object(&mut h, text)["latex"].as_str().unwrap().to_owned();
+        assert!(latex.ends_with(shown), "{text}: {latex}");
+    }
+}
