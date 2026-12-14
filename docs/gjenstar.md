@@ -70,6 +70,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E49 | `e2e/regresjon.test.mjs` «tabellen lager dataraden …» feiler (knappen «Regresjon …» under dataraden dukker ikke opp etter `f(10)`), også på `main` (sjekket 2026-12-14 ved å kjøre testen med `crates/` fra `main`). Ikke undersøkt videre. | Semikolonrunden 2026-12-14 | [kode] |
 | E50 | `Forklaringsgrad(f)` etter `f := RegLin(…)` i CAS-raden gir et stille uregnet kall tilbake (bryter A6). Fantes på `main` før semikolonrunden (sjekket med `gap_runner` 2026-12-14). Geo-testene for `Forklaringsgrad(f)` er grønne. | Semikolonrunden 2026-12-14 | [kode] |
 | E51 | Rester etter G1 (radglidere), Codex-review 2026-12-14, kanttilfeller som ikke er rettet: (1) det skjulte navnet (`a_r1`) kan kollidere med et fritt symbol eleven alt har skrevet; da gir elevens rad «Ukjent navn» ved ny utregning (`row_sliders.rs` `hidden_name` reserverer ikke frie symboler); (2) en celle i regnearket kan slå opp `=a_r1` og få gliderverdien (`GeoEnv::var` sjekker ikke eierskap). | G1-review 2026-12-14 | Ikke rettet (kanttilfelle). |
+| E52 | `Tangent(1, f)` med `f(x) := a x e^(-k x)` svarer uforenklet: `y = −akxe^(−k) + ake^(−k) + axe^(−k)` i stedet for en samlet form som `y = a(1−k)e^(−k)·x + a k e^(−k)`. Sett i webappen 2026-12-15 med radglidere (G1); om det også gjelder uten glidere, er ikke sjekket. | G1-sjekk i webappen 2026-12-15 | Mindre, ikke rettet. |
 
 ## Senere (S)
 
