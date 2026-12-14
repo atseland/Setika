@@ -42,8 +42,11 @@ Ikke rapporter det som står i `runde1/funn.md`, `runde2/funn.md`, `docs/gjensta
 
 - **Blokker:** et galt svar som ser riktig ut, datatap eller ødelagt fil, krasj eller heng, eller en lærerflyt som ikke lar seg fullføre, i vanlig bruk. Feil som bare finnes på Windows, teller like mye.
 - **Viktig:** noe en lærer treffer i vanlig bruk og blir forvirret eller hindret av.
-- **Mindre:** resten. Skriv hvert mindre funn på én linje, uten den fulle malen.
+- **Mindre:** resten. Skriv hvert mindre funn på én linje, uten den fulle malen. Mindre funn rettes ikke i betaen (T1). De føres i `docs/gjenstar.md`.
+- **Utløses (T5):** merk hvert funn med enten «vanlig bruk» (en lærer eller elev treffer det i en vanlig oppgave) eller «kanttilfelle» (krever uvanlig inndata, ekstreme tall, timing eller oppsett). Et kanttilfelle rettes bare ved datatap, en ødelagt fil eller et sikkerhetshull.
+- Utelat spekulative forbedringer og herding som ikke henger sammen med en lærerflyt.
 - Gjenskap det du kan. Kvalitet over antall: maks 15 funn.
+- Runde 3 er den siste før betaen (T3).
 
 ## Rapport
 
@@ -52,6 +55,7 @@ Skriv rapporten til `docs/review/2026-12-13/beta/runde3/<område>-<modell>.md`, 
 ```
 ### <område>-<G|C>-<nr>: <kort tittel>
 - Alvor: blokker | viktig
+- Utløses: vanlig bruk | kanttilfelle
 - Flyt: hva læreren prøver å gjøre
 - Gjenskaping: eksakt inndata og trinn
 - Observert: …
