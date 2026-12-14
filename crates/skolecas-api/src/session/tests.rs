@@ -381,9 +381,9 @@ fn exploding_chain(s: &mut Session, top: i32) -> Vec<ObjectDto> {
 }
 
 /// Taket over kall skal ikke bare finnes, men gjøre at kjeden svarer raskt. Grensen er romslig
-/// (målt til under 0,1 s i debug, mot 7–8 s før utregningen stoppet ved taket), så den holder
-/// også når maskinen er travel.
-const QUICK: std::time::Duration = std::time::Duration::from_secs(2);
+/// (målt til 0,6–0,9 s i debug gjennom CAS-radene, mot 7–8 s før utregningen stoppet ved taket),
+/// så den holder også når maskinen bygger andre greiner samtidig (E41).
+const QUICK: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[test]
 fn deep_chains_do_not_hang() {
