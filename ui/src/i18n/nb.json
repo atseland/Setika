@@ -177,6 +177,7 @@
   "file.save": "Lagre",
   "file.saveAs": "Lagre som …",
   "file.pickerExpired": "Nettleseren viste ikke filvelgeren, fordi SkoleCAS var opptatt for lenge etter klikket. Prøv igjen.",
+  "file.webNoFile": "motoren laget ingen fil",
   "file.recent": "Åpne «{name}»",
   "replace.text": "«{name}» har endringer som ikke er lagret. Vil du lagre før du fortsetter?",
   "open.failed": "Kunne ikke åpne: {reason}",

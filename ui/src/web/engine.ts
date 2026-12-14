@@ -255,6 +255,7 @@ async function saveToFile(args: string): Promise<string> {
   // Motoren har nå filens navn, så neste Lagre går hit, også om skrivingen under feiler.
   documentFile = file;
   const written = files.at(-1);
-  const result = written ? await writeFile(file, written.bytes) : "no file from the engine";
+  // Uten fil fra motoren (skal ikke skje) er ingenting skrevet, og det meldes som en skrivefeil.
+  const result = written ? await writeFile(file, written.bytes) : t("file.webNoFile");
   return result === undefined ? reply : failed(result);
 }
