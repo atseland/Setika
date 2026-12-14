@@ -75,7 +75,7 @@ pub(crate) fn polynomial(f: &Expr, var: &str, a: &Expr, order: u32) -> Result<Ex
         if order > MAX_ORDER {
             return invalid(msg!("cas.taylorOrder", max = MAX_ORDER));
         }
-        let body = crate::body(f)?;
+        let body = crate::function::body(f)?;
         if solve::has_unreal_constant(body) {
             return Err(CasError::Undefined);
         }

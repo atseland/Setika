@@ -3,7 +3,7 @@
 //! Et vektoruttrykk **senkes til komponentform** før det går til motoren: tuppelaritmetikk og
 //! vektorkommandoer på tupler skrives om til tupler og tall (`abs(u)` blir `sqrt(u₁² + u₂² + …)`).
 //! Resten av motoren trenger dermed ikke kjenne vektorer; svar som er tupler regnes komponentvis
-//! av [`crate::map_parts`] og av [`componentwise`]. Gjennomgangen er n-dimensjonal, så den dekker
+//! av [`crate::map_parts::map_parts`] og av [`componentwise`]. Gjennomgangen er n-dimensjonal, så den dekker
 //! både plan og rom. Geometrien (`skolecas-geo`) har sin egen vektorregning for navngitte
 //! punkter og vektorer i tegningen; her gjelder bare tupler skrevet rett ut.
 //!

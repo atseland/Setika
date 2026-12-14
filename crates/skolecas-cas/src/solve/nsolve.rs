@@ -1,10 +1,11 @@
 //! Numeriske løsninger (søkene ligger i `skolecas-num`).
 
 use super::*;
+use crate::decimal;
 
 pub(super) fn numeric_solution(var: &str, v: f64) -> Result<Solution> {
     Ok(Solution::Values {
-        values: vec![(var.to_owned(), numeric::decimal_expr(v, 17)?)],
+        values: vec![(var.to_owned(), decimal::decimal_expr(v, 17)?)],
         exact: false,
         conditions: Vec::new(),
     })
@@ -153,7 +154,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
                 .zip(p)
                 .map(|(v, x)| {
                     let x = if x.abs() < 1e-11 { 0.0 } else { x };
-                    Ok((v.clone(), numeric::decimal_expr(x, 17)?))
+                    Ok((v.clone(), decimal::decimal_expr(x, 17)?))
                 })
                 .collect::<Result<Vec<_>>>()?;
             Ok(Solution::Values { values, exact: false, conditions: Vec::new() })

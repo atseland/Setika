@@ -1,6 +1,7 @@
 //! Polynomlikninger, og sortering og sammenligning av røtter.
 
 use super::*;
+use crate::decimal;
 
 /// Røttene til et polynom med koeffisienter (fra grad 0) som ikke inneholder den ukjente.
 pub(super) fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
@@ -72,7 +73,7 @@ pub(super) fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>
     if !verify::complex_roots_hold(&exact, &found) {
         return Err(CasError::CannotSolve);
     }
-    let clean = |v: f64| if v.abs() < 1e-10 { 0.0 } else { numeric::round_significant(v, DIGITS) };
+    let clean = |v: f64| if v.abs() < 1e-10 { 0.0 } else { decimal::round_significant(v, DIGITS) };
     Ok(found
         .into_iter()
         .filter_map(|(re, im)| {

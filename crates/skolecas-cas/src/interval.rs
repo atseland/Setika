@@ -13,6 +13,7 @@ use skolecas_expr::{BinaryOp, BindVar, EmptyEnv, Expr, RelOp, eval_f64};
 use crate::calculus;
 use crate::constraint::{self, Constraint};
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::funcs;
 use crate::node::{self, Cn, Node};
@@ -159,7 +160,7 @@ fn same(a: &Found, b: &Found) -> Result<bool> {
 
 fn solution(var: &str, f: &Found) -> Result<Solution> {
     let e = convert::to_expr(&f.node)?;
-    let e = if f.exact { e } else { numeric::approximate(&e, 12)? };
+    let e = if f.exact { e } else { decimal::approximate(&e, 12)? };
     Ok(Solution::Values {
         values: vec![(var.to_owned(), e)],
         exact: f.exact,
@@ -490,7 +491,7 @@ pub(crate) fn solve(
 ) -> Result<Vec<Solution>> {
     crate::budget::run(&[expr, low, high], || {
         let range = Range::new(low, high, closed, var)?;
-        let mut expr = crate::as_equations(expr);
+        let mut expr = solve::as_equations(expr);
         if let Expr::List(items) = &expr
             && items.len() == 1
         {
@@ -499,7 +500,7 @@ pub(crate) fn solve(
         if expr.free_symbols().iter().any(|s| s != var) {
             return unsupported(msg!("cas.numbersForParameters"));
         }
-        if crate::is_inequality(&expr) {
+        if solve::is_inequality(&expr) {
             return inequality_on(&expr, var, &range);
         }
         if matches!(expr, Expr::List(_) | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }) {

@@ -13,6 +13,7 @@ use crate::calculus;
 use crate::condition::{self, Assumptions};
 use crate::constraint;
 use crate::convert;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
 use crate::numeric;
@@ -560,7 +561,7 @@ fn term_by_term(kind: Kind, body: &Expr, var: &str, from: i64, count: i64) -> Re
     if kind == Kind::Sum && size * 1e-15 > 1e-10 * total.abs() {
         return unsupported(msg!("cas.unreliableSum"));
     }
-    numeric::decimal_expr(total, DIGITS)
+    decimal::decimal_expr(total, DIGITS)
 }
 
 /// Eksakt svar, eller `None` når leddene ikke egner seg (da regnes det numerisk).

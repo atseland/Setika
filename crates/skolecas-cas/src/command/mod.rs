@@ -12,6 +12,7 @@ use run::run;
 
 use crate::angle;
 use crate::condition::Assumptions;
+use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::matrix::{self, Operation};
 use crate::school::{self, Helper};
@@ -179,10 +180,11 @@ fn function(e: &Expr) -> Result<(Expr, Option<String>)> {
                 Err(message) => unsupported(message),
             }
         }
-        Expr::Equation { lhs, .. } => {
-            Ok((crate::body(e)?.clone(), crate::function_head(lhs).map(str::to_owned)))
-        }
-        other => Ok((crate::body(other)?.clone(), None)),
+        Expr::Equation { lhs, .. } => Ok((
+            crate::function::body(e)?.clone(),
+            crate::function::function_head(lhs).map(str::to_owned),
+        )),
+        other => Ok((crate::function::body(other)?.clone(), None)),
     }
 }
 
@@ -401,7 +403,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             {
                 return match mode {
                     Mode::Exact => result,
-                    Mode::Numeric { digits } => crate::numeric::approximate(&result?, digits),
+                    Mode::Numeric { digits } => decimal::approximate(&result?, digits),
                 };
             }
             let mut args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
@@ -464,7 +466,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             };
             match mode {
                 Mode::Exact => Ok(result),
-                Mode::Numeric { digits } => crate::numeric::approximate(&result, digits),
+                Mode::Numeric { digits } => decimal::approximate(&result, digits),
             }
         })
     })

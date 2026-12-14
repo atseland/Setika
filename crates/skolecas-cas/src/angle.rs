@@ -11,6 +11,7 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, UnaryOp, eval_f64, to_latex
 use crate::calculus;
 use crate::condition::WHEN;
 use crate::convert;
+use crate::decimal;
 use crate::error::Result;
 use crate::funcs::{self, TRIG};
 use crate::node::{self, Node};
@@ -237,7 +238,7 @@ fn inverses_in_degrees(e: &Expr) -> Result<Expr> {
     Ok(match e {
         Expr::Call { name, .. } if INVERSE.contains(&name.as_str()) => {
             let radians = eval_f64(e, &EmptyEnv)?;
-            numeric::decimal_expr(radians.to_degrees(), 15)?
+            decimal::decimal_expr(radians.to_degrees(), 15)?
         }
         other => other.try_map_children(inverses_in_degrees)?,
     })

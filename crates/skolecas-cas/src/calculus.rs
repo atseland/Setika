@@ -4,6 +4,7 @@ use num_traits::{One, Signed, Zero};
 use skolecas_expr::msg;
 
 use crate::constraint::{self, Constraint};
+use crate::decimal;
 use crate::error::{CasError, Result, unsupported};
 use crate::funcs;
 use crate::growth;
@@ -359,7 +360,7 @@ fn numeric_limit_from(f: &Node, x: &str, at: f64, side: Option<f64>) -> Result<N
     if value.is_infinite() {
         return Ok(if value > 0.0 { node::inf() } else { node::neg(node::inf()) });
     }
-    let rounded = numeric::round_significant(value, 6) + 0.0;
+    let rounded = decimal::round_significant(value, 6) + 0.0;
     let rational = num_rational::BigRational::from_float(rounded).ok_or(CasError::NoLimit)?;
     crate::budget::mark_approximated();
     Ok(node::num(rational))

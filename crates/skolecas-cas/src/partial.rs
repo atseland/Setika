@@ -95,7 +95,7 @@ pub(crate) fn split(
 }
 
 fn decompose(expr: &Expr, var: Option<&str>) -> Result<Expr> {
-    let node = convert::from_expr(crate::body(expr)?)?;
+    let node = convert::from_expr(crate::function::body(expr)?)?;
     let symbols = node.symbols();
     let var = match var {
         Some(v) => v.to_owned(),

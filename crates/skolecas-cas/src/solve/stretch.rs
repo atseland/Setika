@@ -6,9 +6,10 @@
 //! eller sprang skrives derfor ut slik de er på stykket, og resultatet må forenkle til null.
 
 use crate::constraint::Constraint;
+use crate::decimal;
 use crate::funcs;
 use crate::node::{self, Node};
-use crate::numeric::{self, Fun};
+use crate::numeric::Fun;
 use crate::simplify::simplify;
 
 /// Antall deler intervallet prøves i.
@@ -173,7 +174,7 @@ pub(crate) fn zero_stretch(
                     point(i as u32)
                 };
                 let tidy = |x: f64| {
-                    if x.abs() <= 1e-12 * (b - a) { 0.0 } else { numeric::round_significant(x, 12) }
+                    if x.abs() <= 1e-12 * (b - a) { 0.0 } else { decimal::round_significant(x, 12) }
                 };
                 return Some((tidy(reach(-1)), tidy(reach(1))));
             }
