@@ -9,11 +9,14 @@ import {
   ACCEPT,
   download,
   fileAccess,
+  changedSince,
   type FileHandle,
   mayWrite,
   pickFile,
   pickOpenFile,
   pickSaveFile,
+  readStamp,
+  type Stamp,
   writeFile,
 } from "./files";
 import type { FromWorker, Snapshot, ToWorker, WebFile } from "./protocol";
@@ -73,9 +76,10 @@ const pending = new Map<number, Pending>();
  * lagret til. Lagre skriver hit uten dialog. Den følger dokumentet: Ny og Åpne bytter den.
  * Starter en ny motor fra en kopi av dette dokumentet, står den. Kan den nye motoren ha et annet
  * dokument (ingen kopi tatt etter siste Ny eller Åpne, eller kopien lot seg ikke bygge opp), glemmes
- * den, så Lagre spør igjen og aldri skriver et annet dokument over filen.
+ * den, så Lagre spør igjen og aldri skriver et annet dokument over filen. `stamp`: filen slik den var
+ * etter Åpne eller siste skriving; er den endret siden, spør Lagre før den skrives over.
  */
-let documentFile: FileHandle | null = null;
+let documentFile: { handle: FileHandle; stamp: Stamp | null } | null = null;
 /** Er det tatt en kopi (`latest`) etter at dokumentet sist ble byttet (Ny, Åpne)? */
 let copiedSinceReplaced = false;
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
@@ -169,14 +173,15 @@ export async function webCall(command: Command, args: string, listedThen: number
     return OLD_TASK;
   if (command === "save" && fileAccess()) return saveToFile(args);
   let file: WebFile | undefined;
-  let opened: FileHandle | undefined;
+  let opened: { handle: FileHandle; stamp: Stamp } | undefined;
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
     // Uten fil svarer motoren som når velgeren lukkes uten valg.
     if (command === "open" && fileAccess()) {
       const picked = await pickOpenFile();
       if (picked === "expired") warnUser(() => t("file.pickerExpired"));
-      else if (picked) ({ file, handle: opened } = picked);
+      else if (picked) opened = { handle: picked.handle, stamp: picked.stamp };
+      if (picked && picked !== "expired") file = picked.file;
     } else {
       const picked = await pickFile(ACCEPT[command] ?? "");
       if (picked === "expired") warnUser(() => t("file.pickerExpired"));
@@ -194,6 +199,14 @@ export async function webCall(command: Command, args: string, listedThen: number
 }
 
 const NOT_DONE = JSON.stringify({ ok: { done: false } });
+/** Filen er endret utenfra: grensesnittet spør som i desktop-appen («Filen er endret»). */
+const CHANGED_ON_DISK = JSON.stringify({
+  error: {
+    code: "file.changedOnDisk",
+    message: "file.changedOnDisk",
+    params: {},
+  } satisfies EngineError,
+});
 const isOk = (reply: string) => reply.startsWith('{"ok"');
 const isDone = (reply: string) =>
   (JSON.parse(reply) as { ok?: { done?: unknown } }).ok?.done === true;
@@ -239,8 +252,13 @@ function send(
  * som ulagret (`runSave` i `ui/src/files.ts`), selv om motoren har lagret.
  */
 async function saveToFile(args: string): Promise<string> {
-  const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean };
-  let handle = options.saveAs || options.copy ? null : documentFile;
+  const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean; overwrite?: boolean };
+  const known = options.saveAs || options.copy ? null : documentFile;
+  // Er filen endret utenfra (f.eks. lagret fra en annen fane), spør eleven før den skrives over.
+  // «Skriv over» kommer tilbake med `overwrite`; en fil eleven velger nå, sjekkes ikke.
+  if (known?.stamp && !options.overwrite && (await changedSince(known.handle, known.stamp)))
+    return CHANGED_ON_DISK;
+  let handle = known?.handle ?? null;
   const choose = handle === null;
   if (!handle) {
     const suggested = await send("web_save_name", JSON.stringify({ copy: options.copy === true }));
@@ -264,9 +282,14 @@ async function saveToFile(args: string): Promise<string> {
   const { reply, files } = await send("save", saveArgs, { saveName: file.name, ownFiles: true });
   if (!isDone(reply)) return reply;
   // Motoren har nå filens navn, så neste Lagre går hit, også om skrivingen under feiler.
-  documentFile = file;
+  // Feiler skrivingen, er filen som før, så det som var kjent om den, gjelder fortsatt.
+  const current = { handle: file, stamp: known?.handle === file ? known.stamp : null };
+  documentFile = current;
   const written = files.at(-1);
   // Uten fil fra motoren (skal ikke skje) er ingenting skrevet, og det meldes som en skrivefeil.
   const result = written ? await writeFile(file, written.bytes) : t("file.webNoFile");
-  return result === undefined ? reply : failed(result);
+  if (result !== undefined) return failed(result);
+  // Filen slik denne fanen skrev den; neste Lagre sammenligner med dette.
+  current.stamp = await readStamp(file);
+  return reply;
 }

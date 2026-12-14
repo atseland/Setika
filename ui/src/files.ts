@@ -85,11 +85,15 @@ const askChanged = () =>
     }),
   );
 
-/** Spør hva som skal skje med en fil som er endret på disk, og gjør det. `true` hvis dokumentet ble lagret. */
+/**
+ * Spør hva som skal skje med en fil som er endret på disk, og gjør det. `true` hvis dokumentet ble
+ * lagret. Kalles fra en lagring som pågår, så den lagrer selv (`runSave`): `saveDocument` ville i
+ * webappen ventet på lagringen som spør.
+ */
 export async function resolveChangedOnDisk(): Promise<boolean> {
   const choice = await askChanged();
-  if (choice === "copy") return (await saveDocument(true, false, { copy: true })) === "saved";
-  if (choice === "overwrite") return save(false, true);
+  if (choice === "copy") return (await runSave(true, false, true, false)) === "saved";
+  if (choice === "overwrite") return (await runSave(false, true, false, false)) === "saved";
   return false;
 }
 

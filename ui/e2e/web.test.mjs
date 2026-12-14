@@ -322,13 +322,16 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
      * dialogen, `failWrite` lar lukkingen av skrivingen feile med den grunnen, `denyWrite` avviser
      * skrivingen (`NotAllowedError`). En fil fra Åpne kan bare leses til siden har fått lov, som i
      * Chromium: `permission` er svaret på `queryPermission`, `request` svaret når nettleseren spør
-     * eleven (`requestPermission`). `picks`, `writes` og `asked` er det som skjedde.
+     * eleven (`requestPermission`). `picks`, `writes` og `asked` er det som skjedde. `modified` er
+     * når hver fil sist ble skrevet (`lastModified`), etter klokken `clock`.
      */
     const install = () =>
       t.page.evaluate(() => {
-        /** @type {{ files: Map<string, Uint8Array>, next: string | null, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
+        /** @type {{ files: Map<string, Uint8Array>, modified: Map<string, number>, clock: number, next: string | null, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
         const fs = {
           files: new Map(),
+          modified: new Map(),
+          clock: 1,
           next: null,
           cancel: false,
           failWrite: null,
@@ -351,7 +354,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
               return fs.request;
             },
           }),
-          getFile: async () => new File([fs.files.get(name) ?? new Uint8Array()], name),
+          getFile: async () =>
+            new File([fs.files.get(name) ?? new Uint8Array()], name, {
+              lastModified: fs.modified.get(name) ?? 0,
+            }),
           createWritable: async () => {
             if (fs.denyWrite) throw new DOMException("nei", "NotAllowedError");
             const chunks = [];
@@ -360,6 +366,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
               close: async () => {
                 if (fs.failWrite) throw new DOMException(fs.failWrite, "InvalidStateError");
                 fs.files.set(name, new Uint8Array(await new Blob(chunks).arrayBuffer()));
+                fs.modified.set(name, ++fs.clock);
                 fs.writes.push(name);
               },
               abort: async () => undefined,
@@ -431,6 +438,58 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.deepEqual(now.picks.at(-1), { kind: "save", suggested: "Prøve 1.skcas" });
       assert.deepEqual(now.writes.at(-1), "Prøve 2.skcas");
       assert.match(await t.page.title(), /^Prøve 2 /);
+    });
+
+    it("spør før Ctrl+S skriver over en fil som er endret utenfra", async () => {
+      // To faner med samme fil: den andre fanen lagrer, og så trykker eleven Ctrl+S her.
+      const other = () =>
+        t.page.evaluate(() => {
+          const fs = window.__fs;
+          fs.files.set("Delt.skcas", new TextEncoder().encode("fra den andre fanen"));
+          fs.modified.set("Delt.skcas", ++fs.clock);
+        });
+      const content = () =>
+        t.page.evaluate(() => new TextDecoder().decode(window.__fs.files.get("Delt.skcas")));
+      const changed = dialog("Filen er endret");
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Delt.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Delt").waitFor();
+      await t.idle();
+      await t.type("b = 7");
+      await other();
+      await t.page.keyboard.press("Control+s");
+      await changed.waitFor();
+      await changed.getByRole("button", { name: "Avbryt" }).click();
+      await changed.waitFor({ state: "detached" });
+      await t.idle();
+      assert.equal(await content(), "fra den andre fanen", "filen er urørt");
+      assert.deepEqual((await fs()).writes, ["Delt.skcas"]);
+      assert.deepEqual(await shown(), unsaved, "etter avbryt");
+      assert.equal(await asks(), true);
+
+      // «Skriv over» skriver uten flere spørsmål, og neste Ctrl+S spør ikke.
+      await t.page.keyboard.press("Control+s");
+      await changed.getByRole("button", { name: "Skriv over" }).click();
+      await t.until(async () => (await fs()).writes.length === 2, "overskrivingen");
+      await t.idle();
+      assert.notEqual(await content(), "fra den andre fanen");
+      assert.deepEqual(await shown(), saved, "etter skriv over");
+      await t.type("c = 1");
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 3, "Ctrl+S etter overskrivingen");
+      await t.idle();
+      assert.equal(await changed.count(), 0);
+
+      // Lagre som til en ny fil spør ikke, selv om den gamle er endret.
+      await other();
+      await fs({ next: "Ny.skcas" });
+      await t.menu("Lagre som …");
+      await receipt("Ny").waitFor();
+      await t.idle();
+      assert.equal(await changed.count(), 0);
+      assert.equal(await content(), "fra den andre fanen");
     });
 
     it("åpner med filvelgeren, og Ctrl+S skriver tilbake til filen", async () => {
