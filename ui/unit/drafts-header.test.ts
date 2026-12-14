@@ -1,4 +1,4 @@
-// Toppteksten til besvarelsen (src/answers/delivery.ts): samme utkastoppførsel som svarene, med ett utkast
+// Toppteksten til besvarelsen (src/answers/header.ts): samme utkastoppførsel som svarene, med ett utkast
 // i stedet for ett per felt. Skrevet mot oppførselen før utkastmaskineriet ble delt (src/answers/draft.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +24,7 @@ vi.mock("../src/state/prefs", () => ({ flushView: vi.fn() }));
 vi.mock("../src/state/toast", () => ({ inform: vi.fn(), warnUser: vi.fn() }));
 vi.mock("../src/i18n", () => ({ t: String }));
 
-const mod = await import("../src/answers/delivery");
+const mod = await import("../src/answers/header");
 const scope = await import("../src/state/documentScope");
 
 type Header = Parameters<typeof mod.shownHeader>[0];
