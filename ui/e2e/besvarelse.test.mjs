@@ -419,12 +419,19 @@ describe("Besvarelsen", () => {
     await t.page.keyboard.press("ArrowUp");
     await reaches(3);
     // En henvisning mens posten er valgt, havner i feltet nederst; posten står urørt.
-    await posts.first().locator(".cas-input-vist").click();
+    await posts.nth(1).locator(".cas-input-vist").click();
     await t.idle();
-    await t.page.locator(".cas-row").first().locator(".cas-number").click();
-    await t.until(async () => (await t.casField(5).inputValue()) === "$1", "henvisningen nederst");
-    assert.equal(await posts.first().locator(".svar output").count(), 1, "svaret står");
-    await t.casField(5).fill("");
+    await t.page.locator(".cas-row").nth(1).locator(".cas-number").click();
+    await t.until(async () => (await t.casField(5).inputValue()) === "$2", "henvisningen nederst");
+    assert.equal(await posts.nth(1).locator(".svar output").count(), 1, "svaret står");
+    // Henvisningen gir sannsynligheten videre (GPT-kontrollen F1).
+    await t.casField(5).fill("1-$2");
+    await t.casField(5).press("Enter");
+    await t.until(
+      async () => (await t.casRows())[4]?.output?.text === "0.7722717974",
+      "1 - P(X ≥ 8)",
+    );
+    await t.rpc("cas_delete", { row: 5 });
     await t.idle();
 
     // Besvarelsen viser posten med svaret.

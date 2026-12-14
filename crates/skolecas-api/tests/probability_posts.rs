@@ -168,6 +168,46 @@ fn a_post_is_computed_again_from_a_slider() {
     assert!(!host.session.answer_view().sections[0].rows[0].included);
 }
 
+/// Rad 2 (`$1` i `below`) under `first`, og det rad 1 blir etter at rad 1 er slettet. `first`
+/// er posten eller kommandoen panelet viser for samme utregning.
+fn after(first: impl FnOnce(&mut Session), below: &str) -> (String, String) {
+    let mut s = Session::new();
+    first(&mut s);
+    put(&mut s, below);
+    let row = &s.cas_rows()[1];
+    let before = format!("{:?} {}", row.status, row.result[0].value.text);
+    assert!(s.cas_delete(1));
+    let left = &s.cas_rows()[0];
+    let deleted = format!("{} {:?} {:?} {:?}", left.input, left.status, left.output, left.error);
+    (before, deleted)
+}
+
+// GPT-kontrollen F1: `$n` til en post er sannsynligheten, som fra fordelingskommandoen.
+#[test]
+fn rows_below_read_the_post_with_dollar_n() {
+    let (with_post, post_deleted) = after(
+        |s| {
+            post(s, &panel("binomial", json!({"n": "20", "p": "0.3"}), "right", "8", ""));
+        },
+        "1-$1",
+    );
+    assert_eq!(with_post, "Ok 0.7722717974");
+    let (with_command, command_deleted) =
+        after(|s| drop(put(s, "1 - Binomisk(20, 0.3, 7, sann)")), "1-$1");
+    assert_eq!(with_post, with_command);
+    // Slettes posten, går det radene under som når en vanlig rad slettes.
+    assert_eq!(post_deleted, command_deleted);
+
+    // Regnes posten ut på nytt, følger raden under.
+    let mut host = Host::new(None);
+    let InputResult::Ok { object } = host.session.eval_input("n = 20") else { panic!() };
+    post(&mut host.session, &panel("binomial", json!({"n": "n", "p": "0.5"}), "left", "", "10"));
+    put(&mut host.session, "1-$1");
+    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0.411901474");
+    assert!(host.session.set_slider(object.id, 10.0, None));
+    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0");
+}
+
 #[test]
 fn posts_are_saved_as_3_5_and_read_back() {
     let dir = TempDir::new();

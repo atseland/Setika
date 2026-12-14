@@ -1663,14 +1663,18 @@ fn pass(
             continue;
         }
         // En post fra sannsynlighetspanelet (B20) regnes ut av panelet, alltid på nytt: parametrene
-        // kan være glidere. Den gir ingenting videre til radene under.
+        // kan være glidere. Sannsynligheten går videre til `$n` som fra en fordelingskommando, og
+        // radene som viser til posten, regnes derfor også alltid ut på nytt.
         if let Some(post) = &saved.post {
-            results.push(None);
+            let value = post.value(c);
+            let mut trace = Trace::marker(saved);
+            trace.result = value.as_ref().ok().cloned();
+            results.push(trace.result.clone());
             marks.push(BTreeSet::new());
             locals.pass(row, None);
-            out.push(post_row(row, saved, post, c));
-            traces.push(Trace::marker(saved));
-            redone.push(false);
+            out.push(post_row(row, saved, value));
+            traces.push(trace);
+            redone.push(true);
             continue;
         }
         let owns: Vec<u64> = saved
@@ -2345,13 +2349,8 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
 
 /// En post fra sannsynlighetspanelet (B20): svaret regnet ut mot objektene nå, skrevet med samme
 /// regel som en fordeling i en CAS-rad ([`distribution_lines`]).
-fn post_row(
-    row: usize,
-    saved: &Row,
-    post: &crate::probability::Post,
-    c: &Construction,
-) -> CasRowDto {
-    let (output, result, error) = match post.value(c) {
+fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto {
+    let (output, result, error) = match value {
         Ok(read) => {
             let (output, lines) = distribution_lines(CasMode::Exact, &read, false);
             (Some(output), lines, None)
