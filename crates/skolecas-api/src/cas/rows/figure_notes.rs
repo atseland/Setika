@@ -106,6 +106,8 @@ pub(super) fn figure_refusal(
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
             Some(m)
         }
+        // `Boksplott(3)`: uten melding sto kallet uregnet (A6).
+        GeoError::InvalidExpression(m) if m.is("geo.listRequired") => Some(msg!("list.required")),
         _ => None,
     }
 }

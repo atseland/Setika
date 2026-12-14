@@ -722,11 +722,23 @@ impl Evaluator<'_> {
                 let walked = self.walk_regression(kind, args, keep, depth)?;
                 (fit::points(kind, &walked)?.0, model.clone())
             }
-            [data @ .., function] => {
-                let walked = self.walk_all(data, &Names::new(), keep, depth)?;
-                (fit::data(&walked)?, function.clone())
-            }
             [] => return Err(msg!("fit.input")),
+            // `Forklaringsgrad(data; f)`: funksjonen står etter semikolonet.
+            _ => match Expr::call_groups("", args) {
+                (data, Some([function])) if !data.is_empty() => {
+                    let walked = self.walk_all(data, &Names::new(), keep, depth)?;
+                    (fit::r_squared_data(&walked)?, function.clone())
+                }
+                (data, None) => {
+                    let name =
+                        commands::norwegian(Op::Regression(commands::RegressionOp::RSquared));
+                    let mut written = data[..data.len() - 1].to_vec();
+                    written.push(Expr::options(vec![data[data.len() - 1].clone()]));
+                    let example = skolecas_expr::to_text(&Expr::call(name, written));
+                    return Err(msg!("parse.optionsSemicolon", name = name, example = example));
+                }
+                _ => return Err(msg!("fit.input")),
+            },
         };
         let (var, body) = match &function {
             Expr::Symbol(f) => match self.binding(f, depth)? {

@@ -192,11 +192,23 @@ impl Parser {
             1 => {
                 let args = groups.swap_remove(0);
                 // `Deriver(f; x)`: valgene står etter semikolon.
-                if let Some(main) = commands::strict_main(&name, args.len())
+                if let Some(main) = commands::strict_main(&name)
                     && args.len() > main
+                    && commands::accepts_count(&name, args.len())
+                    // `Histogram(1, 2)`: løse tall er ingen liste, og `Histogram(1; 2)` hjelper ikke.
+                    && !(matches!(args.first(), Some(Expr::Number(_)))
+                        && [commands::Owner::List, commands::Owner::Path]
+                            .iter()
+                            .any(|o| commands::find_any_case(*o, &name).is_some()))
                 {
                     let example = crate::to_text(&Expr::Call { name: name.clone(), args });
                     return fail(msg!("parse.optionsSemicolon", name = &name, example = example));
+                }
+                // `Polylinje(A, B, (4, 1))` er det samme som `Polylinje({A, B, (4, 1)})`.
+                let polyline = commands::find_any_case(commands::Owner::Path, &name).map(|c| c.op)
+                    == Some(Op::Path(commands::PathOp::Polyline));
+                if polyline && (args.len() > 1 || matches!(args.first(), Some(Expr::Tuple(_)))) {
+                    return Ok(Expr::Call { name, args: vec![Expr::List(args)] });
                 }
                 Ok(Expr::Call { name, args })
             }

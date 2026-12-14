@@ -82,7 +82,7 @@ impl Engine {
         expr: &Expr,
     ) -> Option<Option<GeoValue>> {
         match self {
-            // `Element(l, n)` i en blandet liste kan peke på et ledd av en annen type enn den
+            // `Element(l; n)` i en blandet liste kan peke på et ledd av en annen type enn den
             // objektet fikk da det ble laget; da er det udefinert.
             Engine::List => lists::value(state, expr).map(|v| fits(kind, &v).then_some(v)),
             Engine::Vector if matches!(kind, ObjectKind::Point | ObjectKind::Vector) => {

@@ -14,7 +14,7 @@ fn statistical_paths_follow_the_data() {
     let mut c = Construction::new();
     add(&mut c, "a=4");
     add(&mut c, "L={1,2,3,a}");
-    let plots = [add(&mut c, "Histogram(L,2)"), add(&mut c, "Boksplott(L)")];
+    let plots = [add(&mut c, "Histogram(L;2)"), add(&mut c, "Boksplott(L)")];
     for max in [4., 5.] {
         set(&mut c, "a", max);
         for id in plots {
@@ -28,7 +28,7 @@ fn statistical_paths_follow_the_data() {
 #[test]
 fn grouped_histogram_uses_frequency_density() {
     let mut c = Construction::new();
-    let id = add(&mut c, "Histogram({0,10,20,50},{5,8,3})");
+    let id = add(&mut c, "Histogram({0,10,20,50};{5,8,3})");
     let Some(GeoValue::Locus(bars)) = c.value(id) else { panic!() };
     let heights: Vec<f64> = bars.iter().map(|b| b[1].y).collect();
     assert_eq!(bars.len(), 3);
@@ -37,7 +37,7 @@ fn grouped_histogram_uses_frequency_density() {
     }
     assert!((bars[2][2].x - 50.0).abs() < 1e-12);
     // Feil antall frekvenser gir en feilmelding.
-    let expr = c.parse("Histogram({0,10,20,50},{5,8})").unwrap();
+    let expr = c.parse("Histogram({0,10,20,50};{5,8})").unwrap();
     assert!(c.input(expr).is_err());
 }
 
@@ -82,7 +82,7 @@ fn an_element_with_a_variable_number_never_has_the_wrong_type() {
         add(&mut c, "l = {A, 7}");
         add(&mut c, &format!("n = {start}"));
         // Leddene i lista har ulik type, og nummeret kan endres: objektet er et tall.
-        let w = add(&mut c, "w = Element(l, n)");
+        let w = add(&mut c, "w = Element(l; n)");
         assert_eq!(c.get(w).unwrap().kind, ObjectKind::Number);
         for n in [1.0, 2.0, 1.0, 2.0] {
             set(&mut c, "n", n);
@@ -95,7 +95,7 @@ fn an_element_with_a_variable_number_never_has_the_wrong_type() {
     let mut c = Construction::new();
     add(&mut c, "l = {(1, 2), (3, 4)}");
     add(&mut c, "n = 1");
-    let w = add(&mut c, "w = Element(l, n)");
+    let w = add(&mut c, "w = Element(l; n)");
     set(&mut c, "n", 2.0);
     assert_eq!(c.value(w).and_then(GeoValue::as_point), Some(common::pt(3.0, 4.0)));
 }

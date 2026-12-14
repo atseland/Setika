@@ -114,12 +114,12 @@ fn lists_of_numbers() {
     assert_eq!(listed(&mut c, "s = Sorter(l)"), "1 2 3 3");
     assert_eq!(listed(&mut c, "r = Snu(l)"), "3 2 1 3");
     assert_eq!(listed(&mut c, "u = Unik(l)"), "3 1 2");
-    assert_eq!(listed(&mut c, "d = Del(s, 2)"), "1 2");
-    assert_eq!(listed(&mut c, "d2 = Take(s, 2, 3)"), "2 3");
+    assert_eq!(listed(&mut c, "d = Del(s; 2)"), "1 2");
+    assert_eq!(listed(&mut c, "d2 = Take(s; 2, 3)"), "2 3");
     assert_eq!(listed(&mut c, "k = Kombiner(d, d2)"), "1 2 2 3");
-    assert_eq!(listed(&mut c, "g = Filtrer(l, x > 1)"), "3 2 3");
-    assert_eq!(listed(&mut c, "h = Filtrer(l, t < 3, t)"), "1 2");
-    near(value(&mut c, "Element(s, 3)"), 3.0);
+    assert_eq!(listed(&mut c, "g = Filtrer(l; x > 1)"), "3 2 3");
+    assert_eq!(listed(&mut c, "h = Filtrer(l; t < 3, t)"), "1 2");
+    near(value(&mut c, "Element(s; 3)"), 3.0);
     near(value(&mut c, "Antall(l)"), 4.0);
     near(value(&mut c, "Sum(l)"), 9.0);
     near(value(&mut c, "Produkt(l)"), 18.0);
@@ -133,11 +133,11 @@ fn lists_of_numbers() {
     near(value(&mut c, "Stdav({1, 3})"), 1.0);
     near(value(&mut c, "SampleVariance({1, 3})"), 2.0);
     near(value(&mut c, "Varians({1, 3})"), 1.0);
-    near(value(&mut c, "2 Snitt(Filtrer(l, x > 1)) + 1"), 19.0 / 3.0);
+    near(value(&mut c, "2 Snitt(Filtrer(l; x > 1)) + 1"), 19.0 / 3.0);
     near(value(&mut c, "Sum(Sorter(l)) + Antall(Unik(l))"), 12.0);
     near(value(&mut c, "Sum(Følge(k; 1 <= k <= 100))"), 5050.0);
     assert_eq!(listed(&mut c, "q = Sorter(Følge(5 - k; 1 <= k <= 4))"), "1 2 3 4");
-    let none = one(&mut c, "Element(l, 9)");
+    let none = one(&mut c, "Element(l; 9)");
     assert!(!c.value(none).unwrap().is_defined());
     roundtrip(&c);
 }
@@ -150,17 +150,17 @@ fn lists_of_points_and_objects() {
     assert_eq!(list(&c, l), "(3,1) (1,2) (2,5)");
     let s = one(&mut c, "s = Sorter(l)");
     assert_eq!(list(&c, s), "(1,2) (2,5) (3,1)");
-    let e = assert_pair(&mut c, "P = Element(s, 1)", K::Point, 1.0, 2.0);
+    let e = assert_pair(&mut c, "P = Element(s; 1)", K::Point, 1.0, 2.0);
     let objects = one(&mut c, "o = {g, A}");
     assert_eq!(list(&c, objects), "linje (3,1)");
-    let first = one(&mut c, "h = Element(o, 1)");
+    let first = one(&mut c, "h = Element(o; 1)");
     assert_eq!(kind(&c, first), K::Line);
-    let f = one(&mut c, "f = Filtrer(l, y > 1.5)");
+    let f = one(&mut c, "f = Filtrer(l; y > 1.5)");
     assert_eq!(list(&c, f), "(1,2) (2,5)");
-    let named = one(&mut c, "f2 = Filtrer(l, y(Q) > 3, Q)");
+    let named = one(&mut c, "f2 = Filtrer(l; y(Q) > 3, Q)");
     assert_eq!(list(&c, named), "(2,5)");
     assert!(c.find("Q").is_none(), "variabelen blir ikke et objekt");
-    assert_eq!(listed(&mut c, "p = Punkter({1, 2}, {3, 4})"), "(1,3) (2,4)");
+    assert_eq!(listed(&mut c, "p = Punkter({1, 2}; {3, 4})"), "(1,3) (2,4)");
     // Listene følger punktene.
     c.drag_point(c.find("A").unwrap(), 0.0, 9.0).unwrap();
     assert_eq!(list(&c, s), "(0,9) (1,2) (2,5)");
@@ -186,7 +186,7 @@ fn numbers_angles_and_segments_stay_numbers_in_lists() {
     all(&mut c, &["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)", "a = 2"]);
     assert_eq!(listed(&mut c, "l = {s, a}"), "5 2");
     near(value(&mut c, "Sum(l)"), 7.0);
-    let id = one(&mut c, "Element(l, 1)");
+    let id = one(&mut c, "Element(l; 1)");
     assert_eq!(kind(&c, id), K::Number);
 }
 
@@ -207,7 +207,7 @@ fn missing_lists_are_named_and_never_become_sliders() {
     refused(&mut c, "Sum(Følge(k; 1 <= k <= 3)) + Antall(Snu(m))");
     one(&mut c, "l = {1, 2}");
     // Nummeret i listen kan bli en glider.
-    let expr = c.parse("Element(l, n)").unwrap();
+    let expr = c.parse("Element(l; n)").unwrap();
     assert_eq!(c.input_with(expr, skolecas_geo::Sliders::Create).unwrap().len(), 2);
 }
 
@@ -231,7 +231,7 @@ fn regression_from_points_follows_them() {
     near(c.eval_function(g, &[10.0]).unwrap(), 32.2);
     let h = one(&mut c, "RegLin({0, 1, 2}; {1, 3, 5})");
     near(c.eval_function(h, &[4.0]).unwrap(), 9.0);
-    near(value(&mut c, "R2({(0, 1), (1, 3)}, h)"), 1.0);
+    near(value(&mut c, "R2({(0, 1), (1, 3)}; h)"), 1.0);
     near(value(&mut c, "RSquared(RegLin(l))"), c.regression_r_squared(f).unwrap());
     roundtrip(&c);
 }
@@ -243,7 +243,7 @@ fn r_squared_of_constant_data_is_the_same_everywhere() {
     all(&mut c, &["l = {(1, 2), (2, 2), (3, 2)}", "f = RegLin(l)", "g(x) = x"]);
     near(value(&mut c, "Forklaringsgrad(f)"), 1.0);
     near(c.regression_r_squared(c.find("f").unwrap()).unwrap(), 1.0);
-    let off = c.parse("Forklaringsgrad(l, g)").unwrap();
+    let off = c.parse("Forklaringsgrad(l; g)").unwrap();
     assert!(c.input(off).is_err());
 }
 

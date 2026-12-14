@@ -103,3 +103,62 @@ fn every_piece_of_a_piecewise_definition_needs_a_condition() {
     assert_eq!(error_code("f(x) := x, x < 0; 2x"), "parse.pieceCondition");
     assert_eq!(error_code("f(x) := x, x < 0; 2x, x > 1, 3"), "parse.pieceShape");
 }
+
+#[test]
+fn the_list_commands_take_their_options_after_a_semicolon() {
+    for input in [
+        "Element(l; 2)",
+        "Element(M; 1, 2)",
+        "Del(l; 2)",
+        "Del(l; 2, 3)",
+        "Filtrer(l; x > 3)",
+        "Filtrer(l; k < 3, k)",
+        "Histogram(l; 4)",
+        "Histogram(grenser; frekvenser)",
+        "Punkter(xs; ys)",
+        "Punkter(sted)",
+        "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)",
+        "Forklaringsgrad(RegLin((0, 1), (1, 3)))",
+        "Kombiner(l1, l2)",
+    ] {
+        round_trips(input);
+    }
+    for input in [
+        "Element(l, 2)",
+        "Element(M, 1, 2)",
+        "Del(l, 2)",
+        "Filtrer(l, x > 3)",
+        "Filtrer(l, k < 3, k)",
+        "Histogram(l, 4)",
+        "Histogram(grenser, frekvenser)",
+        "Punkter(xs, ys)",
+    ] {
+        assert_eq!(error_code(input), "parse.optionsSemicolon", "{input}");
+    }
+    let error = parse("Filtrer(l, x > 3)").unwrap_err();
+    assert!(format!("{:?}", error.message.params).contains("Filtrer(l; x > 3)"));
+}
+
+#[test]
+fn a_count_no_form_accepts_is_not_given_a_semicolon_suggestion() {
+    // `Histogram(1; 2, 3, 4)` ville ikke virket heller: kallet blir stående og meldes av motoren.
+    assert!(parse("Histogram(1, 2, 3, 4)").is_ok());
+    assert!(parse("Sorter(3, 1, 2)").is_ok());
+    // Løse tall er ingen liste: `Histogram(1; 2)` ville heller ikke virket.
+    assert!(parse("Histogram(1, 2)").is_ok());
+    assert!(parse("Del(3, 1)").is_ok());
+    assert_eq!(error_code("Del(l, 1)"), "parse.optionsSemicolon");
+}
+
+#[test]
+fn loose_points_in_a_polyline_are_a_list() {
+    assert_eq!(
+        parse("Polylinje((1, 2), (3, 4), (5, 1))").unwrap(),
+        parse("Polylinje({(1, 2), (3, 4), (5, 1)})").unwrap()
+    );
+    assert_eq!(
+        parse("Polylinje(A, B, (4, 1))").unwrap(),
+        parse("Polylinje({A, B, (4, 1)})").unwrap()
+    );
+    assert_eq!(parse("Polylinje(l)").unwrap(), Expr::call("Polylinje", vec![Expr::symbol("l")]));
+}

@@ -21,7 +21,7 @@ fn numeric_answers_stay_ascending() {
 fn element_one_of_abs_is_the_minus_solution() {
     let mut s = Session::new();
     s.cas_eval(1, "Løs(abs(x) = a; x)", CasMode::Exact);
-    let CasResult::Ok { row } = s.cas_eval(2, "Element($1, 1)", CasMode::Exact) else {
+    let CasResult::Ok { row } = s.cas_eval(2, "Element($1; 1)", CasMode::Exact) else {
         panic!("feil")
     };
     let text = row.output.map(|o| o.text).unwrap_or_default();

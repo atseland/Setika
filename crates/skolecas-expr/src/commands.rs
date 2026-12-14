@@ -557,9 +557,12 @@ impl Command {
                 _ => Layout::Flat,
             },
             // `NLøsODE(y' = x - y; 0, 1, 3)`: likningen er «hva», startverdiene og sluttverdien valg.
-            Op::NumericOde(OdeOp::Solve) | Op::List(ListOp::Element | ListOp::Zip) => {
-                Layout::After(1)
-            }
+            // Lister: indekser, vilkår, antall og y-kolonnen er valg (Q2, brukerens valg 2026-12-14).
+            Op::NumericOde(OdeOp::Solve)
+            | Op::Path(PathOp::Histogram)
+            | Op::List(
+                ListOp::Element | ListOp::Zip | ListOp::Filter | ListOp::Take | ListOp::Points,
+            ) => Layout::After(1),
             Op::Series(_) | Op::Regression(_) => Layout::Grouped,
             Op::List(ListOp::Sum | ListOp::Product) => Layout::Grouped,
             _ => Layout::Flat,
@@ -992,7 +995,7 @@ pub static COMMANDS: &[Command] = &[
     // Steder fra uttrykk.
     row(Op::Path(PathOp::Histogram), (1, 2), &[both("Histogram")]),
     row(Op::Path(PathOp::BoxPlot), (1, 1), &[nb("Boksplott"), en("BoxPlot")]),
-    row(Op::Path(PathOp::Polyline), (1, 1), &[nb("Polylinje"), en("Polyline")]),
+    row(Op::Path(PathOp::Polyline), (1, ANY), &[nb("Polylinje"), en("Polyline")]),
     row(Op::Path(PathOp::ValueAt), (2, 2), &[nb("Verdi"), en("ValueAt")]),
     // Målefunksjoner.
     row(Op::Measure(M::X), (1, 1), &[both("x")]),
@@ -1030,7 +1033,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::Take), (2, 3), &[nb("Del"), en("Take")]),
     row(Op::List(L::Zip), (3, ANY), &[both("Zip")]),
     row(Op::List(L::Join), (2, ANY), &[nb("Kombiner"), en("Join")]),
-    // `Punkter(sted)` gir punktene til et sted; `Punkter(xer, yer)` setter dem sammen av to lister.
+    // `Punkter(sted)` gir punktene til et sted; `Punkter(xer; yer)` setter dem sammen av to lister.
     row(Op::List(L::Points), (1, 2), &[nb("Punkter"), en("Points")]),
     // Oppsummeringene tar én liste eller flere ledd (A8).
     row(Op::List(L::Count), (1, ANY), &[nb("Antall"), en("Count")]),
@@ -1062,7 +1065,11 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Regression(R::Logistic), (1, ANY), &[nb("RegLogistisk"), en("FitLogistic")]),
     row(Op::Regression(R::Sine), (1, ANY), &[nb("RegSin"), en("FitSin")]),
     row(Op::Regression(R::Custom), (2, ANY), &[nb("RegModell"), en("FitModel")]),
-    row(Op::Regression(R::RSquared), (1, 2), &[nb("Forklaringsgrad"), both("R2"), en("RSquared")]),
+    row(
+        Op::Regression(R::RSquared),
+        (1, ANY),
+        &[nb("Forklaringsgrad"), both("R2"), en("RSquared")],
+    ),
     // Kommandoer som endrer objekter.
     row(Op::Action(A::Color), (2, 4), &[nb("Farge"), en("SetColor")]),
     row(Op::Action(A::Show), (1, ANY), &[nb("Vis"), en("Show")]),
@@ -1233,11 +1240,7 @@ pub fn layout_of(written: &str) -> Layout {
 /// Antall «hva»-argumenter når alle radene med navnet har valgene etter et fast antall.
 /// Bare da er et komma foran valgene en feil; delte navn (`Nullpunkt` hos geometrien) kan tolke
 /// kommaene annerledes.
-pub fn strict_main(written: &str, arity: usize) -> Option<usize> {
-    // Element(liste, nummer) og Element(matrise; rad, kolonne).
-    if arity == 2 && rows_named(written).any(|r| r.op == Op::List(ListOp::Element)) {
-        return None;
-    }
+pub fn strict_main(written: &str) -> Option<usize> {
     let mut rows = rows_named(written).peekable();
     rows.peek()?;
     let mut main = None;
@@ -1249,6 +1252,11 @@ pub fn strict_main(written: &str, arity: usize) -> Option<usize> {
         }
     }
     main
+}
+
+/// Tar en kommando med dette navnet (uten hensyn til store og små bokstaver) så mange argumenter?
+pub fn accepts_count(written: &str, count: usize) -> bool {
+    rows_named(written).any(|row| row.arity.accepts(count))
 }
 
 /// Raden for en operasjon.

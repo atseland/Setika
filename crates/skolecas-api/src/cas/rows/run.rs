@@ -3,6 +3,7 @@
 
 use super::measure::{
     asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, measured_from,
+    wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use super::row::Row;
@@ -112,6 +113,9 @@ pub(super) fn run(
     }
     if bare_r_squared(&expr, definitions) {
         return Outcome::failed(msg!("fit.input"));
+    }
+    if wrong_list_arity(&expr, definitions) {
+        return Outcome::failed(msg!("list.required"));
     }
     let predicate = is_predicate(&expr);
     let measures = RefCell::default();

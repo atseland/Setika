@@ -110,7 +110,7 @@ fn filtering_a_list_on_equality() {
         format!("{:?}", c.value(id).unwrap())
     };
     run("l = {1, 2, 3, 2}");
-    assert_eq!(run("a = Filtrer(l, x == 2)"), "List([Number(2.0), Number(2.0)])");
-    assert_eq!(run("b = Filtrer(l, t == 2t - 3, t)"), "List([Number(3.0)])");
-    assert_eq!(run("d = Filtrer(l, x != 2)"), "List([Number(1.0), Number(3.0)])");
+    assert_eq!(run("a = Filtrer(l; x == 2)"), "List([Number(2.0), Number(2.0)])");
+    assert_eq!(run("b = Filtrer(l; t == 2t - 3, t)"), "List([Number(3.0)])");
+    assert_eq!(run("d = Filtrer(l; x != 2)"), "List([Number(1.0), Number(3.0)])");
 }
