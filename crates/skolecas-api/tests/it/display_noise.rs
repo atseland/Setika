@@ -1,9 +1,10 @@
 //! L3-C-2: flyttallsstøy i koordinater vises som 0, mens verdien i konstruksjonen er uendret.
 
+use crate::common::eval_with;
 use skolecas_api::{InputResult, ObjectDto, Session, Sliders};
 
 fn make(s: &mut Session, text: &str) -> ObjectDto {
-    match s.eval_input_with(text, Sliders::Create) {
+    match eval_with(s, text, Sliders::Create) {
         InputResult::Ok { object } => *object,
         other => panic!("{text}: {other:?}"),
     }

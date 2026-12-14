@@ -57,7 +57,7 @@ describe("Layout og navigasjon", () => {
 
   it("har en topplinje uten overlapp i smale og brede vinduer, på alle språk", async () => {
     // Et langt filnavn er det trangeste tilfellet.
-    await t.rpc("eval_input", { text: "a = 1" });
+    await t.eval("a = 1");
     await t.rpc("test_set_dialog_path", {
       name: "en ganske lang oppgave om andregradsfunksjoner.skcas",
     });

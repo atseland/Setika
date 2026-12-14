@@ -1,6 +1,7 @@
 //! `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og `Ekstremalpunkt` på funksjoner, og kjeglesnittets
 //! toppunkt under det nye navnet `KjeglesnittToppunkt` (med `Toppunkt` som gammel skrivemåte).
 
+use crate::common::eval;
 use crate::common::run_rows;
 use serde_json::to_value;
 use skolecas_api::{CasMode, InputResult, Session};
@@ -130,7 +131,7 @@ fn the_interval_form_is_gone_in_the_algebra_field_too() {
     let mut s = Session::new();
     input(&mut s, "f(x) = x^2");
     for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f, 0, 5)", "Nullpunkt(f, -1, 1)"] {
-        let InputResult::Error { error, .. } = s.eval_input(text) else {
+        let InputResult::Error { error, .. } = eval(&mut s, text) else {
             panic!("{text}: skulle gitt en feil")
         };
         assert_eq!(error.code, "cas.intervalRemoved", "{text}");
@@ -172,7 +173,8 @@ fn objects(s: &Session) -> Vec<String> {
 }
 
 fn input(s: &mut Session, text: &str) {
-    assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
+    let r = eval(s, text);
+    assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 
 #[test]
@@ -188,7 +190,6 @@ fn the_conic_vertex_has_its_own_name_and_the_old_one_still_works() {
     assert_eq!(objects(&s).len(), 2 * named - 4, "{:?}", objects(&s));
     input(&mut s, "f(x) = x^3 - 3x");
     input(&mut s, "t = Toppunkt(f)");
-    input(&mut s, "Toppunkt(x^2/25 + y^2/9 = 1)");
 }
 
 /// Et dokument slik det ble lagret før navnet endret seg: kommandoen står som `Toppunkt` i

@@ -1,6 +1,8 @@
 //! Filer fra nyere underversjoner: felt appen ikke kjenner, skal overleve at filen åpnes og
 //! lagres.
 
+use crate::common::delete_object;
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -38,8 +40,8 @@ fn ordinary(dir: &TempDir) -> Value {
     let mut host = Host::new(None);
     input(&mut host, "a = 2");
     input(&mut host, "A = (1, 2)");
-    host.session.cas_eval(1, "2 + 1", CasMode::Exact);
-    host.session.cas_eval(2, "x^2 - 4", CasMode::Factor);
+    host.session.cas_eval(3, "2 + 1", CasMode::Exact);
+    host.session.cas_eval(4, "x^2 - 4", CasMode::Factor);
     host.session.sheet_set("A1", "3").unwrap();
     host.session.sheet_set("B2", "=A1*2").unwrap();
     host.session.sheet_bold("A1", true).unwrap();
@@ -177,7 +179,10 @@ fn unknown_fields_follow_what_they_belong_to_through_edits() {
     let saved = read(&path);
     assert_eq!(saved["tasks"][0]["views"]["graphics"]["gridVisible"], json!(false));
     assert_eq!(saved["tasks"][0]["views"]["graphics"]["viewport"]["xmax"], json!(4.0));
-    assert_kept(&saved, PLACES);
+    // Raden til punktet `A` er skrevet om av dragingen, så det som hørte til den raden, er borte.
+    let kept: Vec<&str> =
+        PLACES.iter().copied().filter(|p| *p != "/tasks/0/plane/casRows/1").collect();
+    assert_kept(&saved, &kept);
 }
 
 /// Det som hørte til noe som er byttet ut, følger ikke med til det nye.
@@ -189,7 +194,7 @@ fn unknown_fields_are_not_moved_to_other_content() {
     let mut host = Host::new(None);
     host.open(path.clone()).unwrap();
     let point = host.session.objects().iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
-    assert!(host.session.delete_object(point));
+    assert!(delete_object(&mut host.session, point));
     input(&mut host, "A = (5, 5)");
     host.session.cas_eval(2, "x^2 - 9", CasMode::Factor);
     host.session.sheet_set("A1", "4").unwrap();

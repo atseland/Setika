@@ -1,5 +1,6 @@
 //! Kurvenavn i grafikken skal ikke ligge oppå hverandre eller på andre kurver (R1-4).
 
+use crate::common::eval;
 use skolecas_api::{DrawItem, InputResult, Session, Viewport};
 
 fn view(xmin: f64) -> Viewport {
@@ -28,7 +29,7 @@ fn px(vp: &Viewport, p: [f64; 2]) -> (f64, f64) {
 fn two_close_curves() -> Session {
     let mut s = Session::new();
     for text in ["f(x) = x^2 / 3", "h(x) = x^2 / 3 + 0.1"] {
-        assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
+        assert!(matches!(eval(&mut s, text), InputResult::Ok { .. }), "{text}");
     }
     s
 }
@@ -61,7 +62,7 @@ fn placement_is_deterministic_and_stable_under_small_pans() {
 #[test]
 fn a_lone_curve_keeps_its_name_at_the_default_place() {
     let mut s = Session::new();
-    assert!(matches!(s.eval_input("f(x) = x^2 / 3"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "f(x) = x^2 / 3"), InputResult::Ok { .. }));
     let vp = view(-5.0);
     let found = labels(&s, &vp);
     assert_eq!(found.len(), 1);

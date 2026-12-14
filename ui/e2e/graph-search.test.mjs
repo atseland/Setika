@@ -92,7 +92,7 @@ describe("Søk på grafer", () => {
   it("tegner en delt forskrift bit for bit med ringer i endene", async () => {
     await t.type("f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1");
     await t.type("g(x) := 0, x < 1; 3, x >= 1");
-    // Geometrien prøves i cas_input_parity.rs. Her sjekkes at begge
+    // Geometrien prøves i Rust. Her sjekkes at begge
     // stykkevise inntastingene fra mattefeltet faktisk vises.
     const rows = await t.casRows();
     assert.deepEqual(

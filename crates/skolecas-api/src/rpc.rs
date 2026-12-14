@@ -73,15 +73,6 @@ struct Text {
     text: String,
 }
 
-/// En inntasting; `create_sliders` er valget knappen i feilen «ikke definert» gjør.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Typed {
-    text: String,
-    #[serde(default)]
-    create_sliders: bool,
-}
-
 #[derive(Deserialize)]
 struct Update {
     ids: Vec<u64>,
@@ -372,15 +363,10 @@ fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> 
 /// Kommandoene med `Route::Core`: økten, historikken og dokumentet.
 fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "eval_input" => {
-            let a: Typed = arguments(args)?;
-            reply(host.session.eval_input_with(&a.text, sliders(a.create_sliders)))
-        }
         "update_object" => {
             let a: Update = arguments(args)?;
             reply(host.session.update_objects(&a.ids, &a.patch))
         }
-        "delete_object" => reply(host.session.delete_object(arguments::<Id>(args)?.id)),
         "duplicate_object" => reply(host.session.duplicate_object(arguments::<Id>(args)?.id)),
         "set_slider" => {
             let a: Slide = arguments(args)?;
@@ -408,7 +394,6 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: At = arguments(args)?;
             reply(host.session.pick(a.x, a.y, a.units_per_px))
         }
-        "objects" => reply(host.session.objects()),
         "draw_list" => {
             let a: View = arguments(args)?;
             let mut list = host.session.draw_list(&a.view, &a.viewport);
@@ -539,7 +524,6 @@ mod routing_tests {
             "sheet_clip",
             "sheet_paste_clip",
             "sheet_view",
-            "delete_reporting",
             "stats_columns",
             "stats_one",
             "table_values",

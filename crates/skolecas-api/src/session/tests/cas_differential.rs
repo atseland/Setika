@@ -6,6 +6,7 @@
 //! Frøene er faste, så en feil kan kjøres igjen. Testen skriver frøet og stegene til stderr.
 
 use super::*;
+use crate::test_support::eval;
 
 /// Små, faste tilfeldige tall (splitmix64), så testen ikke trenger en avhengighet.
 pub(crate) struct Dice(pub(crate) u64);
@@ -162,7 +163,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
             s.sheet_set("A1", "2").unwrap();
         }
         log.push(input.to_owned());
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
     let lines = 5 + dice.below(5);
     for line in 1..=lines {
@@ -171,7 +172,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         log.push(format!("rad {line}: {text} ({mode:?})"));
         s.cas_eval(line, &text, mode);
     }
-    // Halvparten av løpene er en åpnet fil, der objektene fra algebrafeltet har rader.
+    // Halvparten av løpene er en åpnet fil, der objektene har rader.
     if dice.below(2) == 0 {
         reload(&mut s);
         log.push("last inn igjen".to_owned());
@@ -243,8 +244,8 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
                 let input = dice
                     .pick(&["P = (%, 1)", "k = %", "g(x) = A1 x + k", "g(x) = A1 x", "Q = (%, 3)"])
                     .replace('%', &dice.small().to_string());
-                s.eval_input(&input);
-                format!("algebrafeltet: {input}")
+                eval(&mut s, &input);
+                format!("rad som lager objekt: {input}")
             }
             93..97 => {
                 s.undo();

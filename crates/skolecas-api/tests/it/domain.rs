@@ -98,10 +98,11 @@ fn a_function_with_a_domain_is_still_differentiable() {
 }
 
 mod in_explore {
+    use crate::common::eval;
     use skolecas_api::{InputResult, Session};
 
     fn make(s: &mut Session, text: &str) {
-        match s.eval_input(text) {
+        match eval(s, text) {
             InputResult::Ok { .. } => {}
             other => panic!("{text}: {other:?}"),
         }

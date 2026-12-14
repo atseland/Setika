@@ -1,5 +1,6 @@
 //! Tekstene motoren selv skriver, følger språket brukeren har valgt.
 
+use crate::common::eval;
 use std::io::{Cursor, Read};
 use std::path::PathBuf;
 
@@ -106,13 +107,13 @@ fn conditional_answers_and_predicates_follow_the_language() {
     let said = host.session.a11y_speech(&[output.text], Language::En);
     assert!(said[0].contains(" when "), "{said:?}");
 
-    host.session.eval_input("g: y = 1");
-    host.session.eval_input("h: y = 2");
-    let InputResult::Ok { object } = host.session.eval_input("p = ErParallell(g, h)") else {
+    eval(&mut host.session, "g: y = 1");
+    eval(&mut host.session, "h: y = 2");
+    let InputResult::Ok { object } = eval(&mut host.session, "p = ErParallell(g, h)") else {
         panic!("predikatet ble avvist");
     };
     assert_eq!(object.decimal_value.unwrap().text, "true");
-    let InputResult::Ok { object } = host.session.eval_input("f(x) = Hvis(x < 0, -x, x)") else {
+    let InputResult::Ok { object } = eval(&mut host.session, "f(x) = Hvis(x < 0, -x, x)") else {
         panic!("funksjonen ble avvist");
     };
     assert!(object.latex.contains(r"\text{if }"), "{}", object.latex);
@@ -145,7 +146,7 @@ fn a_document_written_in_english_is_saved_and_opened_again() {
     let mut host = host(Language::En);
     solved(&mut host);
     for line in ["g: y = 1", "h: y = 2", "p = ErParallell(g, h)", "f(x) = Hvis(x < 0, -x, x)"] {
-        let InputResult::Ok { .. } = host.session.eval_input(line) else { panic!("{line}") };
+        let InputResult::Ok { .. } = eval(&mut host.session, line) else { panic!("{line}") };
     }
     host.save_to(path.clone()).unwrap();
     host.new_document().unwrap();

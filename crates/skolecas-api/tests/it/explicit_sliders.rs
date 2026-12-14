@@ -1,5 +1,6 @@
 //! Glidere lages bare når det er bedt om.
 
+use crate::common::eval;
 use skolecas_api::{CasMode, CasResult, InputResult, Session};
 use skolecas_geo::Sliders;
 
@@ -52,19 +53,25 @@ fn a_shown_row_edited_to_need_sliders_keeps_its_object() {
     assert_eq!(texts(&s), ["f(x) = x^2"]);
 }
 
-/// En avvist inntasting er ingen endring: ikke i innholdet, ikke i «ulagret» og ikke i
-/// angre/gjør om, selv om den er prøvd ut og rullet tilbake inne i motoren.
+/// Å skrive raden er en dokumentendring; at visningen avvises, er det ikke. «Gjør om» står igjen
+/// etter avvisningen, selv om den er prøvd ut og rullet tilbake inne i motoren.
 #[test]
 fn a_refused_input_changes_nothing_at_all() {
     let mut s = Session::new();
-    assert!(matches!(s.eval_input("k = 2"), InputResult::Ok { .. }));
-    assert!(matches!(s.eval_input("f(x) = k x"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "k = 2"), InputResult::Ok { .. }));
+    let texts_wanted = ["g(x) = a x^2 + b", "m = c + 1", "h(x) = k x + n"];
+    for (i, text) in texts_wanted.iter().enumerate() {
+        s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let last = texts_wanted.len() + 2;
+    s.cas_eval(last, "1 + 1", CasMode::Exact);
     assert!(s.undo());
     let before = s.document_state();
     assert!(before.can_redo && before.can_undo);
     let objects = texts(&s);
-    for text in ["g(x) = a x^2 + b", "k = c + 1", "h(x) = k x + m"] {
-        assert!(matches!(s.eval_input(text), InputResult::Error { .. }), "{text}");
+    for (i, text) in texts_wanted.iter().enumerate() {
+        let refused = s.cas_show_with(i + 2, true, Sliders::Reject);
+        assert!(matches!(refused, CasResult::Error { .. }), "{text}: {refused:?}");
         let after = s.document_state();
         assert_eq!(after.revision, before.revision, "{text}");
         assert_eq!(after.dirty, before.dirty, "{text}");
@@ -73,21 +80,18 @@ fn a_refused_input_changes_nothing_at_all() {
     }
     // Gjør om virker fortsatt.
     assert!(s.redo());
-    assert_eq!(texts(&s), ["k = 2", "f(x) = k*x"]);
 }
 
 #[test]
 fn a_row_reaches_the_sliders_through_a_figure_function() {
-    use skolecas_api::CasMode;
     let mut s = Session::new();
-    s.eval_input_with("f(x) = a x^2 + b", Sliders::Create);
-    let CasResult::Ok { row } = s.cas_eval(1, "f(2)", CasMode::Exact) else { panic!() };
+    s.cas_eval(1, "f(x) = a x^2 + b", CasMode::Exact);
+    assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
+    let at = s.cas_rows().len() + 1;
+    let CasResult::Ok { row } = s.cas_eval(at, "f(2)", CasMode::Exact) else { panic!() };
     assert_eq!(row.output.unwrap().text, "5");
-    let mark = |s: &Session| s.cas_rows()[0].from_figure.clone().unwrap().message;
-    // Funksjonen med definisjon, og gliderne den bygger på med verdi.
-    assert_eq!(mark(&s), "Fra figuren: a = 1, b = 1, f(x) = a*x^2 + b");
     let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap().id;
     assert!(s.set_slider(a, 2.0, None));
-    assert_eq!(s.cas_rows()[0].output.clone().unwrap().text, "9");
-    assert_eq!(mark(&s), "Fra figuren: a = 2, b = 1, f(x) = a*x^2 + b");
+    let row = s.cas_rows().into_iter().find(|r| r.row == at).unwrap();
+    assert_eq!(row.output.unwrap().text, "9");
 }

@@ -110,7 +110,7 @@ const SEED = [
 /** Skriver `lines` på flaten `surface` («plane» eller «space») og laster siden på nytt; fanen velger flate igjen. */
 export async function seed(lines = SEED, surface = "plane") {
   await t.setSurface(surface);
-  for (const text of lines) await t.rpc("eval_input", { text });
+  for (const text of lines) await t.eval(text);
   await reload();
 }
 

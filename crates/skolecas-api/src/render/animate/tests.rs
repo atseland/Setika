@@ -1,3 +1,4 @@
+use crate::test_support::eval;
 use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -25,7 +26,7 @@ impl FileChooser for Chosen {
 fn host(lines: &[&str]) -> Host {
     let mut host = Host::new(None);
     for line in lines {
-        match host.session.eval_input(line) {
+        match eval(&mut host.session, line) {
             InputResult::Ok { .. } => {}
             error => panic!("{line}: {error:?}"),
         }

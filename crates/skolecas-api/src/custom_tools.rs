@@ -262,11 +262,8 @@ fn failed(e: Message, text: &str) -> InputResult {
 }
 
 impl Session {
-    /// Inntasting som bruker et eget verktøy. `None` når teksten ikke gjør det.
-    pub(crate) fn eval_custom(&mut self, text: &str) -> Option<InputResult> {
-        self.eval_custom_at(text, None)
-    }
-
+    /// Inntasting som bruker et eget verktøy, som rad `row` hvis den er gitt. `None` når teksten
+    /// ikke gjør det.
     pub(crate) fn eval_custom_at(&mut self, text: &str, row: Option<usize>) -> Option<InputResult> {
         // Et objekt med samme navn går foran: da er `Navn(…)` et vanlig uttrykk.
         let known = |name: &&CustomTool| self.surface.construction.find(&name.name).is_none();

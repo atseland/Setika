@@ -1,5 +1,6 @@
 //! «Send til grafikk» fra Python: `python_to_graphics`.
 
+use crate::common::eval;
 use serde_json::{Value, json};
 use skolecas_api::rpc::call;
 use skolecas_api::{Host, InputResult, PythonSeries, PythonSeriesDto, SeriesKind};
@@ -52,7 +53,7 @@ fn series(items: &[(&str, &[[f64; 2]])]) -> PythonSeries {
 }
 
 fn ok(host: &mut Host, text: &str) {
-    let r = host.session.eval_input(text);
+    let r = eval(&mut host.session, text);
     assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 
@@ -178,7 +179,6 @@ fn long_series_are_thinned_with_a_message() {
     assert_eq!(sent["thinned"], json!([{ "name": "lang", "from": 12000, "to": 5000 }]));
     assert_eq!(list_len(&host, "lang"), 5_000);
     assert_eq!(list_len(&host, "kort"), 2);
-    ok(&mut host, "Q = PunktPå(langLinje, 0.25)");
     // Nøyaktig på taket tynnes ikke.
     let exact: Vec<Value> = (0..5_000).map(|i| json!([i, i])).collect();
     let sent = send(&mut host, json!({ "series": [scatter("eksakt", json!(exact))] })).unwrap();

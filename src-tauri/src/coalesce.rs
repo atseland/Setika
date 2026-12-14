@@ -99,12 +99,12 @@ mod tests {
     fn reads_in_between_keep_their_place() {
         let order = run(vec![
             slide(1, 1.0, Some(5), 1),
-            other("objects", 2),
+            other("cas_rows", 2),
             slide(1, 2.0, Some(5), 3),
             other("draw_list", 4),
         ]);
         let names: Vec<&str> = order.iter().map(|(c, _)| c.as_str()).collect();
-        assert_eq!(names, ["objects", "set_slider", "draw_list"]);
+        assert_eq!(names, ["cas_rows", "set_slider", "draw_list"]);
         assert_eq!(order[1].1, [3, 1]);
     }
 
@@ -131,7 +131,7 @@ mod tests {
             (slide(1, 1.0, Some(5), 1), slide(1, 2.0, Some(6), 2)),
             (slide(1, 1.0, Some(5), 1), slide(2, 2.0, Some(5), 2)),
             (slide(1, 1.0, None, 1), slide(1, 2.0, None, 2)),
-            (other("eval_input", 1), other("eval_input", 2)),
+            (other("cas_eval", 1), other("cas_eval", 2)),
         ] {
             assert_eq!(replies(vec![a, b]), [vec![1], vec![2]]);
         }
@@ -145,14 +145,14 @@ mod tests {
     #[test]
     fn only_the_newest_drawing_of_a_view_runs() {
         let mut queue: VecDeque<_> =
-            [draw("graphics", 0.0, 1), other("objects", 2), draw("graphics", 1.0, 3)].into();
+            [draw("graphics", 0.0, 1), other("cas_rows", 2), draw("graphics", 1.0, 3)].into();
         let names: Vec<_> = std::iter::from_fn(|| next(&mut queue))
             .map(|j| (j.command, j.args["viewport"]["xmin"].clone(), j.replies))
             .collect();
         assert_eq!(
             names,
             [
-                ("objects".to_owned(), Value::Null, vec![2]),
+                ("cas_rows".to_owned(), Value::Null, vec![2]),
                 ("draw_list".to_owned(), json!(1.0), vec![3, 1]),
             ]
         );

@@ -654,6 +654,7 @@ pub(crate) fn preview(primitives: &[GeoPrimitive], vp: &Viewport) -> Vec<DrawIte
 
 #[cfg(test)]
 mod slim_tests {
+    use crate::test_support::eval;
     use serde_json::json;
 
     use skolecas_geo::simplify::segment_distance;
@@ -715,7 +716,7 @@ mod slim_tests {
             "m(x) = sin(50x)",
             "x^2 + y^2 = 9",
         ] {
-            match host.session.eval_input(text) {
+            match eval(&mut host.session, text) {
                 InputResult::Ok { object } => ids.push(Some(object.id)),
                 result => panic!("{text}: {result:?}"),
             }
@@ -763,7 +764,7 @@ mod slim_tests {
         for text in
             ["f(x) = 300x^2 + 2x - 300", "g(x) = sin(x)", "k(x) = sin(1/x)", "m(x) = x^3/20"]
         {
-            assert!(matches!(host.session.eval_input(text), InputResult::Ok { .. }), "{text}");
+            assert!(matches!(eval(&mut host.session, text), InputResult::Ok { .. }), "{text}");
         }
         let engine = host.session.draw_list("graphics", &VIEW);
         let mut same = engine.clone();

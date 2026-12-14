@@ -15,7 +15,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Midtpunkt", "Midpoint"],
-        &[f(A, &["Punkt", "Punkt"]), f(A, &["Objekt"])],
+        &[f(KF, &["Punkt", "Punkt"]), f(KF, &["Objekt"])],
         [
             "Midtpunktet mellom to punkter eller på et linjestykke, eller sentrum i en sirkel.",
             "Midtpunktet mellom to punkt eller på eit linjestykke, eller sentrum i ein sirkel.",
@@ -30,7 +30,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Sentrum", "Center"],
-        &[f(A, &["Sirkel"]), f(A, &["Kjeglesnitt"])],
+        &[f(KF, &["Sirkel"]), f(KF, &["Kjeglesnitt"])],
         [
             "Sentrum i en sirkel, ellipse eller hyperbel.",
             "Sentrum i ein sirkel, ellipse eller hyperbel.",
@@ -41,7 +41,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Linje", "Line"],
-        &[f(A, &["Punkt", "Punkt"]), f(A, &["Punkt", "Retning"])],
+        &[f(KF, &["Punkt", "Punkt"]), f(KF, &["Punkt", "Retning"])],
         [
             "Linjen gjennom to punkter. I rommet kan retningen være en vektor eller en linje.",
             "Linja gjennom to punkt. I rommet kan retninga vere ein vektor eller ei linje.",
@@ -52,7 +52,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Linjestykke", "Segment"],
-        &[f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt"])],
         [
             "Linjestykket mellom to punkter.",
             "Linjestykket mellom to punkt.",
@@ -63,7 +63,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Stråle", "Ray"],
-        &[f(A, &["Startpunkt", "Punkt"])],
+        &[f(KF, &["Startpunkt", "Punkt"])],
         [
             "Strålen fra et startpunkt gjennom et annet punkt.",
             "Strålen frå eit startpunkt gjennom eit anna punkt.",
@@ -74,18 +74,18 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vektor", "Vector"],
-        &[f(A, &["Startpunkt", "Endepunkt"]), f(A, &["Punkt"]), f(A, &["x", "y", "z"])],
+        &[f(KF, &["Startpunkt", "Endepunkt"]), f(KF, &["Punkt"]), f(KF, &["x", "y", "z"])],
         [
             "Vektoren fra ett punkt til et annet. I rommet gir ett punkt eller tre tall vektoren fra origo; (1, 2, 3) alene er et punkt.",
             "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt eller tre tal vektoren frå origo; (1, 2, 3) åleine er eit punkt.",
             "The vector from one point to another. In space one point or three numbers give the vector from the origin; (1, 2, 3) alone is a point.",
         ],
-        &[with(AB, "Vektor(A, B)"), ex(A, "Vektor((1, 2, 3))"), ex(A, "Vektor(1, 2, 3)")],
+        &[with(AB, "Vektor(A, B)"), ex(KF, "Vektor((1, 2, 3))"), ex(KF, "Vektor(1, 2, 3)")],
     ),
     command(
         Category::Geometry,
         &["Parallell", "Parallel"],
-        &[f(A, &["Linje", "Punkt"])],
+        &[f(KF, &["Linje", "Punkt"])],
         [
             "Linjen gjennom et punkt som er parallell med en gitt linje.",
             "Linja gjennom eit punkt som er parallell med ei gitt linje.",
@@ -96,7 +96,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vinkelrett", "Perpendicular", "Normal"],
-        &[f(A, &["Linje", "Punkt"]), f(A, &["Punkt", "Plan"])],
+        &[f(KF, &["Linje", "Punkt"]), f(KF, &["Punkt", "Plan"])],
         [
             "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan (normalen). Normal(g, P) betyr det samme; Normal med tall er normalfordelingen.",
             "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan (normalen). Normal(g, P) tyder det same; Normal med tal er normalfordelinga.",
@@ -107,7 +107,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Midtnormal", "PerpendicularBisector"],
-        &[f(A, &["Punkt", "Punkt"]), f(A, &["Linjestykke"])],
+        &[f(KF, &["Punkt", "Punkt"]), f(KF, &["Linjestykke"])],
         [
             "Linjen som står midt på og vinkelrett på avstanden mellom to punkter.",
             "Linja som står midt på og vinkelrett på avstanden mellom to punkt.",
@@ -118,7 +118,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Halveringslinje", "AngleBisector"],
-        &[f(A, &["Punkt", "Toppunkt", "Punkt"]), f(A, &["Linje", "Linje"])],
+        &[f(KF, &["Punkt", "Toppunkt", "Punkt"]), f(KF, &["Linje", "Linje"])],
         [
             "Linjen som deler en vinkel i to like store deler.",
             "Linja som deler ein vinkel i to like store delar.",
@@ -130,9 +130,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         Category::Geometry,
         &["Sirkel", "Circle"],
         &[
-            f(A, &["Sentrum", "Radius"]),
-            f(A, &["Sentrum", "Punkt"]),
-            f(A, &["Punkt", "Punkt", "Punkt"]),
+            f(KF, &["Sentrum", "Radius"]),
+            f(KF, &["Sentrum", "Punkt"]),
+            f(KF, &["Punkt", "Punkt", "Punkt"]),
         ],
         [
             "En sirkel gitt ved sentrum og radius, sentrum og et punkt, eller tre punkter.",
@@ -148,7 +148,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Mangekant", "Polygon"],
-        &[f(A, &["Punkt", "Punkt", "Punkt", "…"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt", "…"])],
         [
             "Mangekanten med hjørner i de gitte punktene.",
             "Mangekanten med hjørne i dei gitte punkta.",
@@ -159,7 +159,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["RegulærMangekant", "RegularPolygon"],
-        &[f(A, &["Punkt", "Punkt", "Antall hjørner"])],
+        &[f(KF, &["Punkt", "Punkt", "Antall hjørner"])],
         [
             "En regulær mangekant med en gitt side.",
             "Ein regulær mangekant med ei gitt side.",
@@ -170,7 +170,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Hjørne", "Vertex"],
-        &[f(A, &["Mangekant", "Nummer"])],
+        &[f(KF, &["Mangekant", "Nummer"])],
         [
             "Hjørne nummer n i en mangekant. Vertex virker også på kjeglesnitt, som KjeglesnittToppunkt.",
             "Hjørne nummer n i ein mangekant. Vertex verkar òg på kjeglesnitt, som KjeglesnittToppunkt.",
@@ -182,8 +182,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         Category::Geometry,
         &["Ellipse"],
         &[
-            f(A, &["Brennpunkt", "Brennpunkt", "Stor halvakse"]),
-            f(A, &["Brennpunkt", "Brennpunkt", "Punkt"]),
+            f(KF, &["Brennpunkt", "Brennpunkt", "Stor halvakse"]),
+            f(KF, &["Brennpunkt", "Brennpunkt", "Punkt"]),
         ],
         [
             "Ellipsen med to brennpunkter og en stor halvakse, eller gjennom et punkt.",
@@ -196,8 +196,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         Category::Geometry,
         &["Hyperbel", "Hyperbola"],
         &[
-            f(A, &["Brennpunkt", "Brennpunkt", "Halv hovedakse"]),
-            f(A, &["Brennpunkt", "Brennpunkt", "Punkt"]),
+            f(KF, &["Brennpunkt", "Brennpunkt", "Halv hovedakse"]),
+            f(KF, &["Brennpunkt", "Brennpunkt", "Punkt"]),
         ],
         [
             "Hyperbelen med to brennpunkter og en halv hovedakse, eller gjennom et punkt.",
@@ -209,7 +209,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Parabel", "Parabola"],
-        &[f(A, &["Brennpunkt", "Styrelinje"])],
+        &[f(KF, &["Brennpunkt", "Styrelinje"])],
         [
             "Parabelen med gitt brennpunkt og styrelinje.",
             "Parabelen med gitt brennpunkt og styrelinje.",
@@ -220,7 +220,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Kjeglesnitt", "Conic"],
-        &[f(A, &["Punkt", "Punkt", "Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt", "Punkt", "Punkt"])],
         [
             "Kjeglesnittet gjennom fem punkter.",
             "Kjeglesnittet gjennom fem punkt.",
@@ -231,7 +231,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Brennpunkt", "Focus"],
-        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        &[f(KF, &["Kjeglesnitt"]), f(KF, &["Kjeglesnitt", "Nummer"])],
         [
             "Brennpunktene til et kjeglesnitt.",
             "Brennpunkta til eit kjeglesnitt.",
@@ -242,7 +242,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["KjeglesnittToppunkt", "Vertex"],
-        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        &[f(KF, &["Kjeglesnitt"]), f(KF, &["Kjeglesnitt", "Nummer"])],
         [
             "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex. Den gamle skrivemåten Toppunkt(k) virker fortsatt, men Toppunkt av en funksjon finner funksjonens toppunkt.",
             "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex. Den gamle skrivemåten Toppunkt(k) verkar framleis, men Toppunkt av ein funksjon finn toppunktet til funksjonen.",
@@ -253,7 +253,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Asymptote"],
-        &[f(A, &["Hyperbel"]), f(A, &["Hyperbel", "Nummer"])],
+        &[f(KF, &["Hyperbel"]), f(KF, &["Hyperbel", "Nummer"])],
         [
             "Asymptotene til en hyperbel.",
             "Asymptotane til ein hyperbel.",
@@ -264,7 +264,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Styrelinje", "Directrix"],
-        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        &[f(KF, &["Kjeglesnitt"]), f(KF, &["Kjeglesnitt", "Nummer"])],
         [
             "Styrelinjene til en ellipse, hyperbel eller parabel.",
             "Styrelinjene til ein ellipse, hyperbel eller parabel.",
@@ -275,7 +275,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Akse", "Axes", "Axis"],
-        &[f(A, &["Kjeglesnitt"]), f(A, &["Kjeglesnitt", "Nummer"])],
+        &[f(KF, &["Kjeglesnitt"]), f(KF, &["Kjeglesnitt", "Nummer"])],
         [
             "Symmetriaksene til et kjeglesnitt, hovedaksen først.",
             "Symmetriaksane til eit kjeglesnitt, hovudaksen først.",
@@ -286,7 +286,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Eksentrisitet", "Eccentricity"],
-        &[f(A, &["Kjeglesnitt"])],
+        &[f(KF, &["Kjeglesnitt"])],
         [
             "Eksentrisiteten til et kjeglesnitt.",
             "Eksentrisiteten til eit kjeglesnitt.",
@@ -297,7 +297,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Polarlinje", "Polar"],
-        &[f(A, &["Punkt", "Kjeglesnitt"])],
+        &[f(KF, &["Punkt", "Kjeglesnitt"])],
         [
             "Polarlinjen til et punkt med hensyn på et kjeglesnitt.",
             "Polarlinja til eit punkt med omsyn på eit kjeglesnitt.",
@@ -308,7 +308,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["PunktPå", "PointOn"],
-        &[f(A, &["Objekt", "Parameter"])],
+        &[f(KF, &["Objekt", "Parameter"])],
         [
             "Et punkt som ligger på en linje, sirkel eller graf og kan dras langs den.",
             "Eit punkt som ligg på ei linje, sirkel eller graf og kan dragast langs henne.",
@@ -319,7 +319,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["LinjestykkeMedLengde", "SegmentWithLength"],
-        &[f(A, &["Punkt", "Lengde"])],
+        &[f(KF, &["Punkt", "Lengde"])],
         [
             "Et vannrett linjestykke mot høyre fra punktet.",
             "Eit vassrett linjestykke mot høgre frå punktet.",
@@ -330,7 +330,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["PunktIAvstand", "PointAtDistance"],
-        &[f(A, &["Punkt", "Avstand", "Retning i radianer"])],
+        &[f(KF, &["Punkt", "Avstand", "Retning i radianer"])],
         [
             "Et punkt i en gitt avstand og retning fra et annet punkt.",
             "Eit punkt i ein gitt avstand og retning frå eit anna punkt.",
@@ -341,7 +341,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Skjæring", "Intersect"],
-        &[f(A, &["Objekt", "Objekt"]), f(A, &["Objekt", "Objekt", "Nummer"])],
+        &[f(KF, &["Objekt", "Objekt"]), f(KF, &["Objekt", "Objekt", "Nummer"])],
         [
             "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet. Argumentene kan skrives rett inn, som likninger eller andre kommandoer.",
             "Skjeringspunkta eller skjeringslinja mellom to objekt, i planet eller rommet. Argumenta kan skrivast rett inn, som likningar eller andre kommandoar.",
@@ -356,7 +356,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Speil", "Reflect"],
-        &[f(A, &["Objekt", "Speil"])],
+        &[f(KF, &["Objekt", "Speil"])],
         [
             "Speiler et objekt om en linje eller et punkt.",
             "Speglar eit objekt om ei linje eller eit punkt.",
@@ -367,7 +367,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Roter", "Rotate"],
-        &[f(A, &["Objekt", "Sentrum", "Vinkel"])],
+        &[f(KF, &["Objekt", "Sentrum", "Vinkel"])],
         [
             "Dreier et objekt en vinkel om et punkt.",
             "Dreier eit objekt ein vinkel om eit punkt.",
@@ -378,7 +378,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Forskyv", "Translate"],
-        &[f(A, &["Objekt", "Vektor"])],
+        &[f(KF, &["Objekt", "Vektor"])],
         [
             "Parallellforskyver et objekt med en vektor.",
             "Parallellforskyver eit objekt med ein vektor.",
@@ -389,7 +389,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Skaler", "Dilate"],
-        &[f(A, &["Objekt", "Sentrum", "Faktor"])],
+        &[f(KF, &["Objekt", "Sentrum", "Faktor"])],
         [
             "Forstørrer eller forminsker et objekt ut fra et punkt.",
             "Forstørrar eller forminskar eit objekt ut frå eit punkt.",
@@ -411,7 +411,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vinkel", "Angle"],
-        &[f(M, &["Punkt", "Toppunkt", "Punkt"]), f(A, &["Vektor", "Vektor"])],
+        &[f(M, &["Punkt", "Toppunkt", "Punkt"]), f(KF, &["Vektor", "Vektor"])],
         [
             "Vinkelen med toppunkt i det midterste punktet, eller vinkelen mellom to vektorer.",
             "Vinkelen med toppunkt i det midtarste punktet, eller vinkelen mellom to vektorar.",

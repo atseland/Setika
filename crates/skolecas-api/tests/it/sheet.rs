@@ -1,5 +1,6 @@
 //! Regneark, statistikk og verditabell gjennom `Session`.
 
+use crate::common::eval;
 use skolecas_api::{CellKind, InputResult, Model, Session};
 
 fn rows(s: &Session, range: &str) -> String {
@@ -73,7 +74,7 @@ fn dialog_histogram_counts_every_value_once() {
 #[test]
 fn table_of_values_and_manual_points() {
     let mut s = Session::new();
-    s.eval_input("f(x) = x^2");
+    eval(&mut s, "f(x) = x^2");
     let id = s.table_functions()[0].id;
     let table = s.table_values(&[id], -1.0, 1.0, 0.5).unwrap();
     let flat: Vec<_> = table.rows.iter().map(|r| format!("{} {}", r.x, r.values[0])).collect();
@@ -136,12 +137,12 @@ fn csv_with_one_comma_on_every_line_says_it_was_split() {
 #[test]
 fn the_sheet_is_saved_with_the_document() {
     let mut s = Session::new();
-    s.eval_input("a = 2");
+    eval(&mut s, "a = 2");
     s.sheet_set("A1", "=a*21").unwrap();
     s.sheet_set("B1", "tekst").unwrap();
     s.sheet_bold("B1", true).unwrap();
     s.sheet_column_width(0, Some(120)).unwrap();
-    s.eval_input("P = (A1, 1)");
+    eval(&mut s, "P = (A1, 1)");
     let document = s.to_document().unwrap();
     let mut loaded = Session::new();
     loaded.load_document(&document).unwrap();
@@ -156,11 +157,11 @@ fn the_sheet_is_saved_with_the_document() {
 #[test]
 fn dragging_a_slider_stays_fast_with_many_formulas() {
     let mut s = Session::new();
-    s.eval_input("a = 1");
+    eval(&mut s, "a = 1");
     s.sheet_set("A1", "=a").unwrap();
     s.sheet_set("A2", "=A1+a").unwrap();
     s.sheet_fill("A2", true, 1998).unwrap();
-    s.eval_input("b = A2000");
+    eval(&mut s, "b = A2000");
     let a = s.objects()[0].id;
     let started = std::time::Instant::now();
     for step in 0..10 {
@@ -173,7 +174,7 @@ fn dragging_a_slider_stays_fast_with_many_formulas() {
 #[test]
 fn long_object_names_work_in_formulas_after_reopening() {
     let mut s = Session::new();
-    assert!(matches!(s.eval_input("fart := 3"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "fart := 3"), InputResult::Ok { .. }));
     s.sheet_set("A1", "=fart*2").unwrap();
     assert_eq!(rows(&s, "A1"), "6");
     let mut loaded = Session::new();

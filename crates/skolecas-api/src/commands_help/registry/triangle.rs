@@ -6,7 +6,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Tyngdepunkt", "Centroid"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"]), f(A, &["Mangekant"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"]), f(KF, &["Mangekant"])],
         [
             "Tyngdepunktet i en trekant eller mangekant.",
             "Tyngdepunktet i ein trekant eller mangekant.",
@@ -17,7 +17,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Medianlinje", "TriangleMedian"],
-        &[f(A, &["Hjørne", "Punkt", "Punkt"])],
+        &[f(KF, &["Hjørne", "Punkt", "Punkt"])],
         [
             "Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side.",
             "Medianen i ein trekant: linjestykket frå det første hjørnet til midten av motståande side.",
@@ -28,7 +28,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Omsenter", "Circumcenter"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"])],
         [
             "Sentrum i den omskrevne sirkelen til trekanten.",
             "Sentrum i den omskrivne sirkelen til trekanten.",
@@ -39,7 +39,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Innsenter", "Incenter"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"])],
         [
             "Sentrum i den innskrevne sirkelen til trekanten.",
             "Sentrum i den innskrivne sirkelen til trekanten.",
@@ -50,7 +50,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["InnskrevetSirkel", "Incircle"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"])],
         [
             "Den innskrevne sirkelen i trekanten.",
             "Den innskrivne sirkelen i trekanten.",
@@ -61,7 +61,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["OmskrevetSirkel", "Circumcircle"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"])],
         [
             "Den omskrevne sirkelen gjennom hjørnene i trekanten.",
             "Den omskrivne sirkelen gjennom hjørna i trekanten.",
@@ -72,7 +72,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Sirkelbue", "CircularArc"],
-        &[f(A, &["Sentrum", "Startpunkt", "Retning"])],
+        &[f(KF, &["Sentrum", "Startpunkt", "Retning"])],
         [
             "Buen med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
             "Bogen med sentrum i det første punktet, frå det andre mot klokka til retninga mot det tredje.",
@@ -83,7 +83,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Sektor", "CircularSector"],
-        &[f(A, &["Sentrum", "Startpunkt", "Retning"])],
+        &[f(KF, &["Sentrum", "Startpunkt", "Retning"])],
         [
             "Sirkelsektoren med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
             "Sirkelsektoren med sentrum i det første punktet, frå det andre mot klokka til retninga mot det tredje.",
@@ -94,7 +94,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["BueGjennom", "CircumcircularArc"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"])],
         [
             "Sirkelbuen fra det første punktet gjennom det andre til det tredje.",
             "Sirkelbogen frå det første punktet gjennom det andre til det tredje.",
@@ -105,7 +105,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["SektorGjennom", "CircumcircularSector"],
-        &[f(A, &["Punkt", "Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt", "Punkt"])],
         [
             "Sektoren med buen fra det første punktet gjennom det andre til det tredje.",
             "Sektoren med bogen frå det første punktet gjennom det andre til det tredje.",
@@ -116,7 +116,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Halvsirkel", "Semicircle"],
-        &[f(A, &["Punkt", "Punkt"])],
+        &[f(KF, &["Punkt", "Punkt"])],
         [
             "Halvsirkelen over linjestykket mellom to punkter.",
             "Halvsirkelen over linjestykket mellom to punkt.",
@@ -127,7 +127,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Passer", "Compass"],
-        &[f(A, &["Linjestykke", "Sentrum"]), f(A, &["Punkt", "Punkt", "Sentrum"])],
+        &[f(KF, &["Linjestykke", "Sentrum"]), f(KF, &["Punkt", "Punkt", "Sentrum"])],
         [
             "Sirkelen om et sentrum med lengden til et linjestykke, eller avstanden mellom to punkter, som radius.",
             "Sirkelen om eit sentrum med lengda til eit linjestykke, eller avstanden mellom to punkt, som radius.",

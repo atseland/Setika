@@ -1,6 +1,7 @@
 //! To flater: ett dokument har en 2D-flate og en 3D-flate, hver med egen konstruksjon, egne
 //! CAS-rader og egen angrelogg (docs/to-flater.md, spor B bølge 1).
 
+use crate::common::{eval, eval_with};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,7 +33,7 @@ impl Drop for TempDir {
 }
 
 fn input(session: &mut Session, text: &str) -> u64 {
-    match session.eval_input(text) {
+    match eval(session, text) {
         InputResult::Ok { object } => object.id,
         other => panic!("{text}: {other:?}"),
     }
@@ -255,7 +256,7 @@ fn plane_only_commands_work_while_the_space_is_selected() {
 fn a_plane_command_does_not_cut_a_gesture_on_the_space() {
     let mut host = Host::new(None);
     host.session.set_surface(SurfaceKind::Space);
-    host.session.eval_input_with("f(x) = a x", skolecas_geo::Sliders::Create);
+    eval_with(&mut host.session, "f(x) = a x", skolecas_geo::Sliders::Create);
     let a = host.session.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap().id;
     let value = |s: &Session| {
         let o = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap();

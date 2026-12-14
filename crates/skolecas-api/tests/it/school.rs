@@ -1,5 +1,6 @@
 //! Matriser, rekker, prosent og trigonometri slik de tre inntastingsfeltene viser dem.
 
+use crate::common::eval;
 use skolecas_api::{CalcResult, CasMode, CasResult, InputResult, Session};
 use skolecas_doc::AngleUnit;
 
@@ -21,7 +22,7 @@ fn everywhere(degrees: bool, line: &str) -> [(String, String); 3] {
         CalcResult::Ok { answer } => answer,
         other => panic!("{line}: {other:?}"),
     };
-    let object = match session(degrees).eval_input(line) {
+    let object = match eval(&mut session(degrees), line) {
         InputResult::Ok { object } => object,
         other => panic!("{line}: {other:?}"),
     };
@@ -108,7 +109,7 @@ fn school_commands_answer_in_every_field() {
         }
     }
     // En divergent rekke gir feilmelding, ikke et uregnet uttrykk.
-    assert!(matches!(session(false).eval_input("Sum(2^k; k, 1, ∞)"), InputResult::Error { .. }));
+    assert!(matches!(eval(&mut session(false), "Sum(2^k; k, 1, ∞)"), InputResult::Error { .. }));
 }
 
 #[test]

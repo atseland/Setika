@@ -1,6 +1,7 @@
 //! Deloppgavemerker i CAS (B9 fase 2, `docs/besvarelse.md` P3): `b)` alene på en rad lagres som
 //! inndata, vises som overskrift uten svar, og samler radene under seg til neste merke.
 
+use crate::common::delete_object;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -232,7 +233,7 @@ fn deleting_renaming_and_removing_rows_leave_the_marker_alone() {
     let patch = skolecas_api::ObjectPatch { name: Some("b".into()), ..Default::default() };
     assert!(matches!(s.update_objects(&[id], &patch), skolecas_api::InputResult::Ok { .. }));
     assert_eq!(inputs(&s), ["a)", "x + 1", "$2 + 1", "b := (3, 4)"]);
-    assert!(s.delete_object(id));
+    assert!(delete_object(&mut s, id));
     assert_eq!(inputs(&s)[..3], ["a)", "x + 1", "$2 + 1"]);
     assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
     // Merket selv kan slettes som en vanlig rad.
