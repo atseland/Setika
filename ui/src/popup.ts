@@ -34,7 +34,12 @@ export function watchDismiss(dismiss: Dismiss): () => void {
  * åpnes. Escape lukker (også når fokus har falt ut av flaten) og gir fokus tilbake til knappen; et
  * klikk utenfor lukker uten å flytte fokus. Appens egen Escape (verktøy, tastatur) tar ikke tasten.
  */
-export function createPopup(options: { focus: string }) {
+export function createPopup(options: {
+  focus: string;
+  /** Ta bare Escape som kommer fra flaten selv (Python-menyene), så en dialog som er åpnet over
+   * (Innstillinger) fortsatt får sin Escape. Uten dette tas Escape også når fokus har falt ut. */
+  escapeFromPanelOnly?: boolean;
+}) {
   const [open, setOpen] = createSignal(false);
   const panelId = createUniqueId();
   let button: HTMLElement | undefined;
@@ -55,6 +60,7 @@ export function createPopup(options: { focus: string }) {
       onOutside: () => close(false),
       onEscape: (event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (options.escapeFromPanelOnly && !panel?.contains(event.target as Node)) return;
         event.preventDefault();
         event.stopPropagation();
         close();

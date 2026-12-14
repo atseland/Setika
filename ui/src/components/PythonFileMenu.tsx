@@ -23,7 +23,7 @@ export default function PythonFileMenu(props: {
   canCopy: boolean;
   onCopy: () => void;
 }) {
-  const popup = createPopup({ focus: "button" });
+  const popup = createPopup({ focus: "button", escapeFromPanelOnly: true });
 
   const pick = (action: () => void) => () => {
     popup.close(false);

@@ -78,7 +78,7 @@ function Choice<T extends string>(props: {
 }
 
 export default function PythonViewMenu() {
-  const popup = createPopup({ focus: "input" });
+  const popup = createPopup({ focus: "input", escapeFromPanelOnly: true });
   const panelId = popup.panelId;
 
   return (
