@@ -38,13 +38,19 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   // Webappen spør før siden lukkes når en endret celle ikke er sendt (uten Enter, R2-WEB L5-G-2).
   onSettled(() => onUnsentEdits(() => changedCell(editing())));
   // Lagring, lukking og bytte sender en endret celle (også i formellinjen) og venter til den er
-  // utført, så det som står der, er med i fila (R3 T1-G-1).
+  // utført, så det som står der, er med i fila (R3 T1-G-1). Står markøren i formellinjen, redigeres
+  // cellen videre der, så det som skrives etter Ctrl+S, ikke går tapt.
   onSettled(() =>
     onPendingEdits(() => {
-      if (changedCell(untrack(editing))) commit();
+      if (changedCell(untrack(editing))) {
+        commit();
+        if (document.activeElement === dom.bar) begin("bar");
+      }
       return settled();
     }),
   );
+  // Et lagret dokument lukkes ellers uten at skallet spør grensesnittet om en celle som ikke er sendt.
+  onSettled(() => checkBeforeClosing());
 
   function select(active: Pos, end: Pos = active) {
     setSelection({ active, end });
@@ -63,17 +69,11 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   function begin(mode: Mode, text?: string, at = selection().active) {
     view.reveal(at);
     const value = text ?? view.inputOf(at);
-    const original = view.inputOf(at);
     setSelection({ active: at, end: at });
-    setEditing({ at, mode, text: value, original });
-    if (value !== original) checkBeforeClosing();
+    setEditing({ at, mode, text: value, original: view.inputOf(at) });
   }
 
-  // Et lagret dokument lukkes ellers uten at skallet spør grensesnittet (`check_before_closing`).
-  const setText = (text: string) => {
-    checkBeforeClosing();
-    setEditing((e) => e && { ...e, text });
-  };
+  const setText = (text: string) => setEditing((e) => e && { ...e, text });
 
   function commit() {
     const current = editing();

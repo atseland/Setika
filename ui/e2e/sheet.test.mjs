@@ -407,6 +407,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.rpc("test_set_dialog_path", { name: "formellinje.skcas" });
     await t.page.keyboard.press("Control+s");
     await t.until(async () => (await t.page.title()) === "formellinje – SkoleCAS", "lagringen");
+    // Markøren står fortsatt i formellinjen, og det som skrives videre, kommer med.
+    await formula().pressSequentially("5");
+    await key("Enter");
+    await expect("A1", "7315");
+    // Fila har det som stod i formellinjen ved Ctrl+S.
     await t.rpc("new_document");
     await t.rpc("open", {});
     assert.equal(await copy("A1"), "731");

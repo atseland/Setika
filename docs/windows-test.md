@@ -62,15 +62,18 @@ Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` 
 Filtilknytningen for `.skcas` (dobbeltklikk, «Åpne med») skrives bare av installasjonsprogrammet, så
 installasjon og dobbeltklikk prøves med pakken, ikke med debug-appen over (R3 T1-C-1). Macen kan
 ikke lage pakken.
-1. Bygg på GitHub: `gh workflow run windows-installer.yml --ref <gren>` (grenen må være pushet).
+1. Bygg på GitHub: `gh workflow run windows-installer.yml --ref <gren>` (grenen må være pushet,
+   og GitHub starter en ny `workflow_dispatch`-workflow først når fila finnes på `main`).
    Workflowen bygger appen i release uten `e2e-webdriver` og lager bare NSIS-pakken. Den er
    usignert. Finn kjøringen med `gh run list --workflow windows-installer.yml --limit 1`.
 2. Last ned på macen: `gh run download <run-id> -n skolecas-windows-installer -D /tmp/skolecas-pakke`.
    Fila heter `SkoleCAS_<versjon>_x64-setup.exe`. Artefakten ligger i 14 dager.
 3. Kopier til VM-en: `scp /tmp/skolecas-pakke/*-setup.exe hermes:~/.local/share/windows-test/shared/`.
-4. I VM-en, som `elev` (ingen administratorrettigheter): dobbeltklikk pakken i Shared (Z:). Windows
-   SmartScreen advarer om en ukjent utgiver, fordi pakken er usignert: velg «Mer info» og «Kjør likevel» («More info», «Run anyway»).
-   NSIS installerer for brukeren under `%LOCALAPPDATA%` og lager en snarvei i Start.
+4. I VM-en, som `elev`: dobbeltklikk pakken i Shared (Z:). Ventet, ikke prøvd ennå: SmartScreen
+   advarer om en ukjent utgiver, fordi pakken er usignert («Mer info» og «Kjør likevel», på engelsk
+   «More info» og «Run anyway»). NSIS installerer som standard for brukeren under `%LOCALAPPDATA%`,
+   uten administratorrettigheter, og lager en snarvei i Start. Sjekk at `elev` ikke er administrator,
+   så installasjonen prøves slik en lærer uten adminrettigheter får den.
 5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.skcas` sier at den
    åpnes med SkoleCAS, og et dobbeltklikk på en `.skcas` åpner den. Trinnene for dobbeltklikk,
    gjenoppretting og Lagre som står under «Ikke verifisert» i
