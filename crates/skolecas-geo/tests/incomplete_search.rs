@@ -87,3 +87,14 @@ fn a_search_inside_a_formula_or_a_nested_command_still_says_so() {
         assert_eq!(incomplete(&c, id), expected, "{line}");
     }
 }
+
+#[test]
+fn a_written_locus_sampled_through_a_search_says_so() {
+    let mut c = Construction::new();
+    for line in ["a = 1", "f(x) := sin(a/x), -1 <= x <= 1", "P = Nullpunkt(f, 1)"] {
+        input(&mut c, line);
+    }
+    let s = input(&mut c, "s = GeometriskSted(Midtpunkt(P, (0, 0)), a)")[0];
+    assert!(matches!(c.get(s).unwrap().definition, skolecas_geo::Definition::Inline(_)));
+    assert!(incomplete(&c, s));
+}
