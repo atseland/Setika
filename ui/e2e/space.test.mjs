@@ -195,7 +195,7 @@ describe("3D", () => {
     await drawn(1);
     const before = await attribute("revision");
     await t.page.getByRole("slider", { name: "Glider a" }).fill("-1");
-    await t.until(async () => (await t.named("a")).slider.value === -1, "glideren");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === -1, "glideren");
     assert.ok((await top()) <= 1e-6 && (await low()) < -4.9);
     await t.until(async () => (await attribute("revision")) > before, "ny scene i visningen");
     await drawn(1);

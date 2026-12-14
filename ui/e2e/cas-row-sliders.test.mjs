@@ -1,0 +1,73 @@
+// Glidere som en CAS-rad eier (G1, brukerens valg 2026-12-14): de står under raden med navnet, bare
+// den radens graf følger dem, rader under står symbolsk, og «Bruk verdiene» legger raden med verdiene
+// i inntastingsfeltet uten å kjøre den.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("glidere som raden eier", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const outputs = async () => (await t.casRows()).map((r) => r.output?.text);
+
+  it("dras under raden, raden under står symbolsk, og «Bruk verdiene» fyller feltet", async () => {
+    assert.equal(await t.casTypeWithSliders("f(x) := a x^2"), "Lag glider a");
+    // Ingen nye rader, og glideren står under raden med navnet foran.
+    assert.equal((await t.casRows()).length, 1);
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    await t.casLine(1).locator(".slider-navn", { hasText: "a" }).waitFor();
+    const row = await t.casType("Løs(f(x) = 0; x)");
+    const before = (await outputs())[row - 1];
+    assert.ok(before?.includes("0"), before);
+
+    await slider.fill("3");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
+    // Grafen til f følger glideren; raden under og definisjonen står symbolsk.
+    const [line] = await t.drawn((await t.named("f")).id);
+    const [x, y] = line.points[0];
+    assert.ok(Math.abs(y - 3 * x * x) < 1e-9, `grafen ved ${x}: ${y}`);
+    assert.equal((await outputs())[row - 1], before);
+    assert.equal((await outputs())[0], "f(x) = a*x^2");
+    assert.deepEqual(
+      (await t.objects()).map((o) => o.text),
+      ["f(x) = a*x^2"],
+    );
+
+    // «Bruk verdiene» legger teksten i feltet nederst; raden kjøres ikke.
+    const rows = (await t.casRows()).length;
+    await t.casLine(1).getByRole("button", { name: "Bruk verdiene" }).click();
+    await t.until(async () => /Bytt\(f\(x\); a = 3\)/.test(await t.field().inputValue()), "feltet");
+    assert.match(await t.field().inputValue(), /^[a-z]\(x\) := Bytt\(f\(x\); a = 3\)$/);
+    assert.equal((await t.casRows()).length, rows, "teksten ble ikke kjørt");
+
+    // Å slette raden tar glideren med seg.
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => !(await t.rowSlider("a")), "glideren er borte");
+    await t.until(async () => (await t.objects()).length === 0, "objektene er borte");
+  });
+
+  it("glideren kan spilles av og få nye grenser, og skriver ikke det skjulte navnet", async () => {
+    await t.casTypeWithSliders("f(x) := a x^2");
+    const line = t.casLine(1);
+    await line.getByRole("button", { name: "Start animasjon av a" }).click();
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value !== 1, "glideren beveger seg");
+    await line.getByRole("button", { name: "Stopp animasjon av a" }).click();
+    await line.getByRole("button", { name: "Intervall og steg" }).click();
+    const max = line.getByRole("textbox", { name: "Største verdi" });
+    await max.fill("20");
+    await max.press("Enter");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.max === 20, "ny øvre grense");
+    assert.ok(!JSON.stringify(await t.casRows()).includes("_r1"), "skjult navn i radene");
+    // Å skrive det skjulte navnet gir «Ukjent navn».
+    await t.casType("a_r1 + 1", { rejected: true });
+  });
+});
