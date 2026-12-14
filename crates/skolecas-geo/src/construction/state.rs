@@ -79,12 +79,10 @@ impl GeoObject {
         !self.style.look.fixed
             && (matches!(
                 self.definition,
-                Definition::FreePoint { .. }
-                    | Definition::PointOnObject { .. }
-                    | Definition::PointAtDistance { .. }
+                Definition::FreePoint { .. } | Definition::PointAtDistance { .. }
             )
-                // Et punkt på en skrevet kurve dras langs den.
-                || matches!(&self.definition, Definition::Inline(d) if d.is_point_on_object()))
+                // Også et punkt på en skrevet kurve dras langs den.
+                || self.definition.is_point_on_object())
     }
 }
 
@@ -123,6 +121,8 @@ pub(crate) struct State {
     /// Står i tilstanden fordi tolkningen av uttrykk bare får denne; angring bytter tilstand med
     /// kopier av samme konstruksjon, så verdien endres aldri.
     pub(crate) dimension: Dimension,
+    /// Tellerne for grafsøkene; delt med kladdene og kopiene, og ikke en del av innholdet.
+    pub(crate) notes: graph::Notes,
 }
 
 impl PartialEq for State {
@@ -155,6 +155,7 @@ impl State {
             sheet: self.sheet.clone(),
             deferred: self.deferred.draft(),
             dimension: self.dimension,
+            notes: self.notes.clone(),
             ..State::default()
         }
     }
@@ -196,7 +197,7 @@ impl State {
             object.derived = derived;
         }
         let Some((value, flags)) =
-            self.objects.get(&id).map(|o| graph::watching(|| compute::evaluate(self, o)))
+            self.objects.get(&id).map(|o| self.notes.watching(|| compute::evaluate(self, o)))
         else {
             return;
         };
@@ -266,8 +267,8 @@ pub(super) fn default_style(kind: ObjectKind, definition: &Definition) -> Style 
 }
 
 fn is_free(def: &Definition) -> bool {
-    matches!(def, Definition::FreePoint { .. } | Definition::PointOnObject { .. })
-        || matches!(def, Definition::Inline(d) if d.is_point_on_object())
+    matches!(def, Definition::FreePoint { .. })
+        || def.is_point_on_object()
         || crate::space::is_free_point(def)
 }
 

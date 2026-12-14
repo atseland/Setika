@@ -101,14 +101,36 @@ impl ConicDef {
     pub(crate) fn expr(&self) -> Option<&Expr> {
         match self {
             ConicDef::EllipseRadius { a, .. } | ConicDef::HyperbolaRadius { a, .. } => Some(a),
-            _ => None,
+            // Uttømmende, så en ny variant må ta stilling til om den har et uttrykk.
+            ConicDef::EllipsePoint { .. }
+            | ConicDef::HyperbolaPoint { .. }
+            | ConicDef::Parabola { .. }
+            | ConicDef::FivePoints { .. }
+            | ConicDef::Focus { .. }
+            | ConicDef::Vertex { .. }
+            | ConicDef::Asymptote { .. }
+            | ConicDef::Directrix { .. }
+            | ConicDef::Axis { .. }
+            | ConicDef::Eccentricity { .. }
+            | ConicDef::Polar { .. } => None,
         }
     }
 
     pub(crate) fn expr_mut(&mut self) -> Option<&mut Expr> {
         match self {
             ConicDef::EllipseRadius { a, .. } | ConicDef::HyperbolaRadius { a, .. } => Some(a),
-            _ => None,
+            // Uttømmende, så en ny variant må ta stilling til om den har et uttrykk.
+            ConicDef::EllipsePoint { .. }
+            | ConicDef::HyperbolaPoint { .. }
+            | ConicDef::Parabola { .. }
+            | ConicDef::FivePoints { .. }
+            | ConicDef::Focus { .. }
+            | ConicDef::Vertex { .. }
+            | ConicDef::Asymptote { .. }
+            | ConicDef::Directrix { .. }
+            | ConicDef::Axis { .. }
+            | ConicDef::Eccentricity { .. }
+            | ConicDef::Polar { .. } => None,
         }
     }
 }

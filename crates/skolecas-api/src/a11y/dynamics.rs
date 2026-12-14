@@ -1,6 +1,6 @@
 //! Beskrivelser av geometriske steder.
 
-use skolecas_geo::{ArcValue, Construction, Definition, GeoObject, Point2};
+use skolecas_geo::{ArcValue, Construction, GeoObject, Point2};
 
 use super::short;
 use skolecas_doc::Language;
@@ -53,15 +53,15 @@ pub(super) fn locus(
 ) -> String {
     let t = |nb, nn, en| lang.pick(nb, nn, en);
     let mut out = head.to_owned();
-    if let Definition::Locus { point, driver } = &o.definition
-        && let (Some(p), Some(q)) = (c.get(*point), c.get(*driver))
+    if let Some((point, driver)) =
+        o.definition.locus_sides(|id| c.get(id).map(|object| object.name.clone()))
     {
         out.push_str(&format!(
             ": {} {} {} {} {}",
             t("banen til", "bana til", "the path of"),
-            p.name,
+            point,
             t("når", "når", "as"),
-            q.name,
+            driver,
             t("flyttes", "blir flytt", "moves")
         ));
     }

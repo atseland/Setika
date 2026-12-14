@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use skolecas_api::rpc::{FileChooser, call, call_file};
 use skolecas_api::{CasMode, Host, InputResult, Session, SurfaceKind, ToolClick, ToolStatus};
-use skolecas_geo::{Definition as D, GeoValue, Tool};
+use skolecas_geo::{Definition as D, GeoValue, ShapeDef as S, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
 const VARIANTS: usize = 40;
@@ -59,6 +59,28 @@ fn variant(d: &D) -> &'static str {
         // Se [`dynamics`].
         D::Locus { .. } => "Locus",
         D::Shape(_) => "Shape",
+    }
+}
+
+/// Antall varianter av [`S`]; [`shape_variant`] må utvides sammen med den.
+const SHAPE_VARIANTS: usize = 13;
+
+/// Uttømmende uten jokertegn, så en ny form ikke kan glemmes her.
+fn shape_variant(s: &S) -> &'static str {
+    match s {
+        S::Centroid { .. } => "Centroid",
+        S::CentroidPolygon { .. } => "CentroidPolygon",
+        S::Median { .. } => "Median",
+        S::Circumcenter { .. } => "Circumcenter",
+        S::Incenter { .. } => "Incenter",
+        S::Incircle { .. } => "Incircle",
+        S::Arc { .. } => "Arc",
+        S::Sector { .. } => "Sector",
+        S::ArcThrough { .. } => "ArcThrough",
+        S::SectorThrough { .. } => "SectorThrough",
+        S::Semicircle { .. } => "Semicircle",
+        S::Compass { .. } => "Compass",
+        S::CompassSegment { .. } => "CompassSegment",
     }
 }
 
@@ -657,6 +679,15 @@ fn every_variant_and_tool_survives_saving() {
     let covered: BTreeSet<&str> =
         s.construction().objects().map(|o| variant(&o.definition)).collect();
     assert_eq!(covered.len(), VARIANTS, "{covered:?}");
+    let shapes: BTreeSet<&str> = s
+        .construction()
+        .objects()
+        .filter_map(|o| match &o.definition {
+            D::Shape(shape) => Some(shape_variant(shape)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shapes.len(), SHAPE_VARIANTS, "{shapes:?}");
     let used = USED.with(|u| u.borrow().clone());
     for id in TOOLS.into_iter().filter_map(tool_id) {
         assert!(used.contains(id), "verktøyet «{id}» er ikke brukt");

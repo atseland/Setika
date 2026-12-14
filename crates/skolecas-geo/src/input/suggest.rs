@@ -47,7 +47,7 @@ impl Construction {
 
     /// Hvor mange punkter forslaget finner, og om det numeriske søket meldte at det kan mangle noen.
     pub fn suggestion_count_checked(&self, id: ObjectId, suggestion: Suggestion) -> (usize, bool) {
-        let (count, flags) = graph::watching(|| self.count_solutions(id, suggestion));
+        let (count, flags) = self.state.notes.watching(|| self.count_solutions(id, suggestion));
         (count, flags.incomplete)
     }
 

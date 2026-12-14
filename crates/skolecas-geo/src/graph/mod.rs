@@ -7,7 +7,7 @@ mod intersect;
 mod roots;
 mod source;
 
-pub(crate) use answer::{SharedSearches, Unshared, watching};
+pub(crate) use answer::{Notes, SharedSearches, Unshared};
 pub use curves::GraphEnd;
 pub(crate) use curves::{curves, distance, ends, graph_point};
 pub use features::{GraphFeatures, Turning};

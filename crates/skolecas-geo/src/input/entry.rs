@@ -346,7 +346,8 @@ impl Construction {
         let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
         graph::limited_search(&self.state, &definition)?;
         let (from, to) = WHOLE_LINE;
-        let (_, flags) = graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
+        let (_, flags) =
+            self.state.notes.watching(|| graph::definitions(&self.state, kind, ids, from, to));
         Some(none_in_range(kind, flags.incomplete))
     }
 }
