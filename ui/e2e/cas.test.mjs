@@ -466,7 +466,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     /** Det første punktet på grafen til g. */
     const first = async () => {
       const list = await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT });
-      return list.items.find((i) => i.object === (await g()).id).points[0];
+      const id = (await g()).id;
+      return list.items.find((i) => i.object === id).points[0];
     };
     const follows = async (rule) => {
       const [x, y] = await first();
