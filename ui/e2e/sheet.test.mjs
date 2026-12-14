@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start, WEB } from "./harness.mjs";
+import { start, WEB, webSkip } from "./harness.mjs";
 
 let t;
 
@@ -411,6 +411,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       .getByRole("status")
       .getByText(/^Lagret «/)
       .waitFor();
+    assert.equal((await t.rpc("document_state")).dirty, false, "lagret etter Ctrl+S");
     // Markøren står fortsatt i formellinjen, og det som skrives videre, kommer med. Ikke i
     // webappen: der tar «Ble filen lagret?» fokus, og formellinjen tar ikke imot tegn etterpå før
     // den klikkes igjen (fantes før R3, også uten endring i cellen).
@@ -423,6 +424,29 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.rpc("new_document");
     await t.rpc("open", {});
     assert.equal(await copy("A1"), "731");
+  });
+
+  // R3 T1-G-1: et lagret dokument lukkes rett ut av skallet, med mindre grensesnittet skal sjekkes.
+  it("lukking med en celle som ikke er sendt: cellen sendes først, og spørsmålet kommer", {
+    skip: webSkip("lukking er nettleserens beforeunload"),
+  }, async () => {
+    await open();
+    assert.equal(await t.rpc("test_close_check"), true, "skallet sjekker grensesnittet");
+    await cell("A1").click();
+    await formula().click();
+    await formula().fill("42");
+    await t.idle();
+    assert.equal((await t.rpc("document_state")).dirty, false);
+    // Som skallet ber om lukking når dokumentet i motoren er lagret (`on_close` i src-tauri).
+    await t.page.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("skolecas:close-requested", { detail: { verify: true } }),
+      ),
+    );
+    const ask = t.page.getByRole("dialog", { name: "Lagre endringene?" });
+    await ask.waitFor();
+    await expect("A1", "42");
+    await ask.getByRole("button", { name: "Avbryt", exact: true }).click();
   });
 
   it("lager verditabell for f(x) = x^2 og følger glidere", async () => {

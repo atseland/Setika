@@ -29,9 +29,11 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 - **T3-C-3, rettet [kode, kjørt]:** I webappen er første gruppe i Arkiv merket med «Nettleserversjon: ingen sikkerhetskopi, og filer og oppsett huskes ikke. Lagre (last ned) selv.» på nb, nn og en. Teksten må endres når B19 (File System Access) bygges.
 
 **Rester etter R3-APP (ikke rettet, F2):**
-- Webappen: etter svaret på «Ble filen lagret?» står markøren i formellinjen, men nye tegn kommer ikke fram før feltet klikkes igjen. Fantes før R3 [kjørt, også uten endring i cellen]. Tegnene vises ikke, så ingenting går tapt i det skjulte.
+- Webappen: etter svaret på «Ble filen lagret?» står markøren i formellinjen, men nye tegn kommer ikke fram før feltet klikkes igjen. Kjørt på grenen med en celle uten endring, der rettingen ikke gjør noe; at det er likt på `main`, er sluttet fra det, ikke kjørt der. Tegnene vises ikke, så ingenting går tapt i det skjulte.
 - T1-C-6: kom dobbeltklikket fra en annen fil enn sikkerhetskopien, åpnes den ikke etter «Gjenopprett». Læreren må dobbeltklikke den på nytt.
-- Lukking i skrivebordsappen med en celle som ikke er sendt, har ingen e2e-test. Den går gjennom samme `settleEdits` som Python-panelet.
+- T1-C-6: er appen alt i gang med gjenopprettet arbeid og læreren dobbeltklikker en fil, sletter «Ikke lagre» fortsatt både arbeidet og sikkerhetskopien. Rettingen dekker bare dobbeltklikket som startet appen. Orkestratoren avgjør om dette også skal dekkes.
+- T1-C-6 er ikke kjørt noe sted: e2e-serveren er ikke appen, og `e2e:app` har ingen test for gjenoppretting. Trinn 2d i T1-claude.md prøver det i VM-en.
+- Lukking: testen «lukking med en celle som ikke er sendt» i `sheet.test.mjs` sender lukkeforespørselen slik skallet gjør. Selve vinduslukkingen i appen er ikke prøvd.
 - Q4 (flere vinduer på Windows, brukerens valg 2026-12-14 i `../README.md`) står ikke i R3-APP-tabellen og er ikke bygget på denne grenen.
 
 ### R3-CAS: CAS-motoren (skolecas-cas, skolecas-expr)
