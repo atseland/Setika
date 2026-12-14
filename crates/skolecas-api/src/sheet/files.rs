@@ -41,7 +41,14 @@ impl Host {
         deep::run(&mut self.session, |session| {
             match session.on_plane(|plane| plane.sheet_import_csv(at, text)) {
                 Ok(()) => Ok(None),
-                Err(notice) if notice.code == "decimalCommaCells" => Ok(Some(notice)),
+                Err(notice)
+                    if matches!(
+                        notice.code.as_str(),
+                        "decimalCommaCells" | "sheet.csvCommaColumns"
+                    ) =>
+                {
+                    Ok(Some(notice))
+                }
                 Err(error) => Err(error.into()),
             }
         })?

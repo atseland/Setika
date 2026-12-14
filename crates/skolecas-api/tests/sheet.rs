@@ -115,6 +115,24 @@ fn csv_uses_a_period_and_says_when_a_comma_is_kept_as_text() {
     assert_eq!(rows(&s, "D2:E3"), "1.5\t\n2.25\t");
 }
 
+/// L4-C-8 (R2-STAT): uten overskrift kan `5,5` være to tall eller ett tall med desimalkomma.
+/// Filen leses som to kolonner, som før og som regnearket selv skriver CSV, men det sies fra.
+#[test]
+fn csv_with_one_comma_on_every_line_says_it_was_split() {
+    let mut s = Session::new();
+    let notice = s.sheet_import_csv("A1", "5,5\n6,25\n").unwrap_err();
+    assert_eq!(notice.code, "sheet.csvCommaColumns");
+    assert_eq!(rows(&s, "A1:B2"), "5\t5\n6\t25");
+    // Regnearkets egen CSV med to kolonner leses tilbake som to kolonner.
+    let mut t = Session::new();
+    t.sheet_import_csv("A1", &s.sheet_csv()).unwrap_err();
+    assert_eq!(rows(&t, "A1:B2"), "5\t5\n6\t25");
+    // Med flere kolonner, eller en linje uten komma, er det ingenting å si fra om.
+    let mut u = Session::new();
+    u.sheet_import_csv("A1", "1,2,3\n4,5,6\n").unwrap();
+    u.sheet_import_csv("A5", "x,y\n1,2\n").unwrap();
+}
+
 #[test]
 fn the_sheet_is_saved_with_the_document() {
     let mut s = Session::new();

@@ -668,6 +668,7 @@
   "error.sheet.doesNotFit": "innholdet får ikke plass i regnearket",
   "error.sheet.csvUnreadable": "CSV-filen kunne ikke leses inn",
   "error.sheet.csvTooLarge": "CSV-filen er for stor",
+  "error.sheet.csvCommaColumns": "Hver linje hadde ett komma, så tallene er delt i to kolonner. Var kommaet desimaltegn, lagre filen med semikolon som skilletegn eller med en overskrift øverst.",
   "error.sheetCircular": "Endringen ville laget en sirkel mellom celler og objekter.",
   "error.sheetRange": "Ugyldig celleområde.",
   "error.sheetTooLarge": "Merkingen er for stor.",

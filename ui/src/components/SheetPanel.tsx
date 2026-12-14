@@ -122,7 +122,8 @@ export default function SheetPanel() {
       setSheetProblem(() => t("sheet.csvFailed", { reason: reasonText(reason) }));
     }
     await change(Promise.resolve());
-    if (!notice) return;
+    // Bare celler med desimalkomma som tekst kan gjøres om til tall.
+    if (notice?.code !== "decimalCommaCells") return;
     // Det som ble lest inn, ligger nedenfor og til høyre for cellen det ble satt inn i.
     const end = {
       col: Math.max(active.col, view.lastCol()),

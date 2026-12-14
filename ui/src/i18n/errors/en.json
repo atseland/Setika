@@ -668,6 +668,7 @@
   "error.sheet.doesNotFit": "the content does not fit in the spreadsheet",
   "error.sheet.csvUnreadable": "the CSV file could not be imported",
   "error.sheet.csvTooLarge": "the CSV file is too large",
+  "error.sheet.csvCommaColumns": "Every line had one comma, so the numbers were split into two columns. If the comma was a decimal separator, save the file with semicolons as separators or with a heading at the top.",
   "error.sheetCircular": "The change would create a cycle between cells and objects.",
   "error.sheetRange": "Invalid cell range.",
   "error.sheetTooLarge": "The selection is too large.",
