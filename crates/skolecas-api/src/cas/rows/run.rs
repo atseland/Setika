@@ -275,7 +275,7 @@ pub(super) fn run(
 /// D1: en kommando som trenger tallverdier (`Ekstremalpunkt(f)`) kan ikke regne med en radglider,
 /// for raden under står symbolsk. Punktet tegnes med gliderverdiene, og raden sier hva som mangler i
 /// stedet for «Ukjent navn».
-fn unvalued_slider(message: skolecas_expr::Message, c: &Construction) -> skolecas_expr::Message {
+fn unvalued_slider(message: Message, c: &Construction) -> Message {
     use skolecas_expr::Param;
     let unknown = match message.params.get("reason") {
         Some(Param::Message(reason)) if message.is("cas.eval") && reason.is("unknownName") => {
