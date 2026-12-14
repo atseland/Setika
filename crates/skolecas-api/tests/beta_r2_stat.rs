@@ -1,0 +1,91 @@
+//! Beta-review runde 2, gruppen R2-STAT (docs/review/2026-12-13/beta/runde2/funn.md): regresjon,
+//! fordelinger og statistikk i CAS-radene.
+
+use serde_json::{Value, to_value};
+use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_doc::AngleUnit;
+
+/// Radene kjørt i rekkefølge i én økt; den siste raden som `tegn verdi`, eller feilkoden.
+fn last(rows: &[(&str, CasMode)], degrees: bool) -> String {
+    let mut session = Session::new();
+    let mut settings = session.settings();
+    settings.angle_unit = if degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
+    session.set_settings(settings);
+    let mut row = Value::Null;
+    for (i, (text, mode)) in rows.iter().enumerate() {
+        let CasResult::Ok { row: r } = session.cas_eval(i + 1, text, *mode) else {
+            panic!("{text}: kunne ikke leses")
+        };
+        row = to_value(r).unwrap();
+    }
+    if let Some(code) = row["error"]["code"].as_str() {
+        return format!("ERR {code}");
+    }
+    row["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| format!("{} {}", l["sign"].as_str().unwrap(), l["value"]["text"].as_str().unwrap()))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+fn exact(rows: &[&str]) -> String {
+    last(&rows.iter().map(|r| (*r, CasMode::Exact)).collect::<Vec<_>>(), false)
+}
+
+/// Den siste raden regnet ut med ≈, de andre eksakt.
+fn numeric(rows: &[&str], degrees: bool) -> String {
+    let n = rows.len();
+    let modes: Vec<_> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (*r, if i + 1 == n { CasMode::Numeric } else { CasMode::Exact }))
+        .collect();
+    last(&modes, degrees)
+}
+
+/// Et heltall med minst ni sifre, eller `e` regnet ut: restene av en desimalbrøk som er skrevet
+/// som brøk.
+fn fraction_noise(text: &str) -> bool {
+    text.contains("2.718281828")
+        || text
+            .split(|c: char| !c.is_ascii_digit() && c != '.')
+            .any(|n| !n.contains('.') && n.len() >= 9)
+}
+
+fn check(failures: &[String]) {
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// L4-C-1 og L4-G-02: ≈ på en regresjon skriver koeffisientene som desimaltall og `e` som `e`,
+/// også når dataene er heltall eller står i en navngitt liste.
+#[test]
+fn regression_in_numeric_mode_keeps_decimals() {
+    let cases: [&[&str]; 6] = [
+        &["RegLin({(1,2),(2,4),(3,7)})"],
+        &["RegEkspE({(0,3),(1,5),(2,13),(3,22),(4,52)})"],
+        &["RegPot({(1,2),(2,8),(3,18),(4,33)})"],
+        &["RegLogistisk({(0,2),(1,5),(2,12),(3,25),(4,40),(5,48),(6,50)})"],
+        &["h(x):=RegPoly({(2015,100),(2016,110),(2017,125),(2018,136),(2019,151)}; 3)"],
+        &["L:={(0,3),(1,5.5),(2,13),(3,22),(4,52)}", "RegEkspE(L)"],
+    ];
+    let failures: Vec<String> = cases
+        .iter()
+        .filter_map(|rows| {
+            let got = numeric(rows, false);
+            fraction_noise(&got).then(|| format!("{rows:?}\n    fikk: {got}"))
+        })
+        .collect();
+    check(&failures);
+    assert_eq!(
+        numeric(&["RegLin({(1,2),(2,4),(3,7)})"], false),
+        "approx f(x) = 2.5*x - 0.666666666667"
+    );
+    // Modellen står rundt et år i dataene, og verdien er den samme som før.
+    let year = "h(x):=RegPoly({(2015,100),(2016,110),(2017,125),(2018,136),(2019,151)}; 3)";
+    let shown = numeric(&[year], false);
+    assert!(shown.contains("(x - 2017)"), "{shown}");
+    let at = last(&[(year, CasMode::Numeric), ("h(2025)", CasMode::Numeric)], false);
+    assert_eq!(at, "approx 212.9714286");
+}
