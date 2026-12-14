@@ -21,7 +21,7 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 | NLøs | som Løs. Startverdien fjernes. Området gis som betingelse: `NLøs(sin(x) = 0.5, 6 <= x <= 12)` |
 | Delt forskrift | `f(x) := x² − 1, x < −1; 1 − x², −1 <= x < 1; x² − 1, x >= 1` |
 | Én bit (definisjonsmengde) | `f(x) := x², 0 <= x < 5` (uendret, én rad) |
-| Rekke og sum | `Sum(k²; k, 1, 10)`. `Sum(1, 2, 3)` summerer tallene. Det samme gjelder `Produkt` og `Følge(2n + 1; n, 0, 5)`. |
+| Rekke og sum | `Sum(k²; k, 1, 10)`. `Sum(1, 2, 3)` summerer tallene. Det samme gjelder `Produkt` og `Følge(2n + 1; 0 <= n <= 5)`. |
 | Regresjon | punkter `RegLin((0, 1), (1, 3))`, kolonner `RegLin(0, 1, 2; 1, 3, 4)`, grad `RegPoly((0, 1), (1, 3), (2, 9); 2)` |
 | Liste som verdi | `l := Liste(1, 2, 3)`. Ingen nakne komma-lister, som også beskytter mot desimalkomma. |
 | Matrise | `Matrise(1, 2; 3, 4)` |
