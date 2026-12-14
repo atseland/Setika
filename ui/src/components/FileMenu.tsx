@@ -54,6 +54,8 @@ export default function FileMenu() {
 
   const sections = (recent: RecentFile[]): MenuSection[] => [
     {
+      // Webappen tar ingen sikkerhetskopi og husker ingenting etter omlasting (R3 T3-C-3).
+      heading: inWeb ? t("filemenu.webNote") : undefined,
       items: [
         // Chrome og Edge gir ikke Ctrl+N til siden (nytt nettleservindu), så webappen viser den ikke.
         command("new", "file.new", inWeb ? undefined : "new"),

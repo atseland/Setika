@@ -2,7 +2,7 @@
 //! gjør med filen og hvem som utfører den. Listen skallet og grensesnittet ruter etter
 //! ([`FILE_COMMANDS`]) og eksamensreglene (se [`crate::exam_policy`]) leses derfra.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -127,7 +127,7 @@ fn save(
     // spurt om å erstatte.
     let (path, ask_disk) = match known.clone().filter(|_| !a.save_as) {
         Some(path) => (path, !a.overwrite),
-        None => match chooser.save_path(&suggested) {
+        None => match chooser.save_path_in(known.as_deref().and_then(Path::parent), &suggested) {
             Some(path) => {
                 let original = a.copy && known.as_ref() == Some(&path);
                 (path, original)
@@ -205,7 +205,8 @@ fn export_pdf(
         let name = host.document_state().name.unwrap_or_else(|| host.untitled());
         (name, host.path().map(PathBuf::from))
     };
-    let Some(path) = chooser.save_path(&format!("{name}.pdf")) else {
+    let dir = document.as_deref().and_then(Path::parent);
+    let Some(path) = chooser.save_path_in(dir, &format!("{name}.pdf")) else {
         return done(false);
     };
     let path = pdf_target(path, document.as_deref())?;
@@ -228,14 +229,13 @@ fn export_pdf(
 
 /// Stien PDF-en skrives til: med endelsen `.pdf` lagt til når den mangler. En annen endelse, eller
 /// dokumentet som er åpent, avvises (velgeren i Windows håndhever ikke filtypen).
-fn pdf_target(path: PathBuf, document: Option<&std::path::Path>) -> Result<PathBuf, Message> {
+fn pdf_target(path: PathBuf, document: Option<&Path>) -> Result<PathBuf, Message> {
     let path = match path.extension() {
         None => path.with_extension("pdf"),
         Some(ext) if ext.eq_ignore_ascii_case("pdf") => path,
         Some(_) => return Err(msg!("export.pdfNotPdfPath")),
     };
-    let same = |a: &std::path::Path, b: &std::path::Path| match (a.canonicalize(), b.canonicalize())
-    {
+    let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
         (Ok(a), Ok(b)) => a == b,
         _ => a == b,
     };

@@ -1,7 +1,17 @@
 // Merkingen og redigeringen av den aktive cellen.
-import { createEffect, createSignal, onSettled } from "solid-js";
-import { onNewDocument, onUnsentEdits } from "../documentScope";
-import { cellName, edit, rangeName, selection, setSelection, sheetApi, type Pos } from "../sheet";
+import { createEffect, createSignal, onSettled, untrack } from "solid-js";
+import { onNewDocument, onPendingEdits, onUnsentEdits } from "../documentScope";
+import { checkBeforeClosing } from "../python/store";
+import {
+  cellName,
+  edit,
+  rangeName,
+  selection,
+  setSelection,
+  settled,
+  sheetApi,
+  type Pos,
+} from "../sheet";
 import { moved, type SheetDom, type SheetViewport } from "./sheetViewport";
 
 /** `enter`: rett inntasting, `edit`: redigering i cellen, `bar`: i formellinjen. */
@@ -27,6 +37,23 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
   onSettled(() => onNewDocument(() => setEditing(undefined)));
   // Webappen spør før siden lukkes når en endret celle ikke er sendt (uten Enter, R2-WEB L5-G-2).
   onSettled(() => onUnsentEdits(() => changedCell(editing())));
+  // Lagring, lukking og bytte sender en endret celle (også i formellinjen) og venter til den er
+  // utført, så det som står der, er med i fila (R3 T1-G-1). Står markøren i formellinjen, redigeres
+  // cellen videre der, så det som skrives etter Ctrl+S, ikke går tapt.
+  onSettled(() =>
+    onPendingEdits(() => {
+      const current = untrack(editing);
+      if (current && changedCell(current)) {
+        commit();
+        // Det sendte er nå cellens innhold (lesingen av rutenettet ser det først etter neste flush).
+        if (document.activeElement === dom.bar)
+          setEditing({ ...current, mode: "bar", original: current.text });
+      }
+      return settled();
+    }),
+  );
+  // Et lagret dokument lukkes ellers uten at skallet spør grensesnittet om en celle som ikke er sendt.
+  onSettled(() => checkBeforeClosing());
 
   function select(active: Pos, end: Pos = active) {
     setSelection({ active, end });

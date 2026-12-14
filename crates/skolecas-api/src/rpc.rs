@@ -5,7 +5,7 @@ use crate::ErrorDto;
 use crate::{GraphicsFrame, SweepPhase};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::Deserialize;
@@ -19,6 +19,12 @@ use crate::{CasMode, Host, ObjectPatch, SurfaceKind, ToolClick, Viewport};
 pub trait FileChooser {
     fn open_path(&self) -> Option<PathBuf>;
     fn save_path(&self, suggested: &str) -> Option<PathBuf>;
+    /// Lagre som, «Lagre som kopi» og PDF: velgeren starter i `dir`, mappen dokumentet ligger i,
+    /// når det har en fil (R3 T1-C-2). Uten egen velger brukes [`FileChooser::save_path`].
+    fn save_path_in(&self, dir: Option<&Path>, suggested: &str) -> Option<PathBuf> {
+        let _ = dir;
+        self.save_path(suggested)
+    }
     fn open_tools_path(&self) -> Option<PathBuf> {
         self.open_path()
     }

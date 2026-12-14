@@ -7,6 +7,7 @@ use skolecas_expr::{BinaryOp, EmptyEnv, Expr, Piece, eval_f64, is_builtin_functi
 mod counts;
 mod run;
 
+pub use counts::counted_names;
 use run::run;
 
 use crate::angle;

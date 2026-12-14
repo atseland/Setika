@@ -313,6 +313,17 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     assert.deepEqual(await shown(), { status: "Lagret", marked: false }, "etter ja");
   });
 
+  // R3 T3-C-3: Arkiv sier hva webappen ikke gjør, over Lagre.
+  it("sier i Arkiv at webappen ikke tar sikkerhetskopi og ikke husker noe", async () => {
+    await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
+    await t.page
+      .getByRole("menu", { name: "Arkiv" })
+      .getByRole("group", { name: /^Nettleserversjon: ingen sikkerhetskopi/ })
+      .getByRole("menuitem", { name: "Lagre", exact: true })
+      .waitFor();
+    await t.page.keyboard.press("Escape");
+  });
+
   // R2-WEB L5-G-2: det som står i en celle uten Enter, er ikke sendt til motoren.
   it("spør før siden lukkes når en celle er endret uten Enter, ikke for bare fokus", async () => {
     await t.show("Regneark");

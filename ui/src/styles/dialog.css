@@ -578,6 +578,8 @@ dialog.dialog.kommandohjelp {
 }
 
 .menu.meny .menu-heading {
+  /* En lang overskrift (webappens linje i Arkiv) brytes i stedet for å gjøre menyen bred. */
+  max-width: 300px;
   padding: 6px 12px 2px;
   color: var(--blekk-dempet);
   font: 500 14px/1.4 var(--font-tekst);

@@ -108,7 +108,7 @@ Ikke rettet:
 
 ### Status R2-UI (grenen `t3/tauri-file-association`, 2026-12-14)
 
-- **L5-C-3, rettet i koden.** `fileAssociations` for `skcas` står i `tauri.conf.json`, med en egen macOS-type `no.skolecas.document`. Skallet (`src-tauri/src/launch.rs`) tar fila fra startargumentet (Windows), fra `RunEvent::Opened` (macOS) og fra en ny kopi av appen gjennom `tauri-plugin-single-instance` (Windows). Grensesnittet åpner den med samme flyt som Fil > Åpne: eksamensregelen, spørsmålet om ulagrede endringer og `open` i motoren. Stien går ikke gjennom grensesnittet.
+- **L5-C-3, rettet i koden.** `fileAssociations` for `skcas` står i `tauri.conf.json`, med en egen macOS-type `no.skolecas.document`. Skallet (`src-tauri/src/launch.rs`) tar fila fra startargumentet (Windows), fra `RunEvent::Opened` (macOS) og fra en ny kopi av appen gjennom `tauri-plugin-single-instance` (Windows; fjernet i R3 Q4 2026-12-14, så hver kopi får eget vindu). Grensesnittet åpner den med samme flyt som Fil > Åpne: eksamensregelen, spørsmålet om ulagrede endringer og `open` i motoren. Stien går ikke gjennom grensesnittet.
   - Agentens valg (forslag): dobbeltklikk mens appen kjører åpner fila i vinduet som er åpent.
   - Agentens valg (forslag): i Windows kan det bare kjøre én SkoleCAS om gangen. Starter læreren appen igjen, kommer vinduet som er åpent fram, så to besvarelser kan ikke stå i hvert sitt vindu. Dev-bygg og installert app deler låsen. Selvtest og e2e slår den av.
   - Agentens valg (forslag): ved oppstart venter fila til spørsmålet om sikkerhetskopien er besvart og innstillingene er lastet.
