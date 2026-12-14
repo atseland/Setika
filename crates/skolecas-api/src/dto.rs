@@ -354,22 +354,7 @@ pub enum InputResult {
     },
 }
 
-/// Knappen som ble brukt på en CAS-rad.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum CasMode {
-    Exact,
-    Numeric,
-    Solve,
-    Factor,
-    Expand,
-    Derivative,
-    Integral,
-    /// Løs numerisk.
-    NSolve,
-    /// Behold inntastingen uregnet.
-    Keep,
-}
+pub use skolecas_doc::CasMode;
 
 /// Hvor godt utfallet av en CAS-rad er.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
