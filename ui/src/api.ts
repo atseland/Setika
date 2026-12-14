@@ -164,7 +164,8 @@ export const api = {
   snapshot: (known: Known) => call<Snapshot>("ui_snapshot", { known }),
   newDocument: () => call<void>("new_document"),
   /** `overwrite`: skriv over fila selv om den er endret på disk siden den ble åpnet eller lagret. */
-  save: (saveAs: boolean, overwrite = false) => call<Done>("save", { saveAs, overwrite }),
+  save: (saveAs: boolean, overwrite = false, copy = false) =>
+    call<Done>("save", { saveAs, overwrite, copy }),
   open: (path: string | null) => call<Done>("open", { path }),
   recentFiles: () => call<RecentFile[]>("recent_files"),
   recoverable: () => call<string | null>("recoverable"),

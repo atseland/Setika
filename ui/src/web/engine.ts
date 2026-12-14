@@ -101,6 +101,9 @@ function receive(from: Worker, message: FromWorker) {
     copyFailing = true;
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.copyFailed", { reason }));
+  } else if (message.type === "restoreFailed") {
+    const reason = errorText(JSON.parse(message.error) as EngineError);
+    warnUser(() => t("engine.restoreFailed", { reason }));
   } else if (message.type === "crashed") stopped(from, message.reason);
 }
 
@@ -136,7 +139,10 @@ export async function webCall(command: Command, args: string, listedThen: number
   let file: WebFile | undefined;
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
-    file = (await pickFile(ACCEPT[command] ?? "")) ?? undefined;
+    // Uten fil svarer motoren som når velgeren lukkes uten valg.
+    const picked = await pickFile(ACCEPT[command] ?? "");
+    if (picked === "expired") warnUser(() => t("file.pickerExpired"));
+    else file = picked ?? undefined;
   }
   const target = worker ?? startWorker();
   const id = nextId++;

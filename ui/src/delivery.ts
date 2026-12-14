@@ -3,8 +3,14 @@
 // (`delivery_view`, crates/skolecas-api/src/delivery.rs); her ligger bare visningsvalget og
 // toppteksten som ikke er sendt ennå. Sidene lages av components/DeliveryPages.tsx, og den samme
 // komponenten med samme CSS gir forhåndsvisningen og PDF-en.
-import { createSignal } from "solid-js";
-import { flushEdits, leavingDocument, onNewDocument, onPendingEdits } from "./documentScope";
+import { createSignal, untrack } from "solid-js";
+import {
+  flushEdits,
+  leavingDocument,
+  onNewDocument,
+  onPendingEdits,
+  onUnsentEdits,
+} from "./documentScope";
 import type { DeliveryHeader, DeliveryView } from "./generated/dto";
 import { t } from "./i18n";
 import { checkBeforeClosing } from "./python/store";
@@ -93,6 +99,8 @@ export const attachLog = (attached: boolean) => change(deliveryApi.setLog(attach
 // Lagring, åpning, oppgavebytte, eksport og lukking venter på toppteksten; et nytt dokument starter
 // uten utkast.
 onPendingEdits(flushHeader);
+// Webappen spør før siden lukkes mens et utkast venter på tidtakeren eller er avvist (R2-WEB L1-G-2).
+onUnsentEdits(() => untrack(draft) !== undefined);
 onNewDocument(() => {
   clearTimeout(timer);
   timer = undefined;

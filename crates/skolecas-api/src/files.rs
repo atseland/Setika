@@ -105,6 +105,9 @@ struct Save {
     /// Skriv over fila selv om den er endret på disk siden den ble åpnet eller lagret
     /// (`file.changedOnDisk`); brukeren har svart at det er riktig.
     overwrite: bool,
+    /// «Lagre som kopi …» fra spørsmålet «Filen er endret»: velgeren foreslår «navn (kopi)», og
+    /// velges likevel fila dokumentet kom fra, kontrolleres den mot disken som ved vanlig Lagre.
+    copy: bool,
 }
 
 fn save(
@@ -117,14 +120,18 @@ fn save(
     let (known, suggested, document) = {
         let host = lock(host);
         let known = host.path().map(PathBuf::from);
-        (known, host.suggested_file_name(), host.whole_document())
+        let suggested = if a.copy { host.copy_file_name() } else { host.suggested_file_name() };
+        (known, suggested, host.whole_document())
     };
-    // Fila dokumentet kom fra, kontrolleres mot disken; en fil velgeren ga, har velgeren spurt om
-    // å erstatte.
-    let (path, ask_disk) = match known.filter(|_| !a.save_as) {
+    // Fila dokumentet kom fra, kontrolleres mot disken; en annen fil velgeren ga, har velgeren
+    // spurt om å erstatte.
+    let (path, ask_disk) = match known.clone().filter(|_| !a.save_as) {
         Some(path) => (path, !a.overwrite),
         None => match chooser.save_path(&suggested) {
-            Some(path) => (path, false),
+            Some(path) => {
+                let original = a.copy && known.as_ref() == Some(&path);
+                (path, original)
+            }
             None => return done(false),
         },
     };

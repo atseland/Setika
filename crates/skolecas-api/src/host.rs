@@ -288,6 +288,14 @@ impl Host {
         format!("{name}.{FILE_EXTENSION}")
     }
 
+    /// Navnet «Lagre som kopi …» foreslår: «navn (kopi)», så Enter i velgeren ikke skriver over
+    /// fila dokumentet kom fra.
+    pub fn copy_file_name(&self) -> String {
+        let name = self.document_state().name.unwrap_or_else(|| self.untitled());
+        let copy = msg!("word.copyOf", name = name).in_language(self.language().code());
+        format!("{copy}.{FILE_EXTENSION}")
+    }
+
     /// Lagre til `path`. Er det filen dokumentet kom fra, og den er endret på disk siden (av en
     /// annen økt, eller en annen maskin via en synkronisert mappe), skrives ingenting og
     /// [`CHANGED_ON_DISK`] gis. Skal fila likevel overskrives, bruk [`Host::save_over`].
