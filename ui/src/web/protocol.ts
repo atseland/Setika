@@ -34,6 +34,8 @@ export type ToWorker =
       fileCommand: boolean;
       /** Filen brukeren valgte, til en kommando i `FILE_READS`. */
       file?: WebFile;
+      /** Navnet på filen brukeren valgte å lagre til; siden skriver selv til den (File System Access). */
+      saveName?: string;
     };
 
 export type FromWorker =

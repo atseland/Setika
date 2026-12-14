@@ -7,10 +7,16 @@ import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "./generated/contract"
 import type { EngineError, SurfaceKind } from "./generated/dto";
 import { errorText, t } from "./i18n";
 import { carriedThroughQueues, serial } from "./queue";
+import { fileAccess } from "./web/files";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 /** Webappen (W1, docs/webapp.md): bygget med `vite build --mode web`. */
 export const inWeb = import.meta.env.MODE === "web" && !inApp;
+/**
+ * Lagrer webappen til en fil eleven har valgt (File System Access, Chromium)? Da vet siden når filen
+ * er skrevet. Ellers er lagring en nedlasting siden ikke får vite utfallet av.
+ */
+export const webFileAccess = () => inWeb && fileAccess();
 /**
  * Motoren i webappen. Lastes bare der, så appen og testbygget ikke får den med: modusen står først,
  * så Vite ser at betingelsen er usann i de byggene og fjerner importen.

@@ -76,3 +76,123 @@ export function download({ name, bytes }: WebFile) {
   // Nettleseren har startet nedlastingen når klikket er behandlet.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+// File System Access (Chromium, B19): lagringsdialogen gir et håndtak til filen eleven velger, og
+// siden skriver selv til den. Navnet eleven velger, blir dokumentets navn, og neste Lagre skriver
+// til samme fil uten dialog. Andre nettlesere har ikke API-et og laster ned som før.
+
+/** Det av File System Access som brukes; TypeScripts DOM-typer mangler velgerne og tillatelsene. */
+type Permission = "granted" | "denied" | "prompt";
+type Picker = {
+  id?: string;
+  types?: { description?: string; accept: Record<string, string[]> }[];
+};
+export type FileHandle = FileSystemFileHandle & {
+  queryPermission?(options: { mode: "readwrite" }): Promise<Permission>;
+  requestPermission?(options: { mode: "readwrite" }): Promise<Permission>;
+};
+type AccessWindow = {
+  showSaveFilePicker?(options: Picker & { suggestedName?: string }): Promise<FileHandle>;
+  showOpenFilePicker?(options: Picker): Promise<FileHandle[]>;
+};
+const access = () => window as unknown as AccessWindow;
+
+/**
+ * Har nettleseren File System Access? Leses ved hvert kall, så testene kan ta det bort eller
+ * erstatte det (`ui/e2e/harness.mjs`). Krever en sikker side (https eller localhost).
+ */
+export const fileAccess = () =>
+  typeof access().showSaveFilePicker === "function" &&
+  typeof access().showOpenFilePicker === "function";
+
+/** Velgerne husker mappen under samme id, så Åpne og Lagre starter der eleven var sist. */
+const PICKER: Picker = {
+  id: "skolecas",
+  types: [{ accept: { "application/x-skolecas": [".skcas"] } }],
+};
+
+/**
+ * Vis en av velgerne. `null` når eleven avbryter. `expired` når nettleseren ikke vil vise den:
+ * bare like etter et klikk eller en tast (som [`pickFile`]), ellers `SecurityError`. En annen
+ * avvisning gir også `expired`, så eleven får beskjed om å prøve igjen.
+ */
+async function showPicker<T>(show: () => Promise<T>): Promise<T | null | "expired"> {
+  if ((navigator as Partial<Navigator>).userActivation?.isActive === false) return "expired";
+  try {
+    return await show();
+  } catch (reason) {
+    if (reason instanceof DOMException && reason.name === "AbortError") return null;
+    console.warn("filvelgeren ble ikke vist:", reason);
+    return "expired";
+  }
+}
+
+/** Lagringsdialogen med `suggestedName` foreslått. */
+export const pickSaveFile = (suggestedName: string) =>
+  showPicker(async () => {
+    // Kalles på `window`: uten den gir Chromium «Illegal invocation».
+    const handle = await access().showSaveFilePicker?.({ ...PICKER, suggestedName });
+    if (!handle) throw new Error("showSaveFilePicker mangler");
+    return handle;
+  });
+
+/**
+ * Åpne-dialogen: filen som [`WebFile`] og håndtaket. Som i [`pickFile`] leses høyst
+ * [`MAX_FILE_BYTES`] + 1 byte.
+ */
+export const pickOpenFile = () =>
+  showPicker(async () => {
+    const handles = await access().showOpenFilePicker?.(PICKER);
+    if (!handles) throw new Error("showOpenFilePicker mangler");
+    const [handle] = handles;
+    const file = await handle.getFile();
+    const buffer = await file.slice(0, MAX_FILE_BYTES + 1).arrayBuffer();
+    return { file: { name: file.name, bytes: new Uint8Array(buffer) } satisfies WebFile, handle };
+  });
+
+/** Er det en avvist tillatelse? Da har nettleseren ingen annen grunn å gi. */
+const denied = (reason: unknown) =>
+  reason instanceof DOMException &&
+  (reason.name === "NotAllowedError" || reason.name === "SecurityError");
+
+/**
+ * Har siden lov til å skrive til `handle`? En fil fra Åpne-dialogen kan bare leses til eleven har
+ * sagt ja; nettleseren spør da (det krever et klikk eller en tast like før, som Ctrl+S).
+ */
+export async function mayWrite(handle: FileHandle): Promise<boolean> {
+  if (!handle.queryPermission) return true;
+  try {
+    if ((await handle.queryPermission({ mode: "readwrite" })) === "granted") return true;
+    return (await handle.requestPermission?.({ mode: "readwrite" })) === "granted";
+  } catch (reason) {
+    if (denied(reason)) return false;
+    throw reason;
+  }
+}
+
+/**
+ * Skriv `bytes` til `handle`. Svaret er `undefined` når filen er skrevet (først når strømmen er
+ * lukket, er den byttet ut på disk), `null` når tillatelsen mangler, og ellers nettleserens grunn.
+ * Feiler skrivingen, står filen som før.
+ */
+export async function writeFile(
+  handle: FileHandle,
+  bytes: Uint8Array,
+): Promise<string | null | undefined> {
+  const failure = (reason: unknown) =>
+    denied(reason) ? null : reason instanceof Error ? reason.message : String(reason);
+  let stream: FileSystemWritableFileStream;
+  try {
+    stream = await handle.createWritable();
+  } catch (reason) {
+    return failure(reason);
+  }
+  try {
+    await stream.write(bytes as Uint8Array<ArrayBuffer>);
+    await stream.close();
+    return undefined;
+  } catch (reason) {
+    await stream.abort().catch(() => undefined);
+    return failure(reason);
+  }
+}

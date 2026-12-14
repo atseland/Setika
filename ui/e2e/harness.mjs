@@ -229,6 +229,13 @@ export async function start({ args = [], editorClock = false } = {}) {
     }
     page = await context.newPage();
     if (WEB) {
+      // Chromium har File System Access (B19), men Playwright kan ikke styre dialogene. Testene går
+      // derfor reserveveien andre nettlesere tar (filvelger og nedlasting), med mindre testen setter
+      // inn velgere i minnet selv (`e2e/web.test.mjs`).
+      await page.addInitScript(() => {
+        window.showSaveFilePicker = undefined;
+        window.showOpenFilePicker = undefined;
+      });
       // Filvelgeren og lagringen er nettleserens: filen testen har «valgt» (`test_set_dialog_path`)
       // gis til velgeren, og nedlastinger lagres i arbeidsmappen under samme navn.
       page.on("download", (download) => {

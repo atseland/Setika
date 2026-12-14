@@ -271,8 +271,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   });
 
   // R2-WEB L1-G-1: også en vanlig lagring er en nedlasting siden ikke får vite utfallet av. «Lagret»
-  // vises først etter ja; etter nei spør både Ny og nettleseren før dokumentet forkastes.
+  // vises først etter ja; etter nei spør både Ny og nettleseren før dokumentet forkastes. Slik er
+  // det i nettlesere uten File System Access (Firefox, Safari); harnessen tar API-et bort (B19).
   it("spør om filen ble lagret etter Ctrl+S, og regner dokumentet som ulagret ved nei", async () => {
+    assert.equal(await t.page.evaluate(() => typeof window.showSaveFilePicker), "undefined");
     await t.answerDownloads();
     await t.type("a = 5");
     const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
@@ -311,6 +313,199 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.idle();
     assert.equal(await asks(), false, "etter ja");
     assert.deepEqual(await shown(), { status: "Lagret", marked: false }, "etter ja");
+  });
+
+  describe("File System Access (B19)", () => {
+    /**
+     * Velgerne og håndtakene i minnet, som i Chromium: `showSaveFilePicker` gir filen `next` (ellers
+     * det foreslåtte navnet), `showOpenFilePicker` filen `next` fra `files`. `cancel` avbryter
+     * dialogen, `failWrite` lar lukkingen av skrivingen feile med den grunnen, `denyWrite` avviser
+     * skrivingen (`NotAllowedError`). `picks` og `writes` er det som skjedde.
+     */
+    const install = () =>
+      t.page.evaluate(() => {
+        /** @type {{ files: Map<string, Uint8Array>, next: string | null, cancel: boolean, failWrite: string | null, denyWrite: boolean, picks: { kind: string, suggested: string | null }[], writes: string[] }} */
+        const fs = {
+          files: new Map(),
+          next: null,
+          cancel: false,
+          failWrite: null,
+          denyWrite: false,
+          picks: [],
+          writes: [],
+        };
+        window.__fs = fs;
+        const handle = (name) => ({
+          kind: "file",
+          name,
+          getFile: async () => new File([fs.files.get(name) ?? new Uint8Array()], name),
+          createWritable: async () => {
+            if (fs.denyWrite) throw new DOMException("nei", "NotAllowedError");
+            const chunks = [];
+            return {
+              write: async (data) => void chunks.push(data),
+              close: async () => {
+                if (fs.failWrite) throw new DOMException(fs.failWrite, "InvalidStateError");
+                fs.files.set(name, new Uint8Array(await new Blob(chunks).arrayBuffer()));
+                fs.writes.push(name);
+              },
+              abort: async () => undefined,
+            };
+          },
+        });
+        const pick = (kind, options) => {
+          fs.picks.push({ kind, suggested: options.suggestedName ?? null });
+          if (fs.cancel) throw new DOMException("avbrutt", "AbortError");
+          return handle(fs.next ?? options.suggestedName);
+        };
+        window.showSaveFilePicker = async (options) => pick("save", options);
+        window.showOpenFilePicker = async (options) => [pick("open", options)];
+      });
+    /** Endre det velgerne gjør, og les det som skjedde. */
+    const fs = (change = {}) =>
+      t.page.evaluate((change) => {
+        Object.assign(window.__fs, change);
+        const { picks, writes, files } = window.__fs;
+        return { picks, writes, names: [...files.keys()] };
+      }, change);
+    const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
+    const receipt = (name) => t.page.getByRole("status").getByText(`Lagret «${name}».`);
+    const shown = async () => ({
+      status: await t.page.locator(".filstatus").innerText(),
+      marked: (await t.page.title()).includes("•"),
+    });
+    const saved = { status: "Lagret", marked: false };
+    const unsaved = { status: "Ikke lagret", marked: true };
+    /** Ingen «Ble filen lagret?»: skrivingen er bekreftet. Harnessen ville ellers svart ja. */
+    const noQuestion = async () => {
+      await t.answerDownloads();
+      assert.equal(await dialog("Ble filen lagret?").count(), 0);
+    };
+
+    beforeEach(install);
+
+    it("lagrer under navnet eleven velger, og Ctrl+S skriver til samme fil uten dialog", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Prøve 1.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Prøve 1").waitFor();
+      await t.idle();
+      let now = await fs();
+      assert.deepEqual(now.picks, [{ kind: "save", suggested: "Uten navn.skcas" }]);
+      assert.deepEqual(now.writes, ["Prøve 1.skcas"]);
+      assert.deepEqual(await shown(), saved, "etter første lagring");
+      assert.match(await t.page.title(), /^Prøve 1 /);
+      assert.equal(await asks(), false);
+      assert.equal(await dialog("Ble filen lagret?").count(), 0);
+
+      await t.type("b = 7");
+      assert.deepEqual(await shown(), unsaved, "etter en endring");
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 2, "andre skriving");
+      await t.idle();
+      now = await fs();
+      assert.equal(now.picks.length, 1, "ingen ny dialog");
+      assert.deepEqual(now.writes, ["Prøve 1.skcas", "Prøve 1.skcas"]);
+      assert.deepEqual(await shown(), saved, "etter Ctrl+S");
+
+      // Lagre som spør på nytt, og det nye navnet gjelder etterpå.
+      await fs({ next: "Prøve 2.skcas" });
+      await t.menu("Lagre som …");
+      await receipt("Prøve 2").waitFor();
+      await t.idle();
+      now = await fs();
+      assert.deepEqual(now.picks.at(-1), { kind: "save", suggested: "Prøve 1.skcas" });
+      assert.deepEqual(now.writes.at(-1), "Prøve 2.skcas");
+      assert.match(await t.page.title(), /^Prøve 2 /);
+    });
+
+    it("åpner med filvelgeren, og Ctrl+S skriver tilbake til filen", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      // Ny glemmer filen: neste lagring av det nye dokumentet ville ellers skrevet over den.
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await t.menu("Åpne …");
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra filen");
+      await t.idle();
+      assert.match(await t.page.title(), /^Elev /);
+      await t.type("c = 1");
+      const picks = (await fs()).picks.length;
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 2, "skrivingen tilbake");
+      await t.idle();
+      assert.equal((await fs()).picks.length, picks, "ingen lagringsdialog");
+      assert.deepEqual(await shown(), saved);
+      // Det som ble skrevet, er dokumentet med c.
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("c")) === undefined, "tomt dokument");
+      await t.menu("Åpne …");
+      await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra filen");
+    });
+
+    it("lar dokumentet være ulagret når eleven avbryter lagringsdialogen", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ cancel: true });
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).picks.length === 1, "dialogen");
+      await t.idle();
+      assert.deepEqual((await fs()).writes, []);
+      assert.deepEqual(await shown(), unsaved);
+      assert.equal(await asks(), true);
+      assert.equal(
+        await t.page
+          .getByRole("status")
+          .getByText(/^Lagret «/)
+          .count(),
+        0,
+      );
+    });
+
+    it("gir en melding og lar dokumentet være ulagret når skrivingen feiler", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      const failures = [
+        {
+          label: "skrivefeil",
+          change: { next: "Feil.skcas", failWrite: "Disken er full" },
+          message: /Kunne ikke skrive til «Feil\.skcas».*Disken er full/,
+        },
+        {
+          label: "uten tillatelse",
+          change: { next: "Feil.skcas", failWrite: null, denyWrite: true },
+          message: /ga ikke SkoleCAS lov til å skrive til «Feil\.skcas»/,
+        },
+      ];
+      for (const { label, change, message } of failures) {
+        await fs(change);
+        await t.page.keyboard.press("Control+s");
+        await t.page.getByText(message).waitFor();
+        await t.idle();
+        assert.deepEqual((await fs()).writes, [], label);
+        assert.deepEqual(await shown(), unsaved, label);
+        assert.equal(await asks(), true, label);
+        assert.equal(
+          await t.page
+            .getByRole("status")
+            .getByText(/^Lagret «/)
+            .count(),
+          0,
+        );
+      }
+      // Navnet eleven valgte, står; neste Ctrl+S prøver samme fil igjen uten dialog.
+      const picks = (await fs({ denyWrite: false })).picks.length;
+      assert.equal(picks, 1, "dialogen bare første gang");
+      await t.page.keyboard.press("Control+s");
+      await receipt("Feil").waitFor();
+      await t.idle();
+      assert.deepEqual((await fs()).writes, ["Feil.skcas"]);
+      assert.deepEqual(await shown(), saved);
+    });
   });
 
   // R3 T3-C-3: Arkiv sier hva webappen ikke gjør, over Lagre.

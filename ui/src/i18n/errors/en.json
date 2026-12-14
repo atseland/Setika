@@ -602,6 +602,8 @@
   "error.geo.invalidEquation": "invalid equation",
   "error.geo.invalidIndex": "invalid number",
   "error.file.io": "Could not read or write “{path}”: {reason}",
+  "error.file.webWriteDenied": "The browser did not allow SkoleCAS to write to “{name}”. The document has not been saved.",
+  "error.file.webWriteFailed": "Could not write to “{name}”, so the document has not been saved: {reason}",
   "error.file.archive": "The file is damaged or is not a SkoleCAS file: {reason}",
   "error.file.missingDocument": "The file has no document.json and cannot be opened as a SkoleCAS document",
   "error.file.json": "The content of the document is invalid: {reason}",
