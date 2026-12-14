@@ -238,7 +238,7 @@ fn a_hidden_object_that_others_need_keeps_its_row() {
     let hide = |s: &mut Session| {
         assert!(matches!(s.cas_show(circle_row, false), CasResult::Ok { .. }));
         assert!(hidden(s));
-        assert_eq!(s.cas_rows()[circle_row - 1].object.is_some(), true, "raden mistet sirkelen");
+        assert!(s.cas_rows()[circle_row - 1].object.is_some(), "raden mistet sirkelen");
     };
     // Uten lagring: skjul og vis i samme økt.
     hide(&mut s);
