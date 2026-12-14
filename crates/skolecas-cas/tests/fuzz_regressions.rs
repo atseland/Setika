@@ -139,8 +139,9 @@ fn cusp_roots_are_found() {
         ("sin(x) tan(x - pi/2) = 0", 3.0, 3.3),
         ("sin(x)/(x - pi) = 0", 1.0, 5.0),
     ] {
+        // En feil eller den bevist tomme mengden; aldri et punkt.
         let found = skolecas_cas::nsolve_interval(&p(text), "x", a, b);
-        assert!(found.is_err(), "{text}: {found:?}");
+        assert!(found.as_ref().map_or(true, Vec::is_empty), "{text}: {found:?}");
     }
     // Der resten av uttrykket ikke har en verdi, er det ingen rot.
     assert_eq!(zeros("abs(nroot(x, 3) (x - 1)/x)"), ["x = 1"]);

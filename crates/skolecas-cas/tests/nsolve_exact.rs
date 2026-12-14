@@ -159,3 +159,12 @@ fn roots_one_apart_far_out_stay_two() {
         shown("NLøs((x-2000000)(x-2000001)(2+sin(x/1000))+0*e^x=0, 1999999 <= x <= 2000002; x)");
     assert_eq!(numbers(&got).len(), 2, "{got}");
 }
+
+/// Roten på kanten av definisjonsmengden (`sqrt(x)` i 0) og en rot like ved den er to røtter.
+#[test]
+fn an_edge_root_and_its_close_neighbour_are_both_given() {
+    let got = shown("NLøs(sqrt(x)*(x-0.0000005)*(x+e^x)=0, -1 <= x <= 1; x)");
+    assert_eq!(got, "{x = 0, x = 0.0000005}");
+    let got = shown("NLøs(sqrt(x)*(x-0.0000005)*(x+e^x)=0)");
+    assert_eq!(got, "{x = 0, x = 0.0000005}");
+}

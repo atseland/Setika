@@ -54,7 +54,8 @@ pub(crate) use forms::{prepare, zeros};
 pub(crate) use inversion::PARAMETER_NAMES;
 use inversion::*;
 pub(crate) use nsolve::{
-    SEARCHED, nothing_found, numeric_roots, numeric_system, proves_no_roots, search_is_empty,
+    SEARCHED, exact_first, nothing_found, numeric_roots, numeric_system, proves_no_roots,
+    search_is_empty,
 };
 use parametric::*;
 pub(crate) use parametric::{linear_cases, single};
@@ -218,6 +219,8 @@ pub(crate) struct Root {
     pub(crate) conditions: Vec<Constraint>,
     /// Mellomregninger med parametre; definisjonsmengden deres må også gjelde.
     inputs: Vec<Node>,
+    /// En tilnærmet verdi som er bevist eksakt isolert (Sturm): en rot av et polynom.
+    pub(crate) proven: bool,
 }
 
 impl Root {
@@ -226,11 +229,24 @@ impl Root {
     }
 
     fn new(value: Node, exact: bool) -> Self {
-        Root { value, exact, check: false, param: None, conditions: Vec::new(), inputs: Vec::new() }
+        Root {
+            value,
+            exact,
+            check: false,
+            param: None,
+            conditions: Vec::new(),
+            inputs: Vec::new(),
+            proven: false,
+        }
     }
 
     pub(crate) fn approximate(v: f64) -> Option<Self> {
         Some(Root::new(node::num(BigRational::from_float(v)?), false))
+    }
+
+    /// Som [`Root::approximate`], for en rot som er bevist riktig (`verify::real_roots`).
+    pub(crate) fn proven(v: f64) -> Option<Self> {
+        Some(Root { proven: true, ..Root::approximate(v)? })
     }
 
     /// Verdien med eventuell parameter satt til null.

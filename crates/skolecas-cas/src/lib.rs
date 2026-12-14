@@ -211,6 +211,9 @@ pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solu
 
 /// Numeriske løsninger av en likning eller et system.
 pub fn nsolve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
+    if let Some(found) = solve::exact_first(expr, vars, None) {
+        return Ok(found);
+    }
     budget::run(&[expr], || match as_equations(expr) {
         Expr::List(items) if items.len() > 1 => solve::numeric_system(&items, vars),
         Expr::List(items) if items.len() == 1 => nsolve(&items[0], vars),
@@ -220,6 +223,9 @@ pub fn nsolve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
 
 /// Alle numeriske løsninger i `[a, b]`.
 pub fn nsolve_interval(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
+    if let Some(found) = solve::exact_first(expr, &[var.to_owned()], Some((a, b))) {
+        return Ok(found);
+    }
     budget::run(&[expr], || solve::numeric_roots(&as_equations(expr), var, Some((a, b))))
 }
 

@@ -341,6 +341,8 @@ const EXPECTED: &[(&str, &str)] = &[
     ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "x = 2"),
     ("NLøs(x^2 = 4, 0 <= x <= 5)", "x = 2"),
     ("NLøs(x^2 = -1, -3 <= x <= 3; x)", "{}"),
+    // Eksakt først: at likningen ikke har reelle røtter er bevist, ikke et søk uten treff.
+    ("NLøs(x^2 = -1)", "{}"),
     ("Nullpunkt(x^2 + 1, -3, 3)", "{}"),
     ("Delbrøk(1/(x^2 - 1))", "-1/(2*(x + 1)) + 1/(2*(x - 1))"),
     ("Delbrøk(1/(x*(x - 1)^3))", "-1/x + 1/(x - 1) - 1/(x - 1)^2 + 1/(x - 1)^3"),
@@ -551,7 +553,6 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(x^2 = a, {a > 0, a < 0}; x)",
     // Et numerisk søk uten treff er ingen tom løsningsmengde.
     "NLøs(e^x = 2x, 0 <= x <= 5; x)",
-    "NLøs(x^2 = -1)",
     "Nullpunkt(e^x - 2x)",
     "Nullpunkt(e^x - 2x, 0, 5)",
     "Delbrøk(1/(x^3 - 2))",

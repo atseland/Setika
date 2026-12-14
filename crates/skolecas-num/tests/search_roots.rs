@@ -80,6 +80,12 @@ fn roots_closer_than_the_old_tolerance_are_kept_apart() {
 }
 
 #[test]
+fn a_root_on_the_edge_of_the_domain_is_kept_apart_from_its_neighbour() {
+    // `sqrt` er ikke definert til venstre for 0, så roten i 0 har bare fortegnet på høyre side.
+    near(&roots("sqrt(x) * (x - 5e-7) * (x + e^x)", 0., 1.), &[0., 5e-7], 1e-6);
+}
+
+#[test]
 fn roots_one_apart_far_out_are_kept_apart() {
     let f = "(x - 2000000) * (x - 2000001) * (2 + sin(x / 1000))";
     near(&roots(f, 1_999_999., 2_000_002.), &[2_000_000., 2_000_001.], 1e-12);

@@ -121,7 +121,7 @@ pub(crate) fn add_edge_roots(
     let closed: Vec<Constraint> =
         conditions.iter().filter(|c| matches!(c, Constraint::NonNegative(_))).cloned().collect();
     for x in boundaries(&closed, var) {
-        let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
+        let near = |r: &f64| numeric::same_root(f, *r, x);
         let excluded = in_hole(conditions, var, x);
         if x >= low && x <= high && !excluded && zero_at_edge(f, x) && !found.iter().any(near) {
             found.push(x);
@@ -195,7 +195,7 @@ pub(crate) fn add_factor_roots(
     for g in parts.iter().filter(|g| g.depends_on(var)) {
         let fun = Fun::new(g, var)?;
         for x in numeric::all_roots_in(&|x| fun.at(x), a, b)? {
-            let near = |r: &f64| (r - x).abs() <= 1e-6 * x.abs().max(1.0);
+            let near = |r: &f64| numeric::same_root(whole, *r, x);
             let defined = Root::approximate(x)
                 .is_some_and(|root| conditions.iter().all(|c| c.holds(var, &root)));
             if !found.iter().any(near) && defined && tends_to_zero(whole, x) {

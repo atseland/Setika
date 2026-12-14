@@ -17,7 +17,7 @@ mod system;
 pub use polynomial::{complex_roots, horner, polynomial_roots};
 pub use roots::{
     MAX_ROOTS, Roots, all_roots_in, changes_far_out, newton, roots_global, roots_global_around,
-    roots_global_counted, roots_in, roots_in_checked,
+    roots_global_counted, roots_in, roots_in_checked, same_root,
 };
 pub use system::newton_system;
 

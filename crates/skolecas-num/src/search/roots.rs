@@ -126,10 +126,28 @@ fn noise(f: &dyn Fn(f64) -> f64, x: f64, y: f64, step: f64) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Fortegnet til `f` i `x`, når verdien er stor nok til å være noe annet enn avrundingsstøy.
-fn clear_sign(f: &dyn Fn(f64) -> f64, x: f64, step: f64) -> Option<bool> {
+/// Hva `f` gjør i et punkt: har et fortegn som ikke er støy, er ikke definert, eller sier ingenting.
+enum Side {
+    Clear(bool),
+    Undefined,
+    Noise,
+}
+
+fn side(f: &dyn Fn(f64) -> f64, x: f64, step: f64) -> Side {
     let y = f(x);
-    (y.is_finite() && y != 0.0 && y.abs() > 5.0 * noise(f, x, y, step)).then_some(y > 0.0)
+    if !y.is_finite() {
+        Side::Undefined
+    } else if y != 0.0 && y.abs() > 5.0 * noise(f, x, y, step) {
+        Side::Clear(y > 0.0)
+    } else {
+        Side::Noise
+    }
+}
+
+/// Er `a` og `b` anslag for samme rot av `f`? Røtter nærmere hverandre enn `1e-6` (relativt)
+/// skilles etter hva `f` gjør mellom dem, ikke etter avstanden alene.
+pub fn same_root(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> bool {
+    !tell_apart(f, a, b)
 }
 
 /// Er `a` og `b` to røtter, og ikke to anslag for samme rot?
@@ -151,10 +169,15 @@ fn tell_apart(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> bool {
     }
     let (eta, mid) = (gap / 4.0, f64::midpoint(a, b));
     let step = (gap * 1e-3).max(16.0 * f64::EPSILON * size);
-    match (clear_sign(f, a - eta, step), clear_sign(f, mid, step), clear_sign(f, b + eta, step)) {
-        (Some(left), Some(middle), Some(right)) => left != middle && middle != right,
-        _ => false,
-    }
+    // Utenfor kanten av definisjonsmengden finnes ingen verdi å sammenligne med: roten på kanten
+    // har da bare fortegnet på den ene siden å gå etter.
+    let Side::Clear(middle) = side(f, mid, step) else { return false };
+    let apart = |outer: Side| match outer {
+        Side::Clear(sign) => sign != middle,
+        Side::Undefined => true,
+        Side::Noise => false,
+    };
+    apart(side(f, a - eta, step)) && apart(side(f, b + eta, step))
 }
 
 /// Mindre verdier enn dette tett ved en null betyr at funksjonen har underflytet.

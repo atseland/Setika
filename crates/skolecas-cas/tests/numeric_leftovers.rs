@@ -103,7 +103,7 @@ fn small_positive_functions_have_no_roots() {
 #[test]
 fn real_roots_near_poles_and_edges_survive_the_hole_check() {
     exact(&[
-        ("NLøs((x - 10^(-11))/x = 0, -1 <= x <= 1; x)", "{x = 0.000000000009999999999999953}"),
+        ("NLøs((x - 10^(-11))/x = 0, -1 <= x <= 1; x)", "{x = 0.00000000001}"),
         ("NLøs((x - 1)/(x - 1.001) = 0, 0 <= x <= 3; x)", "{x = 1}"),
         ("Nullpunkt(sqrt(x - 1)/10^13, 0, 3)", "{x = 1}"),
         ("Nullpunkt((x - sqrt(2))*e^(-30), 0, 3)", "{x = sqrt(2)}"),
@@ -288,7 +288,9 @@ fn flat_polynomial_kinks_are_well_within_the_budget() {
 /// skilles fra avrunding og meldes fortsatt som nullpunkter.
 #[test]
 fn offsets_below_rounding_noise_are_still_reported_as_roots() {
-    exact(&[("NLøs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3; x)", "{x = 1}")]);
+    // `NLøs` løser eksakt først: `sqrt(x - 1) = -10^(-13)` har ingen reell løsning, så den tomme
+    // mengden er riktig. Et numerisk søk alene kunne bare meldt `x = 1`.
+    exact(&[("NLøs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3; x)", "{}")]);
     // Det numeriske søket i et valgt intervall (biblioteket; kommandoen har ikke intervallet) kan
     // ikke skille et tillegg under `10^-12` fra avrunding. Med definisjonsmengden på funksjonen
     // løses likningen eksakt først og har da ingen reelle røtter.
