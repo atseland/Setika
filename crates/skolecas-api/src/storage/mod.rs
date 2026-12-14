@@ -1,5 +1,5 @@
-//! Filer og lagring: `.skcas`-dokumentet, appens filer og sikkerhetskopier, innstillingsmappen,
-//! eldre filformater og tråd-hjelperen for filarbeid, samt `Host` (appen rundt dokumentet).
+//! Filer og lagring: `.skcas`-dokumentet, appens filer og sikkerhetskopier, innstillingsmappen
+//! og tråd-hjelperen for filarbeid, samt `Host` (appen rundt dokumentet).
 
 pub(crate) mod appdata;
 pub(crate) mod backup;

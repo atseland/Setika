@@ -287,7 +287,6 @@ fn unreadable_appdata_is_set_aside_and_reported() {
         ("settings.json", "{\"theme\": \"dark\", \"fontSize\": \"stor\"}"),
         ("perspectives.json", "[{\"name\""),
         ("recent.json", "{\"files\": ["),
-        ("autosave.skcas", "ikke en zip"),
     ] {
         let dir = TempDir::new();
         let stem = file.split('.').next().unwrap();

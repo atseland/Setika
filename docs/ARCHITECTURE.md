@@ -80,7 +80,7 @@ Modulene er gruppert etter ansvar (O2 steg 3, 2026-12-14, ren flytting; hver map
 Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`, `commands_help` og re-eksportene i `lib.rs`) er uendret.
 
 - `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space, base64, animate (bilder, scener og eksport).
-- `storage/`: files, backup, appdata, preserved, legacy_exponents, legacy_names, document, host, deep (filer, appens data og eldre format).
+- `storage/`: files, backup, appdata, preserved, document, host, deep (filer og appens data).
 - `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
 - `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
 - `cas/`: CAS-radene (kartet under).
