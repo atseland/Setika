@@ -82,7 +82,7 @@ fn a_line_given_by_an_equation_is_a_line_to_a_tool() {
         run(&mut host.session, line);
     }
     let (l, g) = (named(&host.session, "l"), named(&host.session, "g"));
-    // Algebrafeltet viser den som likningen den er skrevet.
+    // CAS-raden viser den som likningen den er skrevet.
     assert_eq!(l.kind, ObjectKind::Equation);
     let found = call(&mut host, "customtool_candidates", json!({ "outputs": [g.id] })).unwrap();
     let candidate = found.as_array().unwrap().iter().find(|c| c["id"] == l.id).unwrap();

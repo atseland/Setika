@@ -1,4 +1,4 @@
-//! Matriser i algebrafeltet: `A = [[1, 2], [3, 4]]` er et objekt som senere kommandoer kan bruke
+//! Matriser i CAS-radene: `A = [[1, 2], [3, 4]]` er et objekt som senere kommandoer kan bruke
 //! (`Determinant(A)`, `A^(-1)`). Den symbolske motoren regner dem ut eksakt.
 
 use skolecas_expr::commands::CasOp;

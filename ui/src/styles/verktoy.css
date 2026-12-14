@@ -1,4 +1,4 @@
-/* Geometri og 3D: verktøyhodet, hjelpepillen og «Alle verktøy». Klassene (.verktoyhode,
+/* Verktøy i 2D og 3D: verktøyhodet, hjelpepillen og «Alle verktøy». Klassene (.verktoyhode,
    .verktoyknapp, .hjelpepille, .verktoyrad) kommer fra designsystemet i design/components.css. */
 
 /* Hjelpepillen står øverst og midt i tegneflaten. Området er med hele tiden (tomt uten verktøy), så
@@ -128,7 +128,7 @@
   padding: 16px 12px 8px;
 }
 
-/* Steg for steg: avspillingsknapper og tabell over stegene, inne i Utforsk (640 bredt). */
+/* Steg for steg: avspillingsknapper og tabell over stegene (640 bredt). */
 .protocol {
   display: flex;
   flex: 1;

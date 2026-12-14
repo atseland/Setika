@@ -18,7 +18,7 @@ describe("Søk på grafer", () => {
   };
   const points = async () => (await t.objects()).filter((o) => o.kind === "point");
   /**
-   * Grafikken står ved siden av CAS-loggen og er smalere enn den var ved siden av Utforsk; to
+   * Grafikken står ved siden av CAS-loggen og er smalere enn før; to
    * steg ut gir igjen et utsnitt med minst fem nullpunkter av sin(x).
    */
   const wider = async () => {

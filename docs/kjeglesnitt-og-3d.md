@@ -40,11 +40,11 @@ En kommando uten nummer lager de løsningene som finnes; `Brennpunkt(k, 2)` velg
 kjeglesnitt nummereres langs linjen. To kjeglesnitt nummereres etter `x`, så `y`; bytter antallet
 mens noe dras, kan et nummerert punkt hoppe til et annet.
 
-Verktøyene Ellipse, Hyperbel, Parabel og Kjeglesnitt gjennom fem punkter ligger i Geometri.
+Verktøyene Ellipse, Hyperbel, Parabel og Kjeglesnitt gjennom fem punkter ligger i verktøykolonnen i 2D.
 
 ### Visning
 
-Utforsk viser standardformen, med brøker når alle tallene er det (også for dreide kurver med
+CAS-raden viser standardformen, med brøker når alle tallene er det (også for dreide kurver med
 rasjonale akser: `x y = 1` vises som `(x + y)^2/4 - (x - y)^2/4 = 1`). Menyen på raden bytter til
 generell form og tilbake; valget lagres med dokumentet. Kurvene tegnes fra parametriseringen, ikke
 sporet i et rutenett, så ellipsen er lukket og hyperbelen har to adskilte grener. Asymptoter

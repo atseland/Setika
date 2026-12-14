@@ -53,7 +53,7 @@ import "./styles/layout-ux.css";
 import "./styles/input-menu.css";
 import "./styles/egenskaper.css";
 import "./styles/shell.css";
-import "./styles/geometri.css";
+import "./styles/verktoy.css";
 import "./styles/dialog.css";
 
 /** Inndata uten tekst å angre; alle andre felt har sin egen angring. */

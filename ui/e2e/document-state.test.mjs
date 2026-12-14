@@ -153,7 +153,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   // Utkast og dokumentbytte.
 
-  it("tar ikke med utkast fra CAS og algebrafeltet til et nytt dokument", async () => {
+  it("tar ikke med utkast fra CAS-radene til et nytt dokument", async () => {
     await t.app("2D");
     await casField(1).fill("123 + 4");
     await newDocument();

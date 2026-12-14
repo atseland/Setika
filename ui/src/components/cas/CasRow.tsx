@@ -57,8 +57,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     const found = object();
     return found !== undefined && marked().has(found.id);
   };
-  // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper
-  // (som i Utforsk). Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
+  // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper.
+  // Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
   // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne og «Neste steg», der Egenskaper og
   // radmenyen virker på alle de merkede.
   function markClick(event: MouseEvent) {

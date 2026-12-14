@@ -118,7 +118,7 @@
   font-size: 14px;
 }
 
-/* Resultatlinjen i kalkulatoren hadde stil fra Utforsk før. */
+/* Resultatlinjen i kalkulatoren. */
 .calc-row output {
   display: block;
   padding: 2px 4px;

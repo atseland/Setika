@@ -202,7 +202,7 @@ export default function ProbabilityDistribution() {
     </For>
   );
 
-  /** Kommandoen som gir samme verdi i algebrafeltet, når intervallet har en. */
+  /** Kommandoen som gir samme verdi i en CAS-rad, når intervallet har en. */
   const command = () =>
     computed()?.distribution === s().distribution ? (result()?.command ?? undefined) : undefined;
 

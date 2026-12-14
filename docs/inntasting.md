@@ -30,7 +30,7 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 | Tierpotens (B18, brukerens valg 2026-12-13) | skrives `2*10^(-3)`, og e-notasjon leses som det samme: `1e-8`, `2E3`, `2e-3`, `1.5e10`. Bare et tall direkte fulgt av `e`/`E` og et heltall med valgfritt fortegn, uten mellomrom. Svar og visning skriver `10^n`, aldri `e`. `2e`, `2e+x`, `e^2`, `2*e-3`, `2 e-3` og `xe-3` har Eulers tall; med en bokstav rett etter eksponenten (`2e3x`, `2e-3x`) er det heller ingen e-notasjon (forslag fra implementereren, samme regel som regnearkets formler). Regnearkets formler ber fortsatt eleven velge (`cell.exponent`). |
 
 ## A8: ett navn, én betydning (bruker, 2026-12-07)
-Gjelder CAS-raden, algebrafeltet og kalkulatoren. Regnearket beholder Excel-navnene, men regner med den felles koden.
+Gjelder CAS-raden og kalkulatoren. Regnearket beholder Excel-navnene, men regner med den felles koden.
 - **A1.** `Sum`/`Produkt` med semikolon er rekke (`Sum(k²; k, 1, 10)`). Uten semikolon summeres elementene (`Sum(1, 2, 3)`, `Sum(l)`).
 - **A2.** `Min`, `Maks`, `Snitt`, `Median`, `Standardavvik` og `Varians` tar tall eller liste: `Maks(4, 2, 9)` = `Maks(l)`. Komma skiller alltid elementer (R2), så desimaler skrives med punktum overalt.
 - **A3.** Samme betydning uansett store og små bokstaver. `max`, `min`, `sum` og `product` blir alias for kommandoene.
@@ -61,7 +61,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - Grafen tegner hver bit med fylt eller åpen ring i endene.
   - Et uttrykk der f står inni noe annet (`f(x) + 1`, `2 f(x)`) løftes til en delt forskrift med operasjonen i hver bit. To delte forskrifter i samme uttrykk (`f(x) + g(x)`) deles på felles knekkpunkter.
   - En kommando som ikke støtter delt forskrift ennå, gir en tydelig melding, aldri et stille feil svar.
-- **Visning (forslag).** Klamme med én rad per bit, både i CAS-raden og i algebrafeltet. Semikolon i inndata vises som ny linje.
+- **Visning (forslag).** Klamme med én rad per bit, i CAS-raden. Semikolon i inndata vises som ny linje.
 
 ## Avgjort etter gjennomgangen (bruker)
 - U1: valgene står alltid etter semikolon i alle kommandoer (`Deriver(f; x)`, `Integral(f; x, 0, 1)`). Komma foran valgene gir en feilmelding med riktig skrivemåte.
@@ -93,7 +93,7 @@ Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av a
    - kommandoer som får ny argumentform: `Løs`/`NLøs` uten intervall og startverdi, `Sum`/`Produkt`/`Følge` med `;`, regresjon
 2. **Bølge 2, parallelt:**
    - **A.** Delt forskrift i CAS-kommandoene: evaluering, Grense, Løs og punktkommandoer, Deriver, bestemt Integral, løfting.
-   - **B.** Delt forskrift i grafen og algebrafeltet: tegning, ringer, punktsøk.
+   - **B.** Delt forskrift i grafen og CAS-radene: tegning, ringer, punktsøk.
    - **C.** Likningssett: `når a ≠ −1`-betingelser (L5) og visning med klamme (L2).
 
 ## Likningssett med parameter: casedrøfting (bruker, 2026-12-07, «ja for nå»)

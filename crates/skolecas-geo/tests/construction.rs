@@ -564,8 +564,6 @@ fn styles_hit_test_and_primitives() {
     style.label_visible = true;
     c.set_style(seg, style).unwrap();
     c.set_visible(line, false).unwrap();
-    c.set_auxiliary(line, true).unwrap();
-    assert!(c.get(line).unwrap().auxiliary);
     assert_eq!(c.hit_test(2.0, 0.05, 0.1), [seg, poly]);
 
     let prims = c.primitives();

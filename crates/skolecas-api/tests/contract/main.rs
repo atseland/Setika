@@ -92,7 +92,6 @@ const TYPES: &[Entry] = &[
     out(DTO, "CalcTranslation", "CalcTranslation"),
     out("skolecas-api/src/panels/calculator/history.rs", "CalcEntry", "CalcEntry"),
     out("skolecas-api/src/panels/calculator/history.rs", "CalcRun", "CalcRun"),
-    out("skolecas-api/src/render/conic.rs", "ConicSubtype", "ConicSubtype"),
     out("skolecas-api/src/render/conic.rs", "ConicDto", "ConicInfo"),
     out("skolecas-api/src/storage/appdata.rs", "NoticeKind", "NoticeKind"),
     out("skolecas-api/src/storage/appdata.rs", "AppNotice", "AppNotice"),

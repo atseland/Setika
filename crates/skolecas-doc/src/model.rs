@@ -538,8 +538,7 @@ pub struct Layout {
     pub unknown: UnknownFields,
 }
 
-/// Graf og Geometri er fjernet (brukerens valg 2026-12-09, docs/en-flate.md); en fil med dem, eller
-/// med en annen ukjent verdi, åpnes i CAS (`lenient` gir standardverdien).
+/// Delappene (se `docs/en-flate.md`). En ukjent verdi åpnes i CAS (`lenient` gir standardverdien).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SubApp {
@@ -556,7 +555,7 @@ pub enum SubApp {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Panel {
-    /// F.eks. `algebra`, `graphics` eller `cas`.
+    /// F.eks. `graphics` eller `cas`.
     pub id: String,
     pub visible: bool,
     /// Andel av plassen i delingen, fra 0 til 1.

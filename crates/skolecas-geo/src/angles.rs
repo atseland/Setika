@@ -3,7 +3,7 @@
 //! På vei inn skrives vinklene med `°` ([`radian_form`]), og navnene står fortsatt for tallene
 //! brukeren ser. På vei ut skrives svaret tilbake slik det leses i gradmodus ([`degree_form`]).
 //!
-//! Algebrafeltet, CAS og Kalkulatoren går alle gjennom denne grensen, så vinkelenheten betyr det
+//! CAS-radene og Kalkulatoren går alle gjennom denne grensen, så vinkelenheten betyr det
 //! samme overalt.
 
 use skolecas_expr::{BinaryOp, Constant, Expr, UnaryOp, gives_angle, takes_angle};

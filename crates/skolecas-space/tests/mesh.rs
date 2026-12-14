@@ -27,7 +27,7 @@ fn solid_meshes_are_closed_and_outward() {
     assert_eq!(closed_euler(&mesh, false), 2);
     close(mesh.area(), sphere.area(), 0.005 * sphere.area());
     let moved = sphere_mesh(&Sphere::new(Vec3::ZERO, 3.0).unwrap(), 96, 48);
-    close(moved.signed_volume(), sphere.volume(), 0.005 * sphere.volume());
+    close(signed_volume(&moved), sphere.volume(), 0.005 * sphere.volume());
     assert_eq!(orientation_agreement(&mesh), 1.0);
     let smallest = sphere_mesh(&sphere, 3, 2);
     assert_eq!(closed_euler(&smallest, false), 2);
@@ -37,7 +37,7 @@ fn solid_meshes_are_closed_and_outward() {
     check_valid(&mesh);
     assert_eq!(closed_euler(&mesh, true), 2);
     assert_eq!(orientation_agreement(&mesh), 1.0);
-    close(mesh.signed_volume(), cylinder.volume(), 0.002 * cylinder.volume());
+    close(signed_volume(&mesh), cylinder.volume(), 0.002 * cylinder.volume());
     close(mesh.area(), cylinder.surface_area(), 0.002 * cylinder.surface_area());
 
     let cone = Cone::new(v(2.0, 0.0, 0.0), v(0.0, -3.0, 1.0), 2.0).unwrap();
@@ -45,7 +45,7 @@ fn solid_meshes_are_closed_and_outward() {
     check_valid(&mesh);
     assert_eq!(closed_euler(&mesh, true), 2);
     assert_eq!(orientation_agreement(&mesh), 1.0);
-    close(mesh.signed_volume(), cone.volume(), 0.002 * cone.volume());
+    close(signed_volume(&mesh), cone.volume(), 0.002 * cone.volume());
     close(mesh.area(), cone.surface_area(), 0.002 * cone.surface_area());
 
     for kind in [Regular::Tetrahedron, Regular::Cube, Regular::Dodecahedron, Regular::Icosahedron] {
@@ -55,7 +55,7 @@ fn solid_meshes_are_closed_and_outward() {
         assert_eq!(closed_euler(&mesh, true), 2, "{kind:?}");
         assert_eq!(mesh.edges.len() / 2, solid.edges().len());
         assert_eq!(orientation_agreement(&mesh), 1.0);
-        close(mesh.signed_volume(), solid.volume(), 1e-5);
+        close(signed_volume(&mesh), solid.volume(), 1e-5);
         close(mesh.area(), solid.surface_area(), 1e-5);
     }
 }
@@ -71,10 +71,10 @@ fn concave_faces_are_triangulated_correctly() {
         check_valid(&mesh);
         close(mesh.area(), 3.0, 1e-6);
         assert_eq!(orientation_agreement(&mesh), 1.0);
-        let solid = Polyhedron::right_prism(&base, 1.0).unwrap();
+        let solid = Polyhedron::prism(&base, v(0.0, 0.0, 1.0)).unwrap();
         let mesh = polyhedron_mesh(&solid);
         close(mesh.area(), solid.surface_area(), 1e-5);
-        close(mesh.signed_volume(), 3.0, 1e-5);
+        close(signed_volume(&mesh), 3.0, 1e-5);
     }
     // Hjørner på linje.
     let collinear =
@@ -303,7 +303,7 @@ fn implicit_sphere() {
         check_valid(&mesh);
         let exact = 36.0 * PI;
         close(mesh.area(), exact, 0.02 * exact);
-        close(mesh.signed_volume(), exact, 0.02 * exact);
+        close(signed_volume(&mesh), exact, 0.02 * exact);
         assert_eq!(closed_euler(&mesh, false), 2, "cells = {cells}");
         // Lukket trekantnett: halvannen kant per trekant.
         assert_eq!(mesh.edges.len() / 2, 3 * mesh.triangle_count() / 2);

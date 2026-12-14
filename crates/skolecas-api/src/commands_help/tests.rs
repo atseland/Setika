@@ -842,7 +842,7 @@ fn root_is_an_unknown_command_and_the_new_names_work() {
     assert_eq!(row.status, CasStatus::Ok, "{row:?}");
 }
 
-/// En løsning skrevet i algebrafeltet får et navn som sier hva den er, og kommandoen den
+/// En løsning skrevet i en CAS-rad får et navn som sier hva den er, og kommandoen den
 /// registrerte skrivemåten.
 #[test]
 fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {

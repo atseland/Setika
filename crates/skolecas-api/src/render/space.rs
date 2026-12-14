@@ -1,4 +1,4 @@
-//! 3D-visningen: scenen, draing av punkter, klikkverktøyene og verdiene i algebrafeltet.
+//! 3D-visningen: scenen, draing av punkter, klikkverktøyene og verdiene CAS-radene viser.
 //!
 //! Trekantnett og polylinjer sendes som base64 av tette tabeller (`f32` og `u32`, minste byte
 //! først), så svarene holder seg små også for tette flater.
@@ -363,7 +363,7 @@ fn encode(scene: Scene3) -> SceneDto {
     }
 }
 
-// Verdier i algebrafeltet.
+// Verdier i CAS-radene.
 
 fn tuple(v: Vec3) -> Value {
     let [x, y, z] = tidy_coordinates([v.x, v.y, v.z]);

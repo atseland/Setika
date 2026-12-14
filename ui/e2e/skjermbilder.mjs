@@ -119,18 +119,18 @@ try {
   );
   await t.tool("Midtpunkt");
   await t.click(-5, -2);
-  await shot("geometri-verktoy-lys");
+  await shot("verktoy-verktoy-lys");
   await t.tool("Sirkel");
-  await shot("geometri-varianter-lys");
+  await shot("verktoy-varianter-lys");
   await t.page.keyboard.press("Escape");
   await t.press(t.page.getByRole("button", { name: "Alle verktøy", exact: true }));
-  await shot("geometri-alle-verktoy-lys");
+  await shot("verktoy-alle-verktoy-lys");
   await t.press(
     t.page.getByRole("dialog", { name: "Alle verktøy" }).getByRole("button", { name: "Lukk" }),
   );
   await t.tool("Mangekant");
   await t.show("Steg for steg");
-  await shot("geometri-steg-lys");
+  await shot("verktoy-steg-lys");
   await t.press(t.page.getByRole("button", { name: "Tilbake til CAS", exact: true }));
 
   // 3D: kule, flate og kube.

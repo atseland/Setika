@@ -1,4 +1,4 @@
-//! Objektene slik algebrafeltet viser dem.
+//! Objektene slik CAS-radene og skjermleseren viser dem.
 
 use skolecas_expr::msg;
 use skolecas_expr::{Expr, Message, Number, to_latex, to_text};
@@ -11,7 +11,7 @@ use crate::{
     ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto, result,
 };
 
-/// Typen slik algebrafeltet og skjermleseren viser objektet.
+/// Typen slik CAS-raden og skjermleseren viser objektet.
 pub(crate) fn kind(object: &GeoObject) -> ObjectKind {
     match object.kind {
         // Unntaket fra [`type_of`]: en linje gitt ved en likning vises som likningen den er skrevet.
@@ -300,7 +300,7 @@ fn result_lines(
     }
 }
 
-/// Forklaringen under en likning uten løsninger, skrevet i algebrafeltet.
+/// Forklaringen under en likning uten løsninger, skrevet i en CAS-rad.
 fn solve_note(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Option<Message> {
     let answer = object.symbolic_result()?.ok()?;
     let Definition::Expression(question) = &object.definition else { return None };

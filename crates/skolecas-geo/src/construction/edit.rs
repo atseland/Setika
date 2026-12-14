@@ -334,13 +334,6 @@ impl Construction {
             Ok(())
         })
     }
-
-    pub fn set_auxiliary(&mut self, id: ObjectId, auxiliary: bool) -> Result<(), GeoError> {
-        self.edit(|state| {
-            state.get_mut(id)?.auxiliary = auxiliary;
-            Ok(())
-        })
-    }
 }
 
 pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {

@@ -342,7 +342,7 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
 }
 
 /// En funksjonsdefinisjon som bruker glidere (`f(x) := a x^3`), svarer med glidernavnene som
-/// symboler, slik Utforsk viste definisjonen (R2, orkestratorens valg 2026-12-09). Bare svaret
+/// symboler, som definisjonen vises (R2, orkestratorens valg 2026-12-09). Bare svaret
 /// som vises, endres: det raden gir videre (`result`), har fortsatt verdiene, så `f(2)` og
 /// `Løs(…)` regner som før. Andre definisjoner (`b := 2a`) svarer med verdien (agentens forslag).
 /// `local` sier om et navn er definert i en rad over uten å være et objekt en rad viser.

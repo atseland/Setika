@@ -105,11 +105,6 @@ impl Construction {
         self.find(name).is_some() || self.reserved.contains(name)
     }
 
-    /// Er ingen navn reservert utenfor konstruksjonen akkurat nå?
-    pub fn reserved_names_is_empty(&self) -> bool {
-        self.reserved.is_empty()
-    }
-
     pub(crate) fn reserved_names(&self) -> impl Iterator<Item = &String> {
         self.reserved.iter()
     }

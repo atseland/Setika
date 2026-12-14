@@ -1,4 +1,4 @@
-//! CAS-raden forklarer det Utforsk forklarte: en konstruksjonskommando med argumenter figuren ikke
+//! CAS-raden forklarer en konstruksjonskommando med argumenter figuren ikke
 //! kan bruke, gir forklaringen fra figuren, ikke motorens uklare feil eller et uregnet kall, og et
 //! ja/nei-spørsmål til figuren svarer sann eller usann (spor C, C1–C4).
 

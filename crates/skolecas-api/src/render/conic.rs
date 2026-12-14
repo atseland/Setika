@@ -1,5 +1,4 @@
-//! Kjeglesnitt i grensesnittet: likningen på standardform og generell form, undertypen
-//! algebrafeltet viser, og valget mellom de to formene.
+//! Kjeglesnitt i grensesnittet: likningen på standardform og generell form, og valget mellom de to formene.
 //!
 //! Den eksakte visningen brukes når alle tallene i formen er brøker med liten nevner, også for
 //! dreide kjeglesnitt der aksene har rasjonal stigning.
@@ -23,38 +22,17 @@ const DENOMINATOR: i64 = 10_000;
 /// Så nær må en brøk være tallet for å gjelde for det.
 const EXACT: f64 = 1e-11;
 
-/// Det algebrafeltet trenger å vite om et kjeglesnitt.
+/// Det CAS-raden trenger å vite om et kjeglesnitt.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConicDto {
-    pub subtype: ConicSubtype,
     /// Likningen vises på generell form i stedet for standardform.
     pub general: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ConicSubtype {
-    Circle,
-    Ellipse,
-    Hyperbola,
-    Parabola,
-    Degenerate,
-}
-
-fn subtype_of(kind: ConicType) -> ConicSubtype {
-    match kind {
-        ConicType::Circle => ConicSubtype::Circle,
-        ConicType::Ellipse => ConicSubtype::Ellipse,
-        ConicType::Hyperbola => ConicSubtype::Hyperbola,
-        ConicType::Parabola => ConicSubtype::Parabola,
-        ConicType::Degenerate => ConicSubtype::Degenerate,
-    }
-}
-
 pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
-    let GeoValue::Conic(c) = &object.value else { return None };
-    Some(ConicDto { subtype: subtype_of(c.kind()), general: object.style.look.general_form })
+    let GeoValue::Conic(_) = &object.value else { return None };
+    Some(ConicDto { general: object.style.look.general_form })
 }
 
 /// `v` som brøk med liten nevner.
@@ -477,7 +455,7 @@ mod tests {
     fn general_form_and_toggle() {
         let mut s = Session::new();
         let o = ok(&mut s, "x^2/9 + y^2/4 = 1");
-        assert_eq!(o.conic.as_ref().unwrap().subtype, ConicSubtype::Ellipse);
+        assert!(o.conic.is_some());
         assert!(s.conic_form(o.id, true));
         let o = s.objects().remove(0);
         assert_eq!(o.exact_value.unwrap().text, "4x^2 + 9y^2 - 36 = 0");

@@ -10,7 +10,7 @@ fn value(c: &mut Construction, text: &str) -> f64 {
 }
 
 #[test]
-fn numbers_in_the_algebra_view() {
+fn numbers_in_cas_rows() {
     let mut c = Construction::new();
     for (text, want) in [
         ("a = gcd(12, 8)", 4.0),

@@ -102,7 +102,7 @@ export const panels = (): PanelId[] =>
 
 /** Standardbredden i piksler; paneler uten bredde deler resten av plassen. */
 const WIDTHS: Partial<Record<AppId, Partial<Record<PanelId, number>>>> = {
-  // Smalere enn i planet, så 3D-visningen beholder plassen den hadde ved siden av Utforsk.
+  // Smalere enn i 2D, så 3D-visningen får mest mulig plass.
   threeD: { cas: 440 },
   cas: { cas: 580 },
   sheet: { sheet: 680 },

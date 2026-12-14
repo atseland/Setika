@@ -196,9 +196,4 @@ impl Construction {
             Ok(())
         })
     }
-
-    /// Kan objektet vises som en glider i grafikkfeltet?
-    pub fn slider_position(&self, id: ObjectId) -> Option<Point2> {
-        self.state.objects.get(&id)?.slider?.position
-    }
 }

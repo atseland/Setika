@@ -480,10 +480,10 @@ som før rettingen av radene (47,1 / 74,4).
 
 Rotårsak: hullene ble funnet ett og ett av en reviewer. Differensialtest
 (`session/tests/cas_differential.rs`, orkestratorens krav): tilfeldige dokumenter med frie navn,
-`:=`, `$n`, `#n`, feil, glider, punkter fra algebrafeltet og CAS, lister, følger, celler,
+`:=`, `$n`, `#n`, feil, glider, punkter fra CAS-radene, lister, følger, celler,
 funksjoner som leser celler, deloppgaver og numerisk modus, halvparten lagret og lastet inn igjen
 (objektene har rader, som i en åpnet fil); tilfeldige steg (flytte punkt, også til negative
-tall, glider, celle, skrive, legge til og slette rad, vise, snu, algebrafeltet, angre og gjøre
+tall, glider, celle, skrive, legge til og slette rad, vise, snu, angre og gjøre
 om), og en tredjedel av gangene to steg før radene hentes. Etter hvert steg sammenlignes radene
 med en full utregning med egen motor og egne grafikknavn, også i release (`cargo nextest run
 --release -p skolecas-api cas_differential`; flere frø med `CAS_DIFF_SEEDS`). 40 frø × 25 steg i
@@ -1008,7 +1008,7 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
 - **Symbolske svar** huskes med nøkkel av definisjonen og alt motoren kan slå opp
   (`skolecas-geo/src/memo.rs`).
 - **Utsettelse**: under en interaktiv bevegelse får symbolske utregninger 4 ms per steg. Det som
-  ikke får plass, beholder forrige svar, merkes `pending` (dempet i Utforsk) og regnes ut når
+  ikke får plass, beholder forrige svar, merkes `pending` (dempet i CAS-raden) og regnes ut når
   grensesnittet sender `end_gesture`. En animasjon slippes ikke av seg selv, så den sender
   `refresh_pending` en gang i sekundet. Reglene er på i `Host` (appen og testserveren) og av i
   `Session::new`.

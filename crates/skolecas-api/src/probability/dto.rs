@@ -178,7 +178,7 @@ pub struct Outcome {
     /// Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger).
     pub inexact: bool,
     pub approximation: Option<Approximation>,
-    /// Kommandoen som gir samme verdi i algebrafeltet; bare `P(X ≤ b)` har en.
+    /// Kommandoen som gir samme verdi i en CAS-rad; bare `P(X ≤ b)` har en.
     pub command: Option<String>,
     pub chart: chart::Chart,
 }

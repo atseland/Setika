@@ -222,7 +222,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
   `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1, også i regnearket. De tar én liste eller flere
-  ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små
+  ledd og betyr det samme i CAS-raden og kalkulatoren, uansett store og små
   bokstaver (`max` er et alias). Eksakt regning er `skolecas_cas::reduce`, flyttall er
   `skolecas_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
   regnemåten. Kallet med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) gir en feilmelding.
@@ -428,17 +428,16 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
   visuelle. Appen husker ikke siste delapp. Delappen kommer fra dokumentet: et dokument med lagret
   oppsett åpnes i den delappen, og et dokument uten (første
   oppstart, «Nytt», eksamen) får `DEFAULT_APP` (`showDefaultApp` i `loadView`, `ui/src/state/prefs.ts`).
-  `Layout::sub_app` er `Cas` når feltet mangler, og en fil lagret i Graf eller Geometri åpnes i CAS
-  (`skolecas-doc`, `lenient`); ellers er filformatet uendret.
+  `Layout::sub_app` er `Cas` når feltet mangler.
 - **Én henting per åpning og bytte.** Etter at dokumentet eller oppgaven er byttet i motoren, henter
   `loadView` (`ui/src/state/prefs.ts`) innholdet én gang, etter flatebyttet (`restoringSurface` i
   `ui/src/state/layout.ts`); den som kaller, henter ikke selv. Grafikken ber ikke om tegnelister mens
   `loadView` pågår (`drawingHeld` i `ui/src/state/held.ts`), og opplest matematikk samles i ett
   `a11y_speech`-kall (`ui/src/shared/a11y.ts`). `e2e/ytelse.test.mjs` låser antall kall.
-- **Utforsk (panel-id `algebra`) er fjernet** (bølge 3 i [en-flate.md](en-flate.md)). 3D har
+- **Algebrapanelet (panel-id `algebra`) finnes ikke** (fjernet i bølge 3, [en-flate.md](en-flate.md)). 3D har
   CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
-  Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»). En fil lagret med panelet `algebra` åpnes med CAS i stedet
-  (`restoreLayout`), og objekter uten rad får en rad når filen åpnes (`give_loaded_rows`).
+  Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»).
+  Objekter uten rad (fra Python eller regnearket) får en rad når filen åpnes (`give_loaded_rows`).
   `Field::Algebra` er borte (brukerens valg 2026-12-14): kommandohjelpen har feltene CAS, Kalkulator
   og Regneark, og en skrivemåte som lager figurobjekter (`CONSTRUCTION`, kort `KF` i registeret) gjelder
   i CAS når kommandoen ikke har egen CAS-form (`Field::accepts`). Egne verktøy foreslås i CAS.
@@ -503,7 +502,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
   med i et bygg som sendes ut.
 
 - **Én flate** (brukerens valg 2026-12-09, [en-flate.md](en-flate.md)): CAS-loggen eier objektene, og
-  Utforsk, Graf og Geometri er fjernet. Det som går mellom figuren og radene, skal være synlig:
+  Utforsk, Graf og Geometri finnes ikke. Det som går mellom figuren og radene, skal være synlig:
   - Glidere lages bare eksplisitt. `Construction::input`/`edit_input` avviser navn som ikke er
     definert med `GeoError::UndefinedNames` (`geo.undefinedName(s)`, med navnene som liste), og
     `input_with`/`edit_input_with` med `Sliders::Create` lager dem i samme angresteg. Feilen er en
@@ -916,8 +915,8 @@ så lagring, angring og navnebytte følger med.
   DTO-ene.
 - Et slikt punkt lagres uten intervall (`Nullpunkt(f, 2)`). Intervallformen
   (`Nullpunkt(f, a, b)`, også for `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og
-  `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS og
-  algebrafeltet feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
+  `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS-raden
+  feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
   fortsatt sine intervaller.
 
 ## Tall, vinkler og resultatform

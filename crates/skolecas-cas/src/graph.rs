@@ -1,4 +1,4 @@
-//! Nullpunkter og topp- og bunnpunkter som tall, for grafen, algebrafeltet og skjermleseren. Det er
+//! Nullpunkter og topp- og bunnpunkter som tall, for grafen, CAS-radene og skjermleseren. Det er
 //! det samme svaret som kommandoene `Nullpunkt` og `Ekstremalpunkt` gir; her står det bare som
 //! `f64` sammen med det kallerne trenger å vite: er svaret tilnærmet, og kunne søket se alt?
 //!

@@ -1,4 +1,4 @@
-//! Kommandoformen av definisjonene: `M = Midtpunkt(A, B)`. Den vises i algebrafeltet, kan skrives
+//! Kommandoformen av definisjonene: `M = Midtpunkt(A, B)`. Den vises i CAS-radene, kan skrives
 //! inn (norske navn med engelske aliaser) og brukes i lagrede filer.
 
 use crate::error::argument_count;

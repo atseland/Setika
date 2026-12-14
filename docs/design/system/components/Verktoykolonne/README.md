@@ -1,4 +1,4 @@
-Kode: ui/src/components/toolbar/ToolColumn.tsx, ui/src/components/toolbar/AllTools.tsx, ui/src/components/app/Workspace.tsx, ui/src/components/cas/CasTools.ts, ui/src/toolbox/geometryTools.ts, ui/src/toolbox/workTools.ts, ui/src/styles/geometri.css
+Kode: ui/src/components/toolbar/ToolColumn.tsx, ui/src/components/toolbar/AllTools.tsx, ui/src/components/app/Workspace.tsx, ui/src/components/cas/CasTools.ts, ui/src/toolbox/geometryTools.ts, ui/src/toolbox/workTools.ts, ui/src/styles/verktoy.css
 
 # Verktoykolonne (felles verktøylinje i 2D og 3D)
 

@@ -1,5 +1,5 @@
 //! Objekter endres på én måte, `update_object`: reglene er de samme om endringen kommer fra
-//! algebrafeltet, egenskapsdialogen eller protokollen.
+//! CAS-raden, egenskapsdialogen eller protokollen.
 
 use crate::common::eval_json;
 use crate::common::rpc;

@@ -592,7 +592,7 @@ export function createCasController(): CasCtx {
     const report = await change(onHome(() => api.casDelete(row))).finally(() => {
       deleting = false;
     });
-    // Forsvant det mer enn raden eier, sies det hva, med angre (som Utforsk gjorde).
+    // Forsvant det mer enn raden eier, sies det hva, med angre.
     // Er en annen flate kommet fram i mellomtiden, er angre-meldingen og fokuset ikke hennes.
     if (!onScreen()) return;
     const others = report?.dependents ?? [];

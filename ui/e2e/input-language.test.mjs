@@ -37,7 +37,7 @@ describe("Inntastingsspråket", () => {
     await t.type("Parabel((1,4), y = 2)");
     const [parabola] = await t.objects();
     assert.equal(parabola.kind, "conic");
-    assert.equal(parabola.conic.subtype, "parabola");
+    assert.equal(parabola.conic.general, false);
     assert.match(parabola.text, /Parabel\(\(1, 4\), y = 2\)$/);
     assert.equal((await t.objects()).length, 1);
   });

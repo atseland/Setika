@@ -166,8 +166,6 @@ pub struct Candidate {
     pub id: u64,
     pub name: String,
     pub kind: ObjectKind,
-    /// Objektet bygger ikke på noe annet.
-    pub free: bool,
     pub proposed: bool,
 }
 
@@ -646,7 +644,6 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                     id: o.id.0,
                     name: o.name.clone(),
                     kind: type_of(o.kind),
-                    free: o.parents().is_empty(),
                     proposed: proposed.contains(&o.id),
                 })
                 .collect();

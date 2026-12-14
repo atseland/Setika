@@ -47,6 +47,16 @@ pub fn check_inside(mesh: &Mesh3, view: &ViewBox) {
     }
 }
 
+/// Volumet innenfor et lukket nett, positivt når trekantene vender utover.
+pub fn signed_volume(mesh: &Mesh3) -> f64 {
+    (0..mesh.triangle_count())
+        .map(|i| {
+            let [a, b, c] = mesh.triangle(i);
+            a.dot(b.cross(c)) / 6.0
+        })
+        .sum()
+}
+
 /// Andelen trekanter der omløpet stemmer med hjørnenormalene.
 pub fn orientation_agreement(mesh: &Mesh3) -> f64 {
     let mut agree = 0;

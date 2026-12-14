@@ -300,9 +300,9 @@ fn angle_bisectors_of_two_lines_and_dilation() {
     let p = free(&mut c, 2.0, 2.0);
     let center = free(&mut c, 1.0, 1.0);
     let mut tool = ToolSession::new(Tool::Dilate);
-    tool.set_value(skolecas_expr::parse("3").unwrap());
     tool.click_world(&mut c, pt(2.0, 2.0), 0.01).unwrap();
     tool.click_world(&mut c, pt(1.0, 1.0), 0.01).unwrap();
+    tool.provide_value(&mut c, skolecas_expr::parse("3").unwrap()).unwrap();
     let image = c.objects().last().unwrap();
     assert_eq!(image.value.as_point(), Some(pt(4.0, 4.0)));
     let _ = (p, center);

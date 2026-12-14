@@ -149,8 +149,8 @@ impl Construction {
         if crate::actions::is_action(call) {
             return Ok(Intent::Action);
         }
-        // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
-        // tre punkter statistikk; romkommandoer er vanlige uttrykk.
+        // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` statistikk
+        // (trekantens median heter `Medianlinje`); romkommandoer er vanlige uttrykk.
         if !command::takes(&self.state, call, args) {
             return Ok(match crate::space::split(&self.state, expr) {
                 Some(parts) => Intent::Split(parts),

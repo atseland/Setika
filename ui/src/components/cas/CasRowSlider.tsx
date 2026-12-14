@@ -1,5 +1,4 @@
-// Glideren under en CAS-rad som definerer en glider (`a := 2` vist i grafikken). Samme kontroll som
-// i Utforsk (`SliderControl`): dra, spill av og endre grensene. Motoren regner ut alt; radene som
+// Glideren under en CAS-rad som definerer en glider (`a := 2` vist i grafikken). Dra, spill av og endre grensene. Motoren regner ut alt; radene som
 // bruker glideren, hentes på nytt med øyeblikksbildet.
 import { Show } from "solid-js";
 import SliderControl from "../view/SliderControl";

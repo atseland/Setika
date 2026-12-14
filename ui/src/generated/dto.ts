@@ -512,11 +512,8 @@ export type CalcRun =
   | { status: "ok"; answer: CalcAnswer; kept: number }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
-export type ConicSubtype = "circle" | "ellipse" | "hyperbola" | "parabola" | "degenerate";
-
-/** Det algebrafeltet trenger å vite om et kjeglesnitt. */
+/** Det CAS-raden trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
-  subtype: ConicSubtype;
   /** Likningen vises på generell form i stedet for standardform. */
   general: boolean;
 }
@@ -1362,8 +1359,6 @@ export interface Candidate {
   id: number;
   name: string;
   kind: ObjectKind;
-  /** Objektet bygger ikke på noe annet. */
-  free: boolean;
   proposed: boolean;
 }
 
@@ -1704,7 +1699,7 @@ export interface Outcome {
   /** Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger). */
   inexact: boolean;
   approximation: Approximation | null;
-  /** Kommandoen som gir samme verdi i algebrafeltet; bare `P(X ≤ b)` har en. */
+  /** Kommandoen som gir samme verdi i en CAS-rad; bare `P(X ≤ b)` har en. */
   command: string | null;
   chart: Chart;
 }

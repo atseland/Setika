@@ -533,8 +533,8 @@ export async function start({ args = [], editorClock = false } = {}) {
     return (rows.find((r) => r.object !== undefined) ?? rows[0])?.row ?? 0;
   };
   /**
-   * Vis et panel. «Utforsk», «Verktøy» og «CAS» gir CAS-loggen (med verktøykolonnen utenfor 3D;
-   * «Utforsk» er det gamle navnet), «Regneark» regnearket. «Steg for steg» og «Verditabell» åpnes i
+   * Vis et panel. «Verktøy» og «CAS» gir CAS-loggen (med verktøykolonnen utenfor 3D),
+   * «Regneark» regnearket. «Steg for steg» og «Verditabell» åpnes i
    * stedet for loggen (tilbakepilen går tilbake); Verditabell er hele tabellen med valg av
    * funksjoner og «Punkter», og uten funksjon lages `f(x) = x` først. Står det alt framme, skjer
    * ingenting. Tabellen under én CAS-rad er `casView("Verditabell")`.
@@ -542,7 +542,7 @@ export async function start({ args = [], editorClock = false } = {}) {
   const show = async (name) => {
     await idle();
     if (name === "Regneark") return app(name);
-    if (name === "Utforsk" || name === "Verktøy" || name === "CAS") return casView("CAS");
+    if (name === "Verktøy" || name === "CAS") return casView("CAS");
     if (name === "Steg for steg") return casView(name);
     if (name === "Verditabell") {
       await casOpen();
@@ -836,7 +836,7 @@ export async function start({ args = [], editorClock = false } = {}) {
   }
 
   /**
-   * CAS-versjonen av `show`: «CAS», «Utforsk» og «Verktøy» går til CAS-flaten (med
+   * CAS-versjonen av `show`: «CAS» og «Verktøy» går til CAS-flaten (med
    * verktøykolonnen), «Regneark» til regnearket, «Steg for steg» åpner den i CAS-panelet, og
    * «Verditabell» åpner tabellen under første funksjonsrad (lager `f(x) = x` om det ikke finnes
    * en). Gir listepunktet for raden med tabellen ved «Verditabell». Tabellen viser bare den ene
@@ -844,7 +844,7 @@ export async function start({ args = [], editorClock = false } = {}) {
    */
   async function casView(name) {
     await idle();
-    if (name === "CAS" || name === "Utforsk" || name === "Verktøy") {
+    if (name === "CAS" || name === "Verktøy") {
       await casOpen();
       // Står Steg for steg framme, gir tilbakepilen loggen igjen.
       const back = page.getByRole("button", { name: "Tilbake til CAS", exact: true });

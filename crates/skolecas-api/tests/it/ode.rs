@@ -1,4 +1,4 @@
-//! Differensiallikninger, matriser i algebrafeltet og vekstformler, gjennom [`Session`].
+//! Differensiallikninger, matriser og vekstformler, gjennom [`Session`].
 
 use crate::common::{eval, eval_with};
 use skolecas_api::{

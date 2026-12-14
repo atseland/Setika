@@ -28,14 +28,10 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A11 | Hovedknapp: `--primar` (navy i lyst, grønn i mørkt). Appens `--accent` peker på `matte`. | Som designet; `--accent` brukes for markering, `--primar` bare for hovedknappen. | [agent] (1F) |
 | A12 | `prefers-contrast: more` finnes ikke i designet. | Appens høykontrast-overstyringer beholdes, med feilfarge byttet fra rød til mørk rav. | [agent] (1F) |
 | A13 | Kodemarkering i editoren har ikke eget token. | `color-mix` av `matte` og `flate`. | [agent] (1F) |
-| A14 | Brøker: motoren lager `\frac`, KaTeX stabler dem. Skråstrek kan bare dukke opp der appen viser ren tekst. | Ingen endring i motoren. | [agent] (1F, verifisert i Graf) |
+| A14 | Brøker: motoren lager `\frac`, KaTeX stabler dem. Skråstrek kan bare dukke opp der appen viser ren tekst. | Ingen endring i motoren. | [agent] (1F, verifisert i grafikken) |
 | A15 | Storskjerm finnes i Visning (globalt) og i Python. | Én kilde: global `largeScreen`. | [agent] (1R) |
-| A16 | Regneark lagres i filen som `"regneark"`. En eldre app åpner slike filer i Graf. | Akseptert. | [agent] (1R) |
 | A17 | Skjuler eleven alle arbeidsområder i Innstillinger, vises CAS igjen. | Minst ett må synes. | [agent] (1R) |
-| A18 | Verditabell ligger i designet i «Analyser f ▾». | Midlertidig ikonknapp i Utforsk-hodet til Analyser-menyen er bygget. | [agent] (2S) |
-| A19 | Steg for steg i designet bare i Geometri. | Bare i Geometri. 3D har det ikke. | [agent] (2S) |
 | A20 | Tekststørrelse Normal/Stor/Størst. | 14, 18 og 22 px (100/129/157 % zoom). | [agent] (2S) |
-| A21 | Verktøyene i Geometri og 3D. | Midlertidig verktøypanel (168 px) mellom Utforsk og grafikk til verktøykolonnen er bygget. | [agent] (2S) |
 | A22 | Paneler med fast bredde; ingen dragbar delelinje utenom Python («Tilpass oppsett» er avviklet). | Rettet 2026-12-08 [bruker]: dragbar delelinje mellom første panel og grafikken (mus, finger, piltaster; dobbeltklikk/Enter gir standard). Bredden lagres per panel i dokumentet; Steg for steg kan justeres, men lagres ikke [agent]. Under 900 px stables kortene og delelinjen skjules. | [agent] (2S) |
 | A23 | Filknappen har synlig navn og status. | Tilgjengelig navn «Arkiv: navn status», bygget av synlig tekst (axe-krav). | [agent] (2S) |
 | A24 | «Nylige filer» er ikke tegnet i Arkiv. | Beholdt i Arkiv. | [agent] (2S) |
@@ -46,16 +42,16 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A29 | Klikk på en kalkulatorrad setter inn svaret (designet). | Å hente tilbake uttrykket ved klikk er erstattet; pil opp og «Forrige» finnes fortsatt. | [bruker], fra designet |
 | A30 | Sannsynlighet: designet viser 3–4 desimaler og y-trinn 0.05. | Tallene kommer fra Rust (6/10 siffer, trinn 0.1). Backlog. Valgt søyle er fylt, de andre omriss, uten skravur. | [agent] (3K) |
 | A31 | Kumulativ/Normaltilnærming er knapper i designet. | Veksleknapper (`aria-pressed`) i stedet for avkrysning; fordelingsfanene er segment. | [bruker], fra designet |
-| A32 | Kurvenavn ved enden av kurven (f, g) og strektype i Utforsk-merket som speiler tegningen. | Ikke bygget: krever motorendring (navn på kurver, `lineDash` i `ObjectDto`). Backlog. | [agent] (3G) |
+| A32 | Kurvenavn ved enden av kurven (f, g) og strektype i merket på CAS-raden som speiler tegningen. | Ikke bygget: krever motorendring (navn på kurver, `lineDash` i `ObjectDto`). Backlog. | [agent] (3G) |
 | A33 | Verditabell i designet har ekstra valg (vis punktene, Kopier tabellen, Åpne i Regneark). | Ikke bygget i natt. Backlog. Sortering på avhengighet er vist, men deaktivert. | [agent] (3G) |
 | A34 | «RAD»-merket står i panelhodet i appen, ikke i designet. | Står igjen. Backlog: flytt til Innstillinger/Regning eller fjern. | [agent] (3G/4R) |
 | A35 | Regneark: valgramme. | `blekk`-kant på `matte-flate`, som i flaten (ikke `matte`). Statistikk med SVG-histogram og -boksplott; «Kopier tallene» lagt til. Tall fra Rust har 10 siffer (som A30). | [bruker], fra designet / [agent] (4R) |
 | A36 | Innstillinger: Innrykk og Innrykksguider i Python vises i designet. | Ikke vist: finnes ikke i kontrakten. Skriftstørrelse i px vises i tillegg til Normal/Stor/Størst. «Beslektet» i Kommandohjelp er samme kategori. | [agent] (4D) |
 | A37 | Små dialoger har ingen lukkekryss i designet. | Som designet. «Lagre …» bare for dokument som aldri er lagret. | [bruker], fra designet |
-| A38 | Høyreklikk på objekter: ikoner og hurtigtaster (Gi nytt navn, Dupliser, Egenskaper, Slett). | Menystilen er felles, men objektmenyen i `AlgebraRow` mangler ikoner og hurtigtaster, og Ctrl+D/Ctrl+I/F2 er ikke bundet. Backlog. | [agent] (4D) |
+| A38 | Høyreklikk på objekter: ikoner og hurtigtaster (Gi nytt navn, Dupliser, Egenskaper, Slett). | Menystilen er felles, men radmenyen på CAS-raden mangler ikoner og hurtigtaster, og Ctrl+D/Ctrl+I/F2 er ikke bundet. Backlog. | [agent] (4D) |
 | A39 | Matematisk tastatur. | Over grafikken (fra x = 464, 324 høyt); i Kalkulator dokket i panelet. | [bruker], fra designet |
 | A40 | Designet viser ingen verktøykolonne i 3D. | 3D-verktøyene nås via «Verktøy» i korthodet (samme Alle verktøy-vindu) med hjelpepille, så ingen funksjon forsvinner. | [agent] (5) |
-| A41 | Geometri: klikk på et kjerneverktøy med varianter. | Velger husket variant og åpner variantmenyen. Hjelpepillen viser «A er valgt. Velg ett punkt til.» etter første valg (motoren sender `selectedNames` og `next`; bare innebygde planverktøy har neste-steg, egne og 3D-verktøy viser navn + vanlig hint). Løst 2026-12-08. | [agent] (5) |
+| A41 | Planverktøy: klikk på et kjerneverktøy med varianter. | Velger husket variant og åpner variantmenyen. Hjelpepillen viser «A er valgt. Velg ett punkt til.» etter første valg (motoren sender `selectedNames` og `next`; bare innebygde planverktøy har neste-steg, egne og 3D-verktøy viser navn + vanlig hint). Løst 2026-12-08. | [agent] (5) |
 | A42 | 3D: designets tegning (trinnvis gjennomsiktighet, radialt kulefyll, stiplede skjulte kanter). | Bygget 2026-12-08 i to runder: trinnvis gjennomsiktighet, radialt kulefyll, stiplede skjulte kanter, ingen ytre boks, glisnere nett (10/9 linjer), blekk-akser med få merker, kursive STIX-navn med lapp, gulv som tones ut. Avvik [agent]: aksetall også negative (−4, −2); navn på flater står ved nettets høyeste hjørne; kameraet er uendret; ingen kollisjonshåndtering for etiketter. | [agent] (5/6a) |
 | A43 | Steg for steg: definisjoner med matte kuttes med … ved 640 px. | Akseptert i natt. Backlog. | [agent] (5) |
 | A44 | «Lag nytt verktøy» og «Administrer verktøy». | Koblet ut 2026-12-08 [bruker] med `CUSTOM_TOOLS_ENABLED = false` i `ui/src/state/flags.ts`. Koden, Rust-delen og filformatfeltet ligger igjen; flagget står i UI, ikke i Rust-kontrakten [agent]. | [agent] (5) |

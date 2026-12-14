@@ -1,4 +1,4 @@
-// Radfunksjonene i CAS-loggen (bølge 1R): det eleven kunne gjøre med et objekt i Utforsk, gjøres fra
+// Radfunksjonene i CAS-loggen (bølge 1R): det eleven gjør med et objekt, gjøres fra
 // raden som eier objektet (`rowObject`). Under svaret: merknader om søket, glideren og
 // verditabellen. I høyre kolonne: Egenskaper. I radens meny («Flere»): forslagene (nullpunkter,
 // ekstremalpunkt …), Derivert, Integral, verditabell, form på kjeglesnitt, punkt eller vektor i
@@ -63,7 +63,7 @@ export function CasRowBelow(props: CasRowSlotProps) {
           <>
             <ExtremumNote object={found()} />
             <SearchNotes object={found()} />
-            {/* Som i Utforsk: en funksjon uten verdier eller som er for tung, har ingen graf. */}
+            {/* En funksjon uten verdier eller som er for tung, har ingen graf. */}
             <Show when={found().noValues}>
               <p class="hint">{t("flow.noGraph")}</p>
             </Show>
@@ -156,7 +156,7 @@ export function useCasRowExtras(ctx: CasCtx) {
 }
 
 /**
- * Derivert: en ny rad `f'(x) := Derivert(f)` som tegner den deriverte, som i Utforsk. `Derivert(f)`
+ * Derivert: en ny rad `f'(x) := Derivert(f)` som tegner den deriverte. `Derivert(f)`
  * alene svarer bare med uttrykket. Står den deriverte alt i en rad, går markøren dit.
  */
 export function derive(ctx: CasCtx, fn: ObjectDto) {
