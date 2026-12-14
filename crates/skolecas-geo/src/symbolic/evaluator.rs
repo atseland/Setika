@@ -218,7 +218,13 @@ impl Evaluator<'_> {
                 Some(Expr::Symbol(s)) => {
                     !bound.contains(s)
                         && !keep.contains(s)
-                        && matches!(self.lookup.binding(s), Some(Binding::Unusable))
+                        && match self.lookup.binding(s) {
+                            Some(Binding::Unusable | Binding::Value(Expr::Equation { .. })) => true,
+                            // Kjeglesnittet står som konstruksjonen det ble laget med.
+                            Some(Binding::Value(Expr::Call { name, .. })) => commands::named(&name)
+                                .any(|r| r.owner() == commands::Owner::Construction),
+                            _ => false,
+                        }
                 }
                 _ => false,
             }
