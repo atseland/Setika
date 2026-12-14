@@ -95,9 +95,18 @@ fn answered(
     CalcResult::Ok { answer: Box::new(answer) }
 }
 
-/// `ans` eller `ans3`.
+/// `ans` eller `ans3`, også med store bokstaver (`Ans`, `ANS`, L4-C-9): det som står etter
+/// `ans`, altså nummeret eller ingenting.
+fn answer_number(name: &str) -> Option<&str> {
+    let n = name
+        .get(..ANSWER.len())
+        .filter(|p| p.eq_ignore_ascii_case(ANSWER))
+        .map(|_| &name[ANSWER.len()..])?;
+    n.bytes().all(|b| b.is_ascii_digit()).then_some(n)
+}
+
 fn names_answer(name: &str) -> bool {
-    name.strip_prefix(ANSWER).is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))
+    answer_number(name).is_some()
 }
 
 /// Har svaret et vilkår («når a ≥ 0», «k ∈ ℤ»)? Bare slike skrives annerledes enn de leses.
@@ -132,8 +141,10 @@ impl Session {
         let answers = &answers[answers.len().saturating_sub(MAX_ANSWERS)..];
         let mut ctx = c.parse_context();
         // Alle numrene er navn, ellers leses `ans5` før det finnes som `ans·5`.
-        let names: Vec<String> =
-            (1..=MAX_ANSWERS).map(|n| format!("{ANSWER}{n}")).chain([ANSWER.to_owned()]).collect();
+        let names: Vec<String> = (1..=MAX_ANSWERS)
+            .map(|n| format!("{ANSWER}{n}"))
+            .chain([ANSWER, "Ans", "ANS"].map(str::to_owned))
+            .collect();
         for name in &names {
             ctx.define_variable(name.clone());
         }
@@ -159,7 +170,7 @@ impl Session {
         let mut limited = None;
         let mut previous = Vec::new();
         for name in used.iter().filter(|n| names_answer(n)) {
-            let answer = match name.strip_prefix(ANSWER) {
+            let answer = match answer_number(name) {
                 Some("") => answers.last(),
                 Some(n) => n.parse::<usize>().ok().and_then(|n| answers.get(n.checked_sub(1)?)),
                 None => None,

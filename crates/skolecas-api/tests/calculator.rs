@@ -108,6 +108,17 @@ fn a_condition_never_shows_in_its_internal_form() {
     assert_eq!(answer(&s, "(ans, 1)", &["2".to_owned()]).exact.text, "(2, 1)");
 }
 
+/// L4-C-9: `Ans` og `ANS`, slik lommeregnerne skriver det.
+#[test]
+fn ans_is_read_in_any_case() {
+    let s = Session::new();
+    let earlier = ["2".to_owned()];
+    for input in ["Ans + 1", "ANS + 1", "2Ans - 1"] {
+        assert_eq!(answer(&s, input, &earlier).exact.text, "3", "{input}");
+    }
+    assert_eq!(refused(&s, "Ans + 1", &[]).0, "noAnswer");
+}
+
 #[test]
 fn missing_answers_are_named() {
     let s = Session::new();
