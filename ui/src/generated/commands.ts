@@ -289,7 +289,7 @@ export interface Commands {
     reply: Completion;
   };
   help_example: {
-    args: { id: string; index: number; field?: Field; language?: Language };
+    args: { id: string; index: number; field?: Field; language?: Language; from_last_row?: boolean };
     reply: PreparedExample;
   };
   help_list: {

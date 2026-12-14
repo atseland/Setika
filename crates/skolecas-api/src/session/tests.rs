@@ -857,3 +857,22 @@ fn cancelled_calculation_ends_the_active_gesture() {
     assert!(s.undo());
     assert_eq!(named(&s, "a").text, "a = 1");
 }
+
+/// `Punkter(sted)` i en CAS-rad: bare en liste med punkter er et sted.
+#[test]
+fn points_of_a_polyline_need_a_list_of_points() {
+    let mut s = Session::new();
+    let code = |s: &mut Session, row: usize, text: &str| match s.cas_eval(row, text, CasMode::Exact)
+    {
+        CasResult::Ok { row } => row.error.map(|e| e.code),
+        CasResult::Error { error, .. } => Some(error.code),
+    };
+    assert_eq!(
+        code(&mut s, 1, "Antall(Punkter(Polylinje({1, 2, 3})))").as_deref(),
+        Some("list.givesNoList")
+    );
+    assert_eq!(code(&mut s, 2, "s := Polylinje({(0, 1), (2, 5), (4, 3)})"), None);
+    assert_eq!(code(&mut s, 3, "Antall(Punkter(s))"), None);
+    let rows = s.cas_rows();
+    assert_eq!(rows[2].output.as_ref().unwrap().text, "3");
+}

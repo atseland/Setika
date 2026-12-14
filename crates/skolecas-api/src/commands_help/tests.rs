@@ -147,7 +147,7 @@ fn run_on(
     let mut s = session();
     s.set_surface(surface);
     let prepared =
-        s.prepare_example(entry.name(), index, field, language).map_err(|e| e.to_string())?;
+        s.prepare_example(entry.name(), index, field, language, true).map_err(|e| e.to_string())?;
     assert_eq!(prepared.field, field);
     let line = match alias {
         Some(alias) => spelled(entry, &prepared.line, alias),
@@ -540,7 +540,7 @@ fn help_search_and_lookup() {
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();
     assert!(matches!(eval(&mut s, "A = (9, 9)"), InputResult::Ok { .. }));
-    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb).unwrap();
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, true).unwrap();
     assert_eq!(prepared.added, ["A_1 = (0, 0)", "B = (4, 2)"]);
     assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
     assert!(matches!(eval(&mut s, &prepared.line), InputResult::Ok { .. }));
@@ -954,9 +954,9 @@ fn python_help_stays_outside_the_registry() {
 #[test]
 fn a_second_example_with_the_same_setup_gets_fresh_names() {
     let mut s = Session::new();
-    let first = s.prepare_example("Areal", 0, Field::Cas, Language::Nb).unwrap();
+    let first = s.prepare_example("Areal", 0, Field::Cas, Language::Nb, true).unwrap();
     assert_eq!(first.line, "Areal(poly)");
-    let second = s.prepare_example("Omkrets", 0, Field::Cas, Language::Nb).unwrap();
+    let second = s.prepare_example("Omkrets", 0, Field::Cas, Language::Nb, true).unwrap();
     assert_eq!(second.line, "Omkrets(poly_1)");
     assert!(second.added.iter().any(|l| l == "poly_1 := Mangekant(A_1, B_1, C_1)"), "{second:?}");
 }
@@ -966,6 +966,30 @@ fn a_second_example_with_the_same_setup_gets_fresh_names() {
 fn a_name_only_a_row_defines_is_taken_for_examples() {
     let mut s = Session::new();
     assert!(matches!(s.cas_eval(1, "A := 2", CasMode::Exact), CasResult::Ok { .. }));
-    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb).unwrap();
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, true).unwrap();
     assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
+}
+
+/// Et eksempel med oppsett lager rader nederst; fra en eldre rad avvises det før noe skrives.
+#[test]
+fn an_example_with_setup_is_refused_from_a_row_that_is_not_the_last() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    let before = (s.cas_rows(), s.document_state().revision, s.document_state().can_undo);
+    let refused = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, false).unwrap_err();
+    assert_eq!(refused.code, "help.exampleNeedsLastRow");
+    let after = (s.cas_rows(), s.document_state().revision, s.document_state().can_undo);
+    assert_eq!(before, after);
+    // Uten oppsett går eksempelet til raden det ble åpnet fra.
+    let plain = s.prepare_example("Midtpunkt", 2, Field::Cas, Language::Nb, false).unwrap();
+    assert!(plain.added.is_empty());
+}
+
+#[test]
+fn an_example_with_setup_is_accepted_from_the_last_row() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, true).unwrap();
+    assert_eq!(prepared.added.len(), 2);
+    assert_eq!(s.cas_rows().len(), 3);
 }

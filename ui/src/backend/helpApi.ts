@@ -36,6 +36,6 @@ export const helpApi = {
   list: (query: string, category: Category | null, language: Language) =>
     call("help_list", { query, category, language }),
   commandAt: (text: string, caret: number) => call("help_command_at", { text, caret }),
-  example: (id: string, index: number, field: Field, language: Language) =>
-    call("help_example", { id, index, field, language }),
+  example: (id: string, index: number, field: Field, language: Language, fromLastRow: boolean) =>
+    call("help_example", { id, index, field, language, from_last_row: fromLastRow }),
 };

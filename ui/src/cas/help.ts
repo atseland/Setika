@@ -5,7 +5,6 @@ import { helpApi, type Field } from "../backend/helpApi";
 import { drill, panels, setDrill, showPanel } from "../state/layout";
 import { fail } from "../state";
 import { recentHelp, setRecentHelp } from "../state/choices";
-import { exampleGoesToOrigin } from "./exampleTarget";
 import { isMathField, textAround, withPlaceholders, type CasMathField } from "./field";
 
 /** Et felt med forslag: et vanlig `<input>` eller CAS-feltets `<math-field>` (B15). */
@@ -124,17 +123,20 @@ function mainInput(field: Field) {
   return fieldInput([...document.querySelectorAll(selector[field])].at(-1));
 }
 
+/** Ble hjelpen åpnet fra raden nederst i CAS, eller ikke fra en CAS-rad? Motoren avviser et eksempel med oppsett ellers. */
+export function fromLastRow(origin?: TextTarget) {
+  return !origin?.isConnected || fieldOf(origin) !== "cas" || origin === mainInput("cas");
+}
+
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
-export async function insertLine(line: string, to: Field, origin?: TextTarget, setupRows = 0) {
+export async function insertLine(line: string, to: Field, origin?: TextTarget) {
   const field = to;
   // CAS skjuler inntastingen mens Verditabell eller Steg for steg er åpen.
   if (field === "cas" && drill() !== undefined) {
     setDrill(undefined);
     await frame();
   }
-  const same =
-    origin?.isConnected &&
-    exampleGoesToOrigin(fieldOf(origin) === field, setupRows, origin === mainInput(field));
+  const same = origin?.isConnected && fieldOf(origin) === field;
   let input = same ? origin : mainInput(field);
   if (!input) {
     if (!panels().includes(field)) showPanel(field);

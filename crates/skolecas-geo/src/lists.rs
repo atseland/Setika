@@ -187,8 +187,16 @@ impl Source for Literal {
     fn locus_points(&self, expr: &Expr) -> Option<Result<Vec<Expr>, Message>> {
         let Expr::Call { name, args } = expr else { return None };
         let row = commands::find(Owner::Path, name)?;
-        (row.op == Command::Path(PathOp::Polyline) && args.len() == 1)
-            .then(|| items(self, &args[0]))
+        if row.op != Command::Path(PathOp::Polyline) || args.len() != 1 {
+            return None;
+        }
+        // Bare en liste der hvert ledd er et punkt er et sted; ellers er det ikke noen liste.
+        match items(self, &args[0]) {
+            Ok(list) if list.iter().all(|i| matches!(self.datum(i), Datum::Point(..))) => {
+                Some(Ok(list))
+            }
+            _ => None,
+        }
     }
 }
 

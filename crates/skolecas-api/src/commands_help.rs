@@ -462,6 +462,7 @@ impl Session {
         index: usize,
         field: Field,
         language: Language,
+        from_last_row: bool,
     ) -> Result<PreparedExample, Message> {
         let example = registry::entries()
             .find(|e| e.name() == id)
@@ -476,6 +477,11 @@ impl Session {
         let setup: Vec<_> = example.setup.iter().map(|s| localize::example(s, language)).collect();
         let setup: Vec<&str> = setup.iter().map(AsRef::as_ref).collect();
         let line = localize::example(example.line, language);
+        // Oppsettet blir nye rader nederst; en eldre rad ser dem ikke, og raden nederst kan være
+        // et utkast. Da skrives ingenting.
+        if !setup.is_empty() && field == Field::Cas && !from_last_row {
+            return Err(msg!("help.exampleNeedsLastRow"));
+        }
         let (setup, line) = complete::rename_taken(self, &setup, &line);
         let mut added = Vec::new();
         for input in setup {
@@ -541,6 +547,14 @@ struct ExampleArgs {
     field: Field,
     #[serde(default)]
     language: Language,
+    /// Hjelpen ble åpnet fra den nederste raden (eller ikke fra en rad). Uten det avvises et
+    /// eksempel med oppsett: oppsettet blir nye rader nederst, som en eldre rad ikke ser.
+    #[serde(default = "yes")]
+    from_last_row: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Er kommandoen en av modulens?
@@ -565,7 +579,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         }
         "help_example" => {
             let a: ExampleArgs = arguments(args)?;
-            reply(session.prepare_example(&a.id, a.index, a.field, a.language)?)
+            reply(session.prepare_example(&a.id, a.index, a.field, a.language, a.from_last_row)?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

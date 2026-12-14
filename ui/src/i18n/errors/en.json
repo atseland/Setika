@@ -788,6 +788,7 @@
   "error.export.pdfOverDocument": "The PDF cannot be saved over the open document. Choose another name.",
   "error.export.pdfOldSystem": "PDF export requires macOS 11 or later.",
   "error.help.unknownExample": "unknown example for “{name}”",
+  "error.help.exampleNeedsLastRow": "The example makes its own rows. Open help from the bottom row to insert it.",
   "error.help.exampleUnusable": "the example does not work here",
   "error.app.badZoom": "invalid zoom factor",
   "error.app.badLink": "invalid link",
