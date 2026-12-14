@@ -1,6 +1,7 @@
 //! Dokumenter operativsystemet ber appen åpne: dobbeltklikk i Utforsker eller Finder, og «Åpne med»
-//! (L5-C-3). Windows gir stien som argument, også til en app som alt kjører (gjennom
-//! `tauri-plugin-single-instance`); macOS gir den som `RunEvent::Opened`.
+//! (L5-C-3). Windows gir stien som argument; kjører appen alt, starter Windows en ny kopi med eget
+//! vindu (brukerens valg 2026-12-14, R3 Q4). macOS gir den som `RunEvent::Opened`, også til en app
+//! som alt kjører.
 //!
 //! Skallet holder stien, og grensesnittet åpner den med samme flyt som Fil > Åpne (`ui/src/files.ts`,
 //! `replacing`): først spørsmålet om ulagrede endringer, så `open` i motoren med eksamensreglene og
@@ -14,12 +15,14 @@ use std::sync::Mutex;
 use serde_json::{Value, json};
 use skolecas_api::rpc::{self, FileChooser};
 use skolecas_api::{ErrorDto, Host};
+#[cfg(target_os = "macos")]
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::lock_plain;
 use crate::policy::FILTER;
-use crate::{MAIN_WINDOW, lock_plain};
 
 /// Hendelsen som sier til grensesnittet at en fil venter (`launched_file`).
+#[cfg(target_os = "macos")]
 pub(crate) const OPEN_FILE: &str = "open-file";
 
 /// Dokumentet som venter på å bli åpnet. Kommer det flere før grensesnittet har åpnet det første,
@@ -32,6 +35,7 @@ impl Launched {
         Self(Mutex::new(path))
     }
 
+    #[cfg(target_os = "macos")]
     fn set(&self, path: PathBuf) {
         *lock_plain(&self.0) = Some(path);
     }
@@ -71,8 +75,9 @@ pub(crate) fn from_urls(urls: &[tauri::Url]) -> Option<PathBuf> {
     first_document(urls.iter().filter_map(|url| url.to_file_path().ok()))
 }
 
-/// Et dokument kom fra systemet mens appen kjører, eller appen ble startet på nytt (Windows):
-/// legg det klart, si fra til grensesnittet, og vis vinduet.
+/// Et dokument kom fra systemet (macOS, også mens appen kjører): legg det klart, si fra til
+/// grensesnittet, og vis vinduet.
+#[cfg(target_os = "macos")]
 pub(crate) fn arrived(app: &AppHandle, path: Option<PathBuf>) {
     if let Some(path) = path {
         app.state::<Launched>().set(path);
@@ -80,17 +85,11 @@ pub(crate) fn arrived(app: &AppHandle, path: Option<PathBuf>) {
             eprintln!("Kunne ikke si fra om fila som skal åpnes: {e}");
         }
     }
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }
-}
-
-/// En annen kopi av appen ble startet (Windows): den gir argumentene hit og avslutter.
-#[cfg_attr(target_os = "macos", expect(dead_code, reason = "macOS gir `RunEvent::Opened`"))]
-pub(crate) fn second_instance(app: &AppHandle, args: Vec<String>, cwd: String) {
-    arrived(app, from_args(args, Path::new(&cwd)));
 }
 
 /// Filvelgeren for `open` når fila alt er valgt i systemet.

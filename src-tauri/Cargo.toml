@@ -35,11 +35,6 @@ objc2-web-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSWindow", "NSView", "NSResponder"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSURL", "NSString", "NSDictionary", "NSGeometry"] }
 
-# Ett vindu om gangen: et dobbeltklikk på en `.skcas` mens appen kjører, gir fila til den som kjører
-# (`src/launch.rs`). macOS gjør det selv (`RunEvent::Opened`).
-[target.'cfg(not(target_os = "macos"))'.dependencies]
-tauri-plugin-single-instance = "2.5"
-
 # PDF-utskriften i WebView2 (`src/pdf.rs`). Versjonene er de wry alt bruker.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"

@@ -5,6 +5,7 @@ import { releaseLaunched } from "../files";
 import { t } from "../i18n";
 import { loadView } from "../prefs";
 import { fail, followTasks } from "../state";
+import { forgetLaunchedFile } from "../transport";
 import Dialog from "./Dialog";
 
 /** Tilbyr sikkerhetskopien fra en økt som ikke ble avsluttet. */
@@ -29,6 +30,9 @@ export default function RecoveryDialog() {
     setName(undefined);
     try {
       await api.recover(accept);
+      // Det gjenopprettede er ulagret og har ingen fil. Åpnes en fil fra dobbeltklikk rett etterpå,
+      // kunne «Ikke lagre» i spørsmålet før byttet slettet både arbeidet og kopien (R3 T1-C-6).
+      if (accept) await forgetLaunchedFile();
     } catch (reason) {
       fail(reason);
     }
