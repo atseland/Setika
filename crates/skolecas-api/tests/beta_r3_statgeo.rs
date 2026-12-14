@@ -67,7 +67,26 @@ fn distributions_in_the_answer_keep_full_precision() {
     // Sjekken bruker avrundede svar og får `≈`, som andre rader som bygger på dem (L2-C-4).
     assert_eq!(sum, ["approx 0.4148415025", "approx 0.4148415025", "approx true"]);
     // Rader som bruker svaret, viser også ti sifre.
-    assert_eq!(rows(radians, &["p:=Binomisk(20,0.25,4,sann)", "2*p"])[1], "approx 0.8296830051");
+    let p = "approx 0.4148415025";
+    assert_eq!(
+        rows(radians, &["p:=Binomisk(20,0.25,4,sann)", "p", "$1", "{p,1-p}", "2*p"]),
+        [
+            "approx p = 0.4148415025",
+            p,
+            p,
+            "approx {0.4148415025, 0.5851584975}",
+            "approx 0.8296830051"
+        ]
+    );
+    assert_eq!(rows(radians, &["Sum(Binomisk(20,0.25,k,usann);k,0,4)", "$1"])[1], p);
+    // Komplementene er også like.
+    assert_eq!(
+        last(
+            radians,
+            &["1-Sum(Binomisk(20,0.25,k,usann);k,0,4)", "1-Binomisk(20,0.25,4,sann)", "$1==$2"]
+        ),
+        "approx true"
+    );
     // Et svar som er nøyaktig, har `=`.
     assert_eq!(last(radians, &["Binomisk(2,0.5,1,false)"]), "equals 0.5");
     assert_eq!(last(radians, &["n:=2", "Binomisk(n,0.5,1,false)"]), "equals 0.5");
@@ -105,4 +124,13 @@ fn angle_rows_read_in_degrees_in_standard() {
     assert_eq!(degrees[4..6], ["approx α = 56.30993247°", "gives β = 90°"]);
     let radians = rows(Some(AngleUnit::Radians), &texts);
     assert_eq!(radians[4], "approx α = 0.9827937232");
+    // I rommet på samme måte.
+    let mut s = Session::new();
+    s.set_surface(skolecas_api::SurfaceKind::Space);
+    for (i, text) in ["A:=(0,0,0)", "B:=(1,0,0)", "C:=(-1,1,0)", "Vinkel(B,A,C)"].iter().enumerate()
+    {
+        assert!(matches!(s.cas_eval(i + 1, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
+    }
+    let row = &to_value(s.cas_rows()).unwrap()[3]["result"][0];
+    assert_eq!(row["value"]["text"], "α = 135°");
 }
