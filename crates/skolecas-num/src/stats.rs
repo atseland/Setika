@@ -207,7 +207,11 @@ pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
     if edges.len() < 2 || !valid(edges) || edges.windows(2).any(|w| w[0] >= w[1]) {
         return None;
     }
-    let tol = 1e-9 * (edges[edges.len() - 1] - edges[0]);
+    // Støyen ligger i de siste sifrene til tallene selv, ikke i en fast del av spennvidden: ved
+    // `0, 999999999, 3·10⁹` ville en milliarddel av spennet slått sammen to ulike tall, og ved
+    // `1000000.06 … 1000000.09` vært mindre enn avrundingen i grensene (L4-G-01).
+    let biggest = edges.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
+    let tol = 64.0 * f64::EPSILON * biggest;
     // Antall verdier under grensen; en verdi på grensen regnes ikke som under.
     let below = |e: f64| v.partition_point(|&x| x < e - tol);
     // Antall verdier høyst lik grensen; en verdi på grensen regnes med.
@@ -335,6 +339,17 @@ mod tests {
         assert_eq!(counts(histogram_equal_width(&[0.0, 0.1, 0.2, 0.3, 0.4], 4)), vec![1, 1, 1, 2]);
         // Verdier tydelig på hver side av en grense.
         assert_eq!(counts(histogram(&[0.99, 1.0, 1.01, 2.0], &[0.0, 1.0, 2.0])), vec![1, 3]);
+        assert_eq!(counts(histogram(&[0.1 + 0.2, 0.6], &[0.0, 0.3, 0.6])), vec![0, 2]);
+    }
+
+    /// L4-G-01 (runde 2): toleransen følger tallenes egne siste sifre, ikke spennvidden.
+    #[test]
+    fn histogram_tolerance_follows_the_numbers() {
+        // Et spenn på 3·10⁹ slår ikke sammen 999999999 og grensen 10⁹.
+        assert_eq!(counts(histogram_equal_width(&[0.0, 999_999_999.0, 3e9], 3)), vec![2, 0, 1]);
+        // Grensene regnet nær 10⁶ har større avrundingsfeil enn en milliarddel av spennet.
+        let data = [1_000_000.06, 1_000_000.07, 1_000_000.09];
+        assert_eq!(counts(histogram_equal_width(&data, 3)), vec![1, 1, 1]);
     }
 
     /// L4-C-3: ulik klassebredde gir frekvenstetthet; lik bredde gir frekvensen selv.
