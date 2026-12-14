@@ -60,3 +60,12 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 - T2-C-6 til T2-C-12.
 - T3-C-4, T3-C-5 og T3-C-6.
 - T4-C-3 til T4-C-6.
+
+## B20
+
+**Status (grenen `t3/include-probability-answers`, 2026-12-14):** ikke bygget. Venter på valg fra brukeren, fordi veien som følger mønsteret for vedlegg krever en endring i filformatet.
+- [kode] Besvarelsen får innhold utenom CAS-radene bare som vedlegg per oppgave: `Task::attach_sheet` og `Task::attach_python` (filformat 3.3) gjennom `answer_view` til `delivered` (`delivery.rs`) og blokkene i `DeliveryPages.tsx`.
+- [kode] Panelet lagrer én tilstand per oppgave (`Task::probability`). Et vedlegg viser derfor bare den siste utregningen, og det hører ikke til en deloppgave.
+- [kode] Grafen i panelet tegnes på canvas i grensesnittet (`ProbabilityChart.tsx`). Figurene i PDF-en er SVG fra motoren, så grafen er ikke en enkel kopi av mønsteret.
+- O1 (agentens forslag): vedlegget «Sannsynlighet» ved siden av Regneark og Python. Motoren regner ut panelets innstillinger på nytt når besvarelsen lages, så alle tre intervalltypene kommer med. Det krever det nye feltet `attachProbability` i oppgaven (filformat 3.5).
+- O2: «Sett inn i CAS» i panelet for alle tre intervalltypene. Det krever ingen formatendring, gir flere utregninger og hører til deloppgaven. PDF-en viser da kommandoen (`1 - Binomisk(20, 0.3, 7, sann)`), ikke `P(X ≥ 8)`.
