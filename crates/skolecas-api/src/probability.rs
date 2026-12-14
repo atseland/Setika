@@ -21,6 +21,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::{Expr, find_decimal_comma};
 use skolecas_geo::Construction;
+use skolecas_num::interval::{
+    Bounds, DefaultSpan, Tail, ceil_tolerant as ceil, default_bounds_continuous,
+    default_bounds_discrete, discrete_cdf, discrete_upper, floor_tolerant as floor,
+    round_to_spread as rounded, solve_continuous, solve_discrete, spread as interval_spread,
+};
 use skolecas_num::{
     Binomial, ChiSquared, Continuous, Discrete, DistributionFamily, Exponential, Hypergeometric,
     Normal, Poisson, StudentT, Uniform, distribution_command,
@@ -538,114 +543,38 @@ fn moments(model: &Model) -> Moments {
 
 // Intervallet.
 
-/// Største heltall ≤ `x`, der verdier rett ved et heltall regnes som heltallet.
-fn floor(x: f64) -> f64 {
-    (x + 1e-9).floor()
-}
-
-fn ceil(x: f64) -> f64 {
-    (x - 1e-9).ceil()
-}
-
-/// P(X ≤ x) for en diskret fordeling og en vilkårlig reell grense.
-pub(crate) fn discrete_cdf(d: &dyn Discrete, x: f64) -> f64 {
-    let (min, max) = d.support();
-    // Langt ute i halen er svaret kjent, og så store tall skal ikke regnes ut.
-    let far = max.map_or_else(|| d.mean() + 50.0 * d.variance().sqrt() + 100.0, |m| m as f64);
-    if x >= far {
-        1.0
-    } else if x < min as f64 - 1e-9 {
-        0.0
-    } else {
-        d.cdf(floor(x) as i64)
+/// Grensene som gir sannsynligheten `p` (matten ligger i `skolecas_num::interval`).
+fn solve(model: &Model, mode: Mode, p: f64) -> Option<Bounds> {
+    let tail = match mode {
+        Mode::Left => Tail::Lower,
+        Mode::Right => Tail::Upper,
+        Mode::Between => Tail::Between,
+    };
+    match model {
+        Model::Discrete(d) => solve_discrete(d.as_ref(), tail, p),
+        Model::Continuous { d, .. } => solve_continuous(d.as_ref(), tail, p),
     }
-}
-
-/// P(X ≥ x) for en diskret fordeling og en vilkårlig reell grense.
-fn discrete_upper(d: &dyn Discrete, x: f64) -> f64 {
-    let (min, max) = d.support();
-    if x <= min as f64 + 1e-9 {
-        return 1.0;
-    }
-    if max.is_some_and(|m| x > m as f64 + 1e-9) || x == f64::INFINITY {
-        return 0.0;
-    }
-    d.sf(ceil(x) as i64 - 1)
-}
-
-/// Største `a` med P(X ≥ a) ≥ p.
-fn upper_bound(d: &dyn Discrete, p: f64) -> Option<i64> {
-    let k = d.inverse_cdf(1.0 - p)?;
-    let above = discrete_upper(d, (k + 1) as f64);
-    Some(if above >= p * (1.0 - 1e-10) { k + 1 } else { k })
-}
-
-/// Grensene som gir sannsynligheten `p`. Tosidig deles resten likt på de to halene. For diskrete
-/// fordelinger velges grensene slik at sannsynligheten blir minst `p` (så nær som mulig).
-fn solve(model: &Model, mode: Mode, p: f64) -> Option<(Option<f64>, Option<f64>)> {
-    let tail = (1.0 - p) / 2.0;
-    Some(match model {
-        Model::Discrete(d) => {
-            let up = |p| upper_bound(d.as_ref(), p).map(|v| v as f64);
-            let down = |p| d.inverse_cdf(p).map(|v| v as f64);
-            match mode {
-                Mode::Left => (None, Some(down(p)?)),
-                Mode::Right => (Some(up(p)?), None),
-                Mode::Between => (Some(up(1.0 - tail)?), Some(down(1.0 - tail)?)),
-            }
-        }
-        Model::Continuous { d, .. } => {
-            let q = |p| d.inverse_cdf(p).filter(|v| v.is_finite());
-            match mode {
-                Mode::Left => (None, Some(q(p)?)),
-                Mode::Right => (Some(q(1.0 - p)?), None),
-                Mode::Between => (Some(q(tail)?), Some(q(1.0 - tail)?)),
-            }
-        }
-    })
 }
 
 /// Bredden på fordelingen, til å velge antall desimaler på grensene.
 fn spread(model: &Model) -> f64 {
-    let variance = match model {
+    interval_spread(match model {
         Model::Discrete(d) => d.variance(),
         Model::Continuous { d, .. } => d.variance(),
-    };
-    let sd = variance.sqrt();
-    if sd.is_finite() && sd > 0.0 { sd } else { 1.0 }
-}
-
-/// Avrund til `digits` desimaler regnet i forhold til bredden: en normalfordeling med stor μ og
-/// liten σ trenger like mange desimaler som standardfordelingen.
-fn rounded(value: f64, spread: f64, digits: i32) -> f64 {
-    let decimals = digits - spread.log10().floor() as i32;
-    let unit = 10f64.powi(decimals.abs());
-    let result =
-        if decimals >= 0 { (value * unit).round() / unit } else { (value / unit).round() * unit };
-    if result.is_finite() { result } else { value }
+    })
 }
 
 /// Standardgrensene: omtrent ett standardavvik på hver side av midten.
 fn default_bounds(model: &Model) -> (f64, f64) {
     match model {
-        Model::Discrete(d) => {
-            let (min, max) = d.support();
-            let (mean, sd) = (d.mean(), d.variance().sqrt());
-            let clamp = |x: f64| x.max(min as f64).min(max.map_or(f64::MAX, |m| m as f64));
-            (clamp((mean - sd).round()), clamp((mean + sd).round()))
-        }
+        Model::Discrete(d) => default_bounds_discrete(d.as_ref()),
         Model::Continuous { family, d } => {
-            let quantile = |p| d.inverse_cdf(p).unwrap_or(0.0);
-            let (low, high) = match *family {
-                "normal" => {
-                    let (mean, sd) = (d.mean(), d.variance().sqrt());
-                    (mean - sd, mean + sd)
-                }
-                "studentT" => (-1.0, 1.0),
-                _ => (quantile(0.25), quantile(0.75)),
+            let span = match *family {
+                "normal" => DefaultSpan::MeanSd,
+                "studentT" => DefaultSpan::Unit,
+                _ => DefaultSpan::Quartiles,
             };
-            let width = spread(model);
-            (rounded(low, width, 2), rounded(high, width, 2))
+            default_bounds_continuous(d.as_ref(), span)
         }
     }
 }
