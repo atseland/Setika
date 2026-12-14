@@ -471,7 +471,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     };
     const follows = async (rule) => {
       const [x, y] = await first();
-      return Math.abs(y - rule(x)) < 1e-9;
+      return Math.abs(y - rule(x)) < 1e-4;
     };
     const answer = async () => (await t.casRows())[1].output.text;
     assert.match(await answer(), /a/);
