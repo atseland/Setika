@@ -1,0 +1,348 @@
+//! Konstruksjonen: objektene, avhengighetsgrafen, endringer og angrelogg.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use skolecas_expr::{Env, Expr, ParseContext, ParseError, eval_f64, parse_stored, parse_with};
+use skolecas_num::Viewport;
+
+use crate::expression::{self, GeoEnv, LimitReached};
+use crate::graph;
+use crate::history::{Entry, Snapshot};
+use crate::naming::is_valid_name;
+use crate::sheet;
+use crate::{GeoError, GeoValue, Labeling, ObjectId, ObjectKind};
+
+/// Rommet en konstruksjon tolker rader og objekter i (to flater, brukerens valg 2026-12-10;
+/// se `docs/to-flater.md`). Fast for konstruksjonen og angres ikke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Dimension {
+    /// 2D-flaten: alt tolkes i planet.
+    #[default]
+    Plane,
+    /// 3D-flaten: alt tolkes i rommet.
+    Space,
+}
+
+/// Første id på 3D-flaten (2^40, godt under det JavaScript regner eksakt). Planets id-er er
+/// mindre, i praksis alltid.
+pub const SPACE_FIRST_ID: u64 = 1 << 40;
+
+/// En dynamisk konstruksjon.
+#[derive(Debug, Clone, Default)]
+pub struct Construction {
+    pub(crate) state: State,
+    /// Økes bare; id-er gjenbrukes aldri, heller ikke etter angring.
+    pub(crate) next_id: u64,
+    /// Nummeret på gjeldende innhold; angring henter tilbake det gamle nummeret.
+    revision: u64,
+    last_revision: u64,
+    undo: Vec<Entry>,
+    redo: Vec<Entry>,
+    groups: Vec<Snapshot>,
+    /// Satt mens et dokument leses inn: ingen angrelogg eller tilbakerulling, siden en feil
+    /// forkaster hele konstruksjonen.
+    pub(crate) loading: bool,
+    /// Dokumentvalg; de angres ikke.
+    pub(crate) degrees: bool,
+    /// Utsnittet av grafen som er synlig akkurat nå. Hører ikke til dokumentet og angres ikke.
+    pub(crate) view: Option<(f64, f64)>,
+    pub(crate) labeling: Labeling,
+    /// Navn som er tatt utenfor konstruksjonen (CAS-rader), og som automatiske navn hopper over.
+    /// Hører ikke til dokumentet og angres ikke.
+    reserved: BTreeSet<String>,
+}
+
+impl Construction {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// En tom konstruksjon for 3D-flaten. Id-ene starter på [`SPACE_FIRST_ID`], så en id aldri
+    /// finnes på begge flater.
+    pub fn new_space() -> Self {
+        let mut c = Self { next_id: SPACE_FIRST_ID, ..Self::default() };
+        c.state.dimension = Dimension::Space;
+        c
+    }
+
+    /// En tom konstruksjon for flaten `dimension`.
+    pub fn new_in(dimension: Dimension) -> Self {
+        match dimension {
+            Dimension::Plane => Self::new(),
+            Dimension::Space => Self::new_space(),
+        }
+    }
+
+    /// En konstruksjon å prøve en inntasting i uten å røre den ekte: kladden til `state`, med
+    /// id-er som ikke kolliderer med objektene der.
+    pub(crate) fn trial(state: &State) -> Self {
+        let next_id = state.objects.keys().map(|id| id.0).max().map_or(0, |id| id + 1);
+        Self { state: state.draft(), next_id, ..Self::default() }
+    }
+
+    /// Rommet konstruksjonen tolker i.
+    pub fn dimension(&self) -> Dimension {
+        self.state.dimension
+    }
+
+    /// Hører raden `expr` til rommet konstruksjonen tolker i? Det samme som inntastingen sjekker
+    /// først ([`crate::space`]), uten å lage noe: en CAS-rad som bare regnes ut og ikke tegnes,
+    /// går ellers aldri gjennom grensen. Feilen er `plane.spaceValue`, `plane.spaceVector`,
+    /// `space.planePoint` (med `rewrite` når raden kan skrives om) eller `space.planeOnly`.
+    pub fn check_room(&self, expr: &Expr) -> Result<(), GeoError> {
+        crate::space::gate_row(&self.state, expr)
+    }
+
+    /// Navnene automatiske navn ikke skal bruke, i tillegg til objektenes egne.
+    pub fn reserve_names(&mut self, names: BTreeSet<String>) {
+        self.reserved = names;
+    }
+
+    /// Er navnet tatt, av et objekt eller av en CAS-rad (se [`Self::reserve_names`])? Automatiske
+    /// navn bruker dette.
+    pub fn name_taken(&self, name: &str) -> bool {
+        self.find(name).is_some() || self.reserved.contains(name)
+    }
+
+    /// Er ingen navn reservert utenfor konstruksjonen akkurat nå?
+    pub fn reserved_names_is_empty(&self) -> bool {
+        self.reserved.is_empty()
+    }
+
+    pub(crate) fn reserved_names(&self) -> impl Iterator<Item = &String> {
+        self.reserved.iter()
+    }
+
+    /// Nummeret på gjeldende innhold. Det endres ved hver endring og kommer tilbake ved angring,
+    /// så eieren kan vite om innholdet er lagret.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Tekstradene i dokumentet.
+    pub fn rows(&self) -> &[TextRow] {
+        &self.state.rows
+    }
+
+    pub fn set_rows(&mut self, rows: Vec<TextRow>) {
+        if self.rows() == rows.as_slice() {
+            return;
+        }
+        // Radene har ingen krav som kan feile.
+        let _ = self.edit(|state| {
+            state.rows = rows.into();
+            Ok(())
+        });
+    }
+
+    /// Definisjonen skrevet som uttrykk, se [`State::definition_expr`].
+    pub fn definition_expr(&self, id: ObjectId) -> Result<Expr, GeoError> {
+        self.state.definition_expr(id)
+    }
+
+    /// Polylinjene som tegner en funksjon, likning, ulikhet eller parameterkurve i utsnittet.
+    pub fn curves(&self, id: ObjectId, view: &Viewport) -> Vec<Vec<(f64, f64)>> {
+        graph::curves(&self.state, id, view)
+    }
+
+    /// Endene av bitene til en funksjon med definisjonsmengde eller delt forskrift, som ringer på
+    /// grafen: fylt der funksjonen har verdien, åpen der grafen bare nærmer seg.
+    pub fn graph_ends(&self, id: ObjectId, view: &Viewport) -> Vec<graph::GraphEnd> {
+        graph::ends(&self.state, id, view)
+    }
+
+    /// Kopi uten historikk, brukt til forhåndsvisning.
+    pub(crate) fn scratch(&self) -> Construction {
+        Construction {
+            state: self.state.clone(),
+            next_id: self.next_id,
+            degrees: self.degrees,
+            view: self.view,
+            labeling: self.labeling,
+            reserved: self.reserved.clone(),
+            ..Construction::default()
+        }
+    }
+
+    // Oppslag.
+
+    pub fn len(&self) -> usize {
+        self.state.objects.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.state.objects.is_empty()
+    }
+
+    pub fn get(&self, id: ObjectId) -> Option<&GeoObject> {
+        self.state.objects.get(&id).map(|o| &**o)
+    }
+
+    pub fn value(&self, id: ObjectId) -> Option<&GeoValue> {
+        self.get(id).map(|o| &o.value)
+    }
+
+    pub fn find(&self, name: &str) -> Option<ObjectId> {
+        self.state.by_name(name).ok().map(|o| o.id)
+    }
+
+    /// Objektene i opprettelsesrekkefølge.
+    pub fn objects(&self) -> impl Iterator<Item = &GeoObject> {
+        self.state.objects.values().map(|o| &**o)
+    }
+
+    /// Viser objektet, eller noe det bygger på, et gammelt symbolsk svar?
+    pub fn is_pending(&self, id: ObjectId) -> bool {
+        let pending = &self.state.deferred.pending;
+        if pending.is_empty() {
+            return false;
+        }
+        let mut stack = vec![id];
+        let mut seen = BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if pending.contains(&id) {
+                return true;
+            }
+            if seen.insert(id) {
+                stack.extend(self.state.objects.get(&id).into_iter().flat_map(|o| &o.parents));
+            }
+        }
+        false
+    }
+
+    /// Rekkefølgen objektene kan gjenskapes i (foreldre før barn), f.eks. ved lagring.
+    pub fn topological_order(&self) -> Vec<ObjectId> {
+        self.state.topological_order()
+    }
+
+    /// `ids` og alt de bygger på, med foreldre foran barn. Figuren til en deloppgave i
+    /// besvarelsen viser dette (docs/besvarelse.md, K-figur).
+    pub fn lineage(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
+        let (mut seen, mut out) = (BTreeSet::new(), Vec::new());
+        for id in ids {
+            self.state.lineage(*id, &mut seen, &mut out);
+        }
+        out
+    }
+
+    /// Alt som forsvinner hvis `ids` slettes (objektene selv og alle avhengige).
+    pub fn deletion_set(&self, ids: &[ObjectId]) -> Vec<ObjectId> {
+        let existing: Vec<ObjectId> =
+            ids.iter().copied().filter(|id| self.state.objects.contains_key(id)).collect();
+        self.state.ordered(&self.state.closure(&existing))
+    }
+
+    // Uttrykk.
+
+    /// Parserkontekst der alle objektnavn, kommandoer og målefunksjoner er kjent. `x(A)` blir et
+    /// kall når `A` er et punkt eller en vektor.
+    pub fn parse_context(&self) -> ParseContext {
+        let mut ctx = parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)));
+        define_cell_commands(&mut ctx);
+        ctx
+    }
+
+    /// Tolk en inntasting med konstruksjonens navn.
+    pub fn parse(&self, text: &str) -> Result<Expr, ParseError> {
+        self.parse_over(&Arc::new(self.parse_context()), text)
+    }
+
+    /// Som [`Construction::parse`], med `base` fra [`Construction::parse_context`] bygget fra før.
+    /// Den koster like mye som antall objekter, så den som tolker mange tekster, bygger den én gang.
+    pub fn parse_over(&self, base: &Arc<ParseContext>, text: &str) -> Result<Expr, ParseError> {
+        let mut ctx = ParseContext::over(Arc::clone(base));
+        if let Some(name) = command_head(text) {
+            ctx.define_variable(name);
+        }
+        sheet::define_cells(&mut ctx, text);
+        parse_with(text, &ctx)
+    }
+
+    /// Tolk kanonisk tekst fra en lagret fil, f.eks. et synlighetsvilkår.
+    pub fn parse_stored(&self, text: &str) -> Result<Expr, ParseError> {
+        let mut ctx = self.parse_context();
+        sheet::define_cells(&mut ctx, text);
+        parse_stored(text, &ctx)
+    }
+
+    /// Valider og regn ut et tall­uttrykk. `NaN` betyr udefinert.
+    pub fn eval(&self, expr: &Expr) -> Result<f64, GeoError> {
+        expression::check_numeric(&self.state, expr)?;
+        eval_f64(expr, &self.env()).map_err(|e| GeoError::InvalidExpression(e.message()))
+    }
+
+    /// Verdien til et funksjonsobjekt, f.eks. ved plotting.
+    pub fn eval_function(&self, id: ObjectId, args: &[f64]) -> Option<f64> {
+        self.eval_function_checked(id, args).unwrap_or(Some(f64::NAN))
+    }
+
+    /// Som [`Construction::eval_function`], men sier fra når utregningen nådde taket for dybde
+    /// eller antall kall, i stedet for å svare `NaN`.
+    pub fn eval_function_checked(
+        &self,
+        id: ObjectId,
+        args: &[f64],
+    ) -> Result<Option<f64>, LimitReached> {
+        let env = GeoEnv::new(&self.state);
+        let value = env.function(id, args);
+        if env.limit_reached() { Err(LimitReached) } else { Ok(value) }
+    }
+
+    /// Evaluatormiljø med konstruksjonens tall, funksjoner og målefunksjoner.
+    pub fn env(&self) -> impl Env + '_ {
+        GeoEnv::new(&self.state)
+    }
+}
+
+/// Parserkontekst for objekter med gitte navn og typer.
+pub(crate) fn parse_context<'a>(
+    objects: impl IntoIterator<Item = (&'a str, ObjectKind)>,
+) -> ParseContext {
+    // Kommandoene kjennes uansett store og små bokstaver.
+    let mut ctx = crate::names::command_context();
+    // `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
+    ctx.read_numbered_names_as_factors();
+    crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
+    // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
+    // `A` er et punkt, ellers multiplikasjon.
+    crate::names::function_names()
+        .filter(|n| !expression::COORDINATES.contains(n))
+        .for_each(|name| ctx.define_function(name));
+    for (name, kind) in objects {
+        match kind {
+            ObjectKind::Function => ctx.define_function(name),
+            ObjectKind::Point | ObjectKind::Vector => ctx.define_point(name),
+            ObjectKind::Point3 | ObjectKind::Vector3 => ctx.define_point(name),
+            _ => ctx.define_variable(name),
+        }
+    }
+    ctx
+}
+
+/// `R2(f)` er forklaringsgraden, ikke cellen R2 ganget med `f`. Regnearket får ikke denne
+/// definisjonen.
+pub(crate) fn define_cell_commands(ctx: &mut ParseContext) {
+    crate::names::numbered_command_names().for_each(|name| ctx.define_cell_command(name));
+}
+
+/// Navnet i `navn = Kommando(…)`, så nye navn på flere bokstaver (`poly1`) leses som ett ord.
+fn command_head(text: &str) -> Option<&str> {
+    let (name, rest) = text.split_once('=')?;
+    let name = name.trim();
+    let (call, _) = rest.trim_start().split_once('(')?;
+    let call = call.trim_end();
+    let is_call = crate::names::is_command_in_any_case(call);
+    (is_call && is_valid_name(name)).then_some(name)
+}
+
+mod drag;
+mod history;
+#[cfg(test)]
+mod panic_tests;
+
+mod edit;
+mod state;
+pub(crate) use edit::{free_number, image_source};
+pub use state::{GeoObject, TextRow};
+pub(crate) use state::{State, literal, literal_value, normalize};

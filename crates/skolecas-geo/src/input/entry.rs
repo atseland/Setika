@@ -1,0 +1,352 @@
+//! Inntasting: `input`, klassifisering av uttrykket og kommandoer som lager objekter.
+
+use super::{
+    Intent, MAX_SUGGESTED, Parsed, Sliders, Suggestion, no_points, none_in_range, solution_name,
+    undefined_unless_created,
+};
+use crate::command::{self, Kind as GraphKind};
+use crate::compute;
+use crate::construction::literal_value;
+use crate::expression;
+use crate::graph;
+use crate::naming::typed_number_name;
+use crate::search::WHOLE_LINE;
+use crate::symbolic;
+use crate::{Construction, Dash, Definition, GeoError, ObjectId, ObjectKind};
+use skolecas_expr::Expr;
+use skolecas_expr::msg;
+
+impl Construction {
+    /// Utfør en inntasting der navn som ikke er definert avvises ([`Sliders::Reject`]).
+    pub fn input(&mut self, expr: Expr) -> Result<Vec<ObjectId>, GeoError> {
+        self.input_with(expr, Sliders::Reject)
+    }
+
+    /// Utfør en inntasting og gi id-ene til objektene den laget eller endret; det første er
+    /// hovedobjektet. En ny definisjon av et navn erstatter den gamle. Navn som ikke er definert,
+    /// blir glidere eller avvises, etter `sliders`. Alt blir ett angresteg.
+    ///
+    /// Å avvise er å gjøre det samme som å lage gliderne og så rulle alt tilbake: navnene i feilen
+    /// er nøyaktig dem inntastingen ellers ville laget glidere av, og en feil som ellers ville
+    /// kommet, kommer fortsatt først.
+    pub fn input_with(&mut self, expr: Expr, sliders: Sliders) -> Result<Vec<ObjectId>, GeoError> {
+        crate::paths::histogram_refusal(&self.state, &expr)?;
+        self.transaction(|c| {
+            let mut made = Vec::new();
+            let created = c.input_inner(expr, &mut made)?;
+            undefined_unless_created(sliders, made)?;
+            Ok(created)
+        })
+    }
+
+    fn input_inner(
+        &mut self,
+        expr: Expr,
+        made: &mut Vec<String>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        // `Farge`, `Vis`, `Skjul` og `SettVerdi`.
+        if let Some(changed) = self.input_action(&expr) {
+            return changed;
+        }
+        if let Some(created) = self.input_command(&expr, made)? {
+            return Ok(created);
+        }
+        self.input_value(expr, made)
+    }
+
+    fn input_value(
+        &mut self,
+        expr: Expr,
+        made: &mut Vec<String>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        let chosen = matches!(&expr, Expr::Assign { params: None, .. });
+        let Parsed { name, expr } = self.shape(expr, None)?;
+        if let Some(id) = name.as_deref().and_then(|n| self.find(n)) {
+            // Konstruerte objekter har ofte skjult navn; en inntasting skal ikke ta over et
+            // av dem uten at brukeren redigerer det.
+            let typed = self.get(id).is_some_and(|o| {
+                matches!(o.definition, Definition::Expression(_) | Definition::FreePoint { .. })
+            });
+            if !typed {
+                return Err(GeoError::NameInUse(name.unwrap_or_default()));
+            }
+            let mut changed = vec![id];
+            changed.extend(self.replace(id, expr, made)?);
+            if chosen {
+                self.mark_named(id)?;
+            }
+            self.require_result(id)?;
+            return Ok(changed);
+        }
+        // Id-en settes av før gliderne, så hovedobjektet står først i lista.
+        let id = ObjectId(self.next_id + 1);
+        self.next_id = id.0;
+        let slider_ids = self.add_missing_sliders(&expr, name.as_deref())?;
+        made.extend(self.names_of(&slider_ids));
+        // En løsning uten navn heter `L`.
+        let solution = symbolic::is_solution(&expr);
+        let definition = Definition::Expression(expr);
+        let name = match name {
+            Some(name) => Some(name),
+            None if solution => {
+                let taken = self.taken_names();
+                Some(solution_name(|n| taken.contains(n)))
+            }
+            None if compute::analyze(&self.state, &definition)?.kind == ObjectKind::Number => {
+                let taken = self.taken_names();
+                Some(typed_number_name(|n| taken.contains(n)))
+            }
+            None => None,
+        };
+        self.insert_at(id, name, definition)?;
+        if chosen {
+            self.mark_named(id)?;
+        }
+        self.dress(id, true)?;
+        self.require_result(id)?;
+        Ok([id].into_iter().chain(slider_ids).collect())
+    }
+
+    fn names_of(&self, ids: &[ObjectId]) -> Vec<String> {
+        ids.iter().filter_map(|id| self.get(*id)).map(|o| o.name.clone()).collect()
+    }
+
+    /// Redefiner `id` med et uttrykk; gir id-ene til nye glidere.
+    pub(super) fn replace(
+        &mut self,
+        id: ObjectId,
+        expr: Expr,
+        made: &mut Vec<String>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        let name = self.state.get(id)?.name.clone();
+        let sliders = self.add_missing_sliders(&expr, Some(&name))?;
+        made.extend(self.names_of(&sliders));
+        let was = self.state.get(id)?.kind;
+        self.redefine(id, Definition::Expression(expr))?;
+        self.dress(id, false)?;
+        // En strek som ble gitt automatisk følger ikke med til en ulikhet: randen får da den
+        // strekfamilien ulikheten selv tilsier.
+        if was != ObjectKind::Inequality && self.state.get(id)?.kind == ObjectKind::Inequality {
+            self.edit(|state| {
+                state.get_mut(id)?.style.look.dash = Dash::Auto;
+                Ok(())
+            })?;
+        }
+        Ok(sliders)
+    }
+
+    /// Hva uttrykket er som definisjon. Inntasting og redigering leser det likt.
+    pub(super) fn classify(&self, expr: &Expr) -> Result<Intent, GeoError> {
+        // Det som hører til det andre rommet, nektes først, med navnet (`A = (2, 1)`) og alt: en
+        // plankommando i rommet blir ellers lest som en konstruksjonskommando, og et tallpar til
+        // et fritt punkt, uten at uttrykket sjekkes.
+        crate::space::gate_row(&self.state, expr)?;
+        let value = match expr {
+            Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
+            other => other,
+        };
+        let Expr::Call { name: call, args } = value else { return Ok(Intent::Value) };
+        if crate::actions::is_action(call) {
+            return Ok(Intent::Action);
+        }
+        // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` av annet enn
+        // tre punkter statistikk; romkommandoer er vanlige uttrykk.
+        if !command::takes(&self.state, call, args) {
+            return Ok(match crate::space::split(&self.state, expr) {
+                Some(parts) => Intent::Split(parts),
+                None => Intent::Value,
+            });
+        }
+        if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
+            return Ok(Intent::Graph(kind, ids));
+        }
+        // `Skjæring(f, y = 2)`.
+        let found = match command::inline_graph_command(&self.state, call, args) {
+            Some(Ok(found)) if found.is_empty() => return Err(no_points()),
+            Some(found) => found,
+            None => command::interpret(&self.state, call, args),
+        };
+        match found {
+            Ok(definitions) => Ok(Intent::Commands(definitions)),
+            Err(_) if let Some(solution) = self.numbered_graph_solution(call, args) => {
+                solution.map(|found| Intent::Commands(vec![found]))
+            }
+            // `Avstand(A, B)` og lignende er også funksjoner i uttrykk.
+            Err(e) if expression::is_hook(call) => match expression::check(&self.state, value) {
+                Ok(_) => Ok(Intent::Value),
+                Err(_) => Err(e),
+            },
+            Err(_) if symbolic::takes_over(&self.state, call, args) => Ok(Intent::Value),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `Nullpunkt(f, 2)` og `Skjæring(f, g, 1)`: den ene løsningen med nummeret. `None` for andre
+    /// kall.
+    fn numbered_graph_solution(
+        &self,
+        call: &str,
+        args: &[Expr],
+    ) -> Option<Result<Definition, GeoError>> {
+        let [rest @ .., number] = args else { return None };
+        let index = literal_value(number).filter(|v| v.fract() == 0.0 && *v >= 1.0)? as usize;
+        // `GrafSkjæring(x^2, x + 2, 1)`.
+        if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
+            return Some(match found {
+                Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
+                Ok(_) => Err(no_points()),
+                Err(e) => Err(e),
+            });
+        }
+        let (kind, ids) = command::graph_command(&self.state, call, rest)?;
+        let (from, to) = WHOLE_LINE;
+        let mut found = graph::definitions(&self.state, kind, &ids, from, to);
+        Some(match index <= found.len() {
+            true => Ok(found.swap_remove(index - 1)),
+            false if found.is_empty() => {
+                Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points))
+            }
+            false => Err(no_points()),
+        })
+    }
+
+    /// Lag objektene en kommando gir. Et skrevet navn går til det første; finnes det fra før,
+    /// får det kommandoens ene løsning.
+    fn input_definitions(
+        &mut self,
+        name: Option<String>,
+        definitions: Vec<Definition>,
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        if let Some(id) = name.as_deref().and_then(|n| self.find(n)) {
+            let [definition] = definitions.as_slice() else {
+                return Err(GeoError::NameInUse(name.unwrap_or_default()));
+            };
+            self.redefine(id, definition.clone())?;
+            return Ok(vec![id]);
+        }
+        let mut created = Vec::new();
+        for (i, definition) in definitions.into_iter().enumerate() {
+            let name = name.clone().filter(|_| i == 0);
+            created.extend(self.add_with_companions(name, definition)?);
+        }
+        Ok(created)
+    }
+
+    /// Kommandoer på øverste nivå (`M = Midtpunkt(A, B)`). `None` for andre uttrykk.
+    fn input_command(
+        &mut self,
+        expr: &Expr,
+        made: &mut Vec<String>,
+    ) -> Result<Option<Vec<ObjectId>>, GeoError> {
+        let name = match expr {
+            Expr::Assign { name, params: None, .. } => Some(name.clone()),
+            _ => None,
+        };
+        let intent = self.classify(expr)?;
+        // Like grafer sies fra om før det søkes: et numerisk søk kan finne «skjæringer» i
+        // avrundingsstøyen (L3-C-3). Prøvepunktene alene avgjør ikke (`x` og `x + 10^-15·x` er
+        // like i alle), så hele grafen må være bevist lik, med samme definisjonsmengde
+        // (runde 1 og 2, [`graph::coincide`]).
+        if let Intent::Graph(GraphKind::Intersections, ids) = &intent
+            && let [a, b] = ids.as_slice()
+            && self.same_graph(*a, *b)
+            && graph::coincide(&self.state, *a, *b)
+        {
+            return Err(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+        }
+        let created = match intent {
+            // Handlingene er utført før.
+            Intent::Value | Intent::Action => return Ok(None),
+            Intent::Graph(kind, ids) if name.is_none() => self.graph_command(kind, &ids)?,
+            // Et skrevet navn skal brukes, også når punktet finnes fra før.
+            Intent::Graph(kind, ids) => {
+                let (from, to) = WHOLE_LINE;
+                let mut found = graph::definitions(&self.state, kind, &ids, from, to);
+                found.truncate(MAX_SUGGESTED);
+                if found.is_empty() {
+                    return Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points));
+                }
+                self.input_definitions(name, found)?
+            }
+            Intent::Commands(definitions) => self.input_definitions(name, definitions)?,
+            Intent::Split(parts) => {
+                let mut created = Vec::new();
+                for part in parts {
+                    created.extend(self.input_value(part, made)?);
+                }
+                created
+            }
+        };
+        Ok(Some(created))
+    }
+
+    fn graph_command(
+        &mut self,
+        kind: GraphKind,
+        ids: &[ObjectId],
+    ) -> Result<Vec<ObjectId>, GeoError> {
+        let (from, to) = WHOLE_LINE;
+        let created = match (kind, ids) {
+            (GraphKind::Roots, [f]) => self.graph_points(*f, None, Suggestion::Roots, from, to)?,
+            (GraphKind::Extrema, [f]) => {
+                self.graph_points(*f, None, Suggestion::Extrema, from, to)?
+            }
+            (GraphKind::Intersections, [a, b]) => {
+                let (a, b) =
+                    if self.get(*a).is_some_and(graph::is_graph) { (*a, *b) } else { (*b, *a) };
+                self.graph_points(a, Some(b), Suggestion::Intersections, from, to)?
+            }
+            _ => Vec::new(),
+        };
+        if created.is_empty() {
+            return Err(self.nothing_in_range(kind, ids).unwrap_or_else(no_points));
+        }
+        Ok(created)
+    }
+
+    /// Faller to grafer sammen? Sant når de har samme verdi (innenfor avrundingsfeil) i minst fem
+    /// av seksten ujevnt plasserte prøvepunkter der begge er definert.
+    fn same_graph(&self, a: ObjectId, b: ObjectId) -> bool {
+        let both = [a, b].iter().all(|id| self.get(*id).is_some_and(graph::is_graph));
+        if !both {
+            return false;
+        }
+        let mut compared = 0;
+        for k in 0..16 {
+            let x = -9.37 + 1.213 * f64::from(k);
+            let (Some(fa), Some(fb)) = (self.eval_function(a, &[x]), self.eval_function(b, &[x]))
+            else {
+                return false;
+            };
+            if !fa.is_finite() || !fb.is_finite() {
+                continue;
+            }
+            // Bare avrundingsstøy (noen få ulp), så `x^2 + 10^13` og `x^2 + 10^13 + 1` ikke regnes
+            // som like, mens `(x + 1)^2` og `x^2 + 2x + 1` gjør det.
+            if (fa - fb).abs() > 64.0 * f64::EPSILON * (1.0 + fa.abs().max(fb.abs())) {
+                return false;
+            }
+            compared += 1;
+        }
+        compared >= 5
+    }
+
+    /// Feilen å melde når grafen bare kunne søkes numerisk; `None` når alle løsninger er prøvd.
+    pub(super) fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
+        // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke. Er de bare like
+        // der begge er definert (`x` og `x²/x`, eller `g` med definisjonsmengde), sies det.
+        if let (GraphKind::Intersections, [a, b]) = (kind, ids) {
+            if self.same_graph(*a, *b) && graph::coincide(&self.state, *a, *b) {
+                return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+            }
+            if graph::overlap(&self.state, *a, *b) {
+                return Some(GeoError::InvalidDefinition(msg!("geo.graphsOverlap")));
+            }
+        }
+        let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
+        graph::limited_search(&self.state, &definition)?;
+        let (from, to) = WHOLE_LINE;
+        let (_, flags) = graph::watching(|| graph::definitions(&self.state, kind, ids, from, to));
+        Some(none_in_range(kind, flags.incomplete))
+    }
+}

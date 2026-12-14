@@ -1,0 +1,49 @@
+//! Grafer `y = f(x)`, kurver og områder: numerikken kommer fra `skolecas-num`.
+
+mod answer;
+mod curves;
+mod features;
+mod intersect;
+mod roots;
+mod source;
+
+pub(crate) use answer::{SharedSearches, Unshared, watching};
+pub use curves::GraphEnd;
+pub(crate) use curves::{curves, distance, ends, graph_point};
+pub use features::{GraphFeatures, Turning};
+pub(crate) use features::{
+    features, intersections, limited_search, needs_engine, uses_view, y_intercept,
+};
+pub(crate) use roots::{
+    coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
+};
+pub(crate) use source::{is_graph, meets_graphs};
+
+#[cfg(test)]
+mod tests {
+    use crate::Construction;
+
+    #[test]
+    fn points_sharing_a_search_follow_the_graph() {
+        let mut c = Construction::new();
+        for text in ["a = 1", "f(x) = x^2 - a", "N = Nullpunkt(f)"] {
+            let expr = c.parse(text).expect("tolkes");
+            c.input(expr).expect("legges inn");
+        }
+        let a = c.find("a").expect("a");
+        let roots = |c: &Construction| -> Vec<f64> {
+            let mut x: Vec<f64> =
+                c.objects().filter_map(|o| o.value.as_point().map(|p| p.x)).collect();
+            x.sort_by(f64::total_cmp);
+            x
+        };
+        assert_eq!(roots(&c).len(), 2);
+        // Innenfor gliderens grenser.
+        for value in [4.0, 5.0] {
+            c.set_number(a, value).expect("glider");
+            let found = roots(&c);
+            assert!((found[0] + value.sqrt()).abs() < 1e-6, "{found:?}");
+            assert!((found[1] - value.sqrt()).abs() < 1e-6, "{found:?}");
+        }
+    }
+}
