@@ -110,6 +110,20 @@ fn point_at(s: &Session, name: &str) -> Option<(f64, f64)> {
 }
 
 #[test]
+fn a_new_object_that_takes_a_deleted_objects_name_is_not_the_rows() {
+    // A3: raden peker på objektet med id, ikke navn.
+    let mut s = Session::new();
+    cas(&mut s, "point", &[(1.0, 1.0)]);
+    assert!(s.cas_delete(1));
+    assert_eq!(click(&mut s, "point", 5.0, 5.0), ToolStatus::Created);
+    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
+    // En ny rad regner ut og oppdaterer radene; det nye punktet flyttes ikke.
+    assert!(matches!(s.cas_eval(2, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(point_at(&s, "A"), Some((5.0, 5.0)));
+    assert_eq!(inputs(&s).len(), 2);
+}
+
+#[test]
 fn a_renamed_object_stays_the_rows_and_the_row_takes_the_new_name() {
     // A3: raden følger objektet når det får nytt navn.
     let mut s = Session::new();
@@ -307,6 +321,20 @@ fn tool_rows_survive_saving_and_opening() {
     assert!(loaded.cas_delete(1));
     assert_eq!(names(&loaded), ["C"]);
     std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn deleting_a_row_takes_the_points_it_made_and_one_undo_restores_all() {
+    // Punktene verktøyet lagde under raden («Punkter»), går med raden.
+    let mut s = Session::new();
+    circle(&mut s);
+    assert_eq!(new_points(&s.cas_rows()[0]).as_deref(), Some("Punkter: A = (0, 0), B = (4, 0)"));
+    assert!(s.cas_delete(1));
+    assert!(names(&s).is_empty() && inputs(&s).is_empty(), "{:?}", names(&s));
+    assert!(s.undo());
+    assert_eq!(names(&s), ["A", "B", "c"]);
+    assert_eq!(inputs(&s), ["c := Sirkel(A, B)"]);
+    assert!(s.cas_rows()[0].shown);
 }
 
 #[test]
