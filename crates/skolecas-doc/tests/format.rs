@@ -187,6 +187,7 @@ fn full_task() -> Task {
                 interpretation: Some(Interpretation::Definition),
                 flipped: true,
                 included: Some(false),
+                probability: Some(json!({"distribution": "poisson", "mode": "left", "b": "2"})),
                 mode: CasMode::Numeric,
                 output: Some(CasOutput {
                     text: "x = 1.41".into(),
@@ -294,6 +295,7 @@ fn json_uses_the_agreed_names() {
     assert_eq!(task["answers"]["a"], "x = 2 – æøå");
     assert_eq!(task["figures"]["b"], json!({"xmin": -1.0, "xmax": 4.0, "ymin": -2.0, "ymax": 3.0}));
     assert_eq!(task["plane"]["casRows"][0]["included"], false);
+    assert_eq!(task["plane"]["casRows"][0]["probability"]["distribution"], "poisson");
     assert_eq!(task["name"], "Oppgave 1 – æøå");
     assert_eq!(task["plane"]["casRows"][0]["mode"], "numeric");
     assert_eq!(task["layout"]["subApp"], "3d");
@@ -797,6 +799,7 @@ fn markdown_export_escapes_table_syntax() {
             interpretation: None,
             flipped: false,
             included: None,
+            probability: None,
             unknown: UnknownFields::new(),
         },
         full_task().plane.cas_rows.remove(0),
