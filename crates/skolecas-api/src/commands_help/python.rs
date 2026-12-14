@@ -1,7 +1,7 @@
 //! Python-kategorien i kommandohjelpen. Innholdet ligger i `ui/src/components/python/pythonHelp.json`,
 //! som også e2e-testen kjører eksemplene fra; den fila er eneste kilde.
 //!
-//! Python-navnene (`sum`, `min`, `sqrt` …) ligger bevisst utenfor `registry::ENTRIES`: kommandonavn
+//! Python-navnene (`sum`, `min`, `sqrt` …) ligger bevisst utenfor `registry::entries()`: kommandonavn
 //! sammenlignes uten hensyn til store og små bokstaver, og de ville kollidert med CAS-kommandoene.
 //! De vises bare når hjelpen spør om kategorien `python`, og id-ene har forstavelsen `python:`.
 

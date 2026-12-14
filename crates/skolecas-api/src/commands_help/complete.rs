@@ -286,9 +286,8 @@ fn own_names(session: &Session, field: Field) -> Vec<Own> {
 fn is_finished(word: &str, own: &[Own], field: Field) -> bool {
     const WORDS: &[&str] =
         &["og", "eller", "ikke", "and", "or", "not", "sann", "usann", "true", "false", "ans"];
-    let constant = registry::ENTRIES
-        .iter()
-        .any(|e| e.kind == Kind::Constant && e.all_names().any(|n| n == word));
+    let constant =
+        registry::entries().any(|e| e.kind == Kind::Constant && e.all_names().any(|n| n == word));
     // `ab` med a og b definert er et produkt.
     let product = word.chars().count() == MIN_WORD
         && word
@@ -407,7 +406,7 @@ fn suggestions(
         ));
     }
 
-    for entry in registry::ENTRIES {
+    for entry in registry::entries() {
         let forms = entry.forms_in(field);
         if forms.is_empty() || entry.interface && session.selected_surface() != SurfaceKind::Plane {
             continue;
