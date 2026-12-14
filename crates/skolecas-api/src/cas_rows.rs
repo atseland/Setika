@@ -167,42 +167,18 @@ impl Locals {
         (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
     }
 
-    /// `name` er definert med `definition`, regnet ut. Holder den et uttrykk med en bokstav
-    /// (`g := Deriver(f)` gir `3x²`), er `name(` et kall i radene under, ikke et produkt (T2-C-1).
-    fn holds(&mut self, name: &str, definition: &Definition) {
-        let expression = match definition.pieces.as_slice() {
-            [piece] if piece.condition.is_none() => &piece.value,
-            _ => return,
-        };
-        let plain = !matches!(
-            expression,
-            Expr::Tuple(_)
-                | Expr::List(_)
-                | Expr::Matrix(_)
-                | Expr::Equation { .. }
-                | Expr::Relation { .. }
-                | Expr::Interval { .. }
-                | Expr::Assign { .. }
-                | Expr::Text(_)
-        );
-        if definition.params.is_none()
-            && definition.sequence.is_none()
-            && plain
-            && !expression.free_symbols().is_empty()
-        {
-            self.context.define_holding(name);
-        }
-    }
-
     /// Rad `row` (fra 1) er gjennomgått: navnet den definerer og objektene den eier, er definert
     /// for radene under. `defined` er `None` for en rad som ikke definerer noe, og for en som feiler
-    /// på R-a.
-    fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool)>) {
-        if let Some((name, function, sequence)) = defined {
+    /// på R-a. Den er navnet, om det er en funksjon, om det er en følge og om det holder et
+    /// uttrykk ([`holding`]).
+    fn pass(&mut self, row: usize, defined: Option<(&str, bool, bool, bool)>) {
+        if let Some((name, function, sequence, holding)) = defined {
             self.names.insert(name.to_owned(), function);
             // Siste definisjon gjelder, som i `names`.
             if function {
                 self.context.define_function(name);
+            } else if holding {
+                self.context.define_holding(name);
             } else {
                 self.context.define_variable(name);
             }
@@ -717,11 +693,50 @@ fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bo
     cas_engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
 }
 
+/// Holder `expr`, en definisjon uten parametre (`g := Deriver(f)`), noe annet enn et tall? Da er
+/// `g(` et kall i radene under, ikke et produkt (T2-C-1). Avgjøres fra teksten og radene over,
+/// ikke fra svaret, så svaret, objektet raden viser og mattefeltet leser raden likt. Et tall er
+/// tall, konstanter, regning med dem, innebygde funksjoner av dem og navn som selv er tall:
+/// `K := 5000` gir `K(1 + 0.05)` som produkt, som før.
+fn holding(expr: &Expr, locals: &Locals) -> bool {
+    let Expr::Assign { params: None, pieces, .. } = expr else { return false };
+    let [piece] = pieces.as_slice() else { return false };
+    let plain = !matches!(
+        piece.value,
+        Expr::Tuple(_)
+            | Expr::List(_)
+            | Expr::Matrix(_)
+            | Expr::Equation { .. }
+            | Expr::Relation { .. }
+            | Expr::Interval { .. }
+            | Expr::Assign { .. }
+            | Expr::Text(_)
+    );
+    piece.condition.is_none() && plain && !is_number(&piece.value, locals)
+}
+
+/// Er `e` beviselig et tall, lest som tekst ([`holding`])?
+fn is_number(e: &Expr, locals: &Locals) -> bool {
+    let context = locals.context();
+    match e {
+        Expr::Number(_) | Expr::Constant(_) => true,
+        Expr::Symbol(name) => context.is_variable(name) && !context.is_holding(name),
+        Expr::Unary { expr, .. } => is_number(expr, locals),
+        Expr::Binary { lhs, rhs, .. } => is_number(lhs, locals) && is_number(rhs, locals),
+        Expr::Call { name, args } => {
+            is_builtin_function(name) && args.iter().all(|a| is_number(a, locals))
+        }
+        _ => false,
+    }
+}
+
 /// Det første kallet i raden med form som en kommando (`Nullpunkter`, `Tull`) som verken er en
 /// kommando, en innebygd funksjon eller et navn radene over eller figuren definerer (T2-C-5).
-/// Bare teksten eleven skrev sjekkes: svar satt inn med `$n` har egne kallnavn (`Når`).
-fn unknown_command(expr: &Expr, locals: &Locals) -> Option<Message> {
+/// Bare teksten eleven skrev sjekkes: svar satt inn med `$n` har egne kallnavn (`Når`). Navnet
+/// raden selv definerer (`own`), er ikke ukjent: `Saldo(1) := 100` starter følgen `Saldo`.
+fn unknown_command(expr: &Expr, locals: &Locals, own: Option<&str>) -> Option<Message> {
     if let Expr::Call { name, .. } = expr
+        && own != Some(name.as_str())
         && skolecas_expr::is_command_name(name)
         && commands::named(name).next().is_none()
         && !skolecas_cas::is_command(name)
@@ -732,7 +747,7 @@ fn unknown_command(expr: &Expr, locals: &Locals) -> Option<Message> {
     {
         return Some(msg!("cas.unknownCommand", name = name));
     }
-    expr.children().into_iter().find_map(|c| unknown_command(c, locals))
+    expr.children().into_iter().find_map(|c| unknown_command(c, locals, own))
 }
 
 /// Rad `row` (fra 1), lest som `expr` (`None` når den ikke kan leses), er gjennomgått: det den
@@ -748,7 +763,7 @@ fn advance(
     let defined = expr.filter(|_| redefined.is_none()).and_then(|e| {
         let (name, function) = defines(&saved.input, saved.mode, e)?;
         let sequence = cas_sequences::classify(&saved.input, saved.mode, e).is_some();
-        Some((name, function, sequence))
+        Some((name, function, sequence, holding(e, locals)))
     });
     locals.pass(row, defined);
     redefined
@@ -1636,10 +1651,7 @@ fn pass(
                     None => sequential.remove(name),
                 };
             }
-            locals.pass(row, trace.passed.as_ref().map(|(n, f, s)| (n.as_str(), *f, *s)));
-            if let (Some((name, false, _)), Some(definition)) = (&trace.passed, &trace.after) {
-                locals.holds(name, definition);
-            }
+            locals.pass(row, trace.passed.as_ref().map(|(n, f, s, h)| (n.as_str(), *f, *s, *h)));
             for name in locals.owned_by(row) {
                 if !sequential.contains_key(name)
                     && let Some(d) = figure_definitions.get(name)
@@ -1694,7 +1706,8 @@ fn pass(
                     .filter(|_| redefined.is_none())
                     .map(|(name, function)| {
                         let sequence = cas_sequences::classify(&saved.input, saved.mode, &expr);
-                        (name.to_owned(), function, sequence.is_some())
+                        let holds = holding(&expr, &locals);
+                        (name.to_owned(), function, sequence.is_some(), holds)
                     });
                 sliders = used_sliders(saved, &expr, c, &locals);
                 let latex = input_latex(&saved.input, &expr, &refs);
@@ -1715,7 +1728,10 @@ fn pass(
                 let already = redefined
                     .as_ref()
                     .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at))
-                    .or_else(|| unknown_command(&expr, &locals));
+                    .or_else(|| {
+                        let own = passed.as_ref().map(|(name, ..)| name.as_str());
+                        unknown_command(&expr, &locals, own)
+                    });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
                 let wrong_room = room_error(c, saved, &expr, &locals);
@@ -1825,7 +1841,7 @@ fn pass(
                     _ => outcome,
                 };
                 let outcome = match &passed {
-                    Some((name, _, _)) => {
+                    Some((name, ..)) => {
                         local_marks.insert(name.clone(), figure.clone());
                         let outcome = match &sequence {
                             Some(row) => define_sequence(row, outcome, &mut sequential),
@@ -1856,11 +1872,10 @@ fn pass(
         };
         locals.pass(
             row,
-            passed.as_ref().map(|(name, function, seq)| (name.as_str(), *function, *seq)),
+            passed
+                .as_ref()
+                .map(|(name, function, seq, holds)| (name.as_str(), *function, *seq, *holds)),
         );
-        if let (Some((name, false, _)), Some(definition)) = (&passed, &after) {
-            locals.holds(name, definition);
-        }
         // Objektene raden eier, ses av radene under (R-b).
         for name in locals.owned_by(row) {
             if !sequential.contains_key(name)
@@ -2015,8 +2030,9 @@ struct Trace {
     result: Option<Expr>,
     /// Objektene i figuren svaret bygger på (`from_figure`), som radene som bruker den, arver.
     marks: BTreeSet<String>,
-    /// Navnet raden definerer for radene under, om det er en funksjon og om det er en følge.
-    passed: Option<(String, bool, bool)>,
+    /// Navnet raden definerer for radene under, om det er en funksjon, om det er en følge og om
+    /// det holder et uttrykk ([`holding`]).
+    passed: Option<(String, bool, bool, bool)>,
     /// Definisjonen av `passed` radene under ser etter raden; `None` når navnet er tatt bort.
     after: Option<Definition>,
     parameterized: Option<Definition>,

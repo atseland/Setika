@@ -59,10 +59,12 @@ fn a_name_holding_an_expression_is_called() {
     check(&[
         (&with("Løs(g(x) = 12)"), "gives x = -2 ∨ x = 2"),
         (&with("g(2)"), "equals 12"),
+        (&with("2g(x)"), "equals 6*x^2"),
+        (&[&derived[..], &["h(x) := g(x) + 1", "h(1)"]].concat(), "equals 4"),
         (&["f(x) := x^3", "g := f'(x)", "Løs(g(x) = 12)"], "gives x = -2 ∨ x = 2"),
         (&["f := x^2 + 1", "f(3)"], "equals 10"),
         (&["f := x^2 + 1", "Løs(f(x) = 10)"], "gives x = -3 ∨ x = 3"),
-        (&[regression, "Løs(p(x) = 3000)"], "approx x = 9.700487733"),
+        (&[regression, "Løs(p(x) = 3000)"], "gives x = 9.700487733"),
         (&["A := π r^2", "A(3)"], "equals 9*π"),
         (&["k := a x", "k(2)"], "equals 2*a"),
         // To frie symboler uten x: ikke et kall, og ikke et produkt.
@@ -71,7 +73,30 @@ fn a_name_holding_an_expression_is_called() {
         (&["a := 3", "a(2)"], "equals 6"),
         (&["a := 3", "a(x + 1)"], "gives f(x) = 3*x + 3"),
         (&["K := 5000", "K(1 + 0.05)^2"], "equals 5512.5"),
+        (&["r := 2", "A := π r^2", "A(3)"], "equals 12*π"),
+        // Et navn som holder en kommando, kalles; er verdien et tall, ganges den, også i en
+        // potens: `s(2)^2` er `s·2²`, som før.
+        (&["s := Sum(k; k, 1, 10)", "s(2)"], "equals 110"),
+        (&["s := Sum(k; k, 1, 10)", "s(2)^2"], "equals 220"),
     ]);
+}
+
+/// T2-C-1: raden `g(2)` er et tall, ikke en funksjon som tegnes. Objektet leses fra teksten
+/// uten å regne den ut, og må lese `g(` som kall, som svaret gjør.
+#[test]
+fn a_called_name_is_not_drawn_as_a_product() {
+    let mut session = Session::new();
+    let rows = ["f(x) := x^3", "g := Deriver(f)", "g(2)"];
+    let mut last = None;
+    for (i, text) in rows.iter().enumerate() {
+        let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+            panic!("{text}")
+        };
+        last = Some(to_value(row).unwrap());
+    }
+    let row = last.unwrap();
+    assert_eq!(answer(&row), "equals 12");
+    assert!(row.get("object").is_none_or(Value::is_null), "{row}");
 }
 
 /// T2-C-1: også når en rad over endres og radene regnes ut på nytt.
@@ -122,6 +147,8 @@ fn unknown_commands_are_errors() {
         // Uendret: kjente kommandoer, egne funksjoner og ukjente funksjoner med liten bokstav.
         (&[f, "Derivert(f)"], "equals 3*x^2 - 3"),
         (&["Kost(x) := 2x + 3", "Kost(2)"], "equals 7"),
+        (&["Kost(x) = 2x + 3", "Kost(2)"], "equals 7"),
+        (&["Saldo(1) := 100", "Saldo(n) := Saldo(n-1)*1.05", "Saldo(3)"], "equals 441/4"),
         (&["g(a)"], "equals g(a)"),
     ]);
 }

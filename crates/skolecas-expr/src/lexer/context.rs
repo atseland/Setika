@@ -55,16 +55,19 @@ impl ParseContext {
         self.calls.insert(name);
     }
 
-    /// Registrer en variabel som holder et uttrykk med en bokstav: `navn(` blir et kall.
+    /// Registrer en variabel som holder noe annet enn et tall (`g := Deriver(f)`): `navn(` blir
+    /// et kall.
     pub fn define_holding(&mut self, name: impl Into<String>) {
         let name = name.into();
         self.define_variable(name.clone());
         self.holding.insert(name);
     }
 
-    pub(super) fn is_holding(&self, name: &str) -> bool {
+    /// Er `name` en variabel som holder et uttrykk ([`ParseContext::define_holding`])?
+    pub fn is_holding(&self, name: &str) -> bool {
         self.holding.contains(name)
             || !self.functions.contains(name)
+                && !self.variables.contains(name)
                 && self.base.as_ref().is_some_and(|b| b.is_holding(name))
     }
 

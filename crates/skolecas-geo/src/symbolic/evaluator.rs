@@ -190,6 +190,21 @@ impl Evaluator<'_> {
                 }
             }
             Expr::Call { name, args } => self.call(name, args, bound, keep, depth)?,
+            // `s(2)^2` der `s` holder et tall, er `s·2²`, som da `s(` ble lest som et produkt
+            // (T2-C-1); kallet i `call` ville gitt `(s·2)²`.
+            Expr::Binary { op: BinaryOp::Pow, lhs, rhs }
+                if let Expr::Call { name, args } = lhs.as_ref()
+                    && let [argument] = args.as_slice()
+                    && reading(name, args, self.lookup).is_none()
+                    && self.lookup.hook(name, args).is_none()
+                    && let Some(Binding::Value(value)) = self.binding(name, depth)?
+                    && let value = self.walk(&value, &Names::new(), keep, depth + 1)?
+                    && value.free_symbols().is_empty() =>
+            {
+                let argument = self.walk(argument, bound, keep, depth)?;
+                let exponent = self.walk(rhs, bound, keep, depth)?;
+                Expr::binary(BinaryOp::Mul, value, Expr::binary(BinaryOp::Pow, argument, exponent))
+            }
             Expr::Assign { params: Some(params), .. } => {
                 let mut inner = bound.clone();
                 inner.extend(params.iter().cloned());
