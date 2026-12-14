@@ -21,7 +21,8 @@ use skolecas_expr::format::{Precision, number_text};
 
 use crate::format::{decimal_text, tidy_coordinates};
 
-use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, grid, object};
+use crate::render::grid;
+use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, object};
 use skolecas_doc::Language;
 use speech::{Spoken, speak, speak_answer, speak_conditions};
 

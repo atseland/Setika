@@ -15,7 +15,7 @@ use skolecas_num::{
 };
 
 use crate::format::decimal_text;
-use crate::sheet::{list_of_cells, numeric_rows, parse_range};
+use crate::panels::sheet::{list_of_cells, numeric_rows, parse_range};
 use crate::{ErrorDto, Host, Session, ValueDto};
 
 /// Begynnelsen på navnet punktene fra en regresjon får; ordet er det samme på alle språkene.

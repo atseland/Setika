@@ -26,23 +26,23 @@ const SETTINGS: &str = "skolecas-api/src/settings.rs";
 const MODEL: &str = "skolecas-doc/src/model.rs";
 const PROPS: &str = "skolecas-api/src/props.rs";
 const LOOK: &str = "skolecas-geo/src/look.rs";
-const EXAM: &str = "skolecas-api/src/exam/record.rs";
-const SHEET: &str = "skolecas-api/src/sheet.rs";
-const STATS: &str = "skolecas-api/src/stats.rs";
-const TABLE: &str = "skolecas-api/src/table.rs";
-const REGRESSION: &str = "skolecas-api/src/regression.rs";
+const EXAM: &str = "skolecas-api/src/assignments/exam/record.rs";
+const SHEET: &str = "skolecas-api/src/panels/sheet.rs";
+const STATS: &str = "skolecas-api/src/panels/stats.rs";
+const TABLE: &str = "skolecas-api/src/panels/table.rs";
+const REGRESSION: &str = "skolecas-api/src/panels/regression.rs";
 const TOOLS: &str = "skolecas-api/src/custom_tools.rs";
-const ANIMATE: &str = "skolecas-api/src/animate.rs";
+const ANIMATE: &str = "skolecas-api/src/render/animate.rs";
 const PERSPECTIVES: &str = "skolecas-api/src/perspectives.rs";
 const PROTOCOL: &str = "skolecas-api/src/protocol.rs";
 const SNAPSHOT: &str = "skolecas-api/src/snapshot.rs";
-const SPACE: &str = "skolecas-api/src/space.rs";
+const SPACE: &str = "skolecas-api/src/render/space.rs";
 const PROBABILITY: &str = "skolecas-api/src/probability/dto.rs";
 const CHART: &str = "skolecas-api/src/probability/chart.rs";
 const HYPOTHESIS: &str = "skolecas-api/src/hypothesis.rs";
-const PYTHON: &str = "skolecas-api/src/python.rs";
-const PYTHON_GRAPHICS: &str = "skolecas-api/src/python_graphics.rs";
-const FILES: &str = "skolecas-api/src/files.rs";
+const PYTHON: &str = "skolecas-api/src/panels/python.rs";
+const PYTHON_GRAPHICS: &str = "skolecas-api/src/panels/python_graphics.rs";
+const FILES: &str = "skolecas-api/src/storage/files.rs";
 const HELP: &str = "skolecas-api/src/commands_help.rs";
 const COMPLETE: &str = "skolecas-api/src/commands_help/complete.rs";
 
@@ -90,14 +90,14 @@ const TYPES: &[Entry] = &[
     out(DTO, "DocumentState", "DocumentState"),
     out(DTO, "CalcDto", "CalcAnswer"),
     out(DTO, "CalcTranslation", "CalcTranslation"),
-    out("skolecas-api/src/calculator/history.rs", "CalcEntry", "CalcEntry"),
-    out("skolecas-api/src/calculator/history.rs", "CalcRun", "CalcRun"),
-    out("skolecas-api/src/conic.rs", "ConicSubtype", "ConicSubtype"),
-    out("skolecas-api/src/conic.rs", "ConicDto", "ConicInfo"),
-    out("skolecas-api/src/appdata.rs", "NoticeKind", "NoticeKind"),
-    out("skolecas-api/src/appdata.rs", "AppNotice", "AppNotice"),
+    out("skolecas-api/src/panels/calculator/history.rs", "CalcEntry", "CalcEntry"),
+    out("skolecas-api/src/panels/calculator/history.rs", "CalcRun", "CalcRun"),
+    out("skolecas-api/src/render/conic.rs", "ConicSubtype", "ConicSubtype"),
+    out("skolecas-api/src/render/conic.rs", "ConicDto", "ConicInfo"),
+    out("skolecas-api/src/storage/appdata.rs", "NoticeKind", "NoticeKind"),
+    out("skolecas-api/src/storage/appdata.rs", "AppNotice", "AppNotice"),
     out(FILES, "Done", "Done"),
-    out("skolecas-api/src/sheet/files.rs", "CsvImport", "CsvImport"),
+    out("skolecas-api/src/panels/sheet/files.rs", "CsvImport", "CsvImport"),
     out(PYTHON, "PythonCode", "PythonCode"),
     out(PYTHON, "PythonOpened", "PythonOpened"),
     input(PYTHON_GRAPHICS, "SeriesKind", "SeriesKind"),
@@ -108,22 +108,22 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/flow.rs", "DeleteReport", "DeleteReport"),
     out("skolecas-api/src/flow.rs", "Substitution", "Substitution"),
     input(SNAPSHOT, "Known", "Known"),
-    out("skolecas-api/src/tasks.rs", "TaskDto", "Task"),
-    out("skolecas-api/src/tasks.rs", "TaskList", "TaskList"),
-    out("skolecas-api/src/subtasks.rs", "SubtaskRow", "SubtaskRow"),
-    out("skolecas-api/src/subtasks.rs", "Subtask", "Subtask"),
-    out("skolecas-api/src/subtasks.rs", "Subtasks", "Subtasks"),
-    out("skolecas-api/src/answers.rs", "AnswerRow", "AnswerRow"),
-    out("skolecas-api/src/answers.rs", "AnswerSection", "AnswerSection"),
-    out("skolecas-api/src/answers.rs", "OrphanAnswer", "OrphanAnswer"),
-    out("skolecas-api/src/answers.rs", "AnswerView", "AnswerView"),
-    out("skolecas-api/src/answers.rs", "FigureDto", "Figure"),
-    input("skolecas-api/src/delivery.rs", "HeaderDto", "DeliveryHeader"),
-    out("skolecas-api/src/delivery.rs", "DeliveryRow", "DeliveryRow"),
-    out("skolecas-api/src/delivery.rs", "DeliverySection", "DeliverySection"),
-    out("skolecas-api/src/delivery.rs", "DeliveryCell", "DeliveryCell"),
-    out("skolecas-api/src/delivery.rs", "DeliveryTask", "DeliveryTask"),
-    out("skolecas-api/src/delivery.rs", "DeliveryView", "DeliveryView"),
+    out("skolecas-api/src/assignments/tasks.rs", "TaskDto", "Task"),
+    out("skolecas-api/src/assignments/tasks.rs", "TaskList", "TaskList"),
+    out("skolecas-api/src/assignments/subtasks.rs", "SubtaskRow", "SubtaskRow"),
+    out("skolecas-api/src/assignments/subtasks.rs", "Subtask", "Subtask"),
+    out("skolecas-api/src/assignments/subtasks.rs", "Subtasks", "Subtasks"),
+    out("skolecas-api/src/assignments/answers.rs", "AnswerRow", "AnswerRow"),
+    out("skolecas-api/src/assignments/answers.rs", "AnswerSection", "AnswerSection"),
+    out("skolecas-api/src/assignments/answers.rs", "OrphanAnswer", "OrphanAnswer"),
+    out("skolecas-api/src/assignments/answers.rs", "AnswerView", "AnswerView"),
+    out("skolecas-api/src/assignments/answers.rs", "FigureDto", "Figure"),
+    input("skolecas-api/src/assignments/delivery.rs", "HeaderDto", "DeliveryHeader"),
+    out("skolecas-api/src/assignments/delivery.rs", "DeliveryRow", "DeliveryRow"),
+    out("skolecas-api/src/assignments/delivery.rs", "DeliverySection", "DeliverySection"),
+    out("skolecas-api/src/assignments/delivery.rs", "DeliveryCell", "DeliveryCell"),
+    out("skolecas-api/src/assignments/delivery.rs", "DeliveryTask", "DeliveryTask"),
+    out("skolecas-api/src/assignments/delivery.rs", "DeliveryView", "DeliveryView"),
     out(SNAPSHOT, "ObjectList", "ObjectList"),
     out(SNAPSHOT, "RowAt", "CasRowAt"),
     out(SNAPSHOT, "RowList", "CasRowList"),
@@ -141,7 +141,7 @@ const TYPES: &[Entry] = &[
     out(SETTINGS, "ViewState", "ViewState"),
     input(SETTINGS, "ViewUpdate", "ViewUpdate"),
     out(SETTINGS, "ViewAck", "ViewAck"),
-    out("skolecas-api/src/camera.rs", "OrbitState", "Orbit"),
+    out("skolecas-api/src/render/camera.rs", "OrbitState", "Orbit"),
     out(MODEL, "Rounding", "Rounding"),
     out(MODEL, "RoundingMode", "RoundingMode"),
     out(MODEL, "AnswerForm", "AnswerForm"),
@@ -161,7 +161,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/exam_policy.rs", "ExamRules", "ExamRules"),
     out(EXAM, "ExamStatus", "ExamStatus"),
     out(EXAM, "ExamSummary", "ExamSummary"),
-    out("skolecas-api/src/export.rs", "ImageRequest", "ImageRequest"),
+    out("skolecas-api/src/render/export.rs", "ImageRequest", "ImageRequest"),
     out("skolecas-sheet/src/format.rs", "Align", "Align"),
     out(SHEET, "CellKind", "CellKind"),
     out(SHEET, "CellDto", "CellDto"),
@@ -200,7 +200,7 @@ const TYPES: &[Entry] = &[
     input(ANIMATE, "AnimationRequest", "AnimationRequest"),
     out(ANIMATE, "Animatable", "Animatable"),
     out(ANIMATE, "Progress", "Progress"),
-    out("skolecas-api/src/trace.rs", "TraceInfo", "TraceInfo"),
+    out("skolecas-api/src/render/trace.rs", "TraceInfo", "TraceInfo"),
     out(PROTOCOL, "ProtocolStep", "ProtocolStep"),
     out(PROTOCOL, "Protocol", "Protocol"),
     out(PROTOCOL, "Format", "ProtocolFormat"),

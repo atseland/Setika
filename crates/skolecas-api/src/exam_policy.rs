@@ -3,7 +3,7 @@
 //!
 //! Det eksamensmodus tillater, samlet ett sted: hva som er stengt ([`ExamRules`]), hvilke
 //! filkommandoer som kan kjøres, hva som skjer med vinduet ([`window`]) og hvilken fritekst fra før
-//! eksamen som holdes utenfor. Loggen og tilstanden ligger i [`crate::exam`]. Motoren, skallet og
+//! eksamen som holdes utenfor. Loggen og tilstanden ligger i [`crate::assignments::exam`]. Motoren, skallet og
 //! grensesnittet spør her og avgjør ingenting selv.
 //!
 //! Regelen for filer er at **ingen kommando som leser en fil, kjører mens en eksamen pågår**. Den
@@ -18,8 +18,8 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 
-use crate::files;
 use crate::rpc::{FileChooser, lock};
+use crate::storage::files;
 use crate::{AppSettings, DocSettings, Host};
 
 pub(crate) const NO_OPENING: Message = msg!("exam.noOpening");

@@ -191,7 +191,7 @@ impl Session {
         }
         if let Some(id) = existing.filter(|_| points.is_empty()) {
             // Raden som eier listen går med (M13), som når raden slettes.
-            let rows = crate::document::rows(self.construction());
+            let rows = crate::storage::document::rows(self.construction());
             let owner = rows.iter().position(|r| r.graphics == Some(ObjectId(id)));
             let gone = match owner {
                 Some(i) => self.cas_delete(i + 1),

@@ -103,7 +103,7 @@ pub(super) fn pass(
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         // Et deloppgavemerke (`b)`) er en overskrift: det tolkes ikke og har ikke svar.
-        if let Some(letter) = crate::subtasks::marker(&saved.input) {
+        if let Some(letter) = crate::assignments::subtasks::marker(&saved.input) {
             let first = *markers.entry(letter).or_insert(row);
             results.push(None);
             marks.push(BTreeSet::new());

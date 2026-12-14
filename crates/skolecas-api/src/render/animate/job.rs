@@ -11,8 +11,10 @@ use super::{Animatable, AnimationFormat, AnimationRequest, Progress};
 use crate::contract::VIEW_IDS;
 use crate::errors::Reason;
 use crate::perf::DrawCache;
-use crate::raster::Rasterizer;
-use crate::{DrawList, Session, Viewport, draw, grid};
+use crate::render::draw;
+use crate::render::grid;
+use crate::render::raster::Rasterizer;
+use crate::{DrawList, Session, Viewport};
 
 const SIDE: std::ops::RangeInclusive<u32> = 16..=2000;
 const FRAMES: std::ops::RangeInclusive<u32> = 2..=600;
@@ -131,7 +133,7 @@ impl Animation {
             }
             Output::Frames(archive) => {
                 let png = image.encode_png().map_err(|e| msg!("raw", text = e.to_string()))?;
-                let png = crate::export::describe_png(
+                let png = crate::render::export::describe_png(
                     png,
                     &format!("{} ({number}/{})", self.description, self.request.frames),
                 );

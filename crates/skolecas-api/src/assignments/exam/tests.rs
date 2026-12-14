@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use super::record::{Record, clock, now};
 use super::state::{EXAM_FILE, store};
 use super::*;
-use crate::appdata::AppData;
+use crate::storage::appdata::AppData;
 
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("skolecas-exam-{name}-{}", std::process::id()));

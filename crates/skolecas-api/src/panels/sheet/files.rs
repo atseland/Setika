@@ -8,10 +8,11 @@ use serde_json::Value;
 use skolecas_expr::{Message, msg};
 
 use super::Cell;
-use crate::files::done;
 use crate::rpc::{FileChooser, lock};
+use crate::storage::deep;
+use crate::storage::files::done;
 use crate::wire::{arguments, reply};
-use crate::{ErrorDto, Host, deep};
+use crate::{ErrorDto, Host};
 
 /// Svaret på en CSV-import.
 #[derive(Debug, Clone, Serialize)]
@@ -142,7 +143,7 @@ pub(crate) fn export_file(
         host.same_document(document)?;
         format!("\u{feff}{}", host.session.on_plane(|plane| plane.sheet_csv()))
     };
-    crate::appdata::write(&path, text.as_bytes())?;
+    crate::storage::appdata::write(&path, text.as_bytes())?;
     done(true)
 }
 

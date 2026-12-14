@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::appdata::AppData;
+use crate::storage::appdata::AppData;
 use crate::{Host, LayoutState, Session};
 
 const FILE: &str = "perspectives.json";

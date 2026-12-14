@@ -11,11 +11,12 @@ use skolecas_doc::{MAX_PYTHON_FILE_BYTES, PYTHON_MAIN, PythonProgram, valid_pyth
 use skolecas_expr::{Message, msg};
 
 use crate::errors::Reason;
-use crate::files::done;
-use crate::python_graphics::PythonSeries;
+use crate::panels::python_graphics::PythonSeries;
+use crate::render::base64;
 use crate::rpc::FileChooser;
+use crate::storage::files::done;
 use crate::wire::{arguments, reply};
-use crate::{Host, Session, base64};
+use crate::{Host, Session};
 
 /// Største fil `python_save_bytes` skriver, f.eks. et bilde.
 const MAX_SAVED_BYTES: usize = 32 << 20;
@@ -144,7 +145,7 @@ pub(crate) fn export_file(
         return Err(too_large(&a.name));
     }
     let Some(path) = chooser.save_python_path(&a.name) else { return done(false) };
-    crate::appdata::write(&path, a.text.as_bytes())?;
+    crate::storage::appdata::write(&path, a.text.as_bytes())?;
     done(true)
 }
 
@@ -164,6 +165,6 @@ pub(crate) fn save_bytes(
     }
     let bytes = base64::decode(&a.base64).ok_or_else(|| msg!("export.badBase64"))?;
     let Some(path) = chooser.save_python_path(&a.name) else { return done(false) };
-    crate::appdata::write(&path, &bytes)?;
+    crate::storage::appdata::write(&path, &bytes)?;
     done(true)
 }

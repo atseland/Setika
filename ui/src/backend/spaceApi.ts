@@ -1,4 +1,4 @@
-// 3D-visningen: kommandoene og typene i crates/skolecas-api/src/space.rs.
+// 3D-visningen: kommandoene og typene i crates/skolecas-api/src/render/space.rs.
 import { call } from "./transport";
 import type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox } from "../generated/dto";
 export type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox };

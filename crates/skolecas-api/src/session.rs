@@ -17,12 +17,14 @@ use crate::cas::rows::Row;
 use crate::errors::geo_error;
 use crate::format::pixel_decimals;
 use crate::perf::DrawCache;
-use crate::preserved::Preserved;
+use crate::render::draw;
+use crate::render::grid;
 use crate::settings::{self, DocSettings};
+use crate::storage::document;
+use crate::storage::preserved::Preserved;
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, NextPickDto, ObjectDto,
-    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport,
-    document, draw, grid, object,
+    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport, object,
 };
 pub use slider::SweepPhase;
 use storage::FileStatus;
@@ -65,7 +67,7 @@ pub struct Session {
     pub(crate) perspectives: Vec<crate::Perspective>,
     pub(crate) tools: crate::custom_tools::Tools,
     /// Utklippet i regnearket.
-    pub(crate) clipboard: crate::sheet::clipboard::Clipboard,
+    pub(crate) clipboard: crate::panels::sheet::clipboard::Clipboard,
     /// Grensesnittets språk, til tekstene motoren skriver. Hører ikke til dokumentet.
     pub(crate) language: skolecas_doc::Language,
 }

@@ -13,8 +13,8 @@ use skolecas_doc::{
 };
 use skolecas_geo::Construction;
 
-use crate::appdata::AppData;
 use crate::format::{self, FormatScope};
+use crate::storage::appdata::AppData;
 use crate::{Host, Session, SurfaceKind};
 
 const SETTINGS_FILE: &str = "settings.json";
@@ -511,7 +511,7 @@ impl Session {
             }),
             graphics: saved(&self.frame.views.graphics),
             graphics2: saved(&self.frame.views.graphics2),
-            camera: crate::camera::saved(&self.frame),
+            camera: crate::render::camera::saved(&self.frame),
         }
     }
 
@@ -531,7 +531,7 @@ impl Session {
             }
         }
         if let Some(camera) = update.camera {
-            crate::camera::store(&mut self.frame, camera);
+            crate::render::camera::store(&mut self.frame, camera);
         }
         if let Some(layout) = update.layout
             && let Some((_, app)) = APPS.iter().find(|(n, _)| *n == layout.app)

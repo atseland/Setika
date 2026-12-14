@@ -22,7 +22,8 @@ use crate::cas::engine::SymbolicCas;
 use crate::cas::points::{self, Found};
 
 use crate::cas::rows::{self, Groups, Locals, Row, follows_text};
-use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, labels, object, result};
+use crate::render::labels;
+use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, object, result};
 
 /// Det [`name_rows`] regner ut av radene og konstruksjonen alene, ikke av verdiene, så det kan
 /// huskes til de endres (`rows::Memo`). Verdiene, og dermed hvilke objekter som vises, kan

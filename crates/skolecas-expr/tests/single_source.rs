@@ -20,7 +20,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ),
     ("skolecas-api/src/a11y/conic.rs", &["Ellipse", "Sirkel"]),
     // Endelsen på navnet til polylinjen fra Python: `måling` gir `målingLinje`.
-    ("skolecas-api/src/python_graphics.rs", &["Linje"]),
+    ("skolecas-api/src/panels/python_graphics.rs", &["Linje"]),
     // Knappene i CAS-feltet og avvisningen av tegnekommandoene der.
     (
         "skolecas-api/src/cas/engine.rs",

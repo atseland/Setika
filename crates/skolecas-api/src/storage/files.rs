@@ -10,10 +10,14 @@ use serde_json::Value;
 use skolecas_expr::{Message, msg};
 
 use crate::Host;
+use crate::custom_tools;
 use crate::exam_policy::Access::{self, Reads, Writes};
+use crate::panels::python;
+use crate::panels::sheet;
+use crate::render::animate;
+use crate::render::export;
 use crate::rpc::{FileChooser, lock};
 use crate::wire::{arguments, reply};
-use crate::{animate, custom_tools, export, python, sheet};
 
 type Run = fn(&Mutex<Host>, &str, Value, &dyn FileChooser) -> Result<Value, Message>;
 
@@ -223,7 +227,7 @@ fn export_pdf(
             Err(e) => return Err(e),
         }
     };
-    crate::appdata::write(&path, &bytes)?;
+    crate::storage::appdata::write(&path, &bytes)?;
     done(true)
 }
 

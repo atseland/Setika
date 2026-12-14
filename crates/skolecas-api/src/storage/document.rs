@@ -38,7 +38,7 @@ struct ToolDefinition {
     /// Uttrykkene bak en dynamisk farge.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     color_rule: Vec<String>,
-    /// Felt fra nyere underversjoner, se [`crate::preserved`].
+    /// Felt fra nyere underversjoner, se [`crate::storage::preserved`].
     #[serde(flatten)]
     unknown: UnknownFields,
 }
@@ -387,7 +387,7 @@ pub(crate) fn write(
 
 /// Regnearket og sannsynlighetspanelet, som hører til planet.
 pub(crate) fn write_panels(plane: &Construction, document: &mut Task) -> Result<(), Message> {
-    crate::sheet::write(plane, document)?;
+    crate::panels::sheet::write(plane, document)?;
     document.probability =
         plane.panel_state(crate::probability::PANEL).and_then(|s| serde_json::from_str(s).ok());
     Ok(())
@@ -510,7 +510,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
             c.set_panel_state(crate::probability::PANEL, state.to_string());
             c.clear_history();
         }
-        crate::sheet::read(document, &mut c)?;
+        crate::panels::sheet::read(document, &mut c)?;
     }
     // Vilkår kan vise til celler, så de kommer sist.
     restore_conditions(&mut c, &surface.objects)?;

@@ -58,11 +58,11 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   ingen sinus passer, en feilmelding.
 - **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
 - **Visningen:** `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`; motorsiden er
-  `crates/skolecas-api/src/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
+  `crates/skolecas-api/src/panels/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
 - **Desimaltegn (brukerens valg 2026-12-03 og 2026-12-10, O2b):** punktum som ellers i appen. Skrevet
   for hånd gir `2,5` feilen «Bruk punktum som desimaltegn: 2.5» (`number` i
-  `crates/skolecas-api/src/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
+  `crates/skolecas-api/src/panels/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
   om til punktum, og eleven får beskjed (`paste` i `components/sheet/RegressionPanel.tsx`).
 - **Agentens valg (forslag, ikke vedtatt av brukeren):** punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
   etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir

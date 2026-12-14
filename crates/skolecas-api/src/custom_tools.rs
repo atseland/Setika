@@ -5,7 +5,7 @@
 //! verktøyfiler kan åpnes, siden begge kan bære med seg notater og ferdige konstruksjoner.
 
 use crate::errors::Reason;
-use crate::files::done;
+use crate::storage::files::done;
 use crate::wire::{arguments, reply};
 use skolecas_expr::Message;
 use skolecas_expr::msg;
@@ -17,10 +17,10 @@ use serde_json::{Value, json};
 use skolecas_doc::{MAX_TOOL_BYTES, TOOL_EXTENSION, Task};
 use skolecas_geo::{CustomTool, ObjectId};
 
-use crate::appdata::AppData;
 use crate::errors::geo_error;
 use crate::object::type_of;
 use crate::rpc::{FileChooser, lock};
+use crate::storage::appdata::AppData;
 use crate::{Host, InputResult, ObjectKind, Session};
 
 pub(crate) use crate::contract::CUSTOM_TOOL_PREFIX as PREFIX;
@@ -299,7 +299,7 @@ impl Session {
         self.surface.protocol_step = None;
         let c = &mut self.surface.construction;
         let made = c.transaction(|c| {
-            let mut rows = crate::document::rows(c);
+            let mut rows = crate::storage::document::rows(c);
             let Some(at) = row.filter(|n| (1..=rows.len()).contains(n)) else {
                 return c.apply_tool(&tool, &args, call.given);
             };
@@ -315,7 +315,7 @@ impl Session {
             }
             rows[at - 1].included = old.included;
             crate::cas::rows::sync(c, &mut rows, at + count);
-            c.set_rows(rows.iter().map(crate::document::text_row).collect());
+            c.set_rows(rows.iter().map(crate::storage::document::text_row).collect());
             Ok(ids)
         });
         Some(match made {
@@ -694,7 +694,7 @@ pub(crate) fn export_file(
     let Some(path) = chooser.save_tools_path(&format!("{stem}.{TOOL_EXTENSION}")) else {
         return done(false);
     };
-    crate::appdata::write(&path, &bytes)?;
+    crate::storage::appdata::write(&path, &bytes)?;
     done(true)
 }
 

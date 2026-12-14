@@ -6,8 +6,8 @@ use skolecas_doc::{Autosave, DocError, Document};
 use skolecas_expr::Message;
 use std::path::Path;
 
-use crate::appdata::AppData;
 use crate::errors::Reason;
+use crate::storage::appdata::AppData;
 
 #[derive(Default)]
 pub(crate) struct Backup {

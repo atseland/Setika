@@ -212,9 +212,9 @@ impl Session {
                     c.rename(id, name)?;
                     // Raden som viser objektet, definerer det nye navnet, og radene som
                     // bruker det, bruker det nye.
-                    let mut rows = crate::document::rows(c);
+                    let mut rows = crate::storage::document::rows(c);
                     if crate::cas::rows::rename_rows(c, &mut rows, id, &old) {
-                        c.set_rows(rows.iter().map(crate::document::text_row).collect());
+                        c.set_rows(rows.iter().map(crate::storage::document::text_row).collect());
                     }
                 }
                 let object = c.get(id).ok_or(GeoError::UnknownObject(id))?;

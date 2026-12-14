@@ -140,7 +140,9 @@ pub(super) fn figure_outcome(
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
-    } else if let Some((equation, exact)) = object.and_then(|o| crate::space::equation(&o.value)) {
+    } else if let Some((equation, exact)) =
+        object.and_then(|o| crate::render::space::equation(&o.value))
+    {
         // Et plan eller en kule svarer med likningen, som sirkelen (R3).
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
@@ -174,9 +176,9 @@ pub(super) fn conic_answer(
     if !is_figure && !object.style.look.general_form {
         return None;
     }
-    match crate::conic::exact(object) {
+    match crate::render::conic::exact(object) {
         Some(equation) => Some((equation, ResultSign::Gives)),
-        None => crate::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx)),
+        None => crate::render::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx)),
     }
 }
 

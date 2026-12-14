@@ -7,8 +7,11 @@
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
 mod a11y;
-mod calculator;
-pub use calculator::{CalcEntry, CalcRun};
+mod assignments;
+mod panels;
+mod render;
+mod storage;
+pub use panels::calculator::{CalcEntry, CalcRun};
 mod commands;
 mod flow;
 pub use flow::DeleteReport;
@@ -19,82 +22,54 @@ pub use skolecas_doc::Language;
 pub use skolecas_expr::{Message, Param, msg};
 pub use skolecas_geo::Sliders;
 mod custom_tools;
+pub use assignments::answers::{AnswerRow, AnswerSection, AnswerView, FigureDto, OrphanAnswer};
+pub use assignments::delivery::{
+    DeliveryRow, DeliverySection, DeliveryTask, DeliveryView, HeaderDto,
+};
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
-mod animate;
-mod answers;
-pub use answers::{AnswerRow, AnswerSection, AnswerView, FigureDto, OrphanAnswer};
-mod appdata;
-mod backup;
-mod base64;
-mod deep;
-mod delivery;
-pub use delivery::{DeliveryRow, DeliverySection, DeliveryTask, DeliveryView, HeaderDto};
-mod raster;
-pub use animate::{Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress};
+pub use render::animate::{
+    Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress,
+};
 mod dynamics;
 mod perspectives;
 mod protocol;
 mod templates;
-mod trace;
 pub use perspectives::{Perspective, Perspectives, Scope as PerspectiveScope};
 pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
-pub use trace::TraceInfo;
-mod camera;
+pub use render::trace::TraceInfo;
 mod cas;
 pub mod commands_help;
-mod conic;
 pub mod contract;
-mod document;
-mod draw;
 mod dto;
 mod errors;
-mod exam;
 pub mod exam_policy;
-mod export;
-mod files;
 mod format;
-mod grid;
 mod guard;
-mod host;
-mod labels;
 mod latex_input;
 pub use latex_input::{InputLatexDto, LatexInputDto};
-mod legacy_exponents;
-mod legacy_names;
 mod props;
-mod python;
-mod python_graphics;
-mod region;
-mod regression;
-pub use regression::{DataReply, MODEL_KINDS, ModelFit, ModelKind, ModelOptions};
+pub use panels::regression::{DataReply, MODEL_KINDS, ModelFit, ModelKind, ModelOptions};
 mod result;
 mod settings;
 mod settings_rpc;
-mod svg;
-pub use camera::OrbitState;
+pub use render::camera::OrbitState;
 pub mod hypothesis;
 mod object;
 mod perf;
-mod preserved;
 pub mod probability;
 pub mod rpc;
 mod session;
-mod shapes;
-mod sheet;
 mod snapshot;
 mod solve_note;
-mod space;
-mod stats;
-mod subtasks;
-mod table;
-mod tasks;
 mod toolbox;
-mod vector_form;
 mod wire;
 
 pub use a11y::{A11yObject, A11yView};
-pub use appdata::{AppNotice, NoticeKind};
-pub use conic::{ConicDto, ConicSubtype};
+pub use assignments::exam::{
+    ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock,
+};
+pub use assignments::subtasks::{Subtask, SubtaskRow, Subtasks};
+pub use assignments::tasks::{TaskDto, TaskList, continue_task_ids, task_id_mark};
 pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
     CasMode, CasReading, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList,
@@ -102,27 +77,23 @@ pub use dto::{
     ObjectKind, PickDto, RecentDto, ResultLine, ResultSign, RowOfferDto, SliderDto, Style,
     SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
 };
-pub use exam::{ExamCounts, ExamEvent, ExamEventKind, ExamStatus, ExamSummary, exam_clock};
 pub use exam_policy::ExamRules;
-pub use export::ImageRequest;
-pub use host::Host;
-pub use props::{ObjectPatch, PropsDto};
-pub use python_graphics::{
+pub use panels::python_graphics::{
     MAX_POINTS as PYTHON_MAX_POINTS, PythonSent, PythonSeries, PythonSeriesDto, PythonThinned,
     SeriesKind,
 };
+pub use panels::sheet::{CellDto, CellKind, SheetReply, SheetView};
+pub use panels::stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
+pub use panels::table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
+pub use props::{ObjectPatch, PropsDto};
+pub use render::conic::{ConicDto, ConicSubtype};
+pub use render::export::ImageRequest;
+pub use render::space::{SceneQuality, SpaceToolClick};
 pub use session::{Session, SurfaceKind, SweepPhase};
 pub use settings::{
     AppSettings, DocSettings, LayoutState, PanelSize, ViewAck, ViewState, ViewUpdate,
 };
-pub use sheet::{CellDto, CellKind, SheetReply, SheetView};
 pub use snapshot::{Known, ObjectList, RowAt, RowList, Snapshot};
-pub use space::{SceneQuality, SpaceToolClick};
-pub use stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
-pub use subtasks::{Subtask, SubtaskRow, Subtasks};
-pub use table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
-pub use tasks::{TaskDto, TaskList, continue_task_ids, task_id_mark};
+pub use storage::appdata::{AppNotice, NoticeKind};
+pub use storage::host::Host;
 pub use toolbox::{ValueKind, ValueQuestion};
-
-#[cfg(test)]
-mod drawing_tests;

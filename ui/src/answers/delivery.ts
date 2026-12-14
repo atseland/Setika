@@ -1,6 +1,6 @@
 // Besvarelsen som PDF (docs/besvarelse.md, fase 4): «Arbeid / Forhåndsvis PDF» (K10, U3),
 // toppteksten (K11, U4), CAS-loggen som vedlegg (Q8) og eksporten. Motoren eier innholdet
-// (`delivery_view`, crates/skolecas-api/src/delivery.rs); her ligger bare visningsvalget og
+// (`delivery_view`, crates/skolecas-api/src/assignments/delivery.rs); her ligger bare visningsvalget og
 // toppteksten som ikke er sendt ennå. Sidene lages av components/DeliveryPages.tsx, og den samme
 // komponenten med samme CSS gir forhåndsvisningen og PDF-en.
 import { createSignal } from "solid-js";

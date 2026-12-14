@@ -1,4 +1,4 @@
-// Kjeglesnitt: kommandoene i crates/skolecas-api/src/conic.rs.
+// Kjeglesnitt: kommandoene i crates/skolecas-api/src/render/conic.rs.
 import { call } from "./transport";
 import type { ConicInfo } from "../generated/dto";
 export type { ConicInfo };

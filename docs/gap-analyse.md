@@ -66,7 +66,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | Sannsynlighet: fordelinger, t-test | Finnes | `probability.test.mjs`: binomisk, normal, t-test |
 | Egenskaper: stil, linjetykkelse, punktform | Finnes | `props.tab.style` i `components/settings/SettingsProperties.tsx` |
 | Betingelse for synlighet | Finnes | e2e «skjuler objekter etter vilkår» |
-| Eksport bilde (PNG, SVG, PDF) | Finnes | PNG og SVG finnes (`skolecas-api/src/svg.rs`, `skolecas-doc/src/export.rs`). PDF med ett rasterbilde (`export_graphic_pdf`) |
+| Eksport bilde (PNG, SVG, PDF) | Finnes | PNG og SVG finnes (`skolecas-api/src/render/svg.rs`, `skolecas-doc/src/export.rs`). PDF med ett rasterbilde (`export_graphic_pdf`) |
 | Utskrift | Finnes | `components/settings/SettingsPrint.tsx`; e2e «viser utskriftsvisningen» |
 
 ### 1c. Calculator Suite, «Det beste fra Suite» (seksjon bakerst)
@@ -99,12 +99,12 @@ Verifisert mot `commands.rs` (`COMMANDS`), `registry.rs` og UI-nøkler.
 | `Zip` | Finnes | `ListOp::Zip` i `commands.rs`. `Følge` (`Sequence`) finnes også |
 | Sum, Produkt, Følge | Finnes | `commands.rs` |
 | Geometrisk sted (`GeometriskSted`, `Locus`) | Finnes | `skolecas-geo/src/locus.rs`; verktøyet `locus` |
-| Spor | Finnes | `skolecas-api/src/trace.rs`; `components/view/TraceControls.tsx`. Egenskap ved objektet, ikke en kommando |
+| Spor | Finnes | `skolecas-api/src/render/trace.rs`; `components/view/TraceControls.tsx`. Egenskap ved objektet, ikke en kommando |
 | Konstruksjonsforklaring | Finnes | `skolecas-api/src/protocol.rs`; `components/view/ProtocolPanel.tsx` |
 | Egendefinerte verktøy (makroer) | Finnes | `skolecas-api/src/custom_tools.rs`; `skolecas-geo/src/macros.rs`; `components/toolbar/CustomToolDialogs.tsx`; filformat `toolfile.rs` i `skolecas-doc` |
 | Grafikk 2 | Finnes | Panel, ikke kommando |
 | Dynamiske farger | Finnes | `Farge` med kanaler, `ColorRule` |
-| Animasjonseksport | Finnes | GIF og PNG-bilder i zip: `skolecas-api/src/animate.rs`; `components/view/AnimationExportDialog.tsx` |
+| Animasjonseksport | Finnes | GIF og PNG-bilder i zip: `skolecas-api/src/render/animate.rs`; `components/view/AnimationExportDialog.tsx` |
 | Vektorregning 2D | Finnes | `Skalarprodukt`, `Projeksjon`, `Vektor`, `Vinkel` og `Kryssprodukt` (`MeasureOp::Cross`) finnes |
 | Matriser | Finnes | `Matrise`, `Determinant`, `Invers`, `Rang`, `Trappeform` i `commands.rs`; `skolecas-geo/src/matrices.rs`. Begrensninger i LIMITATIONS |
 | Komplekse tall i UI | Finnes | `i` er en konstant, `KLøs`, `Re`, `Im`, `Konjugert` og `Arg` finnes, og øyet på en rad som `z:=3+4i` viser punktet i 2D |

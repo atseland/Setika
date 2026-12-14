@@ -101,7 +101,7 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
   `exam_policy/window.rs`), tilstanden og loggen i `exam.rs` (`exam/state.rs` og `exam/record.rs`). Grensesnittet får reglene med
   eksamensstatusen, og `src-tauri/src/exam.rs` gjør dem mot vinduet. En ny begrensning føres inn i
   `ExamRules`, ikke der den brukes.
-- En ny filkommando føres inn i tabellen i `crates/skolecas-api/src/files.rs` som lesende eller
+- En ny filkommando føres inn i tabellen i `crates/skolecas-api/src/storage/files.rs` som lesende eller
   skrivende; en test går gjennom alle, og en ukjent kommando avvises under eksamen.
 - Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår. Ferdige logger ligger
   som `exam-log-<sluttid>.json` (`.ny.json` til de er lagret eller lukket) og slettes ikke av appen.

@@ -51,7 +51,7 @@ pub trait FileChooser {
     }
 }
 
-pub use crate::files::{FILE_COMMANDS, reads_file};
+pub use crate::storage::files::{FILE_COMMANDS, reads_file};
 
 // Vern mot panic, se `guard.rs`.
 pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, try_lock};
@@ -343,29 +343,29 @@ fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> 
     match route {
         Route::Core => dispatch(host, command, args),
         Route::A11y => crate::a11y::rpc(&mut host.session, command, args),
-        Route::Animate => crate::animate::rpc(host, command, args),
-        Route::Answers => crate::answers::rpc(host, command, args),
-        Route::Clipboard => crate::sheet::clipboard::rpc(&mut host.session, command, args),
-        Route::Conic => crate::conic::rpc(&mut host.session, command, args),
+        Route::Animate => crate::render::animate::rpc(host, command, args),
+        Route::Answers => crate::assignments::answers::rpc(host, command, args),
+        Route::Clipboard => crate::panels::sheet::clipboard::rpc(&mut host.session, command, args),
+        Route::Conic => crate::render::conic::rpc(&mut host.session, command, args),
         Route::CustomTools => crate::custom_tools::rpc(host, command, args),
-        Route::Delivery => crate::delivery::rpc(host, command, args),
+        Route::Delivery => crate::assignments::delivery::rpc(host, command, args),
         Route::Flow => crate::flow::rpc(&mut host.session, command, args),
         Route::Help => crate::commands_help::rpc(&mut host.session, command, args),
         Route::LatexInput => crate::latex_input::rpc(&host.session, command, args),
         Route::Perspectives => crate::perspectives::rpc(host, command, args),
         Route::Probability => crate::probability::rpc(&mut host.session, command, args),
         Route::Protocol => crate::protocol::rpc(&mut host.session, command, args),
-        Route::Python => crate::python::rpc(host, command, args),
-        Route::Regression => crate::regression::rpc(host, command, args),
+        Route::Python => crate::panels::python::rpc(host, command, args),
+        Route::Regression => crate::panels::regression::rpc(host, command, args),
         Route::Settings => crate::settings_rpc::rpc(host, command, args),
-        Route::Sheet => crate::sheet::rpc(host, command, args),
+        Route::Sheet => crate::panels::sheet::rpc(host, command, args),
         Route::Snapshot => crate::snapshot::rpc(host, args),
-        Route::Space => crate::space::rpc(&mut host.session, command, args),
-        Route::Stats => crate::stats::rpc(host, command, args),
-        Route::Table => crate::table::rpc(host, command, args),
-        Route::Tasks => crate::tasks::rpc(host, command, args),
-        Route::Trace => crate::trace::rpc(&mut host.session, command, args),
-        Route::VectorForm => crate::vector_form::rpc(&mut host.session, command, args),
+        Route::Space => crate::render::space::rpc(&mut host.session, command, args),
+        Route::Stats => crate::panels::stats::rpc(host, command, args),
+        Route::Table => crate::panels::table::rpc(host, command, args),
+        Route::Tasks => crate::assignments::tasks::rpc(host, command, args),
+        Route::Trace => crate::render::trace::rpc(&mut host.session, command, args),
+        Route::VectorForm => crate::render::vector_form::rpc(&mut host.session, command, args),
     }
 }
 
@@ -412,7 +412,7 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "draw_list" => {
             let a: View = arguments(args)?;
             let mut list = host.session.draw_list(&a.view, &a.viewport);
-            crate::draw::slim(&mut list, &a.viewport);
+            crate::render::draw::slim(&mut list, &a.viewport);
             reply(GraphicsFrame::new(list, &a.viewport))
         }
         "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),
@@ -514,7 +514,7 @@ pub fn call_file(
         check_task(&lock(host), command, &mut args)?;
         // Eksamensreglene for filkommandoer håndheves her, for alle sammen.
         let _running = FileCommand::begin(host, command)?;
-        crate::files::run(host, command, args, &Watched { host, chooser })
+        crate::storage::files::run(host, command, args, &Watched { host, chooser })
     });
     Ok(result?)
 }

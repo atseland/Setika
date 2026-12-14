@@ -225,9 +225,8 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
         GeoValue::Ray { .. } => None,
         GeoValue::Circle { center, radius } => Some(circle_equation(*center, *radius)),
         // Likningen, med mindre den står i definisjonen fra før.
-        GeoValue::Conic(c) => {
-            crate::conic::decimal(object, c).filter(|v| !equation || !repeats(object, &v.text))
-        }
+        GeoValue::Conic(c) => crate::render::conic::decimal(object, c)
+            .filter(|v| !equation || !repeats(object, &v.text)),
         GeoValue::Polygon(points) => {
             skolecas_geo::geom::polygon_area(points).map(|area| Value::Number(area).dto())
         }
@@ -236,7 +235,7 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
                 &object.definition,
                 Definition::Expression(Expr::Equation { .. } | Expr::Assign { .. })
             );
-            crate::space::value_text(value, typed)
+            crate::render::space::value_text(value, typed)
         }
         other => value_of(other).map(|v| v.dto()),
     }
@@ -338,7 +337,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         }
         // Standardformen er den eksakte visningen.
         None if object.kind == Kind::Conic => (
-            crate::conic::exact(object).filter(|v| {
+            crate::render::conic::exact(object).filter(|v| {
                 !matches!(object.definition, Definition::Expression(_)) || !repeats(object, &v.text)
             }),
             decimal_value(object),
@@ -385,7 +384,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         slider,
         error: problem,
         pending: c.is_pending(object.id),
-        conic: crate::conic::info(object),
+        conic: crate::render::conic::info(object),
         vector_form: c.vector_form(object.id),
         boolean,
         trace: object.style.look.trace,

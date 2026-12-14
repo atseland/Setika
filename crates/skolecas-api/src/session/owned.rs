@@ -8,7 +8,7 @@ use skolecas_expr::Expr;
 use skolecas_geo::ObjectId;
 
 use super::Session;
-use crate::document;
+use crate::storage::document;
 
 /// Kommandoene utenfor CAS som lager objekter: Python, regnearket, tabellen, statistikken,
 /// dupliser og forslagene (nullpunkter, topp/bunn, skjæringer). Klikkverktøyene i CAS og CAS-

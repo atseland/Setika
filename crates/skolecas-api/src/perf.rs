@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use skolecas_expr::Expr;
 use skolecas_geo::{Construction, DeferPolicy, ObjectId, SampleKey};
 
-use crate::{Session, Viewport, draw, region};
+use crate::render::draw;
+use crate::render::region;
+use crate::{Session, Viewport};
 
 type Lines = Vec<Vec<(f64, f64)>>;
 type Rings = Vec<Vec<[f64; 2]>>;

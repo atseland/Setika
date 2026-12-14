@@ -73,7 +73,7 @@ pub(super) fn parse_row_read(
     let expr = parse_with(&source, ctx).map_err(|ParseError { message, span }| {
         // `a) Løs likningen`: merket må stå alene (L1-C-04). Den vanlige meldingen («) har ingen
         // tilhørende start») er riktig, men sier ikke hva læreren skal skrive i stedet.
-        if let Some(letter) = crate::subtasks::marker_with_text(text) {
+        if let Some(letter) = crate::assignments::subtasks::marker_with_text(text) {
             return RowError::whole(text, msg!("markerWithText", letter = letter));
         }
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.

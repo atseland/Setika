@@ -43,7 +43,7 @@ const STOPPED = JSON.stringify({
 
 /**
  * Hver worker er en generasjon; den øker når motoren stopper. En ny motor gir oppgavene nye id-er
- * (`continue_task_ids` i `crates/skolecas-api/src/tasks.rs`). Et kall med `task` er merket med
+ * (`continue_task_ids` i `crates/skolecas-api/src/assignments/tasks.rs`). Et kall med `task` er merket med
  * generasjonen oppgavelisten grensesnittet hadde da kallet ble lagt i kø (`listed`); er det en
  * annen enn motorens, avvises det som i motoren («Oppgaven ble byttet»), også når det kommer fram
  * etter at listen er hentet på nytt (`followTasks` i `state/snapshot.ts`).

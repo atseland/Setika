@@ -1,7 +1,7 @@
 //! Eksport: grafikkvisningen som SVG og PNG, CAS-radene som Markdown og objektene som CSV.
 //! Filer skrives bare dit brukeren velger i filvelgeren.
 
-use crate::base64;
+use crate::render::base64;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use std::sync::Mutex;
@@ -10,11 +10,12 @@ use serde::Deserialize;
 use serde_json::Value;
 use skolecas_doc::{export_cas_rows_markdown, export_objects_csv};
 
-use crate::deep;
-use crate::files::done;
+use crate::render::svg;
 use crate::rpc::{FileChooser, lock};
+use crate::storage::deep;
+use crate::storage::files::done;
 use crate::wire::arguments;
-use crate::{Host, Session, Viewport, svg};
+use crate::{Host, Session, Viewport};
 
 /// Største bilde som lages, i piksler per side.
 const MAX_PIXELS: f64 = 16_384.0;
@@ -73,7 +74,7 @@ impl Session {
             return Err(msg!("export.badSize"));
         }
         let list = self.draw_list(&request.view, vp);
-        if list.items.is_empty() && !crate::grid::drawable(vp) {
+        if list.items.is_empty() && !crate::render::grid::drawable(vp) {
             return Err(msg!("anim.badViewport"));
         }
         let mut image = svg::render(&list, vp, scale, request.transparent);
@@ -93,7 +94,7 @@ impl Session {
             .map(|r| (r.from_figure.map(Message::from), r.subtask))
             .unzip();
         let document = self.to_task()?;
-        let rows = &crate::document::content(&document, self.selected_surface()).cas_rows;
+        let rows = &crate::storage::document::content(&document, self.selected_surface()).cas_rows;
         Ok(export_cas_rows_markdown(rows, &marks, &subtasks, self.language))
     }
 
@@ -101,7 +102,7 @@ impl Session {
     pub fn export_csv(&self) -> Result<String, Message> {
         let document = self.to_task()?;
         Ok(export_objects_csv(
-            &crate::document::content(&document, self.selected_surface()).objects,
+            &crate::storage::document::content(&document, self.selected_surface()).objects,
         ))
     }
 }
@@ -243,7 +244,7 @@ fn save(
     let Some(path) = chooser.save_path(&format!("{name}.{extension}")) else {
         return done(false);
     };
-    crate::appdata::write(&path, &content)?;
+    crate::storage::appdata::write(&path, &content)?;
     if command == "exam_save_log" {
         lock(host).exam_log_seen();
     }

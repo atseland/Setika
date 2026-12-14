@@ -180,7 +180,7 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
         value = light.get(value.slice(4, -1));
       return value;
     };
-    const svg = read("../crates/skolecas-api/src/svg.rs");
+    const svg = read("../crates/skolecas-api/src/render/svg.rs");
     const palette = [...svg.matchAll(/\("(--[\w-]+)", "(#[0-9a-f]{6})"\)/g)];
     assert.ok(palette.length > 10);
     for (const [, name, value] of palette) assert.equal(value, resolved(name), name);

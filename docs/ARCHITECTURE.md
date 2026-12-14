@@ -74,6 +74,18 @@ sier):
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 - `api, doc ← web` (bare for målet `wasm32`; på andre mål er craten tom).
 
+### Kart over `skolecas-api/src/`
+
+Modulene er gruppert etter ansvar (O2 steg 3, 2026-12-14, ren flytting; hver mappe har en `//!`-linje i `mod.rs`).
+Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`, `commands_help` og re-eksportene i `lib.rs`) er uendret.
+
+- `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space, base64, animate (bilder, scener og eksport).
+- `storage/`: files, backup, appdata, preserved, legacy_exponents, legacy_names, document, host, deep (filer, appens data og eldre format).
+- `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
+- `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
+- `cas/`: CAS-radene (kartet under).
+- Igjen på toppnivå: session (og `session/`), rpc, contract, dto, errors, commands, wire, settings, settings_rpc, snapshot, a11y, custom_tools, dynamics, perspectives, protocol, props, object, result, format, templates, toolbox, flow, solve_note, guard, perf, latex_input, probability, hypothesis, exam_policy, commands_help.
+
 ### Kart over `skolecas-api/src/cas/`
 
 CAS-radene og motoren bak dem. Hver fil har en `//!`-linje øverst som sier hva den eier. Fordelt etter
@@ -225,7 +237,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 **Oppgaver (B9 fase 1, filformat 3.0).** Et dokument har én eller flere oppgaver
 (`skolecas_doc::Task`), vist som faner under toppfeltet (`ui/src/components/app/TaskTabs.tsx`). Hver
 oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
-sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`skolecas-api/src/tasks.rs`,
+sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`skolecas-api/src/assignments/tasks.rs`,
 `Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
 Felles for hele dokumentet er toppteksten (`Header`), innstillingene (`set_settings` går til alle
 øktene; de lagres fra den valgte), appvalg, verktøybibliotek, perspektiver, kalkulatorhistorikk,
@@ -244,7 +256,7 @@ bytter én oppgave om gangen, med arbeidsflaten `inert` til den nye vises (`ui/s
 CAS-utkastene står per oppgave og flate. Felt utenfor arbeidsflaten (besvarelsen) tar ikke imot
 tekst mens et bytte pågår (`whileLeaving` i `ui/src/state/documentScope.ts`).
 
-**Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`skolecas-api/src/subtasks.rs`
+**Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`skolecas-api/src/assignments/subtasks.rs`
 eier regelen, grupperingen og neste bokstav). Merket er vanlig inndata: `cas/rows/compute.rs` tolker
 det ikke, gir det ikke svar og setter `CasRowDto::subtask` (og `note` `cas.subtaskAgain` når bokstaven
 alt står over i loggen); `check_row` slipper det gjennom. Skrives en rad med objekt om til et merke,
@@ -256,7 +268,7 @@ når den skrives tilbake til samme navn. `Session::subtasks` grupperer radene i 
 `cas_add_subtask`: motoren velger bokstaven og legger merket nederst, og grensesnittet sender ikke
 noe radnummer.
 
-**Besvarelsen (B9 fase 3, filformat 3.1).** `skolecas-api/src/answers.rs` eier visningen
+**Besvarelsen (B9 fase 3, filformat 3.1).** `skolecas-api/src/assignments/answers.rs` eier visningen
 (`answer_view`: grupperingen fra `subtasks` med radene slik CAS viser dem), svarene per bokstav
 (`Task::answers`, utenfor angreloggen som Python), «mangler svar» (`TaskDto::missing`, regnet for
 alle oppgaver, også parkerte) og figuren per deloppgave (`answer_figure`: objektene radene som er med
@@ -275,7 +287,7 @@ Kameraet inngår i PDF-revisjonen. `answer_attachments` lagrer brukerens to uavh
 valg i `Task::attach_sheet` og `Task::attach_python`. Uten valgene leveres ingen av disse
 vedleggene. `delivery_view` leser celleverdier og kildekode direkte fra hver oppgave.
 
-**Besvarelsen som PDF (B9 fase 4, filformat 3.2).** `skolecas-api/src/delivery.rs` gir det som
+**Besvarelsen som PDF (B9 fase 4, filformat 3.2).** `skolecas-api/src/assignments/delivery.rs` gir det som
 leveres (`delivery_view`: oppgavene i rekkefølge med radene som er med, figur og svar, svar uten
 deloppgave, og hele CAS-loggen når den er lagt ved), toppteksten (`Document::header`) og valget om
 vedlegg (`cas_log_attached`); begge endrer revisjonen og gjør dokumentet ulagret. `export_pdf` er en
@@ -475,7 +487,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
   avhengighetsrekkefølge; `toolDefinition` holder variantnavn og argumenter.
 - Felt appen ikke kjenner, skrives tilbake: nye strukturer i `skolecas-doc` har
   `unknown: UnknownFields`, og det api skriver på nytt av konstruksjonen, går gjennom
-  `skolecas-api/src/preserved.rs` (der reglene står).
+  `skolecas-api/src/storage/preserved.rs` (der reglene står).
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får
   uevaluerte argumenter før innebygde funksjoner. `ParseContext::define_point` gjør at `x(A)` blir
   et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.
@@ -514,7 +526,7 @@ Dette finnes ett sted og skal ikke kopieres:
 - **Tall som tekst** og «pene» delesteg til rutenett: `skolecas_expr::format` (`nice_step`).
 - **Farger skrevet som hex:** `skolecas_geo::{hex_digits, long_hex}` (`#rgb` eller `#rrggbb`,
   lagres langt).
-- **Eksportpaletten** (`PALETTE` og `INK` i `skolecas-api/src/svg.rs`, brukt av både SVG og PNG)
+- **Eksportpaletten** (`PALETTE` og `INK` i `skolecas-api/src/render/svg.rs`, brukt av både SVG og PNG)
   følger det lyse temaet i CSS-variablene; en test i `svg.rs` sammenligner dem.
 - **Mål og faste verdier grensesnittet og motoren deler** (`POINT_LABEL_PX`, `SLIDER_PX`,
   `KNOB_PX`, visningene, delappene, temaene, språkene, menyvalgene, forstavelsen til egne verktøy):
@@ -525,7 +537,7 @@ Dette finnes ett sted og skal ikke kopieres:
 - **Celleadresser brukeren skriver** tolkes i motoren (`sheet_address`). Grensesnittet lager bare
   navn til celler og områder det alt har som tall (`cellName`/`rangeName`), og sender områder
   videre som grenser, ikke som tekst det må tolke igjen.
-- **Base64:** `skolecas-api/src/base64.rs`.
+- **Base64:** `skolecas-api/src/render/base64.rs`.
 
 Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:
 eksamenstilstanden (`exam::Exam`), animasjonseksporten (`animate::Exporter`), kalkulatorens
@@ -668,7 +680,7 @@ så lagring, angring og navnebytte følger med.
   `regression/nonlinear.rs` (ekte minste kvadrater, Q14) er skyggekode med tester, ikke koblet inn.
   Kommandonavnene står i `COMMANDS` (`Op::Regression`).
 - **Regresjonsvisningen** i CAS-panelet (`Drill` `regression`): x/y-tabell, modelliste med R²,
-  stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `skolecas-api/src/regression.rs`
+  stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `skolecas-api/src/panels/regression.rs`
   (`regression_*`), som prøver modellene i en kopi av konstruksjonen; grensesnittet er
   `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`. Valg og det som er åpent:
   [regresjon.md](regresjon.md).
@@ -743,7 +755,7 @@ så lagring, angring og navnebytte følger med.
   så `RegLin(Punkter(sted))` virker. Punktene fra en numerisk differensiallikning er ujevnt
   fordelt (tette der kurven krummer).
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
-  `Session` (`skolecas-api/src/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
+  `Session` (`skolecas-api/src/render/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
 - **Konstruksjonsforklaringen** (`protocol.rs`) følger `topological_order`. Hvilket steg grafikkfeltet
   viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen.
@@ -793,7 +805,7 @@ så lagring, angring og navnebytte følger med.
   nederst i 2D-loggen.
 - **Tekst i eldre filer skrives om ved lasting når betydningen av syntaksen har endret seg.**
   `Session::load_task_from` får filens format. Før 3.4 var `2e-3` lik `2·e − 3`; i slike filer
-  setter `legacy_exponents` (`skolecas-api/src/legacy_exponents.rs`, regelen i
+  setter `legacy_exponents` (`skolecas-api/src/storage/legacy_exponents.rs`, regelen i
   `skolecas_expr::legacy_exponents`) et mellomrom foran `e` (`2 e-3`), så svarene ikke endres.
   Det gjelder også feltene i sannsynlighetspanelet som går til parseren; rene tall står urørt, og
   et ledd i en liste, der mellomrom skiller leddene, får tallet i parentes (`(2)e-3`). Hver
@@ -832,7 +844,7 @@ så lagring, angring og navnebytte følger med.
   med File System Access sjekker siden selv `lastModified` og størrelsen før Lagre skriver til
   kjent fil, og svarer med samme `file.changedOnDisk` (`saveToFile` i `ui/src/web/engine.ts`).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
-  (`skolecas-api/src/deep.rs`).
+  (`skolecas-api/src/storage/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
   `skolecas-api/tests/it/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
 
