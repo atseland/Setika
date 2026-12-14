@@ -24,7 +24,7 @@ fn a_chosen_interval_says_when_the_search_could_not_see_everything() {
     for (line, expected) in [
         ("A = Nullpunkt(f, 1)", true),
         ("B = Ekstremalpunkt(f, 1)", true),
-        ("C = GrafSkjæring(f, g, 1)", true),
+        ("C = GrafSkjæring(f, g, 1, -1, 1)", true),
         ("D = Nullpunkt(g, 1)", false),
         ("E = Ekstremalpunkt(h, 1)", false),
         ("F = Nullpunkt(k, 1)", false),
