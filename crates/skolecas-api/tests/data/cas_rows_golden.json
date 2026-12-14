@@ -306,7 +306,7 @@
         },
         "result": [
           {
-            "sign": "equals",
+            "sign": "approx",
             "value": {
               "latex": "0.004431848412",
               "text": "0.004431848412"
@@ -368,7 +368,7 @@
         },
         "result": [
           {
-            "sign": "equals",
+            "sign": "approx",
             "value": {
               "latex": "0.2419707245",
               "text": "0.2419707245"
@@ -419,7 +419,7 @@
           },
           "result": [
             {
-              "sign": "equals",
+              "sign": "approx",
               "value": {
                 "latex": "0.2419707245",
                 "text": "0.2419707245"
@@ -508,7 +508,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.2419707245",
                   "text": "0.2419707245"
@@ -592,7 +592,7 @@
           },
           "result": [
             {
-              "sign": "equals",
+              "sign": "approx",
               "value": {
                 "latex": "0.2419707245",
                 "text": "0.2419707245"
@@ -621,7 +621,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.05399096651",
                   "text": "0.05399096651"
@@ -683,7 +683,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.2419707245",
                   "text": "0.2419707245"
@@ -712,7 +712,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.05399096651",
                   "text": "0.05399096651"
@@ -774,7 +774,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.05399096651",
                   "text": "0.05399096651"
@@ -803,7 +803,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.05399096651",
                   "text": "0.05399096651"
@@ -865,7 +865,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.2419707245",
                   "text": "0.2419707245"
@@ -894,7 +894,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.004431848412",
                   "text": "0.004431848412"
@@ -956,7 +956,7 @@
             },
             "result": [
               {
-                "sign": "equals",
+                "sign": "approx",
                 "value": {
                   "latex": "0.2419707245",
                   "text": "0.2419707245"

@@ -343,3 +343,38 @@ fn the_angle_between_two_lines_is_the_smaller_one() {
     let message = refused(&mut c, "Vinkel((1, 2), l)");
     assert!(message.contains("to rette linjer"), "{message}");
 }
+
+/// T4-C-2 (beta runde 3): bare en linje gjør vinkelen til den minste (0° til 90°). To linjestykker
+/// eller stråler fra samme hjørne kan stå med en stump vinkel mellom seg, og den spisse vinkelen
+/// ville sett riktig ut. De avvises som før L3-C-7; vinkelen i hjørnet er `Vinkel(B, A, C)`.
+#[test]
+fn segments_and_rays_alone_do_not_give_the_smaller_angle() {
+    let mut c = Construction::new();
+    all(
+        &mut c,
+        &[
+            "A = (0, 0)",
+            "B = (4, 0)",
+            "C = (-2, 3)",
+            "s = Linjestykke(A, B)",
+            "t = Linjestykke(A, C)",
+            "u = Linjestykke(B, A)",
+            "r = Stråle(A, B)",
+            "q = Stråle(A, C)",
+            "m = Linje(A, B)",
+            "n = Linje(A, C)",
+        ],
+    );
+    for text in
+        ["Vinkel(s, t)", "Vinkel(u, t)", "Vinkel(r, q)", "Vinkel(s, q)", "Vinkel(s, Vektor(A, C))"]
+    {
+        let message = refused(&mut c, text);
+        assert!(message.contains("to rette linjer"), "{text}: {message}");
+    }
+    // Med en linje er vinkelen den minste, også mot et linjestykke eller en stråle.
+    let acute = 1.5_f64.atan();
+    near(value(&mut c, "Vinkel(m, n)"), acute);
+    near(value(&mut c, "Vinkel(m, t)"), acute);
+    near(value(&mut c, "Vinkel(q, m)"), acute);
+    near(value(&mut c, "Vinkel(B, A, C)"), std::f64::consts::PI - acute);
+}
