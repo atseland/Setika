@@ -268,7 +268,24 @@ pub(super) fn run(
             }
         }
         // Navnene motoren slo opp før den ga opp, følger med (Codex F1).
-        Err(message) => Outcome { used, ..Outcome::engine(message) },
+        Err(message) => Outcome { used, ..Outcome::engine(unvalued_slider(message, c)) },
+    }
+}
+
+/// D1: en kommando som trenger tallverdier (`Ekstremalpunkt(f)`) kan ikke regne med en radglider,
+/// for raden under står symbolsk. Punktet tegnes med gliderverdiene, og raden sier hva som mangler i
+/// stedet for «Ukjent navn».
+fn unvalued_slider(message: skolecas_expr::Message, c: &Construction) -> skolecas_expr::Message {
+    use skolecas_expr::Param;
+    let unknown = match message.params.get("reason") {
+        Some(Param::Message(reason)) if message.is("cas.eval") && reason.is("unknownName") => {
+            reason.text_param("name").map(str::to_string)
+        }
+        _ => None,
+    };
+    match unknown {
+        Some(name) if super::Display::of(c).shows(&name) => msg!("cas.sliderNeedsValue", name = name),
+        _ => message,
     }
 }
 

@@ -371,3 +371,43 @@ fn the_hidden_names_never_reach_what_the_student_sees() {
     assert_eq!(error.code, "unknownName", "{error:?}");
     assert!(error.message.contains("a_r1"), "{error:?}");
 }
+
+/// D1 (brukerens valg 2026-12-14, didaktisk usikkert): en rad under som tegner med f, følger f-radens
+/// glidere i grafikken, mens svarteksten forblir symbolsk.
+#[test]
+fn a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2");
+    make_sliders(&mut s, 1);
+    let derived = eval(&mut s, 2, "d(x) := f'(x)");
+    assert!(derived.shown, "{derived:?}");
+    set(&mut s, 1, "a", 3.0);
+    // Grafen er 6x, teksten viser a.
+    let points = graph(&s, 2);
+    assert!(points.iter().all(|p| (p[1] - 6.0 * p[0]).abs() < 1e-9), "{points:?}");
+    assert_eq!(output(&s, 2), "d(x) = 2*x*a");
+    set(&mut s, 1, "a", -2.0);
+    let points = graph(&s, 2);
+    assert!(points.iter().all(|p| (p[1] + 4.0 * p[0]).abs() < 1e-9), "{points:?}");
+    assert_eq!(output(&s, 2), "d(x) = 2*x*a");
+}
+
+/// D1: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og raden
+/// sier hva som mangler i stedet for «Ukjent navn».
+#[test]
+fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_missing() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let CasResult::Ok { row } = s.cas_eval(2, "Ekstremalpunkt(f)", CasMode::Exact) else {
+        panic!("raden lagres");
+    };
+    let error = row.error.expect("raden svarer med en melding");
+    assert_eq!(error.code, "cas.sliderNeedsValue", "{error:?}");
+    assert!(error.message.contains("«a»") && !error.message.contains("Ukjent navn"), "{error:?}");
+    // Punktet står i figuren (b = 1: bunnen i x = -1/4).
+    let point = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).expect("punktet");
+    assert!(point.text.starts_with("A = "), "{}", point.text);
+    assert!(!s.objects().iter().any(|o| o.text.contains("_r")), "ingen skjult navn");
+}

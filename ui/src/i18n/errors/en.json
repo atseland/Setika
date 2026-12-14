@@ -779,6 +779,7 @@
   "error.prob.part": "{symbol} must be an integer from 0 to N.",
   "error.cas.unknownRowUnnamed": "There is no earlier row.",
   "error.cas.cannotMove": "This row cannot be moved to 3D.",
+  "error.cas.sliderNeedsValue": "«{name}» is a slider on a row above and cannot be used for numeric values here. The point is drawn with the slider value. Give «{name}» a value, for example with Substitute(…; {name} = 2).",
   "error.cas.noRowSliders": "This row has no sliders to take values from.",
   "error.export.badSize": "the image has an invalid size",
   "error.export.badBase64": "the image is not valid base64",

@@ -742,8 +742,9 @@ export async function start({ args = [], editorClock = false } = {}) {
 
   /**
    * Skriv en rad med navn som ikke er definert, og lag gliderne med «Lag glidere»-knappen på raden
-   * (raden lagres og spør, brukerens valg S1). Gir teksten på knappen, eller `undefined` når raden
-   * ikke spør (navnene finnes alt). Avvises inntastingen, feiler hjelperen.
+   * (raden lagres og spør, brukerens valg S1). Gliderne eies av raden (G1): de står under den og
+   * er ikke objekter i listen. Gir teksten på knappen, eller `undefined` når raden ikke spør
+   * (navnene finnes alt). Avvises inntastingen, feiler hjelperen.
    */
   async function casTypeWithSliders(text) {
     const row = await casType(text);
@@ -754,12 +755,19 @@ export async function start({ args = [], editorClock = false } = {}) {
     await button.waitFor();
     const label = await button.textContent();
     await press(button);
-    // Gliderradene settes inn over raden som spurte (H1), så raden finnes igjen på teksten.
     await until(
-      async () => (await casRows()).some((r) => r.input === text && r.shown),
+      async () => ((await casRows())[row - 1]?.rowSliders?.length ?? 0) > 0,
       `glidere for rad ${row}`,
     );
     return label;
+  }
+
+  /**
+   * Glideren `name` som en CAS-rad eier (G1): `{ id, name, slider }`, eller `undefined`. Radglidere
+   * står ikke i objektlisten.
+   */
+  async function rowSlider(name) {
+    return (await casRows()).flatMap((r) => r.rowSliders ?? []).find((s) => s.name === name);
   }
 
   /**
@@ -1025,6 +1033,7 @@ export async function start({ args = [], editorClock = false } = {}) {
     drag,
     type,
     typeWithSliders,
+    rowSlider,
     typeAll,
     field,
     inputError,

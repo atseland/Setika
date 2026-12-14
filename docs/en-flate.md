@@ -60,7 +60,7 @@ Brukerens valg 2026-12-09:
   glidere over.
 - **Glider-raden** får være høyere enn 75 px (106 px), så glideren kan dras presist.
 
-Brukerens valg 2026-12-14 (G1, etter visuell eval U3; backend bygget, UI gjenstår, se V21 i `gjenstar.md`):
+Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se V21 i `gjenstar.md`):
 - **Gliderne eies av raden som lagde dem.** «Lag glidere a, k» på en rad gir glidere raden eier, og
   bare den radens graf følger dem. Utforskningen skjer i den raden. a og k forblir frie navn i alle
   andre rader, så generelle svar forblir generelle (`Løs(f'(x) = 0; x)` gir `1/k` også etter at
@@ -79,14 +79,22 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; backend bygget, UI gjenst�
 - **Rader under ser ikke radens glidere**: `f(2)` og `Løs(f'(x) = 0; x)` står symbolsk.
   En rad under som tegner noe bygget på funksjonen (`g(x) := f(x) + 1`, `Tangent(1, f)`,
   `P := (1, f(1))`) har objektet `f` som forelder, så figuren følger gliderne til `f` mens svaret
-  står med `a` (kjent, ikke rettet; `Ekstremalpunkt(f)` gir «Ukjent navn a» i svaret selv om punktet
-  tegnes). `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til det skjulte navnet i grafen
+  står med `a` (brukerens valg 2026-12-14 (D1), didaktisk usikkert: vurderes etter bruk; låst av
+  `a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic`).
+  `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
+  glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene.
+  `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til det skjulte navnet i grafen
   (`source::with_foreign_keys`), så `g` ikke følger `f`.
+- **Skjulte navn vises aldri.** Alt eleven ser (objekttekst og LaTeX, svarlinjer, feilmeldinger,
+  a11y-lista, navneforslag) har `a`, ikke `a_r1` (`Display` i `row_sliders.rs`); radgliderne står ikke
+  i `Session::objects()`, bare i `CasRowDto::row_sliders`. Skriver eleven `a_r1` i en CAS-rad, er det
+  «Ukjent navn». Andre inngangsveier som slår opp navn (regneark, Python, egenskaper) er ikke
+  sjekket.
 - **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
   navn fjerner glideren som ikke brukes lenger (`drop_unused_sliders`).
 - **Verdiene brukes videre med `Bytt`.** `cas_use_values(row)` gir teksten
   `g(x) := Bytt(f(x); a = 3, k = 2)` med neste frie funksjonsnavn i oppgaven og desimalpunkt (komma
-  gir feil, U2). Raden kjøres ikke; UI legger teksten i inntastingsfeltet (ikke bygget).
+  gir feil, U2). Raden kjøres ikke; UI legger teksten i inntastingsfeltet (knappen «Bruk verdiene» under radens glidere).
 - Erstatter H1 under. En glider eleven skriver selv (`a := 2`) eller et verktøy lager, forblir en
   global definisjon (Agentens forslag, ikke avgjort); R2 gjelder bare dem.
 

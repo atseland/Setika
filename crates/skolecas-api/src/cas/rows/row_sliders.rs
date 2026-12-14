@@ -195,6 +195,11 @@ impl Display {
         self.names.is_empty()
     }
 
+    /// Er `name` navnet eleven ser for en radglider (`a`)?
+    pub(crate) fn shows(&self, name: &str) -> bool {
+        self.names.iter().any(|(_, shown)| shown == name)
+    }
+
     /// Er `name` navnet på en av gliderne? Eleven skal ikke kunne skrive det.
     pub(crate) fn hides(&self, name: &str) -> bool {
         self.names.iter().any(|(hidden, _)| hidden == name)
