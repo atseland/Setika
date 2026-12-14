@@ -67,6 +67,27 @@ Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E3
 | L4-G-01 | mindre | Histogrammet: toleransen for klassegrenser gir feil frekvens ved ekstreme spenn | GPT: blokker, Claude: mindre. Orkestratoren: mindre (konstruerte data) |
 | L4-G-03 = L4-C-4, L4-C-5, C-6, C-7, C-9 | mindre | Se rapportene | C-6 er en regresjon fra R-STAT |
 
+### Status etter grenen `t3/fix-r2-stat-findings` (2026-12-14)
+
+Rettet, med test i `crates/skolecas-api/tests/beta_r2_stat.rs` der ikke annet står:
+- **L4-C-1 = L4-G-02:** ≈ gir desimaltall og `e` når motoren har regnet svaret med desimaltall (regresjon på heltallsdata eller navngitt liste). Et tall alene vises som før.
+- **L4-C-2:** gradmodus regner om til desimaltall etter at π/180 er strøket (`angles::decimal_in_degrees`): `0.5*sin(x)` gir `sin(x)*0.5`. `Derivert(0.5*sin(x))` gir `π*cos(x)*0.002777777778` (riktig, men π står igjen).
+- **L4-C-3 = L4-G-04:** fordelinger regnes ut etter innsetting av variabler, også inne i `Sum`, `Zip`, egne funksjoner og sammensatte uttrykk. Rader med fordelinger vises med desimaltall.
+- **L4-C-6:** feilmeldingen bruker kodene fra sannsynlighetspanelet (`prob.p`, `prob.sigmaPositive` …), og en liste som argument gir `cas.notList`. `prob.commandParameters` står igjen der panelet ikke har en egen kode.
+- **L4-C-8:** CSV der hver linje er to tall med ett komma, gir meldingen `sheet.csvCommaColumns`. Filen leses fortsatt som to kolonner; den tolkes ikke om (test i `tests/sheet.rs`).
+- **L4-G-01:** toleransen for klassegrenser er 64·ε·største |grense| (test i `skolecas-num`).
+- **L4-C-4:** `R2(pk)` med en navngitt punktliste gir `fit.input`.
+- **L4-C-5:** `Histogram` i CAS gir `histogram.forms` (også med navngitte lister), og faste grenser som ikke stiger eller negative frekvenser gir den nye `histogram.groupedValues`, også i algebrafeltet.
+- **L4-C-7:** `$C:$C` og `$C:D` leses som hele kolonner (test i `skolecas-sheet/tests/values.rs`).
+- **L4-C-9:** kalkulatoren leser `Ans` og `ANS` som `ans` (test i `tests/calculator.rs`).
+
+Ikke rettet:
+- **L4-C-7:** `c:c` og `C2:C` gir fortsatt `#SYNTAKS`. Etter kopiering står en hel kolonne som `C$1:C$9999`, ikke `C:C`. Å skrive `X:X` tilbake endrer formelteksten som lagres i dokumentet, så det venter på brukerens valg.
+- **L4-C-9:** `falsk` som synonym for `usann` i CAS.
+- **L4-C-5:** CAS viser et vellykket histogram som `sted1 = sted1 := Histogram(…)` (navnet to ganger, og «sted»).
+- Kalkulatoren regner ikke ut fordelinger inne i `Sum` o.l. (bare CAS-radene).
+- `RegPoly` viser `1*x^2` i ≈, som i eksakt modus (fantes på main).
+
 ## R2-UI: Skrivebordsappen
 
 | ID | Alvor | Funn |
