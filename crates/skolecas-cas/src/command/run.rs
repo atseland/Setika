@@ -539,9 +539,13 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     {
         return Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")));
     }
-    match crate::tangent(&keep_domain(f, body), &var, x) {
-        // Punktet passer formelen, men x ligger utenfor definisjonsmengden: ikke på grafen.
-        Err(CasError::Undefined) if matches!(at, Expr::Tuple(_)) => {
+    let source = keep_domain(f, body);
+    match crate::tangent(&source, &var, x) {
+        // Punktet passer formelen, men definisjonsmengden utelukker x: ikke på grafen. Ellers
+        // står den opprinnelige feilen (`sqrt(x)` i origo har ikke noe stigningstall).
+        Err(CasError::Undefined)
+            if matches!(at, Expr::Tuple(_)) && !crate::in_domain(&source, &var, x)? =>
+        {
             Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")))
         }
         other => other,

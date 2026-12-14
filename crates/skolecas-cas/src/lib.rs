@@ -455,6 +455,16 @@ pub fn on_graph(expr: &Expr, var: &str, x: &Expr, y: &Expr) -> Result<bool> {
     })
 }
 
+/// Ligger `var = at` innenfor definisjonsmengden til `expr`?
+pub fn in_domain(expr: &Expr, var: &str, at: &Expr) -> Result<bool> {
+    budget::run(&[expr, at], || {
+        let at = convert::from_expr(at)?;
+        let conditions = domain_of(expr, var)?;
+        let root = solve::Root::exact(at);
+        Ok(conditions.iter().all(|c| c.holds(var, &root)))
+    })
+}
+
 /// Tangenten i `var = at`, som likningen `y = …`.
 pub fn tangent(expr: &Expr, var: &str, at: &Expr) -> Result<Expr> {
     budget::run(&[expr, at], || {
