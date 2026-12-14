@@ -14,6 +14,9 @@ pub struct ParseContext {
     points: BTreeSet<String>,
     /// Navn som er kall foran en parentes, også når de ellers er variabler.
     calls: BTreeSet<String>,
+    /// Variabler som holder et uttrykk med en bokstav (`g := Deriver(f)` gir `3x²`): `g(2)` er et
+    /// kall, ikke et produkt (T2-C-1). Et tall foran en parentes ganges fortsatt (`a(2)`).
+    holding: BTreeSet<String>,
     /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
     numbered_products: bool,
     /// Kommandoenes registrerte skrivemåter.
@@ -40,6 +43,7 @@ impl ParseContext {
             return;
         }
         self.variables.remove(&name);
+        self.holding.remove(&name);
         self.functions.insert(name);
     }
 
@@ -49,6 +53,19 @@ impl ParseContext {
         let name = name.into();
         self.define_function(name.clone());
         self.calls.insert(name);
+    }
+
+    /// Registrer en variabel som holder et uttrykk med en bokstav: `navn(` blir et kall.
+    pub fn define_holding(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        self.define_variable(name.clone());
+        self.holding.insert(name);
+    }
+
+    pub(super) fn is_holding(&self, name: &str) -> bool {
+        self.holding.contains(name)
+            || !self.functions.contains(name)
+                && self.base.as_ref().is_some_and(|b| b.is_holding(name))
     }
 
     pub(super) fn is_cell_command(&self, name: &str) -> bool {
@@ -62,6 +79,7 @@ impl ParseContext {
             return;
         }
         self.functions.remove(&name);
+        self.holding.remove(&name);
         self.variables.insert(name);
     }
 

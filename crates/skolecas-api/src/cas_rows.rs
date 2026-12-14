@@ -167,6 +167,33 @@ impl Locals {
         (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
     }
 
+    /// `name` er definert med `definition`, regnet ut. Holder den et uttrykk med en bokstav
+    /// (`g := Deriver(f)` gir `3x²`), er `name(` et kall i radene under, ikke et produkt (T2-C-1).
+    fn holds(&mut self, name: &str, definition: &Definition) {
+        let expression = match definition.pieces.as_slice() {
+            [piece] if piece.condition.is_none() => &piece.value,
+            _ => return,
+        };
+        let plain = !matches!(
+            expression,
+            Expr::Tuple(_)
+                | Expr::List(_)
+                | Expr::Matrix(_)
+                | Expr::Equation { .. }
+                | Expr::Relation { .. }
+                | Expr::Interval { .. }
+                | Expr::Assign { .. }
+                | Expr::Text(_)
+        );
+        if definition.params.is_none()
+            && definition.sequence.is_none()
+            && plain
+            && !expression.free_symbols().is_empty()
+        {
+            self.context.define_holding(name);
+        }
+    }
+
     /// Rad `row` (fra 1) er gjennomgått: navnet den definerer og objektene den eier, er definert
     /// for radene under. `defined` er `None` for en rad som ikke definerer noe, og for en som feiler
     /// på R-a.
@@ -688,6 +715,24 @@ fn defines<'a>(text: &str, mode: CasMode, expr: &'a Expr) -> Option<(&'a str, bo
     // `a = 3` er allerede skrevet om til en definisjon når eleven eller reglene har valgt det.
     let Expr::Assign { name, params, .. } = expr else { return None };
     cas_engine::command_of(mode).is_none().then_some((name.as_str(), params.is_some()))
+}
+
+/// Det første kallet i raden med form som en kommando (`Nullpunkter`, `Tull`) som verken er en
+/// kommando, en innebygd funksjon eller et navn radene over eller figuren definerer (T2-C-5).
+/// Bare teksten eleven skrev sjekkes: svar satt inn med `$n` har egne kallnavn (`Når`).
+fn unknown_command(expr: &Expr, locals: &Locals) -> Option<Message> {
+    if let Expr::Call { name, .. } = expr
+        && skolecas_expr::is_command_name(name)
+        && commands::named(name).next().is_none()
+        && !skolecas_cas::is_command(name)
+        && !is_builtin_function(name)
+        && !locals.contains_key(name)
+        && !locals.context().is_function(name)
+        && !locals.context().is_variable(name)
+    {
+        return Some(msg!("cas.unknownCommand", name = name));
+    }
+    expr.children().into_iter().find_map(|c| unknown_command(c, locals))
 }
 
 /// Rad `row` (fra 1), lest som `expr` (`None` når den ikke kan leses), er gjennomgått: det den
@@ -1592,6 +1637,9 @@ fn pass(
                 };
             }
             locals.pass(row, trace.passed.as_ref().map(|(n, f, s)| (n.as_str(), *f, *s)));
+            if let (Some((name, false, _)), Some(definition)) = (&trace.passed, &trace.after) {
+                locals.holds(name, definition);
+            }
             for name in locals.owned_by(row) {
                 if !sequential.contains_key(name)
                     && let Some(d) = figure_definitions.get(name)
@@ -1662,9 +1710,12 @@ fn pass(
                 let sequence = full
                     .as_ref()
                     .and_then(|e| cas_sequences::classify(&saved.input, saved.mode, e));
+                // En ukjent kommando (`Nullpunkter(f)`) regnes heller ikke ut: den ville stått
+                // som et ekko med `=` (T2-C-5).
                 let already = redefined
                     .as_ref()
-                    .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at));
+                    .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at))
+                    .or_else(|| unknown_command(&expr, &locals));
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
                 let wrong_room = room_error(c, saved, &expr, &locals);
@@ -1807,6 +1858,9 @@ fn pass(
             row,
             passed.as_ref().map(|(name, function, seq)| (name.as_str(), *function, *seq)),
         );
+        if let (Some((name, false, _)), Some(definition)) = (&passed, &after) {
+            locals.holds(name, definition);
+        }
         // Objektene raden eier, ses av radene under (R-b).
         for name in locals.owned_by(row) {
             if !sequential.contains_key(name)

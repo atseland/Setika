@@ -68,7 +68,8 @@ pub use budget::{
 };
 pub use command::command_names;
 pub use command::{
-    Mode, Where, command_op, eval_command, eval_command_written, eval_graph, is_command,
+    Mode, Where, command_op, counted_names, eval_command, eval_command_written, eval_graph,
+    is_command,
 };
 pub use condition::{
     ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,
@@ -109,7 +110,7 @@ pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, reduce};
 pub use series::{product, sum};
-pub use solve::{Domain, Solution};
+pub use solve::{Domain, Solution, default_variable};
 pub use vector::lower as lower_vectors;
 
 use node::Node;
@@ -129,14 +130,35 @@ fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
         // verdien ikke definert, men grenen gjelder ikke (runde 2: L2-C-6).
         // En gren `{} når a = 0` som gjelder, er ingen løsning. Andre mengder står som de er: et
         // løsningspar i et system er `{{x = …, y = …}}`.
+        // Faller alle grenene bort fordi et `≠`-vilkår er usant, er verdien utenfor formelen,
+        // ikke uten løsning: `x = (…)/k når k ≠ 0` med k = 0 (T4-C-1). Da gir raden en feil, med
+        // mindre en gren `{} når …` gjelder.
         Expr::List(v) => {
             let mut out = Vec::with_capacity(v.len());
-            for e in v.iter().filter(|e| !excluded(e, f)) {
-                match go(e)? {
-                    Expr::List(items) if is_when(e) && items.is_empty() => {}
-                    mapped if !never(&mapped) => out.push(mapped),
-                    _ => {}
+            let mut outside = None;
+            let mut empty = false;
+            for e in v {
+                let mapped = match excluded(e, f) {
+                    true => None,
+                    false => match go(e)? {
+                        Expr::List(items) if is_when(e) && items.is_empty() => {
+                            empty = true;
+                            None
+                        }
+                        mapped => (!never(&mapped)).then_some(mapped),
+                    },
+                };
+                match mapped {
+                    Some(mapped) => out.push(mapped),
+                    None if outside.is_none() => outside = false_unequal(e, f),
+                    None => {}
                 }
+            }
+            if let (true, false, Some(condition)) = (out.is_empty(), empty, outside) {
+                return error::invalid(msg!(
+                    "cas.formulaNotValid",
+                    condition = condition::condition_text(&condition, false)
+                ));
             }
             Expr::List(out)
         }
@@ -209,6 +231,34 @@ fn excluded(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> bool {
         !matches!(c, Expr::Call { name, .. } if name == angle::DEGREES || name == angle::INTEGER)
             && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
     })
+}
+
+/// Det første `≠`-vilkåret i grenen `Når(verdi, betingelser)` som blir usant med `f`, slik det
+/// står skrevet (`k ≠ 0`).
+fn false_unequal(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Option<Expr> {
+    fn parts<'a>(c: &'a Expr, out: &mut Vec<&'a Expr>) {
+        match c {
+            Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+                parts(lhs, out);
+                parts(rhs, out);
+            }
+            other => out.push(other),
+        }
+    }
+    let Expr::Call { args, .. } = e else { return None };
+    if !is_when(e) {
+        return None;
+    }
+    let mut all = Vec::new();
+    for c in args.iter().skip(1) {
+        parts(c, &mut all);
+    }
+    all.into_iter()
+        .find(|c| {
+            matches!(c, Expr::Relation { op: skolecas_expr::RelOp::Ne, .. })
+                && map_parts(c, f).is_ok_and(|c| decide(&c) == Some(false))
+        })
+        .cloned()
 }
 
 fn is_when(e: &Expr) -> bool {
@@ -359,7 +409,7 @@ fn is_inequality(e: &Expr) -> bool {
 
 fn unknown(expr: &Expr, vars: &[String]) -> Result<String> {
     match vars {
-        [] => solve::default_variable(&expr.free_symbols()),
+        [] => default_variable(&expr.free_symbols()),
         [v] => Ok(v.clone()),
         _ => unsupported(msg!("cas.oneVariableInequality")),
     }

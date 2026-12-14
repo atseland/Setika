@@ -291,8 +291,9 @@ impl Roots {
     }
 }
 
-/// Velg ukjent når den ikke er oppgitt.
-pub(crate) fn default_variable(symbols: &BTreeSet<String>) -> Result<String> {
+/// Velg ukjent når den ikke er oppgitt: den ene bokstaven, ellers x. Brukes også for variabelen
+/// i et kall `g(2)` av et navn som holder et uttrykk (T2-C-1).
+pub fn default_variable(symbols: &BTreeSet<String>) -> Result<String> {
     if symbols.len() == 1 {
         return Ok(symbols.iter().next().cloned().unwrap_or_default());
     }

@@ -376,7 +376,7 @@ fn side(e: &Expr, latex: bool) -> String {
     }
 }
 
-fn condition_text(c: &Expr, latex: bool) -> String {
+pub(crate) fn condition_text(c: &Expr, latex: bool) -> String {
     match c {
         Expr::Relation { op, lhs, rhs } => {
             let (text, tex) = symbol_for(*op);

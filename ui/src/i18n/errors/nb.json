@@ -92,6 +92,7 @@
   "error.cas.integralImprecise": "Klarte ikke å regne ut integralet nøyaktig nok numerisk. Integranden kan være uegentlig, eller vanskelig å regne ut i flyttall.",
   "error.cas.improperUnknown": "Kan ikke regne ut det uegentlige integralet: fant ingen eksakt grense, og numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere.",
   "error.cas.finiteBounds": "Grensene i intervallet må være endelige tall.",
+  "error.cas.formulaNotValid": "Svaret gjelder bare når {condition}. Sett verdien inn i likningen, og løs den på nytt.",
   "error.cas.endpointUnknown": "Kan ikke avgjøre om en løsning ligger på kanten av intervallet.",
   "error.cas.familyNotCountable": "Løsningsfamilien kan ikke telles opp over intervallet.",
   "error.cas.manySolutionsInInterval": "Intervallet inneholder for mange løsninger.",

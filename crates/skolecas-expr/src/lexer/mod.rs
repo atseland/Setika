@@ -15,6 +15,7 @@ use crate::lexical::superscript;
 use crate::{Constant, Message, Number, ParseError, Span, msg};
 
 pub use context::ParseContext;
+pub use words::is_command_name;
 pub(crate) use words::scan_word;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
