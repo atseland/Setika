@@ -164,8 +164,8 @@ fn a_figure_row_with_an_angle_says_the_angle_name() {
     let row = put(&mut s, "Vinkel(P, O, Q)");
     assert!(row.shown, "{row:?}");
     assert_eq!(row.defines.as_deref(), Some("α"));
-    // Vinkelen står i radianer til eleven velger grader; tegnet er som før.
-    assert_eq!(lines(&row), ["α = 1.570796327"]);
+    // Standard viser målte vinkler i grader, som figuren (T2-C-2); tegnet er som før.
+    assert_eq!(lines(&row), ["α = 90°"]);
     assert_eq!(row.result[0].sign, ResultSign::Approx);
 }
 
