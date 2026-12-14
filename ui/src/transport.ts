@@ -261,7 +261,10 @@ let hostFailed = (reason: unknown) => console.error(reason);
 export const onHostFailure = (handler: (reason: unknown) => void) => void (hostFailed = handler);
 
 /** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `skolecas:<navn>`. */
-export function onHost<T>(event: "close-requested" | "menu", handler: (payload: T) => void) {
+export function onHost<T>(
+  event: "close-requested" | "menu" | "open-file",
+  handler: (payload: T) => void,
+) {
   if (!inApp) {
     const forward = (e: Event) => handler((e as CustomEvent<T>).detail);
     window.addEventListener(`skolecas:${event}`, forward);
@@ -293,6 +296,14 @@ export function setZoom(factor: number) {
  * under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
 export const openNoticeLink = (url: string): Promise<void> =>
   invoke<void>("open_notice_link", { url });
+
+/** Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? Webappen får aldri en. */
+export const launchedFile = (): Promise<boolean> =>
+  inApp ? invoke<boolean>("launched_file") : Promise.resolve(false);
+
+/** Åpne fila systemet ba om, med samme `open` i motoren som Fil > Åpne. Stien kjenner bare skallet. */
+export const openLaunchedFile = (): Promise<{ done: boolean }> =>
+  reported(invoke<{ done: boolean }>("open_launched"));
 
 /** Vis systemets utskriftsdialog. */
 export const printPage = (): Promise<void> =>

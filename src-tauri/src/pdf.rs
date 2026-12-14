@@ -246,6 +246,8 @@ mod webview2 {
     };
     use webview2_com::PrintToPdfCompletedHandler;
 
+    use skolecas_api::msg;
+
     use super::Job;
 
     const INCH_MM: f64 = 25.4;

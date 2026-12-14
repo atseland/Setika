@@ -46,7 +46,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 - **Hjelpepillen** (`Hjelpepille`) står øverst og midt i grafikken. Den viser ikonet og navnet til aktivt verktøy, «**Verktøy:** hva du gjør nå» og «Avbryt Esc».
 - **«Alle verktøy»** åpner et vindu med søk (som også treffer vanlige skoleord som «vinkelrett», «speil», «glider», «likning», «toppunkt»), «Sist brukt» øverst og navngitte grupper, også regnegruppene. Ingen brukerstyrt festing (pin).
 - **Matematisk tastatur** åpnes over grafikken, aldri over panelet.
-- **Grafikken** har visningsknappene nederst til høyre (`ui/src/components/ViewCorner.tsx`): Innstillinger for grafikken, Akser og rutenett, Startvisning, Zoom inn og Zoom ut.
+- **Grafikken** har visningsknappene nederst til høyre (`ui/src/components/ViewCorner.tsx`): Innstillinger for grafikken, Akser og rutenett, Startvisning, Zoom inn og Zoom ut. Kortet står loddrett, men vannrett langs bunnen når vinduet er lavere enn 680 px, så det ikke dekker x-aksen og navnet på den i startvisningen.
 
 ## 3D
 

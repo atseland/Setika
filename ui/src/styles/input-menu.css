@@ -140,3 +140,17 @@
   margin: 2px 6px;
   background: var(--linje);
 }
+
+/* Lav flate (samme grense som tokenene): loddrett ville kortet dekket midten av grafikken, der
+   x-aksen og navnet på den står i startvisningen (L1-C-05). Vannrett tar det bare bunnen. */
+@media (max-height: 680px) {
+  .corner.bottom-right {
+    flex-direction: row;
+  }
+
+  .corner.bottom-right .skille {
+    width: 1px;
+    height: auto;
+    margin: 6px 2px;
+  }
+}
