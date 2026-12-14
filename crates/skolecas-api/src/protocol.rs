@@ -290,7 +290,7 @@ impl Session {
                      <th scope=\"col\">{name}</th><th scope=\"col\">{definition}</th>\
                      <th scope=\"col\">{value}</th></tr></thead>\n<tbody>",
                     heading = html_text(&heading),
-                    ink = crate::svg::INK
+                    ink = crate::render::svg::INK
                 );
                 for s in &steps {
                     let _ = writeln!(
@@ -416,7 +416,7 @@ mod tests {
         let html = s.protocol_text(Format::Html, Language::En);
         assert!(html.contains("<th scope=\"col\">Definition</th>"), "{html}");
         // Skriften har temaets blekkfarge, som igjen holdes mot stilarket (se `svg`).
-        assert!(html.contains(&format!("color:{}}}", crate::svg::INK)), "{html}");
+        assert!(html.contains(&format!("color:{}}}", crate::render::svg::INK)), "{html}");
         assert!(html.contains("&lt;b&gt;") && !html.contains("<b>"), "{html}");
         let mut other = Session::new();
         other.load_document(&s.to_document().unwrap()).unwrap();

@@ -1,7 +1,8 @@
 //! Begge tegnerne på en liste med alle slags elementer.
 
-use crate::raster::Rasterizer;
-use crate::{DrawItem, DrawList, Style, Viewport, svg};
+use crate::render::raster::Rasterizer;
+use crate::render::svg;
+use crate::{DrawItem, DrawList, Style, Viewport};
 use skolecas_geo::PointStyle;
 
 fn viewport() -> Viewport {

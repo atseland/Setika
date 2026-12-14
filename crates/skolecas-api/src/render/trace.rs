@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_geo::{Construction, GeoObject, GeoPrimitive, ObjectId, Shape};
 
-use crate::{DrawItem, Session, Viewport, draw};
+use crate::render::draw;
+use crate::{DrawItem, Session, Viewport};
 
 /// Flest steg i et spor etter et punkt.
 const POINTS: usize = 2000;

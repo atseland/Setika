@@ -13,7 +13,7 @@ use skolecas_geo::{
     Construction, GeoObject, GeoValue, LimitReached, ObjectId, ObjectKind, SpaceValue,
 };
 
-use crate::sheet::parse_range;
+use crate::panels::sheet::parse_range;
 use crate::{ErrorDto, Session, SurfaceKind};
 
 /// Det en sletting fjernet.
@@ -151,7 +151,7 @@ impl Session {
                         .is_some_and(|i| i.reading == crate::CasReading::Definition)
             })
         {
-            let below = crate::document::rows(self.construction()).len() + 1;
+            let below = crate::storage::document::rows(self.construction()).len() + 1;
             (below, format!("${row}"))
         } else {
             (row, text.to_owned())

@@ -12,9 +12,9 @@ use skolecas_expr::{Expr, Message, find_decimal_comma, msg, to_text};
 use skolecas_geo::{Construction, Definition, ObjectId};
 
 use crate::cas::rows::defined_names;
-use crate::document;
 use crate::errors::geo_error;
-use crate::table::{ManualTable, field, literal};
+use crate::panels::table::{ManualTable, field, literal};
+use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasMode, CasResult, DrawItem, DrawList, ErrorDto, Host, Session, Viewport};
 
@@ -349,15 +349,17 @@ impl Session {
             if let Ok(f) = Self::trial(&mut c, &name, &command) {
                 let mut cache = crate::perf::DrawCache::default();
                 let mut cache = cache.view(&c, "graphics");
-                items.extend(crate::draw::objects(&c, vp, &mut cache, |o| o == f).into_iter().map(
-                    |mut item| {
-                        if let DrawItem::Polyline { style, object, .. } = &mut item {
-                            style.dash = Some(crate::draw::DASH.to_vec());
-                            *object = None;
-                        }
-                        item
-                    },
-                ));
+                items.extend(
+                    crate::render::draw::objects(&c, vp, &mut cache, |o| o == f).into_iter().map(
+                        |mut item| {
+                            if let DrawItem::Polyline { style, object, .. } = &mut item {
+                                style.dash = Some(crate::render::draw::DASH.to_vec());
+                                *object = None;
+                            }
+                            item
+                        },
+                    ),
+                );
                 // Bare grafen: navnelappen og endemerkene hører til et objekt.
                 items.retain(|item| matches!(item, DrawItem::Polyline { .. }));
             }
@@ -370,7 +372,7 @@ impl Session {
             Some(([read(&xy[0])?, read(&xy[1])?], o.style.clone()))
         });
         if let Some((pos, style)) = point {
-            items.push(crate::draw::selected_ring(pos, &style));
+            items.push(crate::render::draw::selected_ring(pos, &style));
         }
         DrawList { items }
     }

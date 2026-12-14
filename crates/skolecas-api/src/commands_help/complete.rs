@@ -5,7 +5,8 @@ use skolecas_expr::Expr;
 use skolecas_geo::Definition;
 
 use super::{Entry, Field, Form, Kind, Language, MORE, find, localize, registry, signature, utf16};
-use crate::{Session, SurfaceKind, document};
+use crate::storage::document;
+use crate::{Session, SurfaceKind};
 
 /// Flest forslag mens brukeren skriver, og når brukeren ber om listen.
 const SHOWN: usize = 8;

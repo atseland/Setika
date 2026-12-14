@@ -15,10 +15,12 @@ use skolecas_expr::{Message, msg};
 use skolecas_geo::{ConicShape, Construction, ObjectId, Shape};
 
 use crate::perf::DrawCache;
+use crate::render::draw;
+use crate::render::grid;
+use crate::render::svg;
+use crate::storage::document;
 use crate::wire::{arguments, reply};
-use crate::{
-    CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport, document, draw, grid, svg,
-};
+use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
 
 /// Største figur som tegnes, i piksler per side.
 const MAX_FIGURE_PX: f64 = 4096.0;

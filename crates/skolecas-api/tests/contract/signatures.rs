@@ -12,17 +12,17 @@ use crate::typescript::{Args, Signature};
 
 const RPC: &str = "skolecas-api/src/rpc.rs";
 const A11Y: &str = "skolecas-api/src/a11y.rs";
-const ANSWERS: &str = "skolecas-api/src/answers.rs";
-const CLIPBOARD: &str = "skolecas-api/src/sheet/clipboard.rs";
-const CONIC: &str = "skolecas-api/src/conic.rs";
-const DELIVERY: &str = "skolecas-api/src/delivery.rs";
-const EXPORT: &str = "skolecas-api/src/export.rs";
+const ANSWERS: &str = "skolecas-api/src/assignments/answers.rs";
+const CLIPBOARD: &str = "skolecas-api/src/panels/sheet/clipboard.rs";
+const CONIC: &str = "skolecas-api/src/render/conic.rs";
+const DELIVERY: &str = "skolecas-api/src/assignments/delivery.rs";
+const EXPORT: &str = "skolecas-api/src/render/export.rs";
 const FLOW: &str = "skolecas-api/src/flow.rs";
 const LATEX: &str = "skolecas-api/src/latex_input.rs";
 const SETTINGS_RPC: &str = "skolecas-api/src/settings_rpc.rs";
-const TASKS: &str = "skolecas-api/src/tasks.rs";
-const TRACE: &str = "skolecas-api/src/trace.rs";
-const VECTOR: &str = "skolecas-api/src/vector_form.rs";
+const TASKS: &str = "skolecas-api/src/assignments/tasks.rs";
+const TRACE: &str = "skolecas-api/src/render/trace.rs";
+const VECTOR: &str = "skolecas-api/src/render/vector_form.rs";
 
 const fn sig(command: &'static str, args: Args, reply: &'static str) -> Signature {
     Signature { command, args, reply }
@@ -39,9 +39,9 @@ pub const SIGNATURES: &[Signature] = &[
     sig("a11y_tool_pick", of(A11Y, "Pick"), "ToolResult"),
     sig("a11y_view", of(A11Y, "Look"), "A11yView"),
     sig("anim_cancel", Args::None, "bool"),
-    sig("anim_objects", of("skolecas-api/src/animate.rs", "Look"), "Vec<Animatable>"),
+    sig("anim_objects", of("skolecas-api/src/render/animate.rs", "Look"), "Vec<Animatable>"),
     sig("anim_save", Args::None, "Done"),
-    sig("anim_start", of("skolecas-api/src/animate.rs", "Start"), "Progress"),
+    sig("anim_start", of("skolecas-api/src/render/animate.rs", "Start"), "Progress"),
     sig("anim_step", Args::None, "Progress"),
     sig("answer_attachments", of(ANSWERS, "Choices"), "()"),
     sig("answer_figure", of(ANSWERS, "Figure"), "FigureDto"),
@@ -101,7 +101,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("export_csv", Args::None, "Done"),
     sig("export_graphic_pdf", of(EXPORT, "Png"), "Done"),
     sig("export_markdown", Args::None, "Done"),
-    sig("export_pdf", of("skolecas-api/src/files.rs", "Pdf"), "Done"),
+    sig("export_pdf", of("skolecas-api/src/storage/files.rs", "Pdf"), "Done"),
     sig("export_png", of(EXPORT, "Png"), "Done"),
     sig("export_protocol", of(EXPORT, "Written"), "Done"),
     sig("export_svg", of(EXPORT, "ImageRequest"), "Done"),
@@ -119,7 +119,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("number_fields", of(TABLE_RS, "Texts"), "Numbers"),
     sig("object_props", of(SETTINGS_RPC, "Ids"), "Vec<PropsDto>"),
     sig("objects", Args::None, "Vec<ObjectDto>"),
-    sig("open", of("skolecas-api/src/files.rs", "Open"), "Done"),
+    sig("open", of("skolecas-api/src/storage/files.rs", "Open"), "Done"),
     sig("perspective_delete", of(PERSPECTIVES_RS, "Delete"), "Perspectives"),
     sig("perspective_save", of(PERSPECTIVES_RS, "Save"), "Perspectives"),
     sig("perspectives", Args::None, "Perspectives"),
@@ -139,7 +139,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("python_set_code", of(PYTHON_RS, "PythonCode"), "ts:Record<string, never>"),
     sig(
         "python_to_graphics",
-        of("skolecas-api/src/python_graphics.rs", "PythonSeries"),
+        of("skolecas-api/src/panels/python_graphics.rs", "PythonSeries"),
         "PythonSent",
     ),
     sig("recent_files", Args::None, "Vec<RecentDto>"),
@@ -153,7 +153,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("regression_models", of(REGRESSION_RS, "Models"), "ModelsReply"),
     sig("regression_overlay", of(REGRESSION_RS, "Overlay"), "DrawList"),
     sig("render_svg", of(EXPORT, "ImageRequest"), "String"),
-    sig("save", of("skolecas-api/src/files.rs", "Save"), "Done"),
+    sig("save", of("skolecas-api/src/storage/files.rs", "Save"), "Done"),
     sig("scene3", of(SPACE_RS, "SceneArgs"), "SceneDto"),
     sig("set_app_settings", of(SETTINGS_RPC, "NewAppSettings"), "AppSettings"),
     sig("set_settings", of(SETTINGS_RPC, "NewSettings"), "DocSettings"),
@@ -213,14 +213,14 @@ pub const SIGNATURES: &[Signature] = &[
 
 const TOOLS_RS: &str = "skolecas-api/src/custom_tools.rs";
 const HELP_RS: &str = "skolecas-api/src/commands_help.rs";
-const TABLE_RS: &str = "skolecas-api/src/table.rs";
+const TABLE_RS: &str = "skolecas-api/src/panels/table.rs";
 const PERSPECTIVES_RS: &str = "skolecas-api/src/perspectives.rs";
 const PROBABILITY_RS: &str = "skolecas-api/src/probability.rs";
-const PYTHON_RS: &str = "skolecas-api/src/python.rs";
-const REGRESSION_RS: &str = "skolecas-api/src/regression.rs";
-const SPACE_RS: &str = "skolecas-api/src/space.rs";
-const SHEET_RS: &str = "skolecas-api/src/sheet.rs";
-const FLOW_STATS: &str = "skolecas-api/src/stats.rs";
+const PYTHON_RS: &str = "skolecas-api/src/panels/python.rs";
+const REGRESSION_RS: &str = "skolecas-api/src/panels/regression.rs";
+const SPACE_RS: &str = "skolecas-api/src/render/space.rs";
+const SHEET_RS: &str = "skolecas-api/src/panels/sheet.rs";
+const FLOW_STATS: &str = "skolecas-api/src/panels/stats.rs";
 
 /// Alle navn i kommandolistene til kontrakten (motoren, skallet og filkommandoene).
 fn contract_names() -> Vec<&'static str> {

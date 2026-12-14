@@ -9,9 +9,9 @@ use skolecas_doc::Language;
 use skolecas_expr::{Message, msg};
 
 use super::record::{ExamEventKind, ExamStatus, ExamSummary, Record, now};
-use crate::appdata::AppData;
 use crate::errors::Reason;
 use crate::exam_policy::{ExamRules, FILES_BUSY};
+use crate::storage::appdata::AppData;
 
 pub(super) const EXAM_FILE: &str = "exam.json";
 /// Ferdige logger heter `exam-log-<sluttid>.json`, med `.ny` før endelsen til loggen er lagret

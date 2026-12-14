@@ -1,8 +1,8 @@
-Kode: ui/src/components/cas/CasRow.tsx, ui/src/components/cas/CasComposer.tsx, ui/src/styles/cas.css, crates/skolecas-api/src/subtasks.rs
+Kode: ui/src/components/cas/CasRow.tsx, ui/src/components/cas/CasComposer.tsx, ui/src/styles/cas.css, crates/skolecas-api/src/assignments/subtasks.rs
 
 # Deloppgavemerke
 
-Merket for en deloppgave, som `a)`, `b)` eller `c)`, skrevet som en vanlig rad i CAS-loggen. Reglene står i `crates/skolecas-api/src/subtasks.rs`; frontend viser bare det motoren har bestemt.
+Merket for en deloppgave, som `a)`, `b)` eller `c)`, skrevet som en vanlig rad i CAS-loggen. Reglene står i `crates/skolecas-api/src/assignments/subtasks.rs`; frontend viser bare det motoren har bestemt.
 
 - **Regelen:** en rad som bare er én bokstav (a–z, store eller små) og `)` er et merke. Raden tolkes aldri som uttrykk og får ikke svar. Radene under, fram til neste merke, hører til deloppgaven. Bokstaven gis som liten. Skissen for reglene ligger i `docs/design/besvarelse/p3-merker.html`.
 - **Utseende i loggen:** raden får klassen `.cas-merke`: fet bokstav i `matte`, en tynn `matte`-strek under feltet og litt luft over. Den har ingen svarlinje og ingen skillelinje til raden under. Inndataene er vanlig tekst som kan redigeres.

@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_expr::{Message, msg};
 
-use crate::files::done;
 use crate::rpc::{FileChooser, lock};
+use crate::storage::files::done;
 use crate::wire::{arguments, reply};
 use crate::{Host, Session, Viewport};
 use job::Animation;
@@ -116,7 +116,7 @@ impl Exporter {
     /// Skriv den ferdige animasjonen til `path` og avslutt jobben.
     fn write(&mut self, path: &Path) -> Result<(), Message> {
         let bytes = self.0.as_ref().and_then(Animation::file).ok_or(UNFINISHED)?;
-        crate::appdata::write(path, bytes)?;
+        crate::storage::appdata::write(path, bytes)?;
         self.clear();
         Ok(())
     }

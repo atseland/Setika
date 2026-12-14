@@ -20,7 +20,7 @@ pub(crate) struct Row {
     /// Svaret står i den andre formen enn dokumentets svarform.
     pub flipped: bool,
     /// Elevens valg om raden er med i besvarelsen (●/○); `None` gir regelen i
-    /// [`crate::answers::included_by_rule`].
+    /// [`crate::assignments::answers::included_by_rule`].
     pub included: Option<bool>,
     /// Raden er en post fra sannsynlighetspanelet (B20); `input` er posten skrevet ut.
     pub post: Option<crate::probability::Post>,
@@ -40,7 +40,7 @@ impl Row {
 
     /// Er raden et deloppgavemerke (`b)`)?
     pub(crate) fn is_marker(&self) -> bool {
-        crate::subtasks::marker(&self.input).is_some()
+        crate::assignments::subtasks::marker(&self.input).is_some()
     }
 
     /// Objektet et merke holder skjult: definisjonen raden var før den ble et merke, som andre

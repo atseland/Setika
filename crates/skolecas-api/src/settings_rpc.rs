@@ -6,7 +6,7 @@ use serde_json::Value;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 
-use crate::export::ImageRequest;
+use crate::render::export::ImageRequest;
 use crate::{AppSettings, DocSettings, ExamEventKind, Host, ViewUpdate};
 
 #[derive(Deserialize)]

@@ -275,7 +275,9 @@ mod tests {
     fn a_name_is_in_exactly_one_list_with_one_access_class() {
         let names: BTreeSet<&str> = ALL.iter().map(|(name, ..)| *name).collect();
         assert_eq!(names.len(), ALL.len(), "et navn står to ganger i registeret");
-        for name in crate::contract::SHELL_COMMANDS.iter().chain(crate::files::FILE_COMMANDS.iter())
+        for name in crate::contract::SHELL_COMMANDS
+            .iter()
+            .chain(crate::storage::files::FILE_COMMANDS.iter())
         {
             assert!(!names.contains(name), "{name} er både skall-/filkommando og motorkommando");
         }

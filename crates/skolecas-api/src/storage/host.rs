@@ -6,11 +6,13 @@ use std::path::{Path, PathBuf};
 
 use skolecas_doc::{DiskStamp, Document, FILE_EXTENSION, Language, RecentFiles};
 
-use crate::appdata::AppData;
-use crate::backup::Backup;
+use crate::assignments::exam::Exam;
 use crate::errors::Reason;
-use crate::exam::Exam;
-use crate::{AppSettings, DocumentState, RecentDto, Session, deep, document};
+use crate::storage::appdata::AppData;
+use crate::storage::backup::Backup;
+use crate::storage::deep;
+use crate::storage::document;
+use crate::{AppSettings, DocumentState, RecentDto, Session};
 
 const RECENT_FILE: &str = "recent.json";
 
@@ -28,10 +30,10 @@ fn remove_stale_temp_files_beside(path: &Path) {
 
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
-    /// Oppgaven som er valgt. Alle kommandoene virker på den; se [`crate::tasks`].
+    /// Oppgaven som er valgt. Alle kommandoene virker på den; se [`crate::assignments::tasks`].
     pub session: Session,
     /// De andre oppgavene og det som gjelder hele dokumentet.
-    pub(crate) tasks: crate::tasks::Tasks,
+    pub(crate) tasks: crate::assignments::tasks::Tasks,
     pub(crate) dir: Option<PathBuf>,
     recent: RecentFiles,
     pub(crate) backup: Backup,
@@ -45,9 +47,9 @@ pub struct Host {
     /// Appens verktøybibliotek.
     pub(crate) library: crate::custom_tools::Shelf,
     /// Eksporten som pågår.
-    pub(crate) animation: crate::animate::Exporter,
+    pub(crate) animation: crate::render::animate::Exporter,
     /// De tidligere utregningene i kalkulatoren.
-    pub(crate) history: crate::calculator::History,
+    pub(crate) history: crate::panels::calculator::History,
     /// Datamappens uleselige filer og meldingene til brukeren.
     pub(crate) files: AppData,
     /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
@@ -99,7 +101,7 @@ impl Host {
             msg!("task.defaultName", n = 1).in_language(app.language.unwrap_or_default().code());
         let mut host = Host {
             session,
-            tasks: crate::tasks::Tasks::new(first),
+            tasks: crate::assignments::tasks::Tasks::new(first),
             dir,
             recent,
             backup,

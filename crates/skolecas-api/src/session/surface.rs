@@ -55,7 +55,7 @@ pub(crate) struct Surface {
     pub(crate) gesture: Option<Gesture>,
     pub(crate) row_memo: RefCell<crate::cas::rows::Memo>,
     pub(crate) draw_cache: RefCell<DrawCache>,
-    pub(crate) traces: crate::trace::Traces,
+    pub(crate) traces: crate::render::trace::Traces,
     /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.
     pub(crate) protocol_step: Option<usize>,
     /// Skiller innholdet fra det forrige, se [`crate::ViewState::generation`]. Hver flate har sin

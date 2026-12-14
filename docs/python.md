@@ -102,7 +102,7 @@ Typene står i `ui/src/generated/dto.ts` og
 - `SubApp::Python` (serde-navn `python`, app-id `python`) i `Layout::sub_app`. En app som ikke
   kjenner varianten, leser den som standard (Graf) (`lenient` i `model.rs`); den feiler ikke.
 
-### Kommandoer (`skolecas-api/src/python.rs`)
+### Kommandoer (`skolecas-api/src/panels/python.rs`)
 
 | Kommando | Type | Inn | Ut |
 | --- | --- | --- | --- |

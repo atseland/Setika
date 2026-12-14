@@ -12,7 +12,7 @@ use serde_json::Value;
 use skolecas_doc::{Header, MAX_HEADER_CHARS, UnknownFields};
 use skolecas_expr::{Message, msg};
 
-use crate::answers::OrphanAnswer;
+use crate::assignments::answers::OrphanAnswer;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
 
@@ -174,7 +174,7 @@ impl Session {
         let python = view.attach_python.then(|| self.python_code().text);
         Ok(DeliveryTask {
             source,
-            camera: crate::camera::saved(&self.frame),
+            camera: crate::render::camera::saved(&self.frame),
             sheet,
             python,
             name: name.to_owned(),
@@ -202,7 +202,7 @@ impl Host {
         let mut hash = DefaultHasher::new();
         self.document_revision().hash(&mut hash);
         for (_, session) in self.sessions() {
-            crate::camera::saved(&session.frame)
+            crate::render::camera::saved(&session.frame)
                 .map(|c| {
                     [c.azimuth, c.elevation, c.half, c.center[0], c.center[1], c.center[2]]
                         .map(f64::to_bits)

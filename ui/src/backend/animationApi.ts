@@ -1,4 +1,4 @@
-// Kommandoene for animasjonseksport (crates/skolecas-api/src/animate.rs).
+// Kommandoene for animasjonseksport (crates/skolecas-api/src/render/animate.rs).
 import type { Viewport } from "./api";
 import { call } from "./transport";
 import type { Animatable, AnimationRequest, Progress } from "../generated/dto";

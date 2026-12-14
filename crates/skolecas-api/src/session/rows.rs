@@ -90,7 +90,7 @@ impl Session {
 
     fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
         // Et deloppgavemerke (`b)`) lagres som det er, uten å tolkes.
-        if crate::subtasks::marker(&saved.input).is_some() {
+        if crate::assignments::subtasks::marker(&saved.input).is_some() {
             return Ok(());
         }
         let locals = crate::cas::rows::locals_before(rows, row, &self.surface.construction);
@@ -376,7 +376,7 @@ impl Session {
         if rows[index].input != input || rows[index].is_marker() {
             return self.row_result(row);
         }
-        let by_rule = crate::answers::included_by_rule(&self.cas_rows()[index]);
+        let by_rule = crate::assignments::answers::included_by_rule(&self.cas_rows()[index]);
         let choice = (included != by_rule).then_some(included);
         if rows[index].included == choice {
             return self.row_result(row);

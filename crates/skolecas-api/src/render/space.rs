@@ -3,7 +3,7 @@
 //! Trekantnett og polylinjer sendes som base64 av tette tabeller (`f32` og `u32`, minste byte
 //! først), så svarene holder seg små også for tette flater.
 
-use crate::base64;
+use crate::render::base64;
 use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
@@ -13,8 +13,9 @@ use skolecas_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue,
 use skolecas_space::{AxisOptions, Grid, Item3, Quality, Scene3, Style3, Vec3, ViewBox, axes};
 
 use crate::format::{Value, decimal_text, pixel_decimals, tidy_coordinates};
+use crate::render::labels;
 use crate::toolbox;
-use crate::{Session, ToolResult, ValueDto, labels};
+use crate::{Session, ToolResult, ValueDto};
 
 /// Hvor nær et nytt punkt må være det første for å lukke en grunnflate, i piksler.
 const CLOSE_PX: f64 = 10.0;

@@ -1,5 +1,5 @@
 // Oppgavene i dokumentet (fanene under toppfeltet). Hver oppgave er det et dokument var før:
-// egne flater, CAS-logg, regneark, Python og angring. Motoren eier listen (crates/skolecas-api/src/tasks.rs).
+// egne flater, CAS-logg, regneark, Python og angring. Motoren eier listen (crates/skolecas-api/src/assignments/tasks.rs).
 //
 // Å velge en annen oppgave gir motoren et nytt dokumentnummer, så grensesnittet nullstiller det
 // som hører til dokumentet og bygger arbeidsflaten på nytt, slik som ved «Åpne».

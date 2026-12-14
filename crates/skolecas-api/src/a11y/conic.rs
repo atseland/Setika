@@ -4,7 +4,7 @@ use skolecas_geo::{Conic, ConicShape, ConicType, Construction, GeoObject, Point2
 
 use super::speech::{Spoken, speak};
 use super::{number, point, short};
-use crate::conic::equation_text;
+use crate::render::conic::equation_text;
 use skolecas_doc::Language;
 
 fn noun(kind: ConicType, lang: Language) -> &'static str {

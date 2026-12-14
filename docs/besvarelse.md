@@ -116,7 +116,7 @@ sjekket i den ekte appen.
   alle oppgavene.
 - **Fase 2: Merker (P3, P6).** `b)` vises som overskrift i CAS-loggen, <kbd>Alt</kbd>+<kbd>D</kbd> setter
   inn neste, og dobbelt merke gir melding. Bygget 2026-12-10 (grenen `t3/cas-subtask-markers`): regelen for merket,
-  grupperingen og neste bokstav står i `skolecas-api/src/subtasks.rs`; `Session::subtasks` gir
+  grupperingen og neste bokstav står i `skolecas-api/src/assignments/subtasks.rs`; `Session::subtasks` gir
   grupperingen til fase 3 (også i `ui_snapshot` som `subtasks`). Agentens valg: merket teller som
   rad i nummereringen (som i skissene, så `$n` er uendret); neste bokstav er den etter den høyeste
   som er brukt i 2D og 3D (som `p3-merker.html`; den fjernede helskissen teller bokstavene, som gir en bokstav
@@ -163,7 +163,7 @@ sjekket i den ekte appen.
   `cas_log_attached` i dokumentet; se ARCHITECTURE.md «Besvarelsen»). Agentens valg, ikke vedtatt
   av brukeren:
   - Utskriften (`src-tauri/src/pdf.rs`) ligger i skallet, men `export_pdf` er en rad i tabellen i
-    `skolecas-api/src/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
+    `skolecas-api/src/storage/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
     (`FileCommand::begin`, dialogen logges gjennom `Watched`) og skrivingen
     (`appdata::write`) er de samme som for andre filer. I eksamensmodus er eksporten tillatt som
     lagring; utskriftspanelet vises aldri. Motoren sjekker at revisjonen er den grensesnittet la ut

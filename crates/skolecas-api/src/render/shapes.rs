@@ -1,4 +1,4 @@
-//! Målene og formene begge tegnerne ([`crate::svg`] og [`crate::raster`]) bruker, så et bilde blir
+//! Målene og formene begge tegnerne ([`crate::render::svg`] og [`crate::render::raster`]) bruker, så et bilde blir
 //! likt i begge formatene. Hvilke deler hvert element i tegnelisten består av, står i
 //! [`Surface::item`]; tegnerne lager bare delene. Alt er i piksler i utsnittet, om ikke annet står.
 

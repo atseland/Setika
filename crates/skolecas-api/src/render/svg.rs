@@ -1,7 +1,7 @@
 //! Tegnelisten som SVG. All utregning skjer her, så filen blir lik på alle plattformer; PNG
 //! lages ved å tegne denne filen i ønsket oppløsning.
 
-use crate::shapes::{self, Marker, Outline, Surface};
+use crate::render::shapes::{self, Marker, Outline, Surface};
 use std::fmt::Write;
 
 use crate::{DrawItem, DrawList, Style, Viewport};
@@ -434,9 +434,9 @@ mod tests {
     #[test]
     fn the_palette_matches_the_light_theme_of_the_interface() {
         let sheets = [
-            include_str!("../../../ui/src/styles.css"),
-            include_str!("../../../ui/src/design/tokens.css"),
-            include_str!("../../../ui/src/styles/settings.css"),
+            include_str!("../../../../ui/src/styles.css"),
+            include_str!("../../../../ui/src/design/tokens.css"),
+            include_str!("../../../../ui/src/styles/settings.css"),
         ];
         for (name, value) in PALETTE {
             assert_eq!(light_value(&sheets, name).as_deref(), Some(value), "{name}");

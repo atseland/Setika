@@ -1,0 +1,7 @@
+//! Oppgaveflyten: oppgaver og deloppgaver, svar, levering som PDF og eksamensmodus (tilstand og logg).
+
+pub(crate) mod answers;
+pub(crate) mod delivery;
+pub(crate) mod exam;
+pub(crate) mod subtasks;
+pub(crate) mod tasks;

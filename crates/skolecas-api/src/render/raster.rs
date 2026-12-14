@@ -1,7 +1,7 @@
 //! Tegnelisten som piksler. Rasteriseringen skjer i Rust med medfølgende skrifter, så bildene blir
-//! like på alle plattformer. Mål og former deles med [`crate::svg`] i [`crate::shapes`].
+//! like på alle plattformer. Mål og former deles med [`crate::render::svg`] i [`crate::render::shapes`].
 
-use crate::shapes::{self, Marker, Outline, Surface};
+use crate::render::shapes::{self, Marker, Outline, Surface};
 use epaint_default_fonts::{HACK_REGULAR, NOTO_EMOJI_REGULAR, UBUNTU_LIGHT};
 use tiny_skia::{
     Color, FillRule, LineJoin, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke,
@@ -9,7 +9,8 @@ use tiny_skia::{
 };
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
-use crate::{DrawItem, DrawList, Style, Viewport, svg};
+use crate::render::svg;
+use crate::{DrawItem, DrawList, Style, Viewport};
 
 /// `#rgb` eller `#rrggbb`.
 fn rgb(name: &str) -> (u8, u8, u8) {

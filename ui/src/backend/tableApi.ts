@@ -1,4 +1,4 @@
-// Verditabellen: kommandoene i crates/skolecas-api/src/table.rs og valgene som overlever at
+// Verditabellen: kommandoene i crates/skolecas-api/src/panels/table.rs og valgene som overlever at
 // panelet skjules.
 import { createSignal } from "solid-js";
 import { onNewDocument } from "../state/documentScope";

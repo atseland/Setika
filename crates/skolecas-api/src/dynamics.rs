@@ -7,7 +7,7 @@ use skolecas_doc::Task;
 use skolecas_expr::Message;
 
 use crate::perspectives::{self, Perspective};
-use crate::trace;
+use crate::render::trace;
 use crate::{Session, SurfaceKind};
 
 /// Det som står i dokumentets `dynamics`.

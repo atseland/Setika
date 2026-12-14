@@ -10,7 +10,10 @@ use skolecas_geo::{
 };
 
 use crate::perf::ViewCache;
-use crate::{DrawItem, Style, Viewport, format, labels, region, svg};
+use crate::render::labels;
+use crate::render::region;
+use crate::render::svg;
+use crate::{DrawItem, Style, Viewport, format};
 
 /// Skriftstørrelsen på etiketter, i piksler.
 const LABEL_PX: f32 = 19.0;
@@ -740,7 +743,7 @@ mod slim_tests {
 
     /// Antall fargekanaler som er ulike i de to bildene, og den største forskjellen.
     fn difference(a: &crate::DrawList, b: &crate::DrawList, b_view: &Viewport) -> (usize, u8) {
-        let rasterizer = crate::raster::Rasterizer::new();
+        let rasterizer = crate::render::raster::Rasterizer::new();
         let a = rasterizer.render(a, &VIEW, 1.0).expect("bilde");
         let b = rasterizer.render(b, b_view, 1.0).expect("bilde");
         let diffs = a.data().iter().zip(b.data()).map(|(x, y)| x.abs_diff(*y)).filter(|d| *d > 0);

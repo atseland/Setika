@@ -32,7 +32,7 @@ use skolecas_geo::spreadsheet::CellFormat;
 use skolecas_geo::{Construction, ObjectId};
 
 use crate::SurfaceKind;
-use crate::document::{self, tool_parts};
+use crate::storage::document::{self, tool_parts};
 
 struct KeptObject {
     kind: String,
