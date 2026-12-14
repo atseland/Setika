@@ -68,10 +68,6 @@ pub(crate) fn precision() -> Precision {
 /// slik regnearkcellene leser det (`2.5`, `−3`, `2e-3`), ellers et uttrykk som `sqrt(2)`. `None`
 /// når teksten ikke kan leses eller regnes ut til et tall; uendelig kan være svaret.
 pub(crate) fn field_value(c: &Construction, text: &str) -> Option<f64> {
-    // Uttrykksparseren godtar også prosent, men tallfeltene skal ikke gjøre det.
-    if text.trim_end().ends_with('%') {
-        return None;
-    }
     parse_number(text).or_else(|| c.eval(&c.parse(text.trim()).ok()?).ok()).filter(|v| !v.is_nan())
 }
 
@@ -293,11 +289,12 @@ mod tests {
     use super::*;
     use skolecas_expr::to_text;
 
-    /// L2-C-3: bare tall som står alene, byttes; nevnere, grunntall og eksponenter står.
     #[test]
-    fn e44_percentage_is_not_a_field_number() {
-        assert_eq!(field_value(&Construction::new(), "25%"), None);
+    fn field_value_accepts_percentage_expressions() {
+        assert_eq!(field_value(&Construction::new(), "95 %"), Some(0.95));
     }
+
+    /// L2-C-3: bare tall som står alene, byttes; nevnere, grunntall og eksponenter står.
     #[test]
     fn rounded_whole_numbers_in_text() {
         let swap = |text: &str, latex: &str| {

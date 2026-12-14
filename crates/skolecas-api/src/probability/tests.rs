@@ -85,9 +85,7 @@ fn normal_both_ways() {
     let outcome = r.result.unwrap();
     assert_eq!(outcome.b.text, "1.959964");
     assert!(outcome.solved && !outcome.inexact);
-    let between = settings("normal", &[], Mode::Between, "", "");
-    assert!(session.probability(&between, Some("95 %")).error.is_some());
-    let r = session.probability(&between, Some("0.95"));
+    let r = session.probability(&settings("normal", &[], Mode::Between, "", ""), Some("95 %"));
     let outcome = r.result.unwrap();
     assert_eq!((outcome.a.text.as_str(), outcome.b.text.as_str()), ("-1.959964", "1.959964"));
     let r = session.probability(&settings("normal", &[], Mode::Right, "", ""), Some("0.025"));
