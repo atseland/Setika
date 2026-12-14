@@ -6,6 +6,7 @@
 // eleven skrev, og alltid før oppgavebytte, sletting, lagring, åpning og lukking
 // (`onPendingEdits`). Avviser motoren det, står utkastet igjen i feltet, og byttet stopper.
 import { createSignal } from "solid-js";
+import { createDraft, type Draft } from "./draft";
 import { leavingDocument, onNewDocument, onPendingEdits, onUnsentEdits } from "./documentScope";
 import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
@@ -23,9 +24,6 @@ export const FIGURE_H = 104;
  */
 export const outdated = (reason: unknown) =>
   reason instanceof EngineFailure && reason.error.code === "task.notActive";
-
-/** Hvor lenge feltet venter etter siste tastetrykk før svaret sendes. */
-const SEND_MS = 400;
 
 /** Med `task` gjelder kallet den oppgaven; motoren avviser det når en annen er valgt. */
 export const answerApi = {
@@ -53,36 +51,63 @@ export const answerApi = {
     call<Record<string, never>>("answer_set_figure", { letter, bounds, ...(task ? { task } : {}) }),
 };
 
-interface Draft {
-  task: number;
+/** Utkastet til ett svarfelt; tidtaker, sending og avvisning ligger i `draft.ts`. */
+interface Field {
   letter: string;
-  text: string;
-  timer?: ReturnType<typeof setTimeout>;
-  /** Sendingen som pågår. */
-  sending?: Promise<void>;
-  /** Motoren avviste sist (f.eks. for langt); utkastet står til eleven endrer det. */
-  failed?: unknown;
+  draft: Draft<string>;
 }
 
 const key = (task: number, letter: string) => `${task}:${letter}`;
 
-/** Utkastene som ikke er bekreftet av motoren, per oppgave og bokstav. */
-const drafts = new Map<string, Draft>();
+/** Feltene som har eller nylig har hatt et utkast som ikke er bekreftet, per oppgave og bokstav. */
+const fields = new Map<string, Field>();
 /** Økes når et utkast endres, så feltene viser det nye. */
 const [version, setVersion] = createSignal(0);
 const touched = () => setVersion((n) => n + 1);
 
+/** Feltet for `letter` i oppgaven `task`; opprettes ved første skriving. */
+function fieldFor(task: number, letter: string): Field {
+  const id = key(task, letter);
+  const existing = fields.get(id);
+  if (existing) return existing;
+  const field: Field = {
+    letter,
+    draft: createDraft<string>({
+      // Oppgaven festes i kallet: er en annen valgt når det kommer fram, avviser motoren det heller
+      // enn å skrive svaret i feil oppgave.
+      send: async (text) => {
+        const list = await call<TaskList>("answer_set", { letter, text, task });
+        setTaskList(list);
+      },
+      confirmed: (text) => {
+        confirmed.set(id, text);
+        confirmations++;
+      },
+      changed: touched,
+      settled: () => {
+        if (field.draft.value === undefined && fields.get(id) === field) fields.delete(id);
+        // Dokumentet er blitt ulagret; vis det i topplinjen.
+        void refresh();
+      },
+    }),
+  };
+  fields.set(id, field);
+  return field;
+}
+
 /** Utkastet til `letter` i oppgaven som vises, hvis det finnes et som ikke er bekreftet. */
 export function draftOf(letter: string): string | undefined {
   version();
-  return drafts.get(key(taskList().active, letter))?.text;
+  return fields.get(key(taskList().active, letter))?.draft.value;
 }
 
 /** Feilen motoren ga på utkastet til `letter`, hvis det ble avvist. */
 export function failureOf(letter: string): unknown {
   version();
-  return drafts.get(key(taskList().active, letter))?.failed;
+  return fields.get(key(taskList().active, letter))?.draft.failure;
 }
+
+const hasDrafts = () => [...fields.values()].some((f) => f.draft.value !== undefined);
 
 /** Svarene som er bekreftet av motoren etter at besvarelsen sist ble hentet. Feltet viser dem til
  * neste henting, så det ikke hopper tilbake til den gamle teksten et øyeblikk. */
@@ -114,60 +139,16 @@ export function writeAnswer(letter: string, text: string): boolean {
   const task = taskList().active;
   const id = key(task, letter);
   writes.set(id, writesTo(id) + 1);
-  const draft = drafts.get(id) ?? { task, letter, text };
-  draft.text = text;
-  draft.failed = undefined;
-  clearTimeout(draft.timer);
-  draft.timer = setTimeout(() => void send(id).catch(() => undefined), SEND_MS);
-  drafts.set(id, draft);
-  touched();
+  fieldFor(task, letter).draft.write(text);
   return true;
 }
 
 /** Send utkastet `id` nå. Feiler med motorens melding når det avvises; da står det igjen. */
-async function send(id: string): Promise<void> {
-  const draft = drafts.get(id);
-  if (!draft) return;
-  clearTimeout(draft.timer);
-  draft.timer = undefined;
-  // Én sending om gangen per felt; skrev eleven videre mens den pågikk, sendes det nye etterpå.
-  if (draft.sending) await draft.sending.catch(() => undefined);
-  const current = drafts.get(id);
-  if (current !== draft) return;
-  const text = draft.text;
-  const sending = (async () => {
-    // Oppgaven festes i kallet: er en annen valgt når det kommer fram, avviser motoren det heller
-    // enn å skrive svaret i feil oppgave.
-    const list = await call<TaskList>("answer_set", {
-      letter: draft.letter,
-      text,
-      task: draft.task,
-    });
-    setTaskList(list);
-  })();
-  draft.sending = sending;
-  try {
-    await sending;
-  } catch (reason) {
-    if (draft.text === text) draft.failed = reason;
-    touched();
-    throw reason;
-  } finally {
-    draft.sending = undefined;
-  }
-  confirmed.set(id, text);
-  confirmations++;
-  // Skrev eleven videre underveis, står det nyere utkastet og sendes for seg.
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- `draft.timer` kan være satt på nytt under `await`
-  if (draft.text === text && !draft.timer) drafts.delete(id);
-  touched();
-  // Dokumentet er blitt ulagret; vis det i topplinjen.
-  void refresh();
-}
+const send = (id: string): Promise<void> => fields.get(id)?.draft.flush() ?? Promise.resolve();
 
 /** Send alle utkastene nå og vent til motoren har dem. Feiler hvis et avvises. */
 export async function flushAnswers(): Promise<void> {
-  const results = await Promise.allSettled([...drafts.keys()].map(send));
+  const results = await Promise.allSettled([...fields.keys()].map(send));
   const refused = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
   if (refused) throw refused.reason;
 }
@@ -205,14 +186,14 @@ export const include = (surface: SurfaceKind, row: number, input: string, includ
 // Utkastene sendes før dokumentet byttes (`flushEdits`), og et bytte stopper hvis de avvises.
 onPendingEdits(flushAnswers);
 // Utkastene står til motoren har bekreftet dem, også de den avviste.
-onUnsentEdits(() => drafts.size > 0);
+onUnsentEdits(hasDrafts);
 onNewDocument(() => {
   // Her er utkastene alt sendt: et bytte stopper når de avvises, og feltene tar ikke imot tekst
   // mens det pågår (`whileLeaving`). Det som står igjen, er bekreftet. Unntaket er hentingen etter
   // en ny motor i webappen: dokumentet er det samme, og utkastene er flyttet (`moveDrafts`).
   if (!followingEngine()) {
-    for (const draft of drafts.values()) clearTimeout(draft.timer);
-    drafts.clear();
+    for (const field of fields.values()) field.draft.discard();
+    fields.clear();
   }
   confirmed.clear();
   writes.clear();
@@ -229,19 +210,20 @@ onNewDocument(() => {
  * i oppgaven kopien hadde valgt, synlig i feltet der.
  */
 function moveDrafts(after: TaskList) {
-  if (drafts.size === 0) return;
-  const moved = [...drafts.values()];
-  drafts.clear();
-  for (const draft of moved) {
-    clearTimeout(draft.timer);
+  if (!hasDrafts()) return;
+  const moved = [...fields.values()];
+  fields.clear();
+  for (const old of moved) {
+    const text = old.draft.value;
+    old.draft.discard();
+    if (text === undefined) continue;
     const task = after.active;
-    const id = key(task, draft.letter);
-    const there = drafts.get(id);
-    clearTimeout(there?.timer);
+    const there = fields.get(key(task, old.letter));
+    const earlier = there?.draft.value;
+    there?.draft.discard();
+    fields.delete(key(task, old.letter));
     // To utkast til samme felt (fra to oppgaver): ingen tekst forsvinner.
-    const text = there ? `${there.text}\n${draft.text}` : draft.text;
-    const timer = setTimeout(() => void send(id).catch(() => undefined), SEND_MS);
-    drafts.set(id, { task, letter: draft.letter, text, timer });
+    fieldFor(task, old.letter).draft.write(earlier === undefined ? text : `${earlier}\n${text}`);
   }
   confirmed.clear();
   touched();

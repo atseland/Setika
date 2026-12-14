@@ -1,9 +1,10 @@
 // ⋯-menyen i editorhodet, «Program: åpne, eksporter og del»: åpne et program fra maskinen (det
 // erstatter programmet i oppgaven), lagre det som .py og kopiere resultatet som bilde. Filvelgerne
 // åpnes av Rust (python_open_file, python_export_file); Arkiv-menyen kjenner ikke Python-programmet.
-import { createSignal, createUniqueId, onSettled, Show } from "solid-js";
+import { Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { t } from "../i18n";
+import { createPopup } from "../popup";
 import { ariaBool } from "../aria";
 
 const Icon = (props: { d: string }) => (
@@ -22,45 +23,25 @@ export default function PythonFileMenu(props: {
   canCopy: boolean;
   onCopy: () => void;
 }) {
-  const [open, setOpen] = createSignal(false);
-  const panelId = createUniqueId();
-  let button!: HTMLButtonElement;
-  let panel: HTMLDivElement | undefined;
-
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) button.focus();
-  };
-  const outside = (event: PointerEvent) => {
-    const target = event.target as Node;
-    if (open() && !panel?.contains(target) && !button.contains(target)) close(false);
-  };
-  onSettled(() => {
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  });
+  const popup = createPopup({ focus: "button" });
 
   const pick = (action: () => void) => () => {
-    close(false);
+    popup.close(false);
     action();
   };
 
   return (
     <span class="python-menu">
       <button
-        ref={button}
+        ref={popup.setButton}
         type="button"
         class="ikonknapp"
         aria-label={t("python.program.label")}
         title={t("python.program.label")}
         aria-haspopup="menu"
-        aria-expanded={ariaBool(open())}
-        aria-controls={open() ? panelId : undefined}
-        onClick={() => {
-          const opening = !open();
-          setOpen(opening);
-          if (opening) queueMicrotask(() => panel?.querySelector<HTMLElement>("button")?.focus());
-        }}
+        aria-expanded={ariaBool(popup.open())}
+        aria-controls={popup.open() ? popup.panelId : undefined}
+        onClick={popup.toggle}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="5" cy="12" r="1.2" />
@@ -68,20 +49,14 @@ export default function PythonFileMenu(props: {
           <circle cx="19" cy="12" r="1.2" />
         </svg>
       </button>
-      <Show when={open()}>
+      <Show when={popup.open()}>
         <div
-          ref={panel}
-          id={panelId}
+          ref={popup.setPanel}
+          id={popup.panelId}
           class="meny python-menu-panel"
           role="menu"
           aria-label={t("python.program")}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              close(true);
-            } else arrowNav(e);
-          }}
+          onKeyDown={arrowNav}
         >
           <button
             type="button"

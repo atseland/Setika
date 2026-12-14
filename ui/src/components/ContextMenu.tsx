@@ -2,6 +2,7 @@ import { createEffect, For, onSettled, Show } from "solid-js";
 import { arrowNav } from "../focus";
 import { ariaBool } from "../aria";
 import { itemAt } from "../arrays";
+import { watchDismiss } from "../popup";
 
 export interface MenuItem {
   label: string;
@@ -44,9 +45,6 @@ export default function ContextMenu(props: {
     props.onClose();
     if (before instanceof HTMLElement && before.isConnected) before.focus();
   };
-  const outside = (event: Event) => {
-    if (!menu.contains(event.target as Node)) props.onClose();
-  };
   /** Holder menyen inne i vinduet, også når valgene kommer etter at den er åpnet. */
   function place() {
     // Med større skrift er siden forstørret (i nettleseren), og da regnes vinduet og klikkstedet
@@ -73,12 +71,11 @@ export default function ContextMenu(props: {
   onSettled(() => {
     place();
     buttons()[0]?.focus();
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("keydown", escape);
-    };
+    return watchDismiss({
+      inside: (target) => menu.contains(target),
+      onOutside: () => props.onClose(),
+      onEscape: escape,
+    });
   });
   const sections = () =>
     (props.sections ?? [{ items: props.items ?? [] }]).filter((s) => s.items.length > 0);

@@ -3,7 +3,8 @@
 // (`delivery_view`, crates/skolecas-api/src/delivery.rs); her ligger bare visningsvalget og
 // toppteksten som ikke er sendt ennå. Sidene lages av components/DeliveryPages.tsx, og den samme
 // komponenten med samme CSS gir forhåndsvisningen og PDF-en.
-import { createSignal, untrack } from "solid-js";
+import { createSignal } from "solid-js";
+import { createDraft } from "./draft";
 import {
   flushEdits,
   leavingDocument,
@@ -32,10 +33,7 @@ export const deliveryApi = {
   setLog: (attached: boolean) => call<Record<string, never>>("delivery_set_log", { attached }),
 };
 
-/** Hvor lenge feltet venter etter siste tastetrykk før toppteksten sendes. */
-const SEND_MS = 400;
-
-/** Toppteksten som er skrevet, men ikke bekreftet av motoren. */
+/** Toppteksten som er skrevet, men ikke bekreftet av motoren (speilet fra `pending`). */
 const [draft, setDraft] = createSignal<DeliveryHeader>();
 /**
  * Den motoren sist bekreftet. Visningen (`saved`) kan ennå være eldre, så et nytt utkast bygger på
@@ -45,8 +43,16 @@ const [confirmed, setConfirmed] = createSignal<DeliveryHeader>();
 /** Motoren avviste sist (f.eks. for langt); utkastet står til eleven endrer det. */
 const [failure, setFailure] = createSignal<unknown>();
 export { failure as headerFailure };
-let timer: ReturnType<typeof setTimeout> | undefined;
-let sending: Promise<void> | undefined;
+/** Tidtaker, sending og avvisning av toppteksten; samme maskineri som svarene (`draft.ts`). */
+const pending = createDraft<DeliveryHeader>({
+  send: (header) => deliveryApi.setHeader(header),
+  confirmed: setConfirmed,
+  changed: () => {
+    setDraft(pending.value);
+    setFailure(pending.failure);
+  },
+  settled: () => void refresh(),
+});
 
 /** Toppteksten som vises: utkastet, ellers den motoren sist bekreftet, ellers den fra visningen. */
 export const shownHeader = (saved: DeliveryHeader): DeliveryHeader =>
@@ -63,35 +69,12 @@ export function writeHeader(
 ): boolean {
   if (leavingDocument()) return false;
   checkBeforeClosing();
-  setDraft({ ...shownHeader(saved), [field]: text });
-  setFailure(undefined);
-  clearTimeout(timer);
-  timer = setTimeout(() => void flushHeader().catch(() => undefined), SEND_MS);
+  pending.write({ ...shownHeader(saved), [field]: text });
   return true;
 }
 
 /** Send toppteksten nå og vent til motoren har den. Feiler når den avvises; da står den igjen. */
-export async function flushHeader(): Promise<void> {
-  clearTimeout(timer);
-  timer = undefined;
-  if (sending) await sending.catch(() => undefined);
-  const header = draft();
-  if (!header) return;
-  sending = deliveryApi.setHeader(header).then(() => undefined);
-  try {
-    await sending;
-  } catch (reason) {
-    if (draft() === header) setFailure(reason);
-    throw reason;
-  } finally {
-    sending = undefined;
-  }
-  setConfirmed(header);
-  // Skrev eleven videre underveis, står det nyere utkastet og sendes for seg.
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- `timer` kan være satt på nytt under `await`
-  if (draft() === header && !timer) setDraft(undefined);
-  void refresh();
-}
+export const flushHeader = (): Promise<void> => pending.flush();
 
 /** Legg CAS-loggen ved PDF-en, eller ta den bort (Q8). */
 export const attachLog = (attached: boolean) => change(deliveryApi.setLog(attached));
@@ -100,13 +83,10 @@ export const attachLog = (attached: boolean) => change(deliveryApi.setLog(attach
 // uten utkast.
 onPendingEdits(flushHeader);
 // Webappen spør før siden lukkes mens et utkast venter på tidtakeren eller er avvist (R2-WEB L1-G-2).
-onUnsentEdits(() => untrack(draft) !== undefined);
+onUnsentEdits(() => pending.value !== undefined);
 onNewDocument(() => {
-  clearTimeout(timer);
-  timer = undefined;
-  setDraft(undefined);
+  pending.discard();
   setConfirmed(undefined);
-  setFailure(undefined);
 });
 
 /**
