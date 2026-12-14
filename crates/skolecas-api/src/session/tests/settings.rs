@@ -72,7 +72,7 @@ fn rounding_changes_what_is_shown_only() {
 
     // Senere rader regner videre med full presisjon.
     assert_eq!(cas(&mut s, "1/3", CasMode::Numeric), "0.33");
-    assert_eq!(cas(&mut s, "$1*300", CasMode::Numeric), "100");
+    assert_eq!(cas(&mut s, "$3*300", CasMode::Numeric), "100");
     assert_eq!(calculate(&s, "2/3"), ("2/3".to_owned(), "0.67".to_owned()));
 
     change(&mut s, |c| c.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 3 });
@@ -114,7 +114,7 @@ fn degree_mode_with_the_symbolic_engine() {
     assert_eq!(cas(&mut s, "sin(30)", CasMode::Exact), "1/2");
     assert_eq!(cas(&mut s, "sin(30°)", CasMode::Exact), "1/2");
     assert_eq!(cas(&mut s, "asin(1/2)", CasMode::Exact), "30");
-    assert_eq!(cas(&mut s, "$3*2", CasMode::Exact), "60");
+    assert_eq!(cas(&mut s, "$4*2", CasMode::Exact), "60");
     assert_eq!(cas(&mut s, "sin(60)", CasMode::Numeric), "0.8660254038");
 
     // En symbolsk avledet funksjon regnes ut i grader: d/dx sin(x°) = π/180·cos(x°).
@@ -196,7 +196,8 @@ fn properties_apply_to_several_objects_and_survive_saving() {
     }
     assert!(drawn_ids(&s).is_empty());
     assert!(!s.move_point(a, 3.0, 3.0, 0.1, None));
-    ok(&mut s, "k = 3");
+    let k = named(&s, "k").id;
+    assert!(s.set_slider(k, 3.0, None));
     assert_eq!(drawn_ids(&s), vec![a, b]);
 
     let loaded = reload(&s);
@@ -283,7 +284,8 @@ fn inequalities_texts_and_sliders_are_drawn_and_exported() {
 
     assert!(s.export_csv().unwrap().starts_with("name,kind,definition"));
     cas(&mut s, "1 + 1", CasMode::Exact);
-    assert!(s.export_markdown().unwrap().contains("| 1 | 1 + 1 |"));
+    let row = s.cas_rows().len();
+    assert!(s.export_markdown().unwrap().contains(&format!("| {row} | 1 + 1 |")));
 }
 
 #[test]

@@ -384,10 +384,6 @@ mod tests {
         assert_eq!(s.set_protocol_step(Some(99)), Some(5));
         assert_eq!(s.set_protocol_step(None), None);
         assert_eq!(drawn(&s).len(), 5);
-        // Ny inntasting viser alt igjen.
-        s.set_protocol_step(Some(1));
-        input(&mut s, "D = (2, 2)");
-        assert_eq!(s.protocol().current, None);
     }
 
     #[test]

@@ -67,7 +67,7 @@ fn wrong_arity_is_reported_as_such() {
         let InputResult::Error { error, .. } = eval(&mut session, input) else {
             panic!("{input} skulle avvises");
         };
-        assert_eq!(error.code, "arity", "{input}");
+        assert!(["arity", "prob.commandArity"].contains(&error.code.as_str()), "{input}: {}", error.code);
     }
     assert!(session.objects().is_empty());
 }

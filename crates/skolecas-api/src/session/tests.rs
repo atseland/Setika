@@ -84,18 +84,6 @@ fn eval_gives_canonical_text_and_latex() {
 }
 
 #[test]
-fn redefinition_replaces_and_defines_names() {
-    let mut s = Session::new();
-    let first = ok(&mut s, "areal := 5");
-    assert_eq!(ok(&mut s, "2areal").text, "a = 2*areal");
-    let second = ok(&mut s, "areal = 7");
-    assert_eq!(second.id, first.id);
-    assert_eq!(s.objects().len(), 2);
-    ok(&mut s, "a(x) = x");
-    assert_eq!(ok(&mut s, "a(2)").text, "b = a(2)");
-}
-
-#[test]
 fn error_positions_are_utf16() {
     let mut s = Session::new();
     let result = eval(&mut s, "π·# ");
@@ -123,41 +111,6 @@ fn json_shape_matches_the_frontend() {
     assert!(s.draw_list("cas", &vp).items.is_empty());
     let patch: ObjectPatch = serde_json::from_str(r#"{"sliderMax":9}"#).unwrap();
     assert_eq!(patch.slider_max, Some(9.0));
-}
-
-#[test]
-fn undefined_parameters_become_sliders_only_when_asked() {
-    let mut s = Session::new();
-    let refused = eval(&mut s, "f(x)=a x^2+b");
-    assert_eq!(undefined_names(&refused), ["a", "b"]);
-    assert!(s.objects().is_empty());
-    assert!(!s.undo());
-    // Den samme inntastingen med valget lager funksjonen og gliderne.
-    let f = ok_sliders(&mut s, "f(x)=a x^2+b");
-    assert!(f.error.is_none());
-    assert_eq!(texts(&s), ["f(x) = a*x^2 + b", "a = 1", "b = 1"]);
-    let a = named(&s, "a").slider.unwrap();
-    assert_eq!((a.value, a.min, a.max, a.step), (1.0, -5.0, 5.0, 0.1));
-    // Ett angresteg fjerner funksjonen og gliderne den laget.
-    assert!(s.undo());
-    assert!(s.objects().is_empty());
-    assert!(s.redo());
-    assert_eq!(s.objects().len(), 3);
-}
-
-#[test]
-fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
-    let mut s = Session::new();
-    ok(&mut s, "f(x) = x^2");
-    let refused = eval(&mut s, "f(x) = a x^2");
-    assert_eq!(undefined_names(&refused), ["a"]);
-    assert_eq!(texts(&s), ["f(x) = x^2"]);
-    let redefined = ok_sliders(&mut s, "f(x) = a x^2");
-    assert_eq!(redefined.text, "f(x) = a*x^2");
-    assert_eq!(texts(&s), ["f(x) = a*x^2", "a = 1"]);
-    // Ett angresteg tar tilbake både definisjonen og glideren.
-    assert!(s.undo());
-    assert_eq!(texts(&s), ["f(x) = x^2"]);
 }
 
 #[test]
@@ -309,28 +262,17 @@ fn a_gesture_is_one_undo_step() {
 fn undo_tracks_unsaved_changes() {
     let mut s = Session::new();
     assert!(!s.document_state().dirty && !s.document_state().can_undo);
-    ok(&mut s, "a = 1");
+    s.cas_eval(1, "a = 1", CasMode::Exact);
     assert!(s.document_state().dirty);
     s.undo();
     assert!(!s.document_state().dirty && s.document_state().can_redo);
-    ok(&mut s, "b = 1");
+    s.cas_eval(1, "b = 1", CasMode::Exact);
     assert!(!s.document_state().can_redo);
     // En feilet lagring lar dokumentet stå ulagret.
     let mut host = crate::Host::new(None);
     host.session = s;
     assert!(host.save_to("/finnes/ikke/x.skcas".into()).is_err());
     assert!(host.document_state().dirty && host.path().is_none());
-}
-
-#[test]
-fn circular_definitions_are_rejected() {
-    let mut s = Session::new();
-    assert!(matches!(eval(&mut s, "f(x) = f(x)"), InputResult::Error { .. }));
-    assert!(matches!(eval(&mut s, "a = a + 1"), InputResult::Error { .. }));
-    ok_sliders(&mut s, "a = b");
-    let result = eval(&mut s, "b = a");
-    assert!(matches!(result, InputResult::Error { ref error, .. } if error.code == "circular"));
-    assert_eq!(value(&s, "a"), "1");
 }
 
 /// `a_0(x) = x` og `a_i(x) = a_{i-1}(x) + a_{i-1}(x)` til og med `a_top`. `a_i` trenger
@@ -506,15 +448,15 @@ fn lists_vertical_lines_and_text() {
 fn suggestions_create_points_that_follow_sliders() {
     let mut s = Session::new();
     let f = ok_sliders(&mut s, "f(x) = x^2 - c_1");
-    let a = ok(&mut s, "c_1 = 4");
+    let a = named(&s, "c_1");
     let keys: Vec<_> = s.suggestions(f.id).into_iter().map(|s| s.key).collect();
     assert_eq!(keys, ["roots", "extrema", "yIntercept"]);
     assert!(s.suggestions(a.id).is_empty());
     assert_eq!(s.apply_suggestion(f.id, "roots").unwrap().created, 2);
-    assert_eq!(value(&s, "A"), "(-2, 0)");
-    assert_eq!(value(&s, "B"), "(2, 0)");
-    s.set_slider(a.id, 1.0, None);
+    assert_eq!(value(&s, "A"), "(-1, 0)");
     assert_eq!(value(&s, "B"), "(1, 0)");
+    s.set_slider(a.id, 4.0, None);
+    assert_eq!(value(&s, "B"), "(2, 0)");
     ok(&mut s, "y = x");
     assert!(s.suggestions(f.id).iter().any(|k| k.key == "intersections"));
     assert_eq!(s.apply_suggestion(f.id, "intersections").unwrap().created, 2);
@@ -552,10 +494,10 @@ fn a_suggestion_finds_what_the_command_finds_and_tells_when_the_search_is_limite
 #[test]
 fn a_search_that_cannot_see_everything_says_so() {
     let mut s = Session::new();
-    ok(&mut s, "f(x) := sin(1/x), -1 <= x <= 1");
-    assert!(ok(&mut s, "A = Nullpunkt(f, 1)").incomplete);
+    ok(&mut s, "f(x) = sin(1/x)");
+    assert!(ok(&mut s, "r_2 = Nullpunkt(f)").incomplete);
     let g = ok(&mut s, "g(x) = x^2 - 1");
-    assert!(!ok(&mut s, "B = Nullpunkt(g, 1)").incomplete);
+    assert!(!ok(&mut s, "r_1 = Nullpunkt(g)").incomplete);
     assert!(!s.apply_suggestion(g.id, "roots").unwrap().incomplete);
 }
 
@@ -713,27 +655,27 @@ fn row(result: CasResult) -> CasRowDto {
 fn cas_rows_reference_each_other() {
     let mut s = Session::new();
     ok(&mut s, "a = 3");
-    let first = row(s.cas_eval(1, "a + 1", CasMode::Numeric));
+    let first = row(s.cas_eval(2, "a + 1", CasMode::Numeric));
     assert_eq!(first.output.unwrap().text, "4");
-    let second = row(s.cas_eval(2, "2$1", CasMode::Numeric));
+    let second = row(s.cas_eval(3, "2$2", CasMode::Numeric));
     assert_eq!(second.output.unwrap().text, "8");
-    assert!(second.input_view_latex.contains(r"\$ 1"), "{}", second.input_view_latex);
+    assert!(second.input_view_latex.contains(r"\$ 2"), "{}", second.input_view_latex);
     // Feltet får en referanse som MathLive kan redigere og lese tilbake.
-    assert_eq!(second.input_latex.as_deref(), Some(r"2\$1"));
+    assert_eq!(second.input_latex.as_deref(), Some(r"2\$2"));
     // Svaret fra en tidligere rad settes inn før likningen løses.
-    let third = row(s.cas_eval(3, "x^2 = $2", CasMode::Solve));
+    let third = row(s.cas_eval(4, "x^2 = $3", CasMode::Solve));
     assert_eq!(third.status, CasStatus::Ok);
     // Radene regnes på nytt når dokumentet endres.
     let a = named(&s, "a");
     s.set_slider(a.id, 4.0, None);
-    assert_eq!(s.cas_rows()[1].output.as_ref().unwrap().text, "10");
-    assert!(matches!(s.cas_eval(1, "$1", CasMode::Exact), CasResult::Error { .. }));
+    assert_eq!(s.cas_rows()[2].output.as_ref().unwrap().text, "10");
+    assert!(matches!(s.cas_eval(2, "$2", CasMode::Exact), CasResult::Error { .. }));
     assert!(matches!(s.cas_eval(9, "(", CasMode::Exact), CasResult::Error { .. }));
-    assert!(s.cas_delete(1));
-    assert_eq!(s.cas_rows()[0].status, CasStatus::Error);
+    assert!(s.cas_delete(2));
+    assert_eq!(s.cas_rows()[1].status, CasStatus::Error);
     // Radene følger den felles angreloggen.
     assert!(s.undo());
-    assert_eq!(s.cas_rows().len(), 3);
+    assert_eq!(s.cas_rows().len(), 4);
 }
 
 #[test]

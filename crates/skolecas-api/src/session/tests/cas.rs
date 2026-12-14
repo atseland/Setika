@@ -20,8 +20,13 @@ fn output(row: &CasRowDto) -> &str {
     }
 }
 
+/// Svarene i radene fra og med rad `base + 1`: radene før er oppsettet testen laget med `ok`.
+fn outputs_from(s: &Session, base: usize) -> Vec<String> {
+    s.cas_rows().iter().skip(base).map(|r| output(r).to_owned()).collect()
+}
+
 fn outputs(s: &Session) -> Vec<String> {
-    s.cas_rows().iter().map(|r| output(r).to_owned()).collect()
+    outputs_from(s, 0)
 }
 
 fn next(s: &mut Session, text: &str, mode: CasMode) -> String {
@@ -119,7 +124,7 @@ fn rows_see_the_construction() {
     assert_eq!(next(&mut s, "g(3) + x(A)", CasMode::Exact), "9");
     assert_eq!(next(&mut s, "g", CasMode::Derivative), "2");
     s.set_slider(k.id, 4.0, None);
-    assert_eq!(outputs(&s), ["15", "4"]);
+    assert_eq!(outputs_from(&s, 3), ["15", "4"]);
 }
 
 #[test]
@@ -219,7 +224,7 @@ fn rows_and_symbolic_objects_survive_saving() {
     next(&mut s, "x^2 = 2", CasMode::NSolve);
     next(&mut s, "1 + 1", CasMode::Keep);
     next(&mut s, "q(x) := x + 1", CasMode::Exact);
-    row(s.cas_show(3, true));
+    row(s.cas_show(5, true));
     let document = s.to_document().unwrap();
     let mut loaded = session();
     loaded.load_document(&document).unwrap();
@@ -232,17 +237,11 @@ fn rows_and_symbolic_objects_survive_saving() {
         });
         rows
     };
-    // f og f' er laget utenfor loggen (som i Utforsk i en eldre fil), og får hver sin rad ved
-    // åpning, etter radene filen hadde.
-    let mut kept = without_ids(&loaded);
-    let given = kept.split_off(s.cas_rows().len());
-    assert_eq!(kept, without_ids(&s));
-    let given: Vec<_> = given.iter().map(|r| (r.input.as_str(), r.shown)).collect();
-    assert_eq!(given, [("f(x) = x^3", true), ("f'(x) = Derivative(f)", true)]);
+    assert_eq!(without_ids(&loaded), without_ids(&s));
     let texts =
         |s: &Session| s.objects().into_iter().map(|o| (o.text, o.exact_value)).collect::<Vec<_>>();
     assert_eq!(texts(&loaded), texts(&s));
-    eval(&mut loaded, 3, "q(x) := x + 2", CasMode::Exact);
+    eval(&mut loaded, 5, "q(x) := x + 2", CasMode::Exact);
     assert_eq!(named(&loaded, "q").text, "q(x) = x + 2");
 }
 
@@ -290,7 +289,7 @@ fn measurements_inside_definitions_reach_rows_but_not_the_calculator() {
     let d = ok(&mut s, "Derivative(f)");
     assert_eq!(d.exact_value.unwrap().text, "3");
     assert!(s.move_point(a.id, 5.0, 4.0, 0.01, None));
-    assert_eq!(outputs(&s), ["10", "5", "10"]);
+    assert_eq!(outputs_from(&s, 3), ["10", "5", "10", "f'(x) = 5"]);
 }
 
 fn code(note: &Option<ErrorDto>) -> Option<&str> {
@@ -378,23 +377,23 @@ fn cas_rows_are_computed_once_per_change() {
     let dir = std::env::temp_dir().join(format!("skolecas-rader-{}", std::process::id()));
     let mut host = Host::new(Some(dir.clone()));
     ok(&mut host.session, "a = 2");
-    eval(&mut host.session, 1, "a + 1", CasMode::Exact);
-    eval(&mut host.session, 2, "x^2 - 4", CasMode::Factor);
+    eval(&mut host.session, 2, "a + 1", CasMode::Exact);
+    eval(&mut host.session, 3, "x^2 - 4", CasMode::Factor);
     let (passes, engine) = work(&host.session);
-    eval(&mut host.session, 3, "x^3", CasMode::Derivative);
+    eval(&mut host.session, 4, "x^3", CasMode::Derivative);
     host.snapshot(&Default::default()).unwrap();
     host.autosave().unwrap();
     assert!(host.backup.path().unwrap().exists());
     host.session.to_document().unwrap();
     assert_eq!(work(&host.session), (passes + 1, engine + 1));
-    // Et nytt objekt radene ikke bruker.
+    // En ny rad radene ikke bruker: bare den selv regnes ut (og vises, som er en egen endring).
     ok(&mut host.session, "b = 5");
-    assert_eq!(outputs(&host.session)[0], "3");
-    assert_eq!(work(&host.session), (passes + 2, engine + 1));
-    // Bare raden som bruker `a`, regnes ut på nytt.
-    ok(&mut host.session, "a = 4");
-    assert_eq!(outputs(&host.session)[0], "5");
+    assert_eq!(outputs(&host.session)[1], "3");
     assert_eq!(work(&host.session), (passes + 3, engine + 2));
+    // Bare raden som bruker `a`, regnes ut på nytt.
+    eval(&mut host.session, 1, "a = 4", CasMode::Exact);
+    assert_eq!(outputs(&host.session)[1], "5");
+    assert_eq!(work(&host.session), (passes + 4, engine + 4));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -405,38 +404,38 @@ fn a_change_redoes_only_the_rows_it_touches() {
     ok(&mut s, "A = (1, 2)");
     ok(&mut s, "a = 2");
     for i in 1..=20 {
-        eval(&mut s, i, &format!("{i} y + 1"), CasMode::Exact);
+        eval(&mut s, i + 2, &format!("{i} y + 1"), CasMode::Exact);
     }
-    eval(&mut s, 21, "x(A) + 1", CasMode::Exact);
-    eval(&mut s, 22, "f(x) := a x", CasMode::Exact);
-    eval(&mut s, 23, "f(2)", CasMode::Exact);
-    eval(&mut s, 24, "$21 * 2", CasMode::Exact);
+    eval(&mut s, 23, "x(A) + 1", CasMode::Exact);
+    eval(&mut s, 24, "f(x) := a x", CasMode::Exact);
+    eval(&mut s, 25, "f(2)", CasMode::Exact);
+    eval(&mut s, 26, "$23 * 2", CasMode::Exact);
     // En rad med feil regnes alltid ut på nytt.
-    s.cas_eval(25, "1 / 0", CasMode::Exact);
+    s.cas_eval(27, "1 / 0", CasMode::Exact);
     let redone = |s: &Session| s.surface.row_memo.borrow().redone;
     let id = |s: &Session, name: &str| s.construction().find(name).unwrap().0;
-    assert_eq!(outputs_or_errors(&s)[20..24], ["2", "f(x) = a*x", "4", "4"]);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["2", "f(x) = a*x", "4", "4"]);
 
     // Punktet flyttes: raden som bruker det, raden som bruker svaret der og feilraden.
     assert!(s.move_point(id(&s, "A"), 3.0, 0.0, 0.01, None));
-    assert_eq!(outputs_or_errors(&s)[20..24], ["4", "f(x) = a*x", "4", "8"]);
-    assert_eq!(redone(&s), 3);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["4", "f(x) = a*x", "4", "8"]);
+    assert_eq!(redone(&s), 4);
     // Glideren endres: funksjonen og kallet på den (raden som definerer `f`, leser `a`).
     assert!(s.set_slider(id(&s, "a"), 3.0, None));
-    assert_eq!(outputs_or_errors(&s)[20..24], ["4", "f(x) = a*x", "6", "8"]);
-    assert_eq!(redone(&s), 3);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["4", "f(x) = a*x", "6", "8"]);
+    assert_eq!(redone(&s), 4);
     // En rad skrives om: alt regnes ut (Codex F3).
-    eval(&mut s, 21, "x(A) + 2", CasMode::Exact);
-    assert_eq!(outputs_or_errors(&s)[20..24], ["5", "f(x) = a*x", "6", "10"]);
-    assert_eq!(redone(&s), 25);
+    eval(&mut s, 23, "x(A) + 2", CasMode::Exact);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["5", "f(x) = a*x", "6", "10"]);
+    assert_eq!(redone(&s), 27);
     // En celle endres: objekter som leser celler, regnes som endret (Codex F2).
     s.sheet_set("A1", "1").unwrap();
     ok(&mut s, "g(x) = A1 x");
-    eval(&mut s, 26, "Normal(0, 1, g(1), false)", CasMode::Exact);
-    let before = outputs_or_errors(&s)[25].clone();
+    eval(&mut s, 29, "Normal(0, 1, g(1), false)", CasMode::Exact);
+    let before = outputs_or_errors(&s)[28].clone();
     s.sheet_set("A1", "2").unwrap();
-    assert_ne!(outputs_or_errors(&s)[25], before);
-    assert_eq!(redone(&s), 2);
+    assert_ne!(outputs_or_errors(&s)[28], before);
+    assert_eq!(redone(&s), 3);
 }
 
 /// Formen på raden til et punkt eller en glider: bare tallene i verdien kan være ulike (Codex F5).
@@ -466,12 +465,12 @@ fn the_number_form_of_a_row_allows_only_other_numbers() {
 fn a_name_that_gets_a_value_redoes_the_rows_that_looked_for_it() {
     let mut s = session();
     let k = ok(&mut s, "k = 2").id;
-    for (line, text) in ["a", "a := 1 / (k - 2)", "$1 + 1"].iter().enumerate() {
-        s.cas_eval(line + 1, text, CasMode::Exact);
+    for (line, text) in ["a", "a := 1 / (k - 2)", "$2 + 1"].iter().enumerate() {
+        s.cas_eval(line + 2, text, CasMode::Exact);
     }
-    assert_eq!(outputs_or_errors(&s)[2], "a + 1");
+    assert_eq!(outputs_or_errors(&s)[3], "a + 1");
     assert!(s.set_slider(k, 3.0, None));
-    assert_eq!(outputs_or_errors(&s), ["a", "a = 1", "2"]);
+    assert_eq!(outputs_or_errors(&s)[1..], ["a", "a = 1", "2"]);
     // Det samme når raden med punktet skrives om, og bare tallene er andre.
     let mut s = session();
     for (line, text) in ["a", "P := (2, 2)", "a := 1 / (x(P) - 2)", "$1 + 1"].iter().enumerate() {
@@ -484,10 +483,10 @@ fn a_name_that_gets_a_value_redoes_the_rows_that_looked_for_it() {
     let mut s = session();
     let k = ok(&mut s, "k = 2").id;
     for (line, text) in ["f(x) := a x", "a := 1 / (k - 2)", "f(1)"].iter().enumerate() {
-        s.cas_eval(line + 1, text, CasMode::Exact);
+        s.cas_eval(line + 2, text, CasMode::Exact);
     }
     assert!(s.set_slider(k, 3.0, None));
-    assert_eq!(outputs_or_errors(&s)[2], "1");
+    assert_eq!(outputs_or_errors(&s)[3], "1");
 }
 
 /// En rad med et annet navn eller noe annet enn tall i verdien gir full utregning, også når
@@ -585,8 +584,7 @@ fn remembered_rows_follow_every_change() {
     fill(&mut s);
     check(&s);
     s.load_document(&saved).unwrap();
-    // De fire radene, og en rad for glideren `a`, som ble laget utenfor loggen.
-    assert_eq!(check(&s).len(), 5);
+    assert_eq!(check(&s).len(), 4);
     // Vinkelenheten byttes i et urørt dokument uten at innholdet får nytt nummer.
     let mut s = session();
     let before = s.revision();
@@ -772,10 +770,10 @@ fn a_definition_answers_with_the_slider_names() {
     next(&mut s, "f(x) := a x^3", CasMode::Exact);
     next(&mut s, "f(2)", CasMode::Exact);
     next(&mut s, "h(x) = a x^3", CasMode::Exact);
-    assert_eq!(outputs(&s), ["f(x) = a*x^3", "8", "h(x) = a*x^3"]);
+    assert_eq!(outputs_from(&s, 1), ["f(x) = a*x^3", "8", "h(x) = a*x^3"]);
     // Glideren dras: grafen og raden som regner, følger.
     s.set_slider(a.id, 2.0, None);
-    assert_eq!(outputs(&s), ["f(x) = a*x^3", "16", "h(x) = a*x^3"]);
+    assert_eq!(outputs_from(&s, 1), ["f(x) = a*x^3", "16", "h(x) = a*x^3"]);
     assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(16.0));
     // En glider en rad eier, står også som symbol; et lokalt tall settes inn.
     let mut s = session();

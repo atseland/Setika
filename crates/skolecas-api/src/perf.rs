@@ -144,10 +144,17 @@ mod tests {
         let again = s.draw_list("graphics", &VIEW);
         assert_eq!(cached, again);
         assert_eq!(cached.items.len(), fresh.draw_list("graphics", &VIEW).items.len());
-        assert_eq!(
-            serde_json::to_string(&cached.items).expect("json"),
-            serde_json::to_string(&fresh.draw_list("graphics", &VIEW).items).expect("json"),
-        );
+        // Objekt-id-ene følger radene, og kan avvike mellom økta og en fersk innlasting.
+        let strip = |list: &crate::dto::DrawList| {
+            let mut items = serde_json::to_value(&list.items).expect("json");
+            for item in items.as_array_mut().expect("liste") {
+                if let Some(o) = item.as_object_mut() {
+                    o.remove("object");
+                }
+            }
+            items.to_string()
+        };
+        assert_eq!(strip(&cached), strip(&fresh.draw_list("graphics", &VIEW)));
     }
 
     #[test]
