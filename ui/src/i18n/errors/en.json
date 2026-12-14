@@ -609,7 +609,6 @@
   "error.file.missingDocument": "The file has no document.json and cannot be opened as a SkoleCAS document",
   "error.file.json": "The content of the document is invalid: {reason}",
   "error.file.invalid": "Invalid document: {reason}",
-  "error.file.legacyExponent": "The file was made by an older version of SkoleCAS, where “{text}” meant something else than it does now, and the text could not be rewritten to keep its meaning. Please report the error.",
   "error.file.tooLarge": "The document is too large: {reason}",
   "error.file.newer": "The file was made with a newer version of SkoleCAS (file format {found}). This version supports file format {major}.x. Update SkoleCAS to open the file.",
   "error.file.listTooLong": "The document is too large: a list has more than {max} terms",

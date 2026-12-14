@@ -7,6 +7,5 @@ pub(crate) mod deep;
 pub(crate) mod document;
 pub(crate) mod files;
 pub(crate) mod host;
-pub(crate) mod legacy_exponents;
 pub(crate) mod legacy_names;
 pub(crate) mod preserved;

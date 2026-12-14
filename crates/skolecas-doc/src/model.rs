@@ -47,8 +47,7 @@ pub struct FormatVersion {
 
 impl FormatVersion {
     /// 3.5: poster fra sannsynlighetspanelet som CAS-rader (`CasRow::probability`, B20).
-    /// 3.4: e-notasjon (`2e-3`) i uttrykk er en tierpotens (B18). Tekst fra eldre filer skrives
-    /// om ved lasting så den betyr det samme som før ([`FormatVersion::reads_e_as_power`]).
+    /// 3.4: e-notasjon (`2e-3`) i uttrykk er en tierpotens (B18).
     /// 3.3: valgfrie regneark- og Python-vedlegg per oppgave.
     /// 3.2: valget om CAS-loggen legges ved PDF-en (`Document::cas_log_attached`), Q8. 3.1: svarene
     /// og figurutsnittene per deloppgave (`Task::answers`, `Task::figures`) og
@@ -56,11 +55,6 @@ impl FormatVersion {
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
     pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 5 };
-
-    /// Leses `2e-3` i uttrykkene som tierpotensen 2·10^(-3)? Før 3.4 var det `2·e − 3`.
-    pub fn reads_e_as_power(self) -> bool {
-        (self.major, self.minor) >= (3, 4)
-    }
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
