@@ -94,7 +94,7 @@ pub(crate) fn intersection_answer(
     from: f64,
     to: f64,
 ) -> Answer {
-    shared((2, a, Some(b), from.to_bits(), to.to_bits()), || {
+    shared(&state.notes, (2, a, Some(b), from.to_bits(), to.to_bits()), || {
         find_intersections(state, a, b, from, to)
     })
 }

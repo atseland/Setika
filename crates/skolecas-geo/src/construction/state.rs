@@ -121,6 +121,8 @@ pub(crate) struct State {
     /// Står i tilstanden fordi tolkningen av uttrykk bare får denne; angring bytter tilstand med
     /// kopier av samme konstruksjon, så verdien endres aldri.
     pub(crate) dimension: Dimension,
+    /// Tellerne for grafsøkene; delt med kladdene og kopiene, og ikke en del av innholdet.
+    pub(crate) notes: graph::Notes,
 }
 
 impl PartialEq for State {
@@ -153,6 +155,7 @@ impl State {
             sheet: self.sheet.clone(),
             deferred: self.deferred.draft(),
             dimension: self.dimension,
+            notes: self.notes.clone(),
             ..State::default()
         }
     }
@@ -194,7 +197,7 @@ impl State {
             object.derived = derived;
         }
         let Some((value, flags)) =
-            self.objects.get(&id).map(|o| graph::watching(|| compute::evaluate(self, o)))
+            self.objects.get(&id).map(|o| self.notes.watching(|| compute::evaluate(self, o)))
         else {
             return;
         };

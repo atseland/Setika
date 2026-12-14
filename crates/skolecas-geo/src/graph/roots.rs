@@ -199,7 +199,7 @@ pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Ve
 }
 
 pub(crate) fn roots(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
-    shared((0, id, None, from.to_bits(), to.to_bits()), || {
+    shared(&state.notes, (0, id, None, from.to_bits(), to.to_bits()), || {
         let targets = targets(state, id);
         if targets.is_empty() {
             return Answer::of(Vec::new());
@@ -219,7 +219,7 @@ pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -
 
 /// Topp- og bunnpunktene, med typen til hvert.
 pub(crate) fn extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
-    shared((1, id, None, from.to_bits(), to.to_bits()), || {
+    shared(&state.notes, (1, id, None, from.to_bits(), to.to_bits()), || {
         // En rett linje har ingen; motoren svarer ikke på det.
         let g = graph(state, id);
         if !matches!(g, Some(Graph::Body { .. } | Graph::Piecewise { .. })) {

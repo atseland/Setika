@@ -24,7 +24,7 @@ fn a_chosen_interval_says_when_the_search_could_not_see_everything() {
     for (line, expected) in [
         ("A = Nullpunkt(f, 1)", true),
         ("B = Ekstremalpunkt(f, 1)", true),
-        ("C = GrafSkjæring(f, g, 1, -1, 1)", true),
+        ("C = GrafSkjæring(f, g, 1)", true),
         ("D = Nullpunkt(g, 1)", false),
         ("E = Ekstremalpunkt(h, 1)", false),
         ("F = Nullpunkt(k, 1)", false),
@@ -65,5 +65,25 @@ fn shared_searches_flag_every_point() {
     let (from, to) = WHOLE_LINE;
     for id in c.apply_suggestion(f, Suggestion::Extrema, from, to).expect("finner punkter") {
         assert!(incomplete(&c, id));
+    }
+}
+
+#[test]
+fn a_search_inside_a_formula_or_a_nested_command_still_says_so() {
+    let mut c = Construction::new();
+    input(&mut c, DENSE);
+    input(&mut c, "g(x) := sin(x), -1 <= x <= 1");
+    input(&mut c, "h(x) := x, -1 <= x <= 1");
+    for (line, expected) in [
+        // Søket regnes ut inne i formelen.
+        ("n = Avstand(GrafSkjæring(f, g, 1), (0, 0))", true),
+        ("m = Avstand(GrafSkjæring(g, h, 1), (0, 0))", false),
+        // Søket er et argument til et argument.
+        ("A = Midtpunkt(GrafSkjæring(f, g, 1), (1, 1))", true),
+        ("L = Linje(Midtpunkt(GrafSkjæring(f, g, 1), (1, 1)), (2, 2))", true),
+        ("K = Linje(Midtpunkt(GrafSkjæring(g, h, 1), (1, 1)), (2, 2))", false),
+    ] {
+        let id = input(&mut c, line)[0];
+        assert_eq!(incomplete(&c, id), expected, "{line}");
     }
 }

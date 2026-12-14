@@ -329,6 +329,7 @@ impl Plan {
             sheet: state.sheet.clone(),
             deferred: Deferral::default(),
             dimension: state.dimension,
+            notes: state.notes.clone(),
             ..State::default()
         }
     }

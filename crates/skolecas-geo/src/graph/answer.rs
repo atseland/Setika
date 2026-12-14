@@ -3,8 +3,10 @@
 use crate::ObjectId;
 use crate::geom::Point2;
 use skolecas_cas::{GraphPoint, GraphPoints, PointKind};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Punktene et søk fant, og det kallerne trenger å vite om svaret.
 #[derive(Debug, Clone, Default)]
@@ -65,32 +67,38 @@ pub(crate) struct Flags {
     pub coarse: bool,
 }
 
-thread_local! {
-    /// Antall søk så langt som ikke kunne se alle løsningene, som svarte tilnærmet, og som
-    /// utsatte det eksakte søket.
-    static NOTED: Cell<(u64, u64, u64)> = const { Cell::new((0, 0, 0)) };
-}
+/// Hvor mange søk så langt som ikke kunne se alle løsningene, som svarte tilnærmet, og som
+/// utsatte det eksakte søket. Eies av tilstanden og deles med kladdene den lager, så søk dypt
+/// inne i en utregning (i et uttrykk, i et skrevet argument, i et sted) telles der utregningen
+/// leser tellerne. Ikke tråd-lokal: parallelle midtpunkter i et sted teller med.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Notes(Arc<[AtomicU64; 3]>);
 
-fn note(answer: &Answer) {
-    let (incomplete, approximate, coarse) = NOTED.get();
-    NOTED.set((
-        incomplete.wrapping_add(u64::from(answer.incomplete)),
-        approximate.wrapping_add(u64::from(answer.approximate)),
-        coarse.wrapping_add(u64::from(answer.coarse)),
-    ));
-}
+impl Notes {
+    fn note(&self, answer: &Answer) {
+        for (count, set) in
+            self.0.iter().zip([answer.incomplete, answer.approximate, answer.coarse])
+        {
+            count.fetch_add(u64::from(set), Ordering::Relaxed);
+        }
+    }
 
-/// Kjør `run`, og si hva søkene underveis meldte. Kan nøstes.
-pub(crate) fn watching<T>(run: impl FnOnce() -> T) -> (T, Flags) {
-    let before = NOTED.get();
-    let result = run();
-    let after = NOTED.get();
-    let flags = Flags {
-        incomplete: after.0 != before.0,
-        approximate: after.1 != before.1,
-        coarse: after.2 != before.2,
-    };
-    (result, flags)
+    fn read(&self) -> [u64; 3] {
+        [0, 1, 2].map(|i| self.0[i].load(Ordering::Relaxed))
+    }
+
+    /// Kjør `run`, og si hva søkene underveis meldte. Kan nøstes.
+    pub(crate) fn watching<T>(&self, run: impl FnOnce() -> T) -> (T, Flags) {
+        let before = self.read();
+        let result = run();
+        let after = self.read();
+        let flags = Flags {
+            incomplete: after[0] != before[0],
+            approximate: after[1] != before[1],
+            coarse: after[2] != before[2],
+        };
+        (result, flags)
+    }
 }
 
 /// Et søk på en graf: slaget, grafene og intervallet.
@@ -143,8 +151,8 @@ impl Drop for Unshared {
 }
 
 /// Svaret på `search`, delt med de andre punktene på grafen mens omregningen pågår. Svaret melder
-/// seg til [`watching`] hver gang det brukes, også når det er husket.
-pub(super) fn shared(search: Search, find: impl FnOnce() -> Answer) -> Answer {
+/// seg til [`Notes::watching`] hver gang det brukes, også når det er husket.
+pub(super) fn shared(notes: &Notes, search: Search, find: impl FnOnce() -> Answer) -> Answer {
     let known = FOUND.with_borrow(|f| f.as_ref().and_then(|f| f.get(&search).cloned()));
     let answer = known.unwrap_or_else(|| {
         // Lånet slippes mens det søkes.
@@ -156,7 +164,7 @@ pub(super) fn shared(search: Search, find: impl FnOnce() -> Answer) -> Answer {
         });
         answer
     });
-    note(&answer);
+    notes.note(&answer);
     answer
 }
 
