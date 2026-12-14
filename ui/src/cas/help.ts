@@ -125,12 +125,7 @@ function mainInput(field: Field) {
 }
 
 /** Sett en eksempellinje inn i feltet den hører til, og vis panelet hvis det er skjult. */
-export async function insertLine(
-  line: string,
-  to: Field,
-  origin?: TextTarget,
-  setupRows = 0,
-) {
+export async function insertLine(line: string, to: Field, origin?: TextTarget, setupRows = 0) {
   const field = to;
   // CAS skjuler inntastingen mens Verditabell eller Steg for steg er åpen.
   if (field === "cas" && drill() !== undefined) {

@@ -112,7 +112,9 @@ function Contents(props: { request: HelpRequest }) {
     // Objektene eksempelet laget skal vises.
     if (prepared.added.length > 0) await change(Promise.resolve(true));
     // Dialogen gir fokus tilbake først; deretter flyttes det til feltet.
-    requestAnimationFrame(() => void insertLine(prepared.line, prepared.field, origin, prepared.added.length));
+    requestAnimationFrame(
+      () => void insertLine(prepared.line, prepared.field, origin, prepared.added.length),
+    );
   }
 
   const section = (item: HelpItem) => item.group ?? item.category;
