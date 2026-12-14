@@ -236,6 +236,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   // bekrefter at filen er lagret. Til da regnes det som ulagret, også mens spørsmålet står og etter
   // et oppgavebytte.
   it("spør om filen ble lagret før dokumentet byttes, og beholder det ved nei", async () => {
+    await t.answerDownloads();
     await t.type("a = 5");
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
     await selected("Oppgave 2");
@@ -267,6 +268,80 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.idle();
       assert.equal(await asks(), true, "etter nei og oppgavebytte");
     }
+  });
+
+  // R2-WEB L1-G-1: også en vanlig lagring er en nedlasting siden ikke får vite utfallet av. «Lagret»
+  // vises først etter ja; etter nei spør både Ny og nettleseren før dokumentet forkastes.
+  it("spør om filen ble lagret etter Ctrl+S, og regner dokumentet som ulagret ved nei", async () => {
+    await t.answerDownloads();
+    await t.type("a = 5");
+    const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
+    const confirm = dialog("Ble filen lagret?");
+    const receipt = t.page.getByRole("status").getByText(/^Lagret «/);
+    // Filstatusen og markøren i tittelen viser ulagret til eleven har svart ja.
+    const shown = async () => ({
+      status: await t.page.locator(".filstatus").innerText(),
+      marked: (await t.page.title()).includes("•"),
+    });
+    const unsaved = { status: "Ikke lagret", marked: true };
+    await t.page.keyboard.press("Control+s");
+    await confirm.waitFor();
+    await t.idle();
+    assert.equal(await asks(), true, "mens spørsmålet står");
+    assert.equal(await receipt.count(), 0, "ingen kvittering før svaret");
+    assert.deepEqual(await shown(), unsaved, "mens spørsmålet står");
+    await confirm.getByRole("button", { name: "Nei, ikke lagret", exact: true }).click();
+    await t.idle();
+    assert.equal(await asks(), true, "etter nei");
+    assert.equal(await receipt.count(), 0, "ingen kvittering etter nei");
+    assert.deepEqual(await shown(), unsaved, "etter nei");
+    await t.page.keyboard.press("Control+s");
+    await confirm.waitFor();
+    await t.page.keyboard.press("Escape");
+    await confirm.waitFor({ state: "hidden" });
+    await t.idle();
+    assert.deepEqual(await shown(), unsaved, "etter Esc");
+    await t.menu("Ny");
+    await dialog("Lagre endringene?").getByRole("button", { name: "Avbryt", exact: true }).click();
+    await t.idle();
+    assert.equal((await t.named("a"))?.text, "a = 5", "Ny spurte, og dokumentet står");
+    await t.page.keyboard.press("Control+s");
+    await confirm.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
+    await receipt.waitFor();
+    await t.idle();
+    assert.equal(await asks(), false, "etter ja");
+    assert.deepEqual(await shown(), { status: "Lagret", marked: false }, "etter ja");
+  });
+
+  // R2-WEB L5-G-2: det som står i en celle uten Enter, er ikke sendt til motoren.
+  it("spør før siden lukkes når en celle er endret uten Enter, ikke for bare fokus", async () => {
+    await t.show("Regneark");
+    await t.page.locator('[data-cell="A1"]').waitFor();
+    await t.idle();
+    const formula = t.page.getByRole("combobox", { name: "Formellinje" });
+    await formula.click();
+    await t.idle();
+    assert.equal(await asks(), false, "bare fokus");
+    await formula.fill("=12345+67890");
+    await t.idle();
+    assert.equal(await asks(), true, "endret celle");
+  });
+
+  // R2-WEB L1-G-2: toppteksten sendes først 400 ms etter siste tastetrykk.
+  it("spør før siden lukkes når toppteksten ikke er sendt ennå", async () => {
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    await t.page.locator(".delivery-preview .d-page").first().waitFor();
+    await t.idle();
+    assert.equal(await asks(), false, "før toppteksten");
+    await t.page.getByRole("textbox", { name: "Fag", exact: true }).fill("Matematikk R1");
+    // Ingen kall underveis, men tidtakeren har ikke sendt utkastet ennå.
+    const unsent = await t.page.evaluate(async () => {
+      await window.__skolecasIdle();
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    assert.equal(unsent, true, "rett etter skrivingen");
   });
 
   it("avbryter en lang CAS-utregning, og motoren regner videre etterpå", async () => {

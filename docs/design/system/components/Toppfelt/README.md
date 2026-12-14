@@ -7,7 +7,7 @@ Toppfeltet er appens navigasjon mellom arbeidsområder. Det har logomerket, filk
 - Høyden er `toppfelt` (64px). Feltet ligger rett på `papir`, uten kant og uten skygge.
 - Hovedfanene er `.fane.hovedfane` med `role="tab"` i en `role="tablist"` med navnet «Arbeidsområde». Rekkefølgen er fast: 2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator. Fanen «2D» viser CAS-panelet og grafikken. Faner som er skjult i Innstillinger, tas ut, men fanen som er framme, blir stående, og rekkefølgen endres aldri.
 - Valgt fane: `aria-selected="true"`, `matte-flate` og `matte`-kant (1,5px inset), fet tekst.
-- Filknappen (`.filknapp`) har `aria-haspopup="menu"` og et navn med både dokument og status: «Arkiv: Uten navn, Ikke lagret». Menyknappen ☰ ytterst til høyre åpner den samme menyen.
+- Filknappen (`.filknapp`) har `aria-haspopup="menu"` og et navn med både dokument og status: «Arkiv: Uten navn, Ikke lagret». Statusen leser `documentDirty` (`ui/src/files.ts`): i webappen står «Ikke lagret» til eleven har svart ja på «Ble filen lagret?». Menyknappen ☰ ytterst til høyre åpner den samme menyen.
 - «Besvarelse» (`.answer-toggle-panel`, `aria-pressed`) viser eller skjuler besvarelsen ved siden av arbeidet.
 - Ikonknappene har `title` med hurtigtasten for plattformen.
 - Toppfeltet velger form etter hva som får plass, ikke etter faste bruddpunkter: `data-topbar` er `normal`, `kompakt` (navnet og «Visning» står bare for skjermleser) eller `brutt` (arbeidsområdene på en egen linje).

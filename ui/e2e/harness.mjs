@@ -207,6 +207,13 @@ export async function start({ args = [], editorClock = false } = {}) {
     }
   }
 
+  /** Webappens spørsmål om nedlastingen av dokumentet ble lagret. */
+  const downloadQuestion = () =>
+    page.getByRole("dialog", { name: "Ble filen lagret?", exact: true });
+
+  /** Webmodus: testen svarer selv på «Ble filen lagret?» til neste `reset`. */
+  const answerDownloads = () => page.removeLocatorHandler(downloadQuestion());
+
   /** En ny nettleserkontekst: tomt lager, ingen tidtakere eller kall fra før. */
   async function open() {
     context = await browser.newContext({
@@ -237,6 +244,12 @@ export async function start({ args = [], editorClock = false } = {}) {
       // appen, der testserveren ikke spør. Andre dialoger avvises, som uten lytter.
       page.on("dialog", (dialog) =>
         dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss(),
+      );
+      // Etter hver lagring av dokumentet spør webappen om nedlastingen ble lagret (R2-WEB). Testene
+      // svarer ja, som brukeren gjør når filen ligger der, med mindre testen svarer selv
+      // (`answerDownloads`).
+      await page.addLocatorHandler(downloadQuestion(), (question) =>
+        question.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click(),
       );
     }
     if (editorClock) await page.clock.install();
@@ -1026,6 +1039,7 @@ export async function start({ args = [], editorClock = false } = {}) {
     view,
     chooseTheme,
     written,
+    answerDownloads,
     app,
     tool,
     emulateMedia,
