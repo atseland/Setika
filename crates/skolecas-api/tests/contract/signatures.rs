@@ -67,6 +67,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("cas_rows", Args::None, "Vec<CasRowDto>"),
     sig("cas_show", of(RPC, "Show"), "CasResult"),
     sig("cas_substitution", of(FLOW, "Substitute"), "Option<Substitution>"),
+    sig("cas_use_values", of(RPC, "Row"), "String"),
     sig("check_before_closing", Args::None, "()"),
     sig("close_window", Args::Raw("{ save: boolean }"), "bool"),
     sig("conic_form", of(CONIC, "Form"), "bool"),

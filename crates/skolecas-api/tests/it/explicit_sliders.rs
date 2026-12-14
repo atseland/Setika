@@ -1,4 +1,4 @@
-//! Glidere lages bare når det er bedt om.
+//! Glidere lages bare når det er bedt om, og raden som ba om dem, eier dem (G1).
 
 use crate::common::eval;
 use skolecas_api::{CasMode, CasResult, InputResult, Session};
@@ -27,11 +27,18 @@ fn showing_a_cas_row_asks_before_it_makes_sliders() {
     let CasResult::Error { error, .. } = refused else { panic!("ikke avvist") };
     assert_eq!(error.code, "geo.undefinedNames");
     assert!(s.objects().is_empty());
-    // Knappen sender det samme med valget.
+    // Knappen sender det samme med valget. Gliderne har skjulte navn og er raden sine.
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
-    assert_eq!(names(&s), ["f", "a", "b"]);
+    // Gliderne er objekter, men står ikke blant objektene eleven ser.
+    assert_eq!(names(&s), ["f"]);
+    assert_eq!(s.construction().objects().count(), 3);
+    assert_eq!(s.cas_rows().len(), 1);
+    let rows = s.cas_rows();
+    let owned: Vec<&str> = rows[0].row_sliders.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(owned, ["a", "b"]);
     assert!(s.undo());
     assert!(s.objects().is_empty());
+    assert!(s.cas_rows()[0].row_sliders.is_empty());
 }
 
 #[test]
@@ -46,7 +53,7 @@ fn a_shown_row_edited_to_need_sliders_keeps_its_object() {
     // Raden spør med «Lag glider a» (S1), og knappen gjør objektet til det raden sier.
     assert_eq!(row.undefined_names, ["a"]);
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
-    assert_eq!(texts(&s), ["f(x) = a*x^2", "a = 1"]);
+    assert_eq!(texts(&s), ["f(x) = a*x^2"]);
     assert!(s.cas_rows()[0].undefined_names.is_empty());
     // Ett angresteg tar tilbake objektet og fjerner glideren.
     assert!(s.undo());
@@ -82,16 +89,18 @@ fn a_refused_input_changes_nothing_at_all() {
     assert!(s.redo());
 }
 
+/// Raden under funksjonen ser ikke gliderne til raden over: svaret står med navnene, og å dra
+/// gliderne endrer det ikke. Bare grafen til raden som eier dem, følger dem.
 #[test]
-fn a_row_reaches_the_sliders_through_a_figure_function() {
+fn a_row_below_does_not_follow_the_sliders_of_the_row_above() {
     let mut s = Session::new();
     s.cas_eval(1, "f(x) = a x^2 + b", CasMode::Exact);
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
     let at = s.cas_rows().len() + 1;
     let CasResult::Ok { row } = s.cas_eval(at, "f(2)", CasMode::Exact) else { panic!() };
-    assert_eq!(row.output.unwrap().text, "5");
-    let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap().id;
+    assert_eq!(row.output.unwrap().text, "4*a + b");
+    let a = s.cas_rows()[0].row_sliders[0].id;
     assert!(s.set_slider(a, 2.0, None));
     let row = s.cas_rows().into_iter().find(|r| r.row == at).unwrap();
-    assert_eq!(row.output.unwrap().text, "9");
+    assert_eq!(row.output.unwrap().text, "4*a + b");
 }

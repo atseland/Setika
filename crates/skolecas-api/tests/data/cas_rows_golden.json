@@ -3312,10 +3312,7 @@
         ],
         "row": 1,
         "shown": false,
-        "status": "ok",
-        "undefinedNames": [
-          "a"
-        ]
+        "status": "ok"
       },
       {
         "defines": "a",
@@ -3497,10 +3494,7 @@
           ],
           "row": 1,
           "shown": false,
-          "status": "ok",
-          "undefinedNames": [
-            "a"
-          ]
+          "status": "ok"
         },
         "status": "ok"
       },
@@ -3598,10 +3592,7 @@
           ],
           "row": 1,
           "shown": false,
-          "status": "ok",
-          "undefinedNames": [
-            "a"
-          ]
+          "status": "ok"
         },
         {
           "defines": "a",
@@ -3676,10 +3667,7 @@
             ],
             "row": 1,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "a"
-            ]
+            "status": "ok"
           },
           {
             "defines": "a",
@@ -3870,10 +3858,7 @@
             ],
             "row": 1,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "a"
-            ]
+            "status": "ok"
           },
           {
             "defines": "a",
@@ -4074,10 +4059,7 @@
             ],
             "row": 1,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "a"
-            ]
+            "status": "ok"
           },
           {
             "defines": "a",
@@ -14537,10 +14519,7 @@
         ],
         "row": 2,
         "shown": false,
-        "status": "ok",
-        "undefinedNames": [
-          "a"
-        ]
+        "status": "ok"
       },
       {
         "error": {
@@ -14778,10 +14757,7 @@
           ],
           "row": 2,
           "shown": false,
-          "status": "ok",
-          "undefinedNames": [
-            "a"
-          ]
+          "status": "ok"
         },
         "status": "ok"
       },
@@ -14961,10 +14937,7 @@
             ],
             "row": 2,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "a"
-            ]
+            "status": "ok"
           },
           {
             "defines": "a",
@@ -15149,10 +15122,7 @@
             ],
             "row": 2,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "a"
-            ]
+            "status": "ok"
           },
           {
             "error": {
@@ -15318,10 +15288,7 @@
           ],
           "row": 9,
           "shown": false,
-          "status": "ok",
-          "undefinedNames": [
-            "d"
-          ]
+          "status": "ok"
         },
         "status": "ok"
       },
@@ -15434,10 +15401,7 @@
           ],
           "row": 2,
           "shown": false,
-          "status": "ok",
-          "undefinedNames": [
-            "a"
-          ]
+          "status": "ok"
         },
         {
           "error": {
@@ -15679,10 +15643,7 @@
             ],
             "row": 2,
             "shown": false,
-            "status": "ok",
-            "undefinedNames": [
-              "a"
-            ]
+            "status": "ok"
           },
           {
             "error": {

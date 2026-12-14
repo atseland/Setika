@@ -6,6 +6,7 @@ import { change, dragSender, fail, newGesture, pause, play, playing, release } f
 import Icon from "../common/Icon";
 import { createWording } from "../../shared/wording";
 import { ariaBool } from "../../shared/aria";
+import { minus, sliderValueText } from "../../cas/sliderText";
 
 const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Key }[] = [
   { key: "min", patch: "sliderMin", label: "slider.min" },
@@ -13,12 +14,12 @@ const FIELDS: { key: "min" | "max" | "step"; patch: keyof ObjectPatch; label: Ke
   { key: "step", patch: "sliderStep", label: "slider.step" },
 ];
 
-/** Grensene vises med ekte minustegn, som i matematikken. */
-const minus = (value: number) => String(value).replace("-", "−");
-
 export default function SliderControl(props: {
-  object: ObjectDto;
+  /** Objektet glideren styrer; for en radglider er navnet visningsnavnet (`a`). */
+  object: Pick<ObjectDto, "id" | "name">;
   slider: NonNullable<ObjectDto["slider"]>;
+  /** Skriv navnet og verdien foran glideren (radglidere har ingen egen rad som viser dem). */
+  showName?: boolean;
 }) {
   const [editing, setEditing] = createSignal(false);
   const [problem, setProblem] = createWording();
@@ -65,6 +66,11 @@ export default function SliderControl(props: {
         >
           <Icon name={isPlaying() ? "pause" : "play"} />
         </button>
+        <Show when={props.showName}>
+          <span class="slider-navn">
+            {name()} = {sliderValueText(slider().value)}
+          </span>
+        </Show>
         <span class="slider-grense" aria-hidden="true">
           {minus(slider().min)}
         </span>

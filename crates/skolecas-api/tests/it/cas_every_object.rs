@@ -160,17 +160,17 @@ fn sheet_list_and_regression_get_rows() {
 }
 
 #[test]
-fn make_sliders_gives_each_slider_a_row_that_the_function_row_uses() {
+fn make_sliders_gives_the_row_its_own_sliders_and_no_extra_rows() {
     let mut host = Host::new(None);
     eval(&mut host, "f(x) := a x^2 + b");
     let r = call(&mut host, "cas_show", json!({ "row": 1, "shown": true, "createSliders": true }));
     r.unwrap();
     let all = rows(&host);
+    // G1: gliderne eies av raden; det kommer ingen rader over den.
     let inputs: Vec<&str> = all.iter().map(|r| r.input.as_str()).collect();
-    // Gliderne står over raden som spurte (Q10, H1).
-    assert_eq!(inputs, ["a := 1", "b := 1", "f(x) := a x^2 + b"]);
-    assert_eq!(all[2].sliders, [all[0].object.unwrap(), all[1].object.unwrap()]);
-    assert!(all[0].sliders.is_empty());
+    assert_eq!(inputs, ["f(x) := a x^2 + b"]);
+    let names: Vec<&str> = all[0].row_sliders.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["a", "b"]);
     assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
 }
 

@@ -1231,6 +1231,8 @@
   "cas.toDecimal": "Vis desimalsvar (rad {row})",
   "cas.toExact": "Vis eksakt svar (rad {row})",
   "cas.properties": "Eigenskapar for rad {row}",
+  "cas.useValues": "Bruk verdiane",
+  "cas.useValues.title": "Skriv rada med glidarverdiane inn i feltet",
   "cas.table.close": "Lukk verditabellen for {name}",
   "props.tab.look": "Utsjånad",
   "props.immediate": "Endringar vert viste med ein gong.",

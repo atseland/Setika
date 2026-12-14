@@ -60,14 +60,45 @@ Brukerens valg 2026-12-09:
   glidere over.
 - **Glider-raden** får være høyere enn 75 px (106 px), så glideren kan dras presist.
 
-Brukerens valg 2026-12-14 (G1, etter visuell eval U3; ikke bygget ennå, se V21 i `gjenstar.md`):
-- **Gliderne eies av raden som lagde dem.** «Lag glidere a, k» på en rad gir glidere under den raden,
-  og bare den radens graf følger dem. Utforskningen skjer i den raden. a og k forblir frie navn i alle
-  andre rader, så generelle svar forblir generelle.
-- **Verdiene brukes videre med `Bytt`.** En knapp på raden lager en ny rad med `Bytt` og verdiene fra
-  gliderne, med nytt navn (ett navn har én definisjon).
-- Erstatter H1 under. Agentens forslag, ikke avgjort: en glider eleven skriver selv (`a := 2`) forblir
-  en global definisjon; R2 vurderes på nytt når G1 bygges.
+Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se V21 i `gjenstar.md`):
+- **Gliderne eies av raden som lagde dem.** «Lag glidere a, k» på en rad gir glidere raden eier, og
+  bare den radens graf følger dem. Utforskningen skjer i den raden. a og k forblir frie navn i alle
+  andre rader, så generelle svar forblir generelle (`Løs(f'(x) = 0; x)` gir `1/k` også etter at
+  gliderne er dratt).
+- **Slik er det bygd (`cas/rows/row_sliders.rs`).** Gliderne er vanlige tall-objekter med glider og
+  et skjult navn (`a_r1`, `a_r2`, …; understreken i et navn som `w_1` faller bort), merket
+  `auxiliary`. Radens graf er definert med glidernavnene byttet inn (`source::with_own_sliders`), og
+  `Row::sliders` (`RowSlider {name, id}`) sier hvilke glidere raden eier. Det lagres i filen som
+  `CasRow::sliders` (format 3.6) og i økta som `&navn=#id` sist i radens tag. Ingen rader settes
+  inn over raden, og ingen rad får gliderne som objekt (`give_rows` hopper over dem).
+  `CasRowDto::row_sliders` gir navn, objekt og verdi/grenser til UI.
+- **Knappen «Lag glidere» (`undefined_names`) tilbys bare på en rad som selv tegner noe som avhenger
+  av navnene** (`f(x) := a x e^(-k x)`). Den tilbys ikke på `f(1/k)` eller `Løs(…)`; et `a` definert
+  over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er fortsatt
+  `Reject`.
+- **Rader under ser ikke radens glidere**: `f(2)` og `Løs(f'(x) = 0; x)` står symbolsk.
+  En rad under som tegner noe bygget på funksjonen (`g(x) := f(x) + 1`, `Tangent(1, f)`,
+  `P := (1, f(1))`) har objektet `f` som forelder, så figuren følger gliderne til `f` mens svaret
+  står med `a` (brukerens valg 2026-12-14 (D1), didaktisk usikkert: vurderes etter bruk; låst av
+  `a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic`).
+  `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
+  glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene. Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
+  `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til de skjulte navnene i grafen
+  (`source::with_foreign_keys`): alle glidere med navnet `a` som grafen hviler på, også via andre
+  funksjoner, får hver sin likning, så `g` ikke følger `f`. «Lag glidere» rydder glidere raden ikke
+  bruker lenger (en rad skrevet om fra `a x` til `b x`) i samme angresteg.
+- **Skjulte navn vises aldri.** Alt eleven ser (objekttekst og LaTeX, svarlinjer, feilmeldinger,
+  a11y-lista, navneforslag) har `a`, ikke `a_r1` (`Display` i `row_sliders.rs`); radgliderne står ikke
+  i `Session::objects()`, bare i `CasRowDto::row_sliders`. Skriver eleven `a_r1` i en CAS-rad, er det
+  «Ukjent navn». Andre inngangsveier som slår opp navn (regneark, Python, egenskaper) er ikke
+  sjekket.
+- **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
+  navn fjerner glideren som ikke brukes lenger (`drop_unused_sliders`).
+- **Verdiene brukes videre med `Bytt`.** `cas_use_values(row)` gir teksten
+  `g(x) := Bytt(f(x); a = 3, k = 2)` med neste frie funksjonsnavn i oppgaven og desimalpunkt (komma
+  gir feil, U2). Raden kjøres ikke; UI legger teksten i inntastingsfeltet (knappen «Bruk verdiene» under radens glidere).
+- Erstatter H1 under. En glider eleven skriver selv (`a := 2`) eller et verktøy lager, forblir en
+  global definisjon (Agentens forslag, ikke avgjort); R2 gjelder bare dem.
 
 Orkestratorens valg:
 - **Mangekanter:** `Mangekant` og `RegulærMangekant` lager selv sider og hjørner, både skrevet og
@@ -117,10 +148,9 @@ Orkestratorens valg:
     lister, tekst, kommandoer (`c = Sirkel(A, 2)`) og `f(x) = …` er definisjoner uten spørsmål.
     Et navn en rad definerer i tekst, regnes som tall; at det kan være en liste, ser ikke raden.
     Rader som programmet setter inn (`Lag glidere`, `give_rows`) skrives med `:=` og spør aldri.
-  - H1 (orkestratorens valg 2026-12-09, erstattes av G1 2026-12-14): «Lag glidere» på en rad setter gliderradene rett over
-    raden som spurte (`cas::rows::give_rows::give_rows_above`), så raden og radene under ser dem og grafen
-    følger samme regel som svaret. `$n` i radene fra den raden og nedover flyttes med. Angre
-    fjerner gliderne og gir raden tilbake som før.
+  - H1 (orkestratorens valg 2026-12-09) er erstattet av G1 2026-12-14: «Lag glidere» setter ikke lenger
+    gliderrader over raden. Gliderne eies av raden (se G1 over). `give_rows_above` setter fortsatt inn
+    rader over for andre objekter.
   - H2 (orkestratorens valg 2026-12-09): `f(x) = 2` etter `f(x) := x` tilbyr ikke «Definer». Den
     leses med den definerte f (likning i x, `x = 2`), med merknaden «f er definert i rad n» og
     knappen dit (`statement_of` gjelder også funksjonsnavn). Q13 nekter den bare når svaret ville
@@ -171,8 +201,10 @@ Orkestratorens valg:
   - Agentens forslag: filer åpnes uten migrering.
   - C8b og R1 (orkestratorens valg tidligere 2026-12-09) er erstattet av dette.
 - **Definisjoner med glidere står med glidernavnet (R2, B2-a, orkestratorens valg 2026-12-09):**
-  `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`, slik Utforsk viste definisjonen. Rader
-  som regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), bruker verdiene som før, og følger glideren.
+  `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`, slik Utforsk viste definisjonen. Det
+  gjelder bare globale glidere (`a := 2` med glider, verktøyglidere); glidere en rad eier (G1) er
+  ukjente navn for radene under. Rader som regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), bruker verdiene
+  til en global glider som før, og følger den.
   Agentens forslag: bare svaret som vises, endres; det raden gir videre, har verdiene. Bare
   funksjonsdefinisjoner (`b := 2a` svarer med verdien), og bare navn som er glidere i figuren,
   også en glider en rad eier (`a := 2` med glider). Et lokalt tall (`a := 3`) settes inn.

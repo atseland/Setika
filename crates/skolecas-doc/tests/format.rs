@@ -188,6 +188,7 @@ fn full_task() -> Task {
                 flipped: true,
                 included: Some(false),
                 probability: Some(json!({"distribution": "poisson", "mode": "left", "b": "2"})),
+                sliders: vec![CasSlider { name: "a".into(), object: "a_r1".into() }],
                 mode: CasMode::Numeric,
                 output: Some(CasOutput {
                     text: "x = 1.41".into(),
@@ -286,7 +287,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 5}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 6}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -785,6 +786,7 @@ fn markdown_export_escapes_table_syntax() {
             flipped: false,
             included: None,
             probability: None,
+            sliders: Vec::new(),
             unknown: UnknownFields::new(),
         },
         full_task().plane.cas_rows.remove(0),

@@ -5,6 +5,7 @@ use skolecas_expr::{Expr, Message, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
 use crate::cas::engine::{self, SymbolicCas};
+use crate::cas::rows::Display;
 use crate::flow::NoGraph;
 use crate::format::{self, Value, decimal_text, number_expr, tidy_coordinates};
 use crate::{
@@ -310,8 +311,19 @@ fn solve_note(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Option
 }
 
 pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> ObjectDto {
+    dto_with(c, object, cas, &Display::of(c))
+}
+
+/// Som [`dto`], med navnene eleven ser for gliderne radene eier (G1) gitt én gang for mange objekter.
+pub(crate) fn dto_with(
+    c: &Construction,
+    object: &GeoObject,
+    cas: &SymbolicCas,
+    display: &Display,
+) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
     let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
+    let expr = display.expr(&expr);
     let mut problem = None;
     // Det eksakte svaret som uttrykk; kjeglesnitt har bare teksten.
     let mut exact_expr = None;
@@ -347,7 +359,18 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
         _ => None,
     };
     let exact_value = exact_value.filter(|_| !object.is_predicate());
-    let result = result_lines(object, exact_value.as_ref(), exact_expr.as_ref(), decimal.as_ref());
+    let mut result =
+        result_lines(object, exact_value.as_ref(), exact_expr.as_ref(), decimal.as_ref());
+    let exact_value = exact_value.map(|v| display.value(v));
+    let decimal = decimal.map(|v| display.value(v));
+    for line in &mut result {
+        line.value = display.value(std::mem::replace(&mut line.value, plain(String::new())));
+        line.condition = line.condition.take().map(|v| display.value(v));
+    }
+    let problem = problem.map(|mut e| {
+        e.message = display.text(&e.message);
+        e
+    });
     let slider = object.slider.and_then(|s| {
         let value = object.value.as_number()?;
         Some(SliderDto { value, min: s.min, max: s.max, step: s.step })
@@ -355,7 +378,7 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
     let no_graph = crate::flow::no_graph(c, object);
     ObjectDto {
         id: object.id.0,
-        name: Some(object.name.clone()),
+        name: Some(display.name(&object.name).to_owned()),
         kind: kind(object),
         text: to_text(&expr),
         // Punkter og glidertall er verdier og avrundes i visningen; teksten er uendret.

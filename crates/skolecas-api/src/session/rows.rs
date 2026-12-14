@@ -61,6 +61,8 @@ impl Session {
         let form = settings.answer_form;
         let mut memo = surface.row_memo.borrow_mut();
         let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
+        // Gliderne radene eier, med verdiene de har nå; verdiene endrer ikke svarene.
+        crate::cas::rows::slider_rows(&mut answers, &rows, construction);
         // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
         // følger visningen, og den endrer ikke nøkkelen over (`cas/names.rs`).
         crate::cas::names::name_rows(
@@ -170,6 +172,7 @@ impl Session {
             flipped: false,
             included: None,
             post: Some(post),
+            sliders: Vec::new(),
         });
         let row = rows.len();
         match self.change_rows(rows, |_, _| Ok(())) {
@@ -198,6 +201,8 @@ impl Session {
             Err(e) => return *row_failure(text, e),
         };
         let graphics = rows.get(row - 1).and_then(|r| r.graphics);
+        // Gliderne hører til raden, ikke til teksten.
+        let sliders = rows.get(row - 1).map(|r| r.sliders.clone()).unwrap_or_default();
         // Valget gjelder inntastingen det ble gjort for.
         let interpretation = rows
             .get(row - 1)
@@ -215,6 +220,7 @@ impl Session {
             flipped,
             included,
             post: None,
+            sliders,
         };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
@@ -251,6 +257,8 @@ impl Session {
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
             crate::cas::rows::sync(c, rows, row);
+            // Gliderne raden ikke bruker lenger, går med (G1).
+            crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             // Objektet merket holdt skjult, vises igjen med følgesvennene.
             if let Some(id) = before.as_ref().and_then(Row::parked)
                 && rows[row - 1].shown_id() == Some(id)
@@ -292,8 +300,16 @@ impl Session {
             self.surface.construction.objects().map(|o| o.id).collect();
         let mut added = 0;
         let done = self.change_rows(rows, |c, rows| {
-            crate::cas::rows::set_shown(c, rows, row, shown, sliders)?;
-            // Gliderne som ble laget, får rader rett over raden som spurte (Q10, H1).
+            match (shown, sliders) {
+                // «Lag glidere» gir raden egne glidere (G1); ingen andre rader ser dem.
+                (true, Sliders::Create) => {
+                    let names = crate::cas::rows::undefined_in(&mut c.clone(), rows, row);
+                    crate::cas::rows::make_sliders(c, rows, row, &names)?;
+                }
+                _ => crate::cas::rows::set_shown(c, rows, row, shown)?,
+            }
+            // Objekter som ble laget og ingen rad eier, får rader rett over raden som spurte (Q10).
+            // Gliderne fra «Lag glidere» eies av raden og får ingen.
             let made: Vec<ObjectId> =
                 c.objects().map(|o| o.id).filter(|id| !known.contains(id)).collect();
             let own = rows[row - 1].graphics;
@@ -412,7 +428,7 @@ impl Session {
             let found = row.checked_sub(1).and_then(|i| rows.get(i))?;
             (found.offer == Some(crate::RowOfferDto::MoveToSpace)).then(|| {
                 let saved = document::rows(&s.surface.construction).swap_remove(row - 1);
-                Row { graphics: None, interpretation: None, ..saved }
+                Row { graphics: None, interpretation: None, sliders: Vec::new(), ..saved }
             })
         });
         let Some(moved) = moving else { return Err(msg!("cas.cannotMove")) };
@@ -479,6 +495,15 @@ impl Session {
             crate::cas::rows::sync_references(c, rows, first + 1);
             Ok(())
         });
+    }
+
+    /// Teksten som gjør verdiene til gliderne raden eier (G1) til en ny definisjon, f.eks.
+    /// `g(x) := Bytt(f(x); a = 3, k = 2)`, med neste ledige funksjonsnavn og desimalpunktum. Raden
+    /// kjøres ikke; grensesnittet legger teksten i inntastingsfeltet. `cas.noRowSliders` når raden
+    /// ikke eier glidere.
+    pub fn cas_use_values(&self, row: usize) -> Result<String, Message> {
+        let rows = document::rows(&self.surface.construction);
+        crate::cas::rows::use_values_text(&self.surface.construction, &rows, row)
     }
 
     /// Fjern en CAS-rad, se [`Self::cas_delete_reporting`]. `false` når raden ikke finnes.

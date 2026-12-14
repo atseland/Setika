@@ -36,6 +36,7 @@ export type Command =
   | "cas_rows"
   | "cas_show"
   | "cas_substitution"
+  | "cas_use_values"
   | "check_before_closing"
   | "close_window"
   | "conic_form"

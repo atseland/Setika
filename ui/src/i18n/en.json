@@ -1231,6 +1231,8 @@
   "cas.toDecimal": "Show decimal answer (row {row})",
   "cas.toExact": "Show exact answer (row {row})",
   "cas.properties": "Properties of row {row}",
+  "cas.useValues": "Use the values",
+  "cas.useValues.title": "Write the row with the slider values into the field",
   "cas.table.close": "Close the value table for {name}",
   "props.tab.look": "Appearance",
   "props.immediate": "Changes show immediately.",

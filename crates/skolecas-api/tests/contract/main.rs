@@ -73,6 +73,7 @@ const TYPES: &[Entry] = &[
     out(DTO, "InterpretationDto", "CasInterpretation"),
     out(MODEL, "Interpretation", "Interpretation"),
     out(DTO, "RowOfferDto", "RowOffer"),
+    out(DTO, "RowSliderDto", "RowSlider"),
     out(DTO, "CasRowDto", "CasRow"),
     out(DTO, "CasResult", "CasResult"),
     out("skolecas-api/src/latex_input.rs", "LatexInputDto", "LatexInput"),

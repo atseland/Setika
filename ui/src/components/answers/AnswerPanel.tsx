@@ -20,6 +20,7 @@ import {
 import type { AnswerRow, AnswerSection, AnswerView, Bounds } from "../../generated/dto";
 import { t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
+import { rowSliderValues } from "../../cas/sliderText";
 import { svgUrl } from "../../canvas/canvas";
 import { leavingDocument } from "../../state/documentScope";
 import { answerPicture } from "../../space/snapshot";
@@ -249,6 +250,10 @@ function Row(props: { row: AnswerRow }) {
           <span class="answer-out mat">
             <ResultLines lines={rowLines(row())} />
           </span>
+        </Show>
+        {/* Verdiene glidene raden eier har nå; svaret over står symbolsk. */}
+        <Show when={rowSliderValues(row())}>
+          {(values) => <span class="answer-out">{values()}</span>}
         </Show>
       </span>
       <button

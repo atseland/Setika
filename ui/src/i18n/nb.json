@@ -1231,6 +1231,8 @@
   "cas.toDecimal": "Vis desimalsvar (rad {row})",
   "cas.toExact": "Vis eksakt svar (rad {row})",
   "cas.properties": "Egenskaper for rad {row}",
+  "cas.useValues": "Bruk verdiene",
+  "cas.useValues.title": "Skriv raden med gliderverdiene inn i feltet",
   "cas.table.close": "Lukk verditabellen for {name}",
   "props.tab.look": "Utseende",
   "props.immediate": "Endringer vises med en gang.",

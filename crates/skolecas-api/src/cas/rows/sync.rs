@@ -46,22 +46,12 @@ pub(crate) fn set_shown(
     rows: &mut [Row],
     row: usize,
     on: bool,
-    sliders: Sliders,
 ) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
     };
     let current = saved.object(c).map(|o| o.id);
     match (on, current) {
-        // En vist rad som er skrevet om med navn som ikke er definert, har fortsatt det gamle
-        // objektet (`sync` avviser navnene). «Lag glidere» gjør objektet til det raden sier.
-        (true, Some(id)) if matches!(sliders, Sliders::Create) => {
-            let expr = graphics_source(rows, row, c)?;
-            let sides = companions(c, rows, id);
-            c.edit_input_with(id, expr, Sliders::Create)?;
-            drop_old_sides(c, &sides);
-            Ok(())
-        }
         (true, Some(id)) => c.set_visible(id, true),
         (false, None) => {
             rows[row - 1].graphics = None;
@@ -80,7 +70,7 @@ pub(crate) fn set_shown(
             // En handling (`Farge(A, "red")`, `Skjul(A)`) gjøres, men raden eier ikke objektet den
             // virker på: å skjule eller slette raden skal ikke ta med seg punktet.
             if is_action(&expr) {
-                c.input_with(expr, sliders)?;
+                c.input_with(expr, SLIDERS_ON_ENTER)?;
                 return Ok(());
             }
             // En definisjon skal ikke ta over et objekt som finnes fra før: ett navn har én
@@ -91,7 +81,7 @@ pub(crate) fn set_shown(
                 return Err(GeoError::NameInUse(name.clone()));
             }
             let id: ObjectId = *c
-                .input_with(expr, sliders)?
+                .input_with(expr, SLIDERS_ON_ENTER)?
                 .first()
                 .ok_or_else(|| GeoError::Symbolic(msg!("row.noObject")))?;
             rows[row - 1].graphics = Some(id);
@@ -181,7 +171,7 @@ fn other_solutions(c: &Construction, main: ObjectId, companions: &[ObjectId]) ->
 
 /// Sidene til en mangekant som har fått andre hjørner, og som ingen mangekant har lenger, går
 /// med raden. Bygger noe på en av dem, blir den stående skjult.
-fn drop_old_sides(c: &mut Construction, before: &[ObjectId]) {
+pub(super) fn drop_old_sides(c: &mut Construction, before: &[ObjectId]) {
     let stale: Vec<ObjectId> = before
         .iter()
         .copied()
@@ -311,10 +301,10 @@ pub(crate) fn drawable(o: &skolecas_geo::GeoObject) -> bool {
     }
 }
 
-/// Glidere ved Enter (Å4) venter på et valg: en glider radene regner med, gjør parametere til
-/// tall (`Løs(…; a, b)` med `f(x) := a x^2 + b` slutter å virke), og en glider laget ved Enter
-/// kan ikke skilles fra en eleven laget uten et nytt felt i filen. Til da står en rad med navn
-/// som ikke er definert, uvist, og øyeknappen spør før den lager glidere.
+/// Glidere lages ikke ved Enter (Å4): en rad med navn som ikke er definert, står uvist, og
+/// øyeknappen spør før den lager glidere. «Lag glidere» gir raden egne glidere (G1, brukerens valg
+/// 2026-12-14, `row_sliders`), så ingen andre rader ser dem, og `Løs(…; a, b)` med
+/// `f(x) := a x^2 + b` virker fortsatt.
 pub(super) const SLIDERS_ON_ENTER: Sliders = Sliders::Reject;
 
 /// Vis rad `row` (fra 1) hvis den lager noe som kan tegnes. Ellers rulles alt tilbake, og raden
@@ -324,7 +314,7 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
         return false;
     }
     let shown = c.transaction(|c| {
-        set_shown(c, rows, row, true, SLIDERS_ON_ENTER)?;
+        set_shown(c, rows, row, true)?;
         match rows[row - 1].object(c) {
             Some(o) if drawable(o) => {
                 if let skolecas_geo::Definition::Expression(Expr::Tuple(parts)) = &o.definition

@@ -16,8 +16,8 @@ describe("CAS-flaten: funn fra reviewen", () => {
 
   const inputs = async () => (await t.casRows()).map((r) => r.input);
 
-  // U1: utkast, aktiv rad og ventende operasjoner følger raden når gliderne settes inn over.
-  it("U1: utkastet følger raden når «Lag glidere» setter inn rader over den", async () => {
+  // U1 (G1): «Lag glidere» setter ikke inn rader, så utkastet i en annen rad står der det stod.
+  it("U1: utkastet i raden under står igjen når «Lag glidere» lager glidere", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");
     await t.casField(2).fill("2 + 3");
@@ -26,15 +26,14 @@ describe("CAS-flaten: funn fra reviewen", () => {
       .locator(".cas-make-sliders")
       .getByRole("button", { name: /^Lag glider/ })
       .click();
-    await t.until(async () => (await t.casRows()).length === 3, "gliderraden er satt inn");
+    await t.until(async () => ((await t.casRows())[0]?.rowSliders?.length ?? 0) === 1, "glideren");
     await t.idle();
-    await t.casField(3).waitFor();
-    assert.deepEqual(await inputs(), ["a := 1", "f(x) := a x", "2 + 2"]);
-    assert.equal(await t.casField(2).inputValue(), "f(x) := a x", "funksjonen er urørt");
-    assert.equal(await t.casField(3).inputValue(), "2 + 3", "utkastet står på raden det hørte til");
-    await t.casField(3).press("Enter");
-    await t.until(async () => (await inputs())[2] === "2 + 3", "raden er lagret");
-    assert.equal((await inputs())[1], "f(x) := a x", "funksjonen ble ikke erstattet");
+    assert.deepEqual(await inputs(), ["f(x) := a x", "2 + 2"]);
+    assert.equal(await t.casField(1).inputValue(), "f(x) := a x", "funksjonen er urørt");
+    assert.equal(await t.casField(2).inputValue(), "2 + 3", "utkastet står på raden det hørte til");
+    await t.casField(2).press("Enter");
+    await t.until(async () => (await inputs())[1] === "2 + 3", "raden er lagret");
+    assert.equal((await inputs())[0], "f(x) := a x", "funksjonen ble ikke erstattet");
   });
 
   const dirty = async () => (await t.rpc("document_state")).dirty;
@@ -282,7 +281,7 @@ describe("CAS-flaten: funn fra reviewen", () => {
     await t.page.keyboard.press("Escape");
   });
 
-  it("U1: utkastet følger raden også når gliderne angres", async () => {
+  it("U1: utkastet i raden under står igjen også når gliderne angres", async () => {
     await t.casType("f(x) := a x");
     await t.casType("2 + 2");
     await t
@@ -290,11 +289,12 @@ describe("CAS-flaten: funn fra reviewen", () => {
       .locator(".cas-make-sliders")
       .getByRole("button", { name: /^Lag glider/ })
       .click();
-    await t.until(async () => (await t.casRows()).length === 3, "gliderraden er satt inn");
-    await t.casField(3).fill("2 + 3");
+    await t.until(async () => ((await t.casRows())[0]?.rowSliders?.length ?? 0) === 1, "glideren");
+    await t.casField(2).fill("2 + 3");
     await t.page.getByRole("button", { name: "Angre", exact: true }).click();
-    await t.until(async () => (await t.casRows()).length === 2, "gliderraden er angret");
+    await t.until(async () => !(await t.casRows())[0]?.rowSliders?.length, "glideren er angret");
     await t.idle();
-    assert.equal(await t.casField(2).inputValue(), "2 + 3", "utkastet følger raden ved angre");
+    assert.equal((await t.casRows()).length, 2);
+    assert.equal(await t.casField(2).inputValue(), "2 + 3", "utkastet står igjen ved angre");
   });
 });

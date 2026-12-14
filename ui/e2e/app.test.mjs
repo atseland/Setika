@@ -43,10 +43,10 @@ describe("SkoleCAS i nettleseren", () => {
     await t.typeWithSliders("f(x) = a x + b");
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
-      ["f(x) = a*x + b", "a = 1", "b = 1"],
+      ["f(x) = a*x + b"],
     );
     await t.page.getByRole("slider", { name: "Glider a" }).fill("2");
-    await t.until(async () => (await t.named("a")).slider.value === 2, "glideren");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === 2, "glideren");
     const [line] = await t.drawn((await t.named("f")).id);
     const [x, y] = line.points[0];
     assert.ok(Math.abs(y - (2 * x + 1)) < 1e-9);
@@ -73,11 +73,11 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal(await button.getAttribute("aria-keyshortcuts"), "Shift+Enter");
     // Skift+Enter i det tomme feltet under lager gliderne uten at markøren forlater det.
     await field.press("Shift+Enter");
-    await t.until(async () => (await t.objects()).length === 3, "tasten laget gliderne");
+    await t.until(async () => !!(await t.rowSlider("b")), "tasten laget gliderne");
     assert.equal(await field.evaluate((el) => el === document.activeElement), true);
     assert.deepEqual(
       (await t.objects()).map((o) => o.text),
-      ["f(x) = a*x^2 + b", "a = 1", "b = 1"],
+      ["f(x) = a*x^2 + b"],
     );
     // Ett angresteg tar bort både funksjonen og gliderne.
     await t.rpc("undo");
@@ -101,7 +101,7 @@ describe("SkoleCAS i nettleseren", () => {
     await t.page.keyboard.press("Tab");
     assert.equal(await button.evaluate((el) => el === document.activeElement), true);
     await t.page.keyboard.press("Enter");
-    await t.until(async () => (await t.objects()).length === 3, "knappen laget gliderne");
+    await t.until(async () => !!(await t.rowSlider("b")), "knappen laget gliderne");
   });
 
   it("Skift+Enter virker ikke etter at teksten er endret, og gjelder den nye raden", async () => {
@@ -119,7 +119,7 @@ describe("SkoleCAS i nettleseren", () => {
     await makeSliders(1, "Lag glidere a, b").waitFor();
     assert.equal((await t.objects()).length, 0);
     await field.press("Shift+Enter");
-    await t.until(async () => (await t.objects()).length === 3, "begge gliderne");
+    await t.until(async () => !!(await t.rowSlider("b")), "begge gliderne");
   });
 
   it("lager glidere med knappen også når verktøyene er valgt", async () => {
@@ -128,7 +128,7 @@ describe("SkoleCAS i nettleseren", () => {
     assert.equal(label, "Lag glidere c, d");
     assert.deepEqual(
       (await t.objects()).map((o) => o.name),
-      ["g", "c", "d"],
+      ["g"],
     );
   });
 
@@ -149,7 +149,7 @@ describe("SkoleCAS i nettleseren", () => {
     );
     await button.click();
     await t.until(
-      async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2|a = 1",
+      async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2",
       "redefinisjonen med glideren",
     );
   });
@@ -168,8 +168,7 @@ describe("SkoleCAS i nettleseren", () => {
     );
     await edit.press("Shift+Enter");
     await t.until(
-      async () =>
-        (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2 + b|a = 1|b = 1",
+      async () => (await t.objects()).map((o) => o.text).join("|") === "f(x) = a*x^2 + b",
       "redefinisjonen med gliderne",
     );
     // Ett angresteg tar tilbake redefinisjonen og fjerner gliderne.
@@ -265,11 +264,11 @@ describe("SkoleCAS i nettleseren", () => {
   it("lager punkter fra forslagene, og de følger glideren", async () => {
     await t.typeWithSliders("f(x) = x^2 - k");
     await t.page.getByRole("slider", { name: "Glider k" }).fill("4");
-    await t.until(async () => (await t.named("k")).slider.value === 4, "glideren");
+    await t.until(async () => (await t.rowSlider("k"))?.slider.value === 4, "glideren");
     /** Forslaget velges i Analyser-menyen på funksjonsraden. */
     const suggest = (name) => t.analyse("f", name);
     await suggest("Nullpunkter");
-    await t.until(async () => (await t.objects()).length === 4, "nullpunktene");
+    await t.until(async () => (await t.objects()).length === 3, "nullpunktene");
     assert.equal((await t.named("A")).decimalValue.text, "(-2, 0)");
     assert.equal((await t.named("B")).decimalValue.text, "(2, 0)");
     await suggest("Topp- og bunnpunkt");
@@ -278,7 +277,7 @@ describe("SkoleCAS i nettleseren", () => {
     await suggest("Skjæring med y-aksen");
     await t.type("g(x) = x + 2");
     await suggest("Skjæring mellom to grafer");
-    await t.until(async () => (await t.objects()).length === 9, "skjæringspunktene");
+    await t.until(async () => (await t.objects()).length === 8, "skjæringspunktene");
     await t.page.getByRole("slider", { name: "Glider k" }).fill("1");
     await t.until(async () => (await t.named("A")).decimalValue.text === "(-1, 0)", "at A følger");
   });
@@ -363,7 +362,7 @@ describe("SkoleCAS i nettleseren", () => {
     await t.idle();
     assert.ok(await ask.isVisible());
     await ask.getByRole("button", { name: "Gjenopprett" }).click();
-    await t.until(async () => (await t.objects()).length === 2, "gjenopprettingen");
+    await t.until(async () => (await t.objects()).length === 1, "gjenopprettingen");
     await t.page.locator(".cas-row").first().waitFor();
     assert.equal((await t.rpc("document_state")).dirty, true);
   });

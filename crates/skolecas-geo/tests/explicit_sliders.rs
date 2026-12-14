@@ -91,3 +91,24 @@ fn a_redefinition_that_needs_sliders_is_refused_and_leaves_the_row_alone() {
     assert_eq!(names(&c), ["f"]);
     assert_eq!(skolecas_expr::to_text(&c.definition_expr(f).unwrap()), "f(x) = x^2");
 }
+
+#[test]
+fn a_hidden_slider_is_an_auxiliary_number_with_its_own_name() {
+    let mut c = Construction::new();
+    let id = c.add_hidden_slider("a_r1").unwrap();
+    let object = c.get(id).unwrap();
+    assert!(object.auxiliary);
+    assert_eq!(object.name, "a_r1");
+    assert!(object.slider.is_some());
+    // Et navn som er tatt, gir en feil og endrer ingenting.
+    assert!(matches!(c.add_hidden_slider("a_r1"), Err(GeoError::NameInUse(_))));
+    assert_eq!(names(&c), ["a_r1"]);
+    // Angre tar den bort.
+    assert!(c.undo());
+    assert!(names(&c).is_empty());
+    // `free_name` hopper over navn som er tatt og navn som er gitt ekstra.
+    let extra = std::collections::BTreeSet::from(["g".to_owned()]);
+    c.add_hidden_slider("f").unwrap();
+    let free = c.free_name(skolecas_geo::ObjectKind::Function, &extra);
+    assert!(free != "f" && free != "g", "{free}");
+}

@@ -139,15 +139,20 @@ fn undefined_parameters_become_sliders_only_when_asked() {
     assert!(error.code.starts_with("geo.undefinedName"), "{error:?}");
     assert!(s.objects().is_empty());
     // Med valget lager den funksjonen og gliderne.
+    // Gliderne eies av raden (G1): de har skjulte navn og ingen rader.
     show(&mut s, 1, "f(x)=a x^2+b", Sliders::Create).unwrap();
-    assert_eq!(texts(&s), ["f(x) = a*x^2 + b", "a = 1", "b = 1"]);
-    let a = named(&s, "a").slider.unwrap();
+    assert_eq!(texts(&s), ["f(x) = a*x^2 + b"]);
+    assert_eq!(s.construction().objects().count(), 3);
+    assert_eq!(s.cas_rows().len(), 1);
+    let owned = &s.cas_rows()[0].row_sliders;
+    assert_eq!(owned.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+    let a = &owned[0].slider;
     assert_eq!((a.value, a.min, a.max, a.step), (1.0, -5.0, 5.0, 0.1));
     // Ett angresteg fjerner funksjonen og gliderne den laget.
     assert!(s.undo());
     assert!(s.objects().is_empty());
     assert!(s.redo());
-    assert_eq!(s.objects().len(), 3);
+    assert_eq!(s.construction().objects().count(), 3);
 }
 
 #[test]
@@ -160,7 +165,8 @@ fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
     assert_eq!(texts(&s), ["f(x) = x^2"]);
     let redefined = show(&mut s, 1, "f(x) = a x^2", Sliders::Create).unwrap();
     assert_eq!(redefined.text, "f(x) = a*x^2");
-    assert_eq!(texts(&s), ["f(x) = a*x^2", "a = 1"]);
+    assert_eq!(texts(&s), ["f(x) = a*x^2"]);
+    assert_eq!(s.construction().objects().count(), 2);
     // Ett angresteg tar tilbake både definisjonen og glideren.
     assert!(s.undo());
     assert_eq!(texts(&s), ["f(x) = x^2"]);
@@ -176,11 +182,14 @@ fn circular_definitions_are_rejected() {
     let mut s = Session::new();
     assert_eq!(show(&mut s, 1, "f(x) = f(x)", Sliders::Reject).unwrap_err(), "geo.cycle");
     assert!(show(&mut s, 2, "a = a + 1", Sliders::Reject).is_err());
+    // Et navn eleven selv har definert, er felles; to rader kan ikke definere hverandre.
     let at = next(&s);
-    show(&mut s, at, "a = b", Sliders::Create).unwrap();
+    show(&mut s, at, "b = 1", Sliders::Reject).unwrap();
+    let at = next(&s);
+    show(&mut s, at, "a = b", Sliders::Reject).unwrap();
     let at = next(&s);
     assert!(show(&mut s, at, "b = a", Sliders::Reject).is_err());
-    assert_eq!(texts(&s), ["a = b", "b = 1"]);
+    assert_eq!(texts(&s), ["b = 1", "a = b"]);
 }
 
 #[test]

@@ -93,7 +93,7 @@ fn input(s: &mut Session, text: &str) {
         skolecas_api::CasResult::Ok { row } if row.error.is_none() && row.object.is_none() => {
             if !row.figure
                 && let skolecas_api::CasResult::Error { error, .. } =
-                    s.cas_show_with(at, true, skolecas_geo::Sliders::Create)
+                    crate::common::show_globals(s, at, text)
             {
                 panic!("{text}: {error}");
             }
@@ -103,7 +103,7 @@ fn input(s: &mut Session, text: &str) {
                 panic!("{text}: {error}");
             }
             if row.object.is_some() {
-                let _ = s.cas_show_with(at, true, skolecas_geo::Sliders::Create);
+                let _ = crate::common::show_globals(s, at, text);
             }
         }
         skolecas_api::CasResult::Error { error, .. } => panic!("{text}: {error}"),

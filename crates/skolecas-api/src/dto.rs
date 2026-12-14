@@ -229,6 +229,16 @@ pub struct SliderDto {
     pub step: f64,
 }
 
+/// En glider en CAS-rad eier: id-en til tall-objektet, navnet raden skriver (`a`; objektet har et
+/// skjult navn) og innstillingene.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RowSliderDto {
+    pub id: u64,
+    pub name: String,
+    pub slider: SliderDto,
+}
+
 /// En feil fra motoren, i samme form overalt: koden og parametrene grensesnittet oversetter ut
 /// fra (`error.<code>` i feilkatalogen), og teksten på bokmål som reserve for ukjente koder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -366,7 +376,7 @@ pub enum CasStatus {
 }
 
 /// En nummerert rad i CAS-visningen.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CasRowDto {
     /// Radnummeret, fra 1. Brukes i `$n`.
@@ -453,6 +463,12 @@ pub struct CasRowDto {
     /// glider eies av sin egen rad, der den vises.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sliders: Vec<u64>,
+    /// Gliderne raden eier («Lag glidere», G1, brukerens valg 2026-12-14), med verdiene de har nå.
+    /// Bare denne raden og grafen den viser følger dem; i alle andre rader er navnet fritt. Dras
+    /// med `drag_slider`/`set_slider` på `id`. Utledes av radene hver gang (verdiene) og lagres på
+    /// raden (hvilke glidere), ikke i svaret.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub row_sliders: Vec<RowSliderDto>,
     /// Navnene som må bli glidere før raden kan vises (`a` i `f(x) := a x^2` uten `a`). Raden
     /// spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

@@ -449,6 +449,8 @@ impl Session {
         let mut analysed = 0;
         // Bare det som spilles av i konstruksjonsforklaringen.
         let hidden = self.step_hidden();
+        // Gliderne en rad eier (G1) har skjulte navn; eleven hører navnet raden bruker.
+        let display = crate::cas::rows::Display::of(c);
         let objects: Vec<A11yObject> = c
             .objects()
             .filter(|o| !hidden.contains(&o.id))
@@ -462,10 +464,10 @@ impl Session {
             .map(|o| A11yObject {
                 id: o.id.0,
                 kind: object::kind(o),
-                name: o.name.clone(),
+                name: display.name(&o.name).to_owned(),
                 description: {
                     analysed += usize::from(o.kind == Kind::Function);
-                    describe(c, o, range.filter(|_| analysed <= ANALYSED), lang)
+                    display.text(&describe(c, o, range.filter(|_| analysed <= ANALYSED), lang))
                 },
                 color: o.style.color.clone(),
                 movable: o.slider.is_none()
@@ -490,7 +492,9 @@ impl Session {
             .objects()
             .filter(|o| objects.iter().any(|found| found.id == o.id.0))
             .take(LISTED)
-            .map(|o| format!("{} {}", noun(o.kind, o.slider.is_some(), lang), o.name))
+            .map(|o| {
+                format!("{} {}", noun(o.kind, o.slider.is_some(), lang), display.name(&o.name))
+            })
             .collect();
         if objects.len() > LISTED {
             listed.push("…".to_owned());

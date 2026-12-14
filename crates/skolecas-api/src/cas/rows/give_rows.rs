@@ -28,7 +28,8 @@ pub(super) fn owned_with(c: &Construction, groups: &Groups, id: ObjectId) -> Vec
 /// Objektene radene eier, se [`owned_with`].
 pub(super) fn owned(c: &Construction, rows: &[Row], groups: &Groups) -> BTreeSet<ObjectId> {
     let shown: Vec<ObjectId> = rows.iter().filter_map(|r| r.object(c)).map(|o| o.id).collect();
-    shown.into_iter().flat_map(|id| owned_with(c, groups, id)).collect()
+    let sliders = super::row_sliders::owned_sliders(rows);
+    shown.into_iter().flat_map(|id| owned_with(c, groups, id)).chain(sliders).collect()
 }
 
 /// Objektene i `made` (laget av Python, regnearket, dupliser, forslag, glidere …) som ingen rad
@@ -58,6 +59,7 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
             flipped: false,
             included: None,
             post: None,
+            sliders: Vec::new(),
         });
         groups.add_row(id, &rows[rows.len() - 1].input);
         owned.extend(owned_with(c, &groups, id));

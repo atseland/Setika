@@ -348,6 +348,16 @@
   width: 32px;
 }
 
+.cas-row .slider-navn {
+  flex: none;
+  font: 400 14px/1 var(--font-mono);
+  color: var(--ink);
+}
+
+.cas-row .cas-row-sliders .feil-handlinger {
+  margin: 4px 0 0;
+}
+
 .cas-row .slider-grense {
   flex: none;
   font: 400 14px/1 var(--font-mono);

@@ -46,6 +46,7 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.6: glidere en CAS-rad eier (`CasRow::sliders`, G1).
     /// 3.5: poster fra sannsynlighetspanelet som CAS-rader (`CasRow::probability`, B20).
     /// 3.4: e-notasjon (`2e-3`) i uttrykk er en tierpotens (B18).
     /// 3.3: valgfrie regneark- og Python-vedlegg per oppgave.
@@ -54,7 +55,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 5 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 6 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -371,8 +372,23 @@ pub struct CasRow {
     /// `input` er posten skrevet ut, så eldre apper viser noe lesbart. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability: Option<Value>,
+    /// Gliderne raden eier («Lag glidere», G1): bare raden og grafen den viser følger dem, og de
+    /// går med raden. Hver glider er et vanlig tall-objekt i `objects` med et navn eleven ikke
+    /// skriver.
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "lenient")]
+    pub sliders: Vec<CasSlider>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
+}
+
+/// En glider en CAS-rad eier.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CasSlider {
+    /// Navnet eleven ser og skriver i raden (`a`).
+    pub name: String,
+    /// Navnet på tall-objektet som holder verdien.
+    pub object: String,
 }
 
 /// Valget som er lagret for en CAS-rad som både kan være en definisjon og en likning.

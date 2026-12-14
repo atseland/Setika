@@ -193,7 +193,10 @@ pub(super) fn collect_sources(
                     Expr::Assign { params: Some(p), .. } => p.iter().cloned().collect(),
                     _ => BTreeSet::new(),
                 };
-                let blocked = |n: &String| locals.is_below(n) || own_below.contains(n);
+                let blocked = |n: &String| {
+                    (locals.is_below(n) || own_below.contains(n))
+                        && !saved.sliders.iter().any(|s| s.name == *n)
+                };
                 let below: Vec<String> = shown
                     .free_symbols()
                     .into_iter()
@@ -208,6 +211,11 @@ pub(super) fn collect_sources(
                 && let Some(point) = complex_point(e)
             {
                 answer = Ok(point);
+            }
+            // Bare grafen følger raden sine glidere; svaret og radene under har `a` fritt (G1).
+            if let Ok(shown) = &answer {
+                answer =
+                    Ok(with_foreign_keys(&with_own_sliders(shown, saved, c), &rows[..index], c));
             }
             answers.push(answer);
         }
@@ -235,6 +243,96 @@ pub(super) fn collect_sources(
         built.push(full);
     }
     answers
+}
+
+/// `expr` med navnene raden eier glidere for (`a`), byttet ut med gliderne (G1, brukerens valg
+/// 2026-12-14). Det er den eneste veien fra radens `a` til objektet: grafen følger gliderne,
+/// mens svaret og alle andre rader har `a` som et fritt navn. Parametrene til en funksjon
+/// skygger for gliderne.
+fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
+    let hidden: HashMap<&str, &str> = saved
+        .sliders
+        .iter()
+        .filter_map(|s| Some((s.name.as_str(), c.get(s.id)?.name.as_str())))
+        .collect();
+    if hidden.is_empty() {
+        return expr.clone();
+    }
+    let params: BTreeSet<&String> = match expr {
+        Expr::Assign { params: Some(p), .. } => p.iter().collect(),
+        _ => BTreeSet::new(),
+    };
+    rewrite(expr, &|e| match e {
+        Expr::Symbol(name) if !params.contains(name) => {
+            hidden.get(name.as_str()).map(|h| Expr::symbol((*h).to_owned()))
+        }
+        _ => None,
+    })
+}
+
+/// `Bytt(f(x); a = 3)` på en funksjon en rad over har glidere for: grafen bygger på objektet `f`,
+/// som er definert med det skjulte navnet, så nøkkelen `a` må bli det skjulte navnet for at byttet
+/// skal treffe (ellers følger `g` glideren til `f`). Det gjelder alle glidere med navnet `a` som
+/// grafen avhenger av, også indirekte via andre funksjoner (`h(x) := Bytt(g(x); a = 3)` med
+/// `g(x) := f(x) + 1`), og hver får sin egen likning. Svaret beholder `a`, for det regner med
+/// radens tekst.
+fn with_foreign_keys(expr: &Expr, above: &[Row], c: &Construction) -> Expr {
+    if above.iter().all(|r| r.sliders.is_empty()) {
+        return expr.clone();
+    }
+    rewrite(expr, &|e| match e {
+        Expr::Call { name, args } if is_substitute(name) && args.len() > 1 => {
+            let used = std::cell::RefCell::new(BTreeSet::new());
+            rewrite(&args[0], &|inner| {
+                if let Expr::Symbol(n) | Expr::Call { name: n, .. } = inner
+                    && let Some(id) = c.find(n)
+                {
+                    used.borrow_mut().insert(id);
+                }
+                None
+            });
+            let used = used.into_inner();
+            // Gliderne grafen hviler på: noe den bruker, bygger på glideren.
+            let hidden = |key: &str| -> Vec<String> {
+                above
+                    .iter()
+                    .flat_map(|r| &r.sliders)
+                    .filter(|s| s.name == key)
+                    .filter(|s| c.deletion_set(&[s.id]).iter().any(|id| used.contains(id)))
+                    .filter_map(|s| Some(c.get(s.id)?.name.clone()))
+                    .collect()
+            };
+            let mut rest = args.clone();
+            let keys = rest.split_off(1);
+            for arg in keys {
+                let found = match &arg {
+                    Expr::Equation { lhs, .. } => match &**lhs {
+                        Expr::Symbol(key) => hidden(key),
+                        _ => Vec::new(),
+                    },
+                    _ => Vec::new(),
+                };
+                match (&arg, found.is_empty()) {
+                    (Expr::Equation { rhs, .. }, false) => {
+                        for new in found {
+                            rest.push(Expr::Equation {
+                                lhs: Box::new(Expr::symbol(new)),
+                                rhs: rhs.clone(),
+                            });
+                        }
+                    }
+                    _ => rest.push(arg),
+                }
+            }
+            Some(Expr::Call { name: name.clone(), args: rest })
+        }
+        _ => None,
+    })
+}
+
+fn is_substitute(name: &str) -> bool {
+    commands::find(commands::Owner::Cas, name)
+        .is_some_and(|cmd| cmd.op == Op::Cas(commands::CasOp::Substitute))
 }
 
 /// Er objektet rad `row` (fra 1) viser, det raden sier nå? Skrives en vist rad om til noe

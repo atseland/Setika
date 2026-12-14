@@ -320,7 +320,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await t.objects()).length, 0);
     await button.click();
     await t.until(
-      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      async () =>
+        (await t.objects()).map((o) => o.name).join(",") === "q" && !!(await t.rowSlider("b")),
       "funksjonen og gliderne",
     );
   });
@@ -332,7 +333,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await t.objects()).length, 0);
     await line(1).getByRole("button", { name: "Lag glidere a, b" }).click();
     await t.until(
-      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      async () =>
+        (await t.objects()).map((o) => o.name).join(",") === "q" && !!(await t.rowSlider("b")),
       "funksjonen og gliderne",
     );
     await t.until(
@@ -347,13 +349,14 @@ describe("CAS og kalkulator i nettleseren", () => {
   it("hjelperne for CAS-flaten: glidere fra øyet, og en avvist inntasting", async () => {
     assert.equal(await t.casTypeWithSliders("q(x) := a x^2 + b"), "Lag glidere a, b");
     await t.until(
-      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      async () =>
+        (await t.objects()).map((o) => o.name).join(",") === "q" && !!(await t.rowSlider("b")),
       "funksjonen og gliderne",
     );
-    // Hver glider har sin egen rad (0R, R1), så neste rad er 4.
-    assert.equal(await t.casType("1 +", { rejected: true }), 4);
-    await t.casError(4).waitFor();
-    assert.equal((await rows()).length, 3);
+    // Gliderne eies av raden (G1) og har ingen egne rader, så neste rad er 2.
+    assert.equal(await t.casType("1 +", { rejected: true }), 2);
+    await t.casError(2).waitFor();
+    assert.equal((await rows()).length, 1);
   });
 
   it("lager glidere av en CAS-rad med Skift+Enter, fra avkrysningsboksen og fra feltet", async () => {
@@ -369,7 +372,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await field(1).focus();
     await field(1).press("Shift+Enter");
     await t.until(
-      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
+      async () =>
+        (await t.objects()).map((o) => o.name).join(",") === "q" && !!(await t.rowSlider("b")),
       "funksjonen og gliderne",
     );
     // Én angring tar bort funksjonen og gliderne; boksen følger.
@@ -387,8 +391,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await box.focus();
     await box.press("Shift+Enter");
     await t.until(
-      async () => (await t.objects()).map((o) => o.name).join(",") === "q,a,b",
-      "funksjonen og gliderne fra boksen",
+      async () => (await t.objects()).map((o) => o.name).join(",") === "q",
+      "funksjonen fra boksen",
     );
   });
 
@@ -453,22 +457,32 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
-  it("lar en derivert funksjon følge glideren", async () => {
+  // D1 (brukerens valg 2026-12-14, didaktisk usikkert): raden under tegner med gliderne til f, mens
+  // teksten står symbolsk.
+  it("lar en derivert funksjon følge glideren i grafen, mens teksten står med a", async () => {
     await t.typeWithSliders("f(x) = a x^2");
     await t.type("g(x) = Derivative(f)");
     const g = () => t.named("g");
-    assert.equal((await g()).exactValue.text, "2*x");
+    /** Det første punktet på grafen til g. */
+    const first = async () => {
+      const list = await t.rpc("draw_list", { view: "graphics", viewport: VIEWPORT });
+      const id = (await g()).id;
+      return list.items.find((i) => i.object === id).points[0];
+    };
+    const follows = async (rule) => {
+      const [x, y] = await first();
+      return Math.abs(y - rule(x)) < 1e-4;
+    };
+    const answer = async () => (await t.casRows())[1].output.text;
+    assert.match(await answer(), /a/);
     await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
-    await t.until(async () => (await g()).exactValue.text === "6*x", "at g følger glideren");
-    const viewport = VIEWPORT;
-    const list = await t.rpc("draw_list", { view: "graphics", viewport });
-    const id = (await g()).id;
-    const [x, y] = list.items.find((i) => i.object === id).points[0];
-    assert.ok(Math.abs(y - 6 * x) < 1e-9);
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
+    await t.until(() => follows((x) => 6 * x), "at grafen til g følger glideren");
+    assert.match(await answer(), /a/, "teksten står symbolsk");
 
     // Endres rad 1, endres f, og g under den følger (R-c, brukerens valg 2026-12-09, Q10).
     await t.casEnter(1, "f(x) = a x^3");
-    await t.until(async () => (await g()).exactValue.text === "9*x^2", "at g følger f");
+    await t.until(() => follows((x) => 9 * x * x), "at g følger f");
 
     // Eksakt er standard; Numerisk er dekket av testen for Neste steg.
     await t.type("Løs(x^2 = 4)");

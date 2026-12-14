@@ -59,6 +59,7 @@ mod python;
 mod python_graphics;
 mod regression_view;
 mod roundtrip;
+mod row_sliders;
 mod school;
 mod sequences;
 mod shared_names;

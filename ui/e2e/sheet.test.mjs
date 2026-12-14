@@ -555,7 +555,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("textbox", { name: "Start" }).fill("-2");
     await t.page.getByRole("textbox", { name: "Slutt" }).fill("2");
     await expectRows(["-2 4 -2", "-1 1 -1", "0 0 0", "1 1 1", "2 4 2"], "tabellen");
-    const a = await t.named("a");
+    const a = await t.rowSlider("a");
     await t.rpc("set_slider", { id: a.id, value: 3, gesture: null });
     // Glideren flyttes utenom grensesnittet; en ny verdi i feltet henter tabellen på nytt.
     await t.page.getByRole("textbox", { name: "Steg" }).fill("2");

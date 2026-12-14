@@ -207,7 +207,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await until("g(2) er 5", async () => (await answer(3)).includes("5"));
   });
 
-  it("A1: «Lag glidere» setter gliderradene over raden", async () => {
+  it("A1: «Lag glidere» gir raden gliderne, uten nye rader", async () => {
     await type("f(x) = a x^2 + b");
     const sliders = await b.$(".cas-row .cas-make-sliders button");
     await sliders.waitForDisplayed();
@@ -216,30 +216,19 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await shot("A1-for");
 
     await sliders.click();
-    await until("tre lagrede rader (to glidere og f)", async () => (await savedRows()) === 3);
-    await until("rad 1 og 2 har glider", () =>
-      b.execute(() =>
-        [...document.querySelectorAll(".cas-row")]
-          .slice(0, 2)
-          .every((r) => r.querySelector('input[type="range"]')),
+    await until("raden har to glidere under seg", () =>
+      b.execute(
+        () =>
+          document.querySelector(".cas-row")?.querySelectorAll('input[type="range"]').length === 2,
       ),
     );
     await shot("A1-etter");
 
-    const all = await inputs();
-    assert.match(all[0], /^a\s*:=/, `rad 1: ${all[0]}`);
-    assert.match(all[1], /^b\s*:=/, `rad 2: ${all[1]}`);
-    assert.match(all[2], /^f\(x\)\s*=\s*a x\^2 \+ b$/, `rad 3 er f-raden: ${all[2]}`);
-    // Gliderne står over f-raden, og f-raden har ikke en egen glider.
-    const sliderRows = await b.execute(() =>
-      [...document.querySelectorAll(".cas-row")].map(
-        (r) => !!r.querySelector('input[type="range"]'),
-      ),
-    );
-    assert.deepEqual(sliderRows.slice(0, 3), [true, true, false]);
-    // Raden spør ikke lenger, og f-raden har ikke fått noen feil.
+    // Gliderne eies av raden (G1): ingen nye rader, og navnene står som a og b.
+    assert.equal(await savedRows(), 1);
+    assert.deepEqual((await inputs()).slice(0, 1), ["f(x) = a x^2 + b"]);
     assert.equal(await (await b.$$(".cas-make-sliders")).length, 0, "knappen står igjen");
-    assert.equal((await b.$$("#cas-error-3")).length, 0);
+    assert.equal((await b.$$("#cas-error-1")).length, 0);
   });
 
   it("A2: en dobbel definisjon nektes, med «Gå til rad 1» og «Sjekk i stedet om a = 3»", async () => {

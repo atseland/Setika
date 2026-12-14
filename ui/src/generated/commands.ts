@@ -136,6 +136,10 @@ export interface Commands {
     args: { row: number; text: string; variable: string; value: string };
     reply: Substitution | null;
   };
+  cas_use_values: {
+    args: { row: number };
+    reply: string;
+  };
   check_before_closing: {
     args: object;
     reply: null;

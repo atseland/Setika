@@ -61,7 +61,7 @@ fn m2_showing_a_slider_rebinds_the_graphs_below() {
 }
 
 #[test]
-fn m2_making_sliders_rebinds_graphs_that_inlined_a_constant() {
+fn m2_row_sliders_do_not_rebind_graphs_of_other_rows() {
     let mut s = Session::new();
     put_at(&mut s, 1, "g(x) := a*x");
     put_at(&mut s, 2, "a := 2");
@@ -69,8 +69,11 @@ fn m2_making_sliders_rebinds_graphs_that_inlined_a_constant() {
     assert!(parents(&s, "h").is_empty());
     let result = s.cas_show_with(1, true, Sliders::Create);
     assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
-    // a er nå en glider over g, og rad 3 ser den (rad 2 er en feil: a er alt definert).
-    assert_eq!(parents(&s, "h"), ["a"], "{:?}", inputs(&s));
+    // G1: `a` i g er en glider bare g eier. `a := 2` er fortsatt en vanlig rad, og h følger den
+    // ikke som objekt.
+    assert!(parents(&s, "h").is_empty(), "{:?}", inputs(&s));
+    assert_eq!(s.cas_rows()[0].row_sliders.len(), 1);
+    assert_eq!(inputs(&s), ["g(x) := a*x", "a := 2", "h(x) := a*x"]);
 }
 
 #[test]
@@ -260,17 +263,14 @@ fn m10_a_typed_function_skips_names_that_a_row_defines() {
 }
 
 #[test]
-fn m12_inserting_rows_above_moves_references_but_not_dollar_signs_in_quoted_text() {
+fn m12_making_sliders_inserts_no_rows_so_references_and_dollar_signs_stay() {
     let mut s = Session::new();
     put_at(&mut s, 1, "g(x) := a*x");
     put_at(&mut s, 2, "\"Pris $1\"");
     put_at(&mut s, 3, "$1(2)");
     let result = s.cas_show_with(1, true, Sliders::Create);
     assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
-    let rows = inputs(&s);
-    assert_eq!(rows.len(), 4, "{rows:?}");
-    assert_eq!(rows[2], "\"Pris $1\"");
-    assert_eq!(rows[3], "$2(2)");
+    assert_eq!(inputs(&s), ["g(x) := a*x", "\"Pris $1\"", "$1(2)"]);
 }
 
 #[test]

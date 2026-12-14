@@ -3,7 +3,7 @@ import { createSignal } from "solid-js";
 import { reducedMotion } from "../shared/a11y";
 import { api, type Slider, type SweepPhase } from "../backend/api";
 import { setAnimating } from "./calm";
-import { objects } from "./content";
+import { casRows, objects } from "./content";
 import { onNewDocument, onSurfaceChange } from "./documentScope";
 import { moving, newGesture, release } from "./drag";
 import { fail } from "./fail";
@@ -49,7 +49,12 @@ onNewDocument(pauseAll);
 onSurfaceChange(pauseAll);
 
 export function play(id: number) {
-  const slider = (): Slider | undefined => objects().find((o) => o.id === id)?.slider ?? undefined;
+  // Radglidere står ikke i `objects()`; de hører til raden som eier dem.
+  const slider = (): Slider | undefined =>
+    objects().find((o) => o.id === id)?.slider ??
+    casRows()
+      .flatMap((r) => r.rowSliders ?? [])
+      .find((r) => r.id === id)?.slider;
   if (!slider() || running.has(id)) return;
   const gesture = newGesture();
   // Motoren eier farten og vendingen; her telles bare bildene den ikke har fått ennå.

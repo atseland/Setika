@@ -238,41 +238,46 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal((await t.casRows())[0].output.text, "a = 3");
   });
 
-  // R2: definisjonen står med glideren som symbol, og det som regner med verdien, følger glideren.
-  it("viser glideren som symbol i definisjonen og regner med verdien", async () => {
+  // R2 (G1): raden under f ser ikke gliderne til f. `f(2)` står symbolsk, mens grafen til f følger
+  // glideren som raden eier.
+  it("lar raden under stå symbolsk mens grafen følger glideren", async () => {
     await t.casTypeWithSliders("f(x) := a x^3");
-    const owner = (await t.casRows()).findIndex((r) => r.defines === "a") + 1;
-    assert.ok(owner > 0, "raden som eier glideren");
+    // Ingen gliderrad settes inn: raden eier glideren selv.
+    assert.deepEqual(
+      (await t.casRows()).map((r) => r.defines),
+      ["f"],
+    );
     const row = await t.casType("f(2)");
+    assert.equal(row, 2);
     const at = async () => (await t.casRows())[row - 1].output?.text;
-    // Gliderraden står over raden som spurte (H1), så definisjonen er rad 2.
-    assert.equal(owner, 1);
-    assert.equal((await t.casRows())[1].output.text, "f(x) = a*x^3");
-    const slider = t.casLine(owner).getByRole("slider", { name: "Glider a" });
+    assert.equal(await at(), "8*a");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
     await slider.fill("2");
-    await t.until(async () => (await at()) === "16", "f(2) med a = 2");
-    assert.equal((await t.casRows())[1].output.text, "f(x) = a*x^3");
-    assert.equal(await graphAt("f", 2), "16");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === 2, "glideren");
+    await t.until(async () => (await graphAt("f", 2)) === "16", "grafen med a = 2");
+    assert.equal(await at(), "8*a");
+    assert.equal((await t.casRows())[0].output.text, "f(x) = a*x^3");
   });
 
-  // H1: gliderne står over raden som spurte, så raden svarer med glideren og grafen stemmer.
-  it("setter gliderradene over raden som spurte, og angre tar dem bort", async () => {
+  // G1: gliderne eies av raden, og angre tar dem bort.
+  it("lager gliderne på raden uten nye rader, og angre tar dem bort", async () => {
     await t.casTypeWithSliders("g(x) := m x + 1");
     const rows = await t.casRows();
     assert.deepEqual(
       rows.map((r) => r.defines),
-      ["m", "g"],
+      ["g"],
     );
-    assert.ok(!rows[1].error, "definisjonen ser glideren");
+    assert.ok(!rows[0].error, "definisjonen ser glideren");
     const row = await t.casType("g(2)");
     const slider = t.casLine(1).getByRole("slider", { name: "Glider m" });
     await slider.fill("3");
-    await t.until(async () => (await t.casRows())[row - 1].output?.text === "7", "g(2) med m = 3");
+    await t.until(async () => (await t.rowSlider("m"))?.slider.value === 3, "glideren");
+    assert.equal((await t.casRows())[row - 1].output?.text, "2*m + 1");
     assert.equal(await graphAt("g", 2), "7");
-    // Angre tilbake til før «Lag glidere»: gliderraden er borte, og raden spør igjen.
-    for (let i = 0; i < 6 && (await t.casRows()).length > 1; i++) await t.rpc("undo");
+    // Angre tilbake til før «Lag glidere»: raden eier ingen glidere, og den spør igjen.
+    for (let i = 0; i < 6 && (await t.casRows())[0]?.rowSliders?.length; i++) await t.rpc("undo");
     const back = await t.casRows();
-    assert.equal(back.length, 1);
+    assert.equal(back[0].rowSliders?.length ?? 0, 0);
     assert.deepEqual(back[0].undefinedNames, ["m"]);
   });
 

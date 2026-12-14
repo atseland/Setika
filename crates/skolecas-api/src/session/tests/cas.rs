@@ -858,9 +858,9 @@ fn a_sheet_that_is_edited_again_is_no_new_definition() {
 }
 
 #[test]
-fn sliders_get_rows_above_the_row_that_asked() {
-    // H1 (orkestratorens valg 2026-12-09): «Lag glidere» setter gliderradene rett over raden som
-    // spurte, så raden og radene under ser dem. Angre tar dem bort igjen.
+fn sliders_belong_to_the_row_that_asked() {
+    // G1 (brukerens valg 2026-12-14): «Lag glidere» lager glidere raden eier. Det kommer ingen
+    // rader over den, og radene under ser ikke gliderne. Angre tar dem bort igjen.
     let mut s = session();
     next_any(&mut s, "P := (1, 2)");
     next_any(&mut s, "k(x) := q x^2 + t");
@@ -869,23 +869,21 @@ fn sliders_get_rows_above_the_row_that_asked() {
     let before = outputs_or_errors(&s);
     s.cas_show_with(2, true, Sliders::Create);
     let rows = s.cas_rows();
-    assert_eq!(rows.len(), 5, "{rows:?}");
+    assert_eq!(rows.len(), 3, "{rows:?}");
     let inputs: Vec<&str> = rows.iter().map(|r| r.input.as_str()).collect();
-    assert_eq!(inputs[0], "P := (1, 2)");
-    assert!(inputs[1].starts_with('q') && inputs[2].starts_with('t'), "{inputs:?}");
-    assert_eq!(inputs[3], "k(x) := q x^2 + t");
-    // Q11: gliderradene skrives med `:=`, så de ikke får «Mente du».
-    assert!(inputs[1].contains(":=") && inputs[2].contains(":="), "{inputs:?}");
-    assert!(rows[1].interpretation.is_none() && rows[2].interpretation.is_none(), "{rows:?}");
-    // Raden som spurte ser gliderne, og grafen følger dem.
-    assert!(rows[3].shown && rows[3].undefined_names.is_empty(), "{:?}", rows[3]);
-    assert!(rows[3].error.is_none() && rows[4].error.is_none(), "{rows:?}");
-    assert!(rows[3].object.is_some());
+    assert_eq!(inputs, ["P := (1, 2)", "k(x) := q x^2 + t", "k(1)"]);
+    let owned: Vec<&str> = rows[1].row_sliders.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(owned, ["q", "t"]);
+    assert!(rows[1].shown && rows[1].undefined_names.is_empty(), "{:?}", rows[1]);
+    assert!(rows[1].object.is_some() && rows[0].row_sliders.is_empty());
+    // Raden under ser ikke gliderne: svaret står med navnene.
+    assert_eq!(output(&rows[2]), "q + t");
     assert!(s.undo());
     let back = s.cas_rows();
     assert_eq!(back.len(), 3);
     assert_eq!(outputs_or_errors(&s), before);
     assert_eq!(back[1].undefined_names, ["q", "t"]);
+    assert!(back[1].row_sliders.is_empty());
 }
 
 #[test]

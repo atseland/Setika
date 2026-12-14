@@ -779,6 +779,8 @@
   "error.prob.part": "{symbol} må være et helt tall fra 0 til N.",
   "error.cas.unknownRowUnnamed": "Det finnes ingen tidligere rad.",
   "error.cas.cannotMove": "Denne raden kan ikke flyttes til 3D.",
+  "error.cas.sliderNeedsValue": "«{name}» er en glider på en rad over, og den kan ikke brukes til tallverdier her. Gi «{name}» en verdi, for eksempel med Bytt(…; {name} = 2).",
+  "error.cas.noRowSliders": "Raden har ingen glidere å bruke verdiene fra.",
   "error.export.badSize": "bildet har en ugyldig størrelse",
   "error.export.badBase64": "bildet er ikke gyldig base64",
   "error.export.notPng": "bildet er ikke en PNG-fil",

@@ -204,6 +204,16 @@ export type RowOffer =
   | { type: "moveToSpace" }
   | { type: "rewrite"; text: string };
 
+/**
+ * En glider en CAS-rad eier: id-en til tall-objektet, navnet raden skriver (`a`; objektet har et
+ * skjult navn) og innstillingene.
+ */
+export interface RowSlider {
+  id: number;
+  name: string;
+  slider: Slider;
+}
+
 /** En nummerert rad i CAS-visningen. */
 export interface CasRow {
   /** Radnummeret, fra 1. Brukes i `$n`. */
@@ -301,6 +311,13 @@ export interface CasRow {
    * glider eies av sin egen rad, der den vises.
    */
   sliders?: number[];
+  /**
+   * Gliderne raden eier («Lag glidere», G1, brukerens valg 2026-12-14), med verdiene de har nå.
+   * Bare denne raden og grafen den viser følger dem; i alle andre rader er navnet fritt. Dras
+   * med `drag_slider`/`set_slider` på `id`. Utledes av radene hver gang (verdiene) og lagres på
+   * raden (hvilke glidere), ikke i svaret.
+   */
+  rowSliders?: RowSlider[];
   /**
    * Navnene som må bli glidere før raden kan vises (`a` i `f(x) := a x^2` uten `a`). Raden
    * spør eleven med «Lag glidere» i stedet for å lage dem ved Enter (brukerens valg S1).

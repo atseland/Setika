@@ -105,6 +105,12 @@ impl Construction {
         self.find(name).is_some() || self.reserved.contains(name)
     }
 
+    /// Neste ledige automatiske navn for et objekt av typen `kind` (`g` etter `f` for en
+    /// funksjon), også utenom navnene i `extra`.
+    pub fn free_name(&self, kind: ObjectKind, extra: &BTreeSet<String>) -> String {
+        crate::naming::auto_name(kind, |n| self.name_taken(n) || extra.contains(n))
+    }
+
     pub(crate) fn reserved_names(&self) -> impl Iterator<Item = &String> {
         self.reserved.iter()
     }
