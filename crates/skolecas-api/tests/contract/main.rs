@@ -346,7 +346,9 @@ fn generated_constants_are_up_to_date() {
          /** Kommandoer som kan vise en filvelger. */\n\
          export const FILE_COMMANDS: readonly Command[] = [{files}\n];\n\
          /** Filkommandoene som leser en fil brukeren velger (webappen viser velgeren først). */\n\
-         export const FILE_READS: readonly Command[] = [{reads}\n];\n\n\
+         export const FILE_READS: readonly Command[] = [{reads}\n];\n\
+         /** Den største filen en filkommando leser (`.skcas`); webappen leser aldri mer enn dette pluss én byte av en valgt fil, så motoren ser at den er for stor. */\n\
+         export const MAX_FILE_BYTES = {max_file};\n\n\
          {lists}\n\
          /** Skrivemåtene til utsnittskommandoene, fra kommandoregisteret. Grensesnittet utfører dem. */\n\
          export const VIEW_COMMANDS = {{{view}\n}} as const;\n\n\
@@ -374,6 +376,7 @@ fn generated_constants_are_up_to_date() {
          export const OBJECT_PALETTE = [{palette}\n] as const;\n",
         files = quoted(&FILE_COMMANDS),
         reads = quoted(&FILE_COMMANDS.into_iter().filter(|c| reads_file(c)).collect::<Vec<_>>()),
+        max_file = skolecas_doc::MAX_FILE_BYTES,
         view = view_commands(),
         lists = [
             list("DISTRIBUTIONS", "Distribution", &distributions),

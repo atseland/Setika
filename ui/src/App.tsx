@@ -27,7 +27,7 @@ import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
 import { documentEpoch, surfaceEpoch } from "./documentScope";
-import { fileCommand } from "./files";
+import { documentDirty, fileCommand } from "./files";
 import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
@@ -85,8 +85,8 @@ export default function App() {
   createEffect(tool, () => void cancel(), { defer: true });
   createEffect(
     () => {
-      const { name, dirty } = documentState();
-      return `${name ?? t("document.untitled")}${dirty ? " •" : ""} – SkoleCAS`;
+      const { name } = documentState();
+      return `${name ?? t("document.untitled")}${documentDirty() ? " •" : ""} – SkoleCAS`;
     },
     (title) => {
       document.title = title;

@@ -52,16 +52,22 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   på klokkeslettet).
 - **Åpne** `.skcas` med nettleserens filvelger (`<input type=file>`), også en fil i et format
   appen avviser (meldingen som i appen). Import av CSV, egne verktøy og Python-filer går samme vei,
-  men er ikke prøvd.
+  men er ikke prøvd. Nettleseren viser velgeren bare like etter et klikk (ca. 5 s i Chromium); er
+  den tiden gått før kallet kommer fram i køen (`navigator.userActivation`), vises velgeren ikke,
+  kallet svarer som ved avbrutt velger, og brukeren får beskjed om å prøve igjen (R2-WEB L1-C-02).
+  Av en valgt fil leses høyst `MAX_FILE_BYTES` + 1 byte (40 MiB, den største grensen en
+  filkommando har), så motoren avviser en for stor fil uten at hele er lest inn (L5-G-4).
 - **Lagre, Lagre som og eksport** (prøvd: `.skcas`, SVG, PNG, grafikk som PDF, Markdown og CSV):
   nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
-  Siden får ikke vite om nedlastingen ble lagret. Velger brukeren Lagre i spørsmålet før Ny eller
-  Åpne, spør siden derfor etterpå «Ble filen lagret?». Fra nedlastingen starter, regnes dokumentet
+  Siden får ikke vite om nedlastingen ble lagret. Etter hver lagring av dokumentet (Lagre, Lagre
+  som, Ctrl+S og Lagre i spørsmålet før Ny eller Åpne) spør siden derfor «Ble filen lagret?», og
+  «Lagret «…».» vises først etter ja (R2-WEB, L1-G-1). Fra nedlastingen starter, regnes dokumentet
   som ulagret: lukkes fanen mens spørsmålet står, spør nettleseren først. Nei eller Esc beholder
-  dokumentet, og det regnes fortsatt som ulagret (spørsmålet kommer igjen ved neste Ny/Åpne og ved
-  lukking). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
-  oppgavebytte, en ny motor eller en vanlig Lagre (Ctrl+S) gjør det ikke, for heller ikke da får
-  siden vite om filen ble lagret.
+  dokumentet, og det regnes fortsatt som ulagret (filknappen viser «Ikke lagret», tittelen har •,
+  Ny og Åpne spør om lagring, og nettleseren spør ved lukking; én kilde: `documentDirty` i
+  `ui/src/files.ts`). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
+  oppgavebytte eller en ny motor gjør det ikke. En ny Ctrl+S mens spørsmålet står, starter ingen ny
+  nedlasting. I testene svarer `harness.mjs` ja selv, med mindre testen svarer (`answerDownloads`).
 - **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
   skriver ut (`delivery.css`). Siden får ikke vite om brukeren lagret, så den melder ikke
   «eksportert». Prøvd: når utskriften starter, står siden i utskriftsmodus med besvarelsens sider.

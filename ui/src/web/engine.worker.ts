@@ -109,8 +109,9 @@ async function start(message: Extract<ToWorker, { type: "start" }>) {
     const restored = JSON.parse(glue.restore(document, settings, active)) as {
       error?: unknown;
     };
+    // Motoren starter tom; siden sier fra, så eleven ikke tror dokumentet er der (R2-WEB L5-C-6).
     if (restored.error !== undefined)
-      console.error("kunne ikke gjenopprette dokumentet", restored.error);
+      post({ type: "restoreFailed", error: JSON.stringify(restored.error) });
   }
   engine = glue;
   lastState = glue.state();

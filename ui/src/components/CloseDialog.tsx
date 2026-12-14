@@ -2,25 +2,22 @@ import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { settleEdits } from "../documentScope";
 import {
+  downloadQuestion,
   isChangedOnDisk,
-  isDownloadUnconfirmed,
   resolveChangedOnDisk,
-  save,
-  setDownloadUnconfirmed,
+  saveDocument,
   setWaiting,
   waiting,
 } from "../files";
 import { t } from "../i18n";
 import { documentState, pauseAll, refresh } from "../state";
-import { inWeb, logError, onHost, reasonText } from "../transport";
+import { logError, onHost, reasonText } from "../transport";
 import Dialog from "./Dialog";
 
 /** Spør om ulagrede endringer før vinduet lukkes eller dokumentet byttes ut. */
 export default function CloseDialog() {
   const [closing, setClosing] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
-  /** Webappen: navnet på filen som lastes ned før dokumentet byttes; spørsmålet om den ble lagret. */
-  const [downloaded, setDownloaded] = createSignal<string>();
 
   onSettled(() =>
     onHost<{ verify?: boolean } | null>(
@@ -77,49 +74,37 @@ export default function CloseDialog() {
       return;
     }
     const action = waiting();
-    // I webappen er lagring en nedlasting som kan avbrytes uten at siden får vite det: fra den
-    // starter, til brukeren svarer ja på at filen ble lagret, regnes dokumentet som ulagret (også om
-    // fanen lukkes mens spørsmålet står åpent).
-    const unconfirmed = isDownloadUnconfirmed();
-    if (keep && inWeb) setDownloadUnconfirmed(true);
-    if (keep && !(await save())) {
-      setDownloadUnconfirmed(unconfirmed);
-      return;
-    }
-    // Spør før dokumentet forkastes.
-    if (keep && inWeb) {
-      setDownloaded(documentState().name ?? t("document.untitled"));
-      return;
+    if (keep) {
+      // Webappen: lagringen er en nedlasting, og `saveDocument` spør om den ble lagret. Nei beholder
+      // dokumentet, og det regnes fortsatt som ulagret. Avbrytes eller feiler lagringen, blir
+      // spørsmålet her stående.
+      const outcome = await saveDocument(false, false, { replacing: true });
+      if (outcome === "unconfirmed") dismiss();
+      if (outcome !== "saved") return;
     }
     dismiss();
-    await action?.();
-  }
-
-  /** Svaret på om nedlastingen ble lagret. Nei: dokumentet blir stående og regnes som ulagret. */
-  async function confirmDownload(saved: boolean) {
-    const action = waiting();
-    setDownloaded(undefined);
-    dismiss();
-    if (!saved) return;
-    setDownloadUnconfirmed(false);
     await action?.();
   }
 
   return (
     <>
-      <Show when={downloaded()}>
-        {(name) => (
-          <Dialog title={t("replace.downloadTitle")} onCancel={() => void confirmDownload(false)}>
-            <p>{t("replace.downloadText", { name: name() })}</p>
+      <Show when={downloadQuestion()}>
+        {(question) => (
+          <Dialog title={t("replace.downloadTitle")} onCancel={() => question().answer(false)}>
+            <p>
+              {t(question().replacing ? "replace.downloadText" : "save.downloadText", {
+                name: question().name,
+              })}
+            </p>
             <div class="actions">
-              <button type="button" onClick={() => void confirmDownload(false)}>
-                {t("replace.downloadNo")}
+              <button type="button" onClick={() => question().answer(false)}>
+                {t(question().replacing ? "replace.downloadNo" : "save.downloadNo")}
               </button>
               <button
                 type="button"
                 class="tekstknapp primar"
                 autofocus
-                onClick={() => void confirmDownload(true)}
+                onClick={() => question().answer(true)}
               >
                 {t("replace.downloadYes")}
               </button>
@@ -127,7 +112,7 @@ export default function CloseDialog() {
           </Dialog>
         )}
       </Show>
-      <Show when={!downloaded() && (closing() || waiting())}>
+      <Show when={!downloadQuestion() && (closing() || waiting())}>
         <Dialog title={t("close.title")} onCancel={dismiss}>
           <p>
             {t(closing() ? "close.text" : "replace.text", {

@@ -9,7 +9,15 @@ use skolecas_expr::{EmptyEnv, Expr, eval_f64, parse, to_text};
 fn run(input: &str) -> Result<String, CasError> {
     let expr = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
     let Expr::Call { name, args } = expr else { panic!("ikke en kommando: {input}") };
-    eval_command(&name, &common::on_domain(&name, args), Mode::Exact).map(|e| to_text(&e))
+    let args = common::on_domain(&name, args);
+    let once = || eval_command(&name, &args, Mode::Exact).map(|e| to_text(&e));
+    // `cas.tooLarge` kommer også når tidsbudsjettet (4 s) går ut fordi maskinen er under last
+    // (pre-push med agenter som bygger: 7 s mot 2 s alene, 2026-12-14). Ett nytt forsøk skiller
+    // det fra et uttrykk som alltid er for stort; samme grep som i `adversarial.rs`.
+    match once() {
+        Err(CasError::TooLarge) => once(),
+        answer => answer,
+    }
 }
 
 fn shown(input: &str) -> String {

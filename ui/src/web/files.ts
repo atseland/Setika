@@ -1,6 +1,6 @@
 // Filer i webappen: filvelgeren og nedlastinger. Motoren leser og skriver bare det den får med
 // kallet (`crates/skolecas-doc/src/web_files.rs`).
-import type { Command } from "../generated/contract";
+import { MAX_FILE_BYTES, type Command } from "../generated/contract";
 import type { WebFile } from "./protocol";
 
 /**
@@ -14,8 +14,18 @@ export const ACCEPT: Partial<Record<Command, string>> = {
   python_open_file: ".py,.csv,.txt,.tsv,.json,.dat",
 };
 
-/** La brukeren velge en fil. `null` når velgeren lukkes uten valg. */
-export function pickFile(accept: string): Promise<WebFile | null> {
+/**
+ * La brukeren velge en fil. `null` når velgeren lukkes uten valg. `expired` når nettleseren ikke
+ * vil vise velgeren: den gjør det bare like etter et klikk (brukeraktivering, ca. 5 s i Chromium),
+ * og sender ellers verken `change` eller `cancel`, så kallet ville ventet for alltid og holdt
+ * motorkøen (R2-WEB L1-C-02). Av en stor fil leses høyst [`MAX_FILE_BYTES`] + 1 byte, så motoren
+ * avviser den med sin egen melding uten at hele filen er lest inn (L5-G-4).
+ */
+export function pickFile(accept: string): Promise<WebFile | null | "expired"> {
+  // Nettlesere uten `userActivation` sier ingenting; da prøves velgeren som før.
+  if ((navigator as Partial<Navigator>).userActivation?.isActive === false) {
+    return Promise.resolve("expired");
+  }
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -31,6 +41,7 @@ export function pickFile(accept: string): Promise<WebFile | null> {
       const file = input.files?.[0];
       if (!file) return resolve(null);
       file
+        .slice(0, MAX_FILE_BYTES + 1)
         .arrayBuffer()
         .then((buffer) => resolve({ name: file.name, bytes: new Uint8Array(buffer) }), reject);
     });
