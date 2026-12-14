@@ -4,22 +4,34 @@
 //! Grensesnittet sender tekstene slik de står i feltene og får tilbake alt det skal vise.
 //! Feltene kan inneholde uttrykk (`1/3`, `95 %`, navnet på en glider); desimaltegnet er punktum.
 
+mod cas;
 mod chart;
+mod dto;
+mod legacy;
 mod post;
 #[cfg(test)]
 mod tests;
+mod text;
 
-use crate::ErrorDto;
 use crate::errors::Reason;
 use crate::wire::{arguments, reply};
+use cas::full_number;
+pub(crate) use cas::{cas_value, computed_in_answer};
+pub use dto::{
+    Approximation, Bound, BoundKey, Computed, FieldError, Mode, Moments, Outcome, Parameter,
+    Settings,
+};
+pub(crate) use dto::{field_error, unread};
+pub(crate) use legacy::{fields, with_points};
 pub(crate) use post::Post;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
-use std::collections::BTreeMap;
+pub(crate) use text::{
+    percent_text, probability_exact, probability_text, shows_exactly, significant,
+};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
-use skolecas_expr::{Expr, find_decimal_comma};
 use skolecas_geo::Construction;
 use skolecas_num::interval::{
     Bounds, DefaultSpan, Tail, ceil_tolerant as ceil, default_bounds_continuous,
@@ -28,307 +40,17 @@ use skolecas_num::interval::{
 };
 use skolecas_num::{
     Binomial, ChiSquared, Continuous, Discrete, DistributionFamily, Exponential, Hypergeometric,
-    Normal, Poisson, StudentT, Uniform, distribution_command,
+    Normal, Poisson, StudentT, Uniform,
 };
 
-use skolecas_expr::format::significant_text;
-
+use crate::Session;
 use crate::format::{decimal_text, field_value};
 use crate::hypothesis::TestSettings;
-use crate::{CasMode, Session};
 
 /// Nøkkelen panelet har i konstruksjonen.
 pub(crate) const PANEL: &str = "probability";
 /// Største tillatte lagrede tilstand.
 const MAX_STATE: usize = 300_000;
-
-/// Hvilket intervall det spørres om.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Mode {
-    /// P(X ≤ b)
-    #[default]
-    Left,
-    /// P(a ≤ X ≤ b)
-    Between,
-    /// P(X ≥ a)
-    Right,
-}
-
-/// En av grensene i intervallet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum BoundKey {
-    A,
-    B,
-}
-
-impl BoundKey {
-    fn other(self) -> BoundKey {
-        match self {
-            BoundKey::A => BoundKey::B,
-            BoundKey::B => BoundKey::A,
-        }
-    }
-}
-
-impl Mode {
-    /// Grensene modusen bruker.
-    fn bounds(self) -> &'static [BoundKey] {
-        match self {
-            Mode::Left => &[BoundKey::B],
-            Mode::Between => &[BoundKey::A, BoundKey::B],
-            Mode::Right => &[BoundKey::A],
-        }
-    }
-}
-
-/// Det brukeren har valgt og skrevet i panelet. Lagres i dokumentet.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Settings {
-    pub distribution: String,
-    /// Parametrene per fordeling, slik at de huskes når man bytter.
-    pub params: BTreeMap<String, BTreeMap<String, String>>,
-    pub mode: Mode,
-    /// Nedre grense; tom tekst gir en passende standardverdi.
-    pub a: String,
-    /// Øvre grense.
-    pub b: String,
-    pub cumulative: bool,
-    pub normal_approximation: bool,
-    pub test: TestSettings,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            distribution: "binomial".to_owned(),
-            params: BTreeMap::new(),
-            mode: Mode::default(),
-            a: String::new(),
-            b: String::new(),
-            cumulative: false,
-            normal_approximation: false,
-            test: TestSettings::default(),
-        }
-    }
-}
-
-impl Settings {
-    fn bound(&self, key: BoundKey) -> &str {
-        match key {
-            BoundKey::A => &self.a,
-            BoundKey::B => &self.b,
-        }
-    }
-
-    fn bound_mut(&mut self, key: BoundKey) -> &mut String {
-        match key {
-            BoundKey::A => &mut self.a,
-            BoundKey::B => &mut self.b,
-        }
-    }
-}
-
-/// En feil i ett felt.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FieldError {
-    pub field: String,
-    #[serde(flatten)]
-    pub error: ErrorDto,
-}
-
-pub(crate) fn field_error(field: &str, message: Message) -> FieldError {
-    FieldError { field: field.to_owned(), error: message.into() }
-}
-
-/// Feilen for et felt som ikke lar seg lese som et tall: forklaringen om desimaltegn når det er
-/// et komma som er årsaken, ellers `otherwise`.
-pub(crate) fn unread(c: &Construction, field: &str, text: &str, otherwise: Message) -> FieldError {
-    let comma = c.parse(text.trim()).err().filter(|e| e.decimal_comma().is_some());
-    field_error(field, comma.map_or(otherwise, |e| e.message))
-}
-
-/// En parameter slik den vises, med grensene til glideren.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Parameter {
-    pub key: &'static str,
-    pub symbol: &'static str,
-    pub text: String,
-    /// `None` når teksten ikke er et tall.
-    pub value: Option<f64>,
-    pub min: f64,
-    pub max: f64,
-    pub step: f64,
-}
-
-/// En grense i intervallet.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Bound {
-    /// `None` når grensen er uendelig.
-    pub value: Option<f64>,
-    pub text: String,
-    /// Ett steg med piltastene.
-    pub step: f64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Moments {
-    pub mean: String,
-    pub variance: String,
-    pub deviation: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Approximation {
-    pub probability: f64,
-    pub text: String,
-    pub mean: String,
-    pub deviation: String,
-    /// Er variansen stor nok (minst 5) til at tilnærmingen er rimelig?
-    pub reasonable: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Outcome {
-    pub a: Bound,
-    pub b: Bound,
-    /// F.eks. `P(2 ≤ X ≤ 5)`.
-    pub expression: String,
-    pub probability: f64,
-    pub probability_text: String,
-    /// `probability_text` er verdien uten avrunding (grensesnittet skriver `=`, ellers `≈`).
-    pub probability_exact: bool,
-    pub percent_text: String,
-    /// Samme for `percent_text`; prosenten er rundet av til fire siffer og er oftere avrundet.
-    pub percent_exact: bool,
-    /// Grensene ble regnet ut fra en oppgitt sannsynlighet.
-    pub solved: bool,
-    /// Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger).
-    pub inexact: bool,
-    pub approximation: Option<Approximation>,
-    /// Kommandoen som gir samme verdi i algebrafeltet; bare `P(X ≤ b)` har en.
-    pub command: Option<String>,
-    pub chart: chart::Chart,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Computed {
-    pub distribution: &'static str,
-    pub discrete: bool,
-    pub params: Vec<Parameter>,
-    pub moments: Option<Moments>,
-    pub error: Option<FieldError>,
-    pub result: Option<Outcome>,
-}
-
-// Eldre dokumenter.
-
-/// Feltene i panelet slik et dokument har lagret dem, med desimalkomma skrevet om til punktum.
-/// Eldre dokumenter godtok komma som desimaltegn, og de skal gi de samme tallene.
-pub(crate) fn with_points(mut state: Value) -> Value {
-    let bracketed = |text: &str| text.contains(['(', '[', '{']);
-    let single = |value: &mut Value| {
-        if let Value::String(text) = value
-            && !bracketed(text)
-        {
-            *text = text.replace(',', ".");
-        }
-    };
-    // I en liste skiller komma også leddene; bare et ledd med ett komma mellom sifre var et tall.
-    let list = |value: &mut Value| {
-        let Value::String(text) = value else { return };
-        *text = text
-            .split_inclusive(|c: char| c.is_whitespace() || c == ';')
-            .map(|word| {
-                let end = word.trim_end_matches(|c: char| c.is_whitespace() || c == ';').len();
-                let (token, separator) = word.split_at(end);
-                let core = token.trim_end_matches(',');
-                let decimal = !bracketed(core)
-                    && core.matches(',').count() == 1
-                    && find_decimal_comma(core).is_some();
-                match decimal {
-                    true => {
-                        format!("{}{}{separator}", core.replace(',', "."), &token[core.len()..])
-                    }
-                    false => word.to_owned(),
-                }
-            })
-            .collect();
-    };
-    fields(&mut state, single, list);
-    state
-}
-
-/// Gå gjennom tallfeltene i panelets lagrede tilstand: `single` får felt med ett tall eller
-/// uttrykk (grensene, parametrene, signifikansnivået og testfeltene), `list` felt med en liste
-/// (dataene, frekvensene og krysstabellen, se `hypothesis`).
-pub(crate) fn fields(
-    state: &mut Value,
-    mut single: impl FnMut(&mut Value),
-    mut list: impl FnMut(&mut Value),
-) {
-    for key in ["a", "b"] {
-        state.get_mut(key).map(&mut single);
-    }
-    if let Some(families) = state.get_mut("params").and_then(Value::as_object_mut) {
-        for values in families.values_mut().filter_map(Value::as_object_mut) {
-            values.values_mut().for_each(&mut single);
-        }
-    }
-    if let Some(test) = state.get_mut("test") {
-        test.get_mut("alpha").map(&mut single);
-        if let Some(fields) = test.get_mut("fields").and_then(Value::as_object_mut) {
-            for (key, value) in fields {
-                let listed = key.starts_with("data")
-                    || ["observed", "expected", "table"].contains(&key.as_str());
-                if listed { list(value) } else { single(value) }
-            }
-        }
-    }
-}
-
-// Tall.
-
-/// Desimaltekst med høyst `digits` gjeldende siffer.
-pub(crate) fn significant(value: f64, digits: u8) -> String {
-    significant_text(value, digits)
-}
-
-/// En sannsynlighet: seks desimaler, og tierpotens for de aller minste.
-pub(crate) fn probability_text(p: f64) -> String {
-    if p != 0.0 && p.abs() < 1e-4 {
-        significant(p, 4)
-    } else {
-        // Slingringsmonnet runder eksakte halvveisverdier (0,9453125) opp, slik man gjør for
-        // hånd, selv når regnefeilen har lagt dem en hårsbredd under.
-        decimal_text((p * 1e6 + 1e-6).round() / 1e6)
-    }
-}
-
-/// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:
-/// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12), ellers `≈`.
-pub(crate) fn probability_exact(p: f64) -> bool {
-    if p != 0.0 && p.abs() < 1e-4 {
-        shows_exactly(p, 4)
-    } else {
-        (p - (p * 1e6 + 1e-6).round() / 1e6).abs() <= 1e-12
-    }
-}
-
-/// Står `value` uavkortet når det skrives med `digits` gjeldende siffer? Relativ toleranse 1e-12.
-pub(crate) fn shows_exactly(value: f64, digits: u8) -> bool {
-    let rounded: f64 =
-        format!("{:.*e}", usize::from(digits.max(1)) - 1, value).parse().unwrap_or(f64::NAN);
-    (value - rounded).abs() <= 1e-12 * value.abs()
-}
-
-pub(crate) fn percent_text(p: f64) -> String {
-    format!("{} %", significant(100.0 * p, 4))
-}
 
 // Fordelingene.
 
@@ -819,144 +541,6 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
         Err(e) => computed.error = Some(e),
     }
     computed
-}
-
-// CAS.
-
-fn uses_distribution(expr: &Expr) -> bool {
-    matches!(expr, Expr::Call { name, args }
-        if distribution_command(name).is_some_and(|c| c.accepts(args.len())))
-        || expr.children().into_iter().any(uses_distribution)
-}
-
-/// Ingen ukjente, bortsett fra sann og usann.
-fn is_constant(expr: &Expr) -> bool {
-    expr.free_symbols().iter().all(|n| matches!(n.as_str(), "true" | "false" | "sann" | "usann"))
-}
-
-/// Verdien av en CAS-rad med en fordelingskommando. Den symbolske motoren kjenner dem ikke, så
-/// de regnes ut numerisk. `None` for andre rader og når raden ikke gir et tall. En fordelingskommando
-/// med bare tall som argumenter, men feil antall eller parametre fordelingen avviser (`p = 1.3`,
-/// `σ < 0`), gir en feilmelding i stedet for å bli stående uregnet.
-pub(crate) fn cas_value(
-    mode: CasMode,
-    expr: &Expr,
-    c: &Construction,
-) -> Option<Result<Expr, Message>> {
-    if !matches!(mode, CasMode::Exact | CasMode::Numeric) {
-        return None;
-    }
-    let (name, target) = match expr {
-        Expr::Assign { name, params: None, pieces } => (Some(name), &pieces[0].value),
-        other => (None, other),
-    };
-    if let Expr::Call { name: command, args } = target
-        && let Some(found) = distribution_command(command)
-        && !found.accepts(args.len())
-        && args.iter().all(is_constant)
-        // `Normal` er også normalvektoren i geometrien, som har sin egen forklaring.
-        && !command.eq_ignore_ascii_case("Normal")
-    {
-        return Some(Err(msg!("prob.commandArity", name = command)));
-    }
-    if !uses_distribution(target) {
-        return None;
-    }
-    let value = match eval(target, c) {
-        Ok(v) if v.is_finite() => v,
-        // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
-        _ => {
-            return match target {
-                Expr::Call { name: command, args }
-                    if distribution_command(command).is_some() && is_constant(target) =>
-                {
-                    Some(Err(parameter_error(command, args, c)))
-                }
-                _ => None,
-            };
-        }
-    };
-    let number = full_number(value)?;
-    Some(Ok(match name {
-        Some(name) => Expr::assign(name.clone(), None, number),
-        None => number,
-    }))
-}
-
-/// Verdien av et uttrykk fra en CAS-rad. Raden og motorens svar er på radianform
-/// (`angles::radian_form`). I gradmodus leser konstruksjonen vinkler i grader, så uttrykket
-/// skrives i grader før det regnes ut; ellers regnes en vinkel om to ganger (T4-G-2).
-fn eval(e: &Expr, c: &Construction) -> Result<f64, skolecas_geo::GeoError> {
-    if c.degrees() { c.eval(&skolecas_geo::angles::degree_form(e)) } else { c.eval(e) }
-}
-
-/// Tallet med full presisjon: senere rader regner videre med det, og raden selv avrunder visningen.
-/// Standardvisningen har ti gjeldende sifre, så tallet skrives med alle sifrene flyttallet har
-/// (T2-G-1, T4-G-1).
-fn full_number(value: f64) -> Option<Expr> {
-    let number = skolecas_expr::Number::decimal(value)?;
-    let skolecas_expr::Number::Decimal { text, .. } = &number else { return None };
-    skolecas_expr::parse(text).ok()
-}
-
-/// Hvorfor en fordelingskommando med bare tall som argumenter ikke har noen verdi: en liste der
-/// det skal stå et tall, eller parameteren sannsynlighetspanelet ville avvist (`prob.p`,
-/// `prob.sigmaPositive` …). Ellers den generelle meldingen (L4-C-6).
-fn parameter_error(command: &str, args: &[Expr], c: &Construction) -> Message {
-    if args.iter().any(|a| matches!(a, Expr::List(_))) {
-        return msg!("cas.notList");
-    }
-    let general = msg!("prob.commandParameters", name = command);
-    let Some(family) = distribution_command(command).map(skolecas_num::DistributionCommand::family)
-    else {
-        return general;
-    };
-    let values: Option<Vec<f64>> = args
-        .iter()
-        .take(usize::from(family.parameters()))
-        .map(|a| eval(a, c).ok().filter(|v| v.is_finite()))
-        .collect();
-    match values.map(|v| model(family.id(), &v)) {
-        Some(Err(field)) => field.error.into(),
-        _ => general,
-    }
-}
-
-/// Svaret fra den symbolske motoren med fordelingskommandoene regnet ut der argumentene er blitt
-/// tall. Motoren kjenner ikke fordelingene og lar dem stå, også etter at den har satt inn en
-/// variabel, regnet ut `Sum` eller `Zip` eller satt inn en egen funksjon (L4-C-3). `None` når
-/// svaret ikke har noe slikt kall.
-pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Result<Expr, Message>> {
-    fn go(e: &Expr, c: &Construction, found: &mut bool) -> Result<Expr, Message> {
-        if let Expr::Call { name, args } = e
-            && distribution_command(name).is_some_and(|d| d.accepts(args.len()))
-            && is_constant(e)
-        {
-            *found = true;
-            return match eval(e, c) {
-                Ok(v) if v.is_finite() => full_number(v).ok_or_else(|| msg!("prob.number")),
-                _ => Err(parameter_error(name, args, c)),
-            };
-        }
-        e.try_map_children(|child| go(child, c, found))
-    }
-    // Et tall regnes ut med full presisjon, så det står som desimaltall også i radene under.
-    fn reduced(e: Expr, c: &Construction) -> Result<Expr, Message> {
-        match e {
-            Expr::List(items) => {
-                items.into_iter().map(|i| reduced(i, c)).collect::<Result<_, _>>().map(Expr::List)
-            }
-            e if is_constant(&e)
-                && let Some(n) = eval(&e, c).ok().and_then(full_number) =>
-            {
-                Ok(n)
-            }
-            e => skolecas_cas::simplify(&e).map_err(|e| e.message()),
-        }
-    }
-    let mut found = false;
-    let replaced = go(answer, c, &mut found);
-    found.then(|| replaced.and_then(|e| reduced(e, c)))
 }
 
 // Økten.
