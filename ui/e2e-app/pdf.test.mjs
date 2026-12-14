@@ -6,12 +6,10 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { SHOTS, startApp } from "./app.mjs";
 import { isA4, readPdf } from "./pdf.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
 let app;
 let b;
 let out;
