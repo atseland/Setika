@@ -61,6 +61,9 @@ fn approach_edge(f: &dyn Fn(f64) -> f64, edge: f64, from: f64, charge: Charge, o
 /// Hvor mye av nabopunktenes verdi bunnen i et minimum av `|f|` kan ha og fortsatt være en rot.
 const TANGENT: f64 = 1e-9;
 
+/// Størst andel av `|f|` rett ved siden av `m` som avrundingsstøy kan forklare.
+const NOISE_SHARE: f64 = 1e-6;
+
 /// Er minimumet av `|f|` i `m` en rot uten fortegnsskifte, og ikke bare et sted der funksjonen
 /// holder seg litt over (eller under) null? `around` er `|f|` i nabopunktene.
 ///
@@ -74,19 +77,24 @@ fn is_tangent_root(f: &dyn Fn(f64) -> f64, m: f64, around: f64) -> bool {
     // Nabopunktene i søket kan ligge langt unna (hele tallinja er prøvd med steg på flere enheter),
     // og da er `|f|` der så stor at nesten alt ser ut som en bunn. Mål også tett ved `m`.
     let reach = (1e-4 * m.abs().max(1.0)).min(1e-2);
-    let around = around.min(f(m - reach).abs()).min(f(m + reach).abs());
+    let near = f(m - reach).abs().min(f(m + reach).abs());
+    let around = around.min(near);
     let bottom = f(m);
+    // Støyen i bunnen kan være flat over noen få prøver, så mange steg tett ved `m` prøves: bare
+    // verdier like ved `m` brukes, ikke noe utenfor søkeintervallet.
     let step = 64.0 * f64::EPSILON * m.abs().max(1.0);
-    let scatter = (1..=4).map(|k| noise(f, m, bottom, f64::from(k) * step)).fold(0.0, f64::max);
+    let scatter = (1..=12).map(|k| noise(f, m, bottom, f64::from(k) * step)).fold(0.0, f64::max);
     // Avrundingen i bunnen er ikke mindre enn tallene i leddene, som for et utvidet uttrykk ligner
     // `f` en enhet unna. Støyen kan være flat (alle prøvene like), så den måles ikke bare i bunnen.
-    let size = [m - 1.0, m + 1.0]
-        .into_iter()
-        .map(|x| f(x).abs())
-        .filter(|v| v.is_finite())
-        .fold(0.0, f64::max);
-    let scatter = if size > 1e-100 { scatter.max(size * f64::EPSILON) } else { scatter };
-    bottom.abs() <= TANGENT * around + 16.0 * scatter
+    // Det minste av de to sidene teller: vekst bare til én side (`x²·e^(40x) + 0,01`) hever
+    // ikke grensen.
+    let size = [m - 1.0, m + 1.0].into_iter().map(|x| f(x).abs()).fold(f64::INFINITY, f64::min);
+    let scatter =
+        if size.is_finite() && size > 1e-100 { scatter.max(size * f64::EPSILON) } else { scatter };
+    // Støyen får aldri tillate mer enn en liten del av hva `f` er rett ved siden av `m`: da kan ikke
+    // vekst langt unna godkjenne en positiv rest som er stor mot funksjonen lokalt.
+    let allowed = (16.0 * scatter).min(NOISE_SHARE * near);
+    bottom.abs() <= TANGENT * around + allowed
 }
 
 /// En rot uten fortegnsskifte finnes bare med halve presisjonen av `|f|` alene. Prøv et pent

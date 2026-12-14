@@ -86,7 +86,7 @@ fn exact_equation(
         Some(_) => return Ok(None),
     };
     // En periodisk familie uten intervall er uendelig mange løsninger: der gjelder dagens melding.
-    if range.is_none() && !roots.all && roots.list.iter().any(|r| r.param.is_some()) {
+    if range.is_none() && (roots.all || roots.list.iter().any(|r| r.param.is_some())) {
         return unsupported(msg!("cas.verySolutions"));
     }
     // Røtter som bare er funnet av et søk, er ikke bevist; det gjør det numeriske søket bedre.
@@ -120,17 +120,29 @@ fn exact_system(items: &[Expr], vars: &[String]) -> Result<Option<Vec<Solution>>
         solve_assuming(&Expr::List(items.to_vec()), &vars, Domain::Real, &Assumptions::default())?;
     let mut points = Vec::new();
     for solution in solutions {
+        if matches!(solution, Solution::All { .. }) {
+            return unsupported(msg!("cas.verySolutions"));
+        }
         let Solution::Values { values, exact: true, conditions } = solution else {
             return Ok(None);
         };
-        if !conditions.is_empty() || values.len() != vars.len() {
+        if !conditions.is_empty() {
             return Ok(None);
+        }
+        // En variabel som kan velges fritt, eller som står igjen i en annen, gir uendelig mange punkter.
+        let free = values.len() != vars.len()
+            || values.iter().any(|(_, e)| e.free_symbols().iter().any(|s| vars.contains(s)));
+        if free {
+            return unsupported(msg!("cas.verySolutions"));
         }
         let mut point = Vec::new();
         for var in &vars {
             let Some((_, e)) = values.iter().find(|(v, _)| v == var) else { return Ok(None) };
-            match eval_f64(e, &EmptyEnv) {
-                Ok(v) if v.is_finite() => point.push(v),
+            // Samme presise regning som for enkeltlikninger, så en liten koordinat som
+            // `500000 - sqrt(250000000000 - 1)` ikke mister sifre.
+            let precise = convert::from_expr(e).ok().and_then(|n| value_of(&n));
+            match precise.map_or_else(|| eval_f64(e, &EmptyEnv).ok(), Some) {
+                Some(v) if v.is_finite() => point.push(v),
                 _ => return Ok(None),
             }
         }

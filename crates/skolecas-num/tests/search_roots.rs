@@ -168,3 +168,13 @@ fn a_wide_interval_still_finds_real_tangent_roots() {
     assert_eq!(roots("cos(x) - 1", -300., 300.).len(), 95);
     near(&roots("(x - 500)^2 * (2 + sin(x))", 400., 600.), &[500.], 1e-6);
 }
+
+#[test]
+fn growth_outside_the_interval_does_not_accept_a_positive_remainder() {
+    assert!(roots("x^2 * exp(40*x) + 0.01", -0.1, 0.1).is_empty());
+}
+
+#[test]
+fn growth_to_both_sides_does_not_accept_a_positive_remainder() {
+    assert!(roots("x^2 * cosh(40*x) + 0.01", -0.1, 0.1).is_empty());
+}

@@ -184,3 +184,24 @@ fn a_heavy_system_falls_back_to_the_numeric_search() {
     let got = shown("NLøs({y=(x+1)^10-(x-2)^10+x, x^2+y^2=4}; x, y)");
     assert_eq!(numbers(&got).len(), 4, "{got}");
 }
+
+#[test]
+fn an_identity_is_endless_without_an_interval() {
+    for input in ["NLøs(x=x; x)", "NLøs(2(x+1)=2x+2; x)", "NLøs(x=x)"] {
+        let got = format!("{:?}", run(input));
+        assert!(got.contains("cas.verySolutions"), "{input}: {got}");
+    }
+}
+
+#[test]
+fn a_system_with_endless_solutions_is_not_searched() {
+    let got = format!("{:?}", run("NLøs({x+y=1, 2x+2y=2}; x, y)"));
+    assert!(got.contains("cas.verySolutions"), "{got}");
+}
+
+#[test]
+fn a_system_keeps_full_precision_in_the_small_coordinate() {
+    let got = numbers(&shown("NLøs({x+y=10^6, x*y=1}; x, y)"));
+    let small = got.iter().cloned().fold(f64::INFINITY, f64::min);
+    assert!((small - 1.000000000001e-6).abs() < 1e-17, "{got:?}");
+}
