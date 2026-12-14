@@ -17,9 +17,6 @@ const FILE: &str = "perspectives.json";
 const MAX_NAME: usize = 60;
 const MAX_KEPT: usize = 24;
 const MAX_PANELS: usize = 16;
-/// Navnet på kommandoene.
-const PREFIX: &str = "perspective";
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Perspective {
     pub name: String,
@@ -188,10 +185,6 @@ struct Save {
 struct Delete {
     name: String,
     scope: Scope,
-}
-
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with(PREFIX)
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {

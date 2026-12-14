@@ -314,10 +314,6 @@ struct Show {
     step: Option<usize>,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    command == "protocol" || command == "protocol_step"
-}
-
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "protocol" => reply(session.protocol()),

@@ -11,6 +11,7 @@ use std::sync::Mutex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::commands::Route;
 use crate::exam_policy::{FileCommand, Watched};
 use crate::wire::{arguments, reply};
 use crate::{CasMode, Host, ObjectPatch, SurfaceKind, ToolClick, Viewport};
@@ -239,6 +240,11 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
     }?)
 }
 
+/// Om registeret sender kommandoen til `route`.
+fn is_route(command: &str, route: Route) -> bool {
+    crate::commands::lookup(command).is_some_and(|(_, found)| found == route)
+}
+
 /// Tar `task` ut av argumentene, så kommandoene ikke ser det, og avviser kallet når det ble sendt
 /// fra en annen oppgave enn den som er valgt nå, også en fra et dokument som er byttet ut: et kall
 /// som var underveis da oppgaven eller dokumentet ble byttet, skal ikke treffe den nye (id-er for
@@ -253,10 +259,10 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
     // skal loggføres selv om den kommer midt i et bytte.
     // Besvarelsen (topptekst, vedlegg og PDF) gjelder hele dokumentet, men bare det som er åpent:
     // et kall fra alle oppgavene i det godtas, et fra et dokument som er byttet ut, ikke.
-    if crate::delivery::handles(command) || command == "export_pdf" {
+    if is_route(command, Route::Delivery) || command == "export_pdf" {
         return if host.is_task_of_document(id) { Ok(()) } else { Err(msg!("task.notActive")) };
     }
-    let whole_document = crate::tasks::handles(command)
+    let whole_document = is_route(command, Route::Tasks)
         || command.starts_with("exam_")
         || [
             "ui_snapshot",
@@ -289,7 +295,7 @@ fn take_surface(command: &str, args: &mut Value) -> Result<Option<SurfaceKind>, 
 /// dokumentet og bytter det ut. De kjøres alltid slik de er, og `surface` er uten virkning.
 fn is_surface_bound(command: &str) -> bool {
     !is_plane_command(command)
-        && !crate::tasks::handles(command)
+        && !is_route(command, Route::Tasks)
         && !["set_surface", "cas_move_to_space", "ui_snapshot", "new_document", "recover"]
             .contains(&command)
 }
@@ -321,13 +327,49 @@ fn owning_rows_here(host: &mut Host, command: &str, args: Value) -> Result<Value
     // Det kommandoen lager, får en rad i CAS (se `session/owned.rs`).
     if crate::session::MAKES_OBJECTS.contains(&command) {
         let before = host.session.begin_rows();
-        let reply = dispatch(host, command, args);
+        let reply = route(host, command, args);
         host.session.end_rows(before);
         return reply;
     }
-    dispatch(host, command, args)
+    route(host, command, args)
 }
 
+/// Rut en kommando til modulen registeret (`crate::commands`) peker på. Ruten følger av navnet
+/// alene: et navn som ikke står i registeret, gir `rpc.unknownCommand` og når ingen modul.
+fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+    let Some((_, route)) = crate::commands::lookup(command) else {
+        return Err(msg!("rpc.unknownCommand", name = command));
+    };
+    match route {
+        Route::Core => dispatch(host, command, args),
+        Route::A11y => crate::a11y::rpc(&mut host.session, command, args),
+        Route::Animate => crate::animate::rpc(host, command, args),
+        Route::Answers => crate::answers::rpc(host, command, args),
+        Route::Clipboard => crate::sheet::clipboard::rpc(&mut host.session, command, args),
+        Route::Conic => crate::conic::rpc(&mut host.session, command, args),
+        Route::CustomTools => crate::custom_tools::rpc(host, command, args),
+        Route::Delivery => crate::delivery::rpc(host, command, args),
+        Route::Flow => crate::flow::rpc(&mut host.session, command, args),
+        Route::Help => crate::commands_help::rpc(&mut host.session, command, args),
+        Route::LatexInput => crate::latex_input::rpc(&host.session, command, args),
+        Route::Perspectives => crate::perspectives::rpc(host, command, args),
+        Route::Probability => crate::probability::rpc(&mut host.session, command, args),
+        Route::Protocol => crate::protocol::rpc(&mut host.session, command, args),
+        Route::Python => crate::python::rpc(host, command, args),
+        Route::Regression => crate::regression::rpc(host, command, args),
+        Route::Settings => crate::settings_rpc::rpc(host, command, args),
+        Route::Sheet => crate::sheet::rpc(host, command, args),
+        Route::Snapshot => crate::snapshot::rpc(host, args),
+        Route::Space => crate::space::rpc(&mut host.session, command, args),
+        Route::Stats => crate::stats::rpc(host, command, args),
+        Route::Table => crate::table::rpc(host, command, args),
+        Route::Tasks => crate::tasks::rpc(host, command, args),
+        Route::Trace => crate::trace::rpc(&mut host.session, command, args),
+        Route::VectorForm => crate::vector_form::rpc(&mut host.session, command, args),
+    }
+}
+
+/// Kommandoene med `Route::Core`: økten, historikken og dokumentet.
 fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "eval_input" => {
@@ -432,36 +474,6 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
         "app_notices" => reply(host.take_notices()),
         #[cfg(debug_assertions)]
         "test_panic" => crate::guard::test_panic(host, args),
-        // Resten hører til en modul: `handles` sier hvilke kommandoer, `rpc` utfører dem.
-        c if crate::probability::handles(c) => crate::probability::rpc(&mut host.session, c, args),
-        c if crate::latex_input::handles(c) => crate::latex_input::rpc(&host.session, c, args),
-        c if crate::settings_rpc::handles(c) => crate::settings_rpc::rpc(host, c, args),
-        c if crate::animate::handles(c) => crate::animate::rpc(host, c, args),
-        c if crate::custom_tools::handles(c) => crate::custom_tools::rpc(host, c, args),
-        c if crate::python::handles(c) => crate::python::rpc(host, c, args),
-        c if crate::tasks::handles(c) => crate::tasks::rpc(host, c, args),
-        c if crate::answers::handles(c) => crate::answers::rpc(host, c, args),
-        c if crate::delivery::handles(c) => crate::delivery::rpc(host, c, args),
-        c if crate::trace::handles(c) => crate::trace::rpc(&mut host.session, c, args),
-        c if crate::protocol::handles(c) => crate::protocol::rpc(&mut host.session, c, args),
-        c if crate::perspectives::handles(c) => crate::perspectives::rpc(host, c, args),
-        // Før «sheet_» og «stats_», som ellers ville tatt dem.
-        c if crate::sheet::clipboard::handles(c) => {
-            crate::sheet::clipboard::rpc(&mut host.session, c, args)
-        }
-        c if crate::flow::handles(c) => crate::flow::rpc(&mut host.session, c, args),
-        c if crate::sheet::handles(c) => crate::sheet::rpc(host, c, args),
-        c if crate::stats::handles(c) => crate::stats::rpc(host, c, args),
-        c if crate::table::handles(c) => crate::table::rpc(host, c, args),
-        c if crate::regression::handles(c) => crate::regression::rpc(host, c, args),
-        c if crate::space::handles(c) => crate::space::rpc(&mut host.session, c, args),
-        c if crate::conic::handles(c) => crate::conic::rpc(&mut host.session, c, args),
-        c if crate::vector_form::handles(c) => crate::vector_form::rpc(&mut host.session, c, args),
-        "ui_snapshot" => crate::snapshot::rpc(host, args),
-        c if crate::a11y::handles(c) => crate::a11y::rpc(&mut host.session, c, args),
-        c if crate::commands_help::handles(c) => {
-            crate::commands_help::rpc(&mut host.session, c, args)
-        }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

@@ -85,10 +85,6 @@ struct Paste {
     text: String,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    matches!(command, "sheet_clip" | "sheet_paste_clip")
-}
-
 pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "sheet_clip" => {

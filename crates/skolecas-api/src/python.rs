@@ -75,10 +75,6 @@ impl Session {
     }
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    matches!(command, "python_code" | "python_set_code" | "python_to_graphics")
-}
-
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "python_code" => reply(host.session.python_code()),

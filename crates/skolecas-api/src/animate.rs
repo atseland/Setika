@@ -21,7 +21,6 @@ use job::Animation;
 
 mod job;
 
-const COMMANDS: &str = "anim_";
 const UNFINISHED: Message = msg!("anim.unfinished");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -136,10 +135,6 @@ struct Look {
 #[derive(Deserialize)]
 struct Start {
     request: AnimationRequest,
-}
-
-pub(crate) fn handles(command: &str) -> bool {
-    command.starts_with(COMMANDS)
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {

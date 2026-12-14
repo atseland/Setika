@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use skolecas_expr::Expr;
 use skolecas_expr::Message;
+use skolecas_expr::msg;
 use skolecas_geo::spreadsheet::{CellRange, Value as CellValue};
 use skolecas_geo::{
     Construction, GeoObject, GeoValue, LimitReached, ObjectId, ObjectKind, SpaceValue,
@@ -204,13 +205,6 @@ struct Substitute {
     value: String,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    matches!(
-        command,
-        "delete_reporting" | "undo_at" | "nudge_point" | "stats_columns" | "cas_substitution"
-    )
-}
-
 pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "delete_reporting" => reply(s.delete_reporting(arguments::<Id>(args)?.id)),
@@ -223,6 +217,7 @@ pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, 
             let a: Substitute = arguments(args)?;
             reply(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
         }
-        _ => reply(s.stats_columns(&arguments::<Range>(args)?.range)?),
+        "stats_columns" => reply(s.stats_columns(&arguments::<Range>(args)?.range)?),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

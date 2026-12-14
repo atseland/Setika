@@ -37,10 +37,6 @@ struct Text {
     text: String,
 }
 
-pub(crate) fn handles(command: &str) -> bool {
-    matches!(command, "latex_to_input" | "input_to_latex")
-}
-
 pub(crate) fn rpc(session: &Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "latex_to_input" => {

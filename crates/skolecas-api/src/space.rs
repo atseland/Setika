@@ -229,10 +229,6 @@ impl Session {
 // Kommandoer.
 
 /// Er kommandoen en av modulens?
-pub(crate) fn handles(command: &str) -> bool {
-    command == "scene3" || command.starts_with("space_")
-}
-
 /// Kommandoene til 3D-visningen.
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Json, Message> {
     #[derive(Deserialize)]
