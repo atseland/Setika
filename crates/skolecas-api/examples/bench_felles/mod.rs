@@ -39,7 +39,9 @@ pub fn try_input(host: &mut Host, text: &str) -> Result<u64, String> {
                     return Err(format!("{error:?}"));
                 }
                 if step == 1 {
-                    return row.object.ok_or_else(|| format!("raden laget ikke noe objekt: {row:?}"));
+                    return row
+                        .object
+                        .ok_or_else(|| format!("raden laget ikke noe objekt: {row:?}"));
                 }
             }
             CasResult::Error { error, .. } => return Err(format!("{error:?}")),

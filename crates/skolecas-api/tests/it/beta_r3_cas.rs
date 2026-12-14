@@ -24,8 +24,10 @@ fn answer(row: &Value) -> String {
 /// Radene kjørt i rekkefølge i `session`; svaret på hver rad.
 fn run_in(session: &mut Session, rows: &[&str]) -> Vec<String> {
     let mut out = Vec::new();
+    // Radene skrives under dem som alt står der.
+    let first = session.cas_rows().len() + 1;
     for (i, text) in rows.iter().enumerate() {
-        let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+        let CasResult::Ok { row } = session.cas_eval(first + i, text, CasMode::Exact) else {
             panic!("{text}: kunne ikke leses")
         };
         out.push(answer(&to_value(row).unwrap()));

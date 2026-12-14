@@ -33,4 +33,3 @@ fn objects_a_row_has_shown_itself_are_not_figure_names() {
     assert_eq!(answer(&uses), "9");
     assert_eq!(mark(&uses), None);
 }
-

@@ -34,15 +34,15 @@ impl Drop for TempDir {
 }
 
 /// Et dokument med `2e-3` i CAS-rader (også med `$1`), en CAS-definisjon, et objekt og
-/// regnearket. Objektet `c` får rad 4.
+/// regnearket. Objektet `c` får rad 5.
 fn document(dir: &TempDir) -> Value {
     let mut host = Host::new(None);
     host.session.cas_eval(1, "2e-3", CasMode::Numeric);
     host.session.cas_eval(2, "k := 2e-3", CasMode::Exact);
     host.session.cas_eval(3, "1000k", CasMode::Numeric);
+    host.session.cas_eval(4, "$1 + 2e-3", CasMode::Numeric);
     let made = eval(&mut host.session, "c = 2*e - 3");
     assert!(matches!(made, InputResult::Ok { .. }), "{made:?}");
-    host.session.cas_eval(5, "$1 + 2e-3", CasMode::Numeric);
     host.session.sheet_set("A1", "=2e-3").unwrap();
     host.session.sheet_set("A2", "2e-3").unwrap();
     // Ikke e-notasjon i en formel (en referanse rett etter): `2·e − 3·A2`, før og nå.

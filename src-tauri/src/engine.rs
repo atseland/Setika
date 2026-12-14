@@ -200,7 +200,8 @@ mod tests {
         let slide = |boom| json!({ "id": 1, "value": 1.0, "gesture": 7, "boom": boom });
         jobs.send(job("set_slider", slide(false), 1)).unwrap();
         jobs.send(job("set_slider", slide(true), 2)).unwrap();
-        jobs.send(job("cas_eval", json!({ "row": 1, "text": "A = (1, 1)", "mode": "exact" }), 3)).unwrap();
+        jobs.send(job("cas_eval", json!({ "row": 1, "text": "A = (1, 1)", "mode": "exact" }), 3))
+            .unwrap();
         jobs.send(Message::Task(Box::new(|_| panic!("testpanikk i en oppgave")))).unwrap();
         jobs.send(job("cas_rows", json!({}), 4)).unwrap();
         drop(jobs);

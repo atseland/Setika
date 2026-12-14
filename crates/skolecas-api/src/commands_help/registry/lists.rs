@@ -125,7 +125,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ledda som oppfyller vilkåret. Bruk x for leddet (x og y for punkt), eller oppgi variabelen.",
             "The items that meet the condition. Use x for the item (x and y for points), or name the variable.",
         ],
-        &[ex(KF | C, "Filtrer({1, 5, 2, 8}, x > 3)"), ex(KF | C, "Filtrer({1, 5, 2, 8}, k < 3, k)")],
+        &[
+            ex(KF | C, "Filtrer({1, 5, 2, 8}, x > 3)"),
+            ex(KF | C, "Filtrer({1, 5, 2, 8}, k < 3, k)"),
+        ],
     ),
     command(
         Category::Lists,

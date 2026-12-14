@@ -1,6 +1,6 @@
-use crate::test_support::{delete_object, eval, eval_with};
 use super::*;
 use crate::CalcResult;
+use crate::test_support::{delete_object, eval, eval_with};
 use crate::{CasStatus, DrawItem, ObjectKind, ObjectPatch};
 
 fn ok(session: &mut Session, input: &str) -> ObjectDto {

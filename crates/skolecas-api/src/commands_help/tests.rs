@@ -650,7 +650,9 @@ fn cas_rows_see_lists_made_by_commands() {
     for input in ["l := {3, 1, 2}", "s := Sorter(l)"] {
         assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
-    let CasResult::Ok { row } = s.cas_eval(s.cas_rows().len() + 1, "Sum(s) + Element(s, 1)", CasMode::Exact) else {
+    let CasResult::Ok { row } =
+        s.cas_eval(s.cas_rows().len() + 1, "Sum(s) + Element(s, 1)", CasMode::Exact)
+    else {
         panic!("raden")
     };
     assert_eq!(row.output.map(|v| v.text), Some("7".to_owned()), "{:?}", row.error);

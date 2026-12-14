@@ -1,7 +1,7 @@
 //! Økten med den symbolske motoren koblet til.
 
-use crate::test_support::eval as typed;
 use super::*;
+use crate::test_support::eval as typed;
 use crate::{CalcDto, ErrorDto, Host};
 use skolecas_expr::Param;
 

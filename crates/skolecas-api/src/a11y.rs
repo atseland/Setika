@@ -600,8 +600,8 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 
 #[cfg(test)]
 mod tests {
-    use crate::test_support::eval;
     use super::*;
+    use crate::test_support::eval;
 
     const VIEW: Viewport = Viewport {
         xmin: -6.0,

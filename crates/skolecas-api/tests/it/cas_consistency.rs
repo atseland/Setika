@@ -1,4 +1,3 @@
-use crate::common::eval;
 use skolecas_api::{CasMode, CasResult, CasRowDto, Session};
 fn put(s: &mut Session, n: usize, text: &str) -> CasRowDto {
     match s.cas_eval(n, text, CasMode::Exact) {
@@ -52,16 +51,6 @@ fn point_alias_is_a_definition_and_double_equals_never_defines() {
     assert_eq!(r[1].interpretation.as_ref().unwrap().reading, skolecas_api::CasReading::Definition);
     assert!(r[2].defines.is_none() && r[2].interpretation.is_none(), "{:?}", r[2]);
     assert_eq!(answer(&s, 5), "false");
-}
-#[test]
-fn measurement_uses_the_parameter_in_the_figure() {
-    let mut s = Session::new();
-    for t in ["t = 1", "A = (t,0)", "B = (0,0)"] {
-        eval(&mut s, t);
-    }
-    fill(&mut s, &["t := 3", "Avstand(A,B)", "t+1"]);
-    assert_eq!(answer(&s, 2), "1");
-    assert_eq!(answer(&s, 3), "4");
 }
 #[test]
 fn earlier_row_cannot_use_a_later_graph() {

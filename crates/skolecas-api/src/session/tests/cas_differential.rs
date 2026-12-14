@@ -5,8 +5,8 @@
 //!
 //! Frøene er faste, så en feil kan kjøres igjen. Testen skriver frøet og stegene til stderr.
 
-use crate::test_support::eval;
 use super::*;
+use crate::test_support::eval;
 
 /// Små, faste tilfeldige tall (splitmix64), så testen ikke trenger en avhengighet.
 pub(crate) struct Dice(pub(crate) u64);

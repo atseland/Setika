@@ -90,6 +90,11 @@ pub fn delete_object(s: &mut Session, id: u64) -> bool {
     row.is_some_and(|row| s.cas_delete(row))
 }
 
+/// Raden som viser objektet `id`.
+pub fn row_of(s: &Session, id: u64) -> usize {
+    s.cas_rows().iter().find(|r| r.object == Some(id)).map(|r| r.row).expect("raden til objektet")
+}
+
 /// Som `eval` for en `Host`; gir id-en til objektet raden laget.
 pub fn input(host: &mut Host, text: &str) -> u64 {
     match eval(&mut host.session, text) {

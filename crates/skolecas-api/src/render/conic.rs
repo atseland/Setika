@@ -383,8 +383,8 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 
 #[cfg(test)]
 mod tests {
-    use crate::test_support::eval;
     use super::*;
+    use crate::test_support::eval;
     use crate::{DrawItem, InputResult, ObjectDto, ObjectKind, Viewport};
 
     #[track_caller]

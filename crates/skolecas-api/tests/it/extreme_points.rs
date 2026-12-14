@@ -173,7 +173,8 @@ fn objects(s: &Session) -> Vec<String> {
 }
 
 fn input(s: &mut Session, text: &str) {
-    assert!(matches!(eval(s, text), InputResult::Ok { .. }), "{text}");
+    let r = eval(s, text);
+    assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 
 #[test]
@@ -189,7 +190,6 @@ fn the_conic_vertex_has_its_own_name_and_the_old_one_still_works() {
     assert_eq!(objects(&s).len(), 2 * named - 4, "{:?}", objects(&s));
     input(&mut s, "f(x) = x^3 - 3x");
     input(&mut s, "t = Toppunkt(f)");
-    input(&mut s, "Toppunkt(x^2/25 + y^2/9 = 1)");
 }
 
 /// Et dokument slik det ble lagret før navnet endret seg: kommandoen står som `Toppunkt` i

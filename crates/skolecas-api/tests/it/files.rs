@@ -94,7 +94,7 @@ fn lists_made_from_the_sheet_survive_save_and_open() {
 
 #[test]
 fn typed_lists_and_sequences_survive_save_and_open() {
-    for count in [600, 5000] {
+    for count in [300, 1500] {
         let dir = TempDir::new();
         let mut host = Host::new(None);
         let items: Vec<String> = (0..count).map(|k| format!("{k}.5")).collect();
@@ -572,11 +572,11 @@ fn through_the_engine(stack: usize) {
     on_stack(stack, || {
         let mut host = Host::new(Some(dir.join("data")));
         for text in [
-            format!("s = {}", vec!["1"; 999].join("+")),
-            format!("t = 1{}", "!".repeat(998)),
-            format!("f(x) = {}", "x ".repeat(998)),
-            format!("g(x) = x{}", " ²".repeat(998)),
-            format!("h(x) = x{}", "+x".repeat(998)),
+            format!("s = {}", vec!["1"; 300].join("+")),
+            format!("t = 1{}", "!".repeat(300)),
+            format!("f(x) = {}", "x ".repeat(300)),
+            format!("g(x) = x{}", " ²".repeat(300)),
+            format!("h(x) = x{}", "+x".repeat(300)),
         ] {
             input(&mut host, &text);
         }

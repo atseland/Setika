@@ -1,5 +1,5 @@
 //! A8: ett navn, én betydning. `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Standardavvik`,
-//! `Varians`, `Antall` og kvartilene gir samme svar i CAS-raden, algebrafeltet og kalkulatoren,
+//! `Varians`, `Antall` og kvartilene gir samme svar i en CAS-rad, en navngitt rad og kalkulatoren,
 //! enten leddene står som argumenter, i en liste eller i et navn, og uansett store og små
 //! bokstaver.
 
@@ -49,7 +49,11 @@ fn number(text: &str) -> f64 {
 }
 
 fn cas(s: &mut Session, line: &str) -> String {
-    match s.cas_eval(1, line, CasMode::Exact) {
+    cas_at(s, 1, line)
+}
+
+fn cas_at(s: &mut Session, row: usize, line: &str) -> String {
+    match s.cas_eval(row, line, CasMode::Exact) {
         CasResult::Ok { row } => match (row.output, row.error) {
             (Some(o), _) => o.text,
             (None, e) => format!("FEIL {}", e.map(|e| e.code).unwrap_or_default()),
@@ -58,7 +62,7 @@ fn cas(s: &mut Session, line: &str) -> String {
     }
 }
 
-fn algebra(s: &mut Session, line: &str) -> String {
+fn named_row(s: &mut Session, line: &str) -> String {
     match eval(s, &format!("r = {line}")) {
         InputResult::Ok { object } => match (object.exact_value, object.decimal_value) {
             (Some(v), _) | (None, Some(v)) => v.text,
@@ -78,7 +82,7 @@ fn calculator(s: &Session, line: &str) -> String {
 /// Svaret fra alle tre flatene som tall; panikk med forklaring hvis en av dem ikke svarer.
 fn on_all_surfaces(line: &str) -> [f64; 3] {
     let mut s = Session::new();
-    let answers = [cas(&mut s, line), algebra(&mut s, line), calculator(&s, line)];
+    let answers = [cas(&mut s, line), named_row(&mut s, line), calculator(&s, line)];
     let mut out = [0.0; 3];
     for (i, text) in answers.iter().enumerate() {
         assert!(!text.starts_with("FEIL"), "{line}: flate {i} ga {text} (alle: {answers:?})");
@@ -88,7 +92,7 @@ fn on_all_surfaces(line: &str) -> [f64; 3] {
 }
 
 #[test]
-fn a_name_means_the_same_in_the_cas_row_the_algebra_field_and_the_calculator() {
+fn a_name_means_the_same_in_a_plain_row_a_named_row_and_the_calculator() {
     for (name, want) in expected() {
         for call in [
             format!("{name}(4, 2, 9)"),
@@ -118,7 +122,7 @@ fn a_name_given_a_named_list_agrees_with_the_listed_terms() {
         assert!(matches!(eval(&mut s, "l = {4, 2, 9}"), InputResult::Ok { .. }));
         let call = format!("{name}(l)");
         // Kalkulatoren kjenner ikke listene i dokumentet.
-        for text in [cas(&mut s, &call), algebra(&mut s, &call)] {
+        for text in [cas_at(&mut s, 2, &call), named_row(&mut s, &call)] {
             assert!(!text.starts_with("FEIL"), "{call}: {text}");
             assert!((number(&text) - want).abs() < 1e-9, "{call}: {text}");
         }
@@ -130,7 +134,7 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
     let mut s = Session::new();
     assert_eq!(cas(&mut s, "Sum(k^2; k, 1, 10)"), "385");
     assert_eq!(calculator(&s, "Sum(k^2; k, 1, 10)"), "385");
-    assert_eq!(algebra(&mut s, "Sum(k^2; k, 1, 10)"), "385");
+    assert_eq!(named_row(&mut s, "Sum(k^2; k, 1, 10)"), "385");
     let closed = cas(&mut s, "Sum(k; k, 1, n)");
     assert_eq!(closed, "n*(n + 1)/2");
     assert_eq!(calculator(&s, "Sum(k; k, 1, n)"), closed);
@@ -151,13 +155,13 @@ fn the_wrong_form_is_an_error_with_the_right_spelling() {
     for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Standardavvik"] {
         for line in [format!("{name}(x^2, x, 0, 2)")] {
             let mut s = Session::new();
-            for text in [cas(&mut s, &line), algebra(&mut s, &line), calculator(&s, &line)] {
+            for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
                 assert_eq!(text, "FEIL list.summaryForm", "{line}");
             }
         }
         let line = format!("{name}()");
         let mut s = Session::new();
-        for text in [cas(&mut s, &line), algebra(&mut s, &line), calculator(&s, &line)] {
+        for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
             assert_eq!(text, "FEIL list.summaryEmpty", "{line}");
         }
     }
@@ -171,8 +175,8 @@ fn length_is_geometric_and_the_count_of_a_list_is_count() {
     }
     assert!(matches!(eval(&mut s, "A = (0, 0)"), InputResult::Ok { .. }));
     assert!(matches!(eval(&mut s, "B = (3, 4)"), InputResult::Ok { .. }));
-    assert_eq!(algebra(&mut s, "Lengde(Vektor(A, B))"), "5");
-    assert!(algebra(&mut s, "Lengde({4, 2, 9})").starts_with("FEIL"));
+    assert_eq!(named_row(&mut s, "Lengde(Vektor(A, B))"), "5");
+    assert!(named_row(&mut s, "Lengde({4, 2, 9})").starts_with("FEIL"));
 }
 
 #[test]

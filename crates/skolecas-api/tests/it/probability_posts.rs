@@ -138,7 +138,7 @@ fn a_post_is_computed_again_from_a_slider() {
     );
     assert_eq!(shown(&first), "Binomisk(n, 0.5): P(X ≤ 10) approx 0.588098526");
     assert!(host.session.set_slider(object.id, 10.0, None));
-    assert_eq!(host.session.cas_rows()[0].result[0].value.text, "1");
+    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "1");
     // Uten et tall for n har posten en feil og er ute av besvarelsen.
     delete_object(&mut host.session, object.id);
     let row = &host.session.cas_rows()[0];
@@ -180,10 +180,10 @@ fn rows_below_read_the_post_with_dollar_n() {
     let mut host = Host::new(None);
     let InputResult::Ok { object } = eval(&mut host.session, "n = 20") else { panic!() };
     post(&mut host.session, &panel("binomial", json!({"n": "n", "p": "0.5"}), "left", "", "10"));
-    put(&mut host.session, "1-$1");
-    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0.411901474");
+    put(&mut host.session, "1-$2");
+    assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0.411901474");
     assert!(host.session.set_slider(object.id, 10.0, None));
-    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0");
+    assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0");
 }
 
 #[test]
