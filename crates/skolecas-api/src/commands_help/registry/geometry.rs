@@ -413,9 +413,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Vinkel", "Angle"],
         &[f(M, &["Punkt", "Hjørne", "Punkt"]), f(A, &["Vektor", "Vektor"])],
         [
-            "Vinkelen med toppunkt i det midterste punktet, eller vinkelen mellom to vektorer.",
-            "Vinkelen med toppunkt i det midtarste punktet, eller vinkelen mellom to vektorar.",
-            "The angle with its vertex at the middle point, or the angle between two vectors.",
+            "Vinkelen i hjørnet, det midterste punktet, fra 0° til 180°, eller vinkelen mellom to vektorer.",
+            "Vinkelen i hjørnet, det midtarste punktet, frå 0° til 180°, eller vinkelen mellom to vektorar.",
+            "The angle at the corner, the middle point, from 0° to 180°, or the angle between two vectors.",
         ],
         &[
             measure(ABC, "Vinkel(B, A, C)"),

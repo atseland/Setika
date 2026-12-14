@@ -20,10 +20,11 @@ pub fn angle(a: Point2, vertex: Point2, c: Point2) -> Option<AngleValue> {
     if a.coincides(vertex) || c.coincides(vertex) {
         return None;
     }
-    Some(AngleValue {
-        radians: geom::ccw_angle(a - vertex, c - vertex),
-        arc: Some(AngleArc { vertex, start: (a - vertex).angle() }),
-    })
+    // Vinkelen ved `vertex` er den minste av de to mellom beina: 0° til 180°. Buen tegnes på den
+    // samme, så den starter på det beinet som ligger først mot urviseren.
+    let ccw = geom::ccw_angle(a - vertex, c - vertex);
+    let (radians, from) = if ccw <= PI { (ccw, a) } else { (TAU - ccw, c) };
+    Some(AngleValue { radians, arc: Some(AngleArc { vertex, start: (from - vertex).angle() }) })
 }
 
 pub fn area(v: &GeoValue) -> Option<f64> {
@@ -104,4 +105,44 @@ pub(super) fn slope_kind(state: &State, line: ObjectId) -> Result<K, GeoError> {
 
 pub(super) fn slope_value(state: &State, line: ObjectId) -> Option<GeoValue> {
     Some(GeoValue::Number(slope(value_of(state, line)?)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn p(x: f64, y: f64) -> Point2 {
+        Point2::new(x, y)
+    }
+
+    /// Vinkelen ved midtpunktet er alltid 0° til 180°, uansett rekkefølgen på beina, og buen
+    /// tegnes på den minste vinkelen.
+    #[test]
+    fn the_angle_at_the_vertex_is_the_smaller_one_and_the_arc_follows() {
+        let o = p(0.0, 0.0);
+        let right = angle(p(1.0, 0.0), o, p(0.0, 1.0)).unwrap();
+        assert!((right.radians - FRAC_PI_2).abs() < 1e-12);
+        assert!(right.arc.unwrap().start.abs() < 1e-12);
+        // Samme bein i motsatt rekkefølge: tidligere 270°, nå 90°, med buen fra det andre beinet.
+        let swapped = angle(p(0.0, 1.0), o, p(1.0, 0.0)).unwrap();
+        assert!((swapped.radians - FRAC_PI_2).abs() < 1e-12);
+        assert!(swapped.arc.unwrap().start.abs() < 1e-12);
+        let wide = angle(p(1.0, 0.0), o, p(-1.0, -1.0)).unwrap();
+        assert!((wide.radians - 0.75 * PI).abs() < 1e-12);
+        let wide_back = angle(p(-1.0, -1.0), o, p(1.0, 0.0)).unwrap();
+        assert!((wide_back.radians - 0.75 * PI).abs() < 1e-12);
+        let straight = angle(p(1.0, 0.0), o, p(-2.0, 0.0)).unwrap();
+        assert!((straight.radians - PI).abs() < 1e-12);
+        assert!(angle(p(1.0, 0.0), o, p(3.0, 0.0)).unwrap().radians.abs() < 1e-12);
+        // Buen dekker vinkelen: start + sweep ender på det andre beinet.
+        for (a, c) in [(p(1.0, 0.0), p(-1.0, -1.0)), (p(-1.0, -1.0), p(1.0, 0.0))] {
+            let found = angle(a, o, c).unwrap();
+            let start = found.arc.unwrap().start;
+            let end = start + found.radians;
+            let (da, dc) = ((a - o).angle(), (c - o).angle());
+            let reaches = |t: f64| (t - end).rem_euclid(TAU).min((end - t).rem_euclid(TAU)) < 1e-9;
+            assert!(reaches(da) || reaches(dc));
+        }
+    }
 }

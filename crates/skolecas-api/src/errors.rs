@@ -1,7 +1,7 @@
 //! Feilene på vei til grensesnittet.
 
 use skolecas_doc::DocError;
-use skolecas_expr::{Expr, Message, Param, find_decimal_comma, msg};
+use skolecas_expr::{Message, Param, find_decimal_comma, msg};
 use skolecas_geo::{GeoError, LoadError};
 
 /// Kodene som sier at et kall har feil antall argumenter.
