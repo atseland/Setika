@@ -29,7 +29,9 @@ fn showing_a_cas_row_asks_before_it_makes_sliders() {
     assert!(s.objects().is_empty());
     // Knappen sender det samme med valget. Gliderne har skjulte navn og er raden sine.
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
-    assert_eq!(names(&s), ["a_r1", "b_r1", "f"]);
+    // Gliderne er objekter, men står ikke blant objektene eleven ser.
+    assert_eq!(names(&s), ["f"]);
+    assert_eq!(s.construction().objects().count(), 3);
     assert_eq!(s.cas_rows().len(), 1);
     let rows = s.cas_rows();
     let owned: Vec<&str> = rows[0].row_sliders.iter().map(|r| r.name.as_str()).collect();
@@ -51,7 +53,7 @@ fn a_shown_row_edited_to_need_sliders_keeps_its_object() {
     // Raden spør med «Lag glider a» (S1), og knappen gjør objektet til det raden sier.
     assert_eq!(row.undefined_names, ["a"]);
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
-    assert_eq!(texts(&s), ["f(x) = a_r1*x^2", "a_r1 = 1"]);
+    assert_eq!(texts(&s), ["f(x) = a*x^2"]);
     assert!(s.cas_rows()[0].undefined_names.is_empty());
     // Ett angresteg tar tilbake objektet og fjerner glideren.
     assert!(s.undo());

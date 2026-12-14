@@ -82,8 +82,23 @@ pub(super) fn parse_row_read(
         refs_written_back(&mut message, &refs);
         RowError { error: message, span }
     })?;
+    // Navnene på gliderne en rad eier (`a_r1`) er ikke eleven sine å skrive (G1): ukjent navn.
+    if let Some(hidden) = hidden_slider_name(&expr, c) {
+        return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
+    }
     let (expr, choice) = interpret(saved, expr, c, locals);
     Ok((expr, refs, choice))
+}
+
+/// Et navn i uttrykket som er en skjult glider en rad eier, om det finnes.
+fn hidden_slider_name(expr: &Expr, c: &Construction) -> Option<String> {
+    let names = expr.free_symbols();
+    // Billig sjekk først: de skjulte navnene har alltid `_r`.
+    if !names.iter().any(|n| n.contains("_r")) {
+        return None;
+    }
+    let display = super::Display::of(c);
+    names.into_iter().find(|n| display.hides(n))
 }
 
 /// Teksten som LaTeX matte-feltet kan redigere (`CasRowDto::input_latex`), lest slik raden leses:

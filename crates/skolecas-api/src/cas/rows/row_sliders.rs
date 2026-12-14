@@ -10,7 +10,8 @@ use super::object_rows::defined_names;
 use super::row::{Row, RowSlider};
 use super::source::graphics_source;
 use super::sync::{SLIDERS_ON_ENTER, drop_old_sides, set_shown};
-use crate::{CasRowDto, RowSliderDto, SliderDto};
+use crate::storage::document;
+use crate::{CasRowDto, RowSliderDto, SliderDto, ValueDto};
 use skolecas_expr::msg;
 use skolecas_expr::{Expr, Message};
 use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, Sliders};
@@ -166,4 +167,96 @@ fn number_text(value: f64) -> String {
         0.0 => "0".to_owned(),
         v => format!("{v}"),
     }
+}
+
+/// Navnene eleven ser for de skjulte gliderne (`a`, ikke `a_r1`). Alt som går ut til eleven i
+/// objektene, svarene og a11y-teksten går gjennom den, og et skjult navn skrevet i en rad er et
+/// ukjent navn ([`Display::hides`]).
+#[derive(Debug, Default)]
+pub(crate) struct Display {
+    /// `(skjult navn, navn eleven ser)`.
+    names: Vec<(String, String)>,
+}
+
+impl Display {
+    pub(crate) fn of(c: &Construction) -> Display {
+        if !document::has_row_sliders(c) {
+            return Display::default();
+        }
+        let names = document::rows(c)
+            .iter()
+            .flat_map(|r| &r.sliders)
+            .filter_map(|s| Some((c.get(s.id)?.name.clone(), s.name.clone())))
+            .collect();
+        Display { names }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.names.is_empty()
+    }
+
+    /// Er `name` navnet på en av gliderne? Eleven skal ikke kunne skrive det.
+    pub(crate) fn hides(&self, name: &str) -> bool {
+        self.names.iter().any(|(hidden, _)| hidden == name)
+    }
+
+    /// Navnet eleven ser for objektet `name`.
+    pub(crate) fn name<'a>(&'a self, name: &'a str) -> &'a str {
+        self.names.iter().find(|(hidden, _)| hidden == name).map_or(name, |(_, shown)| shown)
+    }
+
+    pub(crate) fn expr(&self, expr: &Expr) -> Expr {
+        if self.is_empty() {
+            return expr.clone();
+        }
+        let mut shown = super::references::rewrite(expr, &|e| match e {
+            Expr::Symbol(n) if self.hides(n) => Some(Expr::symbol(self.name(n).to_owned())),
+            _ => None,
+        });
+        // Glideren selv: `a_r1 = 1` heter `a`.
+        if let Expr::Assign { name, .. } = &mut shown {
+            *name = self.name(name).to_owned();
+        }
+        shown
+    }
+
+    /// Tekst der de skjulte navnene er byttet ut, bare der de står som egne navn.
+    pub(crate) fn text(&self, text: &str) -> String {
+        self.names
+            .iter()
+            .fold(text.to_owned(), |text, (hidden, shown)| replace_name(&text, hidden, shown))
+    }
+
+    /// Som [`Display::text`] for LaTeX (`a_{r1}` blir `a`).
+    pub(crate) fn latex(&self, latex: &str) -> String {
+        self.names.iter().fold(latex.to_owned(), |latex, (hidden, shown)| {
+            let from = skolecas_expr::to_latex(&Expr::symbol(hidden.clone()));
+            let to = skolecas_expr::to_latex(&Expr::symbol(shown.clone()));
+            replace_name(&latex, &from, &to)
+        })
+    }
+
+    pub(crate) fn value(&self, value: ValueDto) -> ValueDto {
+        if self.is_empty() {
+            return value;
+        }
+        ValueDto { text: self.text(&value.text), latex: self.latex(&value.latex) }
+    }
+}
+
+/// `text` med hvert `from` som står for seg selv (ikke midt i et lengre navn) byttet med `to`.
+fn replace_name(text: &str, from: &str, to: &str) -> String {
+    let part = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(from) {
+        let (before, after) = (&rest[..at], &rest[at + from.len()..]);
+        let whole = !before.chars().next_back().is_some_and(part)
+            && !after.chars().next().is_some_and(part);
+        out.push_str(before);
+        out.push_str(if whole { to } else { from });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }

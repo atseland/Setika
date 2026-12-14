@@ -13,7 +13,7 @@ use skolecas_geo::{
 };
 
 use crate::cas::engine::SymbolicCas;
-use crate::cas::rows::Row;
+use crate::cas::rows::{Display, Row};
 use crate::errors::geo_error;
 use crate::format::pixel_decimals;
 use crate::perf::DrawCache;
@@ -365,10 +365,12 @@ impl Session {
     pub fn objects(&self) -> Vec<ObjectDto> {
         let _format = self.format_scope();
         let cas = &self.cas;
-        self.surface
-            .construction
-            .objects()
-            .map(|o| object::dto(&self.surface.construction, o, cas))
+        let c = &self.surface.construction;
+        // Gliderne en rad eier (G1) vises under raden, ikke som objekter ved siden av.
+        let display = Display::of(c);
+        c.objects()
+            .filter(|o| !display.hides(&o.name))
+            .map(|o| object::dto_with(c, o, cas, &display))
             .collect()
     }
 

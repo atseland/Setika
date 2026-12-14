@@ -241,9 +241,11 @@ struct Own {
 }
 
 fn own_names(session: &Session, field: Field) -> Vec<Own> {
+    let display = crate::cas::rows::Display::of(session.construction());
     let mut out: Vec<Own> = session
         .construction()
         .objects()
+        .filter(|o| !display.hides(&o.name))
         .map(|o| {
             let params = match &o.definition {
                 Definition::Expression(Expr::Assign { params: Some(params), .. }) => params.clone(),

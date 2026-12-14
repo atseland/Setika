@@ -40,7 +40,7 @@ pub(crate) use references::copy_outputs;
 pub(crate) use removal::{Removal, removal, remove_rows};
 pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
-    drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,
+    Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,
 };
 pub(crate) use source::{follows_text, graphics_source, graphics_sources, same_command};
 pub(crate) use surface::fits_surface;

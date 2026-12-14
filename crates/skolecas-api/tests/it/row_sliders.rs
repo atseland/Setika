@@ -162,7 +162,12 @@ fn sliders_are_saved_and_reopened_with_their_owner() {
     assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - (2.5 * x * x + 1.0)).abs() < 1e-6));
     // Og de følger raden når den slettes.
     assert!(loaded.cas_delete(1));
-    assert_eq!(loaded.objects().len(), 2, "{:?}", loaded.objects());
+    assert_eq!(
+        loaded.construction().objects().count(),
+        2,
+        "{:?}",
+        loaded.construction().objects().count()
+    );
     assert_eq!(values(&loaded, 1), [("a".to_string(), 0.0)]);
 }
 
@@ -172,21 +177,21 @@ fn deleting_the_row_removes_its_sliders_and_undo_brings_them_back() {
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 3.0);
-    assert_eq!(s.objects().len(), 3);
+    assert_eq!(s.construction().objects().count(), 3);
     assert!(s.cas_delete(1));
     assert!(s.cas_rows().is_empty());
-    assert!(s.objects().is_empty(), "{:?}", s.objects());
+    assert_eq!(s.construction().objects().count(), 0);
     assert!(s.undo());
-    assert_eq!(s.objects().len(), 3);
+    assert_eq!(s.construction().objects().count(), 3);
     assert_eq!(values(&s, 1), [("a".to_string(), 3.0), ("b".to_string(), 1.0)]);
     assert!(graph(&s, 1).iter().all(|[x, y]| (y - (3.0 * x * x + 1.0)).abs() < 1e-6));
     assert!(s.redo());
-    assert!(s.objects().is_empty());
+    assert_eq!(s.construction().objects().count(), 0);
     // Å slette en annen rad rører ikke gliderne.
     assert!(s.undo());
     eval(&mut s, 2, "1 + 1");
     assert!(s.cas_delete(2));
-    assert_eq!(s.objects().len(), 3);
+    assert_eq!(s.construction().objects().count(), 3);
 }
 
 #[test]
@@ -194,16 +199,16 @@ fn rewriting_the_row_drops_sliders_it_no_longer_uses() {
     let mut s = Session::new();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
-    assert_eq!(s.objects().len(), 3);
+    assert_eq!(s.construction().objects().count(), 3);
     // `b` er borte fra raden: glideren går med, `a` blir.
     eval(&mut s, 1, "f(x) := a x^2");
     let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
     assert_eq!(names, ["a"]);
-    assert_eq!(s.objects().len(), 2, "{:?}", s.objects());
+    assert_eq!(s.construction().objects().count(), 2, "{:?}", s.construction().objects().count());
     // Skrives raden uten navn, forsvinner alle.
     eval(&mut s, 1, "f(x) := x^2");
     assert!(values(&s, 1).is_empty());
-    assert_eq!(s.objects().len(), 1);
+    assert_eq!(s.construction().objects().count(), 1);
     assert!(s.undo());
     assert_eq!(values(&s, 1).len(), 1);
 }
@@ -280,15 +285,15 @@ fn deleting_the_row_takes_the_rows_that_build_on_it_and_all_their_sliders() {
     eval(&mut s, 2, "g(x) := f(x) + 1");
     eval(&mut s, 3, "h(x) := b x");
     make_sliders(&mut s, 3);
-    assert_eq!(s.objects().len(), 5);
+    assert_eq!(s.construction().objects().count(), 5);
     assert!(s.cas_delete(1));
     // f og g går; h og glideren til h blir.
     let rows = s.cas_rows();
     assert_eq!(rows.iter().map(|r| r.input.as_str()).collect::<Vec<_>>(), ["h(x) := b x"]);
-    assert_eq!(s.objects().len(), 2, "{:?}", s.objects());
+    assert_eq!(s.construction().objects().count(), 2, "{:?}", s.construction().objects().count());
     assert_eq!(values(&s, 1), [("b".to_string(), 1.0)]);
     assert!(s.undo());
-    assert_eq!(s.objects().len(), 5);
+    assert_eq!(s.construction().objects().count(), 5);
     assert_eq!(s.cas_rows().len(), 3);
 }
 
@@ -322,4 +327,47 @@ fn no_hidden_name_reaches_the_texts_of_the_rows() {
     }
     let json = serde_json::to_string(&s.cas_rows()).unwrap();
     assert!(!json.contains("_r1") && !json.contains("_{r1}"), "{json}");
+}
+
+#[test]
+fn the_hidden_names_never_reach_what_the_student_sees() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    eval(&mut s, 3, "Tangent(1, f)");
+    // Objektene: navn, tekst og LaTeX, svar og feil.
+    let objects = s.objects();
+    assert_eq!(
+        objects.iter().filter_map(|o| o.name.as_deref()).collect::<Vec<_>>(),
+        ["f", "g", "h"]
+    );
+    let json = serde_json::to_string(&objects).unwrap();
+    assert!(!json.contains("_r1") && !json.contains("_{r1}"), "{json}");
+    let f = objects.iter().find(|o| o.name.as_deref() == Some("f")).unwrap();
+    assert_eq!(f.text, "f(x) = a*x^2 + b");
+    assert!(f.latex.contains('a') && !f.latex.contains("r1"), "{}", f.latex);
+    // Gliderens eget objekt heter `a` og kan hentes på id.
+    let id = s.cas_rows()[0].row_sliders[0].id;
+    let slider = s.object(id).unwrap();
+    assert_eq!((slider.name.as_deref(), slider.text.as_str()), (Some("a"), "a = 1"));
+    // Skjermleseren leser `a`, ikke `a_r1`.
+    let vp = Viewport {
+        xmin: -5.0,
+        xmax: 5.0,
+        ymin: -5.0,
+        ymax: 5.0,
+        width_px: 400.0,
+        height_px: 400.0,
+    };
+    let said =
+        serde_json::to_string(&s.a11y_view("graphics", &vp, skolecas_api::Language::Nb)).unwrap();
+    assert!(!said.contains("_r1") && said.contains("\"a\""), "{said}");
+    // Eleven kan ikke skrive navnet.
+    let error = match s.cas_eval(4, "a_r1 + 1", CasMode::Exact) {
+        CasResult::Error { error, .. } => error,
+        CasResult::Ok { row } => row.error.expect("ukjent navn"),
+    };
+    assert_eq!(error.code, "unknownName", "{error:?}");
+    assert!(error.message.contains("a_r1"), "{error:?}");
 }

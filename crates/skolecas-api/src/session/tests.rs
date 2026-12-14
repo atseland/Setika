@@ -141,7 +141,8 @@ fn undefined_parameters_become_sliders_only_when_asked() {
     // Med valget lager den funksjonen og gliderne.
     // Gliderne eies av raden (G1): de har skjulte navn og ingen rader.
     show(&mut s, 1, "f(x)=a x^2+b", Sliders::Create).unwrap();
-    assert_eq!(texts(&s), ["a_r1 = 1", "b_r1 = 1", "f(x) = a_r1*x^2 + b_r1"]);
+    assert_eq!(texts(&s), ["f(x) = a*x^2 + b"]);
+    assert_eq!(s.construction().objects().count(), 3);
     assert_eq!(s.cas_rows().len(), 1);
     let owned = &s.cas_rows()[0].row_sliders;
     assert_eq!(owned.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["a", "b"]);
@@ -151,7 +152,7 @@ fn undefined_parameters_become_sliders_only_when_asked() {
     assert!(s.undo());
     assert!(s.objects().is_empty());
     assert!(s.redo());
-    assert_eq!(s.objects().len(), 3);
+    assert_eq!(s.construction().objects().count(), 3);
 }
 
 #[test]
@@ -163,8 +164,9 @@ fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
     assert_eq!(row.undefined_names, ["a"]);
     assert_eq!(texts(&s), ["f(x) = x^2"]);
     let redefined = show(&mut s, 1, "f(x) = a x^2", Sliders::Create).unwrap();
-    assert_eq!(redefined.text, "f(x) = a_r1*x^2");
-    assert_eq!(texts(&s), ["f(x) = a_r1*x^2", "a_r1 = 1"]);
+    assert_eq!(redefined.text, "f(x) = a*x^2");
+    assert_eq!(texts(&s), ["f(x) = a*x^2"]);
+    assert_eq!(s.construction().objects().count(), 2);
     // Ett angresteg tar tilbake både definisjonen og glideren.
     assert!(s.undo());
     assert_eq!(texts(&s), ["f(x) = x^2"]);

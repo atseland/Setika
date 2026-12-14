@@ -115,6 +115,12 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
     TextRow { input: row.input.clone(), tag }
 }
 
+/// Eier noen rader glidere? Rimelig å spørre i varme løkker; svaret er `false` i de fleste
+/// dokumenter.
+pub(crate) fn has_row_sliders(c: &Construction) -> bool {
+    c.rows().iter().any(|r| !r.tag.starts_with(POST) && r.tag.contains(SLIDERS))
+}
+
 pub(crate) fn rows(c: &Construction) -> Vec<Row> {
     c.rows()
         .iter()
