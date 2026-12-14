@@ -25,6 +25,16 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "fileAssociations": [
+      {
+        "ext": ["skcas"],
+        "name": "SkoleCAS.Dokument",
+        "description": "SkoleCAS-dokument",
+        "role": "Editor",
+        "rank": "Owner",
+        "exportedType": { "identifier": "no.skolecas.document", "conformsTo": ["public.data"] }
+      }
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

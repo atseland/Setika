@@ -11,7 +11,15 @@ import { setTool } from "./layout";
 import { flushView, holdView, loadView } from "./prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "./state";
 import { inform, warnUser } from "./toast";
-import { EngineFailure, inWeb, logError, reasonText, webUnsaved } from "./transport";
+import {
+  EngineFailure,
+  inWeb,
+  launchedFile,
+  logError,
+  openLaunchedFile,
+  reasonText,
+  webUnsaved,
+} from "./transport";
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -211,6 +219,35 @@ export const openDocument = (path: string | null = null) => {
   if (!examRules().readFiles) inform(() => t("exam.noOpen"));
   else replacing(() => api.open(path));
 };
+
+/**
+ * Ved oppstart venter en fil systemet ga, til spørsmålet om sikkerhetskopien er besvart (`open`
+ * fjerner kopien) og innstillingene og visningen er lastet (`startPreferences`, som ellers kunne
+ * lastet visningen av det tomme dokumentet etter fila).
+ */
+const launchHolds = new Set<"recovery" | "preferences">(["recovery", "preferences"]);
+
+/**
+ * Åpne fila systemet ba appen åpne (dobbeltklikk, «Åpne med», se `src-tauri/src/launch.rs`), som
+ * Åpne: samme eksamensregel, spørsmål om ulagrede endringer og `open` i motoren. Er appen alt i
+ * gang, skjer det i vinduet som er åpent.
+ */
+export function openLaunched() {
+  if (launchHolds.size > 0) return;
+  launchedFile()
+    .then((waiting) => {
+      if (!waiting) return;
+      if (!examRules().readFiles) inform(() => t("exam.noOpen"));
+      else replacing(openLaunchedFile);
+    })
+    .catch(logError);
+}
+
+/** Det oppstarten venter på, er ferdig; når begge er det, åpnes en fil fra systemet. */
+export function releaseLaunched(hold: "recovery" | "preferences") {
+  launchHolds.delete(hold);
+  openLaunched();
+}
 
 /** Menyvalg og hurtigtaster. */
 export function fileCommand(id: MenuAction | AppDialog) {

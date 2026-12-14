@@ -85,6 +85,18 @@ Rester etter R2-WEB (agentens avgrensning, ikke brukerens valg; orkestratoren gi
 | L5-C-3 | viktig | `.skcas` er ikke knyttet til appen, så lærere kan ikke dobbeltklikke en elevfil |
 | L1-C-05 | mindre | Zoomstripen dekker navnet på x-aksen ved 535 px høyde |
 
+### Status R2-UI (grenen `t3/tauri-file-association`, 2026-12-14)
+
+- **L5-C-3, rettet i koden.** `fileAssociations` for `skcas` står i `tauri.conf.json`, med en egen macOS-type `no.skolecas.document`. Skallet (`src-tauri/src/launch.rs`) tar fila fra startargumentet (Windows), fra `RunEvent::Opened` (macOS) og fra en ny kopi av appen gjennom `tauri-plugin-single-instance` (Windows). Grensesnittet åpner den med samme flyt som Fil > Åpne: eksamensregelen, spørsmålet om ulagrede endringer og `open` i motoren. Stien går ikke gjennom grensesnittet.
+  - Agentens valg (forslag): dobbeltklikk mens appen kjører åpner fila i vinduet som er åpent.
+  - Agentens valg (forslag): i Windows kan det bare kjøre én SkoleCAS om gangen. Starter læreren appen igjen, kommer vinduet som er åpent fram, så to besvarelser kan ikke stå i hvert sitt vindu. Dev-bygg og installert app deler låsen. Selvtest og e2e slår den av.
+  - Agentens valg (forslag): ved oppstart venter fila til spørsmålet om sikkerhetskopien er besvart og innstillingene er lastet.
+  - Agentens valg (forslag): flere filer på en gang åpner den første.
+  - Agentens valg (forslag): en fil som avvises under eksamen, eller når læreren avbryter spørsmålet om lagring, blir liggende i skallet til neste dobbeltklikk.
+  - Verifisert: enhetstester i `launch.rs`. Den ekte appen på macOS er startet tre ganger med en fil som argument (Windows-veien), og fila ble åpnet med innholdet hver gang. Windows-målet er sjekket med clippy.
+  - Ikke verifisert: `RunEvent::Opened` (Finder) og pluginen for én kopi er ikke kjørt noe sted; der er bare koden lest. Ingen installasjonspakke (`cargo tauri build`) er bygget, så `Info.plist` og registreringen i Windows er ikke sett. Konfigurasjonen er bare lest av `cargo check`. Ekte dobbeltklikk i Utforsker og Finder krever en installert pakke, i Windows-VM-en og på en Mac.
+- **L1-C-05, rettet.** Under 680 px høyde ligger zoomstripen vannrett langs bunnen. Sjekket på skjermbilder fra den ekte appen ved 1093 × 535 (2D, Regneark med graf og 3D) og 900 × 560 (smalt grafikkort).
+
 ## Rekkefølge (orkestratoren)
 
 Det kan være maks tre worktrees samtidig. B18 (tierpotens) holder én til den er flettet. Først R2-CAS og R2-GEO, som har fem av seks blokkere. Så R2-WEB, når B18 er flettet. Deretter R2-STAT og R2-UI.

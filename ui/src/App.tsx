@@ -27,7 +27,7 @@ import Toasts from "./components/Toasts";
 import ToolValueDialog from "./components/ToolValueDialog";
 import Workspace from "./components/Workspace";
 import { documentEpoch, surfaceEpoch } from "./documentScope";
-import { documentDirty, fileCommand } from "./files";
+import { documentDirty, fileCommand, openLaunched, releaseLaunched } from "./files";
 import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
 import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
@@ -203,12 +203,18 @@ export default function App() {
     const unwatch = watchFocus();
     window.addEventListener("keydown", shortcuts);
     const unmenu = onHost<MenuAction>("menu", fileCommand);
+    // Dobbeltklikk på en fil mens appen kjører. Fila appen ble startet med, åpnes når
+    // `startPreferences` er ferdig og `RecoveryDialog` har sluppet den.
+    const unlaunch = onHost("open-file", openLaunched);
     // startPreferences laster dokumentet én gang etter at språk og utsnitt er klare.
     void showAppNotices();
     const unexam = watchExam();
-    void refreshExam().then(() => (void offerPendingLog(), startPreferences()));
+    void refreshExam()
+      .then(() => (void offerPendingLog(), startPreferences()))
+      .finally(() => releaseLaunched("preferences"));
     return () => {
       unexam();
+      unlaunch();
       unmenu();
       unwatch();
       window.removeEventListener("keydown", shortcuts);

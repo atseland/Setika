@@ -21,6 +21,7 @@ use tauri_plugin_opener::OpenerExt;
 mod coalesce;
 mod engine;
 mod exam;
+mod launch;
 mod menu;
 mod pdf;
 mod policy;
@@ -30,6 +31,7 @@ mod selftest;
 mod window_fit;
 
 use engine::{Answer, EngineReply, Message, Observed};
+use launch::Launched;
 use policy::{CSV_FILTER, FILTER, PYTHON_FILTER, filter, tool_filter};
 
 const MAIN_WINDOW: &str = "main";
@@ -274,6 +276,21 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Err
     after_queued(app, move |app, host| rpc::call_file(host, &command, args, &Dialogs(app))).await
 }
 
+/// Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? Se [`launch`].
+#[tauri::command]
+fn launched_file(launched: State<'_, Launched>) -> bool {
+    launched.waiting()
+}
+
+/// Åpne fila systemet ba om, med motorens `open`. Grensesnittet har alt spurt om ulagrede endringer.
+#[tauri::command]
+async fn open_launched(app: AppHandle) -> Result<Value, ErrorDto> {
+    let Some(path) = app.state::<Launched>().take() else {
+        return Ok(serde_json::json!({ "done": false }));
+    };
+    after_queued(app, move |_, host| launch::open(host, path)).await
+}
+
 /// Systemets utskriftsdialog for innholdet i vinduet.
 #[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> Result<(), ErrorDto> {
@@ -417,8 +434,6 @@ fn last_backup(app: &AppHandle) {
     }
 }
 
-// Utenfor macOS står bare én gren igjen.
-#[cfg_attr(not(target_os = "macos"), allow(clippy::single_match))]
 fn run_event(app: &AppHandle, event: RunEvent) {
     match event {
         #[cfg(target_os = "macos")]
@@ -430,6 +445,9 @@ fn run_event(app: &AppHandle, event: RunEvent) {
         }
         // `ExitRequested` stoppes ikke: uten kode kommer den først når siste vindu er borte (etter at
         // `hold_open` har sluppet det), og å stoppe den da ville etterlatt en prosess uten vindu.
+        // Dobbeltklikk i Finder, også før vinduet finnes: grensesnittet henter fila når det er klart.
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => launch::arrived(app, launch::from_urls(&urls)),
         RunEvent::Exit => {
             last_backup(app);
             selftest::cleanup();
@@ -536,7 +554,19 @@ compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)
 
 #[expect(clippy::expect_used, reason = "kan ikke appen starte, er det ingenting å vise feilen i")]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Windows: et dobbeltklikk mens appen kjører, starter en ny kopi; den gir fila hit og avslutter.
+    // Pluginen skal registreres først. Ikke i selvtest og e2e, der flere kopier kjører samtidig.
+    #[cfg(not(target_os = "macos"))]
+    let builder = if selftest::temp_data() {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(launch::second_instance))
+    };
+    // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`.
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let builder = builder
+        .manage(Launched::new(launch::from_args(std::env::args_os(), &cwd)))
         .plugin(tauri_plugin_dialog::init())
         // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
         // eget skript som fanger lenkeklikk, er slått av.
@@ -613,6 +643,8 @@ pub fn run() {
             print_page,
             set_zoom,
             open_notice_link,
+            launched_file,
+            open_launched,
             #[cfg(feature = "e2e-webdriver")]
             selftest::e2e_next_path,
             selftest::selftest_config,
@@ -630,6 +662,8 @@ pub fn run() {
             print_page,
             set_zoom,
             open_notice_link,
+            launched_file,
+            open_launched,
             #[cfg(feature = "e2e-webdriver")]
             selftest::e2e_next_path
         ])

@@ -1,6 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../api";
 import { showAppNotices } from "../appdata";
+import { releaseLaunched } from "../files";
 import { t } from "../i18n";
 import { loadView } from "../prefs";
 import { fail, followTasks } from "../state";
@@ -11,10 +12,17 @@ export default function RecoveryDialog() {
   const [name, setName] = createSignal<string>();
 
   onSettled(() => {
+    // En fil systemet ba appen åpne, venter til spørsmålet er besvart: å åpne den fjerner kopien.
     api
       .recoverable()
-      .then((found) => setName(found ?? undefined))
-      .catch(fail);
+      .then((found) => {
+        setName(found ?? undefined);
+        if (found == null) releaseLaunched("recovery");
+      })
+      .catch((reason) => {
+        fail(reason);
+        releaseLaunched("recovery");
+      });
   });
 
   async function answer(accept: boolean) {
@@ -28,6 +36,7 @@ export default function RecoveryDialog() {
     // Henter også innholdet.
     await loadView();
     await showAppNotices();
+    releaseLaunched("recovery");
   }
 
   return (
