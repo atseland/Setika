@@ -965,7 +965,10 @@ fn parameter_error(command: &str, args: &[Expr], c: &Construction) -> Message {
         return msg!("cas.notList");
     }
     let general = msg!("prob.commandParameters", name = command);
-    let Some(family) = distribution_command(command).map(|d| d.family()) else { return general };
+    let Some(family) = distribution_command(command).map(skolecas_num::DistributionCommand::family)
+    else {
+        return general;
+    };
     let values: Option<Vec<f64>> = args
         .iter()
         .take(usize::from(family.parameters()))
