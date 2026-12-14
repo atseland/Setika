@@ -4,7 +4,7 @@ Du er reviewer i runde 3 av beta-gjennomgangen av SkoleCAS. Les først `docs/rev
 
 Målgruppen er lærere i videregående skole. De bruker appen på Windows først og på Mac. Webappen slippes også, så lærerne kan prøve uten å installere.
 
-**Dette er nytt i runde 3 (F6, brukerens valg 2026-12-14):** runde 1 og 2 fant mest matematiske kanttilfeller. Runde 3 følger læreren gjennom de vanlige flytene. Spørsmålet er om en lærer som får betaen i dag, kommer gjennom uten å stå fast, miste arbeid eller få et galt svar som ser riktig ut. Se på `main` slik den er nå (commit `<SHA settes ved start>`). Se også rettingene fra runde 2: `git log --oneline e0e2b101..<SHA>` og diffen for området ditt.
+**Dette er nytt i runde 3 (F6, brukerens valg 2026-12-14):** runde 1 og 2 fant mest matematiske kanttilfeller. Runde 3 følger læreren gjennom de vanlige flytene. Spørsmålet er om en lærer som får betaen i dag, kommer gjennom uten å stå fast, miste arbeid eller få et galt svar som ser riktig ut. Se på `main` slik den er nå (commit `a80c35b1`). Se også rettingene fra runde 2: `git log --oneline e0e2b101..a80c35b1` og diffen for området ditt.
 
 Ikke rapporter det som står i `runde1/funn.md`, `runde2/funn.md`, `docs/gjenstar.md` eller `crates/skolecas-cas/LIMITATIONS.md`. Unntaket er når en retting ikke virker, eller når du mener noe der er en blokker for betaen. Si i så fall hvorfor. Konstruerte matematiske kanttilfeller teller ikke i denne runden.
 
@@ -23,7 +23,7 @@ Ikke rapporter det som står i `runde1/funn.md`, `runde2/funn.md`, `docs/gjensta
   - Åpne en fil, lagre den og fortsette dagen etter.
   - Hva skjer når nettleseren lukkes eller krasjer.
   - Forskjeller fra skrivebordsappen som en lærer vil bli forvirret av.
-- **T4: Regresjoner fra runde 2.** Gå gjennom diffen `e0e2b101..<SHA>` i CAS, geometri, statistikk, webapp og skrivebordsapp. Finn nye gale svar eller ødelagte flyter i vanlig bruk. Bruk varianter nær tilfellene som er testet.
+- **T4: Regresjoner fra runde 2.** Gå gjennom diffen `e0e2b101..a80c35b1` i CAS, geometri, statistikk, webapp og skrivebordsapp. Finn nye gale svar eller ødelagte flyter i vanlig bruk. Bruk varianter nær tilfellene som er testet.
 
 ## Regler
 
