@@ -4,7 +4,7 @@ import type { AppDialog } from "../commands";
 import type { MenuAction } from "../generated/contract";
 import type { RecentFile } from "../api";
 import { CUSTOM_TOOLS_ENABLED } from "../flags";
-import { fileCommand, openDocument, recentFiles } from "../files";
+import { documentDirty, fileCommand, openDocument, recentFiles } from "../files";
 import { openHelp } from "../help";
 import { t, type Key } from "../i18n";
 import { shortcut, type ShortcutId } from "../shortcuts";
@@ -105,8 +105,9 @@ export default function FileMenu() {
   ];
 
   const status = () => {
-    const { name, dirty } = documentState();
-    return name !== null && !dirty ? t("document.saved") : t("document.notSaved");
+    return documentState().name !== null && !documentDirty()
+      ? t("document.saved")
+      : t("document.notSaved");
   };
   const name = () => documentState().name ?? t("document.untitled");
 

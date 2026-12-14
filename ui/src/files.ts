@@ -1,6 +1,6 @@
 // Dokumentkommandoene: nytt, åpne og lagre, med spørsmål om ulagrede endringer.
 import type { MenuAction } from "./generated/contract";
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 import { api } from "./api";
 import { showAppNotices } from "./appdata";
 import { dialogCommand, type AppDialog } from "./commands";
@@ -24,8 +24,11 @@ export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
  * åpent, varsles det. Bare et ja eller et faktisk dokumentbytte (`replacing`) fjerner det; et
  * oppgavebytte eller en ny motor gjør det ikke.
  */
-let downloadUnconfirmed = false;
-export const isDownloadUnconfirmed = () => downloadUnconfirmed;
+const [downloadUnconfirmed, setDownloadUnconfirmed] = createSignal(false);
+
+/** Ulagret slik eleven ser det: motoren sier det, eller nedlastingen er ikke bekreftet ennå.
+ * Filstatusen, tittelen og spørsmålene før bytte og lukking leser dette. */
+export const documentDirty = () => documentState().dirty || downloadUnconfirmed();
 
 /** Webappen: spørsmålet «Ble filen lagret?» står åpent; `answer` svarer og lukker det. */
 interface DownloadQuestion {
@@ -109,8 +112,8 @@ async function runSave(
 ): Promise<SaveOutcome> {
   // Webappen: fra nedlastingen starter, er dokumentet ulagret til brukeren har bekreftet den (også
   // om fanen lukkes mens kallet går). Startet den ikke, gjelder det som gjaldt før.
-  const before = downloadUnconfirmed;
-  if (inWeb) downloadUnconfirmed = true;
+  const before = untrack(downloadUnconfirmed);
+  if (inWeb) setDownloadUnconfirmed(true);
   let done: boolean;
   try {
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
@@ -119,7 +122,7 @@ async function runSave(
     ({ done } = await api.save(saveAs, overwrite, copy));
     await refresh();
   } catch (reason) {
-    downloadUnconfirmed = before;
+    setDownloadUnconfirmed(before);
     // Ingenting er skrevet; brukeren velger kopi, overskriving eller avbryt.
     if (isChangedOnDisk(reason)) return (await resolveChangedOnDisk()) ? "saved" : "failed";
     logError(reason);
@@ -127,13 +130,13 @@ async function runSave(
     return "failed";
   }
   if (!done) {
-    downloadUnconfirmed = before;
+    setDownloadUnconfirmed(before);
     return "failed";
   }
   const name = documentState().name ?? t("document.untitled");
   if (inWeb) {
     if (!(await askDownloaded(name, replacing))) return "unconfirmed";
-    downloadUnconfirmed = false;
+    setDownloadUnconfirmed(false);
   }
   // Kvittering: filnavnet øverst er lett å overse.
   inform(() => t("filemenu.saved", { name }));
@@ -159,7 +162,8 @@ export function replacing(action: () => Promise<unknown>) {
         const result = await action();
         // Byttet skjedde (Åpne svarer `done: false` når velgeren ble avbrutt): den ubekreftede
         // nedlastingen gjaldt dokumentet som nå er borte.
-        if ((result as { done?: boolean } | undefined)?.done !== false) downloadUnconfirmed = false;
+        if ((result as { done?: boolean } | undefined)?.done !== false)
+          setDownloadUnconfirmed(false);
         setTool("move");
       } catch (reason) {
         logError(reason);
@@ -190,7 +194,7 @@ export function replacing(action: () => Promise<unknown>) {
     if (keys.some((key) => engine[key] !== shown[key])) await refresh();
     // Kan en endring ha kommet etter at tilstanden ble lest (en lagring som pågikk, svarte
     // `dirty: false`), viser den siste hentingen det: spør da heller én gang for mye (Codex F1).
-    return engine.dirty || documentState().dirty || downloadUnconfirmed;
+    return engine.dirty || untrack(documentDirty);
   })
     .then(async (dirty) => {
       if (dirty) setWaiting(() => run);
@@ -222,8 +226,7 @@ export function fileCommand(id: MenuAction | AppDialog) {
 // utkast som ikke er sendt, og en nedlasting som ikke er bekreftet.
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
-    if (webUnsaved() || hasUnsentEdits() || documentState().dirty || downloadUnconfirmed)
-      event.preventDefault();
+    if (webUnsaved() || hasUnsentEdits() || untrack(documentDirty)) event.preventDefault();
   });
 }
 

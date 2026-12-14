@@ -63,8 +63,9 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   som, Ctrl+S og Lagre i spørsmålet før Ny eller Åpne) spør siden derfor «Ble filen lagret?», og
   «Lagret «…».» vises først etter ja (R2-WEB, L1-G-1). Fra nedlastingen starter, regnes dokumentet
   som ulagret: lukkes fanen mens spørsmålet står, spør nettleseren først. Nei eller Esc beholder
-  dokumentet, og det regnes fortsatt som ulagret (Ny og Åpne spør om lagring, og nettleseren spør
-  ved lukking). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
+  dokumentet, og det regnes fortsatt som ulagret (filknappen viser «Ikke lagret», tittelen har •,
+  Ny og Åpne spør om lagring, og nettleseren spør ved lukking; én kilde: `documentDirty` i
+  `ui/src/files.ts`). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
   oppgavebytte eller en ny motor gjør det ikke. En ny Ctrl+S mens spørsmålet står, starter ingen ny
   nedlasting. I testene svarer `harness.mjs` ja selv, med mindre testen svarer (`answerDownloads`).
 - **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
