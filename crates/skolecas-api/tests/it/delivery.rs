@@ -578,7 +578,10 @@ fn formatted_sheet_and_charts_survive_reopening() {
                 .is_null()
         );
     }
-    for kind in ["column", "grouped", "stacked", "line", "pie"] {
+    for &kind in skolecas_api::SHEET_CHART_TYPES {
+        if kind == "histogram" {
+            continue;
+        }
         let range = if matches!(kind, "column" | "pie") { "A1:B3" } else { "A1:C3" };
         assert!(
             rpc(

@@ -165,7 +165,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("sheet_column_width", of(SHEET_RS, "Width"), "SheetReply"),
     sig("sheet_copy", of(SHEET_RS, "Copy"), "String"),
     sig("sheet_copy_paste", of(SHEET_RS, "CopyPaste"), "SheetReply"),
-    sig("sheet_export_xlsx", Args::None, "Done"),
+    sig("sheet_export_xlsx", Args::None, "CsvImport"),
     sig("sheet_export_csv", Args::None, "Done"),
     sig("sheet_fill", of(SHEET_RS, "Fill"), "SheetReply"),
     sig("sheet_import_csv", of(SHEET_RS, "Cell"), "CsvImport"),

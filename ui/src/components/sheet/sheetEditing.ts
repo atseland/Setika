@@ -82,6 +82,7 @@ export function sheetEditing(view: SheetViewport, dom: SheetDom) {
     const current = editing();
     if (!current) return;
     setEditing(undefined);
+    if (!changedCell(current)) return;
     const name = cellName(current.at);
     view.setKnown({ name, input: current.text });
     void edit(() => sheetApi.set(name, current.text));

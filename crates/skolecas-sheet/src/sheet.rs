@@ -56,12 +56,11 @@ pub(crate) struct Cell {
 /// Les et tall skrevet med desimalpunktum. `nan` og `inf` er ikke tall.
 pub fn parse_number(s: &str) -> Option<f64> {
     let s = s.trim().replace('−', "-");
-    let (s, scale) = s.strip_suffix('%').map_or((s.as_str(), 1.), |n| (n.trim(), 100.));
     let allowed = |c: char| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E');
     if !s.chars().all(allowed) || !s.chars().any(|c| c.is_ascii_digit()) {
         return None;
     }
-    s.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v / scale)
+    s.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 /// Tallet skrevet med punktum, når teksten er ett tall med komma som desimaltegn. Slik tekst leses
@@ -135,23 +134,18 @@ pub struct Segment {
 
 fn interval(raw: &str) -> Option<Value> {
     let text = raw.trim();
-    if !text.starts_with(['[', '<', '⟨'])
-        || !text.ends_with([']', '>', '⟩'])
-        || !text.contains([',', ';'])
-    {
-        return None;
+    let inner = text.strip_prefix(['[', '<', '⟨'])?.strip_suffix([']', '>', '⟩'])?;
+    let mut parts = inner.split([',', ';']);
+    let a = parse_number(parts.next()?)?;
+    let b = parse_number(parts.next()?)?;
+    if let Some(extra) = parts.next() {
+        // Et desimalkomma foran skilletegnet, som i [0,5, 1>.
+        return (parts.next().is_none()
+            && parse_number(extra).is_some()
+            && inner.split_once(", ").is_some_and(|(left, _)| comma_number(left).is_some()))
+        .then(|| Value::Error(CellError::Syntax(skolecas_expr::msg!("cell.interval"))));
     }
-    let mut parts = text
-        .trim_start_matches(['[', '<', '⟨'])
-        .trim_end_matches([']', '>', '⟩'])
-        .split([',', ';']);
-    let parse = |s: &str| s.trim().replace('−', "-").parse::<f64>().ok().filter(|x| x.is_finite());
-    let a = parse(parts.next()?)?;
-    let b = parse(parts.next()?);
-    Some(match b {
-        Some(b) if b > a && parts.next().is_none() => Value::Interval(raw.to_owned(), a, b),
-        _ => Value::Error(CellError::Syntax(skolecas_expr::msg!("cell.interval"))),
-    })
+    (a < b).then(|| Value::Interval(raw.to_owned(), a, b))
 }
 
 static EMPTY: Value = Value::Empty;
@@ -250,10 +244,7 @@ impl Sheet {
         let mut changed = Vec::new();
         for (c, input) in inputs {
             let input = input.as_ref();
-            if self.format(c).percent
-                && !input.trim_end().ends_with('%')
-                && parse_number(input).is_some()
-            {
+            if self.format(c).percent && parse_number(input).is_some_and(|n| n.abs() >= 1.) {
                 self.store(c, &format!("{}%", input.trim_end()));
             } else {
                 self.store(c, input);
@@ -413,6 +404,8 @@ impl Sheet {
             Content::Formula(Arc::new(compile(body, &self.context)))
         } else if let Some(text) = input.strip_prefix('\'') {
             Content::Text(text.into())
+        } else if let Some(v) = input.trim_end().strip_suffix('%').and_then(parse_number) {
+            Content::Number(v / 100.)
         } else if let Some(v) = parse_number(input) {
             Content::Number(v)
         } else {

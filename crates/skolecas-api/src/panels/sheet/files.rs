@@ -14,12 +14,12 @@ use crate::storage::files::done;
 use crate::wire::{arguments, reply};
 use crate::{ErrorDto, Host};
 
-/// Svaret på en regnearkimport.
+/// Svaret på import eller eksport av et regneark.
 #[derive(Debug, Clone, Serialize)]
 pub struct CsvImport {
     /// `false` når brukeren avbrøt filvelgeren.
     pub done: bool,
-    /// Det brukeren bør få vite om innholdet som ble lest inn.
+    /// Det brukeren bør få vite om innholdet i filen.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notice: Option<ErrorDto>,
 }
@@ -153,14 +153,14 @@ pub(crate) fn export_file(
         return done(false);
     };
     if xlsx {
-        let bytes = {
+        let (bytes, notice) = {
             let host = lock(host);
             host.same_document(document)?;
             super::xlsx::export(host.session.construction_of(crate::SurfaceKind::Plane))
                 .map_err(|_| msg!("sheet.xlsxWrite"))?
         };
         crate::storage::appdata::write(&path, &bytes)?;
-        return done(true);
+        return reply(CsvImport { done: true, notice });
     }
     // Merket først i filen gjør at regneark leser den som UTF-8.
     let text = {

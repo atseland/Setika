@@ -221,3 +221,16 @@ fn review_marker_stays_before_next_row() {
     c.shift_sheet(true, true, 2, 1).unwrap();
     assert_eq!(c.sheet_extras().markers[&2], "a");
 }
+
+#[test]
+fn e44_deleting_rows_cannot_merge_markers() {
+    let mut c = Construction::new();
+    set(&mut c, "A2", "7").unwrap();
+    let mut extras = c.sheet_extras().clone();
+    extras.markers.extend([(1, "a".into()), (3, "b".into())]);
+    c.set_sheet_extras(extras.clone()).unwrap();
+    let err = c.shift_sheet(true, true, 1, 2).unwrap_err();
+    assert!(err.message().is("sheet.markerCollision"));
+    assert_eq!(c.sheet_extras(), &extras);
+    assert_eq!(c.sheet().input(at("A2")), "7");
+}

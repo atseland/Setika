@@ -147,19 +147,18 @@ pub(super) fn import(
     }
     let mut temp = Sheet::new();
     temp.set_many(data, &skolecas_expr::EmptyEnv);
+    // Flytt hele arket med referansene, også de låste. Kopiering ville beholdt
+    // den opprinnelige adressen for hver del med $.
+    temp.insert_cols(0, origin.col(), &skolecas_expr::EmptyEnv).map_err(|_| bad())?;
+    temp.insert_rows(0, origin.row(), &skolecas_expr::EmptyEnv).map_err(|_| bad())?;
     let mut writes = Vec::new();
     for cell in temp.cells() {
-        let dest = origin.offset(cell.col().into(), cell.row().into()).ok_or_else(bad)?;
         let mut text = temp.input(cell).to_owned();
-        if text.starts_with('=') {
-            if matches!(temp.value(cell), CellValue::Error(_)) {
-                warned = true;
-                text.insert(0, '\'');
-            } else if dest != cell {
-                text = temp.copied_input(cell, dest);
-            }
+        if text.starts_with('=') && matches!(temp.value(cell), CellValue::Error(_)) {
+            warned = true;
+            text.insert(0, '\'');
         }
-        writes.push((dest, text));
+        writes.push((cell, text));
     }
     session.change_sheet(|sheet, env| {
         sheet.set_many(writes, env);
@@ -168,7 +167,8 @@ pub(super) fn import(
     Ok(warned.then(|| msg!("sheet.xlsxFormula").into()))
 }
 
-pub(super) fn export(c: &Construction) -> Result<Vec<u8>, XlsxError> {
+pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), XlsxError> {
+    let mut converted = Vec::new();
     let mut book = Workbook::new();
     let ws = book.add_worksheet();
     ws.set_name("Ark")?;
@@ -201,6 +201,11 @@ pub(super) fn export(c: &Construction) -> Result<Vec<u8>, XlsxError> {
             match f.decimals {
                 Some(0) => {}
                 Some(n) => pattern.push_str(&format!(".{}", "0".repeat(n.min(15).into()))),
+                None if f.percent => {
+                    if s.value(cell).number().is_some_and(|n| (n * 100.).fract() != 0.) {
+                        pattern.push_str(".0#########");
+                    }
+                }
                 None => pattern.push_str(".##########"),
             }
             if f.percent {
@@ -221,6 +226,7 @@ pub(super) fn export(c: &Construction) -> Result<Vec<u8>, XlsxError> {
                     &fmt,
                 )?;
             } else {
+                converted.push(cell.to_string());
                 ws.write_string_with_format(r, col, s.input(cell), &fmt)?;
             }
         } else {
@@ -272,7 +278,9 @@ pub(super) fn export(c: &Construction) -> Result<Vec<u8>, XlsxError> {
     if used {
         book.push_worksheet(helper);
     }
-    book.save_to_buffer()
+    let notice = (!converted.is_empty())
+        .then(|| msg!("sheet.xlsxFormulaExport", cells = converted.join(", ")).into());
+    Ok((book.save_to_buffer()?, notice))
 }
 
 fn insert(ws: &mut Worksheet, d: &ChartView, graph: &mut Chart) -> Result<(), XlsxError> {
@@ -372,6 +380,29 @@ mod tests {
     use crate::panels::sheet::ChartArgs;
     use std::io::Read;
     #[test]
+    fn e44_import_relocates_locked_references() {
+        let mut b = Workbook::new();
+        let ws = b.add_worksheet();
+        ws.write_number(0, 0, 2.).unwrap();
+        ws.write_formula(0, 1, "=$A$1+$A1+A$1+A1").unwrap();
+        let mut s = Session::new();
+        assert!(import(&mut s, b.save_to_buffer().unwrap(), "C4").unwrap().is_none());
+        assert_eq!(s.sheet_cell("D4").unwrap().input, "=$C$4+$C4+C$4+C4");
+        assert_eq!(s.sheet_cell("D4").unwrap().text, "8");
+    }
+
+    #[test]
+    fn e44_xlsx_percent_has_no_dangling_decimal() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "25%\t25.5%").unwrap();
+        let bytes = export(s.construction()).unwrap().0;
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+        let mut xml = String::new();
+        zip.by_name("xl/styles.xml").unwrap().read_to_string(&mut xml).unwrap();
+        assert!(!xml.contains("0.##########%"), "{xml}");
+    }
+
+    #[test]
     fn native_histogram_and_formula_roundtrip() {
         let mut s = Session::new();
         s.sheet_paste("A1", "[0, 5>\t10\t=B1*2\n[5, 15>\t10").unwrap();
@@ -384,7 +415,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(s.sheet_view(0, 2, 0, 2).charts[0].values, vec![vec![2.], vec![1.]]);
-        let bytes = export(s.construction()).unwrap();
+        let bytes = export(s.construction()).unwrap().0;
         let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
         let mut xml = String::new();
         zip.by_name("xl/charts/chart1.xml").unwrap().read_to_string(&mut xml).unwrap();
@@ -400,7 +431,7 @@ mod tests {
         assert_eq!(other.sheet_cell("C1").unwrap().input, "=B1*2");
         assert_eq!(other.sheet_cell("A1").unwrap().input, "[0, 5>");
         s.sheet_set("A1", "[-1, 5>").unwrap();
-        let png = export(s.construction()).unwrap();
+        let png = export(s.construction()).unwrap().0;
         assert!(
             zip::ZipArchive::new(Cursor::new(png)).unwrap().by_name("xl/media/image1.png").is_ok()
         );
@@ -432,7 +463,8 @@ mod tests {
         let data = charts::views(s.construction());
         assert_eq!(data[0].labels, ["a", "c"]);
         assert_eq!(data[0].values, [vec![1.], vec![3.]]);
-        let mut zip = zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap())).unwrap();
+        let mut zip =
+            zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap().0)).unwrap();
         let mut xml = String::new();
         zip.by_name("xl/charts/chart1.xml").unwrap().read_to_string(&mut xml).unwrap();
         assert!(xml.contains("$B$1:$B$3"));

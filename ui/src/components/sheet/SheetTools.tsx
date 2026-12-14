@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
+import { SHEET_CHART_TYPES } from "../../generated/contract";
 import { t } from "../../i18n";
 import { edit, selection, rangeName, sheetApi, type CellDto } from "../../sheet/sheet";
 import { ariaBool } from "../../shared/aria";
@@ -14,7 +15,6 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
   const style = (key: string, v: string) => void edit(() => sheetApi.style(range(), key, v));
   const flag = (key: "percent" | "thousands" | "border") =>
     style(key, props.active?.[key] ? "0" : "1");
-  const types = ["column", "grouped", "stacked", "line", "pie", "histogram"] as const;
   const add = () => {
     const args = {
       range: range(),
@@ -124,7 +124,9 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
             value={kind()}
             onChange={(e) => setKind(e.currentTarget.value)}
           >
-            <For each={types}>{(k) => <option value={k}>{t(`sheet.${k}`)}</option>}</For>
+            <For each={SHEET_CHART_TYPES}>
+              {(k) => <option value={k}>{t(`sheet.${k}`)}</option>}
+            </For>
           </select>
           <input
             class="felt liten-felt"

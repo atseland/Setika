@@ -26,6 +26,10 @@ pub(crate) use storage::{read, write};
 /// Flest celler ett utsnitt, en kopi eller en innliming kan omfatte.
 const MAX_BLOCK: usize = 100_000;
 
+/// Felles for innsetting, dokumentlesing og diagramvelgeren.
+pub const SHEET_CHART_TYPES: &[&str] =
+    &["column", "grouped", "stacked", "line", "pie", "histogram"];
+
 /// Hva en celle inneholder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -148,7 +152,14 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
     CellDto {
         col: c.col(),
         row: c.row(),
-        input: sheet.input(c).to_owned(),
+        input: match sheet.value(c) {
+            CellValue::Number(v)
+                if format.percent && !sheet.input(c).trim_start().starts_with('=') =>
+            {
+                format!("{}%", skolecas_expr::format::round_significant(v * 100., 15))
+            }
+            _ => sheet.input(c).to_owned(),
+        },
         text: sheet.display_with(c, crate::format::precision()),
         kind: match sheet.value(c) {
             CellValue::Empty => CellKind::Empty,
@@ -319,6 +330,18 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn e44_editing_percent() {
+        let mut s = crate::Session::new();
+        s.sheet_paste("A1", "0.25\t=1/4").unwrap();
+        s.sheet_style("A1:B1", "percent", "1").unwrap();
+        let input = s.sheet_cell("A1").unwrap().input;
+        assert_eq!(input, "25%");
+        s.sheet_set("A1", &input).unwrap();
+        assert_eq!(s.sheet_cell("A1").unwrap().text, "25%");
+        assert_eq!(s.sheet_cell("B1").unwrap().input, "=1/4");
+    }
 
     #[test]
     fn a_typed_address_keeps_its_ends() {

@@ -2,7 +2,7 @@
 //! veier), graf og tabell, og panelets tilstand i dokumentet.
 //!
 //! Grensesnittet sender tekstene slik de står i feltene og får tilbake alt det skal vise.
-//! Feltene kan inneholde uttrykk (`1/3`, `95 %`, navnet på en glider); desimaltegnet er punktum.
+//! Feltene kan inneholde uttrykk (`1/3`, navnet på en glider); desimaltegnet er punktum.
 
 mod cas;
 mod chart;

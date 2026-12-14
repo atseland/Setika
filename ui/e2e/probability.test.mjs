@@ -132,6 +132,8 @@ describe("Sannsynlighet", () => {
     assert.equal(await field("Øvre grense b").inputValue(), "1.959964");
     await mode("P(a ≤ X ≤ b)");
     await enter("Sannsynlighet", "95 %");
+    await panel().getByRole("alert").waitFor();
+    await enter("Sannsynlighet", "0.95");
     await shows("P(-1.959964 ≤ X ≤ 1.959964) ≈ 0.95");
     await t.until(async () => (await stored()).a === "-1.959964", "lagrede grenser");
 

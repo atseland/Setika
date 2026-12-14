@@ -53,10 +53,7 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
         || layout.extras.charts.iter().any(|c| {
             c.first.row() > c.last.row()
                 || c.first.col() > c.last.col()
-                || !matches!(
-                    c.kind.as_str(),
-                    "column" | "grouped" | "stacked" | "line" | "pie" | "histogram"
-                )
+                || !super::SHEET_CHART_TYPES.contains(&c.kind.as_str())
         })
     {
         return Err(msg!("sheetRange"));
@@ -68,6 +65,7 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
     }
     c.set_sheet_extras(layout.extras).map_err(|e| e.message())?;
     if document.spreadsheet.is_empty() && layout.formats.is_empty() && layout.widths.is_empty() {
+        c.clear_history();
         return Ok(());
     }
     let address = |text: &str| {
@@ -87,4 +85,18 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
     let widths =
         layout.widths.iter().filter_map(|(name, w)| Some((column_index(name)?, *w))).collect();
     c.import_sheet(cells, widths).map_err(|e| msg!("file.sheetRead", reason = e.message()))
+}
+
+#[test]
+fn e44_marker_only_load_has_no_undo() {
+    let mut c = Construction::new();
+    let mut extras = c.sheet_extras().clone();
+    extras.markers.insert(3, "a".into());
+    c.set_sheet_extras(extras).unwrap();
+    let mut task = Task::default();
+    write(&c, &mut task).unwrap();
+    let mut loaded = Construction::new();
+    read(&task, &mut loaded).unwrap();
+    assert_eq!(loaded.sheet_extras(), c.sheet_extras());
+    assert!(!loaded.can_undo());
 }

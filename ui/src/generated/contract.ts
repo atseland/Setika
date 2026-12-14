@@ -206,6 +206,15 @@ export const FILE_READS: readonly Command[] = [
 /** Den største filen en filkommando leser (`.skcas`); webappen leser aldri mer enn dette pluss én byte av en valgt fil, så motoren ser at den er for stor. */
 export const MAX_FILE_BYTES = 41943040;
 
+export const SHEET_CHART_TYPES = [
+  "column",
+  "grouped",
+  "stacked",
+  "line",
+  "pie",
+  "histogram",
+] as const;
+export type SheetChartType = (typeof SHEET_CHART_TYPES)[number];
 export const DISTRIBUTIONS = [
   "binomial",
   "hypergeometric",

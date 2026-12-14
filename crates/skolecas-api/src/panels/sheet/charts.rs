@@ -83,10 +83,8 @@ impl Session {
     pub(super) fn add_chart(&mut self, a: ChartArgs) -> Result<(), ErrorDto> {
         let range = block(parse_range(&a.range)?)?;
         let invalid = || ErrorDto::from(msg!("sheet.chartData"));
-        if !matches!(
-            a.kind.as_str(),
-            "column" | "grouped" | "stacked" | "line" | "pie" | "histogram"
-        ) || (matches!(a.kind.as_str(), "column" | "pie" | "histogram") && range.width() != 2)
+        if !SHEET_CHART_TYPES.contains(&a.kind.as_str())
+            || (matches!(a.kind.as_str(), "column" | "pie" | "histogram") && range.width() != 2)
             || [&a.title, &a.x, &a.y].iter().any(|v| v.len() > 256)
         {
             return Err(invalid());
@@ -114,6 +112,36 @@ impl Session {
         self.construction_mut().set_sheet_extras(extras).map_err(|e| failed(&e))
     }
 
+    fn edit_sheet_extra(
+        &mut self,
+        at: CellRef,
+        property: &str,
+        value: &str,
+    ) -> Result<(), ErrorDto> {
+        let mut extras = self.construction().sheet_extras().clone();
+        if property == "marker" {
+            if value.is_empty() {
+                extras.markers.remove(&at.row());
+            } else if skolecas_doc::is_subtask_letter(value) {
+                extras.markers.insert(at.row(), value.into());
+            } else {
+                return Err(msg!("answer.badLetter", letter = value).into());
+            }
+        } else {
+            let i = value
+                .parse::<usize>()
+                .ok()
+                .filter(|i| *i < extras.charts.len())
+                .ok_or_else(|| msg!("sheetRange"))?;
+            if property == "removeChart" {
+                extras.charts.remove(i);
+            } else {
+                extras.charts[i].anchor = at;
+            }
+        }
+        self.construction_mut().set_sheet_extras(extras).map_err(|e| failed(&e))
+    }
+
     pub(super) fn sheet_style(
         &mut self,
         range: &str,
@@ -125,28 +153,7 @@ impl Session {
         }
         let range = block(parse_range(range)?)?;
         if matches!(property, "marker" | "removeChart" | "moveChart") {
-            let mut extras = self.construction().sheet_extras().clone();
-            if property == "marker" {
-                if value.is_empty() {
-                    extras.markers.remove(&range.start().row());
-                } else if skolecas_doc::is_subtask_letter(value) {
-                    extras.markers.insert(range.start().row(), value.into());
-                } else {
-                    return Err(msg!("answer.badLetter", letter = value).into());
-                }
-            } else {
-                let i = value
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|i| *i < extras.charts.len())
-                    .ok_or_else(|| msg!("sheetRange"))?;
-                if property == "removeChart" {
-                    extras.charts.remove(i);
-                } else {
-                    extras.charts[i].anchor = range.start();
-                }
-            }
-            return self.construction_mut().set_sheet_extras(extras).map_err(|e| failed(&e));
+            return self.edit_sheet_extra(range.start(), property, value);
         }
         self.change_sheet(|s, _| {
             s.update_format(range, |f| match property {

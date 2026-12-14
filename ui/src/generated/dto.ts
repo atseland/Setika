@@ -539,11 +539,11 @@ export interface Done {
   done: boolean;
 }
 
-/** Svaret på en regnearkimport. */
+/** Svaret på import eller eksport av et regneark. */
 export interface CsvImport {
   /** `false` når brukeren avbrøt filvelgeren. */
   done: boolean;
-  /** Det brukeren bør få vite om innholdet som ble lest inn. */
+  /** Det brukeren bør få vite om innholdet i filen. */
   notice?: EngineError;
 }
 

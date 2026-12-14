@@ -514,7 +514,7 @@ export interface Commands {
   };
   sheet_export_xlsx: {
     args: object;
-    reply: Done;
+    reply: CsvImport;
   };
   sheet_export_csv: {
     args: object;

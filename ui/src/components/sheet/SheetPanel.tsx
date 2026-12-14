@@ -117,7 +117,7 @@ export default function SheetPanel() {
     setCommaRange(undefined);
     try {
       if (command === "import") notice = (await sheetApi.importCsv(cellName(active))).notice;
-      else if (command === "xlsx") await sheetApi.exportExcel();
+      else if (command === "xlsx") notice = (await sheetApi.exportExcel()).notice;
       else await sheetApi.exportCsv();
       const found = notice;
       setSheetProblem(found ? () => errorText(found) : undefined);

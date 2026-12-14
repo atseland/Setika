@@ -61,6 +61,44 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   const points = async (id) =>
     (await t.drawList()).filter((i) => i.type === "point" && i.object === id).map((i) => i.pos);
 
+  it("E44 prosent ved inntasting, formatering og uendret redigering", async () => {
+    await paste("A1", "0.25");
+    await goTo("A1:A3");
+    await t.page.getByRole("button", { name: "Format", exact: true }).click();
+    await t.page.getByRole("button", { name: "%", exact: true }).click();
+    await shows("A1", "25%");
+    await cell("A1").dblclick();
+    await editor().waitFor();
+    assert.equal(await editor().inputValue(), "25%");
+    await key("Enter");
+    await shows("A1", "25%");
+    await expect("A1", "0.25");
+    for (const [name, raw] of [
+      ["A2", "10"],
+      ["A3", "0.1"],
+    ]) {
+      await cell(name).click();
+      await t.page.keyboard.type(raw);
+      await key("Enter");
+      await shows(name, "10%");
+    }
+  });
+
+  it("E44 åpning uten celleinnhold lager ikke et angresteg for skillet", async () => {
+    await open();
+    await menu("A1", "Deloppgave over raden");
+    await t.page.locator(".sheet-divider").waitFor();
+    await t.rpc("test_set_dialog_path", { name: "skille.skcas" });
+    assert.equal((await t.rpc("save", {})).done, true);
+    await t.rpc("new_document");
+    await t.rpc("open", {});
+    const markers = async () =>
+      (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).markers;
+    assert.deepEqual(await markers(), [[0, "a"]]);
+    assert.equal(await t.rpc("undo"), false);
+    assert.deepEqual(await markers(), [[0, "a"]]);
+  });
+
   it("viser formler, låser med F4 og legger inn skille uten å flytte celler", async () => {
     await open();
     await formula().fill("=B1");
@@ -404,6 +442,14 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await cell("A1").count(), 0);
     await key("Control+ArrowUp");
     await shows("A1", "1");
+  });
+
+  it("E44 varsler hvilke formler som ble tekst ved eksport", async () => {
+    await paste("A1", "=Hvis(1>0;sin(1);0)\t=1+2\t=cos(1)");
+    await t.rpc("test_set_dialog_path", { name: "formler.xlsx" });
+    await t.page.getByRole("button", { name: "Eksporter XLSX" }).click();
+    await t.page.getByText(/lagret som tekst i Excel-filen: A1, C1/).waitFor();
+    assert.ok(existsSync(join(t.work, "formler.xlsx")));
   });
 
   it("eksporterer og åpner XLSX med formler", async () => {
