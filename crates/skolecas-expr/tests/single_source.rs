@@ -56,7 +56,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
 const SKIPPED: &[&str] = &[
     "skolecas-expr/src/commands.rs",
     "skolecas-api/src/commands_help/localize.rs",
-    "skolecas-api/src/commands_help/registry.rs",
+    "skolecas-api/src/commands_help/registry/",
 ];
 
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
@@ -127,7 +127,7 @@ fn command_names_are_only_written_in_the_table() {
     let mut found = BTreeMap::new();
     for path in files {
         let shown = path.to_string_lossy().replace('\\', "/");
-        if SKIPPED.iter().any(|s| shown.ends_with(s)) {
+        if SKIPPED.iter().any(|s| shown.contains(s)) {
             continue;
         }
         let allowed = ALLOWED.iter().find(|(file, _)| shown.ends_with(file)).map(|(_, a)| *a);

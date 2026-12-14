@@ -227,21 +227,21 @@ impl Entry {
 
 /// Er navnet (skrevet med små bokstaver) en innebygd kommando, funksjon eller konstant?
 pub(crate) fn is_registered(folded: &str) -> bool {
-    registry::ENTRIES.iter().any(|e| e.all_names().any(|n| n.to_lowercase() == folded))
+    registry::entries().any(|e| e.all_names().any(|n| n.to_lowercase() == folded))
 }
 
 /// Oppføringene som har dette navnet. Eksakt skrivemåte går foran; ellers ses det bort fra
 /// store og små bokstaver.
 fn find(name: &str) -> Vec<&'static Entry> {
     let mut exact: Vec<_> =
-        registry::ENTRIES.iter().filter(|e| e.all_names().any(|n| n == name)).collect();
+        registry::entries().filter(|e| e.all_names().any(|n| n == name)).collect();
     if !exact.is_empty() {
         // Oppføringen som heter det, går foran dem der navnet er et alias.
         exact.sort_by_key(|e| e.name() != name);
         return exact;
     }
     let lower = name.to_lowercase();
-    registry::ENTRIES.iter().filter(|e| e.all_names().any(|n| n.to_lowercase() == lower)).collect()
+    registry::entries().filter(|e| e.all_names().any(|n| n.to_lowercase() == lower)).collect()
 }
 
 /// `Løs( <Likning>, <Variabel> )`, med plassen til hver parameter i UTF-16.
@@ -407,8 +407,7 @@ pub fn command_list(query: &str, category: Option<Category>, language: Language)
         return python::list(query, language);
     }
     let query = complete::fold(query.trim());
-    let mut found: Vec<(u32, Place, &'static Entry)> = registry::ENTRIES
-        .iter()
+    let mut found: Vec<(u32, Place, &'static Entry)> = registry::entries()
         .filter(|e| category.is_none_or(|c| e.category == c))
         .filter_map(|e| {
             let score = complete::search_score(e, &query, language)?;
@@ -457,8 +456,7 @@ impl Session {
         field: Field,
         language: Language,
     ) -> Result<PreparedExample, Message> {
-        let example = registry::ENTRIES
-            .iter()
+        let example = registry::entries()
             .find(|e| e.name() == id)
             .and_then(|e| e.examples.get(index))
             .ok_or_else(|| msg!("help.unknownExample", name = id))?;
