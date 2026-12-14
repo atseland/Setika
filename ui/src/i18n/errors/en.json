@@ -644,7 +644,7 @@
   "error.file.linkLoop": "too many symbolic links in a row",
   "error.file.noName": "the path has no file name",
   "error.file.tooManyDamaged": "too many damaged copies",
-  "error.rootAmbiguous": "“root(a, n)” with a lowercase letter is the n-th root and needs two arguments, for example root(8, 3). Did you mean the zeros? Write Root(f).",
+  "error.rootRenamed": "“root” does not exist. Write nroot(8, 3) for the n-th root, or Zeros(f) for the zeros of a function.",
   "error.enginePanic": "The engine hit an internal error. The action was cancelled.",
   "error.exam.noOpening": "files cannot be opened in exam mode",
   "error.exam.noLinks": "links cannot be opened in exam mode",

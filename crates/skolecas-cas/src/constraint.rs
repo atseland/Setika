@@ -293,8 +293,8 @@ pub(crate) fn function_conditions(name: &str, args: &[Node]) -> Option<Vec<Const
             out.push(Constraint::NonZero(node::sub(b.clone(), node::n(1))));
         }
         ("sqrt", [u]) => out.push(Constraint::NonNegative(u.clone())),
-        ("root", [u, k]) => {
-            // `root(u, k)` er `u^(1/k)`; den nullte roten finnes ikke.
+        ("nroot", [u, k]) => {
+            // `nroot(u, k)` er `u^(1/k)`; den nullte roten finnes ikke.
             if k.as_num().is_none() || k.is_zero() {
                 out.push(Constraint::NonZero(k.clone()));
             }

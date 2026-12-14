@@ -89,7 +89,7 @@ fn latex_commands_become_todays_syntax() {
         (r"f^{\prime\prime}(x)", "f''(x)"),
         (r"\sqrt8", "sqrt(8)"),
         (r"\sqrt{x+1}", "sqrt(x+1)"),
-        (r"\sqrt[3]{x}", "root(x, 3)"),
+        (r"\sqrt[3]{x}", "nroot(x, 3)"),
         (r"\surd8", "√8"),
         (r"\{1,2\}", "{1,2}"),
         (r"\left(x+1\right)^2", "(x+1)^2"),

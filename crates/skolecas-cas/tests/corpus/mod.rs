@@ -81,7 +81,7 @@ pub const EQUATIONS: &[&str] = &[
     "sqrt(x^2 - 4) = x - 1",
     "sqrt(x) + sqrt(x-5) = sqrt(2x+1)",
     "x^4 - sqrt(x) = 0",
-    "root(x, 4) = 2",
+    "nroot(x, 4) = 2",
     "sqrt(sqrt(x+1)) = 2",
     "sqrt(x+7) - 1 = sqrt(2x)",
     // Absoluttverdi

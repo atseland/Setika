@@ -52,7 +52,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Functions,
-        &["Nullpunkt", "Root"],
+        &["Nullpunkt", "Zeros"],
         &[f(SYM, signature::FUNCTION), f(C | K, &["Funksjon", "Variabel"])],
         [
             "Finner nullpunktene til en funksjon. I Utforsk blir de punkter på grafen.",
@@ -334,10 +334,10 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     function(
         Category::Functions,
-        &["root"],
+        &["nroot", "nrot"],
         &[f(ALL, &["Tall", "n"])],
         ["Den n-te roten av et tall.", "Den n-te rota av eit tal.", "The n-th root of a number."],
-        &[ex(ALL, "root(32, 5)")],
+        &[ex(ALL, "nroot(32, 5)")],
     ),
     function(
         Category::Functions,

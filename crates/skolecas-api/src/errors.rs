@@ -59,13 +59,18 @@ macro_rules! foreign_reasons {
 
 foreign_reasons!(serde_json::Error, std::io::Error, gif::EncodingError);
 
-/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene: den ene skrivemåten med liten forbokstav og
-/// ett argument er ment som den andre. `Some` med forklaringen når uttrykket har et slikt kall.
-pub(crate) fn ambiguity(expr: &Expr) -> Option<Message> {
-    match expr {
-        Expr::Call { name, args } if name == "root" && args.len() == 1 => {
-            Some(msg!("rootAmbiguous"))
-        }
-        other => other.children().into_iter().find_map(ambiguity),
-    }
+/// `root` finnes ikke som navn: n-te rot heter `nroot(a, n)` og nullpunktene `Nullpunkt(f)`
+/// (`Zeros(f)`). `Some` med forklaringen når teksten kaller `root(`, uansett store og små
+/// bokstaver. Sjekken går på teksten: uten navnet ville `root(8)` blitt lest som et produkt av
+/// fire ukjente navn.
+pub(crate) fn renamed_root(text: &str) -> Option<Message> {
+    let lower = text.to_lowercase();
+    lower
+        .match_indices("root")
+        .any(|(at, word)| {
+            let before = lower[..at].chars().next_back();
+            let after = lower[at + word.len()..].trim_start().chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_') && after == Some('(')
+        })
+        .then(|| msg!("rootRenamed"))
 }

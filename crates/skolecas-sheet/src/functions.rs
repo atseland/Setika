@@ -255,9 +255,10 @@ impl<'a> Scope<'a> {
         }
         match f {
             Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
-            Function::Stdev | Function::StdevSample | Function::Variance | Function::VarianceSample => {
-                self.spread(f, args)
-            }
+            Function::Stdev
+            | Function::StdevSample
+            | Function::Variance
+            | Function::VarianceSample => self.spread(f, args),
             _ => self.totals(f, args),
         }
     }

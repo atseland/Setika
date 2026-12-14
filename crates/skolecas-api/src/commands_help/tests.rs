@@ -698,6 +698,7 @@ fn builtin_name(lower: &str) -> &str {
         "arccos" => "acos",
         "arctan" => "atan",
         "fakultet" => "factorial",
+        "nrot" => "nroot",
         "hvis" => "if",
         other => other,
     }
@@ -739,8 +740,8 @@ fn every_command_works_in_lower_case_in_every_field() {
     for entry in entries() {
         for name in entry.all_names() {
             let lower = name.to_lowercase();
-            // `root(…)` er n-te rot og har sin egen test; `r2` er en celle.
-            if lower == "root" || lower == "r2" {
+            // `r2` er en celle.
+            if lower == "r2" {
                 continue;
             }
             for (index, example) in entry.examples.iter().enumerate() {
@@ -814,24 +815,26 @@ fn no_two_spellings_differ_only_in_case() {
     assert!(clashes.is_empty(), "{clashes:?}");
 }
 
-/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene. Skrevet med liten forbokstav og ett argument
-/// forklares forskjellen, i stedet for at kallet blir stående urørt.
+/// `root` finnes ikke lenger: n-te rot heter `nroot`, nullpunktene `Nullpunkt` eller `Zeros`.
+/// Et kall til `root` forklarer det, i stedet for å bli stående urørt.
 #[test]
-fn root_with_one_argument_explains_the_two_meanings() {
+fn root_is_gone_and_the_error_names_the_new_commands() {
     let mut s = session();
-    let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
-    let InputResult::Error { error, .. } = s.eval_input("root(x^2 - 1)") else { panic!("algebra") };
-    assert!(explains(&error.message), "{error}");
+    let explains = |message: &str| message.contains("nroot(8, 3)") && message.contains("Zeros");
+    for written in ["root(x^2 - 1)", "Root(x^2 - 1)", "root(8, 3)"] {
+        let InputResult::Error { error, .. } = s.eval_input(written) else { panic!("{written}") };
+        assert!(explains(&error.message), "{error}");
+    }
     let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
     assert!(explains(&error.message), "{error}");
-    let CasResult::Error { error, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
+    let CasResult::Error { error, .. } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
         panic!("CAS")
     };
     assert!(explains(&error.message), "{error}");
-    // Begge skrivemåtene virker som før.
-    assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
-    let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
-        panic!("Root")
+    assert!(matches!(s.eval_input("a = nroot(8, 3)"), InputResult::Ok { .. }));
+    assert!(matches!(s.eval_input("b = NRot(8, 3)"), InputResult::Ok { .. }));
+    let CasResult::Ok { row } = s.cas_eval(1, "Zeros(x^2 - 1)", CasMode::Exact) else {
+        panic!("Zeros")
     };
     assert_eq!(row.status, CasStatus::Ok, "{row:?}");
 }

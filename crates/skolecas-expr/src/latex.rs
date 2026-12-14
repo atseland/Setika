@@ -398,7 +398,7 @@ fn call(name: &str, args: &[Expr]) -> String {
     match (name, args) {
         ("sqrt", [x]) => format!(r"\sqrt{{{}}}", to_latex(x)),
         ("cbrt", [x]) => format!(r"\sqrt[3]{{{}}}", to_latex(x)),
-        ("root", [x, n]) => format!(r"\sqrt[{}]{{{}}}", to_latex(n), to_latex(x)),
+        ("nroot", [x, n]) => format!(r"\sqrt[{}]{{{}}}", to_latex(n), to_latex(x)),
         ("abs", [x]) => fenced("|", "|", &to_latex(x)),
         ("floor", [x]) => fenced(r"\lfloor", r"\rfloor", &to_latex(x)),
         ("ceil", [x]) => fenced(r"\lceil", r"\rceil", &to_latex(x)),

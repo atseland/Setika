@@ -51,21 +51,21 @@ fn cas1_divergent_integrals_are_refused() {
         ("Integral(cot(x); x, -1, 1)", &[]),
         ("Integral(csc(x); x, -1, 1)", &[]),
         ("Integral(sec(x); x, 1, 2)", &[]),
-        ("Integral(root(x, 2); x, -1, 1)", &[]),
-        ("Integral(root(x, -3); x, -1, 1)", &["0"]),
+        ("Integral(nroot(x, 2); x, -1, 1)", &[]),
+        ("Integral(nroot(x, -3); x, -1, 1)", &["0"]),
     ]);
 }
 
 #[test]
 fn cas1_no_solutions_outside_the_domain() {
     exact(&[
-        ("Løs((x + 1)*root(x, 2) = 0)", "{x = 0}"),
-        ("Løs((x + 1)*root(x, 4) = 0)", "{x = 0}"),
-        ("Løs({root(x, 4)*(x + 1) = 0, y = x})", "{{x = 0, y = 0}}"),
+        ("Løs((x + 1)*nroot(x, 2) = 0)", "{x = 0}"),
+        ("Løs((x + 1)*nroot(x, 4) = 0)", "{x = 0}"),
+        ("Løs({nroot(x, 4)*(x + 1) = 0, y = x})", "{{x = 0, y = 0}}"),
         ("Løs(x*cot(x) = 0, -1 <= x <= 1; x)", "{}"),
-        ("Løs(root(x, 2) < 2)", &shown("Løs(sqrt(x) < 2)")),
+        ("Løs(nroot(x, 2) < 2)", &shown("Løs(sqrt(x) < 2)")),
         // Odde rot er definert for negative tall.
-        ("Løs((x + 1)*root(x, 3) = 0)", "{x = -1, x = 0}"),
+        ("Løs((x + 1)*nroot(x, 3) = 0)", "{x = -1, x = 0}"),
     ]);
     for input in ["Løs(x*cot(x) = 0)", "Løs(sin(x)*cot(x) = 0)", "Løs(x*csc(x) = 0)"] {
         let got = shown(input);
@@ -84,11 +84,11 @@ fn cas1_every_builtin_function_keeps_its_domain() {
         "log(3, x)",
         "log(x, 3)",
         "sqrt(x)",
-        "root(x, 2)",
-        "root(x, 4)",
-        "root(x, -2)",
-        "root(x, -3)",
-        "root(3, x)",
+        "nroot(x, 2)",
+        "nroot(x, 4)",
+        "nroot(x, -2)",
+        "nroot(x, -3)",
+        "nroot(3, x)",
         "asin(x)",
         "acos(x)",
         "acosh(x)",
@@ -170,7 +170,7 @@ fn cas2_no_limit_where_the_function_does_not_exist() {
         ("Grense(1/ln(x); x, -∞)", &[]),
         ("Grense(asin(x); x, ∞)", &[]),
         ("Grense(1/sqrt(5 - x); x, ∞)", &[]),
-        ("Grense(root(x, 4)/x; x, -∞)", &[]),
+        ("Grense(nroot(x, 4)/x; x, -∞)", &[]),
     ]);
     exact(&[
         ("Grense(1/sqrt(x); x, ∞)", "0"),

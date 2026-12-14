@@ -53,7 +53,7 @@ const FUNCTIONS: KeyDef[][] = [
   ["sin", "cos", "tan", "asin", "acos", "atan"].map((n) => call(n)),
   [call("ln"), call("lg"), call("log", ", "), call("exp"), call("sqrt"), call("cbrt")],
   [call("abs"), call("floor"), call("ceil"), call("round"), call("min", ", "), call("max", ", ")],
-  [call("nCr", ", "), call("nPr", ", "), call("root", ", "), ...plain("!", "%", ",")],
+  [call("nCr", ", "), call("nPr", ", "), call("nroot", ", "), ...plain("!", "%", ",")],
   EDITING,
 ];
 

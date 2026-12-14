@@ -154,11 +154,10 @@ impl Session {
         for name in &names {
             ctx.define_variable(name.clone());
         }
-        let parsed =
-            parse_with(text, &ctx).and_then(|expr| match crate::errors::ambiguity(&expr) {
-                Some(message) => Err(ParseError { message, span: Span::new(0, text.len()) }),
-                None => Ok(expr),
-            });
+        let parsed = match crate::errors::renamed_root(text) {
+            Some(message) => Err(ParseError { message, span: Span::new(0, text.len()) }),
+            None => parse_with(text, &ctx),
+        };
         let expr = match parsed {
             Ok(expr) => expr,
             Err(ParseError { message, span }) => {

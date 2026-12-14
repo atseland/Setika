@@ -567,7 +567,7 @@ fn command(
                 }
                 check_balanced(&index, *open)?;
                 let radicand = argument(nodes.get(close + 1), span)?;
-                out.word("root");
+                out.word("nroot");
                 out.boxed(&format!("({radicand}, {index})"));
                 return Ok(close + 2);
             }

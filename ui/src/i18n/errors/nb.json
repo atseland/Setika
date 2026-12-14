@@ -644,7 +644,7 @@
   "error.file.linkLoop": "for mange symbolske lenker etter hverandre",
   "error.file.noName": "stien mangler filnavn",
   "error.file.tooManyDamaged": "for mange skadede kopier",
-  "error.rootAmbiguous": "«root(a, n)» med liten forbokstav er n-te rot og trenger to argumenter, for eksempel root(8, 3). Mente du nullpunktene? Skriv Nullpunkt(f) eller Root(f).",
+  "error.rootRenamed": "«root» finnes ikke. Skriv nroot(8, 3) for n-te rot, eller Nullpunkt(f) (engelsk Zeros(f)) for nullpunktene.",
   "error.enginePanic": "Motoren fikk en intern feil. Handlingen ble avbrutt.",
   "error.exam.noOpening": "filer kan ikke åpnes i eksamensmodus",
   "error.exam.noLinks": "lenker kan ikke åpnes i eksamensmodus",
