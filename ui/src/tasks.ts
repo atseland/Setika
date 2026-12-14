@@ -14,12 +14,12 @@ import { inform, warnUser } from "./toast";
 import { call, logError, reasonText } from "./transport";
 
 const taskApi = {
-  select: (id: number) => call<TaskList>("task_select", { id }),
-  add: () => call<TaskList>("task_add", {}),
-  rename: (id: number, name: string) => call<TaskList>("task_rename", { id, name }),
-  move: (id: number, to: number) => call<TaskList>("task_move", { id, to }),
-  remove: (id: number) => call<TaskList>("task_delete", { id }),
-  restore: () => call<TaskList>("task_restore", {}),
+  select: (id: number) => call("task_select", { id }),
+  add: () => call("task_add", {}),
+  rename: (id: number, name: string) => call("task_rename", { id, name }),
+  move: (id: number, to: number) => call("task_move", { id, to }),
+  remove: (id: number) => call("task_delete", { id }),
+  restore: () => call("task_restore", {}),
 };
 
 /** Feilen fra motoren, på valgt språk. */
@@ -90,7 +90,7 @@ async function switchNow(action: () => Promise<TaskList>): Promise<boolean> {
 export async function settledTask(id: number): Promise<Task | undefined> {
   try {
     await flushEdits();
-    const list = await call<TaskList>("task_list", {});
+    const list = await call("task_list", {});
     setTaskList(list);
     return list.tasks.find((task) => task.id === id);
   } catch (reason) {

@@ -47,7 +47,7 @@ export async function snapshot3d(scale: number, transparent: boolean): Promise<H
 /** Figuren bruker oppgavens kamera og bare de inkluderte objektene i deloppgaven. */
 export async function answerPicture(source: number, letter: string | null, saved: Orbit | null) {
   const camera = saved ?? HOME;
-  const scene = call<Scene>("answer_scene", { source, letter, view: viewBox(camera) });
+  const scene = call("answer_scene", { source, letter, view: viewBox(camera) });
   const canvas = await paintScene(camera, { width: 480, height: 340 }, 2, false, scene);
   return pngUrl(canvas);
 }

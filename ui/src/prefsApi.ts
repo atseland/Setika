@@ -13,7 +13,6 @@ import type {
   LayoutState,
   ViewState,
   ViewUpdate,
-  ViewAck,
   Dash,
   PointStyle,
   LabelContent,
@@ -23,7 +22,6 @@ import type {
   ExamStatus,
   ExamSummary,
   ExamEventKind,
-  Done,
 } from "./generated/dto";
 export type {
   RoundingMode,
@@ -49,29 +47,29 @@ export type {
 };
 
 export const prefsApi = {
-  appSettings: () => call<AppSettings>("app_settings"),
-  setAppSettings: (settings: AppSettings) => call<AppSettings>("set_app_settings", { settings }),
-  setSettings: (settings: DocSettings) => call<DocSettings>("set_settings", { settings }),
-  viewState: () => call<ViewState>("view_state"),
-  setViewState: (update: ViewUpdate) => call<ViewAck>("set_view_state", { update }),
-  objectProps: (ids: number[]) => call<ObjectProps[]>("object_props", { ids }),
+  appSettings: () => call("app_settings"),
+  setAppSettings: (settings: AppSettings) => call("set_app_settings", { settings }),
+  setSettings: (settings: DocSettings) => call("set_settings", { settings }),
+  viewState: () => call("view_state"),
+  setViewState: (update: ViewUpdate) => call("set_view_state", { update }),
+  objectProps: (ids: number[]) => call("object_props", { ids }),
   moveSlider: (id: number, x: number, y: number, gesture: number) =>
-    call<boolean>("move_slider", { id, x, y, gesture }),
-  renderSvg: (request: ImageRequest) => call<string>("render_svg", { ...request }),
-  saveSvg: (request: ImageRequest) => call<Done>("export_svg", { ...request }),
+    call("move_slider", { id, x, y, gesture }),
+  renderSvg: (request: ImageRequest) => call("render_svg", { ...request }),
+  saveSvg: (request: ImageRequest) => call("export_svg", { ...request }),
   savePng: (data: string, request?: ImageRequest, pdf = false) =>
-    call<Done>(pdf ? "export_graphic_pdf" : "export_png", { data, request }),
-  saveMarkdown: () => call<Done>("export_markdown"),
-  saveCsv: () => call<Done>("export_csv"),
+    call(pdf ? "export_graphic_pdf" : "export_png", { data, request }),
+  saveMarkdown: () => call("export_markdown"),
+  saveCsv: () => call("export_csv"),
   examStart: (blockPaste: boolean) =>
-    call<ExamStatus>("exam_start", {
+    call("exam_start", {
       blockPaste,
       utcOffsetMinutes: -new Date().getTimezoneOffset(),
     }),
-  examStatus: () => call<ExamStatus>("exam_status"),
-  examEvent: (kind: ExamEventKind) => call<ExamStatus>("exam_event", { kind }),
-  examEnd: () => call<ExamSummary>("exam_end"),
-  saveExamLog: () => call<Done>("exam_save_log"),
-  examSummary: () => call<ExamSummary | null>("exam_summary"),
-  examLogSeen: () => call<ExamStatus>("exam_log_seen"),
+  examStatus: () => call("exam_status"),
+  examEvent: (kind: ExamEventKind) => call("exam_event", { kind }),
+  examEnd: () => call("exam_end"),
+  saveExamLog: () => call("exam_save_log"),
+  examSummary: () => call("exam_summary"),
+  examLogSeen: () => call("exam_log_seen"),
 };

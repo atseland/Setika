@@ -1,13 +1,12 @@
 // Veien mellom mattefeltets LaTeX og motorens tekstsyntaks (B15, brukerens valg b og c). Dette er
 // det eneste stedet som kaller `latex_to_input` og `input_to_latex`. Utkast, filer og angre bruker
 // tekstformen; LaTeX finnes bare i feltet.
-import type { InputLatex, LatexInput } from "../generated/dto";
 import { call } from "../transport";
 
 /** Feltets LaTeX som tekst motoren leser. Kaster motorens feil (`latex.*`) når LaTeX-en ikke kan leses. */
 export async function latexToInput(latex: string): Promise<string> {
   if (latex.trim() === "") return "";
-  return (await call<LatexInput>("latex_to_input", { latex })).text;
+  return (await call("latex_to_input", { latex })).text;
 }
 
 /**
@@ -17,7 +16,7 @@ export async function latexToInput(latex: string): Promise<string> {
  */
 export async function inputToLatex(text: string): Promise<string | null> {
   if (text.trim() === "") return "";
-  return (await call<InputLatex>("input_to_latex", { text })).latex;
+  return (await call("input_to_latex", { text })).latex;
 }
 
 /**

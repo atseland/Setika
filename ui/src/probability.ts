@@ -25,7 +25,6 @@ import type {
   TestOutcome,
   TestReply,
   Tick,
-  CasResult,
 } from "./generated/dto";
 export type {
   Mode,
@@ -53,15 +52,15 @@ export { DISTRIBUTIONS };
 export const fieldErrorText = (error: FieldError) => errorText(error);
 
 export const probabilityApi = {
-  settings: () => call<Settings>("probability_settings"),
-  save: (settings: Settings) => call<boolean>("probability_save", { settings }),
+  settings: () => call("probability_settings"),
+  save: (settings: Settings) => call("probability_save", { settings }),
   compute: (settings: Settings, target: string | null = null) =>
-    call<Computed>("probability_compute", { settings, target }),
+    call("probability_compute", { settings, target }),
   nudge: (settings: Settings, bound: BoundKey, up: boolean) =>
-    call<Settings | null>("probability_nudge", { settings, bound, up }),
-  test: (test: TestSettings) => call<TestReply>("probability_test", { test }),
+    call("probability_nudge", { settings, bound, up }),
+  test: (test: TestSettings) => call("probability_test", { test }),
   /** Utregningen som er vist, som en post nederst i CAS-loggen (B20). */
-  post: (settings: Settings) => call<CasResult>("probability_post", { settings }),
+  post: (settings: Settings) => call("probability_post", { settings }),
 };
 
 // Tilstand.

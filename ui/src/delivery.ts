@@ -27,10 +27,10 @@ export const [deliveryMode, setDeliveryMode] = createSignal<DeliveryMode>("work"
 export const deliveryApi = {
   view: async () => {
     await flushView();
-    return call<DeliveryView>("delivery_view");
+    return call("delivery_view");
   },
-  setHeader: (header: DeliveryHeader) => call<Record<string, never>>("delivery_set_header", header),
-  setLog: (attached: boolean) => call<Record<string, never>>("delivery_set_log", { attached }),
+  setHeader: (header: DeliveryHeader) => call("delivery_set_header", header),
+  setLog: (attached: boolean) => call("delivery_set_log", { attached }),
 };
 
 /** Toppteksten som er skrevet, men ikke bekreftet av motoren (speilet fra `pending`). */
@@ -135,7 +135,7 @@ export async function exportPdf(): Promise<void> {
           );
         });
       }
-      const { done } = await call<{ done: boolean }>("export_pdf", {
+      const { done } = await call("export_pdf", {
         revision: view.revision,
         pages,
       });

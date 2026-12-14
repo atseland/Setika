@@ -16,14 +16,16 @@ pub struct Entry {
     pub input: bool,
     /// Navnet på en liste over verdiene, for enumer uten data.
     pub list: Option<&'static str>,
+    /// Argumentene til en kommando: alle `Option`-felt kan utelates, og `null` er tillatt.
+    pub args: bool,
 }
 
 pub const fn out(file: &'static str, rust: &'static str, ts: &'static str) -> Entry {
-    Entry { file, rust, ts, input: false, list: None }
+    Entry { file, rust, ts, input: false, list: None, args: false }
 }
 
 pub const fn input(file: &'static str, rust: &'static str, ts: &'static str) -> Entry {
-    Entry { file, rust, ts, input: true, list: None }
+    Entry { file, rust, ts, input: true, list: None, args: false }
 }
 
 pub const fn listed(
@@ -32,7 +34,7 @@ pub const fn listed(
     ts: &'static str,
     list: &'static str,
 ) -> Entry {
-    Entry { file, rust, ts, input: false, list: Some(list) }
+    Entry { file, rust, ts, input: false, list: Some(list), args: false }
 }
 
 #[derive(Default)]
@@ -137,18 +139,39 @@ fn is_unknown_fields(ty: &Type) -> bool {
     matches!(ty, Type::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "UnknownFields"))
 }
 
-/// Alle elementene i filen, også dem i moduler og funksjoner på øverste nivå.
+/// Alle elementene i filen, også dem i moduler. Typer deklarert inne i funksjoner (argumentene til
+/// en kommando som står i grenen sin) kommer til slutt, så en type på øverste nivå med samme navn
+/// går foran.
 fn flatten(items: Vec<Item>, into: &mut Vec<Item>) {
+    let mut local = Vec::new();
+    flatten_into(items, into, &mut local);
+    into.extend(local);
+}
+
+fn flatten_into(items: Vec<Item>, into: &mut Vec<Item>, local: &mut Vec<Item>) {
     for item in items {
         match item {
             Item::Mod(module) => {
                 if let Some((_, inner)) = module.content {
-                    flatten(inner, into);
+                    flatten_into(inner, into, local);
                 }
             }
+            Item::Fn(function) => local_items(&function.block, local),
             other => into.push(other),
         }
     }
+}
+
+/// Elementene som står i blokken, og i blokkene under den (grener i en `match`).
+fn local_items(block: &syn::Block, into: &mut Vec<Item>) {
+    use syn::visit::Visit;
+    struct Collect<'a>(&'a mut Vec<Item>);
+    impl<'ast> Visit<'ast> for Collect<'_> {
+        fn visit_item(&mut self, item: &'ast Item) {
+            self.0.push(item.clone());
+        }
+    }
+    Collect(into).visit_block(block);
 }
 
 impl Source<'_> {
@@ -172,7 +195,15 @@ impl Source<'_> {
         }
         match found.as_slice() {
             [one] => one.ts,
-            [] => panic!("{at}: typen {rust} står ikke i listen over typer"),
+            // Et alias i Rust (`crate::ProtocolFormat`) har navnet grensesnittet bruker.
+            [] => match (
+                self.entries.iter().find(|e| e.ts == rust),
+                CONTRACT_TYPES.iter().find(|(name, _)| *name == rust),
+            ) {
+                (Some(entry), _) => entry.ts,
+                (None, Some((_, ts))) => ts,
+                (None, None) => panic!("{at}: typen {rust} står ikke i listen over typer"),
+            },
             _ => panic!("{at}: {rust} finnes flere steder; legg inn en overstyring"),
         }
     }
@@ -267,17 +298,21 @@ impl Source<'_> {
             let name = serde.rename.clone().unwrap_or_else(|| renamed(&own, rule, false, &at));
             let key = format!("{owner}.{name}");
             let option = option_of(&field.ty);
-            let optional =
-                if entry.input { container_default || serde.default } else { serde.optional };
-            // Et felt som kan utelates, sender aldri `null`.
-            let ty = match option.filter(|_| optional) {
+            // Serde leser et manglende `Option`-felt som `None`, og grensesnittet sender `null`.
+            let optional = if entry.input {
+                container_default || serde.default || (entry.args && option.is_some())
+            } else {
+                serde.optional
+            };
+            // Et felt som kan utelates, sender aldri `null` (utenom i kommandoargumenter).
+            let ty = match option.filter(|_| optional && !entry.args) {
                 Some(inner) => inner,
                 None => &field.ty,
             };
             let ts = match self.overrides.get(key.as_str()) {
                 Some(given) => {
                     self.used.borrow_mut().push(key.clone());
-                    let nullable = option.is_some() && !optional;
+                    let nullable = option.is_some() && (!optional || entry.args);
                     if nullable { format!("{given} | null") } else { (*given).to_owned() }
                 }
                 None => self.ts(ty, entry.file, generics, &at),
@@ -459,4 +494,145 @@ pub fn declarations(
         assert!(used.iter().any(|u| u == key), "overstyringen «{key}» treffer ikke noe felt");
     }
     all.join("\n")
+}
+
+/// Typer som `contract.ts` eier (listene fra Rust), så de ikke deklareres en gang til i `dto.ts`.
+pub const CONTRACT_TYPES: &[(&str, &str)] = &[("Language", "Language"), ("ViewId", "ViewId")];
+
+/// Hva en kommando tar inn.
+pub enum Args {
+    /// Ingen argumenter (eller de leses ikke).
+    None,
+    /// En struct i Rust-kilden (også en som står inne i en funksjon), skrevet ut feltene sine.
+    Rust(&'static str, &'static str),
+    /// Skrevet for hånd i tabellen: skallets kommandoer har ingen struct i `skolecas-api`.
+    Raw(&'static str),
+}
+
+/// Argumentene og svaret til én kommando.
+pub struct Signature {
+    pub command: &'static str,
+    pub args: Args,
+    /// En Rust-type (`Vec<ObjectDto>`, `Option<PickDto>`, `()`), eller `ts:` foran TypeScript som
+    /// er skrevet for hånd (svar uten navngitt type i Rust).
+    pub reply: &'static str,
+}
+
+/// Navn fra `known` som står i `text`, sortert, for importlinjen.
+fn names_in(text: &str, known: &[&str]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let mut word = String::new();
+    for c in text.chars().chain(std::iter::once(' ')) {
+        if c.is_alphanumeric() || c == '_' {
+            word.push(c);
+        } else {
+            if known.contains(&word.as_str()) && !found.contains(&word) {
+                found.push(word.clone());
+            }
+            word.clear();
+        }
+    }
+    found.sort();
+    found
+}
+
+/// `Commands`-kartet: argumenter og svar per kommando, med typene fra `dto.ts`. Argumentene
+/// skrives ut felt for felt, siden structene er private og navnene deres er like på tvers av
+/// moduler (`Id`, `Range`, `Save`).
+pub fn commands(
+    crates: &Path,
+    types: &[Entry],
+    overrides: &[(&'static str, &'static str)],
+    signatures: &[Signature],
+) -> String {
+    let mut files = BTreeMap::new();
+    let load = |files: &mut BTreeMap<&'static str, Vec<Item>>, file: &'static str| {
+        files.entry(file).or_insert_with(|| {
+            let path = crates.join(file);
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let parsed = syn::parse_file(&text).unwrap_or_else(|e| panic!("{file}: {e}"));
+            let mut items = Vec::new();
+            flatten(parsed.items, &mut items);
+            items
+        });
+    };
+    for entry in types {
+        load(&mut files, entry.file);
+    }
+    for signature in signatures {
+        if let Args::Rust(file, _) = signature.args {
+            load(&mut files, file);
+        }
+    }
+    let source = Source {
+        entries: types,
+        overrides: overrides.iter().copied().collect(),
+        used: Default::default(),
+        files,
+    };
+    let mut body = String::new();
+    let mut text = String::new();
+    for signature in signatures {
+        let at = signature.command;
+        let args = match signature.args {
+            Args::None => "object".to_owned(),
+            Args::Raw(ts) => ts.to_owned(),
+            Args::Rust(file, rust) => {
+                let entry = Entry { file, rust, ts: rust, input: true, list: None, args: true };
+                source.inline_struct(&entry)
+            }
+        };
+        let reply = match signature.reply.strip_prefix("ts:") {
+            Some(ts) => ts.trim().to_owned(),
+            None if signature.reply == "()" => "null".to_owned(),
+            None => {
+                let ty: Type = syn::parse_str(signature.reply)
+                    .unwrap_or_else(|e| panic!("{at}: svartypen «{}»: {e}", signature.reply));
+                source.ts(&ty, "", &[], at)
+            }
+        };
+        body.push_str(&format!("  {at}: {{\n    args: {args};\n    reply: {reply};\n  }};\n"));
+        text.push_str(&format!("{args} {reply} "));
+    }
+    let contract: Vec<&str> = CONTRACT_TYPES.iter().map(|(_, ts)| *ts).collect();
+    let from_contract = names_in(&text, &contract);
+    let all: Vec<&str> = types.iter().map(|e| e.ts).collect();
+    let from_dto = names_in(&text, &all);
+    let mut imports = String::new();
+    if !from_contract.is_empty() {
+        imports.push_str(&format!(
+            "import type {{ {} }} from \"./contract\";\n",
+            from_contract.join(", ")
+        ));
+    }
+    imports.push_str(&format!("import type {{ {} }} from \"./dto\";\n", from_dto.join(", ")));
+    format!("{imports}\nexport interface Commands {{\n{body}}}\n")
+}
+
+impl Source<'_> {
+    /// Feltene i argumentstructen som `{ felt: type; … }`; felt som er flatet inn, legges til som
+    /// `X & {…}`.
+    fn inline_struct(&self, entry: &Entry) -> String {
+        let Item::Struct(s) = self.item(entry) else {
+            panic!("{}: argumentene må være en struct", entry.rust);
+        };
+        let serde = serde_of(&s.attrs, entry.rust);
+        let (fields, flat) = self.fields(
+            &s.fields,
+            entry,
+            entry.rust,
+            serde.rename_all.as_deref(),
+            serde.default,
+            &[],
+        );
+        let own = if fields.is_empty() {
+            String::new()
+        } else {
+            let lines: Vec<String> = fields.into_iter().map(|(_, line)| line).collect();
+            format!("{{ {} }}", lines.join("; "))
+        };
+        let all: Vec<String> = flat.into_iter().chain((!own.is_empty()).then_some(own)).collect();
+        if all.is_empty() { "object".to_owned() } else { all.join(" & ") }
+    }
 }

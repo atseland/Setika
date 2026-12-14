@@ -1,7 +1,6 @@
 // Flyten i grensesnittet: beskjeder med «Angre», og de motorkommandoene den trenger
 // (crates/skolecas-api/src/flow.rs og sheet/clipboard.rs).
 import { t } from "./i18n";
-import type { SheetReply } from "./sheet";
 import { change, documentState, pauseAll } from "./state";
 import "./styles/flow.css";
 import { inform } from "./toast";
@@ -12,16 +11,16 @@ export type { DeleteReport };
 
 export const flowApi = {
   /** Ta et øyeblikksbilde av området; gir teksten til utklippstavlen. */
-  sheetClip: (range: string, cut: boolean) => call<string>("sheet_clip", { range, cut }),
+  sheetClip: (range: string, cut: boolean) => call("sheet_clip", { range, cut }),
   /** Lim inn: fra øyeblikksbildet når teksten er den som ble kopiert her. */
   sheetPasteClip: (destination: string, text: string) =>
-    call<SheetReply>("sheet_paste_clip", { destination, text }),
-  deleteReporting: (id: number) => call<DeleteReport | null>("delete_reporting", { id }),
+    call("sheet_paste_clip", { destination, text }),
+  deleteReporting: (id: number) => call("delete_reporting", { id }),
   /** Angre, men bare hvis innholdet fortsatt har nummeret `revision`. */
-  undoAt: (revision: number) => call<boolean>("undo_at", { revision }),
+  undoAt: (revision: number) => call("undo_at", { revision }),
   nudgePoint: (id: number, delta: [number, number, number], unitsPerPx: number) =>
-    call<boolean>("nudge_point", { id, delta, unitsPerPx }),
-  statsColumns: (range: string) => call<number[]>("stats_columns", { range }),
+    call("nudge_point", { id, delta, unitsPerPx }),
+  statsColumns: (range: string) => call("stats_columns", { range }),
 };
 
 /**

@@ -8,7 +8,7 @@
 import { createSignal } from "solid-js";
 import { createDraft, type Draft } from "./draft";
 import { leavingDocument, onNewDocument, onPendingEdits, onUnsentEdits } from "./documentScope";
-import type { AnswerView, Bounds, Figure, SurfaceKind, TaskList } from "./generated/dto";
+import type { Bounds, SurfaceKind, TaskList } from "./generated/dto";
 import { checkBeforeClosing } from "./python/store";
 import { change, followingEngine, onEngineRestart, refresh, setTaskList, taskList } from "./state";
 import { call, EngineFailure } from "./transport";
@@ -27,7 +27,7 @@ export const outdated = (reason: unknown) =>
 
 /** Med `task` gjelder kallet den oppgaven; motoren avviser det når en annen er valgt. */
 export const answerApi = {
-  view: () => call<AnswerView>("answer_view"),
+  view: () => call("answer_view"),
   attach: (kind: "sheet" | "python", enabled: boolean) =>
     change(call("answer_attachments", { task: taskList().active, [kind]: enabled })),
   /** `bounds` mens eleven justerer; `fitted` viser det tilpassede selv om et valgt er lagret. */
@@ -39,7 +39,7 @@ export const answerApi = {
     fitted = false,
     task?: number,
   ) =>
-    call<Figure>("answer_figure", {
+    call("answer_figure", {
       letter,
       widthPx,
       heightPx,
@@ -48,7 +48,7 @@ export const answerApi = {
       ...(task ? { task } : {}),
     }),
   setFigure: (letter: string | null, bounds: Bounds | null, task?: number) =>
-    call<Record<string, never>>("answer_set_figure", { letter, bounds, ...(task ? { task } : {}) }),
+    call("answer_set_figure", { letter, bounds, ...(task ? { task } : {}) }),
 };
 
 /** Utkastet til ett svarfelt; tidtaker, sending og avvisning ligger i `draft.ts`. */
@@ -76,7 +76,7 @@ function fieldFor(task: number, letter: string): Field {
       // Oppgaven festes i kallet: er en annen valgt når det kommer fram, avviser motoren det heller
       // enn å skrive svaret i feil oppgave.
       send: async (text) => {
-        const list = await call<TaskList>("answer_set", { letter, text, task });
+        const list = await call("answer_set", { letter, text, task });
         setTaskList(list);
       },
       confirmed: (text) => {

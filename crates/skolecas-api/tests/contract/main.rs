@@ -6,6 +6,7 @@
 //! ```
 
 mod commands;
+mod signatures;
 mod typescript;
 
 use std::path::PathBuf;
@@ -271,6 +272,14 @@ const OVERRIDES: &[(&str, &str)] = &[
     ("TestSettings.alternative", "TestSide"),
 ];
 
+/// Som `OVERRIDES`, men for argumentstructene i kommandoene (nøkkelen er Rust-navnet).
+const ARG_OVERRIDES: &[(&str, &str)] = &[
+    ("Request.view", "ViewBox"),
+    ("Values.start", "number | string"),
+    ("Values.end", "number | string"),
+    ("Values.step", "number | string"),
+];
+
 /// Navnene overstyringene over henter fra `contract.ts`.
 const PRELUDE: &str = r#"import type { Distribution, Language, Theme, ViewId } from "./contract";
 
@@ -328,6 +337,14 @@ fn view_commands() -> String {
 fn generated_types_are_up_to_date() {
     let types = typescript::declarations(&root().join("crates"), TYPES, OVERRIDES);
     check("dto.ts", &format!("{HEADER}{PRELUDE}\n{types}"));
+}
+
+#[test]
+fn generated_command_map_is_up_to_date() {
+    let overrides = [OVERRIDES, ARG_OVERRIDES].concat();
+    let map =
+        typescript::commands(&root().join("crates"), TYPES, &overrides, signatures::SIGNATURES);
+    check("commands.ts", &format!("{HEADER}{map}"));
 }
 
 #[test]

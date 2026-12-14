@@ -4,6 +4,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "./generated/contract";
+import type { Commands } from "./generated/commands";
 import type { EngineError, SurfaceKind } from "./generated/dto";
 import { errorText, t } from "./i18n";
 import { carriedThroughQueues, serial } from "./queue";
@@ -246,18 +247,43 @@ function onItsSurface(command: Command, args: object): object {
   return withTask({ ...args, surface: currentSurface() });
 }
 
-export function call<T>(command: Command, args: object = {}): Promise<T> {
+/** Det grensesnittet legger til for alle motorkommandoer; motoren tar det ut igjen (`rpc::call`). */
+interface Envelope {
+  surface?: SurfaceKind;
+  task?: number;
+}
+type Args<C extends keyof Commands> = Commands[C]["args"] & Envelope;
+/** Kommandoer uten påkrevde felt kan kalles uten argumenter. */
+type CallArgs<C extends keyof Commands> =
+  // oxlint-disable-next-line typescript/no-empty-object-type -- tester om alle feltene er valgfrie
+  {} extends Args<C> ? [args?: Args<C>] : [args: Args<C>];
+
+// `Command` (listene i kontrakten) og `Commands` (signaturene) skal ha de samme navnene; Rust-testen
+// `every_command_has_one_signature` krever det, og her feiler `tsc` hvis filene ikke er fra samme kjøring.
+type SameNames = [Command] extends [keyof Commands]
+  ? [keyof Commands] extends [Command]
+    ? true
+    : never
+  : never;
+export const commandNamesAgree: SameNames = true;
+
+/** Send en kommando. Argumentene og svaret er typene Rust oppgir for kommandoen (`generated/commands.ts`). */
+export function call<C extends keyof Commands>(
+  command: C,
+  ...args: CallArgs<C>
+): Promise<Commands[C]["reply"]>;
+export function call(command: Command, args: object = {}): Promise<unknown> {
   // Skallets egne kommandoer (`SHELL_COMMANDS`) går ikke til motoren.
   if (inApp && (command === "close_window" || command === "check_before_closing"))
-    return reported(invoke<T>(command, args as Record<string, unknown>));
+    return reported(invoke<unknown>(command, args as Record<string, unknown>));
   if (inApp && FILE_COMMANDS.includes(command))
-    return reported(invoke<T>("file", { command, args: withTask(args) }));
+    return reported(invoke<unknown>("file", { command, args: withTask(args) }));
   const sent = onItsSurface(command, args);
-  if (!inApp) return post<T>(command, sent);
+  if (!inApp) return post<unknown>(command, sent);
   // Motorkommandoer køes i skallet og kjøres på en egen tråd; svaret kommer på kanalen.
-  return new Promise<T>((resolve, reject) => {
-    const reply = new Channel<{ ok?: T; error?: EngineError }>();
-    reply.onmessage = (m) => (m.error != null ? reject(engineError(m.error)) : resolve(m.ok as T));
+  return new Promise<unknown>((resolve, reject) => {
+    const reply = new Channel<{ ok?: unknown; error?: EngineError }>();
+    reply.onmessage = (m) => (m.error != null ? reject(engineError(m.error)) : resolve(m.ok));
     invoke("engine", { command, args: sent, reply }).catch(reject);
   });
 }
