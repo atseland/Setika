@@ -24,13 +24,21 @@ describe("glidere som raden eier", () => {
     assert.equal((await t.casRows()).length, 1);
     const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
     await slider.waitFor();
-    await t.casLine(1).locator(".slider-navn", { hasText: "a" }).waitFor();
+    // Navnet står sammen med verdien (visningsnavnet a, ikke det skjulte).
+    await t
+      .casLine(1)
+      .locator(".slider-navn", { hasText: /^a = 1$/ })
+      .waitFor();
     const row = await t.casType("Løs(f(x) = 0; x)");
     const before = (await outputs())[row - 1];
     assert.ok(before?.includes("0"), before);
 
     await slider.fill("3");
     await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
+    await t
+      .casLine(1)
+      .locator(".slider-navn", { hasText: /^a = 3$/ })
+      .waitFor();
     // Grafen til f følger glideren; raden under og definisjonen står symbolsk.
     const [line] = await t.drawn((await t.named("f")).id);
     const [x, y] = line.points[0];
@@ -83,5 +91,34 @@ describe("glidere som raden eier", () => {
     // Å skrive det skjulte navnet gir «Ukjent navn».
     const hidden = await t.casType("a_r1 + 1", { rejected: true });
     assert.match(await t.casError(hidden).innerText(), /Ukjent navn/);
+  });
+
+  it("et drag i flere steg med musa avbrytes ikke, og grensefeltene blir åpne", async () => {
+    await t.casTypeWithSliders("f(x) := a x^2");
+    const line = t.casLine(1);
+    await line.getByRole("button", { name: "Intervall og steg" }).click();
+    const max = line.getByRole("textbox", { name: "Største verdi" });
+    await max.waitFor();
+    const slider = line.getByRole("slider", { name: "Glider a" });
+    // Elementet merkes, så det synes om øyeblikksbildet bytter det ut midt i draget.
+    await slider.evaluate((el) => {
+      el.dataset.keep = "ja";
+    });
+    const start = (await t.rowSlider("a")).slider.value;
+    const box = await slider.boundingBox();
+    const y = box.y + box.height / 2;
+    await t.page.mouse.move(box.x + box.width * ((start + 5) / 10), y);
+    await t.idle();
+    await t.page.mouse.down();
+    for (let i = 1; i <= 8; i++) {
+      await t.page.mouse.move(box.x + box.width * (0.6 + (0.38 * i) / 8), y);
+      await t.page.waitForTimeout(60);
+    }
+    await t.page.mouse.up();
+    await t.idle();
+    const end = (await t.rowSlider("a")).slider.value;
+    assert.ok(end - start >= 2, `verdien gikk fra ${start} til ${end}`);
+    assert.equal(await slider.getAttribute("data-keep"), "ja", "glideren ble byttet ut");
+    assert.ok(await max.isVisible(), "grensefeltet lukket seg");
   });
 });

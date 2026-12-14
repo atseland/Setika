@@ -20,7 +20,7 @@ export default function SliderControl(props: {
   /** Objektet glideren styrer; for en radglider er navnet visningsnavnet (`a`). */
   object: Pick<ObjectDto, "id" | "name">;
   slider: NonNullable<ObjectDto["slider"]>;
-  /** Skriv navnet foran glideren (radglidere har ingen egen rad som viser det). */
+  /** Skriv navnet og verdien foran glideren (radglidere har ingen egen rad som viser dem). */
   showName?: boolean;
 }) {
   const [editing, setEditing] = createSignal(false);
@@ -69,7 +69,9 @@ export default function SliderControl(props: {
           <Icon name={isPlaying() ? "pause" : "play"} />
         </button>
         <Show when={props.showName}>
-          <span class="slider-navn">{name()}</span>
+          <span class="slider-navn">
+            {name()} = {minus(Number(slider().value.toPrecision(12)))}
+          </span>
         </Show>
         <span class="slider-grense" aria-hidden="true">
           {minus(slider().min)}

@@ -414,3 +414,56 @@ fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_
     assert!(point.text.starts_with("A = "), "{}", point.text);
     assert!(!s.objects().iter().any(|o| o.text.contains("_r")), "ingen skjult navn");
 }
+
+/// F6: en rad skrevet om til et annet navn og gitt glidere igjen, mister den gamle glideren i samme
+/// angresteg.
+#[test]
+fn rewriting_to_another_name_and_making_sliders_again_drops_the_old_slider() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1).len(), 1);
+    // Grafen bygger på `a` til «Lag glidere» er trykket, så den gamle glideren blir stående.
+    eval(&mut s, 1, "f(x) := b x");
+    make_sliders(&mut s, 1);
+    let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names, ["b"]);
+    assert_eq!(s.construction().objects().count(), 2);
+    // Ett angresteg tar tilbake `a`.
+    assert!(s.undo());
+    let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names, ["a"]);
+}
+
+/// F2: `Bytt` på en funksjon som bygger på f via en annen funksjon, bytter også glideren til f.
+#[test]
+fn substitute_reaches_the_sliders_of_f_through_other_functions() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    let h = eval(&mut s, 3, "h(x) := Bytt(g(x); a = 3)");
+    assert!(h.shown, "{h:?}");
+    set(&mut s, 1, "a", 5.0);
+    let points = graph(&s, 3);
+    assert!(points.iter().all(|p| (p[1] - (3.0 * p[0] + 1.0)).abs() < 1e-6), "{points:?}");
+}
+
+/// F3: to rader eier hver sin `a`; `Bytt(f(x) + g(x); a = 3)` bytter begge.
+#[test]
+fn substitute_replaces_every_slider_with_that_name_the_graph_depends_on() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    let h = eval(&mut s, 3, "h(x) := Bytt(f(x) + g(x); a = 3)");
+    assert!(h.shown, "{h:?}");
+    set(&mut s, 1, "a", 5.0);
+    set(&mut s, 2, "a", -4.0);
+    let points = graph(&s, 3);
+    assert!(
+        points.iter().all(|p| (p[1] - (3.0 * p[0] + 3.0 * p[0] * p[0])).abs() < 1e-6),
+        "{points:?}"
+    );
+}

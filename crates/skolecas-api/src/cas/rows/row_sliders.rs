@@ -68,10 +68,12 @@ pub(crate) fn make_sliders(
             let sides = companions(c, rows, id);
             c.edit_input_with(id, expr, SLIDERS_ON_ENTER)?;
             drop_old_sides(c, &sides);
-            Ok(())
         }
-        None => set_shown(c, rows, row, true),
+        None => set_shown(c, rows, row, true)?,
     }
+    // Raden er skrevet om (`a x` til `b x`) mens grafen stod igjen: gliderne den ikke bruker lenger,
+    // og som ingenting bygger på nå, går med i samme angresteg.
+    drop_unused_sliders(c, rows, row)
 }
 
 /// Gliderne raden eier som ikke lenger står i teksten (raden er skrevet om), går med. Bygger noe

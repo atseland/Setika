@@ -83,8 +83,10 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   `a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic`).
   `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
   glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene. Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
-  `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til det skjulte navnet i grafen
-  (`source::with_foreign_keys`), så `g` ikke følger `f`.
+  `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til de skjulte navnene i grafen
+  (`source::with_foreign_keys`): alle glidere med navnet `a` som grafen hviler på, også via andre
+  funksjoner, får hver sin likning, så `g` ikke følger `f`. «Lag glidere» rydder glidere raden ikke
+  bruker lenger (en rad skrevet om fra `a x` til `b x`) i samme angresteg.
 - **Skjulte navn vises aldri.** Alt eleven ser (objekttekst og LaTeX, svarlinjer, feilmeldinger,
   a11y-lista, navneforslag) har `a`, ikke `a_r1` (`Display` i `row_sliders.rs`); radgliderne står ikke
   i `Session::objects()`, bare i `CasRowDto::row_sliders`. Skriver eleven `a_r1` i en CAS-rad, er det

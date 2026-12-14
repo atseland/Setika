@@ -2,7 +2,7 @@
 // den eier (`f(x) := a x^2` med «Lag glidere»). Dra, spill av og endre grensene. «Bruk verdiene»
 // legger raden med verdiene satt inn i inntastingsfeltet; den kjøres ikke. Motoren regner ut alt;
 // radene som bruker glideren, hentes på nytt med øyeblikksbildet.
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { api } from "../../backend/api";
 import { t } from "../../i18n";
 import { fail } from "../../state";
@@ -13,6 +13,11 @@ import { type CasRowSlotProps } from "./CasRowExtras";
 export default function CasRowSlider(props: CasRowSlotProps) {
   const object = () => rowObject(props.slot());
   const own = () => props.slot().rowSliders ?? [];
+  // Nøkkelen er glider-ID-en: hver verdi under et drag gir nye objekter fra øyeblikksbildet, og
+  // elementene må stå (ellers avbrytes draget og grensefeltene lukkes).
+  const ids = createMemo(() => own().map((s) => s.id), {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  });
 
   async function useValues() {
     try {
@@ -29,7 +34,16 @@ export default function CasRowSlider(props: CasRowSlotProps) {
       </Show>
       <Show when={own().length > 0}>
         <div class="cas-row-sliders">
-          <For each={own()}>{(s) => <SliderControl object={s} slider={s.slider} showName />}</For>
+          <For each={ids()}>
+            {(id) => {
+              const live = () => own().find((s) => s.id === id);
+              return (
+                <Show when={live()}>
+                  {(s) => <SliderControl object={s()} slider={s().slider} showName />}
+                </Show>
+              );
+            }}
+          </For>
           <p class="feil-handlinger">
             <button
               type="button"

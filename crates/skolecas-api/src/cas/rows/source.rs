@@ -272,7 +272,9 @@ fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
 
 /// `Bytt(f(x); a = 3)` på en funksjon en rad over har glidere for: grafen bygger på objektet `f`,
 /// som er definert med det skjulte navnet, så nøkkelen `a` må bli det skjulte navnet for at byttet
-/// skal treffe (ellers følger `g` glideren til `f`). Svaret beholder `a`, for det regner med
+/// skal treffe (ellers følger `g` glideren til `f`). Det gjelder alle glidere med navnet `a` som
+/// grafen avhenger av, også indirekte via andre funksjoner (`h(x) := Bytt(g(x); a = 3)` med
+/// `g(x) := f(x) + 1`), og hver får sin egen likning. Svaret beholder `a`, for det regner med
 /// radens tekst.
 fn with_foreign_keys(expr: &Expr, above: &[Row], c: &Construction) -> Expr {
     if above.iter().all(|r| r.sliders.is_empty()) {
@@ -282,29 +284,47 @@ fn with_foreign_keys(expr: &Expr, above: &[Row], c: &Construction) -> Expr {
         Expr::Call { name, args } if is_substitute(name) && args.len() > 1 => {
             let used = std::cell::RefCell::new(BTreeSet::new());
             rewrite(&args[0], &|inner| {
-                if let Expr::Symbol(n) | Expr::Call { name: n, .. } = inner {
-                    used.borrow_mut().insert(n.clone());
+                if let Expr::Symbol(n) | Expr::Call { name: n, .. } = inner
+                    && let Some(id) = c.find(n)
+                {
+                    used.borrow_mut().insert(id);
                 }
                 None
             });
             let used = used.into_inner();
-            let hidden = |key: &str| {
-                above.iter().find_map(|r| {
-                    let owner = r.object(c)?;
-                    let slider = r.sliders.iter().find(|s| s.name == key)?;
-                    used.contains(&owner.name).then(|| c.get(slider.id).map(|o| o.name.clone()))?
-                })
+            // Gliderne grafen hviler på: noe den bruker, bygger på glideren.
+            let hidden = |key: &str| -> Vec<String> {
+                above
+                    .iter()
+                    .flat_map(|r| &r.sliders)
+                    .filter(|s| s.name == key)
+                    .filter(|s| c.deletion_set(&[s.id]).iter().any(|id| used.contains(id)))
+                    .filter_map(|s| Some(c.get(s.id)?.name.clone()))
+                    .collect()
             };
-            let mut args = args.clone();
-            for arg in args.iter_mut().skip(1) {
-                if let Expr::Equation { lhs, .. } = arg
-                    && let Expr::Symbol(key) = &**lhs
-                    && let Some(new) = hidden(key)
-                {
-                    **lhs = Expr::symbol(new);
+            let mut rest = args.clone();
+            let keys = rest.split_off(1);
+            for arg in keys {
+                let found = match &arg {
+                    Expr::Equation { lhs, .. } => match &**lhs {
+                        Expr::Symbol(key) => hidden(key),
+                        _ => Vec::new(),
+                    },
+                    _ => Vec::new(),
+                };
+                match (&arg, found.is_empty()) {
+                    (Expr::Equation { rhs, .. }, false) => {
+                        for new in found {
+                            rest.push(Expr::Equation {
+                                lhs: Box::new(Expr::symbol(new)),
+                                rhs: rhs.clone(),
+                            });
+                        }
+                    }
+                    _ => rest.push(arg),
                 }
             }
-            Some(Expr::Call { name: name.clone(), args })
+            Some(Expr::Call { name: name.clone(), args: rest })
         }
         _ => None,
     })
