@@ -216,7 +216,7 @@ mod tests {
         failed.sort_unstable();
         assert_eq!(failed, [1, 2]);
         let objects = got.iter().find(|(who, ..)| *who == 4).and_then(|(_, ok, _)| ok.clone());
-        assert_eq!(objects.unwrap()[0]["name"], "a");
+        assert_eq!(objects.unwrap()[0]["defines"], "A");
     }
 
     #[test]

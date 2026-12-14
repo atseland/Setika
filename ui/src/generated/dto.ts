@@ -381,7 +381,6 @@ export interface SuggestionResult {
 
 /** Et klikk i en visning med et verktøy valgt. */
 export interface ToolClick {
-  app: string;
   tool: string;
   view: string;
   /** Klikket i verdenskoordinater. */
@@ -1083,8 +1082,6 @@ export interface ObjectPatch {
   breakpoint?: boolean;
   /** Tom liste fjerner den dynamiske fargen. */
   colorRule?: string[];
-  /** En ny definisjon lager glidere for navn som ikke er definert, i stedet for å avvises. */
-  createSliders?: boolean;
 }
 
 export type ExamEventKind = "started" | "focusLost" | "focusGained" | "closeAttempt" | "minimizeAttempt" | "pasteBlocked" | "restarted" | "ended" | "fileDialogOpened" | "fileDialogClosed" | "focusLostInDialog";
@@ -1524,7 +1521,7 @@ export interface Scene {
 }
 
 /** Feltet det skrives i. */
-export type Field = "algebra" | "cas" | "calculator" | "sheet";
+export type Field = "cas" | "calculator" | "sheet";
 
 export const CATEGORIES = ["algebra", "functions", "geometry", "space", "statistics", "probability", "sheet", "cas", "lists", "text", "python"] as const;
 export type Category = (typeof CATEGORIES)[number];

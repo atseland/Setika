@@ -179,7 +179,10 @@ fn unknown_fields_follow_what_they_belong_to_through_edits() {
     let saved = read(&path);
     assert_eq!(saved["tasks"][0]["views"]["graphics"]["gridVisible"], json!(false));
     assert_eq!(saved["tasks"][0]["views"]["graphics"]["viewport"]["xmax"], json!(4.0));
-    assert_kept(&saved, PLACES);
+    // Raden til punktet `A` er skrevet om av dragingen, så det som hørte til den raden, er borte.
+    let kept: Vec<&str> =
+        PLACES.iter().copied().filter(|p| *p != "/tasks/0/plane/casRows/1").collect();
+    assert_kept(&saved, &kept);
 }
 
 /// Det som hørte til noe som er byttet ut, følger ikke med til det nye.

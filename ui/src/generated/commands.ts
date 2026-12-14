@@ -1,7 +1,7 @@
 // GENERERT fra Rust av crates/skolecas-api/tests/contract. Ikke rediger.
 // Oppdater med: UPDATE_TS=1 cargo test -p skolecas-api --test contract
 import type { Language, ViewId } from "./contract";
-import type { A11yView, Animatable, AnimationRequest, AnswerView, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectDto, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonCode, PythonOpened, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, StatsReply, Substitution, Suggestion, SuggestionResult, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
+import type { A11yView, Animatable, AnimationRequest, AnswerView, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonCode, PythonOpened, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, StatsReply, Substitution, Suggestion, SuggestionResult, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
 
 export interface Commands {
   a11y_describe: {
@@ -13,7 +13,7 @@ export interface Commands {
     reply: string[];
   };
   a11y_tool_pick: {
-    args: { app?: string; tool: string; id: number; viewport: Viewport };
+    args: { tool: string; id: number; viewport: Viewport };
     reply: ToolResult;
   };
   a11y_view: {
@@ -184,14 +184,6 @@ export interface Commands {
     args: { scope: ToolScope; name: string; newName?: string | null; help?: string | null; icon?: string | null };
     reply: Shelves;
   };
-  delete_object: {
-    args: { id: number };
-    reply: boolean;
-  };
-  delete_reporting: {
-    args: { id: number };
-    reply: DeleteReport | null;
-  };
   delivery_set_header: {
     args: { candidate: string; subject: string; date: string };
     reply: Record<string, never>;
@@ -227,10 +219,6 @@ export interface Commands {
   end_gesture: {
     args: { gesture?: number | null };
     reply: boolean;
-  };
-  eval_input: {
-    args: { text: string; createSliders?: boolean };
-    reply: InputResult;
   };
   exam_end: {
     args: object;
@@ -339,10 +327,6 @@ export interface Commands {
   object_props: {
     args: { ids: number[] };
     reply: ObjectProps[];
-  };
-  objects: {
-    args: object;
-    reply: ObjectDto[];
   };
   open: {
     args: { path?: string | null };

@@ -147,7 +147,7 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "help_command_at" => json!({ "text": "Linje(", "caret": 6 }),
         "help_complete" => json!({
             "text": "Lin", "caret": 3,
-            "context": { "field": "algebra", "language": "nb", "recent": [], "force": false }
+            "context": { "field": "cas", "language": "nb", "recent": [], "force": false }
         }),
         "help_list" => json!({ "query": "", "category": null, "language": "nb" }),
         "input_to_latex" => json!({ "text": "a x^2" }),
@@ -206,8 +206,14 @@ fn reading_commands_change_nothing() {
         .expect("inndata");
     call(&mut host, "undo", json!({})).expect("angre");
     let state = |host: &mut Host| {
-        ["document_state", "ui_snapshot", "cas_rows"]
-            .map(|c| call(host, c, json!({})).expect("tilstanden"))
+        ["document_state", "ui_snapshot", "cas_rows"].map(|c| {
+            let mut state = call(host, c, json!({})).expect("tilstanden");
+            // Stemplene teller opp for hver lesing; innholdet skal stå urørt.
+            if let Some(map) = state.as_object_mut() {
+                map.retain(|key, _| !key.ends_with("Stamp"));
+            }
+            state
+        })
     };
     let before = state(&mut host);
     for command in READ_COMMANDS {
