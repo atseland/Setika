@@ -6,7 +6,7 @@ use skolecas_doc::{Language, Rounding, RoundingMode};
 use skolecas_expr::format::{
     Precision, number_latex, number_text, round_decimals_text, trim_zeros,
 };
-use skolecas_expr::{Expr, LanguageScope, Number, language_scope};
+use skolecas_expr::{Expr, LanguageScope, Number, UnaryOp, language_scope};
 use skolecas_geo::Construction;
 use skolecas_geo::spreadsheet::parse_number;
 
@@ -85,6 +85,93 @@ pub(crate) fn short_expr(expr: &Expr) -> Expr {
     let mut out = expr.clone();
     round_numbers(&mut out);
     out
+}
+
+/// Uttrykket til visning med små desimaltall (`0 < |v| < 10^-7`) på standardform, slik
+/// `skolecas_expr::format` skriver tall: `3.978*10^-19`, ikke 18 nuller (runde 2: L2-C-7). Bare
+/// for teksten; tallet motoren regner videre med, er det samme desimaltallet.
+pub(crate) fn small_in_powers(expr: &Expr) -> Expr {
+    let mut out = expr.clone();
+    powers(&mut out);
+    out
+}
+
+/// Et svar med `≈`, der heltall med nuller i stedet for de siste sifrene (`21638510640`, regnet
+/// av et avrundet tall) står på standardform med `digits` gjeldende siffer: skrevet ut ser
+/// nullene eksakte ut (runde 2: L2-C-3). Bare tallene byttes, i teksten og i LaTeX, så resten av
+/// linjen (`∨`, `når`) står som før.
+pub(crate) fn rounded_whole_in_powers(value: &ValueDto, digits: u8) -> ValueDto {
+    let swap = |text: &str, latex: bool| {
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(start) = rest.find(|c: char| c.is_ascii_digit()) {
+            let end =
+                rest[start..].find(|c: char| !c.is_ascii_digit()).map_or(rest.len(), |e| start + e);
+            let run = &rest[start..end];
+            out.push_str(&rest[..start]);
+            // Et helt tall alene: ikke en del av et desimaltall, et navn eller en eksponent, og
+            // ikke en nevner eller et grunntall, der `m*10^k` ville bundet feil (`x/1*10^12`).
+            let before = out.chars().next_back();
+            let operator = out.trim_end().chars().next_back();
+            let after = rest[end..].trim_start().chars().next();
+            let denominator = latex && (out.ends_with("}{") || out.ends_with("^{"));
+            let alone = !before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '.' | '_'))
+                && !operator.is_some_and(|c| matches!(c, '/' | '^'))
+                && !after.is_some_and(|c| matches!(c, '.' | '^'))
+                && !rest[end..].starts_with('.')
+                && !denominator;
+            let standard = (alone
+                && run.len() > usize::from(digits)
+                && run.trim_end_matches('0').len() <= usize::from(digits))
+            .then(|| run.parse::<f64>().ok().and_then(|v| skolecas_cas::standard_form(v, digits)))
+            .flatten()
+            .map(|e| crate::cas_engine::shown(&e));
+            match standard {
+                Some(s) if latex => out.push_str(&s.latex),
+                Some(s) => out.push_str(&s.text),
+                None => out.push_str(run),
+            }
+            rest = &rest[end..];
+        }
+        out.push_str(rest);
+        out
+    };
+    ValueDto { text: swap(&value.text, false), latex: swap(&value.latex, true) }
+}
+
+fn powers(expr: &mut Expr) {
+    match expr {
+        Expr::Number(Number::Decimal { value, .. }) if value.abs() < 1e-7 => {
+            // Sifrene står allerede avrundet i tallet; 15 siffer tar bare bort flyttallsstøy.
+            if let Some(standard) = skolecas_cas::standard_form(*value, 15) {
+                *expr = standard;
+            }
+        }
+        // `-5*10^-9`, ikke `-(5*10^-9)`.
+        Expr::Unary { op: UnaryOp::Neg, expr: inner }
+            if let Expr::Number(Number::Decimal { value, .. }) = **inner
+                && value.abs() < 1e-7
+                && let Some(standard) = skolecas_cas::standard_form(-value, 15) =>
+        {
+            *expr = standard;
+        }
+        Expr::Unary { expr, .. } => powers(expr),
+        Expr::Binary { lhs, rhs, .. }
+        | Expr::Equation { lhs, rhs }
+        | Expr::Relation { lhs, rhs, .. } => {
+            powers(lhs);
+            powers(rhs);
+        }
+        Expr::Call { args: items, .. } | Expr::List(items) | Expr::Tuple(items) => {
+            items.iter_mut().for_each(powers);
+        }
+        Expr::Assign { pieces, .. } => {
+            for piece in pieces {
+                powers(&mut piece.value);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn round_numbers(expr: &mut Expr) {
@@ -201,6 +288,35 @@ pub(crate) fn number_expr(value: f64, decimals: usize) -> Expr {
 mod tests {
     use super::*;
     use skolecas_expr::to_text;
+
+    /// L2-C-3: bare tall som står alene, byttes; nevnere, grunntall og eksponenter står.
+    #[test]
+    fn rounded_whole_numbers_in_text() {
+        let swap = |text: &str, latex: &str| {
+            let value = ValueDto { text: text.into(), latex: latex.into() };
+            let out = rounded_whole_in_powers(&value, 10);
+            (out.text, out.latex)
+        };
+        assert_eq!(
+            swap("x = -21638510640 ∨ x = 21638510640", "x = {-21638510640}"),
+            (
+                "x = -2.163851064*10^10 ∨ x = 2.163851064*10^10".into(),
+                r"x = {-2.163851064 \cdot 10^{10}}".into()
+            )
+        );
+        assert_eq!(
+            swap("310268301700*x/1000000000000", r"\frac{310268301700 x}{1000000000000}"),
+            (
+                "3.102683017*10^11*x/1000000000000".into(),
+                r"\frac{3.102683017 \cdot 10^{11} x}{1000000000000}".into()
+            )
+        );
+        for kept in
+            ["21638510640^2", "x^21638510640", "0.21638510640", "a_21638510640", "18518518351851"]
+        {
+            assert_eq!(swap(kept, kept).0, kept);
+        }
+    }
 
     #[test]
     fn decimals() {

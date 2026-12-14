@@ -414,7 +414,7 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
 }
 
 /// `±mantisse * 10^eksponent` med `digits` gjeldende siffer; `magnitude` er positiv.
-fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
+pub(crate) fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
     let mut exponent = magnitude.log10().floor() as i32;
     let mut mantissa = round_significant(magnitude / 10f64.powi(exponent), digits);
     if mantissa >= 10.0 {
@@ -492,12 +492,28 @@ fn error_bound(node: &Node) -> Option<(f64, f64)> {
                     moved[i] = node::num(BigRational::from_float(x)?);
                     raw_value(&Node::Func(name.clone(), moved)).filter(|v| v.is_finite())
                 };
-                let h = (av.abs() * 1e-7).max(ae).max(1e-300);
-                let slope = match (at(av + h), at(av - h)) {
-                    (Some(p), Some(q)) => (p - q) / (2.0 * h),
-                    (Some(p), None) => (p - value) / h,
-                    (None, Some(q)) => (value - q) / h,
-                    (None, None) => return None,
+                // Nær en pol eller kanten av definisjonsmengden (`tan(π/2 - 10^-10)`,
+                // `acos(1 - 10^-12)`) går steget over den, og stigningen blir mange tierpotenser
+                // for liten. Steget gjøres da mindre til stigningene på hver side stemmer; stemmer
+                // de aldri, gjelder den største (runde 2: L2-C-5).
+                let floor = ae.max(av.abs() * UNIT).max(1e-300);
+                let mut h = (av.abs() * 1e-7).max(floor);
+                let slope = loop {
+                    let forward = at(av + h).map(|p| (p - value) / h);
+                    let backward = at(av - h).map(|q| (value - q) / h);
+                    let last = h <= floor;
+                    match (forward, backward) {
+                        (Some(f), Some(b))
+                            if (f - b).abs() * ae <= UNIT * value.abs()
+                                || (f - b).abs() <= 0.1 * f.abs().max(b.abs()) =>
+                        {
+                            break f64::midpoint(f, b);
+                        }
+                        (Some(f), Some(b)) if last => break f.abs().max(b.abs()),
+                        (Some(s), None) | (None, Some(s)) if last => break s,
+                        (None, None) if last => return None,
+                        _ => h = (h / 1000.0).max(floor),
+                    }
                 };
                 error += slope.abs() * ae;
             }
@@ -565,6 +581,12 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         )
         && let Ok(v) = eval_f64(expr, &EmptyEnv)
     {
+        // Et desimaltall på standardform med flere sifre foran komma enn `digits`
+        // (`3.435973837*10^10`) er alt avrundet: skrevet ut ville nullene se eksakte ut. Det
+        // står på standardform, med mantissen avrundet (runde 2: L2-C-3).
+        if large_standard_form(expr, digits) && v.is_finite() && v != 0.0 {
+            return standard_form(v.abs(), v < 0.0, digits);
+        }
         let Ok(node) = convert::from_expr(expr) else { return decimal_expr(v, digits) };
         if node.is_zero() || node.any(&|x| *x == Node::Const(Cn::Inf)) {
             return decimal_expr(v, digits);
@@ -573,6 +595,10 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             return unsupported(msg!("cas.trigTooLarge"));
         }
         return match reliable(&node) {
+            // Under det minste normale flyttallet (`exp(-745)`) er det nesten ingen sifre igjen.
+            Value::Good(w) if w != 0.0 && w.abs() < f64::MIN_POSITIVE => {
+                unsupported(msg!("cas.decimalOutOfRange"))
+            }
             Value::Good(w) if w.is_finite() && w != 0.0 => match more_precise(&node, digits) {
                 Some(better) => decimal_expr(better, digits),
                 None => decimal_expr(w, trusted_digits(&node, digits)?),
@@ -581,7 +607,9 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
             Value::Good(w) if w == 0.0 && precise::evaluate(&node).is_some() => {
                 decimal_expr(w, digits)
             }
-            Value::Cancelled(_) => unsupported(msg!("cas.unreliableDecimal")),
+            // 0 i flyttall som ikke kan vises å være 0 (`acos(cos(10^-8))`): sifrene er borte,
+            // tallet er ikke for stort (runde 2: L2-C-9).
+            Value::Cancelled(_) | Value::Good(0.0) => unsupported(msg!("cas.unreliableDecimal")),
             _ => unsupported(msg!("cas.decimalOutOfRange")),
         };
     }
@@ -599,6 +627,23 @@ pub(crate) fn approximate(expr: &Expr, digits: u8) -> Result<Expr> {
         }
         other => other.try_map_children(go)?,
     })
+}
+
+/// Er `expr` et desimaltall ganger en tierpotens med eksponent minst `digits`
+/// (`-3.435973837*10^10`)?
+pub(crate) fn large_standard_form(expr: &Expr, digits: u8) -> bool {
+    let unsigned = |e: &Expr| match e {
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => (**expr).clone(),
+        other => other.clone(),
+    };
+    let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = unsigned(expr) else { return false };
+    let Expr::Binary { op: BinaryOp::Pow, lhs: ten, rhs: exponent } = *rhs else { return false };
+    // Bare en desimalmantisse viser at tallet er avrundet: `3*10^12` er et eksakt heltall
+    // (rettingsrunde 1).
+    matches!(unsigned(&lhs), Expr::Number(Number::Decimal { .. }))
+        && matches!(&*ten, Expr::Number(Number::Integer(t)) if t == "10")
+        && matches!(&*exponent, Expr::Number(Number::Integer(k))
+            if k.parse::<i64>().is_ok_and(|k| k >= i64::from(digits)))
 }
 
 /// Har uttrykket et desimaltall skrevet som desimaltall?
