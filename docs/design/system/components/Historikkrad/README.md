@@ -1,4 +1,4 @@
-Kode: ui/src/components/CalculatorPanel.tsx, ui/src/styles/calculator.css, ui/src/design/components.css
+Kode: ui/src/components/cas/CalculatorPanel.tsx, ui/src/styles/calculator.css, ui/src/design/components.css
 
 # Historikkrad
 

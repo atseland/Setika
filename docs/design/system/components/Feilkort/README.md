@@ -1,4 +1,4 @@
-Kode: ui/src/components/PythonErrorCard.tsx, ui/src/components/InputError.tsx, ui/src/design/components.css
+Kode: ui/src/components/python/PythonErrorCard.tsx, ui/src/components/math/InputError.tsx, ui/src/design/components.css
 
 # Feilkort
 

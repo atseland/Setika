@@ -1,4 +1,4 @@
-Kode: ui/src/design/components.css, ui/src/components/Icon.tsx
+Kode: ui/src/design/components.css, ui/src/components/common/Icon.tsx
 
 # Ikonknapp
 

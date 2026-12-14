@@ -18,7 +18,7 @@ let smoke = false;
 // Webappen (docs/webapp.md): det bare den bruker, og delte filer der den har egen kode.
 const WEB_ONLY =
   /^crates\/skolecas-web\/|^ui\/src\/web\/|^ui\/scripts\/(serve|build)-web|^ui\/e2e\/web\.test/;
-const WEB_TOO = /^ui\/src\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
+const WEB_TOO = /^ui\/src\/backend\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
 let web = false;
 for (const path of paths) {
   if (path.startsWith("docs/") || path.startsWith("ui/unit/")) continue;

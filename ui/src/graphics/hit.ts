@@ -1,7 +1,7 @@
 // Det grensesnittet selv finner under pekeren i tegnelisten: punkter, glidere og tekstfelt.
 // Linjer, sirkler og flater finner motoren (`api.pick`).
-import type { DrawItem, DrawList, Vec2 } from "../api";
-import { SLIDER_PX, sliderGeometry, toScreen, type Camera, type Size } from "../render";
+import type { DrawItem, DrawList, Vec2 } from "../backend/api";
+import { SLIDER_PX, sliderGeometry, toScreen, type Camera, type Size } from "../canvas/render";
 
 export type PointItem = Extract<DrawItem, { type: "point" | "marker" }>;
 export type SliderItem = Extract<DrawItem, { type: "slider" }>;

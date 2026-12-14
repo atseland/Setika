@@ -1,4 +1,4 @@
-Kode: ui/src/components/Splitter.tsx, ui/src/components/PythonSplitter.tsx, ui/src/design/components.css
+Kode: ui/src/components/common/Splitter.tsx, ui/src/components/python/PythonSplitter.tsx, ui/src/design/components.css
 
 # Delelinje
 

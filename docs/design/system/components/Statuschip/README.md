@@ -1,4 +1,4 @@
-Kode: ui/src/components/PythonRunStrip.tsx, ui/src/design/components.css
+Kode: ui/src/components/python/PythonRunStrip.tsx, ui/src/design/components.css
 
 # Statuschip
 

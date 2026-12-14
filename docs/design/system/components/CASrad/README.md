@@ -1,4 +1,4 @@
-Kode: ui/src/components/CasRow.tsx, ui/src/components/MathField.tsx, ui/src/components/CasRowExtras.tsx, ui/src/components/CasRowSlider.tsx, ui/src/components/CasNextSteps.tsx, ui/src/styles/cas.css, ui/src/design/components.css
+Kode: ui/src/components/cas/CasRow.tsx, ui/src/components/math/MathField.tsx, ui/src/components/cas/CasRowExtras.tsx, ui/src/components/cas/CasRowSlider.tsx, ui/src/components/cas/CasNextSteps.tsx, ui/src/styles/cas.css, ui/src/design/components.css
 
 # CASrad
 

@@ -35,6 +35,6 @@ describe("affected-rules", () => {
   it("Python-stier gir de rette filene", () => {
     assert.ok(testsFor("ui/src/python/sandbox.ts").includes("python-sandbox"));
     assert.ok(testsFor("ui/src/python/store.ts").includes("python-save"));
-    assert.ok(testsFor("ui/src/components/PythonTurtle.tsx").includes("python-turtle"));
+    assert.ok(testsFor("ui/src/components/python/PythonTurtle.tsx").includes("python-turtle"));
   });
 });

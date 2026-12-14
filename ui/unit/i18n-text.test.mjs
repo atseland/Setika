@@ -84,7 +84,7 @@ export function hardcoded(name, source) {
       // Ordlisten for oppstartsfeil står utenfor i18n med vilje, se crash.ts.
       if (
         ts.isVariableDeclaration(parent) &&
-        name === "crash.ts" &&
+        name === "shared/crash.ts" &&
         parent.name.getText() === "FAILED"
       )
         return true;

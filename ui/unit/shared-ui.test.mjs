@@ -62,29 +62,29 @@ describe("Felles byggeklosser (FE-14)", () => {
     );
 
   it("spør nettleseren om skrift, oppløsning og bilder av lerreter ett sted", () => {
-    only(/devicePixelRatio/, "src/canvas.ts");
+    only(/devicePixelRatio/, "src/canvas/canvas.ts");
     // Autoforslaget måler hele skriften i et inntastingsfelt; det er noe annet.
-    only(/getComputedStyle\([^)]*\)\.fontFamily/, "src/canvas.ts");
+    only(/getComputedStyle\([^)]*\)\.fontFamily/, "src/canvas/canvas.ts");
     // Python-panelet lagrer og kopierer sine egne bilder (turtle, resultatark) og er ikke grafikken.
     only(
       /\.toDataURL\(|\.toBlob\(|new ClipboardItem/,
-      "src/canvas.ts",
+      "src/canvas/canvas.ts",
       "src/python/sheetImage.ts",
       "src/python/store.ts",
       "src/python/turtleScene.ts",
     );
-    only(/data:image\/svg\+xml/, "src/canvas.ts");
-    only(/width: 900, height: 600/, "src/canvas.ts");
+    only(/data:image\/svg\+xml/, "src/canvas/canvas.ts");
+    only(/width: 900, height: 600/, "src/canvas/canvas.ts");
   });
 
   it("har knappene for hjem og zoom ett sted", () => {
-    only(/graphics\.zoomIn/, "src/components/ViewCorner.tsx");
-    only(/graphics\.zoomOut/, "src/components/ViewCorner.tsx");
+    only(/graphics\.zoomIn/, "src/components/view/ViewCorner.tsx");
+    only(/graphics\.zoomOut/, "src/components/view/ViewCorner.tsx");
   });
 
   it("har ikon, navn og veiledning til hvert verktøy i verktøylistene", () => {
-    const layout = read("src/layout.ts");
-    const icons = read("src/components/Icon.tsx");
+    const layout = read("src/state/layout.ts");
+    const icons = read("src/components/common/Icon.tsx");
     const texts = Object.fromEntries(
       ["nb", "nn", "en"].map((l) => [l, JSON.parse(read(`src/i18n/${l}.json`))]),
     );
@@ -191,13 +191,13 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
     // Krasjskjermen vises uten stilark, logoen har sin egen hvite strek, og en egen bakgrunn er
     // en verdi i dokumentet. «Kopier som bilde» fra Python tegnes alltid lyst, uansett tema.
     const allowed = [
-      "src/crash.ts",
-      "src/components/Icon.tsx",
-      "src/components/SettingsPreferences.tsx",
+      "src/shared/crash.ts",
+      "src/components/common/Icon.tsx",
+      "src/components/settings/SettingsPreferences.tsx",
       "src/python/sheetImage.ts",
       // Python-figurene har en fast, fargeblindtrygg palett og en lys ramme uansett tema.
       "src/python/readableFigure.ts",
-      "src/components/PythonFigure.tsx",
+      "src/components/python/PythonFigure.tsx",
     ];
     assert.deepEqual(
       holding(/["'`]#(?:[0-9a-fA-F]{3}){1,2}["'`;]/).filter((p) => !allowed.includes(p)),

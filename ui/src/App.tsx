@@ -1,38 +1,38 @@
 import { createEffect, onSettled, Show } from "solid-js";
-import A11yAnnouncer from "./components/A11yAnnouncer";
+import A11yAnnouncer from "./components/app/A11yAnnouncer";
 import "./styles/a11y.css";
-import { showAppNotices } from "./appdata";
-import ChangedDialog from "./components/ChangedDialog";
-import CloseDialog from "./components/CloseDialog";
-import ExamBanner from "./components/ExamBanner";
-import SettingsDialogs from "./components/SettingsDialogs";
-import { examActive, offerPendingLog, refreshExam, watchExam } from "./exam";
-import { startPreferences } from "./prefs";
+import { showAppNotices } from "./document/appdata";
+import ChangedDialog from "./components/app/ChangedDialog";
+import CloseDialog from "./components/app/CloseDialog";
+import ExamBanner from "./components/app/ExamBanner";
+import SettingsDialogs from "./components/settings/SettingsDialogs";
+import { examActive, offerPendingLog, refreshExam, watchExam } from "./state/exam";
+import { startPreferences } from "./state/prefs";
 import "./styles/settings.css";
-import CommandHelpDialog from "./components/CommandHelpDialog";
-import CompletionLayer from "./components/CompletionLayer";
+import CommandHelpDialog from "./components/app/CommandHelpDialog";
+import CompletionLayer from "./components/math/CompletionLayer";
 import "./styles/dynamics.css";
-import AnimationExport from "./components/AnimationExportDialog";
-import CustomToolDialogs from "./components/CustomToolDialogs";
+import AnimationExport from "./components/view/AnimationExportDialog";
+import CustomToolDialogs from "./components/toolbar/CustomToolDialogs";
 import "./styles/custom-tools.css";
-import AnswerPanel from "./components/AnswerPanel";
-import { answersOpen } from "./choices";
-import Header from "./components/Header";
-import RecoveryDialog from "./components/RecoveryDialog";
-import TaskTabs from "./components/TaskTabs";
-import DeliveryPreview, { DeliveryPrint } from "./components/DeliveryPreview";
-import { deliveryMode } from "./delivery";
-import { switchingTask } from "./tasks";
-import Toasts from "./components/Toasts";
-import ToolValueDialog from "./components/ToolValueDialog";
-import Workspace from "./components/Workspace";
-import { documentEpoch, surfaceEpoch } from "./documentScope";
-import { documentDirty, fileCommand, openLaunched, releaseLaunched } from "./files";
+import AnswerPanel from "./components/answers/AnswerPanel";
+import { answersOpen } from "./state/choices";
+import Header from "./components/app/Header";
+import RecoveryDialog from "./components/app/RecoveryDialog";
+import TaskTabs from "./components/app/TaskTabs";
+import DeliveryPreview, { DeliveryPrint } from "./components/answers/DeliveryPreview";
+import { deliveryMode } from "./answers/delivery";
+import { switchingTask } from "./document/tasks";
+import Toasts from "./components/common/Toasts";
+import ToolValueDialog from "./components/toolbar/ToolValueDialog";
+import Workspace from "./components/app/Workspace";
+import { documentEpoch, surfaceEpoch } from "./state/documentScope";
+import { documentDirty, fileCommand, openLaunched, releaseLaunched } from "./document/files";
 import type { MenuAction } from "./generated/contract";
 import { language, t } from "./i18n";
-import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./keyboard";
-import { openHelp } from "./help";
-import { onMac } from "./shortcuts";
+import { closeKeyboard, hideKeyboard, keyboardOpen, watchFocus } from "./cas/keyboard";
+import { openHelp } from "./cas/help";
+import { onMac } from "./shared/shortcuts";
 import {
   allToolsOpen,
   coreOfApp,
@@ -40,14 +40,14 @@ import {
   selectTool,
   setAllToolsOpen,
   variantOf,
-} from "./geometryTools";
-import { pendingOperation, setPendingOperation } from "./workTools";
-import { app, setTool, surfaceReady, tool } from "./layout";
+} from "./toolbox/geometryTools";
+import { pendingOperation, setPendingOperation } from "./toolbox/workTools";
+import { app, setTool, surfaceReady, tool } from "./state/layout";
 import { documentState, redo, undo } from "./state";
-import { applyTheme } from "./theme";
-import { cancel } from "./tools";
-import { inApp, onHost } from "./transport";
-import { ariaBool } from "./aria";
+import { applyTheme } from "./state/theme";
+import { cancel } from "./toolbox/tools";
+import { inApp, onHost } from "./backend/transport";
+import { ariaBool } from "./shared/aria";
 // Sist, så reglene går foran de tidligere.
 import "./styles/layout-ux.css";
 import "./styles/input-menu.css";

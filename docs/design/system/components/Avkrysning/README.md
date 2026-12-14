@@ -1,4 +1,4 @@
-Kode: ui/src/design/components.css, ui/src/components/SettingsPreferences.tsx
+Kode: ui/src/design/components.css, ui/src/components/settings/SettingsPreferences.tsx
 
 # Avkrysning
 

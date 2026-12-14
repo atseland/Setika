@@ -1,4 +1,4 @@
-Kode: ui/src/components/AnswerPanel.tsx, ui/src/components/AdjustFigure.tsx, ui/src/styles/answers.css, ui/src/answers.ts
+Kode: ui/src/components/answers/AnswerPanel.tsx, ui/src/components/view/AdjustFigure.tsx, ui/src/styles/answers.css, ui/src/answers/answers.ts
 
 # Besvarelse
 

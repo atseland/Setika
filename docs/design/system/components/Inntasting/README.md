@@ -1,4 +1,4 @@
-Kode: ui/src/components/DecimalSuggestion.tsx, ui/src/components/Komponist.tsx, ui/src/components/CasComposer.tsx, ui/src/components/MathField.tsx, ui/src/design/components.css
+Kode: ui/src/components/math/DecimalSuggestion.tsx, ui/src/components/math/Komponist.tsx, ui/src/components/cas/CasComposer.tsx, ui/src/components/math/MathField.tsx, ui/src/design/components.css
 
 # Inntasting
 

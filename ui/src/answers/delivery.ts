@@ -1,0 +1,154 @@
+// Besvarelsen som PDF (docs/besvarelse.md, fase 4): «Arbeid / Forhåndsvis PDF» (K10, U3),
+// toppteksten (K11, U4), CAS-loggen som vedlegg (Q8) og eksporten. Motoren eier innholdet
+// (`delivery_view`, crates/skolecas-api/src/delivery.rs); her ligger bare visningsvalget og
+// toppteksten som ikke er sendt ennå. Sidene lages av components/DeliveryPages.tsx, og den samme
+// komponenten med samme CSS gir forhåndsvisningen og PDF-en.
+import { createSignal } from "solid-js";
+import { createDraft } from "./draft";
+import {
+  flushEdits,
+  leavingDocument,
+  onNewDocument,
+  onPendingEdits,
+  onUnsentEdits,
+} from "../state/documentScope";
+import type { DeliveryHeader, DeliveryView } from "../generated/dto";
+import { t } from "../i18n";
+import { checkBeforeClosing } from "../python/store";
+import { flushView } from "../state/prefs";
+import { change, refresh, stopAnimations } from "../state";
+import { inform, warnUser } from "../state/toast";
+import { call, logError, reasonText } from "../backend/transport";
+
+export type DeliveryMode = "work" | "pdf";
+/** «Arbeid» eller «Forhåndsvis PDF». */
+export const [deliveryMode, setDeliveryMode] = createSignal<DeliveryMode>("work");
+
+export const deliveryApi = {
+  view: async () => {
+    await flushView();
+    return call("delivery_view");
+  },
+  setHeader: (header: DeliveryHeader) => call("delivery_set_header", header),
+  setLog: (attached: boolean) => call("delivery_set_log", { attached }),
+};
+
+/** Toppteksten som er skrevet, men ikke bekreftet av motoren (speilet fra `pending`). */
+const [draft, setDraft] = createSignal<DeliveryHeader>();
+/**
+ * Den motoren sist bekreftet. Visningen (`saved`) kan ennå være eldre, så et nytt utkast bygger på
+ * denne; ellers kunne et felt som nettopp ble sendt, blitt skrevet tilbake til det gamle.
+ */
+const [confirmed, setConfirmed] = createSignal<DeliveryHeader>();
+/** Motoren avviste sist (f.eks. for langt); utkastet står til eleven endrer det. */
+const [failure, setFailure] = createSignal<unknown>();
+export { failure as headerFailure };
+/** Tidtaker, sending og avvisning av toppteksten; samme maskineri som svarene (`draft.ts`). */
+const pending = createDraft<DeliveryHeader>({
+  send: (header) => deliveryApi.setHeader(header),
+  confirmed: setConfirmed,
+  changed: () => {
+    setDraft(pending.value);
+    setFailure(pending.failure);
+  },
+  settled: () => void refresh(),
+});
+
+/** Toppteksten som vises: utkastet, ellers den motoren sist bekreftet, ellers den fra visningen. */
+export const shownHeader = (saved: DeliveryHeader): DeliveryHeader =>
+  draft() ?? confirmed() ?? saved;
+
+/**
+ * Eleven har skrevet i et felt i toppteksten; `saved` er den visningen sist ga. Under et bytte av
+ * oppgave eller dokument stenges feltene (`leavingDocument`), og det som likevel kommer, tas ikke imot.
+ */
+export function writeHeader(
+  saved: DeliveryHeader,
+  field: keyof DeliveryHeader,
+  text: string,
+): boolean {
+  if (leavingDocument()) return false;
+  checkBeforeClosing();
+  pending.write({ ...shownHeader(saved), [field]: text });
+  return true;
+}
+
+/** Send toppteksten nå og vent til motoren har den. Feiler når den avvises; da står den igjen. */
+export const flushHeader = (): Promise<void> => pending.flush();
+
+/** Legg CAS-loggen ved PDF-en, eller ta den bort (Q8). */
+export const attachLog = (attached: boolean) => change(deliveryApi.setLog(attached));
+
+// Lagring, åpning, oppgavebytte, eksport og lukking venter på toppteksten; et nytt dokument starter
+// uten utkast.
+onPendingEdits(flushHeader);
+// Webappen spør før siden lukkes mens et utkast venter på tidtakeren eller er avvist (R2-WEB L1-G-2).
+onUnsentEdits(() => pending.value !== undefined);
+onNewDocument(() => {
+  pending.discard();
+  setConfirmed(undefined);
+});
+
+/**
+ * Besvarelsen som skrives ut nå. Sidene monteres utenfor appen (`DeliveryPrint`), og `ready` kalles
+ * når de er delt i sider.
+ */
+export const [printing, setPrinting] = createSignal<{
+  view: DeliveryView;
+  ready: (pages: number) => void;
+  failed: (reason: unknown) => void;
+}>();
+
+/** Eksporten pågår (L1-G-3): knappen viser «Lager PDF …» og tar ikke nye trykk. */
+export const [exporting, setExporting] = createSignal(false);
+
+/** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
+export async function exportPdf(): Promise<void> {
+  if (exporting()) return;
+  setExporting(true);
+  try {
+    // Glidere som går, stoppes, og det siste de sendte er med; det samme med svar og topptekst
+    // som ikke er sendt. Ellers kunne dokumentet endre seg under utskriften (`export.pdfOutdated`).
+    await stopAnimations();
+    await flushEdits();
+    const view = await deliveryApi.view();
+    const pages = await new Promise<number>((ready, failed) =>
+      setPrinting({ view, ready, failed }),
+    );
+    // Bare under utskriften: A4 uten marger (sidene har egne marger), og bare sidene vises.
+    const page = document.createElement("style");
+    page.textContent = "@page { size: A4; margin: 0 }";
+    document.head.append(page);
+    document.documentElement.classList.add("delivery-printing");
+    try {
+      // La WebKit legge ut kopien med @page før filvelgeren åpnes.
+      // Skjulte vinduer kan ha stanset animasjonsrammer.
+      await document.fonts.ready;
+      if (!document.hidden) {
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, 250);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              clearTimeout(timer);
+              resolve();
+            }),
+          );
+        });
+      }
+      const { done } = await call("export_pdf", {
+        revision: view.revision,
+        pages,
+      });
+      if (done) inform(() => t("delivery.exported"));
+    } finally {
+      page.remove();
+      document.documentElement.classList.remove("delivery-printing");
+    }
+  } catch (reason) {
+    logError(reason);
+    warnUser(() => t("delivery.exportFailed", { reason: reasonText(reason) }));
+  } finally {
+    setPrinting(undefined);
+    setExporting(false);
+  }
+}

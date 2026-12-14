@@ -1,6 +1,6 @@
 # Hurtigtaster
 
-Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten slik den plattformen skriver den: i menyer (`.snarvei`), verktøytips (`title`) og hjelpetekst (`.tast`). Tasten oppgis også i `aria-keyshortcuts`, med `Control` på Windows og Chromebook og `Meta` på Mac. `shortcut(kommando, plattform)` i `ui/src/shortcuts.ts` gir alle tre, og er kilden til tabellen under.
+Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten slik den plattformen skriver den: i menyer (`.snarvei`), verktøytips (`title`) og hjelpetekst (`.tast`). Tasten oppgis også i `aria-keyshortcuts`, med `Control` på Windows og Chromebook og `Meta` på Mac. `shortcut(kommando, plattform)` i `ui/src/shared/shortcuts.ts` gir alle tre, og er kilden til tabellen under.
 
 ## Regler
 

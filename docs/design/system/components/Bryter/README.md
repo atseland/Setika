@@ -1,4 +1,4 @@
-Kode: ui/src/design/components.css, ui/src/components/ViewMenu.tsx
+Kode: ui/src/design/components.css, ui/src/components/view/ViewMenu.tsx
 
 # Bryter
 

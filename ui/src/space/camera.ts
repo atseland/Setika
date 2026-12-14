@@ -1,6 +1,6 @@
 // Kameraet i 3D-visningen: går i bane rundt midten av boksen, med z opp. Zoom og panorering flytter
 // boksen motoren tegner i; rotasjon flytter bare kameraet.
-import type { Vec3, ViewBox } from "../spaceApi";
+import type { Vec3, ViewBox } from "../backend/spaceApi";
 import type { Orbit } from "../generated/dto";
 export type { Orbit };
 

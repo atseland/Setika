@@ -1,7 +1,7 @@
 // Bevegelsene til 3D-kameraet: rotasjon, zoom, panorering og rotasjonen som går av seg selv.
 import { createEffect, type Accessor } from "solid-js";
-import { reducedMotion } from "../a11y";
-import type { Vec3 } from "../spaceApi";
+import { reducedMotion } from "../shared/a11y";
+import type { Vec3 } from "../backend/spaceApi";
 import { clampElevation, clampHalf, screenAxes } from "./camera";
 import { orbit, setOrbit } from "./orbit";
 import type { SpaceRenderer } from "./renderer";

@@ -1,15 +1,15 @@
 // Det motoren gir en grafikkvisning å tegne: tegnelisten for utsnittet, og gummistrikken til
 // verktøyet under pekeren.
 import { createEffect, createSignal } from "solid-js";
-import { api, type DrawList, type GraphicsFrame, type Vec2, type ViewId } from "../api";
+import { api, type DrawList, type GraphicsFrame, type Vec2, type ViewId } from "../backend/api";
 import { t } from "../i18n";
-import { tool } from "../layout";
-import type { Camera, Size } from "../render";
-import { coalescing } from "../queue";
+import { tool } from "../state/layout";
+import type { Camera, Size } from "../canvas/render";
+import { coalescing } from "../backend/queue";
 import { drawingHeld, drawRevision, fail, revision } from "../state";
-import { pending, viewportOf } from "../viewstate";
-import { createWording } from "../wording";
-import { reasonText } from "../transport";
+import { pending, viewportOf } from "../state/viewstate";
+import { createWording } from "../shared/wording";
+import { reasonText } from "../backend/transport";
 
 const NOTHING: DrawList = { items: [] };
 

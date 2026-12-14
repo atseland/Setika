@@ -27,11 +27,17 @@ import {
   WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { PatternMark, PatternShape } from "../a11y";
+import type { PatternMark, PatternShape } from "../shared/a11y";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
-import { floats, integers, type Item3, type Scene as Content, type Vec3 } from "../spaceApi";
+import {
+  floats,
+  integers,
+  type Item3,
+  type Scene as Content,
+  type Vec3,
+} from "../backend/spaceApi";
 import { distance, FOV, outward, type Orbit } from "./camera";
 import { classify, levels, SOLID_OPACITY, STEPS, SURFACE_OPACITY } from "./shading";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";

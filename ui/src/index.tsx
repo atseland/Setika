@@ -1,11 +1,11 @@
-import { reportStartup } from "./crash";
+import { reportStartup } from "./shared/crash";
 import { render } from "@solidjs/web";
 import "./design/fonts";
 import "./design/tokens.css";
 import "./design/components.css";
 import "./styles.css";
 import App from "./App";
-import { holdChangeOnWindowSwitch } from "./windowFocus";
+import { holdChangeOnWindowSwitch } from "./shared/windowFocus";
 
 // Før noe annet lytter på `change`, så vindusbytte ikke sender inn halvferdige felt.
 holdChangeOnWindowSwitch();

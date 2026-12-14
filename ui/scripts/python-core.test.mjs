@@ -88,7 +88,7 @@ test("feil og avbrudd peker på riktig elevlinje", () => {
 });
 
 test("feilkortet kjenner igjen reelle Python-feil på bokmål", async () => {
-  const { explain } = await import("../src/components/pythonErrors.ts");
+  const { explain } = await import("../src/components/python/pythonErrors.ts");
   const nb = JSON.parse(await readFile(new URL("../src/i18n/nb.json", import.meta.url), "utf8"));
   for (const [source, title] of [
     ['"År: " + 15', "Tekst og tall kan ikke legges sammen"],

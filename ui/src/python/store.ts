@@ -3,10 +3,10 @@
 // bildekopiering. Panelet bruker bare denne modulen; visningsvalgene ligger i
 // `AppSettings.python` (se components/pythonSettings.ts). Ingenting havner i `localStorage`: koden
 // bor bare i dokumentet, så eksamensmodus og «Ny» virker som for resten av appen.
-import { onNewDocument, onPendingEdits } from "../documentScope";
-import { coalescing } from "../queue";
+import { onNewDocument, onPendingEdits } from "../state/documentScope";
+import { coalescing } from "../backend/queue";
 import { refresh } from "../state";
-import { call, logError } from "../transport";
+import { call, logError } from "../backend/transport";
 
 /** Navnet programmet har når det eksporteres. */
 export const MAIN_FILE = "main.py";

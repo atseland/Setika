@@ -1,4 +1,4 @@
-Kode: ui/src/components/PythonFigure.tsx, ui/src/components/PythonFigureActions.tsx, ui/src/design/components.css
+Kode: ui/src/components/python/PythonFigure.tsx, ui/src/components/python/PythonFigureActions.tsx, ui/src/design/components.css
 
 # Figurkort
 

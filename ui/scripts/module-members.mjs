@@ -1,4 +1,4 @@
-// Skriver src/components/pythonMembers.json: de offentlige navnene i modulene elevene bruker, så
+// Skriver src/components/python/pythonMembers.json: de offentlige navnene i modulene elevene bruker, så
 // editoren kan foreslå `np.linspace` etter `np.lin`. Fila sjekkes inn og lages på nytt bare når
 // Pyodide eller pakkene oppgraderes (`pnpm members`).
 //
@@ -35,7 +35,7 @@ const SKIP = {
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const indexURL = join(ui, "public", "pyodide") + "/";
-const out = join(ui, "src", "components", "pythonMembers.json");
+const out = join(ui, "src", "components", "python", "pythonMembers.json");
 
 if (!existsSync(join(indexURL, "pyodide-lock.json"))) {
   console.error("Fant ikke public/pyodide/. Kjør `pnpm pyodide` først.");

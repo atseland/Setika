@@ -23,7 +23,10 @@ export const rules = [
   [/graph|curve|draw/i, "graph-search"],
   [/generated\/|harness\.mjs|contract\.rs/i, "autocomplete"],
   [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
-  [/^ui\/src\/(App|state|layout|components\/Workspace)\./, "app layout-ux"],
+  [
+    /^ui\/src\/(App\.|state\/(index|layout|content|held|snapshot|change|drag|animation|recovery|fail)\.|components\/app\/Workspace\.)/,
+    "app layout-ux",
+  ],
 
   // Svar, deloppgaver og levering (docs/besvarelse.md).
   [/answers?\.(ts|rs|css)$|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
@@ -41,8 +44,11 @@ export const rules = [
   [/customTool|CustomTool|custom-tools/, "custom-tools"],
   [/cas-?subtask|SubtaskMark/i, "cas-subtasks"],
   // Delt utkast (besvarelse og topptekst) og delt popup (menyene).
-  [/^ui\/src\/draft\.ts$/, "besvarelse cas-subtasks"],
-  [/^ui\/src\/popup\.ts$|ContextMenu|ViewMenu|FileMenu/, "python-view python-files files a11y"],
+  [/^ui\/src\/answers\/draft\.ts$/, "besvarelse cas-subtasks"],
+  [
+    /^ui\/src\/shared\/popup\.ts$|ContextMenu|ViewMenu|FileMenu/,
+    "python-view python-files files a11y",
+  ],
 ];
 
 /** Python, fint kartlagt per område (ui/src/python/, Python*-komponenter, pythonX.ts).

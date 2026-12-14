@@ -1,14 +1,14 @@
 // Bilde av 3D-visningen: scenen hentes fra motoren og tegnes på nytt i et eget lerret, så det
 // virker også når 3D-panelet ikke er fremme. WebGL-bildet leses i samme omgang som det tegnes, og
 // tekstene, som i visningen er vanlige elementer over lerretet, skrives oppå.
-import { prefsApi } from "../prefsApi";
-import { spaceApi } from "../spaceApi";
+import { prefsApi } from "../backend/prefsApi";
+import { spaceApi } from "../backend/spaceApi";
 import "../styles/space.css";
-import { call } from "../transport";
-import type { Scene } from "../spaceApi";
+import { call } from "../backend/transport";
+import type { Scene } from "../backend/spaceApi";
 import { HOME, type Orbit, viewBox } from "./camera";
 import { orbit, spaceSize } from "./orbit";
-import { context2d, copyPng, cssColors, fontOf, pngData, pngUrl, UNSHOWN } from "../canvas";
+import { context2d, copyPng, cssColors, fontOf, pngData, pngUrl, UNSHOWN } from "../canvas/canvas";
 import { MARKS, markOf, type Mark } from "./marks";
 import { placeTicks } from "./ticks";
 

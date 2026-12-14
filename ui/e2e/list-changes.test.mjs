@@ -1,9 +1,9 @@
-// Flettingen av objektene og radene fra `ui_snapshot` (ui/src/listChanges.ts). Trenger verken
+// Flettingen av objektene og radene fra `ui_snapshot` (ui/src/state/listChanges.ts). Trenger verken
 // motor eller nettleser. Endringene lages her etter reglene i crates/skolecas-api/src/snapshot.rs;
 // motorens side av det samme prøves der (`snapshot::differential`).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyObjects, applyRows, OutOfStep } from "../src/listChanges.ts";
+import { applyObjects, applyRows, OutOfStep } from "../src/state/listChanges.ts";
 
 const object = (id, text = `o${id}`) => ({ id, text });
 const row = (input) => ({ input });

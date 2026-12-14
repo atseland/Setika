@@ -4,7 +4,7 @@
 import { ENGINE_PANIC, FILE_COMMANDS, FILE_READS, type Command } from "../generated/contract";
 import type { EngineError } from "../generated/dto";
 import { errorText, t } from "../i18n";
-import { warnUser } from "../toast";
+import { warnUser } from "../state/toast";
 import {
   ACCEPT,
   download,

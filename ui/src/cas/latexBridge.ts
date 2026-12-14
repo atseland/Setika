@@ -1,7 +1,7 @@
 // Veien mellom mattefeltets LaTeX og motorens tekstsyntaks (B15, brukerens valg b og c). Dette er
 // det eneste stedet som kaller `latex_to_input` og `input_to_latex`. Utkast, filer og angre bruker
 // tekstformen; LaTeX finnes bare i feltet.
-import { call } from "../transport";
+import { call } from "../backend/transport";
 
 /** Feltets LaTeX som tekst motoren leser. Kaster motorens feil (`latex.*`) når LaTeX-en ikke kan leses. */
 export async function latexToInput(latex: string): Promise<string> {

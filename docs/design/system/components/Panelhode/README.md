@@ -1,4 +1,4 @@
-Kode: ui/src/components/Panelhode.tsx, ui/src/components/Workspace.tsx
+Kode: ui/src/components/common/Panelhode.tsx, ui/src/components/app/Workspace.tsx
 
 # Panelhode
 
