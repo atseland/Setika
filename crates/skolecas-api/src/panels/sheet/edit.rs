@@ -35,6 +35,9 @@ impl Session {
             .unwrap_or_default();
         let used = sheet.used_range();
         SheetView {
+            markers: c.sheet_extras().markers.iter().map(|(r, l)| (*r, l.clone())).collect(),
+            next: self.subtasks().next,
+            charts: super::charts::views(c),
             cells,
             used_rows: used.map_or(0, |r| r.end().row() + 1),
             used_cols: used.map_or(0, |r| r.end().col() + 1),
@@ -69,7 +72,9 @@ impl Session {
             Ok(())
         })?;
         match self.construction().sheet().value(at) {
-            CellValue::Error(CellError::Syntax(message)) if message.decimal_comma().is_some() => {
+            CellValue::Error(CellError::Syntax(message))
+                if message.decimal_comma().is_some() || message.is("cell.interval") =>
+            {
                 Err(message.clone().into())
             }
             _ => Ok(()),

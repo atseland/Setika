@@ -10,7 +10,7 @@ import type { WebFile } from "./protocol";
 export const ACCEPT: Partial<Record<Command, string>> = {
   open: ".skcas",
   customtool_import: ".skverktøy",
-  sheet_import_csv: ".csv,.tsv,.txt",
+  sheet_import_csv: ".csv,.tsv,.txt,.xlsx",
   python_open_file: ".py,.csv,.txt,.tsv,.json,.dat",
 };
 
@@ -56,6 +56,7 @@ const TYPES: Record<string, string> = {
   pdf: "application/pdf",
   gif: "image/gif",
   csv: "text/csv",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   md: "text/markdown",
   py: "text/x-python",
   txt: "text/plain",

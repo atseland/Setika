@@ -1,4 +1,12 @@
 {
+  "error.sheet.xlsxFormulaExport": "Disse formlene ble lagret som tekst i Excel-filen: {cells}.",
+  "error.sheet.markerCollision": "Kan ikke slette radene fordi to deloppgaveskiller da havner på samme rad.",
+  "error.cell.interval": "Bruk to grenser i stigende rekkefølge, f.eks. [0.5, 1>.",
+  "error.answer.mergeConflict": "Begge deloppgavene har svar. Flytt ett av svarene først.",
+  "error.sheet.chartData": "Kontroller merkingen. Bruk én kolonne med etiketter og deretter tall. Histogram krever sammenhengende intervaller og frekvenser.",
+  "error.sheet.xlsxRead": "Kunne ikke lese det første arket i Excel-filen.",
+  "error.sheet.xlsxWrite": "Kunne ikke skrive Excel-filen. Kontroller celler og diagrammer.",
+  "error.sheet.xlsxFormula": "Noen Excel-formler kunne ikke beregnes og er satt inn som tekst.",
   "error.unknownName": "Ukjent navn «{name}».",
   "error.unknownFunction": "Ukjent funksjon «{name}».",
   "error.decimalComma": "Bruk punktum som desimaltegn: {name}",

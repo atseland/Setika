@@ -369,6 +369,9 @@ impl Distribution {
 /// Regnearkfunksjonene.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SheetOp {
+    And,
+    Or,
+    Round,
     Sum,
     Mean,
     Median,
@@ -390,6 +393,9 @@ impl SheetOp {
     /// Navnet funksjonen har i uttrykket (må leses som ett ord av parseren).
     pub const fn expression_name(self) -> &'static str {
         match self {
+            SheetOp::And => "SheetAnd",
+            SheetOp::Or => "SheetOr",
+            SheetOp::Round => "SheetRound",
             SheetOp::Sum => "Sum",
             SheetOp::Mean => "Mean",
             SheetOp::Median => "Median",
@@ -1101,6 +1107,9 @@ pub static COMMANDS: &[Command] = &[
         &[nb("InversKjikvadrat"), en("InverseChiSquared")],
     ),
     // Regnearket. Navnene godtas uansett store og små bokstaver.
+    sheet(SheetOp::And, (1, ANY), &[nb("og"), en("and")]),
+    sheet(SheetOp::Or, (1, ANY), &[nb("eller"), en("or")]),
+    sheet(SheetOp::Round, (1, 2), &[nb("avrund"), en("round")]),
     sheet(SheetOp::Sum, (1, ANY), &[en("sum"), nb("summer")]),
     sheet(SheetOp::Mean, (1, ANY), &[en("mean"), nb("snitt"), nb("gjennomsnitt"), en("average")]),
     sheet(SheetOp::Median, (1, ANY), &[both("median")]),

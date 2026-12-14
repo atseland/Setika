@@ -484,3 +484,18 @@ fn space_commands_are_refused_while_the_plane_is_selected() {
     rpc(&mut host, "set_surface", json!({ "surface": "space" }));
     assert!(call(&mut host, "space_tool_click", click).is_ok());
 }
+
+#[test]
+fn e44_xlsx_notice_lists_only_unconverted_formulas() {
+    let dir = TempDir::new();
+    let chooser = CsvChooser { open: dir.0.join("inn.xlsx"), save: dir.0.join("ut.xlsx") };
+    let mut host = Host::new(None);
+    host.session.sheet_paste("A1", "=Hvis(1>0;sin(1);0)\t=1+2\t=cos(1)").unwrap();
+    let host = std::sync::Mutex::new(host);
+    let result =
+        skolecas_api::rpc::call_file(&host, "sheet_export_xlsx", json!({}), &chooser).unwrap();
+    assert_eq!(result["done"], true);
+    assert_eq!(result["notice"]["code"], "sheet.xlsxFormulaExport");
+    assert_eq!(result["notice"]["params"]["cells"], "A1, C1");
+    assert!(chooser.save.exists());
+}

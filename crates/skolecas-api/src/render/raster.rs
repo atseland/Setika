@@ -311,6 +311,36 @@ impl Rasterizer {
     }
 }
 
+pub(crate) fn histogram(d: &crate::panels::sheet::ChartView) -> Option<Vec<u8>> {
+    let vp =
+        Viewport { xmin: 0., xmax: 640., ymin: 0., ymax: 360., width_px: 640., height_px: 360. };
+    let mut c = Canvas {
+        vp: &vp,
+        pixmap: Pixmap::new(640, 360)?,
+        scale: Transform::identity(),
+        fonts: &Fonts::new(),
+    };
+    c.pixmap.fill(Color::WHITE);
+    let total = d.widths.iter().sum::<f64>();
+    let high = d.values.iter().map(|v| v[0]).fold(0., f64::max).max(f64::EPSILON);
+    let mut x = 58.;
+    c.text((60., 22.), &d.title, 17., "#243950");
+    c.text((10., 45.), &d.y, 14., "#243950");
+    for (i, w) in d.widths.iter().enumerate() {
+        let end = x + 560. * w / total;
+        let y = 288. - 220. * d.values[i][0] / high;
+        let p = path([(x, 288.), (x, y), (end, y), (end, 288.)], true)?;
+        c.fill(&p, (99, 164, 217), 1.);
+        c.line(&p, (36, 57, 80), &Stroke::default());
+        let mid = f64::midpoint(x, end);
+        c.text((mid - d.labels[i].chars().count() as f64 * 3., 309.), &d.labels[i], 13., "#243950");
+        c.text((mid - 10., y - 6.), &format!("{:.3}", d.values[i][0]), 12., "#243950");
+        x = end;
+    }
+    c.text((280., 340.), &d.x, 14., "#243950");
+    c.pixmap.encode_png().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

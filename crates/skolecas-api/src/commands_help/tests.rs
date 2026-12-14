@@ -663,6 +663,11 @@ const NOT_CALLS: &[&str] = &[
     "matrise",
     "matrix",
     // Bare regnearket.
+    "og",
+    "and",
+    "eller",
+    "or",
+    "avrund",
     "minimum",
     "maksimum",
     "count",

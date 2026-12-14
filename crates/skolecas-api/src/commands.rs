@@ -202,6 +202,8 @@ registry! {
         "set_slider" => Core,
         "set_surface" => Core,
         "set_view_state" => Settings,
+        "sheet_chart" => Sheet,
+        "sheet_style" => Sheet,
         "sheet_bold" => Sheet,
         "sheet_clear" => Sheet,
         "sheet_clip" => Clipboard,

@@ -32,6 +32,16 @@ pub struct Clip {
 }
 
 impl Sheet {
+    /// Kopier råteksten til en ny plass uten å lese resten av arket.
+    pub fn copied_input(&self, from: CellRef, to: CellRef) -> String {
+        copied(
+            self.cells.get(&from),
+            i32::from(to.col()) - i32::from(from.col()),
+            i32::from(to.row()) - i32::from(from.row()),
+        )
+        .0
+    }
+
     /// Ta et øyeblikksbilde av `source`.
     pub fn clip(&self, source: CellRange) -> Clip {
         let cells = self

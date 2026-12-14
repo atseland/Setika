@@ -163,6 +163,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/render/export.rs", "ImageRequest", "ImageRequest"),
     out("skolecas-sheet/src/format.rs", "Align", "Align"),
     out(SHEET, "CellKind", "CellKind"),
+    out(SHEET, "ChartView", "ChartView"),
     out(SHEET, "CellDto", "CellDto"),
     out(SHEET, "CellPos", "Pos"),
     out(SHEET, "SheetSelection", "Selection"),
@@ -395,6 +396,7 @@ fn generated_constants_are_up_to_date() {
         max_file = skolecas_doc::MAX_FILE_BYTES,
         view = view_commands(),
         lists = [
+            list("SHEET_CHART_TYPES", "SheetChartType", skolecas_api::SHEET_CHART_TYPES),
             list("DISTRIBUTIONS", "Distribution", &distributions),
             list("LANGUAGES", "Language", &languages),
             list("THEMES", "Theme", &THEMES),

@@ -351,3 +351,5 @@
 .d-cells > * {flex:1 1 0;min-width:0;padding:1.3mm;white-space:pre-wrap;overflow-wrap:anywhere;border:0.2mm solid #bbc3ca;}
 .d-cells > :first-child {flex:0 0 11mm;}
 .d-cells b {background:#edf1f4;text-align:center;}
+.d-chart svg {display:block;width:100%;max-height:95mm;}
+.d-cells {print-color-adjust:exact;-webkit-print-color-adjust:exact;}

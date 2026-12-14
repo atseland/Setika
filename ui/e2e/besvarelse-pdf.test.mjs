@@ -57,12 +57,50 @@ describe("PDF-forhåndsvisningen", () => {
     const texts = await pageTexts();
     assert.equal(texts.length, 2, texts);
     const sheet = pages().first();
-    assert.deepEqual(await sheet.locator(".d-cells span").allTextContents(), ["5", "1234"]);
-    assert.deepEqual(await sheet.locator(".d-columns b").allTextContents(), ["#", "C", "#", "Z"]);
+    assert.deepEqual(await sheet.locator(".d-cells span").allTextContents(), [
+      "5",
+      "1234",
+      "=2+3",
+      "1234",
+    ]);
+    assert.deepEqual(await sheet.locator(".d-columns b").allTextContents(), [
+      "#",
+      "C",
+      "#",
+      "Z",
+      "#",
+      "C",
+      "#",
+      "Z",
+    ]);
     assert.deepEqual(await pages().nth(1).locator(".d-code").allTextContents(), [
       "if True:",
       "    print(42)",
     ]);
+  });
+
+  it("fordeler regneark, formler og diagram etter deloppgave", async () => {
+    await t.rpc("sheet_paste", { cell: "A1", text: "[0, 5>\t10\n[5, 15>\t=B1\nEkstra" });
+    for (const [range, property, value] of [
+      ["A1", "marker", "b"],
+      ["A3", "marker", "a"],
+      ["B2", "border", "1"],
+      ["B2", "background", "#ffefcc"],
+    ])
+      await t.rpc("sheet_style", { range, property, value });
+    await t.rpc("sheet_chart", {
+      range: "A1:B2",
+      kind: "histogram",
+      title: "Klasser",
+      x: "Alder",
+      y: "Frekvenstetthet",
+    });
+    await t.rpc("answer_attachments", { sheet: true });
+    await preview();
+    const body = (await pageTexts()).join(" ");
+    assert.ok(body.indexOf("Ekstra") < body.indexOf("=B1"), body);
+    assert.equal(await pages().locator(".d-chart rect").count(), 2);
+    assert.equal(await pages().locator(".d-cells span").filter({ hasText: "=B1" }).count(), 1);
   });
 
   it("beholder hele Python-linjen over mange sider", async () => {
@@ -92,10 +130,10 @@ describe("PDF-forhåndsvisningen", () => {
     await preview();
     const sheets = pages().filter({ has: t.page.locator(".d-cells") });
     assert.ok((await sheets.count()) > 1);
-    assert.equal(await sheets.locator(".d-columns").count(), await sheets.count());
+    assert.ok((await sheets.locator(".d-columns").count()) >= (await sheets.count()));
     assert.deepEqual(
       await sheets.locator(".d-cells span").allTextContents(),
-      Array.from({ length: 95 }, (_, i) => String(i + 1)),
+      Array.from({ length: 190 }, (_, i) => String((i % 95) + 1)),
     );
   });
 

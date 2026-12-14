@@ -47,6 +47,9 @@ export type SheetViewport = ReturnType<typeof sheetViewport>;
 
 export function sheetViewport(dom: SheetDom) {
   const [view, setView] = createSignal<SheetView>({
+    markers: [],
+    charts: [],
+    next: "a",
     cells: [],
     usedRows: 0,
     usedCols: 0,
@@ -85,6 +88,16 @@ export function sheetViewport(dom: SheetDom) {
     return low;
   }
 
+  const rowTop = (row: number) =>
+    row * ROW_H + view().markers.filter(([r]) => r <= row).length * ROW_H;
+  function rowAt(y: number) {
+    let row = Math.floor(y / ROW_H);
+    for (const [r] of view().markers) {
+      if (row <= r) break;
+      row--;
+    }
+    return clamp(row, ROWS - 1);
+  }
   const same = (a: number[] | undefined, b: number[] | undefined) =>
     !!a && !!b && a.every((v, i) => v === b[i]);
   /** `[første rad, antall rader, første kolonne, antall kolonner]` som tegnes. */
@@ -92,7 +105,7 @@ export function sheetViewport(dom: SheetDom) {
     () => {
       const { left, top } = scroll();
       const { width, height } = size();
-      const row = Math.max(0, (Math.floor(top / ROW_H / ROW_BLOCK) - 1) * ROW_BLOCK);
+      const row = Math.max(0, (Math.floor(rowAt(top) / ROW_BLOCK) - 1) * ROW_BLOCK);
       const rows = Math.min(ROWS - row, Math.ceil(height / ROW_H) + 3 * ROW_BLOCK);
       const first = columnAt(left);
       const col = Math.max(0, (Math.floor(first / COL_BLOCK) - 1) * COL_BLOCK);
@@ -177,9 +190,9 @@ export function sheetViewport(dom: SheetDom) {
     const b = bounds(s);
     return {
       left: `${offsets()[b.left]}px`,
-      top: `${b.top * ROW_H}px`,
+      top: `${rowTop(b.top)}px`,
       width: `${offsets()[b.right + 1] - offsets()[b.left]}px`,
-      height: `${(b.bottom - b.top + 1) * ROW_H}px`,
+      height: `${rowTop(b.bottom) - rowTop(b.top) + ROW_H}px`,
     };
   };
 
@@ -187,7 +200,7 @@ export function sheetViewport(dom: SheetDom) {
     const { body } = dom;
     const left = offsets()[p.col];
     const right = offsets()[p.col + 1];
-    const top = p.row * ROW_H;
+    const top = rowTop(p.row);
     if (left < body.scrollLeft) body.scrollLeft = left;
     else if (right > body.scrollLeft + body.clientWidth) body.scrollLeft = right - body.clientWidth;
     if (top < body.scrollTop) body.scrollTop = top;
@@ -200,7 +213,7 @@ export function sheetViewport(dom: SheetDom) {
     const rect = dom.content.getBoundingClientRect();
     return {
       col: columnAt(Math.max(0, event.clientX - rect.left)),
-      row: clamp(Math.floor((event.clientY - rect.top) / ROW_H), ROWS - 1),
+      row: rowAt(event.clientY - rect.top),
     };
   }
 
@@ -223,6 +236,7 @@ export function sheetViewport(dom: SheetDom) {
 
   return {
     view,
+    rowTop,
     scroll,
     scrolled,
     resizing,

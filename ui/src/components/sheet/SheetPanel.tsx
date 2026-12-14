@@ -31,6 +31,7 @@ import { change, fail, revision } from "../../state";
 import "../../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "../common/ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
+import SheetTools from "./SheetTools";
 import SheetGrid from "./SheetGrid";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { sheetClipboard } from "./sheetClipboard";
@@ -54,6 +55,7 @@ const Glyph = (props: { d: string }) => (
 
 export default function SheetPanel() {
   // Fylles av `ref` når elementene lages.
+  const [formulas, setFormulas] = createSignal(false);
   const dom = {} as SheetDom;
   const view = sheetViewport(dom);
   const cell = sheetEditing(view, dom);
@@ -108,13 +110,14 @@ export default function SheetPanel() {
     return { range, area, mode };
   }
 
-  async function fileCommand(command: "import" | "export") {
+  async function fileCommand(command: "import" | "export" | "xlsx") {
     await settled();
     const { active } = selection();
     let notice: EngineError | null | undefined;
     setCommaRange(undefined);
     try {
       if (command === "import") notice = (await sheetApi.importCsv(cellName(active))).notice;
+      else if (command === "xlsx") notice = (await sheetApi.exportExcel()).notice;
       else await sheetApi.exportCsv();
       const found = notice;
       setSheetProblem(found ? () => errorText(found) : undefined);
@@ -146,6 +149,19 @@ export default function SheetPanel() {
       { label: t("sheet.copy"), run: () => clipboard.copy(false) },
       { label: t("sheet.paste"), run: () => void clipboard.pasteFromClipboard() },
       { label: t("sheet.clear"), run: cell.clearSelection },
+      !view.view().markers.some(([row]) => row === view.area().top) &&
+        !!view.view().next && {
+          label: t("sheet.marker"),
+          run: () => {
+            const row = view.area().top;
+            const letter = view.view().next;
+            if (letter) void edit(() => sheetApi.style("A" + (row + 1), "marker", letter));
+          },
+        },
+      view.view().markers.some(([row]) => row === view.area().top) && {
+        label: t("sheet.removeMarker"),
+        run: () => void edit(() => sheetApi.style("A" + (view.area().top + 1), "marker", "")),
+      },
       { label: t("sheet.insertRow"), run: () => structure(true, false) },
       { label: t("sheet.deleteRow"), run: () => structure(true, true) },
       { label: t("sheet.insertColumn"), run: () => structure(false, false) },
@@ -162,7 +178,10 @@ export default function SheetPanel() {
     const p = selection().active;
     view.reveal(p);
     const rect = dom.content.getBoundingClientRect();
-    setMenu({ x: rect.left + view.offsets()[p.col] + 16, y: rect.top + (p.row + 1) * ROW_H });
+    setMenu({
+      x: rect.left + view.offsets()[p.col] + 16,
+      y: rect.top + view.rowTop(p.row) + ROW_H,
+    });
   }
 
   const { keys, editorKeys } = sheetKeyboard(view, cell, dom, {
@@ -215,6 +234,18 @@ export default function SheetPanel() {
           <Glyph d={ICON.export} />
           {t("sheet.export")}
         </button>
+        <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("xlsx")}>
+          {t("sheet.exportExcel")}
+        </button>
+        <button
+          type="button"
+          class="tekstknapp kant"
+          aria-pressed={ariaBool(formulas())}
+          onClick={() => setFormulas(!formulas())}
+        >
+          {t("sheet.showFormulas")}
+        </button>
+        <SheetTools active={view.cellAt(selection().active)} bold={toggleBold} />
         <button
           type="button"
           class="tekstknapp kant"
@@ -280,6 +311,7 @@ export default function SheetPanel() {
         </p>
       </Show>
       <SheetGrid
+        formulas={formulas()}
         dom={dom}
         view={view}
         cell={cell}

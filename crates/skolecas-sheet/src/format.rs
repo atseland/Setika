@@ -20,6 +20,10 @@ pub struct CellFormat {
     /// Fast antall desimaler; `None` gir automatisk avrunding.
     pub decimals: Option<u8>,
     pub bold: bool,
+    pub percent: bool,
+    pub thousands: bool,
+    pub border: bool,
+    pub background: Option<u32>,
     pub align: Align,
 }
 

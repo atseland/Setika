@@ -14,13 +14,14 @@ use crate::errors::Reason;
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Layout {
+    extras: skolecas_geo::SheetExtras,
     formats: BTreeMap<String, CellFormat>,
     widths: BTreeMap<String, u16>,
 }
 
 pub(crate) fn write(c: &Construction, document: &mut Task) -> Result<(), Message> {
     document.spreadsheet.clear();
-    let mut layout = Layout::default();
+    let mut layout = Layout { extras: c.sheet_extras().clone(), ..Default::default() };
     for SheetCell { cell, input, format } in c.export_sheet() {
         if !format.is_default() {
             layout.formats.insert(cell.to_string(), format);
@@ -32,7 +33,10 @@ pub(crate) fn write(c: &Construction, document: &mut Task) -> Result<(), Message
     for (col, width) in c.column_widths() {
         layout.widths.insert(column_name(*col), *width);
     }
-    document.spreadsheet_layout = match layout.formats.is_empty() && layout.widths.is_empty() {
+    document.spreadsheet_layout = match layout.extras == Default::default()
+        && layout.formats.is_empty()
+        && layout.widths.is_empty()
+    {
         true => None,
         false => Some(serde_json::to_value(layout).map_err(Reason::reason)?),
     };
@@ -45,7 +49,23 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
             .map_err(|e| msg!("file.sheetLayout", reason = e.to_string()))?,
         None => Layout::default(),
     };
+    if layout.extras.charts.len() > 50
+        || layout.extras.charts.iter().any(|c| {
+            c.first.row() > c.last.row()
+                || c.first.col() > c.last.col()
+                || !super::SHEET_CHART_TYPES.contains(&c.kind.as_str())
+        })
+    {
+        return Err(msg!("sheetRange"));
+    }
+    if layout.extras.markers.iter().any(|(r, l)| {
+        *r >= skolecas_geo::spreadsheet::MAX_ROWS || !skolecas_doc::is_subtask_letter(l)
+    }) {
+        return Err(msg!("sheetRange"));
+    }
+    c.set_sheet_extras(layout.extras).map_err(|e| e.message())?;
     if document.spreadsheet.is_empty() && layout.formats.is_empty() && layout.widths.is_empty() {
+        c.clear_history();
         return Ok(());
     }
     let address = |text: &str| {
@@ -65,4 +85,18 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
     let widths =
         layout.widths.iter().filter_map(|(name, w)| Some((column_index(name)?, *w))).collect();
     c.import_sheet(cells, widths).map_err(|e| msg!("file.sheetRead", reason = e.message()))
+}
+
+#[test]
+fn e44_marker_only_load_has_no_undo() {
+    let mut c = Construction::new();
+    let mut extras = c.sheet_extras().clone();
+    extras.markers.insert(3, "a".into());
+    c.set_sheet_extras(extras).unwrap();
+    let mut task = Task::default();
+    write(&c, &mut task).unwrap();
+    let mut loaded = Construction::new();
+    read(&task, &mut loaded).unwrap();
+    assert_eq!(loaded.sheet_extras(), c.sheet_extras());
+    assert!(!loaded.can_undo());
 }

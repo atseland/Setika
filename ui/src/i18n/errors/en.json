@@ -1,4 +1,12 @@
 {
+  "error.sheet.xlsxFormulaExport": "These formulas were saved as text in the Excel file: {cells}.",
+  "error.sheet.markerCollision": "Cannot delete these rows because two subtask dividers would end up on the same row.",
+  "error.cell.interval": "Enter two increasing bounds, e.g. [0.5, 1>.",
+  "error.answer.mergeConflict": "Both subtasks have answers. Move one answer first.",
+  "error.sheet.chartData": "Check the selection. Use labels followed by numbers. Histograms require adjacent intervals and frequencies.",
+  "error.sheet.xlsxRead": "Could not read the first sheet in the Excel file.",
+  "error.sheet.xlsxWrite": "Could not write the Excel file. Check cells and charts.",
+  "error.sheet.xlsxFormula": "Some Excel formulas could not be calculated and were inserted as text.",
   "error.unknownName": "Unknown name “{name}”.",
   "error.unknownFunction": "Unknown function “{name}”.",
   "error.decimalComma": "Use a period as the decimal separator: {name}",

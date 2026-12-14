@@ -22,6 +22,7 @@ pub enum Value {
     /// Alltid et endelig tall.
     Number(f64),
     Text(String),
+    Interval(String, f64, f64),
     Error(CellError),
 }
 
@@ -131,6 +132,22 @@ pub struct Segment {
     index: u32,
 }
 
+fn interval(raw: &str) -> Option<Value> {
+    let text = raw.trim();
+    let inner = text.strip_prefix(['[', '<', '⟨'])?.strip_suffix([']', '>', '⟩'])?;
+    let mut parts = inner.split([',', ';']);
+    let a = parse_number(parts.next()?)?;
+    let b = parse_number(parts.next()?)?;
+    if let Some(extra) = parts.next() {
+        // Et desimalkomma foran skilletegnet, som i [0,5, 1>.
+        return (parts.next().is_none()
+            && parse_number(extra).is_some()
+            && inner.split_once(", ").is_some_and(|(left, _)| comma_number(left).is_some()))
+        .then(|| Value::Error(CellError::Syntax(skolecas_expr::msg!("cell.interval"))));
+    }
+    (a < b).then(|| Value::Interval(raw.to_owned(), a, b))
+}
+
 static EMPTY: Value = Value::Empty;
 
 impl Sheet {
@@ -157,7 +174,7 @@ impl Sheet {
         match self.value(c) {
             Value::Number(v) => Some(*v),
             Value::Empty | Value::Error(_) => Some(f64::NAN),
-            Value::Text(_) => None,
+            Value::Text(_) | Value::Interval(..) => None,
         }
     }
 
@@ -168,7 +185,21 @@ impl Sheet {
 
     /// Teksten cellen viser når dokumentet har valgt `precision`.
     pub fn display_with(&self, c: CellRef, precision: Precision) -> String {
-        self.text_of(c, |v, decimals| format_number(v, decimals, precision))
+        let f = self.format(c);
+        self.text_of(c, |v, decimals| {
+            let mut text = format_number(if f.percent { v * 100. } else { v }, decimals, precision);
+            if f.thousands && text.is_ascii() && !text.contains('e') {
+                let end = text.find('.').unwrap_or(text.len());
+                let start = usize::from(text.starts_with('-'));
+                for at in (start + 1..end).rev().skip(2).step_by(3) {
+                    text.insert(at, ' ');
+                }
+            }
+            if f.percent {
+                text.push('%');
+            }
+            text
+        })
     }
 
     /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
@@ -181,7 +212,7 @@ impl Sheet {
         match self.value(c) {
             Value::Empty => String::new(),
             Value::Number(v) => number(*v, self.format(c).decimals),
-            Value::Text(t) => t.clone(),
+            Value::Text(t) | Value::Interval(t, ..) => t.clone(),
             Value::Error(e) => e.code().to_owned(),
         }
     }
@@ -212,7 +243,18 @@ impl Sheet {
     ) -> Vec<CellRef> {
         let mut changed = Vec::new();
         for (c, input) in inputs {
-            self.store(c, input.as_ref());
+            let input = input.as_ref();
+            if self.format(c).percent && parse_number(input).is_some_and(|n| n.abs() >= 1.) {
+                self.store(c, &format!("{}%", input.trim_end()));
+            } else {
+                self.store(c, input);
+            }
+            if input.trim_end().ends_with('%')
+                && let Some(cell) = self.cells.get_mut(&c)
+                && matches!(cell.content, Content::Number(_))
+            {
+                cell.format.percent = true;
+            }
             changed.push(c);
         }
         self.recalculate_from(changed, external)
@@ -343,6 +385,7 @@ impl Sheet {
             Content::Blank => Arc::default(),
             _ => input.into(),
         };
+
         cell.content = content;
         self.link(c);
         self.prune(c);
@@ -361,6 +404,8 @@ impl Sheet {
             Content::Formula(Arc::new(compile(body, &self.context)))
         } else if let Some(text) = input.strip_prefix('\'') {
             Content::Text(text.into())
+        } else if let Some(v) = input.trim_end().strip_suffix('%').and_then(parse_number) {
+            Content::Number(v / 100.)
         } else if let Some(v) = parse_number(input) {
             Content::Number(v)
         } else {
@@ -560,6 +605,9 @@ impl Sheet {
         match self.cells.get(&c).map(|x| &x.content) {
             None | Some(Content::Blank) => Value::Empty,
             Some(Content::Number(v)) => Value::Number(*v),
+            Some(Content::Text(t)) if !self.input(c).starts_with('\'') => {
+                interval(t).unwrap_or_else(|| Value::Text(t.to_string()))
+            }
             Some(Content::Text(t)) => Value::Text(t.to_string()),
             Some(Content::Formula(f)) => match &f.expr {
                 Ok(expr) => Scope::new(self, external).sharing(shared).value(expr),

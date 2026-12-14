@@ -1,5 +1,5 @@
 //! Regnearket: DTO-ene og kommandoene panelet bruker. Celleoperasjonene ligger i
-//! `sheet/edit.rs`, utklippet i `sheet/clipboard.rs`, CSV-filene i `sheet/files.rs` og lagringen i
+//! `sheet/edit.rs`, utklippet i `sheet/clipboard.rs`, filvelgerne i `sheet/files.rs` og lagringen i
 //! dokumentet i `sheet/storage.rs`.
 
 use serde::{Deserialize, Serialize};
@@ -12,17 +12,23 @@ use crate::errors::geo_error;
 use crate::wire::{arguments, reply};
 use crate::{ErrorDto, Host};
 
+pub(crate) mod charts;
 pub(crate) mod clipboard;
 mod edit;
 pub(crate) mod files;
 mod lists;
 mod storage;
+mod xlsx;
 
 pub(crate) use lists::{list_of_cells, numeric_rows};
 pub(crate) use storage::{read, write};
 
 /// Flest celler ett utsnitt, en kopi eller en innliming kan omfatte.
 const MAX_BLOCK: usize = 100_000;
+
+/// Felles for innsetting, dokumentlesing og diagramvelgeren.
+pub const SHEET_CHART_TYPES: &[&str] =
+    &["column", "grouped", "stacked", "line", "pie", "histogram"];
 
 /// Hva en celle inneholder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,6 +51,11 @@ pub struct CellDto {
     pub text: String,
     pub kind: CellKind,
     pub bold: bool,
+    pub border: bool,
+    pub background: Option<u32>,
+    pub percent: bool,
+    pub thousands: bool,
+    pub decimals: Option<u8>,
     /// `left`, `center`, `right` eller `auto`.
     pub align: Align,
 }
@@ -52,6 +63,9 @@ pub struct CellDto {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SheetView {
+    pub markers: Vec<(u16, String)>,
+    pub next: Option<String>,
+    pub charts: Vec<ChartView>,
     /// Cellene med innhold i utsnittet.
     pub cells: Vec<CellDto>,
     /// Antall rader og kolonner fra `A1` til siste celle med innhold.
@@ -59,6 +73,20 @@ pub struct SheetView {
     pub used_cols: u16,
     /// `(kolonne, bredde)` for kolonner med annen bredde enn standard.
     pub widths: Vec<(u16, u16)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChartView {
+    pub col: u16,
+    pub row: u16,
+    pub kind: String,
+    pub title: String,
+    pub x: String,
+    pub y: String,
+    pub labels: Vec<String>,
+    pub series: Vec<String>,
+    pub values: Vec<Vec<f64>>,
+    pub widths: Vec<f64>,
 }
 
 /// En celle, 0-basert.
@@ -124,15 +152,27 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
     CellDto {
         col: c.col(),
         row: c.row(),
-        input: sheet.input(c).to_owned(),
+        input: match sheet.value(c) {
+            CellValue::Number(v)
+                if format.percent && !sheet.input(c).trim_start().starts_with('=') =>
+            {
+                format!("{}%", skolecas_expr::format::round_significant(v * 100., 15))
+            }
+            _ => sheet.input(c).to_owned(),
+        },
         text: sheet.display_with(c, crate::format::precision()),
         kind: match sheet.value(c) {
             CellValue::Empty => CellKind::Empty,
             CellValue::Number(_) => CellKind::Number,
-            CellValue::Text(_) => CellKind::Text,
+            CellValue::Text(_) | CellValue::Interval(..) => CellKind::Text,
             CellValue::Error(_) => CellKind::Error,
         },
         bold: format.bold,
+        border: format.border,
+        background: format.background,
+        percent: format.percent,
+        thousands: format.thousands,
+        decimals: format.decimals,
         align: format.align,
     }
 }
@@ -202,6 +242,20 @@ struct Width {
 }
 
 #[derive(Deserialize)]
+struct Style {
+    range: String,
+    property: String,
+    value: String,
+}
+#[derive(Deserialize)]
+struct ChartArgs {
+    range: String,
+    kind: String,
+    title: String,
+    x: String,
+    y: String,
+}
+#[derive(Deserialize)]
 struct Bold {
     range: String,
     bold: bool,
@@ -253,6 +307,14 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: Width = arguments(args)?;
             reply(outcome(s.sheet_column_width(a.col, a.width)))
         }
+        "sheet_style" => {
+            let a: Style = arguments(args)?;
+            reply(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
+        }
+        "sheet_chart" => {
+            let a: ChartArgs = arguments(args)?;
+            reply(outcome(s.add_chart(a)))
+        }
         "sheet_bold" => {
             let a: Bold = arguments(args)?;
             reply(outcome(s.sheet_bold(&a.range, a.bold)))
@@ -268,6 +330,18 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn e44_editing_percent() {
+        let mut s = crate::Session::new();
+        s.sheet_paste("A1", "0.25\t=1/4").unwrap();
+        s.sheet_style("A1:B1", "percent", "1").unwrap();
+        let input = s.sheet_cell("A1").unwrap().input;
+        assert_eq!(input, "25%");
+        s.sheet_set("A1", &input).unwrap();
+        assert_eq!(s.sheet_cell("A1").unwrap().text, "25%");
+        assert_eq!(s.sheet_cell("B1").unwrap().input, "=1/4");
+    }
 
     #[test]
     fn a_typed_address_keeps_its_ends() {

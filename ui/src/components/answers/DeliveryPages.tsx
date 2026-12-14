@@ -25,6 +25,8 @@ import { errorText, t } from "../../i18n";
 import { answerPicture } from "../../space/snapshot";
 import { columnName } from "../../sheet/sheet";
 import { rowLines } from "../../cas/lists";
+import { cellInk } from "../sheet/cellInk";
+import SheetChart from "../sheet/SheetChart";
 import Formula from "../common/Formula";
 import Note from "../cas/Note";
 import ResultLines from "../cas/ResultLines";
@@ -130,9 +132,35 @@ function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>
   const blocks: Block[] = [
     { node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true },
   ];
+  const markers = [...task.markers].reverse();
+  const letterAt = (row: number) => markers.find(([r]) => r <= row)?.[1] ?? null;
+  function sheetPart(letter: string | null) {
+    if (!task.sheet) return;
+    const cells = task.sheet.filter((cell) => letterAt(cell.row) === letter);
+    if (cells.length) sheetRows(cells, blocks);
+    else if (letter === null && !task.sheet.length)
+      blocks.push({
+        node: el(
+          <p>
+            {t("answers.sheet")} · {t("answers.emptyAttachment")}
+          </p>,
+        ),
+      });
+    for (const chart of task.charts)
+      if (letterAt(chart.row) === letter)
+        blocks.push({
+          node: el(
+            <div class="d-chart">
+              <SheetChart data={chart} />
+            </div>,
+          ),
+        });
+  }
+  sheetPart(null);
   for (const section of task.sections) {
     if (section.letter)
       blocks.push({ node: el(<h3 class="d-letter">{section.letter})</h3>), keep: true });
+    if (section.letter) sheetPart(section.letter);
     if (section.rows.length || section.figure) {
       const rows = section.rows.map((row) => el(<Row row={row} />));
       const name = section.letter
@@ -164,24 +192,29 @@ function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>
   return blocks;
 }
 
-/** Vedlegg begynner på egen side. Tomme mellomrom i et glissent ark skal ikke bli tusenvis av tomme sider. */
-function attachments(task: DeliveryTask, blocks: Block[]) {
-  const start = (title: string, empty: boolean) => {
+type Cell = NonNullable<DeliveryTask["sheet"]>[number];
+function cellStyle(cell: Cell | undefined): JSX.CSSProperties {
+  return {
+    color: cellInk(cell?.background),
+    "font-weight": cell?.bold ? 700 : 400,
+    "text-align": cell?.align === "right" ? "right" : cell?.align === "center" ? "center" : "left",
+    background:
+      cell?.background != null ? "#" + cell.background.toString(16).padStart(6, "0") : undefined,
+    border: cell?.border ? "1px solid currentColor" : undefined,
+  };
+}
+function sheetRows(cells: Cell[], blocks: Block[]) {
+  for (const formulas of [false, true]) {
     blocks.push({
       node: el(
-        <h2 class="d-task">
-          {task.name} · {title}
-        </h2>,
+        <h3 class="d-letter">
+          {t("answers.sheet")} · {formulas ? t("sheet.formulas") : t("sheet.values")}
+        </h3>,
       ),
-      newPage: true,
       keep: true,
     });
-    if (empty) blocks.push({ node: el(<p class="d-answer">{t("answers.emptyAttachment")}</p>) });
-  };
-  if (task.sheet) {
-    start(t("answers.sheet"), !task.sheet.length);
-    const bands = new Map<number, Map<number, Map<number, string>>>();
-    for (const cell of task.sheet) {
+    const bands = new Map<number, Map<number, Map<number, Cell>>>();
+    for (const cell of cells) {
       const band = Math.floor(cell.col / 6);
       let rows = bands.get(band);
       if (!rows) {
@@ -193,7 +226,7 @@ function attachments(task: DeliveryTask, blocks: Block[]) {
         row = new Map();
         rows.set(cell.row, row);
       }
-      row.set(cell.col, cell.text);
+      row.set(cell.col, cell);
     }
     for (const [, rows] of [...bands].sort(([a], [b]) => a - b)) {
       const cols = [...new Set([...rows.values()].flatMap((r) => [...r.keys()]))].sort(
@@ -214,13 +247,35 @@ function attachments(task: DeliveryTask, blocks: Block[]) {
           node: el(
             <div class="d-cells">
               <b>{r + 1}</b>
-              <For each={cols}>{(c) => <span>{data.get(c) ?? ""}</span>}</For>
+              <For each={cols}>
+                {(c) => (
+                  <span style={cellStyle(data.get(c))}>
+                    {(formulas ? data.get(c)?.formula : null) ?? data.get(c)?.text ?? ""}
+                  </span>
+                )}
+              </For>
             </div>,
           ),
         });
       }
     }
   }
+}
+
+/** Vedlegg begynner på egen side. Tomme mellomrom i et glissent ark skal ikke bli tusenvis av tomme sider. */
+function attachments(task: DeliveryTask, blocks: Block[]) {
+  const start = (title: string, empty: boolean) => {
+    blocks.push({
+      node: el(
+        <h2 class="d-task">
+          {task.name} · {title}
+        </h2>,
+      ),
+      newPage: true,
+      keep: true,
+    });
+    if (empty) blocks.push({ node: el(<p class="d-answer">{t("answers.emptyAttachment")}</p>) });
+  };
   if (task.python !== null) {
     start(t("answers.python"), !task.python.length);
     if (task.python.length)

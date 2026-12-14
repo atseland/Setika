@@ -289,6 +289,11 @@ mod tests {
     use super::*;
     use skolecas_expr::to_text;
 
+    #[test]
+    fn field_value_accepts_percentage_expressions() {
+        assert_eq!(field_value(&Construction::new(), "95 %"), Some(0.95));
+    }
+
     /// L2-C-3: bare tall som står alene, byttes; nevnere, grunntall og eksponenter står.
     #[test]
     fn rounded_whole_numbers_in_text() {

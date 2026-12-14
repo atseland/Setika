@@ -105,7 +105,7 @@ impl<'a> Scope<'a> {
         match self.sheet.value(c) {
             Value::Empty => 0.0,
             Value::Number(v) => *v,
-            Value::Text(_) => {
+            Value::Text(_) | Value::Interval(..) => {
                 self.fail(CellError::Value(msg!("cell.containsText", cell = c.to_string())))
             }
             Value::Error(e) => self.fail(e.clone()),
@@ -254,6 +254,36 @@ impl<'a> Scope<'a> {
             return Err(EvalError::Arity(name.into()));
         }
         match f {
+            Function::And | Function::Or => {
+                for arg in args {
+                    let n = eval_f64(arg, self)?;
+                    if !n.is_finite() {
+                        return Ok(f64::NAN);
+                    }
+                    if (n != 0.) == (f == Function::Or) {
+                        return Ok(truth(f == Function::Or));
+                    }
+                }
+                Ok(truth(f == Function::And))
+            }
+            Function::Round => {
+                let n = eval_f64(&args[0], self)?;
+                let places = match args {
+                    [_] => 0.,
+                    [_, d] => eval_f64(d, self)?,
+                    _ => return Err(EvalError::Arity(name.into())),
+                };
+                if places.fract() != 0. || places.abs() > 308. {
+                    return Ok(f64::NAN);
+                }
+                if places >= 0. {
+                    return Ok(skolecas_expr::format::round_decimals_text(n, places as usize)
+                        .parse()
+                        .unwrap_or(f64::NAN));
+                }
+                let factor = 10f64.powi(places as i32);
+                Ok((n * factor).round() / factor)
+            }
             Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
             Function::Stdev
             | Function::StdevSample

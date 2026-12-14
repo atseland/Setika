@@ -229,6 +229,49 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
   i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
 
+## Regnearket i besvarelsen (2026-12-14)
+Regnearket står i oppgaven både i forhåndsvisningen og ved utskrift.
+
+Bestemt av brukeren:
+- **Besvarelsen er det eneste dokumentet.** Eleven leverer den, og sensor retter den. Regnearket
+  vises der både slik eleven ser det og med alle formlene; det finnes ikke noe eget vedlegg.
+- **Deloppgaveskille i regnearket.** Eleven gjør et skille mellom to rader til en deloppgave fra
+  radmenyen. Skillet ligger mellom radene og har ikke eget radnummer, så ingen celler, formler
+  eller områder flytter seg. Radene under skillet b) hører til deloppgave b til neste skille.
+- **Deloppgavene ordnes alfabetisk** i besvarelsen, uansett om de kommer fra CAS, regnearket eller
+  begge. Bokstaven foreslås automatisk som før (neste ledige).
+- **Deloppgaver kan få nytt navn etter at de er laget.** Agentens forslag, godtatt av brukeren:
+  «Endre navn» på overskriften i besvarelsespanelet (og på skillet i regnearket) endrer alle
+  merkene med bokstaven i CAS (2D og 3D) og regnearket, og flytter tekstsvaret og utsnittet, som
+  ett angresteg. Finnes bokstaven fra før, slås radene sammen; har begge tekstsvar, nektes det med
+  en melding. Å skrive om en merkerad i CAS for hånd flytter ikke svaret (P4).
+
+Agentens forslag som er brukt i implementasjonen, fortsatt åpne for endring
+
+- Regnearket før CAS-radene når én deloppgave har begge, så tekstsvaret.
+- Radene over første skille kommer før første deloppgave.
+- Et diagram over arket hører til deloppgaven der hjørnet øverst til venstre er festet.
+- Avkrysningen styrer alle utsnittene og diagrammene for oppgaven. Deloppgavene og tekstsvarene blir stående hvis arket velges bort.
+
+### Diagrammer og Excel (B24 og B25)
+
+Brukeren har valgt stolpe, gruppert stolpe, stablet stolpe, linje, sektor og histogram.
+Eleven velger datakolonner, diagramtype og klasser. Agentens forslag i grensesnittet
+er valgfri tittel og aksenavn, med «Frekvenstetthet» som fast navn på histogrammets y-akse.
+Sortering er utelatt etter brukerens valg.
+
+Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
+også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.
+Desimaltall skrives med punktum. `0-10` og `0–10` er tekst. XLSX beholder intervallteksten.
+
+Histogrammet viser frekvens delt på klassebredde og sentrerer intervallene under søylene.
+For ikke-negative heltallsgrenser bruker Excel-eksporten en hjelpetabell med fem punkter
+per klasse, et arealdiagram med datoakse og en usynlig linjeserie for etikettene i midten.
+Andre grenser gir et bilde. De andre diagramtypene blir redigerbare Excel-diagrammer.
+
+Agentens forslag for import er innholdet på første ark fra den aktive cellen. Formler som
+ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering importeres ikke.
+
 ## Innlevering i EPS
 
 [Udirs veiledning for eksamen](https://www.udir.no/eksamen-og-prover/eksamen/administrere-eksamen/)

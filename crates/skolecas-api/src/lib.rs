@@ -84,7 +84,7 @@ pub use panels::python_graphics::{
     MAX_POINTS as PYTHON_MAX_POINTS, PythonSent, PythonSeries, PythonSeriesDto, PythonThinned,
     SeriesKind,
 };
-pub use panels::sheet::{CellDto, CellKind, SheetReply, SheetView};
+pub use panels::sheet::{CellDto, CellKind, SHEET_CHART_TYPES, SheetReply, SheetView};
 pub use panels::stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
 pub use panels::table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
 pub use props::{ObjectPatch, PropsDto};

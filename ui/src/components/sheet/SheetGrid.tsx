@@ -1,5 +1,7 @@
 // Rutenettet: overskriftene, cellene i utsnittet, merkingen og inntastingsfeltet over den aktive
 // cellen.
+import SheetChart from "./SheetChart";
+import RenameSubtask from "./RenameSubtask";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../../i18n";
 import { leftWithWindow } from "../../shared/windowFocus";
@@ -10,7 +12,9 @@ import type { SheetPointer } from "./sheetPointer";
 import { ROW_H, type SheetDom, type SheetViewport } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 
+import { cellInk } from "./cellInk";
 export default function SheetGrid(props: {
+  formulas: boolean;
   dom: SheetDom;
   view: SheetViewport;
   cell: SheetEditing;
@@ -25,7 +29,7 @@ export default function SheetGrid(props: {
     const p = cell.editing()?.at ?? selection().active;
     return {
       left: `${view.offsets()[p.col]}px`,
-      top: `${p.row * ROW_H}px`,
+      top: `${view.rowTop(p.row)}px`,
       "min-width": `${view.widthOf(p.col)}px`,
       height: `${ROW_H}px`,
     };
@@ -89,7 +93,7 @@ export default function SheetGrid(props: {
                   "sheet-head",
                   { selected: row() >= view.area().top && row() <= view.area().bottom },
                 ]}
-                style={{ top: `${row() * ROW_H}px` }}
+                style={{ top: `${view.rowTop(row())}px` }}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   if (e.button === 0) pointer.selectHeader(true, row(), e.shiftKey);
@@ -110,7 +114,7 @@ export default function SheetGrid(props: {
         <div
           ref={dom.content}
           class="sheet-content"
-          style={{ width: `${view.offsets()[COLS]}px`, height: `${ROWS * ROW_H}px` }}
+          style={{ width: `${view.offsets()[COLS]}px`, height: `${view.rowTop(ROWS)}px` }}
           onPointerDown={pointer.pointerDown}
           onPointerMove={pointer.pointerMove}
           onPointerUp={pointer.pointerUp}
@@ -135,7 +139,7 @@ export default function SheetGrid(props: {
                   class="sheet-row"
                   role="row"
                   aria-rowindex={row() + 1}
-                  style={{ top: `${row() * ROW_H}px` }}
+                  style={{ top: `${view.rowTop(row())}px` }}
                 >
                   <span class="visually-hidden" role="rowheader">
                     {row() + 1}
@@ -160,17 +164,100 @@ export default function SheetGrid(props: {
                           data-cell={name()}
                           aria-colindex={col() + 1}
                           aria-selected={ariaBool(marked())}
-                          title={content()?.kind === "error" ? content()?.input : undefined}
+                          title={
+                            props.formulas || content()?.kind === "error"
+                              ? content()?.input
+                              : undefined
+                          }
                           style={{
+                            background:
+                              content()?.background != null
+                                ? "#" + content()?.background?.toString(16).padStart(6, "0")
+                                : undefined,
+                            color: cellInk(content()?.background),
+                            border: content()?.border ? "1px solid currentColor" : undefined,
                             left: `${offsets()[col()]}px`,
                             width: `${offsets()[col() + 1] - offsets()[col()]}px`,
                           }}
                         >
-                          {content()?.text}
+                          {props.formulas && content()?.input.trimStart().startsWith("=")
+                            ? content()?.input
+                            : content()?.text}
                         </div>
                       );
                     }}
                   </For>
+                </div>
+              );
+            }}
+          </For>
+          <For each={view.view().markers}>
+            {([row, l]) => (
+              <div
+                class="sheet-divider"
+                style={{ top: `${view.rowTop(row) - ROW_H}px`, left: `${view.scroll().left}px` }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onDblClick={(e) => e.stopPropagation()}
+              >
+                <b>{l})</b>
+                <RenameSubtask letter={l} />
+                <button
+                  type="button"
+                  class="tekstknapp"
+                  onClick={() => void edit(() => sheetApi.style("A" + (row + 1), "marker", ""))}
+                >
+                  {t("sheet.removeMarker")}
+                </button>
+              </div>
+            )}
+          </For>
+          <For each={view.view().charts}>
+            {(chart, index) => {
+              let grab: { x: number; y: number } | undefined;
+              return (
+                <div
+                  class="sheet-chart"
+                  style={{
+                    left: `${view.offsets()[chart.col]}px`,
+                    top: `${view.rowTop(chart.row)}px`,
+                  }}
+                  onDblClick={(e) => e.stopPropagation()}
+                  onContextMenu={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    if (e.button !== 0 || e.target.closest("button")) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    grab = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!grab) return;
+                    const box = dom.content.getBoundingClientRect();
+                    e.currentTarget.style.left = Math.max(0, e.clientX - box.left - grab.x) + "px";
+                    e.currentTarget.style.top = Math.max(0, e.clientY - box.top - grab.y) + "px";
+                  }}
+                  onPointerUp={(e) => {
+                    if (!grab) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    grab = undefined;
+                    const p = view.positionOf(
+                      new MouseEvent("mouseup", { clientX: rect.left + 1, clientY: rect.top + 1 }),
+                    );
+                    void edit(() => sheetApi.style(cellName(p), "moveChart", String(index())));
+                  }}
+                  title={t("sheet.moveChart")}
+                >
+                  <button
+                    type="button"
+                    class="tekstknapp"
+                    aria-label={t("sheet.removeChart")}
+                    onClick={() =>
+                      void edit(() => sheetApi.style("A1", "removeChart", String(index())))
+                    }
+                  >
+                    ×
+                  </button>
+                  <SheetChart data={chart} />
                 </div>
               );
             }}

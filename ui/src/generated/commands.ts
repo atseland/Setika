@@ -480,6 +480,14 @@ export interface Commands {
     args: { text: string };
     reply: Selection | null;
   };
+  sheet_style: {
+    args: { range: string; property: string; value: string };
+    reply: SheetReply;
+  };
+  sheet_chart: {
+    args: { range: string; kind: string; title: string; x: string; y: string };
+    reply: SheetReply;
+  };
   sheet_bold: {
     args: { range: string; bold: boolean };
     reply: SheetReply;
@@ -503,6 +511,10 @@ export interface Commands {
   sheet_copy_paste: {
     args: { source: string; destination: string };
     reply: SheetReply;
+  };
+  sheet_export_xlsx: {
+    args: object;
+    reply: CsvImport;
   };
   sheet_export_csv: {
     args: object;

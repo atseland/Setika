@@ -22,6 +22,8 @@ def record(name, license_id, directory, source):
             files = [root / f"{n}.txt" for n in ("egui", "Hack-Regular", "OFL", "UFL")]
         elif project.startswith("webview2-com"):
             files = [root / "webview2-rs.txt"]
+        elif project == "atoi_simd":
+            files = [root / "atoi_simd.txt"]
         elif project == "alloc-stdlib":
             files = [root / "rust-alloc-no-stdlib.txt"]
         elif project.startswith(("objc2", "block2", "dispatch2")):

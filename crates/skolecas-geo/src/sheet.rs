@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use skolecas_expr::{Env, Expr, ParseContext};
-use skolecas_sheet::{CellRef, GraphNode, Sheet, SheetPatch, strongly_connected};
+use skolecas_sheet::{CellRange, CellRef, GraphNode, Sheet, SheetPatch, strongly_connected};
 
 use crate::construction::{State, parse_context};
 use crate::expression::{self, GeoEnv};
@@ -23,11 +23,28 @@ const MAX_ROUNDS: usize = 64;
 /// Smaleste og bredeste kolonne, i piksler.
 const WIDTHS: std::ops::RangeInclusive<u16> = 32..=800;
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SheetExtras {
+    pub markers: BTreeMap<u16, String>,
+    pub charts: Vec<SheetChart>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SheetChart {
+    pub kind: String,
+    pub first: CellRef,
+    pub last: CellRef,
+    pub anchor: CellRef,
+    pub title: String,
+    pub x: String,
+    pub y: String,
+}
+
 /// Regnearket og det grensesnittet har valgt for det. Delt til det endres, så angreloggen
 /// ikke kopierer arket ved hver endring av et objekt.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SheetData {
     sheet: Arc<Sheet>,
+    extras: Arc<SheetExtras>,
     /// Kolonne → bredde i piksler, for kolonner brukeren har endret.
     widths: Arc<BTreeMap<u16, u16>>,
     /// Navnene og typene formlene sist ble tolket med; `None` før arket har fått noen.
@@ -63,7 +80,8 @@ impl SheetData {
 
 impl PartialEq for SheetData {
     fn eq(&self, other: &Self) -> bool {
-        self.widths == other.widths
+        self.extras == other.extras
+            && self.widths == other.widths
             && (Arc::ptr_eq(&self.sheet, &other.sheet) || self.sheet.same_content(&other.sheet))
     }
 }
@@ -476,6 +494,16 @@ impl Construction {
         &self.state.sheet.sheet
     }
 
+    pub fn sheet_extras(&self) -> &SheetExtras {
+        &self.state.sheet.extras
+    }
+    pub fn set_sheet_extras(&mut self, extras: SheetExtras) -> Result<(), GeoError> {
+        self.edit(|state| {
+            state.sheet.extras = Arc::new(extras);
+            Ok(())
+        })
+    }
+
     /// Kolonnene med annen bredde enn standard, i piksler.
     pub fn column_widths(&self) -> &BTreeMap<u16, u16> {
         &self.state.sheet.widths
@@ -529,6 +557,35 @@ impl Construction {
                 (false, true) => sheet.delete_cols(at, count, env),
             })
             .map_err(|_| GeoError::InvalidDefinition(msg!("geo.outsideSheet")))?;
+            let extras = Arc::make_mut(&mut state.sheet.extras);
+            let move_cell = |c| shifted(c, rows, delete, at, count);
+            if rows {
+                if delete && extras.markers.range(at..=at.saturating_add(count)).nth(1).is_some() {
+                    return Err(GeoError::InvalidDefinition(msg!("sheet.markerCollision")));
+                }
+                extras.markers = std::mem::take(&mut extras.markers)
+                    .into_iter()
+                    .filter_map(|(r, l)| {
+                        let row = if delete && r >= at {
+                            r.saturating_sub(count).max(at)
+                        } else {
+                            move_cell(CellRef::new(0, r)?)?.row()
+                        };
+                        Some((row, l))
+                    })
+                    .collect();
+            }
+            extras.charts.retain_mut(|chart| {
+                let Some(range) =
+                    CellRange::new(chart.first, chart.last).shifted(rows, delete, at, count)
+                else {
+                    return false;
+                };
+                chart.first = range.start();
+                chart.last = range.end();
+                chart.anchor = move_cell(chart.anchor).unwrap_or(chart.anchor);
+                true
+            });
             if !rows {
                 let widths = std::mem::take(Arc::make_mut(&mut state.sheet.widths));
                 let moved = widths.into_iter().filter_map(|(col, w)| {
@@ -575,10 +632,10 @@ impl Construction {
             self.set_column_width(col, Some(width))?;
         }
         self.edit_sheet(|sheet, env| {
+            sheet.set_many(cells.iter().map(|c| (c.cell, c.input.as_str())), env);
             for c in &cells {
                 sheet.set_format(c.cell, c.format);
             }
-            sheet.set_many(cells.iter().map(|c| (c.cell, c.input.as_str())), env);
             Ok(())
         })?;
         self.clear_history();

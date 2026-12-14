@@ -189,3 +189,48 @@ fn formulas_in_a_document_without_objects_know_the_commands() {
     let value = cell(&c, "A1");
     assert!(matches!(value, Value::Number(v) if (v - 0.5).abs() < 1e-9), "{value:?}");
 }
+
+#[test]
+fn review_chart_range_tracks_deletions() {
+    let mut c = Construction::new();
+    let mut extras = c.sheet_extras().clone();
+    extras.charts.push(skolecas_geo::SheetChart {
+        first: at("C3"),
+        last: at("E5"),
+        anchor: at("F3"),
+        kind: "grouped".into(),
+        title: String::new(),
+        x: String::new(),
+        y: String::new(),
+    });
+    c.set_sheet_extras(extras).unwrap();
+    c.shift_sheet(true, true, 0, 3).unwrap();
+    c.shift_sheet(false, true, 4, 2).unwrap();
+    let chart = &c.sheet_extras().charts[0];
+    assert_eq!((chart.first, chart.last), (at("C1"), at("D2")));
+    c.shift_sheet(false, true, 2, 2).unwrap();
+    assert!(c.sheet_extras().charts.is_empty());
+}
+
+#[test]
+fn review_marker_stays_before_next_row() {
+    let mut c = Construction::new();
+    let mut extras = c.sheet_extras().clone();
+    extras.markers.insert(2, "a".into());
+    c.set_sheet_extras(extras).unwrap();
+    c.shift_sheet(true, true, 2, 1).unwrap();
+    assert_eq!(c.sheet_extras().markers[&2], "a");
+}
+
+#[test]
+fn e44_deleting_rows_cannot_merge_markers() {
+    let mut c = Construction::new();
+    set(&mut c, "A2", "7").unwrap();
+    let mut extras = c.sheet_extras().clone();
+    extras.markers.extend([(1, "a".into()), (3, "b".into())]);
+    c.set_sheet_extras(extras.clone()).unwrap();
+    let err = c.shift_sheet(true, true, 1, 2).unwrap_err();
+    assert!(err.message().is("sheet.markerCollision"));
+    assert_eq!(c.sheet_extras(), &extras);
+    assert_eq!(c.sheet().input(at("A2")), "7");
+}

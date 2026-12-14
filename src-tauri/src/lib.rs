@@ -169,11 +169,15 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn open_csv_path(&self) -> Option<PathBuf> {
-        self.pick(CSV_FILTER)
+        self.pick(("CSV / Excel", &["csv", "tsv", "txt", "xlsx"]))
     }
 
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.pick_save(CSV_FILTER, None, suggested)
+        self.pick_save(
+            if suggested.ends_with(".xlsx") { ("Excel", &["xlsx"]) } else { CSV_FILTER },
+            None,
+            suggested,
+        )
     }
 
     fn open_python_path(&self) -> Option<PathBuf> {
