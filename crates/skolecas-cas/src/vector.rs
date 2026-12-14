@@ -156,6 +156,20 @@ fn tuple(e: &Expr) -> Option<&[Expr]> {
     }
 }
 
+/// Komponentene til et ledd i vektorregning: en tuppel, eller `Vektor((3, 4))`, vektoren fra
+/// origo (T2-C-4). Står den alene, beholdes skrivemåten `Vektor(…)`.
+fn operand(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::Call { name, args } if is_op(name, Op::Vector(VectorOp::Position)) => {
+            match args.as_slice() {
+                [v] => tuple(v),
+                _ => None,
+            }
+        }
+        other => tuple(other),
+    }
+}
+
 fn node(e: Expr) -> Result<Expr> {
     let lowered = match &e {
         Expr::Unary { op: UnaryOp::Neg, expr } => {
@@ -185,7 +199,7 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
             return Ok(Some(bin(op, lhs, &Expr::Tuple(v.clone()))));
         }
     }
-    Ok(match (op, tuple(lhs), tuple(rhs)) {
+    Ok(match (op, operand(lhs), operand(rhs)) {
         // `×` er bare vektorproduktet av to romvektorer (brukerens valg 2026-12-07): ikke gange,
         // ikke skalarprodukt og ikke definert i planet.
         (BinaryOp::Cross, Some(a), Some(b)) if a.len() == 3 && b.len() == 3 => {
@@ -220,7 +234,7 @@ fn is_op(name: &str, op: Op) -> bool {
 }
 
 fn call(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
-    let tuples: Option<Vec<&[Expr]>> = args.iter().map(tuple).collect();
+    let tuples: Option<Vec<&[Expr]>> = args.iter().map(operand).collect();
     let (is_abs, is) = (name == "abs", |op| is_op(name, op));
     Ok(match (tuples.as_deref(), args) {
         (Some([v]), _) if is_abs || is(Op::Measure(MeasureOp::Length)) => Some(norm(v)),

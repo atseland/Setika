@@ -105,7 +105,9 @@ fn is_single_letter(base: &str) -> bool {
     chars.next().is_some() && chars.all(|c| c.is_ascii_digit())
 }
 
-fn is_command_name(base: &str) -> bool {
+/// Har navnet formen til en kommando (`Nullpunkt`, `Tull`): minst tre tegn, stor forbokstav og
+/// minst én liten bokstav? Et slikt navn foran `(` leses som et kall.
+pub fn is_command_name(base: &str) -> bool {
     base.chars().count() >= 3
         && base.starts_with(char::is_uppercase)
         && base.chars().any(char::is_lowercase)
@@ -213,9 +215,9 @@ impl Lexer<'_> {
 
     pub(super) fn word(&mut self, start: usize) -> Result<usize, ParseError> {
         let w = scan_word(self.src, start)?;
-        if w.sub.is_none()
-            && w.primes == 0
-            && self.ctx.is_cell_command(&w.base)
+        if w.primes == 0
+            && (w.sub.is_none() && self.ctx.is_cell_command(&w.base)
+                || self.ctx.is_holding(&w.full()))
             && self.src[w.end..].trim_start().starts_with('(')
         {
             self.name(w.full(), NameKind::Callable, start, w.end);

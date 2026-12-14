@@ -292,6 +292,23 @@ impl Evaluator<'_> {
                 Some(Binding::Sequence(sequence)) => {
                     return self.sequence_call(name, &sequence, walked, depth);
                 }
+                // `g(2)` der `g := Deriver(f)` holder `3x²`: bokstaven i uttrykket byttes med
+                // argumentet, valgt som i `Løs` (T2-C-1). Er verdien blitt et tall, ganges den
+                // som før; er bokstaven uklar (`a b`), er det ikke et kall.
+                Some(Binding::Value(value)) if walked.len() == 1 => {
+                    let value = self.walk(&value, &Names::new(), keep, depth + 1)?;
+                    let free = value.free_symbols();
+                    let argument = walked[0].clone();
+                    if free.is_empty() {
+                        return Ok(Expr::binary(BinaryOp::Mul, value, argument));
+                    }
+                    return match cas::default_variable(&free) {
+                        Ok(var) if free.contains(&var) => {
+                            Ok(substitute(&value, &[(var, argument)]))
+                        }
+                        _ => Err(msg!("fn.notFunction", name = name)),
+                    };
+                }
                 Some(_) => return Err(msg!("fn.notFunction", name = name)),
                 None if name.chars().count() == 1
                     && name.starts_with(char::is_uppercase)
@@ -316,6 +333,28 @@ impl Evaluator<'_> {
         depth: u32,
     ) -> Result<Expr, Message> {
         cas::computed_scope(|| self.run_command(kind, name, args, bound, keep, depth))
+    }
+
+    /// `written` med verdiene til navnene i rekkegrensene satt inn: `m*n` med `m := 12` blir
+    /// `12 n`, så `Løs` kontrollerer grensen med tallet (T4-G-3). Variablene til funksjonen og
+    /// kommandoen (`bound`, `keep`) står.
+    fn known_in_bounds(
+        &mut self,
+        written: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let mut values = Vec::new();
+        for name in cas::counted_names(written) {
+            if bound.contains(&name) || keep.contains(&name) {
+                continue;
+            }
+            if let Some(Binding::Value(v)) = self.binding(&name, depth)? {
+                values.push((name, self.walk(&v, &Names::new(), keep, depth + 1)?));
+            }
+        }
+        Ok(substitute(written, &values))
     }
 
     fn run_command(
@@ -429,8 +468,13 @@ impl Evaluator<'_> {
         {
             return Ok(Expr::call(name, ready));
         }
-        // Første argument slik det står skrevet: `Løs` leser antall ledd i rekker der (L2-C-1).
-        let result = match args.first() {
+        // Første argument slik det står skrevet: `Løs` leser antall ledd i rekker der (L2-C-1),
+        // med kjente verdier satt inn i grensene (T4-G-3).
+        let written = match args.first() {
+            Some(w) => Some(self.known_in_bounds(w, bound, &inner, depth)?),
+            None => None,
+        };
+        let result = match &written {
             Some(written) => cas::eval_command_written(name, &ready, cas::Mode::Exact, written),
             None => cas::eval_command(name, &ready, cas::Mode::Exact),
         }
