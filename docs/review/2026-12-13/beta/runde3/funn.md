@@ -26,15 +26,16 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 - **T1-C-6, rettet [kode]:** etter «Gjenopprett» glemmer skallet fila fra dobbeltklikket (`forget_launched`), så det gjenopprettede dokumentet blir stående og «Lagre endringene?» ikke kommer. Valget følger forslaget i T1-claude.md, ikke eksemplet i briefen (å beholde sikkerhetskopien). Dobbeltklikker læreren fila igjen, er «Ikke lagre» et bevisst valg.
 - **T1-C-1, bygget, ikke kjørt [kode]:** `.github/workflows/windows-installer.yml` (`workflow_dispatch`) lager NSIS-pakken i release, uten `e2e-webdriver`. Fremgangsmåten for VM-en står i `docs/windows-test.md`, «Installasjonspakken». Kommandoen `cargo tauri build --debug --no-bundle --ci -- --locked` er prøvd på macen.
 - **T1-C-2, rettet [kode, kjørt]:** Lagre som, «Lagre som kopi» og PDF ber velgeren starte i dokumentets mappe (`FileChooser::save_path_in`, `set_directory` i `src-tauri/src/lib.rs`). Rust-testene viser at mappen sendes. At velgeren i Windows faktisk åpner der, er ikke prøvd.
+- **Q4, bygget, ikke kjørt på Windows [kode]:** `tauri-plugin-single-instance` er fjernet, også fra lisenslisten. Et dobbeltklikk på en `.skcas` mens appen kjører, starter en ny kopi med eget vindu, som åpner fila fra startargumentet. macOS beholder `RunEvent::Opened` (fila går til appen som kjører). Sikkerhetskopiene kolliderer ikke: hver økt har sin egen fil og en lås i operativsystemet (`skolecas_doc::Autosave`, testen `two_live_sessions_keep_their_own_backups`). Nylige filer og oppsett deles, og den som skriver sist, vinner. Windows-koden er ikke kompilert på macen (byggeskriptet for Windows feiler der); den bygges først i `python-selftest.yml` eller `windows-installer.yml`.
 - **T3-C-3, rettet [kode, kjørt]:** I webappen er første gruppe i Arkiv merket med «Nettleserversjon: ingen sikkerhetskopi, og filer og oppsett huskes ikke. Lagre (last ned) selv.» på nb, nn og en. Teksten må endres når B19 (File System Access) bygges.
 
 **Rester etter R3-APP (ikke rettet, F2):**
 - Webappen: etter svaret på «Ble filen lagret?» står markøren i formellinjen, men nye tegn kommer ikke fram før feltet klikkes igjen. Kjørt på grenen med en celle uten endring, der rettingen ikke gjør noe; at det er likt på `main`, er sluttet fra det, ikke kjørt der. Tegnene vises ikke, så ingenting går tapt i det skjulte.
 - T1-C-6: kom dobbeltklikket fra en annen fil enn sikkerhetskopien, åpnes den ikke etter «Gjenopprett». Læreren må dobbeltklikke den på nytt.
-- T1-C-6: er appen alt i gang med gjenopprettet arbeid og læreren dobbeltklikker en fil, sletter «Ikke lagre» fortsatt både arbeidet og sikkerhetskopien. Rettingen dekker bare dobbeltklikket som startet appen. Orkestratoren avgjør om dette også skal dekkes.
+- T1-C-6 på macOS: er appen alt i gang med gjenopprettet arbeid og læreren dobbeltklikker en fil i Finder, sletter «Ikke lagre» fortsatt både arbeidet og sikkerhetskopien. Rettingen dekker bare dobbeltklikket som startet appen. På Windows åpner dobbeltklikket nå en ny kopi (Q4), så det gjenopprettede arbeidet blir stående i sitt vindu. Orkestratoren avgjør om macOS også skal dekkes.
 - T1-C-6 er ikke kjørt noe sted: e2e-serveren er ikke appen, og `e2e:app` har ingen test for gjenoppretting. Trinn 2d i T1-claude.md prøver det i VM-en.
 - Lukking: testen «lukking med en celle som ikke er sendt» i `sheet.test.mjs` sender lukkeforespørselen slik skallet gjør. Selve vinduslukkingen i appen er ikke prøvd.
-- Q4 (flere vinduer på Windows, brukerens valg 2026-12-14 i `../README.md`) står ikke i R3-APP-tabellen og er ikke bygget på denne grenen.
+- Q4: to kopier som startes nesten samtidig, er ikke prøvd på Windows. Heller ikke at et nytt vindu får fokus foran det gamle.
 
 ### R3-CAS: CAS-motoren (skolecas-cas, skolecas-expr)
 
@@ -67,7 +68,7 @@ Det ble ikke kjørt noen egen krysskontroll i denne runden. Der begge modellene 
 - **V1 (webappen husker ingenting, T3-C-1):** krasjer nettleseren eller kaster den ut fanen, er arbeidet siden siste nedlasting borte. Det er datatap, men V1 er et åpent valg for brukeren. T3-C-3 rettes som demping.
 - **V2 (filnavn i webappen, T3-C-2):** Chrome og Edge spør ikke om navn med standardoppsettet. Nettleseren legger til «(1)», og læreren åpner den gamle filen dagen etter.
 - **T2-C-3:** ingenting fra sannsynlighetspanelet kommer med i besvarelsen eller PDF-en.
-- **Én SkoleCAS om gangen på Windows (R2-UI):** to besvarelser kan ikke stå i hvert sitt vindu.
+- **Én SkoleCAS om gangen på Windows (R2-UI):** avgjort som Q4 (brukerens valg 2026-12-14). Flere kopier kan kjøre igjen, se «Status R3-APP».
 
 ## Til `docs/gjenstar.md` (mindre funn, ikke rettet etter T1)
 

@@ -575,18 +575,10 @@ compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)
 
 #[expect(clippy::expect_used, reason = "kan ikke appen starte, er det ingenting å vise feilen i")]
 pub fn run() {
-    let builder = tauri::Builder::default();
-    // Windows: et dobbeltklikk mens appen kjører, starter en ny kopi; den gir fila hit og avslutter.
-    // Pluginen skal registreres først. Ikke i selvtest og e2e, der flere kopier kjører samtidig.
-    #[cfg(not(target_os = "macos"))]
-    let builder = if selftest::temp_data() {
-        builder
-    } else {
-        builder.plugin(tauri_plugin_single_instance::init(launch::second_instance))
-    };
-    // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`.
+    // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`. Et dobbeltklikk
+    // mens appen kjører, starter en ny kopi på Windows, med eget vindu (brukerens valg 2026-12-14, Q4).
     let cwd = std::env::current_dir().unwrap_or_default();
-    let builder = builder
+    let builder = tauri::Builder::default()
         .manage(Launched::new(launch::from_args(std::env::args_os(), &cwd)))
         .plugin(tauri_plugin_dialog::init())
         // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
