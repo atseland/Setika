@@ -1,8 +1,6 @@
 // Regnearket sett fra grensesnittet: kommandoene i crates/skolecas-api/src/sheet.rs og stats.rs,
 // celleadresser og valgene som overlever at panelet skjules.
 import { createSignal } from "solid-js";
-import type { Done, InputResult } from "./api";
-import type { CsvImport } from "./generated/dto";
 import { onNewDocument, onPendingEdits } from "./documentScope";
 import { errorText } from "./i18n";
 import { SHEET_COLS, SHEET_ROWS } from "./generated/contract";
@@ -40,32 +38,28 @@ export const ROWS = SHEET_ROWS;
 
 export const sheetApi = {
   /** Tolk en adresse brukeren har skrevet; `null` når den ikke er gyldig. */
-  address: (text: string) => call<Selection | null>("sheet_address", { text }),
+  address: (text: string) => call("sheet_address", { text }),
   view: (row: number, rows: number, col: number, cols: number) =>
-    call<SheetView>("sheet_view", { row, rows, col, cols }),
-  set: (cell: string, text: string) => call<SheetReply>("sheet_set", { cell, text }),
-  clear: (range: string) => call<SheetReply>("sheet_clear", { range }),
-  copy: (range: string, inputs: boolean) => call<string>("sheet_copy", { range, inputs }),
-  paste: (cell: string, text: string) => call<SheetReply>("sheet_paste", { cell, text }),
+    call("sheet_view", { row, rows, col, cols }),
+  set: (cell: string, text: string) => call("sheet_set", { cell, text }),
+  clear: (range: string) => call("sheet_clear", { range }),
+  copy: (range: string, inputs: boolean) => call("sheet_copy", { range, inputs }),
+  paste: (cell: string, text: string) => call("sheet_paste", { cell, text }),
   copyPaste: (source: string, destination: string) =>
-    call<SheetReply>("sheet_copy_paste", { source, destination }),
+    call("sheet_copy_paste", { source, destination }),
   fill: (source: string, down: boolean, count: number) =>
-    call<SheetReply>("sheet_fill", { source, down, count }),
+    call("sheet_fill", { source, down, count }),
   structure: (rows: boolean, remove: boolean, at: number, count: number) =>
-    call<SheetReply>("sheet_structure", { rows, delete: remove, at, count }),
-  columnWidth: (col: number, width: number | null) =>
-    call<SheetReply>("sheet_column_width", { col, width }),
-  bold: (range: string, bold: boolean) => call<SheetReply>("sheet_bold", { range, bold }),
-  makeList: (range: string, points: boolean) =>
-    call<InputResult>("sheet_make_list", { range, points }),
-  usePoints: (range: string) => call<SheetReply>("sheet_use_points", { range }),
-  importCsv: (cell: string) => call<CsvImport>("sheet_import_csv", { cell }),
-  exportCsv: () => call<Done>("sheet_export_csv"),
-  statsOne: (range: string) => call<StatsReply<OneVariable>>("stats_one", { range }),
-  regression: (range: string, model: Model) =>
-    call<StatsReply<Regression>>("stats_regression", { range, model }),
-  toGraphics: (range: string, model: Model) =>
-    call<StatsReply<number[]>>("stats_to_graphics", { range, model }),
+    call("sheet_structure", { rows, delete: remove, at, count }),
+  columnWidth: (col: number, width: number | null) => call("sheet_column_width", { col, width }),
+  bold: (range: string, bold: boolean) => call("sheet_bold", { range, bold }),
+  makeList: (range: string, points: boolean) => call("sheet_make_list", { range, points }),
+  usePoints: (range: string) => call("sheet_use_points", { range }),
+  importCsv: (cell: string) => call("sheet_import_csv", { cell }),
+  exportCsv: () => call("sheet_export_csv"),
+  statsOne: (range: string) => call("stats_one", { range }),
+  regression: (range: string, model: Model) => call("stats_regression", { range, model }),
+  toGraphics: (range: string, model: Model) => call("stats_to_graphics", { range, model }),
 };
 
 export function columnName(col: number): string {

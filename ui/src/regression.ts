@@ -4,15 +4,8 @@
 // ingenting av dem.
 import { createEffect, createRoot, createSignal, runWithOwner } from "solid-js";
 import { onNewDocument, onSurfaceChange } from "./documentScope";
-import type { CasResult, DrawList, ViewId } from "./api";
-import type {
-  ManualTable,
-  ModelFit,
-  RegressionDataReply,
-  RegressionModel,
-  RegressionModelsReply,
-  RegressionOptions,
-} from "./generated/dto";
+import type { DrawList, ViewId } from "./api";
+import type { ModelFit, RegressionModel, RegressionOptions } from "./generated/dto";
 import { drill, setDrill, showPanel } from "./layout";
 import type { Camera, Size } from "./render";
 import { coalescing } from "./queue";
@@ -25,20 +18,19 @@ export type { ModelFit, RegressionModel, RegressionOptions };
 export type Point = [string, string];
 
 export const regressionApi = {
-  datasets: () => call<ManualTable[]>("regression_datasets"),
+  datasets: () => call("regression_datasets"),
   setData: (id: number | null, rows: Point[], points: number[] = []) =>
-    call<RegressionDataReply>("regression_data_set", { id, rows, points }),
-  models: (id: number, options: RegressionOptions) =>
-    call<RegressionModelsReply>("regression_models", { id, options }),
+    call("regression_data_set", { id, rows, points }),
+  models: (id: number, options: RegressionOptions) => call("regression_models", { id, options }),
   overlay: (
     id: number,
     model: RegressionModel | null,
     options: RegressionOptions,
     selected: number | null,
     viewport: ReturnType<typeof viewportOf>,
-  ) => call<DrawList>("regression_overlay", { id, model, options, selected, viewport }),
+  ) => call("regression_overlay", { id, model, options, selected, viewport }),
   apply: (id: number, model: RegressionModel, options: RegressionOptions) =>
-    call<CasResult>("regression_apply", { id, model, options }),
+    call("regression_apply", { id, model, options }),
 };
 
 /** Datasettet visningen viser; `null` er en tom tabell som ennå ikke er en rad. */

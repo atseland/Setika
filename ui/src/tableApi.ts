@@ -3,19 +3,18 @@
 import { createSignal } from "solid-js";
 import { onNewDocument } from "./documentScope";
 import { call } from "./transport";
-import type { FunctionColumn, Table, TableReply, ManualReply, ManualTable } from "./generated/dto";
+import type { FunctionColumn, Table, TableReply, ManualTable } from "./generated/dto";
 export type { FunctionColumn, Table, TableReply, ManualTable };
 
 export type Point = [string, string];
 
 export const tableApi = {
-  functions: () => call<FunctionColumn[]>("table_functions"),
+  functions: () => call("table_functions"),
   /** Intervallet sendes slik det er skrevet; motoren leser tallene. */
   values: (ids: number[], start: string, end: string, step: string) =>
-    call<TableReply>("table_values", { ids, start, end, step }),
-  manual: () => call<ManualTable[]>("table_manual"),
-  setManual: (id: number | null, rows: Point[]) =>
-    call<ManualReply>("table_manual_set", { id, rows }),
+    call("table_values", { ids, start, end, step }),
+  manual: () => call("table_manual"),
+  setManual: (id: number | null, rows: Point[]) => call("table_manual_set", { id, rows }),
 };
 
 export const [tableMode, setTableMode] = createSignal<"functions" | "points">("functions");

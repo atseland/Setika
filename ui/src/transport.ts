@@ -272,8 +272,6 @@ export function call<C extends keyof Commands>(
   command: C,
   ...args: CallArgs<C>
 ): Promise<Commands[C]["reply"]>;
-/** Eldre form: kalleren velger svartypen selv. Fjernes når alle kallsteder bruker kartet. */
-export function call<T>(command: Command, args?: object): Promise<T>;
 export function call(command: Command, args: object = {}): Promise<unknown> {
   // Skallets egne kommandoer (`SHELL_COMMANDS`) går ikke til motoren.
   if (inApp && (command === "close_window" || command === "check_before_closing"))

@@ -61,9 +61,7 @@ async function report(result: ToolResult) {
 /** Gi verktøyet et objekt valgt fra objektlisten, som om det ble klikket på. */
 export function pickObject(id: number, viewport: Viewport) {
   const [active, from] = [tool(), app()];
-  void enqueue(async () =>
-    apply(await a11yApi.toolPick<ToolResult>(from, active, id, viewport)),
-  ).catch(fail);
+  void enqueue(async () => apply(await a11yApi.toolPick(from, active, id, viewport))).catch(fail);
 }
 
 /** Verktøykommandoene sendes i rekkefølge, også når de kommer tett. */

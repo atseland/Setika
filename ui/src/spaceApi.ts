@@ -1,5 +1,4 @@
 // 3D-visningen: kommandoene og typene i crates/skolecas-api/src/space.rs.
-import type { InputResult, ToolResult } from "./api";
 import { call } from "./transport";
 import type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox } from "./generated/dto";
 export type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox };
@@ -8,12 +7,12 @@ export type { Item3, Quality, Scene, SpaceClick, Style3, Vec3, ViewBox };
 const surface = "space";
 
 export const spaceApi = {
-  scene: (view: ViewBox, quality: Quality) => call<Scene>("scene3", { view, quality, surface }),
+  scene: (view: ViewBox, quality: Quality) => call("scene3", { view, quality, surface }),
   movePoint: (id: number, pos: Vec3, unitsPerPx: number, gesture: number | null) =>
-    call<boolean>("space_move_point", { id, pos, unitsPerPx, gesture, surface }),
-  toolClick: (click: SpaceClick) => call<ToolResult>("space_tool_click", { click, surface }),
+    call("space_move_point", { id, pos, unitsPerPx, gesture, surface }),
+  toolClick: (click: SpaceClick) => call("space_tool_click", { click, surface }),
   /** Bytt mellom punktet `(a, b, c)` og vektoren `Vektor(a, b, c)`. */
-  vectorForm: (id: number, vector: boolean) => call<InputResult>("vector_form", { id, vector }),
+  vectorForm: (id: number, vector: boolean) => call("vector_form", { id, vector }),
 };
 
 function bytes(text: string): ArrayBuffer {

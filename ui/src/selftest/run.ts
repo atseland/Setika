@@ -9,7 +9,7 @@ import { cancelCalculation, call } from "../transport";
 import probe from "../python/sandbox_probe.py?raw";
 import { itemAt } from "../arrays";
 import { type FigureData, PythonRunner } from "../python/runner";
-import type { ObjectDto, PythonSent, Snapshot } from "../generated/dto";
+import type { ObjectDto } from "../generated/dto";
 
 interface Check {
   name: string;
@@ -127,7 +127,7 @@ async function platform() {
   });
   await check("IPC til motoren med headerne (ui_snapshot)", async () => {
     // Uten merker er objektlisten hel (`kind: "all"`).
-    const snapshot = await call<Snapshot>("ui_snapshot", {});
+    const snapshot = await call("ui_snapshot", {});
     if (snapshot.objects.kind !== "all") throw new Error("objektlisten var ikke hel");
     return `${snapshot.objects.items.length} objekter`;
   });
@@ -249,7 +249,7 @@ async function scenario() {
       const shape = data.series.map((s) => `${s.kind}:${s.name}:${s.points.length}`).join(", ");
       log(`  figurdata: ${shape}; utsnitt ${JSON.stringify(data.view)}`);
       if (data.series.length !== 2) throw new Error(`forventet linje og punktsett, fikk ${shape}`);
-      const sent = await call<PythonSent>("python_to_graphics", {
+      const sent = await call("python_to_graphics", {
         series: data.series,
         view: data.view ?? undefined,
       });

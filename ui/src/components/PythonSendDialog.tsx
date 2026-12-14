@@ -85,7 +85,7 @@ export default function PythonSendDialog(props: {
       await flushView();
       holdView();
       try {
-        sent = await call<PythonSent>("python_to_graphics", request);
+        sent = await call("python_to_graphics", request);
       } catch (reason) {
         setProblem(reasonText(reason));
       }

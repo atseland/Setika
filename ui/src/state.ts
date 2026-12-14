@@ -257,7 +257,7 @@ export function refresh(): Promise<void> {
  */
 export async function followTasks(): Promise<TaskList | undefined> {
   try {
-    const list = await call<TaskList>("task_list", {});
+    const list = await call("task_list", {});
     setTaskList(list);
     // `taskList()` gir den nye listen først etter neste oppdatering (Solid 2), så den gis her.
     return list;

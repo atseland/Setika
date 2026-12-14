@@ -4,7 +4,6 @@
 // `AppSettings.python` (se components/pythonSettings.ts). Ingenting havner i `localStorage`: koden
 // bor bare i dokumentet, så eksamensmodus og «Ny» virker som for resten av appen.
 import { onNewDocument, onPendingEdits } from "../documentScope";
-import type { Done, PythonCode, PythonOpened } from "../generated/dto";
 import { coalescing } from "../queue";
 import { refresh } from "../state";
 import { call, logError } from "../transport";
@@ -13,11 +12,11 @@ import { call, logError } from "../transport";
 export const MAIN_FILE = "main.py";
 
 const api = {
-  code: () => call<PythonCode>("python_code"),
-  setCode: (text: string) => call<Record<string, never>>("python_set_code", { text }),
-  open: () => call<PythonOpened>("python_open_file"),
-  exportFile: (name: string, text: string) => call<Done>("python_export_file", { name, text }),
-  saveBytes: (name: string, base64: string) => call<Done>("python_save_bytes", { name, base64 }),
+  code: () => call("python_code"),
+  setCode: (text: string) => call("python_set_code", { text }),
+  open: () => call("python_open_file"),
+  exportFile: (name: string, text: string) => call("python_export_file", { name, text }),
+  saveBytes: (name: string, base64: string) => call("python_save_bytes", { name, base64 }),
 };
 
 // -- Programmet ---------------------------------------------------------------------------------
