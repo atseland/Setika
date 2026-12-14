@@ -56,7 +56,7 @@ export interface GraphicsFrame extends DrawList {
   pointerDecimals: number;
 }
 
-/** Hva slags objekt en rad i algebrafeltet er. */
+/** Hva slags objekt det er. */
 export type ObjectKind = "number" | "function" | "equation" | "point" | "list" | "text" | "angle" | "line" | "segment" | "ray" | "circle" | "polygon" | "vector" | "curve" | "inequality" | "point3" | "vector3" | "line3" | "segment3" | "plane" | "sphere" | "circle3" | "polygon3" | "solid" | "surface" | "curve3" | "conic" | "matrix" | "locus" | "arc" | "sector";
 
 /** En utregnet verdi, klar til visning. */
@@ -121,7 +121,7 @@ export interface EngineError {
   message: string;
 }
 
-/** Et objekt i algebrafeltet. */
+/** Et objekt, slik en CAS-rad eier det. */
 export interface ObjectDto {
   id: number;
   name: string | null;
@@ -1535,7 +1535,7 @@ export interface Example {
   /** Nummeret til eksempelet i oppføringen. */
   index: number;
   line: string;
-  /** Linjene i algebrafeltet som lager objektene eksempelet bruker. */
+  /** Linjene (CAS-rader og kommandoer) som lager objektene eksempelet bruker. */
   setup: string[];
   fields: Field[];
 }
