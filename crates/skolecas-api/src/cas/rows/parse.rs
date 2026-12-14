@@ -51,9 +51,6 @@ pub(super) fn parse_row_read(
     locals: &Locals,
 ) -> Result<(Expr, Vec<usize>, Option<InterpretationDto>), RowError> {
     let text = saved.input.as_str();
-    if let Some(message) = crate::errors::renamed_root(text) {
-        return Err(RowError::whole(text, message));
-    }
     let (source, refs) = placeholders(text);
     for &n in &refs {
         if n == 0 || n >= row {

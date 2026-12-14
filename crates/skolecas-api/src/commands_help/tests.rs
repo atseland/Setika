@@ -823,21 +823,16 @@ fn no_two_spellings_differ_only_in_case() {
 }
 
 /// `root` finnes ikke lenger: n-te rot heter `nroot`, nullpunktene `Nullpunkt` eller `Zeros`.
-/// Et kall til `root` forklarer det, i stedet for å bli stående urørt.
+/// Et kall til `root` er en ukjent kommando, uten egen melding.
 #[test]
-fn root_is_gone_and_the_error_names_the_new_commands() {
+fn root_is_an_unknown_command_and_the_new_names_work() {
     let mut s = session();
-    let explains = |message: &str| message.contains("nroot(8, 3)") && message.contains("Zeros");
     for written in ["root(x^2 - 1)", "Root(x^2 - 1)", "root(8, 3)"] {
         let InputResult::Error { error, .. } = eval(&mut s, written) else { panic!("{written}") };
-        assert!(explains(&error.message), "{error}");
+        assert_ne!(error.code, "", "{error}");
     }
-    let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
-    assert!(explains(&error.message), "{error}");
-    let CasResult::Error { error, .. } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
-        panic!("CAS")
-    };
-    assert!(explains(&error.message), "{error}");
+    assert!(matches!(s.calculate("root(8)", &[]), CalcResult::Error { .. }));
+    assert!(matches!(s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact), CasResult::Error { .. }));
     assert!(matches!(eval(&mut s, "a = nroot(8, 3)"), InputResult::Ok { .. }));
     assert!(matches!(eval(&mut s, "b = NRot(8, 3)"), InputResult::Ok { .. }));
     let CasResult::Ok { row } = s.cas_eval(1, "Zeros(x^2 - 1)", CasMode::Exact) else {

@@ -182,6 +182,20 @@ fn input(s: &mut Session, text: &str) {
     assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 
+/// Bare faktiske kjeglesnitt avvises i `Toppunkt`; en funksjonsgraf skrevet som likning gir
+/// maksimum som før.
+#[test]
+fn toppunkt_of_an_explicit_graph_still_works() {
+    let mut s = Session::new();
+    input(&mut s, "g: y = 4 - x^2");
+    for text in ["Toppunkt(y = 4 - x^2)", "Toppunkt(g)"] {
+        match eval(&mut s, text) {
+            InputResult::Ok { .. } => {}
+            other => panic!("{text}: {other:?}"),
+        }
+    }
+}
+
 #[test]
 fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
     let mut s = Session::new();

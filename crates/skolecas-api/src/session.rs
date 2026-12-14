@@ -374,12 +374,7 @@ impl Session {
     }
 
     pub(crate) fn parse(&self, text: &str) -> Result<Expr, Box<InputResult>> {
-        let parsed = match crate::errors::renamed_root(text) {
-            Some(message) => {
-                Err(skolecas_expr::ParseError { message, span: Span::new(0, text.len()) })
-            }
-            None => self.surface.construction.parse(text),
-        };
+        let parsed = self.surface.construction.parse(text);
         parsed.map_err(|e| {
             let Span { start, end } = e.span;
             Box::new(InputResult::Error {

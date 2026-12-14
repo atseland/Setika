@@ -214,12 +214,14 @@ impl Evaluator<'_> {
         // `Toppunkt` er bare maksimum for funksjoner; kjeglesnittets punkter heter `Aksepunkt`.
         if is_local_maximum(name)
             && match args.first() {
-                Some(Expr::Equation { .. }) => true,
+                Some(e @ Expr::Equation { .. }) => crate::conic::is_conic_equation(e),
                 Some(Expr::Symbol(s)) => {
                     !bound.contains(s)
                         && !keep.contains(s)
                         && match self.lookup.binding(s) {
-                            Some(Binding::Unusable | Binding::Value(Expr::Equation { .. })) => true,
+                            Some(Binding::Value(e @ Expr::Equation { .. })) => {
+                                crate::conic::is_conic_equation(&e)
+                            }
                             // Kjeglesnittet står som konstruksjonen det ble laget med.
                             Some(Binding::Value(Expr::Call { name, .. })) => {
                                 commands::named(&name).any(|r| r.owner() == Owner::Construction)

@@ -14,7 +14,7 @@ use skolecas_doc::Language;
 use skolecas_expr::Message;
 use skolecas_expr::msg;
 use skolecas_expr::{
-    EmptyEnv, Expr, ParseError, Span, eval_f64, language_scope, parse_with, to_latex, to_text,
+    EmptyEnv, Expr, ParseError, eval_f64, language_scope, parse_with, to_latex, to_text,
 };
 use skolecas_geo::angles;
 
@@ -154,10 +154,7 @@ impl Session {
         for name in &names {
             ctx.define_variable(name.clone());
         }
-        let parsed = match crate::errors::renamed_root(text) {
-            Some(message) => Err(ParseError { message, span: Span::new(0, text.len()) }),
-            None => parse_with(text, &ctx),
-        };
+        let parsed = parse_with(text, &ctx);
         let expr = match parsed {
             Ok(expr) => expr,
             Err(ParseError { message, span }) => {

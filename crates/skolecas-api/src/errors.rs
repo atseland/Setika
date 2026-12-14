@@ -58,19 +58,3 @@ macro_rules! foreign_reasons {
 }
 
 foreign_reasons!(serde_json::Error, std::io::Error, gif::EncodingError);
-
-/// `root` finnes ikke som navn: n-te rot heter `nroot(a, n)` og nullpunktene `Nullpunkt(f)`
-/// (`Zeros(f)`). `Some` med forklaringen når teksten kaller `root(`, uansett store og små
-/// bokstaver. Sjekken går på teksten: uten navnet ville `root(8)` blitt lest som et produkt av
-/// fire ukjente navn.
-pub(crate) fn renamed_root(text: &str) -> Option<Message> {
-    let lower = text.to_lowercase();
-    lower
-        .match_indices("root")
-        .any(|(at, word)| {
-            let before = lower[..at].chars().next_back();
-            let after = lower[at + word.len()..].trim_start().chars().next();
-            !before.is_some_and(|c| c.is_alphanumeric() || c == '_') && after == Some('(')
-        })
-        .then(|| msg!("rootRenamed"))
-}

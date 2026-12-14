@@ -645,7 +645,6 @@
   "error.file.tooManyDamaged": "for mange skadede kopier",
   "error.cas.tangentOffGraph": "Punktet ligger ikke på grafen til funksjonen, så det finnes ingen tangent der. Skriv Tangent(a, f) for tangenten i x = a.",
   "error.cas.conicAxisPoint": "«Toppunkt» gjelder bare funksjoner. For endepunktene på aksene til et kjeglesnitt skriver du Aksepunkt(k).",
-  "error.rootRenamed": "«root» finnes ikke. Skriv nroot(8, 3) for n-te rot, eller Nullpunkt(f) (engelsk Zeros(f)) for nullpunktene.",
   "error.enginePanic": "Motoren fikk en intern feil. Handlingen ble avbrutt.",
   "error.exam.noOpening": "filer kan ikke åpnes i eksamensmodus",
   "error.exam.noLinks": "lenker kan ikke åpnes i eksamensmodus",
