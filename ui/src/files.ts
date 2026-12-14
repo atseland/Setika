@@ -220,8 +220,12 @@ export const openDocument = (path: string | null = null) => {
   else replacing(() => api.open(path));
 };
 
-/** Til spørsmålet om sikkerhetskopien er besvart, venter en fil systemet ga: `open` fjerner kopien. */
-let launchHeld = true;
+/**
+ * Ved oppstart venter en fil systemet ga, til spørsmålet om sikkerhetskopien er besvart (`open`
+ * fjerner kopien) og innstillingene og visningen er lastet (`startPreferences`, som ellers kunne
+ * lastet visningen av det tomme dokumentet etter fila).
+ */
+const launchHolds = new Set<"recovery" | "preferences">(["recovery", "preferences"]);
 
 /**
  * Åpne fila systemet ba appen åpne (dobbeltklikk, «Åpne med», se `src-tauri/src/launch.rs`), som
@@ -229,7 +233,7 @@ let launchHeld = true;
  * gang, skjer det i vinduet som er åpent.
  */
 export function openLaunched() {
-  if (launchHeld) return;
+  if (launchHolds.size > 0) return;
   launchedFile()
     .then((waiting) => {
       if (!waiting) return;
@@ -239,9 +243,9 @@ export function openLaunched() {
     .catch(logError);
 }
 
-/** Spørsmålet om sikkerhetskopien er besvart, eller det fantes ingen: en fil fra systemet kan åpnes. */
-export function releaseLaunched() {
-  launchHeld = false;
+/** Det oppstarten venter på, er ferdig; når begge er det, åpnes en fil fra systemet. */
+export function releaseLaunched(hold: "recovery" | "preferences") {
+  launchHolds.delete(hold);
   openLaunched();
 }
 

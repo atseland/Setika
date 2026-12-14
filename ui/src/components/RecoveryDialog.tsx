@@ -17,11 +17,11 @@ export default function RecoveryDialog() {
       .recoverable()
       .then((found) => {
         setName(found ?? undefined);
-        if (found == null) releaseLaunched();
+        if (found == null) releaseLaunched("recovery");
       })
       .catch((reason) => {
         fail(reason);
-        releaseLaunched();
+        releaseLaunched("recovery");
       });
   });
 
@@ -36,7 +36,7 @@ export default function RecoveryDialog() {
     // Henter også innholdet.
     await loadView();
     await showAppNotices();
-    releaseLaunched();
+    releaseLaunched("recovery");
   }
 
   return (
