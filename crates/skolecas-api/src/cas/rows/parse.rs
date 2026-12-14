@@ -82,9 +82,6 @@ pub(super) fn parse_row_read(
         refs_written_back(&mut message, &refs);
         RowError { error: message, span }
     })?;
-    if let Some(message) = crate::errors::ambiguity(&expr) {
-        return Err(RowError::whole(text, message));
-    }
     let (expr, choice) = interpret(saved, expr, c, locals);
     Ok((expr, refs, choice))
 }

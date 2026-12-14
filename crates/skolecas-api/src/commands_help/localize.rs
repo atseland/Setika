@@ -93,7 +93,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Styrelinje", "Styrelinje", "Directrix"],
     ["Tall", "Tal", "Number"],
     ["Til", "Til", "To"],
-    ["Toppunkt", "Toppunkt", "Vertex"],
+    ["Toppunkt", "Toppunkt", "Apex"],
     ["Uttrykk", "Uttrykk", "Expression"],
     ["Utvalg", "Utval", "Sample"],
     ["Variabel", "Variabel", "Variable"],

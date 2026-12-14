@@ -39,7 +39,7 @@ fn expression(rng: &mut Rng, depth: u32) -> String {
         11 => format!("sin({})", expression(rng, d)),
         12 => format!("cos({})", expression(rng, d)),
         13 => format!("cot({})", expression(rng, d)),
-        14 => format!("root({}, {})", expression(rng, d), 2 + rng.below(3)),
+        14 => format!("nroot({}, {})", expression(rng, d), 2 + rng.below(3)),
         _ => format!("({})^(1/3)", expression(rng, d)),
     }
 }
@@ -70,7 +70,7 @@ fn equation(rng: &mut Rng) -> (String, String) {
         6 => format!("sin({u})"),
         7 => format!("({u})^2"),
         8 => format!("cot({u})"),
-        9 => format!("root({u}, {})", 2 + rng.below(3)),
+        9 => format!("nroot({u}, {})", 2 + rng.below(3)),
         _ => u.to_owned(),
     };
     let mut left = wrap(rng, &inner);

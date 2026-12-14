@@ -220,8 +220,9 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   Geometriobjektene beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt,
   og registeret (`commands.rs`) er uendret.
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
-  `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. De tar én liste eller flere
-  ledd og betyr det samme i CAS-raden og kalkulatoren, uansett store og små
+  `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
+  `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1, også i regnearket. De tar én liste eller flere
+  ledd og betyr det samme i CAS-raden, algebrafeltet og kalkulatoren, uansett store og små
   bokstaver (`max` er et alias). Eksakt regning er `skolecas_cas::reduce`, flyttall er
   `skolecas_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
   regnemåten. Kallet med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) gir en feilmelding.
@@ -596,6 +597,7 @@ expr fordi leksikalanalysen er den laveste som trenger den.
   delt navn. Rekkefølgen motorene får et helt uttrykk i (symbolsk, rom, lister, vektorer, i
   `expression::check` og utregningen) står fortsatt i koden der, siden den også gjelder uttrykk uten
   kommandonavn.
+- To skrivemåter som bare skiller seg i store og små bokstaver, betyr det samme (testet i `commands.rs`, `spellings_differing_only_in_case_mean_the_same`); `find` er nøyaktig og `find_any_case` ignorerer bokstavene. Brukerens egne navn går foran.
 - Foran `(` leses et kommandonavn uten forskjell på store og små bokstaver og får den
   registrerte skrivemåten (`ParseContext::define_command`); finnes flere, vinner den første med stor
   forbokstav, så rekkefølgen i tabellen teller. Geometrien og fordelingene slår deretter opp
@@ -907,8 +909,8 @@ så lagring, angring og navnebytte følger med.
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
 - `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer
   etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir bare topp og bunn i én liste merket med typen
-  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets toppunkt heter `KjeglesnittToppunkt`; `Toppunkt(k)` virker
-  fortsatt der argumentet er et kjeglesnitt, og lagrede dokumenter bruker variantnavnet `ConicVertex`.
+  (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
+  `Toppunkt` er bare maksimum for funksjoner, og `Toppunkt(k)` med et kjeglesnitt gir feilen `cas.conicAxisPoint`.
 - Kan det numeriske søket ikke se alt (funksjonen svinger tettere enn det kan følge), sier det fra:
   `GraphPoints::complete` (num: `roots_in_checked`, over 1000 røtter er uferdig), `GeoObject::search_incomplete` og `incomplete` i
   DTO-ene.

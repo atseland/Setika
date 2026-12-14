@@ -1,5 +1,5 @@
 //! `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og `Ekstremalpunkt` på funksjoner, og kjeglesnittets
-//! toppunkt under det nye navnet `KjeglesnittToppunkt` (med `Toppunkt` som gammel skrivemåte).
+//! endepunkter på aksene under navnet `Aksepunkt`. `Toppunkt` er bare maksimum for funksjoner.
 
 use crate::common::eval;
 use crate::common::run_rows;
@@ -98,13 +98,13 @@ fn zeros_over_the_whole_line_are_the_general_solution() {
 fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
     for row in [
         "Ekstremalpunkt(x^2, 0, 5)",
-        "Toppunkt(x^2, 0, 5)",
+        "Toppunkt(x^2; 0, 5)",
         "Bunnpunkt(x^2; 0, 5)",
         "Terrassepunkt(x^3; -1, 2)",
         "Vendepunkt(x^3; -1, 2)",
         "Nullpunkt(x^2 - 1, -1, 1)",
         "Extremum(x^2, 0, 5)",
-        "Toppunkt(x^2, 3, 1)",
+        "Toppunkt(x^2; 3, 1)",
     ] {
         assert_eq!(run_rows(&[row]), "ERR cas.intervalRemoved", "{row}");
     }
@@ -114,7 +114,12 @@ fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
 #[test]
 fn options_after_a_comma_are_refused_with_the_semicolon_form() {
     let mut session = Session::new();
-    for text in ["Bunnpunkt(x^2, 0, 5)", "Terrassepunkt(x^3, x)", "Vendepunkt(x^3, x)"] {
+    for text in [
+        "Toppunkt(x^2, 0, 5)",
+        "Bunnpunkt(x^2, 0, 5)",
+        "Terrassepunkt(x^3, x)",
+        "Vendepunkt(x^3, x)",
+    ] {
         let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
         assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
     }
@@ -130,7 +135,7 @@ fn options_after_a_comma_are_refused_with_the_semicolon_form() {
 fn the_interval_form_is_gone_in_the_algebra_field_too() {
     let mut s = Session::new();
     input(&mut s, "f(x) = x^2");
-    for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f, 0, 5)", "Nullpunkt(f, -1, 1)"] {
+    for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f; 0, 5)", "Nullpunkt(f, -1, 1)"] {
         let InputResult::Error { error, .. } = eval(&mut s, text) else {
             panic!("{text}: skulle gitt en feil")
         };
@@ -164,7 +169,7 @@ fn extremal_points_list_maxima_and_minima_with_their_label_but_no_terrace_points
 
 #[test]
 fn wrong_use_is_an_error_code() {
-    assert_eq!(run_rows(&["Toppunkt(x^2, 3, 1)"]), "ERR cas.intervalRemoved");
+    assert_eq!(run_rows(&["Toppunkt(x^2; 3, 1)"]), "ERR cas.intervalRemoved");
     assert_eq!(run_rows(&["Toppunkt()"]), "ERR cas.usage");
 }
 
@@ -177,50 +182,44 @@ fn input(s: &mut Session, text: &str) {
     assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
 }
 
+/// Bare faktiske kjeglesnitt avvises i `Toppunkt`; en funksjonsgraf skrevet som likning gir
+/// maksimum som før.
 #[test]
-fn the_conic_vertex_has_its_own_name_and_the_old_one_still_works() {
+fn toppunkt_of_an_explicit_graph_still_works() {
     let mut s = Session::new();
-    for text in ["F = (-3, 0)", "G = (3, 0)", "P = (0, 4)", "k = Ellipse(F, G, P)"] {
-        input(&mut s, text);
+    input(&mut s, "g: y = 4 - x^2");
+    for text in ["Toppunkt(y = 4 - x^2)", "Toppunkt(g)"] {
+        match eval(&mut s, text) {
+            InputResult::Ok { .. } => {}
+            other => panic!("{text}: {other:?}"),
+        }
     }
-    input(&mut s, "KjeglesnittToppunkt(k)");
-    let named = objects(&s).len();
-    // Den gamle skrivemåten gir det samme, også for en funksjon ved siden av.
-    input(&mut s, "Toppunkt(k)");
-    assert_eq!(objects(&s).len(), 2 * named - 4, "{:?}", objects(&s));
-    input(&mut s, "f(x) = x^3 - 3x");
-    input(&mut s, "t = Toppunkt(f)");
 }
 
-/// Et dokument slik det ble lagret før navnet endret seg: kommandoen står som `Toppunkt` i
-/// definisjonstekster og i uttrykk som bruker den, og verktøydefinisjonen har variantnavnet.
 #[test]
-fn a_document_saved_with_the_old_conic_command_opens() {
+fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
     let mut s = Session::new();
     for text in ["F = (-3, 0)", "G = (3, 0)", "P = (0, 4)", "k = Ellipse(F, G, P)"] {
         input(&mut s, text);
     }
-    input(&mut s, "V = KjeglesnittToppunkt(k, 2)");
-    input(&mut s, "d = Avstand(KjeglesnittToppunkt(k, 2), (0, 0))");
-    let mut document = s.to_document().unwrap();
-    let mut changed = 0;
-    for object in &mut document.tasks[0].plane.objects {
-        let before = object.definition.clone();
-        object.definition = before.replace("KjeglesnittToppunkt", "Toppunkt");
-        if let Some(tool) = &mut object.tool_definition {
-            let text = tool.to_string().replace("KjeglesnittToppunkt", "Toppunkt");
-            *tool = serde_json::from_str(&text).unwrap();
+    let before = objects(&s).len();
+    input(&mut s, "Aksepunkt(k)");
+    input(&mut s, "AxisPoint(k, 2)");
+    assert!(objects(&s).len() > before);
+    input(&mut s, "f(x) = x^3 - 3x");
+    input(&mut s, "t = Toppunkt(f)");
+    input(&mut s, "Aksepunkt(x^2/25 + y^2/9 = 1)");
+    // Et kjeglesnitt i `Toppunkt` og `Vertex` gir en feil som viser til `Aksepunkt`.
+    for text in ["Toppunkt(k)", "toppunkt(k)", "Toppunkt(x^2/25 + y^2/9 = 1)"] {
+        match eval(&mut s, text) {
+            InputResult::Error { error, .. } => {
+                assert!(error.message.contains("Aksepunkt"), "{text}: {}", error.message);
+            }
+            other => panic!("{text}: {other:?}"),
         }
-        changed += usize::from(before != object.definition);
     }
-    assert!(changed >= 1, "fant ingen definisjon å gjøre om til gammel form");
-    let mut old = Session::new();
-    old.load_document(&document).expect("gamle filer kan åpnes");
-    let vertex = old.objects().into_iter().find(|o| o.name.as_deref() == Some("V")).unwrap();
-    assert_eq!(vertex.error, None, "{vertex:?}");
-    let distance = old.objects().into_iter().find(|o| o.name.as_deref() == Some("d")).unwrap();
-    assert_eq!(distance.error, None, "{distance:?}");
-    assert!(distance.decimal_value.is_some(), "{distance:?}");
+    // `Vertex` er bare hjørnet i en mangekant.
+    assert!(matches!(eval(&mut s, "Vertex(k)"), InputResult::Error { .. }));
 }
 
 #[test]
@@ -238,4 +237,29 @@ fn flat_seam_is_a_minimum() {
 #[test]
 fn integrable_singularity_has_no_maximum() {
     assert!(run_rows(&["f(x):=1/sqrt(abs(x-1)), 0<=x<=4", "Maks(f)"]).starts_with("ERR "));
+}
+
+/// `Tangent(A, f)` med et punkt som ikke ligger på grafen er en feil, ikke x(A) i stillhet.
+#[test]
+fn a_tangent_from_a_point_off_the_graph_is_an_error() {
+    let mut s = Session::new();
+    input(&mut s, "f(x) = x^2");
+    input(&mut s, "A = (1, 1)");
+    input(&mut s, "B = (1, 5)");
+    input(&mut s, "t = Tangent(A, f)");
+    match eval(&mut s, "u = Tangent(B, f)") {
+        InputResult::Error { error, .. } => assert_eq!(error.code, "cas.tangentOffGraph"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        run_rows(&["f(x) := x^2", "B := (1, 5)", "Tangent(B, f)"]),
+        "ERR cas.tangentOffGraph"
+    );
+    assert_eq!(run_rows(&["f(x) := x^2", "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    // Et punkt utenfor definisjonsmengden ligger ikke på grafen, selv om formelen passer.
+    let domain = "f(x) := x^2, 0 <= x <= 2";
+    assert_eq!(run_rows(&[domain, "A := (-1, 1)", "Tangent(A, f)"]), "ERR cas.tangentOffGraph");
+    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    // sqrt i origo ligger på grafen, men har ikke noe stigningstall: den opprinnelige feilen.
+    assert_eq!(run_rows(&["f(x) := sqrt(x)", "A := (0, 0)", "Tangent(A, f)"]), "ERR cas.undefined");
 }

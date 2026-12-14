@@ -53,7 +53,9 @@ fn every_builtin_can_be_evaluated() {
         ("log2", "(8)", 3.0),
         ("abs", "(-2)", 2.0),
         ("atan2", "(0, 1)", 0.0),
-        ("root", "(8, 3)", 2.0),
+        ("nroot", "(8, 3)", 2.0),
+        ("nrot", "(8, 3)", 2.0),
+        ("NRoot", "(8, 3)", 2.0),
         ("floor", "(1.5)", 1.0),
         ("ceil", "(1.5)", 2.0),
         ("round", "(1.4)", 1.0),
@@ -172,11 +174,11 @@ fn factorials_and_powers_at_the_edges() {
     close("(-8)^(1/11)", -(8f64.powf(1.0 / 11.0)));
     close("(-8)^(2/13)", 8f64.powf(2.0 / 13.0));
     close("(-32)^(1/5)", -2.0);
-    close("root(-8, 11)", -(8f64.powf(1.0 / 11.0)));
-    close("root(-1, 101)", -1.0);
+    close("nroot(-8, 11)", -(8f64.powf(1.0 / 11.0)));
+    close("nroot(-1, 101)", -1.0);
     undefined("(-8)^(1/4)");
     undefined("(-8)^0.1234567");
-    undefined("root(-8, 2)");
+    undefined("nroot(-8, 2)");
 }
 
 /// KJ-6: `5!=120` kan leses på to måter og skal ikke gi «sant» av feil grunn.

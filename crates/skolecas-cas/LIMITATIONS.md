@@ -21,7 +21,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
 | `Løs((x - 10^20)(x - 10^20 - 1) < 0)` | Delepunktene er samme flyttall, så fortegnet mellom dem kan ikke etterprøves. Likningen løses eksakt. |
 | `Løs(floor(x) = 2)`, `Løs(abs(x - 3) + abs(x + 1) = 4)` | Hele intervaller er løsninger. Den tilsvarende ulikheten (`abs(x - 3) + abs(x + 1) <= 4`) løses. |
-| `Nullpunkt(root(abs(x) - x, 3), -5.5, 6.25)`, `NLøs(abs(x) = x, x, -5, 5)` | Funksjonen er null på et helt intervall, så nullpunktene kan ikke listes opp. Meldingen oppgir et slikt stykke. |
+| `Nullpunkt(nroot(abs(x) - x, 3), -5.5, 6.25)`, `NLøs(abs(x) = x, x, -5, 5)` | Funksjonen er null på et helt intervall, så nullpunktene kan ikke listes opp. Meldingen oppgir et slikt stykke. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
 | `Polynomdivisjon(x^2 + 1, k x + 1)`, `Polynomdivisjon(a^2 + k, a - 1)` | Med bokstaver som koeffisienter må divisoren ha et tall som ledende koeffisient i `x` (ellers kunne den vært null), og den variable må hete `x`. Uten bokstaver kan variabelen hete hva som helst. |
@@ -169,14 +169,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * `Forenkle` utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
   `sqrt(x)^2 → x`, `e^(ln x) → x`. Likningsløser, ulikheter, grenser mot `±∞` og bestemte
   integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner,
-  også `cot`, `sec`, `csc` og `root(x, n)`).
+  også `cot`, `sec`, `csc` og `nroot(x, n)`).
 * En irrasjonal eksponent krever `grunntall ≥ 0` (`x^π`), og `> 0` når den er negativ
   (`x^(-π)`), likt i skrevne og forenklede uttrykk.
 * `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0` (og er `0` når `k < 0` eller
   `k > n`), likt i `Forenkle` og i `eval_f64`. Utenfor står de uregnet, i flyttall `NaN`. Mer enn
   1000 faktorer regnes ikke ut.
 * Kjerneregelen gir `0/0` der en radikand er null på et helt stykke: den deriverte av
-  `root(abs(x) - x, 3)` er `0` for `x > 0`, men formelen som vises, har ingen verdi der.
+  `nroot(abs(x) - x, 3)` er `0` for `x > 0`, men formelen som vises, har ingen verdi der.
 * Heltallsparameteren i periodiske løsninger får et navn som ikke står i likningen.
 * For identiteter svarer `Løs` med alle tall der uttrykket er definert (`Løs(x/x = 1)` gir
   `x < 0, x > 0`), også med grenser på den ukjente.

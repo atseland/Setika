@@ -519,17 +519,37 @@ fn label(kind: PointKind) -> &'static str {
 fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let [second] = rest else { return Err(wrong()) };
     // Både Tangent(a, f), Tangent(punkt, f) og Tangent(f, a) godtas.
-    let is_position = |e: &Expr| matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty();
+    let is_position = |e: &Expr| {
+        !matches!(e, Expr::Assign { .. })
+            && (matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty())
+    };
     let (at, f) =
         if is_position(first) && !is_position(second) { (first, second) } else { (second, first) };
-    let at = match at {
+    let (body, hint) = function(f)?;
+    let var = variable_of(&body, hint)?;
+    let x = match at {
         Expr::Tuple(p) => p.first().ok_or_else(wrong)?,
         Expr::Equation { rhs, .. } => rhs,
         other => other,
     };
-    let (body, hint) = function(f)?;
-    let var = variable_of(&body, hint)?;
-    crate::tangent(&keep_domain(f, body), &var, at)
+    // Et punkt skal ligge på grafen; ellers ville bare x-verdien blitt brukt i stillhet.
+    if let Expr::Tuple(p) = at
+        && let [_, y] = p.as_slice()
+        && !crate::on_graph(&body, &var, x, y)?
+    {
+        return Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")));
+    }
+    let source = keep_domain(f, body);
+    match crate::tangent(&source, &var, x) {
+        // Punktet passer formelen, men definisjonsmengden utelukker x: ikke på grafen. Ellers
+        // står den opprinnelige feilen (`sqrt(x)` i origo har ikke noe stigningstall).
+        Err(CasError::Undefined)
+            if matches!(at, Expr::Tuple(_)) && !crate::in_domain(&source, &var, x)? =>
+        {
+            Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")))
+        }
+        other => other,
+    }
 }
 
 fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {

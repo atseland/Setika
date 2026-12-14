@@ -34,9 +34,10 @@ fn the_angle_of_written_pairs_is_exact() {
         ("Vinkel((1, 0), (1, 1))", "π/4", "45"),
         ("Vinkel((1, 0), (-1, 0))", "π", "180"),
         ("2 Vinkel((1, 0), (0, 1))", "π", "180"),
-        // Tre punkter: mot urviseren fra det første til det siste, som i geometrien.
+        // Tre punkter: vinkelen ved det midterste, 0° til 180°, som i rommet.
         ("Vinkel((1, 0), (0, 0), (0, 1))", "π/2", "90"),
-        ("Vinkel((0, 1), (0, 0), (1, 0))", "3*π/2", "270"),
+        ("Vinkel((0, 1), (0, 0), (1, 0))", "π/2", "90"),
+        ("Vinkel((1, 0), (0, 0), (-1, -1))", "3*π/4", "135"),
         ("Vinkel((2, 1), (1, 1), (3, 1))", "0", "0"),
     ] {
         let expected = |t: &str| to_text(&answer(&parse(t).unwrap()));

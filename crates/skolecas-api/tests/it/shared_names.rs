@@ -18,10 +18,10 @@ fn expected() -> Vec<(&'static str, f64)> {
         ("Maks", 9.0),
         ("Snitt", 5.0),
         ("Median", 4.0),
-        ("Standardavvik", f64::sqrt(var)),
-        ("StandardavvikP", f64::sqrt(var_p)),
-        ("Varians", var),
-        ("VariansP", var_p),
+        ("Standardavvik", f64::sqrt(var_p)),
+        ("UtvalgStandardavvik", f64::sqrt(var)),
+        ("Varians", var_p),
+        ("VariansUtvalg", var),
         ("Antall", 3.0),
         ("Kvartil1", 2.0),
         ("Kvartil3", 9.0),
@@ -35,8 +35,10 @@ fn expected() -> Vec<(&'static str, f64)> {
         ("mean", 5.0),
         ("Mean", 5.0),
         ("median", 4.0),
-        ("Stdev", f64::sqrt(var)),
-        ("Variance", var),
+        ("Stdev", f64::sqrt(var_p)),
+        ("SampleSD", f64::sqrt(var)),
+        ("Variance", var_p),
+        ("SampleVariance", var),
         ("Count", 3.0),
         ("Quartile1", 2.0),
         ("Quartile3", 9.0),
@@ -142,7 +144,7 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
     // Eksakte svar der leddene er eksakte.
     assert_eq!(cas(&mut s, "Snitt(1, 2, 4)"), "7/3");
     assert_eq!(calculator(&s, "Snitt(1, 2, 4)"), "7/3");
-    assert_eq!(cas(&mut s, "Standardavvik(1, 2, 3, 4)"), "sqrt(15)/3");
+    assert_eq!(cas(&mut s, "Standardavvik(1, 2, 3, 4)"), "sqrt(5)/2");
     // Små bokstaver og symboler: funksjonen `max` står uregnet når leddene ikke er tall.
     assert_eq!(cas(&mut s, "max(x, 1)"), "f(x) = max(x, 1)");
     // Raden skrives om til noe grafikken ikke tegner: `f` fra raden før står igjen og hører ikke

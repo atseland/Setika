@@ -589,7 +589,7 @@ impl Speaker {
                 tail,
                 true,
             ),
-            ("root", [x, n]) => {
+            ("nroot", [x, n]) => {
                 let word = format!(
                     "{} {} {} {}",
                     self.t("rot av orden", "rot av orden", "root of order"),

@@ -21,7 +21,7 @@ const INTEGER_DIGITS: usize = 15;
 /// Lengste tekst for én verdi.
 const LENGTH: usize = 30;
 /// Røtter og tallverdier er lesbare slik de står.
-const READABLE: [&str; 5] = ["sqrt", "cbrt", "root", "nroot", "abs"];
+const READABLE: [&str; 4] = ["sqrt", "cbrt", "nroot", "abs"];
 
 pub(crate) fn line(sign: ResultSign, value: ValueDto) -> ResultLine {
     ResultLine { sign, value, condition: None }

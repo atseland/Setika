@@ -58,7 +58,7 @@ mod upoly;
 mod vector;
 mod verify;
 
-use skolecas_expr::{BinaryOp, Expr};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
 
 pub use analysis::PointKind;
 pub use angle::{degree_decimal, degree_marked, degree_solutions, periodic_parts, signed_terms};
@@ -438,6 +438,30 @@ pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> R
     budget::run(&[expr], || {
         let range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
         analysis::inflections(&function_node(expr)?, var, range, &domain_of(expr, var)?)
+    })
+}
+
+/// Ligger punktet `(x, y)` på grafen til `expr`? Eksakt likhet teller; ellers avgjør tallverdien
+/// med den samme relative toleransen som geometrien bruker for et punkt på et objekt (`1e-8`).
+pub fn on_graph(expr: &Expr, var: &str, x: &Expr, y: &Expr) -> Result<bool> {
+    let value = substitute(expr, var, x)?;
+    if same_value(&value, y) {
+        return Ok(true);
+    }
+    let number = |e: &Expr| eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite());
+    Ok(match (number(&value), number(y)) {
+        (Some(v), Some(w)) => (v - w).abs() <= 1e-8 * (1.0 + w.abs()),
+        _ => false,
+    })
+}
+
+/// Ligger `var = at` innenfor definisjonsmengden til `expr`?
+pub fn in_domain(expr: &Expr, var: &str, at: &Expr) -> Result<bool> {
+    budget::run(&[expr, at], || {
+        let at = convert::from_expr(at)?;
+        let conditions = domain_of(expr, var)?;
+        let root = solve::Root::exact(at);
+        Ok(conditions.iter().all(|c| c.holds(var, &root)))
     })
 }
 

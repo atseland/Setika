@@ -211,6 +211,29 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        // `Toppunkt` er bare maksimum for funksjoner; kjeglesnittets punkter heter `Aksepunkt`.
+        if is_local_maximum(name)
+            && match args.first() {
+                Some(e @ Expr::Equation { .. }) => crate::conic::is_conic_equation(e),
+                Some(Expr::Symbol(s)) => {
+                    !bound.contains(s)
+                        && !keep.contains(s)
+                        && match self.lookup.binding(s) {
+                            Some(Binding::Value(e @ Expr::Equation { .. })) => {
+                                crate::conic::is_conic_equation(&e)
+                            }
+                            // Kjeglesnittet står som konstruksjonen det ble laget med.
+                            Some(Binding::Value(Expr::Call { name, .. })) => {
+                                commands::named(&name).any(|r| r.owner() == Owner::Construction)
+                            }
+                            _ => false,
+                        }
+                }
+                _ => false,
+            }
+        {
+            return Err(msg!("cas.conicAxisPoint"));
+        }
         match reading(name, args, self.lookup) {
             Some(Reading::List(op)) => return self.list(op, name, args, bound, keep, depth),
             Some(Reading::Regression(command)) => {
@@ -357,6 +380,14 @@ impl Evaluator<'_> {
         Ok(substitute(written, &values))
     }
 
+    /// Navnet er en funksjon med en definisjonsmengde.
+    fn has_domain(&self, name: &str) -> bool {
+        matches!(
+            self.lookup.binding(name),
+            Some(Binding::Function { pieces, .. }) if pieces.iter().any(|p| p.condition.is_some())
+        )
+    }
+
     fn run_command(
         &mut self,
         kind: Family,
@@ -387,9 +418,12 @@ impl Evaluator<'_> {
             // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
             let function = match a {
                 // `Tangent` skiller punktet fra funksjonen på de frie variablene, så den får bare
-                // uttrykket.
+                // uttrykket, unntatt når funksjonen har en definisjonsmengde: da følger den med
+                // som funksjon, så et punkt utenfor mengden ikke ligger på grafen.
                 Expr::Symbol(s)
-                    if kind != Family::Tangent && !bound.contains(s) && !inner.contains(s) =>
+                    if (kind != Family::Tangent || self.has_domain(s))
+                        && !bound.contains(s)
+                        && !inner.contains(s) =>
                 {
                     if self.graph.is_none() && self.is_piecewise(s) {
                         let param = self.piecewise_parameter(s, depth)?;
@@ -816,4 +850,10 @@ fn is_integral_of_variable(e: &Expr) -> bool {
         if args.len() == 4
             && matches!(args[1], Expr::Symbol(_))
             && cas::command_op(name) == Some(CasOp::Integral))
+}
+
+/// Er `name` `Toppunkt` (uansett store og små bokstaver)?
+fn is_local_maximum(name: &str) -> bool {
+    use skolecas_expr::commands::{self, CasOp, Op, Owner};
+    commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
 }

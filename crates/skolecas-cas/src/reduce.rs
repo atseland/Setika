@@ -37,7 +37,7 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
     }
     let needed = match op {
         ListOp::Sum | ListOp::Product => 0,
-        ListOp::Deviation | ListOp::Variance => 2,
+        ListOp::DeviationSample | ListOp::VarianceSample => 2,
         _ => 1,
     };
     if n < needed {
@@ -88,10 +88,10 @@ pub fn reduce(op: ListOp, items: &[Expr], values: &[f64]) -> Result<Expr> {
                 median_of(&sorted, from, count)
             }
         }
-        ListOp::Variance => variance(n - 1)?,
-        ListOp::VarianceP => variance(n)?,
-        ListOp::Deviation => root(variance(n - 1)?),
-        ListOp::DeviationP => root(variance(n)?),
+        ListOp::Variance => variance(n)?,
+        ListOp::VarianceSample => variance(n - 1)?,
+        ListOp::Deviation => root(variance(n)?),
+        ListOp::DeviationSample => root(variance(n - 1)?),
         _ => return invalid(msg!("list.notSummary")),
     };
     crate::simplify(&exact)

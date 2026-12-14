@@ -118,7 +118,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Halveringslinje", "AngleBisector"],
-        &[f(KF, &["Punkt", "Toppunkt", "Punkt"]), f(KF, &["Linje", "Linje"])],
+        &[f(KF, &["Punkt", "Hjørne", "Punkt"]), f(KF, &["Linje", "Linje"])],
         [
             "Linjen som deler en vinkel i to like store deler.",
             "Linja som deler ein vinkel i to like store delar.",
@@ -172,9 +172,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Hjørne", "Vertex"],
         &[f(KF, &["Mangekant", "Nummer"])],
         [
-            "Hjørne nummer n i en mangekant. Vertex virker også på kjeglesnitt, som KjeglesnittToppunkt.",
-            "Hjørne nummer n i ein mangekant. Vertex verkar òg på kjeglesnitt, som KjeglesnittToppunkt.",
-            "Vertex number n of a polygon, or the vertices of a conic.",
+            "Hjørne nummer n i en mangekant. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
+            "Hjørne nummer n i ein mangekant. For endepunkta på aksane til eit kjeglesnitt, sjå Aksepunkt.",
+            "Vertex number n of a polygon. For the endpoints of the axes of a conic, see AxisPoint.",
         ],
         &[with(TRIANGLE, "Hjørne(poly, 2)")],
     ),
@@ -241,14 +241,14 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
-        &["KjeglesnittToppunkt", "Vertex"],
+        &["Aksepunkt", "AxisPoint"],
         &[f(KF, &["Kjeglesnitt"]), f(KF, &["Kjeglesnitt", "Nummer"])],
         [
-            "Toppunktene til et kjeglesnitt. På engelsk heter kommandoen Vertex. Den gamle skrivemåten Toppunkt(k) virker fortsatt, men Toppunkt av en funksjon finner funksjonens toppunkt.",
-            "Toppunkta til eit kjeglesnitt. På engelsk heiter kommandoen Vertex. Den gamle skrivemåten Toppunkt(k) verkar framleis, men Toppunkt av ein funksjon finn toppunktet til funksjonen.",
-            "The vertices of a conic.",
+            "Endepunktene på aksene til et kjeglesnitt (ellipse: storaksen først). Toppunkt er bare maksimum for funksjoner.",
+            "Endepunkta på aksane til eit kjeglesnitt (ellipse: storaksen først). Toppunkt er berre maksimum for funksjonar.",
+            "The endpoints of the axes of a conic (ellipse: the major axis first). Use LocalMaximum for the maximum of a function.",
         ],
-        &[with(ELLIPSE, "KjeglesnittToppunkt(k)")],
+        &[with(ELLIPSE, "Aksepunkt(k)")],
     ),
     command(
         Category::Geometry,
@@ -411,11 +411,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Vinkel", "Angle"],
-        &[f(M, &["Punkt", "Toppunkt", "Punkt"]), f(KF, &["Vektor", "Vektor"])],
+        &[f(M, &["Punkt", "Hjørne", "Punkt"]), f(KF, &["Vektor", "Vektor"])],
         [
-            "Vinkelen med toppunkt i det midterste punktet, eller vinkelen mellom to vektorer.",
-            "Vinkelen med toppunkt i det midtarste punktet, eller vinkelen mellom to vektorar.",
-            "The angle with its vertex at the middle point, or the angle between two vectors.",
+            "Vinkelen i hjørnet, det midterste punktet, fra 0° til 180°, eller vinkelen mellom to vektorer.",
+            "Vinkelen i hjørnet, det midtarste punktet, frå 0° til 180°, eller vinkelen mellom to vektorar.",
+            "The angle at the corner, the middle point, from 0° to 180°, or the angle between two vectors.",
         ],
         &[
             measure(ABC, "Vinkel(B, A, C)"),

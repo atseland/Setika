@@ -601,8 +601,6 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
 const DISPATCHED: &[(&str, &[&str])] = &[
     // Med tall er `Normal` fordelingen, med geometri den vinkelrette linjen.
     ("Normal", &["Normalfordeling", "Vinkelrett"]),
-    // Hjørnene i en mangekant og toppunktene til et kjeglesnitt.
-    ("Vertex", &["Hjørne", "KjeglesnittToppunkt"]),
 ];
 
 #[test]
@@ -699,6 +697,7 @@ fn builtin_name(lower: &str) -> &str {
         "arccos" => "acos",
         "arctan" => "atan",
         "fakultet" => "factorial",
+        "nrot" => "nroot",
         "hvis" => "if",
         other => other,
     }
@@ -733,27 +732,35 @@ fn every_command_name_of_every_engine_is_read_as_a_call() {
     assert!(failures.is_empty(), "{} navn:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// Alle skrivemåter, med små bokstaver, virker i de samme feltene som med de registrerte.
+/// Alle skrivemåter, med bare små eller bare store bokstaver, virker i de samme feltene som med de registrerte.
 #[test]
-fn every_command_works_in_lower_case_in_every_field() {
+fn every_command_works_in_lower_and_upper_case_in_every_field() {
     let mut failures = Vec::new();
+    let constants: BTreeSet<&str> = skolecas_expr::constant_names().collect();
     for entry in entries() {
         for name in entry.all_names() {
-            let lower = name.to_lowercase();
-            // `root(…)` er n-te rot og har sin egen test; `r2` er en celle.
-            if lower == "root" || lower == "r2" {
-                continue;
-            }
-            for (index, example) in entry.examples.iter().enumerate() {
-                if spelled(entry, example.line, &lower) == example.line {
+            for lower in [name.to_lowercase(), name.to_uppercase()] {
+                // `r2` er en celle, `Π` er ikke `π`. Konstantene, koordinatene og skrivemåtene bare regnearket
+                // har, er andre navn med store bokstaver (`E`, `X`).
+                if lower == "r2"
+                    || !name.is_ascii() && lower != name.to_lowercase()
+                    || lower != name.to_lowercase()
+                        && (constants.contains(name.to_lowercase().as_str())
+                            || NOT_CALLS.contains(&name.to_lowercase().as_str()))
+                {
                     continue;
                 }
-                for field in Field::in_mask(example.contexts) {
-                    // Bare skrivemåter som virker med registrert skrivemåte, prøves.
-                    if run(entry, index, field, Some(name)).is_ok()
-                        && let Err(why) = run(entry, index, field, Some(&lower))
-                    {
-                        failures.push(format!("{field:?} {lower}: {} -> {why}", example.line));
+                for (index, example) in entry.examples.iter().enumerate() {
+                    if spelled(entry, example.line, &lower) == example.line {
+                        continue;
+                    }
+                    for field in Field::in_mask(example.contexts) {
+                        // Bare skrivemåter som virker med registrert skrivemåte, prøves.
+                        if run(entry, index, field, Some(name)).is_ok()
+                            && let Err(why) = run(entry, index, field, Some(&lower))
+                        {
+                            failures.push(format!("{field:?} {lower}: {} -> {why}", example.line));
+                        }
                     }
                 }
             }
@@ -815,24 +822,22 @@ fn no_two_spellings_differ_only_in_case() {
     assert!(clashes.is_empty(), "{clashes:?}");
 }
 
-/// `root(a, n)` er n-te rot, `Root(f)` nullpunktene. Skrevet med liten forbokstav og ett argument
-/// forklares forskjellen, i stedet for at kallet blir stående urørt.
+/// `root` finnes ikke lenger: n-te rot heter `nroot`, nullpunktene `Nullpunkt` eller `Zeros`.
+/// Et kall til `root` er en ukjent kommando, uten egen melding.
 #[test]
-fn root_with_one_argument_explains_the_two_meanings() {
+fn root_is_an_unknown_command_and_the_new_names_work() {
     let mut s = session();
-    let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
-    let InputResult::Error { error, .. } = eval(&mut s, "root(x^2 - 1)") else { panic!("algebra") };
-    assert!(explains(&error.message), "{error}");
-    let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
-    assert!(explains(&error.message), "{error}");
-    let CasResult::Error { error, .. } = s.cas_eval(1, "root(x^2 - 1)", CasMode::Exact) else {
-        panic!("CAS")
-    };
-    assert!(explains(&error.message), "{error}");
-    // Begge skrivemåtene virker som før.
-    assert!(matches!(eval(&mut s, "a = root(8, 3)"), InputResult::Ok { .. }));
-    let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
-        panic!("Root")
+    for written in ["root(x^2 - 1)", "Root(x^2 - 1)", "root(8, 3)"] {
+        let InputResult::Error { error, .. } = eval(&mut s, written) else { panic!("{written}") };
+        assert_ne!(error.code, "", "{error}");
+    }
+    // Kalkulatoren leser det som et produkt av bokstaver, som for ethvert ukjent navn.
+    let CalcResult::Ok { answer } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
+    assert_eq!(answer.exact.text, "8*r*o^2*t");
+    assert!(matches!(eval(&mut s, "a = nroot(8, 3)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "b = NRot(8, 3)"), InputResult::Ok { .. }));
+    let CasResult::Ok { row } = s.cas_eval(1, "Zeros(x^2 - 1)", CasMode::Exact) else {
+        panic!("Zeros")
     };
     assert_eq!(row.status, CasStatus::Ok, "{row:?}");
 }

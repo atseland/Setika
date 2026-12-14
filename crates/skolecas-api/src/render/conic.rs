@@ -574,7 +574,7 @@ mod tests {
             "p = Parabel(F, d)",
             "h = Hyperbel(F, G, 2)",
             "Brennpunkt(k)",
-            "Toppunkt(k)",
+            "Aksepunkt(k)",
             "Asymptote(h)",
             "Styrelinje(p)",
             "Akse(h)",

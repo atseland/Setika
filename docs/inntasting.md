@@ -40,7 +40,7 @@ Gjelder CAS-raden, algebrafeltet og kalkulatoren. Regnearket beholder Excel-navn
 - **A7.** Én eier per regning: CAS eier eksakte svar, `skolecas-num` desimalsvar. Regnearket og rekkeutvidelsen i geo kaller den felles koden.
 - Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand` osv.) beholdes.
 
-Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` (og P-variantene) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte.
+Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` og `Varians` (deler på n), `UtvalgStandardavvik` og `VariansUtvalg` (deler på n − 1) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte.
 
 **Brukerens valg O1 (E31, 2026-12-12).** Komma skiller fortsatt argumenter. CAS og kalkulatoren viser svaret og et klikkbart forslag når to tall i en slik kommando står tett rundt kommaet. `Sum(2,5, 4)` gir 11 og forslaget `Sum(2.5, 4)`. Etter klikk gir det 6.5. `Sum(2, 5, 4)` gir 11 uten forslag. Forslaget gjelder ikke komma inni lister, koordinater eller indeksgrenser etter semikolon.
 

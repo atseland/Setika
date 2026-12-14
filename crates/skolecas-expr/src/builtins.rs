@@ -12,7 +12,7 @@ const ELEMENTARY: &[&str] = &[
 /// Funksjoner som krever parentes.
 const OTHER: &[&str] = &[
     "atan2",
-    "root",
+    "nroot",
     "floor",
     "ceil",
     "round",
@@ -36,6 +36,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("arccos", "acos"),
     ("arctan", "atan"),
     ("fakultet", "factorial"),
+    ("nrot", "nroot"),
     ("if", "If"),
     ("Hvis", "If"),
 ];
