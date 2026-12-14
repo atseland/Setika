@@ -349,6 +349,39 @@ pub enum Definition {
 }
 
 impl Definition {
+    /// Et punkt som ligger på et objekt og kan dras langs det: `PunktPå(f, t)`, enten med
+    /// objektet som navn (`PointOnObject`) eller med kurven skrevet rett inn (`Inline`).
+    pub fn is_point_on_object(&self) -> bool {
+        match self {
+            Definition::PointOnObject { .. } => true,
+            Definition::Inline(d) => d.is_point_on_object(),
+            _ => false,
+        }
+    }
+
+    /// Navnet på punktet og på det som flyttes i `GeometriskSted(punkt, driver)`, enten
+    /// definisjonen er et typet sted eller en skrevet kommando. Et skrevet punkt gir uttrykket
+    /// som tekst. `name_of` gir navnet til en id.
+    pub fn locus_sides(
+        &self,
+        name_of: impl Fn(ObjectId) -> Option<String>,
+    ) -> Option<(String, String)> {
+        match self {
+            Definition::Locus { point, driver } => Some((name_of(*point)?, name_of(*driver)?)),
+            Definition::Inline(d) if d.tool() == "Locus" => match d.arguments() {
+                [point, Expr::Symbol(driver)] => {
+                    let point = match point {
+                        Expr::Symbol(name) => name.clone(),
+                        other => skolecas_expr::to_text(other),
+                    };
+                    Some((point, driver.clone()))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// Hvor mange argumenter til slutt i kommandoen som er intervallet et grafpunkt søkes i. Søk
     /// på hele tallinja lagres uten intervall.
     pub fn interval_arguments(&self) -> usize {
@@ -435,7 +468,40 @@ impl Definition {
             | Expression(e) => Some(e),
             Conic(def) => def.expr(),
             Inline(def) => Some(&def.args),
-            _ => None,
+            // Uttømmende, så en ny variant må ta stilling til om den har et uttrykk.
+            FreePoint { .. }
+            | PointOnObject { .. }
+            | Intersection { .. }
+            | Midpoint { .. }
+            | Center { .. }
+            | LineThrough { .. }
+            | Segment { .. }
+            | Ray { .. }
+            | Vector { .. }
+            | Parallel { .. }
+            | Perpendicular { .. }
+            | PerpendicularBisector { .. }
+            | SegmentBisector { .. }
+            | AngleBisector { .. }
+            | CircleThreePoints { .. }
+            | CircleCenterPoint { .. }
+            | Polygon { .. }
+            | RegularPolygon { .. }
+            | PolygonVertex { .. }
+            | Tangent { .. }
+            | Reflect { .. }
+            | Translate { .. }
+            | Distance { .. }
+            | Angle { .. }
+            | Area { .. }
+            | Slope { .. }
+            | LineBisector { .. }
+            | Root { .. }
+            | Extremum { .. }
+            | YIntercept { .. }
+            | GraphIntersection { .. }
+            | Locus { .. }
+            | Shape(_) => None,
         }
     }
 
@@ -449,7 +515,40 @@ impl Definition {
             | Expression(e) => Some(e),
             Conic(def) => def.expr_mut(),
             Inline(def) => Some(&mut def.args),
-            _ => None,
+            // Uttømmende, så en ny variant må ta stilling til om den har et uttrykk.
+            FreePoint { .. }
+            | PointOnObject { .. }
+            | Intersection { .. }
+            | Midpoint { .. }
+            | Center { .. }
+            | LineThrough { .. }
+            | Segment { .. }
+            | Ray { .. }
+            | Vector { .. }
+            | Parallel { .. }
+            | Perpendicular { .. }
+            | PerpendicularBisector { .. }
+            | SegmentBisector { .. }
+            | AngleBisector { .. }
+            | CircleThreePoints { .. }
+            | CircleCenterPoint { .. }
+            | Polygon { .. }
+            | RegularPolygon { .. }
+            | PolygonVertex { .. }
+            | Tangent { .. }
+            | Reflect { .. }
+            | Translate { .. }
+            | Distance { .. }
+            | Angle { .. }
+            | Area { .. }
+            | Slope { .. }
+            | LineBisector { .. }
+            | Root { .. }
+            | Extremum { .. }
+            | YIntercept { .. }
+            | GraphIntersection { .. }
+            | Locus { .. }
+            | Shape(_) => None,
         }
     }
 }

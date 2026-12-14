@@ -184,10 +184,8 @@ fn chain(state: &State, order: &[ObjectId], driver: ObjectId) -> Vec<ObjectId> {
 }
 
 fn is_driver_point(object: &GeoObject) -> bool {
-    matches!(
-        object.definition,
-        Definition::PointOnObject { .. } | Definition::PointAtDistance { .. }
-    ) || matches!(&object.definition, Definition::Inline(d) if d.is_point_on_object())
+    matches!(object.definition, Definition::PointAtDistance { .. })
+        || object.definition.is_point_on_object()
 }
 
 fn is_driver_number(object: &GeoObject) -> bool {

@@ -36,7 +36,11 @@ impl Construction {
     /// punkt på en linje går.
     pub fn motion(&self, id: ObjectId, corners: &[Point2]) -> Option<Motion> {
         let object = self.get(id)?;
-        if let Definition::Locus { driver, .. } = object.definition {
+        // Et sted beveger seg som det som driver det, også når det er skrevet som kommando.
+        if let Some((_, driver)) =
+            object.definition.locus_sides(|id| self.get(id).map(|o| o.name.clone()))
+            && let Some(driver) = self.find(&driver)
+        {
             return self.motion(driver, corners);
         }
         let motion = |from: f64, to: f64, period: Option<f64>, angle: bool| {
@@ -157,5 +161,30 @@ mod tests {
         assert_eq!(c.value(id(&c, "M")).unwrap().as_point(), Some(Point2::new(2.0, 0.0)));
         c.set_motion(id(&c, "a"), 2.5).unwrap();
         assert!(c.set_motion(id(&c, "A"), 1.0).is_err());
+    }
+
+    #[test]
+    fn a_locus_written_as_a_command_moves_with_its_driver() {
+        let c = construction(&[
+            "O = (0, 0)",
+            "A = (2, 0)",
+            "k = Sirkel(O, A)",
+            "P = PunktPå(k, 0)",
+            "B = (4, 0)",
+            "s = GeometriskSted(Midtpunkt(P, B), P)",
+        ]);
+        let s = c.find("s").unwrap();
+        assert!(matches!(c.get(s).unwrap().definition, Definition::Inline(_)));
+        let corners = [Point2::new(-5.0, -5.0), Point2::new(5.0, 5.0)];
+        let motion = c.motion(s, &corners).unwrap();
+        assert_eq!(motion.driver, c.find("P").unwrap());
+        assert_eq!(motion.period, Some(TAU));
+        let (point, driver) = c
+            .get(s)
+            .unwrap()
+            .definition
+            .locus_sides(|id| c.get(id).map(|o| o.name.clone()))
+            .unwrap();
+        assert_eq!((point.as_str(), driver.as_str()), ("Midtpunkt(P, B)", "P"));
     }
 }
