@@ -36,10 +36,15 @@ fn the_branch_is_chosen_when_the_condition_can_be_decided() {
 #[test]
 fn definitions_in_the_document_decide_the_condition_in_cas_but_not_in_the_calculator() {
     let mut host = Host::new(None);
-    rpc(&mut host, "eval_input", json!({ "text": "a = -4" }));
-    rpc(&mut host, "eval_input", json!({ "text": "f(x) = If(x > 0, x, -x)" }));
+    rpc(&mut host, "cas_eval", json!({ "row": 1, "text": "a := -4", "mode": "exact" }));
+    rpc(
+        &mut host,
+        "cas_eval",
+        json!({ "row": 2, "text": "f(x) = If(x > 0, x, -x)", "mode": "exact" }),
+    );
     for (text, expected) in [("If(a > 0, a, -a)", "4"), ("f(-3) + f(2)", "5"), ("f(a)", "4")] {
-        assert_eq!(row(&mut host, text)["output"]["text"], expected, "{text} i CAS");
+        let reply = rpc(&mut host, "cas_eval", json!({ "row": 3, "text": text, "mode": "exact" }));
+        assert_eq!(reply["row"]["output"]["text"], expected, "{text} i CAS");
     }
     // Kalkulatoren ser ikke figuren: `a` er et navn uten verdi, så vilkåret kan ikke avgjøres.
     let reply = calculate(&mut host, "If(a > 0, a, -a)");

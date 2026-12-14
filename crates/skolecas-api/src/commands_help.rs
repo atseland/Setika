@@ -24,8 +24,10 @@ pub use complete::{
     CommandAt, Completion, CompletionContext, SignatureHint, Suggestion, SuggestionKind,
 };
 
-/// Algebrafeltet.
-const ALGEBRA: u8 = 1;
+/// Konstruksjonsform: en skrivemåte som lager figurobjekter (`Sirkel(A, 3)`). CAS-radene har ikke
+/// alltid en egen form for slike kommandoer; da gjelder denne der (se `Entry::forms_in`), og
+/// hjelpen viser den som en CAS-form.
+const CONSTRUCTION: u8 = 1;
 /// CAS-radene.
 const CAS: u8 = 2;
 /// Kalkulatoren.
@@ -38,26 +40,32 @@ const SHEET: u8 = 8;
 #[serde(rename_all = "camelCase")]
 pub enum Field {
     #[default]
-    Algebra,
     Cas,
     Calculator,
     Sheet,
 }
 
 impl Field {
-    const EVERY: [Field; 4] = [Field::Algebra, Field::Cas, Field::Calculator, Field::Sheet];
+    const EVERY: [Field; 3] = [Field::Cas, Field::Calculator, Field::Sheet];
 
     fn bit(self) -> u8 {
         match self {
-            Field::Algebra => ALGEBRA,
             Field::Cas => CAS,
             Field::Calculator => CALCULATOR,
             Field::Sheet => SHEET,
         }
     }
 
+    /// Bitene en kommando kan ha for at den virker i feltet: i CAS gjelder også konstruksjonsformene.
+    fn accepts(self) -> u8 {
+        match self {
+            Field::Cas => CAS | CONSTRUCTION,
+            other => other.bit(),
+        }
+    }
+
     fn in_mask(mask: u8) -> Vec<Field> {
-        Self::EVERY.into_iter().filter(|f| mask & f.bit() != 0).collect()
+        Self::EVERY.into_iter().filter(|f| mask & f.accepts() != 0).collect()
     }
 }
 
@@ -108,7 +116,7 @@ impl Form {
 
 struct Example {
     contexts: u8,
-    /// Linjer i algebrafeltet som lager objektene eksempelet bruker.
+    /// Linjer som lager objektene eksempelet bruker, skrevet som rader i CAS.
     setup: &'static [&'static str],
     line: &'static str,
 }
@@ -208,16 +216,15 @@ impl Entry {
         self.forms.iter().fold(0, |mask, f| mask | f.contexts)
     }
 
-    /// Skrivemåtene som foreslås og forklares i `field`. CAS-feltet er den eneste inntastingen i
-    /// planet etter at Utforsk er fjernet (docs/en-flate.md), så en kommando uten egen CAS-form
-    /// (`Sirkel`, `Midtpunkt`) foreslås der med formene fra algebrafeltet. Har kommandoen en
-    /// CAS-form, gjelder bare den, som før.
+    /// Skrivemåtene som foreslås og forklares i `field`. En kommando uten egen CAS-form (`Sirkel`,
+    /// `Midtpunkt`) foreslås i CAS med konstruksjonsformene sine. Har kommandoen en CAS-form,
+    /// gjelder bare den.
     fn forms_in(&self, field: Field) -> Vec<&Form> {
         let own: Vec<&Form> = self.forms.iter().filter(|f| f.contexts & field.bit() != 0).collect();
         if !own.is_empty() || field != Field::Cas {
             return own;
         }
-        self.forms.iter().filter(|f| f.contexts & ALGEBRA != 0).collect()
+        self.forms.iter().filter(|f| f.contexts & CONSTRUCTION != 0).collect()
     }
 
     fn all_names(&self) -> impl Iterator<Item = &'static str> {
@@ -293,7 +300,7 @@ pub struct ExampleDto {
     /// Nummeret til eksempelet i oppføringen.
     pub index: usize,
     pub line: String,
-    /// Linjene i algebrafeltet som lager objektene eksempelet bruker.
+    /// Linjene (CAS-rader og kommandoer) som lager objektene eksempelet bruker.
     pub setup: Vec<String>,
     pub fields: Vec<Field>,
 }
@@ -455,13 +462,14 @@ impl Session {
         index: usize,
         field: Field,
         language: Language,
+        from_last_row: bool,
     ) -> Result<PreparedExample, Message> {
         let example = registry::entries()
             .find(|e| e.name() == id)
             .and_then(|e| e.examples.get(index))
             .ok_or_else(|| msg!("help.unknownExample", name = id))?;
         // Eksempelet settes inn i feltet det ble hentet fra når det virker der.
-        let field = if example.contexts & field.bit() != 0 {
+        let field = if example.contexts & field.accepts() != 0 {
             field
         } else {
             *Field::in_mask(example.contexts).first().ok_or_else(|| msg!("help.exampleUnusable"))?
@@ -469,10 +477,30 @@ impl Session {
         let setup: Vec<_> = example.setup.iter().map(|s| localize::example(s, language)).collect();
         let setup: Vec<&str> = setup.iter().map(AsRef::as_ref).collect();
         let line = localize::example(example.line, language);
+        // Oppsettet blir nye rader nederst; en eldre rad ser dem ikke, og raden nederst kan være
+        // et utkast. Da skrives ingenting.
+        if !setup.is_empty() && field == Field::Cas && !from_last_row {
+            return Err(msg!("help.exampleNeedsLastRow"));
+        }
         let (setup, line) = complete::rename_taken(self, &setup, &line);
         let mut added = Vec::new();
         for input in setup {
-            if let crate::InputResult::Error { error, .. } = self.eval_input(&input) {
+            // Oppsettet skrives som rader nederst i loggen, som om eleven skrev det selv.
+            let at = self.cas_rows().len() + 1;
+            let failed = match self.cas_eval(at, &input, crate::CasMode::Exact) {
+                crate::CasResult::Error { error, .. } => Some(error),
+                // Eksempelet bruker objektene, så oppsettet vises i figuren som når eleven
+                // trykker på øyet.
+                crate::CasResult::Ok { row } if row.error.is_none() && row.object.is_none() => {
+                    match self.cas_show(at, true) {
+                        crate::CasResult::Error { error, .. } => Some(error),
+                        crate::CasResult::Ok { row } => row.error,
+                    }
+                }
+                crate::CasResult::Ok { row } => row.error,
+            };
+            if let Some(error) = failed {
+                self.cas_delete(at);
                 return Err(error.into());
             }
             added.push(input);
@@ -519,6 +547,14 @@ struct ExampleArgs {
     field: Field,
     #[serde(default)]
     language: Language,
+    /// Hjelpen ble åpnet fra den nederste raden (eller ikke fra en rad). Uten det avvises et
+    /// eksempel med oppsett: oppsettet blir nye rader nederst, som en eldre rad ikke ser.
+    #[serde(default = "yes")]
+    from_last_row: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// Er kommandoen en av modulens?
@@ -543,7 +579,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         }
         "help_example" => {
             let a: ExampleArgs = arguments(args)?;
-            reply(session.prepare_example(&a.id, a.index, a.field, a.language)?)
+            reply(session.prepare_example(&a.id, a.index, a.field, a.language, a.from_last_row)?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

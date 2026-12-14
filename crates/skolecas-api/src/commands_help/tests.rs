@@ -1,3 +1,4 @@
+use crate::test_support::eval;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
@@ -146,7 +147,7 @@ fn run_on(
     let mut s = session();
     s.set_surface(surface);
     let prepared =
-        s.prepare_example(entry.name(), index, field, language).map_err(|e| e.to_string())?;
+        s.prepare_example(entry.name(), index, field, language, true).map_err(|e| e.to_string())?;
     assert_eq!(prepared.field, field);
     let line = match alias {
         Some(alias) => spelled(entry, &prepared.line, alias),
@@ -156,15 +157,15 @@ fn run_on(
         return view_example(&line);
     }
     match field {
-        Field::Algebra => match s.eval_input(&line) {
-            InputResult::Ok { object } => match object.error {
-                None if object.decimal_value.as_ref().is_none_or(|v| v.text != "?") => Ok(()),
-                _ => Err(format!("{object:?}")),
-            },
-            error => Err(format!("{error:?}")),
-        },
-        Field::Cas => match s.cas_eval(1, &line, CasMode::Exact) {
+        Field::Cas => match s.cas_eval(s.cas_rows().len() + 1, &line, CasMode::Exact) {
             CasResult::Ok { row } if row.status == CasStatus::Ok && row.error.is_none() => Ok(()),
+            // Tegnekommandoene for differensiallikninger skrevet uten navn gir en kurve, ikke et
+            // svar; hjelpen viser dem likevel som CAS-eksempler (docs/gjenstar.md).
+            CasResult::Ok { row }
+                if row.error.as_ref().is_some_and(|e| e.code == "tool.drawnInGraphics") =>
+            {
+                Ok(())
+            }
             other => Err(format!("{other:?}")),
         },
         Field::Calculator => match s.calculate(&line, &[]) {
@@ -207,7 +208,7 @@ fn view_commands_are_only_for_the_interface() {
     for text in ["ZoomInn(2)", "ZoomUt()", "ZoomIn(2)", "Vinduoppsett(-2, 2, -3, 3)", "SetView()"] {
         let mut s = session();
         assert!(
-            matches!(s.eval_input(text), InputResult::Error { ref error, .. } if error.code == "unknownFunction"),
+            matches!(eval(&mut s, text), InputResult::Error { ref error, .. } if error.code == "unknownFunction"),
             "{text}"
         );
         assert!(!skolecas_geo::engine_command_names().any(|n| text.starts_with(n)), "{text}");
@@ -352,7 +353,7 @@ fn part(text: &str, at: [usize; 2]) -> String {
 #[test]
 fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
     let s = session();
-    let c = at_end(&s, "Lø", &context(Field::Algebra));
+    let c = at_end(&s, "Lø", &context(Field::Cas));
     assert_eq!((c.from, c.to), (0, 2));
     let first = &c.suggestions[0];
     assert_eq!(first.label, "Løs( <Likning>; <Variabel> )");
@@ -360,12 +361,12 @@ fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
     let places: Vec<_> = first.placeholders.iter().map(|p| part(&first.insert, *p)).collect();
     assert_eq!(places, ["<Likning>", "<Variabel>"]);
     // Stor forbokstav gir kommandoene først, liten funksjonene.
-    assert_eq!(at_end(&s, "Si", &context(Field::Algebra)).suggestions[0].id, "Sirkel");
-    assert_eq!(at_end(&s, "si", &context(Field::Algebra)).suggestions[0].id, "sin");
+    assert_eq!(at_end(&s, "Sirk", &context(Field::Cas)).suggestions[0].id, "Sirkel");
+    assert_eq!(at_end(&s, "si", &context(Field::Cas)).suggestions[0].id, "sin");
     // Uten æ, ø og å går det også.
-    assert_eq!(at_end(&s, "los", &context(Field::Algebra)).suggestions[0].id, "Løs");
+    assert_eq!(at_end(&s, "los", &context(Field::Cas)).suggestions[0].id, "Løs");
     // Ordet midt i et uttrykk, etter et tall og etter æøå.
-    let c = at_end(&s, "å + 2sq", &context(Field::Algebra));
+    let c = at_end(&s, "å + 2sq", &context(Field::Cas));
     assert_eq!((c.from, c.to), (5, 7));
     assert_eq!(c.suggestions[0].insert, "sqrt(<Tall>)");
 }
@@ -373,15 +374,15 @@ fn a_prefix_suggests_the_command_with_placeholders_in_utf16() {
 #[test]
 fn english_interface_inserts_english_names() {
     let s = session();
-    let english = CompletionContext { language: Language::En, ..context(Field::Algebra) };
+    let english = CompletionContext { language: Language::En, ..context(Field::Cas) };
     assert_eq!(at_end(&s, "Mid", &english).suggestions[0].insert, "Midpoint(<Point>, <Point>)");
     assert_eq!(
-        at_end(&s, "Mid", &context(Field::Algebra)).suggestions[0].insert,
+        at_end(&s, "Mid", &context(Field::Cas)).suggestions[0].insert,
         "Midtpunkt(<Punkt>, <Punkt>)"
     );
     // Den som skriver det engelske navnet, får det også på norsk grensesnitt.
     assert_eq!(
-        at_end(&s, "Solv", &context(Field::Algebra)).suggestions[0].insert,
+        at_end(&s, "Solv", &context(Field::Cas)).suggestions[0].insert,
         "Solve(<Likning>; <Variabel>)"
     );
 }
@@ -390,9 +391,9 @@ fn english_interface_inserts_english_names() {
 fn own_objects_are_suggested_and_finished_words_left_alone() {
     let mut s = session();
     for input in ["areal1 := 3", "volumfunksjon(r) := r^3", "a = 1", "b = 2"] {
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
-    let algebra = context(Field::Algebra);
+    let algebra = context(Field::Cas);
     let c = at_end(&s, "2 + are", &algebra);
     assert_eq!(c.suggestions[0].kind, SuggestionKind::Object);
     assert_eq!(c.suggestions[0].insert, "areal1");
@@ -411,7 +412,7 @@ fn own_objects_are_suggested_and_finished_words_left_alone() {
 #[test]
 fn fuzzy_matches_need_to_be_asked_for_and_recent_choices_come_first() {
     let s = session();
-    let algebra = context(Field::Algebra);
+    let algebra = context(Field::Cas);
     assert!(at_end(&s, "nlpkt", &algebra).suggestions.is_empty());
     let forced = CompletionContext { force: true, ..algebra.clone() };
     assert_eq!(at_end(&s, "nlpkt", &forced).suggestions[0].id, "Nullpunkt");
@@ -434,23 +435,21 @@ fn names_defined_in_cas_rows_are_suggested_there() {
     assert_eq!(at_end(&s, "ren", &cas).suggestions[0].insert, "rente");
     assert_eq!(at_end(&s, "sal", &cas).suggestions[0].insert, "saldo(<n>)");
     assert_eq!(at_end(&s, "saldo(", &cas).signature.unwrap().label, "saldo( <n> )");
-    assert!(at_end(&s, "ren", &context(Field::Algebra)).suggestions.is_empty());
 }
 
 #[test]
 fn context_decides_what_is_offered() {
     let s = session();
-    // CAS-feltet er den eneste inntastingen i planet (Utforsk er fjernet): geometrikommandoer
-    // foreslås og forklares der med formene fra algebrafeltet (E2).
+    // Geometrikommandoer foreslås og forklares i CAS med konstruksjonsformene sine (E2).
     let cas = context(Field::Cas);
     assert_eq!(at_end(&s, "Midt", &cas).suggestions[0].id, "Midtpunkt");
     assert!(at_end(&s, "Sirkel(", &cas).signature.is_some());
-    assert!(at_end(&s, "AntallH", &context(Field::Algebra)).suggestions.is_empty());
+    assert!(at_end(&s, "AntallH", &context(Field::Cas)).suggestions.is_empty());
     // Regnearket gir forslag bare i formler.
     assert!(at_end(&s, "Snit", &context(Field::Sheet)).suggestions.is_empty());
     assert_eq!(at_end(&s, "=Snit", &context(Field::Sheet)).suggestions[0].id, "Snitt");
     // Ingenting inne i en tekst eller en plassholder.
-    let algebra = context(Field::Algebra);
+    let algebra = context(Field::Cas);
     assert!(at_end(&s, "Tekst(\"Løs", &algebra).suggestions.is_empty());
     assert!(s.complete("Løs(<Likning>)", 8, &algebra).suggestions.is_empty());
     // Med parentes etter settes bare navnet inn.
@@ -461,7 +460,7 @@ fn context_decides_what_is_offered() {
 #[test]
 fn the_parameter_hint_follows_the_caret() {
     let s = session();
-    let algebra = context(Field::Algebra);
+    let algebra = context(Field::Cas);
     let hint = |text: &str| at_end(&s, text, &algebra).signature;
     let second = hint("Løs(x^2 = 4, ").unwrap();
     assert_eq!(second.label, "Løs( <Likning>; <Variabel> )");
@@ -540,11 +539,11 @@ fn help_search_and_lookup() {
 #[test]
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();
-    assert!(matches!(s.eval_input("A = (9, 9)"), InputResult::Ok { .. }));
-    let prepared = s.prepare_example("Midtpunkt", 0, Field::Algebra, Language::Nb).unwrap();
+    assert!(matches!(eval(&mut s, "A = (9, 9)"), InputResult::Ok { .. }));
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, true).unwrap();
     assert_eq!(prepared.added, ["A_1 = (0, 0)", "B = (4, 2)"]);
     assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
-    assert!(matches!(s.eval_input(&prepared.line), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, &prepared.line), InputResult::Ok { .. }));
     let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).unwrap();
     assert_eq!(a.text, "A = (9, 9)");
 }
@@ -564,7 +563,7 @@ fn rpc_round_trip() {
 #[test]
 fn spreadsheet_spellings_are_not_suggested_elsewhere() {
     let s = session();
-    let offered = at_end(&s, "mini", &context(Field::Algebra));
+    let offered = at_end(&s, "mini", &context(Field::Cas));
     assert!(
         offered.suggestions.iter().all(|x| !x.insert.starts_with("minimum")),
         "{:?}",
@@ -627,11 +626,11 @@ fn no_name_stands_in_two_entries_unless_dispatched() {
 fn both_meanings_of_normal_work_and_are_explained() {
     let mut s = session();
     for input in ["A = (0, 0)", "B = (4, 2)", "g = Linje(A, B)", "P = (1, 3)"] {
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
-    let InputResult::Ok { object } = s.eval_input("h = Normal(g, P)") else { panic!("linjen") };
+    let InputResult::Ok { object } = eval(&mut s, "h = Normal(g, P)") else { panic!("linjen") };
     assert_eq!(object.text, "h = Vinkelrett(g, P)");
-    let InputResult::Ok { object } = s.eval_input("p = Normal(0, 1, 0)") else { panic!("tallet") };
+    let InputResult::Ok { object } = eval(&mut s, "p = Normal(0, 1, 0)") else { panic!("tallet") };
     assert_eq!(object.decimal_value.map(|v| v.text), Some("0.5".to_owned()));
     let help = command_help("Normal", Language::Nb);
     let ids: BTreeSet<&str> = help.iter().map(|h| h.id.as_str()).collect();
@@ -641,10 +640,12 @@ fn both_meanings_of_normal_work_and_are_explained() {
 #[test]
 fn cas_rows_see_lists_made_by_commands() {
     let mut s = session();
-    for input in ["l = {3, 1, 2}", "s = Sorter(l)"] {
-        assert!(matches!(s.eval_input(input), InputResult::Ok { .. }), "{input}");
+    for input in ["l := {3, 1, 2}", "s := Sorter(l)"] {
+        assert!(matches!(eval(&mut s, input), InputResult::Ok { .. }), "{input}");
     }
-    let CasResult::Ok { row } = s.cas_eval(1, "Sum(s) + Element(s, 1)", CasMode::Exact) else {
+    let CasResult::Ok { row } =
+        s.cas_eval(s.cas_rows().len() + 1, "Sum(s) + Element(s, 1)", CasMode::Exact)
+    else {
         panic!("raden")
     };
     assert_eq!(row.output.map(|v| v.text), Some("7".to_owned()), "{:?}", row.error);
@@ -764,14 +765,14 @@ fn every_command_works_in_lower_case_in_every_field() {
 #[test]
 fn statistics_of_lists_work_with_lower_case_names_outside_the_sheet() {
     let mut s = session();
-    assert!(matches!(s.eval_input("L = {1, 2, 3, 10}"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "L = {1, 2, 3, 10}"), InputResult::Ok { .. }));
     for (name, want) in [("median", "5/2"), ("mean", "4"), ("gjennomsnitt", "4")] {
         let CasResult::Ok { row } = s.cas_eval(1, &format!("{name}({{1,2,3,10}})"), CasMode::Exact)
         else {
             panic!("raden {name}")
         };
         assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{name}: {:?}", row.error);
-        let InputResult::Ok { object } = s.eval_input(&format!("{name}(L)")) else {
+        let InputResult::Ok { object } = eval(&mut s, &format!("{name}(L)")) else {
             panic!("algebra {name}")
         };
         assert!(object.error.is_none(), "{name}: {object:?}");
@@ -789,7 +790,7 @@ fn small_cas_names_are_not_read_as_products_of_letters() {
         let CasResult::Ok { row } = s.cas_eval(1, input, CasMode::Exact) else { panic!("{input}") };
         assert_eq!(row.output.map(|v| v.text), Some(want.to_owned()), "{input}: {:?}", row.error);
     }
-    let InputResult::Ok { object } = s.eval_input("transpose([[1,2],[3,4]])") else { panic!() };
+    let InputResult::Ok { object } = eval(&mut s, "transpose([[1,2],[3,4]])") else { panic!() };
     assert!(object.text.contains("Transpose("), "{}", object.text);
     let CalcResult::Ok { answer } = s.calculate("series(k;k,1,5)", &[]) else { panic!() };
     assert_eq!(answer.decimal.text, "15");
@@ -820,7 +821,7 @@ fn no_two_spellings_differ_only_in_case() {
 fn root_with_one_argument_explains_the_two_meanings() {
     let mut s = session();
     let explains = |message: &str| message.contains("Nullpunkt") && message.contains("root(8, 3)");
-    let InputResult::Error { error, .. } = s.eval_input("root(x^2 - 1)") else { panic!("algebra") };
+    let InputResult::Error { error, .. } = eval(&mut s, "root(x^2 - 1)") else { panic!("algebra") };
     assert!(explains(&error.message), "{error}");
     let CalcResult::Error { error, .. } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
     assert!(explains(&error.message), "{error}");
@@ -829,7 +830,7 @@ fn root_with_one_argument_explains_the_two_meanings() {
     };
     assert!(explains(&error.message), "{error}");
     // Begge skrivemåtene virker som før.
-    assert!(matches!(s.eval_input("a = root(8, 3)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "a = root(8, 3)"), InputResult::Ok { .. }));
     let CasResult::Ok { row } = s.cas_eval(1, "Root(x^2 - 1)", CasMode::Exact) else {
         panic!("Root")
     };
@@ -841,13 +842,13 @@ fn root_with_one_argument_explains_the_two_meanings() {
 #[test]
 fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
     let mut s = session();
-    let InputResult::Ok { object } = s.eval_input("løs(x^2 = 4)") else { panic!("løsningen") };
+    let InputResult::Ok { object } = eval(&mut s, "løs(x^2 = 4)") else { panic!("løsningen") };
     assert_eq!(object.name.as_deref(), Some("L"));
     assert!(object.text.starts_with("L = Løs("), "{}", object.text);
-    let InputResult::Ok { object } = s.eval_input("NLøs(x^3 = 20)") else { panic!("numerisk") };
+    let InputResult::Ok { object } = eval(&mut s, "NLøs(x^3 = 20)") else { panic!("numerisk") };
     assert_eq!(object.name.as_deref(), Some("L_1"));
     // Et valgt navn beholdes.
-    let InputResult::Ok { object } = s.eval_input("S = Solve(x^2 = 9)") else { panic!("S") };
+    let InputResult::Ok { object } = eval(&mut s, "S = Solve(x^2 = 9)") else { panic!("S") };
     assert_eq!(object.name.as_deref(), Some("S"));
 }
 
@@ -946,4 +947,49 @@ fn python_help_stays_outside_the_registry() {
     let found = command_list("sqrt", Some(Category::Python), Language::Nb);
     assert!(found.iter().any(|i| i.id == "python:math.sqrt"));
     assert!(!found.is_empty() && found.iter().all(|i| i.category == Category::Python));
+}
+
+/// Areal og Omkrets setter begge opp trekanten `poly := Mangekant(A, B, C)`. Den andre får nye
+/// navn, siden raden til den første definerer `poly`.
+#[test]
+fn a_second_example_with_the_same_setup_gets_fresh_names() {
+    let mut s = Session::new();
+    let first = s.prepare_example("Areal", 0, Field::Cas, Language::Nb, true).unwrap();
+    assert_eq!(first.line, "Areal(poly)");
+    let second = s.prepare_example("Omkrets", 0, Field::Cas, Language::Nb, true).unwrap();
+    assert_eq!(second.line, "Omkrets(poly_1)");
+    assert!(second.added.iter().any(|l| l == "poly_1 := Mangekant(A_1, B_1, C_1)"), "{second:?}");
+}
+
+/// Et navn bare en rad definerer (`A := 2`, uten objekt) er tatt for eksempelet også.
+#[test]
+fn a_name_only_a_row_defines_is_taken_for_examples() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "A := 2", CasMode::Exact), CasResult::Ok { .. }));
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, true).unwrap();
+    assert_eq!(prepared.line, "Midtpunkt(A_1, B)");
+}
+
+/// Et eksempel med oppsett lager rader nederst; fra en eldre rad avvises det før noe skrives.
+#[test]
+fn an_example_with_setup_is_refused_from_a_row_that_is_not_the_last() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    let before = (s.cas_rows(), s.document_state().revision, s.document_state().can_undo);
+    let refused = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, false).unwrap_err();
+    assert_eq!(refused.code, "help.exampleNeedsLastRow");
+    let after = (s.cas_rows(), s.document_state().revision, s.document_state().can_undo);
+    assert_eq!(before, after);
+    // Uten oppsett går eksempelet til raden det ble åpnet fra.
+    let plain = s.prepare_example("Midtpunkt", 2, Field::Cas, Language::Nb, false).unwrap();
+    assert!(plain.added.is_empty());
+}
+
+#[test]
+fn an_example_with_setup_is_accepted_from_the_last_row() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "1 + 1", CasMode::Exact), CasResult::Ok { .. }));
+    let prepared = s.prepare_example("Midtpunkt", 0, Field::Cas, Language::Nb, true).unwrap();
+    assert_eq!(prepared.added.len(), 2);
+    assert_eq!(s.cas_rows().len(), 3);
 }

@@ -136,7 +136,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     await t.page.getByRole("option", { name: /MinNormal\(A, B\)/ }).waitFor();
     await t.type("h = MinNormal(C, D)");
     await standsAt("h", -3);
-    const wrong = await t.rpc("eval_input", { text: "MinNormal(C)" });
+    const wrong = await t.eval("MinNormal(C)");
     assert.equal(wrong.status, "error");
 
     // Ett angresteg for hele bruken.

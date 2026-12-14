@@ -228,7 +228,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   it("spør før siden lukkes rett etter en endring", async () => {
     await t.idle();
     assert.equal(await asks(), false, "et tomt dokument");
-    await t.rpc("eval_input", { text: "c = 1" });
+    await t.eval("c = 1");
     assert.equal(await asks(), true, "rett etter endringen");
   });
 

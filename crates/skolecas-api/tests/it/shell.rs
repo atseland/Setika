@@ -237,7 +237,7 @@ fn the_window_cannot_be_closed_during_an_exam() {
     let data = dir.join("data");
     let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
     start_exam(&host).unwrap();
-    run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+    make_a(&host);
     run(&host, "autosave", json!({})).unwrap();
     let chooser = Chooser::new(Some(dir.join("x.skcas")), || {});
     for save in [false, true] {
@@ -287,7 +287,7 @@ fn a_document_replaced_behind_the_dialog_is_not_written() {
     for (command, args, file) in
         [("save", json!({}), "a.skcas"), ("sheet_export_csv", json!({}), "a.csv")]
     {
-        run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+        make_a(&host);
         let file = dir.join(file);
         let chooser = Chooser::new(Some(file.clone()), || {
             run(&host, "new_document", json!({})).unwrap();
@@ -306,6 +306,16 @@ fn a_document_replaced_behind_the_dialog_is_not_written() {
     let _ = fs::remove_dir_all(dir);
 }
 
+/// Raden `a = 1` i en ny CAS-rad nederst, vist i figuren; gir id-en til objektet.
+fn make_a(host: &Mutex<Host>) -> Value {
+    let at = run(host, "cas_rows", json!({})).unwrap().as_array().unwrap().len() + 1;
+    let name = format!("a_{at}");
+    run(host, "cas_eval", json!({ "row": at, "text": format!("{name} = 1"), "mode": "exact" }))
+        .unwrap();
+    let shown = run(host, "cas_show", json!({ "row": at, "shown": true })).unwrap();
+    shown["row"]["object"].clone()
+}
+
 // Animasjonsjobber og bytte av dokument.
 
 #[test]
@@ -316,11 +326,11 @@ fn an_animation_job_does_not_outlive_its_document() {
     rpc::call_file(&host, "save", json!({}), &Chooser::new(Some(saved), || {})).unwrap();
     let path = run(&host, "recent_files", json!({})).unwrap()[0]["path"].clone();
     for replace in ["new_document", "open"] {
-        let made = run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+        let made = make_a(&host);
         let viewport = json!({ "xmin": -5.0, "xmax": 5.0, "ymin": -5.0, "ymax": 5.0,
                                "widthPx": 200.0, "heightPx": 200.0 });
         let request = json!({ "view": "graphics", "viewport": viewport,
-                              "object": made["object"]["id"], "from": 0.0, "to": 1.0,
+                              "object": made, "from": 0.0, "to": 1.0,
                               "frames": 600, "fps": 10.0, "width": 400, "height": 400,
                               "format": "gif" });
         run(&host, "anim_start", json!({ "request": request })).unwrap();
@@ -342,7 +352,7 @@ fn discarded_changes_are_not_backed_up_again_on_the_way_out() {
     let dir = folder("discard");
     let data = dir.join("data");
     let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
-    run(&host, "eval_input", json!({ "text": "a = 1" })).unwrap();
+    make_a(&host);
     run(&host, "autosave", json!({})).unwrap();
     rpc::prepare_close(&host, false, &Chooser::new(None, || {})).unwrap();
     // Skallet tar en siste sikkerhetskopi når prosessen avsluttes.

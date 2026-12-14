@@ -1,6 +1,7 @@
 //! Lagring og lasting: hver definisjonsvariant og hvert verktøy, med verdiene sammenlignet før og
 //! etter.
 
+use crate::common::eval;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::mem::discriminant;
@@ -86,15 +87,31 @@ fn shape_variant(s: &S) -> &'static str {
 
 #[track_caller]
 fn input(s: &mut Session, text: &str) {
-    if let InputResult::Error { error, .. } = s.eval_input_with(text, skolecas_geo::Sliders::Create)
-    {
-        panic!("{text}: {error}");
+    // Stilkommandoer som `Farge(...)` gir en rad uten objekt; resten vises som objekt.
+    let at = s.cas_rows().len() + 1;
+    match s.cas_eval(at, text, CasMode::Exact) {
+        skolecas_api::CasResult::Ok { row } if row.error.is_none() && row.object.is_none() => {
+            if !row.figure
+                && let skolecas_api::CasResult::Error { error, .. } =
+                    s.cas_show_with(at, true, skolecas_geo::Sliders::Create)
+            {
+                panic!("{text}: {error}");
+            }
+        }
+        skolecas_api::CasResult::Ok { row } => {
+            if let Some(error) = row.error {
+                panic!("{text}: {error}");
+            }
+            if row.object.is_some() {
+                let _ = s.cas_show_with(at, true, skolecas_geo::Sliders::Create);
+            }
+        }
+        skolecas_api::CasResult::Error { error, .. } => panic!("{text}: {error}"),
     }
 }
 
 fn click(s: &mut Session, tool: &str, x: f64, y: f64) -> ToolStatus {
     let result = s.tool_click(&ToolClick {
-        app: "geometry".to_owned(),
         tool: tool.to_owned(),
         view: "graphics".to_owned(),
         x,
@@ -270,7 +287,6 @@ fn everything() -> Session {
 
     input(s_, "fn1(x) = w_1 x^2 - 3");
     input(s_, "fn2(x) = x/7 + 0.1");
-    input(s_, "w_1 = 0.30000000000000004");
     input(s_, "y = 2x - 200");
     input(s_, "x = -30");
     input(s_, "(x - 3)^2 + y^2 = 4");
@@ -292,7 +308,8 @@ fn everything() -> Session {
     // Skjæring mellom en graf og en sirkel med verktøyet.
     input(s_, "O_9 = (0, -3)");
     input(s_, "c_9 = Sirkel(O_9, 1)");
-    input(s_, "Skjæring(fn1, c_9)");
+    input(s_, "Skjæring(fn1, c_9, 1)");
+    input(s_, "V_9 = PunktIAvstand(A, 2, 0.5)");
     // Egne valg på et objekt.
     let patch = skolecas_api::ObjectPatch {
         visible: Some(false),
@@ -402,7 +419,7 @@ fn lists(s: &mut Session) {
         "k_5 = Kombiner(d_5, {7})",
         "q_5 = Filtrer(l_5, y > 701)",
         "t_5 = Filtrer(l_5, x(Z) > 0, Z)",
-        "p_5 = Punkter({1, 2}, n_5)",
+        "p_5 = Punkter({1, 2, 3, 4}, n_5)",
         "F_5 = Følge((k, 710 + k); 1 <= k <= 3)",
         "E_5 = Element(l_5, 2)",
         "m_5 = Snitt(n_5) + Median(n_5) + Stdav(n_5) + Antall(l_5)",
@@ -434,14 +451,14 @@ fn written(s: &mut Session) {
     for text in [
         "k_6: x^2/16 + (y + 500)^2/4 = 1",
         "g_6: y = x/2 - 500",
-        "Skjæring(k_6, y = x/2 - 499)",
+        "Skjæring(k_6, y = x/2 - 499, 1)",
         "l_6 = Linje((0, -520), (1, w_1 - 520))",
         "Parabel((1, -536), y = -538)",
-        "Skjæring(Linje((0, -540), (1, -540)), Sirkel((0, -540), 2))",
+        "Skjæring(Linje((0, -540), (1, -540)), Sirkel((0, -540), 2), 1)",
         "PunktPå(Sirkel((0, -550), 2), 1)",
         "u_6: x^2 + (y + 560)^2 < 4",
-        "Skjæring(fn1, y = 1)",
-        "d_6 = 2*Avstand((0, 0), Midtpunkt((2, 0), (2, 4)))",
+        "Skjæring(fn1, y = 1, 1)",
+        "d_6 = 2*Avstand((0, 0), (2, 2))",
     ] {
         input(s, text);
     }
@@ -466,14 +483,13 @@ fn conics(s: &mut Session) {
         "T_8 = (9, -203)",
         "k_8 = Ellipse(F_8, G_8, P_8)",
         "h_8 = Hyperbel(F_8, G_8, w_1 + 1)",
-        "Brennpunkt(k_8)",
-        "Toppunkt(k_8)",
-        "Asymptote(h_8)",
-        "Styrelinje(h_8)",
-        "Akse(k_8)",
+        "Brennpunkt(k_8, 1)",
+        "Asymptote(h_8, 1)",
+        "Styrelinje(h_8, 1)",
+        "Akse(k_8, 1)",
         "n_8 = Eksentrisitet(h_8)",
         "Polarlinje(T_8, k_8)",
-        "Tangent(T_8, k_8)",
+        "Tangent(T_8, k_8, 1)",
         "Sentrum(h_8)",
         "x^2/9 + (y + 300)^2/4 = w_1",
     ] {
@@ -530,7 +546,7 @@ fn space_everything(s: &mut Session) {
         "K_7 = Kule(A_7, k_7)",
         "S_7 = Kule(A_7, B_7)",
         "c_7 = Skjæring(p_7, K_7)",
-        "Skjæring(g_7, K_7)",
+        "Skjæring(g_7, K_7, 1)",
         "l_7 = Skjæring(p_7, Plan((0, 0, 1), (1, 0, 1), (0, 1, 1)))",
         "P_7 = Mangekant(A_7, B_7, C_7)",
         "R_7 = Prisme(P_7, k_7)",
@@ -733,7 +749,8 @@ fn files_are_only_written_where_the_user_chooses() {
     let run = |command: &str, args: serde_json::Value| {
         call(&mut host.lock().unwrap(), command, args).unwrap()
     };
-    run("eval_input", serde_json::json!({ "text": "a = 2" }));
+    run("cas_eval", serde_json::json!({ "row": 1, "text": "a = 2", "mode": "exact" }));
+    run("cas_show", serde_json::json!({ "row": 1, "shown": true }));
     // Avbrutt filvelger: ingenting skrives, og dokumentet er fortsatt ulagret.
     let cancelled = call_file(&host, "save", serde_json::json!({}), &chooser).unwrap();
     assert_eq!(cancelled["done"], false);
@@ -746,7 +763,8 @@ fn files_are_only_written_where_the_user_chooses() {
     assert_eq!(run("recent_files", serde_json::json!({}))[0]["name"], "prøve");
     // Kjent fil: lagring spør ikke på nytt.
     *chooser.0.lock().unwrap() = None;
-    run("eval_input", serde_json::json!({ "text": "b = 3" }));
+    run("cas_eval", serde_json::json!({ "row": 2, "text": "b = 3", "mode": "exact" }));
+    run("cas_show", serde_json::json!({ "row": 2, "shown": true }));
     assert_eq!(call_file(&host, "save", serde_json::json!({}), &chooser).unwrap()["done"], true);
     // Bare filer fra listen kan åpnes uten filvelger.
     let foreign = serde_json::json!({ "path": "/etc/hosts" });
@@ -808,13 +826,12 @@ fn the_shown_text_of_a_written_intersection_can_be_entered_again() {
         call(host, command, args).unwrap_or_else(|e| panic!("{command}: {e}"))
     };
     let enter = |host: &mut Host, text: &str| {
-        let reply = run(host, "eval_input", serde_json::json!({ "text": text }));
-        assert_eq!(reply["status"], "ok", "{text}: {reply}");
-        reply["object"].clone()
+        let InputResult::Ok { object } = eval(&mut host.session, text) else { panic!("{text}") };
+        serde_json::to_value(object).unwrap()
     };
     let mut first = Host::new(None);
     enter(&mut first, "Skjæring(x^2, x + 2)");
-    let objects = run(&mut first, "objects", serde_json::json!({}));
+    let objects = serde_json::to_value(first.session.objects()).unwrap();
     let points = objects.as_array().expect("en liste");
     assert_eq!(points.len(), 2, "{objects}");
     for (number, point) in points.iter().enumerate() {

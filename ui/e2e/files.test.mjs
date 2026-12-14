@@ -50,7 +50,7 @@ describe("Filer og appdata", () => {
 
   it("lagrer og åpner et dokument med en lang liste", async () => {
     const items = Array.from({ length: 600 }, (_, k) => `${k}.5`).join(", ");
-    const { status } = await t.rpc("eval_input", { text: `L = {${items}}` });
+    const { status } = await t.eval(`L = {${items}}`);
     assert.equal(status, "ok");
     await t.rpc("test_set_dialog_path", { name: "liste.skcas" });
     assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
@@ -68,12 +68,12 @@ describe("Filer og appdata", () => {
     const dialog = () => t.page.getByRole("dialog", { name: "Filen er endret" });
 
     beforeEach(async () => {
-      await t.rpc("eval_input", { text: "p = 1" });
+      await t.eval("p = 1");
       await t.rpc("test_set_dialog_path", { name: "delt.skcas" });
       await t.rpc("save", { saveAs: true });
       // «Den andre maskinen» lagrer samme fil.
       writeFileSync(join(t.work, "delt.skcas"), "fra den andre maskinen");
-      await t.rpc("eval_input", { text: "q = 2" });
+      await t.eval("q = 2");
       await t.reload();
       await t.page.keyboard.press("Control+s");
       await dialog().waitFor();

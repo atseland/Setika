@@ -44,12 +44,68 @@ pub fn calculate(host: &mut Host, text: &str) -> Value {
     rpc(host, "calc_run", json!({ "text": text }))
 }
 
-/// Skriv en linje i inndatafeltet; gir id-en til objektet den laget.
+/// Skriv en linje som ny rad nederst i CAS-loggen; gir objektet raden laget (raden navngir det,
+/// ellers det nyeste), eller feilen på raden.
+pub fn eval(s: &mut Session, text: &str) -> InputResult {
+    eval_with(s, text, Sliders::Reject)
+}
+
+/// Som `eval`; med `Sliders::Create` får navn som ikke er definert, glidere, slik knappen «Lag
+/// glidere» på raden gjør.
+pub fn eval_with(s: &mut Session, text: &str, sliders: Sliders) -> InputResult {
+    let before: Vec<u64> = s.objects().iter().map(|o| o.id).collect();
+    let at = s.cas_rows().len() + 1;
+    let row = match s.cas_eval(at, text, CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, start, end } => return InputResult::Error { error, start, end },
+    };
+    if let Some(error) = row.error {
+        return InputResult::Error { error, start: 0, end: text.encode_utf16().count() };
+    }
+    // En rad som bare gir et tall eller en verdi, har ikke tegnet noe ennå: øyet viser den.
+    let mut row = row;
+    if row.object.is_none() || sliders == Sliders::Create {
+        row = match s.cas_show_with(at, true, sliders) {
+            CasResult::Ok { row } => *row,
+            CasResult::Error { error, start, end } => {
+                return InputResult::Error { error, start, end };
+            }
+        };
+    }
+    let now = s.objects();
+    let made = now
+        .iter()
+        .find(|o| row.object == Some(o.id))
+        .or_else(|| now.iter().rev().find(|o| !before.contains(&o.id)));
+    match made {
+        Some(object) => InputResult::Ok { object: Box::new(object.clone()) },
+        None => panic!("{text}: raden laget ikke noe objekt: {row:?}"),
+    }
+}
+
+/// Slett objektet ved å slette raden som viser det, med alt som bygger på det. `false` når
+/// ingen rad viser objektet.
+pub fn delete_object(s: &mut Session, id: u64) -> bool {
+    let row = s.cas_rows().iter().find(|r| r.object == Some(id)).map(|r| r.row);
+    row.is_some_and(|row| s.cas_delete(row))
+}
+
+/// Raden som viser objektet `id`.
+pub fn row_of(s: &Session, id: u64) -> usize {
+    s.cas_rows().iter().find(|r| r.object == Some(id)).map(|r| r.row).expect("raden til objektet")
+}
+
+/// Som `eval` for en `Host`; gir id-en til objektet raden laget.
 pub fn input(host: &mut Host, text: &str) -> u64 {
-    match host.session.eval_input(text) {
+    match eval(&mut host.session, text) {
         InputResult::Ok { object } => object.id,
         other => panic!("{text}: {other:?}"),
     }
+}
+
+/// `eval` som svaret kommandoen ga før: InputResult som JSON.
+pub fn eval_json(host: &mut Host, text: &str) -> Value {
+    to_value(eval(&mut host.session, text)).unwrap()
 }
 
 // --- CAS-rader i en `Session` ------------------------------------------------------------
@@ -132,7 +188,7 @@ pub fn mark(r: &CasRowDto) -> Option<String> {
 
 /// Skriv en linje med glidere laget automatisk; panikker om den ikke går.
 pub fn make(s: &mut Session, text: &str) {
-    match s.eval_input_with(text, Sliders::Create) {
+    match eval_with(s, text, Sliders::Create) {
         InputResult::Ok { .. } => {}
         other => panic!("{text}: {other:?}"),
     }

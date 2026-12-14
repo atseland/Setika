@@ -1,5 +1,6 @@
 //! `ans` i Kalkulator: svaret sendes tilbake slik det ble lest, også når det har vilkår.
 
+use crate::common::eval;
 use skolecas_api::{CalcDto, CalcResult, Session};
 use skolecas_doc::{AngleUnit, Language};
 
@@ -148,7 +149,7 @@ fn an_answer_that_cannot_be_read_says_so() {
 fn figure() -> skolecas_api::Host {
     let mut host = skolecas_api::Host::new(None);
     for line in ["a = 1", "b = 1", "f(x) = a x^2 + b"] {
-        host.session.eval_input(line);
+        eval(&mut host.session, line);
     }
     host
 }
@@ -181,7 +182,7 @@ fn the_calculator_does_not_read_names_from_the_figure() {
 fn answers_constants_and_functions_still_work_beside_a_figure() {
     let mut host = figure();
     // Et objekt i figuren som heter `ans`, er ikke svaret: uten tidligere svar er det en feil.
-    host.session.eval_input("ans = 7");
+    eval(&mut host.session, "ans = 7");
     assert_eq!(reply(&mut host, "ans + 1"), "feil: noAnswer");
     assert_eq!(reply(&mut host, "2 + 3"), "5");
     assert_eq!(reply(&mut host, "ans * 2"), "10");
@@ -199,14 +200,14 @@ fn answers_constants_and_functions_still_work_beside_a_figure() {
 #[test]
 fn the_history_is_not_touched_when_the_figure_changes() {
     let mut host = figure();
-    host.session.eval_input("s = Slider(0, 10)");
+    eval(&mut host.session, "s = Slider(0, 10)");
     assert_eq!(reply(&mut host, "3 + 4"), "7");
     assert_eq!(reply(&mut host, "a + b"), "a + b");
     let before = host.calc_history();
     // Nye navn og endrede verdier i figuren rører ikke ved historikken.
-    host.session.eval_input("a = 5");
-    host.session.eval_input("b = 9");
-    host.session.eval_input("f(x) = 2 x");
+    eval(&mut host.session, "a = 5");
+    eval(&mut host.session, "b = 9");
+    eval(&mut host.session, "f(x) = 2 x");
     assert_eq!(host.calc_history(), before);
     // Heller ikke de neste utregningene, som bruker `ans` fra historikken.
     assert_eq!(reply(&mut host, "ans1 + ans1"), "14");

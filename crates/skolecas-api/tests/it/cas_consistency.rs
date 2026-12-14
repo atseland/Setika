@@ -56,11 +56,17 @@ fn point_alias_is_a_definition_and_double_equals_never_defines() {
 fn measurement_uses_the_parameter_in_the_figure() {
     let mut s = Session::new();
     for t in ["t = 1", "A = (t,0)", "B = (0,0)"] {
-        s.eval_input(t);
+        crate::common::make(&mut s, t);
     }
-    fill(&mut s, &["t := 3", "Avstand(A,B)", "t+1"]);
-    assert_eq!(answer(&s, 2), "1");
-    assert_eq!(answer(&s, 3), "4");
+    let n = s.cas_rows().len();
+    put(&mut s, n + 1, "Avstand(A,B)");
+    put(&mut s, n + 2, "t+1");
+    assert_eq!(answer(&s, n + 1), "1");
+    assert_eq!(answer(&s, n + 2), "2");
+    let t = s.objects().into_iter().find(|o| o.name.as_deref() == Some("t")).unwrap().id;
+    assert!(s.set_slider(t, 3.0, None));
+    assert_eq!(answer(&s, n + 1), "3");
+    assert_eq!(answer(&s, n + 2), "4");
 }
 #[test]
 fn earlier_row_cannot_use_a_later_graph() {

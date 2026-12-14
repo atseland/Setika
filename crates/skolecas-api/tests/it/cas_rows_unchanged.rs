@@ -6,6 +6,7 @@
 //! Skriv fasiten på nytt (bare når atferden skal endres): `UPDATE_GOLDEN=1 cargo test -p
 //! skolecas-api --test cas_rows_unchanged`.
 
+use crate::common::eval_with;
 use std::collections::BTreeMap;
 
 use skolecas_api::{CasMode, ObjectPatch, Session, Sliders, SurfaceKind, ViewUpdate};
@@ -121,7 +122,7 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 Input("c = Sirkel(A, B)"),
                 Input("n = 2.5"),
                 Input("Mangekant(A, B, M)"),
-                Input("Skjæring(c, Linje(A, M))"),
+                Input("Skjæring(c, Linje(A, M), 1)"),
                 Cas(LAST, "f(x) := x^2 - n"),
                 Cas(LAST, "Ekstremalpunkt(f)"),
                 Cas(LAST, "Tangent(1, f)"),
@@ -142,7 +143,7 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
                 Input("n = 2.5"),
                 Input("Mangekant(A, B, M)"),
                 Input("RegulærMangekant(A, M, 4)"),
-                Input("Skjæring(c, Linje(A, M))"),
+                Input("Skjæring(c, Linje(A, M), 1)"),
                 Input("f(x) = x^2 - 1"),
                 Input("Nullpunkt(f)"),
                 Input("Ekstremalpunkt(f)"),
@@ -418,26 +419,84 @@ fn id(s: &Session, name: &str) -> Option<u64> {
     s.construction().find(name).map(|id| id.0)
 }
 
+/// Radnumrene i scenariene er de fra før Utforsk ble fjernet: radene til `Input`-stegene (nå
+/// vanlige rader) telles ikke med. `actual` gir det virkelige radnummeret for det logiske.
+fn actual(s: &Session, inputs: &[&str], logical: usize) -> usize {
+    let mut seen = 0;
+    for row in s.cas_rows() {
+        if is_input(&row, inputs) {
+            continue;
+        }
+        seen += 1;
+        if seen == logical {
+            return row.row;
+        }
+    }
+    s.cas_rows().len() + (logical - seen)
+}
+
+/// Raden et `Input`-steg laget: teksten står uendret, eller raden definerer navnet steget ga.
+/// (En glider som flyttes, skriver om teksten.)
+fn is_input(row: &skolecas_api::CasRowDto, inputs: &[&str]) -> bool {
+    inputs.contains(&row.input.as_str())
+        || row.defines.as_deref().is_some_and(|name| {
+            inputs.iter().any(|text| {
+                text.split(['=', ':'].as_slice())
+                    .next()
+                    .is_some_and(|head| head.trim().split('(').next().is_some_and(|n| n == name))
+                    && text.contains('=')
+            })
+        })
+}
+
+/// `$n` i en tekst med de logiske radnumrene byttet til de virkelige.
+fn shifted(s: &Session, inputs: &[&str], text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('$') {
+        out.push_str(&rest[..=at]);
+        rest = &rest[at + 1..];
+        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        if digits == 0 {
+            continue;
+        }
+        let logical: usize = rest[..digits].parse().expect("tall");
+        out.push_str(&actual(s, inputs, logical).to_string());
+        rest = &rest[digits..];
+    }
+    out + rest
+}
+
 fn run(steps: &[Step]) -> serde_json::Value {
+    let mut inputs: Vec<&str> = steps
+        .iter()
+        .filter_map(|step| if let Input(text) = step { Some(*text) } else { None })
+        .collect();
     let mut s = Session::new();
     s.set_surface(SurfaceKind::Plane);
     let mut log = Vec::new();
     for step in steps {
         match step {
             Cas(row, text) => {
-                let row = if *row == LAST { s.cas_rows().len() + 1 } else { *row };
-                let result = s.cas_eval(row, text, CasMode::Exact);
+                let row =
+                    if *row == LAST { s.cas_rows().len() + 1 } else { actual(&s, &inputs, *row) };
+                let text = shifted(&s, &inputs, text);
+                let result = s.cas_eval(row, &text, CasMode::Exact);
                 log.push(serde_json::to_value(result).expect("JSON"));
             }
             Input(text) => {
-                let result = s.eval_input_with(text, Sliders::Create);
+                let result = eval_with(&mut s, text, Sliders::Create);
                 log.push(serde_json::to_value(result).expect("JSON"));
             }
             Show(row, on) => {
-                let result = s.cas_show_with(*row, *on, Sliders::Create);
+                let row = actual(&s, &inputs, *row);
+                let result = s.cas_show_with(row, *on, Sliders::Create);
                 log.push(serde_json::to_value(result).expect("JSON"));
             }
-            Delete(row) => log.push(serde_json::json!(s.cas_delete(*row))),
+            Delete(row) => {
+                let row = actual(&s, &inputs, *row);
+                log.push(serde_json::json!(s.cas_delete(row)));
+            }
             Pan(xmin) => {
                 let generation = s.view_state().generation;
                 let bounds =
@@ -448,6 +507,8 @@ fn run(steps: &[Step]) -> serde_json::Value {
             }
             Surface(kind) => log.push(serde_json::json!(s.set_surface(*kind))),
             Reload => {
+                // Etter en lasting hadde objektene fra `Input` rader før også, så de telles med.
+                inputs.clear();
                 let document = s.to_document().expect("dokument");
                 let mut fresh = Session::new();
                 fresh.load_document(&document).expect("lasting");

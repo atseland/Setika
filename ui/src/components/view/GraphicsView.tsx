@@ -125,7 +125,6 @@ export default function GraphicsView(props: { view: ViewId }) {
   function toolAt(x: number, y: number, object: number | null = null) {
     const { xmin, xmax } = viewportOf(camera(), size());
     click({
-      app: app(),
       tool: tool(),
       view: view,
       x,

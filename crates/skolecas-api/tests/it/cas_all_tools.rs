@@ -13,7 +13,6 @@ type Step = (&'static str, &'static [P], Option<&'static str>);
 
 fn click(s: &mut Session, tool: &str, (x, y): P) -> ToolResult {
     s.tool_click(&ToolClick {
-        app: "cas".into(),
         tool: tool.into(),
         view: "graphics".into(),
         x,

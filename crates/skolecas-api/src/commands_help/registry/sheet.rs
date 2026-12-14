@@ -29,12 +29,12 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Sheet,
         &["Hvis", "If", "if"],
-        &[f(A | S, &["Vilkår", "Hvis sant"]), f(A | S, &["Vilkår", "Hvis sant", "Hvis usant"])],
+        &[f(KF | S, &["Vilkår", "Hvis sant"]), f(KF | S, &["Vilkår", "Hvis sant", "Hvis usant"])],
         [
             "Velger mellom to verdier etter om et vilkår er sant.",
             "Vel mellom to verdiar etter om eit vilkår er sant.",
             "Chooses between two values depending on whether a condition is true.",
         ],
-        &[ex(A | S, "Hvis(3 > 2, 10, 20)")],
+        &[ex(KF | S, "Hvis(3 > 2, 10, 20)")],
     ),
 ];

@@ -1,12 +1,8 @@
-//! Én flate (docs/en-flate.md): det eleven skriver i en CAS-rad, skal gi det samme i grafikken
-//! som det Utforsk ga. Hver inndata kjøres begge veier i hver sin ferske økt: raden skal stå uten
-//! feil, tegne like mange objekter i 2D og 3D, og følge med når glidere og frie punkter flyttes.
-//! Utforsk er fasiten så lenge den finnes; tilfellene som bevisst er ulike, står i `DIFFERENT`.
+//! Én flate (docs/en-flate.md): det eleven skriver i en CAS-rad, skal stå uten feil og tegnes i
+//! grafikken, og det nye skal følge med når glidere og frie punkter flyttes.
 
 use serde_json::{Value, json};
-use skolecas_api::{
-    CasMode, CasResult, CasStatus, Host, InputResult, Session, SurfaceKind, Viewport, rpc,
-};
+use skolecas_api::{CasMode, CasResult, CasStatus, Host, Session, SurfaceKind, Viewport, rpc};
 use skolecas_geo::Sliders;
 
 const VP: Viewport =
@@ -103,7 +99,7 @@ const CASES: &[(&[&str], &str)] = &[
     (&[], "b = sin(30)"),
 ];
 
-/// Inndata der CAS bevisst gir noe annet enn Utforsk, med grunnen.
+/// Inndata som ikke lager objekter i CAS, med grunnen.
 const DIFFERENT: &[(&str, &str)] = &[
     ("a = 2", "rene tall blir ikke objekter (en-flate.md)"),
     ("fart := 2", "rene tall blir ikke objekter (en-flate.md)"),
@@ -122,7 +118,6 @@ const DIFFERENT: &[(&str, &str)] = &[
 /// et navn som ikke er definert, står som feil til glideren finnes.
 const AWAITS_SLIDERS: &[(&[&str], &str)] = &[(&[], "p = NLøsODE(y' = a y; 0, 1, 2)")];
 
-/// Tilstanden etter en vei.
 #[derive(Debug, PartialEq)]
 struct Snap {
     /// Raden eller inndataen sto uten feil.
@@ -211,40 +206,18 @@ fn snap(host: &mut Host, before: &[u64], ok: bool, error: String) -> Snap {
 /// forarbeidet som et romuttrykk, ellers 2D-flaten.
 fn host_for(text: &str, setup: &[&str]) -> Host {
     let mut probe = Session::new();
-    let in_space = setup.iter().copied().chain([text]).any(|t| {
-        matches!(
-            probe.eval_input_with(t, Sliders::Create),
-            InputResult::Error { error, .. } if error.code.starts_with("plane.space")
-        )
+    let in_space = setup.iter().copied().chain([text]).enumerate().any(|(i, t)| {
+        let row = i + 1;
+        let CasResult::Ok { row: r } = probe.cas_eval(row, t, CasMode::Exact) else { return false };
+        let space = r.error.is_some_and(|e| e.code.starts_with("plane.space"));
+        let shown = probe.cas_show_with(row, true, Sliders::Create);
+        space || matches!(shown, CasResult::Error { error, .. } if error.code.starts_with("plane.space"))
     });
     let mut host = Host::new(None);
     if in_space {
         host.session.set_surface(SurfaceKind::Space);
     }
     host
-}
-
-/// Utforsk; avvises inndataen for navn som ikke er definert, trykkes «Lag glider».
-fn explore(text: &str, setup: &[&str]) -> (Snap, bool) {
-    let mut host = host_for(text, setup);
-    let s = &mut host.session;
-    for t in setup {
-        assert!(matches!(s.eval_input(t), InputResult::Ok { .. }), "forarbeid {t}");
-    }
-    let before = ids(s);
-    let mut sliders = false;
-    let mut result = s.eval_input_with(text, Sliders::Reject);
-    if let InputResult::Error { error, .. } = &result
-        && error.code.starts_with("geo.undefinedName")
-    {
-        result = s.eval_input_with(text, Sliders::Create);
-        sliders = true;
-    }
-    let (ok, error) = match &result {
-        InputResult::Ok { .. } => (true, String::new()),
-        InputResult::Error { error, .. } => (false, error.code.clone()),
-    };
-    (snap(&mut host, &before, ok, error), sliders)
 }
 
 /// CAS: Enter. Trengte Utforsk glidere, trykkes øyet med «Lag glider» etterpå, siden glidere
@@ -277,7 +250,7 @@ fn cas(text: &str, setup: &[&str], sliders: bool) -> Snap {
 }
 
 #[test]
-fn a_cas_row_draws_what_explore_drew() {
+fn a_cas_row_stands_without_error_draws_and_follows() {
     let mut wrong = Vec::new();
     for (setup, text) in CASES {
         if DIFFERENT.iter().any(|(t, _)| t == text)
@@ -285,16 +258,12 @@ fn a_cas_row_draws_what_explore_drew() {
         {
             continue;
         }
-        let (u, sliders) = explore(text, setup);
-        let c = cas(text, setup, sliders);
-        // En inndata Utforsk avviste, skal ikke regnes i CAS for å gi samme feil.
-        let ok = c.ok || !u.ok;
-        let same = (c.d2, c.d3, &c.old, c.follows) == (u.d2, u.d3, &u.old, u.follows);
-        if !ok || !same {
-            wrong.push(format!("{text} {setup:?}\n    Utforsk {u:?}\n    CAS     {c:?}"));
+        let c = cas(text, setup, false);
+        if !c.ok || c.follows == Some(false) {
+            wrong.push(format!("{text} {setup:?}\n    CAS {c:?}"));
         }
     }
-    assert!(wrong.is_empty(), "{} ulike:\n{}", wrong.len(), wrong.join("\n"));
+    assert!(wrong.is_empty(), "{} feil:\n{}", wrong.len(), wrong.join("\n"));
 }
 
 #[test]

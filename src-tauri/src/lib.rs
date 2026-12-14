@@ -477,15 +477,27 @@ fn run_event(app: &AppHandle, event: RunEvent) {
     }
 }
 
-/// Fyll dokumentet fra `SKOLECAS_SEED` (inntastinger skilt med `;`), til utprøving. Navn som ikke
-/// er definert, blir glidere, som når «Lag glidere» trykkes.
+/// Fyll dokumentet fra `SKOLECAS_SEED` (linjer skilt med `;`), til utprøving. Hver linje blir en
+/// rad nederst i CAS-loggen og vises. Navn som ikke er definert, blir glidere, som når «Lag
+/// glidere» trykkes.
 #[cfg(debug_assertions)]
 fn seed(host: &mut Host) {
     if let Ok(inputs) = std::env::var("SKOLECAS_SEED") {
         for input in inputs.split(';').filter(|i| !i.trim().is_empty()) {
-            if let skolecas_api::InputResult::Error { error, .. } =
-                host.session.eval_input_with(input, skolecas_api::Sliders::Create)
-            {
+            use skolecas_api::{CasMode, CasResult, Sliders};
+            let at = host.session.cas_rows().len() + 1;
+            let written = host.session.cas_eval(at, input, CasMode::Exact);
+            let shown = match written {
+                CasResult::Ok { row } if row.error.is_none() => {
+                    host.session.cas_show_with(at, true, Sliders::Create)
+                }
+                other => other,
+            };
+            let error = match shown {
+                CasResult::Ok { row } => row.error,
+                CasResult::Error { error, .. } => Some(error),
+            };
+            if let Some(error) = error {
                 eprintln!("SKOLECAS_SEED «{input}»: {error}");
             }
         }
@@ -736,7 +748,12 @@ mod tests {
     }
 
     fn edit(host: &Mutex<Host>) {
-        rpc::call(&mut lock(host), "eval_input", json!({ "text": "a = 1" })).unwrap();
+        rpc::call(
+            &mut lock(host),
+            "cas_eval",
+            json!({ "row": 1, "text": "A = (1, 1)", "mode": "exact" }),
+        )
+        .unwrap();
     }
 
     #[test]

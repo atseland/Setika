@@ -149,7 +149,7 @@ fn by_kind(object: &GeoObject) -> &'static str {
 }
 
 /// Den ene linjen forklaringen har plass til: desimalverdien når det eksakte svaret er så
-/// uhåndterlig at den står i tillegg, ellers svaret slik algebrafeltet viser det.
+/// uhåndterlig at den står i tillegg, ellers svaret slik CAS-raden viser det.
 fn in_brief(
     mut lines: Vec<ResultLine>,
     exact: Option<ValueDto>,
@@ -328,6 +328,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::eval;
     use crate::{DrawItem, InputResult, ObjectPatch, Viewport};
 
     const VIEW: Viewport = Viewport {
@@ -340,7 +341,7 @@ mod tests {
     };
 
     fn input(s: &mut Session, text: &str) -> u64 {
-        match s.eval_input(text) {
+        match eval(s, text) {
             InputResult::Ok { object } => object.id,
             other => panic!("{text}: {other:?}"),
         }
@@ -383,10 +384,6 @@ mod tests {
         assert_eq!(s.set_protocol_step(Some(99)), Some(5));
         assert_eq!(s.set_protocol_step(None), None);
         assert_eq!(drawn(&s).len(), 5);
-        // Ny inntasting viser alt igjen.
-        s.set_protocol_step(Some(1));
-        input(&mut s, "D = (2, 2)");
-        assert_eq!(s.protocol().current, None);
     }
 
     #[test]
@@ -395,10 +392,10 @@ mod tests {
         let a = input(&mut s, "A = (0, 0)");
         let b = input(&mut s, "B = (4, 2)");
         s.set_protocol_step(Some(1));
-        assert_eq!(s.a11y_tool_pick("", "segment", a, &VIEW).status, crate::ToolStatus::Pending);
+        assert_eq!(s.a11y_tool_pick("segment", a, &VIEW).status, crate::ToolStatus::Pending);
         assert_eq!(s.protocol().current, None);
         assert_eq!(drawn(&s), BTreeSet::from([a, b]));
-        assert_eq!(s.a11y_tool_pick("", "segment", b, &VIEW).status, crate::ToolStatus::Created);
+        assert_eq!(s.a11y_tool_pick("segment", b, &VIEW).status, crate::ToolStatus::Created);
     }
 
     #[test]

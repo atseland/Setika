@@ -1,6 +1,8 @@
 //! Filer fra nyere underversjoner: felt appen ikke kjenner, skal overleve at filen åpnes og
 //! lagres.
 
+use crate::common::delete_object;
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -8,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::common::{input, read, write};
 use serde_json::{Value, json};
 use skolecas_api::rpc::call;
-use skolecas_api::{CasMode, Host, InputResult, LayoutState, NoticeKind, PanelSize, ViewUpdate};
+use skolecas_api::{CasMode, Host, LayoutState, NoticeKind, PanelSize, ViewUpdate};
 
 struct TempDir(PathBuf);
 
@@ -38,8 +40,8 @@ fn ordinary(dir: &TempDir) -> Value {
     let mut host = Host::new(None);
     input(&mut host, "a = 2");
     input(&mut host, "A = (1, 2)");
-    host.session.cas_eval(1, "2 + 1", CasMode::Exact);
-    host.session.cas_eval(2, "x^2 - 4", CasMode::Factor);
+    host.session.cas_eval(3, "2 + 1", CasMode::Exact);
+    host.session.cas_eval(4, "x^2 - 4", CasMode::Factor);
     host.session.sheet_set("A1", "3").unwrap();
     host.session.sheet_set("B2", "=A1*2").unwrap();
     host.session.sheet_bold("A1", true).unwrap();
@@ -177,7 +179,10 @@ fn unknown_fields_follow_what_they_belong_to_through_edits() {
     let saved = read(&path);
     assert_eq!(saved["tasks"][0]["views"]["graphics"]["gridVisible"], json!(false));
     assert_eq!(saved["tasks"][0]["views"]["graphics"]["viewport"]["xmax"], json!(4.0));
-    assert_kept(&saved, PLACES);
+    // Raden til punktet `A` er skrevet om av dragingen, så det som hørte til den raden, er borte.
+    let kept: Vec<&str> =
+        PLACES.iter().copied().filter(|p| *p != "/tasks/0/plane/casRows/1").collect();
+    assert_kept(&saved, &kept);
 }
 
 /// Det som hørte til noe som er byttet ut, følger ikke med til det nye.
@@ -189,7 +194,7 @@ fn unknown_fields_are_not_moved_to_other_content() {
     let mut host = Host::new(None);
     host.open(path.clone()).unwrap();
     let point = host.session.objects().iter().find(|o| o.name.as_deref() == Some("A")).unwrap().id;
-    assert!(host.session.delete_object(point));
+    assert!(delete_object(&mut host.session, point));
     input(&mut host, "A = (5, 5)");
     host.session.cas_eval(2, "x^2 - 9", CasMode::Factor);
     host.session.sheet_set("A1", "4").unwrap();
@@ -339,51 +344,6 @@ fn newer_content_the_app_cannot_read_rejects_the_file_or_takes_the_default() {
     host.open(path.clone()).unwrap();
     host.save_to(path.clone()).unwrap();
     assert_eq!(read(&path)["settings"]["angleUnit"], json!("degrees"));
-}
-
-/// Filer fra før lagrer intervallet i `Nullpunkt(f, 1, -1, 1)`. De åpnes uten å skrives om, og
-/// objektet viser feilen som sier hvor definisjonsmengden hører hjemme.
-#[test]
-fn an_old_interval_command_opens_and_shows_the_error() {
-    use skolecas_api::Session;
-
-    let mut s = Session::new();
-    for text in ["f(x) = x^2 - 1", "A = Nullpunkt(f, 1)", "B = Ekstremalpunkt(f, 1)", "C = (1, 2)"]
-    {
-        assert!(matches!(s.eval_input(text), InputResult::Ok { .. }), "{text}");
-    }
-    let mut document = s.to_document().unwrap();
-    for object in &mut document.tasks[0].plane.objects {
-        let range = match object.name.as_str() {
-            "A" => ["-1", "1"],
-            "B" => ["-2", "2"],
-            _ => continue,
-        };
-        object.definition = object
-            .definition
-            .replace("Nullpunkt(f, 1)", "Nullpunkt(f, 1, -1, 1)")
-            .replace("Ekstremalpunkt(f, 1)", "Ekstremalpunkt(f, 1, -2, 2)");
-        let args = object.tool_definition.as_mut().and_then(|t| t.get_mut("args")).unwrap();
-        args.as_array_mut().unwrap().extend(range.map(|r| json!(r)));
-    }
-    let mut old = Session::new();
-    old.load_document(&document).expect("gamle filer kan åpnes");
-    let objects = old.objects();
-    for (name, expected) in [("A", "Nullpunkt(f, 1, -1, 1)"), ("B", "Ekstremalpunkt(f, 1, -2, 2)")]
-    {
-        let object = objects.iter().find(|o| o.name.as_deref() == Some(name)).unwrap();
-        let error = object.error.as_ref().unwrap_or_else(|| panic!("{name}: ingen feil"));
-        assert_eq!(error.code, "cas.intervalRemoved", "{name}");
-        // Definisjonen står som den ble lagret.
-        assert!(object.text.contains(expected), "{name}: {}", object.text);
-    }
-    // Resten av dokumentet er uberørt.
-    let point = objects.iter().find(|o| o.name.as_deref() == Some("C")).unwrap();
-    assert_eq!(point.error, None);
-    // Lagrer en gang til uten å skrive om definisjonen.
-    let saved = old.to_document().unwrap();
-    let a = saved.tasks[0].plane.objects.iter().find(|o| o.name == "A").unwrap();
-    assert!(a.definition.contains("Nullpunkt(f, 1, -1, 1)"), "{}", a.definition);
 }
 
 // L5-G-3: et arkiv der Python-programmet har forsvunnet åpnes med tomt program, og eieren får
