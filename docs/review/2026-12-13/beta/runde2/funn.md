@@ -44,11 +44,21 @@ Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E3
 |---|---|---|---|
 | L1-G-1 = L5-G-1 = L1-C-03 = L5-C-2 | blokker | Ctrl+S i webappen regner dokumentet som lagret selv om nedlastingen ble avbrutt. Ny eller lukking forkaster arbeidet | begge: blokker. Rettet: «Ble filen lagret?» etter hver lagring i webappen, «Lagret» først etter ja (`saveDocument` i `files.ts`) |
 | L5-G-2 = L1-G-3 | viktig | En celle som redigeres uten Enter, går tapt ved omlasting uten varsel | GPT: blokker, Claude: viktig. Rettet: endret celle meldes med `onUnsentEdits`, bare fokus gir ikke varsel |
-| L1-C-02 | viktig | En filvelger som åpnes sent (over ca. 5 s), låser motorkøen for godt | Rettet: uten brukeraktivering vises ingen velger, kallet svarer som avbrutt og eleven får beskjed. Rest i E35 |
-| L1-C-01 = L5-C-1 | viktig | «Lagre som kopi …» foreslår samme filnavn som filen dialogen advarer mot (skrivebord) | Rettet: «navn (kopi)», og den endrede fila kontrolleres igjen hvis den velges. Mappen: E35 |
+| L1-C-02 | viktig | En filvelger som åpnes sent (over ca. 5 s), låser motorkøen for godt | Rettet: uten brukeraktivering vises ingen velger, kallet svarer som avbrutt og eleven får beskjed. Rest (4) under |
+| L1-C-01 = L5-C-1 | viktig | «Lagre som kopi …» foreslår samme filnavn som filen dialogen advarer mot (skrivebord) | Rettet: «navn (kopi)», og den endrede fila kontrolleres igjen hvis den velges. Mappen: rest (3) under |
 | L5-G-4 | viktig | Webappen leser hele filen før størrelsesgrensen sjekkes | Rettet: høyst `MAX_FILE_BYTES` + 1 byte leses |
 | L1-G-2 = L5-G-3 | mindre | Topptekst i PDF som ikke er sendt ennå (400 ms), varsles ikke ved lukking | Claude: mindre. Rettet: utkastet meldes med `onUnsentEdits` |
-| L5-C-4, C-5, C-6, L1-C-06 | mindre | Lagring uten endring gir «Filen er endret»; UTF-16-CSV; tom gjenoppretting; Ctrl+N i nettleseren | Rettet: C-5 (UTF-16 med merke), C-6 delvis (eleven får melding), L1-C-06 (Ctrl+N vises ikke i webappen). C-4 og resten av C-6: E35 |
+| L5-C-4, C-5, C-6, L1-C-06 | mindre | Lagring uten endring gir «Filen er endret»; UTF-16-CSV; tom gjenoppretting; Ctrl+N i nettleseren | Rettet: C-5 (UTF-16 med merke), C-6 delvis (eleven får melding), L1-C-06 (Ctrl+N vises ikke i webappen). C-4 og resten av C-6: rest (1) og (2) under |
+
+Rester etter R2-WEB (agentens avgrensning, ikke brukerens valg; orkestratoren gir dem nummer i `docs/gjenstar.md`):
+
+1. L5-C-4: Ctrl+S uten endring skriver fila på nytt med ny `metadata.modified`, så en annen økt får «Filen er endret» uten at noe er endret. [forslag] I `Host::save_to`, når disken er lik avtrykket: bygg dokumentet med den gamle `modified` og skriv ikke hvis bytene er like (zip-tidene er faste uten `time`-featuren). Utsatt fordi det rører skrivestien og trenger egen test for at visningsendringer fortsatt lagres. [kode]
+2. L5-C-6: når gjenopprettingen i webappen feiler, får eleven nå en melding, men kopien beholdes ikke og tilbys ikke som nedlasting; den tomme motorens kopi erstatter den. [kode]
+3. L1-C-01: «Lagre som kopi …» setter ikke mappen i velgeren (`set_directory` i `src-tauri/src/lib.rs`); operativsystemet velger. [kode]
+4. L1-C-02: filvelgeren vises fortsatt først når kallet kommer fram i motorkøen; er køen opptatt over ca. 5 s, får eleven «prøv igjen» i stedet for en velger. [forslag] Velg fila før kallet legges i køen, eller vis en dialog med «Velg fil …». [kode]
+5. Etter hver lagring i webappen kommer nå et spørsmål (modalt), også ved Ctrl+S. [forslag] Et ikke-modalt varsel kan vurderes hvis lærerne synes det er i veien.
+6. `e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` har 11 feil i webmodus, likt på main (filene er ikke tilpasset webappen). Kjørt på grenen og på main 2026-12-14.
+7. Ikke verifisert: en ekte nettleser med «spør hvor filer skal lagres» og en avbrutt nedlasting (testene lagrer alltid), Firefox og Safari (`pickFile` bruker `cancel`-hendelsen, som eldre Safari mangler).
 
 ## R2-STAT: Regneark, statistikk og sannsynlighet
 
