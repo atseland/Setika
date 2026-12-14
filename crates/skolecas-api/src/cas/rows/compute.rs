@@ -1,0 +1,596 @@
+//! Alle radene regnet ut i rekkefølge (`compute`, `pass`), med deloppgavemerker og poster fra
+//! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
+
+use super::figure_answer::{
+    FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
+    figure_row, in_degrees,
+};
+use super::figure_notes::{
+    figure_message, figure_refusal, left_as_written, used_sliders, wanted_sliders,
+};
+use super::give_rows::{new_points, owned_with};
+use super::groups::Groups;
+use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
+use super::measure::{bare_r_squared, distribution_lines};
+use super::parse::{edit_latex, input_latex, parse_row_read};
+use super::reading::{Statement, is_check, refusal, statement_of, unasked_name};
+use super::references::{MAX_NODES, placeholders, size, substitute};
+use super::reuse::{Reuse, Trace, words};
+use super::row::Row;
+use super::run::{Outcome, define, define_sequence, run, with_parameters};
+use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
+use crate::ResultSign;
+use crate::cas::engine::{self};
+use crate::cas::engine::{Definitions, SymbolicCas};
+use crate::cas::sequences;
+use crate::format;
+use crate::result;
+use crate::{CasMode, CasRowDto, CasStatus, ErrorDto};
+use skolecas_doc::AnswerForm;
+use skolecas_expr::Expr;
+use skolecas_expr::commands::{self, Op};
+use skolecas_expr::msg;
+use skolecas_geo::angles;
+use skolecas_geo::{Construction, Dimension, ObjectKind};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
+/// videre. En rad ser bare oppover (R-b, brukerens valg 2026-12-09, Q10): et navn som ikke er
+/// definert over raden, er et fritt symbol i den, selv om det defineres lenger ned. Hvert navn
+/// har én definisjon (R-a); en rad som definerer det på nytt, gir feil.
+#[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
+pub(super) fn compute(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
+    let all = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen alltid svar");
+    (all.dtos, all.results)
+}
+
+/// Det én gjennomgang av radene ga: svarene, det hver rad gir radene under, og det neste
+/// gjennomgang trenger for å bruke radene om igjen ([`Reuse`]).
+pub(super) struct Pass {
+    pub(super) dtos: Vec<CasRowDto>,
+    pub(super) results: Vec<Option<Expr>>,
+    pub(super) traces: Vec<Trace>,
+    pub(super) figure_definitions: Definitions,
+    pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
+    /// Hvilke rader som ble regnet ut (ikke spilt av).
+    pub(super) redone: Vec<bool>,
+}
+
+/// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
+/// gjennomgang i stedet for å regnes ut; `None` når det likevel ikke går, og alt må regnes ut.
+pub(super) fn pass(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+    reuse: Option<&Reuse>,
+) -> Option<Pass> {
+    cas.make_room(rows.len());
+    let mut results: Vec<Option<Expr>> = Vec::new();
+    let mut out = Vec::new();
+    let mut traces: Vec<Trace> = Vec::new();
+    let mut redone: Vec<bool> = Vec::new();
+    let groups = Groups::new(c, rows);
+    let mut locals = Locals::start_with(rows, c, &groups);
+    // Eier radene andre objekter enn sist, ser radene andre navn over seg.
+    if reuse.is_some_and(|r| r.last.owned != locals.owned) {
+        return None;
+    }
+    // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
+    // objekt en rad eier, ses først av radene etter den (R-b).
+    let figure_definitions = engine::definitions(c);
+    // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
+    // ut på nytt, definerer (lagt til underveis).
+    let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
+    let mut parameters = Definitions::new();
+    let mut sequential = figure_definitions.clone();
+    sequential.retain(|name, _| !locals.is_below(name));
+    // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
+    // hva et radlokalt navn bygger på.
+    let mut marks: Vec<BTreeSet<String>> = Vec::new();
+    let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // Objekter radene selv har vist i grafikken; raden er kilden til dem.
+    let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
+    let mut listed_points = BTreeSet::new();
+    let mut trial = None;
+    // Første rad hver deloppgavebokstav står i, i denne loggen.
+    let mut markers: BTreeMap<char, usize> = BTreeMap::new();
+    for (index, saved) in rows.iter().enumerate() {
+        let row = index + 1;
+        // Et deloppgavemerke (`b)`) er en overskrift: det tolkes ikke og har ikke svar.
+        if let Some(letter) = crate::subtasks::marker(&saved.input) {
+            let first = *markers.entry(letter).or_insert(row);
+            results.push(None);
+            marks.push(BTreeSet::new());
+            locals.pass(row, None);
+            out.push(marker_row(row, saved, letter, first));
+            traces.push(Trace::marker(saved));
+            redone.push(false);
+            continue;
+        }
+        // En post fra sannsynlighetspanelet (B20) regnes ut av panelet, alltid på nytt: parametrene
+        // kan være glidere. Sannsynligheten går videre til `$n` som fra en fordelingskommando, og
+        // radene som viser til posten, regnes derfor også alltid ut på nytt.
+        if let Some(post) = &saved.post {
+            let value = post.value(c);
+            let mut trace = Trace::marker(saved);
+            trace.result = value.as_ref().ok().cloned();
+            results.push(trace.result.clone());
+            marks.push(BTreeSet::new());
+            locals.pass(row, None);
+            out.push(post_row(row, saved, value));
+            traces.push(trace);
+            redone.push(true);
+            continue;
+        }
+        let owns: Vec<u64> = saved
+            .object(c)
+            .map(|o| owned_with(c, &groups, o.id))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.0)
+            .collect();
+        if let Some(r) = reuse
+            && r.clean(index, saved, &owns, &redone, &dirty)
+        {
+            // Raden leser ingenting som er endret: svaret og det den gir radene under, er det
+            // samme som sist.
+            let trace = &r.last.traces[index];
+            if let Some((name, ..)) = &trace.passed {
+                local_marks.insert(name.clone(), trace.marks.clone());
+                if let Some(d) = &trace.parameterized {
+                    parameters.insert(name.clone(), d.clone());
+                }
+                match &trace.after {
+                    Some(definition) => sequential.insert(name.clone(), definition.clone()),
+                    None => sequential.remove(name),
+                };
+            }
+            locals.pass(row, trace.passed.as_ref().map(|(n, f, s, h)| (n.as_str(), *f, *s, *h)));
+            for name in locals.owned_by(row) {
+                if !sequential.contains_key(name)
+                    && let Some(d) = figure_definitions.get(name)
+                {
+                    sequential.insert(name.clone(), d.clone());
+                }
+            }
+            results.push(trace.result.clone());
+            marks.push(trace.marks.clone());
+            listed_points.extend(trace.listed.iter().copied());
+            out.push(r.last.dtos[index].clone());
+            traces.push(trace.clone());
+            redone.push(false);
+            continue;
+        }
+        // Det raden leser: navnene i teksten, i uttrykket, de motoren slo opp, og objektene
+        // svaret bygger på.
+        let mut reads = words(&saved.input);
+        // Alle navnene motoren slår opp for raden, også i utregninger som ikke blir svaret og
+        // navn som ikke var definert: får et av dem en definisjon, kan svaret bli et annet
+        // (Codex F4).
+        let seen = engine::Seen::start();
+        let mut circle = None;
+        let mut after = None;
+        let mut defined = None;
+        let mut equation = false;
+        let mut interpretation = None;
+        let mut is_figure = false;
+        let mut figure = BTreeSet::new();
+        let mut sliders = Vec::new();
+        let mut redefined = None;
+        let mut statement = None;
+        let mut can_check = false;
+        let mut passed = None;
+        let mut movable = false;
+        let definitions = &sequential;
+        // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
+        let edit_latex = edit_latex(&saved.input, &locals.context);
+        let mut derivative = saved.mode == CasMode::Derivative;
+        let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
+            Ok((expr, refs, choice)) => {
+                if let Expr::Call { name, .. } = &expr {
+                    derivative |= commands::named(name)
+                        .any(|r| matches!(r.op, Op::Cas(commands::CasOp::Derivative)));
+                }
+                reads.extend(names_in(&expr));
+                interpretation = choice;
+                let references_rows = !refs.is_empty();
+                statement = statement_of(saved, &expr, &locals);
+                redefined = locals.redefinition(saved, &expr);
+                passed = defines(&saved.input, saved.mode, &expr)
+                    .filter(|_| redefined.is_none())
+                    .map(|(name, function)| {
+                        let sequence = sequences::classify(&saved.input, saved.mode, &expr);
+                        let holds = holding(&expr, &locals);
+                        (name.to_owned(), function, sequence.is_some(), holds)
+                    });
+                sliders = used_sliders(saved, &expr, c, &locals);
+                let latex = input_latex(&saved.input, &expr, &refs);
+                // Et likningssett og en sjekk (`a == 3`, med ≟) vises som formel over svaret.
+                let set = skolecas_expr::is_equation_set(&expr)
+                    || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
+                // Før svar fra tidligere rader settes inn; de er alt på radianform.
+                let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
+                let full = substitute(&asked, &results);
+                // Navnene `$n` setter inn, leses også.
+                reads.extend(full.iter().flat_map(Expr::free_symbols));
+                // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
+                let sequence =
+                    full.as_ref().and_then(|e| sequences::classify(&saved.input, saved.mode, e));
+                // En ukjent kommando (`Nullpunkter(f)`) regnes heller ikke ut: den ville stått
+                // som et ekko med `=` (T2-C-5).
+                let already = redefined
+                    .as_ref()
+                    .map(|(name, at)| msg!("cas.alreadyDefined", name = name, row = *at))
+                    .or_else(|| {
+                        let own = passed.as_ref().map(|(name, ..)| name.as_str());
+                        unknown_command(&expr, &locals, own)
+                    });
+                // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
+                // flytte eller skrive den om (`offer`).
+                let wrong_room = room_error(c, saved, &expr, &locals);
+                if let Some(message) = &wrong_room {
+                    // Raden regnes ikke ut, så det er ikke noe valg å ta.
+                    interpretation = None;
+                    movable = is_space_row(&message.code)
+                        && can_move(saved, row, &expr, rows, c, &locals, references_rows);
+                }
+                let outcome = match (&wrong_room, &already, &full, &sequence) {
+                    (Some(message), ..) => Outcome::failed(message.clone()),
+                    // Ett navn har én definisjon (R-a): raden regnes ikke ut.
+                    (_, Some(message), _, _) => Outcome::failed(message.clone()),
+                    (_, _, Some(full), None) if bare_r_squared(full, definitions) => {
+                        Outcome::failed(msg!("fit.input"))
+                    }
+                    (_, _, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
+                    (_, _, Some(full), None)
+                        if figure_row(saved, full, c)
+                            && !(answered_by_cas(saved, full, c)
+                                && run(saved.mode, full.clone(), c, cas, definitions)
+                                    .error
+                                    .is_none()) =>
+                    {
+                        is_figure = true;
+                        let kept = match size(full) > MAX_NODES {
+                            true => Outcome::echo(full.clone()),
+                            false => run(CasMode::Keep, full.clone(), c, cas, definitions),
+                        };
+                        figure_outcome(saved, kept, c, cas, definitions, &mut circle)
+                    }
+                    (_, _, Some(full), None) => {
+                        // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
+                        // ut mot en tidligere definisjon av samme navn.
+                        let unasked = unasked_name(&interpretation, full);
+                        let outcome = match unasked {
+                            Some(name) => {
+                                let mut without = definitions.clone();
+                                without.remove(name);
+                                run(saved.mode, full.clone(), c, cas, &without)
+                            }
+                            None => run(saved.mode, full.clone(), c, cas, definitions),
+                        };
+                        let unanswered = outcome
+                            .error
+                            .as_ref()
+                            .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
+                            || (outcome.error.is_none()
+                                && left_as_written(outcome.result.as_ref(), full));
+                        let refused = match unanswered && saved.object(c).is_none() {
+                            true => figure_refusal(c, rows, row, full, &mut trial),
+                            false => None,
+                        };
+                        if let Some(message) = refused {
+                            Outcome::failed(message)
+                        } else if builds_figure(saved, full, &outcome, c, &locals) {
+                            is_figure = true;
+                            let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
+                            figure_outcome(saved, kept, c, cas, definitions, &mut circle)
+                        } else if defines_by_cases(full, &outcome) {
+                            run(CasMode::Keep, full.clone(), c, cas, definitions)
+                        } else {
+                            in_degrees(saved, outcome, c)
+                        }
+                    }
+                    (_, _, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
+                };
+                // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
+                let refused = match (is_figure, &sequence) {
+                    (false, None) => refusal(saved, &expr, &statement, &outcome),
+                    _ => None,
+                };
+                can_check = refused.is_some();
+                reads.extend(outcome.used.iter().cloned());
+                let outcome = match refused {
+                    Some(message) => Outcome::failed(message),
+                    None => outcome,
+                };
+                if outcome.error.is_none() {
+                    for name in &outcome.used {
+                        match local_marks.get(name) {
+                            Some(inherited) => figure.extend(inherited.iter().cloned()),
+                            None if !shown_by_rows.contains(name.as_str()) => {
+                                figure.insert(name.clone());
+                            }
+                            None => {}
+                        }
+                    }
+                    for n in &refs {
+                        let inherited = n.checked_sub(1).and_then(|i| marks.get(i));
+                        figure.extend(inherited.into_iter().flatten().cloned());
+                    }
+                }
+                let outcome = match (&full, sequence.is_none() && !is_figure) {
+                    (Some(full), true) => {
+                        let local = |n: &str| locals.contains_key(n) && !live(rows, c, n);
+                        with_parameters(
+                            saved,
+                            full,
+                            outcome,
+                            local,
+                            (definitions, &mut parameters),
+                            c,
+                            cas,
+                        )
+                    }
+                    _ => outcome,
+                };
+                let outcome = match &passed {
+                    Some((name, ..)) => {
+                        local_marks.insert(name.clone(), figure.clone());
+                        let outcome = match &sequence {
+                            Some(row) => define_sequence(row, outcome, &mut sequential),
+                            None => define(name, outcome, &mut sequential),
+                        };
+                        after = sequential.get(name).cloned();
+                        defined = outcome.error.is_none().then(|| name.clone());
+                        outcome
+                    }
+                    None => outcome,
+                };
+                // `f(x) = 2` med f definert over raden er en likning i x; raden sier hvor f er
+                // definert. (`a = 5` med a definert er nektet og alt en feil.)
+                let outcome = match (&statement, outcome.error.is_none()) {
+                    (Some(Statement { name, row: at, .. }), true) => Outcome {
+                        note: Some(msg!("cas.definedAbove", name = name, row = *at)),
+                        ..outcome
+                    },
+                    _ => outcome,
+                };
+                // En sjekk som er avgjort (`a == 3` gir usann), er ingen likning å løse: ingen lapp.
+                equation = outcome.error.is_none()
+                    && outcome.boolean.is_none()
+                    && crate::solve_note::unsolved(saved.mode, &expr);
+                (latex, set, outcome)
+            }
+            Err(e) => (String::new(), false, Outcome::failed(e.error)),
+        };
+        // Gjetningen fra teksten rettes med svaret: et tall fra `$n` eller en kommando
+        // (`s := Sum(…)`) er et produkt i `s(2)`, som på main.
+        if let Some((_, _, _, holds)) = &mut passed
+            && let Some(definition) = &after
+            && let [piece] = definition.pieces.as_slice()
+            && piece.condition.is_none()
+            && is_number_value(&piece.value)
+        {
+            *holds = false;
+        }
+        locals.pass(
+            row,
+            passed
+                .as_ref()
+                .map(|(name, function, seq, holds)| (name.as_str(), *function, *seq, *holds)),
+        );
+        // Objektene raden eier, ses av radene under (R-b).
+        for name in locals.owned_by(row) {
+            if !sequential.contains_key(name)
+                && let Some(d) = figure_definitions.get(name)
+            {
+                sequential.insert(name.clone(), d.clone());
+            }
+        }
+        let shown =
+            saved.object(c).is_some_and(|o| o.kind != ObjectKind::Function || o.style.visible);
+        let undefined_names = match outcome.error.is_none() {
+            true => wanted_sliders(c, rows, row, &locals, &mut trial),
+            false => Vec::new(),
+        };
+        // En konstant derivert kan vises som en vannrett graf i planet.
+        let number_only = !(derivative && c.dimension() == Dimension::Plane)
+            && outcome.error.is_none()
+            && outcome.boolean.is_none()
+            && defined.is_none()
+            && !shown
+            && !is_figure
+            && outcome.result.as_ref().is_some_and(|r| {
+                !result::is_statement(r)
+                    && r.free_symbols().is_empty()
+                    && skolecas_expr::eval_f64(r, &skolecas_expr::EmptyEnv).is_ok()
+            });
+        // Navnet beholder konstruksjonen, mens $n og #n får likningen.
+        let result = circle.or(outcome.result);
+        let conic = match outcome.error {
+            None => conic_answer(saved, c, is_figure),
+            Some(_) => None,
+        };
+        // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
+        let alternate = outcome.decimal.is_some() && conic.is_none();
+        let showing_decimal = alternate && (form == AnswerForm::Decimal) != saved.flipped;
+        let mut lines = outcome.lines;
+        let mut output = outcome.output;
+        if let Some(decimal) = outcome.decimal
+            && showing_decimal
+        {
+            // Opplesing, lagret svar og eksport følger formen raden står i. `$n` og definisjoner
+            // bruker fortsatt det eksakte uttrykket (`result`).
+            output = decimal.first().map(|l| l.value.clone()).or(output);
+            lines = decimal;
+        }
+        if let Some((equation, sign)) = conic {
+            // Bare det som vises; `$n` bruker fortsatt det motoren regnet (`result`).
+            lines = vec![result::line(sign, equation.clone())];
+            output = Some(equation);
+        }
+        let from_figure = figure_message(c, cas, &figure);
+        let offer = offer_of(outcome.error.as_ref(), movable);
+        let mut listed = Vec::new();
+        let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
+        reads.extend(figure.iter().cloned());
+        reads.extend(seen.finish());
+        let refs = placeholders(&saved.input).1;
+        let approximate = outcome.approximate
+            || refs.iter().any(|n| {
+                n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
+            })
+            || outcome.used.iter().any(|name| {
+                traces
+                    .iter()
+                    .rev()
+                    .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
+                    .is_some_and(|t| t.approximate)
+            });
+        // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
+        if approximate {
+            for line in &mut lines {
+                line.sign = ResultSign::Approx;
+                line.value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
+            }
+        }
+        let trace = Trace {
+            approximate,
+            saved: saved.clone(),
+            result: result.clone(),
+            marks: figure.clone(),
+            parameterized: passed.as_ref().and_then(|(name, ..)| parameters.get(name)).cloned(),
+            passed: passed.clone(),
+            after,
+            listed,
+            reads,
+            refs,
+        };
+        if let Some(r) = reuse {
+            // Raden er regnet ut på nytt. Gir den radene under noe annet enn navnene, numrene og
+            // punktene den ga sist, kan de ikke brukes om igjen.
+            if !r.last.traces[index].same_for_others(&trace) {
+                return None;
+            }
+            if let Some((name, ..)) = &passed {
+                dirty.insert(name.clone());
+            }
+        }
+        results.push(result);
+        marks.push(figure);
+        traces.push(trace);
+        redone.push(true);
+        let defined_in =
+            redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
+        out.push(CasRowDto {
+            row,
+            input: saved.input.clone(),
+            mode: saved.mode,
+            input_display: set.then(|| latex.clone()),
+            input_latex: edit_latex,
+            input_view_latex: latex,
+            output,
+            result: lines,
+            alternate,
+            showing_decimal,
+            boolean: outcome.boolean,
+            status: outcome.status,
+            shown,
+            number_only,
+            defines: defined,
+            equation,
+            interpretation,
+            decimal_suggestion: if outcome.error.is_none() {
+                skolecas_expr::summary_decimal_suggestion(&saved.input)
+            } else {
+                None
+            },
+            error: outcome.error,
+            note: outcome.note.map(Into::into),
+            from_figure,
+            new_points,
+            figure: is_figure,
+            object: saved.object(c).map(|o| o.id.0),
+            owns,
+            sliders,
+            undefined_names,
+            defined_in,
+            can_check,
+            offer,
+            subtask: None,
+            post: false,
+        });
+    }
+    Some(Pass { dtos: out, results, figure_definitions, owned: locals.owned, redone, traces })
+}
+
+/// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
+/// loggen. Står den alt over, får raden en melding (P3), men den er ingen feilrad.
+fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto {
+    let letter = letter.to_string();
+    let again =
+        (first != row).then(|| msg!("cas.subtaskAgain", letter = letter.clone(), row = first));
+    CasRowDto {
+        row,
+        input: saved.input.clone(),
+        mode: saved.mode,
+        input_latex: None,
+        input_view_latex: String::new(),
+        input_display: None,
+        output: None,
+        result: Vec::new(),
+        alternate: false,
+        showing_decimal: false,
+        status: CasStatus::Ok,
+        error: None,
+        boolean: None,
+        shown: false,
+        number_only: false,
+        defines: None,
+        equation: false,
+        interpretation: None,
+        decimal_suggestion: None,
+        note: again.map(Into::into),
+        from_figure: None,
+        new_points: None,
+        figure: false,
+        object: None,
+        owns: Vec::new(),
+        sliders: Vec::new(),
+        undefined_names: Vec::new(),
+        defined_in: None,
+        can_check: false,
+        offer: None,
+        subtask: Some(letter),
+        post: false,
+    }
+}
+
+/// En post fra sannsynlighetspanelet (B20): svaret regnet ut mot objektene nå, skrevet med samme
+/// regel som en fordeling i en CAS-rad ([`distribution_lines`]).
+fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto {
+    let (output, result, error) = match value {
+        Ok(read) => {
+            let (output, lines) = distribution_lines(CasMode::Exact, &read, false);
+            (Some(output), lines, None)
+        }
+        Err(error) => (None, Vec::new(), Some(error)),
+    };
+    CasRowDto {
+        status: if error.is_some() { CasStatus::Error } else { CasStatus::Ok },
+        output,
+        result,
+        error,
+        number_only: true,
+        subtask: None,
+        post: true,
+        // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
+        ..marker_row(row, saved, 'a', row)
+    }
+}

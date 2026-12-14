@@ -34,8 +34,8 @@ impl Session {
     pub fn edit_latex(&self, text: &str) -> Option<String> {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
-        let locals = cas_rows::locals_before(&rows, rows.len() + 1, construction);
-        cas_rows::edit_latex(text, locals.context())
+        let locals = crate::cas::rows::locals_before(&rows, rows.len() + 1, construction);
+        crate::cas::rows::edit_latex(text, locals.context())
     }
 
     /// CAS-radene på flaten `kind`, den valgte eller den parkerte.
@@ -46,7 +46,7 @@ impl Session {
     fn rows_of(&self, surface: &Surface) -> Vec<CasRowDto> {
         let settings = &self.frame.settings;
         let construction = &surface.construction;
-        let stamp = cas_rows::Stamp {
+        let stamp = crate::cas::rows::Stamp {
             generation: surface.generation,
             revision: construction.revision(),
             frame: self.frame_revision,
@@ -62,8 +62,15 @@ impl Session {
         let mut memo = surface.row_memo.borrow_mut();
         let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
         // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
-        // følger visningen, og den endrer ikke nøkkelen over (`cas_names`).
-        cas_names::name_rows(&mut answers, &rows, construction, &self.cas, form, memo.names());
+        // følger visningen, og den endrer ikke nøkkelen over (`cas/names.rs`).
+        crate::cas::names::name_rows(
+            &mut answers,
+            &rows,
+            construction,
+            &self.cas,
+            form,
+            memo.names(),
+        );
         answers
     }
 
@@ -86,8 +93,8 @@ impl Session {
         if crate::subtasks::marker(&saved.input).is_some() {
             return Ok(());
         }
-        let locals = cas_rows::locals_before(rows, row, &self.surface.construction);
-        cas_rows::parse_row(saved, row, &self.surface.construction, &locals)
+        let locals = crate::cas::rows::locals_before(rows, row, &self.surface.construction);
+        crate::cas::rows::parse_row(saved, row, &self.surface.construction, &locals)
             .map(drop)
             .map_err(|e| row_failure(&saved.input, e))
     }
@@ -180,7 +187,7 @@ impl Session {
     ) -> CasResult {
         let mut rows = document::rows(&self.surface.construction);
         let row = row.clamp(1, rows.len() + 1);
-        let text = match cas_rows::copy_outputs(
+        let text = match crate::cas::rows::copy_outputs(
             text,
             row,
             &rows,
@@ -226,33 +233,34 @@ impl Session {
                     // finnes ut fra den gamle teksten (review F3). Bygger andre på det, står det
                     // skjult, og merket holder på det (`Row::parked`, review F2).
                     if before.as_ref().is_some_and(|b| !b.is_marker()) {
-                        cas_rows::withdraw(c, &old_rows, id)?;
+                        crate::cas::rows::withdraw(c, &old_rows, id)?;
                     }
                     rows[row - 1].graphics = c.get(id).map(|_| id);
                 } else if before.as_ref().is_some_and(Row::is_marker) {
                     // Et merke skrevet tilbake til samme navn tar det skjulte objektet igjen;
                     // ellers slippes det, og raden lages som ny.
-                    let same_name = cas_rows::graphics_source(rows, row, c).is_ok_and(|e| {
-                        matches!(&e, Expr::Assign { name, .. }
+                    let same_name =
+                        crate::cas::rows::graphics_source(rows, row, c).is_ok_and(|e| {
+                            matches!(&e, Expr::Assign { name, .. }
                             if c.get(id).is_some_and(|o| o.name == *name))
-                    });
+                        });
                     if !same_name {
                         rows[row - 1].graphics = None;
                     }
                 }
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
-            cas_rows::sync(c, rows, row);
+            crate::cas::rows::sync(c, rows, row);
             // Objektet merket holdt skjult, vises igjen med følgesvennene.
             if let Some(id) = before.as_ref().and_then(Row::parked)
                 && rows[row - 1].shown_id() == Some(id)
             {
-                for o in std::iter::once(id).chain(cas_rows::companions(c, rows, id)) {
+                for o in std::iter::once(id).chain(crate::cas::rows::companions(c, rows, id)) {
                     c.set_visible(o, true)?;
                 }
             }
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
-            cas_rows::show_on_enter(c, rows, row, before.as_ref());
+            crate::cas::rows::show_on_enter(c, rows, row, before.as_ref());
             Ok(())
         });
         match stored {
@@ -284,15 +292,15 @@ impl Session {
             self.surface.construction.objects().map(|o| o.id).collect();
         let mut added = 0;
         let done = self.change_rows(rows, |c, rows| {
-            cas_rows::set_shown(c, rows, row, shown, sliders)?;
+            crate::cas::rows::set_shown(c, rows, row, shown, sliders)?;
             // Gliderne som ble laget, får rader rett over raden som spurte (Q10, H1).
             let made: Vec<ObjectId> =
                 c.objects().map(|o| o.id).filter(|id| !known.contains(id)).collect();
             let own = rows[row - 1].graphics;
             let made: Vec<ObjectId> = made.into_iter().filter(|id| Some(*id) != own).collect();
-            added = cas_rows::give_rows_above(c, rows, row, &made);
+            added = crate::cas::rows::give_rows_above(c, rows, row, &made);
             // Gliderne og det som nå vises, endrer hva grafene under binder (M2).
-            cas_rows::sync(c, rows, row + added + 1);
+            crate::cas::rows::sync(c, rows, row + added + 1);
             Ok(())
         });
         match done {
@@ -312,7 +320,7 @@ impl Session {
         let text = rows[row - 1].input.clone();
         rows[row - 1].interpretation = choice;
         match self.change_rows(rows, |c, rows| {
-            cas_rows::sync(c, rows, row);
+            crate::cas::rows::sync(c, rows, row);
             Ok(())
         }) {
             Ok(()) => self.row_result(row),
@@ -388,14 +396,14 @@ impl Session {
     /// den igjen ved å angre der). Raden regnes ut i 3D før noe skrives (rommet nekter den, navnet
     /// er tatt), så en rad som ikke passer der, blir stående i 2D med begge flater urørt. Raden
     /// tilbys bare når den ikke leser et navn fra 2D og ingen andre rader bygger på den (se
-    /// `cas_rows::can_move`), så flyttingen endrer ikke hva noen rad betyr.
+    /// `crate::cas::rows::can_move`), så flyttingen endrer ikke hva noen rad betyr.
     pub fn cas_move_to_space(&mut self, row: usize) -> Result<(), Message> {
         let moving = self.on_plane(|s| {
             s.end_gesture();
             // Tilbudet sjekkes mot en ny utregning av alle radene, ikke mot de huskede: flyttingen
             // stoler bare på det (Codex F3).
             let _format = s.format_scope();
-            let rows = cas_rows::evaluate(
+            let rows = crate::cas::rows::evaluate(
                 &document::rows(&s.surface.construction),
                 &s.surface.construction,
                 &s.cas,
@@ -415,7 +423,7 @@ impl Session {
             let _format = s.format_scope();
             let rows = document::rows(&s.surface.construction);
             let form = s.frame.settings.answer_form;
-            cas_rows::fits_surface(&rows, &moved, &s.surface.construction, &s.cas, form)
+            crate::cas::rows::fits_surface(&rows, &moved, &s.surface.construction, &s.cas, form)
         });
         fitted?;
         let appended = self.on_surface(SurfaceKind::Space, |s| {
@@ -452,7 +460,7 @@ impl Session {
         let mut kept = Vec::new();
         let rows = document::rows(&self.surface.construction);
         self.change_rows(rows, |c, rows| {
-            kept = cas_rows::adopt(c, rows, created, decimals, keep_all)?;
+            kept = crate::cas::rows::adopt(c, rows, created, decimals, keep_all)?;
             Ok(())
         })?;
         Ok(kept)
@@ -461,13 +469,14 @@ impl Session {
     /// Etter at punkter er dratt: radene som viser et fritt punkt, får de nye koordinatene.
     pub(crate) fn follow_points(&mut self) {
         let mut rows = document::rows(&self.surface.construction);
-        let Some(first) = cas_rows::follow_points(&self.surface.construction, &mut rows) else {
+        let Some(first) = crate::cas::rows::follow_points(&self.surface.construction, &mut rows)
+        else {
             return;
         };
         // Grafene som bruker svaret på den endrede raden (`$n`), er laget av teksten den ga
         // (R-c, M2). De andre binder seg til objektet og følger det selv.
         let _ = self.change_rows(rows, |c, rows| {
-            cas_rows::sync_references(c, rows, first + 1);
+            crate::cas::rows::sync_references(c, rows, first + 1);
             Ok(())
         });
     }
@@ -486,14 +495,14 @@ impl Session {
         if row == 0 || row > rows.len() {
             return None;
         }
-        let removal = cas_rows::removal(&self.surface.construction, &rows, row);
+        let removal = crate::cas::rows::removal(&self.surface.construction, &rows, row);
         self.change_rows(rows, |c, rows| {
-            cas_rows::remove_rows(c, rows, &removal)?;
-            cas_rows::sync(c, rows, removal.rows[0]);
+            crate::cas::rows::remove_rows(c, rows, &removal)?;
+            crate::cas::rows::sync(c, rows, removal.rows[0]);
             Ok(())
         })
         .ok()?;
-        let cas_rows::Removal { name, dependents, .. } = removal;
+        let crate::cas::rows::Removal { name, dependents, .. } = removal;
         Some(DeleteReport { name, dependents, revision: self.step() })
     }
 }

@@ -12,7 +12,8 @@ use skolecas_geo::angles;
 use skolecas_geo::symbolic::{self, Binding, Lookup, Sequence};
 use skolecas_geo::{Construction, Definition as Source, GeoObject, ObjectId, ObjectKind};
 
-use crate::{CasMode, ValueDto, cas_rows, format};
+use crate::cas::rows;
+use crate::{CasMode, ValueDto, format};
 
 /// En brukerdefinisjon: parametre (for funksjoner) og høyreside.
 #[derive(Debug, Clone, PartialEq)]
@@ -405,7 +406,7 @@ impl SymbolicCas {
 pub(crate) fn definitions(c: &Construction) -> Definitions {
     let lookup = symbolic::lookup(c);
     // Målefunksjoner inne i definisjonene regnes ut her; motoren kjenner ikke objektene.
-    let measured = |e: &Expr| cas_rows::measured(e, c, &Definitions::new());
+    let measured = |e: &Expr| rows::measured(e, c, &Definitions::new());
     c.objects()
         .filter_map(|o| {
             let definition = match lookup.binding(&o.name)? {

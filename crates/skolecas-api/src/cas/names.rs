@@ -6,7 +6,7 @@
 //! `defines` sier navnet. Inndataen skrives ikke om. Navnet står uansett om navnelappen vises i
 //! grafikken (brukerens valg 2026-12-10); mangekanter og sidene i dem er holdt utenfor.
 //!
-//! Punktene `Skjæring`, `Nullpunkt` og `Ekstremalpunkt` lager, får eksakt verdi fra `cas_points`
+//! Punktene `Skjæring`, `Nullpunkt` og `Ekstremalpunkt` lager, får eksakt verdi fra `cas/points.rs`
 //! når motoren kan gi den (ellers ≈). Det gjelder også punktet raden har navnet på i inndataen.
 //!
 //! Navnene legges på **etter** at radene er husket ([`name_rows`], kalt av `Session::rows_of`), ikke
@@ -18,16 +18,14 @@ use skolecas_doc::AnswerForm;
 use skolecas_expr::{Expr, to_latex, to_text};
 use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
-use crate::cas_engine::SymbolicCas;
-use crate::cas_points::Found;
+use crate::cas::engine::SymbolicCas;
+use crate::cas::points::{self, Found};
 
-use crate::cas_rows::{self, Groups, Locals, Row, follows_text};
-use crate::{
-    CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, cas_points, labels, object, result,
-};
+use crate::cas::rows::{self, Groups, Locals, Row, follows_text};
+use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, labels, object, result};
 
 /// Det [`name_rows`] regner ut av radene og konstruksjonen alene, ikke av verdiene, så det kan
-/// huskes til de endres (`cas_rows::Memo`). Verdiene, og dermed hvilke objekter som vises, kan
+/// huskes til de endres (`rows::Memo`). Verdiene, og dermed hvilke objekter som vises, kan
 /// endres med visningen uten at innholdet får nytt nummer; de regnes hver gang.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Names {
@@ -40,7 +38,7 @@ pub(crate) struct Names {
 impl Names {
     /// Det samme, bortsett fra for radene som er regnet ut på nytt (`redone`): de spørres igjen.
     /// En rad som ikke er regnet ut på nytt, leser ingenting som er endret, og har samme kilde i
-    /// grafikken og samme objekt ([`cas_rows::Reuse`]).
+    /// grafikken og samme objekt ([`rows::Reuse`]).
     pub(crate) fn kept(self, redone: &[bool]) -> Names {
         let follows = match self.follows.len() == redone.len() {
             true => self.follows.into_iter().zip(redone).map(|(f, r)| f.filter(|_| !r)).collect(),
@@ -87,7 +85,7 @@ pub(crate) fn name_rows(
     if let Some(index) = unknown {
         let groups = Groups::new(c, rows);
         let sources =
-            cas_rows::graphics_sources(rows, index + 1, c, Locals::start_with(rows, c, &groups));
+            rows::graphics_sources(rows, index + 1, c, Locals::start_with(rows, c, &groups));
         for (i, source) in sources.iter().enumerate() {
             let known = &mut names.follows[i];
             if known.is_none() {
@@ -98,7 +96,7 @@ pub(crate) fn name_rows(
     #[cfg(debug_assertions)]
     if let Some(last) = shown.iter().enumerate().filter_map(wanted).max() {
         // Det huskede er det samme som en ny utregning gir.
-        let sources = cas_rows::graphics_sources(rows, last + 1, c, Locals::start(rows, c));
+        let sources = rows::graphics_sources(rows, last + 1, c, Locals::start(rows, c));
         for (i, source) in sources.iter().enumerate() {
             if shown[i].is_some() {
                 let now = follows_text(c, rows, i + 1, source);
@@ -135,7 +133,7 @@ fn shown_by<'c>(
     std::iter::once(main.id)
         .chain(companions.iter().copied())
         .filter_map(|id| c.get(id))
-        .filter(|o| o.style.visible && o.value.is_defined() && cas_rows::drawable(o))
+        .filter(|o| o.style.visible && o.value.is_defined() && rows::drawable(o))
         // Mangekanten har ingen verdi å vise, og sidene står i grafikken uten navn: raden sier
         // hjørnene, ikke dem (forslaget fra implementøren, godtatt av brukeren).
         .filter(|o| {
@@ -157,8 +155,7 @@ fn name_row(
 ) {
     // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`); ellers står de
     // numeriske med ≈. Vises svaret med desimaler, er det desimalene som gjelder.
-    let exact =
-        if decimal_first { Found::default() } else { cas_points::solutions(c, main, shown) };
+    let exact = if decimal_first { Found::default() } else { points::solutions(c, main, shown) };
     let lines_of = |o: &GeoObject| point_lines(c, cas, o, decimal_first, &exact);
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
     // får de eksakte koordinatene.
@@ -258,13 +255,13 @@ fn point_lines(
 fn echoes_command(c: &Construction, main: &GeoObject, dto: &CasRowDto) -> bool {
     let Some(first) = dto.result.first() else { return false };
     let called =
-        c.definition_expr(main.id).ok().and_then(|e| match cas_rows::value_of(&e, &main.name)? {
+        c.definition_expr(main.id).ok().and_then(|e| match rows::value_of(&e, &main.name)? {
             Expr::Call { name, .. } => Some(name.clone()),
             _ => None,
         });
     matches!(
         (skolecas_expr::parse(&first.value.text), called),
-        (Ok(Expr::Call { name, .. }), Some(called)) if cas_rows::same_command(&name, &called)
+        (Ok(Expr::Call { name, .. }), Some(called)) if rows::same_command(&name, &called)
     )
 }
 
@@ -376,7 +373,7 @@ fn object_value(c: &Construction, o: &GeoObject) -> ValueDto {
         |text: &str| skolecas_expr::parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e));
     // En liste eller kurve er definert med `navn := verdi`; verdien står etter navnet.
     let defined = c.definition_expr(o.id).ok().and_then(|e| {
-        let value = cas_rows::value_of(&e, &o.name)?;
+        let value = rows::value_of(&e, &o.name)?;
         Some(to_text(value))
     });
     let written = labels::value_text(c, o).filter(|_| !o.kind.is_sampled());

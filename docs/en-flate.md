@@ -81,7 +81,7 @@ Orkestratorens valg:
     en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen.
   - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
-    svaret (`Locals` i `cas_rows.rs`, som både `compute` og `graphics_source` spør).
+    svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).
   - R-c: dras en glider eller et punkt, eller endres en rad, regnes radene under på nytt.
   - R-d: følger (`a(1) := 1`, `a(n) := …`) er én definisjon. Python og regneark som kjøres på nytt,
     oppdaterer sine egne objekter og er ingen ny definisjon.
@@ -98,7 +98,7 @@ Orkestratorens valg:
   - Q12 (brukerens valg 2026-12-09): en uklar rad tegnes og regnes etter reserve-tolkningen mens
     den venter på elevens valg. Et lagret valg vinner alltid.
   - Reserven og avgrensningen (orkestratorens valg 2026-12-09, `readable` og `is_scalar` i
-    `cas_rows.rs`): for et nytt navn er reserven definisjon, så radene under og filer lagret før
+    `cas/rows/reading.rs`): for et nytt navn er reserven definisjon, så radene under og filer lagret før
     Q11 (der `a = 5` ble definisjon uten lagret valg) har de samme verdiene som før; de får bare
     «Mente du» i tillegg. For x, y, z og navn som finnes fra før, er reserven likning. Raden spør
     bare når verdien er et tall eller et uttrykk i tall (tall, konstanter, navn som ikke er
@@ -178,7 +178,7 @@ Orkestratorens valg:
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
   `f(x) := a x^2 + b` og så `Løs(f(1) = 3, f(2) = 9; a, b)` feiler. En glider laget ved Enter kan
   ikke skilles fra en eleven laget uten et nytt felt i filen. En rad med udefinerte navn står
-  uvist (`SLIDERS_ON_ENTER` i `cas_rows.rs`), og etter valget over spør raden med «Lag glidere»
+  uvist (`SLIDERS_ON_ENTER` i `cas/rows/sync.rs`), og etter valget over spør raden med «Lag glidere»
   (`CasRowDto::undefined_names`, 0R R7).
 - **Raden lager det samme som teksten, ikke mer.** Skrevet `Mangekant(A, B, C)` lager sidene, og
   `RegulærMangekant` lager hjørnene, som verktøyet (orkestratorens valg i 0R, R5; geo
@@ -199,7 +199,7 @@ Maks tre byggende agenter samtidig. Filer med én eier per bølge.
 
 | Bølge | Spor | Eier av |
 |---|---|---|
-| 0 | **0M motor:** V1–V6, Å1, Å2, Å4, Å6, Å7, A3 | `crates/` (rader, adopt, cas_rows, session) |
+| 0 | **0M motor:** V1–V6, Å1, Å2, Å4, Å6, Å7, A3 | `crates/` (rader, adopt, cas/rows, session) |
 | 0 | **0U UI-oppdeling:** `CasPanel.tsx` deles i rad-, verktøy- og loggkomponenter uten endret oppførsel; e2e-harness får hjelpere for CAS-flaten | `ui/src/components/Cas*`, `ui/e2e/harness.mjs` |
 | 0b | **0R hvert objekt har en rad:** Python, regneark, tastaturvalg (app i RPC), egne verktøy, ett sted i `Session` | `crates/skolecas-api/src/session/`, RPC-kontrakt |
 | 1 | **1V verktøy:** alle planverktøy i CAS-flaten med varianter, Alle verktøy, egne verktøy, festet/nylig, taster 1–6, Steg for steg | `ToolColumn`, `AllTools`, `geometryTools.ts`, `GraphicsView.tsx` |

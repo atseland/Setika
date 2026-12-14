@@ -8,7 +8,7 @@ use skolecas_expr::Expr;
 use skolecas_geo::ObjectId;
 
 use super::Session;
-use crate::{cas_rows, document};
+use crate::document;
 
 /// Kommandoene utenfor CAS som lager objekter: Python, regnearket, tabellen, statistikken,
 /// dupliser og forslagene (nullpunkter, topp/bunn, skjæringer). Klikkverktøyene i CAS og CAS-
@@ -36,10 +36,10 @@ impl Session {
         self.end_gesture();
         self.surface.construction.begin_group();
         let rows = document::rows(&self.surface.construction);
-        self.surface.construction.reserve_names(cas_rows::defined_names(&rows));
+        self.surface.construction.reserve_names(crate::cas::rows::defined_names(&rows));
         Before {
             ids: self.surface.construction.objects().map(|o| o.id).collect(),
-            definitions: cas_rows::shown_definitions(&self.surface.construction, &rows),
+            definitions: crate::cas::rows::shown_definitions(&self.surface.construction, &rows),
         }
     }
 
@@ -57,8 +57,8 @@ impl Session {
         let rows = document::rows(&self.surface.construction);
         // Endrer bare radene, så det kan ikke feile på objektene.
         let _ = self.change_rows(rows, |c, rows| {
-            cas_rows::follow_definitions(c, rows, &before.definitions);
-            cas_rows::give_rows(c, rows, &made);
+            crate::cas::rows::follow_definitions(c, rows, &before.definitions);
+            crate::cas::rows::give_rows(c, rows, &made);
             Ok(())
         });
         self.surface.construction.end_group();
@@ -70,7 +70,7 @@ impl Session {
         let own = self.surface.construction.reserved_names_is_empty();
         if own {
             let rows = document::rows(&self.surface.construction);
-            self.surface.construction.reserve_names(cas_rows::defined_names(&rows));
+            self.surface.construction.reserve_names(crate::cas::rows::defined_names(&rows));
         }
         let out = act(self);
         if own {

@@ -1,0 +1,342 @@
+//! Er `a = 5` en definisjon, en likning eller en påstand? Reglene for hvordan en `=`-rad leses, og når den
+//! nektes (Q13). Eier ikke teksten til uttrykk (`parse`) og ikke utregningen (`run`).
+
+use super::locals::Locals;
+use super::references::PLACEHOLDER;
+use super::row::Row;
+use super::run::Outcome;
+use crate::cas::engine::{self};
+use crate::{CasMode, CasReading, InterpretationDto};
+use skolecas_doc::Interpretation;
+use skolecas_expr::Message;
+use skolecas_expr::TopEquality;
+use skolecas_expr::msg;
+use skolecas_expr::{Expr, is_builtin_function};
+use skolecas_geo::{Construction, Dimension, ObjectKind};
+
+/// Navn som oftest er ukjente i en likning, så `x = 3` ikke uten videre er en definisjon.
+pub(super) const UNKNOWNS: [&str; 3] = ["x", "y", "z"];
+
+/// En rad på formen `navn = høyreside` eller `f(x) = høyreside`, som kan leses som definisjon
+/// eller likning. Reglene for hva den er, står bare her.
+pub(super) struct Readable {
+    /// Variabelen likningen løses i: navnet selv, eller den første parameteren til en funksjon.
+    variable: String,
+    /// Reglene uten valget: `Ask` når raden er uklar.
+    reading: CasReading,
+    /// Hva en uklar rad regnes som til eleven har valgt.
+    fallback: Interpretation,
+}
+
+/// Er navnet definert over raden: i en tidligere rad, som objektet en tidligere rad viser, eller
+/// som et objekt ingen rad eier? Et objekt raden selv eller en rad under eier, er ikke definert
+/// over (R-b).
+pub(super) fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool {
+    locals.defined_at(name).is_some() || (c.find(name).is_some() && !locals.is_below(name))
+}
+
+/// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
+/// `None` for en rad med `:=` og for knappene som utfører en kommando; der er `=` det den alltid var.
+fn top_equality(saved: &Row) -> Option<TopEquality> {
+    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() {
+        return None;
+    }
+    skolecas_expr::top_level_equality(&saved.input)
+}
+
+/// Raden er skrevet med `==`, den boolske sjekken (Q13, brukerens valg 2026-12-09). Den er aldri
+/// en definisjon, og den spør ikke.
+pub(super) fn is_check(saved: &Row) -> bool {
+    matches!(top_equality(saved), Some(TopEquality::Double(_)))
+}
+
+/// Raden `a = 5` der navnet `a` er definert i en rad over (R-a, Q10).
+pub(super) struct Statement {
+    pub(super) name: String,
+    /// Raden (fra 1) som definerer navnet.
+    pub(super) row: usize,
+    function: bool,
+}
+
+/// Raden `a = 5` der `a` er definert i en rad over. Radene som regner `a = 5` som en påstand, er
+/// nektet (Q13, brukerens valg 2026-12-09, se [`refusal`]). `f(x) = 2` med f definert over er en
+/// likning i x (H2) og leses fortsatt slik, med merknaden «f er definert i rad n».
+pub(super) fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<Statement> {
+    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() || is_check(saved) {
+        return None;
+    }
+    let (name, rhs, function) = match expr {
+        Expr::Equation { lhs, rhs } => match lhs.as_ref() {
+            Expr::Symbol(name) => (name, rhs.as_ref(), false),
+            Expr::Call { name, args } if args.iter().all(|a| matches!(a, Expr::Symbol(_))) => {
+                (name, rhs.as_ref(), true)
+            }
+            _ => return None,
+        },
+        // `f(x) = 2` med f definert over: likning i x med den definerte f (H2).
+        Expr::Assign { name, params, pieces } => match pieces.as_slice() {
+            [skolecas_expr::Piece { value, condition: None }] => (name, value, params.is_some()),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if name.starts_with(PLACEHOLDER) || rhs.free_symbols().contains(name) {
+        return None;
+    }
+    // En funksjon regnes som definert over bare når en rad definerer den i tekst. Et objekt en
+    // rad ga navnet `f` selv (`x^2 - 4` vist i grafen), er ikke noe eleven har definert (H2,
+    // agentens valg).
+    if function && !locals.contains_key(name) {
+        return None;
+    }
+    Some(Statement { name: name.clone(), row: locals.defined_at(name)?, function })
+}
+
+/// Hvorfor en `=`-rad ikke svarer sann eller usann (Q13, brukerens valg 2026-12-09): `=` definerer
+/// eller løser, og `==` sjekker. Raden nektes når den ville ha blitt en påstand: navnet er definert
+/// over (`a = 3` etter `a = 5`), eller svaret er sann eller usann (`2a = 10` med a definert,
+/// `1/3 + 1/4 = 7/12`; det siste er orkestratorens tolkning). Likninger med frie symboler og `f(x) = 2`
+/// med f definert (en likning i x) er som før.
+pub(super) fn refusal(
+    saved: &Row,
+    expr: &Expr,
+    statement: &Option<Statement>,
+    outcome: &Outcome,
+) -> Option<Message> {
+    if outcome.error.is_some() || !is_single_equation(saved, expr) {
+        return None;
+    }
+    // Navnet er tatt uansett svar; ellers nektes raden bare når svaret er sann eller usann.
+    name_taken(saved, expr, statement).or_else(|| match (statement, outcome.boolean.is_some()) {
+        (Some(s), true) => Some(taken_message(s)),
+        (None, true) => Some(msg!("cas.equalsIsNotACheck")),
+        _ => None,
+    })
+}
+
+/// `a = …` skrevet med én `=` på øverste nivå. En definisjon (`p = ErVinkelrett(u, v)`) er ingen
+/// sjekk, selv om svaret er sann eller usann.
+fn is_single_equation(saved: &Row, expr: &Expr) -> bool {
+    matches!(expr, Expr::Equation { .. })
+        && matches!(top_equality(saved), Some(TopEquality::Single(_)))
+}
+
+fn taken_message(s: &Statement) -> Message {
+    msg!("cas.nameTaken", name = s.name.clone(), row = s.row)
+}
+
+/// Nektelsen som ikke trenger svaret: `a = 3` der `a` er definert over, uansett hva høyresiden
+/// gir. Svar ([`compute`]), grafikk ([`graphics_source`], [`sync`]) og knappen «Sjekk i stedet»
+/// bruker denne avgjørelsen, så en nektet rad ikke tegnes og ikke gir radene under noe objekt.
+pub(super) fn name_taken(
+    saved: &Row,
+    expr: &Expr,
+    statement: &Option<Statement>,
+) -> Option<Message> {
+    let s = statement.as_ref().filter(|s| !s.function)?;
+    is_single_equation(saved, expr).then(|| taken_message(s))
+}
+
+/// Er `value` et tall eller et uttrykk i tall? Bare da gir `a = value` mening som likning. Punkter,
+/// vektorer, lister, tekst, kommandoer og funksjoner er alltid definisjoner (orkestratorens valg
+/// 2026-12-09). Et navn en rad definerer i tekst, regnes som tall når det ikke er en funksjon;
+/// at det kan være en liste, ser ikke raden (agentens avgrensning).
+fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
+    match value {
+        Expr::Number(_) | Expr::Constant(_) => true,
+        Expr::Symbol(name) => match locals.get(name) {
+            Some(function) => {
+                !function
+                    && !c
+                        .find(name)
+                        .and_then(|id| c.get(id))
+                        .is_some_and(|o| matches!(o.kind, ObjectKind::Point | ObjectKind::Point3))
+            }
+            None => c
+                .find(name)
+                .and_then(|id| c.get(id))
+                .is_none_or(|o| matches!(o.kind, ObjectKind::Number | ObjectKind::Angle)),
+        },
+        Expr::Unary { expr, .. } => is_scalar(expr, c, locals),
+        Expr::Binary { lhs, rhs, .. } => is_scalar(lhs, c, locals) && is_scalar(rhs, c, locals),
+        Expr::Call { name, args } => {
+            (is_builtin_function(name) || locals.get(name).copied().unwrap_or(false))
+                && args.iter().all(|a| is_scalar(a, c, locals))
+        }
+        _ => false,
+    }
+}
+
+/// Hvordan raden `expr` leses etter reglene. `None` når den verken er `navn = …` eller
+/// `f(x) = …`, når den har `:=` (alltid en definisjon) eller hører til en knapp for en kommando.
+///
+/// - Definisjon: navnet er nytt, høyresiden bruker det ikke, og verdien er ikke et tall
+///   (`A = (1, 2)`, `L = {1, 2}`, `f(x) = 2x + 1`).
+/// - Likning: høyresiden bruker navnet (`x = 2x - 3`).
+/// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`), og reserven er
+///   likning; eller navnet er nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
+pub(super) fn readable(
+    saved: &Row,
+    expr: &Expr,
+    c: &Construction,
+    locals: &Locals,
+) -> Option<Readable> {
+    if saved.input.contains(":=") || engine::command_of(saved.mode).is_some() || is_check(saved) {
+        return None;
+    }
+    let (name, params, value) = match expr {
+        Expr::Equation { lhs, rhs } => match lhs.as_ref() {
+            Expr::Symbol(name) => (name, None, rhs.as_ref()),
+            _ => return None,
+        },
+        Expr::Assign { name, params, pieces } => {
+            let [skolecas_expr::Piece { value, condition: None }] = pieces.as_slice() else {
+                return None;
+            };
+            (name, params.as_ref(), value)
+        }
+        _ => return None,
+    };
+    let Some(params) = params else {
+        if name.starts_with(PLACEHOLDER) {
+            return None;
+        }
+        let (reading, fallback) =
+            if value.free_symbols().contains(name) || statement_of(saved, expr, locals).is_some() {
+                (CasReading::Equation, Interpretation::Equation)
+            } else if is_coordinate_equation(name, c) {
+                // `z = x^2 + y^2` i 3D er en flate og `y = 2x` et plan: koordinatene er ikke navn
+                // å definere, så det er ingenting å spørre om (to flater).
+                (CasReading::Equation, Interpretation::Equation)
+            } else if UNKNOWNS.contains(&name.as_str()) || known_name(name, c, locals) {
+                (CasReading::Ask, Interpretation::Equation)
+            } else if is_scalar(value, c, locals) {
+                // Q11 (brukerens valg 2026-12-09): `a = 5` med nytt a kan også være en likning.
+                // Til eleven har valgt, regnes raden som definisjon (Q12), så radene under og
+                // filer lagret uten valget har samme verdier som før (orkestratorens valg).
+                (CasReading::Ask, Interpretation::Definition)
+            } else {
+                (CasReading::Definition, Interpretation::Definition)
+            };
+        return Some(Readable { variable: name.clone(), reading, fallback });
+    };
+    let variable = params.first()?.clone();
+    // Er navnet definert i en rad over, tilbys ikke «Definer» (H2, orkestratorens valg).
+    if statement_of(saved, expr, locals).is_some() {
+        return Some(Readable {
+            variable,
+            reading: CasReading::Equation,
+            fallback: Interpretation::Equation,
+        });
+    }
+    let constant = params.iter().all(|p| !value.free_symbols().contains(p));
+    // Før valget gjelder det motoren alltid har gjort: en funksjon som finnes fra før og får en
+    // konstant høyreside, er en likning.
+    let (reading, fallback) = if !known_function(name, c, locals) {
+        (CasReading::Definition, Interpretation::Definition)
+    } else if constant {
+        (CasReading::Ask, Interpretation::Equation)
+    } else {
+        (CasReading::Ask, Interpretation::Definition)
+    };
+    Some(Readable { variable, reading, fallback })
+}
+
+/// Står `name` for en koordinat i rommet konstruksjonen tolker i? I 3D er `x`, `y` og `z` alltid
+/// koordinatene til et plan eller en flate; i 2D kan eleven mene en definisjon, så der spør raden.
+fn is_coordinate_equation(name: &str, c: &Construction) -> bool {
+    c.dimension() == Dimension::Space && UNKNOWNS.contains(&name)
+}
+
+fn known_function(name: &str, c: &Construction, locals: &Locals) -> bool {
+    locals.get(name).copied().unwrap_or_else(|| {
+        !locals.is_below(name)
+            && c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Function)
+    })
+}
+
+/// Raden skrevet som likning eller som definisjon, uten at det eleven tastet endres.
+fn as_reading(expr: Expr, to: Interpretation) -> Expr {
+    match (expr, to) {
+        (Expr::Assign { name, params, pieces }, Interpretation::Equation) => {
+            let value = pieces.into_iter().next().map_or_else(|| Expr::int(0), |p| p.value);
+            let head = match params {
+                Some(params) => Expr::call(name, params.into_iter().map(Expr::symbol).collect()),
+                None => Expr::symbol(name),
+            };
+            Expr::equation(head, value)
+        }
+        (Expr::Equation { lhs, rhs }, Interpretation::Definition) => match *lhs {
+            Expr::Symbol(name) => Expr::assign(name, None, *rhs),
+            lhs => Expr::equation(lhs, *rhs),
+        },
+        (other, _) => other,
+    }
+}
+
+/// `f(x) = 0` er en likning, ikke en ny definisjon, når raden løses. `:=` definerer alltid.
+fn as_equation(saved: &Row, expr: Expr) -> Expr {
+    let Expr::Assign { name, params: Some(params), pieces } = &expr else {
+        return expr;
+    };
+    let [skolecas_expr::Piece { value, condition: None }] = pieces.as_slice() else {
+        return expr;
+    };
+    if saved.input.contains(":=") || !matches!(saved.mode, CasMode::Solve | CasMode::NSolve) {
+        return expr;
+    }
+    let head = Expr::call(name.clone(), params.iter().map(|p| Expr::symbol(p.clone())).collect());
+    Expr::equation(head, value.clone())
+}
+
+/// Raden etter at definisjon eller likning er avgjort, og hva eleven kan velge.
+pub(super) fn interpret(
+    saved: &Row,
+    expr: Expr,
+    c: &Construction,
+    locals: &Locals,
+) -> (Expr, Option<InterpretationDto>) {
+    let Some(found) = readable(saved, &expr, c, locals) else {
+        // `$2 = 6` er en likning om svaret i rad 2, aldri en definisjon av «$2».
+        let of_row = matches!(&expr, Expr::Assign { name, params: None, .. } if name.starts_with(PLACEHOLDER));
+        if of_row && !saved.input.contains(":=") {
+            return (as_reading(expr, Interpretation::Equation), None);
+        }
+        return (as_equation(saved, expr), None);
+    };
+    // En definisjon som bruker navnet selv, er sirkulær; den kan bare være en likning.
+    let chosen = saved.interpretation;
+    let reading = match chosen {
+        Some(Interpretation::Definition) => CasReading::Definition,
+        Some(Interpretation::Equation) => CasReading::Equation,
+        None => found.reading,
+    };
+    let resolved = match reading {
+        CasReading::Definition => Interpretation::Definition,
+        CasReading::Equation => Interpretation::Equation,
+        CasReading::Ask => found.fallback,
+    };
+    let circular = found.reading == CasReading::Equation;
+    let resolved = if circular { Interpretation::Equation } else { resolved };
+    let reading = if circular { CasReading::Equation } else { reading };
+    let switch = (!circular).then_some(InterpretationDto { reading, variable: found.variable });
+    (as_reading(expr, resolved), switch)
+}
+
+/// Navnet en uklar rad (`a = 5` etter `a = 3`) bruker som hode, så raden kan stå uløst.
+pub(super) fn unasked_name<'a>(
+    choice: &Option<InterpretationDto>,
+    expr: &'a Expr,
+) -> Option<&'a str> {
+    if choice.as_ref()?.reading != CasReading::Ask {
+        return None;
+    }
+    // En funksjon som finnes fra før, regnes ut som før: `f(x) = 2` gir likningen med f utskrevet.
+    match expr {
+        Expr::Equation { lhs, .. } => match lhs.as_ref() {
+            Expr::Symbol(name) => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
+}

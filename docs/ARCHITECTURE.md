@@ -74,6 +74,39 @@ sier):
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 - `api, doc ← web` (bare for målet `wasm32`; på andre mål er craten tom).
 
+### Kart over `skolecas-api/src/cas/`
+
+CAS-radene og motoren bak dem. Hver fil har en `//!`-linje øverst som sier hva den eier. Fordelt etter
+hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og er bare flytting).
+
+| Fil | Ansvar |
+| --- | --- |
+| `cas/engine.rs` | Koblingen til den symbolske motoren (`SymbolicCas`), definisjoner og visning av svar |
+| `cas/names.rs` | Navn på rader uten navn (`→ A = (1, 2)`), `name_rows` |
+| `cas/points.rs` | Eksakte svar for skjæringspunkter, nullpunkter og ekstremalpunkter |
+| `cas/sequences.rs` | Følger (`a(1) := 2`, `a(n) := …`) samlet til én `Sequence` per navn |
+| `cas/rows/mod.rs` | Modulliste og `pub(crate) use` for det resten av craten bruker |
+| `cas/rows/row.rs` | `Row` (raden slik den skrives) og `RowError` |
+| `cas/rows/references.rs` | `$n`-plassholdere, innsetting av svar, `#n`-kopier og ny nummerering |
+| `cas/rows/locals.rs` | `Locals`: det en rad ser av radene over, og hva en rad definerer videre |
+| `cas/rows/reading.rs` | Definisjon, likning eller påstand (`readable`, `refusal`, Q13) |
+| `cas/rows/parse.rs` | `parse_row` (tekst til uttrykk) og `edit_latex` (til mattefeltet) |
+| `cas/rows/measure.rs` | Målinger mot konstruksjonen og eksakt form for punkter og mangekanter |
+| `cas/rows/run.rs` | `run` (én rad mot motoren) og `Outcome` |
+| `cas/rows/compute.rs` | `compute` og `pass` (alle rader i rekkefølge), deloppgavemerker og poster |
+| `cas/rows/reuse.rs` | `Trace`, `Reuse`, `Last`: hvilke rader kan spilles av igjen |
+| `cas/rows/memo.rs` | `evaluate`, `Stamp`, `Memo`: inngangen utenfra og hukommelsen |
+| `cas/rows/surface.rs` | Rader på feil flate (2D/3D): feil, `can_move`, tilbud |
+| `cas/rows/figure_notes.rs` | Hva figuren sier om en rad: glidere, avviste argumenter, «Fra figuren» |
+| `cas/rows/source.rs` | `graphics_source`: uttrykket objektet til en rad defineres med |
+| `cas/rows/groups.rs` | `companions` og `Groups`: objekter en rads tekst lager i tillegg |
+| `cas/rows/sync.rs` | Vis, skjul og synkroniser rader og objekter (`set_shown`, `sync`, `show_on_enter`) |
+| `cas/rows/object_rows.rs` | Objekter laget med verktøy: omdøping og `adopt` |
+| `cas/rows/point_rows.rs` | Frie punkter som rader (`follow_points`, `PointRow`, `number_form`) |
+| `cas/rows/removal.rs` | Fjerne en rad og det den eier |
+| `cas/rows/give_rows.rs` | «Hvert objekt har en rad»: `give_rows`, `follow_definitions` |
+| `cas/rows/figure_answer.rs` | Svar til rader figuren eier: kjeglesnitt, sirkler, gradervisning |
+
 ## Kjernekontrakter
 
 - `skolecas_expr::Expr` – AST (tall, symbol, binær/unær op, funksjonskall, liste, likning, ulikhet, punkt/vektor-tuppel).
@@ -91,7 +124,7 @@ sier):
 - `Session` har metodene bak kommandoene, blant annet `eval_input`, `draw_list`, `undo`/`redo`,
   `cas_eval` (`session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
-- Navnet objektet har, står også i CAS-raden (`skolecas-api/src/cas_names.rs`), uansett om navnelappen
+- Navnet objektet har, står også i CAS-raden (`skolecas-api/src/cas/names.rs`), uansett om navnelappen
   vises i grafikken (`style.label_visible` brukes ikke; brukerens valg 2026-12-10, «navnelappen
   eksisterer i CAS uansett»). En rad uten navn som lager synlige, tegnbare objekter (hovedobjektet og
   `own_companions`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
@@ -100,7 +133,7 @@ sier):
   brukeren 2026-12-10). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
   hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
 - Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
-  (`skolecas-api/src/cas_points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
+  (`skolecas-api/src/cas/points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
   (funksjoner, skrevne ligninger, `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`) og løses med
   `skolecas_cas::solve`. Punktene i `Sirkel` og `Linje` leses fra definisjonene (`A := (1/3, 1)`), ikke
   fra f64-verdiene; et punkt uten skrevet koordinatpar gir ≈. I gradmodus leses alt som er skrevet
@@ -412,7 +445,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
   - **Rekursive følger** i CAS-rader (`a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4; n >= 3)`, med
     `n >= k` valgfri, eller `a(1) := 2` og `a(n) := …` på hver sin rad). Skrivemåten eies av
     `skolecas_expr::sequence` (formen er `Expr::Assign` med en liste som verdi, og
-    `Expr::Equation` for `a(1) := 2`; ingen egen AST-variant). `cas_sequences.rs` samler radene
+    `Expr::Equation` for `a(1) := 2`; ingen egen AST-variant). `cas/sequences.rs` samler radene
     til én `Sequence` per navn i `Definitions`, og motoren (`geo/symbolic/sequence.rs`, via
     `Binding::Sequence`) regner leddene eksakt, ett om gangen, til og med `MAX_INDEX` (1 000; skolebruk trenger sjelden mer, og store ledd vokser kvadratisk i tid).
     Radene vises som de står og regnes først ut når `a(k)` brukes; følger vises ikke i grafikken.

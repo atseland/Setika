@@ -12,9 +12,8 @@ use skolecas_geo::{
     ToolSession, WHOLE_LINE,
 };
 
-use crate::cas_engine::SymbolicCas;
-use crate::cas_names;
-use crate::cas_rows::{self, Row};
+use crate::cas::engine::SymbolicCas;
+use crate::cas::rows::Row;
 use crate::errors::geo_error;
 use crate::format::pixel_decimals;
 use crate::perf::DrawCache;
@@ -85,7 +84,7 @@ fn input_failure(e: Message, text: &str) -> CasResult {
     CasResult::Error { error, start: 0, end: text.encode_utf16().count() }
 }
 
-fn row_failure(text: &str, e: cas_rows::RowError) -> Box<CasResult> {
+fn row_failure(text: &str, e: crate::cas::rows::RowError) -> Box<CasResult> {
     let (start, end) = (utf16(text, e.span.start), utf16(text, e.span.end));
     let error = crate::errors::explained(e.error, text).into();
     Box::new(CasResult::Error { error, start, end })
@@ -276,7 +275,7 @@ impl Session {
             surface.active.clear();
             surface.protocol_step = None;
             *surface.draw_cache.get_mut() = DrawCache::default();
-            *surface.row_memo.get_mut() = cas_rows::Memo::default();
+            *surface.row_memo.get_mut() = crate::cas::rows::Memo::default();
         }
     }
 

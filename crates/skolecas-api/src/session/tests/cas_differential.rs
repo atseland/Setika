@@ -1,4 +1,4 @@
-//! Differensialtest for radene etter en endring ([`cas_rows::Memo`]): tilfeldige dokumenter og
+//! Differensialtest for radene etter en endring ([`crate::cas::rows::Memo`]): tilfeldige dokumenter og
 //! endringer, og etter hvert steg er radene fra gjenbruken de samme som en full utregning med en
 //! egen motor uten hukommelse. Gjenbruken gjør bare noe galt i release (debug-bygg sammenligner
 //! selv), så kjør den også der: `cargo nextest run --release -p skolecas-api cas_differential`.
@@ -110,10 +110,10 @@ fn compare(s: &Session, log: &[String]) {
     let rows = document::rows(c);
     let cas = SymbolicCas::default();
     let form = s.frame.settings.answer_form;
-    let mut fresh = cas_rows::evaluate(&rows, c, &cas, form);
+    let mut fresh = crate::cas::rows::evaluate(&rows, c, &cas, form);
     // Navnene grafikken viser, som `Session::cas_rows` legger på, uten noe husket.
-    let mut names = cas_names::Names::default();
-    cas_names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names);
+    let mut names = crate::cas::names::Names::default();
+    crate::cas::names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names);
     if remembered != fresh {
         for (a, b) in remembered.iter().zip(&fresh) {
             if a != b {

@@ -33,7 +33,7 @@ use skolecas_expr::{BinaryOp, Expr};
 use skolecas_geo::symbolic::{self, Lookup};
 use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind, angles};
 
-use crate::cas_rows;
+use crate::cas::rows;
 
 /// Hvor lenge motoren får på ett oppslag for visningen. Svaret er pynt på det grafikken allerede
 /// har funnet, så et tungt system gir heller ≈ enn en rad som henger.
@@ -69,7 +69,7 @@ impl Found {
 /// laget av en av kommandoene over, eller motoren ikke gir eksakte svar.
 pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObject]) -> Found {
     let Ok(definition) = c.definition_expr(main.id) else { return Found::default() };
-    let Some(Expr::Call { name, args }) = cas_rows::value_of(&definition, &main.name) else {
+    let Some(Expr::Call { name, args }) = rows::value_of(&definition, &main.name) else {
         return Found::default();
     };
     let Some(kind) = command_kind(name) else { return Found::default() };
@@ -257,7 +257,7 @@ fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Expr> {
         return written_curve(cx, &Expr::call(o.name.clone(), vec![x]));
     }
     let definition = cx.c.definition_expr(o.id).ok()?;
-    let value = cas_rows::value_of(&definition, &o.name).unwrap_or(&definition);
+    let value = rows::value_of(&definition, &o.name).unwrap_or(&definition);
     match value {
         Expr::Equation { .. } => written_curve(cx, value),
         Expr::Call { name, args } => constructed_curve(cx, name, args),
@@ -287,7 +287,7 @@ fn point(cx: &Ctx, e: &Expr) -> Option<(Expr, Expr)> {
                 return None;
             }
             let definition = cx.c.definition_expr(o.id).ok()?;
-            cas_rows::value_of(&definition, &o.name).unwrap_or(&definition).clone()
+            rows::value_of(&definition, &o.name).unwrap_or(&definition).clone()
         }
         other => other.clone(),
     };

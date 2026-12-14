@@ -1,0 +1,275 @@
+//! Målefunksjoner (`x(A)`, `Distance(A, B)`, `Areal`) regnet ut mot konstruksjonen før motoren ser raden,
+//! og eksakt form for punkter og mangekanter. Eier ikke utregningen av raden (`run`).
+
+use super::references::rewrite;
+use crate::CasMode;
+use crate::cas::engine::{self, shown};
+use crate::cas::engine::{Definition, Definitions};
+use crate::format;
+use crate::result;
+use crate::{ResultLine, ResultSign, ValueDto};
+use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
+use skolecas_expr::{Expr, is_builtin_function};
+use skolecas_geo::{Construction, Definition as Built, ObjectId};
+use skolecas_geo::{angles, symbolic};
+use std::cell::RefCell;
+
+/// Målefunksjoner (`x(A)`, `Distance(A, B)`) regnes ut mot konstruksjonen før motoren får se
+/// uttrykket.
+pub(crate) fn measured(expr: &Expr, c: &Construction, definitions: &Definitions) -> Expr {
+    measured_from(expr, c, definitions, &RefCell::default())
+}
+
+/// Navn oppløst til tall for kontrollen av mangekanter: enkle definisjoner (`t = 4`) og tall i
+/// konstruksjonen (glidere).
+struct CornerEnv<'a> {
+    c: &'a Construction,
+    definitions: &'a Definitions,
+    depth: u8,
+}
+
+impl skolecas_expr::Env for CornerEnv<'_> {
+    fn var(&self, name: &str) -> Option<f64> {
+        if let Some(d) = self.definitions.get(name) {
+            let plain = d.params.is_none() && d.sequence.is_none() && d.pieces.len() == 1;
+            let deeper = CornerEnv { depth: self.depth.checked_sub(1)?, ..*self };
+            return plain.then(|| skolecas_expr::eval_f64(&d.pieces[0].value, &deeper).ok())?;
+        }
+        self.c
+            .find(name)
+            .and_then(|id| self.c.value(id))
+            .and_then(skolecas_geo::GeoValue::as_number)
+    }
+}
+
+/// Hjørnet slik det ligger nå: et punkt i konstruksjonen, et navn definert som punkt, eller
+/// `(x, y)` der navnene i uttrykkene er oppløst.
+fn corner_point(
+    corner: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+    depth: u8,
+) -> Option<skolecas_geo::geom::Point2> {
+    let env = CornerEnv { c, definitions, depth };
+    match corner {
+        Expr::Tuple(xy) if xy.len() == 2 => {
+            let at = |e| skolecas_expr::eval_f64(e, &env).ok();
+            Some(skolecas_geo::geom::Point2::new(at(&xy[0])?, at(&xy[1])?))
+        }
+        Expr::Symbol(name) => {
+            if let Some(point) =
+                c.find(name).and_then(|id| c.value(id)).and_then(skolecas_geo::GeoValue::as_point)
+            {
+                return Some(point);
+            }
+            let d = definitions.get(name)?;
+            let plain = d.params.is_none() && d.sequence.is_none() && d.pieces.len() == 1;
+            let depth = depth.checked_sub(1)?;
+            plain.then(|| corner_point(&d.pieces[0].value, c, definitions, depth))?
+        }
+        // Punktregning (`(2,1)+(2,2)`, `2*(2,1.5)`), så et beregnet hjørne ikke slipper unna
+        // kontrollen (L3-G-2).
+        Expr::Binary { op, lhs, rhs } => {
+            let point = |e| corner_point(e, c, definitions, depth);
+            let number = |e| skolecas_expr::eval_f64(e, &env).ok();
+            let scaled = |p: skolecas_geo::geom::Point2, k: f64| {
+                skolecas_geo::geom::Point2::new(p.x * k, p.y * k)
+            };
+            use skolecas_expr::BinaryOp;
+            match op {
+                BinaryOp::Add => Some(point(lhs)? + point(rhs)?),
+                BinaryOp::Sub => Some(point(lhs)? - point(rhs)?),
+                BinaryOp::Mul => match (point(lhs), point(rhs)) {
+                    (Some(p), None) => Some(scaled(p, number(rhs)?)),
+                    (None, Some(p)) => Some(scaled(p, number(lhs)?)),
+                    _ => None,
+                },
+                BinaryOp::Div => Some(scaled(point(lhs)?, 1.0 / number(rhs)?)),
+                _ => None,
+            }
+        }
+        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => {
+            let p = corner_point(expr, c, definitions, depth)?;
+            Some(skolecas_geo::geom::Point2::new(-p.x, -p.y))
+        }
+        _ => None,
+    }
+}
+
+/// Spør uttrykket etter arealet av en mangekant som krysser seg selv (L3-G-4)? Arealet er da ikke
+/// entydig, og raden sier fra i stedet for å vise et tall som ser riktig ut. Hjørner skrevet med
+/// navn (glidere og definisjoner) er oppløst før kontrollen.
+pub(super) fn asks_area_of_crossing_polygon(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+) -> bool {
+    let crossing = |arg: &Expr| match arg {
+        Expr::Symbol(name) => c
+            .find(name)
+            .and_then(|id| c.value(id))
+            .and_then(skolecas_geo::GeoValue::as_polygon)
+            .is_some_and(skolecas_geo::geom::crosses_itself),
+        // Mangekanten skrevet rett inn.
+        Expr::Call { args: corners, .. } => {
+            let points: Option<Vec<skolecas_geo::geom::Point2>> =
+                corners.iter().map(|corner| corner_point(corner, c, definitions, 8)).collect();
+            points.is_some_and(|p| skolecas_geo::geom::crosses_itself(&p))
+        }
+        _ => false,
+    };
+    let is_area =
+        |name: &str| commands::named(name).any(|row| row.op == Op::Measure(MeasureOp::Area));
+    match expr {
+        Expr::Call { name, args } if is_area(name) && args.len() == 1 && crossing(&args[0]) => true,
+        other => {
+            other.children().into_iter().any(|e| asks_area_of_crossing_polygon(e, c, definitions))
+        }
+    }
+}
+
+/// Som [`measured`], og navnene på objektene som ble målt, legges i `used`.
+pub(super) fn measured_from(
+    expr: &Expr,
+    c: &Construction,
+    definitions: &Definitions,
+    used: &RefCell<Vec<String>>,
+) -> Expr {
+    rewrite(expr, &|e| {
+        let Expr::Call { name, args } = e else { return None };
+        let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
+        let hook = !is_builtin_function(name)
+            && !skolecas_cas::is_command(name)
+            && !definitions.contains_key(name)
+            && c.find(name).is_none()
+            && !args.is_empty()
+            && args.iter().all(object);
+        if !hook {
+            return None;
+        }
+        // Er alt objektene bygger på skrevet inn, regner motoren målingen eksakt i navnene
+        // objektene er skrevet med; ellers er det tallet i figuren som måles.
+        let value = match exact_measure(name, args, c) {
+            Some(exact) => {
+                // Koordinatene ble hentet etter at selve CAS-raden ble gjort om til radianer.
+                let exact = if c.degrees() { angles::radian_form(&exact) } else { exact };
+                // Figurens parametre tilhører konstruksjonen, også når en CAS-rad skygger for dem.
+                // Behold frie glidere i Løs og la CAS regne røtter eksakt.
+                use symbolic::{Binding, Lookup};
+                let lookup = symbolic::lookup(c);
+                let expanded = rewrite(&exact, &|node| {
+                    let Expr::Symbol(name) = node else { return None };
+                    let local = definitions.get(name)?;
+                    let Binding::Value(value) = lookup.binding(name)? else { return None };
+                    if *local == Definition::plain(None, value.clone()) {
+                        return None;
+                    }
+                    Some(value)
+                });
+                measured_from(&expanded, c, definitions, used)
+            }
+            None => symbolic::number(c.eval(e).ok()?).ok()?,
+        };
+        used.borrow_mut().extend(args.iter().filter_map(|a| match a {
+            Expr::Symbol(s) => Some(s.clone()),
+            _ => None,
+        }));
+        Some(value)
+    })
+}
+
+/// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som
+/// `Mangekant(hjørner)`. Et fritt punkt står med koordinatene sine; et punkt skrevet som tallpar
+/// beholder navnene (glidere) det er skrevet med. `None` når noe av det bygger på er konstruert.
+pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
+    let object = c.get(id)?;
+    if object.kind.is_space() {
+        return None;
+    }
+    match &object.definition {
+        Built::FreePoint { x, y } => {
+            Some(Expr::Tuple(vec![symbolic::number(*x).ok()?, symbolic::number(*y).ok()?]))
+        }
+        Built::Expression(pair @ Expr::Tuple(items))
+            if items.len() == 2 && engine::written_all_the_way(c, object) =>
+        {
+            Some(pair.clone())
+        }
+        Built::Polygon { points } => {
+            let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
+            Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
+        }
+        _ => None,
+    }
+}
+
+/// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
+/// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
+fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let forms = args
+        .iter()
+        .map(|a| match a {
+            Expr::Symbol(s) => exact_form(c, c.find(s)?),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let corners = |polygon: &Expr| match polygon {
+        Expr::Call { args, .. } => Some(args.clone()),
+        _ => None,
+    };
+    let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+    match forms.as_slice() {
+        [Expr::Tuple(_), Expr::Tuple(_)] if is(MeasureOp::Distance) => {
+            Some(Expr::call(name, forms))
+        }
+        [polygon @ Expr::Call { .. }] if is(MeasureOp::Area) => {
+            Some(Expr::call(name, vec![polygon.clone()]))
+        }
+        // Omkretsen er summen av sidene.
+        [polygon @ Expr::Call { .. }] if is(MeasureOp::Perimeter) => {
+            let corners = corners(polygon)?;
+            let sides = (0..corners.len()).map(|i| {
+                let next = corners[(i + 1) % corners.len()].clone();
+                Expr::call(distance, vec![corners[i].clone(), next])
+            });
+            sides.reduce(|sum, side| Expr::binary(skolecas_expr::BinaryOp::Add, sum, side))
+        }
+        _ => None,
+    }
+}
+
+/// `R2(punkter)` uten modell: bare en regresjon (`R2(RegLin(punkter))`) eller en funksjon
+/// (`R2(punkter, f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5). Det samme
+/// gjelder et navn som står for en liste, `pk:={…}` (L4-C-4).
+pub(super) fn bare_r_squared(expr: &Expr, definitions: &Definitions) -> bool {
+    let Expr::Call { name, args } = expr else { return false };
+    let list = |e: &Expr| match e {
+        Expr::List(_) => true,
+        Expr::Symbol(s) => definitions.get(s.as_str()).is_some_and(|d| {
+            d.params.is_none()
+                && d.sequence.is_none()
+                && matches!(d.pieces.as_slice(), [p] if matches!(p.value, Expr::List(_)))
+        }),
+        _ => false,
+    };
+    matches!(args.as_slice(), [a] if list(a))
+        && commands::find(commands::Owner::Regression, name)
+            .is_some_and(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))
+}
+
+/// Svaret på en fordeling, `read` med alle sifrene: visningen har ti, og et avrundet tall får `≈`
+/// (T2-G-1). Postene fra sannsynlighetspanelet (B20) skrives med samme regel.
+pub(crate) fn distribution_lines(
+    mode: CasMode,
+    read: &Expr,
+    degrees: bool,
+) -> (ValueDto, Vec<ResultLine>) {
+    let output = shown(&format::short_expr(&format::small_in_powers(read)));
+    let rounded = output.text != shown(read).text;
+    let mut lines = result::row(mode, read, output.clone(), degrees);
+    if rounded && let Some(line) = lines.first_mut() {
+        line.sign = ResultSign::Approx;
+    }
+    (output, lines)
+}

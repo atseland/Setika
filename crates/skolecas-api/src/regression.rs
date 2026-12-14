@@ -11,7 +11,7 @@ use skolecas_expr::commands::{self, Op, RegressionOp};
 use skolecas_expr::{Expr, Message, find_decimal_comma, msg, to_text};
 use skolecas_geo::{Construction, Definition, ObjectId};
 
-use crate::cas_rows::defined_names;
+use crate::cas::rows::defined_names;
 use crate::document;
 use crate::errors::geo_error;
 use crate::table::{ManualTable, field, literal};
@@ -176,10 +176,10 @@ fn points_of(o: &skolecas_geo::GeoObject) -> Option<Vec<[String; 2]>> {
         .collect()
 }
 
-/// Lister et deloppgavemerke holder skjult ([`crate::cas_rows::Row::parked`]): de vises ikke, og
+/// Lister et deloppgavemerke holder skjult ([`crate::cas::rows::Row::parked`]): de vises ikke, og
 /// raden er merket, så de er ikke datasett.
 fn parked(c: &Construction) -> Vec<ObjectId> {
-    document::rows(c).iter().filter_map(crate::cas_rows::Row::parked).collect()
+    document::rows(c).iter().filter_map(crate::cas::rows::Row::parked).collect()
 }
 
 /// Et datasett: en liste skrevet rett ut med punkter, eller tom, som ikke er holdt skjult.

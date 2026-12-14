@@ -20,7 +20,7 @@ use skolecas_geo::angles;
 
 use skolecas_geo::Construction;
 
-use crate::cas_engine::{self, Definition, Definitions, shown};
+use crate::cas::engine::{self, Definition, Definitions, shown};
 use crate::format::{Value, rounded_expr};
 use crate::result;
 use crate::{CalcDto, CalcResult, CalcTranslation, CasMode, Session, ValueDto};
@@ -233,7 +233,7 @@ impl Session {
         let fallback = skolecas_cas::was_approximated()
             .then(|| crate::solve_note::approximation(crate::solve_note::operation(&asked)))
             .flatten();
-        let question = cas_engine::with_functions(&asked, &definitions);
+        let question = engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
         if limited.is_some() && unrendered(&read, &skolecas_cas::display_text(&read)) {
             return failure(refusal(msg!("calc.conditionPlace")), text);
@@ -241,8 +241,7 @@ impl Session {
         // Desimaltallene regnes av svaret på radianform.
         let number = eval_f64(&exact, &EmptyEnv).ok().filter(|v| v.is_finite());
         // Vinkelsvar på likninger har gradtegn.
-        let solutions =
-            skolecas_cas::degree_decimal(&read, cas_engine::DIGITS).and_then(Result::ok);
+        let solutions = skolecas_cas::degree_decimal(&read, engine::DIGITS).and_then(Result::ok);
         let decimal = match (number, solutions) {
             (Some(v), _) => Decimal::Number(v),
             (None, Some(solutions)) => Decimal::Written(rounded_expr(&solutions)),

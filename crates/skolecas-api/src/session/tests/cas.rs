@@ -441,7 +441,7 @@ fn a_change_redoes_only_the_rows_it_touches() {
 /// Formen på raden til et punkt eller en glider: bare tallene i verdien kan være ulike (Codex F5).
 #[test]
 fn the_number_form_of_a_row_allows_only_other_numbers() {
-    use crate::cas_rows::number_form;
+    use crate::cas::rows::number_form;
     let same = |a: &str, b: &str, name: &str| {
         number_form(a, name).is_some_and(|f| Some(f) == number_form(b, name))
     };
@@ -528,7 +528,7 @@ fn remembered_rows_follow_every_change() {
     fn check(s: &Session) -> Vec<CasRowDto> {
         let remembered = s.cas_rows();
         let _format = s.format_scope();
-        let fresh = cas_rows::evaluate(
+        let fresh = crate::cas::rows::evaluate(
             &document::rows(&s.surface.construction),
             &s.surface.construction,
             &SymbolicCas::default(),

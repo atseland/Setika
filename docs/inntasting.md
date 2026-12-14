@@ -49,7 +49,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
 
 - **Lagring (forslag).** `Expr::Assign.domain: Option<Box<Expr>>` erstattes av `pieces: Vec<Piece>`, der `Piece { value: Expr, condition: Option<Expr> }`.
   - Én bit uten betingelse er en vanlig funksjon. Én bit med betingelse er P1.
-  - Samme endring gjelder `Binding::Function` (geo) og `cas_engine::Definition` (api).
+  - Samme endring gjelder `Binding::Function` (geo) og `cas::engine::Definition` (api).
 - **Kontroll ved inntasting (forslag).** Hver betingelse leses med `domain::bounds` til et intervall i parameteren. Intervallene sorteres. Overlapp gir en feil med egen `msg!`-kode. Hull er lov, og hullet ligger da utenfor definisjonsmengden.
 - **Kommandoene deler opp per bit (forslag).** Hver kommando som støtter delt forskrift kjører per bit med bitens betingelse (samme vei som `keep_domain`/`restricted_solve` i dag), og slår svarene sammen.
   - `f(a)` velger biten der a ligger. Ligger a utenfor alle biter, gis `fn.outsideDomain`.

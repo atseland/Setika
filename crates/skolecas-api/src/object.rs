@@ -4,12 +4,11 @@ use skolecas_expr::msg;
 use skolecas_expr::{Expr, Message, Number, to_latex, to_text};
 use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as Kind, Point2};
 
-use crate::cas_engine::SymbolicCas;
+use crate::cas::engine::{self, SymbolicCas};
 use crate::flow::NoGraph;
 use crate::format::{self, Value, decimal_text, number_expr, tidy_coordinates};
 use crate::{
-    ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto,
-    cas_engine, result,
+    ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto, result,
 };
 
 /// Typen slik algebrafeltet og skjermleseren viser objektet.
@@ -307,7 +306,7 @@ fn solve_note(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Option
     let answer = object.symbolic_result()?.ok()?;
     let Definition::Expression(question) = &object.definition else { return None };
     crate::solve_note::empty_solution(question, answer, |complex| {
-        cas.evaluate(crate::CasMode::Exact, &complex, &cas_engine::definitions(c)).ok()
+        cas.evaluate(crate::CasMode::Exact, &complex, &engine::definitions(c)).ok()
     })
 }
 
@@ -317,14 +316,14 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
     let mut problem = None;
     // Det eksakte svaret som uttrykk; kjeglesnitt har bare teksten.
     let mut exact_expr = None;
-    let (exact_value, decimal) = match cas_engine::answer(object, c.degrees()) {
+    let (exact_value, decimal) = match engine::answer(object, c.degrees()) {
         // Svaret på en CAS-kommando; tall vises som vanlig i desimalvisningen.
         Some(Ok((exact, decimal))) => {
             let decimal = match object.kind {
                 Kind::Number | Kind::Angle => decimal_value(object),
                 _ => Some(decimal),
             };
-            let value = cas_engine::shown(&exact);
+            let value = engine::shown(&exact);
             exact_expr = Some(exact);
             (Some(value), decimal)
         }
@@ -345,8 +344,8 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
             decimal_value(object),
         ),
         None => {
-            exact_expr = cas_engine::exact_value(c, object, cas);
-            (exact_expr.as_ref().map(cas_engine::shown), decimal_value(object))
+            exact_expr = engine::exact_value(c, object, cas);
+            (exact_expr.as_ref().map(engine::shown), decimal_value(object))
         }
     };
     let boolean = match object.value {

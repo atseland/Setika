@@ -292,7 +292,7 @@ impl Session {
 
 /// Kan objektet tegnes i figuren: vises det, og er det noe som kan tegnes (ikke tall og glidere)?
 fn drawable(c: &Construction, id: ObjectId) -> bool {
-    c.get(id).is_some_and(|o| c.is_shown(id) && crate::cas_rows::drawable(o))
+    c.get(id).is_some_and(|o| c.is_shown(id) && crate::cas::rows::drawable(o))
 }
 
 /// Punktene som avgrenser en form. Linjer og stråler har ingen ende, og kurver regnes ut av

@@ -349,13 +349,13 @@ men hver rad kostet likevel formatering, tolking og `wanted_sliders` (`sample` p
 fila: 90–110 ms per gjennomgang). I tillegg regnet `name_rows` grafikkildene for alle radene ved
 hvert kall, også når ingenting var endret (ca. 27 ms).
 
-Rettingen [kode], i `cas_rows.rs` og `cas_names.rs`:
+Rettingen [kode], i `cas/rows/` og `cas/names.rs` (den gang `cas_rows.rs` og `cas_names.rs`):
 
 - `Memo` husker forrige gjennomgang (`Last`): radene, en kopi av objektene, og per rad hva den
   leste (`Trace`: navnene i teksten og uttrykket, definisjonene den slo opp, `$n`, punktene den
   la til og det den ga videre). Etter en endring finner `Reuse` objektene som er endret
   (sammenlignet med kopien) og alt som bygger på dem. Navnene en rad leser, er også alle navnene
-  motoren slo opp for den, med eller uten definisjon (`cas_engine::Seen`), og navnene `$n` setter
+  motoren slo opp for den, med eller uten definisjon (`cas::engine::Seen`), og navnene `$n` setter
   inn (rettingsrunde 2). En rad regnes ut på nytt når den har
   feil, leser et endret navn, en celle i regnearket, eller en `$n`-rad som er regnet ut på nytt,
   eller når raden selv er endret. De andre spilles av. Gir en ny utregning radene under noe annet
@@ -470,7 +470,7 @@ som før rettingen av radene (47,1 / 74,4).
   `P := (2, 2)` skrevet om til `P := (3, 2)`): rad 3 ser `a` først etter at `$1` er satt inn, og
   motoren regnet bare navn med definisjon som lest. Release spilte av `a + 1`, riktig er `2`.
   Rettet [kode]: motoren logger alle oppslag på tråden mens en rad regnes, også uten definisjon og i
-  utregninger som ikke blir svaret (`cas_engine::Seen`), og de frie navnene etter innsetting av
+  utregninger som ikke blir svaret (`cas::engine::Seen`), og de frie navnene etter innsetting av
   `$n` leses også. `used` (til «Fra figuren») er som før.
 - **F5**: tallunntaket (`shape`) likestilte `A_{1}` og `A_{2}` og slapp gjennom endrede
   eksponenter. Rettet [kode]: unntaket gjelder bare raden til et fritt punkt eller en glider som
@@ -620,7 +620,7 @@ laget med koden før rettingen. Formatet, angreloggen og DTO-ene er ikke endret.
 
 - `companions` gikk gjennom alle objekter og alle rader for hvert kall, og ble kalt for hver rad
   fra `Locals::start`, `compute`, `removal` og `give_rows`. Nå bygges ett oppslag (`Groups` i
-  `cas_rows.rs`: hjørner per foreldre, like kall per kommando, sider per mangekant) én gang per
+  `cas/rows/groups.rs`: hjørner per foreldre, like kall per kommando, sider per mangekant) én gang per
   gjennomgang.
 - `name_rows` kalte `follows_text` → `graphics_source` → `Locals::start` for hver rad. Nå regnes
   grafikkilden for alle radene i én gjennomgang (`graphics_sources`), og bare når en rad viser
@@ -767,7 +767,7 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
    henting av øyeblikksbildet. Dra punkt i 100 objekter: 182 / 182 ms per steg, 145 ms av det i
    motoren; 1000 objekter: 117 s (bare `main`). [målt] Årsak [kode]: `name_rows` regnes utenfor minnet i `rows_of`
    (`crates/skolecas-api/src/session/rows.rs:38`); for hver rad kaller den `follows_text`
-   (`cas_rows.rs:2033`) → `graphics_source` (`:1929`) → `Locals::start` (`:104`), som kaller
+   (`cas_rows.rs:2033`, før delingen i `cas/rows/`) → `graphics_source` (`:1929`) → `Locals::start` (`:104`), som kaller
    `companions` (`:2103`) for hver rad. `companions` går gjennom alle objekter, søker gjennom alle
    rader for hvert objekt og tolker definisjonen av hvert objekt. I tillegg regner
    `Host::snapshot` ut radene før den sammenligner med det grensesnittet alt har
