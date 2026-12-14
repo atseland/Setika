@@ -715,6 +715,12 @@ fn holding(expr: &Expr, locals: &Locals) -> bool {
     piece.condition.is_none() && plain && !is_number(&piece.value, locals)
 }
 
+/// Er `value`, regnet ut, et tall? Da er et navn som holder det, et produkt foran en parentes,
+/// også der teksten ikke viser det ([`holding`]): `a := $1` og `s := Sum(…)`.
+fn is_number_value(value: &Expr) -> bool {
+    value.free_symbols().is_empty()
+}
+
 /// Er `e` beviselig et tall, lest som tekst ([`holding`])? En funksjon fra radene over eller
 /// figuren av tall (`f(1)`, `f'(1)`) regnes som et tall; tar det feil (`f(x) := a x`), blir
 /// `k(` et produkt, som før T2-C-1.
@@ -739,15 +745,17 @@ fn is_number(e: &Expr, locals: &Locals) -> bool {
 /// Bare teksten eleven skrev sjekkes: svar satt inn med `$n` har egne kallnavn (`Når`). Navnet
 /// raden selv definerer (`own`), er ikke ukjent: `Saldo(1) := 100` starter følgen `Saldo`.
 fn unknown_command(expr: &Expr, locals: &Locals, own: Option<&str>) -> Option<Message> {
+    // `Kost'(2)` er den deriverte av `Kost`: grunnnavnet slås opp.
     if let Expr::Call { name, .. } = expr
-        && own != Some(name.as_str())
+        && let base = name.trim_end_matches('\'')
+        && own != Some(base)
         && skolecas_expr::is_command_name(name)
         && commands::named(name).next().is_none()
         && !skolecas_cas::is_command(name)
         && !is_builtin_function(name)
-        && !locals.contains_key(name)
-        && !locals.context().is_function(name)
-        && !locals.context().is_variable(name)
+        && !locals.contains_key(base)
+        && !locals.context().is_function(base)
+        && !locals.context().is_variable(base)
     {
         return Some(msg!("cas.unknownCommand", name = name));
     }
@@ -1884,6 +1892,16 @@ fn pass(
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
         };
+        // Gjetningen fra teksten rettes med svaret: et tall fra `$n` eller en kommando
+        // (`s := Sum(…)`) er et produkt i `s(2)`, som på main.
+        if let Some((_, _, _, holds)) = &mut passed
+            && let Some(definition) = &after
+            && let [piece] = definition.pieces.as_slice()
+            && piece.condition.is_none()
+            && is_number_value(&piece.value)
+        {
+            *holds = false;
+        }
         locals.pass(
             row,
             passed
@@ -2962,6 +2980,14 @@ fn collect_sources(
             answers.push(answer);
         }
         if let Some(name) = definition {
+            // Gjetningen fra teksten rettes med verdien, som i [`pass`].
+            if locals.context().is_holding(&name)
+                && let Some(value) = full.as_ref().and_then(Expr::assigned_value)
+                && symbolic::evaluate(value, &symbolic::lookup(c))
+                    .is_ok_and(|v| is_number_value(&v))
+            {
+                locals.context.define_variable(name.clone());
+            }
             // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
             let live = saved.shows(c, &name);
             // En følge regnes av motoren, ikke av innsetting av formelen.

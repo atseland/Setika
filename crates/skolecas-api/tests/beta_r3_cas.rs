@@ -175,6 +175,10 @@ fn unknown_commands_are_errors() {
         (&["Kost(x) = 2x + 3", "Kost(2)"], "equals 7"),
         (&["Saldo(1) := 100", "Saldo(n) := Saldo(n-1)*1.05", "Saldo(3)"], "equals 441/4"),
         (&["g(a)"], "equals g(a)"),
+        // Den deriverte av en egen funksjon (GPT-kontrollen F2).
+        (&["Kost(x) := 2x + 3", "Kost'(2)"], "equals 2"),
+        (&["Kost(x) = 2x + 3", "Kost'(2)"], "equals 2"),
+        (&["Tull'(2)"], "ERR cas.unknownCommand"),
     ]);
 }
 
@@ -184,7 +188,56 @@ fn figure_names_shaped_like_commands_still_work() {
     let mut session = Session::new();
     let made = session.eval_input("Pris(x) = 3x");
     assert!(matches!(made, InputResult::Ok { .. }), "{:?}", to_value(&made).unwrap());
-    assert_eq!(run_in(&mut session, &["Pris(2)"]), ["equals 6"]);
+    assert_eq!(run_in(&mut session, &["Pris(2)", "Pris'(2)"]), ["equals 6", "equals 3"]);
+}
+
+/// Svaret og om raden tegnes (`object`), for siste rad.
+fn drawn(rows: &[&str]) -> (String, bool) {
+    let mut session = Session::new();
+    let mut last = None;
+    for (i, text) in rows.iter().enumerate() {
+        let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+            panic!("{text}")
+        };
+        last = Some(to_value(row).unwrap());
+    }
+    let row = last.unwrap();
+    (answer(&row), row.get("object").is_some_and(|o| !o.is_null()))
+}
+
+/// GPT-kontrollen F1 og F3: et navn som holder et tall fra `$n` eller en kommando, leses som
+/// produkt, som på main: i svaret, med parenteser og potenser, og i objektet som tegnes. Fasiten
+/// er `a := 3`, som alltid er et produkt.
+#[test]
+fn a_number_from_a_row_reference_or_command_is_a_product() {
+    let tails =
+        ["(a(2))^2", "a(2)^2", "(a(2))!", "a(2)!", "6/a(2)", "2^a(2)", "a(x+1)", "a(x+1)^2"];
+    for tail in tails {
+        let want = drawn(&["a := 3", tail]);
+        assert_eq!(drawn(&["3", "a := $1", tail]), want, "a := $1, {tail}");
+    }
+    let s = "s := Sum(k; k, 1, 10)";
+    for (tail, want) in [("(s(2))^2", "equals 12100"), ("s(2)^2", "equals 220")] {
+        assert_eq!(drawn(&[s, tail]).0, want, "{tail}");
+    }
+    let (answer, object) = drawn(&[s, "s(x+1)"]);
+    assert!(answer.starts_with("gives") && object, "s(x+1): {answer}, {object}");
+}
+
+/// GPT-kontrollen F1: når raden `$n` viser til endres, leses navnet på nytt.
+#[test]
+fn a_row_reference_changing_kind_is_read_again() {
+    for (first, then, before, after) in
+        [("x^2", "3", "equals 4", "equals 6"), ("3", "x^2", "equals 6", "equals 4")]
+    {
+        let mut session = Session::new();
+        let rows = [first, "a := $1", "a(2)"];
+        assert_eq!(run_in(&mut session, &rows).pop().unwrap(), before, "{first}");
+        let CasResult::Ok { .. } = session.cas_eval(1, then, CasMode::Exact) else { panic!() };
+        let rows = session.cas_rows();
+        let row = to_value(&rows[2]).unwrap();
+        assert_eq!(answer(&row), after, "{first} -> {then}");
+    }
 }
 
 /// T2-C-4: en vektor laget med `Vektor((a, b))` brukes i skalarprodukt og lengde.
