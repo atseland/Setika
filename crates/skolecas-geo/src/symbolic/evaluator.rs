@@ -221,8 +221,9 @@ impl Evaluator<'_> {
                         && match self.lookup.binding(s) {
                             Some(Binding::Unusable | Binding::Value(Expr::Equation { .. })) => true,
                             // Kjeglesnittet står som konstruksjonen det ble laget med.
-                            Some(Binding::Value(Expr::Call { name, .. })) => commands::named(&name)
-                                .any(|r| r.owner() == commands::Owner::Construction),
+                            Some(Binding::Value(Expr::Call { name, .. })) => {
+                                commands::named(&name).any(|r| r.owner() == Owner::Construction)
+                            }
                             _ => false,
                         }
                 }
