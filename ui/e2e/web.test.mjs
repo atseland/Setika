@@ -320,24 +320,37 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
      * Velgerne og håndtakene i minnet, som i Chromium: `showSaveFilePicker` gir filen `next` (ellers
      * det foreslåtte navnet), `showOpenFilePicker` filen `next` fra `files`. `cancel` avbryter
      * dialogen, `failWrite` lar lukkingen av skrivingen feile med den grunnen, `denyWrite` avviser
-     * skrivingen (`NotAllowedError`). `picks` og `writes` er det som skjedde.
+     * skrivingen (`NotAllowedError`). En fil fra Åpne kan bare leses til siden har fått lov, som i
+     * Chromium: `permission` er svaret på `queryPermission`, `request` svaret når nettleseren spør
+     * eleven (`requestPermission`). `picks`, `writes` og `asked` er det som skjedde.
      */
     const install = () =>
       t.page.evaluate(() => {
-        /** @type {{ files: Map<string, Uint8Array>, next: string | null, cancel: boolean, failWrite: string | null, denyWrite: boolean, picks: { kind: string, suggested: string | null }[], writes: string[] }} */
+        /** @type {{ files: Map<string, Uint8Array>, next: string | null, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
         const fs = {
           files: new Map(),
           next: null,
           cancel: false,
           failWrite: null,
           denyWrite: false,
+          permission: "granted",
+          request: "granted",
           picks: [],
           writes: [],
+          asked: 0,
         };
         window.__fs = fs;
-        const handle = (name) => ({
+        const handle = (name, opened) => ({
           kind: "file",
           name,
+          ...(opened && {
+            queryPermission: async () => fs.permission,
+            requestPermission: async () => {
+              fs.asked++;
+              if (fs.request === "granted") fs.permission = "granted";
+              return fs.request;
+            },
+          }),
           getFile: async () => new File([fs.files.get(name) ?? new Uint8Array()], name),
           createWritable: async () => {
             if (fs.denyWrite) throw new DOMException("nei", "NotAllowedError");
@@ -356,7 +369,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         const pick = (kind, options) => {
           fs.picks.push({ kind, suggested: options.suggestedName ?? null });
           if (fs.cancel) throw new DOMException("avbrutt", "AbortError");
-          return handle(fs.next ?? options.suggestedName);
+          return handle(fs.next ?? options.suggestedName, kind === "open");
         };
         window.showSaveFilePicker = async (options) => pick("save", options);
         window.showOpenFilePicker = async (options) => [pick("open", options)];
@@ -365,8 +378,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     const fs = (change = {}) =>
       t.page.evaluate((change) => {
         Object.assign(window.__fs, change);
-        const { picks, writes, files } = window.__fs;
-        return { picks, writes, names: [...files.keys()] };
+        const { picks, writes, asked, files } = window.__fs;
+        return { picks, writes, asked, names: [...files.keys()] };
       }, change);
     const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
     const receipt = (name) => t.page.getByRole("status").getByText(`Lagret «${name}».`);
@@ -435,9 +448,19 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.match(await t.page.title(), /^Elev /);
       await t.type("c = 1");
       const picks = (await fs()).picks.length;
+      // Filen fra Åpne kan bare leses: nettleseren spør eleven først. Nei lar dokumentet være ulagret.
+      await fs({ permission: "prompt", request: "denied" });
+      await t.page.keyboard.press("Control+s");
+      await t.page.getByText(/ga ikke SkoleCAS lov til å skrive til «Elev\.skcas»/).waitFor();
+      await t.idle();
+      assert.equal((await fs()).asked, 1);
+      assert.equal((await fs()).writes.length, 1, "ingenting skrevet etter nei");
+      assert.deepEqual(await shown(), unsaved, "etter nei");
+      await fs({ request: "granted" });
       await t.page.keyboard.press("Control+s");
       await t.until(async () => (await fs()).writes.length === 2, "skrivingen tilbake");
       await t.idle();
+      assert.equal((await fs()).asked, 2);
       assert.equal((await fs()).picks.length, picks, "ingen lagringsdialog");
       assert.deepEqual(await shown(), saved);
       // Det som ble skrevet, er dokumentet med c.
@@ -473,7 +496,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         {
           label: "skrivefeil",
           change: { next: "Feil.skcas", failWrite: "Disken er full" },
-          message: /Kunne ikke skrive til «Feil\.skcas».*Disken er full/,
+          message: /kunne ikke skrive til «Feil\.skcas»: Disken er full/,
         },
         {
           label: "uten tillatelse",
@@ -497,14 +520,68 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           0,
         );
       }
+      // Lagre i spørsmålet før Ny: feiler skrivingen, står spørsmålet og dokumentet.
+      await fs({ denyWrite: false, failWrite: "Disken er full" });
+      await t.menu("Ny");
+      const before = dialog("Lagre endringene?");
+      await before.getByRole("button", { name: /^Lagre/ }).click();
+      await t.idle();
+      assert.equal(await before.count(), 1, "spørsmålet står");
+      assert.equal((await t.named("a"))?.text, "a = 5", "dokumentet står");
+      assert.deepEqual((await fs()).writes, []);
+      await before.getByRole("button", { name: "Avbryt", exact: true }).click();
+      await t.idle();
       // Navnet eleven valgte, står; neste Ctrl+S prøver samme fil igjen uten dialog.
-      const picks = (await fs({ denyWrite: false })).picks.length;
-      assert.equal(picks, 1, "dialogen bare første gang");
+      await fs({ failWrite: null });
       await t.page.keyboard.press("Control+s");
       await receipt("Feil").waitFor();
       await t.idle();
+      assert.equal((await fs()).picks.length, 1, "dialogen bare første gang");
       assert.deepEqual((await fs()).writes, ["Feil.skcas"]);
       assert.deepEqual(await shown(), saved);
+    });
+
+    // En ny motor (panic) starter fra kopien. Er kopien av dette dokumentet, skrives det til samme
+    // fil; er den eldre enn siste Åpne, kan den nye motoren ha et annet dokument, og filen glemmes.
+    it("lagrer til samme fil etter en ny motor bare når kopien er av dokumentet", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "A.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("A").waitFor();
+      await t.idle();
+      // Kopien tas 300 ms etter siste endring.
+      await t.page.waitForTimeout(600);
+      const first = t.page.workers().find((w) => w.url().includes("engine.worker"));
+      await crash();
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a i den nye motoren");
+      await t.idle();
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 2, "skrevet etter ny motor");
+      await t.idle();
+      assert.equal((await fs()).picks.length, 1, "samme fil uten dialog");
+      // Ingen kopi tas etter Åpne: den nye motoren starter fra kopien av dokumentet før.
+      const second = await t.until(
+        () => t.page.workers().find((w) => w.url().includes("engine.worker") && w !== first),
+        "den nye motoren",
+      );
+      await second.evaluate(() => {
+        const post = self.postMessage.bind(self);
+        self.postMessage = (message, transfer) => {
+          if (message.type !== "snapshot") post(message, transfer);
+        };
+      });
+      await t.menu("Åpne …");
+      await t.idle();
+      await t.page.waitForTimeout(600);
+      await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "den tredje motoren");
+      await t.idle();
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).picks.length === 3, "lagringsdialogen");
+      assert.equal((await fs()).picks.at(-1)?.kind, "save");
+      await t.idle();
+      expectStops(2);
     });
   });
 

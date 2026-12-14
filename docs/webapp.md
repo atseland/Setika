@@ -59,7 +59,8 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   `call_file`), så det blir dokumentets navn og tittel. Senere Lagre og Ctrl+S skriver til samme fil
   uten dialog; Lagre som og «Lagre som kopi …» spør på nytt. Åpne bruker `showOpenFilePicker`, og
   Ctrl+S skriver tilbake til den filen; nettleseren spør da først om lov til å skrive. Ny glemmer
-  filen; etter en ny motor (panic) står den. Lagringen er ferdig først når skrivingen er lukket, så
+  filen. Etter en ny motor (panic) står den bare når kopien den nye motoren starter fra, er tatt
+  etter siste Ny eller Åpne; ellers kan motoren ha et annet dokument, og Lagre spør igjen. Lagringen er ferdig først når skrivingen er lukket, så
   «Ble filen lagret?» spørres ikke, og «Lagret «…».» vises. Avbryter eleven dialogen, er ingenting
   lagret. Avviser nettleseren skrivingen eller feiler den, får eleven `file.webWriteDenied` eller
   `file.webWriteFailed`, og dokumentet regnes som ulagret (`documentDirty`) selv om motoren har

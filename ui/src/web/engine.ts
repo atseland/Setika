@@ -71,9 +71,13 @@ const pending = new Map<number, Pending>();
 /**
  * Filen dokumentet hører til i nettlesere med File System Access: den eleven åpnet eller sist
  * lagret til. Lagre skriver hit uten dialog. Den følger dokumentet: Ny og Åpne bytter den.
- * Etter en ny motor (panic) står den, så Lagre fortsatt går til samme fil.
+ * Starter en ny motor fra en kopi av dette dokumentet, står den. Kan den nye motoren ha et annet
+ * dokument (ingen kopi tatt etter siste Ny eller Åpne, eller kopien lot seg ikke bygge opp), glemmes
+ * den, så Lagre spør igjen og aldri skriver et annet dokument over filen.
  */
 let documentFile: FileHandle | null = null;
+/** Er det tatt en kopi (`latest`) etter at dokumentet sist ble byttet (Ny, Åpne)? */
+let copiedSinceReplaced = false;
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
 let latest: Snapshot | null = null;
 /** Er noe ulagret etter siste svar fra motoren? */
@@ -116,6 +120,7 @@ function receive(from: Worker, message: FromWorker) {
     call?.answer(message.reply, message.files);
   } else if (message.type === "snapshot") {
     latest = message.snapshot;
+    copiedSinceReplaced = true;
     copyFailing = false;
   } else if (message.type === "copyFailed") {
     // Motoren regner videre; bare kopien mangler. Eleven får vite det én gang.
@@ -124,6 +129,8 @@ function receive(from: Worker, message: FromWorker) {
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.copyFailed", { reason }));
   } else if (message.type === "restoreFailed") {
+    // Den nye motoren startet tom: filen hører ikke til det den har.
+    documentFile = null;
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.restoreFailed", { reason }));
   } else if (message.type === "crashed") stopped(from, message.reason);
@@ -136,6 +143,8 @@ function stopped(from: Worker, reason: string) {
   from.terminate();
   worker = undefined;
   generation++;
+  // Den nye motoren starter fra en kopi av et tidligere dokument, eller tom (se `documentFile`).
+  if (!copiedSinceReplaced) documentFile = null;
   const waiting = [...pending.values()];
   pending.clear();
   for (const { answer } of waiting) answer(STOPPED, []);
@@ -177,8 +186,10 @@ export async function webCall(command: Command, args: string, listedThen: number
   const { reply } = await send(command, args, { file });
   // Dokumentet er byttet, og filen det hører til, følger med: ingen etter Ny, eller etter Åpne uten
   // File System Access. En fil som ikke lot seg åpne, bytter ingenting.
-  if ((command === "open" && isDone(reply)) || (command === "new_document" && isOk(reply)))
+  if ((command === "open" && isDone(reply)) || (command === "new_document" && isOk(reply))) {
     documentFile = opened ?? null;
+    copiedSinceReplaced = false;
+  }
   return reply;
 }
 
