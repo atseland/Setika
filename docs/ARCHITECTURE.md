@@ -248,7 +248,10 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   disken, så filkommandoene i `files.rs` kjører uendret. En fil brukeren velger
   (`<input type=file>`, `ui/src/web/files.ts`) legges inn før kallet; det motoren skrev, kommer
   tilbake med svaret og lastes ned. `FILE_READS` (fra `files.rs` gjennom kontrakten) sier hvilke
-  kommandoer som viser velgeren først. `export_pdf` åpner nettleserens utskrift i stedet.
+  kommandoer som viser velgeren først. `export_pdf` åpner nettleserens utskrift i stedet. Med File
+  System Access (Chromium) går Lagre og Åpne av dokumentet gjennom nettleserens dialoger: siden
+  holder filhåndtaket, motoren lagrer under filens navn, og siden skriver det motoren lagret, til
+  filen (`saveToFile` i `ui/src/web/engine.ts`, [webapp.md](webapp.md)).
 - **Ingen datamappe:** appvalg, perspektiver, verktøybibliotek, nylige filer og sikkerhetskopi
   huskes ikke etter omlasting. Siden spør før den lukkes med ulagrede endringer (`beforeunload`).
 
@@ -735,8 +738,9 @@ så lagring, angring og navnebytte følger med.
   `overwrite`. Innholdet avgjør, ikke endringstiden, fordi en synkroniseringsklient kan røre
   endringstiden uten å endre noe. «Lagre som» og lagring av et dokument uten fil kontrolleres ikke
   (filvelgeren har spurt om å erstatte). Sjekken og skrivingen er ikke én atomisk operasjon: en
-  skriving fra en annen økt akkurat mellom dem merkes ikke. Webappen har ingen fil å sammenligne
-  med (`disk_stamp` gir `None`).
+  skriving fra en annen økt akkurat mellom dem merkes ikke. I webappen gir `disk_stamp` `None`;
+  med File System Access sjekker siden selv `lastModified` og størrelsen før Lagre skriver til
+  kjent fil, og svarer med samme `file.changedOnDisk` (`saveToFile` i `ui/src/web/engine.ts`).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i

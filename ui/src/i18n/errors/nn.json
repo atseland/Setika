@@ -603,6 +603,8 @@
   "error.geo.invalidEquation": "ugyldig likning",
   "error.geo.invalidIndex": "ugyldig nummer",
   "error.file.io": "Kunne ikkje lese eller skrive «{path}»: {reason}",
+  "error.file.webWriteDenied": "Nettlesaren gav ikkje SkoleCAS lov til å skrive til «{name}».",
+  "error.file.webWriteFailed": "Nettlesaren kunne ikkje skrive til «{name}»: {reason}",
   "error.file.archive": "Fila er skadd eller er ikkje ei SkoleCAS-fil: {reason}",
   "error.file.missingDocument": "Fila manglar document.json og kan ikkje opnast som eit SkoleCAS-dokument",
   "error.file.json": "Innhaldet i dokumentet er ugyldig: {reason}",

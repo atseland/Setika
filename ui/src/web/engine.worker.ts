@@ -11,6 +11,7 @@ type Engine = {
     args: string,
     name: string | undefined,
     bytes: Uint8Array | undefined,
+    saveName: string | undefined,
   ): { reply: string; files: WebFile[] };
   state(): string;
   dirty(): boolean;
@@ -82,6 +83,7 @@ function run(message: ToWorker) {
         message.args,
         message.file?.name,
         message.file?.bytes,
+        message.saveName,
       );
       post(
         { type: "reply", id: message.id, reply, files, ...after(running) },

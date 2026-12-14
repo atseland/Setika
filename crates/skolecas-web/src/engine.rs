@@ -23,18 +23,37 @@ thread_local! {
     static CANCEL: RefCell<Option<Int32Array>> = const { RefCell::new(None) };
 }
 
-/// Filvelgeren i nettleseren: siden har alt vist velgeren før kallet. Lagring blir nedlasting med
-/// det foreslåtte navnet; nettleseren spør selv hvor, eller legger filen i nedlastingsmappen.
-struct Chooser(Option<PathBuf>);
+/// Filvelgeren i nettleseren: siden har alt vist velgeren før kallet. `open` er filen brukeren
+/// valgte. `save` er navnet på filen brukeren valgte å lagre til (File System Access i Chromium);
+/// siden skriver til den. Uten det blir lagring en nedlasting med det foreslåtte navnet, og
+/// nettleseren spør selv hvor, eller legger filen i nedlastingsmappen.
+struct Chooser {
+    open: Option<PathBuf>,
+    save: Option<String>,
+}
 
 impl FileChooser for Chooser {
     fn open_path(&self) -> Option<PathBuf> {
-        self.0.clone()
+        self.open.clone()
     }
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
-        Some(Path::new(SAVED).join(Path::new(suggested).file_name()?))
+        let name = self.save.as_deref().unwrap_or(suggested);
+        Some(Path::new(SAVED).join(Path::new(name).file_name()?))
     }
+}
+
+/// Siden fikk ikke skrevet dokumentet til filen brukeren valgte. Motoren har lagret (navnet og
+/// «lagret»), men grensesnittet regner dokumentet som ulagret til en skriving lykkes
+/// (`documentDirty` i `ui/src/files.ts`).
+fn write_failed(args: &Value) -> Result<Value, ErrorDto> {
+    let name = args["name"].as_str().unwrap_or_default().to_owned();
+    // Uten grunn fikk siden ikke lov til å skrive.
+    Err(match args["reason"].as_str() {
+        Some(reason) => msg!("file.webWriteFailed", name = name, reason = reason.to_owned()),
+        None => msg!("file.webWriteDenied", name = name),
+    }
+    .into())
 }
 
 fn raw(text: impl std::fmt::Display) -> ErrorDto {
@@ -71,20 +90,31 @@ pub fn call(command: &str, args: &str) -> String {
             // `beforeunload`).
             "check_before_closing" => Ok(Value::Null),
             "test_title" => Ok(json!(lock(host).title())),
+            // Webappens egne, utenom kontrakten (`ui/src/web/engine.ts`): navnet lagringsdialogen
+            // foreslår, og feilen når siden ikke fikk skrevet til filen brukeren valgte.
+            // `copy`: «Lagre som kopi …», «navn (kopi)».
+            "web_save_name" => {
+                let host = lock(host);
+                let copy = args["copy"].as_bool().unwrap_or(false);
+                Ok(json!(if copy { host.copy_file_name() } else { host.suggested_file_name() }))
+            }
+            "web_write_failed" => write_failed(&args),
             c => rpc::call_guarded(host, c, args),
         })
     }))
 }
 
 /// Utfør en filkommando. `name` og `bytes` er filen brukeren valgte (uten dem er velgeren
-/// avbrutt). Svaret er `{ reply, files }`: `reply` som fra [`call`], og `files` det kommandoen
-/// lagret, som `{ name, bytes }`.
+/// avbrutt). `save_name` er navnet på filen brukeren valgte å lagre til, når siden skriver selv
+/// (File System Access). Svaret er `{ reply, files }`: `reply` som fra [`call`], og `files` det
+/// kommandoen lagret, som `{ name, bytes }`.
 #[wasm_bindgen]
 pub fn call_file(
     command: &str,
     args: &str,
     name: Option<String>,
     bytes: Option<Vec<u8>>,
+    save_name: Option<String>,
 ) -> Result<JsValue, JsValue> {
     let chosen = match (name, bytes) {
         (Some(name), Some(bytes)) => Path::new(&name).file_name().map(|file| {
@@ -96,7 +126,10 @@ pub fn call_file(
     };
     drop(skolecas_doc::web::take_written());
     let result = parse(args).and_then(|args| {
-        HOST.with(|host| rpc::call_file(host, command, args, &Chooser(chosen.clone())))
+        HOST.with(|host| {
+            let chooser = Chooser { open: chosen.clone(), save: save_name };
+            rpc::call_file(host, command, args, &chooser)
+        })
     });
     if let Some(path) = &chosen {
         skolecas_doc::web::remove(path);

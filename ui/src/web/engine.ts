@@ -1,11 +1,24 @@
 // Motoren i webappen (W1, docs/webapp.md): WebAssembly i en Web Worker (`engine.worker.ts`). Her
-// er sidens halvdel: kallene, filvelgeren og nedlastingene, avbryt, og en ny worker når motoren
-// har stoppet.
+// er sidens halvdel: kallene, filvelgeren, lagring til elevens fil eller nedlasting, avbryt, og en
+// ny worker når motoren har stoppet.
 import { ENGINE_PANIC, FILE_COMMANDS, FILE_READS, type Command } from "../generated/contract";
 import type { EngineError } from "../generated/dto";
 import { errorText, t } from "../i18n";
 import { warnUser } from "../toast";
-import { ACCEPT, download, pickFile } from "./files";
+import {
+  ACCEPT,
+  download,
+  fileAccess,
+  changedSince,
+  type FileHandle,
+  mayWrite,
+  pickFile,
+  pickOpenFile,
+  pickSaveFile,
+  readStamp,
+  type Stamp,
+  writeFile,
+} from "./files";
 import type { FromWorker, Snapshot, ToWorker, WebFile } from "./protocol";
 
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
@@ -51,7 +64,24 @@ let lost = () => {};
 /** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
 export const onLost = (handler: () => void) => void (lost = handler);
 let nextId = 1;
-const pending = new Map<number, { command: Command; answer: (reply: string) => void }>();
+/** `ownFiles`: kalleren tar seg av filene motoren skrev (lagring til elevens fil); ellers lastes de ned. */
+type Pending = {
+  command: string;
+  ownFiles: boolean;
+  answer: (reply: string, files: WebFile[]) => void;
+};
+const pending = new Map<number, Pending>();
+/**
+ * Filen dokumentet hører til i nettlesere med File System Access: den eleven åpnet eller sist
+ * lagret til. Lagre skriver hit uten dialog. Den følger dokumentet: Ny og Åpne bytter den.
+ * Starter en ny motor fra en kopi av dette dokumentet, står den. Kan den nye motoren ha et annet
+ * dokument (ingen kopi tatt etter siste Ny eller Åpne, eller kopien lot seg ikke bygge opp), glemmes
+ * den, så Lagre spør igjen og aldri skriver et annet dokument over filen. `stamp`: filen slik den var
+ * etter Åpne eller siste skriving; er den endret siden, spør Lagre før den skrives over.
+ */
+let documentFile: { handle: FileHandle; stamp: Stamp | null } | null = null;
+/** Er det tatt en kopi (`latest`) etter at dokumentet sist ble byttet (Ny, Åpne)? */
+let copiedSinceReplaced = false;
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
 let latest: Snapshot | null = null;
 /** Er noe ulagret etter siste svar fra motoren? */
@@ -85,15 +115,16 @@ function startWorker(): Worker {
 function receive(from: Worker, message: FromWorker) {
   if (from !== worker) return;
   if (message.type === "reply") {
-    for (const file of message.files) download(file);
-    dirty = message.dirty;
-    nextTask = Math.max(nextTask, message.nextTask);
     const call = pending.get(message.id);
     pending.delete(message.id);
+    if (!call?.ownFiles) for (const file of message.files) download(file);
+    dirty = message.dirty;
+    nextTask = Math.max(nextTask, message.nextTask);
     if (call?.command === "task_list" && message.reply.startsWith('{"ok"')) listed = generation;
-    call?.answer(message.reply);
+    call?.answer(message.reply, message.files);
   } else if (message.type === "snapshot") {
     latest = message.snapshot;
+    copiedSinceReplaced = true;
     copyFailing = false;
   } else if (message.type === "copyFailed") {
     // Motoren regner videre; bare kopien mangler. Eleven får vite det én gang.
@@ -102,6 +133,8 @@ function receive(from: Worker, message: FromWorker) {
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.copyFailed", { reason }));
   } else if (message.type === "restoreFailed") {
+    // Den nye motoren startet tom: filen hører ikke til det den har.
+    documentFile = null;
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.restoreFailed", { reason }));
   } else if (message.type === "crashed") stopped(from, message.reason);
@@ -114,9 +147,11 @@ function stopped(from: Worker, reason: string) {
   from.terminate();
   worker = undefined;
   generation++;
+  // Den nye motoren starter fra en kopi av et tidligere dokument, eller tom (se `documentFile`).
+  if (!copiedSinceReplaced) documentFile = null;
   const waiting = [...pending.values()];
   pending.clear();
-  for (const { answer } of waiting) answer(STOPPED);
+  for (const { answer } of waiting) answer(STOPPED, []);
   if (waiting.length === 0) lost();
 }
 
@@ -131,31 +166,130 @@ export async function webCall(command: Command, args: string, listedThen: number
   // eller avbrøt, får siden ikke vite, så det meldes ikke som eksportert.
   if (command === "export_pdf") {
     window.print();
-    return JSON.stringify({ ok: { done: false } });
+    return NOT_DONE;
   }
   const parsed = JSON.parse(args) as { path?: unknown; task?: unknown };
   if (command !== "task_list" && parsed.task !== undefined && listedThen !== generation)
     return OLD_TASK;
+  if (command === "save" && fileAccess()) return saveToFile(args);
   let file: WebFile | undefined;
+  let opened: { handle: FileHandle; stamp: Stamp } | undefined;
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
     // Uten fil svarer motoren som når velgeren lukkes uten valg.
-    const picked = await pickFile(ACCEPT[command] ?? "");
-    if (picked === "expired") warnUser(() => t("file.pickerExpired"));
-    else file = picked ?? undefined;
+    if (command === "open" && fileAccess()) {
+      const picked = await pickOpenFile();
+      if (picked === "expired") warnUser(() => t("file.pickerExpired"));
+      else if (picked) opened = { handle: picked.handle, stamp: picked.stamp };
+      if (picked && picked !== "expired") file = picked.file;
+    } else {
+      const picked = await pickFile(ACCEPT[command] ?? "");
+      if (picked === "expired") warnUser(() => t("file.pickerExpired"));
+      else file = picked ?? undefined;
+    }
   }
+  const { reply } = await send(command, args, { file });
+  // Dokumentet er byttet, og filen det hører til, følger med: ingen etter Ny, eller etter Åpne uten
+  // File System Access. En fil som ikke lot seg åpne, bytter ingenting.
+  if ((command === "open" && isDone(reply)) || (command === "new_document" && isOk(reply))) {
+    documentFile = opened ?? null;
+    copiedSinceReplaced = false;
+  }
+  return reply;
+}
+
+const NOT_DONE = JSON.stringify({ ok: { done: false } });
+/** Filen er endret utenfra: grensesnittet spør som i desktop-appen («Filen er endret»). */
+const CHANGED_ON_DISK = JSON.stringify({
+  error: {
+    code: "file.changedOnDisk",
+    message: "file.changedOnDisk",
+    params: {},
+  } satisfies EngineError,
+});
+const isOk = (reply: string) => reply.startsWith('{"ok"');
+const isDone = (reply: string) =>
+  (JSON.parse(reply) as { ok?: { done?: unknown } }).ok?.done === true;
+
+/**
+ * Send et kall til workeren. `file`: filen brukeren valgte. `saveName`: navnet på filen motoren
+ * lagrer til (`save_name` i `call_file`), og `ownFiles`: kalleren tar seg av det motoren skrev, i
+ * stedet for at det lastes ned.
+ */
+function send(
+  command: string,
+  args: string,
+  {
+    file,
+    saveName,
+    ownFiles = false,
+  }: { file?: WebFile; saveName?: string; ownFiles?: boolean } = {},
+): Promise<{ reply: string; files: WebFile[] }> {
   const target = worker ?? startWorker();
   const id = nextId++;
   return new Promise((resolve) => {
-    pending.set(id, { command, answer: resolve });
+    pending.set(id, { command, ownFiles, answer: (reply, files) => resolve({ reply, files }) });
     const message: ToWorker = {
       type: "call",
       id,
       command,
       args,
-      fileCommand: FILE_COMMANDS.includes(command),
+      fileCommand: (FILE_COMMANDS as readonly string[]).includes(command),
       file,
+      saveName,
     };
     target.postMessage(message);
   });
+}
+
+/**
+ * Lagre dokumentet til en fil på elevens maskin (File System Access, B19): til filen dokumentet
+ * hører til, eller ved Lagre som, kopi og første lagring til filen eleven velger i lagringsdialogen.
+ * Motoren lagrer under filens navn (`saveName`), så det blir dokumentets navn, og siden skriver det
+ * motoren lagret, til filen. Svaret er `done: true` først når filen er skrevet. Avbryter eleven, er
+ * svaret `done: false`, og motoren er ikke spurt. Mangler tillatelsen eller feiler skrivingen, er
+ * svaret en feil (`file.webWriteDenied`, `file.webWriteFailed`), og grensesnittet regner dokumentet
+ * som ulagret (`runSave` i `ui/src/files.ts`), selv om motoren har lagret.
+ */
+async function saveToFile(args: string): Promise<string> {
+  const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean; overwrite?: boolean };
+  const known = options.saveAs || options.copy ? null : documentFile;
+  // Er filen endret utenfra (f.eks. lagret fra en annen fane), spør eleven før den skrives over.
+  // «Skriv over» kommer tilbake med `overwrite`; en fil eleven velger nå, sjekkes ikke.
+  if (known?.stamp && !options.overwrite && (await changedSince(known.handle, known.stamp)))
+    return CHANGED_ON_DISK;
+  let handle = known?.handle ?? null;
+  const choose = handle === null;
+  if (!handle) {
+    const suggested = await send("web_save_name", JSON.stringify({ copy: options.copy === true }));
+    const picked = await pickSaveFile((JSON.parse(suggested.reply) as { ok?: string }).ok ?? "");
+    if (picked === "expired") warnUser(() => t("file.pickerExpired"));
+    if (!picked || picked === "expired") return NOT_DONE;
+    handle = picked;
+  }
+  const file = handle;
+  const failed = async (reason: string | null) =>
+    (await send("web_write_failed", JSON.stringify({ name: file.name, reason }))).reply;
+  let allowed: boolean;
+  try {
+    allowed = await mayWrite(file);
+  } catch (reason) {
+    return failed(reason instanceof Error ? reason.message : String(reason));
+  }
+  if (!allowed) return failed(null);
+  // En fil eleven nettopp valgte, er ny for motoren: den lagrer dit selv om dokumentet har en fil.
+  const saveArgs = choose ? JSON.stringify({ ...options, saveAs: true }) : args;
+  const { reply, files } = await send("save", saveArgs, { saveName: file.name, ownFiles: true });
+  if (!isDone(reply)) return reply;
+  // Motoren har nå filens navn, så neste Lagre går hit, også om skrivingen under feiler.
+  // Feiler skrivingen, er filen som før, så det som var kjent om den, gjelder fortsatt.
+  const current = { handle: file, stamp: known?.handle === file ? known.stamp : null };
+  documentFile = current;
+  const written = files.at(-1);
+  // Uten fil fra motoren (skal ikke skje) er ingenting skrevet, og det meldes som en skrivefeil.
+  const result = written ? await writeFile(file, written.bytes) : t("file.webNoFile");
+  if (result !== undefined) return failed(result);
+  // Filen slik denne fanen skrev den; neste Lagre sammenligner med dette.
+  current.stamp = await readStamp(file);
+  return reply;
 }
