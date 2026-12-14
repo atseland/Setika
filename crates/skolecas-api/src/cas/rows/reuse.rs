@@ -1,0 +1,242 @@
+//! Hva en rad leste og ga videre sist (`Trace`), og hvilke rader som kan spilles av i stedet for å regnes
+//! ut igjen (`Reuse`, `Last`). Eier ikke utregningen (`compute`).
+
+use super::memo::Stamp;
+use super::point_rows::{PointRow, number_form};
+use super::row::Row;
+use crate::CasRowDto;
+use crate::cas::engine::{Definition, Definitions};
+use crate::cas::names::Names;
+use skolecas_expr::Expr;
+use skolecas_geo::{Construction, ObjectId};
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+/// Det en rad leste og ga radene under sist den ble regnet ut, så den kan spilles av i stedet
+/// for å regnes ut igjen ([`Reuse`]).
+#[derive(Clone)]
+pub(super) struct Trace {
+    pub(super) approximate: bool,
+    pub(super) saved: Row,
+    /// Det `$n` til raden gir.
+    pub(super) result: Option<Expr>,
+    /// Objektene i figuren svaret bygger på (`from_figure`), som radene som bruker den, arver.
+    pub(super) marks: BTreeSet<String>,
+    /// Navnet raden definerer for radene under, om det er en funksjon, om det er en følge og om
+    /// det holder et uttrykk ([`holding`]).
+    pub(super) passed: Option<(String, bool, bool, bool)>,
+    /// Definisjonen av `passed` radene under ser etter raden; `None` når navnet er tatt bort.
+    pub(super) after: Option<Definition>,
+    pub(super) parameterized: Option<Definition>,
+    /// Punktene raden er den første som nevner som nye (`new_points`).
+    pub(super) listed: Vec<ObjectId>,
+    /// Navnene raden leser: i teksten, i uttrykket, dem motoren slo opp og objektene svaret
+    /// bygger på.
+    pub(super) reads: BTreeSet<String>,
+    /// Radene den viser til med `$n`.
+    pub(super) refs: Vec<usize>,
+}
+
+impl Trace {
+    pub(super) fn marker(saved: &Row) -> Trace {
+        Trace {
+            approximate: false,
+            saved: saved.clone(),
+            result: None,
+            marks: BTreeSet::new(),
+            passed: None,
+            after: None,
+            parameterized: None,
+            listed: Vec::new(),
+            reads: BTreeSet::new(),
+            refs: Vec::new(),
+        }
+    }
+
+    /// Gir raden `now` radene under det samme å lese som denne gjorde? Det er navnet den
+    /// definerer og punktene den nevner, og når teksten er endret, navnene og radnumrene i den:
+    /// andre rader leser teksten selv (`others_build_on`, `graphics_source`). Hva navnet
+    /// betyr, sjekkes for hver rad under (`dirty`).
+    pub(super) fn same_for_others(&self, now: &Trace) -> bool {
+        self.approximate == now.approximate
+            && self.passed == now.passed
+            && self.listed == now.listed
+            && (self.saved.input == now.saved.input
+                || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))
+    }
+}
+
+/// Ordene i teksten som kan være navn: alt mellom tegn som ikke er bokstaver, sifre eller `_`,
+/// uten rene tall.
+pub(super) fn words(text: &str) -> BTreeSet<String> {
+    text.split(|ch: char| !(ch.is_alphanumeric() || ch == '_'))
+        .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Kan navnet være en celle i regnearket (`A1`, `BC12`)? Celler er ikke objekter, så en endring
+/// i dem synes ikke i objektene en rad leser.
+fn cell_like(name: &str) -> bool {
+    let letters = name.bytes().take_while(u8::is_ascii_uppercase).count();
+    letters > 0 && name.len() > letters && name.bytes().skip(letters).all(|b| b.is_ascii_digit())
+}
+
+/// Leser objektet et navn som kan være en celle i regnearket og ikke er et objekt?
+fn reads_cells(o: &skolecas_geo::GeoObject) -> bool {
+    let expressions = o.definition.expr().into_iter().chain(o.effective_expr());
+    expressions.flat_map(Expr::free_symbols).any(|n| cell_like(&n))
+}
+
+/// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
+///
+/// Gjenbruk krever at bare objektene er endret: de samme objektene (id, navn og slag), de samme
+/// radene med samme tekst, det samme søkeutsnittet og de samme valgene. Ellers regnes alt ut.
+/// Velg heller å regne en rad for mye enn å spille av en som er feil.
+pub(crate) struct Reuse<'a> {
+    pub(super) last: &'a Last,
+    /// Objektene som er endret siden sist, og alt som bygger på dem.
+    changed: HashSet<ObjectId>,
+    /// Navnene deres.
+    changed_names: BTreeSet<String>,
+    /// Plassene i `last.objects` som er endret (uten det som bygger på dem).
+    pub(super) at: Vec<usize>,
+}
+
+impl<'a> Reuse<'a> {
+    pub(super) fn new(
+        last: &'a Last,
+        stamp: Stamp,
+        rows: &[Row],
+        c: &Construction,
+    ) -> Option<Reuse<'a>> {
+        if (Stamp { revision: last.stamp.revision, ..stamp }) != last.stamp {
+            return None;
+        }
+        let same_place = |now: &Row, before: &Row| {
+            now.graphics == before.graphics
+                && now.mode == before.mode
+                && now.interpretation == before.interpretation
+                && now.flipped == before.flipped
+                && now.included == before.included
+                && now.is_marker() == before.is_marker()
+        };
+        if rows.len() != last.traces.len()
+            || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
+            || c.len() != last.objects.len()
+            || c.search_view() != last.view
+        {
+            return None;
+        }
+        let mut at = Vec::new();
+        let mut changed = HashSet::new();
+        // Objektene som selv har en annen verdi enn sist (uten det som bygger på dem).
+        let mut moved = HashSet::new();
+        for (i, (now, before)) in c.objects().zip(&last.objects).enumerate() {
+            if now.id != before.id || now.name != before.name || now.kind != before.kind {
+                return None;
+            }
+            if now != before {
+                at.push(i);
+                changed.insert(now.id);
+                moved.insert(now.id);
+            }
+            // Et objekt som leser celler i regnearket, kan regne annerledes med samme definisjon
+            // og verdi (`f(x) = A1 x`), og cellene er ingen foreldre: det regnes alltid som endret
+            // (Codex F2).
+            if reads_cells(now) {
+                changed.insert(now.id);
+            }
+        }
+        if !changed.is_empty() {
+            let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
+            for o in c.objects() {
+                for parent in o.parents() {
+                    children.entry(*parent).or_default().push(o.id);
+                }
+            }
+            let mut queue: Vec<ObjectId> = changed.iter().copied().collect();
+            while let Some(id) = queue.pop() {
+                for child in children.get(&id).into_iter().flatten() {
+                    if changed.insert(*child) {
+                        queue.push(*child);
+                    }
+                }
+            }
+        }
+        // En endret rad kan endre hva radene over og under den svarer på mange måter (navnene
+        // under, flyttetilbud, `$n`, deloppgaver); da regnes alt ut (Codex F3, 2026-12-11). Unntaket
+        // er raden til et fritt punkt eller en glider som selv er flyttet: teksten er den
+        // `follow_points` skriver, og før og nå er bare tallene i verdien ulike (`P = (1, 2)` blir
+        // `P = (1.5, 2)`). Den regnes ut på nytt. Et annet navn, en indeks, en eksponent eller noe
+        // annet enn tall i verdien gir full utregning (Codex F5).
+        let followed = |now: &Row, before: &Row| {
+            let Some(object) = now.graphics.and_then(|id| c.get(id)) else { return false };
+            let form = |text: &str| number_form(text, &object.name);
+            moved.contains(&object.id)
+                && Row { input: before.input.clone(), ..now.clone() } == *before
+                && PointRow::of(c, now).and_then(|p| p.text(c)).is_some_and(|t| t == now.input)
+                && form(&now.input).is_some_and(|f| Some(f) == form(&before.input))
+        };
+        if rows.iter().zip(&last.traces).any(|(now, t)| *now != t.saved && !followed(now, &t.saved))
+        {
+            return None;
+        }
+        let changed_names =
+            c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();
+        Some(Reuse { last, changed, changed_names, at })
+    }
+
+    /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
+    /// som er andre enn sist.
+    pub(super) fn dirty_names(&self, figure_definitions: &Definitions) -> BTreeSet<String> {
+        let mut names = self.changed_names.clone();
+        let before = &self.last.figure_definitions;
+        for (name, definition) in figure_definitions {
+            if before.get(name) != Some(definition) {
+                names.insert(name.clone());
+            }
+        }
+        names.extend(before.keys().filter(|n| !figure_definitions.contains_key(*n)).cloned());
+        names
+    }
+
+    /// Kan rad `index` (fra 0) spilles av? Den er den samme, eier de samme objektene, og leser
+    /// ingen navn som kan være endret, ingen celler og ingen rad som er regnet ut på nytt.
+    pub(super) fn clean(
+        &self,
+        index: usize,
+        saved: &Row,
+        owns: &[u64],
+        redone: &[bool],
+        dirty: &BTreeSet<String>,
+    ) -> bool {
+        let trace = &self.last.traces[index];
+        let changed = |id: ObjectId| self.changed.contains(&id);
+        // En rad med feil har kanskje ikke fått sett alt den leser (motoren ga opp underveis), så
+        // den regnes alltid ut på nytt (Codex F1).
+        trace.saved == *saved
+            && self.last.dtos[index].error.is_none()
+            && self.last.dtos[index].owns == owns
+            && !saved.graphics.is_some_and(changed)
+            && !owns.iter().any(|id| changed(ObjectId(*id)))
+            && !trace
+                .refs
+                .iter()
+                .any(|n| n.checked_sub(1).and_then(|k| redone.get(k)).copied().unwrap_or(false))
+            && !trace.reads.iter().any(|n| dirty.contains(n) || cell_like(n))
+    }
+}
+
+/// Radene slik de sist ble regnet ut, med det som trengs for å bruke dem om igjen.
+pub(crate) struct Last {
+    pub(super) stamp: Stamp,
+    pub(super) dtos: Vec<CasRowDto>,
+    pub(super) traces: Vec<Trace>,
+    /// Objektene i konstruksjonen, i rekkefølgen [`Construction::objects`] gir dem.
+    pub(super) objects: Vec<skolecas_geo::GeoObject>,
+    pub(super) figure_definitions: Definitions,
+    pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
+    /// Søkeutsnittet ([`Construction::search_view`]); figurrader kan lete i det.
+    pub(super) view: Option<(f64, f64)>,
+    pub(super) names: Names,
+}

@@ -1,0 +1,215 @@
+//! `$n`-referansene og `#n`-kopiene: plassholdere, innsetting av svar fra radene over, og ny nummerering
+//! når en rad fjernes. Eier ikke hva et svar er; det regner `compute` ut.
+
+use super::compute::compute;
+use super::row::{Row, RowError};
+use crate::cas::engine::SymbolicCas;
+use skolecas_doc::AnswerForm;
+use skolecas_expr::Expr;
+use skolecas_expr::msg;
+use skolecas_expr::to_text;
+use skolecas_geo::Construction;
+use skolecas_geo::angles;
+
+/// Navnet en `$n`-referanse leses som før den byttes ut.
+pub(super) const PLACEHOLDER: &str = "Zref";
+/// Flere noder enn dette gir ikke et svar; referanser kan ellers doble uttrykket for hver rad.
+pub(super) const MAX_NODES: usize = 5_000;
+
+/// Bytt hver `<merke><tall>` med det `replace` gir for tallet.
+fn map_marks<E>(
+    text: &str,
+    mark: char,
+    mut replace: impl FnMut(usize) -> Result<String, E>,
+) -> Result<String, E> {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(mark) {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + mark.len_utf8()..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        match after[..digits].parse::<usize>() {
+            Ok(n) => {
+                out.push_str(&replace(n)?);
+                rest = &after[digits..];
+            }
+            Err(_) => {
+                out.push(mark);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+/// Som [`map_marks`], men hopper over tekst i anførselstegn: `"Pris $2"` har ingen radreferanse.
+pub(super) fn map_marks_outside_text<E>(
+    text: &str,
+    mark: char,
+    mut replace: impl FnMut(usize) -> Result<String, E>,
+) -> Result<String, E> {
+    let mut out = String::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    let mut flush = |out: &mut String, part: &str, quoted: bool| -> Result<(), E> {
+        if quoted {
+            out.push_str(part);
+        } else {
+            out.push_str(&map_marks(part, mark, &mut replace)?);
+        }
+        Ok(())
+    };
+    for (at, ch) in text.char_indices() {
+        if quoted && escaped {
+            escaped = false;
+        } else if quoted && ch == '\\' {
+            escaped = true;
+        } else if ch == '"' {
+            // Selve anførselstegnet hører til teksten.
+            if quoted {
+                flush(&mut out, &text[start..at + 1], true)?;
+                start = at + 1;
+            } else {
+                flush(&mut out, &text[start..at], false)?;
+                start = at;
+            }
+            quoted = !quoted;
+        }
+    }
+    flush(&mut out, &text[start..], quoted)?;
+    Ok(out)
+}
+
+/// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt.
+pub(super) fn placeholders(text: &str) -> (String, Vec<usize>) {
+    let mut refs = Vec::new();
+    let out = map_marks::<std::convert::Infallible>(text, '$', |n| {
+        refs.push(n);
+        Ok(format!(" {PLACEHOLDER}_{n} "))
+    });
+    (out.unwrap_or_default(), refs)
+}
+
+pub(super) fn size(expr: &Expr) -> usize {
+    1 + expr.children().into_iter().map(size).sum::<usize>()
+}
+
+/// Kopi av uttrykket der `f` får bytte ut noder.
+pub(super) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+    if let Some(new) = f(expr) {
+        return new;
+    }
+    let go = |e: &Expr| rewrite(e, f);
+    let boxed = |e: &Expr| Box::new(go(e));
+    let all = |v: &[Expr]| v.iter().map(go).collect::<Vec<_>>();
+    match expr {
+        Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Text(_) => expr.clone(),
+        Expr::Unary { op, expr } => Expr::Unary { op: *op, expr: boxed(expr) },
+        Expr::Binary { op, lhs, rhs } => Expr::Binary { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) },
+        Expr::Equation { lhs, rhs } => Expr::Equation { lhs: boxed(lhs), rhs: boxed(rhs) },
+        Expr::Relation { op, lhs, rhs } => {
+            Expr::Relation { op: *op, lhs: boxed(lhs), rhs: boxed(rhs) }
+        }
+        Expr::Call { name, args } => Expr::Call { name: name.clone(), args: all(args) },
+        Expr::List(v) => Expr::List(all(v)),
+        Expr::Tuple(v) => Expr::Tuple(all(v)),
+        Expr::Assign { name, params, pieces } => Expr::Assign {
+            name: name.clone(),
+            params: params.clone(),
+            pieces: pieces
+                .iter()
+                .map(|p| skolecas_expr::Piece::new(go(&p.value), p.condition.as_ref().map(go)))
+                .collect(),
+        },
+        Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect()),
+        Expr::Interval { start, end, start_closed, end_closed } => Expr::Interval {
+            start: boxed(start),
+            end: boxed(end),
+            start_closed: *start_closed,
+            end_closed: *end_closed,
+        },
+    }
+}
+
+/// Nummeret i et plassholdernavn.
+fn placeholder(name: &str) -> Option<usize> {
+    name.strip_prefix(PLACEHOLDER)?.strip_prefix('_')?.parse().ok()
+}
+
+/// Sett inn resultatene fra tidligere rader. `None` når en av dem mangler.
+pub(super) fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
+    let found = |n: usize| n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
+    let mut symbols = expr.free_symbols();
+    if let Expr::Assign { pieces, .. } = expr {
+        for piece in pieces {
+            symbols.extend(piece.value.free_symbols());
+        }
+    }
+    if symbols.iter().filter_map(|s| placeholder(s)).any(|n| found(n).is_none()) {
+        return None;
+    }
+    Some(rewrite(expr, &|e| {
+        let Expr::Symbol(name) = e else { return None };
+        Some(match found(placeholder(name)?)? {
+            Expr::Assign { pieces, .. } => pieces[0].value.clone(),
+            other => other.clone(),
+        })
+    }))
+}
+
+/// Bytt `#n` med svaret på rad `n` slik det er nå. I motsetning til `$n` følger det ikke med.
+pub(crate) fn copy_outputs(
+    text: &str,
+    row: usize,
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+) -> Result<String, RowError> {
+    if !text.contains('#') {
+        return Ok(text.to_owned());
+    }
+    let (_, results) =
+        compute(&rows[..rows.len().min(row.saturating_sub(1))], c, cas, AnswerForm::Exact);
+    map_marks(text, '#', |n| {
+        let found = n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
+        let Some(result) = found else {
+            let name = format!("#{n}");
+            return Err(RowError::whole(text, msg!("unknownRow", name = name)));
+        };
+        let value = match result {
+            Expr::Assign { pieces, .. } => &pieces[0].value,
+            other => other,
+        };
+        let value = &if c.degrees() { angles::degree_form(value) } else { value.clone() };
+        let copy = to_text(value);
+        let atom = matches!(
+            value,
+            Expr::Number(_)
+                | Expr::Symbol(_)
+                | Expr::Constant(_)
+                | Expr::List(_)
+                | Expr::Tuple(_)
+                | Expr::Call { .. }
+        );
+        Ok(if atom || copy.trim() == text.trim() { copy } else { format!("({copy})") })
+    })
+}
+
+/// Etter at rad `removed` (fra 1) er fjernet: referansene til radene etter får nye numre, og
+/// referanser til den fjernede raden peker ingen steder.
+pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
+    for row in rows.iter_mut().skip(removed - 1) {
+        let renumbered = map_marks_outside_text::<std::convert::Infallible>(&row.input, '$', |n| {
+            Ok(match n {
+                n if n == removed => "$0".to_owned(),
+                n if n > removed => format!("${}", n - 1),
+                n => format!("${n}"),
+            })
+        });
+        row.input = renumbered.unwrap_or_default();
+    }
+}
+
+// Visning i grafikken.

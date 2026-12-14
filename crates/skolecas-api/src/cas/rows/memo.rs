@@ -1,0 +1,134 @@
+//! Inngangen til utregningen utenfra (`evaluate`) og hukommelsen mellom endringer (`Stamp`, `Memo`).
+//! Eier ikke selve utregningen (`compute`) eller hva som kan spilles av (`reuse`).
+
+use super::compute::{Pass, compute, pass};
+use super::reuse::{Last, Reuse};
+use super::row::Row;
+use crate::CasRowDto;
+use crate::cas::engine::SymbolicCas;
+use crate::cas::names::Names;
+use skolecas_doc::{AngleUnit, AnswerForm, Language, Rounding};
+use skolecas_geo::Construction;
+
+pub(crate) fn evaluate(
+    rows: &[Row],
+    c: &Construction,
+    cas: &SymbolicCas,
+    form: AnswerForm,
+) -> Vec<CasRowDto> {
+    compute(rows, c, cas, form).0
+}
+
+/// Alt radsvarene regnes ut av.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Stamp {
+    /// Hvilket dokument; nummeret på innholdet begynner på nytt i et nytt.
+    pub generation: u64,
+    /// Nummeret på innholdet i konstruksjonen ([`Construction::revision`]).
+    pub revision: u64,
+    /// Nummeret på det som er felles for flatene (oppgavene og valgene i dokumentet).
+    pub frame: u64,
+    /// Vinkelenheten i konstruksjonen. Den kan byttes uten at innholdet får nytt nummer.
+    pub degrees: bool,
+    /// Valgene svarene skrives etter.
+    pub rounding: Rounding,
+    pub answer_form: AnswerForm,
+    pub angle_unit: AngleUnit,
+    pub language: Language,
+}
+
+/// Radene slik de sist ble regnet ut. Svaret på en endring, øyeblikksbildet etter den og
+/// sikkerhetskopien spør alle om de samme radene. Etter en endring regnes bare radene som kan
+/// være berørt, ut på nytt ([`Reuse`]).
+#[derive(Default)]
+pub(crate) struct Memo {
+    last: Option<Last>,
+    /// Ganger radene er gjennomgått.
+    #[cfg(test)]
+    pub computed: usize,
+    /// Radene som ble regnet ut i siste gjennomgang.
+    #[cfg(test)]
+    pub redone: usize,
+}
+
+impl Memo {
+    /// Radene `rows` for innholdet `stamp`, regnet ut når de ikke huskes.
+    #[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
+    pub(crate) fn get(
+        &mut self,
+        stamp: Stamp,
+        rows: &[Row],
+        c: &Construction,
+        cas: &SymbolicCas,
+        form: AnswerForm,
+    ) -> Vec<CasRowDto> {
+        if let Some(last) = &self.last
+            && last.stamp == stamp
+        {
+            return last.dtos.clone();
+        }
+        let previous = self.last.take();
+        let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
+        let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
+        let at = reuse.map(|r| r.at);
+        let (all, objects, names) = match (reused, previous, at) {
+            (Some(all), Some(previous), Some(at)) => {
+                // Bare objektene som er endret, kopieres på nytt.
+                let mut objects = previous.objects;
+                let mut at = at.into_iter().peekable();
+                for (i, o) in c.objects().enumerate() {
+                    if at.next_if_eq(&i).is_some() {
+                        objects[i] = o.clone();
+                    }
+                }
+                #[cfg(debug_assertions)]
+                same_as_full(&all, rows, c, form);
+                let names = previous.names.kept(&all.redone);
+                (all, objects, names)
+            }
+            _ => {
+                let all =
+                    pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+                (all, c.objects().cloned().collect(), Names::default())
+            }
+        };
+        #[cfg(test)]
+        {
+            self.computed += 1;
+            self.redone = all.redone.iter().filter(|r| **r).count();
+        }
+        let dtos = all.dtos.clone();
+        self.last = Some(Last {
+            stamp,
+            dtos: all.dtos,
+            traces: all.traces,
+            objects,
+            figure_definitions: all.figure_definitions,
+            owned: all.owned,
+            view: c.search_view(),
+            names,
+        });
+        dtos
+    }
+
+    /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.
+    #[expect(clippy::expect_used, reason = "kalles bare etter Memo::get, som setter last")]
+    pub(crate) fn names(&mut self) -> &mut Names {
+        &mut self.last.as_mut().expect("radene er regnet ut").names
+    }
+}
+
+/// Radene som er spilt av, er de samme som en ny utregning av alt gir (bare i debug-bygg, så
+/// testene og e2e prøver gjenbruken). Utregningen bruker en egen motor uten hukommelse, så et
+/// husket svar ikke kan skjule en feil.
+#[cfg(debug_assertions)]
+#[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
+fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm) {
+    let fresh = SymbolicCas::default();
+    let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+    for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
+        assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
+    }
+    assert_eq!(reused.dtos.len(), full.dtos.len());
+    assert_eq!(reused.results, full.results, "svarene radene gir videre (`$n`)");
+}

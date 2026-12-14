@@ -1,0 +1,345 @@
+//! Svaret til rader figuren eier: kjeglesnitt og sirkler (`conic_answer`, `circle_answer`), gradervisning
+//! og om en rad er en figurrad. Eier ikke den vanlige utregningen (`run`).
+
+use super::locals::Locals;
+use super::measure::{exact_form, measured};
+use super::object_rows::value_of;
+use super::reading::{UNKNOWNS, known_name};
+use super::row::Row;
+use super::run::Outcome;
+use super::sync::drawn_by_cas;
+use crate::CasMode;
+use crate::cas::engine::{self, shown};
+use crate::cas::engine::{Definitions, SymbolicCas};
+use crate::format;
+use crate::result;
+use crate::{ResultSign, ValueDto};
+use skolecas_expr::Expr;
+use skolecas_expr::Message;
+use skolecas_expr::commands::{self};
+use skolecas_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
+use skolecas_geo::{angles, symbolic};
+
+/// Feilene motoren gir for en kommando som bygger en figur: den regner ikke med punkter som skal
+/// konstrueres, likninger som argument, tekst plassert i figuren, en regresjon den ikke kjenner
+/// eller lister den ikke tar (`Histogram` med klassegrenser og frekvenser, L4-C-5).
+pub(super) const FIGURE_ERRORS: [&str; 5] =
+    ["cas.notList", "cas.notPoint", "cas.notRelation", "cas.notText", "fit.input"];
+
+/// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
+/// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med
+/// riktig antall argumenter og bare kjente navn. Raden blir en figurrad; en skrivefeil i et navn
+/// står fortsatt som feil.
+pub(super) fn builds_figure(
+    saved: &Row,
+    full: &Expr,
+    outcome: &Outcome,
+    c: &Construction,
+    locals: &Locals,
+) -> bool {
+    let Some(error) = &outcome.error else { return false };
+    if !FIGURE_ERRORS.contains(&error.code.as_str()) {
+        return false;
+    }
+    // Raden viser et objekt (`w = u + v` med vektorer): figuren har det motoren ikke kunne regne.
+    if saved.object(c).is_some() {
+        return true;
+    }
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
+        other => other,
+    };
+    let Expr::Call { name, args } = value else { return false };
+    commands::named(name).any(|r| r.owner() != commands::Owner::Cas && r.arity.accepts(args.len()))
+        && value
+            .free_symbols()
+            .iter()
+            .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals))
+}
+
+/// En rad som viser en vinkel (`α := Vinkel(A, B, C)` fra vinkelverktøyet), svarer med gradtegn:
+/// `90°`, som vinkelen i figuren. Det gjelder i gradmodus og i Standard, som regner i radianer men
+/// viser målte vinkler i grader (T2-C-2); der endres bare visningen, og radene under regner med
+/// radianene. Et tall skrevet uten objekt (`Vinkel((1, 0), (0, 1))`) svarer fortsatt med tallet.
+pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) -> Outcome {
+    let object = saved.object(c).filter(|o| o.kind == ObjectKind::Angle);
+    let standard = !c.degrees() && !format::radians();
+    let Some(result) =
+        outcome.result.as_ref().filter(|_| object.is_some() && (c.degrees() || standard))
+    else {
+        return outcome;
+    };
+    // I Standard er svaret i radianer og avrundet; gradene tas av vinkelen i figuren, med alle
+    // sifrene. Tegnet (`≈`) er det radianene fikk.
+    let degrees = |e: &Expr| -> Option<Expr> {
+        let e = match standard {
+            true => {
+                let v = object?.value.as_number()?.to_degrees();
+                format::short_expr(&Expr::Number(skolecas_expr::Number::decimal(v)?))
+            }
+            false => e.clone(),
+        };
+        Some(Expr::Unary { op: skolecas_expr::UnaryOp::Degree, expr: Box::new(e) })
+    };
+    // Svaret er `α = 90` eller bare `90`.
+    let read = match angles::degree_form(result) {
+        Expr::Assign { name, params: None, pieces }
+            if pieces.len() == 1 && pieces[0].value.free_symbols().is_empty() =>
+        {
+            match degrees(&pieces[0].value) {
+                Some(value) => Expr::assign(name, None, value),
+                None => return outcome,
+            }
+        }
+        Expr::Equation { lhs, rhs } if rhs.free_symbols().is_empty() => match degrees(&rhs) {
+            Some(rhs) => Expr::Equation { lhs, rhs: Box::new(rhs) },
+            None => return outcome,
+        },
+        number @ Expr::Number(_) => match degrees(&number) {
+            Some(value) => value,
+            None => return outcome,
+        },
+        _ => return outcome,
+    };
+    if outcome.error.is_some() {
+        return outcome;
+    }
+    let value = shown(&read);
+    if let Some(line) = outcome.lines.first_mut() {
+        line.value = value.clone();
+    }
+    outcome.output = Some(value);
+    outcome
+}
+
+/// En funksjon definert med `Hvis` (`h(x) := Hvis(x < 1, x, 2)`): vilkåret kan ikke avgjøres før
+/// funksjonen brukes, så definisjonen står som den er skrevet i stedet for som feil. Grenen velges
+/// når en senere rad setter inn et tall.
+pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
+    matches!(full, Expr::Assign { params: Some(_), .. })
+        && outcome.error.as_ref().is_some_and(|e| e.code == "cas.ifUndecided")
+}
+
+/// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
+/// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
+/// svarer med verdien i figuren.
+pub(super) fn figure_outcome(
+    saved: &Row,
+    kept: Outcome,
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+    circle: &mut Option<Expr>,
+) -> Outcome {
+    let mut outcome = Outcome { lines: Vec::new(), ..kept };
+    let object = saved.object(c);
+    if let Some((equation, exact, expr)) =
+        object.and_then(|o| circle_answer(c, o.id, cas, definitions))
+    {
+        *circle = Some(expr);
+        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, equation.clone())];
+        outcome.output = Some(equation);
+    } else if let Some((equation, exact)) = object.and_then(|o| crate::space::equation(&o.value)) {
+        // Et plan eller en kule svarer med likningen, som sirkelen (R3).
+        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, equation.clone())];
+        outcome.output = Some(equation);
+    } else if let Some(o) = object.filter(|o| {
+        matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector)
+            && o.value.is_defined()
+    }) && let Some(value) = crate::object::decimal_value(o)
+    {
+        // `≈` bare når siffer er falt bort, som for andre svar: midtpunktet av (0, 0) og (4, 0)
+        // er (2, 0).
+        let sign =
+            if shows_exactly(&value, &o.value) { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, value.clone())];
+        outcome.output = Some(value);
+    }
+    outcome
+}
+
+/// Likningen til kjeglesnittet raden eier, på formen eleven har valgt i radmenyen
+/// (`conic_form`, spor M1). En figurrad (`k := Ellipse(F, G, P)`) svarer alltid med likningen,
+/// som en sirkel gjør; en likningsrad (`x^2/9 + y^2/4 = 1`) står med motorens svar til eleven
+/// velger generell form.
+pub(super) fn conic_answer(
+    saved: &Row,
+    c: &Construction,
+    is_figure: bool,
+) -> Option<(ValueDto, ResultSign)> {
+    let object = saved.object(c)?;
+    let skolecas_geo::GeoValue::Conic(conic) = &object.value else { return None };
+    if !is_figure && !object.style.look.general_form {
+        return None;
+    }
+    match crate::conic::exact(object) {
+        Some(equation) => Some((equation, ResultSign::Gives)),
+        None => crate::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx)),
+    }
+}
+
+/// `true` når tallene `value` viser, er koordinatene i figuren, uten avrunding.
+fn shows_exactly(value: &ValueDto, figure: &skolecas_geo::GeoValue) -> bool {
+    use skolecas_geo::GeoValue as V;
+    let coordinates = match figure {
+        V::Point(p) => [p.x, p.y],
+        V::Vector { start, end } => [end.x - start.x, end.y - start.y],
+        _ => return false,
+    };
+    let Ok(Expr::Tuple(items)) = skolecas_expr::parse(&value.text) else { return false };
+    let env = skolecas_expr::EmptyEnv;
+    items.len() == 2
+        && items.iter().zip(coordinates).all(|(item, exact)| {
+            skolecas_expr::eval_f64(item, &env)
+                .is_ok_and(|shown| (shown - exact).abs() <= 1e-12 * exact.abs().max(1.0))
+        })
+}
+
+/// Tallet slik det skrives: heltall som heltall, ellers som desimaltall.
+pub(super) fn written(v: f64) -> Option<Expr> {
+    if v.fract() == 0.0 && v.abs() < 1e15 {
+        return Some(Expr::int(v as i64));
+    }
+    skolecas_expr::Number::decimal(v).map(Expr::Number)
+}
+
+/// Likningen til sirkelen `id`, og om den er eksakt. Er sentrum og punktet (eller radien) skrevet
+/// inn eller frie punkter, regner motoren den eksakt, med navnene objektene er skrevet med; ellers
+/// er det tallene i figuren, avrundet.
+fn circle_answer(
+    c: &Construction,
+    id: ObjectId,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Option<(ValueDto, bool, Expr)> {
+    use skolecas_expr::BinaryOp::{Add, Pow, Sub};
+    let object = c.get(id)?;
+    if object.kind != ObjectKind::Circle {
+        return None;
+    }
+    let exact = || {
+        let square = |e: Expr| Expr::binary(Pow, e, Expr::int(2));
+        // Et punkt skrevet som tallpar, eller et objekt som kan skrives slik.
+        let point = |e: &Expr| match e {
+            Expr::Tuple(items) if items.len() == 2 => Some(items.clone()),
+            Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
+                Expr::Tuple(items) if items.len() == 2 => Some(items),
+                _ => None,
+            },
+            _ => None,
+        };
+        let object_point = |id: &ObjectId| {
+            let object = c.get(*id)?;
+            match object.definition {
+                // Et fritt punkt står med koordinatene slik de vises (`1.23`), ikke som brøker.
+                Built::FreePoint { x, y } => Some(vec![written(x)?, written(y)?]),
+                _ => point(&Expr::Symbol(object.name.clone())),
+            }
+        };
+        let (center, second, through) = match &object.definition {
+            Built::CircleCenterPoint { center, through } => {
+                (object_point(center)?, None, Some(object_point(through)?))
+            }
+            Built::CircleCenterRadius { center, radius } => {
+                (object_point(center)?, Some(radius.clone()), None)
+            }
+            Built::Inline(def) => {
+                let Some(Expr::List(args)) = object.definition.expr() else { return None };
+                let center = point(args.first()?)?;
+                match def.tool() {
+                    "CircleCenterPoint" => (center, None, Some(point(args.get(1)?)?)),
+                    "CircleCenterRadius" => (center, Some(args.get(1)?.clone()), None),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        let square_of_radius = match (through, second) {
+            (Some(b), _) => {
+                let side = |i: usize| square(Expr::binary(Sub, b[i].clone(), center[i].clone()));
+                Expr::binary(Add, side(0), side(1))
+            }
+            (None, Some(radius)) => square(radius),
+            _ => return None,
+        };
+        let [cx, cy] = <[Expr; 2]>::try_from(center).ok()?;
+        // Som i en vanlig rad: står det desimaltall i spørsmålet, skrives svaret med desimaler.
+        let simple = |e: Expr| {
+            let e = measured(&e, c, definitions);
+            let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
+            // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret.
+            let display = if skolecas_cas::has_decimal(&e) {
+                skolecas_cas::decimalize(&answer, engine::DIGITS).ok()
+            } else {
+                None
+            };
+            Ok::<_, Message>((shown(display.as_ref().unwrap_or(&answer)), answer))
+        };
+        let inner = |name: &str, at: Expr| {
+            let symbol = Expr::symbol(name);
+            let (display, term) = simple(Expr::binary(Sub, symbol.clone(), at)).ok()?;
+            Some(((term != symbol).then_some(display), term))
+        };
+        let (radius_display, radius) = simple(square_of_radius).ok()?;
+        let (x, dx) = inner("x", cx)?;
+        let (y, dy) = inner("y", cy)?;
+        let display = crate::object::circle_form(x, y, radius_display);
+        Some((display, Expr::equation(Expr::binary(Add, square(dx), square(dy)), radius)))
+    };
+    if let Some((equation, expr)) = exact() {
+        return Some((equation, true, expr));
+    }
+    match &object.value {
+        skolecas_geo::GeoValue::Circle { center, radius } => {
+            let term = |n: &str, v: f64| {
+                Some(Expr::binary(
+                    Pow,
+                    Expr::binary(Sub, Expr::symbol(n), symbolic::number(v).ok()?),
+                    Expr::int(2),
+                ))
+            };
+            let expr = Expr::equation(
+                Expr::binary(Add, term("x", center.x)?, term("y", center.y)?),
+                symbolic::number(radius * radius).ok()?,
+            );
+            Some((crate::object::circle_equation(*center, *radius), false, expr))
+        }
+        _ => None,
+    }
+}
+
+/// En rad som viser en figur laget med en konstruksjonskommando (`c = Sirkel(A, B)`). Motoren har
+/// ikke noe svar på den, så raden står som den er skrevet.
+pub(super) fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
+    use ObjectKind as K;
+    let Some(object) = saved.object(c) else { return false };
+    let (name, kind) = (object.name.as_str(), Some(object.kind));
+    let figure = matches!(
+        kind,
+        Some(
+            K::Line
+                | K::Segment
+                | K::Ray
+                | K::Circle
+                | K::Polygon
+                | K::Conic
+                | K::Arc
+                | K::Sector
+                | K::Locus
+        )
+    );
+    let value = value_of(expr, name).unwrap_or(expr);
+    // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet.
+    let points = kind == Some(K::List)
+        && matches!(value, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
+    points || (figure && matches!(value, Expr::Call { .. }))
+}
+
+/// En rad som tegnes av en CAS-kommando ([`drawn_by_cas`]): motoren svarer på den først, og den
+/// blir en figurrad bare når motoren ikke kan (`Tangent(C, c, 1)` fra et punkt til en sirkel).
+pub(super) fn answered_by_cas(saved: &Row, full: &Expr, c: &Construction) -> bool {
+    let name = saved.shown_name(c).unwrap_or_default();
+    matches!(value_of(full, name).unwrap_or(full), Expr::Call { name, .. } if drawn_by_cas(name))
+}

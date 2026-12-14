@@ -1,0 +1,43 @@
+//! De nummererte CAS-radene: `$n`-referanser, definisjoner som senere rader ser, og raden vist i
+//! grafikken som et objekt i konstruksjonen. Hver fil eier ett ansvar; kartet står i
+//! `docs/ARCHITECTURE.md` og i `//!`-linjen øverst i filene.
+
+mod compute;
+mod figure_answer;
+mod figure_notes;
+mod give_rows;
+mod groups;
+mod locals;
+mod measure;
+mod memo;
+mod object_rows;
+mod parse;
+mod point_rows;
+mod reading;
+mod references;
+mod removal;
+mod reuse;
+mod row;
+mod run;
+mod source;
+mod surface;
+mod sync;
+
+pub(crate) use give_rows::{
+    follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
+};
+pub(crate) use groups::{Groups, companions};
+pub(crate) use locals::{Locals, locals_before};
+pub(crate) use measure::measured;
+pub(crate) use memo::{Memo, Stamp, evaluate};
+pub(crate) use object_rows::{adopt, defined_names, rename_rows, value_of};
+pub(crate) use parse::{edit_latex, parse_row};
+pub(crate) use point_rows::follow_points;
+#[cfg(test)]
+pub(crate) use point_rows::number_form;
+pub(crate) use references::copy_outputs;
+pub(crate) use removal::{Removal, removal, remove_rows};
+pub(crate) use row::{Row, RowError};
+pub(crate) use source::{follows_text, graphics_source, graphics_sources, same_command};
+pub(crate) use surface::fits_surface;
+pub(crate) use sync::{drawable, set_shown, show_on_enter, sync, sync_references, withdraw};
