@@ -1248,6 +1248,19 @@ fn run(
         },
         false => result,
     });
+    // I gradmodus avrundes vinkelfunksjoner med ukjente av det eksakte svaret, mens `π/180` ennå
+    // kan strykes (L4-C-2).
+    let degree_source = match mode {
+        CasMode::Numeric => carried.as_ref(),
+        _ => exact_answer.as_ref(),
+    };
+    let answer = match degree_source {
+        Some(exact) if c.degrees() && angles::has_free_angle(exact) => answer.map(|result| {
+            let decimal = |e: &Expr| skolecas_cas::decimalize(e, cas_engine::DIGITS);
+            angles::decimal_in_degrees(exact, &decimal).unwrap_or(result)
+        }),
+        _ => answer,
+    };
     match answer {
         Ok(result) => {
             let question = cas_engine::with_functions(&asked, definitions);
