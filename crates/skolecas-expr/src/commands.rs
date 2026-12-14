@@ -1309,4 +1309,56 @@ mod tests {
             assert_eq!(PRECEDENCE.iter().filter(|o| **o == c.owner()).count(), 1);
         }
     }
+
+    /// Hva raden betyr, uavhengig av hvilken motor som eier den: navnet på operasjonen. Regnearkets
+    /// `Stdev` er det samme som listens `Deviation`.
+    fn meaning(op: Op) -> String {
+        match op {
+            Op::Construction { tag, .. } => tag.to_owned(),
+            Op::Sheet(SheetOp::Stdev) => "Deviation".to_owned(),
+            Op::Sheet(SheetOp::StdevSample) => "DeviationSample".to_owned(),
+            other => {
+                let text = format!("{other:?}");
+                text.split_once('(').map_or(text.clone(), |(_, rest)| {
+                    rest.trim_end_matches(')').split([' ', '{']).next().unwrap_or("").to_owned()
+                })
+            }
+        }
+    }
+
+    /// B21: store og små bokstaver er samme kommando. To skrivemåter som bare skiller seg i
+    /// store og små bokstaver, må derfor bety det samme (`sum` og `Sum`, `antall` og `Antall`).
+    /// Samme skrivemåte hos flere eiere er et annet spørsmål: motorene velger på argumentene.
+    #[test]
+    fn spellings_differing_only_in_case_mean_the_same() {
+        let mut by_folded: HashMap<String, HashMap<&str, BTreeSet<String>>> = HashMap::new();
+        for c in COMMANDS {
+            for name in c.spellings() {
+                by_folded
+                    .entry(name.to_lowercase())
+                    .or_default()
+                    .entry(name)
+                    .or_default()
+                    .insert(meaning(c.op));
+            }
+        }
+        let mut clashes = Vec::new();
+        for (folded, spellings) in &by_folded {
+            let meanings: BTreeSet<&String> = spellings.values().flatten().collect();
+            if spellings.len() > 1 && meanings.len() > 1 {
+                clashes.push(format!("{folded}: {spellings:?}"));
+            }
+        }
+        assert!(clashes.is_empty(), "{clashes:#?}");
+    }
+
+    /// Prøver at testen over finner en kollisjon: `Areal` og `areal` med ulik betydning.
+    #[test]
+    fn the_meaning_test_sees_a_clash() {
+        let a = meaning(Op::Measure(MeasureOp::Area));
+        let b = meaning(Op::Measure(MeasureOp::Distance));
+        assert_ne!(a, b);
+        assert_eq!(meaning(Op::Sheet(SheetOp::Sum)), meaning(Op::List(ListOp::Sum)));
+        assert_eq!(meaning(Op::Sheet(SheetOp::Stdev)), meaning(Op::List(ListOp::Deviation)));
+    }
 }

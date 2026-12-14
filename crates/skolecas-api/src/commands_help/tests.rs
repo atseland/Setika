@@ -731,27 +731,35 @@ fn every_command_name_of_every_engine_is_read_as_a_call() {
     assert!(failures.is_empty(), "{} navn:\n{}", failures.len(), failures.join("\n"));
 }
 
-/// Alle skrivemåter, med små bokstaver, virker i de samme feltene som med de registrerte.
+/// Alle skrivemåter, med bare små eller bare store bokstaver, virker i de samme feltene som med de registrerte.
 #[test]
-fn every_command_works_in_lower_case_in_every_field() {
+fn every_command_works_in_lower_and_upper_case_in_every_field() {
     let mut failures = Vec::new();
+    let constants: BTreeSet<&str> = skolecas_expr::constant_names().collect();
     for entry in entries() {
         for name in entry.all_names() {
-            let lower = name.to_lowercase();
-            // `r2` er en celle.
-            if lower == "r2" {
-                continue;
-            }
-            for (index, example) in entry.examples.iter().enumerate() {
-                if spelled(entry, example.line, &lower) == example.line {
+            for lower in [name.to_lowercase(), name.to_uppercase()] {
+                // `r2` er en celle, `Π` er ikke `π`. Konstantene, koordinatene og skrivemåtene bare regnearket
+                // har, er andre navn med store bokstaver (`E`, `X`).
+                if lower == "r2"
+                    || !name.is_ascii() && lower != name.to_lowercase()
+                    || lower != name.to_lowercase()
+                        && (constants.contains(name.to_lowercase().as_str())
+                            || NOT_CALLS.contains(&name.to_lowercase().as_str()))
+                {
                     continue;
                 }
-                for field in Field::in_mask(example.contexts) {
-                    // Bare skrivemåter som virker med registrert skrivemåte, prøves.
-                    if run(entry, index, field, Some(name)).is_ok()
-                        && let Err(why) = run(entry, index, field, Some(&lower))
-                    {
-                        failures.push(format!("{field:?} {lower}: {} -> {why}", example.line));
+                for (index, example) in entry.examples.iter().enumerate() {
+                    if spelled(entry, example.line, &lower) == example.line {
+                        continue;
+                    }
+                    for field in Field::in_mask(example.contexts) {
+                        // Bare skrivemåter som virker med registrert skrivemåte, prøves.
+                        if run(entry, index, field, Some(name)).is_ok()
+                            && let Err(why) = run(entry, index, field, Some(&lower))
+                        {
+                            failures.push(format!("{field:?} {lower}: {} -> {why}", example.line));
+                        }
                     }
                 }
             }
