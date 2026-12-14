@@ -305,6 +305,10 @@ export const launchedFile = (): Promise<boolean> =>
 export const openLaunchedFile = (): Promise<{ done: boolean }> =>
   reported(invoke<{ done: boolean }>("open_launched"));
 
+/** Glem fila systemet ba appen åpne (etter «Gjenopprett» skal det gjenopprettede arbeidet stå). */
+export const forgetLaunchedFile = (): Promise<void> =>
+  inApp ? reported(invoke<void>("forget_launched")) : Promise.resolve();
+
 /** Vis systemets utskriftsdialog. */
 export const printPage = (): Promise<void> =>
   inApp ? invoke<void>("print_page") : Promise.resolve(window.print());

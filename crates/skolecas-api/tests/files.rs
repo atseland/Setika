@@ -718,3 +718,37 @@ fn a_copy_gets_its_own_name_and_does_not_overwrite_the_changed_file() {
     assert_eq!(fs::read(&path).unwrap(), from_a, "fila fra A er urørt");
     assert!(dir.join("Øving æøå (kopi).skcas").exists());
 }
+
+/// Husker mappen velgeren ble bedt om å starte i, og avbryter.
+struct StartsIn(Mutex<Vec<Option<PathBuf>>>);
+
+impl FileChooser for StartsIn {
+    fn open_path(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn save_path(&self, _: &str) -> Option<PathBuf> {
+        panic!("Lagre som skal oppgi mappen")
+    }
+
+    fn save_path_in(&self, dir: Option<&Path>, _: &str) -> Option<PathBuf> {
+        self.0.lock().unwrap().push(dir.map(Path::to_path_buf));
+        None
+    }
+}
+
+// R3 T1-C-2: etter et dobbeltklikk går fila forbi velgeren, så systemets «sist brukte mappe» er en
+// annen. Lagre som og «Lagre som kopi» starter i mappen dokumentet ligger i.
+#[test]
+fn save_as_starts_in_the_folder_of_the_document() {
+    let dir = TempDir::new();
+    let path = dir.join("Ola.skcas");
+    let host = Mutex::new(Host::new(None));
+    let chooser = StartsIn(Mutex::default());
+    call_file(&host, "save", json!({}), &chooser).unwrap();
+    host.lock().unwrap().save_to(path.clone()).unwrap();
+    call_file(&host, "save", json!({ "saveAs": true }), &chooser).unwrap();
+    call_file(&host, "save", json!({ "saveAs": true, "copy": true }), &chooser).unwrap();
+    let folder = Some(path.parent().unwrap().to_path_buf());
+    assert_eq!(*chooser.0.lock().unwrap(), [None, folder.clone(), folder]);
+}

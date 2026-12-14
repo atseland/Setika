@@ -946,6 +946,7 @@
   "filemenu.button": "Meny",
   "filemenu.hint": "Arkiv: opne eller lagre dokument",
   "filemenu.recent": "Nyleg brukte filer",
+  "filemenu.webNote": "Nettlesarversjon: ingen tryggleikskopi, og filer og oppsett blir ikkje hugsa. Lagre (last ned) sjølv.",
   "filemenu.shift": "Skift",
   "filemenu.saved": "Lagra «{name}».",
   "row.rename": "Gi nytt namn …",

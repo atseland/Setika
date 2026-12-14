@@ -300,6 +300,43 @@ fn export_pdf_writes_what_the_webview_printed() {
     assert_eq!(export(&host, &revision, 2, &cancel), Ok(json!({ "done": false })));
 }
 
+/// Husker mappen PDF-velgeren ble bedt om å starte i, og avbryter.
+struct StartsIn(Mutex<Vec<Option<PathBuf>>>);
+
+impl FileChooser for StartsIn {
+    fn open_path(&self) -> Option<PathBuf> {
+        None
+    }
+
+    fn save_path(&self, _: &str) -> Option<PathBuf> {
+        panic!("PDF-en skal oppgi mappen")
+    }
+
+    fn save_path_in(&self, dir: Option<&std::path::Path>, _: &str) -> Option<PathBuf> {
+        self.0.lock().unwrap().push(dir.map(PathBuf::from));
+        None
+    }
+}
+
+// R3 T1-C-2: PDF-velgeren starter i mappen dokumentet ligger i, når det har en fil.
+#[test]
+fn the_pdf_chooser_starts_in_the_folder_of_the_document() {
+    let dir = TempDir::new();
+    let document = dir.join("Ola.skcas");
+    let host = Mutex::new(Host::new(None));
+    let chooser = StartsIn(Mutex::default());
+    let export = |host: &Mutex<Host>| {
+        let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+        let args = json!({ "revision": revision, "pages": 1 });
+        call_file(host, "export_pdf", args, &chooser).unwrap()
+    };
+    assert_eq!(export(&host), json!({ "done": false }));
+    host.lock().unwrap().save_to(document.clone()).unwrap();
+    assert_eq!(export(&host), json!({ "done": false }));
+    let folder = document.parent().map(PathBuf::from);
+    assert_eq!(*chooser.0.lock().unwrap(), [None, folder]);
+}
+
 #[test]
 fn a_blank_print_is_printed_again_and_never_replaces_a_file() {
     let dir = TempDir::new();

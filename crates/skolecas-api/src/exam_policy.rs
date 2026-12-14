@@ -122,6 +122,10 @@ impl FileChooser for Watched<'_> {
         self.show(|c| c.save_path(suggested))
     }
 
+    fn save_path_in(&self, dir: Option<&std::path::Path>, suggested: &str) -> Option<PathBuf> {
+        self.show(|c| c.save_path_in(dir, suggested))
+    }
+
     fn open_tools_path(&self) -> Option<PathBuf> {
         self.show(|c| c.open_tools_path())
     }

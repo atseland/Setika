@@ -3,7 +3,7 @@
 // unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -131,12 +131,22 @@ impl Dialogs<'_> {
         self.shown(|| dialog.blocking_pick_file())?.into_path().ok()
     }
 
-    fn pick_save(&self, (name, extensions): policy::Filter, suggested: &str) -> Option<PathBuf> {
+    /// `dir`: mappen velgeren starter i; uten den velger systemet (som regel mappen sist brukt).
+    fn pick_save(
+        &self,
+        (name, extensions): policy::Filter,
+        dir: Option<&Path>,
+        suggested: &str,
+    ) -> Option<PathBuf> {
         #[cfg(feature = "e2e-webdriver")]
         if let Some(path) = selftest::next_path() {
             return path;
         }
-        let dialog = self.0.dialog().file().add_filter(name, extensions).set_file_name(suggested);
+        let mut dialog =
+            self.0.dialog().file().add_filter(name, extensions).set_file_name(suggested);
+        if let Some(dir) = dir {
+            dialog = dialog.set_directory(dir);
+        }
         self.shown(|| dialog.blocking_save_file())?.into_path().ok()
     }
 }
@@ -147,7 +157,11 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.pick_save(filter(suggested, self.language()), suggested)
+        self.pick_save(filter(suggested, self.language()), None, suggested)
+    }
+
+    fn save_path_in(&self, dir: Option<&Path>, suggested: &str) -> Option<PathBuf> {
+        self.pick_save(filter(suggested, self.language()), dir, suggested)
     }
 
     fn open_tools_path(&self) -> Option<PathBuf> {
@@ -159,7 +173,7 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn save_csv_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.pick_save(CSV_FILTER, suggested)
+        self.pick_save(CSV_FILTER, None, suggested)
     }
 
     fn open_python_path(&self) -> Option<PathBuf> {
@@ -167,7 +181,7 @@ impl FileChooser for Dialogs<'_> {
     }
 
     fn save_python_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.pick_save(filter(suggested, self.language()), suggested)
+        self.pick_save(filter(suggested, self.language()), None, suggested)
     }
 
     /// Webviewen skriver ut til en midlertidig fil, som leses og fjernes.
@@ -289,6 +303,13 @@ async fn open_launched(app: AppHandle) -> Result<Value, ErrorDto> {
         return Ok(serde_json::json!({ "done": false }));
     };
     after_queued(app, move |_, host| launch::open(host, path)).await
+}
+
+/// Glem fila systemet ba om. Etter «Gjenopprett» står det gjenopprettede arbeidet; åpnes fila rett
+/// etterpå, kunne «Ikke lagre» før byttet slette både arbeidet og sikkerhetskopien (R3 T1-C-6).
+#[tauri::command]
+fn forget_launched(launched: State<'_, Launched>) {
+    launched.take();
 }
 
 /// Systemets utskriftsdialog for innholdet i vinduet.
@@ -554,18 +575,10 @@ compile_error!("featuren `e2e-webdriver` er bare for debug-bygg (ikke --release)
 
 #[expect(clippy::expect_used, reason = "kan ikke appen starte, er det ingenting å vise feilen i")]
 pub fn run() {
-    let builder = tauri::Builder::default();
-    // Windows: et dobbeltklikk mens appen kjører, starter en ny kopi; den gir fila hit og avslutter.
-    // Pluginen skal registreres først. Ikke i selvtest og e2e, der flere kopier kjører samtidig.
-    #[cfg(not(target_os = "macos"))]
-    let builder = if selftest::temp_data() {
-        builder
-    } else {
-        builder.plugin(tauri_plugin_single_instance::init(launch::second_instance))
-    };
-    // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`.
+    // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`. Et dobbeltklikk
+    // mens appen kjører, starter en ny kopi på Windows, med eget vindu (brukerens valg 2026-12-14, Q4).
     let cwd = std::env::current_dir().unwrap_or_default();
-    let builder = builder
+    let builder = tauri::Builder::default()
         .manage(Launched::new(launch::from_args(std::env::args_os(), &cwd)))
         .plugin(tauri_plugin_dialog::init())
         // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
@@ -645,6 +658,7 @@ pub fn run() {
             open_notice_link,
             launched_file,
             open_launched,
+            forget_launched,
             #[cfg(feature = "e2e-webdriver")]
             selftest::e2e_next_path,
             selftest::selftest_config,
@@ -664,6 +678,7 @@ pub fn run() {
             open_notice_link,
             launched_file,
             open_launched,
+            forget_launched,
             #[cfg(feature = "e2e-webdriver")]
             selftest::e2e_next_path
         ])
