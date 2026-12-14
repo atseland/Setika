@@ -19,7 +19,7 @@
 //
 // e2e/help.test.mjs kjører hvert eksempel i appen og sjekker at alle tekster finnes på alle språk.
 import type { Language } from "../../i18n";
-import data from "../pythonHelp.json";
+import data from "./pythonHelp.json";
 
 export type Localized<T> = Record<Language, T>;
 

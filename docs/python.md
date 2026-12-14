@@ -14,7 +14,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 | --- | --- |
 | Kjøringen: runner, worker, protokoll, delt minne, `skolepy*.py` | `ui/src/python/` |
 | Panelet og delkomponentene | `ui/src/components/Python*.tsx` |
-| Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python*.ts` (`pythonHelp.json`, `pythonMembers.json`) |
+| Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python/python*.ts` (`pythonHelp.json`, `pythonMembers.json`) |
 | Skjermleserkanal, resultatmodell, figurtekst, arkbilde, turtle-tegning | `ui/src/python/{announcer,consoleModel,figureText,sheetImage,turtleScene}.ts` |
 | Stil (bare SkoleCAS' fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
 | Språktekster | `python.*`-nøklene i `ui/src/i18n/{nb,nn,en}.json`, og `panel.python`, `app.python` |
@@ -55,7 +55,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 
 ### F1-hjelpen for Python
 
-- **Kilden er `ui/src/components/pythonHelp.json`** (61 oppføringer, nb/nn/en). Samme fil leses av
+- **Kilden er `ui/src/components/python/pythonHelp.json`** (61 oppføringer, nb/nn/en). Samme fil leses av
   `commands_help/python.rs` (`include_str!`) og av `e2e/python-help.test.mjs`, som kjører hvert
   eksempel i Pyodide. Rediger bare den fila.
 - **Python-navnene ligger utenfor registeret** (`ENTRIES`, forslag, `is_registered`, søk i

@@ -1,4 +1,4 @@
-//! Python-kategorien i kommandohjelpen. Innholdet ligger i `ui/src/components/pythonHelp.json`,
+//! Python-kategorien i kommandohjelpen. Innholdet ligger i `ui/src/components/python/pythonHelp.json`,
 //! som også e2e-testen kjører eksemplene fra; den fila er eneste kilde.
 //!
 //! Python-navnene (`sum`, `min`, `sqrt` …) ligger bevisst utenfor `registry::ENTRIES`: kommandonavn
@@ -13,7 +13,7 @@ use skolecas_doc::Language;
 use super::complete::fold;
 use super::{Category, ExampleDto, HelpDto, HelpItem, SignatureDto};
 
-const SOURCE: &str = include_str!("../../../../ui/src/components/pythonHelp.json");
+const SOURCE: &str = include_str!("../../../../ui/src/components/python/pythonHelp.json");
 
 /// Forstavelsen på id-ene til Python-oppføringene.
 pub(super) const PREFIX: &str = "python:";

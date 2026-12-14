@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 export const LANGUAGES = ["nb", "nn", "en"];
 export const help = JSON.parse(
-  readFileSync(new URL("../src/components/pythonHelp.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../src/components/python/pythonHelp.json", import.meta.url), "utf8"),
 );
 
 /** Programmene i et eksempel: ett felles, eller ett per språk (like versjoner kjøres én gang). */

@@ -7,7 +7,7 @@
 // rangering), så `np.lin` gir linspace før linalg, men `np.li` aldri `polyfit` før `linalg`.
 import type { Completion } from "@codemirror/autocomplete";
 import { pythonLanguage } from "@codemirror/lang-python";
-import help from "../pythonHelp.json";
+import help from "./pythonHelp.json";
 import { importsIn } from "./pythonImports";
 import data from "./pythonMembers.json";
 
