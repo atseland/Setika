@@ -181,7 +181,7 @@ impl Sheet {
         }
         match self.value(c) {
             Value::Number(v) => v.to_string(),
-            Value::Text(_) => neutralized(self.display_text(c)),
+            Value::Text(_) | Value::Interval(..) => neutralized(self.display_text(c)),
             _ => self.display_text(c),
         }
     }

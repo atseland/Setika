@@ -52,6 +52,11 @@ export const sheetApi = {
   structure: (rows: boolean, remove: boolean, at: number, count: number) =>
     call("sheet_structure", { rows, delete: remove, at, count }),
   columnWidth: (col: number, width: number | null) => call("sheet_column_width", { col, width }),
+  style: (range: string, property: string, value: string) =>
+    call("sheet_style", { range, property, value }),
+  chart: (args: { range: string; kind: string; title: string; x: string; y: string }) =>
+    call("sheet_chart", args),
+  exportExcel: () => call("sheet_export_xlsx"),
   bold: (range: string, bold: boolean) => call("sheet_bold", { range, bold }),
   makeList: (range: string, points: boolean) => call("sheet_make_list", { range, points }),
   usePoints: (range: string) => call("sheet_use_points", { range }),

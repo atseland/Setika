@@ -5,6 +5,39 @@ use super::*;
 pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Sheet,
+        &["OG", "AND"],
+        &[f(S, &["Vilkår", "Vilkår", "…"])],
+        [
+            "Alle vilkårene må være sanne.",
+            "Alle vilkåra må vere sanne.",
+            "All conditions must be true.",
+        ],
+        &[ex(S, "OG(1 < 2, 2 < 3)")],
+    ),
+    command(
+        Category::Sheet,
+        &["ELLER", "OR"],
+        &[f(S, &["Vilkår", "Vilkår", "…"])],
+        [
+            "Minst ett vilkår må være sant.",
+            "Minst eitt vilkår må vere sant.",
+            "At least one condition must be true.",
+        ],
+        &[ex(S, "ELLER(1 < 2, 2 > 3)")],
+    ),
+    command(
+        Category::Sheet,
+        &["Avrund"],
+        &[f(S, &["Tall", "Tall"])],
+        [
+            "Avrunder til valgt antall desimaler.",
+            "Rundar av til valt tal på desimalar.",
+            "Rounds to the chosen number of decimal places.",
+        ],
+        &[ex(S, "Avrund(1.234, 2)")],
+    ),
+    command(
+        Category::Sheet,
         &["Antall", "Count"],
         &[
             f(S, &["Område"]),

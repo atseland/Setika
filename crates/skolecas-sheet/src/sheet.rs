@@ -22,6 +22,7 @@ pub enum Value {
     /// Alltid et endelig tall.
     Number(f64),
     Text(String),
+    Interval(String, f64, f64),
     Error(CellError),
 }
 
@@ -55,11 +56,12 @@ pub(crate) struct Cell {
 /// Les et tall skrevet med desimalpunktum. `nan` og `inf` er ikke tall.
 pub fn parse_number(s: &str) -> Option<f64> {
     let s = s.trim().replace('−', "-");
+    let (s, scale) = s.strip_suffix('%').map_or((s.as_str(), 1.), |n| (n.trim(), 100.));
     let allowed = |c: char| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E');
     if !s.chars().all(allowed) || !s.chars().any(|c| c.is_ascii_digit()) {
         return None;
     }
-    s.parse::<f64>().ok().filter(|v| v.is_finite())
+    s.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v / scale)
 }
 
 /// Tallet skrevet med punktum, når teksten er ett tall med komma som desimaltegn. Slik tekst leses
@@ -131,6 +133,27 @@ pub struct Segment {
     index: u32,
 }
 
+fn interval(raw: &str) -> Option<Value> {
+    let text = raw.trim();
+    if !text.starts_with(['[', '<', '⟨'])
+        || !text.ends_with([']', '>', '⟩'])
+        || !text.contains([',', ';'])
+    {
+        return None;
+    }
+    let mut parts = text
+        .trim_start_matches(['[', '<', '⟨'])
+        .trim_end_matches([']', '>', '⟩'])
+        .split([',', ';']);
+    let parse = |s: &str| s.trim().replace('−', "-").parse::<f64>().ok().filter(|x| x.is_finite());
+    let a = parse(parts.next()?)?;
+    let b = parse(parts.next()?);
+    Some(match b {
+        Some(b) if b > a && parts.next().is_none() => Value::Interval(raw.to_owned(), a, b),
+        _ => Value::Error(CellError::Syntax(skolecas_expr::msg!("cell.interval"))),
+    })
+}
+
 static EMPTY: Value = Value::Empty;
 
 impl Sheet {
@@ -157,7 +180,7 @@ impl Sheet {
         match self.value(c) {
             Value::Number(v) => Some(*v),
             Value::Empty | Value::Error(_) => Some(f64::NAN),
-            Value::Text(_) => None,
+            Value::Text(_) | Value::Interval(..) => None,
         }
     }
 
@@ -168,7 +191,21 @@ impl Sheet {
 
     /// Teksten cellen viser når dokumentet har valgt `precision`.
     pub fn display_with(&self, c: CellRef, precision: Precision) -> String {
-        self.text_of(c, |v, decimals| format_number(v, decimals, precision))
+        let f = self.format(c);
+        self.text_of(c, |v, decimals| {
+            let mut text = format_number(if f.percent { v * 100. } else { v }, decimals, precision);
+            if f.thousands && text.is_ascii() && !text.contains('e') {
+                let end = text.find('.').unwrap_or(text.len());
+                let start = usize::from(text.starts_with('-'));
+                for at in (start + 1..end).rev().skip(2).step_by(3) {
+                    text.insert(at, ' ');
+                }
+            }
+            if f.percent {
+                text.push('%');
+            }
+            text
+        })
     }
 
     /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
@@ -181,7 +218,7 @@ impl Sheet {
         match self.value(c) {
             Value::Empty => String::new(),
             Value::Number(v) => number(*v, self.format(c).decimals),
-            Value::Text(t) => t.clone(),
+            Value::Text(t) | Value::Interval(t, ..) => t.clone(),
             Value::Error(e) => e.code().to_owned(),
         }
     }
@@ -212,7 +249,21 @@ impl Sheet {
     ) -> Vec<CellRef> {
         let mut changed = Vec::new();
         for (c, input) in inputs {
-            self.store(c, input.as_ref());
+            let input = input.as_ref();
+            if self.format(c).percent
+                && !input.trim_end().ends_with('%')
+                && parse_number(input).is_some()
+            {
+                self.store(c, &format!("{}%", input.trim_end()));
+            } else {
+                self.store(c, input);
+            }
+            if input.trim_end().ends_with('%')
+                && let Some(cell) = self.cells.get_mut(&c)
+                && matches!(cell.content, Content::Number(_))
+            {
+                cell.format.percent = true;
+            }
             changed.push(c);
         }
         self.recalculate_from(changed, external)
@@ -343,6 +394,7 @@ impl Sheet {
             Content::Blank => Arc::default(),
             _ => input.into(),
         };
+
         cell.content = content;
         self.link(c);
         self.prune(c);
@@ -560,6 +612,9 @@ impl Sheet {
         match self.cells.get(&c).map(|x| &x.content) {
             None | Some(Content::Blank) => Value::Empty,
             Some(Content::Number(v)) => Value::Number(*v),
+            Some(Content::Text(t)) if !self.input(c).starts_with('\'') => {
+                interval(t).unwrap_or_else(|| Value::Text(t.to_string()))
+            }
             Some(Content::Text(t)) => Value::Text(t.to_string()),
             Some(Content::Formula(f)) => match &f.expr {
                 Ok(expr) => Scope::new(self, external).sharing(shared).value(expr),

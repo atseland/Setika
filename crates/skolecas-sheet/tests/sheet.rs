@@ -532,3 +532,34 @@ fn long_cycle_does_not_overflow() {
     s.set(at("A1"), "1", &EmptyEnv);
     assert_eq!(num(&s, "A2500"), 2500.0);
 }
+
+#[test]
+fn exam_formulas_and_intervals() {
+    let mut s = Sheet::new();
+    for (raw, want) in [
+        ("25%", "25%"),
+        ("=round(1.237, 2)", "1.24"),
+        ("=round(1.005, 2)", "1.01"),
+        ("0–10", "0–10"),
+        ("0-10", "0-10"),
+        ("=Hvis(OG(1<2;2<3);Hvis(ELLER(1>2;3>2);round(1.237;2);0);0)", "1.24"),
+        ("[0,5, 1>", "#SYNTAKS"),
+        ("⟨-2; 4]", "⟨-2; 4]"),
+    ] {
+        s.set_format(at("A1"), Default::default());
+        s.set(at("A1"), raw, &EmptyEnv);
+        assert_eq!(s.display_text(at("A1")), want, "{raw}: {:?}", s.value(at("A1")));
+    }
+    assert!(matches!(s.value(at("A1")), Value::Interval(_, -2., 4.)));
+}
+
+#[test]
+fn review_percent_reentry() {
+    let mut s = Sheet::new();
+    s.set(at("A1"), "25%", &EmptyEnv);
+    s.set(at("A1"), "30", &EmptyEnv);
+    assert_eq!(s.display_text(at("A1")), "30%");
+    assert_eq!(num(&s, "A1"), 0.3);
+    s.set(at("A1"), "=2/5", &EmptyEnv);
+    assert_eq!(s.display_text(at("A1")), "40%");
+}

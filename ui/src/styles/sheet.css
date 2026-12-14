@@ -336,3 +336,58 @@ dialog:has(.stats) .dialog-subtitle {
   font-family: var(--font-mono);
   font-size: 17px;
 }
+
+.sheet-tools,
+.sheet-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-options {
+  flex-basis: 100%;
+}
+
+.sheet-options .felt {
+  width: auto;
+  max-width: 180px;
+}
+
+.sheet-divider {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding-inline: 12px;
+  border-top: 2px solid var(--blekk);
+  background: var(--papir);
+  cursor: default;
+}
+
+.sheet-chart {
+  position: absolute;
+  z-index: 5;
+  width: 480px;
+  border: 1px solid var(--kant-tydelig);
+  background: white;
+  color: var(--navy);
+  cursor: move;
+  touch-action: none;
+}
+
+.sheet-chart > button {
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: inherit;
+}
+
+.sheet-chart-svg {
+  display: block;
+  width: 100%;
+  font-family: var(--font-tekst);
+}

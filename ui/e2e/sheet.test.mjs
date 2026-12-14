@@ -45,8 +45,10 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   };
   const paste = async (at, text) => {
     await t.rpc("sheet_paste", { cell: at, text });
-    // Grensesnittet henter innholdet på nytt etter sine egne endringer; en lasting gjør det samme.
-    await t.reload();
+    // Åpne panelet på nytt etter direkte motorkall. Webmotoren tilhører siden og
+    // mister hele arket hvis siden lastes på nytt.
+    if (WEB) await t.app("2D");
+    else await t.reload();
     await open();
   };
   const menu = async (name, item) => {
@@ -58,6 +60,33 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   };
   const points = async (id) =>
     (await t.drawList()).filter((i) => i.type === "point" && i.object === id).map((i) => i.pos);
+
+  it("viser formler, låser med F4 og legger inn skille uten å flytte celler", async () => {
+    await open();
+    await formula().fill("=B1");
+    await formula().press("F4");
+    await formula().press("Enter");
+    await t.idle();
+    assert.equal(await copy("A1", true), "=$B$1");
+    await t.page.getByRole("button", { name: "Vis formler" }).click();
+    await shows("A1", "=$B$1");
+    await menu("A1", "Deloppgave over raden");
+    await t.page.locator(".sheet-divider").waitFor();
+    await shows("A1", "=$B$1");
+  });
+  it("tegner histogram med riktige klassebredder", async () => {
+    await paste("A1", "[0, 5>\t10\n[5, 15>\t10");
+    await goTo("A1:B2");
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await t.page.locator(".sheet-options select").selectOption("histogram");
+    await t.page.locator(".sheet-options button").click();
+    const bars = t.page.locator(".sheet-chart rect");
+    await bars.first().waitFor();
+    const [a, b] = await bars.evaluateAll((nodes) =>
+      nodes.map((n) => n.getBoundingClientRect().toJSON()),
+    );
+    assert.ok(Math.abs(b.width / a.width - 2) < 0.01 && Math.abs(a.height / b.height - 2) < 0.01);
+  });
 
   // Solid 2-grunnlaget (fase1-funn R4): dobbeltklikk redigerer cellen som ble klikket, også med Skift
   // holdt nede (da står den forrige aktive cellen igjen etter pekertrykket).
@@ -202,7 +231,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     );
   });
 
-  it("viser kontaktfeil i statistikkdialogen og kan hente tall igjen", async () => {
+  it("viser kontaktfeil i statistikkdialogen og kan hente tall igjen", {
+    skip: webSkip("motoren kjører lokalt uten HTTP-kall til /rpc"),
+  }, async () => {
     await open();
     await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
     await goTo("A1:B4");
@@ -373,6 +404,19 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await cell("A1").count(), 0);
     await key("Control+ArrowUp");
     await shows("A1", "1");
+  });
+
+  it("eksporterer og åpner XLSX med formler", async () => {
+    await paste("A1", "4\t=A1*3");
+    const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    await t.rpc("test_set_dialog_path", { name: "ut.xlsx" });
+    await tools.getByRole("button", { name: "Eksporter XLSX" }).click();
+    await t.until(() => existsSync(join(t.work, "ut.xlsx")), "Excel-filen");
+    assert.equal(readFileSync(join(t.work, "ut.xlsx")).subarray(0, 2).toString(), "PK");
+    await goTo("A4");
+    await tools.getByRole("button", { name: "Importer CSV" }).click();
+    await shows("B4", "12");
+    assert.equal(await copy("B4", true), "=A4*3");
   });
 
   it("leser CSV med semikolon, skriver med komma og punktum, og lagrer arket i dokumentet", async () => {

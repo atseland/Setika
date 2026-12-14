@@ -101,7 +101,7 @@ pub use names::{engine_command_names, is_reserved_command_name};
 pub use primitives::{GeoPrimitive, Label, Shape};
 pub use record::{LoadError, Record};
 pub use shapes::{ArcValue, ShapeDef};
-pub use sheet::SheetCell;
+pub use sheet::{SheetCell, SheetChart, SheetExtras};
 pub use skolecas_num::Viewport;
 pub use skolecas_sheet as spreadsheet;
 pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};

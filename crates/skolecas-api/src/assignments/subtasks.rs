@@ -46,7 +46,7 @@ pub struct Subtask {
 }
 
 /// Radene i oppgaven ordnet etter deloppgave. Radene uten bokstav står først (når det finnes
-/// noen), så bokstavene i den rekkefølgen de først står, i 2D og så i 3D. En bokstav uten rader
+/// noen), så bokstavene alfabetisk. En bokstav uten rader
 /// er med. Samme bokstav to ganger i en logg samler radene under den samme deloppgaven. Tomme
 /// rader og selve merkene er ikke med.
 pub fn group<'a>(logs: impl IntoIterator<Item = (SurfaceKind, Vec<&'a str>)>) -> Vec<Subtask> {
@@ -72,6 +72,7 @@ pub fn group<'a>(logs: impl IntoIterator<Item = (SurfaceKind, Vec<&'a str>)>) ->
     if groups[0].rows.is_empty() {
         groups.remove(0);
     }
+    groups.sort_by(|a, b| a.letter.cmp(&b.letter));
     groups
 }
 
@@ -113,7 +114,143 @@ impl Session {
         let borrowed =
             logs.iter().map(|(kind, inputs)| (*kind, inputs.iter().map(String::as_str).collect()));
         let all = logs.iter().flat_map(|(_, inputs)| inputs.iter().map(String::as_str));
-        Subtasks { groups: group(borrowed), next: next_letter(all).map(|c| c.to_string()) }
+        let mut groups = group(borrowed);
+        let markers = &self.construction_of(SurfaceKind::Plane).sheet_extras().markers;
+        for l in markers.values() {
+            if !groups.iter().any(|g| g.letter.as_ref() == Some(l)) {
+                groups.push(Subtask { letter: Some(l.clone()), rows: vec![] });
+            }
+        }
+        groups.sort_by(|a, b| a.letter.cmp(&b.letter));
+        let extra: Vec<_> = markers.values().map(|l| format!("{l})")).collect();
+        Subtasks {
+            groups,
+            next: next_letter(all.chain(extra.iter().map(String::as_str))).map(|c| c.to_string()),
+        }
+    }
+}
+
+#[derive(serde::Deserialize, Serialize)]
+pub(crate) struct Rename {
+    from: String,
+    to: String,
+    move_answer: bool,
+    figures: [Option<skolecas_doc::ViewportBounds>; 2],
+    paired: bool,
+    id: u64,
+}
+impl Session {
+    pub(crate) fn rename_subtask(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> Result<(), skolecas_expr::Message> {
+        use skolecas_expr::msg;
+        for l in [from, to] {
+            if !skolecas_doc::is_subtask_letter(l) {
+                return Err(msg!("answer.badLetter", letter = l));
+            }
+        }
+        if from == to {
+            return Ok(());
+        }
+        if !self.subtasks().groups.iter().any(|g| g.letter.as_deref() == Some(from)) {
+            return Err(msg!("answer.badLetter", letter = from));
+        }
+        let answers = [from, to].map(|l| self.frame.answers.get(l).cloned());
+        if answers.iter().all(|a| a.as_ref().is_some_and(|s| !s.trim().is_empty())) {
+            return Err(msg!("answer.mergeConflict"));
+        }
+        let figures = [from, to].map(|l| self.frame.figures.get(l).cloned());
+        let old = from.chars().next();
+        let paired =
+            self.construction_of(SurfaceKind::Space).rows().iter().any(|r| marker(&r.input) == old);
+        let step = Rename {
+            from: from.into(),
+            to: to.into(),
+            move_answer: answers[1].as_ref().is_none_or(|s| s.trim().is_empty()),
+            figures,
+            paired,
+            id: self.document_revision(),
+        };
+        let tag =
+            format!("rename:{}", serde_json::to_string(&step).map_err(|_| msg!("sheetRange"))?);
+        self.end_gesture();
+        for kind in SurfaceKind::ALL {
+            if kind == SurfaceKind::Space && !paired {
+                continue;
+            }
+            let c = &mut self.surface_mut_of(kind).construction;
+            let before = c.revision();
+            c.begin_group();
+            let mut rows = c.rows().to_vec();
+            for r in &mut rows {
+                if marker(&r.input) == old {
+                    r.input = format!("{to})");
+                }
+            }
+            c.set_rows(rows);
+            if kind == SurfaceKind::Plane {
+                let mut extras = c.sheet_extras().clone();
+                for l in extras.markers.values_mut() {
+                    if l == from {
+                        *l = to.into();
+                    }
+                }
+                c.set_sheet_extras(extras).map_err(|e| e.message())?;
+            }
+            c.end_group();
+            if before == c.revision() {
+                c.remember_document(tag.clone());
+            } else {
+                c.tag_step(tag.clone());
+            }
+        }
+        self.apply_rename(&step, true);
+        Ok(())
+    }
+    fn apply_rename(&mut self, step: &Rename, forward: bool) {
+        // Svar og utsnitt kan være redigert etter navnebyttet. Flytt dagens innhold.
+        let (from, to) = if forward { (&step.from, &step.to) } else { (&step.to, &step.from) };
+        if step.move_answer
+            && let Some(text) = self.frame.answers.remove(from)
+        {
+            self.frame.answers.insert(to.clone(), text);
+        }
+        if step.figures[0].is_some() || step.figures[1].is_none() {
+            if let Some(bounds) = self.frame.figures.remove(from) {
+                self.frame.figures.insert(to.clone(), bounds);
+            }
+            if !forward && let Some(old) = step.figures[1] {
+                self.frame.figures.insert(from.clone(), old);
+            }
+        }
+    }
+    pub(crate) fn move_rename(&mut self, step: Rename, redo: bool) -> bool {
+        let target = if redo { &step.to } else { &step.from };
+        if step.move_answer && self.frame.answers.get(target).is_some_and(|a| !a.trim().is_empty())
+        {
+            return false;
+        }
+        if step.paired
+            && self.construction_of(SurfaceKind::Plane).document_step(redo)
+                != self.construction_of(SurfaceKind::Space).document_step(redo)
+        {
+            return false;
+        }
+        for kind in SurfaceKind::ALL {
+            if kind == SurfaceKind::Space && !step.paired {
+                continue;
+            }
+            let c = &mut self.surface_mut_of(kind).construction;
+            if redo {
+                c.redo();
+            } else {
+                c.undo();
+            }
+        }
+        self.apply_rename(&step, redo);
+        true
     }
 }
 

@@ -215,7 +215,7 @@ fn restore_layout(loaded: &Task, out: &mut Task) {
         _ => Map::new(),
     };
     for (name, value) in before {
-        if name != "formats" && name != "widths" {
+        if name != "formats" && name != "widths" && name != "extras" {
             layout.entry(name.clone()).or_insert_with(|| value.clone());
         }
     }

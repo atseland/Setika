@@ -524,3 +524,84 @@ fn exam_pdf_export_and_cancel_are_logged_without_ending_the_exam() {
     assert_eq!(log.matches("Filvelger åpnet").count(), 2, "{log}");
     assert_eq!(log.matches("Filvelger lukket").count(), 2, "{log}");
 }
+
+#[test]
+fn rename_groups_both_logs_sheet_and_answer_in_one_step() {
+    use skolecas_api::SurfaceKind;
+    let mut h = Host::new(None);
+    put(&mut h.session, "c)");
+    put(&mut h.session, "a)");
+    h.session.set_surface(SurfaceKind::Space);
+    put(&mut h.session, "c)");
+    h.session.set_surface(SurfaceKind::Plane);
+    rpc(&mut h, "sheet_style", json!({"range":"A3","property":"marker","value":"c"}));
+    h.session.answer_set("c", "tekst".into()).unwrap();
+    let rename = |h: &mut Host, to: &str| {
+        rpc(h, "sheet_style", json!({"range":"c","property":"rename","value":to}))
+    };
+    assert!(rename(&mut h, "b")["error"].is_null());
+    let groups = h.session.subtasks().groups;
+    assert_eq!(groups.iter().filter_map(|g| g.letter.as_deref()).collect::<Vec<_>>(), ["a", "b"]);
+    assert_eq!(h.session.answer_view().sections[1].answer.as_deref(), Some("tekst"));
+    assert_eq!(h.session.sheet_view(0, 4, 0, 2).markers, [(2, "b".to_string())]);
+    h.session.answer_set("b", "etter endring".into()).unwrap();
+    assert!(h.session.undo());
+    assert_eq!(h.session.answer_view().sections[1].answer.as_deref(), Some("etter endring"));
+    for kind in SurfaceKind::ALL {
+        assert_eq!(h.session.construction_of(kind).rows()[0].input, "c)");
+    }
+    assert!(h.session.redo());
+    assert!(h.session.undo());
+    h.session.answer_set("a", "behold".into()).unwrap();
+    assert_eq!(rename(&mut h, "a")["error"]["code"], "answer.mergeConflict");
+}
+
+#[test]
+fn formatted_sheet_and_charts_survive_reopening() {
+    let dir = TempDir::new();
+    let mut h = Host::new(None);
+    rpc(&mut h, "answer_attachments", json!({"sheet":true}));
+    h.session
+        .sheet_paste("A1", "Gruppe\tAntall\tAndre\nA\t1000\t2\nB\t2000\t3\nC\t=25/100")
+        .unwrap();
+    for (range, property, value) in [
+        ("A2", "marker", "b"),
+        ("B2", "thousands", "1"),
+        ("B2", "background", "#bafaf0"),
+        ("B2", "border", "1"),
+        ("B4", "percent", "1"),
+        ("B4", "decimals", "2"),
+    ] {
+        assert!(
+            rpc(&mut h, "sheet_style", json!({ "range":range,"property":property,"value":value }))
+                ["error"]
+                .is_null()
+        );
+    }
+    for kind in ["column", "grouped", "stacked", "line", "pie"] {
+        let range = if matches!(kind, "column" | "pie") { "A1:B3" } else { "A1:C3" };
+        assert!(
+            rpc(
+                &mut h,
+                "sheet_chart",
+                json!({"kind":kind,"range":range,"x":"X","y":"Y","title":"T"})
+            )["error"]
+                .is_null()
+        );
+    }
+    let path = dir.join("diagram.skcas");
+    h.save_to(path.clone()).unwrap();
+    let mut other = Host::new(None);
+    other.open(path).unwrap();
+    let task = &view(&mut other).tasks[0];
+    assert_eq!(task.charts.len(), 5);
+    assert_eq!(task.markers, [(1, "b".to_string())]);
+    assert_eq!(task.charts[1].series, ["Antall", "Andre"]);
+    let cells = task.sheet.as_ref().unwrap();
+    let cell = cells.iter().find(|c| c.row == 1 && c.col == 1).unwrap();
+    assert_eq!(cell.text, "1 000");
+    assert!(cell.border && cell.background == Some(0xbafaf0));
+    let percent = cells.iter().find(|c| c.row == 3 && c.col == 1).unwrap();
+    assert_eq!(percent.formula.as_deref(), Some("=25/100"));
+    assert_eq!(percent.text, "25.00%");
+}

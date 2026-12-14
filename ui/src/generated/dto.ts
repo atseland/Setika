@@ -539,7 +539,7 @@ export interface Done {
   done: boolean;
 }
 
-/** Svaret på en CSV-import. */
+/** Svaret på en regnearkimport. */
 export interface CsvImport {
   /** `false` når brukeren avbrøt filvelgeren. */
   done: boolean;
@@ -760,6 +760,11 @@ export interface DeliveryCell {
   row: number;
   col: number;
   text: string;
+  formula: string | null;
+  bold: boolean;
+  border: boolean;
+  background: number | null;
+  align: string;
 }
 
 /** En oppgave i PDF-en. */
@@ -767,6 +772,8 @@ export interface DeliveryTask {
   source: number;
   camera: Orbit | null;
   sheet: DeliveryCell[] | null;
+  markers: [number, string][];
+  charts: ChartView[];
   python: string | null;
   name: string;
   sections: DeliverySection[];
@@ -1148,6 +1155,19 @@ export type Align = "auto" | "left" | "center" | "right";
 /** Hva en celle inneholder. */
 export type CellKind = "number" | "text" | "error" | "empty";
 
+export interface ChartView {
+  col: number;
+  row: number;
+  kind: string;
+  title: string;
+  x: string;
+  y: string;
+  labels: string[];
+  series: string[];
+  values: number[][];
+  widths: number[];
+}
+
 export interface CellDto {
   col: number;
   row: number;
@@ -1157,6 +1177,11 @@ export interface CellDto {
   text: string;
   kind: CellKind;
   bold: boolean;
+  border: boolean;
+  background: number | null;
+  percent: boolean;
+  thousands: boolean;
+  decimals: number | null;
   /** `left`, `center`, `right` eller `auto`. */
   align: Align;
 }
@@ -1174,6 +1199,9 @@ export interface Selection {
 }
 
 export interface SheetView {
+  markers: [number, string][];
+  next: string | null;
+  charts: ChartView[];
   /** Cellene med innhold i utsnittet. */
   cells: CellDto[];
   /** Antall rader og kolonner fra `A1` til siste celle med innhold. */

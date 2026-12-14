@@ -317,6 +317,16 @@ pub(crate) struct Shift {
     pub count: u16,
 }
 
+impl CellRange {
+    /// Følg samme innsetting eller sletting som et område i en formel.
+    pub fn shifted(self, rows: bool, delete: bool, at: u16, count: u16) -> Option<Self> {
+        let spec = |cell| RefSpec { cell, abs_col: false, abs_row: false };
+        let shift = Shift { rows, delete, at, count };
+        let (a, b) = shift.range(spec(self.start()), spec(self.end()))?;
+        Some(Self::new(a.cell, b.cell))
+    }
+}
+
 impl Shift {
     fn index(self, c: CellRef) -> u16 {
         if self.rows { c.row() } else { c.col() }

@@ -1,4 +1,4 @@
-//! CSV-filer inn og ut av regnearket.
+//! CSV- og Excel-filer inn og ut av regnearket.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -14,7 +14,7 @@ use crate::storage::files::done;
 use crate::wire::{arguments, reply};
 use crate::{ErrorDto, Host};
 
-/// Svaret på en CSV-import.
+/// Svaret på en regnearkimport.
 #[derive(Debug, Clone, Serialize)]
 pub struct CsvImport {
     /// `false` når brukeren avbrøt filvelgeren.
@@ -117,6 +117,20 @@ pub(crate) fn import_file(
     let a: Cell = arguments(args)?;
     let document = lock(host).document();
     let Some(path) = chooser.open_csv_path() else { return done(false) };
+    if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
+        let bytes = skolecas_doc::read_up_to(&path, skolecas_doc::MAX_FILE_BYTES)
+            .map_err(|_| msg!("sheet.xlsxRead"))?;
+        if bytes.len() as u64 > skolecas_doc::MAX_FILE_BYTES {
+            return Err(msg!("sheetTooLarge"));
+        }
+        let mut host = lock(host);
+        host.require_reading()?;
+        host.same_document(document)?;
+        let notice = deep::run(&mut host.session, |s| {
+            s.on_plane(|p| super::xlsx::import(p, bytes, &a.cell))
+        })??;
+        return reply(CsvImport { done: true, notice });
+    }
     let text = read_csv(&path)?;
     let notice = lock(host).import_csv(&a.cell, &text, document)?;
     reply(CsvImport { done: true, notice })
@@ -124,19 +138,30 @@ pub(crate) fn import_file(
 
 pub(crate) fn export_file(
     host: &Mutex<Host>,
-    _: &str,
+    command: &str,
     _: Value,
     chooser: &dyn FileChooser,
 ) -> Result<Value, Message> {
+    let xlsx = command == "sheet_export_xlsx";
     let (suggested, document) = {
         let host = lock(host);
         let name = host.document_state().name;
         let name = name.unwrap_or_else(|| host.untitled());
-        (format!("{name}.csv"), host.document())
+        (format!("{name}.{}", if xlsx { "xlsx" } else { "csv" }), host.document())
     };
     let Some(path): Option<PathBuf> = chooser.save_csv_path(&suggested) else {
         return done(false);
     };
+    if xlsx {
+        let bytes = {
+            let host = lock(host);
+            host.same_document(document)?;
+            super::xlsx::export(host.session.construction_of(crate::SurfaceKind::Plane))
+                .map_err(|_| msg!("sheet.xlsxWrite"))?
+        };
+        crate::storage::appdata::write(&path, &bytes)?;
+        return done(true);
+    }
     // Merket først i filen gjør at regneark leser den som UTF-8.
     let text = {
         let mut host = lock(host);

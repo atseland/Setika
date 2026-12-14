@@ -27,6 +27,7 @@ import { orbit } from "../../space/orbit";
 import { calmRevision, fail, refresh, taskList } from "../../state";
 import { inform } from "../../state/toast";
 import { reasonText } from "../../backend/transport";
+import RenameSubtask from "../sheet/RenameSubtask";
 import AdjustFigure from "../view/AdjustFigure";
 import { deliveryMode } from "../../answers/delivery";
 import Formula from "../common/Formula";
@@ -153,6 +154,7 @@ function Section(props: { section: AnswerSection }) {
         {(shown) => (
           <h3>
             {label(shown())}
+            <RenameSubtask letter={shown()} />
             <Show when={props.section.missing && !draftOf(shown())?.trim()}>
               <span class="answer-missing">{t("answers.missingOne")}</span>
             </Show>

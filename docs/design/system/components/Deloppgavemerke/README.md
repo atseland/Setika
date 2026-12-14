@@ -10,3 +10,13 @@ Merket for en deloppgave, som `a)`, `b)` eller `c)`, skrevet som en vanlig rad i
 - **Samme bokstav to ganger:** står bokstaven alt over i loggen, får merket en kort merknad (`.cas-subtask-again`) om at radene under også hører til den deloppgaven.
 - **Ny deloppgave:** over inntastingsfeltet i CAS står knappen «Ny deloppgave *d*)» (`.cas-new-subtask`, Alt+D) med neste ledige bokstav. Den legger merket nederst.
 - **Videre:** besvarelsen (se Besvarelse) har en seksjon per bokstav, og oppgavefanen får en prikk når en deloppgave mangler svar.
+
+## Regneark
+
+Brukeren har valgt et skille over en rad fra radmenyen. Skillet har ingen adresse og påvirker ingen cellereferanser. «Endre navn» på skillet gjelder både arket og CAS-loggene. To deloppgaver kan slås sammen hvis høyst én har tekstsvar.
+
+I `SheetPanel` veksler «Vis formler» mellom verdier og formeltekst. F4 veksler mellom de fire låsingene av en cellereferanse. «Format» styrer desimaler, prosent, tusenskille, justering, fet skrift, bakgrunn og kantlinjer.
+
+Agentens forslag for datautveksling er å lese det første arket i en XLSX-fil fra markert celle. Importen tar med innhold og støttede formler. Andre formler blir synlig tekst med varsel. Eksporten tar også med formatering og diagrammer.
+
+I «Diagram» velger eleven type og aksenavn. Første kolonne gir etiketter, de øvrige gir tallserier. Histogram bruker intervaller og frekvens. Søylene har klassebredde på x-aksen og frekvenstetthet på y-aksen. Brukeren har valgt redigerbare Excel-diagrammer og bilde som reserve for histogram med negative eller ikke-heltallige grenser.

@@ -123,12 +123,14 @@ export type Command =
   | "set_view_state"
   | "sheet_address"
   | "sheet_bold"
+  | "sheet_chart"
   | "sheet_clear"
   | "sheet_clip"
   | "sheet_column_width"
   | "sheet_copy"
   | "sheet_copy_paste"
   | "sheet_export_csv"
+  | "sheet_export_xlsx"
   | "sheet_fill"
   | "sheet_import_csv"
   | "sheet_make_list"
@@ -136,6 +138,7 @@ export type Command =
   | "sheet_paste_clip"
   | "sheet_set"
   | "sheet_structure"
+  | "sheet_style"
   | "sheet_use_points"
   | "sheet_view"
   | "space_move_point"
@@ -187,6 +190,7 @@ export const FILE_COMMANDS: readonly Command[] = [
   "export_protocol",
   "export_pdf",
   "sheet_import_csv",
+  "sheet_export_xlsx",
   "sheet_export_csv",
   "python_open_file",
   "python_export_file",

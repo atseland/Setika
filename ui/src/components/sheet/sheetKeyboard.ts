@@ -27,6 +27,28 @@ export function sheetKeyboard(
 
   /** Tastene mens en celle redigeres, også i formellinjen. */
   function editorKeys(event: KeyboardEvent, current: Editing) {
+    if (event.key === "F4" && current.text.trimStart().startsWith("=")) {
+      event.preventDefault();
+      const field = event.currentTarget as HTMLInputElement;
+      const pos = field.selectionStart ?? 0;
+      for (const match of current.text.matchAll(
+        /(?<![\w$])(\$?)([A-Za-z]{1,2})(\$?)([1-9]\d{0,3})(?![\w(])/g,
+      )) {
+        const [ref, colLock, col, rowLock, row] = match;
+        const start = match.index;
+        if (
+          pos < start ||
+          pos > start + ref.length ||
+          current.text.slice(0, start).split('"').length % 2 === 0
+        )
+          continue;
+        const next = (!colLock ? "$" : "") + col + (colLock === rowLock ? "$" : "") + row;
+        field.setRangeText(next, start, start + ref.length, "end");
+        cell.setText(field.value);
+        break;
+      }
+      return;
+    }
     const arrow = ARROWS[event.key];
     if (event.key === "Enter") finish(0, event.shiftKey ? -1 : 1);
     else if (event.key === "Tab") finish(event.shiftKey ? -1 : 1, 0);

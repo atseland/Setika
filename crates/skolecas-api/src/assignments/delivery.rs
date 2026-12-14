@@ -13,6 +13,7 @@ use skolecas_doc::{Header, MAX_HEADER_CHARS, UnknownFields};
 use skolecas_expr::{Message, msg};
 
 use crate::assignments::answers::OrphanAnswer;
+use crate::panels::sheet::ChartView;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
 
@@ -62,6 +63,11 @@ pub struct DeliveryCell {
     pub row: u16,
     pub col: u16,
     pub text: String,
+    pub formula: Option<String>,
+    pub bold: bool,
+    pub border: bool,
+    pub background: Option<u32>,
+    pub align: String,
 }
 
 /// En oppgave i PDF-en.
@@ -71,6 +77,8 @@ pub struct DeliveryTask {
     pub source: u64,
     pub camera: Option<OrbitState>,
     pub sheet: Option<Vec<DeliveryCell>>,
+    pub markers: Vec<(u16, String)>,
+    pub charts: Vec<ChartView>,
     pub python: Option<String>,
     pub name: String,
     pub sections: Vec<DeliverySection>,
@@ -163,8 +171,30 @@ impl Session {
         let sheet = view.attach_sheet.then(|| {
             let data = self.construction_of(SurfaceKind::Plane).sheet();
             data.cells()
-                .filter(|cell| !data.input(*cell).is_empty())
+                .filter(|cell| {
+                    !data.input(*cell).is_empty()
+                        || data.format(*cell).border
+                        || data.format(*cell).background.is_some()
+                })
                 .map(|cell| DeliveryCell {
+                    formula: data
+                        .input(cell)
+                        .trim_start()
+                        .starts_with('=')
+                        .then(|| data.input(cell).to_owned()),
+                    bold: data.format(cell).bold,
+                    border: data.format(cell).border,
+                    background: data.format(cell).background,
+                    align: match data.format(cell).align {
+                        skolecas_geo::spreadsheet::Align::Auto
+                            if data.value(cell).number().is_some() =>
+                        {
+                            "right".into()
+                        }
+                        skolecas_geo::spreadsheet::Align::Center => "center".into(),
+                        skolecas_geo::spreadsheet::Align::Right => "right".into(),
+                        _ => "left".into(),
+                    },
                     row: cell.row(),
                     col: cell.col(),
                     text: data.display_with(cell, crate::format::precision()),
@@ -175,6 +205,18 @@ impl Session {
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),
+            markers: self
+                .construction_of(SurfaceKind::Plane)
+                .sheet_extras()
+                .markers
+                .iter()
+                .map(|(r, l)| (*r, l.clone()))
+                .collect(),
+            charts: if view.attach_sheet {
+                crate::panels::sheet::charts::views(self.construction_of(SurfaceKind::Plane))
+            } else {
+                vec![]
+            },
             sheet,
             python,
             name: name.to_owned(),

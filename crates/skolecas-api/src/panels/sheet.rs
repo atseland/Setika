@@ -1,5 +1,5 @@
 //! Regnearket: DTO-ene og kommandoene panelet bruker. Celleoperasjonene ligger i
-//! `sheet/edit.rs`, utklippet i `sheet/clipboard.rs`, CSV-filene i `sheet/files.rs` og lagringen i
+//! `sheet/edit.rs`, utklippet i `sheet/clipboard.rs`, filvelgerne i `sheet/files.rs` og lagringen i
 //! dokumentet i `sheet/storage.rs`.
 
 use serde::{Deserialize, Serialize};
@@ -12,11 +12,13 @@ use crate::errors::geo_error;
 use crate::wire::{arguments, reply};
 use crate::{ErrorDto, Host};
 
+pub(crate) mod charts;
 pub(crate) mod clipboard;
 mod edit;
 pub(crate) mod files;
 mod lists;
 mod storage;
+mod xlsx;
 
 pub(crate) use lists::{list_of_cells, numeric_rows};
 pub(crate) use storage::{read, write};
@@ -45,6 +47,11 @@ pub struct CellDto {
     pub text: String,
     pub kind: CellKind,
     pub bold: bool,
+    pub border: bool,
+    pub background: Option<u32>,
+    pub percent: bool,
+    pub thousands: bool,
+    pub decimals: Option<u8>,
     /// `left`, `center`, `right` eller `auto`.
     pub align: Align,
 }
@@ -52,6 +59,9 @@ pub struct CellDto {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SheetView {
+    pub markers: Vec<(u16, String)>,
+    pub next: Option<String>,
+    pub charts: Vec<ChartView>,
     /// Cellene med innhold i utsnittet.
     pub cells: Vec<CellDto>,
     /// Antall rader og kolonner fra `A1` til siste celle med innhold.
@@ -59,6 +69,20 @@ pub struct SheetView {
     pub used_cols: u16,
     /// `(kolonne, bredde)` for kolonner med annen bredde enn standard.
     pub widths: Vec<(u16, u16)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChartView {
+    pub col: u16,
+    pub row: u16,
+    pub kind: String,
+    pub title: String,
+    pub x: String,
+    pub y: String,
+    pub labels: Vec<String>,
+    pub series: Vec<String>,
+    pub values: Vec<Vec<f64>>,
+    pub widths: Vec<f64>,
 }
 
 /// En celle, 0-basert.
@@ -129,10 +153,15 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
         kind: match sheet.value(c) {
             CellValue::Empty => CellKind::Empty,
             CellValue::Number(_) => CellKind::Number,
-            CellValue::Text(_) => CellKind::Text,
+            CellValue::Text(_) | CellValue::Interval(..) => CellKind::Text,
             CellValue::Error(_) => CellKind::Error,
         },
         bold: format.bold,
+        border: format.border,
+        background: format.background,
+        percent: format.percent,
+        thousands: format.thousands,
+        decimals: format.decimals,
         align: format.align,
     }
 }
@@ -202,6 +231,20 @@ struct Width {
 }
 
 #[derive(Deserialize)]
+struct Style {
+    range: String,
+    property: String,
+    value: String,
+}
+#[derive(Deserialize)]
+struct ChartArgs {
+    range: String,
+    kind: String,
+    title: String,
+    x: String,
+    y: String,
+}
+#[derive(Deserialize)]
 struct Bold {
     range: String,
     bold: bool,
@@ -252,6 +295,14 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "sheet_column_width" => {
             let a: Width = arguments(args)?;
             reply(outcome(s.sheet_column_width(a.col, a.width)))
+        }
+        "sheet_style" => {
+            let a: Style = arguments(args)?;
+            reply(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
+        }
+        "sheet_chart" => {
+            let a: ChartArgs = arguments(args)?;
+            reply(outcome(s.add_chart(a)))
         }
         "sheet_bold" => {
             let a: Bold = arguments(args)?;

@@ -31,7 +31,7 @@ const fn file(name: &'static str, access: Access, run: Run) -> FileSpec {
     FileSpec { name, access, run }
 }
 
-const FILES: [FileSpec; 18] = [
+const FILES: [FileSpec; 19] = [
     file("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser)),
     file("customtool_export", Writes, custom_tools::export_file),
     file("customtool_import", Reads, custom_tools::import_file),
@@ -47,6 +47,7 @@ const FILES: [FileSpec; 18] = [
     // Utskriften gjør skallet (`FileChooser::print_pdf`); her er reglene og skrivingen.
     file("export_pdf", Writes, export_pdf),
     file("sheet_import_csv", Reads, sheet::files::import_file),
+    file("sheet_export_xlsx", Writes, sheet::files::export_file),
     file("sheet_export_csv", Writes, sheet::files::export_file),
     file("python_open_file", Reads, python::open_file),
     file("python_export_file", Writes, python::export_file),

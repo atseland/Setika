@@ -135,3 +135,20 @@
 .dysleksi-tekst { font-family: var(--font-dysleksi); font-size: 17px; line-height: 1.8; font-weight: 400; letter-spacing: 0.05em; }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* Regnearkdiagrammer tegnes på hvitt både i rutenettet og på papir. */
+:root {
+  --sheet-grid: #d8dfe8;
+  --sheet-series-0: #326ba8;
+  --sheet-series-1: #d67b36;
+  --sheet-series-2: #308574;
+  --sheet-series-3: #8658a5;
+  --sheet-series-4: #b54e66;
+  --sheet-series-5: #839435;
+  --sheet-series-6: #213d69;
+  --sheet-series-7: #95591b;
+  --sheet-series-8: #558eaa;
+  --sheet-series-9: #933b82;
+  --sheet-series-10: #348642;
+  --sheet-series-11: #d9a432;
+}

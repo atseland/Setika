@@ -287,6 +287,12 @@ impl Session {
     }
 
     fn move_history(&mut self, redo: bool) -> bool {
+        if let Some(tag) =
+            self.construction().document_step(redo).and_then(|s| s.strip_prefix("rename:"))
+        {
+            let Ok(step) = serde_json::from_str(tag) else { return false };
+            return self.move_rename(step, redo);
+        }
         let frame = &self.frame;
         let settings_id = self.settings_id;
         let c = &mut self.surface.construction;

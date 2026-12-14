@@ -199,6 +199,14 @@ impl Construction {
         Some(std::mem::replace(document, current()))
     }
 
+    pub fn document_step(&self, redo: bool) -> Option<&str> {
+        (if redo { &self.redo } else { &self.undo }).last()?.document.as_deref()
+    }
+    pub fn tag_step(&mut self, tag: String) {
+        if let Some(entry) = self.undo.last_mut() {
+            entry.document = Some(tag);
+        }
+    }
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty() || self.groups.first().is_some_and(|s| s.state != self.state)
     }

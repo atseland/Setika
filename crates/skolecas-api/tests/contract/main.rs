@@ -163,6 +163,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/render/export.rs", "ImageRequest", "ImageRequest"),
     out("skolecas-sheet/src/format.rs", "Align", "Align"),
     out(SHEET, "CellKind", "CellKind"),
+    out(SHEET, "ChartView", "ChartView"),
     out(SHEET, "CellDto", "CellDto"),
     out(SHEET, "CellPos", "Pos"),
     out(SHEET, "SheetSelection", "Selection"),

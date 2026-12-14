@@ -137,7 +137,7 @@ impl Gathered for Ordered {
     fn take(&mut self, value: &Value) {
         match value {
             Value::Number(v) => self.numbers.push(*v),
-            Value::Text(t) => self.texts.push(t.to_lowercase().into()),
+            Value::Text(t) | Value::Interval(t, ..) => self.texts.push(t.to_lowercase().into()),
             Value::Empty | Value::Error(_) => {}
         }
     }
