@@ -60,6 +60,15 @@ Brukerens valg 2026-12-09:
   glidere over.
 - **Glider-raden** får være høyere enn 75 px (106 px), så glideren kan dras presist.
 
+Brukerens valg 2026-12-14 (G1, etter visuell eval U3; ikke bygget ennå, se V21 i `gjenstar.md`):
+- **Gliderne eies av raden som lagde dem.** «Lag glidere a, k» på en rad gir glidere under den raden,
+  og bare den radens graf følger dem. Utforskningen skjer i den raden. a og k forblir frie navn i alle
+  andre rader, så generelle svar forblir generelle.
+- **Verdiene brukes videre med `Bytt`.** En knapp på raden lager en ny rad med `Bytt` og verdiene fra
+  gliderne, med nytt navn (ett navn har én definisjon).
+- Erstatter H1 under. Agentens forslag, ikke avgjort: en glider eleven skriver selv (`a := 2`) forblir
+  en global definisjon; R2 vurderes på nytt når G1 bygges.
+
 Orkestratorens valg:
 - **Mangekanter:** `Mangekant` og `RegulærMangekant` lager selv sider og hjørner, både skrevet og
   med verktøy, og raden eier dem (0R, R5).
@@ -108,7 +117,7 @@ Orkestratorens valg:
     lister, tekst, kommandoer (`c = Sirkel(A, 2)`) og `f(x) = …` er definisjoner uten spørsmål.
     Et navn en rad definerer i tekst, regnes som tall; at det kan være en liste, ser ikke raden.
     Rader som programmet setter inn (`Lag glidere`, `give_rows`) skrives med `:=` og spør aldri.
-  - H1 (orkestratorens valg 2026-12-09): «Lag glidere» på en rad setter gliderradene rett over
+  - H1 (orkestratorens valg 2026-12-09, erstattes av G1 2026-12-14): «Lag glidere» på en rad setter gliderradene rett over
     raden som spurte (`cas::rows::give_rows::give_rows_above`), så raden og radene under ser dem og grafen
     følger samme regel som svaret. `$n` i radene fra den raden og nedover flyttes med. Angre
     fjerner gliderne og gir raden tilbake som før.

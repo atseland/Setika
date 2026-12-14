@@ -76,7 +76,7 @@ svaret galt uten melding: `2^(3)+1` gir 16. Oppførselen følger brukerens valg 
   glidere a, k» for c). Gliderne kom øverst, og alle radene i a) ble regnet om med tallene. I besvarelsen
   og PDF-en står nå tallsvar der eleven hadde regnet med a og k. Det kom ingen advarsel.
 - Gliderne settes rett over raden som spurte (H1 i [en-flate.md](../../en-flate.md)), så radene under
-  ser dem. Om det skal varsles, er åpent (V21).
+  ser dem. Brukerens valg 2026-12-14 (G1): gliderne skal eies av raden som lagde dem (V21).
 
 ## Viktige
 
