@@ -522,14 +522,21 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let is_position = |e: &Expr| matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty();
     let (at, f) =
         if is_position(first) && !is_position(second) { (first, second) } else { (second, first) };
-    let at = match at {
+    let (body, hint) = function(f)?;
+    let var = variable_of(&body, hint)?;
+    let x = match at {
         Expr::Tuple(p) => p.first().ok_or_else(wrong)?,
         Expr::Equation { rhs, .. } => rhs,
         other => other,
     };
-    let (body, hint) = function(f)?;
-    let var = variable_of(&body, hint)?;
-    crate::tangent(&keep_domain(f, body), &var, at)
+    // Et punkt skal ligge på grafen; ellers ville bare x-verdien blitt brukt i stillhet.
+    if let Expr::Tuple(p) = at
+        && let [_, y] = p.as_slice()
+        && !crate::on_graph(&body, &var, x, y)?
+    {
+        return Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")));
+    }
+    crate::tangent(&keep_domain(f, body), &var, x)
 }
 
 fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {

@@ -387,6 +387,29 @@ fn substitution_roots_and_analysis() {
     ]);
 }
 
+/// Et punkt gitt som `(x, y)` må ligge på grafen. Ellers ville bare x-verdien blitt brukt.
+#[test]
+fn a_tangent_through_a_point_needs_the_point_on_the_graph() {
+    check(&[
+        ("Tangent((1, 1), x^2)", "y = 2*x - 1"),
+        ("Tangent((0, 1), e^x)", "y = x + 1"),
+        ("Tangent((1, 0.2*5), x^2)", "y = 2*x - 1"),
+        ("Tangent((pi/2, 1), sin(x))", "y = 1"),
+        ("Tangent((1, 1.000000000001), x^2)", "y = 2*x - 1"),
+    ]);
+    for input in [
+        "Tangent((1, 5), x^2)",
+        "Tangent((0, 2), e^x)",
+        "Tangent((1, 1.001), x^2)",
+        "Tangent(x^2, (1, 5))",
+    ] {
+        match run(input) {
+            Err(CasError::InvalidInput(m)) => assert_eq!(m.code, "cas.tangentOffGraph", "{input}"),
+            other => panic!("{input}: {other:?}"),
+        }
+    }
+}
+
 #[test]
 fn limits() {
     check(&[

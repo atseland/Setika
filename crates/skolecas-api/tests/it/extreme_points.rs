@@ -113,7 +113,12 @@ fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
 #[test]
 fn options_after_a_comma_are_refused_with_the_semicolon_form() {
     let mut session = Session::new();
-    for text in ["Toppunkt(x^2, 0, 5)", "Bunnpunkt(x^2, 0, 5)", "Terrassepunkt(x^3, x)", "Vendepunkt(x^3, x)"] {
+    for text in [
+        "Toppunkt(x^2, 0, 5)",
+        "Bunnpunkt(x^2, 0, 5)",
+        "Terrassepunkt(x^3, x)",
+        "Vendepunkt(x^3, x)",
+    ] {
         let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
         assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
     }
@@ -241,4 +246,23 @@ fn flat_seam_is_a_minimum() {
 #[test]
 fn integrable_singularity_has_no_maximum() {
     assert!(run_rows(&["f(x):=1/sqrt(abs(x-1)), 0<=x<=4", "Maks(f)"]).starts_with("ERR "));
+}
+
+/// `Tangent(A, f)` med et punkt som ikke ligger på grafen er en feil, ikke x(A) i stillhet.
+#[test]
+fn a_tangent_from_a_point_off_the_graph_is_an_error() {
+    let mut s = Session::new();
+    input(&mut s, "f(x) = x^2");
+    input(&mut s, "A = (1, 1)");
+    input(&mut s, "B = (1, 5)");
+    input(&mut s, "t = Tangent(A, f)");
+    match s.eval_input("u = Tangent(B, f)") {
+        InputResult::Error { error, .. } => assert_eq!(error.code, "cas.tangentOffGraph"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        run_rows(&["f(x) := x^2", "B := (1, 5)", "Tangent(B, f)"]),
+        "ERR cas.tangentOffGraph"
+    );
+    assert_eq!(run_rows(&["f(x) := x^2", "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
 }

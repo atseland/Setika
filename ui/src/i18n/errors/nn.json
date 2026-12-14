@@ -644,6 +644,7 @@
   "error.file.linkLoop": "for mange symbolske lenker etter kvarandre",
   "error.file.noName": "stien manglar filnamn",
   "error.file.tooManyDamaged": "for mange skadde kopiar",
+  "error.cas.tangentOffGraph": "Punktet ligg ikkje på grafen til funksjonen, så det finst ingen tangent der. Skriv Tangent(a, f) for tangenten i x = a.",
   "error.cas.conicAxisPoint": "«Toppunkt» gjeld berre funksjonar. For endepunkta på aksane til eit kjeglesnitt skriv du Aksepunkt(k).",
   "error.rootRenamed": "«root» finst ikkje. Skriv nroot(8, 3) for n-te rot, eller Nullpunkt(f) (engelsk Zeros(f)) for nullpunkta.",
   "error.enginePanic": "Motoren fekk ein intern feil. Handlinga vart avbroten.",

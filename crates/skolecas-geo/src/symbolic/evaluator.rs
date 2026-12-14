@@ -835,6 +835,5 @@ fn is_integral_of_variable(e: &Expr) -> bool {
 /// Er `name` `Toppunkt` (uansett store og små bokstaver)?
 fn is_local_maximum(name: &str) -> bool {
     use skolecas_expr::commands::{self, CasOp, Op, Owner};
-    commands::find_any_case(Owner::Cas, name)
-        .is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
+    commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(CasOp::LocalMaximum))
 }
