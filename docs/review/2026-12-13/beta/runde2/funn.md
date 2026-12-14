@@ -83,7 +83,6 @@ Status 2026-12-14: flettet etter to rettingsrunder, med kjente begrensninger (E3
   - Agentens valg (forslag): flere filer på en gang åpner den første.
   - Verifisert: enhetstester i `launch.rs`. Den ekte appen på macOS åpner en fil gitt som argument. Windows-målet er sjekket med clippy.
   - Ikke verifisert: dobbeltklikk i Utforsker og Finder etter installasjon, og pluginen for én kopi i Windows. Det krever et installert bygg (Windows-VM-en og en `.app`); repoet lager ingen installasjonspakker ennå.
-- **Fant i tillegg (fantes på main), rettet:** Windows-delen av `src-tauri/src/pdf.rs` manglet importen av `msg!`, så appen kompilerte ikke for Windows. Kom inn med 596f3e52.
 - **L1-C-05, rettet.** Under 680 px høyde ligger zoomstripen vannrett langs bunnen. Sjekket på skjermbilder fra den ekte appen ved 1093 × 535: 2D, Regneark med graf og 3D.
 
 ## Rekkefølge (orkestratoren)
