@@ -233,6 +233,7 @@
   "error.cas.undefined": "The expression is not defined (for example division by zero).",
   "error.cas.tooLarge": "The expression is too large to compute.",
   "error.cas.unknownCommand": "Unknown command “{name}”.",
+  "error.cas.unknownCommandNear": "Unknown command “{name}”. Did you mean {suggestion}?",
   "error.cas.usage": "Wrong use of “{command}”. Usage: {name}({parameters})",
   "error.cas.usageOptions": "Wrong use of “{command}”. Usage: {name}({parameters}; {options})",
   "error.cas.ambiguousVariable": "Specify which variable you mean.",

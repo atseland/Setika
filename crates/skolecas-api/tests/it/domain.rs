@@ -266,3 +266,46 @@ fn normal_keeps_mean_and_standard_deviation_separate() {
     };
     assert_eq!(row.decimal_suggestion.as_deref(), Some("Normal(0,1,1.96)"));
 }
+
+/// Q10: desimalkomma i `Løs` og sannsynlighetskommandoene gir hintet også når de andre argumentene
+/// står skilt med komma og mellomrom, og i `Løs` uten andre argumenter.
+#[test]
+fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
+    for (input, fixed) in [
+        ("Binomisk(10, 0,3, 2)", "Binomisk(10, 0.3, 2)"),
+        ("Normal(0, 1, 1,96)", "Normal(0, 1, 1.96)"),
+        ("Løs(x^2 = 2,25)", "Løs(x^2 = 2.25)"),
+    ] {
+        let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
+            panic!("{input}")
+        };
+        assert_eq!(row.decimal_suggestion.as_deref(), Some(fixed), "{input}");
+    }
+    for input in [
+        "Binomisk(10, 3, 2)",
+        "Binomisk(10, 0.3, 0,1)",
+        "Poisson(3, 0,1)",
+        "Normal(0, 1, 2,1)",
+        "(1, 2)",
+        "Løs(x^2 = 4)",
+    ] {
+        let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
+            panic!("{input}")
+        };
+        assert_eq!(row.decimal_suggestion, None, "{input}");
+    }
+    // Semikolon: forslaget peker på punktum, ikke på et kall med fem argumenter.
+    assert_eq!(parse_error("Normal(0; 1; 1,96)")["code"], "decimalComma");
+    // `Løs` beholder parserens forslag med søkeområdet.
+    let solve = parse_error("Løs(x^2 = 4; x; 0,10)");
+    assert_eq!(solve["code"], "parse.semicolonTwice");
+    assert_eq!(solve["params"]["example"], "Løs(x^2 = 4, 0 <= x <= 10; x)");
+}
+
+/// Et kommandonavn som ligger nær et kjent, får «Mente du …?»; andre får bare «Ukjent».
+#[test]
+fn an_unknown_command_near_a_known_one_is_suggested() {
+    assert_eq!(run(&["Løys(x^2=4)"]), "ERR cas.unknownCommandNear");
+    assert_eq!(run(&["Derivr(x^2)"]), "ERR cas.unknownCommandNear");
+    assert_eq!(run(&["Tull(x, 2)"]), "ERR cas.unknownCommand");
+}

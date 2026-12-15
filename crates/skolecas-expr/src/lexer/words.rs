@@ -259,10 +259,7 @@ impl Lexer<'_> {
                     .is_some_and(|(i, _)| builtins::is_builtin_function(&w.base[i..]))
                 && self.src[w.end..].trim_start().starts_with('(') =>
             {
-                return Err(ParseError::new(
-                    msg!("cas.unknownCommand", name = w.full()),
-                    Span::new(start, w.end),
-                ));
+                return Err(ParseError::new(commands::unknown(&w.full()), Span::new(start, w.end)));
             }
             None => self.split_word(&w, start),
         }
