@@ -348,11 +348,20 @@ fn with_minus(expr: &Expr) -> Expr {
     }
 }
 
-/// Fjern avrundingsstøyen fra minste kvadrater (`2.0000000000000004`).
+/// Fjern avrundingsstøyen fra minste kvadrater (`2.0000000000000004`), og leddene støyen gjorde
+/// til tomme tall: `+ 0` og faktoren `1*` (`1.9*x + 0`, `1*x^2`).
 fn tidy(expr: &Expr) -> Result<Expr, Message> {
+    // `tidy` har gjort hele tall til heltall, så en 0 eller 1 står som `Integer`.
+    let number = |e: &Expr, text: &str| matches!(e, Expr::Number(Number::Integer(n)) if n == text);
     Ok(match expr {
         Expr::Number(Number::Decimal { value, .. }) => symbolic::number(*value)?,
-        other => other.try_map_children(tidy)?,
+        other => match other.try_map_children(tidy)? {
+            Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } if number(&rhs, "0") => {
+                *lhs
+            }
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } if number(&lhs, "1") => *rhs,
+            tidied => tidied,
+        },
     })
 }
 

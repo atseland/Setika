@@ -565,7 +565,28 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => return Err(wrong()),
     };
-    crate::substitute_all(first, &pairs)
+    let substituted = crate::substitute_all(first, &pairs)?;
+    // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
+    // (`x = -2 ∨ x = -2` for `x^2 + b x + 4 = 0` med b = 4): hver rot står én gang (E33).
+    let solutions = |e: &Expr| match e {
+        Expr::List(items) => items.iter().all(|i| {
+            matches!(i, Expr::Equation { .. })
+                || matches!(i, Expr::Call { name, .. } if name == crate::condition::WHEN)
+        }),
+        _ => false,
+    };
+    match substituted {
+        Expr::List(items) if solutions(first) && solutions(&Expr::List(items.clone())) => {
+            let mut once: Vec<Expr> = Vec::with_capacity(items.len());
+            for item in items {
+                if !once.contains(&item) {
+                    once.push(item);
+                }
+            }
+            Ok(Expr::List(once))
+        }
+        other => Ok(other),
+    }
 }
 
 /// Nullpunkter, topp-, bunn-, terrasse- og vendepunkter.

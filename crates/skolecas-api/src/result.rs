@@ -196,7 +196,12 @@ pub(crate) fn exact(
     expr: &Expr,
     decimal: impl FnOnce() -> Option<ValueDto>,
 ) -> Vec<ResultLine> {
-    let extra = unwieldy(expr).then(decimal).flatten().filter(|d| d.text != value.text);
+    let extra = unwieldy(expr).then(decimal).flatten().filter(|d| {
+        // Svaret står alt på samme form, også som `x := 3*10^20` (`d` er uten navnet).
+        d.text != value.text
+            && d.latex != value.latex
+            && !value.latex.ends_with(&format!("= {}", d.latex))
+    });
     let mut lines = vec![split_line(sign, value, expr)];
     lines.extend(extra.map(|d| line(ResultSign::Approx, d)));
     lines
@@ -337,7 +342,8 @@ pub(crate) fn decimal_lines(
         return None;
     }
     let Decimal { value, differs, inexact } = decimal_answer(read, degrees)?;
-    if !differs {
+    // Svaret står alt på standardform (`3*10^20`): da er det ingen annen form å vise.
+    if !differs || exact.first().is_some_and(|l| l.value.latex == value.latex) {
         return None;
     }
     let sign = match (is_statement(read), inexact) {

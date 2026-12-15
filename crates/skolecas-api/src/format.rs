@@ -101,6 +101,28 @@ pub(crate) fn small_in_powers(expr: &Expr) -> Expr {
 /// nullene eksakte ut (runde 2: L2-C-3). Bare tallene byttes, i teksten og i LaTeX, så resten av
 /// linjen (`∨`, `når`) står som før.
 pub(crate) fn rounded_whole_in_powers(value: &ValueDto, digits: u8) -> ValueDto {
+    swap_whole(value, digits, |run, trimmed| {
+        run.len() > usize::from(digits) && trimmed <= usize::from(digits)
+    })
+}
+
+/// Heltall fra 10^15 i hele svaret skrives med tierpotens (B18: «Tierpotens skrives som 10^n»).
+/// `exact`: eksakt modus, der sifrene står når tierpotensen ville tatt bort noen
+/// (`2^60`); et tall med høyst `digits` gjeldende siffer er det samme tallet på begge former
+/// (`3*10^20`). Numerisk modus avrunder til `digits` sifre. Bare visningen av hele svaret; det
+/// motoren regner videre med, er uendret (forslag fra implementereren, B18-resten).
+pub(crate) fn large_whole_in_powers(value: &ValueDto, digits: u8, exact: bool) -> ValueDto {
+    swap_whole(value, digits, |run, trimmed| {
+        run.len() > LARGE_WHOLE && (!exact || trimmed <= usize::from(digits))
+    })
+}
+
+/// Heltall fra 10^15 (16 sifre) står med tierpotens i visningen.
+const LARGE_WHOLE: usize = 15;
+
+/// Bytter hvert helt tall som står alene i `value` og som `swap(sifre, sifre uten bakerste
+/// nuller)` godtar, med standardform. Tall som ikke lar seg lese som flyttall, står som de er.
+fn swap_whole(value: &ValueDto, digits: u8, accept: impl Fn(&str, usize) -> bool) -> ValueDto {
     let swap = |text: &str, latex: bool| {
         let mut out = String::with_capacity(text.len());
         let mut rest = text;
@@ -120,12 +142,11 @@ pub(crate) fn rounded_whole_in_powers(value: &ValueDto, digits: u8) -> ValueDto 
                 && !after.is_some_and(|c| matches!(c, '.' | '^'))
                 && !rest[end..].starts_with('.')
                 && !denominator;
-            let standard = (alone
-                && run.len() > usize::from(digits)
-                && run.trim_end_matches('0').len() <= usize::from(digits))
-            .then(|| run.parse::<f64>().ok().and_then(|v| skolecas_cas::standard_form(v, digits)))
-            .flatten()
-            .map(|e| crate::cas::engine::shown(&e));
+            let standard = (alone && accept(run, run.trim_end_matches('0').len()))
+                .then(|| run.parse::<f64>().ok().filter(|v| v.is_finite()))
+                .flatten()
+                .and_then(|v| skolecas_cas::standard_form(v, digits))
+                .map(|e| crate::cas::engine::shown(&e));
             match standard {
                 Some(s) if latex => out.push_str(&s.latex),
                 Some(s) => out.push_str(&s.text),
