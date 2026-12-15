@@ -214,14 +214,23 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                         let negative = i >= 2 && matches!(tokens[i - 2].tok, Tok::Minus);
                         let lead = src[..tokens[i - 1].span.start].trim_end();
                         let lead = lead.strip_suffix('-').map_or(lead, str::trim_end);
-                        if after.starts_with(char::is_alphabetic)
-                            || bare_after_operator
-                            || (lead.ends_with(',')
-                                && ((before.trim() == "0"
-                                    && second_argument(&tokens[*open + 1..i - 1]))
-                                    || (*normal
-                                        && i == *open + 6 + usize::from(negative)
-                                        && after.starts_with(')'))))
+                        // `Poisson(3, 0,1)` og `Normal(0, 1, 2,1)` leses som to argumenter, med
+                        // kumulativ-flagget sist: et gyldig kall, så ikke et forslag.
+                        let flag_last = !*solve
+                            && matches!(
+                                &src[tokens[i + 1].span.start..tokens[i + 1].span.end],
+                                "0" | "1"
+                            )
+                            && after.trim_start().starts_with(')');
+                        if !flag_last
+                            && (after.starts_with(char::is_alphabetic)
+                                || bare_after_operator
+                                || (lead.ends_with(',')
+                                    && ((before.trim() == "0"
+                                        && second_argument(&tokens[*open + 1..i - 1]))
+                                        || (*normal
+                                            && i == *open + 6 + usize::from(negative)
+                                            && after.starts_with(')')))))
                         {
                             changes.push((pos, false));
                         }
@@ -315,6 +324,9 @@ mod tests {
             "(1, 2)",
             "Binomisk(10, 3, 2)",
             "Binomisk(10, 0.3, 0,1)",
+            "Poisson(3, 0,1)",
+            "Normal(0, 1, 2,1)",
+            "Normal(0,1,2,0)",
             "Binomisk(10,0.3,0,1)",
             "Løs(x^2 = 4, x > 0)",
             "Løs(x = 2, 5 = y)",

@@ -281,7 +281,14 @@ fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
         };
         assert_eq!(row.decimal_suggestion.as_deref(), Some(fixed), "{input}");
     }
-    for input in ["Binomisk(10, 3, 2)", "Binomisk(10, 0.3, 0,1)", "(1, 2)", "Løs(x^2 = 4)"] {
+    for input in [
+        "Binomisk(10, 3, 2)",
+        "Binomisk(10, 0.3, 0,1)",
+        "Poisson(3, 0,1)",
+        "Normal(0, 1, 2,1)",
+        "(1, 2)",
+        "Løs(x^2 = 4)",
+    ] {
         let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
             panic!("{input}")
         };
