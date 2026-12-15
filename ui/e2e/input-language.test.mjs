@@ -26,9 +26,8 @@ describe("Inntastingsspråket", () => {
     assert.equal(found.length, 2);
     for (const p of found) {
       const [x, y] = coordinates(p);
-      // Koordinatene vises med tre desimaler.
-      near((x * x) / 16 + (y * y) / 4, 1, 1e-2);
-      near(y, x / 2 + 1, 1e-2);
+      near((x * x) / 16 + (y * y) / 4, 1);
+      near(y, x / 2 + 1);
     }
     // Den skrevne linjen blir ikke et eget objekt.
     assert.equal((await t.objects()).length, 3);

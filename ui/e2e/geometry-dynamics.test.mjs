@@ -261,7 +261,7 @@ describe("Dynamisk geometri", () => {
       async () => (await t.objects()).find((o) => o.kind === "sector"),
       "sektoren",
     );
-    assert.equal(sector.decimalValue.text, "3.142");
+    assert.equal(sector.decimalValue.text, "3.141592654");
     const [fill] = (await t.drawn(sector.name)).filter((i) => i.type === "polygon");
     const [[cx, cy], ...arc] = fill.points;
     assert.ok(Math.hypot(cx, cy) < CLICK_ERROR, `sentrum (${cx}, ${cy})`);
