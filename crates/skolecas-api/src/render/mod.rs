@@ -18,3 +18,4 @@ pub(crate) mod space;
 pub(crate) mod svg;
 pub(crate) mod trace;
 pub(crate) mod vector_form;
+pub(crate) mod view_fit;

@@ -112,6 +112,7 @@
   "replace.downloadNo": "Nei, behald dokumentet",
   "save.downloadText": "Nettlesaren har starta nedlastinga av «{name}». Sjekk at fila er lagra. Til du svarar ja, blir dokumentet rekna som ulagra.",
   "save.downloadNo": "Nei, ikkje lagra",
+  "graphics.fitAll": "Vis alt",
   "graphics.zoomIn": "Zoom inn",
   "graphics.zoomOut": "Zoom ut",
   "graphics.home": "Startvising",

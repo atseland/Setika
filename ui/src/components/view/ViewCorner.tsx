@@ -14,6 +14,8 @@ export default function ViewCorner(props: {
   /** Hvilken flat visning knappene styrer akser og rutenett for; 3D har ikke den knappen. */
   view?: "graphics" | "graphics2";
   onHome: () => void;
+  /** «Vis alt»: legg utsnittet rundt alle objektene. Bare de flate visningene har den. */
+  onFit?: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   /** Knappene visningen har i tillegg, mellom hjem og zoom. */
@@ -76,6 +78,19 @@ export default function ViewCorner(props: {
       >
         <Icon name="home" />
       </button>
+      <Show when={props.onFit}>
+        {(fit) => (
+          <button
+            type="button"
+            class="ikonknapp"
+            aria-label={t("graphics.fitAll")}
+            title={t("graphics.fitAll")}
+            onClick={() => fit()()}
+          >
+            <Icon name="fitAll" />
+          </button>
+        )}
+      </Show>
       {props.children}
       <button
         type="button"

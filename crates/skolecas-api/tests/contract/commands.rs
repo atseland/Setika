@@ -154,6 +154,7 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "latex_to_input" => json!({ "latex": r"\frac{1}{2}" }),
         "number_fields" => json!({ "texts": ["1.5"] }),
         "object_props" => json!({ "ids": ids }),
+        "view_fit" => json!({ "widthPx": 960.0, "heightPx": 720.0, "ratio": 1.0 }),
         "pick" => json!({ "x": 0.0, "y": 0.0, "unitsPerPx": 0.02 }),
         "probability_compute" => json!({ "settings": {}, "target": null }),
         "probability_nudge" => json!({ "settings": {}, "bound": "b", "up": true }),

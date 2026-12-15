@@ -461,3 +461,92 @@ fn fitted_graph_keeps_the_constant_and_both_intersections() {
         assert!(inside(&v["bounds"], x, y), "{v}");
     }
 }
+
+fn framed(rows: &[&str]) -> Value {
+    let mut host = Host::new(None);
+    for text in std::iter::once(&"a)").chain(rows) {
+        put(&mut host.session, text);
+    }
+    figure(&mut host, Some("a"))
+}
+
+fn width(bounds: &Value) -> f64 {
+    bounds["xmax"].as_f64().unwrap() - bounds["xmin"].as_f64().unwrap()
+}
+
+/// A3: utsnittet rammer inn punktene som viser grafen, også de eleven ikke ser i grafikken.
+#[test]
+fn a3_the_figure_holds_the_points_that_show_a_graph() {
+    // Toppunktet ligger langt fra det eleven ser (standardutsnittet er omtrent ±10).
+    let a = framed(&["f(x) := (x - 50)^2 + 7"]);
+    assert!(inside(&a["bounds"], 50.0, 7.0), "{a}");
+    // y-skjæringen (0, 2507) drar ikke rammen ut over toppunktet.
+    assert!(width(&a["bounds"]) < 40.0, "{a}");
+    // Funksjon og punkt langt unna hverandre: begge med.
+    let a = framed(&["f(x) := x^2 - 4", "A := (30, 3)"]);
+    assert!(inside(&a["bounds"], 30.0, 3.0) && inside(&a["bounds"], 0.0, -4.0), "{a}");
+    assert!(inside(&a["bounds"], 2.0, 0.0) && inside(&a["bounds"], -2.0, 0.0), "{a}");
+    // Nullpunktene er alltid med, også når toppunktet ligger langt under aksen.
+    for (text, zeros) in [
+        ("f(x) := x^2 - 100", vec![(-10.0, 0.0), (10.0, 0.0), (0.0, -100.0)]),
+        ("f(x) := x^2 - 4x - 60", vec![(-6.0, 0.0), (10.0, 0.0), (2.0, -64.0)]),
+        ("f(x) := -0.5 x^2 + 20 x", vec![(0.0, 0.0), (40.0, 0.0), (20.0, 200.0)]),
+    ] {
+        let a = framed(&[text]);
+        for (x, y) in zeros {
+            assert!(inside(&a["bounds"], x, y), "{text}: ({x}, {y}) {a}");
+        }
+    }
+    // Skjæringen med y-aksen for en rett linje ligger utenfor ±2,6 som nullpunktet alene ga.
+    let a = framed(&["f(x) := 2x + 3"]);
+    assert!(inside(&a["bounds"], 0.0, 3.0) && inside(&a["bounds"], -1.5, 0.0), "{a}");
+    // Skjæringene mellom to grafer.
+    let a = framed(&["f(x) := x^2", "g(x) := 2x + 8"]);
+    assert!(inside(&a["bounds"], -2.0, 4.0) && inside(&a["bounds"], 4.0, 16.0), "{a}");
+    // Funksjonens eneste holdepunkt er y-skjæringen, og grafen skal med selv om et punkt står ved origo.
+    let a = framed(&["A := (0, 0)", "f(x) := 50"]);
+    assert!(inside(&a["bounds"], 0.0, 50.0) && inside(&a["bounds"], 0.0, 0.0), "{a}");
+    // En loddrett linje alene, og skjæringen med en funksjon.
+    let a = framed(&["l := Linje((20, 0), (20, 5))"]);
+    assert!(a["svg"].as_str().is_some() && inside(&a["bounds"], 20.0, 0.0), "{a}");
+    let a = framed(&["f(x) := x", "l := Linje((20, 0), (20, 5))"]);
+    assert!(inside(&a["bounds"], 20.0, 20.0), "{a}");
+    // Parallelle linjer: begge skjærer y-aksen i utsnittet.
+    let a = framed(&["f(x) := 2x + 1", "g(x) := 2x + 5"]);
+    assert!(inside(&a["bounds"], 0.0, 1.0) && inside(&a["bounds"], 0.0, 5.0), "{a}");
+}
+
+/// A3: en graf som fortsetter uendelig gir et begrenset, ikke tomt utsnitt.
+#[test]
+fn a3_graphs_that_never_end_get_a_limited_view() {
+    let sine = framed(&["f(x) := sin(x)"]);
+    assert!(inside(&sine["bounds"], std::f64::consts::FRAC_PI_2, 1.0), "{sine}");
+    assert!(inside(&sine["bounds"], -std::f64::consts::PI, 0.0), "{sine}");
+    assert!(width(&sine["bounds"]) < 40.0, "{sine}");
+    for rows in [&["f(x) := 1/x"][..], &["f(x) := e^x"], &["f(x) := 5"], &["f(x) := tan(x)"]] {
+        let a = framed(rows);
+        assert!(a["svg"].as_str().is_some(), "{rows:?}: {a}");
+        assert!((1.0..60.0).contains(&width(&a["bounds"])), "{rows:?}: {a}");
+    }
+    // En graf der alle sampler ligger utenfor ±10 får likevel et utsnitt som viser den.
+    let a = framed(&["f(x) := 1000/x"]);
+    assert!(a["svg"].as_str().is_some() && inside(&a["bounds"], 10.0, 100.0), "{a}");
+    // Definisjonsmengden går foran søkeområdet: hele grafen over [0, 30] er med.
+    let a = framed(&["f(x) := x^2 - 4, 0 <= x <= 30"]);
+    assert!(inside(&a["bounds"], 30.0, 896.0) && inside(&a["bounds"], 2.0, 0.0), "{a}");
+}
+
+/// A3: figuren er den samme uansett hvor eleven har panorert i grafikken.
+#[test]
+fn a3_the_figure_does_not_depend_on_the_graphics_view() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := sin(x)"] {
+        put(&mut host.session, text);
+    }
+    let before = figure(&mut host, Some("a"))["bounds"].clone();
+    let generation = host.session.view_state().generation;
+    let moved = json!({ "xmin": 500.0, "xmax": 510.0, "ymin": 500.0, "ymax": 507.0 });
+    let update = json!({ "update": { "generation": generation, "graphics": moved } });
+    rpc(&mut host, "set_view_state", update);
+    assert_eq!(figure(&mut host, Some("a"))["bounds"], before);
+}

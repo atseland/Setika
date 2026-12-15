@@ -660,6 +660,10 @@ export interface Commands {
     args: object;
     reply: TraceInfo;
   };
+  view_fit: {
+    args: { widthPx: number; heightPx: number; ratio?: number };
+    reply: Bounds | null;
+  };
   trace_keep: {
     args: { keep: boolean };
     reply: TraceInfo;
