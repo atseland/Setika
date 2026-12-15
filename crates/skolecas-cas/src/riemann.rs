@@ -50,6 +50,10 @@ pub(crate) fn step_sum(
             return unsupported(msg!("cas.stepSumDomain"));
         }
     }
+    // Definisjonsmengden kan ha et hull mellom endene (`sqrt(x^2 - 1)` på `[-2, 2]`).
+    if crate::has_domain_gap(f, var, from, to)? {
+        return unsupported(msg!("cas.stepSumDomain"));
+    }
     let width = Expr::binary(
         BinaryOp::Div,
         Expr::binary(BinaryOp::Sub, b.clone(), a.clone()),

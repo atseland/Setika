@@ -60,6 +60,33 @@ pub(crate) fn singularity(
     })
 }
 
+/// Er funksjonen ikke definert et sted mellom `a` og `b`, selv om endene ligger i definisjonsmengden
+/// (`sqrt(x^2 - 1)` på `[-2, 2]`)? Nullpunktene til betingelsene deler intervallet, og midt i hver
+/// del avgjør om betingelsene holder.
+pub(crate) fn domain_gap(conditions: &[Constraint], x: &str, a: f64, b: f64) -> bool {
+    let mut cuts = vec![a, b];
+    for c in conditions.iter().map(Constraint::argument).filter(|g| g.depends_on(x)) {
+        let exact = solve::zeros(c, x, Domain::Real, 0)
+            .ok()
+            .filter(|r| r.list.iter().all(|r| r.param.is_none()));
+        match exact {
+            Some(r) => cuts.extend(r.list.iter().filter_map(|r| numeric::value(&r.value))),
+            None => {
+                if let Ok(fun) = Fun::new(c, x) {
+                    cuts.extend(numeric::roots_in(&|t| fun.at(t), a, b));
+                }
+            }
+        }
+    }
+    cuts.retain(|c| *c >= a && *c <= b);
+    cuts.sort_by(f64::total_cmp);
+    cuts.windows(2).filter(|w| w[1] > w[0]).any(|w| {
+        let Some(mid) = BigRational::from_float((w[0] + w[1]) / 2.0) else { return false };
+        let root = solve::Root::exact(Node::Num(mid));
+        !conditions.iter().all(|c| c.holds(x, &root))
+    })
+}
+
 /// Verdien i et endepunkt der ledd av typen `x·ln x` går mot null.
 fn logarithmic_endpoint(primitive: &Node, x: &str, end: &Node) -> Option<Node> {
     let terms = match primitive {

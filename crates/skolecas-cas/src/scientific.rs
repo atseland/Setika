@@ -37,7 +37,12 @@ pub(crate) fn standard_form(value: &Expr, digits: Option<u8>) -> Result<Expr> {
     };
     // Flyttallets korteste desimaltekst som brøk, så `2.675` avrundes som tallet som er skrevet.
     match Number::decimal(v).and_then(|n| n.to_rational()) {
-        Some(r) => from_rational(&r, Some(digits)),
+        Some(r) => {
+            let out = from_rational(&r, Some(digits));
+            // Verdien kom fra et flyttall, så svaret er alltid tilnærmet.
+            crate::budget::mark_rounded();
+            out
+        }
         None => Err(CasError::Undefined),
     }
 }
@@ -52,10 +57,28 @@ fn from_rational(r: &BigRational, digits: Option<u8>) -> Result<Expr> {
         Some(d) if !(1..=MAX_DIGITS).contains(&d) => {
             return invalid(msg!("cas.standardFormDigitsRange", max = MAX_DIGITS));
         }
-        Some(d) => round_to(&magnitude, d),
+        Some(d) => {
+            let (mantissa, exponent) = round_to(&magnitude, d);
+            // Som `Numerisk`: et avrundet tall er tilnærmet, også når det regnes videre med.
+            if value_of(&mantissa, exponent) != magnitude {
+                crate::budget::mark_rounded();
+            }
+            (mantissa, exponent)
+        }
         None => exact_digits(&magnitude)?,
     };
     Ok(assemble(&mantissa, exponent, negative))
+}
+
+/// Tallet `d₀.d₁d₂…·10^exponent` som brøk.
+fn value_of(digits: &str, exponent: i32) -> BigRational {
+    let n: BigInt = digits.parse().unwrap_or_default();
+    let shift = exponent - (digits.len() as i32 - 1);
+    let ten = BigInt::from(10);
+    match shift >= 0 {
+        true => BigRational::from_integer(n * ten.pow(shift as u32)),
+        false => BigRational::new(n, ten.pow(shift.unsigned_abs())),
+    }
 }
 
 /// Sifrene (uten etterfølgende nuller) og eksponenten til et tall som har en avsluttet

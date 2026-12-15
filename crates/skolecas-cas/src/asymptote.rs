@@ -22,11 +22,13 @@ const PERIODIC_POLES: [&str; 4] = ["tan", "cot", "sec", "csc"];
 pub(crate) fn asymptotes(f: &Expr, var: &str) -> Result<Expr> {
     let body = crate::function::body(f)?;
     let (low, high) = given_ends(f, var)?;
-    if has_periodic_poles(body, var) {
+    // Uendelig mange poler (`tan`) har ingen liste; en avgrenset definisjonsmengde har bare de i den.
+    let range = low.zip(high);
+    if has_periodic_poles(body, var) && range.is_none() {
         return unsupported(msg!("cas.asymptotePeriodic"));
     }
     let mut vertical = Vec::new();
-    for candidate in candidates(body, var)? {
+    for candidate in candidates(body, var, range)? {
         let at = number(&candidate)?;
         let inside = low.is_none_or(|l| at >= l) && high.is_none_or(|h| at <= h);
         let right = inside && high.is_none_or(|h| at < h);
@@ -97,12 +99,18 @@ fn has_periodic_poles(e: &Expr, var: &str) -> bool {
 
 /// Stedene funksjonen kan ha en loddrett asymptote: nullpunktene til nevnere, til grunntall med
 /// negativ eksponent og til argumentet i logaritmer, uten de som er like.
-fn candidates(body: &Expr, var: &str) -> Result<Vec<Expr>> {
+fn candidates(body: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     let mut parts = Vec::new();
     singular_parts(body, var, &mut parts);
     let mut found: Vec<Expr> = Vec::new();
     for part in parts {
-        for equation in crate::roots(&part, var, None)? {
+        let equations = match crate::roots(&part, var, range) {
+            Ok(found) => found,
+            // Ingen nullpunkter i det oppgitte intervallet: ingen kandidater fra denne delen.
+            Err(CasError::Unsupported(m)) if m.code == "cas.noSolutionInInterval" => continue,
+            Err(e) => return Err(e),
+        };
+        for equation in equations {
             let Expr::Equation { rhs, .. } = equation else { continue };
             let new = match number(&rhs) {
                 Ok(v) => !found.iter().any(|f| number(f).is_ok_and(|w| (v - w).abs() <= 1e-12)),
@@ -129,6 +137,13 @@ fn singular_parts(e: &Expr, var: &str, out: &mut Vec<Expr>) {
         }
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if negative(rhs) && lhs.mentions(var) => {
             out.push((**lhs).clone());
+        }
+        // Polene til `tan` og `sec` er nullpunktene til `cos`; til `cot` og `csc` til `sin`.
+        Expr::Call { name, args } if PERIODIC_POLES.contains(&name.as_str()) => {
+            let base = if matches!(name.as_str(), "tan" | "sec") { "cos" } else { "sin" };
+            if let Some(argument) = args.first().filter(|a| a.mentions(var)) {
+                out.push(Expr::call(base, vec![argument.clone()]));
+            }
         }
         Expr::Call { name, args } if matches!(name.as_str(), "ln" | "log") => {
             if let Some(argument) = args.last().filter(|a| a.mentions(var)) {

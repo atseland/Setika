@@ -162,3 +162,45 @@ fn asymptote_of_a_conic_is_still_a_figure() {
         assert!(matches!(eval(&mut s, t), InputResult::Ok { .. }), "{t}");
     }
 }
+
+fn sign(text: &str) -> String {
+    let mut s = Session::new();
+    let row = to_value(crate::common::put(&mut s, text)).unwrap();
+    row["result"][0]["sign"].as_str().unwrap_or("").to_owned()
+}
+
+/// Et avrundet svar er tilnærmet (som `Numerisk`), så radene som bruker det får `≈`. Et tall som
+/// ikke ble avrundet, står som eksakt.
+#[test]
+fn standard_form_marks_a_rounded_answer_as_approximate() {
+    for text in ["Standardform(1/3; 3)", "Standardform(123456; 3)", "Standardform(sqrt(2)*10^8; 4)"]
+    {
+        assert_eq!(sign(text), "approx", "{text}");
+    }
+    for text in ["Standardform(1200000; 3)", "Standardform(4500000)", "Standardform(0.00072; 5)"] {
+        assert_eq!(sign(text), "equals", "{text}");
+    }
+}
+
+/// Definisjonsmengden kan ha et hull mellom endene: ingen sum av en funksjon som ikke finnes der.
+#[test]
+fn step_sums_refuse_a_gap_in_the_domain() {
+    for command in ["Trapesmetoden", "NedreTrappesum", "ØvreTrappesum"] {
+        let text = format!("{command}(sqrt(x^2 - 1); -2, 2, 1)");
+        assert_eq!(run_rows(&[&text]), "ERR cas.stepSumDomain", "{text}");
+    }
+    // Hele intervallet i definisjonsmengden gir fortsatt svar.
+    assert_eq!(run_rows(&["Trapesmetoden(sqrt(x^2 - 1); 1, 3, 2)"]).starts_with("ERR"), false);
+}
+
+/// `tan` og de andre periodiske funksjonene gir asymptotene i en avgrenset definisjonsmengde.
+#[test]
+fn periodic_asymptotes_inside_a_bounded_domain() {
+    all(&[
+        (&["f(x) := tan(x), 0 <= x <= pi", "Asymptote(f)"], "x = π/2"),
+        (&["f(x) := cot(x), 1 <= x <= 4", "Asymptote(f)"], "x = π"),
+        (&["f(x) := tan(x), 0 <= x <= 1", "Asymptote(f)"], "{}"),
+        (&["f(x) := tan(x), x >= 0", "Asymptote(f)"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(tan(x))"], "ERR cas.asymptotePeriodic"),
+    ]);
+}

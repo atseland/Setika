@@ -410,6 +410,11 @@ pub fn has_pole(expr: &Expr, var: &str, a: f64, b: f64) -> Result<bool> {
     })
 }
 
+/// Mangler funksjonen definisjon et sted i `[a, b]`, også mellom endene?
+pub fn has_domain_gap(expr: &Expr, var: &str, a: f64, b: f64) -> Result<bool> {
+    budget::run(&[expr], || Ok(integrate::definite::domain_gap(&domain_of(expr, var)?, var, a, b)))
+}
+
 /// Lokale topp- og bunnpunkter i det indre av definisjonsmengden.
 pub fn extrema(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     let kinds = [PointKind::Maximum, PointKind::Minimum];
