@@ -761,10 +761,17 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let has_x = |e: &Expr| {
         e.free_symbols().contains("x") || matches!(e, Expr::Assign { params: Some(_), .. })
     };
-    // `x = 1` er en uttrykkelig punktangivelse og har forrang foran gjettingen etter x.
-    let explicit = |e: &Expr| {
-        matches!(e, Expr::Equation { lhs, rhs }
-            if matches!(**lhs, Expr::Symbol(_)) && rhs.free_symbols().is_empty())
+    // `x = 1` og `x = a` er uttrykkelige punktangivelser og har forrang foran gjettingen etter x.
+    // `y = 3` er en funksjon (en vannrett linje), ikke et punkt.
+    let explicit = |e: &Expr| match e {
+        Expr::Equation { lhs, rhs } => match &**lhs {
+            Expr::Symbol(name) => {
+                let free = rhs.free_symbols();
+                name != "y" && !free.contains(name) && !free.contains("x")
+            }
+            _ => false,
+        },
+        _ => false,
     };
     let (at, f) = match (has_x(first), has_x(second)) {
         _ if explicit(second) && !explicit(first) => (second, first),
