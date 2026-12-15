@@ -81,7 +81,7 @@ pub(crate) fn domain_gap(conditions: &[Constraint], x: &str, a: f64, b: f64) -> 
     cuts.retain(|c| *c >= a && *c <= b);
     cuts.sort_by(f64::total_cmp);
     cuts.windows(2).filter(|w| w[1] > w[0]).any(|w| {
-        let Some(mid) = BigRational::from_float((w[0] + w[1]) / 2.0) else { return false };
+        let Some(mid) = BigRational::from_float(f64::midpoint(w[0], w[1])) else { return false };
         let root = solve::Root::exact(Node::Num(mid));
         !conditions.iter().all(|c| c.holds(x, &root))
     })

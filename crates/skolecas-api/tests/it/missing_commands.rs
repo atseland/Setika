@@ -190,7 +190,7 @@ fn step_sums_refuse_a_gap_in_the_domain() {
         assert_eq!(run_rows(&[&text]), "ERR cas.stepSumDomain", "{text}");
     }
     // Hele intervallet i definisjonsmengden gir fortsatt svar.
-    assert_eq!(run_rows(&["Trapesmetoden(sqrt(x^2 - 1); 1, 3, 2)"]).starts_with("ERR"), false);
+    assert!(!run_rows(&["Trapesmetoden(sqrt(x^2 - 1); 1, 3, 2)"]).starts_with("ERR"));
 }
 
 /// `tan` og de andre periodiske funksjonene gir asymptotene i en avgrenset definisjonsmengde.
