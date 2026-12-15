@@ -82,7 +82,20 @@ describe("Strekk aksene", () => {
     await t.drag([2, 5], [2, 3], { every: true });
     const stretched = await settled((g) => !g.lockRatio);
     await equal().click();
-    const back = await settled((g) => g.lockRatio);
+    await settled((g) => g.lockRatio);
+    // Utsnittet lagres litt etter innstillingen: vent til høyde per bredde følger lerretet.
+    const box = await t.canvas().boundingBox();
+    let back;
+    await t.until(async () => {
+      back = await state();
+      return (
+        back.graphics &&
+        Math.abs(
+          span(back.graphics, "ymin", "ymax") / span(back.graphics, "xmin", "xmax") -
+            box.height / box.width,
+        ) < 1e-3
+      );
+    }, "utsnittet følger lerretet etter «1:1»");
     assert.equal(back.settings.graphics.ratio, 1);
     const [a, b] = [stretched.graphics, back.graphics];
     assert.ok(
@@ -93,10 +106,6 @@ describe("Strekk aksene", () => {
       Math.abs(mid(a, "ymin", "ymax") - mid(b, "ymin", "ymax")) < 1e-6,
       `${JSON.stringify(a)} ${JSON.stringify(b)}`,
     );
-    // Målestokken er lik igjen: høyde per bredde følger lerretet.
-    const box = await t.canvas().boundingBox();
-    const ratio = span(b, "ymin", "ymax") / span(b, "xmin", "xmax");
-    assert.ok(Math.abs(ratio - box.height / box.width) < 1e-3, `${ratio}`);
     assert.equal(await equal().getAttribute("aria-disabled"), "true");
   });
 
