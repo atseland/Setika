@@ -13,7 +13,7 @@ describe("Strekk aksene", () => {
   afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
 
   const state = () => t.rpc("view_state");
-  const equal = () => t.page.getByRole("button", { name: "Samme målestokk på aksene (1:1)" });
+  const equal = () => t.page.getByRole("button", { name: "1:1, samme målestokk på aksene" });
   const span = (v, lo, hi) => v[hi] - v[lo];
   const mid = (v, lo, hi) => (v[lo] + v[hi]) / 2;
 
