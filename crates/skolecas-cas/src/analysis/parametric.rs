@@ -43,7 +43,16 @@ fn zeros(
     restricted: bool,
     domain: &[Constraint],
 ) -> Result<Option<(Node, Vec<Root>)>> {
-    if restricted || f.any(&|m| matches!(m, Node::Func(name, _) if name == "abs")) {
+    // `abs` og en brøkpotens av `x` (`x^(2/3)`) kan ha spisser og et begrenset definisjonsområde, og
+    // de finner ikke den numeriske analysen uten tall.
+    let kinked = |m: &Node| match m {
+        Node::Func(name, _) => name == "abs",
+        Node::Pow(base, exp) => {
+            base.depends_on(var) && matches!(&**exp, Node::Num(q) if !q.is_integer())
+        }
+        _ => false,
+    };
+    if restricted || f.any(&kinked) {
         return unsupported(msg!("cas.parameterDomain", names = names(f, var)));
     }
     let f = simplify(f)?;

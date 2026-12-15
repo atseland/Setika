@@ -49,7 +49,7 @@ fn lists_of_different_length_give_a_code() {
 #[test]
 fn integrals_of_roots_of_powers() {
     assert_eq!(shown("Integral(sqrt(x^5); x)"), "2*x^(7/2)/7");
-    assert_eq!(shown("Integral(nroot(x^2, 3); x)"), "3*x^(5/3)/5");
+    assert_eq!(shown("Integral(nroot(x^3, 4); x)"), "4*x^(7/4)/7");
     assert_eq!(shown("Integral(1/sqrt(x^3); x)"), "-2/sqrt(x)");
     assert_eq!(shown("Integral(sqrt(x^3); x, 0, 4)"), "64/5");
 }
@@ -76,13 +76,23 @@ fn gaussian_integrals_over_infinite_intervals() {
 }
 
 #[test]
+fn a_shifted_and_scaled_gaussian_has_its_exact_value() {
+    // ∫ e^(-2x² + 3x) dx = sqrt(π/2)·e^(9/8)
+    assert_eq!(shown("Integral(e^(-2 x^2 + 3 x); x, -inf, inf)"), "sqrt(2)*sqrt(π)*e^(9/8)/2");
+    // Forventningsverdien i en normalfordeling med midtpunkt 3 og spredning 2.
+    assert_eq!(shown("Integral(x e^(-(x - 3)^2/8); x, -inf, inf)"), "6*sqrt(2)*sqrt(π)");
+    // Med `b ≠ 0` gir en halv linje ikke en lukket form.
+    assert_eq!(run("Integral(e^(-x^2 + x); x, 0, inf)").0, "cas.improperUnknown");
+}
+
+#[test]
 fn a_gaussian_with_unknown_sign_is_not_guessed() {
     assert_eq!(run("Integral(e^(-a x^2); x, -inf, inf)").0, "cas.improperUnknown");
 }
 
 #[test]
 fn a_divergent_tail_is_reported() {
-    assert_eq!(run("Integral(1/x * sqrt(1 + 1/x^4); x, 1, inf)").0, "cas.divergentIntegral");
+    assert_eq!(run("Integral((x + 2)/sqrt(x^4 + x); x, 1, inf)").0, "cas.divergentIntegral");
     assert_eq!(run("Integral(sqrt(x)/(x + 1); x, 1, inf)").0, "cas.divergentIntegral");
 }
 
@@ -138,13 +148,23 @@ fn stationary_points_with_a_parameter_whose_sign_is_known() {
     assert_eq!(shown("Bunnpunkt(a^2 x^2 - 4 a^2 x)"), "{(2, -4*a^2)}");
     assert_eq!(shown("Bunnpunkt(x^2 - 2 b x)"), "{(b, -b^2)}");
     assert_eq!(shown("Vendepunkt(a x^3 - 3 a x)"), "{(0, 0)}");
-    assert_eq!(shown("Vendepunkt(a x e^(-k x))"), "{(2/k, 2*a/(e^2*k))}");
+    assert_eq!(shown("Vendepunkt(a x^3 + b x^2)"), "{(-b/(3*a), 2*b^3/(27*a^2))}");
 }
 
 #[test]
 fn the_type_of_a_point_that_depends_on_the_sign_of_a_parameter_gives_a_code() {
     assert_eq!(run("Toppunkt(a x^2 - 4 a x)").0, "cas.parameterSign");
-    assert_eq!(run("Ekstremalpunkt(a x e^(-k x))").0, "cas.parameterSign");
+    assert_eq!(run("Ekstremalpunkt(a x^2 e^(-k x))").0, "cas.parameterSign");
     // x = ±sqrt(b) finnes bare for b > 0.
     assert_eq!(run("Toppunkt(x^3 - 3 b x)").0, "cas.parameterSign");
+    // `f'' = 0` i punktet: typen avgjøres ikke av andrederiverten.
+    assert_eq!(run("Bunnpunkt(x^4 + c)").0, "cas.parameterSign");
+}
+
+#[test]
+fn a_cusp_or_a_fractional_power_with_a_parameter_gives_a_code_not_an_empty_list() {
+    // `c² x^(2/3)` har en spiss i (0, 0), som ikke er en rot i den deriverte.
+    assert_eq!(run("Bunnpunkt(c^2 x^(2/3))").0, "cas.parameterDomain");
+    assert_eq!(run("Vendepunkt(c^2 nroot(x, 3))").0, "cas.parameterDomain");
+    assert_eq!(run("Bunnpunkt(c abs(x))").0, "cas.parameterDomain");
 }

@@ -273,7 +273,7 @@ fn parametric_functions_give_points_in_the_parameters_or_an_explaining_code() {
         (["f(x) := a x^2 - 4 a x", "Toppunkt(f)"], "ERR cas.parameterSign"),
         (["f(x) := a x^2 - 4 a x", "Ekstremalpunkt(f)"], "ERR cas.parameterSign"),
         // Med definisjonsmengde kan endepunktene ikke avgjøres uten tall.
-        (["f(x) := a x e^(-k x), x >= 0", "Vendepunkt(f)"], "ERR cas.parameterDomain"),
+        (["f(x) := a x^2 e^(-k x), x >= 0", "Vendepunkt(f)"], "ERR cas.parameterDomain"),
     ] {
         assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }
