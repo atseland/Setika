@@ -165,7 +165,11 @@ function keyboardTests() {
     await focusIs(/^Punkt P i \(1, 1, 0\)$/, "punktet");
     await press("Enter");
     await press("PageUp");
-    await t.until(async () => /^P = \(1, 1, [1-9]/.test(await position("P")), "løftet");
+    // Steget følger rammen i 3D (W29 rammer inn objektene), så løftet kan være 0.5.
+    await t.until(
+      async () => /^P = \(1, 1, (0\.\d*[1-9]|[1-9])/.test(await position("P")),
+      "løftet",
+    );
     await press("ArrowLeft");
     await t.until(async () => !/^P = \(1, /.test(await position("P")), "flyttet");
   });
