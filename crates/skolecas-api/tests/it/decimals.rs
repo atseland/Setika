@@ -267,3 +267,39 @@ fn a_chosen_number_of_decimals_gives_that_many_digits_in_the_mantissa() {
     s.set_settings(settings);
     assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.435973837*10^10");
 }
+
+/// W26 rettingsrunde F1: `Standardform(x)` er eksakt og beholder alle sifrene, med samme tegn som
+/// før; bare numeriske desimalsvar rundes til n gjeldende siffer.
+#[test]
+fn exact_standard_form_keeps_every_digit_and_its_sign() {
+    let mut s = Session::new();
+    let r = row(&mut s, "Standardform(1234)", CasMode::Exact);
+    assert_eq!(answer(&r), "1.234*10^3");
+    assert_eq!(r.result[0].sign, ResultSign::Equals);
+    let r = row(&mut s, "Standardform(-1234)", CasMode::Exact);
+    assert_eq!(answer(&r), "-1.234*10^3");
+    assert_eq!(r.result[0].sign, ResultSign::Equals);
+    // Det numeriske svaret på samme tall rundes, og har `≈`.
+    let r = row(&mut s, "2^35", CasMode::Numeric);
+    assert_eq!(answer(&r), "3.44*10^10");
+    assert_eq!(r.result[0].sign, ResultSign::Approx);
+}
+
+/// W26 rettingsrunde F2: mantissen rundes fra tallet selv, ikke fra de ti sifrene motoren alt
+/// har rundet til (`99949999999` er `9.99*10^10`, ikke `9.995*10^10` og så `1*10^11`).
+#[test]
+fn the_mantissa_is_not_rounded_twice() {
+    let mut s = Session::new();
+    assert_eq!(shown(&mut s, "99949999999", CasMode::Numeric), "9.99*10^10");
+    assert_eq!(shown(&mut s, "-99949999999", CasMode::Numeric), "-9.99*10^10");
+    assert_eq!(shown(&mut s, "999499999999", CasMode::Numeric), "9.99*10^11");
+    // Over grensen rundes det opp, med eksponenten én opp.
+    assert_eq!(shown(&mut s, "99950000001", CasMode::Numeric), "1*10^11");
+    // Tallet ti sifre viser, skrives som før.
+    let mut ten = Session::new();
+    let mut settings = ten.settings();
+    settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
+    ten.set_settings(settings);
+    assert_eq!(shown(&mut ten, "99949999999", CasMode::Numeric), "9.995*10^10");
+    assert_eq!(shown(&mut with_decimals(4), "99949999999", CasMode::Numeric), "9.995*10^10");
+}

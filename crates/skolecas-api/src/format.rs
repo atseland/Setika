@@ -16,6 +16,9 @@ thread_local! {
     /// Dokumentets valg for visning av tall, satt av [`scope`].
     static ROUNDING: Cell<Option<Rounding>> = const { Cell::new(None) };
     static RADIANS: Cell<bool> = const { Cell::new(false) };
+    /// Rundes en mantisse på standardform til n gjeldende siffer ([`round_standard_form`])? Av for
+    /// et eksakt svar fra `Standardform(x)`, som beholder sifrene.
+    static MANTISSA_DIGITS: Cell<bool> = const { Cell::new(true) };
 }
 
 /// Gjelder til verdien slippes; da kommer de forrige valgene tilbake.
@@ -64,6 +67,15 @@ pub(crate) fn scientific_note(input: &str) -> Option<ErrorDto> {
 pub(crate) fn unrounded<T>(f: impl FnOnce() -> T) -> T {
     let _scope = scope(None, RADIANS.get());
     f()
+}
+
+/// Kjør `f` slik at en mantisse på standardform ikke rundes til gjeldende siffer: `Standardform(1234)`
+/// er eksakt `1.234*10^3`, og et `=` står bare for et tall som har alle sifrene.
+pub(crate) fn keep_mantissas<T>(f: impl FnOnce() -> T) -> T {
+    let before = MANTISSA_DIGITS.replace(false);
+    let out = f();
+    MANTISSA_DIGITS.set(before);
+    out
 }
 
 /// Tallet slik det står i et tallfelt: alle sifrene, uavhengig av dokumentets avrunding, så feltet
@@ -245,6 +257,9 @@ fn ten_power(expr: &Expr) -> Option<i64> {
 /// (`9.995*10^5` til `1*10^6`) flytter eksponenten.
 fn round_standard_form(lhs: &Expr, rhs: &Expr) -> Option<Expr> {
     let Precision::Decimals(n) = precision() else { return None };
+    if !MANTISSA_DIGITS.get() {
+        return None;
+    }
     let k = ten_power(rhs)?;
     let (negative, value) = match lhs {
         Expr::Number(Number::Decimal { value, .. }) => (false, *value),
