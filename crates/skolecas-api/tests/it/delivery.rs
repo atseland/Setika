@@ -399,6 +399,13 @@ fn export_pdf_writes_only_to_a_pdf_and_never_over_the_open_document() {
     let upper = Printer::new(Some(dir.join("store.PDF")), vec![pdf(1, true)]);
     assert_eq!(export(&host, &revision, 1, &upper), Ok(json!({ "done": true })));
 
+    // Velgeren har bare spurt om navnet uten endelse: en PDF som finnes, erstattes ikke.
+    fs::write(dir.join("svar.pdf"), b"fra for").unwrap();
+    let bare_over = Printer::new(Some(dir.join("svar")), vec![pdf(1, true)]);
+    assert_eq!(export(&host, &revision, 1, &bare_over), Err("export.pdfExists".into()));
+    assert_eq!(bare_over.printed.load(Ordering::Relaxed), 0);
+    assert_eq!(fs::read(dir.join("svar.pdf")).unwrap(), b"fra for");
+
     // En annen endelse (velgeren i Windows håndhever ikke filtypen) avvises før utskriften.
     let document = dir.join("prøve.skcas");
     fs::write(&document, b"dokumentet").unwrap();

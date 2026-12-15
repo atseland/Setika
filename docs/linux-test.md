@@ -68,9 +68,10 @@ sannsynlighet og kalkulator uten synlige feil; de ligger utenfor repoet i `ui/e2
 
 ## PDF-eksporten (kjørt 2026-12-15)
 `pdf.rs` skriver ut med `WebKitPrintOperation` til GTK sin «skriv til fil»-skriver. To forskjeller fra
-macOS og Windows ligger i `ui/src/answers/delivery.ts` (`WEBKITGTK_PRINT`), bare i appen på Linux:
-sidene er 2 px lavere i utskriften (ellers kommer en tom side etter hver), og regnearkcellene skrives
-uten `tabular-nums` (ellers får sifrene ingen Unicode-verdi i PDF-en). PDF-ene fra testen på 1, 3, 13 og
+macOS og Windows gjelder bare appen på Linux: sidene er 2 px lavere i utskriften (ellers kommer en tom
+side etter hver; `WEBKITGTK_PRINT` i `ui/src/answers/delivery.ts`), og regnearkcellene har ikke
+`tabular-nums`, verken i forhåndsvisningen, når radene måles eller i utskriften (ellers får sifrene
+ingen Unicode-verdi i PDF-en; `.d-webkitgtk` i `delivery.css`). PDF-ene fra testen på 1, 3, 13 og
 20 sider ble sett over på hermes (`pdfinfo`, `pdftotext`, `pdftoppm`): A4, ingen tomme sider, ingenting
 klippet, toppteksten i samme høyde på alle sidene. Rester står i [gjenstar.md](gjenstar.md), E73.
 GTK oversetter navnet på «skriv til fil»-skriveren. Hermes har bare engelske GTK-oversettelser, så testen

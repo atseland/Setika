@@ -830,6 +830,7 @@
   "error.export.noExamLog": "there is no exam log",
   "error.export.pdfUnavailable": "PDFs can only be made in the app",
   "error.export.pdfOutdated": "The answers changed during the export. Try again.",
+  "error.export.pdfExists": "“{name}” already exists. Choose another name, or select the file in the dialog to replace it.",
   "error.export.pdfFailed": "The PDF was not made ({text})",
   "error.export.pdfBusy": "A PDF is still being made. Wait until it is done, then try again.",
   "error.export.pdfTimeout": "The PDF did not finish within two minutes. Try again. If that does not help, restart the app.",

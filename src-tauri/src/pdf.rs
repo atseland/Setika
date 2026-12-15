@@ -11,7 +11,7 @@
 //! Utskriften går til en midlertidig fil; motoren skriver den til brukerens sti
 //! (`skolecas_api::files`), så en utskrift som feiler, aldri ødelegger en fil som fantes.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -33,40 +33,49 @@ fn busy() -> std::sync::MutexGuard<'static, Option<(u64, Instant)>> {
     BUSY.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Mappen med appens midlertidige PDF-er.
-fn temp_dir() -> PathBuf {
-    std::env::temp_dir().join("skolecas-pdf")
-}
+/// Filen webviewen skriver ut til, alene i sin egen mappe.
+const PDF_NAME: &str = "utskrift.pdf";
 
-/// En ny midlertidig fil å skrive ut til. Rester etter tidligere økter (en utskrift som aldri ble
-/// ferdig før appen ble avsluttet) slettes først.
-fn temp_path() -> PathBuf {
-    use std::sync::atomic::AtomicU64;
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let dir = temp_dir();
-    let mine = format!("{}-", std::process::id());
-    if let Ok(entries) = std::fs::read_dir(&dir) {
+/// En ny, privat (0700) mappe i `base` til én utskrift, så brukere på samme maskin aldri deler
+/// mappe. Den slettes med jobben. Rester etter en tidligere økt (en utskrift som aldri ble ferdig
+/// før appen ble avsluttet) slettes først: bare PDF-en vår, og mappen når den da er tom, så noe
+/// annet med et likt navn aldri går tapt. Andre brukeres har vi ikke lov til å slette.
+fn temp_dir_in(base: &Path) -> std::io::Result<tempfile::TempDir> {
+    const PREFIX: &str = "skolecas-utskrift-";
+    let mine = format!("{PREFIX}{}-", std::process::id());
+    if let Ok(entries) = std::fs::read_dir(base) {
         for entry in entries.flatten() {
-            if !entry.file_name().to_string_lossy().starts_with(&mine) {
-                let _ = std::fs::remove_file(entry.path());
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            // `file_type` følger ikke lenker.
+            if name.starts_with(PREFIX)
+                && !name.starts_with(&mine)
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+            {
+                let _ = std::fs::remove_file(entry.path().join(PDF_NAME));
+                let _ = std::fs::remove_dir(entry.path());
             }
         }
     }
-    let _ = std::fs::create_dir_all(&dir);
-    let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    dir.join(format!("{mine}{n}.pdf"))
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(&mine);
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    builder.tempdir_in(base)
 }
 
 /// Én utskrift. Jobben eier tempfila og svaret til webviewen er ferdig eller har feilet, også etter
 /// at [`print`] har gitt opp å vente: da slettes fila når jobben slippes, og svaret går ingen steder.
 pub(crate) struct Job {
     id: u64,
+    /// Mappen `path` ligger i; fjernes når jobben slippes.
+    _dir: tempfile::TempDir,
     path: PathBuf,
     reply: mpsc::Sender<Result<Vec<u8>, Message>>,
 }
 
 impl Job {
-    /// Webviewen er ferdig: send det den skrev ut (eller feilen). Fila slettes av `Drop`.
+    /// Webviewen er ferdig: send det den skrev ut (eller feilen). Mappen slettes med jobben.
     fn finish(self, outcome: Result<(), Message>) {
         let printed = outcome.and_then(|()| {
             std::fs::read(&self.path).map_err(|e| msg!("export.pdfFailed", text = e.to_string()))
@@ -81,7 +90,6 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
         // Bare hvis det fortsatt er denne som holder låsen: en som ble tatt over, skal ikke
         // frigi den nye utskriften.
         let mut busy = busy();
@@ -95,6 +103,8 @@ impl Drop for Job {
 /// startes der, og denne venter på svaret. Gir ventingen opp, går jobben videre for seg selv, og en
 /// ny utskrift avvises til den er ferdig.
 pub(crate) fn print(window: &tauri::WebviewWindow) -> Result<Vec<u8>, Message> {
+    let dir = temp_dir_in(&std::env::temp_dir())
+        .map_err(|e| msg!("export.pdfFailed", text = e.to_string()))?;
     let id = NEXT_JOB.fetch_add(1, Ordering::Relaxed);
     {
         let mut busy = busy();
@@ -104,7 +114,8 @@ pub(crate) fn print(window: &tauri::WebviewWindow) -> Result<Vec<u8>, Message> {
         *busy = Some((id, Instant::now()));
     }
     let (reply, finished) = mpsc::channel();
-    let job = Job { id, path: temp_path(), reply };
+    let path = dir.path().join(PDF_NAME);
+    let job = Job { id, _dir: dir, path, reply };
     // Feiler `with_webview`, slippes lukkeren og jobben med den (`Drop` frigjør `BUSY`).
     window
         .with_webview(move |webview| start(&webview, job))
@@ -360,5 +371,39 @@ mod webkitgtk {
             }
         });
         operation.print();
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    #[test]
+    fn the_print_folder_is_private_and_never_shared_with_another_user() {
+        let base = tempfile::tempdir().unwrap();
+        // Mappen en annen bruker på maskinen har laget: den kan leses, men ikke skrives i.
+        let others = base.path().join("skolecas-pdf");
+        fs::create_dir(&others).unwrap();
+        fs::set_permissions(&others, fs::Permissions::from_mode(0o555)).unwrap();
+        let leftover = base.path().join("skolecas-utskrift-0-gammel");
+        fs::create_dir(&leftover).unwrap();
+        fs::write(leftover.join(PDF_NAME), b"x").unwrap();
+        // En mappe med et likt navn og annet innhold er ikke vår å slette.
+        let kept = base.path().join("skolecas-utskrift-mine");
+        fs::create_dir(&kept).unwrap();
+        fs::write(kept.join("notater.txt"), b"x").unwrap();
+
+        let dir = temp_dir_in(base.path()).unwrap();
+        let path = dir.path().to_owned();
+        assert_ne!(path, others);
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+        fs::write(path.join(PDF_NAME), b"x").unwrap();
+        assert!(!leftover.exists());
+        assert!(kept.join("notater.txt").exists());
+        drop(dir);
+        assert!(!path.exists());
     }
 }

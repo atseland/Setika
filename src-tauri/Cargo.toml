@@ -26,6 +26,8 @@ tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 skolecas-api.workspace = true
+# Den private mappen PDF-utskriften går til (`src/pdf.rs`).
+tempfile = "3"
 
 # «Avslutt» fra Dock (`src/quit_macos.rs`) og PDF-utskriften (`src/pdf.rs`). Versjonene er de wry
 # alt bruker.

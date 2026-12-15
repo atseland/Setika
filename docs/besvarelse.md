@@ -212,7 +212,8 @@ sjekket i den ekte appen.
     som grensesnittet la ut, og minst én skrift på hver side. Feiler sjekken, skrives den ut én
     gang til; feiler den igjen, skrives ingen fil (`export.pdfIncomplete`). Dette erstatter
     oppvarmingen i skallet, så den blanke første utskriften fanges av samme sjekk.
-  - Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises) og aldri
+  - Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises; finnes
+    fila med endelsen fra før, avvises den, `export.pdfExists`) og aldri
     over det åpne dokumentet (stiene sammenlignes etter `canonicalize`).
   - Utskriftsjobben (`pdf.rs` `Job`) eier en egen midlertidig fil og svaret til den er ferdig eller
     feilet; går ventetiden (120 s) ut, svarer eksporten med feil, mens jobben rydder selv når
