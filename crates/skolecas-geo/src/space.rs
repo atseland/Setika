@@ -7,6 +7,7 @@
 //! Regningen gjøres av `skolecas-space`.
 
 mod command;
+mod extent;
 mod forms;
 mod gate;
 mod measure;

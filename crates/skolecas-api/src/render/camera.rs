@@ -10,7 +10,7 @@ use skolecas_doc::{Camera, Task};
 /// Avstanden i filen per halve sidekant.
 const DISTANCE_PER_HALF: f64 = 6.6;
 /// Grensene grensesnittet holder boksen innenfor.
-const HALF: (f64, f64) = (1e-4, 1e6);
+pub(crate) const HALF: (f64, f64) = (1e-4, 1e6);
 
 /// Kameraet slik 3D-visningen holder det. Vinkler i radianer.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

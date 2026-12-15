@@ -1254,6 +1254,8 @@
   "props.immediate": "Endringar vert viste med ein gong.",
   "props.done": "Ferdig",
   "graphics.settings": "Innstillingar for grafikken",
+  "graphics.windowLocked": "Forholdet x:y er låst til 1:1, så utsnittet vart x frå {xmin} til {xmax} og y frå {ymin} til {ymax}. Slå av låsen i innstillingane for grafikken.",
+  "graphics.windowLockedAction": "Innstillingar",
   "graphics.axesGrid": "Aksar og rutenett",
   "graphics.axes": "Aksar",
   "graphics.grid": "Rutenett",

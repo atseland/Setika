@@ -63,7 +63,35 @@ fn rounding(units_per_px: f64) -> impl Fn(f64) -> f64 {
     move |v| (v * scale).round() / scale + 0.0
 }
 
+/// Luft rundt objektene når 3D-visningen rammer dem inn, som faktor på halve utstrekningen.
+const FIT_MARGIN: f64 = 1.3;
+/// Minste halve sidekant på boksen, så ett punkt alene ikke gir en boks uten rom.
+const FIT_MIN_HALF: f64 = 2.0;
+
+/// Boksen som rammer inn alt i rommet: midten og halve sidekanten (kameraet ser en terning).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct SpaceFit {
+    pub center: Position,
+    pub half: f64,
+}
+
 impl Session {
+    /// Terningen som rommer alle synlige objekter i rommet, med litt luft rundt; `None` uten
+    /// objekter å ramme inn, og når rammen ikke kan lagres eller tegnes (ikke endelig, eller større
+    /// enn kameraet tillater, `camera::HALF`). Da beholdes kameraet som er.
+    pub fn space_fit(&self) -> Option<SpaceFit> {
+        let (min, max) = self.surface.construction.space_extent()?;
+        let half = ((max.x - min.x).max(max.y - min.y).max(max.z - min.z) / 2.0 * FIT_MARGIN)
+            .max(FIT_MIN_HALF);
+        let mid = |a: f64, b: f64| f64::midpoint(a, b);
+        let center = [mid(min.x, max.x), mid(min.y, max.y), mid(min.z, max.z)];
+        let fits = half.is_finite()
+            && half <= crate::render::camera::HALF.1
+            // Langt ute (`(1e20, 0, 0)`) blir `c - half` og `c + half` samme flyttall: boksen er tom.
+            && center.iter().all(|&c| c.is_finite() && c - half < c + half);
+        fits.then_some(SpaceFit { center, half })
+    }
+
     /// Alt 3D-visningen skal tegne i boksen `view`.
     pub fn scene3(&self, view: ViewBox, quality: SceneQuality) -> Scene3 {
         self.build_scene(view, quality, None)
@@ -262,6 +290,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
             let _format = session.format_scope();
             reply(encode(session.scene3(a.view, a.quality)))
         }),
+        "space_fit" => reply(session.space_fit()),
         "space_move_point" => arguments::<MoveArgs>(args)
             .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
         "space_tool_click" => {

@@ -11,11 +11,17 @@ import { app, PRESETS, tool } from "../../state/layout";
 import { standard, viewBox, type StandardView } from "../../space/camera";
 import { spaceKeys, TURN_STEP, ZOOM_STEP } from "../../space/keys";
 import { autoSpin, turn, zoom } from "../../space/motion";
-import { orbit, setOrbit, setSpaceSize } from "../../space/orbit";
+import { orbit, orbitMoved, setOrbit, setSpaceSize } from "../../space/orbit";
 import { spaceOverlay } from "../../space/overlay";
 import { spacePointers } from "../../space/pointer";
 import { SpaceRenderer, type Hit, type PointItem } from "../../space/renderer";
-import { spaceApi, type Quality, type Scene, type Vec3 } from "../../backend/spaceApi";
+import {
+  spaceApi,
+  type Quality,
+  type Scene,
+  type SpaceFit,
+  type Vec3,
+} from "../../backend/spaceApi";
 import { change, fail, newGesture, objects, revision } from "../../state";
 import "../../styles/space.css";
 import { colors } from "../../state/theme";
@@ -176,6 +182,14 @@ export default function SpaceView() {
     );
   };
 
+  /** «Vis alt»: kameraet midt på objektene, med hele utstrekningen i boksen. */
+  const aim = (box: SpaceFit) => setOrbit((o) => ({ ...o, center: box.center, half: box.half }));
+  const fitAll = () =>
+    void spaceApi
+      .fit()
+      .then((box) => box && aim(box))
+      .catch(fail);
+
   function show(next: StandardView) {
     setSpinning(false);
     setOrbit((o) => standard(next, o));
@@ -269,6 +283,12 @@ export default function SpaceView() {
     } catch {
       setFailure(() => t("space.noWebgl"));
     }
+    // Første gang 3D åpnes med objekter i bildet, rammes de inn. Et utsnitt eleven har valgt, står.
+    if (!orbitMoved())
+      void spaceApi
+        .fit()
+        .then((box) => box && !orbitMoved() && aim(box))
+        .catch(fail);
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setSize({ width, height });
@@ -381,6 +401,7 @@ export default function SpaceView() {
         />
         <ViewCorner
           onHome={() => show("standard")}
+          onFit={fitAll}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}
         >

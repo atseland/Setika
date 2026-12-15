@@ -10,7 +10,7 @@ export const rules = [
   [/sheet|table|spreadsheet/i, "sheet"],
   [/calculator|number|rounding|result\.rs/i, "cas numbers"],
   [/\/format\.rs$/, "cas numbers sheet probability"],
-  [/space|3d/i, "space space-ticks conics to-flater"],
+  [/space|3d|render\/camera\.rs/i, "space space-ticks conics to-flater"],
   [/settings|prefs|axisnames/i, "settings language error-language"],
   [/probability/i, "probability"],
   [/document|history|session|files/i, "files document-state tasks"],
@@ -28,6 +28,8 @@ export const rules = [
   [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
   // Gruppemappene i skolecas-api (mod.rs er bare modullister).
   [/^crates\/skolecas-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
+  // Kommandoruten: alle kommandoer går gjennom `rpc.rs`.
+  [/^crates\/skolecas-api\/src\/rpc\.rs$/, "autocomplete space settings vis-alt"],
   [/^crates\/skolecas-api\/src\/storage\/mod\.rs$/, "files document-state"],
   [/^crates\/skolecas-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
   [/^crates\/skolecas-api\/src\/assignments\/mod\.rs$/, "tasks besvarelse shell"],

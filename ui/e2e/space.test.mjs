@@ -214,6 +214,69 @@ describe("3D", () => {
     await drawn(1);
   });
 
+  const camera = async () => (await t.rpc("view_state")).camera;
+  /** Bytt til 2D og tilbake, så 3D-visningen bygges på nytt. */
+  const reopen = async () => {
+    await t.app("2D");
+    await t.app("3D");
+    await t.page.locator(".space[data-quality]").waitFor();
+  };
+
+  it("rammer inn punktene og linja første gang 3D åpnes (E47 U6)", async () => {
+    await t.type("A = (30, 40, 50)");
+    await t.type("B = (34, 44, 54)");
+    await t.type("l = Linje(A, B)");
+    await t.idle();
+    await reopen();
+    await t.until(async () => {
+      const { center, half } = await camera();
+      return [32, 42, 52].every((c, i) => Math.abs(center[i] - c) < 1e-6) && half >= 2;
+    }, "utsnittet rundt punktene og linja");
+    assert.ok((await camera()).half < 10, "utsnittet er rundt objektene, ikke langt unna");
+  });
+
+  it("lagrer bare et kamera eleven har flyttet, og et valgt standardkamera står (E47 U6)", async () => {
+    await t.type("A = (30, 40, 50)");
+    await t.idle();
+    // Urørt: ingenting lagres, så objektene rammes inn når 3D åpnes.
+    assert.equal(await camera(), null);
+    await t.press(t.page.getByRole("button", { name: "Startvisning", exact: true }));
+    await t.until(
+      async () => Math.abs(((await camera())?.half ?? 0) - 5) < 1e-6,
+      "startvisningen lagret",
+    );
+    await t.reload();
+    await t.app("3D");
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.idle();
+    assert.deepEqual((await camera()).center, [0, 0, 0]);
+    assert.equal(await attribute("half"), 5);
+  });
+
+  it("lar et utsnitt eleven har valgt stå når 3D åpnes igjen (E47 U6)", async () => {
+    await t.type("A = (30, 40, 50)");
+    await t.idle();
+    await canvas().focus();
+    await t.page.keyboard.press("+");
+    const chosen = await attribute("half");
+    await t.idle();
+    await reopen();
+    await t.idle();
+    assert.equal(await attribute("half"), chosen);
+    assert.deepEqual((await camera()).center, [0, 0, 0]);
+  });
+
+  it("«Vis alt» i 3D legger kameraet rundt objektene (E47 U6)", async () => {
+    await t.type("A = (-60, 10, 5)");
+    await t.type("B = (-56, 14, 9)");
+    await t.idle();
+    await t.press(t.page.getByRole("button", { name: "Vis alt", exact: true }));
+    await t.until(async () => {
+      const { center } = await camera();
+      return [-58, 12, 7].every((c, i) => Math.abs(center[i] - c) < 1e-6);
+    }, "kameraet rundt punktene");
+  });
+
   it("styres med knapper og tastatur", async () => {
     const [azimuth, elevation, half] = [
       await attribute("azimuth"),

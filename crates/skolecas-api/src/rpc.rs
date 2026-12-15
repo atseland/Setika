@@ -531,6 +531,7 @@ mod routing_tests {
             "table_values",
             "number_fields",
             "scene3",
+            "space_fit",
             "space_tool_click",
             "conic_form",
             "vector_form",

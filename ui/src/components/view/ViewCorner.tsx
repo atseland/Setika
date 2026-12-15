@@ -2,7 +2,7 @@
 // startvisning og zoom (og rotasjon i 3D) etter en strek.
 import { createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { setDialog } from "../../state/commands";
+import { openSettings } from "../../state/commands";
 import { t } from "../../i18n";
 import { applySettings, docSettings } from "../../state/prefs";
 import { fail } from "../../state";
@@ -14,7 +14,7 @@ export default function ViewCorner(props: {
   /** Hvilken flat visning knappene styrer akser og rutenett for; 3D har ikke den knappen. */
   view?: "graphics" | "graphics2";
   onHome: () => void;
-  /** «Vis alt»: legg utsnittet rundt alle objektene. Bare de flate visningene har den. */
+  /** «Vis alt»: legg utsnittet (i 3D kameraet) rundt alle objektene. */
   onFit?: () => void;
   /** «1:1»: samme målestokk på aksene igjen. Bare de flate visningene har den. */
   onEqual?: () => void;
@@ -45,7 +45,7 @@ export default function ViewCorner(props: {
           aria-label={t("graphics.settings")}
           title={t("graphics.settings")}
           aria-haspopup="dialog"
-          onClick={() => setDialog("settings")}
+          onClick={() => openSettings("graphics", props.view)}
         >
           <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h8M18 7h2M4 17h2M12 17h8" />

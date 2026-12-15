@@ -145,6 +145,7 @@ export type Command =
   | "sheet_style"
   | "sheet_use_points"
   | "sheet_view"
+  | "space_fit"
   | "space_move_point"
   | "space_tool_click"
   | "stats_columns"

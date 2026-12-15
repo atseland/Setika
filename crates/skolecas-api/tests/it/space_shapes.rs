@@ -433,3 +433,43 @@ fn a_matrix_times_a_point_is_not_a_number_times_a_point() {
     assert_eq!(run(&mut s, "2*(1, 2, 3)"), "ERR space.pointTimesNumber");
     assert_eq!(run(&mut s, "t*(1, 2, 3)"), "ERR space.pointTimesNumber");
 }
+
+/// «Vis alt» i 3D (E47 U6): terningen rommer punktene, linja og kulen, uten linjer og plan som
+/// ikke har noen ende, og uten noe i rommet gis ingen ramme.
+#[test]
+fn space_fit_frames_the_objects() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    assert_eq!(s.space_fit(), None);
+    for text in ["A = (30, 40, 50)", "B = (34, 44, 54)", "l = Linje(A, B)", "p = Plan(z = 900)"] {
+        run(&mut s, text);
+    }
+    let fit = s.space_fit().expect("en ramme");
+    for (got, want) in fit.center.iter().zip([32.0, 42.0, 52.0]) {
+        assert!((got - want).abs() < 1e-9, "{:?}", fit.center);
+    }
+    // Utstrekningen er 4 på hver akse, med luft rundt, men aldri under minstemålet.
+    assert!((fit.half - 2.6).abs() < 1e-9, "{}", fit.half);
+    run(&mut s, "k = Kule((0, 0, 0), 3)");
+    let wide = s.space_fit().expect("en ramme");
+    assert!(wide.half > 20.0 && wide.center[2] > 20.0, "{wide:?}");
+}
+
+/// En ramme som ikke kan lagres i kameraet (for stor, eller ikke endelig) gis ikke: kameraet som
+/// er, beholdes, og `null` havner aldri i en fil.
+#[test]
+fn space_fit_refuses_frames_the_camera_cannot_hold() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for text in ["A = (-2000000, 0, 0)", "B = (2000000, 0, 0)"] {
+        run(&mut s, text);
+    }
+    assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for text in ["A = (-1e308, 0, 0)", "B = (1e308, 0, 0)"] {
+        run(&mut s, text);
+    }
+    assert_eq!(s.space_fit(), None);
+    // Et punkt så langt ute at boksen rundt det blir tom i flyttall (kontroll W29).
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "A = (1e20, 0, 0)");
+    assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
+}

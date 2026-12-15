@@ -37,6 +37,26 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     return t.casProperties(row);
   }
 
+  it("«Innstillinger for grafikken» åpner grafikkfanen (E47 U6)", async () => {
+    await t.press(t.page.getByRole("button", { name: "Innstillinger for grafikken", exact: true }));
+    const box = t.dialog("Innstillinger");
+    await box.waitFor();
+    assert.equal(
+      await box.getByRole("tab", { name: "Grafikk" }).getAttribute("aria-selected"),
+      "true",
+    );
+    await box.getByRole("button", { name: "Avbryt", exact: true }).click();
+    await t.closed(box);
+    // Menyvalget åpner fortsatt Generelt.
+    await t.menu("Innstillinger …");
+    const again = t.dialog("Innstillinger");
+    assert.equal(
+      await again.getByRole("tab", { name: "Generelt" }).getAttribute("aria-selected"),
+      "true",
+    );
+    await again.getByRole("button", { name: "Avbryt", exact: true }).click();
+  });
+
   it("avrunder verdiene som vises, og Svar som: Desimal settes i dialogen", async () => {
     await t.type("a = 2/3");
     assert.equal(await value("a"), "0.667");

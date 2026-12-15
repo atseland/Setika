@@ -60,8 +60,15 @@ const VIEW_CALL = new RegExp(
   "i",
 );
 
-/** Engangshandlinger på hovedfeltet. De skal ikke kjøres på nytt ved omregning. */
-export function viewCommand(source: string, ratio: number) {
+/** Utsnittet `Vinduoppsett` ber om. */
+type Window = Bounds;
+
+/**
+ * Engangshandlinger på hovedfeltet. De skal ikke kjøres på nytt ved omregning. `showWindow` gir
+ * grafikkfeltet utsnittet `Vinduoppsett` med fire tall ber om (se `prefs.ts`); `false` om det ikke
+ * lot seg vise.
+ */
+export function viewCommand(source: string, showWindow: (window: Window, size: Size) => boolean) {
   const match = VIEW_CALL.exec(source);
   if (!match) return false;
   const kind = VIEW_NAMES.get(match[1].toLowerCase());
@@ -83,10 +90,7 @@ export function viewCommand(source: string, ratio: number) {
       ymin >= ymax
     )
       return false;
-    const scale = Math.min(size.width / (xmax - xmin), size.height / ((ymax - ymin) * ratio));
-    if (scale < 1e-9 || scale > 1e9) return false;
-    set({ cx: xmin / 2 + xmax / 2, cy: ymin / 2 + ymax / 2, scale });
-    return true;
+    return showWindow({ xmin, xmax, ymin, ymax }, size);
   }
   const factor = args ? Number(args) : 1.4;
   if (!Number.isFinite(factor) || factor <= 0) return false;

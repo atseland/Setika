@@ -1254,6 +1254,8 @@
   "props.immediate": "Changes show immediately.",
   "props.done": "Done",
   "graphics.settings": "Graphics settings",
+  "graphics.windowLocked": "The x:y ratio is locked to 1:1, so the window became x from {xmin} to {xmax} and y from {ymin} to {ymax}. Turn the lock off in the graphics settings.",
+  "graphics.windowLockedAction": "Settings",
   "graphics.axesGrid": "Axes and grid",
   "graphics.axes": "Axes",
   "graphics.grid": "Grid",

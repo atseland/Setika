@@ -1254,6 +1254,8 @@
   "props.immediate": "Endringer vises med en gang.",
   "props.done": "Ferdig",
   "graphics.settings": "Innstillinger for grafikken",
+  "graphics.windowLocked": "Forholdet x:y er låst til 1:1, så utsnittet ble x fra {xmin} til {xmax} og y fra {ymin} til {ymax}. Slå av låsen i innstillingene for grafikken.",
+  "graphics.windowLockedAction": "Innstillinger",
   "graphics.axesGrid": "Akser og rutenett",
   "graphics.axes": "Akser",
   "graphics.grid": "Rutenett",

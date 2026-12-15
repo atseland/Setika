@@ -185,6 +185,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("sheet_structure", of(SHEET_RS, "Structure"), "SheetReply"),
     sig("sheet_use_points", of(SHEET_RS, "Range"), "SheetReply"),
     sig("sheet_view", of(SHEET_RS, "Window"), "SheetView"),
+    sig("space_fit", Args::None, "Option<SpaceFit>"),
     sig("space_move_point", of(SPACE_RS, "MoveArgs"), "bool"),
     sig("space_tool_click", of(SPACE_RS, "ClickArgs"), "ToolResult"),
     sig("stats_columns", of(FLOW, "Range"), "Vec<u16>"),
