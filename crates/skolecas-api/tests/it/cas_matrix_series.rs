@@ -59,6 +59,7 @@ fn matrix_in_scalar_function_and_column_product() {
 #[test]
 fn matrix_entries_are_one_based_and_reusable() {
     let a = "A:=[[1,2],[3,4]]";
+    assert!(run_rows(&[a, "A*[2,3]"]).ends_with("[8, 18]"));
     assert_eq!(run_rows(&[a, "Element(A;1,2)"]), "2");
     assert_eq!(run_rows(&[a, "f(x):=Element(A;2,1)*x", "f(2)"]), "6");
     assert_eq!(run_rows(&[a, "Element(A*A;2,2)"]), "22");

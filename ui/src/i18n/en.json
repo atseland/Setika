@@ -55,6 +55,7 @@
   "panel.empty": "Choose a panel.",
   "algebra.makeSlider": "Create slider {names}",
   "algebra.makeSliders": "Create sliders {names}",
+  "input.pairDecimal": "Interpreted as a pair. Did you mean {number}? Use a decimal point.",
   "input.commaSeparates": "Commas separate numbers.",
   "input.correctDecimal": "Did you mean {number}?",
   "algebra.makeSlidersKey": "or press Shift+Enter in the field",

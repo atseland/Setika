@@ -38,6 +38,22 @@ describe("Tall og vinkler i alle delapper", () => {
   const signs = (scope) =>
     scope.locator(".result-line").evaluateAll((all) => all.map((e) => e.dataset.sign));
 
+  it("retter gangetegn mellom bokstaver med ett klikk", async () => {
+    await t.casTypeAll("a := 2", "b := 3");
+    await t.casType("ab", { rejected: true });
+    await t.page.getByRole("button", { name: "Mente du a*b?" }).click();
+    await t.until(async () => (await t.casAnswer(3)) === "6", "rettet produkt");
+  });
+
+  it("viser desimaltallet ved siden av paret før eleven retter det", async () => {
+    await t.casType("(1200 + 0,45*x)/x");
+    const hint = t.page.locator(".decimal-suggestion");
+    await hint.waitFor();
+    assert.match(await hint.innerText(), /Tolket som et par.*0\.45/);
+    await hint.getByRole("button").click();
+    await t.until(async () => (await hint.count()) === 0, "rettet desimaltall");
+  });
+
   it("beholder summen til eleven velger desimalforslaget, også etter angre", async () => {
     await t.casType("Sum(2,5, 4)");
     const offer = t.page.getByRole("button", { name: "Mente du Sum(2.5, 4)?" });

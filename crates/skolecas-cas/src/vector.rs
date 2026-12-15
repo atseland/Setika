@@ -175,21 +175,14 @@ fn node(e: Expr) -> Result<Expr> {
 }
 
 fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
-    // Behold vektorens egen skrivemåte utenfor matriseproduktet.
     if op == BinaryOp::Mul
-        && let Expr::Call { name, args } = rhs
         && crate::matrix::involves(lhs)
+        && let Expr::Call { name, args } = rhs
+        && args.len() == 3
+        && is_op(name, Op::Space(SpaceOp::Vector))
+        && args.iter().all(is_scalar)
     {
-        let coords = match args.as_slice() {
-            [Expr::Tuple(v)] if is_op(name, Op::Vector(VectorOp::Position)) => Some(v),
-            [_, _, _] if is_op(name, Op::Space(SpaceOp::Vector)) && args.iter().all(is_scalar) => {
-                Some(args)
-            }
-            _ => None,
-        };
-        if let Some(v) = coords {
-            return Ok(Some(bin(op, lhs, &Expr::Tuple(v.clone()))));
-        }
+        return Ok(Some(bin(op, lhs, &Expr::vector(args.clone()))));
     }
     let left = tuple(lhs).is_some();
     let right = tuple(rhs).is_some();

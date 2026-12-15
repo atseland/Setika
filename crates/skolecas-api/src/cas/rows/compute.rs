@@ -488,6 +488,12 @@ pub(super) fn pass(
         redone.push(true);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
+        let (decimal_suggestion, pair_decimal) = outcome
+            .error
+            .is_none()
+            .then(|| skolecas_expr::decimal_suggestion(&saved.input))
+            .flatten()
+            .unzip();
         out.push(CasRowDto {
             row,
             input: saved.input.clone(),
@@ -506,11 +512,8 @@ pub(super) fn pass(
             defines: defined,
             equation,
             interpretation,
-            decimal_suggestion: if outcome.error.is_none() {
-                skolecas_expr::summary_decimal_suggestion(&saved.input)
-            } else {
-                None
-            },
+            decimal_suggestion,
+            pair_decimal: pair_decimal.flatten(),
             error: outcome.error,
             note: outcome.note.map(Into::into),
             from_figure,
@@ -557,6 +560,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         equation: false,
         interpretation: None,
         decimal_suggestion: None,
+        pair_decimal: None,
         note: again.map(Into::into),
         from_figure: None,
         new_points: None,

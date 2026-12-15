@@ -153,3 +153,33 @@ fn comma_conditions_in_each_piece() {
         assert_eq!(run(&[text]), "ERR parse.inequality");
     }
 }
+
+#[test]
+fn names_and_implicit_products() {
+    for input in ["ab", "a b", "abc"] {
+        assert_eq!(run(&["a := 2", "b := 3", input]), "ERR parse.product");
+    }
+    assert_eq!(run(&["acosd(1)"]), "ERR cas.unknownCommand");
+    assert_eq!(run(&["spart := 1500*1.04", "spart"]), "1560");
+    assert_eq!(run(&["2πr"]), "2*π*r");
+    assert_eq!(run(&["a := 2", "k := 3", "f(t) := a e^(kt)", "f(0)"]), "2");
+    assert_eq!(run(&["O := (0,0)", "A := (3,4)", "OA"]), "5");
+    assert_eq!(run(&["A1 := (0,0)", "B1 := (3,4)", "A1B1"]), "ERR parse.product");
+}
+
+#[test]
+fn looking_up_a_value_keeps_the_existing_object() {
+    for (definition, query, value) in [
+        ("P := (4, -1)", "P", "(4, -1)"),
+        ("u := [3, 4]", "u", "[3, 4]"),
+        ("f(x) := x^2, x >= 3, x < 7", "f(x)", "f(x) = x^2, 3 <= x < 7"),
+    ] {
+        let mut session = Session::new();
+        session.cas_eval(1, definition, CasMode::Exact);
+        let CasResult::Ok { row } = session.cas_eval(2, query, CasMode::Exact) else {
+            panic!("{query}")
+        };
+        assert!(row.object.is_none(), "{query}");
+        assert_eq!(row.output.unwrap().text, value);
+    }
+}

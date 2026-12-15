@@ -435,6 +435,9 @@ pub struct CasRowDto {
     /// Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decimal_suggestion: Option<String>,
+    /// Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_decimal: Option<String>,
     /// «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
     /// med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
     /// er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
@@ -692,6 +695,9 @@ pub struct CalcDto {
     /// Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decimal_suggestion: Option<String>,
+    /// Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pair_decimal: Option<String>,
     /// Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
     /// følger språkvalget.
     pub translations: Vec<CalcTranslation>,

@@ -139,10 +139,10 @@ fn size(expr: &Expr) -> usize {
 
 fn simplified(expr: &Expr) -> Result<Expr, Message> {
     let simple = |e: &Expr| cas::simplify(e).map_err(|e| e.message());
+    if let Some(items) = expr.vector_items() {
+        return Ok(Expr::vector(items.iter().map(simple).collect::<Result<_, _>>()?));
+    }
     match expr {
-        e if e.vector_items().is_some() => Ok(Expr::vector(
-            e.vector_items().unwrap_or_default().iter().map(simple).collect::<Result<_, _>>()?,
-        )),
         Expr::Tuple(v) => Ok(Expr::Tuple(v.iter().map(simple).collect::<Result<_, _>>()?)),
         other => simple(other),
     }

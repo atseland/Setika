@@ -229,10 +229,24 @@ pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) 
     let space = c.dimension() == Dimension::Space;
     let locals = locals_before(rows, row, c);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
-    if matches!(&expr,Expr::Symbol(name) if locals.contains_key(name)||locals.defined_at(name).is_some())
-        || matches!(&expr,Expr::Call{name,args} if locals.get(name)==Some(&true) && matches!(args.as_slice(),[Expr::Symbol(x)] if x=="x"))
-    {
-        return false;
+    // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet.
+    match &expr {
+        Expr::Symbol(name) if locals.defined_at(name).is_some() || c.find(name).is_some() => {
+            return false;
+        }
+        Expr::Call { name, args }
+            if let Some(at) = locals.defined_at(name)
+                && let Some(source) = rows.get(at - 1)
+                && let Ok(Expr::Assign { params: Some(params), .. }) = c.parse(&source.input)
+                && params.len() == args.len()
+                && params
+                    .iter()
+                    .zip(args)
+                    .all(|(p, arg)| matches!(arg,Expr::Symbol(s) if p==s)) =>
+        {
+            return false;
+        }
+        _ => {}
     }
     if let Expr::Assign { params: Some(p), pieces, .. } = &expr
         && p.len() == 1

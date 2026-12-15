@@ -507,7 +507,7 @@ pub fn to_input_latex(e: &Expr, src: &str, tight: bool) -> String {
         if c == ','
             && let Some((i, _)) = commas.next()
             && src[i + 1..].starts_with(' ')
-            && positions.binary_search(&i).is_ok()
+            && positions.binary_search_by_key(&i, |p| p.0).is_ok()
         {
             spaced.push_str(r"\,");
         }
