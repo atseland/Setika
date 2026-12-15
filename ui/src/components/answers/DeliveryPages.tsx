@@ -27,7 +27,7 @@ import type {
   DeliveryTask,
   DeliveryView,
 } from "../../generated/dto";
-import { EngineFailure } from "../../backend/transport";
+import { EngineFailure, inWeb } from "../../backend/transport";
 import { errorText, t } from "../../i18n";
 import { answerPicture } from "../../space/snapshot";
 import { pythonImageUrl } from "../../answers/pythonImages";
@@ -660,5 +660,7 @@ export default function DeliveryPages(props: {
     props.onReady?.(host.childElementCount);
   }
 
-  return <div class="d-pages" ref={host} />;
+  // Satt fra sidene deles, så forhåndsvisningen, målingen og utskriften bryter radene likt.
+  const webkitgtk = !inWeb && navigator.userAgent.includes("Linux");
+  return <div class={webkitgtk ? "d-pages d-webkitgtk" : "d-pages"} ref={host} />;
 }

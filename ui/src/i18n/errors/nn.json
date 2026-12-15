@@ -830,6 +830,7 @@
   "error.export.noExamLog": "det finst ingen eksamenslogg",
   "error.export.pdfUnavailable": "PDF kan berre lagast i appen",
   "error.export.pdfOutdated": "Svaret vart endra under eksporten. Prøv igjen.",
+  "error.export.pdfExists": "«{name}» finst allereie. Vel eit anna namn, eller vel fila i dialogen for å erstatte henne.",
   "error.export.pdfFailed": "PDF-en vart ikkje laga ({text})",
   "error.export.pdfBusy": "Ein PDF vert framleis laga. Vent til han er ferdig, og prøv igjen.",
   "error.export.pdfTimeout": "PDF-en vart ikkje ferdig innan to minutt. Prøv igjen. Hjelper det ikkje, start appen på nytt.",
