@@ -568,11 +568,23 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let substituted = crate::substitute_all(first, &pairs)?;
     // Røttene av en løsningsmengde kan falle sammen når en parameter får en verdi
     // (`x = -2 ∨ x = -2` for `x^2 + b x + 4 = 0` med b = 4): hver rot står én gang (E33).
+    // Bare alternative løsninger av samme ukjente slås sammen (`condition::solution_groups`, med
+    // `Når(løsning, vilkår)` som løsningen); en vanlig liste av likninger beholder alle ledd.
     let solutions = |e: &Expr| match e {
-        Expr::List(items) => items.iter().all(|i| {
-            matches!(i, Expr::Equation { .. })
-                || matches!(i, Expr::Call { name, .. } if name == crate::condition::WHEN)
-        }),
+        Expr::List(items) => {
+            let bases = items
+                .iter()
+                .map(|i| match i {
+                    Expr::Call { name, args }
+                        if name == crate::condition::WHEN && !args.is_empty() =>
+                    {
+                        args[0].clone()
+                    }
+                    other => other.clone(),
+                })
+                .collect();
+            crate::condition::solution_groups(&Expr::List(bases)).is_some()
+        }
         _ => false,
     };
     match substituted {

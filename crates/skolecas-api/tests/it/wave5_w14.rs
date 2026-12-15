@@ -85,6 +85,9 @@ fn substituted_roots_that_coincide_stand_once() {
     assert_eq!(exact(&[solve, "Bytt($1; b=4)"]), "gives x = -2");
     assert_eq!(numeric(&[solve, "Bytt($1; b=4)"]), "gives x = -2");
     assert_eq!(exact(&[solve, "Bytt($1; b=5)"]), "gives x = -4 ∨ x = -1");
+    // Regresjon fra grenen: en vanlig liste av likninger er ikke alternative løsninger, så
+    // `x = 2` to ganger beholdes.
+    assert_eq!(exact(&["Bytt({x = a, x = 2, y = 3}; a=2)"]), "gives {x = 2, x = 2, y = 3}");
     // En liste som ikke er løsninger, beholder gjentakelsene.
     assert_eq!(exact(&["Bytt({1, 1, 2}; a=3)"]), "equals {1, 1, 2}");
 }
