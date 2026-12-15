@@ -16071,7 +16071,10 @@
       {
         "error": {
           "code": "cas.solveUnknowns",
-          "message": "De ukjente skrives etter semikolon: «Løs(a x + y = 2, x - y = 0; a, x, y)»."
+          "message": "De ukjente skrives etter semikolon: «Løs(x + y = 3; x)».",
+          "params": {
+            "example": "Løs(x + y = 3; x)"
+          }
         },
         "input": "Løs($8, x)",
         "inputDisplay": "\\text{Løs}\\left(\\begin{cases} \\$ 8 \\\\ x \\end{cases}\\right)",
@@ -16420,7 +16423,10 @@
         "row": {
           "error": {
             "code": "cas.solveUnknowns",
-            "message": "De ukjente skrives etter semikolon: «Løs(a x + y = 2, x - y = 0; a, x, y)»."
+            "message": "De ukjente skrives etter semikolon: «Løs(x + y = 3; x)».",
+            "params": {
+              "example": "Løs(x + y = 3; x)"
+            }
           },
           "input": "Løs($8, x)",
           "inputDisplay": "\\text{Løs}\\left(\\begin{cases} \\$ 8 \\\\ x \\end{cases}\\right)",
