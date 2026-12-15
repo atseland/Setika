@@ -338,7 +338,8 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
 - **Workeren** (`ui/src/web/engine.worker.ts`) eier motoren; `ui/src/web/engine.ts` er sidens
   halvdel. En panic stopper hele WebAssembly-instansen. Siden gir da kallene som var underveis
   `enginePanic` (samme melding som i appen) og starter en ny worker fra siste kopi av dokumentet og
-  appvalgene (`snapshot`/`restore`, tatt 300 ms etter hver endring). Angrehistorikken og endringer
+  appvalgene (`snapshot`/`restore`, tatt 300 ms etter hver endring, også av visningen: utsnitt,
+  kamera og paneler). Angrehistorikken og endringer
   fra de siste 300 ms er da borte. Oppgave-id-ene telles fra 1 i hver motor, så en id fra før kan
   peke på en annen oppgave i den nye: `web/engine.ts` avviser kall med `task` til `state/snapshot.ts` har
   hentet oppgavene på nytt (`followTasks`, etter hver stopp). Stopper motoren uten at noe kall

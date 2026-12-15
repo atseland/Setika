@@ -74,7 +74,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   `file.webWriteFailed`, og dokumentet regnes som ulagret (`documentDirty`) selv om motoren har
   lagret; neste Ctrl+S prøver samme fil igjen. Siden sjekker ikke om filen er endret utenfra:
   «Filen er endret» finnes ikke i webappen (Q22, brukerens valg 2026-12-15: «Unødvendig, fjern»;
-  bare i webappen, skrivebordsappen har den). Lagre skriver rett til filen. Eksport og import går som før. Prøvd med velgere i
+  B28 i [gjenstar.md](gjenstar.md) sier alle versjoner, og Mac og Windows er ikke bygget ennå). Lagre skriver rett til filen. Eksport og import går som før. Prøvd med velgere i
   minnet, ikke med de ekte dialogene.
   **Åpne med ulagrede endringer (E39, W23, brukerens ønske 2026-12-15, løsningen er orkestratorens forslag):**
   lagringsdialogen i «Lagre endringene?» bruker opp brukeraktiveringen fra klikket, så Chromium
@@ -212,7 +212,8 @@ ekte nettleser.
   lagring. I Chromium lagres det til filen eleven velger (over).
 - **Nylige filer** vises ikke.
 - **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring av
-  innholdet, «ulagret», valgt oppgave eller appvalgene. Angrehistorikken og endringer i de siste
+  innholdet, «ulagret», valgt oppgave, appvalgene, perspektivene, verktøybiblioteket eller visningen (utsnitt,
+  kamera, paneler). Angrehistorikken og endringer i de siste
   300 ms er borte. Oppgaven som var valgt, velges igjen. Den nye motoren gir oppgavene id-er videre
   fra der den forrige slapp (`continue_task_ids`, også når det ikke finnes noen kopi), så ingen
   gammel id treffer en ny oppgave. Grensesnittet henter oppgavene og innholdet på nytt etter hver ny
