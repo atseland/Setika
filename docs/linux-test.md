@@ -1,0 +1,84 @@
+# Linux-testmiljøet på hermes
+
+Den ekte Tauri-appen (WebKitGTK, Wayland) kjørt på hermes, Ubuntu 24.04 med GNOME. Satt opp 2026-12-15
+for B1 (vindusbytte med halvferdig tekst) og `ui/e2e-app`. Ingen push trengs: bygget skjer på hermes
+fra en kopi av arbeidstreet.
+
+## Kjøre
+`sh ui/e2e-app/linux/kjor.sh [e2e-app/<fil>.test.mjs …]` fra macen. Uten filer kjøres alle i `e2e-app/`
+(ca. 5 min, 4 min av det er PDF-testene som venter på tidsavbrudd, se E71). Skriptet kopierer sporede og
+nye filer (også ucommittede endringer) til `~/.local/share/skolecas-linux-test/repo` på hermes, bygger
+UI-et og appen med `custom-protocol,e2e-webdriver` (debug, `e2e-app/bygg.sh`; første bygg 3,5 min,
+senere bygg er inkrementelle) og kjører testene. Loggen lagres i `<git-common-dir>/linux-e2e/`.
+Valg: `E2E_LINUX_BYGG=0` (hopp over bygget), `E2E_LINUX_OPPLOSNING=BxH` (standard 1280x800),
+`E2E_LINUX_SKJERMBILDER=1` (skjermbildene fra `ui-review.mjs` til `ui/e2e-app/skjermbilder/linux/`).
+`e2e-webdriver` er bare i dette debug-bygget på hermes, aldri i et bygg som sendes ut.
+
+Delene (`ui/e2e-app/linux/`): `kjor.sh` (macen), `e2e.sh` (kjører på hermes), `tastatur.py` (virtuelt tastatur).
+
+## Hvorfor en egen mutter
+- **Hermes har ingen skjerm koblet til** (alle DRM-utganger er `disconnected`). GNOME-økta der har derfor
+  ingen monitor, og WebKit regner alle vinduer som skjulte: `document.visibilityState` er `hidden`, 3D
+  tegner ikke og 2D-grafikken mangler (første forsøk: aksenavn-testen fant ingen boks). [kjørt]
+- `e2e.sh` starter i stedet en egen økt-buss (`dbus-launch`) og en headless mutter (`mutter --headless
+  --wayland --no-x11 --virtual-monitor 1280x800`, samme kompositor som GNOME) på et eget Wayland-socket.
+  Appen kjører som en ekte Wayland-klient (`GDK_BACKEND=wayland`). Brukerens GNOME-økt røres ikke. Alt
+  stoppes på PID når skriptet avslutter (kontrollert: ingen igjenstående prosesser etter kjøringene).
+- Uten tastatur på setet gir mutter aldri tastaturfokus: `document.hasFocus()` er `false`, og et vindusbytte
+  gir ingen `blur`/`focus`. `tastatur.py` åpner en `org.gnome.Mutter.RemoteDesktop`-økt og trykker Shift
+  én gang, så finnes tastaturet; testene sender ekte tastetrykk gjennom den via en FIFO.
+- `E2E_APP_FOCUS=1` er satt (appen i bakgrunnsmodus `focused(false)` får aldri fokus å miste).
+- Det trengs verken `tauri-driver` eller `WebKitWebDriver`: appen har WebDriver-serveren i seg
+  (`tauri-plugin-wdio-webdriver`, `driverProvider: "embedded"`, WebKitGTK-støtte i `platform/linux.rs`).
+  Oppgaven nevnte `webkit2gtk-driver` og `tauri-driver`; de er **ikke** installert, fordi de ikke brukes.
+
+## Installert på hermes (2026-12-15, apt, med sudo)
+| Pakke | Hvorfor |
+|---|---|
+| `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libssl-dev`, `patchelf`, `pkg-config` | byggeavhengighetene til Tauri 2 på Linux |
+| `mutter` (46.2), `dbus-x11` | headless Wayland-kompositor og `dbus-launch` |
+| `xdotool`, `wmctrl`, `grim`, `imagemagick`, `rsync` | kom med i første installasjon; **ikke brukt** (`xdotool`/`wmctrl` styrer bare X11, `grim` er ikke prøvd mot mutter). Kan fjernes |
+`zenity` (var der fra før) er det «andre vinduet» i B1-testen. Rust, Node og pnpm kom fra mise fra før.
+Verktøy utenom apt er ikke lagt i `maskin`, siden ingenting nytt ble installert med mise. Et bygg bruker
+ca. 4,8 GB i `~/.local/share/skolecas-linux-test/` (mest `target/`).
+
+## B1 på Linux (kjørt 2026-12-15, app fra e2cb83e6 pluss testene her)
+Ekte vindusbytte: zenity åpner et vindu og tar fokus, appen får `blur`; zenity lukkes, appen får fokus
+tilbake. Ekte tastetrykk i feltet før byttet. Hendelsene nettsiden ser, i rekkefølge (fra loggen):
+
+| Felt | Bytte bort | Retur |
+|---|---|---|
+| aksenavn, sannsynlighet, regnearkcelle (likt i alle tre) | `blur` (feltet), `blur` (window) | `focus` (window), `focus` (feltet), og så en gang til `focus` (window), `focus` (feltet) |
+
+- Ingen `change`, `focusout` eller `visibilitychange` ved byttet. **Rekkefølgen er en annen enn på macOS** (der
+  kom `change` først, deretter `blur` på feltet og på window): i WebKitGTK sendes ingen `change` ved
+  vindusbytte, så B1-feilen (innsending ved bytte) kan ikke oppstå der. [kjørt]
+- `focus` kommer **to ganger** ved retur (hver gang først på window, så på feltet). Appen tåler det. [kjørt]
+- Teksten står i feltet både under byttet og etter returen, `document.activeElement` er fortsatt feltet,
+  parameteren er ikke sendt inn, og Enter sender inn. 3 av 3 i `vindusbytte-linux.test.mjs`; de 4 syntetiske
+  testene i `vindusbytte.test.mjs` er også grønne.
+
+## `ui/e2e-app` på Linux (hele katalogen, ca. 5 min)
+34 av 39 bestått, 5 feilet. Alle fem er PDF-testene: PDF-eksport er ikke bygget for Linux
+(`pdf.rs`, E71). Resten er grønt: `aksenavn`, `gjennomgang` (16), `oppgaver`, `smoke` (5, inkludert 3D/WebGL
+med innhold i skjermbildet og «Om SkoleCAS»), og de to vindusbytte-filene. Skjermbildene fra
+`ui-review.mjs` (15 stk., 1280 × 800) viser 2D, 3D (WebGL tegner flaten og kula), regneark, Python,
+sannsynlighet og kalkulator uten synlige feil; de ligger utenfor repoet i `ui/e2e-app/skjermbilder/linux/`.
+`skjermleser/` (VoiceOver) er macOS-testen og er ikke kjørt.
+
+## Rettet i testkoden (ikke i appen)
+- `e2e-app/app.mjs`, `guardLifetime`: Linux-`ps` har ikke `-E`, så vakta som dreper en app som er igjen, feilet
+  stille med «unsupported SysV option». Linux bruker nå `ps axeww` (BSD-formen viser miljøet).
+
+## Ikke verifisert
+- GNOME Shell sin egen Alt+Tab, fokusregler og skrivebordsmeldinger: hermes har ingen monitor, og testen bruker
+  mutter uten Shell. Et annet Wayland-vindu som tar fokus, er det nærmeste. X11-økt (Xorg/XWayland-klient) er ikke prøvd.
+- Ekte mus (pekeren er ikke virtuell; WebDriver klikker), tastaturoppsett utenom amerikansk, IME, HiDPI-skalering.
+- Pakking (`.deb`/AppImage), filtilknytning, åpne/lagre-dialoger (GTK-dialog/portaler er skrudd av med `GTK_USE_PORTAL=0`).
+- WebGL kjører på hermes sin Intel-GPU (i915, Mesa); programvare-GL og andre GPU-er er ikke prøvd.
+- Testkjøringen er gjort mot appen bygget på hermes med `rustc 1.100.1`, `webkit2gtk 2.52.6`; andre distroer og
+  WebKitGTK-versjoner er ikke prøvd.
+
+## Opprydding
+Etter hver kjøring finnes ingen prosesser eller sockets igjen (kontrollert med `pgrep` og `ls /run/user/1000`).
+Appen skriver midlertidige PDF-forsøk til `/tmp/skolecas-pdf`; den mappa ble slettet for hånd etter kjøringen.
