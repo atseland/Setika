@@ -1315,6 +1315,190 @@ pub fn options_after(written: &str, params: &[&str]) -> Option<usize> {
     })
 }
 
+/// Er `e` en betingelse på de ukjente: en ulikhet, ulikheter slått sammen med `og` (også en
+/// dobbel ulikhet som `0 <= x <= 3`), eller en liste av slike?
+pub fn is_condition(e: &crate::Expr) -> bool {
+    use crate::{BinaryOp, Expr};
+    match e {
+        Expr::Relation { .. } => true,
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => is_condition(lhs) && is_condition(rhs),
+        Expr::List(items) => !items.is_empty() && items.iter().all(is_condition),
+        _ => false,
+    }
+}
+
+/// `Løs(likninger; ukjente)` skrevet fra elevens egne ledd, slik at en melding kan vise riktig
+/// form for akkurat den raden: likninger og betingelser fra en liste eller flere ledd, ukjente fra
+/// en liste, løse symboler eller etter semikolonet, og to løse tall ved en ukjent som søkeområde
+/// (`Løs(cos(x) = 1/2, x, 0, 2pi)` og `NLøs(x^2 = 4; x, 0, 3)` blir `… , 0 <= x <= 3; x`).
+///
+/// Et forslag skal aldri endre hva eleven ba om: `None` når et ledd ikke kan tas med, og når raden
+/// ikke har noen likning.
+pub fn solve_form(written: &str, args: &[crate::Expr]) -> Option<String> {
+    use crate::Expr;
+    let (main, options) = Expr::call_groups("", args);
+    let mut equations: Vec<&Expr> = Vec::new();
+    let mut unknowns: Vec<&Expr> = Vec::new();
+    let mut bounds: Vec<&Expr> = Vec::new();
+    let is_symbol = |e: &Expr| matches!(e, Expr::Symbol(_));
+    for (i, e) in main.iter().enumerate() {
+        match e {
+            Expr::List(items) | Expr::Tuple(items) if !items.is_empty() => {
+                if items.iter().all(is_symbol) {
+                    unknowns.extend(items);
+                } else if i == 0 || is_condition(e) {
+                    equations.extend(items);
+                } else {
+                    return None;
+                }
+            }
+            Expr::Symbol(_) if i > 0 => unknowns.push(e),
+            Expr::Equation { .. } | Expr::Relation { .. } => equations.push(e),
+            _ if i > 0 && is_condition(e) => equations.push(e),
+            _ if i == 0 => equations.push(e),
+            _ => bounds.push(e),
+        }
+    }
+    for e in options.unwrap_or_default() {
+        match e {
+            Expr::List(items) | Expr::Tuple(items) if items.iter().all(is_symbol) => {
+                unknowns.extend(items);
+            }
+            Expr::Symbol(_) => unknowns.push(e),
+            // `NLøs(x^2 = 4; x, x < 3, x > 0)`: ulikheter er betingelser, ikke tallgrenser. En
+            // likning her kan være en startverdi (`x = 2`), så den gir ingen omskriving.
+            Expr::Equation { .. } => return None,
+            _ if is_condition(e) => equations.push(e),
+            _ => bounds.push(e),
+        }
+    }
+    if equations.is_empty() {
+        return None;
+    }
+    let mut parts: Vec<String> = equations.into_iter().map(argument_text).collect();
+    match (unknowns.as_slice(), bounds.as_slice()) {
+        (_, []) => {}
+        ([var], [lo, hi]) => {
+            let (var, lo, hi) = (crate::to_text(var), crate::to_text(lo), crate::to_text(hi));
+            parts.push(format!("{lo} <= {var} <= {hi}"));
+        }
+        // Tall som ikke er et søkeområde: de kan ikke tas med uten å gjette.
+        _ => return None,
+    }
+    let list = parts.join(", ");
+    Some(if unknowns.is_empty() {
+        format!("{written}({list})")
+    } else {
+        let unknowns = unknowns.into_iter().map(crate::to_text).collect::<Vec<_>>().join(", ");
+        format!("{written}({list}; {unknowns})")
+    })
+}
+
+fn relation_text(op: crate::RelOp) -> &'static str {
+    use crate::RelOp;
+    match op {
+        RelOp::Lt => "<",
+        RelOp::Le => "<=",
+        RelOp::Gt => ">",
+        RelOp::Ge => ">=",
+        RelOp::Ne => "!=",
+    }
+}
+
+/// `a <= x <= b` for en kjede av ulikheter som deler ledd (slik parseren lagrer den: `og` mellom
+/// delene); `None` for alt annet.
+fn chain_text(e: &crate::Expr) -> Option<String> {
+    use crate::{BinaryOp, Expr};
+    fn walk<'a>(e: &'a Expr, out: &mut String) -> Option<&'a Expr> {
+        match e {
+            Expr::Relation { op, lhs, rhs } => {
+                *out = format!(
+                    "{} {} {}",
+                    crate::to_text(lhs),
+                    relation_text(*op),
+                    crate::to_text(rhs)
+                );
+                Some(rhs)
+            }
+            Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+                let last = walk(lhs, out)?;
+                let Expr::Relation { op, lhs: next, rhs: end } = &**rhs else { return None };
+                if **next != *last {
+                    return None;
+                }
+                out.push_str(&format!(" {} {}", relation_text(*op), crate::to_text(end)));
+                Some(end)
+            }
+            _ => None,
+        }
+    }
+    let mut text = String::new();
+    matches!(e, Expr::Binary { op: BinaryOp::And, .. }).then(|| walk(e, &mut text)).flatten()?;
+    Some(text)
+}
+
+/// Et ledd i et kall slik eleven skriver det: en likning som `f(x) = 0` med enkelt likhetstegn,
+/// ikke `f(x) == 0` som [`crate::to_text`] bruker for å skille den fra en definisjon, og en
+/// dobbel ulikhet som `0 <= x <= 3`. Inne i et kall leses begge som før.
+pub fn argument_text(e: &crate::Expr) -> String {
+    match e {
+        crate::Expr::Equation { lhs, rhs } => {
+            format!("{} = {}", crate::to_text(lhs), crate::to_text(rhs))
+        }
+        other => chain_text(other).unwrap_or_else(|| crate::to_text(other)),
+    }
+}
+
+/// Hvor mange likninger `Løs(…)` ser i `args` (se [`solve_form`]): to eller flere er et likningssett.
+pub fn solve_equation_count(args: &[crate::Expr]) -> usize {
+    use crate::Expr;
+    let (main, _) = Expr::call_groups("", args);
+    let count =
+        |items: &[Expr]| items.iter().filter(|i| matches!(i, Expr::Equation { .. })).count();
+    match main.split_first() {
+        Some((Expr::List(items), rest)) if !items.iter().all(|i| matches!(i, Expr::Symbol(_))) => {
+            count(items) + count(rest)
+        }
+        Some((_, rest)) => 1 + count(rest),
+        None => 0,
+    }
+}
+
+/// Kan en kommando med navnet `written` skrives med nøyaktig disse leddene? Antallet må passe, og
+/// når leddene dekker hele hjelpeformen, må plassene for variabel være et navn og plassene for
+/// orden et tall (`Deriver(x^3; 2, x)` er feil, `Deriver(x^3; x, 2)` riktig).
+pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
+    use crate::Expr;
+    rows_named(written).any(|row| {
+        row.arity.accepts(args.len())
+            && (row.signature.len() != args.len()
+                || row.signature.iter().zip(args).all(|(word, arg)| match *word {
+                    "Variabel" => matches!(arg, Expr::Symbol(_)),
+                    "Orden" => matches!(arg, Expr::Number(_)),
+                    _ => true,
+                }))
+    })
+}
+
+/// `name(a, b, c)` med alle ledd på én rad uten semikolon, om kommandoen tar leddene slik.
+pub fn flat_form(name: &str, groups: &[&[crate::Expr]]) -> Option<String> {
+    let all: Vec<crate::Expr> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
+    fits(name, &all).then(|| crate::to_text(&crate::Expr::call(name, all)))
+}
+
+/// `name(a; b, c)`: de første `main` leddene foran semikolonet, resten etter, om kommandoen tar
+/// leddene i den rekkefølgen eleven skrev dem.
+pub fn split_form(name: &str, main: usize, groups: &[&[crate::Expr]]) -> Option<String> {
+    let all: Vec<crate::Expr> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
+    if all.len() <= main || !fits(name, &all) {
+        return None;
+    }
+    let mut args = all;
+    let rest = args.split_off(main);
+    args.push(crate::Expr::options(rest));
+    Some(crate::to_text(&crate::Expr::call(name, args)))
+}
+
 /// Løser `written` for en variabel som står etter semikolonet (`Løs(likning; t)`)?
 pub fn solves_for_variable(written: &str) -> bool {
     rows_named(written).any(|row| matches!(row.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve)))
