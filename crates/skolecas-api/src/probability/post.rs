@@ -9,7 +9,7 @@ use skolecas_expr::{Expr, msg};
 use skolecas_geo::Construction;
 use std::collections::BTreeMap;
 
-use super::{MAX_STATE, Mode, Settings, compute, decimal_text, family, full_number};
+use super::{MAX_STATE, Mode, Settings, compute, family, field_text, full_number};
 use crate::ErrorDto;
 
 /// Én post: det som skal til for å regne svaret ut igjen. Grensene står slik panelet viste dem, så
@@ -85,7 +85,7 @@ impl Post {
                     .get(slot.key)
                     .filter(|t| !t.trim().is_empty())
                     .cloned()
-                    .unwrap_or_else(|| decimal_text(slot.default))
+                    .unwrap_or_else(|| field_text(slot.default))
             })
             .collect();
         let event = match self.mode {

@@ -31,6 +31,7 @@ mod cas_two_surfaces;
 mod common;
 mod conditional;
 mod curve_labels;
+mod decimals;
 mod delivery;
 mod display_noise;
 mod display_order;

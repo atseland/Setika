@@ -508,7 +508,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await input.fill("1/3+1/4");
     await press("Enter");
     assert.equal(await answer(0), "7/12");
-    assert.equal(await answer(0, "decimal"), "0.5833333333");
+    assert.equal(await answer(0, "decimal"), "0.583");
 
     // En regneoperasjon først fortsetter fra forrige svar.
     await input.pressSequentially("*");

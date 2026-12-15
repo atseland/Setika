@@ -52,6 +52,7 @@ export type Command =
   | "customtool_update"
   | "delivery_set_header"
   | "delivery_set_log"
+  | "delivery_set_unanswered_hidden"
   | "delivery_view"
   | "document_state"
   | "drag_object"

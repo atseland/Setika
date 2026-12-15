@@ -200,6 +200,10 @@ export interface Commands {
     args: { attached: boolean };
     reply: Record<string, never>;
   };
+  delivery_set_unanswered_hidden: {
+    args: { hidden: boolean };
+    reply: Record<string, never>;
+  };
   delivery_view: {
     args: object;
     reply: DeliveryView;

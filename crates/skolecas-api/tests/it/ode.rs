@@ -6,7 +6,7 @@ use skolecas_api::{
 };
 
 fn session() -> Session {
-    Session::new()
+    crate::common::ten_digits()
 }
 
 #[track_caller]

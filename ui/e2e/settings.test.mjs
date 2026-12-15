@@ -39,7 +39,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
 
   it("avrunder verdiene som vises, og Svar som: Desimal settes i dialogen", async () => {
     await t.type("a = 2/3");
-    assert.equal(await value("a"), "0.6666666667");
+    assert.equal(await value("a"), "0.667");
     await settings("Regning", async (box) => {
       await choose(box, "Svar som", "Desimal");
       await choose(box, "Avrunding", "Antall desimaler");

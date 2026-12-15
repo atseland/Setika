@@ -17,6 +17,16 @@ fn settings(distribution: &str, params: &[(&str, &str)], mode: Mode, a: &str, b:
     }
 }
 
+/// En økt som viser sannsynligheter med seks desimaler, så avrundingen ikke er poenget.
+fn six_decimals() -> Session {
+    let mut session = Session::new();
+    let mut settings = session.settings();
+    settings.rounding =
+        skolecas_doc::Rounding { mode: skolecas_doc::RoundingMode::Decimals, digits: 6 };
+    session.set_settings(settings);
+    session
+}
+
 fn probability(computed: &Computed) -> f64 {
     assert_eq!(computed.error, None);
     computed.result.as_ref().expect("et resultat").probability
@@ -34,7 +44,7 @@ fn discrete_intervals() {
     near(probability(&r), 0.171875, 1e-14);
     let outcome = r.result.unwrap();
     assert_eq!(outcome.expression, "P(X ≤ 3)");
-    assert_eq!(outcome.probability_text, "0.171875");
+    assert_eq!(outcome.probability_text, "0.172");
     assert_eq!(outcome.chart.bars.len(), 11);
     assert_eq!(outcome.chart.bars.iter().filter(|b| b.selected).count(), 4);
     near(outcome.chart.bars[3].c, 0.171875, 1e-14);
@@ -51,7 +61,8 @@ fn discrete_intervals() {
 
 #[test]
 fn exact_ties_round_up() {
-    let session = Session::new();
+    let session = six_decimals();
+    let _scope = crate::format::scope(Some(session.settings().rounding), false);
     for (b, expected) in [("7", "0.945313"), ("3", "0.171875")] {
         let s = settings("binomial", &[], Mode::Left, "", b);
         assert_eq!(session.probability(&s, None).result.unwrap().probability_text, expected);
@@ -202,19 +213,19 @@ fn commands_in_algebra_and_cas() {
     let InputResult::Ok { object } = eval(&mut session, "Binomial(10, 0.5, 3, true)") else {
         panic!("kommandoen skulle gi et tall");
     };
-    assert_eq!(object.decimal_value.unwrap().text, "0.171875");
+    assert_eq!(object.decimal_value.unwrap().text, "0.172");
     assert_eq!(session.objects().len(), 1);
     for mode in [CasMode::Exact, CasMode::Numeric] {
         let CasResult::Ok { row } = session.cas_eval(1, "Binomisk(10, 0.5, 3, sann)", mode) else {
             panic!("CAS-raden skulle regnes ut");
         };
-        assert_eq!(row.output.unwrap().text, "0.171875", "{mode:?}");
+        assert_eq!(row.output.unwrap().text, "0.172", "{mode:?}");
     }
     let crate::CalcResult::Ok { answer } = session.calculate("InversNormal(0, 1, 0.975)", &[])
     else {
         panic!("kalkulatoren skulle regne ut");
     };
-    assert!(answer.decimal.text.starts_with("1.95996"), "{:?}", answer.decimal);
+    assert!(answer.decimal.text.starts_with("1.96"), "{:?}", answer.decimal);
 }
 
 #[test]
@@ -275,7 +286,7 @@ fn the_left_interval_comes_with_its_command() {
 #[test]
 fn every_family_command_gives_the_panel_value() {
     for family in skolecas_num::DistributionFamily::ALL {
-        let mut session = Session::new();
+        let mut session = six_decimals();
         let s = settings(family.id(), &[], Mode::Left, "", "");
         let computed = session.probability(&s, None);
         assert_eq!(computed.distribution, family.id());
@@ -320,7 +331,8 @@ fn arrow_steps_move_one_bound_and_write_down_the_other() {
 
 #[test]
 fn equals_only_when_rounding_kept_the_value() {
-    let session = Session::new();
+    let session = six_decimals();
+    let _scope = crate::format::scope(Some(session.settings().rounding), false);
     let outcome = |s: &Settings| session.probability(s, None).result.unwrap();
     // 0.9453125 vises som 0.945313 og 94.53 %: begge er avrundet.
     let o = outcome(&settings("binomial", &[("n", "10"), ("p", "0.5")], Mode::Left, "", "7"));

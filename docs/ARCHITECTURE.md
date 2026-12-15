@@ -810,12 +810,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.8** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.9** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26). Filer i 2.x avvises med en lesbar melding.
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
@@ -981,6 +981,22 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `−3`). Den ligger bare i `Digits` der og rundt tallets korteste desimaltekst, ikke i
   `format!("{:.n}")`, som runder halvt til partall. Nye flater bruker `number_text`,
   `fixed_text` eller `round_decimals_text`.
+- **Avrunding av svar** (brukerens valg 2026-12-15, E38 (16) og (26)): standarden er tre
+  desimaler (`DEFAULT_ROUNDING`), og desimaltegnet er alltid punktum. Kan et desimalsvar ikke
+  vises slik (det rundes til 0 selv om tallet ikke er 0), eller er |x| ≥ 100 000, står det på
+  standardform med like mange gjeldende siffer som desimalene (`Precision::Decimals`,
+  `format::decimals_need_power`; `1/3000` gir `3.33*10^-4`). Implementererens forslag, ikke
+  brukerens valg: regelen gjelder bare desimalsvar (≈ og numerisk modus), mens eksakte svar og
+  heltall ikke rundes (`2^20` står som `1048576`), og det eksakte svaret regnes videre; ved et
+  valgt antall desimaler n gjelder de samme to overgangene med n gjeldende siffer; «Gjeldende
+  siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir gammel visning; en rad som ber om
+  siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, posten og panelet fra
+  sannsynlighetspanelet (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
+  egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
+  gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
+  tap. Regnearkets celler uten eget format følger ikke avrundingen (arket har egne knapper for
+  desimaler, som i Excel; orkestratorens valg i rettingsrunden); statistikk og tabeller fra arket
+  følger den.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
   ligger i `skolecas_api::result` (modulkommentaren) og testes i `skolecas-api/tests/it/numbers.rs`.

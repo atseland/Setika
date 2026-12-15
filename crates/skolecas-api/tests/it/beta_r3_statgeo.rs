@@ -2,13 +2,13 @@
 //! fordelinger regnet ut i CAS-svaret, og vinkelrader i vinkelenheten Standard.
 
 use serde_json::{Value, to_value};
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult};
 use skolecas_doc::AngleUnit;
 
 /// Radene i én økt med vinkelenheten (`None`: Standard, slik et nytt dokument har det); hver rad
 /// som `tegn verdi`, eller feilkoden.
 fn rows(unit: Option<AngleUnit>, rows: &[&str]) -> Vec<String> {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     if let Some(unit) = unit {
         let mut settings = session.settings();
         settings.angle_unit = unit;
@@ -125,7 +125,7 @@ fn angle_rows_read_in_degrees_in_standard() {
     let radians = rows(Some(AngleUnit::Radians), &texts);
     assert_eq!(radians[4], "approx α = 0.9827937232");
     // I rommet på samme måte.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     s.set_surface(skolecas_api::SurfaceKind::Space);
     for (i, text) in ["A:=(0,0,0)", "B:=(1,0,0)", "C:=(-1,1,0)", "Vinkel(B,A,C)"].iter().enumerate()
     {

@@ -16,7 +16,7 @@ fn eval(s: &mut Session, line: usize, text: &str, mode: CasMode) -> CasRowDto {
 
 /// Glideren `t = 1` og trekanten `T` med hjørnene `A = (0, 0)`, `B = (4, 0)` og `C = (t, 3)`.
 fn triangle() -> Session {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for text in ["t = 1", "A = (0, 0)", "B = (4, 0)", "C = (t, 3)", "T = Mangekant(A, B, C)"] {
         make(&mut s, text);
     }
@@ -50,7 +50,7 @@ fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
             row.error.map(|e| e.code).unwrap_or_else(|| panic!("{text}: {:?}", row.output))
         }
     };
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for text in [
         "A = (0, 0)",
         "B = (2, 2)",
@@ -76,7 +76,7 @@ fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
     // Hjørner med navn: en glider og en CAS-definisjon er oppløst før kontrollen (Codex-review).
     make(&mut s, "t = 4");
     assert_eq!(code(&mut s, "Areal(Mangekant((0,0),(t,3),(0,3),(1,0)))"), "geo.polygonCrosses");
-    let mut d = Session::new();
+    let mut d = crate::common::ten_digits();
     eval(&mut d, 1, "u := 4", CasMode::Exact);
     assert_eq!(
         match d.cas_eval(2, "Areal(Mangekant((0,0),(u,3),(0,3),(1,0)))", CasMode::Exact) {
@@ -116,7 +116,7 @@ fn the_exact_measure_follows_the_slider() {
 
 #[test]
 fn points_with_decimal_coordinates_are_measured_with_decimals() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     make(&mut s, "P = (1.25, 0)");
     make(&mut s, "Q = (0, 2.5)");
     let r = eval(&mut s, 1, "Avstand(P, Q)", CasMode::Exact);
@@ -133,7 +133,7 @@ fn a_midpoint_of_written_points_is_measured_exactly() {
 
 #[test]
 fn the_unknown_of_a_solve_row_is_not_in_the_mark() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     make(&mut s, "t = 1");
     let solved = eval(&mut s, 1, "t^2 = 4", CasMode::Solve);
     assert_eq!(answer(&solved), "t = -2 ∨ t = 2");

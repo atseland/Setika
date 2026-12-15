@@ -42,7 +42,7 @@ use skolecas_num::{
 };
 
 use crate::Session;
-use crate::format::{decimal_text, field_value};
+use crate::format::{field_text, field_value};
 use crate::hypothesis::TestSettings;
 
 /// Nøkkelen panelet har i konstruksjonen.
@@ -231,7 +231,7 @@ fn parameters(
                 .and_then(|w| w.get(slot.key))
                 .filter(|t| !t.trim().is_empty())
                 .cloned()
-                .unwrap_or_else(|| decimal_text(slot.default));
+                .unwrap_or_else(|| field_text(slot.default));
             let value = field_value(c, &text).filter(|v| v.is_finite());
             if value.is_none() && error.is_none() {
                 let otherwise = msg!("prob.numberFor", label = slot.symbol);
@@ -340,7 +340,7 @@ fn interval(
     }
     // Diskrete fordelinger tar bare heltall: avrund inn mot intervallet.
     let (a, b) = if discrete { (ceil(a), floor(b)) } else { (a, b) };
-    let bound = |v: f64| Bound { value: v.is_finite().then_some(v), text: decimal_text(v), step };
+    let bound = |v: f64| Bound { value: v.is_finite().then_some(v), text: field_text(v), step };
     let (low, high) = match mode {
         Mode::Left => (f64::NEG_INFINITY, b),
         Mode::Between => (a, b),
@@ -455,11 +455,11 @@ fn nudge(c: &Construction, settings: &Settings, key: BoundKey, up: bool) -> Opti
     let mut next = settings.clone();
     for &used in settings.mode.bounds() {
         if settings.bound(used).is_empty() {
-            *next.bound_mut(used) = decimal_text(default(used));
+            *next.bound_mut(used) = field_text(default(used));
         }
     }
     // `+ 0.0` gjør -0 til 0.
-    *next.bound_mut(key) = crate::format::unrounded(|| decimal_text(value + 0.0));
+    *next.bound_mut(key) = field_text(value + 0.0);
     Some(next)
 }
 
@@ -576,6 +576,7 @@ impl Session {
 
     /// Alt panelet viser for disse innstillingene. Endrer ingenting.
     pub fn probability(&self, settings: &Settings, target: Option<&str>) -> Computed {
+        let _format = self.format_scope();
         compute(self.construction(), settings, target)
     }
 

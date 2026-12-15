@@ -280,6 +280,11 @@ export interface CasRow {
   /** Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par. */
   pairDecimal?: string;
   /**
+   * «2e-1 er lest som 2*10^(-1)»: e-notasjon i inndataen er en tierpotens, ikke Eulers tall
+   * (B18, E38 (14)). Et råd, ikke en feil.
+   */
+  scientificNote?: EngineError;
+  /**
    * «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
    * med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
    * er ikke med. En rad som viser til svaret på en annen med `$n`, arver merket.
@@ -505,6 +510,11 @@ export interface CalcAnswer {
   decimalSuggestion?: string;
   /** Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par. */
   pairDecimal?: string;
+  /**
+   * «2e-1 er lest som 2*10^(-1)»: e-notasjon i inndataen er en tierpotens, ikke Eulers tall
+   * (B18, E38 (14)). Et råd, ikke en feil.
+   */
+  scientificNote?: EngineError;
   /**
    * Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
    * følger språkvalget.
@@ -897,6 +907,8 @@ export interface DeliveryView {
   revision: string;
   header: DeliveryHeader;
   casLogAttached: boolean;
+  /** «(ikke besvart)» skal ikke stå under deloppgaver uten svar. */
+  unansweredHidden: boolean;
   tasks: DeliveryTask[];
 }
 

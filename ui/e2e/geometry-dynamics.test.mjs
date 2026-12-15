@@ -284,7 +284,7 @@ describe("Dynamisk geometri", () => {
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(
       async () =>
-        (await t.drawList()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.141592654"),
+        (await t.drawList()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.142"),
       "teksten med arealet",
     );
   });

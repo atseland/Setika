@@ -37,7 +37,7 @@ fn run_in(session: &mut Session, rows: &[&str]) -> Vec<String> {
 
 /// Svaret på siste rad.
 fn last(rows: &[&str]) -> String {
-    run_in(&mut Session::new(), rows).pop().unwrap()
+    run_in(&mut crate::common::ten_digits(), rows).pop().unwrap()
 }
 
 /// Sjekk hver sak; alle avvik vises samlet.
@@ -88,7 +88,7 @@ fn a_name_holding_an_expression_is_called() {
 /// uten å regne den ut, og må lese `g(` som kall, som svaret gjør.
 #[test]
 fn a_called_name_is_not_drawn_as_a_product() {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let rows = ["f(x) := x^3", "g := Deriver(f)", "g(2)"];
     let mut last = None;
     for (i, text) in rows.iter().enumerate() {
@@ -102,7 +102,7 @@ fn a_called_name_is_not_drawn_as_a_product() {
     assert!(row.get("object").is_none_or(Value::is_null), "{row}");
     // Mattefeltet leser `g(2)` med de samme navnene: som kall, ikke som produktet `a(2)` er.
     assert_eq!(session.edit_latex("g(2)").as_deref(), Some("g(2)"));
-    let mut product = Session::new();
+    let mut product = crate::common::ten_digits();
     run_in(&mut product, &["a := 3"]);
     assert_eq!(product.edit_latex("a(2)").as_deref(), Some(r"a\cdot 2"));
 }
@@ -112,7 +112,7 @@ fn a_called_name_is_not_drawn_as_a_product() {
 #[test]
 fn a_number_from_a_function_is_still_a_product() {
     for definition in ["k := f'(1)", "k := f(1)"] {
-        let mut session = Session::new();
+        let mut session = crate::common::ten_digits();
         let rows = ["f(x) := x^2", definition, "k(x - 1) + 1"];
         let mut last = None;
         for (i, text) in rows.iter().enumerate() {
@@ -130,7 +130,7 @@ fn a_number_from_a_function_is_still_a_product() {
 /// T2-C-1: også når en rad over endres og radene regnes ut på nytt.
 #[test]
 fn a_called_name_survives_recomputation() {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let rows = ["f(x) := x^3", "g := Deriver(f)", "a := 1", "g(2)"];
     assert_eq!(run_in(&mut session, &rows).pop().unwrap(), "equals 12");
     let CasResult::Ok { .. } = session.cas_eval(3, "a := 2", CasMode::Exact) else { panic!() };
@@ -188,7 +188,7 @@ fn unknown_commands_are_errors() {
 /// T2-C-5: et navn fra figuren med form som en kommando virker fortsatt.
 #[test]
 fn figure_names_shaped_like_commands_still_work() {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let made = eval(&mut session, "Pris(x) = 3x");
     assert!(matches!(made, InputResult::Ok { .. }), "{:?}", to_value(&made).unwrap());
     assert_eq!(run_in(&mut session, &["Pris(2)", "Pris'(2)"]), ["equals 6", "equals 3"]);
@@ -196,7 +196,7 @@ fn figure_names_shaped_like_commands_still_work() {
 
 /// Svaret og om raden tegnes (`object`), for siste rad.
 fn drawn(rows: &[&str]) -> (String, bool) {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut last = None;
     for (i, text) in rows.iter().enumerate() {
         let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
@@ -233,7 +233,7 @@ fn a_row_reference_changing_kind_is_read_again() {
     for (first, then, before, after) in
         [("x^2", "3", "equals 4", "equals 6"), ("3", "x^2", "equals 6", "equals 4")]
     {
-        let mut session = Session::new();
+        let mut session = crate::common::ten_digits();
         let rows = [first, "a := $1", "a(2)"];
         assert_eq!(run_in(&mut session, &rows).pop().unwrap(), before, "{first}");
         let CasResult::Ok { .. } = session.cas_eval(1, then, CasMode::Exact) else { panic!() };

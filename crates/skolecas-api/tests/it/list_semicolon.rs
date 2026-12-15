@@ -4,11 +4,11 @@
 
 use crate::common::run_rows;
 use serde_json::{Value, to_value};
-use skolecas_api::{CasMode, Session};
+use skolecas_api::CasMode;
 
 /// Feilkoden til siste rad (lesefeil eller regnefeil), eller `ok`.
 fn code(rows: &[&str]) -> String {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut last = String::new();
     for (i, text) in rows.iter().enumerate() {
         let value: Value = to_value(session.cas_eval(i + 1, text, CasMode::Exact)).unwrap();

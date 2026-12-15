@@ -4,7 +4,13 @@
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import { setAnswersOpen } from "../../state/choices";
-import { attachLog, deliveryApi, printing, setDeliveryMode } from "../../answers/delivery";
+import {
+  attachLog,
+  deliveryApi,
+  hideUnanswered,
+  printing,
+  setDeliveryMode,
+} from "../../answers/delivery";
 import { headerFailure, shownHeader, writeHeader } from "../../answers/header";
 import type { DeliveryHeader, DeliveryView } from "../../generated/dto";
 import { t, type Key } from "../../i18n";
@@ -85,7 +91,19 @@ export default function DeliveryPreview() {
           />
           {t("delivery.attachLog")}
         </label>
-        <p class="hint">{t("delivery.leftOut")}</p>
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={view()?.unansweredHidden ?? false}
+            disabled={!view()}
+            onChange={(event) => void hideUnanswered(event.currentTarget.checked)}
+          />
+          {t("delivery.hideUnanswered")}
+        </label>
+        <p class="hint">
+          {t("delivery.leftOut")}
+          {view()?.unansweredHidden ? "" : ` ${t("delivery.unansweredNote")}`}
+        </p>
         {/* ●/○ står bare på radene i Besvarelse-panelet (L1-C-05): knappen går dit. */}
         <button
           type="button"

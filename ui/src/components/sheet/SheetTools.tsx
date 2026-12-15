@@ -3,6 +3,7 @@ import { SHEET_CHART_TYPES } from "../../generated/contract";
 import { t } from "../../i18n";
 import { edit, selection, rangeName, sheetApi, type CellDto } from "../../sheet/sheet";
 import { ariaBool } from "../../shared/aria";
+import { MAX_DECIMALS, shownDecimals, stepDecimals } from "../../sheet/decimals";
 
 export default function SheetTools(props: { active?: CellDto; bold: () => void }) {
   const [panel, setPanel] = createSignal("");
@@ -15,6 +16,10 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
   const style = (key: string, v: string) => void edit(() => sheetApi.style(range(), key, v));
   const flag = (key: "percent" | "thousands" | "border") =>
     style(key, props.active?.[key] ? "0" : "1");
+  // Som i Excel: ett steg fra antallet cellen viser nå; formatet gjelder hele markeringen.
+  const moreDecimals = (step: 1 | -1) =>
+    style("decimals", String(stepDecimals(props.active?.text ?? "", step)));
+  const shown = () => shownDecimals(props.active?.text ?? "");
   const add = () => {
     const args = {
       range: range(),
@@ -75,6 +80,22 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
               </For>
             </select>
           </label>
+          <button
+            type="button"
+            class="tekstknapp kant"
+            disabled={shown() >= MAX_DECIMALS}
+            onClick={() => moreDecimals(1)}
+          >
+            {t("sheet.moreDecimals")}
+          </button>
+          <button
+            type="button"
+            class="tekstknapp kant"
+            disabled={shown() === 0}
+            onClick={() => moreDecimals(-1)}
+          >
+            {t("sheet.fewerDecimals")}
+          </button>
           <button
             type="button"
             class="tekstknapp kant"

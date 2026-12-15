@@ -7,7 +7,7 @@ use skolecas_geo::{Construction, Definition, GeoObject, GeoValue, ObjectKind as 
 use crate::cas::engine::{self, SymbolicCas};
 use crate::cas::rows::Display;
 use crate::flow::NoGraph;
-use crate::format::{self, Value, decimal_text, number_expr, tidy_coordinates};
+use crate::format::{self, Value, decimal_text, number_expr, tidy_coordinates, unrounded};
 use crate::{
     ErrorDto, Extremum, ObjectDto, ObjectKind, ResultLine, ResultSign, SliderDto, ValueDto, result,
 };
@@ -159,9 +159,12 @@ fn line_equation(origin: Point2, dir: Point2) -> Option<String> {
 }
 
 pub(crate) fn circle_equation(c: Point2, r: f64) -> ValueDto {
-    let offset =
-        |name: &str, v: f64| (!near_zero(v)).then(|| plain(format!("{name} {}", term(-v))));
-    circle_form(offset("x", c.x), offset("y", c.y), plain(decimal_text(r * r)))
+    // Likningen skal kunne skrives inn igjen uten tap, og `1·10^-4` i LaTeX blir bare hevet minus.
+    unrounded(|| {
+        let offset =
+            |name: &str, v: f64| (!near_zero(v)).then(|| plain(format!("{name} {}", term(-v))));
+        circle_form(offset("x", c.x), offset("y", c.y), plain(decimal_text(r * r)))
+    })
 }
 
 /// Sirkellikningen `(x - a)^2 + (y - b)^2 = r^2`, den ene formen alle steder bruker. `x` og `y` er
@@ -188,8 +191,18 @@ fn repeats(object: &GeoObject, text: &str) -> bool {
     skolecas_expr::parse(text).is_ok_and(|e| to_text(&e) == to_text(typed))
 }
 
-/// Det som vises under definisjonen: verdien når den ikke står der fra før.
+/// Det som vises under definisjonen: verdien når den ikke står der fra før. Geometriske verdier
+/// (linjer, sirkler, vinkler, mål, 3D-likninger) skrives med ti gjeldende siffer, ikke med
+/// svarrundingen: likninger skal kunne skrives inn igjen uten tap (orkestratorens valg i W22).
+/// Tall og lister følger avrundingen som andre svar.
 pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
+    match object.value {
+        GeoValue::Number(_) | GeoValue::List(_) | GeoValue::Undefined => value_dto(object),
+        _ => unrounded(|| value_dto(object)),
+    }
+}
+
+fn value_dto(object: &GeoObject) -> Option<ValueDto> {
     let written_out = match &object.definition {
         Definition::FreePoint { .. } => true,
         // `30°` vises også i radianer når det er valgt.

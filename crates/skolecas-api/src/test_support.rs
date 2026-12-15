@@ -6,6 +6,16 @@ use skolecas_geo::Sliders;
 
 use crate::{CasMode, CasResult, InputResult, Session};
 
+/// En ny økt som viser ti gjeldende siffer (motorens egen visning), for tester der presisjonen
+/// er poenget. Appens standard er tre desimaler (2026-12-15).
+pub(crate) fn ten_digits() -> Session {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.rounding = crate::settings::FULL_ROUNDING;
+    s.set_settings(settings);
+    s
+}
+
 /// Skriv `text` som ny rad nederst i loggen; gir objektet raden laget (har raden ikke tegnet
 /// noe, viser øyet det), eller feilen på raden.
 pub(crate) fn eval(s: &mut Session, text: &str) -> InputResult {

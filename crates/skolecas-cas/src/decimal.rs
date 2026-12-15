@@ -47,13 +47,7 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
 
 /// `±mantisse * 10^eksponent` med `digits` gjeldende siffer; `magnitude` er positiv.
 pub(crate) fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Result<Expr> {
-    let mut exponent = magnitude.log10().floor() as i32;
-    let mut mantissa = round_significant(magnitude / 10f64.powi(exponent), digits);
-    if mantissa >= 10.0 {
-        (mantissa, exponent) = (round_significant(mantissa / 10.0, digits), exponent + 1);
-    } else if mantissa < 1.0 {
-        (mantissa, exponent) = (round_significant(mantissa * 10.0, digits), exponent - 1);
-    }
+    let (mantissa, exponent) = skolecas_expr::format::scientific_parts(magnitude, digits);
     let mantissa = if mantissa.fract() == 0.0 {
         Expr::int(mantissa as i64)
     } else {

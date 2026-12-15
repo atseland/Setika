@@ -6,11 +6,11 @@ use skolecas_api::{CasMode, CasResult, RowOfferDto, Session, SurfaceKind};
 use skolecas_doc::AngleUnit;
 use skolecas_geo::ObjectKind as K;
 
-use crate::common::{answer as text_of, code, put, put_at, session_on};
+use crate::common::{answer as text_of, code, put, put_at};
 
 /// Radene skrevet i rommet, med svarene i teksten.
 fn answers(rows: &[&str]) -> Vec<String> {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     rows.iter().map(|text| run(&mut s, text)).collect()
 }
 
@@ -67,7 +67,7 @@ fn angles_between_lines_and_planes_are_exact() {
 
 #[test]
 fn angles_of_lines_are_read_in_degrees() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let mut settings = s.settings();
     settings.angle_unit = AngleUnit::Degrees;
     s.set_settings(settings);
@@ -123,7 +123,7 @@ fn named_objects_give_the_same_exact_answers() {
 
 #[test]
 fn a_plane_can_be_written_as_a_command_of_its_equation() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let row = put(&mut s, "p := Plan(3x - 2y + 6z = 5)");
     assert_eq!(code(&row), None);
     assert_eq!(kinds(&s), [K::Plane]);
@@ -135,7 +135,7 @@ fn a_plane_can_be_written_as_a_command_of_its_equation() {
 
 #[test]
 fn a_line_meets_a_plane_written_in_the_row() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "l := Linje((1, 1, 2), (3, 2, 1))");
     let row = put(&mut s, "Skjæring(l, Plan(z = 0))");
     assert_eq!(code(&row), None);
@@ -147,7 +147,7 @@ fn a_line_meets_a_plane_written_in_the_row() {
 
 #[test]
 fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let row = put(&mut s, "l: (1, -2, 3) + t*[2, 0, 1]");
     assert_eq!(code(&row), None);
     assert!(row.shown, "tegnes");
@@ -160,7 +160,7 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
 
 #[test]
 fn a_line_on_parameter_form_follows_its_row() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "l: (1, 0, 0) + t*[0, 1, 0]");
     put(&mut s, "Avstand((0, 0, 0), l)");
     assert_eq!(run(&mut s, "Avstand((0, 0, 3), l)"), "sqrt(10)");
@@ -179,7 +179,7 @@ fn a_line_on_parameter_form_follows_its_row() {
 
 #[test]
 fn a_point_times_a_number_is_an_error_with_the_vector_as_the_fix() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let row = put(&mut s, "l: (1, -2, 3) + t*(2, 0, 1)");
     assert_eq!(code(&row), Some("space.pointTimesNumber"));
     assert_eq!(
@@ -197,7 +197,7 @@ fn a_point_times_a_number_is_an_error_with_the_vector_as_the_fix() {
 
 #[test]
 fn the_slope_of_a_line_in_the_plane_written_out() {
-    let mut s = session_on(SurfaceKind::Plane);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
     let cases = [
         ("Stigning(Linje((1, 2), (3, 8)))", "3"),
         ("Stigning(y = 3x - 1)", "3"),
@@ -214,7 +214,7 @@ fn the_slope_of_a_line_in_the_plane_written_out() {
 /// N3: en vektor fra en funksjon eller et navn gir vinkelen i grader (24,1°), ikke i radianer.
 #[test]
 fn an_angle_of_vectors_from_names_and_functions_is_in_degrees() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let mut settings = s.settings();
     settings.angle_unit = AngleUnit::Degrees;
     s.set_settings(settings);
@@ -228,7 +228,7 @@ fn an_angle_of_vectors_from_names_and_functions_is_in_degrees() {
     }
     assert_eq!(run(&mut s, "Numerisk(Vinkel(w, [0, 0, 1]))"), "24.09484255");
     // Og i planet, med vektorer skrevet med klammer.
-    let mut plane = session_on(SurfaceKind::Plane);
+    let mut plane = crate::common::ten_digits_on(SurfaceKind::Plane);
     let mut settings = plane.settings();
     settings.angle_unit = AngleUnit::Degrees;
     plane.set_settings(settings);
@@ -252,7 +252,7 @@ fn degenerate_distances_are_zero_never_negative() {
 
 #[test]
 fn degrees_apply_to_named_objects_and_mixed_arguments() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let mut settings = s.settings();
     settings.angle_unit = AngleUnit::Degrees;
     s.set_settings(settings);
@@ -272,7 +272,7 @@ fn degrees_apply_to_named_objects_and_mixed_arguments() {
 
 #[test]
 fn only_a_row_without_a_parameter_list_becomes_a_line() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     // En funksjon av parameteren er en funksjon, ikke en linje.
     put(&mut s, "r(t) := (1, 2, 3) + t*[2, 0, 1]");
     assert!(kinds(&s).is_empty());
@@ -289,7 +289,7 @@ fn only_a_row_without_a_parameter_list_becomes_a_line() {
 
 #[test]
 fn a_one_argument_centre_is_an_error_for_lines_and_circles_in_space() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "l := Linje((0, 0, 0), (1, 1, 1))");
     assert_eq!(run(&mut s, "Sentrum(l)"), "ERR geo.arguments");
     assert_eq!(run(&mut s, "Sentrum(Sirkel((0, 0, 0), 2))"), "ERR space.planeOnly");
@@ -297,7 +297,7 @@ fn a_one_argument_centre_is_an_error_for_lines_and_circles_in_space() {
 
 #[test]
 fn angles_of_lines_in_the_plane_are_left_alone_in_degrees() {
-    let mut s = session_on(SurfaceKind::Plane);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
     let mut settings = s.settings();
     settings.angle_unit = AngleUnit::Degrees;
     s.set_settings(settings);
@@ -307,7 +307,7 @@ fn angles_of_lines_in_the_plane_are_left_alone_in_degrees() {
 
 #[test]
 fn the_offered_rewrite_of_a_book_line_becomes_a_drawn_line() {
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let inputs =
         ["l: (1, -2, 3) + t*(2, 0, 1)", "(1, -2, 3) + t*(2, 0, 1)", "m := (0, 0, 1) + t (1, 1, 0)"];
     for (i, text) in inputs.into_iter().enumerate() {
@@ -351,7 +351,7 @@ fn a_line_without_direction_or_a_plane_without_normal_is_an_error() {
     ] {
         assert_eq!(last(&[text]), "ERR cas.degenerateShape", "{text}");
     }
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "l := Linje((0, 0, 3), (0, 0, 3))");
     let shown = run(&mut s, "Avstand(l, Plan(z = 0))");
     assert!(shown.starts_with("ERR"), "{shown}");
@@ -373,7 +373,7 @@ fn a_sphere_needs_a_positive_radius() {
 #[test]
 fn a_named_point_as_the_first_plane_argument_gets_the_vector_offer() {
     // F5
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "P := (1, 2, 3)");
     let row = put(&mut s, "Plan(P, (2, 0, 1))");
     assert_eq!(code(&row), Some("space.pointAsNormal"));
@@ -395,7 +395,7 @@ fn distances_to_spheres_in_space_are_clear_errors_for_now() {
 #[test]
 fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     // Brukerens valg 2026-12-15: samme regel som for andre rader uten navn som viser noe.
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let row = put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
     assert_eq!(code(&row), None);
     assert_eq!(kinds(&s), [K::Line3]);
@@ -404,7 +404,7 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     assert_eq!(run(&mut s, "Avstand((0, 0, 0), g)"), "3");
     assert_eq!(run(&mut s, "Skjæring(g, Plan(z = 0))"), "A = (-5, -2, 0)");
     // Redigert til noe annet er linjen borte, og slettet også (uten rader som bruker navnet).
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
     assert_eq!(kinds(&s), [K::Line3]);
     let first = put_at(&mut s, 1, "1 + 1");
@@ -423,7 +423,7 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
 fn a_matrix_times_a_point_is_not_a_number_times_a_point() {
     // F7: bare et tall (eller en skalar) ganger et punkt er feil; en matrise ganger et punkt er
     // regning, med matrisen gitt ved navn eller skrevet rett inn.
-    let mut s = session_on(SurfaceKind::Space);
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "A := [[0, -1, 0], [1, 0, 0], [0, 0, 1]]");
     assert_eq!(run(&mut s, "Q := A*(2, 3, 4)"), "Q = (-3, 2, 4)");
     // Uten navn får punktet et automatisk navn.

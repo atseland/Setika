@@ -68,6 +68,8 @@ pub(crate) struct Tasks {
     pub(crate) header: Header,
     /// CAS-loggen legges ved PDF-en (Q8).
     pub(crate) cas_log_attached: bool,
+    /// «(ikke besvart)» utelates i levering (E38 (10)).
+    pub(crate) unanswered_hidden: bool,
     /// Tittelen og tidsstemplene fra filen.
     pub(crate) metadata: Metadata,
     /// Felt fra en nyere versjon på toppnivået i filen; skrives tilbake uendret.
@@ -88,6 +90,7 @@ impl Tasks {
             saved: Some(0),
             header: Header::default(),
             cas_log_attached: false,
+            unanswered_hidden: false,
             // Med tidsstemplene satt til nå.
             metadata: Document::new("").metadata,
             unknown: UnknownFields::new(),
@@ -453,6 +456,7 @@ impl Host {
         let header = &self.tasks.header;
         (&header.candidate, &header.subject, &header.date).hash(&mut hasher);
         self.tasks.cas_log_attached.hash(&mut hasher);
+        self.tasks.unanswered_hidden.hash(&mut hasher);
         for (slot, (name, session)) in self.tasks.list.iter().zip(self.sessions()) {
             (slot.id, name, session.document_revision()).hash(&mut hasher);
         }
@@ -470,6 +474,7 @@ impl Host {
             metadata: self.tasks.metadata.clone(),
             header: self.tasks.header.clone(),
             cas_log_attached: self.tasks.cas_log_attached,
+            unanswered_hidden: self.tasks.unanswered_hidden,
             unknown: self.tasks.unknown.clone(),
             ..Document::default()
         };
@@ -533,6 +538,7 @@ impl Host {
         }
         tasks.header = document.header.clone();
         tasks.cas_log_attached = document.cas_log_attached;
+        tasks.unanswered_hidden = document.unanswered_hidden;
         tasks.metadata = document.metadata.clone();
         tasks.unknown = document.unknown.clone();
         let first = tasks.list[0].session.take().expect("ny økt");

@@ -281,6 +281,19 @@ describe("PDF-forhåndsvisningen", () => {
     await t.casField(3).waitFor();
   });
 
+  it("E38 (10) «(ikke besvart)» kan slås av i løsningsforslaget, og valget lagres", async () => {
+    await twoTasks();
+    await preview();
+    assert.match((await pageTexts())[0], /\(ikke besvart\)/);
+    await t.page.getByRole("checkbox", { name: /Ikke skriv «\(ikke besvart\)»/ }).check();
+    await t.until(
+      async () => !/\(ikke besvart\)/.test((await pageTexts()).join(" ")),
+      "uten merket",
+    );
+    assert.equal((await t.rpc("delivery_view")).unansweredHidden, true);
+    assert.match((await pageTexts())[0], /Summen er 5\./, "svarene står igjen");
+  });
+
   it("toppteksten skrives i feltene, står på hver side og lagres i dokumentet", async () => {
     await twoTasks();
     await preview();

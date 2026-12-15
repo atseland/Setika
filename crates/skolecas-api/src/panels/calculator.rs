@@ -60,6 +60,7 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
         decimal_result,
         decimal_suggestion: None,
         pair_decimal: None,
+        scientific_note: None,
         note,
         translations,
     }
@@ -279,6 +280,7 @@ impl Session {
                     }
                 }
             }
+            answer.scientific_note = crate::format::scientific_note(text);
             answer.decimal_suggestion =
                 skolecas_expr::decimal_suggestion(text).and_then(|(fixed, pair)| {
                     answer.pair_decimal = pair;

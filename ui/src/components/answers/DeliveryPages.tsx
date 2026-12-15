@@ -147,6 +147,7 @@ function taskBlocks(
   task: DeliveryTask,
   pictures: Map<Section, HTMLImageElement>,
   pythonImages: PythonImages,
+  hideUnanswered: boolean,
 ): Block[] {
   const blocks: Block[] = [
     { node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true },
@@ -249,9 +250,11 @@ function taskBlocks(
       blocks.push({ node: box });
     }
     if (!section.letter) continue;
-    if (section.missing)
-      blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
-    else blocks.push(...paragraphs(section.answer ?? ""));
+    // I løsningsforslaget kan læreren slå «(ikke besvart)» av (E38 (10)).
+    if (section.missing) {
+      if (!hideUnanswered)
+        blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
+    } else blocks.push(...paragraphs(section.answer ?? ""));
   }
   for (const orphan of task.orphans) {
     blocks.push({
@@ -610,7 +613,9 @@ export default function DeliveryPages(props: {
       createRoot((done) => {
         dispose = done;
         const blocks = [
-          ...view.tasks.flatMap((task) => taskBlocks(task, pictures, pythonImages)),
+          ...view.tasks.flatMap((task) =>
+            taskBlocks(task, pictures, pythonImages, view.unansweredHidden),
+          ),
           ...(view.casLogAttached ? logBlocks(view) : []),
         ];
         return { owner: getOwner(), blocks };

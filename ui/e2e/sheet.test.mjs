@@ -84,6 +84,25 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     }
   });
 
+  it("E38 (11) Flere og Færre desimaler starter fra det cellen viser nå", async () => {
+    await paste("A1", "0.5");
+    await goTo("A1");
+    await t.page.getByRole("button", { name: "Format", exact: true }).click();
+    const more = t.page.getByRole("button", { name: "Flere desimaler", exact: true });
+    const fewer = t.page.getByRole("button", { name: "Færre desimaler", exact: true });
+    await more.click();
+    await shows("A1", "0.50");
+    await more.click();
+    await shows("A1", "0.500");
+    await fewer.click();
+    await shows("A1", "0.50");
+    await fewer.click();
+    await shows("A1", "0.5");
+    await fewer.click();
+    await shows("A1", "1");
+    assert.equal(await fewer.isDisabled(), true, "ingen færre enn 0 desimaler");
+  });
+
   it("E44 åpning uten celleinnhold lager ikke et angresteg for skillet", async () => {
     await open();
     await menu("A1", "Deloppgave over raden");

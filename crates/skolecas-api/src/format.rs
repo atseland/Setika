@@ -4,13 +4,13 @@ use std::cell::Cell;
 
 use skolecas_doc::{Language, Rounding, RoundingMode};
 use skolecas_expr::format::{
-    Precision, number_latex, number_text, round_decimals_text, trim_zeros,
+    Precision, decimals_need_power, number_latex, number_text, round_decimals_text, trim_zeros,
 };
 use skolecas_expr::{Expr, LanguageScope, Number, UnaryOp, language_scope};
 use skolecas_geo::Construction;
 use skolecas_geo::spreadsheet::parse_number;
 
-use crate::ValueDto;
+use crate::{ErrorDto, ValueDto};
 
 thread_local! {
     /// Dokumentets valg for visning av tall, satt av [`scope`].
@@ -47,10 +47,29 @@ pub(crate) fn radians() -> bool {
     RADIANS.get()
 }
 
+/// «2e-1 er lest som 2*10^(-1)»: sier fra at e-notasjon i `input` er en tierpotens og ikke har
+/// Eulers tall i seg (B18, E38 (14)). `None` når inndataen ikke har noen.
+pub(crate) fn scientific_note(input: &str) -> Option<ErrorDto> {
+    let readings = skolecas_expr::scientific_readings(input);
+    let list = readings
+        .iter()
+        .map(|(written, read)| format!("{written} = {read}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    (!readings.is_empty())
+        .then(|| skolecas_expr::msg!("cas.scientificReading", readings = list).into())
+}
+
 /// Tekst med full presisjon, til verdier som skal regnes videre med.
 pub(crate) fn unrounded<T>(f: impl FnOnce() -> T) -> T {
     let _scope = scope(None, RADIANS.get());
     f()
+}
+
+/// Tallet slik det står i et tallfelt: alle sifrene, uavhengig av dokumentets avrunding, så feltet
+/// kan leses tilbake uten tap (grenser og parametre i sannsynlighetspanelet).
+pub(crate) fn field_text(value: f64) -> String {
+    unrounded(|| decimal_text(value))
 }
 
 /// Dokumentets nøyaktighet slik den gjelder her.
@@ -195,8 +214,31 @@ fn powers(expr: &mut Expr) {
     }
 }
 
+/// Gjeldende siffer i standardformen et desimaltall skrives med, når valget er «Antall desimaler»
+/// og tallet ikke kan vises slik (rundes til 0, eller fra 100 000). Brukerens valg 2026-12-15.
+fn power_digits(value: f64) -> Option<u8> {
+    match precision() {
+        Precision::Decimals(n) if decimals_need_power(value, n) => Some(n.max(1)),
+        _ => None,
+    }
+}
+
 fn round_numbers(expr: &mut Expr) {
     match expr {
+        Expr::Number(Number::Decimal { value, .. })
+            if let Some(digits) = power_digits(*value)
+                && let Some(standard) = skolecas_cas::standard_form(*value, digits) =>
+        {
+            *expr = standard;
+        }
+        // `-1.23*10^5`, ikke `-(1.23*10^5)`.
+        Expr::Unary { op: UnaryOp::Neg, expr: inner }
+            if let Expr::Number(Number::Decimal { value, .. }) = **inner
+                && let Some(digits) = power_digits(value)
+                && let Some(standard) = skolecas_cas::standard_form(-value, digits) =>
+        {
+            *expr = standard;
+        }
         Expr::Number(Number::Decimal { value, .. }) => {
             let text = decimal_text(*value);
             if let Ok(parsed @ Expr::Number(_)) = skolecas_expr::parse(&text) {
@@ -399,7 +441,7 @@ mod tests {
             (Decimals, 2, 1.0 / 3.0, "0.33"),
             (Decimals, 0, 2.7, "3"),
             (Decimals, 4, 2.0, "2"),
-            (Decimals, 2, -0.001, "0"),
+            (Decimals, 2, -0.001, "-1·10^-3"),
             (SignificantFigures, 3, 12345.6, "12300"),
             (SignificantFigures, 3, 0.000123456, "0.000123"),
             (SignificantFigures, 1, 9.7, "10"),

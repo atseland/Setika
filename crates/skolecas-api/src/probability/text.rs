@@ -1,7 +1,7 @@
 //! Tallene i panelet som tekst: gjeldende siffer, sannsynlighet og prosent, og om teksten står
 //! uavkortet.
 
-use skolecas_expr::format::significant_text;
+use skolecas_expr::format::{round_significant, significant_text};
 
 use crate::format::decimal_text;
 
@@ -10,25 +10,20 @@ pub(crate) fn significant(value: f64, digits: u8) -> String {
     significant_text(value, digits)
 }
 
-/// En sannsynlighet: seks desimaler, og tierpotens for de aller minste.
+/// En sannsynlighet, skrevet som alle andre desimalsvar (dokumentets avrunding, 2026-12-15), så
+/// panelet og posten i besvarelsen viser det samme. Regnefeil rundes bort først, så en eksakt
+/// halvveisverdi (0,9453125) runder opp som for hånd, selv når regnefeilen har lagt den en
+/// hårsbredd under.
 pub(crate) fn probability_text(p: f64) -> String {
-    if p != 0.0 && p.abs() < 1e-4 {
-        significant(p, 4)
-    } else {
-        // Slingringsmonnet runder eksakte halvveisverdier (0,9453125) opp, slik man gjør for
-        // hånd, selv når regnefeilen har lagt dem en hårsbredd under.
-        decimal_text((p * 1e6 + 1e-6).round() / 1e6)
-    }
+    decimal_text(round_significant(p, 12))
 }
 
 /// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:
-/// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12), ellers `≈`.
+/// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12; relativt for
+/// sannsynligheter under 1, så 9.09·10^-13 ikke regnes som 0), ellers `≈`.
 pub(crate) fn probability_exact(p: f64) -> bool {
-    if p != 0.0 && p.abs() < 1e-4 {
-        shows_exactly(p, 4)
-    } else {
-        (p - (p * 1e6 + 1e-6).round() / 1e6).abs() <= 1e-12
-    }
+    let shown: f64 = probability_text(p).replace("·10^", "e").parse().unwrap_or(f64::NAN);
+    (p - shown).abs() <= 1e-12 * p.abs().min(1.0)
 }
 
 /// Står `value` uavkortet når det skrives med `digits` gjeldende siffer? Relativ toleranse 1e-12.

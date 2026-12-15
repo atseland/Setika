@@ -6,7 +6,7 @@ use skolecas_api::{CasMode, CasResult, Session, SurfaceKind};
 /// Radene kjørt i rekkefølge i én økt på flaten `surface`; svaret på den siste som tekst, eller
 /// feilkoden. Romvektorer hører til 3D (to flater), planvektorer til 2D.
 fn run_on(surface: SurfaceKind, mode: CasMode, rows: &[&str]) -> String {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     session.set_surface(surface);
     let mut last = String::new();
     for (i, text) in rows.iter().enumerate() {
@@ -46,7 +46,7 @@ fn complex_domains() {
 #[test]
 fn complex_results() {
     for (text, x, y) in [("Konjugert(3+4i)", 3., -4.), ("sqrt(-4)", 0., 2.), ("z^2", -7., 24.)] {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         s.cas_eval(1, "z:=3+4i", CasMode::Exact);
         let CasResult::Ok { row } = s.cas_eval(2, text, CasMode::Exact) else { panic!() };
         let r = to_value(row).unwrap();
@@ -58,7 +58,7 @@ fn complex_results() {
 
 #[test]
 fn complex_eye() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let CasResult::Ok { row } = s.cas_eval(1, "z:=3+4*i", CasMode::Exact) else { panic!() };
     assert_eq!(to_value(row).unwrap()["shown"], false);
     let CasResult::Ok { row } = s.cas_show(1, true) else { panic!() };
@@ -237,7 +237,7 @@ fn zip_runs_commands_after_binding() {
 
 #[test]
 fn zip_shadows_local_definitions_in_graphics() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     s.cas_eval(1, "u:=5", CasMode::Exact);
     let CasResult::Ok { row } =
         s.cas_eval(2, "Histogram(Zip(u+v;u,{1,2},v,{10,20}))", CasMode::Exact)
@@ -251,7 +251,7 @@ fn zip_shadows_local_definitions_in_graphics() {
 /// står uregnet.
 #[test]
 fn invalid_distribution_parameters_and_bare_r2_are_errors() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for (i, input, code) in [
         // Meldingen sier hvilken parameter som er feil (R2-STAT, L4-C-6).
         (1, "Binomisk(10,1.3,3,false)", "prob.p"),
@@ -272,7 +272,7 @@ fn invalid_distribution_parameters_and_bare_r2_are_errors() {
 /// L4-C-2: ≈ på en definisjon og en regresjon viser desimaltall, ikke brøker med store heltall.
 #[test]
 fn approximate_rows_show_decimals_not_fractions() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for (i, input, want) in [
         (1, "f(x):=2.02x-0.05", "f(x) = 2.02*x - 0.05"),
         (2, "RegEkspE({(0,3),(1,5.5),(2,13),(3,22),(4,52)})", "e^"),
@@ -286,7 +286,7 @@ fn approximate_rows_show_decimals_not_fractions() {
 
 #[test]
 fn point_distance_is_scoped_to_the_row() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for (i, text) in
         ["A := (1,2)", "B := (4,6)", "d := AB", "AB := Vektor(A,B)", "2d", "AB"].iter().enumerate()
     {
@@ -319,7 +319,7 @@ fn point_and_vector_results() {
 }
 
 fn point_row(input: &str) -> serde_json::Value {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     s.cas_eval(1, "P := (1,2)", CasMode::Exact);
     s.cas_eval(2, "Q := (4,6)", CasMode::Exact);
     let CasResult::Ok { row } = s.cas_eval(3, input, CasMode::Exact) else { panic!("{input}") };
@@ -359,7 +359,7 @@ fn exact_vectors_have_one_exact_line() {
     for (surface, definition) in
         [(SurfaceKind::Space, "u := [3,4,5]"), (SurfaceKind::Plane, "u := [3,4]")]
     {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         s.set_surface(surface);
         for (i, input) in [definition, "v := 2u"].iter().enumerate() {
             let CasResult::Ok { row } = s.cas_eval(i + 1, input, CasMode::Exact) else {
@@ -375,7 +375,7 @@ fn exact_vectors_have_one_exact_line() {
 
 #[test]
 fn later_named_vectors_do_not_replace_a_distance_on_recalculation() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for (i, text) in ["P := (0,0)", "Q := (3,4)", "d := PQ", "PQ := [8,9]", "2d"].iter().enumerate()
     {
         s.cas_eval(i + 1, text, CasMode::Exact);

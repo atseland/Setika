@@ -3,11 +3,10 @@
 //! Tallene er laget til testen.
 
 use crate::common::{answer, put};
-use skolecas_api::Session;
 
 /// Radene skrevet etter hverandre; svaret på den siste.
 fn last(rows: &[&str]) -> String {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let mut out = String::new();
     for text in rows {
         out = answer(&put(&mut s, text));
@@ -79,7 +78,7 @@ fn a_midpoint_in_space_is_exact_and_can_be_measured() {
 fn a_function_of_a_number_is_not_sent_to_the_engine_in_degrees() {
     use skolecas_api::{CasMode, CasResult};
     use skolecas_doc::AngleUnit;
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let mut settings = s.settings();
     settings.angle_unit = AngleUnit::Degrees;
     s.set_settings(settings);
@@ -95,7 +94,9 @@ fn a_function_of_a_number_is_not_sent_to_the_engine_in_degrees() {
 fn numeric_mode_keeps_the_decimals_of_the_figure() {
     use skolecas_api::{CasMode, CasResult};
     let text = |row: &str, mode: CasMode| {
-        let CasResult::Ok { row } = Session::new().cas_eval(1, row, mode) else { panic!("{row}") };
+        let CasResult::Ok { row } = crate::common::ten_digits().cas_eval(1, row, mode) else {
+            panic!("{row}")
+        };
         serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
     };
     assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Numeric), "A = (2.5, 4.5)");

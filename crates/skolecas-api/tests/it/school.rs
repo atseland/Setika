@@ -5,7 +5,7 @@ use skolecas_api::{CalcResult, CasMode, CasResult, InputResult, Session};
 use skolecas_doc::AngleUnit;
 
 fn session(degrees: bool) -> Session {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let mut settings = s.settings();
     settings.angle_unit = if degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
     s.set_settings(settings);

@@ -472,7 +472,7 @@ fn run(steps: &[Step]) -> serde_json::Value {
         .iter()
         .filter_map(|step| if let Input(text) = step { Some(*text) } else { None })
         .collect();
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     s.set_surface(SurfaceKind::Plane);
     let mut log = Vec::new();
     for step in steps {
@@ -510,7 +510,7 @@ fn run(steps: &[Step]) -> serde_json::Value {
                 // Etter en lasting hadde objektene fra `Input` rader før også, så de telles med.
                 inputs.clear();
                 let document = s.to_document().expect("dokument");
-                let mut fresh = Session::new();
+                let mut fresh = crate::common::ten_digits();
                 fresh.load_document(&document).expect("lasting");
                 s = fresh;
             }

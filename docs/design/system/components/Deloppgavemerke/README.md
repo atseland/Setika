@@ -15,7 +15,7 @@ Merket for en deloppgave, som `a)`, `b)` eller `c)`, skrevet som en vanlig rad i
 
 Brukeren har valgt et skille over en rad fra radmenyen. Skillet har ingen adresse og påvirker ingen cellereferanser. «Endre navn» på skillet gjelder både arket og CAS-loggene. To deloppgaver kan slås sammen hvis høyst én har tekstsvar.
 
-I `SheetPanel` veksler «Vis formler» mellom verdier og formeltekst. F4 veksler mellom de fire låsingene av en cellereferanse. «Format» styrer desimaler, prosent, tusenskille, justering, fet skrift, bakgrunn og kantlinjer.
+I `SheetPanel` veksler «Vis formler» mellom verdier og formeltekst. F4 veksler mellom de fire låsingene av en cellereferanse. «Format» styrer desimaler (lista «Desimaler» og knappene «Flere desimaler» og «Færre desimaler», som i Excel: de går ett trinn fra antallet cellen eller utvalget viser nå, mellom 0 og 15, og «Færre» er av ved 0), prosent, tusenskille, justering, fet skrift, bakgrunn og kantlinjer.
 
 Agentens forslag for datautveksling er å lese det første arket i en XLSX-fil fra markert celle. Importen tar med innhold og støttede formler. Andre formler blir synlig tekst med varsel. Eksporten tar også med formatering og diagrammer.
 

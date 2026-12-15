@@ -84,6 +84,11 @@ pub const SIGNATURES: &[Signature] = &[
     sig("customtool_update", of(TOOLS_RS, "Update"), "ToolShelves"),
     sig("delivery_set_header", of(DELIVERY, "HeaderDto"), "ts:Record<string, never>"),
     sig("delivery_set_log", of(DELIVERY, "SetLog"), "ts:Record<string, never>"),
+    sig(
+        "delivery_set_unanswered_hidden",
+        of(DELIVERY, "SetUnansweredHidden"),
+        "ts:Record<string, never>",
+    ),
     sig("delivery_view", Args::None, "DeliveryView"),
     sig("document_state", Args::None, "DocumentState"),
     sig("drag_object", of(RPC, "Drag"), "bool"),

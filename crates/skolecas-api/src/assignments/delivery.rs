@@ -5,7 +5,7 @@
 //! Forhåndsvisningen og PDF-en lages av grensesnittet fra [`DeliveryView`]; selve utskriften gjør
 //! webviewen (`src-tauri/src/pdf.rs`), og filen skrives av filkommandoen `export_pdf`
 //! (`files.rs`). Toppteksten og vedleggsvalget gjelder hele dokumentet og lagres i det
-//! (`Document::header`, `Document::cas_log_attached`), utenfor angreloggen som svarene.
+//! (`Document::header`, `Document::cas_log_attached`, `Document::unanswered_hidden`), utenfor angreloggen som svarene.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -130,6 +130,8 @@ pub struct DeliveryView {
     pub revision: String,
     pub header: HeaderDto,
     pub cas_log_attached: bool,
+    /// «(ikke besvart)» skal ikke stå under deloppgaver uten svar.
+    pub unanswered_hidden: bool,
     pub tasks: Vec<DeliveryTask>,
 }
 
@@ -230,7 +232,8 @@ impl Session {
                     },
                     row: cell.row(),
                     col: cell.col(),
-                    text: data.display_with(cell, crate::format::precision()),
+                    // Som i regnearket: cellens eget format, ikke dokumentets avrunding av svar.
+                    text: data.display_text(cell),
                 })
                 .collect()
         });
@@ -307,6 +310,7 @@ impl Host {
                 date: header.date.clone(),
             },
             cas_log_attached: log,
+            unanswered_hidden: self.tasks.unanswered_hidden,
             tasks,
         })
     }
@@ -337,11 +341,24 @@ impl Host {
             self.tasks.changed();
         }
     }
+
+    /// Ta «(ikke besvart)» bort fra leveringen, eller sett den tilbake (E38 (10)).
+    pub fn delivery_set_unanswered_hidden(&mut self, hidden: bool) {
+        if self.tasks.unanswered_hidden != hidden {
+            self.tasks.unanswered_hidden = hidden;
+            self.tasks.changed();
+        }
+    }
 }
 
 #[derive(Deserialize)]
 struct SetLog {
     attached: bool,
+}
+
+#[derive(Deserialize)]
+struct SetUnansweredHidden {
+    hidden: bool,
 }
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
@@ -353,6 +370,10 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "delivery_set_log" => {
             host.delivery_set_log(arguments::<SetLog>(args)?.attached);
+            reply(serde_json::Map::new())
+        }
+        "delivery_set_unanswered_hidden" => {
+            host.delivery_set_unanswered_hidden(arguments::<SetUnansweredHidden>(args)?.hidden);
             reply(serde_json::Map::new())
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),

@@ -60,7 +60,7 @@ fn new_session_from(s: &Session) -> Session {
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("rad.skcas");
     skolecas_doc::save(&s.to_document().unwrap(), &path).unwrap();
-    let mut loaded = Session::new();
+    let mut loaded = crate::common::ten_digits();
     loaded.load_document(&skolecas_doc::load(&path).unwrap()).unwrap();
     std::fs::remove_dir_all(dir).unwrap();
     loaded
@@ -68,7 +68,7 @@ fn new_session_from(s: &Session) -> Session {
 
 #[test]
 fn a_general_answer_stays_general_when_the_row_has_sliders() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let f = eval(&mut s, 1, "f(x) := a x e^(-k x)");
     assert_eq!(f.undefined_names, ["a", "k"]);
     let made = make_sliders(&mut s, 1);
@@ -88,7 +88,7 @@ fn a_general_answer_stays_general_when_the_row_has_sliders() {
 
 #[test]
 fn the_row_below_can_solve_for_the_names_of_the_row_above() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     // Gliderne står på 1 og 1 her; likningen skal likevel løses for a og b.
@@ -101,7 +101,7 @@ fn the_row_below_can_solve_for_the_names_of_the_row_above() {
 
 #[test]
 fn two_rows_own_their_own_a() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     eval(&mut s, 2, "g(x) := a x^2");
     make_sliders(&mut s, 1);
@@ -124,7 +124,7 @@ fn two_rows_own_their_own_a() {
 
 #[test]
 fn the_button_is_only_offered_on_a_row_that_draws() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x e^(-k x)");
     eval(&mut s, 2, "f(1/k)");
     eval(&mut s, 3, "Løs(a x + k = 0; x)");
@@ -134,7 +134,7 @@ fn the_button_is_only_offered_on_a_row_that_draws() {
         assert!(s.cas_rows()[row - 1].undefined_names.is_empty(), "{:?}", s.cas_rows()[row - 1]);
     }
     // Er navnet definert over, er det ikke udefinert, og det er ingen knapp.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "a := 2");
     eval(&mut s, 2, "f(x) := a x");
     assert!(s.cas_rows()[1].undefined_names.is_empty());
@@ -142,7 +142,7 @@ fn the_button_is_only_offered_on_a_row_that_draws() {
 
 #[test]
 fn sliders_are_saved_and_reopened_with_their_owner() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     eval(&mut s, 2, "g(x) := a x");
     make_sliders(&mut s, 1);
@@ -173,7 +173,7 @@ fn sliders_are_saved_and_reopened_with_their_owner() {
 
 #[test]
 fn deleting_the_row_removes_its_sliders_and_undo_brings_them_back() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 3.0);
@@ -196,7 +196,7 @@ fn deleting_the_row_removes_its_sliders_and_undo_brings_them_back() {
 
 #[test]
 fn rewriting_the_row_drops_sliders_it_no_longer_uses() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     assert_eq!(s.construction().objects().count(), 3);
@@ -215,7 +215,7 @@ fn rewriting_the_row_drops_sliders_it_no_longer_uses() {
 
 #[test]
 fn use_the_values_gives_a_text_with_a_decimal_point_and_a_free_name() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x e^(-k x)");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 3.0);
@@ -254,7 +254,7 @@ fn use_the_values_gives_a_text_with_a_decimal_point_and_a_free_name() {
 
 #[test]
 fn use_the_values_needs_a_row_with_sliders() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := x^2");
     let CasResultErr(code) = CasResultErr::from(s.cas_use_values(1));
     assert_eq!(code, "cas.noRowSliders");
@@ -270,7 +270,7 @@ impl From<Result<String, skolecas_expr::Message>> for CasResultErr {
 
 #[test]
 fn a_stepped_slider_value_is_written_without_float_noise() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 0.1 + 0.2);
@@ -279,7 +279,7 @@ fn a_stepped_slider_value_is_written_without_float_noise() {
 
 #[test]
 fn deleting_the_row_takes_the_rows_that_build_on_it_and_all_their_sliders() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     make_sliders(&mut s, 1);
     eval(&mut s, 2, "g(x) := f(x) + 1");
@@ -299,7 +299,7 @@ fn deleting_the_row_takes_the_rows_that_build_on_it_and_all_their_sliders() {
 
 #[test]
 fn a_bad_rewrite_keeps_the_sliders_and_their_values() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 4.0);
@@ -317,7 +317,7 @@ fn a_bad_rewrite_keeps_the_sliders_and_their_values() {
 
 #[test]
 fn no_hidden_name_reaches_the_texts_of_the_rows() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     for (i, text) in
@@ -331,7 +331,7 @@ fn no_hidden_name_reaches_the_texts_of_the_rows() {
 
 #[test]
 fn the_hidden_names_never_reach_what_the_student_sees() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b");
     make_sliders(&mut s, 1);
     eval(&mut s, 2, "g(x) := f(x) + 1");
@@ -376,7 +376,7 @@ fn the_hidden_names_never_reach_what_the_student_sees() {
 /// glidere i grafikken, mens svarteksten forblir symbolsk.
 #[test]
 fn a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2");
     make_sliders(&mut s, 1);
     let derived = eval(&mut s, 2, "d(x) := f'(x)");
@@ -399,7 +399,7 @@ fn a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_s
 /// sier hva som mangler i stedet for «Ukjent navn».
 #[test]
 fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_missing() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b x");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);
@@ -419,7 +419,7 @@ fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_
 /// angresteg.
 #[test]
 fn rewriting_to_another_name_and_making_sliders_again_drops_the_old_slider() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     make_sliders(&mut s, 1);
     assert_eq!(values(&s, 1).len(), 1);
@@ -438,7 +438,7 @@ fn rewriting_to_another_name_and_making_sliders_again_drops_the_old_slider() {
 /// F2: `Bytt` på en funksjon som bygger på f via en annen funksjon, bytter også glideren til f.
 #[test]
 fn substitute_reaches_the_sliders_of_f_through_other_functions() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     make_sliders(&mut s, 1);
     eval(&mut s, 2, "g(x) := f(x) + 1");
@@ -452,7 +452,7 @@ fn substitute_reaches_the_sliders_of_f_through_other_functions() {
 /// F3: to rader eier hver sin `a`; `Bytt(f(x) + g(x); a = 3)` bytter begge.
 #[test]
 fn substitute_replaces_every_slider_with_that_name_the_graph_depends_on() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x");
     make_sliders(&mut s, 1);
     eval(&mut s, 2, "g(x) := a x^2");
@@ -472,7 +472,7 @@ fn substitute_replaces_every_slider_with_that_name_the_graph_depends_on() {
 /// gliderne.
 #[test]
 fn a_tangent_below_f_with_sliders_is_collected_and_drawn_with_the_slider_values() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x e^(-k x)");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);

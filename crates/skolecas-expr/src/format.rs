@@ -130,6 +130,16 @@ fn signed(value: f64, zero: bool, text: String) -> String {
     if value < 0.0 && !zero { format!("-{text}") } else { text }
 }
 
+/// `value` (ikke null, endelig) som mantisse `1 ≤ |m| < 10` og tierpotens, avrundet til `digits`
+/// gjeldende siffer fra tallets korteste desimaltekst, som resten av modulen (skolens regel).
+/// Å dele på en tierpotens først gir `0.0001135/1e-4 = 1.1349999999999998`, og dermed 1.13, ikke 1.14.
+pub fn scientific_parts(value: f64, digits: u8) -> (f64, i32) {
+    let mut d = Digits::of(value.abs());
+    d.round_significant(digits);
+    let (mantissa, exponent) = d.scientific();
+    (mantissa.parse().unwrap_or(1.0), exponent)
+}
+
 /// Tallet avrundet til `digits` gjeldende siffer.
 pub fn round_significant(value: f64, digits: u8) -> f64 {
     if !value.is_finite() || value == 0.0 {
@@ -201,13 +211,38 @@ pub fn number_text(value: f64, precision: Precision) -> String {
         Precision::Standard => significant(value, STANDARD_DIGITS, true),
         // Sifrene foran desimalpunktet følger også valget.
         Precision::Significant(digits) => significant(value, digits, false),
-        Precision::Decimals(digits) => {
-            if value.abs() >= 1e15 {
-                return significant(value, STANDARD_DIGITS, true);
-            }
-            trim_zeros(&round_decimals_text(value, usize::from(digits.min(15)))).to_owned()
-        }
+        Precision::Decimals(digits) => decimals_text(value, digits),
     }
+}
+
+/// Tallet med høyst `digits` desimaler (brukerens valg 2026-12-15). Kan svaret ikke vises slik
+/// (det rundes til 0 selv om tallet ikke er 0), eller er det fra 100 000, står det på
+/// standardform med `digits` gjeldende siffer (minst ett). Heltall står som de er.
+fn decimals_text(value: f64, digits: u8) -> String {
+    if value.abs() >= 1e15 {
+        return significant(value, STANDARD_DIGITS, true);
+    }
+    let places = usize::from(digits.min(15));
+    let mut d = Digits::of(value);
+    d.round_decimals(places);
+    if value.fract() != 0.0 && (d.is_zero() || d.point > 5) {
+        let mut d = Digits::of(value);
+        d.round_significant(digits.max(1));
+        let (mantissa, exponent) = d.scientific();
+        return signed(value, false, format!("{mantissa}·10^{exponent}"));
+    }
+    trim_zeros(&signed(value, d.is_zero(), d.fixed(places))).to_owned()
+}
+
+/// Må et desimaltall skrives på standardform når det vises med `digits` desimaler? Samme regel
+/// som [`number_text`] med [`Precision::Decimals`].
+pub fn decimals_need_power(value: f64, digits: u8) -> bool {
+    if !value.is_finite() || value == 0.0 || value.fract() == 0.0 || value.abs() >= 1e15 {
+        return false;
+    }
+    let mut d = Digits::of(value);
+    d.round_decimals(usize::from(digits.min(15)));
+    d.is_zero() || d.point > 5
 }
 
 /// Høyst `digits` gjeldende siffer av tallet, med standardreglene for tierpotens.
@@ -312,11 +347,11 @@ mod tests {
             (Decimals(1), -0.35, "-0.4"),
             (Decimals(2), 9.995, "10"),
             (Decimals(2), 0.995, "1"),
-            (Decimals(2), 0.004, "0"),
-            (Decimals(2), -0.004, "0"),
+            (Decimals(2), 0.004, "4·10^-3"),
+            (Decimals(2), -0.004, "-4·10^-3"),
             (Decimals(2), -0.005, "-0.01"),
-            (Decimals(0), -0.4, "0"),
-            (Decimals(3), 1e-9, "0"),
+            (Decimals(0), -0.4, "-4·10^-1"),
+            (Decimals(3), 1e-9, "1·10^-9"),
             (Significant(2), 0.125, "0.13"),
             (Significant(2), 1.25, "1.3"),
             (Significant(2), -1.25, "-1.3"),
@@ -376,13 +411,40 @@ mod tests {
         }
     }
 
+    /// Brukerens valg 2026-12-15: er svaret 0 med `n` desimaler selv om tallet ikke er 0, eller er
+    /// det fra 100 000, står det på standardform med `n` gjeldende siffer. Heltall står som de er.
+    #[test]
+    fn decimals_switch_to_standard_form() {
+        use Precision::Decimals;
+        for (digits, value, expected) in [
+            (3, 0.00049, "4.9·10^-4"),
+            (3, 0.0005, "0.001"),
+            (3, -0.00012345, "-1.23·10^-4"),
+            (3, 99999.9994, "99999.999"),
+            (3, 99999.9996, "1·10^5"),
+            (3, 123456.5, "1.23·10^5"),
+            (3, -123456.5, "-1.23·10^5"),
+            (3, 100000.0, "100000"),
+            (3, 1048576.0, "1048576"),
+            (3, 1e-9, "1·10^-9"),
+            (3, 1.0 / 3.0, "0.333"),
+            (3, 2.0, "2"),
+            (3, 0.0, "0"),
+            (5, 0.0000012345678, "1.2346·10^-6"),
+            (0, 0.4, "4·10^-1"),
+            (2, 2.5e-12, "2.5·10^-12"),
+        ] {
+            assert_eq!(number_text(value, Decimals(digits)), expected, "{digits} {value}");
+            let needs = expected.contains("·10^") && value.fract() != 0.0;
+            assert_eq!(decimals_need_power(value, digits), needs, "{digits} {value}");
+        }
+    }
+
     #[test]
     fn chosen_precision() {
         use Precision::{Decimals, Significant};
         for (precision, value, expected) in [
             (Decimals(2), 1.0 / 3.0, "0.33"),
-            (Decimals(2), -0.001, "0"),
-            (Decimals(2), 2.5e-12, "0"),
             (Decimals(2), 3e20, "3·10^20"),
             (Significant(3), 12345.6, "12300"),
             (Significant(1), 9.7, "10"),
