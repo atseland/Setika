@@ -64,3 +64,13 @@ fn fit_skips_what_is_hidden() {
     let v = fit(&mut host, 1.0);
     assert!(inside(&v, 1.0, 2.0) && !inside(&v, 500.0, 500.0), "{v}");
 }
+
+#[test]
+fn fit_shows_a_vertical_line_and_a_graph_next_to_a_point() {
+    let mut host = host_with(&["l := Linje((20, 0), (20, 5))"]);
+    let v = fit(&mut host, 1.0);
+    assert!(inside(&v, 20.0, 0.0), "{v}");
+    let mut host = host_with(&["A := (0, 0)", "f(x) := 50"]);
+    let v = fit(&mut host, 1.0);
+    assert!(inside(&v, 0.0, 50.0) && inside(&v, 0.0, 0.0), "{v}");
+}

@@ -503,6 +503,14 @@ fn a3_the_figure_holds_the_points_that_show_a_graph() {
     // Skjæringene mellom to grafer.
     let a = framed(&["f(x) := x^2", "g(x) := 2x + 8"]);
     assert!(inside(&a["bounds"], -2.0, 4.0) && inside(&a["bounds"], 4.0, 16.0), "{a}");
+    // Funksjonens eneste holdepunkt er y-skjæringen, og grafen skal med selv om et punkt står ved origo.
+    let a = framed(&["A := (0, 0)", "f(x) := 50"]);
+    assert!(inside(&a["bounds"], 0.0, 50.0) && inside(&a["bounds"], 0.0, 0.0), "{a}");
+    // En loddrett linje alene, og skjæringen med en funksjon.
+    let a = framed(&["l := Linje((20, 0), (20, 5))"]);
+    assert!(a["svg"].as_str().is_some() && inside(&a["bounds"], 20.0, 0.0), "{a}");
+    let a = framed(&["f(x) := x", "l := Linje((20, 0), (20, 5))"]);
+    assert!(inside(&a["bounds"], 20.0, 20.0), "{a}");
     // Parallelle linjer: begge skjærer y-aksen i utsnittet.
     let a = framed(&["f(x) := 2x + 1", "g(x) := 2x + 5"]);
     assert!(inside(&a["bounds"], 0.0, 1.0) && inside(&a["bounds"], 0.0, 5.0), "{a}");
@@ -520,6 +528,9 @@ fn a3_graphs_that_never_end_get_a_limited_view() {
         assert!(a["svg"].as_str().is_some(), "{rows:?}: {a}");
         assert!((1.0..60.0).contains(&width(&a["bounds"])), "{rows:?}: {a}");
     }
+    // En graf der alle sampler ligger utenfor ±10 får likevel et utsnitt som viser den.
+    let a = framed(&["f(x) := 1000/x"]);
+    assert!(a["svg"].as_str().is_some() && inside(&a["bounds"], 10.0, 100.0), "{a}");
     // Definisjonsmengden går foran søkeområdet: hele grafen over [0, 30] er med.
     let a = framed(&["f(x) := x^2 - 4, 0 <= x <= 30"]);
     assert!(inside(&a["bounds"], 30.0, 896.0) && inside(&a["bounds"], 2.0, 0.0), "{a}");

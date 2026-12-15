@@ -151,7 +151,9 @@ sjekket i den ekte appen.
     (`Construction::graph_frame`, regelen i `skolecas-api/src/render/view_fit.rs`). Funksjoner uten
     definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
     uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
-    punktene innenfor samme område. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
+    punktene innenfor samme område (er alle utenfor ±10, som `1000/x`, brukes de nærmeste).
+    Rette linjer, også loddrette, har et punkt på linja og skjærer grafene. Hver graf har minst ett
+    punkt, så en graf ved siden av et punkt vises selv om y-skjæringen er for langt unna. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
     med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
     `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
     grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.

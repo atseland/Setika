@@ -8,7 +8,7 @@ use crate::construction::State;
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::search::WHOLE_LINE;
-use crate::{Construction, ObjectId};
+use crate::{Construction, GeoValue, ObjectId};
 use skolecas_expr::pieces::{self, Span};
 
 /// Flest grafer som sjekkes mot hverandre; rammen skal være rask også med mange funksjoner.
@@ -55,19 +55,27 @@ impl Construction {
             frame.key.extend(key);
             frame.y_axis.extend(y_axis);
         }
-        // Skjæringer mellom funksjoner, og mellom en funksjon og en rett linje.
+        // Rette linjer, også loddrette, har ingen punkter selv: et punkt på linja holder den i
+        // rammen.
+        for id in ids {
+            if let Some(GeoValue::Line(line)) = state.objects.get(id).map(|o| &o.value) {
+                frame.key.push(line.origin);
+            }
+        }
+        // Skjæringer mellom funksjoner, og mellom en funksjon og en rett linje (også loddrett).
         let paired: Vec<ObjectId> = ids
             .iter()
             .copied()
-            .filter(|id| {
-                state.objects.get(id).is_some_and(|o| is_graph(o)) && graph(state, *id).is_some()
-            })
+            .filter(|id| state.objects.get(id).is_some_and(|o| is_graph(o)))
             .collect();
         for (i, &a) in paired.iter().enumerate().take(MAX_PAIRED) {
             for &b in paired.iter().skip(i + 1).take(MAX_PAIRED) {
-                if graphs.contains(&a) || graphs.contains(&b) {
+                // Grafen først: en loddrett linje kan bare være den andre.
+                let (first, second) = if graphs.contains(&a) { (a, b) } else { (b, a) };
+                if graphs.contains(&first) {
                     frame.key.extend(
-                        intersection_answer(state, a, b, WHOLE_LINE.0, WHOLE_LINE.1).points,
+                        intersection_answer(state, first, second, WHOLE_LINE.0, WHOLE_LINE.1)
+                            .points,
                     );
                 }
             }
@@ -92,8 +100,13 @@ fn own_points(state: &State, id: ObjectId, search: (f64, f64)) -> (Vec<Point2>, 
     let usable = |p: &Point2| p.x.is_finite() && p.y.is_finite();
     key.retain(usable);
     y_axis.retain(usable);
-    if key.is_empty() && y_axis.is_empty() {
-        key.extend(samples(state, id, search));
+    if key.is_empty() {
+        // Minst ett punkt på grafen: skjæringen med y-aksen, ellers et utvalg.
+        if y_axis.is_empty() {
+            key.extend(samples(state, id, search));
+        } else {
+            key = std::mem::take(&mut y_axis);
+        }
     }
     (key, y_axis)
 }
@@ -132,11 +145,19 @@ fn samples(state: &State, id: ObjectId, search: (f64, f64)) -> Vec<Point2> {
     };
     // Like høyt som bredt, så en brå kurve (1/x nær null) ikke drar utsnittet ut.
     let limit = ((to - from) / 2.0).max(1.0);
-    (0..=SAMPLES)
+    let mut found: Vec<Point2> = (0..=SAMPLES)
         .map(|i| from + (to - from) * f64::from(i) / f64::from(SAMPLES))
         .map(|x| Point2::new(x, g.at(&env, x)))
-        .filter(|p| p.y.is_finite() && p.y.abs() <= limit)
-        .collect()
+        .filter(|p| p.y.is_finite())
+        .collect();
+    if found.iter().any(|p| p.y.abs() <= limit) {
+        found.retain(|p| p.y.abs() <= limit);
+    } else {
+        // Hele grafen ligger langt unna (1000/x): behold den nærmeste halvdelen.
+        found.sort_by(|a, b| a.y.abs().total_cmp(&b.y.abs()));
+        found.truncate(found.len().div_ceil(2));
+    }
+    found
 }
 
 #[cfg(test)]
@@ -219,6 +240,26 @@ mod tests {
         assert!(found.key.iter().any(|p| (p.x - std::f64::consts::PI).abs() < 1e-9), "{found:?}");
         // Å spørre om rammen rører ikke punktet eleven har.
         assert_eq!(far(&c), before);
+    }
+
+    #[test]
+    fn a_constant_keeps_a_point_on_its_graph() {
+        let p = frame(&["f(x) = 50"]);
+        assert!(has(&p, 0.0, 50.0), "{p:?}");
+    }
+
+    #[test]
+    fn vertical_lines_have_a_point_and_meet_graphs() {
+        let p = frame(&["x = 20"]);
+        assert!(p.iter().any(|q| (q.0 - 20.0).abs() < 1e-9), "{p:?}");
+        let p = frame(&["f(x) = x", "x = 20"]);
+        assert!(has(&p, 20.0, 20.0), "{p:?}");
+    }
+
+    #[test]
+    fn a_graph_far_from_the_middle_still_gives_points() {
+        let p = frame(&["f(x) = 1000 / x"]);
+        assert!(!p.is_empty() && p.iter().all(|q| q.1.abs() >= 100.0), "{p:?}");
     }
 
     #[test]
