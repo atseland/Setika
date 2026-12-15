@@ -852,6 +852,12 @@ så lagring, angring og navnebytte følger med.
   blir liggende til neste oppstart. Dermed kan to vinduer aldri tilby eller slette hverandres
   kopi. Filsystemer uten låser (noen nettverksmapper) kan ikke skille levende fra foreldreløs;
   da regnes alle kopier som foreldreløse.
+- **Gjenopprettet dokument husker mappen** (forslag fra implementereren, W18 / T1-C-3): kopien har
+  feltet `recoveredFrom` (stien til fila dokumentet hadde, i `metadata`; bare i sikkerhetskopien).
+  Etter «Gjenopprett» har dokumentet fortsatt ingen fil (`Host::path` er `None`), så Ctrl+S
+  spør hvor, men velgeren starter i mappen til den gamle fila (`Host::save_dialog_dir`) og foreslår
+  navnet. Ingenting skrives før brukeren har valgt, og feltet fjernes fra dokumentet ved gjenoppretting,
+  så det ikke havner i filene som lagres. Ny og Åpne glemmer det.
 - **Lagring over en fil som er endret på disk:** `Host` husker et avtrykk (lengde og hash av
   bytene) av fila slik den ble åpnet eller sist lagret (`skolecas_doc::DiskStamp`). Vanlig lagring
   til dokumentets egen fil (`Host::save_to`) leser fila på nytt og gir `file.changedOnDisk` hvis

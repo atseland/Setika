@@ -11,16 +11,28 @@ import { setTool } from "../state/layout";
 import { flushView, holdView, loadView } from "../state/prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "../state";
 import { inform, warnUser } from "../state/toast";
+import { carriesFiles, droppedDocument, type Dropped } from "../web/files";
 import {
   EngineFailure,
+  EngineUnavailable,
   inWeb,
   launchedFile,
   logError,
+  offerDroppedFile,
   openLaunchedFile,
   reasonText,
   webFileAccess,
   webUnsaved,
 } from "../backend/transport";
+
+/**
+ * Si fra om en lagring eller åpning som feilet. En motor som ikke ble lastet, er sagt én gang
+ * (`onEngineUnavailable`), så den gjentas ikke her.
+ */
+function warnFailed(key: "save.failed" | "open.failed", reason: unknown) {
+  if (reason instanceof EngineUnavailable) return;
+  warnUser(() => t(key, { reason: reasonText(reason) }));
+}
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -150,7 +162,7 @@ async function runSave(
     // Ingenting er skrevet; brukeren velger kopi, overskriving eller avbryt.
     if (isChangedOnDisk(reason)) return (await resolveChangedOnDisk()) ? "saved" : "failed";
     logError(reason);
-    warnUser(() => t("save.failed", { reason: reasonText(reason) }));
+    warnFailed("save.failed", reason);
     return "failed";
   }
   if (!done) {
@@ -191,7 +203,7 @@ export function replacing(action: () => Promise<unknown>) {
         setTool("move");
       } catch (reason) {
         logError(reason);
-        warnUser(() => t("open.failed", { reason: reasonText(reason) }));
+        warnFailed("open.failed", reason);
       }
       await followTasks();
       // Henter også innholdet.
@@ -226,7 +238,7 @@ export function replacing(action: () => Promise<unknown>) {
     })
     .catch((reason) => {
       logError(reason);
-      warnUser(() => t("open.failed", { reason: reasonText(reason) }));
+      warnFailed("open.failed", reason);
     });
 }
 
@@ -235,6 +247,24 @@ export const openDocument = (path: string | null = null) => {
   if (!examRules().readFiles) inform(() => t("exam.noOpen"));
   else replacing(() => api.open(path));
 };
+
+/**
+ * Webappen: åpne et dokument eleven slapp på siden, som Fil > Åpne: samme eksamensregel, spørsmål
+ * om ulagrede endringer og `open` i motoren; filvelgeren hoppes over. Tilbudet gis først når
+ * åpningen skjer, etter spørsmålet, og tas tilbake om den ikke kom så langt.
+ */
+export function openDropped(dropped: Dropped) {
+  if (!examRules().readFiles) inform(() => t("exam.noOpen"));
+  else
+    replacing(async () => {
+      await offerDroppedFile(dropped);
+      try {
+        return await api.open(null);
+      } finally {
+        await offerDroppedFile(null);
+      }
+    });
+}
 
 /**
  * Ved oppstart venter en fil systemet ga, til spørsmålet om sikkerhetskopien er besvart (`open`
@@ -280,6 +310,28 @@ export function fileCommand(id: MenuAction | AppDialog) {
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
     if (webUnsaved() || hasUnsentEdits() || untrack(documentDirty)) event.preventDefault();
+  });
+}
+
+// Et dokument som slippes på siden, åpnes (`openDropped`). Uten dette åpner nettleseren filen selv
+// og forlater appen. Andre filer og slipp mens et spørsmål står, avvises.
+if (inWeb) {
+  window.addEventListener("dragover", (event) => {
+    if (!carriesFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("drop", (event) => {
+    if (!event.dataTransfer || !carriesFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    // Mens et spørsmål står, er det spørsmålet som skal besvares.
+    if (untrack(waiting) || untrack(downloadQuestion) || untrack(changedAnswer)) return;
+    const dropped = droppedDocument(event.dataTransfer);
+    if (!dropped) return void inform(() => t("file.dropNotDocument"));
+    dropped.then(openDropped, (reason) => {
+      logError(reason);
+      warnFailed("open.failed", reason);
+    });
   });
 }
 

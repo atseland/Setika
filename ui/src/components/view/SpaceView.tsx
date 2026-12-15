@@ -20,7 +20,7 @@ import { change, fail, newGesture, objects, revision } from "../../state";
 import "../../styles/space.css";
 import { colors } from "../../state/theme";
 import { apply, needsValue, picked } from "../../toolbox/tools";
-import { reasonText, track } from "../../backend/transport";
+import { EngineUnavailable, reasonText, track } from "../../backend/transport";
 import A11yNavigator from "./A11yNavigator";
 import { chooseGraph } from "../cas/CasTools";
 import ContextMenu from "../common/ContextMenu";
@@ -77,7 +77,9 @@ export default function SpaceView() {
       setContent({ scene, quality, revision: at });
       setFailure();
     } catch (reason) {
-      setFailure(() => t("engine.failed", { reason: reasonText(reason) }));
+      // En motor som ikke ble lastet, er sagt én gang (`onEngineUnavailable`).
+      if (!(reason instanceof EngineUnavailable))
+        setFailure(() => t("engine.failed", { reason: reasonText(reason) }));
     }
   });
 

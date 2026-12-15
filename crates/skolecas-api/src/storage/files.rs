@@ -122,17 +122,17 @@ fn save(
     chooser: &dyn FileChooser,
 ) -> Result<Value, Message> {
     let a: Save = arguments(args)?;
-    let (known, suggested, document) = {
+    let (known, folder, suggested, document) = {
         let host = lock(host);
         let known = host.path().map(PathBuf::from);
         let suggested = if a.copy { host.copy_file_name() } else { host.suggested_file_name() };
-        (known, suggested, host.whole_document())
+        (known, host.save_dialog_dir(), suggested, host.whole_document())
     };
     // Fila dokumentet kom fra, kontrolleres mot disken; en annen fil velgeren ga, har velgeren
     // spurt om å erstatte.
     let (path, ask_disk) = match known.clone().filter(|_| !a.save_as) {
         Some(path) => (path, !a.overwrite),
-        None => match chooser.save_path_in(known.as_deref().and_then(Path::parent), &suggested) {
+        None => match chooser.save_path_in(folder.as_deref(), &suggested) {
             Some(path) => {
                 let original = a.copy && known.as_ref() == Some(&path);
                 (path, original)

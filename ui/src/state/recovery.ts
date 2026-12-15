@@ -1,5 +1,12 @@
 // Når motoren stopper: det som vises hentes på nytt, og webappen følger den nye motoren.
-import { idle, inWeb, onEngineCrash, onHostFailure, webGeneration } from "../backend/transport";
+import {
+  idle,
+  inWeb,
+  onEngineCrash,
+  onEngineUnavailable,
+  onHostFailure,
+  webGeneration,
+} from "../backend/transport";
 import type { TaskList } from "../generated/dto";
 import { t } from "../i18n";
 import { pauseAll } from "./animation";
@@ -23,6 +30,10 @@ onEngineCrash(() => {
   recovered = Date.now();
   void refresh();
 });
+
+// Motoren i webappen lot seg ikke laste: det sies én gang, med hva eleven kan gjøre. Ingen ny motor
+// kommer av seg selv, så «Du kan arbeide videre» ville vært galt.
+onEngineUnavailable(() => warnUser(() => t("engine.unavailable")));
 
 const restartFollowers = new Set<(tasks: TaskList) => void>();
 /**

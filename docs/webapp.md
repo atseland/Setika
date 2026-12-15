@@ -77,6 +77,17 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   kallet svarer som ved avbrutt velger, og brukeren får beskjed om å prøve igjen (R2-WEB L1-C-02).
   Av en valgt fil leses høyst `MAX_FILE_BYTES` + 1 byte (40 MiB, den største grensen en
   filkommando har), så motoren avviser en for stor fil uten at hele er lest inn (L5-G-4).
+- **Slipp av en `.skcas` på siden** (T3-C-4, forslag fra implementereren): åpner den som Fil > Åpne,
+  med samme eksamensregel og spørsmål om ulagrede endringer (`openDropped` i `ui/src/document/files.ts`).
+  Flere filer gir den første `.skcas`; en annen filtype gir «Bare SkoleCAS-dokumenter … kan slippes her»
+  (slippet stoppes alltid, ellers forlater nettleseren siden). Mens et spørsmål står, ignoreres slippet.
+  Med File System Access gir slippet også håndtaket (`getAsFileSystemHandle`), så Ctrl+S skriver
+  tilbake til filen som etter Åpne; uten det spør Lagre hvor. Prøvd med slipp bygd i testen
+  (`DataTransfer`) og håndtak i minnet, ikke med en ekte fil dratt fra Finder.
+- **Motoren lastes ikke** (T3-C-6): lastes ikke motoren (nettet falt ut, wasm-filen mangler), sies
+  det én gang («SkoleCAS-motoren ble ikke lastet … last siden på nytt») og alle senere kall svarer
+  med samme feil uten å starte nye workere; `engine.crashed` («Du kan arbeide videre») brukes bare
+  når en motor som virket, stopper (`unavailable` i `ui/src/web/engine.ts`).
 - **Lagre og Lagre som uten File System Access, og all eksport** (prøvd: `.skcas`, SVG, PNG, grafikk
   som PDF, Markdown og CSV): nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
   Siden får ikke vite om nedlastingen ble lagret. Etter hver lagring av dokumentet (Lagre, Lagre

@@ -7,6 +7,7 @@ import { errorText, t } from "../i18n";
 import { warnUser } from "../state/toast";
 import {
   ACCEPT,
+  type Dropped,
   download,
   fileAccess,
   changedSince,
@@ -15,11 +16,19 @@ import {
   pickFile,
   pickOpenFile,
   pickSaveFile,
+  readDropped,
   readStamp,
   type Stamp,
   writeFile,
 } from "./files";
-import type { FromWorker, Snapshot, ToWorker, WebFile } from "./protocol";
+import {
+  ENGINE_NOT_RESTARTED,
+  ENGINE_UNAVAILABLE,
+  type FromWorker,
+  type Snapshot,
+  type ToWorker,
+  type WebFile,
+} from "./protocol";
 
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
 const ENGINE_URL = new URL("engine/", document.baseURI).href;
@@ -41,6 +50,27 @@ const STOPPED = JSON.stringify({
   error: { code: ENGINE_PANIC, message: "engine panic", params: {} } satisfies EngineError,
 });
 
+/** Svaret når motoren ikke lot seg laste; grensesnittet sier fra én gang (`onUnavailable`). */
+const UNAVAILABLE = JSON.stringify({
+  error: {
+    code: ENGINE_UNAVAILABLE,
+    message: "engine unavailable",
+    params: {},
+  } satisfies EngineError,
+});
+
+/**
+ * Svaret når en ny motor etter et stopp ikke lot seg laste. Kopien av dokumentet står i minnet
+ * (`latest`), så neste kall prøver igjen; siden må ikke lastes på nytt, for da er kopien borte.
+ */
+const NOT_RESTARTED = JSON.stringify({
+  error: {
+    code: ENGINE_NOT_RESTARTED,
+    message: "engineNotRestarted",
+    params: {},
+  } satisfies EngineError,
+});
+
 /**
  * Hver worker er en generasjon; den øker når motoren stopper. En ny motor gir oppgavene nye id-er
  * (`continue_task_ids` i `crates/skolecas-api/src/assignments/tasks.rs`). Et kall med `task` er merket med
@@ -60,7 +90,25 @@ export const webEngineGeneration = () => generation;
 export const webTaskGeneration = () => listed;
 
 let worker: Worker | undefined;
+/** Workerne som har meldt `ready`: de som stopper uten det, fikk aldri lastet motoren. */
+const started = new WeakSet<Worker>();
+/**
+ * Motoren lot seg ikke laste (nettet falt ut, eller filene mangler). Nye workere ville feilet på
+ * samme måte, med en melding for hvert kall; eleven må laste siden på nytt (R3 T3-C-6).
+ */
+let unavailable = false;
+/**
+ * En ny motor etter et stopp lot seg ikke laste, og kopien står i minnet. Til en motor er klar,
+ * gjelder oppgave-id-ene grensesnittet har, ingen motor, og kall med oppgave får `NOT_RESTARTED`.
+ */
+let notRestarted = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
+/** Så ofte en motor som ikke lot seg laste igjen, prøves på nytt (uten at eleven må gjøre noe). */
+const RETRY_MS = 3000;
 let lost = () => {};
+let loadFailed = () => {};
+/** `handler` kalles én gang, når motoren ikke lot seg laste. */
+export const onUnavailable = (handler: () => void) => void (loadFailed = handler);
 /** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
 export const onLost = (handler: () => void) => void (lost = handler);
 let nextId = 1;
@@ -95,9 +143,9 @@ let copyFailing = false;
 export const webDirty = () => dirty;
 
 function startWorker(): Worker {
-  const started = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
-  started.onmessage = (event: MessageEvent<FromWorker>) => receive(started, event.data);
-  started.onerror = (event) => stopped(started, event.message);
+  const spawned = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
+  spawned.onmessage = (event: MessageEvent<FromWorker>) => receive(spawned, event.data);
+  spawned.onerror = (event) => stopped(spawned, event.message);
   const start: ToWorker = {
     type: "start",
     engineUrl: ENGINE_URL,
@@ -107,14 +155,22 @@ function startWorker(): Worker {
     nextTask,
     restore: latest,
   };
-  started.postMessage(start);
-  worker = started;
-  return started;
+  spawned.postMessage(start);
+  worker = spawned;
+  return spawned;
 }
 
 function receive(from: Worker, message: FromWorker) {
   if (from !== worker) return;
-  if (message.type === "reply") {
+  if (message.type === "ready") {
+    started.add(from);
+    if (notRestarted) {
+      // Grensesnittet har ikke fulgt etter stoppet, for hentingen feilet: gjør det nå.
+      notRestarted = false;
+      generation++;
+      lost();
+    }
+  } else if (message.type === "reply") {
     const call = pending.get(message.id);
     pending.delete(message.id);
     if (!call?.ownFiles) for (const file of message.files) download(file);
@@ -137,7 +193,7 @@ function receive(from: Worker, message: FromWorker) {
     documentFile = null;
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.restoreFailed", { reason }));
-  } else if (message.type === "crashed") stopped(from, message.reason);
+  } else stopped(from, message.reason);
 }
 
 /** Motoren stoppet: kallene som ventet, får feilen, og neste kall starter en ny worker. */
@@ -146,6 +202,7 @@ function stopped(from: Worker, reason: string) {
   console.error(`motoren stoppet: ${reason}`);
   from.terminate();
   worker = undefined;
+  if (!started.has(from)) return notStarted();
   generation++;
   // Den nye motoren starter fra en kopi av et tidligere dokument, eller tom (se `documentFile`).
   if (!copiedSinceReplaced) documentFile = null;
@@ -153,6 +210,35 @@ function stopped(from: Worker, reason: string) {
   pending.clear();
   for (const { answer } of waiting) answer(STOPPED, []);
   if (waiting.length === 0) lost();
+}
+
+/** Dokumentet eleven slapp på siden; neste `open` bruker det i stedet for filvelgeren. */
+let offered: Dropped | null = null;
+
+/** Gi neste `open` filen eleven slapp på siden. `null` fjerner tilbudet (åpningen ble ikke gjort). */
+export const webOfferFile = (dropped: Dropped | null) => void (offered = dropped);
+
+/**
+ * En worker stoppet før den var klar. Finnes ingen kopi, ble motoren aldri lastet: kallene som ventet,
+ * får feilen, ingen nye workere startes, og eleven får beskjed én gang. Finnes kopien (motoren virket
+ * og stoppet, og erstatteren lot seg ikke laste), svarer bare kallene som ventet, og neste kall
+ * prøver igjen fra kopien, som før.
+ */
+function notStarted() {
+  const waiting = [...pending.values()];
+  pending.clear();
+  if (latest) {
+    for (const { answer } of waiting) answer(NOT_RESTARTED, []);
+    notRestarted = true;
+    retry ??= setTimeout(() => {
+      retry = undefined;
+      if (notRestarted && !worker) startWorker();
+    }, RETRY_MS);
+    return;
+  }
+  unavailable = true;
+  for (const { answer } of waiting) answer(UNAVAILABLE, []);
+  loadFailed();
 }
 
 /**
@@ -168,7 +254,9 @@ export async function webCall(command: Command, args: string, listedThen: number
     window.print();
     return NOT_DONE;
   }
+  if (unavailable) return UNAVAILABLE;
   const parsed = JSON.parse(args) as { path?: unknown; task?: unknown };
+  if (notRestarted && command !== "task_list" && parsed.task !== undefined) return NOT_RESTARTED;
   if (command !== "task_list" && parsed.task !== undefined && listedThen !== generation)
     return OLD_TASK;
   if (command === "save" && fileAccess()) return saveToFile(args);
@@ -177,7 +265,15 @@ export async function webCall(command: Command, args: string, listedThen: number
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
     // Uten fil svarer motoren som når velgeren lukkes uten valg.
-    if (command === "open" && fileAccess()) {
+    if (command === "open" && offered) {
+      // Slått av filvelgeren: filen er allerede valgt (slipp), og tilbudet gjelder bare denne åpningen.
+      const dropped = offered;
+      offered = null;
+      // Leses nå, etter spørsmålet om lagring: fila kan være lagret på nytt siden slippet.
+      const read = await readDropped(dropped);
+      file = read.file;
+      if (read.handle && read.stamp) opened = { handle: read.handle, stamp: read.stamp };
+    } else if (command === "open" && fileAccess()) {
       const picked = await pickOpenFile();
       if (picked === "expired") warnUser(() => t("file.pickerExpired"));
       else if (picked) opened = { handle: picked.handle, stamp: picked.stamp };
@@ -225,6 +321,7 @@ function send(
     ownFiles = false,
   }: { file?: WebFile; saveName?: string; ownFiles?: boolean } = {},
 ): Promise<{ reply: string; files: WebFile[] }> {
+  if (unavailable) return Promise.resolve({ reply: UNAVAILABLE, files: [] });
   const target = worker ?? startWorker();
   const id = nextId++;
   return new Promise((resolve) => {

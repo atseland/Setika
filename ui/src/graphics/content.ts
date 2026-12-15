@@ -9,7 +9,7 @@ import { coalescing } from "../backend/queue";
 import { drawingHeld, drawRevision, fail, revision } from "../state";
 import { pending, viewportOf } from "../state/viewstate";
 import { createWording } from "../shared/wording";
-import { reasonText } from "../backend/transport";
+import { EngineUnavailable, reasonText } from "../backend/transport";
 
 const NOTHING: DrawList = { items: [] };
 
@@ -84,7 +84,9 @@ export function drawListOf(view: ViewId, camera: () => Camera, size: () => Size)
         .catch((reason) => {
           // Samme utsnitt kan be om den igjen.
           if (key === last) last = "";
-          setFailure(() => t("engine.failed", { reason: reasonText(reason) }));
+          // En motor som ikke ble lastet, er sagt én gang (`onEngineUnavailable`).
+          if (!(reason instanceof EngineUnavailable))
+            setFailure(() => t("engine.failed", { reason: reasonText(reason) }));
         });
     },
   );

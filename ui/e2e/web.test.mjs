@@ -48,6 +48,57 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     assert.equal((await t.casRows()).length, 0, "den avbrutte raden er ikke lagret");
   });
 
+  // R3 T3-C-6: lastes ikke motoren, sa webappen «Du kan arbeide videre» ved hvert kall. Det er
+  // ikke sant (ingenting virker før siden lastes på nytt), og meldingen kom igjen etter hvert kall.
+  // Nå sies det én gang, med hva eleven kan gjøre.
+  it("sier én gang at motoren ikke ble lastet, ikke «Du kan arbeide videre» ved hvert kall", async () => {
+    await t.page.route("**/skolecas_web_bg.wasm", (route) => route.abort());
+    await t.page.reload();
+    const unavailable = t.page.getByRole("alert").filter({ hasText: "ble ikke lastet" });
+    await unavailable.first().waitFor();
+    assert.equal(await t.page.getByRole("alert").count(), 1, "bare denne meldingen");
+    await unavailable.getByRole("button").click();
+    assert.equal(await t.page.getByRole("alert").count(), 0);
+    // Flere kall etter at meldingen er lukket: ingen ny melding, og aldri den gale.
+    for (let i = 0; i < 3; i++) {
+      await t.page.keyboard.press("Control+z");
+      await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+      await t.page.keyboard.press("Escape");
+      // Lagre og Åpne feiler også, men sier ikke det samme igjen (W18 F3).
+      await t.page.keyboard.press("Control+s");
+      await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+      await t.page.getByRole("menuitem", { name: "Åpne …", exact: true }).click();
+    }
+    await t.page.waitForTimeout(500);
+    assert.equal(await t.page.getByRole("alert").count(), 0, "bare én gang");
+    assert.equal(await t.page.getByText("Du kan arbeide videre").count(), 0);
+    t.errors.length = 0;
+  });
+
+  // W18 F4: stopper motoren og erstatteren ikke lar seg laste, står kopien av dokumentet i minnet.
+  // Siden må ikke gi opp for godt (og be eleven laste siden på nytt, som fjerner kopien): neste kall
+  // prøver igjen, som på main, og får tilbake dokumentet.
+  it("prøver motoren igjen fra kopien når erstatteren ikke lot seg laste", async () => {
+    await t.type("a = 5");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    await t.page.route("**/skolecas_web_bg.wasm", (route) => route.abort());
+    await crash();
+    const alerts = t.page.getByRole("alert");
+    await alerts.filter({ hasText: "ikke igjen" }).first().waitFor();
+    assert.equal(await t.page.getByText("Last siden på nytt").count(), 0, "ber ikke om omlasting");
+    // Meldingene lukkes, så den som kommer når motoren er tilbake, er ny.
+    while ((await alerts.count()) > 0) await alerts.first().getByRole("button").click();
+    await t.page.unroute("**/skolecas_web_bg.wasm");
+    // Uten at eleven gjør noe, prøves motoren igjen og følges (kopien er ikke borte).
+    await alerts.filter({ hasText: "Du kan arbeide videre" }).first().waitFor({ timeout: 15000 });
+    await t.idle();
+    await t.type("b = 7");
+    await t.until(async () => (await t.named("b"))?.text === "b = 7", "b i den nye motoren");
+    await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra kopien");
+    t.errors.length = 0;
+  });
+
   /** La motorens worker melde at den har stoppet, som ved en panic. */
   async function crash() {
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
@@ -378,6 +429,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           if (fs.cancel) throw new DOMException("avbrutt", "AbortError");
           return handle(fs.next ?? options.suggestedName, kind === "open");
         };
+        window.__fsHandle = handle;
         window.showSaveFilePicker = async (options) => pick("save", options);
         window.showOpenFilePicker = async (options) => [pick("open", options)];
       });
@@ -541,6 +593,135 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.until(async () => (await t.named("c")) === undefined, "tomt dokument");
       await t.menu("Åpne …");
       await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra filen");
+    });
+
+    /**
+     * Slipp filen `name` på siden, som når eleven drar den fra Finder eller Utforsker. `bytes`: innholdet
+     * (fra `__fs`); `withHandle`: nettleseren gir også et håndtak (`getAsFileSystemHandle`, Chromium).
+     */
+    const drop = (name, { withHandle = false, text = null } = {}) =>
+      t.page.evaluate(
+        ([name, withHandle, text]) => {
+          const bytes = text ?? window.__fs.files.get(name) ?? new Uint8Array();
+          const transfer = new DataTransfer();
+          transfer.items.add(
+            new File([bytes], name, { lastModified: window.__fs.modified.get(name) ?? 1 }),
+          );
+          if (withHandle) {
+            const given = window.__fsHandle(name, true);
+            DataTransferItem.prototype.getAsFileSystemHandle = async () => given;
+          } else {
+            DataTransferItem.prototype.getAsFileSystemHandle = async () => null;
+          }
+          const event = new DragEvent("drop", {
+            dataTransfer: transfer,
+            bubbles: true,
+            cancelable: true,
+          });
+          document.body.dispatchEvent(event);
+          return event.defaultPrevented;
+        },
+        [name, withHandle, text],
+      );
+
+    // R3 T3-C-4: en .skcas som ble dratt inn i webappen, ble ikke åpnet (nettleseren forlot siden).
+    // Slippet åpner den som Åpne: med håndtaket (Chromium) skriver Ctrl+S tilbake til filen.
+    it("åpner en .skcas som slippes på siden, og Ctrl+S skriver tilbake til filen", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      assert.equal(await drop("Elev.skcas", { withHandle: true }), true, "slippet stoppes");
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
+      await t.idle();
+      assert.match(await t.page.title(), /^Elev /);
+      assert.deepEqual(await shown(), saved);
+      await t.type("c = 1");
+      const picks = (await fs()).picks.length;
+      const writes = (await fs()).writes.length;
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === writes + 1, "skrivingen tilbake");
+      await t.idle();
+      assert.equal((await fs()).picks.length, picks, "ingen lagringsdialog");
+      assert.deepEqual(await shown(), saved);
+    });
+
+    it("åpner en slippet .skcas uten håndtak, og Lagre spør da hvor", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await drop("Elev.skcas");
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
+      await t.idle();
+      const picks = (await fs()).picks.length;
+      await t.type("c = 1");
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).picks.length === picks + 1, "lagringsdialogen");
+    });
+
+    // Samme flyt som Åpne: ulagrede endringer gir «Lagre endringene?» før dokumentet byttes, og Avbryt
+    // beholder det. Et tilbud som ikke ble brukt, henger ikke igjen til neste Åpne.
+    it("spør om lagring før en slippet fil åpnes, og Avbryt beholder dokumentet", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await t.type("b = 1");
+      await drop("Elev.skcas");
+      const ask = dialog("Lagre endringene?");
+      await ask.waitFor();
+      await ask.getByRole("button", { name: "Avbryt", exact: true }).click();
+      await t.idle();
+      assert.equal((await t.named("b"))?.text, "b = 1", "dokumentet er beholdt");
+      assert.equal(await t.named("a"), undefined, "ingenting åpnet");
+      await drop("Elev.skcas");
+      await ask.waitFor();
+      await ask.getByRole("button", { name: "Ikke lagre", exact: true }).click();
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a etter Ikke lagre");
+      assert.equal(await t.named("b"), undefined, "b er forkastet");
+    });
+
+    // W18 F2: filen ble lest ved slippet, så «Lagre» i spørsmålet åpnet den gamle versjonen igjen.
+    it("åpner den slippede filen slik den er etter Lagre i spørsmålet, ikke slik den var ved slippet", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await drop("Elev.skcas", { withHandle: true });
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
+      await t.idle();
+      await t.type("c = 1");
+      await drop("Elev.skcas", { withHandle: true });
+      const ask = dialog("Lagre endringene?");
+      await ask.waitFor();
+      await ask.getByRole("button", { name: "Lagre", exact: true }).click();
+      // Først når dokumentet er byttet ut (c finnes også i dokumentet før byttet).
+      await ask.waitFor({ state: "detached" });
+      await t.idle();
+      assert.equal((await t.named("c"))?.text, "c = 1", "c fra den lagrede filen");
+      assert.equal((await t.named("a"))?.text, "a = 5");
+      assert.deepEqual(await shown(), saved, "ikke den gamle versjonen vist som lagret");
+    });
+
+    it("åpner ingenting når det slippes en annen fil enn .skcas, og sier hvorfor", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      assert.equal(await drop("tall.csv", { text: "1;2\n3;4" }), true, "slippet stoppes likevel");
+      await t.page.getByText(/Bare SkoleCAS-dokumenter \(\.skcas\) kan slippes her/).waitFor();
+      assert.equal((await t.named("a"))?.text, "a = 5");
     });
 
     it("lar dokumentet være ulagret når eleven avbryter lagringsdialogen", async () => {
