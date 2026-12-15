@@ -167,8 +167,10 @@ sjekket i den ekte appen.
     den velge), så `x² − 4` på 0 ≤ x ≤ 30 ikke blir en stripe. Sirkler, kjeglesnitt, buer, mangekanter
     og vinkler holder alltid 1:1, og en målestokk eleven har valgt overstyres aldri. Et utsnitt eleven
     har justert i figuren brukes som det er (dialogen sender tilbake utsnittet med bildets proporsjoner),
-    og «Juster» har en egen «1:1»-knapp. «Vis alt» beholder en målestokk som er valgt automatisk
-    tidligere; «1:1» og «Vis alt» igjen gir 1:1 når det senere kommer en sirkel til.
+    og «Juster» har en egen «1:1»-knapp. Målestokken «Vis alt» velger selv, lagres ikke i dokumentet og regnes ikke som elevens valg:
+    den forsvinner ved «1:1», ved elevens eget strekk, når en sirkel eller annen beskyttet form kommer til
+    (eller innholdet ellers ikke lenger er en stripe), og ved bytte av dokument eller oppgave. Figuren
+    velger da selv ut fra innholdet.
   - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
     PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»

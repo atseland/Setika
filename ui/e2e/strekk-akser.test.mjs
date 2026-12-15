@@ -120,22 +120,71 @@ describe("Strekk aksene", () => {
 
   const showAll = () => t.page.getByRole("button", { name: "Vis alt", exact: true }).first();
 
-  it("«Vis alt» velger ulik målestokk for en stripe, og «1:1» gir den tilbake, men ikke for en sirkel", async () => {
+  /** Vent til utsnittet som er lagret har sideforholdet `wanted` (høyde per bredde). */
+  async function aspectIs(wanted) {
+    let seen;
+    await t.until(async () => {
+      seen = await state();
+      const g = seen.graphics;
+      return g && Math.abs((g.ymax - g.ymin) / (g.xmax - g.xmin) - wanted) < wanted * 1e-3;
+    }, "utsnittet med riktig sideforhold");
+    return seen;
+  }
+
+  it("«Vis alt» velger ulik målestokk for en stripe uten å lagre den som elevens valg, og den går bort når en sirkel kommer til", async () => {
     await t.type("f(x) = x^2 - 4, 0 <= x <= 30");
     await t.idle();
+    const box = await t.canvas().boundingBox();
+    const round = box.height / box.width;
     await t.press(showAll());
-    const auto = await settled((g) => !g.lockRatio && g.ratio < 0.25);
-    // Grafen fyller utsnittet: hele funksjonen (opp mot 896) er med.
-    assert.ok(auto.graphics.xmax > 30 && auto.graphics.ymax > 896, JSON.stringify(auto.graphics));
+    await t.until(async () => {
+      const g = (await state()).graphics;
+      return g && g.ymax > 896 && (g.ymax - g.ymin) / (g.xmax - g.xmin) > round * 4;
+    }, "grafen fyller utsnittet");
+    // Det er ikke elevens valg: innstillingene er som før, og «1:1» kan likevel velges.
+    const stored = (await state()).settings.graphics;
+    assert.equal(stored.lockRatio, true);
     assert.equal(await equal().getAttribute("aria-disabled"), "false");
-    await equal().click();
-    await settled((g) => g.lockRatio);
-    // En sirkel i tillegg: «Vis alt» holder 1:1.
+    // En sirkel hører til de formene som ikke skal strekkes: aksene går tilbake til 1:1.
     await t.type("c = Circle((15, 0), 15)");
     await t.idle();
-    await t.press(showAll());
+    await aspectIs(round);
+    assert.equal(await equal().getAttribute("aria-disabled"), "true");
+    assert.equal((await state()).settings.graphics.lockRatio, true);
+  });
+
+  it("«1:1» fjerner målestokken «Vis alt» valgte", async () => {
+    await t.type("f(x) = x^2 - 4, 0 <= x <= 30");
     await t.idle();
-    const round = await settled((g) => g.lockRatio);
-    assert.equal(round.settings.graphics.ratio, 1);
+    const box = await t.canvas().boundingBox();
+    await t.press(showAll());
+    await t.until(
+      async () => (await equal().getAttribute("aria-disabled")) === "false",
+      "strukket",
+    );
+    await equal().click();
+    await aspectIs(box.height / box.width);
+    assert.equal(await equal().getAttribute("aria-disabled"), "true");
+  });
+
+  it("et hjulstrekk som venter, går ikke tapt når oppgaven byttes", async () => {
+    await t.type("A = (3, 2)");
+    await t.idle();
+    await settled((g) => g.lockRatio);
+    const area = await t.canvas().boundingBox();
+    await t.page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+    await t.page.keyboard.down("Alt");
+    await t.page.mouse.wheel(0, -600);
+    await t.page.keyboard.up("Alt");
+    // Før hjulet har vært stille i 300 ms: innstillingene hører til dokumentet, så strekket
+    // lagres før byttet og forsvinner ikke, og tidsavbruddet skriver ikke en gang til etterpå.
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await t.page.getByRole("tab").count()) >= 2, "den nye oppgaven");
+    await t.idle();
+    await new Promise((done) => setTimeout(done, 700));
+    const kept = (await settled((g) => !g.lockRatio && g.ratio > 1)).settings.graphics.ratio;
+    await t.page.getByRole("tab", { name: "Oppgave 1", exact: true }).click();
+    await t.idle();
+    assert.equal((await state()).settings.graphics.ratio, kept);
   });
 });

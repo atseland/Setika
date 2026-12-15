@@ -13,7 +13,17 @@ import { graphicsKeys, ZOOM_STEP } from "../../graphics/keys";
 import { graphicsPointers } from "../../graphics/pointer";
 import { t } from "../../i18n";
 import { app, tool } from "../../state/layout";
-import { commitRatio, docSettings, holdRatio, isStretched, ratioOf } from "../../state/prefs";
+import {
+  commitRatio,
+  docSettings,
+  equalRatio,
+  holdAutoRatio,
+  holdRatio,
+  isAutoStretched,
+  isStretched,
+  ratioOf,
+  studentRatio,
+} from "../../state/prefs";
 import { render, toWorld, type Camera, type Size } from "../../canvas/render";
 import { change, fail, newGesture, objects } from "../../state";
 import { colors } from "../../state/theme";
@@ -176,19 +186,34 @@ export default function GraphicsView(props: { view: ViewId }) {
     settle = setTimeout(() => void commitRatio(view).catch(fail), 300);
   }
   /** «1:1»: samme målestokk på aksene. Midten av utsnittet og målestokken vannrett beholdes. */
-  const equalScale = () => void commitRatio(view, 1).catch(fail);
+  const equalScale = () => void equalRatio(view).catch(fail);
   /** «Vis alt»: motoren regner rammen og målestokken (samme regel som figuren i besvarelsen). */
   async function fitAll() {
     const s = size();
     if (s.width < 1 || s.height < 1) return;
-    const fit = await api.viewFit(s.width, s.height, ratioOf(view));
+    const fit = await api.viewFit(s.width, s.height, studentRatio(view));
     if (!fit) return;
-    // Motoren kan velge ulik målestokk når innholdet ellers ville blitt en stripe (B25); den
-    // lagres som når eleven selv strekker, og «1:1» gir den tilbake.
-    const changed = Math.abs(fit.ratio - ratioOf(view)) > 1e-9;
-    if (changed) holdRatio(view, fit.ratio);
+    // Motoren kan velge ulik målestokk når innholdet ellers ville blitt en stripe (B25). Den
+    // lagres ikke som elevens valg (se `holdAutoRatio`); har eleven selv strukket aksene, står det.
+    holdAutoRatio(view, Math.abs(studentRatio(view) - 1) < 1e-9 ? fit.ratio : 1);
     setCamera(cameraFor(fit.bounds, s));
-    if (changed) await commitRatio(view, fit.ratio);
+  }
+
+  // Innholdet kan endre seg etter «Vis alt»: trenger det ikke lenger en egen målestokk (en sirkel er
+  // kommet til, eller grafen er borte), går aksene tilbake til 1:1.
+  let recheck: ReturnType<typeof setTimeout> | undefined;
+  createEffect(
+    () => (isAutoStretched(view) ? list() : undefined),
+    (drawn) => {
+      clearTimeout(recheck);
+      if (drawn) recheck = setTimeout(() => void keepAutoStretch().catch(fail), 300);
+    },
+  );
+  async function keepAutoStretch() {
+    const s = size();
+    if (!isAutoStretched(view) || s.width < 1 || s.height < 1) return;
+    const fit = await api.viewFit(s.width, s.height, studentRatio(view));
+    if (!fit || Math.abs(fit.ratio - 1) < 1e-9) holdAutoRatio(view, 1);
   }
 
   const pointers = graphicsPointers({

@@ -285,8 +285,8 @@ impl Construction {
 
     /// Lag sidene. Sidene med navn etter hjørnet overfor lages først, så en side uten (hjørnet
     /// heter ikke én stor bokstav) aldri tar et navn en annen skulle hatt. Rekkefølgen i svaret er
-    /// den sidene ble gitt i. I en trekant vises navnene i figuren, om ikke eleven har slått
-    /// navnelapper av.
+    /// den sidene ble gitt i. I en trekant vises navnene i figuren (også reservenavn), om ikke
+    /// eleven har slått navnelapper av.
     pub(super) fn insert_sides(&mut self, sides: Vec<Side>) -> Result<Vec<ObjectId>, GeoError> {
         let names: Vec<Option<String>> = sides
             .iter()
@@ -297,9 +297,10 @@ impl Construction {
             .chain((0..sides.len()).filter(|i| names[*i].is_none()));
         let mut created: Vec<Option<ObjectId>> = vec![None; sides.len()];
         for i in order {
-            let named = names[i].is_some();
+            // Alle sidene i en trekant viser navnet, også de som fikk et reservenavn.
+            let labelled = sides[i].opposite.is_some();
             let id = self.insert(names[i].clone(), sides[i].definition.clone())?;
-            if named && self.labeling == Labeling::Automatic {
+            if labelled && self.labeling == Labeling::Automatic {
                 self.edit(|state| {
                     state.get_mut(id)?.style.label_visible = true;
                     Ok(())

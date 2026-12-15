@@ -49,12 +49,33 @@ export const [fontSize, setFontSizeSignal] = createSignal(BASE_FONT);
 /** Målestokken mens eleven strekker en akse; lagres i innstillingene når strekket er ferdig. */
 const [stretching, setStretching] = createSignal<Partial<Record<ViewId, number>>>({});
 
-/** Piksler per enhet loddrett delt på vannrett. */
-export function ratioOf(view: ViewId): number {
-  const live = stretching()[view];
-  if (live !== undefined) return live;
+/**
+ * Målestokken «Vis alt» valgte selv fordi innholdet ellers ble en stripe (B25). Den lagres ikke i
+ * dokumentet, for da ble den stående som om eleven hadde valgt den, også når det kommer en sirkel
+ * til; figuren i besvarelsen og PDF-en velger selv ut fra innholdet. Den forsvinner ved «1:1», ved
+ * elevens eget strekk, når innholdet ikke lenger trenger den og når dokumentet eller oppgaven
+ * byttes.
+ */
+const [autoRatio, setAutoRatio] = createSignal<Partial<Record<ViewId, number>>>({});
+
+/** Målestokken eleven har valgt (1 når forholdet er låst), uten den «Vis alt» valgte selv. */
+export function studentRatio(view: ViewId): number {
   const graphics = docSettings()[view];
   return graphics.lockRatio ? 1 : graphics.ratio;
+}
+
+/** Piksler per enhet loddrett delt på vannrett. */
+export function ratioOf(view: ViewId): number {
+  return stretching()[view] ?? autoRatio()[view] ?? studentRatio(view);
+}
+
+/** Har «Vis alt» valgt målestokken selv i `view`? */
+export const isAutoStretched = (view: ViewId) => autoRatio()[view] !== undefined;
+
+/** Bruk målestokken `ratio` som «Vis alt» valgte selv; 1 fjerner den. */
+export function holdAutoRatio(view: ViewId, ratio: number) {
+  const keep = Math.abs(ratio - 1) > 1e-9;
+  setAutoRatio(({ [view]: _, ...rest }) => (keep ? { ...rest, [view]: ratio } : rest));
 }
 
 /** Er aksene i `view` strukket, så målestokken loddrett ikke er den samme som vannrett? */
@@ -82,7 +103,20 @@ export async function commitRatio(view: ViewId, chosen = stretching()[view]) {
     });
   } finally {
     setStretching(({ [view]: _, ...rest }) => rest);
+    holdAutoRatio(view, 1);
   }
+}
+
+/** «1:1»: lik målestokk på aksene. Det eleven har valgt lagres; det «Vis alt» valgte, fjernes. */
+export async function equalRatio(view: ViewId) {
+  if (Math.abs(studentRatio(view) - 1) < 1e-9) holdAutoRatio(view, 1);
+  else await commitRatio(view, 1);
+  setStretching(({ [view]: _, ...rest }) => rest);
+}
+
+/** Lagre et strekk som ikke er ferdig (hjulet venter på tidsavbruddet), før noe lagres eller byttes. */
+async function settleRatios() {
+  for (const view of Object.keys(stretching()) as ViewId[]) await commitRatio(view);
 }
 
 /** Storskjerm gir ett trinn større tekst enn det som er valgt i Visning. */
@@ -116,6 +150,7 @@ export function holdView() {
  */
 export async function loadView() {
   holdView();
+  setAutoRatio({});
   // Grafikken som står, viser det forrige innholdet; utsnittet og innstillingene settes under.
   const held = holdDrawing();
   let confirm = async () => {};
@@ -162,8 +197,20 @@ const bounds = (view: ViewId) => {
   return { xmin, xmax, ymin, ymax };
 };
 
-/** Send utsnitt og paneler straks, f.eks. før lagring. */
+/**
+ * Send utsnitt og paneler straks, f.eks. før lagring eller bytte av oppgave. Et strekk med hjulet
+ * som venter på tidsavbruddet, lagres først, så det hører til oppgaven det ble gjort i.
+ */
 export async function flushView() {
+  try {
+    await settleRatios();
+  } catch (reason) {
+    fail(reason);
+  }
+  await sendView();
+}
+
+async function sendView() {
   unschedule();
   const sent = generation;
   if (sent === undefined) return;
@@ -187,7 +234,7 @@ export async function flushView() {
 function schedule() {
   unschedule();
   queued = track();
-  timer = setTimeout(() => void flushView(), 200);
+  timer = setTimeout(() => void sendView(), 200);
 }
 
 createRoot(() => {

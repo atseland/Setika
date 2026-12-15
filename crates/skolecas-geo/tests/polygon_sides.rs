@@ -117,6 +117,8 @@ fn corners_with_other_names_give_small_letters_or_the_old_order() {
         (ends(&c, "d"), ends(&c, "f"), ends(&c, "a")),
         ("EF".into(), "DE".into(), "DF".into())
     );
+    // Alle sidene i en trekant viser navnet, også den som fikk et reservenavn.
+    assert!(["d", "f", "a"].iter().all(|n| labeled(&c, n)));
     // Et hjørne med et navn på flere tegn: siden får et automatisk navn.
     let mut c = Construction::new();
     points(&mut c, &[("A", 0.0, 0.0), ("B", 4.0, 0.0), ("P_1", 0.0, 3.0)]);
@@ -124,6 +126,7 @@ fn corners_with_other_names_give_small_letters_or_the_old_order() {
     assert_eq!(sides(&c).len(), 3);
     assert_eq!((ends(&c, "a"), ends(&c, "b")), ("BP_1".into(), "AP_1".into()));
     assert_eq!(ends(&c, "c"), "AB");
+    assert!(["a", "b", "c"].iter().all(|n| labeled(&c, n)));
 }
 
 #[test]
