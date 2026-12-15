@@ -469,5 +469,5 @@
 }
 
 .python-outdated {
-  color: #b45309;
+  font-style: italic;
 }
