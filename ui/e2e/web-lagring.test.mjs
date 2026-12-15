@@ -448,6 +448,7 @@ describe("Webappen husker dokumentet per fane", {
       await recover(first).getByRole("button", { name: "Ikke nå", exact: true }).click();
       const third = await newTab();
       await restore(third).click();
+      await recover(third).waitFor({ state: "detached" });
       await until(async () => (await outputs(third)).join() === "a = 5", "dokumentet");
       assert.deepEqual(await outputs(first), ["p = 1"], "fane 1 er urørt");
     });
