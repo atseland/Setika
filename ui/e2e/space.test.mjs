@@ -145,6 +145,19 @@ describe("3D", () => {
     await drawn(1);
   });
 
+  it("tegner en linje skrevet på parameterform", async () => {
+    await t.type("l: (1, -2, 3) + t*[2, 0, 1]");
+    const { id, kind } = await t.named("l");
+    assert.equal(kind, "line3");
+    await t.until(
+      async () => (await scene()).items.some((i) => i.object === id),
+      "linjen tegnes i scenen",
+    );
+    // Linjen virker som en linje i avstand og skjæring.
+    await t.type("d = Avstand((0, 0, 0), l)");
+    assert.equal((await t.named("d")).decimalValue.text, "3");
+  });
+
   it("lager et plan gjennom tre punkter med kommandoen og med verktøyet", async () => {
     await t.type("A = (1, 0, 0)");
     await t.type("B = (0, 2, 0)");
