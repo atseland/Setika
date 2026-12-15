@@ -42,6 +42,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   objekter stopper før omlastingen. Lagring og ny åpning av bildetekst, utsnitt og paneler er derfor
   ikke prøvd i webappen.
 
+Kjørt 2026-12-15 etter W20: `smoke:web` 11 av 11, `e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 50 bestått, 6 hoppet over, 0 feil (tre nye tester i `web.test.mjs`: Ctrl+S uten endring, `startIn`, forklaringen før PDF).
+
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
 `e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 29 bestått, 6 hoppet over
 (de fem over og eksamensmodus, som er slått av også i appen), 0 feil, etter andre rettingsrunde.
