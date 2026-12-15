@@ -98,7 +98,7 @@ export const onEngineReplaced = (handler: () => void) =>
   void web?.then((engine) => engine.onReplaced(handler));
 /** Last ned en forlatt kopi; den beholdes. Returnerer filnavnet. */
 export const orphanDownload = (key: string) => loaded?.webOrphanDownload(key) ?? "";
-/** Forkast en forlatt kopi for godt. */
+/** Skjul en forlatt kopi; den slettes når den er 1 dag gammel. */
 export const orphanDiscard = (key: string) => loaded?.webOrphanDiscard(key);
 /** Gjenopprett en forlatt kopi i denne fanen. */
 export const orphanRestore = (key: string) => loaded?.webOrphanRestore(key);

@@ -130,7 +130,7 @@
   "web.recover.restore": "Restore",
   "web.recover.download": "Download",
   "web.recover.discard": "Discard …",
-  "web.recover.discardForGood": "Discard for good",
+  "web.recover.discardForGood": "Discard",
   "web.recover.keep": "Keep",
   "web.recover.later": "Not now",
   "web.recover.open": "Open a file …",

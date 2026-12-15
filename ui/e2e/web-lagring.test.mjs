@@ -406,7 +406,7 @@ describe("Webappen husker dokumentet per fane", {
       await recover(next).getByRole("button", { name: "Behold", exact: true }).click();
       assert.equal(await recover(next).count(), 1);
       await recover(next).getByRole("button", { name: "Forkast …", exact: true }).click();
-      await recover(next).getByRole("button", { name: "Forkast for godt", exact: true }).click();
+      await recover(next).getByRole("button", { name: "Forkast", exact: true }).click();
       await recover(next).waitFor({ state: "detached" });
       assert.deepEqual(await outputs(next), [], "den tomme fanen er urørt");
       const later = await newTab();
