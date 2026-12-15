@@ -128,4 +128,24 @@ describe("bare én kopi av den ekte appen", () => {
     await until("første er åpnet", async () => (await shownName()) === "første");
     assert.equal(running(), 1, "fortsatt én prosess");
   });
+
+  it("åpner fila som ble gitt ved oppstart, når ingen kopi kjører", async () => {
+    const other = await startApp({
+      args: [file("første.skcas")],
+      env: { SKOLECAS_E2E_INSTANCE: `${INSTANCE}b` },
+    });
+    try {
+      const c = other.browser;
+      await c.waitUntil(async () => (await casValue(c, 1)) === "a = 5", {
+        timeout: 30_000,
+        timeoutMsg: "ventet på raden fra fila",
+      });
+      assert.equal(
+        await c.execute(() => document.querySelector(".filnavn")?.textContent),
+        "første",
+      );
+    } finally {
+      await other.stop();
+    }
+  });
 });
