@@ -261,7 +261,7 @@ fn in_space(state: &State, expr: &Expr, whole_row: bool) -> Result<(), GeoError>
 fn normal_written_as_point(expr: &Expr) -> Option<Expr> {
     if let Expr::Call { name, args } = expr
         && commands::named(name).any(|c| c.op == Op::Space(commands::SpaceOp::Plane))
-        && let [point @ Expr::Tuple(_), Expr::Tuple(normal)] = args.as_slice()
+        && let [point @ (Expr::Tuple(_) | Expr::Symbol(_)), Expr::Tuple(normal)] = args.as_slice()
         && normal.len() == 3
     {
         return Some(Expr::call(name.clone(), vec![point.clone(), Expr::vector(normal.clone())]));

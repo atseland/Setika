@@ -324,3 +324,71 @@ fn the_offered_rewrite_of_a_book_line_becomes_a_drawn_line() {
     // lager ikke noe objekt (åpent spørsmål, se E61).
     assert_eq!(kinds(&s), [K::Line3, K::Line3]);
 }
+
+#[test]
+fn parallelism_that_cannot_be_decided_is_an_error_not_a_number() {
+    // F1: med en ukjent i retningen kan linjen være parallell med planet (s = 0), så svaret
+    // 0 ville vært galt for den verdien.
+    let cases = [
+        "Avstand(Linje((0, 0, 1), [1, 0, s]), Plan(z = 0))",
+        "Avstand(Plan(z = 0), Plan(s*z = 1))",
+        "Avstand(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 1, 0), [s, 0, 0]))",
+    ];
+    // Planene har ukjent normal bare i det andre tilfellet; det tredje har kjent retning og
+    // er derfor et vanlig svar.
+    assert_eq!(last(&[cases[0]]), "ERR cas.parallelUndecided");
+    assert_eq!(last(&[cases[1]]), "1/abs(s)");
+    assert_eq!(last(&[cases[2]]), "1");
+    assert_eq!(last(&["Avstand(Linje((0, 0, 1), [1, 0, 0]), Plan(z = 0))"]), "1");
+}
+
+#[test]
+fn a_line_without_direction_or_a_plane_without_normal_is_an_error() {
+    // F2
+    for text in [
+        "Avstand(Linje((0, 0, 3), (0, 0, 3)), Plan(z = 0))",
+        "Avstand((1, 2, 3), Plan((0, 0, 0), (1, 1, 1), (2, 2, 2)))",
+        "Vinkel(Linje((0, 0, 3), [0, 0, 0]), Plan(z = 0))",
+    ] {
+        assert_eq!(last(&[text]), "ERR cas.degenerateShape", "{text}");
+    }
+    let mut s = session_on(SurfaceKind::Space);
+    put(&mut s, "l := Linje((0, 0, 3), (0, 0, 3))");
+    let shown = run(&mut s, "Avstand(l, Plan(z = 0))");
+    assert!(shown.starts_with("ERR"), "{shown}");
+}
+
+#[test]
+fn a_sphere_needs_a_positive_radius() {
+    // F3
+    for text in [
+        "Radius(Kule((0, 0, 0), -3))",
+        "Sentrum(Kule((0, 0, 0), 0))",
+        "Radius(Kule((1, 2, 3), (1, 2, 3)))",
+    ] {
+        assert_eq!(last(&[text]), "ERR cas.sphereRadius", "{text}");
+    }
+    assert_eq!(last(&["Radius(Kule((0, 0, 0), 3))"]), "3");
+}
+
+#[test]
+fn a_named_point_as_the_first_plane_argument_gets_the_vector_offer() {
+    // F5
+    let mut s = session_on(SurfaceKind::Space);
+    put(&mut s, "P := (1, 2, 3)");
+    let row = put(&mut s, "Plan(P, (2, 0, 1))");
+    assert_eq!(code(&row), Some("space.pointAsNormal"));
+    assert_eq!(row.offer, Some(RowOfferDto::Rewrite { text: "Plan(P, [2, 0, 1])".into() }));
+}
+
+#[test]
+fn distances_to_spheres_in_space_are_clear_errors_for_now() {
+    // F4: plan–kule, linje–kule og kule–kule er ikke bygget (E61), men gir en feilkode.
+    for text in [
+        "Avstand(Plan(z = 0), Kule((0, 0, 5), 2))",
+        "Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))",
+        "Avstand(Kule((0, 0, 0), 1), Kule((0, 0, 5), 2))",
+    ] {
+        assert_eq!(last(&[text]), "ERR geo.arguments", "{text}");
+    }
+}

@@ -6,9 +6,9 @@
 //! Formene gjenkjennes av hvordan de er skrevet. Objekter og navn er satt inn av den som kaller.
 
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
-use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
+use skolecas_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, msg};
 
-use crate::error::Result;
+use crate::error::{Result, invalid};
 use crate::vector::{bin, cross, difference, dot, norm};
 
 const COORDINATES: [&str; 3] = ["x", "y", "z"];
@@ -43,6 +43,52 @@ fn is_zero(e: &Expr) -> bool {
 
 fn all_zero(v: &[Expr]) -> bool {
     v.iter().all(is_zero)
+}
+
+/// Om et uttrykk er bevist ulik null: et tall eller et uttrykk uten ukjente som regnes ut til noe
+/// annet enn null. Med ukjente i seg kan vi ikke vite det (motoren har ikke «hvis»).
+fn is_nonzero(e: &Expr) -> bool {
+    let Ok(e) = exact(e) else { return false };
+    e.free_symbols().is_empty() && eval_f64(&e, &EmptyEnv).is_ok_and(|v| v.abs() > 1e-12)
+}
+
+/// Om to retninger er parallelle (`Some(true)`), bevist ikke parallelle (`Some(false)`), eller om
+/// det ikke kan avgjøres fordi kryssproduktet har ukjente i seg (`None`).
+fn parallel(a: &[Expr], b: &[Expr]) -> Option<bool> {
+    let across = cross(a, b);
+    if all_zero(&across) {
+        Some(true)
+    } else if across.iter().any(is_nonzero) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Om to vektorer står vinkelrett på hverandre, på samme måte som [`parallel`].
+fn perpendicular(a: &[Expr], b: &[Expr]) -> Option<bool> {
+    let product = dot(a, b);
+    if is_zero(&product) {
+        Some(true)
+    } else if is_nonzero(&product) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn undecided<T>() -> Result<T> {
+    invalid(msg!("cas.parallelUndecided"))
+}
+
+/// En linje uten retning og et plan uten normalvektor er ikke former en måling kan brukes på.
+fn check_degenerate(shape: &Shape) -> Result<()> {
+    match shape {
+        Shape::Line { direction: v, .. } | Shape::Plane { normal: v, .. } if all_zero(v) => {
+            invalid(msg!("cas.degenerateShape"))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn three(items: &[Expr]) -> Option<Vec<Expr>> {
@@ -208,12 +254,23 @@ pub fn shape(e: &Expr) -> Result<Option<Shape>> {
                 [m, r] => match (point(m), point(r)) {
                     (Some(m), Some(on)) => {
                         let d = difference(&on, &m);
-                        Some(Shape::Sphere { radius_squared: dot(&d, &d), center: m })
+                        let radius_squared = dot(&d, &d);
+                        // Punktet på kulen kan ikke være sentrum.
+                        if is_zero(&radius_squared) {
+                            return invalid(msg!("cas.sphereRadius"));
+                        }
+                        Some(Shape::Sphere { radius_squared, center: m })
                     }
-                    (Some(m), None) if is_scalar(r) => Some(Shape::Sphere {
-                        radius_squared: bin(BinaryOp::Pow, r, &Expr::int(2)),
-                        center: m,
-                    }),
+                    (Some(m), None) if is_scalar(r) => {
+                        // Radien skal være positiv, ikke bare r² (`Kule(M, -3)`).
+                        if eval_f64(r, &EmptyEnv).is_ok_and(|v| v <= 0.0) {
+                            return invalid(msg!("cas.sphereRadius"));
+                        }
+                        Some(Shape::Sphere {
+                            radius_squared: bin(BinaryOp::Pow, r, &Expr::int(2)),
+                            center: m,
+                        })
+                    }
                     _ => None,
                 },
                 _ => None,
@@ -238,9 +295,9 @@ fn point_plane(p: &[Expr], normal: &[Expr], offset: &Expr) -> Expr {
 }
 
 /// Avstanden mellom to former, når den er definert.
-fn distance(a: &Shape, b: &Shape) -> Option<Expr> {
+fn distance(a: &Shape, b: &Shape) -> Result<Option<Expr>> {
     use Shape::{Line, Plane, Point, Sphere};
-    Some(match (a, b) {
+    Ok(Some(match (a, b) {
         (Point(p), Line { point: a, direction: d })
         | (Line { point: a, direction: d }, Point(p)) => point_line(p, (a, d)),
         (Point(p), Plane { normal, offset }) | (Plane { normal, offset }, Point(p)) => {
@@ -256,30 +313,38 @@ fn distance(a: &Shape, b: &Shape) -> Option<Expr> {
             )],
         ),
         (Line { point: a, direction: d1 }, Line { point: b, direction: d2 }) => {
-            let across = cross(d1, d2);
-            if all_zero(&across) {
-                point_line(b, (a, d1))
-            } else {
-                let between = dot(&difference(b, a), &across);
-                bin(BinaryOp::Div, &Expr::call("abs", vec![between]), &magnitude(&across))
+            match parallel(d1, d2) {
+                None => return undecided(),
+                Some(true) => point_line(b, (a, d1)),
+                Some(false) => {
+                    let across = cross(d1, d2);
+                    let between = dot(&difference(b, a), &across);
+                    bin(BinaryOp::Div, &Expr::call("abs", vec![between]), &magnitude(&across))
+                }
             }
         }
         (Line { point: a, direction: d }, Plane { normal, offset })
         | (Plane { normal, offset }, Line { point: a, direction: d }) => {
-            if is_zero(&dot(normal, d)) { point_plane(a, normal, offset) } else { Expr::int(0) }
-        }
-        (Plane { normal: n1, offset: o1 }, Plane { normal: n2, offset: o2 }) => {
-            if all_zero(&cross(n1, n2)) {
-                // Et punkt på det første planet: n₁·o₁/|n₁|².
-                let scale = bin(BinaryOp::Div, o1, &dot(n1, n1));
-                let on: Vec<Expr> = n1.iter().map(|c| bin(BinaryOp::Mul, &scale, c)).collect();
-                point_plane(&on, n2, o2)
-            } else {
-                Expr::int(0)
+            match perpendicular(normal, d) {
+                None => return undecided(),
+                Some(true) => point_plane(a, normal, offset),
+                Some(false) => Expr::int(0),
             }
         }
-        _ => return None,
-    })
+        (Plane { normal: n1, offset: o1 }, Plane { normal: n2, offset: o2 }) => {
+            match parallel(n1, n2) {
+                None => return undecided(),
+                Some(true) => {
+                    // Et punkt på det første planet: n₁·o₁/|n₁|².
+                    let scale = bin(BinaryOp::Div, o1, &dot(n1, n1));
+                    let on: Vec<Expr> = n1.iter().map(|c| bin(BinaryOp::Mul, &scale, c)).collect();
+                    point_plane(&on, n2, o2)
+                }
+                Some(false) => Expr::int(0),
+            }
+        }
+        _ => return Ok(None),
+    }))
 }
 
 /// Retningen en vektor eller linje har, og normalen til et plan.
@@ -348,8 +413,11 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
             None => return Ok(None),
         }
     }
+    for s in &shapes {
+        check_degenerate(s)?;
+    }
     Ok(match shapes.as_slice() {
-        [a, b] if measure(MeasureOp::Distance) => distance(a, b),
+        [a, b] if measure(MeasureOp::Distance) => distance(a, b)?,
         [a, b] if measure(MeasureOp::Angle) => angle(a, b),
         [Shape::Sphere { radius_squared, .. }] if measure(MeasureOp::Radius) => {
             Some(Expr::call("sqrt", vec![radius_squared.clone()]))
