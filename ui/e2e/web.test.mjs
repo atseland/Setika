@@ -377,11 +377,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
      * når hver fil sist ble skrevet (`lastModified`), etter klokken `clock`. `nextOpen`: filen Åpne
      * gir i stedet for `next`. Velgerne krever brukeraktivering som i Chromium (E39): et klikk eller
      * en tast gir én, og hver velger bruker den opp (`enforce`). Uten aktivering avvises velgeren med
-     * `NotAllowedError` og telles i `refused`. `deny` avviser neste Åpne-velger uansett.
+     * `NotAllowedError` og telles i `refused`. `deny` avviser neste Åpne-velger uansett. `delay`: millisekunder før en skriving lukkes.
      */
     const install = () =>
       t.page.evaluate(() => {
-        /** @type {{ files: Map<string, Uint8Array>, modified: Map<string, number>, clock: number, next: string | null, nextOpen: string | null, enforce: boolean, active: boolean, refused: number, deny: boolean, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
+        /** @type {{ files: Map<string, Uint8Array>, modified: Map<string, number>, clock: number, next: string | null, nextOpen: string | null, enforce: boolean, active: boolean, refused: number, deny: boolean, delay: number, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
         const fs = {
           files: new Map(),
           modified: new Map(),
@@ -392,6 +392,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           active: false,
           refused: 0,
           deny: false,
+          delay: 0,
           cancel: false,
           failWrite: null,
           denyWrite: false,
@@ -426,6 +427,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
             return {
               write: async (data) => void chunks.push(data),
               close: async () => {
+                if (fs.delay) await new Promise((done) => setTimeout(done, fs.delay));
                 if (fs.failWrite) throw new DOMException(fs.failWrite, "InvalidStateError");
                 fs.files.set(name, new Uint8Array(await new Blob(chunks).arrayBuffer()));
                 fs.modified.set(name, ++fs.clock);
@@ -696,6 +698,32 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         assert.match(await t.page.title(), /^Elev /);
         assert.equal(await t.page.getByText(/viste ikke filvelgeren/).count(), 0);
         assert.deepEqual(await shown(), saved);
+        // Det som ble lagret, er b: åpne Prøve.skcas igjen.
+        await fs({ nextOpen: "Prøve.skcas" });
+        await t.menu("Åpne …");
+        await t.until(async () => (await t.named("b"))?.text === "b = 1", "b fra Prøve.skcas");
+        assert.equal(await t.named("a"), undefined, "a hører til Elev.skcas");
+      });
+
+      // F1: Avbryt mens lagringen pågår skal ikke åpne fila etterpå og forkaste det eleven gjorde senere.
+      it("åpner ingenting når eleven trykker Avbryt mens lagringen pågår", async () => {
+        await prepare();
+        await fs({ next: "Prøve.skcas", delay: 1500 });
+        await t.menu("Åpne …");
+        await ask().getByRole("button", { name: "Lagre …", exact: true }).click();
+        // `t.until` og `t.type` venter på at appen er ledig, og det er den ikke før skrivingen er ferdig.
+        await t.page.waitForFunction(() => window.__fs.picks.length === 3);
+        await ask().getByRole("button", { name: "Avbryt", exact: true }).click();
+        await ask().waitFor({ state: "detached" });
+        // Eleven skriver videre etter Avbryt; inntastingen venter til skrivingen er ferdig.
+        await t.type("c = 2");
+        await t.until(async () => (await fs()).writes.includes("Prøve.skcas"), "skrivingen");
+        await t.idle();
+        await t.page.waitForTimeout(500);
+        assert.equal(await t.named("a"), undefined, "Elev.skcas ble ikke åpnet");
+        assert.equal((await t.named("b"))?.text, "b = 1");
+        assert.equal((await t.named("c"))?.text, "c = 2", "endringen etter Avbryt står");
+        assert.equal(await ask().count(), 0);
       });
 
       it("åpner fila med en gang ved Ikke lagre", async () => {
