@@ -35,6 +35,15 @@ fn unknown_numbers_in_the_function_point_to_the_limit_command() {
 }
 
 #[test]
+fn a_tangent_point_with_unknown_numbers_is_still_the_point() {
+    // Svaret var `y = b`: funksjonen ble lest som punktet.
+    all(&[
+        (&["f(x) := x^2", "Tangent(b, f)"], "y = 2*b*x - b^2"),
+        (&["f(x) := a x e^(-k x), x >= 0", "Tangent(2/k, f(x))"], "y = -a*x/e^2 + 4*a/(k*e^2)"),
+    ]);
+}
+
+#[test]
 fn asymptotes_of_exponentials_and_logarithms() {
     all(&[
         (&["Asymptote(e^x)"], "y = 0"),
