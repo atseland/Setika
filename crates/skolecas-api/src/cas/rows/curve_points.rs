@@ -141,15 +141,25 @@ pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, Sl
 }
 
 /// Gi gliderne de nye grensene der kurven gir andre enn i `before`, og hold verdien innenfor.
-/// Ellers står grensene slik eleven har satt dem.
+/// Ellers står grensene slik eleven har satt dem. En radglider som ikke lenger setter et punkt på
+/// en kurve, mister merket, så punktet ikke kan dras med den.
 pub(crate) fn follow_ranges(
     c: &mut Construction,
     rows: &[Row],
     before: &[(ObjectId, SliderSpec)],
 ) -> Result<(), GeoError> {
-    for (id, spec) in slider_ranges(rows, c) {
+    let now = slider_ranges(rows, c);
+    for &(id, spec) in &now {
         if !before.contains(&(id, spec)) {
             c.set_slider_range(id, spec)?;
+        }
+    }
+    for id in rows.iter().flat_map(|r| &r.sliders).map(|s| s.id) {
+        if now.iter().any(|(curve, _)| *curve == id) {
+            continue;
+        }
+        if let Some(spec) = c.get(id).and_then(|o| o.slider).filter(|s| s.curve) {
+            c.set_slider_range(id, SliderSpec { curve: false, ..spec })?;
         }
     }
     Ok(())

@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use skolecas_geo::{
-    Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind as K, Tool,
+    Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind as K, SliderSpec, Tool,
     ToolOutcome, ToolSession,
 };
 
@@ -329,6 +329,8 @@ fn a_function_with_a_domain_bound_saves_after_the_bound_it_reads() {
 fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
     let mut c = Construction::new();
     let slider = c.add_hidden_slider("a_r1").unwrap();
+    let spec = SliderSpec { curve: true, ..SliderSpec::default() };
+    c.set_slider_range(slider, spec).unwrap();
     let input = |c: &mut Construction, text: &str| {
         let parsed = c.parse(text).unwrap();
         c.input(parsed).unwrap()[0]
@@ -345,6 +347,11 @@ fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
     let free = input(&mut c, "B := Punkt((k, 1))");
     assert!(!c.is_draggable_point(free) && !c.is_movable(free));
     assert!(c.drag_point(free, 1.0, 1.0).is_err());
+
+    // En radglider som ikke er laget for et kurvepunkt, flytter ikke punktet.
+    c.add_hidden_slider("b_r1").unwrap();
+    let locked = input(&mut c, "C := Punkt((b_r1, 2))");
+    assert!(!c.is_draggable_point(locked) && !c.is_movable(locked));
 }
 
 /// Parameteren og tallene i en romkurve skrevet som regnestykke står som navn, også når det finnes

@@ -24,8 +24,8 @@ fn coordinates(definition: &Definition) -> Option<&[Expr]> {
     is_point.then(|| point.coordinates()).flatten()
 }
 
-/// Glideren punktet flyttes med: koordinatene henger på nøyaktig én rads skjulte glider. Andre
-/// objekter de bruker, står i ro mens punktet dras.
+/// Glideren punktet flyttes med: koordinatene henger på nøyaktig én skjult glider laget for et
+/// kurvepunkt ([`SliderSpec::curve`]). Andre radglidere og objekter de bruker, står i ro.
 pub(crate) fn slider_of(state: &State, object: &GeoObject) -> Option<ObjectId> {
     if object.style.look.fixed {
         return None;
@@ -33,7 +33,7 @@ pub(crate) fn slider_of(state: &State, object: &GeoObject) -> Option<ObjectId> {
     coordinates(&object.definition)?;
     let mut own = object.parents().iter().copied().filter(|&p| {
         free_number(state, p)
-            .is_ok_and(|o| o.auxiliary && o.slider.is_some() && !o.style.look.fixed)
+            .is_ok_and(|o| o.auxiliary && o.slider.is_some_and(|s| s.curve) && !o.style.look.fixed)
     });
     let first = own.next()?;
     own.next().is_none().then_some(first)
@@ -109,7 +109,7 @@ impl Construction {
         let step = if to > from { STEP.min((to - from) / 100.0) } else { STEP };
         let min = if open[0] { from + step } else { from };
         let max = if open[1] { to - step } else { to };
-        SliderSpec { min, max: max.max(min), step, position: None }
+        SliderSpec { min, max: max.max(min), step, position: None, curve: true }
     }
 
     /// Kan punktet dras med [`Construction::drag_point`]: et fritt punkt, et punkt på et objekt

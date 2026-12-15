@@ -7,7 +7,7 @@ use skolecas_api::{
     ToolStatus,
 };
 use skolecas_doc::{from_bytes, to_bytes};
-use skolecas_geo::{GeoValue, ObjectKind};
+use skolecas_geo::{GeoValue, ObjectKind, Sliders};
 
 use crate::common::{code, id, put, session_on};
 use crate::curve_functions::{drawn, drawn_as, drawn3, value, view, with};
@@ -566,4 +566,32 @@ fn a_rewritten_point_takes_the_arrow_off_the_old_slider() {
     assert_eq!(left, ["r", "A"], "{:?}", s.cas_rows());
     assert!(last(&s).object.is_none() && code(&last(&s)).is_some(), "{:?}", last(&s));
     assert!(s.cas_rows()[1].row_sliders.is_empty(), "{:?}", s.cas_rows()[1]);
+}
+
+/// Bare et kurvepunkt kan dras. Et punkt som ellers følger en radglider, står låst, også når raden
+/// gjenbruker glideren fra før eller siden.
+#[test]
+fn only_a_curve_point_is_dragged_by_its_row_slider() {
+    let mut s = session_on(Plane);
+    let b = shown(&mut s, "b := 3");
+    put(&mut s, "r(t) := [t, 2t], 0 <= t <= b");
+    put(&mut s, "A := Punkt([a, 2])");
+    let row = s.cas_show_with(3, true, Sliders::Create);
+    assert!(matches!(row, CasResult::Ok { .. }), "{row:?}");
+    let moves = |s: &mut Session| {
+        let (point, _) = point_of(s, &last(s));
+        s.move_point(point, 2.0, 4.0, 0.01, Some(1))
+    };
+    assert_eq!(last(&s).row_sliders.len(), 1, "{:?}", last(&s));
+    assert!(!moves(&mut s), "{:?}", last(&s));
+
+    s.cas_eval(3, "A := Punkt(r)", CasMode::Exact);
+    assert!(moves(&mut s), "{:?}", last(&s));
+    // Grensene flyttes, og punktet kan fortsatt dras, også etter lagring.
+    assert!(s.set_slider(b, 5.0, None));
+    assert!(moves(&mut s), "{:?}", last(&s));
+    assert!(moves(&mut reopened(&mut s, Plane)), "gjenåpnet");
+
+    s.cas_eval(3, "A := Punkt([a, 2])", CasMode::Exact);
+    assert!(!moves(&mut s), "{:?}", last(&s));
 }
