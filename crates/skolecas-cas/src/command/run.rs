@@ -245,8 +245,7 @@ fn solve_exact(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> R
         _ => None,
     };
     // `Løs(f(x) = y, y > 0; x)` med `f` på en mengde: mengdens grenser står i systemet sammen med
-    // likningen, og antakelsene om de andre bokstavene sjekkes mot navnene, men brukes ikke til å
-    // stryke grener. Svaret med grensene gjelder også under antakelsene (F3).
+    // likningen, og antakelsene om de andre bokstavene brukes når grensene sjekkes mot røttene (F3).
     if let (Expr::List(items), [var]) = (first, vars.as_slice())
         && items.len() >= 2
         && matches!(items[0], Expr::Equation { .. })
@@ -259,7 +258,10 @@ fn solve_exact(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> R
             assumptions.add_expr(e)?;
         }
         assumptions.check(&first.free_symbols())?;
-        return solve_exact(command, first, &rest[..1], wrong);
+        let domain = if command == Command::Solve { Domain::Real } else { Domain::Complex };
+        let mut list = crate::solve_assuming(first, &vars, domain, &assumptions)?;
+        angle::mark_periodic(&mut list, first, &vars);
+        return Ok(solutions(list));
     }
     let bounded =
         inferred.filter(|v| !extra.is_empty() && extra.iter().all(|e| bounds_on(e, v).is_some()));

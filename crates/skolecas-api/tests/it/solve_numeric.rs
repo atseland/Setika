@@ -264,6 +264,9 @@ fn an_assumption_keeps_the_domain_of_the_function() {
     let f = "f(x) := x^2 + 2x, x >= -1";
     assert_eq!(answer(&[f, "Løs(f(x) = y, y > 0; x)"]), "x = sqrt(4*y + 4)/2 - 1");
     assert_eq!(answer(&[f, "NLøs(f(x) = y, y > 0; x)"]), "x = sqrt(4*y + 4)/2 - 1");
+    // Antakelsen om y avgjør grensen mot definisjonsmengden (`y/2 >= 0`).
+    assert_eq!(answer(&["f(x) := 2x, x >= 0", "Løs(f(x) = y, y > 0; x)"]), "x = y/2");
+    assert_eq!(answer(&["f(x) := 2x, x >= 0", "Løs(f(x) = y, y < 0; x)"]), "{}");
     // Navnet i antakelsen må finnes i likningen.
     assert_eq!(answer(&[f, "Løs(f(x) = y, z > 0; x)"]), "ERR cas.assumptionOtherName");
     // Redigert og slettet: uten mengden kommer begge grenene, og uten funksjonen er det en feil.
