@@ -30,6 +30,9 @@ fn asymptotes_of_exponentials_and_logarithms() {
         (&["Asymptote(e^x)"], "y = 0"),
         (&["Asymptote(3 + 2e^(-x))"], "y = 3"),
         (&["Asymptote(ln(x))"], "x = 0"),
+        // F6 i kontrollen: `lg` har samme loddrette asymptote som `ln`.
+        (&["Asymptote(lg(x))"], "x = 0"),
+        (&["f(x) := lg(x), 0 < x <= 10", "Asymptote(f)"], "x = 0"),
     ]);
 }
 

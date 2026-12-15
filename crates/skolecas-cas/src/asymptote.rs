@@ -145,7 +145,7 @@ fn singular_parts(e: &Expr, var: &str, out: &mut Vec<Expr>) {
                 out.push(Expr::call(base, vec![argument.clone()]));
             }
         }
-        Expr::Call { name, args } if matches!(name.as_str(), "ln" | "log") => {
+        Expr::Call { name, args } if matches!(name.as_str(), "ln" | "lg" | "log") => {
             if let Some(argument) = args.last().filter(|a| a.mentions(var)) {
                 out.push(argument.clone());
             }
