@@ -510,7 +510,7 @@ mod tests {
     fn a_restored_blank_document_is_not_unsaved() {
         let mut blank = Host::new(None);
         eval(&mut blank.session, "a = 1");
-        blank.new_document();
+        blank.new_document().unwrap();
         let mut restored = Host::new(None);
         restored.restore_copy(&blank.to_document().unwrap()).unwrap();
         restored.forget_changes_if_blank();
