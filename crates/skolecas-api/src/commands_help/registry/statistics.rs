@@ -87,4 +87,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[ex(ALL, "Kvartil3(1, 3, 5, 7, 9)"), ex(SYM, "Kvartil3({1, 3, 5, 7, 9})")],
     )
     .hidden(&["Q3"]),
+    command(
+        Category::Statistics,
+        &["Typetall", "Mode"],
+        &[f(SYM, &["Liste"])],
+        [
+            "Typetallet: verdien som forekommer oftest. Svaret er en liste, fordi flere verdier kan forekomme like ofte.",
+            "Typetalet: verdien som førekjem oftast. Svaret er ei liste, fordi fleire verdiar kan førekomme like ofte.",
+            "The mode: the value that occurs most often. The answer is a list, because several values can occur equally often.",
+        ],
+        &[ex(SYM, "Typetall({1, 2, 2, 3})"), ex(SYM, "Typetall({4, 4, 7, 7, 9})")],
+    )
+    .terms(&["oftest", "hyppigst", "frekvens", "most often", "frequent"]),
 ];

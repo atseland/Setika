@@ -170,7 +170,7 @@ pub(crate) fn command_of(mode: CasMode) -> Option<CasOp> {
 }
 
 /// Er uttrykket alt et kall av kommandoen `op`, uansett hvilken av skrivemåtene det er?
-fn calls(expr: &Expr, op: CasOp) -> bool {
+pub(crate) fn calls(expr: &Expr, op: CasOp) -> bool {
     matches!(expr, Expr::Call { name, .. }
         if commands::find_any_case(Owner::Cas, name).is_some_and(|c| c.op == Op::Cas(op)))
 }
@@ -245,7 +245,8 @@ fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
     }
     let result = symbolic::evaluate(&with_command(mode, expr), scope)?;
     // `Numerisk(1/3; 15)` i numerisk modus: sifrene eleven ba om, står (rettingsrunde 1).
-    if mode != CasMode::Numeric || calls(expr, CasOp::Numeric) {
+    // `Standardform(0.000023)` svarer med `2.3*10^-5`, som ikke skal skrives ut som desimaltall.
+    if mode != CasMode::Numeric || calls(expr, CasOp::Numeric) || calls(expr, CasOp::StandardForm) {
         return Ok(result);
     }
     // En rad med desimaltall får desimaltall i svaret (`2.02*x`, ikke `101*x/50`), og `e` og `π`

@@ -216,6 +216,18 @@ pub(super) const ENTRIES: &[Entry] = &[
     .terms(&["rente", "renter", "lån", "annuitet", "annuitetslån", "sparing", "interest", "loan", "savings"]),
     command(
         Category::Algebra,
+        &["Standardform", "ScientificNotation"],
+        &[f(SYM, signature::STANDARD_FORM)],
+        [
+            "Skriver et tall på standardform a·10^n med 1 ≤ |a| < 10. Uten antall siffer må tallet ha endelig mange siffer; med antall siffer rundes tallet først: Standardform(123456; 3) er 1.23*10^5.",
+            "Skriv eit tal på standardform a·10^n med 1 ≤ |a| < 10. Utan tal på siffer må talet ha endeleg mange siffer; med tal på siffer blir talet runda først: Standardform(123456; 3) er 1.23*10^5.",
+            "Writes a number in scientific notation a·10^n with 1 ≤ |a| < 10. Without a number of digits the number must have finitely many digits; with one the number is rounded first: ScientificNotation(123456; 3) is 1.23*10^5.",
+        ],
+        &[ex(SYM, "Standardform(0.000023)"), ex(SYM, "Standardform(123456; 3)")],
+    )
+    .terms(&["tierpotens", "vitenskapelig notasjon", "scientific notation", "eksponentiell"]),
+    command(
+        Category::Algebra,
         &["Prosent", "Percent"],
         &[f(SYM, signature::PERCENT)],
         [

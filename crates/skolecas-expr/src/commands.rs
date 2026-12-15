@@ -103,6 +103,16 @@ pub enum CasOp {
     ArithmeticSum,
     GeometricTerm,
     GeometricSum,
+    /// `Asymptote(f)`: asymptotene til en funksjon (kjeglesnitt har egen konstruksjon).
+    FunctionAsymptote,
+    /// `Standardform(tall; siffer)`: `a·10^n` med `1 ≤ |a| < 10`.
+    StandardForm,
+    /// `NedreTrappesum(f; a, b, n)`.
+    LowerSum,
+    /// `ØvreTrappesum(f; a, b, n)`.
+    UpperSum,
+    /// `Trapesmetoden(f; a, b, n)`.
+    TrapezoidRule,
 }
 
 /// Slaget argument en konstruksjonskommando tar.
@@ -226,6 +236,8 @@ pub enum ListOp {
     VarianceSample,
     Quartile1,
     Quartile3,
+    /// `Typetall(l)`: verdiene som forekommer oftest, som en liste.
+    Mode,
 }
 
 impl ListOp {
@@ -245,6 +257,7 @@ impl ListOp {
                 | ListOp::Take
                 | ListOp::Join
                 | ListOp::Points
+                | ListOp::Mode
         )
     }
 }
@@ -550,6 +563,11 @@ impl Command {
                 | CasOp::LocalMinimum
                 | CasOp::StationaryInflection
                 | CasOp::Inflection
+                | CasOp::FunctionAsymptote
+                | CasOp::StandardForm
+                | CasOp::LowerSum
+                | CasOp::UpperSum
+                | CasOp::TrapezoidRule
                 | CasOp::Substitute => Layout::After(1),
                 CasOp::Solve
                 | CasOp::ComplexSolve
@@ -613,6 +631,7 @@ fn parameter(word: &str) -> Message {
         "Vekstfaktor" => msg!("word.growthFactor"),
         "Gammel" => msg!("word.old"),
         "Ny" => msg!("word.new"),
+        "Antall" => msg!("word.count"),
         other => msg!("raw", text = other),
     }
 }
@@ -703,6 +722,8 @@ pub mod signature {
     pub const PERCENT_CHANGE: &[&str] = &["Gammel", "Ny"];
     pub const ARITHMETIC: &[&str] = &["a1", "d", "n"];
     pub const GEOMETRIC: &[&str] = &["a1", "k", "n"];
+    pub const STANDARD_FORM: &[&str] = &["Tall", "Antall siffer"];
+    pub const STEP_SUM: &[&str] = &["Funksjon", "Fra", "Til", "Antall"];
 }
 
 const fn nb(text: &'static str) -> Name {
@@ -893,6 +914,28 @@ pub static COMMANDS: &[Command] = &[
         &[nb("GeometriskLedd"), en("GeometricTerm")],
     ),
     cas(C::GeometricSum, (3, 3), signature::GEOMETRIC, &[nb("GeometriskSum"), en("GeometricSum")]),
+    // Nye navn i N7 (forslag fra implementereren, ikke brukerens valg). `Asymptote` deles med
+    // kjeglesnittene: funksjoner er CAS, hyperbler er konstruksjonen.
+    cas(C::FunctionAsymptote, (1, 2), signature::FUNCTION, &[both("Asymptote")]),
+    cas(
+        C::StandardForm,
+        (1, 2),
+        signature::STANDARD_FORM,
+        &[nb("Standardform"), en("ScientificNotation")],
+    ),
+    cas(C::LowerSum, (4, 5), signature::STEP_SUM, &[nb("NedreTrappesum"), en("LowerSum")]),
+    cas(
+        C::UpperSum,
+        (4, 5),
+        signature::STEP_SUM,
+        &[nb("ØvreTrappesum"), alt("OvreTrappesum"), en("UpperSum")],
+    ),
+    cas(
+        C::TrapezoidRule,
+        (4, 5),
+        signature::STEP_SUM,
+        &[nb("Trapesmetoden"), alt("Trapessum"), en("TrapezoidalRule")],
+    ),
     // Konstruksjoner i planet. Varianter som deler navn prøves i denne rekkefølgen.
     build("PointOnObject", &[O, Number], 2, &[nb("PunktPå"), en("PointOn")]),
     build("Intersection", &[O, O, Index], 2, &[nb("Skjæring"), en("Intersect")]),
@@ -1049,6 +1092,8 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::VarianceSample), (1, ANY), &[nb("VariansUtvalg"), en("SampleVariance")]),
     row(Op::List(L::Quartile1), (1, ANY), &[nb("Kvartil1"), en("Quartile1")]),
     row(Op::List(L::Quartile3), (1, ANY), &[nb("Kvartil3"), en("Quartile3")]),
+    // Gir en liste (flere verdier kan dele topplassen), ikke ett tall. Forslag fra implementereren (N7).
+    row(Op::List(L::Mode), (1, 1), &[nb("Typetall"), en("Mode")]),
     // Vektorregning i planet.
     row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
