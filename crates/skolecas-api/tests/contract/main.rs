@@ -223,6 +223,7 @@ const TYPES: &[Entry] = &[
     out(SPACE, "SceneBox", "ViewBox"),
     out(SPACE, "SceneItem", "Item3"),
     out(SPACE, "SceneDto", "Scene"),
+    out(SPACE, "SpaceFit", "SpaceFit"),
     out(HELP, "Field", "Field"),
     listed(HELP, "Category", "Category", "CATEGORIES"),
     out(HELP, "SignatureDto", "HelpSignature"),

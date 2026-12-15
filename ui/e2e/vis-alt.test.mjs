@@ -30,6 +30,33 @@ describe("Vis alt og zoom", () => {
     assert.ok(v.xmax - v.xmin < 400, `bredden ${v.xmax - v.xmin}`);
   });
 
+  it("sier at låsen x:y styrer y-området når Vinduoppsett ikke får plass (E47 U6)", async () => {
+    await t.casOpen();
+    // Utsnittet er flatere enn vinduet, så med låsen på blir y-området større enn det som ble bedt om.
+    await t.casEnter(1, "Vinduoppsett(-5, 5, -1, 1)");
+    await t.idle();
+    const v = await view();
+    assert.ok(v.ymax - v.ymin > 2.5, `y-området ble ${v.ymin} til ${v.ymax}`);
+    const note = t.page.locator(".toast", { hasText: "1:1" });
+    await note.waitFor();
+    assert.match(await note.innerText(), /y/);
+    // Knappen i meldingen fører til grafikkfanen, der låsen slås av.
+    await note.getByRole("button", { name: "Innstillinger", exact: true }).click();
+    const box = t.dialog("Innstillinger");
+    await box.waitFor();
+    assert.equal(
+      await box.getByRole("tab", { name: "Grafikk" }).getAttribute("aria-selected"),
+      "true",
+    );
+    await box.getByRole("checkbox", { name: "Lås forholdet x:y til 1:1" }).uncheck();
+    await box.getByRole("button", { name: "Bruk", exact: true }).click();
+    await t.closed(box);
+    await t.casEnter(1, "Vinduoppsett(-5, 5, -1, 1)");
+    await t.idle();
+    const exact = await view();
+    assert.ok(Math.abs(exact.ymin + 1) < 1e-6 && Math.abs(exact.ymax - 1) < 1e-6);
+  });
+
   it("zoomer rundt pekeren med hjulet", async () => {
     await t.type("A = (1, 1)");
     await t.idle();

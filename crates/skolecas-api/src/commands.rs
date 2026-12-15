@@ -222,6 +222,7 @@ registry! {
         "sheet_set" => Sheet,
         "sheet_structure" => Sheet,
         "sheet_use_points" => Sheet,
+        "space_fit" => Space,
         "space_move_point" => Space,
         "space_tool_click" => Space,
         "stats_to_graphics" => Stats,

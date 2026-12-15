@@ -18,7 +18,7 @@ import {
   type Interpretation,
   type SurfaceKind,
 } from "../../backend/api";
-import { ratioOf } from "../../state/prefs";
+import { showWindow } from "../../state/prefs";
 import { viewCommand } from "../../state/viewstate";
 import { itemAt } from "../../shared/arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/documentScope";
@@ -345,7 +345,7 @@ export function createCasController(): CasCtx {
     if (source.trim() === "") return focusRow(row);
     const born = documentEpoch();
     const composed = row === count() + 1;
-    if (composed && home === "plane" && viewCommand(source, ratioOf("graphics"))) {
+    if (composed && home === "plane" && viewCommand(source, showWindow)) {
       setDraft(row, undefined);
       setError(undefined);
       return focusRow(row);

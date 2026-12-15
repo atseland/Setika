@@ -1664,6 +1664,12 @@ export interface Scene {
   items: Item3[];
 }
 
+/** Boksen som rammer inn alt i rommet: midten og halve sidekanten (kameraet ser en terning). */
+export interface SpaceFit {
+  center: Vec3;
+  half: number;
+}
+
 /** Feltet det skrives i. */
 export type Field = "cas" | "calculator" | "sheet";
 

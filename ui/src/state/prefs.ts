@@ -2,12 +2,15 @@
 // paneler sendes tilbake så de lagres med dokumentet.
 import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import type { ViewId } from "../backend/api";
+import { openSettings } from "./commands";
 import { onNewDocument } from "./documentScope";
-import { language, setLanguage } from "../i18n";
+import { inform } from "./toast";
+import { language, setLanguage, t } from "../i18n";
 import { layoutState, restoreLayout, restoringSurface, showDefaultApp } from "./layout";
 import {
   prefsApi,
   type AppSettings,
+  type Bounds,
   type DocSettings,
   type GraphicsSettings,
 } from "../backend/prefsApi";
@@ -16,7 +19,7 @@ import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "../backend/transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
-import type { Camera } from "../canvas/render";
+import type { Camera, Size } from "../canvas/render";
 
 const GRAPHICS: GraphicsSettings = {
   viewport: { xmin: -10, xmax: 10, ymin: -7, ymax: 7 },
@@ -158,6 +161,59 @@ export async function equalRatio(view: ViewId) {
   if (Math.abs(studentRatio(view) - 1) < 1e-9) holdAutoRatio(view, 1);
   else await commitRatio(view, 1);
   setStretching(({ [view]: _, ...rest }) => rest);
+}
+
+/** Forholdene motoren godtar mellom målestokkene (`RATIOS` i `settings.rs`). */
+const RATIOS = [1e-9, 1e9];
+
+/**
+ * `Vinduoppsett(x-min, x-maks, y-min, y-maks)` (E47 U6): gi grafikkfeltet utsnittet `window`.
+ * Uten lås på forholdet x:y holdes begge områdene, og målestokken loddrett følger av dem. Med låsen
+ * på (standard) er aksene like, så vinduet bestemmer det ene området; da sier en melding hva
+ * utsnittet ble og hvor låsen slås av. `false` når utsnittet ikke lot seg vise.
+ */
+export function showWindow(window: Bounds, size: Size): boolean {
+  const view: ViewId = "graphics";
+  const { xmin, xmax, ymin, ymax } = window;
+  const wide = size.width / (xmax - xmin);
+  const centre = { cx: xmin / 2 + xmax / 2, cy: ymin / 2 + ymax / 2 };
+  if (!docSettings()[view].lockRatio) {
+    const ratio = size.height / (ymax - ymin) / wide;
+    if (wide < 1e-9 || wide > 1e9 || ratio < RATIOS[0] || ratio > RATIOS[1]) return false;
+    holdRatio(view, ratio);
+    cameras[view][1]({ ...centre, scale: wide });
+    void commitRatio(view, ratio).catch(fail);
+    return true;
+  }
+  const ratio = ratioOf(view);
+  const scale = Math.min(wide, size.height / ((ymax - ymin) * ratio));
+  if (scale < 1e-9 || scale > 1e9) return false;
+  cameras[view][1]({ ...centre, scale });
+  const width = size.width / scale;
+  const height = size.height / (scale * ratio);
+  const differs = (shown: number, asked: number) => Math.abs(shown - asked) > asked * 1e-6;
+  if (Math.abs(ratio - 1) < 1e-9 && (differs(width, xmax - xmin) || differs(height, ymax - ymin))) {
+    const number = new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO", {
+      maximumFractionDigits: 2,
+    });
+    inform(
+      () =>
+        t("graphics.windowLocked", {
+          xmin: number.format(centre.cx - width / 2),
+          xmax: number.format(centre.cx + width / 2),
+          ymin: number.format(centre.cy - height / 2),
+          ymax: number.format(centre.cy + height / 2),
+        }),
+      "info",
+      {
+        action: {
+          label: () => t("graphics.windowLockedAction"),
+          run: () => openSettings("graphics"),
+        },
+      },
+    );
+  }
+  return true;
 }
 
 /** Lagre et strekk som ikke er ferdig (hjulet venter på tidsavbruddet), før noe lagres eller byttes. */

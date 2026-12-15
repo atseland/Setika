@@ -21,6 +21,7 @@ import {
 import type { DocSettings, GraphicsSettings } from "../../backend/prefsApi";
 import { arrowNav } from "../../shared/focus";
 import { fail } from "../../state";
+import { takeSettingsTab, type SettingsTab } from "../../state/commands";
 import { chooseTheme, theme, THEMES, type Theme } from "../../state/theme";
 import DecimalInput from "../math/DecimalInput";
 import Dialog from "../common/Dialog";
@@ -111,7 +112,7 @@ function Radios<T extends string>(props: {
   );
 }
 
-type TabId = "general" | "calculation" | "graphics" | "python" | "reading";
+type TabId = SettingsTab;
 const TABS: [TabId, Key][] = [
   ["general", "prefs.tab.general"],
   ["calculation", "prefs.tab.calculation"],
@@ -154,10 +155,11 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     props.onClose();
   }
   const prefix = createUniqueId();
-  const [tab, setTab] = createSignal<TabId>("general");
+  const asked = takeSettingsTab();
+  const [tab, setTab] = createSignal<TabId>(asked?.tab ?? "general");
   const [chosenPatterns, setChosenPatterns] = createSignal(patterns());
   const [chosenFont, setChosenFont] = createSignal(fontSize());
-  const [view, setView] = createSignal<ViewId>("graphics");
+  const [view, setView] = createSignal<ViewId>(asked?.view ?? "graphics");
   const [asDefault, setAsDefault] = createSignal(false);
 
   // Valgene som hører til appen og ikke dokumentet.
