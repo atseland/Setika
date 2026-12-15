@@ -67,6 +67,8 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
 
   // Den risikable: når VoiceOver i det hele tatt innholdet i WKWebView, og kan vi lese det den sier?
   it("leser navnet på CAS-feltet når det får fokus", async () => {
+    // Appen kan starte med fokus alt i feltet; da gir et klikk ingen fokusendring å lese.
+    await b.execute(() => document.activeElement?.blur());
     await focusRow(1);
     await sr.heard(/CAS-inntasting for rad 1/);
   });
