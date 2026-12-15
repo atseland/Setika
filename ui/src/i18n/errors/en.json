@@ -226,9 +226,9 @@
   "error.cas.inequalitySystem": "Systems of inequalities in several variables are not supported.",
   "error.cas.verySolutions": "There are very many solutions. Give an interval: Solve(equation, a <= x <= b).",
   "error.cas.numericSystem": "Numerical solving needs as many equations as unknowns (at most three).",
-  "error.cas.solveUnknowns": "The unknowns go after a semicolon: “Solve(a x + y = 2, x - y = 0; a, x, y)”.",
+  "error.cas.solveUnknowns": "The unknowns go after a semicolon: “{example}”.",
   "error.cas.solveInterval": "A search range is written as a condition in the set: “Solve(sin(x) = 1/2, 0 <= x <= 2π)”.",
-  "error.cas.solveStart": "“Solve” searches for the solutions itself, so no starting value is needed. A search range is written as a condition: “Solve(f(x) = 0, 1 <= x <= 3)”.",
+  "error.cas.solveStart": "“{command}” searches for the solutions itself, so “{start}” is not needed as a starting value. Write “{example}”. A search range is written as a condition: “{range}”.",
   "error.cas.numericNoSolution": "No solution found (numerical search – this does not prove that there are none).",
   "error.cas.notDifferentiableAt": "The function is not differentiable in a neighbourhood of the expansion point.",
   "error.cas.taylorFactorial": "Taylor polynomials are not supported for the factorial of the variable.",
@@ -240,6 +240,8 @@
   "error.cas.unknownCommandNear": "Unknown command “{name}”. Did you mean {suggestion}?",
   "error.cas.usage": "Wrong use of “{command}”. Usage: {name}({parameters})",
   "error.cas.usageOptions": "Wrong use of “{command}”. Usage: {name}({parameters}; {options})",
+  "error.cas.usageSolve": "Wrong use of “{command}”. Usage: {command}(equation; variable). Your row written correctly: “{example}”.",
+  "error.cas.usageSolveSystem": "Wrong use of “{command}”. A set of equations is written {command}(equation, equation; variable, variable). Your row written correctly: “{example}”.",
   "error.cas.ambiguousVariable": "Specify which variable you mean.",
   "error.cas.cannotSolve": "Could not solve the equation.",
   "error.cas.absNoClosedForm": "The indefinite integral of an absolute value with several or non-exact kink points cannot be given as one exact formula. Use a definite integral with limits.",
@@ -857,6 +859,8 @@
   "error.parse.noOptions": "“{name}” has no options after a semicolon.",
   "error.parse.optionsMain": "In “{name}” there must be {count} argument(s) before the semicolon.",
   "error.parse.optionsEmpty": "The options after the semicolon in “{name}” are missing.",
+  "error.parse.noOptionsExample": "“{name}” has no options after a semicolon. Write {example}.",
+  "error.parse.optionsMainExample": "In “{name}” there must be {count} argument(s) before the semicolon. Write {example}.",
   "error.parse.semicolonTwice": "“{name}” can have only one semicolon. Write {example}.",
   "error.parse.listSemicolon": "“{name}” takes only commas between the elements. Semicolons are used in Matrix.",
   "error.parse.pieceCondition": "Every piece of “{name}” needs a condition, for example “x < 0”.",
@@ -883,5 +887,5 @@
   "error.cas.pointOperation": "Use the position vector of the point.",
   "error.cas.pointMidpoint": "Write Midpoint({lhs}, {rhs}).",
   "error.cas.pointSum": "Two points cannot be added.",
-  "error.parse.solveSystem": "Write {name}(x + y = 5, 2x = 1; x, y)."
+  "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}."
 }

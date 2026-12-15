@@ -51,10 +51,46 @@ fn a_comma_before_the_options_names_the_correct_writing() {
 
 #[test]
 fn a_semicolon_needs_a_command_with_options() {
-    assert_eq!(error_code("Midtpunkt(A; B)"), "parse.noOptions");
+    // Med et navn som tar så mange ledd, viser meldingen riktig form; ellers bare at det er feil.
+    assert_eq!(error_code("Midtpunkt(A; B)"), "parse.noOptionsExample");
     assert_eq!(error_code("f(1; 2)"), "parse.noOptions");
+    assert_eq!(error_code("Faktoriser(x^2; x)"), "parse.noOptions");
     assert_eq!(error_code("Deriver(x; y; z)"), "parse.semicolonTwice");
-    assert_eq!(error_code("Deriver(x, y; z)"), "parse.optionsMain");
+    assert_eq!(error_code("Deriver(x, y; z)"), "parse.optionsMainExample");
+}
+
+fn example_of(input: &str) -> (String, String) {
+    let error = parse(input).expect_err(input);
+    let Some(skolecas_expr::Param::Text(example)) = error.message.params.get("example") else {
+        panic!("{input}: ingen eksempel i {:?}", error.message)
+    };
+    (error.message.code.to_string(), example.clone())
+}
+
+/// E38 (7) og U9: eksempelet i meldingen er raden slik eleven skrev den, i en form parseren tar.
+#[test]
+fn the_message_shows_the_students_row_in_an_accepted_form() {
+    for (input, code, example) in [
+        ("Integral(f; x; 0; 1)", "parse.semicolonTwice", "Integral(f; x, 0, 1)"),
+        ("Deriver(x^2; x; 2)", "parse.semicolonTwice", "Deriver(x^2; x, 2)"),
+        ("Grense(sin(x)/x; x; 0)", "parse.semicolonTwice", "Grense(sin(x)/x; x, 0)"),
+        ("Deriver(x^2, x; 2)", "parse.optionsMainExample", "Deriver(x^2; x, 2)"),
+        ("Integral(f, x; 0, 1)", "parse.optionsMainExample", "Integral(f; x, 0, 1)"),
+        ("Midtpunkt(A; B)", "parse.noOptionsExample", "Midtpunkt(A, B)"),
+        ("Tangent(f; 1)", "parse.noOptionsExample", "Tangent(f, 1)"),
+        // Likningssett med klammer: `…; x, y`, med elevens egne likninger.
+        ("Løs({x + y = 5, 2x = 1}; {x, y})", "parse.solveSystem", "Løs(x + y = 5, 2*x = 1; x, y)"),
+        (
+            "NLøs({x + y = 5, 2x = 1}; {x, y})",
+            "parse.solveSystem",
+            "NLøs(x + y = 5, 2*x = 1; x, y)",
+        ),
+        ("Løs(x^2 = 4; x; 1)", "parse.semicolonTwice", "Løs(x^2 = 4; x)"),
+    ] {
+        let (found, shown) = example_of(input);
+        assert_eq!((found.as_str(), shown.as_str()), (code, example), "{input}");
+        assert!(parse(example).is_ok(), "{input}: eksempelet «{example}» tas ikke av parseren");
+    }
 }
 
 #[test]

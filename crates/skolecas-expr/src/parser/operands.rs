@@ -221,15 +221,39 @@ impl Parser {
                 if matches!(options.as_slice(), [Expr::List(_)])
                     && commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve))
                 {
-                    return fail(msg!("parse.solveSystem", name = &name));
+                    let mut given = args.clone();
+                    given.push(Expr::options(options));
+                    let example = commands::solve_form(&name, &given)
+                        .unwrap_or_else(|| format!("{name}(x + y = 5, 2x = 1; x, y)"));
+                    return fail(msg!("parse.solveSystem", example = example));
                 }
                 if options.is_empty() {
                     return fail(msg!("parse.optionsEmpty", name = &name));
                 }
                 match layout {
-                    commands::Layout::Flat => fail(msg!("parse.noOptions", name = &name)),
+                    commands::Layout::Flat => {
+                        fail(match commands::flat_form(&name, &[&args, &options]) {
+                            Some(example) => {
+                                msg!("parse.noOptionsExample", name = &name, example = example)
+                            }
+                            None => msg!("parse.noOptions", name = &name),
+                        })
+                    }
                     commands::Layout::After(n) if args.len() != usize::from(n) => {
-                        fail(msg!("parse.optionsMain", name = &name, count = i64::from(n)))
+                        let count = i64::from(n);
+                        fail(
+                            match commands::split_form(&name, usize::from(n), &[&args, &options]) {
+                                Some(example) => {
+                                    msg!(
+                                        "parse.optionsMainExample",
+                                        name = &name,
+                                        count = count,
+                                        example = example
+                                    )
+                                }
+                                None => msg!("parse.optionsMain", name = &name, count = count),
+                            },
+                        )
                     }
                     commands::Layout::After(_) => {
                         args.extend(options);
@@ -270,7 +294,13 @@ impl Parser {
                     args.extend(options);
                     args.extend(extra);
                 }
-                let example = crate::to_text(&Expr::call(&name, args));
+                let solving =
+                    commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve));
+                let example = if solving {
+                    commands::solve_form(&name, &args).unwrap_or_default()
+                } else {
+                    crate::to_text(&Expr::call(&name, args))
+                };
                 fail(msg!("parse.semicolonTwice", name = &name, example = example))
             }
         }

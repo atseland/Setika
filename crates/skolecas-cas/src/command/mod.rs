@@ -264,16 +264,35 @@ fn is_condition(e: &Expr) -> bool {
 
 /// `Løs(likninger, betingelser; ukjente)` som `Løs`, `KLøs` og `NLøs` regner med: likningene
 /// (ett uttrykk, eller en liste når det er flere), de ukjente om de er valgt, og så betingelsene.
-/// De gamle formene med variabelen eller et intervall som kommaledd er en feil.
-fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Expr>> {
+/// De gamle formene med variabelen eller et intervall som kommaledd er en feil, og meldingen
+/// viser riktig form for elevens egne ledd (`command` er navnet slik det ble skrevet, og `typed`
+/// er leddene slik de ble skrevet, før kjente funksjoner ble satt inn).
+fn solve_arguments(
+    command: &str,
+    args: &[Expr],
+    typed: &[Expr],
+    wrong: &dyn Fn() -> CasError,
+) -> Result<Vec<Expr>> {
+    // Brukt feil: «Bruk: Løs(likning; variabel)», og raden skrevet riktig; et likningssett nevnes
+    // når eleven ga flere likninger.
+    let misuse =
+        || match commands::solve_form(command, typed) {
+            Some(example) if commands::solve_equation_count(typed) > 1 => CasError::Unsupported(
+                msg!("cas.usageSolveSystem", command = command, example = example),
+            ),
+            Some(example) => {
+                CasError::Unsupported(msg!("cas.usageSolve", command = command, example = example))
+            }
+            None => wrong(),
+        };
     let (main, options) = Expr::call_groups("", args);
     let Some((first, rest)) = main.split_first() else { return Err(wrong()) };
     let unknowns = match options {
         None => None,
-        Some([]) => return Err(wrong()),
+        Some([]) => return Err(misuse()),
         Some(vars) => {
             if vars.iter().any(|v| symbol(v).is_none()) {
-                return Err(wrong());
+                return Err(misuse());
             }
             Some(match vars {
                 [only] => only.clone(),
@@ -285,15 +304,32 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
     let mut conditions = Vec::new();
     // En startverdi er bare det andre av nøyaktig to likninger: `Løs(x^2 = 4, y = x, x = 2)` er et system.
     let only_equation = rest.iter().filter(|e| !is_condition(e)).count() == 1;
-    for e in rest {
+    for (at, e) in rest.iter().enumerate() {
         if is_condition(e) {
             conditions.push(e.clone());
         } else if variables(e).is_some() {
-            return Err(CasError::Unsupported(msg!("cas.solveUnknowns")));
+            let example = commands::solve_form(command, typed).unwrap_or_default();
+            return Err(CasError::Unsupported(msg!("cas.solveUnknowns", example = example)));
         } else if unknowns.is_none() && only_equation && is_start_value(first, e) {
             // `NLøs(f(x) = 0, x = 2)`: en startverdi som i andre programmer er en likning til i
             // et system, og ville gitt `{}` uten melding (E33, forslag fra implementereren).
-            return Err(CasError::Unsupported(msg!("cas.solveStart")));
+            let without: Vec<Expr> = typed
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != at + 1)
+                .map(|(_, a)| a.clone())
+                .collect();
+            let example = commands::solve_form(command, &without).unwrap_or_default();
+            let var = first.free_symbols().into_iter().next().unwrap_or_default();
+            let range =
+                format!("{command}({}, 1 <= {var} <= 3)", commands::argument_text(&typed[0]));
+            return Err(CasError::Unsupported(msg!(
+                "cas.solveStart",
+                command = command,
+                start = commands::argument_text(e),
+                example = example,
+                range = range
+            )));
         } else if e.free_symbols().is_empty() || matches!(e, Expr::Interval { .. }) {
             return Err(CasError::Unsupported(msg!("cas.solveInterval")));
         } else {
@@ -435,7 +471,15 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             parameters: row.parameters(),
             main: row.main_parameters(),
         };
-        normalized = solve_arguments(args, &wrong)?;
+        // `Løs(f(x) = 0, x = 2)`: meldingene viser raden slik den ble skrevet, med `f(x)` og ikke
+        // forskriften til `f`.
+        let typed: Vec<Expr> = match written {
+            Some(w) if !args.is_empty() => {
+                std::iter::once(w.clone()).chain(args[1..].iter().cloned()).collect()
+            }
+            _ => args.to_vec(),
+        };
+        normalized = solve_arguments(name, args, &typed, &wrong)?;
         normalized.as_slice()
     } else {
         args

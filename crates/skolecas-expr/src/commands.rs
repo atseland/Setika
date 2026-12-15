@@ -1315,6 +1315,117 @@ pub fn options_after(written: &str, params: &[&str]) -> Option<usize> {
     })
 }
 
+/// `Løs(likninger; ukjente)` skrevet fra elevens egne ledd, slik at en melding kan vise riktig
+/// form for akkurat den raden: likninger fra en liste eller flere ledd, ukjente fra en liste,
+/// løse symboler eller etter semikolonet, og to løse tall etter en ukjent som søkeområde
+/// (`Løs(cos(x) = 1/2, x, 0, 2pi)` blir `Løs(cos(x) = 1/2, 0 <= x <= 2pi; x)`). `None` når raden
+/// ikke har noen likning å bygge på.
+pub fn solve_form(written: &str, args: &[crate::Expr]) -> Option<String> {
+    use crate::Expr;
+    let (main, options) = Expr::call_groups("", args);
+    let mut equations: Vec<&Expr> = Vec::new();
+    let mut unknowns: Vec<&Expr> = Vec::new();
+    let mut bounds: Vec<&Expr> = Vec::new();
+    let is_symbol = |e: &Expr| matches!(e, Expr::Symbol(_));
+    for (i, e) in main.iter().enumerate() {
+        match e {
+            Expr::List(items) | Expr::Tuple(items) if !items.is_empty() => {
+                if items.iter().all(is_symbol) {
+                    unknowns.extend(items);
+                } else if i == 0 {
+                    equations.extend(items);
+                } else {
+                    bounds.push(e);
+                }
+            }
+            Expr::Symbol(_) if i > 0 => unknowns.push(e),
+            Expr::Equation { .. } | Expr::Relation { .. } => equations.push(e),
+            _ if i == 0 => equations.push(e),
+            _ => bounds.push(e),
+        }
+    }
+    for e in options.unwrap_or_default() {
+        match e {
+            Expr::List(items) | Expr::Tuple(items) => {
+                unknowns.extend(items.iter().filter(|x| is_symbol(x)));
+            }
+            Expr::Symbol(_) => unknowns.push(e),
+            _ => {}
+        }
+    }
+    let mut seen = Vec::new();
+    unknowns.retain(|u| {
+        let new = !seen.contains(u);
+        seen.push(u);
+        new
+    });
+    if equations.is_empty() {
+        return None;
+    }
+    let mut parts: Vec<String> = equations.into_iter().map(argument_text).collect();
+    if let ([var], [lo, hi]) = (unknowns.as_slice(), bounds.as_slice()) {
+        let (var, lo, hi) = (crate::to_text(var), crate::to_text(lo), crate::to_text(hi));
+        parts.push(format!("{lo} <= {var} <= {hi}"));
+    }
+    let list = parts.join(", ");
+    Some(if unknowns.is_empty() {
+        format!("{written}({list})")
+    } else {
+        let unknowns = unknowns.into_iter().map(crate::to_text).collect::<Vec<_>>().join(", ");
+        format!("{written}({list}; {unknowns})")
+    })
+}
+
+/// Et ledd i et kall slik eleven skriver det: en likning som `f(x) = 0` med enkelt likhetstegn,
+/// ikke `f(x) == 0` som [`crate::to_text`] bruker for å skille den fra en definisjon. Inne i et
+/// kall leses begge som en likning.
+pub fn argument_text(e: &crate::Expr) -> String {
+    match e {
+        crate::Expr::Equation { lhs, rhs } => {
+            format!("{} = {}", crate::to_text(lhs), crate::to_text(rhs))
+        }
+        other => crate::to_text(other),
+    }
+}
+
+/// Hvor mange likninger `Løs(…)` ser i `args` (se [`solve_form`]): to eller flere er et likningssett.
+pub fn solve_equation_count(args: &[crate::Expr]) -> usize {
+    use crate::Expr;
+    let (main, _) = Expr::call_groups("", args);
+    match main.first() {
+        Some(Expr::List(items)) if !items.iter().all(|i| matches!(i, Expr::Symbol(_))) => {
+            items.len()
+        }
+        Some(_) => {
+            1 + main[1..]
+                .iter()
+                .filter(|e| matches!(e, Expr::Equation { .. } | Expr::Relation { .. }))
+                .count()
+        }
+        None => 0,
+    }
+}
+
+/// `name(a, b, c)` med alle ledd på én rad uten semikolon, om kommandoen tar så mange ledd. Brukes
+/// når en melding skal vise riktig form for et kall der semikolonet var overflødig.
+pub fn flat_form(name: &str, groups: &[&[crate::Expr]]) -> Option<String> {
+    let all: Vec<crate::Expr> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
+    accepts_count(name, all.len()).then(|| crate::to_text(&crate::Expr::call(name, all)))
+}
+
+/// `name(a; b, c)`: de første `main` leddene foran semikolonet, resten etter, om kommandoen tar så
+/// mange ledd.
+pub fn split_form(name: &str, main: usize, groups: &[&[crate::Expr]]) -> Option<String> {
+    let all: Vec<crate::Expr> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
+    if all.len() <= main || !accepts_count(name, all.len()) {
+        return None;
+    }
+    let mut args = all;
+    let rest = args.split_off(main);
+    args.push(crate::Expr::options(rest));
+    Some(crate::to_text(&crate::Expr::call(name, args)))
+}
+
 /// Løser `written` for en variabel som står etter semikolonet (`Løs(likning; t)`)?
 pub fn solves_for_variable(written: &str) -> bool {
     rows_named(written).any(|row| matches!(row.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve)))
