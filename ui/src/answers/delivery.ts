@@ -61,6 +61,19 @@ const askPdfHint = () =>
     }),
   );
 
+/**
+ * Tillegg til utskriftsarket i appen på Linux (WebKitGTK):
+ * - WebKitGTK runder sidehøyden i utskriften ned til hele piksler av en litt ulik bredde (ca.
+ *   1121), så en side på 297 mm (1122,5) får en tom side etter seg. 2 px tas av den tomme
+ *   bunnpolstringen, så innholdsflaten er den samme.
+ * - Like brede sifre (`tabular-nums`) får ingen Unicode-verdi i PDF-en, så tallene i regnearket
+ *   kunne ikke søkes i eller kopieres.
+ */
+const WEBKITGTK_PRINT = `
+.delivery-print .d-page { height: calc(297mm - 2px); padding-bottom: calc(14mm - 2px) }
+.delivery-print .d-cells { font-variant-numeric: normal }
+`;
+
 /** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
 export async function exportPdf(): Promise<void> {
   if (exporting() || pdfHint()) return;
@@ -80,6 +93,7 @@ export async function exportPdf(): Promise<void> {
     // Bare under utskriften: A4 uten marger (sidene har egne marger), og bare sidene vises.
     const page = document.createElement("style");
     page.textContent = "@page { size: A4; margin: 0 }";
+    if (!inWeb && navigator.userAgent.includes("Linux")) page.textContent += WEBKITGTK_PRINT;
     document.head.append(page);
     document.documentElement.classList.add("delivery-printing");
     try {

@@ -6,6 +6,7 @@
 //!   fil, uten panel), kjørt med `runOperationModalForWindow:` og en delegat som sier fra når den er
 //!   ferdig eller feilet.
 //! - Windows: WebView2 `ICoreWebView2_7::PrintToPdf` med A4 og marg 0.
+//! - Linux: WebKitGTK `WebKitPrintOperation` til GTK sin «skriv til fil»-skriver, uten dialog.
 //!
 //! Utskriften går til en midlertidig fil; motoren skriver den til brukerens sti
 //! (`skolecas_api::files`), så en utskrift som feiler, aldri ødelegger en fil som fantes.
@@ -125,7 +126,12 @@ fn start(webview: &tauri::webview::PlatformWebview, job: Job) {
     webview2::start(webview, job);
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(target_os = "linux")]
+fn start(webview: &tauri::webview::PlatformWebview, job: Job) {
+    webkitgtk::start(webview, job);
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn start(_: &tauri::webview::PlatformWebview, job: Job) {
     job.finish(Err(msg!("export.pdfUnavailable")));
 }
@@ -303,5 +309,56 @@ mod webview2 {
             }));
             core.PrintToPdf(path, &settings, &handler)
         }
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod webkitgtk {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use gtk::{PageOrientation, PageSetup, PaperSize, PrintSettings, Unit, glib};
+    use skolecas_api::msg;
+    use webkit2gtk::{PrintOperation, PrintOperationExt};
+
+    use super::Job;
+
+    pub(super) fn start(webview: &tauri::webview::PlatformWebview, job: Job) {
+        let Ok(uri) = glib::filename_to_uri(&job.path, None) else {
+            return job.failed(msg!("export.pdfBadPath"));
+        };
+        let settings = PrintSettings::new();
+        // Uten dialog finner WebKit skriveren ved navn (ellers tar den standardskriveren, som kan
+        // være en på papir). GTK gir «skriv til fil»-skriveren et oversatt navn, slått opp her på
+        // samme måte. Finnes den ikke, feiler utskriften med «Printer not found».
+        settings.set_printer(&glib::dgettext(Some("gtk30"), "Print to File"));
+        settings.set(gtk::PRINT_SETTINGS_OUTPUT_URI, Some(&uri));
+        // Må stå: WebKit (Skia) stopper webprosessen hvis formatet ikke er PDF.
+        settings.set(gtk::PRINT_SETTINGS_OUTPUT_FILE_FORMAT, Some("pdf"));
+        let page = PageSetup::new();
+        page.set_paper_size(&PaperSize::new(Some(gtk::PAPER_NAME_A4)));
+        page.set_orientation(PageOrientation::Portrait);
+        page.set_top_margin(0.0, Unit::Points);
+        page.set_bottom_margin(0.0, Unit::Points);
+        page.set_left_margin(0.0, Unit::Points);
+        page.set_right_margin(0.0, Unit::Points);
+
+        let operation = PrintOperation::new(&webview.inner());
+        operation.set_print_settings(&settings);
+        operation.set_page_setup(&page);
+        // `failed` følges alltid av `finished` (noen ganger to): den første som kommer, tar jobben.
+        let job = Rc::new(RefCell::new(Some(job)));
+        let failing = Rc::clone(&job);
+        operation.connect_failed(move |_, error| {
+            if let Some(job) = failing.take() {
+                job.failed(msg!("export.pdfFailed", text = error.to_string()));
+            }
+        });
+        operation.connect_finished(move |_| {
+            if let Some(job) = job.take() {
+                job.finish(Ok(()));
+            }
+        });
+        operation.print();
     }
 }

@@ -40,6 +40,11 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 webview2-com = "0.39"
 windows = "0.62"
 
+# PDF-utskriften i WebKitGTK (`src/pdf.rs`). Versjonene er de wry alt bruker.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+webkit2gtk = "3.1"
+
 [dev-dependencies]
 # Testene av lukking starter eksamen; eksamensmodus er ellers avskrudd (se `contract::EXAM_MODE_ENABLED`).
 skolecas-api = { workspace = true, features = ["exam-testing"] }
