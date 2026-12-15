@@ -24,7 +24,6 @@ export default function MathField(props: {
   class: string;
   /** Navnet skjermleseren leser. */
   name: string;
-  description?: string;
   describedBy?: string;
   invalid?: boolean;
   /** Teksten som vises når feltet er tomt. */
@@ -212,17 +211,15 @@ export default function MathField(props: {
       row: props.row,
       id: props.id,
       name: props.name,
-      description: props.description,
       describedBy: props.describedBy,
       invalid: props.invalid,
       placeholder: props.placeholder,
     }),
-    ({ element, row, id, name, description, describedBy, invalid, placeholder }) => {
+    ({ element, row, id, name, describedBy, invalid, placeholder }) => {
       if (!element) return;
       element.dataset.casRow = String(row);
       if (id) element.id = id;
       element.setAttribute("aria-label", name);
-      set(element, "aria-description", description);
       set(element, "aria-describedby", describedBy);
       element.setAttribute("aria-invalid", invalid ? "true" : "false");
       element.placeholder = placeholder ? `\\text{${placeholder}}` : "";

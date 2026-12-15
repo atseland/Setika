@@ -28,8 +28,6 @@ export default function Komponist(props: {
   onFocus?: () => void;
   invalid?: boolean;
   describedBy?: string;
-  /** Beskrivelsen skjermleseren leser etter navnet, f.eks. tastene som gjelder. */
-  description?: string;
   rowNumber: number;
   /** Står til høyre for etiketten, f.eks. «Ny deloppgave d)». */
   aside?: JSX.Element;
@@ -66,7 +64,6 @@ export default function Komponist(props: {
             row={props.rowNumber}
             class="field"
             name={props.name}
-            description={props.description}
             describedBy={props.describedBy}
             invalid={props.invalid}
             placeholder={props.placeholder}

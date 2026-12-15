@@ -36,6 +36,7 @@ const fn of(file: &'static str, name: &'static str) -> Args {
 /// Alle kommandoene grensesnittet kan sende, i alfabetisk rekkefølge.
 pub const SIGNATURES: &[Signature] = &[
     sig("a11y_describe", of(A11Y, "Describe"), "Vec<String>"),
+    sig("a11y_row", of(A11Y, "Reading"), "String"),
     sig("a11y_speech", of(A11Y, "Speech"), "Vec<String>"),
     sig("a11y_tool_pick", of(A11Y, "Pick"), "ToolResult"),
     sig("a11y_view", of(A11Y, "Look"), "A11yView"),

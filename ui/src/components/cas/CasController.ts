@@ -31,7 +31,9 @@ import { insert } from "../../cas/keyboard";
 import { casRows, change, documentState, fail, taskList } from "../../state";
 import { inform } from "../../state/toast";
 import { informStep } from "../../state/flow";
-import { announce, speak } from "../../shared/a11y";
+import { announce, speak, speakRow, unannounce } from "../../shared/a11y";
+import { answerLines, rowHints, sentences } from "../../cas/rowSpeech";
+import { booleanValue } from "../../cas/lists";
 import { type MenuItem } from "../common/ContextMenu";
 import { type SourcedFailure } from "../math/InputError";
 import { serial } from "../../backend/queue";
@@ -198,6 +200,8 @@ export interface CasCtx {
   modeLabel: (mode: CasMode) => string;
 
   focusRow: (row: number) => void;
+  /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til. */
+  step: (from: number, to: number) => void;
   setDraft: (row: number, value: string | undefined) => void;
   /** Mattefeltet i raden har LaTeX motoren ikke kan lese (`error`), eller kan det igjen. */
   setUnreadable: (row: number, error: unknown) => void;
@@ -286,6 +290,8 @@ export function createCasController(): CasCtx {
 
   const count = () => casRows().length;
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
+  // Lesingen av en rad eleven har forlatt, skal ikke komme etterpå (B29).
+  createEffect(current, () => unannounce("cas-row"));
   const text = (row: number) => drafts()[row] ?? savedInput(row) ?? "";
   const changed = (row: number) => {
     const draft = drafts()[row];
@@ -503,24 +509,55 @@ export function createCasController(): CasCtx {
       if (fromComposer) {
         queueMicrotask(() => list?.children[row - 1]?.scrollIntoView({ block: "nearest" }));
       }
-      const { output, error, fromFigure } = result.row;
-      // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
-      const explained = fromFigure ? `. ${errorText(fromFigure)}` : "";
-      if (output) {
-        // Svaret og hver ekstra ≈-linje (`sin(1)` med 0.841) leses med «omtrent» når raden viser dem avrundet.
-        const shown = result.row.result;
-        const lines = [
-          { text: output.text, approximate: shown.at(0)?.sign === "approx" },
-          ...shown
-            .slice(1)
-            .filter((line) => line.sign === "approx")
-            .map((line) => ({ text: line.value.text, approximate: true })),
-        ];
-        const said = await Promise.all(lines.map((line) => speak(line.text, line.approximate)));
-        announce(`${t("a11y.row", { row })}: ${said.join(", ")}${explained}`);
-      } else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
+      const { output, error } = result.row;
+      // Svaret og hver ekstra ≈-linje (`sin(1)` med 0.841) leses med «omtrent» når raden viser dem avrundet.
+      const lines = answerLines(result.row, booleanValue(result.row)?.text);
+      const said = await Promise.all(lines.map((line) => speak(line.text, line.sign === "approx")));
+      // Merknadene under svaret leses med (Q38); uten navnene fra figuren høres bare tallet.
+      announceRow(row, [
+        said.join(", "),
+        !output && error ? errorText(error) : undefined,
+        ...rowHints(result.row, t, errorText),
+      ]);
     }
     return result.status;
+  }
+
+  /** «Rad N: …», eller ingenting når raden ikke har noe å si. */
+  function announceRow(row: number, parts: (string | undefined)[], key?: string) {
+    const said = sentences(parts);
+    if (said) announce(`${t("a11y.row", { row })}: ${said}`, key);
+  }
+
+  /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). */
+  function step(from: number, to: number) {
+    focusRow(to);
+    if (current() !== from) void readRow(current());
+  }
+
+  /** Inntastingen og svaret. Er raden skrevet om, leses utkastet, med feilen det har. */
+  async function readRow(row: number) {
+    const born = documentEpoch();
+    const saved = changed(row) ? undefined : casRows()[row - 1];
+    const source = saved?.input ?? text(row);
+    // Det tomme feltet nederst har ingenting å lese.
+    if (source.trim() === "") return;
+    // Et deloppgavemerke står alt i feltets navn.
+    const typed = saved?.subtask
+      ? undefined
+      : await speakRow(row, source, saved ? answerLines(saved, booleanValue(saved)?.text) : []);
+    // Er eleven gått videre mens teksten ble laget, leses ikke den forrige raden.
+    if (born !== documentEpoch() || !onScreen() || current() !== row) return;
+    const failed = saved ? saved.error : error()?.row === row ? error() : undefined;
+    announceRow(
+      row,
+      [
+        typed,
+        failed ? errorText(failed) : undefined,
+        ...(saved ? rowHints(saved, t, errorText) : []),
+      ],
+      "cas-row",
+    );
   }
 
   /**
@@ -561,8 +598,8 @@ export function createCasController(): CasCtx {
     if (event.key === "Enter") {
       const mode = event.ctrlKey || event.metaKey ? "numeric" : event.altKey ? "keep" : undefined;
       run(row, mode ?? enterMode(row), true);
-    } else if (event.key === "ArrowUp") focusRow(row - 1);
-    else if (event.key === "ArrowDown") focusRow(row + 1);
+    } else if (event.key === "ArrowUp") step(row, row - 1);
+    else if (event.key === "ArrowDown") step(row, row + 1);
     else if (event.key === "Escape" && casRows()[row - 1] && changed(row)) discard(row);
     else if (!casRowKeys(ctx, event, row)) return;
     event.preventDefault();
@@ -768,6 +805,7 @@ export function createCasController(): CasCtx {
     enterMode,
     modeLabel,
     focusRow,
+    step,
     setDraft,
     setUnreadable,
     run,
