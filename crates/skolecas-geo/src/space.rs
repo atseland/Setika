@@ -26,6 +26,7 @@ use skolecas_expr::{Env, Expr, eval_f64};
 use skolecas_space::{Input3, Kind3, classify_with};
 
 use crate::construction::{State, literal, literal_value};
+use crate::curve_point;
 use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
 use crate::symbolic;
@@ -452,13 +453,20 @@ impl Construction {
         self.get(id).is_some_and(|o| !o.style.look.fixed && is_free_point(&o.definition))
     }
 
-    /// Flytt et fritt punkt i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.
+    /// Flytt et fritt punkt, eller punktet på en kurve, i rommet. Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point3(&mut self, id: ObjectId, to: [f64; 3]) -> Result<(), GeoError> {
         if !to.iter().all(|v| v.is_finite()) {
             return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
         }
-        if !self.is_free_point3(id) {
+        if !self.is_movable_point3(id) {
             return Err(GeoError::NotDraggable);
+        }
+        if let Some(slider) = curve_point::slider_of(&self.state, self.state.get(id)?) {
+            return self.edit(|state| {
+                curve_point::drag(state, id, slider, &to)?;
+                state.recompute(&[id]);
+                Ok(())
+            });
         }
         let expr = point_expr(to)?;
         self.edit(|state| {

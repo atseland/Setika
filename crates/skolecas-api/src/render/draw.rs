@@ -441,7 +441,7 @@ pub(crate) fn objects(
     for mut primitive in c.primitives_where(&wanted) {
         let object = primitive.id.and_then(|id| c.get(id));
         let draggable =
-            object.is_some_and(|o| o.is_draggable_point() && !o.style.look.unselectable);
+            object.is_some_and(|o| c.is_draggable_point(o.id) && !o.style.look.unselectable);
         if let (Some(label), Some(object)) = (&mut primitive.label, object) {
             label.text = labels::text(c, object);
         }

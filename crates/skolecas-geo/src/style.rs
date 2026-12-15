@@ -100,11 +100,15 @@ pub struct SliderSpec {
     pub step: f64,
     /// Plassering i grafikkfeltet, hvis glideren vises der.
     pub position: Option<Point2>,
+    /// Glideren over parameteren til et punkt på en kurve (B27): bare den kan flyttes ved å dra
+    /// punktet.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curve: bool,
 }
 
 impl Default for SliderSpec {
     fn default() -> Self {
-        SliderSpec { min: -5.0, max: 5.0, step: 0.1, position: None }
+        SliderSpec { min: -5.0, max: 5.0, step: 0.1, position: None, curve: false }
     }
 }
 

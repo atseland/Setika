@@ -1,6 +1,7 @@
 //! Alle radene regnet ut i rekkefølge (`compute`, `pass`), med deloppgavemerker og poster fra
 //! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
 
+use super::curve_points::tangent_at_point;
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
     figure_row, in_degrees,
@@ -217,17 +218,31 @@ pub(super) fn pass(
                 let set = skolecas_expr::is_equation_set(&expr)
                     || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
+                // `Tangentvektor(r, A)` i et punkt på kurven regnes med punktets parameter, som
+                // står fri i svaret (B27).
+                let at_point = tangent_at_point(&expr, rows, row, c, false);
+                let written_as = at_point.as_ref().map_or(&expr, |(written, _)| written);
+                let without;
+                let definitions = match &at_point {
+                    Some((_, free)) => {
+                        let mut all = definitions.clone();
+                        all.retain(|name, _| !free.contains(name));
+                        without = all;
+                        &without
+                    }
+                    None => definitions,
+                };
                 let asked = if c.degrees() {
                     // Vinkelen mellom navngitte vektorer regnes i radianer av motoren, så
                     // verdiene settes inn før omregningen til grader (N3).
-                    let written = angles::with_written_vectors(&expr, &|name| {
+                    let written = angles::with_written_vectors(written_as, &|name| {
                         let d = definitions.get(name)?;
                         let plain = d.params.is_none() && d.sequence.is_none();
                         plain.then(|| d.pieces.first().map(|p| p.value.clone()))?
                     });
                     angles::radian_form(&written)
                 } else {
-                    expr.clone()
+                    written_as.clone()
                 };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let shown: Vec<Option<Expr>> = results

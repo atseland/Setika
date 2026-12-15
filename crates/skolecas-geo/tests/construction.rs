@@ -118,7 +118,11 @@ fn circle_intersections_and_tangents() {
     let m = free(&mut c, 0.0, 0.0);
     let n = free(&mut c, 8.0, 0.0);
     let r = c
-        .add_slider(Some("r"), 5.0, SliderSpec { min: 0.0, max: 10.0, step: 1.0, position: None })
+        .add_slider(
+            Some("r"),
+            5.0,
+            SliderSpec { min: 0.0, max: 10.0, step: 1.0, position: None, curve: false },
+        )
         .unwrap();
     let radius = c.parse("r").unwrap();
     let k1 = add(&mut c, D::CircleCenterRadius { center: m, radius: radius.clone() });
@@ -521,12 +525,16 @@ fn undo_redo_and_groups() {
 #[test]
 fn sliders() {
     let mut c = Construction::new();
-    let spec = SliderSpec { min: 0.0, max: 1.0, step: 0.1, position: None };
+    let spec = SliderSpec { min: 0.0, max: 1.0, step: 0.1, position: None, curve: false };
     let s = c.add_slider(None, 0.33, spec).unwrap();
     assert_eq!(number(&c, s), 0.3);
     c.set_number(s, 7.0).unwrap();
     assert_eq!(number(&c, s), 1.0);
-    c.set_slider(s, Some(SliderSpec { min: -4.0, max: -2.0, step: 0.0, position: None })).unwrap();
+    c.set_slider(
+        s,
+        Some(SliderSpec { min: -4.0, max: -2.0, step: 0.0, position: None, curve: false }),
+    )
+    .unwrap();
     assert_eq!(number(&c, s), -2.0);
     let angle = expression(&mut c, "30°");
     assert_eq!(c.get(angle).unwrap().kind, ObjectKind::Angle);
@@ -536,8 +544,11 @@ fn sliders() {
     let dependent = expression(&mut c, &text);
     assert_eq!(c.set_number(dependent, 1.0), Err(GeoError::NotFreeNumber));
     assert!(
-        c.set_slider(s, Some(SliderSpec { min: 2.0, max: 1.0, step: 0.0, position: None }))
-            .is_err()
+        c.set_slider(
+            s,
+            Some(SliderSpec { min: 2.0, max: 1.0, step: 0.0, position: None, curve: false })
+        )
+        .is_err()
     );
     assert!(c.add_slider(Some("A b"), 1.0, spec).is_err());
     assert_eq!(c.len(), 3);

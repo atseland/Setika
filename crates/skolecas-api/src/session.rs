@@ -410,8 +410,18 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
-            let moved = s.surface.construction.set_number(ObjectId(id), value).is_ok();
+            // Et tall i definisjonsmengden til en kurve flytter grensene til punktene på den
+            // (B27). En radglider ses ikke av andre rader.
+            let rows = document::rows(&s.surface.construction);
+            let shared = !rows.iter().any(|r| r.sliders.iter().any(|o| o.id.0 == id));
+            let c = &mut s.surface.construction;
+            let ranges = shared.then(|| crate::cas::rows::slider_ranges(&rows, c));
+            let moved = c.set_number(ObjectId(id), value).is_ok();
             if moved {
+                if let Some(ranges) = ranges {
+                    // Grensene kommer fra kurven og er alltid gyldige for en radglider som finnes.
+                    let _ = crate::cas::rows::follow_ranges(c, &rows, &ranges);
+                }
                 s.follow_points();
             }
             moved
@@ -429,10 +439,10 @@ impl Session {
         units_per_px: f64,
         gesture: Option<u64>,
     ) -> bool {
-        let Some(object) = self.surface.construction.get(ObjectId(id)) else {
-            return false;
-        };
-        if !(x.is_finite() && y.is_finite() && object.is_draggable_point()) {
+        if !(x.is_finite()
+            && y.is_finite()
+            && self.surface.construction.is_draggable_point(ObjectId(id)))
+        {
             return false;
         }
         let scale = 10f64.powi(pixel_decimals(units_per_px).into());

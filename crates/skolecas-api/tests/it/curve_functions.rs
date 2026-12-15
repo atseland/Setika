@@ -10,7 +10,7 @@ use skolecas_space::{Item3, ViewBox};
 use crate::common::{answer, code, id, put, session_on};
 
 /// En økt der `definition` er skrevet og kurven vises.
-fn with(surface: SurfaceKind, definition: &str) -> Session {
+pub(crate) fn with(surface: SurfaceKind, definition: &str) -> Session {
     let mut s = session_on(surface);
     let row = put(&mut s, definition);
     assert_eq!(code(&row), None, "{definition}: {row:?}");
@@ -19,7 +19,7 @@ fn with(surface: SurfaceKind, definition: &str) -> Session {
 }
 
 /// Svaret på raden `text`, uten navnet raden eventuelt fikk (`u = [9, 6]` gir `[9, 6]`).
-fn value(s: &mut Session, text: &str) -> String {
+pub(crate) fn value(s: &mut Session, text: &str) -> String {
     let row = put(s, text);
     assert_eq!(code(&row), None, "{text}: {row:?}");
     let answer = answer(&row);
@@ -27,18 +27,18 @@ fn value(s: &mut Session, text: &str) -> String {
 }
 
 /// Slaget til objektet raden `text` viser.
-fn drawn_as(s: &mut Session, text: &str) -> ObjectKind {
+pub(crate) fn drawn_as(s: &mut Session, text: &str) -> ObjectKind {
     let row = put(s, text);
     let object = row.object.unwrap_or_else(|| panic!("{text}: ikke noe objekt: {row:?}"));
     s.construction().objects().find(|o| o.id.0 == object).expect(text).kind
 }
 
-fn view() -> Viewport {
+pub(crate) fn view() -> Viewport {
     Viewport { xmin: -12.0, xmax: 12.0, ymin: -9.0, ymax: 9.0, width_px: 800.0, height_px: 600.0 }
 }
 
 /// Punktene i kurven objektet `name` tegner i 2D.
-fn drawn(s: &Session, name: &str) -> Vec<[f64; 2]> {
+pub(crate) fn drawn(s: &Session, name: &str) -> Vec<[f64; 2]> {
     let object_id = id(s, name);
     let points: Vec<[f64; 2]> = s
         .draw_list("graphics", &view())
@@ -55,7 +55,7 @@ fn drawn(s: &Session, name: &str) -> Vec<[f64; 2]> {
 }
 
 /// Punktene i romkurven objektet `name` tegner.
-fn drawn3(s: &Session, name: &str) -> Vec<[f32; 3]> {
+pub(crate) fn drawn3(s: &Session, name: &str) -> Vec<[f32; 3]> {
     let object_id = id(s, name);
     let points: Vec<[f32; 3]> = s
         .scene3(ViewBox::cube(20.), SceneQuality::Fine)
@@ -266,7 +266,7 @@ fn a_call_of_a_curve_is_read_as_a_call_not_a_product() {
 }
 
 /// Objektet raden `text` viser.
-fn shown_object(s: &mut Session, text: &str) -> u64 {
+pub(crate) fn shown_object(s: &mut Session, text: &str) -> u64 {
     let row = put(s, text);
     assert_eq!(code(&row), None, "{text}: {row:?}");
     if !row.shown {
@@ -275,7 +275,7 @@ fn shown_object(s: &mut Session, text: &str) -> u64 {
     s.cas_rows().last().and_then(|r| r.object).unwrap_or_else(|| panic!("{text}: ikke noe objekt"))
 }
 
-fn is_defined(s: &Session, object: u64) -> bool {
+pub(crate) fn is_defined(s: &Session, object: u64) -> bool {
     let found = s.construction().objects().find(|o| o.id.0 == object).expect("objektet");
     found.value != GeoValue::Undefined
 }

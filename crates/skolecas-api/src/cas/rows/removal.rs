@@ -41,7 +41,13 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
     };
     let groups = Groups::new(c, rows);
     let mut group: Vec<ObjectId> = std::iter::once(id).chain(groups.of(id)).collect();
-    let mut gone = c.deletion_set(&group);
+    // Radens glidere går med den, og da også det andre rader har bygget på dem
+    // (`Tangentvektor(r, A)` på glideren til `A`, B27).
+    let deleted = |group: &[ObjectId]| {
+        let sliders = saved.sliders.iter().map(|s| s.id).filter(|&id| c.get(id).is_some());
+        c.deletion_set(&group.iter().copied().chain(sliders).collect::<Vec<_>>())
+    };
+    let mut gone = deleted(&group);
     // Radene som går med, tar det de selv eier (sidene i en mangekant) med seg, også det som ikke
     // bygger på det som slettes (M4). Det kan igjen få flere rader til å gå, så det gjentas.
     loop {
@@ -58,7 +64,7 @@ pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
             break;
         }
         group.extend(more);
-        gone = c.deletion_set(&group);
+        gone = deleted(&group);
     }
     let doomed: Vec<usize> = (1..=rows.len())
         .filter(|&r| r == row || rows[r - 1].shown_id().is_some_and(|g| gone.contains(&g)))

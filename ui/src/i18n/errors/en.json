@@ -892,6 +892,7 @@
   "error.cas.pointDifferenceGeneral": "Use Vector with a start point and an end point.",
   "error.cas.pointOperation": "Use the position vector of the point.",
   "error.cas.pointMidpoint": "Write Midpoint({lhs}, {rhs}).",
+  "error.cas.tangentCurve": "TangentVector needs a curve: a point or vector function, as in TangentVector(r, 2).",
   "error.cas.pointSum": "Two points cannot be added.",
   "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}."
 }

@@ -346,7 +346,7 @@ pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, Geo
     if number && o.parents.is_empty() && written { Ok(o) } else { Err(GeoError::NotFreeNumber) }
 }
 
-fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Result<(), GeoError> {
+pub(crate) fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Result<(), GeoError> {
     let expr = if state.get(id)?.kind == ObjectKind::Angle {
         Expr::unary(UnaryOp::Degree, literal(value.to_degrees())?)
     } else {

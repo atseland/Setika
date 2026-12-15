@@ -137,9 +137,27 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
             // oppdateres, ikke bare det første (M5).
             let group: Vec<ObjectId> =
                 std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
-            let _ = c.edit_input_all(&group, expr);
+            let dropped = lost_slider(c, rows, row, id, &expr);
+            if c.edit_input_all(&group, expr).is_err() && dropped {
+                let _ = withdraw(c, rows, id);
+                rows[row - 1].graphics = None;
+            }
         }
     }
+}
+
+/// Følger objektet til rad `row` (fra 1) en glider en annen rad eier, som teksten ikke lenger
+/// viser til? Det skjer når punktet til `Tangentvektor(r, A)` skrives om (B27): da skal pilen ikke
+/// bli stående og følge den gamle glideren.
+fn lost_slider(c: &Construction, rows: &[Row], row: usize, id: ObjectId, expr: &Expr) -> bool {
+    let Some(object) = c.get(id) else { return false };
+    let used = expr.free_symbols();
+    object.parents().iter().any(|&parent| {
+        rows.iter()
+            .enumerate()
+            .any(|(index, r)| index + 1 != row && r.sliders.iter().any(|s| s.id == parent))
+            && c.get(parent).is_some_and(|slider| !used.contains(&slider.name))
+    })
 }
 
 /// De av `companions` som er andre løsninger av samme kall som `main` (`Skjæring(c, f, 2)` ved
@@ -258,7 +276,9 @@ pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) 
         // tegnes ikke (to flater, `docs/to-flater.md`).
         return !space
             || (!pieces.is_empty()
-                && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)));
+                && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)))
+            || graphics_source(rows, row, c)
+                .is_ok_and(|e| e.curve_function().is_some_and(|f| f.coordinates.len() == 3));
     }
     if engine::command_of(saved.mode).is_some() {
         return false;
