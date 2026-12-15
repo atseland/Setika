@@ -106,7 +106,14 @@ fn own_points(state: &State, id: ObjectId, search: (f64, f64)) -> (Vec<Point2>, 
         // grafen har ved y-aksen.
         let scale = y_axis.first().map_or(0.0, |p| p.y.abs());
         key = std::mem::take(&mut y_axis);
-        key.extend(samples(state, id, search, scale));
+        let found = samples(state, id, search, scale);
+        // En konstant har ikke noe mer å vise enn y-skjæringen. Prøvene utvider bare x-området,
+        // og det øker grensen for hvilke y-skjæringer til andre grafer som tas med (E38, W15 F1).
+        let flat =
+            found.windows(2).all(|w| (w[0].y - w[1].y).abs() <= 1e-9 * w[0].y.abs().max(1.0));
+        if key.is_empty() || !flat {
+            key.extend(found);
+        }
     }
     (key, y_axis)
 }
@@ -256,6 +263,13 @@ mod tests {
         assert!(hi - lo > 15.0, "{p:?}");
         let p = frame(&["K(t) = 12000 * 0.85^t"]);
         assert!(p.iter().any(|q| q.0 > 5.0) && has(&p, 0.0, 12000.0), "{p:?}");
+    }
+
+    /// W15 F1: prøver fra en konstant utvider ikke rammen, så den ikke drar med seg y-skjæringer.
+    #[test]
+    fn a_constant_gives_only_its_y_axis_point() {
+        let p = frame(&["g(x) = 1.1"]);
+        assert_eq!(p.len(), 1, "{p:?}");
     }
 
     #[test]

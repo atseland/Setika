@@ -530,6 +530,15 @@ fn a3_a_growth_model_shows_its_graph_in_the_figure() {
     }
 }
 
+/// W15 F1: en konstant like over bunnpunktet gjør ikke utsnittet så bredt at parabelens
+/// y-skjæring (0, 65) kommer med og skjæringene ser ut som en berøring.
+#[test]
+fn a3_a_constant_does_not_widen_the_frame_for_a_far_y_intercept() {
+    let a = framed(&["f(x) := (x-8)^2+1", "g(x) := 1.1"]);
+    assert!(inside(&a["bounds"], 8.0, 1.0) && inside(&a["bounds"], 0.0, 1.1), "{a}");
+    assert!(!inside(&a["bounds"], 0.0, 65.0), "{a}");
+}
+
 /// A3: en graf som fortsetter uendelig gir et begrenset, ikke tomt utsnitt.
 #[test]
 fn a3_graphs_that_never_end_get_a_limited_view() {
