@@ -142,6 +142,12 @@ fargevariablene.
 
 Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. VO = Ctrl+Option.
 
+Ingen av punktene er krysset av. Det finnes en automatisk test (`pnpm -C ui a11y:voiceover`, se
+[TESTING.md](TESTING.md) «Skjermleser») som skal dekke punktene om CAS-feltet, svar, brøk, omtrentlig
+svar, piltaster mellom rader, feilmelding og deloppgave. Den er bygget, men ikke kjørt mot VoiceOver ennå
+(tilgangene mangler på Macen), så ingenting under er prøvd. Resten (rotor, grafikk, regneark, sannsynlighet,
+dialoger, språk, kontrast) krever fortsatt et menneske.
+
 - [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet.
 - [ ] VO+U (rotoren) viser landemerker for navigasjon, hovedinnhold og panelene, og overskriftene.
 - [ ] Skriv `f(x) = x^2 - 3`: «Lagt til: Funksjonen f av x …» leses én gang.

@@ -9,6 +9,7 @@
 - Køen og det lagrede resultatet: `pnpm e2e`-skriptene går gjennom `maskin/bin/testkjor.py`; samme kode og kommando gir det lagrede resultatet (brukerens valg 2026-12-09).
 - Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
 - `pnpm -C ui e2e:app`: alle `ui/e2e-app/*.test.mjs` (røyktest, gjennomgang, PDF, oppgaver, aksenavn, vindusbytte; 37 tester, 46 s 2026-12-13) mot den ekte Tauri-appen (WKWebView), med featuren `e2e-webdriver` (bare debug-bygg). Kjøres i tillegg til L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
+- `pnpm -C ui a11y:voiceover` (W24, 2026-12-15): skjermlesertester med Guidepup (`@guidepup/guidepup` 0.41.0) som styrer VoiceOver mot den ekte appen. **Ikke i pre-push (G3) ennå.** Se «Skjermleser (VoiceOver)» under. Status: oppsettet er bygget og forhåndssjekken er prøvd, men VoiceOver er ikke kjørt mot appen ennå (tilgangene mangler på maskinen), så testene er bare prøvd mot appens tekst med en stand-in for skjermleseren.
 
 **G3-hooken** aktiveres med `git config core.hooksPath .githooks`. Etter fmt, bygg, Clippy, nextest og dokumentasjonstestene kjører den `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. Røyktesten krever elleve beståtte elevflyter i hver nettleser, inkludert eksamen og tilgjengelighet. Se `ui/e2e/smoke.mjs`.
 
@@ -286,3 +287,17 @@ Vurdert av agenten etter et forslag fra ChatGPT og et søk på nett. Ingenting h
 | `vitest --changed`, Playwright `--only-changed` | nei for e2e | følger importer eller endrede testfiler, og e2e-filene importerer ikke kildekoden |
 | `cargo-difftests` | nei | krever nightly og er lite brukt |
 | Full e2e fra en hook ved slutten av hver økt | nei | strider mot brukerens valg om at full e2e bare kjøres på forespørsel |
+
+## Skjermleser (VoiceOver)
+
+`pnpm -C ui a11y:voiceover` starter den ekte appen (samme bygg som `e2e:app`, med `E2E_APP_FOCUS=1` så vinduet er vanlig og fremst), slår på VoiceOver gjennom Guidepup og sjekker **teksten** VoiceOver sier (`spokenPhraseLog`), ikke stemmen. Flytene: navnet på CAS-feltet, et svar skrevet med ekte tastetrykk, en brøk, et omtrentlig svar, piltaster mellom rader, en feilmelding og deloppgavemerket. Filene ligger i `ui/e2e-app/skjermleser/` (undermappe, så `e2e:app`, pre-push og Windows-skriptet ikke plukker dem opp).
+
+- **Krever opplåst Mac.** VoiceOver snakker høyt og tar tastaturet mens testen går (ca. ett minutt). Ikke bruk Macen samtidig. Skriptet går gjennom køen (`--uten-gjenbruk`: resultatet avhenger av maskinens tilganger, ikke bare av koden), kjører én fil om gangen, og `rydd.mjs` slår VoiceOver av og kobler fra Guidepup sin profil etterpå, også ved feil.
+- **Forhåndssjekken** (`forhandssjekk.mjs`) kjører før bygget og stopper med en melding om nøyaktig hva som må slås på. Den henter VoiceOver-profilen til Guidepup (bare nedlasting, `~/Library/Caches/guidepup`), starter og stopper VoiceOver én gang hvis Macen aldri har kjørt den, og sjekker Tilgjengelighet og skrivetilgang til VoiceOver sin gruppemappe. «Tillat at VoiceOver styres med AppleScript» prøves først når testen starter VoiceOver, og feilen forklares da.
+- **Tilganger som må være på (én gang), for programmet som kjører testen** (T3 Code, terminalen eller `claude`; forhåndssjekken skriver stien):
+  1. VoiceOver-verktøyet → Generelt → «Tillat at VoiceOver styres med AppleScript».
+  2. Systeminnstillinger → Personvern og sikkerhet → Tilgjengelighet.
+  3. Samme sted → Full diskilgang (uten den får Guidepup EPERM på `~/Library/Group Containers/group.com.apple.VoiceOver`; målt 2026-12-15 fra T3 Code).
+  4. Svar «Tillat» på spørsmål om Automatisering (VoiceOver og System Events). SIP skal ikke slås av.
+- **NVDA (neste steg):** testene bruker bare det Guidepup har felles for VoiceOver og NVDA (`start`, `stop`, `press`, `type`, `spokenPhraseLog`, `clearSpokenPhraseLog`) gjennom `skjermleser.mjs`. NVDA i Windows-VM-en trenger en egen oppstart der (Guidepup `nvda`), en egen `kjor`-linje i `windows/kjor.sh` og at VM-en kjører testene innlogget (NVDA trenger et skrivebord). Ikke gjort.
+- Teksten som sjekkes er appens egen (`Rad N: …`, feltnavn, feilmeldinger), ikke rollenavnene skjermleseren legger til, for de følger systemspråket.
