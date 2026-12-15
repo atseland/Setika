@@ -125,9 +125,13 @@ test("besvarelsespanelet viser koden og den kortede utskriften, og merker utdate
   assert.match(text, /endret etter siste kjøring/);
 });
 
-test("nytt navn på deloppgaven mens programmet venter på input(): utskriften følger programmet", async () => {
+const ASK = 'n = input("n? ")\nprint("fikk", n)';
+const outputOf = async (letter) =>
+  (await app.rpc("answer_view")).python.find((p) => p.letter === letter)?.output?.head;
+
+test("nytt navn mens programmet venter på input(): utskriften lagres ikke under en annen bokstav, og eleven får beskjed", async () => {
   await picker().selectOption("a");
-  await app.setCode('n = input("n? ")\nprint("fikk", n)');
+  await app.setCode(ASK);
   await app.until(async () => (await stored("a")).text !== "", "koden er lagret");
   await app.run();
   await app.answerField().waitFor();
@@ -135,10 +139,56 @@ test("nytt navn på deloppgaven mens programmet venter på input(): utskriften f
   await app.answerField().fill("7");
   await app.answerField().press("Enter");
   await app.finished();
-  await app.until(async () => (await stored("b")).ran, "utskriften lagret under b");
-  assert.equal((await stored("b")).outdated, false);
+  await page()
+    .locator(".toast")
+    .filter({ hasText: /programmet er borte eller flyttet/ })
+    .waitFor();
+  assert.equal((await stored("b")).ran, false);
   assert.equal((await stored("a")).text, "");
-  await app.until(async () => (await picker().inputValue()) === "b", "panelet følger til b");
+});
+
+test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke utskriften til a)", async () => {
+  await picker().selectOption("a");
+  await app.setCode(ASK);
+  await app.until(async () => (await stored("a")).text !== "", "lagret");
+  await app.run();
+  await app.answerField().waitFor();
+  await app.answerField().fill("1");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await app.until(async () => (await stored("a")).ran, "a kjørt");
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("a"), ["n? 1", "fikk 1"]);
+
+  await picker().selectOption("b");
+  await app.setCode(ASK);
+  await app.until(async () => (await stored("b")).text !== "", "lagret");
+  await app.run();
+  await app.answerField().waitFor();
+  await app.setCode("");
+  await app.until(async () => (await stored("b")).text === "", "b tømt");
+  await app.answerField().fill("2");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await page()
+    .locator(".toast")
+    .filter({ hasText: /programmet er borte eller flyttet/ })
+    .waitFor();
+  assert.deepEqual(await outputOf("a"), ["n? 1", "fikk 1"]);
+  assert.equal((await stored("b")).ran, false);
+});
+
+test("programmet uten deloppgave vises én gang i besvarelsespanelet, også med CAS-rader", async () => {
+  await app.rpc("cas_eval", { row: 1, text: "1 + 1", mode: "exact" });
+  await app.setCode("print('hele')");
+  await runAndStore(null);
+  await app.rpc("answer_attachments", { python: true });
+  const toggle = page().getByRole("button", { name: "Besvarelse", exact: true });
+  await toggle.click();
+  await page().locator('.answer-python[data-letter=""]').first().waitFor();
+  await app.idle();
+  assert.equal(await page().locator('.answer-python[data-letter=""]').count(), 1);
+  await toggle.click();
 });
 
 test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", async () => {

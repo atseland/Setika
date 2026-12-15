@@ -317,6 +317,7 @@ Agentens valg (forslag, ikke avklart med brukeren):
   Figurer og turtle-tegninger lagres ikke.
 - Feilteksten er Pythons egen (`traceback`), ikke den oversatte kortoverskriften.
 - En stoppet kjøring lagres ikke.
+- Utskriften lagres bare under bokstaven kjøringen startet på. Er koden tømt eller deloppgaven gitt nytt navn mens programmet kjørte, lagres den ikke, og eleven får beskjed («Utskriften ble ikke lagret: programmet er borte eller flyttet.»).
 - Utskrift over 1 MiB avvises med melding i stedet for å kuttes.
 - Eleven lager en Python-deloppgave med velgeren i Python-panelet (neste ledige bokstav tilbys).
   Programmet uten deloppgave beholdes, og «Python-kode» er fortsatt en avkrysning per oppgave.

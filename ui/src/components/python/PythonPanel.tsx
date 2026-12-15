@@ -334,41 +334,27 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setRuns((n) => n + 1);
   }
 
-  /** Lagre utskriften fra kjøringen i dokumentet; Rust avgjør om den hører til koden som står nå.
-   * Er deloppgaven gitt nytt navn (eller angret) mens programmet kjørte, ligger programmet under en
-   * annen bokstav: utskriften følger programmet, og panelet følger etter. Finnes programmet ikke
-   * lenger, sies det fra. */
+  /** Lagre utskriften fra kjøringen under bokstaven den startet på; Rust avgjør om den hører til
+   * koden som står nå. Ligger programmet ikke der lenger (koden tømt, eller deloppgaven gitt nytt
+   * navn mens programmet kjørte), lagres ingenting, og eleven får beskjed. Programmet finnes aldri
+   * igjen ved å sammenligne kode: to deloppgaver kan ha lik kode og hver sin utskrift. */
   async function saveRun(forLetter: string, code: string, text: string) {
     if (code === "") return;
     try {
-      let target = forLetter;
       if ((await loadPython(forLetter)).text === null) {
-        const moved = await findProgram(code);
-        if (moved === null) {
+        if (!disposed) {
           warnUser(() => t("python.runProgramGone"));
-          return;
+          // Panelet viser det dokumentet har under bokstaven nå.
+          await syncFromEngine();
         }
-        target = moved;
+        return;
       }
-      const state = await savePythonRun(target, code, text);
-      if (disposed) return;
-      if (target !== forLetter) await chooseLetter(target, true);
-      else if (letter() === forLetter) setRunState(state);
+      const state = await savePythonRun(forLetter, code, text);
+      if (!disposed && letter() === forLetter) setRunState(state);
     } catch (reason) {
       logError(reason);
       warnUser(() => t("python.runNotStored", { reason: reasonText(reason) }));
     }
-  }
-
-  /** Bokstaven til programmet som har akkurat denne koden (nytt navn på deloppgaven mens det
-   * kjørte); `null` når ingen eller flere har den. */
-  async function findProgram(code: string): Promise<string | null> {
-    // Rust har navnene; grensesnittets liste kan være eldre enn omdøpingen. Sjelden vei, så alle prøves.
-    const candidates = ["", ..."abcdefghijklmnopqrstuvwxyz".split("")];
-    const found: string[] = [];
-    for (const candidate of candidates)
-      if ((await loadPython(candidate)).text === code) found.push(candidate);
-    return found.length === 1 ? (found[0] ?? null) : null;
   }
 
   function summary() {
@@ -489,7 +475,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   /** Bytt til programmet til en annen deloppgave. Det som er skrevet, lagres først, så ingenting
    * går tapt; er det avvist (for stort), blir eleven stående. */
-  async function chooseLetter(next: string, keepRun = false) {
+  async function chooseLetter(next: string) {
     if (next === letter() || busy() || switching || !loaded()) return;
     switching = true;
     try {
@@ -511,14 +497,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       mainCode = program.text ?? (next === "" ? t("python.example") : "");
       known = program.text ?? "";
       setRunState(program.run);
-      if (!keepRun) {
-        output.clear();
-        captured = "";
-        setErrorAt(null);
-        setStale(false);
-        setRanOnce(false);
-        if (phase() === "done" || phase() === "error" || phase() === "stopped") setPhase("ready");
-      }
+      output.clear();
+      captured = "";
+      setErrorAt(null);
+      setStale(false);
+      setRanOnce(false);
+      if (phase() === "done" || phase() === "error" || phase() === "stopped") setPhase("ready");
       setLetter(next);
       announcer.say(
         next === "" ? t("python.say.noSubtask") : t("python.say.subtask", { letter: next }),

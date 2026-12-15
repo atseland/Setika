@@ -184,7 +184,10 @@ function Section(props: { section: AnswerSection; python: DeliveryPython[] }) {
       <Show when={props.section.spaceFigure}>
         <AnswerSpace letter={letter()} />
       </Show>
-      <PythonAnswer letter={letter()} programs={props.python} />
+      {/* Programmet uten deloppgave står øverst i panelet, ikke her. */}
+      <Show when={letter()}>
+        <PythonAnswer letter={letter()} programs={props.python} />
+      </Show>
       {/* Ett felt per bokstav: får seksjonen en annen bokstav, er det et annet felt. */}
       <Show when={letter()} keyed>
         {(l) => <AnswerField letter={l} saved={props.section.answer ?? ""} />}
