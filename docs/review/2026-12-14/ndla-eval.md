@@ -98,6 +98,7 @@ Oppgavene øver nettopp på hvilken bokstav som er variabelen, så dette treffer
 - I rommet med grader: `r(t) := (t, 2t, 5t)` og `Vinkel(r(3), (0, 0, 1))` gir
   `atan(sqrt(5)/5)*(π/180)`, numerisk 0,4205. Det er vinkelen i radianer, uten varsel. Riktig er ca. 24,1°.
 - Skrevet direkte gir `Vinkel((3, 6, 15), (0, 0, 1))` riktig svar, 24,09°.
+- **Rettet** (gjenstar.md E46 N3): vektorer fra funksjoner, navn og `[a, b]` leses i grader.
 
 ### N4 Stille feil i inntasting (147 førsteforsøk, 1 sak i resultatet)
 Agentene rettet disse før kjøring, så de teller ikke som feil. En elev får et svar uten varsel. Bokstaver
@@ -128,6 +129,8 @@ virker ikke i CAS-radene:
 - `Sentrum(Kule((1, -2, 3), 4))` gir `space.planeOnly` (7 saker). `Radius` og `Skjæring` står uregnet.
 - I planet blir `Stigning(Linje((1, 2), (3, 8)))` og `Stigning(y = 3x - 1)` stående uregnet (9 saker).
   Med en navngitt linje, `l := Linje((1, 2), (3, 8))` og `Stigning(l)`, kommer 3.
+- **Bygget** (gjenstar.md B23 N6): `Avstand`, `Vinkel`, `Radius`, `Sentrum` og `Stigning` på linjer, plan og kuler
+  skrevet rett ut eller med navn, `Plan(likning)` og `Skjæring(linje, Plan(z = 0))`. Rester står i E60.
 
 ### N7 Manglende kommandoer (37 saker)
 - `Asymptote(f)` for funksjoner gir `geo.arguments`, fordi den bare tar kjeglesnitt (16 saker, R1, S1).

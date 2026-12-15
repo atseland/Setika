@@ -500,6 +500,8 @@
   "error.space.noIntersection": "no intersection found",
   "error.plane.spaceValue": "This is an expression in space.",
   "error.plane.spaceVector": "A vector with three coordinates belongs in 3D.",
+  "error.space.pointTimesNumber": "A number times a point makes no sense. Write the direction as a vector in brackets, for example [2, 0, 1].",
+  "error.space.pointAsNormal": "The normal is a vector, not a point. Write it in brackets, for example [2, 0, 1].",
   "error.space.planePoint": "A point in space has three coordinates.",
   "error.space.planeOnly": "{command} exists only in 2D.",
   "error.space.planeObject": "This is a 2D object. It does not exist in 3D.",

@@ -34,13 +34,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Space,
         &["Plan", "Plane"],
-        &[f(KF, &["Punkt", "Punkt", "Punkt"]), f(KF, &["Punkt", "Normal eller retning"])],
-        [
-            "Planet gjennom tre punkter, eller gjennom et punkt med en gitt normalvektor, linje eller parallelt plan.",
-            "Planet gjennom tre punkt, eller gjennom eit punkt med ein gitt normalvektor, linje eller parallelt plan.",
-            "The plane through three points, or through a point with a given normal vector, line or parallel plane.",
+        &[
+            f(KF, &["Punkt", "Punkt", "Punkt"]),
+            f(KF, &["Punkt", "Normal eller retning"]),
+            f(KF, &["Likning"]),
         ],
-        &[with(SPACE3, "Plan(B, C, D)")],
+        [
+            "Planet gjennom tre punkter, gjennom et punkt med en gitt normalvektor, linje eller parallelt plan, eller planet en likning står for.",
+            "Planet gjennom tre punkt, gjennom eit punkt med ein gitt normalvektor, linje eller parallelt plan, eller planet ei likning står for.",
+            "The plane through three points, through a point with a given normal vector, line or parallel plane, or the plane an equation stands for.",
+        ],
+        &[with(SPACE3, "Plan(B, C, D)"), with(&[], "Plan(2x - y + 2z = 4)")],
     ),
     command(
         Category::Space,

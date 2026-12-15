@@ -238,10 +238,81 @@ fn in_space(state: &State, expr: &Expr, whole_row: bool) -> Result<(), GeoError>
             .flatten();
         return Err(fixed.map_or_else(plane_point, |fixed| plane_point_rewritten(&fixed)));
     }
+    // `t*(2, 0, 1)`: et tall ganger et punkt. Retningen skrives som en vektor, `[2, 0, 1]`.
+    let rewritten = |message: skolecas_expr::Message, fixed: &Expr| {
+        rejected(if whole_row { message.with("rewrite", row_text(fixed)) } else { message })
+    };
+    if let Some(fixed) = bracketed(expr) {
+        return Err(rewritten(msg!("space.pointTimesNumber"), &fixed));
+    }
+    // `Plan(P, (2, 0, 1))`: normalvektoren er en vektor, ikke et punkt.
+    if let Some(fixed) = normal_written_as_point(expr) {
+        return Err(rewritten(msg!("space.pointAsNormal"), &fixed));
+    }
     match plane_only(expr) {
         Some(name) => Err(rejected(msg!("space.planeOnly", command = name))),
         None => Ok(()),
     }
+}
+
+/// `Plan(P, (a, b, c))` skrevet om til `Plan(P, [a, b, c])`. `None` når uttrykket ikke har et slikt kall.
+fn normal_written_as_point(expr: &Expr) -> Option<Expr> {
+    if let Expr::Call { name, args } = expr
+        && commands::named(name).any(|c| c.op == Op::Space(commands::SpaceOp::Plane))
+        && let [point @ Expr::Tuple(_), Expr::Tuple(normal)] = args.as_slice()
+        && normal.len() == 3
+    {
+        return Some(Expr::call(name.clone(), vec![point.clone(), Expr::vector(normal.clone())]));
+    }
+    let mut changed = false;
+    let fixed = expr.map_children(|child| match normal_written_as_point(child) {
+        Some(fixed) => {
+            changed = true;
+            fixed
+        }
+        None => child.clone(),
+    });
+    changed.then_some(fixed)
+}
+
+/// Raden som tekst en elev kan skrive: `l := ...` for en definisjon.
+fn row_text(expr: &Expr) -> String {
+    match expr {
+        Expr::Assign { name, params: None, pieces } if pieces.len() == 1 => {
+            format!("{name} := {}", to_text(&pieces[0].value))
+        }
+        other => to_text(other),
+    }
+}
+
+/// Uttrykket med punktet i et produkt av et tall og et punkt (`t*(2, 0, 1)`) skrevet som vektor
+/// (`t*[2, 0, 1]`). `None` når uttrykket ikke har et slikt produkt. Et punkt ganget med et tall
+/// har ingen mening; vektoren har.
+fn bracketed(expr: &Expr) -> Option<Expr> {
+    let triple = |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 3);
+    let vector = |e: &Expr| match e {
+        Expr::Tuple(v) => Expr::vector(v.clone()),
+        other => other.clone(),
+    };
+    if let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = expr
+        && (triple(lhs) != triple(rhs))
+    {
+        let (left, right) = if triple(lhs) {
+            (vector(lhs), (**rhs).clone())
+        } else {
+            ((**lhs).clone(), vector(rhs))
+        };
+        return Some(Expr::binary(BinaryOp::Mul, left, right));
+    }
+    let mut changed = false;
+    let fixed = expr.map_children(|child| match bracketed(child) {
+        Some(fixed) => {
+            changed = true;
+            fixed
+        }
+        None => child.clone(),
+    });
+    changed.then_some(fixed)
 }
 
 /// Uttrykket med punktene som har to koordinater skrevet om til tre (`(2, 1)` til `(2, 1, 0)`),
@@ -291,9 +362,18 @@ fn works(state: &State, fixed: &Expr) -> bool {
 fn plane_only(expr: &Expr) -> Option<&str> {
     match expr {
         Expr::Text(_) => None,
-        Expr::Call { name, .. } if is_plane_only(name) => Some(name),
+        // `Sentrum(kule)` regnes av den eksakte motoren, så den står åpen for ett argument.
+        Expr::Call { name, args }
+            if is_plane_only(name) && !(is_center(name) && args.len() == 1) =>
+        {
+            Some(name)
+        }
         other => other.children().into_iter().find_map(plane_only),
     }
+}
+
+fn is_center(name: &str) -> bool {
+    commands::named(name).any(|c| matches!(c.op, Op::Construction { tag: "Center", .. }))
 }
 
 /// Kommandoer konstruksjonen eier alene: ingen romkommando, ingen CAS-kommando og ingen målefunksjon

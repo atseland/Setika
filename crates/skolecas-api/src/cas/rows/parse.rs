@@ -86,8 +86,56 @@ pub(super) fn parse_row_read(
     if let Some(hidden) = hidden_slider_name(&expr, c) {
         return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
     }
+    let expr = parameter_line(&expr, c).unwrap_or(expr);
     let (expr, choice) = interpret(saved, expr, c, locals);
     Ok((expr, refs, choice))
+}
+
+/// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet er linjen gjennom punktet med retningen, så den lages
+/// som `Linje((1, -2, 3), [2, 0, 1])` og kan tegnes og brukes i skjæring, avstand og vinkel.
+/// `None` for alt annet: også et punkt pluss en vektor uten parameter, som er et punkt.
+fn parameter_line(expr: &Expr, c: &Construction) -> Option<Expr> {
+    use skolecas_expr::BinaryOp;
+    use skolecas_expr::commands::{Op, SpaceOp, norwegian};
+    if c.dimension() != skolecas_geo::Dimension::Space {
+        return None;
+    }
+    let Expr::Assign { name, params, pieces } = expr else { return None };
+    let [piece] = pieces.as_slice() else { return None };
+    if piece.condition.is_some() {
+        return None;
+    }
+    let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = &piece.value else { return None };
+    let point = |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 3);
+    let (base, step) = if point(lhs) { (&**lhs, &**rhs) } else { (&**rhs, &**lhs) };
+    if !point(base) {
+        return None;
+    }
+    // `t*[v]` eller `[v]*t`.
+    let Expr::Binary { op: BinaryOp::Mul, lhs: a, rhs: b } = step else { return None };
+    let (parameter, direction) = match (&**a, &**b) {
+        (Expr::Symbol(t), v) | (v, Expr::Symbol(t))
+            if v.vector_items().is_some_and(|i| i.len() == 3) =>
+        {
+            (t, v)
+        }
+        _ => return None,
+    };
+    let declared = match params.as_deref() {
+        None => true,
+        Some([t]) => t == parameter,
+        Some(_) => false,
+    };
+    if !declared
+        || c.find(parameter).is_some()
+        || base.mentions(parameter)
+        || direction.mentions(parameter)
+    {
+        return None;
+    }
+    let line =
+        Expr::call(norwegian(Op::Space(SpaceOp::Line)), vec![base.clone(), direction.clone()]);
+    Some(Expr::assign(name.clone(), None, line))
 }
 
 /// Et navn i uttrykket som er en skjult glider en rad eier, om det finnes.

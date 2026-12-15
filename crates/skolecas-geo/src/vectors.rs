@@ -13,8 +13,8 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use skolecas_cas as cas;
-use skolecas_expr::commands::{self, MeasureOp, Op, Owner};
-use skolecas_expr::{BinaryOp, Expr, UnaryOp, eval_f64};
+use skolecas_expr::commands::{self, MeasureOp, Op, Owner, SpaceOp};
+use skolecas_expr::{BinaryOp, Expr, UnaryOp, eval_f64, is_builtin_function};
 
 use crate::command;
 use crate::construction::State;
@@ -352,12 +352,59 @@ impl crate::Construction {
     }
 }
 
-/// Er dette `Vinkel` av tallpar skrevet rett ut? Den regner den symbolske motoren eksakt, i
-/// radianer, så i gradmodus regnes den om som de andre funksjonene som gir en vinkel.
+/// Står argumentet for en vektor eller et punkt som regnes ut uten konstruksjonen: et tallpar,
+/// en vektor skrevet `[a, b]`, eller et kall av en brukerfunksjon (`r(3)`)? Navn på objekter og
+/// romkommandoer regnes ikke med: dem måler geometrien.
+fn written_vector(arg: &Expr) -> bool {
+    written_shape(arg)
+        || match arg {
+            Expr::Tuple(v) => matches!(v.len(), 2 | 3),
+            Expr::Call { name, .. } => {
+                arg.vector_items().is_some_and(|v| matches!(v.len(), 2 | 3))
+                    || (commands::named(name).next().is_none() && !is_builtin_function(name))
+            }
+            _ => false,
+        }
+}
+
+/// En linje eller et plan i rommet skrevet rett ut: en likning, eller `Linje`/`Plan` av tall.
+/// Vinkelen mellom dem regner CAS-motoren eksakt, i radianer.
+fn written_shape(arg: &Expr) -> bool {
+    match arg {
+        Expr::Equation { .. } => true,
+        Expr::Call { name, args } => {
+            let is = |op| commands::named(name).any(|c| c.op == Op::Space(op));
+            (is(SpaceOp::Line) || is(SpaceOp::Plane))
+                && (args.iter().all(|a| components(a).is_some())
+                    || matches!(args.as_slice(), [Expr::Equation { .. }]))
+        }
+        _ => false,
+    }
+}
+
+/// Er dette `Vinkel` av tallpar eller vektorer skrevet rett ut (`(1, 0)`, `[1, 0]`, `r(3)`)? Den
+/// regner den symbolske motoren eksakt, i radianer, så i gradmodus regnes den om som de andre
+/// funksjonene som gir en vinkel.
 pub(crate) fn is_literal_angle(name: &str, args: &[Expr]) -> bool {
-    commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Angle))
-        && matches!(args.len(), 2 | 3)
-        && [2, 3].iter().any(|n| args.iter().all(|a| matches!(a, Expr::Tuple(v) if v.len() == *n)))
+    is_angle_command(name, args.len()) && args.iter().all(written_vector)
+}
+
+/// Er navnet `Vinkel` med to eller tre argumenter?
+pub(crate) fn is_angle_command(name: &str, count: usize) -> bool {
+    commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Angle)) && matches!(count, 2 | 3)
+}
+
+/// Står uttrykket for en vektor eller et punkt skrevet med tall (`(1, 2, 3)`, `[1, 2]`)?
+pub(crate) fn is_written_vector(expr: &Expr) -> bool {
+    components(expr).is_some_and(|v| matches!(v.len(), 2 | 3))
+}
+
+/// Tallparet bak et argument som er regnet ut: et punkt eller en vektor skrevet `[a, b]`.
+fn components(arg: &Expr) -> Option<&[Expr]> {
+    match arg {
+        Expr::Tuple(v) => Some(v),
+        other => other.vector_items(),
+    }
 }
 
 /// I rommet er vinkelen uorientert. Bruk skalarproduktet og lengdene.
@@ -391,10 +438,14 @@ fn space_angle(args: &[Expr]) -> Option<Expr> {
 /// Vinkelen mellom to vektorer, eller for tre punkter vinkelen ved det midterste, alltid i
 /// `[0, π]`, slik geometrien og rommet måler dem. `None` når uttrykket ikke er tall.
 pub(crate) fn literal_angle(args: &[Expr]) -> Option<Expr> {
+    let args: Vec<Expr> = args
+        .iter()
+        .map(|a| components(a).map(<[Expr]>::to_vec).map(Expr::Tuple))
+        .collect::<Option<_>>()?;
     if let Some(Expr::Tuple(v)) = args.first()
         && v.len() == 3
     {
-        return space_angle(args);
+        return space_angle(&args);
     }
     let pairs: Vec<(&Expr, &Expr)> = args
         .iter()

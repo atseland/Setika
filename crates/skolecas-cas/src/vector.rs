@@ -131,7 +131,7 @@ fn is_scalar(e: &Expr) -> bool {
     )
 }
 
-fn bin(op: BinaryOp, a: &Expr, b: &Expr) -> Expr {
+pub(crate) fn bin(op: BinaryOp, a: &Expr, b: &Expr) -> Expr {
     Expr::binary(op, a.clone(), b.clone())
 }
 
@@ -152,20 +152,20 @@ fn sum(terms: Vec<Expr>) -> Expr {
     terms.pop().unwrap_or_else(|| Expr::int(0))
 }
 
-fn dot(a: &[Expr], b: &[Expr]) -> Expr {
+pub(crate) fn dot(a: &[Expr], b: &[Expr]) -> Expr {
     sum(a.iter().zip(b).map(|(x, y)| bin(BinaryOp::Mul, x, y)).collect())
 }
 
-fn norm(v: &[Expr]) -> Expr {
+pub(crate) fn norm(v: &[Expr]) -> Expr {
     Expr::call("sqrt", vec![dot(v, v)])
 }
 
-fn difference(a: &[Expr], b: &[Expr]) -> Vec<Expr> {
+pub(crate) fn difference(a: &[Expr], b: &[Expr]) -> Vec<Expr> {
     a.iter().zip(b).map(|(x, y)| bin(BinaryOp::Sub, x, y)).collect()
 }
 
 /// `a × b` i rommet.
-fn cross(a: &[Expr], b: &[Expr]) -> Vec<Expr> {
+pub(crate) fn cross(a: &[Expr], b: &[Expr]) -> Vec<Expr> {
     let term = |i: usize, j: usize| {
         bin(BinaryOp::Sub, &bin(BinaryOp::Mul, &a[i], &b[j]), &bin(BinaryOp::Mul, &a[j], &b[i]))
     };
@@ -293,6 +293,12 @@ fn is_op(name: &str, op: Op) -> bool {
 
 fn call(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
     let tuples: Option<Vec<&[Expr]>> = args.iter().map(operand).collect();
+    // Linjer, plan og kuler skrevet rett ut, og punkter og vektorer blant dem.
+    if tuples.is_none()
+        && let Some(exact) = crate::space_exact::command(name, args)?
+    {
+        return Ok(Some(exact));
+    }
     let (is_abs, is) = (name == "abs", |op| is_op(name, op));
     Ok(match (tuples.as_deref(), args) {
         (Some([v]), _) if is_abs || is(Op::Measure(MeasureOp::Length)) => Some(norm(v)),

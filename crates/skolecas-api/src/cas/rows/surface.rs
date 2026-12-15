@@ -160,10 +160,12 @@ pub(super) fn offer_of(error: Option<&ErrorDto>, movable: bool) -> Option<RowOff
     let error = error?;
     match error.code.as_str() {
         code if is_space_row(code) => movable.then_some(RowOfferDto::MoveToSpace),
-        "space.planePoint" => match error.params.get("rewrite") {
-            Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),
-            _ => None,
-        },
+        "space.planePoint" | "space.pointTimesNumber" | "space.pointAsNormal" => {
+            match error.params.get("rewrite") {
+                Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }

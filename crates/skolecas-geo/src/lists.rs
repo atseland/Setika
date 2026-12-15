@@ -907,8 +907,25 @@ pub(crate) fn uses_x(expr: &Expr) -> bool {
             args.first().is_some_and(uses_x)
         }
         Expr::Assign { .. } => expr.free_symbols().contains("x"),
+        // `x` i likningen til et plan eller en kule er koordinaten, ikke en funksjonsvariabel:
+        // `Vinkel(Plan(x = 0), Plan(z = 0))` er et tall.
+        Expr::Call { name, args } if names_a_shape_or_measure(name) => {
+            args.iter().filter(|a| !matches!(a, Expr::Equation { .. })).any(uses_x)
+        }
         other => other.children().into_iter().any(uses_x),
     }
+}
+
+fn names_a_shape_or_measure(name: &str) -> bool {
+    use skolecas_expr::commands::{self, Op, SpaceOp};
+    commands::named(name).any(|c| {
+        matches!(
+            c.op,
+            Op::Measure(_)
+                | Op::Space(SpaceOp::Line | SpaceOp::Plane | SpaceOp::Sphere | SpaceOp::Intersect)
+                | Op::Construction { tag: "Center", .. }
+        )
+    })
 }
 
 /// Navn i uttrykket som aldri skal bli glidere: variabelen i `Filtrer` og navn som står der en

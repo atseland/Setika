@@ -141,12 +141,15 @@ pub(super) fn measured_from(
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
+        // Linjer, plan og kuler skrevet rett inn i målet (`Avstand(A, Plan(z = 1))`) måles
+        // sammen med objektene.
         let hook = !is_builtin_function(name)
             && !skolecas_cas::is_command(name)
             && !definitions.contains_key(name)
             && c.find(name).is_none()
             && !args.is_empty()
-            && args.iter().all(object);
+            && args.iter().any(object)
+            && args.iter().all(|a| object(a) || written_shape(a));
         if !hook {
             return None;
         }
@@ -206,10 +209,49 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
 }
 
+/// En linje, et plan eller en kule i rommet skrevet rett inn som argument: en likning, eller et
+/// kall av `Linje`, `Plan` eller `Kule`.
+fn written_shape(arg: &Expr) -> bool {
+    match arg {
+        Expr::Equation { .. } => true,
+        Expr::Call { name, .. } => commands::named(name).any(|row| {
+            matches!(row.op, Op::Space(SpaceOp::Line | SpaceOp::Plane | SpaceOp::Sphere))
+        }),
+        _ => false,
+    }
+}
+
+/// Argumentet som uttrykk i rommet, der navn på objekter er byttet ut med det de er skrevet som:
+/// `l = Linje((1, 0, 1), (3, 1, 0))` gir den linjen, og et punkt gir tallene. `None` når noe
+/// er konstruert eller et navn ikke er et romobjekt; da måles tallene i figuren i stedet.
+fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
+    let depth = depth.checked_sub(1)?;
+    let failed = std::cell::Cell::new(false);
+    let form = rewrite(arg, &|node| {
+        let Expr::Symbol(name) = node else { return None };
+        let id = c.find(name)?;
+        let object = c.get(id)?;
+        let written = match &object.definition {
+            Built::Expression(e) if object.kind.is_space() => space_form(c, e, depth),
+            _ => None,
+        };
+        if written.is_none() {
+            failed.set(true);
+        }
+        written
+    });
+    (!failed.get()).then_some(form)
+}
+
 /// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
 fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    if let Some(forms) = args.iter().map(|a| space_form(c, a, 8)).collect::<Option<Vec<_>>>()
+        && let Ok(Some(exact)) = skolecas_cas::space_measure(name, &forms)
+    {
+        return Some(exact);
+    }
     let forms = args
         .iter()
         .map(|a| match a {

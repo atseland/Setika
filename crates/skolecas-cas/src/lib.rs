@@ -53,6 +53,7 @@ mod series;
 mod sign;
 mod simplify;
 mod solve;
+mod space_exact;
 mod taylor;
 mod upoly;
 mod vector;
@@ -112,6 +113,7 @@ pub use partial::partial_fractions;
 pub use reduce::{balanced, reduce};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
+pub use space_exact::command as space_measure;
 pub use vector::{
     lower as lower_vectors, lower_with_source, midpoint_hint, point_difference, point_operation,
 };
