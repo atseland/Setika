@@ -90,3 +90,16 @@ fn a_function_of_a_number_is_not_sent_to_the_engine_in_degrees() {
     assert_eq!(text(1, "Linje((0, 0), (cos(90), 1))"), "f: x = 0");
     assert_eq!(text(2, "Midtpunkt((0, 0), (cos(90), 2))"), "A = (0, 1)");
 }
+
+#[test]
+fn numeric_mode_keeps_the_decimals_of_the_figure() {
+    use skolecas_api::{CasMode, CasResult};
+    let text = |row: &str, mode: CasMode| {
+        let CasResult::Ok { row } = Session::new().cas_eval(1, row, mode) else { panic!("{row}") };
+        serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
+    };
+    assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Numeric), "A = (2.5, 4.5)");
+    assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Numeric), "f: y = 0.3333333333x");
+    assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Exact), "A = (5/2, 9/2)");
+    assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Exact), "f: y = x/3");
+}

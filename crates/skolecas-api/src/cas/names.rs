@@ -215,7 +215,8 @@ fn name_row(
                 first.clone()
             }
             None => {
-                let line = result::line(ResultSign::Gives, object_value(c, cas, main));
+                let line =
+                    result::line(ResultSign::Gives, object_value(c, cas, main, decimal_first));
                 dto.result.push(line.clone());
                 line
             }
@@ -363,14 +364,20 @@ fn object_lines(
             }
             lines
         }
-        None => vec![result::line(ResultSign::Gives, object_value(c, cas, o))],
+        None => vec![result::line(ResultSign::Gives, object_value(c, cas, o, decimal_first))],
     }
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.
-fn object_value(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> ValueDto {
-    // Midtpunkt, sentrum og linje gjennom skrevne punkter står eksakt (`(5/2, 4)`, `y = -x/2 - 3/2`).
-    if let Some(exact) = rows::plane_exact_value(c, o, cas) {
+fn object_value(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    decimal_first: bool,
+) -> ValueDto {
+    // Midtpunkt, sentrum og linje gjennom skrevne punkter står eksakt (`(5/2, 4)`, `y = -x/2 - 3/2`),
+    // men ikke når svaret skal ha desimaler (numerisk modus).
+    if !decimal_first && let Some(exact) = rows::plane_exact_value(c, o, cas) {
         let value = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
         return prefixed(c, o, &value);
     }
