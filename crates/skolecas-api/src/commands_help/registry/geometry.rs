@@ -100,13 +100,16 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Tangentvektor", "TangentVector"],
-        &[f(KF, &["Funksjon", "Tall"])],
+        &[f(KF, &["Funksjon", "Tall"]), f(KF, &["Funksjon", "Punkt"])],
         [
-            "Den deriverte av en punkt- eller vektorfunksjon, tegnet som en pil fra kurvepunktet. Vektoren selv er fri, så Lengde og Punkt regner fra origo.",
-            "Den deriverte av ein punkt- eller vektorfunksjon, teikna som ei pil frå kurvepunktet. Vektoren sjølv er fri, så Lengde og Punkt reknar frå origo.",
-            "The derivative of a point or vector function, drawn as an arrow from the point on the curve. The vector itself is free, so Length and Point count from the origin.",
+            "Den deriverte av en punkt- eller vektorfunksjon, tegnet som en pil fra kurvepunktet. Med et punkt A fra Punkt(r) følger pilen punktet når du drar det. Vektoren selv er fri, så Lengde og Punkt regner fra origo.",
+            "Den deriverte av ein punkt- eller vektorfunksjon, teikna som ei pil frå kurvepunktet. Med eit punkt A frå Punkt(r) følgjer pila punktet når du dreg det. Vektoren sjølv er fri, så Lengde og Punkt reknar frå origo.",
+            "The derivative of a point or vector function, drawn as an arrow from the point on the curve. With a point A from Point(r), the arrow follows the point as you drag it. The vector itself is free, so Length and Point count from the origin.",
         ],
-        &[with(&["r(t) := [t^2, 2t]"], "Tangentvektor(r, 2)")],
+        &[
+            with(&["r(t) := [t^2, 2t]"], "Tangentvektor(r, 2)"),
+            with(&["r(t) := [t^2, 2t]", "A := Punkt(r)"], "Tangentvektor(r, A)"),
+        ],
     ),
     command(
         Category::Geometry,

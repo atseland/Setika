@@ -7,7 +7,10 @@ use skolecas_expr::{BindVar, Expr, eval_f64};
 
 use crate::construction::{State, assign_number, free_number};
 use crate::expression::{GeoEnv, domain_range};
-use crate::{Construction, Definition, GeoError, GeoObject, ObjectId};
+use crate::{Construction, Definition, GeoError, GeoObject, ObjectId, SliderSpec};
+
+/// Steget til glideren over parameteren i en kurve.
+const STEP: f64 = 0.01;
 
 /// Så mange steg søkes glideren gjennom før det beste stedet finpusses.
 const SAMPLES: u32 = 600;
@@ -86,16 +89,27 @@ fn nearest(state: &State, id: ObjectId, slider: ObjectId, target: &[f64]) -> Opt
 }
 
 impl Construction {
-    /// Grensene en glider over parameteren i en kurve får: definisjonsmengden, eller utsnittet
-    /// kurven tegnes i når den ikke har noen.
-    pub fn curve_parameter_range(&self, domain: Option<&Expr>, param: &str) -> [f64; 2] {
+    /// Glideren over parameteren i en kurve: innenfor definisjonsmengden, eller utsnittet kurven
+    /// tegnes i når den ikke har noen. En åpen ende (`0 < t`) trekkes ett steg inn, så punktet
+    /// finnes for alle verdiene glideren kan få.
+    pub fn curve_parameter_slider(&self, domain: Option<&Expr>, param: &str) -> SliderSpec {
         let env = GeoEnv::new(&self.state);
         let written = domain_range(domain, param)
             .ok()
             .flatten()
-            .and_then(|[from, to]| Some([eval_f64(&from, &env).ok()?, eval_f64(&to, &env).ok()?]));
+            .and_then(|[from, to]| Some([eval_f64(&from, &env).ok()?, eval_f64(&to, &env).ok()?]))
+            .filter(|[a, b]| a.is_finite() && b.is_finite() && a <= b);
+        let open = written
+            .and(domain)
+            .and_then(|d| skolecas_expr::domain::bounds(d, param).ok())
+            .map_or([false; 2], |b| [b.lower, b.upper].map(|end| end.is_some_and(|e| !e.closed)));
         let (from, to) = skolecas_space::Quality::default().curve_range;
-        written.filter(|[a, b]| a.is_finite() && b.is_finite() && a <= b).unwrap_or([from, to])
+        let [from, to] = written.unwrap_or([from, to]);
+        // Finere steg når intervallet er så smalt at en åpen ende ellers tar det opp.
+        let step = if to > from { STEP.min((to - from) / 100.0) } else { STEP };
+        let min = if open[0] { from + step } else { from };
+        let max = if open[1] { to - step } else { to };
+        SliderSpec { min, max: max.max(min), step, position: None }
     }
 
     /// Kan punktet dras med [`Construction::drag_point`]: et fritt punkt, et punkt på et objekt

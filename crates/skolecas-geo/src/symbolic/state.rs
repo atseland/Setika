@@ -2,6 +2,21 @@
 
 use super::*;
 
+/// Bare funksjonene settes inn: parameteren i en kurve og tallene den følger, står som navn, så
+/// en synlig `t` eller glider ikke fryser kurven (B27).
+pub(crate) struct FunctionsOnly<'a> {
+    pub state: &'a State,
+    pub param: &'a str,
+}
+
+impl Lookup for FunctionsOnly<'_> {
+    fn binding(&self, name: &str) -> Option<Binding> {
+        let function = name != self.param
+            && self.state.by_name(name).is_ok_and(|o| o.kind == ObjectKind::Function);
+        function.then(|| StateLookup(self.state).binding(name)).flatten()
+    }
+}
+
 /// Konstruksjonens objekter sett fra den symbolske motoren.
 pub(crate) struct StateLookup<'a>(pub &'a State);
 

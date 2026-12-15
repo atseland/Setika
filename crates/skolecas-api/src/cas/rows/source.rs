@@ -1,6 +1,7 @@
 //! Uttrykket grafikken definerer en rads objekt med (`graphics_source`): inntastingen med referanser og
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
+use super::curve_points::tangent_at_point;
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
@@ -169,7 +170,7 @@ fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) 
 }
 
 /// Er `name` `Tangentvektor`?
-fn is_tangent(name: &str) -> bool {
+pub(super) fn is_tangent(name: &str) -> bool {
     commands::find(commands::Owner::Vector, name)
         .is_some_and(|cmd| cmd.op == Op::Vector(commands::VectorOp::Tangent))
 }
@@ -327,7 +328,10 @@ fn collect(
             continue;
         }
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
-        let full = substitute(&expr, &built).map(|full| match full {
+        // `Tangentvektor(r, A)` i et punkt på kurven bruker punktets parameter (B27).
+        let at_point = tangent_at_point(&expr, rows, index + 1, c, true);
+        let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
+        let full = substitute(asked, &built).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let hidden = |n: &str| params.iter().flatten().any(|p| p == n);
@@ -420,7 +424,7 @@ fn collect(
 /// 2026-12-14). Det er den eneste veien fra radens `a` til objektet: grafen følger gliderne,
 /// mens svaret og alle andre rader har `a` som et fritt navn. Parametrene til en funksjon
 /// skygger for gliderne.
-fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
+pub(super) fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
     let hidden: HashMap<&str, &str> = saved
         .sliders
         .iter()

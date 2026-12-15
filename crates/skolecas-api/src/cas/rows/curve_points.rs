@@ -1,24 +1,24 @@
 //! Punktet på en kurvefunksjon (B27, G3): `Punkt(r)` skrives om til `Punkt(r(a))` med en skjult
-//! glider raden eier. Eier gjenkjenningen av kurven, bokstaven og gliderens grenser. Hvilke punkter
-//! som kan dras, og hvor de havner, eier geo (`curve_point`).
+//! glider raden eier. Eier gjenkjenningen av kurven og av raden som satte punktet, bokstaven, at
+//! gliderens grenser følger kurven, og `Tangentvektor(r, A)` i et slikt punkt. Hvilke grenser en
+//! kurve gir, hvilke punkter som kan dras og hvor de havner, eier geo (`curve_point`).
 
 use super::locals::locals_before;
 use super::object_rows::defined_names;
+use super::references::rewrite;
 use super::row::Row;
 use super::row_sliders::make_sliders;
-use super::source::{Curve, curve_above};
+use super::source::{Curve, curve_above, is_tangent, with_own_sliders};
 use crate::CasMode;
 use crate::cas::engine;
 use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op, SpaceOp, VectorOp};
-use skolecas_geo::{Construction, Dimension, GeoError, SliderSpec};
+use skolecas_geo::{Construction, Dimension, GeoError, ObjectId, SliderSpec};
+use std::cell::RefCell;
 
 /// Bokstavene glideren velges blant. `e`, `i`, `x`, `y`, `z` og `t` betyr noe annet.
 const LETTERS: [&str; 16] =
     ["a", "b", "c", "d", "k", "m", "n", "p", "q", "s", "u", "v", "w", "h", "j", "l"];
-
-/// Steget til glideren.
-const STEP: f64 = 0.01;
 
 /// En rad som setter et punkt på en kurve.
 pub(crate) struct CurvePoint {
@@ -101,9 +101,103 @@ pub(crate) fn place_slider(
     let Some(slider) = rows[row - 1].sliders.iter().find(|s| s.name == point.slider) else {
         return Ok(());
     };
-    let [min, max] = c.curve_parameter_range(point.curve.domain.as_ref(), &point.curve.param);
-    let start = if min < 1.0 && 1.0 < max { 1.0 } else { f64::midpoint(min, max) };
+    let spec = c.curve_parameter_slider(point.curve.domain.as_ref(), &point.curve.param);
+    let start =
+        if spec.min < 1.0 && 1.0 < spec.max { 1.0 } else { f64::midpoint(spec.min, spec.max) };
     let id = slider.id;
-    c.set_slider_range(id, SliderSpec { min, max, step: STEP, position: None })?;
+    c.set_slider_range(id, spec)?;
     c.set_number(id, start)
+}
+
+/// `Punkt(f(x))`, eventuelt med navn: kurven `f` og argumentet `x`.
+fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
+    let locals = locals_before(rows, row, c);
+    let parsed = c.parse_over(&locals.figure, &rows.get(row - 1)?.input).ok()?;
+    let call = match &parsed {
+        Expr::Assign { params: None, .. } => parsed.assigned_value()?,
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return None };
+    let is_point = commands::named(name)
+        .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
+    let [Expr::Call { name: curve, args: at }] = args.as_slice() else { return None };
+    let [at] = at.as_slice() else { return None };
+    is_point.then(|| (curve.clone(), at.clone()))
+}
+
+/// Grensene gliderne i radene som setter et punkt på en kurve, skal ha slik kurvene er nå.
+pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, SliderSpec)> {
+    rows.iter()
+        .enumerate()
+        .filter(|(_, saved)| !saved.sliders.is_empty())
+        .filter_map(|(index, saved)| {
+            let (f, Expr::Symbol(at)) = point_call(rows, index + 1, c)? else { return None };
+            let slider = saved.sliders.iter().find(|s| s.name == at)?;
+            let curve = curve_above(rows, index + 1, c, &f)?;
+            let spec = c.curve_parameter_slider(curve.domain.as_ref(), &curve.param);
+            Some((slider.id, spec))
+        })
+        .collect()
+}
+
+/// Gi gliderne de nye grensene der kurven gir andre enn i `before`, og hold verdien innenfor.
+/// Ellers står grensene slik eleven har satt dem.
+pub(crate) fn follow_ranges(
+    c: &mut Construction,
+    rows: &[Row],
+    before: &[(ObjectId, SliderSpec)],
+) -> Result<(), GeoError> {
+    for (id, spec) in slider_ranges(rows, c) {
+        if !before.contains(&(id, spec)) {
+            c.set_slider_range(id, spec)?;
+        }
+    }
+    Ok(())
+}
+
+/// Parameteren til punktet `point` på kurven `curve`, sett fra rad `row` (fra 1): argumentet i
+/// raden over som setter det med `Punkt(curve(…))`, og den raden.
+fn point_parameter<'a>(
+    rows: &'a [Row],
+    row: usize,
+    c: &Construction,
+    curve: &str,
+    point: &str,
+) -> Option<(Expr, &'a Row)> {
+    let named = |saved: &Row| {
+        saved.shown_name(c) == Some(point)
+            || matches!(skolecas_expr::parse(&saved.input),
+                Ok(Expr::Assign { name, params: None, .. }) if name == point)
+    };
+    let above = row.saturating_sub(1).min(rows.len());
+    let at = (1..=above).rev().find(|&r| named(&rows[r - 1]))?;
+    let (f, argument) = point_call(rows, at, c)?;
+    (f == curve).then(|| (argument, &rows[at - 1]))
+}
+
+/// `Tangentvektor(r, A)` i rad `row`, der `A` er et punkt en rad over satte på `r`, skrevet med
+/// punktets egen parameter (B27). Grafikken (`in_graphics`) får radglideren selv, så pilen følger
+/// når `A` dras. Svaret får bokstaven, og gir navnene som da ikke skal slås opp: de er frie, som i
+/// punktets eget svar. `None` når raden ikke har noe slikt.
+pub(super) fn tangent_at_point(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+    in_graphics: bool,
+) -> Option<(Expr, Vec<String>)> {
+    let found = RefCell::new(None::<Vec<String>>);
+    let written = rewrite(expr, &|e| {
+        let Expr::Call { name, args } = e else { return None };
+        let [Expr::Symbol(curve), Expr::Symbol(point)] = args.as_slice() else { return None };
+        if !is_tangent(name) {
+            return None;
+        }
+        let (argument, saved) = point_parameter(rows, row, c, curve, point)?;
+        let free = saved.sliders.iter().map(|s| s.name.clone());
+        found.borrow_mut().get_or_insert_default().extend(free);
+        let argument = if in_graphics { with_own_sliders(&argument, saved, c) } else { argument };
+        Some(Expr::call(name, vec![args[0].clone(), argument]))
+    });
+    found.into_inner().map(|free| (written, free))
 }

@@ -362,16 +362,23 @@ impl Construction {
         }
         if self.dimension() == Dimension::Space {
             // Bare et uttrykk med et skrevet punkt eller en vektor i rommet regnes ut: motoren
-            // skal ikke regne om hver funksjon av én variabel hver gang radene leses.
-            // Rommet har ingen komponentform, og motoren ville frosset et navngitt punkt.
+            // skal ikke regne om hver funksjon av én variabel hver gang radene leses. Rommet har
+            // ingen komponentform, så nevner uttrykket annet enn tall og funksjoner (et punkt, en
+            // vektor), regnes det ikke ut.
             if !writes_space_point(value)
-                || value.free_symbols().iter().any(|n| {
-                    object(n) || state.by_name(n).is_ok_and(|o| o.kind == ObjectKind::Point3)
+                || value.free_symbols().iter().filter(|n| *n != param).any(|n| {
+                    state.by_name(n).is_ok_and(|o| {
+                        !matches!(
+                            o.kind,
+                            ObjectKind::Number | ObjectKind::Angle | ObjectKind::Function
+                        )
+                    })
                 })
             {
                 return None;
             }
-            let worked = symbolic::evaluate(value, &symbolic::lookup(self)).ok()?;
+            let lookup = symbolic::FunctionsOnly { state, param };
+            let worked = symbolic::evaluate(value, &lookup).ok()?;
             return worked.coordinates().filter(|c| c.len() == 3).is_some().then_some(worked);
         }
         if !claims(state, value) {

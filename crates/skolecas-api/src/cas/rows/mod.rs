@@ -25,7 +25,9 @@ mod source;
 mod surface;
 mod sync;
 
-pub(crate) use curve_points::{curve_point, is_curve_function, place_slider};
+pub(crate) use curve_points::{
+    curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
+};
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };

@@ -96,10 +96,12 @@ impl Session {
         f: impl FnOnce(&mut Construction, &mut Vec<Row>) -> Result<(), GeoError>,
     ) -> Result<(), GeoError> {
         self.surface.construction.transaction(|c| {
+            let ranges = crate::cas::rows::slider_ranges(&document::rows(c), c);
             // Radene lagres først, så objektene bygges mot den nye teksten.
             f(c, &mut rows)?;
             c.set_rows(rows.iter().map(document::text_row).collect());
-            Ok(())
+            // En kurve med ny definisjonsmengde gir punktene på den nye grenser (B27).
+            crate::cas::rows::follow_ranges(c, &rows, &ranges)
         })
     }
 

@@ -330,7 +330,7 @@ fn the_curve_point_keeps_clear_of_other_names_and_open_ends() {
     let row = put(&mut s, "Punkt(r)");
     assert_eq!(row.input, "Punkt(r(b))", "{row:?}");
     let slider = row.row_sliders[0].slider;
-    assert_eq!((slider.min, slider.max, slider.value), (2.0, 4.0, 3.0), "{row:?}");
+    assert_eq!((slider.min, slider.max, slider.value), (2.01, 3.99, 3.0), "{row:?}");
     let (point, at) = point_of(&s, &row);
     assert!(close(at, [6.0, 9.0]), "{at:?}");
     // Forbi en åpen ende: punktet blir stående like innenfor.
@@ -384,8 +384,8 @@ fn a_curve_point_row_can_be_rewritten_and_deleted() {
     assert_eq!(left, ["r"]);
 }
 
-/// Skrives kurven om etter at punktet er laget, ligger punktet på den nye kurven og kan dras.
-/// Gliderens grenser er de fra da punktet ble laget (`docs/gjenstar.md`, B27).
+/// Skrives kurven om etter at punktet er laget, ligger punktet på den nye kurven og kan dras, og
+/// gliderens grenser følger den nye definisjonsmengden.
 #[test]
 fn a_curve_point_follows_a_rewritten_curve() {
     let mut s = with(Plane, "r(t) := [t^2, 2t], 0 <= t <= 3");
@@ -397,5 +397,169 @@ fn a_curve_point_follows_a_rewritten_curve() {
     assert!(close(at, [1.0, 2.0]), "{at:?}");
     assert!(s.move_point(point, 2.0, 3.0, 0.01, Some(1)));
     assert!(close(point_of(&s, &last(&s)).1, [2.0, 3.0]), "{:?}", last(&s));
-    assert_eq!(last(&s).row_sliders[0].slider.max, 3.0);
+    assert_eq!(last(&s).row_sliders[0].slider.max, 8.0);
+}
+
+/// Raden `text` med grafikken på, så tallet blir en synlig glider.
+fn shown(s: &mut Session, text: &str) -> u64 {
+    put(s, text);
+    s.cas_show(s.cas_rows().len(), true);
+    id(s, text.split_once(" := ").expect(text).0)
+}
+
+/// F1: en synlig glider med samme navn som parameteren fryser ikke kurven, og kurven følger
+/// tallene den nevner.
+#[test]
+fn a_curve_written_as_arithmetic_keeps_its_parameter_and_follows_sliders() {
+    for (surface, definition, kind, before, after) in [
+        (Plane, "r(t) := (1, 2) + t*[k, 1]", ObjectKind::Curve, "(4, 5)", "(7, 5)"),
+        (Space, "r(t) := (1, 2, 3) + t*[k, 1, 1]", ObjectKind::Curve3, "(4, 5, 6)", "(7, 5, 6)"),
+    ] {
+        let mut s = session_on(surface);
+        shown(&mut s, "t := 2");
+        let k = shown(&mut s, "k := 1");
+        let row = put(&mut s, definition);
+        assert_eq!(code(&row), None, "{definition}: {row:?}");
+        let object = s.construction().objects().find(|o| o.name == "r").expect(definition);
+        assert_eq!(object.kind, kind, "{definition}");
+        assert_eq!(value(&mut s, "Punkt(r(3))"), before, "{definition}");
+        assert!(s.set_slider(k, 2.0, None));
+        assert_eq!(value(&mut s, "Punkt(r(3))"), after, "{definition}");
+        let ys: Vec<f64> = if surface == Space {
+            drawn3(&s, "r").iter().map(|p| f64::from(p[1])).collect()
+        } else {
+            drawn(&s, "r").iter().map(|p| p[1]).collect()
+        };
+        assert!(ys.windows(2).any(|w| (w[0] - w[1]).abs() > 1e-6), "{definition}: {ys:?}");
+    }
+}
+
+/// F2: glideren kan ikke flyttes til en åpen ende, der punktet ikke finnes.
+#[test]
+fn the_slider_of_a_curve_point_stays_inside_open_ends() {
+    for (domain, from, to) in [("2 < t < 4", 2.0, 4.0), ("0 < t < 0.01", 0.0, 0.01)] {
+        let mut s = with(Plane, &format!("r(t) := [t, t^2], {domain}"));
+        let row = put(&mut s, "A := Punkt(r)");
+        let slider = row.row_sliders[0].id;
+        for end in [from, to] {
+            assert!(s.set_slider(slider, end, None));
+            let [x, _] = point_of(&s, &last(&s)).1;
+            assert!(x > from && x < to, "{domain}: {x}");
+        }
+    }
+}
+
+/// F3: intervallet til kurven endres etter at punktet er laget.
+#[test]
+fn the_slider_of_a_curve_point_follows_a_changed_domain() {
+    let mut s = with(Plane, "r(t) := [t, t^2], 0 <= t <= 3");
+    put(&mut s, "A := Punkt(r)");
+    s.cas_eval(1, "r(t) := [t, t^2], 5 <= t <= 8", CasMode::Exact);
+    let row = last(&s);
+    let slider = row.row_sliders[0].slider;
+    assert_eq!((slider.min, slider.max, slider.value), (5.0, 8.0, 5.0), "{row:?}");
+    let (point, at) = point_of(&s, &row);
+    assert!(close(at, [5.0, 25.0]), "{at:?}");
+    assert!(s.move_point(point, 7.0, 49.0, 0.01, Some(1)));
+    assert!(close(point_of(&s, &last(&s)).1, [7.0, 49.0]), "{:?}", last(&s));
+
+    // Grensen er en synlig glider eller et tall som skrives om.
+    let mut s = session_on(Plane);
+    let b = shown(&mut s, "b := 3");
+    put(&mut s, "r(t) := [t, t^2], 0 <= t <= b");
+    put(&mut s, "A := Punkt(r)");
+    let limits = |s: &Session| {
+        let slider = last(s).row_sliders[0].slider;
+        (slider.max, slider.value)
+    };
+    assert_eq!(limits(&s), (3.0, 1.0));
+    assert!(s.set_slider(b, 0.5, None));
+    assert_eq!(limits(&s), (0.5, 0.5));
+    s.cas_eval(1, "b := 4", CasMode::Exact);
+    assert_eq!(limits(&s).0, 4.0);
+}
+
+/// F4: `Tangentvektor(r, A)` bruker parameteren til punktet `A` på kurven, så pilen følger når `A`
+/// dras.
+#[test]
+fn a_tangent_vector_at_a_curve_point_follows_the_point() {
+    for (definition, f) in [("r(t) := [t^2, 2t]", "r"), ("P(t) := (t^2, 2t)", "P")] {
+        let mut s = with(Plane, definition);
+        put(&mut s, "A := Punkt(r)".replace('r', f).as_str());
+        let answer = value(&mut s, &format!("Tangentvektor({f}, A)"));
+        assert_eq!(answer, "[2*a, 2]", "{definition}");
+        let [from, to] = arrow(&mut s, &format!("v := Tangentvektor({f}, A)"));
+        assert!(close(from, [1.0, 2.0]) && close(to, [3.0, 4.0]), "{definition}: {from:?} {to:?}");
+        let a = id(&s, "A");
+        assert!(s.move_point(a, 4.0, 4.0, 0.01, Some(1)), "{definition}");
+        let points = drawn(&s, "v");
+        assert!(close(points[0], [4.0, 4.0]) && close(points[1], [8.0, 6.0]), "{points:?}");
+
+        let mut loaded = reopened(&mut s, Plane);
+        let a = id(&loaded, "A");
+        assert!(loaded.move_point(a, 1.0, -2.0, 0.01, Some(2)), "gjenåpnet");
+        let points = drawn(&loaded, "v");
+        assert!(close(points[0], [1.0, -2.0]) && close(points[1], [-1.0, 0.0]), "{points:?}");
+    }
+    // Punktet fra punktverktøyet, med en global `a` definert etterpå.
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    click(&mut s, 4.0, 4.0);
+    put(&mut s, "a := 7");
+    assert_eq!(value(&mut s, "Tangentvektor(r, A)"), "[2*a, 2]");
+    let [from, to] = arrow(&mut s, "v := Tangentvektor(r, A)");
+    assert!(close(from, [4.0, 4.0]) && close(to, [8.0, 6.0]), "{from:?} {to:?}");
+}
+
+#[test]
+fn a_tangent_vector_at_a_space_curve_point_follows_the_point() {
+    let mut s = with(Space, "r(t) := [t, t^2, 3t], 0 <= t <= 3");
+    put(&mut s, "A := Punkt(r)");
+    let [from, to] = arrow3(&mut s, "v := Tangentvektor(r, A)");
+    assert_eq!((from, to), ([1.0, 1.0, 3.0], [2.0, 3.0, 6.0]));
+    assert!(s.move_point3(id(&s, "A"), [2.0, 4.0, 6.0], 0.01, Some(1)));
+    let points = drawn3(&s, "v");
+    assert_eq!((points[0], points[1]), ([2.0, 4.0, 6.0], [3.0, 8.0, 9.0]));
+}
+
+/// Bare et punkt på den samme kurven gir parameteren sin, og radglideren er ellers isolert.
+#[test]
+fn a_tangent_vector_needs_a_point_on_its_own_curve() {
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    put(&mut s, "q(t) := [t, t]");
+    put(&mut s, "A := Punkt(q)");
+    put(&mut s, "B := (1, 2)");
+    for text in ["Tangentvektor(r, A)", "Tangentvektor(r, B)"] {
+        let row = put(&mut s, text);
+        assert!(code(&row).is_some() && row.object.is_none(), "{text}: {row:?}");
+    }
+}
+
+#[test]
+fn deleting_the_point_behind_a_tangent_vector_takes_the_arrow_along() {
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    put(&mut s, "A := Punkt(r)");
+    put(&mut s, "v := Tangentvektor(r, A)");
+    let report = s.cas_delete_reporting(2).expect("raden");
+    assert_eq!(report.dependents, ["v"]);
+    let left: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+    assert_eq!(left, ["r"]);
+    assert_eq!(s.cas_rows().len(), 1, "{:?}", s.cas_rows());
+    assert!(s.undo());
+    let a = id(&s, "A");
+    assert!(s.move_point(a, 4.0, 4.0, 0.01, Some(1)));
+    assert!(close(drawn(&s, "v")[0], [4.0, 4.0]));
+}
+
+/// Skrives punktraden om til noe annet enn et punkt på kurven, blir pilen ikke stående igjen på den
+/// gamle glideren.
+#[test]
+fn a_rewritten_point_takes_the_arrow_off_the_old_slider() {
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    put(&mut s, "A := Punkt(r)");
+    put(&mut s, "v := Tangentvektor(r, A)");
+    s.cas_eval(2, "A := (1, 1)", CasMode::Exact);
+    let left: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+    assert_eq!(left, ["r", "A"], "{:?}", s.cas_rows());
+    assert!(last(&s).object.is_none() && code(&last(&s)).is_some(), "{:?}", last(&s));
+    assert!(s.cas_rows()[1].row_sliders.is_empty(), "{:?}", s.cas_rows()[1]);
 }

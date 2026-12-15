@@ -261,13 +261,14 @@ describe("Dynamisk geometri", () => {
       "raden med punktet på kurven",
     );
     assert.equal(row.rowSliders.length, 1);
-    /** Posisjonen til `A`, når den ligger på kurven `(t^2, 2t)` med glideren `t`. */
+    /** Vent til glideren er nær `value` og `A` står i kurvepunktet `(a^2, 2a)` den gir. */
     const on = (value) =>
       t.until(async () => {
-        const [x, y] = (await t.named("A")).decimalValue.text.replace(/[()]/g, "").split(",");
+        const text = (await t.named("A")).decimalValue.text;
+        const [x, y] = text.replace(/[()]/g, "").split(",").map(Number);
         const slider = (await t.rowSlider("a")).slider.value;
-        const near = Math.abs(slider - value) < 0.1;
-        return near && Math.abs(Number(x) - (Number(y) / 2) ** 2) < 0.05;
+        const follows = Math.abs(x - slider ** 2) < 1e-6 && Math.abs(y - 2 * slider) < 1e-6;
+        return Math.abs(slider - value) < 0.1 && follows;
       }, `punktet på kurven med a nær ${value}`);
     await on(2);
     await t.tool("Flytt");
