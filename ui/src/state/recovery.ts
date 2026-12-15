@@ -16,6 +16,7 @@ import type { OrphanOffer } from "../web/engine";
 import { t } from "../i18n";
 import { pauseAll } from "./animation";
 import { fail } from "./fail";
+import { reloadPreferences } from "./prefs";
 import { followTasks, refresh } from "./snapshot";
 import { warnUser } from "./toast";
 
@@ -49,8 +50,6 @@ onEngineRescue(setRescue);
  * lastet ned eller forkastet dem, eller sagt «ikke nå»; kopiene beholdes til hen har forkastet dem.
  */
 export const [orphans, setOrphans] = createSignal<OrphanOffer>({ copies: [], removed: 0 });
-/** Eleven har sagt «ikke nå» til gjenopprettingen i denne økten. */
-export const [orphansDismissed, dismissOrphans] = createSignal(false);
 onEngineOrphans((offer) => {
   setOrphans(offer);
   // Alt er borte uten at noe kan tilbys: si fra om grensene, ellers står ingenting i veien.
@@ -58,7 +57,8 @@ onEngineOrphans((offer) => {
     warnUser(() => t("web.keep.removed", { n: offer.removed }));
 });
 // Etter en gjenoppretting er motoren en ny, så det som vises hentes på nytt (ikke «noe gikk galt»).
-onEngineReplaced(() => followNewEngine());
+// Kopien har egne appvalg og egen visning, så de hentes også.
+onEngineReplaced(() => followNewEngine(reloadPreferences));
 
 const restartFollowers = new Set<(tasks: TaskList) => void>();
 /**
@@ -84,7 +84,7 @@ let interrupted = 0;
  * hentingen eller tegningen etterpå, prøves det én gang til; stopper den da også, gis det opp, for
  * det ville gått i ring.
  */
-function followNewEngine() {
+function followNewEngine(load: () => Promise<unknown> = refresh) {
   const engine = webGeneration();
   if (following || engine === followed) return;
   followed = engine;
@@ -94,12 +94,12 @@ function followNewEngine() {
     .then((tasks) => {
       if (tasks) for (const moved of restartFollowers) moved(tasks);
     })
-    .then(refresh)
+    .then(load)
     // Det som tegnes etter hentingen, hører med.
     .then(() => Promise.race([idle(), new Promise((done) => setTimeout(done, RECOVER_MS))]))
     .finally(() => {
       following = false;
       if (webGeneration() === followed) interrupted = 0;
-      else if (++interrupted < 2) followNewEngine();
+      else if (++interrupted < 2) followNewEngine(load);
     });
 }

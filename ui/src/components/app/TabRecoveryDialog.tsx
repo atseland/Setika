@@ -1,9 +1,14 @@
 import { createSignal, For, Show } from "solid-js";
-import { orphanDiscard, orphanDownload, orphanRestore } from "../../backend/transport";
-import { fileCommand } from "../../document/files";
+import {
+  orphanDiscard,
+  orphanDismiss,
+  orphanDownload,
+  orphanRestore,
+} from "../../backend/transport";
+import { documentDirty, fileCommand } from "../../document/files";
 import { language } from "../../state/choices";
 import { t } from "../../i18n";
-import { dismissOrphans, orphans, orphansDismissed } from "../../state/recovery";
+import { orphans } from "../../state/recovery";
 import Dialog from "../common/Dialog";
 
 const size = (bytes: number) =>
@@ -22,9 +27,12 @@ export default function TabRecoveryDialog() {
   const [downloaded, setDownloaded] = createSignal<string>();
   const when = (time: number) => new Date(time).toLocaleString(language());
   return (
-    <Show when={orphans().copies.length > 0 && !orphansDismissed()}>
-      <Dialog title={t("web.recover.title")} onCancel={() => dismissOrphans(true)}>
+    <Show when={orphans().copies.length > 0}>
+      <Dialog title={t("web.recover.title")} onCancel={() => orphanDismiss()}>
         <p>{t("web.recover.text")}</p>
+        <Show when={documentDirty()}>
+          <p>{t("web.recover.busy")}</p>
+        </Show>
         <Show when={orphans().removed > 0}>
           <p>{t("web.keep.removed", { n: orphans().removed })}</p>
         </Show>
@@ -60,7 +68,7 @@ export default function TabRecoveryDialog() {
                         >
                           {t("web.recover.download")}
                         </button>
-                        <Show when={!copy.unreadable}>
+                        <Show when={!copy.unreadable && !documentDirty()}>
                           <button
                             type="button"
                             class="tekstknapp primar"
@@ -94,13 +102,13 @@ export default function TabRecoveryDialog() {
           </For>
         </ul>
         <div class="actions">
-          <button type="button" class="leading" onClick={() => dismissOrphans(true)}>
+          <button type="button" class="leading" onClick={() => orphanDismiss()}>
             {t("web.recover.later")}
           </button>
           <button
             type="button"
             onClick={() => {
-              dismissOrphans(true);
+              orphanDismiss();
               fileCommand("open");
             }}
           >

@@ -18,7 +18,16 @@ import {
   readDropped,
   writeFile,
 } from "./files";
-import { dropCopy, dropOrphan, onStoreFailure, openTab, type Stored, storeCopy } from "./persist";
+import {
+  dropCopy,
+  dropOrphan,
+  moveCopy,
+  onStoreFailure,
+  openTab,
+  releaseOrphans,
+  type Stored,
+  storeCopy,
+} from "./persist";
 import {
   ENGINE_NOT_RESTARTED,
   ENGINE_UNAVAILABLE,
@@ -159,6 +168,10 @@ let tab = "";
 let nextTask = 1;
 /** Kopien kunne ikke tas sist; eleven er varslet til en kopi lykkes igjen. */
 let copyFailing = false;
+/** Lagringen er ikke bekreftet på siden (`ui/src/document/files.ts`), selv om motoren har lagret. */
+let unconfirmed = false;
+/** Kopien under fanens nøkkel er ennå ikke flyttet til redningskopien, så den skal stå. */
+let unmoved = false;
 
 /** Er noe ulagret i motoren nå (ikke bare i siste kopi), eller venter en kopi eleven ikke har tatt stilling til? */
 export const webDirty = () => dirty || rescued !== null;
@@ -172,12 +185,25 @@ export const webRescueDownload = () => {
 /** Glem kopien (eleven har lastet den ned eller forkastet den), også i lageret. */
 export const webRescueDiscard = () => {
   rescued = null;
-  if (tab) void dropCopy(tab, true).catch(console.warn);
+  if (!tab) return;
+  void dropCopy(tab, true).catch(console.warn);
+  if (!unmoved) return;
+  unmoved = false;
+  if (latest) keep(latest);
+  else void dropCopy(tab, false).catch(console.warn);
 };
 
 /** Skriv kopien til lageret for denne fanen (`persist.ts`). Før lageret er klart, er det ingenting å skrive til. */
 function keep(copy: Snapshot) {
-  if (tab) storeCopy(tab, copy);
+  // Ulagret til lagringen er bekreftet, så et krasj før det ikke sletter kopien (F3).
+  if (tab && !unmoved) storeCopy(tab, unconfirmed ? { ...copy, dirty: true } : copy);
+}
+
+/** Siden har en lagring som ikke er bekreftet, eller ikke lenger. */
+export function webUnconfirmed(value: boolean) {
+  if (value === unconfirmed) return;
+  unconfirmed = value;
+  if (latest) keep(latest);
 }
 
 let storeFailing = false;
@@ -235,6 +261,24 @@ export function webOrphanDownload(key: string): string {
   return name;
 }
 
+/**
+ * Last ned dokumentet slik det er nå, uten å lagre: filen dokumentet hører til, røres ikke, og det
+ * regnes fortsatt som ulagret. Svaret er filnavnet, eller `null` når dokumentet ikke lot seg pakke.
+ */
+export async function webDownloadDocument(): Promise<string | null> {
+  const suggested = await send("web_save_name", "{}");
+  const name = (JSON.parse(suggested.reply) as { ok?: string }).ok ?? RESCUE_NAME;
+  const { reply, files } = await send("web_download", "{}", { ownFiles: true });
+  const written = files.at(0);
+  if (!written) {
+    const { error } = JSON.parse(reply) as { error: EngineError };
+    warnUser(() => t("save.failed", { reason: errorText(error) }));
+    return null;
+  }
+  download({ name, bytes: written.bytes });
+  return name;
+}
+
 /** Forkast en forlatt kopi for godt. */
 export async function webOrphanDiscard(key: string) {
   const found = orphans.find((o) => o.key === key);
@@ -245,13 +289,21 @@ export async function webOrphanDiscard(key: string) {
 }
 
 /**
- * Gjenopprett en forlatt kopi: motoren byttes ut med en ny som starter fra den, som etter et stopp,
- * og kopien blir denne fanens egen (lagret under fanens id) før den forlatte slettes. Grensesnittet
- * henter alt på nytt (`onReplaced`). Dokumentet regnes som ulagret, og filen det kom fra er ukjent.
+ * Gjenopprett en forlatt kopi: kopien flyttes til denne fanens nøkkel, og motoren byttes ut med en ny
+ * som starter fra den, som etter et stopp. Grensesnittet henter alt på nytt (`onReplaced`).
+ * Dokumentet regnes som ulagret, og filen det kom fra er ukjent.
  */
 export async function webOrphanRestore(key: string) {
   const found = orphans.find((o) => o.key === key && !o.rescue);
-  if (!found) return;
+  // Aldri over ulagret arbeid: dialogen viser da ikke knappen.
+  if (!found || !tab || dirty || unconfirmed) return;
+  try {
+    await moveCopy(found.key, tab, found.copy);
+  } catch (reason) {
+    console.warn("kunne ikke flytte kopien:", reason);
+    warnUser(() => t("web.keep.restoreFailed"));
+    return;
+  }
   const old = worker;
   worker = undefined;
   old?.terminate();
@@ -262,14 +314,20 @@ export async function webOrphanRestore(key: string) {
   copiedSinceReplaced = true;
   latest = found.copy;
   dirty = true;
-  // Kopien er fanens egen før den forlatte slettes: stopper noe midt i, finnes den i begge.
+  // En kopi av det forrige dokumentet kan ha kommet mens flyttingen pågikk.
   keep(found.copy);
   for (const { answer } of waiting) answer(STOPPED, []);
   startWorker();
-  await dropOrphan(found);
-  orphans = [];
-  orphansOffered(offer());
+  webOrphanDismiss();
   replaced();
+}
+
+/** «Ikke nå»: slutt å tilby kopiene her, og slipp dem, så en annen fane kan tilby dem. */
+export function webOrphanDismiss() {
+  releaseOrphans();
+  orphans = [];
+  orphansRemoved = 0;
+  orphansOffered(offer());
 }
 
 /**
@@ -357,16 +415,30 @@ function receive(from: Worker, message: FromWorker) {
     rescueReason = errorText(JSON.parse(message.error) as EngineError);
     // Kopien som ikke lot seg bygge opp, ligger nå for seg (som `rescued`); den tomme motoren
     // starter fra ingenting, og lageret har ikke lenger to kopier som peker på samme dokument.
-    if (!rescued && restoringFrom) {
-      rescued = restoringFrom;
-      if (tab) storeCopy(tab, rescued, true, rescueReason);
-    }
-    if (latest === restoringFrom) {
+    const failed = restoringFrom;
+    const rescue = !rescued && failed !== null;
+    if (latest === failed) {
       latest = null;
-      if (tab) void dropCopy(tab, false).catch(console.warn);
+      if (tab && !rescue) void dropCopy(tab, false).catch(console.warn);
+    }
+    if (rescue) {
+      rescued = failed;
+      if (tab) moveToRescue(tab, failed);
     }
     rescueOffered(rescueReason);
   } else stopped(from, message.reason);
+}
+
+/** Flytt kopien til redningskopien. Går det ikke (fullt lager), står den der den er. */
+function moveToRescue(tab: string, copy: Snapshot) {
+  unmoved = true;
+  void moveCopy(tab, tab, copy, true, rescueReason).then(
+    () => {
+      unmoved = false;
+      if (latest) keep(latest);
+    },
+    (reason) => console.warn("kunne ikke flytte kopien:", reason),
+  );
 }
 
 /** Motoren stoppet: kallene som ventet, får feilen, og neste kall starter en ny worker. */

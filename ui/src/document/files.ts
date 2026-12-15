@@ -13,6 +13,7 @@ import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from
 import { inform, warnUser } from "../state/toast";
 import { carriesFiles, droppedDocument, type Dropped, pickOpenDocument } from "../web/files";
 import {
+  downloadCopy,
   EngineFailure,
   EngineUnavailable,
   inWeb,
@@ -22,6 +23,7 @@ import {
   openLaunchedFile,
   reasonText,
   webFileAccess,
+  webUnconfirmed,
   webUnsaved,
 } from "../backend/transport";
 
@@ -46,7 +48,12 @@ export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
  * bekreftet lagring eller et faktisk dokumentbytte (`replacing`) fjerner det; et oppgavebytte eller
  * en ny motor gjør det ikke.
  */
-const [saveUnconfirmed, setSaveUnconfirmed] = createSignal(false);
+const [saveUnconfirmed, setUnconfirmed] = createSignal(false);
+/** Webappens lager får det med en gang: kopien i nettleseren er også ulagret til da. */
+function setSaveUnconfirmed(value: boolean) {
+  setUnconfirmed(value);
+  webUnconfirmed(value);
+}
 
 /** Ulagret slik eleven ser det: motoren sier det, eller lagringen er ikke bekreftet ennå.
  * Filstatusen, tittelen og spørsmålene før bytte og lukking leser dette. */
@@ -183,6 +190,22 @@ async function runSave(
 /** Lagre; `true` når dokumentet er lagret (i webappen: når filen er skrevet eller nedlastingen bekreftet). */
 export const save = async (saveAs = false, overwrite = false) =>
   (await saveDocument(saveAs, overwrite)) === "saved";
+
+/**
+ * Webappen, fra varselet ved lukking: last ned en egen kopi. Filen dokumentet hører til, røres ikke,
+ * og dokumentet regnes fortsatt som ulagret.
+ */
+export async function downloadDocument() {
+  try {
+    await settleEdits();
+    await flushView();
+    const name = await downloadCopy();
+    if (name) inform(() => t("web.close.downloaded", { name }));
+  } catch (reason) {
+    logError(reason);
+    warnFailed("save.failed", reason);
+  }
+}
 
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {

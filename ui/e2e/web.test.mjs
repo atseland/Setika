@@ -532,6 +532,26 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.match(await t.page.title(), /^Prøve 2 /);
     });
 
+    it("lager en egen nedlasting fra varselet ved lukking, uten å skrive til filen", async () => {
+      await t.type("a = 5");
+      await fs({ next: "Prøve 1.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Prøve 1").waitFor();
+      await t.type("b = 7");
+      t.page.removeAllListeners("dialog");
+      const asking = t.page.waitForEvent("dialog");
+      await t.page.close({ runBeforeUnload: true });
+      await (await asking).dismiss();
+      const download = t.page.waitForEvent("download");
+      await dialog("Dokumentet er ikke lagret")
+        .getByRole("button", { name: "Last ned dokumentet", exact: true })
+        .click();
+      assert.equal((await download).suggestedFilename(), "Prøve 1.skcas");
+      await t.idle();
+      assert.deepEqual((await fs()).writes, ["Prøve 1.skcas"]);
+      assert.deepEqual(await shown(), unsaved);
+    });
+
     // E38 punkt 24: der webappen lagrer rett til fila, er «last ned» feil.
     it("sier i Arkiv «Lagre selv», ikke «last ned», når nettleseren lagrer rett til fila", async () => {
       await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));

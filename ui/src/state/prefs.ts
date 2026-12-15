@@ -447,8 +447,8 @@ createRoot(() => {
   );
 });
 
-/** Hent appens valg ved oppstart, og husk senere bytter av språk og tema. */
-export async function startPreferences() {
+/** Hent appens valg fra motoren og bruk dem. */
+async function readPreferences() {
   try {
     const found = await prefsApi.appSettings();
     setAppSettings(found);
@@ -460,6 +460,17 @@ export async function startPreferences() {
   } catch (reason) {
     fail(reason);
   }
+}
+
+/** Etter en gjenoppretting i webappen: den nye motoren har kopiens appvalg og visning. */
+export async function reloadPreferences() {
+  await readPreferences();
+  await loadView();
+}
+
+/** Hent appens valg ved oppstart, og husk senere bytter av språk og tema. */
+export async function startPreferences() {
+  await readPreferences();
   // Valgene over er satt, men vises først etter oppdateringen i Solid 2. Uten `flush()` ville
   // effekten under starte med de gamle verdiene og lagre én gang for mye ved oppstart.
   flush();

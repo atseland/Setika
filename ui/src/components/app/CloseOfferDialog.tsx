@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { closeOffer, save, setCloseOffer } from "../../document/files";
+import { closeOffer, downloadDocument, setCloseOffer } from "../../document/files";
 import { t } from "../../i18n";
 import Dialog from "../common/Dialog";
 
@@ -23,7 +23,7 @@ export default function CloseOfferDialog() {
             autofocus
             onClick={() => {
               stay();
-              void save();
+              void downloadDocument();
             }}
           >
             {t("web.close.download")}

@@ -75,6 +75,11 @@ if (!inApp) Object.assign(window, { __skolecasIdle: idle });
  */
 export const webUnsaved = () => busy > 0 || (loaded?.webDirty() ?? false);
 
+/** Webappen: en lagring er ikke bekreftet ennå, eller ikke lenger (`document/files.ts`). */
+export const webUnconfirmed = (value: boolean) => loaded?.webUnconfirmed(value);
+/** Webappen: last ned dokumentet uten å lagre. Filnavnet, eller `null` når det ikke gikk. */
+export const downloadCopy = async () => (await loaded?.webDownloadDocument()) ?? null;
+
 /** `handler` kalles med grunnen når en ny motor i webappen ikke kunne bygge opp kopien. */
 export const onEngineRescue = (handler: (reason: string) => void) =>
   void web?.then((engine) => engine.onRescue(handler));
@@ -97,6 +102,8 @@ export const orphanDownload = (key: string) => loaded?.webOrphanDownload(key) ??
 export const orphanDiscard = (key: string) => loaded?.webOrphanDiscard(key);
 /** Gjenopprett en forlatt kopi i denne fanen. */
 export const orphanRestore = (key: string) => loaded?.webOrphanRestore(key);
+/** «Ikke nå»: slipp kopiene, så en annen fane kan tilby dem. */
+export const orphanDismiss = () => loaded?.webOrphanDismiss();
 
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */

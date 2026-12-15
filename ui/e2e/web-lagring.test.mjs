@@ -30,8 +30,12 @@ describe("Webappen husker dokumentet per fane", {
         },
         true,
       );
+      // Bare appens sider har lageret; en markør av nuller tilhører en levende fane (`ALIVE`).
+      if (!location.protocol.startsWith("http")) return;
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith("skolecas.closed.")) localStorage.setItem(key, "1");
+        if (key.startsWith("skolecas.closed.") && /[^0]/.test(localStorage.getItem(key))) {
+          localStorage.setItem(key, "1");
+        }
       }
     });
     // Reset åpnet siden før skriptet var satt inn; last den på nytt, så alle faner starter likt.
@@ -295,10 +299,29 @@ describe("Webappen husker dokumentet per fane", {
       const offer = dialog(page, "Dokumentet er ikke lagret");
       await offer.waitFor();
       assert.equal(page.isClosed(), false, "fanen står");
+      await t.answerDownloads();
       const download = page.waitForEvent("download");
       await offer.getByRole("button", { name: "Last ned dokumentet", exact: true }).click();
-      await download;
+      assert.match((await download).suggestedFilename(), /\.skcas$/);
       await offer.waitFor({ state: "detached" });
+      // En egen nedlasting, ikke en lagring: ingen spørsmål om den, og dokumentet er ikke lagret.
+      await t.idle();
+      assert.equal(await dialog(page, "Ble filen lagret?").count(), 0);
+      assert.equal(await page.locator(".filstatus").innerText(), "Ikke lagret");
+    });
+
+    // En lukket fane som åpnes igjen, har fanens sessionStorage og markøren, men er ingen omlasting.
+    it("sletter kopien, og viser den ikke, når siden kommer tilbake uten omlasting", async () => {
+      const page = t.page;
+      await enter(page, "a := 5");
+      await kept(page, "kopien");
+      const before = await tabsIn(page);
+      await page.goto("about:blank");
+      await page.goto(t.url);
+      await ready(page);
+      assert.deepEqual(await outputs(page), []);
+      assert.ok(!(await tabsIn(page)).includes(before[0]), "kopien slettet");
+      assert.equal(await dialog(page, "Gjenopprette arbeid?").count(), 0);
     });
 
     it("sletter kopien når lukkingen er bekreftet, og tilbyr den ikke senere", async () => {
@@ -402,9 +425,91 @@ describe("Webappen husker dokumentet per fane", {
       const next = await newTab();
       await recover(next).getByRole("button", { name: "Ikke nå", exact: true }).click();
       await recover(next).waitFor({ state: "detached" });
-      await next.close();
+      // Også mens fanen som sa «ikke nå», er åpen.
       const again = await newTab();
       await recover(again).waitFor();
+    });
+
+    it("gjenoppretter ikke over ulagret arbeid i fanen, men i en ny", async () => {
+      const first = t.page;
+      await enter(first, "p := 1");
+      await kept(first, "kopien i fane 1");
+      const second = await newTab();
+      await enter(second, "a := 5");
+      await kept(second, "kopien i fane 2");
+      await crash(second);
+      await first.reload();
+      await ready(first);
+      await recover(first).waitFor();
+      await recover(first).getByText("Dette vinduet har ulagret arbeid").waitFor();
+      const restore = (page) =>
+        recover(page).getByRole("button", { name: "Gjenopprett", exact: true });
+      assert.equal(await restore(first).count(), 0);
+      await recover(first).getByRole("button", { name: "Ikke nå", exact: true }).click();
+      const third = await newTab();
+      await restore(third).click();
+      await until(async () => (await outputs(third)).join() === "a = 5", "dokumentet");
+      assert.deepEqual(await outputs(first), ["p = 1"], "fane 1 er urørt");
+    });
+
+    it("beholder kopien når den ikke lar seg flytte (fullt lager)", async () => {
+      await enter(t.page, "a := 5");
+      await kept(t.page, "kopien");
+      const id = (await tabsIn(t.page))[0];
+      await crash(t.page);
+      const next = await newTab();
+      await recover(next).waitFor();
+      await next.evaluate(() => {
+        IDBObjectStore.prototype.put = function () {
+          this.transaction.abort();
+        };
+      });
+      await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
+      await next.getByText("SkoleCAS fikk ikke plass til å gjenopprette kopien").waitFor();
+      assert.ok((await tabsIn(next)).includes(id), "originalen står");
+      assert.equal(await recover(next).count(), 1);
+      t.errors.length = 0;
+    });
+
+    // Motoren regner dokumentet som lagret, men eleven har ikke bekreftet at filen finnes.
+    it("tilbyr kopien etter krasj når nedlastingen ikke er bekreftet", async () => {
+      const page = t.page;
+      await t.answerDownloads();
+      await t.show("CAS");
+      await t.casEnter(1, "a := 5");
+      await until(async () => (await t.casRows()).length === 1, "rad 1");
+      await page.keyboard.press("Control+s");
+      const confirm = dialog(page, "Ble filen lagret?");
+      await confirm.getByRole("button", { name: "Nei, ikke lagret", exact: true }).click();
+      // Kopien etter lagringen tas 300 ms etter endringen.
+      await page.waitForTimeout(1000);
+      assert.deepEqual(
+        (await stored(page)).map((record) => record.dirty),
+        [true],
+      );
+      await crash(page);
+      const next = await newTab();
+      await recover(next).waitFor();
+    });
+
+    // Kopien har egne appvalg og egen visning, som grensesnittet må hente etter gjenopprettingen.
+    it("viser appvalgene og visningen fra den gjenopprettede kopien", async () => {
+      const page = t.page;
+      const settings = await call(page, "app_settings");
+      await call(page, "set_app_settings", { settings: { ...settings, dyslexia: true } });
+      await t.show("Regneark");
+      await enter(page, "a := 5");
+      await kept(page, "kopien");
+      await crash(page);
+      const next = await newTab();
+      await recover(next).waitFor();
+      const dyslexia = () => next.evaluate(() => "dysleksi" in document.documentElement.dataset);
+      const sheet = () =>
+        next.getByRole("tab", { name: "Regneark", exact: true }).getAttribute("aria-selected");
+      assert.equal(await dyslexia(), false);
+      assert.notEqual(await sheet(), "true");
+      await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
+      await until(async () => (await dyslexia()) && (await sheet()) === "true", "valg og visning");
     });
 
     it("tilbyr ikke en fane uten ulagrede endringer", async () => {

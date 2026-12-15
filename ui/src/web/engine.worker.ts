@@ -73,11 +73,28 @@ function watch(running: Engine) {
 /** Det siden følger etter hvert kall: om noe er ulagret, og id-en neste oppgave får. */
 const after = (running: Engine) => ({ dirty: running.dirty(), nextTask: running.task_mark() });
 
+/** En kopi av dokumentet som fil, uten at motoren lagrer (siden laster den ned). */
+function copyDocument(running: Engine, id: number) {
+  const copy = running.snapshot();
+  const failed = "error" in copy;
+  post(
+    {
+      type: "reply",
+      id,
+      reply: failed ? `{"error":${copy.error}}` : '{"ok":null}',
+      files: failed ? [] : [{ name: "", bytes: copy.document }],
+      ...after(running),
+    },
+    failed ? [] : [copy.document.buffer],
+  );
+}
+
 function run(message: ToWorker) {
   if (message.type !== "call" || !engine) return;
   const running = engine;
   try {
-    if (message.fileCommand) {
+    if (message.command === "web_download") copyDocument(running, message.id);
+    else if (message.fileCommand) {
       const { reply, files } = running.call_file(
         message.command,
         message.args,

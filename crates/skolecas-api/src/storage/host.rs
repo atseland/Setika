@@ -524,6 +524,35 @@ mod tests {
         assert!(restored.dirty());
     }
 
+    // Oppgavelisten og dokumenthodet er innhold, selv uten noe i oppgavene.
+    #[test]
+    fn a_restored_task_list_or_header_is_unsaved() {
+        let renamed: fn(&mut Host) = |host| {
+            let id = host.active_task_id();
+            host.task_rename(id, "Oppgave 1a").unwrap();
+        };
+        let added: fn(&mut Host) = |host| {
+            host.task_add(None).unwrap();
+        };
+        let candidate: fn(&mut Host) = |host| host.tasks.header.candidate = "1234".to_owned();
+        let subject: fn(&mut Host) = |host| host.tasks.header.subject = "R1".to_owned();
+        let date: fn(&mut Host) = |host| host.tasks.header.date = "15.12.2026".to_owned();
+        for (what, change) in [
+            ("navn", renamed),
+            ("oppgave", added),
+            ("kandidat", candidate),
+            ("fag", subject),
+            ("dato", date),
+        ] {
+            let mut used = Host::new(None);
+            change(&mut used);
+            let mut restored = Host::new(None);
+            restored.restore_copy(&used.to_document().unwrap()).unwrap();
+            restored.forget_changes_if_blank();
+            assert!(restored.dirty(), "{what}");
+        }
+    }
+
     fn temp_file(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("skolecas-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
