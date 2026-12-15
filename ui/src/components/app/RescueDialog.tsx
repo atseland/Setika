@@ -6,13 +6,15 @@ import Dialog from "../common/Dialog";
 
 /**
  * Webappen: en ny motor kunne ikke bygge opp kopien av dokumentet (L5-C-6). Kopien beholdes til
- * eleven har lastet den ned og sagt seg ferdig, eller forkastet den; ingen annen vei lukker dialogen.
+ * eleven har forkastet den uttrykkelig, eller har svart ja på at nedlastingen ble lagret: siden får
+ * ikke vite om nettleserens lagring ble avbrutt, så en nedlasting alene forkaster ingenting.
  */
 export default function RescueDialog() {
-  const [saved, setSaved] = createSignal<string>();
+  /** Navnet på filen siden har startet nedlastingen av; satt mens eleven skal bekrefte lagringen. */
+  const [asked, setAsked] = createSignal<string>();
   const close = () => {
     rescueDiscard();
-    setSaved(undefined);
+    setAsked(undefined);
     setRescue(undefined);
   };
   return (
@@ -20,22 +22,36 @@ export default function RescueDialog() {
       {(reason) => (
         <Dialog title={t("engine.rescue.title")}>
           <p>
-            {saved() === undefined
+            {asked() === undefined
               ? t("engine.rescue.text", { reason: reason() })
-              : t("engine.rescue.downloaded", { name: saved() ?? "" })}
+              : t("engine.rescue.asked", { name: asked() ?? "" })}
           </p>
           <div class="actions">
-            <button type="button" class="leading" onClick={close}>
-              {saved() === undefined ? t("engine.rescue.discard") : t("engine.rescue.done")}
-            </button>
-            <button
-              type="button"
-              class="tekstknapp primar"
-              autofocus
-              onClick={() => setSaved(rescueDownload())}
+            <Show
+              when={asked() !== undefined}
+              fallback={
+                <>
+                  <button type="button" class="leading" onClick={close}>
+                    {t("engine.rescue.discard")}
+                  </button>
+                  <button
+                    type="button"
+                    class="tekstknapp primar"
+                    autofocus
+                    onClick={() => setAsked(rescueDownload())}
+                  >
+                    {t("engine.rescue.download")}
+                  </button>
+                </>
+              }
             >
-              {t("engine.rescue.download")}
-            </button>
+              <button type="button" class="leading" onClick={() => setAsked(undefined)}>
+                {t("engine.rescue.no")}
+              </button>
+              <button type="button" class="tekstknapp primar" autofocus onClick={close}>
+                {t("engine.rescue.yes")}
+              </button>
+            </Show>
           </div>
         </Dialog>
       )}

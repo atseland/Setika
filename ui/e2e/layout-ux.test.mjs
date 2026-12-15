@@ -650,9 +650,7 @@ describe("Layout og navigasjon", () => {
       assert.equal(await now(), 580);
     });
 
-    it("følger dokumentet, og et nytt dokument får standardbredden", {
-      skip: NO_RELOAD,
-    }, async () => {
+    it("følger dokumentet, og et nytt dokument får standardbredden", async () => {
       await size(1440, 900);
       await splitter().focus();
       await t.page.keyboard.press("ArrowRight");
@@ -663,6 +661,8 @@ describe("Layout og navigasjon", () => {
           (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "cas" && p.size === 620),
         "at bredden er lagret i dokumentet",
       );
+      // Resten krever at dokumentet overlever omlasting; webappen husker ingenting (docs/webapp.md).
+      if (NO_RELOAD) return;
       await t.reload();
       await splitter().waitFor();
       assert.equal(await now(), 620);

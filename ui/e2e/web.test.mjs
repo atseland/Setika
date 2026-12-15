@@ -1138,6 +1138,22 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped.includes(e)));
   });
 
+  /** Er filen i arbeidsmappen lagret med disse bytene (kommaskilt)? */
+  const savedAs = (name, bytes) => {
+    try {
+      return [...readFileSync(join(t.work, name))].join() === bytes;
+    } catch {
+      return false;
+    }
+  };
+  /** Ber siden nettleseren om å spørre før den lukkes? (`beforeunload`, uten å lukke den.) */
+  const closingAsks = () =>
+    t.page.evaluate(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+
   // E36 (2), L5-C-6: en kopi den nye motoren ikke kan bygge opp, skal ikke gå tapt. Testen legger en
   // ødelagt kopi inn som den siste (workeren melder `snapshot`, som siden tar imot) og lar så motoren stoppe.
   it("beholder kopien og tilbyr den som nedlasting når gjenopprettingen feiler", async () => {
@@ -1168,16 +1184,73 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
     const file = await saved;
     assert.equal(file.suggestedFilename(), "SkoleCAS-kopi.skcas");
-    await dialog.getByText("Kopien er lastet ned").waitFor();
-    await t.until(() => {
-      try {
-        return [...readFileSync(join(t.work, "SkoleCAS-kopi.skcas"))].join() === "7,8,9";
-      } catch {
-        return false;
-      }
-    }, "kopien ble lagret med innholdet fra kopien");
-    await dialog.getByRole("button", { name: "Ferdig", exact: true }).click();
+    const question = dialog.getByText("Ble filen lagret?");
+    await question.waitFor();
+    await t.until(() => savedAs("SkoleCAS-kopi.skcas", "7,8,9"), "kopien ble lagret med innholdet");
+    // Siden vet ikke om lagringen ble avbrutt: Esc og Nei forkaster ingenting.
+    await t.page.keyboard.press("Escape");
+    await question.waitFor();
+    await dialog.getByRole("button", { name: "Nei, last ned på nytt", exact: true }).click();
+    await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).waitFor();
+    const again = t.page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
+    await again;
+    await question.waitFor();
+    // Kopien står også mot lukking til eleven har svart ja.
+    assert.equal(await closingAsks(), true, "spør ved lukking mens kopien står");
+    await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
+    expectStops(1);
+  });
+
+  // F3 (W32): en gyldig kopi som ikke kan bygges opp av en annen grunn (innstillingene er ødelagt).
+  // Testen tar den ekte kopien fra motoren, ødelegger bare innstillingene og lar motoren stoppe;
+  // den nedlastede filen er dokumentet, og kan åpnes med elevens innhold.
+  it("tilbyr en gyldig kopi som kan åpnes, når gjenopprettingen feiler av en annen grunn", async () => {
+    await t.show("CAS");
+    const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
+    assert.ok(engine, "fant ikke motorens worker");
+    // Husk siste kopi motoren melder, før siden får den.
+    await engine.evaluate(() => {
+      const post = self.postMessage.bind(self);
+      self.postMessage = (message, transfer) => {
+        if (message?.type === "snapshot") self.__copy = Array.from(message.snapshot.document);
+        post(message, transfer);
+      };
+    });
+    await t.casEnter(1, "a := 5");
+    await t.until(async () => (await t.casRows()).length === 1, "rad 1");
+    await t.idle();
+    await t.until(() => engine.evaluate(() => self.__copy?.length > 0), "en kopi fra motoren");
+    const copy = await engine.evaluate(() => self.__copy);
+    await engine.evaluate(() => {
+      self.postMessage({
+        type: "snapshot",
+        snapshot: {
+          document: new Uint8Array(self.__copy),
+          settings: "ikke json",
+          dirty: true,
+          active: 0,
+        },
+      });
+      self.postMessage({ type: "crashed", reason: "test" });
+    });
+    const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
+    await dialog.getByText("Ble filen lagret?").waitFor();
+    await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    const bytes = readFileSync(join(t.work, "SkoleCAS-kopi.skcas"));
+    assert.ok(bytes.length > 3, "filen er et dokument");
+    assert.equal([...bytes].join(), copy.join(), "filen er kopien motoren tok");
+    // Filen åpnes i den nye (tomme) motoren, og raden til eleven er der.
+    await t.rpc("test_set_dialog_path", { name: "SkoleCAS-kopi.skcas" });
+    await t.rpc("open", {});
+    await t.until(
+      async () => (await t.casRows())[0]?.output?.text === "a = 5",
+      "elevens rad i den åpnede kopien",
+    );
     expectStops(1);
   });
 
