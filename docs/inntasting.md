@@ -6,7 +6,7 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 ## Prinsipper (bruker)
 - Regnemotoren skal ikke gjøre det faglige for eleven. Den fjerner friksjon i inntastingen.
   Kontinuitet i et punkt: eleven definerer f, setter de to ensidige grensene lik hverandre og løser. Det finnes ingen `Kontinuerlig`-kommando.
-- **R1.** Vanlige parenteser er de eneste klammene eleven må skrive. `{}` og `[]` er aldri påkrevd.
+- **R1.** Vanlige parenteser er de eneste klammene eleven må skrive. `{}` og `[]` er aldri påkrevd. Unntak fra 2026-12-15: `[a, b]` er vektor (Q3 under). At `Vektor((3, 4))` fortsatt gir samme vektor, så `[]` aldri er påkrevd, er et forslag.
 - **R2.** Komma skiller elementer. Semikolon skiller grupper, både rader (delt forskrift, matrise) og «hva» fra «hvordan» i en kommando.
   Valgene står alltid etter semikolon (`Deriver(f; x)`, U1); komma foran valgene gir en feilmelding med riktig skrivemåte, også med bare ett element foran (`Deriver(f, x)`).
 - **R3.** `{…}` godtas, men kreves aldri. Svar viser `{…}` der matematikken bruker det (løsningsmengde).
@@ -23,14 +23,19 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 | Likningssett | `Løs(x + y = 2, x − y = 0)` |
 | Velge ukjente | `Løs(a x + y = 2, x − y = 0; a, x, y)`. Uten `;` gjetter motoren stille. |
 | Søkeintervall | som betingelse i settet: `Løs(sin(x) = 1/2, 0 <= x <= 2π)` (formen `x, a, b` fjernes) |
-| NLøs | som Løs. Startverdien fjernes. Området gis som betingelse: `NLøs(sin(x) = 0.5, 6 <= x <= 12)` |
+| NLøs | alias for `Løs` (A9, bruker 2026-12-15). Finner `Løs` ingen eksakt løsning, svarer den med et tallsvar merket ≈ og merknaden «ingen eksakt løsning funnet». Området gis som betingelse: `Løs(sin(x) = 0.5, 6 <= x <= 12)`. |
 | Delt forskrift | `f(x) := x² − 1, x < −1; 1 − x², −1 <= x < 1; x² − 1, x >= 1` |
 | Én bit (definisjonsmengde) | `f(x) := x², 0 <= x < 5` (uendret, én rad) |
 | Rekke og sum | `Sum(k²; k, 1, 10)`. `Sum(1, 2, 3)` summerer tallene. Det samme gjelder `Produkt` og `Følge(2n + 1; 0 <= n <= 5)`. |
 | Regresjon | punkter `RegLin((0, 1), (1, 3))`, kolonner `RegLin(0, 1, 2; 1, 3, 4)`, grad `RegPoly((0, 1), (1, 3), (2, 9); 2)` |
 | Liste som verdi | `l := Liste(1, 2, 3)`. Ingen nakne komma-lister, som også beskytter mot desimalkomma. |
 | Matrise | `Matrise(1, 2; 3, 4)` |
-| Intervall | som ulikhet `0 <= x < 5`. `[a, b]`, `⟨a, b⟩` og `x ∈ …`/`D_f = …` i definisjonsmengde er fortsatt lov. |
+| Intervall (Q3, bruker 2026-12-15) | bare som ulikhet: `0 <= x < 5`, `x >= 3, x < 7`. Ulikheten er språket eleven oversetter bokens intervaller til. `x ∈ [a, b]`, `⟨a, b⟩` og `D_f = …` i inndata gir en feil med riktig form («Skriv 0 <= x <= 5»). Svar viser intervaller som ulikheter. |
+| Vektor (Q3, Q4, bruker 2026-12-15) | `[3, 4]` og `[1, 2, 3]`, i inndata og i svar og PDF. `[[1, 2], [3, 4]]` er en matrise. Fra punkter: `Vektor(A, B)`; posisjonsvektoren: `Vektor(A)`. |
+| Punkt og vektor (Q5, Q8, bruker 2026-12-15) | notasjonen avgjør: `(a, b)` er et punkt, `[a, b]` en vektor. Punkt + vektor gir et punkt, tall · vektor gir en vektor (`2u`). `A + B` gir en feil. `B − A` gir hintet «Skriv Vektor(A, B)». Appen regner bare i euklidsk rom, aldri affint (bruker). |
+| Lengde mellom punkter (Q7, Q8, bruker 2026-12-15) | `AB`, der A og B er punkter, er lengden av linjestykket. Det gjelder også med O: ingen origo-regel, ingen unntak i motoren. Vektoren skrives `AB := Vektor(A, B)`; elevens egen definisjon av `AB` går foran lengden. |
+| Gangetegn mellom bokstaver (Q2 = B, bruker 2026-12-15) | `2x` er lov, og mellomrom er gange (`a x`). Mellom to bokstaver kreves ellers `*` eller mellomrom. Unntak: én bokstav ganger x, y eller funksjonens egen variabel leses som produkt (`ax`, `kx`, `by`, `xy`, `kt` i `f(t) := a e^(kt)`). Andre ukjente navn med flere bokstaver gir en feil med rett-knapp: «Ukjent navn ab. Mente du a*b?». |
+| Desimalkomma i et par (A1/Q1, bruker 2026-12-15) | `(1200 + 0,45x)` gir et par og hintet «Tolket som et par. Mente du 0.45? Bruk punktum». Hintet kommer bare når sifferet foran kommaet står etter et regnetegn i samme del av paret. `(1, 2)`, `(1,2)` og `3*(1,2)` får ikke hint. Utvider O1 under. |
 | Regneark | følger Excel som før (`;` = argumentskille). Egen verden. |
 | Tierpotens (B18, brukerens valg 2026-12-13) | skrives `2*10^(-3)`, og e-notasjon leses som det samme: `1e-8`, `2E3`, `2e-3`, `1.5e10`. Bare et tall direkte fulgt av `e`/`E` og et heltall med valgfritt fortegn, uten mellomrom. Svar og visning skriver `10^n`, aldri `e`. `2e`, `2e+x`, `e^2`, `2*e-3`, `2 e-3` og `xe-3` har Eulers tall; med en bokstav rett etter eksponenten (`2e3x`, `2e-3x`) er det heller ingen e-notasjon (forslag fra implementereren, samme regel som regnearkets formler). Regnearkets formler ber fortsatt eleven velge (`cell.exponent`). |
 
@@ -47,7 +52,7 @@ Gjelder CAS-raden og kalkulatoren. Regnearket beholder Excel-navnene, men regner
 
 Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` og `Varians` (deler på n), `UtvalgStandardavvik` og `VariansUtvalg` (deler på n − 1) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte.
 
-**Brukerens valg O1 (E31, 2026-12-12).** Komma skiller fortsatt argumenter. CAS og kalkulatoren viser svaret og et klikkbart forslag når to tall i en slik kommando står tett rundt kommaet. `Sum(2,5, 4)` gir 11 og forslaget `Sum(2.5, 4)`. Etter klikk gir det 6.5. `Sum(2, 5, 4)` gir 11 uten forslag. Forslaget gjelder ikke komma inni lister, koordinater eller indeksgrenser etter semikolon.
+**Brukerens valg O1 (E31, 2026-12-12).** Komma skiller fortsatt argumenter. CAS og kalkulatoren viser svaret og et klikkbart forslag når to tall i en slik kommando står tett rundt kommaet. `Sum(2,5, 4)` gir 11 og forslaget `Sum(2.5, 4)`. Etter klikk gir det 6.5. `Sum(2, 5, 4)` gir 11 uten forslag. Forslaget gjelder ikke komma inni lister, koordinater eller indeksgrenser etter semikolon, bortsett fra hintet for et par i tabellen over (A1, 2026-12-15).
 
 ## Delt forskrift: modell K2 (bruker)
 Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden fra P1. `Node` i skolecas-cas endres ikke.
