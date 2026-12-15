@@ -294,7 +294,7 @@ fn inside(bounds: &Value, x: f64, y: f64) -> bool {
 #[test]
 fn the_figure_shows_the_rows_objects_and_what_they_build_on() {
     let mut host = Host::new(None);
-    for text in ["a)", "A := (1, 2)", "b)", "B := A + (10, 0)", "c)", "2 + 3"] {
+    for text in ["a)", "A := (1, 2)", "b)", "B := A + [10, 0]", "c)", "2 + 3"] {
         put(&mut host.session, text);
     }
     let v = view(&mut host);

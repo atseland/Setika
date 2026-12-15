@@ -1,4 +1,4 @@
-//! Vektorer som tupler i CAS-radene: 2D og 3D, eksakt og symbolsk.
+//! Punkter og vektorer i CAS-radene: 2D og 3D, eksakt og symbolsk.
 
 use serde_json::to_value;
 use skolecas_api::{CasMode, CasResult, Session, SurfaceKind};
@@ -83,8 +83,8 @@ fn space(rows: &[&str]) -> String {
 #[test]
 fn arithmetic_on_vectors_in_the_plane() {
     for (rows, expected) in [
-        (&["abs((3, 4) - (1, 1))"][..], "sqrt(13)"),
-        (&["abs((2a, 1 - a))"], "sqrt(4*a^2 + (1 - a)^2)"),
+        (&["abs([3, 4] - [1, 1])"][..], "sqrt(13)"),
+        (&["abs([2a, 1 - a])"], "sqrt(4*a^2 + (1 - a)^2)"),
         // Et punkt eller en liste av punkter er ikke regning; listen har navnet grafikken gir den.
         (&["{(1, 2), (3, 4)}"], "liste1 = {(1, 2), (3, 4)}"),
     ] {
@@ -95,10 +95,10 @@ fn arithmetic_on_vectors_in_the_plane() {
 #[test]
 fn arithmetic_on_vectors_in_space() {
     for (rows, expected) in [
-        (&["(1, 2, 3) + 2 (0, 1, 1)"][..], "(1, 4, 5)"),
-        (&["2 (1, 2, 3) - (1, 1, 1)"], "(1, 3, 5)"),
-        (&["(2, 4, 6) / 2"], "(1, 2, 3)"),
-        (&["-(1, 2, 3)"], "(-1, -2, -3)"),
+        (&["[1, 2, 3] + 2 [0, 1, 1]"][..], "[1, 4, 5]"),
+        (&["2 [1, 2, 3] - [1, 1, 1]"], "[1, 3, 5]"),
+        (&["[2, 4, 6] / 2"], "[1, 2, 3]"),
+        (&["-[1, 2, 3]"], "[-1, -2, -3]"),
         // Punktet får navnet «A» i 3D-grafikken, og raden sier det.
         (&["(1, 2, 3)"], "A = (1, 2, 3)"),
     ] {
@@ -120,20 +120,20 @@ fn mixed_dimensions_are_refused_by_the_room() {
 fn lengths_and_products_in_space() {
     for (rows, expected) in [
         // Lengden er 7, ikke antall komponenter (3).
-        (&["abs((2, 3, 6))"][..], "7"),
-        (&["u := (2, 3, 6)", "Lengde(u)"], "7"),
-        (&["Skalarprodukt((1, 2, 3), (2, -1, 1))"], "3"),
-        (&["u := (1, 2, 3)", "v := (4, 5, 6)", "u · v"], "32"),
-        (&["(1, 2, 3) × (4, 0, -1)"], "(-2, 13, -8)"),
-        (&["u := (2, 3, 6)", "v := (1, 0, 0)", "u × v"], "(0, 6, -3)"),
-        (&["u := (2, 3, 6)", "v := (1, 0, 0)", "Kryssprodukt(u, v)"], "(0, 6, -3)"),
+        (&["abs([2, 3, 6])"][..], "7"),
+        (&["u := [2, 3, 6]", "Lengde(u)"], "7"),
+        (&["Skalarprodukt([1, 2, 3], [2, -1, 1])"], "3"),
+        (&["u := [1, 2, 3]", "v := [4, 5, 6]", "u · v"], "32"),
+        (&["[1, 2, 3] × [4, 0, -1]"], "[-2, 13, -8]"),
+        (&["u := [2, 3, 6]", "v := [1, 0, 0]", "u × v"], "[0, 6, -3]"),
+        (&["u := [2, 3, 6]", "v := [1, 0, 0]", "Kryssprodukt(u, v)"], "[0, 6, -3]"),
         (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
-        (&["Enhetsvektor((2, 3, 6))"], "(2/7, 3/7, 6/7)"),
-        (&["Projeksjon((1, 2, 3), (1, 0, 0))"], "(1, 0, 0)"),
+        (&["Enhetsvektor([2, 3, 6])"], "[2/7, 3/7, 6/7]"),
+        (&["Projeksjon([1, 2, 3], [1, 0, 0])"], "[1, 0, 0]"),
         // Vektoren får navnet grafikken gir den, og raden sier det (V1).
-        (&["Vektor((1, 2, 3), (4, 6, 8))"], "u = (3, 4, 5)"),
-        (&["Vinkel((1, 0, 0), (0, 1, 0))"], "π/2"),
-        (&["Vinkel((1, 1, 0), (1, 0, 0))"], "π/4"),
+        (&["Vektor((1, 2, 3), (4, 6, 8))"], "u = [3, 4, 5]"),
+        (&["Vinkel([1, 0, 0], [0, 1, 0])"], "π/2"),
+        (&["Vinkel([1, 1, 0], [1, 0, 0])"], "π/4"),
     ] {
         assert_eq!(space(rows), expected, "{rows:?}");
     }
@@ -143,15 +143,15 @@ fn lengths_and_products_in_space() {
 fn lengths_and_products_in_the_plane() {
     for (rows, expected) in [
         // × er bare vektorproduktet av to romvektorer; · er gange og skalarprodukt.
-        (&["(1, 2) · (3, 4)"][..], "11"),
-        (&["(1, 2) × (3, 4)"], "ERR cas.crossProduct"),
+        (&["[1, 2] · [3, 4]"][..], "11"),
+        (&["[1, 2] × [3, 4]"], "ERR cas.crossProduct"),
         (&["2 × 3"], "ERR cas.crossProduct"),
         (&["2 × x"], "ERR cas.crossProduct"),
         (&["a × b"], "ERR cas.crossProduct"),
         (&["Avstand((1, 1), (4, t))"], "sqrt((1 - t)^2 + 9)"),
         // En romvektor hører til 3D, også som ledd i regning (Q7).
-        (&["(1, 2, 3) × (4, 0, -1)"], "ERR plane.spaceVector"),
-        (&["Skalarprodukt((1, 2, 3), (2, -1, 1))"], "ERR plane.spaceVector"),
+        (&["[1, 2, 3] × [4, 0, -1]"], "ERR plane.spaceVector"),
+        (&["Skalarprodukt([1, 2, 3], [2, -1, 1])"], "ERR plane.spaceVector"),
     ] {
         assert_eq!(run(rows), expected, "{rows:?}");
     }
@@ -189,24 +189,24 @@ fn calculus_on_vector_valued_functions() {
 fn solving_with_vectors() {
     for (rows, expected) in [
         (&["Løs(Avstand((1, 1), (4, t)) = 5; t)"][..], "t = -3 ∨ t = 5"),
-        (&["Løs(a (1, 2) + b (3, 1) = (5, 5); a, b)"], "a = 2, b = 1"),
-        (&["Løs((a, 2b) = (3, 8); a, b)"], "a = 3, b = 4"),
+        (&["Løs(a [1, 2] + b [3, 1] = [5, 5]; a, b)"], "a = 2, b = 1"),
+        (&["Løs([a, 2b] = [3, 8]; a, b)"], "a = 3, b = 4"),
         (
-            &["Ekstremalpunkt(abs((2a, 3 - a) - (2 - a, a)))"],
+            &["Ekstremalpunkt(abs([2a, 3 - a] - [2 - a, a]))"],
             "{Bunnpunkt = (12/13, 5*sqrt(13)/13)}",
         ),
     ] {
         assert_eq!(run(rows), expected, "{rows:?}");
     }
     for (rows, expected) in [
-        (&["Løs(Skalarprodukt((5, 3 + t, -7), (2t, -3, 5)) = 0; t)"][..], "t = 44/7"),
-        (&["Løs(abs((1, t, 2)) = 3; t)"], "t = -2 ∨ t = 2"),
+        (&["Løs(Skalarprodukt([5, 3 + t, -7], [2t, -3, 5]) = 0; t)"][..], "t = 44/7"),
+        (&["Løs(abs([1, t, 2]) = 3; t)"], "t = -2 ∨ t = 2"),
     ] {
         assert_eq!(space(rows), expected, "{rows:?}");
     }
-    // |(t, 2t - 1)| = 5 gir 5t² - 4t - 24 = 0; begge røttene stemmer når de settes inn.
+    // |[t, 2t - 1]| = 5 gir 5t² - 4t - 24 = 0; begge røttene stemmer når de settes inn.
     assert_eq!(
-        run(&["Løs(abs((t, 2t - 1)) = 5; t)"]),
+        run(&["Løs(abs([t, 2t - 1]) = 5; t)"]),
         "t = 2/5 - 2*sqrt(31)/5 ∨ t = 2/5 + 2*sqrt(31)/5"
     );
     assert_eq!(run(&["Simplify(5 ((2 + 2 sqrt(31))/5)^2 - 4 (2 + 2 sqrt(31))/5 - 24)"]), "0");
@@ -214,10 +214,10 @@ fn solving_with_vectors() {
 
 #[test]
 fn a_vector_answer_has_decimals_in_numeric_mode() {
-    let rows = ["(1, 2, 3) / 3"];
+    let rows = ["[1, 2, 3] / 3"];
     assert_eq!(
         run_on(SurfaceKind::Space, CasMode::Numeric, &rows),
-        "(0.3333333333, 0.6666666667, 1)"
+        "[0.3333333333, 0.6666666667, 1]"
     );
 }
 
@@ -281,5 +281,39 @@ fn approximate_rows_show_decimals_not_fractions() {
         let text = row.output.map(|o| o.text).unwrap_or_default();
         assert!(text.contains(want) && !text.contains("/50"), "{input}: {text}");
         assert!(!text.contains("2.718"), "{text}");
+    }
+}
+
+#[test]
+fn point_distance_is_scoped_to_the_row() {
+    let mut s = Session::new();
+    for (i, text) in
+        ["A := (1,2)", "B := (4,6)", "d := AB", "AB := Vektor(A,B)", "2d", "AB"].iter().enumerate()
+    {
+        s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let result = |s: &Session, i: usize| s.cas_rows()[i].output.as_ref().unwrap().text.clone();
+    assert_eq!(result(&s, 4), "10");
+    assert_eq!(result(&s, 5), "[3, 4]");
+    s.cas_eval(4, "AB := 7", CasMode::Exact);
+    assert_eq!(result(&s, 4), "10");
+    assert_eq!(result(&s, 5), "7");
+    assert!(s.cas_delete(4));
+    assert_eq!(result(&s, 3), "10");
+    assert_eq!(result(&s, 4), "5");
+}
+
+#[test]
+fn point_and_vector_results() {
+    for (input, expected) in [
+        ("2u", "[6, 8]"),
+        ("A+B", "ERR cas.pointSum"),
+        ("B-A", "ERR cas.pointDifference"),
+        ("2A", "ERR cas.pointProduct"),
+        ("A*B", "ERR cas.pointProduct"),
+        ("u", "[3, 4]"),
+        ("A", "(1, 2)"),
+    ] {
+        assert_eq!(run(&["A := (1,2)", "B := (4,6)", "u := [3,4]", input]), expected, "{input}");
     }
 }

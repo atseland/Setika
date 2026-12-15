@@ -52,6 +52,9 @@ fn corner_point(
 ) -> Option<skolecas_geo::geom::Point2> {
     let env = CornerEnv { c, definitions, depth };
     match corner {
+        Expr::Call { args, .. } if corner.vector_items().is_some() => {
+            corner_point(&args[0], c, definitions, depth)
+        }
         Expr::Tuple(xy) if xy.len() == 2 => {
             let at = |e| skolecas_expr::eval_f64(e, &env).ok();
             Some(skolecas_geo::geom::Point2::new(at(&xy[0])?, at(&xy[1])?))

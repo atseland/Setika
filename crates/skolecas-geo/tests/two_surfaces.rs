@@ -79,7 +79,7 @@ fn a_point_with_two_coordinates_is_a_plane_point_with_a_rewrite() {
         ("(-1.5, 2)", "(-1.5, 2, 0)"),
         ("Plan((0, 0), (1, 0), (0, 1))", "Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))"),
         ("Avstand((0, 0), (3, 4))", "Avstand((0, 0, 0), (3, 4, 0))"),
-        ("Vektor((1, 2))", "Vektor((1, 2, 0))"),
+        ("Vektor((1, 2))", "[1, 2, 0]"),
     ] {
         let Err(GeoError::InvalidExpression(m)) = row(Space, text) else { panic!("{text}") };
         assert_eq!(m.code, "space.planePoint", "{text}");
@@ -101,8 +101,8 @@ fn space_values_in_2d_say_they_can_move_to_3d() {
         "Midtpunkt((0, 0, 0), (2, 2, 2))",
         "Avstand((0, 0, 0), (1, 1, 1))",
         "Kurve(cos(t), sin(t), t, t, 0, 6)",
-        "f(u, v) = (u, v, u v)",
-        "m = Flate((u, v, u v), u, 0, 1, v, 0, 1)",
+        "f(u, v) = (u, v, u*v)",
+        "m = Flate((u, v, u*v), u, 0, 1, v, 0, 1)",
         "Kube((0, 0, 0), (1, 0, 0))",
         "Volum(Kube((0, 0, 0), (1, 0, 0)))",
     ] {
@@ -329,7 +329,7 @@ fn the_rewrite_keeps_the_vector_type_where_it_is_needed() {
     let text = "Vinkel((1, 0), (0, 1))";
     assert_eq!(kinds(Plane, text), [K::Angle]);
     let rewrite = rewrite_of(Space, text).expect("et forslag");
-    assert_eq!(rewrite, "Vinkel(Vektor((1, 0, 0)), Vektor((0, 1, 0)))");
+    assert_eq!(rewrite, "Vinkel([1, 0, 0], [0, 1, 0])");
     assert_eq!(kinds(Space, &rewrite), [K::Angle]);
 }
 

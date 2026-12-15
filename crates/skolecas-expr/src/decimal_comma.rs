@@ -82,24 +82,52 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<usize>> {
                     && matches!(&tokens[i - 1].tok, Tok::Name { name, .. }
                     if matches!(find_any_case(Owner::List, name).map(|cmd| cmd.op),
                         Some(Op::List(op)) if op.summarizes()));
-                stack.push((summary, changes.len()));
+                let command = i.checked_sub(1).and_then(|j| match &tokens[j].tok {
+                    Tok::Name { name, .. } => Some(name),
+                    _ => None,
+                });
+                let sensitive = command.is_some_and(|name| {
+                    crate::commands::named(name).any(|c| {
+                        matches!(
+                            c.op,
+                            Op::Cas(crate::commands::CasOp::Solve) | Op::Distribution { .. }
+                        )
+                    })
+                });
+                stack.push((summary, changes.len(), sensitive, command.is_none()));
             }
-            Tok::LBrack | Tok::LBrace | Tok::LAngle => stack.push((false, changes.len())),
+            Tok::LBrack | Tok::LBrace | Tok::LAngle => {
+                stack.push((false, changes.len(), false, false));
+            }
             Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => {
                 stack.pop()?;
             }
             // Semikolon skiller f.eks. summetegnets uttrykk fra indeks og grenser.
             Tok::Semi => {
-                if let Some((active, start)) = stack.last_mut() {
+                if let Some((active, start, sensitive, pair)) = stack.last_mut() {
                     if *active {
                         changes.truncate(*start);
                     }
                     *active = false;
+                    *sensitive = false;
+                    *pair = false;
                 }
             }
             Tok::Comma
-                if matches!(stack.last(), Some((true, _)))
-                    && matches!(tokens[i - 1].tok, Tok::Num(_))
+                if stack.last().is_some_and(|&(summary, _, sensitive, pair)| {
+                    summary
+                        || (sensitive
+                            && (src[token.span.start..].starts_with(',')
+                                && src[..token.span.start].ends_with('0')
+                                && at(src, token.span.start)
+                                    .is_some_and(|v| v.corrected.starts_with("0."))))
+                        || (pair
+                            && i >= 2
+                            && matches!(
+                                tokens[i - 2].tok,
+                                Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash
+                            ))
+                }) && matches!(tokens[i - 1].tok, Tok::Num(_))
                     && matches!(tokens.get(i + 1)?.tok, Tok::Num(_) | Tok::Scientific { .. }) =>
             {
                 changes.push(token.span.start);
@@ -135,6 +163,9 @@ mod tests {
     fn only_unspaced_summary_arguments_offer_decimals() {
         use super::summary_decimal_suggestion as suggest;
         for (input, wanted) in [
+            ("(1200 + 0,45x)", "(1200 + 0.45x)"),
+            ("Binomisk(10,0,3,2)", "Binomisk(10,0.3,2)"),
+            ("Løs(0,5x=30;x)", "Løs(0.5x=30;x)"),
             ("Maks(2,5)", "Maks(2.5)"),
             ("Sum(2,5, 4)", "Sum(2.5, 4)"),
             ("Snitt(1,5, 2,5)", "Snitt(1.5, 2.5)"),

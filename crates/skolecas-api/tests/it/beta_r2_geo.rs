@@ -46,10 +46,17 @@ fn a_polygon_closed_with_its_first_corner_has_an_area() {
 /// L3-G-2: et hjørne skrevet som regnestykke omgår ikke kontrollen av kryssende mangekanter.
 #[test]
 fn computed_corners_are_checked_for_crossings() {
-    for corner in ["(4,3)", "(2,1)+(2,2)", "2*(2,1.5)", "(2,1.5)*2", "(8,6)/2", "-(-4,-3)"] {
+    for corner in [
+        "(4,3)",
+        "(2,1)+[2,2]",
+        "(0,0)+2*[2,1.5]",
+        "(0,0)+[2,1.5]*2",
+        "(0,0)+[8,6]/2",
+        "(0,0)-[-4,-3]",
+    ] {
         let text = format!("Areal(Mangekant((0,0),{corner},(0,3),(1,0)))");
         assert_eq!(code(&last(&[&text])).as_deref(), Some("geo.polygonCrosses"), "{text}");
     }
     // Det samme hjørnet i en enkel mangekant gir arealet.
-    assert_eq!(answer(&last(&["Areal(Mangekant((0,0),(1,0),(2,1)+(2,2),(0,3)))"])), "15/2");
+    assert_eq!(answer(&last(&["Areal(Mangekant((0,0),(1,0),(2,1)+[2,2],(0,3)))"])), "15/2");
 }

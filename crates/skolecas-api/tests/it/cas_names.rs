@@ -26,7 +26,7 @@ fn owned(s: &Session, kind: SurfaceKind, row: &CasRowDto) -> Vec<(String, bool)>
 /// Inndata som lager objekter med navnelapp i grafikken: radene må nevne navnene.
 const PLANE_LABELLED: &[&str] = &[
     "(1, 2)",
-    "(1, 2) + (3, 4)",
+    "(1, 2) + [3, 4]",
     "(sqrt(2), 1/3)",
     "x^2",
     "sin(x)",
@@ -100,7 +100,7 @@ fn a_point_answers_as_a_definition_in_the_plane() {
     assert_eq!(row.result[0].value.latex, "A = (1, 2)");
     assert_eq!(row.input, "(1, 2)");
     // Navnet kan brukes i raden under.
-    let next = put(&mut s, "A + (1, 1)");
+    let next = put(&mut s, "A + [1, 1]");
     assert!(next.error.is_none(), "{next:?}");
     assert_eq!(lines(&next), ["B = (2, 3)"]);
 }

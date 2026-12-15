@@ -201,7 +201,7 @@ fn editable_latex_looks_like_what_mathlive_writes() {
         ("Løs(x^2 = 4)", "Løs(x^{2}=4)"),
         ("f'(x)", r"f^{\prime}(x)"),
         ("pi r^2", r"\pi\,r^{2}"),
-        ("Løs(E = 1/2 m v^2; v)", r"Løs\left(E=\frac{1}{2}m\,v^{2};v\right)"),
+        ("Løs(E = 1/2 m*v^2; v)", r"Løs\left(E=\frac{1}{2}m\cdot v^{2};v\right)"),
         ("l = {4, 4, 9}", r"l=\lbrace 4,4,9\rbrace"),
         ("sin(x)^2", r"\sin(x)^{2}"),
         ("e^x", r"\mathrm{e}^{x}"),

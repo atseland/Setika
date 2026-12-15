@@ -311,7 +311,7 @@ fn a_figure_point_is_approximate_only_when_rounded() {
     let exact = eval(&mut host, "M := Midtpunkt(A, B)");
     assert_eq!(exact.result[0].value.text, "(2, 0.5)");
     assert_eq!(sign(&exact), Some(ResultSign::Gives));
-    let rounded = eval(&mut host, "N := Midtpunkt(B, (0, 0.2) + C)");
+    let rounded = eval(&mut host, "N := Midtpunkt(B, [0, 0.2] + C)");
     assert_eq!(sign(&rounded), Some(ResultSign::Gives), "{rounded:?}");
     let third = eval(&mut host, "T := Tyngdepunkt(Mangekant(A, B, C))");
     assert_eq!(sign(&third), Some(ResultSign::Approx), "{third:?}");

@@ -88,7 +88,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Set ein verdi eller eit anna uttrykk inn for ein variabel.",
             "Puts a value or another expression in place of a variable.",
         ],
-        &[ex(SYM, "Bytt(x^2 + 1; x = 3)"), ex(SYM, "Bytt(a b + 1; a = 2, b = 5)")],
+        &[ex(SYM, "Bytt(x^2 + 1; x = 3)"), ex(SYM, "Bytt(a*b + 1; a = 2, b = 5)")],
     ),
     constant(
         &["pi", "π"],

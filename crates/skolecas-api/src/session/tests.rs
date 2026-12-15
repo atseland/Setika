@@ -197,7 +197,7 @@ fn redefinition_replaces_and_defines_names() {
     let mut s = Session::new();
     let first = show(&mut s, 1, "areal := 5", Sliders::Reject).unwrap();
     assert_eq!(show(&mut s, 2, "2areal", Sliders::Reject).unwrap().text, "a = 2*areal");
-    let second = show(&mut s, 1, "areal = 7", Sliders::Reject).unwrap();
+    let second = show(&mut s, 1, "areal := 7", Sliders::Reject).unwrap();
     assert_eq!(second.id, first.id);
     assert_eq!(s.objects().len(), 2);
     show(&mut s, 3, "g(x) = x", Sliders::Reject).unwrap();

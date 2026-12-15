@@ -66,7 +66,7 @@ fn local_and_global_extrema_use_different_endpoint_rules() {
 
 #[test]
 fn a_domain_gives_exact_points_when_the_whole_line_does() {
-    assert_eq!(on("Toppunkt", "x sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
+    assert_eq!(on("Toppunkt", "x*sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
     // Uendelig mange løsninger på tallinja gir eksakte punkter i intervallet.
     assert_eq!(on("Toppunkt", "sin(x)", "0", "10"), "{(π/2, 1), (5*π/2, 1)}");
     // Med definisjonsmengde er svaret den endelige listen, eksakt, også nullpunktene.

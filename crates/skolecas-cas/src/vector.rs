@@ -1,13 +1,5 @@
-//! Vektorer som tupler: `(1, 2, 3) + 2 (0, 1, 0)`, `abs((3, 4))`, `Skalarprodukt(u, v)`.
-//!
-//! Et vektoruttrykk **senkes til komponentform** før det går til motoren: tuppelaritmetikk og
-//! vektorkommandoer på tupler skrives om til tupler og tall (`abs(u)` blir `sqrt(u₁² + u₂² + …)`).
-//! Resten av motoren trenger dermed ikke kjenne vektorer; svar som er tupler regnes komponentvis
-//! av [`crate::map_parts::map_parts`] og av [`componentwise`]. Gjennomgangen er n-dimensjonal, så den dekker
-//! både plan og rom. Geometrien (`skolecas-geo`) har sin egen vektorregning for navngitte
-//! punkter og vektorer i tegningen; her gjelder bare tupler skrevet rett ut.
-//!
-//! Tupler som ikke inngår i regning (et punkt i `Tangent`, variabellisten i `Løs`) røres ikke.
+//! Punkt er tupler. Vektorer beholder Vektor-kallet rundt koordinatene når vi
+//! regner komponentvis. Dermed kan neste operasjon skille punkt fra vektor.
 
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp, VectorOp};
 use skolecas_expr::msg;
@@ -43,8 +35,8 @@ pub(crate) fn componentwise(
 /// `u = v` mellom tupler av samme lengde er én likning per komponent.
 fn equations(expr: &Expr) -> Result<Expr> {
     Ok(match expr {
-        Expr::Equation { lhs, rhs } => match (&**lhs, &**rhs) {
-            (Expr::Tuple(a), Expr::Tuple(b)) => {
+        Expr::Equation { lhs, rhs } => match (operand(lhs), operand(rhs)) {
+            (Some(a), Some(b)) => {
                 same_length(a, b)?;
                 Expr::List(
                     a.iter().zip(b).map(|(x, y)| Expr::equation(x.clone(), y.clone())).collect(),
@@ -173,7 +165,7 @@ fn operand(e: &Expr) -> Option<&[Expr]> {
 fn node(e: Expr) -> Result<Expr> {
     let lowered = match &e {
         Expr::Unary { op: UnaryOp::Neg, expr } => {
-            tuple(expr).map(|v| Expr::Tuple(v.iter().cloned().map(Expr::negate).collect()))
+            expr.vector_items().map(|v| Expr::vector(v.iter().cloned().map(Expr::negate).collect()))
         }
         Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs)?,
         Expr::Call { name, args } => call(name, args)?,
@@ -199,29 +191,43 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
             return Ok(Some(bin(op, lhs, &Expr::Tuple(v.clone()))));
         }
     }
+    let left = tuple(lhs).is_some();
+    let right = tuple(rhs).is_some();
+    if left && right && op == BinaryOp::Sub {
+        return invalid(msg!("cas.pointDifference"));
+    }
+    if (left || right) && op == BinaryOp::Mul && !crate::matrix::involves(lhs) {
+        return invalid(msg!("cas.pointProduct"));
+    }
+    if (left && right && op == BinaryOp::Add)
+        || (right && op == BinaryOp::Sub && lhs.vector_items().is_some())
+    {
+        return invalid(msg!("cas.pointSum"));
+    }
     Ok(match (op, operand(lhs), operand(rhs)) {
         // `×` er bare vektorproduktet av to romvektorer (brukerens valg 2026-12-07): ikke gange,
         // ikke skalarprodukt og ikke definert i planet.
         (BinaryOp::Cross, Some(a), Some(b)) if a.len() == 3 && b.len() == 3 => {
-            Some(Expr::Tuple(cross(a, b)))
+            Some(Expr::vector(cross(a, b)))
         }
         (BinaryOp::Cross, ..) => return invalid(msg!("cas.crossProduct")),
         (BinaryOp::Add | BinaryOp::Sub, Some(a), Some(b)) => {
             same_length(a, b)?;
-            Some(Expr::Tuple(a.iter().zip(b).map(|(x, y)| bin(op, x, y)).collect()))
+            let items = a.iter().zip(b).map(|(x, y)| bin(op, x, y)).collect();
+            Some(if left || right { Expr::Tuple(items) } else { Expr::vector(items) })
         }
         (BinaryOp::Mul, Some(a), Some(b)) => {
             same_length(a, b)?;
             Some(dot(a, b))
         }
         (BinaryOp::Mul, Some(a), None) if is_scalar(rhs) => {
-            Some(Expr::Tuple(a.iter().map(|x| bin(op, x, rhs)).collect()))
+            Some(Expr::vector(a.iter().map(|x| bin(op, x, rhs)).collect()))
         }
         (BinaryOp::Mul, None, Some(b)) if is_scalar(lhs) && !crate::matrix::involves(lhs) => {
-            Some(Expr::Tuple(b.iter().map(|y| bin(op, lhs, y)).collect()))
+            Some(Expr::vector(b.iter().map(|y| bin(op, lhs, y)).collect()))
         }
         (BinaryOp::Div, Some(a), None) if is_scalar(rhs) => {
-            Some(Expr::Tuple(a.iter().map(|x| bin(op, x, rhs)).collect()))
+            Some(Expr::vector(a.iter().map(|x| bin(op, x, rhs)).collect()))
         }
         // `v²` er `v · v`.
         (BinaryOp::Pow, Some(a), None) if *rhs == Expr::int(2) => Some(dot(a, a)),
@@ -249,16 +255,16 @@ fn call(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
         // `Vektor(A, B)`: fra A til B.
         (Some([a, b]), _) if is(Op::Vector(VectorOp::Position)) => {
             same_length(a, b)?;
-            Some(Expr::Tuple(difference(b, a)))
+            Some(Expr::vector(difference(b, a)))
         }
         (Some([v]), _) if is(Op::Vector(VectorOp::Unit)) => {
             let length = norm(v);
-            Some(Expr::Tuple(v.iter().map(|x| bin(BinaryOp::Div, x, &length)).collect()))
+            Some(Expr::vector(v.iter().map(|x| bin(BinaryOp::Div, x, &length)).collect()))
         }
         (Some([a, b]), _) if is(Op::Vector(VectorOp::Projection)) => {
             same_length(a, b)?;
             let k = bin(BinaryOp::Div, &dot(a, b), &dot(b, b));
-            Some(Expr::Tuple(b.iter().map(|y| bin(BinaryOp::Mul, &k, y)).collect()))
+            Some(Expr::vector(b.iter().map(|y| bin(BinaryOp::Mul, &k, y)).collect()))
         }
         // Vinkelen mellom to romvektorer i `[0, π]`; vinkler i planet regner geometrien.
         (Some([a, b]), _) if is(Op::Measure(MeasureOp::Angle)) && a.len() == 3 && b.len() == 3 => {

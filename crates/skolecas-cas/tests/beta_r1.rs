@@ -180,7 +180,7 @@ fn polynomial_division_with_parameters() {
         ("Polynomdivisjon(x^2 + 2a x + a^2, x + a)", "{a + x, 0}"),
         ("Polynomdivisjon(x^2 + 1/k, x - 1)", "{x + 1, (k + 1)/k}"),
         ("Polynomdivisjon(x^3 + k x - 6, a x - 2)", "cas.polynomialDivisionLeading"),
-        ("Polynomdivisjon(t^3 + k t, t - 1)", "cas.polynomialDivisionVariable"),
+        ("Polynomdivisjon(t^3 + k*t, t - 1)", "cas.polynomialDivisionVariable"),
         // Uendret.
         ("Polynomdivisjon(x^3 - 6, x - 2)", "{x^2 + 2*x + 4, 2}"),
     ];

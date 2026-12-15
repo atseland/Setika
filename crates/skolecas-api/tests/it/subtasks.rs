@@ -146,7 +146,7 @@ fn object(s: &Session, name: &str) -> Vec<skolecas_api::ObjectDto> {
 fn a_definition_others_build_on_comes_back_after_being_a_marker() {
     let mut s = Session::new();
     put(&mut s, "A := (1, 2)");
-    put(&mut s, "B := A + (1, 0)");
+    put(&mut s, "B := A + [1, 0]");
     let CasResult::Ok { row } = s.cas_eval(1, "a)", CasMode::Exact) else { panic!("merket") };
     assert_eq!(row.subtask.as_deref(), Some("a"));
     let a = object(&s, "A");
@@ -174,7 +174,7 @@ fn a_parked_definition_survives_saving_and_opening() {
     let dir = TempDir::new();
     let mut host = Host::new(None);
     put(&mut host.session, "A = (1, 2)");
-    put(&mut host.session, "B = A + (1, 0)");
+    put(&mut host.session, "B = A + [1, 0]");
     let CasResult::Ok { .. } = host.session.cas_eval(1, "a)", CasMode::Exact) else { panic!() };
     let path = dir.0.join("parkert.skcas");
     host.save_to(path.clone()).unwrap();

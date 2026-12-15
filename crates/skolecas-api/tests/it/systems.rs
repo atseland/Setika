@@ -24,7 +24,7 @@ fn three_unknowns_use_the_determinant() {
     // Determinanten er (a + 2)(a − 1)²: ved a = 1 er løsningen ikke entydig (fri y og z), ved
     // a = −2 finnes ingen.
     assert_eq!(
-        run_one("Løs(a x + y + z = 1, x + a y + z = 1, x + y + a z = 1; x, y, z)"),
+        run_one("Løs(a x + y + z = 1, x + a y + z = 1, x + y + a*z = 1; x, y, z)"),
         "{{x = 1/(a + 2), y = 1/(a + 2), z = 1/(a + 2)} når a ≠ -2 og a ≠ 1, \
          x = -y - z + 1 når a = 1, {} når a = -2}"
     );

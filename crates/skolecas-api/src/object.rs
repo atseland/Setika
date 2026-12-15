@@ -107,7 +107,10 @@ fn value_of(value: &GeoValue) -> Option<Value> {
         // En liste med andre objekter har ingen verdilinje.
         GeoValue::List(items) => Value::List(items.iter().map(value_of).collect::<Option<_>>()?),
         GeoValue::Segment { start, end } => Value::Number(start.distance(*end)),
-        GeoValue::Vector { start, end } => point(*end - *start),
+        GeoValue::Vector { start, end } => {
+            let d = *end - *start;
+            Value::Vector(tidy_coordinates([d.x, d.y]).into_iter().map(Value::Number).collect())
+        }
         GeoValue::Undefined => Value::Number(f64::NAN),
         _ => return None,
     })

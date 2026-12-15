@@ -190,7 +190,11 @@ fn shows_exactly(value: &ValueDto, figure: &skolecas_geo::GeoValue) -> bool {
         V::Vector { start, end } => [end.x - start.x, end.y - start.y],
         _ => return false,
     };
-    let Ok(Expr::Tuple(items)) = skolecas_expr::parse(&value.text) else { return false };
+    let Ok(expr) = skolecas_expr::parse(&value.text) else { return false };
+    let items = match &expr {
+        Expr::Tuple(items) => items.as_slice(),
+        _ => expr.vector_items().unwrap_or_default(),
+    };
     let env = skolecas_expr::EmptyEnv;
     items.len() == 2
         && items.iter().zip(coordinates).all(|(item, exact)| {

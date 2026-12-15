@@ -16,6 +16,9 @@ use crate::node::Node;
 pub(crate) fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result<Expr> {
     let go = |e: &Expr| map_parts(e, f);
     let all = |v: &[Expr]| v.iter().map(go).collect::<Result<Vec<_>>>();
+    if let Some(v) = expr.vector_items() {
+        return Ok(Expr::vector(all(v)?));
+    }
     Ok(match expr {
         Expr::Equation { lhs, rhs } => Expr::equation(go(lhs)?, go(rhs)?),
         Expr::Relation { op, lhs, rhs } => Expr::relation(*op, go(lhs)?, go(rhs)?),

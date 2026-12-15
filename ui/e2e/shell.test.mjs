@@ -48,7 +48,7 @@ describe("skallet", () => {
       await t.page.unroute("**/rpc");
       await alert.getByRole("button", { name: "Lukk" }).click();
     }
-    await t.type("C = A + (1, 0)");
+    await t.type("C = A + [1, 0]");
     assert.equal((await t.objects()).length, 2);
     assert.deepEqual(t.errors, []);
   });

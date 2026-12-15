@@ -44,11 +44,11 @@ impl Top {
 
 /// LaTeX som bygges opp. Et kontrollord (`\cdot`) skilles fra en bokstav som følger. Det andre
 /// feltet sier om to navn som ganges, står inntil hverandre (`mv`) eller med luft (`m\,v`).
-struct L<'a>(String, bool, &'a std::collections::BTreeSet<(char, char)>);
+struct L<'a>(String, bool, &'a std::collections::BTreeSet<(char, char)>, &'a str);
 
 impl<'a> L<'a> {
     fn child(&self) -> L<'a> {
-        L(String::new(), self.1, self.2)
+        L(String::new(), self.1, self.2, self.3)
     }
 
     fn push(&mut self, s: &str) {
@@ -258,7 +258,12 @@ fn write(out: &mut L, e: &Expr) {
             let right = factor(rhs, LEVEL_MUL + 1);
             out.push(&left.0);
             let after_letter = !left.0.ends_with(|c: char| c.is_ascii_digit());
-            if out.1 && after_letter && (long_name(rightmost(lhs)) || long_name(rhs)) {
+            let explicit =
+                left.0.chars().next_back().zip(right.0.chars().next()).is_some_and(|(a, b)| {
+                    a.is_alphabetic() && b.is_alphabetic() && out.3.contains(&format!("{a}*{b}"))
+                });
+            if explicit || (out.1 && after_letter && (long_name(rightmost(lhs)) || long_name(rhs)))
+            {
                 // `lengde\cdot bredde`, ikke `lengdebredde`.
                 out.push(r"\cdot ");
             } else {
@@ -285,7 +290,15 @@ fn write(out: &mut L, e: &Expr) {
             });
             wrap(out, rhs, own + 1);
         }
-        Expr::Call { name, args } => call(out, name, args),
+        Expr::Call { name, args } => {
+            if let Some(items) = e.vector_items() {
+                out.push("[");
+                list(out, items);
+                out.push("]");
+            } else {
+                call(out, name, args);
+            }
+        }
         Expr::List(items) => {
             out.push(r"\lbrace ");
             list(out, items);
@@ -473,7 +486,7 @@ pub fn to_input_latex(e: &Expr, src: &str, tight: bool) -> String {
         .filter_map(|(l, r)| Some((l.chars().next_back()?, r.chars().next()?)))
         .filter(|(a, b)| a.is_alphabetic() && b.is_alphabetic())
         .collect();
-    let mut out = L(String::new(), tight, &gaps);
+    let mut out = L(String::new(), tight, &gaps, src);
     statement_into(&mut out, e, Top::of(src));
     let latex = out.0.trim_end();
     // MathLive ignorerer vanlige mellomrom. Behold bevisste skilletegn ved

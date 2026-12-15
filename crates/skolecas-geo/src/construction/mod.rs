@@ -239,7 +239,13 @@ impl Construction {
     /// Parserkontekst der alle objektnavn, kommandoer og målefunksjoner er kjent. `x(A)` blir et
     /// kall når `A` er et punkt eller en vektor.
     pub fn parse_context(&self) -> ParseContext {
-        let mut ctx = parse_context(self.objects().map(|o| (o.name.as_str(), o.kind)));
+        self.parse_context_without(&Default::default())
+    }
+    /// Utelat objekter som tilhører senere CAS-rader.
+    pub fn parse_context_without(&self, hidden: &BTreeSet<String>) -> ParseContext {
+        let mut ctx = parse_context(
+            self.objects().filter(|o| !hidden.contains(&o.name)).map(|o| (o.name.as_str(), o.kind)),
+        );
         define_cell_commands(&mut ctx);
         ctx
     }
@@ -304,6 +310,7 @@ pub(crate) fn parse_context<'a>(
     let mut ctx = crate::names::command_context();
     // `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
     ctx.read_numbered_names_as_factors();
+    ctx.require_product_signs();
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
     // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
     // `A` er et punkt, ellers multiplikasjon.
@@ -313,8 +320,8 @@ pub(crate) fn parse_context<'a>(
     for (name, kind) in objects {
         match kind {
             ObjectKind::Function => ctx.define_function(name),
-            ObjectKind::Point | ObjectKind::Vector => ctx.define_point(name),
-            ObjectKind::Point3 | ObjectKind::Vector3 => ctx.define_point(name),
+            ObjectKind::Point | ObjectKind::Point3 => ctx.define_point(name),
+            ObjectKind::Vector | ObjectKind::Vector3 => ctx.define_vector(name),
             _ => ctx.define_variable(name),
         }
     }

@@ -207,11 +207,7 @@ const CASES: &[(&str, &str, &str)] = &[
     ("2 [[1, 2]]", "2*[[1, 2]]", r"2 \begin{bmatrix} 1 & 2 \end{bmatrix}"),
     ("A [[1], [2]]", "A*[[1], [2]]", r"A \begin{bmatrix} 1 \\ 2 \end{bmatrix}"),
     ("[0, 1]", "[0, 1]", r"[0, 1]"),
-    ("⟨0, 1⟩", "⟨0, 1⟩", r"\langle 0, 1\rangle"),
-    ("[0, ∞⟩", "[0, ∞⟩", r"[0, \infty\rangle"),
-    ("[0, 5)", "[0, 5⟩", r"[0, 5\rangle"),
-    ("(0, 5]", "⟨0, 5]", r"\langle 0, 5]"),
-    ("[([0,1]), 2]", "[([0, 1]), 2]", r"[[0, 1], 2]"),
+    ("[0, 1, 2]", "[0, 1, 2]", "[0, 1, 2]"),
     (r#""Hei på \"deg\"""#, r#""Hei på \"deg\"""#, r#"\text{Hei på "deg"}"#),
     (r#""50% & {x}""#, r#""50% & {x}""#, r"\text{50\% \& \{x\}}"),
     // Funksjonsnavn uten argument
@@ -402,7 +398,7 @@ fn errors() {
         ("|x", "avsluttende «|»", (0, 1)),
         ("\"hei", "avsluttende", (0, 4)),
         ("x_", "Indeksen", (1, 2)),
-        ("[1]", "to grenser", (2, 3)),
+        ("[1]", "to eller tre", (3, 3)),
         ("[[1,2],[3]]", "like mange", (7, 8)),
         ("a=b=c", "flere likhetstegn", (3, 4)),
         ("a<b=c", "flere likhetstegn", (3, 4)),
@@ -490,8 +486,8 @@ fn lowercase_school_commands_are_calls() {
             "{name}: {parsed:?}"
         );
     }
-    // En enkel `[` etter et uttrykk er fortsatt ingen multiplikasjon.
-    assert!(parse("x [0, 1]").is_err());
+    // Et tall kan stå rett foran en vektor.
+    assert!(parse("x [0, 1]").is_ok());
 }
 
 #[test]
@@ -512,7 +508,7 @@ fn differential_notation() {
         ("LøsODE(y' = y (2 - y))", "LøsODE(y' = y*(2 - y))"),
         ("y (0) = 1", "y*0 = 1"),
         ("LøsODE(N'(t) = 0.2 N (1 - N/500)^2)", "LøsODE(N'(t) = 0.2*N*(1 - N/500)^2)"),
-        ("LøsODE(N' = k N(500 - N), N(0) = 5)", "LøsODE(N' = k*N*(500 - N), N(0) = 5)"),
+        ("LøsODE(N' = k*N(500 - N), N(0) = 5)", "LøsODE(N' = k*N*(500 - N), N(0) = 5)"),
     ];
     for (input, text) in CASES {
         let parsed = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));

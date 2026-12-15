@@ -30,11 +30,9 @@ fn every_notation_defines_the_same_domain() {
     for definition in [
         "f(x) := x^2, 0 <= x < 5",
         "f(x) := x^2, x >= 0 and x < 5",
-        "f(x) := x^2, x ∈ [0, 5⟩",
-        "f(x) := x^2, D_f = [0, 5⟩",
+        "f(x) := x^2, x >= 0, x < 5",
         "f(x) = x^2, 0 <= x < 5",
-        "f(x) = x^2, x ∈ [0, 5⟩",
-        "f(x) = x^2, D_f = [0, 5⟩",
+        "f(x) = x^2, x >= 0, x < 5",
     ] {
         assert_eq!(run(&[definition, "f(4)"]), "16", "{definition}");
         assert_eq!(run(&[definition, "f(0)"]), "0", "{definition}");
@@ -59,12 +57,12 @@ fn one_sided_and_exact_bounds_are_read() {
 #[test]
 fn the_row_shows_the_domain_as_written() {
     assert_eq!(run(&["f(x) := x^2, 0 <= x <= 3"]), "f(x) = x^2, 0 <= x <= 3");
-    assert_eq!(run(&["f(x) := x^2, x ∈ [0, 5⟩"]), "f(x) = x^2, 0 <= x < 5");
+    assert_eq!(run(&["f(x) := x^2, x >= 0, x < 5"]), "f(x) = x^2, 0 <= x < 5");
 }
 
 #[test]
 fn a_domain_name_that_does_not_match_the_function_is_refused() {
-    assert_eq!(run(&["f(x) := x^2, D_g = [0, 5⟩"]), "ERR parse.domainName");
+    assert_eq!(run(&["f(x) := x^2, D_g = [0, 5⟩"]), "ERR parse.inequality");
     assert_eq!(run(&["f(x) := x^2, y > 1"]), "ERR parse.domainVariable");
 }
 
@@ -142,5 +140,16 @@ mod in_explore {
         let shown = shown(&s);
         assert!(shown.contains("(2, 0)"), "{shown}");
         assert!(!shown.contains("-2"), "{shown}");
+    }
+}
+
+#[test]
+fn comma_conditions_in_each_piece() {
+    let f = "f(x) := x^2, x >= 0, x < 3; x, x >= 3, x < 4";
+    assert_eq!(run(&[f, "f(2)"]), "4");
+    assert_eq!(run(&[f, "f(3)"]), "3");
+    assert_eq!(run(&[f, "f(4)"]), "ERR fn.outsideDomain");
+    for text in ["x ∈ [0, 5]", "⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
+        assert_eq!(run(&[text]), "ERR parse.inequality");
     }
 }

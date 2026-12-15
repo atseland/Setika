@@ -232,6 +232,33 @@ impl Lexer<'_> {
             None if self.is_command_call(&w) => {
                 self.name(w.full(), NameKind::Callable, start, w.end);
             }
+            None if w.base.chars().count() == 2
+                && w.full() == w.base
+                && w.base.chars().all(|c| self.ctx.is_point(&c.to_string())) =>
+            {
+                let distance =
+                    commands::norwegian(commands::Op::Measure(commands::MeasureOp::Distance));
+                self.name(distance.to_owned(), NameKind::Callable, start, w.end);
+                self.push(Tok::LParen, start, w.end);
+                for (i, c) in w.base.char_indices() {
+                    if i > 0 {
+                        self.push(Tok::Comma, start + i, start + i);
+                    }
+                    self.name(c.to_string(), NameKind::Value, start + i, start + i + c.len_utf8());
+                }
+                self.push(Tok::RParen, w.end, w.end);
+            }
+            None if self.ctx.explicit_products()
+                && !self.formula
+                && w.base.chars().count() > 2
+                && w.base.chars().all(char::is_alphabetic)
+                && self.src[w.end..].trim_start().starts_with('(') =>
+            {
+                return Err(ParseError::new(
+                    msg!("cas.unknownCommand", name = w.full()),
+                    Span::new(start, w.end),
+                ));
+            }
             None => self.split_word(&w, start),
         }
         Ok(w.end)

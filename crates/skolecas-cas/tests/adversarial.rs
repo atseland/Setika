@@ -307,19 +307,19 @@ fn formulas() {
 
 /// Svar med fasit for de betingede løsningene og de nye kommandoene.
 const EXPECTED: &[(&str, &str)] = &[
-    ("Løs(v = sqrt(2 g h); h)", "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}"),
-    ("Løs(v = sqrt(2 g h), v > 0; h)", "{h = v^2/(2*g) når g ≠ 0}"),
-    ("Løs(v = sqrt(2 g h), {v > 0, g > 0}; h)", "h = v^2/(2*g)"),
+    ("Løs(v = sqrt(2 g*h); h)", "{h = v^2/(2*g) når v ≥ 0 og g ≠ 0}"),
+    ("Løs(v = sqrt(2 g*h), v > 0; h)", "{h = v^2/(2*g) når g ≠ 0}"),
+    ("Løs(v = sqrt(2 g*h), {v > 0, g > 0}; h)", "h = v^2/(2*g)"),
     (
-        "Løs(E = 1/2 m v^2; v)",
+        "Løs(E = 1/2 m*v^2; v)",
         "{v = -sqrt(2*E/m) når E/m ≥ 0 og m ≠ 0, v = sqrt(2*E/m) når E/m ≥ 0 og m ≠ 0}",
     ),
-    ("Løs(E = 1/2 m v^2, {m > 0, E > 0, v > 0}; v)", "v = sqrt(2)*sqrt(E/m)"),
+    ("Løs(E = 1/2 m*v^2, {m > 0, E > 0, v > 0}; v)", "v = sqrt(2)*sqrt(E/m)"),
     ("Løs(A = π r^2; r)", "{r = -sqrt(A/π) når A ≥ 0, r = sqrt(A/π) når A ≥ 0}"),
     ("Løs(A = π r^2, r > 0; r)", "{r = sqrt(A/π) når A > 0}"),
-    ("Løs(s = v0 t + 1/2 a t^2; a)", "{a = (2*s - 2*t*v0)/t^2 når t ≠ 0}"),
+    ("Løs(s = v0*t + 1/2 a*t^2; a)", "{a = (2*s - 2*t*v0)/t^2 når t ≠ 0}"),
     ("Løs(1/f = 1/a + 1/b; b)", "{b = a*f/(a - f) når a ≠ 0 og f ≠ 0 og a ≠ f}"),
-    ("Løs(p V = n R T; T)", "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}"),
+    ("Løs(p*V = n*R*T; T)", "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}"),
     ("Løs(y = a x + b; x)", "{x = (y - b)/a når a ≠ 0}"),
     (
         "Løs(K = K0 (1 + r/100)^n; n)",
@@ -333,7 +333,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(x^2 = a, a > 0; x)", "x = -sqrt(a) ∨ x = sqrt(a)"),
     ("Løs(x^2 = 4, x > 0; x)", "x = 2"),
     ("Løs(x^2 = 4, x < 0)", "x = -2"),
-    ("Løs(a x = a b; x)", "{x = b når a ≠ 0}"),
+    ("Løs(a x = a*b; x)", "{x = b når a ≠ 0}"),
     ("Løs(sign(x) > 0; x)", "{x > 0}"),
     ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
     ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),
@@ -352,7 +352,7 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Sum(k^2; k, 1, n)", "n*(2*n + 1)*(n + 1)/6"),
     ("Sum(2^k; k, 0, n)", "2^(n + 1) - 1"),
     ("Sum(r^k; k, 0, 3)", "r^3 + r^2 + r + 1"),
-    ("Sum(a r^k; k, 0, n - 1)", "(a*r^n - a)/(r - 1) når r ≠ 1"),
+    ("Sum(a*r^k; k, 0, n - 1)", "(a*r^n - a)/(r - 1) når r ≠ 1"),
     ("Sum((1/2)^k; k, 1, inf)", "1"),
     ("Sum(1/k; k, 1, 4)", "25/12"),
     ("Sum(i^2; i, 1, 10)", "385"),
@@ -528,7 +528,7 @@ const REGRESSIONS: &[(&str, &str)] = &[
     ("Vendepunkt(cbrt(x))", "{(0, 0)}"),
     // Røtter på kanten av definisjonsmengden manglet i intervallsøk.
     ("Nullpunkt(sqrt(x) - x, -3.5, 7.25)", "{x = 0, x = 1}"),
-    ("Nullpunkt(x sqrt(4 - x^2), -3.5, 7.25)", "{x = -2, x = 0, x = 2}"),
+    ("Nullpunkt(x*sqrt(4 - x^2), -3.5, 7.25)", "{x = -2, x = 0, x = 2}"),
     ("NLøs(sqrt(x) = x)", "{x = 0, x = 1}"),
     // Betingelser som forenklingen fjerner, og en dobbeltrot med full presisjon.
     ("Nullpunkt(1/x^2 + 0 ln(x) - 5)", "{x = sqrt(5)/5}"),
@@ -1108,7 +1108,7 @@ fn differential_equations() {
         "y' = x^2 y^(-2)",
         "y' = 1/y^2",
         "y' = 2 sqrt(y - 1)",
-        "y' = x sqrt(1 - y^2)",
+        "y' = x*sqrt(1 - y^2)",
         "y'' + k^2 y = 0",
         "y'' + x y = 0",
         "y'' + y = tan(x)",

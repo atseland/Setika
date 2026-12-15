@@ -32,7 +32,7 @@ fn opposite_solutions_are_listed_separately() {
 
 #[test]
 fn a_product_of_roots_is_one_root_under_the_stated_conditions() {
-    let t = text("Løs(E = 1/2 m v^2; v)");
+    let t = text("Løs(E = 1/2 m*v^2; v)");
     assert!(t.contains("v = -sqrt(2*E/m) når E/m ≥ 0"), "{t}");
     assert!(t.contains("v = sqrt(2*E/m) når E/m ≥ 0"), "{t}");
     assert!(!t.contains("sqrt(2)*"), "{t}");

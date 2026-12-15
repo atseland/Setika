@@ -229,6 +229,11 @@ pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) 
     let space = c.dimension() == Dimension::Space;
     let locals = locals_before(rows, row, c);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
+    if matches!(&expr,Expr::Symbol(name) if locals.contains_key(name)||locals.defined_at(name).is_some())
+        || matches!(&expr,Expr::Call{name,args} if locals.get(name)==Some(&true) && matches!(args.as_slice(),[Expr::Symbol(x)] if x=="x"))
+    {
+        return false;
+    }
     if let Expr::Assign { params: Some(p), pieces, .. } = &expr
         && p.len() == 1
         && defines(&saved.input, saved.mode, &expr).is_some()

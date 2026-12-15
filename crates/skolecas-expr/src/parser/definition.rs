@@ -113,9 +113,8 @@ fn sequence_or_domain(
     parts: Vec<(Vec<Token>, Option<Span>)>,
     limits: &'static Limits,
 ) -> Result<Expr, ParseError> {
-    if parts.len() == 2
-        && let Ok(formula) = Parser::new(parts[0].0.clone(), limits).complete()
-        && let Some(domain) = domain_part(&parts[1].0, &name, &params[0], limits)
+    if let Ok(formula) = Parser::new(parts[0].0.clone(), limits).complete()
+        && let Some(domain) = conditions(&parts[1..], &name, &params[0], limits)
     {
         let domain = domain?;
         return Ok(Expr::Assign {
@@ -141,7 +140,7 @@ fn equals_with_domain(
         return equals_pieces(tokens, limits);
     }
     let parts = split_top_level(tokens, &Tok::Comma);
-    let [(first, _), (second, _)] = parts.as_slice() else { return None };
+    let [(first, _), rest @ ..] = parts.as_slice() else { return None };
     let Ok(Expr::Equation { lhs, rhs }) = Parser::new(first.clone(), limits).complete() else {
         return None;
     };
@@ -152,7 +151,7 @@ fn equals_with_domain(
     if sequence::calls(&rhs, &name) {
         return None;
     }
-    let domain = domain_part(second, &name, &params[0], limits)?;
+    let domain = conditions(rest, &name, &params[0], limits)?;
     Some(domain.map(|domain| Expr::Assign {
         name,
         params: Some(params),
@@ -181,51 +180,22 @@ fn domain_problem(
 
 /// Delen etter kommaet som definisjonsmengden til `name(param)`, lest til den lagrede formen
 /// (se [`crate::domain`]). `None` når delen ikke ser ut som en definisjonsmengde.
-fn domain_part(
-    tokens: &[Token],
+fn conditions(
+    parts: &[(Vec<Token>, Option<Span>)],
     name: &str,
     param: &str,
     limits: &'static Limits,
 ) -> Option<Result<Expr, ParseError>> {
-    let problem = |p| domain_problem(tokens, name, param, p);
-    let eof = |part: &[Token]| {
-        let mut part = part.to_vec();
-        part.push(Token { tok: Tok::Eof, span: tokens.last().map_or(Span::new(0, 0), |t| t.span) });
-        part
-    };
-    // `x ∈ [0, 5⟩`.
-    if let Some(at) = top_level_position(tokens, &Tok::Elem) {
-        let symbol = Parser::new(eof(&tokens[..at]), limits).complete();
-        let interval = Parser::new(eof(&tokens[at + 1..tokens.len() - 1]), limits).complete();
-        return Some(match (symbol, interval) {
-            (Ok(Expr::Symbol(s)), Ok(interval)) if s == param => {
-                domain::from_interval(&interval, param).map_err(problem)
-            }
-            (Ok(Expr::Symbol(s)), Ok(_)) => Err(problem(domain::Problem::Variable(s))),
-            (Err(e), _) | (_, Err(e)) => Err(e),
-            _ => Err(problem(domain::Problem::Shape)),
-        });
+    let mut tokens = parts.first()?.0.clone();
+    for (part, span) in &parts[1..] {
+        tokens.pop();
+        tokens.push(Token { tok: Tok::And, span: (*span)? });
+        tokens.extend_from_slice(part);
     }
-    let expr = Parser::new(tokens.to_vec(), limits).complete().ok()?;
-    match &expr {
-        // `D_f = [0, 5⟩`.
-        Expr::Equation { lhs, rhs } => {
-            let Expr::Symbol(label) = &**lhs else { return None };
-            let wanted = format!("D_{name}");
-            if !label.starts_with("D_") {
-                return None;
-            }
-            if *label != wanted {
-                return Some(Err(ParseError::new(
-                    msg!("parse.domainName", name = name),
-                    Span::new(tokens[0].span.start, tokens[0].span.end),
-                )));
-            }
-            Some(domain::from_interval(rhs, param).map_err(problem))
-        }
-        e if domain::is_relations(e) => Some(domain::normalize(e, param).map_err(problem)),
-        _ => None,
-    }
+    let expr = Parser::new(tokens.clone(), limits).complete().ok()?;
+    domain::is_relations(&expr).then(|| {
+        domain::normalize(&expr, param).map_err(|p| domain_problem(&tokens, name, param, p))
+    })
 }
 
 /// Delene av `tokens` mellom skilletegnene `separator` på øverste nivå, hver med avsluttende
@@ -291,10 +261,9 @@ fn pieces(
             || ParseError::new(msg!("parse.pieceShape", name = &name), Span::new(first, end.end));
         let piece = match parts.as_slice() {
             [(value, _)] => Piece::new(Parser::new(value.clone(), limits).complete()?, None),
-            [(value, _), (condition, _)] => {
+            [(value, _), rest @ ..] => {
                 let value = Parser::new(value.clone(), limits).complete()?;
-                let condition =
-                    domain_part(condition, &name, param, limits).ok_or_else(shape)??;
+                let condition = conditions(rest, &name, param, limits).ok_or_else(shape)??;
                 Piece::new(value, Some(condition))
             }
             _ => return Err(shape()),
@@ -420,6 +389,7 @@ pub(super) fn extended_context(src: &str, ctx: &ParseContext) -> Option<ParseCon
     match &head.params {
         Some(params) => {
             for p in params {
+                ctx.parameters.insert(p.clone());
                 ctx.define_variable(p.clone());
             }
             ctx.define_function(head.name);
@@ -693,16 +663,14 @@ mod tests {
             "f(x):=x^2,0<=x<5",
             "f(x) := x^2, x >= 0 and x < 5",
             "f(x) := x^2, 0 ≤ x < 5",
-            "f(x) := x^2, x ∈ [0, 5⟩",
-            "f(x) = x^2, x ∈ [0, 5⟩",
-            "f(x) := x^2, D_f = [0, 5⟩",
-            "f(x) = x^2, D_f = [0, 5⟩",
+            "f(x) := x^2, x >= 0, x < 5",
+            "f(x) = x^2, x >= 0, x < 5",
         ] {
             assert_eq!(domain_of(src).as_ref(), Some(&want), "{src}");
         }
         assert_eq!(to_text(&parse("f(x) := x^2, 0 <= x < 5").unwrap()), "f(x) = x^2, 0 <= x < 5");
         // Bare `x > 3` er en ensidig grense, og eksakte grenser er uttrykk.
-        for src in ["f(x) := x^2, x > 3", "f(x) := x^2, 3 < x", "f(x) := x^2, x ∈ ⟨3, ∞⟩"] {
+        for src in ["f(x) := x^2, x > 3", "f(x) := x^2, 3 < x"] {
             assert_eq!(domain_of(src), domain_of("f(x) := x^2, x > 3"), "{src}");
         }
         assert!(domain_of("f(x) := x^2, 0 < x < e").is_some());
@@ -746,7 +714,7 @@ mod tests {
         assert_eq!(code("f(x) := x^2, y > 0"), "parse.domainVariable");
         assert_eq!(code("f(x) := x^2, x != 3"), "parse.domainShape");
         assert_eq!(code("f(x) := x^2, x > 1 and x > 2"), "parse.domainShape");
-        assert_eq!(code("f(x) := x^2, D_g = [0, 5⟩"), "parse.domainName");
+        assert_eq!(code("f(x) := x^2, D_g = [0, 5⟩"), "parse.inequality");
         assert!(parse("f(x) = 2,5").unwrap_err().decimal_comma().is_some());
         assert!(parse("f(x) := {1, 2}, x > 0").is_ok());
     }

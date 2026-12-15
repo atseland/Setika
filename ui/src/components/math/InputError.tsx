@@ -18,6 +18,12 @@ export default function InputError(props: {
 }) {
   const correction = () => {
     const { code, params, source, start, end } = props.error;
+    if (props.onCorrect && code === "parse.product" && typeof params?.suggestion === "string") {
+      return {
+        number: params.suggestion,
+        source: source.slice(0, start) + params.suggestion + source.slice(end),
+      };
+    }
     const number = params?.name;
     if (!props.onCorrect || code !== "decimalComma" || typeof number !== "string") return;
     if (source.slice(start, end) !== number.replace(".", ",")) return;

@@ -62,6 +62,54 @@ pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     parse_within(src, ctx, &STORED, lexer::lex)
 }
 
+fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
+    for (i, pair) in tokens.windows(2).enumerate() {
+        let [left, right] = pair else { continue };
+        let (Tok::Name { name: a, .. }, Tok::Name { name: b, .. }) = (&left.tok, &right.tok) else {
+            continue;
+        };
+        if left.span.end > right.span.start
+            || !src[left.span.end..right.span.start].trim().is_empty()
+        {
+            continue;
+        }
+        if matches!(right.tok, Tok::Name { kind: lexer::NameKind::Builtin, .. })
+            || (a.starts_with('e') && a[1..].chars().all(|c| c.is_ascii_digit()))
+        {
+            continue;
+        }
+        if a.chars().count() == 1 && (matches!(b.as_str(), "x" | "y") || ctx.parameters.contains(b))
+        {
+            continue;
+        }
+        let mut span = Span::new(left.span.start, right.span.end);
+        let mut product = format!("{a}*{b}");
+        for token in &tokens[i + 2..] {
+            let Tok::Name { name, .. } = &token.tok else { break };
+            if token.span.start != span.end {
+                break;
+            }
+            span.end = token.span.end;
+            product.push('*');
+            product.push_str(name);
+        }
+        let name = &src[span.start..span.end];
+        let suggestion = if ctx.is_point(a) && ctx.is_point(b) {
+            let distance = crate::commands::norwegian(crate::commands::Op::Measure(
+                crate::commands::MeasureOp::Distance,
+            ));
+            format!("{distance}({a}, {b})")
+        } else {
+            product
+        };
+        return Err(ParseError::new(
+            msg!("parse.product", name = name, suggestion = suggestion),
+            span,
+        ));
+    }
+    Ok(())
+}
+
 fn parse_within(
     src: &str,
     ctx: &ParseContext,
@@ -76,7 +124,19 @@ fn parse_within(
         return Err(ParseError::new(msg!("parse.empty"), Span::new(0, src.len())));
     }
     let extended = definition::extended_context(src, ctx);
-    let tokens = lex(src, extended.as_ref().unwrap_or(ctx))?;
+    let ctx = extended.as_ref().unwrap_or(ctx);
+    let tokens = lex(src, ctx)?;
+    if limits.typed && ctx.explicit_products() {
+        check_products(src, &tokens, ctx)?;
+    }
+    for (i, token) in tokens.iter().enumerate() {
+        let domain_label = matches!(&token.tok, Tok::Name { name, .. }
+            if name.strip_prefix("D_").is_some_and(|suffix| suffix.starts_with(char::is_alphabetic)))
+            && tokens.get(i + 1).is_some_and(|n| n.tok == Tok::Eq);
+        if domain_label || matches!(token.tok, Tok::Elem | Tok::LAngle | Tok::RAngle) {
+            return Err(ParseError::new(msg!("parse.inequality"), token.span));
+        }
+    }
     if tokens.len() > limits.tokens {
         return Err(too_long());
     }

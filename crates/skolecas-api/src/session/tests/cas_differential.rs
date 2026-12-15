@@ -158,7 +158,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
     let mut dice = Dice(seed);
     let mut s = Session::new();
     let mut log = vec![format!("frø {seed}")];
-    for input in ["P = (1, 2)", "k = 2", "g(x) = A1 x"] {
+    for input in ["P = (1, 2)", "k = 2", "g(x) = A1*x"] {
         if input.starts_with('g') {
             s.sheet_set("A1", "2").unwrap();
         }
@@ -242,7 +242,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
             }
             91..93 => {
                 let input = dice
-                    .pick(&["P = (%, 1)", "k = %", "g(x) = A1 x + k", "g(x) = A1 x", "Q = (%, 3)"])
+                    .pick(&["P = (%, 1)", "k = %", "g(x) = A1*x + k", "g(x) = A1*x", "Q = (%, 3)"])
                     .replace('%', &dice.small().to_string());
                 eval(&mut s, &input);
                 format!("rad som lager objekt: {input}")

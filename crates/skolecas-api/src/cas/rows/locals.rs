@@ -64,7 +64,7 @@ impl Locals {
             .collect();
         let below = owned.iter().flatten().cloned().collect();
         let figure = std::sync::Arc::new(c.parse_context());
-        let context = ParseContext::over(std::sync::Arc::clone(&figure));
+        let context = c.parse_context_without(&below);
         Locals { below, owned: std::sync::Arc::new(owned), figure, context, ..Locals::default() }
     }
 
@@ -124,6 +124,17 @@ impl Locals {
         }
         let owned: Vec<String> = self.owned_by(row).to_vec();
         for name in owned {
+            if self.figure.is_vector(&name) {
+                self.context.define_vector(&name);
+            } else if self.figure.is_point(&name) {
+                self.context.define_point(&name);
+            } else if !self.names.contains_key(&name) {
+                if self.figure.is_function(&name) {
+                    self.context.define_function(&name);
+                } else {
+                    self.context.define_variable(&name);
+                }
+            }
             self.below.remove(&name);
             self.defined_in.entry(name).or_insert(row);
         }

@@ -139,7 +139,7 @@ impl Lexer<'_> {
             let is_coord = matches!(&self.out[i].tok,
                 Tok::Name { name, kind: NameKind::Value } if matches!(name.as_str(), "x" | "y" | "z"));
             let is_point_arg = self.out[i + 1].tok == Tok::LParen
-                && matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name))
+                && matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name)||self.ctx.is_vector(name))
                 && self.out[i + 3].tok == Tok::RParen;
             if is_coord
                 && is_point_arg
