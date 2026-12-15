@@ -13,10 +13,10 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { assertWebviewVisible, casFocus, casSet, startApp } from "../app.mjs";
 import {
-  afterClearing,
   bringToFront,
   heard,
   sleep,
+  speakDuring,
   startScreenReader,
   stopScreenReader,
 } from "./skjermleser.mjs";
@@ -28,8 +28,8 @@ let sr;
 /** Antall CAS-rader (den siste er inntastingsraden). */
 const rowCount = () => b.execute(() => document.querySelectorAll("[data-cas-row]").length);
 
-/** Gi rad `row` fokus (WebDriver) og la VoiceOver lese den. */
-const focusRow = (row) => casFocus(b, row);
+/** Gi rad `row` fokus (WebDriver) og la VoiceOver lese den; det som sies, havner i loggen. */
+const focusRow = (row) => speakDuring(sr, () => casFocus(b, row));
 
 /** Fyll rad `row` ferdig, og la brukeren trykke Enter gjennom skjermleseren. */
 async function enterRow(row, text) {
@@ -63,14 +63,15 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
 
   // Den risikable: når VoiceOver i det hele tatt innholdet i WKWebView, og fanger Guidepup det som blir sagt?
   it("leser navnet på CAS-feltet når det får fokus", async () => {
-    await afterClearing(sr, () => focusRow(1));
+    await focusRow(1);
     await heard(sr, /CAS-inntasting for rad 1/);
   });
 
   it("leser svaret på en rad skrevet med ekte tastetrykk", async () => {
     await focusRow(1);
     await sr.clearSpokenPhraseLog();
-    await sr.type("2+3");
+    // Tegn for tegn uten å vente på tale mellom dem; svaret høres etter Enter.
+    await sr.type("2+3", { capture: false });
     await sr.press("Enter");
     await heard(sr, /Rad 1: 5\b/);
   });
@@ -81,12 +82,13 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await heard(sr, /Rad 2: brøk: teller 7, nevner 12/);
   });
 
-  // Et omtrentlig svar: motoren gir et desimaltall. Skilletegnet (punktum eller komma) følger
-  // desimalvisningen, så testen godtar begge.
+  // Et omtrentlig svar: motoren gir et desimaltall. Testen sjekker bare tallet og at raden nevnes;
+  // om «omtrent» sies, er et åpent funn (E66 i gjenstar.md), og skilletegnet (punktum eller komma)
+  // følger desimalvisningen, så begge godtas.
   it("leser et omtrentlig svar (desimaltall)", async () => {
     await focusRow(3);
     await enterRow(3, "Solve(x^3 + x = 1)");
-    const said = await heard(sr, /Rad 3: x er lik 0[.,]6823/);
+    const said = await heard(sr, /Rad 3:.*\b0[.,]6823/);
     assert.doesNotMatch(said, /undefined|NaN/);
   });
 

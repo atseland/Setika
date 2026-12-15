@@ -29,14 +29,18 @@ function explain(error, step) {
 
 /** Gjør programmet med denne pid-en til det fremste, så VoiceOver og tastene går dit. */
 export function bringToFront(pid) {
-  execFileSync(
-    "osascript",
-    [
-      "-e",
-      `tell application "System Events" to set frontmost of (first process whose unix id is ${Number(pid)}) to true`,
-    ],
-    { timeout: 15_000, stdio: "ignore" },
-  );
+  try {
+    execFileSync(
+      "osascript",
+      [
+        "-e",
+        `tell application "System Events" to set frontmost of (first process whose unix id is ${Number(pid)}) to true`,
+      ],
+      { timeout: 15_000, stdio: "ignore" },
+    );
+  } catch (error) {
+    throw explain(error, "Å gjøre appen til det fremste vinduet");
+  }
 }
 
 /**
@@ -45,7 +49,10 @@ export function bringToFront(pid) {
  */
 export async function startScreenReader() {
   try {
-    await screenReader.start({ capture: false, restoreUserScreenReader: true, timeout: 15_000 });
+    // `capture: true`: hver kommando (og `capture(...)`) venter til VoiceOver har sagt ferdig og legger
+    // det som ble sagt i `spokenPhraseLog`. Uten det blir loggen tom. Guidepup logger bare det som
+    // sies under en kommando, så handlinger som går utenom Guidepup (WebDriver) pakkes i `speakDuring`.
+    await screenReader.start({ capture: true, restoreUserScreenReader: true, timeout: 15_000 });
   } catch (error) {
     // Start feilet midtveis; la Guidepup rydde (stopp er harmløst når den ikke kjører).
     await screenReader.stop().catch(() => {});
@@ -74,8 +81,21 @@ export async function stopScreenReader() {
 const phrases = async (sr) => (await sr.spokenPhraseLog()).map((p) => String(p));
 
 /**
+ * Gjør noe utenom Guidepup (f.eks. gi et felt fokus med WebDriver), og legg det VoiceOver sier mens
+ * det skjer og til det er ferdig, i loggen. Loggen tømmes først. Guidepup fyller ellers bare loggen
+ * under sine egne kommandoer (`press`, `type`, `next` …).
+ */
+export async function speakDuring(sr, action) {
+  await sr.clearSpokenPhraseLog();
+  const { result } = await sr.capture(async () => action());
+  return result;
+}
+
+/**
  * Vent til en setning som matcher `pattern` er sagt (VoiceOver snakker etter en liten stund), og gi
- * den. Sjekker teksten som ble sagt, ikke stemmen. Feilen viser de siste setningene.
+ * den. Sjekker teksten som ble sagt, ikke stemmen. Feilen skiller tre tilfeller: loggen er tom
+ * (VoiceOver når ikke innholdet, eller Guidepup fanger ikke), loggen har annen tekst (feil tekst
+ * eller feil sted), eller `itemText` viser hvor VoiceOver-markøren står.
  */
 export async function heard(sr, pattern, { timeout = 15_000, what = String(pattern) } = {}) {
   const deadline = Date.now() + timeout;
@@ -86,20 +106,12 @@ export async function heard(sr, pattern, { timeout = 15_000, what = String(patte
     if (hit) return hit;
     await sleep(250);
   } while (Date.now() < deadline);
+  const item = await sr.itemText().catch(() => "(utilgjengelig)");
   throw new Error(
-    `VoiceOver sa ikke ${what} innen ${timeout} ms. Sist sagt:\n  ${log.slice(-12).join("\n  ") || "(ingenting)"}`,
+    `VoiceOver sa ikke ${what} innen ${timeout} ms.\n  Sist sagt (${log.length} oppføringer):\n    ${
+      log.slice(-8).join("\n    ") || "(ingenting: loggen er tom)"
+    }\n  Siste lesing (lastSpokenPhrase): ${JSON.stringify(await sr.lastSpokenPhrase().catch(() => ""))}\n  Teksten under VoiceOver-markøren (itemText): ${JSON.stringify(item)}`,
   );
-}
-
-/** Tøm loggen og gjør noe, så `heard` bare ser det som ble sagt etterpå. */
-export async function afterClearing(sr, action) {
-  await sr.clearSpokenPhraseLog();
-  return action();
-}
-
-/** Alt som er sagt siden sist tømming, som én tekst (til meldinger og «sa ikke»-sjekker). */
-export async function saidSoFar(sr) {
-  return (await phrases(sr)).join(" | ");
 }
 
 export { sleep };

@@ -165,9 +165,11 @@ export function accessMessage(program = responsibleProgram()) {
     "     AppleScript»). Macen ber om administratorpassord.",
     `  2. Systeminnstillinger → Personvern og sikkerhet → Tilgjengelighet: slå på ${program}`,
     "     (programmet som kjører testen; legg det til med + hvis det ikke står der).",
-    `  3. Systeminnstillinger → Personvern og sikkerhet → Full diskilgang (Full Disk Access): slå på ${program}.`,
-    "     Guidepup legger VoiceOver-innstillingene sine i ~/Library/Group Containers/group.com.apple.VoiceOver,",
-    "     og macOS nekter andre programmer å skrive dit uten denne tilgangen (EPERM).",
+    `  3. Bare hvis forhåndssjekken melder EPERM: Systeminnstillinger → Personvern og sikkerhet → Full diskilgang`,
+    `     (Full Disk Access): slå på ${program}. Guidepup skriver i`,
+    "     ~/Library/Group Containers/group.com.apple.VoiceOver, og macOS nekter andre programmer det (EPERM).",
+    "     Full diskilgang gir alt som kjører i programmet lesetilgang til hele disken; et alternativ er å",
+    "     kjøre `pnpm -C ui a11y:voiceover` fra Terminal.app og gi tilgangene til den i stedet.",
     "  4. Første kjøring kan vise spørsmål om at dette programmet vil styre «VoiceOver» og «System Events»",
     "     (Automatisering). Svar «Tillat». Ikke slå av SIP.",
     "",
@@ -187,7 +189,7 @@ export function preflight() {
   const prefs2 = ensureLocalPreferences();
   if (prefs2) return prefs2;
   if (!groupContainerWritable()) {
-    return `${responsibleProgram()} får ikke skrive i VoiceOver sin innstillingsmappe (Full diskilgang mangler).\n\n${accessMessage()}`;
+    return `${responsibleProgram()} får ikke skrive i VoiceOver sin innstillingsmappe (EPERM fra macOS; trolig Full diskilgang, ikke bekreftet).\n\n${accessMessage()}`;
   }
   return null;
 }
