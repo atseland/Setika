@@ -7,7 +7,7 @@
 //
 // Nettleseren velges med E2E_EKTE (safari eller firefox). Safari tillater bare én automatisert økt
 // om gangen på maskinen, så testfilene kjøres etter hverandre, og hver fil har én økt.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import net from "node:net";
@@ -59,8 +59,26 @@ async function driverReady(port, process_) {
   throw new Error("driveren svarte ikke");
 }
 
+/**
+ * safaridriver kan bare styre en Safari den selv har startet. Kjører Safari allerede (brukerens
+ * egen), avviser Safari økten («Safari was not launched for automation») og safaridriver gir opp
+ * etter 30 s med en uklar feil. Si det rett ut i stedet, uten å røre Safari.
+ */
+function assertSafariNotRunning() {
+  const found = spawnSync("pgrep", ["-f", "Safari\\.app/Contents/MacOS/Safari$"], {
+    encoding: "utf8",
+  });
+  const pids = found.stdout.split("\n").filter(Boolean);
+  if (pids.length) {
+    throw new Error(
+      `Safari kjører allerede (PID ${pids.join(", ")}). safaridriver kan bare styre en Safari den selv starter: avslutt Safari (Cmd-Q) og kjør på nytt. Testen avslutter ikke Safari for deg.`,
+    );
+  }
+}
+
 /** Start driveren på en ledig port. Gir prosessen, så den kan stoppes på PID. */
 async function startDriver() {
+  if (BROWSER === "safari") assertSafariNotRunning();
   const port = await freePort();
   const command = BROWSER === "safari" ? "safaridriver" : "geckodriver";
   const args =
@@ -270,8 +288,9 @@ export async function start() {
   }
 
   /** Filene som er kommet til i nedlastingsmappa siden økten startet. */
-  const newDownloads = () =>
-    listing(downloads).filter((name) => !before.has(name) && !name.endsWith(".download"));
+  function newDownloads() {
+    return listing(downloads).filter((name) => !before.has(name) && !name.endsWith(".download"));
+  }
 
   /**
    * Fjern filene testen lastet ned: `.skcas`-filer som kom til siden økten startet. Annet i
