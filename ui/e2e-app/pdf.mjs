@@ -1,4 +1,4 @@
-// Leser en PDF i node (pdfjs-dist), så samme sjekk virker på macOS og i Windows-VM-en.
+// Leser en PDF i node (pdfjs-dist), så samme sjekk virker på macOS, på Linux og i Windows-VM-en.
 import { readFileSync } from "node:fs";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 

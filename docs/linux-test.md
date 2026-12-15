@@ -73,6 +73,9 @@ sidene er 2 px lavere i utskriften (ellers kommer en tom side etter hver), og re
 uten `tabular-nums` (ellers får sifrene ingen Unicode-verdi i PDF-en). PDF-ene fra testen på 1, 3, 13 og
 20 sider ble sett over på hermes (`pdfinfo`, `pdftotext`, `pdftoppm`): A4, ingen tomme sider, ingenting
 klippet, toppteksten i samme høyde på alle sidene. Rester står i [gjenstar.md](gjenstar.md), E73.
+GTK oversetter navnet på «skriv til fil»-skriveren. Hermes har bare engelske GTK-oversettelser, så testen
+er også kjørt med `gtk30.mo` fra `language-pack-gnome-nb-base` (hentet med `apt-get download`, ikke
+installert, og pekt på med et midlertidig `LD_PRELOAD`-bibliotek): skriveren het «Skriv ut til fil», 5/5.
 Mac-`clippy` kompilerer aldri Linux-koden; kjør `cargo clippy -p skolecas-app --all-targets -- -D warnings`
 i kopien på hermes når `#[cfg(target_os = "linux")]` endres.
 
@@ -88,7 +91,7 @@ i kopien på hermes når `#[cfg(target_os = "linux")]` endres.
   mutter uten Shell. Et annet Wayland-vindu som tar fokus, er det nærmeste. X11-økt (Xorg/XWayland-klient) er ikke prøvd.
 - Ekte mus (pekeren er ikke virtuell; WebDriver klikker), tastaturoppsett utenom amerikansk, IME, HiDPI-skalering.
 - Pakking (`.deb`/AppImage), filtilknytning, åpne/lagre-dialoger (GTK-dialog/portaler er skrudd av med `GTK_USE_PORTAL=0`).
-- PDF-eksport med en annen GTK-oversettelse enn den testøkta har, uten GTK sin fil-utskrift
+- PDF-eksport uten GTK sin fil-utskrift
   (`gtk-print-backends` uten `file`) og fra en pakket app (Flatpak har en egen utskriftsportal).
 - WebGL kjører på hermes sin Intel-GPU (i915, Mesa); programvare-GL og andre GPU-er er ikke prøvd.
 - Testkjøringen er gjort mot appen bygget på hermes med `rustc 1.100.1`, `webkit2gtk 2.52.6`; andre distroer og
