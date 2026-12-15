@@ -60,11 +60,12 @@ afterEach(() => {
 });
 
 /** Last siden i en fane: `session` er fanens sessionStorage, `type` hvordan siden ble nådd. */
-async function load({ session = storage(), type = "navigate" } = {}) {
+async function load({ session = storage(), type = "navigate", wasDiscarded = false } = {}) {
   vi.resetModules();
   const listeners = {};
   const own = new Set();
   vi.stubGlobal("sessionStorage", session);
+  vi.stubGlobal("document", { wasDiscarded });
   vi.stubGlobal("addEventListener", (event, listener) => (listeners[event] = listener));
   vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type }]);
   const before = new Set(locks.held);
@@ -75,7 +76,6 @@ async function load({ session = storage(), type = "navigate" } = {}) {
   /** Siden er borte uten `pagehide` (krasj): låsene slippes. */
   const crash = async () => {
     for (const name of own) locks.held.delete(name);
-    persist.releaseOrphans();
     await settle();
   };
   return {
@@ -181,13 +181,9 @@ describe("lukket fane og omlasting", () => {
 });
 
 describe("kopier fra krasj", () => {
-  it("slippes de, tilbys de i en ny fane mens den første er åpen", async () => {
+  it("tilbys også i neste nye fane til noen har tatt hånd om dem («Ikke nå»)", async () => {
     await (await working("a")).crash();
-    const second = await load();
-    assert.equal(second.orphans.length, 1);
-    assert.equal((await load()).orphans.length, 0, "tilbys ett sted om gangen");
-    second.releaseOrphans();
-    await settle();
+    assert.equal((await load()).orphans.length, 1);
     assert.equal((await load()).orphans.length, 1);
   });
 
@@ -197,24 +193,72 @@ describe("kopier fra krasj", () => {
     later = 23 * HOUR;
     const second = await load();
     assert.equal(second.orphans.length, 1);
-    await second.crash();
     later = 25 * HOUR;
     const third = await load();
     assert.deepEqual([third.orphans, third.removed], [[], 1]);
     assert.deepEqual(await titles(), []);
   });
 
-  it("en flytting som feiler, lar originalen stå", async () => {
+  it("en gjenoppretting som ikke får skrevet, lar kopien bli tilbudt", async () => {
     await (await working("a")).crash();
     const second = await load();
     const [orphan] = second.orphans;
     const full = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function () {
       this.transaction.abort();
     });
-    await assert.rejects(second.moveCopy(orphan.key, second.tab, orphan.copy));
+    await assert.rejects(second.adoptCopy(second.tab, orphan));
     assert.deepEqual(await titles(), ["a"]);
     full.mockRestore();
-    await second.moveCopy(orphan.key, second.tab, orphan.copy);
-    assert.deepEqual(await titles(), ["a"], "flyttet, ikke kopiert");
+    assert.equal((await load()).orphans.length, 1);
+  });
+
+  it("en lagret kopi tilbys ikke, men slettes først når den er for gammel", async () => {
+    const first = await load();
+    first.storeCopy(first.tab, copy("lagret", false));
+    await settle();
+    await first.crash();
+    assert.deepEqual((await load()).orphans, []);
+    assert.deepEqual(await titles(), ["lagret"]);
+    later = 25 * HOUR;
+    assert.equal((await load()).removed, 0, "ingenting å si fra om");
+    assert.deepEqual(await titles(), []);
+  });
+});
+
+// F11: nettleseren legger bort en fane for å spare minne (Memory Saver): ingen `pagehide`, og låsen
+// slippes, så den ser ut som krasjet for de andre. Fanen kommer tilbake og skal ha arbeidet sitt.
+describe("fane lagt bort av nettleseren", () => {
+  const answers = {
+    Gjenopprett: (other, orphan) => other.adoptCopy(other.tab, orphan),
+    Forkast: (other, orphan) => other.hideCopy(orphan),
+    "ikke svart ennå": () => {},
+  };
+
+  for (const [answer, choose] of Object.entries(answers)) {
+    it(`har arbeidet når den kommer tilbake, også etter «${answer}» i en annen fane`, async () => {
+      const first = await working("a");
+      await first.crash();
+      const other = await load();
+      await choose(other, other.orphans[0]);
+      const back = await load({ session: first.session, wasDiscarded: true });
+      assert.equal(back.tab, first.tab);
+      assert.deepEqual(
+        back.resumed.map((record) => record.copy.title),
+        ["a"],
+      );
+    });
+  }
+
+  it("tilbys ikke igjen etter «Forkast», men igjen om den kommer tilbake og så krasjer", async () => {
+    const first = await working("a");
+    await first.crash();
+    const other = await load();
+    other.hideCopy(other.orphans[0]);
+    assert.deepEqual((await load()).orphans, []);
+    // Tilbake uten `wasDiscarded` (andre nettlesere): samme fane-id er nok.
+    const back = await load({ session: first.session });
+    assert.equal(back.resumed.length, 1);
+    await back.crash();
+    assert.equal((await load()).orphans.length, 1);
   });
 });

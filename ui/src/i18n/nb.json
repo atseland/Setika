@@ -119,7 +119,7 @@
   "web.keep.unavailable": "Nettleseren lar ikke SkoleCAS ta vare på dokumentet mens du arbeider. Skjer noe med siden, er det borte. Lagre det som fil jevnlig.",
   "web.keep.writeFailed": "SkoleCAS får ikke ta vare på dokumentet i nettleseren (lageret er fullt eller stengt). Skjer noe med siden, er det borte. Lagre det som fil nå.",
   "web.keep.restoreFailed": "SkoleCAS fikk ikke plass til å gjenopprette kopien. Den ligger urørt i nettleseren. Last den ned i stedet.",
-  "web.keep.removed": "{n} eldre kopier ble slettet fra nettleseren: SkoleCAS beholder høyst fem kopier fra faner som krasjet, og ingen eldre enn én dag.",
+  "web.keep.removed": "{n} kopier fra faner som krasjet, var eldre enn én dag og ble slettet fra nettleseren.",
   "web.recover.title": "Gjenopprette arbeid?",
   "web.recover.text": "En fane med SkoleCAS ble ikke lukket skikkelig, og dokumentet er tatt vare på i nettleseren. Gjenopprett det, eller last det ned som fil. Lukker du en fane selv, slettes dokumentet fra nettleseren.",
   "web.recover.busy": "Dette vinduet har ulagret arbeid, som gjenoppretting ville skrevet over. Velg «Ikke nå» og åpne SkoleCAS i en ny fane, eller last ned kopien.",

@@ -47,7 +47,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 `e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres nå også i webmodus.
 
 Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs` 59 av 59 i Chromium, 58 og
-1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11.
+1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11. Etter F11 (2026-12-16): 60 av 60 i Chromium; WebKit
+og `smoke:web` er ikke kjørt på nytt.
 
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
 
@@ -159,6 +160,7 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 | IndexedDB `skolecas-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
 | Web Lock `skolecas-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
 | `localStorage` `skolecas.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
+| `localStorage` `skolecas.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
 
 *Valget:* IndexedDB alene har ingen fanebinding. `sessionStorage` alene har fanebindingen, men
 bare strenger (dokumentet måtte kodes om, og kvoten er rundt 5 MB mot filgrensen på 32 MiB), og en
@@ -166,17 +168,22 @@ annen fane kan ikke lese den etter et krasj, så den kan ikke tilby gjenoppretti
 brukeren ba om: id per fane, plass nok (IndexedDB tar binære data uten omkoding), og kopier som en
 annen fane kan tilby etter krasj.
 
-**Hver start (`openTab`):** finnes id-en med en markør, venter siden inntil 2 s på at forrige side
-slipper låsen. Er det en omlasting (nettleserens navigasjonstype `reload`), beholdes id-en, og kopiene
-tas tilbake uten dialog. Ellers (lukket fane åpnet igjen, navigert bort og tilbake) slettes kopiene, og
-ingenting vises. Uten markør lages ny id. Kopier fra faner som ikke holder lås og ikke har markør, er
-*forlatte* (krasj); de tilbys i dialogen «Gjenopprette arbeid?» (`TabRecoveryDialog`) med Gjenopprett,
-Last ned (`.skcas`), Forkast (med bekreftelse), Ikke nå (slipper kopiene, så en ny fane tilbyr dem) og
-Åpne en fil. Gjenopprett flytter kopien til denne fanen i én transaksjon og vises bare når fanen ikke
-har ulagret arbeid; går flyttingen ikke (fullt lager), står alt som før. En forlatt kopi uten ulagrede
-endringer slettes uten å spørre. Kopier til faner med markør som er eldre enn 60 s (`CLOSED_GRACE_MS`),
-slettes av neste oppstart eller av en åpen fane (rydder hvert minutt). Sletting og rydding skjer med
-fanens lås, og markøren fjernes først når kopiene er borte.
+**Hver start (`openTab`):** har fanen en id i `sessionStorage`, venter siden inntil 2 s på låsen. Får
+den den, beholder fanen id-en og tar kopiene tilbake uten dialog når siden ikke har markør (den sa aldri
+fra at den ble forlatt: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
+`reload`) og når `document.wasDiscarded` er sann. Ellers (lukket fane åpnet igjen, navigert bort og
+tilbake) slettes kopiene, og ingenting vises. Uten id, eller når en annen side holder låsen
+(duplisert fane), lages ny id.
+
+**Kopier fra faner uten lås og uten markør** er *forlatte*: fanen har krasjet, eller nettleseren har
+lagt den bort for å spare minne (Memory Saver), og da kan eleven fortsatt ha den åpen. Derfor sletter
+eller flytter en annen fane dem aldri (F11). De tilbys i dialogen «Gjenopprette arbeid?»
+(`TabRecoveryDialog`) med Gjenopprett, Last ned (`.skcas`), Forkast (med bekreftelse), Ikke nå og Åpne
+en fil. Gjenopprett lager en kopi til denne fanen og skjuler originalen; den vises bare når fanen ikke
+har ulagret arbeid, og går skrivingen ikke (fullt lager), står alt som før. Forkast skjuler bare.
+Kopier uten ulagrede endringer tilbys ikke. Kopier til faner med markør som er eldre enn 60 s
+(`CLOSED_GRACE_MS`), slettes av neste oppstart eller av en åpen fane (rydder hvert minutt), med fanens
+lås, og markøren fjernes først når kopiene er borte. Forlatte kopier slettes når de er eldre enn 1 dag.
 
 En kopi regnes som ulagret så lenge siden har en ubekreftet lagring (`webUnconfirmed`), også om motoren
 har lagret.
@@ -202,14 +209,16 @@ til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slett
   Feiler skrivingen (full kvote), kommer `web.keep.writeFailed`.
 - Ingenting forlater nettleseren. Kopiene ligger på maskinen til eleven som brukte den; på en delt
   skolemaskin kan neste bruker i samme nettleserprofil se tilbudet om gjenoppretting (se grensene).
+  «Forkast for godt» skjuler kopien; den ligger i nettleserens lager til den er 1 dag gammel.
+- En fane nettleseren har lagt bort og eleven så lukker, får ingen markør: arbeidet tilbys som etter et
+  krasj, og åpnes fanen igjen, kommer det tilbake.
 
-**Grenser (i `persist.ts`; antall og størrelse er forslag):** høyst 5 forlatte kopier (`MAX_ORPHANS`), høyst 128 MiB samlet
-(`MAX_ORPHAN_BYTES`). Fristen på 1 dag (`MAX_ORPHAN_AGE_MS`) er brukerens valg (Q41, 2026-12-15:
-«en kræsj følges gjerne opp raskt i etterkant»); den regnes fra siste skrevne kopi, for krasjtidspunktet
-er ikke kjent. Ved start slettes de eldste
-først til grensene holder, og dialogen (eller et varsel, når ingenting er igjen å tilby) sier «N eldre
-kopier ble slettet». Kopiene til faner som lever, teller ikke, og en enkelt kopi kan være 32 MiB
-(filgrensen).
+**Grenser (i `persist.ts`):** fristen på 1 dag (`MAX_ORPHAN_AGE_MS`) er brukerens valg (Q41,
+2026-12-15: «en kræsj følges gjerne opp raskt i etterkant»); den regnes fra siste skrevne kopi, for
+krasjtidspunktet er ikke kjent. Dialogen (eller et varsel, når ingenting er igjen å tilby) sier hvor
+mange kopier som var for gamle og ble slettet. Høyst 5 tilbys om gangen (`MAX_ORPHANS`, forslag), de
+nyeste først; resten venter. Ingen grense på antall eller størrelse sletter noe, for kopien kan høre til
+en fane som lever; lageret kan derfor vokse i løpet av en dag (en kopi er høyst 32 MiB, filgrensen).
 
 **Prøvd** (`e2e/web-lagring.test.mjs`, Chromium og WebKit): omlasting gir dokument, appvalg,
 perspektiv og verktøybibliotek; gjenoppretting henter appvalg og visning; en side som kommer tilbake
@@ -217,10 +226,11 @@ uten omlasting, viser ingenting; to faner holder hvert sitt dokument gjennom oml
 fil åpnet i begge; en duplisert fane starter tom; lukking med bekreftelse (nettleserens spørsmål, tilbudet,
 nedlasting, sletting); krasj (fanen lukkes uten at `pagehide` når appen, og i Chromium et ekte krasj av
 siden via CDP): dialogen, Gjenopprett, Last ned, Forkast, Ikke nå, ingen tilbud for en fane uten ulagrede
-endringer eller en som lever, ubekreftet nedlasting, ulagret arbeid i fanen som gjenoppretter, og grensen
-på fem. `unit/web-persist.test.mjs` prøver reglene i `persist.ts` mot et IndexedDB i minnet, også slettinger
+endringer eller en som lever, ubekreftet nedlasting, ulagret arbeid i fanen som gjenoppretter, en fane
+som kommer tilbake etter at en annen har gjenopprettet arbeidet, og grensen på fem. `unit/web-persist.test.mjs` prøver reglene i `persist.ts` mot et IndexedDB i minnet, også slettinger
 og flyttinger som feiler og fullt `localStorage`. **Ikke prøvd:** ekte nettleserstenging og maskin som
-slås av, Safaris 7-dagersregel, Firefox, ekte full kvote, og utseendet til de to nye dialogene i en
+slås av, en fane nettleseren selv legger bort (Memory Saver, iPad; `document.wasDiscarded` er bare
+simulert), Safaris 7-dagersregel, Firefox, ekte full kvote, og utseendet til de to nye dialogene i en
 ekte nettleser.
 
 ## Virker ikke (fase 1)

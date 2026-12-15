@@ -90,7 +90,7 @@ export default function TabRecoveryDialog() {
                       autofocus
                       onClick={() => {
                         setDiscarding(undefined);
-                        void orphanDiscard(copy.key);
+                        orphanDiscard(copy.key);
                       }}
                     >
                       {t("web.recover.discardForGood")}

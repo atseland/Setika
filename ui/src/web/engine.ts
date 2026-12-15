@@ -19,12 +19,12 @@ import {
   writeFile,
 } from "./files";
 import {
+  adoptCopy,
   dropCopy,
-  dropOrphan,
+  hideCopy,
   moveCopy,
   onStoreFailure,
   openTab,
-  releaseOrphans,
   type Stored,
   storeCopy,
 } from "./persist";
@@ -279,17 +279,17 @@ export async function webDownloadDocument(): Promise<string | null> {
   return name;
 }
 
-/** Forkast en forlatt kopi for godt. */
-export async function webOrphanDiscard(key: string) {
+/** Forkast en forlatt kopi: den tilbys ikke mer, og slettes når den er for gammel (`persist.ts`). */
+export function webOrphanDiscard(key: string) {
   const found = orphans.find((o) => o.key === key);
   if (!found) return;
-  await dropOrphan(found);
+  hideCopy(found);
   orphans = orphans.filter((o) => o !== found);
   orphansOffered(offer());
 }
 
 /**
- * Gjenopprett en forlatt kopi: kopien flyttes til denne fanens nøkkel, og motoren byttes ut med en ny
+ * Gjenopprett en forlatt kopi: den kopieres til denne fanens nøkkel, og motoren byttes ut med en ny
  * som starter fra den, som etter et stopp. Grensesnittet henter alt på nytt (`onReplaced`).
  * Dokumentet regnes som ulagret, og filen det kom fra er ukjent.
  */
@@ -298,9 +298,9 @@ export async function webOrphanRestore(key: string) {
   // Aldri over ulagret arbeid: dialogen viser da ikke knappen.
   if (!found || !tab || dirty || unconfirmed) return;
   try {
-    await moveCopy(found.key, tab, found.copy);
+    await adoptCopy(tab, found);
   } catch (reason) {
-    console.warn("kunne ikke flytte kopien:", reason);
+    console.warn("kunne ikke kopiere kopien:", reason);
     warnUser(() => t("web.keep.restoreFailed"));
     return;
   }
@@ -314,7 +314,7 @@ export async function webOrphanRestore(key: string) {
   copiedSinceReplaced = true;
   latest = found.copy;
   dirty = true;
-  // En kopi av det forrige dokumentet kan ha kommet mens flyttingen pågikk.
+  // En kopi av det forrige dokumentet kan ha kommet mens kopieringen pågikk.
   keep(found.copy);
   for (const { answer } of waiting) answer(STOPPED, []);
   startWorker();
@@ -322,9 +322,8 @@ export async function webOrphanRestore(key: string) {
   replaced();
 }
 
-/** «Ikke nå»: slutt å tilby kopiene her, og slipp dem, så en annen fane kan tilby dem. */
+/** «Ikke nå»: slutt å tilby kopiene her. En ny fane tilbyr dem igjen. */
 export function webOrphanDismiss() {
-  releaseOrphans();
   orphans = [];
   orphansRemoved = 0;
   orphansOffered(offer());

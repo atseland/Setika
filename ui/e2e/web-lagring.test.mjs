@@ -381,9 +381,9 @@ describe("Webappen husker dokumentet per fane", {
       await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
       await recover(next).waitFor({ state: "detached" });
       await until(async () => (await outputs(next)).join() === "a = 5,b = 10", "dokumentet");
-      // Kopien er fanens egen nå, og den forlatte er borte: omlasting gir dokumentet uten dialog.
+      // Fanen har nå sin egen kopi; originalen står, men tilbys ikke mer (F11).
       await kept(next, "kopien i den nye fanen");
-      assert.equal((await tabsIn(next)).length, 1);
+      assert.equal((await tabsIn(next)).length, 2);
       await next.reload();
       await ready(next);
       assert.deepEqual(await outputs(next), ["a = 5", "b = 10"]);
@@ -412,10 +412,8 @@ describe("Webappen husker dokumentet per fane", {
       const later = await newTab();
       await later.waitForTimeout(500);
       assert.equal(await recover(later).count(), 0, "ikke tilbudt igjen");
-      assert.ok(
-        (await stored(later)).every((record) => !record.dirty),
-        "bare tomme faners egne kopier er igjen",
-      );
+      // Fanen kan leve ennå (F11): kopien er skjult, ikke slettet.
+      assert.ok((await stored(later)).some((record) => record.dirty));
     });
 
     it("tilbyr det samme igjen etter «Ikke nå», til kopien er forkastet", async () => {
@@ -513,6 +511,25 @@ describe("Webappen husker dokumentet per fane", {
       await until(async () => (await dyslexia()) && (await sheet()) === "true", "valg og visning");
     });
 
+    // F11: en fane nettleseren har lagt bort (Memory Saver), ser krasjet ut for de andre til den
+    // kommer tilbake. Det en annen fane gjør i mellomtiden, tar ikke arbeidet fra den.
+    it("gir fanen arbeidet tilbake etter at en annen fane har gjenopprettet det", async () => {
+      const page = t.page;
+      await enter(page, "a := 5");
+      await kept(page, "kopien");
+      await page.evaluate(() => {
+        window.name = "krasjer";
+      });
+      await page.goto("about:blank");
+      const next = await newTab();
+      await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
+      await recover(next).waitFor({ state: "detached" });
+      await until(async () => (await outputs(next)).join() === "a = 5", "dokumentet");
+      await page.goto(t.url);
+      await ready(page);
+      assert.deepEqual(await outputs(page), ["a = 5"]);
+    });
+
     it("tilbyr ikke en fane uten ulagrede endringer", async () => {
       await enter(t.page, "a := 1");
       await call(t.page, "new_document");
@@ -520,7 +537,7 @@ describe("Webappen husker dokumentet per fane", {
       assert.equal((await stored(t.page)).length, 1);
       await crash(t.page);
       const next = await newTab();
-      await until(async () => (await stored(next)).length === 0, "kopien uten endringer slettet");
+      await next.waitForTimeout(500);
       assert.equal(await recover(next).count(), 0);
     });
 
@@ -533,8 +550,8 @@ describe("Webappen husker dokumentet per fane", {
       assert.equal((await tabsIn(other)).length, 1, "kopien står i lageret");
     });
 
-    // Grensene: høyst fem kopier fra krasjede faner; de eldste slettes, og eleven får vite det.
-    it("beholder høyst fem forlatte kopier og sier fra om de som ble slettet", async () => {
+    // Grensene: høyst fem tilbys; bare de som er eldre enn én dag slettes, og eleven får vite det.
+    it("tilbyr høyst fem forlatte kopier og sier fra om de som var for gamle", async () => {
       const page = t.page;
       await page.evaluate(
         () =>
@@ -544,7 +561,7 @@ describe("Webappen husker dokumentet per fane", {
             opening.onsuccess = () => {
               const db = opening.result;
               const transaction = db.transaction("copies", "readwrite");
-              for (let i = 0; i < 7; i++) {
+              for (let i = 0; i < 8; i++) {
                 transaction.objectStore("copies").put({
                   key: `falsk-${i}`,
                   tab: `falsk-${i}`,
@@ -557,7 +574,7 @@ describe("Webappen husker dokumentet per fane", {
                     dirty: true,
                     active: 0,
                   },
-                  savedAt: Date.now() - i * 1000,
+                  savedAt: Date.now() - (i < 6 ? i * 1000 : 25 * 3_600_000),
                   bytes: 4,
                 });
               }
@@ -573,14 +590,14 @@ describe("Webappen husker dokumentet per fane", {
       const box = recover(next);
       await box.waitFor();
       assert.equal(await box.getByRole("listitem").count(), 5);
-      await box.getByText("2 eldre kopier ble slettet").waitFor();
+      await box.getByText("2 kopier fra faner som krasjet").waitFor();
       assert.deepEqual(
         (await stored(next))
           .map((r) => r.tab)
           .filter((tab) => tab.startsWith("falsk"))
           .sort(),
-        ["falsk-0", "falsk-1", "falsk-2", "falsk-3", "falsk-4"],
-        "de nyeste er beholdt",
+        ["falsk-0", "falsk-1", "falsk-2", "falsk-3", "falsk-4", "falsk-5"],
+        "den sjette venter, de gamle er slettet",
       );
     });
 
@@ -601,6 +618,8 @@ describe("Webappen husker dokumentet per fane", {
       const next = await newTab();
       await recover(next).waitFor();
       await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
+      // Motoren byttes ut under gjenopprettingen; spør den først når dialogen er borte.
+      await recover(next).waitFor({ state: "detached" });
       await until(async () => (await outputs(next)).join() === "a = 5", "dokumentet");
     });
   });
