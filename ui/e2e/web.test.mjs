@@ -440,6 +440,20 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.match(await t.page.title(), /^Prøve 2 /);
     });
 
+    // E38 punkt 24: der webappen lagrer rett til fila, er «last ned» feil.
+    it("sier i Arkiv «Lagre selv», ikke «last ned», når nettleseren lagrer rett til fila", async () => {
+      await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
+      const note = t.page
+        .getByRole("menu", { name: "Arkiv" })
+        .getByRole("group", { name: /^Nettleserversjon: ingen sikkerhetskopi/ });
+      await note.waitFor();
+      assert.equal(
+        await note.getAttribute("aria-label"),
+        "Nettleserversjon: ingen sikkerhetskopi, og filer og oppsett huskes ikke. Lagre selv.",
+      );
+      await t.page.keyboard.press("Escape");
+    });
+
     it("spør før Ctrl+S skriver over en fil som er endret utenfra", async () => {
       // To faner med samme fil: den andre fanen lagrer, og så trykker eleven Ctrl+S her.
       const other = () =>
