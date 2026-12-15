@@ -105,6 +105,7 @@
   "engine.failed": "Får ikke kontakt med SkoleCAS-motoren: {reason}",
   "engine.crashed": "Noe gikk galt i SkoleCAS, så den siste handlingen ble ikke fullført. Du kan arbeide videre.",
   "engine.unavailable": "SkoleCAS-motoren ble ikke lastet, så ingenting kan regnes ut eller lagres nå. Last siden på nytt. Hjelper ikke det, sjekk nettforbindelsen eller prøv en annen nettleser.",
+  "engine.notRestarted": "den startet ikke igjen etter at den stoppet. Prøv igjen om litt. Arbeidet ligger i minnet så lenge siden er åpen: last den ikke på nytt, og lagre så snart det går.",
   "engine.copyFailed": "SkoleCAS kan ikke ta vare på dokumentet hvis noe går galt: {reason} Lagre det nå, eller gjør det mindre.",
   "engine.restoreFailed": "SkoleCAS stoppet, og dokumentet kunne ikke hentes tilbake: {reason} Det du ser nå, er et tomt dokument.",
   "replace.downloadTitle": "Ble filen lagret?",

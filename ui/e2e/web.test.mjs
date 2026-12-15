@@ -75,6 +75,30 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     t.errors.length = 0;
   });
 
+  // W18 F4: stopper motoren og erstatteren ikke lar seg laste, står kopien av dokumentet i minnet.
+  // Siden må ikke gi opp for godt (og be eleven laste siden på nytt, som fjerner kopien): neste kall
+  // prøver igjen, som på main, og får tilbake dokumentet.
+  it("prøver motoren igjen fra kopien når erstatteren ikke lot seg laste", async () => {
+    await t.type("a = 5");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    await t.page.route("**/skolecas_web_bg.wasm", (route) => route.abort());
+    await crash();
+    const alerts = t.page.getByRole("alert");
+    await alerts.filter({ hasText: "ikke igjen" }).first().waitFor();
+    assert.equal(await t.page.getByText("Last siden på nytt").count(), 0, "ber ikke om omlasting");
+    // Meldingene lukkes, så den som kommer når motoren er tilbake, er ny.
+    while ((await alerts.count()) > 0) await alerts.first().getByRole("button").click();
+    await t.page.unroute("**/skolecas_web_bg.wasm");
+    // Uten at eleven gjør noe, prøves motoren igjen og følges (kopien er ikke borte).
+    await alerts.filter({ hasText: "Du kan arbeide videre" }).first().waitFor({ timeout: 15000 });
+    await t.idle();
+    await t.type("b = 7");
+    await t.until(async () => (await t.named("b"))?.text === "b = 7", "b i den nye motoren");
+    await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra kopien");
+    t.errors.length = 0;
+  });
+
   /** La motorens worker melde at den har stoppet, som ved en panic. */
   async function crash() {
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
