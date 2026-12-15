@@ -560,6 +560,45 @@ describe("Layout og navigasjon", () => {
     });
   }
 
+  // Smalt grafikkpanel (ca. 320 px) har knappene i en kolonne øverst til høyre. Hjelpepillen med
+  // «Avbryt» skal ikke dekke dem når et verktøy er aktivt: hver knapp må treffes midt på.
+  it("hjelpepillen dekker ikke knappene i smalt grafikkpanel ved 1008 × 536", async () => {
+    await size(1008, 536);
+    await t.app("2D");
+    await t.type("f(x) = x^2 - 2");
+    await t.page.getByRole("separator", { name: "Bredden på panelet" }).focus();
+    await t.page.keyboard.press("End");
+    await t.tool("Mangekant");
+    await t.idle();
+    const result = await t.page.evaluate(() => {
+      const bar = document.querySelector(".panel-graphics .corner.bottom-right");
+      const pill = document.querySelector(".tool-guide .hjelpepille").getBoundingClientRect();
+      const buttons = [...bar.querySelectorAll("button")].map((button) => {
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return {
+          name: button.getAttribute("aria-label"),
+          reachable: hit === button || button.contains(hit),
+          overlapsPill:
+            box.left < pill.right &&
+            box.right > pill.left &&
+            box.top < pill.bottom &&
+            box.bottom > pill.top,
+        };
+      });
+      return {
+        column: getComputedStyle(bar).flexDirection === "column",
+        buttons,
+      };
+    });
+    assert.equal(result.column, true, "panelet er smalt nok til kolonnen");
+    assert.ok(result.buttons.length >= 5, "knappene finnes");
+    for (const button of result.buttons) {
+      assert.equal(button.reachable, true, `${button.name} dekkes av noe annet`);
+      assert.equal(button.overlapsPill, false, `${button.name} overlapper hjelpepillen`);
+    }
+  });
+
   describe("justerbar panelbredde", () => {
     const splitter = () => t.page.getByRole("separator", { name: "Bredden på panelet" });
     const now = async () => Number(await splitter().getAttribute("aria-valuenow"));
