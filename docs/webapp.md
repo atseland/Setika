@@ -46,6 +46,9 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 
 `e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres nå også i webmodus.
 
+Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs` 53 av 53 i Chromium, 52 og
+1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11.
+
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
 
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
