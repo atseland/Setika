@@ -16580,7 +16580,7 @@
         ],
         "result": [
           {
-            "sign": "approx",
+            "sign": "gives",
             "value": {
               "latex": "B = (1, 1, 1)",
               "text": "B = (1, 1, 1)"
@@ -16760,7 +16760,7 @@
           ],
           "result": [
             {
-              "sign": "approx",
+              "sign": "gives",
               "value": {
                 "latex": "B = (1, 1, 1)",
                 "text": "B = (1, 1, 1)"
