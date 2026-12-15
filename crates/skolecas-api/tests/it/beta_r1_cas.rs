@@ -66,7 +66,7 @@ fn sum_equations_in_a_row_give_whole_counts() {
     assert_eq!(exact(&["Løs(GeometriskSum(2, 3, n) = 242)"]), ["gives n = 5"]);
     assert_eq!(exact(&["Løs(Sum(k; k, 1, n) >= 55; n)"]), ["gives {n >= 10}"]);
     assert_eq!(exact(&["Løs(AritmetiskLedd(3, 4, n) = 40)"]), ["ERR cas.countNotWhole"]);
-    let numeric = lines(&[("NLøs(Sum(2k; k, 1, n) = 110; n)", CasMode::Exact)], false);
+    let numeric = lines(&[("Løs(Sum(2k; k, 1, n) = 110; n)", CasMode::Exact)], false);
     assert!(!numeric.iter().any(|l| l.contains("-11")), "{numeric:?}");
 }
 

@@ -21,9 +21,7 @@ fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
             (Some(Series::Sequence), _) => ObjectKind::List,
             // Den generelle løsningen vises som en liste med likninger.
             (None, Some(Family::Ode)) => ObjectKind::List,
-            (None, Some(Family::Solve | Family::NumericSolve | Family::Analysis)) => {
-                ObjectKind::List
-            }
+            (None, Some(Family::Solve | Family::Analysis)) => ObjectKind::List,
             (None, Some(Family::Tangent)) => ObjectKind::Line,
             _ => ObjectKind::Number,
         },

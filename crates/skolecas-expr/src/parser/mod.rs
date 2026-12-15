@@ -62,7 +62,74 @@ pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     parse_within(src, ctx, &STORED, lexer::lex)
 }
 
+/// Variablene en kommando løser for (Q16): navnene etter semikolonet i `Løs(at^2 = 8; t)`, og den
+/// ukjente funksjonen i `LøsODE(N' = k N (500 - N))`. En bokstav foran dem er et produkt.
+fn solved_variables(src: &str, tokens: &[Token]) -> Vec<String> {
+    let text = |t: &Token| &src[t.span.start..t.span.end];
+    let mut found = Vec::new();
+    for (i, token) in tokens.iter().enumerate() {
+        if !matches!(token.tok, Tok::Name { .. })
+            || !matches!(tokens.get(i + 1).map(|t| &t.tok), Some(Tok::LParen))
+        {
+            continue;
+        }
+        let name = text(token);
+        let (solving, ode) =
+            (crate::commands::solves_for_variable(name), crate::commands::is_exact_ode(name));
+        if !solving && !ode {
+            continue;
+        }
+        let mut depth = 0usize;
+        for t in &tokens[i + 1..] {
+            match &t.tok {
+                Tok::LParen | Tok::LBrack | Tok::LBrace => depth += 1,
+                Tok::RParen | Tok::RBrack | Tok::RBrace => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                Tok::Semi if solving && depth == 1 => {
+                    // Alt etter semikolonet til kallet slutter er variabler og valg.
+                    let rest = tokens[i + 1..].iter().skip_while(|u| u.span.start <= t.span.start);
+                    let mut inner = 1usize;
+                    for u in rest {
+                        match &u.tok {
+                            Tok::LParen | Tok::LBrack | Tok::LBrace => inner += 1,
+                            Tok::RParen | Tok::RBrack | Tok::RBrace => {
+                                inner -= 1;
+                                if inner == 0 {
+                                    break;
+                                }
+                            }
+                            Tok::Name { .. } if inner == 1 => found.push(text(u).to_string()),
+                            _ => {}
+                        }
+                    }
+                    break;
+                }
+                Tok::Name { .. } if ode => {
+                    if let Some(base) = text(t).strip_suffix('\'') {
+                        found.push(base.trim_end_matches('\'').to_string());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
+/// `a` er én bokstav, eventuelt med indeks (`v_0`, `k_1`).
+fn one_letter(a: &str) -> bool {
+    let mut chars = a.chars();
+    let Some(first) = chars.next() else { return false };
+    let rest = chars.as_str();
+    first.is_alphabetic() && (rest.is_empty() || rest.starts_with('_'))
+}
+
 fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
+    let solved = solved_variables(src, tokens);
     for (i, pair) in tokens.windows(2).enumerate() {
         let [left, right] = pair else { continue };
         let letter = |t: &Token| {
@@ -82,14 +149,16 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
         {
             continue;
         }
-        let variable = |n: &str| matches!(n, "x" | "y") || ctx.parameters.contains(n);
+        let variable = |n: &str| {
+            matches!(n, "x" | "y") || ctx.parameters.contains(n) || solved.iter().any(|v| v == n)
+        };
         if (a.starts_with('e') && a.len() > 1 && a[1..].chars().all(|c| c.is_ascii_digit()))
             || (b == "e" && (variable(a) || src[right.span.end..].trim_start().starts_with('^')))
             || (a == "e" && src[..left.span.start].ends_with(|c: char| c.is_ascii_digit()))
         {
             continue;
         }
-        if a.chars().count() == 1 && variable(b) {
+        if one_letter(a) && variable(b) {
             continue;
         }
         let mut span = Span::new(left.span.start, right.span.end);

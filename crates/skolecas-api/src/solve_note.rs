@@ -7,18 +7,31 @@ use skolecas_expr::{Expr, Message, msg};
 use crate::{CasMode, ValueDto};
 
 pub(crate) fn operation(question: &Expr) -> Option<CasOp> {
+    let Expr::Call { name, .. } = command(question)? else { return None };
+    skolecas_cas::command_op(name)
+}
+
+/// Kommandokallet i spørsmålet. `L := Løs(…)` er det samme spørsmålet, og `Numerisk(Løs(…))`, som
+/// `NLøs`-knappen lager, er `Løs`: merknadene ser gjennom `Numerisk`.
+fn command(question: &Expr) -> Option<&Expr> {
     let q = match question {
         Expr::Assign { pieces, .. } => &pieces.first()?.value,
         other => other,
     };
-    let Expr::Call { name, .. } = q else { return None };
-    skolecas_cas::command_op(name)
+    match q {
+        Expr::Call { name, args } if skolecas_cas::command_op(name) == Some(CasOp::Numeric) => {
+            match args.as_slice() {
+                [inner] => command(inner).or(Some(q)),
+                _ => Some(q),
+            }
+        }
+        other => Some(other),
+    }
 }
 
 pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
     match op {
         Some(CasOp::Solve | CasOp::ComplexSolve) => Some(msg!("solve.approximate")),
-        Some(CasOp::NumericSolve) => Some(msg!("solve.partial")),
         _ => None,
     }
 }
@@ -26,18 +39,13 @@ pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
 /// Lengste tekst for de komplekse løsningene i selve beskjeden.
 const LENGTH: usize = 60;
 
-/// Beskjeden under et tomt svar på `Løs`, `KLøs` eller `NLøs`. `complex` regner ut det komplekse
+/// Beskjeden under et tomt svar på `Løs` (også skrevet `NLøs`) eller `KLøs`. `complex` regner ut det komplekse
 /// spørsmålet den får, og kalles bare når de reelle løsningene er tomme.
 pub(crate) fn empty_solution(
     question: &Expr,
     answer: &Expr,
     complex: impl FnOnce(Expr) -> Option<Expr>,
 ) -> Option<Message> {
-    // `L := Løs(…)` er det samme spørsmålet.
-    let question = match question {
-        Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
-        other => other,
-    };
     let answer = match answer {
         Expr::Assign { pieces, .. } => &pieces[0].value,
         other => other,
@@ -45,7 +53,7 @@ pub(crate) fn empty_solution(
     if !matches!(answer, Expr::List(items) if items.is_empty()) {
         return None;
     }
-    let Expr::Call { name, args } = question else { return None };
+    let Expr::Call { name, args } = command(question)? else { return None };
     match skolecas_cas::command_op(name)? {
         CasOp::Solve => {
             let asked = commands::norwegian(Op::Cas(CasOp::ComplexSolve));
@@ -63,8 +71,6 @@ pub(crate) fn empty_solution(
             })
         }
         CasOp::ComplexSolve => Some(msg!("solve.none")),
-        // Et numerisk søk kan ikke love mer enn at det ikke fant noe.
-        CasOp::NumericSolve => Some(msg!("solve.noneFound")),
         _ => None,
     }
 }

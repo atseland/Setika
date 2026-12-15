@@ -167,6 +167,28 @@ fn names_and_implicit_products() {
     assert_eq!(run(&["A1 := (0,0)", "B1 := (3,4)", "A1B1"]), "ERR parse.product");
 }
 
+/// Q16: en bokstav (med eller uten indeks) foran funksjonens egen variabel eller variabelen
+/// `Løs` og `LøsODE` løser for, er et produkt.
+#[test]
+fn a_letter_times_the_solved_variable_is_a_product() {
+    // Navn med indeks foran funksjonens variabel.
+    assert_eq!(run(&["v_0 := 3", "g := 10", "s(t) := v_0 t - g t^2/2", "s(1)"]), "-2");
+    assert_eq!(run(&["k_1 := 2", "h(x) := k_1 x", "h(4)"]), "8");
+    // Variabelen `Løs` løser for.
+    assert_eq!(run(&["a := 2", "Løs(a t^2 = 8; t)"]), "t = -2 ∨ t = 2");
+    // Uten variabelen etter semikolonet er `a t` fortsatt to navn som må skilles.
+    assert_eq!(run(&["a := 2", "Løs(a t^2 = 8)"]), "ERR parse.product");
+    // En indeksert bokstav alene foran en vilkårlig bokstav er heller ikke et produkt (Q2).
+    assert_eq!(run(&["v_0 := 3", "t := 2", "v_0 t"]), "ERR parse.product");
+    // Den ukjente funksjonen i en differensiallikning.
+    assert_eq!(
+        run(&["k := 2", "LøsODE(N' = k N(500 - N))"]),
+        "N = 500/(C_1*e^(-1000*x) + 1) ∨ N = 0"
+    );
+    // Bare den ukjente: `k m` er fortsatt to navn.
+    assert_eq!(run(&["k := 2", "m := 3", "LøsODE(N' = k m N)"]), "ERR parse.product");
+}
+
 #[test]
 fn looking_up_a_value_keeps_the_existing_object() {
     for (definition, query, value) in [

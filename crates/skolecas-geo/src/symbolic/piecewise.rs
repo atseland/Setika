@@ -388,7 +388,7 @@ impl Evaluator<'_> {
             pieces.iter().map(|p| read(p, &var, name)).collect::<Result<Vec<_>, Message>>()?;
         let ctx = Split { name, label, written, var: &var, params, pieces, bounds: &reads, rest };
         match op {
-            CasOp::Solve | CasOp::ComplexSolve | CasOp::NumericSolve => ctx.solve(op),
+            CasOp::Solve | CasOp::ComplexSolve => ctx.solve(),
             CasOp::Roots
             | CasOp::Extremum
             | CasOp::LocalMaximum
@@ -497,7 +497,7 @@ impl Split<'_> {
         Expr::List(unique)
     }
 
-    fn solve(&self, op: CasOp) -> Result<Expr, Message> {
+    fn solve(&self) -> Result<Expr, Message> {
         let mut found = Vec::new();
         for i in 0..self.pieces.len() {
             // Løsningen må ligge i bitens mengde, også der motoren ikke selv tar den med.
@@ -508,12 +508,6 @@ impl Split<'_> {
                 Err(m) => return Err(m),
             };
             for item in items {
-                if op == CasOp::NumericSolve
-                    && let Some(x) = key(&item)
-                    && self.bounds[i].admits(x, &EmptyEnv) == Some(false)
-                {
-                    continue;
-                }
                 found.push(item);
             }
         }

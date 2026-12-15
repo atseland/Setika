@@ -4,6 +4,7 @@ use skolecas_expr::msg;
 
 use skolecas_expr::{BinaryOp, Expr, RelOp};
 
+use crate::condition::Assumptions;
 use crate::constraint::Constraint;
 use crate::convert;
 use crate::decimal;
@@ -228,17 +229,16 @@ enum Sig {
     Unknown,
 }
 
-fn sig(d: &Node) -> Sig {
-    let a = crate::condition::Assumptions::new();
+fn sig(d: &Node, a: &Assumptions) -> Sig {
     if d.is_zero() {
         Sig::Zero
-    } else if sign::positive(d, &a) {
+    } else if sign::positive(d, a) {
         Sig::Pos
-    } else if sign::negative(d, &a) {
+    } else if sign::negative(d, a) {
         Sig::Neg
-    } else if sign::nonneg(d, &a) {
+    } else if sign::nonneg(d, a) {
         Sig::NonNeg
-    } else if sign::nonpos(d, &a) {
+    } else if sign::nonpos(d, a) {
         Sig::NonPos
     } else {
         Sig::Unknown
@@ -246,16 +246,15 @@ fn sig(d: &Node) -> Sig {
 }
 
 /// Fortegnet til `r - b`. Er begge sider positive, avgjør logaritmene det samme.
-fn difference(r: &Node, b: &Node) -> Result<(Sig, Node)> {
-    let a = crate::condition::Assumptions::new();
+fn difference(r: &Node, b: &Node, a: &Assumptions) -> Result<(Sig, Node)> {
     let d = simplify(&node::sub(r.clone(), b.clone()))?;
-    let found = sig(&d);
-    if found != Sig::Unknown || !(sign::positive(r, &a) && sign::positive(b, &a)) {
+    let found = sig(&d, a);
+    if found != Sig::Unknown || !(sign::positive(r, a) && sign::positive(b, a)) {
         return Ok((found, d));
     }
     let ln = |x: &Node| simplify(&Node::Func("ln".into(), vec![x.clone()]));
     let d = simplify(&node::sub(ln(r)?, ln(b)?))?;
-    Ok((sig(&d), d))
+    Ok((sig(&d, a), d))
 }
 
 /// Svaret på `rot op grense`: oppfylt, brutt, eller bare oppfylt der differansen er null.
@@ -339,8 +338,13 @@ fn one_sided(roots: &[solve::Root], bounds: &[Bound], var: &str) -> Result<Vec<S
 
 /// Én likning krysset med grenser på den ukjente. `None` når de vanlige delepunktene rekker
 /// (alle løsninger er tall). Periodiske løsninger telles opp i vinduet fra grensene, og
-/// løsninger med parametre prøves mot grensene symbolsk. Det som ikke kan avgjøres, gir feil.
-pub(super) fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<Solution>>> {
+/// løsninger med parametre prøves mot grensene symbolsk, med antakelsene om parametrene til hjelp.
+/// Det som ikke kan avgjøres, gir feil.
+pub(super) fn equation_with_bounds(
+    expr: &Expr,
+    var: &str,
+    assumptions: &Assumptions,
+) -> Result<Option<Vec<Solution>>> {
     let mut leaves = Vec::new();
     conjuncts(expr, &mut leaves);
     let mut equations = leaves.iter().filter(|e| matches!(e, Expr::Equation { .. }));
@@ -387,7 +391,7 @@ pub(super) fn equation_with_bounds(expr: &Expr, var: &str) -> Result<Option<Vec<
     for r in &roots.list {
         let mut fits = Vec::new();
         for b in &bounds {
-            let (s, d) = difference(&r.value, &b.node)?;
+            let (s, d) = difference(&r.value, &b.node, assumptions)?;
             match fit(b.op, s) {
                 Some(f) => fits.push((f, d)),
                 None => return unsupported(msg!("cas.boundUndecided")),

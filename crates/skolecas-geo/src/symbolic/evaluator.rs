@@ -159,6 +159,27 @@ impl Evaluator<'_> {
         Ok(Some((param, result)))
     }
 
+    /// `f'(a)` hører til samme definisjonsmengde som `f`: ligger `a` utenfor, er det en feil, og
+    /// kan det ikke avgjøres ennå, huskes betingelsen for kommandoen kallet står i (N1).
+    fn within_base_domain(
+        &mut self,
+        name: &str,
+        argument: &Expr,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<(), Message> {
+        let Some((base, _)) = primed(name) else { return Ok(()) };
+        let Some(Binding::Function { params, pieces }) = self.lookup.binding(base) else {
+            return Ok(());
+        };
+        let ([param], [piece]) = (params.as_slice(), pieces.as_slice()) else { return Ok(()) };
+        let Some(domain) = &piece.condition else { return Ok(()) };
+        let (param, domain) = (param.clone(), domain.clone());
+        let inner = Names::from([param.clone()]);
+        let domain = self.walk(&domain, &inner, keep, depth + 1)?;
+        self.within(base, &param, &domain, argument)
+    }
+
     /// Sett inn definisjonene og regn ut kommandoene. `bound` er variablene til en funksjon,
     /// `keep` variablene til en omsluttende kommando.
     pub(super) fn walk(
@@ -286,6 +307,7 @@ impl Evaluator<'_> {
             if let [argument] = walked.as_slice()
                 && let Some((param, body)) = self.derivative(name, keep, depth)?
             {
+                self.within_base_domain(name, argument, keep, depth)?;
                 return Ok(substitute(&body, &[(param, argument.clone())]));
             }
             match self.binding(name, depth)? {
@@ -479,9 +501,22 @@ impl Evaluator<'_> {
             // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
             let found = std::mem::replace(&mut self.restrictions, outer);
             if index == 0 && respects_domain(name) {
-                item = self.restricted(item, found);
+                item = self.restricted(name, item, found);
             }
             ready.push(item);
+        }
+        // `Deriver(g(s))`: variabelen er den funksjonen kalles med, ikke en bokstav i uttrykket (N2).
+        if kind == Family::Derivative
+            && let [Expr::Call { name: function, args: call }] = args
+            && let [Expr::Symbol(variable)] = call.as_slice()
+            && self.lookup.binding(variable).is_none()
+            && !is_builtin_function(function)
+            && matches!(
+                self.lookup.binding(function),
+                Some(Binding::Function { params, .. }) if params.len() == 1
+            )
+        {
+            ready.push(Expr::Symbol(variable.clone()));
         }
         if let Some(Expr::Assign { pieces, .. }) = ready.first()
             && pieces.len() > 1
@@ -524,8 +559,8 @@ impl Evaluator<'_> {
     /// Funksjonen eller likningen `item` med ulikhetene `found` fra funksjonene som er satt inn i
     /// den. Står den med én variabel, blir den `variabel ↦ item` med ulikhetene som definisjonsmengde,
     /// i samme form som en funksjon gitt ved navn; ellers følger ikke mengden med.
-    fn restricted(&self, item: Expr, found: Vec<Expr>) -> Expr {
-        let Some(extra) = all_of(found) else { return item };
+    fn restricted(&self, name: &str, item: Expr, found: Vec<Expr>) -> Expr {
+        let Some(extra) = all_of(found.clone()) else { return item };
         match item {
             Expr::Assign { name, params: Some(params), pieces } if pieces.len() > 1 => {
                 let pieces = pieces
@@ -561,6 +596,13 @@ impl Evaluator<'_> {
                         params: Some(vec![var]),
                         pieces: vec![Piece::new(other, Some(extra))],
                     },
+                    // `f(x) = y` med `f` på en mengde: mengdens ulikheter hører til systemet, så
+                    // en gren utenfor mengden ikke kommer med (N1).
+                    _ if matches!(other, Expr::Equation { .. } | Expr::Relation { .. })
+                        && matches!(cas::command_op(name), Some(CasOp::Solve)) =>
+                    {
+                        Expr::List(std::iter::once(other).chain(found).collect())
+                    }
                     _ => other,
                 }
             }

@@ -100,10 +100,10 @@ fn sum_equations_give_whole_counts() {
         ("Løs(Sum(5*1.03^(k-1); k, 1, n) = 100; n)", "cas.countNotWhole"),
         // Røtter med bokstaver kan ikke sjekkes mot grensen: ærlig nei, ikke en negativ rot.
         ("Løs(Sum(k; k, 1, n) = a; n)", "cas.boundUndecided"),
-        // `NLøs` tar ikke grensen som betingelse; røttene sjekkes etterpå.
-        ("NLøs(Sum(2k; k, 1, n) = 110; n)", "{n = 10}"),
-        ("NLøs(GeometriskSum(2, 3, n) = 242)", "{n = 5}"),
-        ("NLøs(Sum(k; k, 1, n) = 56; n)", "cas.countNotWhole"),
+        // `Løs` tar ikke grensen som betingelse; røttene sjekkes etterpå.
+        ("Løs(Sum(2k; k, 1, n) = 110; n)", "{n = 10}"),
+        ("Løs(GeometriskSum(2, 3, n) = 242)", "{n = 5}"),
+        ("Løs(Sum(k; k, 1, n) = 56; n)", "cas.countNotWhole"),
     ];
     let failures: Vec<String> = table
         .iter()

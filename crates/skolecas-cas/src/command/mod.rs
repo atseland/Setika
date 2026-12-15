@@ -36,7 +36,6 @@ enum Command {
     ComplexFactor,
     Solve,
     ComplexSolve,
-    NumericSolve,
     Derivative,
     Integral,
     Substitute,
@@ -75,7 +74,6 @@ fn command(op: CasOp) -> Command {
         CasOp::Factor => Command::Factor,
         CasOp::Solve => Command::Solve,
         CasOp::ComplexSolve => Command::ComplexSolve,
-        CasOp::NumericSolve => Command::NumericSolve,
         CasOp::Derivative => Command::Derivative,
         CasOp::Integral => Command::Integral,
         CasOp::Substitute => Command::Substitute,
@@ -238,6 +236,10 @@ fn solutions(list: Vec<Solution>) -> Expr {
     if list.iter().any(|s| matches!(s, Solution::Values { exact: false, .. })) {
         crate::budget::mark_approximated();
     }
+    // Er alt i svaret funnet ved søk? Da kan `Løs` sjekke det mot det numeriske søket.
+    run::set_only_searched(
+        !list.is_empty() && list.iter().all(|s| matches!(s, Solution::Values { exact: false, .. })),
+    );
     Expr::List(list.iter().map(Solution::to_expr).collect())
 }
 
@@ -282,6 +284,11 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
         } else {
             equations.push(e.clone());
         }
+    }
+    // Er det første en ulikhet, hører de andre ulikhetene til systemet (`Løs(6/x <= 2, x > 0; x)`
+    // som `Løs({6/x <= 2, x > 0}; x)`); fortegnsantakelser gjelder bare likninger (N5).
+    if is_condition(first) && !conditions.is_empty() {
+        equations.append(&mut conditions);
     }
     let mut out = vec![match equations.len() {
         1 => equations.remove(0),
@@ -372,21 +379,20 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
         _ => args,
     };
     let normalized;
-    let args =
-        if matches!(command(op), Command::Solve | Command::ComplexSolve | Command::NumericSolve) {
-            let wrong = || CasError::Arguments {
-                command: name.to_owned(),
-                name: row.name(),
-                parameters: row.parameters(),
-                main: row.main_parameters(),
-            };
-            normalized = solve_arguments(args, &wrong)?;
-            normalized.as_slice()
-        } else {
-            args
+    let args = if matches!(command(op), Command::Solve | Command::ComplexSolve) {
+        let wrong = || CasError::Arguments {
+            command: name.to_owned(),
+            name: row.name(),
+            parameters: row.parameters(),
+            main: row.main_parameters(),
         };
+        normalized = solve_arguments(args, &wrong)?;
+        normalized.as_slice()
+    } else {
+        args
+    };
     // `Løs(Sum(2k; k, 1, n) = 110)`: antallet ledd må leses før rekken regnes ut (L2-C-1).
-    let counted = matches!(command(op), Command::Solve | Command::NumericSolve).then(|| {
+    let counted = (command(op) == Command::Solve).then(|| {
         let mut out = Vec::new();
         counts::counted(&args[0], &mut out);
         if let Some(written) = written {
@@ -440,15 +446,15 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 && args.iter().skip(1).any(is_condition);
             if let Some((_, counts)) = &count
                 && command(op) == Command::Solve
-                && !matches!(args[0], Expr::List(_))
+                && match &args[0] {
+                    Expr::List(items) => items.iter().all(is_condition),
+                    _ => true,
+                }
                 && !assumed
             {
                 args[0] = counts::bounded(&args[0], counts);
             }
-            let solving = matches!(
-                command(op),
-                Command::Solve | Command::ComplexSolve | Command::NumericSolve
-            );
+            let solving = matches!(command(op), Command::Solve | Command::ComplexSolve);
             let args = crate::vector::prepare(solving, &args)?;
             let wrong = || CasError::Arguments {
                 command: name.to_owned(),
@@ -456,9 +462,10 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 parameters: row.parameters(),
                 main: row.main_parameters(),
             };
+            run::clear_numeric_used();
             let result = run(command(op), &args, mode, &wrong)?;
             let result = match (&count, &equation) {
-                (Some((var, counts)), Some(equation)) if command(op) == Command::NumericSolve => {
+                (Some((var, counts)), Some(equation)) if run::numeric_used() => {
                     counts::whole_numeric(result, var, counts, equation, &conditions)?
                 }
                 (Some((var, counts)), _) => counts::whole(result, var, counts)?,

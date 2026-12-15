@@ -67,7 +67,7 @@ pub(super) fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>
     let (Some(exact), Some(values)) = (exact, values) else { return Err(CasError::CannotSolve) };
     if domain == Domain::Real {
         let roots = verify::real_roots(&exact, &values).ok_or(CasError::CannotSolve)?;
-        return Ok(roots.into_iter().filter_map(Root::proven).collect());
+        return Ok(roots.into_iter().filter_map(Root::approximate).collect());
     }
     let found = numeric::complex_roots(&values);
     if !verify::complex_roots_hold(&exact, &found) {

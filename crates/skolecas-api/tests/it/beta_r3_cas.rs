@@ -67,7 +67,7 @@ fn a_name_holding_an_expression_is_called() {
         (&["f(x) := x^3", "g := f'(x)", "Løs(g(x) = 12)"], "gives x = -2 ∨ x = 2"),
         (&["f := x^2 + 1", "f(3)"], "equals 10"),
         (&["f := x^2 + 1", "Løs(f(x) = 10)"], "gives x = -3 ∨ x = 3"),
-        (&[regression, "Løs(p(x) = 3000)"], "gives x = 9.700487733"),
+        (&[regression, "Løs(p(x) = 3000)"], "approx x = 9.700487733"),
         (&["A := π r^2", "A(3)"], "equals 9*π"),
         (&["k := a x", "k(2)"], "equals 2*a"),
         // To frie symboler uten x: ikke et kall, og ikke et produkt.
@@ -159,7 +159,7 @@ fn substitution_outside_the_formula_is_not_an_empty_set() {
 fn known_values_in_sum_bounds() {
     check(&[
         (&["m := 12", "Løs(Sum(k; k, 1, m*n) = 300; n)"], "gives n = 2"),
-        (&["m := 12", "NLøs(Sum(k; k, 1, m*n) = 300; n)"], "approx n = 2"),
+        (&["m := 12", "NLøs(Sum(k; k, 1, m*n) = 300; n)"], "gives n = 2"),
         (&["Løs(Sum(k; k, 1, 12n) = 300; n)"], "gives n = 2"),
     ]);
 }

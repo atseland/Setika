@@ -446,9 +446,8 @@ pub fn is_equation_set(e: &Expr) -> bool {
 /// Er `name` en av kommandoene som løser likninger (`Løs`, `NLøs`, `KLøs`)?
 fn is_solver(name: &str) -> bool {
     use crate::commands::{CasOp, Op, Owner, find_any_case};
-    find_any_case(Owner::Cas, name).is_some_and(|c| {
-        matches!(c.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve | CasOp::NumericSolve))
-    })
+    find_any_case(Owner::Cas, name)
+        .is_some_and(|c| matches!(c.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve)))
 }
 
 /// `If(b1, v1, b2, v2, …, ellers)`.

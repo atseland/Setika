@@ -59,6 +59,19 @@ pub fn solve_assuming(
             Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. } => false,
             e => !is_inequality(e),
         };
+        // En likning med grenser på den ukjente (`f(x) = y` med `f` på en mengde): antakelsene om
+        // parametrene hjelper når grensene sjekkes mot røttene.
+        let bounded_equation = matches!(&expr, Expr::List(items)
+            if items.len() >= 2
+                && matches!(items[0], Expr::Equation { .. })
+                && items[1..].iter().all(|i| matches!(i, Expr::Relation { .. })));
+        if !assumptions.is_empty() && bounded_equation {
+            return inequality::solve_inequality_assuming(
+                &expr,
+                &unknown(&expr, vars)?,
+                assumptions,
+            );
+        }
         if !assumptions.is_empty() && !one_equation {
             return unsupported(msg!("cas.assumptionOneEquation"));
         }
