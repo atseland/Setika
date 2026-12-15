@@ -101,6 +101,11 @@ endret seg da panelet ble åpnet.
   låsen slås av.
 - «Innstillinger for grafikken» åpner de generelle innstillingene, ikke grafikkfanen.
 
+Rettet 2026-12-15: 3D rammer inn objektene første gang visningen åpnes og har «Vis alt»; et utsnitt eleven har
+flyttet selv står. `Vinduoppsett` med fire tall holder begge områdene når låsen x:y er av; med låsen på sier en
+beskjed hva utsnittet ble, med knapp til innstillingene. «Innstillinger for grafikken» åpner fanen Grafikk. Se
+E47 U6 i [gjenstar.md](../../gjenstar.md).
+
 ### U7 Python passer ikke inn i besvarelsen (2 oppgaver)
 - Python-fanen har ingen «Ny deloppgave», og det er ett program per oppgave, så koden fra a) forsvinner
   når eleven skriver om til b).
