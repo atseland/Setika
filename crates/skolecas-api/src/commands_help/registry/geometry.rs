@@ -253,14 +253,24 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Asymptote"],
-        &[f(KF, &["Hyperbel"]), f(KF, &["Hyperbel", "Nummer"])],
-        [
-            "Asymptotene til en hyperbel.",
-            "Asymptotane til ein hyperbel.",
-            "The asymptotes of a hyperbola.",
+        &[
+            f(KF, &["Hyperbel"]),
+            f(KF, &["Hyperbel", "Nummer"]),
+            f(SYM, signature::FUNCTION),
+            f(C | K, &["Funksjon", "Variabel"]),
         ],
-        &[with(HYPERBOLA, "Asymptote(h)")],
-    ),
+        [
+            "Asymptotene til en hyperbel, eller de loddrette, vannrette og skrå asymptotene til en funksjon som likninger. Funksjonens definisjonsmengde respekteres. Tangens og lignende periodiske funksjoner trenger avgrenset definisjonsmengde.",
+            "Asymptotane til ein hyperbel, eller dei loddrette, vassrette og skrå asymptotane til ein funksjon som likningar. Definisjonsmengda til funksjonen blir respektert. Tangens og liknande periodiske funksjonar treng avgrensa definisjonsmengd.",
+            "The asymptotes of a hyperbola, or the vertical, horizontal and oblique asymptotes of a function as equations. The domain of the function is respected. Tangent and similar periodic functions need a bounded domain.",
+        ],
+        &[
+            with(HYPERBOLA, "Asymptote(h)"),
+            with(&["f(x) = (2x + 1)/(x - 3)"], "Asymptote(f)"),
+            ex(C | K, "Asymptote((x^2 + 1)/x)"),
+        ],
+    )
+    .terms(&["vannrett", "loddrett", "skrå", "horisontal", "vertikal", "oblique", "vertical", "horizontal"]),
     command(
         Category::Geometry,
         &["Styrelinje", "Directrix"],

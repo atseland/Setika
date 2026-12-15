@@ -37,6 +37,42 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Functions,
+        &["NedreTrappesum", "LowerSum"],
+        &[f(SYM, signature::STEP_SUM)],
+        [
+            "Nedre trappesum: arealet av n like brede rektangler under grafen mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
+            "Nedre trappesum: arealet av n like breie rektanglar under grafen mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n).",
+            "The lower step sum: the area of n equally wide rectangles under the graph between a and b, with the smallest value in each part as height. Write LowerSum(f; a, b, n).",
+        ],
+        &[ex(SYM, "NedreTrappesum(x^2; 0, 4, 4)"), with(PARABOLA, "NedreTrappesum(f; 3, 7, 4)")],
+    )
+    .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
+    command(
+        Category::Functions,
+        &["ØvreTrappesum", "OvreTrappesum", "UpperSum"],
+        &[f(SYM, signature::STEP_SUM)],
+        [
+            "Øvre trappesum: arealet av n like brede rektangler over grafen mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
+            "Øvre trappesum: arealet av n like breie rektanglar over grafen mellom a og b, med største verdi i kvar del som høgd. Skriv ØvreTrappesum(f; a, b, n).",
+            "The upper step sum: the area of n equally wide rectangles over the graph between a and b, with the largest value in each part as height. Write UpperSum(f; a, b, n).",
+        ],
+        &[ex(SYM, "ØvreTrappesum(x^2; 0, 4, 4)"), with(PARABOLA, "ØvreTrappesum(f; 3, 7, 4)")],
+    )
+    .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
+    command(
+        Category::Functions,
+        &["Trapesmetoden", "Trapessum", "TrapezoidalRule"],
+        &[f(SYM, signature::STEP_SUM)],
+        [
+            "Trapesmetoden: tilnærmer arealet under grafen mellom a og b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
+            "Trapesmetoden: tilnærmar arealet under grafen mellom a og b med n like breie trapesar. Skriv Trapesmetoden(f; a, b, n).",
+            "The trapezoidal rule: approximates the area under the graph between a and b with n equally wide trapezoids. Write TrapezoidalRule(f; a, b, n).",
+        ],
+        &[ex(SYM, "Trapesmetoden(x^2; 0, 4, 4)"), with(PARABOLA, "Trapesmetoden(f; 3, 7, 4)")],
+    )
+    .terms(&["trapes", "areal", "integral", "numerisk", "trapezoid", "area"]),
+    command(
+        Category::Functions,
         &["Grense", "Limit", "Grenseverdi"],
         &[f(SYM, &["Funksjon", "Verdi"]), f(SYM, signature::LIMIT)],
         [

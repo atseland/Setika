@@ -19,6 +19,7 @@
 mod analysis;
 mod angle;
 mod arith;
+mod asymptote;
 mod budget;
 mod calculus;
 mod command;
@@ -48,7 +49,9 @@ mod parts;
 mod placeholder;
 mod precise;
 mod reduce;
+mod riemann;
 mod school;
+mod scientific;
 mod series;
 mod sign;
 mod simplify;

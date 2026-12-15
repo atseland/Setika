@@ -15,6 +15,8 @@ pub(super) enum Family {
     Tangent,
     /// Forenkle, utvide, faktorisere og tilnærme.
     Rewrite,
+    /// Trappesummer og trapesmetoden: `f; a, b, n` eller `f; x, a, b, n`.
+    StepSum,
     /// `LøsODE`: den ukjente funksjonen og variabelen settes ikke inn.
     Ode,
 }
@@ -26,7 +28,9 @@ pub(super) fn family(name: &str) -> Option<Family> {
         // `Taylor(f; x, a, n)`: variabelen settes ikke inn.
         CasOp::Integral | CasOp::Taylor => Family::Integral,
         CasOp::Substitute => Family::Substitute,
-        CasOp::Roots
+        CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule => Family::StepSum,
+        CasOp::FunctionAsymptote
+        | CasOp::Roots
         | CasOp::Extremum
         | CasOp::LocalMaximum
         | CasOp::LocalMinimum
@@ -62,6 +66,7 @@ pub(super) fn family(name: &str) -> Option<Family> {
         | CasOp::ArithmeticTerm
         | CasOp::ArithmeticSum
         | CasOp::GeometricTerm
+        | CasOp::StandardForm
         | CasOp::GeometricSum => Family::Rewrite,
     })
 }
@@ -246,6 +251,7 @@ pub(super) fn command_variables(
         (Family::Solve, 3..) => at(1),
         (Family::Derivative, 3) => at(1),
         (Family::Integral, 2 | 4) => at(1),
+        (Family::StepSum, 5) => at(1),
         (Family::Substitute, 3) if matches!(args[1], Expr::Symbol(_)) => at(1),
         (Family::Substitute, 2..) => args[1..].iter().flat_map(symbols_in).collect(),
         (Family::Limit, 3 | 4) => at(1),

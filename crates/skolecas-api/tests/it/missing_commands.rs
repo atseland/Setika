@@ -1,0 +1,164 @@
+//! N7: `Asymptote` for funksjoner, `Standardform`, `Typetall`, trappesummer og trapesmetoden.
+//! Navnene er forslag fra implementereren, ikke brukerens valg. Tallene her er egne.
+
+use crate::common::run_rows;
+use serde_json::to_value;
+use skolecas_api::{CasMode, Session};
+
+fn all(cases: &[(&[&str], &str)]) {
+    for (rows, expected) in cases {
+        assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
+}
+
+#[test]
+fn asymptotes_of_rational_functions() {
+    all(&[
+        (&["Asymptote((2x + 1)/(x - 3))"], "{x = 3, y = 2}"),
+        (&["f(x) := (2x + 1)/(x - 3)", "Asymptote(f)"], "{x = 3, y = 2}"),
+        (&["Asymptote((x^2 + 1)/x)"], "{x = 0, y = x}"),
+        (&["Asymptote(1/(x^2 - 4); x)"], "{x = -2, x = 2, y = 0}"),
+        // Den forkortede faktoren er et hull, ikke en asymptote.
+        (&["Asymptote((x^2 - 1)/(x - 1))"], "y = x + 1"),
+        (&["Asymptote(x^2)"], "{}"),
+    ]);
+}
+
+#[test]
+fn asymptotes_of_exponentials_and_logarithms() {
+    all(&[
+        (&["Asymptote(e^x)"], "y = 0"),
+        (&["Asymptote(3 + 2e^(-x))"], "y = 3"),
+        (&["Asymptote(ln(x))"], "x = 0"),
+    ]);
+}
+
+#[test]
+fn the_domain_of_the_function_is_respected() {
+    let f = |domain: &str| format!("f(x) := (x - 1)/(x - 2), {domain}");
+    all(&[
+        (&[&f("0 <= x <= 5"), "Asymptote(f)"], "x = 2"),
+        (&[&f("3 <= x <= 5"), "Asymptote(f)"], "{}"),
+        (&[&f("x >= 3"), "Asymptote(f)"], "y = 1"),
+    ]);
+}
+
+#[test]
+fn asymptote_errors_are_codes() {
+    all(&[
+        (&["Asymptote(tan(x))"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(1/x; x, 2)"], "ERR cas.usage"),
+    ]);
+}
+
+#[test]
+fn standard_form_of_exact_numbers() {
+    all(&[
+        (&["Standardform(4500000)"], "4.5*10^6"),
+        (&["Standardform(0.00072)"], "7.2*10^-4"),
+        (&["Standardform(0)"], "0"),
+        (&["Standardform(1/8)"], "1.25*10^-1"),
+        // Et desimaltall inn skal ikke skrives ut som desimaltall igjen.
+        (&["Standardform(0.000000678)"], "6.78*10^-7"),
+        (&["Standardform(2.5*10^9)"], "2.5*10^9"),
+    ]);
+}
+
+#[test]
+fn standard_form_rounds_to_the_digits_asked_for() {
+    all(&[
+        (&["Standardform(123456; 3)"], "1.23*10^5"),
+        (&["Standardform(1/3; 4)"], "3.333*10^-1"),
+        (&["Standardform(-0.0042; 1)"], "-4*10^-3"),
+        (&["Standardform(9.96; 2)"], "1*10^1"),
+        (&["Standardform((9.19*10^8*1000)/158.99; 2)"], "5.8*10^9"),
+    ]);
+}
+
+#[test]
+fn standard_form_errors_are_codes() {
+    all(&[
+        (&["Standardform(1/3)"], "ERR cas.standardFormDigits"),
+        (&["Standardform(sqrt(2))"], "ERR cas.standardFormDigits"),
+        (&["Standardform(x)"], "ERR cas.expectedNumber"),
+        (&["Standardform(5; 0)"], "ERR cas.standardFormDigitsRange"),
+        (&["Standardform(5; 20)"], "ERR cas.standardFormDigitsRange"),
+    ]);
+}
+
+#[test]
+fn mode_of_a_list() {
+    all(&[
+        (&["Typetall({1, 2, 2, 3})"], "{2}"),
+        (&["Typetall({1, 1, 2, 2})"], "{1, 2}"),
+        (&["Typetall({5})"], "{5}"),
+        (&["Mode({4, 7, 7})"], "{7}"),
+        (&["Typetall(3)"], "ERR list.required"),
+        (&["Typetall({1, 2}, {3})"], "ERR list.required"),
+        (&["Typetall({a, b})"], "ERR list.numbersOnly"),
+    ]);
+}
+
+#[test]
+fn step_sums_and_the_trapezoidal_rule() {
+    all(&[
+        (&["NedreTrappesum(x^2; 0, 4, 4)"], "14"),
+        (&["ØvreTrappesum(x^2; 0, 4, 4)"], "30"),
+        (&["Trapesmetoden(x^2; 0, 4, 4)"], "22"),
+        (&["Trapessum(x^2; 0, 4, 4)"], "22"),
+        (&["LowerSum(x^2; 0, 4, 4)"], "14"),
+        (&["UpperSum(x^2; 0, 4, 4)"], "30"),
+        (&["TrapezoidalRule(x^2; 0, 4, 4)"], "22"),
+        (&["NedreTrappesum(x^2; x, 0, 4, 4)"], "14"),
+        (&["f(x) := x^2", "NedreTrappesum(f; 0, 4, 4)"], "14"),
+        // En funksjon som synker og så stiger: minste og største verdi ligger inne i delen.
+        (&["ØvreTrappesum((x - 2)^2; 0, 4, 4)"], "10"),
+        (&["NedreTrappesum((x - 2)^2; 0, 4, 4)"], "2"),
+        (&["ØvreTrappesum(sin(x); 0, pi, 4)"], "sqrt(2)*π/4 + π/2"),
+        (&["NedreTrappesum(sin(x); 0, pi, 4)"], "sqrt(2)*π/4"),
+    ]);
+}
+
+#[test]
+fn step_sum_errors_are_codes() {
+    all(&[
+        (&["NedreTrappesum(x^2; 4, 0, 4)"], "ERR cas.stepSumInterval"),
+        (&["NedreTrappesum(x^2; 0, 4, 0)"], "ERR cas.stepSumParts"),
+        (&["NedreTrappesum(x^2; 0, 4, 1.5)"], "ERR cas.stepSumParts"),
+        (&["NedreTrappesum(x^2; 0, 4, 5000)"], "ERR cas.stepSumParts"),
+        (&["Trapesmetoden(1/x; -1, 1, 4)"], "ERR cas.stepSumPole"),
+        (&["Trapesmetoden(sqrt(x); -1, 1, 4)"], "ERR cas.stepSumDomain"),
+        (&["Trapesmetoden(x^2; 0, 4)"], "ERR cas.usageOptions"),
+    ]);
+}
+
+/// Arealet mellom to grafer er et integral av differansen; det trengs ingen egen kommando.
+#[test]
+fn the_area_between_two_graphs_is_an_integral_of_the_difference() {
+    all(&[(&["f(x) := x^2", "Integral(abs(f(x) - (x + 2)); x, -1, 2)"], "9/2")]);
+}
+
+/// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
+#[test]
+fn options_after_a_comma_are_refused_with_the_semicolon_form() {
+    let mut session = Session::new();
+    for text in
+        ["Standardform(5, 2)", "NedreTrappesum(x^2, 0, 4, 4)", "Trapesmetoden(x^2, 0, 4, 4)"]
+    {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
+    }
+}
+
+/// Navnet deles med kjeglesnittet: `Asymptote(h, 1)` er fortsatt den ene asymptoten til en hyperbel.
+#[test]
+fn asymptote_of_a_conic_is_still_a_figure() {
+    use crate::common::eval;
+    use skolecas_api::InputResult;
+    let mut s = Session::new();
+    for t in
+        ["F = (-3, 0)", "G = (3, 0)", "h = Hyperbel(F, G, 2)", "Asymptote(h)", "Asymptote(h, 1)"]
+    {
+        assert!(matches!(eval(&mut s, t), InputResult::Ok { .. }), "{t}");
+    }
+}
