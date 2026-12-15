@@ -453,3 +453,19 @@ fn space_fit_frames_the_objects() {
     let wide = s.space_fit().expect("en ramme");
     assert!(wide.half > 20.0 && wide.center[2] > 20.0, "{wide:?}");
 }
+
+/// En ramme som ikke kan lagres i kameraet (for stor, eller ikke endelig) gis ikke: kameraet som
+/// er, beholdes, og `null` havner aldri i en fil.
+#[test]
+fn space_fit_refuses_frames_the_camera_cannot_hold() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for text in ["A = (-2000000, 0, 0)", "B = (2000000, 0, 0)"] {
+        run(&mut s, text);
+    }
+    assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for text in ["A = (-1e308, 0, 0)", "B = (1e308, 0, 0)"] {
+        run(&mut s, text);
+    }
+    assert_eq!(s.space_fit(), None);
+}

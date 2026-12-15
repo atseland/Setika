@@ -11,21 +11,19 @@ export const [spaceSize, setSpaceSize] = createSignal<{ width: number; height: n
 /** Har eleven (eller en ramme rundt objektene) flyttet kameraet bort fra utgangspunktet? */
 let moved = false;
 export const orbitMoved = () => moved;
+/** Teller flyttingene, så lagringen ser at kameraet er valgt også når verdien ikke endret seg (Startvisning). */
+export const [orbitMoves, countMove] = createSignal(0);
 
 /** Flytt kameraet. Etter dette er utsnittet valgt, og det legges ikke om av seg selv. */
 export const setOrbit = ((next) => {
   moved = true;
+  countMove((n) => n + 1);
   return put(next);
 }) as typeof put;
 
-const sameAsHome = (o: Orbit) =>
-  o.azimuth === HOME.azimuth &&
-  o.elevation === HOME.elevation &&
-  o.half === HOME.half &&
-  o.center.every((c, i) => c === HOME.center[i]);
-
 /** Vis kameraet dokumentet ble lagret med, eller utgangspunktet. */
 export function restoreOrbit(saved: Orbit | null | undefined) {
-  moved = saved != null && !sameAsHome(saved);
+  // Bare et kamera eleven har flyttet blir lagret (`sendView`), så et lagret kamera er et valgt kamera.
+  moved = saved != null;
   put(saved ?? HOME);
 }

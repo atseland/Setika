@@ -29,10 +29,10 @@ export { followingEngine, onEngineRestart } from "./recovery";
 
 export function undo() {
   pauseAll();
-  void change(api.undo(), refreshSettings);
+  void change(api.undo(), () => refreshSettings("undo"));
 }
 
 export function redo() {
   pauseAll();
-  void change(api.redo(), refreshSettings);
+  void change(api.redo(), () => refreshSettings("redo"));
 }

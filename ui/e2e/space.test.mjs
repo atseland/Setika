@@ -235,6 +235,24 @@ describe("3D", () => {
     assert.ok((await camera()).half < 10, "utsnittet er rundt objektene, ikke langt unna");
   });
 
+  it("lagrer bare et kamera eleven har flyttet, og et valgt standardkamera står (E47 U6)", async () => {
+    await t.type("A = (30, 40, 50)");
+    await t.idle();
+    // Urørt: ingenting lagres, så objektene rammes inn når 3D åpnes.
+    assert.equal(await camera(), null);
+    await t.press(t.page.getByRole("button", { name: "Startvisning", exact: true }));
+    await t.until(
+      async () => Math.abs(((await camera())?.half ?? 0) - 5) < 1e-6,
+      "startvisningen lagret",
+    );
+    await t.reload();
+    await t.app("3D");
+    await t.page.locator(".space[data-quality]").waitFor();
+    await t.idle();
+    assert.deepEqual((await camera()).center, [0, 0, 0]);
+    assert.equal(await attribute("half"), 5);
+  });
+
   it("lar et utsnitt eleven har valgt stå når 3D åpnes igjen (E47 U6)", async () => {
     await t.type("A = (30, 40, 50)");
     await t.idle();

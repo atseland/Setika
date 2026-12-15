@@ -77,13 +77,18 @@ pub struct SpaceFit {
 
 impl Session {
     /// Terningen som rommer alle synlige objekter i rommet, med litt luft rundt; `None` uten
-    /// objekter å ramme inn.
+    /// objekter å ramme inn, og når rammen ikke kan lagres eller tegnes (ikke endelig, eller større
+    /// enn kameraet tillater, `camera::HALF`). Da beholdes kameraet som er.
     pub fn space_fit(&self) -> Option<SpaceFit> {
         let (min, max) = self.surface.construction.space_extent()?;
         let half = ((max.x - min.x).max(max.y - min.y).max(max.z - min.z) / 2.0 * FIT_MARGIN)
             .max(FIT_MIN_HALF);
         let mid = |a: f64, b: f64| f64::midpoint(a, b);
-        Some(SpaceFit { center: [mid(min.x, max.x), mid(min.y, max.y), mid(min.z, max.z)], half })
+        let center = [mid(min.x, max.x), mid(min.y, max.y), mid(min.z, max.z)];
+        let fits = half.is_finite()
+            && half <= crate::render::camera::HALF.1
+            && center.iter().all(|c| c.is_finite());
+        fits.then_some(SpaceFit { center, half })
     }
 
     /// Alt 3D-visningen skal tegne i boksen `view`.

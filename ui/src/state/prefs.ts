@@ -14,7 +14,7 @@ import {
   type DocSettings,
   type GraphicsSettings,
 } from "../backend/prefsApi";
-import { orbit, restoreOrbit } from "../space/orbit";
+import { orbit, orbitMoved, orbitMoves, restoreOrbit } from "../space/orbit";
 import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "../backend/transport";
@@ -105,21 +105,30 @@ const ratioIn = (settings: DocSettings, view: ViewId) =>
   settings[view].lockRatio ? 1 : settings[view].ratio;
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-/** Angre eller Gjør om har endret målestokken i `view`: legg utsnittet tilbake slik det var. */
-function followHistory(view: ViewId, was: number, now: number) {
-  for (const step of [...steps].reverse()) {
-    if (step.view !== view) continue;
-    const camera =
-      same(step.from, now) && same(step.to, was)
-        ? step.before
-        : same(step.from, was) && same(step.to, now)
-          ? step.after
-          : undefined;
-    if (camera) {
-      cameras[view][1]({ cx: camera.cx, cy: camera.cy, scale: camera.scale });
-      return;
-    }
-  }
+/** Hvor mange av `steps` som er gjort (resten er angret og kan gjøres om). */
+let cursor = 0;
+
+/** Legg til et steg etter de som er gjort; de som var angret, er borte (som i angrelisten i motoren). */
+function record(step: StretchStep) {
+  steps.length = cursor;
+  steps.push(step);
+  if (steps.length > MAX_STEPS) steps.shift();
+  cursor = steps.length;
+}
+
+/**
+ * Angre eller Gjør om (`how`) har endret målestokken i `view`: legg utsnittet tilbake slik det var.
+ * Stegene følges i rekkefølge, og retningen avgjør hvilket: to utsnitt kan ha samme forhold, og å
+ * angre ett steg ser ut som å gjøre om det neste.
+ */
+function followHistory(view: ViewId, was: number, now: number, how: "undo" | "redo") {
+  const step = how === "undo" ? (cursor > 0 ? steps.at(cursor - 1) : undefined) : steps.at(cursor);
+  if (step?.view !== view) return;
+  const [from, to] = how === "undo" ? [now, was] : [was, now];
+  if (!same(step.from, from) || !same(step.to, to)) return;
+  cursor += how === "undo" ? -1 : 1;
+  const camera = how === "undo" ? step.before : step.after;
+  cameras[view][1]({ cx: camera.cx, cy: camera.cy, scale: camera.scale });
 }
 
 /** Vis målestokken `ratio` straks, mens eleven drar; `commitRatio` lagrer den. */
@@ -133,7 +142,12 @@ export function holdRatio(view: ViewId, ratio: number) {
  * hele strekket. En målestokk på 1 er «låst» igjen. `chosen` er målestokken når den er satt rett
  * før (Solid viser den først etter oppdateringen).
  */
-export async function commitRatio(view: ViewId, chosen = stretching()[view]) {
+export async function commitRatio(
+  view: ViewId,
+  chosen = stretching()[view],
+  /** Et strekk eleven drar fram, låser aksene når det blir 1:1; `Vinduoppsett` gjør det ikke. */
+  relock = true,
+) {
   const ratio = chosen;
   if (ratio === undefined) return;
   const settings = docSettings();
@@ -143,11 +157,14 @@ export async function commitRatio(view: ViewId, chosen = stretching()[view]) {
   try {
     await applySettings({
       ...settings,
-      [view]: { ...settings[view], lockRatio: equal, ratio: equal ? 1 : ratio },
+      [view]: {
+        ...settings[view],
+        lockRatio: relock ? equal : settings[view].lockRatio,
+        ratio: equal ? 1 : ratio,
+      },
     });
     if (!same(from, equal ? 1 : ratio)) {
-      steps.push({ view, from, to: equal ? 1 : ratio, before, after: cameras[view][0]() });
-      if (steps.length > MAX_STEPS) steps.shift();
+      record({ view, from, to: equal ? 1 : ratio, before, after: cameras[view][0]() });
     }
   } finally {
     delete started[view];
@@ -167,10 +184,25 @@ export async function equalRatio(view: ViewId) {
 const RATIOS = [1e-9, 1e9];
 
 /**
+ * Tallene `lo` og `hi` med så mange gjeldende sifre at de to kan skilles (E47 U6): «0 til 0» sier
+ * ingenting om et utsnitt fra 0 til 0,001.
+ */
+function distinct(lo: number, hi: number): [string, string] {
+  const locale = language() === "en" ? "en-GB" : "nb-NO";
+  for (let digits = 4; digits < 15; digits++) {
+    const format = new Intl.NumberFormat(locale, { maximumSignificantDigits: digits });
+    const [a, b] = [format.format(lo), format.format(hi)];
+    if (a !== b) return [a, b];
+  }
+  return [String(lo), String(hi)];
+}
+
+/**
  * `Vinduoppsett(x-min, x-maks, y-min, y-maks)` (E47 U6): gi grafikkfeltet utsnittet `window`.
- * Uten lås på forholdet x:y holdes begge områdene, og målestokken loddrett følger av dem. Med låsen
- * på (standard) er aksene like, så vinduet bestemmer det ene området; da sier en melding hva
- * utsnittet ble og hvor låsen slås av. `false` når utsnittet ikke lot seg vise.
+ * Uten lås på forholdet x:y holdes begge områdene, og målestokken loddrett følger av dem; låsen
+ * står av, også når tallene gir 1:1 (bare elevens eget valg låser). Med låsen på (standard) er
+ * aksene like, også etter et «Vis alt» som strakk dem, så vinduet bestemmer det ene området; da
+ * sier en melding hva utsnittet ble og hvor låsen slås av. `false` når utsnittet ikke lot seg vise.
  */
 export function showWindow(window: Bounds, size: Size): boolean {
   const view: ViewId = "graphics";
@@ -182,36 +214,25 @@ export function showWindow(window: Bounds, size: Size): boolean {
     if (wide < 1e-9 || wide > 1e9 || ratio < RATIOS[0] || ratio > RATIOS[1]) return false;
     holdRatio(view, ratio);
     cameras[view][1]({ ...centre, scale: wide });
-    void commitRatio(view, ratio).catch(fail);
+    void commitRatio(view, ratio, false).catch(fail);
     return true;
   }
-  const ratio = ratioOf(view);
-  const scale = Math.min(wide, size.height / ((ymax - ymin) * ratio));
+  const scale = Math.min(wide, size.height / (ymax - ymin));
   if (scale < 1e-9 || scale > 1e9) return false;
+  holdAutoRatio(view, 1);
   cameras[view][1]({ ...centre, scale });
   const width = size.width / scale;
-  const height = size.height / (scale * ratio);
+  const height = size.height / scale;
   const differs = (shown: number, asked: number) => Math.abs(shown - asked) > asked * 1e-6;
-  if (Math.abs(ratio - 1) < 1e-9 && (differs(width, xmax - xmin) || differs(height, ymax - ymin))) {
-    const number = new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO", {
-      maximumFractionDigits: 2,
-    });
-    inform(
-      () =>
-        t("graphics.windowLocked", {
-          xmin: number.format(centre.cx - width / 2),
-          xmax: number.format(centre.cx + width / 2),
-          ymin: number.format(centre.cy - height / 2),
-          ymax: number.format(centre.cy + height / 2),
-        }),
-      "info",
-      {
-        action: {
-          label: () => t("graphics.windowLockedAction"),
-          run: () => openSettings("graphics"),
-        },
+  if (differs(width, xmax - xmin) || differs(height, ymax - ymin)) {
+    const [x0, x1] = distinct(centre.cx - width / 2, centre.cx + width / 2);
+    const [y0, y1] = distinct(centre.cy - height / 2, centre.cy + height / 2);
+    inform(() => t("graphics.windowLocked", { xmin: x0, xmax: x1, ymin: y0, ymax: y1 }), "info", {
+      action: {
+        label: () => t("graphics.windowLockedAction"),
+        run: () => openSettings("graphics"),
       },
-    );
+    });
   }
   return true;
 }
@@ -253,6 +274,8 @@ export function holdView() {
 export async function loadView() {
   holdView();
   setAutoRatio({});
+  steps.length = 0;
+  cursor = 0;
   // Grafikken som står, viser det forrige innholdet; utsnittet og innstillingene settes under.
   const held = holdDrawing();
   let confirm = async () => {};
@@ -322,7 +345,8 @@ async function sendView() {
       layout: layoutState(),
       graphics: bounds("graphics"),
       graphics2: bounds("graphics2"),
-      camera: orbit(),
+      // Et kamera som ikke er flyttet, lagres ikke: da rammes objektene inn når 3D åpnes.
+      ...(orbitMoved() && { camera: orbit() }),
     });
     // Motoren har byttet innhold uten at grensesnittet har hentet det ennå.
     if (!ack.accepted && generation === sent) await loadView();
@@ -347,6 +371,7 @@ createRoot(() => {
       bounds("graphics");
       bounds("graphics2");
       orbit();
+      orbitMoves();
     },
     () => schedule(),
   );
@@ -382,7 +407,8 @@ export async function saveAppSettings(change: Partial<AppSettings>, current = ap
   await refreshSettings();
 }
 
-export async function refreshSettings() {
+/** Hent innstillingene på nytt. `how`: de ble endret av Angre eller Gjør om. */
+export async function refreshSettings(how?: "undo" | "redo") {
   const before = docSettings();
   const { settings } = await prefsApi.viewState();
   setDocSettings(settings);
@@ -391,7 +417,7 @@ export async function refreshSettings() {
     const now = ratioIn(settings, view);
     if (!same(was, now)) {
       holdAutoRatio(view, 1);
-      followHistory(view, was, now);
+      if (how) followHistory(view, was, now, how);
     }
   }
   await refresh();
