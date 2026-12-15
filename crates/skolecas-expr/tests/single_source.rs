@@ -16,7 +16,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // Substantiv i skjermlesertekstene: «Linje», «Sirkel».
     (
         "skolecas-api/src/a11y.rs",
-        &["Linje", "Linjestykke", "Mangekant", "Sirkel", "Stråle", "Vektor", "Vinkel"],
+        &["Linje", "Linjestykke", "Mangekant", "Punkt", "Sirkel", "Stråle", "Vektor", "Vinkel"],
     ),
     ("skolecas-api/src/a11y/conic.rs", &["Ellipse", "Sirkel"]),
     // Endelsen på navnet til polylinjen fra Python: `måling` gir `målingLinje`.

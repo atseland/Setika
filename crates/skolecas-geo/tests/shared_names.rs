@@ -69,6 +69,9 @@ const CASES: &[(&str, K)] = &[
     ("Vektor(A)", K::Vector),
     ("Vektor(P)", K::Vector3),
     ("Vektor(P, Q)", K::Vector3),
+    // Enden av posisjonsvektoren, i planet eller i rommet.
+    ("Punkt(u)", K::Point),
+    ("Punkt(Vektor(P, Q))", K::Point3),
     // Fordeling eller konstruksjon.
     ("Normal(0, 1, 2)", K::Number),
     ("Normal(g, C)", K::Line),

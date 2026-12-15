@@ -255,6 +255,7 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
                         Sort::Vector,
                     )
                 }
+                Some(Function::Point) => Low::Pair(x, y, Sort::Point),
                 _ => Low::Pair(x, y, Sort::Vector),
             }
         }

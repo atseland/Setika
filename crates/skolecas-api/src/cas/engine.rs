@@ -436,7 +436,16 @@ pub(crate) fn definitions(c: &Construction) -> Definitions {
 
 pub(crate) fn shown(expr: &Expr) -> ValueDto {
     // Betingede løsninger skrives «x = a^2 når a ≥ 0».
-    ValueDto { text: skolecas_cas::display_text(expr), latex: skolecas_cas::display_latex(expr) }
+    let latex = point_function_latex(expr).unwrap_or_else(|| skolecas_cas::display_latex(expr));
+    ValueDto { text: skolecas_cas::display_text(expr), latex }
+}
+
+/// Punktfunksjonen `P(t) := (x(t), y(t))` vises som parameterframstilling med klamme;
+/// vektorfunksjonen `r(t) := [x(t), y(t)]` står på én linje (B27, brukerens valg).
+fn point_function_latex(expr: &Expr) -> Option<String> {
+    let Expr::Assign { name, .. } = expr else { return None };
+    let function = expr.curve_function().filter(|f| !f.vector)?;
+    skolecas_expr::parametric_latex(name, function.param, function.coordinates, function.domain)
 }
 
 /// Verdien og alt den bygger på er skrevet inn, så den kan regnes eksakt.

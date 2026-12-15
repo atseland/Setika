@@ -104,6 +104,16 @@ pub(super) fn run(
     run_rounded(mode, expr, c, cas, definitions)
 }
 
+/// Klammen for svaret på `P(t)`, når `P` er en punktfunksjon og `t` dens egen parameter.
+fn parameterized(expr: &Expr, own_call: Option<&Definition>, answer: &Expr) -> Option<String> {
+    let (Expr::Call { name, args }, Some(definition)) = (expr, own_call) else { return None };
+    let ([Expr::Symbol(param)], [piece]) = (args.as_slice(), definition.pieces.as_slice()) else {
+        return None;
+    };
+    let (Expr::Tuple(_), Expr::Tuple(coordinates)) = (&piece.value, answer) else { return None };
+    skolecas_expr::parametric_latex(name, param, coordinates, None)
+}
+
 fn run_rounded(
     mode: CasMode,
     expr: Expr,
@@ -129,12 +139,19 @@ fn run_rounded(
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
+    // `r(t)` etter `r(t) := …`: funksjonen med sine egne parametre.
+    let own_call = match &expr {
+        Expr::Call { name, args } => definitions.get(name).filter(|d| {
+            d.params.as_ref().is_some_and(|params| {
+                params.len() == args.len()
+                    && params.iter().zip(args).all(|(p, a)| matches!(a,Expr::Symbol(s) if s==p))
+            })
+        }),
+        _ => None,
+    };
     if mode == CasMode::Exact
-        && let Expr::Call { name, args } = &expr
-        && let Some(d) = definitions.get(name)
-        && let Some(params) = &d.params
-        && params.len() == args.len()
-        && params.iter().zip(args).all(|(p, a)| matches!(a,Expr::Symbol(s) if s==p))
+        && let Expr::Call { name, .. } = &expr
+        && let Some(d) = own_call
         && d.pieces.iter().any(|p| p.condition.is_some())
     {
         let result =
@@ -275,6 +292,11 @@ fn run_rounded(
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),
                 false => shown(&format::small_in_powers(&format::rounded_expr(&read))),
+            };
+            // `P(t)` er parameterframstillingen til punktfunksjonen `P`, og vises som definisjonen.
+            let value = match parameterized(&expr, own_call, &read) {
+                Some(latex) => ValueDto { latex, ..value },
+                None => value,
             };
             // Heltall fra 10^15 står med tierpotens i hele svaret (B18); `$n` bruker `result`.
             let value = match mode {

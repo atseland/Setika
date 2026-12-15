@@ -22,6 +22,7 @@ pub(crate) enum Cmd {
     Line,
     Segment,
     Vector,
+    Point,
     Midpoint,
     Polygon,
     Normal,
@@ -41,6 +42,7 @@ fn command(op: SpaceOp) -> Cmd {
         SpaceOp::Line => Cmd::Line,
         SpaceOp::Segment => Cmd::Segment,
         SpaceOp::Vector => Cmd::Vector,
+        SpaceOp::Point => Cmd::Point,
         SpaceOp::Midpoint => Cmd::Midpoint,
         SpaceOp::Polygon => Cmd::Polygon,
         SpaceOp::Normal => Cmd::Normal,
@@ -70,7 +72,9 @@ fn lookup(name: &str) -> Option<Cmd> {
 /// Deles navnet med plangeometrien? Da hører kallet til rommet bare når et av argumentene gjør
 /// det.
 fn shared(name: &str) -> bool {
-    commands::find(Owner::Construction, name).is_some()
+    [Owner::Construction, Owner::Vector]
+        .into_iter()
+        .any(|owner| commands::find(owner, name).is_some())
 }
 
 /// Hører argumentet til rommet?
@@ -203,6 +207,7 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
     let points = |t: &[Ty]| t.iter().all(|t| *t == T::Point);
     Some(match (cmd, tys) {
         (Cmd::Line, [T::Point, T::Point | T::Vector | T::Straight]) => K::Line3,
+        (Cmd::Point, [T::Point | T::Vector]) => K::Point3,
         (Cmd::Segment, [T::Point, T::Point]) => K::Segment3,
         (Cmd::Vector, [T::Point] | [T::Point, T::Point]) => K::Vector3,
         (Cmd::Vector, [T::Number, T::Number, T::Number]) => K::Vector3,
@@ -655,6 +660,11 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             let (p, q) = (a.point(0)?, a.point(1)?);
             SpaceValue::Segment { a: p, b: q }
         }
+        // `Punkt(v)` er `O + v`; et punkt er seg selv.
+        Cmd::Point if tys.first() == Some(&Ty::Vector) => {
+            SpaceValue::Point(value::vector(a.object(0)?)?)
+        }
+        Cmd::Point => SpaceValue::Point(a.point(0)?),
         Cmd::Vector if tys.len() == 1 => SpaceValue::Vector { start: Vec3::ZERO, end: a.point(0)? },
         Cmd::Vector if tys.len() == 3 => SpaceValue::Vector {
             start: Vec3::ZERO,

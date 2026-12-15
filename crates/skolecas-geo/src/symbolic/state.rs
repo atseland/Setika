@@ -17,8 +17,10 @@ impl Lookup for StateLookup<'_> {
         };
         let derived = object.derived.is_some();
         let binding = match (object.kind, object.effective_expr()) {
-            (ObjectKind::Function, Some(Expr::Assign { params: Some(p), pieces, .. }))
-                if object.value.is_defined() =>
+            // Kurvefunksjonene (`r(t) := [x(t), y(t)]`) er funksjoner, selv om de tegnes som kurver.
+            (kind, Some(e @ Expr::Assign { params: Some(p), pieces, .. }))
+                if (kind == ObjectKind::Function || e.curve_function().is_some())
+                    && object.value.is_defined() =>
             {
                 Binding::Function { params: p.clone(), pieces: pieces.clone() }
             }

@@ -84,6 +84,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
+        &["Punkt", "Point"],
+        &[f(KF, &["Vektor"])],
+        [
+            "Punktet en posisjonsvektor peker på, regnet fra origo: Punkt(r(3)) er O + r(3).",
+            "Punktet ein posisjonsvektor peikar på, rekna frå origo: Punkt(r(3)) er O + r(3).",
+            "The point a position vector points to, from the origin: Point(r(3)) is O + r(3).",
+        ],
+        &[ex(KF, "Punkt([1, 2])"), with(&["r(t) := [t^2, 2t]"], "Punkt(r(3))")],
+    ),
+    command(
+        Category::Geometry,
         &["Parallell", "Parallel"],
         &[f(KF, &["Linje", "Punkt"])],
         [

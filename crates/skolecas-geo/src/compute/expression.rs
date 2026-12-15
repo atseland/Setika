@@ -61,8 +61,11 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
             GeoValue::Curve { from, to }
         }
         (ObjectKind::Curve, _) => {
-            let c = expression::curve_parts(expr)?;
-            let (from, to) = (eval(c.from)?, eval(c.to)?);
+            let (from, to) = match expression::plane_curve(expr)?.range {
+                Some([from, to]) => (eval(&from)?, eval(&to)?),
+                // Samme standardområde som kurver i rommet.
+                None => skolecas_space::Quality::default().curve_range,
+            };
             (from < to).then_some(GeoValue::Curve { from, to })?
         }
         (ObjectKind::Angle, _) => {
