@@ -10,7 +10,7 @@ export const rules = [
   [/sheet|table|spreadsheet/i, "sheet"],
   [/calculator|number|rounding|result\.rs/i, "cas numbers"],
   [/\/format\.rs$/, "cas numbers sheet probability"],
-  [/space|3d/i, "space space-ticks conics to-flater"],
+  [/space|3d|render\/camera\.rs/i, "space space-ticks conics to-flater"],
   [/settings|prefs|axisnames/i, "settings language error-language"],
   [/probability/i, "probability"],
   [/document|history|session|files/i, "files document-state tasks"],
