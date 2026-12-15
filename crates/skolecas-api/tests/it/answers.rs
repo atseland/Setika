@@ -554,7 +554,7 @@ fn a3_the_figure_does_not_depend_on_the_graphics_view() {
 /// Gjør aksene i grafikken ulike (B25): målestokken loddrett per vannrett blir `ratio`.
 fn stretch(host: &mut Host, ratio: f64) {
     let mut settings = rpc(host, "view_state", json!({}))["settings"].clone();
-    settings["graphics"]["lockRatio"] = json!(ratio == 1.0);
+    settings["graphics"]["lockRatio"] = json!((ratio - 1.0).abs() < 1e-9);
     settings["graphics"]["ratio"] = json!(ratio);
     rpc(host, "set_settings", json!({ "settings": settings }));
 }

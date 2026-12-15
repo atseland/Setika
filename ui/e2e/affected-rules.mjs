@@ -24,7 +24,7 @@ export const rules = [
   [/geo\/src|tools|geometry|polygon_sides/i, "cas-tools geometry-dynamics"],
   [/i18n|language/i, "language error-language"],
   [/graph|curve|draw/i, "graph-search"],
-  [/generated\/|harness\.mjs|contract\.rs/i, "autocomplete"],
+  [/generated\/|harness\.mjs|contract\.rs|tests\/contract\//i, "autocomplete"],
   [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
   // Gruppemappene i skolecas-api (mod.rs er bare modullister).
   [/^crates\/skolecas-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
@@ -37,7 +37,7 @@ export const rules = [
   ],
 
   // Svar, deloppgaver og levering (docs/besvarelse.md).
-  [/answers?\.(ts|rs|css)$|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
+  [/answers?\.(ts|rs|css)$|AdjustFigure|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
   [/delivery|Delivery|SettingsPrint|answers\/header/, "besvarelse besvarelse-pdf"],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.
   [
