@@ -273,10 +273,11 @@ fn degrees_apply_to_named_objects_and_mixed_arguments() {
 #[test]
 fn only_a_row_without_a_parameter_list_becomes_a_line() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
-    // En funksjon av parameteren er en funksjon, ikke en linje.
+    // En funksjon av parameteren er en funksjon, ikke en linje: den tegnes som andre
+    // kurvefunksjoner (B27), og `r(2)` er punktet på den.
     put(&mut s, "r(t) := (1, 2, 3) + t*[2, 0, 1]");
-    assert!(kinds(&s).is_empty());
-    assert_eq!(run(&mut s, "r(2)"), "(5, 2, 5)");
+    assert_eq!(kinds(&s), [K::Curve3]);
+    assert_eq!(run(&mut s, "r(2)"), "A = (5, 2, 5)");
     // Et navn som er definert fra før, er ikke parameteren.
     put(&mut s, "t := 2");
     assert_eq!(run(&mut s, "n: (1, 2, 3) + t*[2, 0, 1]"), "n = (5, 2, 5)");
@@ -284,7 +285,7 @@ fn only_a_row_without_a_parameter_list_becomes_a_line() {
     put(&mut s, "P := (1, 2, 3)");
     put(&mut s, "v := [1, 0, 0]");
     assert_eq!(run(&mut s, "q: P + k*v"), "q = Linje(P, v)");
-    assert_eq!(kinds(&s), [K::Point3, K::Vector3, K::Line3]);
+    assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Vector3, K::Line3]);
 }
 
 #[test]

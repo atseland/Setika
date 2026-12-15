@@ -892,6 +892,7 @@
   "error.cas.pointDifferenceGeneral": "Bruk Vektor med startpunkt og sluttpunkt.",
   "error.cas.pointOperation": "Bruk posisjonsvektoren til punktet.",
   "error.cas.pointMidpoint": "Skriv Midtpunkt({lhs}, {rhs}).",
+  "error.cas.tangentCurve": "Tangentvektor trenger en kurve: en punkt- eller vektorfunksjon, som Tangentvektor(r, 2).",
   "error.cas.pointSum": "To punkter kan ikke legges sammen.",
   "error.parse.solveSystem": "Et likningssett skrives uten klammer, med de ukjente etter semikolon. Skriv {example}."
 }

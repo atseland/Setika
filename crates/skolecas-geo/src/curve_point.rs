@@ -1,0 +1,115 @@
+//! Punktet på en kurvefunksjon (B27, G3): `Punkt((x(a), y(a)))` der `a` er en skjult glider en rad
+//! eier. Eier regelen for når et slikt punkt kan dras, og hvilken verdi glideren får: den som
+//! legger punktet nærmest pekeren innenfor gliderens grenser.
+
+use skolecas_expr::commands::{self, Op, SpaceOp, VectorOp};
+use skolecas_expr::{BindVar, Expr, eval_f64};
+
+use crate::construction::{State, assign_number, free_number};
+use crate::expression::{GeoEnv, domain_range};
+use crate::{Construction, Definition, GeoError, GeoObject, ObjectId};
+
+/// Så mange steg søkes glideren gjennom før det beste stedet finpusses.
+const SAMPLES: u32 = 600;
+
+/// Koordinatene i `Punkt((…))`.
+fn coordinates(definition: &Definition) -> Option<&[Expr]> {
+    let Definition::Expression(Expr::Call { name, args }) = definition else { return None };
+    let is_point = commands::named(name)
+        .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
+    let [point] = args.as_slice() else { return None };
+    is_point.then(|| point.coordinates()).flatten()
+}
+
+/// Glideren punktet flyttes med: koordinatene henger på nøyaktig én rads skjulte glider. Andre
+/// objekter de bruker, står i ro mens punktet dras.
+pub(crate) fn slider_of(state: &State, object: &GeoObject) -> Option<ObjectId> {
+    if object.style.look.fixed {
+        return None;
+    }
+    coordinates(&object.definition)?;
+    let mut own = object.parents().iter().copied().filter(|&p| {
+        free_number(state, p)
+            .is_ok_and(|o| o.auxiliary && o.slider.is_some() && !o.style.look.fixed)
+    });
+    let first = own.next()?;
+    own.next().is_none().then_some(first)
+}
+
+/// Sett glideren til verdien som legger punktet `id` nærmest `target` (to eller tre koordinater).
+pub(crate) fn drag(
+    state: &mut State,
+    id: ObjectId,
+    slider: ObjectId,
+    target: &[f64],
+) -> Result<(), GeoError> {
+    let value = nearest(state, id, slider, target).ok_or(GeoError::NotDraggable)?;
+    assign_number(state, slider, value)
+}
+
+fn nearest(state: &State, id: ObjectId, slider: ObjectId, target: &[f64]) -> Option<f64> {
+    let point = coordinates(&state.get(id).ok()?.definition)?;
+    if point.len() > target.len() {
+        return None;
+    }
+    let owned = state.get(slider).ok()?;
+    let spec = owned.slider?;
+    let env = GeoEnv::new(state);
+    let distance = |t: f64| -> Option<f64> {
+        let at = BindVar { name: &owned.name, value: t, parent: &env };
+        let mut sum = 0.0;
+        for (coordinate, wanted) in point.iter().zip(target) {
+            sum += (eval_f64(coordinate, &at).ok()? - wanted).powi(2);
+        }
+        sum.is_finite().then_some(sum)
+    };
+    let width = (spec.max - spec.min) / f64::from(SAMPLES);
+    let (mut best, mut least) = (0..=SAMPLES)
+        .map(|i| if i == SAMPLES { spec.max } else { spec.min + width * f64::from(i) })
+        .filter_map(|t| Some((t, distance(t)?)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    // Halver steget rundt det beste stedet til det ikke lenger gir noe.
+    let mut step = width / 2.0;
+    for _ in 0..40 {
+        for t in [(best - step).max(spec.min), (best + step).min(spec.max)] {
+            if let Some(d) = distance(t)
+                && d < least
+            {
+                (best, least) = (t, d);
+            }
+        }
+        step /= 2.0;
+    }
+    // Steget til glideren brukes når punktet fortsatt finnes der.
+    let snapped = spec.snap(best);
+    Some(if distance(snapped).is_some() { snapped } else { best })
+}
+
+impl Construction {
+    /// Grensene en glider over parameteren i en kurve får: definisjonsmengden, eller utsnittet
+    /// kurven tegnes i når den ikke har noen.
+    pub fn curve_parameter_range(&self, domain: Option<&Expr>, param: &str) -> [f64; 2] {
+        let env = GeoEnv::new(&self.state);
+        let written = domain_range(domain, param)
+            .ok()
+            .flatten()
+            .and_then(|[from, to]| Some([eval_f64(&from, &env).ok()?, eval_f64(&to, &env).ok()?]));
+        let (from, to) = skolecas_space::Quality::default().curve_range;
+        written.filter(|[a, b]| a.is_finite() && b.is_finite() && a <= b).unwrap_or([from, to])
+    }
+
+    /// Kan punktet dras med [`Construction::drag_point`]: et fritt punkt, et punkt på et objekt
+    /// eller punktet på en kurvefunksjon?
+    pub fn is_draggable_point(&self, id: ObjectId) -> bool {
+        self.get(id).is_some_and(|o| o.is_draggable_point() || slider_of(&self.state, o).is_some())
+    }
+
+    /// Kan punktet dras i rommet med [`Construction::drag_point3`]?
+    pub fn is_movable_point3(&self, id: ObjectId) -> bool {
+        self.is_free_point3(id)
+            || self.get(id).is_some_and(|o| {
+                coordinates(&o.definition).is_some_and(|c| c.len() == 3)
+                    && slider_of(&self.state, o).is_some()
+            })
+    }
+}

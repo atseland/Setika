@@ -200,6 +200,10 @@ impl Session {
             Ok(text) => text,
             Err(e) => return *row_failure(text, e),
         };
+        // `Punkt(r)` på en kurve skrives om til `Punkt(r(a))`, med en glider raden eier (B27).
+        let on_curve =
+            crate::cas::rows::curve_point(&rows, row, &self.surface.construction, &text, mode);
+        let text = on_curve.as_ref().map_or(text, |p| p.input.clone());
         let graphics = rows.get(row - 1).and_then(|r| r.graphics);
         // Gliderne hører til raden, ikke til teksten.
         let sliders = rows.get(row - 1).map(|r| r.sliders.clone()).unwrap_or_default();
@@ -259,6 +263,9 @@ impl Session {
             crate::cas::rows::sync(c, rows, row);
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
+            if let Some(point) = &on_curve {
+                crate::cas::rows::place_slider(c, rows, row, point)?;
+            }
             // Objektet merket holdt skjult, vises igjen med følgesvennene.
             if let Some(id) = before.as_ref().and_then(Row::parked)
                 && rows[row - 1].shown_id() == Some(id)

@@ -19,8 +19,8 @@ use skolecas_expr::{BinaryOp, Expr, UnaryOp, eval_f64, is_builtin_function};
 use crate::command;
 use crate::construction::State;
 use crate::expression::{self, Checked, GeoEnv};
-use crate::symbolic::StateLookup;
-use crate::{GeoError, GeoValue, ObjectKind, Point2, lists};
+use crate::symbolic::{self, StateLookup};
+use crate::{Construction, Dimension, GeoError, GeoValue, ObjectKind, Point2, lists};
 
 use skolecas_expr::commands::VectorOp as Function;
 
@@ -30,6 +30,12 @@ fn function(name: &str, count: usize) -> Option<Function> {
         Op::Vector(function) if row.arity.accepts(count) => Some(function),
         _ => None,
     }
+}
+
+/// Er `name` `Tangentvektor`, som tar en kurve og parameteren (B27)?
+pub(crate) fn is_tangent(name: &str) -> bool {
+    commands::find(Owner::Vector, name)
+        .is_some_and(|row| matches!(row.op, Op::Vector(Function::Tangent)))
 }
 
 /// Navnet på en vektorfunksjon som gir en vektor ut fra vektorer: `Projeksjon`, `Enhetsvektor`.
@@ -256,6 +262,8 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
                     )
                 }
                 Some(Function::Point) => Low::Pair(x, y, Sort::Point),
+                // Kurven er ikke et objekt i figuren; kallet skrives om før det kommer hit.
+                Some(Function::Tangent) => return Err(invalid(msg!("cas.tangentCurve"))),
                 _ => Low::Pair(x, y, Sort::Vector),
             }
         }
@@ -331,6 +339,44 @@ pub(crate) fn value(state: &State, expr: &Expr) -> Option<GeoValue> {
     )
 }
 
+impl Construction {
+    /// Koordinatene til en kurve i `param` skrevet som regnestykke, `(1, 2) + t*[3, 1]` (B27): i
+    /// planet skrevet ut i komponenter, så kurven følger punktene og vektorene den nevner, og i
+    /// rommet regnet ut av den symbolske motoren når den bare nevner tall. `None` når uttrykket
+    /// ikke gir et punkt eller en vektor.
+    pub fn curve_coordinates(&self, value: &Expr, param: &str) -> Option<Expr> {
+        let state = &self.state;
+        let object = |name: &str| {
+            state
+                .by_name(name)
+                .is_ok_and(|o| matches!(o.kind, ObjectKind::Point | ObjectKind::Vector))
+        };
+        if value.coordinates().is_some() || object(param) {
+            return None;
+        }
+        if self.dimension() == Dimension::Space {
+            // Rommet har ingen komponentform, og motoren ville frosset et navngitt punkt.
+            if value
+                .free_symbols()
+                .iter()
+                .any(|n| object(n) || state.by_name(n).is_ok_and(|o| o.kind == ObjectKind::Point3))
+            {
+                return None;
+            }
+            let worked = symbolic::evaluate(value, &symbolic::lookup(self)).ok()?;
+            return worked.coordinates().filter(|c| c.len() == 3).is_some().then_some(worked);
+        }
+        if !claims(state, value) {
+            return None;
+        }
+        Some(match lower(state, value).ok()? {
+            Low::Pair(x, y, Sort::Point) => Expr::Tuple(vec![x, y]),
+            Low::Pair(x, y, Sort::Vector) => Expr::vector(vec![x, y]),
+            Low::Scalar(_) => return None,
+        })
+    }
+}
+
 /// Et tallutttrykk klart for evaluatoren: vektorregningen skrevet ut i komponenter.
 pub(crate) fn scalar<'a>(state: &State, expr: &'a Expr) -> Cow<'a, Expr> {
     if involves(state, expr)
@@ -346,7 +392,7 @@ pub(crate) fn as_number(state: &State, expr: &Expr) -> Option<Result<Expr, GeoEr
     is_operation(state, expr).then(|| number(state, expr))
 }
 
-impl crate::Construction {
+impl Construction {
     /// Tallutttrykket med vektorregningen skrevet ut i komponenter, for den eksakte visningen.
     pub fn scalar_form<'a>(&self, expr: &'a Expr) -> Cow<'a, Expr> {
         scalar(&self.state, expr)

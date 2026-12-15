@@ -273,6 +273,8 @@ pub enum VectorOp {
     Position,
     /// `Punkt(v)`: punktet `O + v`.
     Point,
+    /// `Tangentvektor(r, t)`: den deriverte av kurven `r` i `t`, tegnet fra kurvepunktet.
+    Tangent,
 }
 
 /// Regresjonskommandoene.
@@ -1104,6 +1106,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
     row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
     row(Op::Vector(VectorOp::Point), (1, 1), &[nb("Punkt"), en("Point")]),
+    row(Op::Vector(VectorOp::Tangent), (2, 2), &[nb("Tangentvektor"), en("TangentVector")]),
     // Regresjon.
     row(Op::Regression(R::Proportional), (1, ANY), &[nb("RegProp"), en("FitProp")]),
     row(Op::Regression(R::Linear), (1, ANY), &[nb("RegLin"), en("FitLine")]),

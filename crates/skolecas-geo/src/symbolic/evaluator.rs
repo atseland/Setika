@@ -226,6 +226,29 @@ impl Evaluator<'_> {
         Ok(out)
     }
 
+    /// `Tangentvektor(r, t)` er den deriverte `r'(t)` som vektor. `r` må være en kurve: en
+    /// funksjon som gir to eller tre koordinater.
+    fn tangent(
+        &mut self,
+        name: &str,
+        args: &[Expr],
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        let [curve, at] = args else { return Err(msg!("arity", name = name)) };
+        let Expr::Symbol(curve) = curve else { return Err(msg!("cas.tangentCurve")) };
+        if bound.contains(curve) || keep.contains(curve) {
+            return Err(msg!("cas.tangentCurve"));
+        }
+        let derived =
+            self.call(&format!("{curve}'"), std::slice::from_ref(at), bound, keep, depth)?;
+        match derived.coordinates() {
+            Some(c) if matches!(c.len(), 2 | 3) => Ok(Expr::vector(c.to_vec())),
+            _ => Err(msg!("cas.tangentCurve")),
+        }
+    }
+
     fn call(
         &mut self,
         name: &str,
@@ -256,6 +279,9 @@ impl Evaluator<'_> {
             }
         {
             return Err(msg!("cas.conicAxisPoint"));
+        }
+        if vectors::is_tangent(name) && self.lookup.binding(name).is_none() {
+            return self.tangent(name, args, bound, keep, depth);
         }
         match reading(name, args, self.lookup) {
             Some(Reading::List(op)) => return self.list(op, name, args, bound, keep, depth),

@@ -1,9 +1,11 @@
 //! Klikkverktøyene: valg, verdier, avbryt og forhåndsvisning.
 
 use super::*;
+use crate::cas;
 use crate::format::pixel_decimals;
 use crate::toolbox;
-use skolecas_geo::{Click, NextPick};
+use skolecas_expr::commands::{self, Op, VectorOp};
+use skolecas_geo::{Click, NextPick, ObjectKind};
 
 /// Det et verktøyvalg i planet pekte på.
 pub(crate) enum Pointed {
@@ -77,11 +79,78 @@ impl Session {
         view: Option<[f64; 2]>,
         units_per_px: f64,
     ) -> ToolResult {
+        // Punktverktøyet på en kurve fra en punkt- eller vektorfunksjon skriver `Punkt(r(a))`
+        // (B27).
+        if toolbox::plane_tool(tool) == Some(Tool::Point)
+            && let Some((curve, at)) = self.curve_under(pointed.as_ref())
+        {
+            return self.curve_point_click(&curve, at);
+        }
         let decimals = pixel_decimals(units_per_px);
         self.surface.cas_tool = Some(decimals);
         // Hvert utdata fra et eget verktøy er noe eleven har valgt; ingenting av det slettes.
         let keep_all = tool.starts_with(crate::custom_tools::PREFIX);
         self.as_cas_row(decimals, keep_all, |s| s.plane_pick(tool, pointed, view))
+    }
+
+    /// Kurvefunksjonen øverst under pekeren, eller den valgt fra objektlisten, og stedet.
+    fn curve_under(&self, pointed: Option<&Pointed>) -> Option<(String, Option<Point2>)> {
+        let c = &self.surface.construction;
+        let (id, at) = match *pointed? {
+            Pointed::At { position, tolerance } => {
+                (*c.hit_test(position.x, position.y, tolerance).first()?, position)
+            }
+            Pointed::Object { id, at } => (id, at),
+        };
+        self.curve_function(id).map(|name| (name, Some(at)))
+    }
+
+    /// Navnet på objektet `id` når det er kurven til en punkt- eller vektorfunksjon.
+    pub(crate) fn curve_function(&self, id: ObjectId) -> Option<String> {
+        let c = &self.surface.construction;
+        let object = c.get(id)?;
+        if !matches!(object.kind, ObjectKind::Curve | ObjectKind::Curve3) {
+            return None;
+        }
+        let rows = document::rows(c);
+        cas::rows::is_curve_function(&rows, c, &object.name).then(|| object.name.clone())
+    }
+
+    /// Sett et punkt på kurven `curve`: en ny rad `A := Punkt(r(a))` med sin egen glider, der
+    /// punktet ligger nærmest `at`. Raden og plasseringen er ett angresteg.
+    pub(crate) fn curve_point_click(&mut self, curve: &str, at: Option<Point2>) -> ToolResult {
+        self.end_gesture();
+        self.surface.active.clear();
+        self.surface.protocol_step = None;
+        let outcome = self.grouped(|s| {
+            let rows = document::rows(&s.surface.construction);
+            let used = cas::rows::defined_names(&rows);
+            let name = s.surface.construction.free_name(ObjectKind::Point, &used);
+            let call = commands::norwegian(Op::Vector(VectorOp::Point));
+            match s.cas_eval(rows.len() + 1, &format!("{name} := {call}({curve})"), CasMode::Exact)
+            {
+                CasResult::Error { error, .. } => Err(error),
+                CasResult::Ok { row } => {
+                    let Some(id) = row.object.map(ObjectId) else { return Ok(Vec::new()) };
+                    if let Some(at) = at
+                        && s.surface.construction.is_draggable_point(id)
+                    {
+                        // Feiler flyttingen, står punktet der glideren startet.
+                        let _ = s.surface.construction.drag_point(id, at.x, at.y);
+                    }
+                    Ok(vec![id])
+                }
+            }
+        });
+        match outcome {
+            Ok(created) => self.tool_result(Ok(ToolOutcome::Created(created))),
+            Err(error) => {
+                let mut result = self.tool_result(Ok(ToolOutcome::Ignored));
+                result.status = ToolStatus::Error;
+                result.error = Some(error);
+                result
+            }
+        }
     }
 
     /// I CAS blir det verktøyet lager, en rad, og handlingen og raden er ett angresteg. Med

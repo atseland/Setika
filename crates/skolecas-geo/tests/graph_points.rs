@@ -322,3 +322,27 @@ fn a_function_with_a_domain_bound_saves_after_the_bound_it_reads() {
     assert_point(&copy, copy.find("P").unwrap(), 2.0, 4.0);
     assert_eq!(copy.export().unwrap(), records);
 }
+
+/// Punktet på en kurve (B27, G3): `Punkt((x(a), y(a)))` med en rads skjulte glider dras langs
+/// kurven, innenfor gliderens grenser. Uten en slik glider kan det ikke dras.
+#[test]
+fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
+    let mut c = Construction::new();
+    let slider = c.add_hidden_slider("a_r1").unwrap();
+    let input = |c: &mut Construction, text: &str| {
+        let parsed = c.parse(text).unwrap();
+        c.input(parsed).unwrap()[0]
+    };
+    let point = input(&mut c, "A := Punkt((a_r1^2, 2*a_r1))");
+    assert!(c.is_draggable_point(point) && c.is_movable(point));
+    c.drag_point(point, 4.0, 4.0).unwrap();
+    assert_eq!(c.get(slider).unwrap().value.as_number(), Some(2.0));
+    // Utenfor grensene (-5 til 5): nærmeste punkt i enden.
+    c.drag_point(point, 40.0, 40.0).unwrap();
+    assert_eq!(c.get(slider).unwrap().value.as_number(), Some(5.0));
+
+    input(&mut c, "k := 2");
+    let free = input(&mut c, "B := Punkt((k, 1))");
+    assert!(!c.is_draggable_point(free) && !c.is_movable(free));
+    assert!(c.drag_point(free, 1.0, 1.0).is_err());
+}

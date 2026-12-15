@@ -187,7 +187,7 @@ impl Session {
         units_per_px: f64,
         gesture: Option<u64>,
     ) -> bool {
-        if !self.surface.construction.is_free_point3(ObjectId(id)) {
+        if !self.surface.construction.is_movable_point3(ObjectId(id)) {
             return self.move_point(id, x, y, units_per_px, gesture);
         }
         if ![x, y, z].iter().all(|v| v.is_finite()) {
@@ -223,6 +223,13 @@ impl Session {
         let decimals = pixel_decimals(click.units_per_px);
         self.surface.cas_tool = Some(decimals);
         let round = rounding(click.units_per_px);
+        // Punktverktøyet på en kurve fra en punkt- eller vektorfunksjon (B27). 3D-klikket gir ikke
+        // noe sted på kurven, så punktet starter der glideren gjør.
+        if tool == skolecas_geo::SpaceTool::Point
+            && let Some(curve) = click.object.and_then(|id| self.curve_function(ObjectId(id)))
+        {
+            return self.curve_point_click(&curve, None);
+        }
         self.as_cas_row(decimals, false, |s| {
             let outcome = s.surface.active.resume_space(tool).click(
                 &mut s.surface.construction,

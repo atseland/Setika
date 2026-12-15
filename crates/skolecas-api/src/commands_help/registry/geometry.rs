@@ -95,6 +95,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Geometry,
+        &["Tangentvektor", "TangentVector"],
+        &[f(KF, &["Funksjon", "Tall"])],
+        [
+            "Den deriverte av en punkt- eller vektorfunksjon, tegnet som en pil fra kurvepunktet. Vektoren selv er fri, så Lengde og Punkt regner fra origo.",
+            "Den deriverte av ein punkt- eller vektorfunksjon, teikna som ei pil frå kurvepunktet. Vektoren sjølv er fri, så Lengde og Punkt reknar frå origo.",
+            "The derivative of a point or vector function, drawn as an arrow from the point on the curve. The vector itself is free, so Length and Point count from the origin.",
+        ],
+        &[with(&["r(t) := [t^2, 2t]"], "Tangentvektor(r, 2)")],
+    ),
+    command(
+        Category::Geometry,
         &["Parallell", "Parallel"],
         &[f(KF, &["Linje", "Punkt"])],
         [

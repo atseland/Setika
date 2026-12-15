@@ -429,10 +429,10 @@ impl Session {
         units_per_px: f64,
         gesture: Option<u64>,
     ) -> bool {
-        let Some(object) = self.surface.construction.get(ObjectId(id)) else {
-            return false;
-        };
-        if !(x.is_finite() && y.is_finite() && object.is_draggable_point()) {
+        if !(x.is_finite()
+            && y.is_finite()
+            && self.surface.construction.is_draggable_point(ObjectId(id)))
+        {
             return false;
         }
         let scale = 10f64.powi(pixel_decimals(units_per_px).into());

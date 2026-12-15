@@ -251,6 +251,31 @@ describe("Dynamisk geometri", () => {
     await t.until(async () => JSON.stringify(await shape()) !== before, "tangenten flyttet seg");
   });
 
+  it("setter et punkt på en kurve med punktverktøyet, og punktet dras langs den", async () => {
+    await t.type("r(t) := [t^2, 2t]");
+    await t.show("Verktøy");
+    await t.tool("Punkt");
+    await t.click(4, 4);
+    const row = await t.until(
+      async () => (await t.casRows()).find((r) => r.input === "A := Punkt(r(a))"),
+      "raden med punktet på kurven",
+    );
+    assert.equal(row.rowSliders.length, 1);
+    /** Posisjonen til `A`, når den ligger på kurven `(t^2, 2t)` med glideren `t`. */
+    const on = (value) =>
+      t.until(async () => {
+        const [x, y] = (await t.named("A")).decimalValue.text.replace(/[()]/g, "").split(",");
+        const slider = (await t.rowSlider("a")).slider.value;
+        const near = Math.abs(slider - value) < 0.1;
+        return near && Math.abs(Number(x) - (Number(y) / 2) ** 2) < 0.05;
+      }, `punktet på kurven med a nær ${value}`);
+    await on(2);
+    await t.tool("Flytt");
+    // Pekeren slippes ved siden av kurven: punktet legger seg nærmest.
+    await t.drag([4, 4], [1.2, 1.9]);
+    await on(1);
+  });
+
   it("lager en sektor, et tyngdepunkt og en tekst med verdi med verktøyene", async () => {
     await t.show("Verktøy");
     await t.tool("Sektor");
