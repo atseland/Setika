@@ -117,6 +117,8 @@ fn an_undecided_search_does_not_claim_the_graphs_miss_each_other() {
     let mut host = Host::new(None);
     cas_row_value(&mut host, 1, "f(x) := sin(x/100)");
     assert_eq!(code(&mut host, 2, "Skjæring(f, y = 0.5)"), "row.noPoints");
+    // Kontrollen av W17: med løsningsnummer var søket like uavgjort.
+    assert_eq!(code(&mut host, 3, "Skjæring(f, y = 0.5, 1)"), "row.noPoints");
 }
 
 /// Astra F4: løsning 2 av en skjæring som bare har ett punkt, er ikke «skjærer ikke».

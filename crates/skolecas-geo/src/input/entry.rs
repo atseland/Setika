@@ -198,7 +198,10 @@ impl Construction {
         if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
             return Some(match found {
                 Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
-                Ok(found) if found.is_empty() => Err(no_points()),
+                // Søket er ikke avgjort, som uten nummer over.
+                Ok(found) if found.is_empty() => {
+                    Err(GeoError::InvalidDefinition(msg!("geo.noPointsInSearch")))
+                }
                 Ok(found) => Err(no_such_solution(index, found.len())),
                 Err(e) => Err(e),
             });
