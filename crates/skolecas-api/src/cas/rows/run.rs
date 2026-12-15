@@ -3,7 +3,7 @@
 
 use super::measure::{
     asks_area_of_crossing_polygon, bare_r_squared, distribution_lines, measured_from,
-    wrong_list_arity,
+    regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
 use super::row::Row;
@@ -133,6 +133,7 @@ pub(super) fn run(
     let predicate = is_predicate(&expr);
     let measures = RefCell::default();
     let expr = measured_from(&expr, c, definitions, &measures);
+    let expr = regression_asked(&expr, c, &measures);
     let measured_names = || measures.take();
     if let Some(result) = crate::probability::cas_value(mode, &expr, c) {
         let result = match result {
@@ -249,6 +250,13 @@ pub(super) fn run(
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),
                 false => shown(&format::small_in_powers(&format::rounded_expr(&read))),
+            };
+            // Heltall fra 10^15 står med tierpotens i hele svaret (B18); `$n` bruker `result`.
+            let value = match mode {
+                CasMode::Exact | CasMode::Numeric => {
+                    format::large_whole_in_powers(&value, engine::DIGITS, mode == CasMode::Exact)
+                }
+                _ => value,
             };
             let decided = match predicate {
                 true => predicate_truth(&result),

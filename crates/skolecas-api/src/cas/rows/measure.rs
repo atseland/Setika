@@ -468,6 +468,24 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     }
 }
 
+/// `Forklaringsgrad(f)` med `f` en regresjon i figuren (`f := RegLin(l)`): forklaringsgraden mot
+/// dataene modellen ble laget av, regnet som `Forklaringsgrad(RegLin(l))`. Uten dette sto raden
+/// uten svar, som en figurrad (E50). Navnene på regresjonene legges i `used`.
+pub(super) fn regression_asked(expr: &Expr, c: &Construction, used: &RefCell<Vec<String>>) -> Expr {
+    rewrite(expr, &|e| {
+        let Expr::Call { name, args } = e else { return None };
+        let [Expr::Symbol(s)] = args.as_slice() else { return None };
+        commands::find(commands::Owner::Regression, name)
+            .filter(|row| row.op == Op::Regression(commands::RegressionOp::RSquared))?;
+        let id = c.find(s)?;
+        c.regression_r_squared(id)?;
+        let definition = c.get(id)?.definition.expr()?;
+        let model = definition.assigned_value().unwrap_or(definition).clone();
+        used.borrow_mut().push(s.clone());
+        Some(Expr::call(name, vec![model]))
+    })
+}
+
 /// `R2(punkter)` uten modell: bare en regresjon (`R2(RegLin(punkter))`) eller en funksjon
 /// (`R2(punkter; f)`) gir en forklaringsgrad. Uten melding sto raden uregnet (L4-C-5). Det samme
 /// gjelder et navn som står for en liste, `pk:={…}` (L4-C-4).
