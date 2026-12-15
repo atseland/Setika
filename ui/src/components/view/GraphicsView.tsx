@@ -177,12 +177,18 @@ export default function GraphicsView(props: { view: ViewId }) {
   }
   /** «1:1»: samme målestokk på aksene. Midten av utsnittet og målestokken vannrett beholdes. */
   const equalScale = () => void commitRatio(view, 1).catch(fail);
-  /** «Vis alt»: motoren regner rammen (samme regel som figuren i besvarelsen). */
+  /** «Vis alt»: motoren regner rammen og målestokken (samme regel som figuren i besvarelsen). */
   async function fitAll() {
     const s = size();
     if (s.width < 1 || s.height < 1) return;
-    const bounds = await api.viewFit(s.width, s.height, ratioOf(view));
-    if (bounds) setCamera(cameraFor(bounds, s));
+    const fit = await api.viewFit(s.width, s.height, ratioOf(view));
+    if (!fit) return;
+    // Motoren kan velge ulik målestokk når innholdet ellers ville blitt en stripe (B25); den
+    // lagres som når eleven selv strekker, og «1:1» gir den tilbake.
+    const changed = Math.abs(fit.ratio - ratioOf(view)) > 1e-9;
+    if (changed) holdRatio(view, fit.ratio);
+    setCamera(cameraFor(fit.bounds, s));
+    if (changed) await commitRatio(view, fit.ratio);
   }
 
   const pointers = graphicsPointers({

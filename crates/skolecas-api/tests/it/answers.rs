@@ -582,8 +582,9 @@ fn b25_a_stretched_view_is_saved_and_gives_the_same_figure_in_the_answer_and_the
     let (x, y) = units_per_px(&tall, 300.0, 200.0);
     assert!((x / y - 4.0).abs() < 1e-9, "{tall}");
     assert!(inside(&tall["bounds"], 30.0, 3.0) && inside(&tall["bounds"], -5.0, -5.0), "{tall}");
-    // Eleven har justert utsnittet: grensene gjelder med målestokken, også i kallet som tegner.
-    let chosen = json!({ "xmin": -10.0, "xmax": 10.0, "ymin": -2.0, "ymax": 2.0 });
+    // Eleven har justert utsnittet (dialogen sender tilbake bounds med bildets proportioner):
+    // utsnittet brukes som det er, også i kallet som tegner.
+    let chosen = json!({ "xmin": -12.0, "xmax": 12.0, "ymin": -2.0, "ymax": 2.0 });
     rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": chosen }));
     let adjusted = figure(&mut host, Some("a"));
     assert_eq!(adjusted["adjusted"], true);
@@ -610,39 +611,44 @@ fn b25_a_stretched_view_is_saved_and_gives_the_same_figure_in_the_answer_and_the
     assert_eq!(settings["graphics"]["ratio"], 4.0);
     assert_eq!(settings["graphics"]["lockRatio"], false);
 
-    // «1:1»: låst forhold gir runde sirkler igjen, uten at det lagrede utsnittet flyttes.
+    // «1:1» i grafikken rører ikke et utsnitt eleven har justert i figuren, men «Tilpass» (ingen
+    // lagret valg) gir runde sirkler igjen.
     stretch(&mut other, 1.0);
+    assert_eq!(figure(&mut other, Some("a")), adjusted);
+    rpc(&mut other, "answer_set_figure", json!({ "letter": "a", "bounds": null }));
     let square = figure(&mut other, Some("a"));
     let (x, y) = units_per_px(&square, 300.0, 200.0);
     assert!((x / y - 1.0).abs() < 1e-9, "{square}");
-    let mid = |v: &Value, lo: &str, hi: &str| {
-        (v["bounds"][lo].as_f64().unwrap() + v["bounds"][hi].as_f64().unwrap()) / 2.0
-    };
-    assert!((mid(&square, "xmin", "xmax") - mid(&adjusted, "xmin", "xmax")).abs() < 1e-9);
-    assert!((mid(&square, "ymin", "ymax") - mid(&adjusted, "ymin", "ymax")).abs() < 1e-9);
     assert_ne!(square["svg"], adjusted["svg"]);
 }
 
-/// B25: figuren er tilpasset objektene også når aksene er ulike, men velger aldri selv en annen
-/// målestokk enn eleven har valgt.
+/// B25: uten strukne akser i grafikken velger figuren selv ulik målestokk når grafen ellers ville
+/// blitt en stripe; strekker eleven aksene, følger figuren dem, og former holder 1:1.
 #[test]
-fn b25_the_fitted_figure_follows_the_chosen_scale_and_does_not_choose_one() {
+fn b25_the_fitted_figure_chooses_a_scale_only_when_the_student_has_not() {
     let mut host = Host::new(None);
     for text in ["a)", "f(x) := x^2 - 4, 0 <= x <= 30"] {
         put(&mut host.session, text);
     }
-    let even = figure(&mut host, Some("a"));
-    let (x, y) = units_per_px(&even, 300.0, 200.0);
-    assert!((x / y - 1.0).abs() < 1e-9, "{even}");
+    let auto = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&auto, 300.0, 200.0);
+    // Grafen fyller figuren: en enhet er mye kortere loddrett enn vannrett.
+    assert!(x / y < 0.1, "{auto}");
+    assert!(inside(&auto["bounds"], 30.0, 896.0) && inside(&auto["bounds"], 0.0, -4.0), "{auto}");
+    // Eleven har selv strukket aksene: figuren følger dem og velger ikke noe annet.
     stretch(&mut host, 20.0);
     let tall = figure(&mut host, Some("a"));
     let (x, y) = units_per_px(&tall, 300.0, 200.0);
     assert!((x / y - 20.0).abs() < 1e-9, "{tall}");
     assert!(inside(&tall["bounds"], 30.0, 896.0) && inside(&tall["bounds"], 0.0, -4.0), "{tall}");
-    // Smalere enn den 1:1: høyden følger funksjonen, og bredden er et fåtall enheter.
-    let height =
-        |v: &Value| v["bounds"]["ymax"].as_f64().unwrap() - v["bounds"]["ymin"].as_f64().unwrap();
-    assert!((height(&tall) - height(&even)).abs() < height(&even));
+    // «1:1» i grafikken: figuren velger selv igjen.
+    stretch(&mut host, 1.0);
+    assert_eq!(figure(&mut host, Some("a")), auto);
+    // Med en sirkel i figuren holder den 1:1, selv med samme proporsjoner.
+    put(&mut host.session, "c := Sirkel((15, 0), 15)");
+    let round = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&round, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{round}");
 }
 
 /// A6: sidenavnene i en trekant står i figuren i besvarelsen, og `c^2` er siden overfor C.

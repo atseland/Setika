@@ -31,6 +31,22 @@ function zoomed(
   };
 }
 
+/** Utsnittet utvidet om midten så en enhet er like lang begge veier i bildet (B25). */
+function equalScale(b: Bounds): Bounds {
+  const per = Math.max((b.xmax - b.xmin) / W, (b.ymax - b.ymin) / H);
+  const [cx, cy] = [(b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2];
+  return {
+    xmin: cx - (per * W) / 2,
+    xmax: cx + (per * W) / 2,
+    ymin: cy - (per * H) / 2,
+    ymax: cy + (per * H) / 2,
+  };
+}
+
+/** Er en enhet like lang vannrett og loddrett i bildet? */
+const isEqualScale = (b: Bounds) =>
+  Math.abs((b.xmax - b.xmin) / W / ((b.ymax - b.ymin) / H) - 1) < 1e-6;
+
 export default function AdjustFigure(props: {
   letter: string | null;
   /** `saved` er utsnittet som ble lagret (`null`: tilpasset), eller `undefined` når eleven avbrøt. */
@@ -66,6 +82,11 @@ export default function AdjustFigure(props: {
     setBounds(next);
     setFitted(false);
     void draw(next, false);
+  };
+  /** Ingenting å gjøre for «1:1»: utsnittet mangler, eller enhetene er allerede like lange. */
+  const equalNow = () => {
+    const b = bounds();
+    return !b || isEqualScale(b);
   };
   const zoomBy = (factor: number) => {
     const from = bounds();
@@ -186,6 +207,18 @@ export default function AdjustFigure(props: {
           </button>
           <button type="button" disabled={fitted()} onClick={() => void draw(null, true)}>
             {t("answers.fit")}
+          </button>
+          <button
+            type="button"
+            title={t("graphics.equalScale")}
+            aria-label={t("graphics.equalScale")}
+            disabled={equalNow()}
+            onClick={() => {
+              const from = bounds();
+              if (from) move(equalScale(from));
+            }}
+          >
+            1:1
           </button>
         </span>
         <button type="button" onClick={() => props.onClose()}>

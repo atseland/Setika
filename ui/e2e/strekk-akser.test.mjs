@@ -117,4 +117,25 @@ describe("Strekk aksene", () => {
     assert.ok(named, "punktet finnes");
     assert.equal((await state()).settings.graphics.lockRatio, true);
   });
+
+  const showAll = () => t.page.getByRole("button", { name: "Vis alt", exact: true }).first();
+
+  it("«Vis alt» velger ulik målestokk for en stripe, og «1:1» gir den tilbake, men ikke for en sirkel", async () => {
+    await t.type("f(x) = x^2 - 4, 0 <= x <= 30");
+    await t.idle();
+    await t.press(showAll());
+    const auto = await settled((g) => !g.lockRatio && g.ratio < 0.25);
+    // Grafen fyller utsnittet: hele funksjonen (opp mot 896) er med.
+    assert.ok(auto.graphics.xmax > 30 && auto.graphics.ymax > 896, JSON.stringify(auto.graphics));
+    assert.equal(await equal().getAttribute("aria-disabled"), "false");
+    await equal().click();
+    await settled((g) => g.lockRatio);
+    // En sirkel i tillegg: «Vis alt» holder 1:1.
+    await t.type("c = Circle((15, 0), 15)");
+    await t.idle();
+    await t.press(showAll());
+    await t.idle();
+    const round = await settled((g) => g.lockRatio);
+    assert.equal(round.settings.graphics.ratio, 1);
+  });
 });

@@ -203,7 +203,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("tool_value", of(RPC, "Text"), "ToolResult"),
     sig("trace_clear", of(TRACE, "Clear"), "bool"),
     sig("trace_info", Args::None, "TraceInfo"),
-    sig("view_fit", of(FIT, "Fit"), "Option<ViewportBounds>"),
+    sig("view_fit", of(FIT, "Fit"), "Option<Fitted>"),
     sig("trace_keep", of(TRACE, "Keep"), "TraceInfo"),
     sig("ui_snapshot", of("skolecas-api/src/snapshot.rs", "Arguments"), "Snapshot"),
     sig("undo", Args::None, "bool"),

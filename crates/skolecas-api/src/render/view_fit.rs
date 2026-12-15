@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_doc::ViewportBounds;
 use skolecas_expr::{Message, msg};
@@ -26,6 +26,11 @@ const AXES_FACTOR: f64 = 4.0;
 /// Men aldri under dette (enheter).
 const AXES_MIN: f64 = 30.0;
 const SEARCH: (f64, f64) = (-10.0, 10.0);
+/// Hvor smalt innholdet må være i vinduet før aksene får ulik målestokk (B25): med 1:1 fyller
+/// innholdet under en fjerdedel av bredden (eller høyden) av vinduet, og blir en stripe, som
+/// `x^2 - 4` på 0 ≤ x ≤ 30 med y opp til 896. Fire er grensen mellom «litt smalt» (en sinuskurve,
+/// en parabel som er litt for høy) og «ikke til å lese av».
+const STRIP: f64 = 4.0;
 
 /// Kan objektet tegnes i figuren: vises det, og er det noe som kan tegnes (ikke tall og glidere)?
 pub(crate) fn drawable(c: &Construction, id: ObjectId) -> bool {
@@ -95,15 +100,40 @@ fn extent(points: &[(f64, f64)]) -> Option<(f64, f64, f64, f64)> {
     }))
 }
 
-/// Rammen rundt objektene `ids`: punktene, hjørnene og endene deres, og for grafer nullpunkt,
-/// topp og bunn, skjæringen med y-aksen (når den ikke drar rammen langt ut), skjæringer mellom grafene og endene av
-/// definisjonsmengden, med luft rundt. Utvidet til sideforholdet `aspect` (bredde per høyde i
-/// enheter). `None` uten noe å ramme inn (da beholdes utsnittet som er).
-pub(crate) fn fitted(
-    c: &Construction,
-    ids: &BTreeSet<ObjectId>,
-    aspect: f64,
-) -> Option<ViewportBounds> {
+/// Rammen rundt objektene `ids` før den tilpasses et vindu: midten og bredden og høyden i
+/// enheter, med luft rundt. `None` uten noe å ramme inn.
+struct Frame {
+    cx: f64,
+    cy: f64,
+    w: f64,
+    h: f64,
+}
+
+impl Frame {
+    /// Utvidet til sideforholdet `aspect` (bredde per høyde i enheter) om midten.
+    fn expanded(&self, aspect: f64) -> ViewportBounds {
+        let (w, h) = if self.w / self.h < aspect {
+            (self.h * aspect, self.h)
+        } else {
+            (self.w, self.w / aspect)
+        };
+        bounds_around(self.cx, self.cy, w, h)
+    }
+}
+
+fn bounds_around(cx: f64, cy: f64, w: f64, h: f64) -> ViewportBounds {
+    ViewportBounds {
+        xmin: cx - w / 2.0,
+        xmax: cx + w / 2.0,
+        ymin: cy - h / 2.0,
+        ymax: cy + h / 2.0,
+    }
+}
+
+/// Punktene som rammen skal romme: punktene, hjørnene og endene til objektene `ids`, og for grafer
+/// nullpunkt, topp og bunn, skjæringen med y-aksen (når den ikke drar rammen langt ut),
+/// skjæringer mellom grafene og endene av definisjonsmengden.
+fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>) -> Option<Frame> {
     let mut points = Vec::new();
     for id in ids {
         for primitive in c.primitives_of(*id) {
@@ -128,25 +158,79 @@ pub(crate) fn fitted(
         }
     }
     let (xmin, xmax, ymin, ymax) = extent(&points)?;
-    let (cx, cy) = (f64::midpoint(xmin, xmax), f64::midpoint(ymin, ymax));
-    let w = (xmax - xmin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN);
-    let h = (ymax - ymin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN);
-    let (w, h) = if w / h < aspect { (h * aspect, h) } else { (w, w / aspect) };
-    let fit = ViewportBounds {
-        xmin: cx - w / 2.0,
-        xmax: cx + w / 2.0,
-        ymin: cy - h / 2.0,
-        ymax: cy + h / 2.0,
-    };
+    Some(Frame {
+        cx: f64::midpoint(xmin, xmax),
+        cy: f64::midpoint(ymin, ymax),
+        w: (xmax - xmin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN),
+        h: (ymax - ymin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN),
+    })
+}
+
+/// Rammen rundt objektene `ids`, utvidet til sideforholdet `aspect` (bredde per høyde i enheter).
+/// `None` uten noe å ramme inn (da beholdes utsnittet som er).
+pub(crate) fn fitted(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    aspect: f64,
+) -> Option<ViewportBounds> {
+    let fit = frame_of(c, ids)?.expanded(aspect);
     fit.is_area().then_some(fit)
+}
+
+/// Et utsnitt og målestokken loddrett per vannrett det gjelder for.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fitted {
+    pub bounds: ViewportBounds,
+    /// 1 når en enhet er like lang begge veier.
+    pub ratio: f64,
+}
+
+/// Som [`fitted`] for et vindu med sideforholdet `window` (bredde per høyde i piksler), men med
+/// lov til å velge ulik målestokk på aksene (B25) når `stretch` er satt: ligger innholdet bare
+/// i en stripe i et vindu med lik målestokk (se `STRIP`), fyller rammen vinduet og
+/// `ratio` sier hvor mye loddrett målestokk avviker fra vannrett. Former der strekk endrer det
+/// eleven ser (sirkler, kjeglesnitt, buer, mangekanter og vinkler) holder alltid 1:1.
+pub(crate) fn fitted_stretching(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    window: f64,
+    stretch: bool,
+) -> Option<Fitted> {
+    let frame = frame_of(c, ids)?;
+    let content = frame.w / frame.h;
+    let strip = content / window > STRIP || window / content > STRIP;
+    if stretch && strip && !has_form(c, ids) {
+        let bounds = bounds_around(frame.cx, frame.cy, frame.w, frame.h);
+        return bounds.is_area().then_some(Fitted { bounds, ratio: content / window });
+    }
+    let bounds = frame.expanded(window);
+    bounds.is_area().then_some(Fitted { bounds, ratio: 1.0 })
+}
+
+/// Er det former blant objektene som strekk ville forvrengt: sirkler, kjeglesnitt, buer,
+/// mangekanter og vinkler?
+fn has_form(c: &Construction, ids: &BTreeSet<ObjectId>) -> bool {
+    ids.iter().flat_map(|id| c.primitives_of(*id)).any(|p| {
+        matches!(
+            p.shape,
+            Shape::Circle { .. }
+                | Shape::Conic { .. }
+                | Shape::Arc { .. }
+                | Shape::Polygon { .. }
+                | Shape::Angle { .. }
+        )
+    })
 }
 
 impl Session {
     /// Utsnittet som viser alt i grafikkvinduet («Vis alt», A4): samme regel som figuren i
     /// besvarelsen. `ratio` er målestokken loddrett per vannrett (1 når forholdet er låst), så
     /// utsnittet fyller et vindu på `width_px` × `height_px` uten å gjøre sirkler til ovaler.
+    /// Er `ratio` 1, kan motoren velge en annen målestokk når innholdet ellers ville blitt en
+    /// stripe ([`fitted_stretching`]); en målestokk eleven har valgt (annet enn 1) beholdes.
     /// `None` når ingenting vises; da beholdes utsnittet.
-    pub fn view_fit(&self, width_px: f64, height_px: f64, ratio: f64) -> Option<ViewportBounds> {
+    pub fn view_fit(&self, width_px: f64, height_px: f64, ratio: f64) -> Option<Fitted> {
         let c = &self.surface.construction;
         let hidden = self.step_hidden();
         let ids: BTreeSet<ObjectId> = c
@@ -154,7 +238,10 @@ impl Session {
             .map(|o| o.id)
             .filter(|id| !hidden.contains(id) && drawable(c, *id))
             .collect();
-        fitted(c, &ids, width_px / height_px * ratio)
+        if (ratio - 1.0).abs() < 1e-9 {
+            return fitted_stretching(c, &ids, width_px / height_px, true);
+        }
+        fitted(c, &ids, width_px / height_px * ratio).map(|bounds| Fitted { bounds, ratio })
     }
 }
 

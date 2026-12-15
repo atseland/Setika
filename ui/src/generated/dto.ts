@@ -745,6 +745,13 @@ export interface Figure {
   adjusted: boolean;
 }
 
+/** Et utsnitt og målestokken loddrett per vannrett det gjelder for. */
+export interface Fitted {
+  bounds: Bounds;
+  /** 1 når en enhet er like lang begge veier. */
+  ratio: number;
+}
+
 /** Toppteksten på hver side (K11). */
 export interface DeliveryHeader {
   candidate: string;
