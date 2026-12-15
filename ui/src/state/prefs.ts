@@ -46,10 +46,42 @@ export const [docSettings, setDocSettings] = createSignal<DocSettings>({
 export const [appSettings, setAppSettings] = createSignal<AppSettings>();
 export const [fontSize, setFontSizeSignal] = createSignal(BASE_FONT);
 
+/** Målestokken mens eleven strekker en akse; lagres i innstillingene når strekket er ferdig. */
+const [stretching, setStretching] = createSignal<Partial<Record<ViewId, number>>>({});
+
 /** Piksler per enhet loddrett delt på vannrett. */
 export function ratioOf(view: ViewId): number {
+  const live = stretching()[view];
+  if (live !== undefined) return live;
   const graphics = docSettings()[view];
   return graphics.lockRatio ? 1 : graphics.ratio;
+}
+
+/** Er aksene i `view` strukket, så målestokken loddrett ikke er den samme som vannrett? */
+export const isStretched = (view: ViewId) => Math.abs(ratioOf(view) - 1) > 1e-9;
+
+/** Vis målestokken `ratio` straks, mens eleven drar; `commitRatio` lagrer den. */
+export function holdRatio(view: ViewId, ratio: number) {
+  setStretching((all) => ({ ...all, [view]: ratio }));
+}
+
+/**
+ * Lagre målestokken eleven strakk fram, med dokumentet (B25). Én endring per strekk, så angre tar
+ * hele strekket. En målestokk på 1 er «låst» igjen.
+ */
+export async function commitRatio(view: ViewId) {
+  const ratio = stretching()[view];
+  if (ratio === undefined) return;
+  const settings = docSettings();
+  const equal = Math.abs(ratio - 1) < 1e-9;
+  try {
+    await applySettings({
+      ...settings,
+      [view]: { ...settings[view], lockRatio: equal, ratio: equal ? 1 : ratio },
+    });
+  } finally {
+    setStretching(({ [view]: _, ...rest }) => rest);
+  }
 }
 
 /** Storskjerm gir ett trinn større tekst enn det som er valgt i Visning. */

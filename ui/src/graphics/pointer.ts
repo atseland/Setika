@@ -4,7 +4,7 @@ import { api, type DrawList, type Vec2 } from "../backend/api";
 import { beyondClick, localPoint, pinch } from "../canvas/canvasGestures";
 import { tool } from "../state/layout";
 import { prefsApi } from "../backend/prefsApi";
-import { sliderGeometry, toWorld, type Camera, type Size } from "../canvas/render";
+import { sliderGeometry, toScreen, toWorld, type Camera, type Size } from "../canvas/render";
 import { clearMarks, openProperties, toggleMark } from "../state/selection";
 import { dragSender, fail, newGesture, pauseAll, release } from "../state";
 import { menuTarget, pointAt, widgetAt, type PointItem, type Shown, type SliderItem } from "./hit";
@@ -20,7 +20,14 @@ type Drag =
   /** Knotten på en glider i grafikkfeltet. */
   | { type: "value"; item: SliderItem; gesture: number }
   /** Hele gliderfeltet flyttes; `offset` er fra pekeren til venstre ende av sporet. */
-  | { type: "widget"; id: number; gesture: number; offset: Vec2 };
+  | { type: "widget"; id: number; gesture: number; offset: Vec2 }
+  /** En akse dras ut eller inn (B25); `x` og `y` er der pekeren var sist. */
+  | { type: "stretch"; axis: "x" | "y"; x: number; y: number };
+
+/** Så nær aksen (piksler) tar pekeren den. */
+const AXIS_GRAB_PX = 6;
+/** Nærmere origo enn dette er det ikke noe å dra i: forholdet til origo blir for lite. */
+const ORIGIN_DEAD_PX = 30;
 
 export function graphicsPointers(options: {
   canvas: () => HTMLCanvasElement;
@@ -29,6 +36,13 @@ export function graphicsPointers(options: {
   list: () => DrawList;
   pan: (dx: number, dy: number) => void;
   zoom: (factor: number, at: Vec2) => void;
+  /** Strekk én akse rundt origo. */
+  stretch: (axis: "x" | "y", factor: number) => void;
+  /** Strekket er ferdig, og målestokken skal lagres. */
+  stretchDone: () => void;
+  axesVisible: () => boolean;
+  /** Pekeren står over en akse som kan dras (eller `undefined`). */
+  hoverAxis: (axis: "x" | "y" | undefined) => void;
   select: (object: number | null) => void;
   hover: (point: PointItem | undefined) => void;
   /** Pekeren er flyttet til `world` på lerretet. */
@@ -59,6 +73,17 @@ export function graphicsPointers(options: {
     size: options.size(),
   });
   const world = (at: Vec2) => toWorld(options.camera(), options.size(), at);
+
+  /** Aksen under pekeren i `at`, om aksene vises og pekeren ikke står tett ved origo. */
+  function axisAt(at: Vec2): "x" | "y" | undefined {
+    if (!options.axesVisible()) return undefined;
+    const [ox, oy] = toScreen(options.camera(), options.size(), [0, 0]);
+    const far = Math.hypot(at[0] - ox, at[1] - oy) > ORIGIN_DEAD_PX;
+    const dx = Math.abs(at[0] - ox);
+    const dy = Math.abs(at[1] - oy);
+    if (!far || Math.min(dx, dy) > AXIS_GRAB_PX) return undefined;
+    return dy <= dx ? "x" : "y";
+  }
   const units = () => 1 / options.camera().scale;
 
   /** Dra knotten til pekeren i `at`; motoren regner ut verdien. */
@@ -155,7 +180,13 @@ export function graphicsPointers(options: {
         if (found?.draggable && !found.point) {
           pauseAll();
           drag = { type: "object", id: found.id, gesture: newGesture(), start: from };
-        } else drag = { type: "pan", x: at[0], y: at[1] };
+        } else {
+          // Tomt lerret på en akse: dra aksen ut eller inn. Ellers flyttes utsnittet.
+          const axis = found ? undefined : axisAt(at);
+          drag = axis
+            ? { type: "stretch", axis, x: at[0], y: at[1] }
+            : { type: "pan", x: at[0], y: at[1] };
+        }
       })
       .catch(fail);
   }
@@ -188,6 +219,8 @@ export function graphicsPointers(options: {
     } else if (drag?.type === "pan") {
       options.pan(at[0] - drag.x, at[1] - drag.y);
       drag = { type: "pan", x: at[0], y: at[1] };
+    } else if (drag?.type === "stretch") {
+      stretchTo(drag, at);
     } else if (drag?.type === "point") {
       void move(drag.id, to[0] + drag.offset[0], to[1] + drag.offset[1], units(), drag.gesture);
     } else if (drag?.type === "object") {
@@ -199,12 +232,24 @@ export function graphicsPointers(options: {
     }
   }
 
+  /** Dra aksen slik at tallet under pekeren følger den; origo blir stående. */
+  function stretchTo(from: Extract<Drag, { type: "stretch" }>, at: Vec2) {
+    const [ox, oy] = toScreen(options.camera(), options.size(), [0, 0]);
+    const [before, now] = from.axis === "x" ? [from.x - ox, at[0] - ox] : [oy - from.y, oy - at[1]];
+    // Over origo og over på den andre siden gir ingen mening; da venter vi på en bedre posisjon.
+    if (before * now <= 0 || Math.abs(now) < ORIGIN_DEAD_PX / 3) return;
+    options.stretch(from.axis, now / before);
+    drag = { ...from, x: at[0], y: at[1] };
+  }
+
   function moved(event: PointerEvent) {
     const at = position(event);
     const to = world(at);
     options.point(to);
     if (!pointers.has(event.pointerId)) {
-      options.hover(pointAt(shown(), at));
+      const hit = pointAt(shown(), at);
+      options.hover(hit);
+      options.hoverAxis(hit || tool() !== "move" ? undefined : axisAt(at));
       return;
     }
     if (pointers.size === 2) pinch(pointers, event.pointerId, at, options);
@@ -248,6 +293,7 @@ export function graphicsPointers(options: {
     else if (drag?.type === "object") void release(moveObject, drag.gesture);
     else if (drag?.type === "value") void release(slide, drag.gesture);
     else if (drag?.type === "widget") void release(moveWidget, drag.gesture);
+    else if (drag?.type === "stretch") options.stretchDone();
   }
 
   /** Høyreklikk på et objekt viser egenskapene. */

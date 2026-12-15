@@ -42,14 +42,21 @@ export function pinch(
 }
 
 /**
- * Zoom med hjul og klyp på `canvas`: `zoom` får faktoren og stedet. Returverdien tar lytterne bort.
+ * Zoom med hjul og klyp på `canvas`: `zoom` får faktoren og stedet. Med Shift på hjulet er `axis`
+ * `x`, med Alt `y`: da skal bare den aksen strekkes (B25). Returverdien tar lytterne bort.
  */
-export function listenZoom(canvas: HTMLElement, zoom: (factor: number, at: At) => void) {
+export function listenZoom(
+  canvas: HTMLElement,
+  zoom: (factor: number, at: At, axis?: "x" | "y") => void,
+) {
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
     const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_PX : 1;
     const speed = event.ctrlKey ? PINCH_SPEED : WHEEL_SPEED;
-    zoom(Math.exp(-event.deltaY * lines * speed), event);
+    const axis = event.shiftKey ? "x" : event.altKey ? "y" : undefined;
+    // macOS gir Shift og hjul som sidelengs rulling (`deltaX`).
+    const delta = axis === "x" && event.deltaY === 0 ? event.deltaX : event.deltaY;
+    zoom(Math.exp(-delta * lines * speed), event, axis);
   };
   // WebKit melder klyp på styreflaten som egne hendelser.
   let pinch = 1;

@@ -16,6 +16,10 @@ export default function ViewCorner(props: {
   onHome: () => void;
   /** «Vis alt»: legg utsnittet rundt alle objektene. Bare de flate visningene har den. */
   onFit?: () => void;
+  /** «1:1»: samme målestokk på aksene igjen. Bare de flate visningene har den. */
+  onEqual?: () => void;
+  /** Aksene har ulik målestokk, så «1:1» har noe å gjøre. */
+  stretched?: boolean;
   onZoomIn: () => void;
   onZoomOut: () => void;
   /** Knappene visningen har i tillegg, mellom hjem og zoom. */
@@ -88,6 +92,20 @@ export default function ViewCorner(props: {
             onClick={() => fit()()}
           >
             <Icon name="fitAll" />
+          </button>
+        )}
+      </Show>
+      <Show when={props.onEqual}>
+        {(equal) => (
+          <button
+            type="button"
+            class="ikonknapp"
+            aria-label={t("graphics.equalScale")}
+            title={t("graphics.equalScaleHint")}
+            aria-disabled={ariaBool(!props.stretched)}
+            onClick={() => props.stretched && equal()()}
+          >
+            1:1
           </button>
         )}
       </Show>

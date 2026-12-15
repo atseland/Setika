@@ -113,6 +113,8 @@
   "save.downloadText": "The browser has started downloading “{name}”. Check that the file is saved. Until you answer yes, the document counts as unsaved.",
   "save.downloadNo": "No, not saved",
   "graphics.fitAll": "Show all",
+  "graphics.equalScale": "Same scale on both axes (1:1)",
+  "graphics.equalScaleHint": "Same scale on both axes (1:1). Drag an axis, or use Shift or Alt with the wheel, to stretch them.",
   "graphics.zoomIn": "Zoom in",
   "graphics.zoomOut": "Zoom out",
   "graphics.home": "Initial view",

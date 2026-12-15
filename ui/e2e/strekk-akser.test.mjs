@@ -1,0 +1,110 @@
+// Akser som strekkes hver for seg og «1:1» (B25): dra i en akse, Shift eller Alt med hjulet, og
+// knappen som gir samme målestokk igjen uten å flytte midten.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("Strekk aksene", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+
+  const state = () => t.rpc("view_state");
+  const equal = () => t.page.getByRole("button", { name: "Samme målestokk på aksene (1:1)" });
+  const span = (v, lo, hi) => v[hi] - v[lo];
+  const mid = (v, lo, hi) => (v[lo] + v[hi]) / 2;
+
+  /** Utsnittet og innstillingene når de er lagret etter det som skjedde sist. */
+  async function settled(ratioIs) {
+    let seen;
+    await t.until(async () => {
+      seen = await state();
+      return seen.graphics && ratioIs(seen.settings.graphics);
+    }, "lagret utsnitt og målestokk");
+    return seen;
+  }
+
+  it("strekker x-aksen når den dras, og lagrer målestokken med utsnittet", async () => {
+    await t.type("A = (3, 2)");
+    await t.idle();
+    const first = await settled((g) => g.lockRatio);
+    assert.equal(await equal().getAttribute("aria-disabled"), "true");
+    // Tallet 5 på x-aksen dras til 10: x-aksen blir to ganger så lang per enhet.
+    await t.drag([5, 0], [10, 0], { every: true });
+    const stretched = await settled((g) => !g.lockRatio);
+    assert.ok(
+      Math.abs(stretched.settings.graphics.ratio - 0.5) < 0.05,
+      JSON.stringify(stretched.settings.graphics),
+    );
+    const [before, after] = [first.graphics, stretched.graphics];
+    // x-området er halvert rundt origo, y-området er det samme.
+    assert.ok(
+      Math.abs(span(after, "xmin", "xmax") / span(before, "xmin", "xmax") - 0.5) < 0.05,
+      JSON.stringify(after),
+    );
+    assert.ok(Math.abs(span(after, "ymin", "ymax") - span(before, "ymin", "ymax")) < 1e-6);
+    assert.equal(await equal().getAttribute("aria-disabled"), "false");
+  });
+
+  it("strekker y-aksen med Alt og hjulet, og x-aksen med Shift", async () => {
+    await t.type("A = (3, 2)");
+    await t.idle();
+    const first = await settled((g) => g.lockRatio);
+    const at = await t.screen(0, 0);
+    await t.page.mouse.move(...at);
+    await t.page.keyboard.down("Alt");
+    await t.page.mouse.wheel(0, -300);
+    await t.page.keyboard.up("Alt");
+    const tall = await settled((g) => !g.lockRatio && g.ratio > 1);
+    assert.ok(span(tall.graphics, "ymin", "ymax") < span(first.graphics, "ymin", "ymax") * 0.9);
+    assert.ok(
+      Math.abs(span(tall.graphics, "xmin", "xmax") - span(first.graphics, "xmin", "xmax")) < 1e-6,
+    );
+    await t.page.keyboard.down("Shift");
+    await t.page.mouse.wheel(0, 600);
+    await t.page.keyboard.up("Shift");
+    await t.until(async () => {
+      const v = (await state()).graphics;
+      return v && span(v, "xmin", "xmax") > span(first.graphics, "xmin", "xmax") * 1.1;
+    }, "x-aksen strukket ut med Shift");
+  });
+
+  it("«1:1» gir samme målestokk uten å flytte midten av utsnittet", async () => {
+    await t.type("A = (3, 2)");
+    await t.idle();
+    await settled((g) => g.lockRatio);
+    // Panorer litt, så midten ikke ligger i origo, og strekk y-aksen.
+    await t.drag([-5, -5], [-3, -4], { every: true });
+    await t.drag([0, 4], [0, 2], { every: true });
+    const stretched = await settled((g) => !g.lockRatio);
+    await equal().click();
+    const back = await settled((g) => g.lockRatio);
+    assert.equal(back.settings.graphics.ratio, 1);
+    const [a, b] = [stretched.graphics, back.graphics];
+    assert.ok(
+      Math.abs(mid(a, "xmin", "xmax") - mid(b, "xmin", "xmax")) < 1e-6,
+      `${JSON.stringify(a)} ${JSON.stringify(b)}`,
+    );
+    assert.ok(
+      Math.abs(mid(a, "ymin", "ymax") - mid(b, "ymin", "ymax")) < 1e-6,
+      `${JSON.stringify(a)} ${JSON.stringify(b)}`,
+    );
+    // Målestokken er lik igjen: høyde per bredde følger lerretet.
+    const box = await t.canvas().boundingBox();
+    const ratio = span(b, "ymin", "ymax") / span(b, "xmin", "xmax");
+    assert.ok(Math.abs(ratio - box.height / box.width) < 1e-3, `${ratio}`);
+    assert.equal(await equal().getAttribute("aria-disabled"), "true");
+  });
+
+  it("dras et objekt på aksen, flyttes objektet og aksene beholder målestokken", async () => {
+    await t.type("A = (4, 0)");
+    await t.idle();
+    await t.drag([4, 0], [4, 1]);
+    const named = (await t.objects()).find((o) => o.name === "A");
+    assert.ok(named, "punktet finnes");
+    assert.equal((await state()).settings.graphics.lockRatio, true);
+  });
+});

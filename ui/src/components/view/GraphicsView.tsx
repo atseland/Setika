@@ -13,8 +13,8 @@ import { graphicsKeys, ZOOM_STEP } from "../../graphics/keys";
 import { graphicsPointers } from "../../graphics/pointer";
 import { t } from "../../i18n";
 import { app, tool } from "../../state/layout";
-import { docSettings, ratioOf } from "../../state/prefs";
-import { render, type Camera, type Size } from "../../canvas/render";
+import { commitRatio, docSettings, holdRatio, isStretched, ratioOf } from "../../state/prefs";
+import { render, toWorld, type Camera, type Size } from "../../canvas/render";
 import { change, fail, newGesture, objects } from "../../state";
 import { colors } from "../../state/theme";
 import { click, picked, pickObject } from "../../toolbox/tools";
@@ -73,6 +73,8 @@ export default function GraphicsView(props: { view: ViewId }) {
   const regression = regressionOverlay(view, camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
+  /** Aksen pekeren står over, så den kan dras ut og inn (B25). */
+  const [axisHover, setAxisHover] = createSignal<"x" | "y">();
   onSettled(() => (view === "graphics" ? registerPick(toolOn) : undefined));
   const [selected, rememberSelected] = createSignal<number | null>(null);
   const setSelected = (id: number | null) => {
@@ -152,11 +154,33 @@ export default function GraphicsView(props: { view: ViewId }) {
     );
   }
 
-  const { zoom, pan } = cameraMotion(
-    (change) => setCamera((b) => change({ ...b, ratio: ratioOf(view) })),
+  const { zoom, pan, stretch } = cameraMotion(
+    (change) =>
+      setCamera((b) => {
+        const before = ratioOf(view);
+        const next = change({ ...b, ratio: before });
+        // Et strekk endrer målestokken loddrett; den vises straks og lagres når strekket er ferdig.
+        if (next.ratio !== undefined && next.ratio !== before) holdRatio(view, next.ratio);
+        return next;
+      }),
     size,
   );
   const home = () => setCamera(HOME);
+  // Hjulet med Shift (x) eller Alt (y) strekker én akse rundt pekeren; strekket lagres når hjulet
+  // har vært stille en stund.
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  function stretchAt(axis: "x" | "y", factor: number, at: Vec2) {
+    const world = toWorld(camera(), size(), at);
+    stretch(axis, factor, axis === "x" ? world[0] : world[1]);
+    clearTimeout(settle);
+    settle = setTimeout(() => void commitRatio(view).catch(fail), 300);
+  }
+  /** «1:1»: samme målestokk på aksene. Midten av utsnittet og målestokken vannrett beholdes. */
+  const equalScale = () => void commitEqual().catch(fail);
+  async function commitEqual() {
+    holdRatio(view, 1);
+    await commitRatio(view);
+  }
   /** «Vis alt»: motoren regner rammen (samme regel som figuren i besvarelsen). */
   async function fitAll() {
     const s = size();
@@ -172,6 +196,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     list,
     pan,
     zoom,
+    stretch,
+    stretchDone: () => void commitRatio(view).catch(fail),
+    axesVisible: () => docSettings()[view].axesVisible,
+    hoverAxis: setAxisHover,
     select: setSelected,
     hover: setHover,
     point: (world) => {
@@ -214,7 +242,9 @@ export default function GraphicsView(props: { view: ViewId }) {
     });
     // oxlint-disable-next-line typescript/no-non-null-assertion -- lerretet står alltid i sin egen boks i komponenten
     observer.observe(canvas.parentElement!);
-    const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
+    const unzoom = listenZoom(canvas, (factor, at, axis) =>
+      axis ? stretchAt(axis, factor, localPoint(canvas, at)) : zoom(factor, localPoint(canvas, at)),
+    );
     // Finnes bare i Chromium og i sikre sammenhenger; ellers følger draingen `pointermove`.
     canvas.addEventListener("pointerrawupdate", pointers.raw);
     return () => {
@@ -235,7 +265,15 @@ export default function GraphicsView(props: { view: ViewId }) {
           aria-label={t("a11y.canvas")}
           aria-describedby={`${view}-description`}
           style={{
-            cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
+            cursor: hover()?.draggable
+              ? "move"
+              : tool() === "move" && axisHover()
+                ? axisHover() === "x"
+                  ? "ew-resize"
+                  : "ns-resize"
+                : tool() === "move"
+                  ? "grab"
+                  : "crosshair",
           }}
           onPointerDown={pointers.down}
           onPointerMove={pointers.move}
@@ -245,6 +283,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           onPointerLeave={() => {
             setCursor(undefined);
             setHover(undefined);
+            setAxisHover(undefined);
             sketch.leave();
           }}
           onKeyDown={keys}
@@ -271,6 +310,8 @@ export default function GraphicsView(props: { view: ViewId }) {
           view={view}
           onHome={home}
           onFit={() => void fitAll().catch(fail)}
+          onEqual={equalScale}
+          stretched={isStretched(view)}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}
         />

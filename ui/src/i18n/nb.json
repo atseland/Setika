@@ -113,6 +113,8 @@
   "save.downloadText": "Nettleseren har startet nedlastingen av «{name}». Sjekk at filen er lagret. Til du svarer ja, regnes dokumentet som ulagret.",
   "save.downloadNo": "Nei, ikke lagret",
   "graphics.fitAll": "Vis alt",
+  "graphics.equalScale": "Samme målestokk på aksene (1:1)",
+  "graphics.equalScaleHint": "Samme målestokk på aksene (1:1). Dra i en akse, eller bruk Shift eller Alt med hjulet, for å strekke dem.",
   "graphics.zoomIn": "Zoom inn",
   "graphics.zoomOut": "Zoom ut",
   "graphics.home": "Startvisning",
