@@ -113,11 +113,10 @@ fn domain_ends(state: &State, id: ObjectId) -> Vec<Point2> {
         }
     } else if let (Some((body, var)), Some(bounds)) =
         (super::source::body(object), bounds_of(object))
+        && let Some(span) = Span::of(&bounds, &env)
     {
-        if let Some(span) = Span::of(&bounds, &env) {
-            for (x, _) in span.finite_ends() {
-                out.push(Point2::new(x, value_of(body, var, &env, x)));
-            }
+        for (x, _) in span.finite_ends() {
+            out.push(Point2::new(x, value_of(body, var, &env, x)));
         }
     }
     out
