@@ -192,7 +192,11 @@ pub(crate) fn resolve_world(
         return Some(Pick { choice: Choice::New(definition), kind: ObjectKind::Point, position });
     }
     let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(carries_points));
-    let mut pick = new_point(c, carrier, at);
+    // Et klikk treffer grafen der den er nærmest; punktet lages der, ikke ved pekerens `x`.
+    let anchor = carrier
+        .and_then(|id| graph::nearest_x(&c.state, id, at, tolerance))
+        .map_or(at, |x| Point2::new(x, at.y));
+    let mut pick = new_point(c, carrier, anchor);
     if let Choice::New(Definition::PointOnObject { object, param }) = &pick.choice
         && let Some(p) = point_on(&c.state, *object, *param)
     {

@@ -295,3 +295,30 @@ fn point_on_object_picks_a_line_below_an_implicit_curve() {
         matches!(c.get(p).unwrap().definition, D::PointOnObject { object, .. } if object == line)
     );
 }
+
+#[test]
+fn a_click_on_a_steep_graph_makes_the_point_where_the_graph_is_hit() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = 100x");
+    let p = run(&mut c, Tool::Point, &[(0.05, 0.0)])[0];
+    assert!(matches!(c.get(p).unwrap().definition, D::PointOnObject { .. }));
+    // Punktet ligger innenfor treffavstanden fra klikket, ikke 5 enheter unna.
+    assert!(point(&c, p).distance(pt(0.05, 0.0)) <= TOL, "{:?}", point(&c, p));
+}
+
+#[test]
+fn a_function_with_a_domain_bound_saves_after_the_bound_it_reads() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let p = one(&mut c, "P = PunktPå(f, 2)");
+    let a = one(&mut c, "a = 3");
+    c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= a").unwrap()).unwrap();
+    assert!(c.get(f).unwrap().parents().contains(&a));
+    assert_point(&c, p, 2.0, 4.0);
+    let records = c.export().unwrap();
+    let position = |name: &str| records.iter().position(|r| r.name == name).unwrap();
+    assert!(position("a") < position("f") && position("f") < position("P"), "{records:?}");
+    let copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
+    assert_point(&copy, copy.find("P").unwrap(), 2.0, 4.0);
+    assert_eq!(copy.export().unwrap(), records);
+}
