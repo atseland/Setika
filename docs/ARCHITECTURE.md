@@ -356,8 +356,13 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   System Access (Chromium) går Lagre og Åpne av dokumentet gjennom nettleserens dialoger: siden
   holder filhåndtaket, motoren lagrer under filens navn, og siden skriver det motoren lagret, til
   filen (`saveToFile` i `ui/src/web/engine.ts`, [webapp.md](webapp.md)).
-- **Ingen datamappe:** appvalg, perspektiver, verktøybibliotek, nylige filer og sikkerhetskopi
-  huskes ikke etter omlasting. Siden spør før den lukkes med ulagrede endringer (`beforeunload`).
+- **Ingen datamappe, men lagring per fane:** nylige filer og sikkerhetskopi på disk finnes ikke.
+  Kopien motoren tar etter hver endring (dokument, appvalg, perspektiver, verktøybibliotek) legges i
+  IndexedDB under id-en til fanen (`ui/src/web/persist.ts`, `sessionStorage` + Web Lock + en markør i
+  `localStorage`), tas tilbake etter omlasting, tilbys som gjenoppretting etter krasj og slettes når
+  fanen er lukket. Siden spør før den lukkes med ulagrede endringer (`beforeunload`) og tilbyr
+  nedlasting hvis eleven blir stående. Begrunnelse, grenser og begrensninger: «Lagring per fane» i
+  [webapp.md](webapp.md).
 
 ## LaTeX-inngangen (CAS-feltet i MathLive, B15)
 
@@ -878,9 +883,8 @@ så lagring, angring og navnebytte følger med.
   `overwrite`. Innholdet avgjør, ikke endringstiden, fordi en synkroniseringsklient kan røre
   endringstiden uten å endre noe. «Lagre som» og lagring av et dokument uten fil kontrolleres ikke
   (filvelgeren har spurt om å erstatte). Sjekken og skrivingen er ikke én atomisk operasjon: en
-  skriving fra en annen økt akkurat mellom dem merkes ikke. I webappen gir `disk_stamp` `None`;
-  med File System Access sjekker siden selv `lastModified` og størrelsen før Lagre skriver til
-  kjent fil, og svarer med samme `file.changedOnDisk` (`saveToFile` i `ui/src/web/engine.ts`).
+  skriving fra en annen økt akkurat mellom dem merkes ikke. I webappen gir `disk_stamp` `None`, og siden
+  sjekker ikke selv: «Filen er endret» er fjernet der (Q22, brukerens valg).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/storage/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
