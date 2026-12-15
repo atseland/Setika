@@ -72,7 +72,13 @@ pub fn counted_names(e: &Expr) -> std::collections::BTreeSet<String> {
 }
 
 /// Oppgaven med grensene på antallet lagt til: `Sum(…) = 110` blir `Sum(…) = 110 og n ≥ 0`.
+/// Er det et system av ulikheter (`Løs(a < b, c > d)`), får grensene stå som egne ledd.
 pub(super) fn bounded(first: &Expr, counts: &[Count]) -> Expr {
+    if let Expr::List(items) = first {
+        let bounds =
+            counts.iter().map(|c| Expr::relation(RelOp::Ge, c.bound.clone(), Expr::int(c.least)));
+        return Expr::List(items.iter().cloned().chain(bounds).collect());
+    }
     counts.iter().fold(first.clone(), |acc, c| {
         let bound = Expr::relation(RelOp::Ge, c.bound.clone(), Expr::int(c.least));
         Expr::binary(BinaryOp::And, acc, bound)

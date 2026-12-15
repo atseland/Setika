@@ -9,9 +9,9 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 |---|---|
 | `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. Meldingen sier «svært mange løsninger». Med intervall telles løsningene opp: `Løs(sin(6x)/cos(x) = 0, 0 <= x <= π; x)`. |
 | `Løs(tan(x) = 2sin(x))` og andre trigonometriske likninger uten kjent metode | Uendelig mange løsninger; en liste med de 20 nærmeste ville sett komplett ut. |
-| `NLøs(sin(x) = 0)` uten intervall | Samme grunn. Bruk `NLøs(likning, x, a, b)`. |
-| `Løs(x^2 = cot(x + 3))`, `NLøs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `NLøs` med intervall. |
-| `NLøs(x^2 = -1)`, `Nullpunkt(e^x - 2x)`, `NLøs(e^x = 2x, x, 0, 5)`, `Nullpunkt(e^x - 2x, 0, 5)` | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. Meldingen oppgir intervallet. Tom løsningsmengde gis bare når de symbolske metodene viser det (`Nullpunkt(x^2 + 1, -3, 3)`). |
+| `Løs(sin(x) = 0.5)` i en form uten eksakt familie | Samme grunn. Bruk `Løs(likning, a <= x <= b)`. |
+| `Løs(x^2 = cot(x + 3))`, `NLøs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `Løs` med intervall (`Løs(likning, a <= x <= b)`). |
+| `Løs(e^x = x)`, `Nullpunkt(e^x - 2x)`, `Løs(e^x = 2x, 0 <= x <= 5)`, `Nullpunkt(e^x - 2x, 0, 5)` | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. Meldingen oppgir intervallet. Tom løsningsmengde gis bare når de symbolske metodene viser det (`Nullpunkt(x^2 + 1, -3, 3)`). |
 | `Løs(sin(1/x) = 0)` | Løsningene hoper seg opp mot 0. |
 | Trigonometriske ulikheter uten intervall der den ukjente står utenfor sin, cos, tan og cot, eller vinklene har ulik vinkelfart (`Løs(sin(x) + sin(2x) > 0)`) | Bare ett vindu som gjentas med perioden kan skrives som løsningsmengde (`Løs(sin(x) > 0)` gir intervaller med en heltallsparameter). Oppgi ellers et intervall: `Løs(sin(x) + sin(2x) > 0, 0 <= x <= 2π; x)`. |
 | `Løs(sin(x) = a, x, 0, 2π)`, `Løs(x = x, x, 0, 1)`, intervaller med over 1000 løsninger, og ulikheter der nullpunktene eller definisjonsmengden ikke finnes eksakt (`Løs(max(x, 0) > 0, x, -1, 1)`) | På et intervall må alle løsninger kunne telles opp sikkert. Parametre må settes inn som tall først. |
@@ -21,7 +21,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Ulikheter med `floor`, `ceil`, `round`, `sign`, `mod`, `If` | Løsningsmengden har sprang som ikke finnes av fortegnsskjemaet. |
 | `Løs((x - 10^20)(x - 10^20 - 1) < 0)` | Delepunktene er samme flyttall, så fortegnet mellom dem kan ikke etterprøves. Likningen løses eksakt. |
 | `Løs(floor(x) = 2)`, `Løs(abs(x - 3) + abs(x + 1) = 4)` | Hele intervaller er løsninger. Den tilsvarende ulikheten (`abs(x - 3) + abs(x + 1) <= 4`) løses. |
-| `Nullpunkt(nroot(abs(x) - x, 3), -5.5, 6.25)`, `NLøs(abs(x) = x, x, -5, 5)` | Funksjonen er null på et helt intervall, så nullpunktene kan ikke listes opp. Meldingen oppgir et slikt stykke. |
+| `Nullpunkt(nroot(abs(x) - x, 3), -5.5, 6.25)`, `Løs(abs(x) = x, -5 <= x <= 5)` | Funksjonen er null på et helt intervall, så nullpunktene kan ikke listes opp. Meldingen oppgir et slikt stykke. |
 | `Løs(sqrt(sin(x)) = a, x)`, `Løs(floor(x) = a, x)` og andre parameterlikninger der betingelsene ikke kan stilles opp eller ikke består kontrollen | Et svar uten riktige betingelser ville vært galt for noen parameterverdier. |
 | `Løs(x^2 = a, x, a > 1)` og andre antakelser enn fortegn (`> 0`, `>= 0`, `< 0`, `<= 0`, `!= 0`), antakelser på systemer og ulikheter, `Løs(sin(x) = 0, x, x > 0)` | Antakelsen kan ikke brukes. |
 | `Polynomdivisjon(x^2 + 1, k x + 1)`, `Polynomdivisjon(a^2 + k, a - 1)` | Med bokstaver som koeffisienter må divisoren ha et tall som ledende koeffisient i `x` (ellers kunne den vært null), og den variable må hete `x`. Uten bokstaver kan variabelen hete hva som helst. |
@@ -108,11 +108,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   tangerer aksen. Søket kan fortsatt overse en dobbeltrot eller en spiss rot som ikke er
   rot i en egen del av uttrykket (`abs(cbrt(x^2 - 2) + x - sqrt(2))`).
 * **Verdier nær flyttallsstøyen**: en funksjon som går ned til under `10^-12` i en lukket kant
-  av definisjonsmengden (`NLøs(sqrt(x - 1) + 10^(-13) = 0, x, 0, 3)`), eller har en dump under
+  av definisjonsmengden (`Løs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3)`), eller har en dump under
   `10^-10` som går minst hundre ganger dypere enn nabopunktene (`Nullpunkt((x - 0.3)^2 +
   10^(-18), -1, 1)`), meldes som nullpunkt. Hull (brudd på `≠ 0` eller `> 0`) meldes ikke; en
   ekte rot nærmere en pol eller en åpen kant enn omtrent `10^-12` regnes som del av hullet
-  (`NLøs(ln(x - 1) + 28 = 0, x, 0, 3)`).
+  (`Løs(ln(x - 1) + 28 = 0, 0 <= x <= 3)`).
 * **Spisser og knekk**: den deriverte søkes ikke tettere inntil en knekk enn `10^-6`
   (relativt). Et annet ekstremal- eller vendepunkt nærmere enn omtrent `2·10^-6` vises ikke, og
   knekken kan da feilaktig stå i lista (`Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8,
@@ -122,7 +122,7 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   bunnpunktet `(1.14619322062, 0)`).
 * **Røtter svært nær en pol eller definisjonskant** (avstand rundt `10^-10`) har færre riktige
   sifre enn de 12 som vises; innsetting kan da gi stort avvik.
-* **`NLøs` med intervall** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
+* **`Løs` med intervall (numerisk søk)** øker oppløsningen til antall røtter står stille. Svært tette røtter kan
   likevel gå tapt.
 * **Polynomer over grad 40** løses med det numeriske søket uten kontroll av antall røtter.
 * **Funksjonsdrøfting**: nullpunkter, topp-, bunn-, terrasse- og vendepunkter bygger på de samme

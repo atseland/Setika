@@ -66,6 +66,7 @@ mod shared_names;
 mod sheet;
 mod shell;
 mod solution_sign_order;
+mod solve_numeric;
 mod space_rows;
 mod subtasks;
 mod surface_per_call;

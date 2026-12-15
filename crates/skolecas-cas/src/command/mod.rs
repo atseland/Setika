@@ -285,6 +285,11 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
             equations.push(e.clone());
         }
     }
+    // Er det første en ulikhet, hører de andre ulikhetene til systemet (`Løs(6/x <= 2, x > 0; x)`
+    // som `Løs({6/x <= 2, x > 0}; x)`); fortegnsantakelser gjelder bare likninger (N5).
+    if is_condition(first) && !conditions.is_empty() {
+        equations.append(&mut conditions);
+    }
     let mut out = vec![match equations.len() {
         1 => equations.remove(0),
         _ => Expr::List(equations),
@@ -441,7 +446,10 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 && args.iter().skip(1).any(is_condition);
             if let Some((_, counts)) = &count
                 && command(op) == Command::Solve
-                && !matches!(args[0], Expr::List(_))
+                && match &args[0] {
+                    Expr::List(items) => items.iter().all(is_condition),
+                    _ => true,
+                }
                 && !assumed
             {
                 args[0] = counts::bounded(&args[0], counts);
