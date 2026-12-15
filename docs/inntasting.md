@@ -29,6 +29,7 @@ Merket **(bruker)** er brukerens beslutninger. Merket **(forslag)** er orkestrat
 | Rekke og sum | `Sum(k²; k, 1, 10)`. `Sum(1, 2, 3)` summerer tallene. Det samme gjelder `Produkt` og `Følge(2n + 1; 0 <= n <= 5)`. |
 | Regresjon | punkter `RegLin((0, 1), (1, 3))`, kolonner `RegLin(0, 1, 2; 1, 3, 4)`, grad `RegPoly((0, 1), (1, 3), (2, 9); 2)` |
 | Liste som verdi | `l := Liste(1, 2, 3)`. Ingen nakne komma-lister, som også beskytter mot desimalkomma. |
+| Regning med lister (forslag fra implementer, ikke brukerens valg) | `{4, 5, 6}*10`, `{1, 2, 3} + 1`, `10 - {1, 2, 3}` og `{1, 2}^2` regner ledd for ledd. To lister regnes parvis (`{1, 2} * {3, 4}`), og ulik lengde gir `cas.listLength`. Samme regel for en liste med navn (`l*2`). Punktlister følger punktreglene. |
 | Matrise | `Matrise(1, 2; 3, 4)` |
 | Intervall (Q3, bruker 2026-12-15) | bare som ulikhet: `0 <= x < 5`, `x >= 3, x < 7`. Ulikheten er språket eleven oversetter bokens intervaller til. `x ∈ [a, b]`, `⟨a, b⟩` og `D_f = …` i inndata gir en feil med riktig form («Skriv 0 <= x <= 5»). Svar viser intervaller som ulikheter. |
 | Vektor (Q3, Q4, bruker 2026-12-15) | `[3, 4]` og `[1, 2, 3]`, i inndata og i svar og PDF. `[[1, 2], [3, 4]]` er en matrise. Fra punkter: `Vektor(A, B)`; posisjonsvektoren: `Vektor(A)`. |

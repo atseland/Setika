@@ -22,6 +22,7 @@ use skolecas_num::quadrature;
 
 mod abs;
 pub(crate) mod definite;
+mod gaussian;
 mod methods;
 mod peaks;
 mod radical;
@@ -48,14 +49,30 @@ pub(crate) fn antiderivative(f: &Node, x: &str) -> Result<Node> {
     if let Some(rewritten) = radical::square_roots(&f, x) {
         f = simplify(&rewritten)?;
     }
-    let result = match attempt(&f, x, 0) {
+    if let Some(rewritten) = radical::root_powers(&f, x) {
+        f = simplify(&rewritten)?;
+    }
+    let result = match attempt(&f, x, 0).or_else(|| by_square_factor(&f, x)) {
         Some(found) => found,
         None => match abs::indefinite(&f, x) {
             Some(answer) => answer?,
             None => return Err(CasError::CannotIntegrate),
         },
     };
-    if result == Node::Undefined { Err(CasError::CannotIntegrate) } else { Ok(result) }
+    // Et komplekst svar til en reell integrand er galt: en omskriving (`abs(x)·sqrt(x − 1)`) kan
+    // ha lagt et knekkpunkt utenfor definisjonsmengden.
+    let complex = |n: &Node| n.any(&|m| matches!(m, Node::Const(node::Cn::I)));
+    if result == Node::Undefined || (complex(&result) && !complex(&f)) {
+        Err(CasError::CannotIntegrate)
+    } else {
+        Ok(result)
+    }
+}
+
+/// Siste utvei for en rot med kvadratfaktor under: `sqrt(x² − 3x⁴)` er `abs(x)·sqrt(1 − 3x²)`.
+fn by_square_factor(f: &Node, x: &str) -> Option<Node> {
+    let rewritten = simplify(&radical::square_factors(f, x)?).ok()?;
+    attempt(&rewritten, x, 0).or_else(|| abs::indefinite(&rewritten, x)?.ok())
 }
 
 /// Den deriverte av `u` når den er konstant, altså når `u` er lineær i `x`.

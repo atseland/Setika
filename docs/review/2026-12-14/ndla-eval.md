@@ -150,6 +150,7 @@ virker ikke i CAS-radene:
 - Regning med lister: `{4, 5, 6}*10` gir `cas.notList` (4 saker).
 - `Løs` med for store mellomtall (`cas.tooLarge`, 3 saker), for eksempel en tiendegradslikning med
   desimaler.
+- **Bygget** (gjenstar.md B23 N8): lister ledd for ledd, rotuttrykk, uegentlige Gauss-integraler og divergens, rekker med delbrøker, og topp-, bunn- og vendepunkter med parametre. Av 24 saker er 18 `lik`. Rester i E62.
 
 ### N9 Eksakte svar som desimaltall, og svar som ikke er forenklet (minst 20 saker)
 - `Binomisk(10, 1/2, 3)` gir `0.1171875` (eksakt 15/128). Det samme gjelder `Hypergeometrisk`.

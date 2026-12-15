@@ -263,3 +263,18 @@ fn a_tangent_from_a_point_off_the_graph_is_an_error() {
     // sqrt i origo ligger på grafen, men har ikke noe stigningstall: den opprinnelige feilen.
     assert_eq!(run_rows(&["f(x) := sqrt(x)", "A := (0, 0)", "Tangent(A, f)"]), "ERR cas.undefined");
 }
+
+#[test]
+fn parametric_functions_give_points_in_the_parameters_or_an_explaining_code() {
+    for (rows, expected) in [
+        (["f(x) := a^2 x^2 - 4 a^2 x", "Bunnpunkt(f)"], "{(2, -4*a^2)}"),
+        (["f(x) := a x^3 - 3 a x", "Vendepunkt(f)"], "{(0, 0)}"),
+        // Fortegnet til `a` avgjør om punktet er topp eller bunn.
+        (["f(x) := a x^2 - 4 a x", "Toppunkt(f)"], "ERR cas.parameterSign"),
+        (["f(x) := a x^2 - 4 a x", "Ekstremalpunkt(f)"], "ERR cas.parameterSign"),
+        // Med definisjonsmengde kan endepunktene ikke avgjøres uten tall.
+        (["f(x) := a x e^(-k x), x >= 0", "Vendepunkt(f)"], "ERR cas.parameterDomain"),
+    ] {
+        assert_eq!(run_rows(&rows), expected, "{rows:?}");
+    }
+}

@@ -16,6 +16,7 @@ use crate::solve::{self, Domain, Root};
 
 pub(crate) mod domain;
 pub(crate) mod found;
+pub(crate) mod parametric;
 pub(crate) mod periodic;
 
 /// Nullpunktene til `f` som løsninger, i stigende rekkefølge. Et numerisk søk i et intervall ser

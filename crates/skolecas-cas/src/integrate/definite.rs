@@ -128,6 +128,15 @@ fn merged_roots(f: &Node, x: &str, low: f64, high: f64) -> Option<Node> {
     (changed || out != *f).then(|| simplify(&out).unwrap_or(out))
 }
 
+/// Går `x·f(x)` mot et tall som ikke er null (eller mot `±∞`) når `x` går mot den uendelige
+/// grensen `end`, er `|f|` større enn `c/|x|` for et `c > 0` og med fast fortegn langt ute, og
+/// integralet divergerer (sammenligning med `1/x`).
+fn tail_diverges(f: &Node, x: &str, end: &Node) -> bool {
+    let scaled = node::mul(vec![node::sym(x), f.clone()]);
+    let Ok(scaled) = simplify(&scaled) else { return false };
+    matches!(calculus::limit(&scaled, x, end), Ok((v, true)) if v != Node::Undefined && !simplify::is_zero(&v))
+}
+
 /// Bestemt integral. Det andre resultatet er usant når svaret er numerisk.
 pub(crate) fn definite(
     f: &Node,
@@ -139,6 +148,7 @@ pub(crate) fn definite(
     if a == b {
         return Ok((node::n(0), true));
     }
+    let before = crate::budget::peek_approximated();
     let f = simplify(f)?;
     let infinite = |n: &Node| node::split_coeff(n).1 == node::inf();
     let bound = |n: &Node| -> Option<f64> {
@@ -161,6 +171,11 @@ pub(crate) fn definite(
         return Err(CasError::Undefined);
     }
     if let Some(value) = abs::split(&f, conditions, x, a, b) {
+        return Ok((value, true));
+    }
+    if (infinite(a) || infinite(b))
+        && let Some(value) = gaussian::improper(&f, x, a, b)
+    {
         return Ok((value, true));
     }
     let numeric_value = |low: f64, high: f64| -> Result<f64> {
@@ -215,14 +230,18 @@ pub(crate) fn definite(
     if let Some(v) = exact {
         return Ok((v, true));
     }
-    if diverges.get() {
+    if diverges.get() || [a, b].into_iter().any(|end| infinite(end) && tail_diverges(&f, x, end)) {
         return Err(CasError::DivergentIntegral);
     }
     // Før tilnærming: `sqrt(g²)` er `abs(g)`, og `abs` faller bort der fortegnet er fast.
-    if let Some(rewritten) = radical::square_roots(&f, x)
-        && let Ok((value, true)) = definite(&rewritten, conditions, x, a, b)
+    for rewritten in
+        [radical::square_roots(&f, x), radical::square_factors(&f, x)].into_iter().flatten()
     {
-        return Ok((value, true));
+        if let Ok((value, true)) = definite(&rewritten, conditions, x, a, b) {
+            // Kontrollen av første forsøk regnet numerisk, men svaret her er eksakt.
+            crate::budget::set_approximated(before);
+            return Ok((value, true));
+        }
     }
     let (Some(low), Some(high)) = (low, high) else { return Err(CasError::CannotIntegrate) };
     let v = numeric_value(low, high)?;

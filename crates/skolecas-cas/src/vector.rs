@@ -218,17 +218,48 @@ fn operand(e: &Expr) -> Option<&[Expr]> {
 
 fn node(e: Expr, source: &Expr) -> Result<Expr> {
     let lowered = match &e {
+        Expr::Unary { op: UnaryOp::Neg, expr } if matches!(**expr, Expr::List(_)) => {
+            let Expr::List(items) = expr.as_ref() else { return Ok(e) };
+            let negated: Result<Vec<Expr>> =
+                items.iter().map(|x| node(Expr::negate(x.clone()), x)).collect();
+            Some(Expr::List(negated?))
+        }
         Expr::Unary { op: UnaryOp::Neg, expr } => {
             if tuple(expr).is_some() {
                 return invalid(point_operation(source, true));
             }
             expr.vector_items().map(|v| Expr::vector(v.iter().cloned().map(Expr::negate).collect()))
         }
-        Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs, source)?,
+        Expr::Binary { op, lhs, rhs } => match listwise(*op, lhs, rhs)? {
+            Some(list) => Some(list),
+            None => binary(*op, lhs, rhs, source)?,
+        },
         Expr::Call { name, args } => call(name, args)?,
         _ => None,
     };
     Ok(lowered.unwrap_or(e))
+}
+
+/// Regning med lister er elementvis: `{1, 2, 3}*10`, `{1, 2} + 5`, `{1, 2}*{3, 4}` og `{1, 2}^2`.
+/// Et tall mot en liste gjentas for hvert element; to lister må ha like mange elementer.
+fn listwise(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
+    if !matches!(op, BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div | BinaryOp::Pow)
+    {
+        return Ok(None);
+    }
+    let pair = |x: &Expr, y: &Expr| node(bin(op, x, y), x);
+    let items: Vec<Result<Expr>> = match (lhs, rhs) {
+        (Expr::List(a), Expr::List(b)) => {
+            if a.len() != b.len() {
+                return invalid(msg!("cas.listLength"));
+            }
+            a.iter().zip(b).map(|(x, y)| pair(x, y)).collect()
+        }
+        (Expr::List(a), other) if is_scalar(other) => a.iter().map(|x| pair(x, other)).collect(),
+        (other, Expr::List(b)) if is_scalar(other) => b.iter().map(|y| pair(other, y)).collect(),
+        _ => return Ok(None),
+    };
+    Ok(Some(Expr::List(items.into_iter().collect::<Result<_>>()?)))
 }
 
 fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr, source: &Expr) -> Result<Option<Expr>> {
