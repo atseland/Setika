@@ -48,6 +48,7 @@ mod if_in_cas;
 mod language;
 mod list_semicolon;
 mod literal_angle;
+mod missing_commands;
 mod numbers;
 mod object_edits;
 mod ode;

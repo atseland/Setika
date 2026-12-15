@@ -312,6 +312,7 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
                     v
                 }
                 Op::Unique => unique(source, of(&args[0])?),
+                Op::Mode => mode(source, of(&args[0])?)?,
                 Op::Filter => filter(source, of(&args[0])?, &args[1], args.get(2))?,
                 Op::Take => take(source, of(&args[0])?, &args[1..])?,
                 Op::Join => {
@@ -465,6 +466,23 @@ fn unique(source: &dyn Source, list: Vec<Expr>) -> Vec<Expr> {
         }
     }
     kept.into_iter().map(|(_, e)| e).collect()
+}
+
+/// Typetallene: tallene som forekommer flest ganger, i stigende rekkefølge. Har flere like
+/// mange forekomster, er alle typetall. En tom liste har ingen.
+fn mode(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
+    let values = numbers(source, &list)?;
+    let mut groups: Vec<(f64, usize, Expr)> = Vec::new();
+    for (v, item) in values.into_iter().zip(list) {
+        match groups.iter_mut().find(|(w, ..)| same(*w, v)) {
+            Some(group) => group.1 += 1,
+            None => groups.push((v, 1, item)),
+        }
+    }
+    let most = groups.iter().map(|g| g.1).max().unwrap_or(0);
+    groups.retain(|g| g.1 == most);
+    groups.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(groups.into_iter().map(|g| g.2).collect())
 }
 
 /// Variabelen vilkåret i `Filtrer` snakker om: den oppgitte, ellers `x`, ellers det ene navnet

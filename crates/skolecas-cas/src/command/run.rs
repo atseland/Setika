@@ -61,6 +61,9 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
             matrix::identity_expr(first)
         }
         Command::Taylor => taylor(first, rest, wrong),
+        Command::Asymptote => asymptote(first, rest, wrong),
+        Command::StandardForm => standard_form(first, rest, wrong),
+        Command::StepSum(rule) => step_sum(rule, first, rest, wrong),
         Command::Ode => crate::solve_ode(args),
         Command::School(helper) => {
             if args.len() != helper.arity() {
@@ -786,4 +789,44 @@ fn taylor(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     };
     let order = whole(order, 1e6).ok_or_else(wrong)?;
     crate::taylor::polynomial(&f, &var, a, order)
+}
+
+/// `Asymptote(f)` og `Asymptote(f; x)`.
+fn asymptote(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let (f, hint) = function(first)?;
+    let f = keep_domain(first, f);
+    let var = match rest {
+        [] => variable_of(&f, hint)?,
+        [v] => symbol(v).ok_or_else(wrong)?.to_owned(),
+        _ => return Err(wrong()),
+    };
+    crate::asymptote::asymptotes(&f, &var)
+}
+
+/// `Standardform(tall)` og `Standardform(tall; siffer)`.
+fn standard_form(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let digits = match rest {
+        [] => None,
+        [d] => Some(whole(d, 255.0).ok_or_else(wrong)? as u8),
+        _ => return Err(wrong()),
+    };
+    crate::scientific::standard_form(first, digits)
+}
+
+/// `NedreTrappesum(f; a, b, n)` (og med variabelen først: `f; x, a, b, n`).
+fn step_sum(rule: Rule, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let (f, hint) = function(first)?;
+    let f = keep_domain(first, f);
+    let (var, rest) = match rest {
+        [v @ Expr::Symbol(_), tail @ ..] if tail.len() == 3 => {
+            (symbol(v).ok_or_else(wrong)?.to_owned(), tail)
+        }
+        [_, _, _] => (variable_of(&f, hint)?, rest),
+        _ => return Err(wrong()),
+    };
+    let [a, b, n] = rest else { return Err(wrong()) };
+    let parts = whole(n, f64::from(u32::MAX)).ok_or_else(|| {
+        CasError::InvalidInput(msg!("cas.stepSumParts", max = crate::riemann::MAX_PARTS))
+    })?;
+    crate::riemann::step_sum(rule, &f, &var, (a, b), parts)
 }
