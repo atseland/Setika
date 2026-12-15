@@ -53,9 +53,10 @@ describe("CAS og kalkulator i nettleseren", () => {
         await enter(i + 1, input);
       }
       const check = async (point, entry) => {
+        const vector = "[" + point.slice(1, -1) + "]";
         await t.until(async () => {
           const out = await outputs();
-          return out[2] === "Q = " + point && out[4] === "w = " + point && out[5] === entry;
+          return out[2] === "Q = " + point && out[4] === "w = " + vector && out[5] === entry;
         }, "svar på matriseprodukt og element");
         const objects = await t.objects();
         assert.equal(objects.find((o) => o.name === "Q")?.kind, space ? "point3" : "point");

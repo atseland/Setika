@@ -104,7 +104,7 @@ describe("regresjon i CAS", () => {
     assert.match(first, /^20\.\d/);
 
     // Inngang B: «Regresjon …» under dataraden åpner visningen med dataene.
-    await t.casLine(1).click();
+    await t.casField(1).focus();
     await t.casLine(1).getByRole("button", { name: "Regresjon …", exact: true }).click();
     await t.until(
       async () => (await cell("y", 2).inputValue()) === "4.1" || undefined,
