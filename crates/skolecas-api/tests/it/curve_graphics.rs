@@ -223,6 +223,9 @@ fn a_curve_point_works_in_space() {
     assert!(s.move_point3(object, [2.0, 4.0, 2.0], 0.01, Some(1)));
     let moved = last(&s);
     assert!((moved.row_sliders[0].slider.value - 2.0).abs() < 0.02, "{moved:?}");
+    // Piltastene flytter det også.
+    assert!(s.nudge_point(object, [-1.0, -2.0, -1.0], 0.01));
+    assert!((last(&s).row_sliders[0].slider.value - 1.0).abs() < 0.02, "{:?}", last(&s));
     assert!(s.set_slider(slider.id, 1.0, None));
     assert_eq!(drawn_as(&mut s, "Punkt(r(3))"), ObjectKind::Point3);
 }
@@ -379,4 +382,20 @@ fn a_curve_point_row_can_be_rewritten_and_deleted() {
     assert!(s.cas_delete(2));
     let left: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
     assert_eq!(left, ["r"]);
+}
+
+/// Skrives kurven om etter at punktet er laget, ligger punktet på den nye kurven og kan dras.
+/// Gliderens grenser er de fra da punktet ble laget (`docs/gjenstar.md`, B27).
+#[test]
+fn a_curve_point_follows_a_rewritten_curve() {
+    let mut s = with(Plane, "r(t) := [t^2, 2t], 0 <= t <= 3");
+    put(&mut s, "A := Punkt(r)");
+    let rewritten = s.cas_eval(1, "r(t) := [t, t + 1], 0 <= t <= 8", CasMode::Exact);
+    assert!(matches!(rewritten, CasResult::Ok { .. }), "{rewritten:?}");
+    let row = last(&s);
+    let (point, at) = point_of(&s, &row);
+    assert!(close(at, [1.0, 2.0]), "{at:?}");
+    assert!(s.move_point(point, 2.0, 3.0, 0.01, Some(1)));
+    assert!(close(point_of(&s, &last(&s)).1, [2.0, 3.0]), "{:?}", last(&s));
+    assert_eq!(last(&s).row_sliders[0].slider.max, 3.0);
 }

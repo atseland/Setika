@@ -105,7 +105,7 @@ impl Session {
             self.end_gesture();
             return moved;
         }
-        if c.is_free_point3(ObjectId(id)) {
+        if c.is_movable_point3(ObjectId(id)) {
             let GeoValue::Space(SpaceValue::Point(p)) = &object.value else { return false };
             let to = [p.x + dx, p.y + dy, p.z + dz];
             return self.move_point3(id, to, units_per_px, None);

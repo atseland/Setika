@@ -32,6 +32,12 @@ fn function(name: &str, count: usize) -> Option<Function> {
     }
 }
 
+/// Står det et punkt eller en vektor med tre koordinater i uttrykket?
+fn writes_space_point(expr: &Expr) -> bool {
+    expr.coordinates().is_some_and(|c| c.len() == 3)
+        || expr.children().into_iter().any(writes_space_point)
+}
+
 /// Er `name` `Tangentvektor`, som tar en kurve og parameteren (B27)?
 pub(crate) fn is_tangent(name: &str) -> bool {
     commands::find(Owner::Vector, name)
@@ -355,11 +361,13 @@ impl Construction {
             return None;
         }
         if self.dimension() == Dimension::Space {
+            // Bare et uttrykk med et skrevet punkt eller en vektor i rommet regnes ut: motoren
+            // skal ikke regne om hver funksjon av én variabel hver gang radene leses.
             // Rommet har ingen komponentform, og motoren ville frosset et navngitt punkt.
-            if value
-                .free_symbols()
-                .iter()
-                .any(|n| object(n) || state.by_name(n).is_ok_and(|o| o.kind == ObjectKind::Point3))
+            if !writes_space_point(value)
+                || value.free_symbols().iter().any(|n| {
+                    object(n) || state.by_name(n).is_ok_and(|o| o.kind == ObjectKind::Point3)
+                })
             {
                 return None;
             }

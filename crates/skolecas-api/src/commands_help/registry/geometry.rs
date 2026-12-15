@@ -85,13 +85,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["Punkt", "Point"],
-        &[f(KF, &["Vektor"])],
+        &[f(KF, &["Vektor"]), f(KF, &["Funksjon"])],
         [
-            "Punktet en posisjonsvektor peker på, regnet fra origo: Punkt(r(3)) er O + r(3).",
-            "Punktet ein posisjonsvektor peikar på, rekna frå origo: Punkt(r(3)) er O + r(3).",
-            "The point a position vector points to, from the origin: Point(r(3)) is O + r(3).",
+            "Punktet en posisjonsvektor peker på, regnet fra origo: Punkt(r(3)) er O + r(3). Punkt(r) gir et punkt som kan flyttes langs kurven, med en glider for parameteren.",
+            "Punktet ein posisjonsvektor peikar på, rekna frå origo: Punkt(r(3)) er O + r(3). Punkt(r) gir eit punkt som kan flyttast langs kurva, med ein glidar for parameteren.",
+            "The point a position vector points to, from the origin: Point(r(3)) is O + r(3). Point(r) gives a point that moves along the curve, with a slider for the parameter.",
         ],
-        &[ex(KF, "Punkt([1, 2])"), with(&["r(t) := [t^2, 2t]"], "Punkt(r(3))")],
+        &[
+            ex(KF, "Punkt([1, 2])"),
+            with(&["r(t) := [t^2, 2t]"], "Punkt(r(3))"),
+            with(&["r(t) := [t^2, 2t]"], "Punkt(r)"),
+        ],
     ),
     command(
         Category::Geometry,
