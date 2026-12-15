@@ -79,7 +79,7 @@ sier):
 Modulene er gruppert etter ansvar (O2 steg 3, 2026-12-14, ren flytting; hver mappe har en `//!`-linje i `mod.rs`).
 Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`, `commands_help` og re-eksportene i `lib.rs`) er uendret.
 
-- `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space, base64, animate (bilder, scener og eksport) og `view_fit` (rammen om objekter: figuren i besvarelsen og «Vis alt», kommandoen `view_fit`; grafenes særpunkter kommer fra `skolecas_geo::Construction::graph_frame`).
+- `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space, base64, animate (bilder, scener og eksport) og `view_fit` (rammen om objekter: figuren i besvarelsen og «Vis alt», kommandoen `view_fit` som svarer med utsnitt og målestokk loddrett per vannrett (`Fitted`); aksene får ulik målestokk bare når innholdet ellers blir en stripe, se `docs/besvarelse.md`; grafenes særpunkter kommer fra `skolecas_geo::Construction::graph_frame`).
 - `storage/`: files, backup, appdata, preserved, document, host, deep (filer og appens data).
 - `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
 - `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
@@ -199,7 +199,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   `own_companions`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
   (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. Sidene i
   en mangekant og selve mangekanten holdes utenfor raden (forslag fra implementøren, godtatt av
-  brukeren 2026-12-10). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
+  brukeren 2026-12-10). I en trekant heter sidene etter hjørnet overfor (`a` overfor A, `b`, `c`; er navnet tatt, `a_1`), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (`Construction::insert_sides`, `skolecas-geo/src/input/shape.rs`, brukerens valg 2026-12-15, B22 A6). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
   hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
 - Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
   (`skolecas-api/src/cas/points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene

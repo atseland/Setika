@@ -158,10 +158,21 @@ sjekket i den ekte appen.
     `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
     grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
     «Juster» overstyrer tilpasningen. Samme regel gir «Vis alt» i grafikkvinduet (`view_fit`).
+  - **Målestokk på aksene (B25, brukerens valg 2026-12-15):** eleven kan strekke aksene i grafikken hver
+    for seg (dra i en akse, eller Shift (x) eller Alt (y) med hjulet); «1:1» ved siden av «Vis alt»
+    setter dem tilbake. Målestokken loddrett per vannrett lagres i dokumentet som `lockRatio` og `ratio`,
+    og figuren i besvarelsen og PDF-en følger den (`graphics_ratio`). Er aksene ikke strukket, velger
+    «Vis alt» og figuren selv ulik målestokk når innholdet med 1:1 bare fyller under en fjerdedel av
+    vinduets bredde eller høyde (`STRIP` = 4 i `view_fit.rs`; orkestratorens valg etter at brukeren lot
+    den velge), så `x² − 4` på 0 ≤ x ≤ 30 ikke blir en stripe. Sirkler, kjeglesnitt, buer, mangekanter
+    og vinkler holder alltid 1:1, og en målestokk eleven har valgt overstyres aldri. Et utsnitt eleven
+    har justert i figuren brukes som det er (dialogen sender tilbake utsnittet med bildets proporsjoner),
+    og «Juster» har en egen «1:1»-knapp. «Vis alt» beholder en målestokk som er valgt automatisk
+    tidligere; «1:1» og «Vis alt» igjen gir 1:1 når det senere kommer en sirkel til.
   - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
     PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
-    og «Ferdig». «Tilpass» lagrer «ingen valg».
+    «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
   - Om panelet er åpent, huskes i nettleseren (`state/choices.ts`), ikke i dokumentet.
   - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
   - Etter review: en fil med et svar under noe annet enn en bokstav a–z, eller et svar over
