@@ -101,11 +101,19 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     t.errors.length = 0;
   });
 
+  /**
+   * Siden stopper workeren med en gang den får `crashed`; i WebKit når svaret fra `evaluate` aldri
+   * fram, og Playwright melder at målet er lukket. Det er det testen vil ha.
+   */
+  const lost = (error) => {
+    if (!/has been closed/.test(String(error))) throw error;
+  };
+
   /** La motorens worker melde at den har stoppet, som ved en panic. */
   async function crash() {
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
     assert.ok(engine, "fant ikke motorens worker");
-    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
   }
 
   /** Meldingene om stoppet motor er ventet; de tas ut av konsollfeilene. */
@@ -173,7 +181,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.casEnter(2, "b := 6");
     await t.until(async () => (await t.casRows()).length === 2, "rad 2");
     await t.idle();
-    await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
     await t.until(async () => (await t.casRows()).length === 1, "motor 3 uten rad 2");
     await t.until(
       async () => (await t.page.locator('[data-cas-row="3"]').count()) === 0,
@@ -976,7 +984,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.menu("Åpne …");
       await t.idle();
       await t.page.waitForTimeout(600);
-      await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+      await second
+        .evaluate(() => self.postMessage({ type: "crashed", reason: "test" }))
+        .catch(lost);
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "den tredje motoren");
       await t.idle();
       await t.page.keyboard.press("Control+s");
@@ -1078,7 +1088,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.page.waitForTimeout(600);
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
     assert.ok(engine, "fant ikke motorens worker");
-    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
     await t.until(
       async () => (await t.casRows())[0]?.output?.text === "a = 5",
       "rad 1 i den nye motoren",
@@ -1120,14 +1130,16 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.page.waitForTimeout(600);
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
     assert.ok(engine, "fant ikke motorens worker");
-    await engine.evaluate(() => {
-      const document = new Uint8Array([7, 8, 9]);
-      self.postMessage({
-        type: "snapshot",
-        snapshot: { document, settings: "{}", extras: "{}", title: "", dirty: true, active: 0 },
-      });
-      self.postMessage({ type: "crashed", reason: "test" });
-    });
+    await engine
+      .evaluate(() => {
+        const document = new Uint8Array([7, 8, 9]);
+        self.postMessage({
+          type: "snapshot",
+          snapshot: { document, settings: "{}", extras: "{}", title: "", dirty: true, active: 0 },
+        });
+        self.postMessage({ type: "crashed", reason: "test" });
+      })
+      .catch(lost);
     const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
     await dialog.waitFor();
     // Må besvares: Esc lukker ikke.
@@ -1179,20 +1191,22 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.idle();
     await t.until(() => engine.evaluate(() => self.__copy?.length > 0), "en kopi fra motoren");
     const copy = await engine.evaluate(() => self.__copy);
-    await engine.evaluate(() => {
-      self.postMessage({
-        type: "snapshot",
-        snapshot: {
-          document: new Uint8Array(self.__copy),
-          settings: "ikke json",
-          extras: "{}",
-          title: "",
-          dirty: true,
-          active: 0,
-        },
-      });
-      self.postMessage({ type: "crashed", reason: "test" });
-    });
+    await engine
+      .evaluate(() => {
+        self.postMessage({
+          type: "snapshot",
+          snapshot: {
+            document: new Uint8Array(self.__copy),
+            settings: "ikke json",
+            extras: "{}",
+            title: "",
+            dirty: true,
+            active: 0,
+          },
+        });
+        self.postMessage({ type: "crashed", reason: "test" });
+      })
+      .catch(lost);
     const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
     await dialog.waitFor();
     await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();

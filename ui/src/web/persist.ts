@@ -69,7 +69,7 @@ function db(): Promise<IDBDatabase> {
       opening.result.createObjectStore(STORE, { keyPath: "key" });
     };
     opening.onsuccess = () => done(opening.result);
-    opening.onerror = () => failed(opening.error ?? new Error("kunne ikke åpne IndexedDB"));
+    opening.onerror = () => failed(opening.error ?? new Error("idb-open-failed"));
     opening.onblocked = () => failed(new Error("IndexedDB er blokkert"));
   });
   return database;
@@ -86,7 +86,7 @@ async function put(record: Stored) {
   transaction.objectStore(STORE).put(record);
   await new Promise<void>((done, failed) => {
     transaction.oncomplete = () => done();
-    transaction.onerror = () => failed(transaction.error ?? new Error("kunne ikke lagre kopien"));
+    transaction.onerror = () => failed(transaction.error ?? new Error("idb-store-failed"));
     transaction.onabort = () => failed(transaction.error ?? new Error("lagringen ble avbrutt"));
   });
 }
@@ -97,7 +97,7 @@ async function remove(keys: string[]) {
   for (const key of keys) transaction.objectStore(STORE).delete(key);
   await new Promise<void>((done, failed) => {
     transaction.oncomplete = () => done();
-    transaction.onerror = () => failed(transaction.error ?? new Error("kunne ikke slette kopien"));
+    transaction.onerror = () => failed(transaction.error ?? new Error("idb-delete-failed"));
     transaction.onabort = () => failed(transaction.error ?? new Error("slettingen ble avbrutt"));
   });
 }
@@ -198,7 +198,7 @@ export async function openTab(): Promise<Opened> {
     tab = newTab();
     release = await hold(tab);
   }
-  if (!tab || !release) throw new Error("fikk ikke låsen til fanen");
+  if (!tab || !release) throw new Error("tab-lock-missing");
   rememberTab(tab);
   const mine = tab;
   // Siden går bort: sett markøren (synkront). Kommer siden tilbake fra hurtigbufferen, fjernes den.

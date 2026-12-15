@@ -30,7 +30,12 @@ export const rules = [
   [/^crates\/skolecas-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
   // Kommandoruten: alle kommandoer går gjennom `rpc.rs`.
   [/^crates\/skolecas-api\/src\/rpc\.rs$/, "autocomplete space settings vis-alt"],
-  [/^crates\/skolecas-api\/src\/storage\/mod\.rs$/, "files document-state"],
+  [/^crates\/skolecas-api\/src\/storage\/(mod|host)\.rs$/, "files document-state"],
+  // Webappens dialoger (tilbud ved lukking, gjenoppretting etter krasj) og transportlaget som bærer dem.
+  [
+    /components\/app\/(TabRecovery|CloseOffer)Dialog|^ui\/src\/backend\/transport\.ts$/,
+    "app files",
+  ],
   [/^crates\/skolecas-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
   [/^crates\/skolecas-api\/src\/assignments\/mod\.rs$/, "tasks besvarelse shell"],
   [
@@ -112,6 +117,7 @@ const PYTHON_PATH = /python/i;
 export const NOT_ROUTED = {
   // Webappen kjøres av WEB_ONLY-grenen i affected.mjs (`pnpm -C ui e2e:web e2e/web.test.mjs`).
   web: "dekket av WEB_ONLY/WEB_TOO i affected.mjs",
+  "web-lagring": "dekket av WEB_ONLY/WEB_TOO i affected.mjs (lagring per fane i webappen)",
 };
 
 /** Navn (uten e2e/ og .test.mjs) som en endret sti gir. Tom liste betyr «mangler regel». */
