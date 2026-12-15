@@ -142,10 +142,6 @@ fn save(
     };
     let mut host = lock(host);
     host.same_whole_document(document)?;
-    // Lagre uten endringer skriver ikke fila på nytt (L5-C-4); «Lagre som» og «Skriv over» gjør det.
-    if ask_disk && !a.copy && host.is_saved_as(&path) {
-        return done(true);
-    }
     if ask_disk {
         host.save_to(path)?;
     } else {

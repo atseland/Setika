@@ -881,9 +881,6 @@ så lagring, angring og navnebytte følger med.
   skriving fra en annen økt akkurat mellom dem merkes ikke. I webappen gir `disk_stamp` `None`;
   med File System Access sjekker siden selv `lastModified` og størrelsen før Lagre skriver til
   kjent fil, og svarer med samme `file.changedOnDisk` (`saveToFile` i `ui/src/web/engine.ts`).
-  Lagre uten endringer i dokumentet, til en fil som ikke er rørt siden sist (`Host::is_saved_as`, i
-  nettleseren `webFileUnchanged`), skriver ingenting, så `metadata.modified` ikke endrer fila og en
-  annen økt ikke får «Filen er endret» (L5-C-4).
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/storage/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i

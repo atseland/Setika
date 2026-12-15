@@ -22,7 +22,6 @@ import {
   openLaunchedFile,
   reasonText,
   webFileAccess,
-  webFileUnchanged,
   webUnsaved,
 } from "../backend/transport";
 
@@ -153,21 +152,6 @@ async function runSave(
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
     await settleEdits();
     await flushView();
-    // Webappen: uendret dokument i en uendret fil skrives ikke på nytt (L5-C-4; skrivebordet gjør
-    // det samme i motoren). Ikke når forrige skriving ikke ble bekreftet (`before`).
-    if (
-      inWeb &&
-      !saveAs &&
-      !overwrite &&
-      !copy &&
-      !before &&
-      !(await api.documentState()).dirty &&
-      (await webFileUnchanged())
-    ) {
-      setSaveUnconfirmed(false);
-      inform(() => t("filemenu.saved", { name: documentState().name ?? t("document.untitled") }));
-      return "saved";
-    }
     ({ done } = await api.save(saveAs, overwrite, copy));
     await refresh();
   } catch (reason) {

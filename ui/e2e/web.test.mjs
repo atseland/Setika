@@ -567,48 +567,6 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.equal(await content(), "fra den andre fanen");
     });
 
-    // E36 punkt 1 (L5-C-4): en Ctrl+S som skrev likevel, ga filen ny `modified`, og en annen fane
-    // som hadde den åpen, fikk «Filen er endret».
-    it("skriver ikke fila på nytt ved Ctrl+S uten endringer", async () => {
-      await noQuestion();
-      await t.type("a = 5");
-      await fs({ next: "Uendret.skcas" });
-      await t.page.keyboard.press("Control+s");
-      await receipt("Uendret").waitFor();
-      await t.idle();
-      const stamp = () => t.page.evaluate(() => window.__fs.modified.get("Uendret.skcas"));
-      const first = await stamp();
-      assert.deepEqual((await fs()).writes, ["Uendret.skcas"]);
-
-      await t.page.keyboard.press("Control+s");
-      await receipt("Uendret").waitFor();
-      await t.idle();
-      assert.deepEqual((await fs()).writes, ["Uendret.skcas"], "Ctrl+S uten endring skrev");
-      assert.equal(await stamp(), first, "filen ble rørt");
-      assert.deepEqual(await shown(), saved, "uendret og lagret");
-
-      // En endring skrives, og Lagre som skriver alltid.
-      await t.type("b = 7");
-      await t.page.keyboard.press("Control+s");
-      await t.until(async () => (await fs()).writes.length === 2, "skriving etter endring");
-      await t.idle();
-      await fs({ next: "Annen.skcas" });
-      await t.menu("Lagre som …");
-      await t.until(async () => (await fs()).writes.length === 3, "Lagre som");
-      await t.idle();
-
-      // En fil endret utenfra, i en uendret fane, spør fortsatt før den skrives.
-      await t.page.evaluate(() => {
-        window.__fs.files.set("Annen.skcas", new TextEncoder().encode("fra en annen fane"));
-        window.__fs.modified.set("Annen.skcas", ++window.__fs.clock);
-      });
-      await t.page.keyboard.press("Control+s");
-      await dialog("Filen er endret").waitFor();
-      await dialog("Filen er endret").getByRole("button", { name: "Avbryt" }).click();
-      await t.idle();
-      assert.equal((await fs()).writes.length, 3, "den endrede filen er urørt");
-    });
-
     // E36 punkt 3: «Lagre som» og «Lagre som kopi …» skal starte i mappen dokumentet ligger i.
     it("starter lagringsdialogen i dokumentets mappe ved Lagre som og kopi", async () => {
       await noQuestion();

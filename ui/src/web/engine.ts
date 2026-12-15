@@ -340,19 +340,6 @@ function send(
 }
 
 /**
- * Er filen dokumentet hører til, som denne fanen sist leste eller skrev den (File System Access)?
- * Da er det ingenting å skrive hvis dokumentet er uendret; en Ctrl+S som skrev likevel, ga filen ny
- * `metadata.modified`, så en annen økt fikk «Filen er endret» (L5-C-4). En fil som er endret, borte
- * eller ikke lesbar, er ikke «som sist», så lagringen går sin vanlige vei.
- */
-export async function webFileUnchanged(): Promise<boolean> {
-  const known = documentFile;
-  if (!known?.stamp) return false;
-  const now = await readStamp(known.handle);
-  return now?.lastModified === known.stamp.lastModified && now.size === known.stamp.size;
-}
-
-/**
  * Lagre dokumentet til en fil på elevens maskin (File System Access, B19): til filen dokumentet
  * hører til, eller ved Lagre som, kopi og første lagring til filen eleven velger i lagringsdialogen.
  * Motoren lagrer under filens navn (`saveName`), så det blir dokumentets navn, og siden skriver det
