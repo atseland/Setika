@@ -258,7 +258,7 @@ pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) 
         // tegnes ikke (to flater, `docs/to-flater.md`).
         return !space
             || (!pieces.is_empty()
-                && pieces.iter().all(|p| matches!(&p.value, Expr::Tuple(v) if v.len() == 3)));
+                && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)));
     }
     if engine::command_of(saved.mode).is_some() {
         return false;

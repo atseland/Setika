@@ -233,8 +233,11 @@ fn export_pdf(
 }
 
 /// Stien PDF-en skrives til: med endelsen `.pdf` lagt til når den mangler. En annen endelse, eller
-/// dokumentet som er åpent, avvises (velgeren i Windows håndhever ikke filtypen).
+/// dokumentet som er åpent, avvises (velgeren i Windows håndhever ikke filtypen). Er endelsen lagt
+/// til her, har velgeren ikke spurt om å erstatte fila med det navnet (GTK på Linux spør bare om
+/// navnet slik det ble skrevet), så en som finnes, avvises også.
 fn pdf_target(path: PathBuf, document: Option<&Path>) -> Result<PathBuf, Message> {
+    let added = path.extension().is_none();
     let path = match path.extension() {
         None => path.with_extension("pdf"),
         Some(ext) if ext.eq_ignore_ascii_case("pdf") => path,
@@ -246,6 +249,10 @@ fn pdf_target(path: PathBuf, document: Option<&Path>) -> Result<PathBuf, Message
     };
     if document.is_some_and(|document| same(&path, document)) {
         return Err(msg!("export.pdfOverDocument"));
+    }
+    if added && path.exists() {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        return Err(msg!("export.pdfExists", name = name));
     }
     Ok(path)
 }

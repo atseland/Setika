@@ -35,9 +35,10 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/skolecas-linux-XXXXXX")
 mutter_pid=""
 kbd_pid=""
 cleanup() {
-  [ -n "$kbd_pid" ] && kill "$kbd_pid" 2>/dev/null
-  [ -n "$mutter_pid" ] && kill "$mutter_pid" 2>/dev/null
-  [ -n "${DBUS_SESSION_BUS_PID:-}" ] && kill "$DBUS_SESSION_BUS_PID" 2>/dev/null
+  # `|| true`: en prosess som alt er borte, skal ikke stoppe ryddingen (`set -e`).
+  [ -n "$kbd_pid" ] && kill "$kbd_pid" 2>/dev/null || true
+  [ -n "$mutter_pid" ] && kill "$mutter_pid" 2>/dev/null || true
+  [ -n "${DBUS_SESSION_BUS_PID:-}" ] && kill "$DBUS_SESSION_BUS_PID" 2>/dev/null || true
   rm -f "$XDG_RUNTIME_DIR/$name" "$XDG_RUNTIME_DIR/$name.lock"
   rm -rf "$work"
   return 0
@@ -56,6 +57,8 @@ until [ -S "$XDG_RUNTIME_DIR/$name" ]; do
   sleep 0.2
 done
 
+# Socketen finnes før mutter har registrert tjenesten `tastatur.py` bruker.
+gdbus wait --session --timeout 10 org.gnome.Mutter.RemoteDesktop
 mkfifo "$work/tast"
 python3 "$here/tastatur.py" "$work/tast" >"$work/tastatur.log" 2>&1 &
 kbd_pid=$!

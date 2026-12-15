@@ -1,6 +1,7 @@
 // Besvarelsen som PDF i den ekte appen (docs/besvarelse.md, fase 4): «Eksporter PDF …» skriver ut
-// gjennom webviewen (WKWebView på macOS, WebView2 på Windows) til fila testkroken gir. PDF-en leses
-// i node (pdf.mjs), så samme test kan kjøres i Windows-VM-en (windows/kjor.sh). Den samme kroken
+// gjennom webviewen (WKWebView på macOS, WebView2 på Windows, WebKitGTK på Linux) til fila testkroken
+// gir. PDF-en leses i node (pdf.mjs), så samme test kan kjøres i Windows-VM-en (windows/kjor.sh) og på
+// hermes (linux/kjor.sh). Den samme kroken
 // gir lagring og åpning av en fil med to oppgaver, og at en fil i format 2 avvises.
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
@@ -94,7 +95,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await (await button("Eksporter PDF …")).click();
     await until("direkte PDF", async () => existsSync(file) && statSync(file).size > 0);
     assert.ok((await readPdf(file)).pages.some((p) => p.text.includes("Direkte utskrift")));
-    if (process.platform === "darwin") {
+    if (process.platform !== "win32") {
       assert.equal(statSync(path.join(app.dir, "pdf-attempts")).size, 1);
     }
     await app.stop();
@@ -145,7 +146,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await until("kvitteringen", async () =>
       (await b.$("body").getText()).includes("PDF-en er lagret"),
     );
-    if (process.platform === "darwin") {
+    if (process.platform !== "win32") {
       assert.equal(
         statSync(path.join(app.dir, "pdf-attempts")).size,
         1,

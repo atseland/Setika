@@ -3,7 +3,8 @@
 use super::hooks::{Hook, Measurement};
 use super::hooks::{hook, is_hook};
 use super::parts::{
-    coordinate_names, curve_parts, is_linear_equation, is_region, text_parts, uses_coordinates,
+    coordinate_names, curve_parts, domain_range, is_linear_equation, is_region, text_parts,
+    uses_coordinates,
 };
 use super::{COORDINATES, is_curve, text_command};
 use crate::construction::State;
@@ -44,14 +45,29 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             if params.is_empty() || !distinct {
                 return Err(invalid(msg!("geo.functionVariables")));
             }
+            // `r(t) := [x(t), y(t)]` og punktformen er en kurve, ikke en tallfunksjon (B27).
+            let curve = expr.curve_function().filter(|f| f.coordinates.len() == 2);
             for piece in pieces {
-                walk(state, &piece.value, params, p)?;
+                if let Some(curve) = &curve {
+                    for coordinate in curve.coordinates {
+                        walk(state, coordinate, params, p)?;
+                    }
+                } else {
+                    walk(state, &piece.value, params, p)?;
+                }
                 // Grensene i definisjonsmengden (`0 <= x <= a`) er også avhengigheter.
                 if let Some(condition) = &piece.condition {
                     walk(state, condition, params, p)?;
                 }
             }
-            ObjectKind::Function
+            match curve {
+                Some(curve) => {
+                    domain_range(curve.domain, curve.param)
+                        .map_err(|()| invalid(msg!("geo.invalidCurve")))?;
+                    ObjectKind::Curve
+                }
+                None => ObjectKind::Function,
+            }
         }
         Expr::Tuple(items) if items.len() == 2 => {
             for item in items {

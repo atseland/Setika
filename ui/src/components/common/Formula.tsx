@@ -80,7 +80,8 @@ export default function Formula(props: {
     return parts
       .map(
         (part, i) =>
-          `<span class="math-part">${i === 0 ? render(part) : render(part).replace(/<mo(?![a-z])/, '<mo form="infix"')}</span>`,
+          // Etter et komma begynner et nytt uttrykk, og der er minus et fortegn.
+          `<span class="math-part">${i === 0 || parts[i - 1].endsWith(",\\;") ? render(part) : render(part).replace(/<mo(?![a-z])/, '<mo form="infix"')}</span>`,
       )
       .join("<wbr>");
   });

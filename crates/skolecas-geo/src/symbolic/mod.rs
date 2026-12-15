@@ -91,6 +91,25 @@ impl Binding {
     }
 }
 
+impl Binding {
+    /// Bindingen slik den kalles og deriveres: et navn på `Kurve(…)` er punktfunksjonen kurven står
+    /// for (B27).
+    pub(crate) fn callable(self) -> Self {
+        let written = match &self {
+            Binding::Value(value) => Some(value),
+            Binding::Function { pieces, .. } => match pieces.as_slice() {
+                [piece] => Some(&piece.value),
+                _ => None,
+            },
+            _ => None,
+        };
+        match written.and_then(Expr::kurve_piece) {
+            Some((param, piece)) => Binding::Function { params: vec![param], pieces: vec![piece] },
+            None => self,
+        }
+    }
+}
+
 /// Definisjonene et uttrykk regnes ut mot.
 pub trait Lookup {
     fn binding(&self, name: &str) -> Option<Binding>;

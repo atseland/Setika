@@ -471,3 +471,26 @@ fn cases(args: &[Expr]) -> String {
 pub fn cases_block(rows: &[String]) -> String {
     format!(r"\begin{{cases}} {} \end{{cases}}", rows.join(r" \\ "))
 }
+
+/// Parameterframstillingen `P(t)` med klamme og én linje per koordinat (B27, Q40):
+/// `P(t)\colon \begin{cases} x = … \\ y = … \end{cases}`. Bare for svar; inndata og lineær tekst
+/// står på én linje. `None` når parameteren heter `x`, `y` eller `z`, så linjene ikke kan leses.
+pub fn parametric_latex(
+    name: &str,
+    param: &str,
+    coordinates: &[Expr],
+    domain: Option<&Expr>,
+) -> Option<String> {
+    const AXES: [&str; 3] = ["x", "y", "z"];
+    if AXES.contains(&param) || !matches!(coordinates.len(), 2 | 3) {
+        return None;
+    }
+    let head = to_latex(&Expr::call(name, vec![Expr::symbol(param)]));
+    let rows: Vec<String> = AXES
+        .iter()
+        .zip(coordinates)
+        .map(|(axis, value)| format!("{axis} = {}", signed(value)))
+        .collect();
+    let tail = domain.map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
+    Some(format!(r"{head}\colon {}{tail}", cases_block(&rows)))
+}

@@ -26,10 +26,19 @@ const BREAK_BEFORE = new Set([
 const OPERATOR =
   /[=<>+\-,([{&]$|\\(?:cdot|times|div|pm|mp|left|to|rightarrow|approx|neq|leq|geq|lor|land)\s*$/;
 
-/** Deler LaTeX ved øverste nivås relasjoner og + / −. Uttrykk det ikke er trygt å dele (matriser,
-    løsningsmengder med `\begin`) og uttrykk uten brudd gir ett element. */
+/** Skillet mellom en klamme og definisjonsmengden. */
+const BRACE_END = "\\end{cases},\\;";
+
+/** Deler LaTeX ved øverste nivås relasjoner, + / − og kommaet foran en definisjonsmengde. Uttrykk
+    det ikke er trygt å dele (matriser, løsningsmengder med `\begin`) og uttrykk uten brudd gir ett
+    element. */
 export function breakLatex(latex: string): string[] {
-  if (latex.includes("\\begin") || latex.includes("&") || latex.includes("\\\\")) return [latex];
+  if (latex.includes("\\begin") || latex.includes("&") || latex.includes("\\\\")) {
+    // Klammen deles aldri, men definisjonsmengden etter den kan stå på neste linje.
+    const end = latex.indexOf(BRACE_END);
+    if (end < 0) return [latex];
+    return [latex.slice(0, end + BRACE_END.length), latex.slice(end + BRACE_END.length)];
+  }
   const parts: string[] = [];
   let start = 0;
   let depth = 0;
@@ -51,6 +60,8 @@ export function breakLatex(latex: string): string[] {
       const name = /^[A-Za-z]+/.exec(latex.slice(i + 1))?.[0];
       if (name === undefined) {
         i += 1; // `\{`, `\,` …
+        // `uttrykk,\; mengde`: definisjonsmengden kan stå på neste linje.
+        if (latex[i] === ";" && latex[i - 2] === ",") cut(i + 1);
         continue;
       }
       if (name === "left") {

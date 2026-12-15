@@ -3,7 +3,7 @@
 
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp, VectorOp};
 use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, Expr, Message, UnaryOp};
+use skolecas_expr::{BinaryOp, Expr, Message, UnaryOp, is_builtin_function};
 
 use crate::error::{Result, invalid};
 
@@ -39,6 +39,16 @@ pub fn midpoint_hint(source: &Expr, m: Message) -> Message {
         return msg!("cas.pointMidpoint", lhs = a, rhs = b);
     }
     m
+}
+
+/// Er uttrykket `P(a) - Q(b)` med funksjoner eleven har definert?
+fn between_function_values(source: &Expr) -> bool {
+    let value_of_own = |e: &Expr| {
+        matches!(e, Expr::Call { name, .. }
+            if !is_builtin_function(name) && commands::named(name).next().is_none())
+    };
+    matches!(source, Expr::Binary { op: BinaryOp::Sub, lhs, rhs }
+        if value_of_own(lhs) && value_of_own(rhs))
 }
 
 pub fn point_difference(source: &Expr) -> Message {
@@ -78,12 +88,15 @@ pub(crate) fn prepare(solving: bool, args: &[Expr]) -> Result<Vec<Expr>> {
     Ok(out)
 }
 
-/// Bruk `f` på hver komponent når uttrykket (eller funksjonsdefinisjonen) er en tuppel.
+/// Bruk `f` på hver koordinat når uttrykket (eller funksjonsdefinisjonen) er et punkt eller en
+/// vektor. `vector` sier hva svaret blir.
 pub(crate) fn componentwise(
     parts: Option<&[Expr]>,
+    vector: bool,
     f: &dyn Fn(&Expr) -> Result<Expr>,
 ) -> Option<Result<Expr>> {
-    parts.map(|p| p.iter().map(f).collect::<Result<_>>().map(Expr::Tuple))
+    let wrap = if vector { Expr::vector } else { Expr::Tuple };
+    parts.map(|p| p.iter().map(f).collect::<Result<_>>().map(wrap))
 }
 
 /// `u = v` mellom tupler av samme lengde er én likning per komponent.
@@ -274,8 +287,18 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr, source: &Expr) -> Result<Option<
     }
     let left = tuple(lhs).is_some();
     let right = tuple(rhs).is_some();
-    if left && right && op == BinaryOp::Sub {
-        return invalid(point_difference(source));
+    if left
+        && right
+        && op == BinaryOp::Sub
+        && let Some((a, b)) = tuple(lhs).zip(tuple(rhs))
+    {
+        // `P(3) - P(1)` mellom to funksjonsverdier er forflytningen, en vektor (B27). Skrevne og
+        // navngitte punkter får fortsatt beskjed om å bruke `Vektor`.
+        if !between_function_values(source) {
+            return invalid(point_difference(source));
+        }
+        same_length(a, b)?;
+        return Ok(Some(Expr::vector(difference(a, b))));
     }
     if ((left || right) && op == BinaryOp::Mul && !crate::matrix::involves(lhs))
         || (left && matches!(op, BinaryOp::Div | BinaryOp::Pow))
@@ -341,6 +364,8 @@ fn call(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
             same_length(a, b)?;
             Some(norm(&difference(a, b)))
         }
+        // `Punkt(r(3))`: punktet `O + r(3)` (B27).
+        (Some([v]), _) if is(Op::Vector(VectorOp::Point)) => Some(Expr::Tuple(v.to_vec())),
         // `Vektor(A, B)`: fra A til B.
         (Some([a, b]), _) if is(Op::Vector(VectorOp::Position)) => {
             same_length(a, b)?;

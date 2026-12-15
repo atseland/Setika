@@ -209,9 +209,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             f(KF, &["x(t)", "y(t)", "z(t)", "Parameter", "Fra", "Til"]),
         ],
         [
-            "En parameterkurve i planet eller i rommet.",
-            "Ein parameterkurve i planet eller i rommet.",
-            "A parametric curve in the plane or in space.",
+            "En parameterkurve i planet eller i rommet. c(2) gir punktet og c'(t) den deriverte vektoren.",
+            "Ein parameterkurve i planet eller i rommet. c(2) gir punktet og c'(t) den deriverte vektoren.",
+            "A parametric curve in the plane or in space. c(2) gives the point and c'(t) the derivative vector.",
         ],
         &[
             ex(KF, "Kurve(3cos(t), 2sin(t), t, 0, 2pi)"),
