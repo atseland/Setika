@@ -401,12 +401,18 @@ function fitWidth(node: HTMLElement) {
   for (const row of rows()) {
     if (!tooWide(row) || row.clientWidth === 0) continue;
     // WebKit har en minste skriftstørrelse for MathML ved CSS-zoom.
-    // Mål ved full størrelse og skaler hele raden, også indeksene.
+    // Mål ved full størrelse og skaler hele raden, også indeksene. Bredden måles med `max-content`:
+    // mens raden er smal, krymper barna (flex og MathML), og `scrollWidth` blir da noen få piksler
+    // mindre enn bredden de får når raden settes til den målte bredden. Da stakk innholdet ut over
+    // raden og siden, og skaleringen ble for stor (E69, WebView2 ved 1008 × 536).
+    const available = row.clientWidth;
+    row.style.width = "max-content";
     const width = row.scrollWidth + 2;
-    const scale = row.clientWidth / width;
+    const scale = Math.min(1, available / width);
     row.style.width = width + "px";
     row.style.transformOrigin = "top left";
     row.style.transform = `scale(${scale})`;
+    // Høyden måles etter at bredden er satt: den er raden slik den står.
     row.style.marginBottom = -(1 - scale) * row.offsetHeight + "px";
   }
 }

@@ -24,7 +24,7 @@ Kommandoen (skaleringen settes tilbake til 100 % og oppløsningen til 1280 × 80
 - Skarphet, tekst, ikoner, dialoger og museklikk (testene klikker på skjermkoordinater) er uten funn på 1920 × 1080 med 125 % og 150 %.
   Skrivebordsbildene viser at vinduet får plass over oppgavelinjen ved alle skaleringene. Lest av agenten: ca. 15 av de 50 bildene per
   skalering (CAS, 3D, regneark, Innstillinger, Egenskaper, Alle verktøy, forhåndsvisning av PDF, sannsynlighet, Python); resten er ikke åpnet.
-- Funnene står i gjenstar.md E68–E70. Skjermbildene ligger utenfor repoet i `<git-common-dir>/testkjor/skala/`.
+- Funnene E68 og E69 står i gjenstar.md. E70 (`A5`) var en testfeil: et punkt lå utenfor utsnittet i et lavt vindu (rettet i W28). Størrelsen kan gjenskapes på Mac med `E2E_APP_SIZE=1008x536` (`startApp` i `e2e-app/app.mjs`) eller `UI_REVIEW_SIZE` for skjermbilder, og i webappens tester med `setViewportSize` (`layout-ux.test.mjs`, «Windows-skalering»). Skjermbildene ligger utenfor repoet i `<git-common-dir>/testkjor/skala/`.
 
 Skriptene (alle i `ui/e2e-app/windows/`, jobbkøen kjører dem i skrivebordsøkta):
 - `skala.ps1 [prosent]`: leser eller setter skaleringen til hovedskjermen uten avlogging (`DisplayConfigSetDeviceInfo`).

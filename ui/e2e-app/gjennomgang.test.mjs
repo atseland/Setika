@@ -400,8 +400,11 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
   });
 
   it("A5: mønstermerket ved øyet: størrelse og om det er klikkbart", async () => {
+    // Begge punktene ligger nær origo, så de er synlige også i et lavt vindu (1008 × 536 CSS-piksler ved
+    // 125 % skalering på 1280 × 800): et punkt utenfor utsnittet gir samme lerret med og uten merker
+    // og ventingen nedenfor ble aldri sann (E70).
     await type("A := (1, 2)");
-    await type("B := (3, 4)");
+    await type("B := (2, 1)");
     await type("f(x) := x");
     await until("alle tre vises", async () => (await shownRows()).join() === "1,2,3");
     await until("tre merker", async () => (await b.$$(".cas-row .pattern-badge")).length === 3);
