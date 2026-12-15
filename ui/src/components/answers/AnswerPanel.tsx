@@ -243,6 +243,7 @@ function PythonAnswer(props: { letter: string | null; programs: DeliveryPython[]
  * byttet ut av en nyere kjøring, kommer listen på nytt og viser det nye. */
 function PythonImage(props: { letter: string | null; image: DeliveryImage }) {
   const [url, setUrl] = createSignal<string>();
+  const [broken, setBroken] = createSignal(false);
   let version = 0;
   onCleanup(() => version++);
   createEffect(
@@ -250,6 +251,7 @@ function PythonImage(props: { letter: string | null; image: DeliveryImage }) {
     ({ id, letter, source }) => {
       const mine = ++version;
       setUrl(undefined);
+      setBroken(false);
       void pythonImageUrl(source, letter, id).then(
         (found) => {
           if (mine === version) setUrl(found);
@@ -261,7 +263,16 @@ function PythonImage(props: { letter: string | null; image: DeliveryImage }) {
     },
   );
   return (
-    <Show when={url()}>
+    <Show
+      when={!broken() && url()}
+      fallback={
+        <Show when={broken()}>
+          <p class="answer-python-outdated">
+            {props.image.alt} ({t("delivery.imageBroken")})
+          </p>
+        </Show>
+      }
+    >
       {(src) => (
         <img
           class="answer-python-image"
@@ -269,6 +280,7 @@ function PythonImage(props: { letter: string | null; image: DeliveryImage }) {
           alt={props.image.alt}
           width={props.image.width}
           height={props.image.height}
+          onError={() => setBroken(true)}
         />
       )}
     </Show>

@@ -308,3 +308,116 @@ test("en stoppet kjøring lagrer verken utskrift eller bilder", async () => {
   await app.rpc("answer_attachments", { python: true });
   assert.deepEqual(await outputOf("a"), ["først"]);
 });
+
+const tab = (name) =>
+  page()
+    .getByRole("tablist", { name: "Oppgave", exact: true })
+    .getByRole("tab", { name, exact: true });
+
+test("kjøringen lagres i oppgaven den startet i, også når eleven bytter oppgave mens turtle-bildet lages", async () => {
+  await picker().selectOption("a");
+  await app.setCode("print('to')");
+  await runAndStore("a");
+  await page().getByRole("button", { name: "Ny oppgave", exact: true }).click();
+  await app.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true");
+  await app.app("Python");
+  await app.ready();
+  await picker().selectOption("a");
+  await app.setCode("print('to')");
+  await runAndStore("a");
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("a"), ["to"]);
+
+  // Tilbake i oppgave 1: et turtle-program, og bildet tar tid å lage.
+  await tab("Oppgave 1").click();
+  await app.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true");
+  await app.app("Python");
+  await app.ready();
+  await page().evaluate(() => {
+    const toBlob = Reflect.get(HTMLCanvasElement.prototype, "toBlob");
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      setTimeout(() => toBlob.apply(this, args), 1500);
+    };
+  });
+  await picker().selectOption("a");
+  await app.setCode("import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.forward(50)\nprint('en')");
+  await app.run();
+  await app.finished();
+  // Byttet kommer mens bildet lages; det venter på lagringen.
+  await tab("Oppgave 2").click();
+  await app.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true");
+  await app.app("Python");
+  await app.ready();
+  // Oppgave 2 har fortsatt sin egen kjøring, fersk og uten bilder.
+  assert.equal((await stored("a")).outdated, false);
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("a"), ["to"]);
+  assert.equal((await imagesOf("a")).length, 0);
+  // Og oppgave 1 har kjøringen med turtle-bildet.
+  await tab("Oppgave 1").click();
+  await app.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true");
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("a"), ["en"]);
+  assert.equal((await imagesOf("a")).length, 1);
+  assert.equal((await stored("a")).outdated, false);
+});
+
+test("en avvist kjøring merker forrige utdatert i besvarelsespanelet også", async () => {
+  await picker().selectOption("a");
+  await app.setCode(
+    "import matplotlib.pyplot as plt\nn = int(input('n? '))\nfor i in range(n):\n    plt.figure()\n    plt.plot([1, i + 2])\n    plt.show()\nprint('ferdig', n)",
+  );
+  await app.run();
+  await app.answerField().waitFor();
+  await app.answerField().fill("1");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await app.until(async () => (await stored("a")).ran, "lagret utskrift");
+  await app.rpc("answer_attachments", { python: true });
+  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
+  const section = page().locator('.answer-python[data-letter="a"]');
+  await section.waitFor();
+  assert.equal(await section.locator(".answer-python-outdated").count(), 0);
+
+  // Samme kode, men nå 11 figurer: over grensen. Forrige kjøring er ikke lenger fersk.
+  await app.run();
+  await app.answerField().waitFor();
+  await app.answerField().fill("11");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await section.locator(".answer-python-outdated").waitFor();
+  assert.equal((await stored("a")).outdated, true);
+  assert.equal((await imagesOf("a")).length, 1);
+});
+
+test("et bilde som ikke lar seg dekode, stopper verken besvarelsen eller PDF-en", async () => {
+  await picker().selectOption("a");
+  await app.setCode("print('tekst')");
+  await runAndStore("a");
+  // Bare signatur og hode (gyldig for Rust, ikke for nettleseren), og en gyldig PNG etter.
+  const head = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA=";
+  const good =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+  const code = (await stored("a")).text;
+  await app.rpc("python_set_run", {
+    letter: "a",
+    code,
+    output: "tekst\n",
+    images: [
+      { base64: head, alt: "Ødelagt" },
+      { base64: good, alt: "Hel" },
+    ],
+  });
+  await app.rpc("answer_attachments", { python: true });
+  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
+  const shown = page().locator('.answer-python[data-letter="a"]');
+  await shown.locator("img.answer-python-image").first().waitFor();
+  await shown.getByText("Ødelagt (Bildet kan ikke vises)").waitFor();
+  await page().getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+  const pages = page().locator(".delivery-preview .d-page");
+  await pages.first().waitFor();
+  await app.idle();
+  assert.match((await pages.allInnerTexts()).join("\n"), /Ødelagt \(Bildet kan ikke vises\)/);
+  assert.equal(await pages.locator(".d-pyimage img").count(), 1);
+  await page().getByRole("button", { name: "Arbeid", exact: true }).click();
+});

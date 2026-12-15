@@ -107,7 +107,7 @@ export async function savePython(letter: Letter, text: string): Promise<RunState
 
 /** Løses når alt som er bedt lagret, er lagret. Feiler så lenge det nyeste utkastet er avvist. */
 export async function pythonSaved(): Promise<void> {
-  await send.idle();
+  await Promise.all([send.idle(), ...runSaves]);
   if (rejected) throw rejected.reason;
 }
 
@@ -116,6 +116,24 @@ export async function pythonSaved(): Promise<void> {
 export interface RunImage {
   png: Blob;
   alt: string;
+}
+
+/** Lagringer av kjøringer som pågår, fra kjøringen er ferdig til Rust har svart. `pythonSaved`
+ * venter på dem, så et bytte av oppgave eller dokument ikke slipper gjennom før lagringen: Rust
+ * skriver kjøringen til oppgaven som er valgt da den kommer. */
+const runSaves = new Set<Promise<void>>();
+
+/** Kjør hele lagringen av en kjøring (også å lage bildene) som ventende for `pythonSaved`. Det
+ * `work` kaster, kastes videre til den som venter på lagringen. */
+export function trackRunSave<T>(work: () => Promise<T>): Promise<T> {
+  const saving = work();
+  const settled = saving.then(
+    () => undefined,
+    () => undefined,
+  );
+  runSaves.add(settled);
+  void settled.then(() => runSaves.delete(settled));
+  return saving;
 }
 
 /** Lagre utskriften og bildene fra en kjøring av `code`, alt sammen eller ingenting. Koden i
@@ -133,7 +151,14 @@ export async function savePythonRun(
   const encoded = await Promise.all(
     images.map(async ({ png, alt }) => ({ base64: toBase64(await bytesOf(png)), alt })),
   );
-  const state = await api.setRun(letter, code, output, encoded);
+  let state: RunState;
+  try {
+    state = await api.setRun(letter, code, output, encoded);
+  } catch (reason) {
+    // Rust har merket forrige kjøring som utdatert; besvarelsen skal vise det.
+    await refresh().catch(logError);
+    throw reason;
+  }
   latest = state;
   await refresh();
   return state;

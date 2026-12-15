@@ -141,7 +141,8 @@ const paragraphs = (text: string): Block[] =>
     }));
 
 type Section = DeliveryTask["sections"][number];
-type PythonImages = Map<DeliveryImage, HTMLImageElement>;
+/** `null`: PNG-en lot seg ikke dekode; det ene bildet får en plassholder, ikke hele visningen. */
+type PythonImages = Map<DeliveryImage, HTMLImageElement | null>;
 function taskBlocks(
   task: DeliveryTask,
   pictures: Map<Section, HTMLImageElement>,
@@ -209,7 +210,17 @@ function taskBlocks(
     // Figurene og turtle-tegningen fra samme kjøring, under utskriften, i den rekkefølgen de ble laget.
     for (const image of program.images) {
       const picture = pythonImages.get(image);
-      if (!picture) continue;
+      if (picture === undefined) continue;
+      if (picture === null) {
+        blocks.push({
+          node: el(
+            <p class="d-answer d-outdated">
+              {image.alt} ({t("delivery.imageBroken")})
+            </p>,
+          ),
+        });
+        continue;
+      }
       const box = document.createElement("div");
       box.className = "d-pyimage";
       box.append(picture);
@@ -575,8 +586,14 @@ export default function DeliveryPages(props: {
             const picture = new Image();
             picture.alt = image.alt;
             picture.src = await pythonImageUrl(task.source, program.letter, image.id);
-            await picture.decode();
-            pythonImages.set(image, picture);
+            // En PNG som har gyldig hode, men ikke lar seg dekode, stopper ikke de andre sidene.
+            pythonImages.set(
+              image,
+              await picture.decode().then(
+                () => picture,
+                () => null,
+              ),
+            );
           } catch (reason) {
             // Er bildet byttet ut av en nyere kjøring, kommer en ny visning og en ny oppdeling.
             if (!(reason instanceof EngineFailure && reason.error.code === "python.imageGone"))

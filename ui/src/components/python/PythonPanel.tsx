@@ -17,7 +17,7 @@ import {
 } from "solid-js";
 import { t } from "../../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../../python/runner";
-import { onPendingEdits, onUnsentEdits } from "../../state/documentScope";
+import { leavingDocument, onPendingEdits, onUnsentEdits } from "../../state/documentScope";
 import {
   checkBeforeClosing,
   copyImage,
@@ -31,9 +31,10 @@ import {
   type RunState,
   savePython,
   savePythonRun,
+  trackRunSave,
   saveBytes,
 } from "../../python/store";
-import { subtasks } from "../../state";
+import { subtasks, taskList } from "../../state";
 import { dismissNotice, warnUser } from "../../state/toast";
 import { logError, reasonText } from "../../backend/transport";
 import { createAnnouncer } from "../../python/announcer";
@@ -269,6 +270,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     if (busy() || !editor || phase() === "failed") return;
     const code = editor.getText(letter()) ?? "";
     const runLetter = letter();
+    const runTask = taskList().active;
     captured = "";
     // En ny liste per kjøring: lagringen av forrige kjøring kan fortsatt gå.
     made = [];
@@ -336,7 +338,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
     output.flush();
     // En stoppet kjøring har ikke skrevet ferdig, så den lagres ikke.
-    if (!result.interrupted) void saveRun(runLetter, code, captured, images);
+    if (!result.interrupted) void saveRun(runTask, runLetter, code, captured, images);
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
     if (
       answered &&
@@ -351,8 +353,15 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
    * koden som står nå. Ligger programmet ikke der lenger (koden tømt, eller deloppgaven gitt nytt
    * navn mens programmet kjørte), lagres ingenting, og eleven får beskjed. Programmet finnes aldri
    * igjen ved å sammenligne kode: to deloppgaver kan ha lik kode og hver sin utskrift. */
-  async function saveRun(forLetter: string, code: string, text: string, images: Made[]) {
-    if (code === "") return;
+  function saveRun(forTask: number, forLetter: string, code: string, text: string, images: Made[]) {
+    if (code === "") return Promise.resolve();
+    // Hele lagringen er ventende fra nå: et bytte av oppgave venter på den. Er byttet i gang eller
+    // gjort, ligger programmet ikke i oppgaven kjøringen startet i, og ingenting lagres.
+    if (leavingDocument() || taskList().active !== forTask) return Promise.resolve();
+    return trackRunSave(() => storeRun(forLetter, code, text, images));
+  }
+
+  async function storeRun(forLetter: string, code: string, text: string, images: Made[]) {
     try {
       if ((await loadPython(forLetter)).text === null) {
         if (!disposed) {

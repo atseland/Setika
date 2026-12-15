@@ -249,3 +249,58 @@ fn clearing_the_code_removes_the_images_and_other_tasks_keep_theirs() {
     let doc = other.to_document().unwrap();
     assert_eq!(doc.tasks.iter().filter(|t| t.python.is_empty()).count(), 1);
 }
+
+/// En fil der bildet i kjøringen har et felt fra en nyere versjon (`senere`).
+fn file_with_unknown_image_field(dir: &TempDir) -> PathBuf {
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    let document = json!({
+        "format": { "major": 3, "minor": 8 },
+        "tasks": [{ "python": { "a": { "run": {
+            "output": "1\n",
+            "code": "x",
+            "images": [{ "width": 7, "height": 5, "alt": "Figur 1", "senere": { "x": 1 } }],
+        } } } }],
+    });
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("document.json", SimpleFileOptions::default()).unwrap();
+    zip.write_all(document.to_string().as_bytes()).unwrap();
+    zip.start_file("python/1/a/main.py", SimpleFileOptions::default()).unwrap();
+    zip.write_all(b"print(2)").unwrap();
+    zip.start_file("python/1/a/figur-1.png", SimpleFileOptions::default()).unwrap();
+    zip.write_all(&png(7, 5)).unwrap();
+    let path = dir.0.join("ny.skcas");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+fn saved_images(host: &mut Host, dir: &TempDir, name: &str) -> Value {
+    use std::io::Read;
+    let saved = dir.0.join(name);
+    host.save_to(saved.clone()).unwrap();
+    let mut archive = zip::ZipArchive::new(fs::File::open(saved).unwrap()).unwrap();
+    let mut json = String::new();
+    archive.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    value["tasks"][0]["python"]["a"]["run"]["images"].clone()
+}
+
+#[test]
+fn unknown_fields_on_an_image_survive_a_new_run_with_the_same_picture() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    host.open(file_with_unknown_image_field(&dir)).unwrap();
+    // Samme program kjøres på nytt og gir de samme bytene (og en annen beskrivelse).
+    run(&mut host, Some("a"), "print(2)", "2\n", &[image(7, "Figur 1 på nytt")]);
+    let images = saved_images(&mut host, &dir, "samme.skcas");
+    assert_eq!(images[0]["alt"], "Figur 1 på nytt");
+    assert_eq!(images[0]["senere"], json!({ "x": 1 }));
+
+    // Et annet bilde er et annet innhold: feltet hører ikke til det.
+    let mut other = Host::new(None);
+    other.open(file_with_unknown_image_field(&dir)).unwrap();
+    run(&mut other, Some("a"), "print(2)", "2\n", &[image(9, "Annet")]);
+    let images = saved_images(&mut other, &dir, "annet.skcas");
+    assert_eq!(images[0]["width"], 9);
+    assert!(images[0].get("senere").is_none(), "{images}");
+}
