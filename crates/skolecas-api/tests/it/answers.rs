@@ -644,3 +644,20 @@ fn b25_the_fitted_figure_follows_the_chosen_scale_and_does_not_choose_one() {
         |v: &Value| v["bounds"]["ymax"].as_f64().unwrap() - v["bounds"]["ymin"].as_f64().unwrap();
     assert!((height(&tall) - height(&even)).abs() < height(&even));
 }
+
+/// A6: sidenavnene i en trekant står i figuren i besvarelsen, og `c^2` er siden overfor C.
+#[test]
+fn a6_the_triangle_sides_are_named_in_the_figure_and_c_is_the_hypotenuse() {
+    let mut host = Host::new(None);
+    for text in ["a)", "A := (0, 0)", "B := (4, 0)", "C := (0, 3)", "t := Mangekant(A, B, C)"] {
+        put(&mut host.session, text);
+    }
+    let svg = figure(&mut host, Some("a"))["svg"].as_str().unwrap().to_owned();
+    for name in ["a", "b", "c"] {
+        assert!(svg.contains(&format!(">{name}</text>")), "{name} mangler i figuren: {svg}");
+    }
+    // Siden overfor C er AB = 4, siden overfor A er BC = 5 og overfor B er CA = 3.
+    put(&mut host.session, "a + 10 b + 100 c");
+    let last = host.session.cas_rows().last().unwrap().clone();
+    assert_eq!(last.output.unwrap().text, "435", "{:?}", last.input);
+}

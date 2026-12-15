@@ -7,7 +7,7 @@ use crate::lists;
 use crate::naming::{auto_name, is_valid_name};
 use crate::style::PALETTE;
 use crate::symbolic::{self, StateLookup};
-use crate::{Construction, Dash, Definition, GeoError, ObjectId, ObjectKind, SliderSpec};
+use crate::{Construction, Dash, Definition, GeoError, Labeling, ObjectId, ObjectKind, SliderSpec};
 use skolecas_expr::Expr;
 use std::collections::BTreeSet;
 
@@ -231,16 +231,26 @@ impl Construction {
             for index in corners {
                 created.push(c.insert(None, Definition::PolygonVertex { polygon: id, index })?);
             }
-            for side in sides {
-                created.push(c.insert(None, side)?);
-            }
+            created.extend(c.insert_sides(sides)?);
             Ok(created)
         })
     }
 }
 
+/// En side som skal lages for en mangekant.
+pub(super) struct Side {
+    pub(super) definition: Definition,
+    /// Hjørnet overfor siden når mangekanten er en trekant (skolens navn: siden overfor A heter
+    /// `a`). `None` for andre mangekanter, som beholder tegnerekkefølgen.
+    opposite: Option<ObjectId>,
+}
+
 /// Sidene i mangekanten gjennom `points` som ikke er tegnet fra før.
-pub(super) fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Definition> {
+pub(super) fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Side> {
+    let triangle = points.len() == 3
+        && points[0] != points[1]
+        && points[1] != points[2]
+        && points[0] != points[2];
     let mut sides = Vec::new();
     for (i, &a) in points.iter().enumerate() {
         let b = points[(i + 1) % points.len()];
@@ -249,10 +259,56 @@ pub(super) fn polygon_sides(c: &Construction, points: &[ObjectId]) -> Vec<Defini
                 if (p, q) == (a, b) || (p, q) == (b, a))
         });
         if a != b && !drawn {
-            sides.push(Definition::Segment { a, b });
+            let opposite = triangle.then(|| points[(i + 2) % 3]);
+            sides.push(Side { definition: Definition::Segment { a, b }, opposite });
         }
     }
     sides
+}
+
+impl Construction {
+    /// Navnet siden overfor hjørnet `opposite` får: den lille bokstaven til hjørnet når det heter
+    /// én stor bokstav (`A` gir `a`). Er navnet tatt, får siden neste ledige med indeks (`a_1`),
+    /// uten at noe som finnes endres. Hjørner med andre navn gir `None`, og siden får da det
+    /// neste ledige automatiske navnet.
+    fn side_name(&self, opposite: ObjectId) -> Option<String> {
+        let corner = &self.get(opposite)?.name;
+        let mut letters = corner.chars();
+        let letter = letters.next().filter(|c| c.is_uppercase() && letters.next().is_none())?;
+        let small: String = letter.to_lowercase().collect();
+        // `e`, `i`, `x`, `y` og `z` har fast betydning og kan ikke være navn.
+        is_valid_name(&small).then_some(())?;
+        std::iter::once(small.clone())
+            .chain((1..).map(|n| format!("{small}_{n}")))
+            .find(|name| !self.name_taken(name))
+    }
+
+    /// Lag sidene. Sidene med navn etter hjørnet overfor lages først, så en side uten (hjørnet
+    /// heter ikke én stor bokstav) aldri tar et navn en annen skulle hatt. Rekkefølgen i svaret er
+    /// den sidene ble gitt i. I en trekant vises navnene i figuren, om ikke eleven har slått
+    /// navnelapper av.
+    pub(super) fn insert_sides(&mut self, sides: Vec<Side>) -> Result<Vec<ObjectId>, GeoError> {
+        let names: Vec<Option<String>> = sides
+            .iter()
+            .map(|side| side.opposite.and_then(|corner| self.side_name(corner)))
+            .collect();
+        let order = (0..sides.len())
+            .filter(|i| names[*i].is_some())
+            .chain((0..sides.len()).filter(|i| names[*i].is_none()));
+        let mut created: Vec<Option<ObjectId>> = vec![None; sides.len()];
+        for i in order {
+            let named = names[i].is_some();
+            let id = self.insert(names[i].clone(), sides[i].definition.clone())?;
+            if named && self.labeling == Labeling::Automatic {
+                self.edit(|state| {
+                    state.get_mut(id)?.style.label_visible = true;
+                    Ok(())
+                })?;
+            }
+            created[i] = Some(id);
+        }
+        Ok(created.into_iter().flatten().collect())
+    }
 }
 
 /// Kurver som deler rotasjonen av farge og strek: funksjoner, innskrevne likninger og kjeglesnitt

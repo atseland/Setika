@@ -719,10 +719,11 @@ fn parameters_named_like_polygon_sides_refer_to_them() {
     for (x, y) in [(0.0, 0.0), (4.0, 0.0), (0.0, 3.0), (0.0, 0.0)] {
         click(&mut s, "polygon", x, y);
     }
-    // Sidene heter `a`, `b` og `c`, så de blir lengder og ikke nye glidere.
+    // Sidene heter `a`, `b` og `c`, så de blir lengder og ikke nye glidere. `a` er siden overfor
+    // A (BC = 5), `b` siden overfor B (CA = 3).
     let f = ok(&mut s, "f(x) = a x^2 + b");
     assert!(s.objects().iter().all(|o| o.slider.is_none()));
-    assert_eq!(ok(&mut s, "f(1)").decimal_value.unwrap().text, "9");
+    assert_eq!(ok(&mut s, "f(1)").decimal_value.unwrap().text, "8");
     assert!(f.error.is_none());
 }
 
