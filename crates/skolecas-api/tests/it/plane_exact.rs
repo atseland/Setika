@@ -1,0 +1,61 @@
+//! N9: punkter, linjer og sirkler i planet gir eksakte svar når alt er skrevet inn (brøker i
+//! stedet for desimaltall): linjens likning, stigning, avstand punkt–linje, midtpunkt og sentrum.
+//! Tallene er laget til testen.
+
+use crate::common::{answer, put};
+use skolecas_api::Session;
+
+/// Radene skrevet etter hverandre; svaret på den siste.
+fn last(rows: &[&str]) -> String {
+    let mut s = Session::new();
+    let mut out = String::new();
+    for text in rows {
+        out = answer(&put(&mut s, text));
+    }
+    out
+}
+
+#[test]
+fn a_line_through_two_written_points_is_given_by_its_exact_equation() {
+    assert_eq!(last(&["Linje((-2, 1), (4, -3))"]), "f: y = -2*x/3 - 1/3");
+    assert_eq!(last(&["Linje((2, 1), (2, 5))"]), "f: x = 2");
+    assert_eq!(last(&["Linje((0, 3), (4, 3))"]), "f: y = 3");
+    assert_eq!(last(&["A = (1, 2)", "B = (4, 6)", "Linje(A, B)"]), "f: y = 4*x/3 + 2/3");
+    // Desimaltall i spørsmålet gir desimaler.
+    assert_eq!(last(&["Linje((0, 0.5), (2, 3))"]), "f: y = 1.25x + 0.5");
+}
+
+#[test]
+fn the_slope_of_a_named_line_is_a_fraction() {
+    assert_eq!(last(&["l := Linje((0, 1), (5, 7))", "Stigning(l)"]), "6/5");
+    assert_eq!(last(&["A = (1, 2)", "B = (4, 6)", "g = Linje(A, B)", "Stigning(g)"]), "4/3");
+}
+
+#[test]
+fn the_distance_from_a_point_to_a_line_is_exact() {
+    let line = ["A = (1, 2)", "B = (4, 6)", "g = Linje(A, B)"];
+    for (text, expected) in [("Avstand((5, 3), g)", "13/5"), ("Avstand(g, (0, 0))", "2/5")] {
+        let mut rows = line.to_vec();
+        rows.push(text);
+        assert_eq!(last(&rows), expected, "{text}");
+    }
+    assert_eq!(last(&["Avstand((5, 3), Linje((6, 0), (11, 5)))"]), "2*sqrt(2)");
+    assert_eq!(last(&["Avstand((1, 1), y = 2x + 1)"]), "2*sqrt(5)/5");
+    assert_eq!(last(&["P = (5, 3)", "g = Linje((6, 0), (11, 5))", "Avstand(P, g)"]), "2*sqrt(2)");
+}
+
+#[test]
+fn the_center_and_radius_of_a_written_circle_are_exact() {
+    assert_eq!(last(&["Radius(x^2 + y^2 - 4x + 6y = 3)"]), "4");
+    assert_eq!(last(&["Sentrum(x^2 + y^2 - 4x + 6y = 3)"]), "A = (2, -3)");
+    assert_eq!(last(&["c: 4x^2 + 4y^2 - 4x + 12y + 6 = 0", "Sentrum(c)"]), "A = (1/2, -3/2)");
+    assert_eq!(last(&["c: 4x^2 + 4y^2 - 4x + 12y + 6 = 0", "Radius(c)"]), "1");
+}
+
+#[test]
+fn a_midpoint_of_written_points_is_exact() {
+    assert_eq!(last(&["Midtpunkt((1, 2), (4, 7))"]), "A = (5/2, 9/2)");
+    assert_eq!(last(&["A = (1, 2)", "B = (4, 6)", "Midtpunkt(A, B)"]), "C = (5/2, 4)");
+    // Et desimaltall blant punktene gir desimaler.
+    assert_eq!(last(&["A = (1.5, 2)", "B = (4, 6)", "Midtpunkt(A, B)"]), "C = (2.75, 4)");
+}

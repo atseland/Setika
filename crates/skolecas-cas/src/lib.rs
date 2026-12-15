@@ -118,6 +118,7 @@ pub use reduce::{balanced, reduce};
 pub use series::{product, sum};
 pub use solve::{Domain, Solution, default_variable, solve_assuming};
 pub use space_exact::command as space_measure;
+pub use space_exact::plane_line;
 pub use vector::{
     lower as lower_vectors, lower_with_source, midpoint_hint, point_difference, point_operation,
 };

@@ -215,7 +215,7 @@ fn name_row(
                 first.clone()
             }
             None => {
-                let line = result::line(ResultSign::Gives, object_value(c, main));
+                let line = result::line(ResultSign::Gives, object_value(c, cas, main));
                 dto.result.push(line.clone());
                 line
             }
@@ -363,12 +363,17 @@ fn object_lines(
             }
             lines
         }
-        None => vec![result::line(ResultSign::Gives, object_value(c, o))],
+        None => vec![result::line(ResultSign::Gives, object_value(c, cas, o))],
     }
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.
-fn object_value(c: &Construction, o: &GeoObject) -> ValueDto {
+fn object_value(c: &Construction, cas: &SymbolicCas, o: &GeoObject) -> ValueDto {
+    // Midtpunkt, sentrum og linje gjennom skrevne punkter står eksakt (`(5/2, 4)`, `y = -x/2 - 3/2`).
+    if let Some(exact) = rows::plane_exact_value(c, o, cas) {
+        let value = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
+        return prefixed(c, o, &value);
+    }
     let latex_of =
         |text: &str| skolecas_expr::parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e));
     // En liste eller kurve er definert med `navn := verdi`; verdien står etter navnet.

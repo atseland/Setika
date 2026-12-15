@@ -31,6 +31,11 @@ pub enum Shape {
         center: Vec<Expr>,
         radius_squared: Expr,
     },
+    /// En sirkel i planet, skrevet som likning i `x` og `y`: sentrum har to koordinater.
+    Circle {
+        center: Vec<Expr>,
+        radius_squared: Expr,
+    },
 }
 
 fn exact(e: &Expr) -> Result<Expr> {
@@ -176,6 +181,9 @@ fn from_equation(lhs: &Expr, rhs: &Expr) -> Result<Option<Shape>> {
     if !q.linear.iter().chain(&q.squares).all(coordinate_free) {
         return Ok(None);
     }
+    if let Some(circle) = plane_circle(&q)? {
+        return Ok(Some(circle));
+    }
     if q.squares.iter().all(is_zero) {
         // Et plan: a x + b y + c z + d = 0.
         if all_zero(&q.linear) {
@@ -203,6 +211,36 @@ fn from_equation(lhs: &Expr, rhs: &Expr) -> Result<Option<Shape>> {
         return Ok(None);
     }
     Ok(Some(Shape::Sphere { center, radius_squared }))
+}
+
+/// En sirkel i planet: `k (x² + y²) + p x + q y + s = 0` uten `z` og uten `xy`-ledd.
+fn plane_circle(q: &Quadric) -> Result<Option<Shape>> {
+    let [kx, ky, kz] = &q.squares;
+    if !is_zero(kz)
+        || !is_zero(&q.linear[2])
+        || is_zero(kx)
+        || !is_zero(&bin(BinaryOp::Sub, kx, ky))
+    {
+        return Ok(None);
+    }
+    let over_k = |e: &Expr| exact(&bin(BinaryOp::Div, e, kx));
+    let (p, r) = (over_k(&q.linear[0])?, over_k(&q.linear[1])?);
+    let half = |e: &Expr| exact(&bin(BinaryOp::Div, &Expr::negate(e.clone()), &Expr::int(2)));
+    let center = vec![half(&p)?, half(&r)?];
+    let squares = bin(
+        BinaryOp::Add,
+        &bin(BinaryOp::Pow, &p, &Expr::int(2)),
+        &bin(BinaryOp::Pow, &r, &Expr::int(2)),
+    );
+    let radius_squared = exact(&bin(
+        BinaryOp::Sub,
+        &bin(BinaryOp::Div, &squares, &Expr::int(4)),
+        &over_k(&q.constant)?,
+    ))?;
+    if eval_f64(&radius_squared, &EmptyEnv).is_ok_and(|r2| r2 <= 0.0) {
+        return Ok(None);
+    }
+    Ok(Some(Shape::Circle { center, radius_squared }))
 }
 
 /// Formen uttrykket står for, hvis det er et punkt, en vektor, en linje, et plan eller en kule
@@ -406,6 +444,8 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
     {
         return Ok(None);
     }
+    let lifted = if measure(MeasureOp::Distance) { lift_plane(args) } else { None };
+    let args = lifted.as_deref().unwrap_or(args);
     let mut shapes = Vec::with_capacity(args.len());
     for a in args {
         match shape(a)? {
@@ -419,12 +459,76 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
     Ok(match shapes.as_slice() {
         [a, b] if measure(MeasureOp::Distance) => distance(a, b)?,
         [a, b] if measure(MeasureOp::Angle) => angle(a, b),
-        [Shape::Sphere { radius_squared, .. }] if measure(MeasureOp::Radius) => {
+        [Shape::Sphere { radius_squared, .. } | Shape::Circle { radius_squared, .. }]
+            if measure(MeasureOp::Radius) =>
+        {
             Some(Expr::call("sqrt", vec![radius_squared.clone()]))
         }
-        [Shape::Sphere { center, .. }] if center_command(name) => Some(tuple(center)),
+        [Shape::Sphere { center, .. } | Shape::Circle { center, .. }] if center_command(name) => {
+            Some(tuple(center))
+        }
         _ => None,
     })
+}
+
+/// Avstanden i planet mellom punkter og linjer skrevet med to koordinater regnes i rommet med
+/// `z = 0`: punktene får `z = 0`, og en linje i planet (`Linje((1, 2), (3, 4))`, `y = 2x + 1`) er
+/// en linje eller et plan der. `None` når ikke alle er slike former eller ingen av dem er en linje
+/// (to punkter regnes av tuppelregningen).
+fn lift_plane(args: &[Expr]) -> Option<Vec<Expr>> {
+    let lift = |e: &Expr| match e {
+        Expr::Tuple(v) if v.len() == 2 => {
+            Some(Expr::Tuple(vec![v[0].clone(), v[1].clone(), Expr::int(0)]))
+        }
+        _ => None,
+    };
+    let mut any_line = false;
+    let out = args
+        .iter()
+        .map(|a| match a {
+            Expr::Tuple(_) => lift(a),
+            Expr::Equation { .. } if !a.free_symbols().contains("z") => {
+                any_line = true;
+                Some(a.clone())
+            }
+            Expr::Call { name, args } if is_op(name, Op::Space(SpaceOp::Line)) => {
+                any_line = true;
+                let [from, to] = args.as_slice() else { return None };
+                let to = match to {
+                    Expr::Tuple(_) => lift(to)?,
+                    other => match other.vector_items()? {
+                        [x, y] => Expr::vector(vec![x.clone(), y.clone(), Expr::int(0)]),
+                        _ => return None,
+                    },
+                };
+                Some(Expr::call(name.clone(), vec![lift(from)?, to]))
+            }
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    any_line.then_some(out)
+}
+
+/// Likningen til linjen gjennom to punkter i planet: `y = a x + b`, eller `x = k` når linjen er
+/// loddrett. `None` når punktene faller sammen eller ikke har to koordinater.
+pub fn plane_line(from: &Expr, to: &Expr) -> Result<Option<Expr>> {
+    let (Expr::Tuple(p), Expr::Tuple(q)) = (from, to) else { return Ok(None) };
+    if p.len() != 2 || q.len() != 2 {
+        return Ok(None);
+    }
+    let run = exact(&bin(BinaryOp::Sub, &q[0], &p[0]))?;
+    let rise = exact(&bin(BinaryOp::Sub, &q[1], &p[1]))?;
+    if is_zero(&run) {
+        if is_zero(&rise) {
+            return Ok(None);
+        }
+        return Ok(Some(Expr::equation(Expr::symbol("x"), exact(&p[0])?)));
+    }
+    let slope = exact(&bin(BinaryOp::Div, &rise, &run))?;
+    let x = Expr::symbol("x");
+    let intercept = exact(&bin(BinaryOp::Sub, &p[1], &bin(BinaryOp::Mul, &slope, &p[0])))?;
+    let right = exact(&bin(BinaryOp::Add, &bin(BinaryOp::Mul, &slope, &x), &intercept))?;
+    Ok(Some(Expr::equation(Expr::symbol("y"), right)))
 }
 
 /// Stigningstallet til en linje i planet skrevet rett ut: `Linje((1, 2), (3, 8))`,

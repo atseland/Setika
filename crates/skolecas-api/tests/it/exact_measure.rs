@@ -124,11 +124,11 @@ fn points_with_decimal_coordinates_are_measured_with_decimals() {
 }
 
 #[test]
-fn points_found_by_construction_are_still_measured_numerically() {
+fn a_midpoint_of_written_points_is_measured_exactly() {
     let mut s = triangle();
     make(&mut s, "M = Midtpunkt(A, C)");
     let r = eval(&mut s, 1, "Avstand(A, M)", CasMode::Exact);
-    assert_eq!(answer(&r), "1.58113883");
+    assert_eq!(answer(&r), "sqrt(10)/2");
 }
 
 #[test]

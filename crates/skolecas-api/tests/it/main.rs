@@ -54,6 +54,7 @@ mod object_edits;
 mod ode;
 mod periodic_k;
 mod piecewise_commands;
+mod plane_exact;
 mod polyline_scale;
 mod probability_posts;
 mod python;

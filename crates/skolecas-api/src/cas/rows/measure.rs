@@ -10,7 +10,7 @@ use crate::result;
 use crate::{ResultLine, ResultSign, ValueDto};
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp};
 use skolecas_expr::{Expr, is_builtin_function};
-use skolecas_geo::{Construction, Definition as Built, ObjectId};
+use skolecas_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use skolecas_geo::{angles, symbolic};
 use std::cell::RefCell;
 
@@ -141,6 +141,12 @@ pub(super) fn measured_from(
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
+        // En linje eller sirkel i planet blant argumentene: et punkt skrevet som tallpar måles mot den.
+        let plane = args.iter().any(|a| {
+            matches!(a, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| {
+                matches!(o.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
+            }))
+        });
         // Linjer, plan og kuler skrevet rett inn i målet (`Avstand(A, Plan(z = 1))`) måles
         // sammen med objektene, og det samme gjør et punkt i rommet skrevet som tall
         // (`Avstand((1, 2, 3), g)` med `g` som et objekt uten definisjon i CAS-raden).
@@ -150,7 +156,12 @@ pub(super) fn measured_from(
             && c.find(name).is_none()
             && !args.is_empty()
             && args.iter().any(object)
-            && args.iter().all(|a| object(a) || written_shape(a) || written_space_point(a));
+            && args.iter().all(|a| {
+                object(a)
+                    || written_shape(a)
+                    || written_space_point(a)
+                    || (plane && written_pair(a))
+            });
         if !hook {
             return None;
         }
@@ -206,12 +217,138 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
             let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
             Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
         }
+        _ => plane_form(c, object),
+    }
+}
+
+/// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
+fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
+    match e {
+        Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
+        Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
+            point @ Expr::Tuple(_) => Some(point),
+            _ => None,
+        },
         _ => None,
     }
 }
 
+/// Midtpunktet mellom to punkter i planet, som tallpar.
+fn midpoint_form(a: &Expr, b: &Expr) -> Option<Expr> {
+    let (Expr::Tuple(a), Expr::Tuple(b)) = (a, b) else { return None };
+    let half = |x: &Expr, y: &Expr| {
+        Expr::binary(
+            skolecas_expr::BinaryOp::Div,
+            Expr::binary(skolecas_expr::BinaryOp::Add, x.clone(), y.clone()),
+            Expr::int(2),
+        )
+    };
+    Some(Expr::Tuple(vec![half(&a[0], &b[0]), half(&a[1], &b[1])]))
+}
+
+/// Sentrum i sirkelen eller midtpunktet på linjestykket `id`, som uttrykk.
+fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
+    let object = c.get(id)?;
+    let named = |id: &ObjectId| exact_form(c, *id);
+    match &object.definition {
+        Built::CircleCenterPoint { center, .. } | Built::CircleCenterRadius { center, .. } => {
+            named(center)
+        }
+        Built::Segment { a, b } => midpoint_form(&named(a)?, &named(b)?),
+        Built::Inline(def) => {
+            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            match def.tool() {
+                "CircleCenterPoint" | "CircleCenterRadius" => plane_point(c, args.first()?),
+                "Segment" => {
+                    midpoint_form(&plane_point(c, args.first()?)?, &plane_point(c, args.get(1)?)?)
+                }
+                _ => None,
+            }
+        }
+        // En sirkel eller et kjeglesnitt skrevet som likning: motoren finner sentrum.
+        Built::Expression(equation @ Expr::Equation { .. }) => {
+            skolecas_cas::space_measure("Sentrum", std::slice::from_ref(equation)).ok().flatten()
+        }
+        _ => None,
+    }
+}
+
+/// Punktet og linjen i planet som uttrykk motoren regner eksakt med: midtpunktet og sentrum som
+/// tallpar, og en linje gjennom to punkter som `Linje(A, B)`. `None` når noe av det bygger på er
+/// konstruert, eller objektet ikke er en av disse.
+fn plane_form(c: &Construction, object: &skolecas_geo::GeoObject) -> Option<Expr> {
+    let line = |a: &Expr, b: &Expr| {
+        Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![a.clone(), b.clone()]))
+    };
+    match &object.definition {
+        Built::Midpoint { a, b } => midpoint_form(&exact_form(c, *a)?, &exact_form(c, *b)?),
+        Built::Center { object } => center_form(c, *object),
+        Built::LineThrough { a, b } => line(&exact_form(c, *a)?, &exact_form(c, *b)?),
+        Built::Inline(def) => {
+            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let point = |i: usize| plane_point(c, args.get(i)?);
+            match def.tool() {
+                "Midpoint" => midpoint_form(&point(0)?, &point(1)?),
+                "Center" => match args.first()? {
+                    Expr::Symbol(s) => center_form(c, c.find(s)?),
+                    _ => None,
+                },
+                "LineThrough" => line(&point(0)?, &point(1)?),
+                _ => None,
+            }
+        }
+        // En linje eller et kjeglesnitt skrevet som likning i `x` og `y`.
+        Built::Expression(equation @ Expr::Equation { .. })
+            if matches!(object.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
+                && equation.free_symbols().iter().all(|n| n == "x" || n == "y") =>
+        {
+            Some(equation.clone())
+        }
+        _ => None,
+    }
+}
+
+fn only_whole_numbers(e: &Expr) -> bool {
+    match e {
+        Expr::Number(n) => matches!(n, skolecas_expr::Number::Integer(_)),
+        other => other.children().into_iter().all(only_whole_numbers),
+    }
+}
+
+/// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
+/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe er desimaltall (da står
+/// tallene i figuren) eller bygger på det som er konstruert.
+pub(crate) fn plane_exact_value(
+    c: &Construction,
+    object: &skolecas_geo::GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    if object.kind.is_space() || !matches!(object.kind, ObjectKind::Point | ObjectKind::Line) {
+        return None;
+    }
+    let form = plane_form(c, object)?;
+    // Et punkt som er dratt eller klikket står med tallene i figuren, ikke som brøker: bare hele
+    // tall og brøker skrevet som `a/b` gir eksakt svar.
+    if !form.free_symbols().is_empty() || !only_whole_numbers(&form) {
+        return None;
+    }
+    let exact = match &form {
+        Expr::Call { args, .. } => match args.as_slice() {
+            [a, b] => skolecas_cas::plane_line(a, b).ok().flatten()?,
+            _ => return None,
+        },
+        point => cas.simplify(point)?,
+    };
+    Some(exact)
+}
+
 fn written_space_point(arg: &Expr) -> bool {
     matches!(arg, Expr::Tuple(items) if items.len() == 3)
+}
+
+/// Et punkt i planet skrevet som tallpar.
+fn written_pair(arg: &Expr) -> bool {
+    matches!(arg, Expr::Tuple(items) if items.len() == 2)
 }
 
 /// En linje, et plan eller en kule i rommet skrevet rett inn som argument: en likning, eller et
@@ -238,6 +375,9 @@ fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
         let object = c.get(id)?;
         let written = match &object.definition {
             Built::Expression(e) if object.kind.is_space() => space_form(c, e, depth),
+            // Punkter, linjer og sirkler i planet står som tallpar og likninger; motoren regner dem
+            // i rommet med `z = 0`.
+            _ if !object.kind.is_space() => exact_form(c, id),
             _ => None,
         };
         if written.is_none() {
@@ -261,6 +401,7 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         .iter()
         .map(|a| match a {
             Expr::Symbol(s) => exact_form(c, c.find(s)?),
+            pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;

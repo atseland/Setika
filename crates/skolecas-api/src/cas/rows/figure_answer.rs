@@ -147,6 +147,11 @@ pub(super) fn figure_outcome(
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
+    } else if let Some(exact) = object.and_then(|o| super::measure::plane_exact_value(c, o, cas)) {
+        // Midtpunkt og sentrum av skrevne punkter står eksakt.
+        let value = shown(&exact);
+        outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
+        outcome.output = Some(value);
     } else if let Some(o) = object.filter(|o| {
         matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector)
             && o.value.is_defined()
