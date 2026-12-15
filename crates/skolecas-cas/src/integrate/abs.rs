@@ -41,6 +41,11 @@ fn exact_zeros(g: &Node, x: &str, low: f64, high: f64) -> Option<Vec<(f64, Node)
     }
     let mut known: Vec<(f64, Node)> = Vec::new();
     for root in &roots.list {
+        // Et nullpunkt funnet numerisk er et desimaltall, ikke en eksakt grense: delintegralene
+        // ville blitt en brøk med titalls sifre. Da regnes integralet numerisk i stedet.
+        if !root.exact {
+            return None;
+        }
         let members = match &root.param {
             None => vec![root.value.clone()],
             Some(p) => {

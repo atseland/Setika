@@ -61,3 +61,28 @@ fn an_equation_with_an_expression_condition_and_a_window() {
     assert_eq!(shown("Løs({sin(v) = 1/2, cos(v) > 0, 0 <= v < 2pi}; v)"), "{v = π/6}");
     assert_eq!(shown("Løs(sin(v) = 1/2, cos(v) < 0, 0 <= v < 2pi; v)"), "{v = 5*π/6}");
 }
+
+// N9: eksakte svar, og ikke en brøk på 70 sifre.
+
+#[test]
+fn an_abs_integral_with_irrational_zeros_is_a_short_decimal() {
+    let (out, approximated) = run("Integral(abs(x^3 + 4x^2 - 4); x, -3, 0)");
+    assert!(approximated, "{out}");
+    assert!(out.len() < 20, "{out}");
+    // Nullpunkt som er eksakte beholder eksakt svar.
+    assert_eq!(shown("Integral(abs(x^2 - 2); x, 0, 3)"), "3 + 8*sqrt(2)/3");
+    assert_eq!(shown("Integral(abs(x^3 - x); x, -2, 2)"), "5");
+}
+
+#[test]
+fn inflection_points_in_a_domain_are_exact() {
+    let points = |text: &str| {
+        let f = parse(text).unwrap();
+        clear_approximation();
+        let found = skolecas_cas::inflection_points(&f, "x", None).unwrap();
+        assert!(!was_approximated(), "{text}");
+        found.iter().map(to_text).collect::<Vec<_>>()
+    };
+    assert_eq!(points("f(x) := x^3/6 - x^2/2, -3 < x < 5"), ["(1, -1/3)"]);
+    assert_eq!(points("f(x) := -1/3 x^3 - 1/2 x^2 + 2x, -4 <= x <= 2"), ["(-1/2, -13/12)"]);
+}
