@@ -104,6 +104,11 @@ export async function start({ isolated = true, ...options } = {}) {
     answerField,
     spoken,
     alerted,
-    stop: stopApp,
+    // Rutene uten COOP/COEP kan ha en henting i gang når nettleseren lukkes; uten unrouteAll gir det
+    // en feil i `before` etter at testene er ferdige.
+    stop: async () => {
+      await app.page.context().unrouteAll({ behavior: "ignoreErrors" });
+      await stopApp();
+    },
   };
 }
