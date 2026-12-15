@@ -18,6 +18,7 @@ mod value;
 
 use skolecas_expr::Message;
 use skolecas_expr::msg;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use skolecas_expr::commands::{self, Owner};
@@ -67,7 +68,8 @@ pub(crate) enum Shaped<'a> {
     Curve {
         components: [&'a Expr; 3],
         param: &'a str,
-        range: Option<[&'a Expr; 2]>,
+        /// Eid når grensene er lest av en definisjonsmengde.
+        range: Option<[Cow<'a, Expr>; 2]>,
     },
     Surface {
         components: [&'a Expr; 3],
@@ -99,10 +101,15 @@ pub(crate) fn shaped_syntax(expr: &Expr) -> Option<Shaped<'_>> {
         Expr::Tuple(items) if items.len() == 3 => Some(Shaped::Point(items)),
         Expr::Equation { .. } if expr.free_symbols().contains("z") => Some(Shaped::Equation),
         Expr::Assign { params: Some(params), pieces, .. } => {
+            if let Some(curve) = expr.curve_function() {
+                let [x, y, z] = curve.coordinates else { return None };
+                let range = expression::domain_range(curve.domain, curve.param).ok()?;
+                let range = range.map(|r| r.map(Cow::Owned));
+                return Some(Shaped::Curve { components: [x, y, z], param: curve.param, range });
+            }
             let [piece] = pieces.as_slice() else { return None };
             let components = triple(&piece.value)?;
             match params.as_slice() {
-                [t] => Some(Shaped::Curve { components, param: t, range: None }),
                 [u, v] if u != v => {
                     Some(Shaped::Surface { components, params: [u, v], ranges: None })
                 }
@@ -113,12 +120,12 @@ pub(crate) fn shaped_syntax(expr: &Expr) -> Option<Shaped<'_>> {
             [value, t, a, b] => Some(Shaped::Curve {
                 components: triple(value)?,
                 param: symbol(t)?,
-                range: Some([a, b]),
+                range: Some([Cow::Borrowed(a), Cow::Borrowed(b)]),
             }),
             [x, y, z, t, a, b] => Some(Shaped::Curve {
                 components: [x, y, z],
                 param: symbol(t)?,
-                range: Some([a, b]),
+                range: Some([Cow::Borrowed(a), Cow::Borrowed(b)]),
             }),
             _ => None,
         },
@@ -294,7 +301,7 @@ fn check_shaped(state: &State, expr: &Expr, shape: Shaped<'_>) -> Result<Checked
                 expression::walk(state, c, &bound, p)?;
             }
             for r in range.into_iter().flatten() {
-                expression::walk(state, r, &[], p)?;
+                expression::walk(state, &r, &[], p)?;
             }
         }
         Shaped::Surface { components, params, ranges } => {
@@ -323,7 +330,7 @@ pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<S
             },
             Shaped::Curve { range, .. } => {
                 if let Some([a, b]) = range {
-                    let (a, b) = (eval_f64(a, &env).ok()?, eval_f64(b, &env).ok()?);
+                    let (a, b) = (eval_f64(&a, &env).ok()?, eval_f64(&b, &env).ok()?);
                     (a.is_finite() && b.is_finite() && a < b).then_some(())?;
                 }
                 SpaceValue::Curve
@@ -353,7 +360,7 @@ pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> 
         Some(Shaped::Curve { components, param, range }) => Kind3::ParametricCurve {
             components: owned(components),
             param: param.to_owned(),
-            range: range.map(|r| r.map(Expr::clone)),
+            range: range.map(|r| r.map(Cow::into_owned)),
         },
         Some(Shaped::Surface { components, params, ranges }) => Kind3::ParametricSurface {
             components: owned(components),
@@ -370,16 +377,17 @@ pub(crate) fn kind3(state: &State, expr: &Expr, env: &dyn Env) -> Option<Kind3> 
 
 /// Navnene uttrykket må finne blant objektene, når formen binder egne variabler. `None` ellers.
 pub(crate) fn free_names(expr: &Expr) -> Option<BTreeSet<String>> {
-    let (components, bound, ranges): (_, Vec<&str>, Vec<&Expr>) = match (expr, shaped_syntax(expr)?)
-    {
-        (Expr::Call { .. }, Shaped::Curve { components, param, range }) => {
-            (components, vec![param], range.into_iter().flatten().collect())
-        }
-        (Expr::Call { .. }, Shaped::Surface { components, params, ranges }) => {
-            (components, params.to_vec(), ranges.into_iter().flatten().flatten().collect())
-        }
-        _ => return None,
-    };
+    let (components, bound, ranges): (_, Vec<&str>, Vec<Cow<'_, Expr>>) =
+        match (expr, shaped_syntax(expr)?) {
+            (Expr::Call { .. }, Shaped::Curve { components, param, range }) => {
+                (components, vec![param], range.into_iter().flatten().collect())
+            }
+            (Expr::Call { .. }, Shaped::Surface { components, params, ranges }) => {
+                let ranges = ranges.into_iter().flatten().flatten().map(Cow::Borrowed).collect();
+                (components, params.to_vec(), ranges)
+            }
+            _ => return None,
+        };
     let mut names: BTreeSet<String> = components.iter().flat_map(|c| c.free_symbols()).collect();
     for b in bound {
         names.remove(b);

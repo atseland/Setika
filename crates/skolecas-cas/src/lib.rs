@@ -126,7 +126,7 @@ pub use vector::{
 
 use analysis::domain::{domain_of, given_ends};
 use analysis::found::roots_found;
-use function::{body, function_node, vector_parts};
+use function::{body, function_node, is_vector, vector_parts};
 use map_parts::map_parts;
 use node::Node;
 use solve::{as_equations, unknown};
@@ -247,7 +247,9 @@ fn numeric_solve_between(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<S
 
 /// Den deriverte av orden `order`, forenklet.
 pub fn derivative(expr: &Expr, var: &str, order: u32) -> Result<Expr> {
-    if let Some(r) = vector::componentwise(vector_parts(expr), &|c| derivative(c, var, order)) {
+    // Den deriverte er alltid en vektor, også av punktformen `(x(t), y(t))` (B27).
+    if let Some(r) = vector::componentwise(vector_parts(expr), true, &|c| derivative(c, var, order))
+    {
         return r;
     }
     budget::run(&[expr], || {
@@ -257,7 +259,9 @@ pub fn derivative(expr: &Expr, var: &str, order: u32) -> Result<Expr> {
 
 /// En antiderivert (uten integrasjonskonstant).
 pub fn integrate(expr: &Expr, var: &str) -> Result<Expr> {
-    if let Some(r) = vector::componentwise(vector_parts(expr), &|c| integrate(c, var)) {
+    if let Some(r) =
+        vector::componentwise(vector_parts(expr), is_vector(expr), &|c| integrate(c, var))
+    {
         return r;
     }
     budget::run(&[expr], || {
@@ -267,9 +271,9 @@ pub fn integrate(expr: &Expr, var: &str) -> Result<Expr> {
 
 /// Bestemt integral. Eksakt når en antiderivert finnes, ellers et desimaltall.
 pub fn integrate_definite(expr: &Expr, var: &str, a: &Expr, b: &Expr) -> Result<Expr> {
-    if let Some(r) =
-        vector::componentwise(vector_parts(expr), &|c| integrate_definite(c, var, a, b))
-    {
+    if let Some(r) = vector::componentwise(vector_parts(expr), is_vector(expr), &|c| {
+        integrate_definite(c, var, a, b)
+    }) {
         return r;
     }
     budget::run(&[expr, a, b], || {
@@ -299,9 +303,9 @@ pub fn limit(expr: &Expr, var: &str, point: &Expr) -> Result<Expr> {
 
 /// Som [`limit`]. `above` er `Some(true)` for grensen ovenfra, `Some(false)` nedenfra.
 pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> Result<Expr> {
-    if let Some(r) =
-        vector::componentwise(vector_parts(expr), &|c| limit_side(c, var, point, above))
-    {
+    if let Some(r) = vector::componentwise(vector_parts(expr), is_vector(expr), &|c| {
+        limit_side(c, var, point, above)
+    }) {
         return r;
     }
     budget::run(&[expr, point], || {

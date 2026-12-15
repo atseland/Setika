@@ -24,6 +24,14 @@ pub struct Bounds {
     pub upper: Option<Bound>,
 }
 
+impl Bounds {
+    /// Det lukkede intervallet `[from, to]`.
+    pub fn closed(from: Expr, to: Expr) -> Self {
+        let end = |value| Some(Bound { value, closed: true });
+        Bounds { lower: end(from), upper: end(to) }
+    }
+}
+
 /// Hvorfor en definisjonsmengde ikke kan leses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {

@@ -145,7 +145,7 @@ pub(super) fn derived_function(
     if lookup.binding(name).is_some() {
         return None;
     }
-    let binding = lookup.binding(base)?;
+    let binding = lookup.binding(base)?.callable();
     match binding.single_function()? {
         (params, body) if params.len() == 1 => Some((params.to_vec(), body.clone(), order)),
         _ => None,

@@ -136,7 +136,59 @@ pub enum Expr {
     Text(String),
 }
 
+/// En kurve gitt ved en parameter (B27): punktfunksjonen `P(t) := (x(t), y(t))` eller
+/// vektorfunksjonen `r(t) := [x(t), y(t)]`, med to eller tre koordinater.
+#[derive(Debug, Clone, Copy)]
+pub struct CurveFunction<'a> {
+    pub param: &'a str,
+    pub coordinates: &'a [Expr],
+    /// Skrevet med `[ ]`: verdiene er vektorer, ikke punkter.
+    pub vector: bool,
+    /// Definisjonsmengden, en ulikhet om parameteren.
+    pub domain: Option<&'a Expr>,
+}
+
 impl Expr {
+    /// Koordinatene til et punkt `(a, b)` eller en vektor `[a, b]`.
+    pub fn coordinates(&self) -> Option<&[Expr]> {
+        match self {
+            Self::Tuple(items) => Some(items),
+            _ => self.vector_items(),
+        }
+    }
+
+    /// Delene når uttrykket er en funksjonsdefinisjon som gir en kurve.
+    pub fn curve_function(&self) -> Option<CurveFunction<'_>> {
+        let Self::Assign { params: Some(params), pieces, .. } = self else { return None };
+        let ([param], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
+        let coordinates = piece.value.coordinates()?;
+        matches!(coordinates.len(), 2 | 3).then_some(CurveFunction {
+            param,
+            coordinates,
+            vector: piece.value.vector_items().is_some(),
+            domain: piece.condition.as_ref(),
+        })
+    }
+
+    /// `Kurve(x(t), y(t), t, a, b)` (også med tre koordinater) som punktfunksjonen den står for:
+    /// parameteren og biten `(x(t), y(t))`, `a <= t <= b`. Kurven får da samme operasjoner (B27).
+    pub fn kurve_piece(&self) -> Option<(String, Piece)> {
+        use crate::commands::{Owner, find};
+        let Self::Call { name, args } = self else { return None };
+        find(Owner::Curve, name)?;
+        let (coordinates, rest) = args.split_at(args.len().checked_sub(3)?);
+        let [Self::Symbol(param), from, to] = rest else { return None };
+        let coordinates = match coordinates {
+            [Self::Tuple(items)] => items.clone(),
+            items => items.to_vec(),
+        };
+        if !matches!(coordinates.len(), 2 | 3) {
+            return None;
+        }
+        let domain = crate::domain::Bounds::closed(from.clone(), to.clone()).to_expr(param)?;
+        Some((param.clone(), Piece::new(Self::Tuple(coordinates), Some(domain))))
+    }
+
     pub fn vector(items: Vec<Expr>) -> Self {
         use crate::commands::{Op, VectorOp, norwegian};
         Self::call(norwegian(Op::Vector(VectorOp::Position)), vec![Self::Tuple(items)])

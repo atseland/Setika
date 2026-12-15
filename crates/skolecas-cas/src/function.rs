@@ -34,12 +34,15 @@ pub(crate) fn function_head(expr: &Expr) -> Option<&str> {
     }
 }
 
-/// Komponentene når uttrykket (eller funksjonsdefinisjonen) er en vektor.
+/// Koordinatene når uttrykket (eller funksjonsdefinisjonen) er et punkt `(a, b)` eller en vektor
+/// `[a, b]`.
 pub(crate) fn vector_parts(expr: &Expr) -> Option<&[Expr]> {
-    match body(expr).ok()? {
-        Expr::Tuple(v) => Some(v),
-        _ => None,
-    }
+    body(expr).ok()?.coordinates()
+}
+
+/// Er svaret fra en komponentvis utregning en vektor, når uttrykket ble skrevet med `[ ]`?
+pub(crate) fn is_vector(expr: &Expr) -> bool {
+    body(expr).is_ok_and(|b| b.vector_items().is_some())
 }
 
 pub(crate) fn function_node(expr: &Expr) -> Result<Node> {
