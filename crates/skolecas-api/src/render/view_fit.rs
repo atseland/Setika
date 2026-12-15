@@ -157,6 +157,9 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>) -> Option<Frame> {
             }
         }
     }
+    // Utvalget på en graf der y-skjæringen er eneste særpunkt (`200·1,05^x`) viser formen. Det
+    // kommer med etter at y-skjæringene er valgt, så det ikke drar med seg andre grafers.
+    points.extend(frame.shape.iter().map(|p| (p.x, p.y)));
     let (xmin, xmax, ymin, ymax) = extent(&points)?;
     Some(Frame {
         cx: f64::midpoint(xmin, xmax),
