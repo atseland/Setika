@@ -727,7 +727,7 @@ så lagring, angring og navnebytte følger med.
 
 ## Dynamisk geometri: steder, spor, forklaring, farger og perspektiver
 
-- **Punkt på en graf** (`PunktPå(f, 1)`, verktøyene «Punkt» og «Punkt på objekt», `Definition::PointOnObject`):
+- **Punkt på en graf** (`PunktPå(f, 1)`, verktøyene «Punkt» og «Punkt på objekt», `Definition::PointOnObject`; valgene under er forslag fra implementereren, ikke brukerens):
   en funksjon eller en likning som kan leses som `y = f(x)` er en bærer (`ObjectKind::is_path`;
   `graph::carries` avgjør at den er en graf, en implisitt likning er ikke det). Parameteren er `x`,
   og punktet er `(x, f(x))`; en endret `f` flytter punktet, og filformatet er uendret. Å dra

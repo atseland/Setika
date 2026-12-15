@@ -204,3 +204,36 @@ fn tangent_tool_refuses_a_point_off_the_graph_without_leaving_anything() {
     assert!(s.click_world(&mut c, pt(5.0, 20.0), TOL).is_err());
     assert_eq!(c.len(), before);
 }
+
+#[test]
+fn an_implicit_curve_is_no_carrier_and_a_carrier_below_it_still_gets_the_point() {
+    let mut c = Construction::new();
+    let line = one(&mut c, "l: y = 0");
+    let curve = one(&mut c, "k: x^3 + y^3 = 3x y");
+    assert_eq!(c.get(curve).unwrap().kind, K::Equation);
+    // Under `k` går linja; det ligger ikke et skjæringspunkt der (4, 0).
+    let p = run(&mut c, Tool::Point, &[(4.0, 0.0)])[0];
+    assert!(
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { object, .. } if object == line)
+    );
+    // Et klikk på bare den implisitte kurven gir et fritt punkt, ikke en feil.
+    let q = run(&mut c, Tool::Point, &[(1.5, 1.5)])[0];
+    assert!(matches!(c.get(q).unwrap().definition, D::FreePoint { .. }));
+    // «Punkt på objekt» på den gir en feil og ingenting blir igjen.
+    let before = c.len();
+    let mut s = ToolSession::new(Tool::PointOnObject);
+    assert!(s.click_world(&mut c, pt(1.5, 1.5), TOL).is_err());
+    assert_eq!(c.len(), before);
+}
+
+#[test]
+fn a_point_on_a_domain_that_shrinks_is_undefined_until_the_domain_returns() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2, 0 <= x <= 3");
+    let p = one(&mut c, "P = PunktPå(f, 2)");
+    assert_point(&c, p, 2.0, 4.0);
+    c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 1").unwrap()).unwrap();
+    assert!(undefined(&c, p));
+    c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 3").unwrap()).unwrap();
+    assert_point(&c, p, 2.0, 4.0);
+}

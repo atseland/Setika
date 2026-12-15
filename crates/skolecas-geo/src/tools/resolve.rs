@@ -5,7 +5,7 @@ use super::slots::Slot;
 use crate::compute::{intersect, point_on, project_on, total};
 use crate::graph;
 use crate::picks::Picked;
-use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, Point2};
+use crate::{Construction, Definition, GeoError, GeoObject, ObjectId, ObjectKind, Point2};
 
 /// Flest skjæringspunkter mellom to grafer ett verktøyvalg lager.
 const MAX_CROSSINGS: usize = 50;
@@ -51,6 +51,12 @@ impl Picked for Pick {
     }
 }
 
+/// Kan et nytt punkt bindes til objektet? En likning som ikke er en graf (`x^3 + y^3 = 3x y`) kan
+/// ikke, så en bærer under den får punktet.
+fn carries_points(o: &GeoObject) -> bool {
+    o.kind.is_path() && (!o.kind.may_be_graph() || graph::carries(o))
+}
+
 /// Kan objektet skjæres med et annet?
 pub(super) fn can_intersect(k: ObjectKind) -> bool {
     k.is_intersectable() || k.may_be_graph()
@@ -85,7 +91,7 @@ pub(crate) fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Optio
         (Some(o), _) if wanted(o.kind) => existing(c, o.id, click.position),
         (_, Slot::Object(_)) => None,
         (o, _) => {
-            let carrier = o.filter(|o| o.kind.is_path()).map(|o| o.id);
+            let carrier = o.filter(|o| carries_points(o)).map(|o| o.id);
             Some(new_point(c, carrier, click.position))
         }
     }
@@ -182,7 +188,7 @@ pub(crate) fn resolve_world(
     if let Some((definition, position)) = intersection_near(c, &on_stroke, at, tolerance, view) {
         return Some(Pick { choice: Choice::New(definition), kind: ObjectKind::Point, position });
     }
-    let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(|o| o.kind.is_path()));
+    let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(carries_points));
     let mut pick = new_point(c, carrier, at);
     if let Choice::New(Definition::PointOnObject { object, param }) = &pick.choice
         && let Some(p) = point_on(&c.state, *object, *param)
