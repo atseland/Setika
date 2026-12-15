@@ -4,6 +4,23 @@ En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windo
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Kontroll 2026-12-15 (W30): rettingene fra W28
+
+App fra 79f0d221 ([run 49623554117](https://github.com/atseland/SkoleCAS/actions/runs/49623554117), startet for hånd på `main`) og tester fra samme commit.
+Kommandoen: `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJERMBILDER=1 sh ui/e2e-app/windows/kjor.sh 49623554117`.
+
+| Skjerm | Skalering | Nettside (CSS) | App-tester | Skjermbilder |
+|---|---|---|---|---|
+| 1280 × 800 | 125 % | 1008 × 536 | 35 av 36, feiler: PDF «brede rader» (E69) | E68 bekreftet |
+| 1360 × 768 | 125 % | 1072 × 511 | 35 av 36, feiler: PDF «brede rader» (E69) | E68 bekreftet |
+
+- **1366 × 768 finnes ikke i VM-en.** `oppl.ps1 -Liste` gir 640 × 480, 800 × 600, 1024 × 768, 1280 × 720, 1280 × 768, 1280 × 800, 1280 × 960, 1280 × 1024, 1360 × 768, 1400 × 1050, 1440 × 900, 1600 × 1200, 1680 × 1050, 1792 × 1344, 1856 × 1392, 1920 × 1080, 1920 × 1200, 1920 × 1440, 2048 × 1152, 2560 × 1080, 3840 × 2160 og noen større. Den nærmeste er 1360 × 768, og Windows tillot 125 % der (`screen` 1088 × 615).
+- **E68 (lav flate), sett i WebView2:** knapperaden i grafikken klippes ikke (en kolonne ved 1008 × 536, en rad ved 1072 × 511). Regnearket viser rad 3 til 7 på begge størrelsene (før 4 rader på 1008 × 536). Egenskaper viser Navn, Definisjon og begynnelsen av Bildetekst (før bare begynnelsen av Definisjon). Besvarelse og forhåndsvisning av PDF klippes ikke. Sammenlignet med W27-bildene i `testkjor/skala/1280x800-125-bilder/`. Nytt funn ved 1072 × 511: dokumentnavnet i topplinjen står på to linjer, og undertittelen er avkortet til «Ikke…».
+- **E69 er ikke rettet.** «brede rader får plass …» feiler med samme tall som i W27 (`scrollWidth` 3719 mot `clientWidth` 3709 ved 1008 × 536, 3731 mot 3721 ved 1072 × 511) og `overflow: true`. Hypotesen i W28 (målt for smalt) holder ikke.
+- **`ui-review`-PNG-ene er beskjært.** `NN-navn.png` viser bare de første CSS-pikslene av vinduet (1008 × 536 av et vindu på ca. 1260 × 670 fysiske piksler), så en avkuttet høyrekant der er ikke en feil i appen. Bruk `NN-navn-skjerm.png` (hele skrivebordet).
+- VM-en står etter kjøringene på 1280 × 800 og 100 % (skjermbilde `testkjor/skala/etter-w28-vm-tilbake-1280x800-100.png`). `snapshot-ren` er ikke rørt.
+- Skjermbildene og loggene ligger i `<git-common-dir>/testkjor/skala/etter-w28-1280x800-125/`, `etter-w28-1360x768-125/` og `etter-w28-*.log`.
+
 ## Kontroll 2026-12-15 (W27): skjermskalering 125 % og 150 %
 
 App fra 39c78db3 ([run 49602013082](https://github.com/atseland/SkoleCAS/actions/runs/49602013082)), `ui/e2e-app` og
