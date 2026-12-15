@@ -34,9 +34,10 @@ impl From<Slot> for NextPick {
     }
 }
 
-fn is_circle(k: ObjectKind) -> bool {
-    // Tangentverktøyet virker på begge.
-    matches!(k, ObjectKind::Circle | ObjectKind::Conic)
+/// Det tangentverktøyet kan lage tangent til: sirkler, kjeglesnitt og grafer `y = f(x)`. At en
+/// likning faktisk er en graf, sjekkes når tangenten bygges.
+fn is_tangent_target(k: ObjectKind) -> bool {
+    matches!(k, ObjectKind::Circle | ObjectKind::Conic) || k.may_be_graph()
 }
 
 fn is_vector(k: ObjectKind) -> bool {
@@ -98,8 +99,8 @@ impl Tool {
             (T::AngleBisector, 1) => Some(Object(K::is_straight)),
             (T::AngleBisector, 2) if first == Some(K::Point) => Some(Point),
             (T::Angle | T::Circle3Points, 0..=2) => Some(Point),
-            (T::Tangents, 0) => Some(ObjectOrPoint(is_circle)),
-            (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_circle)),
+            (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),
+            (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_tangent_target)),
             (T::Tangents, 1) => Some(Point),
             (T::Polygon, _) => Some(Point),
             (T::Distance, 0) => Some(ObjectOrPoint(K::is_straight)),

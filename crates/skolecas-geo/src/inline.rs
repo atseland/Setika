@@ -261,7 +261,7 @@ pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<
     }
     let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
-    let param = compute::project(&scratch.get(object).ok()?.value, target)?;
+    let param = compute::project_on(&scratch, object, target)?;
     let mut args = def.arguments().to_vec();
     *args.get_mut(1)? = literal(param).ok()?;
     Some(InlineDef::new(&def.tag, args))

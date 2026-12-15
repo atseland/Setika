@@ -1,0 +1,206 @@
+//! Punkt på en funksjonsgraf (E21): `x` er parameteren, `y = f(x)`.
+
+mod common;
+
+use common::*;
+use skolecas_geo::{
+    Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind as K, Tool,
+    ToolOutcome, ToolSession,
+};
+
+const TOL: f64 = 0.1;
+
+#[track_caller]
+fn input(c: &mut Construction, text: &str) -> Vec<ObjectId> {
+    let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+    c.input(expr).unwrap_or_else(|e| panic!("{text}: {e}"))
+}
+
+#[track_caller]
+fn one(c: &mut Construction, text: &str) -> ObjectId {
+    input(c, text)[0]
+}
+
+fn click(s: &mut ToolSession, c: &mut Construction, x: f64, y: f64) -> ToolOutcome {
+    s.click_world(c, pt(x, y), TOL).expect("klikket lykkes")
+}
+
+#[track_caller]
+fn run(c: &mut Construction, tool: Tool, clicks: &[(f64, f64)]) -> Vec<ObjectId> {
+    let mut s = ToolSession::new(tool);
+    let (last, first) = clicks.split_last().expect("minst ett klikk");
+    for (x, y) in first {
+        assert_eq!(click(&mut s, c, *x, *y), ToolOutcome::Pending);
+    }
+    match click(&mut s, c, last.0, last.1) {
+        ToolOutcome::Created(ids) => ids,
+        other => panic!("ikke fullført: {other:?}"),
+    }
+}
+
+/// Lagre og last; alt kommer likt tilbake.
+#[track_caller]
+fn roundtrip(c: &Construction) {
+    let records = c.export().unwrap();
+    let copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
+    for o in c.objects() {
+        let other = copy.get(copy.find(&o.name).unwrap()).unwrap();
+        assert_eq!(other.definition, o.definition, "{}", o.name);
+        assert_eq!(other.value, o.value, "{}", o.name);
+    }
+}
+
+fn line_y(c: &Construction, id: ObjectId, x: f64) -> f64 {
+    let l = c.value(id).and_then(GeoValue::as_linear).expect("linje");
+    l.origin.y + (x - l.origin.x) * l.dir.y / l.dir.x
+}
+
+#[test]
+fn written_point_on_a_function_graph_follows_the_function() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let p = one(&mut c, "P = PunktPå(f, 1)");
+    assert_eq!(c.get(p).unwrap().kind, K::Point);
+    assert_point(&c, p, 1.0, 1.0);
+    c.edit_input(f, c.parse("f(x) = x^3 + 1").unwrap()).unwrap();
+    assert_point(&c, p, 1.0, 2.0);
+    roundtrip(&c);
+}
+
+#[test]
+fn point_on_a_graph_can_be_defined_by_name_and_dragged_along_it() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 1.0 });
+    assert_point(&c, p, 1.0, 1.0);
+    assert!(c.get(p).unwrap().is_draggable_point());
+    // x styrer: pekeren kan stå langt fra grafen.
+    c.drag_point(p, 3.0, 50.0).unwrap();
+    assert_point(&c, p, 3.0, 9.0);
+    assert!(c.undo());
+    assert_point(&c, p, 1.0, 1.0);
+}
+
+#[test]
+fn a_written_point_on_a_graph_can_be_dragged() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
+    let p = one(&mut c, "PunktPå(f, 1)");
+    assert!(c.get(p).unwrap().is_draggable_point());
+    c.drag_point(p, -2.0, 0.0).unwrap();
+    assert_point(&c, p, -2.0, 4.0);
+    roundtrip(&c);
+}
+
+#[test]
+fn a_point_on_a_graph_with_a_limited_domain_stays_inside() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2, 0 <= x <= 2");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 1.0 });
+    c.drag_point(p, 5.0, 0.0).unwrap();
+    assert_point(&c, p, 2.0, 4.0);
+    c.drag_point(p, -3.0, 0.0).unwrap();
+    assert_point(&c, p, 0.0, 0.0);
+    // Åpne ender: punktet ligger like innenfor og forsvinner ikke.
+    let g = one(&mut c, "g(x) = x^2, 0 < x < 2");
+    let q = add(&mut c, D::PointOnObject { object: g, param: 1.0 });
+    c.drag_point(q, 7.0, 0.0).unwrap();
+    let at = point(&c, q);
+    assert!((at.x - 2.0).abs() < 1e-6 && at.y.is_finite(), "{at:?}");
+}
+
+#[test]
+fn a_point_on_a_graph_without_a_declared_domain_stays_put_where_undefined() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = sqrt(x)");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 4.0 });
+    assert_point(&c, p, 4.0, 2.0);
+    c.drag_point(p, -5.0, 0.0).unwrap();
+    assert_point(&c, p, 4.0, 2.0);
+}
+
+#[test]
+fn graphs_of_explicit_equations_carry_points_but_implicit_curves_do_not() {
+    let mut c = Construction::new();
+    let g = one(&mut c, "g: y = x^3 - x");
+    assert_eq!(c.get(g).unwrap().kind, K::Equation);
+    let p = add(&mut c, D::PointOnObject { object: g, param: 2.0 });
+    assert_point(&c, p, 2.0, 6.0);
+    let implicit = one(&mut c, "k: x^3 + y^3 = 3x y");
+    assert!(matches!(
+        c.add(D::PointOnObject { object: implicit, param: 0.0 }),
+        Err(GeoError::WrongType { .. })
+    ));
+}
+
+#[test]
+fn point_tool_on_a_graph_makes_a_point_that_follows_the_graph() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let a = one(&mut c, "a = 1");
+    let ids = run(&mut c, Tool::Point, &[(1.5, 2.25)]);
+    let p = ids[0];
+    assert!(matches!(c.get(p).unwrap().definition, D::PointOnObject { object, .. } if object == f));
+    assert_point(&c, p, 1.5, 2.25);
+    c.edit_input(f, c.parse("f(x) = a x^2").unwrap()).unwrap();
+    c.set_number(a, 2.0).unwrap();
+    assert_point(&c, p, 1.5, 4.5);
+    // Ved klikk utenfor grafen blir punktet fritt.
+    let free = run(&mut c, Tool::Point, &[(-3.0, 40.0)]);
+    assert!(matches!(c.get(free[0]).unwrap().definition, D::FreePoint { .. }));
+}
+
+#[test]
+fn point_on_object_tool_takes_a_graph() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let ids = run(&mut c, Tool::PointOnObject, &[(2.0, 4.0)]);
+    assert!(
+        matches!(c.get(ids[0]).unwrap().definition, D::PointOnObject { object, .. } if object == f)
+    );
+    assert_point(&c, ids[0], 2.0, 4.0);
+}
+
+#[test]
+fn tangent_tool_gives_the_tangent_of_a_graph_at_a_point_on_it() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let p = run(&mut c, Tool::Point, &[(1.0, 1.0)])[0];
+    // Punktet først, så grafen.
+    let made = run(&mut c, Tool::Tangents, &[(1.0, 1.0), (0.5, 0.25)]);
+    let t = *made.last().unwrap();
+    assert_eq!(c.get(t).unwrap().kind, K::Line);
+    assert!(c.get(t).unwrap().parents().contains(&p));
+    assert!(c.get(t).unwrap().parents().contains(&f));
+    assert_near(line_y(&c, t, 3.0), 5.0);
+    // Dras punktet, følger tangenten med.
+    c.drag_point(p, 2.0, 0.0).unwrap();
+    assert_near(line_y(&c, t, 3.0), 8.0);
+    // Når funksjonen endres, følger tangenten med.
+    c.edit_input(f, c.parse("f(x) = x^3").unwrap()).unwrap();
+    assert_near(line_y(&c, t, 3.0), 20.0);
+}
+
+#[test]
+fn tangent_tool_takes_the_graph_first_and_then_a_click_on_it() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
+    let made = run(&mut c, Tool::Tangents, &[(0.5, 0.25), (1.0, 1.0)]);
+    let t = *made.last().unwrap();
+    assert_eq!(c.get(t).unwrap().kind, K::Line);
+    assert_near(line_y(&c, t, 3.0), 5.0);
+    // Ett angresteg tar bort både punktet og tangenten.
+    assert!(c.undo());
+    assert_eq!(c.len(), 1);
+}
+
+#[test]
+fn tangent_tool_refuses_a_point_off_the_graph_without_leaving_anything() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
+    let mut s = ToolSession::new(Tool::Tangents);
+    click(&mut s, &mut c, 0.5, 0.25);
+    let before = c.len();
+    assert!(s.click_world(&mut c, pt(5.0, 20.0), TOL).is_err());
+    assert_eq!(c.len(), before);
+}

@@ -2,7 +2,7 @@
 
 use super::Click;
 use super::slots::Slot;
-use crate::compute::{intersect, point_at, project, total};
+use crate::compute::{intersect, point_on, project_on, total};
 use crate::graph;
 use crate::picks::Picked;
 use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, Point2};
@@ -60,7 +60,7 @@ pub(super) fn can_intersect(k: ObjectKind) -> bool {
 fn new_point(c: &Construction, on: Option<ObjectId>, at: Point2) -> Pick {
     let definition = on
         .and_then(|id| {
-            let param = project(c.value(id)?, at)?;
+            let param = project_on(&c.state, id, at)?;
             Some(Definition::PointOnObject { object: id, param })
         })
         .unwrap_or(Definition::FreePoint { x: at.x, y: at.y });
@@ -185,7 +185,7 @@ pub(crate) fn resolve_world(
     let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(|o| o.kind.is_path()));
     let mut pick = new_point(c, carrier, at);
     if let Choice::New(Definition::PointOnObject { object, param }) = &pick.choice
-        && let Some(p) = c.value(*object).and_then(|v| point_at(v, *param))
+        && let Some(p) = point_on(&c.state, *object, *param)
     {
         pick.position = p;
     }

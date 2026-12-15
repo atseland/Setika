@@ -204,6 +204,53 @@ describe("Dynamisk geometri", () => {
     await t.until(async () => !["#ff0000", "#0000ff"].includes(await colour()), "fargetonen");
   });
 
+  it("lager punkt og tangent ved klikk på en funksjonsgraf, og de følger grafen", async () => {
+    await t.type("f(x) = x^2");
+    await t.show("Verktøy");
+    /** Posisjonen til punktet `name`, lest fra verdien. */
+    const at = async (name) => {
+      const [x, y] = (await t.named(name)).decimalValue.text.replace(/[()]/g, "").split(",");
+      return [Number(x), Number(y)];
+    };
+    // Skrevet i en CAS-rad.
+    await t.type("B = PunktPå(f, -1)");
+    assert.deepEqual(await at("B"), [-1, 1]);
+    await t.tool("Punkt");
+    await t.click(1, 1);
+    const point = await t.until(
+      async () => (await t.objects()).find((o) => o.kind === "point" && o.name !== "B"),
+      "punktet på grafen",
+    );
+    assert.match(point.text, /PunktPå\(f, /);
+    // Dras punktet, ligger det på grafen: x styrer, så pekeren kan stå utenfor grafen.
+    await t.tool("Flytt");
+    await t.drag([1, 1], [2, 3]);
+    await t.until(async () => Math.abs((await at(point.name))[0] - 2) < 0.2, "x nær 2");
+    const [x, y] = await at(point.name);
+    assert.ok(Math.abs(y - x * x) < 1e-6, `(${x}, ${y}) ligger ikke på grafen`);
+
+    // Tangentverktøyet: punktet, så grafen.
+    await t.tool("Tangenter");
+    await t.click(x, y);
+    await t.click(1.5, 2.25);
+    const tangent = await t.until(
+      async () => (await t.objects()).find((o) => o.text.includes("Tangent(")),
+      "tangenten",
+    );
+    assert.match(tangent.text, /Tangent\(/);
+    const shape = async () => {
+      const [line] = (await t.drawn(tangent.name)).filter((i) => i.type === "polyline");
+      return line;
+    };
+    assert.ok(await shape(), "tangenten tegnes");
+    // Tangenten følger punktet når det dras.
+    const before = JSON.stringify(await shape());
+    await t.tool("Flytt");
+    await t.drag([x, y], [0.5, 0.25]);
+    await t.until(async () => Math.abs((await at(point.name))[0] - 0.5) < 0.2, "x nær 0,5");
+    await t.until(async () => JSON.stringify(await shape()) !== before, "tangenten flyttet seg");
+  });
+
   it("lager en sektor, et tyngdepunkt og en tekst med verdi med verktøyene", async () => {
     await t.show("Verktøy");
     await t.tool("Sektor");

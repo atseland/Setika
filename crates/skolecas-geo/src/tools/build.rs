@@ -1,12 +1,12 @@
 //! Det valgene blir til.
 
 use skolecas_expr::Expr;
-use skolecas_expr::commands::{self, Op, TextOp};
+use skolecas_expr::commands::{self, CasOp, Op, TextOp};
 use skolecas_expr::msg;
 
 use super::Tool;
 use super::resolve::{Choice, Pick, intersections_between};
-use crate::compute::{project, total};
+use crate::compute::{project_on, total};
 use crate::construction::literal;
 use crate::picks::Picks;
 use crate::{
@@ -47,7 +47,7 @@ pub(super) fn build(
             Vec::new()
         }
         (T::PointOnObject, [carrier]) => {
-            let param = c.value(*carrier).and_then(|v| project(v, at)).unwrap_or(0.0);
+            let param = project_on(&c.state, *carrier, at).unwrap_or(0.0);
             vec![D::PointOnObject { object: *carrier, param }]
         }
         (T::Intersect, [a, b]) => intersection_points(c, [*a, *b], &kinds, view)?,
@@ -79,6 +79,10 @@ pub(super) fn build(
         }
         (T::Tangents, [_, _]) => {
             let (circle, point) = point_last(&ids);
+            if c.get(circle).is_some_and(|o| o.kind.may_be_graph()) {
+                created.extend(graph_tangent(c, point, circle)?);
+                return Ok(created);
+            }
             // Fra et punkt på et kjeglesnitt går det bare én tangent.
             let count = crate::conic::tangent_count(&c.state, point, circle);
             (0..count).map(|index| D::Tangent { point, circle, index }).collect()
@@ -166,6 +170,21 @@ pub(super) fn build(
         created.extend(c.add_with_companions(None, definition)?);
     }
     Ok(created)
+}
+
+/// Tangenten til grafen `graph` i punktet `point`: kommandoen `Tangent(punkt, graf)`, så linjen
+/// følger både punktet og funksjonen. Det er motoren som avgjør at punktet må ligge på grafen.
+fn graph_tangent(
+    c: &mut Construction,
+    point: ObjectId,
+    graph: ObjectId,
+) -> Result<Vec<ObjectId>, GeoError> {
+    let name = |id: ObjectId| c.get(id).map(|o| Expr::symbol(o.name.clone()));
+    let args = vec![
+        name(point).ok_or(GeoError::UnknownObject(point))?,
+        name(graph).ok_or(GeoError::UnknownObject(graph))?,
+    ];
+    c.input(Expr::call(commands::norwegian(Op::Cas(CasOp::Tangent)), args))
 }
 
 /// En glider på stedet, med verdien som startverdi.

@@ -19,12 +19,16 @@ pub(super) fn free(x: f64, y: f64) -> Option<GeoValue> {
 
 pub(super) fn on_object_kind(state: &State, carrier: ObjectId, param: f64) -> Result<K, GeoError> {
     finite(&[param])?;
-    need(state, carrier, K::is_path)?;
+    let found = need(state, carrier, K::is_path)?;
+    // En funksjon eller likning bærer bare punkter når den er en graf `y = f(x)`.
+    if found.may_be_graph() && !graph::carries(state.get(carrier)?) {
+        return Err(GeoError::WrongType { name: state.get(carrier)?.name.clone(), found });
+    }
     Ok(K::Point)
 }
 
 pub(super) fn on_object(state: &State, carrier: ObjectId, param: f64) -> Option<GeoValue> {
-    Some(GeoValue::Point(curves::point_at(value_of(state, carrier)?, param)?))
+    Some(GeoValue::Point(curves::point_on(state, carrier, param)?))
 }
 
 pub(super) fn intersection_kind(
