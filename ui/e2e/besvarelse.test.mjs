@@ -410,14 +410,18 @@ describe("Besvarelsen", () => {
     // Piltastene går inn i og ut av posten som mellom felt.
     const focused = () =>
       t.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
-    const reaches = (row) =>
-      t.until(async () => (await focused()) === `CAS-inntasting for rad ${row}`, `rad ${row}`);
+    const reaches = (row, subtask = "") =>
+      t.until(
+        async () => (await focused()) === `CAS-inntasting for rad ${row}${subtask}`,
+        `rad ${row}`,
+      );
+    // Rad 3 er merket «b)», og navnet sier det (E72).
     await t.page.keyboard.press("ArrowDown");
-    await reaches(3);
+    await reaches(3, ", Deloppgave b)");
     await t.casField(3).press("ArrowDown");
     await reaches(4);
     await t.page.keyboard.press("ArrowUp");
-    await reaches(3);
+    await reaches(3, ", Deloppgave b)");
     // En henvisning mens posten er valgt, havner i feltet nederst; posten står urørt.
     await posts.nth(1).locator(".cas-input-vist").click();
     await t.idle();

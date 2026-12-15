@@ -134,6 +134,9 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
     let first = ids[0];
     match command {
         "a11y_describe" => json!({ "ids": ids, "language": "nb" }),
+        "a11y_row" => {
+            json!({ "input": "x^2", "texts": ["x^2"], "signs": ["equals"], "language": "nb" })
+        }
         "a11y_speech" => json!({ "texts": ["x^2"], "language": "nb" }),
         "a11y_view" => json!({ "view": "graphics", "viewport": viewport, "language": "nb" }),
         "anim_objects" => json!({ "viewport": viewport }),

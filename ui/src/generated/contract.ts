@@ -4,6 +4,7 @@
 /** Alle kommandoene grensesnittet kan sende. */
 export type Command =
   | "a11y_describe"
+  | "a11y_row"
   | "a11y_speech"
   | "a11y_tool_pick"
   | "a11y_view"

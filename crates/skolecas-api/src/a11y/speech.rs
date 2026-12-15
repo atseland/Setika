@@ -91,6 +91,38 @@ pub(crate) fn speak(expr: &Expr, lang: Language) -> String {
     Speaker { lang }.say(expr, true)
 }
 
+/// Inntastingen i en CAS-rad lest opp. `$n` (svaret på rad n) kan ikke tolkes som det står, så den
+/// tolkes som et navn og sies «svaret i rad n». Tekst som ikke kan tolkes, gis tilbake uendret.
+pub(crate) fn speak_input(
+    input: &str,
+    lang: Language,
+    parse: &dyn Fn(&str) -> Option<Expr>,
+) -> String {
+    let name = |n: &str| format!("Zref_{n}");
+    let mut rows = Vec::new();
+    let mut parts = input.split('$');
+    let mut source = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end = part.find(|c: char| !c.is_ascii_digit()).unwrap_or(part.len());
+        let (n, rest) = part.split_at(end);
+        if n.is_empty() {
+            source.push('$');
+        } else {
+            rows.push(n);
+            source.push_str(&name(n));
+        }
+        source.push_str(rest);
+    }
+    let Some(expr) = parse(&source) else { return input.to_owned() };
+    let speaker = Speaker { lang };
+    let word = speaker.t("svaret i rad", "svaret i rad", "the answer in row");
+    // Lengste nummer først, så rad 1 ikke treffer begynnelsen av rad 12.
+    rows.sort_unstable_by_key(|n| std::cmp::Reverse(n.len()));
+    rows.iter().fold(speak(&expr, lang), |said, n| {
+        said.replace(&speaker.symbol(&name(n)), &format!("{word} {n}"))
+    })
+}
+
 struct Speaker {
     lang: Language,
 }
@@ -500,6 +532,13 @@ impl Speaker {
     }
 
     fn call(&self, name: &str, args: &[Expr], tail: bool) -> String {
+        // Valgene etter semikolonet (`Løs(x^2 = 4; x)`) står etter en pause, ikke som argumenter.
+        if let Some((last, what)) = args.split_last()
+            && let Some(options) = last.as_options()
+        {
+            let head = self.call(name, what, false);
+            return format!("{}; {}", head.trim_end_matches(','), self.items(options));
+        }
         if name == WHEN && !args.is_empty() {
             let (mut said, integer) = self.conditional(&args[0], &args[1..], tail);
             if let Some(k) = integer {

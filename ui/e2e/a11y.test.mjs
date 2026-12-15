@@ -271,6 +271,44 @@ function keyboardTests() {
     await submit(field);
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
+
+  it("leser inntastingen og svaret når piltastene går mellom radene", async () => {
+    await t.type("1/3 + 1/4");
+    await t.type("2^3");
+    await announced(/^Rad 2: 8$/);
+    // Fra inntastingen nederst opp til rad 2, og videre til rad 1.
+    await t.casFocus(3);
+    await press("ArrowUp");
+    await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+    await press("ArrowUp");
+    await announced(
+      /^Rad 1: brøk: teller 1, .* pluss brøk: teller 1, nevner 4, er lik brøk: teller 7, nevner 12$/,
+    );
+    // Går eleven fort, leses raden en stopper på, ikke de en går forbi.
+    await press("ArrowDown");
+    await focusIs(/^CAS-inntasting for rad 2$/, "rad 2");
+    await press("ArrowDown");
+    await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    await press("ArrowUp");
+    await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+  });
+
+  it("har deloppgaven i navnet til merkeraden", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await t.casFocus(2);
+    await press("ArrowUp");
+    await focusIs(/^CAS-inntasting for rad 1, Deloppgave a\)$/, "merkeraden");
+  });
+
+  it("leser hintet under svaret, etter Enter og ved piltastene", async () => {
+    await t.type("2e-1");
+    await announced(/^Rad 1: .*\. .*e-notasjon er en tierpotens/);
+    await t.casType("(1200 + 0,45*x)/x");
+    await announced(/^Rad 2: .*\. Tolket som et par\. Mente du 0\.45\?/);
+    await t.casFocus(3);
+    await press("ArrowUp");
+    await announced(/^Rad 2: brøk: .*Tolket som et par\. Mente du 0\.45\?/);
+  });
 }
 
 // Visning.
