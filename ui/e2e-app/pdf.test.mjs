@@ -107,7 +107,8 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       "Oppgave 1",
       async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true",
     );
-    for (const text of ["a)", "2 + 3", "A := (1, 2)", "b)", "x^2 = 4"]) await row(text);
+    for (const text of ["a)", "2 + 3", "A := (1, 2)", "b)", "x^2 = 4", "u := [3, 4]"])
+      await row(text);
     await engine("answer_set", { letter: "a", text: "Summen er fem, skrevet med æøå." });
     await (await b.$('button[aria-label="Ny oppgave"]')).click();
     await until(
@@ -177,6 +178,10 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       pages[0].items.some((item) => /^[-−]2$/.test(item)),
       "figuren til a): et tall på aksen",
     );
+    // B21: en vektor skrives med hakeparenteser, i besvarelsen og i vedlegget.
+    for (const n of [0, 2]) {
+      assert.match(pages[n].text, /\[\s*3\s*,\s*4\s*\]/, `side ${n + 1}: [3, 4]`);
+    }
     assert.match(pages[0].text, /Summen er fem, skrevet med æøå\./);
     assert.match(pages[0].text, /\(ikke besvart\)/);
     assert.match(pages[1].text, /Oppgave 2/);
@@ -238,7 +243,14 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       ["Oppgave 1", "Oppgave 2"],
     );
     await engine("task_select", { id: tasks[0].id });
-    assert.deepEqual(await inputs(), ["a)", "2 + 3", "A := (1, 2)", "b)", "x^2 = 4"]);
+    assert.deepEqual(await inputs(), [
+      "a)",
+      "2 + 3",
+      "A := (1, 2)",
+      "b)",
+      "x^2 = 4",
+      "u := [3, 4]",
+    ]);
     await engine("task_select", { id: tasks[1].id });
     assert.deepEqual(await inputs(), ["a)", "1 + 1"]);
     const view = await engine("delivery_view");

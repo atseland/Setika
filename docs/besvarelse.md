@@ -369,3 +369,17 @@ Agentens valg (forslag, ikke avklart med brukeren):
   (`file.pythonImageMissing`, `file.pythonImageNotPng`) i stedet for å miste bildet.
 - Bildene hentes etter id (fingeravtrykk av PNG-en) med `answer_python_image`; er kjøringen
   byttet ut i mellomtiden, gir det `python.imageGone`, ikke feil bilde.
+
+## Sannsynlighet i besvarelsen (B20, 2026-12-14)
+
+Bestemt av brukeren (Q3, O3): «Sett inn i besvarelsen» i sannsynlighetspanelet lagrer utregningen
+som en egen post under den aktive deloppgaven, med flere poster per oppgave. Grafen kommer ikke med.
+
+Bygget slik (agentens valg, ikke avklart med brukeren): posten er en CAS-rad med feltet `probability`
+(fordeling, parametre, hendelse; `probability/post.rs`, filformat 3.5) som legges nederst i 2D-loggen,
+altså i siste deloppgave. Den er én rad som alle andre: ●/○ i besvarelsen, sletting og angring i CAS,
+og `$n` regner videre med sannsynligheten. Det lagrede svaret er ikke fasit; svaret regnes ut på nytt
+hver gang loggen vises, så posten kan ikke bli utdatert. Posten vises som `Binomisk(20, 0.3): P(X ≥ 8)`
+med svaret skrevet som i CAS-radene (punktum og ti sifre); komma og færre sifre er et valg som gjelder
+alle CAS-radene (E38 26). Kanttilfeller: E38 (25). Test: `tests/it/probability_posts.rs`,
+`e2e/besvarelse.test.mjs`.
