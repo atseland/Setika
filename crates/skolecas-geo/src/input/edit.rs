@@ -66,7 +66,7 @@ impl Construction {
                     {
                         let sides = polygon_sides(c, points);
                         c.redefine(id, definition.clone())?;
-                        sides.into_iter().try_for_each(|side| c.insert(None, side).map(drop))
+                        c.insert_sides(sides).map(drop)
                     }
                     [definition] => c.redefine(id, definition.clone()),
                     [] => Err(no_points()),

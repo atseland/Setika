@@ -550,3 +550,156 @@ fn a3_the_figure_does_not_depend_on_the_graphics_view() {
     rpc(&mut host, "set_view_state", update);
     assert_eq!(figure(&mut host, Some("a"))["bounds"], before);
 }
+
+/// Gjør aksene i grafikken ulike (B25): målestokken loddrett per vannrett blir `ratio`.
+fn stretch(host: &mut Host, ratio: f64) {
+    let mut settings = rpc(host, "view_state", json!({}))["settings"].clone();
+    settings["graphics"]["lockRatio"] = json!((ratio - 1.0).abs() < 1e-9);
+    settings["graphics"]["ratio"] = json!(ratio);
+    rpc(host, "set_settings", json!({ "settings": settings }));
+}
+
+fn units_per_px(figure: &Value, width_px: f64, height_px: f64) -> (f64, f64) {
+    let b = |k: &str| figure["bounds"][k].as_f64().unwrap();
+    ((b("xmax") - b("xmin")) / width_px, (b("ymax") - b("ymin")) / height_px)
+}
+
+/// B25: et strukket utsnitt lagres med dokumentet, og figuren i besvarelsen og PDF-en er den samme
+/// etter åpning. Målestokken loddrett er da `ratio` ganger den vannrette.
+#[test]
+fn b25_a_stretched_view_is_saved_and_gives_the_same_figure_in_the_answer_and_the_pdf() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    for text in ["a)", "c := Sirkel((0, 0), 5)", "A := (30, 3)"] {
+        put(&mut host.session, text);
+    }
+    let even = figure(&mut host, Some("a"));
+    stretch(&mut host, 4.0);
+    let tall = figure(&mut host, Some("a"));
+    assert_ne!(even["svg"], tall["svg"]);
+    // Enhetene er fire ganger lengre loddrett enn vannrett, så figuren rommer fire ganger mer
+    // loddrett i enheter per piksel enn vannrett i forhold til 1:1.
+    let (x, y) = units_per_px(&tall, 300.0, 200.0);
+    assert!((x / y - 4.0).abs() < 1e-9, "{tall}");
+    assert!(inside(&tall["bounds"], 30.0, 3.0) && inside(&tall["bounds"], -5.0, -5.0), "{tall}");
+    // Eleven har justert utsnittet (dialogen sender tilbake bounds med bildets proportioner):
+    // utsnittet brukes som det er, også i kallet som tegner.
+    let chosen = json!({ "xmin": -12.0, "xmax": 12.0, "ymin": -2.0, "ymax": 2.0 });
+    rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": chosen }));
+    let adjusted = figure(&mut host, Some("a"));
+    assert_eq!(adjusted["adjusted"], true);
+    let (x, y) = units_per_px(&adjusted, 300.0, 200.0);
+    assert!((x / y - 4.0).abs() < 1e-9, "{adjusted}");
+    // Utsnittet i PDF-en (`delivery_view`) er det samme som figuren i panelet, med bildets mål.
+    let delivery = host.delivery_view().unwrap();
+    let pdf = delivery.tasks[0].sections[0].figure.clone().unwrap();
+    let panel = rpc(
+        &mut host,
+        "answer_figure",
+        json!({ "letter": "a", "widthPx": 264.0, "heightPx": 208.0 }),
+    );
+    assert_eq!(Some(pdf.as_str()), panel["svg"].as_str());
+
+    let path = dir.0.join("strukket.skcas");
+    host.save_to(path.clone()).unwrap();
+    let mut other = Host::new(None);
+    other.open(path).unwrap();
+    assert_eq!(figure(&mut other, Some("a")), adjusted);
+    let again = other.delivery_view().unwrap().tasks[0].sections[0].figure.clone().unwrap();
+    assert_eq!(pdf, again);
+    let settings = rpc(&mut other, "view_state", json!({}))["settings"].clone();
+    assert_eq!(settings["graphics"]["ratio"], 4.0);
+    assert_eq!(settings["graphics"]["lockRatio"], false);
+
+    // «1:1» i grafikken: et justert utsnitt med en sirkel i figuren utvides til 1:1, og «Tilpass»
+    // (ingen lagret valg) gir runde sirkler også.
+    stretch(&mut other, 1.0);
+    let (x, y) = units_per_px(&figure(&mut other, Some("a")), 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9);
+    rpc(&mut other, "answer_set_figure", json!({ "letter": "a", "bounds": null }));
+    let square = figure(&mut other, Some("a"));
+    let (x, y) = units_per_px(&square, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{square}");
+    assert_ne!(square["svg"], adjusted["svg"]);
+}
+
+/// B25: uten strukne akser i grafikken velger figuren selv ulik målestokk når grafen ellers ville
+/// blitt en stripe; strekker eleven aksene, følger figuren dem, og former holder 1:1.
+#[test]
+fn b25_the_fitted_figure_chooses_a_scale_only_when_the_student_has_not() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := x^2 - 4, 0 <= x <= 30"] {
+        put(&mut host.session, text);
+    }
+    let auto = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&auto, 300.0, 200.0);
+    // Grafen fyller figuren: en enhet er mye kortere loddrett enn vannrett.
+    assert!(x / y < 0.1, "{auto}");
+    assert!(inside(&auto["bounds"], 30.0, 896.0) && inside(&auto["bounds"], 0.0, -4.0), "{auto}");
+    // Eleven har selv strukket aksene: figuren følger dem og velger ikke noe annet.
+    stretch(&mut host, 20.0);
+    let tall = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&tall, 300.0, 200.0);
+    assert!((x / y - 20.0).abs() < 1e-9, "{tall}");
+    assert!(inside(&tall["bounds"], 30.0, 896.0) && inside(&tall["bounds"], 0.0, -4.0), "{tall}");
+    // «1:1» i grafikken: figuren velger selv igjen.
+    stretch(&mut host, 1.0);
+    assert_eq!(figure(&mut host, Some("a")), auto);
+    // Med en sirkel i figuren holder den 1:1, selv med samme proporsjoner.
+    put(&mut host.session, "c := Sirkel((15, 0), 15)");
+    let round = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&round, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{round}");
+}
+
+/// B25: et utsnitt eleven justerte mens grafen var en stripe (ikke 1:1), utvides til 1:1 når det
+/// kommer en sirkel til i deloppgaven, og blir stående når eleven selv har strukket aksene.
+#[test]
+fn b25_a_saved_view_is_made_equal_when_a_circle_comes_to_the_answer() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := x^2 - 4, 0 <= x <= 30"] {
+        put(&mut host.session, text);
+    }
+    // Eleven justerer det tilpassede (strekte) utsnittet og trykker «Ferdig».
+    let auto = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&auto, 300.0, 200.0);
+    assert!(x / y < 0.1, "{auto}");
+    rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": auto["bounds"] }));
+    assert_eq!(figure(&mut host, Some("a"))["bounds"], auto["bounds"]);
+    put(&mut host.session, "c := Sirkel((15, 0), 15)");
+    let round = figure(&mut host, Some("a"));
+    assert_eq!(round["adjusted"], true);
+    let (x, y) = units_per_px(&round, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{round}");
+    // Utsnittet er utvidet om det samme midtpunktet, og alt som var med, er fortsatt med.
+    assert!(
+        inside(&round["bounds"], 0.0, -4.0) && inside(&round["bounds"], 30.0, 896.0),
+        "{round}"
+    );
+    // Også i kallet mens eleven justerer, og i PDF-en.
+    let args =
+        json!({ "letter": "a", "bounds": auto["bounds"], "widthPx": 300.0, "heightPx": 200.0 });
+    let trying = rpc(&mut host, "answer_figure", args);
+    let (x, y) = units_per_px(&trying, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{trying}");
+    // Har eleven selv strukket aksene i grafikken, står det lagrede utsnittet som det er.
+    stretch(&mut host, 0.05);
+    assert_eq!(figure(&mut host, Some("a"))["bounds"], auto["bounds"]);
+}
+
+/// A6: sidenavnene i en trekant står i figuren i besvarelsen, og `c^2` er siden overfor C.
+#[test]
+fn a6_the_triangle_sides_are_named_in_the_figure_and_c_is_the_hypotenuse() {
+    let mut host = Host::new(None);
+    for text in ["a)", "A := (0, 0)", "B := (4, 0)", "C := (0, 3)", "t := Mangekant(A, B, C)"] {
+        put(&mut host.session, text);
+    }
+    let svg = figure(&mut host, Some("a"))["svg"].as_str().unwrap().to_owned();
+    for name in ["a", "b", "c"] {
+        assert!(svg.contains(&format!(">{name}</text>")), "{name} mangler i figuren: {svg}");
+    }
+    // Siden overfor C er AB = 4, siden overfor A er BC = 5 og overfor B er CA = 3.
+    put(&mut host.session, "a + 10 b + 100 c");
+    let last = host.session.cas_rows().last().unwrap().clone();
+    assert_eq!(last.output.unwrap().text, "435", "{:?}", last.input);
+}

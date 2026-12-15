@@ -20,7 +20,7 @@ use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{drawable, fitted};
+use crate::render::view_fit::{drawable, fitted, fitted_stretching, has_form};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -225,7 +225,8 @@ impl Session {
     /// Figuren til deloppgaven `letter` i et bilde på `width_px` × `height_px`. Utsnittet er
     /// `bounds` når det er gitt (mens eleven justerer), ellers det eleven har valgt (med mindre
     /// `fitted`, som i «Tilpass»), ellers tilpasset objektene. Utsnittet utvides til bildets
-    /// sideforhold, så sirkler er runde.
+    /// sideforhold, så sirkler er runde, med mindre eleven har strukket aksene i grafikken (B25):
+    /// da følger figuren målestokken loddrett per vannrett som grafikken har.
     pub fn answer_figure(
         &self,
         letter: Option<&str>,
@@ -244,17 +245,37 @@ impl Session {
         let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
         // Et utsnitt som ikke kan tegnes (f.eks. så stort at bredden blir uendelig), gir plass
-        // til det tilpassede.
+        // til det tilpassede. Utsnitt eleven har valgt eller justerer har bildets proportioner
+        // (dialogen sender tilbake det den fikk), og brukes som de er, bortsett fra at det utvides
+        // til 1:1 når figuren har en sirkel eller annen form strekk ville forvrengt (B25), med
+        // mindre eleven selv har strukket aksene i grafikken: et utsnitt som ble tilpasset
+        // en stripe før formen kom til, skal ikke gjøre den oval.
+        let keep_round = self.frame.views.graphics.lock_ratio && has_form(c, &ids);
         let usable = |b: ViewportBounds| {
-            Some(with_aspect(b, width_px, height_px)).filter(|vp| b.is_area() && grid::drawable(vp))
+            let vp = if keep_round {
+                with_aspect(b, width_px, height_px, 1.0)
+            } else {
+                viewport_of(b, width_px, height_px)
+            };
+            Some(vp).filter(|vp| b.is_area() && grid::drawable(vp))
         };
         let chosen = self.frame.figures.get(figure_key(letter)).copied().filter(|_| !fitted_view);
         let chosen = chosen.and_then(usable);
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
-            let fallback = self.frame.views.graphics.viewport;
-            let fit = fitted(c, &ids, width_px / height_px).unwrap_or(fallback);
-            with_aspect(fit, width_px, height_px)
+            let window = width_px / height_px;
+            // Har eleven ikke strukket aksene i grafikken, velger figuren selv målestokk når
+            // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
+            let ratio = self.graphics_ratio();
+            let fit = if self.frame.views.graphics.lock_ratio {
+                fitted_stretching(c, &ids, window, true).map(|f| f.bounds)
+            } else {
+                fitted(c, &ids, window * ratio)
+            };
+            fit.map_or_else(
+                || with_aspect(self.frame.views.graphics.viewport, width_px, height_px, ratio),
+                |b| viewport_of(b, width_px, height_px),
+            )
         });
         let bounds = ViewportBounds { xmin: vp.xmin, xmax: vp.xmax, ymin: vp.ymin, ymax: vp.ymax };
         if ids.is_empty() || !grid::drawable(&vp) {
@@ -267,6 +288,12 @@ impl Session {
         let mut cache = cache.view(c, "graphics");
         list.items.extend(draw::objects(c, &vp, &mut cache, |id| ids.contains(&id)));
         Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })
+    }
+
+    /// Målestokken loddrett per vannrett i grafikken: 1 når forholdet er låst (B25).
+    fn graphics_ratio(&self) -> f64 {
+        let view = &self.frame.views.graphics;
+        if view.lock_ratio { 1.0 } else { view.ratio }
     }
 
     /// Skriv svaret til deloppgaven `letter`. Tom tekst fjerner svaret; det er elevens eget
@@ -310,13 +337,18 @@ impl Session {
     }
 }
 
+/// `bounds` som utsnitt for et bilde på `width_px` × `height_px`, uten å endre grensene.
+fn viewport_of(b: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
+    Viewport { xmin: b.xmin, xmax: b.xmax, ymin: b.ymin, ymax: b.ymax, width_px, height_px }
+}
+
 /// `bounds` utvidet om midten til sideforholdet til et bilde på `width_px` × `height_px`, så en
-/// enhet er like lang begge veier.
-fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
+/// enhet er like lang begge veier når `ratio` er 1. `ratio` er målestokken loddrett per vannrett.
+fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64, ratio: f64) -> Viewport {
     let (cx, cy) =
         (f64::midpoint(bounds.xmin, bounds.xmax), f64::midpoint(bounds.ymin, bounds.ymax));
     let (mut w, mut h) = (bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin);
-    let aspect = width_px / height_px;
+    let aspect = width_px / height_px * ratio;
     if w / h < aspect {
         w = h * aspect;
     } else {
