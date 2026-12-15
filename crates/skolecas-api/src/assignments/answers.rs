@@ -72,6 +72,9 @@ pub struct OrphanAnswer {
 pub struct AnswerView {
     pub attach_sheet: bool,
     pub attach_python: bool,
+    /// Programmene der koden er endret etter siste kjøring, så utskriften i besvarelsen hører til en
+    /// annen kode (`None`: programmet uten deloppgave). Eleven må kjøre på nytt.
+    pub python_outdated: Vec<Option<String>>,
     pub sections: Vec<AnswerSection>,
     /// Svar uten merke, etter bokstav.
     pub orphans: Vec<OrphanAnswer>,
@@ -172,6 +175,13 @@ impl Session {
             missing,
             attach_sheet: self.frame.attach_sheet,
             attach_python: self.frame.attach_python,
+            python_outdated: self
+                .frame
+                .python
+                .iter()
+                .filter(|(_, program)| program.outdated() == Some(true))
+                .map(|(key, _)| Some(key.clone()).filter(|k| !k.is_empty()))
+                .collect(),
         }
     }
 

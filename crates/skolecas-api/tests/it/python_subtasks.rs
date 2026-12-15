@@ -1,0 +1,306 @@
+//! Python som deloppgave (docs/besvarelse.md, B22 A5): hver deloppgave har sin kode og utskriften
+//! fra siste kjøring. Det som sjekkes mest, er at utskriften i besvarelsen alltid hører til koden
+//! som vises: kjør, endre, lagre, åpne på nytt og lever.
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::common::{put, refused, rpc};
+use serde_json::{Value, json};
+use skolecas_api::{DeliveryPython, Host, OUTPUT_EDGE, OUTPUT_SHOWN_WHOLE};
+
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new() -> Self {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!("skolecas-pysub-{}-{n}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).unwrap();
+        TempDir(path)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn set_code(host: &mut Host, letter: Option<&str>, text: &str) -> Value {
+    rpc(host, "python_set_code", json!({ "letter": letter, "text": text }))
+}
+
+fn set_run(host: &mut Host, letter: Option<&str>, code: &str, output: &str) -> Value {
+    rpc(host, "python_set_run", json!({ "letter": letter, "code": code, "output": output }))
+}
+
+/// Programmene som leveres i oppgave 1, med Python lagt ved.
+fn delivered(host: &mut Host) -> Vec<DeliveryPython> {
+    rpc(host, "answer_attachments", json!({ "python": true }));
+    host.delivery_view().unwrap().tasks[0].python.clone().expect("Python er lagt ved")
+}
+
+fn program<'a>(all: &'a [DeliveryPython], letter: Option<&str>) -> &'a DeliveryPython {
+    all.iter().find(|p| p.letter.as_deref() == letter).expect("programmet er med")
+}
+
+fn reopen(host: &mut Host, dir: &TempDir, name: &str) -> Host {
+    let path = dir.0.join(name);
+    host.save_to(path.clone()).unwrap();
+    let mut other = Host::new(None);
+    other.open(path).unwrap();
+    other
+}
+
+#[test]
+fn the_output_follows_the_code_it_came_from_through_edit_save_open_and_rerun() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print(1 + 1)");
+    // Før første kjøring er det ingen utskrift.
+    let before = delivered(&mut host);
+    assert_eq!(program(&before, Some("b")).output, None);
+    // Kjør: utskriften hører til koden.
+    let state = set_run(&mut host, Some("b"), "print(1 + 1)", "2\n");
+    assert_eq!(state, json!({ "ran": true, "outdated": false }));
+    let v = delivered(&mut host);
+    let b = program(&v, Some("b"));
+    assert_eq!((b.code.as_str(), b.outdated), ("print(1 + 1)", false));
+    assert_eq!(b.output.as_ref().unwrap().head, ["2"]);
+    // Endre koden: utskriften beholdes, men merkes utdatert.
+    let state = set_code(&mut host, Some("b"), "print(1 + 2)");
+    assert_eq!(state, json!({ "ran": true, "outdated": true }));
+    let v = delivered(&mut host);
+    let b = program(&v, Some("b"));
+    assert_eq!((b.code.as_str(), b.outdated), ("print(1 + 2)", true));
+    assert_eq!(b.output.as_ref().unwrap().head, ["2"]);
+    assert_eq!(host.session.answer_view().python_outdated, [Some("b".to_string())]);
+    // Lagre og åpne på nytt: det samme, fortsatt utdatert.
+    let mut other = reopen(&mut host, &dir, "a.skcas");
+    let v = delivered(&mut other);
+    let b = program(&v, Some("b"));
+    assert_eq!((b.code.as_str(), b.outdated), ("print(1 + 2)", true));
+    assert_eq!(b.output.as_ref().unwrap().head, ["2"]);
+    // Kjør den nye koden: utskriften er fersk, også etter lagring og åpning.
+    set_run(&mut other, Some("b"), "print(1 + 2)", "3\n");
+    let v = delivered(&mut other);
+    assert!(!program(&v, Some("b")).outdated);
+    let mut third = reopen(&mut other, &dir, "b.skcas");
+    let v = delivered(&mut third);
+    let b = program(&v, Some("b"));
+    assert_eq!((b.code.as_str(), b.outdated), ("print(1 + 2)", false));
+    assert_eq!(b.output.as_ref().unwrap().head, ["3"]);
+    assert!(third.session.answer_view().python_outdated.is_empty());
+}
+
+#[test]
+fn a_run_that_finishes_late_does_not_overwrite_newer_code_and_is_outdated() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("a"), "print('ny')");
+    // Kjøringen startet med en eldre kode og ble ferdig etter at eleven skrev videre.
+    let state = set_run(&mut host, Some("a"), "print('gammel')", "gammel\n");
+    assert_eq!(state, json!({ "ran": true, "outdated": true }));
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "a" }))["text"], "print('ny')");
+    // Skrives koden tilbake til den som kjørte, er utskriften igjen den riktige.
+    let state = set_code(&mut host, Some("a"), "print('gammel')");
+    assert_eq!(state, json!({ "ran": true, "outdated": false }));
+}
+
+#[test]
+fn a_failed_run_stores_the_error_message_as_the_output() {
+    let mut host = Host::new(None);
+    let code = "x = 1 / 0";
+    set_code(&mut host, None, code);
+    let message = "ZeroDivisionError: division by zero\n";
+    set_run(&mut host, None, code, message);
+    let v = delivered(&mut host);
+    let main = program(&v, None);
+    assert_eq!(main.output.as_ref().unwrap().head, ["ZeroDivisionError: division by zero"]);
+    assert!(!main.outdated);
+}
+
+#[test]
+fn each_subtask_has_its_own_code_and_output() {
+    let mut host = Host::new(None);
+    set_code(&mut host, None, "print('hele')");
+    set_code(&mut host, Some("a"), "print('a')");
+    set_code(&mut host, Some("b"), "print('b')");
+    set_run(&mut host, Some("a"), "print('a')", "a\n");
+    let v = delivered(&mut host);
+    assert_eq!(
+        v.iter().map(|p| p.letter.as_deref()).collect::<Vec<_>>(),
+        [None, Some("a"), Some("b")]
+    );
+    assert!(program(&v, None).output.is_none());
+    assert_eq!(program(&v, Some("a")).output.as_ref().unwrap().head, ["a"]);
+    assert!(program(&v, Some("b")).output.is_none());
+    // Å endre b rører ikke a.
+    set_code(&mut host, Some("b"), "print('b2')");
+    let v = delivered(&mut host);
+    assert!(!program(&v, Some("a")).outdated);
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "b" }))["text"], "print('b2')");
+    assert_eq!(rpc(&mut host, "python_code", json!({}))["text"], "print('hele')");
+    // En bokstav som ikke er en deloppgave, avvises.
+    assert_eq!(
+        refused(&mut host, "python_set_code", json!({ "letter": "B", "text": "x" })),
+        "answer.badLetter"
+    );
+    assert_eq!(refused(&mut host, "python_code", json!({ "letter": "../a" })), "answer.badLetter");
+}
+
+#[test]
+fn the_output_is_clipped_for_display_but_stored_whole() {
+    let lines = |n: usize| (1..=n).map(|i| format!("linje {i}\n")).collect::<String>();
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("a"), "for i in range(200): print(i)");
+    // 20 linjer vises hele, også med linjeskiftet print gir etter den siste.
+    set_run(&mut host, Some("a"), "for i in range(200): print(i)", &lines(OUTPUT_SHOWN_WHOLE));
+    let v = delivered(&mut host);
+    let clip = program(&v, Some("a")).output.clone().unwrap();
+    assert_eq!((clip.head.len(), clip.omitted, clip.tail.len()), (20, 0, 0));
+    assert_eq!(clip.head.last().unwrap(), "linje 20");
+    // 21 linjer: de 5 første, én og tjue minus ti utelatt, de 5 siste.
+    set_run(&mut host, Some("a"), "for i in range(200): print(i)", &lines(21));
+    let v = delivered(&mut host);
+    let clip = program(&v, Some("a")).output.clone().unwrap();
+    assert_eq!(clip.head, (1..=OUTPUT_EDGE).map(|i| format!("linje {i}")).collect::<Vec<_>>());
+    assert_eq!(clip.omitted, 11);
+    assert_eq!(clip.tail, (17..=21).map(|i| format!("linje {i}")).collect::<Vec<_>>());
+    // 200 linjer.
+    set_run(&mut host, Some("a"), "for i in range(200): print(i)", &lines(200));
+    let v = delivered(&mut host);
+    let clip = program(&v, Some("a")).output.clone().unwrap();
+    assert_eq!((clip.head.len(), clip.omitted, clip.tail.len()), (5, 190, 5));
+    assert_eq!(clip.tail.last().unwrap(), "linje 200");
+    // Den lagrede utskriften er hel.
+    let doc = host.to_document().unwrap();
+    assert_eq!(doc.tasks[0].python["a"].run.as_ref().unwrap().output, lines(200));
+    // Uten linjeskift til slutt er det samme antall linjer; en tom linje teller; ingenting er ingen linjer.
+    set_run(
+        &mut host,
+        Some("a"),
+        "for i in range(200): print(i)",
+        &lines(20).trim_end().to_string(),
+    );
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, Some("a")).output.as_ref().unwrap().omitted, 0);
+    set_run(&mut host, Some("a"), "for i in range(200): print(i)", &format!("{}\n", lines(20)));
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, Some("a")).output.as_ref().unwrap().omitted, 11);
+    set_run(&mut host, Some("a"), "for i in range(200): print(i)", "");
+    let v = delivered(&mut host);
+    let clip = program(&v, Some("a")).output.clone().unwrap();
+    assert_eq!((clip.head.len(), clip.omitted, clip.tail.len()), (0, 0, 0));
+}
+
+#[test]
+fn an_output_over_the_limit_is_refused_and_the_old_one_stays() {
+    let mut host = Host::new(None);
+    set_code(&mut host, None, "print(1)");
+    set_run(&mut host, None, "print(1)", "1\n");
+    let big = "x".repeat((1 << 20) + 1);
+    let args = json!({ "code": "print(1)", "output": big });
+    assert_eq!(refused(&mut host, "python_set_run", args), "python.outputTooLarge");
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, None).output.as_ref().unwrap().head, ["1"]);
+}
+
+#[test]
+fn clearing_the_code_removes_the_program_and_its_output_and_the_answer_stays() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print(1)");
+    set_run(&mut host, Some("b"), "print(1)", "1\n");
+    rpc(&mut host, "answer_set", json!({ "letter": "b", "text": "Svaret er 1." }));
+    // Python alene gjør b til en deloppgave, med neste bokstav etter den.
+    let subtasks = host.session.subtasks();
+    assert_eq!(
+        subtasks.groups.iter().filter_map(|g| g.letter.as_deref()).collect::<Vec<_>>(),
+        ["b"]
+    );
+    assert_eq!(subtasks.next.as_deref(), Some("c"));
+    assert_eq!(host.session.answer_view().sections[0].answer.as_deref(), Some("Svaret er 1."));
+    // Sletter eleven koden, er programmet og utskriften borte, men svaret blir stående (P4).
+    let state = set_code(&mut host, Some("b"), "");
+    assert_eq!(state, json!({ "ran": false, "outdated": false }));
+    assert!(host.to_document().unwrap().tasks[0].python.is_empty());
+    let view = host.session.answer_view();
+    assert!(view.sections.is_empty());
+    assert_eq!(view.orphans.len(), 1);
+    assert_eq!(view.orphans[0].text, "Svaret er 1.");
+    // En utskrift som kommer sent etter at koden ble tømt, har ingenting å høre til.
+    let state = set_run(&mut host, Some("b"), "print(1)", "1\n");
+    assert_eq!(state, json!({ "ran": false, "outdated": false }));
+    assert!(host.to_document().unwrap().tasks[0].python.is_empty());
+}
+
+#[test]
+fn deleting_the_marker_row_keeps_the_subtask_while_it_has_python() {
+    let mut host = Host::new(None);
+    for text in ["a)", "1 + 1", "b)", "2 + 2"] {
+        put(&mut host.session, text);
+    }
+    set_code(&mut host, Some("b"), "print(4)");
+    set_run(&mut host, Some("b"), "print(4)", "4\n");
+    rpc(&mut host, "answer_set", json!({ "letter": "b", "text": "Fire." }));
+    rpc(&mut host, "cas_delete", json!({ "row": 3 }));
+    rpc(&mut host, "cas_delete", json!({ "row": 3 }));
+    let view = host.session.answer_view();
+    let b = view.sections.iter().find(|s| s.letter.as_deref() == Some("b")).expect("b står");
+    assert_eq!((b.answer.as_deref(), b.rows.len()), (Some("Fire."), 0));
+    assert!(view.orphans.is_empty());
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, Some("b")).output.as_ref().unwrap().head, ["4"]);
+}
+
+#[test]
+fn renaming_a_subtask_moves_its_program_and_undo_moves_it_back() {
+    let mut host = Host::new(None);
+    put(&mut host.session, "c)");
+    set_code(&mut host, Some("c"), "print('c')");
+    set_run(&mut host, Some("c"), "print('c')", "c\n");
+    let rename = |h: &mut Host, from: &str, to: &str| {
+        rpc(h, "sheet_style", json!({ "range": from, "property": "rename", "value": to }))
+    };
+    assert!(rename(&mut host, "c", "b")["error"].is_null());
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "c" }))["text"], "");
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "b" }))["text"], "print('c')");
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, Some("b")).output.as_ref().unwrap().head, ["c"]);
+    assert!(host.session.undo());
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "c" }))["text"], "print('c')");
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "b" }))["text"], "");
+    assert!(host.session.redo());
+    // Begge har kode: byttet nektes, og ingenting flyttes.
+    put(&mut host.session, "a)");
+    set_code(&mut host, Some("a"), "print('a')");
+    assert_eq!(rename(&mut host, "a", "b")["error"]["code"], "python.mergeConflict");
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "a" }))["text"], "print('a')");
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "b" }))["text"], "print('c')");
+}
+
+#[test]
+fn only_the_attached_programs_are_delivered() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("a"), "print(1)");
+    assert!(host.delivery_view().unwrap().tasks[0].python.is_none());
+    rpc(&mut host, "answer_attachments", json!({ "python": true }));
+    assert_eq!(host.delivery_view().unwrap().tasks[0].python.as_ref().unwrap().len(), 1);
+    // Valget og programmene hører til oppgaven.
+    rpc(&mut host, "task_add", json!({}));
+    let second = host.delivery_view().unwrap();
+    assert!(second.tasks[1].python.is_none());
+    assert_eq!(second.tasks[0].python.as_ref().unwrap().len(), 1);
+}
+
+#[test]
+fn a_file_with_a_program_under_a_key_that_is_not_a_subtask_is_refused() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("a"), "print(1)");
+    let mut doc = host.to_document().unwrap();
+    let program = doc.tasks[0].python.remove("a").unwrap();
+    doc.tasks[0].python.insert("../x".into(), program);
+    assert!(skolecas_doc::to_bytes(&doc).is_err());
+}

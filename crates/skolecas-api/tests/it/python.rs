@@ -110,17 +110,17 @@ fn the_program_survives_save_open_backup_and_new_document() {
     // «Nytt» gir et dokument uten Python.
     other.new_document().unwrap();
     assert_eq!(code(&mut other), "");
-    assert_eq!(other.to_document().unwrap().tasks[0].python, None);
+    assert!(other.to_document().unwrap().tasks[0].python.is_empty());
 
     let mut host = Host::new(None);
     let path = dir.join("uten.skcas");
     host.save_to(path.clone()).unwrap();
     let saved = skolecas_doc::load(&path).unwrap();
-    assert_eq!(saved.tasks[0].python, None);
+    assert!(saved.tasks[0].python.is_empty());
     let mut other = Host::new(None);
     other.open(path).unwrap();
     assert_eq!(code(&mut other), "");
-    assert_eq!(other.to_document().unwrap().tasks[0].python, None);
+    assert!(other.to_document().unwrap().tasks[0].python.is_empty());
 }
 
 #[test]

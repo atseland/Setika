@@ -637,6 +637,8 @@
   "error.python.noSeries": "Ingen serier å sende til grafikken",
   "error.python.tooManySeries": "For mange serier: høyst {max} om gangen",
   "error.python.emptySeries": "Serie {number} har ingen endelige punkter",
+  "error.python.mergeConflict": "Begge deloppgavene har Python-kode. Fjern den ene først.",
+  "error.python.outputTooLarge": "Utskriften er over {max} MiB og lagres ikke",
   "error.file.contentTooLarge": "innholdet er over {max} MiB",
   "error.file.fileTooLarge": "filen er over {max} MiB",
   "error.file.entryTooLarge": "{name} er over {max} MiB utpakket",
