@@ -23,8 +23,8 @@ use skolecas_geo::{angles, symbolic};
 /// Feilene motoren gir for en kommando som bygger en figur: den regner ikke med punkter som skal
 /// konstrueres, likninger som argument, tekst plassert i figuren, en regresjon den ikke kjenner
 /// eller lister den ikke tar (`Histogram` med klassegrenser og frekvenser, L4-C-5).
-pub(super) const FIGURE_ERRORS: [&str; 5] =
-    ["cas.notList", "cas.notPoint", "cas.notRelation", "cas.notText", "fit.input"];
+pub(super) const FIGURE_ERRORS: [&str; 6] =
+    ["cas.notList", "cas.notPoint", "cas.notRelation", "cas.notText", "cas.usage", "fit.input"];
 
 /// Motoren kunne ikke regne raden fordi den lager en figur (`Midtpunkt(A, B)`, `Kule(O, 2)`,
 /// `Farge(A, "red")`): et kall til en kommando i registeret som ikke bare er en CAS-kommando, med

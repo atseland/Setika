@@ -15,6 +15,7 @@ use crate::condition::Assumptions;
 use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::matrix::{self, Operation};
+use crate::riemann::Rule;
 use crate::school::{self, Helper};
 use crate::solve::{Domain, Solution};
 
@@ -57,6 +58,9 @@ enum Command {
     Taylor,
     School(Helper),
     Ode,
+    Asymptote,
+    StandardForm,
+    StepSum(Rule),
 }
 
 /// Operasjonen i kommandoregisteret ([`skolecas_expr::commands`]) som den motoren her utfører.
@@ -105,6 +109,11 @@ fn command(op: CasOp) -> Command {
         CasOp::ArithmeticSum => Command::School(Helper::ArithmeticSum),
         CasOp::GeometricTerm => Command::School(Helper::GeometricTerm),
         CasOp::GeometricSum => Command::School(Helper::GeometricSum),
+        CasOp::FunctionAsymptote => Command::Asymptote,
+        CasOp::StandardForm => Command::StandardForm,
+        CasOp::LowerSum => Command::StepSum(Rule::Lower),
+        CasOp::UpperSum => Command::StepSum(Rule::Upper),
+        CasOp::TrapezoidRule => Command::StepSum(Rule::Trapezoid),
     }
 }
 

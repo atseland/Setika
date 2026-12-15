@@ -19,6 +19,7 @@
 mod analysis;
 mod angle;
 mod arith;
+mod asymptote;
 mod budget;
 mod calculus;
 mod command;
@@ -49,7 +50,9 @@ mod placeholder;
 mod precise;
 mod rational_series;
 mod reduce;
+mod riemann;
 mod school;
+mod scientific;
 mod series;
 mod sign;
 mod simplify;
@@ -406,6 +409,11 @@ pub fn has_pole(expr: &Expr, var: &str, a: f64, b: f64) -> Result<bool> {
             true,
         ))
     })
+}
+
+/// Mangler funksjonen definisjon et sted i `[a, b]`, også mellom endene?
+pub fn has_domain_gap(expr: &Expr, var: &str, a: f64, b: f64) -> Result<bool> {
+    budget::run(&[expr], || Ok(integrate::definite::domain_gap(&domain_of(expr, var)?, var, a, b)))
 }
 
 /// Lokale topp- og bunnpunkter i det indre av definisjonsmengden.

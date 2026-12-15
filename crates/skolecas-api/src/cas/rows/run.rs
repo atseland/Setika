@@ -181,6 +181,7 @@ pub(super) fn run(
     // Fordelinger regnet ut i svaret er desimaltall i begge modusene (L4-C-3).
     let decimal_row = distributions.get()
         || mode != CasMode::Numeric
+            && !engine::calls(&expr, CasOp::StandardForm)
             && (approximate
                 || skolecas_cas::has_decimal(&expr)
                 || used.iter().any(|n| {

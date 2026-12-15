@@ -321,6 +321,7 @@ pub(super) fn wrong_list_arity(expr: &Expr, definitions: &Definitions) -> bool {
                     | ListOp::Sort
                     | ListOp::Reverse
                     | ListOp::Unique
+                    | ListOp::Mode
                     | ListOp::Filter
                     | ListOp::Take
                     | ListOp::Join
