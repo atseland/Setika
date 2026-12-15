@@ -418,3 +418,18 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     put(&mut s, "t := 2");
     assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "(5, -2, 5)");
 }
+
+#[test]
+fn a_matrix_times_a_point_is_not_a_number_times_a_point() {
+    // F7: bare et tall (eller en skalar) ganger et punkt er feil; en matrise ganger et punkt er
+    // regning, med matrisen gitt ved navn eller skrevet rett inn.
+    let mut s = session_on(SurfaceKind::Space);
+    put(&mut s, "A := [[0, -1, 0], [1, 0, 0], [0, 0, 1]]");
+    assert_eq!(run(&mut s, "Q := A*(2, 3, 4)"), "Q = (-3, 2, 4)");
+    // Uten navn får punktet et automatisk navn.
+    assert!(run(&mut s, "A*(2, 3, 4)").ends_with(" = (-3, 2, 4)"));
+    assert!(run(&mut s, "[[0, -1, 0], [1, 0, 0], [0, 0, 1]]*(2, 3, 4)").ends_with(" = (-3, 2, 4)"));
+    // Tall ganger punkt er fortsatt en feil med forslaget.
+    assert_eq!(run(&mut s, "2*(1, 2, 3)"), "ERR space.pointTimesNumber");
+    assert_eq!(run(&mut s, "t*(1, 2, 3)"), "ERR space.pointTimesNumber");
+}

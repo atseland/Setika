@@ -289,7 +289,8 @@ fn row_text(expr: &Expr) -> String {
 
 /// Uttrykket med punktet i et produkt av et tall og et punkt (`t*(2, 0, 1)`) skrevet som vektor
 /// (`t*[2, 0, 1]`). `None` når uttrykket ikke har et slikt produkt. Et punkt ganget med et tall
-/// har ingen mening; vektoren har.
+/// har ingen mening; vektoren har. En matrise ganget med et punkt (`A*(2, 3, 4)`) er noe annet og
+/// rører vi ikke; navn på matriser er byttet ut med matrisen før raden kommer hit.
 fn bracketed(expr: &Expr) -> Option<Expr> {
     let triple = |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 3);
     let vector = |e: &Expr| match e {
@@ -298,6 +299,7 @@ fn bracketed(expr: &Expr) -> Option<Expr> {
     };
     if let Expr::Binary { op: BinaryOp::Mul, lhs, rhs } = expr
         && (triple(lhs) != triple(rhs))
+        && !matches!(**(if triple(lhs) { rhs } else { lhs }), Expr::Matrix(_))
     {
         let (left, right) = if triple(lhs) {
             (vector(lhs), (**rhs).clone())

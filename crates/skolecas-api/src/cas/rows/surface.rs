@@ -8,8 +8,8 @@ use super::reading::{UNKNOWNS, is_check, known_name};
 use super::references::{placeholders, rewrite};
 use super::removal::removal;
 use super::row::Row;
-use crate::cas::engine::SymbolicCas;
 use crate::cas::engine::{self};
+use crate::cas::engine::{Definition, Definitions, SymbolicCas};
 use crate::{ErrorDto, RowOfferDto};
 use skolecas_doc::AnswerForm;
 use skolecas_expr::Message;
@@ -29,11 +29,23 @@ pub(super) fn room_error(
     saved: &Row,
     expr: &Expr,
     locals: &Locals,
+    definitions: &Definitions,
 ) -> Option<Message> {
     let check = is_check(saved);
     let bound = |name: &str| UNKNOWNS.contains(&name) && (check || known_name(name, c, locals));
+    // Et navn på en matrise er matrisen, så `A*(2, 3, 4)` ikke leses som tall ganger punkt.
+    let matrix = |name: &str| match definitions.get(name) {
+        Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() && matches!(piece.value, Expr::Matrix(_)) => {
+                Some(piece.value.clone())
+            }
+            _ => None,
+        },
+        _ => None,
+    };
     let seen = rewrite(expr, &|e| match e {
         Expr::Symbol(name) if bound(name) => Some(Expr::symbol(format!("{name}_bound"))),
+        Expr::Symbol(name) => matrix(name),
         _ => None,
     });
     c.check_room(&engine::with_command(saved.mode, &seen)).err().map(|e| e.message())
