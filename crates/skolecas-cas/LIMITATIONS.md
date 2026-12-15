@@ -217,6 +217,26 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   For polynomer av partallsgrad fra 8 til 64 prøves også A² − B² når graden til B²
   er mindre enn graden til A og A og B har heltallskoeffisienter.
   Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet.
+* `Forenkle` slår sammen logaritmer bare når alle argumentene er positive rasjonale tall med samme
+  grunntall (`ln(2) + ln(3)` blir `ln(6)`, `ln(6) - ln(2)` blir `ln(3)`); `ln(x) + ln(y)` står urørt, fordi
+  det ikke gjelder for alle x og y. `Utvid` skriver ut `sin` og `cos` av en sum med 2–4 ledd
+  (`sin(x + y)`), men ikke av et multiplum (`sin(2x)`), og ikke i gradmodus (`Utvid(sin(x + 30))`
+  står uendret).
+* Tredjegradslikninger med tre irrasjonale reelle røtter (`x^3 - 3x + 1 = 0`) gir desimaltall; formelen
+  for dem går via komplekse tall. Med en rasjonal rot er svaret eksakt. `Løs(acos(x) - 2 asin(x) = pi; x)` gir
+  desimaltallet `x = -0.5` fra det numeriske søket, og `sin(π/12)` regnes ikke ut til rotform.
+* Fortegnskrav for to trigonometriske funksjoner på et intervall (`Løs(cos(x) < 0, sin(x) > 0, 0 <= x <
+  2pi; x)`) og likningssystem med vilkår (`p > 0, q > 0`) løses ved å prøve de eksakte løsningene mot
+  vilkårene. Kommer løsningene fra et numerisk søk, gis svaret som desimaltall.
+* Midtpunkt, sentrum, linjelikning og avstand punkt–linje i planet og midtpunkt i rommet gis eksakt når
+  inndataene er hele tall eller brøker (`(5/2, 4)`, `y = -2x/3 - 1/3`); med desimaltall eller et punkt
+  som er dratt, står svaret som desimaltall. `Midtpunkt(Segment(A, B))` skrevet inni en annen kommando
+  gir desimaltall.
+* `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk når nevneren er høyst 1000
+  (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
+  en sum eller et produkt). Sannsynlighetspanelet er uendret.
+* Integral av `abs(...)` med nullpunkter som ikke kan skrives eksakt gir et kort desimaltall, ikke en
+  brøk med mange sifre.
 * Matriser tegnes ikke som egne figurer. For `A := [[1,2],[3,4]]` virker
   `f(x) := Determinant(A)*x`. Bruk `A*[[1],[2]]` for et kolonneprodukt.
   I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
