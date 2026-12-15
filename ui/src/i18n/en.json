@@ -119,7 +119,7 @@
   "web.keep.unavailable": "The browser does not let SkoleCAS keep your document while you work. If something happens to the page, it is gone. Save it as a file regularly.",
   "web.keep.writeFailed": "SkoleCAS cannot keep the document in the browser (storage is full or blocked). If something happens to the page, it is gone. Save it as a file now.",
   "web.keep.restoreFailed": "SkoleCAS had no room to restore the copy. It is still in the browser. Download it instead.",
-  "web.keep.removed": "{n} older copies were deleted from the browser: SkoleCAS keeps at most five copies from tabs that crashed, and none older than 14 days.",
+  "web.keep.removed": "{n} older copies were deleted from the browser: SkoleCAS keeps at most five copies from tabs that crashed, and none older than one day.",
   "web.recover.title": "Restore your work?",
   "web.recover.text": "A SkoleCAS tab was not closed properly, and the document was kept in the browser. Restore it, or download it as a file. If you close a tab yourself, the document is deleted from the browser.",
   "web.recover.busy": "This window has unsaved work, which restoring would overwrite. Choose “Not now” and open SkoleCAS in a new tab, or download the copy.",

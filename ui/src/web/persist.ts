@@ -13,8 +13,8 @@ import type { Snapshot } from "./protocol";
 export const MAX_ORPHANS = 5;
 /** Mest samlet størrelse på de forlatte kopiene, i byte. */
 export const MAX_ORPHAN_BYTES = 128 * 1024 * 1024;
-/** Så gamle forlatte kopier slettes (skolemaskiner deles). */
-export const MAX_ORPHAN_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+/** Forlatte kopier sist skrevet for lenger siden enn dette, slettes (brukerens valg 2026-12-15, Q41). */
+export const MAX_ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
 /** Så lenge en markør fra `pagehide` venter før kopien slettes: en annen fane kan være midt i en omlasting. */
 const CLOSED_GRACE_MS = 60 * 1000;
 /** Så ofte en åpen fane rydder kopiene til lukkede faner. */

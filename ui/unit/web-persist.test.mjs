@@ -191,6 +191,19 @@ describe("kopier fra krasj", () => {
     assert.equal((await load()).orphans.length, 1);
   });
 
+  // Q41 (brukerens valg): en dag.
+  it("tilbyr en kopi i en dag, og sletter den etterpå", async () => {
+    await (await working("a")).crash();
+    later = 23 * HOUR;
+    const second = await load();
+    assert.equal(second.orphans.length, 1);
+    await second.crash();
+    later = 25 * HOUR;
+    const third = await load();
+    assert.deepEqual([third.orphans, third.removed], [[], 1]);
+    assert.deepEqual(await titles(), []);
+  });
+
   it("en flytting som feiler, lar originalen stå", async () => {
     await (await working("a")).crash();
     const second = await load();

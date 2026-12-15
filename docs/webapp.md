@@ -46,7 +46,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 
 `e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres nå også i webmodus.
 
-Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs` 53 av 53 i Chromium, 52 og
+Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs` 59 av 59 i Chromium, 58 og
 1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11.
 
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
@@ -140,7 +140,8 @@ Brukerens valg (Q21, E36 (1), E39): nettleseren husker arbeidet mens fanen lever
 tilstand, og hver er en egen versjon av appen, også når samme fil er åpnet i begge; lukkes fanen
 med bekreftelse, slettes dataene fra den økten, med advarsel og tilbud om å laste ned; krasjer
 nettleseren, blir dataene liggende og tilbys ved neste oppstart, rett i en dialog. Alt nedenfor om
-*hvordan* er implementererens forslag (mekanismen, grensene, tidene), ikke brukerens valg.
+*hvordan* er implementererens forslag (mekanismen, grensene, tidene), ikke brukerens valg, unntatt
+fristen for krasjkopier (1 dag, Q41).
 
 **Hva som huskes:** det motoren tar i kopien (`Snapshot`, 300 ms etter siste endring; lastes siden
 før det, er den siste endringen borte): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
@@ -202,8 +203,10 @@ til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slett
 - Ingenting forlater nettleseren. Kopiene ligger på maskinen til eleven som brukte den; på en delt
   skolemaskin kan neste bruker i samme nettleserprofil se tilbudet om gjenoppretting (se grensene).
 
-**Grenser (forslag, i `persist.ts`):** høyst 5 forlatte kopier (`MAX_ORPHANS`), høyst 128 MiB samlet
-(`MAX_ORPHAN_BYTES`) og høyst 14 dager gamle (`MAX_ORPHAN_AGE_MS`). Ved start slettes de eldste
+**Grenser (i `persist.ts`; antall og størrelse er forslag):** høyst 5 forlatte kopier (`MAX_ORPHANS`), høyst 128 MiB samlet
+(`MAX_ORPHAN_BYTES`). Fristen på 1 dag (`MAX_ORPHAN_AGE_MS`) er brukerens valg (Q41, 2026-12-15:
+«en kræsj følges gjerne opp raskt i etterkant»); den regnes fra siste skrevne kopi, for krasjtidspunktet
+er ikke kjent. Ved start slettes de eldste
 først til grensene holder, og dialogen (eller et varsel, når ingenting er igjen å tilby) sier «N eldre
 kopier ble slettet». Kopiene til faner som lever, teller ikke, og en enkelt kopi kan være 32 MiB
 (filgrensen).
