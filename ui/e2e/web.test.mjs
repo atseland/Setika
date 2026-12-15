@@ -684,7 +684,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       const ask = dialog("Lagre endringene?");
       await ask.waitFor();
       await ask.getByRole("button", { name: "Lagre", exact: true }).click();
-      await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra den lagrede filen");
+      // Først når dokumentet er byttet ut (c finnes også i dokumentet før byttet).
+      await ask.waitFor({ state: "detached" });
+      await t.idle();
+      assert.equal((await t.named("c"))?.text, "c = 1", "c fra den lagrede filen");
       assert.equal((await t.named("a"))?.text, "a = 5");
       assert.deepEqual(await shown(), saved, "ikke den gamle versjonen vist som lagret");
     });
