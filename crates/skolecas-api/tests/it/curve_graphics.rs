@@ -425,12 +425,16 @@ fn a_curve_written_as_arithmetic_keeps_its_parameter_and_follows_sliders() {
         assert_eq!(value(&mut s, "Punkt(r(3))"), before, "{definition}");
         assert!(s.set_slider(k, 2.0, None));
         assert_eq!(value(&mut s, "Punkt(r(3))"), after, "{definition}");
-        let ys: Vec<f64> = if surface == Space {
-            drawn3(&s, "r").iter().map(|p| f64::from(p[1])).collect()
+        // Selve tegningen: x = 1 + 2t og y = 2 + t, så linjen følger `k` og er ikke ett punkt.
+        let points: Vec<[f64; 2]> = if surface == Space {
+            drawn3(&s, "r").iter().map(|p| [f64::from(p[0]), f64::from(p[1])]).collect()
         } else {
-            drawn(&s, "r").iter().map(|p| p[1]).collect()
+            drawn(&s, "r")
         };
-        assert!(ys.windows(2).any(|w| (w[0] - w[1]).abs() > 1e-6), "{definition}: {ys:?}");
+        for [x, y] in &points {
+            assert!((x - 1.0 - 2.0 * (y - 2.0)).abs() < 1e-4, "{definition}: ({x}, {y})");
+        }
+        assert!(points.iter().any(|p| (p[1] - points[0][1]).abs() > 1.0), "{definition}");
     }
 }
 

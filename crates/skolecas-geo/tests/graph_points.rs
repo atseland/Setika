@@ -346,3 +346,31 @@ fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
     assert!(!c.is_draggable_point(free) && !c.is_movable(free));
     assert!(c.drag_point(free, 1.0, 1.0).is_err());
 }
+
+/// Parameteren og tallene i en romkurve skrevet som regnestykke står som navn, også når det finnes
+/// et synlig tall med samme navn (B27).
+#[test]
+fn a_space_curve_written_as_arithmetic_keeps_its_parameter() {
+    let mut c = Construction::new_space();
+    input(&mut c, "t := 2");
+    input(&mut c, "k := 3");
+    let written = c.parse("(1, 2, 3) + t*[k, 1, 1]").unwrap();
+    let coordinates = c.curve_coordinates(&written, "t").expect("koordinater");
+    let free = coordinates.free_symbols();
+    assert!(free.contains("t") && free.contains("k"), "{coordinates:?}");
+}
+
+/// En åpen ende trekkes ett steg inn, finere når intervallet er smalere enn steget (B27).
+#[test]
+fn the_slider_over_a_curve_parameter_stays_inside_open_ends() {
+    let c = Construction::new();
+    let limits = |domain: &str| {
+        let domain = c.parse(domain).unwrap();
+        let slider = c.curve_parameter_slider(Some(&domain), "t");
+        (slider.min, slider.max)
+    };
+    assert_eq!(limits("2 < t < 4"), (2.01, 3.99));
+    assert_eq!(limits("2 <= t <= 4"), (2.0, 4.0));
+    let (min, max) = limits("0 < t < 0.01");
+    assert!(min > 0.0 && max < 0.01 && min < max, "{min} {max}");
+}
