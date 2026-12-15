@@ -11,7 +11,7 @@ import { setTool } from "../state/layout";
 import { flushView, holdView, loadView } from "../state/prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "../state";
 import { inform, warnUser } from "../state/toast";
-import { carriesFiles, droppedDocument, type Dropped } from "../web/files";
+import { carriesFiles, droppedDocument, type Dropped, pickOpenDocument } from "../web/files";
 import {
   EngineFailure,
   EngineUnavailable,
@@ -245,8 +245,35 @@ export function replacing(action: () => Promise<unknown>) {
 export const newDocument = () => replacing(api.newDocument);
 export const openDocument = (path: string | null = null) => {
   if (!examRules().readFiles) inform(() => t("exam.noOpen"));
+  else if (path === null && webFileAccess()) void openPicked();
   else replacing(() => api.open(path));
 };
+
+let picking = false;
+
+/**
+ * Webappen med File System Access (E39, orkestratorens forslag): filvelgeren vises først, mens
+ * klikket på Åpne har brukeraktivering. Først når eleven har valgt en fil, kommer spørsmålet om
+ * ulagrede endringer; lagringsdialogen der bruker opp en egen aktivering, så den kan ikke ta
+ * velgeren fra Åpne. Valgt fil åpnes som et slipp (`openDropped`). Avbrutt velger gjør ingenting.
+ */
+async function openPicked() {
+  if (picking) return;
+  picking = true;
+  try {
+    const picked = await pickOpenDocument();
+    if (picked === "expired")
+      inform(() => t("file.pickerExpired"), "error", {
+        action: { label: () => t("file.openFile"), run: () => openDocument() },
+      });
+    else if (picked) openDropped(picked);
+  } catch (reason) {
+    logError(reason);
+    warnFailed("open.failed", reason);
+  } finally {
+    picking = false;
+  }
+}
 
 /**
  * Webappen: åpne et dokument eleven slapp på siden, som Fil > Åpne: samme eksamensregel, spørsmål

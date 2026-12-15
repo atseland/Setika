@@ -216,6 +216,7 @@
   "file.save": "Save",
   "file.saveAs": "Save as …",
   "file.pickerExpired": "The browser did not show the file picker because SkoleCAS was busy for too long after the click. Try again.",
+  "file.openFile": "Open file",
   "file.dropNotDocument": "Only SkoleCAS documents (.skcas) can be dropped here. Use the File menu for other files.",
   "file.webNoFile": "the engine produced no file",
   "file.recent": "Open “{name}”",
