@@ -112,6 +112,7 @@
   "replace.downloadNo": "No, keep the document",
   "save.downloadText": "The browser has started downloading “{name}”. Check that the file is saved. Until you answer yes, the document counts as unsaved.",
   "save.downloadNo": "No, not saved",
+  "graphics.fitAll": "Show all",
   "graphics.zoomIn": "Zoom in",
   "graphics.zoomOut": "Zoom out",
   "graphics.home": "Initial view",

@@ -89,7 +89,7 @@ pub use error::GeoError;
 pub use expression::LimitReached;
 pub use geom::Point2;
 pub(crate) use geom::Vec2;
-pub use graph::{GraphEnd, GraphFeatures, Turning};
+pub use graph::{GraphEnd, GraphFeatures, GraphFrame, Turning};
 pub(crate) use inline::InlineDef;
 pub use input::{Sliders, Suggestion};
 pub use inputs::SampleKey;

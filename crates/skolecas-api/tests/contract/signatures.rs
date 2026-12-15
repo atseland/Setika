@@ -17,6 +17,7 @@ const CLIPBOARD: &str = "skolecas-api/src/panels/sheet/clipboard.rs";
 const CONIC: &str = "skolecas-api/src/render/conic.rs";
 const DELIVERY: &str = "skolecas-api/src/assignments/delivery.rs";
 const EXPORT: &str = "skolecas-api/src/render/export.rs";
+const FIT: &str = "skolecas-api/src/render/fit.rs";
 const FLOW: &str = "skolecas-api/src/flow.rs";
 const LATEX: &str = "skolecas-api/src/latex_input.rs";
 const SETTINGS_RPC: &str = "skolecas-api/src/settings_rpc.rs";
@@ -202,6 +203,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("tool_value", of(RPC, "Text"), "ToolResult"),
     sig("trace_clear", of(TRACE, "Clear"), "bool"),
     sig("trace_info", Args::None, "TraceInfo"),
+    sig("view_fit", of(FIT, "Fit"), "Option<ViewportBounds>"),
     sig("trace_keep", of(TRACE, "Keep"), "TraceInfo"),
     sig("ui_snapshot", of("skolecas-api/src/snapshot.rs", "Arguments"), "Snapshot"),
     sig("undo", Args::None, "bool"),

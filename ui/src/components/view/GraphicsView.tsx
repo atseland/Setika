@@ -15,7 +15,7 @@ import { t } from "../../i18n";
 import { app, tool } from "../../state/layout";
 import { docSettings, ratioOf } from "../../state/prefs";
 import { render, type Camera, type Size } from "../../canvas/render";
-import { change, newGesture, objects } from "../../state";
+import { change, fail, newGesture, objects } from "../../state";
 import { colors } from "../../state/theme";
 import { click, picked, pickObject } from "../../toolbox/tools";
 import { marked } from "../../state/selection";
@@ -157,6 +157,13 @@ export default function GraphicsView(props: { view: ViewId }) {
     size,
   );
   const home = () => setCamera(HOME);
+  /** «Vis alt»: motoren regner rammen (samme regel som figuren i besvarelsen). */
+  async function fitAll() {
+    const s = size();
+    if (s.width < 1 || s.height < 1) return;
+    const bounds = await api.viewFit(s.width, s.height, ratioOf(view));
+    if (bounds) setCamera(cameraFor(bounds, s));
+  }
 
   const pointers = graphicsPointers({
     canvas: () => canvas,
@@ -263,6 +270,7 @@ export default function GraphicsView(props: { view: ViewId }) {
         <ViewCorner
           view={view}
           onHome={home}
+          onFit={() => void fitAll().catch(fail)}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}
         />

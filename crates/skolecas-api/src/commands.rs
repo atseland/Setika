@@ -32,6 +32,7 @@ pub enum Route {
     Conic,
     CustomTools,
     Delivery,
+    Fit,
     Flow,
     Help,
     LatexInput,
@@ -139,6 +140,7 @@ registry! {
         "task_list" => Tasks,
         "tool_preview" => Core,
         "trace_info" => Trace,
+        "view_fit" => Fit,
         "ui_snapshot" => Snapshot,
         "view_state" => Settings,
     }

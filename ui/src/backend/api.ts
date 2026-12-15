@@ -109,6 +109,9 @@ export const api = {
   refreshPending: () => call("refresh_pending"),
   pick: (x: number, y: number, unitsPerPx: number) => call("pick", { x, y, unitsPerPx }),
   drawList: (view: ViewId, viewport: Viewport) => call("draw_list", { view, viewport }),
+  /** Utsnittet som viser alt i en visning på `widthPx` × `heightPx`; `null` når ingenting vises. */
+  viewFit: (widthPx: number, heightPx: number, ratio: number) =>
+    call("view_fit", { widthPx, heightPx, ratio }),
   suggestions: (id: number) => call("suggestions", { id }),
   applySuggestion: (id: number, key: string) => call("apply_suggestion", { id, key }),
   undo: () => call("undo"),

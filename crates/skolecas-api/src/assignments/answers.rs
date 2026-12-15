@@ -12,10 +12,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skolecas_doc::{MAX_ANSWER_CHARS, ViewportBounds, is_subtask_letter};
 use skolecas_expr::{Message, msg};
-use skolecas_geo::{ConicShape, Construction, ObjectId, Shape};
+use skolecas_geo::ObjectId;
 
 use crate::perf::DrawCache;
 use crate::render::draw;
+use crate::render::fit::{drawable, fitted};
 use crate::render::grid;
 use crate::render::svg;
 use crate::storage::document;
@@ -24,12 +25,6 @@ use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
 
 /// Største figur som tegnes, i piksler per side.
 const MAX_FIGURE_PX: f64 = 4096.0;
-/// Minste bredde og høyde et tilpasset utsnitt får, i enheter; ett punkt alene gir ellers et
-/// tomt utsnitt.
-const MIN_SPAN: f64 = 4.0;
-/// Luft rundt objektene i et tilpasset utsnitt, som andel av bredden og høyden på hver side.
-const MARGIN: f64 = 0.15;
-
 /// Er raden med i besvarelsen når eleven ikke har valgt (P5)? Rader med feil er ute, resten inne.
 pub(crate) fn included_by_rule(row: &CasRowDto) -> bool {
     row.status != CasStatus::Error
@@ -236,7 +231,8 @@ impl Session {
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
             let fallback = self.frame.views.graphics.viewport;
-            with_aspect(fitted(c, &ids, fallback, width_px / height_px), width_px, height_px)
+            let fit = fitted(c, &ids, width_px / height_px).unwrap_or(fallback);
+            with_aspect(fit, width_px, height_px)
         });
         let bounds = ViewportBounds { xmin: vp.xmin, xmax: vp.xmax, ymin: vp.ymin, ymax: vp.ymax };
         if ids.is_empty() || !grid::drawable(&vp) {
@@ -290,110 +286,6 @@ impl Session {
         }
         Ok(())
     }
-}
-
-/// Kan objektet tegnes i figuren: vises det, og er det noe som kan tegnes (ikke tall og glidere)?
-fn drawable(c: &Construction, id: ObjectId) -> bool {
-    c.get(id).is_some_and(|o| c.is_shown(id) && crate::cas::rows::drawable(o))
-}
-
-/// Punktene som avgrenser en form. Linjer og stråler har ingen ende, og kurver regnes ut av
-/// utsnittet; de gir bare punktet de går gjennom. Ellipser og buer gir ytterpunktene sine,
-/// hyperbler og parabler toppunktene.
-fn anchors(shape: &Shape, out: &mut Vec<(f64, f64)>) {
-    let mut add = |p: skolecas_geo::Point2| out.push((p.x, p.y));
-    match shape {
-        Shape::Point { position } => add(*position),
-        Shape::Line { .. } => {}
-        Shape::Ray { origin, .. } => add(*origin),
-        Shape::Segment { from, to } | Shape::Vector { from, to } => {
-            add(*from);
-            add(*to);
-        }
-        Shape::Circle { center, radius } => {
-            add(skolecas_geo::Point2 { x: center.x - radius, y: center.y - radius });
-            add(skolecas_geo::Point2 { x: center.x + radius, y: center.y + radius });
-        }
-        Shape::Polygon { points } => points.iter().copied().for_each(add),
-        Shape::Angle { vertex, .. } => add(*vertex),
-        Shape::Conic { conic } => match &conic.shape {
-            ConicShape::Ellipse { center, axis, a, b } => {
-                // Rammen om en dreid ellipse: halvbredden er √((a·uₓ)² + (b·u_y)²), og omvendt.
-                let length = axis.x.hypot(axis.y);
-                let (ux, uy) = (axis.x / length, axis.y / length);
-                let half_x = (a * ux).hypot(b * uy);
-                let half_y = (a * uy).hypot(b * ux);
-                out.push((center.x - half_x, center.y - half_y));
-                out.push((center.x + half_x, center.y + half_y));
-            }
-            ConicShape::Hyperbola { center, axis, a, .. } => {
-                let length = axis.x.hypot(axis.y);
-                let (dx, dy) = (axis.x / length * a, axis.y / length * a);
-                out.push((center.x - dx, center.y - dy));
-                out.push((center.x + dx, center.y + dy));
-            }
-            ConicShape::Parabola { vertex, .. } | ConicShape::Point(vertex) => add(*vertex),
-            ConicShape::Lines(_) | ConicShape::Empty => {}
-        },
-        Shape::Path { lines } => lines.iter().flatten().copied().for_each(add),
-        Shape::Arc { arc } => {
-            // Nok punkter langs buen til at rammen bommer med under en promille av radien.
-            const STEPS: u32 = 64;
-            (0..=STEPS).for_each(|i| add(arc.at(f64::from(i) / f64::from(STEPS))));
-            if arc.sector {
-                add(arc.center);
-            }
-        }
-    }
-}
-
-/// Utsnittet tilpasset objektene `ids`: rammen rundt punktene, hjørnene og endene deres, med
-/// luft rundt. Ta med nullpunkt og ekstremalpunkt på grafer. Uten holdepunkter
-/// brukes utsnittet eleven har i grafikken.
-fn fitted(
-    c: &Construction,
-    ids: &BTreeSet<ObjectId>,
-    fallback: ViewportBounds,
-    aspect: f64,
-) -> ViewportBounds {
-    let mut points = Vec::new();
-    let mut extra = Vec::new();
-    for id in ids {
-        if c.get(*id).is_some_and(|o| o.kind.may_be_graph()) {
-            let before = points.len();
-            if let Some(features) = c.graph_features(*id, Some((fallback.xmin, fallback.xmax))) {
-                points.extend(features.zeros.into_iter().map(|x| (x, 0.)));
-                points.extend(features.turning.into_iter().map(|t| (t.at.x, t.at.y)));
-            }
-            if points.len() == before {
-                extra.extend(c.graph_anchor(*id, fallback.xmin, fallback.xmax));
-            }
-        }
-        for primitive in c.primitives_of(*id) {
-            anchors(&primitive.shape, &mut points);
-        }
-    }
-    // Uten særpunkter eller geometriske objekter beholdes elevens utsnitt.
-    if !points.is_empty() {
-        points.extend(extra);
-    }
-    points.retain(|(x, y)| x.is_finite() && y.is_finite());
-    let Some(&(x, y)) = points.first() else { return fallback };
-    let (mut xmin, mut xmax, mut ymin, mut ymax) = (x, x, y, y);
-    for &(x, y) in &points {
-        (xmin, xmax, ymin, ymax) = (xmin.min(x), xmax.max(x), ymin.min(y), ymax.max(y));
-    }
-    let (cx, cy) = (f64::midpoint(xmin, xmax), f64::midpoint(ymin, ymax));
-    let w = (xmax - xmin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN);
-    let h = (ymax - ymin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN);
-    let (w, h) = if w / h < aspect { (h * aspect, h) } else { (w, w / aspect) };
-    let fit = ViewportBounds {
-        xmin: cx - w / 2.0,
-        xmax: cx + w / 2.0,
-        ymin: cy - h / 2.0,
-        ymax: cy + h / 2.0,
-    };
-    if fit.is_area() { fit } else { fallback }
 }
 
 /// `bounds` utvidet om midten til sideforholdet til et bilde på `width_px` × `height_px`, så en

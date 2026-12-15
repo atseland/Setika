@@ -173,6 +173,7 @@ export type Command =
   | "undo_at"
   | "update_object"
   | "vector_form"
+  | "view_fit"
   | "view_state";
 
 /** Kommandoer som kan vise en filvelger. */
