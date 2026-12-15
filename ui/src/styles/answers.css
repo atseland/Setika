@@ -289,3 +289,15 @@
 .answer-attachments legend {font-weight:600;padding:0;}
 .answer-attachments label {display:flex;align-items:center;gap:6px;cursor:pointer;}
 .answer-space {width:100%; display:block; margin:8px 0;}
+
+.answer-python {margin:8px 0;}
+.answer-python h4 {margin:6px 0 2px;font-size:1em;}
+.answer-code {
+  margin:0;padding:6px 8px;
+  font:14px/1.4 var(--font-mono),monospace;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+  max-height:16em;overflow:auto;
+  background:var(--papir);
+}
+.answer-omitted {color:var(--blekk-dempet);}
+.answer-python-outdated {margin:2px 0;font-style:italic;}

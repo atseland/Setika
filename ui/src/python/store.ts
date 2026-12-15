@@ -1,5 +1,5 @@
-// Alt Python-delappen lagrer eller henter utenfra: programmet i den valgte oppgaven (som hører til
-// dokumentet i Rust; ett per oppgave), filvelgere og eksport (Rust åpner systemets dialoger), og
+// Alt Python-delappen lagrer eller henter utenfra: programmene i den valgte oppgaven (som hører til
+// dokumentet i Rust; ett uten deloppgave og ett per deloppgave), utskriften fra siste kjøring, filvelgere og eksport (Rust åpner systemets dialoger), og
 // bildekopiering. Panelet bruker bare denne modulen; visningsvalgene ligger i
 // `AppSettings.python` (se components/pythonSettings.ts). Ingenting havner i `localStorage`: koden
 // bor bare i dokumentet, så eksamensmodus og «Ny» virker som for resten av appen.
@@ -11,9 +11,15 @@ import { call, logError } from "../backend/transport";
 /** Navnet programmet har når det eksporteres. */
 export const MAIN_FILE = "main.py";
 
+/** Programmet uten deloppgave. Ellers deloppgavens bokstav (`"b"`). */
+export type Letter = string;
+const arg = (letter: Letter) => (letter === "" ? null : letter);
+
 const api = {
-  code: () => call("python_code"),
-  setCode: (text: string) => call("python_set_code", { text }),
+  code: (letter: Letter) => call("python_code", { letter: arg(letter) }),
+  setCode: (letter: Letter, text: string) => call("python_set_code", { letter: arg(letter), text }),
+  setRun: (letter: Letter, code: string, output: string) =>
+    call("python_set_run", { letter: arg(letter), code, output }),
   open: () => call("python_open_file"),
   exportFile: (name: string, text: string) => call("python_export_file", { name, text }),
   saveBytes: (name: string, base64: string) => call("python_save_bytes", { name, base64 }),
@@ -21,19 +27,34 @@ const api = {
 
 // -- Programmet ---------------------------------------------------------------------------------
 
+/** Hva Rust har lagret fra siste kjøring av programmet som vises: kjørt, og om koden er endret
+ * siden (da hører utskriften i besvarelsen til en annen kode). Rust avgjør; panelet viser det. */
+export interface RunState {
+  ran: boolean;
+  outdated: boolean;
+}
+
 /** Programmet Rust avviste sist (og avvisningen), til et nyere er lagret. Programmet i panelet er
  * da nyere enn dokumentet: det ligger her så det ikke går tapt om panelet bygges opp på nytt. */
-let rejected: { text: string; reason: unknown } | null = null;
+let rejected: { letter: Letter; text: string; reason: unknown } | null = null;
 
-/** Programmet i oppgaven; `null` når den ikke har Python ennå. Et avvist utkast går foran. */
-export async function loadPython(): Promise<string | null> {
-  if (rejected) return rejected.text;
-  const text = (await api.code()).text;
-  return text === "" ? null : text;
+/** Programmet til deloppgaven slik det er lagret (eller utkastet Rust avviste); `null` når
+ * deloppgaven ikke har Python ennå. */
+export async function loadPython(letter: Letter): Promise<{ text: string | null; run: RunState }> {
+  if (rejected && rejected.letter === letter) return { text: rejected.text, run: noRun };
+  const stored = await api.code(letter);
+  return {
+    text: stored.text === "" ? null : stored.text,
+    run: { ran: stored.ran, outdated: stored.outdated },
+  };
 }
+
+const noRun: RunState = { ran: false, outdated: false };
 
 /** Er det et utkast Rust har avvist, som ikke er lagret i dokumentet? */
 export const pythonRejected = () => rejected !== null;
+/** Bokstaven til utkastet Rust har avvist. */
+export const rejectedLetter = () => rejected?.letter ?? null;
 
 // -- Lukking ----------------------------------------------------------------------------------
 // Rust avgjør alene om vinduet kan lukkes uten spørsmål, og ser bare sitt eget dokument. Panelet
@@ -56,24 +77,31 @@ export function checkBeforeClosing() {
   );
 }
 
-const send = coalescing(async (text: string) => {
+const send = coalescing(async (letter: Letter, text: string) => {
+  let state: RunState;
   try {
-    await api.setCode(text);
+    state = await api.setCode(letter, text);
   } catch (reason) {
     // Utkastet beholdes; feilen leveres til den som ba om lagringen og til alle som venter på den.
-    rejected = { text, reason };
+    rejected = { letter, text, reason };
     return;
   }
   rejected = null;
+  latest = state;
   // Dokumentet er blitt ulagret; vis det i topplinjen.
   await refresh();
 });
 
-/** Lagre programmet. Samles, så bare det nyeste sendes når flere kommer tett. Feiler med Rusts
- * melding når programmet avvises (for stort). */
-export async function savePython(text: string): Promise<void> {
-  await send(text);
+/** Det Rust svarte på siste lagring av koden. */
+let latest: RunState | null = null;
+
+/** Lagre programmet til deloppgaven. Samles, så bare det nyeste sendes når flere kommer tett; en
+ * som venter på en annen deloppgave, må være lagret før eleven bytter (`pythonSaved`). Feiler med
+ * Rusts melding når programmet avvises (for stort). */
+export async function savePython(letter: Letter, text: string): Promise<RunState | null> {
+  await send(letter, text);
   if (rejected) throw rejected.reason;
+  return latest;
 }
 
 /** Løses når alt som er bedt lagret, er lagret. Feiler så lenge det nyeste utkastet er avvist. */
@@ -82,11 +110,27 @@ export async function pythonSaved(): Promise<void> {
   if (rejected) throw rejected.reason;
 }
 
+/** Lagre utskriften fra en kjøring av `code`. Koden i dokumentet røres ikke: Rust sammenligner den
+ * med `code` og avgjør om utskriften er utdatert. Det som er bedt lagret, er lagret først, så
+ * utskriften ikke kommer før koden den hører til. */
+export async function savePythonRun(
+  letter: Letter,
+  code: string,
+  output: string,
+): Promise<RunState> {
+  await send.idle();
+  const state = await api.setRun(letter, code, output);
+  latest = state;
+  await refresh();
+  return state;
+}
+
 // Lagring, åpning og lukking venter på det som er sendt; et nytt dokument kaster det som står i kø.
 onPendingEdits(pythonSaved);
 onNewDocument(() => {
   send.drop();
   rejected = null;
+  latest = null;
 });
 
 // -- Filvelger og eksport ----------------------------------------------------------------------

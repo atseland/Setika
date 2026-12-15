@@ -177,7 +177,7 @@ impl AppData {
             .tasks
             .iter()
             .enumerate()
-            .filter(|(_, task)| task.python.as_ref().is_some_and(|p| p.missing))
+            .filter(|(_, task)| task.python.values().any(|p| p.missing))
             .map(|(i, _)| i + 1)
             .collect();
         if !tasks.is_empty() {

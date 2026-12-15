@@ -29,6 +29,9 @@ pub const MAX_TASKS: usize = 200;
 pub const MAX_TASK_NAME_CHARS: usize = 100;
 /// Største Python-program, utpakket (UTF-8).
 pub const MAX_PYTHON_FILE_BYTES: u64 = 1 << 20;
+/// Største utskrift et Python-program lagrer fra siste kjøring (UTF-8). Utskriften kuttes aldri;
+/// en som er større, lagres ikke.
+pub const MAX_PYTHON_OUTPUT_BYTES: usize = 1 << 20;
 /// Lengste felt i toppteksten (kandidatnummer, fag, dato), i tegn.
 pub const MAX_HEADER_CHARS: usize = 100;
 /// Lengste tekstsvar til én deloppgave, i tegn.
@@ -92,8 +95,8 @@ pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
     }
     for (index, task) in document.tasks.iter().enumerate() {
         check_task(task)?;
-        if let Some(program) = &task.python {
-            check_python(index, &program.text)?;
+        for (key, program) in &task.python {
+            check_python(index, key, program)?;
         }
     }
     Ok(())
@@ -119,16 +122,34 @@ fn check_task(task: &Task) -> Result<(), DocError> {
     Ok(())
 }
 
-/// Størrelsen på Python-programmet i oppgave nummer `index` (fra 0).
-pub(crate) fn check_python(index: usize, text: &str) -> Result<(), DocError> {
-    if text.len() as u64 > MAX_PYTHON_FILE_BYTES {
-        return Err(python_too_large(index));
+/// Nøkkelen og størrelsen på Python-programmet `key` i oppgave nummer `index` (fra 0). Nøkkelen
+/// blir en del av navnet i arkivet, så en som ikke er `""` eller en bokstav, avvises.
+pub(crate) fn check_python(
+    index: usize,
+    key: &str,
+    program: &PythonProgram,
+) -> Result<(), DocError> {
+    if !key.is_empty() && !is_subtask_letter(key) {
+        return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
+    }
+    if program.text.len() as u64 > MAX_PYTHON_FILE_BYTES {
+        return Err(python_too_large(index, key));
+    }
+    if let Some(run) = &program.run
+        && run.output.len() > MAX_PYTHON_OUTPUT_BYTES
+    {
+        let name = format!("{} ({})", PythonProgram::entry_name(index, key), "utskrift");
+        return Err(too_large(msg!(
+            "file.entryTooLarge",
+            name = name,
+            max = MAX_PYTHON_OUTPUT_BYTES >> 20
+        )));
     }
     Ok(())
 }
 
-pub(crate) fn python_too_large(index: usize) -> DocError {
-    let name = PythonProgram::entry_name(index);
+pub(crate) fn python_too_large(index: usize, key: &str) -> DocError {
+    let name = PythonProgram::entry_name(index, key);
     too_large(msg!("file.entryTooLarge", name = name, max = MAX_PYTHON_FILE_BYTES >> 20))
 }
 

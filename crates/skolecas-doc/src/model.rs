@@ -46,6 +46,8 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.7: Python-program per deloppgave med utskriften fra siste kjøring (`Task::python` er et
+    /// kart fra bokstav, `PythonProgram::run`).
     /// 3.6: glidere en CAS-rad eier (`CasRow::sliders`, G1).
     /// 3.5: poster fra sannsynlighetspanelet som CAS-rader (`CasRow::probability`, B20).
     /// 3.4: e-notasjon (`2e-3`) i uttrykk er en tierpotens (B18).
@@ -55,7 +57,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 6 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 7 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -138,9 +140,11 @@ pub struct Task {
     /// Egendefinerte verktøy som hører til oppgaven. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom_tools: Option<Value>,
-    /// Python-programmet. Teksten ligger i arkivet (`python/<nr>/main.py`), ikke i JSON-en.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub python: Option<PythonProgram>,
+    /// Python-programmene: nøkkelen `""` er programmet uten deloppgave, ellers bokstaven til
+    /// deloppgaven programmet hører til. Hvert program har sin kode (i arkivet, `python/<nr>/…`)
+    /// og utskriften fra siste kjøring (i JSON-en).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub python: BTreeMap<String, PythonProgram>,
     /// Elevens tekstsvar per deloppgave: bokstaven (`"b"`) til teksten. Et svar slettes aldri av
     /// seg selv; finnes ikke merket lenger, vises det som «Svar uten deloppgave» (P4).
     #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "limits::answers")]
