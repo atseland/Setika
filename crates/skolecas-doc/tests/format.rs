@@ -48,8 +48,25 @@ fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+/// Et arkiv med `document.json` og en PNG til hvert bilde dokumentet nevner, så bare det testen
+/// endrer i JSON-en kan feile.
 fn file_with(document: &Value) -> Vec<u8> {
-    zip_with(&[("document.json", document.to_string().as_bytes())])
+    let json = document.to_string();
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    for (index, task) in document["tasks"].as_array().into_iter().flatten().enumerate() {
+        for (key, program) in task["python"].as_object().into_iter().flatten() {
+            let images = program["run"]["images"].as_array().map_or(0, Vec::len);
+            let folder = if key.is_empty() {
+                format!("python/{}", index + 1)
+            } else {
+                format!("python/{}/{key}", index + 1)
+            };
+            entries.extend((1..=images).map(|n| (format!("{folder}/figur-{n}.png"), png(1, 1))));
+        }
+    }
+    let mut files: Vec<(&str, &[u8])> = vec![("document.json", json.as_bytes())];
+    files.extend(entries.iter().map(|(name, data)| (name.as_str(), data.as_slice())));
+    zip_with(&files)
 }
 
 fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
@@ -240,6 +257,18 @@ fn full_task() -> Task {
             PythonProgram {
                 text: "print('hei æøå')\n".into(),
                 unknown: later("python"),
+                run: Some(PythonRun {
+                    output: "hei\n".into(),
+                    code: python_fingerprint("print('hei æøå')\n"),
+                    images: vec![
+                        PythonImage {
+                            unknown: later("bilde"),
+                            ..PythonImage::from_png(png(3, 2), "Figur 1".into()).unwrap()
+                        },
+                        PythonImage::from_png(png(5, 4), "Tegning".into()).unwrap(),
+                    ],
+                    unknown: later("kjøring"),
+                }),
                 ..PythonProgram::default()
             },
         )]),
@@ -293,7 +322,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 7}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 8}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -841,6 +870,31 @@ fn csv_export_quotes_fields() {
     );
 }
 
+/// Hodet av en PNG (signatur og IHDR); `from_png` leser bare størrelsen derfra.
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
+    png.extend(b"IHDR");
+    png.extend(width.to_be_bytes());
+    png.extend(height.to_be_bytes());
+    png.extend([8, 6, 0, 0, 0]);
+    png
+}
+
+/// Et dokument med ett program som har kjørt og laget `images` bilder.
+fn with_images(count: usize) -> Document {
+    let images = (0..count)
+        .map(|n| PythonImage::from_png(png(10 + n as u32, 7), format!("Figur {}", n + 1)).unwrap())
+        .collect();
+    let mut task = program("plt.show()");
+    task.python.get_mut("").unwrap().run = Some(PythonRun {
+        output: "x\n".into(),
+        code: python_fingerprint("plt.show()"),
+        images,
+        ..PythonRun::default()
+    });
+    single(task)
+}
+
 fn program(text: &str) -> Task {
     Task {
         python: BTreeMap::from([(
@@ -946,4 +1000,72 @@ fn unknown_fields_in_a_saved_python_run_survive_save() {
     assert_eq!(program["run"]["senere"], json!({"x": 1}));
     assert_eq!(program["senereFelt"], json!(true));
     assert_eq!(first(&from_bytes(&saved).unwrap()).python, first(&document).python);
+}
+
+#[test]
+fn python_images_live_in_the_archive_in_the_order_they_were_made() {
+    let document = with_images(3);
+    let bytes = to_bytes(&document).unwrap();
+    let mut zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    for (n, entry) in ["figur-1", "figur-2", "figur-3"].iter().enumerate() {
+        let mut data = Vec::new();
+        zip.by_name(&format!("python/1/{entry}.png")).unwrap().read_to_end(&mut data).unwrap();
+        assert_eq!(data, png(10 + n as u32, 7));
+    }
+    let mut json = String::new();
+    zip.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
+    assert!(!json.contains("iVBOR"), "bytene skal ikke ligge i document.json");
+    let value: Value = serde_json::from_str(&json).unwrap();
+    let images = &value["tasks"][0]["python"][""]["run"]["images"];
+    assert_eq!(images[1], json!({"width": 11, "height": 7, "alt": "Figur 2"}));
+    // Åpnet igjen: samme bilder, i samme rekkefølge, med størrelse lest ut av PNG-en.
+    let opened = from_bytes(&bytes).unwrap();
+    assert_eq!(opened, document);
+    let run = opened.tasks[0].python[""].run.as_ref().unwrap();
+    assert_eq!(run.images.iter().map(|i| i.width).collect::<Vec<_>>(), [10, 11, 12]);
+}
+
+#[test]
+fn a_python_image_without_an_entry_or_without_png_bytes_refuses_the_file() {
+    let bytes = to_bytes(&with_images(2)).unwrap();
+    let json = {
+        let mut zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let mut json = Vec::new();
+        zip.by_name("document.json").unwrap().read_to_end(&mut json).unwrap();
+        json
+    };
+    let main = b"plt.show()".as_slice();
+    let missing = zip_with(&[
+        ("document.json", &json),
+        ("python/1/main.py", main),
+        ("python/1/figur-1.png", &png(10, 7)),
+    ]);
+    let error = format!("{:?}", from_bytes(&missing).unwrap_err());
+    assert!(error.contains("figur-2.png"), "{error}");
+    let not_png = zip_with(&[
+        ("document.json", &json),
+        ("python/1/main.py", main),
+        ("python/1/figur-1.png", b"GIF89a, ikke en PNG, men lang nok til hodet"),
+        ("python/1/figur-2.png", &png(11, 7)),
+    ]);
+    let error = format!("{:?}", from_bytes(&not_png).unwrap_err());
+    assert!(error.contains("figur-1.png"), "{error}");
+}
+
+#[test]
+fn too_many_or_too_large_python_images_are_refused_when_saving_and_opening() {
+    let too_many = with_images(MAX_PYTHON_IMAGES + 1);
+    assert!(to_bytes(&too_many).is_err());
+    let mut big = with_images(1);
+    let run = big.tasks[0].python.get_mut("").unwrap().run.as_mut().unwrap();
+    let mut png = png(4, 4);
+    png.resize(MAX_PYTHON_IMAGE_BYTES + 1, 0);
+    run.images = vec![PythonImage::from_png(png, String::new()).unwrap()];
+    assert!(to_bytes(&big).is_err());
+    // En fil med flere bilder enn grensen i `document.json` avvises før noe pakkes ut.
+    let many: Vec<Value> =
+        (0..=MAX_PYTHON_IMAGES).map(|_| json!({"width": 1, "height": 1})).collect();
+    let value =
+        one_task(json!({"python": {"": {"run": {"output": "", "code": "", "images": many}}}}));
+    assert!(from_bytes(&file_with(&value)).is_err());
 }

@@ -301,3 +301,4 @@
 }
 .answer-omitted {color:var(--blekk-dempet);}
 .answer-python-outdated {margin:2px 0;font-style:italic;}
+.answer-python-image {display:block;max-width:100%;height:auto;margin:6px 0;background:#fff;}

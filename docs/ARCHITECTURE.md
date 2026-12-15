@@ -797,11 +797,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.7** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.8** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
-  utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5). Filer i 2.x avvises med en lesbar melding.
+  utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
@@ -810,6 +811,14 @@ så lagring, angring og navnebytte følger med.
   fingeravtrykket i lagret kjøring er ulikt koden som står nå. `python_set_run` lagrer bare
   utskriften og fingeravtrykket av koden som ble kjørt, ikke koden, så en kjøring som er ferdig
   sent ikke overskriver ny skriving. Utskrift over 1 MiB avvises (`python.outputTooLarge`).
+  **Bilder (B26):** `PythonRun::images` (`PythonImage`: bredde, høyde, alternativtekst) hører til
+  kjøringen; PNG-bytene er `#[serde(skip)]` og ligger i arkivet som
+  `python/<nr>[/<bokstav>]/figur-<i>.png` (lagret uten komprimering). Bredde og høyde leses fra
+  PNG-hodet, id er fingeravtrykk av bytene. `python_set_run` tar utskrift og bilder samlet og
+  avviser hele kjøringen over grensene (`MAX_PYTHON_IMAGES` 10, `MAX_PYTHON_IMAGE_BYTES` 8 MiB;
+  en avvist kjøring gjør den forrige utdatert). `DeliveryPython::images` bærer bare metadata;
+  bytene hentes med `answer_python_image` (kilde, bokstav, id; `python.imageGone` om kjøringen er
+  byttet).
   Visningen kortes i Rust (`clip_output`: over 20 linjer gir 5 første, antall utelatt og 5 siste;
   lagret utskrift er hel). Bokstavene i Python-programmene teller som deloppgaver i `subtasks()`,
   og `rename_subtask` flytter programmet (angre flytter det tilbake; `python.mergeConflict` når

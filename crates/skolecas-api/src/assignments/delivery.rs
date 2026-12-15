@@ -71,6 +71,18 @@ pub struct DeliveryCell {
     pub align: String,
 }
 
+/// Et bilde fra siste kjøring (en figur eller turtle-tegningen). Selve PNG-en hentes med
+/// `answer_python_image` og `id`, så den ikke ligger i hver visning av besvarelsen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeliveryImage {
+    /// Avtrykk av bildet; et nytt bilde har en ny id, så grensesnittet viser aldri et gammelt.
+    pub id: String,
+    pub width: u32,
+    pub height: u32,
+    /// Beskrivelsen en skjermleser leser opp.
+    pub alt: String,
+}
+
 /// Et Python-program i PDF-en: koden og utskriften fra siste kjøring.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,6 +93,9 @@ pub struct DeliveryPython {
     /// Utskriften fra siste kjøring, kuttet for visning ([`clip_output`]); `None` før programmet er
     /// kjørt.
     pub output: Option<OutputClip>,
+    /// Figurene og turtle-tegningen fra siste kjøring, i den rekkefølgen de ble laget; vises under
+    /// utskriften og er utdatert når utskriften er det.
+    pub images: Vec<DeliveryImage>,
     /// Koden er endret etter siste kjøring, så utskriften hører til en annen kode enn den som
     /// vises.
     pub outdated: bool,

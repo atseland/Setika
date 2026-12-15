@@ -1350,6 +1350,7 @@
   "delivery.candidateOnPage": "Candidate {candidate}",
   "delivery.page": "page {n}",
   "delivery.notAnswered": "(not answered)",
+  "delivery.imageBroken": "The image cannot be shown",
   "delivery.output": "Output",
   "delivery.outputOmitted": "⋮ ({n} lines omitted)",
   "delivery.outputOutdated": "The code was changed after the last run",

@@ -20,7 +20,8 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::limits::{
-    self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES, is_subtask_letter,
+    self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES, MAX_PYTHON_IMAGE_BYTES,
+    is_subtask_letter,
 };
 use crate::{DocError, Document, FormatVersion, PythonProgram, Task};
 
@@ -68,6 +69,12 @@ pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
     for (index, task) in document.tasks.iter().enumerate() {
         for (key, program) in &task.python {
             add(&PythonProgram::entry_name(index, key), options, program.text.as_bytes())?;
+            // PNG er allerede pakket; å pakke den en gang til koster tid og gir ingenting.
+            let stored = options.compression_method(CompressionMethod::Stored);
+            let images = program.run.iter().flat_map(|run| &run.images);
+            for (n, image) in images.enumerate() {
+                add(&PythonProgram::image_entry_name(index, key, n), stored, &image.png)?;
+            }
         }
     }
     let bytes = zip.finish().map_err(archive_error)?.into_inner();
@@ -153,13 +160,17 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
     Ok(document)
 }
 
-/// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt og merkes
-/// `missing`, så appen kan si fra; en oppføring på null byte er et tomt program.
+/// Fyll inn teksten i Python-programmene og bildene i siste kjøring fra arkivet. Et program uten
+/// oppføring er tomt og merkes `missing`, så appen kan si fra; en oppføring på null byte er et
+/// tomt program. Et bilde som står i `document.json` uten oppføring, eller som ikke er en PNG,
+/// avviser fila: et bilde skal aldri forsvinne uten at eleven får vite det.
 fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
     if document.tasks.iter().all(|task| task.python.is_empty()) {
         return Ok(());
     }
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
+    // Alle bildene i fila får ikke pakkes ut til mer enn fila selv kan være.
+    let mut image_budget = MAX_FILE_BYTES;
     for (index, task) in document.tasks.iter_mut().enumerate() {
         for (key, program) in &mut task.python {
             // Nøkkelen blir en del av navnet; en som ikke er en bokstav, avvises av `check_counts`
@@ -168,21 +179,51 @@ fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
                 return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
             }
             let name = PythonProgram::entry_name(index, key);
-            let entry = match archive.by_name(&name) {
-                Ok(entry) => entry,
-                Err(ZipError::FileNotFound) => {
-                    program.missing = true;
-                    continue;
+            match archive.by_name(&name) {
+                Ok(entry) => {
+                    let mut data = Vec::new();
+                    entry
+                        .take(MAX_PYTHON_FILE_BYTES + 1)
+                        .read_to_end(&mut data)
+                        .map_err(archive_error)?;
+                    if data.len() as u64 > MAX_PYTHON_FILE_BYTES {
+                        return Err(limits::python_too_large(index, key));
+                    }
+                    program.text = String::from_utf8(data)
+                        .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &name)))?;
                 }
+                Err(ZipError::FileNotFound) => program.missing = true,
                 Err(error) => return Err(archive_error(error)),
-            };
-            let mut data = Vec::new();
-            entry.take(MAX_PYTHON_FILE_BYTES + 1).read_to_end(&mut data).map_err(archive_error)?;
-            if data.len() as u64 > MAX_PYTHON_FILE_BYTES {
-                return Err(limits::python_too_large(index, key));
             }
-            program.text = String::from_utf8(data)
-                .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &name)))?;
+            let Some(run) = &mut program.run else { continue };
+            for (n, image) in run.images.iter_mut().enumerate() {
+                let name = PythonProgram::image_entry_name(index, key, n);
+                let entry = match archive.by_name(&name) {
+                    Ok(entry) => entry,
+                    Err(ZipError::FileNotFound) => {
+                        return Err(DocError::Invalid(msg!(
+                            "file.pythonImageMissing",
+                            name = &name
+                        )));
+                    }
+                    Err(error) => return Err(archive_error(error)),
+                };
+                let room = image_budget.min(MAX_PYTHON_IMAGE_BYTES as u64);
+                let mut data = Vec::new();
+                entry.take(room + 1).read_to_end(&mut data).map_err(archive_error)?;
+                if data.len() as u64 > room {
+                    let max = MAX_PYTHON_IMAGE_BYTES >> 20;
+                    return Err(DocError::TooLarge(msg!(
+                        "file.entryTooLarge",
+                        name = &name,
+                        max = max
+                    )));
+                }
+                image_budget -= data.len() as u64;
+                if !image.load_png(data) {
+                    return Err(DocError::Invalid(msg!("file.pythonImageNotPng", name = &name)));
+                }
+            }
         }
     }
     Ok(())

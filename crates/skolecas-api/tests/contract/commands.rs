@@ -202,6 +202,17 @@ fn reading_commands_change_nothing() {
     for (cell, text) in [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "2"), ("B2", "4")] {
         call(&mut host, "sheet_set", json!({ "cell": cell, "text": text })).expect("celle");
     }
+    // Et Python-program som har kjørt og laget ett bilde, så `answer_python_image` har noe å lese.
+    let code = "plt.show()";
+    call(&mut host, "python_set_code", json!({ "text": code })).expect("program");
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA=";
+    let images = json!([{ "base64": png, "alt": "Figur 1" }]);
+    call(&mut host, "python_set_run", json!({ "code": code, "output": "", "images": images }))
+        .expect("kjøring");
+    call(&mut host, "answer_attachments", json!({ "python": true })).expect("vedlegg");
+    let image = call(&mut host, "answer_view", json!({})).expect("besvarelsen")["python"][0]
+        ["images"][0]["id"]
+        .clone();
     // Det som kan angres og gjøres om, skal begge stå urørt.
     call(&mut host, "cas_eval", json!({ "row": 4, "text": "b = 1", "mode": "exact" }))
         .expect("inndata");
@@ -222,6 +233,9 @@ fn reading_commands_change_nothing() {
         if *command == "answer_scene" {
             args = arguments("scene3", &ids);
             args["source"] = json!(host.task_list().active);
+        }
+        if *command == "answer_python_image" {
+            args = json!({ "source": host.task_list().active, "letter": null, "id": image });
         }
         let reply = call(&mut host, command, args);
         assert!(reply.is_ok(), "{command}: {reply:?}");

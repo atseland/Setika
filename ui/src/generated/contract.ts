@@ -14,6 +14,7 @@ export type Command =
   | "anim_step"
   | "answer_attachments"
   | "answer_figure"
+  | "answer_python_image"
   | "answer_scene"
   | "answer_set"
   | "answer_set_figure"
