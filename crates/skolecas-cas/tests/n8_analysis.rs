@@ -133,6 +133,20 @@ fn a_far_lower_bound_gives_no_closed_form_instead_of_a_long_sum() {
 }
 
 #[test]
+fn a_term_that_is_undefined_in_the_range_before_cancelling_is_undefined() {
+    // Første ledd (n = 1) er 0/0, så rekken har ingen verdi, selv om faktoren forkortes bort.
+    for input in [
+        "Sum((n - 1)/(n^3 - n^2); n, 1, inf)",
+        "Sum((n - 1)/((n - 1) n^2); n, 1, inf)",
+        "Sum((n - 1)/(n^3 - n^2); n, 1, N)",
+    ] {
+        assert_eq!(run(input).0, "cas.undefined", "{input}");
+    }
+    // Fra 2 er alle ledd definerte, og svaret er ζ(2) minus første ledd.
+    assert_eq!(shown("Sum((n - 1)/(n^3 - n^2); n, 2, inf)"), "π^2/6 - 1");
+}
+
+#[test]
 fn alternating_and_half_integer_series() {
     assert_eq!(shown("Sum((-1)^n / n^2; n, 1, inf)"), "-π^2/12");
     assert_eq!(shown("Sum(1/(2 n - 1)^2; n, 1, inf)"), "π^2/8");

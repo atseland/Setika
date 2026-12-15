@@ -145,7 +145,11 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
 fn rational(body: &Expr, var: &str, upper: &Node, from: Option<i64>) -> Result<Option<Expr>> {
     let Some(from) = from else { return Ok(None) };
     let Ok(node) = convert::from_expr(body) else { return Ok(None) };
-    // Nullpunktene i nevneren kontrolleres mot nedre grense i `rational_series`.
+    // Nullpunktene i nevneren kontrolleres mot nedre grense i `rational_series`, men en faktor som
+    // forkortes bort i `simplify` (`(n - 1)/(n^3 - n^2)`) gjør leddet udefinert der den er null.
+    if denominator_vanishes(body, var, from) {
+        return Err(CasError::Undefined);
+    }
     let node = simplify(&node)?;
     let value = if *upper == node::inf() {
         crate::rational_series::infinite(&node, var, from)?
@@ -153,6 +157,42 @@ fn rational(body: &Expr, var: &str, upper: &Node, from: Option<i64>) -> Result<O
         crate::rational_series::finite_symbolic(&node, var, from, upper)?
     };
     value.map(|v| convert::to_expr(&v)).transpose()
+}
+
+/// Er en nevner slik den er skrevet null for et heltall `≥ from`? Bare polynomer i `var` sjekkes.
+fn denominator_vanishes(body: &Expr, var: &str, from: i64) -> bool {
+    fn collect<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+        use skolecas_expr::BinaryOp::{Add, Div, Mul, Sub};
+        match e {
+            Expr::Binary { op: Div, lhs, rhs } => {
+                out.push(rhs);
+                collect(lhs, out);
+                collect(rhs, out);
+            }
+            Expr::Binary { op: Add | Sub | Mul, lhs, rhs } => {
+                collect(lhs, out);
+                collect(rhs, out);
+            }
+            Expr::Unary { expr, .. } => collect(expr, out),
+            _ => {}
+        }
+    }
+    let mut denominators = Vec::new();
+    collect(body, &mut denominators);
+    let x = node::sym(var);
+    denominators.into_iter().any(|d| {
+        let Ok(node) = convert::from_expr(d).and_then(|n| simplify::expand(&n)) else {
+            return false;
+        };
+        let Some(poly) = UPoly::of(&node, &x) else { return false };
+        let (_, factors) = poly.factor();
+        factors.iter().any(|(f, _)| {
+            f.degree() == 1 && {
+                let root = -f.coeff(0) / f.coeff(1);
+                root.is_integer() && root >= BigRational::from_integer(from.into())
+            }
+        })
+    })
 }
 
 /// `b^(αk + β)` med heltallig `α`: kvotienten `b^α` og faktoren `b^β` foran. En ikke-heltallig
