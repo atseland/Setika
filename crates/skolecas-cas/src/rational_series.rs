@@ -21,6 +21,10 @@ use crate::upoly::UPoly;
 /// Høyeste avstand mellom nedre grense og et nullpunkt i nevneren som regnes ut ledd for ledd.
 const MAX_SHIFT: i64 = 200;
 
+/// Høyeste antall ledd som summeres eksakt for å komme fram til nedre grense. Lenger ute gis ingen
+/// lukket form i stedet for en regning uten budsjett.
+const MAX_TERMS: i64 = 300;
+
 fn rat(a: i64, b: i64) -> BigRational {
     BigRational::new(a.into(), b.into())
 }
@@ -183,6 +187,9 @@ pub(crate) fn infinite(term: &Node, var: &str, from: i64) -> Result<Option<Node>
             if m < 1 {
                 return Err(CasError::Undefined);
             }
+            if m > MAX_TERMS {
+                return Ok(None);
+            }
             match alternating {
                 None if k == 1 => {
                     harmonic_sum += &a;
@@ -212,7 +219,9 @@ pub(crate) fn infinite(term: &Node, var: &str, from: i64) -> Result<Option<Node>
         } else if alternating.is_none() && (&s * BigRational::from_integer(2.into())).is_integer() {
             // Halvtallsforskyvning: n + s = j + 1/2.
             let j0 = (BigRational::from_integer(from.into()) + &s - rat(1, 2)).to_integer();
-            let Some(j0) = j0.to_i64().filter(|v| v.abs() <= MAX_SHIFT) else { return Ok(None) };
+            let Some(j0) = j0.to_i64().filter(|v| v.abs() <= MAX_SHIFT.max(MAX_TERMS)) else {
+                return Ok(None);
+            };
             let half = |j: i64| rat(2 * j + 1, 2);
             if k == 1 {
                 half_sum += &a;
@@ -268,6 +277,9 @@ pub(crate) fn finite_symbolic(
         };
         if from + shift < 1 {
             return Err(CasError::Undefined);
+        }
+        if from + shift > MAX_TERMS {
+            return Ok(None);
         }
         rational -= &a * harmonic(from + shift - 1, 1);
         // H(N + s) − H(N): ledd 1/(N + t) for t = 1..=s, eller med minus for negative s.

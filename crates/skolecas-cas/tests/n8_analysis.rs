@@ -60,6 +60,16 @@ fn integrals_of_roots_with_a_square_factor() {
 }
 
 #[test]
+fn an_antiderivative_undefined_where_the_integrand_is_continuous_is_not_given() {
+    // `abs(x)·(…)/x` er 0/0 i x = 0, og integranden er kontinuerlig der.
+    assert_eq!(run("Integral(sqrt(x^2 - 5 x^4); x)").0, "cas.cannotIntegrate");
+    // Et bestemt integral over punktet regnes likevel riktig: 2·(1 − (4/9)^(3/2))/15 = 38/405.
+    assert_eq!(shown("Integral(sqrt(x^2 - 5 x^4); x, -1/3, 1/3)"), "38/405");
+    assert_eq!(shown("Integral(sqrt(x^2 - 5 x^4); x, 0, 1/3)"), "19/405");
+    assert_eq!(shown("Integral(sqrt(x^2 - 5 x^4); x, -1/4, 1/3)"), "46/405 - 11*sqrt(11)/960");
+}
+
+#[test]
 fn a_complex_antiderivative_of_a_real_integrand_is_refused() {
     assert_eq!(run("Integral(sqrt(x^3 - x^2); x)").0, "cas.cannotIntegrate");
 }
@@ -110,6 +120,19 @@ fn zeta_values_and_telescoping_series() {
 }
 
 #[test]
+fn a_far_lower_bound_gives_no_closed_form_instead_of_a_long_sum() {
+    for input in [
+        "Sum(1/n^2; n, 1000000000, inf)",
+        "Sum((-1)^n / n^2; n, 1000000000, inf)",
+        "Sum(1/(2 n - 1)^2; n, 1000000000, inf)",
+    ] {
+        assert_eq!(run(input).0, "cas.noClosedForm", "{input}");
+    }
+    // Under grensen gis svaret som før.
+    assert!(shown("Sum(1/n^2; n, 100, inf)").starts_with("π^2/6 - "));
+}
+
+#[test]
 fn alternating_and_half_integer_series() {
     assert_eq!(shown("Sum((-1)^n / n^2; n, 1, inf)"), "-π^2/12");
     assert_eq!(shown("Sum(1/(2 n - 1)^2; n, 1, inf)"), "π^2/8");
@@ -157,8 +180,17 @@ fn the_type_of_a_point_that_depends_on_the_sign_of_a_parameter_gives_a_code() {
     assert_eq!(run("Ekstremalpunkt(a x^2 e^(-k x))").0, "cas.parameterSign");
     // x = ±sqrt(b) finnes bare for b > 0.
     assert_eq!(run("Toppunkt(x^3 - 3 b x)").0, "cas.parameterSign");
-    // `f'' = 0` i punktet: typen avgjøres ikke av andrederiverten.
-    assert_eq!(run("Bunnpunkt(x^4 + c)").0, "cas.parameterSign");
+    assert_eq!(run("Bunnpunkt(c x^4)").0, "cas.parameterSign");
+}
+
+#[test]
+fn a_flat_point_that_does_not_depend_on_the_parameter_is_classified_by_higher_derivatives() {
+    // `f'' = 0` i x = 0, men `(0, c)` er bunnpunkt for alle `c`.
+    assert_eq!(shown("Bunnpunkt(x^4 + c)"), "{(0, c)}");
+    assert_eq!(shown("Toppunkt(x^4 + c)"), "{}");
+    assert_eq!(shown("Toppunkt(-c^2 x^4)"), "{(0, 0)}");
+    assert_eq!(shown("Terrassepunkt(x^3 + c)"), "{(0, c)}");
+    assert_eq!(shown("Terrassepunkt((x - a)^3)"), "{(a, 0)}");
 }
 
 #[test]

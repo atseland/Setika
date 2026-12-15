@@ -10,6 +10,7 @@ use num_traits::{Signed, ToPrimitive, Zero};
 use crate::arith;
 use crate::calculus::{self, differentiate};
 use crate::constraint::{self, Constraint};
+use crate::convert;
 use crate::error::{CasError, Result, unsupported};
 use crate::node::{self, Node, func1};
 use crate::numeric::{self, Fun};
@@ -72,7 +73,36 @@ pub(crate) fn antiderivative(f: &Node, x: &str) -> Result<Node> {
 /// Siste utvei for en rot med kvadratfaktor under: `sqrt(x² − 3x⁴)` er `abs(x)·sqrt(1 − 3x²)`.
 fn by_square_factor(f: &Node, x: &str) -> Option<Node> {
     let rewritten = simplify(&radical::square_factors(f, x)?).ok()?;
-    attempt(&rewritten, x, 0).or_else(|| abs::indefinite(&rewritten, x)?.ok())
+    let result = attempt(&rewritten, x, 0).or_else(|| abs::indefinite(&rewritten, x)?.ok())?;
+    defined_at_breaks(&result, x).then_some(result)
+}
+
+/// Er svaret definert der en `abs(u)` bytter fortegn? `abs(x)·(…)/x` er null over null i `x = 0`
+/// selv om integranden er kontinuerlig der, og et slikt svar gis ikke som antiderivert. Et bestemt
+/// integral over punktet går om en delt regning (`definite.rs`).
+fn defined_at_breaks(result: &Node, x: &str) -> bool {
+    let arguments = std::cell::RefCell::new(Vec::new());
+    result.any(&|m| {
+        if let Node::Func(name, args) = m
+            && name == "abs"
+            && args.iter().any(|a| a.depends_on(x))
+        {
+            arguments.borrow_mut().extend(args.iter().cloned());
+        }
+        false
+    });
+    let arguments = arguments.into_inner();
+    arguments.iter().all(|u| {
+        let Ok(roots) = convert::to_expr(u).and_then(|e| solve::equation(&e, x, Domain::Real))
+        else {
+            return false;
+        };
+        roots.list.iter().all(|r| {
+            simplify(&result.subs(x, &r.value)).is_ok_and(|v| {
+                v != Node::Undefined && (v.has_symbols() || numeric::value(&v).is_some())
+            })
+        })
+    })
 }
 
 /// Den deriverte av `u` når den er konstant, altså når `u` er lineær i `x`.

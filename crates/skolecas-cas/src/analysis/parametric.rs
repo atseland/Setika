@@ -20,6 +20,9 @@ use crate::sign;
 use crate::simplify::simplify;
 use crate::solve::{self, Domain, Root};
 
+/// Høyeste orden på den deriverte som brukes til å avgjøre typen på et punkt.
+const MAX_ORDER: u32 = 8;
+
 /// Har funksjonen andre frie symboler enn variabelen?
 pub(crate) fn applies(f: &Node, var: &str) -> bool {
     f.symbols().iter().any(|s| s != var)
@@ -110,8 +113,8 @@ fn order_by_value<T>(list: &mut [(Root, T)]) {
     }
 }
 
-/// Topp-, bunn- og terrassepunktene. Typen følger av fortegnet til `f''`; er det ikke bevist fra
-/// formen, avgjør parameterne svaret.
+/// Topp-, bunn- og terrassepunktene. Typen følger av den første deriverte over første orden som ikke
+/// er null i punktet; er fortegnet ikke bevist fra formen, avgjør parameterne svaret.
 pub(crate) fn stationary(
     f: &Node,
     var: &str,
@@ -120,19 +123,30 @@ pub(crate) fn stationary(
     wanted: &[PointKind],
 ) -> Result<Vec<(PointKind, Expr)>> {
     let Some((f, roots)) = zeros(f, var, 1, restricted, domain)? else { return Ok(Vec::new()) };
-    let second = calculus::derivative(&f, var, 2)?;
     let assumed = Assumptions::new();
     let mut found: Vec<(Root, (PointKind, Expr))> = Vec::new();
     for root in roots {
-        let s = simplify(&second.subs(var, &root.value))?;
-        let kind = if s.is_zero() {
-            return unsupported(msg!("cas.parameterSign", names = names(&f, var)));
-        } else if sign::nonneg(&s, &assumed) {
-            PointKind::Minimum
-        } else if sign::nonpos(&s, &assumed) {
-            PointKind::Maximum
-        } else {
-            return unsupported(msg!("cas.parameterSign", names = names(&f, var)));
+        // Første ikke-forsvinnende deriverte av orden `m ≥ 2` i punktet avgjør typen: partall gir
+        // topp eller bunn etter fortegnet, oddetall gir terrasse.
+        let mut kind = None;
+        for order in 2..=MAX_ORDER {
+            let value = simplify(&calculus::derivative(&f, var, order)?.subs(var, &root.value))?;
+            if value.is_zero() {
+                continue;
+            }
+            kind = Some(if order % 2 == 1 {
+                PointKind::Terrace
+            } else if sign::nonneg(&value, &assumed) {
+                PointKind::Minimum
+            } else if sign::nonpos(&value, &assumed) {
+                PointKind::Maximum
+            } else {
+                return unsupported(msg!("cas.parameterSign", names = names(&f, var)));
+            });
+            break;
+        }
+        let Some(kind) = kind else {
+            return unsupported(msg!("cas.derivativeTestUndecided"));
         };
         if let Some(point) = point_with(&root, &f.subs(var, &root.value))? {
             found.push((root, (kind, point)));
