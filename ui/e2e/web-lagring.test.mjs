@@ -332,6 +332,8 @@ describe("Webappen husker dokumentet per fane", {
       await page.reload();
       await ready(page);
       await activate(page);
+      // Mens oppstartens kall er underveis, spør siden uansett (`hasUnsentEdits`); vent til de er ferdige.
+      await page.waitForTimeout(1000);
       assert.equal(await closeAsking(page, true), false, "ingen spørsmål for et tomt dokument");
       await until(() => page.isClosed(), "at fanen lukkes");
       const next = await newTab();

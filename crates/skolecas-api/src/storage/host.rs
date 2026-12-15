@@ -505,6 +505,25 @@ mod tests {
         assert!(second.perspectives().app.is_empty());
     }
 
+    // Webappen: en omlastet, tom side er ikke ulagret; har den innhold, er den det.
+    #[test]
+    fn a_restored_blank_document_is_not_unsaved() {
+        let mut blank = Host::new(None);
+        eval(&mut blank.session, "a = 1");
+        blank.new_document();
+        let mut restored = Host::new(None);
+        restored.restore_copy(&blank.to_document().unwrap()).unwrap();
+        restored.forget_changes_if_blank();
+        assert!(!restored.dirty());
+
+        let mut used = Host::new(None);
+        eval(&mut used.session, "a = 1");
+        let mut restored = Host::new(None);
+        restored.restore_copy(&used.to_document().unwrap()).unwrap();
+        restored.forget_changes_if_blank();
+        assert!(restored.dirty());
+    }
+
     fn temp_file(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("skolecas-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
