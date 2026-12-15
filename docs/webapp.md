@@ -39,13 +39,12 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 - `e2e/web-lagring.test.mjs` prøver lagringen per fane (se «Lagring per fane»): omlasting, to faner,
   lukking med bekreftelse og krasj, i Chromium og WebKit.
 - Tester som prøver noe webappen ikke har, er merket med `webSkip(grunn)` fra harness.
-  PLASSHOLDER-SKIP verktøybiblioteket i datamappen, to tester av lagring og ny åpning
-  (bildetekst; utsnitt og paneler) som venter på tittelen fra filnavnet nedlastingen ikke gir
-  tilbake, og to som laster siden på nytt (språk og skriftstørrelse, dysleksi). Testen av skjulte
-  objekter stopper før omlastingen. Lagring og ny åpning av bildetekst, utsnitt og paneler er derfor
-  ikke prøvd i webappen.
+  Hoppet over: verktøybiblioteket i datamappen og lagring over en fil (`files.test.mjs`), to tester av
+  lagring og ny åpning (bildetekst; utsnitt og paneler, `settings.test.mjs`) som venter på tittelen fra
+  filnavnet nedlastingen ikke gir tilbake, og to i `sheet.test.mjs`. Lagring og ny åpning av bildetekst,
+  utsnitt og paneler gjennom en fil er derfor ikke prøvd i webappen.
 
-`e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen); testen av panelbredden etter omlasting hoppes over (`NO_RELOAD`).
+`e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres nå også i webmodus.
 
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
 
@@ -140,8 +139,8 @@ med bekreftelse, slettes dataene fra den økten, med advarsel og tilbud om å la
 nettleseren, blir dataene liggende og tilbys ved neste oppstart, rett i en dialog. Alt nedenfor om
 *hvordan* er implementererens forslag (mekanismen, grensene, tidene), ikke brukerens valg.
 
-**Hva som huskes:** det motoren tar i kopien (`Snapshot`, 300 ms etter siste endring): dokumentet
-(også ulagrede endringer), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
+**Hva som huskes:** det motoren tar i kopien (`Snapshot`, 300 ms etter siste endring; lastes siden
+før det, er den siste endringen borte): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
 (`extras`, `Host::app_data_copy`), valgt oppgave og tittelen. Etter omlasting står alt som før, men
 dokumentet regnes som ulagret og filhåndtaket er glemt, så Lagre spør hvor filen skal ligge. Angrehistorikken
 er borte, som etter en panic. Nylige filer og sikkerhetskopi (skrivebordsappens datamappe) finnes ikke i webappen. Språket

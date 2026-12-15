@@ -157,6 +157,8 @@ pub fn state() -> String {
         let mut settings = DefaultHasher::new();
         serde_json::to_string(&host.app_settings()).unwrap_or_default().hash(&mut settings);
         serde_json::to_string(&host.app_data_copy().ok()).unwrap_or_default().hash(&mut settings);
+        // Utsnitt, kamera og paneler lagres i dokumentet uten å øke revisjonen.
+        serde_json::to_string(&host.session.view_state()).unwrap_or_default().hash(&mut settings);
         format!(
             "{}:{}:{}:{}",
             host.document_revision(),

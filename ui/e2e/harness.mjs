@@ -115,8 +115,6 @@ export const WEB = process.env.E2E_WEB === "1";
  * i webmodus, ellers `false`.
  */
 export const webSkip = (reason) => WEB && `webappen: ${reason} (docs/webapp.md)`;
-/** Webappen har ingen datamappe og husker verken dokumentet eller appens valg etter omlasting. */
-export const NO_RELOAD = webSkip("husker ingenting etter omlasting");
 
 /**
  * Hvor langt et klikk i grafikkfeltet kan havne fra målet, i enheter: WebKit oppgir pekeren i hele
@@ -973,6 +971,9 @@ export async function start({ args = [], editorClock = false } = {}) {
   /** Last siden på nytt og vent til oppstarten er ferdig. */
   async function reload() {
     await idle();
+    // Webappen tar kopien av økten 300 ms etter siste endring (`web/engine.worker.ts`); en
+    // omlasting før den er skrevet, mister endringen.
+    if (WEB) await page.waitForTimeout(600);
     await page.reload();
     await idle();
   }
