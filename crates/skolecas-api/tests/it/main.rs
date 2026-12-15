@@ -37,6 +37,7 @@ mod display_order;
 mod document_state;
 mod domain;
 mod en_flate_review;
+mod exact_distributions;
 mod exact_measure;
 mod explicit_sliders;
 mod extreme_points;

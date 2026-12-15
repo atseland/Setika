@@ -86,3 +86,36 @@ fn inflection_points_in_a_domain_are_exact() {
     assert_eq!(points("f(x) := x^3/6 - x^2/2, -3 < x < 5"), ["(1, -1/3)"]);
     assert_eq!(points("f(x) := -1/3 x^3 - 1/2 x^2 + 2x, -4 <= x <= 2"), ["(-1/2, -13/12)"]);
 }
+
+#[test]
+fn simplify_combines_logarithms_of_numbers() {
+    for (input, expected) in [
+        ("Forenkle(ln(2) + ln(3))", "ln(6)"),
+        ("Forenkle(ln(30) - ln(5))", "ln(6)"),
+        ("Forenkle(2*ln(3) + ln(2))", "ln(18)"),
+        ("Forenkle(ln(2) + ln(3) + 5)", "5 + ln(6)"),
+        ("Forenkle(lg(2) + lg(5))", "1"),
+        ("Forenkle(ln(1/2) + ln(6))", "ln(3)"),
+        // Et svar som allerede er én logaritme, og ukjente (positive eller ikke), står som de er.
+        ("Forenkle(ln(4))", "2*ln(2)"),
+        ("Forenkle(ln(x) + ln(y))", "ln(x) + ln(y)"),
+        ("Forenkle(ln(2) + x*ln(3))", "x*ln(3) + ln(2)"),
+    ] {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}
+
+#[test]
+fn expand_writes_sine_and_cosine_of_sums() {
+    for (input, expected) in [
+        ("Utvid(sin(x + y))", "cos(x)*sin(y) + cos(y)*sin(x)"),
+        ("Utvid(cos(x + y))", "cos(x)*cos(y) - sin(x)*sin(y)"),
+        ("Utvid(sin(x - y))", "cos(y)*sin(x) - cos(x)*sin(y)"),
+        ("Utvid(sin(x + pi/6))", "cos(x)/2 + sqrt(3)*sin(x)/2"),
+        ("Utvid(cos(2x + y))", "cos(y)*cos(2*x) - sin(y)*sin(2*x)"),
+        // Uten sum er det ingenting å skrive ut.
+        ("Utvid(sin(2x))", "sin(2*x)"),
+    ] {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}

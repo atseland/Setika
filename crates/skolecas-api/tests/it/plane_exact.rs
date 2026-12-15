@@ -59,3 +59,18 @@ fn a_midpoint_of_written_points_is_exact() {
     // Et desimaltall blant punktene gir desimaler.
     assert_eq!(last(&["A = (1.5, 2)", "B = (4, 6)", "Midtpunkt(A, B)"]), "C = (2.75, 4)");
 }
+
+#[test]
+fn a_midpoint_in_space_is_exact_and_can_be_measured() {
+    use crate::common::session_on;
+    use skolecas_api::SurfaceKind;
+    let mut s = session_on(SurfaceKind::Space);
+    let mut run = |text: &str| answer(&put(&mut s, text));
+    for text in ["D = (1, 2, 3)", "F = (0, 0, 0)", "G = (1, 1, 1)"] {
+        run(text);
+    }
+    assert_eq!(run("Midtpunkt(D, G)"), "A = (1, 3/2, 2)");
+    assert_eq!(run("M = Midtpunkt(F, G)"), "(1/2, 1/2, 1/2)");
+    assert_eq!(run("Avstand(D, M)"), "sqrt(35)/2");
+    assert_eq!(run("Avstand(D, G)"), "sqrt(5)");
+}

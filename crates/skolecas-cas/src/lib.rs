@@ -22,6 +22,7 @@ mod arith;
 mod asymptote;
 mod budget;
 mod calculus;
+mod combine;
 mod command;
 mod condition;
 mod constraint;

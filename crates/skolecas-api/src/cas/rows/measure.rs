@@ -233,17 +233,17 @@ fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     }
 }
 
-/// Midtpunktet mellom to punkter i planet, som tallpar.
+/// Midtpunktet mellom to punkter med like mange koordinater, som tuppel.
 fn midpoint_form(a: &Expr, b: &Expr) -> Option<Expr> {
     let (Expr::Tuple(a), Expr::Tuple(b)) = (a, b) else { return None };
-    let half = |x: &Expr, y: &Expr| {
+    let half = |(x, y): (&Expr, &Expr)| {
         Expr::binary(
             skolecas_expr::BinaryOp::Div,
             Expr::binary(skolecas_expr::BinaryOp::Add, x.clone(), y.clone()),
             Expr::int(2),
         )
     };
-    Some(Expr::Tuple(vec![half(&a[0], &b[0]), half(&a[1], &b[1])]))
+    (a.len() == b.len()).then(|| Expr::Tuple(a.iter().zip(b).map(half).collect()))
 }
 
 /// Sentrum i sirkelen eller midtpunktet på linjestykket `id`, som uttrykk.
@@ -297,6 +297,19 @@ fn plane_form(c: &Construction, object: &skolecas_geo::GeoObject) -> Option<Expr
                 _ => None,
             }
         }
+        // `Midtpunkt(D, E)` i rommet er en vanlig rad; punktene er skrevet inn.
+        Built::Expression(Expr::Call { name, args })
+            if object.kind == ObjectKind::Point3
+                && args.len() == 2
+                && commands::named(name)
+                    .any(|r| matches!(r.op, Op::Construction { tag: "Center", .. })) =>
+        {
+            let point = |e: &Expr| match space_form(c, e, 8)? {
+                tuple @ Expr::Tuple(_) => Some(tuple),
+                _ => None,
+            };
+            midpoint_form(&point(&args[0])?, &point(&args[1])?)
+        }
         // En linje eller et kjeglesnitt skrevet som likning i `x` og `y`.
         Built::Expression(equation @ Expr::Equation { .. })
             if matches!(object.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
@@ -323,7 +336,7 @@ pub(crate) fn plane_exact_value(
     object: &skolecas_geo::GeoObject,
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
-    if object.kind.is_space() || !matches!(object.kind, ObjectKind::Point | ObjectKind::Line) {
+    if !matches!(object.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line) {
         return None;
     }
     let form = plane_form(c, object)?;
@@ -374,7 +387,10 @@ fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
         let id = c.find(name)?;
         let object = c.get(id)?;
         let written = match &object.definition {
-            Built::Expression(e) if object.kind.is_space() => space_form(c, e, depth),
+            // Midtpunktet av to rompunkter er et tuppel av brøker.
+            Built::Expression(e) if object.kind.is_space() => {
+                plane_form(c, object).or_else(|| space_form(c, e, depth))
+            }
             // Punkter, linjer og sirkler i planet står som tallpar og likninger; motoren regner dem
             // i rommet med `z = 0`.
             _ if !object.kind.is_space() => exact_form(c, id),
@@ -400,7 +416,14 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let forms = args
         .iter()
         .map(|a| match a {
-            Expr::Symbol(s) => exact_form(c, c.find(s)?),
+            Expr::Symbol(s) => {
+                let id = c.find(s)?;
+                // Et punkt i rommet er tallene det er skrevet med.
+                exact_form(c, id).or_else(|| match space_form(c, a, 8)? {
+                    point @ Expr::Tuple(_) => Some(point),
+                    _ => None,
+                })
+            }
             pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
             _ => None,
         })
