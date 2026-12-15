@@ -371,7 +371,8 @@ fn csv_import_and_export_use_the_plane_when_the_space_is_selected() {
     let host = std::sync::Mutex::new(host);
     skolecas_api::rpc::call_file(&host, "sheet_export_csv", json!({}), &chooser).unwrap();
     let written = fs::read_to_string(&chooser.save).unwrap();
-    assert!(written.contains("5,6") && written.contains("7,8"), "{written:?}");
+    // To tallkolonner står i anførselstegn, så innlesingen ikke tar dem for desimalkomma.
+    assert!(written.contains("\"5\",\"6\"") && written.contains("\"7\",\"8\""), "{written:?}");
     assert_eq!(host.lock().unwrap().session.selected_surface(), SurfaceKind::Space);
 }
 

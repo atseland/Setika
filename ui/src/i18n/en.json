@@ -980,6 +980,7 @@
   "filemenu.hint": "File: open or save a document",
   "filemenu.recent": "Recent files",
   "filemenu.webNote": "Browser version: no backup, and files and settings are not remembered. Save (download) yourself.",
+  "filemenu.webNoteFile": "Browser version: no backup, and files and settings are not remembered. Save yourself.",
   "filemenu.saved": "Saved “{name}”.",
   "row.rename": "Rename …",
   "rename.title": "Rename {name}",

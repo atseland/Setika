@@ -516,6 +516,32 @@ fn a3_the_figure_holds_the_points_that_show_a_graph() {
     assert!(inside(&a["bounds"], 0.0, 1.0) && inside(&a["bounds"], 0.0, 5.0), "{a}");
 }
 
+/// T2-C-11: en vekstmodell har ingen nullpunkt, topp eller skjæring, men grafen skal med i figuren.
+#[test]
+fn a3_a_growth_model_shows_its_graph_in_the_figure() {
+    for text in ["f(x) := 200*1.05^x", "K(t) := 12000*0.85^t"] {
+        let a = framed(&[text]);
+        let svg = a["svg"].as_str().unwrap_or_default();
+        assert!(svg.contains("<path") || svg.contains("<polyline"), "{text}: ingen graf i {svg}");
+        // y-skjæringen (0, a) er med, og utsnittet er bredere enn de fire enhetene ett punkt gir.
+        let y0 = if text.starts_with('f') { 200.0 } else { 12000.0 };
+        assert!(inside(&a["bounds"], 0.0, y0), "{text}: {a}");
+        assert!(width(&a["bounds"]) > 15.0, "{text}: {a}");
+    }
+}
+
+/// W15 F1: en konstant eller svakt voksende graf like over bunnpunktet gjør ikke utsnittet så bredt at parabelens
+/// y-skjæring (0, 65) kommer med og skjæringene ser ut som en berøring.
+#[test]
+fn a3_a_flat_graph_does_not_widen_the_frame_for_a_far_y_intercept() {
+    // 1,5 + atan(x)/10 er ikke konstant, men har bare y-skjæringen som særpunkt og ingen fjern skjæring.
+    for g in ["g(x) := 1.1", "g(x) := 1.5 + atan(x)/10"] {
+        let a = framed(&["f(x) := (x-8)^2+1", g]);
+        assert!(inside(&a["bounds"], 8.0, 1.0) && inside(&a["bounds"], 0.0, 1.5), "{g}: {a}");
+        assert!(!inside(&a["bounds"], 0.0, 65.0), "{g}: {a}");
+    }
+}
+
 /// A3: en graf som fortsetter uendelig gir et begrenset, ikke tomt utsnitt.
 #[test]
 fn a3_graphs_that_never_end_get_a_limited_view() {

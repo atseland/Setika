@@ -124,10 +124,13 @@ fn csv_with_one_comma_on_every_line_says_it_was_split() {
     let notice = s.sheet_import_csv("A1", "5,5\n6,25\n").unwrap_err();
     assert_eq!(notice.code, "sheet.csvCommaColumns");
     assert_eq!(rows(&s, "A1:B2"), "5\t5\n6\t25");
-    // Regnearkets egen CSV med to kolonner leses tilbake som to kolonner.
+    // Regnearkets egen CSV med to kolonner leses tilbake som to kolonner, uten å si at de er delt
+    // (E38 punkt 15): feltene står i anførselstegn, så filen kan ikke være én kolonne med komma.
     let mut t = Session::new();
-    t.sheet_import_csv("A1", &s.sheet_csv()).unwrap_err();
+    assert_eq!(s.sheet_csv(), "\"5\",\"5\"\r\n\"6\",\"25\"\r\n");
+    t.sheet_import_csv("A1", &s.sheet_csv()).unwrap();
     assert_eq!(rows(&t, "A1:B2"), "5\t5\n6\t25");
+    assert_eq!(t.sheet_cell("A1").unwrap().kind, CellKind::Number);
     // Med flere kolonner, eller en linje uten komma, er det ingenting å si fra om.
     let mut u = Session::new();
     u.sheet_import_csv("A1", "1,2,3\n4,5,6\n").unwrap();

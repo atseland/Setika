@@ -980,6 +980,7 @@
   "filemenu.hint": "Arkiv: opne eller lagre dokument",
   "filemenu.recent": "Nyleg brukte filer",
   "filemenu.webNote": "Nettlesarversjon: ingen tryggleikskopi, og filer og oppsett blir ikkje hugsa. Lagre (last ned) sjølv.",
+  "filemenu.webNoteFile": "Nettlesarversjon: ingen tryggleikskopi, og filer og oppsett blir ikkje hugsa. Lagre sjølv.",
   "filemenu.saved": "Lagra «{name}».",
   "row.rename": "Gi nytt namn …",
   "rename.title": "Gi {name} nytt namn",

@@ -25,6 +25,10 @@ pub struct GraphFrame {
     /// Skjæringen med y-aksen. Den tas med så lenge den ikke drar rammen langt ut over resten
     /// (`(x − 50)² + 7` har y-skjæring 2507), og er eneste holdepunkt for en graf uten andre.
     pub y_axis: Vec<Point2>,
+    /// Utvalget av punkter på en graf der y-skjæringen er eneste særpunkt (`200·1,05^x`). De viser
+    /// formen til grafen og kommer med i rammen, men skal ikke avgjøre hvor langt ut y-skjæringer
+    /// til andre grafer får dra den: det er `key` som gjør det.
+    pub shape: Vec<Point2>,
 }
 
 impl Construction {
@@ -51,9 +55,10 @@ impl Construction {
             .filter(|id| graph(state, *id).is_some())
             .collect();
         for id in &graphs {
-            let (key, y_axis) = own_points(state, *id, search);
+            let (key, y_axis, shape) = own_points(state, *id, search);
             frame.key.extend(key);
             frame.y_axis.extend(y_axis);
+            frame.shape.extend(shape);
         }
         // Rette linjer, også loddrette, har ingen punkter selv: et punkt på linja holder den i
         // rammen.
@@ -80,7 +85,7 @@ impl Construction {
                 }
             }
         }
-        for list in [&mut frame.key, &mut frame.y_axis] {
+        for list in [&mut frame.key, &mut frame.y_axis, &mut frame.shape] {
             list.retain(|p| p.x.is_finite() && p.y.is_finite());
         }
         frame
@@ -89,8 +94,12 @@ impl Construction {
 
 /// Særpunktene til én graf (`key`, `y_axis`), eller et utvalg av punktene på den når den ikke har
 /// noen.
-fn own_points(state: &State, id: ObjectId, search: (f64, f64)) -> (Vec<Point2>, Vec<Point2>) {
-    let (mut key, mut y_axis) = (Vec::new(), Vec::new());
+fn own_points(
+    state: &State,
+    id: ObjectId,
+    search: (f64, f64),
+) -> (Vec<Point2>, Vec<Point2>, Vec<Point2>) {
+    let (mut key, mut y_axis, mut shape) = (Vec::new(), Vec::new(), Vec::new());
     if let Some(found) = features(state, id, Some(search)) {
         key.extend(found.zeros.iter().map(|x| Point2::new(*x, 0.0)));
         key.extend(found.turning.iter().map(|t| t.at));
@@ -101,14 +110,19 @@ fn own_points(state: &State, id: ObjectId, search: (f64, f64)) -> (Vec<Point2>, 
     key.retain(usable);
     y_axis.retain(usable);
     if key.is_empty() {
-        // Minst ett punkt på grafen: skjæringen med y-aksen, ellers et utvalg.
+        // Uten særpunkter: skjæringen med y-aksen, om den finnes, og et utvalg. Skjæringen alene
+        // gir en ramme på fire enheter, der en vekstmodell (`200·1,05^x`) bare er en stri linje.
+        // Utvalget måles mot høyden grafen har ved y-aksen. Finnes skjæringen, er den særpunktet
+        // og utvalget bare formen; ellers er utvalget det eneste holdepunktet.
         if y_axis.is_empty() {
-            key.extend(samples(state, id, search));
+            key.extend(samples(state, id, search, 0.0));
         } else {
+            let scale = y_axis.first().map_or(0.0, |p| p.y.abs());
             key = std::mem::take(&mut y_axis);
+            shape = samples(state, id, search, scale);
         }
     }
-    (key, y_axis)
+    (key, y_axis, shape)
 }
 
 /// Punktene på grafen i endene av definisjonsmengden, for funksjoner som har en.
@@ -134,8 +148,9 @@ fn domain_ends(state: &State, id: ObjectId) -> Vec<Point2> {
     out
 }
 
-/// Et utvalg av punktene på grafen i søkeområdet, uten dem som ligger langt fra midten.
-fn samples(state: &State, id: ObjectId, search: (f64, f64)) -> Vec<Point2> {
+/// Et utvalg av punktene på grafen i søkeområdet, uten dem som ligger langt fra midten. Ligger
+/// grafen høyt allerede ved y-aksen (`scale`, f.eks. 200), regnes «nær midten» i forhold til det.
+fn samples(state: &State, id: ObjectId, search: (f64, f64), scale: f64) -> Vec<Point2> {
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     let finite = within_domain(&g, &env, WHOLE_LINE.0, WHOLE_LINE.1)
@@ -144,7 +159,7 @@ fn samples(state: &State, id: ObjectId, search: (f64, f64)) -> Vec<Point2> {
         return Vec::new();
     };
     // Like høyt som bredt, så en brå kurve (1/x nær null) ikke drar utsnittet ut.
-    let limit = ((to - from) / 2.0).max(1.0);
+    let limit = ((to - from) / 2.0).max(1.0).max(2.0 * scale);
     let mut found: Vec<Point2> = (0..=SAMPLES)
         .map(|i| from + (to - from) * f64::from(i) / f64::from(SAMPLES))
         .map(|x| Point2::new(x, g.at(&env, x)))
@@ -173,7 +188,7 @@ mod tests {
         }
         let ids: Vec<ObjectId> = c.objects().map(|o| o.id).collect();
         let found = c.graph_frame(&ids, (-10.0, 10.0));
-        found.key.iter().chain(&found.y_axis).map(|p| (p.x, p.y)).collect()
+        found.key.iter().chain(&found.y_axis).chain(&found.shape).map(|p| (p.x, p.y)).collect()
     }
 
     fn has(points: &[(f64, f64)], x: f64, y: f64) -> bool {
@@ -240,6 +255,36 @@ mod tests {
         assert!(found.key.iter().any(|p| (p.x - std::f64::consts::PI).abs() < 1e-9), "{found:?}");
         // Å spørre om rammen rører ikke punktet eleven har.
         assert_eq!(far(&c), before);
+    }
+
+    /// T2-C-11: en vekstmodell har bare y-skjæringen som særpunkt, men rammen skal vise at grafen
+    /// vokser eller faller, ikke en stri linje i en boks på fire enheter.
+    #[test]
+    fn a_growth_model_gives_samples_beyond_the_y_axis() {
+        let p = frame(&["f(x) = 200 * 1.05^x"]);
+        assert!(has(&p, 0.0, 200.0), "{p:?}");
+        let (lo, hi) = (
+            p.iter().map(|q| q.0).fold(f64::MAX, f64::min),
+            p.iter().map(|q| q.0).fold(f64::MIN, f64::max),
+        );
+        assert!(hi - lo > 15.0, "{p:?}");
+        let p = frame(&["K(t) = 12000 * 0.85^t"]);
+        assert!(p.iter().any(|q| q.0 > 5.0) && has(&p, 0.0, 12000.0), "{p:?}");
+    }
+
+    /// W15 F1: utvalget på en graf med bare y-skjæring som særpunkt er form, ikke særpunkter, så
+    /// det kan ikke øke hvor langt ut y-skjæringer til andre grafer får dra rammen.
+    #[test]
+    fn samples_of_a_graph_with_only_a_y_intercept_are_not_key_points() {
+        for text in ["g(x) = 1.1", "g(x) = 1.01^x"] {
+            let mut c = Construction::new();
+            let expr = c.parse(text).expect("tolkes");
+            c.input(expr).expect("legges inn");
+            let ids: Vec<ObjectId> = c.objects().map(|o| o.id).collect();
+            let found = c.graph_frame(&ids, (-10.0, 10.0));
+            assert_eq!(found.key.len(), 1, "{text}: {found:?}");
+            assert!(found.shape.len() > 10, "{text}: {found:?}");
+        }
     }
 
     #[test]
