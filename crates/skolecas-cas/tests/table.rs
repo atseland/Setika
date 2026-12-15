@@ -395,6 +395,10 @@ fn a_tangent_with_parameters_is_collected() {
         ("Tangent(1, x^2 + a)", "y = 2*x + a - 1"),
         ("Tangent(0, x^2 + a)", "y = a"),
         ("Tangent(1, a*x)", "y = a*x"),
+        // Et punkt med ukjente tall er likevel punktet, ikke funksjonen: svaret var `y = b`.
+        ("Tangent(b, x^2)", "y = 2*b*x - b^2"),
+        ("Tangent(x^2, b)", "y = 2*b*x - b^2"),
+        ("Tangent(2/k, a*x*e^(-k*x))", "y = -a*x/e^2 + 4*a/(k*e^2)"),
     ]);
 }
 

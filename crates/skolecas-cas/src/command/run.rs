@@ -756,8 +756,15 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         !matches!(e, Expr::Assign { .. })
             && (matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty())
     };
-    let (at, f) =
-        if is_position(first) && !is_position(second) { (first, second) } else { (second, first) };
+    // Har punktet ukjente tall (`Tangent(2/k, f)`, `Tangent(b, x^2)`), er ingen av dem et punkt etter
+    // `is_position`; da er funksjonen den som har x, og punktet den andre.
+    let has_x = |e: &Expr| e.free_symbols().contains("x");
+    let (at, f) = match (has_x(first), has_x(second)) {
+        (false, true) => (first, second),
+        (true, false) => (second, first),
+        _ if is_position(first) && !is_position(second) => (first, second),
+        _ => (second, first),
+    };
     let (body, hint) = function(f)?;
     let var = variable_of(&body, hint)?;
     let x = match at {
