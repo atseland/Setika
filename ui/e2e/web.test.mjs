@@ -425,7 +425,12 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           },
         });
         const pick = (kind, options) => {
-          fs.picks.push({ kind, suggested: options.suggestedName ?? null });
+          // `startIn` (filens navn) står bare med når siden ga den, så eldre sammenlikninger gjelder.
+          fs.picks.push({
+            kind,
+            suggested: options.suggestedName ?? null,
+            ...(options.startIn && { startIn: options.startIn.name }),
+          });
           if (fs.cancel) throw new DOMException("avbrutt", "AbortError");
           return handle(fs.next ?? options.suggestedName, kind === "open");
         };
@@ -487,7 +492,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await receipt("Prøve 2").waitFor();
       await t.idle();
       now = await fs();
-      assert.deepEqual(now.picks.at(-1), { kind: "save", suggested: "Prøve 1.skcas" });
+      assert.deepEqual(now.picks.at(-1), {
+        kind: "save",
+        suggested: "Prøve 1.skcas",
+        startIn: "Prøve 1.skcas",
+      });
       assert.deepEqual(now.writes.at(-1), "Prøve 2.skcas");
       assert.match(await t.page.title(), /^Prøve 2 /);
     });
@@ -556,6 +565,84 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.idle();
       assert.equal(await changed.count(), 0);
       assert.equal(await content(), "fra den andre fanen");
+    });
+
+    // E36 punkt 1 (L5-C-4): en Ctrl+S som skrev likevel, ga filen ny `modified`, og en annen fane
+    // som hadde den åpen, fikk «Filen er endret».
+    it("skriver ikke fila på nytt ved Ctrl+S uten endringer", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Uendret.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Uendret").waitFor();
+      await t.idle();
+      const stamp = () => t.page.evaluate(() => window.__fs.modified.get("Uendret.skcas"));
+      const first = await stamp();
+      assert.deepEqual((await fs()).writes, ["Uendret.skcas"]);
+
+      await t.page.keyboard.press("Control+s");
+      await receipt("Uendret").waitFor();
+      await t.idle();
+      assert.deepEqual((await fs()).writes, ["Uendret.skcas"], "Ctrl+S uten endring skrev");
+      assert.equal(await stamp(), first, "filen ble rørt");
+      assert.deepEqual(await shown(), saved, "uendret og lagret");
+
+      // En endring skrives, og Lagre som skriver alltid.
+      await t.type("b = 7");
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 2, "skriving etter endring");
+      await t.idle();
+      await fs({ next: "Annen.skcas" });
+      await t.menu("Lagre som …");
+      await t.until(async () => (await fs()).writes.length === 3, "Lagre som");
+      await t.idle();
+
+      // En fil endret utenfra, i en uendret fane, spør fortsatt før den skrives.
+      await t.page.evaluate(() => {
+        window.__fs.files.set("Annen.skcas", new TextEncoder().encode("fra en annen fane"));
+        window.__fs.modified.set("Annen.skcas", ++window.__fs.clock);
+      });
+      await t.page.keyboard.press("Control+s");
+      await dialog("Filen er endret").waitFor();
+      await dialog("Filen er endret").getByRole("button", { name: "Avbryt" }).click();
+      await t.idle();
+      assert.equal((await fs()).writes.length, 3, "den endrede filen er urørt");
+    });
+
+    // E36 punkt 3: «Lagre som» og «Lagre som kopi …» skal starte i mappen dokumentet ligger i.
+    it("starter lagringsdialogen i dokumentets mappe ved Lagre som og kopi", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Mappe.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Mappe").waitFor();
+      await t.idle();
+      let now = await fs();
+      assert.equal(now.picks.at(-1)?.startIn, undefined, "første lagring har ingen fil å starte i");
+
+      await fs({ next: "Mappe 2.skcas" });
+      await t.menu("Lagre som …");
+      await receipt("Mappe 2").waitFor();
+      await t.idle();
+      now = await fs();
+      assert.equal(now.picks.at(-1)?.startIn, "Mappe.skcas", "Lagre som");
+
+      // Kopi fra «Filen er endret».
+      await t.page.evaluate(() => {
+        window.__fs.files.set("Mappe 2.skcas", new TextEncoder().encode("fra en annen fane"));
+        window.__fs.modified.set("Mappe 2.skcas", ++window.__fs.clock);
+      });
+      await t.type("b = 7");
+      await t.page.keyboard.press("Control+s");
+      await dialog("Filen er endret").waitFor();
+      await fs({ next: "Mappe 2 (kopi).skcas" });
+      await dialog("Filen er endret")
+        .getByRole("button", { name: /Lagre som kopi/ })
+        .click();
+      await t.until(async () => (await fs()).picks.length === 3, "valg av kopi");
+      await t.idle();
+      now = await fs();
+      assert.equal(now.picks.at(-1)?.startIn, "Mappe 2.skcas", "Lagre som kopi");
     });
 
     it("åpner med filvelgeren, og Ctrl+S skriver tilbake til filen", async () => {
@@ -840,6 +927,35 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   });
 
   // R3 T3-C-3: Arkiv sier hva webappen ikke gjør, over Lagre.
+  // E38 punkt 12 (T3-C-5): utskriftsdialogen sier ikke at PDF er valget, så siden forklarer først.
+  it("forklarer «Lagre som PDF» før «Eksporter PDF …» åpner utskriftsdialogen", async () => {
+    await t.page.evaluate(() => {
+      window.__printed = 0;
+      window.print = () => {
+        window.__printed++;
+      };
+    });
+    const printed = () => t.page.evaluate(() => window.__printed);
+    const button = t.page.getByRole("button", { name: "Eksporter PDF …", exact: true });
+    const hint = t.page.getByRole("dialog", { name: "Lagre som PDF", exact: true });
+    await button.click();
+    await hint.waitFor();
+    assert.match(await hint.innerText(), /Velg «Lagre som PDF» som skriver/);
+    assert.equal(await printed(), 0, "dialogen kom før utskriften");
+
+    // Avbryt gjør ingenting, og knappen står ikke igjen i «Lager PDF …».
+    await hint.getByRole("button", { name: "Avbryt" }).click();
+    await hint.waitFor({ state: "detached" });
+    await t.idle();
+    assert.equal(await printed(), 0);
+    await button.waitFor();
+
+    await button.click();
+    await hint.getByRole("button", { name: "Åpne utskriftsdialogen" }).click();
+    await t.until(async () => (await printed()) === 1, "utskriften startet");
+    await hint.waitFor({ state: "detached" });
+  });
+
   it("sier i Arkiv at webappen ikke tar sikkerhetskopi og ikke husker noe", async () => {
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     await t.page

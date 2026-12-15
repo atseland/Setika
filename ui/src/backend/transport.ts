@@ -28,6 +28,10 @@ const web = import.meta.env.MODE === "web" && !inApp ? import("../web/engine") :
 let loaded: Awaited<typeof web>;
 void web?.then((engine) => (loaded = engine));
 
+/** Webappen: ligger dokumentet i en fil eleven har valgt, uendret siden denne fanen skrev den? */
+export const webFileUnchanged = async (): Promise<boolean> =>
+  (await web)?.webFileUnchanged() ?? false;
+
 /** Generasjonen til webappens motor; øker hver gang den har stoppet (`web/engine.ts`). */
 export const webGeneration = () => loaded?.webEngineGeneration() ?? 0;
 

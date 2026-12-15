@@ -86,6 +86,7 @@ export function download({ name, bytes }: WebFile) {
 type Permission = "granted" | "denied" | "prompt";
 type Picker = {
   id?: string;
+  startIn?: FileSystemHandle;
   types?: { description?: string; accept: Record<string, string[]> }[];
 };
 export type FileHandle = FileSystemFileHandle & {
@@ -128,11 +129,16 @@ async function showPicker<T>(show: () => Promise<T>): Promise<T | null | "expire
   }
 }
 
-/** Lagringsdialogen med `suggestedName` foreslått. */
-export const pickSaveFile = (suggestedName: string) =>
+/**
+ * Lagringsdialogen med `suggestedName` foreslått. `startIn`: filen dokumentet hører til, så
+ * dialogen starter i mappen den ligger i (som i appen). `id` utelates da: den husker mappen
+ * eleven sist brukte og kan gå foran `startIn`, så mappen ville blitt en annen enn dokumentets.
+ */
+export const pickSaveFile = (suggestedName: string, startIn?: FileSystemHandle) =>
   showPicker(async () => {
     // Kalles på `window`: uten den gir Chromium «Illegal invocation».
-    const handle = await access().showSaveFilePicker?.({ ...PICKER, suggestedName });
+    const options = startIn ? { types: PICKER.types, startIn } : PICKER;
+    const handle = await access().showSaveFilePicker?.({ ...options, suggestedName });
     if (!handle) throw new Error("showSaveFilePicker mangler");
     return handle;
   });

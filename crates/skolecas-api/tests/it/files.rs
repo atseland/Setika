@@ -796,3 +796,42 @@ fn a_backup_opened_normally_does_not_pass_its_path_on_when_saved() {
     let saved = skolecas_doc::load(&shared).unwrap();
     assert!(!saved.metadata.unknown.contains_key("recoveredFrom"));
 }
+
+// L5-C-4: Lagre uten endringer skrev fila på nytt med ny `metadata.modified`, så en annen økt som
+// hadde den åpen, fikk «Filen er endret».
+#[test]
+fn saving_an_unchanged_document_leaves_the_file_alone() {
+    let dir = TempDir::new();
+    let path = dir.join("uendret.skcas");
+    let chooser = Chooses(path.clone());
+    let mut first = Host::new(None);
+    input(&mut first, "a = 1");
+    let first = Mutex::new(first);
+    call_file(&first, "save", json!({}), &chooser).unwrap();
+    let written = fs::read(&path).unwrap();
+
+    // Ingenting endret: fila er byte for byte den samme (`modified` er i millisekunder).
+    std::thread::sleep(Duration::from_millis(20));
+    let reply = call_file(&first, "save", json!({}), &chooser).unwrap();
+    assert_eq!(reply["done"], true);
+    assert_eq!(fs::read(&path).unwrap(), written, "Lagre uten endring skrev fila på nytt");
+
+    // «Lagre som» og en ekte endring skriver.
+    std::thread::sleep(Duration::from_millis(20));
+    call_file(&first, "save", json!({ "saveAs": true }), &chooser).unwrap();
+    assert_ne!(fs::read(&path).unwrap(), written, "Lagre som skriver alltid");
+    let saved_as = fs::read(&path).unwrap();
+    input(&mut first.lock().unwrap(), "b = 2");
+    call_file(&first, "save", json!({}), &chooser).unwrap();
+    assert_ne!(fs::read(&path).unwrap(), saved_as, "en endring ble ikke lagret");
+
+    // En annen økt har lagret siden: uendret hos oss, men fila er endret, og vi spørres fortsatt.
+    let mut other = Host::new(None);
+    other.open(path.clone()).unwrap();
+    input(&mut other, "c = 3");
+    other.save_to(path.clone()).unwrap();
+    let from_other = fs::read(&path).unwrap();
+    let error = call_file(&first, "save", json!({}), &chooser).unwrap_err();
+    assert_eq!(error.code, "file.changedOnDisk");
+    assert_eq!(fs::read(&path).unwrap(), from_other, "fila er urørt");
+}

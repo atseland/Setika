@@ -335,6 +335,19 @@ impl Host {
         self.save_over(path)
     }
 
+    /// Er `path` fila dokumentet ble åpnet eller sist lagret som, uten endringer i dokumentet og
+    /// uten at fila er rørt på disk siden? Da er det ingenting å lagre, og en lagring ville bare
+    /// gitt fila ny `metadata.modified`, så en annen økt som har den åpen, får «Filen er endret»
+    /// (L5-C-4). I nettleseren finnes ingen fil å sammenligne med ([`skolecas_doc::disk_stamp`]),
+    /// så der er svaret alltid nei.
+    pub fn is_saved_as(&self, path: &Path) -> bool {
+        if self.dirty() || self.path() != Some(path) {
+            return false;
+        }
+        let Some((known, stamp)) = &self.disk else { return false };
+        known == path && matches!(skolecas_doc::disk_stamp(path), Ok(Some(now)) if now == *stamp)
+    }
+
     /// Lagre til en fil brukeren har valgt, uten å se om den er endret på disk: filvelgeren har
     /// spurt om å erstatte den, eller brukeren har svart at den skal overskrives.
     pub fn save_over(&mut self, path: PathBuf) -> Result<(), Message> {
