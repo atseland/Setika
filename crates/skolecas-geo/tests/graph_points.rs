@@ -219,10 +219,10 @@ fn an_implicit_curve_is_no_carrier_and_a_carrier_below_it_still_gets_the_point()
     // Et klikk på bare den implisitte kurven gir et fritt punkt, ikke en feil.
     let q = run(&mut c, Tool::Point, &[(1.5, 1.5)])[0];
     assert!(matches!(c.get(q).unwrap().definition, D::FreePoint { .. }));
-    // «Punkt på objekt» på den gir en feil og ingenting blir igjen.
+    // «Punkt på objekt» ignorerer den og lager ingenting.
     let before = c.len();
     let mut s = ToolSession::new(Tool::PointOnObject);
-    assert!(s.click_world(&mut c, pt(1.5, 1.5), TOL).is_err());
+    assert!(!matches!(s.click_world(&mut c, pt(1.5, 1.5), TOL), Ok(ToolOutcome::Created(_))));
     assert_eq!(c.len(), before);
 }
 
@@ -236,4 +236,62 @@ fn a_point_on_a_domain_that_shrinks_is_undefined_until_the_domain_returns() {
     assert!(undefined(&c, p));
     c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 3").unwrap()).unwrap();
     assert_point(&c, p, 2.0, 4.0);
+}
+
+#[test]
+fn a_slider_in_the_domain_recomputes_what_is_built_on_the_function() {
+    let mut c = Construction::new();
+    let a = one(&mut c, "a = 3");
+    let f = one(&mut c, "f(x) = x^2, 0 <= x <= a");
+    assert!(c.get(f).unwrap().parents().contains(&a));
+    let p = one(&mut c, "P = PunktPå(f, 2)");
+    assert_point(&c, p, 2.0, 4.0);
+    c.set_number(a, 1.0).unwrap();
+    assert!(undefined(&c, p));
+    c.set_number(a, 3.0).unwrap();
+    assert_point(&c, p, 2.0, 4.0);
+}
+
+#[test]
+fn dragging_towards_a_pole_leaves_the_point_where_it_was() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = 1/x");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 1.0 });
+    c.drag_point(p, 0.0, 0.0).unwrap();
+    assert_point(&c, p, 1.0, 1.0);
+}
+
+#[test]
+fn a_click_beside_a_pole_gives_a_free_point() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = 1/x");
+    let p = run(&mut c, Tool::Point, &[(0.003, 0.0)])[0];
+    assert!(matches!(c.get(p).unwrap().definition, D::FreePoint { .. }));
+    // Langs grafen, utenfor polen, binder fortsatt punktet.
+    let q = run(&mut c, Tool::Point, &[(2.0, 0.5)])[0];
+    assert!(matches!(c.get(q).unwrap().definition, D::PointOnObject { .. }));
+}
+
+#[test]
+fn point_on_object_beside_the_start_of_a_graph_leaves_nothing() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = sqrt(x - 2)");
+    let before = c.len();
+    let mut s = ToolSession::new(Tool::PointOnObject);
+    assert!(s.click_world(&mut c, pt(1.999, 0.0), TOL).is_err());
+    assert_eq!(c.len(), before);
+    // Der grafen har verdi, virker det.
+    let p = run(&mut c, Tool::PointOnObject, &[(3.0, 1.0)])[0];
+    assert_point(&c, p, 3.0, 1.0);
+}
+
+#[test]
+fn point_on_object_picks_a_line_below_an_implicit_curve() {
+    let mut c = Construction::new();
+    let line = one(&mut c, "l: y = 1.5");
+    one(&mut c, "k: x^3 + y^3 = 3x y");
+    let p = run(&mut c, Tool::PointOnObject, &[(1.5, 1.5)])[0];
+    assert!(
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { object, .. } if object == line)
+    );
 }

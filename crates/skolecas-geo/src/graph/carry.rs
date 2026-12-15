@@ -52,12 +52,17 @@ pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64
     if g.at(&env, at).is_finite() {
         return Some(at);
     }
-    // Åpen ende: like innenfor.
+    // Bare en åpen ende av definisjonsmengden legges like innenfor; ellers (en pol som `1/x` i 0)
+    // har grafen ingen verdi, og punktet blir stående.
     let nudge = INSIDE * at.abs().max(1.0);
-    [at - nudge, at + nudge]
-        .into_iter()
-        .filter(|candidate| (from..=to).contains(candidate))
-        .find(|candidate| g.at(&env, *candidate).is_finite())
+    let inside = if at <= from {
+        at + nudge
+    } else if at >= to {
+        at - nudge
+    } else {
+        return None;
+    };
+    (from..=to).contains(&inside).then_some(inside).filter(|x| g.at(&env, *x).is_finite())
 }
 
 /// Intervallene `x` kan ha: definisjonsmengden, eller hele tallinja uten en.

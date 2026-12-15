@@ -47,7 +47,13 @@ pub(super) fn build(
             Vec::new()
         }
         (T::PointOnObject, [carrier]) => {
-            let param = project_on(&c.state, *carrier, at).unwrap_or(0.0);
+            let projected = project_on(&c.state, *carrier, at);
+            // En graf uten verdi ved klikket gir ingen `x` å binde punktet til.
+            let param = if c.get(*carrier).is_some_and(|o| o.kind.may_be_graph()) {
+                projected.ok_or(GeoError::InvalidDefinition(msg!("geo.noValueDefined")))?
+            } else {
+                projected.unwrap_or(0.0)
+            };
             vec![D::PointOnObject { object: *carrier, param }]
         }
         (T::Intersect, [a, b]) => intersection_points(c, [*a, *b], &kinds, view)?,

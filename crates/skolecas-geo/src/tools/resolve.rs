@@ -82,14 +82,15 @@ fn existing(c: &Construction, id: ObjectId, at: Point2) -> Option<Pick> {
 /// Tolk et klikk med oppgitt mål.
 pub(crate) fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Option<Pick> {
     let target = click.target.and_then(|id| c.get(id));
-    let wanted = |k: ObjectKind| match slot {
-        Slot::Point => k == ObjectKind::Point,
-        Slot::Object(f) => f(k),
-        Slot::ObjectOrPoint(f) => k == ObjectKind::Point || f(k),
+    let wanted = |o: &GeoObject| match slot {
+        Slot::Point => o.kind == ObjectKind::Point,
+        Slot::Object(f) => f(o.kind),
+        Slot::ObjectOrPoint(f) => o.kind == ObjectKind::Point || f(o.kind),
+        Slot::Carrier => carries_points(o),
     };
     match (target, slot) {
-        (Some(o), _) if wanted(o.kind) => existing(c, o.id, click.position),
-        (_, Slot::Object(_)) => None,
+        (Some(o), _) if wanted(o) => existing(c, o.id, click.position),
+        (_, Slot::Object(_) | Slot::Carrier) => None,
         (o, _) => {
             let carrier = o.filter(|o| carries_points(o)).map(|o| o.id);
             Some(new_point(c, carrier, click.position))
@@ -165,17 +166,19 @@ pub(crate) fn resolve_world(
     view: (f64, f64),
 ) -> Option<Pick> {
     let hits = c.hit_test(at.x, at.y, tolerance);
-    let first_matching = |f: fn(ObjectKind) -> bool| {
-        hits.iter().copied().find(|id| c.get(*id).is_some_and(|o| f(o.kind)))
-    };
+    let first_matching =
+        |f: &dyn Fn(&GeoObject) -> bool| hits.iter().copied().find(|id| c.get(*id).is_some_and(f));
     if let Slot::Object(f) = slot {
-        return existing(c, first_matching(f)?, at);
+        return existing(c, first_matching(&|o| f(o.kind))?, at);
     }
-    if let Some(p) = first_matching(|k| k == ObjectKind::Point) {
+    if let Slot::Carrier = slot {
+        return existing(c, first_matching(&carries_points)?, at);
+    }
+    if let Some(p) = first_matching(&|o| o.kind == ObjectKind::Point) {
         return existing(c, p, at);
     }
     if let Slot::ObjectOrPoint(f) = slot
-        && let Some(id) = first_matching(f)
+        && let Some(id) = first_matching(&|o| f(o.kind))
     {
         return existing(c, id, at);
     }

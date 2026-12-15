@@ -13,6 +13,8 @@ pub enum Slot {
     Object(fn(ObjectKind) -> bool),
     /// Et eksisterende objekt av riktig type, ellers et punkt.
     ObjectOrPoint(fn(ObjectKind) -> bool),
+    /// Et eksisterende objekt et punkt kan bindes til (en graf, ikke en implisitt kurve).
+    Carrier,
 }
 
 /// Hva neste klikk bør være, grovt, til veiledningen i grensesnittet.
@@ -28,7 +30,7 @@ impl From<Slot> for NextPick {
     fn from(slot: Slot) -> Self {
         match slot {
             Slot::Point => NextPick::Point,
-            Slot::Object(_) => NextPick::Object,
+            Slot::Object(_) | Slot::Carrier => NextPick::Object,
             Slot::ObjectOrPoint(_) => NextPick::Either,
         }
     }
@@ -80,7 +82,7 @@ impl Tool {
         match (self, count) {
             (T::Move | T::Slider, _) => None,
             (T::Point, 0) => Some(Point),
-            (T::PointOnObject, 0) => Some(Object(K::is_path)),
+            (T::PointOnObject, 0) => Some(Slot::Carrier),
             (T::Intersect, 0 | 1) => Some(Object(can_intersect)),
             (T::Midpoint, 0) => Some(ObjectOrPoint(has_midpoint)),
             (T::Midpoint, 1) if first == Some(K::Point) => Some(Point),

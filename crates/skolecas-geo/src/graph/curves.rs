@@ -186,10 +186,22 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
         (best <= tolerance).then_some(best)
     };
     if let Some(g) = graph_of(object) {
-        return nearest(&mut (0..=32).map(|i| {
+        // Prøver på hver side av en pol eller et hull forbindes ikke: midtverdien må ligge mellom
+        // endene, med slingringsmonn for en topp og for treffavstanden.
+        let mut samples: Vec<Point2> = Vec::with_capacity(64);
+        for i in 0..=32 {
             let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
-            Point2::new(x, g.at(&env, x))
-        }));
+            let q = Point2::new(x, g.at(&env, x));
+            if let Some(a) = samples.last().copied().filter(|a| a.is_finite() && q.is_finite()) {
+                let middle = g.at(&env, f64::midpoint(a.x, q.x));
+                let slack = 0.5 * (q.y - a.y).abs() + tolerance;
+                if !(middle >= a.y.min(q.y) - slack && middle <= a.y.max(q.y) + slack) {
+                    samples.push(Point2::new(f64::NAN, f64::NAN));
+                }
+            }
+            samples.push(q);
+        }
+        return nearest(&mut samples.into_iter());
     }
     let expr = object.effective_expr()?;
     match (object.kind, &object.value) {
