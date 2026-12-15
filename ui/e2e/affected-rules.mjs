@@ -37,7 +37,10 @@ export const rules = [
   ],
 
   // Svar, deloppgaver og levering (docs/besvarelse.md).
-  [/answers?\.(ts|rs|css)$|AdjustFigure|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
+  [
+    /answers?\.(ts|rs|css)$|AdjustFigure|AnswerPanel|ProtocolPanel|\/protocol\.rs$/,
+    "besvarelse cas-subtasks",
+  ],
   [/delivery|Delivery|SettingsPrint|answers\/header/, "besvarelse besvarelse-pdf"],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.
   [
