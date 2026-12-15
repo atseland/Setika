@@ -149,6 +149,8 @@ let restoringFrom: Snapshot | null = null;
  * (`webRescueDownload`, `webRescueDiscard`). Er det alt en kopi her, står den eldste.
  */
 let rescued: Snapshot | null = null;
+/** Har en worker i denne siden vært klar? */
+let engineRan = false;
 /** Er noe ulagret etter siste svar fra motoren? */
 let dirty = false;
 /** Id-en til denne fanen i lageret (`persist.ts`); tom til `ready` er ferdig. */
@@ -285,7 +287,8 @@ const ready: Promise<void> = openTab().then(
       } else {
         latest = record.copy;
         copiedSinceReplaced = true;
-        dirty = true;
+        // Motorens svar retter dette; til da gjelder det kopien sa.
+        dirty = record.copy.dirty;
       }
     }
     orphans = opened.orphans;
@@ -322,6 +325,7 @@ function receive(from: Worker, message: FromWorker) {
   if (from !== worker) return;
   if (message.type === "ready") {
     started.add(from);
+    engineRan = true;
     if (notRestarted) {
       // Grensesnittet har ikke fulgt etter stoppet, for hentingen feilet: gjør det nå.
       notRestarted = false;
@@ -396,7 +400,8 @@ export const webOfferFile = (dropped: Dropped | null) => void (offered = dropped
 function notStarted() {
   const waiting = [...pending.values()];
   pending.clear();
-  if (latest) {
+  // En kopi fra lageret (omlasting) betyr ikke at motoren har virket i denne siden.
+  if (latest && engineRan) {
     for (const { answer } of waiting) answer(NOT_RESTARTED, []);
     notRestarted = true;
     retry ??= setTimeout(() => {

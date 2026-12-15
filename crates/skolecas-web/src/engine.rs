@@ -246,6 +246,7 @@ pub fn restore(document: &[u8], settings: &str, extras: &str, active: usize) -> 
         host.restore_app_data(&extras);
         let document = skolecas_doc::from_bytes(document).map_err(raw)?;
         host.restore_copy(&document)?;
+        host.forget_changes_if_blank();
         // Finnes ikke plassen (skal ikke skje), står den første.
         let _ = host.select_task_index(active);
         Ok(Value::Null)

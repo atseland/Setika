@@ -328,7 +328,12 @@ describe("Webappen husker dokumentet per fane", {
       await call(page, "new_document");
       await kept(page, "kopien av det tomme dokumentet");
       assert.equal((await stored(page)).length, 1);
-      await page.close({ runBeforeUnload: true });
+      // En tom side er ikke ulagret etter omlasting heller: nettleseren spør ikke ved lukking.
+      await page.reload();
+      await ready(page);
+      await activate(page);
+      assert.equal(await closeAsking(page, true), false, "ingen spørsmål for et tomt dokument");
+      await until(() => page.isClosed(), "at fanen lukkes");
       const next = await newTab();
       await until(async () => (await stored(next)).length === 0, "kopien slettet");
       assert.equal(await dialog(next, "Gjenopprette arbeid?").count(), 0);
@@ -382,7 +387,10 @@ describe("Webappen husker dokumentet per fane", {
       const later = await newTab();
       await later.waitForTimeout(500);
       assert.equal(await recover(later).count(), 0, "ikke tilbudt igjen");
-      assert.deepEqual(await stored(later), [], "kopien er slettet");
+      assert.ok(
+        (await stored(later)).every((record) => !record.dirty),
+        "bare tomme faners egne kopier er igjen",
+      );
     });
 
     it("tilbyr det samme igjen etter «Ikke nå», til kopien er forkastet", async () => {
