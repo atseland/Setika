@@ -11,6 +11,7 @@ Vist matematikk skal se ut som i læreboka og kunne leses høyt. Lineær inntast
 - Bruk ekte minus (U+2212 −), gangetegn · og ≈ for tilnærminger. I inntasting skriver eleven `-`, `*` og `^`.
 - `=` bare når tallet som står der, er verdien uten avrunding; ellers `≈` (en avrundet verdi skal aldri se ut som et eksakt svar). I sannsynlighetsvisningen avgjør motoren det per tall (`probability_exact`, `percent_exact`, `shows_exactly` i `probability.rs`): `=` når avrundingen ikke endret verdien (toleranse 1e-12), f.eks. 0.5, 1 og 0.171875; `≈` ellers, f.eks. 0.945313 og 94.53 %. Gjelder overskriften over grafen, tegnet foran sannsynlighetsfeltet, den skjulte `<output>`, målingen når pekeren står i grafen og forklaringsteksten («er omtrent 94.53 %», nn «er om lag», en «is about»). Skjermleseren får «er omtrent lik» (`a11y.approx`) der tegnet er ≈. Normaltilnærmingen står med kolon, uten likhetstegn.
 - Desimaltegnet er punktum i hele appen (`0.5`, `6.75`). Det er et bevisst valg.
+- Svar vises med tre desimaler som standard (brukerens valg 2026-12-15); står tallet ikke ut med tre desimaler (rundes til 0) eller er det fra 100 000, står det på standardform. Regelen står i `docs/ARCHITECTURE.md` («Avrunding av svar»). Sannsynlighetsfeltet løser også på Enter, for det viser ofte alt eleven skriver (0.975), og da kommer ingen endringshendelse.
 - Eksponenter er `<sup>` (0,66 em) og indekser `<sub>`.
 
 ## Brøker

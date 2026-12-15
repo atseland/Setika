@@ -261,7 +261,7 @@ describe("Dynamisk geometri", () => {
       async () => (await t.objects()).find((o) => o.kind === "sector"),
       "sektoren",
     );
-    assert.equal(sector.decimalValue.text, "3.141592654");
+    assert.equal(sector.decimalValue.text, "3.142");
     const [fill] = (await t.drawn(sector.name)).filter((i) => i.type === "polygon");
     const [[cx, cy], ...arc] = fill.points;
     assert.ok(Math.hypot(cx, cy) < CLICK_ERROR, `sentrum (${cx}, ${cy})`);
@@ -284,7 +284,7 @@ describe("Dynamisk geometri", () => {
     await box.getByRole("button", { name: "Bruk", exact: true }).click();
     await t.until(
       async () =>
-        (await t.drawList()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.141592654"),
+        (await t.drawList()).some((i) => i.type === "textBox" && i.plain === "Areal = 3.142"),
       "teksten med arealet",
     );
   });

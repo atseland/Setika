@@ -131,7 +131,7 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.type("a = 1000*1.03^10");
     const signsOf = async (name) => (await t.named(name))?.result.map((r) => r.sign).join();
     await t.until(async () => (await signsOf("a")) === "equals,approx", "to former for objektet");
-    assert.equal((await t.named("a")).result[1].value.text, "1343.916379");
+    assert.equal((await t.named("a")).result[1].value.text, "1343.916");
 
     await t.app("2D");
     await enter(cas(2), "1000*1.03^10");

@@ -424,6 +424,11 @@ export default function ProbabilityDistribution() {
                   aria-invalid={ariaBool(solveError() !== undefined)}
                   aria-describedby={solveError() === undefined ? undefined : ids.solve}
                   onChange={(e) => void solve(e.currentTarget.value)}
+                  // Med tre desimaler viser feltet ofte alt det eleven skriver (0.975), og da kommer
+                  // ingen change-hendelse; Enter løser likevel.
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void solve(e.currentTarget.value);
+                  }}
                 />
               </div>
               <Show when={solveError()}>

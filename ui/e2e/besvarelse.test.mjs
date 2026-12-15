@@ -377,8 +377,8 @@ describe("Besvarelsen", () => {
         s.rows.map((r) => `${r.included ? "●" : "○"} ${r.row.input} ${r.row.output?.text ?? ""}`),
       ]);
     const expected = [
-      ["a", ["● Binomisk(20, 0.3): P(X ≥ 8) 0.2277282026"]],
-      ["b", ["● Binomisk(20, 0.3): P(3 ≤ X ≤ 6) 0.5725266799"]],
+      ["a", ["● Binomisk(20, 0.3): P(X ≥ 8) 0.228"]],
+      ["b", ["● Binomisk(20, 0.3): P(3 ≤ X ≤ 6) 0.573"]],
     ];
 
     await t.casTypeAll("a)");
@@ -388,13 +388,13 @@ describe("Besvarelsen", () => {
     await enter("p", "0.3");
     await mode("P(X ≥ a)");
     await enter("Nedre grense a", "8");
-    await post("P(X ≥ 8) ≈ 0.227728");
+    await post("P(X ≥ 8) ≈ 0.228");
     await t.casTypeAll("b)");
     await t.app("Sannsynlighet");
     await mode("P(a ≤ X ≤ b)");
     await enter("Nedre grense a", "3");
     await enter("Øvre grense b", "6");
-    await post("P(3 ≤ X ≤ 6) ≈ 0.572527");
+    await post("P(3 ≤ X ≤ 6) ≈ 0.573");
     await t.until(async () => (await answered()).length === 2, "to deloppgaver");
     assert.deepEqual(await answered(), expected);
 
@@ -427,10 +427,7 @@ describe("Besvarelsen", () => {
     // Henvisningen gir sannsynligheten videre (GPT-kontrollen F1).
     await t.casField(5).fill("1-$2");
     await t.casField(5).press("Enter");
-    await t.until(
-      async () => (await t.casRows())[4]?.output?.text === "0.7722717974",
-      "1 - P(X ≥ 8)",
-    );
+    await t.until(async () => (await t.casRows())[4]?.output?.text === "0.772", "1 - P(X ≥ 8)");
     await t.rpc("cas_delete", { row: 5 });
     await t.idle();
 
@@ -440,7 +437,7 @@ describe("Besvarelsen", () => {
     await t.until(async () => (await rows.count()) === 2, "to rader i besvarelsen");
     const first = await rows.first().innerText();
     assert.ok(first.includes("Binomisk(20, 0.3): P(X ≥ 8)"), first);
-    assert.ok(first.includes("0.2277282026"), first);
+    assert.ok(first.includes("0.228"), first);
 
     // Og PDF-en.
     await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
@@ -448,7 +445,7 @@ describe("Besvarelsen", () => {
     await pages.first().waitFor();
     await t.idle();
     const printed = (await pages.allInnerTexts()).join("\n");
-    for (const text of ["Binomisk(20, 0.3): P(X ≥ 8)", "0.2277282026", "P(3 ≤ X ≤ 6)"]) {
+    for (const text of ["Binomisk(20, 0.3): P(X ≥ 8)", "0.228", "P(3 ≤ X ≤ 6)"]) {
       assert.ok(printed.includes(text), `${text} i PDF-en:\n${printed}`);
     }
 
