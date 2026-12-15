@@ -75,7 +75,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"),
             with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)"),
         ],
-    ),
+    )
+    .terms(&["domene", "domain"]),
     command(
         Category::Functions,
         &["Toppunkt", "LocalMaximum"],
@@ -86,7 +87,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finds local maxima inside the domain. Use Max or Min to include closed endpoints.",
         ],
         &[ex(SYM, "Toppunkt(x^3 - 3x)"), with(DOMAIN, "Toppunkt(f)")],
-    ),
+    )
+    .terms(&["domene", "domain"]),
     command(
         Category::Functions,
         &["Bunnpunkt", "LocalMinimum"],
@@ -97,7 +99,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finds local minima inside the domain. Use Max or Min to include closed endpoints.",
         ],
         &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), with(DOMAIN, "Bunnpunkt(f)")],
-    ),
+    )
+    .terms(&["domene", "domain"]),
     command(
         Category::Functions,
         &["Terrassepunkt", "StationaryInflection"],
@@ -184,22 +187,25 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["sin"],
         ANGLE,
         ["Sinus til en vinkel.", "Sinus til ein vinkel.", "The sine of an angle."],
-        &[ex(ALL, "sin(pi/6)")],
-    ),
+        &[ex(ALL, "sin(pi/6)"), ex(SYM, "sin(30°)")],
+    )
+    .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians", "periode", "period"]),
     function(
         Category::Functions,
         &["cos"],
         ANGLE,
         ["Cosinus til en vinkel.", "Cosinus til ein vinkel.", "The cosine of an angle."],
-        &[ex(ALL, "cos(pi/3)")],
-    ),
+        &[ex(ALL, "cos(pi/3)"), ex(SYM, "cos(60°)")],
+    )
+    .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians", "periode", "period"]),
     function(
         Category::Functions,
         &["tan"],
         ANGLE,
         ["Tangens til en vinkel.", "Tangens til ein vinkel.", "The tangent of an angle."],
-        &[ex(ALL, "tan(pi/4)")],
-    ),
+        &[ex(ALL, "tan(pi/4)"), ex(SYM, "tan(45°)")],
+    )
+    .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians", "periode", "period"]),
     function(
         Category::Functions,
         &["cot"],
@@ -231,7 +237,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The angle with the given sine.",
         ],
         &[ex(ALL, "asin(0.5)")],
-    ),
+    )
+    .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians"]),
     function(
         Category::Functions,
         &["acos", "arccos"],
@@ -242,7 +249,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The angle with the given cosine.",
         ],
         &[ex(ALL, "acos(0.5)")],
-    ),
+    )
+    .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians"]),
     function(
         Category::Functions,
         &["atan", "arctan"],
@@ -253,7 +261,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The angle with the given tangent.",
         ],
         &[ex(ALL, "atan(1)")],
-    ),
+    )
+    .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians"]),
     function(
         Category::Functions,
         &["acot"],

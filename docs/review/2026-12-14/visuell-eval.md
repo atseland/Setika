@@ -111,6 +111,10 @@ Søk på «stykkevis», «grader», «radianer», «lån», «rente», «omvendt
 ingen eller tilfeldige treff. Agentene meldte også at Escape ikke lukker kommandohjelpen, og at søkefeltet
 ikke får fokus; det kan være spor av verktøyet.
 
+Rettet 2026-12-15: hver hjelpeoppføring kan ha søkeord (`terms`) som ikke står i navn eller tekst, og de ordene som
+agentene søkte på, treffer nå Hvis, sin/cos/tan, Vekstfaktor, GeometriskSum, Løs, Invers og RegSin. Se E47 U8 i
+[gjenstar.md](../../gjenstar.md).
+
 ### U9 Semikolon og komma varierer, og meldingene viser ikke riktig form (6 oppgaver)
 - `Hvis` og `Tangent` tar komma, `Integral(f; x, a, b)` semikolon og komma. `Integral(f; x; 0; 1)` gir
   «kan bare ha ett semikolon» uten riktig form.
@@ -143,6 +147,9 @@ overfor A. `c^2` ga derfor kvadratet av en katet, ikke av hypotenusen.
 ### U15 Regnearket mangler vektet sum (1 oppgave)
 Gjennomsnitt fra en frekvenstabell trenger SUMPRODUKT eller tilsvarende. Det finnes ikke, og feilmeldingen
 forklarer ikke hva eleven kan bruke i stedet.
+
+Rettet 2026-12-15 (brukerens valg A7): `SummerProdukt`/`SumProduct`, og et ukjent funksjonsnavn i regnearket
+foreslår en hjelpekolonne. Se B22 A7 i [gjenstar.md](../../gjenstar.md).
 
 ## U16 Mindre funn (samlet)
 - Lange rader kuttes med «…» i besvarelsespanelet, og en lang utvidelse er nesten uleselig i PDF-en.

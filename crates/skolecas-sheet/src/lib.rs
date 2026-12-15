@@ -33,7 +33,12 @@
 //! `Mean`/`Snitt`/`Gjennomsnitt`/`Average`, `Median`, `Min`, `Max`/`Maks`, `Count`/`Antall`,
 //! `Stdav`/`Stdev` (deler på n), `UtvalgStandardavvik`/`SampleSD` (deler på n − 1),
 //! `Variance`/`Varians` (n), `VariansUtvalg`/`SampleVariance` (n − 1), `Q1`/`Kvartil1`, `Q3`/`Kvartil3`, `CountIf`/`AntallHvis`,
-//! `If`/`Hvis`.
+//! `If`/`Hvis`, `SumProduct`/`SummerProdukt`.
+//!
+//! `SummerProdukt(A1:A5; B1:B5)` ganger tilsvarende celler i områdene (to eller flere, like store)
+//! og summerer. En tom celle og en tekst er 0 uten at posisjonene forskyves, en feilcelle gir feil.
+//! Et kall til en funksjon arket ikke har (`SUMIF(…)`) gir feilen «Ukjent funksjon» med råd om en
+//! hjelpekolonne.
 //!
 //! I `AntallHvis(område, vilkår)` er vilkåret en tekst (`">=4"`, `"<>0"`, `"ja"`), et uttrykk
 //! i `x` (`x > 4`) eller en verdi som cellene skal være lik.
