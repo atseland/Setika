@@ -101,12 +101,12 @@ fn own_points(state: &State, id: ObjectId, search: (f64, f64)) -> (Vec<Point2>, 
     key.retain(usable);
     y_axis.retain(usable);
     if key.is_empty() {
-        // Minst ett punkt på grafen: skjæringen med y-aksen, ellers et utvalg.
-        if y_axis.is_empty() {
-            key.extend(samples(state, id, search));
-        } else {
-            key = std::mem::take(&mut y_axis);
-        }
+        // Uten særpunkter: skjæringen med y-aksen, om den finnes, og et utvalg. Skjæringen alene gir en ramme på fire enheter, der en vekstmodell
+        // (`200·1,05^x`) bare er en stri linje. Utvalget tas derfor også med, målt mot høyden
+        // grafen har ved y-aksen.
+        let scale = y_axis.first().map_or(0.0, |p| p.y.abs());
+        key = std::mem::take(&mut y_axis);
+        key.extend(samples(state, id, search, scale));
     }
     (key, y_axis)
 }
@@ -134,8 +134,9 @@ fn domain_ends(state: &State, id: ObjectId) -> Vec<Point2> {
     out
 }
 
-/// Et utvalg av punktene på grafen i søkeområdet, uten dem som ligger langt fra midten.
-fn samples(state: &State, id: ObjectId, search: (f64, f64)) -> Vec<Point2> {
+/// Et utvalg av punktene på grafen i søkeområdet, uten dem som ligger langt fra midten. Ligger
+/// grafen høyt allerede ved y-aksen (`scale`, f.eks. 200), regnes «nær midten» i forhold til det.
+fn samples(state: &State, id: ObjectId, search: (f64, f64), scale: f64) -> Vec<Point2> {
     let Some(g) = graph(state, id) else { return Vec::new() };
     let env = GeoEnv::new(state);
     let finite = within_domain(&g, &env, WHOLE_LINE.0, WHOLE_LINE.1)
@@ -144,7 +145,7 @@ fn samples(state: &State, id: ObjectId, search: (f64, f64)) -> Vec<Point2> {
         return Vec::new();
     };
     // Like høyt som bredt, så en brå kurve (1/x nær null) ikke drar utsnittet ut.
-    let limit = ((to - from) / 2.0).max(1.0);
+    let limit = ((to - from) / 2.0).max(1.0).max(2.0 * scale);
     let mut found: Vec<Point2> = (0..=SAMPLES)
         .map(|i| from + (to - from) * f64::from(i) / f64::from(SAMPLES))
         .map(|x| Point2::new(x, g.at(&env, x)))
@@ -240,6 +241,21 @@ mod tests {
         assert!(found.key.iter().any(|p| (p.x - std::f64::consts::PI).abs() < 1e-9), "{found:?}");
         // Å spørre om rammen rører ikke punktet eleven har.
         assert_eq!(far(&c), before);
+    }
+
+    /// T2-C-11: en vekstmodell har bare y-skjæringen som særpunkt, men rammen skal vise at grafen
+    /// vokser eller faller, ikke en stri linje i en boks på fire enheter.
+    #[test]
+    fn a_growth_model_gives_samples_beyond_the_y_axis() {
+        let p = frame(&["f(x) = 200 * 1.05^x"]);
+        assert!(has(&p, 0.0, 200.0), "{p:?}");
+        let (lo, hi) = (
+            p.iter().map(|q| q.0).fold(f64::MAX, f64::min),
+            p.iter().map(|q| q.0).fold(f64::MIN, f64::max),
+        );
+        assert!(hi - lo > 15.0, "{p:?}");
+        let p = frame(&["K(t) = 12000 * 0.85^t"]);
+        assert!(p.iter().any(|q| q.0 > 5.0) && has(&p, 0.0, 12000.0), "{p:?}");
     }
 
     #[test]
