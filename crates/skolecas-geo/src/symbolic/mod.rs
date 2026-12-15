@@ -48,8 +48,8 @@ pub(crate) use kinds::{
 pub(crate) use scan::scan;
 use sequence::Tables;
 pub use sequence::{MAX_INDEX, Sequence};
-pub(crate) use state::StateLookup;
 pub use state::lookup;
+pub(crate) use state::{FunctionsOnly, StateLookup};
 
 use evaluator::Evaluator;
 use families::{

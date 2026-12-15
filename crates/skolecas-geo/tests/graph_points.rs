@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use skolecas_geo::{
-    Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind as K, Tool,
+    Construction, Definition as D, GeoError, GeoValue, ObjectId, ObjectKind as K, SliderSpec, Tool,
     ToolOutcome, ToolSession,
 };
 
@@ -321,4 +321,63 @@ fn a_function_with_a_domain_bound_saves_after_the_bound_it_reads() {
     let copy = Construction::import(&records, Vec::new()).unwrap_or_else(|e| panic!("{e}"));
     assert_point(&copy, copy.find("P").unwrap(), 2.0, 4.0);
     assert_eq!(copy.export().unwrap(), records);
+}
+
+/// Punktet på en kurve (B27, G3): `Punkt((x(a), y(a)))` med en rads skjulte glider dras langs
+/// kurven, innenfor gliderens grenser. Uten en slik glider kan det ikke dras.
+#[test]
+fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
+    let mut c = Construction::new();
+    let slider = c.add_hidden_slider("a_r1").unwrap();
+    let spec = SliderSpec { curve: true, ..SliderSpec::default() };
+    c.set_slider_range(slider, spec).unwrap();
+    let input = |c: &mut Construction, text: &str| {
+        let parsed = c.parse(text).unwrap();
+        c.input(parsed).unwrap()[0]
+    };
+    let point = input(&mut c, "A := Punkt((a_r1^2, 2*a_r1))");
+    assert!(c.is_draggable_point(point) && c.is_movable(point));
+    c.drag_point(point, 4.0, 4.0).unwrap();
+    assert_eq!(c.get(slider).unwrap().value.as_number(), Some(2.0));
+    // Utenfor grensene (-5 til 5): nærmeste punkt i enden.
+    c.drag_point(point, 40.0, 40.0).unwrap();
+    assert_eq!(c.get(slider).unwrap().value.as_number(), Some(5.0));
+
+    input(&mut c, "k := 2");
+    let free = input(&mut c, "B := Punkt((k, 1))");
+    assert!(!c.is_draggable_point(free) && !c.is_movable(free));
+    assert!(c.drag_point(free, 1.0, 1.0).is_err());
+
+    // En radglider som ikke er laget for et kurvepunkt, flytter ikke punktet.
+    c.add_hidden_slider("b_r1").unwrap();
+    let locked = input(&mut c, "C := Punkt((b_r1, 2))");
+    assert!(!c.is_draggable_point(locked) && !c.is_movable(locked));
+}
+
+/// Parameteren og tallene i en romkurve skrevet som regnestykke står som navn, også når det finnes
+/// et synlig tall med samme navn (B27).
+#[test]
+fn a_space_curve_written_as_arithmetic_keeps_its_parameter() {
+    let mut c = Construction::new_space();
+    input(&mut c, "t := 2");
+    input(&mut c, "k := 3");
+    let written = c.parse("(1, 2, 3) + t*[k, 1, 1]").unwrap();
+    let coordinates = c.curve_coordinates(&written, "t").expect("koordinater");
+    let free = coordinates.free_symbols();
+    assert!(free.contains("t") && free.contains("k"), "{coordinates:?}");
+}
+
+/// En åpen ende trekkes ett steg inn, finere når intervallet er smalere enn steget (B27).
+#[test]
+fn the_slider_over_a_curve_parameter_stays_inside_open_ends() {
+    let c = Construction::new();
+    let limits = |domain: &str| {
+        let domain = c.parse(domain).unwrap();
+        let slider = c.curve_parameter_slider(Some(&domain), "t");
+        (slider.min, slider.max)
+    };
+    assert_eq!(limits("2 < t < 4"), (2.01, 3.99));
+    assert_eq!(limits("2 <= t <= 4"), (2.0, 4.0));
+    let (min, max) = limits("0 < t < 0.01");
+    assert!(min > 0.0 && max < 0.01 && min < max, "{min} {max}");
 }

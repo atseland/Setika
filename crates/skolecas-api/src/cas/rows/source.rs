@@ -1,6 +1,7 @@
 //! Uttrykket grafikken definerer en rads objekt med (`graphics_source`): inntastingen med referanser og
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
+use super::curve_points::tangent_at_point;
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
@@ -141,6 +142,10 @@ fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) 
             args.push(inline(model, sources, &|n| hidden(n) || own.contains(n)));
             Some(Expr::Call { name: name.clone(), args })
         }
+        Expr::Call { name, args } if find(name).is_none() && is_tangent(name) => {
+            let [Expr::Symbol(curve), at] = args.as_slice() else { return None };
+            tangent_arrow(find(curve)?.function.as_ref()?, &inline(at, sources, hidden))
+        }
         Expr::Call { name, args } => {
             let function =
                 find(name)?.function.as_ref().filter(|f| f.params.len() == args.len())?;
@@ -162,6 +167,43 @@ fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) 
         }
         _ => None,
     })
+}
+
+/// Er `name` `Tangentvektor`?
+pub(super) fn is_tangent(name: &str) -> bool {
+    commands::find(commands::Owner::Vector, name)
+        .is_some_and(|cmd| cmd.op == Op::Vector(commands::VectorOp::Tangent))
+}
+
+/// `Tangentvektor(r, at)` i grafikken: pilen fra kurvepunktet `O + r(at)` til punktet pluss den
+/// deriverte (B27, brukerens valg F). Vektoren selv er fri; det er bare tegningen som er festet i
+/// kurvepunktet. `None` når `r` ikke er en kurve, eller `at` ligger utenfor definisjonsmengden.
+fn tangent_arrow(curve: &Function, at: &Expr) -> Option<Expr> {
+    let ([param], Some(coordinates)) = (curve.params.as_slice(), curve.value.coordinates()) else {
+        return None;
+    };
+    let condition = curve.condition(std::slice::from_ref(at));
+    let holds = condition.as_ref().map(skolecas_cas::decide);
+    if holds == Some(Some(false)) {
+        return None;
+    }
+    let put =
+        |e: &Expr| rewrite(e, &|e| matches!(e, Expr::Symbol(s) if s == param).then(|| at.clone()));
+    let mut from = Vec::new();
+    let mut to = Vec::new();
+    for coordinate in coordinates {
+        let slope = skolecas_cas::derivative(coordinate, param, 1).ok()?;
+        from.push(put(coordinate));
+        to.push(Expr::binary(BinaryOp::Add, put(coordinate), put(&slope)));
+    }
+    let point = |coordinates| match condition.as_ref().filter(|_| holds == Some(None)) {
+        Some(condition) => guarded(Expr::Tuple(coordinates), condition),
+        None => Expr::Tuple(coordinates),
+    };
+    Some(Expr::call(
+        commands::norwegian(Op::Vector(commands::VectorOp::Position)),
+        vec![point(from), point(to)],
+    ))
 }
 
 /// Uttrykket objektet for rad `row` (fra 1) skal defineres med: radens egen inntasting med
@@ -198,9 +240,41 @@ pub(super) fn collect_sources(
     rows: &[Row],
     wanted: std::ops::RangeInclusive<usize>,
     c: &Construction,
+    locals: Locals,
+    rejected: impl FnMut(usize),
+) -> Vec<Result<Expr, GeoError>> {
+    collect(rows, wanted, c, locals, rejected).0
+}
+
+/// En kurvefunksjon (B27): parameteren, koordinatene og definisjonsmengden.
+pub(super) struct Curve {
+    pub param: String,
+    pub value: Expr,
+    pub domain: Option<Expr>,
+}
+
+/// Kurven en rad over `row` (fra 1) gir radene under under navnet `name`, om den gir en.
+pub(super) fn curve_above(rows: &[Row], row: usize, c: &Construction, name: &str) -> Option<Curve> {
+    let last = row.checked_sub(1)?;
+    // Et tomt utvalg: bare kildene radene over gir, trengs.
+    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), |_| {});
+    let function = sources.remove(name)?.function?;
+    let [param] = function.params.as_slice() else { return None };
+    matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
+        param: param.clone(),
+        value: function.value,
+        domain: function.domain,
+    })
+}
+
+/// [`collect_sources`], med det radene gir radene under.
+fn collect(
+    rows: &[Row],
+    wanted: std::ops::RangeInclusive<usize>,
+    c: &Construction,
     mut locals: Locals,
     mut rejected: impl FnMut(usize),
-) -> Vec<Result<Expr, GeoError>> {
+) -> (Vec<Result<Expr, GeoError>>, HashMap<String, Source>) {
     let mut sources = HashMap::new();
     let mut built: Vec<Option<Expr>> = Vec::new();
     // Tidligere definisjoner og $-referanser trengs også når bare én rad
@@ -254,16 +328,27 @@ pub(super) fn collect_sources(
             continue;
         }
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
-        let full = substitute(&expr, &built).map(|full| match full {
+        // `Tangentvektor(r, A)` i et punkt på kurven bruker punktets parameter (B27).
+        let at_point = tangent_at_point(&expr, rows, index + 1, c, true);
+        let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
+        let full = substitute(asked, &built).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let hidden = |n: &str| params.iter().flatten().any(|p| p == n);
-                let pieces: Vec<skolecas_expr::Piece> = pieces
+                let mut pieces: Vec<skolecas_expr::Piece> = pieces
                     .into_iter()
                     .map(|p| {
                         skolecas_expr::Piece::new(inline(&p.value, &sources, &hidden), p.condition)
                     })
                     .collect();
+                // En kurve skrevet som regnestykke (`(1, 2) + t*[3, 1]`) får koordinatene sine,
+                // så den tegnes og brukes som andre kurvefunksjoner (B27).
+                if let (Some([param]), [only]) = (params.as_deref(), pieces.as_slice())
+                    && engine::command_of(saved.mode).is_none()
+                    && let Some(value) = c.curve_coordinates(&only.value, param)
+                {
+                    pieces = vec![skolecas_expr::Piece::new(value, only.condition.clone())];
+                }
                 if let [only] = pieces.as_slice()
                     && engine::command_of(saved.mode).is_none()
                     && only.value.kurve_piece().is_some()
@@ -332,14 +417,14 @@ pub(super) fn collect_sources(
         }
         built.push(full);
     }
-    answers
+    (answers, sources)
 }
 
 /// `expr` med navnene raden eier glidere for (`a`), byttet ut med gliderne (G1, brukerens valg
 /// 2026-12-14). Det er den eneste veien fra radens `a` til objektet: grafen følger gliderne,
 /// mens svaret og alle andre rader har `a` som et fritt navn. Parametrene til en funksjon
 /// skygger for gliderne.
-fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
+pub(super) fn with_own_sliders(expr: &Expr, saved: &Row, c: &Construction) -> Expr {
     let hidden: HashMap<&str, &str> = saved
         .sliders
         .iter()

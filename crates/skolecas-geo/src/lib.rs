@@ -29,6 +29,7 @@ mod command;
 mod compute;
 mod conic;
 mod construction;
+mod curve_point;
 mod defer;
 mod definition;
 mod dependencies;

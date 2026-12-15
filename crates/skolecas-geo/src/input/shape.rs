@@ -187,6 +187,7 @@ impl Construction {
                             max: std::f64::consts::TAU,
                             step: std::f64::consts::PI / 180.0,
                             position: None,
+                            curve: false,
                         }
                     } else {
                         SliderSpec::default()

@@ -154,7 +154,7 @@ impl Painter<'_> {
         let (style, n) = (&primitive.style, id.0);
         match &primitive.shape {
             Shape::Point { position } => {
-                let draggable = c.get(id).is_some_and(GeoObject::is_draggable_point);
+                let draggable = c.is_draggable_point(id);
                 let label = primitive.label.as_ref().map(|l| l.text.clone());
                 self.point(lift(*position), style, label, n, draggable);
             }
@@ -233,7 +233,7 @@ impl Painter<'_> {
         match value {
             SpaceValue::Point(p) => {
                 let label = style.label_visible.then(|| object.name.clone());
-                self.point(*p, style, label, id, c.is_free_point3(object.id));
+                self.point(*p, style, label, id, c.is_movable_point3(object.id));
             }
             SpaceValue::Vector { start, end } => {
                 self.arrow(*start, *end, style, id);

@@ -6,6 +6,7 @@ use skolecas_expr::{eval_f64, msg};
 
 use super::{Construction, State};
 use crate::compute;
+use crate::curve_point;
 use crate::expression::GeoEnv;
 use crate::{Definition, GeoError, ObjectId, ObjectKind, Point2, modes};
 
@@ -13,8 +14,9 @@ impl Construction {
     /// Kan objektet flyttes, enten som punkt eller ved å flytte punktene det hviler på?
     pub fn is_movable(&self, id: ObjectId) -> bool {
         let Some(object) = self.get(id) else { return false };
-        if object.kind == ObjectKind::Point {
-            return object.is_draggable_point();
+        if object.kind == ObjectKind::Point || curve_point::slider_of(&self.state, object).is_some()
+        {
+            return self.is_draggable_point(id);
         }
         if object.kind == ObjectKind::Text {
             return modes::movable_text(object);
@@ -52,7 +54,7 @@ impl Construction {
         }
         let object = self.state.get(id)?;
         if object.kind == ObjectKind::Point {
-            let Some(p) = object.value.as_point().filter(|_| object.is_draggable_point()) else {
+            let Some(p) = object.value.as_point().filter(|_| self.is_draggable_point(id)) else {
                 return Err(GeoError::NotDraggable);
             };
             return self.drag_point(id, p.x + dx, p.y + dy);
@@ -110,6 +112,9 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
 }
 
 fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), GeoError> {
+    if let Some(slider) = curve_point::slider_of(state, state.get(id)?) {
+        return curve_point::drag(state, id, slider, &[target.x, target.y]);
+    }
     if let Definition::Inline(def) = &state.get(id)?.definition {
         let moved = crate::inline::dragged(state, def, target).ok_or(GeoError::NotDraggable)?;
         state.get_mut(id)?.definition = Definition::Inline(moved);
