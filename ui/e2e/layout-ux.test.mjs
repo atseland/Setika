@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { coordinates, GL, near, start } from "./harness.mjs";
+import { coordinates, GL, near, NO_RELOAD, start, WEB } from "./harness.mjs";
 
 let t;
 
@@ -62,6 +62,14 @@ describe("Layout og navigasjon", () => {
       name: "en ganske lang oppgave om andregradsfunksjoner.skcas",
     });
     await t.page.keyboard.press("Control+s");
+    if (WEB) {
+      // Nedlastingen gir ikke navnet tilbake til dokumentet; filen åpnes igjen for å få det i tittelen.
+      await t.page
+        .getByRole("status")
+        .getByText(/^Lagret «/)
+        .waitFor();
+      await menu("Åpne …");
+    }
     await t.until(async () => /andregrads/.test(await t.page.title()), "lagringen");
     for (const language of ["nb", "nn", "en"]) {
       await size(1440, 900);
@@ -357,7 +365,11 @@ describe("Layout og navigasjon", () => {
     await t.type("a = 1");
     await t.rpc("test_set_dialog_path", { name: "kvittering.skcas" });
     await menu("Lagre");
-    await t.page.getByRole("status").getByText("Lagret «kvittering».").waitFor();
+    // Nedlastingen gir ikke navnet tilbake til dokumentet, så webappen kvitterer med «Uten navn».
+    await t.page
+      .getByRole("status")
+      .getByText(WEB ? /^Lagret «/ : "Lagret «kvittering».")
+      .waitFor();
   });
 
   it("fjerner inntastingsfeilen når feltet endres", async () => {
@@ -457,14 +469,16 @@ describe("Layout og navigasjon", () => {
     await t.type("a = 1");
     await t.rpc("test_set_dialog_path", { name: "oppg1.skcas" });
     await menu("Lagre");
-    await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
+    // Webappen har ingen nylige filer (docs/webapp.md), og nedlastingen gir ikke navnet tilbake.
+    if (!WEB) await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const items = t.page.getByRole("menu", { name: "Arkiv" });
-    assert.ok((await items.getByRole("separator").count()) >= 3); // «Egne verktøy» er koblet ut (CUSTOM_TOOLS_ENABLED)
-    await items
-      .getByRole("group", { name: "Nylige filer" })
-      .getByRole("menuitem", { name: "Åpne «oppg1»" })
-      .waitFor();
+    assert.ok((await items.getByRole("separator").count()) >= (WEB ? 2 : 3)); // «Egne verktøy» er koblet ut (CUSTOM_TOOLS_ENABLED)
+    if (!WEB)
+      await items
+        .getByRole("group", { name: "Nylige filer" })
+        .getByRole("menuitem", { name: "Åpne «oppg1»" })
+        .waitFor();
     const save = items.getByRole("menuitem", { name: "Lagre", exact: true });
     assert.match(await save.getAttribute("aria-keyshortcuts"), /^(Meta|Control)\+S$/);
     assert.match(await save.innerText(), /S$/);
@@ -647,6 +661,8 @@ describe("Layout og navigasjon", () => {
           (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "cas" && p.size === 620),
         "at bredden er lagret i dokumentet",
       );
+      // Resten krever at dokumentet overlever omlasting; webappen husker ingenting (docs/webapp.md).
+      if (NO_RELOAD) return;
       await t.reload();
       await splitter().waitFor();
       assert.equal(await now(), 620);

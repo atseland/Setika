@@ -107,6 +107,9 @@ let retry: ReturnType<typeof setTimeout> | undefined;
 const RETRY_MS = 3000;
 let lost = () => {};
 let loadFailed = () => {};
+let rescueOffered: (reason: string) => void = () => {};
+/** `handler` kalles med grunnen når en ny motor ikke kunne bygge opp kopien (se `rescued`). */
+export const onRescue = (handler: (reason: string) => void) => void (rescueOffered = handler);
 /** `handler` kalles én gang, når motoren ikke lot seg laste. */
 export const onUnavailable = (handler: () => void) => void (loadFailed = handler);
 /** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
@@ -132,6 +135,14 @@ let documentFile: { handle: FileHandle; stamp: Stamp | null } | null = null;
 let copiedSinceReplaced = false;
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
 let latest: Snapshot | null = null;
+/** Kopien den siste workeren ble startet fra. */
+let restoringFrom: Snapshot | null = null;
+/**
+ * Kopien en ny motor ikke kunne bygge opp (L5-C-6). Den tomme motoren tar snart nye kopier som
+ * erstatter `latest`, så denne holdes for seg til eleven har lastet den ned eller forkastet den
+ * (`webRescueDownload`, `webRescueDiscard`). Er det alt en kopi her, står den eldste.
+ */
+let rescued: Snapshot | null = null;
 /** Er noe ulagret etter siste svar fra motoren? */
 let dirty = false;
 /** Den høyeste id-en neste oppgave skulle fått, fra alle svarene; en ny motor starter der. */
@@ -139,8 +150,17 @@ let nextTask = 1;
 /** Kopien kunne ikke tas sist; eleven er varslet til en kopi lykkes igjen. */
 let copyFailing = false;
 
-/** Er noe ulagret i motoren nå (ikke bare i siste kopi)? */
-export const webDirty = () => dirty;
+/** Er noe ulagret i motoren nå (ikke bare i siste kopi), eller venter en kopi eleven ikke har tatt stilling til? */
+export const webDirty = () => dirty || rescued !== null;
+
+/** Navnet kopien lastes ned under. */
+export const RESCUE_NAME = "SkoleCAS-kopi.skcas";
+/** Last ned kopien som en `.skcas`-fil. Den beholdes til `webRescueDiscard`. */
+export const webRescueDownload = () => {
+  if (rescued) download({ name: RESCUE_NAME, bytes: rescued.document });
+};
+/** Glem kopien (eleven har lastet den ned eller forkastet den). */
+export const webRescueDiscard = () => void (rescued = null);
 
 function startWorker(): Worker {
   const spawned = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
@@ -155,6 +175,7 @@ function startWorker(): Worker {
     nextTask,
     restore: latest,
   };
+  restoringFrom = latest;
   spawned.postMessage(start);
   worker = spawned;
   return spawned;
@@ -189,10 +210,10 @@ function receive(from: Worker, message: FromWorker) {
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.copyFailed", { reason }));
   } else if (message.type === "restoreFailed") {
-    // Den nye motoren startet tom: filen hører ikke til det den har.
+    // Den nye motoren startet tom: filen hører ikke til det den har, og kopien beholdes for eleven.
     documentFile = null;
-    const reason = errorText(JSON.parse(message.error) as EngineError);
-    warnUser(() => t("engine.restoreFailed", { reason }));
+    rescued ??= restoringFrom;
+    rescueOffered(errorText(JSON.parse(message.error) as EngineError));
   } else stopped(from, message.reason);
 }
 

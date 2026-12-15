@@ -3,10 +3,12 @@ import {
   idle,
   inWeb,
   onEngineCrash,
+  onEngineRescue,
   onEngineUnavailable,
   onHostFailure,
   webGeneration,
 } from "../backend/transport";
+import { createSignal } from "solid-js";
 import type { TaskList } from "../generated/dto";
 import { t } from "../i18n";
 import { pauseAll } from "./animation";
@@ -34,6 +36,10 @@ onEngineCrash(() => {
 // Motoren i webappen lot seg ikke laste: det sies én gang, med hva eleven kan gjøre. Ingen ny motor
 // kommer av seg selv, så «Du kan arbeide videre» ville vært galt.
 onEngineUnavailable(() => warnUser(() => t("engine.unavailable")));
+
+/** Webappen: grunnen en ny motor ikke kunne bygge opp kopien; spørsmålet står til eleven har svart. */
+export const [rescue, setRescue] = createSignal<string>();
+onEngineRescue(setRescue);
 
 const restartFollowers = new Set<(tasks: TaskList) => void>();
 /**

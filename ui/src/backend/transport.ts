@@ -74,6 +74,16 @@ if (!inApp) Object.assign(window, { __skolecasIdle: idle });
  */
 export const webUnsaved = () => busy > 0 || (loaded?.webDirty() ?? false);
 
+/** `handler` kalles med grunnen når en ny motor i webappen ikke kunne bygge opp kopien. */
+export const onEngineRescue = (handler: (reason: string) => void) =>
+  void web?.then((engine) => engine.onRescue(handler));
+/** Last ned kopien motoren ikke kunne bygge opp; den beholdes til `rescueDiscard`. Returnerer filnavnet. */
+export const rescueDownload = () => {
+  loaded?.webRescueDownload();
+  return loaded?.RESCUE_NAME ?? "";
+};
+export const rescueDiscard = () => loaded?.webRescueDiscard();
+
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */
 const posts = serial();
