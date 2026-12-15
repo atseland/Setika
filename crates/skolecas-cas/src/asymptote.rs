@@ -23,8 +23,8 @@ pub(crate) fn asymptotes(f: &Expr, var: &str) -> Result<Expr> {
     let body = crate::function::body(f)?;
     // Et ukjent tall (`a` i `(2x + a)/(x - 3)`) kan ikke prøves som kandidat for en loddrett
     // asymptote; `Grense(f(x); ∞)` klarer parametre og gir de vannrette.
-    if body.free_symbols().iter().any(|s| s != var) {
-        return unsupported(msg!("cas.asymptoteParameters"));
+    if let Some(unknown) = body.free_symbols().iter().find(|s| *s != var) {
+        return unsupported(msg!("cas.asymptoteParameters", name = unknown));
     }
     let (low, high) = given_ends(f, var)?;
     // Uendelig mange poler (`tan`) har ingen liste; en avgrenset definisjonsmengde har bare de i den.

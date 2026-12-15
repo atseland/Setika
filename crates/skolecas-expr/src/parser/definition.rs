@@ -323,8 +323,8 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
     let expr = Parser::new(tokens, limits).complete().map_err(|e| with_colon_hint(e, named))?;
     Ok(match expr {
         // `sqrt = 4` og `e = 3`: et innebygd navn kan ikke få en verdi, verken med `=` eller `:=`.
-        Expr::Equation { lhs, .. } if !double && reserved_head(&lhs).is_some() => {
-            let name = reserved_head(&lhs).unwrap_or_default();
+        Expr::Equation { lhs, rhs } if !double && reserved_head(&lhs, &rhs).is_some() => {
+            let name = reserved_head(&lhs, &rhs).unwrap_or_default();
             return Err(ParseError::new(msg!("parse.reservedName", name = name), first));
         }
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
@@ -335,11 +335,12 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
     })
 }
 
-/// Navnet til en innebygd funksjon eller konstant alene på venstre side av `=`.
-fn reserved_head(lhs: &Expr) -> Option<String> {
+/// Navnet til en innebygd funksjon alene på venstre side av `=`, eller til en konstant når
+/// høyresiden er et tall. `e = 2x` er en ekte likning i x og leses som før.
+fn reserved_head(lhs: &Expr, rhs: &Expr) -> Option<String> {
     match lhs {
         Expr::Symbol(name) if builtins::is_builtin_function(name) => Some(name.clone()),
-        Expr::Constant(c) => Some(
+        Expr::Constant(c) if rhs.free_symbols().is_empty() => Some(
             match c {
                 Constant::Pi => "π",
                 Constant::E => "e",
@@ -657,6 +658,8 @@ mod tests {
         // Egne navn, koordinater og likninger med funksjonskall på venstre side er som før.
         assert!(parse("a = 3").is_ok() && parse("x = 3").is_ok() && parse("sqrt(x) = 3").is_ok());
         assert!(parse("sqrt == 4").is_ok());
+        // En konstant mot et uttrykk i x er en likning.
+        assert!(parse("e = 2x").is_ok() && parse("pi = x/2").is_ok());
     }
 
     #[test]
