@@ -94,3 +94,74 @@ test("tømmer eleven koden, forsvinner programmet og utskriften", async () => {
   const text = await previewText();
   assert.doesNotMatch(text, /bort/);
 });
+
+/** Besvarelsespanelet med Python-delen til en bokstav; panelet lukkes igjen etterpå. */
+async function answerPanelPython(letter) {
+  await app.rpc("answer_attachments", { python: true });
+  const toggle = page().getByRole("button", { name: "Besvarelse", exact: true });
+  await toggle.click();
+  const box = page().locator(`.answer-python[data-letter="${letter}"]`);
+  await box.waitFor();
+  const text = await box.innerText();
+  await toggle.click();
+  return text;
+}
+
+test("besvarelsespanelet viser koden og den kortede utskriften, og merker utdatert", async () => {
+  await picker().selectOption("a");
+  await app.setCode("for i in range(30):\n    print('linje', i)");
+  await runAndStore("a");
+  let text = await answerPanelPython("a");
+  assert.match(text, /for i in range\(30\)/);
+  assert.match(text, /linje 0/);
+  assert.match(text, /\(20 linjer utelatt\)/);
+  assert.match(text, /linje 29/);
+  assert.doesNotMatch(text, /linje 12/);
+  assert.doesNotMatch(text, /endret etter siste kjøring/);
+  await app.setCode("print('ny')");
+  await app.until(async () => (await stored("a")).outdated, "utdatert i Rust");
+  text = await answerPanelPython("a");
+  assert.match(text, /print\('ny'\)/);
+  assert.match(text, /endret etter siste kjøring/);
+});
+
+test("nytt navn på deloppgaven mens programmet venter på input(): utskriften følger programmet", async () => {
+  await picker().selectOption("a");
+  await app.setCode('n = input("n? ")\nprint("fikk", n)');
+  await app.until(async () => (await stored("a")).text !== "", "koden er lagret");
+  await app.run();
+  await app.answerField().waitFor();
+  await app.rpc("sheet_style", { range: "a", property: "rename", value: "b" });
+  await app.answerField().fill("7");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await app.until(async () => (await stored("b")).ran, "utskriften lagret under b");
+  assert.equal((await stored("b")).outdated, false);
+  assert.equal((await stored("a")).text, "");
+  await app.until(async () => (await picker().inputValue()) === "b", "panelet følger til b");
+});
+
+test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", async () => {
+  await picker().selectOption("a");
+  await app.setCode("x = 1");
+  await app.until(async () => (await stored("a")).text === "x = 1", "x = 1 lagret");
+  await page().route("**/rpc", async (route) => {
+    if ((route.request().postData() ?? "").includes('"python_set_code"'))
+      await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page().locator(".cm-content").click();
+  await page().keyboard.press("ControlOrMeta+End");
+  await page().keyboard.type("#1");
+  await picker().selectOption("b");
+  // Byttet venter på lagringen; eleven skriver videre i a) mens det pågår.
+  await page().locator(".cm-content").click();
+  await page().keyboard.press("ControlOrMeta+End");
+  await page().keyboard.type("2");
+  await app.until(async () => (await picker().inputValue()) === "b", "byttet til b");
+  await app.until(
+    async () => (await stored("a")).text === "x = 1#12",
+    "alt som ble skrevet, er lagret",
+  );
+  await page().unroute("**/rpc");
+});

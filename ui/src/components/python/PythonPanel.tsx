@@ -334,16 +334,41 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setRuns((n) => n + 1);
   }
 
-  /** Lagre utskriften fra kjøringen i dokumentet; Rust avgjør om den hører til koden som står nå. */
+  /** Lagre utskriften fra kjøringen i dokumentet; Rust avgjør om den hører til koden som står nå.
+   * Er deloppgaven gitt nytt navn (eller angret) mens programmet kjørte, ligger programmet under en
+   * annen bokstav: utskriften følger programmet, og panelet følger etter. Finnes programmet ikke
+   * lenger, sies det fra. */
   async function saveRun(forLetter: string, code: string, text: string) {
     if (code === "") return;
     try {
-      const state = await savePythonRun(forLetter, code, text);
-      if (!disposed && letter() === forLetter) setRunState(state);
+      let target = forLetter;
+      if ((await loadPython(forLetter)).text === null) {
+        const moved = await findProgram(code);
+        if (moved === null) {
+          warnUser(() => t("python.runProgramGone"));
+          return;
+        }
+        target = moved;
+      }
+      const state = await savePythonRun(target, code, text);
+      if (disposed) return;
+      if (target !== forLetter) await chooseLetter(target, true);
+      else if (letter() === forLetter) setRunState(state);
     } catch (reason) {
       logError(reason);
       warnUser(() => t("python.runNotStored", { reason: reasonText(reason) }));
     }
+  }
+
+  /** Bokstaven til programmet som har akkurat denne koden (nytt navn på deloppgaven mens det
+   * kjørte); `null` når ingen eller flere har den. */
+  async function findProgram(code: string): Promise<string | null> {
+    // Rust har navnene; grensesnittets liste kan være eldre enn omdøpingen. Sjelden vei, så alle prøves.
+    const candidates = ["", ..."abcdefghijklmnopqrstuvwxyz".split("")];
+    const found: string[] = [];
+    for (const candidate of candidates)
+      if ((await loadPython(candidate)).text === code) found.push(candidate);
+    return found.length === 1 ? (found[0] ?? null) : null;
   }
 
   function summary() {
@@ -380,7 +405,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   function onEdit(key: string, text: string) {
     // Bare programmet som vises: editoren husker de andre og sender ikke endringer for dem.
-    if (key !== letter() || switching) return;
+    if (key !== letter()) return;
     generation++;
     if (ranOnce() && !busy()) setStale(true);
     setSaved(false);
@@ -464,28 +489,36 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   /** Bytt til programmet til en annen deloppgave. Det som er skrevet, lagres først, så ingenting
    * går tapt; er det avvist (for stort), blir eleven stående. */
-  async function chooseLetter(next: string) {
+  async function chooseLetter(next: string, keepRun = false) {
     if (next === letter() || busy() || switching || !loaded()) return;
     switching = true;
     try {
-      flushSaves();
-      try {
-        await pythonSaved();
-      } catch {
-        return;
+      let program: Awaited<ReturnType<typeof loadPython>>;
+      // Eleven kan skrive videre mens lagringen og innlesingen venter; det som kommer til, lagres
+      // også før programmet byttes. Ingenting kastes.
+      for (;;) {
+        flushSaves();
+        try {
+          await pythonSaved();
+        } catch {
+          return;
+        }
+        program = await loadPython(next);
+        if (pendingCode === null) break;
       }
-      const program = await loadPython(next);
       // Editoren husker teksten og angreloggen til programmet den viste sist; her leses det på nytt.
       editor?.forget(next);
       mainCode = program.text ?? (next === "" ? t("python.example") : "");
       known = program.text ?? "";
       setRunState(program.run);
-      output.clear();
-      captured = "";
-      setErrorAt(null);
-      setStale(false);
-      setRanOnce(false);
-      if (phase() === "done" || phase() === "error" || phase() === "stopped") setPhase("ready");
+      if (!keepRun) {
+        output.clear();
+        captured = "";
+        setErrorAt(null);
+        setStale(false);
+        setRanOnce(false);
+        if (phase() === "done" || phase() === "error" || phase() === "stopped") setPhase("ready");
+      }
       setLetter(next);
       announcer.say(
         next === "" ? t("python.say.noSubtask") : t("python.say.subtask", { letter: next }),

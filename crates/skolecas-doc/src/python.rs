@@ -39,6 +39,9 @@ pub struct PythonRun {
     pub output: String,
     /// [`fingerprint`] av koden som kjørte.
     pub code: String,
+    /// Felt fra en nyere filversjon; de følger med ved lagring.
+    #[serde(flatten)]
+    pub unknown: UnknownFields,
 }
 
 /// Programmet i en oppgave eller deloppgave. Teksten hører til arkivet, ikke til `document.json`.

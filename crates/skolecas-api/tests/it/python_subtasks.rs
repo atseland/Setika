@@ -77,7 +77,9 @@ fn the_output_follows_the_code_it_came_from_through_edit_save_open_and_rerun() {
     let b = program(&v, Some("b"));
     assert_eq!((b.code.as_str(), b.outdated), ("print(1 + 2)", true));
     assert_eq!(b.output.as_ref().unwrap().head, ["2"]);
-    assert_eq!(host.session.answer_view().python_outdated, [Some("b".to_string())]);
+    let shown = host.session.answer_view().python;
+    // Besvarelsespanelet får samme modell som PDF-en.
+    assert_eq!(shown, v);
     // Lagre og åpne på nytt: det samme, fortsatt utdatert.
     let mut other = reopen(&mut host, &dir, "a.skcas");
     let v = delivered(&mut other);
@@ -93,7 +95,7 @@ fn the_output_follows_the_code_it_came_from_through_edit_save_open_and_rerun() {
     let b = program(&v, Some("b"));
     assert_eq!((b.code.as_str(), b.outdated), ("print(1 + 2)", false));
     assert_eq!(b.output.as_ref().unwrap().head, ["3"]);
-    assert!(third.session.answer_view().python_outdated.is_empty());
+    assert!(third.session.answer_view().python.iter().all(|p| !p.outdated));
 }
 
 #[test]
@@ -298,4 +300,36 @@ fn a_file_with_a_program_under_a_key_that_is_not_a_subtask_is_refused() {
     let program = doc.tasks[0].python.remove("a").unwrap();
     doc.tasks[0].python.insert("../x".into(), program);
     assert!(skolecas_doc::to_bytes(&doc).is_err());
+}
+
+#[test]
+fn unknown_fields_in_a_stored_run_survive_a_new_run_and_save() {
+    use std::io::{Read, Write};
+    use zip::write::SimpleFileOptions;
+    let dir = TempDir::new();
+    let document = json!({
+        "format": { "major": 3, "minor": 8 },
+        "tasks": [{ "python": { "a": {
+            "run": { "output": "1\n", "code": "x", "senere": { "x": 1 } },
+        } } }],
+    });
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("document.json", SimpleFileOptions::default()).unwrap();
+    zip.write_all(document.to_string().as_bytes()).unwrap();
+    zip.start_file("python/1/a/main.py", SimpleFileOptions::default()).unwrap();
+    zip.write_all(b"print(2)").unwrap();
+    let path = dir.0.join("ny.skcas");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    let mut host = Host::new(None);
+    host.open(path).unwrap();
+    set_run(&mut host, Some("a"), "print(2)", "2\n");
+    let saved = dir.0.join("lagret.skcas");
+    host.save_to(saved.clone()).unwrap();
+    let mut archive = zip::ZipArchive::new(fs::File::open(saved).unwrap()).unwrap();
+    let mut json = String::new();
+    archive.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    let run = &value["tasks"][0]["python"]["a"]["run"];
+    assert_eq!(run["output"], "2\n");
+    assert_eq!(run["senere"], json!({ "x": 1 }));
 }

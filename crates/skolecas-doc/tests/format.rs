@@ -925,3 +925,25 @@ fn too_large_or_unreadable_python_is_refused() {
     ]);
     assert!(matches!(from_bytes(&bytes), Err(DocError::Invalid(_))));
 }
+
+#[test]
+fn unknown_fields_in_a_saved_python_run_survive_save() {
+    let value = one_task(json!({"python": {"a": {
+        "run": {"output": "2\n", "code": "abc", "senere": {"x": 1}},
+        "senereFelt": true,
+    }}}));
+    let bytes = zip_with(&[
+        ("document.json", value.to_string().as_bytes()),
+        ("python/1/a/main.py", b"print(2)"),
+    ]);
+    let document = from_bytes(&bytes).unwrap();
+    let saved = to_bytes(&document).unwrap();
+    let mut zip = ZipArchive::new(Cursor::new(&saved)).unwrap();
+    let mut json = String::new();
+    zip.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    let program = &value["tasks"][0]["python"]["a"];
+    assert_eq!(program["run"]["senere"], json!({"x": 1}));
+    assert_eq!(program["senereFelt"], json!(true));
+    assert_eq!(first(&from_bytes(&saved).unwrap()).python, first(&document).python);
+}

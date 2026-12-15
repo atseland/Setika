@@ -13,7 +13,7 @@ use skolecas_doc::{Header, MAX_HEADER_CHARS, UnknownFields};
 use skolecas_expr::{Message, msg};
 
 use crate::assignments::answers::OrphanAnswer;
-use crate::panels::python::{OutputClip, clip_output};
+use crate::panels::python::OutputClip;
 use crate::panels::sheet::ChartView;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
@@ -219,19 +219,7 @@ impl Session {
                 })
                 .collect()
         });
-        let python = view.attach_python.then(|| {
-            self.frame
-                .python
-                .iter()
-                .filter(|(_, program)| !program.text.is_empty())
-                .map(|(key, program)| DeliveryPython {
-                    letter: Some(key.clone()).filter(|k| !k.is_empty()),
-                    code: program.text.clone(),
-                    output: program.run.as_ref().map(|run| clip_output(&run.output)),
-                    outdated: program.outdated() == Some(true),
-                })
-                .collect()
-        });
+        let python = view.attach_python.then_some(view.python);
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),

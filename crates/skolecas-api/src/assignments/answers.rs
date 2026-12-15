@@ -14,6 +14,8 @@ use skolecas_doc::{MAX_ANSWER_CHARS, ViewportBounds, is_subtask_letter};
 use skolecas_expr::{Message, msg};
 use skolecas_geo::ObjectId;
 
+use super::delivery::DeliveryPython;
+use crate::panels::python::clip_output;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
@@ -72,9 +74,9 @@ pub struct OrphanAnswer {
 pub struct AnswerView {
     pub attach_sheet: bool,
     pub attach_python: bool,
-    /// Programmene der koden er endret etter siste kjøring, så utskriften i besvarelsen hører til en
-    /// annen kode (`None`: programmet uten deloppgave). Eleven må kjøre på nytt.
-    pub python_outdated: Vec<Option<String>>,
+    /// Programmene som følger med i besvarelsen, slik PDF-en viser dem: kode, utskrift kuttet for
+    /// visning og om koden er endret etter siste kjøring. Tom når Python ikke er lagt ved.
+    pub python: Vec<DeliveryPython>,
     pub sections: Vec<AnswerSection>,
     /// Svar uten merke, etter bokstav.
     pub orphans: Vec<OrphanAnswer>,
@@ -175,14 +177,24 @@ impl Session {
             missing,
             attach_sheet: self.frame.attach_sheet,
             attach_python: self.frame.attach_python,
-            python_outdated: self
-                .frame
-                .python
-                .iter()
-                .filter(|(_, program)| program.outdated() == Some(true))
-                .map(|(key, _)| Some(key.clone()).filter(|k| !k.is_empty()))
-                .collect(),
+            python: if self.frame.attach_python { self.python_programs() } else { Vec::new() },
         }
+    }
+
+    /// Programmene med kode, først det uten deloppgave, så deloppgavene etter bokstav. Én modell
+    /// for besvarelsespanelet og PDF-en.
+    pub(crate) fn python_programs(&self) -> Vec<DeliveryPython> {
+        self.frame
+            .python
+            .iter()
+            .filter(|(_, program)| !program.text.is_empty())
+            .map(|(key, program)| DeliveryPython {
+                letter: Some(key.clone()).filter(|k| !k.is_empty()),
+                code: program.text.clone(),
+                output: program.run.as_ref().map(|run| clip_output(&run.output)),
+                outdated: program.outdated() == Some(true),
+            })
+            .collect()
     }
 
     /// Objektene figuren til en deloppgave viser: det radene som er med lager på flaten, og det de

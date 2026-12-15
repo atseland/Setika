@@ -204,8 +204,13 @@ impl Session {
             return Err(msg!("python.outputTooLarge", max = MAX_PYTHON_OUTPUT_BYTES >> 20));
         }
         if let Some(program) = self.frame.python.get_mut(&key) {
-            let run =
-                Some(PythonRun { output: input.output, code: python_fingerprint(&input.code) });
+            // Felt fra en nyere filversjon i den forrige kjøringen blir med.
+            let unknown = program.run.as_ref().map(|run| run.unknown.clone()).unwrap_or_default();
+            let run = Some(PythonRun {
+                output: input.output,
+                code: python_fingerprint(&input.code),
+                unknown,
+            });
             if program.run != run {
                 program.run = run;
                 self.frame_revision += 1;

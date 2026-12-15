@@ -750,10 +750,10 @@ export interface AnswerView {
   attachSheet: boolean;
   attachPython: boolean;
   /**
-   * Programmene der koden er endret etter siste kjøring, så utskriften i besvarelsen hører til en
-   * annen kode (`None`: programmet uten deloppgave). Eleven må kjøre på nytt.
+   * Programmene som følger med i besvarelsen, slik PDF-en viser dem: kode, utskrift kuttet for
+   * visning og om koden er endret etter siste kjøring. Tom når Python ikke er lagt ved.
    */
-  pythonOutdated: (string | null)[];
+  python: DeliveryPython[];
   sections: AnswerSection[];
   /** Svar uten merke, etter bokstav. */
   orphans: OrphanAnswer[];
