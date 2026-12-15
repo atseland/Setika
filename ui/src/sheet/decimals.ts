@@ -3,12 +3,16 @@ export const MAX_DECIMALS = 15;
 
 /**
  * Antall desimaler en celle viser nå, lest av teksten motoren skrev (ingen formatering i
- * TypeScript): sifrene etter punktum i tallet eller mantissen. Tekst uten desimaler gir 0.
+ * TypeScript): sifrene etter punktum. På standardform (`1.23·10^-4`) er det desimalene tallet ville
+ * hatt skrevet ut (6), ikke mantissens, ellers ga «Flere desimaler» `0.000`. Tekst uten desimaler
+ * gir 0.
  */
 export function shownDecimals(text: string): number {
-  const mantissa = text.split("·10^")[0] ?? "";
-  const match = /\d\.(\d+)/.exec(mantissa);
-  return match?.[1]?.length ?? 0;
+  const at = text.indexOf("·10^");
+  const mantissa = at < 0 ? text : text.slice(0, at);
+  const digits = /\d\.(\d+)/.exec(mantissa)?.[1]?.length ?? 0;
+  const exponent = at < 0 ? 0 : Number.parseInt(text.slice(at + 4), 10);
+  return Math.max(0, digits - (Number.isNaN(exponent) ? 0 : exponent));
 }
 
 /** Antall desimaler etter «Flere desimaler» (`step` 1) eller «Færre desimaler» (`step` −1). */

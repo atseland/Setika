@@ -152,3 +152,52 @@ fn e_notation_gets_a_note_with_the_students_number() {
     let skolecas_api::CalcResult::Ok { answer } = s.calculate("2*e-1", &[]) else { panic!() };
     assert!(answer.scientific_note.is_none());
 }
+
+/// Rettingsrunden: mantissen rundes fra tallets siffer, ikke etter en deling som kan gi 1.1349999…
+#[test]
+fn standard_form_rounds_halves_up_from_the_digits() {
+    let mut s = Session::new();
+    assert_eq!(shown(&mut s, "0.0001135*1", CasMode::Exact), "1.14*10^-4");
+    assert_eq!(shown(&mut s, "0.0001125*1", CasMode::Exact), "1.13*10^-4");
+    assert_eq!(shown(&mut s, "0.0001135*1", CasMode::Numeric), "1.14*10^-4");
+}
+
+/// Rettingsrunden: en sannsynlighet som vises avrundet (9.09·10^-13) står med ≈, ikke =.
+#[test]
+fn a_tiny_probability_is_not_shown_as_exact() {
+    let s = Session::new();
+    let settings: Settings = serde_json::from_value(json!({
+        "distribution": "binomial",
+        "params": { "binomial": { "n": "40", "p": "0.5" } },
+        "mode": "left", "a": "", "b": "0",
+    }))
+    .unwrap();
+    let outcome = s.probability(&settings, None).result.unwrap();
+    assert_eq!(outcome.probability_text, "9.09·10^-13");
+    assert!(!outcome.probability_exact);
+    // Verdier som står uavkortet, er fortsatt `=`.
+    let settings: Settings = serde_json::from_value(json!({
+        "distribution": "binomial",
+        "params": { "binomial": { "n": "1", "p": "0.5" } },
+        "mode": "left", "a": "", "b": "0",
+    }))
+    .unwrap();
+    assert!(s.probability(&settings, None).result.unwrap().probability_exact);
+}
+
+/// Rettingsrunden: regnearkceller uten eget format følger ikke avrundingen av svar. Et tall fra
+/// 100 000 og et lite tall står som i regnearket før, og statistikken under følger dokumentet.
+#[test]
+fn sheet_cells_without_a_format_keep_their_digits() {
+    use crate::common::rpc;
+    let mut h = skolecas_api::Host::new(None);
+    rpc(&mut h, "sheet_set", json!({ "cell": "A1", "text": "125000.5" }));
+    rpc(&mut h, "sheet_set", json!({ "cell": "A2", "text": "0.0001234" }));
+    rpc(&mut h, "sheet_set", json!({ "cell": "A3", "text": "125000" }));
+    let text = |h: &mut skolecas_api::Host, at: &str| {
+        rpc(h, "sheet_cell", json!({ "cell": at }))["text"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(text(&mut h, "A1"), "125000.5");
+    assert_eq!(text(&mut h, "A2"), "0.0001234");
+    assert_eq!(text(&mut h, "A3"), "125000");
+}

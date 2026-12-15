@@ -992,7 +992,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir gammel visning; en rad som ber om
   siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, posten og panelet fra
   sannsynlighetspanelet (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
-  egen desimalregel (V8) er ikke endret.
+  egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
+  gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
+  tap. Regnearkets celler uten eget format følger ikke avrundingen (arket har egne knapper for
+  desimaler, som i Excel; orkestratorens valg i rettingsrunden); statistikk og tabeller fra arket
+  følger den.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
   ligger i `skolecas_api::result` (modulkommentaren) og testes i `skolecas-api/tests/it/numbers.rs`.

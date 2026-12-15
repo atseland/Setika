@@ -232,7 +232,8 @@ impl Session {
                     },
                     row: cell.row(),
                     col: cell.col(),
-                    text: data.display_with(cell, crate::format::precision()),
+                    // Som i regnearket: cellens eget format, ikke dokumentets avrunding av svar.
+                    text: data.display_text(cell),
                 })
                 .collect()
         });

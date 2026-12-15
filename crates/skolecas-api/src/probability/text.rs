@@ -19,10 +19,11 @@ pub(crate) fn probability_text(p: f64) -> String {
 }
 
 /// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:
-/// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12), ellers `≈`.
+/// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12; relativt for
+/// sannsynligheter under 1, så 9.09·10^-13 ikke regnes som 0), ellers `≈`.
 pub(crate) fn probability_exact(p: f64) -> bool {
     let shown: f64 = probability_text(p).replace("·10^", "e").parse().unwrap_or(f64::NAN);
-    (p - shown).abs() <= 1e-12
+    (p - shown).abs() <= 1e-12 * p.abs().min(1.0)
 }
 
 /// Står `value` uavkortet når det skrives med `digits` gjeldende siffer? Relativ toleranse 1e-12.

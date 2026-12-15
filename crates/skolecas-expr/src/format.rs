@@ -130,6 +130,16 @@ fn signed(value: f64, zero: bool, text: String) -> String {
     if value < 0.0 && !zero { format!("-{text}") } else { text }
 }
 
+/// `value` (ikke null, endelig) som mantisse `1 ≤ |m| < 10` og tierpotens, avrundet til `digits`
+/// gjeldende siffer fra tallets korteste desimaltekst, som resten av modulen (skolens regel).
+/// Å dele på en tierpotens først gir `0.0001135/1e-4 = 1.1349999999999998`, og dermed 1.13, ikke 1.14.
+pub fn scientific_parts(value: f64, digits: u8) -> (f64, i32) {
+    let mut d = Digits::of(value.abs());
+    d.round_significant(digits);
+    let (mantissa, exponent) = d.scientific();
+    (mantissa.parse().unwrap_or(1.0), exponent)
+}
+
 /// Tallet avrundet til `digits` gjeldende siffer.
 pub fn round_significant(value: f64, digits: u8) -> f64 {
     if !value.is_finite() || value == 0.0 {

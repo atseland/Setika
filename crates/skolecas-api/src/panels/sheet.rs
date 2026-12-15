@@ -160,7 +160,8 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
             }
             _ => sheet.input(c).to_owned(),
         },
-        text: sheet.display_with(c, crate::format::precision()),
+        // Cellens eget format (Format-knappene), ikke dokumentets avrunding av svar (E38, F5).
+        text: sheet.display_text(c),
         kind: match sheet.value(c) {
             CellValue::Empty => CellKind::Empty,
             CellValue::Number(_) => CellKind::Number,

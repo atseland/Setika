@@ -15,9 +15,12 @@ describe("shownDecimals", () => {
     expect(shownDecimals("hei. du")).toBe(0);
     expect(shownDecimals("#REF!")).toBe(0);
   });
-  it("teller mantissen på standardform", () => {
-    expect(shownDecimals("1.23·10^5")).toBe(2);
-    expect(shownDecimals("4·10^-4")).toBe(0);
+  it("teller desimalene tallet ville hatt skrevet ut, ikke mantissens (F4)", () => {
+    expect(shownDecimals("1.23·10^-4")).toBe(6);
+    expect(shownDecimals("4·10^-4")).toBe(4);
+    expect(shownDecimals("2.5·10^-12")).toBe(13);
+    expect(shownDecimals("1.23·10^5")).toBe(0);
+    expect(shownDecimals("1.2345·10^2")).toBe(2);
   });
 });
 
@@ -25,6 +28,10 @@ describe("stepDecimals", () => {
   it("går ett opp eller ned fra det som vises", () => {
     expect(stepDecimals("1.235", 1)).toBe(4);
     expect(stepDecimals("1.235", -1)).toBe(2);
+  });
+  it("Flere desimaler fra standardform øker presisjonen i stedet for å skjule tallet (F4)", () => {
+    expect(stepDecimals("1.23·10^-4", 1)).toBe(7);
+    expect(stepDecimals("1.23·10^-4", -1)).toBe(5);
   });
   it("stopper på 0 og på største antall", () => {
     expect(stepDecimals("42", -1)).toBe(0);

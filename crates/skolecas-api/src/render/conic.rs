@@ -13,7 +13,7 @@ use skolecas_geo::{
 };
 use skolecas_num::fraction;
 
-use crate::format::decimal_text;
+use crate::format::{decimal_text, unrounded};
 
 use crate::{Session, ValueDto};
 
@@ -79,7 +79,9 @@ impl Writer {
     fn magnitude(&self, v: f64) -> Option<Piece> {
         let v = v.abs();
         if !self.exact {
-            let text = decimal_text(v);
+            // Likningen skal kunne skrives inn igjen (skjermleser, redigering): ti siffer, ikke
+            // dokumentets avrunding (`y^2 = -3(x - 0.333)` ga konstantleddet 0.999, ikke 1).
+            let text = unrounded(|| decimal_text(v));
             let latex = match text.split_once("·10^") {
                 Some((m, e)) => format!(r"{m} \cdot 10^{{{e}}}"),
                 None => text.clone(),
@@ -418,7 +420,8 @@ mod tests {
 
     #[test]
     fn shown_equations_can_be_typed_again() {
-        let mut s = crate::test_support::ten_digits();
+        // Med dokumentets standard (tre desimaler), ikke ti sifre.
+        let mut s = Session::new();
         for input in [
             "x^2/9 + y^2/4 = 1",
             "x y = 1",
