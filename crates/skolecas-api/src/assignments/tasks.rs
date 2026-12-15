@@ -559,6 +559,18 @@ impl Host {
         self.tasks.saved = Some(self.tasks.revision);
     }
 
+    /// Et dokument uten innhold (`Session::is_blank` i hver oppgave) har ingenting å miste og regnes
+    /// ikke som ulagret. Webappen bruker det etter [`Host::restore_copy`], så en omlastet, tom side
+    /// ikke spør om lagring.
+    pub fn forget_changes_if_blank(&mut self) {
+        let mut blank = true;
+        self.each_session(|session| blank &= session.is_blank());
+        if blank {
+            self.each_session(Session::forget_changes);
+            self.tasks.saved = Some(self.tasks.revision);
+        }
+    }
+
     /// Merk dokumentet som ulagret, f.eks. etter gjenoppretting.
     pub(crate) fn mark_unsaved(&mut self) {
         self.each_session(Session::mark_unsaved);
