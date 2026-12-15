@@ -994,7 +994,14 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   sannsynlighetspanelet (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
   egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
   gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
-  tap. Regnearkets celler uten eget format følger ikke avrundingen (arket har egne knapper for
+  tap. En mantisse som alt står på standardform i svaret (`3.435973837*10^10` fra `decimalize`)
+  rundes til n gjeldende siffer, ikke n desimaler (`3.44*10^10` ved tre; `format::round_standard_form`,
+  sifferbasert, og 9.995 blir `1*10^6`, ikke 10); rader som ber om siffer selv beholder dem.
+  Opplesningen følger visningen: `a11y_speech` tar `approximate` per tekst, og en rad som viser
+  `≈` (svaret og hver ekstra `≈`-linje) leses «x er omtrent lik 0.682», eller «er omtrent lik
+  0.841» for et tall uten likhet; tallet er det som vises, og eksakte svar leses som før
+  (`a11y::speech::as_approximate`; brukes av CAS-radene, kalkulatoren og formelens etikett).
+  Regnearkets celler uten eget format følger ikke avrundingen (arket har egne knapper for
   desimaler, som i Excel; orkestratorens valg i rettingsrunden); statistikk og tabeller fra arket
   følger den.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med

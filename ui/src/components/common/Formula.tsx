@@ -45,13 +45,18 @@ export default function Formula(props: {
   text?: string;
   /** Ordet foran formelen, f.eks. «er lik». */
   lead?: Key;
+  /** Formelen vises som avrundet svar (≈): opplesningen sier «omtrent» selv, uten `lead`. */
+  approximate?: boolean;
   /** Lange formler får linjebrudd ved relasjoner og regnetegn (CAS-radene). */
   wrap?: boolean;
 }) {
-  const said = useSpeech(() => props.text);
+  const said = useSpeech(
+    () => props.text,
+    () => props.approximate ?? false,
+  );
   const label = () => {
     const speech = said();
-    return speech && (props.lead ? `${t(props.lead)} ${speech}` : speech);
+    return speech && (props.lead && !props.approximate ? `${t(props.lead)} ${speech}` : speech);
   };
   // KaTeX escaper innholdet og tillater ikke rå HTML (trust er av). Utdata er ren MathML som
   // nettleseren setter. Finnes en opplest etikett, bærer det ytre elementet den, og MathML-en
