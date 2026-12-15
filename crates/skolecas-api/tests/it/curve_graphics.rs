@@ -2,7 +2,10 @@
 //! punktet som flyttes langs kurven (G3) og kurven skrevet som regnestykke.
 
 use skolecas_api::SurfaceKind::{Plane, Space};
-use skolecas_api::{CasRowDto, DrawItem, Session, SurfaceKind, ToolClick, ToolStatus};
+use skolecas_api::{
+    CasMode, CasResult, CasRowDto, DrawItem, Session, SpaceToolClick, SurfaceKind, ToolClick,
+    ToolStatus,
+};
 use skolecas_doc::{from_bytes, to_bytes};
 use skolecas_geo::{GeoValue, ObjectKind};
 
@@ -225,6 +228,34 @@ fn a_curve_point_works_in_space() {
 }
 
 #[test]
+fn the_point_tool_on_a_space_curve_writes_a_curve_point() {
+    let mut s = with(Space, "r(t) := [t, 2t, t], 0 <= t <= 3");
+    let result = s.space_tool_click(&SpaceToolClick {
+        tool: "point".into(),
+        object: Some(id(&s, "r")),
+        ground: Some([5.0, 5.0]),
+        units_per_px: 0.03,
+    });
+    assert_eq!(result.status, ToolStatus::Created, "{result:?}");
+    let row = last(&s);
+    assert_eq!(row.input, "A := Punkt(r(a))", "{row:?}");
+    assert_eq!(result.created, vec![row.object.expect("punktet")]);
+    assert!(s.undo());
+    assert_eq!(s.cas_rows().len(), 1);
+}
+
+/// En plankurve har ikke noe punkt i rommet: raden blir stående som skrevet, og feilen nevner
+/// ikke noen skjult glider.
+#[test]
+fn a_plane_curve_gets_no_curve_point_in_space() {
+    let mut s = session_on(Space);
+    put(&mut s, "r(t) := [t^2, 2t]");
+    let row = put(&mut s, "Punkt(r)");
+    assert_eq!(row.input, "Punkt(r)", "{row:?}");
+    assert!(row.row_sliders.is_empty() && !format!("{row:?}").contains("_r"), "{row:?}");
+}
+
+#[test]
 fn a_curve_written_as_arithmetic_is_drawn() {
     for (definition, at_two) in [
         ("r(t) := (1, 2) + t*[3, 1]", "(7, 4)"),
@@ -330,4 +361,22 @@ fn a_tangent_vector_survives_save_and_reopen() {
     let loaded = reopened(&mut s, Plane);
     let again = drawn(&loaded, "v");
     assert_eq!([again[0], again[1]], points);
+}
+
+/// Redigering og sletting etter at punktet er laget: glideren står med samme bokstav, og går med
+/// raden.
+#[test]
+fn a_curve_point_row_can_be_rewritten_and_deleted() {
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    put(&mut s, "A := Punkt(r)");
+    let objects = s.construction().objects().count();
+    for text in ["A := Punkt(r)", "A := Punkt(r(a))"] {
+        let CasResult::Ok { row } = s.cas_eval(2, text, CasMode::Exact) else { panic!("{text}") };
+        assert_eq!(row.input, "A := Punkt(r(a))", "{text}");
+        assert_eq!(row.row_sliders.len(), 1, "{text}: {row:?}");
+        assert_eq!(s.construction().objects().count(), objects, "{text}");
+    }
+    assert!(s.cas_delete(2));
+    let left: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+    assert_eq!(left, ["r"]);
 }

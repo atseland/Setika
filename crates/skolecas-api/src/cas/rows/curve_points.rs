@@ -11,7 +11,7 @@ use crate::CasMode;
 use crate::cas::engine;
 use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op, SpaceOp, VectorOp};
-use skolecas_geo::{Construction, GeoError, SliderSpec};
+use skolecas_geo::{Construction, Dimension, GeoError, SliderSpec};
 
 /// Bokstavene glideren velges blant. `e`, `i`, `x`, `y`, `z` og `t` betyr noe annet.
 const LETTERS: [&str; 16] =
@@ -49,7 +49,7 @@ pub(crate) fn curve_point(
     let is_point = commands::named(name)
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
     let [Expr::Symbol(f)] = args.as_slice() else { return None };
-    let curve = curve_above(rows, row, c, f).filter(|_| is_point)?;
+    let curve = curve_here(rows, row, c, f).filter(|_| is_point)?;
     let slider = slider_name(rows, row, c, &curve);
     // Kurven er det siste i teksten før sluttparentesen.
     let at = input.rfind(f.as_str())?;
@@ -59,7 +59,15 @@ pub(crate) fn curve_point(
 
 /// Er `name` en kurvefunksjon en rad definerer, så punktverktøyet kan sette et punkt på den?
 pub(crate) fn is_curve_function(rows: &[Row], c: &Construction, name: &str) -> bool {
-    curve_above(rows, rows.len() + 1, c, name).is_some()
+    curve_here(rows, rows.len() + 1, c, name).is_some()
+}
+
+/// Kurven fra en rad over, når den hører til flaten: en plankurve i planet, en romkurve i rommet.
+/// Ellers finnes det ikke noe punkt å sette, og raden blir stående som skrevet.
+fn curve_here(rows: &[Row], row: usize, c: &Construction, name: &str) -> Option<Curve> {
+    let wanted = if c.dimension() == Dimension::Space { 3 } else { 2 };
+    curve_above(rows, row, c, name)
+        .filter(|curve| curve.value.coordinates().is_some_and(|v| v.len() == wanted))
 }
 
 /// Den gliderbokstaven raden har fra før, ellers den første som er ledig.
