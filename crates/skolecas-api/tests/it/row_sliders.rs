@@ -467,3 +467,27 @@ fn substitute_replaces_every_slider_with_that_name_the_graph_depends_on() {
         "{points:?}"
     );
 }
+
+/// E52: `Tangent(1, f)` under en f med radglidere svarer i samlet form, og linjen i figuren følger
+/// gliderne.
+#[test]
+fn a_tangent_below_f_with_sliders_is_collected_and_drawn_with_the_slider_values() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 1, "k", 0.0);
+    let row = eval(&mut s, 2, "Tangent(1, f)");
+    assert_eq!(output(&s, 2), "g: y = a*e^-k*(1 - k)*x + a*k*e^-k");
+    assert!(row.error.is_none(), "{row:?}");
+    // Med a = 2 og k = 0 er f(x) = 2x, så tangenten er y = 2x.
+    let objects = s.objects();
+    let line =
+        objects.iter().find(|o| o.name.as_deref() == Some("g")).expect("tangenten i figuren");
+    assert_eq!(
+        line.exact_value.as_ref().map(|v| v.text.as_str()),
+        Some("y = 2*x"),
+        "{}",
+        line.text
+    );
+}
