@@ -27,8 +27,8 @@ export const a11yApi = {
     }),
   describe: (ids: number[]) => call("a11y_describe", { ids, language: language() }),
   /** En CAS-rad lest opp: inntastingen og svaret (`texts`, med tegnet raden viser foran hver). */
-  row: (input: string, texts: string[], signs: ResultSign[]) =>
-    call("a11y_row", { input, texts, signs, language: language() }),
+  row: (row: number, input: string, texts: string[], signs: ResultSign[]) =>
+    call("a11y_row", { row, input, texts, signs, language: language() }),
   /** `approximate[i]`: raden viser `texts[i]` som avrundet svar (≈); Rust sier «omtrent». */
   speech: (texts: string[], approximate: boolean[] = []) =>
     call("a11y_speech", { texts, language: language(), approximate }),
@@ -213,9 +213,14 @@ export const speak = async (text: string, approximate = false) => {
 };
 
 /** CAS-raden lest opp; inntastingen som den står når motoren ikke svarer. */
-export const speakRow = async (input: string, lines: { text: string; sign: ResultSign }[]) => {
+export const speakRow = async (
+  row: number,
+  input: string,
+  lines: { text: string; sign: ResultSign }[],
+) => {
   try {
     return await a11yApi.row(
+      row,
       input,
       lines.map((line) => line.text),
       lines.map((line) => line.sign),

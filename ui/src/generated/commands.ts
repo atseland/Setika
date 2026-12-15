@@ -9,7 +9,7 @@ export interface Commands {
     reply: string[];
   };
   a11y_row: {
-    args: { input: string; texts: string[]; signs: ResultSign[]; language: Language };
+    args: { row: number; input: string; texts: string[]; signs: ResultSign[]; language: Language };
     reply: string;
   };
   a11y_speech: {

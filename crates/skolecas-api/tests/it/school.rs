@@ -209,7 +209,7 @@ fn read_row(s: &mut Session, line: &str, lang: skolecas_api::Language) -> String
             signs.push(Approx);
         }
     }
-    s.a11y_row(&row.input, &texts, &signs, lang)
+    s.a11y_row(n, &row.input, &texts, &signs, lang)
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn a_row_is_read_with_what_was_typed_and_the_answer() {
 fn a_row_without_an_answer_is_read_as_typed() {
     use skolecas_api::Language::{En, Nb};
     let s = Session::new();
-    let read = |input: &str, lang| s.a11y_row(input, &[], &[], lang);
+    let read = |input: &str, lang| s.a11y_row(1, input, &[], &[], lang);
     assert_eq!(read("1/0", Nb), "brøk: teller 1, nevner 0");
     // Det som ikke kan tolkes, leses som det står.
     assert_eq!(read("2,5 + 1", Nb), "2,5 + 1");
@@ -260,6 +260,24 @@ fn a_row_without_an_answer_is_read_as_typed() {
     assert_eq!(read("sin(x^2)", Nb), "sinus av x i andre");
     assert_eq!(read("sin(x)^2", Nb), "sinus av x, i andre");
     assert_eq!(read("sqrt(x)^2", Nb), "kvadratroten av x, slutt rot, i andre");
+}
+
+#[test]
+fn a_row_is_read_with_the_names_it_was_calculated_with() {
+    use skolecas_api::Language::Nb;
+    let read = |lines: [&str; 2], row: usize| {
+        let mut s = Session::new();
+        for (i, line) in lines.iter().enumerate() {
+            assert!(matches!(s.cas_eval(i + 1, line, CasMode::Exact), CasResult::Ok { .. }));
+        }
+        s.a11y_row(row, lines[row - 1], &[], &[], Nb)
+    };
+    // `a` er ukjent på rad 1 (svaret er `6a`) og en funksjon først fra rad 2.
+    assert_eq!(read(["a(2+4)", "a(x) := x^2"], 1), "a ganger parentes 2 pluss 4 parentes slutt");
+    assert_eq!(
+        read(["3", "$1(2 + 4)"], 2),
+        "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt"
+    );
 }
 
 #[test]

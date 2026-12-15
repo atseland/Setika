@@ -545,7 +545,7 @@ export function createCasController(): CasCtx {
     // Et deloppgavemerke står alt i feltets navn.
     const typed = saved?.subtask
       ? undefined
-      : await speakRow(source, saved ? answerLines(saved, booleanValue(saved)?.text) : []);
+      : await speakRow(row, source, saved ? answerLines(saved, booleanValue(saved)?.text) : []);
     // Er eleven gått videre mens teksten ble laget, leses ikke den forrige raden.
     if (born !== documentEpoch() || !onScreen() || current() !== row) return;
     const failed = saved ? saved.error : error()?.row === row ? error() : undefined;

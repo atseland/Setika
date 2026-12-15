@@ -450,7 +450,7 @@ impl Session {
             .collect()
     }
 
-    /// En CAS-rad lest opp når eleven går til den med piltastene: inntastingen og svaret.
+    /// CAS-rad `row` (fra 1) lest opp når eleven går til den med piltastene: inntastingen og svaret.
     /// `texts` er svaret slik det leses etter Enter (første linje og ekstra `≈`-linjer), og
     /// `signs[i]` tegnet raden viser foran `texts[i]`. Et `=`-svar settes sammen med «er lik», et
     /// `≈`-svar sier selv «er omtrent lik», og etter en pil kommer svaret etter et kolon. Et svar
@@ -458,12 +458,13 @@ impl Session {
     /// inntastingen alene.
     pub fn a11y_row(
         &self,
+        row: usize,
         input: &str,
         texts: &[String],
         signs: &[ResultSign],
         lang: Language,
     ) -> String {
-        let typed = match self.parse_input(input) {
+        let typed = match self.parse_input(row, input) {
             Some((expr, refs)) => speech::speak_input(&expr, refs, lang),
             None => input.to_owned(),
         };
@@ -634,6 +635,7 @@ struct Look {
 
 #[derive(Deserialize)]
 struct Reading {
+    row: usize,
     input: String,
     texts: Vec<String>,
     signs: Vec<ResultSign>,
@@ -656,7 +658,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         }
         "a11y_row" => {
             let a: Reading = arguments(args)?;
-            reply(session.a11y_row(&a.input, &a.texts, &a.signs, a.language))
+            reply(session.a11y_row(a.row, &a.input, &a.texts, &a.signs, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;
