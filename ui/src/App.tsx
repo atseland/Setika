@@ -19,6 +19,7 @@ import AnswerPanel from "./components/answers/AnswerPanel";
 import { answersOpen } from "./state/choices";
 import Header from "./components/app/Header";
 import RecoveryDialog from "./components/app/RecoveryDialog";
+import RescueDialog from "./components/app/RescueDialog";
 import TaskTabs from "./components/app/TaskTabs";
 import DeliveryPreview, { DeliveryPrint } from "./components/answers/DeliveryPreview";
 import { deliveryMode } from "./answers/delivery";
@@ -255,6 +256,7 @@ export default function App() {
       <CloseDialog />
       <ChangedDialog />
       <RecoveryDialog />
+      <RescueDialog />
       <SettingsDialogs />
       <CustomToolDialogs />
       <AnimationExport />
