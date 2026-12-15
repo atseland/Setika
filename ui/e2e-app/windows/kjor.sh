@@ -1,7 +1,13 @@
 #!/bin/sh
 # Kjører ui/e2e-app mot Windows-appen (WebView2) i Windows 11-VM-en på hermes (docs/gjenstar.md B5).
 #
-#   sh ui/e2e-app/windows/kjor.sh <run-id> [testfiler relativt til ui/ ...]
+#   [E2E_WINDOWS_SKALA=125] [E2E_WINDOWS_SKJERMBILDER=1] sh ui/e2e-app/windows/kjor.sh <run-id> [testfiler relativt til ui/ ...]
+#
+# E2E_WINDOWS_OPPLOSNING=<BxH> (f.eks. 1920x1080) setter skjermopplosningen på samme måte; Windows tillater
+# bare 125 % på VM-ens 1280x800, så 150 % krever 1920x1080.
+# E2E_WINDOWS_SKALA=<prosent> setter Windows-skjermskaleringen i VM-en (100, 125, 150 ...) mens jobben
+# kjører og setter den tilbake etterpå. E2E_WINDOWS_SKJERMBILDER=1 tar i tillegg skjermbilder av
+# hovedflatene (ui-review.mjs, to sett) med hele skrivebordet ved siden av, til skjermbilder/windows/.
 #
 # <run-id> er en kjøring av python-selftest.yml; den bygger e2e-appen som artefakten
 # skolecas-app-windows-e2e (debug, med WebDriver-pluginen). Uten testfiler kjøres alle i e2e-app/.
@@ -19,6 +25,12 @@ share=.local/share/windows-test/shared
 container=windows-test
 ui=$(cd "$(dirname "$0")/../.." && pwd)
 files=${*:-$(cd "$ui" && echo e2e-app/*.test.mjs)}
+skala=${E2E_WINDOWS_SKALA:-0}
+bilder=${E2E_WINDOWS_SKJERMBILDER:-0}
+oppl=${E2E_WINDOWS_OPPLOSNING:-0}
+case $oppl in 0 | [0-9]*x[0-9]*) ;; *) echo "ugyldig E2E_WINDOWS_OPPLOSNING (BxH): $oppl" >&2; exit 2 ;; esac
+case $skala in *[!0-9]* | "") echo "ugyldig E2E_WINDOWS_SKALA: $skala" >&2; exit 2 ;; esac
+case $bilder in 0 | 1) ;; *) echo "E2E_WINDOWS_SKJERMBILDER er 0 eller 1" >&2; exit 2 ;; esac
 
 # Testfilene settes rett inn i jobbskriptet, så bare enkle stier til e2e-app/*.test.mjs slipper
 # gjennom, de må finnes, og minst én må være valgt (ellers søker node --test selv, eller kjører en
@@ -64,7 +76,7 @@ shasum -a 256 "$cache/skolecas-app-e2e.exe" | cut -d' ' -f1 | ssh "$host" "cat >
 rsync -a "$ui/e2e-app/windows/runner.ps1" "$ui/e2e-app/windows/kjor-jobber.cmd" "$host:$share/"
 
 # Jobben publiseres sist (mv), så jobbkøen aldri ser en halv jobb.
-script=$(sed -e "s#JOB#$job#g" -e "s#FILES#$files#" "$ui/e2e-app/windows/e2e.ps1")
+script=$(sed -e "s#JOB#$job#g" -e "s#FILES#$files#" -e "s#SKALA#$skala#" -e "s#BILDER#$bilder#" -e "s#OPPL#$oppl#" "$ui/e2e-app/windows/e2e.ps1")
 printf '%s\n' "$script" | ssh "$host" "cat > $share/jobb/$job.tmp && mv $share/jobb/$job.tmp $share/jobb/$job.ps1"
 echo "jobb $job sendt; venter (jobbkøen må kjøre i VM-en)"
 

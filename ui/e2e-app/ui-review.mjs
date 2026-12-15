@@ -2,14 +2,17 @@
 // Miljøvariabler (standard uendret):
 //   UI_REVIEW_THEME=dark|light   temaet (lyst som standard)
 //   UI_REVIEW_SIZE=BxH           vindusstørrelsen, f.eks. 1440x900 (loggføres med faktisk størrelse)
+//   UI_REVIEW_DESKTOP=1          Windows: ta også hele skrivebordet (`<navn>-skjerm.png`, windows/skjerm.ps1)
 //   UI_REVIEW_SET=extra          et ekstra sett (dialoger, sannsynlighet, Python, fokus, feil, glidere)
 //                                i stedet for standardsettet
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
 // Standardmappe: ui/e2e-app/skjermbilder/ui-review/. Samme eksempelinnhold hver gang, så rundene
 // kan sammenlignes.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { cropToPng, decodePng } from "./png.mjs";
 import { assertWebviewVisible, casSet, MOD, startApp, SHOTS } from "./app.mjs";
 
@@ -20,6 +23,8 @@ const app = await startApp();
 const b = app.browser;
 const until = (what, check, timeout = 30_000) =>
   b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
+// Laster siden på nytt etter at skriptet har returnert: WebView2 (Windows) svarer ikke på et skript som laster siden selv.
+const reload = () => b.execute(() => void setTimeout(() => location.reload(), 500));
 const tab = (name) =>
   b.$(
     `//*[@role="tablist"][@aria-label="Arbeidsområde"]//*[@role="tab"][normalize-space()="${name}"]`,
@@ -52,6 +57,11 @@ async function shot(name) {
   if (decoded.width !== w || decoded.height !== h) png = cropToPng(decoded, { x: 0, y: 0, w, h });
   writeFileSync(file, png);
   console.log(`skjermbilde: ${file}`);
+  if (process.env.UI_REVIEW_DESKTOP) {
+    const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "windows", "skjerm.ps1");
+    const out = path.join(dir, `${name}-skjerm.png`);
+    execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, out]);
+  }
 }
 
 const failed = [];
@@ -366,7 +376,7 @@ plt.show()
   });
 
   await step("29-fokus-toppfelt", async () => {
-    await b.execute(() => location.reload());
+    await reload();
     await b.pause(1500);
     await (await tab(casTab)).waitForDisplayed({ timeout: 60_000 });
     await tabByName(casTab);
@@ -430,7 +440,7 @@ try {
   // Lyst tema er hovedtemaet (mørkt er sekundært); appen følger ellers systemet.
   const scheme = process.env.UI_REVIEW_THEME ?? "light";
   await b.execute((t) => localStorage.setItem("skolecas.theme", t), scheme);
-  await b.execute(() => location.reload());
+  await reload();
   await b.pause(1500);
   await (await b.$('[data-cas-row="1"]')).waitForDisplayed({ timeout: 60_000 });
   await until("temaet", () =>
@@ -448,6 +458,9 @@ try {
     )
   ).filter(Boolean);
   console.log(`faner: ${names.join(", ")}`);
+  console.log(
+    `skjerm: ${await b.execute(() => `devicePixelRatio ${window.devicePixelRatio}, innerWidth x innerHeight ${innerWidth}x${innerHeight}, screen ${screen.width}x${screen.height}`)}`,
+  );
   const casTab = names[0];
 
   const extra = process.env.UI_REVIEW_SET === "extra";
