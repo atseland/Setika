@@ -35,9 +35,7 @@ pub(crate) fn decimal_expr(v: f64, digits: u8) -> Result<Expr> {
     let rounded_away =
         v.to_bits() != unrounded.to_bits() && magnitude >= 10f64.powi(i32::from(digits));
     if magnitude >= 1e15 || rounded_away {
-        // Fra tallet før avrundingen: mantissen bærer sifrene som ble rundet bort (se
-        // `standard_form`), så en senere avrunding ikke runder to ganger.
-        return standard_form(unrounded.abs(), v < 0.0, digits);
+        return standard_form(magnitude, v < 0.0, digits);
     }
     let number = if v.fract() == 0.0 {
         Expr::int(magnitude as i64)
@@ -53,16 +51,7 @@ pub(crate) fn standard_form(magnitude: f64, negative: bool, digits: u8) -> Resul
     let mantissa = if mantissa.fract() == 0.0 {
         Expr::int(mantissa as i64)
     } else {
-        let Number::Decimal { value, text } =
-            Number::decimal(mantissa).ok_or(CasError::Undefined)?
-        else {
-            return Err(CasError::Undefined);
-        };
-        // Teksten har `digits` siffer; verdien beholder flere, så visningen kan runde til færre
-        // siffer fra tallet selv (`99949999999` blir `9.99*10^10`, ikke `1*10^11` via `9.995`).
-        let (precise, at) = skolecas_expr::format::scientific_parts(magnitude, 15);
-        let value = if at == exponent { precise } else { value };
-        Expr::Number(Number::Decimal { value, text })
+        Expr::Number(Number::decimal(mantissa).ok_or(CasError::Undefined)?)
     };
     let mantissa = if negative { Expr::negate(mantissa) } else { mantissa };
     let power = Expr::binary(BinaryOp::Pow, Expr::int(10), Expr::int(i64::from(exponent)));

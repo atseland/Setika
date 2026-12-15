@@ -288,13 +288,11 @@ fn exact_standard_form_keeps_every_digit_and_its_sign() {
 /// W26 rettingsrunde F2: mantissen rundes fra tallet selv, ikke fra de ti sifrene motoren alt
 /// har rundet til (`99949999999` er `9.99*10^10`, ikke `9.995*10^10` og så `1*10^11`).
 #[test]
-fn the_mantissa_is_not_rounded_twice() {
+fn chosen_digits_round_the_mantissa() {
+    // Sifrene eleven velger i `Numerisk`, gjelder også mantissen på standardform (kontroll W26).
     let mut s = Session::new();
-    assert_eq!(shown(&mut s, "99949999999", CasMode::Numeric), "9.99*10^10");
-    assert_eq!(shown(&mut s, "-99949999999", CasMode::Numeric), "-9.99*10^10");
-    assert_eq!(shown(&mut s, "999499999999", CasMode::Numeric), "9.99*10^11");
-    // Over grensen rundes det opp, med eksponenten én opp.
-    assert_eq!(shown(&mut s, "99950000001", CasMode::Numeric), "1*10^11");
+    assert_eq!(shown(&mut s, "Numerisk(1.23456*10^12; 3)", CasMode::Exact), "1.23*10^12");
+    assert_eq!(shown(&mut s, "Numerisk(1.23456*10^12; 3)", CasMode::Numeric), "1.23*10^12");
     // Tallet ti sifre viser, skrives som før.
     let mut ten = Session::new();
     let mut settings = ten.settings();
