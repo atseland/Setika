@@ -79,6 +79,9 @@ export default function CloseDialog() {
       // dokumentet, og det regnes fortsatt som ulagret. Avbrytes eller feiler lagringen, blir
       // spørsmålet her stående.
       const outcome = await saveDocument(false, false, { replacing: true });
+      // Eleven trykket Avbryt mens lagringen pågikk (og kan ha endret noe siden): da skal ikke
+      // handlingen kjøres, og et nyere spørsmål skal ikke lukkes her.
+      if (waiting() !== action) return;
       if (outcome === "unconfirmed") dismiss();
       if (outcome !== "saved") return;
     }

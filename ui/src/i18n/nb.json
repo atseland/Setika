@@ -214,6 +214,7 @@
   "file.save": "Lagre",
   "file.saveAs": "Lagre som …",
   "file.pickerExpired": "Nettleseren viste ikke filvelgeren, fordi SkoleCAS var opptatt for lenge etter klikket. Prøv igjen.",
+  "file.openFile": "Åpne fil",
   "file.dropNotDocument": "Bare SkoleCAS-dokumenter (.skcas) kan slippes her. Bruk Fil-menyen for andre filer.",
   "file.webNoFile": "motoren laget ingen fil",
   "file.recent": "Åpne «{name}»",

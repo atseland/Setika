@@ -163,6 +163,19 @@ export const pickOpenFile = () =>
   });
 
 /**
+ * Åpne-dialogen uten å lese filen: filen og håndtaket som [`Dropped`], så åpningen kan skje senere
+ * (etter spørsmålet om lagring) som for et slipp. Velgeren vises først, mens klikket på Åpne har
+ * brukeraktivering; lagringsdialogen i spørsmålet etterpå bruker opp en annen (E39).
+ */
+export const pickOpenDocument = () =>
+  showPicker(async (): Promise<Dropped> => {
+    const handles = await access().showOpenFilePicker?.(PICKER);
+    if (!handles) throw new Error("showOpenFilePicker mangler");
+    const [handle] = handles;
+    return { file: await handle.getFile(), handle };
+  });
+
+/**
  * Et dokument eleven slapp på siden: filen slik den var da, og håndtaket når nettleseren gir det.
  * Innholdet leses først når dokumentet åpnes ([`readDropped`]), etter spørsmålet om lagring.
  */
