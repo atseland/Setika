@@ -468,4 +468,8 @@ fn space_fit_refuses_frames_the_camera_cannot_hold() {
         run(&mut s, text);
     }
     assert_eq!(s.space_fit(), None);
+    // Et punkt så langt ute at boksen rundt det blir tom i flyttall (kontroll W29).
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "A = (1e20, 0, 0)");
+    assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
 }

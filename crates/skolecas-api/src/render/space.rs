@@ -87,7 +87,8 @@ impl Session {
         let center = [mid(min.x, max.x), mid(min.y, max.y), mid(min.z, max.z)];
         let fits = half.is_finite()
             && half <= crate::render::camera::HALF.1
-            && center.iter().all(|c| c.is_finite());
+            // Langt ute (`(1e20, 0, 0)`) blir `c - half` og `c + half` samme flyttall: boksen er tom.
+            && center.iter().all(|&c| c.is_finite() && c - half < c + half);
         fits.then_some(SpaceFit { center, half })
     }
 
