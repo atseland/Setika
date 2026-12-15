@@ -201,3 +201,31 @@ fn sheet_cells_without_a_format_keep_their_digits() {
     assert_eq!(text(&mut h, "A2"), "0.0001234");
     assert_eq!(text(&mut h, "A3"), "125000");
 }
+
+/// Verdien et objekt viser (`decimal_value`), med standardavrundingen.
+fn object_value(s: &mut Session, name: &str) -> skolecas_api::ValueDto {
+    s.objects()
+        .into_iter()
+        .find(|o| o.name.as_deref() == Some(name))
+        .and_then(|o| o.decimal_value)
+        .unwrap_or_else(|| panic!("{name} har ingen verdi"))
+}
+
+#[test]
+fn a_small_circle_equation_has_no_power_in_it() {
+    let mut s = Session::new();
+    crate::common::make(&mut s, "c := Sirkel((0, 0), 0.01)");
+    let value = object_value(&mut s, "c");
+    assert_eq!(value.text, "x^2 + y^2 = 0.0001");
+    assert!(!value.latex.contains("10^"), "{}", value.latex);
+    assert!(value.latex.ends_with("= 0.0001"), "{}", value.latex);
+}
+
+#[test]
+fn a_line_equation_keeps_its_ten_digits() {
+    let mut s = Session::new();
+    crate::common::make(&mut s, "A := (0, 0)");
+    crate::common::make(&mut s, "B := (16, 1)");
+    crate::common::make(&mut s, "l := Linje(A, B)");
+    assert_eq!(object_value(&mut s, "l").text, "y = 0.0625x");
+}
