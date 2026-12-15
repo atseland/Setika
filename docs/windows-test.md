@@ -4,6 +4,36 @@ En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windo
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Kontroll 2026-12-15 (W27): skjermskalering 125 % og 150 %
+
+App fra 39c78db3 ([run 49602013082](https://github.com/atseland/SkoleCAS/actions/runs/49602013082)), `ui/e2e-app` og
+skjermbilder av hovedflatene (`ui-review.mjs`, standardsett og ekstrasett) med hele skrivebordet ved siden av.
+Kommandoen (skaleringen settes tilbake til 100 % og oppløsningen til 1280 × 800 etterpå):
+`E2E_WINDOWS_OPPLOSNING=1920x1080 E2E_WINDOWS_SKALA=150 E2E_WINDOWS_SKJERMBILDER=1 sh ui/e2e-app/windows/kjor.sh <run-id>`.
+
+| Skjerm | Skalering | Nettside (CSS) | App-tester | Skjermbilder |
+|---|---|---|---|---|
+| 1280 × 800 | 100 % | 1200 × 696 | 21 av 21 (`gjennomgang`, `pdf`) | uten funn |
+| 1280 × 800 | 125 % | 1008 × 536 | 34 av 36, feiler: `A5` og PDF «brede rader» (E70, E69) | trang flate, E68 |
+| 1920 × 1080 | 125 % | 1200 × 760 | 36 av 36 | uten funn |
+| 1920 × 1080 | 150 % | 1200 × 616 | 35 av 36, feiler: `A5` (E70) | uten funn |
+
+- **150 % finnes ikke på 1280 × 800.** Windows lar skaleringen gå opp til det som gir omtrent 1024 × 640 effektivt, så
+  et forsøk på 150 % ble stille til 125 % (`devicePixelRatio` 1.25). `skala.ps1` melder nå feil i stedet, og 150 % kjøres
+  på 1920 × 1080 (effektivt 1280 × 720, en vanlig bærbar).
+- Skarphet, tekst, ikoner, dialoger og museklikk (testene klikker på skjermkoordinater) er uten funn på 1920 × 1080 med 125 % og 150 %.
+  Skrivebordsbildene viser at vinduet får plass over oppgavelinjen ved alle skaleringene. Lest av agenten: ca. 15 av de 50 bildene per
+  skalering (CAS, 3D, regneark, Innstillinger, Egenskaper, Alle verktøy, forhåndsvisning av PDF, sannsynlighet, Python); resten er ikke åpnet.
+- Funnene står i gjenstar.md E68–E70. Skjermbildene ligger utenfor repoet i `<git-common-dir>/testkjor/skala/`.
+
+Skriptene (alle i `ui/e2e-app/windows/`, jobbkøen kjører dem i skrivebordsøkta):
+- `skala.ps1 [prosent]`: leser eller setter skaleringen til hovedskjermen uten avlogging (`DisplayConfigSetDeviceInfo`).
+- `oppl.ps1 [BxH|-Liste]`: leser eller setter skjermoppløsningen. VM-en tilbyr blant annet 1360 × 768, 1920 × 1080 og 3840 × 2160.
+- `skjerm.ps1 <fil.png>`: hele skrivebordet i fysiske piksler (`ui-review.mjs` bruker den med `UI_REVIEW_DESKTOP=1`).
+- `e2e.ps1` setter oppløsning og skalering før testene og tilbake etterpå. Stoppes en jobb for hånd i VM-en, blir
+  skaleringen stående: kjør `skala.ps1 100` og `oppl.ps1 1280x800` i jobbkøen.
+- QEMU-monitoren kan også ta hele VM-skjermen uten Windows-skript: `docker exec windows-test sh -c 'echo screendump /tmp/s.ppm | nc -U -w2 /dev/shm/monitor.sock'`.
+
 ## Kontroll 2026-12-13
 
 [2ef62f35](https://github.com/atseland/SkoleCAS/actions/runs/49044873111) besto alle 25
@@ -11,7 +41,7 @@ Python-sjekker i GitHub Actions. Byggeloggen viser 14 pakker og ingen advarsel o
 ukompilerte pakker. Windows-programmet inneholder alle 14 forventede hjulnavn,
 blant dem `cycler-0.12.1-cp314-none-any.whl` der forrige bygg hadde `py3-none-any`.
 Alle 37 app-tester i WebView2 på Windows 11-VM-en besto på 104 sekunder med samme
-commit for appen og testene. Fysisk skjermskalering gjenstår under B5.
+commit for appen og testene. Fysisk skjermskalering gjenstår under B5 (125 % og 150 % i VM-en er kjørt 2026-12-15, se over).
 
 ## Kontroll 2026-12-12
 
@@ -46,7 +76,7 @@ commit for appen og testene. Fysisk skjermskalering gjenstår under B5.
    `skolecas-app-windows-e2e`. Grenen må altså være pushet, og push krever brukerens go.
 2. Etter at VM-en er startet: dobbeltklikk `kjor-jobber.cmd` i Shared i VM-en, så jobbkøen kjører i
    skrivebordsøkta (appvinduet trenger et skrivebord).
-3. Fra macen: `sh ui/e2e-app/windows/kjor.sh <run-id> [e2e-app/<fil>.test.mjs ...]`. Skriptet laster
+3. Fra macen: `sh ui/e2e-app/windows/kjor.sh <run-id> [e2e-app/<fil>.test.mjs ...]` (valgfritt: `E2E_WINDOWS_SKALA`, `E2E_WINDOWS_OPPLOSNING`, `E2E_WINDOWS_SKJERMBILDER`, se over). Skriptet laster
    ned appen én gang, legger jobben i Shared, venter på svaret og henter skjermbildene til
    `ui/e2e-app/skjermbilder/windows/`. Jobbkøen har ingen frist: henger en jobb, stopp den i VM-en.
 
