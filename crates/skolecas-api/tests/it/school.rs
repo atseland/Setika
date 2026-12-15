@@ -254,6 +254,12 @@ fn a_row_without_an_answer_is_read_as_typed() {
     // `$n` er svaret på rad n, ikke et dollartegn; rad 1 og rad 12 blandes ikke.
     assert_eq!(read("$1 + $12", Nb), "svaret i rad 1 pluss svaret i rad 12");
     assert_eq!(read("$2^2", En), "the answer in row 2 squared");
+    // `$n` er en verdi, ikke et funksjonsnavn: parentesen etter den er en faktor.
+    assert_eq!(read("$1(2 + 4)", Nb), "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt");
+    // Hele kallet opphøyd høres annerledes enn argumentet opphøyd.
+    assert_eq!(read("sin(x^2)", Nb), "sinus av x i andre");
+    assert_eq!(read("sin(x)^2", Nb), "sinus av x, i andre");
+    assert_eq!(read("sqrt(x)^2", Nb), "kvadratroten av x, slutt rot, i andre");
 }
 
 #[test]

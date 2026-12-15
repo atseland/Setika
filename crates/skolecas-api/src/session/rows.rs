@@ -32,10 +32,20 @@ impl Session {
     /// `text` som LaTeX matte-feltet kan redigere, lest med navnene en ny rad nederst ser
     /// (`input_to_latex`). `None` når teksten ikke kan leses eller ikke gir det samme tilbake.
     pub fn edit_latex(&self, text: &str) -> Option<String> {
+        crate::cas::rows::edit_latex(text, self.bottom_locals().context())
+    }
+
+    /// `text` tolket med de samme navnene som [`Self::edit_latex`], med plassholdernavnet og
+    /// radnummeret for hver `$n`.
+    pub(crate) fn parse_input(&self, text: &str) -> Option<(Expr, Vec<(String, usize)>)> {
+        crate::cas::rows::parse_input(text, self.bottom_locals().context())
+    }
+
+    /// Det en ny rad nederst ser av radene over seg.
+    fn bottom_locals(&self) -> crate::cas::rows::Locals {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
-        let locals = crate::cas::rows::locals_before(&rows, rows.len() + 1, construction);
-        crate::cas::rows::edit_latex(text, locals.context())
+        crate::cas::rows::locals_before(&rows, rows.len() + 1, construction)
     }
 
     /// CAS-radene på flaten `kind`, den valgte eller den parkerte.

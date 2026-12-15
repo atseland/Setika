@@ -69,6 +69,12 @@ export function announce(message: string, key?: string) {
   }, ANNOUNCE_MS);
 }
 
+/** Ta bort ventende meldinger med `key`, f.eks. lesingen av en rad eleven har forlatt. */
+export function unannounce(key: string) {
+  queued = queued.filter((q) => q.key !== key);
+  if (queued.length === 0) clearTimeout(timer);
+}
+
 /** Beskriv objektene og les dem opp etter `lead`. */
 export async function announceObjects(lead: string, ids: number[]) {
   if (ids.length === 0) return;

@@ -12,6 +12,7 @@ use skolecas_expr::msg;
 use skolecas_expr::to_latex;
 use skolecas_expr::{Expr, Param, ParseContext, ParseError, Span, parse_with};
 use skolecas_geo::Construction;
+use std::borrow::Cow;
 
 /// Tolk rad `row` (fra 1). Bare tidligere rader kan refereres.
 pub(crate) fn parse_row(
@@ -182,16 +183,36 @@ fn hidden_slider_name(expr: &Expr, c: &Construction) -> Option<String> {
     names.into_iter().find(|n| display.hides(n))
 }
 
+/// `text` klar til tolking slik en CAS-rad leses: `$n` byttet med plassholderen `Zref_n`, og navnene
+/// i `context` med plassholderne som variabler.
+fn with_placeholders<'a>(
+    text: &str,
+    context: &'a ParseContext,
+) -> (String, Vec<usize>, Cow<'a, ParseContext>) {
+    let (source, refs) = placeholders(text);
+    // Ingen plassholdere betyr at vi kan låne hele navnelista uendret.
+    let mut ctx = Cow::Borrowed(context);
+    for &n in &refs {
+        ctx.to_mut().define_variable(format!("{PLACEHOLDER}_{n}"));
+    }
+    (source, refs, ctx)
+}
+
+/// Teksten tolket slik en CAS-rad leses, med plassholdernavnet og radnummeret for hver `$n`.
+pub(crate) fn parse_input(
+    text: &str,
+    context: &ParseContext,
+) -> Option<(Expr, Vec<(String, usize)>)> {
+    let (source, refs, ctx) = with_placeholders(text, context);
+    let expr = parse_with(&source, &ctx).ok()?;
+    Some((expr, refs.into_iter().map(|n| (format!("{PLACEHOLDER}_{n}"), n)).collect()))
+}
+
 /// Teksten som LaTeX matte-feltet kan redigere (`CasRowDto::input_latex`), lest slik raden leses:
 /// med navnene i `context` og `$n` som et eget tegn (`\$1`). `None` når teksten ikke kan leses,
 /// eller når LaTeX-en ikke gir det samme uttrykket tilbake.
 pub(crate) fn edit_latex(text: &str, context: &ParseContext) -> Option<String> {
-    let (source, refs) = placeholders(text);
-    // Ingen plassholdere betyr at vi kan låne hele navnelista uendret.
-    let mut ctx = std::borrow::Cow::Borrowed(context);
-    for &n in &refs {
-        ctx.to_mut().define_variable(format!("{PLACEHOLDER}_{n}"));
-    }
+    let (source, refs, ctx) = with_placeholders(text, context);
     let expr = parse_with(&source, &ctx).ok()?;
     // Høyeste nummer først er ikke nødvendig: plassholderen står i klammer (`Zref_{1}`).
     let marks: Vec<(String, String)> = refs

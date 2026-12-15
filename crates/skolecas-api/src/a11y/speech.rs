@@ -91,35 +91,15 @@ pub(crate) fn speak(expr: &Expr, lang: Language) -> String {
     Speaker { lang }.say(expr, true)
 }
 
-/// Inntastingen i en CAS-rad lest opp. `$n` (svaret på rad n) kan ikke tolkes som det står, så den
-/// tolkes som et navn og sies «svaret i rad n». Tekst som ikke kan tolkes, gis tilbake uendret.
-pub(crate) fn speak_input(
-    input: &str,
-    lang: Language,
-    parse: &dyn Fn(&str) -> Option<Expr>,
-) -> String {
-    let name = |n: &str| format!("Zref_{n}");
-    let mut rows = Vec::new();
-    let mut parts = input.split('$');
-    let mut source = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let end = part.find(|c: char| !c.is_ascii_digit()).unwrap_or(part.len());
-        let (n, rest) = part.split_at(end);
-        if n.is_empty() {
-            source.push('$');
-        } else {
-            rows.push(n);
-            source.push_str(&name(n));
-        }
-        source.push_str(rest);
-    }
-    let Some(expr) = parse(&source) else { return input.to_owned() };
+/// Inntastingen i en CAS-rad lest opp. `refs` er plassholdernavnet og radnummeret for hver `$n`
+/// (svaret på rad n), som sies «svaret i rad n».
+pub(crate) fn speak_input(expr: &Expr, mut refs: Vec<(String, usize)>, lang: Language) -> String {
     let speaker = Speaker { lang };
     let word = speaker.t("svaret i rad", "svaret i rad", "the answer in row");
-    // Lengste nummer først, så rad 1 ikke treffer begynnelsen av rad 12.
-    rows.sort_unstable_by_key(|n| std::cmp::Reverse(n.len()));
-    rows.iter().fold(speak(&expr, lang), |said, n| {
-        said.replace(&speaker.symbol(&name(n)), &format!("{word} {n}"))
+    // Høyeste nummer først, så rad 1 ikke treffer begynnelsen av rad 12.
+    refs.sort_unstable_by_key(|(_, n)| std::cmp::Reverse(*n));
+    refs.iter().fold(speak(expr, lang), |said, (name, n)| {
+        said.replace(&speaker.symbol(name), &format!("{word} {n}"))
     })
 }
 
@@ -492,10 +472,18 @@ impl Speaker {
                 tail,
             ),
             BinaryOp::Pow => {
-                let base = if atom(lhs) || matches!(lhs, Expr::Call { .. }) {
-                    self.say(lhs, false)
-                } else {
-                    self.grouped(lhs, 10, false)
+                let base = match lhs {
+                    // Hele kallet opphøyes: merk hvor det slutter, så `sin(x)^2` og `sin(x^2)`
+                    // høres forskjellige.
+                    Expr::Call { name, .. } => {
+                        let end = match name.as_str() {
+                            "sqrt" | "cbrt" | "nroot" => End::Root,
+                            _ => End::Pause,
+                        };
+                        format!("{}{}", self.say(lhs, true), self.end(false, end))
+                    }
+                    _ if atom(lhs) => self.say(lhs, false),
+                    _ => self.grouped(lhs, 10, false),
                 };
                 let small = match rhs {
                     Expr::Number(Number::Integer(s)) => s.parse::<u32>().ok(),

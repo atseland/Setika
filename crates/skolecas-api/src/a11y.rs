@@ -463,8 +463,10 @@ impl Session {
         signs: &[ResultSign],
         lang: Language,
     ) -> String {
-        let parse = |t: &str| self.surface.construction.parse(t).ok();
-        let typed = speech::speak_input(input, lang, &parse);
+        let typed = match self.parse_input(input) {
+            Some((expr, refs)) => speech::speak_input(&expr, refs, lang),
+            None => input.to_owned(),
+        };
         let approximate: Vec<bool> = signs.iter().map(|s| *s == ResultSign::Approx).collect();
         let said = self.a11y_speech_as(texts, &approximate, lang);
         let Some((first, rest)) = said.split_first() else { return typed };

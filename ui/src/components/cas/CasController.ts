@@ -31,7 +31,7 @@ import { insert } from "../../cas/keyboard";
 import { casRows, change, documentState, fail, taskList } from "../../state";
 import { inform } from "../../state/toast";
 import { informStep } from "../../state/flow";
-import { announce, speak, speakRow } from "../../shared/a11y";
+import { announce, speak, speakRow, unannounce } from "../../shared/a11y";
 import { answerLines, rowHints, sentences } from "../../cas/rowSpeech";
 import { booleanValue } from "../../cas/lists";
 import { type MenuItem } from "../common/ContextMenu";
@@ -290,6 +290,8 @@ export function createCasController(): CasCtx {
 
   const count = () => casRows().length;
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
+  // Lesingen av en rad eleven har forlatt, skal ikke komme etterpå (B29).
+  createEffect(current, () => unannounce("cas-row"));
   const text = (row: number) => drafts()[row] ?? savedInput(row) ?? "";
   const changed = (row: number) => {
     const draft = drafts()[row];

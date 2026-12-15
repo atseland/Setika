@@ -293,6 +293,29 @@ function keyboardTests() {
     await announced(/^Rad 2: 2 i tredje, er lik 8$/);
   });
 
+  it("leser ikke raden eleven alt har forlatt", async () => {
+    await t.type("1/3 + 1/4");
+    await t.type("2^3");
+    await announced(/^Rad 2: 8$/);
+    await t.page.evaluate(() => {
+      const node = document.querySelector("[data-announcer]");
+      window.__said = [];
+      new MutationObserver(() => window.__said.push(node.textContent)).observe(node, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    await t.casFocus(1);
+    // Videre til inntastingen nederst før kunngjøringen av rad 2 er sendt: `press` venter til
+    // teksten er laget, og kunngjøringen venter 400 ms til.
+    await press("ArrowDown");
+    await press("ArrowDown");
+    await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    await t.page.waitForTimeout(800);
+    assert.deepEqual((await t.page.evaluate(() => window.__said)).filter(Boolean), []);
+  });
+
   it("har deloppgaven i navnet til merkeraden", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await t.casFocus(2);
