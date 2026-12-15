@@ -1,7 +1,7 @@
 #!/bin/sh
 # Kjører skjermlesertestene (VoiceOver) én om gangen og rydder etterpå uansett utfall, også når køen
 # sender TERM eller INT. VoiceOver er bare én på maskinen, så filene kjøres serielt. Startes av
-# `pnpm -C ui a11y:voiceover` (via køen).
+# `start.sh` (`pnpm -C ui a11y:voiceover`) via køen, mens start.sh holder låsen.
 cd "$(dirname "$0")/../.." || exit 1
 
 node --test --test-concurrency=1 e2e-app/skjermleser/*.test.mjs &

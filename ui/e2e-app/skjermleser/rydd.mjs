@@ -1,91 +1,65 @@
-// Etter skjermlesertestene: sjekk at VoiceOver er av og at Guidepup sin profil er frakoblet, også når
-// testen krasjet eller ble avbrutt. Drepes på PID (aldri på navn). Feiler hvis noe ikke lot seg rydde.
+// Etter skjermlesertestene (og før dem, for å rydde etter en kjøring som døde): stopp VoiceOver hvis det
+// er prosessen testen selv startet, og ikke ellers. Testen noterer PID og starttidspunkt i
+// `<git-common-dir>/testkjor/voiceover.pid` sammen med den gamle verdien til velkomstskjermnøkkelen
+// (se tilstand.mjs); her stoppes bare en prosess som fortsatt er VoiceOver med
+// akkurat det starttidspunktet. Aldri søk på navn eller kommandolinje, aldri `killall`/`pkill`.
+// En VoiceOver som kjører uten noterte PID-er er brukerens egen og røres ikke.
 //
-// VoiceOver som kjører uten at Guidepup sin profil er montert, er brukerens egen (Guidepup starter den
-// igjen etter testen); den røres ikke.
-import { execFileSync } from "node:child_process";
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const run = (cmd, args, input) =>
-  execFileSync(cmd, args, { encoding: "utf8", input, stdio: ["pipe", "pipe", "ignore"] });
-
-/** Bilder Guidepup har montert: `{ dev, mounts }`. */
-function guidepupImages() {
-  try {
-    const json = run(
-      "plutil",
-      ["-convert", "json", "-o", "-", "-"],
-      run("hdiutil", ["info", "-plist"]),
-    );
-    return (JSON.parse(json).images ?? [])
-      .filter((image) => String(image["image-path"]).includes("guidepup-voiceover-preferences"))
-      .map((image) => ({
-        dev: image["system-entities"]?.[0]?.["dev-entry"],
-        mounts: (image["system-entities"] ?? []).map((e) => e["mount-point"]).filter(Boolean),
-      }));
-  } catch {
-    return [];
-  }
-}
-
-/** PID-ene til VoiceOver (selve programmet, ikke verktøyet). */
-function voiceOverPids() {
-  try {
-    return run("pgrep", ["-f", "VoiceOver.app/Contents/MacOS/VoiceOver"])
-      .split("\n")
-      .filter(Boolean)
-      .map(Number);
-  } catch {
-    return [];
-  }
-}
-
-function signalAll(signal) {
-  for (const pid of voiceOverPids()) {
-    try {
-      process.kill(pid, signal);
-    } catch {
-      // Borte.
-    }
-  }
-}
+// Feiler (kode 1) hvis tilstanden ikke lar seg avgjøre eller VoiceOver ikke gikk av (F7).
+import { pidFile } from "./laas.mjs";
+import { alive, isVoiceOver, startTime, stopVoiceOverPid, voiceOverPids } from "./prosess.mjs";
+import { readRecord, restoreAndClear } from "./tilstand.mjs";
 
 if (process.platform !== "darwin") process.exit(0);
 
-let problem = null;
-const images = guidepupImages();
-if (images.length > 0) {
-  // Økten vår ble ikke ryddet av Guidepup: stopp VoiceOver, og koble fra profilen.
-  signalAll("SIGTERM");
-  await sleep(2000);
-  signalAll("SIGKILL");
-  for (const { dev, mounts } of images) {
-    for (const mount of mounts) {
-      try {
-        run("/sbin/umount", [mount]);
-      } catch {
-        // Allerede frakoblet.
-      }
-    }
-    try {
-      run("/usr/bin/hdiutil", ["detach", dev, "-force"]);
-    } catch {
-      // Sjekkes under.
-    }
-  }
-  console.error("rydd: Guidepup sin VoiceOver-økt var ikke avsluttet; ryddet etter den.");
-  if (guidepupImages().length > 0) {
-    problem = "profilen til Guidepup er fortsatt montert (hdiutil info)";
-  } else if (voiceOverPids().length > 0) {
-    problem = "VoiceOver kjører fortsatt";
-  }
-}
-if (problem) {
-  console.error(`rydd: ${problem}. Slå av VoiceOver med ⌘F5 og koble fra profilen i Finder.`);
+function fail(message) {
+  console.error(`rydd: ${message}`);
   process.exit(1);
 }
+
+// Avgjør først at tilstanden kan leses; `pgrep` som feiler skal ikke tolkes som «VoiceOver er av».
+try {
+  voiceOverPids();
+} catch (error) {
+  fail(
+    `kan ikke avgjøre om VoiceOver kjører (${error.message}). Sjekk med ⌘F5 og Aktivitetsmonitor.`,
+  );
+}
+
+let ours = null;
+try {
+  ours = readRecord();
+} catch (error) {
+  fail(
+    `kan ikke lese ${pidFile()} (${error.message}); fjern den for hånd, sjekk at VoiceOver er av (⌘F5), og at «doNotShowSplashScreen» i com.apple.VoiceOverTraining er slik du vil ha den.`,
+  );
+}
+
+if (ours) {
+  if (
+    ours.pid &&
+    alive(ours.pid) &&
+    isVoiceOver(ours.pid) &&
+    startTime(ours.pid) === ours.startTime
+  ) {
+    console.error(
+      `rydd: stopper VoiceOver (pid ${ours.pid}) som testen startet og ikke fikk avsluttet.`,
+    );
+    if (!stopVoiceOverPid(ours.pid)) {
+      fail(`VoiceOver (pid ${ours.pid}) lot seg ikke stoppe. Slå den av med ⌘F5.`);
+    }
+  }
+  try {
+    // Velkomstskjermnøkkelen settes tilbake til det den var før testen (slettes hvis den ikke fantes).
+    restoreAndClear(ours);
+  } catch (error) {
+    fail(error.message);
+  }
+}
+
+const others = voiceOverPids();
 console.log(
-  voiceOverPids().length > 0
-    ? "rydd: VoiceOver kjører (brukerens egen, ikke Guidepup sin); den er ikke rørt."
-    : "rydd: VoiceOver er av og Guidepup sin profil er frakoblet.",
+  others.length > 0
+    ? `rydd: VoiceOver kjører (pid ${others.join(", ")}); den er ikke startet av testen og er ikke rørt.`
+    : "rydd: VoiceOver er av.",
 );
