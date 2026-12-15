@@ -469,6 +469,23 @@ describe("PDF-forhåndsvisningen", () => {
     await t.until(async () => (await t.rpc("cas_rows")).length < before, "angret i arbeidet");
   });
 
+  // B21 Q3: `[a, b]` er en vektor og skal stå med hakeparenteser i besvarelsen og PDF-en, både i
+  // inndataen og i svaret. Selve PDF-en (tekstuttrekk) er dekket av e2e-app/pdf.test.mjs.
+  it("vektorer står med hakeparenteser i inndata og svar", async () => {
+    await t.casTypeAll("a)", "u := [3, 4]", "u + [1, 2]");
+    await preview();
+    const math = await pages().evaluateAll((all) =>
+      all.flatMap((page) =>
+        [...page.querySelectorAll(".d-row math")].map((m) => m.textContent.replace(/\s+/g, "")),
+      ),
+    );
+    const flat = math.join("\n");
+    assert.match(flat, /\[3,4\]/, `inndata og svar med [3, 4]:\n${flat}`);
+    assert.match(flat, /\[4,6\]/, `svaret [4, 6]:\n${flat}`);
+    const text = (await pageTexts()).join("\n").replace(/\s+/g, "");
+    assert.ok(text.includes("[3,4]") && text.includes("[4,6]"), text);
+  });
+
   it("vedlegget viser feilmeldingene og punktene CAS laget, som under raden i CAS", async () => {
     await t.app("2D");
     assert.equal(await t.casConstruct("Sirkel", [0, 0], [2, 0]), 1, "raden fra sirkelverktøyet");
