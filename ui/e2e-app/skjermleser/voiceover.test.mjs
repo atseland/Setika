@@ -1,0 +1,121 @@
+// Skjermlesertest mot den ekte appen (WKWebView): VoiceOver leser mens WebDriver gjør handlingene, og
+// testen sjekker teksten VoiceOver sa (ikke stemmen) for de viktigste CAS-flytene. Kjøres med
+// `pnpm -C ui a11y:voiceover`, ikke i pre-push. Krever opplåst Mac; VoiceOver snakker høyt mens testen
+// går. Se docs/TESTING.md («Skjermleser»).
+//
+// Arbeidsdeling: WebDriver gir fokus, fyller ut tekst og sender tastetrykk (JS-hendelser i webvisningen,
+// ikke ekte tastetrykk fra operativsystemet), mens VoiceOver reagerer på fokus og endringer og leser
+// opp. Testen leser «last phrase» fra VoiceOver og sjekker den (se voiceover.mjs). Tastene fra
+// WebDriver er ikke det en bruker trykker, så det som er sjekket er hva VoiceOver leser ved fokus og
+// i varslingsflaten, ikke at VoiceOver styrer tastene.
+//
+// Teksten som sjekkes er appens egen (varslingsflaten «Rad N: …», feltnavn og feilmeldinger), ikke
+// rollenavnene skjermleseren legger til, for de følger systemspråket til VoiceOver.
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { assertWebviewVisible, casFocus, casSet, startApp } from "../app.mjs";
+import { bringToFront, sleep, startVoiceOver } from "./voiceover.mjs";
+
+let app;
+let b;
+let sr;
+
+/** Antall CAS-rader (den siste er inntastingsraden). */
+const rowCount = () => b.execute(() => document.querySelectorAll("[data-cas-row]").length);
+
+/** Tøm loggen (F5), gjør handlingen, og la VoiceOver lese. Loggen tømmes før HVER handling. */
+async function act(action) {
+  sr.clear();
+  await action();
+}
+
+/** Gi rad `row` fokus og la VoiceOver lese den. */
+const focusRow = (row) => act(() => casFocus(b, row));
+
+/** Fyll rad `row` ferdig og trykk Enter. Fyllingen tømmer loggen først, så bare svaret teller. */
+async function enterRow(row, text) {
+  await casSet(b, row, text);
+  await act(() => b.keys("Enter"));
+}
+
+describe("VoiceOver mot den ekte appen (WKWebView)", () => {
+  before(
+    async () => {
+      // Appen må ha vanlig vindu (ikke bakgrunn) for at VoiceOver skal lese den.
+      process.env.E2E_APP_FOCUS = "1";
+      app = await startApp();
+      b = app.browser;
+      await assertWebviewVisible(b);
+      sr = await startVoiceOver();
+      bringToFront(app.pid);
+      await sleep(1500);
+    },
+    { timeout: 180_000 },
+  );
+
+  after(
+    async () => {
+      // VoiceOver først (så den ikke prater mens appen lukkes), så appen. Begge forsøkes uansett.
+      try {
+        await sr?.stop();
+      } finally {
+        await app?.stop();
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  // Den risikable: når VoiceOver i det hele tatt innholdet i WKWebView, og kan vi lese det den sier?
+  it("leser navnet på CAS-feltet når det får fokus", async () => {
+    await focusRow(1);
+    await sr.heard(/CAS-inntasting for rad 1/);
+  });
+
+  it("leser svaret på en rad som tastes inn", async () => {
+    await focusRow(1);
+    // Tegn for tegn; svaret høres etter Enter, og loggen tømmes rett før Enter.
+    await b.keys(["2", "+", "3"]);
+    await act(() => b.keys("Enter"));
+    await sr.heard(/Rad 1: 5\b/);
+  });
+
+  it("leser en brøk som teller og nevner", async () => {
+    await enterRow(2, "1/3 + 1/4");
+    await sr.heard(/Rad 2: brøk: teller 7, nevner 12/);
+  });
+
+  // Et omtrentlig svar: motoren gir et desimaltall. Testen sjekker bare tallet og at raden nevnes;
+  // om «omtrent» sies, er et åpent funn (E66 i gjenstar.md), og skilletegnet (punktum eller komma)
+  // følger desimalvisningen, så begge godtas.
+  it("leser et omtrentlig svar (desimaltall)", async () => {
+    await enterRow(3, "Solve(x^3 + x = 1)");
+    const said = await sr.heard(/Rad 3:.*\b0[.,]6823/);
+    assert.doesNotMatch(said, /undefined|NaN/);
+  });
+
+  it("flytter mellom radene med piltastene og leser hver rad", async () => {
+    const rows = await rowCount();
+    await focusRow(rows);
+    await act(() => b.keys("ArrowUp"));
+    await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
+    await act(() => b.keys("ArrowUp"));
+    await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 2}\\b`));
+    await act(() => b.keys("ArrowDown"));
+    await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
+  });
+
+  it("leser en feilmelding når raden ikke kan regnes ut", async () => {
+    const row = await rowCount();
+    await enterRow(row, "1/0");
+    await sr.heard(new RegExp(`Rad ${row}: Uttrykket er ikke definert`));
+  });
+
+  it("leser deloppgaven når markøren kommer til raden etter et deloppgavemerke", async () => {
+    const marker = await rowCount();
+    await enterRow(marker, "a)");
+    // Fokus står nå i inntastingsraden under merket; pil opp går til merket.
+    await focusRow(marker + 1);
+    await act(() => b.keys("ArrowUp"));
+    await sr.heard(/Deloppgave a\)/, { what: "«Deloppgave a)»" });
+  });
+});
