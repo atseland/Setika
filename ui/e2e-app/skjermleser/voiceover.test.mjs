@@ -84,12 +84,11 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(/Rad 2: brøk: teller 7, nevner 12/);
   });
 
-  // Et omtrentlig svar: motoren gir et desimaltall. Testen sjekker bare tallet og at raden nevnes;
-  // om «omtrent» sies, er et åpent funn (E66 i gjenstar.md), og skilletegnet (punktum eller komma)
-  // følger desimalvisningen, så begge godtas.
+  // Et omtrentlig svar leses «er omtrent lik» (E66, W26) med tallet slik det vises: tre desimaler
+  // som standard (W22). Skilletegnet følger desimalvisningen, så begge godtas.
   it("leser et omtrentlig svar (desimaltall)", async () => {
     await enterRow(3, "Solve(x^3 + x = 1)");
-    const said = await sr.heard(/Rad 3:.*\b0[.,]6823/);
+    const said = await sr.heard(/Rad 3:.*omtrent lik 0[.,]682\b/);
     assert.doesNotMatch(said, /undefined|NaN/);
   });
 
