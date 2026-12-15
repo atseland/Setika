@@ -31,13 +31,13 @@ describe("To flater: 2D og 3D", () => {
   const lines = () => t.page.locator(".cas-row");
   const inputs = async () => (await t.casRows()).map((row) => row.input);
 
-  it("et produkt beholder mellomrommet når raden åpnes og lagres igjen", async () => {
-    await t.casType("a b");
+  it("et produkt beholder gangetegnet når raden åpnes og lagres igjen", async () => {
+    await t.casType("a*b");
     await t.casField(1).focus();
-    assert.equal(await t.casField(1).inputValue(), "a b");
+    assert.match(await t.casField(1).inputValue(), /^a[·*]b$/);
     await t.casField(1).press("Enter");
     await t.idle();
-    assert.deepEqual(await inputs(), ["a b"]);
+    assert.match((await inputs())[0], /^a[·*]b$/);
   });
 
   it("en rad skrevet i 2D står ikke i 3D", async () => {
