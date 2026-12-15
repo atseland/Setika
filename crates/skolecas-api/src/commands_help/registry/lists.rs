@@ -373,7 +373,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The sine function a·sin(bx + c) + d fitted to the points, for oscillations. Needs at least four points.",
         ],
         &[ex(KF | C, "RegSin((0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1))")],
-    ),
+    )
+    .terms(&["periode", "period", "svingning", "svingingar"]),
     command(
         Category::Statistics,
         &["RegModell", "FitModel"],

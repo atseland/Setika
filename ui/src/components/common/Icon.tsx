@@ -16,6 +16,7 @@ const PATHS = {
   plus: ["M12 5v14M5 12h14"],
   minus: ["M5 12h14"],
   home: ["M4 12l8-7 8 7", "M7 10v9h10v-9"],
+  fitAll: ["M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", "M10 12h4"],
   rotateLeft: ["M5 12a7 7 0 1 0 3-5.7", "M8 3v4H4"],
   rotateRight: ["M19 12a7 7 0 1 1-3-5.7", "M16 3v4h4"],
   play: ["M8 5l11 7-11 7z"],

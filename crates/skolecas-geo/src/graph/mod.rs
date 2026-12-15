@@ -3,6 +3,7 @@
 mod answer;
 mod curves;
 mod features;
+mod frame;
 mod intersect;
 mod roots;
 mod source;
@@ -14,6 +15,7 @@ pub use features::{GraphFeatures, Turning};
 pub(crate) use features::{
     features, intersections, limited_search, needs_engine, uses_view, y_intercept,
 };
+pub use frame::GraphFrame;
 pub(crate) use roots::{
     coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
 };

@@ -536,6 +536,40 @@ fn help_search_and_lookup() {
     assert_eq!(help[0].signatures[0].label, "Løs( <Likning>; <Variabel> )");
 }
 
+/// Ordene elevene søker på (U8 i visuell-eval.md) treffer siden som svarer på dem.
+#[test]
+fn help_search_finds_the_words_students_use() {
+    for (query, wanted) in [
+        ("stykkevis", "Hvis"),
+        ("grader", "sin"),
+        ("radianer", "sin"),
+        ("radianer", "asin"),
+        ("lån", "Vekstfaktor"),
+        ("lån", "GeometriskSum"),
+        ("rente", "Vekstfaktor"),
+        ("rente", "GeometriskSum"),
+        ("omvendt", "Løs"),
+        ("omvendt funksjon", "Løs"),
+        ("periode", "sin"),
+        ("periode", "RegSin"),
+        ("definisjonsmengde", "Toppunkt"),
+        ("domene", "Toppunkt"),
+        ("vektet sum", "SummerProdukt"),
+        ("summerprodukt", "SummerProdukt"),
+        ("sumproduct", "SummerProdukt"),
+    ] {
+        let found = command_list(query, None, Language::Nb);
+        let top: Vec<&str> = found.iter().take(6).map(|i| i.id.as_str()).collect();
+        assert!(top.contains(&wanted), "{query}: {top:?}");
+    }
+    // «omvendt» alene skal gi Løs først, ikke matriseinversen (Astra-review F2).
+    assert_eq!(command_list("omvendt", None, Language::Nb)[0].id, "Løs");
+    let english = command_list("weighted", None, Language::En);
+    assert_eq!(english[0].id, "SummerProdukt");
+    let degrees = command_list("degrees", None, Language::En);
+    assert!(degrees.iter().take(6).any(|i| i.id == "sin"));
+}
+
 #[test]
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();
@@ -685,6 +719,8 @@ const NOT_CALLS: &[&str] = &[
     "kvartil3",
     "countif",
     "antallhvis",
+    "sumproduct",
+    "summerprodukt",
 ];
 
 /// Navnet kallet fikk, når `written(u)` ble lest som ett kall.

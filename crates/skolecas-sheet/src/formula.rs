@@ -12,6 +12,7 @@ use crate::error::CellError;
 use crate::functions::{self, EQUALS};
 use crate::refs::{CellRange, CellRef, RefSpec};
 use crate::scan::{self, Piece, RANGE};
+use crate::sheet::Value;
 
 /// En tolket formel.
 #[derive(Debug, Clone, PartialEq)]
@@ -126,6 +127,47 @@ fn expression(pieces: &[Piece], ctx: &Arc<ParseContext>) -> Result<Expr, CellErr
     }
     let expr = parse_formula_with(&text, &ctx).map_err(|e| CellError::Syntax(e.message))?;
     Ok(comparisons(expr))
+}
+
+/// Navnet på et kall til en funksjon regnearket ikke har, slik brukeren skrev det: `SUMIF(…)` eller
+/// `VLOOKUP(…)`. Parseren leser slike navn som en rekke bokstaver, så feilen den gir
+/// («Ukjent navn S») forklarer ikke at funksjonen mangler. Ord med færre enn tre bokstaver er
+/// kanskje variabler: `ab(2)` er et produkt.
+pub(crate) fn unknown_call(pieces: &[Piece]) -> Option<String> {
+    pieces.iter().find_map(|piece| {
+        let Piece::Text(text) = piece else { return None };
+        let mut word = String::new();
+        let mut found = None;
+        for c in text.chars().chain(std::iter::once(' ')) {
+            if c.is_alphabetic() || (c == '_' && !word.is_empty()) {
+                word.push(c);
+                continue;
+            }
+            let digits = c.is_ascii_digit() && !word.is_empty();
+            if c == '(' && word.chars().count() >= 3 && !digits && found.is_none() {
+                let known = is_builtin_function(&word) || functions::canonical(&word).is_some();
+                if !known {
+                    found = Some(word.clone());
+                }
+            }
+            word.clear();
+        }
+        found
+    })
+}
+
+/// Verdien en formel fikk, men med forklaringen «ukjent funksjon» når feilen kommer av et kall til
+/// en funksjon som mangler ([`unknown_call`]).
+pub(crate) fn explain_missing_function(formula: &Formula, value: Value) -> Value {
+    let name_error = match &value {
+        Value::Error(CellError::Name(_)) => true,
+        Value::Error(CellError::Value(m)) => m.code == "cell.rangeOutsideFunction",
+        _ => false,
+    };
+    match name_error.then(|| unknown_call(&formula.pieces)).flatten() {
+        Some(name) => Value::Error(CellError::Name(msg!("cell.unknownFunction", name = name))),
+        None => value,
+    }
 }
 
 /// Skriv likheter om til kall, siden evaluatoren ikke regner ut likninger. På øverste nivå
