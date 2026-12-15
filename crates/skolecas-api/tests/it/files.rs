@@ -641,52 +641,6 @@ fn many_objects_sharing_a_command_name_are_refused_quickly() {
     assert!(error.to_string().contains("Snitt"), "{error}");
 }
 
-/// Velger stien `path` og husker navnet velgeren foreslo.
-struct Suggests(PathBuf, Mutex<Vec<String>>);
-
-impl FileChooser for Suggests {
-    fn open_path(&self) -> Option<PathBuf> {
-        None
-    }
-
-    fn save_path(&self, suggested: &str) -> Option<PathBuf> {
-        self.1.lock().unwrap().push(suggested.to_owned());
-        Some(self.0.clone())
-    }
-}
-
-// R2-WEB L1-C-01/L5-C-1: «Lagre som kopi …» i «Filen er endret» foreslo samme navn som fila den
-// advarte mot, så Enter og «Erstatt?» skrev over den andre versjonen. Kopien får et eget navn, og
-// velges likevel den endrede fila, kontrolleres den på nytt.
-#[test]
-fn a_copy_gets_its_own_name_and_does_not_overwrite_the_changed_file() {
-    let dir = TempDir::new();
-    let path = dir.join("Øving æøå.skcas");
-    let mut a = Host::new(None);
-    a.save_to(path.clone()).unwrap();
-    let mut b = Host::new(None);
-    b.open(path.clone()).unwrap();
-    input(&mut a, "p = 1");
-    a.save_to(path.clone()).unwrap();
-    let from_a = fs::read(&path).unwrap();
-    input(&mut b, "q = 2");
-    let b = Mutex::new(b);
-    let changed = call_file(&b, "save", json!({}), &Suggests(path.clone(), Mutex::default()));
-    assert_eq!(changed.unwrap_err().code, "file.changedOnDisk");
-
-    let same = Suggests(path.clone(), Mutex::default());
-    let copy = json!({ "saveAs": true, "copy": true });
-    let again = call_file(&b, "save", copy.clone(), &same).unwrap_err();
-    assert_eq!(again.code, "file.changedOnDisk");
-    assert_eq!(*same.1.lock().unwrap(), ["Øving æøå (kopi).skcas"]);
-    assert_eq!(fs::read(&path).unwrap(), from_a, "fila fra A er urørt");
-
-    let elsewhere = Suggests(dir.join("Øving æøå (kopi).skcas"), Mutex::default());
-    assert_eq!(call_file(&b, "save", copy, &elsewhere).unwrap(), json!({ "done": true }));
-    assert_eq!(fs::read(&path).unwrap(), from_a, "fila fra A er urørt");
-    assert!(dir.join("Øving æøå (kopi).skcas").exists());
-}
-
 /// Husker mappen velgeren ble bedt om å starte i, og avbryter.
 struct StartsIn(Mutex<Vec<Option<PathBuf>>>);
 
@@ -706,7 +660,7 @@ impl FileChooser for StartsIn {
 }
 
 // R3 T1-C-2: etter et dobbeltklikk går fila forbi velgeren, så systemets «sist brukte mappe» er en
-// annen. Lagre som og «Lagre som kopi» starter i mappen dokumentet ligger i.
+// annen. Lagre som starter i mappen dokumentet ligger i.
 #[test]
 fn save_as_starts_in_the_folder_of_the_document() {
     let dir = TempDir::new();
@@ -716,9 +670,8 @@ fn save_as_starts_in_the_folder_of_the_document() {
     call_file(&host, "save", json!({}), &chooser).unwrap();
     host.lock().unwrap().save_to(path.clone()).unwrap();
     call_file(&host, "save", json!({ "saveAs": true }), &chooser).unwrap();
-    call_file(&host, "save", json!({ "saveAs": true, "copy": true }), &chooser).unwrap();
     let folder = Some(path.parent().unwrap().to_path_buf());
-    assert_eq!(*chooser.0.lock().unwrap(), [None, folder.clone(), folder]);
+    assert_eq!(*chooser.0.lock().unwrap(), [None, folder]);
 }
 
 // R3 T1-C-3: etter «Gjenopprett» er koblingen til fila borte, og Ctrl+S spør hvor. Velgeren starter

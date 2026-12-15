@@ -80,41 +80,10 @@ const askDownloaded = (name: string, replacing: boolean) =>
     }),
   );
 
-/** Brukerens svar når fila er endret på disk siden den ble åpnet eller lagret. */
-type ChangedChoice = "copy" | "overwrite" | "cancel";
-
-/** Spørsmålet «Filen er endret» står åpent når dette er satt; kallet svarer og lukker det. */
-export const [changedAnswer, setChangedAnswer] = createSignal<(choice: ChangedChoice) => void>();
-
-/** Motorens feilkode når lagring ville skrevet over en fil som er endret (`CHANGED_ON_DISK`). */
-const isChangedOnDisk = (reason: unknown) =>
-  reason instanceof EngineFailure && reason.error.code === "file.changedOnDisk";
-export { isChangedOnDisk };
-
 /** Webappen fikk ikke skrevet dokumentet til filen eleven valgte (`saveToFile` i `web/engine.ts`). */
 const isWebWriteFailure = (reason: unknown) =>
   reason instanceof EngineFailure &&
   (reason.error.code === "file.webWriteFailed" || reason.error.code === "file.webWriteDenied");
-
-const askChanged = () =>
-  new Promise<ChangedChoice>((resolve) =>
-    setChangedAnswer(() => (choice: ChangedChoice) => {
-      setChangedAnswer(undefined);
-      resolve(choice);
-    }),
-  );
-
-/**
- * Spør hva som skal skje med en fil som er endret på disk, og gjør det. `true` hvis dokumentet ble
- * lagret. Kalles fra en lagring som pågår, så den lagrer selv (`runSave`): `saveDocument` ville i
- * webappen ventet på lagringen som spør.
- */
-export async function resolveChangedOnDisk(): Promise<boolean> {
-  const choice = await askChanged();
-  if (choice === "copy") return (await runSave(true, false, true, false)) === "saved";
-  if (choice === "overwrite") return (await runSave(false, true, false, false)) === "saved";
-  return false;
-}
 
 /**
  * Utfallet av en lagring: `saved` er lagret (i webappen: filen er skrevet, eller brukeren har
@@ -126,29 +95,17 @@ export type SaveOutcome = "saved" | "unconfirmed" | "failed";
 /** Webappen: lagringen som pågår (dialog, skriving eller spørsmål om nedlastingen); en ny Ctrl+S får samme svar. */
 let asking: Promise<SaveOutcome> | undefined;
 
-/**
- * `replacing`: lagringen kommer fra spørsmålet før Ny/Åpne (`CloseDialog`). `copy`: «Lagre som kopi
- * …» fra «Filen er endret»; velgeren foreslår «navn (kopi)».
- */
-export function saveDocument(
-  saveAs = false,
-  overwrite = false,
-  { replacing = false, copy = false } = {},
-): Promise<SaveOutcome> {
+/** `replacing`: lagringen kommer fra spørsmålet før Ny/Åpne (`CloseDialog`). */
+export function saveDocument(saveAs = false, { replacing = false } = {}): Promise<SaveOutcome> {
   if (asking) return asking;
-  const saving = runSave(saveAs, overwrite, copy, replacing);
+  const saving = runSave(saveAs, replacing);
   if (!inWeb) return saving;
   asking = saving;
   void saving.finally(() => (asking = undefined));
   return saving;
 }
 
-async function runSave(
-  saveAs: boolean,
-  overwrite: boolean,
-  copy: boolean,
-  replacing: boolean,
-): Promise<SaveOutcome> {
+async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome> {
   // Webappen: fra lagringen starter, er dokumentet ulagret til filen er skrevet eller brukeren har
   // bekreftet nedlastingen (også om fanen lukkes mens kallet går). Startet den ikke, gjelder det
   // som gjaldt før.
@@ -159,15 +116,13 @@ async function runSave(
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
     await settleEdits();
     await flushView();
-    ({ done } = await api.save(saveAs, overwrite, copy));
+    ({ done } = await api.save(saveAs));
     await refresh();
   } catch (reason) {
     // Webappen fikk ikke skrevet til filen eleven valgte: motoren kan ha lagret (navnet er byttet),
     // men på disken er ingenting lagret, så dokumentet forblir ulagret.
     if (isWebWriteFailure(reason)) await refresh().catch(logError);
     else setSaveUnconfirmed(before);
-    // Ingenting er skrevet; brukeren velger kopi, overskriving eller avbryt.
-    if (isChangedOnDisk(reason)) return (await resolveChangedOnDisk()) ? "saved" : "failed";
     logError(reason);
     warnFailed("save.failed", reason);
     return "failed";
@@ -188,8 +143,7 @@ async function runSave(
 }
 
 /** Lagre; `true` når dokumentet er lagret (i webappen: når filen er skrevet eller nedlastingen bekreftet). */
-export const save = async (saveAs = false, overwrite = false) =>
-  (await saveDocument(saveAs, overwrite)) === "saved";
+export const save = async (saveAs = false) => (await saveDocument(saveAs)) === "saved";
 
 /**
  * Webappen, fra varselet ved lukking: last ned en egen kopi. Filen dokumentet hører til, røres ikke,
@@ -385,7 +339,7 @@ if (inWeb) {
     if (!event.dataTransfer || !carriesFiles(event.dataTransfer)) return;
     event.preventDefault();
     // Mens et spørsmål står, er det spørsmålet som skal besvares.
-    if (untrack(waiting) || untrack(downloadQuestion) || untrack(changedAnswer)) return;
+    if (untrack(waiting) || untrack(downloadQuestion)) return;
     const dropped = droppedDocument(event.dataTransfer);
     if (!dropped) return void inform(() => t("file.dropNotDocument"));
     dropped.then(openDropped, (reason) => {

@@ -174,8 +174,13 @@ export async function resizeWindow(b, spec) {
 /**
  * Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop }`. `size`
  * (`"1008x536"`, ellers miljøvariabelen E2E_APP_SIZE) setter nettsiden til den størrelsen i CSS-piksler.
+ * `env` legges til appens miljø.
  */
-export async function startApp({ startTimeout = 60_000, size = process.env.E2E_APP_SIZE } = {}) {
+export async function startApp({
+  startTimeout = 60_000,
+  size = process.env.E2E_APP_SIZE,
+  env = {},
+} = {}) {
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
@@ -196,6 +201,7 @@ export async function startApp({ startTimeout = 60_000, size = process.env.E2E_A
           SKOLECAS_E2E_TEMP_DATA: dir,
           // Uten fokus fra skrivebordet (E2E_APP_FOCUS=1 gir vanlig vindu).
           SKOLECAS_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
+          ...env,
         },
       },
     });

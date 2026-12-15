@@ -132,10 +132,10 @@ ikke lage pakken.
 5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.skcas` sier at den
    åpnes med SkoleCAS, og et dobbeltklikk på en `.skcas` åpner den. Trinnene for dobbeltklikk,
    gjenoppretting og Lagre som står under «Ikke verifisert» i
-   `docs/review/2026-12-13/beta/runde3/T1-claude.md`. Unntak fra trinn 2 (b) og (c) der: kjører
-   appen alt, skal et dobbeltklikk nå åpne fila i et nytt SkoleCAS-vindu (R3 Q4, brukerens valg
-   2026-12-14), ikke i vinduet som kjører. Sjekk at det nye vinduet kommer fram foran Utforsker, og
-   at det gamle står urørt.
+   `docs/review/2026-12-13/beta/runde3/T1-claude.md`. Unntak fra trinn 2 (b) og (c) der: appen kjører
+   bare i én kopi (Q22, brukerens valg 2026-12-15, erstatter R3 Q4). Kjører den alt, skal et
+   dobbeltklikk åpne fila i vinduet som kjører, uten ny `skolecas-app.exe` i Oppgavebehandling, med
+   spørsmål først om det står ulagret arbeid der. Sjekk at vinduet kommer fram foran Utforsker.
 6. Avinstaller fra Innstillinger > Apper, eller gå tilbake til øyeblikksbildet «Ren Windows».
 
 ## Kjente begrensninger

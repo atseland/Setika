@@ -101,5 +101,6 @@ pub use settings::{
 };
 pub use snapshot::{Known, ObjectList, RowAt, RowList, Snapshot};
 pub use storage::appdata::{AppNotice, NoticeKind};
+pub use storage::files::same_file;
 pub use storage::host::Host;
 pub use toolbox::{ValueKind, ValueQuestion};

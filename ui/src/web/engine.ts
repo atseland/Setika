@@ -588,14 +588,14 @@ function send(
  * som ulagret (`runSave` i `ui/src/document/files.ts`), selv om motoren har lagret.
  */
 async function saveToFile(args: string): Promise<string> {
-  const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean };
+  const options = JSON.parse(args) as { saveAs?: boolean };
   // Filen skrives uten å sjekke om den er endret utenfra (brukerens valg 2026-12-15, Q22).
-  const known = options.saveAs || options.copy ? null : documentFile;
+  const known = options.saveAs ? null : documentFile;
   let handle = known?.handle ?? null;
   const choose = handle === null;
   if (!handle) {
-    const suggested = await send("web_save_name", JSON.stringify({ copy: options.copy === true }));
-    // Lagre som og kopi starter i mappen filen dokumentet hører til ligger i.
+    const suggested = await send("web_save_name", "{}");
+    // Lagre som starter i mappen filen dokumentet hører til ligger i.
     const picked = await pickSaveFile(
       (JSON.parse(suggested.reply) as { ok?: string }).ok ?? "",
       documentFile?.handle,

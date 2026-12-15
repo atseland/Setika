@@ -107,12 +107,6 @@ pub(crate) fn done(done: bool) -> Result<Value, Message> {
 struct Save {
     /// «Lagre som»: spør om filen selv om dokumentet har en.
     save_as: bool,
-    /// Skriv over fila selv om den er endret på disk siden den ble åpnet eller lagret
-    /// (`file.changedOnDisk`); brukeren har svart at det er riktig.
-    overwrite: bool,
-    /// «Lagre som kopi …» fra spørsmålet «Filen er endret»: velgeren foreslår «navn (kopi)», og
-    /// velges likevel fila dokumentet kom fra, kontrolleres den mot disken som ved vanlig Lagre.
-    copy: bool,
 }
 
 fn save(
@@ -125,28 +119,18 @@ fn save(
     let (known, folder, suggested, document) = {
         let host = lock(host);
         let known = host.path().map(PathBuf::from);
-        let suggested = if a.copy { host.copy_file_name() } else { host.suggested_file_name() };
-        (known, host.save_dialog_dir(), suggested, host.whole_document())
+        (known, host.save_dialog_dir(), host.suggested_file_name(), host.whole_document())
     };
-    // Fila dokumentet kom fra, kontrolleres mot disken; en annen fil velgeren ga, har velgeren
-    // spurt om å erstatte.
-    let (path, ask_disk) = match known.clone().filter(|_| !a.save_as) {
-        Some(path) => (path, !a.overwrite),
+    let path = match known.filter(|_| !a.save_as) {
+        Some(path) => path,
         None => match chooser.save_path_in(folder.as_deref(), &suggested) {
-            Some(path) => {
-                let original = a.copy && known.as_ref() == Some(&path);
-                (path, original)
-            }
+            Some(path) => path,
             None => return done(false),
         },
     };
     let mut host = lock(host);
     host.same_whole_document(document)?;
-    if ask_disk {
-        host.save_to(path)?;
-    } else {
-        host.save_over(path)?;
-    }
+    host.save_to(path)?;
     done(true)
 }
 
@@ -232,6 +216,20 @@ fn export_pdf(
     done(true)
 }
 
+/// Er det samme fila, selv om stien er skrevet på en annen måte (relativ, lenke, store og små
+/// bokstaver)? Finnes ikke begge, sammenlignes stiene som de er.
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    if let (Ok(a), Ok(b)) = (a.metadata(), b.metadata()) {
+        use std::os::unix::fs::MetadataExt;
+        return (a.dev(), a.ino()) == (b.dev(), b.ino());
+    }
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
 /// Stien PDF-en skrives til: med endelsen `.pdf` lagt til når den mangler. En annen endelse, eller
 /// dokumentet som er åpent, avvises (velgeren i Windows håndhever ikke filtypen). Er endelsen lagt
 /// til her, har velgeren ikke spurt om å erstatte fila med det navnet (GTK på Linux spør bare om
@@ -243,11 +241,7 @@ fn pdf_target(path: PathBuf, document: Option<&Path>) -> Result<PathBuf, Message
         Some(ext) if ext.eq_ignore_ascii_case("pdf") => path,
         Some(_) => return Err(msg!("export.pdfNotPdfPath")),
     };
-    let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
-    };
-    if document.is_some_and(|document| same(&path, document)) {
+    if document.is_some_and(|document| same_file(&path, document)) {
         return Err(msg!("export.pdfOverDocument"));
     }
     if added && path.exists() {
