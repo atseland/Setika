@@ -275,6 +275,10 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
+  /* Rullefeltet (Windows, Linux) tar plass først når sidene er delt opp. Da krymper bredden som
+     --page-scale regnes av, `zoom` på sidene endres, og radene legges ut noen piksler bredere enn
+     de ble målt (E69). Plassen er reservert fra start. */
+  scrollbar-gutter: stable;
   border-radius: var(--radius-m);
   background: var(--linje);
 }
