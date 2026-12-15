@@ -121,15 +121,17 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
   afterEach(() => app?.stop());
 
   it("E28 beholder produktet når eleven redigerer og lagrer på nytt", async () => {
-    await type("a b");
+    // Mellomrom er ikke gange etter Q14 (brukerens valg 2026-12-15), så produktet skrives med `*`.
+    await type("a*b");
     await casFocus(b, 1);
-    assert.equal((await inputs())[0], "a b");
+    const typed = (await inputs())[0];
+    assert.match(typed, /^a\s*[*·⋅]\s*b$/, typed);
     await b.keys("End");
     await b.keys("+");
     await b.keys("1");
     await b.keys("Enter");
-    await until("produktet står med mellomrom", async () =>
-      /^a b\s*\+\s*1$/.test((await inputs())[0]),
+    await until("produktet står med gangetegn", async () =>
+      /^a\s*[*·⋅]\s*b\s*\+\s*1$/.test((await inputs())[0]),
     );
   });
 
@@ -324,7 +326,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
 
   it("A3: sletting av punktet viser meldingen med angre, og angre gir alt tilbake", async () => {
     await type("A := (1, 2)");
-    await type("B := A + (1, 1)");
+    await type("B := A + [1, 1]");
     await type("s := Linjestykke(A, B)");
     await until("alle tre vises", async () => (await shownRows()).join() === "1,2,3");
     const before = (await inputs()).slice(0, 3);
