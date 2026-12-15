@@ -390,6 +390,7 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        let written = &self.unfolded_counts(written, bound, keep, depth)?;
         let mut values = Vec::new();
         for name in cas::counted_names(written) {
             if bound.contains(&name) || keep.contains(&name) {
@@ -400,6 +401,53 @@ impl Evaluator<'_> {
             }
         }
         Ok(substitute(written, &values))
+    }
+
+    /// `written` der en funksjon (`S(n)`) eller et navn med en verdi (`T`) hvis definisjon har en
+    /// rekke med bokstav i grensen (`S(n) := Sum(2k; k, 1, n)`), er byttet med definisjonen slik
+    /// den er skrevet. `Løs` leser antall ledd der, ikke i den utregnede lukkede formen, så
+    /// `Løs(S(n) = 110)` gir bare hele `n` som `Løs(Sum(2k; k, 1, n) = 110)` (E33). Bare til
+    /// å lese grensene: svaret regnes fortsatt ut fra den ferdige oppgaven.
+    fn unfolded_counts(
+        &mut self,
+        written: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Expr, Message> {
+        if depth >= MAX_DEPTH {
+            return Ok(written.clone());
+        }
+        let unfold = |me: &mut Self, e: &Expr| me.unfolded_counts(e, bound, keep, depth + 1);
+        Ok(match written {
+            Expr::Call { name, args } => {
+                let args = args.iter().map(|a| unfold(self, a)).collect::<Result<Vec<_>, _>>()?;
+                match self.lookup.binding(name) {
+                    Some(Binding::Function { params, pieces })
+                        if params.len() == args.len()
+                            && matches!(pieces.as_slice(), [p] if p.condition.is_none()) =>
+                    {
+                        let body = unfold(self, &pieces[0].value)?;
+                        if cas::counted_names(&body).is_empty() {
+                            Expr::Call { name: name.clone(), args }
+                        } else {
+                            substitute(&body, &params.into_iter().zip(args).collect::<Vec<_>>())
+                        }
+                    }
+                    _ => Expr::Call { name: name.clone(), args },
+                }
+            }
+            Expr::Symbol(name) if !bound.contains(name) && !keep.contains(name) => {
+                match self.lookup.binding(name) {
+                    Some(Binding::Value(v)) => {
+                        let body = unfold(self, &v)?;
+                        if cas::counted_names(&body).is_empty() { written.clone() } else { body }
+                    }
+                    _ => written.clone(),
+                }
+            }
+            other => other.try_map_children(|e| unfold(self, e))?,
+        })
     }
 
     /// Navnet er en funksjon med en definisjonsmengde.

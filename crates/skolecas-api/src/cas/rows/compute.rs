@@ -14,7 +14,7 @@ use super::locals::{Locals, defines, holding, is_number_value, live, unknown_com
 use super::measure::{bare_r_squared, distribution_lines};
 use super::parse::{edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name};
-use super::references::{MAX_NODES, placeholders, size, substitute};
+use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
@@ -186,6 +186,8 @@ pub(super) fn pass(
         let mut statement = None;
         let mut can_check = false;
         let mut passed = None;
+        // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
+        let mut counted_form: Option<Expr> = None;
         let mut movable = false;
         let definitions = &sequential;
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
@@ -228,6 +230,7 @@ pub(super) fn pass(
                     expr.clone()
                 };
                 let full = substitute(&asked, &results);
+                counted_form = full.clone().filter(|e| !skolecas_cas::counted_names(e).is_empty());
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));
                 // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
@@ -357,6 +360,18 @@ pub(super) fn pass(
                             Some(row) => define_sequence(row, outcome, &mut sequential),
                             None => define(name, outcome, &mut sequential),
                         };
+                        // `S(n) := Sum(2k; k, 1, n)` huskes som skrevet, så `Løs(S(n) = 110)`
+                        // kan lese at `n` er et antall ledd (E33). Svaret er det samme.
+                        if outcome.error.is_none()
+                            && sequence.is_none()
+                            && let Some(Expr::Assign { params: Some(params), pieces, .. }) =
+                                &counted_form
+                        {
+                            sequential.insert(
+                                name.clone(),
+                                engine::Definition::pieces(Some(params.clone()), pieces.clone()),
+                            );
+                        }
                         after = sequential.get(name).cloned();
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
@@ -424,6 +439,16 @@ pub(super) fn pass(
             });
         // Navnet beholder konstruksjonen, mens $n og #n får likningen.
         let result = circle.or(outcome.result);
+        // `$1` etter `Sum(2k; k, 1, n)` gir summen slik den står, så `Løs($1 = 110)` kan lese
+        // at `n` er et antall ledd (E33). Radens eget svar er det samme.
+        let result = match (&counted_form, &result) {
+            (Some(written), Some(_))
+                if passed.is_none() && outcome.error.is_none() && only_sums(written) =>
+            {
+                Some(written.clone())
+            }
+            _ => result,
+        };
         let conic = match outcome.error {
             None => conic_answer(saved, c, is_figure),
             Some(_) => None,

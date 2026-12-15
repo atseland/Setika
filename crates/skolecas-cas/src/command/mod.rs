@@ -288,6 +288,10 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
             conditions.push(e.clone());
         } else if variables(e).is_some() {
             return Err(CasError::Unsupported(msg!("cas.solveUnknowns")));
+        } else if unknowns.is_none() && is_start_value(first, e) {
+            // `NLøs(f(x) = 0, x = 2)`: en startverdi som i andre programmer er en likning til i
+            // et system, og ville gitt `{}` uten melding (E33, forslag fra implementereren).
+            return Err(CasError::Unsupported(msg!("cas.solveStart")));
         } else if e.free_symbols().is_empty() || matches!(e, Expr::Interval { .. }) {
             return Err(CasError::Unsupported(msg!("cas.solveInterval")));
         } else {
@@ -330,6 +334,16 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
     out.extend(unknowns);
     out.extend(conditions);
     Ok(out)
+}
+
+/// Er `e` en startverdi `x = 2` til likningen `first`, der `x` er den eneste ukjente i den?
+fn is_start_value(first: &Expr, e: &Expr) -> bool {
+    let Expr::Equation { lhs, rhs } = e else { return false };
+    let Expr::Symbol(var) = &**lhs else { return false };
+    matches!(first, Expr::Equation { .. })
+        && rhs.free_symbols().is_empty()
+        && first.free_symbols().len() == 1
+        && first.free_symbols().contains(var)
 }
 
 fn is_assumption(e: &Expr) -> bool {
@@ -450,7 +464,16 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 let var = match args.get(1).and_then(variables) {
                     Some(vars) => match vars.as_slice() {
                         [only] => only.clone(),
-                        _ => return None,
+                        // Et system: antallet er den ene ukjente som står i grensene.
+                        many => {
+                            let mut hit = many.iter().filter(|v| {
+                                counts.iter().any(|c| c.bound.free_symbols().contains(*v))
+                            });
+                            match (hit.next(), hit.next()) {
+                                (Some(only), None) => only.clone(),
+                                _ => return None,
+                            }
+                        }
                     },
                     None => crate::solve::default_variable(&args[0].free_symbols()).ok()?,
                 };
@@ -463,6 +486,14 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             });
             // Likningen slik den står, til kontrollen av røttene i `NLøs`.
             let equation = count.as_ref().map(|_| args[0].clone());
+            // `2·(−3)^(n−1) = −54`: et negativt grunntall er bare definert for hele eksponenter, så
+            // med et antall som ukjent leses likningen som `n − 1 = 3` (E35, forslag fra implementereren).
+            if let Some((var, _)) = &count
+                && command(op) == Command::Solve
+                && let Some(odd) = counts::negative_base(&args[0], var)
+            {
+                args[0] = odd;
+            }
             // Søkebetingelsene (`0 ≤ n ≤ 1`), som en eksakt kandidat i `NLøs` ikke må bryte.
             let conditions: Vec<Expr> = args
                 .iter()
