@@ -25,6 +25,16 @@ fn asymptotes_of_rational_functions() {
 }
 
 #[test]
+fn unknown_numbers_in_the_function_point_to_the_limit_command() {
+    // T2-C-6 / E38 (5): feilen sa «Ukjent navn a» uten å vise veien som virker.
+    all(&[
+        (&["g(x) := (2x + a)/(x - 3)", "Asymptote(g)"], "ERR cas.asymptoteParameters"),
+        (&["Asymptote(a/(x - 1))"], "ERR cas.asymptoteParameters"),
+        (&["a := 2", "Asymptote(a/(x - 1))"], "{x = 1, y = 0}"),
+    ]);
+}
+
+#[test]
 fn asymptotes_of_exponentials_and_logarithms() {
     all(&[
         (&["Asymptote(e^x)"], "y = 0"),

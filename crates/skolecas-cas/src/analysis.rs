@@ -1,8 +1,8 @@
 //! Funksjonsdrøfting: nullpunkter, ekstremalpunkter, vendepunkter og tangenter.
 
 use num_traits::Signed;
-use skolecas_expr::Expr;
 use skolecas_expr::msg;
+use skolecas_expr::{BinaryOp, Expr, UnaryOp};
 
 use crate::calculus;
 use crate::constraint::{self, Constraint};
@@ -558,6 +558,13 @@ pub(crate) fn tangent(f: &Node, var: &str, a: &Node) -> Result<Expr> {
     if unreal(&value) || unreal(&slope) {
         return Err(CasError::Undefined);
     }
+    // Med parametre (`a`, `k`) samles tangenten som stigningstall ganger x pluss konstantledd, hver
+    // faktorisert; ellers ville de utmultipliserte leddene stå spredt (E52).
+    if value.has_symbols() || slope.has_symbols() {
+        let intercept =
+            node::add(vec![value, node::neg(node::mul(vec![slope.clone(), a.clone()]))]);
+        return collected_tangent(&simplify(&slope)?, &simplify(&intercept)?, var);
+    }
     let line = node::add(vec![
         node::mul(vec![slope.clone(), node::sym(var)]),
         value,
@@ -565,4 +572,78 @@ pub(crate) fn tangent(f: &Node, var: &str, a: &Node) -> Result<Expr> {
     ]);
     let line = simplify(&simplify::expand(&line)?)?;
     Ok(Expr::equation(Expr::symbol("y"), convert::to_expr(&line)?))
+}
+
+/// `y = stigningstall·x + konstantledd`, der begge er faktorisert og ledd som er 0 eller 1 er
+/// utelatt.
+fn collected_tangent(slope: &Node, intercept: &Node, var: &str) -> Result<Expr> {
+    let slope_term = if slope.is_zero() {
+        None
+    } else if slope.is_one() {
+        Some(Expr::symbol(var))
+    } else {
+        Some(times(positive_factors(crate::factor::factor(slope)?), var))
+    };
+    let rhs = match (slope_term, intercept.is_zero()) {
+        (Some(term), true) => term,
+        (Some(term), false) => append(term, crate::factor::factor(intercept)?),
+        (None, _) => crate::factor::factor(intercept)?,
+    };
+    Ok(Expr::equation(Expr::symbol("y"), rhs))
+}
+
+/// `-a*(k - 1)` skrevet som `a*(1 - k)`: minustegnet foran et produkt tas inn i første differanse.
+fn positive_factors(product: Expr) -> Expr {
+    fn flip(e: &Expr) -> Option<Expr> {
+        match e {
+            Expr::Binary { op: BinaryOp::Sub, lhs, rhs } => {
+                Some(Expr::binary(BinaryOp::Sub, (**rhs).clone(), (**lhs).clone()))
+            }
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => flip(lhs)
+                .map(|l| Expr::binary(BinaryOp::Mul, l, (**rhs).clone()))
+                .or_else(|| flip(rhs).map(|r| Expr::binary(BinaryOp::Mul, (**lhs).clone(), r))),
+            _ => None,
+        }
+    }
+    without_minus(&product).and_then(|positive| flip(&positive)).unwrap_or(product)
+}
+
+/// `slope·x`, med x i telleren av en brøk så `-1/(a + 1)^2·x` ikke leses som deling med x.
+fn times(slope: Expr, var: &str) -> Expr {
+    let x = || Expr::symbol(var);
+    match slope {
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+            Expr::binary(BinaryOp::Div, times(*lhs, var), *rhs)
+        }
+        other => match skolecas_expr::sequence::int_literal(&other) {
+            Some(1) => x(),
+            Some(-1) => Expr::negate(x()),
+            _ => Expr::binary(BinaryOp::Mul, other, x()),
+        },
+    }
+}
+
+/// `term + constant`, skrevet som `term - …` når konstantleddet starter med minus og uten
+/// parenteser rundt en sum.
+fn append(term: Expr, constant: Expr) -> Expr {
+    match constant {
+        Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } => {
+            Expr::binary(op, append(term, *lhs), *rhs)
+        }
+        constant => match without_minus(&constant) {
+            Some(positive) => Expr::binary(BinaryOp::Sub, term, positive),
+            None => Expr::binary(BinaryOp::Add, term, constant),
+        },
+    }
+}
+
+/// Uttrykket uten minustegnet foran, når det starter med et.
+fn without_minus(e: &Expr) -> Option<Expr> {
+    match e {
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some((**expr).clone()),
+        Expr::Binary { op: op @ (BinaryOp::Mul | BinaryOp::Div), lhs, rhs } => {
+            without_minus(lhs).map(|l| Expr::binary(*op, l, (**rhs).clone()))
+        }
+        _ => None,
+    }
 }

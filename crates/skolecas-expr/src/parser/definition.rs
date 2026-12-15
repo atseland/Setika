@@ -8,7 +8,7 @@ use crate::builtins::{self, COORDINATES};
 use crate::domain;
 use crate::lexer::{self, ParseContext, Tok, Token};
 use crate::sequence::{self, int_literal};
-use crate::{Expr, ParseError, Piece, Span, msg};
+use crate::{Constant, Expr, ParseError, Piece, Span, msg};
 
 /// Regelen for når `navn = verdi` og `navn(p, …) = verdi` på øverste nivå er en tilordning:
 /// navnet er ikke en koordinat, og parametrene, om det er noen, er ulike variabler. Tolkingen,
@@ -319,14 +319,37 @@ fn check_overlap(
 fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, ParseError> {
     let double = top_level_position(ungroup(&tokens), &Tok::EqEq).is_some();
     let named = meant_as_name(&tokens);
+    let first = tokens.first().map_or(Span::new(0, 0), |t| t.span);
     let expr = Parser::new(tokens, limits).complete().map_err(|e| with_colon_hint(e, named))?;
     Ok(match expr {
+        // `sqrt = 4` og `e = 3`: et innebygd navn kan ikke få en verdi, verken med `=` eller `:=`.
+        Expr::Equation { lhs, .. } if !double && reserved_head(&lhs).is_some() => {
+            let name = reserved_head(&lhs).unwrap_or_default();
+            return Err(ParseError::new(msg!("parse.reservedName", name = name), first));
+        }
         Expr::Equation { lhs, rhs } if !double && assigns_with_equals(&lhs) => {
             let (name, params) = assign_head(&lhs).expect("sjekket over");
             defined(name, params, *rhs, Span::new(0, 0))?
         }
         other => other,
     })
+}
+
+/// Navnet til en innebygd funksjon eller konstant alene på venstre side av `=`.
+fn reserved_head(lhs: &Expr) -> Option<String> {
+    match lhs {
+        Expr::Symbol(name) if builtins::is_builtin_function(name) => Some(name.clone()),
+        Expr::Constant(c) => Some(
+            match c {
+                Constant::Pi => "π",
+                Constant::E => "e",
+                Constant::I => "i",
+                Constant::Infinity => "∞",
+            }
+            .to_owned(),
+        ),
+        _ => None,
+    }
 }
 
 /// `navn: verdi` gir en likning, ulikhet eller et annet uttrykk et navn. `None` når teksten ikke
@@ -623,6 +646,17 @@ mod tests {
         assert_eq!(code("f(1, 2) := 3"), "parse.walrusLeft");
         assert_eq!(code("k = x^2 = 4"), "parse.severalRelationsNamed");
         assert_eq!(code("x = x^2 = 4"), "parse.severalRelations");
+    }
+
+    #[test]
+    fn built_in_names_cannot_be_given_a_value_with_equals() {
+        for src in ["sqrt = 4", "ln = 2", "sin = 3", "e = 3", "pi = 3", "i = 1", "inf = 2"] {
+            let err = parse(src).unwrap_err();
+            assert_eq!(err.message.code, "parse.reservedName", "{src}");
+        }
+        // Egne navn, koordinater og likninger med funksjonskall på venstre side er som før.
+        assert!(parse("a = 3").is_ok() && parse("x = 3").is_ok() && parse("sqrt(x) = 3").is_ok());
+        assert!(parse("sqrt == 4").is_ok());
     }
 
     #[test]

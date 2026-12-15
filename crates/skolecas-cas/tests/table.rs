@@ -386,6 +386,18 @@ fn substitution_roots_and_analysis() {
     ]);
 }
 
+/// Med parametre samles tangenten som stigningstall ganger x pluss konstantledd, hver faktorisert (E52).
+#[test]
+fn a_tangent_with_parameters_is_collected() {
+    check(&[
+        ("Tangent(1, a*x*e^(-k*x))", "y = a*e^-k*(1 - k)*x + a*k*e^-k"),
+        ("Tangent(2, a*x^2 + b*x)", "y = (4*a + b)*x - 4*a"),
+        ("Tangent(1, x^2 + a)", "y = 2*x + a - 1"),
+        ("Tangent(0, x^2 + a)", "y = a"),
+        ("Tangent(1, a*x)", "y = a*x"),
+    ]);
+}
+
 /// Et punkt gitt som `(x, y)` må ligge på grafen. Ellers ville bare x-verdien blitt brukt.
 #[test]
 fn a_tangent_through_a_point_needs_the_point_on_the_graph() {
