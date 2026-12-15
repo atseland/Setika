@@ -23,7 +23,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             ex(SYM, "Løs(sin(x) = 1/2, 0 <= x <= 2π)"),
         ],
     )
-    .hidden(&["Los"]),
+    .hidden(&["Los"])
+    .terms(&["omvendt funksjon", "invers funksjon", "inverse function", "omvendt"]),
     command(
         Category::Algebra,
         &["Forenkle", "Simplify"],

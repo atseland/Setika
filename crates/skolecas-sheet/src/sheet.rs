@@ -10,7 +10,7 @@ use skolecas_expr::{Env, ParseContext};
 use crate::aggregate::Aggregates;
 use crate::error::CellError;
 use crate::format::{CellFormat, exchange_number, format_number};
-use crate::formula::{Formula, compile};
+use crate::formula::{Formula, compile, explain_missing_function};
 use crate::functions::Scope;
 use crate::refs::{CellRange, CellRef, MAX_ROWS};
 
@@ -610,7 +610,10 @@ impl Sheet {
             }
             Some(Content::Text(t)) => Value::Text(t.to_string()),
             Some(Content::Formula(f)) => match &f.expr {
-                Ok(expr) => Scope::new(self, external).sharing(shared).value(expr),
+                Ok(expr) => {
+                    let value = Scope::new(self, external).sharing(shared).value(expr);
+                    explain_missing_function(f, value)
+                }
                 Err(e) => Value::Error(e.clone()),
             },
         }

@@ -132,6 +132,9 @@ struct Entry {
     /// Bokmål, nynorsk og engelsk.
     text: [&'static str; 3],
     examples: &'static [Example],
+    /// Ord elever søker på som ikke står i navnet eller teksten («stykkevis» for `Hvis`).
+    /// Bokmål, nynorsk og engelsk i én liste; bare hjelpesøket bruker dem.
+    terms: &'static [&'static str],
     /// Grensesnittet utfører kommandoen i planet (`Owner::View`); ingen motor kjenner den. Den
     /// foreslås derfor ikke i 3D, og testene kjører ikke eksemplene mot en motor.
     interface: bool,
@@ -146,7 +149,17 @@ impl Entry {
         text: [&'static str; 3],
         examples: &'static [Example],
     ) -> Self {
-        Entry { names, hidden: &[], category, kind, forms, text, examples, interface: false }
+        Entry {
+            names,
+            hidden: &[],
+            category,
+            kind,
+            forms,
+            text,
+            examples,
+            terms: &[],
+            interface: false,
+        }
     }
 
     const fn interface(mut self) -> Self {
@@ -182,6 +195,11 @@ impl Entry {
         examples: &'static [Example],
     ) -> Self {
         Self::new(Kind::Constant, category, names, forms, text, examples)
+    }
+
+    const fn terms(mut self, terms: &'static [&'static str]) -> Self {
+        self.terms = terms;
+        self
     }
 
     const fn hidden(mut self, hidden: &'static [&'static str]) -> Self {
