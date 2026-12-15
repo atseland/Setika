@@ -10,6 +10,7 @@ import { errorText, t } from "../i18n";
 import { carriedThroughQueues, serial } from "./queue";
 import { ENGINE_NOT_RESTARTED, ENGINE_UNAVAILABLE } from "../web/protocol";
 import { type Dropped, fileAccess } from "../web/files";
+import type { OrphanOffer } from "../web/engine";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 /** Webappen (W1, docs/webapp.md): bygget med `vite build --mode web`. */
@@ -83,6 +84,19 @@ export const rescueDownload = () => {
   return loaded?.RESCUE_NAME ?? "";
 };
 export const rescueDiscard = () => loaded?.webRescueDiscard();
+
+/** `handler` kalles med kopiene fra faner som krasjet, når lageret er lest (og ved hver endring). */
+export const onEngineOrphans = (handler: (offer: OrphanOffer) => void) =>
+  void web?.then((engine) => engine.onOrphans(handler));
+/** `handler` kalles når motoren er byttet ut med en gjenopprettet kopi. */
+export const onEngineReplaced = (handler: () => void) =>
+  void web?.then((engine) => engine.onReplaced(handler));
+/** Last ned en forlatt kopi; den beholdes. Returnerer filnavnet. */
+export const orphanDownload = (key: string) => loaded?.webOrphanDownload(key) ?? "";
+/** Forkast en forlatt kopi for godt. */
+export const orphanDiscard = (key: string) => loaded?.webOrphanDiscard(key);
+/** Gjenopprett en forlatt kopi i denne fanen. */
+export const orphanRestore = (key: string) => loaded?.webOrphanRestore(key);
 
 /** Appen utfører kommandoene i den rekkefølgen de sendes. Testserveren tar hver forbindelse for
  * seg, så her sendes neste kommando først når den forrige er besvart. */

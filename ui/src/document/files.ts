@@ -331,12 +331,22 @@ export function fileCommand(id: MenuAction | AppDialog) {
   else if (id === "saveAs") void save(true);
 }
 
+/**
+ * Webappen: eleven ble stående da nettleseren spurte før lukking, så siden tilbyr å laste ned
+ * dokumentet (`CloseOfferDialog`). Nettleserens eget spørsmål kan ikke ha knapper eller egen tekst.
+ */
+export const [closeOffer, setCloseOffer] = createSignal(false);
+
 // Lukker brukeren fanen i webappen mens noe kan gå tapt, spør nettleseren først (siden kan ikke vise
 // egen tekst). Det leses med en gang: motorens svar på siste kall, kall og sendinger underveis,
-// utkast som ikke er sendt, og en nedlasting som ikke er bekreftet.
+// utkast som ikke er sendt, og en nedlasting som ikke er bekreftet. Velger eleven å bli, kjører
+// tidtakeren etterpå (nettleseren holder siden mens spørsmålet står) og tilbyr nedlasting; velger
+// hen å lukke, er siden borte. Lukkes fanen, slettes kopien i nettleseren (`web/persist.ts`).
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
-    if (webUnsaved() || hasUnsentEdits() || untrack(documentDirty)) event.preventDefault();
+    if (!(webUnsaved() || hasUnsentEdits() || untrack(documentDirty))) return;
+    event.preventDefault();
+    if (event.isTrusted) setTimeout(() => setCloseOffer(true), 0);
   });
 }
 

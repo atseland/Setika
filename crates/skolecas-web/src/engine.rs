@@ -148,14 +148,15 @@ pub fn call_file(
     Ok(out.into())
 }
 
-/// Innholdsnummeret, om noe er ulagret, oppgaven som er valgt og appvalgene, som tekst. Er den
-/// endret, gir [`snapshot`] noe nytt.
+/// Innholdsnummeret, om noe er ulagret, oppgaven som er valgt, appvalgene, perspektivene og
+/// verktøybiblioteket, som tekst. Er den endret, gir [`snapshot`] noe nytt.
 #[wasm_bindgen]
 pub fn state() -> String {
     HOST.with(|host| {
         let host = lock(host);
         let mut settings = DefaultHasher::new();
         serde_json::to_string(&host.app_settings()).unwrap_or_default().hash(&mut settings);
+        serde_json::to_string(&host.app_data_copy().ok()).unwrap_or_default().hash(&mut settings);
         format!(
             "{}:{}:{}:{}",
             host.document_revision(),
@@ -181,9 +182,10 @@ pub fn task_mark() -> f64 {
     mark
 }
 
-/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, dirty, active }`, med
-/// dokumentet som innholdet i en `.skcas`-fil, innstillingene som JSON og plassen til oppgaven som
-/// er valgt (id-grensen følger siden med hvert svar, [`task_mark`]). Lar dokumentet seg ikke lagre
+/// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, extras, title, dirty,
+/// active }`, med dokumentet som innholdet i en `.skcas`-fil, innstillingene og appens perspektiver og
+/// verktøybibliotek (`extras`) som JSON, dokumentets tittel (uten merke og appnavn) og plassen til
+/// oppgaven som er valgt (id-grensen følger siden med hvert svar, [`task_mark`]). Lar dokumentet seg ikke lagre
 /// (f.eks. over filgrensen), er svaret `{ error }` med motorens melding, og motoren er like hel. Et unntak
 /// herfra er derfor en panic.
 #[wasm_bindgen]
@@ -192,14 +194,23 @@ pub fn snapshot() -> Result<JsValue, JsValue> {
         let mut host = lock(host);
         let copy = host
             .to_document()
-            .and_then(|document| skolecas_doc::to_bytes(&document).map_err(|e| e.message()))
+            .and_then(|document| {
+                let bytes = skolecas_doc::to_bytes(&document).map_err(|e| e.message())?;
+                Ok((bytes, document.metadata.title.clone()))
+            })
             .map_err(ErrorDto::from)
-            .and_then(|bytes| Ok((bytes, rpc::call(&mut host, "app_settings", json!({}))?)));
+            .and_then(|(bytes, title)| {
+                let settings = rpc::call(&mut host, "app_settings", json!({}))?;
+                let extras = host.app_data_copy().map_err(ErrorDto::from)?;
+                Ok((bytes, title, settings, extras))
+            });
         let out = Object::new();
         match copy {
-            Ok((bytes, settings)) => {
+            Ok((bytes, title, settings, extras)) => {
                 Reflect::set(&out, &"document".into(), &Uint8Array::from(bytes.as_slice()).into())?;
                 Reflect::set(&out, &"settings".into(), &settings.to_string().into())?;
+                Reflect::set(&out, &"extras".into(), &extras.to_string().into())?;
+                Reflect::set(&out, &"title".into(), &title.into())?;
                 Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
                 Reflect::set(&out, &"active".into(), &host.active_task_index().into())?;
             }
@@ -224,11 +235,13 @@ pub fn continue_task_ids(next: f64) {
 /// Bygg motoren opp igjen fra en kopi fra [`snapshot`]: oppgave `active` velges. Svaret er som fra
 /// [`call`].
 #[wasm_bindgen]
-pub fn restore(document: &[u8], settings: &str, active: usize) -> String {
+pub fn restore(document: &[u8], settings: &str, extras: &str, active: usize) -> String {
     reply(HOST.with(|host| {
         let mut host = lock(host);
         let settings = parse(settings)?;
+        let extras = parse(extras)?;
         rpc::call(&mut host, "set_app_settings", json!({ "settings": settings }))?;
+        host.restore_app_data(&extras);
         let document = skolecas_doc::from_bytes(document).map_err(raw)?;
         host.restore_copy(&document)?;
         // Finnes ikke plassen (skal ikke skje), står den første.

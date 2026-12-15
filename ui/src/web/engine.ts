@@ -10,17 +10,15 @@ import {
   type Dropped,
   download,
   fileAccess,
-  changedSince,
   type FileHandle,
   mayWrite,
   pickFile,
   pickOpenFile,
   pickSaveFile,
   readDropped,
-  readStamp,
-  type Stamp,
   writeFile,
 } from "./files";
+import { dropCopy, dropOrphan, onStoreFailure, openTab, type Stored, storeCopy } from "./persist";
 import {
   ENGINE_NOT_RESTARTED,
   ENGINE_UNAVAILABLE,
@@ -108,8 +106,16 @@ const RETRY_MS = 3000;
 let lost = () => {};
 let loadFailed = () => {};
 let rescueOffered: (reason: string) => void = () => {};
-/** `handler` kalles med grunnen når en ny motor ikke kunne bygge opp kopien (se `rescued`). */
-export const onRescue = (handler: (reason: string) => void) => void (rescueOffered = handler);
+/** Grunnen til en kopi som venter på at eleven tar stilling til den, til grensesnittet har lyttet. */
+let rescueReason: string | undefined;
+/**
+ * `handler` kalles med grunnen når en ny motor ikke kunne bygge opp kopien (se `rescued`), også for en
+ * kopi fra før omlastingen.
+ */
+export const onRescue = (handler: (reason: string) => void) => {
+  rescueOffered = handler;
+  if (rescueReason !== undefined && rescued) handler(rescueReason);
+};
 /** `handler` kalles én gang, når motoren ikke lot seg laste. */
 export const onUnavailable = (handler: () => void) => void (loadFailed = handler);
 /** `handler` kalles når motoren stoppet uten at noe kall ventet (ellers får kallene feilen). */
@@ -127,10 +133,10 @@ const pending = new Map<number, Pending>();
  * lagret til. Lagre skriver hit uten dialog. Den følger dokumentet: Ny og Åpne bytter den.
  * Starter en ny motor fra en kopi av dette dokumentet, står den. Kan den nye motoren ha et annet
  * dokument (ingen kopi tatt etter siste Ny eller Åpne, eller kopien lot seg ikke bygge opp), glemmes
- * den, så Lagre spør igjen og aldri skriver et annet dokument over filen. `stamp`: filen slik den var
- * etter Åpne eller siste skriving; er den endret siden, spør Lagre før den skrives over.
+ * den, så Lagre spør igjen og aldri skriver et annet dokument over filen. Etter en omlasting finnes
+ * den ikke (håndtaket lagres ikke), så Lagre spør hvor første gang.
  */
-let documentFile: { handle: FileHandle; stamp: Stamp | null } | null = null;
+let documentFile: { handle: FileHandle } | null = null;
 /** Er det tatt en kopi (`latest`) etter at dokumentet sist ble byttet (Ny, Åpne)? */
 let copiedSinceReplaced = false;
 /** Siste kopi av dokumentet og innstillingene; en ny worker starter fra den. */
@@ -145,6 +151,8 @@ let restoringFrom: Snapshot | null = null;
 let rescued: Snapshot | null = null;
 /** Er noe ulagret etter siste svar fra motoren? */
 let dirty = false;
+/** Id-en til denne fanen i lageret (`persist.ts`); tom til `ready` er ferdig. */
+let tab = "";
 /** Den høyeste id-en neste oppgave skulle fått, fra alle svarene; en ny motor starter der. */
 let nextTask = 1;
 /** Kopien kunne ikke tas sist; eleven er varslet til en kopi lykkes igjen. */
@@ -159,8 +167,137 @@ export const RESCUE_NAME = "SkoleCAS-kopi.skcas";
 export const webRescueDownload = () => {
   if (rescued) download({ name: RESCUE_NAME, bytes: rescued.document });
 };
-/** Glem kopien (eleven har lastet den ned eller forkastet den). */
-export const webRescueDiscard = () => void (rescued = null);
+/** Glem kopien (eleven har lastet den ned eller forkastet den), også i lageret. */
+export const webRescueDiscard = () => {
+  rescued = null;
+  if (tab) void dropCopy(tab, true).catch(console.warn);
+};
+
+/** Skriv kopien til lageret for denne fanen (`persist.ts`). Før lageret er klart, er det ingenting å skrive til. */
+function keep(copy: Snapshot) {
+  if (tab) storeCopy(tab, copy);
+}
+
+let storeFailing = false;
+onStoreFailure((reason) => {
+  // Motoren regner videre; bare kopien i nettleseren mangler. Eleven får vite det én gang.
+  if (storeFailing) return;
+  storeFailing = true;
+  console.warn("kunne ikke lagre kopien i nettleseren:", reason);
+  warnUser(() => t("web.keep.writeFailed"));
+});
+
+/** En forlatt kopi fra en fane som krasjet, slik grensesnittet viser den (`RecoveryDialog`). */
+export type OrphanInfo = {
+  key: string;
+  title: string;
+  savedAt: number;
+  bytes: number;
+  /** Kopien ble ikke bygget opp av en motor (se `rescued`); den kan bare lastes ned. */
+  unreadable: boolean;
+};
+export type OrphanOffer = { copies: OrphanInfo[]; removed: number };
+
+let orphans: Stored[] = [];
+let orphansRemoved = 0;
+let orphansOffered: (offer: OrphanOffer) => void = () => {};
+const offer = (): OrphanOffer => ({
+  copies: orphans.map((o) => ({
+    key: o.key,
+    title: o.copy.title,
+    savedAt: o.savedAt,
+    bytes: o.bytes,
+    unreadable: o.rescue,
+  })),
+  removed: orphansRemoved,
+});
+/** `handler` kalles med kopiene fra faner som krasjet, så snart lageret er lest (og ved hver endring). */
+export const onOrphans = (handler: (offer: OrphanOffer) => void) => {
+  orphansOffered = handler;
+  if (orphans.length > 0 || orphansRemoved > 0) handler(offer());
+};
+let replaced = () => {};
+/** `handler` kalles når motoren er byttet ut med en gjenopprettet kopi (ikke et stopp). */
+export const onReplaced = (handler: () => void) => void (replaced = handler);
+
+/** Navnet en kopi lastes ned under: tittelen, uten tegn filsystemer avviser. */
+const copyName = (copy: Snapshot) =>
+  `${copy.title.replace(/[\\/:*?"<>|]/g, " ").trim() || "SkoleCAS-kopi"}.skcas`;
+
+/** Last ned en forlatt kopi. Den beholdes til eleven forkaster den. Svaret er filnavnet. */
+export function webOrphanDownload(key: string): string {
+  const found = orphans.find((o) => o.key === key);
+  if (!found) return "";
+  const name = copyName(found.copy);
+  download({ name, bytes: found.copy.document });
+  return name;
+}
+
+/** Forkast en forlatt kopi for godt. */
+export async function webOrphanDiscard(key: string) {
+  const found = orphans.find((o) => o.key === key);
+  if (!found) return;
+  await dropOrphan(found);
+  orphans = orphans.filter((o) => o !== found);
+  orphansOffered(offer());
+}
+
+/**
+ * Gjenopprett en forlatt kopi: motoren byttes ut med en ny som starter fra den, som etter et stopp,
+ * og kopien blir denne fanens egen (lagret under fanens id) før den forlatte slettes. Grensesnittet
+ * henter alt på nytt (`onReplaced`). Dokumentet regnes som ulagret, og filen det kom fra er ukjent.
+ */
+export async function webOrphanRestore(key: string) {
+  const found = orphans.find((o) => o.key === key && !o.rescue);
+  if (!found) return;
+  const old = worker;
+  worker = undefined;
+  old?.terminate();
+  const waiting = [...pending.values()];
+  pending.clear();
+  generation++;
+  documentFile = null;
+  copiedSinceReplaced = true;
+  latest = found.copy;
+  dirty = true;
+  // Kopien er fanens egen før den forlatte slettes: stopper noe midt i, finnes den i begge.
+  keep(found.copy);
+  for (const { answer } of waiting) answer(STOPPED, []);
+  startWorker();
+  await dropOrphan(found);
+  orphans = [];
+  orphansOffered(offer());
+  replaced();
+}
+
+/**
+ * Lageret er lest, og fanen har fått sin id. Etter en omlasting er kopiene fra før satt tilbake
+ * (`latest`, `rescued`), så den første motoren starter fra dem. Svarer ikke lageret, regner
+ * motoren som før, og eleven får vite at ingenting huskes.
+ */
+const ready: Promise<void> = openTab().then(
+  (opened) => {
+    tab = opened.tab;
+    for (const record of opened.resumed) {
+      if (record.rescue) {
+        rescued = record.copy;
+        rescueReason = record.reason ?? "";
+      } else {
+        latest = record.copy;
+        copiedSinceReplaced = true;
+        dirty = true;
+      }
+    }
+    orphans = opened.orphans;
+    orphansRemoved = opened.removed;
+    if (orphans.length > 0 || orphansRemoved > 0) orphansOffered(offer());
+    if (rescued && rescueReason !== undefined) rescueOffered(rescueReason);
+  },
+  (reason) => {
+    console.warn("lageret i nettleseren kan ikke brukes:", reason);
+    warnUser(() => t("web.keep.unavailable"));
+  },
+);
 
 function startWorker(): Worker {
   const spawned = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
@@ -203,6 +340,7 @@ function receive(from: Worker, message: FromWorker) {
     latest = message.snapshot;
     copiedSinceReplaced = true;
     copyFailing = false;
+    keep(latest);
   } else if (message.type === "copyFailed") {
     // Motoren regner videre; bare kopien mangler. Eleven får vite det én gang.
     if (copyFailing) return;
@@ -212,8 +350,18 @@ function receive(from: Worker, message: FromWorker) {
   } else if (message.type === "restoreFailed") {
     // Den nye motoren startet tom: filen hører ikke til det den har, og kopien beholdes for eleven.
     documentFile = null;
-    rescued ??= restoringFrom;
-    rescueOffered(errorText(JSON.parse(message.error) as EngineError));
+    rescueReason = errorText(JSON.parse(message.error) as EngineError);
+    // Kopien som ikke lot seg bygge opp, ligger nå for seg (som `rescued`); den tomme motoren
+    // starter fra ingenting, og lageret har ikke lenger to kopier som peker på samme dokument.
+    if (!rescued && restoringFrom) {
+      rescued = restoringFrom;
+      if (tab) storeCopy(tab, rescued, true, rescueReason);
+    }
+    if (latest === restoringFrom) {
+      latest = null;
+      if (tab) void dropCopy(tab, false).catch(console.warn);
+    }
+    rescueOffered(rescueReason);
   } else stopped(from, message.reason);
 }
 
@@ -269,6 +417,8 @@ function notStarted() {
  * [`webTaskGeneration`] da kallet ble lagt i kø.
  */
 export async function webCall(command: Command, args: string, listedThen: number): Promise<string> {
+  // Den første motoren starter fra kopien lageret har (omlasting), så lageret leses først.
+  await ready;
   // Nettleserens utskrift lager PDF-en: «Lagre som PDF» i utskriftsdialogen. Om brukeren lagret
   // eller avbrøt, får siden ikke vite, så det meldes ikke som eksportert.
   if (command === "export_pdf") {
@@ -282,7 +432,7 @@ export async function webCall(command: Command, args: string, listedThen: number
     return OLD_TASK;
   if (command === "save" && fileAccess()) return saveToFile(args);
   let file: WebFile | undefined;
-  let opened: { handle: FileHandle; stamp: Stamp } | undefined;
+  let opened: { handle: FileHandle } | undefined;
   const fromRecent = parsed.path != null;
   if (FILE_READS.includes(command) && !fromRecent) {
     // Uten fil svarer motoren som når velgeren lukkes uten valg.
@@ -293,11 +443,11 @@ export async function webCall(command: Command, args: string, listedThen: number
       // Leses nå, etter spørsmålet om lagring: fila kan være lagret på nytt siden slippet.
       const read = await readDropped(dropped);
       file = read.file;
-      if (read.handle && read.stamp) opened = { handle: read.handle, stamp: read.stamp };
+      if (read.handle) opened = { handle: read.handle };
     } else if (command === "open" && fileAccess()) {
       const picked = await pickOpenFile();
       if (picked === "expired") warnUser(() => t("file.pickerExpired"));
-      else if (picked) opened = { handle: picked.handle, stamp: picked.stamp };
+      else if (picked) opened = { handle: picked.handle };
       if (picked && picked !== "expired") file = picked.file;
     } else {
       const picked = await pickFile(ACCEPT[command] ?? "");
@@ -316,14 +466,6 @@ export async function webCall(command: Command, args: string, listedThen: number
 }
 
 const NOT_DONE = JSON.stringify({ ok: { done: false } });
-/** Filen er endret utenfra: grensesnittet spør som i desktop-appen («Filen er endret»). */
-const CHANGED_ON_DISK = JSON.stringify({
-  error: {
-    code: "file.changedOnDisk",
-    message: "file.changedOnDisk",
-    params: {},
-  } satisfies EngineError,
-});
 const isOk = (reply: string) => reply.startsWith('{"ok"');
 const isDone = (reply: string) =>
   (JSON.parse(reply) as { ok?: { done?: unknown } }).ok?.done === true;
@@ -370,12 +512,9 @@ function send(
  * som ulagret (`runSave` i `ui/src/document/files.ts`), selv om motoren har lagret.
  */
 async function saveToFile(args: string): Promise<string> {
-  const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean; overwrite?: boolean };
+  const options = JSON.parse(args) as { saveAs?: boolean; copy?: boolean };
+  // Filen skrives uten å sjekke om den er endret utenfra (brukerens valg 2026-12-15, Q22).
   const known = options.saveAs || options.copy ? null : documentFile;
-  // Er filen endret utenfra (f.eks. lagret fra en annen fane), spør eleven før den skrives over.
-  // «Skriv over» kommer tilbake med `overwrite`; en fil eleven velger nå, sjekkes ikke.
-  if (known?.stamp && !options.overwrite && (await changedSince(known.handle, known.stamp)))
-    return CHANGED_ON_DISK;
   let handle = known?.handle ?? null;
   const choose = handle === null;
   if (!handle) {
@@ -404,14 +543,10 @@ async function saveToFile(args: string): Promise<string> {
   const { reply, files } = await send("save", saveArgs, { saveName: file.name, ownFiles: true });
   if (!isDone(reply)) return reply;
   // Motoren har nå filens navn, så neste Lagre går hit, også om skrivingen under feiler.
-  // Feiler skrivingen, er filen som før, så det som var kjent om den, gjelder fortsatt.
-  const current = { handle: file, stamp: known?.handle === file ? known.stamp : null };
-  documentFile = current;
+  documentFile = { handle: file };
   const written = files.at(-1);
   // Uten fil fra motoren (skal ikke skje) er ingenting skrevet, og det meldes som en skrivefeil.
   const result = written ? await writeFile(file, written.bytes) : t("file.webNoFile");
   if (result !== undefined) return failed(result);
-  // Filen slik denne fanen skrev den; neste Lagre sammenligner med dette.
-  current.stamp = await readStamp(file);
   return reply;
 }

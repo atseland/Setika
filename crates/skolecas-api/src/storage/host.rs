@@ -137,6 +137,27 @@ impl Host {
     }
 
     /// Navnet på et dokument som aldri er lagret, på brukerens språk.
+    /// Appens egne valg som ikke ligger i dokumentet eller i `AppSettings`: perspektivene og
+    /// verktøybiblioteket som hører til alle dokumenter. Webappen har ingen datamappe og tar dem med
+    /// i kopien (`skolecas-web`); `restore_app_data` tar dem inn igjen. Ukjente felt beholdes.
+    pub fn app_data_copy(&self) -> Result<serde_json::Value, Message> {
+        Ok(serde_json::json!({
+            "perspectives": self.perspectives,
+            "library": self.library_json()?,
+        }))
+    }
+
+    /// Ta inn det [`Host::app_data_copy`] ga. Det som ikke kan leses, hoppes over (se
+    /// `perspectives::sanitize` og `Shelf::read`).
+    pub fn restore_app_data(&mut self, copy: &serde_json::Value) {
+        let found: Vec<crate::perspectives::Perspective> = copy
+            .get("perspectives")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+        self.perspectives = crate::perspectives::sanitize(found);
+        self.set_library_json(copy.get("library"));
+    }
+
     pub(crate) fn untitled(&self) -> String {
         msg!("word.untitled").in_language(self.language().code())
     }

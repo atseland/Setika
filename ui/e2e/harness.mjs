@@ -232,7 +232,7 @@ export async function start({ args = [], editorClock = false } = {}) {
       // Chromium har File System Access (B19), men Playwright kan ikke styre dialogene. Testene går
       // derfor reserveveien andre nettlesere tar (filvelger og nedlasting), med mindre testen setter
       // inn velgere i minnet selv (`e2e/web.test.mjs`).
-      await page.addInitScript(() => {
+      await context.addInitScript(() => {
         window.showSaveFilePicker = undefined;
         window.showOpenFilePicker = undefined;
       });
@@ -1010,6 +1010,10 @@ export async function start({ args = [], editorClock = false } = {}) {
     /** Siden byttes ut av `reset`. */
     get page() {
       return page;
+    },
+    /** Konteksten byttes ut av `reset`; faner i samme kontekst deler lager (webappens lagring per fane). */
+    get context() {
+      return context;
     },
     url,
     work,

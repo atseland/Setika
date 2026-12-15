@@ -1,0 +1,491 @@
+// Lagring per fane i webappen (V1, E36 (1) og (5), E39, docs/webapp.md «Lagring per fane»):
+// omlasting, to faner, lukking med bekreftelse og krasj. Kjøres med
+// `pnpm -C ui e2e:web e2e/web-lagring.test.mjs`; utenfor webmodus hoppes fila over.
+//
+// Faner i samme nettleserkontekst deler lager (IndexedDB, localStorage), men ikke sessionStorage,
+// som i en ekte nettleser. Et krasj er en side som lukkes uten at `pagehide` når appen
+// (`crash`); i Chromium er det også prøvd med et ekte krasj av siden (CDP).
+import assert from "node:assert/strict";
+import { existsSync, statSync } from "node:fs";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { BROWSER, start, WEB } from "./harness.mjs";
+
+let t;
+
+describe("Webappen husker dokumentet per fane", {
+  skip: !WEB && "bare i webmodus (E2E_WEB=1)",
+}, () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(async () => {
+    await t.reset();
+    // En markør fra en lukket fane regnes som gammel med en gang, så testene slipper å vente ut
+    // betenkningstiden (`CLOSED_GRACE_MS` i `web/persist.ts`). Omlasting bruker bare at markøren finnes.
+    await t.context.addInitScript(() => {
+      // Før appens egen lytter, så `crash` kan hindre at den får vite at siden forlates.
+      addEventListener(
+        "pagehide",
+        (event) => {
+          if (window.name === "krasjer") event.stopImmediatePropagation();
+        },
+        true,
+      );
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith("skolecas.closed.")) localStorage.setItem(key, "1");
+      }
+    });
+    // Reset åpnet siden før skriptet var satt inn; last den på nytt, så alle faner starter likt.
+    await t.page.reload();
+    await ready(t.page);
+  });
+  afterEach(async () => {
+    for (const page of t.context.pages()) {
+      if (page !== t.page && !page.isClosed()) await page.close().catch(() => undefined);
+    }
+    assert.deepEqual(
+      t.errors.filter((error) => !/motoren stoppet/.test(error)),
+      [],
+      "feil i konsollen",
+    );
+  });
+
+  const ready = (page) =>
+    page.getByRole("tablist", { name: /^(Arbeidsområde|Workspace)$/ }).waitFor();
+  /** Kall en kommando i motoren i `page` (utenom grensesnittet). */
+  /** Vent til `check` gir sant. Harnessens `until` hviler på `t.page`, som testene her lukker. */
+  const until = async (check, what, timeout = 20_000) => {
+    const end = Date.now() + timeout;
+    while (!(await check())) {
+      if (Date.now() > end) throw new Error(`ventet forgjeves på ${what}`);
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  };
+  const READS = new Set(["cas_rows", "app_settings"]);
+  const edited = new WeakMap();
+  const call = async (page, command, args = {}) => {
+    await page.waitForFunction(() => window.__skolecasRpc);
+    const reply = await page.evaluate(([c, a]) => window.__skolecasRpc(c, a), [command, args]);
+    if (reply.error) throw new Error(reply.error.message);
+    if (!READS.has(command)) edited.set(page, Date.now());
+    return reply.ok;
+  };
+  /** Skriv en CAS-rad i `page` som siste rad. */
+  const enter = async (page, text) => {
+    const row = (await call(page, "cas_rows")).length + 1;
+    await call(page, "cas_eval", { row, text, mode: "exact", request: 100 + row });
+  };
+  const outputs = async (page) =>
+    (await call(page, "cas_rows")).map((row) => row.output?.text ?? null);
+  /** Det som ligger i lageret nå: nøkkel, fane og om kopien har noe ulagret. */
+  const stored = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((done, failed) => {
+          const opening = indexedDB.open("skolecas-web");
+          opening.onerror = () => failed(opening.error);
+          opening.onsuccess = () => {
+            const db = opening.result;
+            const all = db.transaction("copies").objectStore("copies").getAll();
+            all.onerror = () => failed(all.error);
+            all.onsuccess = () => {
+              db.close();
+              done(
+                all.result.map((r) => ({
+                  key: r.key,
+                  tab: r.tab,
+                  rescue: r.rescue,
+                  dirty: r.copy.dirty,
+                  title: r.copy.title,
+                  savedAt: r.savedAt,
+                })),
+              );
+            };
+          };
+        }),
+    );
+  /**
+   * Vent til fanen har skrevet en kopi av det som står nå. Motoren tar kopien 300 ms etter siste
+   * endring og lageret skriver den med tidspunktet. En kopi skrevet etter testens siste endring
+   * (`since`, ellers siste kall som endret noe) inneholder altså alt testen har gjort.
+   */
+  const kept = async (page, what, since = edited.get(page) ?? 0) => {
+    const tab = await page.evaluate(() => sessionStorage.getItem("skolecas.tab"));
+    await until(
+      async () => (await stored(page)).some((r) => r.key === tab && r.savedAt > since),
+      what,
+    );
+  };
+  /** Gi siden en brukeraktivering (klikk), som filvelgeren krever når kallet kommer utenfra. */
+  const activate = (page) => page.locator("body").click({ position: { x: 2, y: 2 } });
+  /** Åpne en ny fane i samme kontekst. */
+  const newTab = async () => {
+    const page = await t.context.newPage();
+    page.setDefaultTimeout(30_000);
+    await page.goto(t.url);
+    await ready(page);
+    return page;
+  };
+  /**
+   * Et krasj: fanen forsvinner uten at `pagehide` når appen, så markøren for lukking mangler.
+   * (I en ekte nettleser skjer det når prosessen dør; `pagehide` kommer aldri.)
+   */
+  const crash = async (page) => {
+    await page.evaluate(() => {
+      window.name = "krasjer";
+    });
+    await page.close({ runBeforeUnload: false });
+  };
+  const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
+  /** Vent til lageret har akkurat disse fanene (nøkler uten rescue). */
+  const tabsIn = async (page) =>
+    (await stored(page)).filter((record) => !record.rescue).map((record) => record.tab);
+
+  // V1 punkt 1: omlasting i samme fane gir tilbake dokumentet, appvalg og perspektiver, og
+  // verktøybiblioteket; ingen dialog (det er ikke et krasj).
+  it("gir tilbake dokument, appvalg, perspektiver og verktøybibliotek etter omlasting", async () => {
+    const page = t.page;
+    await enter(page, "a := 5");
+    await enter(page, "b := a + 1");
+    const settings = await call(page, "app_settings");
+    await call(page, "set_app_settings", { settings: { ...settings, dyslexia: true } });
+    const layout = { app: "cas", perspective: false, panels: [{ id: "cas", size: 1 }] };
+    await call(page, "perspective_save", { name: "Min visning", scope: "app", layout });
+    await kept(page, "kopien av dokumentet");
+    await page.reload();
+    await ready(page);
+    assert.deepEqual(await outputs(page), ["a = 5", "b = 6"]);
+    assert.equal((await call(page, "app_settings")).dyslexia, true, "appvalget");
+    assert.deepEqual(
+      (await call(page, "perspectives")).app.map((p) => p.name),
+      ["Min visning"],
+    );
+    assert.equal(
+      await dialog(page, "Gjenopprette arbeid?").count(),
+      0,
+      "ingen gjenopprettingsdialog",
+    );
+    // Fanen har fortsatt bare ett sett kopier, under samme id.
+    assert.equal((await tabsIn(page)).length, 1);
+  });
+
+  // V1: egne verktøy i appens bibliotek er en del av kopien.
+  it("gir tilbake verktøybiblioteket etter omlasting", async () => {
+    const page = t.page;
+    await enter(page, "A = (0, 0)");
+    await enter(page, "B = (2, 1)");
+    await enter(page, "s = Segment(A, B)");
+    const objects = (await call(page, "ui_snapshot")).objects.items;
+    const id = (name) => objects.find((o) => o.name === name)?.id;
+    await call(page, "customtool_create", {
+      name: "MinLinje",
+      inputs: [id("A"), id("B")],
+      outputs: [id("s")],
+      library: true,
+    });
+    assert.equal((await call(page, "customtool_list")).library[0]?.name, "MinLinje");
+    await kept(page, "kopien med verktøyet");
+    await page.reload();
+    await ready(page);
+    assert.equal((await call(page, "customtool_list")).library[0]?.name, "MinLinje");
+  });
+
+  // Q21/E36 (1): to faner deler ikke tilstand; hver er en egen versjon av appen.
+  it("gir hver fane sitt eget dokument, også gjennom omlasting", async () => {
+    const first = t.page;
+    await enter(first, "a := 1");
+    await kept(first, "kopien i fane 1");
+    const second = await newTab();
+    assert.deepEqual(await outputs(second), [], "den nye fanen starter tom");
+    await enter(second, "b := 2");
+    await kept(second, "kopien i fane 2");
+    assert.deepEqual(await outputs(first), ["a = 1"], "fane 1 er urørt");
+    assert.equal((await tabsIn(first)).length, 2, "to kopier, én per fane");
+    await first.reload();
+    await ready(first);
+    await second.reload();
+    await ready(second);
+    assert.deepEqual(await outputs(first), ["a = 1"]);
+    assert.deepEqual(await outputs(second), ["b = 2"]);
+    for (const page of [first, second]) {
+      assert.equal(await dialog(page, "Gjenopprette arbeid?").count(), 0);
+    }
+  });
+
+  // Samme fil åpnet i to faner er to separate dokumenter: å endre det ene rører ikke det andre.
+  it("gjør samme fil åpnet i to faner til to separate dokumenter", async () => {
+    const first = t.page;
+    await enter(first, "a := 1");
+    await t.rpc("test_set_dialog_path", { name: "Delt.skcas" });
+    await call(first, "save", { saveAs: true });
+    const file = `${t.work}/Delt.skcas`;
+    await until(() => existsSync(file) && statSync(file).size > 0, "filen i arbeidsmappen");
+    const second = await newTab();
+    // Velgeren til den første siden gir filen testen har valgt (harnessen); den andre får den her.
+    second.on("filechooser", (chooser) => chooser.setFiles([file]));
+    await call(first, "new_document");
+    await activate(first);
+    await call(first, "open", {});
+    await activate(second);
+    await call(second, "open", {});
+    assert.deepEqual(await outputs(first), ["a = 1"]);
+    assert.deepEqual(await outputs(second), ["a = 1"]);
+    await enter(first, "p := 10");
+    await enter(second, "q := 20");
+    await kept(first, "kopien i fane 1");
+    await kept(second, "kopien i fane 2");
+    await first.reload();
+    await ready(first);
+    await second.reload();
+    await ready(second);
+    assert.deepEqual(await outputs(first), ["a = 1", "p = 10"]);
+    assert.deepEqual(await outputs(second), ["a = 1", "q = 20"]);
+  });
+
+  // En duplisert fane arver sessionStorage, og dermed id-en til den som lever. Den skal ikke ta over
+  // kopien til den andre: Web Lock på id-en viser at den er i bruk.
+  it("lar en duplisert fane starte tom uten å røre kopien til originalen", async () => {
+    const first = t.page;
+    await enter(first, "a := 1");
+    await kept(first, "kopien i fane 1");
+    const id = await first.evaluate(() => sessionStorage.getItem("skolecas.tab"));
+    const copy = await t.context.newPage();
+    await copy.addInitScript((value) => {
+      if (!sessionStorage.getItem("skolecas.tab")) sessionStorage.setItem("skolecas.tab", value);
+    }, id);
+    await copy.goto(t.url);
+    await ready(copy);
+    assert.deepEqual(await outputs(copy), [], "dupliseringen starter tom");
+    const mine = await copy.evaluate(() => sessionStorage.getItem("skolecas.tab"));
+    assert.notEqual(mine, id, "den fikk en ny id");
+    await enter(copy, "r := 3");
+    await kept(copy, "kopien i den duplisterte fanen");
+    await first.reload();
+    await ready(first);
+    await copy.reload();
+    await ready(copy);
+    assert.deepEqual(await outputs(first), ["a = 1"]);
+    assert.deepEqual(await outputs(copy), ["r = 3"]);
+  });
+
+  // E36 (1), E39 og punkt 3: lukker eleven fanen, spør nettleseren; blir hen stående, tilbys
+  // nedlasting; lukkes fanen, slettes kopien i nettleseren, og ingen gjenopprettingsdialog kommer.
+  describe("lukking med bekreftelse", () => {
+    /** Lukk fanen slik brukeren gjør, og svar på spørsmålet fra nettleseren med `accept`. */
+    const closeAsking = async (page, accept) => {
+      page.removeAllListeners("dialog");
+      // `close` venter ikke på spørsmålet: siden blir stående til det er besvart.
+      const asking = page.waitForEvent("dialog", { timeout: 5000 }).catch(() => null);
+      await page.close({ runBeforeUnload: true });
+      const question = await asking;
+      if (!question) return false;
+      if (accept) await question.accept();
+      else await question.dismiss();
+      return question.type() === "beforeunload";
+    };
+
+    it("blir stående med tilbud om nedlasting når eleven avbryter lukkingen", async () => {
+      const page = t.page;
+      await t.show("CAS");
+      const since = Date.now();
+      await t.casEnter(1, "a := 5");
+      await until(async () => (await t.casRows()).length === 1, "rad 1");
+      await kept(page, "kopien", since);
+      // Nettleseren spør bare etter at siden har fått et klikk eller en tast; testen har skrevet.
+      assert.equal(await closeAsking(page, false), true, "nettleseren spurte");
+      const offer = dialog(page, "Dokumentet er ikke lagret");
+      await offer.waitFor();
+      assert.equal(page.isClosed(), false, "fanen står");
+      const download = page.waitForEvent("download");
+      await offer.getByRole("button", { name: "Last ned dokumentet", exact: true }).click();
+      await download;
+      await offer.waitFor({ state: "detached" });
+    });
+
+    it("sletter kopien når lukkingen er bekreftet, og tilbyr den ikke senere", async () => {
+      const page = t.page;
+      await t.show("CAS");
+      const since = Date.now();
+      await t.casEnter(1, "a := 5");
+      await until(async () => (await t.casRows()).length === 1, "rad 1");
+      await kept(page, "kopien", since);
+      const before = await tabsIn(page);
+      assert.equal(before.length, 1);
+      assert.equal(await closeAsking(page, true), true, "nettleseren spurte");
+      await until(() => page.isClosed(), "at fanen lukkes");
+      // En ny fane rydder (markøren er gammel): kopien er borte, og ingenting tilbys.
+      const next = await newTab();
+      await until(
+        async () => (await tabsIn(next)).every((tab) => tab !== before[0]),
+        "kopien slettet",
+      );
+      assert.equal(await dialog(next, "Gjenopprette arbeid?").count(), 0);
+      assert.deepEqual(await outputs(next), []);
+    });
+
+    it("sletter også en kopi uten ulagrede endringer når fanen lukkes", async () => {
+      const page = t.page;
+      await enter(page, "a := 1");
+      await call(page, "new_document");
+      await kept(page, "kopien av det tomme dokumentet");
+      assert.equal((await stored(page)).length, 1);
+      await page.close({ runBeforeUnload: true });
+      const next = await newTab();
+      await until(async () => (await stored(next)).length === 0, "kopien slettet");
+      assert.equal(await dialog(next, "Gjenopprette arbeid?").count(), 0);
+    });
+  });
+
+  // E39: krasjer nettleseren, blir dataene liggende og tilbys neste gang appen åpnes.
+  describe("krasj", () => {
+    const recover = (page) => dialog(page, "Gjenopprette arbeid?");
+
+    it("tilbyr kopien neste gang appen åpnes, og gjenoppretter den", async () => {
+      const page = t.page;
+      await enter(page, "a := 5");
+      await enter(page, "b := a * 2");
+      await kept(page, "kopien");
+      await crash(page);
+      const next = await newTab();
+      await recover(next).waitFor();
+      assert.equal(await recover(next).getByRole("listitem").count(), 1);
+      await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
+      await recover(next).waitFor({ state: "detached" });
+      await until(async () => (await outputs(next)).join() === "a = 5,b = 10", "dokumentet");
+      // Kopien er fanens egen nå, og den forlatte er borte: omlasting gir dokumentet uten dialog.
+      await kept(next, "kopien i den nye fanen");
+      assert.equal((await tabsIn(next)).length, 1);
+      await next.reload();
+      await ready(next);
+      assert.deepEqual(await outputs(next), ["a = 5", "b = 10"]);
+      assert.equal(await recover(next).count(), 0);
+    });
+
+    it("lar eleven laste ned kopien og forkaste den, og tilbyr ikke en forkastet kopi igjen", async () => {
+      const page = t.page;
+      await enter(page, "a := 5");
+      await kept(page, "kopien");
+      await crash(page);
+      const next = await newTab();
+      await recover(next).waitFor();
+      const download = next.waitForEvent("download");
+      await recover(next).getByRole("button", { name: "Last ned", exact: true }).click();
+      assert.match((await download).suggestedFilename(), /\.skcas$/);
+      assert.equal(await recover(next).count(), 1, "nedlasting forkaster ikke kopien");
+      // Forkasting krever en bekreftelse.
+      await recover(next).getByRole("button", { name: "Forkast …", exact: true }).click();
+      await recover(next).getByRole("button", { name: "Behold", exact: true }).click();
+      assert.equal(await recover(next).count(), 1);
+      await recover(next).getByRole("button", { name: "Forkast …", exact: true }).click();
+      await recover(next).getByRole("button", { name: "Forkast for godt", exact: true }).click();
+      await recover(next).waitFor({ state: "detached" });
+      assert.deepEqual(await outputs(next), [], "den tomme fanen er urørt");
+      const later = await newTab();
+      await later.waitForTimeout(500);
+      assert.equal(await recover(later).count(), 0, "ikke tilbudt igjen");
+      assert.deepEqual(await stored(later), [], "kopien er slettet");
+    });
+
+    it("tilbyr det samme igjen etter «Ikke nå», til kopien er forkastet", async () => {
+      await enter(t.page, "a := 5");
+      await kept(t.page, "kopien");
+      await crash(t.page);
+      const next = await newTab();
+      await recover(next).getByRole("button", { name: "Ikke nå", exact: true }).click();
+      await recover(next).waitFor({ state: "detached" });
+      await next.close();
+      const again = await newTab();
+      await recover(again).waitFor();
+    });
+
+    it("tilbyr ikke en fane uten ulagrede endringer", async () => {
+      await enter(t.page, "a := 1");
+      await call(t.page, "new_document");
+      await kept(t.page, "kopien av det tomme dokumentet");
+      assert.equal((await stored(t.page)).length, 1);
+      await crash(t.page);
+      const next = await newTab();
+      await until(async () => (await stored(next)).length === 0, "kopien uten endringer slettet");
+      assert.equal(await recover(next).count(), 0);
+    });
+
+    it("tilbyr ikke kopien til en fane som fortsatt lever", async () => {
+      await enter(t.page, "a := 5");
+      await kept(t.page, "kopien");
+      const other = await newTab();
+      await other.waitForTimeout(500);
+      assert.equal(await recover(other).count(), 0);
+      assert.equal((await tabsIn(other)).length, 1, "kopien står i lageret");
+    });
+
+    // Grensene: høyst fem kopier fra krasjede faner; de eldste slettes, og eleven får vite det.
+    it("beholder høyst fem forlatte kopier og sier fra om de som ble slettet", async () => {
+      const page = t.page;
+      await page.evaluate(
+        () =>
+          new Promise((done, failed) => {
+            const opening = indexedDB.open("skolecas-web");
+            opening.onerror = () => failed(opening.error);
+            opening.onsuccess = () => {
+              const db = opening.result;
+              const transaction = db.transaction("copies", "readwrite");
+              for (let i = 0; i < 7; i++) {
+                transaction.objectStore("copies").put({
+                  key: `falsk-${i}`,
+                  tab: `falsk-${i}`,
+                  rescue: false,
+                  copy: {
+                    document: new Uint8Array(4),
+                    settings: "{}",
+                    extras: "{}",
+                    title: `Kopi ${i}`,
+                    dirty: true,
+                    active: 0,
+                  },
+                  savedAt: Date.now() - i * 1000,
+                  bytes: 4,
+                });
+              }
+              transaction.oncomplete = () => {
+                db.close();
+                done(undefined);
+              };
+              transaction.onerror = () => failed(transaction.error);
+            };
+          }),
+      );
+      const next = await newTab();
+      const box = recover(next);
+      await box.waitFor();
+      assert.equal(await box.getByRole("listitem").count(), 5);
+      await box.getByText("2 eldre kopier ble slettet").waitFor();
+      assert.deepEqual(
+        (await stored(next))
+          .map((r) => r.tab)
+          .filter((tab) => tab.startsWith("falsk"))
+          .sort(),
+        ["falsk-0", "falsk-1", "falsk-2", "falsk-3", "falsk-4"],
+        "de nyeste er beholdt",
+      );
+    });
+
+    // Et ekte krasj av siden, ikke bare en lukking uten `pagehide` (bare Chromium har CDP).
+    it("tilbyr kopien etter at nettleseren har krasjet siden", {
+      skip: BROWSER !== "chromium" && "bare Chromium (CDP)",
+    }, async () => {
+      const page = t.page;
+      await enter(page, "a := 5");
+      await kept(page, "kopien");
+      const cdp = await t.context.newCDPSession(page);
+      const crashed = page.waitForEvent("crash");
+      // Svaret på kommandoen kommer aldri; siden er borte.
+      cdp.send("Page.crash").catch(() => undefined);
+      await crashed;
+      t.errors.length = 0;
+      await page.close({ runBeforeUnload: false }).catch(() => undefined);
+      const next = await newTab();
+      await recover(next).waitFor();
+      await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
+      await until(async () => (await outputs(next)).join() === "a = 5", "dokumentet");
+    });
+  });
+});

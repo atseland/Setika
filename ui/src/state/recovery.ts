@@ -3,6 +3,8 @@ import {
   idle,
   inWeb,
   onEngineCrash,
+  onEngineOrphans,
+  onEngineReplaced,
   onEngineRescue,
   onEngineUnavailable,
   onHostFailure,
@@ -10,6 +12,7 @@ import {
 } from "../backend/transport";
 import { createSignal } from "solid-js";
 import type { TaskList } from "../generated/dto";
+import type { OrphanOffer } from "../web/engine";
 import { t } from "../i18n";
 import { pauseAll } from "./animation";
 import { fail } from "./fail";
@@ -40,6 +43,22 @@ onEngineUnavailable(() => warnUser(() => t("engine.unavailable")));
 /** Webappen: grunnen en ny motor ikke kunne bygge opp kopien; spørsmålet står til eleven har svart. */
 export const [rescue, setRescue] = createSignal<string>();
 onEngineRescue(setRescue);
+
+/**
+ * Webappen: kopier fra faner som krasjet (`web/persist.ts`). Dialogen står til eleven har gjenopprettet,
+ * lastet ned eller forkastet dem, eller sagt «ikke nå»; kopiene beholdes til hen har forkastet dem.
+ */
+export const [orphans, setOrphans] = createSignal<OrphanOffer>({ copies: [], removed: 0 });
+/** Eleven har sagt «ikke nå» til gjenopprettingen i denne økten. */
+export const [orphansDismissed, dismissOrphans] = createSignal(false);
+onEngineOrphans((offer) => {
+  setOrphans(offer);
+  // Alt er borte uten at noe kan tilbys: si fra om grensene, ellers står ingenting i veien.
+  if (offer.copies.length === 0 && offer.removed > 0)
+    warnUser(() => t("web.keep.removed", { n: offer.removed }));
+});
+// Etter en gjenoppretting er motoren en ny, så det som vises hentes på nytt (ikke «noe gikk galt»).
+onEngineReplaced(() => followNewEngine());
 
 const restartFollowers = new Set<(tasks: TaskList) => void>();
 /**
