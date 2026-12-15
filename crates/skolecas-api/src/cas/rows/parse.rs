@@ -93,6 +93,8 @@ pub(super) fn parse_row_read(
 
 /// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet er linjen gjennom punktet med retningen, så den lages
 /// som `Linje((1, -2, 3), [2, 0, 1])` og kan tegnes og brukes i skjæring, avstand og vinkel.
+/// Uten navn (`(1, -2, 3) + t*[2, 0, 1]`) blir raden linjen alene, og linjen får et automatisk
+/// navn som alle andre rader uten navn som viser noe (`cas/names.rs`).
 /// Punktet og retningen kan også være navn på et punkt og en vektor i rommet. `None` for alt
 /// annet: en funksjon `r(t) := …` av parameteren, en parameter som er definert fra før, og et
 /// punkt pluss en vektor uten parameter, som er et punkt.
@@ -103,18 +105,21 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
     if c.dimension() != Dimension::Space {
         return None;
     }
-    let Expr::Assign { name, params: None, pieces } = expr else { return None };
-    let [piece] = pieces.as_slice() else { return None };
-    if piece.condition.is_some() {
-        return None;
-    }
+    let (name, value) = match expr {
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => (Some(name), &piece.value),
+            _ => return None,
+        },
+        Expr::Assign { .. } => return None,
+        other => (None, other),
+    };
     let object_of = |e: &Expr, kind: ObjectKind| matches!(e, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == kind));
     let point =
         |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 3) || object_of(e, ObjectKind::Point3);
     let vector = |e: &Expr| {
         e.vector_items().is_some_and(|i| i.len() == 3) || object_of(e, ObjectKind::Vector3)
     };
-    let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = &piece.value else { return None };
+    let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = value else { return None };
     let (base, step) = if point(lhs) { (&**lhs, &**rhs) } else { (&**rhs, &**lhs) };
     if !point(base) {
         return None;
@@ -135,7 +140,10 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
     }
     let line =
         Expr::call(norwegian(Op::Space(SpaceOp::Line)), vec![base.clone(), direction.clone()]);
-    Some(Expr::assign(name.clone(), None, line))
+    Some(match name {
+        Some(name) => Expr::assign(name.clone(), None, line),
+        None => line,
+    })
 }
 
 /// Et navn i uttrykket som er en skjult glider en rad eier, om det finnes.

@@ -317,12 +317,11 @@ fn the_offered_rewrite_of_a_book_line_becomes_a_drawn_line() {
             panic!("ingen forslag for {text}");
         };
         // Forslaget bytter ut den feilede raden, slik knappen i raden gjør.
-        let accepted = put_at(&mut s, i, &fixed);
+        let accepted = put_at(&mut s, i + 1, &fixed);
         assert_eq!(code(&accepted), None, "{fixed}");
     }
-    // De to navngitte radene er tegnede linjer. Den navnløse (rad 1) blir et uttrykk i t og
-    // lager ikke noe objekt (åpent spørsmål, se E61).
-    assert_eq!(kinds(&s), [K::Line3, K::Line3]);
+    // Alle tre er tegnede linjer, også den uten navn (rad 1).
+    assert_eq!(kinds(&s), [K::Line3, K::Line3, K::Line3]);
 }
 
 #[test]
@@ -391,4 +390,31 @@ fn distances_to_spheres_in_space_are_clear_errors_for_now() {
     ] {
         assert_eq!(last(&[text]), "ERR geo.arguments", "{text}");
     }
+}
+
+#[test]
+fn a_parameter_line_without_a_name_gets_an_automatic_name() {
+    // Brukerens valg 2026-12-15: samme regel som for andre rader uten navn som viser noe.
+    let mut s = session_on(SurfaceKind::Space);
+    let row = put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
+    assert_eq!(code(&row), None);
+    assert_eq!(kinds(&s), [K::Line3]);
+    assert_eq!(text_of(&row), "g = (1, -2, 3) + t·[2, 0, 1]");
+    // Linjen kan brukes med navnet, også sammen med et punkt skrevet som tall.
+    assert_eq!(run(&mut s, "Avstand((0, 0, 0), g)"), "3");
+    assert_eq!(run(&mut s, "Skjæring(g, Plan(z = 0))"), "A = (-5, -2, 0)");
+    // Redigert til noe annet er linjen borte, og slettet også (uten rader som bruker navnet).
+    let mut s = session_on(SurfaceKind::Space);
+    put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
+    assert_eq!(kinds(&s), [K::Line3]);
+    let first = put_at(&mut s, 1, "1 + 1");
+    assert_eq!(code(&first), None);
+    assert!(!kinds(&s).contains(&K::Line3), "{:?}", kinds(&s));
+    put_at(&mut s, 1, "[1, 1, 1]*s + (0, 0, 0)");
+    assert_eq!(kinds(&s), [K::Line3]);
+    assert!(s.cas_delete(1));
+    assert!(!kinds(&s).contains(&K::Line3));
+    // Parameteren er definert fra før: da er det et punkt, ikke en linje.
+    put(&mut s, "t := 2");
+    assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "(5, -2, 5)");
 }

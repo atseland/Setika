@@ -142,14 +142,15 @@ pub(super) fn measured_from(
         let Expr::Call { name, args } = e else { return None };
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
         // Linjer, plan og kuler skrevet rett inn i målet (`Avstand(A, Plan(z = 1))`) måles
-        // sammen med objektene.
+        // sammen med objektene, og det samme gjør et punkt i rommet skrevet som tall
+        // (`Avstand((1, 2, 3), g)` med `g` som et objekt uten definisjon i CAS-raden).
         let hook = !is_builtin_function(name)
             && !skolecas_cas::is_command(name)
             && !definitions.contains_key(name)
             && c.find(name).is_none()
             && !args.is_empty()
             && args.iter().any(object)
-            && args.iter().all(|a| object(a) || written_shape(a));
+            && args.iter().all(|a| object(a) || written_shape(a) || written_space_point(a));
         if !hook {
             return None;
         }
@@ -207,6 +208,10 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
         }
         _ => None,
     }
+}
+
+fn written_space_point(arg: &Expr) -> bool {
+    matches!(arg, Expr::Tuple(items) if items.len() == 3)
 }
 
 /// En linje, et plan eller en kule i rommet skrevet rett inn som argument: en likning, eller et
