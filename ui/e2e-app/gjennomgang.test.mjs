@@ -138,7 +138,8 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
   it("E20 teller alle toppene og viser roten på riktig side av kanten", async () => {
     await type("Integral(1+10^5*e^(-10^10*sin(x)^2); x,1,1+100π)");
     assert.match(await answer(1), /491[.,]40/);
-    await type("NLøs(ln(x-1)+27+x=0,0<=x<=3; x)");
+    // Standarden viser 3 desimaler (W22); antallet siffer bes om her for å se siden av kanten.
+    await type("Numerisk(NLøs(ln(x-1)+27+x=0,0<=x<=3; x); 15)");
     assert.match(await answer(2), /1[.,]00000000000069/);
     await casSet(b, 3, "Integral(1+10^5*e^(-10^10*sin(x)^2)+x/1000; x,1,1+2000π)");
     await b.keys("Enter");

@@ -125,7 +125,8 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     for (const [i, text] of ["1234", "Matematikk 1T", "10.12.2026"].entries()) {
       await fields[i].setValue(text);
     }
-    await (await b.$(".delivery-side input[type=checkbox]")).click();
+    // Første avkrysning er «Legg ved CAS-loggen»; den andre skjuler «(ikke besvart)» (W22).
+    await (await b.$$(".delivery-side input[type=checkbox]"))[0].click();
     await until("lagret topptekst og logg", async () => {
       const view = await engine("delivery_view");
       return (
