@@ -46,6 +46,7 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.8: figurene og turtle-tegningen fra siste kjøring (`PythonRun::images`, PNG i arkivet).
     /// 3.7: Python-program per deloppgave med utskriften fra siste kjøring (`Task::python` er et
     /// kart fra bokstav, `PythonProgram::run`).
     /// 3.6: glidere en CAS-rad eier (`CasRow::sliders`, G1).
@@ -57,7 +58,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 7 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 8 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {

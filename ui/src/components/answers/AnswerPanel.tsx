@@ -22,8 +22,10 @@ import type {
   AnswerSection,
   AnswerView,
   Bounds,
+  DeliveryImage,
   DeliveryPython,
 } from "../../generated/dto";
+import { pythonImageUrl } from "../../answers/pythonImages";
 import { t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
 import { rowSliderValues } from "../../cas/sliderText";
@@ -33,7 +35,7 @@ import { answerPicture } from "../../space/snapshot";
 import { orbit } from "../../space/orbit";
 import { calmRevision, fail, refresh, taskList } from "../../state";
 import { inform } from "../../state/toast";
-import { reasonText } from "../../backend/transport";
+import { EngineFailure, reasonText } from "../../backend/transport";
 import RenameSubtask from "../sheet/RenameSubtask";
 import AdjustFigure from "../view/AdjustFigure";
 import { deliveryMode } from "../../answers/delivery";
@@ -214,7 +216,9 @@ function PythonAnswer(props: { letter: string | null; programs: DeliveryPython[]
                     {t("delivery.outputOutdated")}
                   </p>
                 </Show>
-                <pre class="answer-code answer-output">{out().head.join("\n")}</pre>
+                <Show when={out().head.length > 0}>
+                  <pre class="answer-code answer-output">{out().head.join("\n")}</pre>
+                </Show>
                 <Show when={out().omitted > 0}>
                   <pre class="answer-code answer-omitted">
                     {t("delivery.outputOmitted", { n: out().omitted })}
@@ -223,6 +227,9 @@ function PythonAnswer(props: { letter: string | null; programs: DeliveryPython[]
                 <Show when={out().tail.length > 0}>
                   <pre class="answer-code answer-output">{out().tail.join("\n")}</pre>
                 </Show>
+                <For each={p().images}>
+                  {(image) => <PythonImage letter={props.letter} image={image} />}
+                </For>
               </>
             )}
           </Show>
@@ -231,6 +238,46 @@ function PythonAnswer(props: { letter: string | null; programs: DeliveryPython[]
     </Show>
   );
 }
+
+/** En figur eller turtle-tegning fra siste kjøring. Bildet hentes fra Rust med avtrykket; er det
+ * byttet ut av en nyere kjøring, kommer listen på nytt og viser det nye. */
+function PythonImage(props: { letter: string | null; image: DeliveryImage }) {
+  const [url, setUrl] = createSignal<string>();
+  let version = 0;
+  onCleanup(() => version++);
+  createEffect(
+    () => ({ id: props.image.id, letter: props.letter, source: taskList().active }),
+    ({ id, letter, source }) => {
+      const mine = ++version;
+      setUrl(undefined);
+      void pythonImageUrl(source, letter, id).then(
+        (found) => {
+          if (mine === version) setUrl(found);
+        },
+        (reason) => {
+          if (mine === version && !outdated(reason) && !gone(reason)) fail(reason);
+        },
+      );
+    },
+  );
+  return (
+    <Show when={url()}>
+      {(src) => (
+        <img
+          class="answer-python-image"
+          src={src()}
+          alt={props.image.alt}
+          width={props.image.width}
+          height={props.image.height}
+        />
+      )}
+    </Show>
+  );
+}
+
+/** Bildet er byttet ut av en nyere kjøring; en ny liste er på vei. */
+const gone = (reason: unknown) =>
+  reason instanceof EngineFailure && reason.error.code === "python.imageGone";
 
 function AnswerSpace(props: { letter: string | null }) {
   const [picture, setPicture] = createSignal<string>();

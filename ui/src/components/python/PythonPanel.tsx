@@ -51,12 +51,16 @@ import PythonSplitter from "./PythonSplitter";
 import { settings } from "./pythonSettings";
 import { sheetImage } from "../../python/sheetImage";
 import { TurtleScene } from "../../python/turtleScene";
+import { turtleText } from "./PythonTurtle";
 
 /** Pyodide og pakkene ligger ved siden av appen (se scripts/fetch-pyodide.mjs). */
 const PYODIDE_URL = new URL("pyodide/", document.baseURI).href;
 /** Etter så lenge vises brukt tid, og etter LONG_RUN_S et rolig hint om Stopp. */
 const SHOW_TIME_S = 2;
 const LONG_RUN_S = 30;
+
+/** Et bilde fra kjøringen: en figur (ferdig PNG) eller turtle-tegningen (sluttbildet tas etterpå). */
+type Made = { png: Blob; alt: string } | { scene: TurtleScene; n: number };
 
 const baseName = (file: string) => file.replace(/\.py$/i, "");
 
@@ -119,8 +123,11 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
    * er programmet endret utenfra (nytt navn på deloppgaven, angre) og editoren leses inn på nytt. */
   let known = "";
   /** Alt programmet har skrevet i kjøringen som pågår eller sist ble ferdig, med elevens svar og
-   * feilmeldingen: det som lagres som utskrift. Figurer og tegningen fra turtle lagres ikke. */
+   * feilmeldingen: det som lagres som utskrift. Figurene og tegningen fra turtle lagres som bilder
+   * (`made`). */
   let captured = "";
+  /** Figurene og turtle-tegningen i kjøringen som pågår, i den rekkefølgen de ble laget. */
+  let made: Made[] = [];
   let disposed = false;
   /** Bytte av deloppgave pågår. */
   let switching = false;
@@ -156,12 +163,15 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     turtle(ops) {
       if (!scene) {
         scene = new TurtleScene();
-        output.push({ kind: "turtle", scene, n: ++figures });
+        const n = ++figures;
+        made.push({ scene, n });
+        output.push({ kind: "turtle", scene, n });
       }
       scene.add(ops);
     },
     figure(png, width, height, description, data, layout, origin) {
       const n = ++figures;
+      made.push({ png, alt: figureText(n, description) });
       output.push({
         kind: "figure",
         url: URL.createObjectURL(png),
@@ -260,6 +270,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     const code = editor.getText(letter()) ?? "";
     const runLetter = letter();
     captured = "";
+    // En ny liste per kjøring: lagringen av forrige kjøring kan fortsatt gå.
+    made = [];
+    const images = made;
     // Koden som kjører, skal være lagret før utskriften den gir.
     flushSaves();
     output.clear();
@@ -323,7 +336,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
     output.flush();
     // En stoppet kjøring har ikke skrevet ferdig, så den lagres ikke.
-    if (!result.interrupted) void saveRun(runLetter, code, captured);
+    if (!result.interrupted) void saveRun(runLetter, code, captured, images);
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
     if (
       answered &&
@@ -338,7 +351,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
    * koden som står nå. Ligger programmet ikke der lenger (koden tømt, eller deloppgaven gitt nytt
    * navn mens programmet kjørte), lagres ingenting, og eleven får beskjed. Programmet finnes aldri
    * igjen ved å sammenligne kode: to deloppgaver kan ha lik kode og hver sin utskrift. */
-  async function saveRun(forLetter: string, code: string, text: string) {
+  async function saveRun(forLetter: string, code: string, text: string, images: Made[]) {
     if (code === "") return;
     try {
       if ((await loadPython(forLetter)).text === null) {
@@ -349,11 +362,23 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         }
         return;
       }
-      const state = await savePythonRun(forLetter, code, text);
+      // Turtle-tegningen er ferdig tegnet nå, så sluttbildet tas her. Lar det seg ikke ta, lagres
+      // ikke kjøringen: bildet skal ikke forsvinne stille.
+      const pictures = await Promise.all(
+        images.map(async (image) =>
+          "png" in image
+            ? { png: image.png, alt: image.alt }
+            : { png: await image.scene.png(), alt: turtleText(image.n, image.scene) },
+        ),
+      );
+      const state = await savePythonRun(forLetter, code, text, pictures);
       if (!disposed && letter() === forLetter) setRunState(state);
     } catch (reason) {
       logError(reason);
       warnUser(() => t("python.runNotStored", { reason: reasonText(reason) }));
+      // Rust har avvist kjøringen og merket forrige som utdatert; panelet viser det.
+      if (!disposed && letter() === forLetter)
+        void loadPython(forLetter).then(({ run }) => setRunState(run), logError);
     }
   }
 

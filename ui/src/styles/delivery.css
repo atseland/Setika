@@ -346,6 +346,7 @@
 }
 
 .d-space img { display:block;width:110mm;max-width:100%;margin:0 auto 3mm; }
+.d-pyimage img { display:block;width:auto;height:auto;max-width:150mm;max-height:95mm;margin:2mm 0 3mm;background:#fff; }
 .d-code {font:10pt/1.4 var(--font-mono),monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;}
 .d-cells {display:flex;font-size:10pt;line-height:1.3;font-variant-numeric:tabular-nums;}
 .d-cells > * {flex:1 1 0;min-width:0;padding:1.3mm;white-space:pre-wrap;overflow-wrap:anywhere;border:0.2mm solid #bbc3ca;}

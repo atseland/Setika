@@ -215,3 +215,96 @@ test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", 
   );
   await page().unroute("**/rpc");
 });
+
+const FIGURES =
+  "import matplotlib.pyplot as plt\nimport turtle\nplt.plot([1, 2, 3], [1, 4, 9])\nplt.show()\n" +
+  "t = turtle.Turtle()\nt.speed(0)\nfor _ in range(4):\n    t.forward(60)\n    t.left(90)\nprint('tegnet')";
+const imagesOf = async (letter) =>
+  (await app.rpc("answer_view")).python.find((p) => p.letter === letter)?.images ?? [];
+/** Bildene som vises i et element: alle er ferdig lastet. */
+const loaded = (images) =>
+  images.evaluateAll((all) => all.map((img) => img.complete && img.naturalWidth > 0));
+
+test("figur og turtle-tegning lagres med kjøringen og vises i besvarelsespanelet og PDF-en", async () => {
+  await picker().selectOption("a");
+  await app.setCode(FIGURES);
+  await runAndStore("a");
+  await app.rpc("answer_attachments", { python: true });
+  await app.until(async () => (await imagesOf("a")).length === 2, "to bilder lagret");
+  // I den rekkefølgen de ble laget: figuren først, så sluttbildet av turtle-tegningen.
+  const images = await imagesOf("a");
+  assert.match(images[0].alt, /^Figur 1/);
+  assert.match(images[1].alt, /^Figur 2: Skilpaddetegning/);
+  assert.ok(images.every((i) => i.width > 0 && i.height > 0));
+
+  const toggle = page().getByRole("button", { name: "Besvarelse", exact: true });
+  await toggle.click();
+  const shown = page().locator('.answer-python[data-letter="a"] img.answer-python-image');
+  await shown.first().waitFor();
+  await app.until(async () => (await shown.count()) === 2, "begge bildene i panelet");
+  await app.until(async () => (await loaded(shown)).every(Boolean), "bildene er lastet");
+  assert.deepEqual(await shown.evaluateAll((all) => all.map((img) => img.alt)), [
+    images[0].alt,
+    images[1].alt,
+  ]);
+  await toggle.click();
+
+  // Samme bilder i PDF-en, under utskriften.
+  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
+  await page().getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+  const pages = page().locator(".delivery-preview .d-page");
+  await pages.first().waitFor();
+  await app.idle();
+  const pdf = pages.locator(".d-pyimage img");
+  assert.equal(await pdf.count(), 2);
+  assert.ok((await loaded(pdf)).every(Boolean));
+  await page().getByRole("button", { name: "Arbeid", exact: true }).click();
+  await app.app("Python");
+
+  // Endret kode: bildene står igjen, merket utdatert; ny kjøring uten bilder fjerner dem.
+  await app.setCode("print('ingen figurer')");
+  await app.until(async () => (await stored("a")).outdated, "utdatert i Rust");
+  assert.equal((await imagesOf("a")).length, 2);
+  await runAndStore("a");
+  await app.until(async () => (await imagesOf("a")).length === 0, "bildene er fjernet");
+});
+
+test("bildene hører til bokstaven kjøringen startet på, også etter bytte og lagring", async () => {
+  await picker().selectOption("a");
+  await app.setCode("import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()");
+  await runAndStore("a");
+  await picker().selectOption("b");
+  await app.setCode("print('bare tekst i b')");
+  await runAndStore("b");
+  await app.rpc("answer_attachments", { python: true });
+  assert.equal((await imagesOf("a")).length, 1);
+  assert.equal((await imagesOf("b")).length, 0);
+  // Åpnes igjen (motoren leser det den har lagret): fortsatt ett bilde under a).
+  const [first] = await imagesOf("a");
+  const again = await app.rpc("answer_python_image", {
+    source: (await app.rpc("task_list")).active,
+    letter: "a",
+    id: first.id,
+  });
+  assert.ok(again.base64.startsWith("iVBOR"));
+});
+
+test("en stoppet kjøring lagrer verken utskrift eller bilder", async () => {
+  await picker().selectOption("a");
+  await app.setCode("print('først')");
+  await runAndStore("a");
+  await app.setCode(
+    "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\nprint('midt')\nwhile True:\n    pass",
+  );
+  await app.until(async () => (await stored("a")).outdated, "ny kode lagret");
+  await app.run();
+  await page().locator(".python-figure").first().waitFor();
+  await page().getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+  await app.idle();
+  // Den gamle kjøringen står, utdatert, uten bilde fra den stoppede.
+  assert.equal((await imagesOf("a")).length, 0);
+  assert.equal((await stored("a")).outdated, true);
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("a"), ["først"]);
+});
