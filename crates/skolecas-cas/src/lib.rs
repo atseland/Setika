@@ -48,6 +48,7 @@ mod partial;
 mod parts;
 mod placeholder;
 mod precise;
+mod rational_series;
 mod reduce;
 mod riemann;
 mod school;
@@ -434,6 +435,18 @@ pub fn stationary_points(
     wanted: &[PointKind],
 ) -> Result<Vec<(PointKind, Expr)>> {
     budget::run(&[expr], || {
+        let node = function_node(expr)?;
+        if analysis::parametric::applies(&node, var) {
+            let restricted =
+                range.is_some() || ends.is_some() || analysis::domain::given_domain(expr).is_some();
+            return analysis::parametric::stationary(
+                &node,
+                var,
+                restricted,
+                &domain_of(expr, var)?,
+                wanted,
+            );
+        }
         let root = |e: &Expr| -> Result<solve::Root> {
             let value = simplify::simplify(&convert::from_expr(e)?)?;
             numeric::value(&value).ok_or(CasError::Undefined)?;
@@ -460,6 +473,16 @@ pub fn stationary_points(
 /// Vendepunkter.
 pub fn inflection_points(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     budget::run(&[expr], || {
+        let node = function_node(expr)?;
+        if analysis::parametric::applies(&node, var) {
+            let restricted = range.is_some() || analysis::domain::given_domain(expr).is_some();
+            return analysis::parametric::inflections(
+                &node,
+                var,
+                restricted,
+                &domain_of(expr, var)?,
+            );
+        }
         let range = range.or_else(|| given_ends(expr, var).and_then(|e| e.range()));
         analysis::inflections(&function_node(expr)?, var, range, &domain_of(expr, var)?)
     })

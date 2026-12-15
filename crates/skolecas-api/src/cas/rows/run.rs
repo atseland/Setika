@@ -306,6 +306,12 @@ fn unvalued_slider(message: Message, c: &Construction) -> Message {
         Some(Param::Message(reason)) if message.is("cas.eval") && reason.is("unknownName") => {
             reason.text_param("name").map(str::to_string)
         }
+        // Analysen med parametre sier hvilke som mangler; en glider er en av dem.
+        _ if message.is("cas.parameterSign") || message.is("cas.parameterDomain") => {
+            message.text_param("names").and_then(|names| {
+                names.split(", ").find(|n| super::Display::of(c).shows(n)).map(str::to_string)
+            })
+        }
         _ => None,
     };
     match unknown {

@@ -135,7 +135,64 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
     if let Some(v) = known(&body, &var, &lower, &upper, a)? {
         return Ok(v);
     }
+    if let Some(v) = rational(&body, &var, &upper, a)? {
+        return Ok(v);
+    }
     unsupported(msg!("cas.noClosedForm"))
+}
+
+/// Rasjonale ledd: `Σ 1/n²` er `π²/6`, og `Σ 1/(n(n + 1))` teleskoperer. Se [`crate::rational_series`].
+fn rational(body: &Expr, var: &str, upper: &Node, from: Option<i64>) -> Result<Option<Expr>> {
+    let Some(from) = from else { return Ok(None) };
+    let Ok(node) = convert::from_expr(body) else { return Ok(None) };
+    // Nullpunktene i nevneren kontrolleres mot nedre grense i `rational_series`, men en faktor som
+    // forkortes bort i `simplify` (`(n - 1)/(n^3 - n^2)`) gjør leddet udefinert der den er null.
+    if denominator_vanishes(body, var, from) {
+        return Err(CasError::Undefined);
+    }
+    let node = simplify(&node)?;
+    let value = if *upper == node::inf() {
+        crate::rational_series::infinite(&node, var, from)?
+    } else {
+        crate::rational_series::finite_symbolic(&node, var, from, upper)?
+    };
+    value.map(|v| convert::to_expr(&v)).transpose()
+}
+
+/// Er en nevner slik den er skrevet null for et heltall `≥ from`? Bare polynomer i `var` sjekkes.
+fn denominator_vanishes(body: &Expr, var: &str, from: i64) -> bool {
+    fn collect<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+        use skolecas_expr::BinaryOp::{Add, Div, Mul, Sub};
+        match e {
+            Expr::Binary { op: Div, lhs, rhs } => {
+                out.push(rhs);
+                collect(lhs, out);
+                collect(rhs, out);
+            }
+            Expr::Binary { op: Add | Sub | Mul, lhs, rhs } => {
+                collect(lhs, out);
+                collect(rhs, out);
+            }
+            Expr::Unary { expr, .. } => collect(expr, out),
+            _ => {}
+        }
+    }
+    let mut denominators = Vec::new();
+    collect(body, &mut denominators);
+    let x = node::sym(var);
+    denominators.into_iter().any(|d| {
+        let Ok(node) = convert::from_expr(d).and_then(|n| simplify::expand(&n)) else {
+            return false;
+        };
+        let Some(poly) = UPoly::of(&node, &x) else { return false };
+        let (_, factors) = poly.factor();
+        factors.iter().any(|(f, _)| {
+            f.degree() == 1 && {
+                let root = -f.coeff(0) / f.coeff(1);
+                root.is_integer() && root >= BigRational::from_integer(from.into())
+            }
+        })
+    })
 }
 
 /// `b^(αk + β)` med heltallig `α`: kvotienten `b^α` og faktoren `b^β` foran. En ikke-heltallig
@@ -352,6 +409,8 @@ fn telescoping_ln(
 enum Term {
     Power(Node, usize),
     Geometric(Node, Node),
+    /// `c·kᵈ·rᵏ` med `d > 0` (aritmetisk-geometrisk).
+    Mixed(Node, usize, Node),
 }
 
 fn classify(term: &Node, var: &str) -> Option<Term> {
@@ -384,7 +443,23 @@ fn classify(term: &Node, var: &str) -> Option<Term> {
     if ratio.is_empty() {
         return (degree <= MAX_DEGREE).then_some(Term::Power(coefficient, degree));
     }
-    (degree == 0).then(|| Term::Geometric(coefficient, node::mul(ratio)))
+    let ratio = node::mul(ratio);
+    Some(if degree == 0 {
+        Term::Geometric(coefficient, ratio)
+    } else {
+        Term::Mixed(coefficient, degree, ratio)
+    })
+}
+
+/// `Σ_{n=0}^{∞} nᵈ·rⁿ` som funksjon av `r`: `1/(1 − r)` for `d = 0`, og `r·g'` for neste grad.
+fn arithmetic_geometric(degree: usize, r: &Node) -> Result<Node> {
+    let rho = "ρ";
+    let mut g = node::div(node::n(1), node::sub(node::n(1), node::sym(rho)));
+    for _ in 0..degree {
+        let d = calculus::differentiate(&g, rho)?;
+        g = simplify(&node::mul(vec![node::sym(rho), d]))?;
+    }
+    simplify(&g.subs(rho, r))
 }
 
 /// `F_d(n) = 1^d + … + n^d` for `d = 0..=degree`, som polynomer i `n`.
@@ -426,6 +501,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
     };
     let mut powers = Vec::new();
     let mut geometric: Vec<(Node, Node)> = Vec::new();
+    let mut mixed: Vec<(Node, usize, Node)> = Vec::new();
     for t in &terms {
         if t.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf))) {
             return Ok(None);
@@ -442,10 +518,16 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
                     geometric.push((c, r));
                 }
             }
+            Some(Term::Mixed(c, d, r)) => mixed.push((c, d, simplify(&r)?)),
             None => return Ok(None),
         }
     }
     let infinite = *b == node::inf();
+    // `Σ k·rᵏ` og lignende har bare lukket form for uendelig øvre grense med kjent startverdi.
+    if !mixed.is_empty() && (!infinite || lower.is_none_or(|k| !(0..=SYMBOLIC_TERMS).contains(&k)))
+    {
+        return Ok(None);
+    }
     let mut total = Vec::new();
     let mut conditions = Vec::new();
     if !powers.is_empty() {
@@ -464,24 +546,42 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
             total.push(node::mul(vec![c.clone(), range]));
         }
     }
+    let converges = |r: &Node, conditions: &mut Vec<Expr>| -> Result<()> {
+        let small = !r.has_symbols() && numeric::value(r).is_some_and(|v| v.abs() < 1.0 - 1e-12);
+        if r.has_symbols() {
+            let size = node::func1("abs", r.clone());
+            if sign::nonneg(&node::sub(size.clone(), node::n(1)), &none) {
+                return unsupported(msg!("cas.geometricDiverges"));
+            }
+            conditions.push(Expr::relation(RelOp::Lt, convert::to_expr(&size)?, Expr::int(1)));
+            // `r^k` med negativ k krever `r ≠ 0`.
+            if lower.is_none_or(|k| k < 0) && !sign::nonzero(r, &none) {
+                conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
+            }
+        } else if !small {
+            return unsupported(msg!("cas.geometricQuotient"));
+        }
+        Ok(())
+    };
+    for (c, d, r) in &mixed {
+        converges(r, &mut conditions)?;
+        // Fra `n = 0` minus leddene før startverdien.
+        let from = lower.unwrap_or(0);
+        let before: Vec<Node> = (0..from)
+            .map(|k| {
+                node::mul(vec![
+                    node::pow(node::n(k), node::n(*d as i64)),
+                    node::pow(r.clone(), node::n(k)),
+                ])
+            })
+            .collect();
+        let whole = arithmetic_geometric(*d, r)?;
+        total.push(node::mul(vec![c.clone(), node::sub(whole, node::add(before))]));
+    }
     for (c, r) in &geometric {
         let one_minus = node::sub(node::n(1), r.clone());
         if infinite {
-            let small =
-                !r.has_symbols() && numeric::value(r).is_some_and(|v| v.abs() < 1.0 - 1e-12);
-            if r.has_symbols() {
-                let size = node::func1("abs", r.clone());
-                if sign::nonneg(&node::sub(size.clone(), node::n(1)), &none) {
-                    return unsupported(msg!("cas.geometricDiverges"));
-                }
-                conditions.push(Expr::relation(RelOp::Lt, convert::to_expr(&size)?, Expr::int(1)));
-                // `r^k` med negativ k krever `r ≠ 0`.
-                if lower.is_none_or(|k| k < 0) && !sign::nonzero(r, &none) {
-                    conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
-                }
-            } else if !small {
-                return unsupported(msg!("cas.geometricQuotient"));
-            }
+            converges(r, &mut conditions)?;
             total.push(node::div(
                 node::mul(vec![c.clone(), node::pow(r.clone(), a.clone())]),
                 one_minus,
