@@ -13,6 +13,8 @@ pub enum Slot {
     Object(fn(ObjectKind) -> bool),
     /// Et eksisterende objekt av riktig type, ellers et punkt.
     ObjectOrPoint(fn(ObjectKind) -> bool),
+    /// Et eksisterende objekt et punkt kan bindes til (en graf, ikke en implisitt kurve).
+    Carrier,
 }
 
 /// Hva neste klikk bør være, grovt, til veiledningen i grensesnittet.
@@ -28,15 +30,16 @@ impl From<Slot> for NextPick {
     fn from(slot: Slot) -> Self {
         match slot {
             Slot::Point => NextPick::Point,
-            Slot::Object(_) => NextPick::Object,
+            Slot::Object(_) | Slot::Carrier => NextPick::Object,
             Slot::ObjectOrPoint(_) => NextPick::Either,
         }
     }
 }
 
-fn is_circle(k: ObjectKind) -> bool {
-    // Tangentverktøyet virker på begge.
-    matches!(k, ObjectKind::Circle | ObjectKind::Conic)
+/// Det tangentverktøyet kan lage tangent til: sirkler, kjeglesnitt og grafer `y = f(x)`. At en
+/// likning faktisk er en graf, sjekkes når tangenten bygges.
+fn is_tangent_target(k: ObjectKind) -> bool {
+    matches!(k, ObjectKind::Circle | ObjectKind::Conic) || k.may_be_graph()
 }
 
 fn is_vector(k: ObjectKind) -> bool {
@@ -79,7 +82,7 @@ impl Tool {
         match (self, count) {
             (T::Move | T::Slider, _) => None,
             (T::Point, 0) => Some(Point),
-            (T::PointOnObject, 0) => Some(Object(K::is_path)),
+            (T::PointOnObject, 0) => Some(Slot::Carrier),
             (T::Intersect, 0 | 1) => Some(Object(can_intersect)),
             (T::Midpoint, 0) => Some(ObjectOrPoint(has_midpoint)),
             (T::Midpoint, 1) if first == Some(K::Point) => Some(Point),
@@ -98,8 +101,8 @@ impl Tool {
             (T::AngleBisector, 1) => Some(Object(K::is_straight)),
             (T::AngleBisector, 2) if first == Some(K::Point) => Some(Point),
             (T::Angle | T::Circle3Points, 0..=2) => Some(Point),
-            (T::Tangents, 0) => Some(ObjectOrPoint(is_circle)),
-            (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_circle)),
+            (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),
+            (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_tangent_target)),
             (T::Tangents, 1) => Some(Point),
             (T::Polygon, _) => Some(Point),
             (T::Distance, 0) => Some(ObjectOrPoint(K::is_straight)),

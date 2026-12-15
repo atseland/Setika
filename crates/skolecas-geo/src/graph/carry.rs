@@ -1,0 +1,90 @@
+//! En graf som bærer punkter: parameteren er `x`, og punktet er `(x, f(x))`.
+
+use super::source::{Graph, graph, graph_of, within_domain};
+use crate::ObjectId;
+use crate::construction::{GeoObject, State};
+use crate::expression::GeoEnv;
+use crate::geom::Point2;
+use skolecas_expr::pieces;
+
+/// Hvor langt innenfor en åpen ende punktet legges, så det ikke havner på selve enden der grafen
+/// ikke har noen verdi. Relativt til størrelsen på `x`.
+const INSIDE: f64 = 1e-9;
+
+/// Er objektet en funksjon eller en likning som kan leses som en graf `y = f(x)`? Linjer er egne
+/// bærere og regnes ikke med her.
+pub(crate) fn carries(object: &GeoObject) -> bool {
+    object.kind.may_be_graph() && graph_of(object).is_some()
+}
+
+/// Punktet på grafen ved `x`, når grafen har en verdi der.
+pub(crate) fn point_at(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
+    let g = graph(state, id).filter(|_| carries_id(state, id))?;
+    let p = Point2::new(x, g.at(&GeoEnv::new(state), x));
+    p.is_finite().then_some(p)
+}
+
+fn carries_id(state: &State, id: ObjectId) -> bool {
+    state.objects.get(&id).is_some_and(|o| carries(o))
+}
+
+/// `x` for punktet på grafen som `target` peker på: loddrett projeksjon, så `x` styrer og
+/// pekeren kan stå langt fra grafen. Utenfor definisjonsmengden går punktet til nærmeste ende;
+/// der grafen ikke har noen verdi (uten at funksjonen har oppgitt en definisjonsmengde), er det
+/// ingen projeksjon, og punktet blir stående.
+pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64> {
+    let g = graph(state, id).filter(|_| carries_id(state, id))?;
+    let env = GeoEnv::new(state);
+    let x = target.x;
+    if !x.is_finite() {
+        return None;
+    }
+    let mut best: Option<(f64, f64, f64)> = None;
+    for (from, to) in allowed(&g, &env) {
+        let at = x.clamp(from, to);
+        let distance = (at - x).abs();
+        if best.is_none_or(|(d, ..)| distance < d) {
+            best = Some((distance, from, to));
+        }
+    }
+    let (_, from, to) = best?;
+    let at = x.clamp(from, to);
+    if g.at(&env, at).is_finite() {
+        return Some(at);
+    }
+    // Bare en åpen ende av definisjonsmengden legges like innenfor; ellers (en pol som `1/x` i 0)
+    // har grafen ingen verdi, og punktet blir stående.
+    let nudge = INSIDE * at.abs().max(1.0);
+    let inside = if at <= from {
+        at + nudge
+    } else if at >= to {
+        at - nudge
+    } else {
+        return None;
+    };
+    (from..=to).contains(&inside).then_some(inside).filter(|x| g.at(&env, *x).is_finite())
+}
+
+/// Intervallene `x` kan ha: definisjonsmengden, eller hele tallinja uten en.
+fn allowed(g: &Graph<'_>, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
+    match g {
+        Graph::Body { .. } => {
+            within_domain(g, env, f64::NEG_INFINITY, f64::INFINITY).into_iter().collect()
+        }
+        Graph::Piecewise { var, pieces } => {
+            let spans: Vec<(f64, f64)> = pieces
+                .iter()
+                .filter_map(|piece| pieces::span(piece, var, env))
+                .filter(|span| !span.is_empty())
+                .map(|span| (span.from, span.to))
+                .collect();
+            // Biter som ikke kan leses som intervaller, begrenser ingenting.
+            if spans.len() == pieces.len() {
+                spans
+            } else {
+                vec![(f64::NEG_INFINITY, f64::INFINITY)]
+            }
+        }
+        Graph::Straight { .. } => vec![(f64::NEG_INFINITY, f64::INFINITY)],
+    }
+}

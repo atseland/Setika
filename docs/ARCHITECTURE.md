@@ -727,6 +727,19 @@ så lagring, angring og navnebytte følger med.
 
 ## Dynamisk geometri: steder, spor, forklaring, farger og perspektiver
 
+- **Punkt på en graf** (`PunktPå(f, 1)`, verktøyene «Punkt» og «Punkt på objekt», `Definition::PointOnObject`; valgene under er forslag fra implementereren, ikke brukerens):
+  en funksjon eller en likning som kan leses som `y = f(x)` er en bærer (`ObjectKind::is_path`;
+  `graph::carries` avgjør at den er en graf, en implisitt likning er ikke det). Parameteren er `x`,
+  og punktet er `(x, f(x))`; en endret `f` flytter punktet, og filformatet er uendret. Å dra
+  projiserer loddrett (`x` fra pekeren, `graph::project`) og holder punktet innenfor
+  definisjonsmengden: utenfor går det til nærmeste ende, ved en åpen ende like innenfor, og der
+  grafen ikke har verdi uten oppgitt definisjonsmengde (`sqrt(x)` for negativ `x`) blir punktet
+  stående. `compute::point_on` og `compute::project_on` er inngangen for alle bærere; de som
+  trenger tilstanden (graf) og de som bare trenger verdien (kurver) skilles der. Tangentverktøyet
+  på en graf (`tools/build.rs`) legger inn kommandoen `Tangent(punkt, f)` (CAS-motoren), så linjen
+  følger både punktet og funksjonen. Animasjon og `GeometriskSted` med driver på en graf finnes ikke
+  ([gjenstar.md](gjenstar.md) E21).
+
 - **Geometrisk sted** (`Definition::Locus`, `skolecas_geo::locus`) regnes ut av geometrikjernen og
   lagres som polylinjer i verdien. Samplingen skjer i en kladd med bare det punktet bygger på, med
   grafsøkenes deling slått av. Kurven huskes til noe den bygger på endres (driverens egen verdi teller

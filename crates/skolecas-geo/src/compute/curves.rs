@@ -3,9 +3,11 @@
 use std::cell::RefCell;
 
 use crate::conic;
+use crate::construction::State;
 use crate::geom::{self, Point2};
+use crate::graph;
 use crate::polyline;
-use crate::{GeoValue, ObjectKind};
+use crate::{GeoValue, ObjectId, ObjectKind};
 
 /// Hvor mange skjæringspunkter to kurvetyper høyst kan ha.
 pub(crate) fn intersection_count(a: ObjectKind, b: ObjectKind) -> usize {
@@ -160,6 +162,24 @@ pub(crate) fn project(carrier: &GeoValue, p: Point2) -> Option<f64> {
         GeoValue::Locus(lines) => polyline::project(lines, p),
         other => other.as_linear().map(|l| l.project(p)),
     }
+}
+
+/// [`point_at`] for bæreren `carrier`; for en graf er parameteren `x`.
+pub(crate) fn point_on(state: &State, carrier: ObjectId, param: f64) -> Option<Point2> {
+    let object = state.objects.get(&carrier)?;
+    if object.kind.may_be_graph() {
+        return graph::point_at(state, carrier, param);
+    }
+    point_at(&object.value, param)
+}
+
+/// [`project`] for bæreren `carrier`; for en graf er svaret `x`.
+pub(crate) fn project_on(state: &State, carrier: ObjectId, p: Point2) -> Option<f64> {
+    let object = state.objects.get(&carrier)?;
+    if object.kind.may_be_graph() {
+        return graph::project(state, carrier, p);
+    }
+    project(&object.value, p)
 }
 
 #[cfg(test)]

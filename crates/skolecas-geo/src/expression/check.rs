@@ -46,6 +46,10 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Result<Checked, GeoError> {
             }
             for piece in pieces {
                 walk(state, &piece.value, params, p)?;
+                // Grensene i definisjonsmengden (`0 <= x <= a`) er også avhengigheter.
+                if let Some(condition) = &piece.condition {
+                    walk(state, condition, params, p)?;
+                }
             }
             ObjectKind::Function
         }
