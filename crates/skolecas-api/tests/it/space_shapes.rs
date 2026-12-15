@@ -85,6 +85,7 @@ fn the_centre_and_radius_of_a_sphere_come_from_its_equation() {
         ("Radius(x^2 + y^2 + z^2 - 2x + 4y = 4)", "3"),
         ("Sentrum((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "(1, -2, 3)"),
         ("Radius((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "sqrt(7)"),
+        ("Sentrum(x^2 + y^2 + z^2 - 6z = 7)", "(0, 0, 3)"),
         ("Sentrum(Kule((1, -2, 3), 4))", "(1, -2, 3)"),
         ("Radius(Kule((1, -2, 3), (1, -2, 6)))", "3"),
         // Faktor foran kvadratene.
@@ -94,37 +95,39 @@ fn the_centre_and_radius_of_a_sphere_come_from_its_equation() {
         assert_eq!(last(&[text]), expected, "{text}");
     }
     assert_eq!(
-        answers(&["k := (x - 4)^2 + (y - 3)^2 + (z + 2)^2 = 9", "Sentrum(k)", "Radius(k)"])[1..],
-        ["(4, 3, -2)", "3"]
+        answers(&["k := (x - 2)^2 + (y + 1)^2 + (z - 5)^2 = 16", "Sentrum(k)", "Radius(k)"])[1..],
+        ["(2, -1, 5)", "4"]
     );
 }
 
 #[test]
 fn named_objects_give_the_same_exact_answers() {
     let rows = [
-        "l := Linje((1, 0, 1), (3, 1, 0))",
-        "m := Linje((0, 2, 1), (-1, 3, 3))",
-        "A := (-3, 2, -1)",
+        "l := Linje((0, 0, 0), (1, 2, 2))",
+        "m := Linje((0, 0, 3), (2, 1, 3))",
+        "A := (1, 0, 0)",
         "p := Plan(z = 1)",
         "Avstand(l, m)",
         "Avstand(A, l)",
         "Avstand(A, p)",
         "Vinkel(l, m)",
+        "Vinkel(l, p)",
     ];
     let out = answers(&rows);
-    assert_eq!(out[4], "sqrt(3)");
-    assert_eq!(out[5], "8*sqrt(3)/3");
-    assert_eq!(out[6], "2");
-    assert_eq!(out[7], "α = π/3");
+    assert_eq!(out[4], "9*sqrt(29)/29");
+    assert_eq!(out[5], "2*sqrt(2)/3");
+    assert_eq!(out[6], "1");
+    assert_eq!(out[7], "α = acos(4*sqrt(5)/15)");
+    assert_eq!(out[8], "β = asin(2/3)");
 }
 
 #[test]
 fn a_plane_can_be_written_as_a_command_of_its_equation() {
     let mut s = session_on(SurfaceKind::Space);
-    let row = put(&mut s, "p := Plan(2x - y + 2z = 4)");
+    let row = put(&mut s, "p := Plan(3x - 2y + 6z = 5)");
     assert_eq!(code(&row), None);
     assert_eq!(kinds(&s), [K::Plane]);
-    assert_eq!(run(&mut s, "Avstand((1, 2, 3), p)"), "2/3");
+    assert_eq!(run(&mut s, "Avstand((1, 2, 3), p)"), "12/7");
     // Slettes raden, er planet borte, og navnet kan brukes på nytt.
     assert!(s.cas_delete(1));
     assert!(kinds(&s).is_empty());
@@ -133,10 +136,10 @@ fn a_plane_can_be_written_as_a_command_of_its_equation() {
 #[test]
 fn a_line_meets_a_plane_written_in_the_row() {
     let mut s = session_on(SurfaceKind::Space);
-    put(&mut s, "l := Linje((1, 0, 1), (3, 1, 0))");
+    put(&mut s, "l := Linje((1, 1, 2), (3, 2, 1))");
     let row = put(&mut s, "Skjæring(l, Plan(z = 0))");
     assert_eq!(code(&row), None);
-    assert_eq!(text_of(&row), "A = (3, 1, 0)");
+    assert_eq!(text_of(&row), "A = (5, 3, 0)");
     assert_eq!(kinds(&s), [K::Line3, K::Point3]);
 }
 
@@ -230,4 +233,74 @@ fn an_angle_of_vectors_from_names_and_functions_is_in_degrees() {
     settings.angle_unit = AngleUnit::Degrees;
     plane.set_settings(settings);
     assert_eq!(run(&mut plane, "Vinkel([1, 0], [1, 1])"), "45");
+}
+
+#[test]
+fn degenerate_distances_are_zero_never_negative() {
+    let cases = [
+        ("Avstand(Linje((0, 0, 0), (1, 0, 1)), Plan(z = 3))", "0"),
+        ("Avstand(Plan(z = 3), Linje((0, 0, 0), (1, 0, 1)))", "0"),
+        ("Avstand(Plan(z = 3), Plan(x = 1))", "0"),
+        ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 0, 0), (1, 1, 1)))", "0"),
+        ("Avstand((1, 0, 0), Kule((0, 0, 0), 3))", "2"),
+        ("Avstand(Kule((0, 0, 0), 3), (1, 0, 0))", "2"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+}
+
+#[test]
+fn degrees_apply_to_named_objects_and_mixed_arguments() {
+    let mut s = session_on(SurfaceKind::Space);
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    for text in [
+        "l := Linje((0, 0, 0), (1, 0, 0))",
+        "m := Linje((0, 0, 0), (1, 1, 0))",
+        "p := Plan(z = 1)",
+        "r(t) := (t, 2t, 5t)",
+        "w := [0, 0, 1]",
+    ] {
+        put(&mut s, text);
+    }
+    assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = 45°");
+    assert_eq!(run(&mut s, "2*Vinkel(l, m)"), "90");
+    assert_eq!(run(&mut s, "Vinkel(r(3), w)"), "acos(sqrt(30)/6)");
+}
+
+#[test]
+fn only_a_row_without_a_parameter_list_becomes_a_line() {
+    let mut s = session_on(SurfaceKind::Space);
+    // En funksjon av parameteren er en funksjon, ikke en linje.
+    put(&mut s, "r(t) := (1, 2, 3) + t*[2, 0, 1]");
+    assert!(kinds(&s).is_empty());
+    assert_eq!(run(&mut s, "r(2)"), "(5, 2, 5)");
+    // Et navn som er definert fra før, er ikke parameteren.
+    put(&mut s, "t := 2");
+    assert_eq!(run(&mut s, "n: (1, 2, 3) + t*[2, 0, 1]"), "n = (5, 2, 5)");
+    // Punkt og vektor kan være navn.
+    put(&mut s, "P := (1, 2, 3)");
+    put(&mut s, "v := [1, 0, 0]");
+    assert_eq!(run(&mut s, "q: P + k*v"), "q = Linje(P, v)");
+    assert_eq!(kinds(&s), [K::Point3, K::Vector3, K::Line3]);
+}
+
+#[test]
+fn a_one_argument_centre_is_an_error_for_lines_and_circles_in_space() {
+    let mut s = session_on(SurfaceKind::Space);
+    put(&mut s, "l := Linje((0, 0, 0), (1, 1, 1))");
+    assert_eq!(run(&mut s, "Sentrum(l)"), "ERR geo.arguments");
+    assert_eq!(run(&mut s, "Sentrum(Sirkel((0, 0, 0), 2))"), "ERR space.planeOnly");
+}
+
+#[test]
+fn angles_of_lines_in_the_plane_are_left_alone_in_degrees() {
+    let mut s = session_on(SurfaceKind::Plane);
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    let shown = run(&mut s, "Vinkel(Linje((0, 0), (1, 0)), Linje((0, 0), (1, 1)))");
+    assert!(!shown.starts_with("ERR"), "{shown}");
 }

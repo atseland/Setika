@@ -375,11 +375,17 @@ fn written_shape(arg: &Expr) -> bool {
         Expr::Call { name, args } => {
             let is = |op| commands::named(name).any(|c| c.op == Op::Space(op));
             (is(SpaceOp::Line) || is(SpaceOp::Plane))
-                && (args.iter().all(|a| components(a).is_some())
+                && (args.iter().all(|a| components(a).is_some_and(|v| v.len() == 3))
                     || matches!(args.as_slice(), [Expr::Equation { .. }]))
         }
         _ => false,
     }
+}
+
+/// Står argumentet for en vektor eller et punkt som regnes ut uten konstruksjonen (se
+/// [`is_literal_angle`])?
+pub(crate) fn is_written_argument(arg: &Expr) -> bool {
+    written_vector(arg)
 }
 
 /// Er dette `Vinkel` av tallpar eller vektorer skrevet rett ut (`(1, 0)`, `[1, 0]`, `r(3)`)? Den

@@ -35,7 +35,8 @@ pub fn with_written_vectors(expr: &Expr, value_of: &dyn Fn(&str) -> Option<Expr>
         Expr::Symbol(name) => {
             value_of(name).filter(|v| v.vector_items().is_some() && vectors::is_written_vector(v))
         }
-        other if vectors::is_written_vector(other) => Some(other.clone()),
+        // Et tallpar, `[a, b]` eller et kall av en funksjon (`r(3)`) regnes ut uten figuren.
+        other if vectors::is_written_argument(other) => Some(other.clone()),
         _ => None,
     };
     let rewritten = match expr {

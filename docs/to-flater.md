@@ -63,6 +63,8 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   - `plane.spaceValue`: «Dette er et uttrykk i rommet.» (romuttrykk i 2D, med `MoveToSpace`)
   - `plane.spaceVector`: «En vektor med tre koordinater hører til 3D.» (Q7, med `MoveToSpace`)
   - `space.planePoint`: «Et punkt i rommet har tre koordinater.» (med `Rewrite` til `(x, y, 0)`)
+  - `space.pointTimesNumber`: tall ganget med et punkt, `t*(a, b, c)` (med `Rewrite` til `t*[a, b, c]`)
+  - `space.pointAsNormal`: `Plan(P, (a, b, c))` der normalvektoren er skrevet som punkt (med `Rewrite` til `[a, b, c]`)
   - `space.planeOnly`: «{command} finnes bare i 2D.» (Sirkel, Parallell, transformasjoner,
     kjeglesnitt o.l.)
   - `cas.crossProduct` finnes alt og dekker kryssprodukt av planvektorer.

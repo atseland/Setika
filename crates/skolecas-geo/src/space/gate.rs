@@ -8,7 +8,9 @@
 //! - I rommet: et punkt med to koordinater gir `space.planePoint`, og en kommando som bare finnes i
 //!   planet gir `space.planeOnly`. Kan raden skrives om til tre koordinater så den virker i rommet,
 //!   står hele den omskrevne raden som parameteren `rewrite` (`A = (2, 1)` gir `A = (2, 1, 0)`);
-//!   ellers gis ikke noe forslag.
+//!   ellers gis ikke noe forslag. Et tall ganget med et punkt (`t*(a, b, c)`) gir
+//!   `space.pointTimesNumber`, og `Plan(P, (a, b, c))` med punkt som normal gir `space.pointAsNormal`;
+//!   begge foreslår hakeparentes (`[a, b, c]`).
 //!
 //! Grensen står to steder: på uttrykket slik det er skrevet ([`check`], [`check_row`]), og på typen
 //! definisjonen ender med ([`room`]), så verktøy, omdefinering og innlesing ikke går utenom.
