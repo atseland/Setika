@@ -23,6 +23,7 @@
     "smoke:web": "sh e2e/testkjor.sh --bygg 'pnpm build:web' -- env E2E_WEB=1 node e2e/smoke.mjs",
     "e2e:web": "sh e2e/testkjor.sh --bygg 'pnpm build:web' -- env E2E_WEB=1 node --test --test-concurrency=5 --test-global-setup=e2e/global-setup.mjs",
     "a11y:voiceover": "sh e2e-app/skjermleser/start.sh",
+    "e2e:ekte": "sh e2e/testkjor.sh --uten-gjenbruk --bygg 'pnpm build:web' -- node e2e-ekte/kjor.mjs",
     "e2e:app": "sh e2e/testkjor.sh --bygg 'sh e2e-app/bygg.sh' -- node --test e2e-app/*.test.mjs",
     "skjermbilder:app": "sh e2e/testkjor.sh --uten-gjenbruk --bygg 'sh e2e-app/bygg.sh' -- node e2e-app/ui-review.mjs",
     "e2e:stress": "sh e2e/testkjor.sh --uten-gjenbruk --bygg 'pnpm build' -- node e2e/stress.mjs",
