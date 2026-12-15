@@ -506,8 +506,19 @@ export function createCasController(): CasCtx {
       const { output, error, fromFigure } = result.row;
       // Navnene fra figuren leses opp sammen med svaret; ellers høres bare tallet.
       const explained = fromFigure ? `. ${errorText(fromFigure)}` : "";
-      if (output) announce(`${t("a11y.row", { row })}: ${await speak(output.text)}${explained}`);
-      else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
+      if (output) {
+        // Svaret og hver ekstra ≈-linje (`sin(1)` med 0.841) leses med «omtrent» når raden viser dem avrundet.
+        const shown = result.row.result;
+        const lines = [
+          { text: output.text, approximate: shown.at(0)?.sign === "approx" },
+          ...shown
+            .slice(1)
+            .filter((line) => line.sign === "approx")
+            .map((line) => ({ text: line.value.text, approximate: true })),
+        ];
+        const said = await Promise.all(lines.map((line) => speak(line.text, line.approximate)));
+        announce(`${t("a11y.row", { row })}: ${said.join(", ")}${explained}`);
+      } else if (error) announce(`${t("a11y.row", { row })}: ${errorText(error)}`);
     }
     return result.status;
   }

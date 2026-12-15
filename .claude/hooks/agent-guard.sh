@@ -70,7 +70,7 @@ $merged}"
 e2e_gate() {
   local cmd=$1 seg full=""
   local pnpm="\\bpnpm\\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e(:[a-z]+)?([[:space:]][^;&|]*|[;&|)'\"]|\$)"
-  local runner='\bnode\b[^;&|]*e2e/(stress|webkit|shard|ytelse-ui)\.mjs\b[^;&|]*'
+  local runner='\bnode\b[^;&|]*(e2e/(stress|webkit|shard|ytelse-ui)|e2e-ekte/kjor)\.mjs\b[^;&|]*'
   local direct='\bnode\b[^;&|]*[[:space:]]--test\b[^;&|]*'
   local end="([[:space:]\"')]|\$)"
   # Tekst i anførselstegn er argumenter (grep, jq, sed, commit-meldinger), ikke kommandoer, så den
@@ -107,6 +107,12 @@ e2e_gate() {
       grep -Eq '^pnpm([[:space:]]+(-C|--dir)[[:space:]=]+[^[:space:]]+)*[[:space:]]+(run[[:space:]]+)?e2e:app([[:space:]]+[0-9]?>)?[[:space:]]*$' <<<"$seg" || full=1
       # Argumenter i anførselstegn er fjernet fra $seg; se etter dem i den opprinnelige kommandoen.
       grep -Eq "e2e:app[[:space:]]+[^[:space:]0-9;&|]" <<<"$1" && full=1
+      ;;
+    # e2e:ekte (ekte Safari eller Firefox, ui/e2e-ekte/) kjører to faste filer, ikke suiten: nettleseren
+    # er første argument, og filnavn uten globmønster begrenser kjøringen (P4, W25).
+    *e2e:ekte*)
+      grep -Eq '^pnpm([[:space:]]+(-C|--dir)[[:space:]=]+[^[:space:]]+)*[[:space:]]+(run[[:space:]]+)?e2e:ekte[[:space:]]+(safari|firefox)([[:space:]]|$)' <<<"$seg" || full=1
+      grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
       ;;
     *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
     # Ytelsesmålingen kjører ingen testfiler, bare scenariene i e2e/ytelse-ui.mjs (forslag fra

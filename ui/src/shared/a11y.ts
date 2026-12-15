@@ -26,7 +26,9 @@ export const a11yApi = {
       surface: view === "graphics3d" ? "space" : "plane",
     }),
   describe: (ids: number[]) => call("a11y_describe", { ids, language: language() }),
-  speech: (texts: string[]) => call("a11y_speech", { texts, language: language() }),
+  /** `approximate[i]`: raden viser `texts[i]` som avrundet svar (≈); Rust sier «omtrent». */
+  speech: (texts: string[], approximate: boolean[] = []) =>
+    call("a11y_speech", { texts, language: language(), approximate }),
   /** Valg fra tastaturet; `app` velger flate (plan eller rom). Valget gir samme rad som et klikk. */
   toolPick: (app: string, tool: string, id: number, viewport: Viewport) =>
     call("a11y_tool_pick", {
@@ -88,8 +90,16 @@ const spoken = new Map<string, string>();
 const MAX_SPOKEN = 500;
 /** Et uttrykk som endres mens noe dras eller animeres, leses først når det har roet seg. */
 const SPEECH_SETTLE_MS = 150;
-/** Uttrykkene som venter på neste samlede kall, med hvem som venter på hvert. */
-let wanted = new Map<string, Set<(said: string) => void>>();
+/** Uttrykkene som venter på neste samlede kall, med hvem som venter på hvert. Nøkkelen skiller
+    avrundede svar (`approximate`) fra like tekster som ikke er det. */
+interface Wanted {
+  text: string;
+  approximate: boolean;
+  waiting: Set<(said: string) => void>;
+}
+let wanted = new Map<string, Wanted>();
+const speechKey = (lang: string, text: string, approximate: boolean) =>
+  `${lang} ${approximate ? "≈" : "="} ${text}`;
 /** Tidtakeren for neste samlede kall, og løftet om at det regnes som underveis (`track`). */
 let batchTimer: ReturnType<typeof setTimeout> | undefined;
 let batchDone: (() => void) | undefined;
@@ -99,9 +109,11 @@ let batchDone: (() => void) | undefined;
  * [`SPEECH_SETTLE_MS`] etter den første forespørselen, så alle formlene som vises samtidig (en hel
  * CAS-logg) går i ett kall, ikke ett hver. Returverdien trekker forespørselen tilbake.
  */
-function requestSpeech(source: string, done: (said: string) => void) {
-  let waiting = wanted.get(source);
-  if (!waiting) wanted.set(source, (waiting = new Set()));
+function requestSpeech(source: string, approximate: boolean, done: (said: string) => void) {
+  const key = speechKey("", source, approximate);
+  let entry = wanted.get(key);
+  if (!entry) wanted.set(key, (entry = { text: source, approximate, waiting: new Set() }));
+  const { waiting } = entry;
   waiting.add(done);
   if (batchTimer === undefined) {
     batchDone = track();
@@ -109,7 +121,7 @@ function requestSpeech(source: string, done: (said: string) => void) {
   }
   return () => {
     waiting.delete(done);
-    if (waiting.size === 0 && wanted.get(source) === waiting) wanted.delete(source);
+    if (waiting.size === 0 && wanted.get(key) === entry) wanted.delete(key);
   };
 }
 
@@ -120,20 +132,24 @@ async function flush() {
   const batch = wanted;
   wanted = new Map();
   const lang = language();
-  const texts = [...batch.keys()];
+  const entries = [...batch.values()];
+  const texts = entries.map((e) => e.text);
   // Kallet under regnes selv som underveis (`call`).
   if (texts.length === 0) {
     settled?.();
     return;
   }
-  const sent = a11yApi.speech(texts);
+  const sent = a11yApi.speech(
+    texts,
+    entries.map((e) => e.approximate),
+  );
   settled?.();
   try {
     const said = await sent;
-    texts.forEach((text, i) => {
+    entries.forEach((entry, i) => {
       if (spoken.size >= MAX_SPOKEN) spoken.clear();
-      spoken.set(`${lang} ${text}`, said[i]);
-      batch.get(text)?.forEach((done) => done(said[i]));
+      spoken.set(speechKey(lang, entry.text, entry.approximate), said[i]);
+      entry.waiting.forEach((done) => done(said[i]));
     });
   } catch (reason) {
     // Formelen har fortsatt MathML.
@@ -141,18 +157,24 @@ async function flush() {
   }
 }
 
-/** Uttrykket i `text` lest opp; `undefined` til svaret har kommet. Forespørslene samles. */
-export function useSpeech(text: Accessor<string | undefined>): Accessor<string | undefined> {
+/**
+ * Uttrykket i `text` lest opp; `undefined` til svaret har kommet. Forespørslene samles.
+ * `approximate`: svaret vises som avrundet (≈); da står «omtrent» med i opplesningen.
+ */
+export function useSpeech(
+  text: Accessor<string | undefined>,
+  approximate: Accessor<boolean> = () => false,
+): Accessor<string | undefined> {
   const [said, setSaid] = createSignal<string>();
   // Lesingen i beregningen, skrivingen og hentingen i anvendelsen (Solid 2).
   createEffect(
-    () => ({ source: text(), lang: language(), moving: inMotion() }),
-    ({ source, lang, moving }) => {
+    () => ({ source: text(), lang: language(), moving: inMotion(), rounded: approximate() }),
+    ({ source, lang, moving, rounded }) => {
       if (!source) {
         setSaid(undefined);
         return;
       }
-      const found = spoken.get(`${lang} ${source}`);
+      const found = spoken.get(speechKey(lang, source, rounded));
       if (found !== undefined) {
         setSaid(found);
         return;
@@ -160,7 +182,7 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
       // Det som er i bevegelse, leses opp når det står stille.
       if (moving) return;
       let current = true;
-      const withdraw = requestSpeech(source, (value) => current && setSaid(value));
+      const withdraw = requestSpeech(source, rounded, (value) => current && setSaid(value));
       return () => {
         current = false;
         withdraw();
@@ -170,9 +192,10 @@ export function useSpeech(text: Accessor<string | undefined>): Accessor<string |
   return said;
 }
 
-export const speak = async (text: string) => {
+/** `approximate`: raden viser svaret som avrundet (≈), så opplesningen sier «omtrent». */
+export const speak = async (text: string, approximate = false) => {
   try {
-    return (await a11yApi.speech([text]))[0];
+    return (await a11yApi.speech([text], [approximate]))[0];
   } catch (reason) {
     warned("Kunne ikke lage opplest matematikk:", reason);
     return text;

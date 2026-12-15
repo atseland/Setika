@@ -26,6 +26,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 ## Tester
 
 - `pnpm -C ui smoke:web`: de elleve elevflytene i `ui/e2e/smoke.mjs` mot webbygget, bare Chromium.
+- `pnpm -C ui e2e:ekte <nettleser>` (`safari` eller `firefox`): de elleve flytene (kortform) og fillagring og åpning uten File System Access i ekte Safari og ekte Firefox gjennom WebDriver (`ui/e2e-ekte/`, W25). Ikke i pre-push.
 - `pnpm -C ui e2e:web e2e/<fil>.test.mjs …`: vanlige e2e-filer i webmodus (`E2E_WEB=1`), gjennom
   køen som `e2e:files`. `e2e/web.test.mjs` har det bare webappen har (avbryt, ny motor etter stopp,
   spørsmålet ved lukking, bekreftet nedlasting og File System Access) og hoppes over utenfor
@@ -159,7 +160,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   motoren videre, og eleven får én melding om at kopien ikke kan tas, med motorens grunn. Den forrige
   kopien står til en ny lykkes. Ikke prøvd i e2e (krever et dokument over grensen).
 - Eksamensmodus (slått av også i appen) og Python-selvtesten finnes bare i appen.
-- **Bare Chromium er prøvd.** Firefox og Safari er ikke testet.
+- **Chromium og Firefox er prøvd, Safari ikke ennå.** Firefox 162 (ekte Firefox.app, headless, gjennom geckodriver): `e2e:ekte firefox` 15 av 15 bestått 2026-12-15, med de elleve elevflytene (kortform), nedlasting med «Ble filen lagret?» og åpning gjennom `<input type=file>`; ingen feil som bare skjer i Firefox ble funnet. Safari: testene er skrevet, men ikke kjørt, fordi Safari kjørte på maskinen og safaridriver bare styrer en Safari den selv starter (se «Ekte Safari og Firefox» i [TESTING.md](TESTING.md)). Nettleserens egne dialoger er ikke prøvd i noen av dem.
 
 ## Målinger (2026-12-13)
 
