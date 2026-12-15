@@ -161,11 +161,46 @@ function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>
           ),
         });
   }
+  /** Koden og utskriften fra siste kjøring av programmet til deloppgaven (`null`: uten deloppgave). */
+  function pythonPart(letter: string | null) {
+    const programs = task.python;
+    if (!programs) return;
+    if (letter === null && !programs.length) {
+      blocks.push({
+        node: el(
+          <p>
+            {t("answers.python")} · {t("answers.emptyAttachment")}
+          </p>,
+        ),
+      });
+      return;
+    }
+    const program = programs.find((p) => p.letter === letter);
+    if (!program) return;
+    blocks.push({ node: el(<h3 class="d-letter">{t("answers.python")}</h3>), keep: true });
+    codeLines(program.code.split(/\r?\n/), blocks);
+    if (!program.output) return;
+    blocks.push({ node: el(<h3 class="d-letter">{t("delivery.output")}</h3>), keep: true });
+    if (program.outdated)
+      blocks.push({
+        node: el(<p class="d-answer d-outdated">{t("delivery.outputOutdated")}</p>),
+        keep: true,
+      });
+    const { head, omitted, tail } = program.output;
+    codeLines(head, blocks);
+    if (omitted > 0)
+      blocks.push({
+        node: el(<pre class="d-code d-omitted">{t("delivery.outputOmitted", { n: omitted })}</pre>),
+      });
+    codeLines(tail, blocks);
+  }
   sheetPart(null);
+  pythonPart(null);
   for (const section of task.sections) {
     if (section.letter)
       blocks.push({ node: el(<h3 class="d-letter">{section.letter})</h3>), keep: true });
     if (section.letter) sheetPart(section.letter);
+    if (section.letter) pythonPart(section.letter);
     if (section.rows.length || section.figure) {
       const rows = section.rows.map((row) => el(<Row row={row} />));
       const name = section.letter
@@ -192,8 +227,6 @@ function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>
     });
     blocks.push(...paragraphs(orphan.text));
   }
-  if (blocks.length === 1 && (task.sheet !== null || task.python !== null)) blocks.pop();
-  attachments(task, blocks);
   return blocks;
 }
 
@@ -267,29 +300,13 @@ function sheetRows(cells: Cell[], blocks: Block[]) {
   }
 }
 
-/** Vedlegg begynner på egen side. Tomme mellomrom i et glissent ark skal ikke bli tusenvis av tomme sider. */
-function attachments(task: DeliveryTask, blocks: Block[]) {
-  const start = (title: string, empty: boolean) => {
-    blocks.push({
-      node: el(
-        <h2 class="d-task">
-          {task.name} · {title}
-        </h2>,
-      ),
-      newPage: true,
-      keep: true,
-    });
-    if (empty) blocks.push({ node: el(<p class="d-answer">{t("answers.emptyAttachment")}</p>) });
-  };
-  if (task.python !== null) {
-    start(t("answers.python"), !task.python.length);
-    if (task.python.length)
-      for (const line of task.python.split(/\r?\n/)) {
-        // Begrens mengden tekst nettleseren må måle ved hvert sideskift.
-        for (const chunk of line.match(/.{1,8192}/gsu) ?? [" "]) {
-          blocks.push({ node: el(<pre class="d-code">{chunk}</pre>), split: "code" });
-        }
-      }
+/** Linjer med kode eller utskrift, hver for seg så sidene kan deles mellom dem. */
+function codeLines(lines: string[], blocks: Block[]) {
+  for (const line of lines) {
+    // Begrens mengden tekst nettleseren må måle ved hvert sideskift.
+    for (const chunk of line.match(/.{1,8192}/gsu) ?? [" "]) {
+      blocks.push({ node: el(<pre class="d-code">{chunk}</pre>), split: "code" });
+    }
   }
 }
 

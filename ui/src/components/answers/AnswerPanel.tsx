@@ -101,6 +101,15 @@ export default function AnswerPanel() {
             {t("answers.python")}
           </label>
         </fieldset>
+        <Show when={view()?.attachPython && (view()?.pythonOutdated.length ?? 0) > 0}>
+          <p class="hint answer-python-outdated" role="note">
+            {t("answers.pythonOutdated", {
+              letters: (view()?.pythonOutdated ?? [])
+                .map((l) => (l ? `${l})` : t("python.subtask.none").toLowerCase()))
+                .join(", "),
+            })}
+          </p>
+        </Show>
         <Show when={empty() && !view()?.attachSheet && !view()?.attachPython}>
           <p class="hint">{t("answers.none")}</p>
         </Show>
