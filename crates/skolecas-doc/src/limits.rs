@@ -10,7 +10,7 @@ use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor}
 use skolecas_expr::{Message, msg};
 
 use crate::error::LIST_LIMIT;
-use crate::python::PythonProgram;
+use crate::python::{PythonImage, PythonProgram};
 use crate::{CasRow, DocError, Document, ObjectRecord, Task, ViewportBounds};
 
 /// Største `.skcas`-fil, pakket.
@@ -32,6 +32,14 @@ pub const MAX_PYTHON_FILE_BYTES: u64 = 1 << 20;
 /// Største utskrift et Python-program lagrer fra siste kjøring (UTF-8). Utskriften kuttes aldri;
 /// en som er større, lagres ikke.
 pub const MAX_PYTHON_OUTPUT_BYTES: usize = 1 << 20;
+/// Flest bilder (figurer og turtle-tegningen) en kjøring lagrer. Brukerens valg er at bildene
+/// kommer med; grensen er agentens forslag (docs/besvarelse.md, B26).
+pub const MAX_PYTHON_IMAGES: usize = 10;
+/// Mest PNG-data en kjøring lagrer, til sammen. PNG pakkes ikke videre i arkivet, så grensen må ligge
+/// godt under `MAX_FILE_BYTES`, ellers kunne noen få deloppgaver gjøre dokumentet umulig å lagre.
+pub const MAX_PYTHON_IMAGE_BYTES: usize = 8 << 20;
+/// Lengste alt-tekst til ett bilde, i tegn.
+pub const MAX_PYTHON_ALT_CHARS: usize = 1000;
 /// Lengste felt i toppteksten (kandidatnummer, fag, dato), i tegn.
 pub const MAX_HEADER_CHARS: usize = 100;
 /// Lengste tekstsvar til én deloppgave, i tegn.
@@ -145,6 +153,36 @@ pub(crate) fn check_python(
             max = MAX_PYTHON_OUTPUT_BYTES >> 20
         )));
     }
+    if let Some(run) = &program.run {
+        check_python_images(index, key, &run.images)?;
+    }
+    Ok(())
+}
+
+/// Bildene i siste kjøring: antallet og størrelsen til sammen, og at hvert er en PNG. De samme
+/// grensene gjelder når en kjøring lagres (`python_set_run`), så alt som lagres, kan åpnes.
+pub(crate) fn check_python_images(
+    index: usize,
+    key: &str,
+    images: &[PythonImage],
+) -> Result<(), DocError> {
+    let name = PythonProgram::entry_name(index, key);
+    at_most(images.len(), MAX_PYTHON_IMAGES, msg!("file.pythonTooManyImages", name = &name))?;
+    if let Some(n) = images.iter().position(|image| image.png.is_empty()) {
+        let name = PythonProgram::image_entry_name(index, key, n);
+        return Err(DocError::Invalid(msg!("file.pythonImageNotPng", name = name)));
+    }
+    let total: usize = images.iter().map(|image| image.png.len()).sum();
+    if total > MAX_PYTHON_IMAGE_BYTES {
+        return Err(too_large(msg!(
+            "file.entryTooLarge",
+            name = name,
+            max = MAX_PYTHON_IMAGE_BYTES >> 20
+        )));
+    }
+    if images.iter().any(|image| image.alt.chars().count() > MAX_PYTHON_ALT_CHARS) {
+        return Err(too_large(msg!("file.answerTooLong")));
+    }
     Ok(())
 }
 
@@ -202,6 +240,10 @@ impl<'de, T: Deserialize<'de>, const MAX: usize> Visitor<'de>
 
 pub(crate) fn objects<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ObjectRecord>, D::Error> {
     d.deserialize_seq(Bounded::<Vec<ObjectRecord>, MAX_OBJECTS>(PhantomData))
+}
+
+pub(crate) fn images<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<PythonImage>, D::Error> {
+    d.deserialize_seq(Bounded::<Vec<PythonImage>, MAX_PYTHON_IMAGES>(PhantomData))
 }
 
 pub(crate) fn cas_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<CasRow>, D::Error> {

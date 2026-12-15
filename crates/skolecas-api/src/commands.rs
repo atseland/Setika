@@ -91,6 +91,7 @@ registry! {
         "a11y_view" => A11y,
         "anim_objects" => Animate,
         "answer_figure" => Answers,
+        "answer_python_image" => Answers,
         "answer_scene" => Answers,
         "answer_view" => Answers,
         "app_settings" => Settings,

@@ -7,6 +7,7 @@ import { onNewDocument, onPendingEdits } from "../state/documentScope";
 import { coalescing } from "../backend/queue";
 import { refresh } from "../state";
 import { call, logError } from "../backend/transport";
+import type { PythonImageInput } from "../generated/dto";
 
 /** Navnet programmet har når det eksporteres. */
 export const MAIN_FILE = "main.py";
@@ -18,8 +19,8 @@ const arg = (letter: Letter) => (letter === "" ? null : letter);
 const api = {
   code: (letter: Letter) => call("python_code", { letter: arg(letter) }),
   setCode: (letter: Letter, text: string) => call("python_set_code", { letter: arg(letter), text }),
-  setRun: (letter: Letter, code: string, output: string) =>
-    call("python_set_run", { letter: arg(letter), code, output }),
+  setRun: (letter: Letter, code: string, output: string, images: PythonImageInput[]) =>
+    call("python_set_run", { letter: arg(letter), code, output, images }),
   open: () => call("python_open_file"),
   exportFile: (name: string, text: string) => call("python_export_file", { name, text }),
   saveBytes: (name: string, base64: string) => call("python_save_bytes", { name, base64 }),
@@ -106,20 +107,63 @@ export async function savePython(letter: Letter, text: string): Promise<RunState
 
 /** Løses når alt som er bedt lagret, er lagret. Feiler så lenge det nyeste utkastet er avvist. */
 export async function pythonSaved(): Promise<void> {
-  await send.idle();
+  await Promise.all([send.idle(), ...runSaves]);
   if (rejected) throw rejected.reason;
 }
 
-/** Lagre utskriften fra en kjøring av `code`. Koden i dokumentet røres ikke: Rust sammenligner den
- * med `code` og avgjør om utskriften er utdatert. Det som er bedt lagret, er lagret først, så
- * utskriften ikke kommer før koden den hører til. */
+/** Et bilde fra en kjøring: figuren eller sluttbildet av turtle-tegningen, med beskrivelsen en
+ * skjermleser leser opp. */
+export interface RunImage {
+  png: Blob;
+  alt: string;
+}
+
+/** Lagringer av kjøringer som pågår, fra kjøringen er ferdig til Rust har svart. `pythonSaved`
+ * venter på dem, så et bytte av oppgave eller dokument ikke slipper gjennom før lagringen: Rust
+ * skriver kjøringen til oppgaven som er valgt da den kommer. */
+const runSaves = new Set<Promise<void>>();
+
+/** Siste lagring i køen: kjøringene lagres i den rekkefølgen de ble ferdige, så en eldre kjøring
+ * (med turtle-bilder som tar tid) aldri lagres etter en nyere og viser seg som fersk. */
+let lastRunSave: Promise<void> = Promise.resolve();
+
+/** Kjør hele lagringen av en kjøring (også å lage bildene) som ventende for `pythonSaved`, etter
+ * lagringene som er bedt om før. Det `work` kaster, kastes videre til den som venter på lagringen. */
+export function trackRunSave<T>(work: () => Promise<T>): Promise<T> {
+  const saving = lastRunSave.then(work);
+  const settled = saving.then(
+    () => undefined,
+    () => undefined,
+  );
+  lastRunSave = settled;
+  runSaves.add(settled);
+  void settled.then(() => runSaves.delete(settled));
+  return saving;
+}
+
+/** Lagre utskriften og bildene fra en kjøring av `code`, alt sammen eller ingenting. Koden i
+ * dokumentet røres ikke: Rust sammenligner den med `code` og avgjør om utskriften er utdatert. Det
+ * som er bedt lagret, er lagret først, så utskriften ikke kommer før koden den hører til. Feiler
+ * med Rusts melding når kjøringen avvises (for mange eller for store bilder); forrige kjøring er da
+ * merket som utdatert, og `loadPython` gir den nye tilstanden. */
 export async function savePythonRun(
   letter: Letter,
   code: string,
   output: string,
+  images: RunImage[],
 ): Promise<RunState> {
   await send.idle();
-  const state = await api.setRun(letter, code, output);
+  const encoded = await Promise.all(
+    images.map(async ({ png, alt }) => ({ base64: toBase64(await bytesOf(png)), alt })),
+  );
+  let state: RunState;
+  try {
+    state = await api.setRun(letter, code, output, encoded);
+  } catch (reason) {
+    // Rust har merket forrige kjøring som utdatert; besvarelsen skal vise det.
+    await refresh().catch(logError);
+    throw reason;
+  }
   latest = state;
   await refresh();
   return state;
@@ -154,11 +198,17 @@ export async function exportFile(name: string, text: string): Promise<boolean> {
 
 /** Lagre en binærfil, for eksempel et bilde programmet har laget. */
 export async function saveBytes(name: string, bytes: Uint8Array | Blob): Promise<boolean> {
-  const data = bytes instanceof Blob ? new Uint8Array(await bytes.arrayBuffer()) : bytes;
+  return (await api.saveBytes(name, toBase64(await bytesOf(bytes)))).done;
+}
+
+const bytesOf = async (bytes: Uint8Array | Blob) =>
+  bytes instanceof Blob ? new Uint8Array(await bytes.arrayBuffer()) : bytes;
+
+function toBase64(data: Uint8Array): string {
   let binary = "";
   for (let i = 0; i < data.length; i += 0x8000)
     binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
-  return (await api.saveBytes(name, btoa(binary))).done;
+  return btoa(binary);
 }
 
 /** Legg et PNG-bilde på utklippstavla. Gir false når nettleseren eller webviewen ikke tillater det. */

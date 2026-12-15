@@ -46,6 +46,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("anim_step", Args::None, "Progress"),
     sig("answer_attachments", of(ANSWERS, "Choices"), "()"),
     sig("answer_figure", of(ANSWERS, "Figure"), "FigureDto"),
+    sig("answer_python_image", of(ANSWERS, "PythonImage"), "PythonImageData"),
     sig("answer_scene", of(ANSWERS, "Request"), "SceneDto"),
     sig("answer_set", of(ANSWERS, "SetAnswer"), "TaskList"),
     sig("answer_set_figure", of(ANSWERS, "SetFigure"), "ts:Record<string, never>"),

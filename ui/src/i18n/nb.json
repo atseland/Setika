@@ -1350,6 +1350,7 @@
   "delivery.candidateOnPage": "Kandidat {candidate}",
   "delivery.page": "side {n}",
   "delivery.notAnswered": "(ikke besvart)",
+  "delivery.imageBroken": "Bildet kan ikke vises",
   "delivery.output": "Utskrift",
   "delivery.outputOmitted": "⋮ ({n} linjer utelatt)",
   "delivery.outputOutdated": "Koden er endret etter siste kjøring",

@@ -326,8 +326,8 @@ eleven koden etter kjøringen, beholdes utskriften, merket «Koden er endret ett
 står i Python-panelet, i besvarelsespanelet og i PDF-en til eleven kjører på nytt.
 
 Agentens valg (forslag, ikke avklart med brukeren):
-- Bare tekst lagres som utskrift (stdout, stderr, elevens svar til `input()` og feilteksten).
-  Figurer og turtle-tegninger lagres ikke.
+- Teksten lagres som utskrift (stdout, stderr, elevens svar til `input()` og feilteksten).
+  Figurer og turtle-tegninger lagres som bilder, se «Figurer og turtle (B26)» under.
 - Feilteksten er Pythons egen (`traceback`), ikke den oversatte kortoverskriften.
 - En stoppet kjøring lagres ikke.
 - Utskriften lagres bare under bokstaven kjøringen startet på. Er koden tømt eller deloppgaven gitt nytt navn mens programmet kjørte, lagres den ikke, og eleven får beskjed («Utskriften ble ikke lagret: programmet er borte eller flyttet.»).
@@ -338,3 +338,34 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Tømmes editoren, fjernes programmet og utskriften.
 - Den lagrede utskriften settes ikke tilbake i konsollen når dokumentet åpnes igjen; panelet
   viser bare om den er utdatert.
+
+### Figurer og turtle (B26)
+
+Bestemt av brukeren (2026-12-15, Q18): figurer (matplotlib m.fl.) og turtle-tegninger fra et
+Python-program kommer med i besvarelsen og PDF-en, ikke bare tekstutskriften. Et bilde hører til
+samme deloppgave og samme kjøring som koden, og «utdatert»-merket gjelder også bildet.
+
+Agentens valg (forslag, ikke avklart med brukeren):
+- Bildene fra siste kjøring (`PythonRun::images`) lagres som PNG i arkivet
+  (`python/<nr>[/<bokstav>]/figur-<i>.png`), ikke som base64 i `document.json`. Filformat 3.8.
+  Bredde og høyde leses fra PNG-hodet i Rust, aldri fra panelet.
+- Rekkefølgen er den bildene ble laget i; de vises under utskriften i panelet og i PDF-en.
+- Turtle lagrer sluttbildet av tegningen, ett bilde per `Screen`/tegnevindu.
+- Grense per kjøring: 10 bilder og 8 MiB PNG til sammen; alternativteksten kortes til 1000 tegn.
+  Over grensen avvises hele kjøringen med feilkode (`python.tooManyImages`,
+  `python.imagesTooLarge`, `python.badImage`), ingenting kuttes stille. Det samme gjelder
+  utskrift over 1 MiB.
+- Kjøringen lagres samlet (`python_set_run` tar utskrift og bilder i ett kall), så teksten og
+  bildene kan ikke komme fra hver sin kjøring. Avvises en ny kjøring, markeres den forrige som
+  utdatert i stedet for å stå igjen som fersk (retter også E60 F5).
+- En stoppet kjøring lagres ikke, hverken tekst eller bilder.
+- Lagringen av en kjøring (også å lage turtle-bildet) er ventende fra kjøringen er ferdig, så et
+  bytte av oppgave venter på den. Er byttet i gang eller gjort, ligger programmet ikke i oppgaven
+  kjøringen startet i, og ingenting lagres.
+- Et bilde Rust godtok (gyldig PNG-hode), men nettleseren ikke kan dekode, gir en plassholder
+  med beskrivelsen og «Bildet kan ikke vises» i panelet og i PDF-en; de andre bildene og sidene
+  står.
+- En fil der et bilde mangler i arkivet eller ikke er PNG, avvises med feilkode
+  (`file.pythonImageMissing`, `file.pythonImageNotPng`) i stedet for å miste bildet.
+- Bildene hentes etter id (fingeravtrykk av PNG-en) med `answer_python_image`; er kjøringen
+  byttet ut i mellomtiden, gir det `python.imageGone`, ikke feil bilde.

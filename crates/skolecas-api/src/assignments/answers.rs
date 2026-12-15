@@ -14,7 +14,7 @@ use skolecas_doc::{MAX_ANSWER_CHARS, ViewportBounds, is_subtask_letter};
 use skolecas_expr::{Message, msg};
 use skolecas_geo::ObjectId;
 
-use super::delivery::DeliveryPython;
+use super::delivery::{DeliveryImage, DeliveryPython};
 use crate::panels::python::clip_output;
 use crate::perf::DrawCache;
 use crate::render::draw;
@@ -192,6 +192,17 @@ impl Session {
                 letter: Some(key.clone()).filter(|k| !k.is_empty()),
                 code: program.text.clone(),
                 output: program.run.as_ref().map(|run| clip_output(&run.output)),
+                images: program
+                    .run
+                    .iter()
+                    .flat_map(|run| &run.images)
+                    .map(|image| DeliveryImage {
+                        id: image.id.clone(),
+                        width: image.width,
+                        height: image.height,
+                        alt: image.alt.clone(),
+                    })
+                    .collect(),
                 outdated: program.outdated() == Some(true),
             })
             .collect()
@@ -425,6 +436,20 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let _format = s.format_scope();
             let ids = s.figure_objects(&s.section_rows(a.letter.as_deref()), SurfaceKind::Space);
             reply(s.answer_scene(a.view, &ids))
+        }
+        "answer_python_image" => {
+            #[derive(Deserialize)]
+            struct PythonImage {
+                source: u64,
+                letter: Option<String>,
+                id: String,
+            }
+            let a: PythonImage = arguments(args)?;
+            let (_, _, s) = host
+                .delivery_sessions()
+                .find(|(id, _, _)| *id == a.source)
+                .ok_or(msg!("task.notFound"))?;
+            reply(s.python_image(a.letter.as_deref(), &a.id)?)
         }
         "answer_view" => reply(host.session.answer_view()),
         "answer_set" => {

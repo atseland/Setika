@@ -3,7 +3,42 @@
 // til PDF gjør webviewen; den er dekket av ui/e2e-app/pdf.test.mjs.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { deflateSync } from "node:zlib";
 import { start } from "./harness.mjs";
+
+/** En ekte PNG med én farge, `width` × `height` piksler, som base64 (Rust leser størrelsen ut av den). */
+function solidPng(width, height, [r, g, b]) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (bytes) => {
+    let c = 0xffffffff;
+    for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(8 + data.length + 4);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc(body), 8 + data.length);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(width).fill([r, g, b]).flat())]);
+  const raw = Buffer.concat(Array(height).fill(row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]).toString("base64");
+}
 
 let t;
 
@@ -120,6 +155,56 @@ describe("PDF-forhåndsvisningen", () => {
             bodies.length > 0 && bodies.every((b) => b.scrollHeight <= b.clientHeight + 1),
         ),
     );
+  });
+
+  it("viser figurene fra siste Python-kjøring under utskriften, i rekkefølge, og merker dem utdatert", async () => {
+    const code = "plt.show()";
+    await t.rpc("python_set_code", { text: code });
+    // Et stort, høyt bilde skal ikke sprenge siden: det begrenses i høyden.
+    await t.rpc("python_set_run", {
+      code,
+      output: "ferdig\n",
+      images: [
+        { base64: solidPng(320, 200, [200, 30, 30]), alt: "Figur 1: rød" },
+        { base64: solidPng(400, 1600, [30, 30, 200]), alt: "Figur 2: blå" },
+      ],
+    });
+    await t.rpc("answer_attachments", { python: true });
+    await preview();
+    const images = pages().locator(".d-pyimage img");
+    assert.deepEqual(await images.evaluateAll((all) => all.map((img) => img.alt)), [
+      "Figur 1: rød",
+      "Figur 2: blå",
+    ]);
+    // De er ferdig lastet og står etter utskriften.
+    assert.ok(
+      await images.evaluateAll((all) => all.every((img) => img.complete && img.naturalWidth > 0)),
+    );
+    const body = (await pageTexts()).join(" ");
+    assert.ok(body.indexOf("ferdig") > 0 && body.indexOf("Utskrift") < body.indexOf("ferdig"));
+    const order = await pages().evaluateAll((all) =>
+      all
+        .flatMap((page) => [...page.querySelectorAll(".d-code, .d-pyimage img")])
+        .map((el) => (el.tagName === "IMG" ? el.alt : "kode")),
+    );
+    assert.deepEqual(order.slice(-2), ["Figur 1: rød", "Figur 2: blå"]);
+    assert.ok(
+      await pages()
+        .locator(".d-body")
+        .evaluateAll((bodies) => bodies.every((b) => b.scrollHeight <= b.clientHeight + 1)),
+      "siden flyter over",
+    );
+    // Endret kode: bildene blir stående med utdatert-merket.
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.rpc("python_set_code", { text: "plt.plot([1])" });
+    await preview();
+    assert.equal(await pages().locator(".d-pyimage img").count(), 2);
+    assert.ok((await pageTexts()).join(" ").includes("endret etter siste kjøring"));
+    // Valgt bort: ingen bilder.
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.rpc("answer_attachments", { python: false });
+    await preview();
+    assert.equal(await pages().locator(".d-pyimage img").count(), 0);
   });
 
   it("gjentar kolonnene på hver side av et langt regneark", async () => {

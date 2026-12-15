@@ -594,6 +594,18 @@ export interface OutputClip {
   tail: string[];
 }
 
+/** Et bilde fra siste kjøring, slik grensesnittet henter det. */
+export interface PythonImageData {
+  /** PNG-filen som base64. */
+  base64: string;
+}
+
+/** Et bilde fra en kjøring: PNG som base64, med beskrivelsen en skjermleser leser opp. */
+export interface PythonImageInput {
+  base64: string;
+  alt?: string;
+}
+
 /** Svaret på `python_open_file`. */
 export interface PythonOpened {
   /** `true` når brukeren avbrøt filvelgeren; da er `name` og `text` tomme. */
@@ -821,6 +833,19 @@ export interface DeliveryCell {
   align: string;
 }
 
+/**
+ * Et bilde fra siste kjøring (en figur eller turtle-tegningen). Selve PNG-en hentes med
+ * `answer_python_image` og `id`, så den ikke ligger i hver visning av besvarelsen.
+ */
+export interface DeliveryImage {
+  /** Avtrykk av bildet; et nytt bilde har en ny id, så grensesnittet viser aldri et gammelt. */
+  id: string;
+  width: number;
+  height: number;
+  /** Beskrivelsen en skjermleser leser opp. */
+  alt: string;
+}
+
 /** Et Python-program i PDF-en: koden og utskriften fra siste kjøring. */
 export interface DeliveryPython {
   /** Deloppgaven programmet hører til; `None` for programmet uten deloppgave. */
@@ -831,6 +856,11 @@ export interface DeliveryPython {
    * kjørt.
    */
   output: OutputClip | null;
+  /**
+   * Figurene og turtle-tegningen fra siste kjøring, i den rekkefølgen de ble laget; vises under
+   * utskriften og er utdatert når utskriften er det.
+   */
+  images: DeliveryImage[];
   /**
    * Koden er endret etter siste kjøring, så utskriften hører til en annen kode enn den som
    * vises.

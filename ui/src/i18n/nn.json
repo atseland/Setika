@@ -1350,6 +1350,7 @@
   "delivery.candidateOnPage": "Kandidat {candidate}",
   "delivery.page": "side {n}",
   "delivery.notAnswered": "(ikkje svart på)",
+  "delivery.imageBroken": "Biletet kan ikkje visast",
   "delivery.output": "Utskrift",
   "delivery.outputOmitted": "⋮ ({n} liner utelatne)",
   "delivery.outputOutdated": "Koden er endra etter siste køyring",

@@ -201,8 +201,12 @@ fn an_output_over_the_limit_is_refused_and_the_old_one_stays() {
     let big = "x".repeat((1 << 20) + 1);
     let args = json!({ "code": "print(1)", "output": big });
     assert_eq!(refused(&mut host, "python_set_run", args), "python.outputTooLarge");
+    // Den lagrede kjøringen blir stående, men er ikke lenger fersk: den står aldri som om den hørte
+    // til koden når siste kjøring ikke ble lagret.
     let v = delivered(&mut host);
     assert_eq!(program(&v, None).output.as_ref().unwrap().head, ["1"]);
+    assert!(program(&v, None).outdated);
+    assert_eq!(rpc(&mut host, "python_code", json!({}))["outdated"], true);
 }
 
 #[test]

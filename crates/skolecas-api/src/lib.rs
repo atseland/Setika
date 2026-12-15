@@ -24,7 +24,8 @@ pub use skolecas_geo::Sliders;
 mod custom_tools;
 pub use assignments::answers::{AnswerRow, AnswerSection, AnswerView, FigureDto, OrphanAnswer};
 pub use assignments::delivery::{
-    DeliveryPython, DeliveryRow, DeliverySection, DeliveryTask, DeliveryView, HeaderDto,
+    DeliveryImage, DeliveryPython, DeliveryRow, DeliverySection, DeliveryTask, DeliveryView,
+    HeaderDto,
 };
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
 pub use panels::python::{

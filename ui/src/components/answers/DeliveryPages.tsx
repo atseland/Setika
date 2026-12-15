@@ -20,9 +20,17 @@ import {
   Show,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import type { DeliveryHeader, DeliveryRow, DeliveryTask, DeliveryView } from "../../generated/dto";
+import type {
+  DeliveryHeader,
+  DeliveryImage,
+  DeliveryRow,
+  DeliveryTask,
+  DeliveryView,
+} from "../../generated/dto";
+import { EngineFailure } from "../../backend/transport";
 import { errorText, t } from "../../i18n";
 import { answerPicture } from "../../space/snapshot";
+import { pythonImageUrl } from "../../answers/pythonImages";
 import { columnName } from "../../sheet/sheet";
 import { rowLines } from "../../cas/lists";
 import { rowSliderValues } from "../../cas/sliderText";
@@ -133,7 +141,13 @@ const paragraphs = (text: string): Block[] =>
     }));
 
 type Section = DeliveryTask["sections"][number];
-function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>): Block[] {
+/** `null`: PNG-en lot seg ikke dekode; det ene bildet får en plassholder, ikke hele visningen. */
+type PythonImages = Map<DeliveryImage, HTMLImageElement | null>;
+function taskBlocks(
+  task: DeliveryTask,
+  pictures: Map<Section, HTMLImageElement>,
+  pythonImages: PythonImages,
+): Block[] {
   const blocks: Block[] = [
     { node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true },
   ];
@@ -193,6 +207,25 @@ function taskBlocks(task: DeliveryTask, pictures: Map<Section, HTMLImageElement>
         node: el(<pre class="d-code d-omitted">{t("delivery.outputOmitted", { n: omitted })}</pre>),
       });
     codeLines(tail, blocks);
+    // Figurene og turtle-tegningen fra samme kjøring, under utskriften, i den rekkefølgen de ble laget.
+    for (const image of program.images) {
+      const picture = pythonImages.get(image);
+      if (picture === undefined) continue;
+      if (picture === null) {
+        blocks.push({
+          node: el(
+            <p class="d-answer d-outdated">
+              {image.alt} ({t("delivery.imageBroken")})
+            </p>,
+          ),
+        });
+        continue;
+      }
+      const box = document.createElement("div");
+      box.className = "d-pyimage";
+      box.append(picture);
+      blocks.push({ node: box });
+    }
   }
   sheetPart(null);
   pythonPart(null);
@@ -543,6 +576,32 @@ export default function DeliveryPages(props: {
         pictures.set(section, picture);
       }
     }
+    // Figurene fra Python-kjøringene, også de som hører til oppgaver som ikke er valgt.
+    const pythonImages: PythonImages = new Map();
+    for (const task of view.tasks) {
+      for (const program of task.python ?? []) {
+        for (const image of program.images) {
+          if (mine !== run) return;
+          try {
+            const picture = new Image();
+            picture.alt = image.alt;
+            picture.src = await pythonImageUrl(task.source, program.letter, image.id);
+            // En PNG som har gyldig hode, men ikke lar seg dekode, stopper ikke de andre sidene.
+            pythonImages.set(
+              image,
+              await picture.decode().then(
+                () => picture,
+                () => null,
+              ),
+            );
+          } catch (reason) {
+            // Er bildet byttet ut av en nyere kjøring, kommer en ny visning og en ny oppdeling.
+            if (!(reason instanceof EngineFailure && reason.error.code === "python.imageGone"))
+              throw reason;
+          }
+        }
+      }
+    }
     if (mine !== run) return;
     dispose?.();
     host.textContent = "";
@@ -551,7 +610,7 @@ export default function DeliveryPages(props: {
       createRoot((done) => {
         dispose = done;
         const blocks = [
-          ...view.tasks.flatMap((task) => taskBlocks(task, pictures)),
+          ...view.tasks.flatMap((task) => taskBlocks(task, pictures, pythonImages)),
           ...(view.casLogAttached ? logBlocks(view) : []),
         ];
         return { owner: getOwner(), blocks };
