@@ -116,7 +116,7 @@ fn scan_into(state: &State, expr: &Expr, bound: &Names, sliders: bool, out: &mut
                 let mut inner = bound.clone();
                 inner.extend(variables);
                 // Ukjente i likninger er parametre i svaret, ikke glidere.
-                let mut own = sliders && !matches!(kind, Family::Solve | Family::NumericSolve);
+                let mut own = sliders && kind != Family::Solve;
                 // Med betingelser er løsningen en kurve, og parametrene glidere.
                 if kind == Family::Ode {
                     own &= args.iter().skip(1).any(|a| !matches!(a, Expr::Symbol(_)));

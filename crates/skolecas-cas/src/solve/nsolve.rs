@@ -1,172 +1,11 @@
 //! Numeriske løsninger (søkene ligger i `skolecas-num`).
 
-use std::time::Duration;
-
 use super::*;
-use crate::{budget, decimal};
-
-/// Så lenge den eksakte veien får prøve før `NLøs` går over til det numeriske søket.
-const EXACT_LIMIT: Duration = Duration::from_millis(1500);
-
-/// Løsningene `Løs` finner eksakt, som desimaltall i samme form som det numeriske søket gir. `None`
-/// når den eksakte veien feiler, går ut på tid, bare gir et delvis svar eller et søk som ikke er
-/// bevist (da gjør kalleren det numeriske søket), eller når svaret er periodisk uten intervall.
-///
-/// Kjører i sitt eget budsjett med en kort tidsgrense: går tiden ut her, har det numeriske søket
-/// fortsatt hele budsjettet. Merkene om tilnærming og ufullstendig søk settes tilbake, så et
-/// forkastet forsøk ikke farger svaret.
-pub(crate) fn exact_first(
-    expr: &Expr,
-    vars: &[String],
-    range: Option<(f64, f64)>,
-) -> Result<Option<Vec<Solution>>> {
-    let approximated = budget::peek_approximated();
-    let incomplete = budget::take_incomplete();
-    // Kommandoene kjører allerede i ett budsjett: uten `outside` ville forsøket spist av det, og
-    // gått det tomt, hadde det numeriske søket fått `TooLarge` uten å ha regnet.
-    let found = budget::outside(|| {
-        budget::with_time_limit(EXACT_LIMIT, || budget::run(&[expr], || exact(expr, vars, range)))
-    });
-    budget::set_approximated(approximated);
-    budget::take_incomplete();
-    if incomplete {
-        budget::mark_incomplete();
-    }
-    match found {
-        Ok(found) => Ok(found),
-        // Uendelig mange løsninger er et bevist svar, ikke noe søket skal prøve på nytt.
-        Err(CasError::Unsupported(m)) if m.code == "cas.verySolutions" => {
-            Err(CasError::Unsupported(m))
-        }
-        Err(_) => Ok(None),
-    }
-}
-
-fn exact(expr: &Expr, vars: &[String], range: Option<(f64, f64)>) -> Result<Option<Vec<Solution>>> {
-    match as_equations(expr) {
-        Expr::List(items) if items.len() > 1 => {
-            if range.is_some() {
-                Ok(None)
-            } else {
-                exact_system(&items, vars)
-            }
-        }
-        Expr::List(items) if items.len() == 1 => {
-            exact_equation(&items[0], &unknown(&items[0], vars)?, range)
-        }
-        e => {
-            let var = unknown(&e, vars)?;
-            exact_equation(&e, &var, range)
-        }
-    }
-}
-
-/// Verdien som flyttall: eksakte algebraiske tall regnes med høy presisjon først, så
-/// `10^7 - sqrt(10^14 - 1)` ikke mister sifre.
-fn value_of(node: &Node) -> Option<f64> {
-    precise::evaluate(node)
-        .and_then(|r| r.to_f64())
-        .or_else(|| numeric::value(node))
-        .filter(|v| v.is_finite())
-}
-
-fn exact_equation(
-    expr: &Expr,
-    var: &str,
-    range: Option<(f64, f64)>,
-) -> Result<Option<Vec<Solution>>> {
-    if is_inequality(expr) || expr.free_symbols().iter().any(|s| s != var) {
-        return Ok(None);
-    }
-    let roots = match range {
-        None => equation(expr, var, Domain::Real)?,
-        Some((a, b)) if a.is_finite() && b.is_finite() && a < b => {
-            equation_between(expr, var, a, b)?
-        }
-        Some(_) => return Ok(None),
-    };
-    // En periodisk familie uten intervall er uendelig mange løsninger: der gjelder dagens melding.
-    if range.is_none() && (roots.all || roots.list.iter().any(|r| r.param.is_some())) {
-        return unsupported(msg!("cas.verySolutions"));
-    }
-    // Røtter som bare er funnet av et søk, er ikke bevist; det gjør det numeriske søket bedre.
-    if roots.all || roots.list.iter().any(|r| r.param.is_some() || !(r.exact || r.proven)) {
-        return Ok(None);
-    }
-    let mut values = Vec::new();
-    for root in &roots.list {
-        let Some(v) = value_of(&root.value) else { return Ok(None) };
-        match range {
-            Some((a, b)) => {
-                let slack = 4.0 * f64::EPSILON * a.abs().max(b.abs()).max(1.0);
-                if v >= a - slack && v <= b + slack {
-                    values.push(v.clamp(a, b));
-                }
-            }
-            None => values.push(v),
-        }
-    }
-    values.sort_by(f64::total_cmp);
-    values.dedup();
-    Ok(Some(values.into_iter().map(|v| numeric_solution(var, v)).collect::<Result<_>>()?))
-}
-
-fn exact_system(items: &[Expr], vars: &[String]) -> Result<Option<Vec<Solution>>> {
-    let vars = if vars.is_empty() { system_variables(items) } else { vars.to_vec() };
-    if vars.len() != items.len() || vars.len() > 3 {
-        return Ok(None);
-    }
-    let solutions =
-        solve_assuming(&Expr::List(items.to_vec()), &vars, Domain::Real, &Assumptions::default())?;
-    let mut points = Vec::new();
-    for solution in solutions {
-        if matches!(solution, Solution::All { .. }) {
-            return unsupported(msg!("cas.verySolutions"));
-        }
-        let Solution::Values { values, exact: true, conditions } = solution else {
-            return Ok(None);
-        };
-        if !conditions.is_empty() {
-            return Ok(None);
-        }
-        // En variabel som kan velges fritt, eller som står igjen i en annen, gir uendelig mange punkter.
-        let free = values.len() != vars.len()
-            || values.iter().any(|(_, e)| e.free_symbols().iter().any(|s| vars.contains(s)));
-        if free {
-            return unsupported(msg!("cas.verySolutions"));
-        }
-        let mut point = Vec::new();
-        for var in &vars {
-            let Some((_, e)) = values.iter().find(|(v, _)| v == var) else { return Ok(None) };
-            // Samme presise regning som for enkeltlikninger, så en liten koordinat som
-            // `500000 - sqrt(250000000000 - 1)` ikke mister sifre.
-            let precise = convert::from_expr(e).ok().and_then(|n| value_of(&n));
-            match precise.map_or_else(|| eval_f64(e, &EmptyEnv).ok(), Some) {
-                Some(v) if v.is_finite() => point.push(v),
-                _ => return Ok(None),
-            }
-        }
-        points.push(point);
-    }
-    points.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
-    points.dedup();
-    points
-        .into_iter()
-        .map(|p| {
-            let values = vars
-                .iter()
-                .zip(p)
-                .map(|(v, x)| Ok((v.clone(), decimal::decimal_expr(x, 17)?)))
-                .collect::<Result<Vec<_>>>()?;
-            Ok(Solution::Values { values, exact: false, conditions: Vec::new() })
-        })
-        .collect::<Result<Vec<_>>>()
-        .map(Some)
-}
+use crate::budget;
 
 pub(super) fn numeric_solution(var: &str, v: f64) -> Result<Solution> {
     Ok(Solution::Values {
-        values: vec![(var.to_owned(), decimal::decimal_expr(v, 17)?)],
+        values: vec![(var.to_owned(), Root::displayed(v)?)],
         exact: false,
         conditions: Vec::new(),
     })
@@ -315,7 +154,7 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
                 .zip(p)
                 .map(|(v, x)| {
                     let x = if x.abs() < 1e-11 { 0.0 } else { x };
-                    Ok((v.clone(), decimal::decimal_expr(x, 17)?))
+                    Ok((v.clone(), Root::displayed(x)?))
                 })
                 .collect::<Result<Vec<_>>>()?;
             Ok(Solution::Values { values, exact: false, conditions: Vec::new() })

@@ -159,7 +159,7 @@ fn graph_points_and_the_interval_search_agree_on_well_behaved_functions() {
         let graph =
             skolecas_cas::graph_points(skolecas_cas::Wanted::Roots, &f, "x", Some((-10.0, 10.5)));
         let graph_xs: Vec<f64> = graph.points.iter().map(|p| p.x).collect();
-        let motor: Vec<f64> = skolecas_cas::nsolve_interval(&f, "x", -10.0, 10.5)
+        let motor: Vec<f64> = skolecas_cas::numeric_search_between(&f, "x", -10.0, 10.5)
             .unwrap_or_else(|e| panic!("{text}: {e}"))
             .iter()
             .map(|s| match s {
@@ -192,7 +192,7 @@ fn roots_of_a_product_include_the_roots_of_its_factors() {
     ];
     let solve = |text: &str| -> Option<Vec<f64>> {
         let e = p(text);
-        let list = skolecas_cas::nsolve_interval(&e, "x", -4.0, 4.5).ok()?;
+        let list = skolecas_cas::numeric_search_between(&e, "x", -4.0, 4.5).ok()?;
         Some(
             list.iter()
                 .filter_map(|s| match s {

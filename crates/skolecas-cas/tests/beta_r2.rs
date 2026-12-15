@@ -46,18 +46,18 @@ fn counts_with_expression_bounds() {
         ("Løs(AritmetiskLedd(3, 4, 2n) = 41)", "cas.countNotWhole"),
         // To gyldige grenser, 2n = 3 og 2n = 6: ingen av dem faller bort.
         ("Løs(Sum(k - 5; k, 1, 2n) = -9; n)", "{n = 3/2, n = 3}"),
-        ("NLøs(AritmetiskLedd(3, 4, 2n) = 43; n)", "{n = 11/2}"),
-        ("NLøs(Sum(k - 5; k, 1, 2n) = -9; n)", "{n = 3/2, n = 3}"),
+        ("Løs(AritmetiskLedd(3, 4, 2n) = 43; n)", "{n = 11/2}"),
+        ("Løs(Sum(k - 5; k, 1, 2n) = -9; n)", "{n = 3/2, n = 3}"),
         // Rettingsrunde 2: av de eksakte kandidatene ±10^-7 gjelder den nærmeste roten innenfor
         // søkeintervallet, ikke den første.
-        ("NLøs(AritmetiskLedd(1, 1, (10000000n)^2) = 1, 0 <= n <= 1; n)", "{n = 1/10000000}"),
-        ("NLøs(AritmetiskLedd(1, 1, (10000000n)^2) = 1, -1 <= n <= 0; n)", "{n = -1/10000000}"),
+        ("Løs(AritmetiskLedd(1, 1, (10000000n)^2) = 1, 0 <= n <= 1; n)", "{n = 1/10000000}"),
+        ("Løs(AritmetiskLedd(1, 1, (10000000n)^2) = 1, -1 <= n <= 0; n)", "{n = -1/10000000}"),
         ("Løs(Sum(k; k, 0, n - 1) = 10; n)", "{n = 5}"),
         ("Løs(Sum(k; k, 0, n - 1) = 15; n)", "{n = 6}"),
         ("Løs(Sum(2^k; k, 0, n - 1) = 30; n)", "cas.countNotWhole"),
         ("Løs(Sum(2^k; k, 0, n - 1) = 31; n)", "{n = 5}"),
-        ("NLøs(Sum(k; k, 1, 2n) = 55; n)", "{n = 5}"),
-        ("NLøs(Sum(k; k, 0, n - 1) = 10; n)", "{n = 5}"),
+        ("Løs(Sum(k; k, 1, 2n) = 55; n)", "{n = 5}"),
+        ("Løs(Sum(k; k, 0, n - 1) = 10; n)", "{n = 5}"),
     ]);
 }
 
@@ -105,8 +105,8 @@ fn systems_keep_the_domain() {
 #[test]
 fn numeric_counts_are_checked_exactly() {
     table(&[
-        ("NLøs(GeometriskSum(1, 2, n) = 2^30; n)", "cas.countNotWhole"),
-        ("NLøs(GeometriskSum(1, 2, n) = 2^30 - 1; n)", "{n = 30}"),
+        ("Løs(GeometriskSum(1, 2, n) = 2^30; n)", "cas.countNotWhole"),
+        ("Løs(GeometriskSum(1, 2, n) = 2^30 - 1; n)", "{n = 30}"),
     ]);
 }
 

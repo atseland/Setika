@@ -106,7 +106,7 @@ fn roots_following_endless_poles_are_refused() {
         "x = ln(sin(x)) + 3",
     ] {
         assert!(solve(text).is_err(), "{text}");
-        assert!(skolecas_cas::nsolve(&p(text), &["x".into()]).is_err(), "NLøs: {text}");
+        assert!(skolecas_cas::numeric_search(&p(text), &["x".into()]).is_err(), "NLøs: {text}");
     }
     // Er definisjonsmengden eller røttene begrenset, gis svaret fortsatt.
     for (text, count) in [("sqrt(25 - x^2) = cot(x)", 4), ("x^2 + 1/sin(x)^2 = 4", 4)] {
@@ -128,7 +128,8 @@ fn slow_divergence_with_a_small_factor() {
 fn cusp_roots_are_found() {
     assert_eq!(zeros("abs((x + 2) nroot(x, 3))"), ["x = -2", "x = 0"]);
     assert_eq!(zeros("abs(nroot(x^2 - 2, 3))"), ["x = -1.41421356237", "x = 1.41421356237"]);
-    let found = skolecas_cas::nsolve_interval(&p("abs((x + 2) nroot(x, 3)) = 0"), "x", -5.0, 5.0);
+    let found =
+        skolecas_cas::numeric_search_between(&p("abs((x + 2) nroot(x, 3)) = 0"), "x", -5.0, 5.0);
     assert_eq!(found.unwrap().len(), 2);
     // Et hull i et irrasjonalt punkt er ingen rot, heller ikke når flyttallet nærmest hullet gir
     // uttrykket en verdi.
@@ -140,7 +141,7 @@ fn cusp_roots_are_found() {
         ("sin(x)/(x - pi) = 0", 1.0, 5.0),
     ] {
         // En feil eller den bevist tomme mengden; aldri et punkt.
-        let found = skolecas_cas::nsolve_interval(&p(text), "x", a, b);
+        let found = skolecas_cas::numeric_search_between(&p(text), "x", a, b);
         assert!(found.as_ref().map_or(true, Vec::is_empty), "{text}: {found:?}");
     }
     // Der resten av uttrykket ikke har en verdi, er det ingen rot.

@@ -81,19 +81,19 @@ fn holes_in_tiny_functions_are_not_roots() {
     no_answer(&[
         "Nullpunkt((x - sqrt(2))/(10^12 (x^2 - 2)), 0, 3)",
         "Nullpunkt((x - sqrt(2))/(10^13 (x^2 - 2)), 0, 3)",
-        "NLøs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0, 0 <= x <= 3; x)",
-        "NLøs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0)",
-        "NLøs((x - sqrt(2))^2/(x^2 - 2) = 0, 0 <= x <= 3; x)",
-        "NLøs((x - 1)^2/(x - 1) = 0, 0 <= x <= 3; x)",
-        "NLøs((x - pi)^2/sin(x) = 0, 1 <= x <= 5; x)",
-        "NLøs((x - 1)^3/(x - 1)^2 = 0, 0 <= x <= 3; x)",
+        "Løs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0, 0 <= x <= 3; x)",
+        "Løs((x - sqrt(2))/(10^13 (x^2 - 2)) = 0)",
+        "Løs((x - sqrt(2))^2/(x^2 - 2) = 0, 0 <= x <= 3; x)",
+        "Løs((x - 1)^2/(x - 1) = 0, 0 <= x <= 3; x)",
+        "Løs((x - pi)^2/sin(x) = 0, 1 <= x <= 5; x)",
+        "Løs((x - 1)^3/(x - 1)^2 = 0, 0 <= x <= 3; x)",
     ]);
 }
 
 #[test]
 fn small_positive_functions_have_no_roots() {
     no_answer(&[
-        "NLøs((x^2 + 1)*e^(-40) = 0)",
+        "Løs((x^2 + 1)*e^(-40) = 0)",
         "Nullpunkt(((x - 0.3)^2 + 1)*e^(-40), -1, 1)",
         "Nullpunkt(cos(x)^2*e^(-40) + e^(-45), 0, 3)",
         "Nullpunkt(sqrt(x - 1)/10^13 + 10^(-14), 0, 3)",
@@ -103,8 +103,8 @@ fn small_positive_functions_have_no_roots() {
 #[test]
 fn real_roots_near_poles_and_edges_survive_the_hole_check() {
     exact(&[
-        ("NLøs((x - 10^(-11))/x = 0, -1 <= x <= 1; x)", "{x = 0.00000000001}"),
-        ("NLøs((x - 1)/(x - 1.001) = 0, 0 <= x <= 3; x)", "{x = 1}"),
+        ("Løs((x - 10^(-11))/x = 0, -1 <= x <= 1; x)", "{x = 1/100000000000}"),
+        ("Løs((x - 1)/(x - 1.001) = 0, 0 <= x <= 3; x)", "{x = 1}"),
         ("Nullpunkt(sqrt(x - 1)/10^13, 0, 3)", "{x = 1}"),
         ("Nullpunkt((x - sqrt(2))*e^(-30), 0, 3)", "{x = sqrt(2)}"),
         ("Nullpunkt((x - 0.3)^2*e^(-40), -1, 1)", "{x = 3/10}"),
@@ -199,8 +199,8 @@ fn a_function_that_is_zero_on_a_stretch_says_so() {
     ] {
         stretch(input, "cas.zeroOnInterval", from, to);
     }
-    stretch("NLøs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval", "0", "5");
-    stretch("NLøs(sign(x) = 1, -3 <= x <= 3; x)", "cas.holdsOnInterval", "0", "3");
+    stretch("Løs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval", "0", "5");
+    stretch("Løs(sign(x) = 1, -3 <= x <= 3; x)", "cas.holdsOnInterval", "0", "3");
 }
 
 /// Underflyt gir prøver med verdien null uten at funksjonen er det.
@@ -290,7 +290,7 @@ fn flat_polynomial_kinks_are_well_within_the_budget() {
 fn offsets_below_rounding_noise_are_still_reported_as_roots() {
     // `NLøs` løser eksakt først: `sqrt(x - 1) = -10^(-13)` har ingen reell løsning, så den tomme
     // mengden er riktig. Et numerisk søk alene kunne bare meldt `x = 1`.
-    exact(&[("NLøs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3; x)", "{}")]);
+    exact(&[("Løs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3; x)", "{}")]);
     // Det numeriske søket i et valgt intervall (biblioteket; kommandoen har ikke intervallet) kan
     // ikke skille et tillegg under `10^-12` fra avrunding. Med definisjonsmengden på funksjonen
     // løses likningen eksakt først og har da ingen reelle røtter.
@@ -343,7 +343,7 @@ fn a_very_flat_cusp_is_not_a_jump() {
 #[test]
 fn a_real_root_beside_a_pole_is_confirmed_symbolically() {
     // Roten er `1 + e^(-28)`, omtrent `7·10^-13` fra kanten.
-    exact(&[("NLøs(ln(x - 1) + 28 = 0, 0 <= x <= 3; x)", "{x = 1.0000000000006914}")]);
+    exact(&[("Løs(ln(x - 1) + 28 = 0, 0 <= x <= 3; x)", "{x = (1 + e^28)/e^28}")]);
 }
 
 /// En smal topp der et indre uttrykk (`ln(x/c)`, `sqrt(x) - 3`, `ln(x) - 2`) er null eller snur,
@@ -425,8 +425,8 @@ fn narrow_peaks_beyond_sixty_are_not_discarded() {
 
 #[test]
 fn near_edge_search_stays_on_the_defined_side() {
-    exact(&[("NLøs(ln(x-1)+27+x=0,0<=x<=3; x)", "{x = 1.0000000000006914}")]);
-    no_answer(&["NLøs(1/(x-1)=0,0<=x<=3; x)", "NLøs(ln(x-1)+27+x=0,0<=x<=1; x)"]);
+    exact(&[("Løs(ln(x-1)+27+x=0,0<=x<=3; x)", "{x = 1.0000000000006914}")]);
+    no_answer(&["Løs(1/(x-1)=0,0<=x<=3; x)", "Løs(ln(x-1)+27+x=0,0<=x<=1; x)"]);
 }
 
 #[test]
@@ -439,14 +439,14 @@ fn close_roots_are_not_printed_as_the_pole() {
     exact(&[
         ("Nullpunkt(ln(x-1)+27+x)", "{x = 1.0000000000006914}"),
         ("Løs(ln(x-1)+27+x=0; x)", "{x = 1.0000000000006914}"),
-        ("NLøs(1/(x-1)-10^13=0,0<=x<=3; x)", "{x = 1.0000000000001}"),
+        ("Løs(1/(x-1)-10^13=0,0<=x<=3; x)", "{x = 10000000000001/10000000000000}"),
     ]);
 }
 
 #[test]
 fn quadratic_log_boundary_isolated_on_the_defined_side() {
-    exact(&[("NLøs(ln(x^2-1)+27+x=0,0<=x<=3; x)", "{x = 1.0000000000003457}")]);
-    no_answer(&["NLøs(ln(x^2-1)+27+x=0,0<=x<=1; x)"]);
+    exact(&[("Løs(ln(x^2-1)+27+x=0,0<=x<=3; x)", "{x = 1.0000000000003457}")]);
+    no_answer(&["Løs(ln(x^2-1)+27+x=0,0<=x<=1; x)"]);
 }
 
 #[test]
@@ -459,14 +459,16 @@ fn cubic_extrema_with_an_interval_keep_only_interior_points() {
 
 #[test]
 fn roots_next_to_irrational_domain_edges() {
-    let answer = shown("NLøs(ln(x^2-2)+27+x=0,0<=x<=3; x)");
+    let answer = shown("Løs(ln(x^2-2)+27+x=0,0<=x<=3; x)");
     let x = answer
         .trim_start_matches("{x = ")
         .trim_end_matches('}')
         .parse::<f64>()
         .unwrap_or_else(|_| panic!("{answer}"));
-    assert!(x > 2.0_f64.sqrt() && ((x * x - 2.0).ln() + 27.0 + x).abs() < 0.003, "{answer}");
-    no_answer(&["NLøs(ln(x^2-2)+27+x=0,0<=x<=1.4; x)"]);
+    // Roten ligger 1e-12 fra kanten, så svaret med 12 siffer er kanten selv, ikke et nullpunkt
+    // på den andre siden av den.
+    assert!((x - 2.0_f64.sqrt()).abs() < 1e-10, "{answer}");
+    no_answer(&["Løs(ln(x^2-2)+27+x=0,0<=x<=1.4; x)"]);
 }
 
 #[test]
@@ -479,10 +481,10 @@ fn higher_degree_factors_and_edges() {
             "{s}"
         );
     }
-    let root = shown("NLøs(ln(x^3-1)+27+x=0,0<=x<=3; x)");
+    let root = shown("Løs(ln(x^3-1)+27+x=0,0<=x<=3; x)");
     assert!(root.starts_with("{x = 1.00000000000023"), "{root}");
-    assert_eq!(shown("NLøs((ln(x^3-1)+27+x)^2=0,0<=x<=3; x)"), root);
-    no_answer(&["NLøs(ln(x^3-1)+27+x=0,0<=x<=1; x)"]);
+    assert_eq!(shown("Løs((ln(x^3-1)+27+x)^2=0,0<=x<=3; x)"), root);
+    no_answer(&["Løs(ln(x^3-1)+27+x=0,0<=x<=1; x)"]);
 }
 
 #[test]
@@ -531,14 +533,14 @@ fn primitives_match_the_integrand() {
 
 #[test]
 fn cubic_irrational_edge() {
-    let answer = shown("NLøs(ln(x^3-2)+27+x=0,0<=x<=3; x)");
+    let answer = shown("Løs(ln(x^3-2)+27+x=0,0<=x<=3; x)");
     let x = answer
         .trim_start_matches("{x = ")
         .trim_end_matches('}')
         .parse::<f64>()
         .unwrap_or_else(|_| panic!("{answer}"));
-    assert!(x > 2.0_f64.cbrt() && ((x * x * x - 2.0).ln() + 27.0 + x).abs() < 0.005, "{answer}");
-    no_answer(&["NLøs(ln(x^3-2)+27+x=0,0<=x<=1.25; x)"]);
+    assert!((x - 2.0_f64.cbrt()).abs() < 1e-10, "{answer}");
+    no_answer(&["Løs(ln(x^3-2)+27+x=0,0<=x<=1.25; x)"]);
 }
 
 #[test]

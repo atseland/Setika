@@ -160,8 +160,7 @@ impl Lookup for Scope<'_> {
 /// Kommandoen en knapp utfører; `None` for knappene som bare regner ut.
 pub(crate) fn command_of(mode: CasMode) -> Option<CasOp> {
     Some(match mode {
-        CasMode::Solve => CasOp::Solve,
-        CasMode::NSolve => CasOp::NumericSolve,
+        CasMode::Solve | CasMode::NSolve => CasOp::Solve,
         CasMode::Factor => CasOp::Factor,
         CasMode::Expand => CasOp::Expand,
         CasMode::Derivative => CasOp::Derivative,
@@ -204,6 +203,17 @@ pub(crate) fn decimal_of(degrees: bool, read: &Expr) -> skolecas_cas::Result<Exp
 /// Raden slik knappen gjør den om til en kommando. En definisjon beholder navnet utenpå.
 pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
     let Some(op) = command_of(mode) else { return expr.clone() };
+    let solved = solving(op, expr);
+    // `NLøs`-knappen gir løsningene som tall: `NLøs` er samme kommando som `Løs`, så tallene
+    // kommer fra `Numerisk`, som med numerisk modus (A9, brukerens valg 2026-12-15).
+    match mode {
+        CasMode::NSolve => Expr::call(commands::norwegian(Op::Cas(CasOp::Numeric)), vec![solved]),
+        _ => solved,
+    }
+}
+
+/// Raden som kommandoen `op`.
+fn solving(op: CasOp, expr: &Expr) -> Expr {
     // En rad som allerede er kommandoen, pakkes ikke inn to ganger.
     let asked = match expr {
         Expr::Assign { params: None, pieces, .. } => &pieces[0].value,
@@ -215,9 +225,7 @@ pub(crate) fn with_command(mode: CasMode, expr: &Expr) -> Expr {
     let command = commands::norwegian(Op::Cas(op));
     match expr {
         Expr::Assign { params: Some(_), .. } => Expr::call(command, vec![expr.clone()]),
-        other if matches!(op, CasOp::Solve | CasOp::NumericSolve) => {
-            Expr::call(command, vec![equation(other)])
-        }
+        other if op == CasOp::Solve => Expr::call(command, vec![equation(other)]),
         Expr::Assign { pieces, .. } => Expr::call(command, vec![pieces[0].value.clone()]),
         other => Expr::call(command, vec![other.clone()]),
     }

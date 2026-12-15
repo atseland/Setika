@@ -6,7 +6,6 @@ use super::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Family {
     Solve,
-    NumericSolve,
     Derivative,
     Integral,
     Substitute,
@@ -23,7 +22,6 @@ pub(super) enum Family {
 pub(super) fn family(name: &str) -> Option<Family> {
     Some(match cas::command_op(name)? {
         CasOp::Solve | CasOp::ComplexSolve => Family::Solve,
-        CasOp::NumericSolve => Family::NumericSolve,
         CasOp::Derivative => Family::Derivative,
         // `Taylor(f; x, a, n)`: variabelen settes ikke inn.
         CasOp::Integral | CasOp::Taylor => Family::Integral,
@@ -68,10 +66,10 @@ pub(super) fn family(name: &str) -> Option<Family> {
     })
 }
 
-/// Er uttrykket en løsning av en likning, `Løs(…)`, `NLøs(…)` eller `KLøs(…)`?
+/// Er uttrykket en løsning av en likning, `Løs(…)`, `NLøs(…)` (samme kommando) eller `KLøs(…)`?
 pub(crate) fn is_solution(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, .. }
-        if matches!(family(name), Some(Family::Solve | Family::NumericSolve)))
+        if family(name) == Some(Family::Solve))
 }
 
 pub(super) fn series(name: &str, args: &[Expr]) -> Option<Series> {
@@ -216,7 +214,7 @@ pub(super) fn symbols_in(e: &Expr) -> Vec<String> {
 /// `Løs(likninger, betingelser; ukjente)` har de ukjente som valg etter semikolonet.
 pub(super) fn command_view(kind: Family, args: &[Expr]) -> std::borrow::Cow<'_, [Expr]> {
     match Expr::call_groups("", args) {
-        (main, Some(options)) if matches!(kind, Family::Solve | Family::NumericSolve) => {
+        (main, Some(options)) if kind == Family::Solve => {
             let unknowns = match options {
                 [one] => one.clone(),
                 many => Expr::List(many.to_vec()),
@@ -247,7 +245,6 @@ pub(super) fn command_variables(
         // `Løs(likning, x, antakelse)`.
         (Family::Solve, 3..) => at(1),
         (Family::Derivative, 3) => at(1),
-        (Family::NumericSolve, 2..) => at(1),
         (Family::Integral, 2 | 4) => at(1),
         (Family::Substitute, 3) if matches!(args[1], Expr::Symbol(_)) => at(1),
         (Family::Substitute, 2..) => args[1..].iter().flat_map(symbols_in).collect(),

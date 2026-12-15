@@ -5,26 +5,6 @@ use super::*;
 pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Cas,
-        &["NLøs", "NSolve"],
-        &[
-            f(SYM, &["Likning"]),
-            f(SYM, &["Likning", "Antakelse"]),
-            f(SYM, signature::NUMERIC_SOLVE),
-        ],
-        [
-            "Løser en likning numerisk, eventuelt innenfor et område gitt som betingelse: NLøs(sin(x) = 0.5, 6 <= x <= 12).",
-            "Løyser ei likning numerisk, eventuelt innanfor eit område gitt som vilkår: NLøs(sin(x) = 0.5, 6 <= x <= 12).",
-            "Solves an equation numerically, optionally within a range given as a condition: NSolve(sin(x) = 0.5, 6 <= x <= 12).",
-        ],
-        &[
-            ex(SYM, "NLøs(cos(x) = x)"),
-            ex(SYM, "NLøs(x^3 = 20, 0 <= x <= 5)"),
-            ex(SYM, "NLøs(sin(x) = 0.5, 6 <= x <= 12)"),
-        ],
-    )
-    .hidden(&["NLos"]),
-    command(
-        Category::Cas,
         &["KLøs", "CSolve"],
         &[f(C | K, &["Likning"]), f(C | K, signature::COMPLEX_SOLVE)],
         [

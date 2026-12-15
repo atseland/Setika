@@ -1,4 +1,4 @@
-//! U1 for `Løs` og `NLøs`: de ukjente står etter semikolon, og søkeområdet er en betingelse i
+//! U1 for `Løs` (`NLøs` er et annet navn på den): de ukjente står etter semikolon, og søkeområdet er en betingelse i
 //! settet. Formene med variabel eller intervall som kommaledd er feil med en melding.
 
 use skolecas_cas::{CasError, Mode, eval_command};
@@ -36,12 +36,13 @@ fn the_old_forms_are_errors_with_a_message() {
 }
 
 #[test]
-fn nsolve_takes_its_range_as_a_condition() {
-    let found = shown("NLøs(sin(x) = 0.5, 6 <= x <= 12)");
-    assert!(found.contains("x = 6.8067"), "{found}");
-    let found = shown("NLøs({x^3 - x = 0.2, x >= 0.5, x <= 2})");
+fn nlos_is_los_and_takes_its_range_as_a_condition() {
+    assert_eq!(shown("NLøs(sin(x) = 0.5, 6 <= x <= 12)"), shown("Løs(sin(x) = 0.5, 6 <= x <= 12)"));
+    let found = shown("Løs(sin(x) = 0.5, 6 <= x <= 12)");
+    assert_eq!(found, "{x = 13*π/6, x = 17*π/6}");
+    let found = shown("Løs({x^3 - x = 0.2, x >= 0.5, x <= 2})");
     assert!(!found.starts_with("FEIL"), "{found}");
-    assert_eq!(shown("NLøs(sin(x) = 0.5, x >= 6)"), "FEIL: cas.numericRange");
+    assert_eq!(shown("NLøs(sin(x) = 0.5, x >= 6)"), shown("Løs(sin(x) = 0.5, x >= 6)"));
 }
 
 #[test]

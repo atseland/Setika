@@ -159,7 +159,7 @@ fn substitution_outside_the_formula_is_not_an_empty_set() {
 fn known_values_in_sum_bounds() {
     check(&[
         (&["m := 12", "Løs(Sum(k; k, 1, m*n) = 300; n)"], "gives n = 2"),
-        (&["m := 12", "NLøs(Sum(k; k, 1, m*n) = 300; n)"], "approx n = 2"),
+        (&["m := 12", "NLøs(Sum(k; k, 1, m*n) = 300; n)"], "gives n = 2"),
         (&["Løs(Sum(k; k, 1, 12n) = 300; n)"], "gives n = 2"),
     ]);
 }

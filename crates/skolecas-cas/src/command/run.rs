@@ -3,7 +3,7 @@
 use super::*;
 use crate::PointKind;
 
-type Wrong<'a> = &'a dyn Fn() -> CasError;
+type Wrong<'a> = &'a (dyn Fn() -> CasError + Sync);
 
 pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> Result<Expr> {
     let first = args.first().ok_or_else(wrong)?;
@@ -27,7 +27,6 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
             crate::factor(first)
         }
         Command::Solve | Command::ComplexSolve => solve(command, first, rest, wrong),
-        Command::NumericSolve => numeric_solve(first, rest, wrong),
         Command::Derivative => derivative(first, rest, wrong),
         Command::Integral => integral(first, rest, wrong),
         Command::Substitute => substitute(first, rest, wrong),
@@ -100,18 +99,22 @@ fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
 }
 
 /// `Løs(likning)`, `Løs(likning; variabel)` og eventuelle antakelser eller et intervall etter det.
+/// Finner den eksakte veien ikke svar, søkes det numerisk (se [`numeric_fallback`]).
 fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (stripped, conditions) = lift_conditions(first);
     if !conditions.is_empty() {
-        // `Når(verdi, betingelse)` fra en rekke: verdien står i likningen, betingelsen følger med
-        // som en del av oppgaven, så løsninger der rekken divergerer forkastes.
+        // `Når(verdi, betingelse)` fra en rekke eller en funksjon med definisjonsmengde: verdien
+        // står i likningen, betingelsen følger med som en del av oppgaven, så løsninger der rekken
+        // divergerer eller funksjonen ikke er definert, forkastes.
         let combined = match stripped {
             Expr::List(mut items) => {
                 items.extend(conditions);
                 Expr::List(items)
             }
             other => {
-                conditions.into_iter().fold(other, |all, c| Expr::binary(BinaryOp::And, all, c))
+                let mut items = vec![other];
+                items.extend(conditions);
+                Expr::List(items)
             }
         };
         return solve(command, &combined, rest, wrong);
@@ -130,6 +133,98 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
     let extended =
         restriction.and_then(|(wrapper, domain)| restricted_solve(wrapper, rest, domain));
     let rest = extended.as_deref().unwrap_or(rest);
+    // Den eksakte veien har sitt eget budsjett: går det tomt (`TooLarge`), har det numeriske søket
+    // fortsatt sitt.
+    set_only_searched(false);
+    let exact = if command == Command::Solve {
+        crate::budget::outside(|| {
+            crate::budget::run(&[first], || solve_exact(command, first, rest, wrong))
+        })
+    } else {
+        solve_exact(command, first, rest, wrong)
+    };
+    // Er svaret bare tall funnet ved søk, er det ikke bevist: det grundigere numeriske søket får
+    // sjekke det (en rot like ved en pol kan ellers skrives som selve polen). Gir det ikke svar,
+    // står det første.
+    let exact = match exact {
+        Ok(found) if command == Command::Solve && take_only_searched() => {
+            let before = crate::budget::peek_approximated();
+            let again = crate::budget::outside(|| {
+                crate::budget::run(&[first], || numeric_fallback(first, rest))
+            });
+            match again {
+                Ok(better) => Ok(better),
+                // Finner det grundigere søket ingenting, er det første svaret ikke til å stole på
+                // (en «rot» på kanten av definisjonsmengden).
+                Err(e) if is_nothing_found(&e) => Err(e),
+                Err(_) => {
+                    crate::budget::set_approximated(before);
+                    Ok(found)
+                }
+            }
+        }
+        other => other,
+    };
+    match exact {
+        // Uendelig mange løsninger i et intervall: søket kan si hvor ulikheten holder.
+        Err(CasError::Unsupported(m))
+            if command == Command::Solve && m.code == msg!("cas.infinitelyManySolutions").code =>
+        {
+            let found = crate::budget::outside(|| {
+                crate::budget::run(&[first], || numeric_fallback(first, rest))
+            });
+            match found {
+                Err(CasError::Unsupported(stretch)) if &*stretch.code == "cas.holdsOnInterval" => {
+                    Err(CasError::Unsupported(stretch))
+                }
+                _ => Err(CasError::Unsupported(m)),
+            }
+        }
+        Err(e) if command == Command::Solve && numeric_fallback_applies(&e) => {
+            // Det numeriske søket får sitt eget budsjett: den eksakte veien kan ha brukt mye.
+            let found = crate::budget::outside(|| {
+                crate::budget::run(&[first], || numeric_fallback(first, rest))
+            });
+            found.map_err(|f| numeric_failure(e, f))
+        }
+        other => other,
+    }
+}
+
+/// Feilene der `Løs` går over til et numerisk søk: den eksakte veien ga opp (`CannotSolve`), brukte
+/// opp budsjettet sitt (`TooLarge`), eller fant uendelig mange løsninger det kan søkes i et intervall etter. En bevist tom løsningsmengde
+/// er et svar, ikke en feil, og kommer aldri hit.
+fn numeric_fallback_applies(e: &CasError) -> bool {
+    match e {
+        CasError::CannotSolve | CasError::TooLarge => true,
+        CasError::Unsupported(m) => m.code == msg!("cas.veryManySolutions").code,
+        _ => false,
+    }
+}
+
+/// Fant det numeriske søket ingenting (uten at det er et bevis for at løsningsmengden er tom)?
+fn is_nothing_found(e: &CasError) -> bool {
+    matches!(e, CasError::Unsupported(m)
+        if ["cas.noSolutionInInterval", "cas.noSolutionTryInterval", "cas.numericNoSolution"]
+            .contains(&&*m.code))
+}
+
+/// Feilen når heller det numeriske søket ikke ga svar. Et søk uten treff meldes som det
+/// (`noSolutionInInterval`: ikke et bevis for at løsningsmengden er tom), og en likning som holder
+/// på et helt stykke (`sign(x) = 1`) sier hvor; ellers gjelder feilen
+/// fra den eksakte veien.
+fn numeric_failure(exact: CasError, searched: CasError) -> CasError {
+    let holds_on_stretch = matches!(&searched, CasError::Unsupported(m)
+        if &*m.code == "cas.holdsOnInterval");
+    if (is_nothing_found(&searched) || holds_on_stretch) && matches!(exact, CasError::CannotSolve) {
+        searched
+    } else {
+        exact
+    }
+}
+
+/// Den eksakte veien: likningen, ulikheten eller systemet løst symbolsk.
+fn solve_exact(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (vars, extra) = match rest.split_first() {
         Some((v, extra)) => match variables(v) {
             Some(vars) => (vars, extra),
@@ -237,8 +332,13 @@ fn restricted_solve(wrapper: &Expr, rest: &[Expr], domain: &Expr) -> Option<Vec<
     })
 }
 
-fn numeric_solve(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
-    // `NLøs({x^3 - x = 0.2, x >= 0.5, x <= 2})`: betingelsene i listen hører til søkeområdet.
+/// Det numeriske søket `Løs` går over til når den eksakte veien ikke finner svar (A9, brukerens
+/// valg 2026-12-15). Svaret er tilnærmet, og søket som ikke finner noe, er ikke noe bevis: det
+/// gir en feil og aldri en tom løsningsmengde. Betingelser i likningen (`6 <= x <= 12`) er
+/// søkeområdet; mangler en grense, søkes det i [`crate::solve::SEARCHED`].
+fn numeric_fallback(first: &Expr, rest: &[Expr]) -> Result<Expr> {
+    let wrong = || CasError::CannotSolve;
+    // `Løs({x^3 - x = 0.2, x >= 0.5, x <= 2})`: betingelsene i listen hører til søkeområdet.
     let (split, inside) = match first {
         Expr::List(items) if items.iter().any(is_condition) => {
             let (conds, eqs): (Vec<_>, Vec<_>) = items.iter().cloned().partition(is_condition);
@@ -260,34 +360,94 @@ fn numeric_solve(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         },
         None => (Vec::new(), rest),
     };
-    if conditions.is_empty() {
-        return Ok(solutions(crate::nsolve(first, &vars)?));
-    }
-    // Søkeområdet er en betingelse i settet: `NLøs(sin(x) = 0.5, 6 <= x <= 12)`.
-    let all = conditions.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
-    let (Some(condition), Ok(var)) = (
-        all,
-        match vars.as_slice() {
-            [v] => Ok(v.clone()),
+    let flatten: Vec<Expr> = conditions
+        .iter()
+        .flat_map(|c| match c {
+            Expr::List(items) => items.clone(),
+            other => vec![other.clone()],
+        })
+        .collect();
+    let list = if flatten.is_empty() {
+        // Trappefunksjoner (`floor`) har hele intervaller av løsninger, som et søk uten intervall
+        // ikke finner.
+        if has_jumps(first) {
+            return Err(wrong());
+        }
+        crate::numeric_solve(first, &vars)?
+    } else {
+        let all = flatten.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::And, a, b));
+        let var = match vars.as_slice() {
+            [v] => v.clone(),
             [] => {
-                let mut free = conditions.iter().flat_map(Expr::free_symbols).collect::<Vec<_>>();
+                let mut free = flatten.iter().flat_map(Expr::free_symbols).collect::<Vec<_>>();
                 free.dedup();
                 match free.as_slice() {
-                    [v] => Ok(v.clone()),
-                    _ => Err(wrong()),
+                    [v] => v.clone(),
+                    _ => return Err(wrong()),
                 }
             }
-            _ => Err(wrong()),
-        },
-    ) else {
-        return Err(wrong());
+            _ => return Err(wrong()),
+        };
+        let Some(condition) = all else { return Err(wrong()) };
+        let bounds = skolecas_expr::domain::bounds(&condition, &var).map_err(|_| wrong())?;
+        let low = bounds.lower.map_or(Ok(crate::solve::SEARCHED.0), |b| real(&b.value))?;
+        let high = bounds.upper.map_or(Ok(crate::solve::SEARCHED.1), |b| real(&b.value))?;
+        let found = crate::numeric_solve_between(first, &var, low, high)?;
+        // Grensene i søket er lukkede; ulikhetene (`0 < x`) avgjør hvilke treff som blir stående.
+        let kept = within(found, &var, &condition);
+        if kept.is_empty() {
+            return Err(crate::solve::nothing_found(low, high));
+        }
+        kept
     };
-    let bounds = skolecas_expr::domain::bounds(&condition, &var).map_err(|_| wrong())?;
-    let (Some(low), Some(high)) = (bounds.lower, bounds.upper) else {
-        return unsupported(msg!("cas.numericRange"));
-    };
-    let list = crate::nsolve_interval(first, &var, real(&low.value)?, real(&high.value)?)?;
+    NUMERIC_USED.with(|used| used.set(true));
     Ok(solutions(list))
+}
+
+pub(super) fn set_only_searched(value: bool) {
+    ONLY_SEARCHED.with(|f| f.set(value));
+}
+
+fn take_only_searched() -> bool {
+    ONLY_SEARCHED.with(|f| f.replace(false))
+}
+
+/// Har uttrykket funksjoner med sprang (`floor`, `sign`)?
+fn has_jumps(e: &Expr) -> bool {
+    matches!(e, Expr::Call { name, .. } if crate::funcs::has_jumps(name))
+        || e.children().into_iter().any(has_jumps)
+}
+
+thread_local! {
+    /// Besto det siste svaret fra `solve_exact` bare av tall funnet ved søk?
+    static ONLY_SEARCHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Gikk siste `Løs` over til det numeriske søket? Telleregelen (`counts`) trenger å vite det.
+    static NUMERIC_USED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Nullstill merket for et nytt kall.
+pub(super) fn clear_numeric_used() {
+    NUMERIC_USED.with(|used| used.set(false));
+}
+
+/// Brukte kallet siden [`clear_numeric_used`] det numeriske søket?
+pub(super) fn numeric_used() -> bool {
+    NUMERIC_USED.with(std::cell::Cell::get)
+}
+
+/// Treffene som oppfyller `condition`; en betingelse som ikke kan avgjøres, holder treffet igjen.
+fn within(found: Vec<Solution>, var: &str, condition: &Expr) -> Vec<Solution> {
+    found
+        .into_iter()
+        .filter(|s| match s {
+            Solution::Values { values, .. } => values.iter().all(|(name, x)| {
+                name != var
+                    || crate::substitute(condition, var, x).ok().and_then(|c| crate::decide(&c))
+                        != Some(false)
+            }),
+            _ => true,
+        })
+        .collect()
 }
 
 fn derivative(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {

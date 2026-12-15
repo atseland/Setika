@@ -338,11 +338,11 @@ const EXPECTED: &[(&str, &str)] = &[
     ("Løs(sign(x - 2) <= 0; x)", "{x <= 2}"),
     ("Løs(sign(x) != 0; x)", "{x < 0, x > 0}"),
     ("Bytt(Løs(sqrt(x) = a; x); a = 3)", "x = 9"),
-    ("NLøs(x^2 = 4, 0 <= x <= 5; x)", "x = 2"),
-    ("NLøs(x^2 = 4, 0 <= x <= 5)", "x = 2"),
-    ("NLøs(x^2 = -1, -3 <= x <= 3; x)", "{}"),
+    ("Løs(x^2 = 4, 0 <= x <= 5; x)", "x = 2"),
+    ("Løs(x^2 = 4, 0 <= x <= 5)", "x = 2"),
+    ("Løs(x^2 = -1, -3 <= x <= 3; x)", "{}"),
     // Eksakt først: at likningen ikke har reelle røtter er bevist, ikke et søk uten treff.
-    ("NLøs(x^2 = -1)", "{}"),
+    ("Løs(x^2 = -1)", "{}"),
     ("Nullpunkt(x^2 + 1, -3, 3)", "{}"),
     ("Delbrøk(1/(x^2 - 1))", "-1/(2*(x + 1)) + 1/(2*(x - 1))"),
     ("Delbrøk(1/(x*(x - 1)^3))", "-1/x + 1/(x - 1) - 1/(x - 1)^2 + 1/(x - 1)^3"),
@@ -382,7 +382,7 @@ fn expected_answers() {
     assert_eq!(skolecas_cas::display_latex(&latex), r"\{x = v^{2} \text{ når } v \geq 0\}");
     // Den lagrede formen kan leses tilbake av tolken.
     assert_eq!(p(&to_text(&latex)), latex);
-    let message = command("NLøs(e^x = 2x, 0 <= x <= 5; x)").unwrap_err().to_string();
+    let message = command("Løs(e^x = 2x, 0 <= x <= 5; x)").unwrap_err().to_string();
     assert_eq!(
         message,
         "Fant ingen løsning i intervallet [0, 5] (numerisk søk – beviser ikke at det ikke \
@@ -529,7 +529,7 @@ const REGRESSIONS: &[(&str, &str)] = &[
     // Røtter på kanten av definisjonsmengden manglet i intervallsøk.
     ("Nullpunkt(sqrt(x) - x, -3.5, 7.25)", "{x = 0, x = 1}"),
     ("Nullpunkt(x*sqrt(4 - x^2), -3.5, 7.25)", "{x = -2, x = 0, x = 2}"),
-    ("NLøs(sqrt(x) = x)", "{x = 0, x = 1}"),
+    ("Løs(sqrt(x) = x)", "{x = 0, x = 1}"),
     // Betingelser som forenklingen fjerner, og en dobbeltrot med full presisjon.
     ("Nullpunkt(1/x^2 + 0 ln(x) - 5)", "{x = sqrt(5)/5}"),
     ("Ekstremalpunkt(abs(x^2 + 4x + 4) - 5, -5.5, 6.25)", "{Bunnpunkt = (-2, -5)}"),
@@ -552,7 +552,7 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(x^2 = 4, y > 0; x)",
     "Løs(x^2 = a, {a > 0, a < 0}; x)",
     // Et numerisk søk uten treff er ingen tom løsningsmengde.
-    "NLøs(e^x = 2x, 0 <= x <= 5; x)",
+    "Løs(e^x = 2x, 0 <= x <= 5; x)",
     "Nullpunkt(e^x - 2x)",
     "Nullpunkt(e^x - 2x, 0, 5)",
     "Delbrøk(1/(x^3 - 2))",
@@ -569,7 +569,6 @@ const MUST_REFUSE: &[&str] = &[
     "Løs(sin(5x)/sin(x) = 0)",
     "Løs(floor(x) > 2)",
     "KLøs(e^x = -1)",
-    "NLøs(sin(x) = 0)",
     "Nullpunkt(sin(x), 0, 100000)",
     "Grense(sin(2 pi x); inf)",
     "Grense(x sin(x); inf)",
@@ -678,7 +677,7 @@ fn ill_conditioned_polynomials() {
                 let expanded = skolecas_cas::expand(&p(inner)).map_err(|e| e.to_string())?;
                 let equation = Expr::equation(expanded, Expr::int(0));
                 let result = if numeric {
-                    skolecas_cas::nsolve(&equation, &["x".into()])
+                    skolecas_cas::numeric_search(&equation, &["x".into()])
                 } else {
                     skolecas_cas::solve(&equation, &["x".into()])
                 };
@@ -772,7 +771,7 @@ fn hostile_sizes() {
         "Deriver(x^x^x^x; x, 8)",
         "Integral(x^100000 e^x; x)",
         "Grense(x^100000/e^x; x, inf)",
-        "NLøs(sin(x^3) = 0, 0 <= x <= 1000000; x)",
+        "Løs(sin(x^3) = 0, 0 <= x <= 1000000; x)",
     ];
     let mut report = Report::new("ressursbruk");
     for input in jobs {
@@ -849,9 +848,11 @@ fn analysis() {
                 })
             });
         }
-        report.run(&format!("NLøs({s} = 1)"), move || {
+        report.run(&format!("Løs({s} = 1)"), move || {
             let e = p(&format!("{s} = 1"));
-            judged(skolecas_cas::nsolve(&e, &["x".into()]), |v| oracle::equation(&e, "x", &v))
+            judged(skolecas_cas::numeric_search(&e, &["x".into()]), |v| {
+                oracle::equation(&e, "x", &v)
+            })
         });
     }
     for (s, a, b) in [

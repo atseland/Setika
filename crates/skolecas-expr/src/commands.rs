@@ -72,7 +72,6 @@ pub enum CasOp {
     ComplexFactor,
     Solve,
     ComplexSolve,
-    NumericSolve,
     Derivative,
     Integral,
     Substitute,
@@ -551,7 +550,6 @@ impl Command {
                 | CasOp::Substitute => Layout::After(1),
                 CasOp::Solve
                 | CasOp::ComplexSolve
-                | CasOp::NumericSolve
                 | CasOp::Sum
                 | CasOp::Product => Layout::Grouped,
                 _ => Layout::Flat,
@@ -683,7 +681,6 @@ pub mod signature {
     pub const EXPRESSION: &[&str] = &["Uttrykk"];
     pub const SOLVE: &[&str] = &["Likning", "Variabel"];
     pub const COMPLEX_SOLVE: &[&str] = &["Likning", "Variabel"];
-    pub const NUMERIC_SOLVE: &[&str] = &["Likning", "Variabel"];
     pub const DERIVATIVE: &[&str] = &["Funksjon", "Variabel", "Orden"];
     pub const INTEGRAL: &[&str] = &["Funksjon", "Variabel", "Fra", "Til"];
     pub const SUBSTITUTE: &[&str] = &["Uttrykk", "Variabel = verdi"];
@@ -789,18 +786,18 @@ pub static COMMANDS: &[Command] = &[
     cas(C::Expand, (1, 1), signature::EXPRESSION, &[nb("Utvid"), en("Expand")]),
     cas(C::ComplexFactor, (1, 1), signature::EXPRESSION, &[nb("CFaktoriser"), en("CFactor")]),
     cas(C::Factor, (1, 1), signature::EXPRESSION, &[nb("Faktoriser"), en("Factor")]),
-    cas(C::Solve, (1, ANY), signature::SOLVE, &[nb("Løs"), alt("Los"), en("Solve")]),
+    // `NLøs` er et annet navn på `Løs` (A9, brukerens valg 2026-12-15): én kommando, to navn.
+    cas(
+        C::Solve,
+        (1, ANY),
+        signature::SOLVE,
+        &[nb("Løs"), alt("Los"), en("Solve"), nb("NLøs"), alt("NLos"), en("NSolve")],
+    ),
     cas(
         C::ComplexSolve,
         (1, ANY),
         signature::COMPLEX_SOLVE,
         &[nb("KLøs"), alt("KLos"), en("CSolve")],
-    ),
-    cas(
-        C::NumericSolve,
-        (1, ANY),
-        signature::NUMERIC_SOLVE,
-        &[nb("NLøs"), alt("NLos"), en("NSolve")],
     ),
     cas(
         C::Derivative,
@@ -1214,13 +1211,23 @@ fn rows_named(written: &str) -> impl Iterator<Item = &'static Command> {
 pub fn options_after(written: &str, params: &[&str]) -> Option<usize> {
     rows_named(written).find_map(|row| {
         let main = row.main_parameters()?;
-        let solving =
-            matches!(row.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve | CasOp::NumericSolve));
+        let solving = matches!(row.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve));
         (main < params.len()
             && row.arity.accepts(params.len())
             && (!solving || row.signature == params))
             .then_some(main)
     })
+}
+
+/// Løser `written` for en variabel som står etter semikolonet (`Løs(likning; t)`)?
+pub fn solves_for_variable(written: &str) -> bool {
+    rows_named(written).any(|row| matches!(row.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve)))
+}
+
+/// Er `written` en eksakt differensiallikningsløser, der den ukjente funksjonen står med
+/// apostrof (`LøsODE(N' = k N (500 - N))`)?
+pub fn is_exact_ode(written: &str) -> bool {
+    rows_named(written).any(|row| matches!(row.op, Op::Cas(CasOp::Ode)))
 }
 
 /// Oppsettet av valg et kall til `written` kan ha: det første raden sier noe annet enn

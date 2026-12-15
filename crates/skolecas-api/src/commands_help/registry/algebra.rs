@@ -5,7 +5,7 @@ use super::*;
 pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
-        &["Løs", "Solve"],
+        &["Løs", "Solve", "NLøs", "NSolve"],
         &[
             f(SYM, signature::SOLVE),
             f(SYM, &["Likning"]),
@@ -13,17 +13,17 @@ pub(super) const ENTRIES: &[Entry] = &[
             f(C | K, &["Matrise"]),
         ],
         [
-            "Løser en likning, en ulikhet eller et system. Når eksakt løsning mangler, prøver Løs et numerisk søk og merker tilnærminger med ≈. En betingelse som v > 0 eller 0 <= x <= 2π avgrenser svaret. Ukjente skrives etter semikolon.",
-            "Løyser ei likning, ein ulikskap eller eit system. Når eksakt løysing manglar, prøver Løys eit numerisk søk og merkjer tilnærmingar med ≈. Eit vilkår som v > 0 eller 0 <= x <= 2π avgrensar svaret. Ukjende skrivast etter semikolon.",
-            "Solves an equation, inequality or system. When an exact solution is unavailable, Solve tries a numerical search and marks approximations with ≈. A condition such as v > 0 or 0 <= x <= 2π narrows the answer. Unknowns go after a semicolon.",
+            "Løser en likning, en ulikhet eller et system. NLøs er et annet navn på samme kommando. Når eksakt løsning mangler, søker Løs numerisk og merker tilnærminger med ≈; et søk uten treff er ikke bevis for at det ikke finnes løsninger. En betingelse som v > 0 eller 0 <= x <= 2π avgrenser svaret. Ukjente skrives etter semikolon.",
+            "Løyser ei likning, ein ulikskap eller eit system. NLøs er eit anna namn på same kommando. Når eksakt løysing manglar, søkjer Løys numerisk og merkjer tilnærmingar med ≈; eit søk utan treff er ikkje prov for at det ikkje finst løysingar. Eit vilkår som v > 0 eller 0 <= x <= 2π avgrensar svaret. Ukjende skrivast etter semikolon.",
+            "Solves an equation, inequality or system. NSolve is another name for the same command. When an exact solution is unavailable, Solve searches numerically and marks approximations with ≈; a search that finds nothing does not prove there are no solutions. A condition such as v > 0 or 0 <= x <= 2π narrows the answer. Unknowns go after a semicolon.",
         ],
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)"),
-            ex(SYM, "Løs(x + y = 5, x - y = 1; x, y)"),
             ex(SYM, "Løs(sin(x) = 1/2, 0 <= x <= 2π)"),
+            ex(SYM, "Løs(cos(x) = x)"),
         ],
     )
-    .hidden(&["Los"]),
+    .hidden(&["Los", "NLos"]),
     command(
         Category::Algebra,
         &["Forenkle", "Simplify"],

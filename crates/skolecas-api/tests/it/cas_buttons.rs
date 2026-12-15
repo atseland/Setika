@@ -22,7 +22,6 @@ fn answer(text: &str, mode: &str) -> String {
 fn a_button_on_a_row_that_already_is_the_command_does_not_apply_it_twice() {
     for (mode, op, argument) in [
         ("solve", CasOp::Solve, "x^2 = 4"),
-        ("nSolve", CasOp::NumericSolve, "x^3 = 8"),
         ("factor", CasOp::Factor, "x^2 - 4"),
         ("expand", CasOp::Expand, "(x + 1)^2"),
         ("derivative", CasOp::Derivative, "x^3"),

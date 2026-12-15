@@ -18,7 +18,6 @@ pub(crate) fn operation(question: &Expr) -> Option<CasOp> {
 pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
     match op {
         Some(CasOp::Solve | CasOp::ComplexSolve) => Some(msg!("solve.approximate")),
-        Some(CasOp::NumericSolve) => Some(msg!("solve.partial")),
         _ => None,
     }
 }
@@ -26,7 +25,7 @@ pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
 /// Lengste tekst for de komplekse løsningene i selve beskjeden.
 const LENGTH: usize = 60;
 
-/// Beskjeden under et tomt svar på `Løs`, `KLøs` eller `NLøs`. `complex` regner ut det komplekse
+/// Beskjeden under et tomt svar på `Løs` (også skrevet `NLøs`) eller `KLøs`. `complex` regner ut det komplekse
 /// spørsmålet den får, og kalles bare når de reelle løsningene er tomme.
 pub(crate) fn empty_solution(
     question: &Expr,
@@ -63,8 +62,6 @@ pub(crate) fn empty_solution(
             })
         }
         CasOp::ComplexSolve => Some(msg!("solve.none")),
-        // Et numerisk søk kan ikke love mer enn at det ikke fant noe.
-        CasOp::NumericSolve => Some(msg!("solve.noneFound")),
         _ => None,
     }
 }

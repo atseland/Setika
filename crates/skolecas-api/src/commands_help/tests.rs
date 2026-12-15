@@ -580,7 +580,7 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
         part(&hint.label, hint.params[hint.active])
     };
     assert_eq!(hint("Løs(v = sqrt(2 g*h); "), "<Variabel>");
-    assert_eq!(hint("NLøs(x^3 = 20, "), "<Antakelse>");
+    assert_eq!(hint("NLøs(x^3 = 20, "), hint("Løs(x^3 = 20, "));
     let first = |text: &str| at_end(&s, text, &cas).suggestions[0].insert.clone();
     assert_eq!(first("Delb"), "Delbrøk(<Brøk>)");
     assert_eq!(first("Summ"), "Summer(<Uttrykk>; <Variabel>, <Fra>, <Til>)");

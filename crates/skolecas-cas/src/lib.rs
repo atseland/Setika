@@ -211,15 +211,19 @@ pub fn solve_in(expr: &Expr, vars: &[String], domain: Domain) -> Result<Vec<Solu
     solve_assuming(expr, vars, domain, &Assumptions::default())
 }
 
-/// Numeriske løsninger av en likning eller et system.
-pub fn nsolve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
-    if let Some(found) = solve::exact_first(expr, vars, None)? {
-        return Ok(found);
-    }
+/// Det numeriske søket alene, uten eksakt løsning først: det `Løs` faller tilbake på. Egen inngang
+/// for testene av søket.
+pub fn numeric_search(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
     budget::run(&[expr], || numeric_solve(expr, vars))
 }
 
-/// Det numeriske søket alene, i budsjettet kalleren har satt opp.
+/// Som [`numeric_search`], i `[a, b]`.
+pub fn numeric_search_between(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
+    budget::run(&[expr], || numeric_solve_between(expr, var, a, b))
+}
+
+/// Det numeriske søket etter løsninger av en likning eller et system, i budsjettet kalleren har
+/// satt opp. `Løs` går hit når den eksakte veien ikke finner svar.
 fn numeric_solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
     match as_equations(expr) {
         Expr::List(items) if items.len() > 1 => solve::numeric_system(&items, vars),
@@ -229,11 +233,8 @@ fn numeric_solve(expr: &Expr, vars: &[String]) -> Result<Vec<Solution>> {
 }
 
 /// Alle numeriske løsninger i `[a, b]`.
-pub fn nsolve_interval(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
-    if let Some(found) = solve::exact_first(expr, &[var.to_owned()], Some((a, b)))? {
-        return Ok(found);
-    }
-    budget::run(&[expr], || solve::numeric_roots(&as_equations(expr), var, Some((a, b))))
+fn numeric_solve_between(expr: &Expr, var: &str, a: f64, b: f64) -> Result<Vec<Solution>> {
+    solve::numeric_roots(&as_equations(expr), var, Some((a, b)))
 }
 
 /// Den deriverte av orden `order`, forenklet.

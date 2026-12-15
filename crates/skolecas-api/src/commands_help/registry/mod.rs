@@ -112,7 +112,6 @@ pub(super) const COMMON: &[&str] = &[
     "Deriver",
     "Integral",
     "Tangent",
-    "NLøs",
     "Linje",
     "Mangekant",
     "RegLin",
