@@ -66,7 +66,7 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
 /// Hvilke komma som kan utløse et forslag, også når mellomrom må bevares i mattefeltet.
 enum Scope {
     Summary(usize),
-    Command,
+    Command { normal: bool, open: usize },
     Pair { open: usize, candidate: Option<usize> },
     Other,
 }
@@ -92,7 +92,18 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                             matches!(c.op, Op::Cas(CasOp::Solve) | Op::Distribution { .. })
                         }) =>
                     {
-                        Scope::Command
+                        Scope::Command {
+                            normal: commands::named(name).any(|c| {
+                                matches!(
+                                    c.op,
+                                    Op::Distribution {
+                                        family: commands::Distribution::Normal,
+                                        inverse: false
+                                    }
+                                )
+                            }),
+                            open: i,
+                        }
                     }
                     Some(Tok::Name { .. }) => Scope::Other,
                     _ => Scope::Pair { open: i, candidate: None },
@@ -119,13 +130,13 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                     && matches!(tokens.get(i + 1)?.tok, Tok::Num(_) | Tok::Scientific { .. });
                 match stack.last_mut() {
                     Some(Scope::Summary(_)) if numbers => changes.push((pos, false)),
-                    Some(Scope::Command) if numbers => {
+                    Some(Scope::Command { normal, open }) if numbers => {
                         let before = &src[tokens[i - 1].span.start..pos];
                         let after = &src[tokens[i + 1].span.end..];
                         if after.starts_with(char::is_alphabetic)
-                            || (before.trim() == "0"
-                                && (after.starts_with(',')
-                                    || src[..tokens[i - 1].span.start].ends_with(',')))
+                            || (src[..tokens[i - 1].span.start].ends_with(',')
+                                && (before.trim() == "0"
+                                    || (*normal && i == *open + 6 && after.starts_with(')'))))
                         {
                             changes.push((pos, false));
                         }

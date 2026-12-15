@@ -298,9 +298,8 @@ fn answers_value(o: &GeoObject, text: &str) -> bool {
     let Ok(expr) = skolecas_expr::parse(text) else { return false };
     let statement = matches!(expr, Expr::Equation { .. } | Expr::Relation { .. });
     match o.kind {
-        ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Vector | ObjectKind::Vector3 => {
-            matches!(expr, Expr::Tuple(_))
-        }
+        ObjectKind::Point | ObjectKind::Point3 => matches!(expr, Expr::Tuple(_)),
+        ObjectKind::Vector | ObjectKind::Vector3 => expr.vector_items().is_some(),
         ObjectKind::Plane
         | ObjectKind::Sphere
         | ObjectKind::Surface

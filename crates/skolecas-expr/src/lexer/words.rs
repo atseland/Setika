@@ -252,6 +252,11 @@ impl Lexer<'_> {
                 && !self.formula
                 && w.base.chars().count() > 2
                 && w.base.chars().all(char::is_alphabetic)
+                && !w
+                    .base
+                    .char_indices()
+                    .nth(1)
+                    .is_some_and(|(i, _)| builtins::is_builtin_function(&w.base[i..]))
                 && self.src[w.end..].trim_start().starts_with('(') =>
             {
                 return Err(ParseError::new(

@@ -3,15 +3,69 @@
 
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp, VectorOp};
 use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, Expr, UnaryOp};
+use skolecas_expr::{BinaryOp, Expr, Message, UnaryOp};
 
 use crate::error::{Result, invalid};
 
 /// Skriv om vektorregning på tupler til komponenter, nedenfra og opp. Uttrykk uten vektorregning
 /// er uendret.
 pub fn lower(expr: &Expr) -> Result<Expr> {
-    let inner = expr.try_map_children(lower)?;
-    node(inner)
+    lower_with_source(expr, expr)
+}
+
+/// Behold navnene i feilhint selv når oppslaget har satt inn koordinater.
+pub fn lower_with_source(expr: &Expr, source: &Expr) -> Result<Expr> {
+    let source = source.assigned_value().unwrap_or(source);
+    let mut originals =
+        if std::ptr::eq(expr, source) { Vec::new() } else { source.children() }.into_iter();
+    let inner = expr
+        .try_map_children(|child| lower_with_source(child, originals.next().unwrap_or(child)))
+        .map_err(|e| match e {
+            crate::CasError::InvalidInput(m) => {
+                crate::CasError::InvalidInput(midpoint_hint(source, m))
+            }
+            e => e,
+        })?;
+    node(inner, source)
+}
+
+pub fn midpoint_hint(source: &Expr, m: Message) -> Message {
+    if m.code == "cas.pointSum"
+        && let Expr::Binary { op: BinaryOp::Div, lhs, rhs } = source
+        && **rhs == Expr::int(2)
+        && let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = lhs.as_ref()
+        && let (Expr::Symbol(a), Expr::Symbol(b)) = (lhs.as_ref(), rhs.as_ref())
+    {
+        return msg!("cas.pointMidpoint", lhs = a, rhs = b);
+    }
+    m
+}
+
+pub fn point_difference(source: &Expr) -> Message {
+    if let Expr::Binary { op: BinaryOp::Sub, lhs, rhs } = source
+        && let (Expr::Symbol(a), Expr::Symbol(b)) = (lhs.as_ref(), rhs.as_ref())
+    {
+        return msg!("cas.pointDifference", lhs = a, rhs = b);
+    }
+    msg!("cas.pointDifferenceGeneral")
+}
+
+pub fn point_operation(source: &Expr, left: bool) -> Message {
+    let point = match source {
+        Expr::Unary { expr, .. } => expr.as_ref(),
+        Expr::Binary { lhs, rhs, .. } => {
+            if left {
+                lhs.as_ref()
+            } else {
+                rhs.as_ref()
+            }
+        }
+        _ => source,
+    };
+    if let Expr::Symbol(name) = point {
+        return msg!("cas.pointProduct", name = name);
+    }
+    msg!("cas.pointOperation")
 }
 
 /// Senk argumentene til en kommando, og skriv en likning mellom vektorer som ett likningssystem
@@ -162,19 +216,22 @@ fn operand(e: &Expr) -> Option<&[Expr]> {
     }
 }
 
-fn node(e: Expr) -> Result<Expr> {
+fn node(e: Expr, source: &Expr) -> Result<Expr> {
     let lowered = match &e {
         Expr::Unary { op: UnaryOp::Neg, expr } => {
+            if tuple(expr).is_some() {
+                return invalid(point_operation(source, true));
+            }
             expr.vector_items().map(|v| Expr::vector(v.iter().cloned().map(Expr::negate).collect()))
         }
-        Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs)?,
+        Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs, source)?,
         Expr::Call { name, args } => call(name, args)?,
         _ => None,
     };
     Ok(lowered.unwrap_or(e))
 }
 
-fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
+fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr, source: &Expr) -> Result<Option<Expr>> {
     if op == BinaryOp::Mul
         && crate::matrix::involves(lhs)
         && let Expr::Call { name, args } = rhs
@@ -187,10 +244,12 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
     let left = tuple(lhs).is_some();
     let right = tuple(rhs).is_some();
     if left && right && op == BinaryOp::Sub {
-        return invalid(msg!("cas.pointDifference"));
+        return invalid(point_difference(source));
     }
-    if (left || right) && op == BinaryOp::Mul && !crate::matrix::involves(lhs) {
-        return invalid(msg!("cas.pointProduct"));
+    if ((left || right) && op == BinaryOp::Mul && !crate::matrix::involves(lhs))
+        || (left && matches!(op, BinaryOp::Div | BinaryOp::Pow))
+    {
+        return invalid(point_operation(source, left));
     }
     if (left && right && op == BinaryOp::Add)
         || (right && op == BinaryOp::Sub && lhs.vector_items().is_some())

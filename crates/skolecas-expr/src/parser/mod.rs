@@ -65,40 +65,63 @@ pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
 fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
     for (i, pair) in tokens.windows(2).enumerate() {
         let [left, right] = pair else { continue };
-        let (Tok::Name { name: a, .. }, Tok::Name { name: b, .. }) = (&left.tok, &right.tok) else {
-            continue;
+        let letter = |t: &Token| {
+            matches!(
+                t.tok,
+                Tok::Name { kind: lexer::NameKind::Value | lexer::NameKind::Callable, .. }
+                    | Tok::Const(Constant::E | Constant::I)
+            )
         };
+        if !letter(left) || !letter(right) {
+            continue;
+        }
+        let a = &src[left.span.start..left.span.end];
+        let b = &src[right.span.start..right.span.end];
         if left.span.end > right.span.start
             || !src[left.span.end..right.span.start].trim().is_empty()
         {
             continue;
         }
-        if matches!(right.tok, Tok::Name { kind: lexer::NameKind::Builtin, .. })
-            || (a.starts_with('e') && a[1..].chars().all(|c| c.is_ascii_digit()))
+        let variable = |n: &str| matches!(n, "x" | "y") || ctx.parameters.contains(n);
+        if (a.starts_with('e') && a.len() > 1 && a[1..].chars().all(|c| c.is_ascii_digit()))
+            || (b == "e" && (variable(a) || src[right.span.end..].trim_start().starts_with('^')))
+            || (a == "e" && src[..left.span.start].ends_with(|c: char| c.is_ascii_digit()))
         {
             continue;
         }
-        if a.chars().count() == 1 && (matches!(b.as_str(), "x" | "y") || ctx.parameters.contains(b))
-        {
+        if a.chars().count() == 1 && variable(b) {
             continue;
         }
         let mut span = Span::new(left.span.start, right.span.end);
-        let mut product = format!("{a}*{b}");
-        for token in &tokens[i + 2..] {
-            let Tok::Name { name, .. } = &token.tok else { break };
-            if token.span.start != span.end {
-                break;
-            }
-            span.end = token.span.end;
-            product.push('*');
-            product.push_str(name);
+        // Ta med hele ordet selv om feilen først viser seg midt i navnet.
+        let mut start = i;
+        while start > 0 && letter(&tokens[start - 1]) && tokens[start - 1].span.end == span.start {
+            start -= 1;
+            span.start = tokens[start].span.start;
         }
+        let mut end = i + 2;
+        while end < tokens.len() && letter(&tokens[end]) && tokens[end].span.start == span.end {
+            span.end = tokens[end].span.end;
+            end += 1;
+        }
+        let product = tokens[start..end]
+            .iter()
+            .map(|t| &src[t.span.start..t.span.end])
+            .collect::<Vec<_>>()
+            .join("*");
         let name = &src[span.start..span.end];
         let suggestion = if ctx.is_point(a) && ctx.is_point(b) {
             let distance = crate::commands::norwegian(crate::commands::Op::Measure(
                 crate::commands::MeasureOp::Distance,
             ));
             format!("{distance}({a}, {b})")
+        } else if src[..span.start].trim().is_empty()
+            && name.chars().all(char::is_alphabetic)
+            && let Some(value) = src[span.end..].trim_start().strip_prefix('=')
+            && !value.starts_with('=')
+        {
+            span.end = src.len();
+            format!("{name} := {}", value.trim())
         } else {
             product
         };

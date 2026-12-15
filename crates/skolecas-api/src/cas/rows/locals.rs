@@ -63,8 +63,7 @@ impl Locals {
             })
             .collect();
         let below = owned.iter().flatten().cloned().collect();
-        let figure = std::sync::Arc::new(c.parse_context());
-        let context = c.parse_context_without(&below);
+        let (figure, context) = c.row_contexts(&below);
         Locals { below, owned: std::sync::Arc::new(owned), figure, context, ..Locals::default() }
     }
 

@@ -183,3 +183,64 @@ fn looking_up_a_value_keeps_the_existing_object() {
         assert_eq!(row.output.unwrap().text, value);
     }
 }
+
+#[test]
+fn builtins_are_factors_with_or_without_spaces() {
+    for (input, expected) in [
+        ("sin x", "sin(x)"),
+        ("ln x", "ln(x)"),
+        ("sinx", "sin(x)"),
+        ("2 sin x cos x", "2*cos(x)*sin(x)"),
+        ("xsin(x)", "x*sin(x)"),
+        ("xcos(x)", "x*cos(x)"),
+        ("f(x) := x ln x", "x*ln(x)"),
+    ] {
+        assert_eq!(run(&[input]), format!("f(x) = {expected}"), "{input}");
+    }
+}
+
+fn parse_error(input: &str) -> serde_json::Value {
+    let CasResult::Error { error, .. } = Session::new().cas_eval(1, input, CasMode::Exact) else {
+        panic!("{input}")
+    };
+    to_value(error).unwrap()
+}
+
+#[test]
+fn suggestions_cover_the_whole_unknown_word() {
+    for name in ["del", "fem", "meter", "lengde", "vekt", "pris", "spart"] {
+        let err = parse_error(name);
+        assert_eq!(err["params"]["name"], name);
+        let err = parse_error(&format!("{name} = 4"));
+        assert_eq!(err["params"]["suggestion"], format!("{name} := 4"));
+    }
+}
+
+#[test]
+fn solve_suggestions_can_be_used_directly() {
+    for tail in ["x > 0", "0; 5"] {
+        let err = parse_error(&format!("Løs(x^2 = 4; x; {tail})"));
+        let input = err["params"]["example"].as_str().unwrap();
+        assert_eq!(run(&[input]), "x = 2", "{input}");
+    }
+}
+
+#[test]
+fn pair_hint_survives_a_point_error() {
+    for input in ["3*(1 + 0,5x)", "g(x) := 2(1 + 0,5x)", "(1200 + 0,45x)/x"] {
+        let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
+            panic!("{input}")
+        };
+        assert!(row.error.is_some());
+        assert_eq!(row.decimal_suggestion, Some(input.replace(',', ".")));
+    }
+}
+
+#[test]
+fn normal_keeps_mean_and_standard_deviation_separate() {
+    let CasResult::Ok { row } = Session::new().cas_eval(1, "Normal(0,1,1,96)", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert_eq!(row.decimal_suggestion.as_deref(), Some("Normal(0,1,1.96)"));
+}

@@ -244,11 +244,31 @@ impl Parser {
             _ => {
                 let mut parts = groups.into_iter();
                 let mut args = parts.next().unwrap_or_default();
-                let rest = parts.flatten().collect::<Vec<_>>();
-                if layout == commands::Layout::Grouped {
+                let options = parts.next().unwrap_or_default();
+                let extra = parts.flatten().collect::<Vec<_>>();
+                if commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve)) {
+                    if let ([var], [lo, hi]) = (options.as_slice(), extra.as_slice())
+                        && extra.iter().all(|v| matches!(v, Expr::Number(_)))
+                    {
+                        let var = crate::to_text(var);
+                        let equations =
+                            args.iter().map(crate::to_text).collect::<Vec<_>>().join(", ");
+                        let example = format!(
+                            "{name}({equations}, {} <= {var} <= {}; {var})",
+                            crate::to_text(lo),
+                            crate::to_text(hi)
+                        );
+                        return fail(msg!("parse.semicolonTwice", name = &name, example = example));
+                    } else {
+                        args.extend(extra);
+                    }
+                    args.push(Expr::options(options));
+                } else if layout == commands::Layout::Grouped {
+                    let rest = options.into_iter().chain(extra).collect();
                     args.push(Expr::options(rest));
                 } else {
-                    args.extend(rest);
+                    args.extend(options);
+                    args.extend(extra);
                 }
                 let example = crate::to_text(&Expr::call(&name, args));
                 fail(msg!("parse.semicolonTwice", name = &name, example = example))

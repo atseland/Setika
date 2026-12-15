@@ -340,7 +340,12 @@ pub(super) fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
     // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet.
     let points = kind == Some(K::List)
         && matches!(value, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
-    points || (figure && matches!(value, Expr::Call { .. }))
+    points
+        || (figure && matches!(value, Expr::Call { .. }))
+        || (kind == Some(K::Vector)
+            && expr
+                .vector_items()
+                .is_some_and(|items| items.iter().all(|v| matches!(v, Expr::Number(_)))))
 }
 
 /// En rad som tegnes av en CAS-kommando ([`drawn_by_cas`]): motoren svarer på den først, og den

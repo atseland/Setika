@@ -306,7 +306,7 @@ fn point_distance_is_scoped_to_the_row() {
 #[test]
 fn point_and_vector_results() {
     for (input, expected) in [
-        ("2u", "[6, 8]"),
+        ("2u", "v = [6, 8]"),
         ("A+B", "ERR cas.pointSum"),
         ("B-A", "ERR cas.pointDifference"),
         ("2A", "ERR cas.pointProduct"),
@@ -316,4 +316,70 @@ fn point_and_vector_results() {
     ] {
         assert_eq!(run(&["A := (1,2)", "B := (4,6)", "u := [3,4]", input]), expected, "{input}");
     }
+}
+
+fn point_row(input: &str) -> serde_json::Value {
+    let mut s = Session::new();
+    s.cas_eval(1, "P := (1,2)", CasMode::Exact);
+    s.cas_eval(2, "Q := (4,6)", CasMode::Exact);
+    let CasResult::Ok { row } = s.cas_eval(3, input, CasMode::Exact) else { panic!("{input}") };
+    to_value(row).unwrap()
+}
+
+#[test]
+fn point_hints_use_the_written_names() {
+    for (input, hint) in [
+        ("P-Q", "Vektor(Q, P)"),
+        ("Q-P", "Vektor(P, Q)"),
+        ("2P", "Vektor(P)"),
+        ("Q*P", "Vektor(Q)"),
+    ] {
+        assert!(point_row(input)["error"]["message"].as_str().unwrap().contains(hint), "{input}");
+    }
+    assert_eq!(point_row("(3,4)-(1,2)")["error"]["code"], "cas.pointDifferenceGeneral");
+}
+
+#[test]
+fn invalid_point_arithmetic_draws_nothing() {
+    for input in ["P/2", "-P", "P^2"] {
+        let row = point_row(input);
+        assert_eq!(row["error"]["code"], "cas.pointProduct", "{input}");
+        assert!(row["object"].is_null());
+    }
+}
+
+#[test]
+fn midpoint_hint_only_for_the_average() {
+    assert_eq!(point_row("M := (P + Q)/2")["error"]["message"], "Skriv Midtpunkt(P, Q).");
+    assert_eq!(point_row("(P + Q)/3")["error"]["code"], "cas.pointSum");
+}
+
+#[test]
+fn exact_vectors_have_one_exact_line() {
+    for (surface, definition) in
+        [(SurfaceKind::Space, "u := [3,4,5]"), (SurfaceKind::Plane, "u := [3,4]")]
+    {
+        let mut s = Session::new();
+        s.set_surface(surface);
+        for (i, input) in [definition, "v := 2u"].iter().enumerate() {
+            let CasResult::Ok { row } = s.cas_eval(i + 1, input, CasMode::Exact) else {
+                panic!("{input}")
+            };
+            let row = to_value(row).unwrap();
+            assert_eq!(row["result"].as_array().unwrap().len(), 1, "{row}");
+            assert_eq!(row["result"][0]["sign"], "gives");
+        }
+    }
+    assert_eq!(point_row("Vektor(P,Q)")["result"][0]["sign"], "gives");
+}
+
+#[test]
+fn later_named_vectors_do_not_replace_a_distance_on_recalculation() {
+    let mut s = Session::new();
+    for (i, text) in ["P := (0,0)", "Q := (3,4)", "d := PQ", "PQ := [8,9]", "2d"].iter().enumerate()
+    {
+        s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    s.cas_eval(2, "Q := (6,8)", CasMode::Exact);
+    assert_eq!(s.cas_rows()[4].output.as_ref().unwrap().text, "20");
 }

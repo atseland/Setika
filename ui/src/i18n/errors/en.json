@@ -839,8 +839,11 @@
   "error.parse.product": "Unknown name {name}. Did you mean {suggestion}?",
   "error.parse.inequality": "Write 0 <= x <= 5.",
   "error.parse.vectorSize": "Enter two or three coordinates in square brackets.",
-  "error.cas.pointDifference": "Write Vector(A, B) for the vector from A to B.",
-  "error.cas.pointProduct": "Use Vector(A) to multiply by the position vector of A.",
+  "error.cas.pointDifference": "Write Vector({rhs}, {lhs}).",
+  "error.cas.pointProduct": "Use Vector({name}) to calculate with the position vector.",
+  "error.cas.pointDifferenceGeneral": "Use Vector with a start point and an end point.",
+  "error.cas.pointOperation": "Use the position vector of the point.",
+  "error.cas.pointMidpoint": "Write Midpoint({lhs}, {rhs}).",
   "error.cas.pointSum": "Two points cannot be added.",
   "error.parse.solveSystem": "Write {name}(x + y = 5, 2x = 1; x, y)."
 }

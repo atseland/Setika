@@ -839,8 +839,11 @@
   "error.parse.product": "Ukjent navn {name}. Mente du {suggestion}?",
   "error.parse.inequality": "Skriv 0 <= x <= 5.",
   "error.parse.vectorSize": "Skriv to eller tre koordinater i hakeparenteser.",
-  "error.cas.pointDifference": "Skriv Vektor(A, B) for å finne vektoren fra A til B.",
-  "error.cas.pointProduct": "Bruk Vektor(A) for å gange med posisjonsvektoren til A.",
+  "error.cas.pointDifference": "Skriv Vektor({rhs}, {lhs}).",
+  "error.cas.pointProduct": "Bruk Vektor({name}) for å regne med posisjonsvektoren.",
+  "error.cas.pointDifferenceGeneral": "Bruk Vektor med startpunkt og sluttpunkt.",
+  "error.cas.pointOperation": "Bruk posisjonsvektoren til punktet.",
+  "error.cas.pointMidpoint": "Skriv Midtpunkt({lhs}, {rhs}).",
   "error.cas.pointSum": "To punkter kan ikke legges sammen.",
   "error.parse.solveSystem": "Skriv {name}(x + y = 5, 2x = 1; x, y)."
 }

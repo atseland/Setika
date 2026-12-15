@@ -490,7 +490,19 @@ pub(super) fn pass(
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
         let (decimal_suggestion, pair_decimal) = outcome
             .error
-            .is_none()
+            .as_ref()
+            .is_none_or(|error| {
+                matches!(
+                    error.code.as_str(),
+                    "cas.pointProduct"
+                        | "cas.pointSum"
+                        | "cas.notPoint"
+                        | "cas.pointOperation"
+                        | "cas.pointDifference"
+                        | "cas.pointDifferenceGeneral"
+                        | "cas.pointMidpoint"
+                )
+            })
             .then(|| skolecas_expr::decimal_suggestion(&saved.input))
             .flatten()
             .unzip();
