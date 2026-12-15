@@ -340,7 +340,7 @@ pub(crate) fn parse_context<'a>(
 fn register(ctx: &mut ParseContext, name: &str, kind: ObjectKind) {
     match kind {
         // Kurver kalles som funksjoner: `P(3)` er punktet på kurven `P`, ikke `P` ganger 3.
-        ObjectKind::Function | ObjectKind::Curve => ctx.define_function(name),
+        ObjectKind::Function | ObjectKind::Curve | ObjectKind::Curve3 => ctx.define_function(name),
         ObjectKind::Point | ObjectKind::Point3 => ctx.define_point(name),
         ObjectKind::Vector | ObjectKind::Vector3 => ctx.define_vector(name),
         _ => ctx.define_variable(name),

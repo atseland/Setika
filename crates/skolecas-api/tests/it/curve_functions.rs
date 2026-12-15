@@ -250,9 +250,14 @@ fn a_vector_function_is_shown_on_one_line() {
 
 #[test]
 fn a_call_of_a_curve_is_read_as_a_call_not_a_product() {
-    for definition in ["P(t) := (t^2, 2t)", "r(t) := [t^2, 2t]", "c(t) := Kurve(t^2, 2t, t, 0, 4)"]
-    {
-        let s = with(Plane, definition);
+    for (surface, definition) in [
+        (Plane, "P(t) := (t^2, 2t)"),
+        (Plane, "r(t) := [t^2, 2t]"),
+        (Plane, "c(t) := Kurve(t^2, 2t, t, 0, 4)"),
+        (Space, "Q(t) := (t^2, 2t, t)"),
+        (Space, "s(t) := [t^2, 2t, t]"),
+    ] {
+        let s = with(surface, definition);
         let name = &definition[..1];
         let [spoken] = s
             .a11y_speech(&[format!("{name}(3) - {name}(1)")], Language::Nb)
