@@ -359,6 +359,12 @@ Agentens valg (forslag, ikke avklart med brukeren):
   bildene kan ikke komme fra hver sin kjøring. Avvises en ny kjøring, markeres den forrige som
   utdatert i stedet for å stå igjen som fersk (retter også E60 F5).
 - En stoppet kjøring lagres ikke, hverken tekst eller bilder.
+- Lagringen av en kjøring (også å lage turtle-bildet) er ventende fra kjøringen er ferdig, så et
+  bytte av oppgave venter på den. Er byttet i gang eller gjort, ligger programmet ikke i oppgaven
+  kjøringen startet i, og ingenting lagres.
+- Et bilde Rust godtok (gyldig PNG-hode), men nettleseren ikke kan dekode, gir en plassholder
+  med beskrivelsen og «Bildet kan ikke vises» i panelet og i PDF-en; de andre bildene og sidene
+  står.
 - En fil der et bilde mangler i arkivet eller ikke er PNG, avvises med feilkode
   (`file.pythonImageMissing`, `file.pythonImageNotPng`) i stedet for å miste bildet.
 - Bildene hentes etter id (fingeravtrykk av PNG-en) med `answer_python_image`; er kjøringen
