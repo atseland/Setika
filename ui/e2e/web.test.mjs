@@ -101,11 +101,19 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     t.errors.length = 0;
   });
 
+  /**
+   * Siden stopper workeren med en gang den får `crashed`; i WebKit når svaret fra `evaluate` aldri
+   * fram, og Playwright melder at målet er lukket. Det er det testen vil ha.
+   */
+  const lost = (error) => {
+    if (!/has been closed/.test(String(error))) throw error;
+  };
+
   /** La motorens worker melde at den har stoppet, som ved en panic. */
   async function crash() {
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
     assert.ok(engine, "fant ikke motorens worker");
-    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
   }
 
   /** Meldingene om stoppet motor er ventet; de tas ut av konsollfeilene. */
@@ -173,7 +181,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.casEnter(2, "b := 6");
     await t.until(async () => (await t.casRows()).length === 2, "rad 2");
     await t.idle();
-    await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
     await t.until(async () => (await t.casRows()).length === 1, "motor 3 uten rad 2");
     await t.until(
       async () => (await t.page.locator('[data-cas-row="3"]').count()) === 0,
@@ -524,31 +532,45 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.match(await t.page.title(), /^Prøve 2 /);
     });
 
+    it("lager en egen nedlasting fra varselet ved lukking, uten å skrive til filen", async () => {
+      await t.type("a = 5");
+      await fs({ next: "Prøve 1.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Prøve 1").waitFor();
+      await t.type("b = 7");
+      t.page.removeAllListeners("dialog");
+      const asking = t.page.waitForEvent("dialog");
+      await t.page.close({ runBeforeUnload: true });
+      await (await asking).dismiss();
+      const download = t.page.waitForEvent("download");
+      await dialog("Dokumentet er ikke lagret")
+        .getByRole("button", { name: "Last ned dokumentet", exact: true })
+        .click();
+      assert.equal((await download).suggestedFilename(), "Prøve 1.skcas");
+      await t.idle();
+      assert.deepEqual((await fs()).writes, ["Prøve 1.skcas"]);
+      assert.deepEqual(await shown(), unsaved);
+    });
+
     // E38 punkt 24: der webappen lagrer rett til fila, er «last ned» feil.
     it("sier i Arkiv «Lagre selv», ikke «last ned», når nettleseren lagrer rett til fila", async () => {
       await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
       const note = t.page
         .getByRole("menu", { name: "Arkiv" })
-        .getByRole("group", { name: /^Nettleserversjon: ingen sikkerhetskopi/ });
+        .getByRole("group", { name: /^Nettleserversjon: dokumentet huskes bare i denne fanen/ });
       await note.waitFor();
       assert.equal(
         await note.getAttribute("aria-label"),
-        "Nettleserversjon: ingen sikkerhetskopi, og filer og oppsett huskes ikke. Lagre selv.",
+        "Nettleserversjon: dokumentet huskes bare i denne fanen, og slettes når du lukker den. Lagre selv.",
       );
       await t.page.keyboard.press("Escape");
     });
 
-    it("spør før Ctrl+S skriver over en fil som er endret utenfra", async () => {
-      // To faner med samme fil: den andre fanen lagrer, og så trykker eleven Ctrl+S her.
-      const other = () =>
-        t.page.evaluate(() => {
-          const fs = window.__fs;
-          fs.files.set("Delt.skcas", new TextEncoder().encode("fra den andre fanen"));
-          fs.modified.set("Delt.skcas", ++fs.clock);
-        });
+    // Q22 (brukerens valg 2026-12-15): «Filen er endret» er unødvendig i webappen. Ctrl+S skriver til
+    // filen uten å sjekke om en annen fane har endret den.
+    it("skriver Ctrl+S til filen uten å spørre, også når en annen fane har endret den", async () => {
       const content = () =>
         t.page.evaluate(() => new TextDecoder().decode(window.__fs.files.get("Delt.skcas")));
-      const changed = dialog("Filen er endret");
       await noQuestion();
       await t.type("a = 5");
       await fs({ next: "Delt.skcas" });
@@ -556,42 +578,21 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await receipt("Delt").waitFor();
       await t.idle();
       await t.type("b = 7");
-      await other();
+      await t.page.evaluate(() => {
+        const fs = window.__fs;
+        fs.files.set("Delt.skcas", new TextEncoder().encode("fra den andre fanen"));
+        fs.modified.set("Delt.skcas", ++fs.clock);
+      });
       await t.page.keyboard.press("Control+s");
-      await changed.waitFor();
-      await changed.getByRole("button", { name: "Avbryt" }).click();
-      await changed.waitFor({ state: "detached" });
-      await t.idle();
-      assert.equal(await content(), "fra den andre fanen", "filen er urørt");
-      assert.deepEqual((await fs()).writes, ["Delt.skcas"]);
-      assert.deepEqual(await shown(), unsaved, "etter avbryt");
-      assert.equal(await asks(), true);
-
-      // «Skriv over» skriver uten flere spørsmål, og neste Ctrl+S spør ikke.
-      await t.page.keyboard.press("Control+s");
-      await changed.getByRole("button", { name: "Skriv over" }).click();
       await t.until(async () => (await fs()).writes.length === 2, "overskrivingen");
       await t.idle();
-      assert.notEqual(await content(), "fra den andre fanen");
-      assert.deepEqual(await shown(), saved, "etter skriv over");
-      await t.type("c = 1");
-      await t.page.keyboard.press("Control+s");
-      await t.until(async () => (await fs()).writes.length === 3, "Ctrl+S etter overskrivingen");
-      await t.idle();
-      assert.equal(await changed.count(), 0);
-
-      // Lagre som til en ny fil spør ikke, selv om den gamle er endret.
-      await other();
-      await fs({ next: "Ny.skcas" });
-      await t.menu("Lagre som …");
-      await receipt("Ny").waitFor();
-      await t.idle();
-      assert.equal(await changed.count(), 0);
-      assert.equal(await content(), "fra den andre fanen");
+      assert.equal(await dialog("Filen er endret").count(), 0, "ingen spørsmål");
+      assert.notEqual(await content(), "fra den andre fanen", "filen er skrevet");
+      assert.deepEqual(await shown(), saved);
     });
 
-    // E36 punkt 3: «Lagre som» og «Lagre som kopi …» skal starte i mappen dokumentet ligger i.
-    it("starter lagringsdialogen i dokumentets mappe ved Lagre som og kopi", async () => {
+    // E36 punkt 3: «Lagre som» skal starte i mappen dokumentet ligger i.
+    it("starter lagringsdialogen i dokumentets mappe ved Lagre som", async () => {
       await noQuestion();
       await t.type("a = 5");
       await fs({ next: "Mappe.skcas" });
@@ -607,23 +608,6 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.idle();
       now = await fs();
       assert.equal(now.picks.at(-1)?.startIn, "Mappe.skcas", "Lagre som");
-
-      // Kopi fra «Filen er endret».
-      await t.page.evaluate(() => {
-        window.__fs.files.set("Mappe 2.skcas", new TextEncoder().encode("fra en annen fane"));
-        window.__fs.modified.set("Mappe 2.skcas", ++window.__fs.clock);
-      });
-      await t.type("b = 7");
-      await t.page.keyboard.press("Control+s");
-      await dialog("Filen er endret").waitFor();
-      await fs({ next: "Mappe 2 (kopi).skcas" });
-      await dialog("Filen er endret")
-        .getByRole("button", { name: /Lagre som kopi/ })
-        .click();
-      await t.until(async () => (await fs()).picks.length === 3, "valg av kopi");
-      await t.idle();
-      now = await fs();
-      assert.equal(now.picks.at(-1)?.startIn, "Mappe 2.skcas", "Lagre som kopi");
     });
 
     it("åpner med filvelgeren, og Ctrl+S skriver tilbake til filen", async () => {
@@ -1020,7 +1004,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.menu("Åpne …");
       await t.idle();
       await t.page.waitForTimeout(600);
-      await second.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+      await second
+        .evaluate(() => self.postMessage({ type: "crashed", reason: "test" }))
+        .catch(lost);
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "den tredje motoren");
       await t.idle();
       await t.page.keyboard.press("Control+s");
@@ -1061,11 +1047,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await hint.waitFor({ state: "detached" });
   });
 
-  it("sier i Arkiv at webappen ikke tar sikkerhetskopi og ikke husker noe", async () => {
+  it("sier i Arkiv at dokumentet bare huskes i denne fanen", async () => {
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     await t.page
       .getByRole("menu", { name: "Arkiv" })
-      .getByRole("group", { name: /^Nettleserversjon: ingen sikkerhetskopi/ })
+      .getByRole("group", { name: /^Nettleserversjon: dokumentet huskes bare i denne fanen/ })
       .getByRole("menuitem", { name: "Lagre", exact: true })
       .waitFor();
     await t.page.keyboard.press("Escape");
@@ -1122,7 +1108,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.page.waitForTimeout(600);
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
     assert.ok(engine, "fant ikke motorens worker");
-    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" }));
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
     await t.until(
       async () => (await t.casRows())[0]?.output?.text === "a = 5",
       "rad 1 i den nye motoren",
@@ -1164,14 +1150,16 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.page.waitForTimeout(600);
     const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
     assert.ok(engine, "fant ikke motorens worker");
-    await engine.evaluate(() => {
-      const document = new Uint8Array([7, 8, 9]);
-      self.postMessage({
-        type: "snapshot",
-        snapshot: { document, settings: "{}", dirty: true, active: 0 },
-      });
-      self.postMessage({ type: "crashed", reason: "test" });
-    });
+    await engine
+      .evaluate(() => {
+        const document = new Uint8Array([7, 8, 9]);
+        self.postMessage({
+          type: "snapshot",
+          snapshot: { document, settings: "{}", extras: "{}", title: "", dirty: true, active: 0 },
+        });
+        self.postMessage({ type: "crashed", reason: "test" });
+      })
+      .catch(lost);
     const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
     await dialog.waitFor();
     // Må besvares: Esc lukker ikke.
@@ -1223,18 +1211,22 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.idle();
     await t.until(() => engine.evaluate(() => self.__copy?.length > 0), "en kopi fra motoren");
     const copy = await engine.evaluate(() => self.__copy);
-    await engine.evaluate(() => {
-      self.postMessage({
-        type: "snapshot",
-        snapshot: {
-          document: new Uint8Array(self.__copy),
-          settings: "ikke json",
-          dirty: true,
-          active: 0,
-        },
-      });
-      self.postMessage({ type: "crashed", reason: "test" });
-    });
+    await engine
+      .evaluate(() => {
+        self.postMessage({
+          type: "snapshot",
+          snapshot: {
+            document: new Uint8Array(self.__copy),
+            settings: "ikke json",
+            extras: "{}",
+            title: "",
+            dirty: true,
+            active: 0,
+          },
+        });
+        self.postMessage({ type: "crashed", reason: "test" });
+      })
+      .catch(lost);
     const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
     await dialog.waitFor();
     await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();

@@ -143,13 +143,9 @@ export const pickSaveFile = (suggestedName: string, startIn?: FileSystemHandle) 
     return handle;
   });
 
-/** Når filen sist ble endret, og hvor stor den er: endres den utenfra, endres dette. */
-export type Stamp = { lastModified: number; size: number };
-const stampOf = (file: File): Stamp => ({ lastModified: file.lastModified, size: file.size });
-
 /**
- * Åpne-dialogen: filen som [`WebFile`], håndtaket og filens [`Stamp`]. Som i [`pickFile`] leses
- * høyst [`MAX_FILE_BYTES`] + 1 byte.
+ * Åpne-dialogen: filen som [`WebFile`] og håndtaket. Som i [`pickFile`] leses høyst
+ * [`MAX_FILE_BYTES`] + 1 byte.
  */
 export const pickOpenFile = () =>
   showPicker(async () => {
@@ -159,7 +155,7 @@ export const pickOpenFile = () =>
     const file = await handle.getFile();
     const buffer = await file.slice(0, MAX_FILE_BYTES + 1).arrayBuffer();
     const opened: WebFile = { name: file.name, bytes: new Uint8Array(buffer) };
-    return { file: opened, handle, stamp: stampOf(file) };
+    return { file: opened, handle };
   });
 
 /**
@@ -218,33 +214,7 @@ export async function readDropped({ file, handle }: Dropped) {
   const current = handle ? await handle.getFile() : file;
   const buffer = await current.slice(0, MAX_FILE_BYTES + 1).arrayBuffer();
   const opened: WebFile = { name: file.name, bytes: new Uint8Array(buffer) };
-  return { file: opened, handle, stamp: handle ? stampOf(current) : undefined };
-}
-
-/** Filens [`Stamp`] nå; `null` når den ikke kan leses (grunnen står i konsollen). */
-export async function readStamp(handle: FileHandle): Promise<Stamp | null> {
-  try {
-    return stampOf(await handle.getFile());
-  } catch (reason) {
-    console.warn("fant ikke når filen sist ble endret:", reason);
-    return null;
-  }
-}
-
-/**
- * Er filen endret utenfra siden `stamp` (i en annen fane, et annet program)? En fil som er borte,
- * er ikke endret: lagringen lager den igjen. Kan den ikke leses av en annen grunn, regnes den som
- * endret, så eleven blir spurt før den skrives over.
- */
-export async function changedSince(handle: FileHandle, stamp: Stamp): Promise<boolean> {
-  try {
-    const now = stampOf(await handle.getFile());
-    return now.lastModified !== stamp.lastModified || now.size !== stamp.size;
-  } catch (reason) {
-    if (reason instanceof DOMException && reason.name === "NotFoundError") return false;
-    console.warn("kunne ikke sjekke om filen er endret:", reason);
-    return true;
-  }
+  return { file: opened, handle };
 }
 
 /** Er det en avvist tillatelse? Da har nettleseren ingen annen grunn å gi. */
