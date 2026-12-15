@@ -122,7 +122,9 @@ pub(super) fn figure_refusal(
         // Det numeriske søket fant ingenting i utsnittet: forklaringen står som den er, med radens
         // egen innledning.
         GeoError::InvalidDefinition(m)
-            if m.is("geo.noGraphIntersections") || m.is("geo.incompleteSearch") =>
+            if m.is("geo.noGraphIntersections")
+                || m.is("geo.incompleteSearch")
+                || m.is("geo.noPointsInSearch") =>
         {
             Some(msg!("row.noPoints", reason = m))
         }

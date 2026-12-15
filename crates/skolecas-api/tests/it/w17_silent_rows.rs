@@ -42,9 +42,7 @@ fn a_function_command_on_an_unknown_name_is_an_unknown_name() {
         (1, "Asymptote(g)"),
         (2, "Nullpunkt(g)"),
         (3, "Ekstremalpunkt(g)"),
-        (4, "Deriver(g)"),
-        (5, "Integral(g)"),
-        (6, "B := Asymptote(g)"),
+        (4, "B := Asymptote(g)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["error"]["code"], "unknownName", "{text}: {r}");
@@ -63,6 +61,10 @@ fn a_function_command_on_known_names_and_expressions_is_unchanged() {
         (5, "Deriver(x^2)"),
         (6, "Nullpunkt(x^2 - 1)"),
         (7, "Deriver(x)"),
+        // Uttrykkskommandoer og oppgitt variabel (Astra F2).
+        (8, "Deriver(g)"),
+        (9, "Integral(k; x)"),
+        (10, "Deriver(u; u)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert!(r["error"].is_null(), "{text}: {r}");
@@ -92,4 +94,36 @@ fn a_cell_range_says_cas_does_not_read_cells() {
     let error = to_value(error).unwrap();
     assert_eq!(error["code"], "cellRange", "{error}");
     assert_eq!(error["params"]["range"], "A2:B5", "{error}");
+}
+
+/// Astra F1: en radreferanse er ikke et ukjent navn.
+#[test]
+fn a_row_reference_is_not_an_unknown_name() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "x^2");
+    for (line, text, answer) in
+        [(2, "Deriver($1)", "2*x"), (3, "Integral($1)", "x^3/3"), (4, "Nullpunkt($1)", "x = 0")]
+    {
+        let r = cas_row_value(&mut host, line, text);
+        assert!(r["error"].is_null(), "{text}: {r}");
+        assert_eq!(r["output"]["text"], answer, "{text}: {r}");
+    }
+}
+
+/// Astra F3: bare et avgjort «ingen» er `row.noCrossing`; et søk i utsnittet som ikke fant noe,
+/// sier det.
+#[test]
+fn an_undecided_search_does_not_claim_the_graphs_miss_each_other() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "f(x) := sin(x/100)");
+    assert_eq!(code(&mut host, 2, "Skjæring(f, y = 0.5)"), "row.noPoints");
+}
+
+/// Astra F4: løsning 2 av en skjæring som bare har ett punkt, er ikke «skjærer ikke».
+#[test]
+fn a_missing_solution_number_is_not_no_crossing() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "f(x) := x^2");
+    cas_row_value(&mut host, 2, "g(x) := 0");
+    assert_eq!(code(&mut host, 3, "Skjæring(f, g, 2)"), "geo.noSuchSolution");
 }
