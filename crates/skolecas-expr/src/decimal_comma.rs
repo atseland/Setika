@@ -54,15 +54,50 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     // Parseren stanser ved kommaet. Feil antall argumenter og en `|` uten make meldes andre
     // steder, men kommer av det samme.
     let found = at(src, error.span.start).or_else(|| {
-        let indirect = error.message.is("arity")
-            || error.message.is("parse.unterminatedAbs")
-            || error.message.is("parse.semicolonTwice");
-        indirect.then(|| find_decimal_comma(src)).flatten()
+        let indirect = error.message.is("arity") || error.message.is("parse.unterminatedAbs");
+        indirect
+            .then(|| find_decimal_comma(src))
+            .flatten()
+            .or_else(|| own_argument_comma(src, &error))
     });
     match found {
         Some(comma) => ParseError::new(comma.message(), comma.span),
         None => error,
     }
+}
+
+/// For `parse.semicolonTwice`: et desimalkomma som står rett i argumentlisten til kallet
+/// (`Normal(0; 1; 1,96)`), ikke i en liste eller et nøstet kall. `Løs` beholder parserens eget
+/// forslag med søkeområdet (`Løs(x^2 = 4; x; 0,10)`).
+fn own_argument_comma(src: &str, error: &ParseError) -> Option<DecimalComma> {
+    use crate::commands::{self, CasOp, Op};
+    if !error.message.is("parse.semicolonTwice") {
+        return None;
+    }
+    let name = src.get(error.span.start..error.span.end)?;
+    if commands::named(name).any(|c| matches!(c.op, Op::Cas(CasOp::Solve))) {
+        return None;
+    }
+    let mut depth = 0_i32;
+    let mut quoted = false;
+    for (i, b) in src.bytes().enumerate().skip(error.span.end) {
+        quoted ^= b == b'"';
+        match b {
+            _ if quoted => {}
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b',' if depth == 1 => {
+                if let Some(found) = at(src, i) {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+        if depth <= 0 && i > error.span.end {
+            break;
+        }
+    }
+    None
 }
 
 /// Hvilke komma som kan utløse et forslag, også når mellomrom må bevares i mattefeltet.
@@ -71,6 +106,24 @@ enum Scope {
     Command { normal: bool, solve: bool, open: usize },
     Pair { open: usize, candidate: Option<usize> },
     Other,
+}
+
+/// Står `tokens` (fra kallets parentes til tallet) etter nøyaktig ett kommaskille på øverste nivå?
+/// Sannsynligheten er andre argument: `Binomisk(10, 0,3, 2)`, men `Binomisk(10, 0.3, 0,1)` har
+/// 0 som tredje argument og 1 som flagg.
+fn second_argument(tokens: &[crate::lexer::Token]) -> bool {
+    use crate::lexer::Tok;
+    let mut depth = 0_i32;
+    let mut commas = 0;
+    for t in tokens {
+        match t.tok {
+            Tok::LParen | Tok::LBrack | Tok::LBrace | Tok::LAngle => depth += 1,
+            Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => depth -= 1,
+            Tok::Comma if depth == 0 => commas += 1,
+            _ => {}
+        }
+    }
+    commas == 1
 }
 
 pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
@@ -164,7 +217,8 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                         if after.starts_with(char::is_alphabetic)
                             || bare_after_operator
                             || (lead.ends_with(',')
-                                && (before.trim() == "0"
+                                && ((before.trim() == "0"
+                                    && second_argument(&tokens[*open + 1..i - 1]))
                                     || (*normal
                                         && i == *open + 6 + usize::from(negative)
                                         && after.starts_with(')'))))
@@ -238,6 +292,7 @@ mod tests {
             ("Løs(x^2 = 2,25)", "Løs(x^2 = 2.25)"),
             ("Løs(x^2 = 2,25; x)", "Løs(x^2 = 2.25; x)"),
             ("Normal(0,1,-1,96)", "Normal(0,1,-1.96)"),
+            ("Binomisk(f(1, 2), 0,3, 2)", "Binomisk(f(1, 2), 0.3, 2)"),
             ("Normal(0, 1, - 1,96)", "Normal(0, 1, - 1.96)"),
         ] {
             assert_eq!(suggest(input).as_deref(), Some(wanted), "{input}");
@@ -259,6 +314,8 @@ mod tests {
             "2,5",
             "(1, 2)",
             "Binomisk(10, 3, 2)",
+            "Binomisk(10, 0.3, 0,1)",
+            "Binomisk(10,0.3,0,1)",
             "Løs(x^2 = 4, x > 0)",
             "Løs(x = 2, 5 = y)",
         ] {
@@ -294,6 +351,11 @@ mod tests {
     fn semicolons_with_a_decimal_comma_name_the_decimal_point() {
         let error = parse("Normal(0; 1; 1,96)").expect_err("semikolon");
         assert_eq!(error.decimal_comma(), Some("1.96"), "{error}");
+        // Intervallforslaget til `Løs` og komma i nøstede lister er parserens.
+        for text in ["Løs(x^2 = 4; x; 0,10)", "Normal(0; 1; {1,96})", "Normal(0; 1; f(1,96))"] {
+            let error = parse(text).expect_err(text);
+            assert_eq!(error.decimal_comma(), None, "{text}: {error}");
+        }
         let error = parse("Deriver(x; y; z)").expect_err("semikolon");
         assert!(error.message.is("parse.semicolonTwice"), "{error}");
     }

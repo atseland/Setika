@@ -281,7 +281,7 @@ fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
         };
         assert_eq!(row.decimal_suggestion.as_deref(), Some(fixed), "{input}");
     }
-    for input in ["Binomisk(10, 3, 2)", "(1, 2)", "Løs(x^2 = 4)"] {
+    for input in ["Binomisk(10, 3, 2)", "Binomisk(10, 0.3, 0,1)", "(1, 2)", "Løs(x^2 = 4)"] {
         let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
             panic!("{input}")
         };
@@ -289,6 +289,10 @@ fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
     }
     // Semikolon: forslaget peker på punktum, ikke på et kall med fem argumenter.
     assert_eq!(parse_error("Normal(0; 1; 1,96)")["code"], "decimalComma");
+    // `Løs` beholder parserens forslag med søkeområdet.
+    let solve = parse_error("Løs(x^2 = 4; x; 0,10)");
+    assert_eq!(solve["code"], "parse.semicolonTwice");
+    assert_eq!(solve["params"]["example"], "Løs(x^2 = 4, 0 <= x <= 10; x)");
 }
 
 /// Et kommandonavn som ligger nær et kjent, får «Mente du …?»; andre får bare «Ukjent».
