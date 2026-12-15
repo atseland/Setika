@@ -176,8 +176,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     verbosity: app?.python.verbosity,
   });
 
-  const standard = () =>
-    draft.rounding.mode === "significantFigures" && draft.rounding.digits === 10;
+  // Standard er tre desimaler (brukerens valg 2026-12-15); `DEFAULT_ROUNDING` i `settings.rs`.
+  const standard = () => draft.rounding.mode === "decimals" && draft.rounding.digits === 3;
   // oxlint-disable-next-line solid/reactivity -- startvalg fra utkastet; valget i lista styrer etterpå
   const [rounding, setRounding] = createSignal(standard() ? "standard" : draft.rounding.mode);
 
@@ -189,7 +189,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
 
   const result = (): DocSettings => {
     const next = structuredClone(snapshot(draft));
-    if (rounding() === "standard") next.rounding = { mode: "significantFigures", digits: 10 };
+    if (rounding() === "standard") next.rounding = { mode: "decimals", digits: 3 };
     return next;
   };
 

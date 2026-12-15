@@ -31,7 +31,7 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - **Figuren viser objektene radene i deloppgaven lager, og det de bygger på fra radene over.**
 - **●/○ per rad (K8).** Tar en rad inn i eller ut av besvarelsen. Rader med feil er ute fra start.
 - **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar, og fanen får en
-  prikk. I PDF-en står «(ikke besvart)».
+  prikk. I PDF-en står «(ikke besvart)»; læreren kan slå det av i leveringen (`Document::unanswered_hidden`, E38 (10); forslag fra implementereren, av som standard så elevens besvarelse er uendret).
 - **To visninger (K10).** «Arbeid» viser CAS og besvarelsen side om side; «Forhåndsvis PDF» viser
   sidene slik de leveres.
 - **Topptekst (K11).** Kandidatnummer, fag og dato på hver side.
@@ -380,6 +380,5 @@ Bygget slik (agentens valg, ikke avklart med brukeren): posten er en CAS-rad med
 altså i siste deloppgave. Den er én rad som alle andre: ●/○ i besvarelsen, sletting og angring i CAS,
 og `$n` regner videre med sannsynligheten. Det lagrede svaret er ikke fasit; svaret regnes ut på nytt
 hver gang loggen vises, så posten kan ikke bli utdatert. Posten vises som `Binomisk(20, 0.3): P(X ≥ 8)`
-med svaret skrevet som i CAS-radene (punktum og ti sifre); komma og færre sifre er et valg som gjelder
-alle CAS-radene (E38 26). Kanttilfeller: E38 (25). Test: `tests/it/probability_posts.rs`,
+med svaret skrevet som i CAS-radene (punktum og tre desimaler som standard, se ARCHITECTURE «Avrunding av svar»). Kanttilfeller: E38 (25). Test: `tests/it/probability_posts.rs`,
 `e2e/besvarelse.test.mjs`.

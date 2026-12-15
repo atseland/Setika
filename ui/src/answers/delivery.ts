@@ -22,10 +22,14 @@ export const deliveryApi = {
     return call("delivery_view");
   },
   setLog: (attached: boolean) => call("delivery_set_log", { attached }),
+  setUnansweredHidden: (hidden: boolean) => call("delivery_set_unanswered_hidden", { hidden }),
 };
 
 /** Legg CAS-loggen ved PDF-en, eller ta den bort (Q8). */
 export const attachLog = (attached: boolean) => change(deliveryApi.setLog(attached));
+
+/** Ta «(ikke besvart)» bort fra leveringen, eller sett den tilbake (E38 (10)). */
+export const hideUnanswered = (hidden: boolean) => change(deliveryApi.setUnansweredHidden(hidden));
 
 /**
  * Besvarelsen som skrives ut nå. Sidene monteres utenfor appen (`DeliveryPrint`), og `ready` kalles

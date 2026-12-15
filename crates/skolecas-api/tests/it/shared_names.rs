@@ -83,7 +83,7 @@ fn calculator(s: &Session, line: &str) -> String {
 
 /// Svaret fra alle tre flatene som tall; panikk med forklaring hvis en av dem ikke svarer.
 fn on_all_surfaces(line: &str) -> [f64; 3] {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let answers = [cas(&mut s, line), named_row(&mut s, line), calculator(&s, line)];
     let mut out = [0.0; 3];
     for (i, text) in answers.iter().enumerate() {
@@ -120,7 +120,7 @@ fn a_name_means_the_same_in_a_plain_row_a_named_row_and_the_calculator() {
 #[test]
 fn a_name_given_a_named_list_agrees_with_the_listed_terms() {
     for (name, want) in expected() {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         assert!(matches!(eval(&mut s, "l = {4, 2, 9}"), InputResult::Ok { .. }));
         let call = format!("{name}(l)");
         // Kalkulatoren kjenner ikke listene i dokumentet.
@@ -133,7 +133,7 @@ fn a_name_given_a_named_list_agrees_with_the_listed_terms() {
 
 #[test]
 fn series_keep_their_form_and_sums_of_terms_are_exact() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     assert_eq!(cas(&mut s, "Sum(k^2; k, 1, 10)"), "385");
     assert_eq!(calculator(&s, "Sum(k^2; k, 1, 10)"), "385");
     assert_eq!(named_row(&mut s, "Sum(k^2; k, 1, 10)"), "385");
@@ -156,13 +156,13 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
 fn the_wrong_form_is_an_error_with_the_right_spelling() {
     for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Standardavvik"] {
         for line in [format!("{name}(x^2, x, 0, 2)")] {
-            let mut s = Session::new();
+            let mut s = crate::common::ten_digits();
             for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
                 assert_eq!(text, "FEIL list.summaryForm", "{line}");
             }
         }
         let line = format!("{name}()");
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
             assert_eq!(text, "FEIL list.summaryEmpty", "{line}");
         }
@@ -171,7 +171,7 @@ fn the_wrong_form_is_an_error_with_the_right_spelling() {
 
 #[test]
 fn length_is_geometric_and_the_count_of_a_list_is_count() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for (written, count) in [("Antall({4, 2, 9})", "3"), ("Count({4, 2, 9})", "3")] {
         assert_eq!(cas(&mut s, written), count);
     }
@@ -183,7 +183,7 @@ fn length_is_geometric_and_the_count_of_a_list_is_count() {
 
 #[test]
 fn the_median_of_a_triangle_is_not_the_median_of_numbers() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for p in ["A = (0, 0)", "B = (4, 0)", "C = (1, 3)"] {
         assert!(matches!(eval(&mut s, p), InputResult::Ok { .. }));
     }
@@ -239,7 +239,7 @@ fn sheet(s: &mut Session, line: &str) -> String {
 fn a_shared_name_gives_one_value_in_every_entry_point() {
     let mut differ = Vec::new();
     for line in SHARED {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         let answers = [
             ("CAS-rad", cas(&mut s, line)),
             ("navngitt rad", named_row(&mut s, line)),
@@ -285,7 +285,7 @@ fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculato
     ] {
         for help in command_help(name, Language::Nb) {
             for example in help.examples.iter().filter(|e| e.setup.is_empty()) {
-                let mut s = Session::new();
+                let mut s = crate::common::ten_digits();
                 let (row, calc) = (cas(&mut s, &example.line), calculator(&s, &example.line));
                 tried += 1;
                 if row.starts_with("FEIL") || calc.starts_with("FEIL") || row != calc {

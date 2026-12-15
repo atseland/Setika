@@ -17,6 +17,33 @@ use skolecas_api::{
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
+/// En ny økt som viser ti gjeldende siffer (motorens egen visning), for tester der presisjonen er
+/// poenget. Appens standard er tre desimaler (2026-12-15).
+pub fn ten_digits() -> Session {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.rounding =
+        skolecas_doc::Rounding { mode: skolecas_doc::RoundingMode::SignificantFigures, digits: 10 };
+    s.set_settings(settings);
+    s
+}
+
+/// Som [`ten_digits`], på flaten `kind`.
+pub fn ten_digits_on(kind: SurfaceKind) -> Session {
+    let mut s = ten_digits();
+    s.set_surface(kind);
+    s
+}
+
+/// Som [`ten_digits`], for en vert.
+pub fn ten_digits_host() -> Host {
+    let mut host = Host::new(None);
+    let mut settings = rpc(&mut host, "view_state", json!({}))["settings"].clone();
+    settings["rounding"] = json!({ "mode": "significantFigures", "digits": 10 });
+    rpc(&mut host, "set_settings", json!({ "settings": settings }));
+    host
+}
+
 /// Objektene i en økt som (navn, (slag, verdi)), for å sammenligne to økter.
 pub type Objects = BTreeMap<String, (String, String)>;
 
@@ -174,7 +201,7 @@ pub fn eval_json(host: &mut Host, text: &str) -> Value {
 /// Radene som tekstene gir, i rekkefølge fra rad 1 i modus «exact»; gir utdataene til den
 /// siste raden, eller `ERR <kode>` når raden har en feil. Panikker om en rad ikke kan leses.
 pub fn run_rows(rows: &[&str]) -> String {
-    let mut session = Session::new();
+    let mut session = ten_digits();
     let mut last = String::new();
     for (i, text) in rows.iter().enumerate() {
         let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
@@ -191,7 +218,7 @@ pub fn run_rows(rows: &[&str]) -> String {
 
 /// Én rad i en ny økt: utdataene, eller `FEIL <melding>`.
 pub fn run_one(input: &str) -> String {
-    let mut s = Session::new();
+    let mut s = ten_digits();
     match s.cas_eval(1, input, CasMode::Exact) {
         CasResult::Ok { row } => match (row.output, row.error) {
             (Some(o), _) => o.text,
@@ -225,7 +252,7 @@ pub fn put(s: &mut Session, text: &str) -> CasRowDto {
 
 /// Raden etter at `before` er skrevet i en ny økt.
 pub fn after(before: &[&str], text: &str) -> CasRowDto {
-    let mut s = Session::new();
+    let mut s = ten_digits();
     for (i, line) in before.iter().enumerate() {
         put_at(&mut s, i + 1, line);
     }

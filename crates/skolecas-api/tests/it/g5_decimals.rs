@@ -2,11 +2,11 @@
 //! en definisjon) svarer med desimaler (brukerens valg 2026-12-07); rader uten regnes eksakt.
 
 use serde_json::to_value;
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult};
 
 /// Radene kjørt i rekkefølge i én økt; svaret på den siste som tekst, eller feilkoden.
 fn run(rows: &[&str]) -> String {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut last = String::new();
     for (i, text) in rows.iter().enumerate() {
         let started = std::time::Instant::now();

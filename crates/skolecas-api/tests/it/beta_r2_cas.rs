@@ -2,12 +2,12 @@
 //! skjer i CAS-radene, ikke i motoren alene (tegnet foran svaret, svar som brukes videre).
 
 use serde_json::{Value, to_value};
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult};
 
 /// Radene kjørt i rekkefølge i én økt; linjene i svaret på den siste som `tegn verdi`, eller
 /// feilkoden.
 fn lines(rows: &[(&str, CasMode)]) -> Vec<String> {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut last = Value::Null;
     for (i, (text, mode)) in rows.iter().enumerate() {
         let CasResult::Ok { row } = session.cas_eval(i + 1, text, *mode) else {
@@ -153,7 +153,7 @@ fn substitution_skips_excluded_branches() {
 /// L2-C-8: eksempelet i feilmeldingen viser radreferansen slik eleven skrev den.
 #[test]
 fn error_examples_show_row_references() {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let CasResult::Ok { .. } = session.cas_eval(1, "Løs(x^2=a; x)", CasMode::Exact) else {
         panic!()
     };
@@ -165,7 +165,7 @@ fn error_examples_show_row_references() {
 /// L2-C-4: også når radene spilles av etter en endring i en annen rad, beholdes `≈`.
 #[test]
 fn rounded_answers_stay_approximate_after_an_edit() {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     for (i, text) in ["N := 8*10^9*1.01^100", "x := 2", "N/8"].iter().enumerate() {
         let CasResult::Ok { .. } = session.cas_eval(i + 1, text, CasMode::Exact) else {
             panic!("{text}")

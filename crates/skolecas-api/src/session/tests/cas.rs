@@ -36,7 +36,7 @@ fn next(s: &mut Session, text: &str, mode: CasMode) -> String {
 
 #[test]
 fn exact_values_in_the_algebra_panel() {
-    let mut s = session();
+    let mut s = crate::test_support::ten_digits();
     let root = ok(&mut s, "√8");
     assert_eq!(root.exact_value.unwrap().text, "2*sqrt(2)");
     assert_eq!(root.decimal_value.unwrap().text, "2.828427125");
@@ -60,7 +60,7 @@ fn exact_values_in_the_algebra_panel() {
 
 #[test]
 fn rows_have_a_local_scope() {
-    let mut s = session();
+    let mut s = crate::test_support::ten_digits();
     assert_eq!(next(&mut s, "a := 3", CasMode::Exact), "a = 3");
     assert_eq!(next(&mut s, "f(x) := a x^2", CasMode::Exact), "f(x) = 3*x^2");
     assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "12");
@@ -275,7 +275,7 @@ fn calc(s: &Session, text: &str, answers: &[&str]) -> CalcDto {
 fn calculator_is_exact_with_decimals_beside() {
     let s = session();
     let sum = calc(&s, "1/3 + 1/4", &[]);
-    assert_eq!((sum.exact.text.as_str(), sum.decimal.text.as_str()), ("7/12", "0.5833333333"));
+    assert_eq!((sum.exact.text.as_str(), sum.decimal.text.as_str()), ("7/12", "0.583"));
     assert_eq!(calc(&s, "√8", &[]).exact.text, "2*sqrt(2)");
     assert_eq!(calc(&s, "nCr(5, 2) + nPr(5, 2) + 4!", &[]).exact.text, "54");
     assert_eq!(calc(&s, "asin(1/2)", &[]).exact.text, "π/6");

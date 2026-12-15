@@ -21,7 +21,7 @@ fn answer(s: &Session, n: usize) -> String {
 
 #[test]
 fn repaired_function_appears_but_deliberately_hidden_one_stays_hidden() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     assert!(!put(&mut s, 1, "f(x) := a*x").shown);
     assert!(put(&mut s, 1, "f(x) := 2*x").shown);
     s.cas_show(1, false);
@@ -29,7 +29,7 @@ fn repaired_function_appears_but_deliberately_hidden_one_stays_hidden() {
 }
 #[test]
 fn inherited_slider_is_symbolic_only_in_the_display() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     // En glider eleven lager selv er felles for alle rader (G1).
     put(&mut s, 1, "a := 1");
     s.cas_show(1, true);
@@ -47,7 +47,7 @@ fn inherited_slider_is_symbolic_only_in_the_display() {
 }
 #[test]
 fn point_alias_is_a_definition_and_double_equals_never_defines() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["A := (1,2)", "B = A", "((a == 3))", "a := 4", "(a == 3)"]);
     let r = s.cas_rows();
     assert_eq!(r[1].interpretation.as_ref().unwrap().reading, skolecas_api::CasReading::Definition);
@@ -56,7 +56,7 @@ fn point_alias_is_a_definition_and_double_equals_never_defines() {
 }
 #[test]
 fn measurement_uses_the_parameter_in_the_figure() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     for t in ["t = 1", "A = (t,0)", "B = (0,0)"] {
         crate::common::make(&mut s, t);
     }
@@ -72,7 +72,7 @@ fn measurement_uses_the_parameter_in_the_figure() {
 }
 #[test]
 fn earlier_row_cannot_use_a_later_graph() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["f(2)", "f(x) := x^2", "f(2)"]);
     assert_eq!(answer(&s, 1), "f(2)");
     assert_eq!(answer(&s, 3), "4");
@@ -82,7 +82,7 @@ fn earlier_row_cannot_use_a_later_graph() {
 }
 #[test]
 fn hiding_and_restoring_a_dependency_keeps_its_identity() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["f(x) := x^2", "g(x) := f(x)+1", "g(2)"]);
     let id = s.cas_rows()[0].owns.clone();
     for show in [false, true] {
@@ -94,7 +94,7 @@ fn hiding_and_restoring_a_dependency_keeps_its_identity() {
 }
 #[test]
 fn both_circle_references_use_the_equation() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["A := (0,0)", "B := (2,0)", "c := Sirkel(A,B)", "#3", "Løs($3; y)"]);
     assert!(s.cas_rows()[3].input.contains("y^2 = 4"), "{}", s.cas_rows()[3].input);
     assert!(answer(&s, 5).contains('4'), "{}", answer(&s, 5));
@@ -105,7 +105,7 @@ fn both_circle_references_use_the_equation() {
 #[test]
 fn removing_either_intersection_keeps_both_other_points() {
     for deleted in [3, 4] {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         fill(&mut s, &["c: x^2+y^2=4", "l: y=x", "Skjæring(c,l)", "Skjæring(c,l)"]);
         let keep = s.cas_rows()[6 - deleted].clone();
         assert_eq!(keep.owns.len(), 2);
@@ -116,7 +116,7 @@ fn removing_either_intersection_keeps_both_other_points() {
 }
 #[test]
 fn measured_center_does_not_give_exact_intersections() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["M := (1,0)", "A := (x(M),1)", "c := Sirkel(A,2)", "l: y=x", "Skjæring(c,l)"]);
     let rows = s.cas_rows();
     let lines = &rows[4].result;
@@ -126,7 +126,7 @@ fn measured_center_does_not_give_exact_intersections() {
 #[test]
 fn saved_and_exported_point_tracks_the_view() {
     for command in ["Skjæring(f,l)", "P := Skjæring(f,l,1)"] {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         fill(&mut s, &["f(x) := sin(x)", "l: y=0", command]);
         for xmin in [-4., 20.] {
             s.set_view_state(skolecas_api::ViewUpdate {
@@ -152,7 +152,7 @@ fn saved_and_exported_point_tracks_the_view() {
 
 #[test]
 fn numeric_display_carries_an_exact_value() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     assert!(matches!(s.cas_eval(1, "sqrt(2)", CasMode::Numeric), CasResult::Ok { .. }));
     let squared = put(&mut s, 2, "$1^2");
     assert_eq!(answer(&s, 2), "2");
@@ -161,7 +161,7 @@ fn numeric_display_carries_an_exact_value() {
 
 #[test]
 fn numeric_search_marks_references_and_definitions() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let root = put(&mut s, 1, "Løs(cos(x)=x; x)");
     assert_eq!(root.note.unwrap().code, "solve.approximate");
     assert_eq!(root.result[0].sign, skolecas_api::ResultSign::Approx);
@@ -180,24 +180,24 @@ fn factor_domains_and_joined_primitives() {
         ("Faktoriser(x^4-4)", "(x - sqrt(2))*(x + sqrt(2))*(x^2 + 2)"),
         ("CFaktoriser(x^2+1)", "(x - i)*(x + i)"),
     ] {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         put(&mut s, 1, q);
         assert_eq!(answer(&s, 1), want);
     }
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["f(x) := x, x < 1; 2*x-1, x >= 1", "Integral(f)"]);
     assert!(answer(&s, 2).contains("x^2/2 + C, x < 1; x^2 - x + 1/2 + C"));
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["f(x) := x, x < 0; x+1, x > 1", "Integral(f)"]);
     assert!(answer(&s, 2).contains("C1") && answer(&s, 2).contains("C2"));
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     put(&mut s, 1, "f(x) := x, x < 0; x+1, x >= 0");
     assert_eq!(put(&mut s, 2, "Integral(f)").error.unwrap().code, "fn.piecewiseIndefinite");
 }
 
 #[test]
 fn angles_and_branch_values_in_cas() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(
         &mut s,
         &["a := 1", "atan2(a,a)", "Vinkel((a,0),(0,a))", "c := If(0.1+0.2>0.3,1,2)", "(c,0)"],
@@ -212,7 +212,7 @@ fn angles_and_branch_values_in_cas() {
 
 #[test]
 fn primitive_is_differentiable_across_a_smooth_join() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["f(x) := x, x < 1; 2*x-1, x >= 1", "F(x) := Integral(f)", "F(2)", "F'(1)"]);
     assert_eq!(answer(&s, 3), "C + 5/2");
     assert_eq!(answer(&s, 4), "1");
@@ -220,7 +220,7 @@ fn primitive_is_differentiable_across_a_smooth_join() {
 
 #[test]
 fn integral_constant_avoids_existing_names() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     fill(&mut s, &["C := 42", "f(x) := x, x < 1; 2*x-1, x >= 1", "F(x) := Integral(f)", "F(2)"]);
     assert_eq!(answer(&s, 4), "C1 + 5/2");
 }

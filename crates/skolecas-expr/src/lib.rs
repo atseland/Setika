@@ -61,6 +61,7 @@ pub mod lexical;
 mod message;
 mod number;
 mod parser;
+mod scientific;
 mod text;
 
 pub use ast::{BinaryOp, Constant, Expr, Piece, RelOp, UnaryOp};
@@ -70,6 +71,7 @@ pub use builtins::{
 pub use decimal_comma::{DecimalComma, decimal_suggestion, find_decimal_comma};
 pub use error::{ParseError, Span};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
+pub use scientific::scientific_readings;
 
 pub mod combinatorics;
 pub mod commands;

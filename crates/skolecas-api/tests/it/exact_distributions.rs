@@ -2,11 +2,11 @@
 //! brøker; ellers står svaret som desimaltall, som før. Tallene er laget til testen.
 
 use crate::common::{answer, put};
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult};
 use std::time::Instant;
 
 fn value(text: &str) -> String {
-    answer(&put(&mut Session::new(), text))
+    answer(&put(&mut crate::common::ten_digits(), text))
 }
 
 #[test]
@@ -38,7 +38,9 @@ fn decimals_and_long_fractions_stay_decimal_numbers() {
 
 /// Svaret på en rad i den valgte modusen.
 fn value_in(text: &str, mode: CasMode) -> String {
-    let CasResult::Ok { row } = Session::new().cas_eval(1, text, mode) else { panic!("{text}") };
+    let CasResult::Ok { row } = crate::common::ten_digits().cas_eval(1, text, mode) else {
+        panic!("{text}")
+    };
     serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
 }
 

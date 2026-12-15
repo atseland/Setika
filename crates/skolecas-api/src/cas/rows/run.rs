@@ -79,7 +79,28 @@ impl Outcome {
     }
 }
 
+/// Raden ber selv om antall siffer: `Numerisk(1/3; 15)` og `Standardform(x; 4)`. Sifrene eleven ba
+/// om, står uavhengig av dokumentets avrunding.
+fn asks_for_digits(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call { args, .. } if args.len() >= 2)
+        && (engine::calls(expr, commands::CasOp::Numeric)
+            || engine::calls(expr, commands::CasOp::StandardForm))
+}
+
 pub(super) fn run(
+    mode: CasMode,
+    expr: Expr,
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Outcome {
+    if asks_for_digits(&expr) {
+        return format::unrounded(|| run_rounded(mode, expr, c, cas, definitions));
+    }
+    run_rounded(mode, expr, c, cas, definitions)
+}
+
+fn run_rounded(
     mode: CasMode,
     expr: Expr,
     c: &Construction,

@@ -57,7 +57,7 @@ fn reload(s: &Session) -> Session {
 
 #[test]
 fn rounding_changes_what_is_shown_only() {
-    let mut s = session();
+    let mut s = crate::test_support::ten_digits();
     ok(&mut s, "a = 2/3");
     ok(&mut s, "A = (1.23456, 2)");
     assert_eq!(shown_value(&s, "a"), "0.6666666667");
@@ -103,7 +103,7 @@ fn settings_mark_the_document_as_changed() {
 
 #[test]
 fn degree_mode_with_the_symbolic_engine() {
-    let mut s = session();
+    let mut s = crate::test_support::ten_digits();
     ok(&mut s, "a = sin(30)");
     let radians = shown_value(&s, "a");
     assert!(radians.starts_with("-0.988"), "{radians}");
@@ -164,7 +164,7 @@ fn degree_mode_reaches_the_spreadsheet() {
 
 #[test]
 fn angles_are_shown_in_the_chosen_unit() {
-    let mut s = session();
+    let mut s = crate::test_support::ten_digits();
     ok(&mut s, "A = (0, 0)");
     ok(&mut s, "B = (1, 0)");
     ok(&mut s, "C = (0, 1)");

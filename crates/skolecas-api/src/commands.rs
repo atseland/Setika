@@ -176,6 +176,7 @@ registry! {
         "customtool_update" => CustomTools,
         "delivery_set_header" => Delivery,
         "delivery_set_log" => Delivery,
+        "delivery_set_unanswered_hidden" => Delivery,
         "drag_object" => Core,
         "drag_slider" => Core,
         "duplicate_object" => Core,

@@ -181,6 +181,33 @@ fn the_header_and_the_log_choice_follow_saving_opening_and_the_backup() {
 }
 
 #[test]
+fn the_unanswered_marker_can_be_turned_off_and_the_choice_is_kept() {
+    let mut host = Host::new(None);
+    two_tasks(&mut host);
+    // Elevens besvarelse er uendret: valget er av som standard.
+    assert!(!view(&mut host).unanswered_hidden);
+    let before = view(&mut host).revision;
+    let mut fresh = Host::new(None);
+    rpc(&mut fresh, "delivery_set_unanswered_hidden", json!({ "hidden": true }));
+    assert!(fresh.dirty());
+    rpc(&mut host, "delivery_set_unanswered_hidden", json!({ "hidden": true }));
+    let v = view(&mut host);
+    assert!(v.unanswered_hidden);
+    assert_ne!(v.revision, before, "en eldre utskrift avvises");
+    // Samme verdi igjen er ingen endring.
+    let mut same = Host::new(None);
+    rpc(&mut same, "delivery_set_unanswered_hidden", json!({ "hidden": false }));
+    assert!(!same.dirty());
+
+    let dir = TempDir::new();
+    let path = dir.join("løsning.skcas");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    assert!(view(&mut opened).unanswered_hidden);
+}
+
+#[test]
 fn a_header_that_is_too_long_is_refused_when_written_and_when_read() {
     let mut host = Host::new(None);
     let long = "x".repeat(skolecas_doc::MAX_HEADER_CHARS + 1);

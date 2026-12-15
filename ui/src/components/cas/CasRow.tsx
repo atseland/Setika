@@ -388,6 +388,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           <Show when={slot().fromFigure}>
             {(figure) => <Note class="hint cas-figure" note={figure()} />}
           </Show>
+          <Show when={slot().scientificNote}>
+            {(note) => <Note class="hint cas-figure" note={note()} />}
+          </Show>
           <Show when={slot().newPoints}>
             {(points) => <Note class="hint cas-figure cas-new-points" note={points()} />}
           </Show>

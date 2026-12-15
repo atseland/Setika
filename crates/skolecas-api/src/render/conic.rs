@@ -418,7 +418,7 @@ mod tests {
 
     #[test]
     fn shown_equations_can_be_typed_again() {
-        let mut s = Session::new();
+        let mut s = crate::test_support::ten_digits();
         for input in [
             "x^2/9 + y^2/4 = 1",
             "x y = 1",

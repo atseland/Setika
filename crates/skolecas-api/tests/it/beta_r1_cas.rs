@@ -3,13 +3,13 @@
 //! gradmodus).
 
 use serde_json::{Value, to_value};
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult};
 use skolecas_doc::AngleUnit;
 
 /// Radene kjørt i rekkefølge i én økt; linjene i svaret på den siste som `tegn verdi [vilkår]`,
 /// eller feilkoden.
 fn lines(rows: &[(&str, CasMode)], degrees: bool) -> Vec<String> {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     if degrees {
         let mut settings = session.settings();
         settings.angle_unit = AngleUnit::Degrees;

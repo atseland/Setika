@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use skolecas_api::{CasMode, CasResult, Session, SurfaceKind};
-use skolecas_doc::AngleUnit;
+use skolecas_doc::{AngleUnit, Rounding, RoundingMode};
 
 #[derive(Deserialize)]
 struct Case {
@@ -43,6 +43,8 @@ fn run(case: &Case) -> Vec<Value> {
     let mut session = Session::new();
     let mut settings = session.settings();
     settings.angle_unit = if case.degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
+    // Appens standard er tre desimaler (2026-12-15); evalen sammenlignes med ti gjeldende siffer.
+    settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
     session.set_settings(settings);
     if case.space {
         session.set_surface(SurfaceKind::Space);

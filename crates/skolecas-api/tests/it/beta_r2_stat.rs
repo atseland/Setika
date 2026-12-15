@@ -3,12 +3,12 @@
 
 use crate::common::eval;
 use serde_json::{Value, to_value};
-use skolecas_api::{CasMode, CasResult, InputResult, Session};
+use skolecas_api::{CasMode, CasResult, InputResult};
 use skolecas_doc::AngleUnit;
 
 /// Radene kjørt i rekkefølge i én økt; den siste raden som `tegn verdi`, eller feilkoden.
 fn last(rows: &[(&str, CasMode)], degrees: bool) -> String {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut settings = session.settings();
     settings.angle_unit = if degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
     session.set_settings(settings);
@@ -125,7 +125,7 @@ fn distributions_are_computed_inside_other_expressions() {
 /// L4-C-3: raden følger variabelen den regnet med.
 #[test]
 fn distribution_rows_follow_their_variables() {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     for (row, text) in [(1, "n:=10"), (2, "Binomisk(n,0.3,3,false)"), (1, "n:=12")] {
         assert!(matches!(session.cas_eval(row, text, CasMode::Exact), CasResult::Ok { .. }));
     }
@@ -239,7 +239,7 @@ fn an_invalid_histogram_is_refused_but_files_with_one_still_open() {
         InputResult::Error { error, .. } => error.code,
         InputResult::Ok { .. } => "ok".to_owned(),
     };
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     assert_eq!(code(eval(&mut s, "Histogram({0,20,10,50};{5,8,3})")), "histogram.groupedValues");
     assert_eq!(code(eval(&mut s, "Histogram({5};{})")), "histogram.forms");
     assert_eq!(code(eval(&mut s, "h=Histogram({0,10,20,50};{5,8,3})")), "ok");
@@ -247,7 +247,7 @@ fn an_invalid_histogram_is_refused_but_files_with_one_still_open() {
     let saved = text.replace("{0, 10, 20, 50}", "{0, 20, 10, 50}");
     assert_ne!(saved, text);
     let document: skolecas_doc::Document = serde_json::from_str(&saved).unwrap();
-    let mut loaded = Session::new();
+    let mut loaded = crate::common::ten_digits();
     loaded.load_document(&document).unwrap();
     assert_eq!(loaded.objects().len(), 1);
 }

@@ -86,14 +86,14 @@ fn posts_land_in_the_subtask_and_follow_include_delete_and_undo() {
     assert!(right.post);
     assert_eq!(right.row, 3);
     // Samme regel som `1 - Binomisk(20, 0.3, 7, sann)` i en CAS-rad.
-    assert_eq!(shown(&right), "Binomisk(20, 0.3): P(X ≥ 8) approx 0.2277282026");
+    assert_eq!(shown(&right), "Binomisk(20, 0.3): P(X ≥ 8) approx 0.228");
     put(&mut s, "b)");
     let between =
         post(&mut s, &panel("binomial", json!({"n": "20", "p": "0.3"}), "between", "3", "6"));
-    assert_eq!(shown(&between), "Binomisk(20, 0.3): P(3 ≤ X ≤ 6) approx 0.5725266799");
+    assert_eq!(shown(&between), "Binomisk(20, 0.3): P(3 ≤ X ≤ 6) approx 0.573");
     // Panelets standardgrense står skrevet ut i posten.
     let left = post(&mut s, &panel("normal", json!({"mu": "0", "sigma": "1"}), "left", "", "1"));
-    assert_eq!(shown(&left), "Normal(0, 1): P(X ≤ 1) approx 0.8413447461");
+    assert_eq!(shown(&left), "Normal(0, 1): P(X ≤ 1) approx 0.841");
 
     let view = s.answer_view();
     assert_eq!(
@@ -136,7 +136,7 @@ fn a_post_is_computed_again_from_a_slider() {
         &mut host.session,
         &panel("binomial", json!({"n": "n", "p": "0.5"}), "left", "", "10"),
     );
-    assert_eq!(shown(&first), "Binomisk(n, 0.5): P(X ≤ 10) approx 0.588098526");
+    assert_eq!(shown(&first), "Binomisk(n, 0.5): P(X ≤ 10) approx 0.588");
     assert!(host.session.set_slider(object.id, 10.0, None));
     assert_eq!(host.session.cas_rows()[1].result[0].value.text, "1");
     // Uten et tall for n har posten en feil og er ute av besvarelsen.
@@ -169,7 +169,7 @@ fn rows_below_read_the_post_with_dollar_n() {
         },
         "1-$1",
     );
-    assert_eq!(with_post, "Ok 0.7722717974");
+    assert_eq!(with_post, "Ok 0.772");
     let (with_command, command_deleted) =
         after(|s| drop(put(s, "1 - Binomisk(20, 0.3, 7, sann)")), "1-$1");
     assert_eq!(with_post, with_command);
@@ -181,7 +181,7 @@ fn rows_below_read_the_post_with_dollar_n() {
     let InputResult::Ok { object } = eval(&mut host.session, "n = 20") else { panic!() };
     post(&mut host.session, &panel("binomial", json!({"n": "n", "p": "0.5"}), "left", "", "10"));
     put(&mut host.session, "1-$2");
-    assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0.411901474");
+    assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0.412");
     assert!(host.session.set_slider(object.id, 10.0, None));
     assert_eq!(host.session.cas_rows()[2].result[0].value.text, "0");
 }
@@ -198,7 +198,7 @@ fn posts_are_saved_as_3_5_and_read_back() {
     let before = host.session.probability_settings();
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
-    assert_eq!(saved["format"], json!({"major": 3, "minor": 8}));
+    assert_eq!(saved["format"], json!({"major": 3, "minor": 9}));
     let row = &saved["tasks"][0]["plane"]["casRows"][1];
     assert_eq!(row["input"], "Binomisk(20, 0.3): P(X ≥ 8)");
     assert_eq!(
@@ -206,7 +206,7 @@ fn posts_are_saved_as_3_5_and_read_back() {
         json!({"distribution": "binomial", "params": {"n": "20", "p": "0.3"}, "mode": "right", "a": "8"})
     );
     assert_eq!(row["included"], false);
-    assert_eq!(row["output"]["text"], "0.2277282026");
+    assert_eq!(row["output"]["text"], "0.228");
 
     // Det lagrede svaret er ikke fasit: et galt svar i filen regnes ut på nytt.
     let mut changed = saved.clone();
@@ -219,7 +219,7 @@ fn posts_are_saved_as_3_5_and_read_back() {
     again.open(path.clone()).unwrap();
     let rows = again.session.cas_rows();
     assert!(rows[1].post);
-    assert_eq!(shown(&rows[1]), "Binomisk(20, 0.3): P(X ≥ 8) approx 0.2277282026");
+    assert_eq!(shown(&rows[1]), "Binomisk(20, 0.3): P(X ≥ 8) approx 0.228");
     assert!(!again.session.answer_view().sections[0].rows[0].included);
     assert_eq!(again.session.probability_settings(), before);
     again.save_to(path.clone()).unwrap();

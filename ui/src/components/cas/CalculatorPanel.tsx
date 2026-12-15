@@ -509,6 +509,9 @@ export default function CalculatorPanel() {
                   />
                 )}
               </Show>
+              <Show when={entry.answer.scientificNote}>
+                {(note) => <Note class="hint calc-note" note={note()} />}
+              </Show>
               <Show when={entry.answer.note}>
                 {(note) => <Note class="hint calc-note" note={note()} />}
               </Show>

@@ -25,7 +25,7 @@ fn eval(session: &mut Session, row: usize, text: &str, mode: CasMode) -> (String
 
 /// Radene i rekkefølge i én økt; svaret på den siste.
 fn run(rows: &[&str]) -> (String, Option<String>) {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut last = (String::new(), None);
     for (i, text) in rows.iter().enumerate() {
         last = eval(&mut session, i + 1, text, CasMode::Exact);
@@ -142,7 +142,7 @@ fn both_names_keep_to_the_domain_of_the_function() {
         assert_eq!(answer(&["T(x) := 0.5x^2 - 4x + 25, x >= 5", &call]), "x = 6.449489743");
     }
     // Rediger funksjonen: uten mengden kommer den andre roten med igjen.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
     assert_eq!(eval(&mut s, 2, "NLøs(T(x) = 20)", CasMode::Exact).0, "x = 6.449489743");
     eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25", CasMode::Exact);
@@ -156,7 +156,7 @@ fn both_names_keep_to_the_domain_of_the_function() {
 /// Knappen `NLøs` på en rad er `Løs` med svaret avrundet; den gir ikke et eget søk.
 #[test]
 fn the_nsolve_button_is_solve_with_a_rounded_answer() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let button = eval(&mut s, 1, "x^2 = 2", CasMode::NSolve).0;
     assert_eq!(button, "x = -1.414213562 ∨ x = 1.414213562");
     assert_eq!(answer(&["Numerisk(Løs(x^2 = 2))"]), button);
@@ -177,7 +177,7 @@ fn the_domain_belongs_to_solve_with_a_parameter_and_to_derived_functions() {
     // Uten mengde er alt som før.
     assert_eq!(answer(&["h(x) := x^3 + 3x^2", "Løs(h'(x) > 0; x)"]), "{x < -2, x > 0}");
     // Redigert og slettet etterpå.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, f, CasMode::Exact);
     assert_eq!(eval(&mut s, 2, "Løs(f(x) = y; x)", CasMode::Exact).0, "x = sqrt(4*y + 4)/2 - 1");
     eval(&mut s, 1, "f(x) := x^2 + 2x", CasMode::Exact);
@@ -200,7 +200,7 @@ fn derivative_of_a_call_is_taken_with_respect_to_its_argument() {
     assert_eq!(answer(&["f(x) := x^3", "Deriver(f(x))"]), "3*x^2");
     assert_eq!(answer(&["f(x) := x^3", "Deriver(f)"]), "3*x^2");
     // Redigert: `k` avhenger nå av x.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "k(x) := 7c", CasMode::Exact);
     assert_eq!(eval(&mut s, 2, "Deriver(k(x))", CasMode::Exact).0, "0");
     eval(&mut s, 1, "k(x) := 7x", CasMode::Exact);
@@ -234,13 +234,13 @@ fn sign(session: &mut Session, row: usize, text: &str, mode: CasMode) -> String 
 #[test]
 fn a_rounded_solution_is_marked_approximate() {
     for name in ["Løs", "NLøs"] {
-        let mut s = Session::new();
+        let mut s = crate::common::ten_digits();
         eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
         let call = format!("{name}(T(x) = 20)");
         assert_eq!(eval(&mut s, 2, &call, CasMode::Exact).0, "x = 6.449489743");
         assert_eq!(sign(&mut s, 2, &call, CasMode::Exact), "approx", "{call}");
     }
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     assert_eq!(sign(&mut s, 1, "Løs(x^2 = 2.5)", CasMode::Exact), "approx");
     // Desimaltall som er eksakte, står uten `≈`.
     assert_eq!(eval(&mut s, 2, "Løs(x^2 = 0.25)", CasMode::Exact).0, "x = -0.5 ∨ x = 0.5");
@@ -249,7 +249,7 @@ fn a_rounded_solution_is_marked_approximate() {
     assert_eq!(sign(&mut s, 3, "Løs(x^2 = 2)", CasMode::Numeric), "approx");
     assert_eq!(sign(&mut s, 4, "Løs(x^2 = 2)", CasMode::Exact), "gives");
     // Redigert: uten desimaltall i definisjonen er svaret eksakt og uten `≈`.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
     eval(&mut s, 2, "Løs(T(x) = 20)", CasMode::Exact);
     eval(&mut s, 1, "T(x) := x^2/2 - 4x + 25, x >= 5", CasMode::Exact);
@@ -270,7 +270,7 @@ fn an_assumption_keeps_the_domain_of_the_function() {
     // Navnet i antakelsen må finnes i likningen.
     assert_eq!(answer(&[f, "Løs(f(x) = y, z > 0; x)"]), "ERR cas.assumptionOtherName");
     // Redigert og slettet: uten mengden kommer begge grenene, og uten funksjonen er det en feil.
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     eval(&mut s, 1, f, CasMode::Exact);
     eval(&mut s, 2, "Løs(f(x) = y, y > 0; x)", CasMode::Exact);
     eval(&mut s, 1, "f(x) := x^2 + 2x", CasMode::Exact);
@@ -288,7 +288,7 @@ fn an_assumption_keeps_the_domain_of_the_function() {
 /// F5: `NLøs`-knappen er `Numerisk(Løs(…))`, og merknadene ser gjennom `Numerisk`.
 #[test]
 fn the_nsolve_button_keeps_the_notes_of_solve() {
-    let mut s = Session::new();
+    let mut s = crate::common::ten_digits();
     let (text, note) = eval(&mut s, 1, "cos(x) = x", CasMode::NSolve);
     assert_eq!(text, "x = 0.7390851332");
     assert_eq!(note.as_deref(), Some("solve.approximate"));

@@ -574,6 +574,7 @@
   "error.geo.nameCaptured": "Namnet «{name}» ville kollidert med ein funksjonsvariabel.",
   "error.geo.wrongType": "«{name}» er {found}, som ikkje kan brukast her.",
   "error.geo.cycle": "Definisjonen ville gjort at objektet er avhengig av seg sjølv.",
+  "error.cas.scientificReading": "{readings}: e-notasjon er ein tierpotens, ikkje Eulers tal. Vil du ha Eulers tal, skriv til dømes 2*e-1.",
   "error.cas.fromFigure": "Frå figuren: {names}",
   "error.cas.newPoints": "Punkt: {names}",
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",

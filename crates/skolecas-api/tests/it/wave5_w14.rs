@@ -2,12 +2,12 @@
 //! etter `f := RegLin(…)` og `Bytt` på en løsningsmengde der røttene faller sammen.
 
 use serde_json::to_value;
-use skolecas_api::{CasMode, CasResult, Session};
+use skolecas_api::{CasMode, CasResult};
 
 /// Radene kjørt i rekkefølge i én økt, alle i `mode`; den siste raden som `tegn verdi | …`, eller
 /// feilkoden.
 fn last(rows: &[&str], mode: CasMode) -> String {
-    let mut session = Session::new();
+    let mut session = crate::common::ten_digits();
     let mut row = serde_json::Value::Null;
     for (i, text) in rows.iter().enumerate() {
         let CasResult::Ok { row: r } = session.cas_eval(i + 1, text, mode) else {

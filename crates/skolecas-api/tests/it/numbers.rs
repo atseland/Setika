@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use skolecas_api::Host;
 
 fn host() -> Host {
-    Host::new(None)
+    crate::common::ten_digits_host()
 }
 
 fn input(host: &mut Host, text: &str) -> Value {

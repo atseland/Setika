@@ -21,8 +21,13 @@ const SETTINGS_FILE: &str = "settings.json";
 const MAX_DIGITS: u8 = 15;
 const MAX_PANELS: usize = 16;
 
-/// Avrundingen en fersk installasjon bruker: ti gjeldende siffer.
-pub(crate) const DEFAULT_ROUNDING: Rounding =
+/// Avrundingen en fersk installasjon bruker: tre desimaler (brukerens valg 2026-12-15). Kan svaret
+/// ikke vises slik, står det på standardform; se `skolecas_expr::format`.
+pub(crate) const DEFAULT_ROUNDING: Rounding = Rounding { mode: RoundingMode::Decimals, digits: 3 };
+
+/// Ti gjeldende siffer er motorens egen visning, uten avrunding på toppen (`Rounding` valgt som
+/// «Gjeldende siffer» med 10). `gap_runner` og NDLA-evalen bruker den.
+pub(crate) const FULL_ROUNDING: Rounding =
     Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
 
 /// Valgene som lagres sammen med dokumentet.
@@ -490,7 +495,7 @@ impl Session {
     /// Gjør avrunding, vinkelvisning og språk gjeldende så lenge verdien lever.
     pub(crate) fn format_scope(&self) -> FormatScope {
         let settings = &self.frame.settings;
-        let rounding = Some(settings.rounding).filter(|r| *r != DEFAULT_ROUNDING);
+        let rounding = Some(settings.rounding).filter(|r| *r != FULL_ROUNDING);
         format::scope(rounding, settings.angle_unit == AngleUnit::Radians)
             .in_language(self.language)
     }

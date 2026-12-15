@@ -574,6 +574,7 @@
   "error.geo.nameCaptured": "The name “{name}” would clash with a function variable.",
   "error.geo.wrongType": "“{name}” is {found}, which cannot be used here.",
   "error.geo.cycle": "The definition would make the object depend on itself.",
+  "error.cas.scientificReading": "{readings}: e-notation is a power of ten, not Euler's number. For Euler's number, write for example 2*e-1.",
   "error.cas.fromFigure": "From the figure: {names}",
   "error.cas.newPoints": "Points: {names}",
   "error.cas.alreadyDefined": "{name} is already defined in row {row}.",
