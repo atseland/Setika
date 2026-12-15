@@ -50,6 +50,9 @@ describe("Vis alt og zoom", () => {
     const [x0, y0] = world(before);
     const [x1, y1] = world(after);
     const slack = (before.xmax - before.xmin) * 1e-3;
-    assert.ok(Math.abs(x0 - x1) < slack && Math.abs(y0 - y1) < slack, `(${x0}, ${y0}) mot (${x1}, ${y1})`);
+    assert.ok(
+      Math.abs(x0 - x1) < slack && Math.abs(y0 - y1) < slack,
+      `(${x0}, ${y0}) mot (${x1}, ${y1})`,
+    );
   });
 });
