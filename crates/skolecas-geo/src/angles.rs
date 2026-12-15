@@ -25,6 +25,31 @@ fn pi() -> Expr {
     Expr::Constant(Constant::Pi)
 }
 
+/// `Vinkel` av navn som står for en vektor skrevet rett ut (`w = [3, 6, 15]`),
+/// med verdiene satt inn, så den regnes som `Vinkel` av skrevne vektorer og omregnes til grader.
+/// `value_of` gir verdien et navn er definert som. Kall med navn som ikke er slike verdier,
+/// beholdes: dem måler geometrien.
+pub fn with_written_vectors(expr: &Expr, value_of: &dyn Fn(&str) -> Option<Expr>) -> Expr {
+    let resolved = |arg: &Expr| match arg {
+        // Et navn på et punkt (`A = (0, 0)`) er et objekt i figuren, og det måler geometrien.
+        Expr::Symbol(name) => {
+            value_of(name).filter(|v| v.vector_items().is_some() && vectors::is_written_vector(v))
+        }
+        // Et tallpar, `[a, b]` eller et kall av en funksjon (`r(3)`) regnes ut uten figuren.
+        other if vectors::is_written_argument(other) => Some(other.clone()),
+        _ => None,
+    };
+    let rewritten = match expr {
+        Expr::Call { name, args } if vectors::is_angle_command(name, args.len()) => args
+            .iter()
+            .map(resolved)
+            .collect::<Option<Vec<_>>>()
+            .map(|args| Expr::call(name.clone(), args)),
+        _ => None,
+    };
+    rewritten.unwrap_or_else(|| expr.map_children(|c| with_written_vectors(c, value_of)))
+}
+
 /// Et uttrykk skrevet i gradmodus, gjort om til radianregning med samme verdi: `sin(a)` blir
 /// `sin(a°)`, `asin(b)` blir `asin(b)·180/π`, og `30°` er tallet 30.
 pub fn radian_form(expr: &Expr) -> Expr {

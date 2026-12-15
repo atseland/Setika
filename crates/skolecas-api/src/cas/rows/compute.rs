@@ -215,7 +215,18 @@ pub(super) fn pass(
                 let set = skolecas_expr::is_equation_set(&expr)
                     || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
-                let asked = if c.degrees() { angles::radian_form(&expr) } else { expr.clone() };
+                let asked = if c.degrees() {
+                    // Vinkelen mellom navngitte vektorer regnes i radianer av motoren, så
+                    // verdiene settes inn før omregningen til grader (N3).
+                    let written = angles::with_written_vectors(&expr, &|name| {
+                        let d = definitions.get(name)?;
+                        let plain = d.params.is_none() && d.sequence.is_none();
+                        plain.then(|| d.pieces.first().map(|p| p.value.clone()))?
+                    });
+                    angles::radian_form(&written)
+                } else {
+                    expr.clone()
+                };
                 let full = substitute(&asked, &results);
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));
@@ -233,7 +244,7 @@ pub(super) fn pass(
                     });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
-                let wrong_room = room_error(c, saved, &expr, &locals);
+                let wrong_room = room_error(c, saved, &expr, &locals, definitions);
                 if let Some(message) = &wrong_room {
                     // Raden regnes ikke ut, så det er ikke noe valg å ta.
                     interpretation = None;

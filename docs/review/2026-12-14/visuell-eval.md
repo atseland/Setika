@@ -135,6 +135,10 @@ En linje skrevet som `l: (1, -2, 3) + t*(2, 0, 1)` blir definert, men «Vis i gr
 uttrykket gir ikke et tall» (sett av agenten, med oppgavens tall). Lærebøkene skriver linja slik.
 `Linje(punkt, punkt)` virker.
 
+**Bygget** (gjenstar.md E47 U12): med skrivemåten `(a, b, c)` for punkt og `[a, b, c]` for vektor skrives linja
+`l: (1, -2, 3) + t*[2, 0, 1]` og lages som et `Linje`-objekt som tegnes. Boka sin `t*(2, 0, 1)` gir en feil med
+knapp som skriver om til `[2, 0, 1]`.
+
 ### U13 En funksjon kan ikke endres ved å definere den på nytt (1 oppgave) [sett av agenten]
 `G(x) := …` en gang til gir «G er alt definert i rad 2» med knappen «Gå til rad 2». Oppgaven ba eleven
 endre modellen, og eleven brukte nye navn (D2, D3). Avgjort av brukeren 2026-12-14: slik skal det være. En ny funksjon må ha

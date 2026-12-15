@@ -76,3 +76,19 @@ fn symbolic_objects_use_the_same_angle() {
         assert!((found - expected).abs() < 1e-9, "{degrees}: {found}");
     }
 }
+
+/// N3: vektorer skrevet `[a, b]` og i rommet regnes om til grader som tallparene.
+#[test]
+fn written_vectors_and_space_shapes_are_read_in_degrees() {
+    for (text, radians, degrees) in [
+        ("Vinkel([1, 0], [1, 1])", "π/4", "45"),
+        ("Vinkel([1, 0], (1, 1))", "π/4", "45"),
+        ("Vinkel([0, 0, 2], [0, 3, 3])", "π/4", "45"),
+        ("Vinkel(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 0, 0), (1, 1, 0)))", "π/4", "45"),
+        ("Vinkel(Plan(z = 0), Plan(x = 0))", "π/2", "90"),
+        ("Vinkel(Linje((0, 0, 0), (1, 0, 1)), Plan(z = 0))", "π/4", "45"),
+    ] {
+        let expected = |t: &str| to_text(&answer(&parse(t).unwrap()));
+        assert_eq!(both(text), (expected(radians), degrees.to_owned()), "{text}");
+    }
+}

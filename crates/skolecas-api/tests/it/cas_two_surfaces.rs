@@ -487,6 +487,6 @@ fn df6_a_row_reading_a_2d_name_is_not_moved() {
 
     let mut s = session_on(Plane);
     put(&mut s, "k := 2");
-    let builtin = put(&mut s, "sin(pi) (1, 2, 3)");
+    let builtin = put(&mut s, "sin(pi) + [1, 2, 3]");
     assert_eq!(builtin.offer, Some(RowOfferDto::MoveToSpace), "{builtin:?}");
 }

@@ -974,7 +974,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Space(S::Polygon), (3, ANY), &[nb("Mangekant"), en("Polygon")]),
     row(Op::Space(S::Normal), (2, 2), &[nb("Normal"), nb("Vinkelrett"), en("Perpendicular")]),
     row(Op::Space(S::Intersect), (2, 3), &[nb("Skjæring"), en("Intersect")]),
-    row(Op::Space(S::Plane), (2, 3), &[nb("Plan"), en("Plane")]),
+    row(Op::Space(S::Plane), (1, 3), &[nb("Plan"), en("Plane")]),
     row(Op::Space(S::Sphere), (2, 2), &[nb("Kule"), en("Sphere")]),
     row(Op::Space(S::Prism), (2, ANY), &[nb("Prisme"), en("Prism")]),
     row(Op::Space(S::Pyramid), (2, ANY), &[nb("Pyramide"), en("Pyramid")]),

@@ -86,8 +86,64 @@ pub(super) fn parse_row_read(
     if let Some(hidden) = hidden_slider_name(&expr, c) {
         return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
     }
+    let expr = parameter_line(&expr, c, locals).unwrap_or(expr);
     let (expr, choice) = interpret(saved, expr, c, locals);
     Ok((expr, refs, choice))
+}
+
+/// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet er linjen gjennom punktet med retningen, så den lages
+/// som `Linje((1, -2, 3), [2, 0, 1])` og kan tegnes og brukes i skjæring, avstand og vinkel.
+/// Uten navn (`(1, -2, 3) + t*[2, 0, 1]`) blir raden linjen alene, og linjen får et automatisk
+/// navn som alle andre rader uten navn som viser noe (`cas/names.rs`).
+/// Punktet og retningen kan også være navn på et punkt og en vektor i rommet. `None` for alt
+/// annet: en funksjon `r(t) := …` av parameteren, en parameter som er definert fra før, og et
+/// punkt pluss en vektor uten parameter, som er et punkt.
+fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr> {
+    use skolecas_expr::BinaryOp;
+    use skolecas_expr::commands::{Op, SpaceOp, norwegian};
+    use skolecas_geo::{Dimension, ObjectKind};
+    if c.dimension() != Dimension::Space {
+        return None;
+    }
+    let (name, value) = match expr {
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => (Some(name), &piece.value),
+            _ => return None,
+        },
+        Expr::Assign { .. } => return None,
+        other => (None, other),
+    };
+    let object_of = |e: &Expr, kind: ObjectKind| matches!(e, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == kind));
+    let point =
+        |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 3) || object_of(e, ObjectKind::Point3);
+    let vector = |e: &Expr| {
+        e.vector_items().is_some_and(|i| i.len() == 3) || object_of(e, ObjectKind::Vector3)
+    };
+    let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = value else { return None };
+    let (base, step) = if point(lhs) { (&**lhs, &**rhs) } else { (&**rhs, &**lhs) };
+    if !point(base) {
+        return None;
+    }
+    // `t*[v]` eller `[v]*t`.
+    let Expr::Binary { op: BinaryOp::Mul, lhs: a, rhs: b } = step else { return None };
+    let (parameter, direction) = match (&**a, &**b) {
+        (Expr::Symbol(t), v) | (v, Expr::Symbol(t)) if vector(v) => (t, v),
+        _ => return None,
+    };
+    if c.find(parameter).is_some()
+        || locals.context.is_variable(parameter)
+        || locals.context.is_function(parameter)
+        || base.mentions(parameter)
+        || direction.mentions(parameter)
+    {
+        return None;
+    }
+    let line =
+        Expr::call(norwegian(Op::Space(SpaceOp::Line)), vec![base.clone(), direction.clone()]);
+    Some(match name {
+        Some(name) => Expr::assign(name.clone(), None, line),
+        None => line,
+    })
 }
 
 /// Et navn i uttrykket som er en skjult glider en rad eier, om det finnes.

@@ -455,7 +455,10 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
         }
         SpaceValue::Segment { a, b } => Value::Number(a.distance(*b)).dto(),
         SpaceValue::Line(l) => {
-            let (p, d) = (tuple(l.point).dto(), tuple(l.dir).dto());
+            // Retningen er en vektor og skrives med klammer, slik raden selv skrives.
+            let direction = tidy_coordinates([l.dir.x, l.dir.y, l.dir.z]);
+            let d = Value::Vector(direction.into_iter().map(Value::Number).collect()).dto();
+            let p = tuple(l.point).dto();
             ValueDto {
                 text: format!("{} + t·{}", p.text, d.text),
                 latex: format!(r"{} + t \cdot {}", p.latex, d.latex),

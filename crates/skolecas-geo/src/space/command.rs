@@ -209,7 +209,7 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
         (Cmd::Midpoint, [T::Point, T::Point] | [T::Straight]) => K::Point3,
         (Cmd::Polygon, t) if t.len() >= 3 && points(t) => K::Polygon3,
         (Cmd::Normal, [T::Point, T::Plane] | [T::Plane, T::Point]) => K::Line3,
-        (Cmd::Plane, [T::Point, T::Point, T::Point]) => K::Plane,
+        (Cmd::Plane, [T::Point, T::Point, T::Point] | [T::Plane]) => K::Plane,
         (Cmd::Plane, [T::Point, T::Vector | T::Straight | T::Plane]) => K::Plane,
         (Cmd::Sphere, [T::Point, T::Point | T::Number]) => K::Sphere,
         (Cmd::Prism | Cmd::Pyramid, [T::Polygon, T::Point | T::Number]) => K::Solid,
@@ -672,6 +672,8 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             let (p, plane) = if tys[0] == T::Point { (0, 1) } else { (1, 0) };
             SpaceValue::Line(Line3::new(a.point(p)?, a.plane(plane)?.normal).ok()?)
         }
+        // `Plan(3x - 2y + 6z = 5)`: planet likningen står for.
+        Cmd::Plane if tys.len() == 1 => SpaceValue::Plane(a.plane(0)?),
         Cmd::Plane => {
             let p = a.point(0)?;
             let plane = match tys.get(1)? {
