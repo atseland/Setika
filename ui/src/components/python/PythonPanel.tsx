@@ -214,9 +214,13 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     });
     window.addEventListener("pagehide", flushSaves);
     // Lagre, åpne og lukke venter på det eleven har skrevet.
-    const stopWaiting = onPendingEdits(() => {
-      flushSaves();
-      return pythonSaved();
+    const stopWaiting = onPendingEdits(async () => {
+      // Editoren tar imot tastetrykk mens lagringen av en kjøring ventes ut; det som er skrevet
+      // da, sendes før byttet går videre.
+      do {
+        flushSaves();
+        await pythonSaved();
+      } while (pendingCode !== null);
     });
     const stopTelling = onUnsentEdits(() => pendingCode !== null || pythonRejected());
     return () => {

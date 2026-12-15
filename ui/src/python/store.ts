@@ -123,14 +123,19 @@ export interface RunImage {
  * skriver kjøringen til oppgaven som er valgt da den kommer. */
 const runSaves = new Set<Promise<void>>();
 
-/** Kjør hele lagringen av en kjøring (også å lage bildene) som ventende for `pythonSaved`. Det
- * `work` kaster, kastes videre til den som venter på lagringen. */
+/** Siste lagring i køen: kjøringene lagres i den rekkefølgen de ble ferdige, så en eldre kjøring
+ * (med turtle-bilder som tar tid) aldri lagres etter en nyere og viser seg som fersk. */
+let lastRunSave: Promise<void> = Promise.resolve();
+
+/** Kjør hele lagringen av en kjøring (også å lage bildene) som ventende for `pythonSaved`, etter
+ * lagringene som er bedt om før. Det `work` kaster, kastes videre til den som venter på lagringen. */
 export function trackRunSave<T>(work: () => Promise<T>): Promise<T> {
-  const saving = work();
+  const saving = lastRunSave.then(work);
   const settled = saving.then(
     () => undefined,
     () => undefined,
   );
+  lastRunSave = settled;
   runSaves.add(settled);
   void settled.then(() => runSaves.delete(settled));
   return saving;

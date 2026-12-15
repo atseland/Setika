@@ -421,3 +421,69 @@ test("et bilde som ikke lar seg dekode, stopper verken besvarelsen eller PDF-en"
   assert.equal(await pages.locator(".d-pyimage img").count(), 1);
   await page().getByRole("button", { name: "Arbeid", exact: true }).click();
 });
+
+/** Hold turtle-bildene tilbake til `release()` kalles; `window.__made` teller de ferdige. */
+async function holdImages(count) {
+  await page().evaluate((held) => {
+    const toBlob = Reflect.get(HTMLCanvasElement.prototype, "toBlob");
+    let calls = 0;
+    const waiting = [];
+    window.__made = 0;
+    window.__release = () => waiting.splice(0).forEach((go) => go());
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      const hold = calls++ < held;
+      void new Promise((go) => (hold ? waiting.push(go) : go())).then(() => {
+        toBlob.apply(this, args);
+        window.__made++;
+      });
+    };
+  }, count);
+}
+
+const TURTLE_ASK =
+  "import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.forward(50)\nn = input('n? ')\nprint('ferdig', n)";
+
+test("to kjøringer på rad: den eldste lagres ikke sist, selv om bildet hennes tar lengst tid", async () => {
+  await picker().selectOption("a");
+  await app.setCode(TURTLE_ASK);
+  await holdImages(1);
+  for (const answer of ["1", "2"]) {
+    await app.run();
+    await app.answerField().waitFor();
+    await app.answerField().fill(answer);
+    await app.answerField().press("Enter");
+    await app.finished();
+  }
+  await page().evaluate(() => window.__release());
+  await app.until(async () => (await page().evaluate(() => window.__made)) === 2, "begge bildene");
+  await app.until(async () => (await stored("a")).ran, "lagret");
+  await app.idle();
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("a"), ["n? 2", "ferdig 2"]);
+  assert.equal((await stored("a")).outdated, false);
+});
+
+test("det eleven skriver mens et bytte venter på lagringen av en kjøring, går ikke tapt", async () => {
+  await picker().selectOption("a");
+  await app.setCode("import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.forward(50)\n");
+  await page().getByRole("button", { name: "Ny oppgave", exact: true }).click();
+  await app.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true");
+  await tab("Oppgave 1").click();
+  await app.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true");
+  await app.app("Python");
+  await app.ready();
+  await holdImages(1);
+  await picker().selectOption("a");
+  await app.run();
+  await app.finished();
+  await tab("Oppgave 2").click();
+  // Byttet venter på bildet; editoren tar imot tegn til det er ferdig.
+  await page().locator(".cm-content").click();
+  await page().keyboard.press("ControlOrMeta+End");
+  await page().keyboard.type("#skrevet");
+  await page().evaluate(() => window.__release());
+  await app.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true");
+  await tab("Oppgave 1").click();
+  await app.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true");
+  assert.match((await stored("a")).text, /#skrevet$/);
+});
