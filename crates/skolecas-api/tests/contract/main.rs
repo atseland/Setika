@@ -120,6 +120,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-api/src/assignments/answers.rs", "OrphanAnswer", "OrphanAnswer"),
     out("skolecas-api/src/assignments/answers.rs", "AnswerView", "AnswerView"),
     out("skolecas-api/src/assignments/answers.rs", "FigureDto", "Figure"),
+    out("skolecas-api/src/render/view_fit.rs", "Fitted", "Fitted"),
     input("skolecas-api/src/assignments/delivery.rs", "HeaderDto", "DeliveryHeader"),
     out("skolecas-api/src/assignments/delivery.rs", "DeliveryRow", "DeliveryRow"),
     out("skolecas-api/src/assignments/delivery.rs", "DeliverySection", "DeliverySection"),

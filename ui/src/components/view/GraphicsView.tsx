@@ -13,8 +13,18 @@ import { graphicsKeys, ZOOM_STEP } from "../../graphics/keys";
 import { graphicsPointers } from "../../graphics/pointer";
 import { t } from "../../i18n";
 import { app, tool } from "../../state/layout";
-import { docSettings, ratioOf } from "../../state/prefs";
-import { render, type Camera, type Size } from "../../canvas/render";
+import {
+  commitRatio,
+  docSettings,
+  equalRatio,
+  holdAutoRatio,
+  holdRatio,
+  isAutoStretched,
+  isStretched,
+  ratioOf,
+  studentRatio,
+} from "../../state/prefs";
+import { render, toWorld, type Camera, type Size } from "../../canvas/render";
 import { change, fail, newGesture, objects } from "../../state";
 import { colors } from "../../state/theme";
 import { click, picked, pickObject } from "../../toolbox/tools";
@@ -54,7 +64,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     () => ({ saved: pending()[view], s: size() }),
     ({ saved, s }) => {
       if (!saved || s.width < 1 || s.height < 1) return;
-      setCamera(cameraFor(saved, s));
+      setCamera(cameraFor(saved, s, studentRatio(view)));
       setPending(({ [view]: _, ...rest }) => rest);
     },
   );
@@ -73,6 +83,8 @@ export default function GraphicsView(props: { view: ViewId }) {
   const regression = regressionOverlay(view, camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
+  /** Aksen pekeren står over, så den kan dras ut og inn (B25). */
+  const [axisHover, setAxisHover] = createSignal<"x" | "y">();
   onSettled(() => (view === "graphics" ? registerPick(toolOn) : undefined));
   const [selected, rememberSelected] = createSignal<number | null>(null);
   const setSelected = (id: number | null) => {
@@ -152,17 +164,61 @@ export default function GraphicsView(props: { view: ViewId }) {
     );
   }
 
-  const { zoom, pan } = cameraMotion(
-    (change) => setCamera((b) => change({ ...b, ratio: ratioOf(view) })),
+  const { zoom, pan, stretch } = cameraMotion(
+    (change) =>
+      setCamera((b) => {
+        const before = ratioOf(view);
+        const next = change({ ...b, ratio: before });
+        // Et strekk endrer målestokken loddrett; den vises straks og lagres når strekket er ferdig.
+        if (next.ratio !== undefined && next.ratio !== before) holdRatio(view, next.ratio);
+        return next;
+      }),
     size,
   );
   const home = () => setCamera(HOME);
-  /** «Vis alt»: motoren regner rammen (samme regel som figuren i besvarelsen). */
+  // Hjulet med Shift (x) eller Alt (y) strekker én akse rundt pekeren; strekket lagres når hjulet
+  // har vært stille en stund.
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  function stretchAt(axis: "x" | "y", factor: number, at: Vec2) {
+    const world = toWorld(camera(), size(), at);
+    stretch(axis, factor, axis === "x" ? world[0] : world[1]);
+    clearTimeout(settle);
+    settle = setTimeout(() => void commitRatio(view).catch(fail), 300);
+  }
+  /** «1:1»: samme målestokk på aksene. Midten av utsnittet og målestokken vannrett beholdes. */
+  const equalScale = () => void equalRatio(view).catch(fail);
+  /** «Vis alt»: motoren regner rammen og målestokken (samme regel som figuren i besvarelsen). */
   async function fitAll() {
     const s = size();
     if (s.width < 1 || s.height < 1) return;
-    const bounds = await api.viewFit(s.width, s.height, ratioOf(view));
-    if (bounds) setCamera(cameraFor(bounds, s));
+    const fit = await api.viewFit(s.width, s.height, studentRatio(view));
+    if (!fit) return;
+    // Motoren kan velge ulik målestokk når innholdet ellers ville blitt en stripe (B25). Den
+    // lagres ikke som elevens valg (se `holdAutoRatio`); har eleven selv strukket aksene, står det.
+    const ratio = Math.abs(studentRatio(view) - 1) < 1e-9 ? fit.ratio : 1;
+    holdAutoRatio(view, ratio);
+    setCamera(cameraFor(fit.bounds, s, ratio));
+  }
+
+  // Innholdet kan endre seg etter «Vis alt»: trenger det ikke lenger en egen målestokk (en sirkel er
+  // kommet til, eller grafen er borte), går aksene tilbake til 1:1.
+  let recheck: ReturnType<typeof setTimeout> | undefined;
+  createEffect(
+    () => (isAutoStretched(view) ? list() : undefined),
+    (drawn) => {
+      clearTimeout(recheck);
+      if (drawn) recheck = setTimeout(() => void keepAutoStretch().catch(fail), 300);
+    },
+  );
+  async function keepAutoStretch() {
+    const s = size();
+    if (!isAutoStretched(view) || s.width < 1 || s.height < 1) return;
+    const fit = await api.viewFit(s.width, s.height, studentRatio(view));
+    if (fit && Math.abs(fit.ratio - 1) >= 1e-9) return;
+    // Uten egen målestokk vises innholdet med 1:1, så grafen og sirkelen ikke havner utenfor
+    // det smale utsnittet «Vis alt» hadde valgt.
+    holdAutoRatio(view, 1);
+    if (fit) setCamera(cameraFor(fit.bounds, s));
   }
 
   const pointers = graphicsPointers({
@@ -172,6 +228,10 @@ export default function GraphicsView(props: { view: ViewId }) {
     list,
     pan,
     zoom,
+    stretch,
+    stretchDone: () => void commitRatio(view).catch(fail),
+    axesVisible: () => docSettings()[view].axesVisible,
+    hoverAxis: setAxisHover,
     select: setSelected,
     hover: setHover,
     point: (world) => {
@@ -214,7 +274,9 @@ export default function GraphicsView(props: { view: ViewId }) {
     });
     // oxlint-disable-next-line typescript/no-non-null-assertion -- lerretet står alltid i sin egen boks i komponenten
     observer.observe(canvas.parentElement!);
-    const unzoom = listenZoom(canvas, (factor, at) => zoom(factor, localPoint(canvas, at)));
+    const unzoom = listenZoom(canvas, (factor, at, axis) =>
+      axis ? stretchAt(axis, factor, localPoint(canvas, at)) : zoom(factor, localPoint(canvas, at)),
+    );
     // Finnes bare i Chromium og i sikre sammenhenger; ellers følger draingen `pointermove`.
     canvas.addEventListener("pointerrawupdate", pointers.raw);
     return () => {
@@ -235,7 +297,15 @@ export default function GraphicsView(props: { view: ViewId }) {
           aria-label={t("a11y.canvas")}
           aria-describedby={`${view}-description`}
           style={{
-            cursor: hover()?.draggable ? "move" : tool() === "move" ? "grab" : "crosshair",
+            cursor: hover()?.draggable
+              ? "move"
+              : tool() === "move" && axisHover()
+                ? axisHover() === "x"
+                  ? "ew-resize"
+                  : "ns-resize"
+                : tool() === "move"
+                  ? "grab"
+                  : "crosshair",
           }}
           onPointerDown={pointers.down}
           onPointerMove={pointers.move}
@@ -245,6 +315,7 @@ export default function GraphicsView(props: { view: ViewId }) {
           onPointerLeave={() => {
             setCursor(undefined);
             setHover(undefined);
+            setAxisHover(undefined);
             sketch.leave();
           }}
           onKeyDown={keys}
@@ -271,6 +342,8 @@ export default function GraphicsView(props: { view: ViewId }) {
           view={view}
           onHome={home}
           onFit={() => void fitAll().catch(fail)}
+          onEqual={equalScale}
+          stretched={isStretched(view)}
           onZoomIn={() => zoom(ZOOM_STEP)}
           onZoomOut={() => zoom(1 / ZOOM_STEP)}
         />

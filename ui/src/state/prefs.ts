@@ -16,6 +16,7 @@ import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "../backend/transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
+import type { Camera } from "../canvas/render";
 
 const GRAPHICS: GraphicsSettings = {
   viewport: { xmin: -10, xmax: 10, ymin: -7, ymax: 7 },
@@ -46,10 +47,122 @@ export const [docSettings, setDocSettings] = createSignal<DocSettings>({
 export const [appSettings, setAppSettings] = createSignal<AppSettings>();
 export const [fontSize, setFontSizeSignal] = createSignal(BASE_FONT);
 
-/** Piksler per enhet loddrett delt på vannrett. */
-export function ratioOf(view: ViewId): number {
+/** Målestokken mens eleven strekker en akse; lagres i innstillingene når strekket er ferdig. */
+const [stretching, setStretching] = createSignal<Partial<Record<ViewId, number>>>({});
+
+/**
+ * Målestokken «Vis alt» valgte selv fordi innholdet ellers ble en stripe (B25). Den lagres ikke i
+ * dokumentet, for da ble den stående som om eleven hadde valgt den, også når det kommer en sirkel
+ * til; figuren i besvarelsen og PDF-en velger selv ut fra innholdet. Den forsvinner ved «1:1», ved
+ * elevens eget strekk, når innholdet ikke lenger trenger den og når dokumentet eller oppgaven
+ * byttes.
+ */
+const [autoRatio, setAutoRatio] = createSignal<Partial<Record<ViewId, number>>>({});
+
+/** Målestokken eleven har valgt (1 når forholdet er låst), uten den «Vis alt» valgte selv. */
+export function studentRatio(view: ViewId): number {
   const graphics = docSettings()[view];
   return graphics.lockRatio ? 1 : graphics.ratio;
+}
+
+/** Piksler per enhet loddrett delt på vannrett. */
+export function ratioOf(view: ViewId): number {
+  return stretching()[view] ?? autoRatio()[view] ?? studentRatio(view);
+}
+
+/** Har «Vis alt» valgt målestokken selv i `view`? */
+export const isAutoStretched = (view: ViewId) => autoRatio()[view] !== undefined;
+
+/** Bruk målestokken `ratio` som «Vis alt» valgte selv; 1 fjerner den. */
+export function holdAutoRatio(view: ViewId, ratio: number) {
+  const keep = Math.abs(ratio - 1) > 1e-9;
+  setAutoRatio(({ [view]: _, ...rest }) => (keep ? { ...rest, [view]: ratio } : rest));
+}
+
+/** Er aksene i `view` strukket, så målestokken loddrett ikke er den samme som vannrett? */
+export const isStretched = (view: ViewId) => Math.abs(ratioOf(view) - 1) > 1e-9;
+
+/**
+ * Kameraet før og etter et strekk som er lagret, så Angre og Gjør om gir utsnittet tilbake slik det
+ * var, ikke bare målestokken loddrett (B25). Det som står igjen av nyere strekk, ligger bakerst.
+ */
+interface StretchStep {
+  view: ViewId;
+  from: number;
+  to: number;
+  before: Camera;
+  after: Camera;
+}
+const steps: StretchStep[] = [];
+const MAX_STEPS = 100;
+/** Kameraet da det pågående strekket begynte. */
+const started: Partial<Record<ViewId, Camera>> = {};
+
+const ratioIn = (settings: DocSettings, view: ViewId) =>
+  settings[view].lockRatio ? 1 : settings[view].ratio;
+const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+/** Angre eller Gjør om har endret målestokken i `view`: legg utsnittet tilbake slik det var. */
+function followHistory(view: ViewId, was: number, now: number) {
+  for (const step of [...steps].reverse()) {
+    if (step.view !== view) continue;
+    const camera =
+      same(step.from, now) && same(step.to, was)
+        ? step.before
+        : same(step.from, was) && same(step.to, now)
+          ? step.after
+          : undefined;
+    if (camera) {
+      cameras[view][1]({ cx: camera.cx, cy: camera.cy, scale: camera.scale });
+      return;
+    }
+  }
+}
+
+/** Vis målestokken `ratio` straks, mens eleven drar; `commitRatio` lagrer den. */
+export function holdRatio(view: ViewId, ratio: number) {
+  if (stretching()[view] === undefined) started[view] = cameras[view][0]();
+  setStretching((all) => ({ ...all, [view]: ratio }));
+}
+
+/**
+ * Lagre målestokken eleven strakk fram, med dokumentet (B25). Én endring per strekk, så angre tar
+ * hele strekket. En målestokk på 1 er «låst» igjen. `chosen` er målestokken når den er satt rett
+ * før (Solid viser den først etter oppdateringen).
+ */
+export async function commitRatio(view: ViewId, chosen = stretching()[view]) {
+  const ratio = chosen;
+  if (ratio === undefined) return;
+  const settings = docSettings();
+  const equal = Math.abs(ratio - 1) < 1e-9;
+  const from = ratioIn(settings, view);
+  const before = started[view] ?? cameras[view][0]();
+  try {
+    await applySettings({
+      ...settings,
+      [view]: { ...settings[view], lockRatio: equal, ratio: equal ? 1 : ratio },
+    });
+    if (!same(from, equal ? 1 : ratio)) {
+      steps.push({ view, from, to: equal ? 1 : ratio, before, after: cameras[view][0]() });
+      if (steps.length > MAX_STEPS) steps.shift();
+    }
+  } finally {
+    delete started[view];
+    setStretching(({ [view]: _, ...rest }) => rest);
+    holdAutoRatio(view, 1);
+  }
+}
+
+/** «1:1»: lik målestokk på aksene. Det eleven har valgt lagres; det «Vis alt» valgte, fjernes. */
+export async function equalRatio(view: ViewId) {
+  if (Math.abs(studentRatio(view) - 1) < 1e-9) holdAutoRatio(view, 1);
+  else await commitRatio(view, 1);
+  setStretching(({ [view]: _, ...rest }) => rest);
+}
+
+/** Lagre et strekk som ikke er ferdig (hjulet venter på tidsavbruddet), før noe lagres eller byttes. */
+async function settleRatios() {
+  for (const view of Object.keys(stretching()) as ViewId[]) await commitRatio(view);
 }
 
 /** Storskjerm gir ett trinn større tekst enn det som er valgt i Visning. */
@@ -83,6 +196,7 @@ export function holdView() {
  */
 export async function loadView() {
   holdView();
+  setAutoRatio({});
   // Grafikken som står, viser det forrige innholdet; utsnittet og innstillingene settes under.
   const held = holdDrawing();
   let confirm = async () => {};
@@ -129,8 +243,20 @@ const bounds = (view: ViewId) => {
   return { xmin, xmax, ymin, ymax };
 };
 
-/** Send utsnitt og paneler straks, f.eks. før lagring. */
+/**
+ * Send utsnitt og paneler straks, f.eks. før lagring eller bytte av oppgave. Et strekk med hjulet
+ * som venter på tidsavbruddet, lagres først, så det hører til oppgaven det ble gjort i.
+ */
 export async function flushView() {
+  try {
+    await settleRatios();
+  } catch (reason) {
+    fail(reason);
+  }
+  await sendView();
+}
+
+async function sendView() {
   unschedule();
   const sent = generation;
   if (sent === undefined) return;
@@ -154,7 +280,7 @@ export async function flushView() {
 function schedule() {
   unschedule();
   queued = track();
-  timer = setTimeout(() => void flushView(), 200);
+  timer = setTimeout(() => void sendView(), 200);
 }
 
 createRoot(() => {
@@ -201,7 +327,17 @@ export async function saveAppSettings(change: Partial<AppSettings>, current = ap
 }
 
 export async function refreshSettings() {
-  setDocSettings((await prefsApi.viewState()).settings);
+  const before = docSettings();
+  const { settings } = await prefsApi.viewState();
+  setDocSettings(settings);
+  for (const view of ["graphics", "graphics2"] as const) {
+    const was = ratioIn(before, view);
+    const now = ratioIn(settings, view);
+    if (!same(was, now)) {
+      holdAutoRatio(view, 1);
+      followHistory(view, was, now);
+    }
+  }
   await refresh();
 }
 

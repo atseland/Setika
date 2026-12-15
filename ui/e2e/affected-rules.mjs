@@ -21,10 +21,10 @@ export const rules = [
     "cas cas-rows cas-row-sliders pupil-ux cas-review",
   ],
   [/selection|marking/i, "cas-merking"],
-  [/geo\/src|tools|geometry/i, "cas-tools geometry-dynamics"],
+  [/geo\/src|tools|geometry|polygon_sides/i, "cas-tools geometry-dynamics"],
   [/i18n|language/i, "language error-language"],
   [/graph|curve|draw/i, "graph-search"],
-  [/generated\/|harness\.mjs|contract\.rs/i, "autocomplete"],
+  [/generated\/|harness\.mjs|contract\.rs|tests\/contract\//i, "autocomplete"],
   [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
   // Gruppemappene i skolecas-api (mod.rs er bare modullister).
   [/^crates\/skolecas-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
@@ -37,7 +37,10 @@ export const rules = [
   ],
 
   // Svar, deloppgaver og levering (docs/besvarelse.md).
-  [/answers?\.(ts|rs|css)$|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
+  [
+    /answers?\.(ts|rs|css)$|AdjustFigure|AnswerPanel|ProtocolPanel|\/protocol\.rs$/,
+    "besvarelse cas-subtasks",
+  ],
   [
     /delivery|Delivery|SettingsPrint|answers\/header/,
     "besvarelse besvarelse-pdf python-deloppgave",
@@ -47,6 +50,8 @@ export const rules = [
     /view_fit|ViewCorner|GraphicsView|graph\/frame\.rs|graphics\/camera|common\/Icon/,
     "vis-alt besvarelse",
   ],
+  // Akser som strekkes hver for seg og «1:1» (B25).
+  [/graphics\/(pointer|camera)|canvasGestures|state\/prefs|strekk-akser/, "strekk-akser"],
   // Flatene, bevegelser og vindusfokus.
   [/viewstate|^ui\/src\/(graphics|space)\//, "to-flater"],
   [/canvasGestures|\/pointer\.ts$|\/orbit\.ts$|pointDrag/, "touch ytelse"],
