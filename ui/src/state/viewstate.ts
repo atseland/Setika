@@ -31,12 +31,19 @@ export function viewportOf(cam: Camera, size: Size): Viewport {
   return { xmin, xmax, ymin, ymax, widthPx: size.width, heightPx: size.height };
 }
 
-/** Kameraet som viser midten og bredden av `bounds` i en visning med størrelsen `size`. */
-export function cameraFor(bounds: Bounds, size: Size): Camera {
+/**
+ * Kameraet som viser `bounds` med midten på plass i en visning med størrelsen `size` og
+ * målestokken `ratio` loddrett per vannrett. Passer ikke utsnittet til visningen (det ble lagret
+ * med en annen målestokk eller et annet vindu), vises hele utsnittet, så grafen og sirkelen
+ * ikke havner utenfor.
+ */
+export function cameraFor(bounds: Bounds, size: Size, ratio = 1): Camera {
+  const wide = size.width / (bounds.xmax - bounds.xmin);
+  const tall = size.height / ((bounds.ymax - bounds.ymin) * ratio);
   return {
     cx: (bounds.xmin + bounds.xmax) / 2,
     cy: (bounds.ymin + bounds.ymax) / 2,
-    scale: size.width / (bounds.xmax - bounds.xmin),
+    scale: Math.min(wide, tall),
   };
 }
 

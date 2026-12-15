@@ -16,6 +16,7 @@ import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "../backend/transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
+import type { Camera } from "../canvas/render";
 
 const GRAPHICS: GraphicsSettings = {
   viewport: { xmin: -10, xmax: 10, ymin: -7, ymax: 7 },
@@ -81,8 +82,46 @@ export function holdAutoRatio(view: ViewId, ratio: number) {
 /** Er aksene i `view` strukket, så målestokken loddrett ikke er den samme som vannrett? */
 export const isStretched = (view: ViewId) => Math.abs(ratioOf(view) - 1) > 1e-9;
 
+/**
+ * Kameraet før og etter et strekk som er lagret, så Angre og Gjør om gir utsnittet tilbake slik det
+ * var, ikke bare målestokken loddrett (B25). Det som står igjen av nyere strekk, ligger bakerst.
+ */
+interface StretchStep {
+  view: ViewId;
+  from: number;
+  to: number;
+  before: Camera;
+  after: Camera;
+}
+const steps: StretchStep[] = [];
+const MAX_STEPS = 100;
+/** Kameraet da det pågående strekket begynte. */
+const started: Partial<Record<ViewId, Camera>> = {};
+
+const ratioIn = (settings: DocSettings, view: ViewId) =>
+  settings[view].lockRatio ? 1 : settings[view].ratio;
+const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+/** Angre eller Gjør om har endret målestokken i `view`: legg utsnittet tilbake slik det var. */
+function followHistory(view: ViewId, was: number, now: number) {
+  for (const step of [...steps].reverse()) {
+    if (step.view !== view) continue;
+    const camera =
+      same(step.from, now) && same(step.to, was)
+        ? step.before
+        : same(step.from, was) && same(step.to, now)
+          ? step.after
+          : undefined;
+    if (camera) {
+      cameras[view][1]({ cx: camera.cx, cy: camera.cy, scale: camera.scale });
+      return;
+    }
+  }
+}
+
 /** Vis målestokken `ratio` straks, mens eleven drar; `commitRatio` lagrer den. */
 export function holdRatio(view: ViewId, ratio: number) {
+  if (stretching()[view] === undefined) started[view] = cameras[view][0]();
   setStretching((all) => ({ ...all, [view]: ratio }));
 }
 
@@ -96,12 +135,19 @@ export async function commitRatio(view: ViewId, chosen = stretching()[view]) {
   if (ratio === undefined) return;
   const settings = docSettings();
   const equal = Math.abs(ratio - 1) < 1e-9;
+  const from = ratioIn(settings, view);
+  const before = started[view] ?? cameras[view][0]();
   try {
     await applySettings({
       ...settings,
       [view]: { ...settings[view], lockRatio: equal, ratio: equal ? 1 : ratio },
     });
+    if (!same(from, equal ? 1 : ratio)) {
+      steps.push({ view, from, to: equal ? 1 : ratio, before, after: cameras[view][0]() });
+      if (steps.length > MAX_STEPS) steps.shift();
+    }
   } finally {
+    delete started[view];
     setStretching(({ [view]: _, ...rest }) => rest);
     holdAutoRatio(view, 1);
   }
@@ -281,7 +327,17 @@ export async function saveAppSettings(change: Partial<AppSettings>, current = ap
 }
 
 export async function refreshSettings() {
-  setDocSettings((await prefsApi.viewState()).settings);
+  const before = docSettings();
+  const { settings } = await prefsApi.viewState();
+  setDocSettings(settings);
+  for (const view of ["graphics", "graphics2"] as const) {
+    const was = ratioIn(before, view);
+    const now = ratioIn(settings, view);
+    if (!same(was, now)) {
+      holdAutoRatio(view, 1);
+      followHistory(view, was, now);
+    }
+  }
   await refresh();
 }
 

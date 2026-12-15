@@ -148,9 +148,44 @@ describe("Strekk aksene", () => {
     // En sirkel hører til de formene som ikke skal strekkes: aksene går tilbake til 1:1.
     await t.type("c = Circle((15, 0), 15)");
     await t.idle();
-    await aspectIs(round);
+    const after = await aspectIs(round);
     assert.equal(await equal().getAttribute("aria-disabled"), "true");
-    assert.equal((await state()).settings.graphics.lockRatio, true);
+    assert.equal(after.settings.graphics.lockRatio, true);
+    // Både grafen og sirkelen er innenfor utsnittet, ikke bare aksene i forhold 1:1.
+    const g = after.graphics;
+    const holds = (x, y) => g.xmin < x && x < g.xmax && g.ymin < y && y < g.ymax;
+    assert.ok(holds(15, 0) && holds(30, 896) && holds(0, -4), JSON.stringify(g));
+  });
+
+  it("«Vis alt» på en stripe, lagre og åpne igjen: grafen er i utsnittet", async () => {
+    await t.type("f(x) = x^2 - 4, 0 <= x <= 30");
+    await t.idle();
+    await t.press(showAll());
+    await t.until(async () => (await state()).graphics?.ymax > 896, "utsnittet er lagret");
+    // Bytte av oppgave laster det lagrede utsnittet på nytt, som ved åpning av filen.
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.until(async () => (await t.page.getByRole("tab").count()) >= 2, "den nye oppgaven");
+    await t.page.getByRole("tab", { name: "Oppgave 1", exact: true }).click();
+    await t.idle();
+    await new Promise((done) => setTimeout(done, 800));
+    const g = (await state()).graphics;
+    const holds = (x, y) => g.xmin < x && x < g.xmax && g.ymin < y && y < g.ymax;
+    assert.ok(holds(0, -4) && holds(30, 896), JSON.stringify(g));
+  });
+
+  it("Angre av et strekk gir utsnittet tilbake slik det var", async () => {
+    await t.type("A = (3, 2)");
+    await t.idle();
+    const first = (await settled((g) => g.lockRatio)).graphics;
+    // Strekk x-aksen ut fra et punkt langt fra midten (5 til 10), så midten flytter seg.
+    await t.drag([5, 0], [10, 0], { every: true });
+    await settled((g) => !g.lockRatio);
+    await t.page.getByRole("button", { name: "Angre" }).click();
+    await settled((g) => g.lockRatio);
+    await t.until(async () => {
+      const g = (await state()).graphics;
+      return ["xmin", "xmax", "ymin", "ymax"].every((k) => Math.abs(g[k] - first[k]) < 1e-3);
+    }, "utsnittet som før strekket");
   });
 
   it("«1:1» fjerner målestokken «Vis alt» valgte", async () => {

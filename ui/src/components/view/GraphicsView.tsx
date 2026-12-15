@@ -64,7 +64,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     () => ({ saved: pending()[view], s: size() }),
     ({ saved, s }) => {
       if (!saved || s.width < 1 || s.height < 1) return;
-      setCamera(cameraFor(saved, s));
+      setCamera(cameraFor(saved, s, studentRatio(view)));
       setPending(({ [view]: _, ...rest }) => rest);
     },
   );
@@ -195,8 +195,9 @@ export default function GraphicsView(props: { view: ViewId }) {
     if (!fit) return;
     // Motoren kan velge ulik målestokk når innholdet ellers ville blitt en stripe (B25). Den
     // lagres ikke som elevens valg (se `holdAutoRatio`); har eleven selv strukket aksene, står det.
-    holdAutoRatio(view, Math.abs(studentRatio(view) - 1) < 1e-9 ? fit.ratio : 1);
-    setCamera(cameraFor(fit.bounds, s));
+    const ratio = Math.abs(studentRatio(view) - 1) < 1e-9 ? fit.ratio : 1;
+    holdAutoRatio(view, ratio);
+    setCamera(cameraFor(fit.bounds, s, ratio));
   }
 
   // Innholdet kan endre seg etter «Vis alt»: trenger det ikke lenger en egen målestokk (en sirkel er
@@ -213,7 +214,11 @@ export default function GraphicsView(props: { view: ViewId }) {
     const s = size();
     if (!isAutoStretched(view) || s.width < 1 || s.height < 1) return;
     const fit = await api.viewFit(s.width, s.height, studentRatio(view));
-    if (!fit || Math.abs(fit.ratio - 1) < 1e-9) holdAutoRatio(view, 1);
+    if (fit && Math.abs(fit.ratio - 1) >= 1e-9) return;
+    // Uten egen målestokk vises innholdet med 1:1, så grafen og sirkelen ikke havner utenfor
+    // det smale utsnittet «Vis alt» hadde valgt.
+    holdAutoRatio(view, 1);
+    if (fit) setCamera(cameraFor(fit.bounds, s));
   }
 
   const pointers = graphicsPointers({

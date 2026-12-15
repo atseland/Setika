@@ -210,7 +210,7 @@ pub(crate) fn fitted_stretching(
 
 /// Er det former blant objektene som strekk ville forvrengt: sirkler, kjeglesnitt, buer,
 /// mangekanter og vinkler?
-fn has_form(c: &Construction, ids: &BTreeSet<ObjectId>) -> bool {
+pub(crate) fn has_form(c: &Construction, ids: &BTreeSet<ObjectId>) -> bool {
     ids.iter().flat_map(|id| c.primitives_of(*id)).any(|p| {
         matches!(
             p.shape,

@@ -611,10 +611,11 @@ fn b25_a_stretched_view_is_saved_and_gives_the_same_figure_in_the_answer_and_the
     assert_eq!(settings["graphics"]["ratio"], 4.0);
     assert_eq!(settings["graphics"]["lockRatio"], false);
 
-    // «1:1» i grafikken rører ikke et utsnitt eleven har justert i figuren, men «Tilpass» (ingen
-    // lagret valg) gir runde sirkler igjen.
+    // «1:1» i grafikken: et justert utsnitt med en sirkel i figuren utvides til 1:1, og «Tilpass»
+    // (ingen lagret valg) gir runde sirkler også.
     stretch(&mut other, 1.0);
-    assert_eq!(figure(&mut other, Some("a")), adjusted);
+    let (x, y) = units_per_px(&figure(&mut other, Some("a")), 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9);
     rpc(&mut other, "answer_set_figure", json!({ "letter": "a", "bounds": null }));
     let square = figure(&mut other, Some("a"));
     let (x, y) = units_per_px(&square, 300.0, 200.0);
@@ -649,6 +650,41 @@ fn b25_the_fitted_figure_chooses_a_scale_only_when_the_student_has_not() {
     let round = figure(&mut host, Some("a"));
     let (x, y) = units_per_px(&round, 300.0, 200.0);
     assert!((x / y - 1.0).abs() < 1e-9, "{round}");
+}
+
+/// B25: et utsnitt eleven justerte mens grafen var en stripe (ikke 1:1), utvides til 1:1 når det
+/// kommer en sirkel til i deloppgaven, og blir stående når eleven selv har strukket aksene.
+#[test]
+fn b25_a_saved_view_is_made_equal_when_a_circle_comes_to_the_answer() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := x^2 - 4, 0 <= x <= 30"] {
+        put(&mut host.session, text);
+    }
+    // Eleven justerer det tilpassede (strekte) utsnittet og trykker «Ferdig».
+    let auto = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&auto, 300.0, 200.0);
+    assert!(x / y < 0.1, "{auto}");
+    rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": auto["bounds"] }));
+    assert_eq!(figure(&mut host, Some("a"))["bounds"], auto["bounds"]);
+    put(&mut host.session, "c := Sirkel((15, 0), 15)");
+    let round = figure(&mut host, Some("a"));
+    assert_eq!(round["adjusted"], true);
+    let (x, y) = units_per_px(&round, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{round}");
+    // Utsnittet er utvidet om det samme midtpunktet, og alt som var med, er fortsatt med.
+    assert!(
+        inside(&round["bounds"], 0.0, -4.0) && inside(&round["bounds"], 30.0, 896.0),
+        "{round}"
+    );
+    // Også i kallet mens eleven justerer, og i PDF-en.
+    let args =
+        json!({ "letter": "a", "bounds": auto["bounds"], "widthPx": 300.0, "heightPx": 200.0 });
+    let trying = rpc(&mut host, "answer_figure", args);
+    let (x, y) = units_per_px(&trying, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{trying}");
+    // Har eleven selv strukket aksene i grafikken, står det lagrede utsnittet som det er.
+    stretch(&mut host, 0.05);
+    assert_eq!(figure(&mut host, Some("a"))["bounds"], auto["bounds"]);
 }
 
 /// A6: sidenavnene i en trekant står i figuren i besvarelsen, og `c^2` er siden overfor C.

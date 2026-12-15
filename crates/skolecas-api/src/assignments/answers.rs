@@ -20,7 +20,7 @@ use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{drawable, fitted, fitted_stretching};
+use crate::render::view_fit::{drawable, fitted, fitted_stretching, has_form};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -245,10 +245,19 @@ impl Session {
         let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
         // Et utsnitt som ikke kan tegnes (f.eks. så stort at bredden blir uendelig), gir plass
-        // til det tilpassede. Utsnitt eleven har valgt eller justerer har allerede bildets
-        // proportioner (dialogen sender tilbake det den fikk), og brukes som de er.
+        // til det tilpassede. Utsnitt eleven har valgt eller justerer har bildets proportioner
+        // (dialogen sender tilbake det den fikk), og brukes som de er, bortsett fra at det utvides
+        // til 1:1 når figuren har en sirkel eller annen form strekk ville forvrengt (B25), med
+        // mindre eleven selv har strukket aksene i grafikken: et utsnitt som ble tilpasset
+        // en stripe før formen kom til, skal ikke gjøre den oval.
+        let keep_round = self.frame.views.graphics.lock_ratio && has_form(c, &ids);
         let usable = |b: ViewportBounds| {
-            Some(viewport_of(b, width_px, height_px)).filter(|vp| b.is_area() && grid::drawable(vp))
+            let vp = if keep_round {
+                with_aspect(b, width_px, height_px, 1.0)
+            } else {
+                viewport_of(b, width_px, height_px)
+            };
+            Some(vp).filter(|vp| b.is_area() && grid::drawable(vp))
         };
         let chosen = self.frame.figures.get(figure_key(letter)).copied().filter(|_| !fitted_view);
         let chosen = chosen.and_then(usable);
