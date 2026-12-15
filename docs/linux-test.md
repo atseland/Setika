@@ -6,7 +6,7 @@ fra en kopi av arbeidstreet.
 
 ## Kjøre
 `sh ui/e2e-app/linux/kjor.sh [e2e-app/<fil>.test.mjs …]` fra macen. Uten filer kjøres alle i `e2e-app/`
-(ca. 5 min, 4 min av det er PDF-testene som venter på tidsavbrudd, se E71). Skriptet kopierer sporede og
+(ca. halvannet minutt uten bygget). Skriptet kopierer sporede og
 nye filer (også ucommittede endringer) til `~/.local/share/skolecas-linux-test/repo` på hermes, bygger
 UI-et og appen med `custom-protocol,e2e-webdriver` (debug, `e2e-app/bygg.sh`; første bygg 3,5 min,
 senere bygg er inkrementelle) og kjører testene. Loggen lagres i `<git-common-dir>/linux-e2e/`.
@@ -58,15 +58,32 @@ tilbake. Ekte tastetrykk i feltet før byttet. Hendelsene nettsiden ser, i rekke
   parameteren er ikke sendt inn, og Enter sender inn. 3 av 3 i `vindusbytte-linux.test.mjs`; de 4 syntetiske
   testene i `vindusbytte.test.mjs` er også grønne.
 
-## `ui/e2e-app` på Linux (hele katalogen, ca. 5 min)
-34 av 39 bestått, 5 feilet. Alle fem er PDF-testene: PDF-eksport er ikke bygget for Linux
-(`pdf.rs`, E71). Resten er grønt: `aksenavn`, `gjennomgang` (16), `oppgaver`, `smoke` (5, inkludert 3D/WebGL
-med innhold i skjermbildet og «Om SkoleCAS»), og de to vindusbytte-filene. Skjermbildene fra
+## `ui/e2e-app` på Linux (hele katalogen, ca. halvannet minutt uten bygget)
+39 av 39 bestått (2026-12-15, etter at PDF-eksporten ble bygget): `aksenavn`, `gjennomgang` (16),
+`oppgaver`, `pdf` (5), `smoke` (5, inkludert 3D/WebGL med innhold i skjermbildet og «Om SkoleCAS») og
+de to vindusbytte-filene. Skjermbildene fra
 `ui-review.mjs` (15 stk., 1280 × 800) viser 2D, 3D (WebGL tegner flaten og kula), regneark, Python,
 sannsynlighet og kalkulator uten synlige feil; de ligger utenfor repoet i `ui/e2e-app/skjermbilder/linux/`.
 `skjermleser/` (VoiceOver) er macOS-testen og er ikke kjørt.
 
+## PDF-eksporten (kjørt 2026-12-15)
+`pdf.rs` skriver ut med `WebKitPrintOperation` til GTK sin «skriv til fil»-skriver. To forskjeller fra
+macOS og Windows gjelder bare appen på Linux: sidene er 2 px lavere i utskriften (ellers kommer en tom
+side etter hver; `WEBKITGTK_PRINT` i `ui/src/answers/delivery.ts`), og regnearkcellene har ikke
+`tabular-nums`, verken i forhåndsvisningen, når radene måles eller i utskriften (ellers får sifrene
+ingen Unicode-verdi i PDF-en; `.d-webkitgtk` i `delivery.css`). PDF-ene fra testen på 1, 3, 13 og
+20 sider ble sett over på hermes (`pdfinfo`, `pdftotext`, `pdftoppm`): A4, ingen tomme sider, ingenting
+klippet, toppteksten i samme høyde på alle sidene. Rester står i [gjenstar.md](gjenstar.md), E73.
+GTK oversetter navnet på «skriv til fil»-skriveren. Hermes har bare engelske GTK-oversettelser, så testen
+er også kjørt med `gtk30.mo` fra `language-pack-gnome-nb-base` (hentet med `apt-get download`, ikke
+installert, og pekt på med et midlertidig `LD_PRELOAD`-bibliotek): skriveren het «Skriv ut til fil», 5/5.
+Mac-`clippy` kompilerer aldri Linux-koden; kjør `cargo clippy -p skolecas-app --all-targets -- -D warnings`
+i kopien på hermes når `#[cfg(target_os = "linux")]` endres.
+
 ## Rettet i testkoden (ikke i appen)
+- `e2e-app/linux/e2e.sh`: ryddingen stoppet ved første hjelpeprosess som alt var borte (`set -e`), så
+  mutter og økt-bussen ble liggende. Skriptet venter nå også på Mutters `RemoteDesktop`-tjeneste før
+  tastaturet startes (en kjøring feilet fordi tjenesten ikke var registrert ennå).
 - `e2e-app/app.mjs`, `guardLifetime`: Linux-`ps` har ikke `-E`, så vakta som dreper en app som er igjen, feilet
   stille med «unsupported SysV option». Linux bruker nå `ps axeww` (BSD-formen viser miljøet).
 
@@ -75,10 +92,13 @@ sannsynlighet og kalkulator uten synlige feil; de ligger utenfor repoet i `ui/e2
   mutter uten Shell. Et annet Wayland-vindu som tar fokus, er det nærmeste. X11-økt (Xorg/XWayland-klient) er ikke prøvd.
 - Ekte mus (pekeren er ikke virtuell; WebDriver klikker), tastaturoppsett utenom amerikansk, IME, HiDPI-skalering.
 - Pakking (`.deb`/AppImage), filtilknytning, åpne/lagre-dialoger (GTK-dialog/portaler er skrudd av med `GTK_USE_PORTAL=0`).
+- PDF-eksport uten GTK sin fil-utskrift
+  (`gtk-print-backends` uten `file`) og fra en pakket app (Flatpak har en egen utskriftsportal).
 - WebGL kjører på hermes sin Intel-GPU (i915, Mesa); programvare-GL og andre GPU-er er ikke prøvd.
 - Testkjøringen er gjort mot appen bygget på hermes med `rustc 1.100.1`, `webkit2gtk 2.52.6`; andre distroer og
   WebKitGTK-versjoner er ikke prøvd.
 
 ## Opprydding
 Etter hver kjøring finnes ingen prosesser eller sockets igjen (kontrollert med `pgrep` og `ls /run/user/1000`).
-Appen skriver midlertidige PDF-forsøk til `/tmp/skolecas-pdf`; den mappa ble slettet for hånd etter kjøringen.
+Kopien på hermes får nye og endrede filer, men filer som er slettet her, blir liggende der (`rsync` uten
+`--delete`); en glemt feilsøkingsfil i `ui/` kan da stoppe bygget i formatsjekken.

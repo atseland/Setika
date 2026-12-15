@@ -212,7 +212,8 @@ sjekket i den ekte appen.
     som grensesnittet la ut, og minst én skrift på hver side. Feiler sjekken, skrives den ut én
     gang til; feiler den igjen, skrives ingen fil (`export.pdfIncomplete`). Dette erstatter
     oppvarmingen i skallet, så den blanke første utskriften fanges av samme sjekk.
-  - Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises) og aldri
+  - Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises; finnes
+    fila med endelsen fra før, avvises den, `export.pdfExists`) og aldri
     over det åpne dokumentet (stiene sammenlignes etter `canonicalize`).
   - Utskriftsjobben (`pdf.rs` `Job`) eier en egen midlertidig fil og svaret til den er ferdig eller
     feilet; går ventetiden (120 s) ut, svarer eksporten med feil, mens jobben rydder selv når
@@ -229,7 +230,8 @@ sjekket i den ekte appen.
 ## Fase 0: resultat (2026-12-10, agentens anbefaling, godtatt av brukeren samme dag)
 Webviewens egen utskrift lager PDF uten dialog: på macOS `WKWebView.printOperationWithPrintInfo:`
 med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::PrintToPdf`. Begge
-bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
+bruker utskrifts-CSS og deler i sider selv. (Linux kom til 2026-12-15 med E71, se
+[linux-test.md](linux-test.md).) Avgjørende: matten er MathML satt i STIX Two Math av
 webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
   alle skrifter innebygd, æøå og matte kan søkes i. I fase 4 ble A og x lest som ! og $ i CAS-loggen på Mac. Fra 2026-12-12 beholder

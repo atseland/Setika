@@ -207,6 +207,21 @@ describe("PDF-forhåndsvisningen", () => {
     assert.equal(await pages().locator(".d-pyimage img").count(), 0);
   });
 
+  it("på Linux har regnearket de samme sifrene når sidene måles som i utskriften", async () => {
+    // Appen på Linux (WebKitGTK); reglene må gjelde før utskriften, ellers måles radene feil.
+    await t.page.evaluate(() =>
+      Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (X11; Linux x86_64)" }),
+    );
+    await t.rpc("sheet_set", { cell: "A1", text: "98765" });
+    await t.rpc("answer_attachments", { sheet: true, python: false });
+    await preview();
+    const numeric = await pages()
+      .locator(".d-cells span")
+      .first()
+      .evaluate((cell) => getComputedStyle(cell).fontVariantNumeric);
+    assert.equal(numeric, "normal");
+  });
+
   it("gjentar kolonnene på hver side av et langt regneark", async () => {
     await t.rpc("sheet_paste", {
       cell: "A1",
