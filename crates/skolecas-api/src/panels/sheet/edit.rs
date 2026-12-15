@@ -242,9 +242,18 @@ impl Session {
         Ok(())
     }
 
-    /// Regnearket som CSV med komma som skilletegn og punktum som desimaltegn.
+    /// Regnearket som CSV med komma som skilletegn og punktum som desimaltegn. Er hver linje to
+    /// tall (`5,5`), settes hvert felt i anførselstegn: ellers kan filen ikke skilles fra én
+    /// kolonne med desimalkomma, og innlesingen ville si at tallene er delt (E38 punkt 15).
     pub fn sheet_csv(&self) -> String {
-        self.construction().sheet().export_csv(CsvOptions::default())
+        let text = self.construction().sheet().export_csv(CsvOptions::default());
+        if !comma_split(&text) {
+            return text;
+        }
+        text.lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| format!("\"{}\"\r\n", l.replace(',', "\",\"")))
+            .collect()
     }
 }
 
