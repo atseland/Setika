@@ -1,6 +1,7 @@
 //! Grafer `y = f(x)`, kurver og områder: numerikken kommer fra `skolecas-num`.
 
 mod answer;
+mod carry;
 mod curves;
 mod features;
 mod frame;
@@ -9,8 +10,9 @@ mod roots;
 mod source;
 
 pub(crate) use answer::{Notes, SharedSearches, Unshared};
+pub(crate) use carry::{carries, point_at, project};
 pub use curves::GraphEnd;
-pub(crate) use curves::{curves, distance, ends, graph_point};
+pub(crate) use curves::{curves, distance, ends, graph_point, nearest_x};
 pub use features::{GraphFeatures, Turning};
 pub(crate) use features::{
     features, intersections, limited_search, needs_engine, uses_view, y_intercept,

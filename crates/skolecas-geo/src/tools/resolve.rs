@@ -2,10 +2,10 @@
 
 use super::Click;
 use super::slots::Slot;
-use crate::compute::{intersect, point_at, project, total};
+use crate::compute::{intersect, point_on, project_on, total};
 use crate::graph;
 use crate::picks::Picked;
-use crate::{Construction, Definition, GeoError, ObjectId, ObjectKind, Point2};
+use crate::{Construction, Definition, GeoError, GeoObject, ObjectId, ObjectKind, Point2};
 
 /// Flest skjæringspunkter mellom to grafer ett verktøyvalg lager.
 const MAX_CROSSINGS: usize = 50;
@@ -51,6 +51,12 @@ impl Picked for Pick {
     }
 }
 
+/// Kan et nytt punkt bindes til objektet? En likning som ikke er en graf (`x^3 + y^3 = 3x y`) kan
+/// ikke, så en bærer under den får punktet.
+fn carries_points(o: &GeoObject) -> bool {
+    o.kind.is_path() && (!o.kind.may_be_graph() || graph::carries(o))
+}
+
 /// Kan objektet skjæres med et annet?
 pub(super) fn can_intersect(k: ObjectKind) -> bool {
     k.is_intersectable() || k.may_be_graph()
@@ -60,7 +66,7 @@ pub(super) fn can_intersect(k: ObjectKind) -> bool {
 fn new_point(c: &Construction, on: Option<ObjectId>, at: Point2) -> Pick {
     let definition = on
         .and_then(|id| {
-            let param = project(c.value(id)?, at)?;
+            let param = project_on(&c.state, id, at)?;
             Some(Definition::PointOnObject { object: id, param })
         })
         .unwrap_or(Definition::FreePoint { x: at.x, y: at.y });
@@ -76,16 +82,17 @@ fn existing(c: &Construction, id: ObjectId, at: Point2) -> Option<Pick> {
 /// Tolk et klikk med oppgitt mål.
 pub(crate) fn resolve_click(c: &Construction, slot: Slot, click: Click) -> Option<Pick> {
     let target = click.target.and_then(|id| c.get(id));
-    let wanted = |k: ObjectKind| match slot {
-        Slot::Point => k == ObjectKind::Point,
-        Slot::Object(f) => f(k),
-        Slot::ObjectOrPoint(f) => k == ObjectKind::Point || f(k),
+    let wanted = |o: &GeoObject| match slot {
+        Slot::Point => o.kind == ObjectKind::Point,
+        Slot::Object(f) => f(o.kind),
+        Slot::ObjectOrPoint(f) => o.kind == ObjectKind::Point || f(o.kind),
+        Slot::Carrier => carries_points(o),
     };
     match (target, slot) {
-        (Some(o), _) if wanted(o.kind) => existing(c, o.id, click.position),
-        (_, Slot::Object(_)) => None,
+        (Some(o), _) if wanted(o) => existing(c, o.id, click.position),
+        (_, Slot::Object(_) | Slot::Carrier) => None,
         (o, _) => {
-            let carrier = o.filter(|o| o.kind.is_path()).map(|o| o.id);
+            let carrier = o.filter(|o| carries_points(o)).map(|o| o.id);
             Some(new_point(c, carrier, click.position))
         }
     }
@@ -159,17 +166,19 @@ pub(crate) fn resolve_world(
     view: (f64, f64),
 ) -> Option<Pick> {
     let hits = c.hit_test(at.x, at.y, tolerance);
-    let first_matching = |f: fn(ObjectKind) -> bool| {
-        hits.iter().copied().find(|id| c.get(*id).is_some_and(|o| f(o.kind)))
-    };
+    let first_matching =
+        |f: &dyn Fn(&GeoObject) -> bool| hits.iter().copied().find(|id| c.get(*id).is_some_and(f));
     if let Slot::Object(f) = slot {
-        return existing(c, first_matching(f)?, at);
+        return existing(c, first_matching(&|o| f(o.kind))?, at);
     }
-    if let Some(p) = first_matching(|k| k == ObjectKind::Point) {
+    if let Slot::Carrier = slot {
+        return existing(c, first_matching(&carries_points)?, at);
+    }
+    if let Some(p) = first_matching(&|o| o.kind == ObjectKind::Point) {
         return existing(c, p, at);
     }
     if let Slot::ObjectOrPoint(f) = slot
-        && let Some(id) = first_matching(f)
+        && let Some(id) = first_matching(&|o| f(o.kind))
     {
         return existing(c, id, at);
     }
@@ -182,10 +191,14 @@ pub(crate) fn resolve_world(
     if let Some((definition, position)) = intersection_near(c, &on_stroke, at, tolerance, view) {
         return Some(Pick { choice: Choice::New(definition), kind: ObjectKind::Point, position });
     }
-    let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(|o| o.kind.is_path()));
-    let mut pick = new_point(c, carrier, at);
+    let carrier = on_stroke.into_iter().find(|id| c.get(*id).is_some_and(carries_points));
+    // Et klikk treffer grafen der den er nærmest; punktet lages der, ikke ved pekerens `x`.
+    let anchor = carrier
+        .and_then(|id| graph::nearest_x(&c.state, id, at, tolerance))
+        .map_or(at, |x| Point2::new(x, at.y));
+    let mut pick = new_point(c, carrier, anchor);
     if let Choice::New(Definition::PointOnObject { object, param }) = &pick.choice
-        && let Some(p) = c.value(*object).and_then(|v| point_at(v, *param))
+        && let Some(p) = point_on(&c.state, *object, *param)
     {
         pick.position = p;
     }

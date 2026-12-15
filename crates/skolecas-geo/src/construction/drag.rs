@@ -117,9 +117,7 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
     }
     let new_param = match &state.get(id)?.definition {
         Definition::FreePoint { .. } => None,
-        Definition::PointOnObject { object, .. } => {
-            compute::project(&state.get(*object)?.value, target)
-        }
+        Definition::PointOnObject { object, .. } => compute::project_on(state, *object, target),
         Definition::PointAtDistance { from, angle, .. } => {
             let object = state.get(id)?;
             let anchor = state.get(*from)?.value.as_point();
