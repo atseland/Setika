@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { coordinates, GL, near, NO_RELOAD, start, WEB } from "./harness.mjs";
+import { coordinates, GL, near, start, WEB } from "./harness.mjs";
 
 let t;
 
@@ -661,8 +661,6 @@ describe("Layout og navigasjon", () => {
           (await t.rpc("view_state")).layout?.panels.some((p) => p.id === "cas" && p.size === 620),
         "at bredden er lagret i dokumentet",
       );
-      // Resten krever at dokumentet overlever omlasting; webappen husker ingenting (docs/webapp.md).
-      if (NO_RELOAD) return;
       await t.reload();
       await splitter().waitFor();
       assert.equal(await now(), 620);

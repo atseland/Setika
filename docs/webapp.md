@@ -36,14 +36,19 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   filvelgeren og lagrer nedlastingene i arbeidsmappen. Playwright kan ikke styre dialogene til File
   System Access, så harnessen tar API-et bort, og testene går reserveveien til Firefox og Safari.
   Testene under «File System Access (B19)» i `web.test.mjs` setter inn velgere og filer i minnet.
-- Tester som prøver noe webappen ikke har, er merket med `webSkip(grunn)` eller `NO_RELOAD` fra
-  harness. Fem hoppes over: verktøybiblioteket i datamappen, to tester av lagring og ny åpning
-  (bildetekst; utsnitt og paneler) som venter på tittelen fra filnavnet nedlastingen ikke gir
-  tilbake, og to som laster siden på nytt (språk og skriftstørrelse, dysleksi). Testen av skjulte
-  objekter stopper før omlastingen. Lagring og ny åpning av bildetekst, utsnitt og paneler er derfor
-  ikke prøvd i webappen.
+- `e2e/web-lagring.test.mjs` prøver lagringen per fane (se «Lagring per fane»): omlasting, to faner,
+  lukking med bekreftelse og krasj, i Chromium og WebKit.
+- Tester som prøver noe webappen ikke har, er merket med `webSkip(grunn)` fra harness.
+  Hoppet over: verktøybiblioteket i datamappen og lagring over en fil (`files.test.mjs`), to tester av
+  lagring og ny åpning (bildetekst; utsnitt og paneler, `settings.test.mjs`) som venter på tittelen fra
+  filnavnet nedlastingen ikke gir tilbake, og to i `sheet.test.mjs`. Lagring og ny åpning av bildetekst,
+  utsnitt og paneler gjennom en fil er derfor ikke prøvd i webappen.
 
-`e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen); testen av panelbredden etter omlasting hoppes over (`NO_RELOAD`).
+`e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres nå også i webmodus.
+
+Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs` 59 av 59 i Chromium, 58 og
+1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11. Etter F11 (2026-12-16): 60 av 60 i Chromium; WebKit
+og `smoke:web` er ikke kjørt på nytt.
 
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
 
@@ -71,10 +76,9 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   «Ble filen lagret?» spørres ikke, og «Lagret «…».» vises. Avbryter eleven dialogen, er ingenting
   lagret. Avviser nettleseren skrivingen eller feiler den, får eleven `file.webWriteDenied` eller
   `file.webWriteFailed`, og dokumentet regnes som ulagret (`documentDirty`) selv om motoren har
-  lagret; neste Ctrl+S prøver samme fil igjen. Siden husker `lastModified` og størrelsen etter Åpne
-  og hver skriving. Er filen endret siden (f.eks. lagret fra en annen fane), spør Lagre med
-  desktop-appens «Filen er endret» før den skriver (kopi, skriv over eller avbryt); Lagre som til en
-  ny fil spør ikke. Eksport og import går som før. Prøvd med velgere i
+  lagret; neste Ctrl+S prøver samme fil igjen. Siden sjekker ikke om filen er endret utenfra:
+  «Filen er endret» finnes ikke i webappen (Q22, brukerens valg 2026-12-15: «Unødvendig, fjern»;
+  B28 i [gjenstar.md](gjenstar.md) sier alle versjoner, og Mac og Windows er ikke bygget ennå). Lagre skriver rett til filen. Eksport og import går som før. Prøvd med velgere i
   minnet, ikke med de ekte dialogene.
   **Åpne med ulagrede endringer (E39, W23, brukerens ønske 2026-12-15, løsningen er orkestratorens forslag):**
   lagringsdialogen i «Lagre endringene?» bruker opp brukeraktiveringen fra klikket, så Chromium
@@ -131,17 +135,115 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   svarutkast og Python-tekst som ikke er sendt, og en nedlasting brukeren ikke har bekreftet, teller
   også. Et kall som er underveis gir derfor et spørsmål selv om det bare leser.
 
+## Lagring per fane (V1, E36 (1) og (5), E39)
+
+Brukerens valg (Q21, E36 (1), E39): nettleseren husker arbeidet mens fanen lever; to faner deler ikke
+tilstand, og hver er en egen versjon av appen, også når samme fil er åpnet i begge; lukkes fanen
+med bekreftelse, slettes dataene fra den økten, med advarsel og tilbud om å laste ned; krasjer
+nettleseren, blir dataene liggende og tilbys ved neste oppstart, rett i en dialog. Alt nedenfor om
+*hvordan* er implementererens forslag (mekanismen, grensene, tidene), ikke brukerens valg, unntatt
+fristen for krasjkopier (1 dag, Q41).
+
+**Hva som huskes:** det motoren tar i kopien (`Snapshot`, 300 ms etter siste endring; lastes siden
+før det, er den siste endringen borte): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
+(`extras`, `Host::app_data_copy`), valgt oppgave og tittelen. Etter omlasting står alt som før, men
+dokumentet regnes som ulagret (unntatt når det er tomt: én oppgave med nytt navn, tomt dokumenthode og
+ingen innhold, `Host::forget_changes_if_blank`) og filhåndtaket er glemt, så Lagre spør hvor filen skal ligge. Angrehistorikken
+er borte, som etter en panic. Nylige filer og sikkerhetskopi (skrivebordsappens datamappe) finnes ikke i webappen. Språket
+ligger fortsatt i `localStorage` (gjelder alle faner).
+
+**Mekanismen (`ui/src/web/persist.ts`, forslag):**
+
+| Del | Rolle |
+|---|---|
+| `sessionStorage` `skolecas.tab` | Id-en til fanen. Overlever omlasting, deles ikke med andre faner, dør med fanen. |
+| IndexedDB `skolecas-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
+| Web Lock `skolecas-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
+| `localStorage` `skolecas.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
+| `localStorage` `skolecas.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
+
+*Valget:* IndexedDB alene har ingen fanebinding. `sessionStorage` alene har fanebindingen, men
+bare strenger (dokumentet måtte kodes om, og kvoten er rundt 5 MB mot filgrensen på 32 MiB), og en
+annen fane kan ikke lese den etter et krasj, så den kan ikke tilby gjenoppretting. Kombinasjonen gir det
+brukeren ba om: id per fane, plass nok (IndexedDB tar binære data uten omkoding), og kopier som en
+annen fane kan tilby etter krasj.
+
+**Hver start (`openTab`):** har fanen en id i `sessionStorage`, venter siden inntil 2 s på låsen. Får
+den den, beholder fanen id-en og tar kopiene tilbake uten dialog når siden ikke har markør (den sa aldri
+fra at den ble forlatt: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
+`reload`) og når `document.wasDiscarded` er sann. Ellers (lukket fane åpnet igjen, navigert bort og
+tilbake) slettes kopiene, og ingenting vises. Uten id, eller når en annen side holder låsen
+(duplisert fane), lages ny id.
+
+**Kopier fra faner uten lås og uten markør** er *forlatte*: fanen har krasjet, eller nettleseren har
+lagt den bort for å spare minne (Memory Saver), og da kan eleven fortsatt ha den åpen. Derfor sletter
+eller flytter en annen fane dem aldri (F11). De tilbys i dialogen «Gjenopprette arbeid?»
+(`TabRecoveryDialog`) med Gjenopprett, Last ned (`.skcas`), Forkast (med bekreftelse), Ikke nå og Åpne
+en fil. Gjenopprett lager en kopi til denne fanen og skjuler originalen; den vises bare når fanen ikke
+har ulagret arbeid, og går skrivingen ikke (fullt lager), står alt som før. Forkast skjuler bare.
+Kopier uten ulagrede endringer tilbys ikke. Kopier til faner med markør som er eldre enn 60 s
+(`CLOSED_GRACE_MS`), slettes av neste oppstart eller av en åpen fane (rydder hvert minutt), med fanens
+lås, og markøren fjernes først når kopiene er borte. Forlatte kopier slettes når de er eldre enn 1 dag.
+
+En kopi regnes som ulagret så lenge siden har en ubekreftet lagring (`webUnconfirmed`), også om motoren
+har lagret.
+
+**Lukking (`beforeunload`, `ui/src/document/files.ts`):** har siden noe ulagret, ber den nettleseren
+spørre. Nettleseren viser sin egen standardtekst; teksten og knappene kan ikke styres, og Chromium
+hopper over spørsmålet uten at brukeren har klikket eller tastet i siden. Blir brukeren stående, åpner
+siden dialogen «Dokumentet er ikke lagret» (`CloseOfferDialog`) med «Last ned dokumentet» og «Fortsett
+å arbeide». Nedlastingen er en egen kopi (`downloadDocument`), ikke en lagring: filen dokumentet hører
+til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slettes kopien.
+
+**Det nettleseren ikke lar oss gjøre (ærlig):**
+- `pagehide` kan ikke skille omlasting fra lukking, så kopien slettes ved *neste oppstart* eller
+  opprydding (etter 60 s), ikke i det øyeblikket fanen lukkes. Blir nettleseren drept før `pagehide`
+  rekker å skrive markøren, ser det ut som et krasj, og kopien tilbys. Kan markøren ikke skrives ved
+  oppstart (ingen eller fullt `localStorage`), huskes ingenting.
+- At en lukket fane som åpnes igjen, ikke melder navigasjonstypen `reload`, er ikke prøvd i en ekte
+  nettleser, bare ved å navigere bort og tilbake.
+- Safari kan slette nettstedets data etter 7 dager uten bruk (ITP); kopier som skal overleve lengre enn
+  det, må lastes ned.
+- Uten IndexedDB, `navigator.locks` eller `sessionStorage` (strenge personvernmodi) huskes ingenting;
+  eleven får varselet «Nettleseren lar ikke appen huske arbeidet» (`web.keep.unavailable`) én gang.
+  Feiler skrivingen (full kvote), kommer `web.keep.writeFailed`.
+- Ingenting forlater nettleseren. Kopiene ligger på maskinen til eleven som brukte den; på en delt
+  skolemaskin kan neste bruker i samme nettleserprofil se tilbudet om gjenoppretting (se grensene).
+  «Forkast for godt» skjuler kopien; den ligger i nettleserens lager til den er 1 dag gammel.
+- En fane nettleseren har lagt bort og eleven så lukker, får ingen markør: arbeidet tilbys som etter et
+  krasj, og åpnes fanen igjen, kommer det tilbake.
+
+**Grenser (i `persist.ts`):** fristen på 1 dag (`MAX_ORPHAN_AGE_MS`) er brukerens valg (Q41,
+2026-12-15: «en kræsj følges gjerne opp raskt i etterkant»); den regnes fra siste skrevne kopi, for
+krasjtidspunktet er ikke kjent. Dialogen (eller et varsel, når ingenting er igjen å tilby) sier hvor
+mange kopier som var for gamle og ble slettet. Høyst 5 tilbys om gangen (`MAX_ORPHANS`, forslag), de
+nyeste først; resten venter. Ingen grense på antall eller størrelse sletter noe, for kopien kan høre til
+en fane som lever; lageret kan derfor vokse i løpet av en dag (en kopi er høyst 32 MiB, filgrensen).
+
+**Prøvd** (`e2e/web-lagring.test.mjs`, Chromium og WebKit): omlasting gir dokument, appvalg,
+perspektiv og verktøybibliotek; gjenoppretting henter appvalg og visning; en side som kommer tilbake
+uten omlasting, viser ingenting; to faner holder hvert sitt dokument gjennom omlasting, også med samme
+fil åpnet i begge; en duplisert fane starter tom; lukking med bekreftelse (nettleserens spørsmål, tilbudet,
+nedlasting, sletting); krasj (fanen lukkes uten at `pagehide` når appen, og i Chromium et ekte krasj av
+siden via CDP): dialogen, Gjenopprett, Last ned, Forkast, Ikke nå, ingen tilbud for en fane uten ulagrede
+endringer eller en som lever, ubekreftet nedlasting, ulagret arbeid i fanen som gjenoppretter, en fane
+som kommer tilbake etter at en annen har gjenopprettet arbeidet, og grensen på fem. `unit/web-persist.test.mjs` prøver reglene i `persist.ts` mot et IndexedDB i minnet, også slettinger
+og flyttinger som feiler og fullt `localStorage`. **Ikke prøvd:** ekte nettleserstenging og maskin som
+slås av, en fane nettleseren selv legger bort (Memory Saver, iPad; `document.wasDiscarded` er bare
+simulert), Safaris 7-dagersregel, Firefox, ekte full kvote, og utseendet til de to nye dialogene i en
+ekte nettleser.
+
 ## Virker ikke (fase 1)
 
-- **Ingenting huskes etter omlasting:** ingen datamappe, så appvalg (språk, tema, skriftstørrelse),
-  perspektiver, verktøybibliotek, nylige filer og sikkerhetskopi er borte når siden lastes på nytt,
-  og dokumentet også. Språket som er husket i nettleseren (`localStorage`) virker.
+- **Ingen datamappe:** nylige filer og sikkerhetskopi på disk finnes ikke. Dokumentet, appvalg,
+  perspektiver og verktøybibliotek huskes bare per fane (se «Lagring per fane»), og slettes når fanen lukkes.
 - **Uten File System Access (Firefox, Safari) gir Lagre alltid en ny nedlasting.** Navnet brukeren
   gir i nettleserens lagringsdialog, når ikke appen, så tittelen blir «Uten navn» etter første
   lagring. I Chromium lagres det til filen eleven velger (over).
 - **Nylige filer** vises ikke.
 - **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring av
-  innholdet, «ulagret», valgt oppgave eller appvalgene. Angrehistorikken og endringer i de siste
+  innholdet, «ulagret», valgt oppgave, appvalgene, perspektivene, verktøybiblioteket eller visningen (utsnitt,
+  kamera, paneler). Angrehistorikken og endringer i de siste
   300 ms er borte. Oppgaven som var valgt, velges igjen. Den nye motoren gir oppgavene id-er videre
   fra der den forrige slapp (`continue_task_ids`, også når det ikke finnes noen kopi), så ingen
   gammel id treffer en ny oppgave. Grensesnittet henter oppgavene og innholdet på nytt etter hver ny
@@ -158,7 +260,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både uten kall underveis og
   midt i et kall (to ganger innen to sekunder); en ekte panic er ikke prøvd: release-bygget har
   ingen kommando som gir panic, og ingen inntasting som ga stack overflow ble funnet.
-- **Kopien kan ikke bygges opp igjen (E36 (2), R2-WEB L5-C-6):** kan den nye motoren ikke bygge dokumentet fra kopien, starter den tom, og kopien den ikke fikk bygget opp, beholdes for seg (`rescued` i `ui/src/web/engine.ts`; den tomme motorens egne kopier erstatter `latest`, ikke denne). Eleven får dialogen «Dokumentet kunne ikke hentes tilbake» (`RescueDialog`) med «Last ned kopien» (en `.skcas`-fil, `SkoleCAS-kopi.skcas`) og «Forkast kopien». Dialogen kan ikke lukkes med Esc; etter «Last ned kopien» spør dialogen «Ble filen lagret?», for siden får ikke vite om nettleserens lagring ble avbrutt. Bare «Ja, filen er lagret» og «Forkast kopien» forkaster kopien; «Nei» og Esc beholder den. Filen er det motoren ikke fikk lest, så dialogen lover ikke at den kan åpnes igjen. Er det innstillingene som er ødelagt og dokumentet gyldig, åpnes filen (prøvd i `web.test.mjs`). Til eleven har valgt, spør nettleseren ved lukking (`webDirty`). Er det alt en kopi som ventet, står den eldste. Kopien forsvinner fortsatt ved omlasting (V1, ingen lagring per fane). Prøvd i `web.test.mjs` med en ødelagt kopi og med en gyldig kopi med ødelagte innstillinger, begge lagt inn av testen; ikke med en ekte kopi motoren selv har laget (ingen kjent utløser).
+- **Kopien kan ikke bygges opp igjen (E36 (2), R2-WEB L5-C-6):** kan den nye motoren ikke bygge dokumentet fra kopien, starter den tom, og kopien den ikke fikk bygget opp, beholdes for seg (`rescued` i `ui/src/web/engine.ts`; den tomme motorens egne kopier erstatter `latest`, ikke denne). Eleven får dialogen «Dokumentet kunne ikke hentes tilbake» (`RescueDialog`) med «Last ned kopien» (en `.skcas`-fil, `SkoleCAS-kopi.skcas`) og «Forkast kopien». Dialogen kan ikke lukkes med Esc; etter «Last ned kopien» spør dialogen «Ble filen lagret?», for siden får ikke vite om nettleserens lagring ble avbrutt. Bare «Ja, filen er lagret» og «Forkast kopien» forkaster kopien; «Nei» og Esc beholder den. Filen er det motoren ikke fikk lest, så dialogen lover ikke at den kan åpnes igjen. Er det innstillingene som er ødelagt og dokumentet gyldig, åpnes filen (prøvd i `web.test.mjs`). Til eleven har valgt, spør nettleseren ved lukking (`webDirty`). Er det alt en kopi som ventet, står den eldste. Kopien ligger i IndexedDB under fanens id (`<id>/rescue`) og overlever omlasting og krasj; ved neste start tilbys den i samme dialog. Prøvd i `web.test.mjs` med en ødelagt kopi og med en gyldig kopi med ødelagte innstillinger, begge lagt inn av testen; ikke med en ekte kopi motoren selv har laget (ingen kjent utløser).
 - **Kopien kan mangle:** lar dokumentet seg ikke lagre (f.eks. over filgrensen på 32 MiB), regner
   motoren videre, og eleven får én melding om at kopien ikke kan tas, med motorens grunn. Den forrige
   kopien står til en ny lykkes. Ikke prøvd i e2e (krever et dokument over grensen).

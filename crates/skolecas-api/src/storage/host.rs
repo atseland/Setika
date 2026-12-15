@@ -136,6 +136,27 @@ impl Host {
         self.app.language.unwrap_or_default()
     }
 
+    /// Appens egne valg som ikke ligger i dokumentet eller i `AppSettings`: perspektivene og
+    /// verktøybiblioteket som hører til alle dokumenter. Webappen har ingen datamappe og tar dem med
+    /// i kopien (`skolecas-web`); `restore_app_data` tar dem inn igjen. Ukjente felt beholdes.
+    pub fn app_data_copy(&self) -> Result<serde_json::Value, Message> {
+        Ok(serde_json::json!({
+            "perspectives": self.perspectives,
+            "library": self.library_json()?,
+        }))
+    }
+
+    /// Ta inn det [`Host::app_data_copy`] ga. Det som ikke kan leses, hoppes over (se
+    /// `perspectives::sanitize` og `Shelf::read`).
+    pub fn restore_app_data(&mut self, copy: &serde_json::Value) {
+        let found: Vec<crate::perspectives::Perspective> = copy
+            .get("perspectives")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+        self.perspectives = crate::perspectives::sanitize(found);
+        self.set_library_json(copy.get("library"));
+    }
+
     /// Navnet på et dokument som aldri er lagret, på brukerens språk.
     pub(crate) fn untitled(&self) -> String {
         msg!("word.untitled").in_language(self.language().code())
@@ -459,6 +480,77 @@ mod tests {
         host.recover(true).unwrap();
         assert_eq!(host.session.objects().len(), 1);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    // Webappen har ingen datamappe: perspektiver og bibliotek følger kopien og må komme tilbake.
+    #[test]
+    fn app_data_survives_a_copy_and_restore() {
+        use crate::perspectives::Scope;
+        use crate::settings::{LayoutState, PanelSize};
+        let mut first = Host::new(None);
+        let layout = LayoutState {
+            app: "cas".into(),
+            perspective: false,
+            panels: vec![PanelSize { id: "cas".into(), size: 1.0 }],
+        };
+        first.save_perspective("Min visning", Scope::App, layout).unwrap();
+        let copy = first.app_data_copy().unwrap();
+        let mut second = Host::new(None);
+        assert!(second.perspectives().app.is_empty());
+        second.restore_app_data(&copy);
+        let names: Vec<_> = second.perspectives().app.into_iter().map(|p| p.name).collect();
+        assert_eq!(names, ["Min visning"]);
+        // Skrot i kopien gir tomt, ikke feil.
+        second.restore_app_data(&serde_json::json!({ "perspectives": 5, "library": "x" }));
+        assert!(second.perspectives().app.is_empty());
+    }
+
+    // Webappen: en omlastet, tom side er ikke ulagret; har den innhold, er den det.
+    #[test]
+    fn a_restored_blank_document_is_not_unsaved() {
+        let mut blank = Host::new(None);
+        eval(&mut blank.session, "a = 1");
+        blank.new_document().unwrap();
+        let mut restored = Host::new(None);
+        restored.restore_copy(&blank.to_document().unwrap()).unwrap();
+        restored.forget_changes_if_blank();
+        assert!(!restored.dirty());
+
+        let mut used = Host::new(None);
+        eval(&mut used.session, "a = 1");
+        let mut restored = Host::new(None);
+        restored.restore_copy(&used.to_document().unwrap()).unwrap();
+        restored.forget_changes_if_blank();
+        assert!(restored.dirty());
+    }
+
+    // Oppgavelisten og dokumenthodet er innhold, selv uten noe i oppgavene.
+    #[test]
+    fn a_restored_task_list_or_header_is_unsaved() {
+        let renamed: fn(&mut Host) = |host| {
+            let id = host.active_task_id();
+            host.task_rename(id, "Oppgave 1a").unwrap();
+        };
+        let added: fn(&mut Host) = |host| {
+            host.task_add(None).unwrap();
+        };
+        let candidate: fn(&mut Host) = |host| host.tasks.header.candidate = "1234".to_owned();
+        let subject: fn(&mut Host) = |host| host.tasks.header.subject = "R1".to_owned();
+        let date: fn(&mut Host) = |host| host.tasks.header.date = "15.12.2026".to_owned();
+        for (what, change) in [
+            ("navn", renamed),
+            ("oppgave", added),
+            ("kandidat", candidate),
+            ("fag", subject),
+            ("dato", date),
+        ] {
+            let mut used = Host::new(None);
+            change(&mut used);
+            let mut restored = Host::new(None);
+            restored.restore_copy(&used.to_document().unwrap()).unwrap();
+            restored.forget_changes_if_blank();
+            assert!(restored.dirty(), "{what}");
+        }
     }
 
     fn temp_file(name: &str) -> PathBuf {

@@ -18,7 +18,7 @@ type Engine = {
   task_mark(): number;
   /** `{ error }` når dokumentet ikke lar seg lagre; et unntak er en panic. */
   snapshot(): Snapshot | { error: string };
-  restore(document: Uint8Array, settings: string, active: number): string;
+  restore(document: Uint8Array, settings: string, extras: string, active: number): string;
   continue_task_ids(next: number): void;
   set_cancel_flag(flag: Int32Array): void;
 };
@@ -73,11 +73,28 @@ function watch(running: Engine) {
 /** Det siden følger etter hvert kall: om noe er ulagret, og id-en neste oppgave får. */
 const after = (running: Engine) => ({ dirty: running.dirty(), nextTask: running.task_mark() });
 
+/** En kopi av dokumentet som fil, uten at motoren lagrer (siden laster den ned). */
+function copyDocument(running: Engine, id: number) {
+  const copy = running.snapshot();
+  const failed = "error" in copy;
+  post(
+    {
+      type: "reply",
+      id,
+      reply: failed ? `{"error":${copy.error}}` : '{"ok":null}',
+      files: failed ? [] : [{ name: "", bytes: copy.document }],
+      ...after(running),
+    },
+    failed ? [] : [copy.document.buffer],
+  );
+}
+
 function run(message: ToWorker) {
   if (message.type !== "call" || !engine) return;
   const running = engine;
   try {
-    if (message.fileCommand) {
+    if (message.command === "web_download") copyDocument(running, message.id);
+    else if (message.fileCommand) {
       const { reply, files } = running.call_file(
         message.command,
         message.args,
@@ -107,8 +124,8 @@ async function start(message: Extract<ToWorker, { type: "start" }>) {
   // Før noe annet: også en motor uten kopi skal ikke gi oppgave-id-er den forrige alt har gitt.
   glue.continue_task_ids(message.nextTask);
   if (message.restore) {
-    const { document, settings, active } = message.restore;
-    const restored = JSON.parse(glue.restore(document, settings, active)) as {
+    const { document, settings, extras, active } = message.restore;
+    const restored = JSON.parse(glue.restore(document, settings, extras, active)) as {
       error?: unknown;
     };
     // Motoren starter tom; siden sier fra, så eleven ikke tror dokumentet er der (R2-WEB L5-C-6).

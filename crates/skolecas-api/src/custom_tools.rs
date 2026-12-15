@@ -371,6 +371,17 @@ pub(crate) fn load_library(dir: &Path, files: &mut AppData) -> Shelf {
 }
 
 impl Host {
+    /// Biblioteket som JSON, med verktøy som ikke kunne leses (se [`Host::app_data_copy`]).
+    pub(crate) fn library_json(&self) -> Result<Value, Message> {
+        Ok(self.library.write()?.unwrap_or_else(|| json!([])))
+    }
+
+    /// Erstatt biblioteket med `value` (en liste, som fra [`Host::library_json`]).
+    pub(crate) fn set_library_json(&mut self, value: Option<&Value>) {
+        self.library = Shelf::read(value);
+        self.sync_library();
+    }
+
     /// Gi økten bibliotekets verktøy; under eksamen får den ingen.
     pub(crate) fn sync_library(&mut self) {
         let tools =
