@@ -2,7 +2,8 @@
 //! brøker; ellers står svaret som desimaltall, som før. Tallene er laget til testen.
 
 use crate::common::{answer, put};
-use skolecas_api::Session;
+use skolecas_api::{CasMode, CasResult, Session};
+use std::time::Instant;
 
 fn value(text: &str) -> String {
     answer(&put(&mut Session::new(), text))
@@ -33,4 +34,28 @@ fn decimals_and_long_fractions_stay_decimal_numbers() {
     ] {
         assert_eq!(value(text), expected, "{text}");
     }
+}
+
+/// Svaret på en rad i den valgte modusen.
+fn value_in(text: &str, mode: CasMode) -> String {
+    let CasResult::Ok { row } = Session::new().cas_eval(1, text, mode) else { panic!("{text}") };
+    serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn numeric_mode_keeps_the_decimal_number() {
+    assert_eq!(value_in("Binomisk(10, 1/2, 3)", CasMode::Numeric), "0.1171875");
+    assert_eq!(value_in("Binomisk(10, 1/2, 3)", CasMode::Exact), "15/128");
+}
+
+#[test]
+fn a_long_cumulative_sum_is_not_summed_as_fractions() {
+    let start = Instant::now();
+    // Hele støtten er 1 uten regning; en lang sum tar ikke den eksakte veien.
+    assert_eq!(value("Binomisk(2000, 1/6, 2000, sann)"), "1");
+    assert_eq!(value("Hypergeometrisk(2000, 1000, 1000, 1000, sann)"), "1");
+    assert_eq!(value("Binomisk(2000, 1/6, -1, sann)"), "0");
+    let mid = value("Binomisk(2000, 1/6, 300, sann)");
+    assert!(mid.starts_with("0.") || mid.starts_with("1"), "{mid}");
+    assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
 }

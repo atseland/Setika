@@ -47,8 +47,10 @@ pub(crate) fn cas_value(
     if !uses_distribution(target) {
         return None;
     }
-    // Binomisk og hypergeometrisk med tall som argumenter gir en kort brøk når den finnes.
-    if let Expr::Call { name: command, args } = target
+    // Binomisk og hypergeometrisk med tall som argumenter gir en kort brøk når den finnes, men
+    // ikke i numerisk modus.
+    if mode == CasMode::Exact
+        && let Expr::Call { name: command, args } = target
         && let Some(found) = distribution_command(command)
         && found.accepts(args.len())
         && !args.iter().any(skolecas_cas::has_decimal)

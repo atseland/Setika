@@ -182,6 +182,10 @@ fn choose(n: u64, k: u64) -> BigInt {
 /// Største populasjon og antall trekk eksakt regning tar på seg.
 const EXACT_LIMIT: u64 = 2000;
 
+/// Størst anslag på størrelsen av leddene når en kumulativ sum regnes eksakt; over det gis svaret
+/// som desimaltall (en sum på 2000 ledd med store brøker tar sekunder).
+const EXACT_WORK: u64 = 1200;
+
 /// Lengste nevner et svar kan ha og stå som brøk (`15/128`); lengre brøker står som desimaltall.
 pub const EXACT_DENOMINATOR: u64 = 1000;
 
@@ -253,21 +257,30 @@ impl DistributionCommand {
             }
             _ => return None,
         };
-        let (n_max, floor) = match (self.family, &args[..parameters]) {
-            (Family::Binomial, [n, _]) => (whole(n)?, 0),
+        // Anslag for størrelsen på leddene i en sum: sifrene i nevneren ganger antall forsøk, eller
+        // i antall måter å trekke på.
+        let (n_max, floor, work) = match (self.family, &args[..parameters]) {
+            (Family::Binomial, [n, p]) => (whole(n)?, 0, whole(n)? * p.denom().bits()),
             (_, [population, successes, draws]) => {
                 let (population, successes, draws) =
                     (whole(population)?, whole(successes)?, whole(draws)?);
-                (draws.min(successes), draws.saturating_sub(population - successes))
+                (draws.min(successes), draws.saturating_sub(population - successes), population * 2)
             }
             _ => return None,
         };
         let inside = |k: &BigInt| k.to_u64().filter(|k| (floor..=n_max).contains(k));
         if cumulative {
-            if value.is_negative() {
+            // Hele støtten summerer til 1, og under den til 0: ingen regning.
+            if value.is_negative() || value.to_u64().is_some_and(|v| v < floor) {
                 return Some(BigRational::zero());
             }
             let top = value.to_u64().map_or(n_max, |v| v.min(n_max));
+            if top == n_max {
+                return Some(BigRational::one());
+            }
+            if work > EXACT_WORK {
+                return None;
+            }
             Some((floor..=top).map(&pmf).fold(BigRational::zero(), |a, b| a + b))
         } else {
             Some(inside(&value).map_or_else(BigRational::zero, &pmf))

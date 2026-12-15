@@ -230,11 +230,12 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   vilkårene. Kommer løsningene fra et numerisk søk, gis svaret som desimaltall.
 * Midtpunkt, sentrum, linjelikning og avstand punkt–linje i planet og midtpunkt i rommet gis eksakt når
   inndataene er hele tall eller brøker (`(5/2, 4)`, `y = -2x/3 - 1/3`); med desimaltall eller et punkt
-  som er dratt, står svaret som desimaltall. `Midtpunkt(Segment(A, B))` skrevet inni en annen kommando
+  som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). `Midtpunkt(Segment(A, B))` skrevet inni en annen kommando
   gir desimaltall.
-* `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk når nevneren er høyst 1000
+* `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk i eksakt modus når nevneren er høyst 1000
   (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
-  en sum eller et produkt). Sannsynlighetspanelet er uendret.
+  en sum eller et produkt). En kumulativ sum med store brøker (`Binomisk(2000, 1/6, 300, sann)`) gis som
+  desimaltall; numerisk modus gir alltid desimaltall. Sannsynlighetspanelet er uendret.
 * Integral av `abs(...)` med nullpunkter som ikke kan skrives eksakt gir et kort desimaltall, ikke en
   brøk med mange sifre.
 * Matriser tegnes ikke som egne figurer. For `A := [[1,2],[3,4]]` virker

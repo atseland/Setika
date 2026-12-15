@@ -74,3 +74,19 @@ fn a_midpoint_in_space_is_exact_and_can_be_measured() {
     assert_eq!(run("Avstand(D, M)"), "sqrt(35)/2");
     assert_eq!(run("Avstand(D, G)"), "sqrt(5)");
 }
+
+#[test]
+fn a_function_of_a_number_is_not_sent_to_the_engine_in_degrees() {
+    use skolecas_api::{CasMode, CasResult};
+    use skolecas_doc::AngleUnit;
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    let mut text = |n: usize, row: &str| {
+        let CasResult::Ok { row } = s.cas_eval(n, row, CasMode::Exact) else { panic!("{row}") };
+        serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
+    };
+    assert_eq!(text(1, "Linje((0, 0), (cos(90), 1))"), "f: x = 0");
+    assert_eq!(text(2, "Midtpunkt((0, 0), (cos(90), 2))"), "A = (0, 1)");
+}

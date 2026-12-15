@@ -321,10 +321,21 @@ fn plane_form(c: &Construction, object: &skolecas_geo::GeoObject) -> Option<Expr
     }
 }
 
+/// Bare hele tall, regneartene og tupler, med kallet til `Linje` ytterst: ingen funksjoner av
+/// tallene (`cos(90)`), som i gradmodus ville regnes som radianer av motoren.
 fn only_whole_numbers(e: &Expr) -> bool {
+    fn plain(e: &Expr) -> bool {
+        match e {
+            Expr::Number(n) => matches!(n, skolecas_expr::Number::Integer(_)),
+            Expr::Tuple(items) => items.iter().all(plain),
+            Expr::Unary { expr, .. } => plain(expr),
+            Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
+            _ => false,
+        }
+    }
     match e {
-        Expr::Number(n) => matches!(n, skolecas_expr::Number::Integer(_)),
-        other => other.children().into_iter().all(only_whole_numbers),
+        Expr::Call { args, .. } => args.iter().all(plain),
+        other => plain(other),
     }
 }
 
