@@ -120,6 +120,7 @@ mengdeklammer. Det som gjenstår:
   `Løs({sin(x) < 0, cos(x) > 0, 0 <= x < 2pi}; x)`, gir `cas.oneOnInterval`. En likning med vilkår i
   grader gir `cas.boundUndecided`, og et likningssystem med positive ukjente gir
   `cas.oneVariableInequality`.
+- **Bygget** (gjenstar.md B23 N5/N9): alle åtte hullene er `lik` i settet (seks med to trigonometriske fortegnskrav, likningssystemet med positive ukjente og gradsaken).
 
 ### N6 Linjer, plan og kuler (ca. 50 saker, mest R2)
 G2 (vektorer) er løst på romflaten: lengde, vinkel og kryssprodukt virker. Objektene som bygger på dem
@@ -160,6 +161,7 @@ virker ikke i CAS-radene:
 - Integral av `abs(...)` kan gi en brøk med rundt 70 sifre.
 - `Forenkle` slår ikke sammen logaritmer, og `Utvid` skriver ikke ut summer i sin og cos. Sammenligningen
   teller dem som like.
+- **Bygget** (gjenstar.md B23 N5/N9): linjelikninger, `Stigning`, midtpunkt, sentrum og avstand punkt–linje i planet, midtpunkt i rommet, `Vendepunkt` med definisjonsmengde, `abs`-integral (kort desimaltall), `Forenkle` av logaritmer, `Utvid` av `sin`/`cos` av summer, `Binomisk` og `Hypergeometrisk` som brøk. [kjørt] 24 `bare_numerisk`-saker og én `hull`-sak (avstand punkt–linje) er `lik` etter bygget. Vinkel mellom plan var allerede eksakt. Rester (røtter i tredjegradslikninger med tre irrasjonale røtter, `sin(π/12)`, desimaltall i numerisk modus) i E64.
 
 ### N10 Skrivemåter agentene snublet i (førsteforsøk, ikke talt som feil)
 Agentene rettet disse. Tallene viser hvor ofte en elev kan bli stoppet:

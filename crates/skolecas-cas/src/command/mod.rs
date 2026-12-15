@@ -299,6 +299,30 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
     if is_condition(first) && !conditions.is_empty() {
         equations.append(&mut conditions);
     }
+    // En likning med en ulikhet om et uttrykk i den ukjente (`Løs(sin(v) = 1/2, cos(v) > 0, 0 <= v
+    // < 360; v)`) er vilkår på løsningene. Ulikhet mot et tall (`v > 0`) er en grense eller antakelse.
+    if let Some(unknown) = unknowns.as_ref().and_then(symbol)
+        && !is_condition(first)
+    {
+        let (about, other): (Vec<Expr>, Vec<Expr>) = conditions.drain(..).partition(|c| {
+            matches!(c, Expr::Relation { lhs, rhs, .. }
+                if (!matches!(&**lhs, Expr::Symbol(_)) && lhs.free_symbols().contains(unknown))
+                    || (!matches!(&**rhs, Expr::Symbol(_)) && rhs.free_symbols().contains(unknown)))
+        });
+        equations.extend(about);
+        conditions = other;
+    }
+    // Flere ukjente: ulikheter om de ukjente er vilkår på løsningene (`Løs(x*y = 6, x + y = 5, x > 0;
+    // x, y)`), ikke antakelser om fortegn.
+    if let Some(Expr::List(vars)) = &unknowns
+        && equations.len() >= 2
+    {
+        let names: Vec<String> = vars.iter().filter_map(|v| symbol(v).map(str::to_owned)).collect();
+        let (about, other): (Vec<Expr>, Vec<Expr>) =
+            conditions.drain(..).partition(|c| c.free_symbols().iter().all(|s| names.contains(s)));
+        equations.extend(about);
+        conditions = other;
+    }
     let mut out = vec![match equations.len() {
         1 => equations.remove(0),
         _ => Expr::List(equations),

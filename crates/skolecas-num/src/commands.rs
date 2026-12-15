@@ -9,7 +9,11 @@ use crate::{
     StudentT, Uniform,
 };
 
+use num_bigint::BigInt;
+use num_rational::BigRational;
+use num_traits::{One, Signed, ToPrimitive, Zero};
 use skolecas_expr::commands::{self, Distribution as Family, Op, Owner};
+use skolecas_expr::{Expr, Number};
 
 /// En fordelingskommando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +156,135 @@ impl DistributionCommand {
             }
             _ => return None,
         })
+    }
+}
+
+/// Et heltall eller en brøk av hele tall (`3`, `1/6`, `-2/5`) som tall; desimaltall gir `None`.
+fn exact_number(e: &Expr) -> Option<BigRational> {
+    use skolecas_expr::{BinaryOp, UnaryOp};
+    match e {
+        Expr::Number(n @ (Number::Integer(_) | Number::Rational { .. })) => n.to_rational(),
+        Expr::Unary { op: UnaryOp::Neg, expr } => exact_number(expr).map(|v| -v),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+            let (a, b) = (exact_number(lhs)?, exact_number(rhs)?);
+            (!b.is_zero()).then(|| a / b)
+        }
+        _ => None,
+    }
+}
+
+/// Binomialkoeffisienten `C(n, k)`.
+fn choose(n: u64, k: u64) -> BigInt {
+    let k = k.min(n - k.min(n));
+    (0..k).fold(BigInt::one(), |acc, i| acc * (n - i) / (i + 1))
+}
+
+/// Største populasjon og antall trekk eksakt regning tar på seg.
+const EXACT_LIMIT: u64 = 2000;
+
+/// Størst anslag på størrelsen av leddene når en kumulativ sum regnes eksakt; over det gis svaret
+/// som desimaltall (en sum på 2000 ledd med store brøker tar sekunder).
+const EXACT_WORK: u64 = 1200;
+
+/// Lengste nevner et svar kan ha og stå som brøk (`15/128`); lengre brøker står som desimaltall.
+pub const EXACT_DENOMINATOR: u64 = 1000;
+
+impl DistributionCommand {
+    /// Svaret som brøk når argumentene er tall (hele tall og brøker, `sann` og `usann`) og brøken
+    /// er kort nok til å lese: nevneren er høyst [`EXACT_DENOMINATOR`]. Ellers `None`, og svaret
+    /// er desimaltallet. `1/2` blir `1/2`; et desimaltall blant argumentene gir aldri en brøk.
+    pub fn exact(self, args: &[Expr]) -> Option<Expr> {
+        let numbers = args
+            .iter()
+            .map(|a| match a {
+                Expr::Symbol(s) if matches!(s.as_str(), "true" | "sann") => {
+                    Some(BigRational::one())
+                }
+                Expr::Symbol(s) if matches!(s.as_str(), "false" | "usann") => {
+                    Some(BigRational::zero())
+                }
+                other => exact_number(other),
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let value = self.evaluate_exact(&numbers)?;
+        (*value.denom() <= BigInt::from(EXACT_DENOMINATOR))
+            .then(|| Expr::Number(Number::rational(&value)))
+    }
+
+    /// Det eksakte svaret for binomisk og hypergeometrisk fordeling når alle argumentene er
+    /// rasjonale tall (`Binomisk(10, 1/2, 3)` er `15/128`); `None` for andre fordelinger, for
+    /// parametre fordelingen avviser, og når `k` ikke er et helt tall. Siste argument er
+    /// `kumulativ` (0 eller 1) når det er med.
+    fn evaluate_exact(self, args: &[BigRational]) -> Option<BigRational> {
+        if !self.accepts(args.len()) || self.inverse {
+            return None;
+        }
+        let parameters = usize::from(self.family.parameters());
+        let whole = |x: &BigRational| {
+            x.is_integer().then(|| x.to_integer().to_u64()).flatten().filter(|n| *n <= EXACT_LIMIT)
+        };
+        let value = args[parameters].is_integer().then(|| args[parameters].to_integer())?;
+        let cumulative = match args.get(parameters + 1) {
+            Some(flag) if flag.is_zero() => false,
+            Some(flag) if flag.is_one() => true,
+            Some(_) => return None,
+            None => false,
+        };
+        let pmf: Box<dyn Fn(u64) -> BigRational> = match (self.family, &args[..parameters]) {
+            (Family::Binomial, [n, p]) => {
+                let n = whole(n)?;
+                let q = BigRational::one() - p;
+                if p.is_negative() || q.is_negative() {
+                    return None;
+                }
+                let p = p.clone();
+                Box::new(move |k| {
+                    let power =
+                        |x: &BigRational, e: u64| (0..e).fold(BigRational::one(), |a, _| a * x);
+                    BigRational::from_integer(choose(n, k)) * power(&p, k) * power(&q, n - k)
+                })
+            }
+            (Family::Hypergeometric, [population, successes, draws]) => {
+                let (population, successes, draws) =
+                    (whole(population)?, whole(successes)?, whole(draws)?);
+                if successes > population || draws > population {
+                    return None;
+                }
+                Box::new(move |k| {
+                    let ways = choose(successes, k) * choose(population - successes, draws - k);
+                    BigRational::new(ways, choose(population, draws))
+                })
+            }
+            _ => return None,
+        };
+        // Anslag for størrelsen på leddene i en sum: sifrene i nevneren ganger antall forsøk, eller
+        // i antall måter å trekke på.
+        let (n_max, floor, work) = match (self.family, &args[..parameters]) {
+            (Family::Binomial, [n, p]) => (whole(n)?, 0, whole(n)? * p.denom().bits()),
+            (_, [population, successes, draws]) => {
+                let (population, successes, draws) =
+                    (whole(population)?, whole(successes)?, whole(draws)?);
+                (draws.min(successes), draws.saturating_sub(population - successes), population * 2)
+            }
+            _ => return None,
+        };
+        let inside = |k: &BigInt| k.to_u64().filter(|k| (floor..=n_max).contains(k));
+        if cumulative {
+            // Hele støtten summerer til 1, og under den til 0: ingen regning.
+            if value.is_negative() || value.to_u64().is_some_and(|v| v < floor) {
+                return Some(BigRational::zero());
+            }
+            let top = value.to_u64().map_or(n_max, |v| v.min(n_max));
+            if top == n_max {
+                return Some(BigRational::one());
+            }
+            if work > EXACT_WORK {
+                return None;
+            }
+            Some((floor..=top).map(&pmf).fold(BigRational::zero(), |a, b| a + b))
+        } else {
+            Some(inside(&value).map_or_else(BigRational::zero, &pmf))
+        }
     }
 }
 

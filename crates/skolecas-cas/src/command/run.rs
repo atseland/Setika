@@ -11,11 +11,11 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
     match command {
         Command::Simplify => {
             alone(rest, wrong)?;
-            crate::simplify(first)
+            crate::combine::combine_logs(&crate::simplify(first)?)
         }
         Command::Expand => {
             alone(rest, wrong)?;
-            crate::expand(first)
+            crate::expand(&crate::combine::expand_trig_sums(first)?)
         }
         Command::Parts(op) => crate::parts::evaluate(op, args, wrong),
         Command::ComplexFactor => {

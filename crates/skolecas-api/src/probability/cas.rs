@@ -47,6 +47,22 @@ pub(crate) fn cas_value(
     if !uses_distribution(target) {
         return None;
     }
+    // Binomisk og hypergeometrisk med tall som argumenter gir en kort brøk når den finnes, men
+    // ikke i numerisk modus.
+    if mode == CasMode::Exact
+        && let Expr::Call { name: command, args } = target
+        && let Some(found) = distribution_command(command)
+        && found.accepts(args.len())
+        && !args.iter().any(skolecas_cas::has_decimal)
+        && let Some(simple) =
+            args.iter().map(|a| skolecas_cas::simplify(a).ok()).collect::<Option<Vec<_>>>()
+        && let Some(exact) = found.exact(&simple)
+    {
+        return Some(Ok(match name {
+            Some(name) => Expr::assign(name.clone(), None, exact),
+            None => exact,
+        }));
+    }
     let value = match eval(target, c) {
         Ok(v) if v.is_finite() => v,
         // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
