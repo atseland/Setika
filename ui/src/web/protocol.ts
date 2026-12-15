@@ -1,5 +1,8 @@
 // Meldingene mellom siden og motorens worker i webappen (W1, docs/webapp.md).
 
+/** Feilkoden når motoren aldri ble lastet (nettverket, filene mangler). Bare webappen har den. */
+export const ENGINE_UNAVAILABLE = "engineUnavailable";
+
 /** En fil brukeren valgte, eller en motoren lagret og siden laster ned. */
 export type WebFile = { name: string; bytes: Uint8Array };
 

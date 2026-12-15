@@ -156,6 +156,42 @@ export const pickOpenFile = () =>
     return { file: opened, handle, stamp: stampOf(file) };
   });
 
+/** Et dokument eleven slapp på siden: filen, og håndtaket og [`Stamp`] når nettleseren gir dem. */
+export type Dropped = { file: WebFile; handle?: FileHandle; stamp?: Stamp };
+
+/** Et slipp med filer: ikke en tekst eller en fane som dras innenfor siden. */
+export const carriesFiles = (transfer: DataTransfer | null) =>
+  transfer?.types.includes("Files") === true;
+
+/**
+ * Det første `.skcas`-dokumentet i et slipp (som `first_document` i `src-tauri/src/launch.rs`: flere
+ * filer gir den første), eller `null` når det ikke er noe. Må kalles mens slipphendelsen pågår:
+ * nettleseren gir filene og håndtakene bare da. Med File System Access følger håndtaket med, så
+ * Ctrl+S skriver tilbake til filen, som etter Åpne. Av en stor fil leses høyst [`MAX_FILE_BYTES`] + 1
+ * byte, som i [`pickFile`].
+ */
+export function droppedDocument(transfer: DataTransfer): Promise<Dropped> | null {
+  const items = [...transfer.items].filter((item) => item.kind === "file");
+  const item = items.find((i) => i.getAsFile()?.name.toLowerCase().endsWith(".skcas"));
+  const file = item?.getAsFile();
+  if (!item || !file) return null;
+  const handle = fileAccess()
+    ? (item as DataTransferItem & { getAsFileSystemHandle?(): Promise<unknown> })
+        .getAsFileSystemHandle?.()
+        .catch(() => null)
+    : undefined;
+  return (async () => {
+    const buffer = await file.slice(0, MAX_FILE_BYTES + 1).arrayBuffer();
+    const dropped: Dropped = { file: { name: file.name, bytes: new Uint8Array(buffer) } };
+    const given = await handle;
+    if (given && (given as FileSystemHandle).kind === "file") {
+      dropped.handle = given as FileHandle;
+      dropped.stamp = stampOf(file);
+    }
+    return dropped;
+  })();
+}
+
 /** Filens [`Stamp`] nå; `null` når den ikke kan leses (grunnen står i konsollen). */
 export async function readStamp(handle: FileHandle): Promise<Stamp | null> {
   try {

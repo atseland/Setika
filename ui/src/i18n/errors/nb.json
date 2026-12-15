@@ -676,7 +676,7 @@
   "error.file.formatTooOld": "filformat {found} leses ikke lenger",
   "error.file.toolsTooLarge": "verktøyfilen er for stor",
   "error.file.toolsVersion": "verktøyfilen er laget med en annen versjon av SkoleCAS",
-  "error.file.readOnly": "filen er skrivebeskyttet",
+  "error.file.readOnly": "filen er skrivebeskyttet. Bruk Lagre som for å lagre den under et annet navn eller et annet sted",
   "error.file.linkLoop": "for mange symbolske lenker etter hverandre",
   "error.file.noName": "stien mangler filnavn",
   "error.file.tooManyDamaged": "for mange skadede kopier",

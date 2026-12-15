@@ -16,6 +16,9 @@ use crate::{AppSettings, DocumentState, RecentDto, Session};
 
 const RECENT_FILE: &str = "recent.json";
 
+/// Feltet i sikkerhetskopien som sier hvilken fil dokumentet kom fra (se `Host::recovered_from`).
+const RECOVERED_FROM: &str = "recoveredFrom";
+
 pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 /// Fila på disk er ikke lenger den dokumentet ble åpnet eller sist lagret som; grensesnittet kjenner
 /// koden og spør brukeren (`ui/src/document/files.ts`).
@@ -40,6 +43,10 @@ pub struct Host {
     /// Filen dokumentet ble åpnet fra eller sist lagret til, og avtrykket av innholdet den da fikk.
     /// Gjelder bare så lenge stien er den samme som dokumentets ([`Host::path`]).
     disk: Option<(PathBuf, DiskStamp)>,
+    /// Filen dokumentet kom fra før det ble gjenopprettet fra sikkerhetskopien. Dokumentet har ingen
+    /// fil ([`Host::path`]), så Ctrl+S spør hvor, men velgeren starter i mappen til denne
+    /// (forslag fra implementereren, T1-C-3). Aldri lagring uten valg.
+    recovered_from: Option<PathBuf>,
     pub(crate) app: AppSettings,
     pub(crate) exam: Exam,
     /// Perspektivene som er lagret for alle dokumenter.
@@ -106,6 +113,7 @@ impl Host {
             recent,
             backup,
             disk: None,
+            recovered_from: None,
             app,
             exam,
             exam_enabled,
@@ -166,7 +174,13 @@ impl Host {
             return Ok(());
         }
         deep::run(self, |host| {
-            let document = host.to_document()?;
+            let mut document = host.to_document()?;
+            // Kopien husker filen, så en gjenoppretting kan peke tilbake til den (bare her: filene
+            // brukeren lagrer, får ikke feltet).
+            if let Some(origin) = host.path().or(host.recovered_from.as_deref()) {
+                let origin = origin.to_string_lossy().into_owned();
+                document.metadata.unknown.insert(RECOVERED_FROM.to_owned(), origin.into());
+            }
             host.backup.write(&dir, &document).map_err(Reason::reason)
         })??;
         self.backup.written(revision);
@@ -202,6 +216,13 @@ impl Host {
         let Some(document) = self.backup.found().cloned() else { return Ok(()) };
         deep::run(self, |host| load(host, &document))??;
         self.document_replaced();
+        // Feltet hører til kopien, ikke til dokumentet: det skal ikke inn i filene brukeren lagrer.
+        self.recovered_from = self
+            .tasks
+            .metadata
+            .unknown
+            .remove(RECOVERED_FROM)
+            .and_then(|v| v.as_str().map(PathBuf::from));
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
         self.mark_unsaved();
         self.backup.restored(self.document_revision());
@@ -248,6 +269,7 @@ impl Host {
 
     /// Jobber som hører til det forrige dokumentet, forkastes.
     fn document_replaced(&mut self) {
+        self.recovered_from = None;
         self.animation.clear();
         self.suspect = None;
     }
@@ -282,6 +304,13 @@ impl Host {
             // Listen er en bekvemmelighet; at den ikke kan skrives, stopper ingenting.
             let _ = self.recent.save(dir);
         }
+    }
+
+    /// Mappen «Lagre som» starter i: den dokumentet ligger i, eller den det lå i før det ble
+    /// gjenopprettet fra sikkerhetskopien.
+    pub(crate) fn save_dialog_dir(&self) -> Option<PathBuf> {
+        let file = self.path().or(self.recovered_from.as_deref())?;
+        file.parent().map(Path::to_path_buf)
     }
 
     /// Navnet «Lagre som» foreslår.

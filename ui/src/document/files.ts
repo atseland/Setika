@@ -11,11 +11,13 @@ import { setTool } from "../state/layout";
 import { flushView, holdView, loadView } from "../state/prefs";
 import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from "../state";
 import { inform, warnUser } from "../state/toast";
+import { carriesFiles, droppedDocument, type Dropped } from "../web/files";
 import {
   EngineFailure,
   inWeb,
   launchedFile,
   logError,
+  offerDroppedFile,
   openLaunchedFile,
   reasonText,
   webFileAccess,
@@ -237,6 +239,24 @@ export const openDocument = (path: string | null = null) => {
 };
 
 /**
+ * Webappen: åpne et dokument eleven slapp på siden, som Fil > Åpne: samme eksamensregel, spørsmål
+ * om ulagrede endringer og `open` i motoren; filvelgeren hoppes over. Tilbudet gis først når
+ * åpningen skjer, etter spørsmålet, og tas tilbake om den ikke kom så langt.
+ */
+export function openDropped(dropped: Dropped) {
+  if (!examRules().readFiles) inform(() => t("exam.noOpen"));
+  else
+    replacing(async () => {
+      await offerDroppedFile(dropped);
+      try {
+        return await api.open(null);
+      } finally {
+        await offerDroppedFile(null);
+      }
+    });
+}
+
+/**
  * Ved oppstart venter en fil systemet ga, til spørsmålet om sikkerhetskopien er besvart (`open`
  * fjerner kopien) og innstillingene og visningen er lastet (`startPreferences`, som ellers kunne
  * lastet visningen av det tomme dokumentet etter fila).
@@ -280,6 +300,28 @@ export function fileCommand(id: MenuAction | AppDialog) {
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
     if (webUnsaved() || hasUnsentEdits() || untrack(documentDirty)) event.preventDefault();
+  });
+}
+
+// Et dokument som slippes på siden, åpnes (`openDropped`). Uten dette åpner nettleseren filen selv
+// og forlater appen. Andre filer og slipp mens et spørsmål står, avvises.
+if (inWeb) {
+  window.addEventListener("dragover", (event) => {
+    if (!carriesFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  });
+  window.addEventListener("drop", (event) => {
+    if (!event.dataTransfer || !carriesFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    // Mens et spørsmål står, er det spørsmålet som skal besvares.
+    if (untrack(waiting) || untrack(downloadQuestion) || untrack(changedAnswer)) return;
+    const dropped = droppedDocument(event.dataTransfer);
+    if (!dropped) return void inform(() => t("file.dropNotDocument"));
+    dropped.then(openDropped, (reason) => {
+      logError(reason);
+      warnUser(() => t("open.failed", { reason: reasonText(reason) }));
+    });
   });
 }
 

@@ -676,7 +676,7 @@
   "error.file.formatTooOld": "file format {found} is no longer read",
   "error.file.toolsTooLarge": "the tool file is too large",
   "error.file.toolsVersion": "the tool file was made with another version of SkoleCAS",
-  "error.file.readOnly": "the file is read-only",
+  "error.file.readOnly": "the file is read-only. Use Save as to save it under another name or in another place",
   "error.file.linkLoop": "too many symbolic links in a row",
   "error.file.noName": "the path has no file name",
   "error.file.tooManyDamaged": "too many damaged copies",

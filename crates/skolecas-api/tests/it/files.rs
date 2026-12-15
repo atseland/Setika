@@ -720,3 +720,61 @@ fn save_as_starts_in_the_folder_of_the_document() {
     let folder = Some(path.parent().unwrap().to_path_buf());
     assert_eq!(*chooser.0.lock().unwrap(), [None, folder.clone(), folder]);
 }
+
+// R3 T1-C-3: etter «Gjenopprett» er koblingen til fila borte, og Ctrl+S spør hvor. Velgeren starter
+// i mappen fila lå i og foreslår navnet, så eleven ser hvor den hører hjemme; ingenting skrives før
+// eleven har valgt, og feltet i kopien kommer ikke inn i filene som lagres.
+#[test]
+fn save_after_recovery_starts_in_the_folder_of_the_original_file() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    let folder = dir.join("Klasse 2A");
+    fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("Øving.skcas");
+    let mut first = Host::new(Some(data.clone()));
+    first.save_to(path.clone()).unwrap();
+    let on_disk = fs::read(&path).unwrap();
+    input(&mut first, "a = 41");
+    first.autosave().unwrap();
+    // Økten krasjer, og kopien blir liggende.
+    drop(first);
+
+    let second = Host::new(Some(data.clone()));
+    let second = Mutex::new(second);
+    second.lock().unwrap().recover(true).unwrap();
+    let chooser = StartsIn(Mutex::default());
+    call_file(&second, "save", json!({}), &chooser).unwrap();
+    assert_eq!(*chooser.0.lock().unwrap(), [Some(folder.clone())]);
+    assert_eq!(fs::read(&path).unwrap(), on_disk, "ingenting skrevet uten valg");
+    // En ny autolagring etter gjenopprettingen husker fila, så et nytt krasj ikke mister den.
+    input(&mut second.lock().unwrap(), "b = 2");
+    second.lock().unwrap().autosave().unwrap();
+    drop(second);
+    let mut third = Host::new(Some(data));
+    third.recover(true).unwrap();
+    let chosen = folder.join("Øving (gjenopprettet).skcas");
+    third.save_to(chosen.clone()).unwrap();
+    let saved = skolecas_doc::load(&chosen).unwrap();
+    assert!(!saved.metadata.unknown.contains_key("recoveredFrom"), "feltet lekker ikke til fila");
+    // Etter lagringen og et nytt dokument er koblingen glemt.
+    let third = Mutex::new(third);
+    third.lock().unwrap().new_document().unwrap();
+    let chooser = StartsIn(Mutex::default());
+    call_file(&third, "save", json!({}), &chooser).unwrap();
+    assert_eq!(*chooser.0.lock().unwrap(), [None]);
+}
+
+// R3 T1-C-4: meldingen om en skrivebeskyttet fil sier at Lagre som er veien videre.
+#[test]
+fn the_read_only_message_points_to_save_as() {
+    let dir = TempDir::new();
+    let path = dir.join("Vedlegg.skcas");
+    let mut host = Host::new(None);
+    host.save_to(path.clone()).unwrap();
+    let mut permissions = fs::metadata(&path).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&path, permissions).unwrap();
+    input(&mut host, "a = 1");
+    let message = host.save_to(path.clone()).unwrap_err().in_language("nb");
+    assert!(message.contains("skrivebeskyttet") && message.contains("Lagre som"), "{message}");
+}

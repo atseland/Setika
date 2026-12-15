@@ -8,7 +8,8 @@ import type { Commands } from "../generated/commands";
 import type { EngineError, SurfaceKind } from "../generated/dto";
 import { errorText, t } from "../i18n";
 import { carriedThroughQueues, serial } from "./queue";
-import { fileAccess } from "../web/files";
+import { ENGINE_UNAVAILABLE } from "../web/protocol";
+import { type Dropped, fileAccess } from "../web/files";
 
 export const inApp = "__TAURI_INTERNALS__" in window;
 /** Webappen (W1, docs/webapp.md): bygget med `vite build --mode web`. */
@@ -86,6 +87,13 @@ export class EngineCrashed {
   }
 }
 
+/** Webappen: motoren lot seg ikke laste. Eleven har fått beskjed én gang (`onEngineUnavailable`). */
+export class EngineUnavailable {
+  toString() {
+    return t("engine.unavailable");
+  }
+}
+
 /** Motoren avviste kallet. `String()` gir teksten på valgt språk. */
 export class EngineFailure {
   readonly error: EngineError;
@@ -107,7 +115,12 @@ const isEngineError = (error: unknown): error is EngineError =>
  * får den generelle meldingen, så eleven aldri ser «[object Object]» (E26).
  */
 export function reasonText(reason: unknown): string {
-  if (reason instanceof EngineFailure || reason instanceof EngineCrashed) return reason.toString();
+  if (
+    reason instanceof EngineFailure ||
+    reason instanceof EngineCrashed ||
+    reason instanceof EngineUnavailable
+  )
+    return reason.toString();
   if (isEngineError(reason)) return errorText(reason);
   if (reason instanceof Error) return reason.message;
   if (typeof reason === "string") return reason;
@@ -118,9 +131,14 @@ let crashed = () => {};
 /** `handler` kalles hver gang motoren har måttet stoppe en kommando. */
 export const onEngineCrash = (handler: () => void) => void (crashed = handler);
 
+/** `handler` kalles én gang når webappens motor ikke lot seg laste. */
+export const onEngineUnavailable = (handler: () => void) =>
+  void web?.then((engine) => engine.onUnavailable(handler));
+
 /** Skallets egne feil er tekst; motorens er koder. */
 function engineError(error: unknown): unknown {
   if (!isEngineError(error)) return error;
+  if (error.code === ENGINE_UNAVAILABLE) return new EngineUnavailable();
   if (error.code !== ENGINE_PANIC) return new EngineFailure(error);
   crashed();
   return new EngineCrashed();
@@ -328,6 +346,14 @@ export function setZoom(factor: number) {
  * under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
 export const openNoticeLink = (url: string): Promise<void> =>
   invoke<void>("open_notice_link", { url });
+
+/**
+ * Webappen: gi neste `open` dokumentet eleven slapp på siden i stedet for filvelgeren (`null`
+ * tar tilbudet tilbake). Svarer når motoren har det, så `open` etterpå får det.
+ */
+export async function offerDroppedFile(dropped: Dropped | null): Promise<void> {
+  (await web)?.webOfferFile(dropped);
+}
 
 /** Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? Webappen får aldri en. */
 export const launchedFile = (): Promise<boolean> =>
