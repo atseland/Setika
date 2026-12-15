@@ -164,32 +164,72 @@ fn same_end(a: &GraphEnd, b: &GraphEnd) -> bool {
         && (a.y - b.y).abs() <= 1e-9 * b.y.abs().max(1.0)
 }
 
+/// Det nærmeste punktet på polylinjen gjennom `points` (avstand og punkt), innenfor `tolerance`.
+fn nearest_of(
+    points: &mut dyn Iterator<Item = Point2>,
+    p: Point2,
+    tolerance: f64,
+) -> Option<(f64, Point2)> {
+    let mut last: Option<Point2> = None;
+    let mut best: Option<(f64, Point2)> = None;
+    for q in points {
+        if !q.is_finite() {
+            last = None;
+            continue;
+        }
+        let (d, at) = match last {
+            Some(from) => {
+                let side = geom::segment(from, q);
+                (side.distance(p), side.at(side.project(p)))
+            }
+            None => (q.distance(p), q),
+        };
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, at));
+        }
+        last = Some(q);
+    }
+    best.filter(|(d, _)| *d <= tolerance)
+}
+
+/// Prøvene langs grafen rundt `p` som treffsøket forbinder.
+fn graph_samples(g: &Graph<'_>, env: &GeoEnv<'_>, p: Point2, tolerance: f64) -> Vec<Point2> {
+    // Prøver på hver side av en pol eller et hull forbindes ikke: midtverdien må ligge mellom
+    // endene, med slingringsmonn for en topp og for treffavstanden.
+    let mut samples: Vec<Point2> = Vec::with_capacity(64);
+    for i in 0..=32 {
+        let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
+        let q = Point2::new(x, g.at(env, x));
+        if let Some(a) = samples.last().copied().filter(|a| a.is_finite() && q.is_finite()) {
+            let middle = g.at(env, f64::midpoint(a.x, q.x));
+            let slack = 0.5 * (q.y - a.y).abs() + tolerance;
+            if !(middle >= a.y.min(q.y) - slack && middle <= a.y.max(q.y) + slack) {
+                samples.push(Point2::new(f64::NAN, f64::NAN));
+            }
+        }
+        samples.push(q);
+    }
+    samples
+}
+
+/// `x` for det nærmeste punktet på grafen til `id` fra `p`, innenfor `tolerance`; det klikket
+/// treffer, ikke `x` under pekeren (en bratt graf kan treffes langt til siden for punktet).
+pub(crate) fn nearest_x(state: &State, id: ObjectId, p: Point2, tolerance: f64) -> Option<f64> {
+    let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
+    let g = graph_of(object)?;
+    let env = GeoEnv::new(state);
+    nearest_of(&mut graph_samples(&g, &env, p, tolerance).into_iter(), p, tolerance)
+        .map(|(_, at)| at.x)
+}
+
 /// Omtrentlig avstand fra `p` til et samplet objekt, når den er innenfor `tolerance`.
 pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -> Option<f64> {
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let env = GeoEnv::new(state);
-    let nearest = |points: &mut dyn Iterator<Item = Point2>| {
-        let mut last: Option<Point2> = None;
-        let mut best = f64::INFINITY;
-        for q in points {
-            if !q.is_finite() {
-                last = None;
-                continue;
-            }
-            let d = match last {
-                Some(from) => geom::segment(from, q).distance(p),
-                None => q.distance(p),
-            };
-            best = best.min(d);
-            last = Some(q);
-        }
-        (best <= tolerance).then_some(best)
-    };
+    let nearest =
+        |points: &mut dyn Iterator<Item = Point2>| nearest_of(points, p, tolerance).map(|(d, _)| d);
     if let Some(g) = graph_of(object) {
-        return nearest(&mut (0..=32).map(|i| {
-            let x = p.x + tolerance * (f64::from(i) / 16.0 - 1.0);
-            Point2::new(x, g.at(&env, x))
-        }));
+        return nearest(&mut graph_samples(&g, &env, p, tolerance).into_iter());
     }
     let expr = object.effective_expr()?;
     match (object.kind, &object.value) {

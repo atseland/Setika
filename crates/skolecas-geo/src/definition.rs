@@ -77,9 +77,11 @@ impl ObjectKind {
             || self == ObjectKind::Locus
     }
 
-    /// Kan bære et punkt.
+    /// Kan bære et punkt. For funksjoner og likninger avgjør definisjonen om de er en graf.
     pub fn is_path(self) -> bool {
-        self.is_intersectable() || matches!(self, ObjectKind::Polygon | ObjectKind::Sector)
+        self.is_intersectable()
+            || self.may_be_graph()
+            || matches!(self, ObjectKind::Polygon | ObjectKind::Sector)
     }
 
     /// Kan speiles, roteres, parallellforskyves og skaleres.
@@ -164,7 +166,8 @@ pub enum Definition {
         y: f64,
     },
     /// Punkt bundet til en kurve. `param` er: linje/stråle/linjestykke: `t` i `origin + t·dir`
-    /// (linjestykke 0–1, stråle ≥ 0); sirkel: retningsvinkel; mangekant: andel av omkretsen.
+    /// (linjestykke 0–1, stråle ≥ 0); sirkel: retningsvinkel; mangekant: andel av omkretsen;
+    /// graf `y = f(x)`: `x`.
     PointOnObject {
         object: ObjectId,
         param: f64,
