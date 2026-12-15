@@ -9,8 +9,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 |---|---|
 | `Løs(sin(x)/x = 0)`, `Løs(sin(5x)/sin(x) = 0)`, `Løs(sin(6x)/cos(x) = 0)` | Periodisk løsningsfamilie med unntak kan ikke skrives som ett uttrykk. Meldingen sier «svært mange løsninger». Med intervall telles løsningene opp: `Løs(sin(6x)/cos(x) = 0, 0 <= x <= π; x)`. |
 | `Løs(tan(x) = 2sin(x))` og andre trigonometriske likninger uten kjent metode | Uendelig mange løsninger; en liste med de 20 nærmeste ville sett komplett ut. |
-| `Løs(sin(x) = 0.5)` i en form uten eksakt familie | Samme grunn. Bruk `Løs(likning, a <= x <= b)`. |
-| `Løs(x^2 = cot(x + 3))`, `NLøs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `Løs` med intervall (`Løs(likning, a <= x <= b)`). |
+| `Løs(x^2 = cot(x + 3))`, `Løs(x = e^(-x) + cot(x))` | Én rot ved hver pol gir uendelig mange. Lenger ute ligger de tettere inntil polene enn søket kan se. Bruk `Løs` med intervall (`Løs(likning, a <= x <= b)`). |
 | `Løs(e^x = x)`, `Nullpunkt(e^x - 2x)`, `Løs(e^x = 2x, 0 <= x <= 5)`, `Nullpunkt(e^x - 2x, 0, 5)` | Et søk som ikke finner noe, beviser ikke at det ikke finnes løsninger. Meldingen oppgir intervallet. Tom løsningsmengde gis bare når de symbolske metodene viser det (`Nullpunkt(x^2 + 1, -3, 3)`). |
 | `Løs(sin(1/x) = 0)` | Løsningene hoper seg opp mot 0. |
 | Trigonometriske ulikheter uten intervall der den ukjente står utenfor sin, cos, tan og cot, eller vinklene har ulik vinkelfart (`Løs(sin(x) + sin(2x) > 0)`) | Bare ett vindu som gjentas med perioden kan skrives som løsningsmengde (`Løs(sin(x) > 0)` gir intervaller med en heltallsparameter). Oppgi ellers et intervall: `Løs(sin(x) + sin(2x) > 0, 0 <= x <= 2π; x)`. |
@@ -49,7 +48,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | Beregninger over arbeidsbudsjettet (ca. 4 s), f.eks. `Utvid((x+y+z+w)^100)` | Vakt mot heng og minnebruk. Tunge oppgaver nær grensen (`Løs((x+1)^100 = 2)`) kan gå på en rask maskin og avvises på en treg eller i debug-bygg. |
 | Polynomlikninger av høy grad uten kjent metode, der røttene ikke kan bevises eksakt og det numeriske søket heller ikke finner noen | Hver numerisk polynomrot (opp til grad 40) må gi eksakt fortegnsskifte, og antallet må stemme med Sturms setning. |
 | `KLøs` av høyere grad uten eksakt metode, når de komplekse tilnærmingene ikke består kontrollen (gjelder bl.a. grad over 40) | Samme grunn. |
-| `Nullpunkt(sin(x), 0, 100000)`, `NLøs` med intervall og over 1000 røtter | En avkortet liste ville sett komplett ut. |
+| `Nullpunkt(sin(x), 0, 100000)`, `Løs` med intervall og over 1000 røtter | En avkortet liste ville sett komplett ut. |
 | `Tangent` i et punkt der det opprinnelige uttrykket ikke er definert (`Tangent(2, (x^2-4)/(x-2))`) | Det finnes ingen tangent der. |
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
@@ -108,11 +107,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   tangerer aksen. Søket kan fortsatt overse en dobbeltrot eller en spiss rot som ikke er
   rot i en egen del av uttrykket (`abs(cbrt(x^2 - 2) + x - sqrt(2))`).
 * **Verdier nær flyttallsstøyen**: en funksjon som går ned til under `10^-12` i en lukket kant
-  av definisjonsmengden (`Løs(sqrt(x - 1) + 10^(-13) = 0, 0 <= x <= 3)`), eller har en dump under
+  av definisjonsmengden, eller har en dump under
   `10^-10` som går minst hundre ganger dypere enn nabopunktene (`Nullpunkt((x - 0.3)^2 +
   10^(-18), -1, 1)`), meldes som nullpunkt. Hull (brudd på `≠ 0` eller `> 0`) meldes ikke; en
   ekte rot nærmere en pol eller en åpen kant enn omtrent `10^-12` regnes som del av hullet
-  (`Løs(ln(x - 1) + 28 = 0, 0 <= x <= 3)`).
+  (`Løs(ln(x - 1) + 27 + x = 0, 0 <= x <= 3)` gir `x = 1.0000000000006914`, med 17 siffer så roten ikke leses som polen).
 * **Spisser og knekk**: den deriverte søkes ikke tettere inntil en knekk enn `10^-6`
   (relativt). Et annet ekstremal- eller vendepunkt nærmere enn omtrent `2·10^-6` vises ikke, og
   knekken kan da feilaktig stå i lista (`Ekstremalpunkt((x - 1 - 10^(-7))^2 + abs(x - 1)/10^8,
