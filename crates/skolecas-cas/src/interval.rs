@@ -500,6 +500,15 @@ pub(crate) fn solve(
         if expr.free_symbols().iter().any(|s| s != var) {
             return unsupported(msg!("cas.numbersForParameters"));
         }
+        // Flere ulikheter i en liste (`{sin(x) < 0, cos(x) > 0}`) gjelder samtidig.
+        if let Expr::List(items) = &expr
+            && items.iter().all(solve::is_inequality)
+        {
+            let mut all = items.iter().cloned();
+            if let Some(first) = all.next() {
+                expr = all.fold(first, |a, b| Expr::binary(BinaryOp::And, a, b));
+            }
+        }
         if solve::is_inequality(&expr) {
             return inequality_on(&expr, var, &range);
         }

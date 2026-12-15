@@ -349,12 +349,41 @@ pub(super) fn equation_with_bounds(
     conjuncts(expr, &mut leaves);
     let mut equations = leaves.iter().filter(|e| matches!(e, Expr::Equation { .. }));
     let (Some(equation), None) = (equations.next(), equations.next()) else { return Ok(None) };
-    let bounds: Option<Vec<Bound>> = leaves
-        .iter()
-        .filter(|e| !matches!(e, Expr::Equation { .. }))
-        .map(|e| bound_of(e, var))
-        .collect();
-    let Some(bounds) = bounds.filter(|b| !b.is_empty()) else { return Ok(None) };
+    // Ulikheter som ikke er grenser på den ukjente (`cos(v) > 0`) er vilkår på løsningene i vinduet.
+    let mut bounds: Vec<Bound> = Vec::new();
+    let mut tests: Vec<&Expr> = Vec::new();
+    for e in leaves.iter().filter(|e| !matches!(e, Expr::Equation { .. })) {
+        match bound_of(e, var) {
+            Some(b) => bounds.push(b),
+            None if matches!(e, Expr::Relation { .. }) => tests.push(e),
+            None => return Ok(None),
+        }
+    }
+    if bounds.is_empty() {
+        return Ok(None);
+    }
+    if !tests.is_empty() {
+        let (Some(low), Some(high)) = window(&bounds) else { return Ok(None) };
+        if empty_window(&low, &high)? {
+            return Ok(Some(Vec::new()));
+        }
+        let ((_, ln, lc), (_, hn, hc)) = (low, high);
+        let (a, b) = (convert::to_expr(&ln)?, convert::to_expr(&hn)?);
+        let mut kept = Vec::new();
+        for s in crate::interval::solve(equation, var, &a, &b, (lc, hc))? {
+            let Solution::Values { values, .. } = &s else {
+                return unsupported(msg!("cas.boundUndecided"));
+            };
+            let mut all = true;
+            for t in &tests {
+                all &= solve::relation_holds(t, values)?;
+            }
+            if all {
+                kept.push(s);
+            }
+        }
+        return Ok(Some(kept));
+    }
     let roots = match solve::equation(equation, var, Domain::Real) {
         // En familie der bare noen medlemmer er definert (`cos(x)/(1 + sin(x)) = 0`), kan løses
         // i et begrenset intervall, medlem for medlem (L2-C-4).

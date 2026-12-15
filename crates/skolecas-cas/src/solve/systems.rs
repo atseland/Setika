@@ -313,3 +313,70 @@ pub(crate) fn system(equations: &[Expr], vars: &[String]) -> Result<Vec<Solution
     out.extend(empty);
     Ok(out)
 }
+
+/// Holder ulikheten `relation` når de ukjente får `values`? Verdiene settes inn eksakt. Er
+/// differansen ikke et tall, eller så nær null at det ikke kan avgjøres, gis det en feil.
+pub(crate) fn relation_holds(relation: &Expr, values: &[(String, Expr)]) -> Result<bool> {
+    let Expr::Relation { op, lhs, rhs } = relation else {
+        return unsupported(msg!("cas.boundUndecided"));
+    };
+    let mut diff =
+        convert::from_expr(&Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))?;
+    for (name, value) in values {
+        diff = diff.subs(name, &convert::from_expr(value)?);
+    }
+    let diff = simplify(&diff)?;
+    if diff.has_symbols() {
+        return unsupported(msg!("cas.boundUndecided"));
+    }
+    let order = if simplify::is_zero(&diff) {
+        Ordering::Equal
+    } else {
+        match numeric::value(&diff) {
+            Some(v) if v.is_finite() && v.abs() > 1e-9 => {
+                if v > 0.0 {
+                    Ordering::Greater
+                } else {
+                    Ordering::Less
+                }
+            }
+            _ => return unsupported(msg!("cas.boundUndecided")),
+        }
+    };
+    Ok(match op {
+        RelOp::Lt => order == Ordering::Less,
+        RelOp::Le => order != Ordering::Greater,
+        RelOp::Gt => order == Ordering::Greater,
+        RelOp::Ge => order != Ordering::Less,
+        RelOp::Ne => order != Ordering::Equal,
+    })
+}
+
+/// Et likningssystem med ulikheter som vilkår (`{x + y = 5, x*y = 6, x > 0}`): systemet løses for
+/// seg, og bare løsningene som oppfyller alle ulikhetene beholdes. Har en løsning frie variabler
+/// eller parametre, kan ikke vilkårene avgjøres, og det sies fra.
+pub(crate) fn system_within(items: &[Expr], vars: &[String]) -> Result<Vec<Solution>> {
+    let (relations, equations): (Vec<Expr>, Vec<Expr>) =
+        items.iter().cloned().partition(|i| matches!(i, Expr::Relation { .. }));
+    if equations.is_empty() {
+        return unsupported(msg!("cas.inequalitySystem"));
+    }
+    let mut out = Vec::new();
+    for solution in system(&equations, vars)? {
+        let Solution::Values { values, conditions, .. } = &solution else {
+            return unsupported(msg!("cas.boundUndecided"));
+        };
+        let wanted = relations.iter().flat_map(Expr::free_symbols).collect::<BTreeSet<_>>();
+        if !conditions.is_empty() || wanted.iter().any(|v| !values.iter().any(|(n, _)| n == v)) {
+            return unsupported(msg!("cas.boundUndecided"));
+        }
+        let mut keep = true;
+        for r in &relations {
+            keep &= relation_holds(r, values)?;
+        }
+        if keep {
+            out.push(solution);
+        }
+    }
+    Ok(out)
+}

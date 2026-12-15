@@ -79,6 +79,14 @@ pub fn solve_assuming(
             Expr::List(items) if items.len() == 1 => {
                 solve_assuming(&items[0], vars, domain, assumptions)
             }
+            // Likninger i flere ukjente med ulikheter som vilkår: løs systemet, behold det som holder.
+            Expr::List(items)
+                if vars.len() > 1
+                    && items.iter().any(is_inequality)
+                    && items.iter().any(|i| matches!(i, Expr::Equation { .. })) =>
+            {
+                solve::system_within(items, vars)
+            }
             Expr::List(items) if items.iter().any(is_inequality) => {
                 inequality::solve_inequality(&expr, &unknown(&expr, vars)?)
             }

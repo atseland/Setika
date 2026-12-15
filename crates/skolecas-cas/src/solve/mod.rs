@@ -61,8 +61,8 @@ pub(crate) use parametric::{linear_cases, single};
 use polynomials::*;
 pub(crate) use polynomials::{compare_values, same_value};
 pub(crate) use stretch::zero_stretch;
-pub(crate) use systems::system;
 use systems::*;
+pub(crate) use systems::{relation_holds, system, system_within};
 
 const MAX_DEPTH: u32 = 12;
 
