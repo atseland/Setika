@@ -143,8 +143,15 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                             && i >= 2
                             && matches!(
                                 tokens[i - 2].tok,
-                                Tok::Eq | Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash
-                                    | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge
+                                Tok::Eq
+                                    | Tok::Plus
+                                    | Tok::Minus
+                                    | Tok::Star
+                                    | Tok::Slash
+                                    | Tok::Lt
+                                    | Tok::Le
+                                    | Tok::Gt
+                                    | Tok::Ge
                             )
                             && matches!(
                                 tokens.get(i + 2).map(|t| &t.tok),
