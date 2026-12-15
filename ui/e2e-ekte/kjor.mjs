@@ -3,13 +3,23 @@
 // Filene kjøres etter hverandre: Safari tillater bare én automatisert økt om gangen (TESTING.md).
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [browser, ...named] = process.argv.slice(2);
 if (browser !== "safari" && browser !== "firefox") {
   console.error("første argument må være safari eller firefox");
+  process.exit(2);
+}
+// Bare testfilene i denne mappa: den ordinære suiten (`e2e/`) må ikke kunne sendes inn hit.
+const inside = (f) => {
+  const path = relative(here, resolve(f));
+  return path !== "" && !path.startsWith("..") && !path.includes("/") && path.endsWith(".test.mjs");
+};
+const outside = named.filter((f) => !inside(f));
+if (outside.length > 0) {
+  console.error(`bare testfiler i ui/e2e-ekte/ er tillatt, ikke: ${outside.join(" ")}`);
   process.exit(2);
 }
 const files = named.length

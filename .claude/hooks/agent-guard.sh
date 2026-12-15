@@ -70,7 +70,7 @@ $merged}"
 e2e_gate() {
   local cmd=$1 seg full=""
   local pnpm="\\bpnpm\\b[^;&|]*[[:space:]](run[[:space:]]+)?e2e(:[a-z]+)?([[:space:]][^;&|]*|[;&|)'\"]|\$)"
-  local runner='\bnode\b[^;&|]*e2e/(stress|webkit|shard|ytelse-ui)\.mjs\b[^;&|]*'
+  local runner='\bnode\b[^;&|]*(e2e/(stress|webkit|shard|ytelse-ui)|e2e-ekte/kjor)\.mjs\b[^;&|]*'
   local direct='\bnode\b[^;&|]*[[:space:]]--test\b[^;&|]*'
   local end="([[:space:]\"')]|\$)"
   # Tekst i anførselstegn er argumenter (grep, jq, sed, commit-meldinger), ikke kommandoer, så den

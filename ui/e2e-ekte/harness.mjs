@@ -8,6 +8,7 @@
 // Nettleseren velges med E2E_EKTE (safari eller firefox). Safari tillater bare én automatisert økt
 // om gangen på maskinen, så testfilene kjøres etter hverandre, og hver fil har én økt.
 import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import net from "node:net";
@@ -93,28 +94,22 @@ async function startDriver() {
   return { driver, port };
 }
 
-/** Filene i `dir`, eller ingen når mappa ikke kan leses. */
-const listing = (dir) => {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
-};
-
 /**
  * Start webappen og en økt i nettleseren. Gir `{ b, url, work, rpc, idle, until, reset, errors,
  * stop }`; `b` er WebdriverIO-nettleseren. `work` er mappen Firefox laster ned til og testene
  * legger filer i. Safari laster ned til `~/Downloads` og lar seg ikke styre (se TESTING.md).
  */
-export async function start() {
+export async function start({ downloads: wantsDownloads = false } = {}) {
   const work = mkdtempSync(join(tmpdir(), "skolecas-ekte-"));
   // Firefox laster ned til arbeidsmappen. Safari laster alltid ned til brukerens nedlastingsmappe;
-  // testene leser og rydder bare filene som kom til mens økten gikk (`newDownloads`).
+  // testene leser og rydder bare filene med øktens eget navneprefiks (`newDownloads`).
   const downloads =
     BROWSER === "safari" ? join(homedir(), "Downloads") : join(work, "nedlastinger");
   mkdirSync(downloads, { recursive: true });
-  const before = new Set(listing(downloads));
+  // Testen gir hver nedlasting et navn med dette prefikset (se `ready`), og ser bare på og rydder
+  // filer med det. Brukerens egne filer i nedlastingsmappa (Safari bruker `~/Downloads`) røres
+  // aldri, og en økt uten nedlastinger (`wantsDownloads` av) rydder ikke.
+  const prefix = `skolecas-ekte-${randomUUID().slice(0, 12)}-`;
   const server = spawn(
     process.execPath,
     [join(ui, "scripts/serve-web.mjs"), "--dist", join(ui, "dist-web"), "--port", "0", "--stdin"],
@@ -215,6 +210,17 @@ export async function start() {
       timeoutMsg: "motoren i siden ble ikke klar",
       interval: 100,
     });
+    if (wantsDownloads) {
+      // Nedlastingen får et navn som bare denne økten bruker: appen klikker på en `<a download>`.
+      await b.execute((pre) => {
+        if (window.__ekteNavn) return;
+        window.__ekteNavn = true;
+        HTMLAnchorElement.prototype.click = function navngi() {
+          if (this.hasAttribute("download")) this.download = pre + this.download;
+          return HTMLElement.prototype.click.call(this);
+        };
+      }, prefix);
+    }
     // Klassisk WebDriver gir ingen konsoll. Feil fra nå av samles i siden og leses av `errors`.
     await b.execute(() => {
       if (window.__ekteFeil) return;
@@ -287,15 +293,19 @@ export async function start() {
     }
   }
 
-  /** Filene som er kommet til i nedlastingsmappa siden økten startet. */
+  /** Filene denne økten har lastet ned (navn med øktens prefiks), ferdig skrevet. */
   function newDownloads() {
-    return listing(downloads).filter((name) => !before.has(name) && !name.endsWith(".download"));
+    if (!wantsDownloads) return [];
+    try {
+      return readdirSync(downloads).filter(
+        (name) => name.startsWith(prefix) && !name.endsWith(".download"),
+      );
+    } catch {
+      return [];
+    }
   }
 
-  /**
-   * Fjern filene testen lastet ned: `.skcas`-filer som kom til siden økten startet. Annet i
-   * nedlastingsmappa (brukerens egne filer) røres ikke.
-   */
+  /** Fjern filene økten lastet ned. Bare navn med øktens eget prefiks og `.skcas` slettes. */
   function clearDownloads() {
     for (const name of newDownloads()) {
       if (name.endsWith(".skcas")) rmSync(join(downloads, name), { force: true });

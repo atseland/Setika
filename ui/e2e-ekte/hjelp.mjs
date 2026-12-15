@@ -2,6 +2,7 @@
 // (CAS-rader) skrives med ekte tastetrykk. `t` er oppsettet fra `start()` i harness.mjs.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { inflateSync } from "node:zlib";
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
@@ -11,6 +12,49 @@ const lit = (text) =>
 
 /** Tasten som markerer alt i et felt sammen med «a» (CodeMirror og mattefeltet følger plattformen). */
 export const MOD = process.platform === "darwin" ? "Meta" : "Control";
+
+/**
+ * Antall ulike farger i et PNG-skjermbilde (8 bit, RGB eller RGBA, uten fletting, som
+ * WebDriver gir). Et tomt lerret er én farge; en tegnet flate og aksene gir mange.
+ */
+export function distinctColors(base64) {
+  const png = Buffer.from(base64, "base64");
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  const channels = { 2: 3, 6: 4 }[png[25]];
+  if (png[24] !== 8 || !channels || png[28] !== 0) throw new Error("PNG-formatet støttes ikke");
+  const parts = [];
+  for (let at = 8; at < png.length; ) {
+    const size = png.readUInt32BE(at);
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT")
+      parts.push(png.subarray(at + 8, at + 8 + size));
+    at += 12 + size;
+  }
+  const data = inflateSync(Buffer.concat(parts));
+  const stride = width * channels;
+  const rows = [];
+  const seen = new Set();
+  for (let y = 0; y < height; y++) {
+    const filter = data[y * (stride + 1)];
+    const line = Buffer.from(data.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    const prev = y > 0 ? rows[y - 1] : null;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? line[x - channels] : 0;
+      const b = prev ? prev[x] : 0;
+      const c = prev && x >= channels ? prev[x - channels] : 0;
+      const p = a + b - c;
+      const pa = Math.abs(p - a);
+      const pb = Math.abs(p - b);
+      const pc = Math.abs(p - c);
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      const add = [0, a, b, (a + b) >> 1, paeth][filter];
+      line[x] = (line[x] + add) & 255;
+    }
+    rows.push(line);
+    for (let x = 0; x < width; x++) seen.add(line.readUIntBE(x * channels, 3));
+  }
+  return seen.size;
+}
 
 export function helpers(t) {
   const { b } = t;

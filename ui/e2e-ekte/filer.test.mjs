@@ -15,7 +15,7 @@ let h;
 describe("Filer uten File System Access, i ekte nettleser", () => {
   before(
     async () => {
-      t = await start();
+      t = await start({ downloads: true });
       h = helpers(t);
     },
     { timeout: 300_000 },

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
-import { helpers, MOD } from "./hjelp.mjs";
+import { distinctColors, helpers, MOD } from "./hjelp.mjs";
 
 let t;
 let h;
@@ -32,8 +32,11 @@ describe("Elevflytene i ekte nettleser", () => {
     await h.casEnter(2, "12$1");
     await h.expectOutputs(["7/12", "7"], "referansen");
     // Rad 1 redigeres, og rad 2 regnes ut på nytt.
-    await h.casEnter(1, "", "Enter");
-    await t.rpc("cas_eval", { row: 1, text: "√8", mode: "exact" });
+    await h.casFocus(1);
+    await t.b.keys([MOD, "a"]);
+    await t.b.keys("√8");
+    await t.b.keys("Enter");
+    await t.idle();
     await h.expectOutputs(["2*sqrt(2)", "24*sqrt(2)"], "at rad 2 følger");
   });
 
@@ -71,7 +74,7 @@ describe("Elevflytene i ekte nettleser", () => {
     );
   });
 
-  it("space: lar eleven redigere og angre et 3D-aksenavn, og lerretet tegner med WebGL", async () => {
+  it("space: lar eleven redigere og angre et 3D-aksenavn, og lerretet viser en tegnet flate", async () => {
     await h.app("3D");
     const z = await t.b.$("input.space-axis[aria-label=z]");
     await z.waitForDisplayed();
@@ -84,12 +87,27 @@ describe("Elevflytene i ekte nettleser", () => {
     await t.b.execute(() => document.querySelector(".space canvas")?.focus());
     await t.b.keys(["Control", "z"]);
     await t.until(async () => (await z.getValue()) === "z", "angret navn");
-    const gl = await t.b.execute(() => {
-      const canvas = document.querySelector(".space canvas");
-      const context = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-      return context ? String(context.getParameter(context.VERSION)) : null;
-    });
-    assert.ok(gl, "lerretet har ingen WebGL-kontekst");
+    // Appen selv tegner: en flate skrevet i 3D-raden gir ett nett i full oppløsning, og lerretet
+    // (sett fra nettleseren, ikke en ny kontekst) endrer seg og har mange farger.
+    const canvas = await t.b.$(".space canvas");
+    const before = await canvas.takeScreenshot();
+    await h.casEnter(1, "z = x^2 + y^2");
+    await t.until(
+      () =>
+        t.b.execute(() => {
+          const space = document.querySelector(".space");
+          return space?.dataset.quality === "fine" && space.dataset.meshes === "1";
+        }),
+      "ett nett tegnet i full oppløsning",
+    );
+    let after;
+    await t.b.waitUntil(
+      async () => {
+        after = await canvas.takeScreenshot();
+        return after !== before && distinctColors(after) >= 8;
+      },
+      { timeout: 30_000, timeoutMsg: "lerretet viser ingen tegnet flate", interval: 300 },
+    );
   });
 
   it("sheet: skriver, regner ut og fyller formler med relative referanser", async () => {
