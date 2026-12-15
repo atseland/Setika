@@ -145,8 +145,17 @@ sjekket i den ekte appen.
     (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
   - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
     buer helt, med 15 % luft (minst 4 enheter). Et lagret utsnitt som ikke kan tegnes, gir det
-    tilpassede. For funksjonsgrafer tas også nullpunkter og ekstremalpunkter med.
-    Uten holdepunkter brukes utsnittet i grafikken. «Juster» overstyrer tilpasningen.
+    tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
+    2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
+    skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
+    (`Construction::graph_frame`, regelen i `skolecas-api/src/render/fit.rs`). Funksjoner uten
+    definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
+    uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
+    punktene innenfor samme område. Nullpunkter og y-skjæring tas med så lenge de ikke drar
+    rammen over fire ganger ut over resten (minst 30 enheter); `(x − 50)² + 7` har y-skjæring
+    2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
+    grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
+    «Juster» overstyrer tilpasningen. Samme regel gir «Vis alt» i grafikkvinduet (`view_fit`).
   - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
     PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»

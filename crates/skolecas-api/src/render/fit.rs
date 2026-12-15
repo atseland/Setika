@@ -158,8 +158,11 @@ impl Session {
     pub fn view_fit(&self, width_px: f64, height_px: f64, ratio: f64) -> Option<ViewportBounds> {
         let c = &self.surface.construction;
         let hidden = self.step_hidden();
-        let ids: BTreeSet<ObjectId> =
-            c.objects().map(|o| o.id).filter(|id| !hidden.contains(id) && drawable(c, *id)).collect();
+        let ids: BTreeSet<ObjectId> = c
+            .objects()
+            .map(|o| o.id)
+            .filter(|id| !hidden.contains(id) && drawable(c, *id))
+            .collect();
         fitted(c, &ids, width_px / height_px * ratio)
     }
 }
