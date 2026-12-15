@@ -44,7 +44,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Planet gjennom tre punkt, gjennom eit punkt med ein gitt normalvektor, linje eller parallelt plan, eller planet ei likning står for.",
             "The plane through three points, through a point with a given normal vector, line or parallel plane, or the plane an equation stands for.",
         ],
-        &[with(SPACE3, "Plan(B, C, D)"), with(&[], "Plan(2x - y + 2z = 4)")],
+        &[with(SPACE3, "Plan(B, C, D)"), with(&[], "Plan(3x - 2y + 6z = 5)")],
     ),
     command(
         Category::Space,

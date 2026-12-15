@@ -130,7 +130,7 @@ virker ikke i CAS-radene:
 - I planet blir `Stigning(Linje((1, 2), (3, 8)))` og `Stigning(y = 3x - 1)` stående uregnet (9 saker).
   Med en navngitt linje, `l := Linje((1, 2), (3, 8))` og `Stigning(l)`, kommer 3.
 - **Bygget** (gjenstar.md B23 N6): `Avstand`, `Vinkel`, `Radius`, `Sentrum` og `Stigning` på linjer, plan og kuler
-  skrevet rett ut eller med navn, `Plan(likning)` og `Skjæring(linje, Plan(z = 0))`. Rester står i E60.
+  skrevet rett ut eller med navn, `Plan(likning)` og `Skjæring(linje, Plan(z = 0))`. Rester står i E61.
 
 ### N7 Manglende kommandoer (37 saker)
 - `Asymptote(f)` for funksjoner gir `geo.arguments`, fordi den bare tar kjeglesnitt (16 saker, R1, S1).

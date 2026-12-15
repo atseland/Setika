@@ -672,7 +672,7 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             let (p, plane) = if tys[0] == T::Point { (0, 1) } else { (1, 0) };
             SpaceValue::Line(Line3::new(a.point(p)?, a.plane(plane)?.normal).ok()?)
         }
-        // `Plan(2x - y + 2z = 4)`: planet likningen står for.
+        // `Plan(3x - 2y + 6z = 5)`: planet likningen står for.
         Cmd::Plane if tys.len() == 1 => SpaceValue::Plane(a.plane(0)?),
         Cmd::Plane => {
             let p = a.point(0)?;

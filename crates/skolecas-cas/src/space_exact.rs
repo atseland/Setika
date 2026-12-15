@@ -1,5 +1,5 @@
 //! Eksakt geometri i rommet: avstander og vinkler mellom punkter, linjer, plan og kuler skrevet
-//! rett ut (`Linje(A, B)`, `Plan(2x - y + 2z = 4)`, `Kule(M, 4)`), og sentrum og radius til en
+//! rett ut (`Linje(A, B)`, `Plan(3x - 2y + 6z = 5)`, `Kule(M, 4)`), og sentrum og radius til en
 //! kule. Alt regnes med uttrykk, så svaret er eksakt og kan ha ukjente i seg (`s` i
 //! `Avstand(A, Linje((2, 3, s), (3, 2, s + 2)))`).
 //!
