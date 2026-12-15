@@ -50,3 +50,28 @@ fn a_system_with_a_count_drops_the_negative_root() {
     assert_eq!(last(&["S(n) := Sum(2k; k, 1, n)", system]), "n = 10, a = 110");
     assert_eq!(last(&["Sum(2k; k, 1, n)", "Løs({$1 = a, a = 110}; n, a)"]), "n = 10, a = 110");
 }
+
+/// `$n` får summen slik den står bare i vanlig utregning; `#n` kopierer alltid svaret.
+#[test]
+fn a_reference_follows_the_sum_only_in_plain_rows() {
+    // Radverktøyet Deriver har endret verdien: `$1` er den deriverte, ikke summen.
+    let mut session = Session::new();
+    let CasResult::Ok { .. } = session.cas_eval(1, "Sum(2k; k, 1, n)", CasMode::Derivative) else {
+        panic!("rad 1")
+    };
+    let CasResult::Ok { row } = session.cas_eval(2, "$1", CasMode::Exact) else { panic!("rad 2") };
+    let row = serde_json::to_value(row).unwrap();
+    assert_eq!(row["output"]["text"], "2*n + 1");
+}
+
+/// `#n` kopierer svaret slik det er, ikke summen med navn i (som kunne endret seg).
+#[test]
+fn a_copy_is_the_answer_not_the_written_sum() {
+    // En kopi med `#` er svaret slik det var, ikke summen med `a` (som kunne endret seg).
+    let mut session = Session::new();
+    for (i, text) in ["a := 2", "Sum(a*k; k, 1, n)"].iter().enumerate() {
+        session.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let CasResult::Ok { row } = session.cas_eval(3, "#2", CasMode::Exact) else { panic!("rad 3") };
+    assert_eq!(serde_json::to_value(row).unwrap()["input"], "(n*(n + 1))");
+}

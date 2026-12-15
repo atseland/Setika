@@ -19,6 +19,9 @@ pub(super) struct Trace {
     pub(super) saved: Row,
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
+    /// En sum med bokstav i grensen slik raden står skrevet (`Sum(2k; k, 1, n)`). `$n` setter inn
+    /// denne i stedet for `result`, så `Løs($1 = 110)` kan lese antall ledd; `#n` kopierer `result`.
+    pub(super) counted: Option<Expr>,
     /// Objektene i figuren svaret bygger på (`from_figure`), som radene som bruker den, arver.
     pub(super) marks: BTreeSet<String>,
     /// Navnet raden definerer for radene under, om det er en funksjon, om det er en følge og om
@@ -42,6 +45,7 @@ impl Trace {
             approximate: false,
             saved: saved.clone(),
             result: None,
+            counted: None,
             marks: BTreeSet::new(),
             passed: None,
             after: None,

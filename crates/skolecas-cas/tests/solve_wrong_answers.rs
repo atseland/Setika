@@ -62,6 +62,8 @@ fn start_value_is_not_a_second_equation() {
         // Et ekte system, og en bevisst likning med ukjente etter semikolon, løses som før.
         ("Løs(x + y = 3, x = 2)", "{{x = 2, y = 1}}"),
         ("Løs(x^2 = 4, x = 2; x)", "{x = 2}"),
+        // Tre likninger er et system, også når en av dem ser ut som en startverdi.
+        ("Løs(x^2 = 4, y = x, x = 2)", "{{x = 2, y = 2}}"),
         ("NLøs(x^3 - 2 = 0, 1 <= x <= 3)", "{x = cbrt(2)}"),
     ]);
 }

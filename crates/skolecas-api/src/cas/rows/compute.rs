@@ -229,7 +229,13 @@ pub(super) fn pass(
                 } else {
                     expr.clone()
                 };
-                let full = substitute(&asked, &results);
+                // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
+                let shown: Vec<Option<Expr>> = results
+                    .iter()
+                    .zip(&traces)
+                    .map(|(r, t)| t.counted.clone().or_else(|| r.clone()))
+                    .collect();
+                let full = substitute(&asked, &shown);
                 counted_form = full.clone().filter(|e| !skolecas_cas::counted_names(e).is_empty());
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));
@@ -440,14 +446,19 @@ pub(super) fn pass(
         // Navnet beholder konstruksjonen, mens $n og #n får likningen.
         let result = circle.or(outcome.result);
         // `$1` etter `Sum(2k; k, 1, n)` gir summen slik den står, så `Løs($1 = 110)` kan lese
-        // at `n` er et antall ledd (E33). Radens eget svar er det samme.
-        let result = match (&counted_form, &result) {
-            (Some(written), Some(_))
-                if passed.is_none() && outcome.error.is_none() && only_sums(written) =>
+        // at `n` er et antall ledd (E33). Bare i vanlig utregning, der svaret er summens verdi;
+        // et verktøy som `Deriver` har endret verdien. `#n` kopierer fortsatt svaret (`result`).
+        let counted = match &counted_form {
+            Some(written)
+                if saved.mode == CasMode::Exact
+                    && passed.is_none()
+                    && outcome.error.is_none()
+                    && result.is_some()
+                    && only_sums(written) =>
             {
                 Some(written.clone())
             }
-            _ => result,
+            _ => None,
         };
         let conic = match outcome.error {
             None => conic_answer(saved, c, is_figure),
@@ -500,6 +511,7 @@ pub(super) fn pass(
             approximate,
             saved: saved.clone(),
             result: result.clone(),
+            counted,
             marks: figure.clone(),
             parameterized: passed.as_ref().and_then(|(name, ..)| parameters.get(name)).cloned(),
             passed: passed.clone(),

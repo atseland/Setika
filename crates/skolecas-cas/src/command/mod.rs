@@ -283,12 +283,14 @@ fn solve_arguments(args: &[Expr], wrong: &dyn Fn() -> CasError) -> Result<Vec<Ex
     };
     let mut equations = vec![first.clone()];
     let mut conditions = Vec::new();
+    // En startverdi er bare det andre av nøyaktig to likninger: `Løs(x^2 = 4, y = x, x = 2)` er et system.
+    let only_equation = rest.iter().filter(|e| !is_condition(e)).count() == 1;
     for e in rest {
         if is_condition(e) {
             conditions.push(e.clone());
         } else if variables(e).is_some() {
             return Err(CasError::Unsupported(msg!("cas.solveUnknowns")));
-        } else if unknowns.is_none() && is_start_value(first, e) {
+        } else if unknowns.is_none() && only_equation && is_start_value(first, e) {
             // `NLøs(f(x) = 0, x = 2)`: en startverdi som i andre programmer er en likning til i
             // et system, og ville gitt `{}` uten melding (E33, forslag fra implementereren).
             return Err(CasError::Unsupported(msg!("cas.solveStart")));
