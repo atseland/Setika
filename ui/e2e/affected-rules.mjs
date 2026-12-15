@@ -39,6 +39,11 @@ export const rules = [
   // Svar, deloppgaver og levering (docs/besvarelse.md).
   [/answers?\.(ts|rs|css)$|AnswerPanel|ProtocolPanel|\/protocol\.rs$/, "besvarelse cas-subtasks"],
   [/delivery|Delivery|SettingsPrint|answers\/header/, "besvarelse besvarelse-pdf"],
+  // «Vis alt», rammen om objekter og zoom i grafikkvinduet.
+  [
+    /view_fit|ViewCorner|GraphicsView|graph\/frame\.rs|graphics\/camera|common\/Icon/,
+    "vis-alt besvarelse",
+  ],
   // Flatene, bevegelser og vindusfokus.
   [/viewstate|^ui\/src\/(graphics|space)\//, "to-flater"],
   [/canvasGestures|\/pointer\.ts$|\/orbit\.ts$|pointDrag/, "touch ytelse"],

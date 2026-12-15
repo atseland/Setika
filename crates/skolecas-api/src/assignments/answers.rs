@@ -16,9 +16,9 @@ use skolecas_geo::ObjectId;
 
 use crate::perf::DrawCache;
 use crate::render::draw;
-use crate::render::fit::{drawable, fitted};
 use crate::render::grid;
 use crate::render::svg;
+use crate::render::view_fit::{drawable, fitted};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};

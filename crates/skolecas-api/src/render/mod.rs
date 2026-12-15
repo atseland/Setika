@@ -9,7 +9,6 @@ pub(crate) mod draw;
 #[cfg(test)]
 pub(crate) mod drawing_tests;
 pub(crate) mod export;
-pub(crate) mod fit;
 pub(crate) mod grid;
 pub(crate) mod labels;
 pub(crate) mod raster;
@@ -19,3 +18,4 @@ pub(crate) mod space;
 pub(crate) mod svg;
 pub(crate) mod trace;
 pub(crate) mod vector_form;
+pub(crate) mod view_fit;

@@ -340,7 +340,7 @@ fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> 
         Route::Conic => crate::render::conic::rpc(&mut host.session, command, args),
         Route::CustomTools => crate::custom_tools::rpc(host, command, args),
         Route::Delivery => crate::assignments::delivery::rpc(host, command, args),
-        Route::Fit => crate::render::fit::rpc(&host.session, command, args),
+        Route::Fit => crate::render::view_fit::rpc(&host.session, command, args),
         Route::Flow => crate::flow::rpc(&mut host.session, command, args),
         Route::Help => crate::commands_help::rpc(&mut host.session, command, args),
         Route::LatexInput => crate::latex_input::rpc(&host.session, command, args),

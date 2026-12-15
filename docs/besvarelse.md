@@ -148,7 +148,7 @@ sjekket i den ekte appen.
     tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
     2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
     skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
-    (`Construction::graph_frame`, regelen i `skolecas-api/src/render/fit.rs`). Funksjoner uten
+    (`Construction::graph_frame`, regelen i `skolecas-api/src/render/view_fit.rs`). Funksjoner uten
     definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
     uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
     punktene innenfor samme område. Nullpunkter og y-skjæring tas med så lenge de ikke drar
