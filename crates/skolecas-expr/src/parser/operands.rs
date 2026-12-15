@@ -223,9 +223,10 @@ impl Parser {
                 {
                     let mut given = args.clone();
                     given.push(Expr::options(options));
-                    let example = commands::solve_form(&name, &given)
-                        .unwrap_or_else(|| format!("{name}(x + y = 5, 2x = 1; x, y)"));
-                    return fail(msg!("parse.solveSystem", example = example));
+                    return fail(match commands::solve_form(&name, &given) {
+                        Some(example) => msg!("parse.solveSystem", example = example),
+                        None => msg!("parse.solveSystemPlain"),
+                    });
                 }
                 if options.is_empty() {
                     return fail(msg!("parse.optionsEmpty", name = &name));
@@ -270,38 +271,43 @@ impl Parser {
                 let mut args = parts.next().unwrap_or_default();
                 let options = parts.next().unwrap_or_default();
                 let extra = parts.flatten().collect::<Vec<_>>();
-                if commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve)) {
-                    if let ([var], [lo, hi]) = (options.as_slice(), extra.as_slice())
-                        && extra.iter().all(|v| matches!(v, Expr::Number(_)))
-                    {
-                        let var = crate::to_text(var);
-                        let equations =
-                            args.iter().map(crate::to_text).collect::<Vec<_>>().join(", ");
-                        let example = format!(
-                            "{name}({equations}, {} <= {var} <= {}; {var})",
-                            crate::to_text(lo),
-                            crate::to_text(hi)
-                        );
-                        return fail(msg!("parse.semicolonTwice", name = &name, example = example));
-                    } else {
-                        args.extend(extra);
-                    }
-                    args.push(Expr::options(options));
-                } else if layout == commands::Layout::Grouped {
-                    let rest = options.into_iter().chain(extra).collect();
-                    args.push(Expr::options(rest));
+                // Eksempelet vises bare når det beholder alle leddene eleven skrev, og er en form
+                // kommandoen tar (`Deriver(x^3, 2; x; 4)` har ingen slik form).
+                let example = if commands::named(&name)
+                    .any(|c| c.op == Op::Cas(commands::CasOp::Solve))
+                {
+                    // `Løs(x^2 = 4; x; 0; 3)`: to tall etter en ukjent er et søkeområde, og
+                    // `Løs(x^2 = 4; x; x > 0)`: en betingelse hører til likningene.
+                    let (conditions, numbers): (Vec<Expr>, Vec<Expr>) =
+                        extra.into_iter().partition(commands::is_condition);
+                    numbers
+                        .iter()
+                        .all(|v| matches!(v, Expr::Number(_)))
+                        .then(|| {
+                            args.extend(conditions);
+                            args.push(Expr::options(options.into_iter().chain(numbers).collect()));
+                            commands::solve_form(&name, &args)
+                        })
+                        .flatten()
                 } else {
-                    args.extend(options);
-                    args.extend(extra);
-                }
-                let solving =
-                    commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve));
-                let example = if solving {
-                    commands::solve_form(&name, &args).unwrap_or_default()
-                } else {
-                    crate::to_text(&Expr::call(&name, args))
+                    let all: Vec<Expr> =
+                        args.iter().chain(&options).chain(&extra).cloned().collect();
+                    commands::fits(&name, &all).then(|| {
+                        if layout == commands::Layout::Grouped {
+                            let rest = options.into_iter().chain(extra).collect();
+                            args.push(Expr::options(rest));
+                            crate::to_text(&Expr::call(&name, args))
+                        } else {
+                            crate::to_text(&Expr::call(&name, all))
+                        }
+                    })
                 };
-                fail(msg!("parse.semicolonTwice", name = &name, example = example))
+                fail(match example {
+                    Some(example) => {
+                        msg!("parse.semicolonTwice", name = &name, example = example)
+                    }
+                    None => msg!("parse.semicolonOnce", name = &name),
+                })
             }
         }
     }

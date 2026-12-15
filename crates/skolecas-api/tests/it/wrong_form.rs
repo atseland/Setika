@@ -57,15 +57,36 @@ fn cases() -> Vec<Case> {
             "example",
             "Løs(x + y = 5, 2*x = 1; x, y)",
         ),
+        // F1: en dobbel ulikhet beholdes, ellers kommer røttene eleven utelukket tilbake.
         (
             vec![],
-            "Løs(x + y = 5, 2x = 1; x, 1)",
-            "cas.usageSolveSystem",
+            "Løs(x^2 = 4, 0 <= x <= 3, x)",
+            "cas.solveUnknowns",
             "example",
-            "Løs(x + y = 5, 2*x = 1; x)",
+            "Løs(x^2 = 4, 0 <= x <= 3; x)",
         ),
-        (vec![], "Løs(x^2 = 4, x; 1)", "cas.usageSolve", "example", "Løs(x^2 = 4; x)"),
-        (vec![], "Løs(x^2 = 4; x; 1)", "parse.semicolonTwice", "example", "Løs(x^2 = 4; x)"),
+        // F2: søkegrenser etter semikolonet beholdes.
+        (
+            vec![],
+            "NLøs(x^2 = 4; x, 0, 3)",
+            "cas.usageSolve",
+            "example",
+            "NLøs(x^2 = 4, 0 <= x <= 3; x)",
+        ),
+        (
+            vec![],
+            "Løs(x^2 = 4; x; x > 0)",
+            "parse.semicolonTwice",
+            "example",
+            "Løs(x^2 = 4, x > 0; x)",
+        ),
+        (
+            vec![],
+            "Løs(x^2 = 4; x; 0; 3)",
+            "parse.semicolonTwice",
+            "example",
+            "Løs(x^2 = 4, 0 <= x <= 3; x)",
+        ),
         (
             vec![],
             "Løs(cos(x) = 1/2, x, 0, 2pi)",
@@ -82,13 +103,6 @@ fn cases() -> Vec<Case> {
         ),
         // Startverdien: raden slik den ble skrevet (`f(x)`), og navnet som ble brukt.
         (f.clone(), "NLøs(f(x) = 0, x = 2)", "cas.solveStart", "example", "NLøs(f(x) = 0)"),
-        (
-            f.clone(),
-            "NLøs(f(x) = 0, x = 2)",
-            "cas.solveStart",
-            "range",
-            "NLøs(f(x) = 0, 1 <= x <= 3)",
-        ),
         (vec![], "Løs(x^3 - 2 = 0, x = 2)", "cas.solveStart", "example", "Løs(x^3 - 2 = 0)"),
         // Andre kommandoer med samme mønster: for mange semikolon.
         (vec![], "Deriver(x^2; x; 2)", "parse.semicolonTwice", "example", "Deriver(x^2; x, 2)"),
@@ -146,13 +160,105 @@ fn the_start_value_message_names_the_start_and_the_typed_command() {
 
 #[test]
 fn a_set_of_equations_is_named_when_several_equations_were_given() {
+    // Med flere likninger nevnes likningssettet, også når raden ikke kan skrives om uten å gjette.
     let several = diagnosis(&["Løs(x + y = 5, 2x = 1; x, 1)"]);
-    assert_eq!(several["code"], "cas.usageSolveSystem");
+    assert_eq!(several["code"], "cas.usageSolveSystemPlain");
     assert!(several["message"].as_str().unwrap().contains("likningssett"), "{several}");
+    assert!(several["params"]["example"].is_null(), "{several}");
+    // Kan raden skrives om uten å miste noe, vises også den (motoren avgjør ikke dette settet, så
+    // eksempelet kjøres ikke her).
+    let rewritten = diagnosis(&["Løs(x + y = 5, x - y = 1; x, 0, 3)"]);
+    assert_eq!(rewritten["code"], "cas.usageSolveSystem");
+    assert_eq!(rewritten["params"]["example"], "Løs(x + y = 5, x - y = 1, 0 <= x <= 3; x)");
     // Med én likning nevnes ikke likningssettet.
     let one = diagnosis(&["Løs(x^2 = 4, x; 1)"]);
-    assert_eq!(one["code"], "cas.usageSolve");
+    assert_eq!(one["code"], "cas.usageOptions");
     assert!(!one["message"].as_str().unwrap().contains("likningssett"), "{one}");
+}
+
+/// Svaret på den siste raden, eller `FEIL <kode>`.
+fn answer(rows: &[&str]) -> String {
+    let mut session = Session::new();
+    let mut last = String::new();
+    for (i, text) in rows.iter().enumerate() {
+        last = match session.cas_eval(i + 1, text, CasMode::Exact) {
+            CasResult::Ok { row } => {
+                let row = to_value(row).unwrap();
+                match row["error"]["code"].as_str() {
+                    Some(code) => format!("FEIL {code}"),
+                    None => row["output"]["text"].as_str().unwrap_or("").to_owned(),
+                }
+            }
+            CasResult::Error { error, .. } => format!("FEIL {}", error.code),
+        };
+    }
+    last
+}
+
+/// F1: forslaget gir det samme svaret som raden eleven mente, ikke også røttene hen utelukket.
+#[test]
+fn f1_a_double_inequality_is_kept_in_the_suggestion() {
+    let error = diagnosis(&["Løs(x^2 = 4, 0 <= x <= 3, x)"]);
+    let example = error["params"]["example"].as_str().unwrap();
+    assert_eq!(example, "Løs(x^2 = 4, 0 <= x <= 3; x)");
+    assert_eq!(answer(&[example]), "x = 2");
+    assert_eq!(answer(&["Løs(x^2 = 4, 0 <= x <= 3)"]), "x = 2");
+    // En ulikhet i en liste og en ulikhet med og-tegn beholdes også.
+    let error = diagnosis(&["Løs(x^2 = 4, x > 0, x)"]);
+    assert_eq!(error["params"]["example"], "Løs(x^2 = 4, x > 0; x)");
+}
+
+/// F2: søkegrenser etter semikolonet er en del av raden. Kan de ikke beholdes, står det intet
+/// eksempel.
+#[test]
+fn f2_search_bounds_after_the_semicolon_are_kept_or_the_example_is_left_out() {
+    let error = diagnosis(&["NLøs(x^2 = 4; x, 0, 3)"]);
+    let example = error["params"]["example"].as_str().unwrap();
+    assert_eq!(example, "NLøs(x^2 = 4, 0 <= x <= 3; x)");
+    assert_eq!(answer(&[example]), "x = 2");
+    // Tre tall, eller tall uten ukjent: ingenting å bevare, så ingen omskriving.
+    for row in ["NLøs(x^2 = 4; x, 0, 3, 5)", "Løs(x^2 = 4; 0, 3)", "Løs(x^2 = 4; x, y, 3)"] {
+        let error = diagnosis(&[row]);
+        assert!(error["params"]["example"].is_null(), "{row}: {error}");
+    }
+}
+
+/// F3: formen for et søkeområde har ingen tall eleven ikke ga, og forslaget beholder løsningene.
+#[test]
+fn f3_the_start_value_message_invents_no_numbers() {
+    let error = diagnosis(&["NLøs(x^2 = 100, x = 10)"]);
+    assert_eq!(error["code"], "cas.solveStart");
+    assert_eq!(error["params"]["example"], "NLøs(x^2 = 100)");
+    assert_eq!(error["params"]["range"], "NLøs(x^2 = 100, a <= x <= b)");
+    // Forslaget (uten startverdi) gir de samme røttene som en vanlig løsning av likningen.
+    let setup = "f(x) := x^2 - 4";
+    let error = diagnosis(&[setup, "NLøs(f(x) = 0, x = 2)"]);
+    let example = error["params"]["example"].as_str().unwrap();
+    assert_eq!(example, "NLøs(f(x) = 0)");
+    assert_eq!(answer(&[setup, example]), answer(&["Løs(x^2 - 4 = 0)"]));
+    assert_eq!(answer(&[setup, example]), "x = -2 ∨ x = 2");
+    // Formen for søkeområdet er med de bokstavene som ikke er ukjent.
+    let error = diagnosis(&["NLøs(a^2 = 4, a = 1)"]);
+    assert_eq!(error["params"]["range"], "NLøs(a^2 = 4, p <= a <= q)");
+}
+
+/// F4: et forslag skal selv gå gjennom, så bare rekkefølger kommandoen tar vises.
+#[test]
+fn f4_a_suggestion_the_command_would_refuse_is_left_out() {
+    let error = diagnosis(&["Deriver(x^3, 2; x)"]);
+    assert_eq!(error["code"], "parse.optionsMain");
+    assert!(error["params"]["example"].is_null(), "{error}");
+    // Rekkefølgen som går gjennom, vises og gir svaret eleven mente.
+    let error = diagnosis(&["Deriver(x^3, x; 2)"]);
+    let example = error["params"]["example"].as_str().unwrap();
+    assert_eq!(example, "Deriver(x^3; x, 2)");
+    assert_eq!(answer(&[example]), "6*x");
+    // Det samme for for mange semikolon: `2` står der variabelen skal stå.
+    let error = diagnosis(&["Deriver(x^3; 2; x)"]);
+    assert_eq!(error["code"], "parse.semicolonOnce");
+    assert!(error["params"]["example"].is_null(), "{error}");
+    let error = diagnosis(&["Taylor(sin(x); 0; x; 3)"]);
+    assert!(error["params"]["example"].is_null(), "{error}");
 }
 
 #[test]

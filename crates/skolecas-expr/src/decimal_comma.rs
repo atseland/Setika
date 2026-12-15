@@ -66,12 +66,12 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     }
 }
 
-/// For `parse.semicolonTwice`: et desimalkomma som står rett i argumentlisten til kallet
+/// For `parse.semicolonTwice` og `parse.semicolonOnce` (uten eksempel): et desimalkomma som står rett i argumentlisten til kallet
 /// (`Normal(0; 1; 1,96)`), ikke i en liste eller et nøstet kall. `Løs` beholder parserens eget
 /// forslag med søkeområdet (`Løs(x^2 = 4; x; 0,10)`).
 fn own_argument_comma(src: &str, error: &ParseError) -> Option<DecimalComma> {
     use crate::commands::{self, CasOp, Op};
-    if !error.message.is("parse.semicolonTwice") {
+    if !error.message.is("parse.semicolonTwice") && !error.message.is("parse.semicolonOnce") {
         return None;
     }
     let name = src.get(error.span.start..error.span.end)?;
@@ -369,7 +369,7 @@ mod tests {
             assert_eq!(error.decimal_comma(), None, "{text}: {error}");
         }
         let error = parse("Deriver(x; y; z)").expect_err("semikolon");
-        assert!(error.message.is("parse.semicolonTwice"), "{error}");
+        assert!(error.message.is("parse.semicolonOnce"), "{error}");
     }
 
     #[test]

@@ -273,18 +273,21 @@ fn solve_arguments(
     typed: &[Expr],
     wrong: &dyn Fn() -> CasError,
 ) -> Result<Vec<Expr>> {
-    // Brukt feil: «Bruk: Løs(likning; variabel)», og raden skrevet riktig; et likningssett nevnes
-    // når eleven ga flere likninger.
-    let misuse =
-        || match commands::solve_form(command, typed) {
-            Some(example) if commands::solve_equation_count(typed) > 1 => CasError::Unsupported(
-                msg!("cas.usageSolveSystem", command = command, example = example),
-            ),
-            Some(example) => {
-                CasError::Unsupported(msg!("cas.usageSolve", command = command, example = example))
-            }
-            None => wrong(),
-        };
+    // Brukt feil: «Bruk: Løs(likning; variabel)», og raden skrevet riktig når alle leddene kan tas
+    // med; et likningssett nevnes når eleven ga flere likninger.
+    let sets = commands::solve_equation_count(typed) > 1;
+    let misuse = || match commands::solve_form(command, typed) {
+        Some(example) if sets => CasError::Unsupported(msg!(
+            "cas.usageSolveSystem",
+            command = command,
+            example = example
+        )),
+        Some(example) => {
+            CasError::Unsupported(msg!("cas.usageSolve", command = command, example = example))
+        }
+        None if sets => CasError::Unsupported(msg!("cas.usageSolveSystemPlain", command = command)),
+        None => wrong(),
+    };
     let (main, options) = Expr::call_groups("", args);
     let Some((first, rest)) = main.split_first() else { return Err(wrong()) };
     let unknowns = match options {
@@ -308,8 +311,10 @@ fn solve_arguments(
         if is_condition(e) {
             conditions.push(e.clone());
         } else if variables(e).is_some() {
-            let example = commands::solve_form(command, typed).unwrap_or_default();
-            return Err(CasError::Unsupported(msg!("cas.solveUnknowns", example = example)));
+            return Err(CasError::Unsupported(match commands::solve_form(command, typed) {
+                Some(example) => msg!("cas.solveUnknowns", example = example),
+                None => msg!("cas.solveUnknownsPlain"),
+            }));
         } else if unknowns.is_none() && only_equation && is_start_value(first, e) {
             // `NLøs(f(x) = 0, x = 2)`: en startverdi som i andre programmer er en likning til i
             // et system, og ville gitt `{}` uten melding (E33, forslag fra implementereren).
@@ -319,17 +324,26 @@ fn solve_arguments(
                 .filter(|(i, _)| *i != at + 1)
                 .map(|(_, a)| a.clone())
                 .collect();
-            let example = commands::solve_form(command, &without).unwrap_or_default();
-            let var = first.free_symbols().into_iter().next().unwrap_or_default();
-            let range =
-                format!("{command}({}, 1 <= {var} <= 3)", commands::argument_text(&typed[0]));
-            return Err(CasError::Unsupported(msg!(
-                "cas.solveStart",
-                command = command,
-                start = commands::argument_text(e),
-                example = example,
-                range = range
-            )));
+            let start = commands::argument_text(e);
+            return Err(CasError::Unsupported(match commands::solve_form(command, &without) {
+                Some(example) => {
+                    // Formen for et søkeområde, uten tall eleven ikke har gitt.
+                    let var = first.free_symbols().into_iter().next().unwrap_or_default();
+                    let (lo, hi) = if var == "a" || var == "b" { ("p", "q") } else { ("a", "b") };
+                    let range = format!(
+                        "{command}({}, {lo} <= {var} <= {hi})",
+                        commands::argument_text(&typed[0])
+                    );
+                    msg!(
+                        "cas.solveStart",
+                        command = command,
+                        start = start,
+                        example = example,
+                        range = range
+                    )
+                }
+                None => msg!("cas.solveStartPlain", command = command, start = start),
+            }));
         } else if e.free_symbols().is_empty() || matches!(e, Expr::Interval { .. }) {
             return Err(CasError::Unsupported(msg!("cas.solveInterval")));
         } else {

@@ -55,8 +55,11 @@ fn a_semicolon_needs_a_command_with_options() {
     assert_eq!(error_code("Midtpunkt(A; B)"), "parse.noOptionsExample");
     assert_eq!(error_code("f(1; 2)"), "parse.noOptions");
     assert_eq!(error_code("Faktoriser(x^2; x)"), "parse.noOptions");
-    assert_eq!(error_code("Deriver(x; y; z)"), "parse.semicolonTwice");
-    assert_eq!(error_code("Deriver(x, y; z)"), "parse.optionsMainExample");
+    // `Deriver(x; y; z)` og `Deriver(x, y; z)`: ingen rekkefølge av leddene går gjennom, så ingen
+    // eksempel.
+    assert_eq!(error_code("Deriver(x; y; z)"), "parse.semicolonOnce");
+    assert_eq!(error_code("Deriver(x, y; z)"), "parse.optionsMain");
+    assert_eq!(error_code("Deriver(x^2, x; 2)"), "parse.optionsMainExample");
 }
 
 fn example_of(input: &str) -> (String, String) {
@@ -65,6 +68,21 @@ fn example_of(input: &str) -> (String, String) {
         panic!("{input}: ingen eksempel i {:?}", error.message)
     };
     (error.message.code.to_string(), example.clone())
+}
+
+/// Kan ikke leddene beholdes, har meldingen ingen eksempel (F1–F4 i W31).
+#[test]
+fn a_row_that_cannot_be_kept_has_no_example() {
+    for input in [
+        "Løs(x^2 = 4; x; 1)",
+        "Deriver(x^3; 2; x)",
+        "Deriver(x^3, 2; x)",
+        "Taylor(sin(x); 0; x; 3)",
+        "Løs({x + y = 5, 2x = 1}; {x, 1})",
+    ] {
+        let error = parse(input).expect_err(input);
+        assert!(!error.message.params.contains_key("example"), "{input}: {:?}", error.message);
+    }
 }
 
 /// E38 (7) og U9: eksempelet i meldingen er raden slik eleven skrev den, i en form parseren tar.
@@ -85,7 +103,8 @@ fn the_message_shows_the_students_row_in_an_accepted_form() {
             "parse.solveSystem",
             "NLøs(x + y = 5, 2*x = 1; x, y)",
         ),
-        ("Løs(x^2 = 4; x; 1)", "parse.semicolonTwice", "Løs(x^2 = 4; x)"),
+        ("Løs(x^2 = 4; x; 0; 3)", "parse.semicolonTwice", "Løs(x^2 = 4, 0 <= x <= 3; x)"),
+        ("Løs(x^2 = 4; x; x > 0)", "parse.semicolonTwice", "Løs(x^2 = 4, x > 0; x)"),
     ] {
         let (found, shown) = example_of(input);
         assert_eq!((found.as_str(), shown.as_str()), (code, example), "{input}");
