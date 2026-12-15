@@ -550,3 +550,97 @@ fn a3_the_figure_does_not_depend_on_the_graphics_view() {
     rpc(&mut host, "set_view_state", update);
     assert_eq!(figure(&mut host, Some("a"))["bounds"], before);
 }
+
+/// Gjør aksene i grafikken ulike (B25): målestokken loddrett per vannrett blir `ratio`.
+fn stretch(host: &mut Host, ratio: f64) {
+    let mut settings = rpc(host, "view_state", json!({}))["settings"].clone();
+    settings["graphics"]["lockRatio"] = json!(ratio == 1.0);
+    settings["graphics"]["ratio"] = json!(ratio);
+    rpc(host, "set_settings", json!({ "settings": settings }));
+}
+
+fn units_per_px(figure: &Value, width_px: f64, height_px: f64) -> (f64, f64) {
+    let b = |k: &str| figure["bounds"][k].as_f64().unwrap();
+    ((b("xmax") - b("xmin")) / width_px, (b("ymax") - b("ymin")) / height_px)
+}
+
+/// B25: et strukket utsnitt lagres med dokumentet, og figuren i besvarelsen og PDF-en er den samme
+/// etter åpning. Målestokken loddrett er da `ratio` ganger den vannrette.
+#[test]
+fn b25_a_stretched_view_is_saved_and_gives_the_same_figure_in_the_answer_and_the_pdf() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    for text in ["a)", "c := Sirkel((0, 0), 5)", "A := (30, 3)"] {
+        put(&mut host.session, text);
+    }
+    let even = figure(&mut host, Some("a"));
+    stretch(&mut host, 4.0);
+    let tall = figure(&mut host, Some("a"));
+    assert_ne!(even["svg"], tall["svg"]);
+    // Enhetene er fire ganger lengre loddrett enn vannrett, så figuren rommer fire ganger mer
+    // loddrett i enheter per piksel enn vannrett i forhold til 1:1.
+    let (x, y) = units_per_px(&tall, 300.0, 200.0);
+    assert!((x / y - 4.0).abs() < 1e-9, "{tall}");
+    assert!(inside(&tall["bounds"], 30.0, 3.0) && inside(&tall["bounds"], -5.0, -5.0), "{tall}");
+    // Eleven har justert utsnittet: grensene gjelder med målestokken, også i kallet som tegner.
+    let chosen = json!({ "xmin": -10.0, "xmax": 10.0, "ymin": -2.0, "ymax": 2.0 });
+    rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": chosen }));
+    let adjusted = figure(&mut host, Some("a"));
+    assert_eq!(adjusted["adjusted"], true);
+    let (x, y) = units_per_px(&adjusted, 300.0, 200.0);
+    assert!((x / y - 4.0).abs() < 1e-9, "{adjusted}");
+    // Utsnittet i PDF-en (`delivery_view`) er det samme som figuren i panelet, med bildets mål.
+    let delivery = host.delivery_view().unwrap();
+    let pdf = delivery.tasks[0].sections[0].figure.clone().unwrap();
+    let panel = rpc(
+        &mut host,
+        "answer_figure",
+        json!({ "letter": "a", "widthPx": 264.0, "heightPx": 208.0 }),
+    );
+    assert_eq!(Some(pdf.as_str()), panel["svg"].as_str());
+
+    let path = dir.0.join("strukket.skcas");
+    host.save_to(path.clone()).unwrap();
+    let mut other = Host::new(None);
+    other.open(path).unwrap();
+    assert_eq!(figure(&mut other, Some("a")), adjusted);
+    let again = other.delivery_view().unwrap().tasks[0].sections[0].figure.clone().unwrap();
+    assert_eq!(pdf, again);
+    let settings = rpc(&mut other, "view_state", json!({}))["settings"].clone();
+    assert_eq!(settings["graphics"]["ratio"], 4.0);
+    assert_eq!(settings["graphics"]["lockRatio"], false);
+
+    // «1:1»: låst forhold gir runde sirkler igjen, uten at det lagrede utsnittet flyttes.
+    stretch(&mut other, 1.0);
+    let square = figure(&mut other, Some("a"));
+    let (x, y) = units_per_px(&square, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{square}");
+    let mid = |v: &Value, lo: &str, hi: &str| {
+        (v["bounds"][lo].as_f64().unwrap() + v["bounds"][hi].as_f64().unwrap()) / 2.0
+    };
+    assert!((mid(&square, "xmin", "xmax") - mid(&adjusted, "xmin", "xmax")).abs() < 1e-9);
+    assert!((mid(&square, "ymin", "ymax") - mid(&adjusted, "ymin", "ymax")).abs() < 1e-9);
+    assert_ne!(square["svg"], adjusted["svg"]);
+}
+
+/// B25: figuren er tilpasset objektene også når aksene er ulike, men velger aldri selv en annen
+/// målestokk enn eleven har valgt.
+#[test]
+fn b25_the_fitted_figure_follows_the_chosen_scale_and_does_not_choose_one() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := x^2 - 4, 0 <= x <= 30"] {
+        put(&mut host.session, text);
+    }
+    let even = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&even, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{even}");
+    stretch(&mut host, 20.0);
+    let tall = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&tall, 300.0, 200.0);
+    assert!((x / y - 20.0).abs() < 1e-9, "{tall}");
+    assert!(inside(&tall["bounds"], 30.0, 896.0) && inside(&tall["bounds"], 0.0, -4.0), "{tall}");
+    // Smalere enn den 1:1: høyden følger funksjonen, og bredden er et fåtall enheter.
+    let height =
+        |v: &Value| v["bounds"]["ymax"].as_f64().unwrap() - v["bounds"]["ymin"].as_f64().unwrap();
+    assert!((height(&tall) - height(&even)).abs() < height(&even));
+}

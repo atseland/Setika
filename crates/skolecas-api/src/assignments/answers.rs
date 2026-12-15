@@ -203,7 +203,8 @@ impl Session {
     /// Figuren til deloppgaven `letter` i et bilde på `width_px` × `height_px`. Utsnittet er
     /// `bounds` når det er gitt (mens eleven justerer), ellers det eleven har valgt (med mindre
     /// `fitted`, som i «Tilpass»), ellers tilpasset objektene. Utsnittet utvides til bildets
-    /// sideforhold, så sirkler er runde.
+    /// sideforhold, så sirkler er runde, med mindre eleven har strukket aksene i grafikken (B25):
+    /// da følger figuren målestokken loddrett per vannrett som grafikken har.
     pub fn answer_figure(
         &self,
         letter: Option<&str>,
@@ -221,18 +222,20 @@ impl Session {
         }
         let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
+        let ratio = self.graphics_ratio();
         // Et utsnitt som ikke kan tegnes (f.eks. så stort at bredden blir uendelig), gir plass
         // til det tilpassede.
         let usable = |b: ViewportBounds| {
-            Some(with_aspect(b, width_px, height_px)).filter(|vp| b.is_area() && grid::drawable(vp))
+            Some(with_aspect(b, width_px, height_px, ratio))
+                .filter(|vp| b.is_area() && grid::drawable(vp))
         };
         let chosen = self.frame.figures.get(figure_key(letter)).copied().filter(|_| !fitted_view);
         let chosen = chosen.and_then(usable);
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
             let fallback = self.frame.views.graphics.viewport;
-            let fit = fitted(c, &ids, width_px / height_px).unwrap_or(fallback);
-            with_aspect(fit, width_px, height_px)
+            let fit = fitted(c, &ids, width_px / height_px * ratio).unwrap_or(fallback);
+            with_aspect(fit, width_px, height_px, ratio)
         });
         let bounds = ViewportBounds { xmin: vp.xmin, xmax: vp.xmax, ymin: vp.ymin, ymax: vp.ymax };
         if ids.is_empty() || !grid::drawable(&vp) {
@@ -245,6 +248,12 @@ impl Session {
         let mut cache = cache.view(c, "graphics");
         list.items.extend(draw::objects(c, &vp, &mut cache, |id| ids.contains(&id)));
         Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })
+    }
+
+    /// Målestokken loddrett per vannrett i grafikken: 1 når forholdet er låst (B25).
+    fn graphics_ratio(&self) -> f64 {
+        let view = &self.frame.views.graphics;
+        if view.lock_ratio { 1.0 } else { view.ratio }
     }
 
     /// Skriv svaret til deloppgaven `letter`. Tom tekst fjerner svaret; det er elevens eget
@@ -289,12 +298,12 @@ impl Session {
 }
 
 /// `bounds` utvidet om midten til sideforholdet til et bilde på `width_px` × `height_px`, så en
-/// enhet er like lang begge veier.
-fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
+/// enhet er like lang begge veier når `ratio` er 1. `ratio` er målestokken loddrett per vannrett.
+fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64, ratio: f64) -> Viewport {
     let (cx, cy) =
         (f64::midpoint(bounds.xmin, bounds.xmax), f64::midpoint(bounds.ymin, bounds.ymax));
     let (mut w, mut h) = (bounds.xmax - bounds.xmin, bounds.ymax - bounds.ymin);
-    let aspect = width_px / height_px;
+    let aspect = width_px / height_px * ratio;
     if w / h < aspect {
         w = h * aspect;
     } else {
