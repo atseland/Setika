@@ -222,3 +222,86 @@ fn inequalities_after_each_other_are_one_system() {
     // Fortegnsantakelser på en likning er uendret.
     assert_eq!(answer(&["Løs(x^2 = 4, x > 0; x)"]), "x = 2");
 }
+
+/// Tegnet på første resultatlinje (`gives`, `approx` …) til raden `row` etter at radene er kjørt.
+fn sign(session: &mut Session, row: usize, text: &str, mode: CasMode) -> String {
+    let CasResult::Ok { row } = session.cas_eval(row, text, mode) else { panic!("{text}") };
+    to_value(row).unwrap()["result"][0]["sign"].as_str().unwrap_or("").to_owned()
+}
+
+/// F2: et vist desimalsvar som er avrundet, har alltid `≈`, også når raden under arver det
+/// eksakte svaret.
+#[test]
+fn a_rounded_solution_is_marked_approximate() {
+    for name in ["Løs", "NLøs"] {
+        let mut s = Session::new();
+        eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
+        let call = format!("{name}(T(x) = 20)");
+        assert_eq!(eval(&mut s, 2, &call, CasMode::Exact).0, "x = 6.449489743");
+        assert_eq!(sign(&mut s, 2, &call, CasMode::Exact), "approx", "{call}");
+    }
+    let mut s = Session::new();
+    assert_eq!(sign(&mut s, 1, "Løs(x^2 = 2.5)", CasMode::Exact), "approx");
+    // Desimaltall som er eksakte, står uten `≈`.
+    assert_eq!(eval(&mut s, 2, "Løs(x^2 = 0.25)", CasMode::Exact).0, "x = -0.5 ∨ x = 0.5");
+    assert_eq!(sign(&mut s, 2, "Løs(x^2 = 0.25)", CasMode::Exact), "gives");
+    // `Numerisk` på en `Løs`-rad.
+    assert_eq!(sign(&mut s, 3, "Løs(x^2 = 2)", CasMode::Numeric), "approx");
+    assert_eq!(sign(&mut s, 4, "Løs(x^2 = 2)", CasMode::Exact), "gives");
+    // Redigert: uten desimaltall i definisjonen er svaret eksakt og uten `≈`.
+    let mut s = Session::new();
+    eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
+    eval(&mut s, 2, "Løs(T(x) = 20)", CasMode::Exact);
+    eval(&mut s, 1, "T(x) := x^2/2 - 4x + 25, x >= 5", CasMode::Exact);
+    let (text, _) = eval(&mut s, 2, "Løs(T(x) = 20)", CasMode::Exact);
+    assert!(text.contains("sqrt"), "{text}");
+    assert_eq!(sign(&mut s, 2, "Løs(T(x) = 20)", CasMode::Exact), "gives");
+}
+
+/// F3: antakelser om de andre bokstavene gjør ikke at definisjonsmengden faller bort.
+#[test]
+fn an_assumption_keeps_the_domain_of_the_function() {
+    let f = "f(x) := x^2 + 2x, x >= -1";
+    assert_eq!(answer(&[f, "Løs(f(x) = y, y > 0; x)"]), "x = sqrt(4*y + 4)/2 - 1");
+    assert_eq!(answer(&[f, "NLøs(f(x) = y, y > 0; x)"]), "x = sqrt(4*y + 4)/2 - 1");
+    // Navnet i antakelsen må finnes i likningen.
+    assert_eq!(answer(&[f, "Løs(f(x) = y, z > 0; x)"]), "ERR cas.assumptionOtherName");
+    // Redigert og slettet: uten mengden kommer begge grenene, og uten funksjonen er det en feil.
+    let mut s = Session::new();
+    eval(&mut s, 1, f, CasMode::Exact);
+    eval(&mut s, 2, "Løs(f(x) = y, y > 0; x)", CasMode::Exact);
+    eval(&mut s, 1, "f(x) := x^2 + 2x", CasMode::Exact);
+    let both = eval(&mut s, 2, "Løs(f(x) = y, y > 0; x)", CasMode::Exact).0;
+    assert!(both.contains('∨'), "{both}");
+    assert!(s.cas_delete(1));
+    assert!(eval(&mut s, 2, "Løs(f(x) = y, y > 0; x)", CasMode::Exact).0.starts_with("ERR"));
+    // Desimaltall og en grense som avhenger av y: svaret kan ikke avgjøres, og det sies.
+    assert_eq!(
+        answer(&["T(x) := 0.5x^2 - 4x + 25, x >= 5", "Løs(T(x) = y; x)"]),
+        "ERR cas.boundUndecided"
+    );
+}
+
+/// F5: `NLøs`-knappen er `Numerisk(Løs(…))`, og merknadene ser gjennom `Numerisk`.
+#[test]
+fn the_nsolve_button_keeps_the_notes_of_solve() {
+    let mut s = Session::new();
+    let (text, note) = eval(&mut s, 1, "cos(x) = x", CasMode::NSolve);
+    assert_eq!(text, "x = 0.7390851332");
+    assert_eq!(note.as_deref(), Some("solve.approximate"));
+    assert_eq!(sign(&mut s, 1, "cos(x) = x", CasMode::NSolve), "approx");
+    let (text, note) = eval(&mut s, 2, "x^2 = -1", CasMode::NSolve);
+    assert_eq!(text, "{}");
+    assert_eq!(note.as_deref(), Some("solve.noRealComplex"));
+    // Skrevet som kommando gir det samme.
+    assert_eq!(
+        run(&["Numerisk(Løs(x^2 = -1))"]),
+        ("{}".into(), Some("solve.noRealComplex".into()))
+    );
+    assert_eq!(run(&["Numerisk(Løs(cos(x) = x))"]).1.as_deref(), Some("solve.approximate"));
+    // Rediger raden til en annen likning: merknaden følger den nye likningen.
+    let (text, note) = eval(&mut s, 2, "x^2 = 2", CasMode::NSolve);
+    assert_eq!(text, "x = -1.414213562 ∨ x = 1.414213562");
+    assert_eq!(note, None);
+    assert!(s.cas_delete(2));
+}

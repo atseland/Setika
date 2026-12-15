@@ -244,6 +244,23 @@ fn solve_exact(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> R
         [v] => Some(v.clone()),
         _ => None,
     };
+    // `Løs(f(x) = y, y > 0; x)` med `f` på en mengde: mengdens grenser står i systemet sammen med
+    // likningen, og antakelsene om de andre bokstavene sjekkes mot navnene, men brukes ikke til å
+    // stryke grener. Svaret med grensene gjelder også under antakelsene (F3).
+    if let (Expr::List(items), [var]) = (first, vars.as_slice())
+        && items.len() >= 2
+        && matches!(items[0], Expr::Equation { .. })
+        && items[1..].iter().all(|i| bounds_on(i, var).is_some())
+        && !extra.is_empty()
+        && extra.iter().all(|e| is_assumption(e) && bounds_on(e, var).is_none())
+    {
+        let mut assumptions = Assumptions::new();
+        for e in extra {
+            assumptions.add_expr(e)?;
+        }
+        assumptions.check(&first.free_symbols())?;
+        return solve_exact(command, first, &rest[..1], wrong);
+    }
     let bounded =
         inferred.filter(|v| !extra.is_empty() && extra.iter().all(|e| bounds_on(e, v).is_some()));
     let bounded = bounded.as_ref();

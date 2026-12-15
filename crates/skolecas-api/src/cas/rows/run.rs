@@ -255,10 +255,13 @@ pub(super) fn run(
             };
             // Svaret radene under får, er det avrundede desimalsvaret: da er det tilnærmet, og
             // radene som bruker det, får `≈` (runde 2: L2-C-4).
-            let rounded = carried.is_none()
-                && exact_answer
-                    .as_ref()
-                    .is_some_and(|exact| !skolecas_cas::same_value(exact, &result));
+            // Også når raden under arver det eksakte svaret (`Løs`): et vist desimalsvar som er
+            // avrundet, har alltid `≈`.
+            let rounded = exact_answer
+                .as_ref()
+                .is_some_and(|exact| !skolecas_cas::same_value(exact, &result));
+            let numeric_rounded = mode == CasMode::Numeric
+                && carried.as_ref().is_some_and(|exact| !skolecas_cas::same_value(exact, &result));
             let mut outcome = Outcome { note, used, ..ok(&read, value, carried.unwrap_or(result)) };
             outcome.approximate = approximate || rounded || rounded_by_command;
             if approximate && let Some(note) = crate::solve_note::approximation(solve) {
@@ -272,6 +275,14 @@ pub(super) fn run(
                 && line.value.text != before
                 // `0.5` er eksakt det samme som `1/2`; bare et avrundet tall får `≈`.
                 && !exact_answer.as_ref().is_some_and(|e| result::same_value(e, &line.value.text))
+            {
+                line.sign = ResultSign::Approx;
+            }
+            // `Numerisk` på en `Løs`-rad: svaret er tallene, mens det eksakte svaret går videre
+            // (`carried`). Er tallene avrundet, får linjen `≈`, men raden under arver det eksakte.
+            if numeric_rounded
+                && let Some(line) = outcome.lines.first_mut()
+                && line.sign == ResultSign::Gives
             {
                 line.sign = ResultSign::Approx;
             }
