@@ -63,7 +63,14 @@ pub(super) fn wanted_sliders(
 /// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn
 /// (`Skjæring(f, g)` blir `Skjæring(x^2, x^2)`, L3-C-8)?
 pub(super) fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
-    match (result, full) {
+    // `A := Skjæring(f, g)`: kallet teller, ikke navnet foran.
+    fn bare(e: &Expr) -> &Expr {
+        match e {
+            Expr::Assign { params: None, .. } => e.assigned_value().unwrap_or(e),
+            other => other,
+        }
+    }
+    match (result.map(bare), bare(full)) {
         (Some(Expr::Call { name: a, .. }), Expr::Call { name: b, .. }) => a == b,
         (result, full) => result == Some(full),
     }
@@ -86,6 +93,7 @@ pub(super) fn figure_refusal(
         other => other,
     };
     let Expr::Call { name, .. } = value else { return None };
+    let call = name.as_str();
     if !commands::named(name).any(|r| r.owner() != commands::Owner::Cas) {
         return None;
     }
@@ -104,10 +112,30 @@ pub(super) fn figure_refusal(
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
             Some(m)
         }
+        // `Skjæring(f, g)` uten skjæringspunkter: raden sto uregnet uten melding (E34 (4)).
+        // Forslag fra implementereren: en feilkode i stedet for `{}`, siden kallet lager et objekt.
+        GeoError::InvalidDefinition(m)
+            if m.is("geo.noPoints") && commands::named(call).any(|r| is_intersection(&r.op)) =>
+        {
+            Some(msg!("row.noCrossing"))
+        }
+        // Det numeriske søket fant ingenting i utsnittet: forklaringen står som den er, med radens
+        // egen innledning.
+        GeoError::InvalidDefinition(m)
+            if m.is("geo.noGraphIntersections")
+                || m.is("geo.incompleteSearch")
+                || m.is("geo.noPointsInSearch") =>
+        {
+            Some(msg!("row.noPoints", reason = m))
+        }
         // `Boksplott(3)`: uten melding sto kallet uregnet (A6).
         GeoError::InvalidExpression(m) if m.is("geo.listRequired") => Some(msg!("list.required")),
         _ => None,
     }
+}
+
+fn is_intersection(op: &commands::Op) -> bool {
+    matches!(op, commands::Op::Construction { tag: "Intersection" | "GraphIntersection", .. })
 }
 
 /// Gliderne raden bruker uten å eie dem: navn i raden som ikke er definert i en tidligere rad,

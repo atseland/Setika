@@ -26,6 +26,10 @@ pub(crate) fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
             if let Some(body) = text.strip_prefix(&format!("{}: ", o.name)) {
                 return Some(body.to_owned());
             }
+            // `histogram1 := Histogram(…)`: verdien er kallet, ikke definisjonen med navn.
+            if let Some(body) = text.strip_prefix(&format!("{} := ", o.name)) {
+                return Some(body.to_owned());
+            }
             match text.split_once(" = ") {
                 Some((head, body))
                     if head == o.name || head.starts_with(&format!("{}(", o.name)) =>

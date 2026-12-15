@@ -23,6 +23,24 @@ pub(crate) fn parse_row(
     parse_row_read(saved, row, c, locals).map(|(expr, refs, _)| (expr, refs))
 }
 
+/// Celleområdet som `:` på byte `at` hører til, skrevet som regnearket gjør det (`A2:B5`).
+fn cell_range_at(text: &str, at: usize) -> Option<String> {
+    if !text.get(at..)?.starts_with(':') {
+        return None;
+    }
+    // En celle er bokstaver etterfulgt av tall (`A2`, `AB10`).
+    let is_cell = |word: &str| {
+        let letters = word.chars().take_while(char::is_ascii_alphabetic).count();
+        letters > 0 && letters < word.len() && word[letters..].chars().all(|c| c.is_ascii_digit())
+    };
+    let start = text[..at].trim_end_matches(|c: char| c.is_ascii_alphanumeric()).len();
+    let first = &text[start..at];
+    let rest = &text[at + 1..];
+    let end = rest.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len());
+    let second = &rest[..end];
+    (is_cell(first) && is_cell(second)).then(|| format!("{first}:{second}"))
+}
+
 /// Plassholderne for `$n` i en melding skrevet tilbake som `$n`, så eksempelet i
 /// `Bytt(Zref_1, a = 4)` blir `Bytt($1; a = 4)` (runde 2: L2-C-8).
 fn refs_written_back(message: &mut Message, refs: &[usize]) {
@@ -75,6 +93,13 @@ pub(super) fn parse_row_read(
         // tilhørende start») er riktig, men sier ikke hva læreren skal skrive i stedet.
         if let Some(letter) = crate::assignments::subtasks::marker_with_text(text) {
             return RowError::whole(text, msg!("markerWithText", letter = letter));
+        }
+        // `RegEksp(A2:B5)`: CAS-radene leser ikke regnearkets celler (E38 (8)).
+        if refs.is_empty()
+            && message.is("parse.expected")
+            && let Some(range) = cell_range_at(text, span.start)
+        {
+            return RowError::whole(text, msg!("cellRange", range = range));
         }
         // Posisjonene gjelder den omskrevne teksten når raden har referanser.
         let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };

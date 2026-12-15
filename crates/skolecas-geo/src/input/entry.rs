@@ -1,8 +1,8 @@
 //! Inntasting: `input`, klassifisering av uttrykket og kommandoer som lager objekter.
 
 use super::{
-    Intent, MAX_SUGGESTED, Parsed, Sliders, Suggestion, no_points, none_in_range, solution_name,
-    undefined_unless_created,
+    Intent, MAX_SUGGESTED, Parsed, Sliders, Suggestion, no_points, no_such_solution, none_in_range,
+    solution_name, undefined_unless_created,
 };
 use crate::command::{self, Kind as GraphKind};
 use crate::compute;
@@ -162,7 +162,11 @@ impl Construction {
         }
         // `Skjæring(f, y = 2)`.
         let found = match command::inline_graph_command(&self.state, call, args) {
-            Some(Ok(found)) if found.is_empty() => return Err(no_points()),
+            // Søket her er ikke avgjort (`sin(x/100)` mot `y = 0.5` har en skjæring langt ute), så
+            // svaret er ikke «ingen», men at utsnittet ikke ga noe.
+            Some(Ok(found)) if found.is_empty() => {
+                return Err(GeoError::InvalidDefinition(msg!("geo.noPointsInSearch")));
+            }
             Some(found) => found,
             None => command::interpret(&self.state, call, args),
         };
@@ -194,7 +198,8 @@ impl Construction {
         if let Some(found) = command::inline_graph_command(&self.state, call, rest) {
             return Some(match found {
                 Ok(mut found) if index <= found.len() => Ok(found.swap_remove(index - 1)),
-                Ok(_) => Err(no_points()),
+                Ok(found) if found.is_empty() => Err(no_points()),
+                Ok(found) => Err(no_such_solution(index, found.len())),
                 Err(e) => Err(e),
             });
         }
@@ -206,7 +211,7 @@ impl Construction {
             false if found.is_empty() => {
                 Err(self.nothing_in_range(kind, &ids).unwrap_or_else(no_points))
             }
-            false => Err(no_points()),
+            false => Err(no_such_solution(index, found.len())),
         })
     }
 

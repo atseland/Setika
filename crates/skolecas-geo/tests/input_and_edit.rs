@@ -133,7 +133,7 @@ fn a_numbered_solution_that_does_not_apply_keeps_the_ordinary_explanation() {
     let error = input(&mut c, "Q = Skjæring(f, A, 1)").expect_err("graf og punkt");
     assert!(error.to_string().contains("skjære hverandre"), "{error}");
     let error = input(&mut c, "Q = Nullpunkt(h, 3)").expect_err("bare to nullpunkter");
-    assert!(error.to_string().contains("fant ingen punkter"), "{error}");
+    assert!(error.to_string().contains("løsning nummer 3"), "{error}");
     let made = input(&mut c, "Q = Skjæring(k, c, 2)").unwrap();
     assert!(matches!(c.get(made[0]).unwrap().definition, Definition::Intersection { .. }));
 }

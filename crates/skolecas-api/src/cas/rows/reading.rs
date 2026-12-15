@@ -10,6 +10,7 @@ use crate::{CasMode, CasReading, InterpretationDto};
 use skolecas_doc::Interpretation;
 use skolecas_expr::Message;
 use skolecas_expr::TopEquality;
+use skolecas_expr::commands;
 use skolecas_expr::msg;
 use skolecas_expr::{Expr, is_builtin_function};
 use skolecas_geo::{Construction, Dimension, ObjectKind};
@@ -33,6 +34,31 @@ pub(super) struct Readable {
 /// over (R-b).
 pub(super) fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool {
     locals.defined_at(name).is_some() || (c.find(name).is_some() && !locals.is_below(name))
+}
+
+/// `Asymptote(g)` med `g` uten definisjon: kommandoen tar en funksjon, så et navn som ikke finnes,
+/// er en skrivefeil eller en funksjon som mangler, ikke variabelen i et uttrykk (E34 (4), E38 (5)).
+/// Bare første argument til en CAS-kommando som kun tar en funksjon (`Nullpunkt`, `Asymptote`, …),
+/// og bare et nakent navn uten oppgitt variabel. `Deriver(a)` og `Integral(k; x)` er uttrykk og
+/// svarer som før (forslag fra implementereren: færrest overraskelser). `x`, `y`, `z` og `t` er
+/// variabler uten å være definert, og `$n` er en rad som finnes. Kallet kan stå under et navn.
+pub(super) fn unknown_function(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Message> {
+    let call = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value()?,
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return None };
+    let takes_function = commands::named(name).any(|r| {
+        matches!(r.op, commands::Op::Cas(_)) && r.signature == commands::signature::FUNCTION
+    });
+    let Some(Expr::Symbol(arg)) = args.first().filter(|_| takes_function) else { return None };
+    // `Nullpunkt(g; x)`: variabelen er oppgitt.
+    if matches!(args.get(1), Some(Expr::Symbol(_))) {
+        return None;
+    }
+    let variable = (UNKNOWNS.contains(&arg.as_str()) || arg == "t") || arg.starts_with(PLACEHOLDER);
+    (!variable && !known_name(arg, c, locals) && !locals.context().is_variable(arg))
+        .then(|| msg!("unknownName", name = arg.clone()))
 }
 
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
