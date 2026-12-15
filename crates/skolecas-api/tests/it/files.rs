@@ -775,6 +775,6 @@ fn the_read_only_message_points_to_save_as() {
     permissions.set_readonly(true);
     fs::set_permissions(&path, permissions).unwrap();
     input(&mut host, "a = 1");
-    let message = host.save_to(path.clone()).unwrap_err().in_language("nb");
+    let message = host.save_to(path).unwrap_err().in_language("nb");
     assert!(message.contains("skrivebeskyttet") && message.contains("Lagre som"), "{message}");
 }
