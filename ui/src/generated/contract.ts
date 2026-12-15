@@ -103,6 +103,7 @@ export type Command =
   | "python_open_file"
   | "python_save_bytes"
   | "python_set_code"
+  | "python_set_run"
   | "python_to_graphics"
   | "recent_files"
   | "recover"

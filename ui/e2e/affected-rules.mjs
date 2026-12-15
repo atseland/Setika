@@ -41,7 +41,10 @@ export const rules = [
     /answers?\.(ts|rs|css)$|AdjustFigure|AnswerPanel|ProtocolPanel|\/protocol\.rs$/,
     "besvarelse cas-subtasks",
   ],
-  [/delivery|Delivery|SettingsPrint|answers\/header/, "besvarelse besvarelse-pdf"],
+  [
+    /delivery|Delivery|SettingsPrint|answers\/header/,
+    "besvarelse besvarelse-pdf python-deloppgave",
+  ],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.
   [
     /view_fit|ViewCorner|GraphicsView|graph\/frame\.rs|graphics\/camera|common\/Icon/,
@@ -79,7 +82,7 @@ export const pythonRules = [
   [/python\/(runner|worker|protocol|consoleModel|store)|skolepy\.py/, "python-runtime python-ui"],
   [
     /python\/store|PythonFileMenu|PythonPanel|pythonSettings|python_to_graphics/,
-    "python-save python-files",
+    "python-save python-files python-deloppgave",
   ],
   [
     /pythonImports|pythonModules|python\/(runner|worker)|PythonErrorCard|pythonErrors/,
@@ -100,7 +103,7 @@ export const pythonRules = [
 
 /** Alle Python-testene: en Python-sti uten spesifikk regel i `rules` gir hele settet. */
 export const PYTHON_FALLBACK =
-  "python-a11y python-fallback python-files python-graphics python-help-f1 python-help python-lettlest python-members python-packages python-runtime python-sandbox python-save python-turtle python-ui python-view";
+  "python-a11y python-deloppgave python-fallback python-files python-graphics python-help-f1 python-help python-lettlest python-members python-packages python-runtime python-sandbox python-save python-turtle python-ui python-view";
 const PYTHON_PATH = /python/i;
 
 /** E2e-filer uten stiregel, med grunn. Enhetstesten godtar bare disse. */

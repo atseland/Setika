@@ -568,9 +568,30 @@ export interface CsvImport {
   notice?: EngineError;
 }
 
-/** Python-programmet i den valgte oppgaven. Tom tekst når oppgaven ikke har Python. */
-export interface PythonCode {
+/** Programmet slik det er lagret. Teksten er tom når oppgaven ikke har noe program. */
+export interface PythonProgramDto extends PythonRunState {
   text: string;
+}
+
+/** Hva som er lagret fra siste kjøring, uten selve utskriften. */
+export interface PythonRunState {
+  /** Programmet er kjørt, og utskriften er lagret. */
+  ran: boolean;
+  /** Koden er endret etter siste kjøring: utskriften hører til en annen kode enn den som står. */
+  outdated: boolean;
+}
+
+/**
+ * Utskriften slik besvarelsen og PDF-en viser den. Den lagrede utskriften er hel; dette er bare
+ * visningen.
+ */
+export interface OutputClip {
+  /** Linjene først; alle linjene når `omitted` er 0. */
+  head: string[];
+  /** Antall linjer mellom `head` og `tail` som ikke vises. */
+  omitted: number;
+  /** Linjene sist; tom når `omitted` er 0. */
+  tail: string[];
 }
 
 /** Svaret på `python_open_file`. */
@@ -728,6 +749,11 @@ export interface OrphanAnswer {
 export interface AnswerView {
   attachSheet: boolean;
   attachPython: boolean;
+  /**
+   * Programmene som følger med i besvarelsen, slik PDF-en viser dem: kode, utskrift kuttet for
+   * visning og om koden er endret etter siste kjøring. Tom når Python ikke er lagt ved.
+   */
+  python: DeliveryPython[];
   sections: AnswerSection[];
   /** Svar uten merke, etter bokstav. */
   orphans: OrphanAnswer[];
@@ -795,6 +821,23 @@ export interface DeliveryCell {
   align: string;
 }
 
+/** Et Python-program i PDF-en: koden og utskriften fra siste kjøring. */
+export interface DeliveryPython {
+  /** Deloppgaven programmet hører til; `None` for programmet uten deloppgave. */
+  letter: string | null;
+  code: string;
+  /**
+   * Utskriften fra siste kjøring, kuttet for visning (`clip_output`); `None` før programmet er
+   * kjørt.
+   */
+  output: OutputClip | null;
+  /**
+   * Koden er endret etter siste kjøring, så utskriften hører til en annen kode enn den som
+   * vises.
+   */
+  outdated: boolean;
+}
+
 /** En oppgave i PDF-en. */
 export interface DeliveryTask {
   source: number;
@@ -802,7 +845,11 @@ export interface DeliveryTask {
   sheet: DeliveryCell[] | null;
   markers: [number, string][];
   charts: ChartView[];
-  python: string | null;
+  /**
+   * Programmene som er med (`None`: Python er ikke lagt ved): først det uten deloppgave, så
+   * deloppgavene etter bokstav.
+   */
+  python: DeliveryPython[] | null;
   name: string;
   sections: DeliverySection[];
   /** Svar uten merke (P4); de kommer med, merket. */

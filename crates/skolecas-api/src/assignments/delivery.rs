@@ -13,6 +13,7 @@ use skolecas_doc::{Header, MAX_HEADER_CHARS, UnknownFields};
 use skolecas_expr::{Message, msg};
 
 use crate::assignments::answers::OrphanAnswer;
+use crate::panels::python::OutputClip;
 use crate::panels::sheet::ChartView;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
@@ -70,6 +71,21 @@ pub struct DeliveryCell {
     pub align: String,
 }
 
+/// Et Python-program i PDF-en: koden og utskriften fra siste kjøring.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeliveryPython {
+    /// Deloppgaven programmet hører til; `None` for programmet uten deloppgave.
+    pub letter: Option<String>,
+    pub code: String,
+    /// Utskriften fra siste kjøring, kuttet for visning ([`clip_output`]); `None` før programmet er
+    /// kjørt.
+    pub output: Option<OutputClip>,
+    /// Koden er endret etter siste kjøring, så utskriften hører til en annen kode enn den som
+    /// vises.
+    pub outdated: bool,
+}
+
 /// En oppgave i PDF-en.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,7 +95,9 @@ pub struct DeliveryTask {
     pub sheet: Option<Vec<DeliveryCell>>,
     pub markers: Vec<(u16, String)>,
     pub charts: Vec<ChartView>,
-    pub python: Option<String>,
+    /// Programmene som er med (`None`: Python er ikke lagt ved): først det uten deloppgave, så
+    /// deloppgavene etter bokstav.
+    pub python: Option<Vec<DeliveryPython>>,
     pub name: String,
     pub sections: Vec<DeliverySection>,
     /// Svar uten merke (P4); de kommer med, merket.
@@ -201,7 +219,7 @@ impl Session {
                 })
                 .collect()
         });
-        let python = view.attach_python.then(|| self.python_code().text);
+        let python = view.attach_python.then_some(view.python);
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),

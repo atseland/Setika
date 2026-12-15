@@ -55,7 +55,8 @@ describe("PDF-forhåndsvisningen", () => {
     await t.idle();
     await preview();
     const texts = await pageTexts();
-    assert.equal(texts.length, 2, texts);
+    // Python følger regnearket på samme side når det er plass.
+    assert.equal(texts.length, 1, texts.join("|"));
     const sheet = pages().first();
     assert.deepEqual(await sheet.locator(".d-cells span").allTextContents(), [
       "5",
@@ -73,7 +74,7 @@ describe("PDF-forhåndsvisningen", () => {
       "#",
       "Z",
     ]);
-    assert.deepEqual(await pages().nth(1).locator(".d-code").allTextContents(), [
+    assert.deepEqual(await pages().first().locator(".d-code").allTextContents(), [
       "if True:",
       "    print(42)",
     ]);

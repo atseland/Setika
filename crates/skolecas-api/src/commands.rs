@@ -194,6 +194,7 @@ registry! {
         "probability_save" => Probability,
         "protocol_step" => Protocol,
         "python_set_code" => Python,
+        "python_set_run" => Python,
         "python_to_graphics" => Python,
         "recover" => Core,
         "redo" => Core,

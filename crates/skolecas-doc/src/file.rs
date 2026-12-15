@@ -19,7 +19,9 @@ use zip::result::ZipError;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::limits::{self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES};
+use crate::limits::{
+    self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES, is_subtask_letter,
+};
 use crate::{DocError, Document, FormatVersion, PythonProgram, Task};
 
 /// Filendelsen, uten punktum.
@@ -64,8 +66,8 @@ pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
     add(README_ENTRY, options, readme.as_bytes())?;
     add(DOCUMENT_ENTRY, options, &json)?;
     for (index, task) in document.tasks.iter().enumerate() {
-        if let Some(program) = &task.python {
-            add(&PythonProgram::entry_name(index), options, program.text.as_bytes())?;
+        for (key, program) in &task.python {
+            add(&PythonProgram::entry_name(index, key), options, program.text.as_bytes())?;
         }
     }
     let bytes = zip.finish().map_err(archive_error)?.into_inner();
@@ -154,28 +156,34 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
 /// Fyll inn teksten i Python-programmene fra arkivet. Et program uten oppføring er tomt og merkes
 /// `missing`, så appen kan si fra; en oppføring på null byte er et tomt program.
 fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
-    if document.tasks.iter().all(|task| task.python.is_none()) {
+    if document.tasks.iter().all(|task| task.python.is_empty()) {
         return Ok(());
     }
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
     for (index, task) in document.tasks.iter_mut().enumerate() {
-        let Some(program) = task.python.as_mut() else { continue };
-        let name = PythonProgram::entry_name(index);
-        let entry = match archive.by_name(&name) {
-            Ok(entry) => entry,
-            Err(ZipError::FileNotFound) => {
-                program.missing = true;
-                continue;
+        for (key, program) in &mut task.python {
+            // Nøkkelen blir en del av navnet; en som ikke er en bokstav, avvises av `check_counts`
+            // etterpå, men skal aldri slå opp noe i arkivet.
+            if !key.is_empty() && !is_subtask_letter(key) {
+                return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
             }
-            Err(error) => return Err(archive_error(error)),
-        };
-        let mut data = Vec::new();
-        entry.take(MAX_PYTHON_FILE_BYTES + 1).read_to_end(&mut data).map_err(archive_error)?;
-        if data.len() as u64 > MAX_PYTHON_FILE_BYTES {
-            return Err(limits::python_too_large(index));
+            let name = PythonProgram::entry_name(index, key);
+            let entry = match archive.by_name(&name) {
+                Ok(entry) => entry,
+                Err(ZipError::FileNotFound) => {
+                    program.missing = true;
+                    continue;
+                }
+                Err(error) => return Err(archive_error(error)),
+            };
+            let mut data = Vec::new();
+            entry.take(MAX_PYTHON_FILE_BYTES + 1).read_to_end(&mut data).map_err(archive_error)?;
+            if data.len() as u64 > MAX_PYTHON_FILE_BYTES {
+                return Err(limits::python_too_large(index, key));
+            }
+            program.text = String::from_utf8(data)
+                .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &name)))?;
         }
-        program.text = String::from_utf8(data)
-            .map_err(|_| DocError::Invalid(msg!("file.pythonNotText", name = &name)))?;
     }
     Ok(())
 }
