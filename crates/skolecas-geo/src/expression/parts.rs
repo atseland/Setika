@@ -44,6 +44,14 @@ pub(crate) fn domain_range(domain: Option<&Expr>, param: &str) -> Result<Option<
     })
 }
 
+/// Er nedre og øvre ende av definisjonsmengden til kurvefunksjonen `expr` åpne (`0 < t`)?
+/// `Kurve` har alltid lukkede ender.
+pub(crate) fn open_ends(expr: &Expr) -> [bool; 2] {
+    let bounds =
+        expr.curve_function().and_then(|c| skolecas_expr::domain::bounds(c.domain?, c.param).ok());
+    bounds.map_or([false; 2], |b| [b.lower, b.upper].map(|end| end.is_some_and(|e| !e.closed)))
+}
+
 /// En kurve i planet gitt ved en parameter: `Kurve(x(t), y(t), t, fra, til)` eller punkt- og
 /// vektorfunksjonen `r(t) := …`.
 pub(crate) struct PlaneCurve<'a> {

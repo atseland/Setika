@@ -276,6 +276,7 @@ fn param_hits(
     u: [f64; 2],
     v: Option<[f64; 2]>,
     b: &dyn Fn(f64, f64) -> Vec3,
+    keep: &dyn Fn(f64, f64) -> bool,
 ) -> Vec<Point3> {
     let val = |[l, h]: [f64; 2], r: f64| l + (h - l) * r;
     let point = |r: f64| a(val(t, r));
@@ -325,7 +326,9 @@ fn param_hits(
                     ];
                     if f.length() < 1e-8 && delta.iter().all(|d| d.abs() < 1e-9) {
                         let p = point(r[0]);
-                        if !hits.iter().any(|(_, q)| q.distance(p) < 1e-7) {
+                        if keep(val(t, r[0]), val(u, r[1]))
+                            && !hits.iter().any(|(_, q)| q.distance(p) < 1e-7)
+                        {
                             hits.push((r[0], p));
                         }
                         break;
@@ -359,6 +362,12 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
     if !(lo.is_finite() && hi.is_finite() && lo < hi) {
         return None;
     }
+    // Et treff på en åpen grense er utenfor definisjonsmengden.
+    let inside = |s: f64, [l, h]: [f64; 2], [low, high]: [bool; 2]| {
+        let edge = 1e-7 * (h - l);
+        !(low && s - l < edge || high && h - s < edge)
+    };
+    let open = expression::open_ends(expr);
     let at = |t| {
         let bound = BindVar { name: &param, value: t, parent: &env };
         let [x, y, z] = components.each_ref().map(|c| eval_f64(c, &bound).unwrap_or(f64::NAN));
@@ -395,10 +404,19 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
                 eval_f64(&f, &z).unwrap_or(f64::NAN)
             }),
             Kind3::ParametricCurve { components: c, param: s, range: Some(r) } => {
-                return Some(param_hits(&at, [lo, hi], interval(r)?, None, &|u, _| {
-                    let bind = BindVar { name: &s, value: u, parent };
-                    Vec3::from(c.each_ref().map(|e| eval_f64(e, &bind).unwrap_or(f64::NAN)))
-                }));
+                let other = interval(r)?;
+                let other_open = expression::open_ends(rhs);
+                return Some(param_hits(
+                    &at,
+                    [lo, hi],
+                    other,
+                    None,
+                    &|u, _| {
+                        let bind = BindVar { name: &s, value: u, parent };
+                        Vec3::from(c.each_ref().map(|e| eval_f64(e, &bind).unwrap_or(f64::NAN)))
+                    },
+                    &|t, u| inside(t, [lo, hi], open) && inside(u, other, other_open),
+                ));
             }
             Kind3::ParametricSurface { components: c, params, ranges: Some([r, s]) } => {
                 return Some(param_hits(
@@ -411,6 +429,7 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
                         let second = BindVar { name: &params[1], value: v, parent: &first };
                         Vec3::from(c.each_ref().map(|e| eval_f64(e, &second).unwrap_or(f64::NAN)))
                     },
+                    &|t, _| inside(t, [lo, hi], open),
                 ));
             }
             _ => return None,
@@ -424,7 +443,10 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
     let mut hits = Vec::new();
     for t in roots.points {
         let p = at(t);
-        if distance(t).abs() < 1e-7 && !hits.iter().any(|q: &Point3| q.distance(p) < 1e-8) {
+        if distance(t).abs() < 1e-7
+            && inside(t, [lo, hi], open)
+            && !hits.iter().any(|q: &Point3| q.distance(p) < 1e-8)
+        {
             hits.push(p);
         }
     }

@@ -34,13 +34,25 @@ struct Function {
 }
 
 impl Function {
-    fn outside_domain(&self, args: &[Expr]) -> bool {
+    /// Definisjonsmengden med argumentet satt inn.
+    fn condition(&self, args: &[Expr]) -> Option<Expr> {
         let (Some(domain), [param], [argument]) = (&self.domain, self.params.as_slice(), args)
         else {
-            return false;
+            return None;
         };
-        skolecas_cas::substitute(domain, param, argument)
-            .is_ok_and(|condition| skolecas_cas::decide(&condition) == Some(false))
+        skolecas_cas::substitute(domain, param, argument).ok()
+    }
+}
+
+/// Koordinatene gjelder bare når `condition` holder, så et punkt med en glider som argument er
+/// udefinert utenfor definisjonsmengden.
+fn guarded(value: Expr, condition: &Expr) -> Expr {
+    let Some(coordinates) = value.coordinates() else { return value };
+    let coordinates =
+        coordinates.iter().map(|c| Expr::call("If", vec![condition.clone(), c.clone()])).collect();
+    match value {
+        Expr::Tuple(_) => Expr::Tuple(coordinates),
+        _ => Expr::vector(coordinates),
     }
 }
 
@@ -133,14 +145,20 @@ fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) 
             let function =
                 find(name)?.function.as_ref().filter(|f| f.params.len() == args.len())?;
             let args: Vec<Expr> = args.iter().map(|a| inline(a, sources, hidden)).collect();
-            if function.outside_domain(&args) {
+            let condition = function.condition(&args);
+            let holds = condition.as_ref().map(skolecas_cas::decide);
+            if holds == Some(Some(false)) {
                 return None;
             }
             let params = &function.params;
-            Some(rewrite(&function.value, &|e| {
+            let value = rewrite(&function.value, &|e| {
                 let Expr::Symbol(s) = e else { return None };
                 params.iter().position(|p| p == s).map(|i| args[i].clone())
-            }))
+            });
+            Some(match condition {
+                Some(condition) if holds == Some(None) => guarded(value, &condition),
+                _ => value,
+            })
         }
         _ => None,
     })

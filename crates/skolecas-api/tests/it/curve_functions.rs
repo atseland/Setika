@@ -3,7 +3,8 @@
 
 use skolecas_api::SurfaceKind::{Plane, Space};
 use skolecas_api::{CasRowDto, DrawItem, Language, SceneQuality, Session, SurfaceKind, Viewport};
-use skolecas_geo::ObjectKind;
+use skolecas_doc::{from_bytes, to_bytes};
+use skolecas_geo::{GeoValue, ObjectKind};
 use skolecas_space::{Item3, ViewBox};
 
 use crate::common::{answer, code, id, put, session_on};
@@ -222,11 +223,8 @@ fn a_point_function_is_shown_with_a_brace_and_one_line_per_coordinate() {
         assert!(latex.starts_with("P(t)"), "{latex}");
         assert!(latex.contains(r"\begin{cases} x = 2 t + 1 \\ y = 3 - t \end{cases}"), "{latex}");
     }
-    // Inndataen og den lineære teksten («Kopier som tekst», skjermleser) står på én linje.
+    // Inndataen står på én linje.
     assert!(!defined.input_view_latex.contains("cases"), "{}", defined.input_view_latex);
-    assert_eq!(answer(&defined), "P(t) = (2*t + 1, 3 - t)");
-    let [spoken] = s.a11y_speech(&[answer(&defined)], Language::Nb).try_into().expect("én");
-    assert!(!spoken.contains("rot"), "{spoken}");
 
     let limited = put(&mut s, "Q(t) := (t, t^2), 0 <= t <= 3");
     let latex = shown_latex(&limited);
@@ -264,5 +262,95 @@ fn a_call_of_a_curve_is_read_as_a_call_not_a_product() {
             .try_into()
             .expect("én");
         assert_eq!(spoken, format!("{name} av 3 minus {name} av 1"), "{definition}");
+    }
+}
+
+/// Objektet raden `text` viser.
+fn shown_object(s: &mut Session, text: &str) -> u64 {
+    let row = put(s, text);
+    assert_eq!(code(&row), None, "{text}: {row:?}");
+    if !row.shown {
+        s.cas_show(s.cas_rows().len(), true);
+    }
+    s.cas_rows().last().and_then(|r| r.object).unwrap_or_else(|| panic!("{text}: ikke noe objekt"))
+}
+
+fn is_defined(s: &Session, object: u64) -> bool {
+    let found = s.construction().objects().find(|o| o.id.0 == object).expect("objektet");
+    found.value != GeoValue::Undefined
+}
+
+#[test]
+fn a_call_with_a_slider_is_undefined_outside_the_domain() {
+    for (surface, definition, call) in [
+        (Plane, "P(t) := (t, t^2), 0 <= t <= 3", "P(a)"),
+        (Plane, "r(t) := [t, t^2], 0 <= t <= 3", "r(a)"),
+        (Plane, "c(t) := Kurve(t, t^2, t, 0, 3)", "c(a)"),
+        (Space, "Q(t) := (t, t^2, t), 0 <= t <= 3", "Q(a)"),
+    ] {
+        let mut s = with(surface, definition);
+        put(&mut s, "a := 1");
+        // Vist rad er en glider.
+        s.cas_show(s.cas_rows().len(), true);
+        let slider = id(&s, "a");
+        let object = shown_object(&mut s, call);
+        assert!(is_defined(&s, object), "{definition}: {call} med a = 1");
+        assert!(s.set_slider(slider, 5., None));
+        assert!(!is_defined(&s, object), "{definition}: {call} med a = 5");
+        assert!(s.set_slider(slider, 2., None));
+        assert!(is_defined(&s, object), "{definition}: {call} med a = 2");
+
+        // Betingelsen overlever lagring.
+        let name = s.construction().objects().find(|o| o.id.0 == object).unwrap().name.clone();
+        let saved = to_bytes(&s.to_document().unwrap()).unwrap();
+        let mut loaded = session_on(surface);
+        loaded.load_document(&from_bytes(&saved).unwrap()).unwrap();
+        loaded.set_surface(surface);
+        let object = id(&loaded, &name);
+        assert!(is_defined(&loaded, object), "{definition}: gjenåpnet");
+        let slider = id(&loaded, "a");
+        assert!(loaded.set_slider(slider, 5., None));
+        assert!(!is_defined(&loaded, object), "{definition}: gjenåpnet med a = 5");
+    }
+}
+
+#[test]
+fn a_bound_argument_gives_the_value_not_the_function() {
+    for (definition, expected) in [
+        ("P(t) := (t, t^2)", "(3, 9)"),
+        ("P(t) := (t, t^2), 0 <= t <= 5", "(3, 9)"),
+        ("r(t) := [t, t^2]", "[3, 9]"),
+    ] {
+        let mut s = session_on(Plane);
+        put(&mut s, "t := 3");
+        put(&mut s, definition);
+        let call = format!("{}(t)", &definition[..1]);
+        let row = put(&mut s, &call);
+        let latex = shown_latex(&row);
+        assert!(!latex.contains("cases"), "{definition}: {latex}");
+        assert!(answer(&row).ends_with(expected), "{definition}: {}", answer(&row));
+    }
+}
+
+/// Opplesningen og «Kopier som tekst» (inndataen og svarets tekst) for en punktfunksjon og en
+/// vektorfunksjon: navnet, begge koordinatene og om det er et punkt eller en vektor.
+#[test]
+fn the_display_is_read_aloud_and_copied_in_full() {
+    for (definition, text, spoken) in [
+        (
+            "P(t) := (2t + 1, 3 - t)",
+            "P(t) = (2*t + 1, 3 - t)",
+            "P av t er lik (2 t pluss 1, 3 minus t)",
+        ),
+        (
+            "r(t) := [2t + 1, 3 - t]",
+            "r(t) = [2*t + 1, 3 - t]",
+            "r av t er lik Vektor av (2 t pluss 1, 3 minus t)",
+        ),
+    ] {
+        let mut s = session_on(Plane);
+        let row = put(&mut s, definition);
+        assert_eq!(answer(&row), text);
+        assert_eq!(s.a11y_speech(&[answer(&row)], Language::Nb), [spoken]);
     }
 }
