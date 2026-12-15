@@ -120,7 +120,7 @@ function guardLifetime(dir) {
   return { remember: (pid) => known.add(pid), forget: () => known.clear() };
 }
 
-/** Start appen med en midlertidig datamappe, og gi `{ browser, port, stop }`. */
+/** Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop }`. */
 export async function startApp({ startTimeout = 60_000 } = {}) {
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
@@ -128,6 +128,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
   const guard = guardLifetime(dir);
   let browser;
+  let pid;
   try {
     browser = await startWdioSession({
       browserName: "tauri",
@@ -144,7 +145,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
         },
       },
     });
-    const pid = listenerPid(port, dir);
+    pid = listenerPid(port, dir);
     if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
     guard.remember(pid);
   } catch (error) {
@@ -155,6 +156,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
   return {
     browser,
     port,
+    pid,
     dir,
     async stop() {
       try {
