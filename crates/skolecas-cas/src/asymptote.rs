@@ -20,12 +20,23 @@ use crate::error::{CasError, Result, invalid, unsupported};
 const PERIODIC_POLES: [&str; 4] = ["tan", "cot", "sec", "csc"];
 
 pub(crate) fn asymptotes(f: &Expr, var: &str) -> Result<Expr> {
-    let body = crate::function::body(f)?;
-    // Et ukjent tall (`a` i `(2x + a)/(x - 3)`) kan ikke prøves som kandidat for en loddrett
-    // asymptote; `Grense(f(x); ∞)` klarer parametre og gir de vannrette.
-    if let Some(unknown) = body.free_symbols().iter().find(|s| *s != var) {
-        return unsupported(msg!("cas.asymptoteParameters", name = unknown));
+    match find(f, var) {
+        // Et ukjent tall (`a` i `(2x + a)/(x - 3)`) kan ikke prøves som kandidat for en loddrett
+        // asymptote og gir en utregningsfeil; da peker meldingen på `Grense(f(x); ∞)`, som klarer
+        // parametre. Funksjoner der utregningen lykkes (`a + 1/(x^2 + 1)`) svarer som før.
+        Err(CasError::Eval(_)) => {
+            let body = crate::function::body(f)?;
+            match body.free_symbols().iter().find(|s| *s != var) {
+                Some(unknown) => unsupported(msg!("cas.asymptoteParameters", name = unknown)),
+                None => find(f, var),
+            }
+        }
+        other => other,
     }
+}
+
+fn find(f: &Expr, var: &str) -> Result<Expr> {
+    let body = crate::function::body(f)?;
     let (low, high) = given_ends(f, var)?;
     // Uendelig mange poler (`tan`) har ingen liste; en avgrenset definisjonsmengde har bare de i den.
     let range = low.zip(high);

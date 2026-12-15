@@ -582,14 +582,19 @@ fn collected_tangent(slope: &Node, intercept: &Node, var: &str) -> Result<Expr> 
     } else if slope.is_one() {
         Some(Expr::symbol(var))
     } else {
-        Some(times(positive_factors(crate::factor::factor(slope)?), var))
+        Some(times(positive_factors(shown(slope)?), var))
     };
     let rhs = match (slope_term, intercept.is_zero()) {
         (Some(term), true) => term,
-        (Some(term), false) => append(term, crate::factor::factor(intercept)?),
-        (None, _) => crate::factor::factor(intercept)?,
+        (Some(term), false) => append(term, shown(intercept)?),
+        (None, _) => shown(intercept)?,
     };
     Ok(Expr::equation(Expr::symbol("y"), rhs))
+}
+
+/// Leddet faktorisert når det har symboler; et rent tall står som tallet (`6`, ikke `2*3`).
+fn shown(node: &Node) -> Result<Expr> {
+    if node.has_symbols() { crate::factor::factor(node) } else { convert::to_expr(node) }
 }
 
 /// `-a*(k - 1)` skrevet som `a*(1 - k)`: minustegnet foran et produkt tas inn i første differanse.

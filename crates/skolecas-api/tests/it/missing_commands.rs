@@ -31,6 +31,8 @@ fn unknown_numbers_in_the_function_point_to_the_limit_command() {
         (&["g(x) := (2x + a)/(x - 3)", "Asymptote(g)"], "ERR cas.asymptoteParameters"),
         (&["Asymptote(a/(x - 1))"], "ERR cas.asymptoteParameters"),
         (&["a := 2", "Asymptote(a/(x - 1))"], "{x = 1, y = 0}"),
+        // Der utregningen lykkes, svarer `Asymptote` som før (F3).
+        (&["Asymptote(a + 1/(x^2 + 1))"], "y = a"),
     ]);
 }
 
