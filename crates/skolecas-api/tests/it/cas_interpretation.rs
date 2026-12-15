@@ -205,3 +205,18 @@ fn the_choice_is_saved_and_a_file_without_it_opens_as_before() {
     plain.load_document(&old).unwrap();
     assert_eq!(reading(&plain.cas_rows()[0]), Some(CasReading::Ask), "reglene gjelder igjen");
 }
+
+#[test]
+fn a_built_in_name_cannot_be_given_a_value_with_equals() {
+    // `sqrt = 4` ble en definisjon av `sqrt`, og `sqrt(9)` ga så 36 uten varsel.
+    let mut s = Session::new();
+    for typed in ["sqrt = 4", "ln = 2", "sin = 3", "e = 3", "pi = 3"] {
+        match s.cas_eval(1, typed, CasMode::Exact) {
+            CasResult::Error { error, .. } => {
+                assert_eq!(error.code, "parse.reservedName", "{typed}");
+            }
+            CasResult::Ok { .. } => panic!("{typed} ble godtatt"),
+        }
+    }
+    assert_eq!(text(&put_at(&mut s, 1, "sqrt(9)")), "3");
+}

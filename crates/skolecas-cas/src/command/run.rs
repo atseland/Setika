@@ -756,8 +756,31 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         !matches!(e, Expr::Assign { .. })
             && (matches!(e, Expr::Tuple(_)) || e.free_symbols().is_empty())
     };
-    let (at, f) =
-        if is_position(first) && !is_position(second) { (first, second) } else { (second, first) };
+    // Har punktet ukjente tall (`Tangent(2/k, f)`, `Tangent(b, x^2)`), er ingen av dem et punkt etter
+    // `is_position`; da er funksjonen den som har x, og punktet den andre.
+    let has_x = |e: &Expr| {
+        e.free_symbols().contains("x") || matches!(e, Expr::Assign { params: Some(_), .. })
+    };
+    // `x = 1` og `x = a` er uttrykkelige punktangivelser og har forrang foran gjettingen etter x.
+    // `y = 3` er en funksjon (en vannrett linje), ikke et punkt.
+    let explicit = |e: &Expr| match e {
+        Expr::Equation { lhs, rhs } => match &**lhs {
+            Expr::Symbol(name) => {
+                let free = rhs.free_symbols();
+                name != "y" && !free.contains(name) && !free.contains("x")
+            }
+            _ => false,
+        },
+        _ => false,
+    };
+    let (at, f) = match (has_x(first), has_x(second)) {
+        _ if explicit(second) && !explicit(first) => (second, first),
+        _ if explicit(first) && !explicit(second) => (first, second),
+        (false, true) => (first, second),
+        (true, false) => (second, first),
+        _ if is_position(first) && !is_position(second) => (first, second),
+        _ => (second, first),
+    };
     let (body, hint) = function(f)?;
     let var = variable_of(&body, hint)?;
     let x = match at {
