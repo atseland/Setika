@@ -176,11 +176,7 @@ export default function GraphicsView(props: { view: ViewId }) {
     settle = setTimeout(() => void commitRatio(view).catch(fail), 300);
   }
   /** «1:1»: samme målestokk på aksene. Midten av utsnittet og målestokken vannrett beholdes. */
-  const equalScale = () => void commitEqual().catch(fail);
-  async function commitEqual() {
-    holdRatio(view, 1);
-    await commitRatio(view);
-  }
+  const equalScale = () => void commitRatio(view, 1).catch(fail);
   /** «Vis alt»: motoren regner rammen (samme regel som figuren i besvarelsen). */
   async function fitAll() {
     const s = size();

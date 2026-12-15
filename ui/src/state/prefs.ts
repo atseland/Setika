@@ -67,10 +67,11 @@ export function holdRatio(view: ViewId, ratio: number) {
 
 /**
  * Lagre målestokken eleven strakk fram, med dokumentet (B25). Én endring per strekk, så angre tar
- * hele strekket. En målestokk på 1 er «låst» igjen.
+ * hele strekket. En målestokk på 1 er «låst» igjen. `chosen` er målestokken når den er satt rett
+ * før (Solid viser den først etter oppdateringen).
  */
-export async function commitRatio(view: ViewId) {
-  const ratio = stretching()[view];
+export async function commitRatio(view: ViewId, chosen = stretching()[view]) {
+  const ratio = chosen;
   if (ratio === undefined) return;
   const settings = docSettings();
   const equal = Math.abs(ratio - 1) < 1e-9;

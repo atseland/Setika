@@ -76,9 +76,10 @@ describe("Strekk aksene", () => {
     await t.type("A = (3, 2)");
     await t.idle();
     await settled((g) => g.lockRatio);
-    // Panorer litt, så midten ikke ligger i origo, og strekk y-aksen.
+    // Panorer litt, så midten ikke ligger i origo (origo står nå to enheter til høyre og én opp),
+    // og strekk y-aksen der den er.
     await t.drag([-5, -5], [-3, -4], { every: true });
-    await t.drag([0, 4], [0, 2], { every: true });
+    await t.drag([2, 5], [2, 3], { every: true });
     const stretched = await settled((g) => !g.lockRatio);
     await equal().click();
     const back = await settled((g) => g.lockRatio);
