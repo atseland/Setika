@@ -639,6 +639,8 @@
   "error.python.noSeries": "No series to send to graphics",
   "error.python.tooManySeries": "Too many series: at most {max} at a time",
   "error.python.emptySeries": "Series {number} has no finite points",
+  "error.python.mergeConflict": "Both subtasks have Python code. Remove one of them first.",
+  "error.python.outputTooLarge": "The output is over {max} MiB and is not saved",
   "error.file.contentTooLarge": "the content is over {max} MiB",
   "error.file.fileTooLarge": "the file is over {max} MiB",
   "error.file.entryTooLarge": "{name} is over {max} MiB unpacked",

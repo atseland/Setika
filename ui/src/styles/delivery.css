@@ -353,3 +353,14 @@
 .d-cells b {background:#edf1f4;text-align:center;}
 .d-chart svg {display:block;width:100%;max-height:95mm;}
 .d-cells {print-color-adjust:exact;-webkit-print-color-adjust:exact;}
+
+.d-outdated {
+  color: #b45309;
+  font-family: var(--font-tekst);
+  font-size: 10pt;
+  font-style: italic;
+}
+
+.d-omitted {
+  color: #555;
+}

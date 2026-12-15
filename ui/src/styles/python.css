@@ -455,3 +455,19 @@
   opacity: 0.8;
 }
 
+
+/* Deloppgavevelger og «utdatert»-merke i editorhodet */
+.python-subtask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--blekk-dempet);
+}
+
+.python-subtask select {
+  font: inherit;
+}
+
+.python-outdated {
+  font-style: italic;
+}

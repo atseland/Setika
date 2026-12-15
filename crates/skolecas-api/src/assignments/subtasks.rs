@@ -116,13 +116,16 @@ impl Session {
         let all = logs.iter().flat_map(|(_, inputs)| inputs.iter().map(String::as_str));
         let mut groups = group(borrowed);
         let markers = &self.construction_of(SurfaceKind::Plane).sheet_extras().markers;
-        for l in markers.values() {
-            if !groups.iter().any(|g| g.letter.as_ref() == Some(l)) {
-                groups.push(Subtask { letter: Some(l.clone()), rows: vec![] });
+        // Regnearkets skiller og Python-programmene gjør også en bokstav til en deloppgave.
+        let lettered: Vec<&str> =
+            markers.values().map(String::as_str).chain(self.python_letters()).collect();
+        for l in &lettered {
+            if !groups.iter().any(|g| g.letter.as_deref() == Some(*l)) {
+                groups.push(Subtask { letter: Some((*l).to_owned()), rows: vec![] });
             }
         }
         groups.sort_by(|a, b| a.letter.cmp(&b.letter));
-        let extra: Vec<_> = markers.values().map(|l| format!("{l})")).collect();
+        let extra: Vec<_> = lettered.iter().map(|l| format!("{l})")).collect();
         Subtasks {
             groups,
             next: next_letter(all.chain(extra.iter().map(String::as_str))).map(|c| c.to_string()),
@@ -136,6 +139,8 @@ pub(crate) struct Rename {
     to: String,
     move_answer: bool,
     figures: [Option<skolecas_doc::ViewportBounds>; 2],
+    /// Python-programmet til `from` følger med til `to` (og tilbake ved angre).
+    move_python: bool,
     paired: bool,
     id: u64,
 }
@@ -161,6 +166,9 @@ impl Session {
         if answers.iter().all(|a| a.as_ref().is_some_and(|s| !s.trim().is_empty())) {
             return Err(msg!("answer.mergeConflict"));
         }
+        if self.frame.python.contains_key(from) && self.frame.python.contains_key(to) {
+            return Err(msg!("python.mergeConflict"));
+        }
         let figures = [from, to].map(|l| self.frame.figures.get(l).cloned());
         let old = from.chars().next();
         let paired =
@@ -170,6 +178,7 @@ impl Session {
             to: to.into(),
             move_answer: answers[1].as_ref().is_none_or(|s| s.trim().is_empty()),
             figures,
+            move_python: self.frame.python.contains_key(from),
             paired,
             id: self.document_revision(),
         };
@@ -217,6 +226,12 @@ impl Session {
         {
             self.frame.answers.insert(to.clone(), text);
         }
+        if step.move_python
+            && let Some(program) = self.frame.python.remove(from)
+        {
+            self.frame.python.insert(to.clone(), program);
+            self.frame_revision += 1;
+        }
         if step.figures[0].is_some() || step.figures[1].is_none() {
             if let Some(bounds) = self.frame.figures.remove(from) {
                 self.frame.figures.insert(to.clone(), bounds);
@@ -230,6 +245,9 @@ impl Session {
         let target = if redo { &step.to } else { &step.from };
         if step.move_answer && self.frame.answers.get(target).is_some_and(|a| !a.trim().is_empty())
         {
+            return false;
+        }
+        if step.move_python && self.frame.python.contains_key(target) {
             return false;
         }
         if step.paired

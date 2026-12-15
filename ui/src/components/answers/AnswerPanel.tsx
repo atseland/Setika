@@ -17,7 +17,13 @@ import {
   viewArrived,
   writeAnswer,
 } from "../../answers/answers";
-import type { AnswerRow, AnswerSection, AnswerView, Bounds } from "../../generated/dto";
+import type {
+  AnswerRow,
+  AnswerSection,
+  AnswerView,
+  Bounds,
+  DeliveryPython,
+} from "../../generated/dto";
 import { t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
 import { rowSliderValues } from "../../cas/sliderText";
@@ -101,13 +107,14 @@ export default function AnswerPanel() {
             {t("answers.python")}
           </label>
         </fieldset>
+        <PythonAnswer letter={null} programs={view()?.python ?? []} />
         <Show when={empty() && !view()?.attachSheet && !view()?.attachPython}>
           <p class="hint">{t("answers.none")}</p>
         </Show>
         {/* Etter plass, ikke etter objekt: hver henting gir nye objekter, og svarfeltet eleven
             skriver i (og figuren) skal stå, ikke bygges på nytt. */}
         <For keyed={false} each={view()?.sections ?? []}>
-          {(section) => <Section section={section()} />}
+          {(section) => <Section section={section()} python={view()?.python ?? []} />}
         </For>
         <For each={view()?.orphans ?? []}>
           {(orphan) => (
@@ -147,7 +154,7 @@ async function removeOrphan(letter: string, text: string) {
   });
 }
 
-function Section(props: { section: AnswerSection }) {
+function Section(props: { section: AnswerSection; python: DeliveryPython[] }) {
   const letter = () => props.section.letter;
   return (
     <div class="answer-section" data-letter={letter() ?? ""}>
@@ -177,11 +184,51 @@ function Section(props: { section: AnswerSection }) {
       <Show when={props.section.spaceFigure}>
         <AnswerSpace letter={letter()} />
       </Show>
+      {/* Programmet uten deloppgave står øverst i panelet, ikke her. */}
+      <Show when={letter()}>
+        <PythonAnswer letter={letter()} programs={props.python} />
+      </Show>
       {/* Ett felt per bokstav: får seksjonen en annen bokstav, er det et annet felt. */}
       <Show when={letter()} keyed>
         {(l) => <AnswerField letter={l} saved={props.section.answer ?? ""} />}
       </Show>
     </div>
+  );
+}
+
+/** Koden og utskriften fra siste kjøring, slik PDF-en viser dem (samme modell fra Rust). */
+function PythonAnswer(props: { letter: string | null; programs: DeliveryPython[] }) {
+  const program = () => props.programs.find((p) => p.letter === props.letter);
+  return (
+    <Show when={program()}>
+      {(p) => (
+        <div class="answer-python" data-letter={props.letter ?? ""}>
+          <h4>{t("answers.python")}</h4>
+          <pre class="answer-code">{p().code}</pre>
+          <Show when={p().output}>
+            {(out) => (
+              <>
+                <h4>{t("delivery.output")}</h4>
+                <Show when={p().outdated}>
+                  <p class="hint answer-python-outdated" role="note">
+                    {t("delivery.outputOutdated")}
+                  </p>
+                </Show>
+                <pre class="answer-code answer-output">{out().head.join("\n")}</pre>
+                <Show when={out().omitted > 0}>
+                  <pre class="answer-code answer-omitted">
+                    {t("delivery.outputOmitted", { n: out().omitted })}
+                  </pre>
+                </Show>
+                <Show when={out().tail.length > 0}>
+                  <pre class="answer-code answer-output">{out().tail.join("\n")}</pre>
+                </Show>
+              </>
+            )}
+          </Show>
+        </div>
+      )}
+    </Show>
   );
 }
 

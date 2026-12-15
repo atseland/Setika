@@ -194,7 +194,7 @@ impl Session {
                 && c.panel_state(crate::probability::PANEL).is_none()
         }) && self.tools.document.tools.is_empty()
             && self.perspectives.is_empty()
-            && self.frame.python.as_ref().is_none_or(|p| p.text.trim().is_empty())
+            && self.frame.python.values().all(|p| p.text.trim().is_empty())
             // Elevens svar er innhold, også når merket det hørte til er borte (P4).
             && self.frame.answers.is_empty()
             && !self.frame.attach_sheet && !self.frame.attach_python

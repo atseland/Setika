@@ -1,11 +1,20 @@
 // Python-delappen: to kort med en delelinje mellom. Editoren (programmet, kode og bunnlinje) til
 // venstre, resultatet (Kjør, status, Tøm og utskrift) til høyre. Panelet vises av Workspace; hver
-// oppgave har ett program, og det og filvelgerne går gjennom ../python/store.ts.
+// oppgave har ett program uten deloppgave og ett per deloppgave (velgeren i hodet), med utskriften
+// fra siste kjøring; programmene, utskriften og filvelgerne går gjennom ../python/store.ts.
 //
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
 // editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
 import "../../styles/python.css";
-import { createMemo, createSignal, createUniqueId, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { t } from "../../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../../python/runner";
 import { onPendingEdits, onUnsentEdits } from "../../state/documentScope";
@@ -18,9 +27,13 @@ import {
   openFile,
   pythonRejected,
   pythonSaved,
+  rejectedLetter,
+  type RunState,
   savePython,
+  savePythonRun,
   saveBytes,
 } from "../../python/store";
+import { subtasks } from "../../state";
 import { dismissNotice, warnUser } from "../../state/toast";
 import { logError, reasonText } from "../../backend/transport";
 import { createAnnouncer } from "../../python/announcer";
@@ -67,6 +80,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [waitingFor, setWaitingFor] = createSignal<string | null>(null);
   const [stale, setStale] = createSignal(false);
   const [ranOnce, setRanOnce] = createSignal(false);
+  /** Deloppgaven programmet som vises hører til: bokstaven, eller `""` uten deloppgave. */
+  const [letter, setLetter] = createSignal("");
+  /** Hva Rust har lagret fra siste kjøring av programmet som vises (og om koden er endret siden). */
+  const [runState, setRunState] = createSignal<RunState>({ ran: false, outdated: false });
   /** Navnet programmet har i dokumentet; en åpnet fil beholder ikke sitt eget navn. */
   const fileName = () => MAIN_FILE;
   /** Programmet er hentet fra dokumentet; editoren vises først da. */
@@ -95,8 +112,22 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let pendingCode: string | null = null;
   /** Meldingen om avvist lagring som står framme, så den kan trekkes når lagringen går gjennom. */
   let rejectionNotice: (() => string) | undefined;
-  /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. */
+  /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. Før
+   * programmet uten deloppgave er skrevet, vises et eksempel; et nytt program for en deloppgave er tomt. */
   let mainCode = t("python.example");
+  /** Teksten Rust sist har gitt oss eller tatt imot for programmet som vises; avviker Rust fra den,
+   * er programmet endret utenfra (nytt navn på deloppgaven, angre) og editoren leses inn på nytt. */
+  let known = "";
+  /** Alt programmet har skrevet i kjøringen som pågår eller sist ble ferdig, med elevens svar og
+   * feilmeldingen: det som lagres som utskrift. Figurer og tegningen fra turtle lagres ikke. */
+  let captured = "";
+  let disposed = false;
+  /** Bytte av deloppgave pågår. */
+  let switching = false;
+  const isSwitching = () => switching;
+  /** Teller hver endring og hver lagring; en henting fra Rust som er underveis mens tallet
+   * endres, er foreldet og brukes ikke. */
+  let generation = 0;
   const codeSide = createUniqueId();
   let clock: ReturnType<typeof setInterval> | undefined;
   let figures = 0;
@@ -116,6 +147,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       else if (next === "failed") setPhase("failed");
     },
     output(stream, text) {
+      captured += text;
       setLoading(null);
       lines += (text.match(/\n/g) ?? []).length;
       output.push({ kind: stream, text });
@@ -157,8 +189,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     // Det eleven skriver her, sendes litt senere; lukking skal vente på det.
     checkBeforeClosing();
     runner.start().catch(() => setPhase("failed"));
-    void loadPython().then((program) => {
-      if (program !== null) mainCode = program;
+    // Et utkast Rust avviste før panelet ble bygd opp igjen, hører til en bestemt deloppgave.
+    const start = rejectedLetter() ?? "";
+    setLetter(start);
+    void loadPython(start).then(({ text, run }) => {
+      if (text !== null) mainCode = text;
+      else if (start !== "") mainCode = "";
+      known = text ?? "";
+      setRunState(run);
       setLoaded(true);
       // Et utkast Rust avviste før panelet ble bygd opp igjen, sendes på nytt så feilen vises.
       if (pythonRejected()) void persist();
@@ -171,6 +209,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     });
     const stopTelling = onUnsentEdits(() => pendingCode !== null || pythonRejected());
     return () => {
+      disposed = true;
       stopWaiting();
       stopTelling();
       flushSaves();
@@ -218,7 +257,11 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   async function run() {
     if (busy() || !editor || phase() === "failed") return;
-    const code = editor.getCode();
+    const code = editor.getText(letter()) ?? "";
+    const runLetter = letter();
+    captured = "";
+    // Koden som kjører, skal være lagret før utskriften den gir.
+    flushSaves();
     output.clear();
     announcer.reset();
     setErrorAt(null);
@@ -248,6 +291,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setFinishedIn(took);
     setStoppedAt(result.stoppedAt);
     if (result.error) {
+      // Feilmeldingen er utskriften: Pythons egen tekst, med linjene i elevens kode.
+      const error = result.error.traceback || result.error.message;
+      captured += (captured === "" || captured.endsWith("\n") ? "" : "\n") + error + "\n";
       // Feil i en modul fra Python selv har en fil; linjen der hører ikke til programmet.
       const { file } = result.error;
       const line = file ? null : result.error.line;
@@ -276,6 +322,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       announcer.say(t("python.say.done", { summary: summary() }));
     }
     output.flush();
+    // En stoppet kjøring har ikke skrevet ferdig, så den lagres ikke.
+    if (!result.interrupted) void saveRun(runLetter, code, captured);
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
     if (
       answered &&
@@ -284,6 +332,29 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       editor.focus();
     answered = false;
     setRuns((n) => n + 1);
+  }
+
+  /** Lagre utskriften fra kjøringen under bokstaven den startet på; Rust avgjør om den hører til
+   * koden som står nå. Ligger programmet ikke der lenger (koden tømt, eller deloppgaven gitt nytt
+   * navn mens programmet kjørte), lagres ingenting, og eleven får beskjed. Programmet finnes aldri
+   * igjen ved å sammenligne kode: to deloppgaver kan ha lik kode og hver sin utskrift. */
+  async function saveRun(forLetter: string, code: string, text: string) {
+    if (code === "") return;
+    try {
+      if ((await loadPython(forLetter)).text === null) {
+        if (!disposed) {
+          warnUser(() => t("python.runProgramGone"));
+          // Panelet viser det dokumentet har under bokstaven nå.
+          await syncFromEngine();
+        }
+        return;
+      }
+      const state = await savePythonRun(forLetter, code, text);
+      if (!disposed && letter() === forLetter) setRunState(state);
+    } catch (reason) {
+      logError(reason);
+      warnUser(() => t("python.runNotStored", { reason: reasonText(reason) }));
+    }
   }
 
   function summary() {
@@ -303,6 +374,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   }
 
   function answer(line: string) {
+    captured += `${line}\n`;
     output.push({ kind: "answer", text: `${line}\n` });
     lines += 1;
     answered = true;
@@ -317,7 +389,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     queueMicrotask(() => editor?.goToLine(line));
   }
 
-  function onEdit(_key: string, text: string) {
+  function onEdit(key: string, text: string) {
+    // Bare programmet som vises: editoren husker de andre og sender ikke endringer for dem.
+    if (key !== letter()) return;
+    generation++;
     if (ranOnce() && !busy()) setStale(true);
     setSaved(false);
     clearTimeout(saveTimer);
@@ -338,8 +413,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Send programmet til oppgaven. Avvises det, blir utkastet stående i panelet, med markering og
    * melding, og sendes på nytt ved neste endring eller lagring. */
   async function persist() {
+    generation++;
     try {
-      await savePython(mainCode);
+      const state = await savePython(letter(), mainCode);
+      generation++;
+      known = mainCode;
+      if (state && !disposed) setRunState(state);
     } catch (reason) {
       logError(reason);
       setRejected(true);
@@ -368,10 +447,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     () => {
       if (!loaded()) return undefined as unknown as EditorDocument;
       return {
-        key: "",
+        key: letter(),
         text: mainCode,
         python: true,
-        label: `${t("python.editor")}, ${fileName()}`,
+        label: letterLabel(letter())
+          ? `${t("python.editor")}, ${letterLabel(letter())}`
+          : `${t("python.editor")}, ${fileName()}`,
       };
     },
     {
@@ -379,6 +460,89 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       equals: (a: EditorDocument | undefined, b: EditorDocument | undefined) =>
         a?.key === b?.key && a?.label === b?.label,
     },
+  );
+
+  const letterLabel = (l: string) => (l === "" ? "" : `${l})`);
+
+  /** Deloppgavene velgeren tilbyr: ingen, de som finnes, den som vises og neste ledige. */
+  const choices = createMemo(() => {
+    const found = subtasks().groups.flatMap((g) => (g.letter ? [g.letter] : []));
+    const all = new Set([...found, letter()].filter((l) => l !== ""));
+    const next = subtasks().next;
+    if (next) all.add(next);
+    return [...all].sort();
+  });
+
+  /** Bytt til programmet til en annen deloppgave. Det som er skrevet, lagres først, så ingenting
+   * går tapt; er det avvist (for stort), blir eleven stående. */
+  async function chooseLetter(next: string) {
+    if (next === letter() || busy() || switching || !loaded()) return;
+    switching = true;
+    try {
+      let program: Awaited<ReturnType<typeof loadPython>>;
+      // Eleven kan skrive videre mens lagringen og innlesingen venter; det som kommer til, lagres
+      // også før programmet byttes. Ingenting kastes.
+      for (;;) {
+        flushSaves();
+        try {
+          await pythonSaved();
+        } catch {
+          return;
+        }
+        program = await loadPython(next);
+        if (pendingCode === null) break;
+      }
+      // Editoren husker teksten og angreloggen til programmet den viste sist; her leses det på nytt.
+      editor?.forget(next);
+      mainCode = program.text ?? (next === "" ? t("python.example") : "");
+      known = program.text ?? "";
+      setRunState(program.run);
+      output.clear();
+      captured = "";
+      setErrorAt(null);
+      setStale(false);
+      setRanOnce(false);
+      if (phase() === "done" || phase() === "error" || phase() === "stopped") setPhase("ready");
+      setLetter(next);
+      announcer.say(
+        next === "" ? t("python.say.noSubtask") : t("python.say.subtask", { letter: next }),
+      );
+    } catch (reason) {
+      logError(reason);
+      announcer.alert(reasonText(reason));
+    } finally {
+      switching = false;
+    }
+  }
+
+  // Et nytt navn på deloppgaven, eller angre av det, flytter programmet i dokumentet. Er det endret
+  // utenfra mens eleven ikke har skrevet noe nytt, leses det inn på nytt, så neste lagring ikke
+  // skriver programmet tilbake under det gamle navnet.
+  async function syncFromEngine() {
+    if (!loaded() || busy() || switching || pendingCode !== null) return;
+    const forLetter = letter();
+    const seen = generation;
+    try {
+      const stored = await loadPython(forLetter);
+      if (disposed || isSwitching() || seen !== generation || forLetter !== letter()) return;
+      setRunState(stored.run);
+      if ((stored.text ?? "") === known) return;
+      known = stored.text ?? "";
+      mainCode = stored.text ?? (forLetter === "" ? t("python.example") : "");
+      editor?.setText(forLetter, mainCode);
+      output.clear();
+      setRanOnce(false);
+      setStale(false);
+    } catch (reason) {
+      logError(reason);
+    }
+  }
+  createEffect(
+    () =>
+      subtasks()
+        .groups.map((g) => g.letter)
+        .join(","),
+    () => void syncFromEngine(),
   );
 
   /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */
@@ -487,7 +651,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     try {
       const file = await openFile();
       if (!file || !editor) return;
-      editor.setCode(file.text);
+      editor.setText(letter(), file.text);
       output.clear();
       setStale(false);
       setRanOnce(false);
@@ -500,7 +664,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Lagre programmet som .py gjennom filvelgeren. */
   function exportShown() {
     if (!editor) return;
-    exportFile(fileName(), editor.getCode()).then(
+    exportFile(fileName(), editor.getText(letter()) ?? "").then(
       (done) => done && setSaved(true),
       (reason) => announcer.alert(reasonText(reason)),
     );
@@ -523,6 +687,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       data-phase={phase()}
       data-runs={runs()}
       data-rejected={rejected() ? "" : undefined}
+      data-subtask={letter()}
+      data-outdated={runState().outdated ? "" : undefined}
       data-packages={packages().join(",")}
       data-layout={settings.layout()}
       data-full={full() ? "" : undefined}
@@ -535,7 +701,33 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       <div class="kort python-code-card" id={codeSide}>
         <div class="korthode python-head">
           <span class="python-program-name">{fileName()}</span>
+          <label class="python-subtask">
+            <span class="visually-hidden">{t("python.subtask")}</span>
+            <span class="velg">
+              <select
+                class="felt tekst"
+                value={letter()}
+                disabled={busy() || !loaded()}
+                onChange={(e) => void chooseLetter(e.currentTarget.value)}
+              >
+                <option value="">{t("python.subtask.none")}</option>
+                <For each={choices()}>
+                  {(l) => (
+                    <option value={l} selected={l === letter()}>
+                      {l})
+                    </option>
+                  )}
+                </For>
+              </select>
+              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </label>
           <span class="python-strip-gap" />
+          <Show when={runState().outdated}>
+            <span class="statuschip python-outdated">{t("python.run.outdated")}</span>
+          </Show>
           <Show when={rejected()}>
             <span class="statuschip feil">{t("python.file.rejected")}</span>
           </Show>

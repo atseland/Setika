@@ -57,6 +57,7 @@ mod polyline_scale;
 mod probability_posts;
 mod python;
 mod python_graphics;
+mod python_subtasks;
 mod regression_view;
 mod roundtrip;
 mod row_sliders;
