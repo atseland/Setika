@@ -1365,6 +1365,10 @@ pub fn solve_form(written: &str, args: &[crate::Expr]) -> Option<String> {
                 unknowns.extend(items);
             }
             Expr::Symbol(_) => unknowns.push(e),
+            // `NLøs(x^2 = 4; x, x < 3, x > 0)`: ulikheter er betingelser, ikke tallgrenser. En
+            // likning her kan være en startverdi (`x = 2`), så den gir ingen omskriving.
+            Expr::Equation { .. } => return None,
+            _ if is_condition(e) => equations.push(e),
             _ => bounds.push(e),
         }
     }

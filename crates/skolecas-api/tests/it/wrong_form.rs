@@ -221,6 +221,12 @@ fn f2_search_bounds_after_the_semicolon_are_kept_or_the_example_is_left_out() {
         let error = diagnosis(&[row]);
         assert!(error["params"]["example"].is_null(), "{row}: {error}");
     }
+    // Ulikheter etter semikolonet er betingelser, ikke tallgrenser (kontroll W31, F5).
+    let error = diagnosis(&["NLøs(x^2 = 4; x, x < 3, x > 0)"]);
+    if let Some(example) = error["params"]["example"].as_str() {
+        assert!(!example.contains("3 <= x"), "{example}");
+        assert_eq!(answer(&[example]), "x = 2", "{example}");
+    }
 }
 
 /// F3: formen for et søkeområde har ingen tall eleven ikke ga, og forslaget beholder løsningene.
