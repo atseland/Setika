@@ -267,7 +267,11 @@ fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
         }
         // En sirkel eller et kjeglesnitt skrevet som likning: motoren finner sentrum.
         Built::Expression(equation @ Expr::Equation { .. }) => {
-            skolecas_cas::space_measure("Sentrum", std::slice::from_ref(equation)).ok().flatten()
+            let center = commands::of(commands::Owner::Construction)
+                .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
+            skolecas_cas::space_measure(center.name(), std::slice::from_ref(equation))
+                .ok()
+                .flatten()
         }
         _ => None,
     }
