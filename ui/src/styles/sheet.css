@@ -391,3 +391,17 @@ dialog:has(.stats) .dialog-subtitle {
   width: 100%;
   font-family: var(--font-tekst);
 }
+
+/* Lav flate (tokens.css): knappene og feltene følger `mal-min`; luften mellom dem krymper, så flere
+   rader av rutenettet står synlige (verktøylinja, navneboksen og formellinjen). */
+@media (max-height: 680px) {
+  .sheet-tools {
+    gap: 6px;
+    padding: 6px 12px;
+  }
+
+  .sheet-bar {
+    gap: 6px;
+    padding: 8px 12px;
+  }
+}

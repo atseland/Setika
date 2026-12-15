@@ -196,3 +196,31 @@
   justify-content: center;
   font-size: 18px;
 }
+
+/* Lav flate (tokens.css): Egenskaper er en dialog, og rulleområdet får mer av høyden når luften og
+   målene krymper. Klikkmålene følger `mal-min` (36 px som minst). */
+@media (max-height: 680px) {
+  .egenskaper-innhold {
+    gap: 8px;
+    padding: 8px 16px;
+  }
+
+  .egenskaper .dialog-tab {
+    gap: 8px;
+  }
+
+  .egenskaper .dialog-tabs.segment [role="tab"],
+  .egenskaper-fot .primar {
+    min-height: var(--mal-min);
+  }
+
+  .egenskaper .field-row input:not([type="color"], [type="range"]),
+  .egenskaper .field-row select {
+    height: var(--mal-min);
+    min-height: var(--mal-min);
+  }
+
+  .egenskaper-fot {
+    padding: 8px 16px;
+  }
+}

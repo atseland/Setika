@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cropToPng, decodePng } from "./png.mjs";
-import { assertWebviewVisible, casSet, MOD, startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, casSet, MOD, resizeWindow, startApp, SHOTS } from "./app.mjs";
 
 const dir = path.resolve(process.argv[2] ?? path.join(SHOTS, "ui-review"));
 mkdirSync(dir, { recursive: true });
@@ -73,50 +73,6 @@ async function step(name, fn) {
     failed.push(name);
     console.error(`steg ${name} feilet: ${error.message}`);
   }
-}
-
-/** Vindusstørrelsen fra UI_REVIEW_SIZE: først WebDriver, så Tauri-vinduet selv. */
-async function resize(spec) {
-  const [width, height] = spec.split("x").map(Number);
-  const inner = () => b.execute(() => [window.innerWidth, window.innerHeight]);
-  const ok = async () => {
-    const [w, h] = await inner();
-    return Math.abs(w - width) <= 2 && Math.abs(h - height) <= 2;
-  };
-  try {
-    await b.setWindowSize(width, height);
-  } catch (error) {
-    console.log(`setWindowSize virker ikke: ${error.message}`);
-  }
-  await b.pause(500);
-  // setWindowSize gjelder ytre størrelse (med tittellinje); legg til det som mangler i innerflaten.
-  const [iw, ih] = await inner();
-  console.log(`etter setWindowSize: ${iw}x${ih}`);
-  if (!(await ok())) {
-    await b.setWindowSize(width + (width - iw), height + (height - ih));
-    await b.pause(500);
-  }
-  if (!(await ok())) {
-    try {
-      await b.execute(
-        (w, h) =>
-          window.__TAURI_INTERNALS__.invoke("plugin:window|set_size", {
-            label: window.__TAURI_INTERNALS__.metadata?.currentWindow?.label ?? "main",
-            value: { Logical: { width: w, height: h } },
-          }),
-        width,
-        height,
-      );
-    } catch (error) {
-      console.log(`Tauri-vinduet kan ikke endres: ${String(error.message).split("\n")[0]}`);
-    }
-    await b.pause(800);
-  }
-  const [w, h] = await inner();
-  console.log(
-    `vindusstørrelse: ønsket ${width}x${height}, faktisk innerWidth x innerHeight ${w}x${h}`,
-  );
-  if (!(await ok())) console.error("vindusstørrelsen ble ikke som ønsket");
 }
 
 /** Klikk i et felt, bytt innholdet og forlat feltet (commit på change). */
@@ -447,7 +403,7 @@ try {
     b.execute((t) => document.documentElement.dataset.theme === t, scheme),
   );
   if (process.env.UI_REVIEW_SIZE) {
-    await resize(process.env.UI_REVIEW_SIZE);
+    await resizeWindow(b, process.env.UI_REVIEW_SIZE);
     await b.pause(500);
   }
   const names = (
