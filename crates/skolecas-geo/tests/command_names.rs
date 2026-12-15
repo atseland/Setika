@@ -156,7 +156,7 @@ fn no_object_name_makes_a_document_unreadable() {
 #[test]
 fn built_in_names_give_the_reserved_name_error() {
     // `e` og `ln` ga «en likning må inneholde x eller y» (E22, L3-C-5).
-    let mut c = Construction::new();
+    let c = Construction::new();
     for line in ["ln = 2", "e = 3", "sqrt = 4", "pi = 3"] {
         let err = c.parse(line).expect_err(line);
         assert_eq!(err.message.code, "parse.reservedName", "{line}");

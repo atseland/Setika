@@ -213,7 +213,7 @@ fn a_built_in_name_cannot_be_given_a_value_with_equals() {
     for typed in ["sqrt = 4", "ln = 2", "sin = 3", "e = 3", "pi = 3"] {
         match s.cas_eval(1, typed, CasMode::Exact) {
             CasResult::Error { error, .. } => {
-                assert_eq!(error.code, "parse.reservedName", "{typed}")
+                assert_eq!(error.code, "parse.reservedName", "{typed}");
             }
             CasResult::Ok { .. } => panic!("{typed} ble godtatt"),
         }
