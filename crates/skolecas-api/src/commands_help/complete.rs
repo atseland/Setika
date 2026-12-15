@@ -213,9 +213,21 @@ pub(super) fn search_score(entry: &Entry, query: &str, language: Language) -> Op
             }
         })
         .max();
-    named.or_else(|| fold(entry.description(language)).contains(query).then_some(20)).or_else(
-        || entry.names.iter().filter_map(|n| score(n, query, query, true)).max().map(|_| 10),
-    )
+    // Søkeordene er valgt for hånd, så de teller mer enn et tilfeldig treff i teksten.
+    let termed = entry
+        .terms
+        .iter()
+        .filter_map(|t| {
+            let folded = fold(t);
+            if folded.starts_with(query) { Some(55) } else { folded.contains(query).then_some(40) }
+        })
+        .max();
+    named
+        .or(termed)
+        .or_else(|| fold(entry.description(language)).contains(query).then_some(20))
+        .or_else(|| {
+            entry.names.iter().filter_map(|n| score(n, query, query, true)).max().map(|_| 10)
+        })
 }
 
 /// Hvor langt framme et navn står blant de nylig brukte gir et tillegg.

@@ -31,6 +31,7 @@ fn translate(input: &str, export: bool) -> Option<String> {
                         SheetOp::Or => "OR",
                         SheetOp::Round => "ROUND",
                         SheetOp::Sum => "SUM",
+                        SheetOp::SumProduct => "SUMPRODUCT",
                         SheetOp::Mean => "AVERAGE",
                         SheetOp::Min => "MIN",
                         SheetOp::Max => "MAX",
@@ -476,6 +477,14 @@ mod tests {
         assert_eq!(
             translate(r#"Hvis(A1>2;avrund(A1;1);A1>1;"a,b";A1>0;1;0)"#, true).as_deref(),
             Some(r#"IF(A1>2,ROUND(A1,1),IF(A1>1,"a,b",IF(A1>0,1,0)))"#)
+        );
+        // Både det norske og det engelske navnet blir SUMPRODUCT, med komma mellom områdene.
+        for written in ["SummerProdukt(A1:A4; B1:B4)", "sumproduct(A1:A4; B1:B4)"] {
+            assert_eq!(translate(written, true).as_deref(), Some("SUMPRODUCT(A1:A4, B1:B4)"));
+        }
+        assert_eq!(
+            translate("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)", false).as_deref(),
+            Some("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)")
         );
     }
 }

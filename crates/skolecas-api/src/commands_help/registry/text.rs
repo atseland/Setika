@@ -49,7 +49,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The inverse matrix. Singular matrices have none.",
         ],
         &[ex(C | K, "Invers([[1, 2], [3, 4]])")],
-    ),
+    )
+    .terms(&["omvendt", "omvendt matrise"]),
     command(
         Category::Algebra,
         &["Transponer", "Transpose"],
@@ -199,7 +200,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Term number n of a geometric sequence with first term a1 and ratio k.",
         ],
         &[ex(SYM, "GeometriskLedd(3, 2, 5)")],
-    ),
+    )
+    .terms(&["rente", "renter", "rentesrente", "sparing", "interest", "savings"]),
     command(
         Category::Lists,
         &["GeometriskSum", "GeometricSum"],
@@ -210,7 +212,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The sum of the first n terms of a geometric series; with n = ∞ the sum when |k| < 1.",
         ],
         &[ex(SYM, "GeometriskSum(1, 2, 10)"), ex(SYM, "GeometriskSum(1, 1/2, ∞)"), ex(C | K, "GeometriskSum(a, k, n)")],
-    ),
+    )
+    .terms(&["rente", "renter", "lån", "annuitet", "annuitetslån", "sparing", "interest", "loan", "savings"]),
     command(
         Category::Algebra,
         &["Prosent", "Percent"],
@@ -232,7 +235,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The growth factor of a percentage change; a negative percentage is a decrease.",
         ],
         &[ex(SYM, "Vekstfaktor(-15)")],
-    ),
+    )
+    .terms(&["rente", "renter", "rentesrente", "lån", "sparing", "interest", "loan", "savings"]),
     command(
         Category::Algebra,
         &["ProsentFraVekstfaktor", "PercentFromFactor"],

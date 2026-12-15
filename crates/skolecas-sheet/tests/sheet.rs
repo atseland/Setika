@@ -611,3 +611,148 @@ fn e44_interval_text() {
     s.set(at("A1"), "[0,5, 1>", &EmptyEnv);
     assert!(matches!(s.value(at("A1")), Value::Error(CellError::Syntax(_))));
 }
+
+fn error_of(formula: &str, data: &[(&str, &str)]) -> CellError {
+    match eval(formula, data) {
+        Value::Error(e) => e,
+        other => panic!("{formula}: {other:?}"),
+    }
+}
+
+#[test]
+fn sum_product_of_a_frequency_table() {
+    let table = [
+        ("A1", "1"),
+        ("A2", "2"),
+        ("A3", "3"),
+        ("A4", "4"),
+        ("B1", "3"),
+        ("B2", "5"),
+        ("B3", "2"),
+        ("B4", "1"),
+    ];
+    // 1·3 + 2·5 + 3·2 + 4·1 = 23, med 11 observasjoner.
+    for f in [
+        "=SummerProdukt(A1:A4; B1:B4)",
+        "=SUMMERPRODUKT(A1:A4, B1:B4)",
+        "=SumProduct(A1:A4; B1:B4)",
+        "=sumproduct(A1:A4; B1:B4)",
+    ] {
+        assert_number(f, &table, 23.0);
+    }
+    assert_number("=SummerProdukt(A1:A4; B1:B4) / Summer(B1:B4)", &table, 23.0 / 11.0);
+    // Tre områder, og én celle som område.
+    assert_number("=SummerProdukt(A1:A4; B1:B4; B1:B4)", &table, 3.0 + 50.0 + 18.0 + 4.0);
+    assert_number("=SummerProdukt(A1; B1)", &table, 3.0);
+    // Områdene kan ligge ved siden av hverandre i flere kolonner.
+    assert_number("=SummerProdukt(A1:B2; A3:B4)", &table, 22.0);
+}
+
+#[test]
+fn sum_product_keeps_positions_when_cells_are_empty_or_text() {
+    // Den tomme cellen A2 er 0 og flytter ikke vektene: 1·2 + 0·5 + 3·4 = 14, ikke 1·2 + 3·5.
+    let data = [("A1", "1"), ("A3", "3"), ("B1", "2"), ("B2", "5"), ("B3", "4")];
+    assert_number("=SummerProdukt(A1:A3; B1:B3)", &data, 14.0);
+    // Vekten mangler for den siste verdien.
+    let data = [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "2"), ("B2", "5")];
+    assert_number("=SummerProdukt(A1:A3; B1:B3)", &data, 12.0);
+    // Overskrifter er tekst og teller som 0, slik `Summer` hopper over dem.
+    let data =
+        [("A1", "Verdi"), ("A2", "2"), ("A3", "3"), ("B1", "Frekvens"), ("B2", "5"), ("B3", "4")];
+    assert_number("=SummerProdukt(A1:A3; B1:B3)", &data, 22.0);
+    // Tekst i bare det ene området.
+    let data = [("A1", "2"), ("A2", "tekst"), ("B1", "5"), ("B2", "7")];
+    assert_number("=SummerProdukt(A1:A2; B1:B2)", &data, 10.0);
+    // Helt tomme områder og nuller gir 0.
+    assert_number("=SummerProdukt(A1:A3; B1:B3)", &[], 0.0);
+    assert_number(
+        "=SummerProdukt(A1:A2; B1:B2)",
+        &[("A1", "0"), ("A2", "0"), ("B1", "4"), ("B2", "9")],
+        0.0,
+    );
+    // Negative tall og desimaltall.
+    assert_number(
+        "=SummerProdukt(A1:A2; B1:B2)",
+        &[("A1", "-2"), ("A2", "0.5"), ("B1", "3"), ("B2", "4")],
+        -4.0,
+    );
+}
+
+#[test]
+fn sum_product_errors() {
+    let data = [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "4"), ("B2", "5"), ("B3", "6")];
+    // Ulik størrelse: meldingen sier hvilke områder det gjelder.
+    for f in [
+        "=SummerProdukt(A1:A3; B1:B2)",
+        "=SummerProdukt(A1:A2; B1:B3)",
+        "=SummerProdukt(A1:B2; A1:A4)",
+    ] {
+        let e = error_of(f, &data);
+        assert_eq!(e.code(), "#VERDI", "{f}");
+        assert_eq!(e.message().code, "cell.sumProductShape", "{f}");
+        assert!(e.message().params.contains_key("first"), "{f}");
+        assert!(e.message().params.contains_key("second"), "{f}");
+    }
+    // Samme antall celler, men ulik form.
+    assert_eq!(
+        error_of("=SummerProdukt(A1:A4; A1:B2)", &data).message().code,
+        "cell.sumProductShape"
+    );
+    // Bare ett område, og noe som ikke er et område.
+    assert_eq!(error_of("=SummerProdukt(A1:A3)", &data).code(), "#VERDI");
+    assert_eq!(error_of("=SummerProdukt(A1:A3; 2)", &data).message().code, "cell.sumProductArea");
+    assert_eq!(
+        error_of("=SummerProdukt(A1:A3; A1+1)", &data).message().code,
+        "cell.sumProductArea"
+    );
+    // En feilcelle gir feil, også der den andre cellen er tom.
+    let with_error = [("A1", "1"), ("B1", "2"), ("B2", "=1/0"), ("A3", "3"), ("B3", "4")];
+    assert_eq!(code_of("=SummerProdukt(A1:A3; B1:B3)", &with_error), "#DIV/0");
+    assert_eq!(code_of("=SummerProdukt(B1:B3; A1:A3)", &with_error), "#DIV/0");
+    // For stort til et tall.
+    let big = [("A1", "1e200"), ("B1", "1e200")];
+    assert_eq!(code_of("=SummerProdukt(A1; B1)", &big), "#TALL");
+}
+
+fn code_of(formula: &str, data: &[(&str, &str)]) -> &'static str {
+    error_of(formula, data).code()
+}
+
+#[test]
+fn sum_product_follows_edits() {
+    let mut s = sheet(&[
+        ("A1", "1"),
+        ("A2", "2"),
+        ("B1", "3"),
+        ("B2", "4"),
+        ("C1", "=SummerProdukt(A1:A2; B1:B2)"),
+    ]);
+    assert_eq!(num(&s, "C1"), 11.0);
+    s.set(at("B2"), "10", &EmptyEnv);
+    assert_eq!(num(&s, "C1"), 23.0);
+    s.set(at("A2"), "", &EmptyEnv);
+    assert_eq!(num(&s, "C1"), 3.0);
+    s.set(at("A2"), "tekst", &EmptyEnv);
+    assert_eq!(num(&s, "C1"), 3.0);
+    s.set(at("B1"), "=1/0", &EmptyEnv);
+    assert_eq!(code(&s, "C1"), "#DIV/0");
+}
+
+#[test]
+fn unknown_function_suggests_a_helper_column() {
+    for f in [
+        "=Foo(1)",
+        "=SUMIF(A1:A3; 1)",
+        "=SummerHvis(A1:A3; 1)",
+        "=VLOOKUP(1; A1:B3; 2)",
+        "=1 + Produkt(A1:A3)",
+    ] {
+        let e = error_of(f, &[]);
+        assert_eq!(e.code(), "#NAVN?", "{f}");
+        assert_eq!(e.message().code, "cell.unknownFunction", "{f}");
+        assert!(e.message().params.contains_key("name"), "{f}");
+    }
+    // Et ukjent navn som ikke er et kall har den vanlige meldingen.
+    assert_eq!(error_of("=ukjent + 1", &[]).code(), "#NAVN?");
+    assert_ne!(error_of("=ukjent + 1", &[]).message().code, "cell.unknownFunction");
+}

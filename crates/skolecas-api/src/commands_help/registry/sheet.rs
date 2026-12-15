@@ -61,6 +61,18 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Sheet,
+        &["SummerProdukt", "SumProduct"],
+        &[f(S, &["Område", "Område", "…"])],
+        [
+            "Ganger tilsvarende celler i områdene og legger sammen produktene, for eksempel verdi ganger frekvens. Områdene må være like store.",
+            "Gongar tilsvarande celler i områda og legg saman produkta, til dømes verdi gonger frekvens. Områda må vere like store.",
+            "Multiplies the matching cells in the ranges and adds the products, for example value times frequency. The ranges must be the same size.",
+        ],
+        &[ex(S, "SummerProdukt(B2:B6; C2:C6)")],
+    )
+    .terms(&["vektet sum", "vektet snitt", "frekvenstabell", "weighted", "frequency table"]),
+    command(
+        Category::Sheet,
         &["Hvis", "If", "if"],
         &[f(KF | S, &["Vilkår", "Hvis sant"]), f(KF | S, &["Vilkår", "Hvis sant", "Hvis usant"])],
         [
@@ -69,5 +81,6 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Chooses between two values depending on whether a condition is true.",
         ],
         &[ex(KF | S, "Hvis(3 > 2, 10, 20)")],
-    ),
+    )
+    .terms(&["stykkevis", "stykkevis funksjon", "piecewise", "tilfeller", "grenvis"]),
 ];

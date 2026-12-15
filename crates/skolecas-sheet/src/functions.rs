@@ -2,6 +2,7 @@
 
 use skolecas_expr::msg;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 use skolecas_expr::commands::{self, Op, Owner};
 use skolecas_expr::{BinaryOp, BindVar, Env, EvalError, Expr, RelOp, UnaryOp, eval_f64};
@@ -13,7 +14,7 @@ use crate::refs::{CellRange, CellRef};
 use crate::scan::RANGE;
 use crate::sheet::{Sheet, Value, parse_number};
 use crate::statistics::{Comparison, approx};
-use skolecas_num::exact;
+use skolecas_num::exact::{self, Exact};
 
 /// Likhet, skrevet om fra `=`.
 pub(crate) const EQUALS: &str = "CellEquals";
@@ -284,6 +285,7 @@ impl<'a> Scope<'a> {
                 let factor = 10f64.powi(places as i32);
                 Ok((n * factor).round() / factor)
             }
+            Function::SumProduct => self.sum_product(args),
             Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
             Function::Stdev
             | Function::StdevSample
@@ -322,6 +324,68 @@ impl<'a> Scope<'a> {
             Function::Max => all.max,
             _ => unreachable!("håndtert i apply"),
         })
+    }
+
+    /// `SummerProdukt(A1:A5; B1:B5)`: summen av produktene av tilsvarende celler. Områdene må ha
+    /// samme form. En tom celle og en tekst teller som 0, som `Summer` hopper over dem, men
+    /// posisjonene beholdes, så en tom celle ikke forskyver vektene. En feilcelle gir feil.
+    fn sum_product(&self, args: &[Expr]) -> Result<f64, EvalError> {
+        if args.len() < 2 {
+            return Err(EvalError::Arity("SummerProdukt".into()));
+        }
+        let mut ranges = Vec::with_capacity(args.len());
+        for arg in args {
+            let Some(range) = range_argument(arg) else {
+                return Ok(self.fail(CellError::Value(msg!("cell.sumProductArea"))));
+            };
+            ranges.push(range);
+        }
+        let shape = |r: CellRange| (r.width(), r.height());
+        if let Some(other) = ranges.iter().find(|r| shape(**r) != shape(ranges[0])) {
+            return Ok(self.fail(CellError::Value(msg!(
+                "cell.sumProductShape",
+                first = ranges[0].to_string(),
+                second = other.to_string()
+            ))));
+        }
+        let width = u32::from(ranges[0].width());
+        // Bare celler med et tall i alle områdene gir et ledd som ikke er 0.
+        let mut products: Option<BTreeMap<u32, f64>> = None;
+        for range in ranges {
+            let mut numbers = BTreeMap::new();
+            self.sheet.for_each_cell(range, |c, v| match v {
+                Value::Number(n) => {
+                    let row = u32::from(c.row() - range.start().row());
+                    let col = u32::from(c.col() - range.start().col());
+                    numbers.insert(row * width + col, *n);
+                }
+                Value::Error(e) => _ = self.fail(e.clone()),
+                _ => {}
+            });
+            products = Some(match products {
+                None => numbers,
+                Some(mut so_far) => {
+                    so_far.retain(|at, p| {
+                        numbers.get(at).is_some_and(|n| {
+                            *p *= n;
+                            true
+                        })
+                    });
+                    so_far
+                }
+            });
+        }
+        if self.failed().is_some() {
+            return Ok(f64::NAN);
+        }
+        let mut sum = Exact::default();
+        for p in products.into_iter().flat_map(BTreeMap::into_values) {
+            if !p.is_finite() {
+                return Ok(self.fail(CellError::Num));
+            }
+            sum.add(p);
+        }
+        Ok(sum.value())
     }
 
     /// Varians og standardavvik.
@@ -584,7 +648,10 @@ fn split_criterion(s: &str) -> (Comparison, &str) {
 
 pub(crate) fn eval_error(e: EvalError) -> CellError {
     match e {
-        EvalError::UnknownSymbol(_) | EvalError::UnknownFunction(_) => CellError::Name(e.message()),
+        EvalError::UnknownFunction(name) => {
+            CellError::Name(msg!("cell.unknownFunction", name = name))
+        }
+        EvalError::UnknownSymbol(_) => CellError::Name(e.message()),
         EvalError::Arity(_) | EvalError::NotNumeric | EvalError::Cross => {
             CellError::Value(e.message())
         }
