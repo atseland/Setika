@@ -229,3 +229,41 @@ fn a_line_equation_keeps_its_ten_digits() {
     crate::common::make(&mut s, "l := Linje(A, B)");
     assert_eq!(object_value(&mut s, "l").text, "y = 0.0625x");
 }
+
+/// E38 (28): en mantisse som alt står på standardform i svaret (`3.435973837*10^10`) rundes til
+/// like mange gjeldende siffer som desimalene (tre), ikke til n desimaler (fire gjeldende siffer).
+#[test]
+fn a_mantissa_on_standard_form_gets_n_significant_digits() {
+    let mut s = Session::new();
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.44*10^10");
+    assert_eq!(shown(&mut s, "-2^35", CasMode::Numeric), "-3.44*10^10");
+    assert_eq!(shown(&mut s, "1.5^70", CasMode::Exact), "2.12*10^12");
+    assert_eq!(shown(&mut s, "2^100", CasMode::Numeric), "1.27*10^30");
+    // Samme regel som en liten verdi: fra standardformen til tre gjeldende siffer.
+    assert_eq!(shown(&mut s, "1/30000000", CasMode::Numeric), "3.33*10^-8");
+    // Eksakte svar rundes ikke.
+    assert_eq!(shown(&mut s, "2^40", CasMode::Exact), "1099511627776");
+    // Rett under og rett over en grense: 9.994 gir 9.99, 9.995 gir 1 med eksponenten én opp.
+    assert_eq!(shown(&mut s, "Numerisk(99940000000000000000000.0)", CasMode::Exact), "9.99*10^22");
+    assert_eq!(shown(&mut s, "Numerisk(99950000000000000000000.0)", CasMode::Exact), "1*10^23");
+    assert_eq!(shown(&mut s, "Numerisk(-99950000000000000000000.0)", CasMode::Exact), "-1*10^23");
+    // Rader som ber om siffer selv, beholder dem.
+    assert_eq!(shown(&mut s, "Numerisk(2^35; 10)", CasMode::Exact), "3.435973837*10^10");
+    assert_eq!(shown(&mut s, "Standardform(2^35; 5)", CasMode::Exact), "3.436*10^10");
+}
+
+#[test]
+fn a_chosen_number_of_decimals_gives_that_many_digits_in_the_mantissa() {
+    let mut s = with_decimals(6);
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.43597*10^10");
+    let mut s = with_decimals(1);
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3*10^10");
+    let mut s = with_decimals(0);
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3*10^10");
+    // Ti gjeldende siffer, valgt eksplisitt, gir hele mantissen.
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
+    s.set_settings(settings);
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.435973837*10^10");
+}

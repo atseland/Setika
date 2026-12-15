@@ -19,6 +19,7 @@ export function ResultFormula(props: { line: ResultLine; space?: string; wrap?: 
       latex={`${props.space ?? ""}${sign().latex} ${props.line.value.latex}`}
       text={props.line.value.text}
       lead={sign().lead}
+      approximate={props.line.sign === "approx"}
       wrap={props.wrap}
     />
   );

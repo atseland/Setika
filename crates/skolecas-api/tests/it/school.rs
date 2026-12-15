@@ -146,6 +146,53 @@ fn approximate_answers_are_spoken() {
     }
 }
 
+/// Raden slik grensesnittet leser den opp: svaret og hver ekstra `≈`-linje, med flagget som sier
+/// at tallet er avrundet.
+fn spoken_row(s: &mut Session, line: &str, mode: CasMode, lang: skolecas_api::Language) -> String {
+    use skolecas_api::ResultSign::Approx;
+    let n = s.cas_rows().len() + 1;
+    let CasResult::Ok { row } = s.cas_eval(n, line, mode) else { panic!("{line}") };
+    let output = row.output.clone().unwrap_or_else(|| panic!("{line}: {:?}", row.error));
+    let mut texts = vec![output.text];
+    let mut approx = vec![row.result.first().is_some_and(|l| l.sign == Approx)];
+    for extra in row.result.iter().skip(1).filter(|l| l.sign == Approx) {
+        texts.push(extra.value.text.clone());
+        approx.push(true);
+    }
+    s.a11y_speech_as(&texts, &approx, lang).join(", ")
+}
+
+/// E66: en rad som viser et avrundet svar leses med «omtrent», og tallet er det som vises (tre
+/// desimaler som standard), ikke det lange tallet.
+#[test]
+fn rounded_answers_are_read_as_approximately_equal() {
+    use skolecas_api::Language::{En, Nb, Nn};
+    for (lang, approx) in
+        [(Nb, "er omtrent lik"), (Nn, "er om lag lik"), (En, "is approximately equal to")]
+    {
+        let mut s = Session::new();
+        let said = spoken_row(&mut s, "Løs(x^3 + x = 1)", CasMode::Exact, lang);
+        assert_eq!(said, format!("x {approx} 0.682"), "{lang:?}");
+        // Flere løsninger: hver får «omtrent».
+        let said = spoken_row(&mut s, "Løs(x^2 = 2)", CasMode::NSolve, lang);
+        assert_eq!(said.matches(approx).count(), 2, "{said}");
+        assert!(said.contains("1.414") && !said.contains("1.4142"), "{said}");
+        // Eksakt visning leses som før, med desimalformen som ekstra linje.
+        let said = spoken_row(&mut s, "sin(1)", CasMode::Exact, lang);
+        assert!(said.ends_with(&format!(", {approx} 0.841")), "{lang:?}: {said}");
+        assert!(!said.starts_with(approx), "{said}");
+        // Et tall uten likhet får «omtrent» foran.
+        let said = spoken_row(&mut s, "1/3", CasMode::Numeric, lang);
+        assert_eq!(said, format!("{approx} 0.333"), "{lang:?}");
+        // Eksakte svar har ikke «omtrent».
+        for line in ["Løs(x^2 = 4)", "1/3"] {
+            let said = spoken_row(&mut s, line, CasMode::Exact, lang);
+            assert!(!said.contains("omtrent") && !said.contains("om lag"), "{said}");
+            assert!(!said.contains("approximately"), "{said}");
+        }
+    }
+}
+
 #[test]
 fn answers_are_spoken_as_they_are_shown() {
     let spoken = |degrees: bool, line: &str| {

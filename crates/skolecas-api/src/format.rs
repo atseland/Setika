@@ -6,7 +6,7 @@ use skolecas_doc::{Language, Rounding, RoundingMode};
 use skolecas_expr::format::{
     Precision, decimals_need_power, number_latex, number_text, round_decimals_text, trim_zeros,
 };
-use skolecas_expr::{Expr, LanguageScope, Number, UnaryOp, language_scope};
+use skolecas_expr::{BinaryOp, Expr, LanguageScope, Number, UnaryOp, language_scope};
 use skolecas_geo::Construction;
 use skolecas_geo::spreadsheet::parse_number;
 
@@ -223,8 +223,58 @@ fn power_digits(value: f64) -> Option<u8> {
     }
 }
 
+/// Tierpotensen i `10^k` med et helt tall `k`.
+fn ten_power(expr: &Expr) -> Option<i64> {
+    let Expr::Binary { op: BinaryOp::Pow, lhs, rhs } = expr else { return None };
+    let whole = |e: &Expr| match e {
+        Expr::Number(Number::Integer(text)) => text.parse::<i64>().ok(),
+        _ => None,
+    };
+    if whole(lhs)? != 10 {
+        return None;
+    }
+    match &**rhs {
+        Expr::Unary { op: UnaryOp::Neg, expr } => whole(expr).map(|k| -k),
+        other => whole(other),
+    }
+}
+
+/// `m*10^k` med et desimaltall `m` (`3.435973837*10^10`) rundet til `n` gjeldende siffer når
+/// valget er `n` desimaler: svaret står alt på standardform, og der er det sifrene som teller,
+/// ikke desimalene (E38 (28)). Rundingen følger tallets siffer, og et mantisseskifte
+/// (`9.995*10^5` til `1*10^6`) flytter eksponenten.
+fn round_standard_form(lhs: &Expr, rhs: &Expr) -> Option<Expr> {
+    let Precision::Decimals(n) = precision() else { return None };
+    let k = ten_power(rhs)?;
+    let (negative, value) = match lhs {
+        Expr::Number(Number::Decimal { value, .. }) => (false, *value),
+        Expr::Unary { op: UnaryOp::Neg, expr } => match &**expr {
+            Expr::Number(Number::Decimal { value, .. }) => (true, *value),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    if !(1.0..10.0).contains(&value) {
+        return None;
+    }
+    let (mantissa, shift) = skolecas_expr::format::scientific_parts(value, n.max(1));
+    let mantissa = if mantissa.fract() == 0.0 {
+        Expr::int(mantissa as i64)
+    } else {
+        Expr::Number(Number::decimal(mantissa)?)
+    };
+    let mantissa = if negative { Expr::negate(mantissa) } else { mantissa };
+    let power = Expr::binary(BinaryOp::Pow, Expr::int(10), Expr::int(k + i64::from(shift)));
+    Some(Expr::binary(BinaryOp::Mul, mantissa, power))
+}
+
 fn round_numbers(expr: &mut Expr) {
     match expr {
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs }
+            if let Some(standard) = round_standard_form(lhs, rhs) =>
+        {
+            *expr = standard;
+        }
         Expr::Number(Number::Decimal { value, .. })
             if let Some(digits) = power_digits(*value)
                 && let Some(standard) = skolecas_cas::standard_form(*value, digits) =>
