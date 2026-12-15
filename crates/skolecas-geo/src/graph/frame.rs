@@ -19,13 +19,12 @@ const SAMPLES: u32 = 48;
 /// Punktene en ramme om grafene må romme.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GraphFrame {
-    /// Topp- og bunnpunkter, skjæringer mellom grafene, endene av definisjonsmengden og
-    /// utvalget på en graf uten særpunkter: det som alltid skal med.
+    /// Nullpunkter, topp- og bunnpunkter, skjæringer mellom grafene, endene av definisjonsmengden
+    /// og utvalget på en graf uten særpunkter: det som alltid skal med.
     pub key: Vec<Point2>,
-    /// Nullpunkter og skjæringen med y-aksen. De tas med så lenge de ikke drar rammen langt ut
-    /// over det som ellers må med (`(x − 50)² + 7` har y-skjæring 2507), og er eneste holdepunkt
-    /// for en graf uten andre (rette linjer).
-    pub axes: Vec<Point2>,
+    /// Skjæringen med y-aksen. Den tas med så lenge den ikke drar rammen langt ut over resten
+    /// (`(x − 50)² + 7` har y-skjæring 2507), og er eneste holdepunkt for en graf uten andre.
+    pub y_axis: Vec<Point2>,
 }
 
 impl Construction {
@@ -52,9 +51,9 @@ impl Construction {
             .filter(|id| graph(state, *id).is_some())
             .collect();
         for id in &graphs {
-            let (key, axes) = own_points(state, *id, search);
+            let (key, y_axis) = own_points(state, *id, search);
             frame.key.extend(key);
-            frame.axes.extend(axes);
+            frame.y_axis.extend(y_axis);
         }
         // Skjæringer mellom funksjoner, og mellom en funksjon og en rett linje.
         let paired: Vec<ObjectId> = ids
@@ -73,30 +72,30 @@ impl Construction {
                 }
             }
         }
-        for list in [&mut frame.key, &mut frame.axes] {
+        for list in [&mut frame.key, &mut frame.y_axis] {
             list.retain(|p| p.x.is_finite() && p.y.is_finite());
         }
         frame
     }
 }
 
-/// Særpunktene til én graf (`key`, `axes`), eller et utvalg av punktene på den når den ikke har
+/// Særpunktene til én graf (`key`, `y_axis`), eller et utvalg av punktene på den når den ikke har
 /// noen.
 fn own_points(state: &State, id: ObjectId, search: (f64, f64)) -> (Vec<Point2>, Vec<Point2>) {
-    let (mut key, mut axes) = (Vec::new(), Vec::new());
+    let (mut key, mut y_axis) = (Vec::new(), Vec::new());
     if let Some(found) = features(state, id, Some(search)) {
-        axes.extend(found.zeros.iter().map(|x| Point2::new(*x, 0.0)));
+        key.extend(found.zeros.iter().map(|x| Point2::new(*x, 0.0)));
         key.extend(found.turning.iter().map(|t| t.at));
     }
-    axes.extend(y_intercept(state, id));
+    y_axis.extend(y_intercept(state, id));
     key.extend(domain_ends(state, id));
     let usable = |p: &Point2| p.x.is_finite() && p.y.is_finite();
     key.retain(usable);
-    axes.retain(usable);
-    if key.is_empty() && axes.is_empty() {
+    y_axis.retain(usable);
+    if key.is_empty() && y_axis.is_empty() {
         key.extend(samples(state, id, search));
     }
-    (key, axes)
+    (key, y_axis)
 }
 
 /// Punktene på grafen i endene av definisjonsmengden, for funksjoner som har en.
@@ -144,7 +143,7 @@ fn samples(state: &State, id: ObjectId, search: (f64, f64)) -> Vec<Point2> {
 mod tests {
     use crate::{Construction, ObjectId};
 
-    /// Alle punktene i rammen, `key` og `axes` sammen.
+    /// Alle punktene i rammen, `key` og `y_axis` sammen.
     fn frame(texts: &[&str]) -> Vec<(f64, f64)> {
         let mut c = Construction::new();
         for text in texts {
@@ -153,7 +152,7 @@ mod tests {
         }
         let ids: Vec<ObjectId> = c.objects().map(|o| o.id).collect();
         let found = c.graph_frame(&ids, (-10.0, 10.0));
-        found.key.iter().chain(&found.axes).map(|p| (p.x, p.y)).collect()
+        found.key.iter().chain(&found.y_axis).map(|p| (p.x, p.y)).collect()
     }
 
     fn has(points: &[(f64, f64)], x: f64, y: f64) -> bool {
@@ -197,6 +196,29 @@ mod tests {
         assert!(p.len() > 10 && p.iter().all(|q| q.1.abs() <= 10.0), "{p:?}");
         let p = frame(&["f(x) = e^x"]);
         assert!(has(&p, 0.0, 1.0), "{p:?}");
+    }
+
+    /// Et søk som ble huskt for elevens utsnitt, gir ikke figuren et annet svar, og punktet på
+    /// grafen følger fortsatt utsnittet.
+    #[test]
+    fn the_frame_ignores_the_search_the_view_has_cached() {
+        let mut c = Construction::new();
+        c.set_search_view(Some((500.0, 510.0)));
+        for text in ["f(x) = sin(x)", "N = Nullpunkt(f)"] {
+            let expr = c.parse(text).expect("tolkes");
+            c.input(expr).expect("legges inn");
+        }
+        let f = c.find("f").expect("f");
+        let far = |c: &Construction| -> Vec<f64> {
+            let n = c.find("N").expect("N");
+            c.get(n).and_then(|o| o.value.as_point()).map(|p| vec![p.x]).unwrap_or_default()
+        };
+        let before = far(&c);
+        let found = c.graph_frame(&[f], (-10.0, 10.0));
+        assert!(found.key.iter().all(|p| p.x.abs() <= 10.0), "{found:?}");
+        assert!(found.key.iter().any(|p| (p.x - std::f64::consts::PI).abs() < 1e-9), "{found:?}");
+        // Å spørre om rammen rører ikke punktet eleven har.
+        assert_eq!(far(&c), before);
     }
 
     #[test]

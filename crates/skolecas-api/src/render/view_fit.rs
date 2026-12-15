@@ -21,9 +21,9 @@ const MARGIN: f64 = 0.15;
 /// Der grafer uten definisjonsmengde letes etter særpunkter. Fast, ikke elevens utsnitt, så
 /// figuren er den samme uansett hvor eleven har panorert; `sin(x)` får da nullpunktene og toppene
 /// mellom −10 og 10, og en graf som fortsetter uendelig blir aldri uendelig stor.
-/// Hvor mye større enn resten rammen får bli for å ta med nullpunkter og y-skjæring.
+/// Hvor mye større enn resten rammen får bli for å ta med y-skjæringen.
 const AXES_FACTOR: f64 = 4.0;
-/// Men aldri under dette (enheter), så en parabel med toppunkt 25 under aksen får nullpunktene.
+/// Men aldri under dette (enheter).
 const AXES_MIN: f64 = 30.0;
 const SEARCH: (f64, f64) = (-10.0, 10.0);
 
@@ -96,7 +96,7 @@ fn extent(points: &[(f64, f64)]) -> Option<(f64, f64, f64, f64)> {
 }
 
 /// Rammen rundt objektene `ids`: punktene, hjørnene og endene deres, og for grafer nullpunkt,
-/// topp og bunn, skjæringen med y-aksen, skjæringer mellom grafene og endene av
+/// topp og bunn, skjæringen med y-aksen (når den ikke drar rammen langt ut), skjæringer mellom grafene og endene av
 /// definisjonsmengden, med luft rundt. Utvidet til sideforholdet `aspect` (bredde per høyde i
 /// enheter). `None` uten noe å ramme inn (da beholdes utsnittet som er).
 pub(crate) fn fitted(
@@ -114,22 +114,13 @@ pub(crate) fn fitted(
     let frame = c.graph_frame(&graphs, SEARCH);
     points.extend(frame.key.iter().map(|p| (p.x, p.y)));
     points.retain(|(x, y)| x.is_finite() && y.is_finite());
-    // Nullpunkter og y-skjæring tas med, de nærmeste først, så lenge de ikke drar rammen langt
-    // ut over resten.
-    let mut axes: Vec<(f64, f64)> = frame.axes.iter().map(|p| (p.x, p.y)).collect();
-    axes.retain(|(x, y)| x.is_finite() && y.is_finite());
+    // Skjæringen med y-aksen tas med så lenge den ikke drar rammen langt ut over resten.
+    let y_axis: Vec<(f64, f64)> = frame.y_axis.iter().map(|p| (p.x, p.y)).collect();
     if points.is_empty() {
-        points = axes;
+        points = y_axis;
     } else {
         let limit = (AXES_FACTOR * largest_span(&points)).max(AXES_MIN);
-        let middle = extent(&points)
-            .map_or((0.0, 0.0), |(x0, x1, y0, y1)| (f64::midpoint(x0, x1), f64::midpoint(y0, y1)));
-        axes.sort_by(|a, b| {
-            (a.0 - middle.0)
-                .hypot(a.1 - middle.1)
-                .total_cmp(&(b.0 - middle.0).hypot(b.1 - middle.1))
-        });
-        for point in axes {
+        for point in y_axis {
             points.push(point);
             if largest_span(&points) > limit {
                 points.pop();

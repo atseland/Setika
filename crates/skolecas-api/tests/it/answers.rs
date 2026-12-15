@@ -486,6 +486,17 @@ fn a3_the_figure_holds_the_points_that_show_a_graph() {
     let a = framed(&["f(x) := x^2 - 4", "A := (30, 3)"]);
     assert!(inside(&a["bounds"], 30.0, 3.0) && inside(&a["bounds"], 0.0, -4.0), "{a}");
     assert!(inside(&a["bounds"], 2.0, 0.0) && inside(&a["bounds"], -2.0, 0.0), "{a}");
+    // Nullpunktene er alltid med, også når toppunktet ligger langt under aksen.
+    for (text, zeros) in [
+        ("f(x) := x^2 - 100", vec![(-10.0, 0.0), (10.0, 0.0), (0.0, -100.0)]),
+        ("f(x) := x^2 - 4x - 60", vec![(-6.0, 0.0), (10.0, 0.0), (2.0, -64.0)]),
+        ("f(x) := -0.5 x^2 + 20 x", vec![(0.0, 0.0), (40.0, 0.0), (20.0, 200.0)]),
+    ] {
+        let a = framed(&[text]);
+        for (x, y) in zeros {
+            assert!(inside(&a["bounds"], x, y), "{text}: ({x}, {y}) {a}");
+        }
+    }
     // Skjæringen med y-aksen for en rett linje ligger utenfor ±2,6 som nullpunktet alene ga.
     let a = framed(&["f(x) := 2x + 3"]);
     assert!(inside(&a["bounds"], 0.0, 3.0) && inside(&a["bounds"], -1.5, 0.0), "{a}");

@@ -151,9 +151,9 @@ sjekket i den ekte appen.
     (`Construction::graph_frame`, regelen i `skolecas-api/src/render/view_fit.rs`). Funksjoner uten
     definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
     uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
-    punktene innenfor samme område. Nullpunkter og y-skjæring tas med så lenge de ikke drar
-    rammen over fire ganger ut over resten (minst 30 enheter); `(x − 50)² + 7` har y-skjæring
-    2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
+    punktene innenfor samme område. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
+    med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
+    `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
     grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
     «Juster» overstyrer tilpasningen. Samme regel gir «Vis alt» i grafikkvinduet (`view_fit`).
   - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
