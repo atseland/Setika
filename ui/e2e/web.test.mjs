@@ -374,16 +374,24 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
      * skrivingen (`NotAllowedError`). En fil fra Åpne kan bare leses til siden har fått lov, som i
      * Chromium: `permission` er svaret på `queryPermission`, `request` svaret når nettleseren spør
      * eleven (`requestPermission`). `picks`, `writes` og `asked` er det som skjedde. `modified` er
-     * når hver fil sist ble skrevet (`lastModified`), etter klokken `clock`.
+     * når hver fil sist ble skrevet (`lastModified`), etter klokken `clock`. `nextOpen`: filen Åpne
+     * gir i stedet for `next`. Velgerne krever brukeraktivering som i Chromium (E39): et klikk eller
+     * en tast gir én, og hver velger bruker den opp (`enforce`). Uten aktivering avvises velgeren med
+     * `NotAllowedError` og telles i `refused`. `deny` avviser neste Åpne-velger uansett.
      */
     const install = () =>
       t.page.evaluate(() => {
-        /** @type {{ files: Map<string, Uint8Array>, modified: Map<string, number>, clock: number, next: string | null, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
+        /** @type {{ files: Map<string, Uint8Array>, modified: Map<string, number>, clock: number, next: string | null, nextOpen: string | null, enforce: boolean, active: boolean, refused: number, deny: boolean, cancel: boolean, failWrite: string | null, denyWrite: boolean, permission: string, request: string, picks: { kind: string, suggested: string | null }[], writes: string[], asked: number }} */
         const fs = {
           files: new Map(),
           modified: new Map(),
           clock: 1,
           next: null,
+          nextOpen: null,
+          enforce: true,
+          active: false,
+          refused: 0,
+          deny: false,
           cancel: false,
           failWrite: null,
           denyWrite: false,
@@ -394,6 +402,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           asked: 0,
         };
         window.__fs = fs;
+        // Chromium: et klikk eller en tast gir brukeraktivering, og en velger bruker den opp.
+        for (const type of ["pointerdown", "keydown"])
+          window.addEventListener(type, () => void (fs.active = true), true);
         const handle = (name, opened) => ({
           kind: "file",
           name,
@@ -425,6 +436,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           },
         });
         const pick = (kind, options) => {
+          if ((fs.enforce && !fs.active) || (kind === "open" && fs.deny)) {
+            fs.refused++;
+            throw new DOMException("User activation required", "NotAllowedError");
+          }
+          fs.active = false;
           // `startIn` (filens navn) står bare med når siden ga den, så eldre sammenlikninger gjelder.
           fs.picks.push({
             kind,
@@ -432,7 +448,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
             ...(options.startIn && { startIn: options.startIn.name }),
           });
           if (fs.cancel) throw new DOMException("avbrutt", "AbortError");
-          return handle(fs.next ?? options.suggestedName, kind === "open");
+          return handle(
+            (kind === "open" ? (fs.nextOpen ?? fs.next) : fs.next) ?? options.suggestedName,
+            kind === "open",
+          );
         };
         window.__fsHandle = handle;
         window.showSaveFilePicker = async (options) => pick("save", options);
@@ -442,8 +461,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     const fs = (change = {}) =>
       t.page.evaluate((change) => {
         Object.assign(window.__fs, change);
-        const { picks, writes, asked, files } = window.__fs;
-        return { picks, writes, asked, names: [...files.keys()] };
+        const { picks, writes, asked, files, refused } = window.__fs;
+        return { picks, writes, asked, refused, names: [...files.keys()] };
       }, change);
     const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
     const receipt = (name) => t.page.getByRole("status").getByText(`Lagret «${name}».`);
@@ -638,6 +657,104 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.until(async () => (await t.named("c")) === undefined, "tomt dokument");
       await t.menu("Åpne …");
       await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra filen");
+    });
+
+    // E39: lagringsdialogen i «Lagre endringene?» bruker opp klikket, så Åpne viser velgeren først og
+    // spør om lagring etter at eleven har valgt fil. Velgerne her krever aktivering som Chromium.
+    describe("Åpne med ulagrede endringer (E39)", () => {
+      /** Elev.skcas (a = 5) er lagret; så er det et nytt dokument med b = 1, uten fil. */
+      const prepare = async () => {
+        await noQuestion();
+        await t.type("a = 5");
+        await fs({ next: "Elev.skcas" });
+        await t.page.keyboard.press("Control+s");
+        await receipt("Elev").waitFor();
+        await t.menu("Ny");
+        await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+        await t.type("b = 1");
+        await t.idle();
+        await fs({ next: null, nextOpen: "Elev.skcas" });
+      };
+      const ask = () => dialog("Lagre endringene?");
+      const kinds = async () => (await fs()).picks.map((pick) => pick.kind);
+
+      it("åpner fila eleven valgte etter Lagre, uten nytt klikk på Åpne", async () => {
+        await prepare();
+        await fs({ next: "Prøve.skcas" });
+        await t.menu("Åpne …");
+        await ask().waitFor();
+        assert.deepEqual(await kinds(), ["save", "open"], "velgeren kom før spørsmålet");
+        // Uten fil heter knappen «Lagre …» (lagringsdialogen).
+        await ask().getByRole("button", { name: "Lagre …", exact: true }).click();
+        await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den valgte fila");
+        await t.idle();
+        const now = await fs();
+        assert.deepEqual(await kinds(), ["save", "open", "save"]);
+        assert.equal(now.refused, 0, "ingen velger ble avvist");
+        assert.deepEqual(now.writes, ["Elev.skcas", "Prøve.skcas"], "b ble lagret først");
+        assert.equal(await t.named("b"), undefined, "b hører til den lagrede fila");
+        assert.match(await t.page.title(), /^Elev /);
+        assert.equal(await t.page.getByText(/viste ikke filvelgeren/).count(), 0);
+        assert.deepEqual(await shown(), saved);
+      });
+
+      it("åpner fila med en gang ved Ikke lagre", async () => {
+        await prepare();
+        await t.menu("Åpne …");
+        await ask().getByRole("button", { name: "Ikke lagre", exact: true }).click();
+        await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den valgte fila");
+        await t.idle();
+        const now = await fs();
+        assert.deepEqual(await kinds(), ["save", "open"]);
+        assert.equal(now.refused, 0);
+        assert.deepEqual(now.writes, ["Elev.skcas"], "ingenting lagret");
+        assert.equal(await t.named("b"), undefined, "b er forkastet");
+      });
+
+      it("lar dokumentet være som det var ved Avbryt i spørsmålet", async () => {
+        await prepare();
+        await t.menu("Åpne …");
+        await ask().getByRole("button", { name: "Avbryt", exact: true }).click();
+        await ask().waitFor({ state: "detached" });
+        await t.idle();
+        assert.equal((await t.named("b"))?.text, "b = 1");
+        assert.equal(await t.named("a"), undefined, "ingenting åpnet");
+        assert.equal((await fs()).writes.length, 1, "ingenting lagret");
+        // Åpne igjen virker (et tilbud henger ikke igjen), og velgeren vises på nytt.
+        await t.menu("Åpne …");
+        await ask().getByRole("button", { name: "Ikke lagre", exact: true }).click();
+        await t.until(async () => (await t.named("a"))?.text === "a = 5", "a ved andre forsøk");
+        assert.equal((await fs()).refused, 0);
+      });
+
+      it("lar dokumentet være som det var ved Avbryt i filvelgeren, uten spørsmål", async () => {
+        await prepare();
+        await fs({ cancel: true });
+        await t.menu("Åpne …");
+        await t.idle();
+        assert.equal(await ask().count(), 0, "ikke noe spørsmål uten valgt fil");
+        assert.equal((await t.named("b"))?.text, "b = 1");
+        assert.equal(await t.named("a"), undefined);
+        assert.deepEqual(await shown(), unsaved);
+        await fs({ cancel: false });
+        await t.menu("Åpne …");
+        await ask().waitFor();
+        await ask().getByRole("button", { name: "Avbryt", exact: true }).click();
+      });
+
+      it("gir en knapp «Åpne fil» når nettleseren likevel ikke viser velgeren", async () => {
+        await prepare();
+        await fs({ deny: true });
+        await t.menu("Åpne …");
+        const button = t.page.getByRole("button", { name: "Åpne fil", exact: true });
+        await button.waitFor();
+        assert.equal(await ask().count(), 0);
+        assert.equal((await t.named("b"))?.text, "b = 1");
+        await fs({ deny: false });
+        await button.click();
+        await ask().getByRole("button", { name: "Ikke lagre", exact: true }).click();
+        await t.until(async () => (await t.named("a"))?.text === "a = 5", "a etter knappen");
+      });
     });
 
     /**

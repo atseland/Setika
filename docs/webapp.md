@@ -73,6 +73,18 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   desktop-appens «Filen er endret» før den skriver (kopi, skriv over eller avbryt); Lagre som til en
   ny fil spør ikke. Eksport og import går som før. Prøvd med velgere i
   minnet, ikke med de ekte dialogene.
+  **Åpne med ulagrede endringer (E39, W23, brukerens ønske 2026-12-15, løsningen er orkestratorens forslag):**
+  lagringsdialogen i «Lagre endringene?» bruker opp brukeraktiveringen fra klikket, så Chromium
+  avviste åpne-dialogen etterpå. Derfor viser Åpne filvelgeren først (`openPicked` i
+  `ui/src/document/files.ts`, `pickOpenDocument` i `ui/src/web/files.ts`), og først når eleven har
+  valgt fil, kommer spørsmålet. Den valgte filen går samme vei som en fil sluppet på siden
+  (`openDropped`): Lagre i spørsmålet er et nytt klikk med ny aktivering, filen leses først når den
+  åpnes, og Ikke lagre åpner med en gang. Avbryt i velgeren eller i spørsmålet lar dokumentet være.
+  Et dokument uten ulagrede endringer går samme vei (velger, så åpning). Viser nettleseren likevel
+  ikke velgeren, står `file.pickerExpired` med knappen «Åpne fil» (O1) som starter velgeren på nytt. Uten File System Access og i skrivebordsappen er flyten uendret.
+  Testene under «Åpne med ulagrede endringer (E39)» i `web.test.mjs` har velgere i minnet som krever aktivering
+  (klikk eller tast gir én, hver velger bruker den opp); de feiler uten endringen. Aktiveringen er en
+  modell (ingen tidsgrense på ca. 5 s), ikke Chromiums egen.
 - **Åpne** uten File System Access (Firefox, Safari) og **import**: `.skcas` med nettleserens
   filvelger (`<input type=file>`), også en fil i et format
   appen avviser (meldingen som i appen). Import av CSV, egne verktøy og Python-filer går samme vei,
