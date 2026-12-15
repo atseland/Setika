@@ -562,6 +562,8 @@ fn help_search_finds_the_words_students_use() {
         let top: Vec<&str> = found.iter().take(6).map(|i| i.id.as_str()).collect();
         assert!(top.contains(&wanted), "{query}: {top:?}");
     }
+    // «omvendt» alene skal gi Løs først, ikke matriseinversen (Astra-review F2).
+    assert_eq!(command_list("omvendt", None, Language::Nb)[0].id, "Løs");
     let english = command_list("weighted", None, Language::En);
     assert_eq!(english[0].id, "SummerProdukt");
     let degrees = command_list("degrees", None, Language::En);

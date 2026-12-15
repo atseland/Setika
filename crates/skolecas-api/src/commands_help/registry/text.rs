@@ -50,7 +50,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "Invers([[1, 2], [3, 4]])")],
     )
-    .terms(&["omvendt", "omvendt matrise"]),
+    .terms(&["omvendt matrise", "invers matrise"]),
     command(
         Category::Algebra,
         &["Transponer", "Transpose"],

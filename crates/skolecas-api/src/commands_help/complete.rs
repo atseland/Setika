@@ -219,7 +219,14 @@ pub(super) fn search_score(entry: &Entry, query: &str, language: Language) -> Op
         .iter()
         .filter_map(|t| {
             let folded = fold(t);
-            if folded.starts_with(query) { Some(55) } else { folded.contains(query).then_some(40) }
+            // Et helt søkeord slår et som bare begynner likt («omvendt» foran «omvendt matrise»).
+            if folded == query {
+                Some(58)
+            } else if folded.starts_with(query) {
+                Some(55)
+            } else {
+                folded.contains(query).then_some(40)
+            }
         })
         .max();
     named
