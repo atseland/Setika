@@ -235,7 +235,7 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
 - 3D-figuren følger inkluderte rader og objektene de bygger på i hver deloppgave.
   Figuren bruker oppgavens kameravinkel og vises i både besvarelsespanelet og PDF-en.
 - Eleven kan krysse av for hele regnearket og Python-koden hver for seg i hver oppgave.
-  Valgene lagres i dokumentet. PDF-en viser gjeldende innhold uten Python-utskrifter.
+  Valgene lagres i dokumentet. Python-utskriften er med fra B22 A5 (se «Python som deloppgave»).
 - Agentens valg for lesbarhet er å vise regnearkets beregnede celleverdier med opprinnelige
   radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
   i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
@@ -299,3 +299,28 @@ etter forhåndsvisning starter hver sin app. Begge ga lesbar tekst på første f
 endringen som lar WebKit tegne ferdig etter at utskriftsstilen er lagt inn. Den tidligere
 blanke siden lot seg ikke gjenskape. Kontroll og nytt forsøk beholdes.
 Dette dokumentet definerer ingen U7 eller U11.
+
+## Python som deloppgave (2026-12-15, B22 A5)
+
+Bestemt av brukeren:
+- Python kan være en deloppgave. Hver deloppgave lagrer sin egen kode og utskriften fra siste kjøring.
+- En kjøring som feiler viser feilmeldingen som utskrift.
+- Kode og utskrift kommer med i besvarelsen og PDF-en. Over 20 linjer vises de 5 første,
+  «⋮ (N linjer utelatt)» og de 5 siste. Det gjelder bare visningen; den lagrede utskriften er hel.
+
+Bestemt av orkestratoren: koden og utskriften som vises, skal komme fra samme kjøring. Endrer
+eleven koden etter kjøringen, beholdes utskriften, merket «Koden er endret etter siste kjøring»
+står i Python-panelet, i besvarelsespanelet og i PDF-en til eleven kjører på nytt.
+
+Agentens valg (forslag, ikke avklart med brukeren):
+- Bare tekst lagres som utskrift (stdout, stderr, elevens svar til `input()` og feilteksten).
+  Figurer og turtle-tegninger lagres ikke.
+- Feilteksten er Pythons egen (`traceback`), ikke den oversatte kortoverskriften.
+- En stoppet kjøring lagres ikke.
+- Utskrift over 1 MiB avvises med melding i stedet for å kuttes.
+- Eleven lager en Python-deloppgave med velgeren i Python-panelet (neste ledige bokstav tilbys).
+  Programmet uten deloppgave beholdes, og «Python-kode» er fortsatt en avkrysning per oppgave.
+- Python ligger i deloppgaveseksjonen i PDF-en, etter regnearket, ikke på en egen vedleggsside.
+- Tømmes editoren, fjernes programmet og utskriften.
+- Den lagrede utskriften settes ikke tilbake i konsollen når dokumentet åpnes igjen; panelet
+  viser bare om den er utdatert.

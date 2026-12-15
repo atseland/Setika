@@ -1351,7 +1351,6 @@
   "delivery.output": "Utskrift",
   "delivery.outputOmitted": "⋮ ({n} linjer utelatt)",
   "delivery.outputOutdated": "Koden er endret etter siste kjøring",
-  "delivery.noOutput": "(ikke kjørt)",
   "delivery.appendix": "Vedlegg: CAS-logg",
   "panel.regression": "Regresjon",
   "cas.next.regression": "Regresjon …",

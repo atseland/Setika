@@ -1351,7 +1351,6 @@
   "delivery.output": "Output",
   "delivery.outputOmitted": "⋮ ({n} lines omitted)",
   "delivery.outputOutdated": "The code was changed after the last run",
-  "delivery.noOutput": "(not run)",
   "delivery.appendix": "Appendix: CAS log",
   "panel.regression": "Regression",
   "cas.next.regression": "Regression …",

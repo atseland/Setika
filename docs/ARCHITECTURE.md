@@ -797,11 +797,24 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.6** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.7** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
-  (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1). Filer i 2.x avvises
-  med en lesbar melding.
+  (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
+  utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5). Filer i 2.x avvises med en lesbar melding.
+- **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
+  nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
+  (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
+  koden den kom fra (`PythonRun`, FNV-1a 64) ligger i `document.json`, så de ikke kan skilles.
+  «Utdatert» er avledet i Rust (`PythonProgram::outdated`), aldri et flagg fra panelet:
+  fingeravtrykket i lagret kjøring er ulikt koden som står nå. `python_set_run` lagrer bare
+  utskriften og fingeravtrykket av koden som ble kjørt, ikke koden, så en kjøring som er ferdig
+  sent ikke overskriver ny skriving. Utskrift over 1 MiB avvises (`python.outputTooLarge`).
+  Visningen kortes i Rust (`clip_output`: over 20 linjer gir 5 første, antall utelatt og 5 siste;
+  lagret utskrift er hel). Bokstavene i Python-programmene teller som deloppgaver i `subtasks()`,
+  og `rename_subtask` flytter programmet (angre flytter det tilbake; `python.mergeConflict` når
+  begge har kode). `delivered()` leverer `DeliveryTask::python` (kode, kortet utskrift, utdatert)
+  per bokstav for de oppgavene som har krysset av for Python.
 - **En post fra sannsynlighetspanelet er en CAS-rad med feltet `probability`** (fordeling,
   parametre, intervall og grenser; `probability::Post`). I økta ligger den i radens tag etter `@`
   (`document.rs`). Posten er kilden: inndatateksten skrives ut fra den, og svaret regnes ut på
