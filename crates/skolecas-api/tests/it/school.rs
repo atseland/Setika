@@ -193,6 +193,93 @@ fn rounded_answers_are_read_as_approximately_equal() {
     }
 }
 
+/// Raden slik den leses når eleven går til den med piltastene (B29): inntastingen og svaret, med
+/// svaret hentet fra raden slik grensesnittet gjør det.
+fn read_row(s: &mut Session, line: &str, lang: skolecas_api::Language) -> String {
+    use skolecas_api::ResultSign::{Approx, Gives};
+    let n = s.cas_rows().len() + 1;
+    let CasResult::Ok { row } = s.cas_eval(n, line, CasMode::Exact) else { panic!("{line}") };
+    let mut texts = Vec::new();
+    let mut signs = Vec::new();
+    if let Some(output) = &row.output {
+        texts.push(output.text.clone());
+        signs.push(row.result.first().map_or(Gives, |l| l.sign));
+        for extra in row.result.iter().skip(1).filter(|l| l.sign == Approx) {
+            texts.push(extra.value.text.clone());
+            signs.push(Approx);
+        }
+    }
+    s.a11y_row(n, &row.input, &texts, &signs, lang)
+}
+
+#[test]
+fn a_row_is_read_with_what_was_typed_and_the_answer() {
+    use skolecas_api::Language::{En, Nb, Nn};
+    let mut s = Session::new();
+    // Brøker og potenser leses som matematikk, med «er lik» foran et `=`-svar.
+    assert_eq!(
+        read_row(&mut s, "1/3 + 1/4", Nb),
+        "brøk: teller 1, nevner 3, slutt brøk, pluss brøk: teller 1, nevner 4, er lik brøk: \
+         teller 7, nevner 12"
+    );
+    assert_eq!(read_row(&mut s, "2^3", Nn), "2 i tredje, er lik 8");
+    assert_eq!(read_row(&mut s, "2^3", En), "2 cubed, equals 8");
+    // En definisjon og en likning som står, gjentar inntastingen i svaret og leses én gang.
+    assert_eq!(read_row(&mut s, "f(x) := x^2 - 2", Nb), "f av x er lik x i andre minus 2");
+    assert_eq!(read_row(&mut s, "x^2 = 4", Nb), "x i andre er lik 4");
+    // Et omtrentlig svar sier det selv, og et svar etter en pil kommer etter et kolon.
+    assert_eq!(
+        read_row(&mut s, "Løs(x^3 + x = 1)", Nb),
+        "Løs av x i tredje pluss x er lik 1, x er omtrent lik 0.682"
+    );
+    assert_eq!(
+        read_row(&mut s, "sin(1)", Nb),
+        "sinus av 1, er omtrent lik 0.841",
+        "svaret gjentar inntastingen, så bare tilnærmingen kommer til"
+    );
+    assert_eq!(
+        read_row(&mut s, "Løs(x^2 = 4; x)", Nb),
+        "Løs av x i andre er lik 4; x: x er lik minus 2 eller x er lik 2"
+    );
+}
+
+#[test]
+fn a_row_without_an_answer_is_read_as_typed() {
+    use skolecas_api::Language::{En, Nb};
+    let s = Session::new();
+    let read = |input: &str, lang| s.a11y_row(1, input, &[], &[], lang);
+    assert_eq!(read("1/0", Nb), "brøk: teller 1, nevner 0");
+    // Det som ikke kan tolkes, leses som det står.
+    assert_eq!(read("2,5 + 1", Nb), "2,5 + 1");
+    // `$n` er svaret på rad n, ikke et dollartegn; rad 1 og rad 12 blandes ikke.
+    assert_eq!(read("$1 + $12", Nb), "svaret i rad 1 pluss svaret i rad 12");
+    assert_eq!(read("$2^2", En), "the answer in row 2 squared");
+    // `$n` er en verdi, ikke et funksjonsnavn: parentesen etter den er en faktor.
+    assert_eq!(read("$1(2 + 4)", Nb), "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt");
+    // Hele kallet opphøyd høres annerledes enn argumentet opphøyd.
+    assert_eq!(read("sin(x^2)", Nb), "sinus av x i andre");
+    assert_eq!(read("sin(x)^2", Nb), "sinus av x, i andre");
+    assert_eq!(read("sqrt(x)^2", Nb), "kvadratroten av x, slutt rot, i andre");
+}
+
+#[test]
+fn a_row_is_read_with_the_names_it_was_calculated_with() {
+    use skolecas_api::Language::Nb;
+    let read = |lines: [&str; 2], row: usize| {
+        let mut s = Session::new();
+        for (i, line) in lines.iter().enumerate() {
+            assert!(matches!(s.cas_eval(i + 1, line, CasMode::Exact), CasResult::Ok { .. }));
+        }
+        s.a11y_row(row, lines[row - 1], &[], &[], Nb)
+    };
+    // `a` er ukjent på rad 1 (svaret er `6a`) og en funksjon først fra rad 2.
+    assert_eq!(read(["a(2+4)", "a(x) := x^2"], 1), "a ganger parentes 2 pluss 4 parentes slutt");
+    assert_eq!(
+        read(["3", "$1(2 + 4)"], 2),
+        "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt"
+    );
+}
+
 #[test]
 fn answers_are_spoken_as_they_are_shown() {
     let spoken = |degrees: bool, line: &str| {

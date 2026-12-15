@@ -38,6 +38,19 @@ impl Session {
         crate::cas::rows::edit_latex(text, locals.context())
     }
 
+    /// `text` tolket med navnene rad `row` (fra 1) ser av radene over seg, som da den ble regnet
+    /// ut, med plassholdernavnet og radnummeret for hver `$n`.
+    pub(crate) fn parse_input(
+        &self,
+        row: usize,
+        text: &str,
+    ) -> Option<(Expr, Vec<(String, usize)>)> {
+        let construction = &self.surface.construction;
+        let rows = document::rows(construction);
+        let locals = crate::cas::rows::locals_before(&rows, row, construction);
+        crate::cas::rows::parse_input(text, locals.context())
+    }
+
     /// CAS-radene på flaten `kind`, den valgte eller den parkerte.
     pub fn cas_rows_of(&self, kind: SurfaceKind) -> Vec<CasRowDto> {
         self.rows_of(self.surface_of(kind))

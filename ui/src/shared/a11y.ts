@@ -11,7 +11,7 @@ import { objects } from "../state";
 import { language, t } from "../i18n";
 import { patterns, setPatterns } from "../state/choices";
 import { call, logError, track } from "../backend/transport";
-import type { A11yObject, A11yView } from "../generated/dto";
+import type { A11yObject, A11yView, ResultSign } from "../generated/dto";
 export type { A11yObject, A11yView };
 
 export type A11yViewId = ViewId | "graphics3d";
@@ -26,6 +26,9 @@ export const a11yApi = {
       surface: view === "graphics3d" ? "space" : "plane",
     }),
   describe: (ids: number[]) => call("a11y_describe", { ids, language: language() }),
+  /** En CAS-rad lest opp: inntastingen og svaret (`texts`, med tegnet raden viser foran hver). */
+  row: (row: number, input: string, texts: string[], signs: ResultSign[]) =>
+    call("a11y_row", { row, input, texts, signs, language: language() }),
   /** `approximate[i]`: raden viser `texts[i]` som avrundet svar (≈); Rust sier «omtrent». */
   speech: (texts: string[], approximate: boolean[] = []) =>
     call("a11y_speech", { texts, language: language(), approximate }),
@@ -47,22 +50,29 @@ const ANNOUNCE_MS = 400;
 const [announcement, setAnnouncement] = createSignal("");
 export { announcement };
 
-let queued: string[] = [];
+let queued: { message: string; key?: string }[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Les opp `message` høflig. Meldinger med samme `key` erstatter hverandre. */
-export function announce(message: string) {
-  if (!message || queued.at(-1) === message) return;
+export function announce(message: string, key?: string) {
+  if (!message || queued.at(-1)?.message === message) return;
+  const kept = key ? queued.filter((q) => q.key !== key) : queued;
   // Bare de siste meldingene er interessante.
-  queued = [...queued, message].slice(-3);
+  queued = [...kept, { message, key }].slice(-3);
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const text = queued.join(" ");
+    const text = queued.map((q) => q.message).join(" ");
     queued = [];
     // Samme tekst to ganger leses ikke opp uten at innholdet tømmes først.
     setAnnouncement("");
     requestAnimationFrame(() => setAnnouncement(text));
   }, ANNOUNCE_MS);
+}
+
+/** Ta bort ventende meldinger med `key`, f.eks. lesingen av en rad eleven har forlatt. */
+export function unannounce(key: string) {
+  queued = queued.filter((q) => q.key !== key);
+  if (queued.length === 0) clearTimeout(timer);
 }
 
 /** Beskriv objektene og les dem opp etter `lead`. */
@@ -199,6 +209,25 @@ export const speak = async (text: string, approximate = false) => {
   } catch (reason) {
     warned("Kunne ikke lage opplest matematikk:", reason);
     return text;
+  }
+};
+
+/** CAS-raden lest opp; inntastingen som den står når motoren ikke svarer. */
+export const speakRow = async (
+  row: number,
+  input: string,
+  lines: { text: string; sign: ResultSign }[],
+) => {
+  try {
+    return await a11yApi.row(
+      row,
+      input,
+      lines.map((line) => line.text),
+      lines.map((line) => line.sign),
+    );
+  } catch (reason) {
+    warned("Kunne ikke lage opplest matematikk:", reason);
+    return input;
   }
 };
 

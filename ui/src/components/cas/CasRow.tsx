@@ -41,9 +41,12 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const object = () => rowObject(slot());
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
   const subtask = () => (changed(row) ? undefined : slot().subtask);
-  const subtaskLabel = () => {
+  // Merket må stå i navnet: MathLive sender bare navnet videre til tekstfeltet som får fokus,
+  // ikke beskrivelsen (E72).
+  const name = () => {
     const letter = subtask();
-    return letter ? t("cas.subtask", { letter }) : undefined;
+    const input = t("cas.input", { row });
+    return letter ? `${input}, ${t("cas.subtask", { letter })}` : input;
   };
   // Raden er et mattefelt mens den er valgt, endret eller har en feil; ellers vises inndataen som
   // matte (brukerens valg g), og fokus på den gjør den til et felt.
@@ -181,8 +184,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 tabindex="0"
                 data-cas-row={row}
                 data-text={slot().input}
-                aria-label={t("cas.input", { row })}
-                aria-description={subtaskLabel()}
+                aria-label={name()}
                 onFocus={() => {
                   setGraphTarget(undefined);
                   setActive(row);
@@ -190,8 +192,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                 // En post blir ikke et felt; piltastene flytter likevel som fra et felt.
                 onKeyDown={(event) => {
                   if (!slot().post) return;
-                  if (event.key === "ArrowUp") focusRow(row - 1);
-                  else if (event.key === "ArrowDown") focusRow(row + 1);
+                  if (event.key === "ArrowUp") ctx.step(row, row - 1);
+                  else if (event.key === "ArrowDown") ctx.step(row, row + 1);
                   else return;
                   event.preventDefault();
                 }}
@@ -205,8 +207,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             <MathField
               row={row}
               class="inn cas-input"
-              name={t("cas.input", { row })}
-              description={subtaskLabel()}
+              name={name()}
               describedBy={failure() ? `cas-error-${row}` : undefined}
               invalid={failure() !== undefined}
               value={text(row)}
