@@ -359,7 +359,11 @@ async function saveToFile(args: string): Promise<string> {
   const choose = handle === null;
   if (!handle) {
     const suggested = await send("web_save_name", JSON.stringify({ copy: options.copy === true }));
-    const picked = await pickSaveFile((JSON.parse(suggested.reply) as { ok?: string }).ok ?? "");
+    // Lagre som og kopi starter i mappen filen dokumentet hører til ligger i.
+    const picked = await pickSaveFile(
+      (JSON.parse(suggested.reply) as { ok?: string }).ok ?? "",
+      documentFile?.handle,
+    );
     if (picked === "expired") warnUser(() => t("file.pickerExpired"));
     if (!picked || picked === "expired") return NOT_DONE;
     handle = picked;

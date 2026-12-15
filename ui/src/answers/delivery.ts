@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import { flushView } from "../state/prefs";
 import { change, stopAnimations } from "../state";
 import { inform, warnUser } from "../state/toast";
-import { call, logError, reasonText } from "../backend/transport";
+import { call, inWeb, logError, reasonText } from "../backend/transport";
 
 export type DeliveryMode = "work" | "pdf";
 /** «Arbeid» eller «Forhåndsvis PDF». */
@@ -40,9 +40,29 @@ export const [printing, setPrinting] = createSignal<{
 /** Eksporten pågår (L1-G-3): knappen viser «Lager PDF …» og tar ikke nye trykk. */
 export const [exporting, setExporting] = createSignal(false);
 
+/**
+ * Webappen: spørsmålet som forklarer utskriftsdialogen står åpent; `answer(true)` fortsetter til
+ * dialogen, `answer(false)` avbryter. Nettleserens utskrift lager PDF-en, og eleven må selv velge
+ * «Lagre som PDF» der (T3-C-5, forslag fra implementereren).
+ */
+export const [pdfHint, setPdfHint] = createSignal<{ answer: (go: boolean) => void }>();
+
+const askPdfHint = () =>
+  new Promise<boolean>((resolve) =>
+    setPdfHint({
+      answer: (go) => {
+        setPdfHint(undefined);
+        resolve(go);
+      },
+    }),
+  );
+
 /** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
 export async function exportPdf(): Promise<void> {
-  if (exporting()) return;
+  if (exporting() || pdfHint()) return;
+  // Utskriftsdialogen sier ikke at PDF er valget; forklar før den åpnes. Før `exporting`: en
+  // avbrutt forklaring skal ikke etterlate knappen i «Lager PDF …».
+  if (inWeb && !(await askPdfHint())) return;
   setExporting(true);
   try {
     // Glidere som går, stoppes, og det siste de sendte er med; det samme med svar og topptekst

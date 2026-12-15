@@ -42,6 +42,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   objekter stopper før omlastingen. Lagring og ny åpning av bildetekst, utsnitt og paneler er derfor
   ikke prøvd i webappen.
 
+Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
+
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
 `e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 29 bestått, 6 hoppet over
 (de fem over og eksamensmodus, som er slått av også i appen), 0 feil, etter andre rettingsrunde.
@@ -57,7 +59,9 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   nettleserens lagringsdialog med navnet motoren foreslår, og siden skriver selv til filen eleven
   velger (`saveToFile` i `ui/src/web/engine.ts`). Motoren lagrer under filens navn (`save_name` i
   `call_file`), så det blir dokumentets navn og tittel. Senere Lagre og Ctrl+S skriver til samme fil
-  uten dialog; Lagre som og «Lagre som kopi …» spør på nytt. Åpne bruker `showOpenFilePicker`, og
+  uten dialog (også uten endringer: dirty-flagget dekker ikke alt som lagres, se E36 (1) i `gjenstar.md`). Lagre som og «Lagre som kopi …» spør på nytt, og dialogen starter i
+  mappen filen dokumentet hører til ligger i (`startIn`; `id` utelates da, så den ikke går foran; forslag fra
+  implementereren, ikke prøvd i en ekte nettleser). Åpne bruker `showOpenFilePicker`, og
   Ctrl+S skriver tilbake til den filen; nettleseren spør da først om lov til å skrive. Ny glemmer
   filen. Etter en ny motor (panic) står den bare når kopien den nye motoren starter fra, er tatt
   etter siste Ny eller Åpne; ellers kan motoren ha et annet dokument, og Lagre spør igjen. Lagringen er ferdig først når skrivingen er lukket, så
@@ -100,7 +104,9 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   oppgavebytte eller en ny motor gjør det ikke. En ny Ctrl+S mens spørsmålet står, starter ingen ny
   nedlasting. I testene svarer `harness.mjs` ja selv, med mindre testen svarer (`answerDownloads`).
 - **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
-  skriver ut (`delivery.css`). Siden får ikke vite om brukeren lagret, så den melder ikke
+  skriver ut (`delivery.css`). «Eksporter PDF …» spør først med en dialog («Lagre som PDF») som sier at
+  eleven skal velge «Lagre som PDF» som skriver; Avbryt og Esc gjør ingenting, «Åpne utskriftsdialogen»
+  fortsetter (`pdfHint` i `ui/src/answers/delivery.ts`, T3-C-5, W20, forslag fra implementereren). Siden får ikke vite om brukeren lagret, så den melder ikke
   «eksportert». Prøvd: når utskriften starter, står siden i utskriftsmodus med besvarelsens sider.
   Ikke prøvd: PDF-en dialogen lager.
 - **Dype uttrykk:** motoren har 64 MB stakk (`.cargo/config.toml`). En sum med 559 ledd (dybde nær

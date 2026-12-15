@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import {
   deliveryMode,
   exportPdf,
+  pdfHint,
   exporting,
   setDeliveryMode,
   type DeliveryMode,
@@ -241,6 +242,26 @@ export default function TaskTabs() {
           {exporting() ? t("delivery.exporting") : t("delivery.export")}
         </button>
       </div>
+      <Show when={pdfHint()}>
+        {(hint) => (
+          <Dialog title={t("delivery.printTitle")} onCancel={() => hint().answer(false)}>
+            <p>{t("delivery.printText")}</p>
+            <div class="actions">
+              <button type="button" onClick={() => hint().answer(false)}>
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                class="tekstknapp primar"
+                autofocus
+                onClick={() => hint().answer(true)}
+              >
+                {t("delivery.printContinue")}
+              </button>
+            </div>
+          </Dialog>
+        )}
+      </Show>
       <Show when={asking()}>
         {(task) => (
           <Dialog
