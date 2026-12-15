@@ -64,6 +64,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.page.keyboard.press("Control+z");
       await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
       await t.page.keyboard.press("Escape");
+      // Lagre og Åpne feiler også, men sier ikke det samme igjen (W18 F3).
+      await t.page.keyboard.press("Control+s");
+      await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+      await t.page.getByRole("menuitem", { name: "Åpne …", exact: true }).click();
     }
     await t.page.waitForTimeout(500);
     assert.equal(await t.page.getByRole("alert").count(), 0, "bare én gang");
@@ -661,6 +665,28 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await ask.getByRole("button", { name: "Ikke lagre", exact: true }).click();
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "a etter Ikke lagre");
       assert.equal(await t.named("b"), undefined, "b er forkastet");
+    });
+
+    // W18 F2: filen ble lest ved slippet, så «Lagre» i spørsmålet åpnet den gamle versjonen igjen.
+    it("åpner den slippede filen slik den er etter Lagre i spørsmålet, ikke slik den var ved slippet", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.skcas" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await drop("Elev.skcas", { withHandle: true });
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
+      await t.idle();
+      await t.type("c = 1");
+      await drop("Elev.skcas", { withHandle: true });
+      const ask = dialog("Lagre endringene?");
+      await ask.waitFor();
+      await ask.getByRole("button", { name: "Lagre", exact: true }).click();
+      await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra den lagrede filen");
+      assert.equal((await t.named("a"))?.text, "a = 5");
+      assert.deepEqual(await shown(), saved, "ikke den gamle versjonen vist som lagret");
     });
 
     it("åpner ingenting når det slippes en annen fil enn .skcas, og sier hvorfor", async () => {

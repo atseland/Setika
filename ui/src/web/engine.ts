@@ -16,6 +16,7 @@ import {
   pickFile,
   pickOpenFile,
   pickSaveFile,
+  readDropped,
   readStamp,
   type Stamp,
   writeFile,
@@ -225,9 +226,10 @@ export async function webCall(command: Command, args: string, listedThen: number
       // Slått av filvelgeren: filen er allerede valgt (slipp), og tilbudet gjelder bare denne åpningen.
       const dropped = offered;
       offered = null;
-      file = dropped.file;
-      if (dropped.handle && dropped.stamp)
-        opened = { handle: dropped.handle, stamp: dropped.stamp };
+      // Leses nå, etter spørsmålet om lagring: fila kan være lagret på nytt siden slippet.
+      const read = await readDropped(dropped);
+      file = read.file;
+      if (read.handle && read.stamp) opened = { handle: read.handle, stamp: read.stamp };
     } else if (command === "open" && fileAccess()) {
       const picked = await pickOpenFile();
       if (picked === "expired") warnUser(() => t("file.pickerExpired"));

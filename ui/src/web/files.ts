@@ -156,8 +156,11 @@ export const pickOpenFile = () =>
     return { file: opened, handle, stamp: stampOf(file) };
   });
 
-/** Et dokument eleven slapp på siden: filen, og håndtaket og [`Stamp`] når nettleseren gir dem. */
-export type Dropped = { file: WebFile; handle?: FileHandle; stamp?: Stamp };
+/**
+ * Et dokument eleven slapp på siden: filen slik den var da, og håndtaket når nettleseren gir det.
+ * Innholdet leses først når dokumentet åpnes ([`readDropped`]), etter spørsmålet om lagring.
+ */
+export type Dropped = { file: File; handle?: FileHandle };
 
 /** Et slipp med filer: ikke en tekst eller en fane som dras innenfor siden. */
 export const carriesFiles = (transfer: DataTransfer | null) =>
@@ -167,29 +170,36 @@ export const carriesFiles = (transfer: DataTransfer | null) =>
  * Det første `.skcas`-dokumentet i et slipp (som `first_document` i `src-tauri/src/launch.rs`: flere
  * filer gir den første), eller `null` når det ikke er noe. Må kalles mens slipphendelsen pågår:
  * nettleseren gir filene og håndtakene bare da. Med File System Access følger håndtaket med, så
- * Ctrl+S skriver tilbake til filen, som etter Åpne. Av en stor fil leses høyst [`MAX_FILE_BYTES`] + 1
- * byte, som i [`pickFile`].
+ * Ctrl+S skriver tilbake til filen, som etter Åpne.
  */
 export function droppedDocument(transfer: DataTransfer): Promise<Dropped> | null {
   const items = [...transfer.items].filter((item) => item.kind === "file");
   const item = items.find((i) => i.getAsFile()?.name.toLowerCase().endsWith(".skcas"));
   const file = item?.getAsFile();
   if (!item || !file) return null;
-  const handle = fileAccess()
+  const asked = fileAccess()
     ? (item as DataTransferItem & { getAsFileSystemHandle?(): Promise<unknown> })
         .getAsFileSystemHandle?.()
         .catch(() => null)
     : undefined;
   return (async () => {
-    const buffer = await file.slice(0, MAX_FILE_BYTES + 1).arrayBuffer();
-    const dropped: Dropped = { file: { name: file.name, bytes: new Uint8Array(buffer) } };
-    const given = await handle;
-    if (given && (given as FileSystemHandle).kind === "file") {
-      dropped.handle = given as FileHandle;
-      dropped.stamp = stampOf(file);
-    }
-    return dropped;
+    const given = await asked;
+    const handle =
+      given && (given as FileSystemHandle).kind === "file" ? (given as FileHandle) : undefined;
+    return { file, handle };
   })();
+}
+
+/**
+ * Les det slippede dokumentet nå, når det skal åpnes: fra håndtaket når det finnes, så en fil som er
+ * lagret på nytt siden slippet (f.eks. av «Lagre» i spørsmålet før byttet), åpnes slik den er nå.
+ * Som [`pickOpenFile`] leses høyst [`MAX_FILE_BYTES`] + 1 byte.
+ */
+export async function readDropped({ file, handle }: Dropped) {
+  const current = handle ? await handle.getFile() : file;
+  const buffer = await current.slice(0, MAX_FILE_BYTES + 1).arrayBuffer();
+  const opened: WebFile = { name: file.name, bytes: new Uint8Array(buffer) };
+  return { file: opened, handle, stamp: handle ? stampOf(current) : undefined };
 }
 
 /** Filens [`Stamp`] nå; `null` når den ikke kan leses (grunnen står i konsollen). */

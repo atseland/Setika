@@ -778,3 +778,21 @@ fn the_read_only_message_points_to_save_as() {
     let message = host.save_to(path).unwrap_err().in_language("nb");
     assert!(message.contains("skrivebeskyttet") && message.contains("Lagre som"), "{message}");
 }
+
+// W18 F1: en sikkerhetskopi åpnet med vanlig Åpne og lagret et annet sted, tar ikke med stien til
+// den opprinnelige fila (en lokal sti kan ha brukernavnet i seg).
+#[test]
+fn a_backup_opened_normally_does_not_pass_its_path_on_when_saved() {
+    let dir = TempDir::new();
+    let copy = dir.join("autosave-kopi.skcas");
+    let mut document = Document::default();
+    document.metadata.unknown.insert("recoveredFrom".into(), json!("/Users/ola/Øving.skcas"));
+    skolecas_doc::save(&document, &copy).unwrap();
+    let mut host = Host::new(None);
+    host.open(copy).unwrap();
+    input(&mut host, "a = 1");
+    let shared = dir.join("delt.skcas");
+    host.save_to(shared.clone()).unwrap();
+    let saved = skolecas_doc::load(&shared).unwrap();
+    assert!(!saved.metadata.unknown.contains_key("recoveredFrom"));
+}

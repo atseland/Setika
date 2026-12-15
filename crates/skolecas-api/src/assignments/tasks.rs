@@ -476,6 +476,9 @@ impl Host {
         if let Some(name) = self.document_state().name {
             document.metadata.title = name;
         }
+        // Hører bare til sikkerhetskopien (`Host::autosave` setter det): en kopi åpnet med vanlig
+        // Åpne skal ikke gi en lokal sti videre til filene som lagres.
+        document.metadata.unknown.remove(crate::storage::host::RECOVERED_FROM);
         for (name, session) in self.sessions() {
             let mut task = session.to_task()?;
             task.name = name.to_owned();

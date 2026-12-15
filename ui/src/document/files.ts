@@ -14,6 +14,7 @@ import { inform, warnUser } from "../state/toast";
 import { carriesFiles, droppedDocument, type Dropped } from "../web/files";
 import {
   EngineFailure,
+  EngineUnavailable,
   inWeb,
   launchedFile,
   logError,
@@ -23,6 +24,15 @@ import {
   webFileAccess,
   webUnsaved,
 } from "../backend/transport";
+
+/**
+ * Si fra om en lagring eller åpning som feilet. En motor som ikke ble lastet, er sagt én gang
+ * (`onEngineUnavailable`), så den gjentas ikke her.
+ */
+function warnFailed(key: "save.failed" | "open.failed", reason: unknown) {
+  if (reason instanceof EngineUnavailable) return;
+  warnUser(() => t(key, { reason: reasonText(reason) }));
+}
 
 /** Handlingen som venter på at brukeren tar stilling til ulagrede endringer. */
 export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
@@ -152,7 +162,7 @@ async function runSave(
     // Ingenting er skrevet; brukeren velger kopi, overskriving eller avbryt.
     if (isChangedOnDisk(reason)) return (await resolveChangedOnDisk()) ? "saved" : "failed";
     logError(reason);
-    warnUser(() => t("save.failed", { reason: reasonText(reason) }));
+    warnFailed("save.failed", reason);
     return "failed";
   }
   if (!done) {
@@ -193,7 +203,7 @@ export function replacing(action: () => Promise<unknown>) {
         setTool("move");
       } catch (reason) {
         logError(reason);
-        warnUser(() => t("open.failed", { reason: reasonText(reason) }));
+        warnFailed("open.failed", reason);
       }
       await followTasks();
       // Henter også innholdet.
@@ -228,7 +238,7 @@ export function replacing(action: () => Promise<unknown>) {
     })
     .catch((reason) => {
       logError(reason);
-      warnUser(() => t("open.failed", { reason: reasonText(reason) }));
+      warnFailed("open.failed", reason);
     });
 }
 
@@ -320,7 +330,7 @@ if (inWeb) {
     if (!dropped) return void inform(() => t("file.dropNotDocument"));
     dropped.then(openDropped, (reason) => {
       logError(reason);
-      warnUser(() => t("open.failed", { reason: reasonText(reason) }));
+      warnFailed("open.failed", reason);
     });
   });
 }

@@ -17,7 +17,7 @@ use crate::{AppSettings, DocumentState, RecentDto, Session};
 const RECENT_FILE: &str = "recent.json";
 
 /// Feltet i sikkerhetskopien som sier hvilken fil dokumentet kom fra (se `Host::recovered_from`).
-const RECOVERED_FROM: &str = "recoveredFrom";
+pub(crate) const RECOVERED_FROM: &str = "recoveredFrom";
 
 pub(crate) const DOCUMENT_REPLACED: Message = msg!("file.documentReplaced");
 /// Fila på disk er ikke lenger den dokumentet ble åpnet eller sist lagret som; grensesnittet kjenner
