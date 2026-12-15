@@ -97,9 +97,12 @@ function guardLifetime(dir) {
         for (const pid of known)
           execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
       } else {
-        for (const line of execFileSync("ps", ["-A", "-ww", "-E", "-o", "pid=,command="], {
-          encoding: "utf8",
-        }).split("\n")) {
+        // macOS: `-E` viser miljøet; procps på Linux har ikke `-E`, der gjør BSD-formen `eww` det.
+        const psArgs =
+          process.platform === "linux"
+            ? ["axeww", "-o", "pid=,command="]
+            : ["-A", "-ww", "-E", "-o", "pid=,command="];
+        for (const line of execFileSync("ps", psArgs, { encoding: "utf8" }).split("\n")) {
           const pid = Number(line.trim().split(/\s+/)[0]);
           if (pid && pid !== process.pid && line.includes(dir)) process.kill(pid, "SIGKILL");
         }
