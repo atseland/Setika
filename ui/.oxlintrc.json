@@ -13,7 +13,7 @@
     {
       // Orkestratorens forslag (2026-12-11): `test()` og `describe()` fra node:test gir et løfte som
       // testløperen selv venter på; andre løfter i testene og skriptene må fortsatt tas vare på.
-      "files": ["e2e/**", "e2e-app/**", "scripts/**"],
+      "files": ["e2e/**", "e2e-app/**", "e2e-ekte/**", "scripts/**"],
       "rules": {
         "typescript/no-floating-promises": [
           "error",

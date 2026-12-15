@@ -108,6 +108,12 @@ e2e_gate() {
       # Argumenter i anførselstegn er fjernet fra $seg; se etter dem i den opprinnelige kommandoen.
       grep -Eq "e2e:app[[:space:]]+[^[:space:]0-9;&|]" <<<"$1" && full=1
       ;;
+    # e2e:ekte (ekte Safari eller Firefox, ui/e2e-ekte/) kjører to faste filer, ikke suiten: nettleseren
+    # er første argument, og filnavn uten globmønster begrenser kjøringen (P4, W25).
+    *e2e:ekte*)
+      grep -Eq '^pnpm([[:space:]]+(-C|--dir)[[:space:]=]+[^[:space:]]+)*[[:space:]]+(run[[:space:]]+)?e2e:ekte[[:space:]]+(safari|firefox)([[:space:]]|$)' <<<"$seg" || full=1
+      grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
+      ;;
     *stress*) grep -Eq -- '--file[= ]' <<<"$seg" || full=1 ;;
     # Ytelsesmålingen kjører ingen testfiler, bare scenariene i e2e/ytelse-ui.mjs (forslag fra
     # implementer 2026-12-11, godtatt av orkestratoren, ikke brukerens valg). Direkte med node nektes lenger ned.
