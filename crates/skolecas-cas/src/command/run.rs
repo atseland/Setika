@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::PointKind;
+use skolecas_expr::RelOp;
 
 type Wrong<'a> = &'a (dyn Fn() -> CasError + Sync);
 
@@ -82,7 +83,7 @@ fn bounds_on(e: &Expr, var: &str) -> Option<bool> {
         Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
             Some(bounds_on(lhs, var)? | bounds_on(rhs, var)?)
         }
-        Expr::Relation { op, lhs, rhs } if *op != skolecas_expr::RelOp::Ne => {
+        Expr::Relation { op, lhs, rhs } if *op != RelOp::Ne => {
             let other = match (&**lhs, &**rhs) {
                 (Expr::Symbol(s), o) | (o, Expr::Symbol(s)) if s == var => o,
                 _ => return None,
@@ -180,7 +181,24 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
                 Err(CasError::Unsupported(stretch)) if &*stretch.code == "cas.holdsOnInterval" => {
                     Err(CasError::Unsupported(stretch))
                 }
-                _ => Err(CasError::Unsupported(m)),
+                // `|x − 3| + |x + 1| = 4` holder på `−1 ≤ x ≤ 3`: svaret er der både `≤` og `≥`
+                // holder (E33, forslag fra implementereren). Gir ulikhetene ikke svar, står feilen.
+                _ => match first {
+                    Expr::Equation { lhs, rhs } => {
+                        let mut both = vec![
+                            Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone()),
+                            Expr::relation(RelOp::Ge, (**lhs).clone(), (**rhs).clone()),
+                        ];
+                        // Betingelsene (`x > 0`) hører til systemet av ulikheter.
+                        let (conditions, others): (Vec<&Expr>, Vec<&Expr>) =
+                            rest.iter().partition(|r| is_condition(r));
+                        both.extend(conditions.into_iter().cloned());
+                        let others: Vec<Expr> = others.into_iter().cloned().collect();
+                        solve_exact(command, &Expr::List(both), &others, wrong)
+                            .map_err(|_| CasError::Unsupported(m))
+                    }
+                    _ => Err(CasError::Unsupported(m)),
+                },
             }
         }
         Err(e) if command == Command::Solve && numeric_fallback_applies(&e) => {

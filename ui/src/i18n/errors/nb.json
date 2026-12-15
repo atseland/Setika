@@ -226,6 +226,7 @@
   "error.cas.numericSystem": "Numerisk løsning krever like mange likninger som ukjente (høyst tre).",
   "error.cas.solveUnknowns": "De ukjente skrives etter semikolon: «Løs(a x + y = 2, x - y = 0; a, x, y)».",
   "error.cas.solveInterval": "Et søkeområde skrives som betingelse i settet: «Løs(sin(x) = 1/2, 0 <= x <= 2π)».",
+  "error.cas.solveStart": "«Løs» søker selv etter løsningene, så en startverdi trengs ikke. Et søkeområde skrives som betingelse: «Løs(f(x) = 0, 1 <= x <= 3)».",
   "error.cas.numericNoSolution": "Fant ingen løsning (numerisk søk – beviser ikke at det ikke finnes løsninger).",
   "error.cas.notDifferentiableAt": "Funksjonen er ikke deriverbar i en omegn av utviklingspunktet.",
   "error.cas.taylorFactorial": "Taylorpolynom støttes ikke for fakultet av variabelen.",

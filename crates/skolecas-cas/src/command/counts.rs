@@ -85,6 +85,56 @@ pub(super) fn bounded(first: &Expr, counts: &[Count]) -> Expr {
     })
 }
 
+/// `c·b^(f(n)) = d` med et negativt tall `b` og antallet `n` bare i eksponenten, skrevet som
+/// `f(n) = m` når `b^m = d/c` for et helt tall `m`. Et negativt grunntall er bare definert for
+/// hele eksponenter (`2·(−3)^(n−1) = −54` gir `n − 1 = 3`), og løseren tar ikke slike potenser.
+/// `None` når likningen har en annen form eller ingen hel `m` passer.
+pub(super) fn negative_base(equation: &Expr, var: &str) -> Option<Expr> {
+    const STAND_IN: &str = "Zpow";
+    let Expr::Equation { lhs, rhs } = equation else { return None };
+    if !rhs.free_symbols().is_empty() {
+        return None;
+    }
+    let mut found: Vec<(Expr, Expr)> = Vec::new();
+    fn collect(e: &Expr, var: &str, out: &mut Vec<(Expr, Expr)>) {
+        if let Expr::Binary { op: BinaryOp::Pow, lhs, rhs } = e
+            && lhs.free_symbols().is_empty()
+            && rhs.free_symbols().contains(var)
+        {
+            out.push(((**lhs).clone(), (**rhs).clone()));
+            return;
+        }
+        e.children().into_iter().for_each(|c| collect(c, var, out));
+    }
+    collect(lhs, var, &mut found);
+    let [(base, exponent)] = found.as_slice() else { return None };
+    let base_value = eval_f64(base, &EmptyEnv).ok().filter(|b| *b < 0.0)?;
+    let power = Expr::binary(BinaryOp::Pow, base.clone(), exponent.clone());
+    let alone = convert::replace(lhs, &|x| *x == power, &Expr::symbol(STAND_IN));
+    if alone.free_symbols().iter().any(|s| s != STAND_IN) {
+        return None;
+    }
+    let q = match crate::solve(&Expr::equation(alone, (**rhs).clone()), &[STAND_IN.to_owned()])
+        .ok()?
+        .as_slice()
+    {
+        [Solution::Values { values, exact: true, conditions }]
+            if conditions.is_empty() && matches!(values.as_slice(), [(n, _)] if n == STAND_IN) =>
+        {
+            values[0].1.clone()
+        }
+        _ => return None,
+    };
+    let q_value = eval_f64(&q, &EmptyEnv).ok().filter(|q| q.is_finite() && *q != 0.0)?;
+    let m = (q_value.abs().ln() / base_value.abs().ln()).round();
+    if !m.is_finite() || m.abs() > 1000.0 {
+        return None;
+    }
+    let m = Expr::int(m as i64);
+    let holds = Expr::equation(Expr::binary(BinaryOp::Pow, base.clone(), m.clone()), q);
+    (crate::decide(&holds) == Some(true)).then(|| Expr::equation(exponent.clone(), m))
+}
+
 /// Er `value` et helt tall? Avgjort eksakt; `None` når det ikke kan avgjøres.
 fn is_whole(value: &Expr) -> Option<bool> {
     if let Some(n) = convert::from_expr(value).ok().and_then(|n| n.as_num().cloned()) {
@@ -184,6 +234,16 @@ fn without_whole(item: &Expr, var: &str) -> bool {
     false
 }
 
+/// Verdien i likningen `var = verdi` blant `parts`.
+fn count_value<'a>(parts: &'a [Expr], var: &str) -> Option<&'a Expr> {
+    parts.iter().find_map(|p| match p {
+        Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == var) => {
+            Some(&**rhs)
+        }
+        _ => None,
+    })
+}
+
 /// Løsningene der antallet er gyldig (se [`valid`]). Intervaller uten hele tall tas bort; de
 /// andre står som de er.
 pub(super) fn whole(result: Expr, var: &str, counts: &[Count]) -> Result<Expr> {
@@ -193,6 +253,18 @@ pub(super) fn whole(result: Expr, var: &str, counts: &[Count]) -> Result<Expr> {
     for item in items {
         match &item {
             Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(s) if s == var) => {
+                if !rhs.free_symbols().is_empty() {
+                    return unsupported(msg!("cas.countWithParameters"));
+                }
+                match valid(var, rhs, counts)? {
+                    Some(true) => kept.push(item),
+                    Some(false) => dropped = true,
+                    None => return unsupported(msg!("cas.boundUndecided")),
+                }
+            }
+            // Et system gir hver løsning som en liste av likninger (`n = 10, a = 110`).
+            Expr::List(parts) if count_value(parts, var).is_some() => {
+                let Some(rhs) = count_value(parts, var) else { continue };
                 if !rhs.free_symbols().is_empty() {
                     return unsupported(msg!("cas.countWithParameters"));
                 }

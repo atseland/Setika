@@ -6,6 +6,7 @@ use super::row::{Row, RowError};
 use crate::cas::engine::SymbolicCas;
 use skolecas_doc::AnswerForm;
 use skolecas_expr::Expr;
+use skolecas_expr::commands;
 use skolecas_expr::msg;
 use skolecas_expr::to_text;
 use skolecas_geo::Construction;
@@ -130,6 +131,20 @@ pub(super) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
             start_closed: *start_closed,
             end_closed: *end_closed,
         },
+    }
+}
+
+/// Er `expr` regning med `Sum(…)` og ingenting annet? Da er summen slik den står like god som
+/// svaret å sette inn for `$n`: den gir det samme når den regnes ut, og `Løs` kan lese antall ledd.
+pub(crate) fn only_sums(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) => true,
+        Expr::Unary { expr, .. } => only_sums(expr),
+        Expr::Binary { lhs, rhs, .. } => only_sums(lhs) && only_sums(rhs),
+        Expr::Call { name, .. } => {
+            commands::named(name).any(|r| matches!(r.op, commands::Op::Cas(commands::CasOp::Sum)))
+        }
+        _ => false,
     }
 }
 

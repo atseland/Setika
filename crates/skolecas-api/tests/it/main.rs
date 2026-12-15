@@ -71,6 +71,7 @@ mod shared_names;
 mod sheet;
 mod shell;
 mod solution_sign_order;
+mod solve_counts;
 mod solve_numeric;
 mod space_rows;
 mod space_shapes;
