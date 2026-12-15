@@ -179,12 +179,7 @@ fn the_output_is_clipped_for_display_but_stored_whole() {
     let doc = host.to_document().unwrap();
     assert_eq!(doc.tasks[0].python["a"].run.as_ref().unwrap().output, lines(200));
     // Uten linjeskift til slutt er det samme antall linjer; en tom linje teller; ingenting er ingen linjer.
-    set_run(
-        &mut host,
-        Some("a"),
-        "for i in range(200): print(i)",
-        &lines(20).trim_end().to_string(),
-    );
+    set_run(&mut host, Some("a"), "for i in range(200): print(i)", lines(20).trim_end());
     let v = delivered(&mut host);
     assert_eq!(program(&v, Some("a")).output.as_ref().unwrap().omitted, 0);
     set_run(&mut host, Some("a"), "for i in range(200): print(i)", &format!("{}\n", lines(20)));

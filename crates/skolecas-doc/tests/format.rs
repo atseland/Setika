@@ -129,7 +129,10 @@ fn second_task() -> Task {
             }],
             ..SurfaceContent::default()
         },
-        python: Some(PythonProgram { text: "print('to')\n".into(), ..PythonProgram::default() }),
+        python: BTreeMap::from([(
+            String::new(),
+            PythonProgram { text: "print('to')\n".into(), ..PythonProgram::default() },
+        )]),
         ..Task::default()
     }
 }
@@ -232,11 +235,14 @@ fn full_task() -> Task {
         probability: Some(serde_json::json!({ "distribution": "normal" })),
         dynamics: Some(serde_json::json!({ "perspectives": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
-        python: Some(PythonProgram {
-            text: "print('hei æøå')\n".into(),
-            unknown: later("python"),
-            missing: false,
-        }),
+        python: BTreeMap::from([(
+            String::new(),
+            PythonProgram {
+                text: "print('hei æøå')\n".into(),
+                unknown: later("python"),
+                ..PythonProgram::default()
+            },
+        )]),
         answers: BTreeMap::from([("a".into(), "x = 2 – æøå".into())]),
         figures: BTreeMap::from([(
             "b".into(),
@@ -287,7 +293,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 6}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 7}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -311,7 +317,7 @@ fn json_uses_the_agreed_names() {
 fn archive_has_readme_and_deflated_document() {
     let mut document = full_document();
     for task in &mut document.tasks {
-        task.python = None;
+        task.python.clear();
     }
     let bytes = to_bytes(&document).unwrap();
     let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
@@ -837,7 +843,10 @@ fn csv_export_quotes_fields() {
 
 fn program(text: &str) -> Task {
     Task {
-        python: Some(PythonProgram { text: text.into(), ..PythonProgram::default() }),
+        python: BTreeMap::from([(
+            String::new(),
+            PythonProgram { text: text.into(), ..PythonProgram::default() },
+        )]),
         ..Task::default()
     }
 }
@@ -859,7 +868,7 @@ fn each_task_has_its_own_python_entry_and_no_text_in_json() {
     let mut json = String::new();
     zip.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
     let value: Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(value["tasks"][0]["python"], json!({}));
+    assert_eq!(value["tasks"][0]["python"], json!({"": {}}));
     assert!(value["tasks"][1].get("python").is_none());
     assert_eq!(from_bytes(&bytes).unwrap(), document);
 }
@@ -870,24 +879,24 @@ fn documents_without_python_have_no_python_field_or_entries() {
     let zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
     assert!(zip.file_names().all(|n| !n.is_ok_and(|n| n.starts_with("python"))));
     let plain = one_task(json!({}));
-    assert_eq!(first(&from_bytes(&file_with(&plain)).unwrap()).python, None);
+    assert!(first(&from_bytes(&file_with(&plain)).unwrap()).python.is_empty());
 }
 
 #[test]
 fn a_python_program_missing_from_the_archive_is_empty_and_marked_missing() {
-    let value = one_task(json!({"python": {}}));
+    let value = one_task(json!({"python": {"": {}}}));
     let bytes = zip_with(&[("document.json", value.to_string().as_bytes())]);
-    let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
+    let program = first(&from_bytes(&bytes).unwrap()).python[""].clone();
     assert_eq!(program.text, "");
     assert!(program.missing, "en manglende oppføring skal kunne meldes (L5-G-3)");
     // En oppføring på null byte er et tomt program, ikke en manglende.
     let bytes =
         zip_with(&[("document.json", value.to_string().as_bytes()), ("python/1/main.py", b"")]);
-    let program = first(&from_bytes(&bytes).unwrap()).python.clone().unwrap();
+    let program = first(&from_bytes(&bytes).unwrap()).python[""].clone();
     assert!(!program.missing);
     // Merket lagres ikke: skrives dokumentet på nytt, er det en oppføring og ikke noe å melde.
     let again = from_bytes(&to_bytes(&from_bytes(&bytes).unwrap()).unwrap()).unwrap();
-    assert!(!first(&again).python.as_ref().unwrap().missing);
+    assert!(!first(&again).python[""].missing);
 }
 
 #[test]
@@ -904,7 +913,7 @@ fn too_large_or_unreadable_python_is_refused() {
     let error = to_bytes(&single(program(&big))).unwrap_err();
     assert!(matches!(error, DocError::TooLarge(_)), "{error:?}");
     // En oppføring som er større enn den skal, stoppes ved lesing også når arkivet lyver.
-    let value = one_task(json!({"python": {}}));
+    let value = one_task(json!({"python": {"": {}}}));
     let bytes = zip_with(&[
         ("document.json", value.to_string().as_bytes()),
         ("python/1/main.py", big.as_bytes()),
