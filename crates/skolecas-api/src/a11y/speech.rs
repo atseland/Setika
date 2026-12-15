@@ -741,6 +741,49 @@ pub(crate) fn speak_answer(
     Some(out)
 }
 
+/// Ordene som sier at et svar er avrundet.
+pub(crate) fn approximately(lang: Language) -> &'static str {
+    Speaker { lang }.t("er omtrent lik", "er om lag lik", "is approximately equal to")
+}
+
+/// Svaret skrevet med `≈` der det står `=` (første likhet på øverste nivå i hvert alternativ):
+/// «x = 0.682» blir «x ≈ 0.682». `None` når svaret ikke har en slik likhet, eller er et sett
+/// i klammer.
+pub(crate) fn as_approximate(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.starts_with('{') || text.contains('≈') {
+        return None;
+    }
+    let mut changed = false;
+    let parts: Vec<String> = text
+        .split(" ∨ ")
+        .map(|alternative| match top_level_equals(alternative) {
+            Some(at) => {
+                changed = true;
+                format!("{}≈{}", &alternative[..at], &alternative[at + 1..])
+            }
+            None => alternative.to_owned(),
+        })
+        .collect();
+    changed.then(|| parts.join(" ∨ "))
+}
+
+/// Plassen til første « = » utenfor parenteser.
+fn top_level_equals(text: &str) -> Option<usize> {
+    let mut depth = 0i32;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            '=' if depth == 0 && text[..i].ends_with(' ') && text[i + 1..].starts_with(' ') => {
+                return Some(i);
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Deler «x = a^2 når a ≥ 0 og a ≠ 1» i svaret og betingelsene, med bindeordene motoren skriver
 /// på et av språkene. `None` uten betingelser.
 fn split_conditions(text: &str) -> Option<(&str, Vec<&str>)> {

@@ -415,15 +415,37 @@ fn anchor(c: &Construction, o: &GeoObject, vp: (f64, f64, f64, f64)) -> Point2 {
 impl Session {
     /// Uttrykk skrevet som tekst, lest opp. Tekst som ikke kan tolkes, gis tilbake uendret.
     pub fn a11y_speech(&self, texts: &[String], lang: Language) -> Vec<String> {
+        self.a11y_speech_as(texts, &[], lang)
+    }
+
+    /// Som [`Session::a11y_speech`]. `approximate[i]` sier at raden viser `texts[i]` som et
+    /// avrundet svar (tegnet `≈`): «x = 0.682» leses «x er omtrent lik 0.682», og et tall uten
+    /// likhet får «er omtrent lik» foran. Tallet er det som vises. Utelatte flagg er `false`.
+    pub fn a11y_speech_as(
+        &self,
+        texts: &[String],
+        approximate: &[bool],
+        lang: Language,
+    ) -> Vec<String> {
+        let parse = |t: &str| self.surface.construction.parse(t).ok();
+        let say = |text: &str| {
+            speak_conditions(text, lang, &parse)
+                .or_else(|| parse(text).map(|expr| speak(&expr, lang)))
+                // Svar med «∨», «når» og «k ∈ ℤ».
+                .or_else(|| speak_answer(text, lang, &parse))
+                .unwrap_or_else(|| text.to_owned())
+        };
         texts
             .iter()
-            .map(|text| {
-                let parse = |t: &str| self.surface.construction.parse(t).ok();
-                speak_conditions(text, lang, &parse)
-                    .or_else(|| parse(text).map(|expr| speak(&expr, lang)))
-                    // Svar med «∨», «når» og «k ∈ ℤ».
-                    .or_else(|| speak_answer(text, lang, &parse))
-                    .unwrap_or_else(|| text.clone())
+            .enumerate()
+            .map(|(i, text)| {
+                if !approximate.get(i).copied().unwrap_or(false) || text.contains('≈') {
+                    return say(text);
+                }
+                match speech::as_approximate(text).and_then(|t| speak_answer(&t, lang, &parse)) {
+                    Some(said) => said,
+                    None => format!("{} {}", speech::approximately(lang), say(text)),
+                }
             })
             .collect()
     }
@@ -557,6 +579,9 @@ fn kind_in_space(kind: Kind) -> bool {
 struct Speech {
     texts: Vec<String>,
     language: Language,
+    /// Hvilke av tekstene raden viser som avrundet svar (`≈`).
+    #[serde(default)]
+    approximate: Vec<bool>,
 }
 
 #[derive(Deserialize)]
@@ -584,7 +609,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
-            reply(session.a11y_speech(&a.texts, a.language))
+            reply(session.a11y_speech_as(&a.texts, &a.approximate, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;

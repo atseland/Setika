@@ -97,6 +97,10 @@ pub(super) fn run(
     if asks_for_digits(&expr) {
         return format::unrounded(|| run_rounded(mode, expr, c, cas, definitions));
     }
+    // `Standardform(x)` er eksakt: mantissen beholder alle sifrene.
+    if engine::calls(&expr, commands::CasOp::StandardForm) {
+        return format::keep_mantissas(|| run_rounded(mode, expr, c, cas, definitions));
+    }
     run_rounded(mode, expr, c, cas, definitions)
 }
 

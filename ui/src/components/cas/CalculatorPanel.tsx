@@ -126,7 +126,7 @@ export default function CalculatorPanel() {
         back = 0;
         const said = lines(result.answer).map(
           async (line) =>
-            `${t(SIGNS[line.sign].lead)} ${await speak(line.value.text)}${
+            `${line.sign === "approx" ? "" : `${t(SIGNS[line.sign].lead)} `}${await speak(line.value.text, line.sign === "approx")}${
               line.condition ? `, ${await speak(line.condition.text)}` : ""
             }`,
         );

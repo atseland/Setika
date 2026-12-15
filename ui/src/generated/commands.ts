@@ -9,7 +9,7 @@ export interface Commands {
     reply: string[];
   };
   a11y_speech: {
-    args: { texts: string[]; language: Language };
+    args: { texts: string[]; language: Language; approximate?: boolean[] };
     reply: string[];
   };
   a11y_tool_pick: {
