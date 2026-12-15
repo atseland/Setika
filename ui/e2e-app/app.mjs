@@ -120,8 +120,59 @@ function guardLifetime(dir) {
   return { remember: (pid) => known.add(pid), forget: () => known.clear() };
 }
 
-/** Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop }`. */
-export async function startApp({ startTimeout = 60_000 } = {}) {
+/**
+ * Sett nettsiden til `BxH` CSS-piksler (innerWidth x innerHeight): først WebDriver, så Tauri-vinduet
+ * selv. Gir faktisk størrelse; skriver en feil i loggen når den ikke ble som ønsket.
+ */
+export async function resizeWindow(b, spec) {
+  const [width, height] = spec.split("x").map(Number);
+  const inner = () => b.execute(() => [window.innerWidth, window.innerHeight]);
+  const ok = async () => {
+    const [w, h] = await inner();
+    return Math.abs(w - width) <= 2 && Math.abs(h - height) <= 2;
+  };
+  try {
+    await b.setWindowSize(width, height);
+  } catch (error) {
+    console.log(`setWindowSize virker ikke: ${error.message}`);
+  }
+  await b.pause(500);
+  // setWindowSize gjelder ytre størrelse (med tittellinje); legg til det som mangler i innerflaten.
+  const [iw, ih] = await inner();
+  console.log(`etter setWindowSize: ${iw}x${ih}`);
+  if (!(await ok())) {
+    await b.setWindowSize(width + (width - iw), height + (height - ih));
+    await b.pause(500);
+  }
+  if (!(await ok())) {
+    try {
+      await b.execute(
+        (w, h) =>
+          window.__TAURI_INTERNALS__.invoke("plugin:window|set_size", {
+            label: window.__TAURI_INTERNALS__.metadata?.currentWindow?.label ?? "main",
+            value: { Logical: { width: w, height: h } },
+          }),
+        width,
+        height,
+      );
+    } catch (error) {
+      console.log(`Tauri-vinduet kan ikke endres: ${String(error.message).split("\n")[0]}`);
+    }
+    await b.pause(800);
+  }
+  const [w, h] = await inner();
+  console.log(
+    `vindusstørrelse: ønsket ${width}x${height}, faktisk innerWidth x innerHeight ${w}x${h}`,
+  );
+  if (!(await ok())) console.error("vindusstørrelsen ble ikke som ønsket");
+  return [w, h];
+}
+
+/**
+ * Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop }`. `size`
+ * (`"1008x536"`, ellers miljøvariabelen E2E_APP_SIZE) setter nettsiden til den størrelsen i CSS-piksler.
+ */
+export async function startApp({ startTimeout = 60_000, size = process.env.E2E_APP_SIZE } = {}) {
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
@@ -148,6 +199,7 @@ export async function startApp({ startTimeout = 60_000 } = {}) {
     pid = listenerPid(port, dir);
     if (!pid) throw new Error(`porten ${port} er ikke bundet av appen testen startet`);
     guard.remember(pid);
+    if (size) await resizeWindow(browser, size);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
     removeDir(dir);

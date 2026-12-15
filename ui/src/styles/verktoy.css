@@ -14,6 +14,30 @@
   pointer-events: none;
 }
 
+/* Smale paneler har kontrollene i en kolonne øverst til høyre (input-menu.css, E68). Pillen holder
+   seg til venstre for den: kolonnen er 64 px fra kanten, pluss 12 px luft. */
+@container (max-width: 359px) {
+  .tool-guide {
+    right: 76px;
+  }
+
+  /* Smalt og høyt blir pillen en avrundet boks: teksten får en rad, «Avbryt» bryter til neste. */
+  .tool-guide .hjelpepille {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 8px 8px 8px 14px;
+    border-radius: var(--radius-m);
+  }
+
+  .tool-guide-tekst {
+    flex: 1 1 120px;
+  }
+
+  .tool-guide .hjelpepille .tekstknapp {
+    margin-left: auto;
+  }
+}
+
 .tool-guide .hjelpepille {
   position: static;
   max-width: 100%;

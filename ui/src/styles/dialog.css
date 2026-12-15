@@ -29,6 +29,16 @@ dialog.dialog h2 {
   margin: 0;
 }
 
+/* Lav flate (tokens.css): mindre luft rundt og mellom delene, så innholdet får plassen. Dialoger med
+   egen ramme (`dialog-ramme`, under) har egne mål og overstyrer padding og gap. */
+@media (max-height: 680px) {
+  dialog.dialog {
+    max-height: calc(100% - 16px);
+    padding: 16px 20px;
+    gap: 12px;
+  }
+}
+
 .dialog .dialog-subtitle {
   margin: 0;
   color: var(--blekk-dempet);

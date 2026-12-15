@@ -4,7 +4,7 @@
 .rad-flex { display: flex; align-items: center; gap: 8px; }
 
 /* Paneler */
-.panelhode { flex: none; display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--linje); }
+.panelhode { flex: none; display: flex; align-items: center; gap: 8px; height: var(--panelhode-hoyde); padding: 0 12px 0 24px; border-bottom: 1px solid var(--linje); }
 .panelhode h2 { flex: 1 1 auto; margin: 0; font: 700 22px/1.15 var(--font-display); letter-spacing: -.01em; }
 .panelinnhold { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .verktoyrad { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid var(--linje); }
@@ -32,7 +32,7 @@
 .ikonknapp:hover { border-color: var(--kontur); }
 .ikonknapp.kant { border-color: var(--kontur); }
 .ikonknapp[aria-pressed="true"] { background: var(--blekk); border-color: var(--blekk); color: var(--pa-blekk); }
-.tekstknapp { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; color: var(--blekk); font: 500 16px/1.2 var(--font-tekst); white-space: nowrap; cursor: pointer; text-decoration: none; }
+.tekstknapp { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: var(--mal-min); padding: 0 12px; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; color: var(--blekk); font: 500 16px/1.2 var(--font-tekst); white-space: nowrap; cursor: pointer; text-decoration: none; }
 .tekstknapp:hover { border-color: var(--kontur); }
 .tekstknapp.kant { border-color: var(--kontur); }
 .tekstknapp.primar { background: var(--blekk); border-color: var(--blekk); color: var(--pa-blekk); font-weight: 700; }
@@ -62,7 +62,7 @@
 .felt::placeholder { color: var(--blekk-dempet); opacity: 1; }
 .felt:hover { border-color: var(--blekk); }
 .felt.tekst { font-family: var(--font-tekst); }
-.felt.liten-felt { height: 44px; }
+.felt.liten-felt { height: var(--mal-min); }
 .felt.er-fokus { border-color: var(--blekk); outline: 3px solid var(--fokus); outline-offset: 2px; }
 .felt.er-feil { border-color: var(--penn); border-width: 2px; }
 .felt-gruppe { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
