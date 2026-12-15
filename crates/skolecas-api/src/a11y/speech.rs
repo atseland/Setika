@@ -91,6 +91,18 @@ pub(crate) fn speak(expr: &Expr, lang: Language) -> String {
     Speaker { lang }.say(expr, true)
 }
 
+/// Inntastingen i en CAS-rad lest opp. `refs` er plassholdernavnet og radnummeret for hver `$n`
+/// (svaret på rad n), som sies «svaret i rad n».
+pub(crate) fn speak_input(expr: &Expr, mut refs: Vec<(String, usize)>, lang: Language) -> String {
+    let speaker = Speaker { lang };
+    let word = speaker.t("svaret i rad", "svaret i rad", "the answer in row");
+    // Høyeste nummer først, så rad 1 ikke treffer begynnelsen av rad 12.
+    refs.sort_unstable_by_key(|(_, n)| std::cmp::Reverse(*n));
+    refs.iter().fold(speak(expr, lang), |said, (name, n)| {
+        said.replace(&speaker.symbol(name), &format!("{word} {n}"))
+    })
+}
+
 struct Speaker {
     lang: Language,
 }
@@ -460,10 +472,18 @@ impl Speaker {
                 tail,
             ),
             BinaryOp::Pow => {
-                let base = if atom(lhs) || matches!(lhs, Expr::Call { .. }) {
-                    self.say(lhs, false)
-                } else {
-                    self.grouped(lhs, 10, false)
+                let base = match lhs {
+                    // Hele kallet opphøyes: merk hvor det slutter, så `sin(x)^2` og `sin(x^2)`
+                    // høres forskjellige.
+                    Expr::Call { name, .. } => {
+                        let end = match name.as_str() {
+                            "sqrt" | "cbrt" | "nroot" => End::Root,
+                            _ => End::Pause,
+                        };
+                        format!("{}{}", self.say(lhs, true), self.end(false, end))
+                    }
+                    _ if atom(lhs) => self.say(lhs, false),
+                    _ => self.grouped(lhs, 10, false),
                 };
                 let small = match rhs {
                     Expr::Number(Number::Integer(s)) => s.parse::<u32>().ok(),
@@ -500,6 +520,13 @@ impl Speaker {
     }
 
     fn call(&self, name: &str, args: &[Expr], tail: bool) -> String {
+        // Valgene etter semikolonet (`Løs(x^2 = 4; x)`) står etter en pause, ikke som argumenter.
+        if let Some((last, what)) = args.split_last()
+            && let Some(options) = last.as_options()
+        {
+            let head = self.call(name, what, false);
+            return format!("{}; {}", head.trim_end_matches(','), self.items(options));
+        }
         if name == WHEN && !args.is_empty() {
             let (mut said, integer) = self.conditional(&args[0], &args[1..], tail);
             if let Some(k) = integer {

@@ -1001,6 +1001,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `≈` (svaret og hver ekstra `≈`-linje) leses «x er omtrent lik 0.682», eller «er omtrent lik
   0.841» for et tall uten likhet; tallet er det som vises, og eksakte svar leses som før
   (`a11y::speech::as_approximate`; brukes av CAS-radene, kalkulatoren og formelens etikett).
+  Går eleven mellom CAS-radene med piltastene, bygger `a11y_row` hele setningen: inntastingen går
+  gjennom samme taleomforming (`a11y::speech::speak_input`), tolket med navnene raden så da den ble
+  regnet ut, og bindes til svaret etter tegnet.
   Regnearkets celler uten eget format følger ikke avrundingen (arket har egne knapper for
   desimaler, som i Excel; orkestratorens valg i rettingsrunden); statistikk og tabeller fra arket
   følger den.

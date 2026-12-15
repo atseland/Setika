@@ -22,7 +22,7 @@ use skolecas_expr::format::{Precision, number_text};
 use crate::format::{decimal_text, tidy_coordinates};
 
 use crate::render::grid;
-use crate::{ObjectKind, Session, SliderDto, ToolResult, Viewport, object};
+use crate::{ObjectKind, ResultSign, Session, SliderDto, ToolResult, Viewport, object};
 use skolecas_doc::Language;
 use speech::{Spoken, speak, speak_answer, speak_conditions};
 
@@ -450,6 +450,42 @@ impl Session {
             .collect()
     }
 
+    /// CAS-rad `row` (fra 1) lest opp når eleven går til den med piltastene: inntastingen og svaret.
+    /// `texts` er svaret slik det leses etter Enter (første linje og ekstra `≈`-linjer), og
+    /// `signs[i]` tegnet raden viser foran `texts[i]`. Et `=`-svar settes sammen med «er lik», et
+    /// `≈`-svar sier selv «er omtrent lik», og etter en pil kommer svaret etter et kolon. Et svar
+    /// som bare gjentar inntastingen (en definisjon eller likning), leses én gang. Uten svar leses
+    /// inntastingen alene.
+    pub fn a11y_row(
+        &self,
+        row: usize,
+        input: &str,
+        texts: &[String],
+        signs: &[ResultSign],
+        lang: Language,
+    ) -> String {
+        let typed = match self.parse_input(row, input) {
+            Some((expr, refs)) => speech::speak_input(&expr, refs, lang),
+            None => input.to_owned(),
+        };
+        let approximate: Vec<bool> = signs.iter().map(|s| *s == ResultSign::Approx).collect();
+        let said = self.a11y_speech_as(texts, &approximate, lang);
+        let Some((first, rest)) = said.split_first() else { return typed };
+        let mut out = match signs.first() {
+            _ if *first == typed => typed,
+            Some(ResultSign::Equals) => {
+                let equals = Spoken::equals(lang);
+                format!("{typed}, {equals} {first}")
+            }
+            Some(ResultSign::Approx) => format!("{typed}, {first}"),
+            _ => format!("{typed}: {first}"),
+        };
+        for line in rest {
+            out = format!("{out}, {line}");
+        }
+        out
+    }
+
     /// Beskrivelser av bestemte objekter, f.eks. de et verktøy nettopp laget.
     pub fn a11y_describe(&self, ids: &[u64], lang: Language) -> Vec<String> {
         let _format = self.format_scope();
@@ -598,6 +634,15 @@ struct Look {
 }
 
 #[derive(Deserialize)]
+struct Reading {
+    row: usize,
+    input: String,
+    texts: Vec<String>,
+    signs: Vec<ResultSign>,
+    language: Language,
+}
+
+#[derive(Deserialize)]
 struct Pick {
     tool: String,
     id: u64,
@@ -610,6 +655,10 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
             reply(session.a11y_speech_as(&a.texts, &a.approximate, a.language))
+        }
+        "a11y_row" => {
+            let a: Reading = arguments(args)?;
+            reply(session.a11y_row(a.row, &a.input, &a.texts, &a.signs, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;

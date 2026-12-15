@@ -67,6 +67,8 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
 
   // Den risikable: når VoiceOver i det hele tatt innholdet i WKWebView, og kan vi lese det den sier?
   it("leser navnet på CAS-feltet når det får fokus", async () => {
+    // Appen kan starte med fokus alt i feltet; da gir et klikk ingen fokusendring å lese.
+    await b.execute(() => document.activeElement?.blur());
     await focusRow(1);
     await sr.heard(/CAS-inntasting for rad 1/);
   });
@@ -92,13 +94,15 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     assert.doesNotMatch(said, /undefined|NaN/);
   });
 
-  it("flytter mellom radene med piltastene og leser hver rad", async () => {
+  // Etter Enter leses bare svaret; med piltastene også det som ble tastet inn (B29).
+  it("flytter mellom radene med piltastene og leser inntastingen og svaret", async () => {
     const rows = await rowCount();
     await focusRow(rows);
     await act(() => b.keys("ArrowUp"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
     await act(() => b.keys("ArrowUp"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 2}\\b`));
+    await sr.heard(/Rad 2: brøk: teller 1, nevner 3.*er lik brøk: teller 7, nevner 12/);
     await act(() => b.keys("ArrowDown"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
   });
@@ -107,6 +111,13 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     const row = await rowCount();
     await enterRow(row, "1/0");
     await sr.heard(new RegExp(`Rad ${row}: Uttrykket er ikke definert`));
+  });
+
+  // Q38: merknaden under svaret leses med, her om tallet i standardform.
+  it("leser hintet i en CAS-rad", async () => {
+    const row = await rowCount();
+    await enterRow(row, "2e-1");
+    await sr.heard(new RegExp(`Rad ${row}: .*e-notasjon er en tierpotens`));
   });
 
   it("leser deloppgaven når markøren kommer til raden etter et deloppgavemerke", async () => {

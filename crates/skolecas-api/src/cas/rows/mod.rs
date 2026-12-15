@@ -34,7 +34,7 @@ pub(crate) use locals::{Locals, locals_before};
 pub(crate) use measure::{measured, plane_exact_value};
 pub(crate) use memo::{Memo, Stamp, evaluate};
 pub(crate) use object_rows::{adopt, defined_names, rename_rows, value_of};
-pub(crate) use parse::{edit_latex, parse_row};
+pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
 #[cfg(test)]
 pub(crate) use point_rows::number_form;

@@ -87,6 +87,7 @@ macro_rules! registry {
 registry! {
     read {
         "a11y_describe" => A11y,
+        "a11y_row" => A11y,
         "a11y_speech" => A11y,
         "a11y_view" => A11y,
         "anim_objects" => Animate,
