@@ -260,7 +260,7 @@ impl Lexer<'_> {
                 && self.src[w.end..].trim_start().starts_with('(') =>
             {
                 return Err(ParseError::new(
-                    msg!("cas.unknownCommand", name = w.full()),
+                    commands::unknown(&w.full()),
                     Span::new(start, w.end),
                 ));
             }

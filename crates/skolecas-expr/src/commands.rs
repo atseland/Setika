@@ -1249,6 +1249,53 @@ pub fn proper(owner: Owner, written: &str) -> Option<Op> {
         .then_some(row.op)
 }
 
+/// Navnet i registeret som `written` er en liten skrivefeil av: samme navn uten norske bokstaver
+/// (`Los` for `Løs`), eller ett tegn feil, borte eller for mye når et av navnene har minst fire tegn
+/// (`Løys`). Bare når det peker på ett eneste navn; tilleggsskrivemåtene foreslås ikke.
+pub fn near_name(written: &str) -> Option<&'static str> {
+    fn fold(s: &str) -> String {
+        s.to_lowercase().replace('æ', "e").replace(['ø', 'ö'], "o").replace('å', "a")
+    }
+    fn within_one(a: &[char], b: &[char]) -> bool {
+        let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+        if long.len() - short.len() > 1 {
+            return false;
+        }
+        let skip = short.iter().zip(long).take_while(|(x, y)| x == y).count();
+        if short.len() == long.len() {
+            skip < short.len() && short[skip + 1..] == long[skip + 1..]
+        } else {
+            short[skip..] == long[skip + 1..]
+        }
+    }
+    let lower: Vec<char> = written.to_lowercase().chars().collect();
+    let folded = fold(written);
+    let mut found = BTreeSet::new();
+    for name in COMMANDS
+        .iter()
+        .flat_map(|c| c.names.iter())
+        .filter(|n| n.language != Language::Alternative)
+        .map(|n| n.text)
+    {
+        let chars: Vec<char> = name.to_lowercase().chars().collect();
+        let ascii_twin = fold(name) == folded && name.to_lowercase() != written.to_lowercase();
+        if ascii_twin || (chars.len().max(lower.len()) >= 4 && within_one(&lower, &chars)) {
+            found.insert(name);
+        }
+    }
+    let mut found = found.into_iter();
+    found.next().filter(|_| found.next().is_none())
+}
+
+/// Meldingen om et kommandonavn som ikke finnes, med «Mente du …?» når navnet er en liten
+/// skrivefeil av ett kjent navn ([`near_name`]).
+pub fn unknown(written: &str) -> Message {
+    match near_name(written.trim_end_matches('\'')) {
+        Some(near) => msg!("cas.unknownCommandNear", name = written, suggestion = near),
+        None => msg!("cas.unknownCommand", name = written),
+    }
+}
+
 /// Radene som deler skrivemåten `written`, uten forskjell på store og små bokstaver.
 fn rows_named(written: &str) -> impl Iterator<Item = &'static Command> {
     LOOKUP.folded.get(&written.to_lowercase()).into_iter().flatten().copied()
@@ -1345,6 +1392,23 @@ pub(crate) fn is_lowercase_command_word(written: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Forslag ved ukjent kommando: bare ett nær navn, og ikke for korte navn.
+    #[test]
+    fn near_name_suggests_only_a_single_close_name() {
+        for (written, wanted) in [
+            ("Løys", Some("Løs")),
+            ("Los", Some("Løs")),
+            ("Derivr", Some("Deriver")),
+            ("Tull", None),
+            ("Nyttnavn", None),
+            ("Løs", None),
+        ] {
+            assert_eq!(near_name(written), wanted, "{written}");
+        }
+        assert!(unknown("Løys").is("cas.unknownCommandNear"));
+        assert!(unknown("Tull").is("cas.unknownCommand"));
+    }
 
     #[test]
     fn rows_are_well_formed() {

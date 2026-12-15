@@ -512,6 +512,7 @@ pub(super) fn pass(
                         | "cas.pointDifference"
                         | "cas.pointDifferenceGeneral"
                         | "cas.pointMidpoint"
+                        | "cas.solveInterval"
                 )
             })
             .then(|| skolecas_expr::decimal_suggestion(&saved.input))

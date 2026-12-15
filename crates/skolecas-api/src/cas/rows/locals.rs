@@ -9,7 +9,6 @@ use crate::cas::engine::{self};
 use crate::cas::sequences;
 use skolecas_expr::Message;
 use skolecas_expr::commands::{self};
-use skolecas_expr::msg;
 use skolecas_expr::{Expr, ParseContext, is_builtin_function};
 use skolecas_geo::Construction;
 use std::collections::{BTreeMap, BTreeSet};
@@ -219,7 +218,7 @@ pub(super) fn unknown_command(expr: &Expr, locals: &Locals, own: Option<&str>) -
         && !locals.context().is_function(base)
         && !locals.context().is_variable(base)
     {
-        return Some(msg!("cas.unknownCommand", name = name));
+        return Some(commands::unknown(name));
     }
     expr.children().into_iter().find_map(|c| unknown_command(c, locals, own))
 }

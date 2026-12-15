@@ -410,6 +410,16 @@ impl Evaluator<'_> {
         )
     }
 
+    /// Navnet er en funksjon av én variabel som ikke avhenger av variabelen (`f(x) := 5`).
+    fn is_constant_function(&self, name: &str) -> bool {
+        matches!(
+            self.lookup.binding(name),
+            Some(Binding::Function { params, pieces })
+                if params.len() == 1
+                    && pieces.iter().all(|p| !p.value.free_symbols().contains(&params[0]))
+        )
+    }
+
     fn run_command(
         &mut self,
         kind: Family,
@@ -437,13 +447,32 @@ impl Evaluator<'_> {
                 continue;
             }
             let outer = std::mem::take(&mut self.restrictions);
+            // `Tangent(A, f(x))` betyr funksjonen `f` selv, med definisjonsmengden (E42).
+            let named;
+            let a = match a {
+                Expr::Call { name: f, args: call }
+                    if kind == Family::Tangent
+                        && let [Expr::Symbol(v)] = call.as_slice()
+                        && !bound.contains(v)
+                        && !inner.contains(v)
+                        && self.lookup.binding(v).is_none()
+                        && (self.has_domain(f) || self.is_constant_function(f)) =>
+                {
+                    named = Expr::Symbol(f.clone());
+                    &named
+                }
+                other => other,
+            };
             // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
             let function = match a {
                 // `Tangent` skiller punktet fra funksjonen på de frie variablene, så den får bare
-                // uttrykket, unntatt når funksjonen har en definisjonsmengde: da følger den med
-                // som funksjon, så et punkt utenfor mengden ikke ligger på grafen.
+                // uttrykket, unntatt når funksjonen har en definisjonsmengde eller er konstant:
+                // da følger den med som funksjon, så et punkt utenfor mengden ikke ligger på
+                // grafen, og en konstant `f(x) := 5` ikke leses som et tall.
                 Expr::Symbol(s)
-                    if (kind != Family::Tangent || self.has_domain(s))
+                    if (kind != Family::Tangent
+                        || self.has_domain(s)
+                        || self.is_constant_function(s))
                         && !bound.contains(s)
                         && !inner.contains(s) =>
                 {

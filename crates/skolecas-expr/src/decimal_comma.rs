@@ -54,7 +54,9 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     // Parseren stanser ved kommaet. Feil antall argumenter og en `|` uten make meldes andre
     // steder, men kommer av det samme.
     let found = at(src, error.span.start).or_else(|| {
-        let indirect = error.message.is("arity") || error.message.is("parse.unterminatedAbs");
+        let indirect = error.message.is("arity")
+            || error.message.is("parse.unterminatedAbs")
+            || error.message.is("parse.semicolonTwice");
         indirect.then(|| find_decimal_comma(src)).flatten()
     });
     match found {
@@ -66,7 +68,7 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
 /// Hvilke komma som kan utløse et forslag, også når mellomrom må bevares i mattefeltet.
 enum Scope {
     Summary(usize),
-    Command { normal: bool, open: usize },
+    Command { normal: bool, solve: bool, open: usize },
     Pair { open: usize, candidate: Option<usize> },
     Other,
 }
@@ -93,6 +95,8 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                         }) =>
                     {
                         Scope::Command {
+                            solve: commands::named(name)
+                                .any(|c| matches!(c.op, Op::Cas(CasOp::Solve))),
                             normal: commands::named(name).any(|c| {
                                 matches!(
                                     c.op,
@@ -130,13 +134,33 @@ pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
                     && matches!(tokens.get(i + 1)?.tok, Tok::Num(_) | Tok::Scientific { .. });
                 match stack.last_mut() {
                     Some(Scope::Summary(_)) if numbers => changes.push((pos, false)),
-                    Some(Scope::Command { normal, open }) if numbers => {
+                    Some(Scope::Command { normal, solve, open }) if numbers => {
                         let before = &src[tokens[i - 1].span.start..pos];
                         let after = &src[tokens[i + 1].span.end..];
+                        // Et siffer etter et regnetegn i `Løs`, alene som et ledd til slutt:
+                        // `Løs(x^2 = 2,25)` har ikke noe søkeområde som heter 25.
+                        let bare_after_operator = *solve
+                            && i >= 2
+                            && matches!(
+                                tokens[i - 2].tok,
+                                Tok::Eq | Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash
+                                    | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge
+                            )
+                            && matches!(
+                                tokens.get(i + 2).map(|t| &t.tok),
+                                Some(Tok::RParen | Tok::Semi | Tok::Comma)
+                            );
+                        // `Normal(0, 1, -1,96)`: minustegnet hører til tallet, ikke til skillet.
+                        let negative = i >= 2 && matches!(tokens[i - 2].tok, Tok::Minus);
+                        let lead = src[..tokens[i - 1].span.start].trim_end();
+                        let lead = lead.strip_suffix('-').map_or(lead, str::trim_end);
                         if after.starts_with(char::is_alphabetic)
-                            || (src[..tokens[i - 1].span.start].ends_with(',')
+                            || bare_after_operator
+                            || (lead.ends_with(',')
                                 && (before.trim() == "0"
-                                    || (*normal && i == *open + 6 && after.starts_with(')'))))
+                                    || (*normal
+                                        && i == *open + 6 + usize::from(negative)
+                                        && after.starts_with(')'))))
                         {
                             changes.push((pos, false));
                         }
@@ -202,6 +226,12 @@ mod tests {
             ("2*Median(-1,5, 3)", "2*Median(-1.5, 3)"),
             ("Mean(1,5, 4)", "Mean(1.5, 4)"),
             ("Sum(1,2,3)", "Sum(1.2,3)"),
+            ("Binomisk(10, 0,3, 2)", "Binomisk(10, 0.3, 2)"),
+            ("Normal(0, 1, 1,96)", "Normal(0, 1, 1.96)"),
+            ("Løs(x^2 = 2,25)", "Løs(x^2 = 2.25)"),
+            ("Løs(x^2 = 2,25; x)", "Løs(x^2 = 2.25; x)"),
+            ("Normal(0,1,-1,96)", "Normal(0,1,-1.96)"),
+            ("Normal(0, 1, - 1,96)", "Normal(0, 1, - 1.96)"),
         ] {
             assert_eq!(suggest(input).as_deref(), Some(wanted), "{input}");
         }
@@ -220,6 +250,10 @@ mod tests {
             "A = (2,5)",
             "f(2,5)",
             "2,5",
+            "(1, 2)",
+            "Binomisk(10, 3, 2)",
+            "Løs(x^2 = 4, x > 0)",
+            "Løs(x = 2, 5 = y)",
         ] {
             assert_eq!(suggest(input), None, "{input}");
         }
@@ -245,6 +279,16 @@ mod tests {
             let marked = &text[error.span.start..error.span.end];
             assert_eq!(marked.replace(',', "."), corrected, "{text}");
         }
+    }
+
+    /// Semikolon mellom argumentene og desimalkomma sist: forslaget skal peke på punktum, ikke
+    /// på et nytt kall med `1, 96` som to tall.
+    #[test]
+    fn semicolons_with_a_decimal_comma_name_the_decimal_point() {
+        let error = parse("Normal(0; 1; 1,96)").expect_err("semikolon");
+        assert_eq!(error.decimal_comma(), Some("1.96"), "{error}");
+        let error = parse("Deriver(x; y; z)").expect_err("semikolon");
+        assert!(error.message.is("parse.semicolonTwice"), "{error}");
     }
 
     #[test]

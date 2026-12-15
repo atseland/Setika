@@ -233,6 +233,7 @@
   "error.cas.undefined": "Uttrykket er ikke definert (for eksempel divisjon med null).",
   "error.cas.tooLarge": "Uttrykket er for stort til å regnes ut.",
   "error.cas.unknownCommand": "Ukjent kommando «{name}».",
+  "error.cas.unknownCommandNear": "Ukjent kommando «{name}». Mente du {suggestion}?",
   "error.cas.usage": "Feil bruk av «{command}». Bruk: {name}({parameters})",
   "error.cas.usageOptions": "Feil bruk av «{command}». Bruk: {name}({parameters}; {options})",
   "error.cas.ambiguousVariable": "Oppgi hvilken variabel det gjelder.",

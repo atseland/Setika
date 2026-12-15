@@ -34,7 +34,7 @@ impl CasError {
             CasError::Undefined => msg!("cas.undefined"),
             CasError::TooLarge => msg!("cas.tooLarge"),
             CasError::InvalidInput(m) | CasError::Unsupported(m) => m.clone(),
-            CasError::UnknownCommand(name) => msg!("cas.unknownCommand", name = name),
+            CasError::UnknownCommand(name) => skolecas_expr::commands::unknown(name),
             CasError::Arguments { command, name, parameters, main: Some(main) }
                 if *main < parameters.len() =>
             {
