@@ -4,7 +4,7 @@ use super::state::default_style;
 use super::{Construction, GeoObject, State, literal, normalize};
 use crate::compute::analyze;
 use crate::expression;
-use crate::naming::{auto_name, is_valid_name, name_error, polygon_name};
+use crate::naming::{auto_name, is_valid_name, locus_name, name_error, polygon_name};
 use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
 use skolecas_expr::msg;
 use skolecas_expr::{Expr, UnaryOp};
@@ -81,6 +81,9 @@ impl Construction {
                 let taken = |n: &str| state.names.contains_key(n) || reserved.contains(n);
                 match &definition {
                     Definition::Polygon { points } => polygon_name(points.len(), taken),
+                    Definition::Expression(expr) if analysis.kind == ObjectKind::Locus => {
+                        locus_name(expr, taken)
+                    }
                     _ => auto_name(analysis.kind, taken),
                 }
             })

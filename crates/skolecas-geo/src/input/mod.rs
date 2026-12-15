@@ -65,6 +65,11 @@ fn no_points() -> GeoError {
     GeoError::InvalidDefinition(msg!("geo.noPoints"))
 }
 
+/// `Skjæring(f, g, 3)` når kommandoen bare gir `count` løsninger: det er ikke «ingen punkter».
+fn no_such_solution(index: usize, count: usize) -> GeoError {
+    GeoError::InvalidDefinition(msg!("geo.noSuchSolution", index = index, count = count))
+}
+
 /// Meldingen når et numerisk søk i det synlige utsnittet ikke fant noe.
 fn none_in_range(kind: GraphKind, incomplete: bool) -> GeoError {
     let nothing = match kind {

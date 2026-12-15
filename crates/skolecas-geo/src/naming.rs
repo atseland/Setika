@@ -58,6 +58,23 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         .expect("uendelig mange navn")
 }
 
+/// Navnet et stedsobjekt uten navn får etter kommandoen som lager det: `histogram1` for
+/// `Histogram(…)`, `boksplott1` for `Boksplott(…)`, `polylinje1` for `Polylinje(…)`. Andre steder
+/// heter `sted1`. Forslag fra implementereren (E37 (4)): `sted1` sier ikke noe om et histogram.
+pub(crate) fn locus_name(definition: &Expr, taken: impl Fn(&str) -> bool) -> String {
+    use skolecas_expr::commands::{self, Op, Owner, PathOp};
+    let prefix = match definition {
+        Expr::Call { name, .. } => match commands::find(Owner::Path, name).map(|r| r.op) {
+            Some(Op::Path(PathOp::Histogram)) => "histogram",
+            Some(Op::Path(PathOp::BoxPlot)) => "boksplott",
+            Some(Op::Path(PathOp::Polyline)) => "polylinje",
+            _ => "sted",
+        },
+        _ => "sted",
+    };
+    numbered(prefix, taken)
+}
+
 /// Navnet en mangekant med kjent antall hjørner får: `trekant1`, `firkant1`, ellers `mangekant1`.
 /// Valgt av orkestratoren 2026-12-08 (U4): norske skolenavn leser bedre i CAS enn `poly1`.
 pub(crate) fn polygon_name(corners: usize, taken: impl Fn(&str) -> bool) -> String {
