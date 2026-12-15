@@ -296,7 +296,7 @@
       {
         "defines": "f",
         "error": null,
-        "input": "f(x) = A1 x",
+        "input": "f(x) = A1*x",
         "inputLatex": null,
         "inputViewLatex": "f(x) = A_{1} x",
         "interpretation": {
@@ -407,7 +407,7 @@
       {
         "defines": "g",
         "error": null,
-        "input": "g(x) = B1 x",
+        "input": "g(x) = B1*x",
         "inputLatex": null,
         "inputViewLatex": "g(x) = B_{1} x",
         "interpretation": {
@@ -564,7 +564,7 @@
           {
             "defines": "f",
             "error": null,
-            "input": "f(x) = A1 x",
+            "input": "f(x) = A1*x",
             "inputLatex": null,
             "inputViewLatex": "f(x) = A_{1} x",
             "interpretation": {
@@ -726,7 +726,7 @@
           {
             "defines": "f",
             "error": null,
-            "input": "f(x) = A1 x",
+            "input": "f(x) = A1*x",
             "inputLatex": null,
             "inputViewLatex": "f(x) = A_{1} x",
             "interpretation": {
@@ -837,7 +837,7 @@
           {
             "defines": "g",
             "error": null,
-            "input": "g(x) = B1 x",
+            "input": "g(x) = B1*x",
             "inputLatex": null,
             "inputViewLatex": "g(x) = B_{1} x",
             "interpretation": {
@@ -898,7 +898,7 @@
           {
             "defines": "f",
             "error": null,
-            "input": "f(x) = A1 x",
+            "input": "f(x) = A1*x",
             "inputLatex": null,
             "inputViewLatex": "f(x) = A_{1} x",
             "interpretation": {
@@ -1005,7 +1005,7 @@
           {
             "defines": "g",
             "error": null,
-            "input": "g(x) = B1 x",
+            "input": "g(x) = B1*x",
             "inputLatex": null,
             "inputViewLatex": "g(x) = B_{1} x",
             "interpretation": {
@@ -1066,7 +1066,7 @@
           {
             "defines": "f",
             "error": null,
-            "input": "f(x) = A1 x",
+            "input": "f(x) = A1*x",
             "inputLatex": null,
             "inputViewLatex": "f(x) = A_{1} x",
             "interpretation": {
@@ -1177,7 +1177,7 @@
           {
             "defines": "g",
             "error": null,
-            "input": "g(x) = B1 x",
+            "input": "g(x) = B1*x",
             "inputLatex": null,
             "inputViewLatex": "g(x) = B_{1} x",
             "interpretation": {
@@ -1238,7 +1238,7 @@
           {
             "defines": "f",
             "error": null,
-            "input": "f(x) = A1 x",
+            "input": "f(x) = A1*x",
             "inputLatex": null,
             "inputViewLatex": "f(x) = A_{1} x",
             "interpretation": {
@@ -1349,7 +1349,7 @@
           {
             "defines": "g",
             "error": null,
-            "input": "g(x) = B1 x",
+            "input": "g(x) = B1*x",
             "inputLatex": null,
             "inputViewLatex": "g(x) = B_{1} x",
             "interpretation": {
@@ -2381,7 +2381,7 @@
         "defines": "A",
         "error": null,
         "input": "A := (h(1) + 1, 5)",
-        "inputLatex": "A:=(h(1)+1,5)",
+        "inputLatex": "A:=(h(1)+1,\\,5)",
         "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
         "mode": "exact",
         "object": 7,
@@ -2899,7 +2899,7 @@
             "defines": "A",
             "error": null,
             "input": "A := (h(1) + 1, 5)",
-            "inputLatex": "A:=(h(1)+1,5)",
+            "inputLatex": "A:=(h(1)+1,\\,5)",
             "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
             "mode": "exact",
             "object": 7,
@@ -3080,7 +3080,7 @@
             "defines": "A",
             "error": null,
             "input": "A := (h(1) + 1, 5)",
-            "inputLatex": "A:=(h(1)+1,5)",
+            "inputLatex": "A:=(h(1)+1,\\,5)",
             "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
             "mode": "exact",
             "object": 7,
@@ -3261,7 +3261,7 @@
             "defines": "A",
             "error": null,
             "input": "A := (h(1) + 1, 5)",
-            "inputLatex": "A:=(h(1)+1,5)",
+            "inputLatex": "A:=(h(1)+1,\\,5)",
             "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
             "mode": "exact",
             "object": 7,
@@ -3430,13 +3430,13 @@
         "inputLatex": "h(x):=\\frac{1}{x-k}",
         "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
         "mode": "exact",
-        "object": 11,
+        "object": 10,
         "output": {
           "latex": "h(x) = \\frac{-1}{k - x}",
           "text": "h(x) = -1/(k - x)"
         },
         "owns": [
-          11
+          10
         ],
         "result": [
           {
@@ -3790,13 +3790,13 @@
           "inputLatex": "h(x):=\\frac{1}{x-k}",
           "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
           "mode": "exact",
-          "object": 11,
+          "object": 10,
           "output": {
             "latex": "h(x) = \\frac{-1}{k - x}",
             "text": "h(x) = -1/(k - x)"
           },
           "owns": [
-            11
+            10
           ],
           "result": [
             {
@@ -3985,13 +3985,13 @@
             "inputLatex": "h(x):=\\frac{1}{x-k}",
             "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "h(x) = \\frac{-1}{k - x}",
               "text": "h(x) = -1/(k - x)"
             },
             "owns": [
-              11
+              10
             ],
             "result": [
               {
@@ -4177,13 +4177,13 @@
             "inputLatex": "h(x):=\\frac{1}{x-k}",
             "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "h(x) = \\frac{-1}{k - x}",
               "text": "h(x) = -1/(k - x)"
             },
             "owns": [
-              11
+              10
             ],
             "result": [
               {
@@ -11956,8 +11956,8 @@
       },
       {
         "error": null,
-        "input": "au",
-        "inputLatex": "au",
+        "input": "a*u",
+        "inputLatex": "a\\cdot u",
         "inputViewLatex": "a u",
         "mode": "exact",
         "output": {
@@ -12030,8 +12030,8 @@
       {
         "row": {
           "error": null,
-          "input": "au",
-          "inputLatex": "au",
+          "input": "a*u",
+          "inputLatex": "a\\cdot u",
           "inputViewLatex": "a u",
           "mode": "exact",
           "output": {
@@ -12071,8 +12071,8 @@
         },
         {
           "error": null,
-          "input": "au",
-          "inputLatex": "au",
+          "input": "a*u",
+          "inputLatex": "a\\cdot u",
           "inputViewLatex": "a u",
           "mode": "exact",
           "output": {
@@ -12182,8 +12182,8 @@
           },
           {
             "error": null,
-            "input": "au",
-            "inputLatex": "au",
+            "input": "a*u",
+            "inputLatex": "a\\cdot u",
             "inputViewLatex": "a u",
             "mode": "exact",
             "output": {
@@ -16077,9 +16077,9 @@
       {
         "defines": "B",
         "error": null,
-        "input": "(1, 2) + (3, 4)",
-        "inputLatex": "(1,2)+(3,4)",
-        "inputViewLatex": "(1, 2) + (3, 4)",
+        "input": "(1, 2) + [3, 4]",
+        "inputLatex": "(1,2)+[3,4]",
+        "inputViewLatex": "(1, 2) + [3, 4]",
         "mode": "exact",
         "object": 9,
         "output": {
@@ -16107,13 +16107,13 @@
         "error": null,
         "figure": true,
         "input": "Vektor((1, 2))",
-        "inputLatex": "Vektor((1,2))",
-        "inputViewLatex": "\\operatorname{Vektor}((1, 2))",
+        "inputLatex": "[1,2]",
+        "inputViewLatex": "[1, 2]",
         "mode": "exact",
         "object": 10,
         "output": {
-          "latex": "u = (1, 2)",
-          "text": "u = (1, 2)"
+          "latex": "u = [1, 2]",
+          "text": "u = [1, 2]"
         },
         "owns": [
           10
@@ -16122,8 +16122,8 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "u = (1, 2)",
-              "text": "u = (1, 2)"
+              "latex": "u = [1, 2]",
+              "text": "u = [1, 2]"
             }
           }
         ],
@@ -16429,9 +16429,9 @@
         "row": {
           "defines": "B",
           "error": null,
-          "input": "(1, 2) + (3, 4)",
-          "inputLatex": "(1,2)+(3,4)",
-          "inputViewLatex": "(1, 2) + (3, 4)",
+          "input": "(1, 2) + [3, 4]",
+          "inputLatex": "(1,2)+[3,4]",
+          "inputViewLatex": "(1, 2) + [3, 4]",
           "mode": "exact",
           "object": 9,
           "output": {
@@ -16462,13 +16462,13 @@
           "error": null,
           "figure": true,
           "input": "Vektor((1, 2))",
-          "inputLatex": "Vektor((1,2))",
-          "inputViewLatex": "\\operatorname{Vektor}((1, 2))",
+          "inputLatex": "[1,2]",
+          "inputViewLatex": "[1, 2]",
           "mode": "exact",
           "object": 10,
           "output": {
-            "latex": "u = (1, 2)",
-            "text": "u = (1, 2)"
+            "latex": "u = [1, 2]",
+            "text": "u = [1, 2]"
           },
           "owns": [
             10
@@ -16477,8 +16477,8 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "u = (1, 2)",
-                "text": "u = (1, 2)"
+                "latex": "u = [1, 2]",
+                "text": "u = [1, 2]"
               }
             }
           ],

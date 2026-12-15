@@ -4,7 +4,7 @@
 //! Et vektoruttrykk **skrives om til komponentuttrykk** med målefunksjonene `x(…)` og `y(…)`:
 //! `u·v` blir `x(u) x(v) + y(u) y(v)`. Utregningen skjer dermed i den ene felles evaluatoren, og
 //! avhengigheter, navnebytte og lagring (av uttrykket slik det er skrevet) følger av seg selv.
-//! Differansen av to punkter er en vektor, et punkt pluss en vektor er et punkt, og vektorer som
+//! Et punkt pluss en vektor er et punkt. Vektorer som
 //! regnes ut tegnes fra origo.
 
 use skolecas_expr::Message;
@@ -119,8 +119,6 @@ fn involves(state: &State, expr: &Expr) -> bool {
 enum Sort {
     Vector,
     Point,
-    /// Et tallpar skrevet rett ut; det retter seg etter det andre leddet.
-    Written,
 }
 
 enum Low {
@@ -148,15 +146,15 @@ fn norm(x: &Expr, y: &Expr) -> Expr {
     Expr::call("sqrt", vec![dot(x, y, x, y)])
 }
 
-fn combine(op: BinaryOp, a: Sort, b: Sort) -> Sort {
-    use Sort::{Point, Vector, Written};
+fn combine(op: BinaryOp, a: Sort, b: Sort, source: &Expr) -> Result<Sort, GeoError> {
+    use Sort::{Point, Vector};
     match (op, a, b) {
-        (_, Written, Written) => Written,
-        (BinaryOp::Add, Point, _) | (BinaryOp::Add, _, Point) => Point,
-        (BinaryOp::Add, ..) => Vector,
-        (_, Point, Point) => Vector,
-        (_, Point, _) => Point,
-        _ => Vector,
+        (BinaryOp::Sub, Point, Point) => Err(invalid(cas::point_difference(source))),
+        (BinaryOp::Add, Point, Point) | (BinaryOp::Sub, Vector, Point) => {
+            Err(invalid(msg!("cas.pointSum")))
+        }
+        (_, Vector, Vector) => Ok(Vector),
+        _ => Ok(Point),
     }
 }
 
@@ -184,22 +182,38 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
             _ => Low::Scalar(expr.clone()),
         },
         Expr::Tuple(v) if v.len() == 2 => {
-            Low::Pair(number(state, &v[0])?, number(state, &v[1])?, Sort::Written)
+            Low::Pair(number(state, &v[0])?, number(state, &v[1])?, Sort::Point)
         }
         Expr::Unary { op, expr: inner } => match lower(state, inner)? {
             Low::Scalar(e) => Low::Scalar(Expr::unary(*op, e)),
+            Low::Pair(_, _, Sort::Point) if *op == UnaryOp::Neg => {
+                return Err(invalid(cas::point_operation(expr, true)));
+            }
             Low::Pair(x, y, sort) if *op == UnaryOp::Neg => {
                 Low::Pair(Expr::negate(x), Expr::negate(y), sort)
             }
             Low::Pair(..) => return Err(invalid(msg!("geo.notWithVector"))),
         },
-        Expr::Binary { op, lhs, rhs } => match (*op, lower(state, lhs)?, lower(state, rhs)?) {
+        Expr::Binary { op, lhs, rhs } => match (
+            *op,
+            lower(state, lhs).map_err(|e| match e {
+                GeoError::InvalidExpression(m) => invalid(cas::midpoint_hint(expr, m)),
+                e => e,
+            })?,
+            lower(state, rhs)?,
+        ) {
             (op, Low::Scalar(a), Low::Scalar(b)) => Low::Scalar(bin(op, a, b)),
             (op @ (BinaryOp::Add | BinaryOp::Sub), Low::Pair(a, b, s), Low::Pair(c, d, t)) => {
-                Low::Pair(bin(op, a, c), bin(op, b, d), combine(op, s, t))
+                Low::Pair(bin(op, a, c), bin(op, b, d), combine(op, s, t, expr)?)
             }
             (BinaryOp::Add | BinaryOp::Sub, ..) => {
                 return Err(invalid(msg!("geo.scalarPlusVector")));
+            }
+            (BinaryOp::Mul | BinaryOp::Div | BinaryOp::Pow, Low::Pair(_, _, Sort::Point), _) => {
+                return Err(invalid(cas::point_operation(expr, true)));
+            }
+            (BinaryOp::Mul, _, Low::Pair(_, _, Sort::Point)) => {
+                return Err(invalid(cas::point_operation(expr, false)));
             }
             (BinaryOp::Mul, Low::Pair(a, b, _), Low::Pair(c, d, _)) => {
                 Low::Scalar(dot(&a, &b, &c, &d))

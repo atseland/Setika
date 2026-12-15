@@ -16,18 +16,18 @@ fn split(input: &str) -> Option<(String, String, String, String)> {
 
 #[test]
 fn a_condition_shared_by_all_solutions_is_taken_out_of_the_answer() {
-    let (text, latex, when, when_latex) = split("Løs(E = 1/2 m v^2; v)").unwrap();
+    let (text, latex, when, when_latex) = split("Løs(E = 1/2 m*v^2; v)").unwrap();
     assert!(!text.contains("når") && !latex.contains("text"), "{text} / {latex}");
     assert!(text.starts_with("{v = ") && text.contains(", v = "), "{text}");
     assert!(when.starts_with("når "), "{when}");
     assert!(when_latex.contains(r"\geq 0") && when_latex.contains(r"\neq 0"), "{when_latex}");
     // Verdien (visningen med betingelser) er uendret: betingelsen står på hver løsning.
-    assert_eq!(display_text(&answer("Løs(E = 1/2 m v^2; v)")).matches("når").count(), 2);
+    assert_eq!(display_text(&answer("Løs(E = 1/2 m*v^2; v)")).matches("når").count(), 2);
 }
 
 #[test]
 fn one_solution_with_a_condition_is_split_too() {
-    let (text, _, when, _) = split("Løs(p V = n R T; T)").unwrap();
+    let (text, _, when, _) = split("Løs(p*V = n*R*T; T)").unwrap();
     assert!(text.starts_with("{T = ") && !text.contains("når"), "{text}");
     assert!(when.starts_with("når ") && when.contains("n ≠ 0") && when.contains("R ≠ 0"), "{when}");
 }

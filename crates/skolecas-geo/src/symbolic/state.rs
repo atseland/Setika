@@ -110,13 +110,15 @@ pub(crate) fn value_expr(value: &crate::GeoValue) -> Option<Expr> {
         V::Space(crate::SpaceValue::Point(p)) => {
             Some(Expr::Tuple(vec![number(p.x).ok()?, number(p.y).ok()?, number(p.z).ok()?]))
         }
-        V::Space(crate::SpaceValue::Vector { start, end }) => Some(Expr::Tuple(vec![
+        V::Space(crate::SpaceValue::Vector { start, end }) => Some(Expr::vector(vec![
             number(end.x - start.x).ok()?,
             number(end.y - start.y).ok()?,
             number(end.z - start.z).ok()?,
         ])),
         V::Point(p) => pair(p.x, p.y),
-        V::Vector { start, end } => pair(end.x - start.x, end.y - start.y),
+        V::Vector { start, end } => {
+            Some(Expr::vector(vec![number(end.x - start.x).ok()?, number(end.y - start.y).ok()?]))
+        }
         V::List(items) => items.iter().map(value_expr).collect::<Option<_>>().map(Expr::List),
         other => number(other.as_number()?).ok(),
     }

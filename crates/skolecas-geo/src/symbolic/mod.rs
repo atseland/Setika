@@ -139,6 +139,9 @@ fn size(expr: &Expr) -> usize {
 
 fn simplified(expr: &Expr) -> Result<Expr, Message> {
     let simple = |e: &Expr| cas::simplify(e).map_err(|e| e.message());
+    if let Some(items) = expr.vector_items() {
+        return Ok(Expr::vector(items.iter().map(simple).collect::<Result<_, _>>()?));
+    }
     match expr {
         Expr::Tuple(v) => Ok(Expr::Tuple(v.iter().map(simple).collect::<Result<_, _>>()?)),
         other => simple(other),
@@ -276,7 +279,7 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
     }
     let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
     // `(1, 2, 3) + (3, 4, 5)`, `abs((3, 4))`, `Skalarprodukt(u, v)`.
-    let walked = cas::lower_vectors(&walked).map_err(|e| e.message())?;
+    let walked = cas::lower_with_source(&walked, expr).map_err(|e| e.message())?;
     if is_single_command(expr, evaluator.lookup) || matches!(expr, Expr::Text(_)) {
         Ok(walked)
     } else {

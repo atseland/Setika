@@ -99,7 +99,7 @@ fn surfaces() {
         "y = x^2",
         "z = z^2 + x",
         "abs(x) + z = 1",
-        "x y z = 1",
+        "x y*z = 1",
         "1/x + z = 1",
         "max(x, -50) + z = 0",
     ] {
@@ -179,7 +179,7 @@ fn scene_from_input_round_trips_as_json() {
         "2x - y + z = 3",
         "(1, 2, 3)",
         "(cos t, sin t, t/4)",
-        "(u, v, u v)",
+        "(u, v, u*v)",
         "Curve((t, 0, 0), t, 0, 2)",
         "z = 1/x",
     ];

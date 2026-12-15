@@ -277,6 +277,8 @@ export interface CasRow {
   note?: EngineError;
   /** Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk. */
   decimalSuggestion?: string;
+  /** Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par. */
+  pairDecimal?: string;
   /**
    * «Fra figuren: a = 1, b = 1»: navnene raden bruker som er hentet fra objektene i dokumentet,
    * med verdiene de har nå. Radlokale definisjoner og objekter raden selv har vist i grafikken,
@@ -501,6 +503,8 @@ export interface CalcAnswer {
   note?: EngineError;
   /** Hele inndataen med mulig desimalkomma rettet. Brukes bare etter et klikk. */
   decimalSuggestion?: string;
+  /** Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par. */
+  pairDecimal?: string;
   /**
    * Svaret på de andre språkene når ordlyden er en annen der, så historikken i grensesnittet
    * følger språkvalget.

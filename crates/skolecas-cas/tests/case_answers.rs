@@ -81,7 +81,7 @@ fn a_union_is_not_mixed_with_cases() {
 fn full_cases_for_one_equation_need_exactly_one_parameter() {
     // Med to eller flere parametre gis det generelle svaret med betingelser, som før.
     assert_eq!(text("Løs(a x + b = 0; x)"), "{x = -b/a når a ≠ 0}");
-    assert_eq!(text("Løs(p V = n R T; T)"), "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}");
+    assert_eq!(text("Løs(p*V = n*R*T; T)"), "{T = V*p/(R*n) når R ≠ 0 og n ≠ 0}");
     assert_eq!(text("Løs(y = a x + b; x)"), "{x = (y - b)/a når a ≠ 0}");
     // Et likningssett drøftes fullt, også med flere parametre.
     assert_eq!(

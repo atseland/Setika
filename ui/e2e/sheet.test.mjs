@@ -566,7 +566,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
   it("oppdaterer regnearket og tabellen mens glideren flyttes", async () => {
     await t.type("fart := 2");
-    await t.type("g(x) = fart x");
+    await t.type("g(x) = fart*x");
     await open();
     await cell("A1").click();
     await t.page.keyboard.type("=fart*10");

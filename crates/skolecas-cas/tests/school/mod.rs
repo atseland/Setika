@@ -801,7 +801,7 @@ fn fraction_and_symbolic_matrices_and_equation_forms() {
     }
     for refused in [
         format!("Løs({sc} - X = {sb}; X)"),
-        format!("Løs(X X = {sb}; X)"),
+        format!("Løs(X*X = {sb}; X)"),
         format!("Løs({sa} X {sa} = {sb}; X)"),
     ] {
         assert!(command(&refused).is_err(), "{refused}");

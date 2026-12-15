@@ -93,7 +93,7 @@ describe("Lister, regresjon og vektorer", () => {
     await t.typeAll("s = Skalarprodukt(u, v)", "w = u + v", "p = ErVinkelrett(u, v)");
     assert.equal(await value("s"), "4");
     assert.equal((await t.named("w")).kind, "vector");
-    assert.equal(await value("w"), "(3, 3)");
+    assert.equal(await value("w"), "[3, 3]");
     const arrow = await t.drawn("w");
     assert.deepEqual(arrow.map((i) => i.type).sort(), ["polygon", "polyline"], "strek og pilspiss");
     assert.deepEqual(arrow.find((i) => i.type === "polyline").points, [

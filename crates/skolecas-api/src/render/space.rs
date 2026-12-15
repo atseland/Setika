@@ -446,7 +446,13 @@ pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
     let GeoValue::Space(value) = value else { return None };
     Some(match value {
         SpaceValue::Point(p) => tuple(*p).dto(),
-        SpaceValue::Vector { start, end } => tuple(*end - *start).dto(),
+        SpaceValue::Vector { start, end } => {
+            let d = *end - *start;
+            Value::Vector(
+                tidy_coordinates([d.x, d.y, d.z]).into_iter().map(Value::Number).collect(),
+            )
+            .dto()
+        }
         SpaceValue::Segment { a, b } => Value::Number(a.distance(*b)).dto(),
         SpaceValue::Line(l) => {
             let (p, d) = (tuple(l.point).dto(), tuple(l.dir).dto());

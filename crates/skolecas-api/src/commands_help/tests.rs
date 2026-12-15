@@ -579,7 +579,7 @@ fn assumptions_intervals_and_other_new_commands_are_offered() {
         let hint = at_end(&s, text, &cas).signature.unwrap();
         part(&hint.label, hint.params[hint.active])
     };
-    assert_eq!(hint("Løs(v = sqrt(2 g h); "), "<Variabel>");
+    assert_eq!(hint("Løs(v = sqrt(2 g*h); "), "<Variabel>");
     assert_eq!(hint("NLøs(x^3 = 20, "), "<Antakelse>");
     let first = |text: &str| at_end(&s, text, &cas).suggestions[0].insert.clone();
     assert_eq!(first("Delb"), "Delbrøk(<Brøk>)");
@@ -836,9 +836,9 @@ fn root_is_an_unknown_command_and_the_new_names_work() {
         let InputResult::Error { error, .. } = eval(&mut s, written) else { panic!("{written}") };
         assert_ne!(error.code, "", "{error}");
     }
-    // Kalkulatoren leser det som et produkt av bokstaver, som for ethvert ukjent navn.
-    let CalcResult::Ok { answer } = s.calculate("root(8)", &[]) else { panic!("kalkulator") };
-    assert_eq!(answer.exact.text, "8*r*o^2*t");
+    assert!(
+        matches!(s.calculate("root(8)",&[]),CalcResult::Error{error,..} if error.code=="cas.unknownCommand")
+    );
     assert!(matches!(eval(&mut s, "a = nroot(8, 3)"), InputResult::Ok { .. }));
     assert!(matches!(eval(&mut s, "b = NRot(8, 3)"), InputResult::Ok { .. }));
     let CasResult::Ok { row } = s.cas_eval(1, "Zeros(x^2 - 1)", CasMode::Exact) else {

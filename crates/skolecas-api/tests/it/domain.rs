@@ -30,11 +30,9 @@ fn every_notation_defines_the_same_domain() {
     for definition in [
         "f(x) := x^2, 0 <= x < 5",
         "f(x) := x^2, x >= 0 and x < 5",
-        "f(x) := x^2, x ∈ [0, 5⟩",
-        "f(x) := x^2, D_f = [0, 5⟩",
+        "f(x) := x^2, x >= 0, x < 5",
         "f(x) = x^2, 0 <= x < 5",
-        "f(x) = x^2, x ∈ [0, 5⟩",
-        "f(x) = x^2, D_f = [0, 5⟩",
+        "f(x) = x^2, x >= 0, x < 5",
     ] {
         assert_eq!(run(&[definition, "f(4)"]), "16", "{definition}");
         assert_eq!(run(&[definition, "f(0)"]), "0", "{definition}");
@@ -59,12 +57,12 @@ fn one_sided_and_exact_bounds_are_read() {
 #[test]
 fn the_row_shows_the_domain_as_written() {
     assert_eq!(run(&["f(x) := x^2, 0 <= x <= 3"]), "f(x) = x^2, 0 <= x <= 3");
-    assert_eq!(run(&["f(x) := x^2, x ∈ [0, 5⟩"]), "f(x) = x^2, 0 <= x < 5");
+    assert_eq!(run(&["f(x) := x^2, x >= 0, x < 5"]), "f(x) = x^2, 0 <= x < 5");
 }
 
 #[test]
 fn a_domain_name_that_does_not_match_the_function_is_refused() {
-    assert_eq!(run(&["f(x) := x^2, D_g = [0, 5⟩"]), "ERR parse.domainName");
+    assert_eq!(run(&["f(x) := x^2, D_g = [0, 5⟩"]), "ERR parse.inequality");
     assert_eq!(run(&["f(x) := x^2, y > 1"]), "ERR parse.domainVariable");
 }
 
@@ -143,4 +141,106 @@ mod in_explore {
         assert!(shown.contains("(2, 0)"), "{shown}");
         assert!(!shown.contains("-2"), "{shown}");
     }
+}
+
+#[test]
+fn comma_conditions_in_each_piece() {
+    let f = "f(x) := x^2, x >= 0, x < 3; x, x >= 3, x < 4";
+    assert_eq!(run(&[f, "f(2)"]), "4");
+    assert_eq!(run(&[f, "f(3)"]), "3");
+    assert_eq!(run(&[f, "f(4)"]), "ERR fn.outsideDomain");
+    for text in ["x ∈ [0, 5]", "⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
+        assert_eq!(run(&[text]), "ERR parse.inequality");
+    }
+}
+
+#[test]
+fn names_and_implicit_products() {
+    for input in ["ab", "a b", "abc"] {
+        assert_eq!(run(&["a := 2", "b := 3", input]), "ERR parse.product");
+    }
+    assert_eq!(run(&["acosd(1)"]), "ERR cas.unknownCommand");
+    assert_eq!(run(&["spart := 1500*1.04", "spart"]), "1560");
+    assert_eq!(run(&["2πr"]), "2*π*r");
+    assert_eq!(run(&["a := 2", "k := 3", "f(t) := a e^(kt)", "f(0)"]), "2");
+    assert_eq!(run(&["O := (0,0)", "A := (3,4)", "OA"]), "5");
+    assert_eq!(run(&["A1 := (0,0)", "B1 := (3,4)", "A1B1"]), "ERR parse.product");
+}
+
+#[test]
+fn looking_up_a_value_keeps_the_existing_object() {
+    for (definition, query, value) in [
+        ("P := (4, -1)", "P", "(4, -1)"),
+        ("u := [3, 4]", "u", "[3, 4]"),
+        ("f(x) := x^2, x >= 3, x < 7", "f(x)", "f(x) = x^2, 3 <= x < 7"),
+    ] {
+        let mut session = Session::new();
+        session.cas_eval(1, definition, CasMode::Exact);
+        let CasResult::Ok { row } = session.cas_eval(2, query, CasMode::Exact) else {
+            panic!("{query}")
+        };
+        assert!(row.object.is_none(), "{query}");
+        assert_eq!(row.output.unwrap().text, value);
+    }
+}
+
+#[test]
+fn builtins_are_factors_with_or_without_spaces() {
+    for (input, expected) in [
+        ("sin x", "sin(x)"),
+        ("ln x", "ln(x)"),
+        ("sinx", "sin(x)"),
+        ("2 sin x cos x", "2*cos(x)*sin(x)"),
+        ("xsin(x)", "x*sin(x)"),
+        ("xcos(x)", "x*cos(x)"),
+        ("f(x) := x ln x", "x*ln(x)"),
+    ] {
+        assert_eq!(run(&[input]), format!("f(x) = {expected}"), "{input}");
+    }
+}
+
+fn parse_error(input: &str) -> serde_json::Value {
+    let CasResult::Error { error, .. } = Session::new().cas_eval(1, input, CasMode::Exact) else {
+        panic!("{input}")
+    };
+    to_value(error).unwrap()
+}
+
+#[test]
+fn suggestions_cover_the_whole_unknown_word() {
+    for name in ["del", "fem", "meter", "lengde", "vekt", "pris", "spart"] {
+        let err = parse_error(name);
+        assert_eq!(err["params"]["name"], name);
+        let err = parse_error(&format!("{name} = 4"));
+        assert_eq!(err["params"]["suggestion"], format!("{name} := 4"));
+    }
+}
+
+#[test]
+fn solve_suggestions_can_be_used_directly() {
+    for tail in ["x > 0", "0; 5"] {
+        let err = parse_error(&format!("Løs(x^2 = 4; x; {tail})"));
+        let input = err["params"]["example"].as_str().unwrap();
+        assert_eq!(run(&[input]), "x = 2", "{input}");
+    }
+}
+
+#[test]
+fn pair_hint_survives_a_point_error() {
+    for input in ["3*(1 + 0,5x)", "g(x) := 2(1 + 0,5x)", "(1200 + 0,45x)/x"] {
+        let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
+            panic!("{input}")
+        };
+        assert!(row.error.is_some());
+        assert_eq!(row.decimal_suggestion, Some(input.replace(',', ".")));
+    }
+}
+
+#[test]
+fn normal_keeps_mean_and_standard_deviation_separate() {
+    let CasResult::Ok { row } = Session::new().cas_eval(1, "Normal(0,1,1,96)", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert_eq!(row.decimal_suggestion.as_deref(), Some("Normal(0,1,1.96)"));
 }

@@ -12,6 +12,7 @@ pub struct ParseContext {
     variables: BTreeSet<String>,
     /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
     points: BTreeSet<String>,
+    vectors: BTreeSet<String>,
     /// Navn som er kall foran en parentes, også når de ellers er variabler.
     calls: BTreeSet<String>,
     /// Variabler som holder et uttrykk med en bokstav (`g := Deriver(f)` gir `3x²`): `g(2)` er et
@@ -19,6 +20,8 @@ pub struct ParseContext {
     holding: BTreeSet<String>,
     /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
     numbered_products: bool,
+    explicit_products: bool,
+    pub(crate) parameters: BTreeSet<String>,
     /// Kommandoenes registrerte skrivemåter.
     commands: BTreeSet<String>,
     /// Skrivemåten et navn i annen skrivemåte får, etter navnet med små bokstaver.
@@ -26,6 +29,12 @@ pub struct ParseContext {
 }
 
 impl ParseContext {
+    pub fn require_product_signs(&mut self) {
+        self.explicit_products = true;
+    }
+    pub(crate) fn explicit_products(&self) -> bool {
+        self.explicit_products || self.base.as_ref().is_some_and(|b| b.explicit_products())
+    }
     pub fn new() -> Self {
         Self::default()
     }
@@ -88,6 +97,14 @@ impl ParseContext {
 
     /// Registrer et punkt eller en vektor (også en variabel): `x(A)` blir kallet `x(A)`,
     /// mens `x(x + 1)` og `x(a)` for et tall `a` fortsatt er multiplikasjon.
+    pub fn define_vector(&mut self, name: impl Into<String>) {
+        let name = name.into();
+        self.define_variable(name.clone());
+        self.vectors.insert(name);
+    }
+    pub fn is_vector(&self, name: &str) -> bool {
+        self.vectors.contains(name) || self.base.as_ref().is_some_and(|b| b.is_vector(name))
+    }
     pub fn define_point(&mut self, name: impl Into<String>) {
         let name = name.into();
         self.define_variable(name.clone());

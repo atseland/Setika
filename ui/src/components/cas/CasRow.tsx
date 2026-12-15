@@ -379,6 +379,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           <Show when={slot().decimalSuggestion}>
             {(source) => (
               <DecimalSuggestion
+                pairDecimal={slot().pairDecimal}
                 source={source()}
                 onAccept={(text) => ctx.rewrite(row, text, slot().mode)}
               />

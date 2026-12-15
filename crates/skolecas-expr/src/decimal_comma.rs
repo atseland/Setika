@@ -63,68 +63,126 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     }
 }
 
-/// Skilletegn mellom tall i oppsummeringskommandoer, uten komma i f.eks. lister og punkter.
-pub(crate) fn summary_commas(src: &str) -> Option<Vec<usize>> {
-    use crate::commands::{Op, Owner, find_any_case};
-    use crate::lexer::{ParseContext, Tok, lex};
+/// Hvilke komma som kan utløse et forslag, også når mellomrom må bevares i mattefeltet.
+enum Scope {
+    Summary(usize),
+    Command { normal: bool, open: usize },
+    Pair { open: usize, candidate: Option<usize> },
+    Other,
+}
 
+pub(crate) fn summary_commas(src: &str) -> Option<Vec<(usize, bool)>> {
+    use crate::commands::{self, CasOp, Op, Owner};
+    use crate::lexer::{ParseContext, Tok, lex};
     if !src.contains(',') || !src.contains('(') {
         return None;
     }
     let tokens = lex(src, &ParseContext::default()).ok()?;
     let mut stack = Vec::new();
     let mut changes = Vec::new();
-
-    for (i, token) in tokens.iter().enumerate() {
-        match token.tok {
+    for (i, t) in tokens.iter().enumerate() {
+        match t.tok {
             Tok::LParen => {
-                let summary = i > 0
-                    && matches!(&tokens[i - 1].tok, Tok::Name { name, .. }
-                    if matches!(find_any_case(Owner::List, name).map(|cmd| cmd.op),
-                        Some(Op::List(op)) if op.summarizes()));
-                stack.push((summary, changes.len()));
-            }
-            Tok::LBrack | Tok::LBrace | Tok::LAngle => stack.push((false, changes.len())),
-            Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => {
-                stack.pop()?;
-            }
-            // Semikolon skiller f.eks. summetegnets uttrykk fra indeks og grenser.
-            Tok::Semi => {
-                if let Some((active, start)) = stack.last_mut() {
-                    if *active {
-                        changes.truncate(*start);
+                let scope = match i.checked_sub(1).map(|j| &tokens[j].tok) {
+                    Some(Tok::Name { name, .. }) if matches!(commands::find_any_case(Owner::List,name).map(|c|c.op),Some(Op::List(op)) if op.summarizes()) => {
+                        Scope::Summary(changes.len())
                     }
-                    *active = false;
+                    Some(Tok::Name { name, .. })
+                        if commands::named(name).any(|c| {
+                            matches!(c.op, Op::Cas(CasOp::Solve) | Op::Distribution { .. })
+                        }) =>
+                    {
+                        Scope::Command {
+                            normal: commands::named(name).any(|c| {
+                                matches!(
+                                    c.op,
+                                    Op::Distribution {
+                                        family: commands::Distribution::Normal,
+                                        inverse: false
+                                    }
+                                )
+                            }),
+                            open: i,
+                        }
+                    }
+                    Some(Tok::Name { .. }) => Scope::Other,
+                    _ => Scope::Pair { open: i, candidate: None },
+                };
+                stack.push(scope);
+            }
+            Tok::LBrack | Tok::LBrace | Tok::LAngle => stack.push(Scope::Other),
+            Tok::RParen | Tok::RBrack | Tok::RBrace | Tok::RAngle => {
+                if let Scope::Pair { candidate: Some(pos), .. } = stack.pop()? {
+                    changes.push((pos, true));
                 }
             }
-            Tok::Comma
-                if matches!(stack.last(), Some((true, _)))
+            Tok::Semi => {
+                let scope = stack.last_mut()?;
+                if let Scope::Summary(start) = scope {
+                    changes.truncate(*start);
+                }
+                *scope = Scope::Other;
+            }
+            Tok::Comma => {
+                let pos = t.span.start;
+                let numbers = i > 0
                     && matches!(tokens[i - 1].tok, Tok::Num(_))
-                    && matches!(tokens.get(i + 1)?.tok, Tok::Num(_) | Tok::Scientific { .. }) =>
-            {
-                changes.push(token.span.start);
+                    && matches!(tokens.get(i + 1)?.tok, Tok::Num(_) | Tok::Scientific { .. });
+                match stack.last_mut() {
+                    Some(Scope::Summary(_)) if numbers => changes.push((pos, false)),
+                    Some(Scope::Command { normal, open }) if numbers => {
+                        let before = &src[tokens[i - 1].span.start..pos];
+                        let after = &src[tokens[i + 1].span.end..];
+                        if after.starts_with(char::is_alphabetic)
+                            || (src[..tokens[i - 1].span.start].ends_with(',')
+                                && (before.trim() == "0"
+                                    || (*normal && i == *open + 6 && after.starts_with(')'))))
+                        {
+                            changes.push((pos, false));
+                        }
+                    }
+                    Some(scope @ Scope::Pair { .. }) => {
+                        if let Scope::Pair { open, candidate } = scope
+                            && numbers
+                            && candidate.is_none()
+                            && i > *open + 3
+                            && matches!(
+                                tokens[i - 2].tok,
+                                Tok::Plus | Tok::Minus | Tok::Star | Tok::Slash
+                            )
+                        {
+                            *candidate = Some(pos);
+                        } else {
+                            *scope = Scope::Other;
+                        }
+                    }
+                    _ => {}
+                }
             }
             _ => {}
         }
     }
+    changes.sort_unstable();
     (!changes.is_empty()).then_some(changes)
 }
 
-/// Mulig desimalkomma i et gyldig statistikkall. Bare et forslag: argumentene
-/// i det opprinnelige uttrykket skal fortsatt regnes hver for seg.
-pub fn summary_decimal_suggestion(src: &str) -> Option<String> {
+/// Hele rettingen og eventuelt desimaltallet som ble lest som del av et par.
+pub fn decimal_suggestion(src: &str) -> Option<(String, Option<String>)> {
     let mut fixed = None;
-    // Ett siffer kan ikke brukes på begge sider av to desimaltegn i f.eks. 1,2,3.
+    let mut number = None;
     let mut used_until = 0;
-    for pos in summary_commas(src)? {
+    for (pos, pair) in summary_commas(src)? {
         if let Some(found) = at(src, pos)
             && found.span.start >= used_until
         {
             fixed.get_or_insert_with(|| src.to_owned()).replace_range(pos..pos + 1, ".");
+            if pair {
+                number = Some(found.corrected);
+            }
             used_until = found.span.end;
         }
     }
-    fixed
+    Some((fixed?, number))
 }
 
 #[cfg(test)]
@@ -133,8 +191,11 @@ mod tests {
 
     #[test]
     fn only_unspaced_summary_arguments_offer_decimals() {
-        use super::summary_decimal_suggestion as suggest;
+        let suggest = |s: &str| super::decimal_suggestion(s).map(|v| v.0);
         for (input, wanted) in [
+            ("(1200 + 0,45x)", "(1200 + 0.45x)"),
+            ("Binomisk(10,0,3,2)", "Binomisk(10,0.3,2)"),
+            ("Løs(0,5x=30;x)", "Løs(0.5x=30;x)"),
             ("Maks(2,5)", "Maks(2.5)"),
             ("Sum(2,5, 4)", "Sum(2.5, 4)"),
             ("Snitt(1,5, 2,5)", "Snitt(1.5, 2.5)"),
@@ -145,6 +206,10 @@ mod tests {
             assert_eq!(suggest(input).as_deref(), Some(wanted), "{input}");
         }
         for input in [
+            "(1,2)",
+            "3*(1,2)",
+            "(-1,2)",
+            "(2+1,2,3)",
             "Maks(2, 5)",
             "Maks(2.5,4)",
             "Sum(k^2; k,1,10)",

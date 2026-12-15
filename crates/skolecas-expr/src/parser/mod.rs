@@ -62,6 +62,77 @@ pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
     parse_within(src, ctx, &STORED, lexer::lex)
 }
 
+fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
+    for (i, pair) in tokens.windows(2).enumerate() {
+        let [left, right] = pair else { continue };
+        let letter = |t: &Token| {
+            matches!(
+                t.tok,
+                Tok::Name { kind: lexer::NameKind::Value | lexer::NameKind::Callable, .. }
+                    | Tok::Const(Constant::E | Constant::I)
+            )
+        };
+        if !letter(left) || !letter(right) {
+            continue;
+        }
+        let a = &src[left.span.start..left.span.end];
+        let b = &src[right.span.start..right.span.end];
+        if left.span.end > right.span.start
+            || !src[left.span.end..right.span.start].trim().is_empty()
+        {
+            continue;
+        }
+        let variable = |n: &str| matches!(n, "x" | "y") || ctx.parameters.contains(n);
+        if (a.starts_with('e') && a.len() > 1 && a[1..].chars().all(|c| c.is_ascii_digit()))
+            || (b == "e" && (variable(a) || src[right.span.end..].trim_start().starts_with('^')))
+            || (a == "e" && src[..left.span.start].ends_with(|c: char| c.is_ascii_digit()))
+        {
+            continue;
+        }
+        if a.chars().count() == 1 && variable(b) {
+            continue;
+        }
+        let mut span = Span::new(left.span.start, right.span.end);
+        // Ta med hele ordet selv om feilen først viser seg midt i navnet.
+        let mut start = i;
+        while start > 0 && letter(&tokens[start - 1]) && tokens[start - 1].span.end == span.start {
+            start -= 1;
+            span.start = tokens[start].span.start;
+        }
+        let mut end = i + 2;
+        while end < tokens.len() && letter(&tokens[end]) && tokens[end].span.start == span.end {
+            span.end = tokens[end].span.end;
+            end += 1;
+        }
+        let product = tokens[start..end]
+            .iter()
+            .map(|t| &src[t.span.start..t.span.end])
+            .collect::<Vec<_>>()
+            .join("*");
+        let name = &src[span.start..span.end];
+        let suggestion = if ctx.is_point(a) && ctx.is_point(b) {
+            let distance = crate::commands::norwegian(crate::commands::Op::Measure(
+                crate::commands::MeasureOp::Distance,
+            ));
+            format!("{distance}({a}, {b})")
+        } else if src[..span.start].trim().is_empty()
+            && name.chars().all(char::is_alphabetic)
+            && let Some(value) = src[span.end..].trim_start().strip_prefix('=')
+            && !value.starts_with('=')
+        {
+            span.end = src.len();
+            format!("{name} := {}", value.trim())
+        } else {
+            product
+        };
+        return Err(ParseError::new(
+            msg!("parse.product", name = name, suggestion = suggestion),
+            span,
+        ));
+    }
+    Ok(())
+}
+
 fn parse_within(
     src: &str,
     ctx: &ParseContext,
@@ -76,7 +147,19 @@ fn parse_within(
         return Err(ParseError::new(msg!("parse.empty"), Span::new(0, src.len())));
     }
     let extended = definition::extended_context(src, ctx);
-    let tokens = lex(src, extended.as_ref().unwrap_or(ctx))?;
+    let ctx = extended.as_ref().unwrap_or(ctx);
+    let tokens = lex(src, ctx)?;
+    if limits.typed && ctx.explicit_products() {
+        check_products(src, &tokens, ctx)?;
+    }
+    for (i, token) in tokens.iter().enumerate() {
+        let domain_label = matches!(&token.tok, Tok::Name { name, .. }
+            if name.strip_prefix("D_").is_some_and(|suffix| suffix.starts_with(char::is_alphabetic)))
+            && tokens.get(i + 1).is_some_and(|n| n.tok == Tok::Eq);
+        if domain_label || matches!(token.tok, Tok::Elem | Tok::LAngle | Tok::RAngle) {
+            return Err(ParseError::new(msg!("parse.inequality"), token.span));
+        }
+    }
     if tokens.len() > limits.tokens {
         return Err(too_long());
     }

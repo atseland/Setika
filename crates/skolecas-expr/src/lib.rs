@@ -67,7 +67,7 @@ pub use ast::{BinaryOp, Constant, Expr, Piece, RelOp, UnaryOp};
 pub use builtins::{
     builtin_function_names, constant_names, gives_angle, is_builtin_function, takes_angle,
 };
-pub use decimal_comma::{DecimalComma, find_decimal_comma, summary_decimal_suggestion};
+pub use decimal_comma::{DecimalComma, decimal_suggestion, find_decimal_comma};
 pub use error::{ParseError, Span};
 pub use eval::{BindVar, EmptyEnv, Env, EvalError, eval_f64, gamma};
 

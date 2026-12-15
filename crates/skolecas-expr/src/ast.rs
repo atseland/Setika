@@ -137,6 +137,22 @@ pub enum Expr {
 }
 
 impl Expr {
+    pub fn vector(items: Vec<Expr>) -> Self {
+        use crate::commands::{Op, VectorOp, norwegian};
+        Self::call(norwegian(Op::Vector(VectorOp::Position)), vec![Self::Tuple(items)])
+    }
+    pub fn vector_items(&self) -> Option<&[Expr]> {
+        use crate::commands::{Op, VectorOp, named};
+        if let Self::Call { name, args } = self
+            && let [Self::Tuple(items)] = args.as_slice()
+            && named(name).any(|c| c.op == Op::Vector(VectorOp::Position))
+        {
+            Some(items)
+        } else {
+            None
+        }
+    }
+
     pub fn int(value: i64) -> Self {
         Expr::Number(Number::from(value))
     }

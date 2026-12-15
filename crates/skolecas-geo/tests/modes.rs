@@ -122,7 +122,7 @@ fn conditions_hide_objects_and_follow_renames() {
     c.delete(a).unwrap();
     assert!(c.is_shown(p));
 
-    assert!(c.set_condition(p, Some(c.parse("ukjent_9 > 1").unwrap())).is_err());
+    assert!(c.set_condition(p, Some(c.parse("u_9 > 1").unwrap())).is_err());
 }
 
 #[test]

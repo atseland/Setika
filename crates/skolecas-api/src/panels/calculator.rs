@@ -59,6 +59,7 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
         result: lines,
         decimal_result,
         decimal_suggestion: None,
+        pair_decimal: None,
         note,
         translations,
     }
@@ -279,7 +280,8 @@ impl Session {
                 }
             }
             answer.decimal_suggestion =
-                skolecas_expr::summary_decimal_suggestion(text).and_then(|fixed| {
+                skolecas_expr::decimal_suggestion(text).and_then(|(fixed, pair)| {
+                    answer.pair_decimal = pair;
                     if previous.is_empty() {
                         return Some(fixed);
                     }

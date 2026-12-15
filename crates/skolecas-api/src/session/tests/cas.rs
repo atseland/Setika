@@ -448,7 +448,7 @@ fn a_change_redoes_only_the_rows_it_touches() {
     assert_eq!(redone(&s), 27);
     // En celle endres: objekter som leser celler, regnes som endret (Codex F2).
     s.sheet_set("A1", "1").unwrap();
-    ok(&mut s, "g(x) = A1 x");
+    ok(&mut s, "g(x) = A1*x");
     eval(&mut s, 29, "Normal(0, 1, g(1), false)", CasMode::Exact);
     let before = outputs_or_errors(&s)[28].clone();
     s.sheet_set("A1", "2").unwrap();

@@ -285,7 +285,7 @@ fn everything() -> Session {
     tool(s_, "dilate", &[(22.0, 0.0), (0.0, 10.0)], Some("1/3"));
     tool(s_, "slider", &[(5.0, 5.0)], None);
 
-    input(s_, "fn1(x) = w_1 x^2 - 3");
+    input(s_, "fn1(x) = w_1*x^2 - 3");
     input(s_, "fn2(x) = x/7 + 0.1");
     input(s_, "y = 2x - 200");
     input(s_, "x = -30");
@@ -298,7 +298,7 @@ fn everything() -> Session {
     input(s_, "\"en tekst\"");
     input(s_, "Q_9 = (x(A) + w_1, 2)");
     input(s_, "fn3(x) = x(Q_9)*x + Distance(A, Q_9)");
-    input(s_, "fn4(s, t) = s t + fn3(s)");
+    input(s_, "fn4(s, t) = s*t + fn3(s)");
     input(s_, "θ = 30°");
     input(s_, "total := fn3(2) + Area(trekant1)");
     let f = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("fn1")).unwrap().id;
@@ -543,7 +543,7 @@ fn space_everything(s: &mut Session) {
         "g_7 = Linje(A_7, (1, 1, 1))",
         "s_7 = Linjestykke(C_7, D_7)",
         "p_7 = Plan(B_7, C_7, D_7)",
-        "x + y + k_7 z = 4",
+        "x + y + k_7*z = 4",
         "K_7 = Kule(A_7, k_7)",
         "S_7 = Kule(A_7, B_7)",
         "c_7 = Skjæring(p_7, K_7)",
@@ -556,12 +556,12 @@ fn space_everything(s: &mut Session) {
         "T_7 = Tetraeder(A_7, B_7)",
         "Y_7 = Sylinder(A_7, D_7, k_7)",
         "J_7 = Kjegle(A_7, D_7, 1)",
-        "z = x^2 - k_7 y",
+        "z = x^2 - k_7*y",
         "x^2 + y^2 + z^2 = 7",
         "f_7(x, y) = sin(x) y",
-        "r_7(t) = (cos(t), k_7 sin(t), t)",
-        "h_7 = Kurve(t, t^2, k_7 t, t, 0, 1)",
-        "m_7 = Flate((u cos(v), u sin(v), k_7 u), u, 0, 1, v, 0, 6)",
+        "r_7(t) = (cos(t), k_7*sin(t), t)",
+        "h_7 = Kurve(t, t^2, k_7*t, t, 0, 1)",
+        "m_7 = Flate((u*cos(v), u*sin(v), k_7*u), u, 0, 1, v, 0, 6)",
         "V_7 = Volum(W_7) + Overflate(K_7)",
         "a_7 = Avstand(A_7, p_7)",
         "w_7 = Vinkel(g_7, p_7)",

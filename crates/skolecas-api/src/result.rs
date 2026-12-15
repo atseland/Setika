@@ -92,6 +92,9 @@ pub(crate) fn unwieldy(expr: &Expr) -> bool {
     if let Some(value) = skolecas_cas::degree_marked(expr) {
         return unwieldy(value);
     }
+    if let Some(items) = expr.vector_items() {
+        return items.iter().any(unwieldy);
+    }
     match expr {
         Expr::List(items) | Expr::Tuple(items) => items.iter().any(unwieldy),
         Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => {

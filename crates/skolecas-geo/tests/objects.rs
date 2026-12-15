@@ -363,7 +363,7 @@ fn revisions_follow_undo_and_groups() {
 #[test]
 fn curve_ranges_follow_parameters() {
     let mut c = Construction::new();
-    let k = one(&mut c, "k = Kurve(t, r t, t, 0, b)");
+    let k = one(&mut c, "k = Kurve(t, r*t, t, 0, b)");
     assert_eq!(kind(&c, k), ObjectKind::Curve);
     assert!(c.find("t").is_none());
     let b = c.find("b").unwrap();

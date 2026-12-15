@@ -502,7 +502,11 @@ export default function CalculatorPanel() {
               </button>
               <Show when={entry.answer.decimalSuggestion}>
                 {(source) => (
-                  <DecimalSuggestion source={source()} onAccept={(text) => void run(text)} />
+                  <DecimalSuggestion
+                    pairDecimal={entry.answer.pairDecimal}
+                    source={source()}
+                    onAccept={(text) => void run(text)}
+                  />
                 )}
               </Show>
               <Show when={entry.answer.note}>

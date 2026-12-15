@@ -280,7 +280,7 @@ mod tests {
         let a = c.parse("A = (0, 0)").unwrap();
         c.input(a).unwrap();
         let mut scratch = c.state.draft();
-        let written = c.parse("(A + (1, 2))").unwrap();
+        let written = c.parse("(A + [1, 2])").unwrap();
         let (name, _) = materialize(&mut scratch, &written).unwrap();
         assert!(Arc::ptr_eq(&scratch.names, &c.state.names));
         assert!(scratch.objects.shares_stored(&c.state.objects));

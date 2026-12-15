@@ -190,7 +190,11 @@ fn shows_exactly(value: &ValueDto, figure: &skolecas_geo::GeoValue) -> bool {
         V::Vector { start, end } => [end.x - start.x, end.y - start.y],
         _ => return false,
     };
-    let Ok(Expr::Tuple(items)) = skolecas_expr::parse(&value.text) else { return false };
+    let Ok(expr) = skolecas_expr::parse(&value.text) else { return false };
+    let items = match &expr {
+        Expr::Tuple(items) => items.as_slice(),
+        _ => expr.vector_items().unwrap_or_default(),
+    };
     let env = skolecas_expr::EmptyEnv;
     items.len() == 2
         && items.iter().zip(coordinates).all(|(item, exact)| {
@@ -336,7 +340,12 @@ pub(super) fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
     // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet.
     let points = kind == Some(K::List)
         && matches!(value, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
-    points || (figure && matches!(value, Expr::Call { .. }))
+    points
+        || (figure && matches!(value, Expr::Call { .. }))
+        || (kind == Some(K::Vector)
+            && expr
+                .vector_items()
+                .is_some_and(|items| items.iter().all(|v| matches!(v, Expr::Number(_)))))
 }
 
 /// En rad som tegnes av en CAS-kommando ([`drawn_by_cas`]): motoren svarer på den først, og den

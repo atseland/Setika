@@ -84,13 +84,16 @@ impl Parser {
                 if *self.peek() == Tok::LBrack {
                     self.bracketed(Self::matrix)
                 } else {
-                    self.bracketed(|p| p.interval(true))
+                    self.bracketed(|p| {
+                        let items = p.sequence(&Tok::RBrack)?;
+                        if !(2..=3).contains(&items.len()) {
+                            return Err(p.error(msg!("parse.vectorSize")));
+                        }
+                        Ok(Expr::vector(items))
+                    })
                 }
             }
-            Tok::LAngle => {
-                self.bump();
-                self.bracketed(|p| p.interval(false))
-            }
+            Tok::LAngle => Err(self.error(msg!("parse.inequality"))),
             Tok::LBrace => {
                 self.bump();
                 self.bracketed(|p| p.sequence(&Tok::RBrace).map(Expr::List))
@@ -215,6 +218,11 @@ impl Parser {
             2 => {
                 let options = groups.pop().expect("to grupper");
                 let mut args = groups.pop().expect("to grupper");
+                if matches!(options.as_slice(), [Expr::List(_)])
+                    && commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve))
+                {
+                    return fail(msg!("parse.solveSystem", name = &name));
+                }
                 if options.is_empty() {
                     return fail(msg!("parse.optionsEmpty", name = &name));
                 }
@@ -233,7 +241,38 @@ impl Parser {
                     }
                 }
             }
-            _ => fail(msg!("parse.semicolonTwice", name = &name)),
+            _ => {
+                let mut parts = groups.into_iter();
+                let mut args = parts.next().unwrap_or_default();
+                let options = parts.next().unwrap_or_default();
+                let extra = parts.flatten().collect::<Vec<_>>();
+                if commands::named(&name).any(|c| c.op == Op::Cas(commands::CasOp::Solve)) {
+                    if let ([var], [lo, hi]) = (options.as_slice(), extra.as_slice())
+                        && extra.iter().all(|v| matches!(v, Expr::Number(_)))
+                    {
+                        let var = crate::to_text(var);
+                        let equations =
+                            args.iter().map(crate::to_text).collect::<Vec<_>>().join(", ");
+                        let example = format!(
+                            "{name}({equations}, {} <= {var} <= {}; {var})",
+                            crate::to_text(lo),
+                            crate::to_text(hi)
+                        );
+                        return fail(msg!("parse.semicolonTwice", name = &name, example = example));
+                    } else {
+                        args.extend(extra);
+                    }
+                    args.push(Expr::options(options));
+                } else if layout == commands::Layout::Grouped {
+                    let rest = options.into_iter().chain(extra).collect();
+                    args.push(Expr::options(rest));
+                } else {
+                    args.extend(options);
+                    args.extend(extra);
+                }
+                let example = crate::to_text(&Expr::call(&name, args));
+                fail(msg!("parse.semicolonTwice", name = &name, example = example))
+            }
         }
     }
 
@@ -280,11 +319,7 @@ impl Parser {
             items.push(self.expr(0)?);
         }
         if items.len() == 2 && matches!(self.peek(), Tok::RBrack | Tok::RAngle) {
-            let end_closed = self.bump() == Tok::RBrack;
-            let end = items.pop().expect("to elementer");
-            let start = items.pop().expect("to elementer");
-            self.tallest = self.tallest.max(before);
-            return Ok(interval(start, end, false, end_closed));
+            return Err(self.error(msg!("parse.inequality")));
         }
         self.expect(&Tok::RParen)?;
         if items.len() > 1 {
@@ -294,21 +329,6 @@ impl Parser {
         // Gruppering lager ikke noe nivå i treet; `expr_inner` legger på ett.
         self.tallest = before.max(self.tallest.saturating_sub(1));
         Ok(items.pop().expect("ett element"))
-    }
-
-    fn interval(&mut self, start_closed: bool) -> Result<Expr, ParseError> {
-        let start = self.expr(0)?;
-        if !self.eat(&Tok::Comma) {
-            return Err(self.error(msg!("parse.intervalBounds")));
-        }
-        let end = self.expr(0)?;
-        let end_closed = match self.peek() {
-            Tok::RBrack => true,
-            Tok::RAngle | Tok::RParen => false,
-            _ => return Err(self.error(msg!("parse.intervalUnclosed"))),
-        };
-        self.bump();
-        Ok(interval(start, end, start_closed, end_closed))
     }
 
     fn matrix(&mut self) -> Result<Expr, ParseError> {
@@ -327,8 +347,4 @@ impl Parser {
             }
         }
     }
-}
-
-fn interval(start: Expr, end: Expr, start_closed: bool, end_closed: bool) -> Expr {
-    Expr::Interval { start: Box::new(start), end: Box::new(end), start_closed, end_closed }
 }

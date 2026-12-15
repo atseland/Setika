@@ -53,9 +53,10 @@ describe("CAS og kalkulator i nettleseren", () => {
         await enter(i + 1, input);
       }
       const check = async (point, entry) => {
+        const vector = "[" + point.slice(1, -1) + "]";
         await t.until(async () => {
           const out = await outputs();
-          return out[2] === "Q = " + point && out[4] === "w = " + point && out[5] === entry;
+          return out[2] === "Q = " + point && out[4] === "w = " + vector && out[5] === entry;
         }, "svar på matriseprodukt og element");
         const objects = await t.objects();
         assert.equal(objects.find((o) => o.name === "Q")?.kind, space ? "point3" : "point");
@@ -618,7 +619,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
     assert.equal((await outputs())[2], "{x = 1 når a ≠ 0, x ∈ ℝ når a = 0}");
     // Flere parametre: det generelle svaret med betingelser, ikke full drøfting.
-    await enter(4, "Løs(p V = n R T; T)");
+    await enter(4, "Løs(p*V = n*R*T; T)");
     await t.until(
       async () => (await rows()).length >= 4 && (await rows())[3].status === "ok",
       "rad 4",
@@ -641,7 +642,7 @@ describe("CAS og kalkulator i nettleseren", () => {
       "rad 5",
     );
     assert.equal(await line(5).locator(".cas-input-vist mtable").count(), 0);
-    await enter(6, "Løs(E = 1/2 m v^2; v)");
+    await enter(6, "Løs(E = 1/2 m*v^2; v)");
     await t.until(
       async () => (await rows()).length >= 6 && (await rows())[5].status === "ok",
       "rad 6",

@@ -272,6 +272,9 @@ fn write(out: &mut String, e: &Expr) {
             wrap(out, rhs, right);
         }
         Expr::Call { name, args } => {
+            if let Some(items) = e.vector_items() {
+                return list(out, "[", items, "]");
+            }
             symbol(out, name);
             match Expr::call_groups(name, args) {
                 (main, Some(options)) => {

@@ -57,7 +57,7 @@ fn typed_objects_get_the_right_kind() {
         ("f(x, y) = x*y", "f", K::Function),
         ("r(t) = (cos(t), sin(t), t/5)", "r", K::Curve3),
         ("h = Kurve(cos(s), sin(s), s, s, 0, 6)", "h", K::Curve3),
-        ("m = Flate((u cos(v), u sin(v), u), u, 0, 2, v, 0, 6)", "m", K::Surface),
+        ("m = Flate((u*cos(v), u*sin(v), u), u, 0, 2, v, 0, 6)", "m", K::Surface),
         ("u = Vektor((1, 1, 0))", "u", K::Vector3),
     ] {
         input(&mut c, text);
@@ -86,7 +86,7 @@ fn typed_objects_get_the_right_kind() {
 #[test]
 fn sliders_drive_surfaces_planes_and_spheres() {
     let mut c = Construction::new_space();
-    input(&mut c, "g = Flate((u, v, k u), u, 0, 1, v, 0, 1)");
+    input(&mut c, "g = Flate((u, v, k*u), u, 0, 1, v, 0, 1)");
     assert_eq!(number(&c, "k"), 1.0);
     input(&mut c, "z = a x + y");
     input(&mut c, "M = (0, 0, 0)");
@@ -194,7 +194,7 @@ fn space_objects_survive_export_and_import() {
         "A = (1, -2, 0.5)",
         "B = (x(A) + 1, 2, 3)",
         "r(t) = (cos(t), sin(t), t)",
-        "m = Flate((u, v, u v), u, 0, 1, v, 0, 1)",
+        "m = Flate((u, v, u*v), u, 0, 1, v, 0, 1)",
         "z = x^2 - y^2",
         "x + z = 1",
         "g = Linje(A, B)",
@@ -263,7 +263,7 @@ fn a_prism_on_a_polygon_waits_for_a_usable_height() {
     // Mens høyden mangler, tas det ikke imot flere klikk.
     assert_eq!(tool.click(&mut c, on_base).unwrap(), ToolOutcome::Ignored);
     // En høyde som ikke kan regnes ut, beholder valget.
-    let unknown = c.parse("hoyde").unwrap();
+    let unknown = c.parse("h").unwrap();
     assert!(tool.provide_value(&mut c, unknown).is_err());
     assert!(tool.awaiting_value() && c.len() == before);
     let height = c.parse("2").unwrap();

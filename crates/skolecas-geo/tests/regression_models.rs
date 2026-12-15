@@ -115,7 +115,7 @@ fn custom_model() {
     one(&mut c, &format!("data := {{{}}}", points.join(", ")));
     // `a` er en glider i dokumentet; i modellen er den en konstant som tilpasses.
     one(&mut c, "a = 7");
-    let f = one(&mut c, "f(x) = RegModell(data; a x^2 + b ln(x) + c)");
+    let f = one(&mut c, "f(x) = RegModell(data; a x^2 + b*ln(x) + c)");
     for x in [1.5, 4.0] {
         near(at(&c, f, x), 2.0 * x * x - 3.0 * x.ln() + 0.5, 1e-9);
     }
@@ -127,7 +127,7 @@ fn custom_model() {
     let g = one(&mut c, "g(x) = RegModell(data, 2x^2 + k ln(x) + m)");
     near(at(&c, g, 4.0), 2.0 * 16.0 - 3.0 * 4.0f64.ln() + 0.5, 1e-9);
 
-    let e = refused(&mut c, "RegModell(data; a sin(b x))");
+    let e = refused(&mut c, "RegModell(data; a*sin(b x))");
     assert!(code(&e).contains("fit.notLinear"), "{e:?}");
     let e = refused(&mut c, "RegModell(data; (a + b) x)");
     assert!(code(&e).contains("stats.dependent"), "{e:?}");
@@ -138,7 +138,7 @@ fn custom_model() {
     assert!(code(&e).contains("fit.modelUndefined"), "{e:?}");
     // Ser lineær ut for konstanter over −3, men er det ikke (punktene ligger på y = −x).
     one(&mut c, "synkende := {(1, -1), (2, -2), (3, -3)}");
-    for model in ["abs(a + 3) x", "abs(a + 5000) x", "a^2 x + b", "a b x"] {
+    for model in ["abs(a + 3) x", "abs(a + 5000) x", "a^2 x + b", "a*b x"] {
         let e = refused(&mut c, &format!("RegModell(synkende; {model})"));
         assert!(code(&e).contains("fit.notLinear"), "{model}: {e:?}");
     }
@@ -169,7 +169,7 @@ fn sine_in_degree_mode() {
         })
         .collect();
     one(&mut c, &format!("grader := {{{}}}", points.join(", ")));
-    let g = one(&mut c, "g(x) = RegModell(grader; a sin(x + 20) + b)");
+    let g = one(&mut c, "g(x) = RegModell(grader; a*sin(x + 20) + b)");
     near(at(&c, g, 45.0), 2.0 * 65f64.to_radians().sin() + 4.0, 1e-9);
     assert_eq!(shown(&c, g), "g(x) = 2*sin(x + 20) + 4");
 }

@@ -117,7 +117,7 @@ fn r2_is_a_call_next_to_the_cell_r2() {
     for (line, name, value) in [
         ("q = R2(f) + R2", "q", expected + 5.0),
         ("s = 2 R2 + R2 (f)", "s", 10.0 + expected),
-        ("t = R2 R2(f)", "t", 5.0 * expected),
+        ("t = R2*R2(f)", "t", 5.0 * expected),
     ] {
         input(&mut c, line).unwrap_or_else(|e| panic!("{line}: {e}"));
         assert!((number(&c, name) - value).abs() < 1e-9, "{line}: {}", number(&c, name));

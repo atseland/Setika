@@ -71,7 +71,7 @@ fn a_name_holding_an_expression_is_called() {
         (&["A := π r^2", "A(3)"], "equals 9*π"),
         (&["k := a x", "k(2)"], "equals 2*a"),
         // To frie symboler uten x: ikke et kall, og ikke et produkt.
-        (&["k := a b", "k(2)"], "ERR fn.notFunction"),
+        (&["k := a*b", "k(2)"], "ERR fn.notFunction"),
         // Et tall foran en parentes er et produkt, som før.
         (&["a := 3", "a(2)"], "equals 6"),
         (&["a := 3", "a(x + 1)"], "gives f(x) = 3*x + 3"),

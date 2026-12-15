@@ -239,6 +239,7 @@ pub(crate) fn tidy_coordinates<const N: usize>(parts: [f64; N]) -> [f64; N] {
 pub(crate) enum Value {
     Number(f64),
     Tuple(Vec<Value>),
+    Vector(Vec<Value>),
     List(Vec<Value>),
 }
 
@@ -251,6 +252,7 @@ impl Value {
         let join = |v: &[Value]| v.iter().map(Value::text).collect::<Vec<_>>().join(", ");
         match self {
             Value::Number(n) => decimal_text(*n),
+            Value::Vector(v) => format!("[{}]", join(v)),
             Value::Tuple(v) => format!("({})", join(v)),
             Value::List(v) => format!("{{{}}}", join(v)),
         }
@@ -260,6 +262,7 @@ impl Value {
         let join = |v: &[Value]| v.iter().map(Value::latex).collect::<Vec<_>>().join(", ");
         match self {
             Value::Number(n) => decimal_latex(*n),
+            Value::Vector(v) => skolecas_expr::fenced("[", "]", &join(v)),
             Value::Tuple(v) => skolecas_expr::fenced("(", ")", &join(v)),
             Value::List(v) => skolecas_expr::fenced(r"\{", r"\}", &join(v)),
         }

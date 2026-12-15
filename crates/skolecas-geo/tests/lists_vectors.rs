@@ -278,8 +278,8 @@ fn vector_arithmetic() {
     assert_pair(&mut c, "k = 3u", K::Vector, 9.0, 12.0);
     assert_pair(&mut c, "m = -u/2", K::Vector, -1.5, -2.0);
     assert_pair(&mut c, "Q = A + u", K::Point, 4.0, 5.0);
-    assert_pair(&mut c, "r = B - A", K::Vector, 3.0, 4.0);
-    assert_pair(&mut c, "M = (A + B)/2", K::Point, 2.5, 3.0);
+    assert_pair(&mut c, "r = Vektor(A, B)", K::Vector, 3.0, 4.0);
+    assert_pair(&mut c, "M = A + u/2", K::Point, 2.5, 3.0);
     assert_pair(&mut c, "p = Projeksjon(u, v)", K::Vector, 3.0, 0.0);
     assert_pair(&mut c, "o = Enhetsvektor(u)", K::Vector, 0.6, 0.8);
     assert_pair(&mut c, "q = Vektor(B)", K::Vector, 4.0, 5.0);
@@ -287,7 +287,7 @@ fn vector_arithmetic() {
     near(value(&mut c, "t = u · u"), 25.0);
     near(value(&mut c, "n = |u|"), 5.0);
     near(value(&mut c, "n2 = Lengde(u + v)"), 32f64.sqrt());
-    near(value(&mut c, "u v / (|u| |v|)"), 0.6);
+    near(value(&mut c, "u*v / (|u| |v|)"), 0.6);
     near(value(&mut c, "Skalarprodukt((1, 2), (3, 4))"), 11.0);
     let angle = one(&mut c, "α = Vinkel(u, v)");
     assert_eq!(kind(&c, angle), K::Angle);
@@ -318,10 +318,10 @@ fn vector_arithmetic() {
 #[test]
 fn renaming_follows_into_lists_and_vectors() {
     let mut c = Construction::new();
-    all(&mut c, &["A = (1, 2)", "B = (2, 4)", "l = {A, B}", "f = RegLin(l)", "u = A + B"]);
+    all(&mut c, &["A = (1, 2)", "B = (2, 4)", "l = {A, B}", "f = RegLin(l)", "u = Vektor(A, B)"]);
     c.rename(c.find("A").unwrap(), "P").unwrap();
     assert_eq!(shown(&c, c.find("l").unwrap()), "l = {P, B}");
-    assert_eq!(shown(&c, c.find("u").unwrap()), "u = P + B");
+    assert_eq!(shown(&c, c.find("u").unwrap()), "u = Vektor(P, B)");
     near(c.eval_function(c.find("f").unwrap(), &[3.0]).unwrap(), 6.0);
 }
 

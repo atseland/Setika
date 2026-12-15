@@ -1,25 +1,71 @@
-//! Vektorer som tupler: `(1, 2, 3) + 2 (0, 1, 0)`, `abs((3, 4))`, `Skalarprodukt(u, v)`.
-//!
-//! Et vektoruttrykk **senkes til komponentform** før det går til motoren: tuppelaritmetikk og
-//! vektorkommandoer på tupler skrives om til tupler og tall (`abs(u)` blir `sqrt(u₁² + u₂² + …)`).
-//! Resten av motoren trenger dermed ikke kjenne vektorer; svar som er tupler regnes komponentvis
-//! av [`crate::map_parts::map_parts`] og av [`componentwise`]. Gjennomgangen er n-dimensjonal, så den dekker
-//! både plan og rom. Geometrien (`skolecas-geo`) har sin egen vektorregning for navngitte
-//! punkter og vektorer i tegningen; her gjelder bare tupler skrevet rett ut.
-//!
-//! Tupler som ikke inngår i regning (et punkt i `Tangent`, variabellisten i `Løs`) røres ikke.
+//! Punkt er tupler. Vektorer beholder Vektor-kallet rundt koordinatene når vi
+//! regner komponentvis. Dermed kan neste operasjon skille punkt fra vektor.
 
 use skolecas_expr::commands::{self, MeasureOp, Op, SpaceOp, VectorOp};
 use skolecas_expr::msg;
-use skolecas_expr::{BinaryOp, Expr, UnaryOp};
+use skolecas_expr::{BinaryOp, Expr, Message, UnaryOp};
 
 use crate::error::{Result, invalid};
 
 /// Skriv om vektorregning på tupler til komponenter, nedenfra og opp. Uttrykk uten vektorregning
 /// er uendret.
 pub fn lower(expr: &Expr) -> Result<Expr> {
-    let inner = expr.try_map_children(lower)?;
-    node(inner)
+    lower_with_source(expr, expr)
+}
+
+/// Behold navnene i feilhint selv når oppslaget har satt inn koordinater.
+pub fn lower_with_source(expr: &Expr, source: &Expr) -> Result<Expr> {
+    let source = source.assigned_value().unwrap_or(source);
+    let mut originals =
+        if std::ptr::eq(expr, source) { Vec::new() } else { source.children() }.into_iter();
+    let inner = expr
+        .try_map_children(|child| lower_with_source(child, originals.next().unwrap_or(child)))
+        .map_err(|e| match e {
+            crate::CasError::InvalidInput(m) => {
+                crate::CasError::InvalidInput(midpoint_hint(source, m))
+            }
+            e => e,
+        })?;
+    node(inner, source)
+}
+
+pub fn midpoint_hint(source: &Expr, m: Message) -> Message {
+    if m.code == "cas.pointSum"
+        && let Expr::Binary { op: BinaryOp::Div, lhs, rhs } = source
+        && **rhs == Expr::int(2)
+        && let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = lhs.as_ref()
+        && let (Expr::Symbol(a), Expr::Symbol(b)) = (lhs.as_ref(), rhs.as_ref())
+    {
+        return msg!("cas.pointMidpoint", lhs = a, rhs = b);
+    }
+    m
+}
+
+pub fn point_difference(source: &Expr) -> Message {
+    if let Expr::Binary { op: BinaryOp::Sub, lhs, rhs } = source
+        && let (Expr::Symbol(a), Expr::Symbol(b)) = (lhs.as_ref(), rhs.as_ref())
+    {
+        return msg!("cas.pointDifference", lhs = a, rhs = b);
+    }
+    msg!("cas.pointDifferenceGeneral")
+}
+
+pub fn point_operation(source: &Expr, left: bool) -> Message {
+    let point = match source {
+        Expr::Unary { expr, .. } => expr.as_ref(),
+        Expr::Binary { lhs, rhs, .. } => {
+            if left {
+                lhs.as_ref()
+            } else {
+                rhs.as_ref()
+            }
+        }
+        _ => source,
+    };
+    if let Expr::Symbol(name) = point {
+        return msg!("cas.pointProduct", name = name);
+    }
+    msg!("cas.pointOperation")
 }
 
 /// Senk argumentene til en kommando, og skriv en likning mellom vektorer som ett likningssystem
@@ -43,8 +89,8 @@ pub(crate) fn componentwise(
 /// `u = v` mellom tupler av samme lengde er én likning per komponent.
 fn equations(expr: &Expr) -> Result<Expr> {
     Ok(match expr {
-        Expr::Equation { lhs, rhs } => match (&**lhs, &**rhs) {
-            (Expr::Tuple(a), Expr::Tuple(b)) => {
+        Expr::Equation { lhs, rhs } => match (operand(lhs), operand(rhs)) {
+            (Some(a), Some(b)) => {
                 same_length(a, b)?;
                 Expr::List(
                     a.iter().zip(b).map(|(x, y)| Expr::equation(x.clone(), y.clone())).collect(),
@@ -170,58 +216,70 @@ fn operand(e: &Expr) -> Option<&[Expr]> {
     }
 }
 
-fn node(e: Expr) -> Result<Expr> {
+fn node(e: Expr, source: &Expr) -> Result<Expr> {
     let lowered = match &e {
         Expr::Unary { op: UnaryOp::Neg, expr } => {
-            tuple(expr).map(|v| Expr::Tuple(v.iter().cloned().map(Expr::negate).collect()))
+            if tuple(expr).is_some() {
+                return invalid(point_operation(source, true));
+            }
+            expr.vector_items().map(|v| Expr::vector(v.iter().cloned().map(Expr::negate).collect()))
         }
-        Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs)?,
+        Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs, source)?,
         Expr::Call { name, args } => call(name, args)?,
         _ => None,
     };
     Ok(lowered.unwrap_or(e))
 }
 
-fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> Result<Option<Expr>> {
-    // Behold vektorens egen skrivemåte utenfor matriseproduktet.
+fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr, source: &Expr) -> Result<Option<Expr>> {
     if op == BinaryOp::Mul
-        && let Expr::Call { name, args } = rhs
         && crate::matrix::involves(lhs)
+        && let Expr::Call { name, args } = rhs
+        && args.len() == 3
+        && is_op(name, Op::Space(SpaceOp::Vector))
+        && args.iter().all(is_scalar)
     {
-        let coords = match args.as_slice() {
-            [Expr::Tuple(v)] if is_op(name, Op::Vector(VectorOp::Position)) => Some(v),
-            [_, _, _] if is_op(name, Op::Space(SpaceOp::Vector)) && args.iter().all(is_scalar) => {
-                Some(args)
-            }
-            _ => None,
-        };
-        if let Some(v) = coords {
-            return Ok(Some(bin(op, lhs, &Expr::Tuple(v.clone()))));
-        }
+        return Ok(Some(bin(op, lhs, &Expr::vector(args.clone()))));
+    }
+    let left = tuple(lhs).is_some();
+    let right = tuple(rhs).is_some();
+    if left && right && op == BinaryOp::Sub {
+        return invalid(point_difference(source));
+    }
+    if ((left || right) && op == BinaryOp::Mul && !crate::matrix::involves(lhs))
+        || (left && matches!(op, BinaryOp::Div | BinaryOp::Pow))
+    {
+        return invalid(point_operation(source, left));
+    }
+    if (left && right && op == BinaryOp::Add)
+        || (right && op == BinaryOp::Sub && lhs.vector_items().is_some())
+    {
+        return invalid(msg!("cas.pointSum"));
     }
     Ok(match (op, operand(lhs), operand(rhs)) {
         // `×` er bare vektorproduktet av to romvektorer (brukerens valg 2026-12-07): ikke gange,
         // ikke skalarprodukt og ikke definert i planet.
         (BinaryOp::Cross, Some(a), Some(b)) if a.len() == 3 && b.len() == 3 => {
-            Some(Expr::Tuple(cross(a, b)))
+            Some(Expr::vector(cross(a, b)))
         }
         (BinaryOp::Cross, ..) => return invalid(msg!("cas.crossProduct")),
         (BinaryOp::Add | BinaryOp::Sub, Some(a), Some(b)) => {
             same_length(a, b)?;
-            Some(Expr::Tuple(a.iter().zip(b).map(|(x, y)| bin(op, x, y)).collect()))
+            let items = a.iter().zip(b).map(|(x, y)| bin(op, x, y)).collect();
+            Some(if left || right { Expr::Tuple(items) } else { Expr::vector(items) })
         }
         (BinaryOp::Mul, Some(a), Some(b)) => {
             same_length(a, b)?;
             Some(dot(a, b))
         }
         (BinaryOp::Mul, Some(a), None) if is_scalar(rhs) => {
-            Some(Expr::Tuple(a.iter().map(|x| bin(op, x, rhs)).collect()))
+            Some(Expr::vector(a.iter().map(|x| bin(op, x, rhs)).collect()))
         }
         (BinaryOp::Mul, None, Some(b)) if is_scalar(lhs) && !crate::matrix::involves(lhs) => {
-            Some(Expr::Tuple(b.iter().map(|y| bin(op, lhs, y)).collect()))
+            Some(Expr::vector(b.iter().map(|y| bin(op, lhs, y)).collect()))
         }
         (BinaryOp::Div, Some(a), None) if is_scalar(rhs) => {
-            Some(Expr::Tuple(a.iter().map(|x| bin(op, x, rhs)).collect()))
+            Some(Expr::vector(a.iter().map(|x| bin(op, x, rhs)).collect()))
         }
         // `v²` er `v · v`.
         (BinaryOp::Pow, Some(a), None) if *rhs == Expr::int(2) => Some(dot(a, a)),
@@ -249,16 +307,16 @@ fn call(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
         // `Vektor(A, B)`: fra A til B.
         (Some([a, b]), _) if is(Op::Vector(VectorOp::Position)) => {
             same_length(a, b)?;
-            Some(Expr::Tuple(difference(b, a)))
+            Some(Expr::vector(difference(b, a)))
         }
         (Some([v]), _) if is(Op::Vector(VectorOp::Unit)) => {
             let length = norm(v);
-            Some(Expr::Tuple(v.iter().map(|x| bin(BinaryOp::Div, x, &length)).collect()))
+            Some(Expr::vector(v.iter().map(|x| bin(BinaryOp::Div, x, &length)).collect()))
         }
         (Some([a, b]), _) if is(Op::Vector(VectorOp::Projection)) => {
             same_length(a, b)?;
             let k = bin(BinaryOp::Div, &dot(a, b), &dot(b, b));
-            Some(Expr::Tuple(b.iter().map(|y| bin(BinaryOp::Mul, &k, y)).collect()))
+            Some(Expr::vector(b.iter().map(|y| bin(BinaryOp::Mul, &k, y)).collect()))
         }
         // Vinkelen mellom to romvektorer i `[0, π]`; vinkler i planet regner geometrien.
         (Some([a, b]), _) if is(Op::Measure(MeasureOp::Angle)) && a.len() == 3 && b.len() == 3 => {

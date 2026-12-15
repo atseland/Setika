@@ -161,7 +161,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ei parameterflate i rommet med to parametrar.",
             "A parametric surface in space with two parameters.",
         ],
-        &[ex(KF, "Flate(u cos(v), u sin(v), u, u, 0, 2, v, 0, 2pi)")],
+        &[ex(KF, "Flate(u*cos(v), u*sin(v), u, u, 0, 2, v, 0, 2pi)")],
     ),
     command(
         Category::Space,

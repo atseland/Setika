@@ -48,12 +48,12 @@ fn send(s: &mut Session, name: &str, count: usize) {
 #[test]
 fn a_row_written_first_is_marked_once_the_figure_defines_its_names() {
     let mut s = Session::new();
-    let before = eval(&mut s, 1, "Antall(xs) + 1", CasMode::Exact);
+    let before = eval(&mut s, 1, "Antall(q) + 1", CasMode::Exact);
     assert_eq!(mark(&before), None);
-    send(&mut s, "xs", 2);
+    send(&mut s, "q", 2);
     let after = &s.cas_rows()[0];
     assert_eq!(answer(after), "3");
-    assert_eq!(mark(after).as_deref(), Some("Fra figuren: xs"));
+    assert_eq!(mark(after).as_deref(), Some("Fra figuren: q"));
 }
 
 #[test]

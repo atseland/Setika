@@ -4,8 +4,8 @@ use crate::common::run_one;
 
 #[test]
 fn factors_follow_the_students_order() {
-    assert_eq!(run_one("Løs(p V = n R T; T)"), "{T = p*V/(n*R) når n ≠ 0 og R ≠ 0}");
-    assert_eq!(run_one("Løs(E = m c^2; m)"), "{m = E/c^2 når c ≠ 0}");
+    assert_eq!(run_one("Løs(p*V = n*R*T; T)"), "{T = p*V/(n*R) når n ≠ 0 og R ≠ 0}");
+    assert_eq!(run_one("Løs(E = m*c^2; m)"), "{m = E/c^2 når c ≠ 0}");
 }
 
 #[test]

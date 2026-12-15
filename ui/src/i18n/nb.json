@@ -55,6 +55,7 @@
   "panel.empty": "Velg et panel.",
   "algebra.makeSlider": "Lag glider {names}",
   "algebra.makeSliders": "Lag glidere {names}",
+  "input.pairDecimal": "Tolket som et par. Mente du {number}? Bruk punktum.",
   "input.commaSeparates": "Komma skiller tall.",
   "input.correctDecimal": "Mente du {number}?",
   "algebra.makeSlidersKey": "eller trykk Skift+Enter i feltet",

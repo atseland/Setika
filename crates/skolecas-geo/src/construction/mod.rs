@@ -244,6 +244,26 @@ impl Construction {
         ctx
     }
 
+    /// Del kommandoer og navn fra figuren mellom hele figuren og første CAS-rad.
+    pub fn row_contexts(&self, hidden: &BTreeSet<String>) -> (Arc<ParseContext>, ParseContext) {
+        let mut base = parse_context(std::iter::empty());
+        define_cell_commands(&mut base);
+        let mut owned = Vec::new();
+        for o in self.objects() {
+            if hidden.contains(&o.name) {
+                owned.push(o);
+            } else {
+                register(&mut base, &o.name, o.kind);
+            }
+        }
+        let base = Arc::new(base);
+        let mut figure = ParseContext::over(Arc::clone(&base));
+        for o in owned {
+            register(&mut figure, &o.name, o.kind);
+        }
+        (Arc::new(figure), ParseContext::over(base))
+    }
+
     /// Tolk en inntasting med konstruksjonens navn.
     pub fn parse(&self, text: &str) -> Result<Expr, ParseError> {
         self.parse_over(&Arc::new(self.parse_context()), text)
@@ -304,6 +324,7 @@ pub(crate) fn parse_context<'a>(
     let mut ctx = crate::names::command_context();
     // `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
     ctx.read_numbered_names_as_factors();
+    ctx.require_product_signs();
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
     // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
     // `A` er et punkt, ellers multiplikasjon.
@@ -311,14 +332,18 @@ pub(crate) fn parse_context<'a>(
         .filter(|n| !expression::COORDINATES.contains(n))
         .for_each(|name| ctx.define_function(name));
     for (name, kind) in objects {
-        match kind {
-            ObjectKind::Function => ctx.define_function(name),
-            ObjectKind::Point | ObjectKind::Vector => ctx.define_point(name),
-            ObjectKind::Point3 | ObjectKind::Vector3 => ctx.define_point(name),
-            _ => ctx.define_variable(name),
-        }
+        register(&mut ctx, name, kind);
     }
     ctx
+}
+
+fn register(ctx: &mut ParseContext, name: &str, kind: ObjectKind) {
+    match kind {
+        ObjectKind::Function => ctx.define_function(name),
+        ObjectKind::Point | ObjectKind::Point3 => ctx.define_point(name),
+        ObjectKind::Vector | ObjectKind::Vector3 => ctx.define_vector(name),
+        _ => ctx.define_variable(name),
+    }
 }
 
 /// `R2(f)` er forklaringsgraden, ikke cellen R2 ganget med `f`. Regnearket får ikke denne

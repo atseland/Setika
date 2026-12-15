@@ -19,7 +19,9 @@ pub fn to_latex(e: &Expr) -> String {
         },
         Expr::Unary { op, expr } => unary(*op, expr),
         Expr::Binary { op, lhs, rhs } => binary(*op, lhs, rhs),
-        Expr::Call { name, args } => call(name, args),
+        Expr::Call { name, args } => {
+            e.vector_items().map_or_else(|| call(name, args), |v| format!("[{}]", join(v)))
+        }
         Expr::List(items) => fenced(r"\{", r"\}", &join(items)),
         Expr::Tuple(items) => parens(&join(items)),
         Expr::Equation { lhs, rhs } => format!("{} = {}", to_latex(lhs), signed(rhs)),

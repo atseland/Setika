@@ -104,6 +104,19 @@ pub(super) fn run(
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };
+    if mode == CasMode::Exact
+        && let Expr::Call { name, args } = &expr
+        && let Some(d) = definitions.get(name)
+        && let Some(params) = &d.params
+        && params.len() == args.len()
+        && params.iter().zip(args).all(|(p, a)| matches!(a,Expr::Symbol(s) if s==p))
+        && d.pieces.iter().any(|p| p.condition.is_some())
+    {
+        let result =
+            Expr::Assign { name: name.clone(), params: d.params.clone(), pieces: d.pieces.clone() };
+        let read = readable(&result);
+        return Outcome { used: vec![name.clone()], ..ok(&read, shown(&read), result) };
+    }
     if mode == CasMode::Keep {
         let read = readable(&expr);
         return ok(&read, shown(&read), expr);
