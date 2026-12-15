@@ -541,3 +541,27 @@ fn segment_crossing_a_plane_has_exactly_zero_distance() {
     }
     assert_eq!(number(&c, "d"), 0.0);
 }
+
+#[test]
+fn an_open_end_of_the_domain_is_not_a_hit() {
+    let mut c = Construction::new_space();
+    for line in [
+        "P(t) := (t, 0, 0), 0 < t <= 3",
+        "Q(u) := (0, u, 0), -1 <= u <= 1",
+        "R(v) := (v, 0, 0), 0 <= v <= 3",
+        "p: x = 0",
+        "A = Skjæring(P, Q)",
+        "B = Skjæring(Q, P)",
+        "C = Skjæring(P, p)",
+        "D = Skjæring(R, Q)",
+        "E = Skjæring(R, p)",
+    ] {
+        input(&mut c, line);
+    }
+    for name in ["A", "B", "C"] {
+        assert_eq!(value(&c, name), &GeoValue::Undefined, "{name}");
+    }
+    for name in ["D", "E"] {
+        assert!(point(&c, name).length() < 1e-9, "{name}");
+    }
+}

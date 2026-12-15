@@ -26,6 +26,53 @@ pub(crate) fn curve_parts(expr: &Expr) -> Option<CurveParts<'_>> {
     }
 }
 
+/// Lengden på parameterintervallet når definisjonsmengden bare har én grense.
+const OPEN_SPAN: i64 = 20;
+
+/// Parameterintervallet definisjonsmengden til en kurvefunksjon gir. En grense som mangler,
+/// settes [`OPEN_SPAN`] unna den andre. `Ok(None)` uten definisjonsmengde, `Err` når den ikke
+/// kan leses som et intervall.
+pub(crate) fn domain_range(domain: Option<&Expr>, param: &str) -> Result<Option<[Expr; 2]>, ()> {
+    let Some(domain) = domain else { return Ok(None) };
+    let bounds = skolecas_expr::domain::bounds(domain, param).map_err(|_| ())?;
+    let offset = |op, from: &Expr| Expr::binary(op, from.clone(), Expr::int(OPEN_SPAN));
+    Ok(match (bounds.lower, bounds.upper) {
+        (Some(a), Some(b)) => Some([a.value, b.value]),
+        (Some(a), None) => Some([a.value.clone(), offset(BinaryOp::Add, &a.value)]),
+        (None, Some(b)) => Some([offset(BinaryOp::Sub, &b.value), b.value]),
+        (None, None) => None,
+    })
+}
+
+/// Er nedre og øvre ende av definisjonsmengden til kurvefunksjonen `expr` åpne (`0 < t`)?
+/// `Kurve` har alltid lukkede ender.
+pub(crate) fn open_ends(expr: &Expr) -> [bool; 2] {
+    let bounds =
+        expr.curve_function().and_then(|c| skolecas_expr::domain::bounds(c.domain?, c.param).ok());
+    bounds.map_or([false; 2], |b| [b.lower, b.upper].map(|end| end.is_some_and(|e| !e.closed)))
+}
+
+/// En kurve i planet gitt ved en parameter: `Kurve(x(t), y(t), t, fra, til)` eller punkt- og
+/// vektorfunksjonen `r(t) := …`.
+pub(crate) struct PlaneCurve<'a> {
+    pub x: &'a Expr,
+    pub y: &'a Expr,
+    pub param: &'a str,
+    /// Parameterintervallet; `None` når ingen grense er skrevet.
+    pub range: Option<[Expr; 2]>,
+}
+
+pub(crate) fn plane_curve(expr: &Expr) -> Option<PlaneCurve<'_>> {
+    if let Some(c) = curve_parts(expr) {
+        let range = Some([c.from.clone(), c.to.clone()]);
+        return Some(PlaneCurve { x: c.x, y: c.y, param: c.param, range });
+    }
+    let function = expr.curve_function()?;
+    let [x, y] = function.coordinates else { return None };
+    let range = domain_range(function.domain, function.param).ok()?;
+    Some(PlaneCurve { x, y, param: function.param, range })
+}
+
 /// Delene av `Tekst("…", posisjon)` eller `Tekst("…", posisjon, 1)` for LaTeX.
 pub(crate) struct TextParts<'a> {
     pub text: &'a str,

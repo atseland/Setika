@@ -22,6 +22,7 @@ pub(crate) enum Cmd {
     Line,
     Segment,
     Vector,
+    Point,
     Midpoint,
     Polygon,
     Normal,
@@ -41,6 +42,7 @@ fn command(op: SpaceOp) -> Cmd {
         SpaceOp::Line => Cmd::Line,
         SpaceOp::Segment => Cmd::Segment,
         SpaceOp::Vector => Cmd::Vector,
+        SpaceOp::Point => Cmd::Point,
         SpaceOp::Midpoint => Cmd::Midpoint,
         SpaceOp::Polygon => Cmd::Polygon,
         SpaceOp::Normal => Cmd::Normal,
@@ -70,7 +72,9 @@ fn lookup(name: &str) -> Option<Cmd> {
 /// Deles navnet med plangeometrien? Da hører kallet til rommet bare når et av argumentene gjør
 /// det.
 fn shared(name: &str) -> bool {
-    commands::find(Owner::Construction, name).is_some()
+    [Owner::Construction, Owner::Vector]
+        .into_iter()
+        .any(|owner| commands::find(owner, name).is_some())
 }
 
 /// Hører argumentet til rommet?
@@ -203,6 +207,7 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
     let points = |t: &[Ty]| t.iter().all(|t| *t == T::Point);
     Some(match (cmd, tys) {
         (Cmd::Line, [T::Point, T::Point | T::Vector | T::Straight]) => K::Line3,
+        (Cmd::Point, [T::Point | T::Vector]) => K::Point3,
         (Cmd::Segment, [T::Point, T::Point]) => K::Segment3,
         (Cmd::Vector, [T::Point] | [T::Point, T::Point]) => K::Vector3,
         (Cmd::Vector, [T::Number, T::Number, T::Number]) => K::Vector3,
@@ -271,6 +276,7 @@ fn param_hits(
     u: [f64; 2],
     v: Option<[f64; 2]>,
     b: &dyn Fn(f64, f64) -> Vec3,
+    keep: &dyn Fn(f64, f64) -> bool,
 ) -> Vec<Point3> {
     let val = |[l, h]: [f64; 2], r: f64| l + (h - l) * r;
     let point = |r: f64| a(val(t, r));
@@ -320,7 +326,9 @@ fn param_hits(
                     ];
                     if f.length() < 1e-8 && delta.iter().all(|d| d.abs() < 1e-9) {
                         let p = point(r[0]);
-                        if !hits.iter().any(|(_, q)| q.distance(p) < 1e-7) {
+                        if keep(val(t, r[0]), val(u, r[1]))
+                            && !hits.iter().any(|(_, q)| q.distance(p) < 1e-7)
+                        {
                             hits.push((r[0], p));
                         }
                         break;
@@ -354,6 +362,12 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
     if !(lo.is_finite() && hi.is_finite() && lo < hi) {
         return None;
     }
+    // Et treff på en åpen grense er utenfor definisjonsmengden.
+    let inside = |s: f64, [l, h]: [f64; 2], [low, high]: [bool; 2]| {
+        let edge = 1e-7 * (h - l);
+        !(low && s - l < edge || high && h - s < edge)
+    };
+    let open = expression::open_ends(expr);
     let at = |t| {
         let bound = BindVar { name: &param, value: t, parent: &env };
         let [x, y, z] = components.each_ref().map(|c| eval_f64(c, &bound).unwrap_or(f64::NAN));
@@ -390,10 +404,19 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
                 eval_f64(&f, &z).unwrap_or(f64::NAN)
             }),
             Kind3::ParametricCurve { components: c, param: s, range: Some(r) } => {
-                return Some(param_hits(&at, [lo, hi], interval(r)?, None, &|u, _| {
-                    let bind = BindVar { name: &s, value: u, parent };
-                    Vec3::from(c.each_ref().map(|e| eval_f64(e, &bind).unwrap_or(f64::NAN)))
-                }));
+                let other = interval(r)?;
+                let other_open = expression::open_ends(rhs);
+                return Some(param_hits(
+                    &at,
+                    [lo, hi],
+                    other,
+                    None,
+                    &|u, _| {
+                        let bind = BindVar { name: &s, value: u, parent };
+                        Vec3::from(c.each_ref().map(|e| eval_f64(e, &bind).unwrap_or(f64::NAN)))
+                    },
+                    &|t, u| inside(t, [lo, hi], open) && inside(u, other, other_open),
+                ));
             }
             Kind3::ParametricSurface { components: c, params, ranges: Some([r, s]) } => {
                 return Some(param_hits(
@@ -406,6 +429,7 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
                         let second = BindVar { name: &params[1], value: v, parent: &first };
                         Vec3::from(c.each_ref().map(|e| eval_f64(e, &second).unwrap_or(f64::NAN)))
                     },
+                    &|t, _| inside(t, [lo, hi], open),
                 ));
             }
             _ => return None,
@@ -419,7 +443,10 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
     let mut hits = Vec::new();
     for t in roots.points {
         let p = at(t);
-        if distance(t).abs() < 1e-7 && !hits.iter().any(|q: &Point3| q.distance(p) < 1e-8) {
+        if distance(t).abs() < 1e-7
+            && inside(t, [lo, hi], open)
+            && !hits.iter().any(|q: &Point3| q.distance(p) < 1e-8)
+        {
             hits.push(p);
         }
     }
@@ -655,6 +682,11 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             let (p, q) = (a.point(0)?, a.point(1)?);
             SpaceValue::Segment { a: p, b: q }
         }
+        // `Punkt(v)` er `O + v`; et punkt er seg selv.
+        Cmd::Point if tys.first() == Some(&Ty::Vector) => {
+            SpaceValue::Point(value::vector(a.object(0)?)?)
+        }
+        Cmd::Point => SpaceValue::Point(a.point(0)?),
         Cmd::Vector if tys.len() == 1 => SpaceValue::Vector { start: Vec3::ZERO, end: a.point(0)? },
         Cmd::Vector if tys.len() == 3 => SpaceValue::Vector {
             start: Vec3::ZERO,

@@ -169,7 +169,9 @@ impl Evaluator<'_> {
         depth: u32,
     ) -> Result<(), Message> {
         let Some((base, _)) = primed(name) else { return Ok(()) };
-        let Some(Binding::Function { params, pieces }) = self.lookup.binding(base) else {
+        let Some(Binding::Function { params, pieces }) =
+            self.lookup.binding(base).map(Binding::callable)
+        else {
             return Ok(());
         };
         let ([param], [piece]) = (params.as_slice(), pieces.as_slice()) else { return Ok(()) };
@@ -310,7 +312,7 @@ impl Evaluator<'_> {
                 self.within_base_domain(name, argument, keep, depth)?;
                 return Ok(substitute(&body, &[(param, argument.clone())]));
             }
-            match self.binding(name, depth)? {
+            match self.binding(name, depth)?.map(Binding::callable) {
                 Some(Binding::Function { params, pieces }) => {
                     if params.len() != walked.len() {
                         return Err(msg!("arity", name = name));

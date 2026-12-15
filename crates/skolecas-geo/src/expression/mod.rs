@@ -34,7 +34,8 @@ pub(crate) use env::GeoEnv;
 pub use env::LimitReached;
 pub(crate) use hooks::{Hook, is_hook};
 pub(crate) use parts::{
-    curve_parts, explicit_graph, is_linear_equation, is_region, mentions_coordinate, text_parts,
+    curve_parts, domain_range, explicit_graph, is_linear_equation, is_region, mentions_coordinate,
+    open_ends, plane_curve, text_parts,
 };
 
 #[cfg(test)]

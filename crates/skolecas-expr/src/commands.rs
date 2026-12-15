@@ -149,6 +149,8 @@ pub enum SpaceOp {
     Icosahedron,
     Cylinder,
     Cone,
+    /// `Punkt(v)`: punktet `O + v`.
+    Point,
 }
 
 /// Tekst i grafikkfeltet.
@@ -269,6 +271,8 @@ pub enum VectorOp {
     Unit,
     /// `Vektor(P)`: stedsvektoren til et punkt.
     Position,
+    /// `Punkt(v)`: punktet `O + v`.
+    Point,
 }
 
 /// Regresjonskommandoene.
@@ -1013,6 +1017,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Space(S::Line), (2, 2), &[nb("Linje"), en("Line")]),
     row(Op::Space(S::Segment), (2, 2), &[nb("Linjestykke"), en("Segment")]),
     row(Op::Space(S::Vector), (1, 3), &[nb("Vektor"), en("Vector")]),
+    row(Op::Space(S::Point), (1, 1), &[nb("Punkt"), en("Point")]),
     row(Op::Space(S::Midpoint), (1, 2), &[nb("Midtpunkt"), en("Midpoint")]),
     row(Op::Space(S::Polygon), (3, ANY), &[nb("Mangekant"), en("Polygon")]),
     row(Op::Space(S::Normal), (2, 2), &[nb("Normal"), nb("Vinkelrett"), en("Perpendicular")]),
@@ -1098,6 +1103,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
     row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
     row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
+    row(Op::Vector(VectorOp::Point), (1, 1), &[nb("Punkt"), en("Point")]),
     // Regresjon.
     row(Op::Regression(R::Proportional), (1, ANY), &[nb("RegProp"), en("FitProp")]),
     row(Op::Regression(R::Linear), (1, ANY), &[nb("RegLin"), en("FitLine")]),

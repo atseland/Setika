@@ -9,17 +9,85 @@ use super::row::Row;
 use super::sync::complex_point;
 use crate::cas::engine::{self};
 use crate::cas::sequences;
-use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op};
 use skolecas_expr::msg;
+use skolecas_expr::{BinaryOp, Expr};
 use skolecas_geo::symbolic;
 use skolecas_geo::{Construction, Dimension, GeoError};
 use std::collections::{BTreeSet, HashMap};
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
+#[derive(Default)]
 struct Source {
-    params: Option<Vec<String>>,
+    /// Det navnet alene står for.
+    named: Option<Expr>,
+    /// Det et kall står for.
+    function: Option<Function>,
+}
+
+struct Function {
+    params: Vec<String>,
     value: Expr,
+    /// Definisjonsmengden til en kurvefunksjon. Et kall utenfor den settes ikke inn, så raden ikke
+    /// tegner noe der funksjonen ikke er definert.
+    domain: Option<Expr>,
+}
+
+impl Function {
+    /// Definisjonsmengden med argumentet satt inn.
+    fn condition(&self, args: &[Expr]) -> Option<Expr> {
+        let (Some(domain), [param], [argument]) = (&self.domain, self.params.as_slice(), args)
+        else {
+            return None;
+        };
+        skolecas_cas::substitute(domain, param, argument).ok()
+    }
+}
+
+/// Koordinatene gjelder bare når `condition` holder, så et punkt med en glider som argument er
+/// udefinert utenfor definisjonsmengden.
+fn guarded(value: Expr, condition: &Expr) -> Expr {
+    let Some(coordinates) = value.coordinates() else { return value };
+    let coordinates =
+        coordinates.iter().map(|c| Expr::call("If", vec![condition.clone(), c.clone()])).collect();
+    match value {
+        Expr::Tuple(_) => Expr::Tuple(coordinates),
+        _ => Expr::vector(coordinates),
+    }
+}
+
+/// Det definisjonen `full` gir radene under. `live`: raden viser objektet, så det som bygger på
+/// navnet, følger objektet og ikke teksten. Kallene til en kurve (`r(3)`) settes likevel inn, så
+/// de fortsatt gir et punkt eller en vektor, mens navnet `r` peker på kurven (B27).
+fn source_of(full: &Expr, live: bool) -> Option<Source> {
+    let Expr::Assign { params, pieces, .. } = full else { return None };
+    let value = full.assigned_value()?;
+    let named = (!live).then(|| value.clone());
+    let function = if let Some(curve) = full.curve_function() {
+        Some(Function {
+            params: vec![curve.param.to_owned()],
+            value: value.clone(),
+            domain: curve.domain.cloned(),
+        })
+    } else if let Some((param, piece)) = value.kurve_piece() {
+        Some(Function { params: vec![param], value: piece.value, domain: piece.condition })
+    } else {
+        debug_assert!(pieces.len() == 1);
+        params.as_ref().filter(|_| !live).map(|params| Function {
+            params: params.clone(),
+            value: value.clone(),
+            domain: None,
+        })
+    };
+    (named.is_some() || function.is_some()).then_some(Source { named, function })
+}
+
+/// Differansen mellom to punkter fra kurvefunksjoner, `P(3) - P(1)`, er en vektor (B27).
+fn point_value<'a>(e: &Expr, find: impl Fn(&str) -> Option<&'a Source>) -> bool {
+    let Expr::Call { name, .. } = e else { return false };
+    find(name)
+        .and_then(|s| s.function.as_ref())
+        .is_some_and(|f| matches!(&f.value, Expr::Tuple(v) if matches!(v.len(), 2 | 3)))
 }
 
 /// Er `name` kommandoen for en egen regresjonsmodell (`RegModell`)? Modellen står sist.
@@ -31,7 +99,16 @@ fn custom_model(name: &str) -> bool {
 fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) -> bool) -> Expr {
     let find = |name: &str| if hidden(name) { None } else { sources.get(name) };
     rewrite(expr, &|e| match e {
-        Expr::Symbol(name) => find(name).map(|s| s.value.clone()),
+        Expr::Symbol(name) => find(name).and_then(|s| s.named.clone()),
+        Expr::Binary { op: BinaryOp::Sub, lhs, rhs }
+            if point_value(lhs, find) && point_value(rhs, find) =>
+        {
+            let vector = |side: &Expr| {
+                let side = inline(side, sources, hidden);
+                side.coordinates().map(|v| Expr::vector(v.to_vec())).unwrap_or(side)
+            };
+            Some(Expr::binary(BinaryOp::Sub, vector(lhs), vector(rhs)))
+        }
         // Zip binder navnene bare i uttrykket, ikke i listene.
         Expr::Call { name, args }
             if commands::find(commands::Owner::List, name).is_some_and(|cmd| {
@@ -65,13 +142,23 @@ fn inline(expr: &Expr, sources: &HashMap<String, Source>, hidden: &dyn Fn(&str) 
             Some(Expr::Call { name: name.clone(), args })
         }
         Expr::Call { name, args } => {
-            let source = find(name)?;
-            let params = source.params.as_ref().filter(|p| p.len() == args.len())?;
+            let function =
+                find(name)?.function.as_ref().filter(|f| f.params.len() == args.len())?;
             let args: Vec<Expr> = args.iter().map(|a| inline(a, sources, hidden)).collect();
-            Some(rewrite(&source.value, &|e| {
+            let condition = function.condition(&args);
+            let holds = condition.as_ref().map(skolecas_cas::decide);
+            if holds == Some(Some(false)) {
+                return None;
+            }
+            let params = &function.params;
+            let value = rewrite(&function.value, &|e| {
                 let Expr::Symbol(s) = e else { return None };
                 params.iter().position(|p| p == s).map(|i| args[i].clone())
-            }))
+            });
+            Some(match condition {
+                Some(condition) if holds == Some(None) => guarded(value, &condition),
+                _ => value,
+            })
         }
         _ => None,
     })
@@ -177,6 +264,12 @@ pub(super) fn collect_sources(
                         skolecas_expr::Piece::new(inline(&p.value, &sources, &hidden), p.condition)
                     })
                     .collect();
+                if let [only] = pieces.as_slice()
+                    && engine::command_of(saved.mode).is_none()
+                    && only.value.kurve_piece().is_some()
+                {
+                    return Expr::assign(name, None, only.value.clone());
+                }
                 match (engine::command_of(saved.mode), pieces.as_slice()) {
                     (Some(_), [only]) => engine::with_command(saved.mode, &only.value),
                     _ => Expr::Assign { name, params, pieces },
@@ -232,12 +325,9 @@ pub(super) fn collect_sources(
             let live = saved.shows(c, &name);
             // En følge regnes av motoren, ikke av innsetting av formelen.
             let sequence = sequences::classify(&saved.input, saved.mode, &expr).is_some();
-            if let Some(Expr::Assign { params, .. }) = &full
-                && let Some(value) = full.as_ref().and_then(Expr::assigned_value)
-                && !live
-                && !sequence
+            if !sequence && let Some(source) = full.as_ref().and_then(|full| source_of(full, live))
             {
-                sources.insert(name, Source { params: params.clone(), value: value.clone() });
+                sources.insert(name, source);
             }
         }
         built.push(full);

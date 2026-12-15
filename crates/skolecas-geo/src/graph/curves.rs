@@ -61,7 +61,7 @@ fn sampled_curves(
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {
             crate::ode::curves(state, expr, view)
         }
-        (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::curve_parts(expr)
+        (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::plane_curve(expr)
             .map_or_else(Vec::new, |c| {
                 sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
             }),
@@ -252,7 +252,7 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
             crate::ode::distance(state, expr, p, tolerance)
         }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => {
-            let c = expression::curve_parts(expr)?;
+            let c = expression::plane_curve(expr)?;
             nearest(&mut (0..=CURVE_PROBES).map(|i| {
                 let t = from + (to - from) * f64::from(i) / f64::from(CURVE_PROBES);
                 let at = BindVar { name: c.param, value: t, parent: &env };
