@@ -149,6 +149,9 @@ fn undo_takes_back_the_view_of_the_task_only() {
     select(&mut h, 1);
     rpc(&mut h, "redo", json!({}));
     assert_eq!(settings(&mut h)["graphics"]["xLabel"], "Alder");
+    assert_eq!(settings(&mut h)["angleUnit"], "degrees");
+    select(&mut h, 0);
+    assert_eq!(settings(&mut h)["graphics"]["xLabel"], "Tid");
 }
 
 #[test]
