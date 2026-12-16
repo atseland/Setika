@@ -210,8 +210,10 @@ pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
     // Støyen ligger i de siste sifrene til tallene selv, ikke i en fast del av spennvidden: ved
     // `0, 999999999, 3·10⁹` ville en milliarddel av spennet slått sammen to ulike tall, og ved
     // `1000000.06 … 1000000.09` vært mindre enn avrundingen i grensene (L4-G-01).
+    // Toleransen er høyst en firedel av den smaleste klassen: ved grenser rundt 10¹⁴ er 64 enheter
+    // i siste siffer mer enn klassebredden 1, og da havnet alle tallene i siste klasse (E37 (1)).
     let biggest = edges.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
-    let tol = 64.0 * f64::EPSILON * biggest;
+    let tol = (64.0 * f64::EPSILON * biggest).min(narrowest(edges) / 4.0);
     // Antall verdier under grensen; en verdi på grensen regnes ikke som under.
     let below = |e: f64| v.partition_point(|&x| x < e - tol);
     // Antall verdier høyst lik grensen; en verdi på grensen regnes med.
@@ -229,6 +231,11 @@ pub fn histogram(data: &[f64], edges: &[f64]) -> Option<Vec<Bin>> {
             })
             .collect(),
     )
+}
+
+/// Den minste avstanden mellom to grenser som følger etter hverandre.
+fn narrowest(edges: &[f64]) -> f64 {
+    edges.windows(2).map(|w| w[1] - w[0]).fold(f64::INFINITY, f64::min)
 }
 
 /// Søylehøyder for grupperte data: `edges` er klassegrensene (stigende) og `frequencies` har én
@@ -249,7 +256,9 @@ pub fn grouped_heights(edges: &[f64], frequencies: &[f64]) -> Option<Vec<f64>> {
     // Hver bredde er en differanse av to grenser, så den kan ha en avrundingsfeil på flere
     // enheter i siste siffer av den største grensen.
     let biggest = edges.iter().fold(0.0_f64, |m, e| m.max(e.abs()));
-    let slack = 1e-9 * first + 8.0 * f64::EPSILON * biggest;
+    // Høyst en firedel av den smaleste klassen: klassebredder 1 og 2 ved grenser rundt 10¹⁵ er
+    // eksakt ulike, selv om åtte enheter i siste siffer er mer enn 1 (E24).
+    let slack = 1e-9 * first + (8.0 * f64::EPSILON * biggest).min(narrowest(edges) / 4.0);
     let equal = widths.iter().all(|w| (w - first).abs() <= slack);
     Some(frequencies.iter().zip(&widths).map(|(f, w)| if equal { *f } else { f / w }).collect())
 }
@@ -350,6 +359,15 @@ mod tests {
         // Grensene regnet nær 10⁶ har større avrundingsfeil enn en milliarddel av spennet.
         let data = [1_000_000.06, 1_000_000.07, 1_000_000.09];
         assert_eq!(counts(histogram_equal_width(&data, 3)), vec![1, 1, 1]);
+    }
+
+    /// E37 (1) og E24: ved tall rundt 10¹⁴ og 10¹⁵ er toleransen mindre enn klassebredden.
+    #[test]
+    fn tolerance_stays_below_the_class_width_for_large_numbers() {
+        let data = [100_000_000_000_000.0, 100_000_000_000_001.0, 100_000_000_000_002.0];
+        assert_eq!(counts(histogram_equal_width(&data, 2)), vec![1, 2]);
+        let edges = [1e15, 1e15 + 1.0, 1e15 + 3.0];
+        assert_eq!(grouped_heights(&edges, &[4.0, 4.0]), Some(vec![4.0, 2.0]));
     }
 
     /// L4-C-3: ulik klassebredde gir frekvenstetthet; lik bredde gir frekvensen selv.
