@@ -540,3 +540,24 @@ fn a_decided_search_with_written_arguments_says_none() {
     let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
     assert_eq!(&*m.code, "geo.noRoots");
 }
+
+/// E34 (3): også en sirkel skrevet som likning og en sirkel gjennom tre punkter gir
+/// berøringspunktene eksakt, ikke et par punkter like ved.
+#[test]
+fn every_circle_keeps_the_touch_points() {
+    let x = 1.05f64.sqrt();
+    for setup in [
+        &["k: x^2 + (y - 1.55)^2 = 1.3"][..],
+        &["A = (1.1, 1.85)", "B = (-1.1, 1.85)", "C = (0.3, 2.65)", "k = Sirkel(A, B, C)"],
+        &["k = Sirkel((1.1, 1.85), (-1.1, 1.85), (0.3, 2.65))"],
+    ] {
+        let mut all = setup.to_vec();
+        all.push("f(x) = x^2");
+        let found = crossing_points(&all);
+        assert_eq!(found.len(), 2, "{setup:?}: {found:?}");
+        for (f, e) in found.iter().zip([(-x, 1.05), (x, 1.05)]) {
+            let near = (f.0 - e.0).abs() < 1e-9 && (f.1 - e.1).abs() < 1e-9;
+            assert!(near, "{setup:?}: {found:?}");
+        }
+    }
+}

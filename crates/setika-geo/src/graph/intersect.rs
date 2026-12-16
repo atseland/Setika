@@ -71,9 +71,12 @@ pub(super) fn find_intersections(
         if coarse {
             return Answer { coarse, ..numeric };
         }
+        let corners = three_points(state, other);
         let r2 = radius_squared(state, other, r);
-        let exact =
-            exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r2.clone()?, value));
+        let exact = exact_crossings(state, a, from, to, &f, |value| match corners {
+            Some(corners) => three_point_equation(corners, value),
+            None => circle_equation(c, r2.clone()?, value),
+        });
         return numeric_beside_exact(exact, numeric);
     }
     if let GeoValue::Locus(lines) = &other.value {
@@ -261,6 +264,56 @@ fn center_and_through(state: &State, circle: &GeoObject) -> Option<(Point2, Poin
         },
         _ => None,
     }
+}
+
+/// Punktene i `Sirkel(A, B, C)`, også inne i en annen kommando.
+fn three_points(state: &State, circle: &GeoObject) -> Option<[Point2; 3]> {
+    let point = |id: &ObjectId| state.objects.get(id)?.value.as_point();
+    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    match &circle.definition {
+        Definition::CircleThreePoints { a, b, c } => Some([point(a)?, point(b)?, point(c)?]),
+        Definition::Inline(d) if d.tool() == "CircleThreePoints" => match d.arguments() {
+            [a, b, c] => Some([argument(a)?, argument(b)?, argument(c)?]),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `x² + v² + D·x + E·v + F` for sirkelen gjennom tre punkter, med `D`, `E` og `F` løst eksakt
+/// fra koordinatene (Cramers regel). Sentrum og r² i flyttall gir ellers et par punkter der
+/// grafen bare berører sirkelen (E34 (3)).
+fn three_point_equation(points: [Point2; 3], v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    let mut rows = Vec::new();
+    for p in points {
+        let (x, y) = (num(p.x)?, num(p.y)?);
+        let squares = add(square(x.clone()), square(y.clone()));
+        rows.push([x, y, Expr::int(1), Expr::negate(squares)]);
+    }
+    // Determinanten av kolonnene `cols` i radene.
+    let det = |cols: [usize; 3]| {
+        let at = |r: usize, c: usize| rows[r][cols[c]].clone();
+        let minor = |r1, r2, c1, c2| sub(mul(at(r1, c1), at(r2, c2)), mul(at(r1, c2), at(r2, c1)));
+        let terms = [
+            mul(at(0, 0), minor(1, 2, 1, 2)),
+            mul(at(0, 1), minor(1, 2, 0, 2)),
+            mul(at(0, 2), minor(1, 2, 0, 1)),
+        ];
+        let [a, b, c] = terms;
+        add(sub(a, b), c)
+    };
+    let whole = det([0, 1, 2]);
+    let over = |e: Expr| Expr::binary(BinaryOp::Div, e, whole.clone());
+    let (d, e, f) = (over(det([3, 1, 2])), over(det([0, 3, 2])), over(det([0, 1, 3])));
+    let x = || Expr::symbol("x");
+    let sum = [square(x()), square(v.clone()), mul(d, x()), mul(e, v), f];
+    sum.into_iter().reduce(add)
 }
 
 /// `(x − cx)² + (v − cy)² − r²`.
