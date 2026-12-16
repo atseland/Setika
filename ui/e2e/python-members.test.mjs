@@ -41,6 +41,9 @@ test("import numpy as np: np.lin foreslår linspace først; Tab setter inn navne
   const found = await options();
   assert.equal(found[0], "linspace", found.join(" | "));
   assert.ok(found.includes("linalg"), found.join(" | "));
+  // CodeMirror tar ikke imot et forslag de første 75 ms lista vises (`interactionDelay`); da
+  // ville Tab satt inn innrykk i stedet.
+  await app.page.waitForTimeout(100);
   await app.page.keyboard.press("Tab");
   assert.equal((await lines())[1], "x = np.linspace");
 });
