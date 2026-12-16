@@ -108,16 +108,39 @@ impl DistributionCommand {
         (!self.inverse).then(|| usize::from(self.family.parameters()) + 1)
     }
 
-    /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert). En binomisk eller
-    /// hypergeometrisk sannsynlighet er et brøktall og er uten flyttallsstøy ([`without_noise`]),
-    /// så det som bygger på den i grafikken og regnearket, blir riktig:
-    /// `Binomisk(3, 0.5, 3, usann)` er 0.125, og `floor(1/…)` gir 8, ikke 7 (E38 (19), R9).
-    /// Poisson og de kontinuerlige fordelingene gir irrasjonale tall, der støyen ikke kan skilles
-    /// fra verdien, og kvantilene er hele tall eller grenser.
+    /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert). Binomisk og
+    /// hypergeometrisk regnes eksakt når det går ([`Self::exact_f64`]), så svaret er flyttallet
+    /// nærmest den eksakte verdien, og det som bygger på det i grafikken og regnearket, blir
+    /// riktig: `floor(1/Binomisk(3, 0.5, 3, usann))` gir 8, ikke 7 (E38 (19), R9). Verdien
+    /// avrundes aldri.
     pub fn evaluate(self, args: &[f64]) -> f64 {
-        let value = self.try_evaluate(args).unwrap_or(f64::NAN);
-        let rational = matches!(self.family, Family::Binomial | Family::Hypergeometric);
-        if rational && !self.inverse { without_noise(value) } else { value }
+        self.exact_f64(args).unwrap_or_else(|| self.try_evaluate(args).unwrap_or(f64::NAN))
+    }
+
+    /// Binomisk eller hypergeometrisk regnet eksakt og gjort om til flyttall til slutt, når hvert
+    /// argument er et rasjonalt tall med liten nevner ([`small_rational`]: `0.3` er `3/10`, og
+    /// flyttallet for `1/6` er `1/6`) og arbeidet er innenfor samme grense som i CAS
+    /// ([`EXACT_WORK`]), også for en enkelt sannsynlighet. Ellers `None`, og flyttallsutregningen
+    /// gjelder.
+    fn exact_f64(self, args: &[f64]) -> Option<f64> {
+        if self.inverse
+            || !self.accepts(args.len())
+            || !matches!(self.family, Family::Binomial | Family::Hypergeometric)
+        {
+            return None;
+        }
+        let exact: Vec<BigRational> =
+            args.iter().map(|x| small_rational(*x)).collect::<Option<_>>()?;
+        let size = |x: &BigRational| x.to_integer().to_u64();
+        let work = match (self.family, &exact[..usize::from(self.family.parameters())]) {
+            (Family::Binomial, [n, p]) => size(n)?.checked_mul(p.denom().bits())?,
+            (_, [population, ..]) => size(population)?.checked_mul(2)?,
+            _ => return None,
+        };
+        if work > EXACT_WORK {
+            return None;
+        }
+        self.evaluate_exact(&exact)?.to_f64()
     }
 
     #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
@@ -170,12 +193,41 @@ impl DistributionCommand {
     }
 }
 
-/// Sannsynligheten `p` med avstanden til nærmeste av 0 og 1 rundet til 12 gjeldende siffer, som
-/// et numerisk svar i CAS-radene. Avstanden, ikke `p`, så en hale nær 1 beholder sifrene sine:
-/// `1 − P(X ≤ 19)` = 9.09·10^-13 blir ikke 10^-12.
-fn without_noise(p: f64) -> f64 {
-    use setika_expr::format::round_significant;
-    if p > 0.5 { 1.0 - round_significant(1.0 - p, 12) } else { round_significant(p, 12) }
+/// Største nevner [`small_rational`] leter etter.
+const SMALL_DENOMINATOR: i64 = 1_000_000;
+
+/// Brøken med nevner høyst [`SMALL_DENOMINATOR`] som har `x` som sitt nærmeste flyttall
+/// (`0.3` gir `3/10`, flyttallet for `1/6` gir `1/6`), funnet med kjedebrøk. `None` for negative
+/// tall og tall uten en slik brøk.
+fn small_rational(x: f64) -> Option<BigRational> {
+    if !x.is_finite() || x < 0.0 || x > 1e15 {
+        return None;
+    }
+    let (mut h, mut k) = ((0i64, 1i64), (1i64, 0i64));
+    let mut y = x;
+    for _ in 0..64 {
+        let a = y.floor();
+        #[expect(clippy::cast_possible_truncation, reason = "a ≤ 1e15 eller 1/brøkdel")]
+        let a_int = a as i64;
+        let next_h = a_int.checked_mul(h.1)?.checked_add(h.0)?;
+        let next_k = a_int.checked_mul(k.1)?.checked_add(k.0)?;
+        if next_k > SMALL_DENOMINATOR {
+            return None;
+        }
+        h = (h.1, next_h);
+        k = (k.1, next_k);
+        #[expect(clippy::cast_precision_loss, reason = "begge er under 2^53")]
+        #[expect(clippy::float_cmp, reason = "flyttallet til brøken skal være nøyaktig x")]
+        if next_h as f64 / next_k as f64 == x {
+            return Some(BigRational::new(BigInt::from(next_h), BigInt::from(next_k)));
+        }
+        let fraction = y - a;
+        if fraction <= 0.0 {
+            return None;
+        }
+        y = 1.0 / fraction;
+    }
+    None
 }
 
 /// Tallet et argument er skrevet som (`4`, `-1`, `0.5`, `3/2`), eller `None` for alt annet.
@@ -481,17 +533,25 @@ mod tests {
         assert!(run("Binomisk", &[10.0, 0.3, 3.0, 1.0]).is_finite());
     }
 
-    /// E38 (19), R9: flyttallsstøy rundes bort, så det som bygger på svaret, blir riktig.
+    /// E38 (19), R9: binomisk og hypergeometrisk regnes eksakt når det går, og avrundes aldri.
     #[test]
-    fn probabilities_have_no_float_noise() {
-        let p = run("Binomisk", &[3.0, 0.5, 3.0, 0.0]);
-        assert_eq!(p.to_bits(), 0.125f64.to_bits());
-        assert_eq!((1.0 / p).floor(), 8.0);
-        assert_eq!(run("Binomisk", &[10.0, 0.3, 2.0, 1.0]).to_bits(), 0.3827827864f64.to_bits());
-        assert_eq!(run("Binomisk", &[3.0, 0.5, 2.0, 1.0]).to_bits(), 0.875f64.to_bits());
+    fn exact_probabilities_give_the_nearest_float() {
+        assert_eq!((1.0 / run("Binomisk", &[2.0, 1.0 / 6.0, 2.0])).floor(), 36.0);
+        assert_eq!((1.0 / run("Binomisk", &[3.0, 0.5, 3.0, 0.0])).floor(), 8.0);
+        assert_eq!(run("Binomisk", &[3.0, 0.5, 3.0, 0.0]).to_bits(), 0.125f64.to_bits());
         // Halen nær 1 beholder sifrene: 1 − P(X ≤ 19) er 0.25^20.
         let tail = 1.0 - run("Binomisk", &[20.0, 0.25, 19.0, 1.0]);
-        assert!((tail / 0.25f64.powi(20) - 1.0).abs() < 1e-9, "{tail}");
+        assert_eq!(tail.to_bits(), 0.25f64.powi(20).to_bits());
+        // Utenfor grensen, eller med en lang nevner, er svaret flyttallsutregningen som før.
+        for args in
+            [[2000.0, 0.3, 600.0, 1.0], [10.0, 0.123_456_789_1, 3.0, 0.0], [10.0, 0.3, 2.5, 0.0]]
+        {
+            let command = distribution_command("Binomisk").unwrap();
+            let float = command.try_evaluate(&args).unwrap();
+            assert_eq!(command.evaluate(&args).to_bits(), float.to_bits(), "{args:?}");
+        }
+        assert_eq!(small_rational(1.0 / 6.0), Some(BigRational::new(1.into(), 6.into())));
+        assert_eq!(small_rational(0.3), Some(BigRational::new(3.into(), 10.into())));
     }
 
     /// R8: P(X = 2.5) = 0 er riktig, men svaret får en merknad om hvorfor.
