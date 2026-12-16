@@ -102,3 +102,34 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   gap_runner-skriptet skrev ikke ut feltet. Bare `KLøs` (1) rettes.
 - **03:00 PL:** `cas` 82fc8ee7: `KLøs` med parametre har vilkårene ≠ 0. Rest til `docs/gjenstar.md` ved fletting:
   `KLøs` som gir alle tall viser `{x ∈ ℝ}`, ikke ℂ (også `KLøs(0x = 0)` på main).
+
+## 2026-12-17
+
+- **00:20 PL:** `stat` rettingsrunde R1–R9 ferdig (6cbebb1a). Kontroll (Astra): én regresjon fra grenen, vanlig
+  bruk: R9 avrundet sannsynligheten som går videre, så `floor(1/Binomisk(2, 1/6, 2))` ga 35 (main: 36). Sendt
+  tilbake: eksakt rasjonal utregning konvertert til nærmeste f64 innenfor `EXACT_WORK`, ellers som main; ingen ny
+  kontroll. R7: teksten i `sheet.csvCommaColumns` foreslår fortsatt semikolon selv om knappen finnes; PL retter
+  teksten ved fletting.
+- **00:20 PL:** `cas` ferdig (661cf0a7) og `geo` ferdig (e79b5d37). Avvik godtatt: E35 (6) standardform fra 16
+  sifre (ellers fikk eksakte svar som 21638510635 standardform); E38 (16) ti siffer for alle numeriske løsninger;
+  `Histogram(a; b, rådata)` med komma (parseren tar ett semikolon) og ordet `frekvenser` (geos forslag); E21 (4)
+  punktet flyttes til enden av definisjonsmengden (endrer agentvalg, alt bygget på punktet forsvant ellers).
+  Utelatt fra `geo`: E21 (2) (ny lagring av posisjon på implisitte kurver) og E21 (3) (CAS-motoren) → bølge 2.
+  Fra `cas` til gjenstar: `KLøs` alle tall viser ℝ; `Sentrum(A, B)` med to rompunkter gir midtpunktet.
+  Fire Astra-reviewer kjører (cas motor, cas api, geo motor, geo api/ui).
+- **00:35 PL:** Astra-review av `cas` (motor + api) og `geo` (motor + api/ui): 9 funn, alle rettes (gale svar eller
+  regresjoner): `cas` C1 identitetsgren mister c ≠ 0, C2 `Grense` med parameter i ledende koeffisient, C3 E85 (1)
+  ufullstendig (fast prøvenett i `lost_conditions`), C4 gradform lagret i radianmodus, C5 `Bytt` etter `Løs(f(x)=0)`
+  med funksjon. `geo` G1 Histogram bytter tolkning ved omregning, G2 åpen ende i E21 (4), G3 `sphere_gap` gjør små
+  avstander til 0, G4 3D-zoom med to hendelser per bilde. Ingen avvist.
+- **00:45 PL:** utelatt mot briefen fra `geo`: E61 (2) rest, E34 (3), E22 L3-G-3 lagt inn i geos rettingsrunde (G5–G7);
+  `geo` får `setika-num/src/sample.rs` for G7. Godtatt: Histogram-avvikene (komma, ordet `frekvenser`), endringer
+  i `setika-num/src/lib.rs` (re-eksport), `panels/sheet/graphics.rs` (kopien skriver `frekvenser`),
+  `error.histogram.forms` ny tekst, `commands_help`.
+- **01:30 PL:** `stat` flettet (gren `t3/fix-statistical-distribution-inputs`, cf288694). R9-regresjonen rettet
+  uten ny kontroll (eksakt brøkregning, `floor(1/Binomisk(2,1/6,2))` = 36). PL endret teksten i
+  `sheet.csvCommaColumns` til å vise til knappen «Les komma som desimaltegn» (meldingen kommer bare ved
+  innlesing fra fil, der knappen alltid vises). `gjenstar.md`: E44, E56, E81, E82 fjernet; E24 rest
+  Histogram (geo), E37 rest (3) `falsk`, E38 (15), (19), (25) fjernet, E80 uten regresjonsvinduet; ny P16
+  (tid for eksakt fordeling i grafikk ikke målt). Kontroll etter fletting: contract 10/10, nextest
+  num/geo/sheet/api 1933/1933, e2e `sheet.test.mjs` 34/34.

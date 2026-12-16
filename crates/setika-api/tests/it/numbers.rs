@@ -405,7 +405,9 @@ fn a_regression_gives_an_object_with_the_coefficients_the_dialog_shows() {
         let dialog = rpc(&mut h, "stats_regression", range.clone());
         assert_eq!(dialog["status"], "ok", "{model}: {dialog}");
         let formula = dialog["result"]["formula"]["text"].as_str().unwrap().to_owned();
-        let added = rpc(&mut h, "stats_to_graphics", range);
+        let mut copy = range;
+        copy["settings"] = serde_json::to_value(h.session.settings()).unwrap();
+        let added = rpc(&mut h, "stats_to_graphics", copy);
         assert_eq!(added["status"], "ok", "{model}: {added}");
         let id = added["result"]["ids"][1].clone();
         let objects = serde_json::to_value(h.session.objects()).unwrap();
@@ -431,7 +433,9 @@ fn a_regression_on_years_is_not_ruined_by_rounding() {
     rpc(&mut h, "sheet_paste", json!({ "cell": "A1", "text": data }));
     for model in ["linear", "polynomial2"] {
         let range = json!({ "range": "A1:B5", "model": model });
-        let added = rpc(&mut h, "stats_to_graphics", range);
+        let mut copy = range;
+        copy["settings"] = serde_json::to_value(h.session.settings()).unwrap();
+        let added = rpc(&mut h, "stats_to_graphics", copy);
         assert_eq!(added["status"], "ok", "{model}: {added}");
         let objects = serde_json::to_value(h.session.objects()).unwrap();
         let name = objects.as_array().unwrap().last().unwrap()["name"].as_str().unwrap().to_owned();

@@ -2,7 +2,7 @@
 //!
 //! Funksjonene gir `None` for ugyldige inndata. Konfidensintervallene er tosidige.
 
-use crate::{ChiSquared, Continuous, Normal, StudentT, sum};
+use crate::{Binomial, ChiSquared, Continuous, Discrete, Normal, StudentT, sum};
 
 /// Retningen på den alternative hypotesen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,6 +171,93 @@ pub fn proportion_test(
     })
 }
 
+/// Eksakt binomisk test for én andel (L4-C-7): `statistic` er antallet suksesser, p-verdien er
+/// summen av binomiske sannsynligheter under H₀, og intervallet er Clopper–Pearson. Tosidig
+/// summeres alle utfall som er like sannsynlige eller mindre sannsynlige enn det observerte, som i
+/// R og SciPy.
+pub fn binomial_test(
+    successes: u64,
+    n: u64,
+    p0: f64,
+    alternative: Alternative,
+    level: f64,
+) -> Option<Test> {
+    if n == 0 || successes > n || !(p0 > 0.0 && p0 < 1.0) || !valid_level(level) {
+        return None;
+    }
+    let d = Binomial::new(n, p0)?;
+    let k = successes as i64;
+    let p_value = match alternative {
+        Alternative::Less => d.cdf(k),
+        Alternative::Greater => d.sf(k - 1),
+        Alternative::TwoSided => two_sided_binomial(&d, k, n as i64),
+    }
+    .clamp(0.0, 1.0);
+    let estimate = successes as f64 / n as f64;
+    let tail = (1.0 - level) / 2.0;
+    // P(X ≥ k) vokser og P(X ≤ k) synker med p, så grensene finnes ved halvering.
+    let low = if successes == 0 {
+        0.0
+    } else {
+        root_in_unit(|p| Binomial::new(n, p).map_or(0.0, |b| b.sf(k - 1)) < tail)
+    };
+    let high = if successes == n {
+        1.0
+    } else {
+        root_in_unit(|p| Binomial::new(n, p).map_or(0.0, |b| b.cdf(k)) > tail)
+    };
+    Some(Test {
+        statistic: successes as f64,
+        df: None,
+        p_value,
+        estimate,
+        standard_error: (estimate * (1.0 - estimate) / n as f64).sqrt(),
+        interval: (low, high),
+    })
+}
+
+/// Tosidig p-verdi: sannsynligheten for utfall som ikke er mer sannsynlige enn `k`. Fordelingen
+/// er unimodal, så utfallene ligger i to haler; grensen på den andre siden finnes ved halvering.
+fn two_sided_binomial(d: &Binomial, k: i64, n: i64) -> f64 {
+    // Relativ slakk så like sannsynlige utfall telles med tross avrunding.
+    let observed = d.pmf(k) * (1.0 + 1e-7);
+    let mode = ((n + 1) as f64 * d.mean() / n as f64).floor() as i64;
+    let mode = mode.clamp(0, n);
+    if d.pmf(mode) <= observed {
+        return 1.0;
+    }
+    if k < mode {
+        // Minste j > mode med pmf(j) ≤ observed.
+        let (mut lo, mut hi) = (mode, n + 1);
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if d.pmf(mid) <= observed { hi = mid } else { lo = mid }
+        }
+        d.cdf(k) + d.sf(hi - 1)
+    } else {
+        // Største j < mode med pmf(j) ≤ observed.
+        let (mut lo, mut hi) = (-1, mode);
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if d.pmf(mid) <= observed { lo = mid } else { hi = mid }
+        }
+        d.cdf(lo) + d.sf(k - 1)
+    }
+}
+
+/// Overgangen i (0, 1) der `below` slutter å gjelde.
+fn root_in_unit(below: impl Fn(f64) -> bool) -> f64 {
+    let (mut lo, mut hi) = (0.0f64, 1.0f64);
+    for _ in 0..200 {
+        let mid = f64::midpoint(lo, hi);
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        if below(mid) { lo = mid } else { hi = mid }
+    }
+    f64::midpoint(lo, hi)
+}
+
 fn frequencies(values: &[f64]) -> bool {
     values.iter().all(|v| v.is_finite() && *v >= 0.0)
 }
@@ -288,6 +375,29 @@ mod tests {
         let r = proportion_test(0, 10, 0.5, Alternative::Less, 0.95).unwrap();
         assert_eq!(r.interval, (0.0, 0.0));
         assert!(proportion_test(11, 10, 0.5, Alternative::Less, 0.95).is_none());
+    }
+
+    // L4-C-7: referanseverdiene er fra R `binom.test` og SciPy `binomtest`.
+    #[test]
+    fn binomial() {
+        let r = binomial_test(15, 20, 0.5, Alternative::Greater, 0.95).unwrap();
+        near(r.p_value, 0.020_694_732_666_015_625, 1e-12);
+        assert_eq!(r.statistic, 15.0);
+        let r = binomial_test(15, 20, 0.5, Alternative::TwoSided, 0.95).unwrap();
+        near(r.p_value, 0.041_389_465_332_031_25, 1e-12);
+        near(r.interval.0, 0.508_954_1, 1e-6);
+        near(r.interval.1, 0.913_428_5, 1e-6);
+        let r = binomial_test(5, 20, 0.5, Alternative::Less, 0.95).unwrap();
+        near(r.p_value, 0.020_694_732_666_015_625, 1e-12);
+        // Skjev nullhypotese: halene er ulike, og den andre halen tas med der pmf er like liten.
+        let r = binomial_test(7, 10, 0.3, Alternative::TwoSided, 0.95).unwrap();
+        let d = Binomial::new(10, 0.3).unwrap();
+        let expected: f64 =
+            (0..=10).map(|i| d.pmf(i)).filter(|p| *p <= d.pmf(7) * (1.0 + 1e-7)).sum();
+        near(r.p_value, expected, 1e-12);
+        let r = binomial_test(10, 10, 0.5, Alternative::TwoSided, 0.95).unwrap();
+        assert_eq!(r.interval.1, 1.0);
+        assert!(binomial_test(11, 10, 0.5, Alternative::Less, 0.95).is_none());
     }
 
     #[test]

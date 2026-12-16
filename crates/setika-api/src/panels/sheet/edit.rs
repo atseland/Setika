@@ -209,8 +209,7 @@ impl Session {
 
     /// Lag en liste (eller en liste med punkter) som følger cellene i området.
     pub fn sheet_make_list(&mut self, range: &str, points: bool) -> InputResult {
-        let list =
-            parse_range(range).and_then(|r| list_of_cells(self.construction().sheet(), r, points));
+        let list = parse_range(range).and_then(|r| list_of_cells(self.construction(), r, points));
         let result =
             list.and_then(|expr| self.construction_mut().input(expr).map_err(|e| failed(&e)));
         match result.map(|ids| ids.first().and_then(|id| self.object(id.0))) {
@@ -240,6 +239,30 @@ impl Session {
             return Err(msg!("sheet.csvCommaColumns").into());
         }
         Ok(())
+    }
+
+    /// Les en CSV med ett komma på hver linje som én kolonne med desimalkomma, der den ble lest
+    /// som to kolonner (`sheet.csvCommaColumns`). Kolonnen til høyre, som den første innlesingen
+    /// fylte, tømmes i samme angresteg (R7).
+    pub fn sheet_import_csv_decimal_comma(&mut self, at: &str, text: &str) -> Result<(), ErrorDto> {
+        let at = parse_range(at)?.start();
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        if !comma_split(text) {
+            return Err(msg!("sheet.csvUnreadable").into());
+        }
+        let lines: Vec<String> =
+            text.lines().map(|l| comma_number(l).unwrap_or_default()).collect();
+        let right: Vec<(CellRef, String)> = (0..lines.len())
+            .filter_map(|r| at.offset(1, i32::try_from(r).ok()?))
+            .map(|cell| (cell, String::new()))
+            .collect();
+        self.change_sheet(|sheet, env| {
+            sheet.set_many(right, env);
+            sheet
+                .import_csv(&lines.join("\n"), at, env)
+                .map(drop)
+                .map_err(|_| GeoError::InvalidDefinition(msg!("sheet.csvUnreadable")))
+        })
     }
 
     /// Regnearket som CSV med komma som skilletegn og punktum som desimaltegn. Er hver linje to
@@ -287,4 +310,19 @@ fn kept_as_text(count: usize) -> Result<(), ErrorDto> {
         return Ok(());
     }
     Err(msg!("decimalCommaCells", count = count).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Session;
+
+    /// E44 (4): `25,5%` limt inn eller skrevet gir varselet om desimalkomma, ikke stille tekst.
+    #[test]
+    fn a_percent_with_a_decimal_comma_gets_the_warning() {
+        let mut session = Session::new();
+        let pasted = session.sheet_paste("A1", "25,5%\t3").unwrap_err();
+        assert_eq!(pasted.code, "decimalCommaCells");
+        let typed = session.sheet_set("A2", "25,5%").unwrap_err();
+        assert_eq!(typed.code, "decimalComma");
+    }
 }

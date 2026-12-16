@@ -80,28 +80,42 @@ fn range_tail(s: &str) -> Option<(Option<RefSpec>, usize)> {
     if let Some(rest) = after.strip_prefix(BAD_REF) {
         return Some((None, read(rest)));
     }
-    let (spec, len) = whole_ref(after)?;
+    // `C2:C`: andre enden er bare en kolonne, og området går til siste rad (E37 (2)).
+    let (spec, len) = whole_ref(after).or_else(|| {
+        let (col, locked, rest) = column(after)?;
+        let cell = CellRef::new(col, MAX_ROWS - 1)?;
+        (!ends_word(rest)).then_some((
+            RefSpec { cell, abs_col: locked, abs_row: true, open: true },
+            after.len() - rest.len(),
+        ))
+    })?;
     Some((Some(spec), read(&after[len..])))
+}
+
+/// Kolonnen i starten av `s` (`C`, `c`, `$C`), om den er låst, og resten etter den.
+fn column(s: &str) -> Option<(u16, bool, &str)> {
+    let (locked, s) = s.strip_prefix('$').map_or((false, s), |s| (true, s));
+    let len = span(s, |c| c.is_ascii_alphabetic());
+    Some((column_index(&s[..len])?, locked, &s[len..]))
+}
+
+/// Fortsetter ordet etter bokstavene? `C:C1` er et vanlig område, `C:f(x)` er ikke kolonner.
+fn ends_word(rest: &str) -> bool {
+    rest.starts_with(|c| is_word_part(c) || c == '(' || c == '=' || c == '.')
 }
 
 /// En hel kolonne, `C:C` eller `A:C`, i starten av `s`: området fra første til siste rad. Radene
 /// er låst, så området står som `C$1:C$9999` og følger ikke med når formelen kopieres nedover.
 /// Gir også antall byte lest. `$C:$C` låser også kolonnen (L4-C-7).
 fn column_range(s: &str) -> Option<(RefSpec, RefSpec, usize)> {
-    // Kolonnen i starten av `s`, om den er låst, og resten etter den.
-    fn column(s: &str) -> Option<(u16, bool, &str)> {
-        let (locked, s) = s.strip_prefix('$').map_or((false, s), |s| (true, s));
-        let len = span(s, |c| c.is_ascii_uppercase());
-        Some((column_index(&s[..len])?, locked, &s[len..]))
-    }
     let (left, left_locked, after) = column(s)?;
     let (right, right_locked, rest) = column(after.strip_prefix(':')?)?;
-    // Hele ordet må være bokstavene: `C:C1` er et vanlig område, `C:f(x)` er ikke kolonner.
-    if rest.starts_with(|c| is_word_part(c) || c == '(' || c == '=' || c == '.') {
+    // Hele ordet må være bokstavene. Små bokstaver (`c:c`) godtas og står som skrevet (E37 (2)).
+    if ends_word(rest) {
         return None;
     }
     let spec = |col, row, abs_col| {
-        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col, abs_row: true })
+        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col, abs_row: true, open: true })
     };
     Some((
         spec(left, 0, left_locked)?,
@@ -266,6 +280,23 @@ pub(crate) fn references(pieces: &[Piece]) -> impl Iterator<Item = CellRange> {
     })
 }
 
+/// Har formelen et område med en åpen ende (`C2:C`, `C:C`)?
+pub(crate) fn has_open_end(pieces: &[Piece]) -> bool {
+    pieces.iter().any(|p| matches!(p, Piece::Range(a, b) if a.open || b.open))
+}
+
+/// Bitene med åpne ender skrevet som celler med låst rad (`C$1`, `C$9999`).
+pub(crate) fn closed(pieces: &[Piece]) -> Vec<Piece> {
+    let close = |r: &RefSpec| RefSpec { open: false, abs_row: r.abs_row || r.open, ..*r };
+    pieces
+        .iter()
+        .map(|p| match p {
+            Piece::Range(a, b) => Piece::Range(close(a), close(b)),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 /// Flytt relative referanser, slik det skjer når en formel kopieres.
 pub(crate) fn offset(pieces: &[Piece], dc: i32, dr: i32) -> Vec<Piece> {
     let moved = |r: &RefSpec| {
@@ -320,7 +351,7 @@ pub(crate) struct Shift {
 impl CellRange {
     /// Følg samme innsetting eller sletting som et område i en formel.
     pub fn shifted(self, rows: bool, delete: bool, at: u16, count: u16) -> Option<Self> {
-        let spec = |cell| RefSpec { cell, abs_col: false, abs_row: false };
+        let spec = |cell| RefSpec { cell, abs_col: false, abs_row: false, open: false };
         let shift = Shift { rows, delete, at, count };
         let (a, b) = shift.range(spec(self.start()), spec(self.end()))?;
         Some(Self::new(a.cell, b.cell))
@@ -366,17 +397,18 @@ impl Shift {
         let (lo, hi) = if swapped { (b, a) } else { (a, b) };
         let (l, h) = (u32::from(self.index(lo.cell)), u32::from(self.index(hi.cell)));
         let (at, n) = (u32::from(self.at), u32::from(self.count));
-        // En hel kolonne (`C:C`, første til siste rad) forblir en hel kolonne når rader settes
-        // inn eller slettes.
-        if self.rows && l == 0 && h == self.limit() - 1 {
+        // En åpen ende (`C` i `C2:C` og `C:C`) blir i første eller siste rad når rader settes inn
+        // eller slettes. Et område skrevet som `C1:C9999` flytter seg som andre områder (E24).
+        let (lo_open, hi_open) = (self.rows && lo.open, self.rows && hi.open);
+        if lo_open && hi_open {
             return Some((a, b));
         }
         let (l, h) = if self.delete {
             if l >= at && h < at + n {
                 return None;
             }
-            let l = if l < at { l } else { l.saturating_sub(n).max(at) };
-            let h = if h < at {
+            let l = if l < at || lo_open { l } else { l.saturating_sub(n).max(at) };
+            let h = if h < at || hi_open {
                 h
             } else if h < at + n {
                 at - 1
@@ -385,8 +417,8 @@ impl Shift {
             };
             (l, h)
         } else {
-            let l = if l >= at { l + n } else { l };
-            let h = if h >= at { (h + n).min(self.limit() - 1) } else { h };
+            let l = if l >= at && !lo_open { l + n } else { l };
+            let h = if h >= at && !hi_open { (h + n).min(self.limit() - 1) } else { h };
             if l >= self.limit() {
                 return None;
             }

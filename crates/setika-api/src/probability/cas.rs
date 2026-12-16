@@ -14,6 +14,28 @@ fn uses_distribution(expr: &Expr) -> bool {
         || expr.children().into_iter().any(uses_distribution)
 }
 
+/// Feilen for den første fordelingskommandoen i uttrykket der `kumulativ` er skrevet som et tall
+/// (`Binomisk(10, 0.3, 3, 4)`, E24), også inne i andre uttrykk.
+fn flag_error(expr: &Expr) -> Option<Message> {
+    if let Expr::Call { name, args } = expr
+        && let Some(message) = distribution_command(name).and_then(|c| c.flag_error(name, args))
+    {
+        return Some(message);
+    }
+    expr.children().into_iter().find_map(flag_error)
+}
+
+/// Merknaden for den første punktsannsynligheten i uttrykket med en verdi som ikke er et heltall
+/// (`Binomisk(10, 0.3, 2.5)` gir 0, R8).
+pub(crate) fn fraction_note(expr: &Expr) -> Option<Message> {
+    if let Expr::Call { name, args } = expr
+        && let Some(note) = distribution_command(name).and_then(|c| c.fraction_note(name, args))
+    {
+        return Some(note);
+    }
+    expr.children().into_iter().find_map(fraction_note)
+}
+
 /// Ingen ukjente, bortsett fra sann og usann.
 fn is_constant(expr: &Expr) -> bool {
     expr.free_symbols().iter().all(|n| matches!(n.as_str(), "true" | "false" | "sann" | "usann"))
@@ -28,6 +50,9 @@ pub(crate) fn cas_value(
     expr: &Expr,
     c: &Construction,
 ) -> Option<Result<Expr, Message>> {
+    if let Some(message) = flag_error(expr) {
+        return Some(Err(message));
+    }
     if !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;
     }
@@ -63,7 +88,7 @@ pub(crate) fn cas_value(
             None => exact,
         }));
     }
-    let value = match eval(target, c) {
+    let value = match exact_decimal(target).map_or_else(|| eval(target, c), Ok) {
         Ok(v) if v.is_finite() => v,
         // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
         _ => {
@@ -82,6 +107,15 @@ pub(crate) fn cas_value(
         Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
     }))
+}
+
+/// Et kall av en fordelingskommando med tall som argumenter, regnet eksakt og avrundet én gang, så
+/// `Binomisk(3, 0.5, 3)` blir nøyaktig `0.125` og rader under regner videre uten støy (E38 (19)).
+fn exact_decimal(e: &Expr) -> Option<f64> {
+    let Expr::Call { name, args } = e else { return None };
+    let found = distribution_command(name).filter(|d| d.accepts(args.len()))?;
+    let simple = args.iter().map(|a| setika_cas::simplify(a).ok()).collect::<Option<Vec<_>>>()?;
+    found.exact_decimal(&simple)
 }
 
 /// Verdien av et uttrykk fra en CAS-rad. Raden og motorens svar er på radianform
@@ -134,7 +168,7 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             && is_constant(e)
         {
             *found = true;
-            return match eval(e, c) {
+            return match exact_decimal(e).map_or_else(|| eval(e, c), Ok) {
                 Ok(v) if v.is_finite() => full_number(v).ok_or_else(|| msg!("prob.number")),
                 _ => Err(parameter_error(name, args, c)),
             };
@@ -154,6 +188,10 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             }
             e => setika_cas::simplify(&e).map_err(|e| e.message()),
         }
+    }
+    // Motoren kan ha satt inn et tall der `kumulativ` står (`k := 4`, så `Binomisk(10, 0.3, 3, k)`).
+    if let Some(message) = flag_error(answer) {
+        return Some(Err(message));
     }
     let mut found = false;
     let replaced = go(answer, c, &mut found);

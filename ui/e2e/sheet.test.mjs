@@ -658,6 +658,32 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });
 
+  it("kvitteringens «Angre» etter regresjonens kopi tar punktene, modellen og målestokken (E81)", async () => {
+    await open();
+    const before = (await t.rpc("view_state")).settings.graphics;
+    // Verdier i tusener gir aksene ulik målestokk, et eget valg i samme angresteg.
+    await paste("A1", "0\t1000\n1\t3000\n2\t5000\n3\t7000");
+    await goTo("A1:B4");
+    await menu("A1", "Statistikk og regresjon");
+    const dialog = t.page.getByRole("dialog");
+    await dialog.getByText("R² = 1", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await t.idle();
+    assert.equal((await t.objects()).length, 2);
+    assert.equal((await t.rpc("view_state")).settings.graphics.lockRatio, false);
+    await t.page
+      .getByText(/er kopiert til grafikken/)
+      .first()
+      .locator("..")
+      .getByRole("button", { name: "Angre" })
+      .click();
+    await t.until(async () => (await t.objects()).length === 0, "kopien angret");
+    await t.idle();
+    const { lockRatio, ratio } = (await t.rpc("view_state")).settings.graphics;
+    assert.deepEqual([lockRatio, ratio], [before.lockRatio, before.ratio]);
+  });
+
   it("«Kopier til grafikk» fra regresjonen lar målestokken stå når oppgaven har figurer (E80)", async () => {
     await open();
     assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
@@ -810,6 +836,24 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("A1:B2"), "\t\n\t");
     await t.rpc("open", {});
     assert.equal(await copy("A1:B2"), "navn\tverdi\npi\t3.14");
+  });
+
+  // R7: én kolonne med desimalkomma uten overskrift leses som to kolonner, men det er en melding
+  // og ikke en feil, og knappen leser kommaet som desimaltegn.
+  it("leser komma som desimaltegn fra meldingen om delte tall", async () => {
+    writeFileSync(join(t.work, "komma.csv"), "5,5\r\n6,05\r\n");
+    await open();
+    const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    await t.rpc("test_set_dialog_path", { name: "komma.csv" });
+    await tools.getByRole("button", { name: "Importer CSV" }).click();
+    await shows("B2", "5");
+    const notice = t.page.locator(".sheet p.hint[role=status]");
+    await notice.waitFor();
+    assert.equal(await t.page.locator(".sheet p.error").count(), 0);
+    await notice.getByRole("button", { name: "Les komma som desimaltegn" }).click();
+    await shows("A2", "6.05");
+    assert.equal(await copy("A1:B2"), "5.5\t\n6.05\t");
+    await notice.waitFor({ state: "detached" });
   });
 
   // R3 T1-G-1/T3-G-1: det som står i formellinjen uten Enter, skal med i fila ved Ctrl+S.

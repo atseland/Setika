@@ -146,6 +146,31 @@ fn a_post_is_computed_again_from_a_slider() {
     assert!(!host.session.answer_view().sections[0].rows[0].included);
 }
 
+// E38 (25): grensene lagres slik de er skrevet, så en glider i grensen følges, og diskrete
+// grenser som ikke er heltall, gir samme svar som panelet.
+#[test]
+fn bounds_are_stored_as_written() {
+    let mut host = Host::new(None);
+    let InputResult::Ok { object } = eval(&mut host.session, "m = 10") else { panic!() };
+    let first = post(
+        &mut host.session,
+        &panel("binomial", json!({"n": "20", "p": "0.5"}), "left", "", "m"),
+    );
+    assert_eq!(shown(&first), "Binomisk(20, 0.5): P(X ≤ m) approx 0.588");
+    assert!(host.session.set_slider(object.id, 5.0, None));
+    assert_eq!(host.session.cas_rows()[1].result[0].value.text, "0.021");
+
+    let mut s = Session::new();
+    let row =
+        post(&mut s, &panel("binomial", json!({"n": "5", "p": "0.5"}), "between", "2.2", "2.8"));
+    assert!(row.error.is_none(), "{row:?}");
+    assert_eq!(shown(&row), "Binomisk(5, 0.5): P(2.2 ≤ X ≤ 2.8) approx 0");
+    assert!(s.answer_view().sections[0].rows[0].included);
+    // En tom grense er panelets standardverdi, skrevet ut.
+    let row = post(&mut s, &panel("poisson", json!({"lambda": "4"}), "right", "", ""));
+    assert!(!row.input.contains("≥ )"), "{}", row.input);
+}
+
 /// Rad 2 (`$1` i `below`) under `first`, og det rad 1 blir etter at rad 1 er slettet. `first`
 /// er posten eller kommandoen panelet viser for samme utregning.
 fn after(first: impl FnOnce(&mut Session), below: &str) -> (String, String) {

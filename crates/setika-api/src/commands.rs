@@ -216,6 +216,7 @@ registry! {
         "sheet_style" => Sheet,
         "sheet_bold" => Sheet,
         "sheet_clear" => Sheet,
+        "sheet_comma_as_decimal" => Sheet,
         "sheet_clip" => Clipboard,
         "sheet_column_width" => Sheet,
         "sheet_copy_paste" => Sheet,

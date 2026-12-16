@@ -153,7 +153,9 @@ fn sheet_list_and_regression_get_rows() {
     host.session.sheet_paste("A1", "1\t3\n2\t5\n3\t7").unwrap();
     let made = call(&mut host, "sheet_make_list", json!({ "range": "A1:B3", "points": true }));
     made.unwrap();
-    call(&mut host, "stats_to_graphics", json!({ "range": "A1:B3", "model": "linear" })).unwrap();
+    let settings = serde_json::to_value(host.session.settings()).unwrap();
+    let args = json!({ "range": "A1:B3", "model": "linear", "settings": settings });
+    call(&mut host, "stats_to_graphics", args).unwrap();
     let inputs: Vec<String> = rows(&host).into_iter().map(|r| r.input).collect();
     assert_eq!(inputs.len(), 3, "{inputs:?}");
     assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));

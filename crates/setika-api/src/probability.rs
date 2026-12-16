@@ -15,7 +15,7 @@ mod text;
 use crate::errors::Reason;
 use crate::wire::{arguments, reply};
 use cas::full_number;
-pub(crate) use cas::{cas_value, computed_in_answer};
+pub(crate) use cas::{cas_value, computed_in_answer, fraction_note};
 pub use dto::{
     Approximation, Bound, BoundKey, Computed, FieldError, Mode, Moments, Outcome, Parameter,
     Settings,

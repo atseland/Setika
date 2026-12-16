@@ -13,7 +13,7 @@ use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use setika_expr::commands::{self, Distribution as Family, Op, Owner};
-use setika_expr::{Expr, Number};
+use setika_expr::{Expr, Message, Number, msg};
 
 /// En fordelingskommando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,20 +108,54 @@ impl DistributionCommand {
         (!self.inverse).then(|| usize::from(self.family.parameters()) + 1)
     }
 
-    /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert).
+    /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert). Binomisk og
+    /// hypergeometrisk regnes eksakt når det går ([`Self::exact_f64`]), så svaret er flyttallet
+    /// nærmest den eksakte verdien, og det som bygger på det i grafikken og regnearket, blir
+    /// riktig: `floor(1/Binomisk(3, 0.5, 3, usann))` gir 8, ikke 7 (E38 (19), R9). Verdien
+    /// avrundes aldri.
     pub fn evaluate(self, args: &[f64]) -> f64 {
-        self.try_evaluate(args).unwrap_or(f64::NAN)
+        self.exact_f64(args).unwrap_or_else(|| self.try_evaluate(args).unwrap_or(f64::NAN))
     }
 
+    /// Binomisk eller hypergeometrisk regnet eksakt og gjort om til flyttall til slutt, når hvert
+    /// argument er et rasjonalt tall med liten nevner ([`small_rational`]: `0.3` er `3/10`, og
+    /// flyttallet for `1/6` er `1/6`) og arbeidet er innenfor samme grense som i CAS
+    /// ([`EXACT_WORK`]), også for en enkelt sannsynlighet. Ellers `None`, og flyttallsutregningen
+    /// gjelder.
+    fn exact_f64(self, args: &[f64]) -> Option<f64> {
+        if self.inverse
+            || !self.accepts(args.len())
+            || !matches!(self.family, Family::Binomial | Family::Hypergeometric)
+        {
+            return None;
+        }
+        let exact: Vec<BigRational> =
+            args.iter().map(|x| small_rational(*x)).collect::<Option<_>>()?;
+        let size = |x: &BigRational| x.to_integer().to_u64();
+        let work = match (self.family, &exact[..usize::from(self.family.parameters())]) {
+            (Family::Binomial, [n, p]) => size(n)?.checked_mul(p.denom().bits())?,
+            (_, [population, ..]) => size(population)?.checked_mul(2)?,
+            _ => return None,
+        };
+        if work > EXACT_WORK {
+            return None;
+        }
+        self.evaluate_exact(&exact)?.to_f64()
+    }
+
+    #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
     fn try_evaluate(self, args: &[f64]) -> Option<f64> {
         if !self.accepts(args.len()) {
             return None;
         }
         let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
         let value = rest[0];
+        // `kumulativ` er sann (1) eller usann (0). Et annet tall er ikke et valg, og skal ikke leses
+        // som sann (E24: `Binomisk(10, 0.3, 3, 4)` er ikke P(X ≤ 3)).
         let cumulative = match rest.get(1) {
-            Some(flag) if flag.is_nan() => return None,
-            Some(flag) => *flag != 0.0,
+            Some(flag) if *flag == 1.0 => true,
+            Some(flag) if *flag == 0.0 => false,
+            Some(_) => return None,
             None => !self.family.discrete(),
         };
         let inverse = self.inverse;
@@ -159,14 +193,175 @@ impl DistributionCommand {
     }
 }
 
+/// Største nevner [`small_rational`] leter etter.
+const SMALL_DENOMINATOR: i64 = 1_000_000;
+
+/// Brøken med nevner høyst [`SMALL_DENOMINATOR`] som har `x` som sitt nærmeste flyttall
+/// (`0.3` gir `3/10`, flyttallet for `1/6` gir `1/6`), funnet med kjedebrøk. `None` for negative
+/// tall og tall uten en slik brøk.
+fn small_rational(x: f64) -> Option<BigRational> {
+    if !x.is_finite() || x < 0.0 || x > 1e15 {
+        return None;
+    }
+    let (mut h, mut k) = ((0i64, 1i64), (1i64, 0i64));
+    let mut y = x;
+    for _ in 0..64 {
+        let a = y.floor();
+        #[expect(clippy::cast_possible_truncation, reason = "a ≤ 1e15 eller 1/brøkdel")]
+        let a_int = a as i64;
+        let next_h = a_int.checked_mul(h.1)?.checked_add(h.0)?;
+        let next_k = a_int.checked_mul(k.1)?.checked_add(k.0)?;
+        if next_k > SMALL_DENOMINATOR {
+            return None;
+        }
+        h = (h.1, next_h);
+        k = (k.1, next_k);
+        #[expect(clippy::cast_precision_loss, reason = "begge er under 2^53")]
+        #[expect(clippy::float_cmp, reason = "flyttallet til brøken skal være nøyaktig x")]
+        if next_h as f64 / next_k as f64 == x {
+            return Some(BigRational::new(BigInt::from(next_h), BigInt::from(next_k)));
+        }
+        let fraction = y - a;
+        if fraction <= 0.0 {
+            return None;
+        }
+        y = 1.0 / fraction;
+    }
+    None
+}
+
+/// Tallet et argument er skrevet som (`4`, `-1`, `0.5`, `3/2`), eller `None` for alt annet.
+fn written_number(e: &Expr) -> Option<f64> {
+    use setika_expr::{BinaryOp, UnaryOp};
+    match e {
+        Expr::Number(n) => Some(n.to_f64()),
+        Expr::Unary { op: UnaryOp::Neg, expr } => written_number(expr).map(|v| -v),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+            Some(written_number(lhs)? / written_number(rhs)?)
+        }
+        _ => None,
+    }
+}
+
+impl DistributionCommand {
+    /// Feilen når `kumulativ` er skrevet som et tall (`Binomisk(10, 0.3, 3, 4)`): argumentet er
+    /// sann eller usann, og et tall der gir ellers et svar som ser riktig ut, men er et annet enn
+    /// eleven mente (E24). Med to hele tall i en diskret fordeling, eller to tall i en kontinuerlig,
+    /// viser meldingen hvordan P(a ≤ X ≤ b) skrives med tallene eleven brukte. `name` er navnet
+    /// slik det ble skrevet.
+    pub fn flag_error(self, name: &str, args: &[Expr]) -> Option<Message> {
+        if !self.accepts(args.len()) {
+            return None;
+        }
+        let position = self.cumulative_position()?;
+        let flag = written_number(args.get(position)?)?;
+        let value = written_number(&args[position - 1]);
+        let parameters = &args[..position - 1];
+        let call = |at: Expr, truth: bool| {
+            let mut args = parameters.to_vec();
+            args.push(at);
+            if truth {
+                args.push(Expr::symbol("sann"));
+            }
+            Expr::call(name, args)
+        };
+        // 0 og 1 er sann og usann skrevet som tall: meldingen sier hvordan de skrives, i stedet
+        // for å gjette på et intervall (PLs valg, R6). Kallet avvises fortsatt.
+        let truth = match flag.to_bits() {
+            b if b == 1f64.to_bits() => Some("sann"),
+            b if b == 0f64.to_bits() => Some("usann"),
+            _ => None,
+        };
+        if let Some(truth) = truth {
+            let mut fixed = args.to_vec();
+            fixed[position] = Expr::symbol(truth);
+            return Some(msg!(
+                "dist.flagTruth",
+                name = name,
+                flag = setika_expr::to_text(&args[position]),
+                example = setika_expr::to_text(&Expr::call(name, fixed))
+            ));
+        }
+        let minus = |a, b| Expr::binary(setika_expr::BinaryOp::Sub, a, b);
+        let example = match value.filter(|v| v.is_finite() && flag.is_finite()) {
+            // P(a ≤ X ≤ b) = P(X ≤ b) − P(X ≤ a − 1) når X bare tar hele verdier.
+            Some(v) if self.family.discrete() => {
+                whole(v).zip(whole(flag)).map(|(a, b)| (a.min(b), a.max(b))).map(|(low, high)| {
+                    let top = call(Expr::int(high), true);
+                    let example =
+                        if low <= 0 { top } else { minus(top, call(Expr::int(low - 1), true)) };
+                    (low.to_string(), high.to_string(), example)
+                })
+            }
+            // P(a ≤ X ≤ b) = P(X ≤ b) − P(X ≤ a); tre argumenter gir den kumulative.
+            Some(v) => {
+                let (low, high) = if v <= flag {
+                    (&args[position - 1], &args[position])
+                } else {
+                    (&args[position], &args[position - 1])
+                };
+                let example = minus(call(high.clone(), false), call(low.clone(), false));
+                Some((setika_expr::to_text(low), setika_expr::to_text(high), example))
+            }
+            None => None,
+        };
+        Some(match example {
+            Some((from, to, example)) => msg!(
+                "dist.flagInterval",
+                name = name,
+                from = from,
+                to = to,
+                example = setika_expr::to_text(&example)
+            ),
+            None => msg!("dist.flagNumber", name = name),
+        })
+    }
+}
+
+impl DistributionCommand {
+    /// Merknaden når punktsannsynligheten i en diskret fordeling spørres om for en verdi som ikke er
+    /// et heltall (`Binomisk(10, 0.3, 2.5)`): svaret 0 er riktig, for X tar bare hele verdier, men
+    /// det kan se ut som en feil (R8). `None` for kumulative kall og hele verdier. `name` er
+    /// navnet slik det ble skrevet.
+    pub fn fraction_note(self, name: &str, args: &[Expr]) -> Option<Message> {
+        if !self.family.discrete() || !self.accepts(args.len()) {
+            return None;
+        }
+        let position = self.cumulative_position()?;
+        let point = match args.get(position) {
+            None => true,
+            Some(Expr::Symbol(s)) => matches!(s.as_str(), "usann" | "false"),
+            // Et tall der `kumulativ` står, har sin egen feil ([`Self::flag_error`]).
+            Some(_) => false,
+        };
+        let at = &args[position - 1];
+        let value = written_number(at).filter(|v| v.is_finite())?;
+        (point && whole(value).is_none())
+            .then(|| msg!("dist.notWhole", name = name, value = setika_expr::to_text(at)))
+    }
+}
+
+/// Argumentene som eksakte tall, med `sann` og `usann` som 1 og 0.
+fn rationals(args: &[Expr], decimals: bool) -> Option<Vec<BigRational>> {
+    args.iter()
+        .map(|a| match a {
+            Expr::Symbol(s) if matches!(s.as_str(), "true" | "sann") => Some(BigRational::one()),
+            Expr::Symbol(s) if matches!(s.as_str(), "false" | "usann") => Some(BigRational::zero()),
+            other => exact_number(other, decimals),
+        })
+        .collect()
+}
+
 /// Et heltall eller en brøk av hele tall (`3`, `1/6`, `-2/5`) som tall; desimaltall gir `None`.
-fn exact_number(e: &Expr) -> Option<BigRational> {
+/// Med `decimals` leses også desimaltall eksakt (`0.3` er `3/10`).
+fn exact_number(e: &Expr, decimals: bool) -> Option<BigRational> {
     use setika_expr::{BinaryOp, UnaryOp};
     match e {
         Expr::Number(n @ (Number::Integer(_) | Number::Rational { .. })) => n.to_rational(),
-        Expr::Unary { op: UnaryOp::Neg, expr } => exact_number(expr).map(|v| -v),
+        Expr::Number(n @ Number::Decimal { .. }) if decimals => n.to_rational(),
+        Expr::Unary { op: UnaryOp::Neg, expr } => exact_number(expr, decimals).map(|v| -v),
         Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
-            let (a, b) = (exact_number(lhs)?, exact_number(rhs)?);
+            let (a, b) = (exact_number(lhs, decimals)?, exact_number(rhs, decimals)?);
             (!b.is_zero()).then(|| a / b)
         }
         _ => None,
@@ -194,21 +389,17 @@ impl DistributionCommand {
     /// er kort nok til å lese: nevneren er høyst [`EXACT_DENOMINATOR`]. Ellers `None`, og svaret
     /// er desimaltallet. `1/2` blir `1/2`; et desimaltall blant argumentene gir aldri en brøk.
     pub fn exact(self, args: &[Expr]) -> Option<Expr> {
-        let numbers = args
-            .iter()
-            .map(|a| match a {
-                Expr::Symbol(s) if matches!(s.as_str(), "true" | "sann") => {
-                    Some(BigRational::one())
-                }
-                Expr::Symbol(s) if matches!(s.as_str(), "false" | "usann") => {
-                    Some(BigRational::zero())
-                }
-                other => exact_number(other),
-            })
-            .collect::<Option<Vec<_>>>()?;
-        let value = self.evaluate_exact(&numbers)?;
+        let value = self.evaluate_exact(&rationals(args, false)?)?;
         (*value.denom() <= BigInt::from(EXACT_DENOMINATOR))
             .then(|| Expr::Number(Number::rational(&value)))
+    }
+
+    /// Svaret regnet eksakt og så avrundet én gang til desimaltall, når argumentene er tall
+    /// (også desimaltall, `0.5` er `1/2`). Da gir `Binomisk(3, 0.5, 3)` nøyaktig `0.125`, ikke
+    /// `0.12500000000000003` fra logaritmene i flyttallsutregningen (E38 (19)). `None` der
+    /// [`Self::exact`] heller ikke kan regne eksakt (andre fordelinger, for store summer).
+    pub fn exact_decimal(self, args: &[Expr]) -> Option<f64> {
+        self.evaluate_exact(&rationals(args, true)?)?.to_f64()
     }
 
     /// Det eksakte svaret for binomisk og hypergeometrisk fordeling når alle argumentene er
@@ -330,6 +521,106 @@ mod tests {
         assert!(run("InversNormal", &[0.0, 1.0, 2.0]).is_nan());
         assert!(run("Normal", &[0.0, 1.0]).is_nan());
         assert!(distribution_command("Midtpunkt").is_none());
+    }
+
+    /// E24: `kumulativ` er 0 eller 1 (sann eller usann). Et annet tall er ikke sann.
+    #[test]
+    fn a_flag_other_than_zero_or_one_is_undefined() {
+        assert!(run("Binomisk", &[10.0, 0.3, 3.0, 4.0]).is_nan());
+        assert!(run("Hypergeometrisk", &[20.0, 5.0, 4.0, 1.0, 3.0]).is_nan());
+        assert!(run("Normal", &[0.0, 1.0, 1.0, 2.0]).is_nan());
+        assert!(run("Poisson", &[2.0, 1.0, -1.0]).is_nan());
+        assert!(run("Binomisk", &[10.0, 0.3, 3.0, 1.0]).is_finite());
+    }
+
+    /// E38 (19), R9: binomisk og hypergeometrisk regnes eksakt når det går, og avrundes aldri.
+    #[test]
+    fn exact_probabilities_give_the_nearest_float() {
+        assert_eq!((1.0 / run("Binomisk", &[2.0, 1.0 / 6.0, 2.0])).floor(), 36.0);
+        assert_eq!((1.0 / run("Binomisk", &[3.0, 0.5, 3.0, 0.0])).floor(), 8.0);
+        assert_eq!(run("Binomisk", &[3.0, 0.5, 3.0, 0.0]).to_bits(), 0.125f64.to_bits());
+        // Halen nær 1 beholder sifrene: 1 − P(X ≤ 19) er 0.25^20.
+        let tail = 1.0 - run("Binomisk", &[20.0, 0.25, 19.0, 1.0]);
+        assert_eq!(tail.to_bits(), 0.25f64.powi(20).to_bits());
+        // Utenfor grensen, eller med en lang nevner, er svaret flyttallsutregningen som før.
+        for args in
+            [[2000.0, 0.3, 600.0, 1.0], [10.0, 0.123_456_789_1, 3.0, 0.0], [10.0, 0.3, 2.5, 0.0]]
+        {
+            let command = distribution_command("Binomisk").unwrap();
+            let float = command.try_evaluate(&args).unwrap();
+            assert_eq!(command.evaluate(&args).to_bits(), float.to_bits(), "{args:?}");
+        }
+        assert_eq!(small_rational(1.0 / 6.0), Some(BigRational::new(1.into(), 6.into())));
+        assert_eq!(small_rational(0.3), Some(BigRational::new(3.into(), 10.into())));
+    }
+
+    /// R8: P(X = 2.5) = 0 er riktig, men svaret får en merknad om hvorfor.
+    #[test]
+    fn a_point_probability_at_a_fraction_has_a_note() {
+        // Appens parser leser `sann` og `usann` som navn; her settes de inn direkte.
+        let note = |text: &str, flag: Option<&str>| {
+            let Expr::Call { name, mut args } = setika_expr::parse(text).expect(text) else {
+                panic!("{text}")
+            };
+            args.extend(flag.map(Expr::symbol));
+            distribution_command(&name)?.fraction_note(&name, &args).map(|m| m.code)
+        };
+        let noted = Some("dist.notWhole");
+        assert_eq!(note("Binomisk(10, 0.3, 2.5)", None).as_deref(), noted);
+        assert_eq!(note("Poisson(2, 5/2)", Some("usann")).as_deref(), noted);
+        assert_eq!(note("Binomial(10, 0.3, 2.5)", Some("false")).as_deref(), noted);
+        assert_eq!(run("Binomisk", &[10.0, 0.3, 2.5]), 0.0);
+        assert_eq!(note("Binomisk(10, 0.3, 2)", None), None);
+        assert_eq!(note("Binomisk(10, 0.3, 2.5)", Some("sann")), None);
+        assert_eq!(note("Normal(0, 1, 2.5)", None), None);
+    }
+
+    fn flag_message(text: &str) -> Option<String> {
+        let Expr::Call { name, args } = setika_expr::parse(text).expect(text) else {
+            panic!("{text}")
+        };
+        let message = distribution_command(&name)?.flag_error(&name, &args)?;
+        Some(format!("{} {:?}", message.code, message.params))
+    }
+
+    /// E24: et tall der `kumulativ` skal stå, gir en melding, med P(a ≤ X ≤ b) skrevet med
+    /// tallene eleven brukte når det går.
+    #[test]
+    fn a_number_as_the_flag_explains_the_interval() {
+        let binomial = flag_message("Binomisk(10, 0.3, 3, 4)").unwrap();
+        assert!(binomial.starts_with("dist.flagInterval"), "{binomial}");
+        assert!(
+            binomial.contains("Binomisk(10, 0.3, 4, sann) - Binomisk(10, 0.3, 2, sann)"),
+            "{binomial}"
+        );
+        // Fra 0 er det bare den kumulative.
+        let from_zero = flag_message("Binomial(10, 0.3, 0, 2)").unwrap();
+        assert!(from_zero.contains("\"Binomial(10, 0.3, 2, sann)\""), "{from_zero}");
+        // Grensene i omvendt rekkefølge.
+        let reversed = flag_message("Poisson(2, 5, 3)").unwrap();
+        assert!(reversed.contains("Poisson(2, 5, sann) - Poisson(2, 2, sann)"), "{reversed}");
+        let hyper = flag_message("Hypergeometrisk(20, 5, 4, 1, 3)").unwrap();
+        assert!(hyper.contains("Hypergeometrisk(20, 5, 4, 3, sann)"), "{hyper}");
+        let normal = flag_message("Normal(0, 1, 1, 2)").unwrap();
+        assert!(normal.contains("Normal(0, 1, 2) - Normal(0, 1, 1)"), "{normal}");
+        // `1` og `0` er heller ikke sann og usann, men meldingen sier hvordan de skrives (R6).
+        let one = flag_message("Binomisk(10, 0.3, 3, 1)").unwrap();
+        assert!(one.starts_with("dist.flagTruth"), "{one}");
+        assert!(one.contains("\"Binomisk(10, 0.3, 3, sann)\""), "{one}");
+        let zero = flag_message("Binomisk(10, 0.3, 3, 0)").unwrap();
+        assert!(zero.contains("\"Binomisk(10, 0.3, 3, usann)\""), "{zero}");
+        let normal = flag_message("Normal(0, 1, 2, 1)").unwrap();
+        assert!(normal.contains("\"Normal(0, 1, 2, sann)\""), "{normal}");
+        // Ikke hele tall i en diskret fordeling: bare forklaringen.
+        assert!(flag_message("Binomisk(10, 0.3, 2.5, 4)").unwrap().starts_with("dist.flagNumber"));
+        for fine in [
+            "Binomisk(10, 0.3, 3, sann)",
+            "Binomisk(10, 0.3, 3, false)",
+            "Binomisk(10, 0.3, 3)",
+            "Normal(0, 1, 2)",
+        ] {
+            assert_eq!(flag_message(fine), None, "{fine}");
+        }
     }
 
     #[test]
