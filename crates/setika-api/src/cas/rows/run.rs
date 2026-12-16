@@ -326,6 +326,15 @@ fn run_rounded(
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
+            // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
+            let lost: Vec<Expr> = lost_domain(&question, &result)
+                .into_iter()
+                .filter(|l| {
+                    l.free_symbols()
+                        .iter()
+                        .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
+                })
+                .collect();
             // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
             // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
             let passed = carried
@@ -336,6 +345,20 @@ fn run_rounded(
                         .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
                 })
                 .unwrap_or(result);
+            // E85 (1): et krav forenklingen tok bort, står som merknad, og en definisjon regner
+            // videre med uttrykket slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1).
+            let passed = match (&question, passed) {
+                (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
+                    if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
+                {
+                    Expr::Assign { name, params, pieces: written.clone() }
+                }
+                (_, passed) => passed,
+            };
+            let note = match note {
+                None if !lost.is_empty() => Some(domain_lost(&lost)),
+                note => note,
+            };
             let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
             if approximate && let Some(note) = crate::solve_note::approximation(solve) {
@@ -396,6 +419,69 @@ fn unvalued_slider(message: Message, c: &Construction) -> Message {
 }
 
 /// La senere rader se følgen raden definerer eller føyer en startverdi til.
+/// Kommandoene som skriver om et uttrykk uten å regne noe nytt ut av det.
+const REWRITES: [commands::CasOp; 4] = [
+    commands::CasOp::Simplify,
+    commands::CasOp::Expand,
+    commands::CasOp::Factor,
+    commands::CasOp::PartialFractions,
+];
+
+/// Kravene `question` stiller slik raden er skrevet, som svaret `result` ikke viser (E85 (1)).
+/// Bare for vanlig utregning og kommandoene som skriver om (`REWRITES`); `Løs`, `Deriver` og de
+/// andre har egne regler for definisjonsmengden. En definisjon sammenlignes bit for bit, med
+/// definisjonsmengden som er oppgitt.
+fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
+    fn has_command(e: &Expr) -> bool {
+        matches!(e, Expr::Call { name, .. } if setika_cas::command_op(name).is_some())
+            || e.children().into_iter().any(has_command)
+    }
+    let rewritten = |e: &Expr| {
+        let call = REWRITES.iter().any(|op| engine::calls(e, *op));
+        let inside = match e {
+            Expr::Call { args, .. } if call => args.iter().any(has_command),
+            other => has_command(other),
+        };
+        !inside
+    };
+    let answer = |e: &Expr| {
+        !matches!(e, Expr::Equation { .. } | Expr::Relation { .. } | Expr::Text(_))
+            && !setika_cas::has_conditions(e)
+    };
+    match (question, result) {
+        (Expr::Assign { pieces: written, .. }, Expr::Assign { pieces, .. })
+            if written.len() == pieces.len() =>
+        {
+            let mut lost: Vec<Expr> = Vec::new();
+            for (w, a) in written.iter().zip(pieces) {
+                if rewritten(&w.value) && answer(&a.value) {
+                    for c in setika_cas::lost_conditions(&w.value, &a.value, w.condition.as_ref()) {
+                        if !lost.contains(&c) {
+                            lost.push(c);
+                        }
+                    }
+                }
+            }
+            lost
+        }
+        (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
+        (q, r) if rewritten(q) && answer(r) => setika_cas::lost_conditions(q, r, None),
+        _ => Vec::new(),
+    }
+}
+
+/// Merknaden om kravene svaret ikke viser: «Svaret gjelder bare når x ≥ 0.»
+fn domain_lost(lost: &[Expr]) -> Message {
+    let entries: Vec<Message> = lost
+        .iter()
+        .map(|c| {
+            msg!("math.value", text = setika_cas::condition_text(c, false))
+                .with("latex", setika_cas::condition_text(c, true))
+        })
+        .collect();
+    msg!("cas.domainLost", conditions = entries)
+}
+
 pub(super) fn define_sequence(
     row: &sequences::Row,
     outcome: Outcome,

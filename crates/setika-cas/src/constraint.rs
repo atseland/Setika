@@ -206,6 +206,66 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
 }
 
+// Krav som forsvinner i svaret.
+
+/// Kravene uttrykket `written` stiller slik det er skrevet, som svaret `answer` ikke lenger viser
+/// (E85 (1)): `sqrt(x)^2 → x` mister `x ≥ 0`, `x/x → 1` mister `x ≠ 0`, `(x^2 - 1)/(x - 1) → x + 1`
+/// mister `x ≠ 1`. `domain` er en oppgitt definisjonsmengde (`f(x) := …, x > 0`), som gjelder for
+/// svaret også. Et krav som alltid holder (`x^2 + 1 ≥ 0`), eller som følger av kravene svaret
+/// fortsatt har, er ikke tapt; det prøves med stikkprøver (kvarte tall fra -4 til 4). Gir
+/// ulikhetene (`x ≥ 0`, `x ≠ 1`) som betingelser.
+pub fn lost_conditions(written: &Expr, answer: &Expr, domain: Option<&Expr>) -> Vec<Expr> {
+    let vars: Vec<String> = written.free_symbols().into_iter().collect();
+    if vars.is_empty() {
+        return Vec::new();
+    }
+    let (mut before, mut after) = (Vec::new(), Vec::new());
+    for var in &vars {
+        as_written(written, var, &mut before);
+        as_written(answer, var, &mut after);
+    }
+    if let Some(domain) = domain
+        && given(domain, &mut after).is_err()
+    {
+        return Vec::new();
+    }
+    let before = crate::condition::tidy(before);
+    let after = crate::condition::tidy(after);
+    let assumptions = Assumptions::new();
+    let samples = samples(vars.len());
+    before
+        .into_iter()
+        .filter(|c| !after.contains(c) && !c.proven(&assumptions))
+        .filter(|c| {
+            samples.iter().any(|point| {
+                let at = |c: &Constraint| {
+                    let g = vars
+                        .iter()
+                        .zip(point)
+                        .fold(c.argument().clone(), |acc, (v, x)| acc.subs(v, x));
+                    c.satisfied(&g, true)
+                };
+                at(c) == Some(false) && after.iter().all(|k| at(k) == Some(true))
+            })
+        })
+        .filter_map(|c| crate::condition::relation(&c).ok())
+        .collect()
+}
+
+/// Stikkprøvene for `count` ukjente: alle kombinasjoner for én eller to, ellers et fast utvalg.
+fn samples(count: usize) -> Vec<Vec<Node>> {
+    let values: Vec<Node> =
+        (-16..=16).map(|k| node::num(num_rational::BigRational::new(k.into(), 4.into()))).collect();
+    let n = values.len();
+    match count {
+        1 => values.iter().map(|v| vec![v.clone()]).collect(),
+        2 => (0..n * n).map(|i| vec![values[i / n].clone(), values[i % n].clone()]).collect(),
+        _ => (0..600)
+            .map(|i| (0..count).map(|j| values[(i * (2 * j + 3) + j * 5) % n].clone()).collect())
+            .collect(),
+    }
+}
+
 // Oppgitt definisjonsmengde.
 
 /// Betingelsene i en definisjonsmengde funksjonen har fått av brukeren (`f(x) := …, 0 <= x < 5`):

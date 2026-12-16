@@ -79,10 +79,10 @@ pub use command::{
     is_command, takes_function,
 };
 pub use condition::{
-    ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,
-    join_solutions, solution_groups, split_condition,
+    ALL, Assumptions, Sign, SplitAnswer, all_unknowns, condition_text, display_latex, display_text,
+    has_conditions, join_solutions, solution_groups, split_condition,
 };
-pub use constraint::computed_scope;
+pub use constraint::{computed_scope, lost_conditions};
 pub use decimal::{decimalize, has_decimal};
 pub use error::{CasError, Result};
 pub use graph::{

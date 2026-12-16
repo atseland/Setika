@@ -588,6 +588,7 @@
   "error.cas.subtaskAgain": "{letter}) står alt i rad {row}. Radene under høyrer òg til {letter}).",
   "error.cas.subtasksUsedUp": "Alle bokstavane frå a) til z) er brukte.",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
+  "error.cas.domainLost": "Svaret gjeld berre når {conditions}. Forenklinga tok bort kravet; uttrykket slik det er skrive, er ikkje definert elles.",
   "error.cas.nameTaken": "{name} er definert i rad {row}. I CAS kan eit namn berre definerast éin stad, så bruk eit anna namn.",
   "error.cas.equalsIsNotACheck": "= definerer eit namn eller løyser ei likning, og gir ikkje sant eller usant. Vil du sjekke om det stemmer, bruk ==.",
   "error.geo.undefinedName": "{names} er ikkje definert.",

@@ -39,6 +39,7 @@ mod display_noise;
 mod display_order;
 mod document_state;
 mod domain;
+mod domain_lost;
 mod en_flate_review;
 mod exact_distributions;
 mod exact_measure;

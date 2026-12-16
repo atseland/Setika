@@ -376,7 +376,8 @@ fn side(e: &Expr, latex: bool) -> String {
     }
 }
 
-pub(crate) fn condition_text(c: &Expr, latex: bool) -> String {
+/// En betingelse slik den vises etter «når»: `x ≥ 0`, `x ≠ 1`.
+pub fn condition_text(c: &Expr, latex: bool) -> String {
     match c {
         Expr::Relation { op, lhs, rhs } => {
             let (text, tex) = symbol_for(*op);

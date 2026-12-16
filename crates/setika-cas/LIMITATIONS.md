@@ -167,10 +167,15 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 ## Definisjonsmengder
 
-* `Forenkle` utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
-  `sqrt(x)^2 → x`, `e^(ln x) → x`. Likningsløser, ulikheter, grenser mot `±∞` og bestemte
-  integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner,
-  også `cot`, `sec`, `csc` og `nroot(x, n)`).
+* Forenklingen utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
+  `sqrt(x)^2 → x`, `e^(ln x) → x`, `(x^2 - 1)/(x - 1) → x + 1`. En CAS-rad uten kommando, og
+  `Forenkle`, `Utvid`, `Faktoriser` og `Delbrøk`, får da merknaden «Svaret gjelder bare når
+  x ≥ 0» med kravene svaret ikke viser (`lost_conditions`, prøvd med stikkprøver; forslag fra
+  sporet `cas`, E85 (1)). En definisjon (`h(x) := x/x`) viser det forenklede svaret, men regner
+  videre med uttrykket slik det er skrevet, så `h(0)` er ikke definert. Andre kommandoer
+  (`Deriver(sqrt(x)^2)` gir `1`) har ingen merknad. Likningsløser, ulikheter, grenser mot `±∞` og
+  bestemte integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle
+  funksjoner, også `cot`, `sec`, `csc` og `nroot(x, n)`).
 * En irrasjonal eksponent krever `grunntall ≥ 0` (`x^π`), og `> 0` når den er negativ
   (`x^(-π)`), likt i skrevne og forenklede uttrykk.
 * `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0` (og er `0` når `k < 0` eller
@@ -206,7 +211,6 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   den ukjente, og med den ukjente i argumentet bare for startverdier (`K0`, `N0`) foran en potens
   med bokstaver i eksponenten.
 * Summer med bokstaver som grenser forutsetter hele tall der øvre grense er minst én under nedre.
-  `Delbrøk` forkorter felles faktorer og kan dermed utvide definisjonsmengden, som `Forenkle`.
 
 ## Mangler
 
