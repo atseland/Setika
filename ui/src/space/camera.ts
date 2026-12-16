@@ -84,3 +84,11 @@ export function screenAxes({ azimuth, elevation }: Orbit): { right: Vec3; up: Ve
 /** Avstanden til kameraet som får hele boksen med, også i smale paneler. */
 export const distance = (orbit: Orbit, aspect: number) =>
   (orbit.half * 6.6) / Math.min(1, Math.max(0.2, aspect));
+
+/**
+ * Verdensenheter per skjermpiksel i midten av boksen for kameraet `orbit` i et lerret på
+ * `width` × `height` piksler. Regnes fra kameraet selv, ikke fra forrige tegning, så to
+ * hjulhendelser før neste bilde zoomer mot samme sted (G4).
+ */
+export const unitsPerPx = (orbit: Orbit, width: number, height: number) =>
+  (distance(orbit, width / height) * 2 * Math.tan((FOV * Math.PI) / 360)) / height;

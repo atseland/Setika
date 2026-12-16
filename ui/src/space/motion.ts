@@ -3,7 +3,7 @@ import { createEffect, type Accessor } from "solid-js";
 import { reducedMotion } from "../shared/a11y";
 import type { Vec3 } from "../backend/spaceApi";
 import type { Vec2 } from "../backend/api";
-import { clampElevation, clampHalf, screenAxes, zoomToward } from "./camera";
+import { clampElevation, clampHalf, screenAxes, unitsPerPx, zoomToward } from "./camera";
 import { orbit, setOrbit } from "./orbit";
 import type { SpaceRenderer } from "./renderer";
 
@@ -26,10 +26,11 @@ export function zoomAt(view: SpaceRenderer | undefined, factor: number, at: Vec2
     zoom(factor);
     return;
   }
-  const o = orbit();
   const { width, height } = view.viewSize();
   const offset = [at[0] - width / 2, at[1] - height / 2] as const;
-  setOrbit(zoomToward(o, factor, offset, view.unitsPerPx(o.center)));
+  // Skalaen regnes fra kameraet slik det er nå, også når flere hendelser kommer før neste
+  // bilde (G4); oppdateringen bygger på forrige zoom selv før den er tegnet.
+  setOrbit((o) => zoomToward(o, factor, offset, unitsPerPx(o, width, height)));
 }
 
 /** Flytt boksen så innholdet følger `(dx, dy)` piksler på skjermen. */
