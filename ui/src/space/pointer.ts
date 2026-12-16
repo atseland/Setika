@@ -3,7 +3,7 @@ import type { Vec2 } from "../backend/api";
 import { beyondClick, localPoint, pinch } from "../canvas/canvasGestures";
 import { pauseAll } from "../state";
 import { tool } from "../state/layout";
-import { pan, turn, zoom } from "./motion";
+import { pan, turn, zoomAt } from "./motion";
 import { pointDragging, type PointDrag } from "./pointDrag";
 import type { Hit, SpaceRenderer } from "./renderer";
 
@@ -62,10 +62,10 @@ export function spacePointers(options: {
     }
     const [dx, dy] = [at[0] - previous[0], at[1] - previous[1]];
     if (pointers.size === 2) {
-      // I 3D zoomes det om sentrum av boksen, ikke om fingrene.
+      // Som med hjulet zoomes det mot stedet mellom fingrene (E57).
       pinch(pointers, event.pointerId, at, {
         pan: (x, y) => pan(options.renderer(), x, y),
-        zoom: (factor) => zoom(factor),
+        zoom: (factor, middle) => zoomAt(options.renderer(), factor, middle),
       });
     } else if (drag?.type === "point") {
       point.follow(drag, at, event.shiftKey);

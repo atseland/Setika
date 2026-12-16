@@ -24,6 +24,28 @@ export const FOV = 30;
 export const clampElevation = (value: number) => Math.min(POLE, Math.max(-POLE, value));
 export const clampHalf = (value: number) => Math.min(MAX_HALF, Math.max(MIN_HALF, value));
 
+/**
+ * Kameraet zoomet med `factor` mot stedet `offset` piksler fra midten av lerretet (x mot høyre,
+ * y nedover): punktet der, i planet gjennom midten av boksen vinkelrett på blikket, står i ro
+ * (E57). `unitsPerPx` gjelder i midten av boksen før zoomen; avstanden til kameraet følger
+ * `half`, så enhetene per piksel gjør det også. Uten `offset` zoomes det om midten.
+ */
+export function zoomToward(
+  o: Orbit,
+  factor: number,
+  offset: readonly [number, number] | undefined,
+  unitsPerPx: number,
+): Orbit {
+  const half = clampHalf(o.half / factor);
+  if (!offset) return { ...o, half };
+  const shift = (1 - half / o.half) * unitsPerPx;
+  const { right, up } = screenAxes(o);
+  const center = o.center.map(
+    (c, i) => c + (right[i] * offset[0] - up[i] * offset[1]) * shift,
+  ) as Vec3;
+  return { ...o, center, half };
+}
+
 export function standard(view: StandardView, current: Orbit): Orbit {
   switch (view) {
     case "standard":

@@ -2,7 +2,8 @@
 import { createEffect, type Accessor } from "solid-js";
 import { reducedMotion } from "../shared/a11y";
 import type { Vec3 } from "../backend/spaceApi";
-import { clampElevation, clampHalf, screenAxes } from "./camera";
+import type { Vec2 } from "../backend/api";
+import { clampElevation, clampHalf, screenAxes, zoomToward } from "./camera";
 import { orbit, setOrbit } from "./orbit";
 import type { SpaceRenderer } from "./renderer";
 
@@ -18,6 +19,18 @@ export const turn = (azimuth: number, elevation: number) =>
 
 export const zoom = (factor: number) =>
   setOrbit((o) => ({ ...o, half: clampHalf(o.half / factor) }));
+
+/** Zoom mot stedet `at` (piksler i lerretet) med hjul og klyp, så det under pekeren står i ro. */
+export function zoomAt(view: SpaceRenderer | undefined, factor: number, at: Vec2) {
+  if (!view) {
+    zoom(factor);
+    return;
+  }
+  const o = orbit();
+  const { width, height } = view.viewSize();
+  const offset = [at[0] - width / 2, at[1] - height / 2] as const;
+  setOrbit(zoomToward(o, factor, offset, view.unitsPerPx(o.center)));
+}
 
 /** Flytt boksen så innholdet følger `(dx, dy)` piksler på skjermen. */
 export function pan(view: SpaceRenderer | undefined, dx: number, dy: number) {
