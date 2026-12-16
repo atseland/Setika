@@ -80,3 +80,23 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **02:05 PL:** E61 (6) (punkter fra kurve- og flatefunksjoner: `P(1, 0)` leses som produkt, `Y = r(1)` blir et
   tall) bygges sammen med E88 i sporet `vektor` (bølge 3), så én eier tar hele evnen. E61 (3), (5), (7)–(11) ligger
   i cas-filer og går til `cas2` i bølge 2.
+- **02:15 stedfortreder:** (1) ikke-heltall k: P(X = 2,5) = 0 godtas, men svaret får merknad om at k ikke er et
+  heltall. (2) E80 resten, prinsipp: grafikken følger det som er synlig i deloppgaven; når figuren som satte
+  aksenavn eller målestokk ikke er synlig, går aksene tilbake til x/y og automatisk utsnitt; sirkler og mangekanter
+  låser 1:1 når de sendes til grafikk, med mindre eleven selv har låst opp. PL avgjør designet og sier fra hvis
+  det ikke dekker Q50 O1. (3) E38 (19) i grafikk og regneark: rund av flyttallsstøy til 12 gjeldende sifre ved
+  visning, del koden med CAS-radene.
+- **02:15 PL:** (1) og (3) lagt i `stat`s rettingsrunde (R8, R9). E80 resten blir eget delpunkt i bølge 2 (eget spor
+  eller `ui`), fordi det berører flyten for deling av grafikk og trenger e2e.
+- **02:25 PL:** `Histogram(rådata, grenser)` kolliderer med `Histogram(grenser; frekvenser)` (to lister, tvetydig når
+  lengdene passer). Valg: et tredje argument, ordet `rådata`, gjør lesningen eksplisitt; uten ordet leses formen
+  bare når den er entydig, og det tvetydige tilfellet gir feilkode med begge skrivemåtene utfylt (aldri gjetning).
+  `geo` får endre arity-linja for `Histogram` i `commands.rs` til (1, 3) og hjelpeteksten; PL løser konflikt med `cas`.
+- **02:40 `cas` (godtatt av PL):** E38 (16), (29) (84cec9ec): numeriske løsninger viser ti siffer når ti er valgt
+  (12 før); forventningene i `solve_numeric` og `g5_decimals` endret. E38 (20) (4ede8a74): `Bytt($n; a=0)` utenfor
+  vilkårene løser likningen på nytt med verdien satt inn; endrer T4-C-1 (agentvalg): fire `Bytt`-rader som ga
+  `cas.formulaNotValid`, gir nå riktig svar.
+- **02:40 PL:** to funn fra `cas` som fantes på main og gir svar som ser riktige ut, rettes i samme runde:
+  `KLøs(x/(x-a)=0; x)` uten vilkåret a ≠ 0, og Løs-raden som skjuler vilkåret motoren har (`x = b/a` uten a ≠ 0).
+- **02:50 `cas`:** funn (2) var feil: Løs-raden viser vilkåret «når a ≠ 0» på egen linje (`ResultLine.condition`);
+  gap_runner-skriptet skrev ikke ut feltet. Bare `KLøs` (1) rettes.
