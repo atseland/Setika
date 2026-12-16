@@ -157,7 +157,7 @@ fn graphic_pdf(bytes: &[u8], summary: &str) -> Option<Vec<u8>> {
 }
 
 /// Besvarelsen som PDF uten utskrift: én A4-side per JPEG (base64), i hel størrelse. JPEG-en legges
-/// inn som den er (`DCTDecode`).
+/// inn som den er (`DCTDecode`). Et tomt bilde er en side grensesnittet ikke fikk tegnet.
 pub(crate) fn pages_pdf(images: &[String]) -> Result<Vec<u8>, Message> {
     use lopdf::{Document, Object, Stream, dictionary};
     let size: usize = images.iter().map(|i| i.len() / 4 * 3).sum();
@@ -170,7 +170,10 @@ pub(crate) fn pages_pdf(images: &[String]) -> Result<Vec<u8>, Message> {
     let mut doc = Document::with_version("1.5");
     let pages = doc.new_object_id();
     let mut kids: Vec<Object> = Vec::with_capacity(images.len());
-    for data in images {
+    for (at, data) in images.iter().enumerate() {
+        if data.is_empty() {
+            return Err(msg!("export.blankPage", page = at + 1));
+        }
         let bytes = image_bytes(data)?;
         let (width, height, color) =
             jpeg_info(&bytes).ok_or_else(|| msg!("export.badPageImage"))?;

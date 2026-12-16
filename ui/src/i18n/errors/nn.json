@@ -827,6 +827,7 @@
   "error.export.badSize": "biletet har ein ugyldig storleik",
   "error.export.badBase64": "biletet er ikkje gyldig base64",
   "error.export.notPng": "biletet er ikkje ei PNG-fil",
+  "error.export.blankPage": "side {page} kunne ikkje teiknast. Prøv å eksportere på nytt.",
   "error.export.badPageImage": "sidebiletet er ikkje ei gyldig JPEG-fil",
   "error.export.noExamLog": "det finst ingen eksamenslogg",
   "error.export.pdfUnavailable": "PDF kan berre lagast i appen",

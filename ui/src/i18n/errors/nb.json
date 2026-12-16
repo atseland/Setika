@@ -827,6 +827,7 @@
   "error.export.badSize": "bildet har en ugyldig størrelse",
   "error.export.badBase64": "bildet er ikke gyldig base64",
   "error.export.notPng": "bildet er ikke en PNG-fil",
+  "error.export.blankPage": "side {page} kunne ikke tegnes. Prøv å eksportere på nytt.",
   "error.export.badPageImage": "sidebildet er ikke en gyldig JPEG-fil",
   "error.export.noExamLog": "det finnes ingen eksamenslogg",
   "error.export.pdfUnavailable": "PDF kan bare lages i appen",

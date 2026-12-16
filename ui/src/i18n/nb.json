@@ -1382,7 +1382,7 @@
   "delivery.preview": "Forhåndsvis PDF",
   "delivery.export": "Eksporter PDF …",
   "delivery.exported": "PDF-en er lagret",
-  "delivery.downloaded": "PDF-en er lastet ned",
+  "delivery.downloaded": "Nettleseren har startet nedlastingen av PDF-en. Sjekk at filen er lagret.",
   "delivery.printTitle": "Lagre som PDF",
   "delivery.printText": "Nettleseren åpner utskriftsdialogen. Velg «Lagre som PDF» som skriver (eller mål), og trykk Lagre. Det er ikke en utskrift på papir.",
   "delivery.printContinue": "Åpne utskriftsdialogen",

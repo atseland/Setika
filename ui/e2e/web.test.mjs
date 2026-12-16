@@ -1087,7 +1087,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     const download = t.page.waitForEvent("download");
     await hint.getByRole("button", { name: "Last ned PDF", exact: true }).click();
     await (await download).path();
-    await t.page.getByRole("status").filter({ hasText: "PDF-en er lastet ned" }).waitFor();
+    await t.page
+      .getByRole("status")
+      .filter({ hasText: "Nettleseren har startet nedlastingen av PDF-en" })
+      .waitFor();
     await t.idle();
     assert.equal(await t.page.evaluate(() => window.__printed), 0);
 

@@ -307,7 +307,8 @@ JPEG-bytene lagres slik de er.
   330 kB, en side med brøk, rot, graf og bilde 180 kB). **[kjørt]** i Chromium: 5 sider, 0,6 MB.
   Lavere kvalitet sparte bare 2 til 15 % i WKWebView.
 - **Grenser:** høyst 100 sider og 40 MB, med feilkoden `export.pdfTooLarge`. Et bilde som ikke er
-  JPEG, gir `export.badPageImage`. 40 MB nås ved rundt 65 tette sider i WebKit, altså før
+  JPEG, gir `export.badPageImage`. En side som ikke lot seg tegne (et lerret uten annet enn
+  bakgrunnen), stopper hele eksporten med `export.blankPage`. 40 MB nås ved rundt 65 tette sider i WebKit, altså før
   sidegrensen.
 - **WebKit:** biblioteket tegner siden én gang til per innebygd bilde og lot en grå linje stå øverst;
   den øverste pikselraden males hvit.

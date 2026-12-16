@@ -514,6 +514,8 @@ fn export_pages_pdf_writes_nothing_on_bad_input() {
     // En PNG, og en JPEG kuttet før rammehodet.
     assert_eq!(refused(&[JPEG, "iVBORw0KGgo="]), Err("export.badPageImage".into()));
     assert_eq!(refused(&["/9j/4AAQ"]), Err("export.badPageImage".into()));
+    // En side grensesnittet ikke fikk tegnet.
+    assert_eq!(refused(&[JPEG, ""]), Err("export.blankPage".into()));
     assert_eq!(refused(&[JPEG; 101]), Err("export.pdfTooLarge".into()));
     let huge = "A".repeat(57 << 20);
     assert_eq!(refused(&[&huge]), Err("export.pdfTooLarge".into()));

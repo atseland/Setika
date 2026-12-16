@@ -1382,7 +1382,7 @@
   "delivery.preview": "Preview PDF",
   "delivery.export": "Export PDF …",
   "delivery.exported": "The PDF is saved",
-  "delivery.downloaded": "The PDF is downloaded",
+  "delivery.downloaded": "The browser has started downloading the PDF. Check that the file is saved.",
   "delivery.printTitle": "Save as PDF",
   "delivery.printText": "The browser opens the print dialog. Choose “Save as PDF” as the printer (or destination), then press Save. This is not a paper printout.",
   "delivery.printContinue": "Open the print dialog",
