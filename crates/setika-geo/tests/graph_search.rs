@@ -561,3 +561,26 @@ fn every_circle_keeps_the_touch_points() {
         }
     }
 }
+
+/// E34 (3): ellipser og hyperbler gitt ved brennpunktene får likningen regnet eksakt, ikke fra
+/// koeffisientene i flyttall (`1/3` som `0.333…`). Ellers forsvinner berøringspunktet, eller en
+/// asymptote får to skjæringspunkter langt ute som ikke finnes.
+#[test]
+fn a_conic_from_its_foci_keeps_the_touch_points() {
+    let top = 3f64.sqrt();
+    for setup in [
+        &["k = Ellipse((-1, 0), (1, 0), 2)"][..],
+        &["F = (-1, 0)", "G = (1, 0)", "k = Ellipse(F, G, 2)"],
+        &["k = Ellipse((-1, 0), (1, 0), (2, 0))"],
+    ] {
+        let found = crossing_points(&[setup, &["f(x) = sqrt(3)"]].concat());
+        assert_points(&found, &[(0.0, top)]);
+        assert_eq!(found[0].0, 0.0, "{setup:?}");
+    }
+    let mut c = Construction::new();
+    add(&mut c, "k = Hyperbel((-2, 0), (2, 0), sqrt(3))");
+    add(&mut c, "f(x) = x/sqrt(3)");
+    let found = c.input(c.parse("Skjæring(f, k)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.noPoints");
+}

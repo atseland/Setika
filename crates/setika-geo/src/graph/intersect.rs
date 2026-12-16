@@ -87,7 +87,7 @@ pub(super) fn find_intersections(
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
-        let written = written_equation(other);
+        let written = written_equation(other).or_else(|| focal_equation(state, other));
         let exact = (!coarse)
             .then(|| {
                 exact_crossings(state, a, from, to, &f, |value| match &written {
@@ -333,6 +333,96 @@ fn written_equation(conic: &GeoObject) -> Option<Expr> {
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
     (plain(lhs) && plain(rhs))
         .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// Ellipsen eller hyperbelen fra brennpunktene og `a` som `(D1 − D2)² − 8a²(D1 + D2) + 16a⁴`,
+/// der `D1` og `D2` er kvadratet av avstandene til brennpunktene: `d1 + d2 = 2a` og
+/// `|d1 − d2| = 2a` gir begge denne likningen. `a` brukes slik den er skrevet. Koeffisientene i
+/// flyttall (`1/3` blir `0.333…`) ødelegger ellers en dobbeltrot, eller gir et par punkter langt
+/// ute langs en asymptote som grafen aldri når (E34 (3)).
+fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+    use crate::ConicDef as C;
+    enum Size<'a> {
+        Written(&'a Expr),
+        Through(Point2),
+    }
+    let object = |id: &ObjectId| state.objects.get(id)?.value.as_point();
+    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    let (f1, f2, size, ellipse) = match &conic.definition {
+        Definition::Conic(C::EllipseRadius { f1, f2, a }) => {
+            (object(f1)?, object(f2)?, Size::Written(a), true)
+        }
+        Definition::Conic(C::HyperbolaRadius { f1, f2, a }) => {
+            (object(f1)?, object(f2)?, Size::Written(a), false)
+        }
+        Definition::Conic(C::EllipsePoint { f1, f2, point }) => {
+            (object(f1)?, object(f2)?, Size::Through(object(point)?), true)
+        }
+        Definition::Conic(C::HyperbolaPoint { f1, f2, point }) => {
+            (object(f1)?, object(f2)?, Size::Through(object(point)?), false)
+        }
+        Definition::Inline(d) => {
+            let [f1, f2, third] = d.arguments() else { return None };
+            let (f1, f2) = (argument(f1)?, argument(f2)?);
+            match d.tool() {
+                "EllipseRadius" => (f1, f2, Size::Written(third), true),
+                "HyperbolaRadius" => (f1, f2, Size::Written(third), false),
+                "EllipsePoint" => (f1, f2, Size::Through(argument(third)?), true),
+                "HyperbolaPoint" => (f1, f2, Size::Through(argument(third)?), false),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    let through = match size {
+        Size::Through(p) => Some(p),
+        Size::Written(_) => None,
+    };
+    // Et punkt med en rot i koordinatene gir ikke eksakte koeffisienter; da gjelder flyttallene.
+    let points = [Some(f1), Some(f2), through].into_iter().flatten();
+    if !points.into_iter().all(|p| short(p.x) && short(p.y)) {
+        return None;
+    }
+    let num = |n| crate::construction::literal(n).ok();
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    // Kvadratet av avstanden fra `(x, y)` til `p`.
+    let apart = |x: Expr, y: Expr, p: Point2| -> Option<Expr> {
+        Some(add(square(sub(x, num(p.x)?)), square(sub(y, num(p.y)?))))
+    };
+    let a_squared = match size {
+        Size::Written(a) => {
+            let lookup = crate::symbolic::StateLookup(state);
+            let a = crate::symbolic::expand(a, &lookup).ok()?;
+            let finite = eval_f64(&a, &setika_expr::EmptyEnv).is_ok_and(f64::is_finite);
+            (a.free_symbols().is_empty() && finite).then(|| square(a))?
+        }
+        Size::Through(p) => {
+            let distance = |f| Some(Expr::call("sqrt", vec![apart(num(p.x)?, num(p.y)?, f)?]));
+            let (d1, d2) = (distance(f1)?, distance(f2)?);
+            let both = if ellipse { add(d1, d2) } else { sub(d1, d2) };
+            Expr::binary(BinaryOp::Div, square(both), Expr::int(4))
+        }
+    };
+    let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+    let (d1, d2) = (apart(x.clone(), y.clone(), f1)?, apart(x, y, f2)?);
+    let terms = [
+        square(sub(d1.clone(), d2.clone())),
+        Expr::negate(mul(mul(Expr::int(8), a_squared.clone()), add(d1, d2))),
+        mul(Expr::int(16), square(a_squared)),
+    ];
+    terms.into_iter().reduce(add)
+}
+
+/// Om tallet kan være skrevet av eleven: høyst 12 gjeldende sifre. En rot eller `1/3` er lagret
+/// med 16 til 17 sifre, og som desimaltall er den ikke eksakt.
+fn short(v: f64) -> bool {
+    let text = format!("{v:e}");
+    let mantissa = text.split('e').next().unwrap_or_default();
+    mantissa.chars().filter(char::is_ascii_digit).count() <= 12
 }
 
 /// `expr` med `y` byttet ut med `value`.
