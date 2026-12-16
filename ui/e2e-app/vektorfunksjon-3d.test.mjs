@@ -91,12 +91,16 @@ const shown = (id) =>
     };
   }, id);
 
-/** Vent til visningen har punktet tegnet i full oppløsning, i en nyere revisjon enn `after`. */
-async function drawnPoint(id, after = -1) {
+/**
+ * Vent til visningen har punktet tegnet i full oppløsning. Med `before` (en tidligere tilstand) også
+ * til den står på en nyere revisjon og merket er flyttet.
+ */
+async function drawnPoint(id, before) {
   let state;
-  await until("punktet tegnet i 3D-visningen", async () => {
+  await until(before ? "merket flyttet i visningen" : "punktet tegnet i visningen", async () => {
     state = await shown(id);
-    return state.quality === "fine" && state.at !== null && state.revision > after;
+    const newer = !before || (state.revision > before.revision && state.at !== before.at);
+    return state.quality === "fine" && state.at !== null && newer;
   });
   return state;
 }
@@ -191,8 +195,7 @@ describe("vektorfunksjoner i 3D i den ekte appen (WKWebView)", () => {
       return (await drawn("A")).point.pos[2] > before + 0.05;
     });
     await arrowFollows();
-    const moved = await drawnPoint(id, still.revision);
-    assert.notEqual(moved.at, still.at, "merket til A står stille i visningen");
+    await drawnPoint(id, still);
     await shot("kurve-flyttet");
   });
 
@@ -224,8 +227,7 @@ describe("vektorfunksjoner i 3D i den ekte appen (WKWebView)", () => {
       [1, 1, 1],
       [2, 3, 1],
     ]);
-    const moved = await drawnPoint(id, still.revision);
-    assert.notEqual(moved.at, still.at, "merket til B står stille i visningen");
+    await drawnPoint(id, still);
     await shot("punktfunksjon");
   });
 });
