@@ -4,7 +4,7 @@
 //   pnpm -C ui build:web && pnpm -C ui serve:web &
 //   swift ui/e2e-ekte/wkwebview/prove.swift http://127.0.0.1:4173 [--seb] <steg> [<steg> …]
 //
-// Et steg er et JS-uttrykk, `@fil.js` med et uttrykk, eller `--reload`. Uttrykket kjøres i siden,
+// Et steg er et JS-uttrykk eller `--reload`. Uttrykket (fra en fil: "$(cat fil.js)") kjøres i siden,
 // ventes på (et løfte går fint) og logges. `--reload` laster om slik SEB gjør det (`load(url)` etter
 // tømt hurtigbuffer, ikke `reload`). `--seb` setter `window.SafeExamBrowser` ved dokumentstart, som
 // SEB gjør (`SEBAbstractModernWebView.swift`). Lageret til prøven tømmes først. Etter hvert steg
@@ -16,7 +16,7 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 let seb = arguments.contains("--seb")
 arguments.removeAll { $0 == "--seb" }
 guard arguments.count > 1, let url = URL(string: arguments.removeFirst()) else {
-  print("bruk: swift prove.swift <url> [--seb] <uttrykk | @fil.js | --reload> …")
+  print("bruk: swift prove.swift <url> [--seb] <uttrykk | --reload> …")
   exit(2)
 }
 
@@ -117,14 +117,7 @@ for step in arguments {
     load()
     continue
   }
-  var expression = step
-  if step.hasPrefix("@") {
-    guard let file = try? String(contentsOfFile: String(step.dropFirst()), encoding: .utf8) else {
-      print("kan ikke lese \(step.dropFirst())")
-      exit(2)
-    }
-    expression = file.trimmingCharacters(in: CharacterSet(charactersIn: "; \n"))
-  }
+  let expression = step.trimmingCharacters(in: CharacterSet(charactersIn: "; \n"))
   print("> \(step)")
   let result = js(
     """
