@@ -137,3 +137,17 @@ fn a_scale_the_student_chose_is_never_overridden() {
     assert_eq!(ratio_of(&mut host, 0.5), 0.5);
     assert!(ratio_of(&mut host, 1.0) < 0.1);
 }
+
+/// E57: to nesten parallelle linjer møtes en million enheter ute. Rammen holdes rundt det eleven
+/// kan se forskjell på, mens en skjæring som ligger rimelig nær, kommer med.
+#[test]
+fn a_crossing_far_out_does_not_stretch_the_frame() {
+    let mut host = host_with(&["f(x) := x", "g(x) := 1.000001x + 1"]);
+    let v = fit(&mut host, 1.0);
+    let width = v["xmax"].as_f64().unwrap() - v["xmin"].as_f64().unwrap();
+    assert!(width < 100.0, "{v}");
+    assert!(inside(&v, 0.0, 0.0) && inside(&v, 0.0, 1.0), "{v}");
+    let mut host = host_with(&["f(x) := x", "g(x) := x/2 + 10"]);
+    let v = fit(&mut host, 1.0);
+    assert!(inside(&v, 20.0, 20.0), "{v}");
+}

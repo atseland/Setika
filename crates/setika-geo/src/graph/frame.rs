@@ -19,9 +19,13 @@ const SAMPLES: u32 = 48;
 /// Punktene en ramme om grafene må romme.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GraphFrame {
-    /// Nullpunkter, topp- og bunnpunkter, skjæringer mellom grafene, endene av definisjonsmengden
-    /// og utvalget på en graf uten særpunkter: det som alltid skal med.
+    /// Nullpunkter, topp- og bunnpunkter, endene av definisjonsmengden og utvalget på en graf
+    /// uten særpunkter: det som alltid skal med.
     pub key: Vec<Point2>,
+    /// Skjæringer mellom grafene. To nesten parallelle linjer (`x` og `1,000001x + 1`) skjærer
+    /// hverandre langt ute; en ramme rundt det punktet gjør grafene til én strek (E57), så de tas
+    /// med bare når de ikke drar rammen langt ut over `key`.
+    pub crossings: Vec<Point2>,
     /// Skjæringen med y-aksen. Den tas med så lenge den ikke drar rammen langt ut over resten
     /// (`(x − 50)² + 7` har y-skjæring 2507), og er eneste holdepunkt for en graf uten andre.
     pub y_axis: Vec<Point2>,
@@ -78,14 +82,14 @@ impl Construction {
                 // Grafen først: en loddrett linje kan bare være den andre.
                 let (first, second) = if graphs.contains(&a) { (a, b) } else { (b, a) };
                 if graphs.contains(&first) {
-                    frame.key.extend(
+                    frame.crossings.extend(
                         intersection_answer(state, first, second, WHOLE_LINE.0, WHOLE_LINE.1)
                             .points,
                     );
                 }
             }
         }
-        for list in [&mut frame.key, &mut frame.y_axis, &mut frame.shape] {
+        for list in [&mut frame.key, &mut frame.crossings, &mut frame.y_axis, &mut frame.shape] {
             list.retain(|p| p.x.is_finite() && p.y.is_finite());
         }
         frame
@@ -179,7 +183,7 @@ fn samples(state: &State, id: ObjectId, search: (f64, f64), scale: f64) -> Vec<P
 mod tests {
     use crate::{Construction, ObjectId};
 
-    /// Alle punktene i rammen, `key` og `y_axis` sammen.
+    /// Alle punktene i rammen samlet.
     fn frame(texts: &[&str]) -> Vec<(f64, f64)> {
         let mut c = Construction::new();
         for text in texts {
@@ -188,7 +192,14 @@ mod tests {
         }
         let ids: Vec<ObjectId> = c.objects().map(|o| o.id).collect();
         let found = c.graph_frame(&ids, (-10.0, 10.0));
-        found.key.iter().chain(&found.y_axis).chain(&found.shape).map(|p| (p.x, p.y)).collect()
+        found
+            .key
+            .iter()
+            .chain(&found.crossings)
+            .chain(&found.y_axis)
+            .chain(&found.shape)
+            .map(|p| (p.x, p.y))
+            .collect()
     }
 
     fn has(points: &[(f64, f64)], x: f64, y: f64) -> bool {
