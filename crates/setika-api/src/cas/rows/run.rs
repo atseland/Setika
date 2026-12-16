@@ -271,7 +271,9 @@ fn run_rounded(
     };
     match answer {
         Ok(result) => {
-            let question = engine::with_functions(&asked, definitions);
+            // Motorens form (radianer) lagres og sammenlignes; gradformen bare til tilbakelesing.
+            let inserted = engine::inserted(&asked, definitions);
+            let question = angles::degree_form(&inserted);
             // E38 (29): med dokumentets egen avrunding rundes visningen fra 15 siffer, ikke fra de
             // ti svaret alt er rundet til (`99949999999` med tre siffer er `9.99*10^10`, ikke
             // `1*10^11` via `9.995*10^10`). Bare når de 15 sifrene er det samme svaret.
@@ -352,7 +354,7 @@ fn run_rounded(
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
-            let lost: Vec<Expr> = lost_domain(&question, &result)
+            let lost: Vec<Expr> = lost_domain(&inserted, &result)
                 .into_iter()
                 .filter(|l| {
                     l.free_symbols()
@@ -372,7 +374,7 @@ fn run_rounded(
                 .unwrap_or(result);
             // E85 (1): et krav forenklingen tok bort, står som merknad, og en definisjon regner
             // videre med uttrykket slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1).
-            let passed = match (&question, passed) {
+            let passed = match (&inserted, passed) {
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
                     if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
                 {

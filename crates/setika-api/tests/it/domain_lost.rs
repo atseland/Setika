@@ -6,7 +6,14 @@ use setika_api::{CasMode, CasResult};
 
 /// Radene i én økt; merknaden (koden og teksten) og svaret eller feilkoden på hver rad.
 fn rows(texts: &[&str]) -> Vec<(Option<String>, String)> {
+    rows_in(setika_doc::AngleUnit::Radians, texts)
+}
+
+fn rows_in(unit: setika_doc::AngleUnit, texts: &[&str]) -> Vec<(Option<String>, String)> {
     let mut session = crate::common::ten_digits();
+    let mut settings = session.settings();
+    settings.angle_unit = unit;
+    session.set_settings(settings);
     for (i, text) in texts.iter().enumerate() {
         let CasResult::Ok { .. } = session.cas_eval(i + 1, text, CasMode::Exact) else {
             panic!("{text}: kunne ikke leses")
@@ -57,6 +64,29 @@ fn a_definition_keeps_the_requirement_it_was_written_with() {
     assert!(says(&got[0].0, "x ≠ 0"), "{got:?}");
     assert_eq!(got[1].1, "ERR cas.undefined", "{got:?}");
     assert_eq!(got[2].1, "1", "{got:?}");
+}
+
+/// Definisjonen som regnes videre med, er motorens form (radianer), ikke gradformen som vises:
+/// `sin(x)` blir ikke `sin(180 x/π)` i noen av vinkelmodusene.
+#[test]
+fn a_definition_kept_as_written_keeps_its_angles() {
+    use setika_doc::AngleUnit;
+    for (unit, at) in [(AngleUnit::Radians, "π/2"), (AngleUnit::Degrees, "90")] {
+        let got = rows_in(
+            unit,
+            &[
+                "f(x) := sin(x) + x/x",
+                &format!("f({at})"),
+                "g(x) := f(x) + x/x",
+                &format!("g({at})"),
+                "f(0)",
+            ],
+        );
+        assert!(says(&got[0].0, "x ≠ 0"), "{unit:?}: {got:?}");
+        assert_eq!(got[1].1, "2", "{unit:?}: {got:?}");
+        assert_eq!(got[3].1, "3", "{unit:?}: {got:?}");
+        assert_eq!(got[4].1, "ERR cas.undefined", "{unit:?}: {got:?}");
+    }
 }
 
 #[test]
