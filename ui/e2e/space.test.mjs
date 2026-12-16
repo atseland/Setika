@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { changedPixels, decodePng } from "../e2e-app/png.mjs";
 import { coordinates, GL, start } from "./harness.mjs";
 
 let t;
@@ -454,6 +455,39 @@ describe("3D", () => {
     assert.equal(await t.page.evaluate(() => document.documentElement.dataset.theme), "dark");
   });
 
+  /** Lerretet alene: uten fokusring, peker og det som ligger over det. */
+  async function canvasPicture() {
+    await t.page.mouse.move(0, 0);
+    const cover = (opacity) =>
+      t.page.evaluate((value) => {
+        document.activeElement?.blur();
+        for (const el of document.querySelector(".space").children)
+          if (el.tagName !== "CANVAS") el.style.opacity = value;
+      }, opacity);
+    await cover("0");
+    await t.idle();
+    const picture = decodePng(await t.page.screenshot({ clip: await canvas().boundingBox() }));
+    await cover("");
+    return picture;
+  }
+
+  const eye = (row) =>
+    t.page
+      .locator(".cas-row")
+      .nth(row - 1)
+      .locator(".cas-eye");
+
+  /** WebGL tegner objektet på rad `row`: lerretet er et annet når det er skjult enn når det vises. */
+  async function assertPainted(row) {
+    await eye(row).click();
+    const hidden = await canvasPicture();
+    await eye(row).click();
+    const visible = await canvasPicture();
+    const all = { x: 0, y: 0, w: visible.width, h: visible.height };
+    const changed = changedPixels(hidden, visible, all);
+    assert.ok(changed > 40, `rad ${row} tegnes ikke i lerretet: ${changed} piksler endret`);
+  }
+
   it("tegner en vektorfunksjon, og tangentpilen følger punktet som dras langs kurven", async () => {
     await t.type("r(t) = [cos(t), sin(t), t], 0 <= t <= 6");
     await t.type("A := Punkt(r)");
@@ -472,6 +506,10 @@ describe("3D", () => {
       const [x, y, z] = curve.slice(i, i + 3);
       assert.ok(Math.hypot(x - Math.cos(z), y - Math.sin(z)) < 1e-3, `(${x}, ${y}, ${z})`);
     }
+    // Boksen klipper ved z = 5.
+    const heights = curve.filter((_, i) => i % 3 === 2);
+    const [low, high] = [Math.min(...heights), Math.max(...heights)];
+    assert.ok(low < 0.1 && high > 4.9, `kurven går bare fra z = ${low} til ${high}`);
     /** Pilen går fra A, som ligger på kurven, til A pluss den deriverte. */
     const arrowFollows = async () => {
       const [x, y, z] = await at("A");
@@ -486,6 +524,8 @@ describe("3D", () => {
       return z;
     };
     const before = await arrowFollows();
+    await assertPainted(1);
+    await assertPainted(3);
 
     // Skift + dra flytter loddrett, og punktet legger seg nærmest på kurven.
     const [x, y] = await marker("A");
@@ -501,6 +541,7 @@ describe("3D", () => {
     await t.page.keyboard.press("PageUp");
     await t.until(async () => (await at("A"))[2] > dragged + 0.05, "A flyttet med tastaturet");
     await arrowFollows();
+    await assertPainted(3);
   });
 
   it("gir en punktfunksjon tangentpil i rommet, og pilen følger et dratt punkt", async () => {
@@ -517,6 +558,39 @@ describe("3D", () => {
       return floats(item.points).slice(0, 6);
     };
     assert.deepEqual(await arrow("u"), [1, 1, 1, 2, 3, 1]);
+    const near = (a, b) => Math.abs(a - b) < 1e-3;
+
+    // Kurven P er en parabel i planet z = 1, med utstrekning til begge sider.
+    const P = (await t.named("P")).id;
+    const curve = (await t.rpc("scene3", wide)).items
+      .filter((i) => i.type === "polyline" && i.object === P)
+      .flatMap((i) => floats(i.points));
+    const xs = curve.filter((_, i) => i % 3 === 0);
+    assert.ok(Math.min(...xs) < -2 && Math.max(...xs) > 2, `P går bare over x i ${xs.length} tall`);
+    for (let i = 0; i < curve.length; i += 3) {
+      const [x, y, z] = curve.slice(i, i + 3);
+      // Endene klippes mot boksen mellom to utregnede punkter, derfor slingringsmonnet.
+      assert.ok(Math.abs(y - x * x) < 0.01 && near(z, 1), `(${x}, ${y}, ${z}) utenfor P`);
+    }
+    /** `w` går fra B, som ligger på kurven, til B pluss den deriverte. */
+    const arrowFollows = async () => {
+      const [bx, by, bz] = await at("B");
+      const [fx, fy, fz, tx, ty, tz] = await arrow("w");
+      assert.ok(near(by, bx * bx) && near(bz, 1), `B (${bx}, ${by}, ${bz}) utenfor P`);
+      assert.ok(
+        near(fx, bx) && near(fy, by) && near(fz, bz),
+        `pilen starter i (${fx}, ${fy}, ${fz})`,
+      );
+      assert.ok(
+        near(tx - fx, 1) && near(ty - fy, 2 * bx) && near(tz, 1),
+        `pilen ender i ${tx}, ${ty}`,
+      );
+    };
+    await arrowFollows();
+    await assertPainted(1);
+    // `u` ligger oppå `w` så lenge B står i t = 1, så den skjules mens `w` sjekkes.
+    await eye(2).click();
+    await assertPainted(4);
     const start = (await at("B"))[0];
 
     // Fra objektlisten uten noe valgt: åpne listen, ta tak i punktet og trykk pil.
@@ -535,19 +609,11 @@ describe("3D", () => {
     const [x, y] = await marker("B");
     await drag([x, y], [x + 50, y]);
     await t.until(async () => Math.abs((await at("B"))[0] - before) > 0.1, "B flyttet");
-    const [bx, by, bz] = await at("B");
-    const [fx, fy, fz, tx, ty, tz] = await arrow("w");
-    const near = (a, b) => Math.abs(a - b) < 1e-3;
-    assert.ok(near(by, bx * bx) && near(bz, 1), `B (${bx}, ${by}, ${bz}) utenfor P`);
-    assert.ok(
-      near(fx, bx) && near(fy, by) && near(fz, bz),
-      `pilen starter i (${fx}, ${fy}, ${fz})`,
-    );
-    assert.ok(
-      near(tx - fx, 1) && near(ty - fy, 2 * bx) && near(tz, 1),
-      `pilen ender i ${tx}, ${ty}`,
-    );
+    await arrowFollows();
+    await assertPainted(4);
     // Pilen med fast parameter står.
+    await eye(2).click();
+    await t.idle();
     assert.deepEqual(await arrow("u"), [1, 1, 1, 2, 3, 1]);
   });
 

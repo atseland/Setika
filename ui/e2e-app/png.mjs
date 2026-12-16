@@ -1,5 +1,5 @@
 // Minimal PNG-leser for skjermbildene fra WebDriver (8 bit, RGB eller RGBA, uten linjeflett).
-// Bare brukt til å se om et område har innhold; ingen avhengighet utover node:zlib.
+// Bare brukt til å se om et område har innhold eller er endret; ingen avhengighet utover node:zlib.
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 /** Les en PNG og gi `{ width, height, channels, data }` (data = pakkede rader uten filterbyte). */
@@ -67,6 +67,18 @@ export function contentIn(png, { x, y, w, h }) {
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const background = Math.max(...counts.values());
   return { total, colors: counts.size, share: total ? (total - background) / total : 0 };
+}
+
+/** Antall piksler i utsnittet som er tydelig ulike i to bilder av samme størrelse. */
+export function changedPixels(before, after, { x, y, w, h }) {
+  let changed = 0;
+  for (let row = Math.max(0, y); row < Math.min(before.height, y + h); row++) {
+    for (let col = Math.max(0, x); col < Math.min(before.width, x + w); col++) {
+      const at = (row * before.width + col) * before.channels;
+      if ([0, 1, 2].some((c) => Math.abs(before.data[at + c] - after.data[at + c]) > 24)) changed++;
+    }
+  }
+  return changed;
 }
 
 /** Utsnittet (`x`, `y`, `w`, `h` i bildepunkter) av et dekodet bilde, skrevet som PNG (RGB). */

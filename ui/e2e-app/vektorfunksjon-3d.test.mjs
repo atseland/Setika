@@ -2,13 +2,16 @@
 // og tangentpilen, og at pilen følger punktet når det flyttes fra objektlisten med tastaturet.
 // Dragingen med musa prøves i e2e/space.test.mjs. Scenen leses fra motoren i appen (det samme
 // `scene3` som visningen tegner av), og visningen følges gjennom `data-`-attributtene og
-// punktmerkene over lerretet. Skjermbildene i `skjermbilder/vektorfunksjon-<navn>.png` er til å se
-// på; ingenting sammenliknes. Vi venter på tilstand, aldri på tid.
+// punktmerkene over lerretet. At WebGL faktisk tegner en kurve eller pil, sjekkes ved å skjule
+// objektet med øyet på raden og telle pikslene i lerretet som endres. Skjermbildene i
+// `skjermbilder/vektorfunksjon-<navn>.png` er til å se på og sammenliknes ikke med noe. Vi venter på
+// tilstand, aldri på tid.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { assertWebviewVisible, casSet, startApp, SHOTS } from "./app.mjs";
+import { changedPixels, decodePng } from "./png.mjs";
 
 let app;
 let b;
@@ -17,6 +20,8 @@ const until = (what, check, timeout = 30_000) =>
   b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
 const tab = (name) => b.$(`//*[@role="tab"][normalize-space()="${name}"]`);
 const near = (a, c) => Math.abs(a - c) < 1e-3;
+/** Så mange endrede piksler må et skjult objekt gi; to tegninger av samme scene gir ingen. */
+const DRAWN = 40;
 
 /**
  * En motorkommando på 3D-flaten gjennom skallets kø, slik grensesnittet sender den (`call` i
@@ -134,6 +139,62 @@ async function moveFromList(id, key) {
   await b.keys(key);
 }
 
+/** Trykk på øyet på rad `row` til objektet er `visible`, og vent til 3D har tegnet det. */
+async function setShown(row, visible) {
+  const eye = () =>
+    b.execute((n) => {
+      const button = document.querySelectorAll(".cas-row")[n - 1]?.querySelector(".cas-eye");
+      return button?.getAttribute("aria-pressed") ?? null;
+    }, row);
+  await until(`øyet på rad ${row}`, async () => (await eye()) !== null);
+  if ((await eye()) === String(visible)) return;
+  const before = await b.execute(() => Number(document.querySelector(".space").dataset.revision));
+  await (await (await b.$$(".cas-row"))[row - 1].$(".cas-eye")).click();
+  await until(`3D tegnet på nytt etter øyet på rad ${row}`, async () => {
+    const { quality, revision } = await b.execute(() => ({
+      ...document.querySelector(".space").dataset,
+    }));
+    return (await eye()) === String(visible) && quality === "fine" && Number(revision) > before;
+  });
+}
+
+/** Lerretet alene: uten fokusring, og med det som ligger over det gjort gjennomsiktig. */
+async function canvasPicture() {
+  const rect = await b.execute(() => {
+    document.activeElement?.blur();
+    for (const el of document.querySelector(".space").children)
+      if (el.tagName !== "CANVAS") el.style.opacity = "0";
+    const r = document.querySelector(".space canvas").getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height, wide: innerWidth };
+  });
+  // To bildeoppdateringer, så visningen har tegnet før bildet tas.
+  await b.execute(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+  const png = decodePng(Buffer.from(await b.takeScreenshot(), "base64"));
+  await b.execute(() => {
+    for (const el of document.querySelector(".space").children) el.style.opacity = "";
+  });
+  const scale = png.width / rect.wide;
+  const box = {
+    x: Math.round(rect.x * scale),
+    y: Math.round(rect.y * scale),
+    w: Math.round(rect.w * scale),
+    h: Math.round(rect.h * scale),
+  };
+  return { png, box };
+}
+
+/** WebGL tegner objektet på rad `row`: lerretet er et annet når det er skjult enn når det vises. */
+async function assertPainted(row) {
+  await setShown(row, false);
+  const hidden = await canvasPicture();
+  await setShown(row, true);
+  const visible = await canvasPicture();
+  const changed = changedPixels(hidden.png, visible.png, visible.box);
+  assert.ok(changed > DRAWN, `rad ${row} tegnes ikke i lerretet: ${changed} piksler endret`);
+}
+
 async function shot(name) {
   mkdirSync(SHOTS, { recursive: true });
   const file = path.join(SHOTS, `vektorfunksjon-${name}.png`);
@@ -167,6 +228,10 @@ describe("vektorfunksjoner i 3D i den ekte appen (WKWebView)", () => {
       const [x, y, z] = curve.slice(i, i + 3);
       assert.ok(Math.hypot(x - Math.cos(z), y - Math.sin(z)) < 1e-3, `(${x}, ${y}, ${z})`);
     }
+    // Hele 0 <= t <= 6 ligger i boksen.
+    const heights = curve.filter((_, i) => i % 3 === 2);
+    const [low, high] = [Math.min(...heights), Math.max(...heights)];
+    assert.ok(low < 0.1 && high > 5.9, `kurven går bare fra z = ${low} til ${high}`);
     const rows = await engine("cas_rows");
     assert.equal(rows[1].rowSliders.length, 1, "Punkt(r) har en radglider");
 
@@ -189,14 +254,18 @@ describe("vektorfunksjoner i 3D i den ekte appen (WKWebView)", () => {
     const still = await drawnPoint(id);
     assert.ok(still.draggable, "A kan dras");
     await shot("kurve");
+    await assertPainted(1);
+    await assertPainted(3);
+    const placed = await drawnPoint(id);
 
     await moveFromList(id, "PageUp");
     await until("A flyttet oppover kurven", async () => {
       return (await drawn("A")).point.pos[2] > before + 0.05;
     });
     await arrowFollows();
-    await drawnPoint(id, still);
+    await drawnPoint(id, placed);
     await shot("kurve-flyttet");
+    await assertPainted(3);
   });
 
   it("gir en punktfunksjon tangentpil, og pilen følger punktet", async () => {
@@ -209,25 +278,47 @@ describe("vektorfunksjoner i 3D i den ekte appen (WKWebView)", () => {
     await enter(3, "B := Punkt(P)");
     await enter(4, "w := Tangentvektor(P, B)");
 
+    // Kurven P er en parabel i planet z = 1, med utstrekning til begge sider.
+    const curve = (await drawn("P")).lines.flat();
+    const xs = curve.filter((_, i) => i % 3 === 0);
+    assert.ok(Math.min(...xs) < -2 && Math.max(...xs) > 2, `P går bare over x i ${xs.length} tall`);
+    for (let i = 0; i < curve.length; i += 3) {
+      const [x, y, z] = curve.slice(i, i + 3);
+      // Endene klippes mot boksen mellom to utregnede punkter, derfor slingringsmonnet.
+      assert.ok(Math.abs(y - x * x) < 0.01 && near(z, 1), `(${x}, ${y}, ${z}) utenfor P`);
+    }
+    /** `w` går fra B, som ligger på kurven, til B pluss den deriverte. */
+    const arrowFollows = async () => {
+      const [x, y, z] = (await drawn("B")).point.pos;
+      const [from, to] = await arrow("w");
+      assert.ok(near(y, x * x) && near(z, 1), `B (${x}, ${y}, ${z}) utenfor P`);
+      assert.ok(near(from[0], x) && near(from[1], y) && near(from[2], z), `pilen fra ${from}`);
+      assert.ok(near(to[0], x + 1) && near(to[1], y + 2 * x) && near(to[2], 1), `pilen til ${to}`);
+    };
+    await arrowFollows();
+
     const [start] = (await drawn("B")).point.pos;
     const { id } = await object("B");
+    await drawnPoint(id);
+    await assertPainted(1);
+    // `u` ligger oppå `w` så lenge B står i t = 1, så den skjules mens `w` sjekkes.
+    await setShown(2, false);
+    await assertPainted(4);
     const still = await drawnPoint(id);
 
     await moveFromList(id, "ArrowRight");
     await until("B flyttet langs kurven", async () => {
       return (await drawn("B")).point.pos[0] > start + 0.02;
     });
-    const [x, y, z] = (await drawn("B")).point.pos;
-    assert.ok(near(y, x * x) && near(z, 1), `B (${x}, ${y}, ${z}) utenfor P`);
-    const [from, to] = await arrow("w");
-    assert.ok(near(from[0], x) && near(from[1], y) && near(from[2], z), `pilen fra ${from}`);
-    assert.ok(near(to[0], x + 1) && near(to[1], y + 2 * x) && near(to[2], 1), `pilen til ${to}`);
+    await arrowFollows();
+    await drawnPoint(id, still);
+    await assertPainted(4);
     // Pilen med fast parameter står.
+    await setShown(2, true);
     assert.deepEqual(await arrow("u"), [
       [1, 1, 1],
       [2, 3, 1],
     ]);
-    await drawnPoint(id, still);
     await shot("punktfunksjon");
   });
 });
