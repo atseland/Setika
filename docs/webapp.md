@@ -303,17 +303,18 @@ JPEG-bytene lagres slik de er.
 - **Teksten er bilde:** den kan ikke markeres eller søkes i, og skjermlesere får ingenting. Dialogen
   før eksporten sier det. Andre nettlesere bruker utskrift og beholder ekte tekst.
 - **Oppløsning og størrelse:** to piksler per CSS-piksel (192 dpi), JPEG-kvalitet 0,9. **[kjørt]** i
-  WKWebView: 9 A4-sider på 1,3 s, 5,5 MB (tette sider med kode 550 til 650 kB, en side med graf
+  WKWebView: 9 A4-sider på 1,3 til 1,8 s, 5,5 MB (tette sider med kode 550 til 650 kB, en side med graf
   330 kB, en side med brøk, rot, graf og bilde 180 kB). **[kjørt]** i Chromium: 5 sider, 0,6 MB.
   Lavere kvalitet sparte bare 2 til 15 % i WKWebView.
 - **Grenser:** høyst 100 sider og 40 MB, med feilkoden `export.pdfTooLarge`. Et bilde som ikke er
-  JPEG, gir `export.badPageImage`.
+  JPEG, gir `export.badPageImage`. 40 MB nås ved rundt 65 tette sider i WebKit, altså før
+  sidegrensen.
 - **WebKit:** biblioteket tegner siden én gang til per innebygd bilde og lot en grå linje stå øverst;
   den øverste pikselraden males hvit.
 - **Prøvd** **[kjørt]**: WKWebView med `window.SafeExamBrowser`, hele veien fra «Eksporter PDF …»
   til filen siden gir til nedlasting (fanget i siden, ikke skrevet til disk): brøk og rot (KaTeX
   MathML), graffigur, PNG fra Python og æ, ø og å kom med, canvas ble ikke «tainted», og CSP ga ingen
-  brudd. `e2e/web.test.mjs` prøver det samme i Chromium med nedlasting til disk. SEB-merket er
+  brudd. **[kjørt]** i Chromium: mørkt og lyst tema gir byte-like sidebilder. `e2e/web.test.mjs` prøver det samme i Chromium med nedlasting til disk. SEB-merket er
   testbryteren; koden har ingen egen.
 - **Ikke prøvd:** SEB selv og nedlastingen der, minnet canvas får på iPad, og 3D-figur i besvarelsen
   gjennom denne veien.
