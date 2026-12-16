@@ -198,6 +198,23 @@ impl DistributionCommand {
             }
             Expr::call(name, args)
         };
+        // 0 og 1 er sann og usann skrevet som tall: meldingen sier hvordan de skrives, i stedet
+        // for å gjette på et intervall (PLs valg, R6). Kallet avvises fortsatt.
+        let truth = match flag.to_bits() {
+            b if b == 1f64.to_bits() => Some("sann"),
+            b if b == 0f64.to_bits() => Some("usann"),
+            _ => None,
+        };
+        if let Some(truth) = truth {
+            let mut fixed = args.to_vec();
+            fixed[position] = Expr::symbol(truth);
+            return Some(msg!(
+                "dist.flagTruth",
+                name = name,
+                flag = setika_expr::to_text(&args[position]),
+                example = setika_expr::to_text(&Expr::call(name, fixed))
+            ));
+        }
         let minus = |a, b| Expr::binary(setika_expr::BinaryOp::Sub, a, b);
         let example = match value.filter(|v| v.is_finite() && flag.is_finite()) {
             // P(a ≤ X ≤ b) = P(X ≤ b) − P(X ≤ a − 1) når X bare tar hele verdier.
@@ -454,8 +471,14 @@ mod tests {
         assert!(hyper.contains("Hypergeometrisk(20, 5, 4, 3, sann)"), "{hyper}");
         let normal = flag_message("Normal(0, 1, 1, 2)").unwrap();
         assert!(normal.contains("Normal(0, 1, 2) - Normal(0, 1, 1)"), "{normal}");
-        // `1` er heller ikke sann.
-        assert!(flag_message("Binomisk(10, 0.3, 3, 1)").unwrap().contains("dist.flagInterval"));
+        // `1` og `0` er heller ikke sann og usann, men meldingen sier hvordan de skrives (R6).
+        let one = flag_message("Binomisk(10, 0.3, 3, 1)").unwrap();
+        assert!(one.starts_with("dist.flagTruth"), "{one}");
+        assert!(one.contains("\"Binomisk(10, 0.3, 3, sann)\""), "{one}");
+        let zero = flag_message("Binomisk(10, 0.3, 3, 0)").unwrap();
+        assert!(zero.contains("\"Binomisk(10, 0.3, 3, usann)\""), "{zero}");
+        let normal = flag_message("Normal(0, 1, 2, 1)").unwrap();
+        assert!(normal.contains("\"Normal(0, 1, 2, sann)\""), "{normal}");
         // Ikke hele tall i en diskret fordeling: bare forklaringen.
         assert!(flag_message("Binomisk(10, 0.3, 2.5, 4)").unwrap().starts_with("dist.flagNumber"));
         for fine in [
