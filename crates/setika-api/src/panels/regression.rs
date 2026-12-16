@@ -465,15 +465,16 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 };
                 a.rows.push([p.x.to_string(), p.y.to_string()]);
             }
-            // Datasettet og det som følger det (modellen fra «Bruk modellen») teller ikke.
-            let mut own = std::collections::BTreeSet::new();
-            let shared = s.construction_of(crate::SurfaceKind::Plane).objects().any(|o| {
-                if a.id == Some(o.id.0) || o.parents().iter().any(|p| own.contains(p)) {
-                    own.insert(o.id);
-                    return false;
-                }
-                crate::cas::rows::drawable(o)
-            });
+            // Datasettet og regresjonsmodellene på det (fra «Bruk modellen») teller ikke. Det
+            // som bygger videre på dem, som en sirkel med radius `f(1)`, er elevens figur.
+            let own = |o: &setika_geo::GeoObject| {
+                a.id == Some(o.id.0)
+                    || (o.is_regression() && o.parents().iter().any(|p| a.id == Some(p.0)))
+            };
+            let shared = s
+                .construction_of(crate::SurfaceKind::Plane)
+                .objects()
+                .any(|o| !own(o) && crate::cas::rows::drawable(o));
             reply(match s.regression_data_set(a.id, &a.rows) {
                 Ok(id) => DataReply { id, error: None, shared },
                 Err(error) => DataReply { id: a.id, error: Some(error), shared },

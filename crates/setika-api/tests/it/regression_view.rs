@@ -305,6 +305,10 @@ fn the_data_reply_says_whether_the_task_has_other_figures() {
     ok(h.session.regression_apply(id, ModelKind::Linear, &options()));
     let model = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "4.5"]]));
     assert_eq!(model["shared"], false, "{model}");
+    // Men det som bygger på modellen, er elevens egen figur (Astra F2, api).
+    crate::common::put(&mut h.session, "Sirkel((0, 0), f(1))");
+    let built = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "4.6"]]));
+    assert_eq!(built["shared"], true, "{built}");
     crate::common::put(&mut h.session, "Sirkel((0, 0), 1)");
     let shared = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "5"]]));
     assert_eq!(shared["shared"], true, "{shared}");
