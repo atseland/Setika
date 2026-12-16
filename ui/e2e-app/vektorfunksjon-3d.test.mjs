@@ -151,9 +151,10 @@ async function setShown(row, visible) {
   const before = await b.execute(() => Number(document.querySelector(".space").dataset.revision));
   await (await (await b.$$(".cas-row"))[row - 1].$(".cas-eye")).click();
   await until(`3D tegnet på nytt etter øyet på rad ${row}`, async () => {
-    const { quality, revision } = await b.execute(() => ({
-      ...document.querySelector(".space").dataset,
-    }));
+    const { quality, revision } = await b.execute(() => {
+      const { dataset } = document.querySelector(".space");
+      return { quality: dataset.quality, revision: dataset.revision };
+    });
     return (await eye()) === String(visible) && quality === "fine" && Number(revision) > before;
   });
 }
