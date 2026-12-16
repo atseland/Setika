@@ -211,15 +211,15 @@ describe("Strekk aksene", () => {
     await t.page.keyboard.down("Alt");
     await t.page.mouse.wheel(0, -600);
     await t.page.keyboard.up("Alt");
-    // Før hjulet har vært stille i 300 ms: innstillingene hører til dokumentet, så strekket
-    // lagres før byttet og forsvinner ikke, og tidsavbruddet skriver ikke en gang til etterpå.
+    // Før hjulet har vært stille i 300 ms: strekket hører til oppgaven det ble gjort i, så det
+    // lagres der før byttet, og tidsavbruddet skriver ikke til den nye etterpå.
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
     await t.until(async () => (await t.page.getByRole("tab").count()) >= 2, "den nye oppgaven");
     await t.idle();
     await new Promise((done) => setTimeout(done, 700));
-    const kept = (await settled((g) => !g.lockRatio && g.ratio > 1)).settings.graphics.ratio;
+    assert.equal((await state()).settings.graphics.lockRatio, true);
     await t.page.getByRole("tab", { name: "Oppgave 1", exact: true }).click();
     await t.idle();
-    assert.equal((await state()).settings.graphics.ratio, kept);
+    await settled((g) => !g.lockRatio && g.ratio > 1);
   });
 });

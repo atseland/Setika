@@ -328,6 +328,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         ]}
         onChange={setView}
       />
+      <p class="hjelp">{t("prefs.drawing.note")}</p>
       <div class="inn-gruppe">
         <Check
           label={t("prefs.axes")}

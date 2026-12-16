@@ -109,6 +109,15 @@ pub enum StatsReply<T> {
     Error { error: ErrorDto },
 }
 
+/// Svaret på `stats_to_graphics`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StatsCopy {
+    /// Id-ene til listen og funksjonen.
+    pub ids: Vec<u64>,
+    /// Oppgaven hadde objekter i 2D-grafikken fra før, så aksenes målestokk skal stå.
+    pub shared: bool,
+}
+
 impl<T> From<Result<T, ErrorDto>> for StatsReply<T> {
     fn from(r: Result<T, ErrorDto>) -> Self {
         match r {
@@ -320,7 +329,9 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "stats_to_graphics" => {
             let a: Fitting = arguments(args)?;
-            reply(StatsReply::from(s.stats_to_graphics(&a.range, a.model)))
+            let shared = s.has_plane_figures();
+            let ids = s.stats_to_graphics(&a.range, a.model);
+            reply(StatsReply::from(ids.map(|ids| StatsCopy { ids, shared })))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

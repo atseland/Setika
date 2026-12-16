@@ -378,15 +378,6 @@ fn the_view_is_stored_with_the_document() {
 }
 
 #[test]
-fn files_without_chosen_settings_get_the_defaults() {
-    let old = skolecas_doc::Document::new("Gammel");
-    assert_eq!(old.settings.angle_unit, AngleUnit::Degrees);
-    let mut s = session();
-    s.load_document(&old).unwrap();
-    assert_eq!(s.settings(), DocSettings::default());
-}
-
-#[test]
 fn app_settings_and_exam_mode_through_the_commands() {
     let dir = std::env::temp_dir().join(format!("skolecas-settings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

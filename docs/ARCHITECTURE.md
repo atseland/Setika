@@ -242,13 +242,23 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
 sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`skolecas-api/src/assignments/tasks.rs`,
 `Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
-Felles for hele dokumentet er toppteksten (`Header`), innstillingene (`set_settings` går til alle
-øktene; de lagres fra den valgte), appvalg, verktøybibliotek, perspektiver, kalkulatorhistorikk,
+Felles for hele dokumentet er toppteksten (`Header`), dokumentets valg (avrunding, svarform,
+vinkelenhet, etiketter), appvalg, verktøybibliotek, perspektiver, kalkulatorhistorikk,
 utklippet (følger med ved bytte) og sikkerhetskopien. Hver økt har sitt eget
 `document_generation`, så et oppgavebytte bygger arbeidsflaten på nytt som ved «Åpne»; lagring,
 ulagret-status og «Lagre som» gjelder hele dokumentet (`Host::dirty`, `document_revision`,
 `whole_document`). Den sist slettede oppgaven kan gis tilbake med `task_restore` til dokumentet
-byttes ut; den siste oppgaven kan ikke slettes. Filer i format 2.x avvises (`file.formatTooOld`).
+byttes ut; den siste oppgaven kan ikke slettes.
+
+**Visningsvalg per oppgave (E80, brukerens valg 2026-12-16, Q50 O1, filformat 3.11).** Det som
+bestemmer hvordan en figur ser ut, hører til oppgaven (`Task::views`): aksenavn, målestokk og lås,
+akser, tall, rutenett og bakgrunn i Grafikk og Grafikk 2, og navnene på 3D-aksene (utsnitt og kamera
+sto der fra før). `set_settings` tar alle valgene for den valgte oppgaven (`DocSettings`), og
+`Host::sync_document_settings` gir bare dokumentets valg videre til de andre
+(`DocSettings::take_shared`, der et nytt felt må plasseres). En ny oppgave får appens standardvisning.
+Et angresteg tar bare tilbake den delen det endret (`SettingsStep`), så angring av et aksenavn ikke
+tar med en vinkelenhet som er valgt i en annen oppgave siden; hver del har sitt eget nummer i
+`document_revision` (`settings_id`, `views_id`). Filer i format 2.x avvises (`file.formatTooOld`).
 Oppgave-id-ene brukes aldri på nytt mens appen kjører. Grensesnittet sender id-en til oppgaven som
 vises, med hvert kall som `task` (`ui/src/backend/transport.ts`, holdt fast gjennom køene som `surface`), og
 `rpc::check_task` avviser et kall med en annen id enn den valgte oppgavens (`task.notActive`), også
@@ -698,9 +708,10 @@ så lagring, angring og navnebytte følger med.
   [regresjon.md](regresjon.md).
 - **Diagram til grafikk** (`skolecas-api/src/panels/sheet/graphics.rs`): `sheet_chart_figure` gir
   punktene figuren rammes inn etter, eller hvorfor diagrammet ikke kan sendes;
-  `sheet_chart_to_graphics` legger inn objektene og dokumentinnstillingene (aksenavn, målestokk) som
-  ett angresteg (`Construction::remember_document_in_last_step`). Har dokumentet 2D-objekter fra før
-  (`Host::graphics_shared`), står innstillingene. Histogrammet får bildeteksten som objektetikett, og
+  `sheet_chart_to_graphics` legger inn objektene og oppgavens visningsvalg (aksenavn, målestokk) som
+  ett angresteg (`Construction::remember_document_in_last_step`). Har oppgaven 2D-objekter fra før
+  (`Session::has_plane_figures`), står valgene. Regresjonens «Kopier til grafikk» følger samme regel:
+  `stats_to_graphics` svarer med `shared`, og grensesnittet lar da målestokken stå. Histogrammet får bildeteksten som objektetikett, og
   `render/draw.rs` `caption` plasserer den for strekfigurer. Linjediagrammet er koblet til
   cellene, histogrammet er en kopi ([besvarelse.md](besvarelse.md) «Diagrammer og Excel»).
 - **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
@@ -824,12 +835,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.10** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.11** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30). Filer i 2.x avvises med en lesbar melding.
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av

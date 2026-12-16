@@ -269,26 +269,49 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
   });
 
-  it("lar delte akser stå, sier fra og merker histogrammet i figuren (B30 Q49)", async () => {
+  const axes = async () => {
+    const { lockRatio, ratio, xLabel, yLabel } = await graphicsView();
+    return { lockRatio, ratio, xLabel, yLabel };
+  };
+
+  it("tilpasser aksene i oppgaven og lar dem stå når oppgaven har figurer (E80)", async () => {
     assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
-    const axes = async () => {
-      const { lockRatio, ratio, xLabel, yLabel } = await graphicsView();
-      return { lockRatio, ratio, xLabel, yLabel };
-    };
-    const before = await axes();
+    const circle = await axes();
+    const tab = (name) => t.page.getByRole("tab", { name, exact: true });
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
     await open();
     await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
     await t.page.locator(".sheet-chart select").selectOption("relative");
-    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    const copy = t.page.getByRole("button", { name: "Kopier til grafikk" });
+    await copy.click();
+    await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
+    await t.idle();
+    // Sirkelen i oppgave 1 hindrer ikke at aksene tilpasses her.
+    const sent = await axes();
+    assert.equal(sent.yLabel, "Relativ frekvenstetthet");
+    assert.equal(sent.lockRatio, false);
+    await tab("Oppgave 1").click();
+    await t.until(async () => (await named()).join() !== "histogram1", "oppgave 1");
+    await t.idle();
+    assert.deepEqual(await axes(), circle);
+    // Grafikken på skjermen viser oppgavens egne navn.
+    const yName = t.page.getByRole("button", { name: /^Navn på y-aksen: / });
+    await t.until(async () => (await yName.innerText()) === "y", "navnet i oppgave 1");
+    await tab("Oppgave 2").click();
+    await t.until(async () => (await named()).join() === "histogram1", "oppgave 2");
+    await t.idle();
+    assert.deepEqual(await axes(), sent);
+    await t.until(async () => (await yName.innerText()) === sent.yLabel, "navnet i oppgave 2");
+    // Nå har oppgaven en figur, så en kopi til lar aksene stå.
+    await open();
+    await copy.click();
     await t.page
-      .getByText(/Aksene er ikke tilpasset/)
+      .getByText(/Aksene er ikke tilpasset.*i oppgaven/)
       .first()
       .waitFor();
-    assert.deepEqual(await named(), ["histogram1"]);
-    assert.deepEqual(await axes(), before);
-    // Aksen har ikke noe navn, så bildeteksten sier hva søylene viser, også i PDF-en.
+    assert.deepEqual(await axes(), sent);
+    // Histogrammet har bildetekst, så den sier hva søylene viser i PDF-en.
     await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
     const caption = t.page
       .locator(".delivery-preview .d-figure svg text")
@@ -628,6 +651,26 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Angreknappen ved grafikken; kvitteringen har sin egen.
     await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
+  });
+
+  it("«Kopier til grafikk» fra regresjonen lar målestokken stå når oppgaven har figurer (E80)", async () => {
+    await open();
+    assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
+    // Verdier i tusener ville ellers gitt aksene ulik målestokk.
+    await paste("A1", "0\t1000\n1\t3000\n2\t5000\n3\t7000");
+    await goTo("A1:B4");
+    await menu("A1", "Statistikk og regresjon");
+    const dialog = t.page.getByRole("dialog");
+    await dialog.getByText("R² = 1", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await t.page
+      .getByText(/er kopiert til grafikken\. Aksene er ikke tilpasset/)
+      .first()
+      .waitFor();
+    await t.idle();
+    const { lockRatio, ratio } = (await t.rpc("view_state")).settings.graphics;
+    assert.deepEqual([lockRatio, ratio], [true, 1]);
   });
 
   it("viser statistikk for én variabel", async () => {

@@ -14,12 +14,11 @@ use skolecas_geo::{Construction, LabelContent, SheetChart};
 use super::charts::view;
 use crate::cas::rows::defined_names;
 use crate::panels::python_graphics::number;
-use crate::render::view_fit::drawable;
 use crate::storage::document;
-use crate::{DocSettings, ErrorDto, Host, Session, SurfaceKind};
+use crate::{DocSettings, ErrorDto, Session};
 
 /// Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. `shared`:
-/// dokumentet har objekter i grafikken fra før, så sendingen lar aksenavn og målestokk stå.
+/// oppgaven har objekter i grafikken fra før, så sendingen lar aksenavn og målestokk stå.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartFigure {
@@ -189,12 +188,8 @@ impl Session {
         figure(c.sheet(), chart, relative)
     }
 
-    pub(super) fn sheet_chart_figure(
-        &self,
-        index: usize,
-        relative: bool,
-        shared: bool,
-    ) -> ChartFigure {
+    pub(super) fn sheet_chart_figure(&self, index: usize, relative: bool) -> ChartFigure {
+        let shared = self.has_plane_figures();
         match self.chart_objects(index, relative) {
             Ok((_, points)) => ChartFigure { points, error: None, shared },
             Err(error) => ChartFigure { points: vec![], error: Some(error), shared },
@@ -202,33 +197,22 @@ impl Session {
     }
 
     /// Send diagram `index` til grafikken og bruk `settings` (aksenavn og målestokk), alt som ett
-    /// angresteg. `shared`: dokumentets valg står. Navnet y-aksen i `settings` skulle fått, er
+    /// angresteg. Har oppgaven figurer fra før, står de. Navnet y-aksen i `settings` skulle fått, er
     /// uansett histogrammets bildetekst.
     pub(super) fn sheet_chart_to_graphics(
         &mut self,
         index: usize,
         relative: bool,
         settings: DocSettings,
-        shared: bool,
     ) -> Result<(), ErrorDto> {
+        let shared = self.has_plane_figures();
         let (objects, _) = self.chart_objects(index, relative)?;
         let caption = &settings.graphics.y_label;
         self.with_rows(|s| s.construction_mut().transaction(|c| add(c, objects, caption)))
             .map_err(|e| ErrorDto::from(crate::errors::geo_error(&e, None)))?;
         if !shared {
-            self.set_settings_with_last_step(settings);
+            self.set_views_with_last_step(settings);
         }
         Ok(())
-    }
-}
-
-impl Host {
-    /// Har dokumentet objekter i 2D-grafikken, i noen oppgave eller deloppgave? Aksenavn og
-    /// målestokk gjelder hele dokumentet, så de ville da endret de figurene.
-    pub(super) fn graphics_shared(&self) -> bool {
-        self.sessions().any(|(_, s)| {
-            let c = s.construction_of(SurfaceKind::Plane);
-            c.objects().any(|o| drawable(c, o.id))
-        })
     }
 }

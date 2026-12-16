@@ -303,8 +303,6 @@ struct List {
 
 /// Er kommandoen en av modulens?
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
-    let shared = matches!(command, "sheet_chart_figure" | "sheet_chart_to_graphics")
-        && host.graphics_shared();
     let s = &mut host.session;
     match command {
         "sheet_view" => {
@@ -354,14 +352,11 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "sheet_chart_figure" => {
             let a: Figure = arguments(args)?;
-            reply(s.sheet_chart_figure(a.index, a.relative, shared))
+            reply(s.sheet_chart_figure(a.index, a.relative))
         }
         "sheet_chart_to_graphics" => {
             let a: SendChart = arguments(args)?;
-            let result = s.sheet_chart_to_graphics(a.index, a.relative, a.settings, shared);
-            // Aksenavnene gjelder hele dokumentet, så alle oppgavene får dem.
-            host.sync_document_settings();
-            reply(outcome(result))
+            reply(outcome(s.sheet_chart_to_graphics(a.index, a.relative, a.settings)))
         }
         "sheet_bold" => {
             let a: Bold = arguments(args)?;

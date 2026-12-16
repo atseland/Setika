@@ -89,7 +89,7 @@ pub use panels::python_graphics::{
     SeriesKind,
 };
 pub use panels::sheet::{CellDto, CellKind, SHEET_CHART_TYPES, SheetReply, SheetView};
-pub use panels::stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsReply};
+pub use panels::stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsCopy, StatsReply};
 pub use panels::table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
 pub use props::{ObjectPatch, PropsDto};
 pub use render::conic::ConicDto;
