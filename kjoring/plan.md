@@ -25,16 +25,16 @@ Høyst 3 spor samtidig. Hvert spor: én hovedagent (Opus 5.5, effort `medium`) i
 
 | Spor | Delpunkter |
 |---|---|
-| `cas2` | E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7) |
+| `cas2` | E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7); E61 (3), (5), (7)–(11) |
 | `fil` | E26; E36; E60; E86; E87; E89; E38 (4), (21), (22); E73 (1)–(3) |
-| `ui` | S11; B33; E38 (23); E40; E47; E51; E74; E84; E85 (2)–(4); E67; E48 |
+| `ui` | S11; B33; E80 (resten, etter stedfortrederens prinsipp 02:15); E38 (23); E40; E47; E51; E74; E84; E85 (2)–(4); E67; E48 |
 
 ### Bølge 3
 
 | Spor | Delpunkter |
 |---|---|
 | `ytelse` | E10 |
-| `vektor` | E88, og rester fra bølge 1 og 2 |
+| `vektor` | E88 og E61 (6), og rester fra bølge 1 og 2 |
 | PL | B5 (Windows-VM, 100/125/150 % og filvelgeren), sluttserien (punkt 5) |
 
 Fordelingen i bølge 2 og 3 justeres etter bølge 1. Starter et spor i bølge 2 før hele bølge 1 er flettet,
@@ -55,7 +55,7 @@ eier det bare filer ingen aktive spor eier.
 - Worktree og gren: lages av `delegate_task` (`isolation: worktree`). Ingen faste porter: e2e går gjennom køen
   (`pnpm -C ui e2e:files …`, `e2e:app`, `e2e:web`), som tar to kjøringer samtidig.
 - Disk: 86 GB ledig etter `cargo clean` på `main` 22:10. Vakta nekter nye worktrees under 40 GB. Hvert spor
-  kjører `cargo clean` i worktreen når det har committet og meldt ferdig. Målt `target` per spor: (fylles inn).
+  kjører `cargo clean` i worktreen når det har committet og meldt ferdig. Målt `target` per spor etter 25 min: 6,5 og 8,5 GB (uten `e2e:app`-bygg); 71 GB ledig 23:05.
 - `e2e:app` (ekte app): høyst ett spor i bølge 1 trenger den jevnlig (`geo`, 3D).
 - Windows-VM-en og hermes: bare PL (B5, sluttserien). Windows krever pushet gren.
 
