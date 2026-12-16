@@ -61,3 +61,5 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   (`cas`); løses ved fletting, `generated/` lages på nytt.
 - **01:00 PL:** `cas` melder E37 (3) (5deec983) og E38 (27) (3e496240). `Hvis(usann, 1, 2)` gir `cas.ifUndecided`
   (fantes på main): lagt til `cas` som nærliggende tilfelle av E42.
+- **01:10 PL:** E61 (4) `Sentrum(kule)`: `geo` har gjort geodelen (3d4d360b); alias «Sentrum» på Space-raden i
+  `commands.rs` og ruting i radlaget gitt til `cas`. Testes samlet etter at begge er flettet.
