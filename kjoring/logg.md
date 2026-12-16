@@ -117,3 +117,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   Utelatt fra `geo`: E21 (2) (ny lagring av posisjon på implisitte kurver) og E21 (3) (CAS-motoren) → bølge 2.
   Fra `cas` til gjenstar: `KLøs` alle tall viser ℝ; `Sentrum(A, B)` med to rompunkter gir midtpunktet.
   Fire Astra-reviewer kjører (cas motor, cas api, geo motor, geo api/ui).
+- **00:35 PL:** Astra-review av `cas` (motor + api) og `geo` (motor + api/ui): 9 funn, alle rettes (gale svar eller
+  regresjoner): `cas` C1 identitetsgren mister c ≠ 0, C2 `Grense` med parameter i ledende koeffisient, C3 E85 (1)
+  ufullstendig (fast prøvenett i `lost_conditions`), C4 gradform lagret i radianmodus, C5 `Bytt` etter `Løs(f(x)=0)`
+  med funksjon. `geo` G1 Histogram bytter tolkning ved omregning, G2 åpen ende i E21 (4), G3 `sphere_gap` gjør små
+  avstander til 0, G4 3D-zoom med to hendelser per bilde. Ingen avvist.
