@@ -68,3 +68,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   tidligere agentvalg («Forenkle utvider … som i andre CAS»). Grunn: et svar uten kravet ser riktig ut der det
   ikke er det. `sqrt(-1)^2 = -1` (motorens komplekse valg) er uendret.
 - **01:30 PL:** `cas` melder også E38 (7) (934f3835) og `Hvis` med avgjort sannhetsverdi (e84d7959).
+- **01:45 PL:** E61 (4): `cas` committer aliaset «Sentrum»/«Center» på Space-raden nå (uten geos gren); `geo`
+  begrenser «Sentrum» i romdelen til kule og sirkel i rommet, så `Sentrum(linje i rommet)` fortsatt gir
+  `geo.arguments`. Samlet test (`space_shapes`, `center_asks_space_first`) kjøres av PL etter begge flettingene.
