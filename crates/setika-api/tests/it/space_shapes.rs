@@ -491,7 +491,6 @@ fn a_plane_needs_a_first_degree_equation() {
 
 /// E61 (9b): også skrevet rett inn i en måling.
 #[test]
-#[ignore = "venter på sporet cas: space_exact.rs godtar Plan(kulelikning)"]
 fn a_sphere_equation_is_not_a_plane_in_a_measure() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let inline = run(&mut s, "Avstand((0, 0, 5), Plan(x^2 + y^2 + z^2 = 4))");

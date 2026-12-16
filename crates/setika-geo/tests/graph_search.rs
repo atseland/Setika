@@ -414,6 +414,8 @@ fn graphs_are_equal_only_with_the_same_domain() {
     ] {
         assert_eq!(intersect(f, g), Err("geo.graphsOverlap".to_owned()), "{f} og {g}");
     }
+    // E34 (6): 0^x er ikke definert for x <= 0, så grafene er ikke like overalt.
+    assert_ne!(intersect("0^x", "0"), Err("geo.sameGraphs".to_owned()));
     // Bevist like, med samme definisjonsmengde (hele tallinja).
     for (f, g) in [("2^x", "e^(x*ln(2))"), ("sqrt(x^2)", "abs(x)"), ("(x + 1)^2", "x^2 + 2x + 1")] {
         assert_eq!(intersect(f, g), Err("geo.sameGraphs".to_owned()), "{f} og {g}");
