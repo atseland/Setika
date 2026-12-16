@@ -217,3 +217,18 @@ fn a_domain_with_two_ends_still_gives_the_finite_list() {
     assert!(found.families.is_empty() && !found.approximate);
     close(&xs(&found), &[0.0, PI, 2.0 * PI]);
 }
+
+/// Null på en hel strekning er ikke det samme som ingen nullpunkter (E34 (6)): geo melder at
+/// grafene faller sammen der, ikke at de ikke skjærer hverandre.
+#[test]
+fn a_function_that_is_zero_on_a_stretch_says_where() {
+    for text in ["h(x) := x - x, 0 <= x <= 1", "h(x) := abs(x) - x, 0 <= x <= 1"] {
+        let found = roots(text, None);
+        assert!(found.stretch.is_some() && found.points.is_empty(), "{text}: {found:?}");
+        assert!(!found.everywhere, "{text}: {found:?}");
+    }
+    let (from, to) = roots("h(x) := abs(x) - x, 0 <= x <= 1", None).stretch.unwrap();
+    close(&[from, to], &[0.0, 1.0]);
+    let all = roots("h(x) := x - x, x >= 0", None);
+    assert!(all.everywhere && all.stretch.is_none(), "{all:?}");
+}
