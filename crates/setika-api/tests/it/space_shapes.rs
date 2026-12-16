@@ -474,3 +474,26 @@ fn space_fit_refuses_frames_the_camera_cannot_hold() {
     run(&mut s, "A = (1e20, 0, 0)");
     assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
 }
+
+/// E61 (9b): en likning som ikke er av første grad, gir ikke et plan, verken som objekt eller i
+/// en måling.
+#[test]
+fn a_plane_needs_a_first_degree_equation() {
+    for text in ["p := Plan(x^2 + y^2 + z^2 = 4)", "Plan(x^2 + y^2 = 1)", "Plan(x*y + z = 4)"] {
+        let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+        assert_eq!(run(&mut s, text), "ERR space.planeEquation", "{text}");
+        assert!(kinds(&s).is_empty(), "{text}");
+    }
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "p := Plan(x^2 + y^2 + z^2 = 4)");
+    assert!(run(&mut s, "Avstand((0, 0, 5), p)").starts_with("ERR"));
+}
+
+/// E61 (9b): også skrevet rett inn i en måling.
+#[test]
+#[ignore = "venter på sporet cas: space_exact.rs godtar Plan(kulelikning)"]
+fn a_sphere_equation_is_not_a_plane_in_a_measure() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let inline = run(&mut s, "Avstand((0, 0, 5), Plan(x^2 + y^2 + z^2 = 4))");
+    assert!(inline.starts_with("ERR"), "{inline}");
+}

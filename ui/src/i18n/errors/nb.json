@@ -531,6 +531,7 @@
   "error.space.pointTimesNumber": "Et tall ganger et punkt gir ikke mening. Skriv retningen som en vektor med klammer, for eksempel [2, 0, 1].",
   "error.space.pointAsNormal": "Normalvektoren er en vektor, ikke et punkt. Skriv den med klammer, for eksempel [2, 0, 1].",
   "error.space.planePoint": "Et punkt i rommet har tre koordinater.",
+  "error.space.planeEquation": "Likningen er ikke et plan. Et plan har en likning av første grad i x, y og z, for eksempel 2x + y - z = 3.",
   "error.space.planeOnly": "{command} finnes bare i 2D.",
   "error.space.planeObject": "Dette er et 2D-objekt. Det finnes ikke i 3D.",
   "error.geo.polygonCrosses": "mangekanten krysser seg selv, så arealet er ikke entydig",

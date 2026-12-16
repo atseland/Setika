@@ -455,6 +455,12 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
 
 pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, GeoError> {
     let tys = types(state, args);
+    // `Plan(x^2 + y^2 + z^2 = 4)`: en likning som ikke er av første grad, er ikke et plan (E61 (9b)).
+    if let (Cmd::Plane, [Expr::Equation { .. }], [ty]) = (cmd, args, tys.as_slice())
+        && *ty != Ty::Plane
+    {
+        return Err(GeoError::InvalidDefinition(msg!("space.planeEquation")));
+    }
     let mut parents = BTreeSet::new();
     for (arg, ty) in args.iter().zip(&tys) {
         // Det indre kallet sjekkes for seg, og foreldrene hans blir våre. Det samme gjelder en

@@ -531,6 +531,7 @@
   "error.space.pointTimesNumber": "A number times a point makes no sense. Write the direction as a vector in brackets, for example [2, 0, 1].",
   "error.space.pointAsNormal": "The normal is a vector, not a point. Write it in brackets, for example [2, 0, 1].",
   "error.space.planePoint": "A point in space has three coordinates.",
+  "error.space.planeEquation": "The equation is not a plane. A plane has an equation of first degree in x, y and z, for example 2x + y - z = 3.",
   "error.space.planeOnly": "{command} exists only in 2D.",
   "error.space.planeObject": "This is a 2D object. It does not exist in 3D.",
   "error.geo.polygonCrosses": "the polygon crosses itself, so its area is not well defined",
