@@ -121,6 +121,16 @@ Alle fem gjenskapt med gap_runner før retting, hver med test som feiler uten re
   (`cell.rangeOutsideFunction` i `setika-sheet` sender `{range}`, teksten har ingen parameter; ikke mitt område).
   e2e 25 filer: 183 + 140 ok, 0 feil (`testkjor/cca4c1be7225eb83/560222f1c71f`, `083b0bbb4a3e`); smoke 11 ok.
 
+## Regresjon P1 fra kontrollen (2026-12-17)
+
+- `0f6fc4d2`: `setika-geo/src/symbolic/evaluator.rs` gjetter funksjonens variabel (`; t`) bare for én likning, ikke for
+  et likningssett. `Løs({y = f(t), y = t + 2})` med `f(t) := t^2` gir igjen `(t = -1, y = 1) ∨ (t = 2, y = 4)`. KLøs og
+  NLøs med likningssett er sjekket i samme test (NLøs var aldri rammet). Test
+  `function_variable::an_equation_set_with_a_function_is_solved_for_every_unknown` (feiler uten rettingen: `{}`).
+- Etter `git merge main` (`1bb9327e`, main `794cbff2`, inneholder `4075ff94`): fmt, clippy ok; nextest 4 crates 2224 av
+  2225 (bare Sentrum, avtalt); doc-tester ok; `pnpm -C ui build` ok; e2e 25 filer 183 + 140 ok, 0 feil
+  (`testkjor/0d9aae667a7872ec/560222f1c71f`, `083b0bbb4a3e`); smoke 11 ok.
+
 ## Pågår
 
 Ingenting.
