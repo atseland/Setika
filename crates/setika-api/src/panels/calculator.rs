@@ -220,6 +220,10 @@ impl Session {
             None => {
                 let (answer, names) = cas.evaluate_tracked(CasMode::Exact, &asked, &definitions);
                 used = names;
+                // Fordelingene motoren lot stå (`Sum(Binomisk(…, k, …), k, 0, 3)`), regnet ut
+                // som i CAS-radene (E37 (5)).
+                let answer = answer
+                    .and_then(|a| crate::probability::computed_in_answer(&a, c).unwrap_or(Ok(a)));
                 match answer {
                     Ok(result) => result,
                     Err(message) => {

@@ -72,4 +72,6 @@ pub use format::{Align, CellFormat};
 pub use functions::function_names;
 pub use patch::SheetPatch;
 pub use refs::{CellRange, CellRef, MAX_COLS, MAX_ROWS, column_index, column_name};
-pub use sheet::{GraphNode, Segment, Sheet, Value, comma_number, parse_number, strongly_connected};
+pub use sheet::{
+    GraphNode, Segment, Sheet, Value, comma_number, parse_number, parse_percent, strongly_connected,
+};

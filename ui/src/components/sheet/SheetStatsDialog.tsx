@@ -2,7 +2,7 @@
 // histogrammet, boksplottet og spredningsplottet som SVG i designsystemets farger.
 import { createDeferred, createSignal, For, isPending, Show } from "solid-js";
 import { regressionFrom } from "../../sheet/regression";
-import { showCopied } from "../../sheet/dataView";
+import { copyRegression } from "../../sheet/dataView";
 import { errorText, t, type Key } from "../../i18n";
 import {
   columnName,
@@ -14,7 +14,7 @@ import {
   type Regression,
   type StatsRequest,
 } from "../../sheet/sheet";
-import { change, fail, revision } from "../../state";
+import { fail, revision } from "../../state";
 import Dialog from "../common/Dialog";
 import Formula from "../common/Formula";
 import { ariaBool } from "../../shared/aria";
@@ -272,11 +272,13 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
   async function toGraphics() {
     const points = result(two())?.points;
     if (!points) return;
-    const reply = await change(sheetApi.toGraphics(range, model()));
-    if (reply?.status === "ok") {
-      props.onClose();
-      void showCopied(reply.result, points);
-    } else if (reply) setProblem(errorText(reply.error));
+    try {
+      const error = await copyRegression(range, model(), points);
+      if (error) setProblem(errorText(error));
+      else props.onClose();
+    } catch (reason) {
+      fail(reason);
+    }
   }
 
   /** Tallene som tekst, én verdi per linje: navn, tabulator, verdi. */

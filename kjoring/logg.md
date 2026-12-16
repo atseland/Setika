@@ -126,3 +126,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `geo` får `setika-num/src/sample.rs` for G7. Godtatt: Histogram-avvikene (komma, ordet `frekvenser`), endringer
   i `setika-num/src/lib.rs` (re-eksport), `panels/sheet/graphics.rs` (kopien skriver `frekvenser`),
   `error.histogram.forms` ny tekst, `commands_help`.
+- **01:30 PL:** `stat` flettet (gren `t3/fix-statistical-distribution-inputs`, cf288694). R9-regresjonen rettet
+  uten ny kontroll (eksakt brøkregning, `floor(1/Binomisk(2,1/6,2))` = 36). PL endret teksten i
+  `sheet.csvCommaColumns` til å vise til knappen «Les komma som desimaltegn» (meldingen kommer bare ved
+  innlesing fra fil, der knappen alltid vises). `gjenstar.md`: E44, E56, E81, E82 fjernet; E24 rest
+  Histogram (geo), E37 rest (3) `falsk`, E38 (15), (19), (25) fjernet, E80 uten regresjonsvinduet; ny P16
+  (tid for eksakt fordeling i grafikk ikke målt). Kontroll etter fletting: contract 10/10, nextest
+  num/geo/sheet/api 1933/1933, e2e `sheet.test.mjs` 34/34.

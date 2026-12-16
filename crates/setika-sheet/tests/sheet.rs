@@ -553,6 +553,32 @@ fn exam_formulas_and_intervals() {
     assert!(matches!(s.value(at("A1")), Value::Interval(_, -2., 4.)));
 }
 
+/// E44 (2): et intervall med desimalkomma blir ikke stille tekst, men en melding om punktum.
+#[test]
+fn intervals_with_a_decimal_comma_are_errors() {
+    for raw in ["[0,5, 1>", "[1, 2,5>", "[0,5; 1>", "[0,5;1,5]", "<1,5, 2]"] {
+        let s = sheet(&[("A1", raw)]);
+        assert_eq!(code(&s, "A1"), "#SYNTAKS", "{raw}");
+    }
+    // Uten desimalkomma: tekst eller intervall som før.
+    let s = sheet(&[("A1", "[1, 2, 3]"), ("A2", "[0.5; 1>"), ("A3", "[1, 2>")]);
+    assert!(matches!(s.value(at("A1")), Value::Text(_)));
+    assert!(matches!(s.value(at("A2")), Value::Interval(_, 0.5, 1.)));
+    assert!(matches!(s.value(at("A3")), Value::Interval(_, 1., 2.)));
+}
+
+/// E44 (1) og (4): prosent i en betingelse, og desimalkomma med prosenttegn.
+#[test]
+fn percent_in_criteria_and_comma_numbers() {
+    let data = [("A1", "40%"), ("A2", "60%"), ("A3", "0.7")];
+    assert_eq!(eval("=AntallHvis(A1:A3; \">50%\")", &data), Value::Number(2.0));
+    assert_eq!(eval("=AntallHvis(A1:A3; \"40%\")", &data), Value::Number(1.0));
+    assert_eq!(eval("=AntallHvis(A1:A3; \"<=0.4\")", &data), Value::Number(1.0));
+    assert_eq!(setika_sheet::comma_number("25,5%").as_deref(), Some("25.5%"));
+    assert_eq!(setika_sheet::comma_number(" 2,5 ").as_deref(), Some("2.5"));
+    assert_eq!(setika_sheet::comma_number("25%"), None);
+}
+
 #[test]
 fn review_percent_reentry() {
     let mut s = Sheet::new();
@@ -676,6 +702,50 @@ fn sum_product_keeps_positions_when_cells_are_empty_or_text() {
         &[("A1", "-2"), ("A2", "0.5"), ("B1", "3"), ("B2", "4")],
         -4.0,
     );
+}
+
+/// E56 F1: produktene regnes nøyaktig, også når de er over 2^53.
+#[test]
+fn sum_product_keeps_large_products_exact() {
+    let data =
+        [("A1", "100000001"), ("A2", "100000000"), ("B1", "100000001"), ("B2", "-100000002")];
+    assert_number("=SummerProdukt(A1:A2; B1:B2)", &data, 1.0);
+    let data = [("A1", "1e200"), ("B1", "1e200")];
+    assert_eq!(error_of("=SummerProdukt(A1; B1)", &data).code(), "#TALL");
+}
+
+/// E56 F3: en ukjent funksjon i en gren som ikke regnes, tar ikke over feilen fra en annen del.
+#[test]
+fn an_unknown_function_explains_only_its_own_error() {
+    let data = [("A1", "1"), ("A2", "2"), ("A3", "3")];
+    let e = error_of("=Hvis(1; A1:A3; Foo(2))", &data);
+    assert_eq!(e.message().code, "cell.rangeOutsideFunction");
+    // Også når den ukjente funksjonen har et område som ikke regnes (Astra F4).
+    let e = error_of("=Hvis(1; A1:A3; Foo(B1:B3))", &data);
+    assert_eq!(e.message().code, "cell.rangeOutsideFunction");
+    let e = error_of("=Hvis(0; A1:A3; Foo(B1:B3))", &data);
+    assert_eq!(e.message().code, "cell.unknownFunction");
+    // Kallet selv forklares fortsatt.
+    assert_eq!(error_of("=Foo(A1:A3)", &data).message().code, "cell.unknownFunction");
+    assert_eq!(error_of("=Foo(2)", &data).message().code, "cell.unknownFunction");
+    assert_eq!(error_of("=Hvis(0; 1; Foo(2))", &data).message().code, "cell.unknownFunction");
+}
+
+/// E56 F4: feil antall argumenter nevner kommandoen slik den ble skrevet.
+#[test]
+fn sum_product_arity_names_the_written_function() {
+    for (f, name) in [
+        ("=SUMPRODUCT(A1:A3)", "SUMPRODUCT"),
+        ("=SummerProdukt(A1:A3)", "SummerProdukt"),
+        ("=countif(A1:A3)", "countif"),
+    ] {
+        let e = error_of(f, &[]);
+        assert_eq!(
+            e.message().params.get("name").map(|p| format!("{p:?}")),
+            Some(format!("Text({name:?})")),
+            "{f}"
+        );
+    }
 }
 
 #[test]

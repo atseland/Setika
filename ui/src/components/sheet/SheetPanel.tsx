@@ -24,6 +24,8 @@ import {
   sheetProblem,
   commaRange,
   setCommaRange,
+  splitColumns,
+  setSplitColumns,
   statsRequest,
   type StatsRequest,
 } from "../../sheet/sheet";
@@ -128,6 +130,7 @@ export default function SheetPanel() {
     const { active } = selection();
     let notice: EngineError | null | undefined;
     setCommaRange(undefined);
+    setSplitColumns(false);
     try {
       if (command === "import") notice = (await sheetApi.importCsv(cellName(active))).notice;
       else if (command === "xlsx") notice = (await sheetApi.exportExcel()).notice;
@@ -138,6 +141,7 @@ export default function SheetPanel() {
       setSheetProblem(() => t("sheet.csvFailed", { reason: reasonText(reason) }));
     }
     await change(Promise.resolve());
+    setSplitColumns(notice?.code === "sheet.csvCommaColumns");
     // Bare celler med desimalkomma som tekst kan gjøres om til tall.
     if (notice?.code !== "decimalCommaCells") return;
     // Det som ble lest inn, ligger nedenfor og til høyre for cellen det ble satt inn i.
@@ -345,8 +349,13 @@ export default function SheetPanel() {
         />
       </div>
       <Show when={sheetProblem()}>
-        <p class="error" role="alert">
+        <p class={splitColumns() ? "hint" : "error"} role={splitColumns() ? "status" : "alert"}>
           {sheetProblem()}
+          <Show when={splitColumns()}>
+            <button type="button" onClick={() => void edit(() => sheetApi.commaAsDecimal())}>
+              {t("sheet.commaAsDecimal")}
+            </button>
+          </Show>
           <Show when={commaRange()}>
             {(range) => (
               <button type="button" onClick={() => void edit(() => sheetApi.usePoints(range()))}>

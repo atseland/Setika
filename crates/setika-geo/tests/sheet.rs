@@ -227,15 +227,22 @@ fn review_marker_stays_before_next_row() {
     assert_eq!(c.sheet_extras().markers[&2], "a");
 }
 
+/// E44 (3): slettes alle radene til en deloppgave, forsvinner skilleren, og den neste deloppgaven
+/// begynner der. Skillerne slås aldri sammen.
 #[test]
-fn e44_deleting_rows_cannot_merge_markers() {
+fn e44_deleting_a_whole_subtask_removes_its_marker() {
     let mut c = Construction::new();
     set(&mut c, "A2", "7").unwrap();
+    set(&mut c, "A4", "8").unwrap();
     let mut extras = c.sheet_extras().clone();
-    extras.markers.extend([(1, "a".into()), (3, "b".into())]);
-    c.set_sheet_extras(extras.clone()).unwrap();
-    let err = c.shift_sheet(true, true, 1, 2).unwrap_err();
-    assert!(err.message().is("sheet.markerCollision"));
-    assert_eq!(c.sheet_extras(), &extras);
-    assert_eq!(c.sheet().input(at("A2")), "7");
+    extras.markers.extend([(1, "a".into()), (3, "b".into()), (5, "c".into())]);
+    c.set_sheet_extras(extras).unwrap();
+    c.shift_sheet(true, true, 1, 2).unwrap();
+    let markers: Vec<_> = c.sheet_extras().markers.iter().map(|(r, l)| (*r, l.as_str())).collect();
+    assert_eq!(markers, [(1, "b"), (3, "c")]);
+    assert_eq!(c.sheet().input(at("A2")), "8");
+    // En deloppgave som bare mister noen rader, beholder skilleren.
+    c.shift_sheet(true, true, 2, 1).unwrap();
+    let markers: Vec<_> = c.sheet_extras().markers.iter().map(|(r, l)| (*r, l.as_str())).collect();
+    assert_eq!(markers, [(1, "b"), (2, "c")]);
 }

@@ -192,7 +192,8 @@ fn run_rounded(
         let used = expr.free_symbols().into_iter().filter(|n| c.find(n).is_some()).collect();
         let read = readable(&result);
         let (shown_result, lines) = distribution_lines(mode, &read, c.degrees());
-        return Outcome { used, lines, ..ok(&read, shown_result, result) };
+        let note = crate::probability::fraction_note(&expr);
+        return Outcome { used, lines, note, ..ok(&read, shown_result, result) };
     }
     let (answer, mut used) = cas.evaluate_tracked(mode, &expr, definitions);
     // Fordelingene motoren lot stå etter å ha satt inn variabler og funksjoner, regnet ut som

@@ -594,6 +594,10 @@ pub(super) fn pass(
                         | "cas.pointDifferenceGeneral"
                         | "cas.pointMidpoint"
                         | "cas.solveInterval"
+                        // `Normal(0,1,1,96)`: et tall der `kumulativ` står, kan være desimalkomma.
+                        | "dist.flagNumber"
+                        | "dist.flagInterval"
+                        | "dist.flagTruth"
                 )
             })
             .then(|| setika_expr::decimal_suggestion(&saved.input))

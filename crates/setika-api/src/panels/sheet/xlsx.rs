@@ -214,7 +214,8 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
             }
             fmt = fmt.set_num_format(pattern);
         }
-        if let Some(raw) = s.input(cell).trim_start().strip_prefix('=') {
+        let input = s.input_with_closed_ranges(cell);
+        if let Some(raw) = input.trim_start().strip_prefix('=') {
             if let Some(formula) = translate(raw, true)
                 && !matches!(s.value(cell), CellValue::Error(_))
             {
@@ -646,6 +647,20 @@ mod tests {
         for show_values in [false, true] {
             assert!(ink(&picture(narrow, show_values), 52..66).contains(&true), "{show_values}");
         }
+    }
+
+    // Rettingsrunde R1: Excel kjenner ikke `C2:C`, så åpne ender skrives med siste rad.
+    #[test]
+    fn open_ended_ranges_are_written_with_the_last_row() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "1\t=Sum(A1:A)\t=Sum(a:a)").unwrap();
+        let bytes = export(s.construction()).unwrap().0;
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let mut xml = String::new();
+        zip.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut xml).unwrap();
+        assert!(xml.contains("SUM(A1:A$9999)"), "{xml}");
+        assert!(xml.contains("SUM(A$1:A$9999)"), "{xml}");
+        assert_eq!(s.sheet_cell("B1").unwrap().input, "=Sum(A1:A)");
     }
 
     #[test]
