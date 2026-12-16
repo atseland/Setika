@@ -47,3 +47,15 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **00:10 PL:** `cas` melder E43 (2), E62 (6), E42, E35 (1)/(6)/(7) på grenen (287111ce, fe19b285, 01bcd343,
   40b054ec), og har på forespørsel fra `geo` rettet E61 (9b), E34 (6) (`0^x`) og E34 (4) i egne filer
   (ff7a8602, f2114439). Ikke sjekket av PL før review. Gjenstår i `cas`: E85 (1), E38 (7), (16), (20), (27), (29).
+- **00:50 PL:** `stat` meldte ferdig (970ab2ab). Astra-review i to deler (motor; api/UI): 6 funn. Rettes: motor F2
+  (åpen kolonneslutt ved radsletting), F3 (klassebredder 1e15), F4 (E56 F3 ufullstendig), api F1 (p-verdi vist
+  0.05 mot α = 0.05), api F2 (E80-unntaket for bredt). **Avvist** motor F1 (godta 0/1 som kumulativ): `Binomisk(10,
+  0.3, 0, 1)` ville gitt P(X ≤ 0) når eleven trolig mente P(0 ≤ X ≤ 1), samme type galt svar som E24; meldingen
+  skal i stedet si `sann`/`usann` (PL). Utelatt mot briefen: E38 (15) tilbake i rettingsrunden (valg i meldingen:
+  «Les komma som desimaltegn»); E37 (3) `falsk` gitt til `cas` (parseren); `Histogram(rådata, grenser)` og
+  `check.rs`/`flag_error` gitt til `geo`. Holdt igjen: E80 resten (Q50 O1, krever design), ikke-heltall k
+  (P(X = 2,5) = 0 er riktig; PL foreslår godtatt), E38 (19) i grafikk og regneark (eksakt utregning tok 314 ms).
+- **00:50 PL:** `stat` endret filer utenfor eierlista (`panels/calculator.rs`, `panels/stats.rs`,
+  `session/owned.rs`, `panels/regression.rs`, `hypothesis.rs`, én linje i `cas/rows/compute.rs`, contract-test og
+  `ui/src/generated/`). Ingen andre aktive spor eier dem bortsett fra `cas/rows/compute.rs` og `generated/`
+  (`cas`); løses ved fletting, `generated/` lages på nytt.
