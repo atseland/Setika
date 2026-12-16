@@ -22,6 +22,10 @@ const MAX_SEGMENT_PX: f64 = 8.0;
 /// Sprang (piksler) under denne grensen regnes alltid som sammenhengende.
 const VISIBLE_JUMP_PX: f64 = 1.0;
 const MAX_DEPTH: u32 = 10;
+/// Avstanden fra endepunktet til prøven, som andel av intervallet: `√5 − 2`. Hullene blir høyst
+/// `1/2 − PROBE` av intervallet (0,53 piksler med rutenett på 2 piksler), og andelen er
+/// irrasjonal, så en periodisk kurve treffer ikke nullpunktene i prøvene også.
+const PROBE: f64 = 0.236_067_977_499_789_7;
 const BISECTIONS: u32 = 52;
 
 #[derive(Debug, Clone, Copy)]
@@ -133,6 +137,9 @@ impl Tracer<'_> {
             if segment_distance(sm, s0, s1) <= FLATNESS_PX
                 && dist(s0, sm) + dist(sm, s1) <= MAX_SEGMENT_PX
             {
+                if depth == 0 && self.probe(t0, p0, tm, pm, t1, p1) {
+                    return;
+                }
                 self.push(pm);
                 self.push(p1);
                 return;
@@ -145,6 +152,32 @@ impl Tracer<'_> {
             self.join(t0, p0, tm, pm);
             self.join(tm, pm, t1, p1);
         }
+    }
+
+    /// Ser etter det tre punkter på rutenettet ikke ser, før et intervall godtas som flatt: en
+    /// topp mellom dem, eller en sinus der hvert prøvepunkt er et nullpunkt (L3-G-3). To prøver
+    /// utenfor rutenettet gir hull på høyst `PROBE` av intervallet. Avviker en prøve, deles
+    /// intervallet ved prøvene, så funnet blir et endepunkt. Gir `true` når intervallet er tegnet.
+    fn probe(&mut self, t0: f64, p0: Point, tm: f64, pm: Point, t1: f64, p1: Point) -> bool {
+        let (ta, tb) = (t0 + PROBE * (t1 - t0), t1 - PROBE * (t1 - t0));
+        let (a, b) = (self.eval(ta), self.eval(tb));
+        let off = |q: Point, from: Point, to: Point| {
+            !is_finite(q)
+                || segment_distance(self.screen.px(q), self.screen.px(from), self.screen.px(to))
+                    > FLATNESS_PX
+        };
+        if !off(a, p0, pm) && !off(b, pm, p1) {
+            return false;
+        }
+        let points = [(t0, p0), (ta, a), (tm, pm), (tb, b), (t1, p1)];
+        for pair in points.windows(2) {
+            let [(from, p), (to, q)] = [pair[0], pair[1]];
+            if is_finite(p) {
+                self.push(p);
+            }
+            self.refine(from, p, to, q, 1);
+        }
+        true
     }
 
     /// Avslutter et intervall som ikke deles mer.
@@ -521,6 +554,39 @@ mod tests {
         let lines = plot("sin(1/x)", -1.0, 1.0);
         assert!(!lines.is_empty());
         assert!(lines.iter().map(Vec::len).sum::<usize>() < 100_000);
+    }
+
+    /// Utsnittet fra L3-G-3: [−10, 10] på begge akser i 800 × 600 piksler, 40 piksler per enhet.
+    fn plot_800(s: &str) -> Vec<Polyline> {
+        sample_function(&parse(s).unwrap(), "x", &EmptyEnv, -10.0, 10.0, 800.0, (-10.0, 10.0))
+    }
+
+    fn highest(lines: &[Polyline]) -> f64 {
+        lines.iter().flatten().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    /// L3-G-3: en topp smalere enn rutenettet (bredde ca. 0,2 piksler) tegnes, uansett hvor i
+    /// prøveintervallet (0,05 enheter) den står. Prøvene finner en topp som er over
+    /// flathetsgrensen innenfor 0,26 piksler fra en prøve; en enda smalere topp kan gå tapt.
+    #[test]
+    fn a_narrow_peak_is_drawn_wherever_it_stands() {
+        for k in 0..20 {
+            let centre = 0.012 + 0.05 * f64::from(k) / 20.0;
+            let lines = plot_800(&format!("exp(-100000*(x - {centre})^2)"));
+            // Innen én piksel (30 piksler per enhet i høyden) av toppen.
+            assert!(highest(&lines) > 1.0 - 1.0 / 30.0, "{centre}: {}", highest(&lines));
+        }
+    }
+
+    /// L3-G-3: en sinus med periode lik rutenettet (2 piksler), halve (1 piksel) eller dobbelt
+    /// tegnes med utslaget, ikke som x-aksen der hvert prøvepunkt er et nullpunkt.
+    #[test]
+    fn a_dense_sine_is_not_drawn_flat() {
+        for k in [20.0, 40.0, 80.0] {
+            let lines = plot_800(&format!("sin({k}*pi*x)"));
+            let lowest = lines.iter().flatten().map(|p| p.1).fold(f64::INFINITY, f64::min);
+            assert!(highest(&lines) > 0.9 && lowest < -0.9, "{k}: {lowest} {}", highest(&lines));
+        }
     }
 
     #[test]
