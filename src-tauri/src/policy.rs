@@ -1,16 +1,16 @@
 //! Filtypene i filvelgerne, uten vindu og app, så de kan prøves for seg. Eksamensreglene, også for
-//! vinduet, ligger i motoren (`skolecas_api::exam_policy`).
+//! vinduet, ligger i motoren (`setika_api::exam_policy`).
 
 use std::path::Path;
 
-use skolecas_api::Language;
+use setika_api::Language;
 
 /// Navn og endelser i en filvelger.
 pub(crate) type Filter = (&'static str, &'static [&'static str]);
 
-pub(crate) const FILTER: Filter = ("SkoleCAS", &["skcas"]);
+pub(crate) const FILTER: Filter = ("Setika", &["setika"]);
 pub(crate) fn tool_filter(language: Language) -> Filter {
-    (language.pick("SkoleCAS-verktøy", "SkoleCAS-verktøy", "SkoleCAS tools"), &["skverktøy"])
+    (language.pick("Setika-verktøy", "Setika-verktøy", "Setika tools"), &["skverktøy"])
 }
 pub(crate) const CSV_FILTER: Filter = ("CSV", &["csv", "tsv", "txt"]);
 /// Programmet og filene ved siden av det i Python-delappen.
@@ -43,7 +43,7 @@ mod tests {
     #[test]
     fn the_filter_follows_the_suggested_name() {
         for (name, extension) in [
-            ("a.skcas", "skcas"),
+            ("a.setika", "setika"),
             ("a.svg", "svg"),
             ("a.png", "png"),
             ("a.md", "md"),
@@ -57,7 +57,7 @@ mod tests {
             ("a.gif", "gif"),
             ("a.zip", "zip"),
             ("verktøy.skverktøy", "skverktøy"),
-            ("uten endelse", "skcas"),
+            ("uten endelse", "setika"),
         ] {
             assert_eq!(filter(name, Language::Nb).1, [extension], "{name}");
         }
@@ -67,7 +67,7 @@ mod tests {
     fn the_filter_names_follow_the_language() {
         assert_eq!(filter("a.txt", Language::Nb).0, "Tekst");
         assert_eq!(filter("a.txt", Language::En).0, "Text");
-        assert_eq!(filter("v.skverktøy", Language::En).0, "SkoleCAS tools");
-        assert_eq!(tool_filter(Language::Nn).0, "SkoleCAS-verktøy");
+        assert_eq!(filter("v.skverktøy", Language::En).0, "Setika tools");
+        assert_eq!(tool_filter(Language::Nn).0, "Setika-verktøy");
     }
 }

@@ -46,11 +46,11 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   og en tydelig melding når den ikke finner en løsning. Krever minst 4 punkter.
 
 ## Bygget (2026-12-10)
-- **Kommandoene** (registeret `crates/skolecas-expr/src/commands.rs`): `RegProp`/`FitProp` (y = kx),
+- **Kommandoene** (registeret `crates/setika-expr/src/commands.rs`): `RegProp`/`FitProp` (y = kx),
   `RegOmvProp`/`FitInvProp` (y = k/x), `RegEkspE`/`FitExpE` (a·e^(kx)), `RegSin`/`FitSin` (harmonisk)
   og `RegModell`/`FitModel` (egen modell, `RegModell(data; a x^2 + b ln(x) + c)`), i tillegg til de som
-  fantes. Modellene regnes i `crates/skolecas-num/src/regression/` og kobles til CAS i
-  `crates/skolecas-geo/src/fit.rs`. R² er sentrert for alle modeller (`Forklaringsgrad`/`R2`).
+  fantes. Modellene regnes i `crates/setika-num/src/regression/` og kobles til CAS i
+  `crates/setika-geo/src/fit.rs`. R² er sentrert for alle modeller (`Forklaringsgrad`/`R2`).
 - **Egen modell:** alle navn utenom x er konstanter, også navn som finnes i dokumentet (konstanten
   skygger). Modellen må være lineær i konstantene; ellers feilen `fit.notLinear`.
 - **Harmonisk:** frekvenser fra en halv periode over dataene til Nyquist ved median avstand, et lineært
@@ -58,11 +58,11 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   ingen sinus passer, en feilmelding.
 - **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
 - **Visningen:** `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`; motorsiden er
-  `crates/skolecas-api/src/panels/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
+  `crates/setika-api/src/panels/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
 - **Desimaltegn (brukerens valg 2026-12-03 og 2026-12-10, O2b):** punktum som ellers i appen. Skrevet
   for hånd gir `2,5` feilen «Bruk punktum som desimaltegn: 2.5» (`number` i
-  `crates/skolecas-api/src/panels/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
+  `crates/setika-api/src/panels/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
   om til punktum, og eleven får beskjed (`paste` i `components/sheet/RegressionPanel.tsx`).
 - **Agentens valg (forslag, ikke vedtatt av brukeren):** punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
   etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir

@@ -2,7 +2,7 @@
 //! Flagget er `contract::EXAM_MODE_ENABLED`.
 //!
 //! Vinduet under eksamensmodus: fullskjerm, øverst, uten minimering, og loggføring av tapt fokus
-//! og forsøk på å lukke eller minimere. Reglene står i [`skolecas_api::exam_policy`]; her gjøres de
+//! og forsøk på å lukke eller minimere. Reglene står i [`setika_api::exam_policy`]; her gjøres de
 //! bare mot vinduet.
 //!
 //! Ingenting her venter på verten: eksamensflagget leses fra [`AppState`], og hendelsene legges i
@@ -10,7 +10,7 @@
 
 use std::sync::atomic::Ordering;
 
-use skolecas_api::exam_policy::window::{self as rules, Action, ShownDialog, Signal};
+use setika_api::exam_policy::window::{self as rules, Action, ShownDialog, Signal};
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 
 use crate::{AppState, MAIN_WINDOW};

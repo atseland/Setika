@@ -33,7 +33,7 @@ describe("Webappen husker dokumentet per fane", {
       // Bare appens sider har lageret; en markør av nuller tilhører en levende fane (`ALIVE`).
       if (!location.protocol.startsWith("http")) return;
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith("skolecas.closed.") && /[^0]/.test(localStorage.getItem(key))) {
+        if (key.startsWith("setika.closed.") && /[^0]/.test(localStorage.getItem(key))) {
           localStorage.setItem(key, "1");
         }
       }
@@ -67,8 +67,8 @@ describe("Webappen husker dokumentet per fane", {
   const READS = new Set(["cas_rows", "app_settings"]);
   const edited = new WeakMap();
   const call = async (page, command, args = {}) => {
-    await page.waitForFunction(() => window.__skolecasRpc);
-    const reply = await page.evaluate(([c, a]) => window.__skolecasRpc(c, a), [command, args]);
+    await page.waitForFunction(() => window.__setikaRpc);
+    const reply = await page.evaluate(([c, a]) => window.__setikaRpc(c, a), [command, args]);
     if (reply.error) throw new Error(reply.error.message);
     if (!READS.has(command)) edited.set(page, Date.now());
     return reply.ok;
@@ -85,7 +85,7 @@ describe("Webappen husker dokumentet per fane", {
     page.evaluate(
       () =>
         new Promise((done, failed) => {
-          const opening = indexedDB.open("skolecas-web");
+          const opening = indexedDB.open("setika-web");
           opening.onerror = () => failed(opening.error);
           opening.onsuccess = () => {
             const db = opening.result;
@@ -113,7 +113,7 @@ describe("Webappen husker dokumentet per fane", {
    * (`since`, ellers siste kall som endret noe) inneholder altså alt testen har gjort.
    */
   const kept = async (page, what, since = edited.get(page) ?? 0) => {
-    const tab = await page.evaluate(() => sessionStorage.getItem("skolecas.tab"));
+    const tab = await page.evaluate(() => sessionStorage.getItem("setika.tab"));
     await until(
       async () => (await stored(page)).some((r) => r.key === tab && r.savedAt > since),
       what,
@@ -219,9 +219,9 @@ describe("Webappen husker dokumentet per fane", {
   it("gjør samme fil åpnet i to faner til to separate dokumenter", async () => {
     const first = t.page;
     await enter(first, "a := 1");
-    await t.rpc("test_set_dialog_path", { name: "Delt.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "Delt.setika" });
     await call(first, "save", { saveAs: true });
-    const file = `${t.work}/Delt.skcas`;
+    const file = `${t.work}/Delt.setika`;
     await until(() => existsSync(file) && statSync(file).size > 0, "filen i arbeidsmappen");
     const second = await newTab();
     // Velgeren til den første siden gir filen testen har valgt (harnessen); den andre får den her.
@@ -251,15 +251,15 @@ describe("Webappen husker dokumentet per fane", {
     const first = t.page;
     await enter(first, "a := 1");
     await kept(first, "kopien i fane 1");
-    const id = await first.evaluate(() => sessionStorage.getItem("skolecas.tab"));
+    const id = await first.evaluate(() => sessionStorage.getItem("setika.tab"));
     const copy = await t.context.newPage();
     await copy.addInitScript((value) => {
-      if (!sessionStorage.getItem("skolecas.tab")) sessionStorage.setItem("skolecas.tab", value);
+      if (!sessionStorage.getItem("setika.tab")) sessionStorage.setItem("setika.tab", value);
     }, id);
     await copy.goto(t.url);
     await ready(copy);
     assert.deepEqual(await outputs(copy), [], "dupliseringen starter tom");
-    const mine = await copy.evaluate(() => sessionStorage.getItem("skolecas.tab"));
+    const mine = await copy.evaluate(() => sessionStorage.getItem("setika.tab"));
     assert.notEqual(mine, id, "den fikk en ny id");
     await enter(copy, "r := 3");
     await kept(copy, "kopien i den duplisterte fanen");
@@ -302,7 +302,7 @@ describe("Webappen husker dokumentet per fane", {
       await t.answerDownloads();
       const download = page.waitForEvent("download");
       await offer.getByRole("button", { name: "Last ned dokumentet", exact: true }).click();
-      assert.match((await download).suggestedFilename(), /\.skcas$/);
+      assert.match((await download).suggestedFilename(), /\.setika$/);
       await offer.waitFor({ state: "detached" });
       // En egen nedlasting, ikke en lagring: ingen spørsmål om den, og dokumentet er ikke lagret.
       await t.idle();
@@ -399,7 +399,7 @@ describe("Webappen husker dokumentet per fane", {
       await recover(next).waitFor();
       const download = next.waitForEvent("download");
       await recover(next).getByRole("button", { name: "Last ned", exact: true }).click();
-      assert.match((await download).suggestedFilename(), /\.skcas$/);
+      assert.match((await download).suggestedFilename(), /\.setika$/);
       assert.equal(await recover(next).count(), 1, "nedlasting forkaster ikke kopien");
       // Forkasting krever en bekreftelse.
       await recover(next).getByRole("button", { name: "Forkast …", exact: true }).click();
@@ -464,7 +464,7 @@ describe("Webappen husker dokumentet per fane", {
         };
       });
       await recover(next).getByRole("button", { name: "Gjenopprett", exact: true }).click();
-      await next.getByText("SkoleCAS fikk ikke plass til å gjenopprette kopien").waitFor();
+      await next.getByText("Setika fikk ikke plass til å gjenopprette kopien").waitFor();
       assert.ok((await tabsIn(next)).includes(id), "originalen står");
       assert.equal(await recover(next).count(), 1);
       t.errors.length = 0;
@@ -556,7 +556,7 @@ describe("Webappen husker dokumentet per fane", {
       await page.evaluate(
         () =>
           new Promise((done, failed) => {
-            const opening = indexedDB.open("skolecas-web");
+            const opening = indexedDB.open("setika-web");
             opening.onerror = () => failed(opening.error);
             opening.onsuccess = () => {
               const db = opening.result;

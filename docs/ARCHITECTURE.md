@@ -1,11 +1,11 @@
-# SkoleCAS – arkitektur
+# Setika – arkitektur
 
 Mål: én desktop-app for matematikk i skolen som tar det beste fra to referanseapper
 (GeoGebra Classic 6 og GeoGebra Calculator Suite), med **backend i Rust**.
 
 - Fra *Calculator Suite*: moderne, enkel UI, app-velger, matematisk tastatur, verditabell,
   eksamensmodus. Delappene i dag er CAS (med grafikk og geometri i én flate), 3D, Regneark, Python,
-  Sannsynlighet og Kalkulator (`APPS` i `crates/skolecas-api/src/settings.rs`).
+  Sannsynlighet og Kalkulator (`APPS` i `crates/setika-api/src/settings.rs`).
 - Fra *Classic 6*: kraften – flere visninger samtidig (perspektiver), regneark, CAS-visning med
   rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, Grafikk 2, egenskapsdialog.
 
@@ -21,7 +21,7 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 - **Frontend** (`ui/`): TypeScript + Vite + SolidJS. Kun rendering og input. Tegner grafikk på
   Canvas 2D fra ferdige primitive tegnelister som backend leverer; 3D via WebGL (three.js).
   Matte-visning med KaTeX (LaTeX produseres av Rust); CAS-feltet er MathLive (se B15 under).
-- Kommunikasjon: Tauri-kommandoer (`invoke`) med serde-JSON-typer definert i `skolecas-api`.
+- Kommunikasjon: Tauri-kommandoer (`invoke`) med serde-JSON-typer definert i `setika-api`.
 - Lisens: Apache-2.0 med `NOTICE` (kreditering og navnet). Om-dialogen (`ui/src/components/app/AboutDialog.tsx`)
   viser `NOTICE`, `LICENSE` og tredjepartslisensene i `docs/lisenser-*.md` og `docs/lisenser/`, pluss
   pakkelisten `ui/src/generated/licenses.json` fra låste pnpm- og cargo-pakker (lages med
@@ -31,34 +31,34 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 
 ```
 crates/
-  skolecas-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
+  setika-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
                     tallformateringen, meldingskodene, kommandoregisteret og utmultipliseringen av
                     polynomer med flyttallskoeffisienter.
-  skolecas-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
+  setika-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
                     rotfinning (ett søk: `roots_in_checked`), numerisk integrasjon, differensiallikninger,
                     regresjon, statistikk (`summarize`: den ene flyttallsregningen for Sum, Maks, Snitt,
                     Median, kvartiler m.fl., og `exact`: nøyaktige summer for regnearket) og
                     sannsynlighetsfordelinger (`interval`: haler, kvantiler og standardgrenser for
                     sannsynlighetspanelet) og brøker med liten nevner (`fraction`).
-  skolecas-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
+  setika-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
                     `reduce` er den eksakte regningen for Sum, Produkt, Min, Maks, Snitt, Median,
                     kvartiler, varians og standardavvik av flere ledd.
-                    Numerisk fallback går gjennom skolecas-num.
-  skolecas-sheet    Regneark: celler, referanser, formler og omregning.
-  skolecas-space    3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
-  skolecas-geo      Geometrikjernen og objektmodellen: objektgraf (DAG) med avhengigheter,
+                    Numerisk fallback går gjennom setika-num.
+  setika-sheet    Regneark: celler, referanser, formler og omregning.
+  setika-space    3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
+  setika-geo      Geometrikjernen og objektmodellen: objektgraf (DAG) med avhengigheter,
                     konstruksjonsverktøy, drag, angre/gjør om. Eier også regnearket og 3D-objektene
                     i et dokument. `simplify`: linjeforenkling (Douglas–Peucker) av polylinjer.
-  skolecas-doc      Dokumentmodell og lagring i eget format (.skcas = zip med JSON), grenser for
+  setika-doc      Dokumentmodell og lagring i eget format (.setika = zip med JSON), grenser for
                     filinnhold, sikker skriving og listen over nylige filer.
-  skolecas-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
+  setika-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
                     Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV). Svaret
                     på `draw_list` sendes med forenklede kurver (`draw::slim`); eksport,
                     spor og skjermleser bruker de fulle.
-  skolecas-web      Motoren som WebAssembly for webappen (wasm-bindgen): `call` og `call_file` over
-                    JSON rundt `skolecas_api::rpc`. Se «Webappen» under.
-src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `skolecas_api::rpc`,
+  setika-web      Motoren som WebAssembly for webappen (wasm-bindgen): `call` og `call_file` over
+                    JSON rundt `setika_api::rpc`. Se «Webappen» under.
+src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `setika_api::rpc`,
                     PDF-utskrift (`pdf.rs`), eksamenspolicy og Python-selvtesten.
 ui/                 Frontend.
 ```
@@ -69,24 +69,24 @@ sier):
 - `expr` avhenger ikke av andre crates i arbeidsområdet.
 - `expr ← doc`: doc bruker expr til feilmeldingene.
 - `expr ← num ← cas`: num kjenner ikke den symbolske motoren, og cas bruker num til alt numerisk.
-- `expr, num ← sheet` (regnearket regner flyttall med `skolecas_num::exact` og leser medianer og kvartiler fra num); `expr ← space`.
+- `expr, num ← sheet` (regnearket regner flyttall med `setika_num::exact` og leser medianer og kvartiler fra num); `expr ← space`.
 - `expr, num, cas, sheet, space ← geo`.
 - `expr, cas, num, geo, space, doc ← api ← src-tauri`. Regnearket når api gjennom geo.
 - `api, doc ← web` (bare for målet `wasm32`; på andre mål er craten tom).
 
-### Kart over `skolecas-api/src/`
+### Kart over `setika-api/src/`
 
 Modulene er gruppert etter ansvar (O2 steg 3, 2026-12-14, ren flytting; hver mappe har en `//!`-linje i `mod.rs`).
 Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`, `commands_help` og re-eksportene i `lib.rs`) er uendret.
 
-- `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space (3D-scenen, og `space_fit`: terningen rundt alt i rommet, til «Vis alt» og første åpning av 3D), base64, animate (bilder, scener og eksport) og `view_fit` (rammen om objekter: figuren i besvarelsen og «Vis alt», kommandoen `view_fit` som svarer med utsnitt og målestokk loddrett per vannrett (`Fitted`); aksene får ulik målestokk bare når innholdet ellers blir en stripe, se `docs/besvarelse.md`; grafenes særpunkter kommer fra `skolecas_geo::Construction::graph_frame`).
+- `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space (3D-scenen, og `space_fit`: terningen rundt alt i rommet, til «Vis alt» og første åpning av 3D), base64, animate (bilder, scener og eksport) og `view_fit` (rammen om objekter: figuren i besvarelsen og «Vis alt», kommandoen `view_fit` som svarer med utsnitt og målestokk loddrett per vannrett (`Fitted`); aksene får ulik målestokk bare når innholdet ellers blir en stripe, se `docs/besvarelse.md`; grafenes særpunkter kommer fra `setika_geo::Construction::graph_frame`).
 - `storage/`: files, backup, appdata, preserved, document, host, deep (filer og appens data).
 - `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
 - `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
 - `cas/`: CAS-radene (kartet under).
 - Igjen på toppnivå: session (og `session/`), rpc, contract, dto, errors, commands, wire, settings, settings_rpc, snapshot, a11y, custom_tools, dynamics, perspectives, protocol, props, object, result, format, templates, toolbox, flow, solve_note, guard, perf, latex_input, probability, hypothesis, exam_policy, commands_help.
 
-### Kart over `skolecas-api/src/cas/`
+### Kart over `setika-api/src/cas/`
 
 CAS-radene og motoren bak dem. Hver fil har en `//!`-linje øverst som sier hva den eier. Fordelt etter
 hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og er bare flytting).
@@ -120,7 +120,7 @@ hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og 
 | `cas/rows/give_rows.rs` | «Hvert objekt har en rad»: `give_rows`, `follow_definitions` |
 | `cas/rows/figure_answer.rs` | Svar til rader figuren eier: kjeglesnitt, sirkler, gradervisning |
 
-### Kart over `skolecas-geo/src/` (mapper)
+### Kart over `setika-geo/src/` (mapper)
 
 Mapper som ble delt ved O2 steg 1–2 (ren flytting; ansvaret er `//!`-linjen øverst i hver fil).
 
@@ -131,7 +131,7 @@ Mapper som ble delt ved O2 steg 1–2 (ren flytting; ansvaret er `//!`-linjen ø
 | `graph/` | Grafer, kurver og områder: `source.rs` (`Graph`, grafen bak et objekt), `curves.rs` (polylinjer og treff), `features.rs` (`GraphFeatures`), `roots.rs` (nullpunkter og topp/bunn), `intersect.rs` (skjæringer), `answer.rs` (`Answer` og deling av søk) |
 | `expression/` | Uttrykk som viser til objekter: `check.rs` (validering), `env.rs` (`GeoEnv`, evaluatorens syn på konstruksjonen), `hooks.rs` (målefunksjonene `x(A)`, `Distance`), `parts.rs` (deler av `Kurve`/`Tekst`, formspørsmål), `tests.rs` |
 
-### Kart over `skolecas-cas/src/` (nye filer og mapper)
+### Kart over `setika-cas/src/` (nye filer og mapper)
 
 Bare det som ble flyttet ut av `lib.rs`, `inequality.rs` og `numeric.rs`; resten av filene er som før.
 
@@ -178,11 +178,11 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 
 ## Kjernekontrakter
 
-- `skolecas_expr::Expr` – AST (tall, symbol, binær/unær op, funksjonskall, liste, likning, ulikhet, punkt/vektor-tuppel).
-- `skolecas_expr::parse(&str) -> Result<Expr, ParseError>` og `to_latex(&Expr) -> String`.
-- `skolecas_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den **eneste**
+- `setika_expr::Expr` – AST (tall, symbol, binær/unær op, funksjonskall, liste, likning, ulikhet, punkt/vektor-tuppel).
+- `setika_expr::parse(&str) -> Result<Expr, ParseError>` og `to_latex(&Expr) -> String`.
+- `setika_expr::{eval_f64, Env, BindVar, EmptyEnv, EvalError, gamma}` er den **eneste**
   flyttallsevaluatoren. Andre crates utvider den via `Env`, aldri med egne evaluatorer.
-- `skolecas_geo::Construction` er det **eneste** lageret for objekter (tall, glidere, funksjoner,
+- `setika_geo::Construction` er det **eneste** lageret for objekter (tall, glidere, funksjoner,
   likninger, lister, tekst, geometri). Et dokument har to flater ([to-flater.md](to-flater.md)):
   `Session` holder én `Construction` per flate (`session/surface.rs`), 2D (`Dimension::Plane`) og 3D
   (`Dimension::Space`), hver med egen CAS-logg og angrehistorikk, og én «ulagret»-teller for
@@ -194,18 +194,18 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   `cas_eval` og `cas_delete` (CAS-raden er det eneste inngangspunktet for å lage og slette objekter;
   `session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
-- Navnet objektet har, står også i CAS-raden (`skolecas-api/src/cas/names.rs`), uansett om navnelappen
+- Navnet objektet har, står også i CAS-raden (`setika-api/src/cas/names.rs`), uansett om navnelappen
   vises i grafikken (`style.label_visible` brukes ikke; brukerens valg 2026-12-10, «navnelappen
   eksisterer i CAS uansett»). En rad uten navn som lager synlige, tegnbare objekter (hovedobjektet og
   `own_companions`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
   (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. Sidene i
   en mangekant og selve mangekanten holdes utenfor raden (forslag fra implementøren, godtatt av
-  brukeren 2026-12-10). I en trekant heter sidene etter hjørnet overfor (`a` overfor A, `b`, `c`; er navnet tatt, `a_1`), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (`Construction::insert_sides`, `skolecas-geo/src/input/shape.rs`, brukerens valg 2026-12-15, B22 A6). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
+  brukeren 2026-12-10). I en trekant heter sidene etter hjørnet overfor (`a` overfor A, `b`, `c`; er navnet tatt, `a_1`), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (`Construction::insert_sides`, `setika-geo/src/input/shape.rs`, brukerens valg 2026-12-15, B22 A6). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
   hurtigbufferen er fortsatt innholdsbasert. Gjelder begge flater og raden `cas_move_to_space` flytter.
 - Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden
-  (`skolecas-api/src/cas/points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
+  (`setika-api/src/cas/points.rs`, brukerens valg 2026-12-10): ligningene bygges fra definisjonene
   (funksjoner, skrevne ligninger, `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`) og løses med
-  `skolecas_cas::solve`. Punktene i `Sirkel` og `Linje` leses fra definisjonene (`A := (1/3, 1)`), ikke
+  `setika_cas::solve`. Punktene i `Sirkel` og `Linje` leses fra definisjonene (`A := (1/3, 1)`), ikke
   fra f64-verdiene; et punkt uten skrevet koordinatpar gir ≈. I gradmodus leses alt som er skrevet
   (ligninger, koordinater, radius) i grader (`angles::radian_form`). Hver løsning vurderes for seg:
   bare `Solution::Values { exact: true, conditions: [] }` uten desimaltall teller som eksakt, vist
@@ -215,7 +215,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   Er flere punkter på samme løsning (dobbeltrot), får alle den. Et punkt viser `A = (-1, 0)` når det
   er koblet, ellers `A ≈ (...)`, også for punktet raden har navnet på (`P := Skjæring(c, l, 1)`).
   Raden regnet numerisk (Ctrl/Cmd+Enter) eller i desimalform får ikke eksakte punktlinjer. Oppslaget
-  (derivasjonen til `Ekstremalpunkt` inkludert) har 200 ms (`skolecas_cas::with_time_limit`, der den
+  (derivasjonen til `Ekstremalpunkt` inkludert) har 200 ms (`setika_cas::with_time_limit`, der den
   korteste av nøstede grenser gjelder og grensen settes tilbake også ved panic). Går tiden ut, står ≈
   nå, og oppslaget prøves på nytt først etter 10 s: utløpet er maskinlast, ikke et svar om likningene.
   Geometriobjektene beholder f64 og grafikken er uendret. 3D-`Skjæring` (`Op::Space`) er ikke berørt,
@@ -224,8 +224,8 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
   `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1, også i regnearket. De tar én liste eller flere
   ledd og betyr det samme i CAS-raden og kalkulatoren, uansett store og små
-  bokstaver (`max` er et alias). Eksakt regning er `skolecas_cas::reduce`, flyttall er
-  `skolecas_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
+  bokstaver (`max` er et alias). Eksakt regning er `setika_cas::reduce`, flyttall er
+  `setika_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
   regnemåten. Kallet med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) gir en feilmelding.
   Rekken skrives med semikolon, `Sum(k^2; k, 1, 10)` (`commands::series_arguments`); `Sum(k^2, k, 1, 10)`
   med komma er fire ledd og gir en melding om `;` (`series_with_commas`), og en oppsummering i
@@ -238,9 +238,9 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   Tomt aksenavn i `GraphicsView` betyr standardnavnet x eller y.
 
 **Oppgaver (B9 fase 1, filformat 3.0).** Et dokument har én eller flere oppgaver
-(`skolecas_doc::Task`), vist som faner under toppfeltet (`ui/src/components/app/TaskTabs.tsx`). Hver
+(`setika_doc::Task`), vist som faner under toppfeltet (`ui/src/components/app/TaskTabs.tsx`). Hver
 oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
-sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`skolecas-api/src/assignments/tasks.rs`,
+sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`setika-api/src/assignments/tasks.rs`,
 `Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
 Felles for hele dokumentet er toppteksten (`Header`), dokumentets valg (avrunding, svarform,
 vinkelenhet, etiketter), appvalg, verktøybibliotek, perspektiver, kalkulatorhistorikk,
@@ -269,7 +269,7 @@ bytter én oppgave om gangen, med arbeidsflaten `inert` til den nye vises (`ui/s
 CAS-utkastene står per oppgave og flate. Felt utenfor arbeidsflaten (besvarelsen) tar ikke imot
 tekst mens et bytte pågår (`whileLeaving` i `ui/src/state/documentScope.ts`).
 
-**Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`skolecas-api/src/assignments/subtasks.rs`
+**Deloppgavemerker (B9 fase 2).** En CAS-rad med bare `b)` er et merke (`setika-api/src/assignments/subtasks.rs`
 eier regelen, grupperingen og neste bokstav). Merket er vanlig inndata: `cas/rows/compute.rs` tolker
 det ikke, gir det ikke svar og setter `CasRowDto::subtask` (og `note` `cas.subtaskAgain` når bokstaven
 alt står over i loggen); `check_row` slipper det gjennom. Skrives en rad med objekt om til et merke,
@@ -281,7 +281,7 @@ når den skrives tilbake til samme navn. `Session::subtasks` grupperer radene i 
 `cas_add_subtask`: motoren velger bokstaven og legger merket nederst, og grensesnittet sender ikke
 noe radnummer.
 
-**Besvarelsen (B9 fase 3, filformat 3.1).** `skolecas-api/src/assignments/answers.rs` eier visningen
+**Besvarelsen (B9 fase 3, filformat 3.1).** `setika-api/src/assignments/answers.rs` eier visningen
 (`answer_view`: grupperingen fra `subtasks` med radene slik CAS viser dem), svarene per bokstav
 (`Task::answers`, utenfor angreloggen som Python), «mangler svar» (`TaskDto::missing`, regnet for
 alle oppgaver, også parkerte) og figuren per deloppgave (`answer_figure`: objektene radene som er med
@@ -300,7 +300,7 @@ Kameraet inngår i PDF-revisjonen. `answer_attachments` lagrer brukerens to uavh
 valg i `Task::attach_sheet` og `Task::attach_python`. Uten valgene leveres ingen av disse
 vedleggene. `delivery_view` leser celleverdier og kildekode direkte fra hver oppgave.
 
-**Besvarelsen som PDF (B9 fase 4, filformat 3.2).** `skolecas-api/src/assignments/delivery.rs` gir det som
+**Besvarelsen som PDF (B9 fase 4, filformat 3.2).** `setika-api/src/assignments/delivery.rs` gir det som
 leveres (`delivery_view`: oppgavene i rekkefølge med radene som er med, figur og svar, svar uten
 deloppgave, og hele CAS-loggen når den er lagt ved), toppteksten (`Document::header`) og valget om
 vedlegg (`cas_log_attached`); begge endrer revisjonen og gjør dokumentet ulagret. `export_pdf` er en
@@ -318,10 +318,10 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
 
 ## Kommandotolken (rpc)
 
-- Tauri-appen og e2e-testserveren (`crates/skolecas-api/examples/e2e_server.rs`) deler én
-  kommandotolk, `skolecas_api::rpc`: JSON inn og ut. Kommandonavnene er blant annet
+- Tauri-appen og e2e-testserveren (`crates/setika-api/examples/e2e_server.rs`) deler én
+  kommandotolk, `setika_api::rpc`: JSON inn og ut. Kommandonavnene er blant annet
   `draw_list`, `ui_snapshot`, `tool_click`, `tool_value`, `tool_preview`, `cas_eval`, `undo`, `save`
-  og `open`; hele listen står i `skolecas_api::contract`.
+  og `open`; hele listen står i `setika_api::contract`.
 - En modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
   Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
   kommandoene først.
@@ -341,7 +341,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   Worker i webappen (`inWeb`: bygget med `vite build --mode web`) og ellers HTTP mot testserveren.
   Webveien lastes med en dynamisk import bak `import.meta.env.MODE === "web"`, så appen og
   testbygget ikke får den med. Kallene går i samme kø (`serial`) som HTTP-veien.
-- **Motoren** er `crates/skolecas-web`: én `Host` i workeren, `call` (som `rpc::call_guarded`) og
+- **Motoren** er `crates/setika-web`: én `Host` i workeren, `call` (som `rpc::call_guarded`) og
   `call_file` (som `rpc::call_file`). Andre crates er endret bare der WebAssembly krever det:
   tid fra `web-time` (som er `std::time` utenfor WebAssembly), ingen tråder (`budget::run` og
   `deep::run` regner direkte; stakken er 64 MB, satt i `.cargo/config.toml`), prosess-id 0 i
@@ -360,7 +360,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   tiden kontrolleres (hver 200. arbeidsenhet; på skrivebordet ved hver). Valgt fordi det beholder
   dokumentet og angringen, i motsetning til å stoppe workeren, og fordi siden uansett må være
   cross-origin-isolert for Python. Uten isolering er avbryt slått av (`canCancel`).
-- **Filer** (`skolecas-doc/src/web_files.rs`): motoren leser og skriver et minnelager i stedet for
+- **Filer** (`setika-doc/src/web_files.rs`): motoren leser og skriver et minnelager i stedet for
   disken, så filkommandoene i `files.rs` kjører uendret. En fil brukeren velger
   (`<input type=file>`, `ui/src/web/files.ts`) legges inn før kallet; det motoren skrev, kommer
   tilbake med svaret og lastes ned. `FILE_READS` (fra `files.rs` gjennom kontrakten) sier hvilke
@@ -400,32 +400,32 @@ Opp og ned bytter mellom teller og nevner. Innlimt tekst og tekst fra motoren f�
 - Skrivingen prøver først navn tett inntil hverandre (`ab`, som MathLive skriver), så med `\,`
   mellom, og velger den første som leses tilbake likt med navnene som er definert nå (agentens
   forslag). Defineres et navn senere, kan samme LaTeX bety noe annet.
-- Kjernen er `skolecas_expr::latex_input`: `latex_to_input` (lesing) og `input_latex`/`editable_latex`
+- Kjernen er `setika_expr::latex_input`: `latex_to_input` (lesing) og `input_latex`/`editable_latex`
   (skriving). Skrivingen tar kildeteksten med for å beholde `:=`, `:` og `==`, og sjekker selv at
   lesingen gir samme `Expr` tilbake, ellers `None`. `$n` skrives `\$n`.
-- Testene `crates/skolecas-expr/tests/latex_input.rs` går gjennom MathLive-korpuset fra spiken og
+- Testene `crates/setika-expr/tests/latex_input.rs` går gjennom MathLive-korpuset fra spiken og
   inndataene i parserens tester (`tests/data/`).
 
 ## Feil og meldinger
 
-En feil er en kode med parametre (`skolecas_expr::Message`, laget med `msg!`). Tekstene står bare i
+En feil er en kode med parametre (`setika_expr::Message`, laget med `msg!`). Tekstene står bare i
 `ui/src/i18n/errors/{nb,nn,en}.json` under `error.<kode>`; Rust bygger inn bokmålsfilen, som gir
 `Display` og reserveteksten. Gjennom rpc har alle feil formen `ErrorDto { code, params, message }`,
 også avviste kommandoer, filfeil og `enginePanic`; felt- og inntastingsfeil legger til `field`
 eller `start`/`end`. Grensesnittet oversetter med `errorText` og viser `message` for en kode det
 ikke kjenner. En parameter er data (et navn, et tall) eller en annen melding, aldri en tekst på et
-språk. `crates/skolecas-expr/tests/messages.rs` sjekker kodene i kildekoden mot katalogen, at alle
+språk. `crates/setika-expr/tests/messages.rs` sjekker kodene i kildekoden mot katalogen, at alle
 språk har de samme parametrene, og at ingen tekster er ubrukte. Tekst fra biblioteker og
 operativsystemet sendes som den er (`raw`).
 
-Språkvalget er ett enum, `skolecas_doc::Language`, i dokumentet, appinnstillingene og alle
-kommandoer som tar et språk. (`skolecas_expr::commands::Language` sier hvilket språk en
+Språkvalget er ett enum, `setika_doc::Language`, i dokumentet, appinnstillingene og alle
+kommandoer som tar et språk. (`setika_expr::commands::Language` sier hvilket språk en
 kommandoskrivemåte hører til.)
 
 **Tekst motoren selv skriver** (bindeord i betingede svar, «sann»/«usann», «Uten navn», foreslåtte
 filnavn, eksamensloggen, CAS-eksporten, README i filene) er meldingskoder, skrevet på språket i
 appvalgene. `Host` gir det til økten (`Session::set_language`), og `Session::format_scope` setter
-det for tråden (`skolecas_expr::language_scope`), så koden skriver med `Message::localized`; uten
+det for tråden (`setika_expr::language_scope`), så koden skriver med `Message::localized`; uten
 omfang gjelder bokmål. Svar regnes ut av dokumentet ved hvert bilde og følger derfor et språkbytte.
 Kalkulatorens historikk (`calculator/history.rs`, hos `Host`) regnes ikke ut på nytt, så hvert
 svar har med de andre ordlydene (`CalcDto::translations`). Filens språk bytter aldri brukerens.
@@ -439,7 +439,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
 - App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).
 - **Startdelapp: CAS.** Elever begynner å skrive i den første flaten de ser, så den første er den de
   leverer fra. Rekkefølgen i delapp-raden (CAS, 3D, Regneark, Python, Sannsynlighet, Kalkulator) er
-  `APPS` i `skolecas-api/src/settings.rs` (kontrakten gir den til `ui/src/generated/contract.ts`).
+  `APPS` i `setika-api/src/settings.rs` (kontrakten gir den til `ui/src/generated/contract.ts`).
   Graf og Geometri er fjernet (brukerens valg 2026-12-09): grafer, verktøy, verditabell og
   Forklaring brukes i CAS-fanen, ved siden av grafikken. Delapper har ingen
   nummererte hurtigtaster; raden nås med Tab og piltaster, så tastaturrekkefølgen følger den
@@ -464,7 +464,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
 - Paneler (`PANELS` i `ui/src/state/layout.ts`): CAS, Verditabell,
   Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`) er en Python-editor med Pyodide i en Web
-  Worker, lagret i dokumentet (`python/` i `.skcas`) og med «Send til grafikk» som lager punktlister
+  Worker, lagret i dokumentet (`python/` i `.setika`) og med «Send til grafikk» som lager punktlister
   og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,
   Vite og e2e-serveren). Se [python.md](python.md), [python-kjoring.md](python-kjoring.md) og
   [python-selvtest.md](python-selvtest.md).
@@ -504,12 +504,12 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
   symbolsk uttrykk til pålitelig flyttall (`cas/src/numeric.rs`), arbeidsbudsjettet (gis til søkene
   som en `Charge`) og feilmeldingene. num har to søk med ulike garantier og én
   integrasjon, se modulkommentarene i `num/src/search` og `num/src/quadrature`.
-- `.skcas` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
+- `.setika` lagrer hvert objekts kanoniske tekst (`to_text`) + stil/metadata, ikke serialisert AST
   (unngår serde-rekursjonsgrense; formatet blir lesbart og stabilt). Objektene spilles av i
   avhengighetsrekkefølge; `toolDefinition` holder variantnavn og argumenter.
-- Felt appen ikke kjenner, skrives tilbake: nye strukturer i `skolecas-doc` har
+- Felt appen ikke kjenner, skrives tilbake: nye strukturer i `setika-doc` har
   `unknown: UnknownFields`, og det api skriver på nytt av konstruksjonen, går gjennom
-  `skolecas-api/src/storage/preserved.rs` (der reglene står).
+  `setika-api/src/storage/preserved.rs` (der reglene står).
 - Objektfunksjoner (`x(A)`, `Distance(A,B)`, `Area(poly1)`) evalueres via `Env::call_expr`, som får
   uevaluerte argumenter før innebygde funksjoner. `ParseContext::define_point` gjør at `x(A)` blir
   et kall, mens `x(x+1)` og `x(a)` forblir multiplikasjon.
@@ -533,7 +533,7 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
     som svaret, og følger derfor verdiene.
   - **Rekursive følger** i CAS-rader (`a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4; n >= 3)`, med
     `n >= k` valgfri, eller `a(1) := 2` og `a(n) := …` på hver sin rad). Skrivemåten eies av
-    `skolecas_expr::sequence` (formen er `Expr::Assign` med en liste som verdi, og
+    `setika_expr::sequence` (formen er `Expr::Assign` med en liste som verdi, og
     `Expr::Equation` for `a(1) := 2`; ingen egen AST-variant). `cas/sequences.rs` samler radene
     til én `Sequence` per navn i `Definitions`, og motoren (`geo/symbolic/sequence.rs`, via
     `Binding::Sequence`) regner leddene eksakt, ett om gangen, til og med `MAX_INDEX` (1 000; skolebruk trenger sjelden mer, og store ledd vokser kvadratisk i tid).
@@ -544,21 +544,21 @@ enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `
 
 Dette finnes ett sted og skal ikke kopieres:
 
-- **Tall som tekst** og «pene» delesteg til rutenett: `skolecas_expr::format` (`nice_step`).
-- **Farger skrevet som hex:** `skolecas_geo::{hex_digits, long_hex}` (`#rgb` eller `#rrggbb`,
+- **Tall som tekst** og «pene» delesteg til rutenett: `setika_expr::format` (`nice_step`).
+- **Farger skrevet som hex:** `setika_geo::{hex_digits, long_hex}` (`#rgb` eller `#rrggbb`,
   lagres langt).
-- **Eksportpaletten** (`PALETTE` og `INK` i `skolecas-api/src/render/svg.rs`, brukt av både SVG og PNG)
+- **Eksportpaletten** (`PALETTE` og `INK` i `setika-api/src/render/svg.rs`, brukt av både SVG og PNG)
   følger det lyse temaet i CSS-variablene; en test i `svg.rs` sammenligner dem.
 - **Mål og faste verdier grensesnittet og motoren deler** (`POINT_LABEL_PX`, `SLIDER_PX`,
   `KNOB_PX`, visningene, delappene, temaene, språkene, menyvalgene, forstavelsen til egne verktøy):
-  `skolecas_api::contract`, som skriver dem til `ui/src/generated/`.
+  `setika_api::contract`, som skriver dem til `ui/src/generated/`.
 - **Klikkverktøyene** (navnet grensesnittet sender, verktøyet i motoren og hva det spør om når
-  klikkene er gjort): `skolecas-api/src/toolbox.rs`. Spørsmålet følger med `ToolResult.asks`, og
+  klikkene er gjort): `setika-api/src/toolbox.rs`. Spørsmålet følger med `ToolResult.asks`, og
   navnene skrives til `ui/src/generated/` (`ToolId`).
 - **Celleadresser brukeren skriver** tolkes i motoren (`sheet_address`). Grensesnittet lager bare
   navn til celler og områder det alt har som tall (`cellName`/`rangeName`), og sender områder
   videre som grenser, ikke som tekst det må tolke igjen.
-- **Base64:** `skolecas-api/src/render/base64.rs`.
+- **Base64:** `setika-api/src/render/base64.rs`.
 
 Det som varer lenger enn én kommando utenom dokumentet, har hver sin type med private felt:
 eksamenstilstanden (`exam::Exam`), animasjonseksporten (`animate::Exporter`), kalkulatorens
@@ -571,7 +571,7 @@ hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører i
 - Orkestratoren fletter worktree-grener til main. Roller og diskbruk står i CLAUDE.md.
 - Hver agent arbeider i sin egen worktree på sin egen gren. Oppgaver som går samtidig, deles så de
   i minst mulig grad rører de samme filene.
-- Ny funksjonalitet får egne moduler (`skolecas-api/src/<funksjon>.rs` med egen `impl Session` og
+- Ny funksjonalitet får egne moduler (`setika-api/src/<funksjon>.rs` med egen `impl Session` og
   `handles`/`rpc`, `ui/src/components/`, `ui/src/styles/<funksjon>.css`) og egne tester
   (`ui/e2e/<funksjon>.test.mjs`). I delte filer endres bare det oppgaven trenger.
 - Kommentarer og overskrifter beskriver innholdet. Ikke merk kode med grennavn, bølger eller
@@ -585,7 +585,7 @@ hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører i
 Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikke gjør.
 
 - **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.** Flagget er `contract::EXAM_MODE_ENABLED`; `Host::with_exam` lar testene slå logikken på. Se `docs/eksamensmodus.md`.
-- **Hva eksamen tillater** står samlet i `skolecas-api/src/exam_policy.rs`: `ExamRules` (som også
+- **Hva eksamen tillater** står samlet i `setika-api/src/exam_policy.rs`: `ExamRules` (som også
   grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
   loggen ligger i `exam.rs`: tilstanden og overgangene i `exam/state.rs`, hendelsene og teksten i
   `exam/record.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
@@ -600,7 +600,7 @@ Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikk
 
 ## Kommandoregisteret
 
-`skolecas_expr::commands::COMMANDS` er den **eneste** tabellen over kommandonavn: operasjonen
+`setika_expr::commands::COMMANDS` er den **eneste** tabellen over kommandonavn: operasjonen
 (`Op`, som også sier hvilken motor som eier den), skrivemåtene med språk, antall argumenter,
 parametertypene til konstruksjonsvariantene og signaturene CAS viser ved feil bruk. Den ligger i
 expr fordi leksikalanalysen er den laveste som trenger den.
@@ -610,7 +610,7 @@ expr fordi leksikalanalysen er den laveste som trenger den.
   utregning med en uttømmende `match`.
 - Deler flere eiere et navn (`Normal`, `Vektor`, `Median` …), sier `PRECEDENCE` hvem som spørres
   først; hver svarer ut fra argumentene, og i geometrien går valget gjennom
-  `skolecas_geo::command::reaches`. `skolecas-geo/tests/shared_names.rs` har et tilfelle for hvert
+  `setika_geo::command::reaches`. `setika-geo/tests/shared_names.rs` har et tilfelle for hvert
   delt navn. Rekkefølgen motorene får et helt uttrykk i (symbolsk, rom, lister, vektorer, i
   `expression::check` og utregningen) står fortsatt i koden der, siden den også gjelder uttrykk uten
   kommandonavn.
@@ -619,24 +619,24 @@ expr fordi leksikalanalysen er den laveste som trenger den.
   registrerte skrivemåten (`ParseContext::define_command`); finnes flere, vinner den første med stor
   forbokstav, så rekkefølgen i tabellen teller. Geometrien og fordelingene slår deretter opp
   nøyaktig, CAS og regnearket uten forskjell.
-- Hjelpetekstene (`skolecas-api/src/commands_help/registry/`), en fil per seksjon, skriver navnene selv; testene der
+- Hjelpetekstene (`setika-api/src/commands_help/registry/`), en fil per seksjon, skriver navnene selv; testene der
   holder navn, signaturer og antall argumenter i takt med tabellen.
-- `skolecas-expr/tests/single_source.rs` feiler hvis en kildefil skriver et norsk eller felles kommandonavn som
+- `setika-expr/tests/single_source.rs` feiler hvis en kildefil skriver et norsk eller felles kommandonavn som
   egen streng. Unntakene (ord brukt i en annen betydning) står i testen.
 
 Ny kommando: en rad i `COMMANDS` (og en variant i operasjonen), grenen i motoren, og en oppføring
 med hjelpetekst i registeret.
 
 De **innebygde funksjonene** (`sin`, `ln`, `nCr` …) er ikke kommandoer; de står i
-`skolecas-expr/src/builtins.rs`. Hvilke som tar eller gir en vinkel (`takes_angle`, `gives_angle`),
-leses derfra av evaluatoren og av `skolecas_geo::angles`.
+`setika-expr/src/builtins.rs`. Hvilke som tar eller gir en vinkel (`takes_angle`, `gives_angle`),
+leses derfra av evaluatoren og av `setika_geo::angles`.
 
 Parseren i expr er delt etter ansvar: `lexer/` (navnekontekst, ord, tall og tekst, tegn, og
 reglene for differensiallikninger) og `parser/` (presedenskjernen, operandene, funksjonskallene og
 `definition.rs`, der alt som avgjør om noe er en tilordning, står). Regnearket, som må dele
-formelteksten selv, bruker tegnklassene i `skolecas_expr::lexical`.
+formelteksten selv, bruker tegnklassene i `setika_expr::lexical`.
 
-Polynomer med flyttallskoeffisienter ganges ut ett sted, `skolecas_expr::polynomial`: plan i 3D,
+Polynomer med flyttallskoeffisienter ganges ut ett sted, `setika_expr::polynomial`: plan i 3D,
 linjer, kjeglesnitt og polynomsøk bruker den. Et 3D-uttrykk er et plan bare når det, med
 brukerfunksjonene satt inn, ganges ut til første grad i x, y, z; det prøves ikke i enkeltpunkter.
 Hvilke likninger som får *typen* plan eller linje, avgjøres av gradreglene i geometriens
@@ -659,14 +659,14 @@ familie under `compute/`.
 ingen egen AST-variant. Kanonisk tekst bruker kolon når verdien er en likning, ulikhet eller et
 logisk uttrykk (`k: x^2 + y^2 = 4`), ellers `=`. Objektet lagrer fortsatt den nakne likningen som
 definisjon. At brukeren har valgt navnet (ved inntasting eller navnebytte) står i
-`GeoObject::named`; da skriver `definition_expr` navnet foran. I `.skcas` bæres valget av
+`GeoObject::named`; da skriver `definition_expr` navnet foran. I `.setika` bæres valget av
 definisjonsteksten, så formatet er uendret.
 
 **Skrevne argumenter.** Der en 2D-kommando venter et objekt, kan det stå et uttrykk: punkt, tall,
 likning, funksjonsuttrykk eller en annen kommando. Da blir definisjonen
 `Definition::Inline`: variantnavnet og argumentene slik de ville blitt lagret, med uttrykkene stående
 på objektenes plasser. Det lages **ingen skjulte objekter**. For typesjekk og utregning bygges en
-kladd av tilstanden (`skolecas_geo::inline`), der hvert uttrykk blir et midlertidig objekt, og de
+kladd av tilstanden (`setika_geo::inline`), der hvert uttrykk blir et midlertidig objekt, og de
 vanlige reglene brukes der. Dermed:
 
 - angre, sletting og navnebytte behandler objektet som alle andre; foreldrene er de navngitte
@@ -682,7 +682,7 @@ Målefunksjoner i tall (`2*Avstand((0, 0), A)`) tar de samme argumentene, men ik
 funksjoner, der kladden måtte bygges for hver `x`. Kladden (`State::draft`) deler objekt- og
 navnetabellen med tilstanden; de midlertidige objektene og navnene står ved siden av
 (`object_table.rs`), så prisen ikke vokser med antall objekter. Tallene måles av
-`skolecas-geo/tests/perf.rs`.
+`setika-geo/tests/perf.rs`.
 
 
 ## Lister, vektorregning og regresjon
@@ -690,23 +690,23 @@ navnetabellen med tilstanden; de midlertidige objektene og navnene står ved sid
 Ingen nye `Definition`- eller `ObjectKind`-varianter: alt er vanlige uttrykk (`Definition::Expression`),
 så lagring, angring og navnebytte følger med.
 
-- **Lister** (`skolecas_geo::lists`) virker på leddene som uttrykk, så `{A, B, g}` og kommandoer på den
+- **Lister** (`setika_geo::lists`) virker på leddene som uttrykk, så `{A, B, g}` og kommandoer på den
   følger objektene. Den symbolske motoren bruker de samme reglene eksakt (CAS-rader). `Lengde`, `Sum`,
   `max` og de andre oppsummeringene er listekommandoer bare når argumentet er en liste.
 - **Vektorregning** (`vectors`) skrives om til komponentuttrykk med `x(…)`/`y(…)` og regnes ut av den
   felles evaluatoren. Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
   vektorregningen stå i en kommando (`Skalarprodukt(u, v)`), ikke som `u·v`.
 - **Regresjon** (`fit`) regnes ut av den symbolske motoren; svaret er funksjonen tilpasset punktene slik
-  de står nå. Modellene ligger i `skolecas-num/src/regression/` (`linear_model`, `lm`, `sine`), koblingen
-  til uttrykk og egen modell (`RegModell`, lineær i konstantene) i `skolecas-geo/src/fit.rs`.
+  de står nå. Modellene ligger i `setika-num/src/regression/` (`linear_model`, `lm`, `sine`), koblingen
+  til uttrykk og egen modell (`RegModell`, lineær i konstantene) i `setika-geo/src/fit.rs`.
   `regression/nonlinear.rs` (ekte minste kvadrater, Q14) er skyggekode med tester, ikke koblet inn.
   Kommandonavnene står i `COMMANDS` (`Op::Regression`).
 - **Regresjonsvisningen** i CAS-panelet (`Drill` `regression`): x/y-tabell, modelliste med R²,
-  stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `skolecas-api/src/panels/regression.rs`
+  stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `setika-api/src/panels/regression.rs`
   (`regression_*`), som prøver modellene i en kopi av konstruksjonen; grensesnittet er
   `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`. Valg og det som er åpent:
   [regresjon.md](regresjon.md).
-- **Diagram til grafikk** (`skolecas-api/src/panels/sheet/graphics.rs`): `sheet_chart_figure` gir
+- **Diagram til grafikk** (`setika-api/src/panels/sheet/graphics.rs`): `sheet_chart_figure` gir
   punktene figuren rammes inn etter, eller hvorfor diagrammet ikke kan sendes;
   `sheet_chart_to_graphics` legger inn objektene og oppgavens visningsvalg (aksenavn, målestokk) som
   ett angresteg (`Construction::remember_document_in_last_step`). Har oppgaven 2D-objekter fra før
@@ -721,13 +721,13 @@ så lagring, angring og navnebytte følger med.
 
 ## Differensiallikninger og matriser
 
-- `LøsODE` ligger i `skolecas-cas` (`ode/`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
+- `LøsODE` ligger i `setika-cas` (`ode/`). Geometrilaget holder `y`, `y'`, `y''`, variabelen og
   kall som `y(0)` utenfor innsettingen av definisjoner.
-- `NLøsODE` og `Retningsfelt` er vanlige uttrykk (`skolecas_geo::ode`); numerikken er i
-  `skolecas_num::ode`. `Retningsfelt` og `NLøsODE` **uten sluttverdi** har typen kurve og samples
+- `NLøsODE` og `Retningsfelt` er vanlige uttrykk (`setika_geo::ode`); numerikken er i
+  `setika_num::ode`. `Retningsfelt` og `NLøsODE` **uten sluttverdi** har typen kurve og samples
   over utsnittet (`solve_ivp`, polylinjer).
 - `NLøsODE(y' = f(x, y); x0, y0, x1)` **med sluttverdi** er et sted (`ObjectKind::Locus`, verdien
-  `GeoValue::Locus`), koblet på gjennom `skolecas_geo::paths` (`Source::Ode`, sjekket av
+  `GeoValue::Locus`), koblet på gjennom `setika_geo::paths` (`Source::Ode`, sjekket av
   `ode::ends`) og regnet ut i beregningssteget uavhengig av utsnittet (`solve_path`). Dermed gjelder
   `PunktPå`, dra langs, `Skjæring`, `Verdi(sted, x)` og `Punkter(sted)`. En gammel fil med slik
   definisjon åpnes uendret og får typen sted (stil og egenskaper ligger på objektet).
@@ -743,7 +743,7 @@ så lagring, angring og navnebytte følger med.
     skritt, ikke av klokka, så den fine kurven avhenger bare av innholdet. Skrevet rett inn som
     argument (`Verdi(NLøsODE(…), x)`) regnes den alltid fint.
 - Matriser har typen `ObjectKind::Matrix`; verdien regnes eksakt av den symbolske motoren
-  (`skolecas_geo::matrices` avgjør typen).
+  (`setika_geo::matrices` avgjør typen).
 - Tolken leser alltid `dy/dx` og `d^2y/dx^2` som `y'(x)` og `y''(x)` (med mindre `d`, `dy` eller `dx`
   er definert), og i uttrykk med `y'` er `y(0)` etter et komma en betingelse, mens `y (1 - y)` er et
   produkt.
@@ -765,20 +765,20 @@ så lagring, angring og navnebytte følger med.
   følger både punktet og funksjonen. Animasjon og `GeometriskSted` med driver på en graf finnes ikke
   ([gjenstar.md](gjenstar.md) E21).
 
-- **Geometrisk sted** (`Definition::Locus`, `skolecas_geo::locus`) regnes ut av geometrikjernen og
+- **Geometrisk sted** (`Definition::Locus`, `setika_geo::locus`) regnes ut av geometrikjernen og
   lagres som polylinjer i verdien. Samplingen skjer i en kladd med bare det punktet bygger på, med
   grafsøkenes deling slått av. Kurven huskes til noe den bygger på endres (driverens egen verdi teller
   ikke). Under en bevegelse samples den grovt og står i `pending`; slippet gir den fine kurven. Den
   fine kurven begrenses av antall utregninger (færre når kjeden går gjennom den symbolske motoren),
   ikke av klokka, så den avhenger bare av innholdet. Tidsgrensen er en nødbrems som forkaster hele
   kurven; den prøves én gang til, og deretter står stedet udefinert til noe det bygger på endres.
-- **Et sted er en bane** (`skolecas_geo::polyline`): alt bygger på verdien `GeoValue::Locus`
+- **Et sted er en bane** (`setika_geo::polyline`): alt bygger på verdien `GeoValue::Locus`
   (`Vec<Vec<Point2>>`), ikke på kilden, så andre kilder som gir samme verdi får bane og skjæring med
   det samme. Punkt på stedet (`PunktPå`, dra langs) lagrer parameteren som andel 0 til 1 av samlet
   buelengde over alle grener (går rundt for en lukket gren), så den tåler ny sampling. Skjæringsnummeret
   (`Skjæring(sted, X, n)`, `Definition::Intersection`/`GraphIntersection`) er plasseringen etter `x`
   stigende, så `y`: nr. 1 er punktet lengst til venstre. Stedet kan ikke speiles, roteres osv.
-- **Uttrykk som gir et sted** (`skolecas_geo::paths`): `Polylinje(liste)` er et vanlig uttrykk
+- **Uttrykk som gir et sted** (`setika_geo::paths`): `Polylinje(liste)` er et vanlig uttrykk
   (`Definition::Expression`) med typen `ObjectKind::Locus` og verdien `GeoValue::Locus`, regnet ut
   i beregningssteget av foreldrene (ikke av utsnittet). Lagring, angring og navnebytte følger
   uttrykket. Et udefinert punkt i listen deler kurven i grener. En ny kilde (`NLøsODE` med
@@ -798,13 +798,13 @@ så lagring, angring og navnebytte følger med.
   så `RegLin(Punkter(sted))` virker. Punktene fra en numerisk differensiallikning er ujevnt
   fordelt (tette der kurven krummer).
 - **Spor** er en egenskap (`Look::trace`, angres og lagres), mens selve sporet ligger i
-  `Session` (`skolecas-api/src/render/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
+  `Session` (`setika-api/src/render/trace.rs`) utenfor angreloggen. Det fylles av kallene som flytter noe,
   ikke av tegningen, og lagres bare med «behold i fila».
 - **Konstruksjonsforklaringen** (`protocol.rs`) følger `topological_order`. Hvilket steg grafikkfeltet
   viser, er visningstilstand; ny inntasting eller et verktøyklikk viser alt igjen.
 - **Dynamisk farge** (`Look::color_rule`) er uttrykk som regnes ut ved tegning, som synlighetsvilkåret
   ikke en avhengighet. `Farge`, `Vis`, `Skjul` og `SettVerdi` endrer objekter og lager ingen nye.
-- **Tekster med verdier** (`skolecas_geo::text`): `%navn` og `%Funksjon(…)` i teksten gjør objektene
+- **Tekster med verdier** (`setika_geo::text`): `%navn` og `%Funksjon(…)` i teksten gjør objektene
   til foreldre; tallene formateres i api-laget.
 - **Dokumentets `dynamics`-felt** (navngitte perspektiver og beholdte spor) tolkes bare av api-laget.
   Objektenes egne valg (spor, stoppunkt, fargeuttrykk) står i `toolDefinition`. Perspektiver for alle
@@ -812,7 +812,7 @@ så lagring, angring og navnebytte følger med.
 
 ## Egendefinerte verktøy og animasjonseksport
 
-- **Verktøyet er en mal** (`skolecas_geo::macros`): inndata som plassholdere og leddene mellom
+- **Verktøyet er en mal** (`setika_geo::macros`): inndata som plassholdere og leddene mellom
   inndata og utdata på lagringsformen (variantnavn og tekst, aldri serialisert AST). Inndata må
   skjære alle veier til frie punkter; andre frie objekter (tall, funksjoner) blir konstanter.
 - **Bruk lager vanlige objekter.** Mellomleddene settes inn i utdataene som skrevne argumenter
@@ -823,7 +823,7 @@ så lagring, angring og navnebytte følger med.
 - **Kommandoformen** `M = Navn(A, B)` leses av api-laget før parseren; argumentene er objektnavn, og
   kallet må stå alene. Navnet kan ikke være en innebygd kommando. Verktøyene står ikke i
   `commands_help`-registeret; autoforslagene merker dem `tool`.
-- **Lagring:** dokumentets verktøy i `customTools` i `.skcas`, appens bibliotek i `tools.json` i
+- **Lagring:** dokumentets verktøy i `customTools` i `.setika`, appens bibliotek i `tools.json` i
   datamappen, deling som `.skverktøy` (zip med `tools.json`). Dokumentets går foran bibliotekets.
   Verktøyendringer er ikke i angreloggen. Under eksamen er biblioteket skjult og import sperret.
 - **Animasjonseksport** (`animate`, `raster`): tegnelisten rasteriseres i Rust med `tiny-skia` (uten
@@ -835,7 +835,7 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.11** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.11** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
@@ -868,7 +868,7 @@ så lagring, angring og navnebytte følger med.
   nytt hver gang loggen regnes (`post_row` i `cas/rows/compute.rs`, samme visning som en fordelingskommando i
   CAS). Det lagrede svaret i fila er ikke fasit. Kommandoen `probability_post` legger posten
   nederst i 2D-loggen.
-- **Regnearkets formler leses med `skolecas_expr::parse_formula_with`**, uten e-notasjon i parseren:
+- **Regnearkets formler leses med `setika_expr::parse_formula_with`**, uten e-notasjon i parseren:
   skanneren i regnearket (`Piece::Exponent`) avgjør om `2e-3` i en formel er tvetydig.
 
 - **Alt som kan lagres, skal kunne åpnes.** Det brukeren skriver tolkes med `parse`/`parse_with`; tekst
@@ -877,16 +877,16 @@ så lagring, angring og navnebytte følger med.
   alle tekstene på nytt (`document::check_saveable`); går det ikke, blir den gamle fila stående.
   Sikkerhetskopien skrives uten denne kontrollen (den ville kostet for mye hver gang). Kode som
   tolker lagret kanonisk tekst, skal bruke `parse_stored`.
-- **Ressursgrenser** (`skolecas-doc/src/limits.rs`) gjelder både ved lesing og lagring.
-- **Skriving:** all appdata og alle eksporter går gjennom `skolecas_doc::write_atomic`. En uleselig
+- **Ressursgrenser** (`setika-doc/src/limits.rs`) gjelder både ved lesing og lagring.
+- **Skriving:** all appdata og alle eksporter går gjennom `setika_doc::write_atomic`. En uleselig
   fil i datamappen flyttes til `*.damaged` og meldes til grensesnittet (`app_notices`); lar den seg
   ikke flytte, overskrives den ikke. Kan bare noe av en fil leses, flyttes originalen til side og
   det leselige skrives tilbake.
 - En sikkerhetskopi fra forrige kjøring fjernes bare når brukeren har svart (`Host::recover`).
-- **Hver økt har sin egen sikkerhetskopi** (`skolecas_doc::Autosave`, `backup.rs`): `autosave-<id>.skcas`
+- **Hver økt har sin egen sikkerhetskopi** (`setika_doc::Autosave`, `backup.rs`): `autosave-<id>.setika`
   i datamappen, eid av en lås (`autosave-<id>.lock`, `File::try_lock`) som operativsystemet slipper
   når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
-  (`skolecas_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
+  (`setika_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
   blir liggende til neste oppstart. Dermed kan to økter mot samme datamappe aldri tilby eller slette
   hverandres kopi. Filsystemer uten låser (noen nettverksmapper) kan ikke skille levende fra foreldreløs;
   da regnes alle kopier som foreldreløse.
@@ -899,9 +899,9 @@ så lagring, angring og navnebytte følger med.
 - **Lagring skriver over uten å sjekke** om fila er endret utenfra siden den ble åpnet (Q22,
   brukerens valg 2026-12-15), i skrivebordsappen og i webappen.
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
-  (`skolecas-api/src/storage/deep.rs`).
+  (`setika-api/src/storage/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
-  `skolecas-api/tests/it/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
+  `setika-api/tests/it/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
 
 ## Skallet: motorkø, panic og avslutning
 
@@ -915,17 +915,17 @@ så lagring, angring og navnebytte følger med.
   `launch::arrived`, som tar vinduet fram; grensesnittet henter stien (`launched_file`) og åpner den
   som vanlig og erstatter dokumentet, med spørsmål om ulagret arbeid (Q43 O1, brukerens valg
   2026-12-16: ikke ny fane eller flere dokumenter). Er det fila som alt er åpen
-  (`skolecas_api::same_file`), kommer bare vinduet fram. Uten sesjonsbuss på Linux kan flere kopier
+  (`setika_api::same_file`), kommer bare vinduet fram. Uten sesjonsbuss på Linux kan flere kopier
   kjøre.
-- **Utviklingsbygg har egen identitet** (`no.skolecas.desktop.dev`, og dermed egen datamappe), så de
+- **Utviklingsbygg har egen identitet** (`no.setika.desktop.dev`, og dermed egen datamappe), så de
   aldri gir filer til eller avslutter for den installerte appen (forslag fra implementereren). e2e og
-  selvtesten registrerer ikke pluginen, unntatt med `SKOLECAS_E2E_INSTANCE`, som gir et eget navn.
+  selvtesten registrerer ikke pluginen, unntatt med `SETIKA_E2E_INSTANCE`, som gir et eget navn.
 - **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen
   uten å vente (`rpc::try_lock`), og legger resten i motorens kø (`src-tauri/src/engine.rs`):
   kommandoer, eksamenshendelser (med tidspunktet de skjedde) og automatisk sikkerhetskopi.
 - **Avbryt en treg utregning.** `cas_eval` tar en `request`-id. Tauri-kommandoen
   `cancel_calculation(request)` går utenom motorkøen og setter avbruddsflagget i
-  `skolecas-cas/src/budget.rs`, så motoren kan stoppe midt i en utregning. Grensesnittet bruker
+  `setika-cas/src/budget.rs`, så motoren kan stoppe midt i en utregning. Grensesnittet bruker
   den fra `ui/src/backend/transport.ts` («Avbryt» i komponisten).
 - **Panic stopper ikke motoren.** Alt går gjennom `rpc::call_guarded`/`rpc::guarded` (også i
   testserveren) og `rpc::call_file`. Svaret er `enginePanic`, som grensesnittet oversetter.
@@ -946,11 +946,11 @@ så lagring, angring og navnebytte følger med.
 ## Søk på grafer
 
 - `Nullpunkt(f)`, `Ekstremalpunkt(f)`, `Skjæring(f, g)` og forslagsknappene gjelder **hele
-  tallinja**. CAS eier matematikken (`skolecas_cas::graph_points`, samme kode som kommandoene
+  tallinja**. CAS eier matematikken (`setika_cas::graph_points`, samme kode som kommandoene
   `Nullpunkt`/`Ekstremalpunkt`); geo, skjermleseren og CAS-visningen spør den og regner ikke selv.
   Lar likningen seg ikke løse for hele tallinja (uendelig mange, uløst), søkes det numerisk i
   definisjonsmengden (`f(x) := …, 0 <= x <= 5`) eller, uten domene, i **det synlige utsnittet**
-  (`GraphPoints::needs_view`, `skolecas_cas::graph_points_in`, `Construction::set_search_view`),
+  (`GraphPoints::needs_view`, `setika_cas::graph_points_in`, `Construction::set_search_view`),
   og punktene merkes (`ObjectDto::searched`). Utsnittet er ikke en redigering: det gir ingen
   revisjon og ingen angring (som `degrees`), og `set_view_state` svarer `ViewAck::refresh` når
   punkter flyttet seg. Dokumentet lagrer utsnittet i `views.graphics.viewport`, så punkter uten
@@ -980,7 +980,7 @@ så lagring, angring og navnebytte følger med.
   (k ∈ ℤ)`; `Terrassepunkt` har ingen generell form (`cas.infinitelyManyPoints`).
   Svaret har ett tilnærmet-flagg (`GraphPoints::approximate`, `ObjectDto::approximate`).
   Sirkel og kjeglesnitt er geometri og søkes numerisk i geo med samme `roots_in_checked`.
-- `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `skolecas-cas/src/analysis.rs`) klassifiserer
+- `Toppunkt(f)`, `Bunnpunkt(f)` og `Terrassepunkt(f)` (CAS, `setika-cas/src/analysis.rs`) klassifiserer
   etter fortegnet til `f'`; `Ekstremalpunkt(f)` gir bare topp og bunn i én liste merket med typen
   (`Toppunkt = (-1, 2)`); terrassepunkt er ikke ekstremalpunkt og finnes bare via `Terrassepunkt`. Kjeglesnittets endepunkter på aksene heter `Aksepunkt` (engelsk `AxisPoint`, variantnavnet `ConicVertex`);
   `Toppunkt` er bare maksimum for funksjoner, og `Toppunkt(k)` med et kjeglesnitt gir feilen `cas.conicAxisPoint`.
@@ -999,12 +999,12 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 
 - **Desimaltegnet er punktum** i all inndata og visning. Komma skiller argumenter og listeledd.
   Ser et komma ut som et desimaltegn i tekst som ikke kan leses, svarer parseren «Bruk punktum
-  som desimaltegn: 2.5» (`skolecas_expr::decimal_comma`, feilkode `decimalComma`). Kan teksten
+  som desimaltegn: 2.5» (`setika_expr::decimal_comma`, feilkode `decimalComma`). Kan teksten
   leses (`Sum(2,5, 4)` gir 11), beholdes svaret, og `decimal_suggestion` på raden bærer teksten
   med punktum. Den brukes først når eleven klikker forslaget (`components/math/DecimalSuggestion.tsx`, E31). Tallfelt i
   grensesnittet er tekstfelt som leses av motoren (`number_fields`, `components/math/DecimalInput.tsx`).
   Regnearket lagrer tall med komma som tekst og melder fra (`sheet_use_points` gjør dem om).
-- **Én formateringsmodul**, `skolecas_expr::format`: avrunding, tierpotens (utenfor
+- **Én formateringsmodul**, `setika_expr::format`: avrunding, tierpotens (utenfor
   `10^-7 ≤ |v| < 10^15`, skrevet `2.5·10^-12`, aldri med `e`; bare utklippstavlen i regnearket
   bruker `e`, så tallet kan limes inn i andre program), `?` og `∞`. E-notasjon i inndata (`2e-3`)
   leses av lexeren som samme tre som `2*10^(-3)` (B18). CAS-rader, regneark, tabeller, statistikk, sannsynlighet,
@@ -1041,11 +1041,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   følger den.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
-  ligger i `skolecas_api::result` (modulkommentaren) og testes i `skolecas-api/tests/it/numbers.rs`.
+  ligger i `setika_api::result` (modulkommentaren) og testes i `setika-api/tests/it/numbers.rs`.
 - **Desimaltall i en CAS-rad gir desimalsvar** (brukerens valg 2026-12-07: oppgaver med
   desimalkoeffisienter er praktiske oppgaver med målte tall). Står et desimaltall i raden, eller
-  i en definisjon raden bruker, skrives svaret med desimaler (`skolecas_cas::decimalize`, kalt i
-  `skolecas_api::cas::rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
+  i en definisjon raden bruker, skrives svaret med desimaler (`setika_cas::decimalize`, kalt i
+  `setika_api::cas::rows::run`) og får tegnet `≈` når verdien er avrundet. Heltall,
   heltallseksponenter og røtter står som de er; `Deriver(0.5x^2, x)` gir `x`. Definisjonen en rad
   lager lagres i desimalform, så regelen følger den videre. Rader uten desimaltall regnes og
   vises eksakt som før. Motoren regner likevel eksakt inni: et desimaltall er et eksakt tall, og
@@ -1060,7 +1060,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
 - **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for CAS med grafikken, 3D,
   Kalkulator, tabeller og regneark. `standard` regner i radianer og viser målte vinkler i grader;
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
-  regner alltid i radianer, og oversettingen ligger bare i `skolecas_geo::angles`
+  regner alltid i radianer, og oversettingen ligger bare i `setika_geo::angles`
   (`radian_form` inn, `read_back` og `decimal` ut).
 
 ## Grensesnittets tilstand og kontrakten mot Rust
@@ -1071,11 +1071,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `onPendingEdits`, så de sendes før dokumentet byttes. Tilstand i en komponent trenger ingenting:
   arbeidsflaten bygges opp på nytt.
 - **Kontrakten genereres.** `ui/src/generated/` skrives fra Rust og redigeres aldri for hånd. En ny
-  rpc-kommando føres i `skolecas_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
+  rpc-kommando føres i `setika_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
   `SUPERSEDABLE_COMMANDS`/`SUPERSEDABLE_READS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
   `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`; et svar skrives som en type
   med `Serialize`, ikke med `json!`, og et felt med faste verdier som en enum. Skriv filene
-  med `UPDATE_TS=1 cargo test -p skolecas-api --test contract`; testen feiler ved drift.
+  med `UPDATE_TS=1 cargo test -p setika-api --test contract`; testen feiler ved drift.
   **Argumenter og svar per kommando** står i `tests/contract/signatures.rs` (én rad per kommando i
   `Command`; en test krever at tabellen dekker nøyaktig kommandolistene). Argumentene er structen
   handleren leser (kildefil og navn, feltene skrives ut), svaret er Rust-typen i `reply(…)`. Det gir

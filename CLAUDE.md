@@ -1,4 +1,4 @@
-# SkoleCAS
+# Setika
 
 Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, står i `docs/beslutninger.md`.
 
@@ -13,13 +13,13 @@ Remote: `origin` er det offentlige repoet github.com/atseland/SkoleCAS.
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for de berørte cratene (nextest kjører ikke doc-tester).
 - `pnpm -C ui build`, som også kjører lint (oxlint, `ui/.oxlintrc.json`) og `ui/scripts/check-design.mjs`. Lint-regler slås bare på som `error`.
-- Endres kommandoer eller DTO-er: `UPDATE_TS=1 cargo test -p skolecas-api --test contract` skriver `ui/src/generated/` på nytt. Rediger aldri de filene for hånd.
+- Endres kommandoer eller DTO-er: `UPDATE_TS=1 cargo test -p setika-api --test contract` skriver `ui/src/generated/` på nytt. Rediger aldri de filene for hånd.
 
 ## Tester
 `docs/TESTING.md` er delvis innført (se «Status» der). Reglene under gjelder. CI er slått av til lansering; `python-selftest.yml` startes bare for hånd.
 - **Agenten i worktreen:** tester og clippy for det berørte cratet, `cargo check --workspace --all-targets`, og de berørte e2e-filene i én kommando i forgrunnen med Bash-timeout 600000: `pnpm -C ui e2e:files e2e/<område>.test.mjs …`. `pnpm -C ui affected` skriver ut hvilke e2e-filer og om `pnpm -C ui smoke` trengs. Ren UI-logikk: `pnpm -C ui unit`. Python uten UI: `pnpm -C ui python:core`. Endringer bare i CSS, tekst eller docs trenger ingen e2e. Hele loggen ligger i `<git-common-dir>/testkjor/`.
 - **Den ekte appen:** `pnpm -C ui e2e:app` (44 tester, under ett minutt varm) når endringen gjelder `src-tauri/`, 3D/WebGL eller noe som kan oppføre seg annerledes i WKWebView. Macen må være låst opp. Featuren `e2e-webdriver` må aldri med i et bygg som sendes ut. Skjermbilder for UI-review tas fra den ekte appen, lyst tema først: `pnpm -C ui skjermbilder:app [mappe]` (valg i `ui/e2e-app/ui-review.mjs`).
-- **Webappen:** `pnpm -C ui smoke:web` og `pnpm -C ui e2e:web e2e/<fil>.test.mjs …` når endringen gjelder `crates/skolecas-web`, `ui/src/web/` eller transportveien.
+- **Webappen:** `pnpm -C ui smoke:web` og `pnpm -C ui e2e:web e2e/<fil>.test.mjs …` når endringen gjelder `crates/setika-web`, `ui/src/web/` eller transportveien.
 - **Linux:** `sh ui/e2e-app/linux/kjor.sh [e2e-app/<fil>.test.mjs …]` bygger og kjører appen (WebKitGTK) på hermes uten push, se `docs/linux-test.md` (forslag fra W34, ikke brukerens valg).
 - **Windows:** VM-en på hermes kjører `ui/e2e-app` med `sh ui/e2e-app/windows/kjor.sh <run-id>`. Appen bygges på GitHub, så grenen må være pushet. Se `docs/windows-test.md`.
 - **Før push av `main` (G3):** `.githooks/pre-push` kjører fmt, build, clippy, alle Rust-tester og doc-tester, `python:core`, `unit`, `smoke` og `e2e:app`, og stopper pushen ved feil. `git push --no-verify` bare når brukeren sier det.
@@ -51,6 +51,6 @@ Unngå `--release` med mindre oppgaven krever det, og kjør `cargo clean` i work
 
 ## Pekere
 - Alt som er åpent står i `docs/gjenstar.md`. Fjern et punkt når det er bygget og sjekket i koden.
-- Kommandonavn står bare i registeret `crates/skolecas-expr/src/commands.rs` (`COMMANDS`).
+- Kommandonavn står bare i registeret `crates/setika-expr/src/commands.rs` (`COMMANDS`).
 - Designsystemet i `docs/design/system/` beskriver appen; kilden er `ui/src/design/*.css` og `ui/src/components/common/Icon.tsx`. Endrer du UI, oppdaterer du komponentens `README.md` i samme commit.
 - Feilmeldinger er koder (`msg!`) med tekster bare i `ui/src/i18n/errors/{nb,nn,en}.json`; `cargo test` feiler på manglende og ubrukte koder.

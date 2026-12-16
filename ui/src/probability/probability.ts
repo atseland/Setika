@@ -1,4 +1,4 @@
-// Sannsynlighetspanelet: typene fra crates/skolecas-api/src/probability.rs og hypothesis.rs, og
+// Sannsynlighetspanelet: typene fra crates/setika-api/src/probability.rs og hypothesis.rs, og
 // panelets tilstand. Innstillingene eies av dokumentet i Rust; her ligger en kopi.
 import { errorText } from "../i18n";
 import { createSignal } from "solid-js";

@@ -30,8 +30,8 @@ if [ "${E2E_LINUX_BYGG:-1}" = 1 ]; then
   sh e2e-app/bygg.sh
 fi
 
-name="skolecas-linux-$$"
-work=$(mktemp -d "${TMPDIR:-/tmp}/skolecas-linux-XXXXXX")
+name="setika-linux-$$"
+work=$(mktemp -d "${TMPDIR:-/tmp}/setika-linux-XXXXXX")
 mutter_pid=""
 kbd_pid=""
 cleanup() {

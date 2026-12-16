@@ -7,7 +7,7 @@ fra en kopi av arbeidstreet.
 ## Kjøre
 `sh ui/e2e-app/linux/kjor.sh [e2e-app/<fil>.test.mjs …]` fra macen. Uten filer kjøres alle i `e2e-app/`
 (ca. halvannet minutt uten bygget). Skriptet kopierer sporede og
-nye filer (også ucommittede endringer) til `~/.local/share/skolecas-linux-test/repo` på hermes, bygger
+nye filer (også ucommittede endringer) til `~/.local/share/setika-linux-test/repo` på hermes, bygger
 UI-et og appen med `custom-protocol,e2e-webdriver` (debug, `e2e-app/bygg.sh`; første bygg 3,5 min,
 senere bygg er inkrementelle) og kjører testene. Loggen lagres i `<git-common-dir>/linux-e2e/`.
 Valg: `E2E_LINUX_BYGG=0` (hopp over bygget), `E2E_LINUX_OPPLOSNING=BxH` (standard 1280x800),
@@ -40,7 +40,7 @@ Delene (`ui/e2e-app/linux/`): `kjor.sh` (macen), `e2e.sh` (kjører på hermes), 
 | `xdotool`, `wmctrl`, `grim`, `imagemagick`, `rsync` | kom med i første installasjon; **ikke brukt** (`xdotool`/`wmctrl` styrer bare X11, `grim` er ikke prøvd mot mutter). Kan fjernes |
 `zenity` (var der fra før) er det «andre vinduet» i B1-testen. Rust, Node og pnpm kom fra mise fra før.
 Verktøy utenom apt er ikke lagt i `maskin`, siden ingenting nytt ble installert med mise. Et bygg bruker
-ca. 4,8 GB i `~/.local/share/skolecas-linux-test/` (mest `target/`).
+ca. 4,8 GB i `~/.local/share/setika-linux-test/` (mest `target/`).
 
 ## B1 på Linux (kjørt 2026-12-15, app fra e2cb83e6 pluss testene her)
 Ekte vindusbytte: zenity åpner et vindu og tar fokus, appen får `blur`; zenity lukkes, appen får fokus
@@ -60,7 +60,7 @@ tilbake. Ekte tastetrykk i feltet før byttet. Hendelsene nettsiden ser, i rekke
 
 ## `ui/e2e-app` på Linux (hele katalogen, ca. halvannet minutt uten bygget)
 39 av 39 bestått (2026-12-15, etter at PDF-eksporten ble bygget): `aksenavn`, `gjennomgang` (16),
-`oppgaver`, `pdf` (5), `smoke` (5, inkludert 3D/WebGL med innhold i skjermbildet og «Om SkoleCAS») og
+`oppgaver`, `pdf` (5), `smoke` (5, inkludert 3D/WebGL med innhold i skjermbildet og «Om Setika») og
 de to vindusbytte-filene. Skjermbildene fra
 `ui-review.mjs` (15 stk., 1280 × 800) viser 2D, 3D (WebGL tegner flaten og kula), regneark, Python,
 sannsynlighet og kalkulator uten synlige feil; de ligger utenfor repoet i `ui/e2e-app/skjermbilder/linux/`.
@@ -77,7 +77,7 @@ klippet, toppteksten i samme høyde på alle sidene. Rester står i [gjenstar.md
 GTK oversetter navnet på «skriv til fil»-skriveren. Hermes har bare engelske GTK-oversettelser, så testen
 er også kjørt med `gtk30.mo` fra `language-pack-gnome-nb-base` (hentet med `apt-get download`, ikke
 installert, og pekt på med et midlertidig `LD_PRELOAD`-bibliotek): skriveren het «Skriv ut til fil», 5/5.
-Mac-`clippy` kompilerer aldri Linux-koden; kjør `cargo clippy -p skolecas-app --all-targets -- -D warnings`
+Mac-`clippy` kompilerer aldri Linux-koden; kjør `cargo clippy -p setika-app --all-targets -- -D warnings`
 i kopien på hermes når `#[cfg(target_os = "linux")]` endres.
 
 ## Rettet i testkoden (ikke i appen)

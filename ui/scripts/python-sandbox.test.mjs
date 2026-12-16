@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { lockDown } from "../src/python/sandbox.ts";
 
 test("pakken kan lastes lokalt, andre opphav og varige lagre sperres", async () => {
-  const location = new URL("https://skolecas.test/worker.js");
+  const location = new URL("https://setika.test/worker.js");
   Object.assign(globalThis, {
     self: { location },
     indexedDB: {},

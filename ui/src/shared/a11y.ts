@@ -1,6 +1,6 @@
 // Universell utforming i grensesnittet: kunngjøringer til skjermleser, opplest matematikk,
 // mønstre som skiller objekter uten farge, og brukerens ønske om mindre bevegelse.
-// Alle beskrivelser lages i Rust (crates/skolecas-api/src/a11y.rs).
+// Alle beskrivelser lages i Rust (crates/setika-api/src/a11y.rs).
 import { createEffect, createMemo, createRoot, createSignal, type Accessor } from "solid-js";
 import type { DrawItem, DrawList, ViewId, Viewport } from "../backend/api";
 import { inMotion } from "../state/calm";

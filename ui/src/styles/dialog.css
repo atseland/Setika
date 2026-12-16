@@ -712,7 +712,7 @@ dialog.dialog.lag-verktoy {
   font-weight: 700;
 }
 
-/* Om SkoleCAS: opphav, lisens og tredjepartslisenser med sammenleggbare tekster. */
+/* Om Setika: opphav, lisens og tredjepartslisenser med sammenleggbare tekster. */
 dialog.dialog.about-dialog {
   width: min(640px, calc(100% - 32px));
 }

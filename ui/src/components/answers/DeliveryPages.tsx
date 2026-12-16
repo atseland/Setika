@@ -120,7 +120,7 @@ function work(rows: HTMLElement[], figure: string | null, name = ""): HTMLElemen
               class="d-figure"
               role="img"
               aria-label={name}
-              // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (skolecas-api/src/render/svg.rs), som escaper all tekst.
+              // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (setika-api/src/render/svg.rs), som escaper all tekst.
               innerHTML={svg()}
             />
           )

@@ -26,8 +26,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     t.page.evaluate(
       async ([text, request, after]) => {
         const started = performance.now();
-        const reply = window.__skolecasRpc("cas_eval", { row: 1, text, mode: "exact", request });
-        setTimeout(() => void window.__skolecasCancel(request), after);
+        const reply = window.__setikaRpc("cas_eval", { row: 1, text, mode: "exact", request });
+        setTimeout(() => void window.__setikaCancel(request), after);
         const { ok } = await reply;
         return { code: ok.code, ms: performance.now() - started };
       },
@@ -54,7 +54,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   // ikke sant (ingenting virker før siden lastes på nytt), og meldingen kom igjen etter hvert kall.
   // Nå sies det én gang, med hva eleven kan gjøre.
   it("sier én gang at motoren ikke ble lastet, ikke «Du kan arbeide videre» ved hvert kall", async () => {
-    await t.page.route("**/skolecas_web_bg.wasm", (route) => route.abort());
+    await t.page.route("**/setika_web_bg.wasm", (route) => route.abort());
     await t.page.reload();
     const unavailable = t.page.getByRole("alert").filter({ hasText: "ble ikke lastet" });
     await unavailable.first().waitFor();
@@ -84,14 +84,14 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.type("a = 5");
     await t.idle();
     await t.page.waitForTimeout(600);
-    await t.page.route("**/skolecas_web_bg.wasm", (route) => route.abort());
+    await t.page.route("**/setika_web_bg.wasm", (route) => route.abort());
     await crash();
     const alerts = t.page.getByRole("alert");
     await alerts.filter({ hasText: "ikke igjen" }).first().waitFor();
     assert.equal(await t.page.getByText("Last siden på nytt").count(), 0, "ber ikke om omlasting");
     // Meldingene lukkes, så den som kommer når motoren er tilbake, er ny.
     while ((await alerts.count()) > 0) await alerts.first().getByRole("button").click();
-    await t.page.unroute("**/skolecas_web_bg.wasm");
+    await t.page.unroute("**/setika_web_bg.wasm");
     // Uten at eleven gjør noe, prøves motoren igjen og følges (kopien er ikke borte).
     await alerts.filter({ hasText: "Du kan arbeide videre" }).first().waitFor({ timeout: 15000 });
     await t.idle();
@@ -308,7 +308,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       ["Nei, behold dokumentet", true],
       ["Ja, filen er lagret", false],
     ]) {
-      await t.rpc("test_set_dialog_path", { name: "lagret.skcas" });
+      await t.rpc("test_set_dialog_path", { name: "lagret.setika" });
       await t.menu("Ny");
       await dialog("Lagre endringene?")
         .getByRole("button", { name: /^Lagre/ })
@@ -495,13 +495,13 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     it("lagrer under navnet eleven velger, og Ctrl+S skriver til samme fil uten dialog", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Prøve 1.skcas" });
+      await fs({ next: "Prøve 1.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Prøve 1").waitFor();
       await t.idle();
       let now = await fs();
-      assert.deepEqual(now.picks, [{ kind: "save", suggested: "Uten navn.skcas" }]);
-      assert.deepEqual(now.writes, ["Prøve 1.skcas"]);
+      assert.deepEqual(now.picks, [{ kind: "save", suggested: "Uten navn.setika" }]);
+      assert.deepEqual(now.writes, ["Prøve 1.setika"]);
       assert.deepEqual(await shown(), saved, "etter første lagring");
       assert.match(await t.page.title(), /^Prøve 1 /);
       assert.equal(await asks(), false);
@@ -514,27 +514,27 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.idle();
       now = await fs();
       assert.equal(now.picks.length, 1, "ingen ny dialog");
-      assert.deepEqual(now.writes, ["Prøve 1.skcas", "Prøve 1.skcas"]);
+      assert.deepEqual(now.writes, ["Prøve 1.setika", "Prøve 1.setika"]);
       assert.deepEqual(await shown(), saved, "etter Ctrl+S");
 
       // Lagre som spør på nytt, og det nye navnet gjelder etterpå.
-      await fs({ next: "Prøve 2.skcas" });
+      await fs({ next: "Prøve 2.setika" });
       await t.menu("Lagre som …");
       await receipt("Prøve 2").waitFor();
       await t.idle();
       now = await fs();
       assert.deepEqual(now.picks.at(-1), {
         kind: "save",
-        suggested: "Prøve 1.skcas",
-        startIn: "Prøve 1.skcas",
+        suggested: "Prøve 1.setika",
+        startIn: "Prøve 1.setika",
       });
-      assert.deepEqual(now.writes.at(-1), "Prøve 2.skcas");
+      assert.deepEqual(now.writes.at(-1), "Prøve 2.setika");
       assert.match(await t.page.title(), /^Prøve 2 /);
     });
 
     it("lager en egen nedlasting fra varselet ved lukking, uten å skrive til filen", async () => {
       await t.type("a = 5");
-      await fs({ next: "Prøve 1.skcas" });
+      await fs({ next: "Prøve 1.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Prøve 1").waitFor();
       await t.type("b = 7");
@@ -546,9 +546,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await dialog("Dokumentet er ikke lagret")
         .getByRole("button", { name: "Last ned dokumentet", exact: true })
         .click();
-      assert.equal((await download).suggestedFilename(), "Prøve 1.skcas");
+      assert.equal((await download).suggestedFilename(), "Prøve 1.setika");
       await t.idle();
-      assert.deepEqual((await fs()).writes, ["Prøve 1.skcas"]);
+      assert.deepEqual((await fs()).writes, ["Prøve 1.setika"]);
       assert.deepEqual(await shown(), unsaved);
     });
 
@@ -570,18 +570,18 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     // endret den.
     it("skriver Ctrl+S til filen uten å spørre, også når en annen fane har endret den", async () => {
       const content = () =>
-        t.page.evaluate(() => new TextDecoder().decode(window.__fs.files.get("Delt.skcas")));
+        t.page.evaluate(() => new TextDecoder().decode(window.__fs.files.get("Delt.setika")));
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Delt.skcas" });
+      await fs({ next: "Delt.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Delt").waitFor();
       await t.idle();
       await t.type("b = 7");
       await t.page.evaluate(() => {
         const fs = window.__fs;
-        fs.files.set("Delt.skcas", new TextEncoder().encode("fra den andre fanen"));
-        fs.modified.set("Delt.skcas", ++fs.clock);
+        fs.files.set("Delt.setika", new TextEncoder().encode("fra den andre fanen"));
+        fs.modified.set("Delt.setika", ++fs.clock);
       });
       await t.page.keyboard.press("Control+s");
       await t.until(async () => (await fs()).writes.length === 2, "overskrivingen");
@@ -594,25 +594,25 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     it("starter lagringsdialogen i dokumentets mappe ved Lagre som", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Mappe.skcas" });
+      await fs({ next: "Mappe.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Mappe").waitFor();
       await t.idle();
       let now = await fs();
       assert.equal(now.picks.at(-1)?.startIn, undefined, "første lagring har ingen fil å starte i");
 
-      await fs({ next: "Mappe 2.skcas" });
+      await fs({ next: "Mappe 2.setika" });
       await t.menu("Lagre som …");
       await receipt("Mappe 2").waitFor();
       await t.idle();
       now = await fs();
-      assert.equal(now.picks.at(-1)?.startIn, "Mappe.skcas", "Lagre som");
+      assert.equal(now.picks.at(-1)?.startIn, "Mappe.setika", "Lagre som");
     });
 
     it("åpner med filvelgeren, og Ctrl+S skriver tilbake til filen", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Elev.skcas" });
+      await fs({ next: "Elev.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Elev").waitFor();
       // Ny glemmer filen: neste lagring av det nye dokumentet ville ellers skrevet over den.
@@ -627,7 +627,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       // Filen fra Åpne kan bare leses: nettleseren spør eleven først. Nei lar dokumentet være ulagret.
       await fs({ permission: "prompt", request: "denied" });
       await t.page.keyboard.press("Control+s");
-      await t.page.getByText(/ga ikke SkoleCAS lov til å skrive til «Elev\.skcas»/).waitFor();
+      await t.page.getByText(/ga ikke Setika lov til å skrive til «Elev\.setika»/).waitFor();
       await t.idle();
       assert.equal((await fs()).asked, 1);
       assert.equal((await fs()).writes.length, 1, "ingenting skrevet etter nei");
@@ -649,25 +649,25 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     // E39: lagringsdialogen i «Lagre endringene?» bruker opp klikket, så Åpne viser velgeren først og
     // spør om lagring etter at eleven har valgt fil. Velgerne her krever aktivering som Chromium.
     describe("Åpne med ulagrede endringer (E39)", () => {
-      /** Elev.skcas (a = 5) er lagret; så er det et nytt dokument med b = 1, uten fil. */
+      /** Elev.setika (a = 5) er lagret; så er det et nytt dokument med b = 1, uten fil. */
       const prepare = async () => {
         await noQuestion();
         await t.type("a = 5");
-        await fs({ next: "Elev.skcas" });
+        await fs({ next: "Elev.setika" });
         await t.page.keyboard.press("Control+s");
         await receipt("Elev").waitFor();
         await t.menu("Ny");
         await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
         await t.type("b = 1");
         await t.idle();
-        await fs({ next: null, nextOpen: "Elev.skcas" });
+        await fs({ next: null, nextOpen: "Elev.setika" });
       };
       const ask = () => dialog("Lagre endringene?");
       const kinds = async () => (await fs()).picks.map((pick) => pick.kind);
 
       it("åpner fila eleven valgte etter Lagre, uten nytt klikk på Åpne", async () => {
         await prepare();
-        await fs({ next: "Prøve.skcas" });
+        await fs({ next: "Prøve.setika" });
         await t.menu("Åpne …");
         await ask().waitFor();
         assert.deepEqual(await kinds(), ["save", "open"], "velgeren kom før spørsmålet");
@@ -678,22 +678,22 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         const now = await fs();
         assert.deepEqual(await kinds(), ["save", "open", "save"]);
         assert.equal(now.refused, 0, "ingen velger ble avvist");
-        assert.deepEqual(now.writes, ["Elev.skcas", "Prøve.skcas"], "b ble lagret først");
+        assert.deepEqual(now.writes, ["Elev.setika", "Prøve.setika"], "b ble lagret først");
         assert.equal(await t.named("b"), undefined, "b hører til den lagrede fila");
         assert.match(await t.page.title(), /^Elev /);
         assert.equal(await t.page.getByText(/viste ikke filvelgeren/).count(), 0);
         assert.deepEqual(await shown(), saved);
-        // Det som ble lagret, er b: åpne Prøve.skcas igjen.
-        await fs({ nextOpen: "Prøve.skcas" });
+        // Det som ble lagret, er b: åpne Prøve.setika igjen.
+        await fs({ nextOpen: "Prøve.setika" });
         await t.menu("Åpne …");
-        await t.until(async () => (await t.named("b"))?.text === "b = 1", "b fra Prøve.skcas");
-        assert.equal(await t.named("a"), undefined, "a hører til Elev.skcas");
+        await t.until(async () => (await t.named("b"))?.text === "b = 1", "b fra Prøve.setika");
+        assert.equal(await t.named("a"), undefined, "a hører til Elev.setika");
       });
 
       // F1: Avbryt mens lagringen pågår skal ikke åpne fila etterpå og forkaste det eleven gjorde senere.
       it("åpner ingenting når eleven trykker Avbryt mens lagringen pågår", async () => {
         await prepare();
-        await fs({ next: "Prøve.skcas", delay: 1500 });
+        await fs({ next: "Prøve.setika", delay: 1500 });
         await t.menu("Åpne …");
         await ask().getByRole("button", { name: "Lagre …", exact: true }).click();
         // `t.until` og `t.type` venter på at appen er ledig, og det er den ikke før skrivingen er ferdig.
@@ -702,10 +702,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         await ask().waitFor({ state: "detached" });
         // Eleven skriver videre etter Avbryt; inntastingen venter til skrivingen er ferdig.
         await t.type("c = 2");
-        await t.until(async () => (await fs()).writes.includes("Prøve.skcas"), "skrivingen");
+        await t.until(async () => (await fs()).writes.includes("Prøve.setika"), "skrivingen");
         await t.idle();
         await t.page.waitForTimeout(500);
-        assert.equal(await t.named("a"), undefined, "Elev.skcas ble ikke åpnet");
+        assert.equal(await t.named("a"), undefined, "Elev.setika ble ikke åpnet");
         assert.equal((await t.named("b"))?.text, "b = 1");
         assert.equal((await t.named("c"))?.text, "c = 2", "endringen etter Avbryt står");
         assert.equal(await ask().count(), 0);
@@ -720,7 +720,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         const now = await fs();
         assert.deepEqual(await kinds(), ["save", "open"]);
         assert.equal(now.refused, 0);
-        assert.deepEqual(now.writes, ["Elev.skcas"], "ingenting lagret");
+        assert.deepEqual(now.writes, ["Elev.setika"], "ingenting lagret");
         assert.equal(await t.named("b"), undefined, "b er forkastet");
       });
 
@@ -799,17 +799,17 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
         [name, withHandle, text],
       );
 
-    // R3 T3-C-4: en .skcas som ble dratt inn i webappen, ble ikke åpnet (nettleseren forlot siden).
+    // R3 T3-C-4: en .setika som ble dratt inn i webappen, ble ikke åpnet (nettleseren forlot siden).
     // Slippet åpner den som Åpne: med håndtaket (Chromium) skriver Ctrl+S tilbake til filen.
-    it("åpner en .skcas som slippes på siden, og Ctrl+S skriver tilbake til filen", async () => {
+    it("åpner en .setika som slippes på siden, og Ctrl+S skriver tilbake til filen", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Elev.skcas" });
+      await fs({ next: "Elev.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Elev").waitFor();
       await t.menu("Ny");
       await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
-      assert.equal(await drop("Elev.skcas", { withHandle: true }), true, "slippet stoppes");
+      assert.equal(await drop("Elev.setika", { withHandle: true }), true, "slippet stoppes");
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
       await t.idle();
       assert.match(await t.page.title(), /^Elev /);
@@ -824,15 +824,15 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.deepEqual(await shown(), saved);
     });
 
-    it("åpner en slippet .skcas uten håndtak, og Lagre spør da hvor", async () => {
+    it("åpner en slippet .setika uten håndtak, og Lagre spør da hvor", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Elev.skcas" });
+      await fs({ next: "Elev.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Elev").waitFor();
       await t.menu("Ny");
       await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
-      await drop("Elev.skcas");
+      await drop("Elev.setika");
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
       await t.idle();
       const picks = (await fs()).picks.length;
@@ -846,20 +846,20 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     it("spør om lagring før en slippet fil åpnes, og Avbryt beholder dokumentet", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Elev.skcas" });
+      await fs({ next: "Elev.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Elev").waitFor();
       await t.menu("Ny");
       await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
       await t.type("b = 1");
-      await drop("Elev.skcas");
+      await drop("Elev.setika");
       const ask = dialog("Lagre endringene?");
       await ask.waitFor();
       await ask.getByRole("button", { name: "Avbryt", exact: true }).click();
       await t.idle();
       assert.equal((await t.named("b"))?.text, "b = 1", "dokumentet er beholdt");
       assert.equal(await t.named("a"), undefined, "ingenting åpnet");
-      await drop("Elev.skcas");
+      await drop("Elev.setika");
       await ask.waitFor();
       await ask.getByRole("button", { name: "Ikke lagre", exact: true }).click();
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "a etter Ikke lagre");
@@ -870,16 +870,16 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     it("åpner den slippede filen slik den er etter Lagre i spørsmålet, ikke slik den var ved slippet", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "Elev.skcas" });
+      await fs({ next: "Elev.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("Elev").waitFor();
       await t.menu("Ny");
       await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
-      await drop("Elev.skcas", { withHandle: true });
+      await drop("Elev.setika", { withHandle: true });
       await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra den slippede filen");
       await t.idle();
       await t.type("c = 1");
-      await drop("Elev.skcas", { withHandle: true });
+      await drop("Elev.setika", { withHandle: true });
       const ask = dialog("Lagre endringene?");
       await ask.waitFor();
       await ask.getByRole("button", { name: "Lagre", exact: true }).click();
@@ -891,11 +891,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.deepEqual(await shown(), saved, "ikke den gamle versjonen vist som lagret");
     });
 
-    it("åpner ingenting når det slippes en annen fil enn .skcas, og sier hvorfor", async () => {
+    it("åpner ingenting når det slippes en annen fil enn .setika, og sier hvorfor", async () => {
       await noQuestion();
       await t.type("a = 5");
       assert.equal(await drop("tall.csv", { text: "1;2\n3;4" }), true, "slippet stoppes likevel");
-      await t.page.getByText(/Bare SkoleCAS-dokumenter \(\.skcas\) kan slippes her/).waitFor();
+      await t.page.getByText(/Bare Setika-dokumenter \(\.setika\) kan slippes her/).waitFor();
       assert.equal((await t.named("a"))?.text, "a = 5");
     });
 
@@ -924,13 +924,13 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       const failures = [
         {
           label: "skrivefeil",
-          change: { next: "Feil.skcas", failWrite: "Disken er full" },
-          message: /kunne ikke skrive til «Feil\.skcas»: Disken er full/,
+          change: { next: "Feil.setika", failWrite: "Disken er full" },
+          message: /kunne ikke skrive til «Feil\.setika»: Disken er full/,
         },
         {
           label: "uten tillatelse",
-          change: { next: "Feil.skcas", failWrite: null, denyWrite: true },
-          message: /ga ikke SkoleCAS lov til å skrive til «Feil\.skcas»/,
+          change: { next: "Feil.setika", failWrite: null, denyWrite: true },
+          message: /ga ikke Setika lov til å skrive til «Feil\.setika»/,
         },
       ];
       for (const { label, change, message } of failures) {
@@ -966,7 +966,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await receipt("Feil").waitFor();
       await t.idle();
       assert.equal((await fs()).picks.length, 1, "dialogen bare første gang");
-      assert.deepEqual((await fs()).writes, ["Feil.skcas"]);
+      assert.deepEqual((await fs()).writes, ["Feil.setika"]);
       assert.deepEqual(await shown(), saved);
     });
 
@@ -975,7 +975,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     it("lagrer til samme fil etter en ny motor bare når kopien er av dokumentet", async () => {
       await noQuestion();
       await t.type("a = 5");
-      await fs({ next: "A.skcas" });
+      await fs({ next: "A.setika" });
       await t.page.keyboard.press("Control+s");
       await receipt("A").waitFor();
       await t.idle();
@@ -1079,7 +1079,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.page.getByRole("textbox", { name: "Fag", exact: true }).fill("Matematikk R1");
     // Ingen kall underveis, men tidtakeren har ikke sendt utkastet ennå.
     const unsent = await t.page.evaluate(async () => {
-      await window.__skolecasIdle();
+      await window.__setikaIdle();
       const event = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(event);
       return event.defaultPrevented;
@@ -1170,10 +1170,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     const saved = t.page.waitForEvent("download");
     await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
     const file = await saved;
-    assert.equal(file.suggestedFilename(), "SkoleCAS-kopi.skcas");
+    assert.equal(file.suggestedFilename(), "Setika-kopi.setika");
     const question = dialog.getByText("Ble filen lagret?");
     await question.waitFor();
-    await t.until(() => savedAs("SkoleCAS-kopi.skcas", "7,8,9"), "kopien ble lagret med innholdet");
+    await t.until(() => savedAs("Setika-kopi.setika", "7,8,9"), "kopien ble lagret med innholdet");
     // Siden vet ikke om lagringen ble avbrutt: Esc og Nei forkaster ingenting.
     await t.page.keyboard.press("Escape");
     await question.waitFor();
@@ -1232,11 +1232,11 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await dialog.getByText("Ble filen lagret?").waitFor();
     await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
-    const bytes = readFileSync(join(t.work, "SkoleCAS-kopi.skcas"));
+    const bytes = readFileSync(join(t.work, "Setika-kopi.setika"));
     assert.ok(bytes.length > 3, "filen er et dokument");
     assert.equal([...bytes].join(), copy.join(), "filen er kopien motoren tok");
     // Filen åpnes i den nye (tomme) motoren, og raden til eleven er der.
-    await t.rpc("test_set_dialog_path", { name: "SkoleCAS-kopi.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "Setika-kopi.setika" });
     await t.rpc("open", {});
     await t.until(
       async () => (await t.casRows())[0]?.output?.text === "a = 5",

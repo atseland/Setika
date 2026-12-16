@@ -32,7 +32,7 @@ describe("Språkbytte", () => {
   }
 
   it("oversetter et varsel som står framme, og navnet på dokumentet", async () => {
-    await t.rpc("test_set_dialog_path", { name: "finnes-ikke.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "finnes-ikke.setika" });
     await t.page.keyboard.press("Control+o");
     const notice = t.page.getByRole("alert");
     await notice.getByText(/^Kunne ikke åpne: Kunne ikke lese eller skrive/).waitFor();

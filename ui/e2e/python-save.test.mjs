@@ -23,7 +23,7 @@ async function reject() {
 test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utkastet", async () => {
   await reject();
   assert.match(await page().locator(".python-file-state").innerText(), /Ikke lagret/);
-  await app.rpc("test_set_dialog_path", { name: "py.skcas" });
+  await app.rpc("test_set_dialog_path", { name: "py.setika" });
   await page().keyboard.press("Control+s");
   await errorToast()
     .filter({ hasText: /Kunne ikke lagre/ })
@@ -35,7 +35,7 @@ test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utka
       .count(),
     0,
   );
-  assert.notEqual(await page().title(), "py – SkoleCAS");
+  assert.notEqual(await page().title(), "py – Setika");
   // Utkastet er ikke borte, og dokumentet har fortsatt ikke noe program.
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
   assert.equal((await app.rpc("python_code")).text, "");
@@ -55,7 +55,7 @@ test("«Ny» venter også: dokumentet byttes ikke mens utkastet er avvist", asyn
  * bruk (se `on_close` i src-tauri/src/lib.rs). */
 const closeVerified = () =>
   page().evaluate(() =>
-    window.dispatchEvent(new CustomEvent("skolecas:close-requested", { detail: { verify: true } })),
+    window.dispatchEvent(new CustomEvent("setika:close-requested", { detail: { verify: true } })),
   );
 const askDialog = () => page().getByRole("dialog", { name: "Lagre endringene?" });
 
@@ -83,7 +83,7 @@ test("lukking rett etter første tastetrykk: utkastet sendes først, og spørsm�
   await askDialog().waitFor();
   assert.equal((await app.rpc("document_state")).dirty, true);
   assert.match((await app.rpc("python_code")).text, /#$/);
-  await app.rpc("test_set_dialog_path", { name: "rask.skcas" });
+  await app.rpc("test_set_dialog_path", { name: "rask.setika" });
   await askDialog().getByRole("button", { name: "Lagre …", exact: true }).click();
   await askDialog().waitFor({ state: "detached" });
   assert.equal((await app.rpc("document_state")).dirty, false);
@@ -100,7 +100,7 @@ test("lukking uten noe som venter: vinduet lukkes uten spørsmål", async () => 
 
 test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke forrige versjon", async () => {
   await reject();
-  await app.rpc("test_set_dialog_path", { name: "lukk.skcas" });
+  await app.rpc("test_set_dialog_path", { name: "lukk.setika" });
   await closeVerified();
   await askDialog().getByRole("button", { name: "Lagre …", exact: true }).click();
   await askDialog()
@@ -108,7 +108,7 @@ test("lukking: et avvist utkast regnes som ulagret, og «Lagre» lagrer ikke for
     .filter({ hasText: /Kunne ikke lagre/ })
     .waitFor();
   assert.ok(await askDialog().isVisible());
-  assert.notEqual(await page().title(), "lukk – SkoleCAS");
+  assert.notEqual(await page().title(), "lukk – Setika");
   assert.equal((await app.rpc("python_code")).text, "");
   await askDialog().getByRole("button", { name: "Avbryt" }).click();
 });
@@ -119,9 +119,9 @@ test("når eleven retter opp, lagres det som vanlig", async () => {
   await page().locator(".python-panel:not([data-rejected])").waitFor({ timeout: 20_000 });
   assert.match(await page().locator(".python-file-state").innerText(), /Sikkerhetskopiert|Lagret/);
   assert.equal(await errorToast().count(), 0);
-  await app.rpc("test_set_dialog_path", { name: "py.skcas" });
+  await app.rpc("test_set_dialog_path", { name: "py.setika" });
   await page().keyboard.press("Control+s");
-  await app.until(async () => (await page().title()) === "py – SkoleCAS", "lagringen");
+  await app.until(async () => (await page().title()) === "py – Setika", "lagringen");
   assert.equal((await app.rpc("python_code")).text, "print(42)");
 });
 

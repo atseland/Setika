@@ -7,5 +7,5 @@ import { EXAM_MODE_ENABLED as EXAM_MODE_IN_ENGINE } from "../generated/contract"
  * skjult, og listene over verktøy har ingen egne. */
 export const CUSTOM_TOOLS_ENABLED: boolean = false;
 
-/** Eksamensmodus. Flagget eies av motoren (`EXAM_MODE_ENABLED` i skolecas-api/src/contract.rs). */
+/** Eksamensmodus. Flagget eies av motoren (`EXAM_MODE_ENABLED` i setika-api/src/contract.rs). */
 export const EXAM_MODE_ENABLED: boolean = EXAM_MODE_IN_ENGINE;

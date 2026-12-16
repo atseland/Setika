@@ -170,7 +170,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(5, "x + 1");
     await t.until(async () => (await outputs())[4] === "6", "x er definert");
 
-    await t.rpc("test_set_dialog_path", { name: "tolkning.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "tolkning.setika" });
     await t.rpc("save", { saveAs: true });
     await t.rpc("new_document", {});
     await t.rpc("open", {});

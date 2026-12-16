@@ -1,5 +1,5 @@
 // Besvarelsen (docs/besvarelse.md, B9 fase 3): elevens svar per deloppgave, ●/○ per rad og
-// utsnittet til figurene. Motoren eier alt (crates/skolecas-api/src/assignments/answers.rs); her ligger bare
+// utsnittet til figurene. Motoren eier alt (crates/setika-api/src/assignments/answers.rs); her ligger bare
 // utkastene som ikke er sendt ennå.
 //
 // Å miste elevens svartekst er den verste feilen i denne funksjonen. Et utkast sendes litt etter at

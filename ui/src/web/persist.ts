@@ -22,13 +22,13 @@ const SWEEP_EVERY_MS = 60 * 1000;
 /** Så lenge en omlastet side venter på at den forrige siden slipper låsen. */
 const RELOAD_WAIT_MS = 2000;
 
-const DB_NAME = "skolecas-web";
+const DB_NAME = "setika-web";
 const STORE = "copies";
-const TAB_KEY = "skolecas.tab";
-const CLOSED_PREFIX = "skolecas.closed.";
-const LOCK_PREFIX = "skolecas-tab-";
-/** `skolecas.hidden.<nøkkel>`: `savedAt` til versjonen av en forlatt kopi som ikke skal tilbys mer. */
-const HIDDEN_PREFIX = "skolecas.hidden.";
+const TAB_KEY = "setika.tab";
+const CLOSED_PREFIX = "setika.closed.";
+const LOCK_PREFIX = "setika-tab-";
+/** `setika.hidden.<nøkkel>`: `savedAt` til versjonen av en forlatt kopi som ikke skal tilbys mer. */
+const HIDDEN_PREFIX = "setika.hidden.";
 /** Markøren til en fane som lever: like lang som tidsstemplet, så det får plass også i et fullt lager. */
 const ALIVE = "0".repeat(13);
 

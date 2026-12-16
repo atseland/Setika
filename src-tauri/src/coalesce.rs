@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 
 use serde_json::Value;
-use skolecas_api::contract::{READ_COMMANDS, SUPERSEDABLE_COMMANDS, SUPERSEDABLE_READS};
+use setika_api::contract::{READ_COMMANDS, SUPERSEDABLE_COMMANDS, SUPERSEDABLE_READS};
 
 /// Én motorkommando i kø, med dem som venter på svaret.
 pub struct Job<R> {

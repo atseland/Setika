@@ -120,7 +120,7 @@ hører til den delappen. Verktøylisten er enklere enn Classic sin fulle verktø
 - Skjermtastatur og forslag er god hjelp, men kommandolinje for raske kommandoer mangler.
 - Stor avhengighet av konto/skylagring for deling og Assign; lokal bruk er mindre tydelig.
 
-## Det beste fra Suite som SkoleCAS skal ta med (prioritert)
+## Det beste fra Suite som Setika skal ta med (prioritert)
 
 1. **Tydelig app-velger (delapp) i headeren**, med hver delapp som et forhåndsvalgt oppsett. Enkelt for elever.
 2. **Sidebar med få ikoner** for å slå av/på paneler (Algebra, Tools, Table, Spreadsheet), slik at lerretet
@@ -135,8 +135,8 @@ hører til den delappen. Verktøylisten er enklere enn Classic sin fulle verktø
 10. **Eget oppsett for Sannsynlighet og Kalkulator** der det gir mening.
 
 **Ikke overta:** fast delt header med lilla Assign/Sign in-knapper og skylagring som forutsetning for bruk.
-Dette er produktets forretningsmodell, ikke et prinsipp for læring. SkoleCAS skal ha lokal lagring
-(`.skcas`) som standard.
+Dette er produktets forretningsmodell, ikke et prinsipp for læring. Setika skal ha lokal lagring
+(`.setika`) som standard.
 
 ---
 

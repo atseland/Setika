@@ -1,4 +1,4 @@
-// Kommandoene for egne verktøy (crates/skolecas-api/src/custom_tools.rs).
+// Kommandoene for egne verktøy (crates/setika-api/src/custom_tools.rs).
 import { call } from "./transport";
 import type { ToolPart, CustomTool, Shelves, Candidate, NewTool } from "../generated/dto";
 export type { ToolPart, CustomTool, Shelves, Candidate, NewTool };

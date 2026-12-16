@@ -9,14 +9,14 @@
 //! - Linux: WebKitGTK `WebKitPrintOperation` til GTK sin «skriv til fil»-skriver, uten dialog.
 //!
 //! Utskriften går til en midlertidig fil; motoren skriver den til brukerens sti
-//! (`skolecas_api::files`), så en utskrift som feiler, aldri ødelegger en fil som fantes.
+//! (`setika_api::files`), så en utskrift som feiler, aldri ødelegger en fil som fantes.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use skolecas_api::{Message, msg};
+use setika_api::{Message, msg};
 
 /// Lengste tid en utskrift får. Den tar et sekund eller to; henger webviewen, gir vi opp å vente.
 const PRINT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -41,7 +41,7 @@ const PDF_NAME: &str = "utskrift.pdf";
 /// før appen ble avsluttet) slettes først: bare PDF-en vår, og mappen når den da er tom, så noe
 /// annet med et likt navn aldri går tapt. Andre brukeres har vi ikke lov til å slette.
 fn temp_dir_in(base: &Path) -> std::io::Result<tempfile::TempDir> {
-    const PREFIX: &str = "skolecas-utskrift-";
+    const PREFIX: &str = "setika-utskrift-";
     let mine = format!("{PREFIX}{}-", std::process::id());
     if let Ok(entries) = std::fs::read_dir(base) {
         for entry in entries.flatten() {
@@ -160,7 +160,7 @@ mod macos {
     use objc2_foundation::{NSSize, NSString, NSURL};
     use objc2_web_kit::WKWebView;
 
-    use skolecas_api::msg;
+    use setika_api::msg;
 
     use super::Job;
 
@@ -171,7 +171,7 @@ mod macos {
         // SAFETY: NSObject har ingen krav til underklasser, og klassen har ingen `Drop`.
         #[unsafe(super(NSObject))]
         #[thread_kind = MainThreadOnly]
-        #[name = "SkoleCASPrintDone"]
+        #[name = "SetikaPrintDone"]
         struct PrintDone;
 
         impl PrintDone {
@@ -258,7 +258,7 @@ mod macos {
 #[cfg(windows)]
 mod webview2 {
     use ::windows::core::{HSTRING, Interface};
-    use skolecas_api::msg;
+    use setika_api::msg;
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_7, ICoreWebView2Environment6,
     };
@@ -291,7 +291,7 @@ mod webview2 {
     fn print_to_pdf(
         webview: &tauri::webview::PlatformWebview,
         path: &HSTRING,
-        done: impl FnOnce(Result<(), skolecas_api::Message>) + 'static,
+        done: impl FnOnce(Result<(), setika_api::Message>) + 'static,
     ) -> ::windows::core::Result<()> {
         // SAFETY: COM-kall på hovedtråden mot webviewen tauri eier.
         unsafe {
@@ -310,8 +310,8 @@ mod webview2 {
             let handler = PrintToPdfCompletedHandler::create(Box::new(move |result, ok| {
                 let outcome = match result {
                     Ok(()) if ok => Ok(()),
-                    Ok(()) => Err(skolecas_api::msg!("export.pdfPrintFailed")),
-                    Err(e) => Err(skolecas_api::msg!("export.pdfFailed", text = e.to_string())),
+                    Ok(()) => Err(setika_api::msg!("export.pdfPrintFailed")),
+                    Err(e) => Err(setika_api::msg!("export.pdfFailed", text = e.to_string())),
                 };
                 if let Some(done) = done.take() {
                     done(outcome);
@@ -329,7 +329,7 @@ mod webkitgtk {
     use std::rc::Rc;
 
     use gtk::{PageOrientation, PageSetup, PaperSize, PrintSettings, Unit, glib};
-    use skolecas_api::msg;
+    use setika_api::msg;
     use webkit2gtk::{PrintOperation, PrintOperationExt};
 
     use super::Job;
@@ -385,14 +385,14 @@ mod tests {
     fn the_print_folder_is_private_and_never_shared_with_another_user() {
         let base = tempfile::tempdir().unwrap();
         // Mappen en annen bruker på maskinen har laget: den kan leses, men ikke skrives i.
-        let others = base.path().join("skolecas-pdf");
+        let others = base.path().join("setika-pdf");
         fs::create_dir(&others).unwrap();
         fs::set_permissions(&others, fs::Permissions::from_mode(0o555)).unwrap();
-        let leftover = base.path().join("skolecas-utskrift-0-gammel");
+        let leftover = base.path().join("setika-utskrift-0-gammel");
         fs::create_dir(&leftover).unwrap();
         fs::write(leftover.join(PDF_NAME), b"x").unwrap();
         // En mappe med et likt navn og annet innhold er ikke vår å slette.
-        let kept = base.path().join("skolecas-utskrift-mine");
+        let kept = base.path().join("setika-utskrift-mine");
         fs::create_dir(&kept).unwrap();
         fs::write(kept.join("notater.txt"), b"x").unwrap();
 

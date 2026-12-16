@@ -118,9 +118,9 @@ describe("Oppgavefaner", () => {
 
   it("lagre og åpne gir alle oppgavene tilbake", async () => {
     await twoTasks();
-    await t.rpc("test_set_dialog_path", { name: "oppgaver.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "oppgaver.setika" });
     await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()) === "oppgaver – SkoleCAS", "lagringen");
+    await t.until(async () => (await t.page.title()) === "oppgaver – Setika", "lagringen");
     await t.menu("Ny");
     await t.until(
       async () => (await names()).length === 1 && (await f()) === undefined,

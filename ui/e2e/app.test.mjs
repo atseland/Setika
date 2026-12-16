@@ -10,7 +10,7 @@ let t;
 const WHOLE_PIXELS = BROWSER === "webkit";
 const SLACK = WHOLE_PIXELS ? 1.5 / 60 : 0.005;
 
-describe("SkoleCAS i nettleseren", () => {
+describe("Setika i nettleseren", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
@@ -306,10 +306,10 @@ describe("SkoleCAS i nettleseren", () => {
     await t.idle();
     assert.equal((await t.rpc("document_state")).dirty, true);
 
-    await t.rpc("test_set_dialog_path", { name: "rundtur.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "rundtur.setika" });
     await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()) === "rundtur – SkoleCAS", "lagringen");
-    assert.ok(existsSync(join(t.work, "rundtur.skcas")));
+    await t.until(async () => (await t.page.title()) === "rundtur – Setika", "lagringen");
+    assert.ok(existsSync(join(t.work, "rundtur.setika")));
 
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
@@ -336,15 +336,15 @@ describe("SkoleCAS i nettleseren", () => {
   it("lagrer fra spørsmålet når vinduet lukkes", async () => {
     await t.type("a = 3");
     const ask = t.page.getByRole("dialog", { name: "Lagre endringene?" });
-    await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("skolecas:close-requested")));
+    await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("setika:close-requested")));
     // Avbrytes filvelgeren, blir spørsmålet stående.
     await ask.getByRole("button", { name: "Lagre …", exact: true }).click();
     await t.idle();
     assert.ok(await ask.isVisible());
-    await t.rpc("test_set_dialog_path", { name: "lukket.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "lukket.setika" });
     await ask.getByRole("button", { name: "Lagre …", exact: true }).click();
     await ask.waitFor({ state: "detached" });
-    assert.ok(existsSync(join(t.work, "lukket.skcas")));
+    assert.ok(existsSync(join(t.work, "lukket.setika")));
     assert.equal((await t.rpc("document_state")).dirty, false);
   });
 
@@ -403,7 +403,7 @@ describe("SkoleCAS i nettleseren", () => {
       await t.app("3D");
       assert.equal(await current(), "3D");
       await t.type("a = 1");
-      await t.rpc("test_set_dialog_path", { name: "rom.skcas" });
+      await t.rpc("test_set_dialog_path", { name: "rom.setika" });
       assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
       await newDocument();
       await t.until(async () => (await current()) === "2D", "2D etter «Nytt»");

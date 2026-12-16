@@ -2,12 +2,12 @@
 
 > Status: det prototypen viste, er bygget inn i appen: kjøringen i `ui/src/python/`, delt minne i `shared.ts`, CSP i `src-tauri/tauri.conf.json` og selvtesten i `src-tauri/src/selftest.rs`. `spike/tauri` finnes ikke i dette repoet. Windows og Linux er ikke testet her.
 
-> Prototypen `spike/tauri` ble liggende i SkolePy-repoet og er ikke med i SkoleCAS. Teksten beholdes
+> Prototypen `spike/tauri` ble liggende i SkolePy-repoet og er ikke med i Setika. Teksten beholdes
 > fordi den dokumenterer hva som ble bekreftet om WKWebView, CSP og delt minne. Selvtesten i den
 > ekte appen står i `python-selvtest.md`.
 
 `spike/tauri` er en liten Tauri 2-app som kjører den ekte Python-kjøringen fra `ui/src/python/` i
-systemets webview, med samme type CSP som SkoleCAS. Nettsiden kjører en selvtest og sender
+systemets webview, med samme type CSP som Setika. Nettsiden kjører en selvtest og sender
 resultatet til Rust, som skriver det til terminalen og avslutter. Ingen inndata sendes til
 skrivebordet.
 
@@ -45,7 +45,7 @@ Nettsiden bygges inn i binærfila ved kompilering: bygg `spike/tauri` på nytt f
    Delt WebAssembly-minne virker likevel og gir samme type buffer, så `shared.ts` bruker det som
    reserve. Den synkrone XHR-kanalen til Rust var plan B og trengs ikke.
 2. **Skjulte vinduer strupes.** Med `"visible": false` hang lasting av store filer (Pyodide, pakker)
-   tilfeldig. Med synlig vindu gikk alt gjennom hver gang. I SkoleCAS er vinduet alltid synlig, men
+   tilfeldig. Med synlig vindu gikk alt gjennom hver gang. I Setika er vinduet alltid synlig, men
    Python bør ikke startes i bakgrunnen før delappen faktisk vises.
 3. **Windows (WebView2) og Linux (WebKitGTK) er ikke testet ennå.** WebView2 er Chromium og har
    `SharedArrayBuffer` når vinduet er isolert; WebKitGTK oppfører seg trolig som WKWebView. Kjør

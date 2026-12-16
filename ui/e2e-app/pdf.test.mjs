@@ -71,7 +71,7 @@ const inputs = async () => (await engine("cas_rows")).map((r) => r.input);
 describe("besvarelsen som PDF i den ekte appen", () => {
   before(
     async () => {
-      out = mkdtempSync(path.join(tmpdir(), "skolecas-pdf-"));
+      out = mkdtempSync(path.join(tmpdir(), "setika-pdf-"));
       app = await startApp();
       b = app.browser;
     },
@@ -232,7 +232,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
   });
 
   it("lagrer to oppgaver og åpner dem igjen, med toppteksten", async () => {
-    const saved = path.join(out, "to oppgaver.skcas");
+    const saved = path.join(out, "to oppgaver.setika");
     await nextPath(saved);
     assert.deepEqual(await file("save", { saveAs: true }), { ok: { done: true } });
     await engine("new_document");

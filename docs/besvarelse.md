@@ -8,7 +8,7 @@ git-historien: `git show f060d70d:docs/design/besvarelse/hele-ui.html`. Appen og
 
 ## Målet
 På eksamen har eleven mange oppgaver. I dag tar eleven skjermbilder fra GeoGebra, limer dem inn i
-Word og skriver svaret per deloppgave under bildet («i rad 3 ser vi at …»). SkoleCAS skal la eleven
+Word og skriver svaret per deloppgave under bildet («i rad 3 ser vi at …»). Setika skal la eleven
 regne som før, se besvarelsen underveis, skrive det som mangler, og levere alt som én PDF. Brukerens
 ord: eleven skal få det de trenger for å svare, ikke et system de må vedlikeholde.
 
@@ -56,7 +56,7 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - Følger: automatisk oppsett er greit; svarteksten er elevens egen (ingen forslag, ingen KI, Q7);
   besvarelsen viser det CAS faktisk gjorde, og loggen kan legges ved (Q8).
 - Ikke lest: vurderingskriteriene i eksamensveiledningen og hjelpemiddelmodellen for matematikk i
-  2027. Den siste avgjør om SkoleCAS er tillatt på eksamen, og er den største risikoen.
+  2027. Den siste avgjør om Setika er tillatt på eksamen, og er den største risikoen.
 
 ## Agentens forslag P1–P6 (2026-12-10)
 Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av brukeren 2026-12-10
@@ -116,7 +116,7 @@ sjekket i den ekte appen.
   alle oppgavene.
 - **Fase 2: Merker (P3, P6).** `b)` vises som overskrift i CAS-loggen, <kbd>Alt</kbd>+<kbd>D</kbd> setter
   inn neste, og dobbelt merke gir melding. Bygget 2026-12-10 (grenen `t3/cas-subtask-markers`): regelen for merket,
-  grupperingen og neste bokstav står i `skolecas-api/src/assignments/subtasks.rs`; `Session::subtasks` gir
+  grupperingen og neste bokstav står i `setika-api/src/assignments/subtasks.rs`; `Session::subtasks` gir
   grupperingen til fase 3 (også i `ui_snapshot` som `subtasks`). Agentens valg: merket teller som
   rad i nummereringen (som i skissene, så `$n` er uendret); neste bokstav er den etter den høyeste
   som er brukt i 2D og 3D (som `p3-merker.html`; den fjernede helskissen teller bokstavene, som gir en bokstav
@@ -149,7 +149,7 @@ sjekket i den ekte appen.
     tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
     2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
     skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
-    (`Construction::graph_frame`, regelen i `skolecas-api/src/render/view_fit.rs`). Funksjoner uten
+    (`Construction::graph_frame`, regelen i `setika-api/src/render/view_fit.rs`). Funksjoner uten
     definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
     uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
     punktene innenfor samme område (er alle utenfor ±10, som `1000/x`, brukes de nærmeste).
@@ -188,7 +188,7 @@ sjekket i den ekte appen.
   `cas_log_attached` i dokumentet; se ARCHITECTURE.md «Besvarelsen»). Agentens valg, ikke vedtatt
   av brukeren:
   - Utskriften (`src-tauri/src/pdf.rs`) ligger i skallet, men `export_pdf` er en rad i tabellen i
-    `skolecas-api/src/storage/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
+    `setika-api/src/storage/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
     (`FileCommand::begin`, dialogen logges gjennom `Watched`) og skrivingen
     (`appdata::write`) er de samme som for andre filer. I eksamensmodus er eksporten tillatt som
     lagring; utskriftspanelet vises aldri. Motoren sjekker at revisjonen er den grensesnittet la ut
@@ -364,14 +364,14 @@ ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering import
 ## Innlevering i EPS
 
 [Udirs veiledning for eksamen](https://www.udir.no/eksamen-og-prover/eksamen/administrere-eksamen/)
-oppgir blant annet PDF, DOCX og GGB som tillatte filtyper. SkoleCAS-formatet er ikke oppført.
+oppgir blant annet PDF, DOCX og GGB som tillatte filtyper. Setika-formatet er ikke oppført.
 Ved besvarelse utenfor systemet anbefaler Udir én samlet PDF. Besvarelsen skal være anonym.
 Kontrollert 2026-12-12. Ingen fil ble levert til EPS.
 
 ## Kontroll av PDF
 
 U3 og U4 dekkes av `besvarelse-pdf.test.mjs` og `e2e-app/pdf.test.mjs` for valg av forhåndsvisning,
-topptekst og eksport. Rust-testene i `skolecas-api/tests/it/delivery.rs` prøver blank første utskrift, ny utskrift
+topptekst og eksport. Rust-testene i `setika-api/tests/it/delivery.rs` prøver blank første utskrift, ny utskrift
 og vern av eksisterende fil ved feil. Mac-testen teller faktiske utskriftsforsøk i testbygget. Direkte eksport fra Arbeid og eksport
 etter forhåndsvisning starter hver sin app. Begge ga lesbar tekst på første forsøk, også før
 endringen som lar WebKit tegne ferdig etter at utskriftsstilen er lagt inn. Den tidligere

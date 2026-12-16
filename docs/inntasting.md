@@ -50,7 +50,7 @@ Gjelder CAS-raden og kalkulatoren. Regnearket beholder Excel-navnene, men regner
 - **A4.** Trekantmedianen heter bare `Medianlinje`/`TriangleMedian`. `Median` er bare statistikk.
 - **A5.** `Lengde` er bare geometrisk lengde. Antall elementer heter `Antall`. `Antall`, `Kvartil1` og `Kvartil3` finnes også for lister.
 - **A6.** En form som ikke finnes, gir en feilmelding med riktig skrivemåte, aldri et stille uregnet kall. `Maks` er ikke funksjonsmaksimum (det er `Toppunkt`).
-- **A7.** Én eier per regning: CAS eier eksakte svar, `skolecas-num` desimalsvar. Regnearket og rekkeutvidelsen i geo kaller den felles koden.
+- **A7.** Én eier per regning: CAS eier eksakte svar, `setika-num` desimalsvar. Regnearket og rekkeutvidelsen i geo kaller den felles koden.
 - Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand` osv.) beholdes.
 
 Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` og `Varians` (deler på n), `UtvalgStandardavvik` og `VariansUtvalg` (deler på n − 1) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte.
@@ -58,7 +58,7 @@ Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Me
 **Brukerens valg O1 (E31, 2026-12-12).** Komma skiller fortsatt argumenter. CAS og kalkulatoren viser svaret og et klikkbart forslag når to tall i en slik kommando står tett rundt kommaet. `Sum(2,5, 4)` gir 11 og forslaget `Sum(2.5, 4)`. Etter klikk gir det 6.5. `Sum(2, 5, 4)` gir 11 uten forslag. Forslaget gjelder ikke komma inni lister, koordinater eller indeksgrenser etter semikolon, bortsett fra hintet for et par i tabellen over (A1, 2026-12-15).
 
 ## Delt forskrift: modell K2 (bruker)
-Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden fra P1. `Node` i skolecas-cas endres ikke.
+Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden fra P1. `Node` i setika-cas endres ikke.
 
 - **Lagring (forslag).** `Expr::Assign.domain: Option<Box<Expr>>` erstattes av `pieces: Vec<Piece>`, der `Piece { value: Expr, condition: Option<Expr> }`.
   - Én bit uten betingelse er en vanlig funksjon. Én bit med betingelse er P1.
@@ -113,10 +113,10 @@ Delte filer har én eier per bølge (CLAUDE.md). Parseren og `Expr` er delt av a
 - `Løs` på lineære sett med parametre gir generelt svar og unntakstilfellene i `når`-form: `{x = 2/(a+1), y = 2/(a+1)} når a ≠ −1`, `{} når a = −1`. Nullrader (`0 = a − 2`) gir `{} når a ≠ 2` og løsningen med fri ukjent når a = 2.
 - Fri ukjent vises uttrykt ved den andre ukjente (`x = 2 − y`), ikke med ny parameter t.
 - Ikke-lineære sett: bare der unntaksverdiene kan finnes eksakt, ellers melding som i dag.
-- Bygget i `crates/skolecas-cas/src/solve/cases.rs`: tilfellene danner en oppdeling (`a = 2`, så `a ≠ 2 og b = 1`), frie ukjente er de siste i rekkefølgen etter `;`, maks 24 tilfeller (ellers melding `cas.tooManyCases`). Ikke-lineære sett får unntakstilfeller bare for divisorer med eksakte røtter; ellers står bare betingelsene som før.
+- Bygget i `crates/setika-cas/src/solve/cases.rs`: tilfellene danner en oppdeling (`a = 2`, så `a ≠ 2 og b = 1`), frie ukjente er de siste i rekkefølgen etter `;`, maks 24 tilfeller (ellers melding `cas.tooManyCases`). Ikke-lineære sett får unntakstilfeller bare for divisorer med eksakte røtter; ellers står bare betingelsene som før.
 
 ### Visning og én likning (bruker, 2026-12-07; utført)
-- Svar med flere tilfeller (ulike betingelser, alle med `når`) vises i latex som klamme med én rad per tilfelle (`cases_block` i `skolecas-expr/src/latex.rs`, brukt av `condition.rs`). Teksten (`answer`) har fortsatt én linje. Flere løsninger under samme betingelse (`x = -√a når a ≥ 0, x = √a når a ≥ 0`, hver for seg slik at `Element($1, 2)` er forutsigbar) og unioner (`x = 0, x = √a når a ≥ 0`) er ikke tilfeller og vises som før.
+- Svar med flere tilfeller (ulike betingelser, alle med `når`) vises i latex som klamme med én rad per tilfelle (`cases_block` i `setika-expr/src/latex.rs`, brukt av `condition.rs`). Teksten (`answer`) har fortsatt én linje. Flere løsninger under samme betingelse (`x = -√a når a ≥ 0, x = √a når a ≥ 0`, hver for seg slik at `Element($1, 2)` er forutsigbar) og unioner (`x = 0, x = √a når a ≥ 0`) er ikke tilfeller og vises som før.
 - Produkt og kvotient av røtter vises under én rot når det er en ekvivalens (`sqrt(2)*sqrt(E/m)` som `sqrt(2*E/m)`, `sqrt(p)/sqrt(q)` som `sqrt(p/q)`): alle radikander i telleren er positive konstanter eller oppgitt ≥ 0, i nevneren > 0. Faktorer som ikke er røtter (`2`, `1/3`) blir utenfor. Bare visning (`joined_roots` i `condition.rs`), per løsning.
 - Alle verdier er løsning: vises som `x ∈ ℝ` for én ukjent og `x, y ∈ ℝ` for flere (kallet `Alle(x, y)`, `condition::ALL`), også med betingelse og for `Løs(x = x)` og `Løs(x^2 + 1 > 0)`.
 - Én likning får full casedrøfting som et sett bare med nøyaktig én parameter, lineær i den ukjente og uten definisjonsbetingelser på den (`Løs(a x = a; x)`; `parametric::linear_cases`, brukerens valg). Med flere parametre (`Løs(p V = n R T; T)`) gis det generelle svaret med betingelser som før. Likningssett drøftes alltid fullt.

@@ -1,5 +1,5 @@
 // Meldingene mellom hovedtråden og Python-workeren. Rammeverksfri, så mappen kan flyttes rett inn
-// i SkoleCAS.
+// i Setika.
 import type { Bounds, PythonSeriesItem } from "../generated/dto";
 
 /** Delt minne for det som må gå synkront mens Python kjører: input() og avbrudd. */

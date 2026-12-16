@@ -1,4 +1,4 @@
-// Regnearket sett fra grensesnittet: kommandoene i crates/skolecas-api/src/panels/{sheet,stats}.rs,
+// Regnearket sett fra grensesnittet: kommandoene i crates/setika-api/src/panels/{sheet,stats}.rs,
 // celleadresser og valgene som overlever at panelet skjules.
 import { createSignal } from "solid-js";
 import { onNewDocument, onPendingEdits } from "../state/documentScope";

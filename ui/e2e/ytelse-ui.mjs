@@ -18,9 +18,9 @@
 // --ut       mappen resultatene skrives til (standard en ny mappe i tmp)
 //
 // Motoren er testserveren bygget i release, så treg Rust ikke dominerer. Den sender motortiden i
-// `Server-Timing` (crates/skolecas-api/examples/e2e_server.rs). Testfilene skrives av
-// `bench_dokument -- --skriv` (middels.skcas: 100 objekter og 10 000 celler; ark.skcas: 10 000
-// celler og en glider; stor.skcas: 5000 objekter og 10 000 celler). CAS-fila med
+// `Server-Timing` (crates/setika-api/examples/e2e_server.rs). Testfilene skrives av
+// `bench_dokument -- --skriv` (middels.setika: 100 objekter og 10 000 celler; ark.setika: 10 000
+// celler og en glider; stor.setika: 5000 objekter og 10 000 celler). CAS-fila med
 // 300 rader lages gjennom motoren første gang.
 //
 // Hvert steg måles fra inndataen. «Synlig» er første tegnede bilde etter kallene før opplesningen
@@ -69,7 +69,7 @@ const variants = [
   ...(values.gammel ? [{ name: "gammel", dist: resolve(values.gammel) }] : []),
   { name: "ny", dist: resolve(values.ny) },
 ];
-const out = values.ut ? resolve(values.ut) : mkdtempSync(join(tmpdir(), "skolecas-ytelse-"));
+const out = values.ut ? resolve(values.ut) : mkdtempSync(join(tmpdir(), "setika-ytelse-"));
 mkdirSync(out, { recursive: true });
 
 // Motoren og testfilene bygges før målingene, så ingen bygging går samtidig med dem.
@@ -80,7 +80,7 @@ function buildRelease() {
       "build",
       "--release",
       "-p",
-      "skolecas-api",
+      "setika-api",
       "--example",
       "e2e_server",
       "--example",
@@ -287,9 +287,9 @@ async function makeCasFile(t) {
       k % 3 === 0 ? `(x + ${k})^2` : k % 3 === 1 ? `${k}x^2 + 2x - ${k}` : `a_{${k}} = ${k}`;
     await t.rpc("cas_eval", { row: k, text, mode: "exact" });
   }
-  await t.rpc("test_set_dialog_path", { name: "cas300.skcas" });
+  await t.rpc("test_set_dialog_path", { name: "cas300.setika" });
   await t.rpc("save", { saveAs: true });
-  copyFileSync(join(t.work, "cas300.skcas"), join(fixtures, "cas300.skcas"));
+  copyFileSync(join(t.work, "cas300.setika"), join(fixtures, "cas300.setika"));
 }
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -316,15 +316,15 @@ const SCENARIOS = {
 
   async apne(t) {
     return [
-      ["åpne middels fil (100 objekter, 10 000 celler)", await openFile(t, "middels.skcas", true)],
-      ["åpne regneark (10 000 celler)", await openFile(t, "ark.skcas", true)],
+      ["åpne middels fil (100 objekter, 10 000 celler)", await openFile(t, "middels.setika", true)],
+      ["åpne regneark (10 000 celler)", await openFile(t, "ark.setika", true)],
     ];
   },
 
   async drag(t) {
-    await openFile(t, "middels.skcas");
+    await openFile(t, "middels.setika");
     const results = [];
-    // P_12 står i (-0.25, -0.25) i middels.skcas (bench_dokument.rs, `document_with`).
+    // P_12 står i (-0.25, -0.25) i middels.setika (bench_dokument.rs, `document_with`).
     const [x, y] = await t.screen(-0.25, -0.25);
     await t.page.mouse.move(x, y);
     results.push(["dra punkt: trykk", await measure(t, () => t.page.mouse.down())]);
@@ -337,9 +337,9 @@ const SCENARIOS = {
   },
 
   async stor(t) {
-    await openFile(t, "stor.skcas");
+    await openFile(t, "stor.setika");
     const results = [];
-    // P_418 står i (-1, -1) i stor.skcas (bench_dokument.rs, `document_with` med 1000 grupper:
+    // P_418 står i (-1, -1) i stor.setika (bench_dokument.rs, `document_with` med 1000 grupper:
     // gruppe g i (0,5 · (g mod 40) − 10, 0,5 · ⌊g / 40⌋ − 6)).
     const [x, y] = await t.screen(-1, -1);
     await t.page.mouse.move(x, y);
@@ -356,7 +356,7 @@ const SCENARIOS = {
   },
 
   async glider(t) {
-    await openFile(t, "ark.skcas");
+    await openFile(t, "ark.setika");
     const results = [];
     const [left, y] = await t.screen(-2, 1);
     // Sporet er 140 piksler fra -5 til 5; knotten står på 1.
@@ -372,7 +372,7 @@ const SCENARIOS = {
   },
 
   async celle(t) {
-    await openFile(t, "ark.skcas");
+    await openFile(t, "ark.setika");
     await t.show("Regneark");
     await t.page.locator('[data-cell="A1"]').waitFor();
     const results = [];
@@ -387,7 +387,7 @@ const SCENARIOS = {
   },
 
   async rulle(t) {
-    await openFile(t, "ark.skcas");
+    await openFile(t, "ark.setika");
     await t.show("Regneark");
     const box = await t.page.locator('[data-cell="C5"]').boundingBox();
     await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -400,7 +400,7 @@ const SCENARIOS = {
   },
 
   async cas(t) {
-    await openFile(t, "cas300.skcas");
+    await openFile(t, "cas300.setika");
     const results = [];
     const field = t.field();
     for (const i of range(steps)) {
@@ -427,7 +427,7 @@ const SCENARIOS = {
   },
 
   async oppgave(t) {
-    await openFile(t, "middels.skcas");
+    await openFile(t, "middels.setika");
     const list = t.page.getByRole("tablist", { name: "Oppgave", exact: true });
     await t.press(t.page.getByRole("button", { name: "Ny oppgave", exact: true }));
     const results = [];
@@ -449,16 +449,16 @@ const SCENARIOS = {
   },
 
   async dokument(t) {
-    await openFile(t, "middels.skcas");
+    await openFile(t, "middels.setika");
     const results = [];
     for (let i = 0; i < 3; i++) {
       results.push([
         "bytte dokument: middels til CAS-fil",
-        await openFile(t, "cas300.skcas", true),
+        await openFile(t, "cas300.setika", true),
       ]);
       results.push([
         "bytte dokument: CAS-fil til middels",
-        await openFile(t, "middels.skcas", true),
+        await openFile(t, "middels.setika", true),
       ]);
     }
     return results;
@@ -616,7 +616,7 @@ const loads = [];
 // CAS-fila lages med den nye utgaven; den er den samme for begge (samme motor). Den tar et par
 // minutter å lage (hver rad tolker radene over på nytt), så den gjenbrukes fra en tidligere kjøring
 // med samme --ut.
-if (!existsSync(join(fixtures, "cas300.skcas"))) {
+if (!existsSync(join(fixtures, "cas300.setika"))) {
   process.env.E2E_DIST = variants.at(-1).dist;
   const t = await start();
   try {

@@ -31,7 +31,7 @@ bare en del av WCAG-kravene og er ingen samsvarserklæring.
 - Landemerker (topptekst, navigasjon, hovedinnhold, navngitte paneler), overskrifter og
   rutenettroller i regnearket.
 
-Beskrivelsene lages i `crates/skolecas-api/src/a11y.rs` og `a11y/speech.rs` (kommandoene `a11y_*`).
+Beskrivelsene lages i `crates/setika-api/src/a11y.rs` og `a11y/speech.rs` (kommandoene `a11y_*`).
 
 ### Syn
 - Standardpaletten for objekter er valgt for fargeblinde (simulert protanopi, deuteranopi og

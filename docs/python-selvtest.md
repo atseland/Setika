@@ -1,21 +1,21 @@
 # Selvtest av Python-delappen i appen
 
 Appen har en selvtestmodus som kjører de samme sjekkene som SkolePy-prototypen (se
-`python-spike-tauri.md`), men i den ekte SkoleCAS-appen, og så akseptscenarioet for «Send til
+`python-spike-tauri.md`), men i den ekte Setika-appen, og så akseptscenarioet for «Send til
 grafikk» gjennom motoren.
 
 ## Hvordan den virker
 
-- `SKOLECAS_SELFTEST=1` slår den på. Appen starter som vanlig med synlig vindu, men
+- `SETIKA_SELFTEST=1` slår den på. Appen starter som vanlig med synlig vindu, men
   datamappa (innstillinger, nylige filer, sikkerhetskopi, perspektiver, verktøybibliotek) er
-  en ny mappe `skolecas-selftest-<pid>-…` i den midlertidige mappa, som slettes ved avslutning. Brukerens egen datamappe røres ikke.
+  en ny mappe `setika-selftest-<pid>-…` i den midlertidige mappa, som slettes ved avslutning. Brukerens egen datamappe røres ikke.
   Selvtesten gjør dessuten `localStorage.setItem/removeItem/clear` om til ingenting.
 - Rust (`src-tauri/src/selftest.rs`) registrerer kommandoene `selftest_config`, `selftest_log` og
   `selftest_report` bare i denne modusen. Grensesnittet (`ui/src/index.tsx`) spør `selftest_config`;
   svarer skallet, lastes `ui/src/selftest/run.ts` med dynamisk import. Ellers lastes den aldri.
 - Resultatet skrives til terminalen, én linje per sjekk (`SELFTEST ok|FEIL navn detalj (tid)`), og
   appen avslutter med kode 0 (alt ok), 1 (en sjekk feilet) eller 2 (tidsavbrudd etter 7 minutter).
-- `SKOLECAS_SELFTEST_HOLD=<sekunder>` lar vinduet stå igjen etter siste sjekk, til skjermbilde.
+- `SETIKA_SELFTEST_HOLD=<sekunder>` lar vinduet stå igjen etter siste sjekk, til skjermbilde.
 - Scenarioet kjører plot og scatter i Python og sender de ekte figurdataene (`FigureData` fra
   `figure`-hendelsen: linjene og punktsettene og aksenes utsnitt) til `python_to_graphics`, samme
   vei som «Send til grafikk»-dialogen.
@@ -26,14 +26,14 @@ Med innebygd grensesnitt (som i utgivelsen; her gjelder Tauris egne COOP/COEP-he
 
 ```sh
 pnpm -C ui install && pnpm -C ui build
-SKOLECAS_SELFTEST=1 cargo run -p skolecas-app --features custom-protocol
+SETIKA_SELFTEST=1 cargo run -p setika-app --features custom-protocol
 ```
 
 Mot Vite-utviklingsserveren (headerne kommer fra `ui/vite.config.ts`):
 
 ```sh
 pnpm -C ui dev                       # i et eget vindu
-SKOLECAS_SELFTEST=1 cargo run -p skolecas-app
+SETIKA_SELFTEST=1 cargo run -p setika-app
 ```
 
 ## Kjøre i GitHub Actions

@@ -79,7 +79,7 @@ mod tests {
     fn the_added_method_answers_what_the_shell_decides() {
         static ALLOW: AtomicBool = AtomicBool::new(false);
         assert!(MAY_QUIT.set(Box::new(|| ALLOW.load(Ordering::SeqCst))).is_ok());
-        let class = ClassBuilder::new(c"SkoleCASQuitTest", objc2::class!(NSObject))
+        let class = ClassBuilder::new(c"SetikaQuitTest", objc2::class!(NSObject))
             .expect("klassen finnes ikke fra før")
             .register();
         assert!(answer_terminate(class));

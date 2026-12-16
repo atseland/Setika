@@ -87,7 +87,7 @@ export default function Header() {
         <div class="topbar-left">
           <h1 class="merke">
             <Logo />
-            SkoleCAS
+            Setika
           </h1>
           <FileMenu />
         </div>

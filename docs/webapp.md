@@ -1,6 +1,6 @@
 # Webappen (W1, fase 1)
 
-SkoleCAS i nettleseren for lærere i åpen beta: samme grensesnitt, motoren som WebAssembly i en Web
+Setika i nettleseren for lærere i åpen beta: samme grensesnitt, motoren som WebAssembly i en Web
 Worker. Siden er statisk og trenger ingen server, og dokumentene blir på maskinen. Fase 1 viser at
 hele appen virker fra et statisk bygg i Chromium, lokalt. Hosting og domene er ikke bestemt.
 Hvordan den er bygget: «Webappen» i [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -13,7 +13,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
 ```
 
 - `build:web` kjører de samme sjekkene som `pnpm build`, så `vite build --mode web --outDir dist-web`
-  og til slutt `ui/scripts/build-web.mjs`: `cargo build -p skolecas-web --target
+  og til slutt `ui/scripts/build-web.mjs`: `cargo build -p setika-web --target
   wasm32-unknown-unknown --profile web` og `wasm-bindgen --target web` inn i `dist-web/engine/`.
 - Det trengs `rustup target add wasm32-unknown-unknown` og wasm-bindgen 0.2.130, som er festet i
   `mise.toml` i rota (samme versjon som craten; `mise install` henter den).
@@ -32,7 +32,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   spørsmålet ved lukking, bekreftet nedlasting og File System Access) og hoppes over utenfor
   webmodus.
 - I webmodus starter `ui/e2e/harness.mjs` `serve-web.mjs` i stedet for testserveren, kaller motoren
-  gjennom `window.__skolecasRpc` i siden, gir filen testen har valgt (`test_set_dialog_path`) til
+  gjennom `window.__setikaRpc` i siden, gir filen testen har valgt (`test_set_dialog_path`) til
   filvelgeren og lagrer nedlastingene i arbeidsmappen. Playwright kan ikke styre dialogene til File
   System Access, så harnessen tar API-et bort, og testene går reserveveien til Firefox og Safari.
   Testene under «File System Access (B19)» i `web.test.mjs` setter inn velgere og filer i minnet.
@@ -92,7 +92,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   Testene under «Åpne med ulagrede endringer (E39)» i `web.test.mjs` har velgere i minnet som krever aktivering
   (klikk eller tast gir én, hver velger bruker den opp); de feiler uten endringen. Aktiveringen er en
   modell (ingen tidsgrense på ca. 5 s), ikke Chromiums egen.
-- **Åpne** uten File System Access (Firefox, Safari) og **import**: `.skcas` med nettleserens
+- **Åpne** uten File System Access (Firefox, Safari) og **import**: `.setika` med nettleserens
   filvelger (`<input type=file>`), også en fil i et format
   appen avviser (meldingen som i appen). Import av CSV, egne verktøy og Python-filer går samme vei,
   men er ikke prøvd. Nettleseren viser velgeren bare like etter et klikk (ca. 5 s i Chromium); er
@@ -100,18 +100,18 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   kallet svarer som ved avbrutt velger, og brukeren får beskjed om å prøve igjen (R2-WEB L1-C-02).
   Av en valgt fil leses høyst `MAX_FILE_BYTES` + 1 byte (40 MiB, den største grensen en
   filkommando har), så motoren avviser en for stor fil uten at hele er lest inn (L5-G-4).
-- **Slipp av en `.skcas` på siden** (T3-C-4, forslag fra implementereren): åpner den som Fil > Åpne,
+- **Slipp av en `.setika` på siden** (T3-C-4, forslag fra implementereren): åpner den som Fil > Åpne,
   med samme eksamensregel og spørsmål om ulagrede endringer (`openDropped` i `ui/src/document/files.ts`).
-  Flere filer gir den første `.skcas`; en annen filtype gir «Bare SkoleCAS-dokumenter … kan slippes her»
+  Flere filer gir den første `.setika`; en annen filtype gir «Bare Setika-dokumenter … kan slippes her»
   (slippet stoppes alltid, ellers forlater nettleseren siden). Mens et spørsmål står, ignoreres slippet.
   Med File System Access gir slippet også håndtaket (`getAsFileSystemHandle`), så Ctrl+S skriver
   tilbake til filen som etter Åpne; uten det spør Lagre hvor. Prøvd med slipp bygd i testen
   (`DataTransfer`) og håndtak i minnet, ikke med en ekte fil dratt fra Finder.
 - **Motoren lastes ikke** (T3-C-6): lastes ikke motoren (nettet falt ut, wasm-filen mangler), sies
-  det én gang («SkoleCAS-motoren ble ikke lastet … last siden på nytt») og alle senere kall svarer
+  det én gang («Setika-motoren ble ikke lastet … last siden på nytt») og alle senere kall svarer
   med samme feil uten å starte nye workere; `engine.crashed` («Du kan arbeide videre») brukes bare
   når en motor som virket, stopper (`unavailable` i `ui/src/web/engine.ts`).
-- **Lagre og Lagre som uten File System Access, og all eksport** (prøvd: `.skcas`, SVG, PNG, grafikk
+- **Lagre og Lagre som uten File System Access, og all eksport** (prøvd: `.setika`, SVG, PNG, grafikk
   som PDF, Markdown og CSV): nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
   Siden får ikke vite om nedlastingen ble lagret. Etter hver lagring av dokumentet (Lagre, Lagre
   som, Ctrl+S og Lagre i spørsmålet før Ny eller Åpne) spør siden derfor «Ble filen lagret?», og
@@ -156,11 +156,11 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 
 | Del | Rolle |
 |---|---|
-| `sessionStorage` `skolecas.tab` | Id-en til fanen. Overlever omlasting, deles ikke med andre faner, dør med fanen. |
-| IndexedDB `skolecas-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
-| Web Lock `skolecas-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
-| `localStorage` `skolecas.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
-| `localStorage` `skolecas.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
+| `sessionStorage` `setika.tab` | Id-en til fanen. Overlever omlasting, deles ikke med andre faner, dør med fanen. |
+| IndexedDB `setika-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
+| Web Lock `setika-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
+| `localStorage` `setika.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
+| `localStorage` `setika.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
 
 *Valget:* IndexedDB alene har ingen fanebinding. `sessionStorage` alene har fanebindingen, men
 bare strenger (dokumentet måtte kodes om, og kvoten er rundt 5 MB mot filgrensen på 32 MiB), og en
@@ -178,7 +178,7 @@ tilbake) slettes kopiene, og ingenting vises. Uten id, eller når en annen side 
 **Kopier fra faner uten lås og uten markør** er *forlatte*: fanen har krasjet, eller nettleseren har
 lagt den bort for å spare minne (Memory Saver), og da kan eleven fortsatt ha den åpen. Derfor sletter
 eller flytter en annen fane dem aldri (F11). De tilbys i dialogen «Gjenopprette arbeid?»
-(`TabRecoveryDialog`) med Gjenopprett, Last ned (`.skcas`), Forkast (med bekreftelse), Ikke nå og Åpne
+(`TabRecoveryDialog`) med Gjenopprett, Last ned (`.setika`), Forkast (med bekreftelse), Ikke nå og Åpne
 en fil. Gjenopprett lager en kopi til denne fanen og skjuler originalen; den vises bare når fanen ikke
 har ulagret arbeid, og går skrivingen ikke (fullt lager), står alt som før. Forkast skjuler bare.
 Kopier uten ulagrede endringer tilbys ikke. Kopier til faner med markør som er eldre enn 60 s
@@ -260,7 +260,7 @@ ekte nettleser.
   `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både uten kall underveis og
   midt i et kall (to ganger innen to sekunder); en ekte panic er ikke prøvd: release-bygget har
   ingen kommando som gir panic, og ingen inntasting som ga stack overflow ble funnet.
-- **Kopien kan ikke bygges opp igjen (E36 (2), R2-WEB L5-C-6):** kan den nye motoren ikke bygge dokumentet fra kopien, starter den tom, og kopien den ikke fikk bygget opp, beholdes for seg (`rescued` i `ui/src/web/engine.ts`; den tomme motorens egne kopier erstatter `latest`, ikke denne). Eleven får dialogen «Dokumentet kunne ikke hentes tilbake» (`RescueDialog`) med «Last ned kopien» (en `.skcas`-fil, `SkoleCAS-kopi.skcas`) og «Forkast kopien». Dialogen kan ikke lukkes med Esc; etter «Last ned kopien» spør dialogen «Ble filen lagret?», for siden får ikke vite om nettleserens lagring ble avbrutt. Bare «Ja, filen er lagret» og «Forkast kopien» forkaster kopien; «Nei» og Esc beholder den. Filen er det motoren ikke fikk lest, så dialogen lover ikke at den kan åpnes igjen. Er det innstillingene som er ødelagt og dokumentet gyldig, åpnes filen (prøvd i `web.test.mjs`). Til eleven har valgt, spør nettleseren ved lukking (`webDirty`). Er det alt en kopi som ventet, står den eldste. Kopien ligger i IndexedDB under fanens id (`<id>/rescue`) og overlever omlasting og krasj; ved neste start tilbys den i samme dialog. Prøvd i `web.test.mjs` med en ødelagt kopi og med en gyldig kopi med ødelagte innstillinger, begge lagt inn av testen; ikke med en ekte kopi motoren selv har laget (ingen kjent utløser).
+- **Kopien kan ikke bygges opp igjen (E36 (2), R2-WEB L5-C-6):** kan den nye motoren ikke bygge dokumentet fra kopien, starter den tom, og kopien den ikke fikk bygget opp, beholdes for seg (`rescued` i `ui/src/web/engine.ts`; den tomme motorens egne kopier erstatter `latest`, ikke denne). Eleven får dialogen «Dokumentet kunne ikke hentes tilbake» (`RescueDialog`) med «Last ned kopien» (en `.setika`-fil, `Setika-kopi.setika`) og «Forkast kopien». Dialogen kan ikke lukkes med Esc; etter «Last ned kopien» spør dialogen «Ble filen lagret?», for siden får ikke vite om nettleserens lagring ble avbrutt. Bare «Ja, filen er lagret» og «Forkast kopien» forkaster kopien; «Nei» og Esc beholder den. Filen er det motoren ikke fikk lest, så dialogen lover ikke at den kan åpnes igjen. Er det innstillingene som er ødelagt og dokumentet gyldig, åpnes filen (prøvd i `web.test.mjs`). Til eleven har valgt, spør nettleseren ved lukking (`webDirty`). Er det alt en kopi som ventet, står den eldste. Kopien ligger i IndexedDB under fanens id (`<id>/rescue`) og overlever omlasting og krasj; ved neste start tilbys den i samme dialog. Prøvd i `web.test.mjs` med en ødelagt kopi og med en gyldig kopi med ødelagte innstillinger, begge lagt inn av testen; ikke med en ekte kopi motoren selv har laget (ingen kjent utløser).
 - **Kopien kan mangle:** lar dokumentet seg ikke lagre (f.eks. over filgrensen på 32 MiB), regner
   motoren videre, og eleven får én melding om at kopien ikke kan tas, med motorens grunn. Den forrige
   kopien står til en ny lykkes. Ikke prøvd i e2e (krever et dokument over grensen).
@@ -271,8 +271,8 @@ ekte nettleser.
 
 | | |
 |---|---|
-| `engine/skolecas_web_bg.wasm` | 12,1 MB (4,3 MB med gzip -9) |
-| `engine/skolecas_web.js` (lim fra wasm-bindgen) | 16 kB |
+| `engine/setika_web_bg.wasm` | 12,1 MB (4,3 MB med gzip -9) |
+| `engine/setika_web.js` (lim fra wasm-bindgen) | 16 kB |
 | Hele `dist-web/` | 85 MB, av det Pyodide 58 MB (lastes bare når Python åpnes) |
 | Bygging av motoren (`--profile web`, LTO, varm cache) | ca. 35–50 s |
 | Første CAS-svar (`Løs(x^2-2=0)`) fra siden åpnes | 139–164 ms (lokal server, headless Chromium, ny nettleser hver gang) |

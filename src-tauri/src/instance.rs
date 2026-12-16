@@ -117,7 +117,7 @@ mod mac {
                 std::process::exit(0);
             }
             if Instant::now() >= deadline {
-                eprintln!("SkoleCAS kjører alt, men tar ikke imot.");
+                eprintln!("Setika kjører alt, men tar ikke imot.");
                 std::process::exit(1);
             }
             std::thread::sleep(Duration::from_millis(50));

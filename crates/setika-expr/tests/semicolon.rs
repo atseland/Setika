@@ -1,0 +1,219 @@
+//! Semikolon: grupper i kall (U1), delt forskrift, `Liste` og `Matrise` (docs/inntasting.md).
+
+use setika_expr::{Expr, parse, to_text};
+
+fn error_code(input: &str) -> String {
+    parse(input).expect_err(input).message.code.to_string()
+}
+
+fn round_trips(input: &str) {
+    let parsed = parse(input).unwrap_or_else(|e| panic!("{input}: {e:?}"));
+    let again = parse(&to_text(&parsed)).unwrap_or_else(|e| panic!("{}: {e:?}", to_text(&parsed)));
+    assert_eq!(parsed, again, "{input} -> {}", to_text(&parsed));
+}
+
+#[test]
+fn options_come_after_a_semicolon() {
+    for input in [
+        "Deriver(x^2; x)",
+        "Deriver(x^2; x, 2)",
+        "Integral(x^2; x, 0, 1)",
+        "Grense(sin(x)/x; x, 0)",
+        "Grense(1/x; x, 0, -)",
+        "Taylor(sin(x); x, 0, 3)",
+        "Numerisk(pi; 5)",
+        "Sum(k^2; k, 1, 10)",
+        "sum(k^2; k, 1, 10)",
+        "Produkt(k; k, 1, 5)",
+        "Løs(a x + y = 2, x - y = 0; a, x, y)",
+        "RegLin(0, 1, 2; 1, 3, 4)",
+        "RegPoly((0, 1), (1, 3), (2, 9); 2)",
+    ] {
+        round_trips(input);
+    }
+}
+
+#[test]
+fn the_semicolon_form_is_flat_for_fixed_commands() {
+    let Expr::Call { args, .. } = parse("Integral(x^2; x, 0, 1)").unwrap() else { panic!() };
+    assert_eq!(args.len(), 4);
+    assert_eq!(to_text(&parse("Integral(x^2; x, 0, 1)").unwrap()), "Integral(x^2; x, 0, 1)");
+}
+
+#[test]
+fn a_comma_before_the_options_names_the_correct_writing() {
+    let error = parse("Deriver(x^2, x)").unwrap_err();
+    assert_eq!(error.message.code, "parse.optionsSemicolon");
+    assert!(format!("{:?}", error.message.params).contains("Deriver(x^2; x)"));
+    assert_eq!(error_code("Integral(x^2, x, 0, 1)"), "parse.optionsSemicolon");
+    assert_eq!(error_code("Taylor(sin(x), x, 0, 3)"), "parse.optionsSemicolon");
+}
+
+#[test]
+fn a_semicolon_needs_a_command_with_options() {
+    // Med et navn som tar så mange ledd, viser meldingen riktig form; ellers bare at det er feil.
+    assert_eq!(error_code("Midtpunkt(A; B)"), "parse.noOptionsExample");
+    assert_eq!(error_code("f(1; 2)"), "parse.noOptions");
+    assert_eq!(error_code("Faktoriser(x^2; x)"), "parse.noOptions");
+    // `Deriver(x; y; z)` og `Deriver(x, y; z)`: ingen rekkefølge av leddene går gjennom, så ingen
+    // eksempel.
+    assert_eq!(error_code("Deriver(x; y; z)"), "parse.semicolonOnce");
+    assert_eq!(error_code("Deriver(x, y; z)"), "parse.optionsMain");
+    assert_eq!(error_code("Deriver(x^2, x; 2)"), "parse.optionsMainExample");
+}
+
+fn example_of(input: &str) -> (String, String) {
+    let error = parse(input).expect_err(input);
+    let Some(setika_expr::Param::Text(example)) = error.message.params.get("example") else {
+        panic!("{input}: ingen eksempel i {:?}", error.message)
+    };
+    (error.message.code.to_string(), example.clone())
+}
+
+/// Kan ikke leddene beholdes, har meldingen ingen eksempel (F1–F4 i W31).
+#[test]
+fn a_row_that_cannot_be_kept_has_no_example() {
+    for input in [
+        "Løs(x^2 = 4; x; 1)",
+        "Deriver(x^3; 2; x)",
+        "Deriver(x^3, 2; x)",
+        "Taylor(sin(x); 0; x; 3)",
+        "Løs({x + y = 5, 2x = 1}; {x, 1})",
+    ] {
+        let error = parse(input).expect_err(input);
+        assert!(!error.message.params.contains_key("example"), "{input}: {:?}", error.message);
+    }
+}
+
+/// E38 (7) og U9: eksempelet i meldingen er raden slik eleven skrev den, i en form parseren tar.
+#[test]
+fn the_message_shows_the_students_row_in_an_accepted_form() {
+    for (input, code, example) in [
+        ("Integral(f; x; 0; 1)", "parse.semicolonTwice", "Integral(f; x, 0, 1)"),
+        ("Deriver(x^2; x; 2)", "parse.semicolonTwice", "Deriver(x^2; x, 2)"),
+        ("Grense(sin(x)/x; x; 0)", "parse.semicolonTwice", "Grense(sin(x)/x; x, 0)"),
+        ("Deriver(x^2, x; 2)", "parse.optionsMainExample", "Deriver(x^2; x, 2)"),
+        ("Integral(f, x; 0, 1)", "parse.optionsMainExample", "Integral(f; x, 0, 1)"),
+        ("Midtpunkt(A; B)", "parse.noOptionsExample", "Midtpunkt(A, B)"),
+        ("Tangent(f; 1)", "parse.noOptionsExample", "Tangent(f, 1)"),
+        // Likningssett med klammer: `…; x, y`, med elevens egne likninger.
+        ("Løs({x + y = 5, 2x = 1}; {x, y})", "parse.solveSystem", "Løs(x + y = 5, 2*x = 1; x, y)"),
+        (
+            "NLøs({x + y = 5, 2x = 1}; {x, y})",
+            "parse.solveSystem",
+            "NLøs(x + y = 5, 2*x = 1; x, y)",
+        ),
+        ("Løs(x^2 = 4; x; 0; 3)", "parse.semicolonTwice", "Løs(x^2 = 4, 0 <= x <= 3; x)"),
+        ("Løs(x^2 = 4; x; x > 0)", "parse.semicolonTwice", "Løs(x^2 = 4, x > 0; x)"),
+    ] {
+        let (found, shown) = example_of(input);
+        assert_eq!((found.as_str(), shown.as_str()), (code, example), "{input}");
+        assert!(parse(example).is_ok(), "{input}: eksempelet «{example}» tas ikke av parseren");
+    }
+}
+
+#[test]
+fn list_and_matrix_commands() {
+    assert_eq!(parse("Liste(1, 2, 3)").unwrap(), parse("{1, 2, 3}").unwrap());
+    assert_eq!(parse("Matrise(1, 2; 3, 4)").unwrap(), parse("[[1, 2], [3, 4]]").unwrap());
+    assert_eq!(parse("l := Liste(1, 2)").unwrap(), parse("l := {1, 2}").unwrap());
+    assert_eq!(error_code("Matrise(1, 2; 3)"), "parse.matrixRows");
+    assert_eq!(error_code("Liste(1; 2)"), "parse.listSemicolon");
+}
+
+#[test]
+fn piecewise_definition() {
+    let input = "f(x) := x^2 - 1, x < -1; 1 - x^2, -1 <= x < 1; x^2 - 1, x >= 1";
+    let Expr::Assign { name, params, pieces } = parse(input).unwrap() else { panic!() };
+    assert_eq!(name, "f");
+    assert_eq!(params, Some(vec!["x".to_owned()]));
+    assert_eq!(pieces.len(), 3);
+    assert!(pieces.iter().all(|p| p.condition.is_some()));
+    round_trips(input);
+    // Uten kolon, med likhetstegn.
+    assert_eq!(
+        parse("f(x) = x, x < 0; 2x, x >= 0").unwrap(),
+        parse("f(x) := x, x < 0; 2x, x >= 0").unwrap()
+    );
+    // Hull er lov.
+    assert!(parse("f(x) := x, x < 0; 2x, x > 1").is_ok());
+    // Én bit med betingelse er som før.
+    assert!(parse("f(x) := x^2, 0 <= x < 5").is_ok());
+}
+
+#[test]
+fn overlapping_pieces_are_refused() {
+    assert_eq!(error_code("f(x) := x, x < 1; 2x, x >= 0"), "parse.pieceOverlap");
+    assert_eq!(error_code("f(x) := x, x <= 1; 2x, x >= 1"), "parse.pieceOverlap");
+    assert!(parse("f(x) := x, x < 1; 2x, x >= 1").is_ok());
+    // Symbolske grenser kan ikke kontrolleres; rekkefølgen beholdes.
+    let Expr::Assign { pieces, .. } = parse("f(x) := x, x < k; 2x, x >= k").unwrap() else {
+        panic!()
+    };
+    assert_eq!(pieces.len(), 2);
+}
+
+#[test]
+fn every_piece_of_a_piecewise_definition_needs_a_condition() {
+    assert_eq!(error_code("f(x) := x, x < 0; 2x"), "parse.pieceCondition");
+    assert_eq!(error_code("f(x) := x, x < 0; 2x, x > 1, 3"), "parse.pieceShape");
+}
+
+#[test]
+fn the_list_commands_take_their_options_after_a_semicolon() {
+    for input in [
+        "Element(l; 2)",
+        "Element(M; 1, 2)",
+        "Del(l; 2)",
+        "Del(l; 2, 3)",
+        "Filtrer(l; x > 3)",
+        "Filtrer(l; k < 3, k)",
+        "Histogram(l; 4)",
+        "Histogram(grenser; frekvenser)",
+        "Punkter(xs; ys)",
+        "Punkter(sted)",
+        "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)",
+        "Forklaringsgrad(RegLin((0, 1), (1, 3)))",
+        "Kombiner(l1, l2)",
+    ] {
+        round_trips(input);
+    }
+    for input in [
+        "Element(l, 2)",
+        "Element(M, 1, 2)",
+        "Del(l, 2)",
+        "Filtrer(l, x > 3)",
+        "Filtrer(l, k < 3, k)",
+        "Histogram(l, 4)",
+        "Histogram(grenser, frekvenser)",
+        "Punkter(xs, ys)",
+    ] {
+        assert_eq!(error_code(input), "parse.optionsSemicolon", "{input}");
+    }
+    let error = parse("Filtrer(l, x > 3)").unwrap_err();
+    assert!(format!("{:?}", error.message.params).contains("Filtrer(l; x > 3)"));
+}
+
+#[test]
+fn a_count_no_form_accepts_is_not_given_a_semicolon_suggestion() {
+    // `Histogram(1; 2, 3, 4)` ville ikke virket heller: kallet blir stående og meldes av motoren.
+    assert!(parse("Histogram(1, 2, 3, 4)").is_ok());
+    assert!(parse("Sorter(3, 1, 2)").is_ok());
+    // Løse tall er ingen liste: `Histogram(1; 2)` ville heller ikke virket.
+    assert!(parse("Histogram(1, 2)").is_ok());
+    assert!(parse("Del(3, 1)").is_ok());
+    assert_eq!(error_code("Del(l, 1)"), "parse.optionsSemicolon");
+}
+
+#[test]
+fn loose_points_in_a_polyline_are_a_list() {
+    assert_eq!(
+        parse("Polylinje((1, 2), (3, 4), (5, 1))").unwrap(),
+        parse("Polylinje({(1, 2), (3, 4), (5, 1)})").unwrap()
+    );
+    assert_eq!(
+        parse("Polylinje(A, B, (4, 1))").unwrap(),
+        parse("Polylinje({A, B, (4, 1)})").unwrap()
+    );
+    assert_eq!(parse("Polylinje(l)").unwrap(), Expr::call("Polylinje", vec![Expr::symbol("l")]));
+}

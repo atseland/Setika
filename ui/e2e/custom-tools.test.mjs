@@ -149,7 +149,7 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     skip: CUSTOM_TOOLS_SKIP,
   }, async () => {
     await createTool();
-    await t.rpc("test_set_dialog_path", { name: "verktoy.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "verktoy.setika" });
     await t.rpc("save", { saveAs: true });
     await t.rpc("new_document");
     assert.equal((await t.rpc("customtool_list")).document.length, 0);

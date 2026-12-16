@@ -16,11 +16,11 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | # | Hva | Avgjørelse | Hvem |
 |---|-----|-----------|------|
 | A1 | Designet laster fonter fra Google Fonts. Appen kjører offline i Tauri. | Fontene pakkes lokalt (fontsource-pakker / woff2 i repoet). Samme familier. | [agent] |
-| A2 | Flatene bruker `lektorseland`-tokens, designsystemet har SkoleCAS-tokenene (norske navn). | Appen bruker SkoleCAS-tokenene fra `ui/src/design/tokens.css` som eneste kilde. | [agent] |
-| A3 | Den gamle `skolecas.css` var komponent-CSS-en pluss regler kun for forhåndsvisning (nå fjernet). | Forhåndsvisningsreglene tas ikke med i appen. | [agent] |
+| A2 | Flatene bruker `lektorseland`-tokens, designsystemet har Setika-tokenene (norske navn). | Appen bruker Setika-tokenene fra `ui/src/design/tokens.css` som eneste kilde. | [agent] |
+| A3 | Den gamle `setika.css` var komponent-CSS-en pluss regler kun for forhåndsvisning (nå fjernet). | Forhåndsvisningsreglene tas ikke med i appen. | [agent] |
 | A4 | Designet har «Som systemet / Lyst / Mørkt» i Visning. | Beholder `THEMES` (system, light, dark) uendret. | [bruker], fra designet |
 | A5 | Designet sier eksamensmodus er avviklet. ARCHITECTURE.md: «koden beholdes … ikke slett» (brukerens beslutning 2026-12-07). | Fjerner bare inngangene i UI (Arkiv o.l.). Koden bak `EXAM_MODE_ENABLED` blir liggende. | [agent], begge brukervalg respektert |
-| A6 | Perspektiver, «Grafikk 2» og sidepaneler er avviklet, men ligger i filformatet (`graphics2`, `perspective`, `panels`). | Fjernes fra UI. Rust-feltene og innlesingen beholdes, så gamle `.skcas` åpnes. Fjerning av feltene er backlog. | [agent] |
+| A6 | Perspektiver, «Grafikk 2» og sidepaneler er avviklet, men ligger i filformatet (`graphics2`, `perspective`, `panels`). | Fjernes fra UI. Rust-feltene og innlesingen beholdes, så gamle `.setika` åpnes. Fjerning av feltene er backlog. | [agent] |
 | A7 | Designet setter matte i STIX med `.brok`. Appen brukte KaTeX-HTML. | All vist matte settes som MathML (KaTeX lager MathML, nettleseren setter den) i STIX Two Math, standard og uten innstilling. KaTeX-CSS og -skrifter er fjernet. Sans-matte i dysleksimodus er ikke besluttet; STIX Two Math beholdes. | [bruker] 2026-12-08 |
 | A8 | Tekststørrelse Normal/Stor/Størst. Appen har `font_size` i px via zoom. | Tre trinn i UI oppå dagens zoom-mekanisme, med mindre CSS-skalering viser seg billig. | [agent] |
 | A9 | Repo-CLAUDE.md sier push av `main` etter hver bølge. `origin` er offentlig, og designkildene (inkl. Lektor Seland-profilen) er nye i repoet. Brukeren vil reviewe hele leveransen etterpå. | Ingen push i natt. Alt ligger committet lokalt på `main`. Brukeren avgjør push etter review. | [agent] |

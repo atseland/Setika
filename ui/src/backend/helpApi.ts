@@ -1,4 +1,4 @@
-// Kommandoene for hjelp og autoforslag (crates/skolecas-api/src/commands_help.rs). Plasser i
+// Kommandoene for hjelp og autoforslag (crates/setika-api/src/commands_help.rs). Plasser i
 // tekster er i UTF-16-enheter, som i `string`.
 import type { Language } from "../i18n";
 import { call } from "./transport";

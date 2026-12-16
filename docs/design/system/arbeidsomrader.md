@@ -8,7 +8,7 @@ Under toppfeltet (`toppfelt`, 64 px) ligger oppgaveradene (se «Oppgavefaner»),
 
 Komponent: `Toppfelt`. Toppfeltet bruker `topp` i begge temaer og har tre deler fra venstre til høyre:
 
-- **Venstre:** logomerket og «SkoleCAS». Ved siden av står filknappen med dokumentnavn og status («Uten navn», «Ikke lagret»/«Lagret»). Den åpner Arkiv-menyen.
+- **Venstre:** logomerket og «Setika». Ved siden av står filknappen med dokumentnavn og status («Uten navn», «Ikke lagret»/«Lagret»). Den åpner Arkiv-menyen.
 - **Midten:** de seks arbeidsområdene som hovedfaner (`.fane.hovedfane`, `role="tab"`), i fast rekkefølge: 2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator. Fanen «2D» er CAS-arbeidsområdet (`app.cas`); panelet i den heter CAS-panelet. Valgt fane har mintfarget tekst og understreking. Faner som er skjult i Innstillinger, forsvinner herfra, men fanen som er framme, blir stående.
 - **Høyre:** Angre, Gjør om og en skillelinje. Så kommer «Visning» med meny og menyknappen ☰ som åpner samme Arkiv-meny som filknappen. «Visning» har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Lineær matematikk, Storskjerm og lenken «Flere innstillinger».
 - **Trange vinduer:** toppfeltet velger form etter hva som får plass: normal, smal (uten merkenavnet), kompakt (navnet og «Visning» står bare for skjermleser) og brutt (arbeidsområdene på en egen linje).
@@ -17,7 +17,7 @@ Komponent: `Toppfelt`. Toppfeltet bruker `topp` i begge temaer og har tre deler 
 - Ny, Åpne …, Lagre, Lagre som …
 - Nylige filer
 - Eksporter …, Eksporter animasjon …, Skriv ut …
-- Innstillinger …, Hjelp og hurtigtaster …, Om SkoleCAS
+- Innstillinger …, Hjelp og hurtigtaster …, Om Setika
 
 «Egne verktøy» (Lag nytt verktøy, Administrer verktøy) er koblet ut (`CUSTOM_TOOLS_ENABLED` i `ui/src/state/flags.ts`) og står ikke i menyen.
 
@@ -102,5 +102,5 @@ Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Me
 - **Knappene** står nederst til høyre, med hovedknappen sist og et verb («Gi nytt navn», «Lagre …»). Et valg som «Ikke lagre» står til venstre.
 - **Innstillinger** har navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn) og innhold til høyre. Navigasjonen er et eget tilfelle av faner (`role="tab"`) inne i en dialog. Nederst står «Bruk også i nye dokumenter», Avbryt og Bruk.
 - **Kommandohjelp** har søk og kategori øverst, treff og beslektede kommandoer til venstre, og skrivemåter og eksempler med «Sett inn» til høyre.
-- **Om SkoleCAS** (`Om-dialog`) åpnes fra Arkiv-menyen: versjon, opphav, Apache-lisensen og tredjepartslisenser.
+- **Om Setika** (`Om-dialog`) åpnes fra Arkiv-menyen: versjon, opphav, Apache-lisensen og tredjepartslisenser.
 - **PDF-forhåndsvisning** er ikke en dialog, men en visning over arbeidet (se «Besvarelse og levering»).

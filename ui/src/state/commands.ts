@@ -1,4 +1,4 @@
-// Hvilke av dialogene for innstillinger, eksport, utskrift, eksamen og «Om SkoleCAS» som er framme.
+// Hvilke av dialogene for innstillinger, eksport, utskrift, eksamen og «Om Setika» som er framme.
 import { createSignal } from "solid-js";
 import { CUSTOM_TOOLS_ENABLED, EXAM_MODE_ENABLED } from "./flags";
 

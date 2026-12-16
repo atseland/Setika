@@ -1,8 +1,8 @@
 # Python-kjøringen og grensesnittet
 
-Python-delappen i SkoleCAS er et Python-miljø for matematikk i skolen (Trinket-stil): eleven
+Python-delappen i Setika er et Python-miljø for matematikk i skolen (Trinket-stil): eleven
 skriver kode, trykker Kjør og ser utskrift, plott og feil. Alt virker uten nett. Hvordan delappen
-henger sammen med dokumentet, lagringen og resten av SkoleCAS, står i [python.md](python.md);
+henger sammen med dokumentet, lagringen og resten av Setika, står i [python.md](python.md);
 lisensene i [lisenser-python.md](lisenser-python.md). Teksten her kommer fra SkolePy (`0449431`),
 som ikke vedlikeholdes som eget repo lenger.
 
@@ -10,10 +10,10 @@ som ikke vedlikeholdes som eget repo lenger.
 
 - **Python:** Pyodide 314 (CPython 3.14) i en Web Worker. Pakkene numpy, matplotlib og scipy
   følger med appen. Pandas lastes lokalt ved import.
-- **Grensesnitt:** SolidJS, Vite og TypeScript som resten av SkoleCAS.
+- **Grensesnitt:** SolidJS, Vite og TypeScript som resten av Setika.
 - **Editor:** CodeMirror 6 med Python-syntaks, navneforslag uten kodemaler og sanntidssjekk med
   Ruff (WASM, lastes først når sjekken trengs).
-- **Test:** `ui/e2e/python-*.test.mjs` med SkoleCAS' harness (`python-harness.mjs`), i Chromium; `pnpm -C ui e2e:webkit` kjører alle nettlesertestene i WebKit (`E2E_BROWSER=webkit`).
+- **Test:** `ui/e2e/python-*.test.mjs` med Setika' harness (`python-harness.mjs`), i Chromium; `pnpm -C ui e2e:webkit` kjører alle nettlesertestene i WebKit (`E2E_BROWSER=webkit`).
 
 ## Python-kjøringen (`ui/src/python/`)
 
@@ -137,7 +137,7 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
   eller 400 tegn. Feil går til `role="alert"`.
 - **Tastatur**: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6/Shift+F6 bytter mellom
   editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad.
-- **`components/python/pythonHelp.json`** og **`components/python/pythonHelp.ts`**: innholdet til Python-kategorien i SkoleCAS'
+- **`components/python/pythonHelp.json`** og **`components/python/pythonHelp.ts`**: innholdet til Python-kategorien i Setika'
   kommandohjelp (F1): 61 oppføringer med hele eksempelprogrammer på nb, nn og en.
   `ui/e2e/python-help.test.mjs` kjører hvert eksempel. F1 i editoren åpner kommandohjelpen med Python-kategorien (se python.md).
 

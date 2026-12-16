@@ -2,7 +2,7 @@
 // `skjermbilder/<punkt>-<steg>.png`. Hvert punkt er en egen test med en egen app (egen datamappe), så
 // en feil i ett punkt ikke skjuler de andre. Påstandene beskriver riktig oppførsel etter
 // docs/en-flate.md (Q9, Q10, H1); en test som feiler, er et funn om appen.
-// Vi venter på tilstand (DOM), aldri på tid. `__skolecasIdle` finnes bare i nettleseren, ikke i appen.
+// Vi venter på tilstand (DOM), aldri på tid. `__setikaIdle` finnes bare i nettleseren, ikke i appen.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";

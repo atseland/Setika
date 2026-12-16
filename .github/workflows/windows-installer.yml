@@ -1,6 +1,6 @@
 # Installasjonsprogrammet for Windows (NSIS, `*-setup.exe`), til prøving i Windows-VM-en på hermes
 # (docs/windows-test.md, «Installasjonspakken»). Releasebygg av appen uten `e2e-webdriver`
-# (lib.rs nekter featuren i --release), usignert. Filtilknytningen for `.skcas` skrives bare av
+# (lib.rs nekter featuren i --release), usignert. Filtilknytningen for `.setika` skrives bare av
 # installasjonsprogrammet, så dobbeltklikk kan bare prøves med denne pakken (R3 T1-C-1).
 #
 # Bare manuell start.
@@ -58,7 +58,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: skolecas-windows-installer
+          name: setika-windows-installer
           path: target/release/bundle/nsis/*-setup.exe
           retention-days: 14
           if-no-files-found: error

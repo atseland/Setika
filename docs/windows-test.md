@@ -1,6 +1,6 @@
 # Windows-testmiljøet på hermes
 
-En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windows. Satt opp
+En Windows 11-VM på hermes, for å teste Setika i WebView2 på ekte x64-Windows. Satt opp
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
@@ -92,7 +92,7 @@ commit for appen og testene. Fysisk skjermskalering gjenstår under B5 (125 % og
   med midlertidig datamappe. Alt+Tab og retur beholdt 731 i CAS og i A1. Videre tastetrykk ga
   7319 begge steder. Aksenavnet tid forble redigerbart. Sannsynlighetsfeltet viste 17 mens
   grafen fremdeles brukte 10 til Enter ble trykket.
-- Escape lukket «Om SkoleCAS» både fra WebDriver og via Windows. Ctrl+O åpnet systemdialogen
+- Escape lukket «Om Setika» både fra WebDriver og via Windows. Ctrl+O åpnet systemdialogen
   og Escape ga fokus tilbake. Visning → Stor ble kontrollert i 2D og regnearket på 1280 × 800.
   Dette dekker appens tekststørrelse. Fysisk PC med Windows-skjermskalering gjenstår.
 
@@ -111,14 +111,14 @@ commit for appen og testene. Fysisk skjermskalering gjenstår under B5 (125 % og
 ## Kjøre e2e-app-testene
 1. Appen kommer fra GitHub, ikke fra macen: `python-selftest.yml` (startes for hånd,
    `workflow_dispatch`) bygger debug-appen med WebDriver-pluginen som artefakten
-   `skolecas-app-windows-e2e`. Grenen må altså være pushet, og push krever brukerens go.
+   `setika-app-windows-e2e`. Grenen må altså være pushet, og push krever brukerens go.
 2. Etter at VM-en er startet: dobbeltklikk `kjor-jobber.cmd` i Shared i VM-en, så jobbkøen kjører i
    skrivebordsøkta (appvinduet trenger et skrivebord).
 3. Fra macen: `sh ui/e2e-app/windows/kjor.sh <run-id> [e2e-app/<fil>.test.mjs ...]` (valgfritt: `E2E_WINDOWS_SKALA`, `E2E_WINDOWS_OPPLOSNING`, `E2E_WINDOWS_SKJERMBILDER`, se over). Skriptet laster
    ned appen én gang, legger jobben i Shared, venter på svaret og henter skjermbildene til
    `ui/e2e-app/skjermbilder/windows/`. Jobbkøen har ingen frist: henger en jobb, stopp den i VM-en.
 
-For hånd (uten WebDriver): samme kjøring lagrer debug-appen som `skolecas-app-windows-debug`. Last ned
+For hånd (uten WebDriver): samme kjøring lagrer debug-appen som `setika-app-windows-debug`. Last ned
 med `gh run download <run-id>`, kopier med `scp` til `hermes:~/.local/share/windows-test/shared` og
 start den fra Shared i VM-en. Artefaktene ligger i 14 dager (debug) og 7 dager (e2e) og kan lastes ned av alle, siden repoet er
 offentlig; de er bare debug-bygg.
@@ -127,27 +127,27 @@ Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` 
 `e2e.ps1` (én jobb).
 
 ## Installasjonspakken (NSIS)
-Filtilknytningen for `.skcas` (dobbeltklikk, «Åpne med») skrives bare av installasjonsprogrammet, så
+Filtilknytningen for `.setika` (dobbeltklikk, «Åpne med») skrives bare av installasjonsprogrammet, så
 installasjon og dobbeltklikk prøves med pakken, ikke med debug-appen over (R3 T1-C-1). Macen kan
 ikke lage pakken.
 1. Bygg på GitHub: `gh workflow run windows-installer.yml --ref <gren>` (grenen må være pushet,
    og GitHub starter en ny `workflow_dispatch`-workflow først når fila finnes på `main`).
    Workflowen bygger appen i release uten `e2e-webdriver` og lager bare NSIS-pakken. Den er
    usignert. Finn kjøringen med `gh run list --workflow windows-installer.yml --limit 1`.
-2. Last ned på macen: `gh run download <run-id> -n skolecas-windows-installer -D /tmp/skolecas-pakke`.
-   Fila heter `SkoleCAS_<versjon>_x64-setup.exe`. Artefakten ligger i 14 dager.
-3. Kopier til VM-en: `scp /tmp/skolecas-pakke/*-setup.exe hermes:~/.local/share/windows-test/shared/`.
+2. Last ned på macen: `gh run download <run-id> -n setika-windows-installer -D /tmp/setika-pakke`.
+   Fila heter `Setika_<versjon>_x64-setup.exe`. Artefakten ligger i 14 dager.
+3. Kopier til VM-en: `scp /tmp/setika-pakke/*-setup.exe hermes:~/.local/share/windows-test/shared/`.
 4. I VM-en, som `elev`: dobbeltklikk pakken i Shared (Z:). Ventet, ikke prøvd ennå: SmartScreen
    advarer om en ukjent utgiver, fordi pakken er usignert («Mer info» og «Kjør likevel», på engelsk
    «More info» og «Run anyway»). NSIS installerer som standard for brukeren under `%LOCALAPPDATA%`,
    uten administratorrettigheter, og lager en snarvei i Start. Sjekk at `elev` ikke er administrator,
    så installasjonen prøves slik en lærer uten adminrettigheter får den.
-5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.skcas` sier at den
-   åpnes med SkoleCAS, og et dobbeltklikk på en `.skcas` åpner den. Trinnene for dobbeltklikk,
+5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.setika` sier at den
+   åpnes med Setika, og et dobbeltklikk på en `.setika` åpner den. Trinnene for dobbeltklikk,
    gjenoppretting og Lagre som står under «Ikke verifisert» i
    `docs/review/2026-12-13/beta/runde3/T1-claude.md`. Unntak fra trinn 2 (b) og (c) der: appen kjører
    bare i én kopi (Q22, brukerens valg 2026-12-15, erstatter R3 Q4). Kjører den alt, skal et
-   dobbeltklikk åpne fila i vinduet som kjører, uten ny `skolecas-app.exe` i Oppgavebehandling, med
+   dobbeltklikk åpne fila i vinduet som kjører, uten ny `setika-app.exe` i Oppgavebehandling, med
    spørsmål først om det står ulagret arbeid der. Sjekk at vinduet kommer fram foran Utforsker.
 6. Avinstaller fra Innstillinger > Apper, eller gå tilbake til øyeblikksbildet «Ren Windows».
 

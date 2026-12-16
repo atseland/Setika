@@ -1,0 +1,299 @@
+//! A8: ett navn, én betydning. `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Standardavvik`,
+//! `Varians`, `Antall` og kvartilene gir samme svar i en CAS-rad, en navngitt rad og kalkulatoren,
+//! enten leddene står som argumenter, i en liste eller i et navn, og uansett store og små
+//! bokstaver.
+
+use crate::common::eval;
+use setika_api::{CalcResult, CasMode, CasResult, InputResult, Session};
+use setika_expr::{EmptyEnv, eval_f64, parse};
+
+/// Navnet, og svaret for leddene 4, 2, 9.
+fn expected() -> Vec<(&'static str, f64)> {
+    let var = 13.0;
+    let var_p = 26.0 / 3.0;
+    vec![
+        ("Sum", 15.0),
+        ("Produkt", 72.0),
+        ("Min", 2.0),
+        ("Maks", 9.0),
+        ("Snitt", 5.0),
+        ("Median", 4.0),
+        ("Standardavvik", f64::sqrt(var_p)),
+        ("UtvalgStandardavvik", f64::sqrt(var)),
+        ("Varians", var_p),
+        ("VariansUtvalg", var),
+        ("Antall", 3.0),
+        ("Kvartil1", 2.0),
+        ("Kvartil3", 9.0),
+        // Engelske og små skrivemåter.
+        ("sum", 15.0),
+        ("product", 72.0),
+        ("Product", 72.0),
+        ("min", 2.0),
+        ("max", 9.0),
+        ("Max", 9.0),
+        ("mean", 5.0),
+        ("Mean", 5.0),
+        ("median", 4.0),
+        ("Stdev", f64::sqrt(var_p)),
+        ("SampleSD", f64::sqrt(var)),
+        ("Variance", var_p),
+        ("SampleVariance", var),
+        ("Count", 3.0),
+        ("Quartile1", 2.0),
+        ("Quartile3", 9.0),
+    ]
+}
+
+fn number(text: &str) -> f64 {
+    let expr = parse(text).unwrap_or_else(|e| panic!("«{text}»: {e:?}"));
+    eval_f64(&expr, &EmptyEnv).unwrap_or_else(|e| panic!("«{text}»: {e:?}"))
+}
+
+fn cas(s: &mut Session, line: &str) -> String {
+    cas_at(s, 1, line)
+}
+
+fn cas_at(s: &mut Session, row: usize, line: &str) -> String {
+    match s.cas_eval(row, line, CasMode::Exact) {
+        CasResult::Ok { row } => match (row.output, row.error) {
+            (Some(o), _) => o.text,
+            (None, e) => format!("FEIL {}", e.map(|e| e.code).unwrap_or_default()),
+        },
+        other => format!("FEIL {other:?}"),
+    }
+}
+
+fn named_row(s: &mut Session, line: &str) -> String {
+    match eval(s, &format!("r = {line}")) {
+        InputResult::Ok { object } => match (object.exact_value, object.decimal_value) {
+            (Some(v), _) | (None, Some(v)) => v.text,
+            _ => format!("FEIL uten verdi: {}", object.text),
+        },
+        InputResult::Error { error, .. } => format!("FEIL {}", error.code),
+    }
+}
+
+fn calculator(s: &Session, line: &str) -> String {
+    match s.calculate(line, &[]) {
+        CalcResult::Ok { answer } => answer.exact.text,
+        CalcResult::Error { error, .. } => format!("FEIL {}", error.code),
+    }
+}
+
+/// Svaret fra alle tre flatene som tall; panikk med forklaring hvis en av dem ikke svarer.
+fn on_all_surfaces(line: &str) -> [f64; 3] {
+    let mut s = crate::common::ten_digits();
+    let answers = [cas(&mut s, line), named_row(&mut s, line), calculator(&s, line)];
+    let mut out = [0.0; 3];
+    for (i, text) in answers.iter().enumerate() {
+        assert!(!text.starts_with("FEIL"), "{line}: flate {i} ga {text} (alle: {answers:?})");
+        out[i] = number(text);
+    }
+    out
+}
+
+#[test]
+fn a_name_means_the_same_in_a_plain_row_a_named_row_and_the_calculator() {
+    for (name, want) in expected() {
+        for call in [
+            format!("{name}(4, 2, 9)"),
+            format!("{name}({{4, 2, 9}})"),
+            format!("{}(4, 2, 9)", name.to_lowercase()),
+            format!("{}({{4, 2, 9}})", name.to_lowercase()),
+        ]
+        .into_iter()
+        // Navn med siffer (`Kvartil1`) kjennes bare slik de er registrert: `kvartil1` er et eget
+        // navn, som `r2`.
+        .filter(|call| call.starts_with(name) || !name.ends_with(char::is_numeric))
+        {
+            for (surface, got) in on_all_surfaces(&call).into_iter().enumerate() {
+                assert!(
+                    (got - want).abs() < 1e-9,
+                    "{call}: flate {surface} ga {got}, ventet {want}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_name_given_a_named_list_agrees_with_the_listed_terms() {
+    for (name, want) in expected() {
+        let mut s = crate::common::ten_digits();
+        assert!(matches!(eval(&mut s, "l = {4, 2, 9}"), InputResult::Ok { .. }));
+        let call = format!("{name}(l)");
+        // Kalkulatoren kjenner ikke listene i dokumentet.
+        for text in [cas_at(&mut s, 2, &call), named_row(&mut s, &call)] {
+            assert!(!text.starts_with("FEIL"), "{call}: {text}");
+            assert!((number(&text) - want).abs() < 1e-9, "{call}: {text}");
+        }
+    }
+}
+
+#[test]
+fn series_keep_their_form_and_sums_of_terms_are_exact() {
+    let mut s = crate::common::ten_digits();
+    assert_eq!(cas(&mut s, "Sum(k^2; k, 1, 10)"), "385");
+    assert_eq!(calculator(&s, "Sum(k^2; k, 1, 10)"), "385");
+    assert_eq!(named_row(&mut s, "Sum(k^2; k, 1, 10)"), "385");
+    let closed = cas(&mut s, "Sum(k; k, 1, n)");
+    assert_eq!(closed, "n*(n + 1)/2");
+    assert_eq!(calculator(&s, "Sum(k; k, 1, n)"), closed);
+    assert_eq!(cas(&mut s, "Produkt(k; k, 1, 5)"), "120");
+    // Eksakte svar der leddene er eksakte.
+    assert_eq!(cas(&mut s, "Snitt(1, 2, 4)"), "7/3");
+    assert_eq!(calculator(&s, "Snitt(1, 2, 4)"), "7/3");
+    assert_eq!(cas(&mut s, "Standardavvik(1, 2, 3, 4)"), "sqrt(5)/2");
+    // Små bokstaver og symboler: funksjonen `max` står uregnet når leddene ikke er tall.
+    assert_eq!(cas(&mut s, "max(x, 1)"), "f(x) = max(x, 1)");
+    // Raden skrives om til noe grafikken ikke tegner: `f` fra raden før står igjen og hører ikke
+    // til denne raden, så svaret får ikke navnet.
+    assert_eq!(cas(&mut s, "Sum(a, b, c)"), "a + b + c");
+}
+
+#[test]
+fn the_wrong_form_is_an_error_with_the_right_spelling() {
+    for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Standardavvik"] {
+        for line in [format!("{name}(x^2, x, 0, 2)")] {
+            let mut s = crate::common::ten_digits();
+            for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
+                assert_eq!(text, "FEIL list.summaryForm", "{line}");
+            }
+        }
+        let line = format!("{name}()");
+        let mut s = crate::common::ten_digits();
+        for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
+            assert_eq!(text, "FEIL list.summaryEmpty", "{line}");
+        }
+    }
+}
+
+#[test]
+fn length_is_geometric_and_the_count_of_a_list_is_count() {
+    let mut s = crate::common::ten_digits();
+    for (written, count) in [("Antall({4, 2, 9})", "3"), ("Count({4, 2, 9})", "3")] {
+        assert_eq!(cas(&mut s, written), count);
+    }
+    assert!(matches!(eval(&mut s, "A = (0, 0)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "B = (3, 4)"), InputResult::Ok { .. }));
+    assert_eq!(named_row(&mut s, "Lengde(Vektor(A, B))"), "5");
+    assert!(named_row(&mut s, "Lengde({4, 2, 9})").starts_with("FEIL"));
+}
+
+#[test]
+fn the_median_of_a_triangle_is_not_the_median_of_numbers() {
+    let mut s = crate::common::ten_digits();
+    for p in ["A = (0, 0)", "B = (4, 0)", "C = (1, 3)"] {
+        assert!(matches!(eval(&mut s, p), InputResult::Ok { .. }));
+    }
+    assert!(matches!(eval(&mut s, "m = Medianlinje(A, B, C)"), InputResult::Ok { .. }));
+    assert!(matches!(eval(&mut s, "n = Median(A, B, C)"), InputResult::Error { .. }));
+}
+
+/// Navn som er funksjon, kommando og regnearkfunksjon på én gang, med tallargumenter. Hver rad gir
+/// samme verdi i CAS-raden, den navngitte raden, kalkulatoren og regnearket (regnearket viser
+/// avrundet, så det sammenlignes med toleranse). Symbolske argumenter til `Sum` er E43 og
+/// prøves ikke her.
+const SHARED: &[&str] = &[
+    "Median(4, 2, 9)",
+    "median(4, 2, 9, 7)",
+    "Median({1, 5, 6, 10})",
+    "Varians(4, 2, 9)",
+    "varians(1, 2, 3, 4)",
+    "Variance(4, 2, 9)",
+    "VariansUtvalg(4, 2, 9)",
+    "Standardavvik(4, 2, 9)",
+    "standardavvik(1, 2, 3, 4)",
+    "UtvalgStandardavvik(4, 2, 9)",
+    "Kvartil1(4, 2, 9, 7, 1)",
+    "Kvartil3(4, 2, 9, 7, 1)",
+    "Kvartil1({3, 7, 8, 5, 12, 14, 21, 13, 18})",
+    "Kvartil3({3, 7, 8, 5, 12, 14, 21, 13, 18})",
+    "Min(4, 2, 9)",
+    "min(-1.5, 3, 0)",
+    "Maks(4, 2, 9)",
+    "max(-1.5, 3, 0)",
+    "Sum(4, 2, 9)",
+    "sum(1.5, 2.5, -1)",
+    "Sum({1, 2, 3, 4})",
+    "Produkt(4, 2, 9)",
+    "Snitt(1, 2, 4)",
+    "Antall(4, 2, 9)",
+    "Abs(-3)",
+    "abs(-7/2)",
+    "abs(2.5)",
+    "Sqrt(16)",
+    "sqrt(2)",
+    "sqrt(1/4)",
+];
+
+fn sheet(s: &mut Session, line: &str) -> String {
+    match s.sheet_set("A1", &format!("={line}")) {
+        Ok(()) => s.sheet_cell("A1").map_or_else(|e| format!("FEIL {}", e.code), |c| c.text),
+        Err(e) => format!("FEIL {}", e.code),
+    }
+}
+
+#[test]
+fn a_shared_name_gives_one_value_in_every_entry_point() {
+    let mut differ = Vec::new();
+    for line in SHARED {
+        let mut s = crate::common::ten_digits();
+        let answers = [
+            ("CAS-rad", cas(&mut s, line)),
+            ("navngitt rad", named_row(&mut s, line)),
+            ("kalkulator", calculator(&s, line)),
+            ("regneark", sheet(&mut s, line)),
+        ];
+        let values: Vec<_> = answers
+            .iter()
+            .map(|(surface, text)| {
+                assert!(!text.starts_with("FEIL"), "{line}: {surface} ga {text}");
+                (*surface, number(text))
+            })
+            .collect();
+        let first = values[0].1;
+        if values.iter().any(|(_, v)| (v - first).abs() > 1e-8 * first.abs().max(1.0)) {
+            differ.push(format!("{line}: {answers:?}"));
+        }
+    }
+    assert!(differ.is_empty(), "ulike svar:\n{}", differ.join("\n"));
+}
+
+/// Hjelpeeksemplene til de delte navnene (uten oppsett) gir samme verdi i CAS-raden og kalkulatoren.
+#[test]
+fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculator() {
+    use setika_api::Language;
+    use setika_api::commands_help::command_help;
+    let mut tried = 0;
+    let mut differ = Vec::new();
+    for name in [
+        "Median",
+        "Varians",
+        "Standardavvik",
+        "Kvartil1",
+        "Kvartil3",
+        "Min",
+        "Maks",
+        "Sum",
+        "Produkt",
+        "Snitt",
+        "Antall",
+        "Abs",
+        "Sqrt",
+    ] {
+        for help in command_help(name, Language::Nb) {
+            for example in help.examples.iter().filter(|e| e.setup.is_empty()) {
+                let mut s = crate::common::ten_digits();
+                let (row, calc) = (cas(&mut s, &example.line), calculator(&s, &example.line));
+                tried += 1;
+                if row.starts_with("FEIL") || calc.starts_with("FEIL") || row != calc {
+                    differ.push(format!("{}: CAS {row}, kalkulator {calc}", example.line));
+                }
+            }
+        }
+    }
+    assert!(tried > 5, "fant for få eksempler ({tried})");
+    assert!(differ.is_empty(), "ulike svar:\n{}", differ.join("\n"));
+}

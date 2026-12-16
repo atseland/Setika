@@ -1,9 +1,9 @@
-// Python-kategorien i SkoleCAS' kommandohjelp (F1): de navnene elevene faktisk bruker, med kort
+// Python-kategorien i Setika' kommandohjelp (F1): de navnene elevene faktisk bruker, med kort
 // forklaring, skrivemåter og små, hele programmer som eksempler. Bare oppslag; ingenting her
 // fullfører eller setter inn kode av seg selv; eksempler settes inn bare med et bevisst klikk.
 //
 // Hvorfor denne formen:
-// - Det oppløste resultatet (`PythonHelp`) speiler `Help` i SkoleCAS' backend/helpApi.ts: id, name,
+// - Det oppløste resultatet (`PythonHelp`) speiler `Help` i Setika' backend/helpApi.ts: id, name,
 //   aliases, category, description, signatures og examples. Dialogen kan da vise Python-oppføringer
 //   med samme mal som de andre. Det som skiller seg ut, er bevisst: kategorien er alltid "python",
 //   `group` deler kategorien i underoverskrifter (math, numpy, …), signaturer har ingen felt
@@ -56,7 +56,7 @@ export interface PythonExample {
   answers: string[];
 }
 
-/** Én oppføring på ett språk; samme form som `Help` i SkoleCAS. */
+/** Én oppføring på ett språk; samme form som `Help` i Setika. */
 export interface PythonHelp {
   id: string;
   name: string;

@@ -71,7 +71,7 @@ async function load({ session = storage(), type = "navigate", wasDiscarded = fal
   const before = new Set(locks.held);
   const persist = await import("../src/web/persist.ts");
   const opened = await persist.openTab();
-  const mine = `skolecas-tab-${opened.tab}`;
+  const mine = `setika-tab-${opened.tab}`;
   if (!before.has(mine)) own.add(mine);
   /** Siden er borte uten `pagehide` (krasj): låsene slippes. */
   const crash = async () => {
@@ -114,7 +114,7 @@ async function working(text, options) {
 /** Titlene på kopiene i lageret. */
 const titles = () =>
   new Promise((done) => {
-    const opening = indexedDB.open("skolecas-web");
+    const opening = indexedDB.open("setika-web");
     opening.onsuccess = () => {
       const all = opening.result.transaction("copies").objectStore("copies").getAll();
       all.onsuccess = () => {

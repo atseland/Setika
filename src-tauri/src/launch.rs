@@ -14,9 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{Value, json};
-use skolecas_api::rpc::{self, FileChooser};
-use skolecas_api::same_file;
-use skolecas_api::{ErrorDto, Host};
+use setika_api::rpc::{self, FileChooser};
+use setika_api::same_file;
+use setika_api::{ErrorDto, Host};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::policy::FILTER;
@@ -54,7 +54,7 @@ impl Launched {
     }
 }
 
-/// Det første som er et SkoleCAS-dokument (samme endelse som filvelgeren i Fil > Åpne). Flere filer
+/// Det første som er et Setika-dokument (samme endelse som filvelgeren i Fil > Åpne). Flere filer
 /// på en gang gir den første; appen har ett dokument om gangen.
 fn first_document(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
     paths.into_iter().find(|path| {
@@ -121,7 +121,7 @@ pub(crate) fn open(host: &Mutex<Host>, path: PathBuf) -> Result<Value, ErrorDto>
 mod tests {
     use std::fs;
 
-    use skolecas_api::rpc::lock;
+    use setika_api::rpc::lock;
 
     use super::*;
 
@@ -132,24 +132,23 @@ mod tests {
         // Utforsker gir en absolutt sti.
         #[cfg(windows)]
         assert_eq!(
-            found(&["SkoleCAS.exe", r"C:\Lærer\Ola.skcas"]),
-            Some(r"C:\Lærer\Ola.skcas".into())
+            found(&["Setika.exe", r"C:\Lærer\Ola.setika"]),
+            Some(r"C:\Lærer\Ola.setika".into())
         );
         #[cfg(not(windows))]
-        assert_eq!(found(&["SkoleCAS", "/tmp/Ola.skcas"]), Some("/tmp/Ola.skcas".into()));
+        assert_eq!(found(&["Setika", "/tmp/Ola.setika"]), Some("/tmp/Ola.setika".into()));
         // Relativ sti fra mappen appen ble startet i, og endelsen uten hensyn til store bokstaver.
-        assert_eq!(found(&["SkoleCAS", "Ola.SKCAS"]), Some("/elev/Ola.SKCAS".into()));
+        assert_eq!(found(&["Setika", "Ola.SETIKA"]), Some("/elev/Ola.SETIKA".into()));
         // Den første av flere, og ingenting uten et dokument.
-        assert_eq!(found(&["SkoleCAS", "-v", "a.skcas", "b.skcas"]), Some("/elev/a.skcas".into()));
-        assert_eq!(found(&["SkoleCAS"]), None);
-        assert_eq!(found(&["SkoleCAS", "notater.txt"]), None);
+        assert_eq!(found(&["Setika", "-v", "a.setika", "b.setika"]), Some("/elev/a.setika".into()));
+        assert_eq!(found(&["Setika"]), None);
+        assert_eq!(found(&["Setika", "notater.txt"]), None);
         // Programmet selv er aldri dokumentet.
-        assert_eq!(found(&["program.skcas"]), None);
+        assert_eq!(found(&["program.setika"]), None);
     }
 
     fn folder(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("skolecas-launch-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("setika-launch-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -157,9 +156,9 @@ mod tests {
 
     /// Et lagret dokument med én CAS-rad.
     fn saved(dir: &Path) -> PathBuf {
-        let path = dir.join("Ola.skcas");
+        let path = dir.join("Ola.setika");
         let mut host = Host::new(None);
-        host.session.cas_eval(1, "a = 1", skolecas_api::CasMode::Exact);
+        host.session.cas_eval(1, "a = 1", setika_api::CasMode::Exact);
         host.save_to(path.clone()).unwrap();
         path
     }
@@ -168,7 +167,7 @@ mod tests {
     fn the_file_the_app_is_started_with_opens_like_file_open() {
         let dir = folder("open");
         let path = saved(&dir);
-        let args = ["SkoleCAS.exe".into(), path.clone().into_os_string()];
+        let args = ["Setika.exe".into(), path.clone().into_os_string()];
         let launched = Launched::new(from_args(args, &dir));
         assert!(launched.waiting(None));
         let host = Mutex::new(Host::new(None));
@@ -186,10 +185,10 @@ mod tests {
     fn the_file_that_is_already_open_is_not_opened_again() {
         let dir = folder("same");
         let path = saved(&dir);
-        let other = dir.join("Kari.skcas");
+        let other = dir.join("Kari.setika");
         fs::copy(&path, &other).unwrap();
         // Samme fil skrevet på en annen måte, slik en relativ sti fra kommandolinja kan gi den.
-        let again = dir.join(".").join("Ola.skcas");
+        let again = dir.join(".").join("Ola.setika");
         let launched = Launched::new(Some(again));
         assert!(!launched.waiting(Some(&path)));
         assert_eq!(launched.take(), None, "glemt");
@@ -202,7 +201,7 @@ mod tests {
     #[test]
     fn a_launched_file_gets_the_same_checks_as_file_open() {
         let dir = folder("checks");
-        let broken = dir.join("ødelagt.skcas");
+        let broken = dir.join("ødelagt.setika");
         fs::write(&broken, "ikke et dokument").unwrap();
         let host = Mutex::new(Host::new(None));
         assert!(open(&host, broken).is_err());

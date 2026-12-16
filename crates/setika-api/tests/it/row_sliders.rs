@@ -1,0 +1,686 @@
+//! Gliderne eies av raden som lagde dem (G1, brukerens valg 2026-12-14).
+
+use serde_json::{Value, json};
+use setika_api::{
+    CasMode, CasResult, CasRowDto, CellKind, DrawItem, Host, InputResult, ObjectPatch,
+    PythonSeries, PythonSeriesDto, SeriesKind, Session, Viewport,
+};
+use setika_geo::{Sliders, TextPiece};
+
+fn eval(s: &mut Session, row: usize, text: &str) -> CasRowDto {
+    match s.cas_eval(row, text, CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{text}: {error:?}"),
+    }
+}
+
+fn make_sliders(s: &mut Session, row: usize) -> CasRowDto {
+    match s.cas_show_with(row, true, Sliders::Create) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{error:?}"),
+    }
+}
+
+fn output(s: &Session, row: usize) -> String {
+    s.cas_rows()[row - 1].output.clone().map(|o| o.text).unwrap_or_default()
+}
+
+fn slider_id(s: &Session, row: usize, name: &str) -> u64 {
+    s.cas_rows()[row - 1].row_sliders.iter().find(|x| x.name == name).unwrap().id
+}
+
+/// Gliderne til raden, som `(navn, verdi)`.
+fn values(s: &Session, row: usize) -> Vec<(String, f64)> {
+    s.cas_rows()[row - 1].row_sliders.iter().map(|r| (r.name.clone(), r.slider.value)).collect()
+}
+
+fn set(s: &mut Session, row: usize, name: &str, value: f64) {
+    assert!(s.set_slider(slider_id(s, row, name), value, None), "{name}");
+}
+
+/// Punktene på grafen til objektet raden viser, i et fast utsnitt.
+fn graph(s: &Session, row: usize) -> Vec<[f64; 2]> {
+    let object = s.cas_rows()[row - 1].object.expect("raden viser et objekt");
+    let vp = Viewport {
+        xmin: -5.0,
+        xmax: 5.0,
+        ymin: -50.0,
+        ymax: 50.0,
+        width_px: 400.0,
+        height_px: 400.0,
+    };
+    s.draw_list("graphics", &vp)
+        .items
+        .into_iter()
+        .find_map(|i| match i {
+            DrawItem::Polyline { points, object: Some(o), .. } if o == object => Some(points),
+            _ => None,
+        })
+        .expect("grafen er tegnet")
+}
+
+fn new_session_from(s: &Session) -> Session {
+    let dir = std::env::temp_dir().join(format!("setika-row-sliders-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("rad.setika");
+    setika_doc::save(&s.to_document().unwrap(), &path).unwrap();
+    let mut loaded = crate::common::ten_digits();
+    loaded.load_document(&setika_doc::load(&path).unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    loaded
+}
+
+#[test]
+fn a_general_answer_stays_general_when_the_row_has_sliders() {
+    let mut s = crate::common::ten_digits();
+    let f = eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    assert_eq!(f.undefined_names, ["a", "k"]);
+    let made = make_sliders(&mut s, 1);
+    assert_eq!(made.row, 1);
+    // Ingen gliderrader settes inn over raden.
+    assert_eq!(s.cas_rows().len(), 1);
+    assert!(s.cas_rows()[0].undefined_names.is_empty());
+    eval(&mut s, 2, "Løs(f'(x) = 0; x)");
+    let before = output(&s, 2);
+    assert!(before.contains("1/k"), "{before}");
+    for (name, value) in [("a", 3.0), ("k", 2.0)] {
+        set(&mut s, 1, name, value);
+    }
+    assert_eq!(output(&s, 2), before);
+    assert_eq!(output(&s, 1), "f(x) = a*x*e^(-x*k)", "{:?}", s.cas_rows()[0]);
+}
+
+#[test]
+fn the_row_below_can_solve_for_the_names_of_the_row_above() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    // Gliderne står på 1 og 1 her; likningen skal likevel løses for a og b.
+    eval(&mut s, 2, "Løs(f(1) = 3, f(2) = 9; a, b)");
+    let solved = output(&s, 2);
+    assert!(solved.contains("a = 2") && solved.contains("b = 1"), "{solved}");
+    set(&mut s, 1, "a", 4.0);
+    assert_eq!(output(&s, 2), solved);
+}
+
+#[test]
+fn two_rows_own_their_own_a() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 1);
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 5.0);
+    assert_eq!(values(&s, 1), [("a".to_string(), 2.0)]);
+    assert_eq!(values(&s, 2), [("a".to_string(), 5.0)]);
+    assert_ne!(slider_id(&s, 1, "a"), slider_id(&s, 2, "a"));
+    // Hver graf følger sin egen glider.
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - 2.0 * x).abs() < 1e-6));
+    assert!(graph(&s, 2).iter().all(|[x, y]| (y - 5.0 * x * x).abs() < 1e-6));
+    set(&mut s, 1, "a", -1.0);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y + x).abs() < 1e-6));
+    assert_eq!(values(&s, 2), [("a".to_string(), 5.0)]);
+    // Ingen av dem er et navn en annen rad kan skrive: `a` er fortsatt udefinert.
+    let third = eval(&mut s, 3, "a + 1");
+    assert_eq!(third.output.unwrap().text, "a + 1");
+}
+
+#[test]
+fn the_button_is_only_offered_on_a_row_that_draws() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    eval(&mut s, 2, "f(1/k)");
+    eval(&mut s, 3, "Løs(a x + k = 0; x)");
+    eval(&mut s, 4, "a + k");
+    assert_eq!(s.cas_rows()[0].undefined_names, ["a", "k"]);
+    for row in 2..=4 {
+        assert!(s.cas_rows()[row - 1].undefined_names.is_empty(), "{:?}", s.cas_rows()[row - 1]);
+    }
+    // Er navnet definert over, er det ikke udefinert, og det er ingen knapp.
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "a := 2");
+    eval(&mut s, 2, "f(x) := a x");
+    assert!(s.cas_rows()[1].undefined_names.is_empty());
+}
+
+#[test]
+fn sliders_are_saved_and_reopened_with_their_owner() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    eval(&mut s, 2, "g(x) := a x");
+    make_sliders(&mut s, 1);
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.5);
+    set(&mut s, 1, "b", -3.0);
+    set(&mut s, 2, "a", 0.0);
+    let mut loaded = new_session_from(&s);
+    assert_eq!(values(&loaded, 1), [("a".to_string(), 2.5), ("b".to_string(), -3.0)]);
+    assert_eq!(values(&loaded, 2), [("a".to_string(), 0.0)]);
+    assert_eq!(loaded.cas_rows().len(), 2);
+    // Ingen rader har blitt lagt til for gliderne ved lasting.
+    assert!(loaded.cas_rows().iter().all(|r| r.row_sliders.len() <= 2));
+    assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - (2.5 * x * x - 3.0)).abs() < 1e-6));
+    // Gliderne er fortsatt levende etter åpning: å dra dem flytter grafen.
+    set(&mut loaded, 1, "b", 1.0);
+    assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - (2.5 * x * x + 1.0)).abs() < 1e-6));
+    // Og de følger raden når den slettes.
+    assert!(loaded.cas_delete(1));
+    assert_eq!(
+        loaded.construction().objects().count(),
+        2,
+        "{:?}",
+        loaded.construction().objects().count()
+    );
+    assert_eq!(values(&loaded, 1), [("a".to_string(), 0.0)]);
+}
+
+#[test]
+fn deleting_the_row_removes_its_sliders_and_undo_brings_them_back() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 3.0);
+    assert_eq!(s.construction().objects().count(), 3);
+    assert!(s.cas_delete(1));
+    assert!(s.cas_rows().is_empty());
+    assert_eq!(s.construction().objects().count(), 0);
+    assert!(s.undo());
+    assert_eq!(s.construction().objects().count(), 3);
+    assert_eq!(values(&s, 1), [("a".to_string(), 3.0), ("b".to_string(), 1.0)]);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - (3.0 * x * x + 1.0)).abs() < 1e-6));
+    assert!(s.redo());
+    assert_eq!(s.construction().objects().count(), 0);
+    // Å slette en annen rad rører ikke gliderne.
+    assert!(s.undo());
+    eval(&mut s, 2, "1 + 1");
+    assert!(s.cas_delete(2));
+    assert_eq!(s.construction().objects().count(), 3);
+}
+
+#[test]
+fn rewriting_the_row_drops_sliders_it_no_longer_uses() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    assert_eq!(s.construction().objects().count(), 3);
+    // `b` er borte fra raden: glideren går med, `a` blir.
+    eval(&mut s, 1, "f(x) := a x^2");
+    let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names, ["a"]);
+    assert_eq!(s.construction().objects().count(), 2, "{:?}", s.construction().objects().count());
+    // Skrives raden uten navn, forsvinner alle.
+    eval(&mut s, 1, "f(x) := x^2");
+    assert!(values(&s, 1).is_empty());
+    assert_eq!(s.construction().objects().count(), 1);
+    assert!(s.undo());
+    assert_eq!(values(&s, 1).len(), 1);
+}
+
+#[test]
+fn use_the_values_gives_a_text_with_a_decimal_point_and_a_free_name() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 3.0);
+    set(&mut s, 1, "k", 2.5);
+    let text = s.cas_use_values(1).unwrap();
+    assert_eq!(text, "g(x) := Bytt(f(x); a = 3, k = 2.5)");
+    // Teksten kjøres som den er, og gir en vanlig funksjon uten glidere.
+    let row = eval(&mut s, 2, &text);
+    assert!(row.error.is_none(), "{row:?}");
+    assert!(row.undefined_names.is_empty(), "{row:?}");
+    assert_eq!(output(&s, 2), "g(x) = 3*x*e^(-2.5*x)");
+    assert!(s.cas_rows()[1].row_sliders.is_empty());
+    // Grafen til g er den med verdiene satt inn: den følger ikke gliderne til f.
+    let before = graph(&s, 2);
+    assert!(
+        before
+            .iter()
+            .all(|[x, y]| (y - 3.0 * x * (-2.5 * x).exp()).abs() <= 1e-3 * (1.0 + y.abs()))
+    );
+    set(&mut s, 1, "a", 1.0);
+    set(&mut s, 1, "k", 0.5);
+    assert_eq!(graph(&s, 2), before);
+    assert_ne!(graph(&s, 1), before);
+    set(&mut s, 1, "a", 3.0);
+    set(&mut s, 1, "k", 2.5);
+    let at3 = eval(&mut s, 3, "g(2)");
+    let value = at3.output.unwrap().text;
+    assert!(value.starts_with("0.04042"), "{value}"); // 6 e^(-5)
+    // `g` er tatt, så neste gang er navnet `h`.
+    assert!(s.cas_use_values(1).unwrap().starts_with("h(x) := "));
+    // Verdien null skrives som 0, og et negativt tall som tall.
+    set(&mut s, 1, "a", 0.0);
+    set(&mut s, 1, "k", -1.5);
+    assert!(s.cas_use_values(1).unwrap().ends_with("Bytt(f(x); a = 0, k = -1.5)"));
+}
+
+#[test]
+fn use_the_values_needs_a_row_with_sliders() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := x^2");
+    let CasResultErr(code) = CasResultErr::from(s.cas_use_values(1));
+    assert_eq!(code, "cas.noRowSliders");
+}
+
+struct CasResultErr(String);
+
+impl From<Result<String, setika_expr::Message>> for CasResultErr {
+    fn from(result: Result<String, setika_expr::Message>) -> Self {
+        Self(result.unwrap_err().code.into_owned())
+    }
+}
+
+#[test]
+fn a_stepped_slider_value_is_written_without_float_noise() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 0.1 + 0.2);
+    assert_eq!(s.cas_use_values(1).unwrap(), "g(x) := Bytt(f(x); a = 0.3)");
+}
+
+#[test]
+fn deleting_the_row_takes_the_rows_that_build_on_it_and_all_their_sliders() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    eval(&mut s, 3, "h(x) := b x");
+    make_sliders(&mut s, 3);
+    assert_eq!(s.construction().objects().count(), 5);
+    assert!(s.cas_delete(1));
+    // f og g går; h og glideren til h blir.
+    let rows = s.cas_rows();
+    assert_eq!(rows.iter().map(|r| r.input.as_str()).collect::<Vec<_>>(), ["h(x) := b x"]);
+    assert_eq!(s.construction().objects().count(), 2, "{:?}", s.construction().objects().count());
+    assert_eq!(values(&s, 1), [("b".to_string(), 1.0)]);
+    assert!(s.undo());
+    assert_eq!(s.construction().objects().count(), 5);
+    assert_eq!(s.cas_rows().len(), 3);
+}
+
+#[test]
+fn a_bad_rewrite_keeps_the_sliders_and_their_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 4.0);
+    let refused = s.cas_eval(1, "f(x) := a x^", CasMode::Exact);
+    assert!(matches!(refused, CasResult::Error { .. }), "{refused:?}");
+    assert_eq!(values(&s, 1), [("a".to_string(), 4.0), ("b".to_string(), 1.0)]);
+    // En ny glider for et nytt navn kommer til, de gamle står.
+    let row = eval(&mut s, 1, "f(x) := a x^2 + b + c");
+    assert_eq!(row.undefined_names, ["c"]);
+    assert_eq!(values(&s, 1), [("a".to_string(), 4.0), ("b".to_string(), 1.0)]);
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1).len(), 3);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - (4.0 * x * x + 2.0)).abs() < 1e-6));
+}
+
+#[test]
+fn no_hidden_name_reaches_the_texts_of_the_rows() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    for (i, text) in
+        ["g(x) := f(x) + 1", "f'(x)", "Tangent(1, f)", "P := (1, f(1))", "f(2)"].iter().enumerate()
+    {
+        eval(&mut s, i + 2, text);
+    }
+    let json = serde_json::to_string(&s.cas_rows()).unwrap();
+    assert!(!json.contains("_r1") && !json.contains("_{r1}"), "{json}");
+}
+
+#[test]
+fn the_hidden_names_never_reach_what_the_student_sees() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    eval(&mut s, 3, "Tangent(1, f)");
+    // Objektene: navn, tekst og LaTeX, svar og feil.
+    let objects = s.objects();
+    assert_eq!(
+        objects.iter().filter_map(|o| o.name.as_deref()).collect::<Vec<_>>(),
+        ["f", "g", "h"]
+    );
+    let json = serde_json::to_string(&objects).unwrap();
+    assert!(!json.contains("_r1") && !json.contains("_{r1}"), "{json}");
+    let f = objects.iter().find(|o| o.name.as_deref() == Some("f")).unwrap();
+    assert_eq!(f.text, "f(x) = a*x^2 + b");
+    assert!(f.latex.contains('a') && !f.latex.contains("r1"), "{}", f.latex);
+    // Gliderens eget objekt heter `a` og kan hentes på id.
+    let id = s.cas_rows()[0].row_sliders[0].id;
+    let slider = s.object(id).unwrap();
+    assert_eq!((slider.name.as_deref(), slider.text.as_str()), (Some("a"), "a = 1"));
+    // Skjermleseren leser `a`, ikke `a_r1`.
+    let vp = Viewport {
+        xmin: -5.0,
+        xmax: 5.0,
+        ymin: -5.0,
+        ymax: 5.0,
+        width_px: 400.0,
+        height_px: 400.0,
+    };
+    let said =
+        serde_json::to_string(&s.a11y_view("graphics", &vp, setika_api::Language::Nb)).unwrap();
+    assert!(!said.contains("_r1") && said.contains("\"a\""), "{said}");
+    // Forklaring-delappen lister glideren også, som `a`.
+    let steps = serde_json::to_string(&s.protocol()).unwrap();
+    assert!(!steps.contains("_r1") && !steps.contains("_{r1}"), "{steps}");
+    // Eleven kan ikke skrive navnet.
+    let error = match s.cas_eval(4, "a_r1 + 1", CasMode::Exact) {
+        CasResult::Error { error, .. } => error,
+        CasResult::Ok { row } => row.error.expect("ukjent navn"),
+    };
+    assert_eq!(error.code, "unknownName", "{error:?}");
+    assert!(error.message.contains("a_r1"), "{error:?}");
+}
+
+/// D1 (brukerens valg 2026-12-14, didaktisk usikkert): en rad under som tegner med f, følger f-radens
+/// glidere i grafikken, mens svarteksten forblir symbolsk.
+#[test]
+fn a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2");
+    make_sliders(&mut s, 1);
+    let derived = eval(&mut s, 2, "d(x) := f'(x)");
+    assert!(derived.shown, "{derived:?}");
+    set(&mut s, 1, "a", 3.0);
+    // Grafen er 6x, teksten viser a.
+    let points = graph(&s, 2);
+    assert!(points.iter().all(|p| (p[1] - 6.0 * p[0]).abs() < 1e-9), "{points:?}");
+    assert_eq!(output(&s, 2), "d(x) = 2*x*a");
+    let d = s.objects().into_iter().find(|o| o.name.as_deref() == Some("d")).unwrap();
+    // Objektets egen verdi (egenskaper, verdilinjer) følger gliderne, mens svaret i raden er symbolsk.
+    assert_eq!(d.exact_value.as_ref().map(|v| v.text.as_str()), Some("6*x"));
+    set(&mut s, 1, "a", -2.0);
+    let points = graph(&s, 2);
+    assert!(points.iter().all(|p| (p[1] + 4.0 * p[0]).abs() < 1e-9), "{points:?}");
+    assert_eq!(output(&s, 2), "d(x) = 2*x*a");
+}
+
+/// D1: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og raden
+/// sier hva som mangler i stedet for «Ukjent navn».
+#[test]
+fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_missing() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + b x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let CasResult::Ok { row } = s.cas_eval(2, "Ekstremalpunkt(f)", CasMode::Exact) else {
+        panic!("raden lagres");
+    };
+    let error = row.error.expect("raden svarer med en melding");
+    assert_eq!(error.code, "cas.sliderNeedsValue", "{error:?}");
+    assert!(error.message.contains("«a»") && !error.message.contains("Ukjent navn"), "{error:?}");
+    // Punktet står i figuren (b = 1: bunnen i x = -1/4).
+    let point = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).expect("punktet");
+    assert!(point.text.starts_with("A = "), "{}", point.text);
+    assert!(!s.objects().iter().any(|o| o.text.contains("_r")), "ingen skjult navn");
+}
+
+/// F6: en rad skrevet om til et annet navn og gitt glidere igjen, mister den gamle glideren i samme
+/// angresteg.
+#[test]
+fn rewriting_to_another_name_and_making_sliders_again_drops_the_old_slider() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1).len(), 1);
+    // Grafen bygger på `a` til «Lag glidere» er trykket, så den gamle glideren blir stående.
+    eval(&mut s, 1, "f(x) := b x");
+    make_sliders(&mut s, 1);
+    let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names, ["b"]);
+    assert_eq!(s.construction().objects().count(), 2);
+    // Ett angresteg tar tilbake `a`.
+    assert!(s.undo());
+    let names: Vec<String> = values(&s, 1).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names, ["a"]);
+}
+
+/// F2: `Bytt` på en funksjon som bygger på f via en annen funksjon, bytter også glideren til f.
+#[test]
+fn substitute_reaches_the_sliders_of_f_through_other_functions() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    let h = eval(&mut s, 3, "h(x) := Bytt(g(x); a = 3)");
+    assert!(h.shown, "{h:?}");
+    set(&mut s, 1, "a", 5.0);
+    let points = graph(&s, 3);
+    assert!(points.iter().all(|p| (p[1] - (3.0 * p[0] + 1.0)).abs() < 1e-6), "{points:?}");
+}
+
+/// F3: to rader eier hver sin `a`; `Bytt(f(x) + g(x); a = 3)` bytter begge.
+#[test]
+fn substitute_replaces_every_slider_with_that_name_the_graph_depends_on() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    let h = eval(&mut s, 3, "h(x) := Bytt(f(x) + g(x); a = 3)");
+    assert!(h.shown, "{h:?}");
+    set(&mut s, 1, "a", 5.0);
+    set(&mut s, 2, "a", -4.0);
+    let points = graph(&s, 3);
+    assert!(
+        points.iter().all(|p| (p[1] - (3.0 * p[0] + 3.0 * p[0] * p[0])).abs() < 1e-6),
+        "{points:?}"
+    );
+}
+
+/// E52: `Tangent(1, f)` under en f med radglidere svarer i samlet form, og linjen i figuren følger
+/// gliderne.
+#[test]
+fn a_tangent_below_f_with_sliders_is_collected_and_drawn_with_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x e^(-k x)");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 1, "k", 0.0);
+    let row = eval(&mut s, 2, "Tangent(1, f)");
+    assert_eq!(output(&s, 2), "g: y = a*e^-k*(1 - k)*x + a*k*e^-k");
+    assert!(row.error.is_none(), "{row:?}");
+    // Med a = 2 og k = 0 er f(x) = 2x, så tangenten er y = 2x.
+    let objects = s.objects();
+    let line =
+        objects.iter().find(|o| o.name.as_deref() == Some("g")).expect("tangenten i figuren");
+    assert_eq!(
+        line.exact_value.as_ref().map(|v| v.text.as_str()),
+        Some("y = 2*x"),
+        "{}",
+        line.text
+    );
+}
+
+// V21: ingen annen inngang enn raden selv når en radglider på det skjulte navnet.
+
+/// `f(x) := a x^2` i rad 1 med egen glider (`a_r1` bak kulissene).
+fn with_slider() -> Session {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2");
+    make_sliders(&mut s, 1);
+    s
+}
+
+/// Det celle A1 viser med formelen `text`.
+fn cell(s: &mut Session, text: &str) -> (CellKind, String) {
+    s.sheet_set("A1", text).unwrap();
+    let cell = s.sheet_view(0, 1, 0, 1).cells.remove(0);
+    (cell.kind, cell.text)
+}
+
+#[test]
+fn a_cell_reads_the_hidden_name_as_an_unknown_name() {
+    let mut s = with_slider();
+    // `#NAVN?` for alle; `=Sum(b_r1, 1)` gir derimot `#TALL`, siden geo regner `Sum` selv.
+    for formula in ["=a_r1", "=a_r1+1", "=a_r1(2)", "=Sum(a_r1, 1)", "=sqrt(a_r1)", "=x(a_r1)"] {
+        assert_eq!(cell(&mut s, formula), (CellKind::Error, "#NAVN?".into()), "{formula}");
+    }
+    // Funksjonen regnes fortsatt med radens glider, også fra en celle og etter lagring.
+    assert_eq!(cell(&mut s, "=f(2)"), (CellKind::Number, "4".into()));
+    set(&mut s, 1, "a", 3.0);
+    assert_eq!(cell(&mut s, "=f(2)"), (CellKind::Number, "12".into()));
+    s.sheet_set("B1", "=a_r1").unwrap();
+    let mut loaded = new_session_from(&s);
+    let texts: Vec<String> =
+        loaded.sheet_view(0, 1, 0, 2).cells.into_iter().map(|c| c.text).collect();
+    assert_eq!(texts, ["12", "#NAVN?"]);
+    set(&mut loaded, 1, "a", 2.0);
+    assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - 2.0 * x * x).abs() < 1e-6));
+}
+
+#[test]
+fn a_definition_in_the_properties_cannot_name_the_hidden_slider() {
+    let mut s = with_slider();
+    eval(&mut s, 2, "P := (1, 1)");
+    let p = s.cas_rows()[1].object.unwrap();
+    for text in ["a_r1", "a_r1 + 1", "(a_r1, 1)", "f(a_r1)", "a_r1(2)", "y = a_r1 x"] {
+        let patch = ObjectPatch { definition: Some(text.into()), ..Default::default() };
+        let InputResult::Error { error, .. } = s.update_objects(&[p], &patch) else {
+            panic!("{text} nådde glideren")
+        };
+        assert_eq!((error.code.as_str(), error.message.contains("a_r1")), ("unknownName", true));
+    }
+    for patch in [
+        ObjectPatch { condition: Some("a_r1 > 0".into()), ..Default::default() },
+        ObjectPatch {
+            color_rule: Some(vec!["a_r1".into(), "0".into(), "0".into()]),
+            ..Default::default()
+        },
+    ] {
+        let InputResult::Error { error, .. } = s.update_objects(&[p], &patch) else {
+            panic!("{patch:?} nådde glideren")
+        };
+        assert!(serde_json::to_string(&error).unwrap().contains("unknownName"), "{error:?}");
+    }
+    assert_eq!(s.cas_rows()[1].input, "P := (1, 1)");
+    assert_eq!(values(&s, 1), [("a".to_string(), 1.0)]);
+}
+
+#[test]
+fn a_row_cannot_define_the_hidden_name() {
+    let mut s = with_slider();
+    for text in ["a_r1 := 5", "a_r1 = 5", "a_r1(x) := x"] {
+        let error = match s.cas_eval(2, text, CasMode::Exact) {
+            CasResult::Error { error, .. } => error,
+            CasResult::Ok { row } => row.error.unwrap_or_else(|| panic!("{text} ga svar")),
+        };
+        assert_eq!(error.code, "unknownName", "{text}");
+    }
+    // Står navnet i en rad fra før, velger gliderne et annet.
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "a_r1 := 5");
+    eval(&mut s, 2, "f(x) := a x^2");
+    make_sliders(&mut s, 2);
+    assert_eq!(values(&s, 2), [("a".to_string(), 1.0)]);
+    assert!(eval(&mut s, 3, "a_r1 + 1").error.is_none());
+    assert_eq!(output(&s, 3), "6");
+}
+
+/// Python leser og skriver ikke figuren; eneste vei dit er «Send til grafikk», som lager navnet uten
+/// understrek.
+#[test]
+fn a_series_from_python_cannot_take_over_the_hidden_slider() {
+    let mut s = with_slider();
+    let series = PythonSeriesDto {
+        name: "a_r1".into(),
+        kind: SeriesKind::Points,
+        points: vec![Some([7.0, 7.0])],
+    };
+    let sent = s.python_to_graphics(PythonSeries { series: vec![series], view: None }).unwrap();
+    assert_eq!(sent.created, ["ar1"]);
+    assert_eq!(values(&s, 1), [("a".to_string(), 1.0)]);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - x * x).abs() < 1e-6));
+}
+
+#[test]
+fn a_custom_tool_does_not_take_the_hidden_slider_as_an_argument() {
+    let mut host = crate::common::ten_digits_host();
+    crate::common::cas_row_value(&mut host, 1, "f(x) := a x^2");
+    make_sliders(&mut host.session, 1);
+    let n = crate::common::input(&mut host, "n = 2");
+    let m = crate::common::input(&mut host, "m = n + 1");
+    crate::common::rpc(
+        &mut host,
+        "customtool_create",
+        json!({ "name": "Neste", "help": "", "icon": "point", "inputs": [n], "outputs": [m],
+                "library": false }),
+    );
+    let row = host.session.cas_rows().len() + 1;
+    let call = json!({ "row": row, "text": "Neste(a_r1)", "mode": "exact" });
+    let answer = crate::common::rpc(&mut host, "cas_eval", call);
+    assert_eq!(answer["code"], "tool.argumentNames", "{answer}");
+    assert!(host.session.cas_rows().iter().all(|r| !r.input.contains("a_r1")));
+}
+
+/// Glideren som flytter et punkt langs en kurve (B27), er like skjult som de andre.
+#[test]
+fn the_slider_of_a_curve_point_is_hidden_too() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "P := Punkt((a^2, 2a))");
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1), [("a".to_string(), 1.0)]);
+    assert!(s.object(s.cas_rows()[0].object.unwrap()).is_some());
+    assert_eq!(cell(&mut s, "=a_r1"), (CellKind::Error, "#NAVN?".into()));
+    let error = match s.cas_eval(2, "a_r1 := 5", CasMode::Exact) {
+        CasResult::Error { error, .. } => error,
+        CasResult::Ok { row } => row.error.expect("ukjent navn"),
+    };
+    assert_eq!(error.code, "unknownName");
+}
+
+/// `%navn` i en tekst tolkes for seg: det skjulte navnet leses som `b_r1`, uten verdi.
+#[test]
+fn a_text_does_not_read_the_hidden_slider() {
+    let s = with_slider();
+    let c = s.construction();
+    for source in ["%a_r1", "%a_r1(2)"] {
+        let unread = TextPiece::Literal(source.to_owned());
+        assert!(c.text_pieces(source).contains(&unread), "{source}: {:?}", c.text_pieces(source));
+    }
+}
+
+/// En radglider kan ikke være inngang i et eget verktøy: den foreslås ikke og avvises om den sendes.
+#[test]
+fn a_row_slider_is_never_an_input_of_a_custom_tool() {
+    let mut host = crate::common::ten_digits_host();
+    crate::common::cas_row_value(&mut host, 1, "f(x) := a x^2");
+    make_sliders(&mut host.session, 1);
+    let slider = host.session.cas_rows()[0].row_sliders[0].id;
+    let f = host.session.cas_rows()[0].object.unwrap();
+    let n = crate::common::input(&mut host, "n = 2");
+    let m = crate::common::input(&mut host, "M := (n, f(n))");
+    let fixed = crate::common::input(&mut host, "Q := (1, f(1))");
+    let candidates = |host: &mut Host, output: u64| -> Vec<(u64, bool)> {
+        let found =
+            crate::common::rpc(host, "customtool_candidates", json!({ "outputs": [output] }));
+        let pair = |c: &Value| (c["id"].as_u64().unwrap(), c["proposed"] == true);
+        found.as_array().unwrap().iter().map(pair).collect()
+    };
+    let mut found = candidates(&mut host, m);
+    found.sort_unstable();
+    assert_eq!(found, [(f, false), (n, true)]);
+    // Bygger utdata bare på glideren, foreslås ingen inngang, som for andre uten frie objekter.
+    assert_eq!(candidates(&mut host, fixed), [(f, false)]);
+    assert_eq!(candidates(&mut host, f), []);
+
+    let create = |inputs: Vec<u64>| {
+        json!({ "name": "Punktet", "help": "", "icon": "point", "inputs": inputs, "outputs": [m],
+                "library": false })
+    };
+    for inputs in [vec![slider], vec![n, slider]] {
+        assert_eq!(
+            crate::common::refused(&mut host, "customtool_create", create(inputs)),
+            "notFound"
+        );
+    }
+    let made = crate::common::rpc(&mut host, "customtool_create", create(vec![n]));
+    assert!(!made.to_string().contains("_r1"), "{made}");
+}

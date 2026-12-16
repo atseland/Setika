@@ -1,0 +1,288 @@
+//! `Toppunkt`, `Bunnpunkt`, `Terrassepunkt` og `Ekstremalpunkt` på funksjoner, og kjeglesnittets
+//! endepunkter på aksene under navnet `Aksepunkt`. `Toppunkt` er bare maksimum for funksjoner.
+
+use crate::common::eval;
+use crate::common::run_rows;
+use serde_json::to_value;
+use setika_api::{CasMode, InputResult, Session};
+
+#[test]
+fn maximum_minimum_and_terrace_points_are_told_apart_by_the_sign_of_the_slope() {
+    for (row, expected) in [
+        ("Toppunkt(x^3 - 3x)", "{(-1, 2)}"),
+        ("Bunnpunkt(x^3 - 3x)", "{(1, -2)}"),
+        // `f'' = 0` i alle tre: andrederiverttesten ville svikte.
+        ("Terrassepunkt(x^3)", "{(0, 0)}"),
+        ("Bunnpunkt(x^4)", "{(0, 0)}"),
+        ("Toppunkt(x^4)", "{}"),
+        ("Terrassepunkt(x^4)", "{}"),
+        ("Toppunkt(-x^4)", "{(0, 0)}"),
+        ("Terrassepunkt(-x^3 + 1)", "{(0, 1)}"),
+        // Et nullpunkt i `f'` uten fortegnsskifte, ikke ved origo.
+        ("Terrassepunkt((x - 1)^3 + 2)", "{(1, 2)}"),
+        // Knekk og spiss er ikke terrassepunkter.
+        ("Terrassepunkt(abs(x))", "{}"),
+        ("Bunnpunkt(abs(x))", "{(0, 0)}"),
+        ("Terrassepunkt(x^(1/3))", "{}"),
+        ("Toppunkt(2)", "{}"),
+        ("Ekstremalpunkt(ln(1 + x^2))", "{Bunnpunkt = (0, 0)}"),
+    ] {
+        assert_eq!(run_rows(&[row]), expected, "{row}");
+    }
+}
+
+/// Kommandoen på en funksjon som har definisjonsmengden `from <= x <= to`.
+fn on(command: &str, body: &str, from: &str, to: &str) -> String {
+    run_rows(&[&format!("f(x) := {body}, {from} <= x <= {to}"), &format!("{command}(f)")])
+}
+
+#[test]
+fn local_and_global_extrema_use_different_endpoint_rules() {
+    for (command, body, from, to, expected) in [
+        ("Toppunkt", "x^2", "-1", "2", "{}"),
+        ("Bunnpunkt", "x^2", "-1", "2", "{(0, 0)}"),
+        ("Ekstremalpunkt", "x^2", "-1", "2", "{Bunnpunkt = (0, 0)}"),
+        ("Maks", "x^2", "-1", "2", "4"),
+        ("Min", "x^2", "-1", "2", "0"),
+        ("Min", "-x", "0", "3", "-3"),
+        ("Bunnpunkt", "x^3", "0", "2", "{}"),
+        ("Terrassepunkt", "x^3", "0", "2", "{}"),
+        ("Terrassepunkt", "x^3", "-1", "2", "{(0, 0)}"),
+        ("Maks", "-x", "1/2", "3", "-1/2"),
+        ("Maks", "ln(x)", "1", "2", "ln(2)"),
+        ("Ekstremalpunkt", "x^3", "-1", "2", "{}"),
+    ] {
+        assert_eq!(
+            on(command, body, from, to),
+            expected,
+            "{command}(f), f = {body} på [{from}, {to}]"
+        );
+    }
+    assert_eq!(run_rows(&["f(x) := x^2, -1 <= x < 2", "Maks(f)"]), "ERR fn.notAttained");
+    assert_eq!(run_rows(&["f(x) := x^2, -2 <= x < 2", "Maks(f)"]), "4");
+    // Et åpent endepunkt er aldri et punkt.
+    assert_eq!(run_rows(&["f(x) := ln(x), 0 < x <= 2", "Bunnpunkt(f)"]), "{}");
+}
+
+#[test]
+fn a_domain_gives_exact_points_when_the_whole_line_does() {
+    assert_eq!(on("Toppunkt", "x*sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
+    // Uendelig mange løsninger på tallinja gir eksakte punkter i intervallet.
+    assert_eq!(on("Toppunkt", "sin(x)", "0", "10"), "{(π/2, 1), (5*π/2, 1)}");
+    // Med definisjonsmengde er svaret den endelige listen, eksakt, også nullpunktene.
+    assert_eq!(
+        run_rows(&["f(x) := sin(x), 0 <= x <= 2π", "Nullpunkt(f)"]),
+        "x = 0 ∨ x = π ∨ x = 2*π"
+    );
+}
+
+#[test]
+fn zeros_over_the_whole_line_are_the_general_solution() {
+    // Samme form som `Løs`.
+    assert_eq!(run_rows(&["Nullpunkt(sin(x))"]), run_rows(&["Løs(sin(x) = 0)"]));
+    assert_eq!(run_rows(&["Nullpunkt(2sin(x) - 1)"]), run_rows(&["Løs(2sin(x) - 1 = 0)"]));
+    // En ende av definisjonsmengden gir en grense på `k`.
+    assert_eq!(run_rows(&["f(x) := sin(x), x >= 0", "Nullpunkt(f)"]), "x = k·π (k ∈ ℤ, k ≥ 0)");
+    // Topp- og bunnpunkter har samme generelle form.
+    assert_eq!(
+        run_rows(&["Ekstremalpunkt(sin(x))"]),
+        "Toppunkt = (π/2 + k·2π, 1) ∨ Bunnpunkt = (3*π/2 + k·2π, -1) (k ∈ ℤ)"
+    );
+    assert_eq!(run_rows(&["Toppunkt(sin(x))"]), "(π/2 + k·2π, 1) (k ∈ ℤ)");
+    assert_eq!(run_rows(&["Bunnpunkt(sin(x))"]), "(3*π/2 + k·2π, -1) (k ∈ ℤ)");
+    // Terrassepunkter har ingen generell form.
+    assert_eq!(run_rows(&["Terrassepunkt(sin(x))"]), "ERR cas.infinitelyManyPoints");
+}
+
+#[test]
+fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
+    for row in [
+        "Ekstremalpunkt(x^2, 0, 5)",
+        "Toppunkt(x^2; 0, 5)",
+        "Bunnpunkt(x^2; 0, 5)",
+        "Terrassepunkt(x^3; -1, 2)",
+        "Vendepunkt(x^3; -1, 2)",
+        "Nullpunkt(x^2 - 1, -1, 1)",
+        "Extremum(x^2, 0, 5)",
+        "Toppunkt(x^2; 3, 1)",
+    ] {
+        assert_eq!(run_rows(&[row]), "ERR cas.intervalRemoved", "{row}");
+    }
+}
+
+/// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
+#[test]
+fn options_after_a_comma_are_refused_with_the_semicolon_form() {
+    let mut session = Session::new();
+    for text in [
+        "Toppunkt(x^2, 0, 5)",
+        "Bunnpunkt(x^2, 0, 5)",
+        "Terrassepunkt(x^3, x)",
+        "Vendepunkt(x^3, x)",
+    ] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
+    }
+    assert_eq!(run_rows(&["Bunnpunkt(x^3 - 3x; x)"]), "{(1, -2)}");
+    assert_eq!(run_rows(&["Nullpunkt(x^2 - 1; x)"]), "x = -1 ∨ x = 1");
+    assert_eq!(
+        run_rows(&["Ekstremalpunkt(x^3 - 3x; x)"]),
+        "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+    );
+}
+
+#[test]
+fn the_interval_form_is_gone_in_the_algebra_field_too() {
+    let mut s = Session::new();
+    input(&mut s, "f(x) = x^2");
+    for text in ["Ekstremalpunkt(f, 0, 5)", "Toppunkt(f; 0, 5)", "Nullpunkt(f, -1, 1)"] {
+        let InputResult::Error { error, .. } = eval(&mut s, text) else {
+            panic!("{text}: skulle gitt en feil")
+        };
+        assert_eq!(error.code, "cas.intervalRemoved", "{text}");
+    }
+    // Definisjonsmengden på funksjonen virker som før.
+    input(&mut s, "g(x) := x^2, -1 <= x <= 5");
+    input(&mut s, "Ekstremalpunkt(g)");
+    // Intervaller i andre kommandoer er urørt.
+    input(&mut s, "Integral(x^2; 0, 1)");
+}
+
+#[test]
+fn extremal_points_list_maxima_and_minima_with_their_label_but_no_terrace_points() {
+    assert_eq!(
+        run_rows(&["Ekstremalpunkt(x^3 - 3x)"]),
+        "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+    );
+    // Et terrassepunkt er ikke et ekstremalpunkt; det finnes bare via `Terrassepunkt`.
+    assert_eq!(run_rows(&["Ekstremalpunkt(x^3)"]), "{}");
+    assert_eq!(run_rows(&["Terrassepunkt(x^3)"]), "{(0, 0)}");
+    assert_eq!(run_rows(&["Ekstremalpunkt(x^4 - 4x^3)"]), "{Bunnpunkt = (3, -27)}");
+    assert_eq!(run_rows(&["Terrassepunkt(x^4 - 4x^3)"]), "{(0, 0)}");
+    assert_eq!(run_rows(&["Ekstremalpunkt(x^4 - 2x^3)"]), "{Bunnpunkt = (3/2, -27/16)}");
+    // Engelske navn.
+    assert_eq!(run_rows(&["LocalMaximum(x^3 - 3x)"]), "{(-1, 2)}");
+    assert_eq!(run_rows(&["LocalMinimum(x^3 - 3x)"]), "{(1, -2)}");
+    assert_eq!(run_rows(&["StationaryInflection(x^3)"]), "{(0, 0)}");
+    assert_eq!(run_rows(&["Extremum(x^3 - 3x)"]), "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}");
+}
+
+#[test]
+fn wrong_use_is_an_error_code() {
+    assert_eq!(run_rows(&["Toppunkt(x^2; 3, 1)"]), "ERR cas.intervalRemoved");
+    assert_eq!(run_rows(&["Toppunkt()"]), "ERR cas.usage");
+}
+
+fn objects(s: &Session) -> Vec<String> {
+    s.objects().into_iter().filter_map(|o| o.name).collect()
+}
+
+fn input(s: &mut Session, text: &str) {
+    let r = eval(s, text);
+    assert!(matches!(r, InputResult::Ok { .. }), "{text}: {r:?}");
+}
+
+/// Bare faktiske kjeglesnitt avvises i `Toppunkt`; en funksjonsgraf skrevet som likning gir
+/// maksimum som før.
+#[test]
+fn toppunkt_of_an_explicit_graph_still_works() {
+    let mut s = Session::new();
+    input(&mut s, "g: y = 4 - x^2");
+    for text in ["Toppunkt(y = 4 - x^2)", "Toppunkt(g)"] {
+        match eval(&mut s, text) {
+            InputResult::Ok { .. } => {}
+            other => panic!("{text}: {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn the_conic_vertex_is_called_aksepunkt_and_toppunkt_is_only_for_functions() {
+    let mut s = Session::new();
+    for text in ["F = (-3, 0)", "G = (3, 0)", "P = (0, 4)", "k = Ellipse(F, G, P)"] {
+        input(&mut s, text);
+    }
+    let before = objects(&s).len();
+    input(&mut s, "Aksepunkt(k)");
+    input(&mut s, "AxisPoint(k, 2)");
+    assert!(objects(&s).len() > before);
+    input(&mut s, "f(x) = x^3 - 3x");
+    input(&mut s, "t = Toppunkt(f)");
+    input(&mut s, "Aksepunkt(x^2/25 + y^2/9 = 1)");
+    // Et kjeglesnitt i `Toppunkt` og `Vertex` gir en feil som viser til `Aksepunkt`.
+    for text in ["Toppunkt(k)", "toppunkt(k)", "Toppunkt(x^2/25 + y^2/9 = 1)"] {
+        match eval(&mut s, text) {
+            InputResult::Error { error, .. } => {
+                assert!(error.message.contains("Aksepunkt"), "{text}: {}", error.message);
+            }
+            other => panic!("{text}: {other:?}"),
+        }
+    }
+    // `Vertex` er bare hjørnet i en mangekant.
+    assert!(matches!(eval(&mut s, "Vertex(k)"), InputResult::Error { .. }));
+}
+
+#[test]
+fn second_derivative_checks_the_seam_again() {
+    let f = "f(x):=x^2,x<0;2*x^2,x>=0";
+    assert_eq!(run_rows(&[f, "g(x):=Derivert(f;2)", "g(0)"]), run_rows(&[f, "f''(0)"]));
+}
+
+#[test]
+fn flat_seam_is_a_minimum() {
+    assert_eq!(run_rows(&["f(x):=x^4,x<=0;2*x^4,x>0", "Bunnpunkt(f)"]), "{(0, 0)}");
+    assert_eq!(run_rows(&["f(x):=1+x^4,x<=0;1+2*x^4,x>0", "Bunnpunkt(f)"]), "{(0, 1)}");
+}
+
+#[test]
+fn integrable_singularity_has_no_maximum() {
+    assert!(run_rows(&["f(x):=1/sqrt(abs(x-1)), 0<=x<=4", "Maks(f)"]).starts_with("ERR "));
+}
+
+/// `Tangent(A, f)` med et punkt som ikke ligger på grafen er en feil, ikke x(A) i stillhet.
+#[test]
+fn a_tangent_from_a_point_off_the_graph_is_an_error() {
+    let mut s = Session::new();
+    input(&mut s, "f(x) = x^2");
+    input(&mut s, "A = (1, 1)");
+    input(&mut s, "B = (1, 5)");
+    input(&mut s, "t = Tangent(A, f)");
+    match eval(&mut s, "u = Tangent(B, f)") {
+        InputResult::Error { error, .. } => assert_eq!(error.code, "cas.tangentOffGraph"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        run_rows(&["f(x) := x^2", "B := (1, 5)", "Tangent(B, f)"]),
+        "ERR cas.tangentOffGraph"
+    );
+    assert_eq!(run_rows(&["f(x) := x^2", "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    // Et punkt utenfor definisjonsmengden ligger ikke på grafen, selv om formelen passer.
+    let domain = "f(x) := x^2, 0 <= x <= 2";
+    assert_eq!(run_rows(&[domain, "A := (-1, 1)", "Tangent(A, f)"]), "ERR cas.tangentOffGraph");
+    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    // `f(x)` som argument er den samme funksjonen som `f`, med definisjonsmengden (E42).
+    assert_eq!(run_rows(&[domain, "A := (-1, 1)", "Tangent(A, f(x))"]), "ERR cas.tangentOffGraph");
+    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f(x))"]), "g: y = 2*x - 1");
+    // En konstant funksjon sendes inn som funksjon, ikke som tallet 5 (E42).
+    for call in ["Tangent(A, f)", "Tangent(A, f(x))"] {
+        assert_eq!(run_rows(&["f(x) := 5", "A := (-1, 1)", call]), "ERR cas.tangentOffGraph");
+        assert_eq!(run_rows(&["f(x) := 5", "A := (1, 5)", call]), "g: y = 5");
+    }
+    // sqrt i origo ligger på grafen, men har ikke noe stigningstall: den opprinnelige feilen.
+    assert_eq!(run_rows(&["f(x) := sqrt(x)", "A := (0, 0)", "Tangent(A, f)"]), "ERR cas.undefined");
+}
+
+#[test]
+fn parametric_functions_give_points_in_the_parameters_or_an_explaining_code() {
+    for (rows, expected) in [
+        (["f(x) := a^2 x^2 - 4 a^2 x", "Bunnpunkt(f)"], "{(2, -4*a^2)}"),
+        (["f(x) := a x^3 - 3 a x", "Vendepunkt(f)"], "{(0, 0)}"),
+        // Fortegnet til `a` avgjør om punktet er topp eller bunn.
+        (["f(x) := a x^2 - 4 a x", "Toppunkt(f)"], "ERR cas.parameterSign"),
+        (["f(x) := a x^2 - 4 a x", "Ekstremalpunkt(f)"], "ERR cas.parameterSign"),
+        // Med definisjonsmengde kan endepunktene ikke avgjøres uten tall.
+        (["f(x) := a x^2 e^(-k x), x >= 0", "Vendepunkt(f)"], "ERR cas.parameterDomain"),
+    ] {
+        assert_eq!(run_rows(&rows), expected, "{rows:?}");
+    }
+}

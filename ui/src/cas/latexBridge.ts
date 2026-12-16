@@ -22,7 +22,7 @@ export async function inputToLatex(text: string): Promise<string | null> {
 /**
  * `^` og `~` kan ikke skrives `\^` og `\~` i tekstmodus: MathLive leser dem som aksenter og
  * sluker tegnet etter, så feltet viste «Løs(x^» for teksten «Løs(x^2 = ». Samme skrivemåte som
- * `escape_text` i `skolecas-expr/src/latex.rs`.
+ * `escape_text` i `setika-expr/src/latex.rs`.
  */
 const TEXT_ESCAPES: Record<string, string> = {
   "\\": "\\textbackslash{}",

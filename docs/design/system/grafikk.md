@@ -15,7 +15,7 @@
 
 - **Kamera:** 26° dreiing (azimut −0,45 rad) og 26° høyde (π/7), sett ovenfra og på skrå. Ikke bruk 45° eller 40°: da ser du langs de rette linjene i sadelflaten, og den kollapser til en linje. Unngå 0° og 90°, der en akse forsvinner.
 - **Navn:** flater heter *f* og skrives «*f*(*x*, *y*) = …» i CAS-loggen. Bare aksen heter *z*.
-- **Flater (brukerens valg S2)** har jevn lyssetting mellom hjørnene. Standardnettet har omtrent ti intervaller per retning, uavhengig av antall trekanter. Hjelpelinjene er 0,85 px med 58 % dekkevne i lyst tema og 43 % i mørkt. Ytterkanter i nettet tegnes med 1,25 px og 90 % dekkevne. Silhuetten får ekstra fylde ved slake synsvinkler. Lukkede legemer beholder sine egne konturer. Se `crates/skolecas-space/src/surface.rs`, `ui/src/space/shading.ts` og `ui/src/space/renderer.ts`.
+- **Flater (brukerens valg S2)** har jevn lyssetting mellom hjørnene. Standardnettet har omtrent ti intervaller per retning, uavhengig av antall trekanter. Hjelpelinjene er 0,85 px med 58 % dekkevne i lyst tema og 43 % i mørkt. Ytterkanter i nettet tegnes med 1,25 px og 90 % dekkevne. Silhuetten får ekstra fylde ved slake synsvinkler. Lukkede legemer beholder sine egne konturer. Se `crates/setika-space/src/surface.rs`, `ui/src/space/shading.ts` og `ui/src/space/renderer.ts`.
 - Hjelpenettet tegnes over flatefyllet. Akser, punkter og navn har egne tegneregler.
 - **Legemer** er gjennomsiktige:
   - Kuben har `blekk`-fyll på 5, 11 og 16 % på de tre synlige sidene.
@@ -45,7 +45,7 @@ Lettlest velges under Visning → Figurer fra Python, eller i Innstillinger → 
 
 Under figuren står alltid merknaden (`.tilpasset`):
 
-> **Tilpasset av SkoleCAS.** Figuren ser annerledes ut enn det koden din tegner. Vi har lagt til tykkere linjer, merker, andre farger og større tekst for å gjøre den lettere å lese. Tallene og kurvene er de samme.
+> **Tilpasset av Setika.** Figuren ser annerledes ut enn det koden din tegner. Vi har lagt til tykkere linjer, merker, andre farger og større tekst for å gjøre den lettere å lese. Tallene og kurvene er de samme.
 > [Slik gjør du det selv i koden] [Slå av under Visning]
 
 «Kopier» og «Lagre» gir originalen.

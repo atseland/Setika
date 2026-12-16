@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SkoleCAS",
+  "productName": "Setika",
   "version": "0.1.0",
-  "identifier": "no.skolecas.desktop",
+  "identifier": "no.setika.desktop",
   "build": {
     "beforeDevCommand": { "script": "pnpm dev", "cwd": "../ui" },
     "devUrl": "http://localhost:1420",
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "SkoleCAS", "width": 1200, "height": 780, "minWidth": 720, "minHeight": 480, "create": false }
+      { "title": "Setika", "width": 1200, "height": 780, "minWidth": 720, "minHeight": 480, "create": false }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost",
@@ -27,12 +27,12 @@
     "targets": "all",
     "fileAssociations": [
       {
-        "ext": ["skcas"],
-        "name": "SkoleCAS.Dokument",
-        "description": "SkoleCAS-dokument",
+        "ext": ["setika"],
+        "name": "Setika.Dokument",
+        "description": "Setika-dokument",
         "role": "Editor",
         "rank": "Owner",
-        "exportedType": { "identifier": "no.skolecas.document", "conformsTo": ["public.data"] }
+        "exportedType": { "identifier": "no.setika.document", "conformsTo": ["public.data"] }
       }
     ],
     "icon": [

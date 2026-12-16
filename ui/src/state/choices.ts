@@ -13,7 +13,7 @@ interface Format<T> {
   write: (value: T) => string;
 }
 
-/** Valget `key` (lagret som `skolecas.<key>`). Lagringen kan være stengt, så alt tåler at den
+/** Valget `key` (lagret som `setika.<key>`). Lagringen kan være stengt, så alt tåler at den
  * svikter; da gjelder valget bare denne økten. */
 function remembered<T>(
   key: string,
@@ -22,7 +22,7 @@ function remembered<T>(
 ): [Accessor<T>, (next: T) => void] {
   let initial = fallback;
   try {
-    const text = localStorage.getItem(`skolecas.${key}`);
+    const text = localStorage.getItem(`setika.${key}`);
     if (text !== null) initial = format.read(text) ?? fallback;
   } catch {
     // Standardvalget gjelder.
@@ -32,7 +32,7 @@ function remembered<T>(
   const choose = (next: T) => {
     setValue(() => next);
     try {
-      localStorage.setItem(`skolecas.${key}`, format.write(next));
+      localStorage.setItem(`setika.${key}`, format.write(next));
     } catch {
       // Valget gjelder bare denne økten.
     }

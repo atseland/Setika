@@ -1,5 +1,5 @@
 // Regresjonsvisningen i CAS-panelet (docs/regresjon.md): kommandoene i
-// crates/skolecas-api/src/panels/regression.rs og det visningen deler med grafikken (modellen som vises
+// crates/setika-api/src/panels/regression.rs og det visningen deler med grafikken (modellen som vises
 // stiplet og punktet som er valgt i tabellen). Dataene og modellene er vanlige CAS-rader; her lagres
 // ingenting av dem.
 import { createEffect, createRoot, createSignal, runWithOwner } from "solid-js";

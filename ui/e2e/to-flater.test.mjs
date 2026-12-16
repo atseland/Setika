@@ -461,7 +461,7 @@ describe("To flater: 2D og 3D", () => {
     await t.casType("A = (1, 2)");
     await go("3D");
     await t.casType("M = (1, 0, 0)");
-    await t.rpc("test_set_dialog_path", { name: "to-flater.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "to-flater.setika" });
     await t.page.keyboard.press("Control+s");
     await t.until(async () => !(await t.rpc("document_state")).dirty, "at dokumentet er lagret");
     await t.rpc("new_document");

@@ -9,11 +9,11 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $share = Resolve-Path "$PSScriptRoot\..\.."
 $data = "$share\kjoringer\JOB"
-$exe = 'C:\e2e\skolecas-app-e2e.exe'
+$exe = 'C:\e2e\setika-app-e2e.exe'
 $node = 'v26.15.0'
 
 # Bare appen denne koeen starter (full sti), aldri andre prosesser med samme navn.
-function Get-OurApp { Get-Process skolecas-app-e2e -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
+function Get-OurApp { Get-Process setika-app-e2e -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
 
 New-Item -ItemType Directory -Force C:\e2e\ui | Out-Null
 if (-not (Test-Path C:\e2e\node\node.exe)) {
@@ -36,7 +36,7 @@ if (-not (Test-Path C:\e2e\ui\node_modules) -or ((Get-Content C:\e2e\lock.hash -
 Get-OurApp | Stop-Process -Force
 if (Test-Path C:\e2e\ui\e2e-app) { Remove-Item -Recurse -Force C:\e2e\ui\e2e-app }
 Copy-Item -Recurse "$data\e2e-app" C:\e2e\ui\e2e-app
-Copy-Item -Force "$data\skolecas-app-e2e.exe" $exe
+Copy-Item -Force "$data\setika-app-e2e.exe" $exe
 Copy-Item -Force "$data\NOTICE" C:\e2e\NOTICE
 $want = (Get-Content "$data\sha256").Trim()
 $have = (Get-FileHash $exe).Hash.ToLower()

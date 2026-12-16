@@ -399,7 +399,7 @@ describe("3D", () => {
     assert.equal((await t.named("c")).kind, "circle3");
     const shape = async () => (await scene()).items.map((i) => [i.type, i.object]);
     const saved = [(await t.objects()).map((o) => [o.name, o.kind, o.text]), await shape()];
-    await t.rpc("test_set_dialog_path", { name: "rom.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "rom.setika" });
     assert.equal((await t.rpc("save")).done, true);
     await t.rpc("new_document");
     assert.equal((await t.objects()).length, 0);

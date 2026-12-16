@@ -196,9 +196,9 @@ describe("Sannsynlighet", () => {
     await enter("Øvre grense b", "4");
     await shows("P(X ≤ 4) ≈ 0.815");
     await t.until(async () => (await t.page.title()).includes("•"), "merket for ulagret");
-    await t.rpc("test_set_dialog_path", { name: "sannsynlighet.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "sannsynlighet.setika" });
     await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()) === "sannsynlighet – SkoleCAS", "lagringen");
+    await t.until(async () => (await t.page.title()) === "sannsynlighet – Setika", "lagringen");
 
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();

@@ -2,7 +2,7 @@
 
 Animasjonseksporten tegner bildene i Rust og trenger egne skrifter, så bildene blir like på alle
 plattformer. De kommer fra pakken `epaint_default_fonts` (versjon 0.38.0, fastlåst i
-`crates/skolecas-api/Cargo.toml`) og bakes inn i programmet. Ingen av dem er hentet fra
+`crates/setika-api/Cargo.toml`) og bakes inn i programmet. Ingen av dem er hentet fra
 referanseappene.
 
 | Skrift | Brukes til | Lisens | Lisensfil |

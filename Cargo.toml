@@ -1,15 +1,15 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/skolecas-expr",
-    "crates/skolecas-cas",
-    "crates/skolecas-num",
-    "crates/skolecas-geo",
-    "crates/skolecas-doc",
-    "crates/skolecas-api",
-    "crates/skolecas-sheet",
-    "crates/skolecas-space",
-    "crates/skolecas-web",
+    "crates/setika-expr",
+    "crates/setika-cas",
+    "crates/setika-num",
+    "crates/setika-geo",
+    "crates/setika-doc",
+    "crates/setika-api",
+    "crates/setika-sheet",
+    "crates/setika-space",
+    "crates/setika-web",
     "src-tauri",
 ]
 
@@ -20,14 +20,14 @@ rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
-skolecas-expr = { path = "crates/skolecas-expr" }
-skolecas-cas = { path = "crates/skolecas-cas" }
-skolecas-num = { path = "crates/skolecas-num" }
-skolecas-geo = { path = "crates/skolecas-geo" }
-skolecas-doc = { path = "crates/skolecas-doc" }
-skolecas-api = { path = "crates/skolecas-api" }
-skolecas-sheet = { path = "crates/skolecas-sheet" }
-skolecas-space = { path = "crates/skolecas-space" }
+setika-expr = { path = "crates/setika-expr" }
+setika-cas = { path = "crates/setika-cas" }
+setika-num = { path = "crates/setika-num" }
+setika-geo = { path = "crates/setika-geo" }
+setika-doc = { path = "crates/setika-doc" }
+setika-api = { path = "crates/setika-api" }
+setika-sheet = { path = "crates/setika-sheet" }
+setika-space = { path = "crates/setika-space" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

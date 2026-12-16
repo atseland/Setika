@@ -1,0 +1,406 @@
+//! Regnearket: DTO-ene og kommandoene panelet bruker. Celleoperasjonene ligger i
+//! `sheet/edit.rs`, utklippet i `sheet/clipboard.rs`, filvelgerne i `sheet/files.rs` og lagringen i
+//! dokumentet i `sheet/storage.rs`.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use setika_expr::{Message, msg};
+use setika_geo::GeoError;
+use setika_geo::spreadsheet::{Align, CellRange, CellRef, Sheet, Value as CellValue};
+
+use crate::errors::geo_error;
+use crate::wire::{arguments, reply};
+use crate::{DocSettings, ErrorDto, Host};
+
+pub(crate) mod charts;
+pub(crate) mod clipboard;
+mod edit;
+pub(crate) mod files;
+pub(crate) mod graphics;
+mod lists;
+mod storage;
+mod xlsx;
+
+pub(crate) use lists::{list_of_cells, numeric_rows};
+pub(crate) use storage::{read, write};
+
+/// Flest celler ett utsnitt, en kopi eller en innliming kan omfatte.
+const MAX_BLOCK: usize = 100_000;
+
+/// Felles for innsetting, dokumentlesing og diagramvelgeren.
+pub const SHEET_CHART_TYPES: &[&str] =
+    &["column", "grouped", "stacked", "line", "pie", "histogram"];
+
+/// Hva en celle inneholder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CellKind {
+    Number,
+    Text,
+    Error,
+    Empty,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CellDto {
+    pub col: u16,
+    pub row: u16,
+    /// Råteksten, slik den står i formellinjen.
+    pub input: String,
+    /// Teksten cellen viser.
+    pub text: String,
+    pub kind: CellKind,
+    pub bold: bool,
+    pub border: bool,
+    pub background: Option<u32>,
+    pub percent: bool,
+    pub thousands: bool,
+    pub decimals: Option<u8>,
+    /// `left`, `center`, `right` eller `auto`.
+    pub align: Align,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SheetView {
+    pub markers: Vec<(u16, String)>,
+    pub next: Option<String>,
+    pub charts: Vec<ChartView>,
+    /// Cellene med innhold i utsnittet.
+    pub cells: Vec<CellDto>,
+    /// Antall rader og kolonner fra `A1` til siste celle med innhold.
+    pub used_rows: u16,
+    pub used_cols: u16,
+    /// `(kolonne, bredde)` for kolonner med annen bredde enn standard.
+    pub widths: Vec<(u16, u16)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartView {
+    pub col: u16,
+    pub row: u16,
+    pub kind: String,
+    pub title: String,
+    /// Aksenavnene slik de vises, med enheten i parentes.
+    pub x: String,
+    pub y: String,
+    pub labels: Vec<String>,
+    pub series: Vec<String>,
+    pub values: Vec<Vec<f64>>,
+    pub widths: Vec<f64>,
+    /// Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av.
+    pub value_labels: Vec<Vec<String>>,
+    /// Sier hvilket tall histogrammet viser; tom ellers.
+    pub value_note: String,
+}
+
+/// Forslaget til aksenavn fra overskriftsraden i området; tomt uten overskrifter.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ChartHeaders {
+    pub x: String,
+    pub y: String,
+}
+
+/// En celle, 0-basert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct CellPos {
+    pub col: u16,
+    pub row: u16,
+}
+
+/// En merking: cellen det skrives i, og den andre enden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SheetSelection {
+    pub active: CellPos,
+    pub end: CellPos,
+}
+
+/// Tolk en adresse brukeren har skrevet, som `B3` eller `c4:$A$1`, med endene slik de står.
+/// `None` når den ikke er gyldig.
+pub(crate) fn typed_selection(text: &str) -> Option<SheetSelection> {
+    let (active, end) = text.split_once(':').unwrap_or((text, text));
+    let cell = |t: &str| t.parse::<CellRef>().ok().map(|c| CellPos { col: c.col(), row: c.row() });
+    Some(SheetSelection { active: cell(active)?, end: cell(end)? })
+}
+
+/// Svaret på en endring som kan avvises.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct SheetReply {
+    pub error: Option<ErrorDto>,
+}
+
+fn failed(e: &GeoError) -> ErrorDto {
+    match e {
+        GeoError::Cycle => msg!("sheetCircular").into(),
+        other => geo_error(other, None).into(),
+    }
+}
+
+fn outcome(result: Result<(), ErrorDto>) -> SheetReply {
+    SheetReply { error: result.err() }
+}
+
+pub(crate) fn parse_range(text: &str) -> Result<CellRange, ErrorDto> {
+    text.parse().map_err(|_| ErrorDto::from(msg!("sheetRange")))
+}
+
+pub(crate) fn block(range: CellRange) -> Result<CellRange, ErrorDto> {
+    if usize::from(range.width()) * usize::from(range.height()) <= MAX_BLOCK {
+        Ok(range)
+    } else {
+        Err(ErrorDto::from(msg!("sheetTooLarge")))
+    }
+}
+
+pub(crate) const TOO_LARGE: GeoError = GeoError::InvalidDefinition(msg!("sheet.doesNotFit"));
+
+/// Delen av området som kan ha innhold.
+fn used_part(sheet: &Sheet, range: CellRange) -> Vec<CellRef> {
+    sheet.cells().filter(|c| range.contains(*c)).collect()
+}
+
+fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
+    let format = sheet.format(c);
+    CellDto {
+        col: c.col(),
+        row: c.row(),
+        input: match sheet.value(c) {
+            CellValue::Number(v)
+                if format.percent && !sheet.input(c).trim_start().starts_with('=') =>
+            {
+                format!("{}%", setika_expr::format::round_significant(v * 100., 15))
+            }
+            _ => sheet.input(c).to_owned(),
+        },
+        // Cellens eget format (Format-knappene), ikke dokumentets avrunding av svar (E38, F5).
+        text: sheet.display_text(c),
+        kind: match sheet.value(c) {
+            CellValue::Empty => CellKind::Empty,
+            CellValue::Number(_) => CellKind::Number,
+            CellValue::Text(_) | CellValue::Interval(..) => CellKind::Text,
+            CellValue::Error(_) => CellKind::Error,
+        },
+        bold: format.bold,
+        border: format.border,
+        background: format.background,
+        percent: format.percent,
+        thousands: format.thousands,
+        decimals: format.decimals,
+        align: format.align,
+    }
+}
+
+// Kommandoer.
+
+#[derive(Deserialize)]
+struct Window {
+    row: u16,
+    rows: u16,
+    col: u16,
+    cols: u16,
+}
+
+#[derive(Deserialize)]
+struct Cell {
+    cell: String,
+}
+
+#[derive(Deserialize)]
+struct Typed {
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct Set {
+    cell: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct Range {
+    range: String,
+}
+
+#[derive(Deserialize)]
+struct Copy {
+    range: String,
+    inputs: bool,
+}
+
+#[derive(Deserialize)]
+struct CopyPaste {
+    source: String,
+    destination: String,
+}
+
+#[derive(Deserialize)]
+struct Fill {
+    source: String,
+    down: bool,
+    count: u16,
+}
+
+#[derive(Deserialize)]
+struct Structure {
+    rows: bool,
+    delete: bool,
+    at: u16,
+    count: u16,
+}
+
+#[derive(Deserialize)]
+struct Width {
+    col: u16,
+    width: Option<u16>,
+}
+
+#[derive(Deserialize)]
+struct Style {
+    range: String,
+    property: String,
+    value: String,
+}
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChartArgs {
+    range: String,
+    kind: String,
+    title: String,
+    x: String,
+    y: String,
+    x_unit: String,
+    y_unit: String,
+    show_values: bool,
+    frequency: bool,
+    value_note: String,
+}
+#[derive(Deserialize)]
+struct Figure {
+    index: usize,
+    relative: bool,
+}
+
+#[derive(Deserialize)]
+struct SendChart {
+    index: usize,
+    relative: bool,
+    settings: DocSettings,
+}
+
+#[derive(Deserialize)]
+struct Bold {
+    range: String,
+    bold: bool,
+}
+
+#[derive(Deserialize)]
+struct List {
+    range: String,
+    points: bool,
+}
+
+/// Er kommandoen en av modulens?
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+    let s = &mut host.session;
+    match command {
+        "sheet_view" => {
+            let a: Window = arguments(args)?;
+            reply(s.sheet_view(a.row, a.rows, a.col, a.cols))
+        }
+        "sheet_address" => reply(typed_selection(&arguments::<Typed>(args)?.text)),
+        "sheet_cell" => reply(s.sheet_cell(&arguments::<Cell>(args)?.cell)?),
+        "sheet_set" => {
+            let a: Set = arguments(args)?;
+            reply(outcome(s.sheet_set(&a.cell, &a.text)))
+        }
+        "sheet_clear" => reply(outcome(s.sheet_clear(&arguments::<Range>(args)?.range))),
+        "sheet_use_points" => reply(outcome(s.sheet_use_points(&arguments::<Range>(args)?.range))),
+        "sheet_copy" => {
+            let a: Copy = arguments(args)?;
+            reply(s.sheet_copy(&a.range, a.inputs)?)
+        }
+        "sheet_paste" => {
+            let a: Set = arguments(args)?;
+            reply(outcome(s.sheet_paste(&a.cell, &a.text)))
+        }
+        "sheet_copy_paste" => {
+            let a: CopyPaste = arguments(args)?;
+            reply(outcome(s.sheet_copy_paste(&a.source, &a.destination)))
+        }
+        "sheet_fill" => {
+            let a: Fill = arguments(args)?;
+            reply(outcome(s.sheet_fill(&a.source, a.down, a.count)))
+        }
+        "sheet_structure" => {
+            let a: Structure = arguments(args)?;
+            reply(outcome(s.sheet_structure(a.rows, a.delete, a.at, a.count)))
+        }
+        "sheet_column_width" => {
+            let a: Width = arguments(args)?;
+            reply(outcome(s.sheet_column_width(a.col, a.width)))
+        }
+        "sheet_style" => {
+            let a: Style = arguments(args)?;
+            reply(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
+        }
+        "sheet_chart_headers" => reply(s.sheet_chart_headers(&arguments::<Range>(args)?.range)),
+        "sheet_chart" => {
+            let a: ChartArgs = arguments(args)?;
+            reply(outcome(s.add_chart(a)))
+        }
+        "sheet_chart_figure" => {
+            let a: Figure = arguments(args)?;
+            reply(s.sheet_chart_figure(a.index, a.relative))
+        }
+        "sheet_chart_to_graphics" => {
+            let a: SendChart = arguments(args)?;
+            reply(outcome(s.sheet_chart_to_graphics(a.index, a.relative, a.settings)))
+        }
+        "sheet_bold" => {
+            let a: Bold = arguments(args)?;
+            reply(outcome(s.sheet_bold(&a.range, a.bold)))
+        }
+        "sheet_make_list" => {
+            let a: List = arguments(args)?;
+            reply(s.sheet_make_list(&a.range, a.points))
+        }
+        other => Err(msg!("rpc.unknownCommand", name = other)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn e44_editing_percent() {
+        let mut s = crate::Session::new();
+        s.sheet_paste("A1", "0.25\t=1/4").unwrap();
+        s.sheet_style("A1:B1", "percent", "1").unwrap();
+        let input = s.sheet_cell("A1").unwrap().input;
+        assert_eq!(input, "25%");
+        s.sheet_set("A1", &input).unwrap();
+        assert_eq!(s.sheet_cell("A1").unwrap().text, "25%");
+        assert_eq!(s.sheet_cell("B1").unwrap().input, "=1/4");
+    }
+
+    #[test]
+    fn a_typed_address_keeps_its_ends() {
+        let read = |text: &str| {
+            typed_selection(text).map(|s| (s.active.col, s.active.row, s.end.col, s.end.row))
+        };
+        for (text, expected) in [
+            ("B3", (1, 2, 1, 2)),
+            (" aa10 ", (26, 9, 26, 9)),
+            ("c4:$A$1", (2, 3, 0, 0)),
+            ("A1 : zz9999", (0, 0, 701, 9998)),
+        ] {
+            assert_eq!(read(text), Some(expected), "{text}");
+        }
+        for text in ["", "A", "1", "A0", "A01", "A10000", "AAA1", "A1:B2:C3", "A1:", ":A1", "A 1"] {
+            assert_eq!(read(text), None, "{text}");
+        }
+    }
+}

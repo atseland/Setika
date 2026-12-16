@@ -444,9 +444,9 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await t.type("A = (1, 2)");
     const box = await t.casProperties("A = (1, 2)");
     await box.getByRole("textbox", { name: "Bildetekst" }).fill("skrevet, ikke forlatt");
-    await t.rpc("test_set_dialog_path", { name: "egenskaper.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "egenskaper.setika" });
     await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()) === "egenskaper – SkoleCAS", "lagringen");
+    await t.until(async () => (await t.page.title()) === "egenskaper – Setika", "lagringen");
     const [a] = await t.rpc("object_props", { ids: [(await t.named("A")).id] });
     assert.equal(a.caption, "skrevet, ikke forlatt");
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();

@@ -106,7 +106,7 @@ describe("Dynamisk geometri", () => {
     await t.drag([3, 1], [1, 2], { every: true });
     await t.until(async () => (await dots()) > found, "flere prikker");
     // Sporet lagres ikke uten at det er valgt.
-    await utf8("uten.skcas", () => t.rpc("save", { saveAs: true }));
+    await utf8("uten.setika", () => t.rpc("save", { saveAs: true }));
     const keep = t.page.getByRole("checkbox", { name: "Behold i fila" });
     assert.equal(await keep.isChecked(), false);
     assert.deepEqual(await violations(), []);

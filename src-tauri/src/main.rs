@@ -4,5 +4,5 @@
 #![warn(clippy::unwrap_used, clippy::expect_used)]
 
 fn main() {
-    skolecas_app_lib::run();
+    setika_app_lib::run();
 }

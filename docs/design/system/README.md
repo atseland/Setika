@@ -1,4 +1,4 @@
-SkoleCAS er et CAS-, graf- og Python-verktøy for elever fra 13 til 19 år i norsk skole. Systemet bygger på Lektor Seland-profilen, men er laget for en arbeidsflate eleven sitter i lenge: rolig, tydelig og universelt utformet (WCAG 2.2 AA).
+Setika er et CAS-, graf- og Python-verktøy for elever fra 13 til 19 år i norsk skole. Systemet bygger på Lektor Seland-profilen, men er laget for en arbeidsflate eleven sitter i lenge: rolig, tydelig og universelt utformet (WCAG 2.2 AA).
 
 Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/src/design/tokens.css` og `ui/src/design/components.css` og ikonene i `ui/src/components/common/Icon.tsx`. Dokumentene her forklarer valgene og hvordan delene brukes. Designet kom opprinnelig fra Claude Design (importert 2026-12-08); de tegnede flatene derfra er fjernet 2026-12-11 (brukerens valg), og de ligger i git-historien. Se «Slik holdes systemet oppdatert» nederst.
 
@@ -10,7 +10,7 @@ Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikon
 
 1. **Én hovedknapp per visning.** Bare den viktigste handlingen får `primar`-fyll: «Kjør main.py», ↑-knappen i inntastingsfeltet, «Regn ut =» i kalkulatoren. Alt annet er `.tekstknapp`, `.tekstknapp.kant` eller `.ikonknapp`. Når et program venter på svar, er Stopp en vanlig knapp (`.kant`), fordi svaret er hovedhandlingen.
 2. **Eleven velger matematikkskrift.** Vist matematikk settes i `matte` (Lete Sans Math som standard, STIX Two Math som alternativ) med variabler i kursiv. Brøker er alltid stablet med vannrett brøkstrek (`.brok`), aldri skråstrek. Se «Matematisk notasjon».
-3. **Det eleven ser, stemmer med det eleven skriver.** Python-figurer vises som matplotlib tegner dem. Når SkoleCAS tilpasser noe, står det «Tilpasset av SkoleCAS» rett ved.
+3. **Det eleven ser, stemmer med det eleven skriver.** Python-figurer vises som matplotlib tegner dem. Når Setika tilpasser noe, står det «Tilpasset av Setika» rett ved.
 4. **Aldri farge alene.** Kurver skilles med strektype (heltrukket `matte`, stiplet `fysikk` 10 7) og navn ved kurven. Status har både ikon og ord. Valgt tilstand har både fyll og kant.
 5. **Kanter, ikke skygger.** Kort, menyer og dialoger skilles fra bakgrunnen med `linje`-kant og `papir`/`flate`-kontrast. Systemet har ingen skyggetokens.
 6. **Ett panel per arbeidsområde.** Toppfeltet bytter arbeidsområde. Inne i et panel går du videre med en rad eller knapp og tilbake med tilbakepilen i panelhodet (Verditabell, Regresjon og Steg for steg åpnes slik i CAS-panelet). Panelet har aldri egne faner. Oppgavefanene er en egen rad under toppfeltet og velger oppgave, ikke visning i panelet. Innstillinger har faner (navigasjon) inne i dialogen.
@@ -77,7 +77,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Ikonet er alltid `aria-hidden="true"`. Knappen får navnet sitt fra `aria-label` (ikonknapper) eller synlig tekst.
 - Ikonknapper får også `title` med det samme navnet og eventuell hurtigtast: `title="Kjør main.py (Ctrl + Enter)"`.
 - Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. Forhåndsvisningene av toppfelt, oppgaverad, verktøylinje og CAS-rad viser statiske eksempler hentet fra Mac-appen.
-- Logomerket (`Logo` i `ui/src/components/common/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «SkoleCAS» i toppfeltet.
+- Logomerket (`Logo` i `ui/src/components/common/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «Setika» i toppfeltet.
 
 ## Tilgjengelighet
 

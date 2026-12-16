@@ -36,7 +36,7 @@ describe("skallet", () => {
       await panicOnNext("cas_eval", during);
       const field = t.casField(2);
       await t.casEnter(2, "B = (2, 2)");
-      const alert = t.page.getByRole("alert").filter({ hasText: "Noe gikk galt i SkoleCAS" });
+      const alert = t.page.getByRole("alert").filter({ hasText: "Noe gikk galt i Setika" });
       await alert.waitFor();
       await t.idle();
       // Inntastingen står igjen, og ingenting halvferdig er blitt til.
@@ -72,7 +72,7 @@ describe("skallet", () => {
     // Under eksamen kan vinduet ikke lukkes.
     await assert.rejects(t.rpc("close_window", { save: false }), /eksamensmodus/);
     // En filvelger under eksamen står i loggen.
-    await t.rpc("test_set_dialog_path", { name: "svar.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "svar.setika" });
     await t.rpc("save", {});
     await t.rpc("exam_end");
     await t.rpc("test_restart");

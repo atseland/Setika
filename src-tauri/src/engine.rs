@@ -10,8 +10,8 @@ use std::sync::Mutex;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use serde_json::Value;
-use skolecas_api::rpc;
-use skolecas_api::{ErrorDto, Host, Language, msg};
+use setika_api::rpc;
+use setika_api::{ErrorDto, Host, Language, msg};
 
 use crate::coalesce::{self, Job};
 
@@ -65,7 +65,7 @@ pub(crate) fn on_big_stack<T: Send>(
 ) -> Result<T, ErrorDto> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
-            .name("skolecas-fil".to_owned())
+            .name("setika-fil".to_owned())
             .stack_size(STACK)
             .spawn_scoped(scope, work)
             .map_err(|e| ErrorDto::from(msg!("rpc.thread", reason = e.to_string())))?
@@ -77,7 +77,7 @@ pub(crate) fn on_big_stack<T: Send>(
 /// Start motortråden.
 pub(crate) fn spawn(work: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
     std::thread::Builder::new()
-        .name("skolecas-motor".to_owned())
+        .name("setika-motor".to_owned())
         .stack_size(STACK)
         .spawn(work)
         .map(drop)
@@ -166,9 +166,9 @@ mod tests {
     use std::sync::Arc;
 
     use serde_json::json;
-    use skolecas_api::ExamEventKind;
+    use setika_api::ExamEventKind;
 
-    use skolecas_api::rpc::ENGINE_PANIC;
+    use setika_api::rpc::ENGINE_PANIC;
 
     use super::*;
 
@@ -228,7 +228,7 @@ mod tests {
             replies: Vec::new(),
         };
         jobs.send(Message::Command(start)).unwrap();
-        let at = skolecas_api::exam_clock();
+        let at = setika_api::exam_clock();
         jobs.send(Message::Task(Box::new(move |h| {
             h.exam_event_at(ExamEventKind::FocusLost, at);
         })))

@@ -1,6 +1,6 @@
 // Bare én kopi av appen (B28, brukerens valg 2026-12-15, Q22): startes den på nytt mens den kjører,
 // med eller uten en fil, avslutter den nye prosessen og gir fila til appen som kjører
-// (`src-tauri/src/launch.rs`). Testen gir kopiene en egen identitet (`SKOLECAS_E2E_INSTANCE`), så de
+// (`src-tauri/src/launch.rs`). Testen gir kopiene en egen identitet (`SETIKA_E2E_INSTANCE`), så de
 // aldri finner brukerens egen app eller en annen kjøring.
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
@@ -12,7 +12,7 @@ import { BINARY, casSet, casValue, startApp } from "./app.mjs";
 
 const INSTANCE = `t${process.pid}`;
 /** macOS: sokkelen pluginen lytter på; testbygget er et utviklingsbygg (`.dev`). */
-const socket = (instance) => `/tmp/no_skolecas_desktop_dev_${instance}_si.sock`;
+const socket = (instance) => `/tmp/no_setika_desktop_dev_${instance}_si.sock`;
 
 let app;
 let b;
@@ -59,9 +59,9 @@ function running() {
 /** Miljøet til en ny oppstart med datamappa `dir` og navnet `instance`. */
 const envFor = (dir, instance) => ({
   ...process.env,
-  SKOLECAS_E2E_TEMP_DATA: dir,
-  SKOLECAS_E2E_INSTANCE: instance,
-  SKOLECAS_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
+  SETIKA_E2E_TEMP_DATA: dir,
+  SETIKA_E2E_INSTANCE: instance,
+  SETIKA_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
 });
 
 /**
@@ -107,11 +107,11 @@ async function startAgain(...args) {
 describe("bare én kopi av den ekte appen", () => {
   before(
     async () => {
-      app = await startApp({ env: { SKOLECAS_E2E_INSTANCE: INSTANCE } });
+      app = await startApp({ env: { SETIKA_E2E_INSTANCE: INSTANCE } });
       b = app.browser;
       await casSet(b, 1, "a = 5");
       await b.keys("Enter");
-      await saveAs("første.skcas");
+      await saveAs("første.setika");
       await menu("Ny");
       await until("et nytt dokument", async () => (await shownName()) === "Uten navn");
     },
@@ -127,7 +127,7 @@ describe("bare én kopi av den ekte appen", () => {
 
   it("åpner fila fra en ny oppstart i appen som kjører", async () => {
     // Relativ sti, regnet fra mappen den nye prosessen ble startet i.
-    await startAgain("første.skcas");
+    await startAgain("første.setika");
     await until("fila er åpnet", async () => (await shownName()) === "første");
     await until("raden fra fila", async () => (await casValue(b, 1)) === "a = 5");
     assert.equal(running(), 1, "fortsatt én prosess");
@@ -139,7 +139,7 @@ describe("bare én kopi av den ekte appen", () => {
     await until("ulagret", async () =>
       (await (await b.$(".filstatus")).getText()).includes("Ikke lagret"),
     );
-    await startAgain(file("første.skcas"));
+    await startAgain(file("første.setika"));
     await startAgain();
     await b.pause(1500);
     assert.equal(await (await question()).isExisting(), false, "ikke noe spørsmål");
@@ -148,17 +148,17 @@ describe("bare én kopi av den ekte appen", () => {
   });
 
   it("spør om ulagrede endringer før en annen fil åpnes, og beholder dem ved Avbryt", async () => {
-    await saveAs("andre.skcas");
+    await saveAs("andre.setika");
     await casSet(b, 3, "c = 9");
     await b.keys("Enter");
-    await startAgain(file("første.skcas"));
+    await startAgain(file("første.setika"));
     await (await question()).waitForDisplayed();
     await (await (await question()).$('.//button[normalize-space()="Avbryt"]')).click();
     await until("spørsmålet er borte", async () => !(await (await question()).isExisting()));
     assert.equal(await shownName(), "andre");
     assert.equal(await casValue(b, 3), "c = 9", "endringen står");
 
-    await startAgain(file("første.skcas"));
+    await startAgain(file("første.setika"));
     await (await question()).waitForDisplayed();
     await (await (await question()).$('.//button[normalize-space()="Ikke lagre"]')).click();
     await until("første er åpnet", async () => (await shownName()) === "første");
@@ -167,8 +167,8 @@ describe("bare én kopi av den ekte appen", () => {
 
   it("åpner fila som ble gitt ved oppstart, når ingen kopi kjører", async () => {
     const other = await startApp({
-      args: [file("første.skcas")],
-      env: { SKOLECAS_E2E_INSTANCE: `${INSTANCE}b` },
+      args: [file("første.setika")],
+      env: { SETIKA_E2E_INSTANCE: `${INSTANCE}b` },
     });
     try {
       const c = other.browser;
@@ -186,7 +186,7 @@ describe("bare én kopi av den ekte appen", () => {
   });
 
   it("lar bare én bli stående av flere som startes samtidig", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
     const env = envFor(dir, `${INSTANCE}c`);
     const children = Array.from({ length: 4 }, () => spawn(BINARY, [], { env, stdio: "ignore" }));
     const alive = () => children.filter((c) => c.exitCode === null && c.signalCode === null);

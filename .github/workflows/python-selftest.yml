@@ -59,16 +59,16 @@ jobs:
       - run: pnpm -C ui build
 
       - name: Build the app
-        run: cargo build -p skolecas-app --features custom-protocol --locked
+        run: cargo build -p setika-app --features custom-protocol --locked
 
       # Vinduet må være synlig. Appen avslutter selv (kode 0, 1 ved feil, 2 ved tidsavbrudd etter
       # 7 minutter); `timeout` er en ekstra sikring. Datamappa er en midlertidig mappe.
       - name: Run the self-test
         env:
-          SKOLECAS_SELFTEST: "1"
+          SETIKA_SELFTEST: "1"
         run: |
           set -o pipefail
-          timeout 600 cargo run -p skolecas-app --features custom-protocol --locked 2>&1 | tee selftest.txt
+          timeout 600 cargo run -p setika-app --features custom-protocol --locked 2>&1 | tee selftest.txt
 
       - name: Summary
         if: always()
@@ -92,8 +92,8 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always() && matrix.os == 'windows-latest'
         with:
-          name: skolecas-app-windows-debug
-          path: target/debug/skolecas-app.exe
+          name: setika-app-windows-debug
+          path: target/debug/setika-app.exe
           retention-days: 14
           if-no-files-found: error
 
@@ -102,12 +102,12 @@ jobs:
       - name: Build the e2e app
         if: always() && matrix.os == 'windows-latest'
         run: |
-          cargo build -p skolecas-app --features custom-protocol,e2e-webdriver --locked
-          cp target/debug/skolecas-app.exe target/debug/skolecas-app-e2e.exe
+          cargo build -p setika-app --features custom-protocol,e2e-webdriver --locked
+          cp target/debug/setika-app.exe target/debug/setika-app-e2e.exe
       - uses: actions/upload-artifact@v7
         if: always() && matrix.os == 'windows-latest'
         with:
-          name: skolecas-app-windows-e2e
-          path: target/debug/skolecas-app-e2e.exe
+          name: setika-app-windows-e2e
+          path: target/debug/setika-app-e2e.exe
           retention-days: 7
           if-no-files-found: error

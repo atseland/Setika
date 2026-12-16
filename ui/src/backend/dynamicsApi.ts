@@ -1,5 +1,5 @@
 // Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver
-// (crates/skolecas-api/src/{trace,protocol,perspectives}.rs).
+// (crates/setika-api/src/{trace,protocol,perspectives}.rs).
 import type { LayoutState } from "./prefsApi";
 import type { Language } from "../generated/contract";
 import { call } from "./transport";

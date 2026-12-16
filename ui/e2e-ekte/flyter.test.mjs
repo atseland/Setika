@@ -1,6 +1,6 @@
 // De elleve elevflytene fra `ui/e2e/smoke.mjs` (`pnpm smoke:web`) i ekte Safari og ekte Firefox.
 // Playwright-testene kan ikke kjøres mot WebDriver, så flytene er skrevet på nytt i kortform med
-// samme verktøy, tall og forventninger; motoren og tilstanden leses gjennom `window.__skolecasRpc`,
+// samme verktøy, tall og forventninger; motoren og tilstanden leses gjennom `window.__setikaRpc`,
 // men alt eleven gjør (tastetrykk, klikk, drag) går som ekte inndata gjennom WebDriver.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";

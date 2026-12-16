@@ -1,5 +1,5 @@
 // Ett Python-program per oppgave: ingen filfaner. Et .py-program kan åpnes (erstatter innholdet) og
-// eksporteres, filer programmet skriver kan lastes ned, og programmet følger med .skcas-fila.
+// eksporteres, filer programmet skriver kan lastes ned, og programmet følger med .setika-fila.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { writeFileSync } from "node:fs";
@@ -82,12 +82,12 @@ test("en fil som ikke er tekst, gir en melding fra Rust og endrer ikke programme
   assert.equal(await code(), "");
 });
 
-test("programmet lagres i dokumentet og følger med en .skcas-fil", async () => {
+test("programmet lagres i dokumentet og følger med en .setika-fil", async () => {
   await app.setCode("print(42)");
   // Lagre venter på det eleven nettopp har skrevet (ingen venting på tidtakeren i panelet).
-  await app.rpc("test_set_dialog_path", { name: "py.skcas" });
+  await app.rpc("test_set_dialog_path", { name: "py.setika" });
   await page().keyboard.press("Control+s");
-  await app.until(async () => (await page().title()) === "py – SkoleCAS", "lagringen");
+  await app.until(async () => (await page().title()) === "py – Setika", "lagringen");
   await app.menu("Ny");
   await app.until(async () => (await code()) === "", "tomt dokument");
   // «Ny» gir CAS; Python-delappen er tom.

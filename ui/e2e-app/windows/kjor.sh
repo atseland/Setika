@@ -10,7 +10,7 @@
 # hovedflatene (ui-review.mjs, to sett) med hele skrivebordet ved siden av, til skjermbilder/windows/.
 #
 # <run-id> er en kjøring av python-selftest.yml; den bygger e2e-appen som artefakten
-# skolecas-app-windows-e2e (debug, med WebDriver-pluginen). Uten testfiler kjøres alle i e2e-app/.
+# setika-app-windows-e2e (debug, med WebDriver-pluginen). Uten testfiler kjøres alle i e2e-app/.
 #
 # Før første kjøring etter at VM-en er startet: dobbeltklikk kjor-jobber.cmd i Shared i VM-en
 # (http://<hermes>:8006), så jobbkøen kjører i skrivebordsøkta. Skriptet legger testene, appen og
@@ -49,19 +49,19 @@ done
 # /dev/shm (en ny tmpfs for hver containerstart) og settes først når endringen er lest inn og Windows
 # har koblet til på nytt.
 ssh "$host" "docker exec $container sh -ec '
-  test -f /dev/shm/skolecas-leases-av && exit 0
+  test -f /dev/shm/setika-leases-av && exit 0
   grep -q \"smb2 leases = no\" /etc/samba/smb.conf ||
     sed -i \"/^\[global\]/a\    smb2 leases = no\n    smb3 directory leases = no\n    oplocks = no\" /etc/samba/smb.conf
   smbcontrol smbd reload-config
   smbcontrol smbd close-share Data
-  touch /dev/shm/skolecas-leases-av'"
+  touch /dev/shm/setika-leases-av'"
 
 # Appen fra kjøringen, lastet ned én gang.
 cache="$(git -C "$ui" rev-parse --path-format=absolute --git-common-dir)/windows-e2e/$run"
-if [ ! -f "$cache/skolecas-app-e2e.exe" ]; then
-  gh run download "$run" -R atseland/SkoleCAS -n skolecas-app-windows-e2e -D "$cache"
+if [ ! -f "$cache/setika-app-e2e.exe" ]; then
+  gh run download "$run" -R atseland/Setika -n setika-app-windows-e2e -D "$cache"
 fi
-built=$(gh run view "$run" -R atseland/SkoleCAS --json headSha --jq .headSha)
+built=$(gh run view "$run" -R atseland/Setika --json headSha --jq .headSha)
 echo "app fra $built, tester fra $(git -C "$ui" rev-parse HEAD)$(git -C "$ui" diff --quiet HEAD -- . || echo ' (med ucommittede endringer)')"
 
 job="e2e-$(date +%Y%m%d-%H%M%S)-$$"
@@ -69,10 +69,10 @@ data="$share/kjoringer/$job"
 ssh "$host" "mkdir -p $data/ui $share/jobb"
 rsync -a --exclude skjermbilder "$ui/e2e-app/" "$host:$data/e2e-app/"
 rsync -a "$ui/package.json" "$ui/pnpm-lock.yaml" "$ui/pnpm-workspace.yaml" "$host:$data/ui/"
-rsync -a "$cache/skolecas-app-e2e.exe" "$host:$data/"
-# smoke.test.mjs sammenligner «Om SkoleCAS» med NOTICE i repo-roten.
+rsync -a "$cache/setika-app-e2e.exe" "$host:$data/"
+# smoke.test.mjs sammenligner «Om Setika» med NOTICE i repo-roten.
 rsync -a "$ui/../NOTICE" "$host:$data/"
-shasum -a 256 "$cache/skolecas-app-e2e.exe" | cut -d' ' -f1 | ssh "$host" "cat > $data/sha256"
+shasum -a 256 "$cache/setika-app-e2e.exe" | cut -d' ' -f1 | ssh "$host" "cat > $data/sha256"
 rsync -a "$ui/e2e-app/windows/runner.ps1" "$ui/e2e-app/windows/kjor-jobber.cmd" "$host:$share/"
 
 # Jobben publiseres sist (mv), så jobbkøen aldri ser en halv jobb.

@@ -47,7 +47,7 @@ describe("Filer uten File System Access, i ekte nettleser", () => {
     let name;
     await t.b.waitUntil(
       () => {
-        name = t.newDownloads().find((n) => n.endsWith(".skcas"));
+        name = t.newDownloads().find((n) => n.endsWith(".setika"));
         return name !== undefined;
       },
       { timeout: 30_000, timeoutMsg: "nedlastingen kom ikke", interval: 200 },
@@ -115,7 +115,7 @@ describe("Filer uten File System Access, i ekte nettleser", () => {
     const asked = await save();
     const file = await downloaded();
     // Kopien ligger utenfor nedlastingsmappa, så den består når nedlastingene ryddes.
-    const copy = join(t.work, "liste.skcas");
+    const copy = join(t.work, "liste.setika");
     copyFileSync(file, copy);
     await h.press(await asked.$('.//button[normalize-space()="Ja, filen er lagret"]'));
     await t.until(async () => (await status()) !== "Ikke lagret", "lagret");
@@ -129,8 +129,8 @@ describe("Filer uten File System Access, i ekte nettleser", () => {
   });
 
   it("melder fra om en fil i et format appen ikke kjenner", async () => {
-    const bad = join(t.work, "ikke-et-dokument.skcas");
-    writeFileSync(bad, "dette er ikke et SkoleCAS-dokument");
+    const bad = join(t.work, "ikke-et-dokument.setika");
+    writeFileSync(bad, "dette er ikke et Setika-dokument");
     await openFile(bad);
     const alert = await t.b.$('[role="alert"]');
     await alert.waitForDisplayed({ timeout: 30_000 });

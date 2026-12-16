@@ -3513,6 +3513,152 @@ dependencies = [
 ]
 
 [[package]]
+name = "setika-api"
+version = "0.1.0"
+dependencies = [
+ "calamine",
+ "crc32fast",
+ "epaint_default_fonts",
+ "gif",
+ "lopdf",
+ "rust_xlsxwriter",
+ "serde",
+ "serde_json",
+ "setika-api",
+ "setika-cas",
+ "setika-doc",
+ "setika-expr",
+ "setika-geo",
+ "setika-num",
+ "setika-space",
+ "syn 3.0.10",
+ "tiny-skia",
+ "ttf-parser",
+ "web-time",
+ "zip 9.9.0",
+]
+
+[[package]]
+name = "setika-app"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "gtk",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "serde",
+ "serde_json",
+ "setika-api",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-wdio-webdriver",
+ "tempfile",
+ "webkit2gtk",
+ "webview2-com",
+ "windows",
+]
+
+[[package]]
+name = "setika-cas"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "num-bigint",
+ "num-integer",
+ "num-rational",
+ "num-traits",
+ "setika-expr",
+ "setika-num",
+ "web-time",
+]
+
+[[package]]
+name = "setika-doc"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "setika-expr",
+ "web-time",
+ "windows-sys 0.61.2",
+ "zip 9.9.0",
+]
+
+[[package]]
+name = "setika-expr"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-integer",
+ "num-rational",
+ "num-traits",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "setika-geo"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "setika-cas",
+ "setika-expr",
+ "setika-num",
+ "setika-sheet",
+ "setika-space",
+ "web-time",
+]
+
+[[package]]
+name = "setika-num"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-rational",
+ "num-traits",
+ "serde",
+ "setika-expr",
+]
+
+[[package]]
+name = "setika-sheet"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "setika-expr",
+ "setika-num",
+]
+
+[[package]]
+name = "setika-space"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "setika-expr",
+]
+
+[[package]]
+name = "setika-web"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "js-sys",
+ "serde_json",
+ "setika-api",
+ "setika-doc",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "sha2"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3556,152 +3702,6 @@ name = "siphasher"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
-
-[[package]]
-name = "skolecas-api"
-version = "0.1.0"
-dependencies = [
- "calamine",
- "crc32fast",
- "epaint_default_fonts",
- "gif",
- "lopdf",
- "rust_xlsxwriter",
- "serde",
- "serde_json",
- "skolecas-api",
- "skolecas-cas",
- "skolecas-doc",
- "skolecas-expr",
- "skolecas-geo",
- "skolecas-num",
- "skolecas-space",
- "syn 3.0.10",
- "tiny-skia",
- "ttf-parser",
- "web-time",
- "zip 9.9.0",
-]
-
-[[package]]
-name = "skolecas-app"
-version = "0.1.0"
-dependencies = [
- "dirs",
- "gtk",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-web-kit",
- "serde",
- "serde_json",
- "skolecas-api",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-wdio-webdriver",
- "tempfile",
- "webkit2gtk",
- "webview2-com",
- "windows",
-]
-
-[[package]]
-name = "skolecas-cas"
-version = "0.1.0"
-dependencies = [
- "libc",
- "num-bigint",
- "num-integer",
- "num-rational",
- "num-traits",
- "skolecas-expr",
- "skolecas-num",
- "web-time",
-]
-
-[[package]]
-name = "skolecas-doc"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "serde",
- "serde_json",
- "skolecas-expr",
- "web-time",
- "windows-sys 0.61.2",
- "zip 9.9.0",
-]
-
-[[package]]
-name = "skolecas-expr"
-version = "0.1.0"
-dependencies = [
- "num-bigint",
- "num-integer",
- "num-rational",
- "num-traits",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "skolecas-geo"
-version = "0.1.0"
-dependencies = [
- "serde",
- "skolecas-cas",
- "skolecas-expr",
- "skolecas-num",
- "skolecas-sheet",
- "skolecas-space",
- "web-time",
-]
-
-[[package]]
-name = "skolecas-num"
-version = "0.1.0"
-dependencies = [
- "num-bigint",
- "num-rational",
- "num-traits",
- "serde",
- "skolecas-expr",
-]
-
-[[package]]
-name = "skolecas-sheet"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "skolecas-expr",
- "skolecas-num",
-]
-
-[[package]]
-name = "skolecas-space"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "skolecas-expr",
-]
-
-[[package]]
-name = "skolecas-web"
-version = "0.1.0"
-dependencies = [
- "console_error_panic_hook",
- "js-sys",
- "serde_json",
- "skolecas-api",
- "skolecas-doc",
- "wasm-bindgen",
-]
 
 [[package]]
 name = "slab"

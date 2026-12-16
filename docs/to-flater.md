@@ -42,7 +42,7 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
 
 ### Kontrakter (bølge 0, lagt inn på `main`)
 
-- `skolecas_geo::Dimension { Plane, Space }`, fast per `Construction` (`Construction::new_space()`,
+- `setika_geo::Dimension { Plane, Space }`, fast per `Construction` (`Construction::new_space()`,
   `dimension()`). Angres ikke, lagres ikke i `State`.
 - **Per flate** i `Session`: `construction`, `row_memo`, `draw_cache`, `gesture`, `protocol_step`,
   `cas_tool`, `traces`, `active`. **Per dokument:** `file`, `frame`, `preserved`, `defaults`,
@@ -73,8 +73,8 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
 
 | Bølge | Spor | Eier | Avhenger av |
 |---|---|---|---|
-| 1 | A: tolkning per `Dimension` i geo/space (`space::shaped`, `claims`, `expression::check`, primitives) og feilkodene | `crates/skolecas-geo`, `crates/skolecas-space`, `ui/src/i18n/errors/` | bølge 0 |
-| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `backend/api.ts`, `ui/e2e/harness.mjs` | `crates/skolecas-api` (ikke `cas/rows/`), `crates/skolecas-doc`, `src-tauri/` | bølge 0 |
+| 1 | A: tolkning per `Dimension` i geo/space (`space::shaped`, `claims`, `expression::check`, primitives) og feilkodene | `crates/setika-geo`, `crates/setika-space`, `ui/src/i18n/errors/` | bølge 0 |
+| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `backend/api.ts`, `ui/e2e/harness.mjs` | `crates/setika-api` (ikke `cas/rows/`), `crates/setika-doc`, `src-tauri/` | bølge 0 |
 | 1 | C: fanen heter «2D», `show("2D")` i e2e | `ui/src/state/layout.ts`, `ui/e2e/*.test.mjs` | etter B |
 | 2 | D: `cas_rows` leser i 3D, `RowOfferDto`, `cas_move_to_space` | `cas/rows/`, `dto.rs` | A og B |
 | 2 | E: grensesnitt per flate (state, Workspace per flate, utvalg, knappene i CasRow, angring i Header) | `ui/src/` | B, så D |

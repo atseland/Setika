@@ -125,7 +125,7 @@ test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", {
   assert.match(await app.output().innerText(), /skrevet/);
 
   // Eksamen starter bare fra et lagret dokument.
-  await app.rpc("test_set_dialog_path", { name: "før.skcas" });
+  await app.rpc("test_set_dialog_path", { name: "før.setika" });
   await app.page.keyboard.press("Control+s");
   await app.until(async () => !(await app.rpc("document_state")).dirty, "lagringen");
   // Eksamensstart laster siden på nytt, og det er det som tar workeren med seg.

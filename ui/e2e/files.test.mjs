@@ -39,7 +39,7 @@ describe("Filer og appdata", () => {
     const items = Array.from({ length: 600 }, (_, k) => `${k}.5`).join(", ");
     const { status } = await t.eval(`L = {${items}}`);
     assert.equal(status, "ok");
-    await t.rpc("test_set_dialog_path", { name: "liste.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "liste.setika" });
     assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
     await t.rpc("new_document");
     await t.reload();

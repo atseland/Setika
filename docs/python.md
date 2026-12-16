@@ -1,11 +1,11 @@
 # Python-delappen
 
-Python-delappen er SkolePy flyttet inn i SkoleCAS (fra SkolePy `0449431`). Kjøringen (Pyodide i en
+Python-delappen er SkolePy flyttet inn i Setika (fra SkolePy `0449431`). Kjøringen (Pyodide i en
 Web Worker, delt minne for input() og Stopp) er beskrevet i [python-kjoring.md](python-kjoring.md);
-denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
+denne fila sier hvordan delappen henger sammen med resten av Setika.
 
 > Kontraktene under er orkestratorens forslag fra integreringen (2026-12-07), ikke brukerens
-> beslutninger. Det brukeren har bestemt, står i oppdraget: delappen `python`, lagring i `.skcas`,
+> beslutninger. Det brukeren har bestemt, står i oppdraget: delappen `python`, lagring i `.setika`,
 > «Send til grafikk» med punktliste og `Polylinje`, ny Rust-kommando med typet DTO.
 
 ## Hvor filene ligger
@@ -16,7 +16,7 @@ denne fila sier hvordan delappen henger sammen med resten av SkoleCAS.
 | Panelet og delkomponentene | `ui/src/components/python/Python*.tsx` |
 | Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python/python*.ts` (`components/python/pythonHelp.json`, `components/python/pythonMembers.json`) |
 | Skjermleserkanal, resultatmodell, figurtekst, arkbilde, turtle-tegning | `ui/src/python/{announcer,consoleModel,figureText,sheetImage,turtleScene}.ts` |
-| Stil (bare SkoleCAS' fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
+| Stil (bare Setika' fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
 | Språktekster | `python.*`-nøklene i `ui/src/i18n/{nb,nn,en}.json`, og `panel.python`, `app.python` |
 | Pyodide og pakkene | hentes av `ui/scripts/fetch-pyodide.mjs` til et delt mellomlager; `ui/public/pyodide` er en symlenke dit (gitignorert) |
 | Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `components/python/pythonMembers.json` |
@@ -86,12 +86,12 @@ Elevkode kan nå workerens globale objekt via `js`-modulen. Tre lag, alle testet
 Typene står i `ui/src/generated/dto.ts` og
 `ui/src/generated/contract.ts`; de skrives fra Rust.
 
-### Filformat (`skolecas-doc`)
+### Filformat (`setika-doc`)
 
 - Ett program per oppgave (format 3.0, B9 fase 1; filfanene er fjernet): `Task::python:
   Option<PythonProgram>`, `PythonProgram { text }` (pluss ukjente felt fra nyere versjoner).
   `None` når oppgaven ikke har Python.
-- I `.skcas` (zip) ligger programmet til oppgave *n* (fra 1) som `python/<n>/main.py`, så eleven
+- I `.setika` (zip) ligger programmet til oppgave *n* (fra 1) som `python/<n>/main.py`, så eleven
   kan pakke ut fila og finne programmene som vanlige filer. `document.json` har bare
   `"python": {}` i oppgaven.
 - Grense (`limits.rs`): høyst 1 MiB UTF-8 per program, samme sjekk ved lagring, åpning og
@@ -100,7 +100,7 @@ Typene står i `ui/src/generated/dto.ts` og
 - `SubApp::Python` (serde-navn `python`, app-id `python`) i `Layout::sub_app`. En app som ikke
   kjenner varianten, leser den som standard (CAS) (`lenient` i `model.rs`); den feiler ikke.
 
-### Kommandoer (`skolecas-api/src/panels/python.rs`)
+### Kommandoer (`setika-api/src/panels/python.rs`)
 
 | Kommando | Type | Inn | Ut |
 | --- | --- | --- | --- |
@@ -172,7 +172,7 @@ orkestratoren bestemte om ny sending av samme navn.
   utsnittet blir stående. Svaret har `view` med det som ble satt (`null` når det manglet eller var
   ugyldig). Grensesnittet eier utsnittet mens det lever, så det må bruke `view` fra svaret
   (ellers overskriver dets neste `set_view_state` det).
-- **`Polylinje(data1)`:** sjekket i `skolecas-api/tests/it/python_graphics.rs`: er `data1` definert, leses det som ett
+- **`Polylinje(data1)`:** sjekket i `setika-api/tests/it/python_graphics.rs`: er `data1` definert, leses det som ett
   navn i skrevet tekst (`Polylinje(data1)`, `PunktPå(s, 0.5)` virker). Et flerbokstavsnavn som ikke
   er definert, leses derimot som et produkt (`rekke = {1, 2}` gir «likning må inneholde x eller y»);
   det rammer bare tekst som skrives inn, ikke denne kommandoen, som bygger `Expr::Symbol` direkte.
@@ -187,7 +187,7 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
   med NaN eller ±∞ og serier uten endelige punkter tas ikke med; tekstakser og datoer hoppes over.
   Alt følger med figuren (`FigureData` i `protocol.ts`, `data` i `figure`-hendelsen og i resultatlisten).
   Figurer uten serier (søyler, kake) har ikke knappen.
-- **Dialogen** (`components/python/PythonSendDialog.tsx`, SkoleCAS' `Dialog`): én rad per serie med navn, «linje» eller
+- **Dialogen** (`components/python/PythonSendDialog.tsx`, Setika' `Dialog`): én rad per serie med navn, «linje» eller
   «punktsett» og antall punkter, avkryssing (alle på), og «Bruk plottets utsnitt i grafikken» (på).
   Uten navn står `data1`, `data2` … (første som ikke er brukt av et objekt); en liste som finnes fra
   før med samme navn merkes «(oppdateres)». Dette er bare forhåndsvisning (`listName` speiler regelen
@@ -195,7 +195,7 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
 - **Sendingen:** `flushView()`, `holdView()`, `python_to_graphics`, `loadView()` og `refresh()`. Slik
   tar grensesnittet i bruk `view` fra motoren (via det lagrede utsnittet, som `GraphicsView` leser
   som `pending`) i stedet for å overskrive det med det gamle ved neste automatiske sending. Svaret
-  vises som en beskjed (SkoleCAS' toast): «Laget …», «Oppdaterte …» og «Måling: 12 000 punkter ble til
+  vises som en beskjed (Setika' toast): «Laget …», «Oppdaterte …» og «Måling: 12 000 punkter ble til
   5 000». Feil (`python.noSeries`, `python.tooManySeries`, `python.emptySeries` m.fl.) står i dialogen
   med `errorText`; ingenting er endret da.
 - **Programmenyen:** «Program» i dokumentlinjen har «Åpne .py …» (`python_open_file`, `program`) og
