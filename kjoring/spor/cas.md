@@ -1,12 +1,17 @@
 # Spor `cas` (bølge 1)
 
-Gren `t3/fix-cas-command-edge-cases`, worktree `t3-7c53abed-…`. Brief fra PL: E65 (1)–(3), E43, E35 (1), (2), (5), (6), (7), E85 (1), E42, E38 (7), (16), (20), (27), (29).
+Gren `t3/fix-cas-command-edge-cases`, worktree `t3-7c53abed-…`. Brief fra PL: E65 (1)–(3), E43, E35 (1), (2), (5), (6), (7), E85 (1), E42, E38 (7), (16), (20), (27), (29). Lagt til av PL:
+E62 (6), E37 (3), `Hvis` med avgjort sannhetsverdi, E61 (4) (Sentrum-aliaset for geo), KLøs-vilkår.
 
 ## Avtaler med PL
 
 - PL svarte ja: `cas` eier `crates/setika-geo/src/symbolic/` og `crates/setika-geo/src/lists.rs` i bølge 1, og tar også
   E62 (6). Sporet `geo` får ikke de filene.
 - Sporet `geo` har fått små tillegg i `setika-cas` etter forespørsel (se Ferdig); hashene er sendt dem og PL.
+- E61 (4): PL valgte (a): aliaset committes nå; `space_shapes::a_one_argument_centre_is_an_error_for_lines_and_circles_in_space`
+  er rød på denne grenen alene til geos begrensning («Sentrum» bare for kule og sirkel) er flettet. PL kjører den da.
+- Endrede agentvalg: E85 (1) («Forenkle utvider … som i andre CAS») meldt til PL; T4-C-1 (`Bytt` utenfor vilkårene ga
+  `cas.formulaNotValid`) godtatt av PL, som fører det i loggen.
 
 ## Gjenskapt (gap_runner, 2026-12-16)
 
@@ -57,12 +62,37 @@ Ikke gjenskapt ennå: E35 (1) (rad viser 2704813830 med ≈, sjekkes mot eksakt 
 - **For sporet geo**: `3f481357` (`GraphPoints::stretch`, E34 (6)), `ff7a8602` (`Plan(likning)` bare første grad,
   E61 (9b); `0^x` krever x > 0, E34 (6)), `f2114439` (E34 (4): Skjæring uten punkter gir merknaden `row.noCrossing`;
   test `w17_silent_rows::figures_without_intersections_say_so_and_keep_their_points`).
-- Hashene til og med `f2114439` er sendt til PL.
+- **E38 (27)**, commit `3e496240`. `format::swap_whole`: en LaTeX-indeks (`_{`) beholder sifrene. Test:
+  `format::tests::indices_keep_their_digits`.
+- **E37 (3)**, commit `5deec983`. `lexer/words.rs::whole_word`: `falsk` leses som `usann` der `usann` er kjent. Test:
+  `lexer::words::tests::false_is_read_as_usann_where_usann_is_known`.
+- **E85 (1)**, commit `316c7c15`. `constraint::lost_conditions`; `rows/run.rs::lost_domain` gir merknaden
+  `cas.domainLost` for Forenkle/Utvid/Faktoriser/Delbrøk og rader uten kommando; en definisjon gir videre forskriften
+  slik den er skrevet (`h(x) := x/x`, `h(0)` udefinert). Tester: `setika-cas::lost_conditions` (2),
+  `setika-api::it domain_lost` (3). Ikke endret: `sqrt(-1)^2 = -1` (motorens komplekse valg, finnes på main).
+- **E38 (7)**, commit `934f3835`. `text::typed_text`: eksemplene i feilmeldinger skriver `2x`; `Deriver(x^2;)` gir
+  `parse.optionsEmpty`. Tester: `semicolon.rs`, `wrong_form.rs`.
+- **Hvis med sannhetsverdi**, commit `e84d7959`. `convert::truth`: `sann`/`true`, `usann`/`false` (og `falsk`) velger
+  grenen. Test: `convert::tests::truth_values_choose_the_branch`.
+- **E61 (4)**, commit `7aa3aa28`. «Sentrum»/«Center» på Space-raden for Midpoint; med geos `3d4d360b` gir
+  `Sentrum(k)` for en kule et punkt (gap_runner), 2D uendret. Test: `commands::tests::center_asks_space_first`.
+- **E38 (16), (29)**, commit `84cec9ec`. `rows/run.rs`: numeriske løsninger rundes til `engine::DIGITS` (ikke 12); med
+  egen avrunding rundes visningen fra 15 siffer når det er samme svar (`agrees`, `long_wholes_in_powers`), også
+  `Numerisk(x)` uten siffer. `format::round_standard_form` også for gjeldende siffer. Tester:
+  `decimals::shown_digits_are_rounded_once`, `decimals::ten_chosen_digits_hold_for_numeric_solutions`.
+- **E38 (20)**, commit `4ede8a74`. `rows/compute.rs::solved_again`: `Bytt($n; …)` med `cas.formulaNotValid` på en
+  Løs-rad løser likningen på nytt med verdiene satt rett inn, uten forenkling. `Trace.question`. Test:
+  `beta_r3_cas::substitution_outside_the_formula_is_not_an_empty_set` (T4-C-1 endret).
+- **KLøs-vilkår**, commit `82fc8ee7`. `solve/parametric.rs::complex_with_parameters`: vilkårene `… ≠ 0`. Test:
+  `case_answers::complex_solutions_keep_their_nonzero_conditions`. Forkastet funn: «Løs-raden viser ikke vilkåret»
+  (det står i `ResultLine.condition`; skriptet mitt skrev det ikke ut).
+- Hashene til og med `82fc8ee7` er sendt til PL.
 
 ## Pågår
 
-E85 (1) (Forenkle og Eksakt mister definisjonsmengden).
+Sluttsjekkene: fmt, clippy, nextest og doc-tester for expr/cas/api/geo, `cargo check --workspace --all-targets`,
+`pnpm -C ui build`, kontrakttesten, berørte e2e, `git merge main`, `cargo clean`.
 
 ## Neste
 
-E85 (1) → E38 (7), (16), (20), (27), (29) → sjekker, merge main, rapport.
+Sluttrapport til PL.
