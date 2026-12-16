@@ -52,6 +52,9 @@ Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs`
 1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11. Etter F11 (2026-12-16): 60 av 60 i Chromium; WebKit
 og `smoke:web` er ikke kjørt på nytt.
 
+Kjørt 2026-12-16 med PDF av sidebilder: `web.test.mjs` og `web-lagring.test.mjs` 68 av 68,
+`smoke:web` 11 av 11.
+
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
 
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
