@@ -248,11 +248,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
   `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
   roten `n = -11`.
-* Et avrundet svar som brukes videre (`N := 8*10^9*1.01^100`, så `N/8`), gir `≈`, men regnes med
-  den avrundede verdien, så siste siffer kan være feil med én (`N/8 ≈ 2704813830`, sant
-  2704813829.42). Numerisk modus gir det eksakte svaret videre.
-* `Løs(a x^2 + b x = 0; x)` gir `{x = 0, x = -b/a når a ≠ 0}` uten tilfellet `a = b = 0`, der alle
-  `x` er løsninger; `Bytt` med `a = 0, b = 0` gir derfor bare `x = 0`.
+* Et avrundet svar i eksakt modus gis videre med 15 gjeldende siffer, ikke med de ti som vises
+  (`N := 8*10^9*1.01^100`, så `N/8 ≈ 2704813829`); radene som bruker det, får `≈`. Små differanser
+  mellom store avrundede tall (`N - 21638510640 ≈ -4.6278`) har bare de sifrene 15 siffer i `N`
+  gir. Et heltall i en ≈-rad med mer enn 15 sifre, eller med nuller i stedet for de siste
+  sifrene, står på standardform. Numerisk modus gir det eksakte svaret videre.
 * `Løs(GeometriskLedd(2, -3, n) = -54)` (negativ kvotient og negativt ledd) løses ikke
   (`cas.cannotSolve`); `GeometriskLedd(2, -3, n) = 162` gir `n = 5`.
 * `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk

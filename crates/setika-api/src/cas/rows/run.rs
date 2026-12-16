@@ -24,6 +24,9 @@ use setika_geo::angles;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
+/// Gjeldende siffer i verdien en avrundet rad gir videre til `$n` og definisjoner (E35 (1)).
+const PASSED_DIGITS: u8 = 15;
+
 pub(super) struct Outcome {
     pub(super) approximate: bool,
     pub(super) output: Option<ValueDto>,
@@ -323,7 +326,17 @@ fn run_rounded(
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
-            let mut outcome = Outcome { note, used, ..ok(&read, value, carried.unwrap_or(result)) };
+            // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
+            // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
+            let passed = carried
+                .or_else(|| {
+                    exact_answer
+                        .as_ref()
+                        .filter(|_| mode == CasMode::Exact && rounded)
+                        .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
+                })
+                .unwrap_or(result);
+            let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
             if approximate && let Some(note) = crate::solve_note::approximation(solve) {
                 outcome.note = Some(note);

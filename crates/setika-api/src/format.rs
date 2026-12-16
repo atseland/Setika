@@ -127,13 +127,15 @@ pub(crate) fn small_in_powers(expr: &Expr) -> Expr {
     out
 }
 
-/// Et svar med `≈`, der heltall med nuller i stedet for de siste sifrene (`21638510640`, regnet
-/// av et avrundet tall) står på standardform med `digits` gjeldende siffer: skrevet ut ser
-/// nullene eksakte ut (runde 2: L2-C-3). Bare tallene byttes, i teksten og i LaTeX, så resten av
-/// linjen (`∨`, `når`) står som før.
+/// Et svar med `≈`, der heltall med flere sifre enn `digits` står på standardform med `digits`
+/// gjeldende siffer når sifrene ikke kan stemme: nuller i stedet for de siste sifrene
+/// (`21638510640`, regnet av et avrundet tall; runde 2: L2-C-3), eller flere sifre enn de 15 et
+/// avrundet svar gir videre (`468225142717393209600`; E35 (6) og (7)). Bare tallene byttes, i
+/// teksten og i LaTeX, så resten av linjen (`∨`, `når`) står som før.
 pub(crate) fn rounded_whole_in_powers(value: &ValueDto, digits: u8) -> ValueDto {
     swap_whole(value, digits, |run, trimmed| {
-        run.len() > usize::from(digits) && trimmed <= usize::from(digits)
+        run.len() > usize::from(digits)
+            && (trimmed <= usize::from(digits) || run.len() > LARGE_WHOLE)
     })
 }
 
