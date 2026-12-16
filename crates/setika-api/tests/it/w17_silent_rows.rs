@@ -11,6 +11,27 @@ fn code(host: &mut Host, line: usize, text: &str) -> String {
     r["error"]["code"].as_str().unwrap_or_else(|| panic!("{text} ga ingen feil: {r}")).to_owned()
 }
 
+/// E34 (4): en sirkel og en linje som ikke møtes, og to parallelle linjer, lager punkter uten
+/// verdi. Raden står uten feil, så punktene kan få verdi når figuren dras, men sier hvorfor.
+#[test]
+fn figures_without_intersections_say_so_and_keep_their_points() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "c := Sirkel((0,0), 1)");
+    cas_row_value(&mut host, 2, "l := Linje((0,5),(1,5))");
+    cas_row_value(&mut host, 3, "m := Linje((0,0),(1,0))");
+    for (line, text, note) in [
+        (4, "Skjæring(c, l)", Some("row.noCrossing")),
+        (5, "S := Skjæring(c, l)", Some("row.noCrossing")),
+        (6, "Skjæring(y = x, y = x + 1)", Some("row.noCrossing")),
+        (7, "Skjæring(c, m)", None),
+    ] {
+        let r = cas_row_value(&mut host, line, text);
+        assert!(r["error"].is_null(), "{text}: {r}");
+        assert_eq!(r["note"]["code"].as_str(), note, "{text}: {r}");
+        assert!(r["owns"].as_array().is_some_and(|o| !o.is_empty()), "{text}: {r}");
+    }
+}
+
 #[test]
 fn graphs_without_intersections_say_so() {
     let mut host = Host::new(None);

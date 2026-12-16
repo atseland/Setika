@@ -7,7 +7,7 @@ use super::figure_answer::{
     figure_row, in_degrees,
 };
 use super::figure_notes::{
-    figure_message, figure_refusal, left_as_written, used_sliders, wanted_sliders,
+    figure_message, figure_refusal, left_as_written, no_crossing, used_sliders, wanted_sliders,
 };
 use super::give_rows::{new_points, owned_with};
 use super::groups::Groups;
@@ -416,6 +416,17 @@ pub(super) fn pass(
                         note: Some(msg!("cas.definedAbove", name = name, row = *at)),
                         ..outcome
                     },
+                    _ => outcome,
+                };
+                let outcome = match &full {
+                    Some(full)
+                        if is_figure
+                            && outcome.error.is_none()
+                            && outcome.note.is_none()
+                            && no_crossing(c, full, &owns) =>
+                    {
+                        Outcome { note: Some(msg!("row.noCrossing")), ..outcome }
+                    }
                     _ => outcome,
                 };
                 // En sjekk som er avgjort (`a == 3` gir usann), er ingen likning å løse: ingen lapp.
