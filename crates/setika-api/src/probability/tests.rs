@@ -2,7 +2,7 @@ use crate::test_support::eval;
 use serde_json::json;
 
 use super::{BoundKey, Computed, Mode, Settings};
-use crate::hypothesis::TestSettings;
+use crate::hypothesis::{TestOutcome, TestSettings};
 use crate::{CasMode, CasResult, InputResult, Session};
 
 fn settings(distribution: &str, params: &[(&str, &str)], mode: Mode, a: &str, b: &str) -> Settings {
@@ -277,6 +277,31 @@ fn hypothesis_tests() {
     );
     assert_eq!(field("binomial", json!({ "successes": "3", "n": "4", "p0": "1" })), "p0");
     assert_eq!(field("chiIndependence", json!({ "table": "1 2\n3" })), "table");
+}
+
+/// Astra F1 (api): p-verdien vises med nok sifre til at den ikke motsier konklusjonen, også med
+/// dokumentets avrunding (tre desimaler), slik appen kaller panelet.
+#[test]
+fn the_p_value_never_contradicts_the_conclusion() {
+    let session = Session::new();
+    let _format = session.format_scope();
+    let test = |mean: &str| {
+        let settings: TestSettings = serde_json::from_value(json!({
+            "kind": "zMean",
+            "fields": { "mean": mean, "sigma": "10", "n": "100", "mu0": "50" },
+            "alternative": "greater",
+        }))
+        .unwrap();
+        session.hypothesis_test(&settings).result.unwrap()
+    };
+    let shown = |r: &TestOutcome| r.p_value_text.parse::<f64>().unwrap();
+    // z = 1.646 gir p = 0.0499 (forkastes) og z = 1.644 gir p = 0.0501 (beholdes).
+    for mean in ["51.646", "51.644"] {
+        let r = test(mean);
+        assert_eq!(shown(&r) < r.alpha, r.reject, "{mean}: {}", r.p_value_text);
+    }
+    // Ellers følger p-verdien dokumentets avrunding.
+    assert_eq!(test("52").p_value_text, "0.023");
 }
 
 #[test]

@@ -255,6 +255,21 @@ struct Level {
     alpha: f64,
 }
 
+/// p-verdien med dokumentets avrunding, eller med flere gjeldende siffer når avrundingen ville
+/// motsagt konklusjonen: 0.0499 med tre desimaler blir 0.05, og «0.05 er mindre enn α = 0.05»
+/// stemmer ikke (Astra F1, api).
+fn p_value_text(p: f64, alpha: f64) -> String {
+    let agrees = |text: &str| {
+        let shown: f64 = text.replace("·10^", "e").parse().unwrap_or(f64::NAN);
+        (shown < alpha) == (p < alpha) && (shown > alpha) == (p > alpha)
+    };
+    let text = probability_text(p);
+    if agrees(&text) {
+        return text;
+    }
+    (2..=15).map(|digits| significant(p, digits)).find(|t| agrees(t)).unwrap_or(text)
+}
+
 impl Level {
     fn confidence(&self) -> f64 {
         1.0 - self.alpha
@@ -267,7 +282,7 @@ impl Level {
             statistic_text: significant(statistic, 5),
             df: None,
             p_value,
-            p_value_text: probability_text(p_value),
+            p_value_text: p_value_text(p_value, self.alpha),
             alpha: self.alpha,
             alpha_text: significant(self.alpha, 4),
             reject: p_value < self.alpha,
