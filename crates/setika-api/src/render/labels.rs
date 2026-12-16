@@ -8,6 +8,9 @@ use crate::object;
 
 /// Verdien slik etiketten viser den, eller `None` når objektet ikke har noen å vise.
 pub(crate) fn value_text(c: &Construction, o: &GeoObject) -> Option<String> {
+    if let Some(exact) = crate::render::space::exact_circle_text(c, o) {
+        return Some(exact.text);
+    }
     Some(match &o.value {
         GeoValue::Point(p) => {
             let [x, y] = tidy_coordinates([p.x, p.y]);

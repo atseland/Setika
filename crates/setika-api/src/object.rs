@@ -359,6 +359,12 @@ pub(crate) fn dto_with(
             (None, None)
         }
         // Standardformen er den eksakte visningen.
+        // Sirkelen der et skrevet plan skjærer en skrevet kule (E61 (2)).
+        None if object.kind == Kind::Circle3
+            && let Some(exact) = crate::render::space::exact_circle_text(c, object) =>
+        {
+            (Some(exact), decimal_value(object))
+        }
         None if object.kind == Kind::Conic => (
             crate::render::conic::exact(object).filter(|v| {
                 !matches!(object.definition, Definition::Expression(_)) || !repeats(object, &v.text)

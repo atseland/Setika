@@ -358,6 +358,118 @@ fn only_whole_numbers(e: &Expr) -> bool {
     }
 }
 
+/// Som [`only_whole_numbers`], men røtter av slike tall (`sqrt(2)`) er også eksakte: en kule med
+/// radius `sqrt(2)` er skrevet inn hele veien (E61 (2)).
+fn only_exact_numbers(e: &Expr) -> bool {
+    fn plain(e: &Expr) -> bool {
+        match e {
+            Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
+            Expr::Tuple(items) => items.iter().all(plain),
+            Expr::Unary { expr, .. } => plain(expr),
+            Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
+            Expr::Call { name, args } if name == "sqrt" => args.iter().all(plain),
+            _ => false,
+        }
+    }
+    let equation =
+        |e: &Expr| matches!(e, Expr::Equation { lhs, rhs } if plain_side(lhs) && plain_side(rhs));
+    match e {
+        Expr::Call { name, args } if name != "sqrt" => args.iter().all(|a| plain(a) || equation(a)),
+        other => plain(other) || equation(other),
+    }
+}
+
+/// En side av en likning i rommet: tall, røtter og `x`, `y`, `z`.
+fn plain_side(e: &Expr) -> bool {
+    match e {
+        Expr::Symbol(s) => matches!(s.as_str(), "x" | "y" | "z"),
+        Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
+        Expr::Unary { expr, .. } => plain_side(expr),
+        Expr::Binary { lhs, rhs, .. } => plain_side(lhs) && plain_side(rhs),
+        Expr::Call { name, args } if name == "sqrt" => args.iter().all(plain_side),
+        _ => false,
+    }
+}
+
+/// Sirkelen der et plan skjærer en kule, eksakt: sentrum og radius (E61 (2)). Sentrum er kulens
+/// sentrum projisert på planet, og radien `sqrt(R² - d²)` med `d` avstanden fra sentrum til planet.
+/// `None` når noe er desimaltall eller konstruert, eller svaret ikke stemmer med figuren.
+pub(crate) fn space_circle_exact(
+    c: &Construction,
+    object: &setika_geo::GeoObject,
+) -> Option<(Expr, Expr)> {
+    use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
+    let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Circle(target)) = &object.value else {
+        return None;
+    };
+    let Built::Expression(Expr::Call { name, args }) = &object.definition else { return None };
+    let intersect = commands::named(name).any(|r| {
+        matches!(r.op, Op::Space(SpaceOp::Intersect) | Op::Construction { tag: "Intersection", .. })
+    });
+    let [a, b] = args.as_slice() else { return None };
+    if !intersect {
+        return None;
+    }
+    let (a, b) = (space_form(c, a, 8)?, space_form(c, b, 8)?);
+    if !(only_exact_numbers(&a) && only_exact_numbers(&b)) {
+        return None;
+    }
+    let ((center, radius), plane) = match (sphere_parts(&a), sphere_parts(&b)) {
+        (Some(s), None) => (s, b),
+        (None, Some(s)) => (s, a),
+        _ => return None,
+    };
+    let equation = match &plane {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Plane)) =>
+        {
+            match args.as_slice() {
+                [e @ Expr::Equation { .. }] => e.clone(),
+                _ => return None,
+            }
+        }
+        e @ Expr::Equation { .. } => e.clone(),
+        _ => return None,
+    };
+    let Expr::Equation { lhs, rhs } = &equation else { return None };
+    let Expr::Tuple(m) = &center else { return None };
+    let bin = |op, x: Expr, y: Expr| Expr::binary(op, x, y);
+    let f = bin(Sub, (**lhs).clone(), (**rhs).clone());
+    let normal: Vec<Expr> = ["x", "y", "z"]
+        .iter()
+        .map(|v| setika_cas::derivative(&f, v, 1).ok())
+        .collect::<Option<_>>()?;
+    if normal.iter().any(|n| !n.free_symbols().is_empty()) {
+        return None;
+    }
+    let at_center = rewrite(&f, &|node| match node {
+        Expr::Symbol(s) => ["x", "y", "z"].iter().position(|v| v == s).map(|i| m[i].clone()),
+        _ => None,
+    });
+    let length =
+        normal.iter().map(|n| bin(Pow, n.clone(), Expr::int(2))).reduce(|a, b| bin(Add, a, b))?;
+    let t = bin(Div, at_center.clone(), length.clone());
+    let point: Vec<Expr> = m
+        .iter()
+        .zip(&normal)
+        .map(|(m, n)| {
+            setika_cas::simplify(&bin(Sub, m.clone(), bin(Mul, t.clone(), n.clone()))).ok()
+        })
+        .collect::<Option<_>>()?;
+    let squared = bin(
+        Sub,
+        bin(Pow, radius, Expr::int(2)),
+        bin(Div, bin(Pow, at_center, Expr::int(2)), length),
+    );
+    let r = setika_cas::simplify(&Expr::call("sqrt", vec![squared])).ok()?;
+    let close = |e: &Expr, want: f64| {
+        c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
+    };
+    let want = [target.center.x, target.center.y, target.center.z];
+    (point.iter().zip(want).all(|(e, w)| close(e, w)) && close(&r, target.radius))
+        .then(|| (Expr::Tuple(point), r))
+}
+
 /// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
 /// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe er desimaltall (da står
 /// tallene i figuren) eller bygger på det som er konstruert.
@@ -403,7 +515,7 @@ fn sphere_crossing(c: &Construction, object: &setika_geo::GeoObject) -> Option<E
         [a, b] | [a, b, _] if intersect => (space_form(c, a, 8)?, space_form(c, b, 8)?),
         _ => return None,
     };
-    if !(only_whole_numbers(&a) && only_whole_numbers(&b)) {
+    if !(only_exact_numbers(&a) && only_exact_numbers(&b)) {
         return None;
     }
     let line = |e: &Expr| match e {

@@ -572,4 +572,21 @@ fn a_line_meets_a_sphere_in_exact_points() {
         lines(&["l := Linje((1, 0, 0), (1, 1, 0))", "k := Kule((0, 0, 0), 2)", "Skjæring(k, l)"]),
         ["A = (1, -sqrt(3), 0)", "B = (1, sqrt(3), 0)"]
     );
+    assert_eq!(
+        lines(&["Skjæring(Linje((0, 0, 1), (1, 1, 1)), Kule((0, 0, 0), sqrt(2)))"]),
+        ["A = (-sqrt(2)/2, -sqrt(2)/2, 1)", "B = (sqrt(2)/2, sqrt(2)/2, 1)"]
+    );
+    // Planet skjærer kulen i en sirkel med eksakt sentrum og radius.
+    assert_eq!(
+        lines(&["Skjæring(Plan(z = 1), Kule((0, 0, 0), 2))"]),
+        ["c = M = (0, 0, 1), r = sqrt(3)"]
+    );
+    assert_eq!(
+        lines(&["p := Plan(z = 1)", "k := Kule((0, 0, 0), 2)", "Skjæring(p, k)"]),
+        ["c = M = (0, 0, 1), r = sqrt(3)"]
+    );
+    assert_eq!(
+        lines(&["Skjæring(Plan(x + y + z = 1), Kule((0, 0, 0), 2))"]),
+        ["c = M = (1/3, 1/3, 1/3), r = sqrt(33)/3"]
+    );
 }

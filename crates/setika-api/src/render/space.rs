@@ -476,6 +476,20 @@ pub(crate) fn equation(value: &GeoValue) -> Option<(ValueDto, bool)> {
     Some((value_text(value, false)?, exact))
 }
 
+/// Sirkelen der et skrevet plan skjærer en skrevet kule, eksakt: `M = (0, 0, 1), r = sqrt(3)`
+/// (E61 (2)). `None` når den ikke kan regnes eksakt; da står desimalene fra [`value_text`].
+pub(crate) fn exact_circle_text(
+    c: &setika_geo::Construction,
+    o: &setika_geo::GeoObject,
+) -> Option<ValueDto> {
+    let (center, radius) = crate::cas::rows::space_circle_exact(c, o)?;
+    let (text, latex) = (setika_expr::to_text, setika_expr::to_latex);
+    Some(ValueDto {
+        text: format!("M = {}, r = {}", text(&center), text(&radius)),
+        latex: format!("M = {},\\ r = {}", latex(&center), latex(&radius)),
+    })
+}
+
 /// Det som vises under definisjonen til et 3D-objekt. `typed` er sant når definisjonen selv er
 /// en likning.
 pub(crate) fn value_text(value: &GeoValue, typed: bool) -> Option<ValueDto> {
