@@ -334,10 +334,19 @@ pub(crate) fn histogram(d: &crate::panels::sheet::ChartView) -> Option<Vec<u8>> 
         c.line(&p, (36, 57, 80), &Stroke::default());
         let mid = f64::midpoint(x, end);
         c.text((mid - d.labels[i].chars().count() as f64 * 3., 309.), &d.labels[i], 13., "#243950");
-        c.text((mid - 10., y - 6.), &format!("{:.3}", d.values[i][0]), 12., "#243950");
+        // Bildet har ingen tallskala, så søylene har alltid et tall: frekvenstettheten, eller det
+        // eleven valgte med «Vis verdier». I smale søyler krympes skriften, men tallet utelates ikke.
+        let text = match d.value_labels.get(i) {
+            Some(chosen) => chosen[0].clone(),
+            None => format!("{:.3}", d.values[i][0]),
+        };
+        let chars = text.chars().count() as f64;
+        let size = ((end - x) / (0.6 * chars)).clamp(8., 12.);
+        c.text((mid - 0.3 * size * chars, y - 6.), &text, size, "#243950");
         x = end;
     }
     c.text((280., 340.), &d.x, 14., "#243950");
+    c.text((60., 356.), &d.value_note, 12., "#243950");
     c.pixmap.encode_png().ok()
 }
 

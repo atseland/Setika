@@ -72,6 +72,7 @@ mod school;
 mod sequences;
 mod shared_names;
 mod sheet;
+mod sheet_charts;
 mod shell;
 mod solution_sign_order;
 mod solve_counts;

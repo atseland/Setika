@@ -282,9 +282,36 @@ Agentens forslag som er brukt i implementasjonen, fortsatt åpne for endring
 ### Diagrammer og Excel (B24 og B25)
 
 Brukeren har valgt stolpe, gruppert stolpe, stablet stolpe, linje, sektor og histogram.
-Eleven velger datakolonner, diagramtype og klasser. Agentens forslag i grensesnittet
-er valgfri tittel og aksenavn, med «Frekvenstetthet» som fast navn på histogrammets y-akse.
-Sortering er utelatt etter brukerens valg.
+Eleven velger datakolonner, diagramtype og klasser. Sortering er utelatt etter brukerens valg.
+
+Brukerens valg 2026-12-16 (V20, B30 Q46 og Q47):
+- Tittel og aksenavn er valgfrie. Histogrammets y-akse heter alltid «Frekvenstetthet».
+- Eleven kan skrive en enhet til hver akse, og aksenavnene foreslås fra kolonneoverskriftene.
+  Forslaget kan endres og skriver aldri over det eleven har skrevet.
+- «Vis verdier» er av som standard. På: tallet på hver søyle, i hvert segment av stablede
+  stolper og ved punktene, og prosent i sektor. I histogrammet velger eleven frekvens eller
+  frekvenstetthet, og diagrammet sier hvilket.
+
+Agentens valg (forslag, ikke avklart med brukeren):
+- Enheten skrives «Navn (enhet)», for eksempel «Frekvenstetthet (elever per år)»; uten navn
+  bare «(enhet)». Sektor har ingen akser.
+- Forslaget leser samme overskriftsrad som diagrammet (den andre cellen i første rad er tekst).
+  y-aksen får bare forslag med én serie. Feltene nullstilles når diagrammet er laget.
+- Tallene fra celler skrives som cellen viser dem. Frekvenstetthet og prosent regnes ut og følger
+  dokumentets avrunding. Teksten lages i Rust (`ChartView::value_labels`), lik for alle tegnerne.
+- Prosenten i sektor står i forklaringen ved siden av navnet, og bare når «Vis verdier» er på
+  (før sto den alltid der).
+- Orkestratorens valg (forslag): hver sektor viser sin egen andel avrundet, så summen kan bli
+  99 % eller 101 %. Resten fordeles ikke, for da ville en sektor vist et tall som er feil.
+- Histogrammet viser frekvens som standard. «Tall på søylene: …» står under diagrammet, lagret på
+  språket diagrammet ble laget på, som navnet på y-aksen.
+- Plasseringen (`ui/src/sheet/chartLabels.ts`): inni søylen ved enden når det er plass, ellers
+  like utenfor; stående når søylen er for smal. Et tynt segment i en stablet søyle får tallet i
+  luften til høyre, og søylene er da smalere. I linjediagram står tallet over punktet og flyttes
+  høyere ved kollisjon. Tall med hvit bunn. Får et tall ikke plass med lesbar skrift, eller ville
+  det gått opp i navnet på y-aksen, utelates det, og diagrammet sier «Ikke plass til alle tallene».
+- Valgene settes når diagrammet lages (et diagram kan ikke redigeres; fjern det og lag nytt).
+  De lagres med diagrammet (filformat 3.10).
 
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.
@@ -294,6 +321,11 @@ Histogrammet viser frekvens delt på klassebredde og sentrerer intervallene unde
 For ikke-negative heltallsgrenser bruker Excel-eksporten en hjelpetabell med fem punkter
 per klasse, et arealdiagram med datoakse og en usynlig linjeserie for etikettene i midten.
 Andre grenser gir et bilde. De andre diagramtypene blir redigerbare Excel-diagrammer.
+Aksenavn med enhet og tallene følger med: som dataetiketter knyttet til cellene (i sektor regner Excel
+prosenten selv, med dokumentets antall desimaler, så den stemmer etter at dataene er endret der),
+i histogrammet som faste etiketter over søylene med «Tall på søylene: …» som tittel under x-aksen,
+og tegnet inn i bildet. Bildet har ingen tallskala, så søylene der har alltid frekvenstettheten,
+eller frekvensen når den er valgt med «Vis verdier».
 
 Agentens forslag for import er innholdet på første ark fra den aktive cellen. Formler som
 ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering importeres ikke.

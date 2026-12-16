@@ -17,6 +17,7 @@ import type {
   Model,
   Regression,
 } from "../generated/dto";
+import type { Commands } from "../generated/commands";
 export type {
   CellDto,
   Pos,
@@ -54,8 +55,8 @@ export const sheetApi = {
   columnWidth: (col: number, width: number | null) => call("sheet_column_width", { col, width }),
   style: (range: string, property: string, value: string) =>
     call("sheet_style", { range, property, value }),
-  chart: (args: { range: string; kind: string; title: string; x: string; y: string }) =>
-    call("sheet_chart", args),
+  chart: (args: Commands["sheet_chart"]["args"]) => call("sheet_chart", args),
+  chartHeaders: (range: string) => call("sheet_chart_headers", { range }),
   exportExcel: () => call("sheet_export_xlsx"),
   bold: (range: string, bold: boolean) => call("sheet_bold", { range, bold }),
   makeList: (range: string, points: boolean) => call("sheet_make_list", { range, points }),

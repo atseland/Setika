@@ -1,5 +1,6 @@
 use super::*;
 use crate::Session;
+use crate::format::decimal_text;
 use skolecas_geo::{Construction, SheetChart};
 
 pub(crate) fn views(c: &Construction) -> Vec<ChartView> {
@@ -13,12 +14,14 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
         col: c.anchor.col(),
         kind: c.kind.clone(),
         title: c.title.clone(),
-        x: c.x.clone(),
-        y: c.y.clone(),
+        x: axis_name(&c.x, &c.x_unit),
+        y: axis_name(&c.y, &c.y_unit),
         labels: vec![],
         series: vec![],
         values: vec![],
         widths: vec![],
+        value_labels: vec![],
+        value_note: String::new(),
     };
     let range = CellRange::new(c.first, c.last);
     if range.width() < 2 || range.width() > 13 || range.height() > 501 {
@@ -27,7 +30,7 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
     let hist = c.kind == "histogram";
     let mut rows = range.cells().collect::<Vec<_>>();
     let w = usize::from(range.width());
-    if s.value(rows[1]).number().is_none() && matches!(s.value(rows[1]), CellValue::Text(_)) {
+    if has_header(s, &rows) {
         out.series = rows[1..w].iter().map(|r| s.display_text(*r)).collect();
         rows.drain(..w);
     } else {
@@ -69,6 +72,14 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
             break;
         };
         sources.push(row[0]);
+        if c.show_values && c.kind != "pie" {
+            // Frekvensen og verdiene skrives som cellen viser dem; tettheten er regnet ut her.
+            out.value_labels.push(if hist && !c.frequency {
+                values.iter().map(|v| decimal_text(*v)).collect()
+            } else {
+                row[1..].iter().map(|r| s.display_text(*r)).collect()
+            });
+        }
         out.labels.push(s.display_text(row[0]));
         out.widths.push(width);
         out.values.push(values);
@@ -76,16 +87,61 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
     if c.kind == "pie" && out.values.iter().all(|v| v[0] == 0.) {
         out.values.clear();
     }
+    if out.values.is_empty() {
+        out.value_labels.clear();
+    } else if c.show_values {
+        if c.kind == "pie" {
+            let sum: f64 = out.values.iter().map(|v| v[0]).sum();
+            out.value_labels =
+                out.values.iter().map(|v| vec![decimal_text(100. * v[0] / sum) + "%"]).collect();
+        } else if hist {
+            out.value_note = c.value_note.clone();
+        }
+    }
     (out, sources)
 }
 
+/// Overskrifter: den andre cellen i første rad er tekst.
+fn has_header(s: &Sheet, cells: &[CellRef]) -> bool {
+    matches!(s.value(cells[1]), CellValue::Text(_))
+}
+
+/// «Navn (enhet)»; uten navn bare «(enhet)».
+fn axis_name(name: &str, unit: &str) -> String {
+    match (name.trim(), unit.trim()) {
+        (name, "") => name.to_owned(),
+        ("", unit) => format!("({unit})"),
+        (name, unit) => format!("{name} ({unit})"),
+    }
+}
+
+/// Grensene for tekstene i et diagram, ved innsetting og ved lesing av fil.
+pub(super) fn texts_fit(c: &SheetChart) -> bool {
+    [&c.title, &c.x, &c.y, &c.value_note].iter().all(|v| v.len() <= 256)
+        && [&c.x_unit, &c.y_unit].iter().all(|v| v.len() <= 64)
+}
+
 impl Session {
+    pub(super) fn sheet_chart_headers(&self, range: &str) -> ChartHeaders {
+        let Ok(range) = parse_range(range).map_err(drop).and_then(|r| block(r).map_err(drop))
+        else {
+            return ChartHeaders::default();
+        };
+        let s = self.construction().sheet();
+        let first = range.cells().take(usize::from(range.width())).collect::<Vec<_>>();
+        if first.len() < 2 || !has_header(s, &first) {
+            return ChartHeaders::default();
+        }
+        // Med flere serier har y-aksen ikke ett navn.
+        let y = if first.len() == 2 { s.display_text(first[1]) } else { String::new() };
+        ChartHeaders { x: s.display_text(first[0]), y }
+    }
+
     pub(super) fn add_chart(&mut self, a: ChartArgs) -> Result<(), ErrorDto> {
         let range = block(parse_range(&a.range)?)?;
         let invalid = || ErrorDto::from(msg!("sheet.chartData"));
         if !SHEET_CHART_TYPES.contains(&a.kind.as_str())
             || (matches!(a.kind.as_str(), "column" | "pie" | "histogram") && range.width() != 2)
-            || [&a.title, &a.x, &a.y].iter().any(|v| v.len() > 256)
         {
             return Err(invalid());
         }
@@ -104,8 +160,13 @@ impl Session {
             title: a.title,
             x: a.x,
             y: a.y,
+            x_unit: a.x_unit,
+            y_unit: a.y_unit,
+            show_values: a.show_values,
+            frequency: a.frequency,
+            value_note: a.value_note,
         };
-        if view(c.sheet(), &chart).0.values.is_empty() {
+        if !texts_fit(&chart) || view(c.sheet(), &chart).0.values.is_empty() {
             return Err(invalid());
         }
         extras.charts.push(chart);

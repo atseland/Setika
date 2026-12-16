@@ -54,6 +54,7 @@ pub(crate) fn read(document: &Task, c: &mut Construction) -> Result<(), Message>
             c.first.row() > c.last.row()
                 || c.first.col() > c.last.col()
                 || !super::SHEET_CHART_TYPES.contains(&c.kind.as_str())
+                || !super::charts::texts_fit(c)
         })
     {
         return Err(msg!("sheetRange"));

@@ -253,7 +253,7 @@ fn newer_files_say_so() {
     let unknown = document_file(
         &dir,
         &json!({
-            "format": { "major": 3, "minor": 10 },
+            "format": { "major": 3, "minor": 11 },
             "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "hologram", "definition": "2", "style": {} },
             ] } }],
@@ -261,18 +261,18 @@ fn newer_files_say_so() {
     );
     let error = host.open(unknown).unwrap_err();
     let shown = error.to_string();
-    assert!(shown.contains("nyere versjon") && shown.contains("3.10"), "{error}");
+    assert!(shown.contains("nyere versjon") && shown.contains("3.11"), "{error}");
 
     // Nyere underversjon som kan leses: det meldes fra, og ukjente felt blir med videre.
     let readable = document_file(
         &dir,
-        &json!({ "format": { "major": 3, "minor": 10 }, "futureThing": { "answer": 42 } }),
+        &json!({ "format": { "major": 3, "minor": 11 }, "futureThing": { "answer": 42 } }),
     );
     host.open(readable.clone()).unwrap();
     let found = notices(&mut host);
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0]["kind"], "newerFormat");
-    assert_eq!(found[0]["version"], "3.10");
+    assert_eq!(found[0]["version"], "3.11");
     assert!(notices(&mut host).is_empty(), "meldingen gis én gang");
     host.save_to(readable.clone()).unwrap();
     let mut zip = ZipArchive::new(fs::File::open(readable).unwrap()).unwrap();
