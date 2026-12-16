@@ -139,3 +139,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **02:05 PL:** kontroll av `cas` (Astra): verre, én regresjon fra grenen i vanlig bruk: variabelgjettingen i
   `symbolic/evaluator.rs` legger `; t` til likningssett, så `Løs({y=f(t), y=t+2})` med `f(t) := t^2` gir `{}`
   (main: to punkter). Sendt til `cas` som eneste retting; flettes uten ny kontroll. Utelatt mot briefen: ingenting.
+- **02:25 PL:** kontroll av `geo` (Astra): verre. Regresjoner fra grenen sendt til `geo` som eneste retting:
+  P1 (vanlig bruk) Histogram velger lesning på nytt når en navngitt liste endrer lengde, så et gruppert histogram
+  blir et annet, gyldig-utseende rådatahistogram (main: udefinert); P2 (kanttilfelle, liten) sirkel–sirkel-toleransen
+  i `geom.rs` gir falsk berøring ved store koordinater. Rester fra geo til gjenstar ved fletting: G6 hyperbel mot
+  asymptote med rot i brennpunkt (falske punkter, krever eksakte punktkoordinater), G7 topper under 0,5 px, `pan` i 3D.
