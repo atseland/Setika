@@ -5,7 +5,7 @@
 //! hvordan raden tegnes (`sync`) eller hva som går med når den slettes (`removal`).
 
 use super::groups::companions;
-use super::locals::locals_before;
+use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::row::{Row, RowSlider};
 use super::source::graphics_source;
@@ -86,8 +86,8 @@ pub(crate) fn drop_unused_sliders(
     if rows[row - 1].sliders.is_empty() {
         return Ok(());
     }
-    let locals = locals_before(rows, row, c);
-    let Ok(expr) = c.parse_over(&locals.figure, &rows[row - 1].input) else { return Ok(()) };
+    let figure = figure_context(rows, c);
+    let Ok(expr) = c.parse_over(&figure, &rows[row - 1].input) else { return Ok(()) };
     let used = expr.free_symbols();
     let (keep, gone): (Vec<RowSlider>, Vec<RowSlider>) =
         rows[row - 1].sliders.iter().cloned().partition(|s| used.contains(&s.name));
@@ -149,8 +149,8 @@ pub(crate) fn use_values_text(
             Some(format!("{} = {}", s.name, number_text(value)))
         })
         .collect();
-    let locals = locals_before(rows, row, c);
-    let parsed = c.parse_over(&locals.figure, &saved.input).map_err(|e| e.message)?;
+    let figure = figure_context(rows, c);
+    let parsed = c.parse_over(&figure, &saved.input).map_err(|e| e.message)?;
     let by = values.join(", ");
     Ok(match &parsed {
         Expr::Assign { name, params: Some(params), .. } => {
