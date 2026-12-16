@@ -1,4 +1,5 @@
 {
+  "error.sheet.cellNameTaken": "Eit objekt heiter {cell}, og det ville blitt brukt i staden for cella {cell}. Gi objektet eit anna namn, og prøv igjen.",
   "error.sheet.xlsxFormulaExport": "Desse formlane vart lagra som tekst i Excel-fila: {cells}.",
   "error.cell.interval": "Bruk to grenser i stigande rekkjefølgje, t.d. [0.5, 1>.",
   "error.answer.mergeConflict": "Begge deloppgåvene har svar. Flytt eitt av svara først.",

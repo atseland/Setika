@@ -331,6 +331,10 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Linjediagrammet er koblet («Send til grafikk»), som punktene fra regresjonen: en punktliste og en
   `Polylinje` per serie følger cellene. Radene er de som var med da det ble sendt. Rekkefølgen i
   arket beholdes, uten sortering etter x.
+- Heter et objekt det samme som en av cellene (`B2 = 7` i grafikken), nekter sendingen, listen fra
+  en merking og regresjonspunktene med `sheet.cellNameTaken`, for objektet går foran cellen når
+  uttrykket regnes (E82, forslag fra sporet `stat`). Et objekt med et cellenavn som lages etter
+  sendingen, tar fortsatt over.
 - Histogrammet er en kopi med faste tall («Kopier til grafikk»): klassegrensene er intervalltekst
   som et objekt ikke kan vise til, og en kobling bare til frekvensene kunne tegnet galt histogram.
 - Aksenavnene kommer fra diagrammet, med «Relativ frekvenstetthet» på y-aksen for det relative.

@@ -1,4 +1,5 @@
 {
+  "error.sheet.cellNameTaken": "An object is named {cell}, and it would be used instead of cell {cell}. Rename the object and try again.",
   "error.sheet.xlsxFormulaExport": "These formulas were saved as text in the Excel file: {cells}.",
   "error.cell.interval": "Enter two increasing bounds, e.g. [0.5, 1>.",
   "error.answer.mergeConflict": "Both subtasks have answers. Move one answer first.",

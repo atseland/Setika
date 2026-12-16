@@ -8,10 +8,11 @@
 use serde::Serialize;
 use setika_expr::commands::{self, Op, PathOp};
 use setika_expr::{BinaryOp, Expr, msg};
-use setika_geo::spreadsheet::{CellRange, CellRef, Sheet, Value as CellValue};
+use setika_geo::spreadsheet::{CellRange, CellRef, Value as CellValue};
 use setika_geo::{Construction, LabelContent, SheetChart};
 
 use super::charts::view;
+use super::lists::cell_symbol;
 use crate::cas::rows::defined_names;
 use crate::panels::python_graphics::number;
 use crate::storage::document;
@@ -52,10 +53,11 @@ fn rounded(value: f64) -> Result<f64, ErrorDto> {
 /// Objektene for `chart`, med punktene de tegner. `relative`: histogrammets frekvenstetthet delt
 /// på antall observasjoner, så arealet er 1.
 fn figure(
-    s: &Sheet,
+    c: &Construction,
     chart: &SheetChart,
     relative: bool,
 ) -> Result<(Objects, Vec<[f64; 2]>), ErrorDto> {
+    let s = c.sheet();
     let (shown, rows) = view(s, chart);
     if shown.values.is_empty() {
         return Err(invalid());
@@ -74,10 +76,7 @@ fn figure(
                     let cell = beside(first, j).ok_or_else(invalid)?;
                     let y = s.value(cell).number().ok_or_else(invalid)?;
                     points.push([x, y]);
-                    items.push(Expr::Tuple(vec![
-                        Expr::symbol(first.to_string()),
-                        Expr::symbol(cell.to_string()),
-                    ]));
+                    items.push(Expr::Tuple(vec![cell_symbol(c, first)?, cell_symbol(c, cell)?]));
                 }
             }
             Ok((Objects::Line(series), points))
@@ -181,7 +180,7 @@ impl Session {
     ) -> Result<(Objects, Vec<[f64; 2]>), ErrorDto> {
         let c = self.construction();
         let chart = c.sheet_extras().charts.get(index).ok_or_else(|| msg!("sheetRange"))?;
-        figure(c.sheet(), chart, relative)
+        figure(c, chart, relative)
     }
 
     pub(super) fn sheet_chart_figure(&self, index: usize, relative: bool) -> ChartFigure {

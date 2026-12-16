@@ -291,7 +291,7 @@ impl Session {
         let range = two_columns(range)?;
         let points = self.points_in(range);
         let curve = formula(&fit(&points, model)?, &points)?;
-        let list = list_of_cells(self.construction().sheet(), range, true)?;
+        let list = list_of_cells(self.construction(), range, true)?;
         let name = (1..)
             .map(|n| format!("{DATA_NAME}{n}"))
             .find(|n| self.construction().find(n).is_none())

@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use setika_api::Host;
 use setika_geo::GeoValue;
 
-use crate::common::{inputs, names, put, rpc};
+use crate::common::{eval, inputs, names, put, rpc};
 
 fn chart(h: &mut Host, range: &str, kind: &str, extra: Value) -> Value {
     let mut args = json!({
@@ -394,4 +394,26 @@ fn one_undo_removes_the_figure_and_the_axis_name_and_both_are_saved() {
     rpc(&mut h, "redo", json!({}));
     assert_eq!(names(&h.session), ["histogram1"]);
     assert_eq!(h.session.settings(), sent);
+}
+
+// E82: et objekt med samme navn som en celle tar ikke over punktene i linjediagrammet.
+#[test]
+fn a_line_chart_reads_the_cells_even_when_an_object_has_the_same_name() {
+    let mut h = Host::new(None);
+    let setika_api::InputResult::Ok { object } = eval(&mut h.session, "B2 = 7") else { panic!() };
+    h.session.sheet_paste("A1", "x\ty\n1\t2\n2\t3").unwrap();
+    assert!(chart(&mut h, "A1:B3", "line", json!({}))["error"].is_null());
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": false }));
+    assert_eq!(figure["error"]["code"], "sheet.cellNameTaken");
+    assert_eq!(figure["error"]["params"]["cell"], "B2");
+    assert_eq!(send(&mut h, 0, false, "")["error"]["code"], "sheet.cellNameTaken");
+    assert_eq!(names(&h.session), ["B2"]);
+    // Lister og regresjonspunkter fra cellene sier det samme.
+    let list = h.session.sheet_make_list("A2:B3", true);
+    assert!(format!("{list:?}").contains("cellNameTaken"), "{list:?}");
+    // Med objektet borte følger linjen cellene.
+    crate::common::delete_object(&mut h.session, object.id);
+    let reply = send(&mut h, 0, false, "");
+    assert!(reply["error"].is_null(), "{reply}");
+    assert_eq!(branches(&h, "data1Linje"), [[[1., 2.], [2., 3.]]]);
 }

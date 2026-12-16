@@ -209,8 +209,7 @@ impl Session {
 
     /// Lag en liste (eller en liste med punkter) som følger cellene i området.
     pub fn sheet_make_list(&mut self, range: &str, points: bool) -> InputResult {
-        let list =
-            parse_range(range).and_then(|r| list_of_cells(self.construction().sheet(), r, points));
+        let list = parse_range(range).and_then(|r| list_of_cells(self.construction(), r, points));
         let result =
             list.and_then(|expr| self.construction_mut().input(expr).map_err(|e| failed(&e)));
         match result.map(|ids| ids.first().and_then(|id| self.object(id.0))) {
