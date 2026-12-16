@@ -3587,6 +3587,7 @@ dependencies = [
 name = "skolecas-app"
 version = "0.1.0"
 dependencies = [
+ "dirs",
  "gtk",
  "objc2",
  "objc2-app-kit",

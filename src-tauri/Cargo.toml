@@ -18,8 +18,9 @@ tauri-build = { version = "2.8", features = [] }
 # mellom minor-versjoner.
 tauri = { version = "~2.13", features = [] }
 tauri-plugin-dialog = "2.9"
-# Bare én kopi av appen: en ny oppstart gir fila til den som kjører (`src/launch.rs`).
-tauri-plugin-single-instance = "2.5"
+# Bare én kopi av appen: en ny oppstart gir fila til den som kjører (`src/instance.rs`). Låst til
+# nøyaktig versjon: på macOS bruker `instance.rs` sokkelnavnet og meldingsformatet i pluginen.
+tauri-plugin-single-instance = "=2.5.5"
 # Åpner lenkene i Om-visningen (`open_notice_link`) i nettleseren.
 tauri-plugin-opener = "2"
 # Innebygd WebDriver-server for e2e mot den ekte appen (se `ui/e2e-app/`). Bare med featuren
@@ -31,9 +32,10 @@ skolecas-api.workspace = true
 # Den private mappen PDF-utskriften går til (`src/pdf.rs`).
 tempfile = "3"
 
-# «Avslutt» fra Dock (`src/quit_macos.rs`) og PDF-utskriften (`src/pdf.rs`). Versjonene er de wry
-# alt bruker.
+# «Avslutt» fra Dock (`src/quit_macos.rs`), PDF-utskriften (`src/pdf.rs`) og datamappen før appen
+# er bygget (`src/instance.rs`). Versjonene er de tauri og wry alt bruker.
 [target.'cfg(target_os = "macos")'.dependencies]
+dirs = "7"
 objc2 = "0.6"
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSWindow", "NSView", "NSResponder"] }

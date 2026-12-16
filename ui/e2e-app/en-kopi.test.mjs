@@ -3,13 +3,16 @@
 // (`src-tauri/src/launch.rs`). Testen gir kopiene en egen identitet (`SKOLECAS_E2E_INSTANCE`), så de
 // aldri finner brukerens egen app eller en annen kjøring.
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { BINARY, casSet, casValue, startApp } from "./app.mjs";
 
 const INSTANCE = `t${process.pid}`;
+/** macOS: sokkelen pluginen lytter på; testbygget er et utviklingsbygg (`.dev`). */
+const socket = (instance) => `/tmp/no_skolecas_desktop_dev_${instance}_si.sock`;
 
 let app;
 let b;
@@ -53,25 +56,52 @@ function running() {
     .length;
 }
 
+/** Miljøet til en ny oppstart med datamappa `dir` og navnet `instance`. */
+const envFor = (dir, instance) => ({
+  ...process.env,
+  SKOLECAS_E2E_TEMP_DATA: dir,
+  SKOLECAS_E2E_INSTANCE: instance,
+  SKOLECAS_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
+});
+
 /**
- * Start appen en gang til, fra datamappa, og vent til den nye prosessen har avsluttet. Gjør den ikke
- * det, har den åpnet et eget vindu: den drepes, og testen feiler.
+ * Start appen en gang til, fra datamappa, og vent til den nye prosessen har avsluttet. Gir
+ * utgangskoden. Gjør den ikke det, har den åpnet et eget vindu: den drepes, og testen feiler.
  */
-function startAgain(...args) {
-  const env = {
-    ...process.env,
-    SKOLECAS_E2E_TEMP_DATA: app.dir,
-    SKOLECAS_E2E_INSTANCE: INSTANCE,
-    SKOLECAS_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
-  };
+function launch(...args) {
   return new Promise((resolve, reject) => {
     execFile(
       BINARY,
       args,
-      { env, cwd: app.dir, timeout: 20_000, killSignal: "SIGKILL" },
-      (error) => (error ? reject(error) : resolve()),
+      { env: envFor(app.dir, INSTANCE), cwd: app.dir, timeout: 20_000, killSignal: "SIGKILL" },
+      (error) => (error?.killed ? reject(error) : resolve(error?.code ?? 0)),
     );
   });
+}
+
+const windowState = (question) =>
+  b.execute(
+    (cmd) => window.__TAURI_INTERNALS__.invoke(`plugin:window|${cmd}`, { label: "main" }),
+    question,
+  );
+
+/** Ny oppstart mens vinduet er minimert: den skal hente det fram. */
+async function startAgain(...args) {
+  // Wayland lar verken programmet lese om vinduet er minimert eller hente det fram selv.
+  const minimize = process.platform !== "linux";
+  if (minimize) {
+    await b.minimizeWindow();
+    await until("vinduet er minimert", () => windowState("is_minimized"));
+    // macOS overser en gjenoppretting som kommer midt i minimeringsanimasjonen.
+    await b.pause(1000);
+  }
+  assert.equal(await launch(...args), 0);
+  if (minimize) {
+    await until(
+      "vinduet er framme",
+      async () => (await windowState("is_visible")) && !(await windowState("is_minimized")),
+    );
+  }
 }
 
 describe("bare én kopi av den ekte appen", () => {
@@ -87,7 +117,13 @@ describe("bare én kopi av den ekte appen", () => {
     },
     { timeout: 120_000 },
   );
-  after(() => app?.stop());
+  after(async () => {
+    await app?.stop();
+    // Appen drepes, så sokkelen blir liggende.
+    for (const name of [INSTANCE, `${INSTANCE}b`, `${INSTANCE}c`]) {
+      rmSync(socket(name), { force: true });
+    }
+  });
 
   it("åpner fila fra en ny oppstart i appen som kjører", async () => {
     // Relativ sti, regnet fra mappen den nye prosessen ble startet i.
@@ -147,5 +183,30 @@ describe("bare én kopi av den ekte appen", () => {
     } finally {
       await other.stop();
     }
+  });
+
+  it("lar bare én bli stående av flere som startes samtidig", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
+    const env = envFor(dir, `${INSTANCE}c`);
+    const children = Array.from({ length: 4 }, () => spawn(BINARY, [], { env, stdio: "ignore" }));
+    const alive = () => children.filter((c) => c.exitCode === null && c.signalCode === null);
+    try {
+      await until("de andre har avsluttet", () => alive().length <= 1);
+      await b.pause(2000);
+      assert.equal(alive().length, 1, "én kopi står igjen");
+    } finally {
+      for (const child of alive()) child.kill("SIGKILL");
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });
+
+  // Sist: uten sokkelen kan appen som kjører ikke nås lenger. Låsen, ikke pluginen, stopper da den nye.
+  it("lar aldri en ny kopi fortsette, selv om den ikke når den som kjører", {
+    skip: process.platform !== "darwin",
+  }, async () => {
+    assert.ok(existsSync(socket(INSTANCE)), "sokkelen til appen som kjører");
+    rmSync(socket(INSTANCE));
+    assert.equal(await launch(), 1);
+    assert.equal(running(), 1, "fortsatt én prosess");
   });
 });

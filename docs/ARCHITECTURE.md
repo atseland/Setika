@@ -886,14 +886,20 @@ så lagring, angring og navnebytte følger med.
 
 ## Skallet: motorkø, panic og avslutning
 
-- **Én kjørende kopi** (Q22, brukerens valg 2026-12-15). `tauri-plugin-single-instance` registreres
-  først (`src-tauri/src/launch.rs`): startes appen igjen, gir den nye prosessen argumentene til den
-  som kjører og avslutter før `setup`, så den rører verken appdata eller sikkerhetskopier. Både
-  argumentene og `RunEvent::Opened` (macOS) går til `launch::arrived`, som tar vinduet fram;
-  grensesnittet henter stien (`launched_file`) og åpner den som vanlig, med spørsmål om ulagret
-  arbeid. Er det fila som alt er åpen (`skolecas_api::same_file`), kommer bare vinduet fram. e2e og
-  selvtesten registrerer ikke pluginen, unntatt med `SKOLECAS_E2E_INSTANCE`, som gir en egen
-  identitet så testen aldri treffer brukerens kjørende app.
+- **Én kjørende kopi** (Q22, brukerens valg 2026-12-15, `src-tauri/src/instance.rs`).
+  `tauri-plugin-single-instance` registreres først: startes appen igjen, gir den nye prosessen
+  argumentene til den som kjører og avslutter før `setup`, så den rører verken appdata eller
+  sikkerhetskopier. Windows og Linux tar eierskapet atomisk i pluginen. macOS gjør ikke det
+  (sokkelen bindes etter kontrollen), så der avgjør en fillås i datamappen eieren før pluginen
+  settes opp; taperen sender argumentene selv, i pluginens format (derfor er versjonen låst til
+  2.5.5), og kommer aldri inn i pluginen. Både argumentene og `RunEvent::Opened` (macOS) går til
+  `launch::arrived`, som tar vinduet fram; grensesnittet henter stien (`launched_file`) og åpner den
+  som vanlig, med spørsmål om ulagret arbeid. Er det fila som alt er åpen
+  (`skolecas_api::same_file`), kommer bare vinduet fram. Uten sesjonsbuss på Linux kan flere kopier
+  kjøre.
+- **Utviklingsbygg har egen identitet** (`no.skolecas.desktop.dev`, og dermed egen datamappe), så de
+  aldri gir filer til eller avslutter for den installerte appen (forslag fra implementereren). e2e og
+  selvtesten registrerer ikke pluginen, unntatt med `SKOLECAS_E2E_INSTANCE`, som gir et eget navn.
 - **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen
   uten å vente (`rpc::try_lock`), og legger resten i motorens kø (`src-tauri/src/engine.rs`):
   kommandoer, eksamenshendelser (med tidspunktet de skjedde) og automatisk sikkerhetskopi.

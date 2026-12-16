@@ -21,6 +21,7 @@ use tauri_plugin_opener::OpenerExt;
 mod coalesce;
 mod engine;
 mod exam;
+mod instance;
 mod launch;
 mod menu;
 mod pdf;
@@ -620,7 +621,7 @@ pub fn run() {
     // Windows, Linux og kommandolinja gir dokumentet som argument; Finder gir det som
     // `RunEvent::Opened`.
     let cwd = std::env::current_dir().unwrap_or_default();
-    let builder = launch::single_instance(tauri::Builder::default(), &mut context)
+    let builder = instance::single_instance(tauri::Builder::default(), &mut context)
         .manage(Launched::new(launch::from_args(std::env::args_os(), &cwd)))
         .plugin(tauri_plugin_dialog::init())
         // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens

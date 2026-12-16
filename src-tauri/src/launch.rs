@@ -1,8 +1,7 @@
 //! Dokumenter operativsystemet ber appen åpne: dobbeltklikk i Utforsker eller Finder, «Åpne med» og
-//! kommandolinja (L5-C-3). Appen kjører bare i én kopi (brukerens valg 2026-12-15, Q22): startes den
-//! på nytt mens den kjører, gir `tauri-plugin-single-instance` argumentene til den som kjører, og den
-//! nye prosessen avslutter. macOS gir fila fra Finder som `RunEvent::Opened`. Begge veiene ender i
-//! [`arrived`].
+//! kommandolinja (L5-C-3). Appen kjører bare i én kopi (`instance.rs`): startes den på nytt mens den
+//! kjører, får den som kjører argumentene. macOS gir fila fra Finder som `RunEvent::Opened`. Begge
+//! veiene ender i [`arrived`].
 //!
 //! Skallet holder stien, og grensesnittet åpner den med samme flyt som Fil > Åpne (`ui/src/document/files.ts`,
 //! `replacing`): først spørsmålet om ulagrede endringer, så `open` i motoren med eksamensreglene og
@@ -18,7 +17,7 @@ use serde_json::{Value, json};
 use skolecas_api::rpc::{self, FileChooser};
 use skolecas_api::same_file;
 use skolecas_api::{ErrorDto, Host};
-use tauri::{AppHandle, Builder, Context, Emitter, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::policy::FILTER;
 use crate::{lock_plain, selftest};
@@ -98,25 +97,6 @@ pub(crate) fn arrived(app: &AppHandle, path: Option<PathBuf>) {
             let _ = window.set_focus();
         }
     }
-}
-
-/// Bare én kopi av appen. Må registreres før alle andre pluginer, så den nye prosessen avslutter før
-/// noe annet starter. e2e og selvtesten kjører flere kopier samtidig og skal aldri gi noe til
-/// brukerens egen app, så de er utenfor, med mindre testen ber om en egen identitet
-/// ([`selftest::e2e_instance`]).
-pub(crate) fn single_instance(builder: Builder<Wry>, context: &mut Context<Wry>) -> Builder<Wry> {
-    match selftest::e2e_instance() {
-        Some(instance) => {
-            let identifier = &mut context.config_mut().identifier;
-            identifier.push('.');
-            identifier.push_str(&instance);
-        }
-        None if selftest::temp_data() => return builder,
-        None => {}
-    }
-    builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-        arrived(app, from_args(args, Path::new(&cwd)));
-    }))
 }
 
 /// Filvelgeren for `open` når fila alt er valgt i systemet.
