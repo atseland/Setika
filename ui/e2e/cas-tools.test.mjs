@@ -166,6 +166,37 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal((await t.casRows())[1].result[0].value.text, "1");
   });
 
+  it("en rad redigert uten Enter gir det nye uttrykket til «Grense …» og Forenkle", async () => {
+    const limit = async (answer) => {
+      const row = (await t.casRows()).length + 1;
+      await button("Analyse").click();
+      await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).click();
+      await t.until(
+        async () => (await t.casField(row).inputValue()).startsWith("Grense("),
+        "malen nederst",
+      );
+      await t.page.keyboard.type("x, 0)");
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await t.casRows()).length === row, "grensen");
+      assert.equal((await t.casRows())[row - 1].result[0].value.text, answer);
+    };
+    await t.type("x + 1");
+    await t.casField(1).fill("x + 2");
+    await limit("2");
+
+    // En redigert funksjonsdefinisjon: høyresiden, ikke den lagrede `f`.
+    await t.type("f(x) := x + 3");
+    await t.casField(3).fill("f(x) := x + 4");
+    await limit("4");
+
+    await t.casField(1).fill("(x^2 - 9)/(x - 3)");
+    await button("Algebra").click();
+    await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
+    await t.until(async () => (await t.casRows())[0]?.mode === "simplify", "forenklet");
+    // Raden eier `f`, så svaret står med navnet.
+    assert.equal((await t.casRows())[0].result[0].value.text, "f(x) = x + 3");
+  });
+
   it("samler grupper i smale vinduer og beholder søket", async () => {
     await t.page.setViewportSize({ width: 960, height: 640 });
     await button("Algebra").waitFor();
