@@ -380,6 +380,15 @@ pub fn polygon_contains(points: &[Point2], p: Point2) -> bool {
         == 1
 }
 
+/// Summen av leddene, eller 0 når den er mindre enn avrundingen i leddene selv (E34 (5)): to
+/// dreininger på 45° eller tre på 60° gir ellers `2·10^-16` der punktet ligger på en akse, og
+/// linjelikninger med slike ledd. En sum under denne grensen kan ikke skilles fra 0 i flyttall.
+fn denoised(terms: &[f64]) -> f64 {
+    let sum: f64 = terms.iter().sum();
+    let size: f64 = terms.iter().map(|t| t.abs()).sum();
+    if sum.abs() <= 8.0 * f64::EPSILON * size { 0.0 } else { sum }
+}
+
 /// Affin avbildning `p ↦ M·p + t`. Alle som lages her er formlike avbildninger.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Affine {
@@ -417,14 +426,16 @@ impl Affine {
     }
 
     pub fn point(&self, p: Point2) -> Point2 {
-        self.vector(p) + self.t
+        let [[a, b], [c, d]] = self.m;
+        Point2::new(
+            denoised(&[a * p.x, b * p.y, self.t.x]),
+            denoised(&[c * p.x, d * p.y, self.t.y]),
+        )
     }
 
     pub fn vector(&self, v: Vec2) -> Vec2 {
-        Point2::new(
-            self.m[0][0] * v.x + self.m[0][1] * v.y,
-            self.m[1][0] * v.x + self.m[1][1] * v.y,
-        )
+        let [[a, b], [c, d]] = self.m;
+        Point2::new(denoised(&[a * v.x, b * v.y]), denoised(&[c * v.x, d * v.y]))
     }
 
     /// Lengdeforholdet.
@@ -573,5 +584,27 @@ mod tests {
         let m = Affine::reflect_line(p(0.0, 0.0), p(1.0, 1.0)).unwrap();
         assert!(near(m.point(p(3.0, 1.0)), p(1.0, 3.0)));
         assert_eq!(Affine::dilation(p(0.0, 0.0), -3.0).scale(), 3.0);
+    }
+
+    /// E34 (5): gjentatte dreininger gir ikke støy der punktet ligger på en akse, også om et
+    /// annet sentrum enn origo.
+    #[test]
+    fn repeated_turns_land_on_the_axes() {
+        let turns = |center: Point2, start: Point2, degrees: f64, times: usize| {
+            let map = Affine::rotation(center, degrees.to_radians());
+            (0..times).fold(start, |p, _| map.point(p))
+        };
+        let origin = Point2::new(0.0, 0.0);
+        assert_eq!(turns(origin, Point2::new(1.0, 0.0), 45.0, 2).x, 0.0);
+        assert_eq!(turns(origin, Point2::new(1.0, 0.0), 60.0, 3).y, 0.0);
+        assert_eq!(turns(origin, Point2::new(2.0, 0.0), 30.0, 3).x, 0.0);
+        let center = Point2::new(3.0, -2.0);
+        let p = turns(center, Point2::new(5.0, -2.0), 45.0, 2);
+        assert_eq!(p.x, 3.0, "{p:?}");
+        let p = turns(center, Point2::new(5.0, -2.0), 60.0, 3);
+        assert_eq!(p.y, -2.0, "{p:?}");
+        // Et lite, ekte tall blir stående.
+        let p = Affine::rotation(origin, 1e-9).point(Point2::new(1.0, 0.0));
+        assert!(p.y > 0.0);
     }
 }
