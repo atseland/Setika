@@ -31,7 +31,7 @@ const fn file(name: &'static str, access: Access, run: Run) -> FileSpec {
     FileSpec { name, access, run }
 }
 
-const FILES: [FileSpec; 19] = [
+const FILES: [FileSpec; 20] = [
     file("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser)),
     file("customtool_export", Writes, custom_tools::export_file),
     file("customtool_import", Reads, custom_tools::import_file),
@@ -46,6 +46,8 @@ const FILES: [FileSpec; 19] = [
     file("export_protocol", Writes, export::call_file),
     // Utskriften gjør skallet (`FileChooser::print_pdf`); her er reglene og skrivingen.
     file("export_pdf", Writes, export_pdf),
+    // Uten utskrift (Safe Exam Browser): grensesnittet sender sidene som bilder.
+    file("export_pages_pdf", Writes, export_pages_pdf),
     file("sheet_import_csv", Reads, sheet::files::import_file),
     file("sheet_export_xlsx", Writes, sheet::files::export_file),
     file("sheet_export_csv", Writes, sheet::files::export_file),
@@ -189,16 +191,9 @@ fn export_pdf(
 ) -> Result<Value, Message> {
     let a: Pdf = arguments(args)?;
     same_delivery(host, &a.revision)?;
-    let (name, document) = {
-        let host = lock(host);
-        let name = host.document_state().name.unwrap_or_else(|| host.untitled());
-        (name, host.path().map(PathBuf::from))
-    };
-    let dir = document.as_deref().and_then(Path::parent);
-    let Some(path) = chooser.save_path_in(dir, &format!("{name}.pdf")) else {
+    let Some(path) = choose_pdf(host, chooser)? else {
         return done(false);
     };
-    let path = pdf_target(path, document.as_deref())?;
     same_delivery(host, &a.revision)?;
     // Den første utskriften i en økt ble tom i WKWebView (docs/besvarelse.md, fase 4); en utskrift
     // som ikke består sjekken, kastes og tas én gang til.
@@ -212,6 +207,47 @@ fn export_pdf(
             Err(e) => return Err(e),
         }
     };
+    crate::storage::appdata::write(&path, &bytes)?;
+    done(true)
+}
+
+/// Filen PDF-en skrives til, valgt av brukeren; `None` når velgeren avbrytes. Den starter i mappen
+/// dokumentet ligger i.
+fn choose_pdf(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Option<PathBuf>, Message> {
+    let (name, document) = {
+        let host = lock(host);
+        let name = host.document_state().name.unwrap_or_else(|| host.untitled());
+        (name, host.path().map(PathBuf::from))
+    };
+    let dir = document.as_deref().and_then(Path::parent);
+    chooser
+        .save_path_in(dir, &format!("{name}.pdf"))
+        .map(|path| pdf_target(path, document.as_deref()))
+        .transpose()
+}
+
+#[derive(Deserialize)]
+struct PagesPdf {
+    revision: String,
+    /// Sidene som JPEG i base64, i rekkefølge.
+    images: Vec<String>,
+}
+
+/// Besvarelsen som PDF uten utskrift (webappen i Safe Exam Browser, docs/webapp.md): grensesnittet
+/// gjør sidene om til bilder, og filen lages her. PDF-en er bare bilder, uten tekst.
+fn export_pages_pdf(
+    host: &Mutex<Host>,
+    _: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
+    let a: PagesPdf = arguments(args)?;
+    same_delivery(host, &a.revision)?;
+    let bytes = export::pages_pdf(&a.images)?;
+    let Some(path) = choose_pdf(host, chooser)? else {
+        return done(false);
+    };
+    same_delivery(host, &a.revision)?;
     crate::storage::appdata::write(&path, &bytes)?;
     done(true)
 }

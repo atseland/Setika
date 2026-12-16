@@ -10,6 +10,7 @@ import {
   deliveryMode,
   exportPdf,
   pdfHint,
+  imagePdf,
   exporting,
   setDeliveryMode,
   type DeliveryMode,
@@ -245,7 +246,7 @@ export default function TaskTabs() {
       <Show when={pdfHint()}>
         {(hint) => (
           <Dialog title={t("delivery.printTitle")} onCancel={() => hint().answer(false)}>
-            <p>{t("delivery.printText")}</p>
+            <p>{t(imagePdf() ? "delivery.imageText" : "delivery.printText")}</p>
             <div class="actions">
               <button type="button" onClick={() => hint().answer(false)}>
                 {t("common.cancel")}
@@ -256,7 +257,7 @@ export default function TaskTabs() {
                 autofocus
                 onClick={() => hint().answer(true)}
               >
-                {t("delivery.printContinue")}
+                {t(imagePdf() ? "delivery.imageContinue" : "delivery.printContinue")}
               </button>
             </div>
           </Dialog>
