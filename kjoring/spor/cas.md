@@ -20,11 +20,20 @@ Ikke gjenskapt ennå: E35 (1) (rad viser 2704813830 med ≈, sjekkes mot eksakt 
 
 ## Ferdig
 
-(ingenting ennå)
+- **E35 (2)**, commit `16792c9c`. `solve/parametric.rs::identity_cases`: grenen `x ∈ ℝ når a = 0 og b = 0` legges til når
+  likningen blir 0 = 0 og en rot fortsatt gjelder der; formelomforminger (`y = a x + b`, `E = m v^2/2`) er uendret
+  (brukerens valg om drøfting). `Bytt` inn i grenen gir `{x ∈ ℝ}` (`command/run.rs::substitute`). Tester:
+  `setika-cas::case_answers` `the_case_where_every_value_solves_the_equation_is_kept`,
+  `substituting_into_the_identity_case_gives_all_values`. Docs: `docs/inntasting.md` (forslag fra sporet).
+- **E43 del 1**, commit `d71acabc`. `command/mod.rs::summary_requirements`: `Løs` leser kravene i leddene til
+  listeoppsummeringer i den skrevne formen (`Sum(x/x, x) = 1` gir `{}`; også `Produkt`, `Snitt`). Test:
+  `setika-cas::solve_wrong_answers` `requirements_in_list_summaries_are_kept` (feilet uten rettingen).
+  Del 2 (`sum` følger `Sum`) trenger `crates/setika-geo/src/lists.rs` linje ~106 (innebygd navn med ukjente blir
+  ikke listekommando): venter på svar om eierskap.
 
 ## Pågår
 
-E35 (2), E43.
+E65 (1), (2).
 
 ## Neste
 
