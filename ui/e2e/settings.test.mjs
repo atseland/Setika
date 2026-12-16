@@ -670,7 +670,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     for (const line of notice.split("\n").filter((l) => l.trim())) {
       assert.ok(text.includes(line.trim()), `mangler «${line}»`);
     }
-    const repo = "https://github.com/atseland/SkoleCAS";
+    const repo = "https://github.com/atseland/Setika";
     assert.equal(await box.getByRole("link", { name: repo }).getAttribute("href"), repo);
 
     // Apache-lisensen og hver tredjepartsdel kan foldes ut og har lisensteksten sin.

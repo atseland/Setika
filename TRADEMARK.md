@@ -12,7 +12,7 @@ dette:
 
 - **Gi den eget navn og ikon.** Den kan ikke hete Setika eller bruke appikonet.
 - **Krediter originalen** med teksten **«Basert på Setika»** og en lenke til
-  <https://github.com/atseland/SkoleCAS>, der versjonen viser opphav og lisenser (for eksempel i et
+  <https://github.com/atseland/Setika>, der versjonen viser opphav og lisenser (for eksempel i et
   Om-vindu) og i README eller dokumentasjonen. Fila [NOTICE](NOTICE) må følge med etter avsnitt 4(d) i
   lisensen.
 - **Ikke gi inntrykk av at den er den offisielle Setika**, eller at den er laget eller godkjent av
@@ -20,4 +20,4 @@ dette:
 
 ## Offisiell kilde
 
-Den offisielle Setika finnes bare på <https://github.com/atseland/SkoleCAS> og i utgivelsene der.
+Den offisielle Setika finnes bare på <https://github.com/atseland/Setika> og i utgivelsene der.

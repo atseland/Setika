@@ -6,7 +6,7 @@ En Windows 11-VM på hermes, for å teste Setika i WebView2 på ekte x64-Windows
 
 ## Kontroll 2026-12-16 (W41): E68 trang flate
 
-App fra main 3a2f5a54 ([run 49783542440](https://github.com/atseland/SkoleCAS/actions/runs/49783542440)), kjørt av orkestratoren med `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJERMBILDER=1`.
+App fra main 3a2f5a54 ([run 49783542440](https://github.com/atseland/Setika/actions/runs/49783542440)), kjørt av orkestratoren med `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJERMBILDER=1`.
 
 | Skjerm | Skalering | Nettside (CSS) | App-tester | Regnearket (skjermbildet av hele skjermen) |
 |---|---|---|---|---|
@@ -19,7 +19,7 @@ App fra main 3a2f5a54 ([run 49783542440](https://github.com/atseland/SkoleCAS/ac
 
 ## Kontroll 2026-12-15 (W33): E69 rettet
 
-App fra cb57d322 ([run 49637342039](https://github.com/atseland/SkoleCAS/actions/runs/49637342039), gren `t3/e69-brede-rader-webview2-skala`). `pdf.test.mjs` består ved 1280 × 800 og 1360 × 768 med 125 %, og alle 36 app-tester består ved 1280 × 800 med 125 %.
+App fra cb57d322 ([run 49637342039](https://github.com/atseland/Setika/actions/runs/49637342039), gren `t3/e69-brede-rader-webview2-skala`). `pdf.test.mjs` består ved 1280 × 800 og 1360 × 768 med 125 %, og alle 36 app-tester består ved 1280 × 800 med 125 %.
 
 - **Årsaken [kode]:** rullefeltet. WebView2 har et klassisk rullefelt (15 px), Mac har overlay. I forhåndsvisningen dukker det opp først når sidene er delt opp. Da krymper bredden `--page-scale` regnes av (712 → 697 px, 0,862 → 0,844), og `zoom` på sidene endres etter at `fitWidth` målte. Raden legges da ut ca. 10 px bredere (`scrollWidth` 3719 mot `clientWidth` 3709). Målt med en observatør i VM-en: skalaen endres ca. 30 ms før den bredere raden. W28-hypotesen (målt mens raden var smal) var feil: `max-content` ga samme tall. Font (Lete Sans Math og STIX var lastet) og avrunding av `scale` var ikke årsaken.
 - **Retting:** `scrollbar-gutter: stable` på `.delivery-scroll`, så skalaen er den samme fra start. Endres vindusbredden etterpå, kan en rad fortsatt bli noen få piksler bredere enn målt; etter skaleringen er det under 2 px og ikke synlig.
@@ -27,7 +27,7 @@ App fra cb57d322 ([run 49637342039](https://github.com/atseland/SkoleCAS/actions
 
 ## Kontroll 2026-12-15 (W30): rettingene fra W28
 
-App fra 79f0d221 ([run 49623554117](https://github.com/atseland/SkoleCAS/actions/runs/49623554117), startet for hånd på `main`) og tester fra samme commit.
+App fra 79f0d221 ([run 49623554117](https://github.com/atseland/Setika/actions/runs/49623554117), startet for hånd på `main`) og tester fra samme commit.
 Kommandoen: `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJERMBILDER=1 sh ui/e2e-app/windows/kjor.sh 49623554117`.
 
 | Skjerm | Skalering | Nettside (CSS) | App-tester | Skjermbilder |
@@ -44,7 +44,7 @@ Kommandoen: `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJE
 
 ## Kontroll 2026-12-15 (W27): skjermskalering 125 % og 150 %
 
-App fra 39c78db3 ([run 49602013082](https://github.com/atseland/SkoleCAS/actions/runs/49602013082)), `ui/e2e-app` og
+App fra 39c78db3 ([run 49602013082](https://github.com/atseland/Setika/actions/runs/49602013082)), `ui/e2e-app` og
 skjermbilder av hovedflatene (`ui-review.mjs`, standardsett og ekstrasett) med hele skrivebordet ved siden av.
 Kommandoen (skaleringen settes tilbake til 100 % og oppløsningen til 1280 × 800 etterpå):
 `E2E_WINDOWS_OPPLOSNING=1920x1080 E2E_WINDOWS_SKALA=150 E2E_WINDOWS_SKJERMBILDER=1 sh ui/e2e-app/windows/kjor.sh <run-id>`.
@@ -74,7 +74,7 @@ Skriptene (alle i `ui/e2e-app/windows/`, jobbkøen kjører dem i skrivebordsøkt
 
 ## Kontroll 2026-12-13
 
-[2ef62f35](https://github.com/atseland/SkoleCAS/actions/runs/49044873111) besto alle 25
+[2ef62f35](https://github.com/atseland/Setika/actions/runs/49044873111) besto alle 25
 Python-sjekker i GitHub Actions. Byggeloggen viser 14 pakker og ingen advarsel om
 ukompilerte pakker. Windows-programmet inneholder alle 14 forventede hjulnavn,
 blant dem `cycler-0.12.1-cp314-none-any.whl` der forrige bygg hadde `py3-none-any`.
@@ -83,9 +83,9 @@ commit for appen og testene. Fysisk skjermskalering gjenstår under B5 (125 % og
 
 ## Kontroll 2026-12-12
 
-- [4b2bc296](https://github.com/atseland/SkoleCAS/actions/runs/49014497891) besto alle 35 app-testene
+- [4b2bc296](https://github.com/atseland/Setika/actions/runs/49014497891) besto alle 35 app-testene
   i VM-en. Python-selvtesten feilet på Stopp i Actions og på tre av tre forsøk i VM-en.
-- [cd34116d](https://github.com/atseland/SkoleCAS/actions/runs/49015236022) håndterer avbrudd også
+- [cd34116d](https://github.com/atseland/Setika/actions/runs/49015236022) håndterer avbrudd også
   mens Python klargjør moduler. Alle 23 sjekker besto i Actions og på tre av tre forsøk i VM-en.
   Lengste avbrudd i VM-en var 38 ms på 30 forsøk. Alle 35 app-testene besto også her.
 - B1, B5 og P8 ble også prøvd via Windows-tastatur og mus uten WebDriver-økt på 4b2bc296,

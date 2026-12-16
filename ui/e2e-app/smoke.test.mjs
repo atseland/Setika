@@ -128,7 +128,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     for (const line of notice.split("\n").filter((l) => l.trim())) {
       assert.ok(text.includes(line.trim()), `mangler «${line}»`);
     }
-    const repo = "https://github.com/atseland/SkoleCAS";
+    const repo = "https://github.com/atseland/Setika";
     assert.ok(await (await box.$(`a[href="${repo}"]`)).isExisting(), "lenken til repoet");
     // Lenken klikkes ikke (den ville åpnet nettleseren); en annen adresse avvises av skallet.
     const refused = await b.execute(() =>

@@ -712,7 +712,7 @@ mod tests {
 
     #[test]
     fn only_the_links_in_notice_open_and_never_during_an_exam() {
-        let repo = "https://github.com/atseland/SkoleCAS";
+        let repo = "https://github.com/atseland/Setika";
         assert!(NOTICE.contains(repo), "NOTICE har lenken til repoet");
         assert_eq!(notice_link(false, repo), Ok(()));
         assert_eq!(notice_link(true, repo), Err(msg!("exam.noLinks")));
