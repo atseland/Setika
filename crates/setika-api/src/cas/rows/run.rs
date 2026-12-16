@@ -272,7 +272,31 @@ fn run_rounded(
     match answer {
         Ok(result) => {
             let question = engine::with_functions(&asked, definitions);
-            let mut read = angles::read_back(c.degrees(), &question, &result);
+            // E38 (29): med dokumentets egen avrunding rundes visningen fra 15 siffer, ikke fra de
+            // ti svaret alt er rundet til (`99949999999` med tre siffer er `9.99*10^10`, ikke
+            // `1*10^11` via `9.995*10^10`). Bare når de 15 sifrene er det samme svaret.
+            // `Numerisk(x)` uten siffer viser `x` med dokumentets siffer; med siffer står de.
+            let numeric_of = match &expr {
+                Expr::Call { args, .. }
+                    if args.len() == 1 && engine::calls(&expr, CasOp::Numeric) =>
+                {
+                    cas.evaluate(CasMode::Exact, &args[0], definitions).ok()
+                }
+                _ => None,
+            };
+            let source = match rounded_by_command {
+                true => numeric_of.as_ref(),
+                false => degree_source,
+            };
+            let precise = source
+                .filter(|_| {
+                    !c.degrees() && format::precision() != setika_expr::format::Precision::Standard
+                })
+                .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
+                .map(|e| long_wholes_in_powers(&e))
+                .filter(|precise| agrees(precise, &result));
+            let mut read =
+                angles::read_back(c.degrees(), &question, precise.as_ref().unwrap_or(&result));
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()
                 && mode == CasMode::Numeric
@@ -290,7 +314,8 @@ fn run_rounded(
                     let Expr::Number(setika_expr::Number::Decimal { value, .. }) = e else {
                         return None;
                     };
-                    let rounded = setika_expr::format::round_significant(*value, 12);
+                    // Like mange siffer som resten av motorens visning (E38 (16)).
+                    let rounded = setika_expr::format::round_significant(*value, engine::DIGITS);
                     if rounded.fract() == 0.0 && value.fract() != 0.0 {
                         return None;
                     }
@@ -632,4 +657,49 @@ pub(super) fn define(name: &str, outcome: Outcome, definitions: &mut Definitions
     let definition = Definition::pieces(params.clone(), pieces.clone());
     definitions.insert(name.to_owned(), definition);
     outcome
+}
+
+/// Heltall med flere sifre enn motoren viser, på standardform med alle sifrene i mantissen, så
+/// visningen runder mantissen én gang til dokumentets siffer (E38 (29)).
+fn long_wholes_in_powers(expr: &Expr) -> Expr {
+    let whole = |e: &Expr| match e {
+        Expr::Number(setika_expr::Number::Integer(text))
+            if text.trim_start_matches('-').len() > usize::from(engine::DIGITS) =>
+        {
+            text.parse::<f64>().ok()
+        }
+        _ => None,
+    };
+    rewrite(expr, &|e| {
+        // `-n` står som `-m*10^k`, slik motoren skriver det.
+        let value = match e {
+            Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => -whole(expr)?,
+            other => whole(other)?,
+        };
+        setika_cas::standard_form(value, PASSED_DIGITS)
+    })
+}
+
+/// Er `precise` det samme svaret som `result`, med flere siffer: samme form, og hvert tall likt
+/// `result` sitt til ti gjeldende siffer.
+fn agrees(precise: &Expr, result: &Expr) -> bool {
+    let numbers = |e: &Expr| {
+        let found = RefCell::new(Vec::new());
+        let shape = rewrite(e, &|node| match node {
+            Expr::Number(n) => {
+                found.borrow_mut().push(n.to_f64());
+                Some(Expr::int(0))
+            }
+            _ => None,
+        });
+        (shape, found.into_inner())
+    };
+    let ((shape, values), (wanted_shape, wanted)) = (numbers(precise), numbers(result));
+    let close = |a: f64, b: f64| {
+        let ten = |v| setika_expr::format::round_significant(v, engine::DIGITS);
+        ten(a).to_bits() == ten(b).to_bits()
+    };
+    shape == wanted_shape
+        && values.len() == wanted.len()
+        && values.iter().zip(&wanted).all(|(a, b)| close(*a, *b))
 }

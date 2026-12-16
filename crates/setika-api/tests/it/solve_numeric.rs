@@ -78,13 +78,13 @@ fn a_solution_set_proven_empty_stays_empty() {
 #[test]
 fn a_numeric_answer_is_marked_as_approximate() {
     let (text, note) = run(&["Løs(cos(x) = x)"]);
-    assert_eq!(text, "x = 0.739085133215");
+    assert_eq!(text, "x = 0.7390851332");
     assert_eq!(note.as_deref(), Some("solve.approximate"));
     let (text, note) = run(&["NLøs(x^5 - x - 1 = 0)"]);
-    assert_eq!(text, "x = 1.16730397826");
+    assert_eq!(text, "x = 1.167303978");
     assert_eq!(note.as_deref(), Some("solve.approximate"));
     // Et søk innenfor grenser: bare røttene i intervallet.
-    assert_eq!(answer(&["Løs(tan(x) = x, 0 < x < 10)"]), "x = 4.49340945791 ∨ x = 7.72525183694");
+    assert_eq!(answer(&["Løs(tan(x) = x, 0 < x < 10)"]), "x = 4.493409458 ∨ x = 7.725251837");
 }
 
 #[test]
@@ -289,7 +289,7 @@ fn an_assumption_keeps_the_domain_of_the_function() {
 fn numeric_keeps_the_notes_of_solve() {
     let mut s = crate::common::ten_digits();
     let (text, note) = eval(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric);
-    assert_eq!(text, "x = 0.739085133215");
+    assert_eq!(text, "x = 0.7390851332");
     assert_eq!(note.as_deref(), Some("solve.approximate"));
     assert_eq!(sign(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric), "approx");
     let (text, note) = eval(&mut s, 2, "Løs(x^2 = -1)", CasMode::Numeric);
