@@ -4,6 +4,8 @@
   "error.cell.interval": "Bruk to grenser i stigande rekkjefølgje, t.d. [0.5, 1>.",
   "error.answer.mergeConflict": "Begge deloppgåvene har svar. Flytt eitt av svara først.",
   "error.sheet.chartData": "Kontroller merkinga. Bruk éin kolonne med etikettar og deretter tal. Histogram krev samanhengande intervall og frekvensar.",
+  "error.sheet.chartNoObservations": "Histogrammet har ingen observasjonar, så den relative frekvenstettleiken er ikkje definert.",
+  "error.sheet.chartNumericX": "Linjediagrammet kan berre sendast til grafikken med tal på x-aksen. {cell} er ikkje eit tal.",
   "error.sheet.xlsxRead": "Klarte ikkje å lese det første arket i Excel-fila.",
   "error.sheet.xlsxWrite": "Klarte ikkje å skrive Excel-fila. Kontroller celler og diagram.",
   "error.sheet.xlsxFormula": "Nokre Excel-formlar kunne ikkje reknast ut og er sette inn som tekst.",

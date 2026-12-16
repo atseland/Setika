@@ -1,12 +1,22 @@
-// Måledata kopiert til grafikken: utsnittet legges rundt punktene, og kopien kvitteres med «Angre».
+// Måledata og diagrammer sendt til grafikken: utsnittet legges rundt punktene, og sendingen
+// kvitteres med «Angre».
+import type { ChartView } from "../generated/dto";
 import { flowApi } from "../state/flow";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { showPanel } from "../state/layout";
-import { applySettings, docSettings, ratioOf } from "../state/prefs";
+import {
+  applySettings,
+  docSettings,
+  holdAutoRatio,
+  ratioOf,
+  refreshSettings,
+  studentRatio,
+} from "../state/prefs";
 import type { Camera, Size } from "../canvas/render";
 import { change, documentState, fail, objects, pauseAll } from "../state";
 import { inform } from "../state/toast";
 import { cameras, requestFit } from "../state/viewstate";
+import { sheetApi } from "./sheet";
 
 /** Luft rundt punktene, som andel av utstrekningen på hver side. */
 const MARGIN = 0.15;
@@ -24,13 +34,14 @@ function range(values: number[]): [middle: number, span: number] {
 /**
  * Kameraet som viser alle punktene i en visning med størrelsen `size`. Forholdet mellom aksene,
  * `ratio`, beholdes så lenge begge får brukbar plass; ellers likt, og ellers det punktene krever.
+ * `keep`: forholdet skal stå uansett.
  */
-function around(points: [number, number][], size: Size, ratio: number) {
+function around(points: [number, number][], size: Size, ratio: number, keep = false) {
   const [cx, width] = range(points.map((p) => p[0]));
   const [cy, height] = range(points.map((p) => p[1]));
   const filling = size.height / height / (size.width / width);
   const usable = (r: number) => r / filling <= SQUEEZE && filling / r <= SQUEEZE;
-  const chosen = [ratio, 1].find(usable) ?? filling;
+  const chosen = keep ? ratio : ([ratio, 1].find(usable) ?? filling);
   const scale = Math.min(size.width / width, size.height / (height * chosen));
   return { camera: { cx, cy, scale } satisfies Camera, ratio: chosen };
 }
@@ -72,6 +83,66 @@ export async function showCopied(ids: number[], points: [number, number][]) {
             if (!undone) return;
             cameras.graphics[1](camera);
             await applySettings({ ...docSettings(), graphics: settings.graphics }).catch(fail);
+          });
+        },
+      },
+      valid: () => documentState().revision === revision,
+    });
+  } catch (reason) {
+    fail(reason);
+  }
+}
+
+/**
+ * Send linjediagrammet eller histogrammet nummer `index` til grafikken. Objektene, aksenavnene og
+ * målestokken legges inn i samme kall, så ett angresteg tar alt. Har dokumentet objekter i
+ * grafikken fra før (`shared`), rammes figuren inn uten å endre navn og målestokk, og eleven får
+ * vite det. `relative`: histogrammet som relativ frekvenstetthet.
+ */
+export async function sendChart(index: number, relative: boolean, chart: ChartView) {
+  try {
+    const { points, error, shared } = await sheetApi.chartFigure(index, relative);
+    if (error) {
+      inform(() => errorText(error), "error");
+      return;
+    }
+    showPanel("graphics");
+    const size = await requestFit("graphics");
+    const camera = cameras.graphics[0]();
+    const ratio = shared ? studentRatio("graphics") : ratioOf("graphics");
+    const found = around(points, size, ratio, shared);
+    cameras.graphics[1](found.camera);
+    const settings = docSettings();
+    const graphics = {
+      ...settings.graphics,
+      xLabel: chart.x,
+      yLabel: relative ? t("sheet.relativeDensity") : chart.y,
+      // Alltid ulåst: søyler og linjer er ingen form, og små verdier skal fylle PDF-figuren.
+      lockRatio: false,
+      ratio: found.ratio,
+    };
+    const next = { ...settings, graphics };
+    const reply = await change(
+      sheetApi.chartToGraphics({ index, relative, settings: next }),
+      refreshSettings,
+    );
+    if (!reply || reply.error) {
+      cameras.graphics[1](camera);
+      const refused = reply?.error;
+      if (refused) inform(() => errorText(refused), "error");
+      return;
+    }
+    holdAutoRatio("graphics", 1);
+    const revision = documentState().revision;
+    const sent = chart.kind === "line" ? "sheet.lineSent" : "sheet.histogramSent";
+    const done = () => (shared ? `${t(sent)} ${t("sheet.axesShared")}` : t(sent));
+    inform(done, "info", {
+      action: {
+        label: () => t("flow.undo"),
+        run: () => {
+          pauseAll();
+          void change(flowApi.undoAt(revision), refreshSettings).then((undone) => {
+            if (undone) cameras.graphics[1](camera);
           });
         },
       },

@@ -1,6 +1,7 @@
 // Rutenettet: overskriftene, cellene i utsnittet, merkingen og inntastingsfeltet over den aktive
 // cellen.
 import SheetChart from "./SheetChart";
+import ChartSend from "./ChartSend";
 import RenameSubtask from "./RenameSubtask";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../../i18n";
@@ -228,7 +229,7 @@ export default function SheetGrid(props: {
                   onContextMenu={(e) => e.stopPropagation()}
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    if (e.button !== 0 || e.target.closest("button")) return;
+                    if (e.button !== 0 || e.target.closest("button, select")) return;
                     const rect = e.currentTarget.getBoundingClientRect();
                     grab = { x: e.clientX - rect.left, y: e.clientY - rect.top };
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -261,6 +262,9 @@ export default function SheetGrid(props: {
                     ×
                   </button>
                   <SheetChart data={chart} />
+                  <Show when={chart.kind === "line" || chart.kind === "histogram"}>
+                    <ChartSend index={index()} data={chart} />
+                  </Show>
                 </div>
               );
             }}

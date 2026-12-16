@@ -1300,6 +1300,16 @@ export interface ChartHeaders {
   y: string;
 }
 
+/**
+ * Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. `shared`:
+ * dokumentet har objekter i grafikken fra før, så sendingen lar aksenavn og målestokk stå.
+ */
+export interface ChartFigure {
+  points: [number, number][];
+  error: EngineError | null;
+  shared: boolean;
+}
+
 export interface CellDto {
   col: number;
   row: number;

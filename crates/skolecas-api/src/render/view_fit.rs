@@ -133,7 +133,7 @@ fn bounds_around(cx: f64, cy: f64, w: f64, h: f64) -> ViewportBounds {
 /// Punktene som rammen skal romme: punktene, hjørnene og endene til objektene `ids`, og for grafer
 /// nullpunkt, topp og bunn, skjæringen med y-aksen (når den ikke drar rammen langt ut),
 /// skjæringer mellom grafene og endene av definisjonsmengden.
-fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>) -> Option<Frame> {
+fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Frame> {
     let mut points = Vec::new();
     for id in ids {
         for primitive in c.primitives_of(*id) {
@@ -161,22 +161,30 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>) -> Option<Frame> {
     // kommer med etter at y-skjæringene er valgt, så det ikke drar med seg andre grafers.
     points.extend(frame.shape.iter().map(|p| (p.x, p.y)));
     let (xmin, xmax, ymin, ymax) = extent(&points)?;
+    // Med ulåste akser (`free`) har hver akse sin enhet, så `MIN_SPAN` gjelder bare en
+    // utstrekning som er null: et histogram med høyder rundt 0,1 skal fylle figuren.
+    let span = |low: f64, high: f64| {
+        let span = high - low;
+        let flat = span <= 1e-9 * low.abs().max(high.abs()).max(1.0);
+        let span = if free && !flat { span } else { span.max(MIN_SPAN) };
+        span * (1.0 + 2.0 * MARGIN)
+    };
     Some(Frame {
         cx: f64::midpoint(xmin, xmax),
         cy: f64::midpoint(ymin, ymax),
-        w: (xmax - xmin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN),
-        h: (ymax - ymin).max(MIN_SPAN) * (1.0 + 2.0 * MARGIN),
+        w: span(xmin, xmax),
+        h: span(ymin, ymax),
     })
 }
 
-/// Rammen rundt objektene `ids`, utvidet til sideforholdet `aspect` (bredde per høyde i enheter).
-/// `None` uten noe å ramme inn (da beholdes utsnittet som er).
+/// Rammen rundt objektene `ids` for ulåste akser, utvidet til sideforholdet `aspect` (bredde per
+/// høyde i enheter). `None` uten noe å ramme inn (da beholdes utsnittet som er).
 pub(crate) fn fitted(
     c: &Construction,
     ids: &BTreeSet<ObjectId>,
     aspect: f64,
 ) -> Option<ViewportBounds> {
-    let fit = frame_of(c, ids)?.expanded(aspect);
+    let fit = frame_of(c, ids, true)?.expanded(aspect);
     fit.is_area().then_some(fit)
 }
 
@@ -200,7 +208,7 @@ pub(crate) fn fitted_stretching(
     window: f64,
     stretch: bool,
 ) -> Option<Fitted> {
-    let frame = frame_of(c, ids)?;
+    let frame = frame_of(c, ids, false)?;
     let content = frame.w / frame.h;
     let strip = content / window > STRIP || window / content > STRIP;
     if stretch && strip && !has_form(c, ids) {

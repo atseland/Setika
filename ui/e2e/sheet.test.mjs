@@ -145,6 +145,158 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.ok(Math.abs(b.width / a.width - 2) < 0.01 && Math.abs(a.height / b.height - 2) < 0.01);
   });
 
+  const graphicsView = async () => (await t.rpc("view_state")).settings.graphics;
+  const named = async () => (await t.objects()).map((o) => o.name);
+  const makeChart = async (range, kind) => {
+    await goTo(range);
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await t.page.locator(".sheet-options select").selectOption(kind);
+    await t.page.locator(".sheet-options").getByRole("button", { name: "Bruk" }).click();
+    await t.page.locator(".sheet-chart").waitFor();
+    await t.idle();
+  };
+  const headerButton = (name) => t.page.locator("header").getByRole("button", { name });
+
+  it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {
+    await paste("A1", "Uke\tElever\n1\t20\n2\t35\n4\t30");
+    await makeChart("A1:B4", "line");
+    const card = t.page.locator(".sheet-chart");
+    await card.getByText("Koblet til cellene").waitFor();
+    await card.getByRole("button", { name: "Send til grafikk" }).click();
+    await t.until(async () => (await named()).join() === "data1,data1Linje", "punktene og linjen");
+    await t.idle();
+    const view = await graphicsView();
+    assert.equal(view.xLabel, "Uke");
+    assert.equal(view.yLabel, "Elever");
+    const id = (await t.objects())[0].id;
+    await t.until(async () => (await points(id)).length > 0, "punktene tegnes");
+    await t.rpc("sheet_set", { cell: "B3", text: "50" });
+    assert.match((await t.objects())[0].decimalValue?.text ?? "", /50/);
+    // En funksjon oppå er et eget steg; så tar ett «Angre» linjen, punktene og aksenavnene.
+    assert.equal((await t.eval("f(x) = 10 + 5x")).status, "ok");
+    await t.reload();
+    await open();
+    await headerButton("Angre").click();
+    await t.until(async () => !(await named()).includes("f"), "funksjonen angret");
+    await headerButton("Angre").click();
+    await headerButton("Angre").click();
+    await t.until(async () => (await named()).length === 0, "sendingen angret");
+    assert.equal((await graphicsView()).xLabel, "");
+    assert.equal((await graphicsView()).yLabel, "");
+  });
+
+  it("linjediagram med tekst på x-aksen sendes ikke, med melding om cellen (B30 Q49)", async () => {
+    await paste("A1", "Dag\tElever\nmandag\t4\ntirsdag\t5");
+    await makeChart("A1:B3", "line");
+    await t.page.getByRole("button", { name: "Send til grafikk" }).click();
+    await t.page
+      .getByText(/med tall på x-aksen\. A2 er ikke et tall/)
+      .first()
+      .waitFor();
+    assert.deepEqual(await named(), []);
+  });
+
+  it("kopierer histogrammet som relativ frekvenstetthet, lagrer det og viser det i PDF-en (B30 Q49)", async () => {
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    const card = t.page.locator(".sheet-chart");
+    await card.getByText("Kopi, følger ikke cellene").waitFor();
+    await card.locator("select").selectOption("relative");
+    const copy = card.getByRole("button", { name: "Kopier til grafikk" });
+    await copy.click();
+    await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
+    await t.idle();
+    assert.equal((await graphicsView()).yLabel, "Relativ frekvenstetthet");
+    // Kvitteringens «Angre» tar alt, også aksenavnet; så sendes det igjen.
+    await t.page
+      .getByText("Histogrammet er kopiert til grafikken.")
+      .first()
+      .locator("..")
+      .getByRole("button", { name: "Angre" })
+      .click();
+    await t.until(async () => (await named()).length === 0, "kopien angret");
+    assert.equal((await graphicsView()).yLabel, "");
+    await copy.click();
+    await t.until(async () => (await named()).length === 1, "histogrammet igjen");
+    // Kopien følger ikke cellene.
+    await t.rpc("sheet_set", { cell: "B1", text: "60" });
+    const histogram = (await t.rpc("cas_rows"))[0].input;
+    assert.match(histogram, /Histogram\(\{0, 3, 8, 10\}; \{6\/30, 20\/30, 4\/30\}\)/);
+    const curve = "f(x) = 1 / (2 sqrt(2 pi)) e^(-(x - 5)^2 / 8)";
+    assert.equal((await t.eval(curve)).status, "ok");
+
+    await t.rpc("test_set_dialog_path", { name: "histogram.skcas" });
+    await t.page.keyboard.press("Control+s");
+    await t.page
+      .getByRole("status")
+      .getByText(/^Lagret «/)
+      .waitFor();
+    await t.rpc("new_document");
+    await t.rpc("open", {});
+    await t.reload();
+    await open();
+    assert.deepEqual(await named(), ["histogram1", "f"]);
+    assert.equal((await graphicsView()).yLabel, "Relativ frekvenstetthet");
+
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    const figure = t.page.locator(".delivery-preview .d-figure");
+    await figure.first().waitFor();
+    await t.until(
+      async () => (await figure.first().textContent()).includes("Relativ frekvenstetthet"),
+      "aksenavnet i figuren i PDF-en",
+    );
+    // Søylene står i figuren: tre stykker med bredde 3, 5 og 2 og høyde som 1, 2 og 1.
+    const id = (await t.objects()).find((o) => o.name === "histogram1").id;
+    const { bars, height } = await figure.first().evaluate((node, object) => {
+      const svg = node.querySelector("svg");
+      const bars = [...svg.querySelectorAll(`path[data-object="${object}"]`)].map((path) => {
+        const box = path.getBBox();
+        return { x: box.x, width: box.width, height: box.height };
+      });
+      return { bars, height: svg.viewBox.baseVal.height };
+    }, id);
+    assert.equal(bars.length, 3, JSON.stringify(bars));
+    bars.sort((a, b) => a.x - b.x);
+    const [first, middle, last] = bars;
+    const about = (value, wanted) => assert.ok(Math.abs(value / wanted - 1) < 0.02, `${value}`);
+    about(middle.width / first.width, 5 / 3);
+    about(last.width / first.width, 2 / 3);
+    about(middle.x, first.x + first.width);
+    about(last.x, middle.x + middle.width);
+    about(middle.height / first.height, 2);
+    about(last.height / first.height, 1);
+    assert.ok(middle.height > height / 4, `søylene er flate: ${middle.height} av ${height}`);
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+  });
+
+  it("lar delte akser stå, sier fra og merker histogrammet i figuren (B30 Q49)", async () => {
+    assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
+    const axes = async () => {
+      const { lockRatio, ratio, xLabel, yLabel } = await graphicsView();
+      return { lockRatio, ratio, xLabel, yLabel };
+    };
+    const before = await axes();
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await open();
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    await t.page.locator(".sheet-chart select").selectOption("relative");
+    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await t.page
+      .getByText(/Aksene er ikke tilpasset/)
+      .first()
+      .waitFor();
+    assert.deepEqual(await named(), ["histogram1"]);
+    assert.deepEqual(await axes(), before);
+    // Aksen har ikke noe navn, så bildeteksten sier hva søylene viser, også i PDF-en.
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    const caption = t.page
+      .locator(".delivery-preview .d-figure svg text")
+      .filter({ hasText: "Relativ frekvenstetthet" });
+    await caption.first().waitFor();
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+  });
+
   it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {
     await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
     await goTo("A1:B3");
