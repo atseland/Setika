@@ -133,3 +133,14 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   Histogram (geo), E37 rest (3) `falsk`, E38 (15), (19), (25) fjernet, E80 uten regresjonsvinduet; ny P16
   (tid for eksakt fordeling i grafikk ikke målt). Kontroll etter fletting: contract 10/10, nextest
   num/geo/sheet/api 1933/1933, e2e `sheet.test.mjs` 34/34.
+- **01:50 PL:** main var rød etter stat-flettingen: `cell.rangeOutsideFunction` sendte `{range}` uten at teksten brukte
+  den (`setika-expr` feilkodetest; PL kjørte ikke expr ved flettingen). Rettet ved at teksten nå viser området og et
+  eksempel (`=SUMMER(B1:B3)`). Nytt funn fra `cas`: E90 `Løs(x^2/x = a x; x)` mangler a = 1, ført i gjenstar og lagt til `cas2`.
+- **02:05 PL:** kontroll av `cas` (Astra): verre, én regresjon fra grenen i vanlig bruk: variabelgjettingen i
+  `symbolic/evaluator.rs` legger `; t` til likningssett, så `Løs({y=f(t), y=t+2})` med `f(t) := t^2` gir `{}`
+  (main: to punkter). Sendt til `cas` som eneste retting; flettes uten ny kontroll. Utelatt mot briefen: ingenting.
+- **02:25 PL:** kontroll av `geo` (Astra): verre. Regresjoner fra grenen sendt til `geo` som eneste retting:
+  P1 (vanlig bruk) Histogram velger lesning på nytt når en navngitt liste endrer lengde, så et gruppert histogram
+  blir et annet, gyldig-utseende rådatahistogram (main: udefinert); P2 (kanttilfelle, liten) sirkel–sirkel-toleransen
+  i `geom.rs` gir falsk berøring ved store koordinater. Rester fra geo til gjenstar ved fletting: G6 hyperbel mot
+  asymptote med rot i brennpunkt (falske punkter, krever eksakte punktkoordinater), G7 topper under 0,5 px, `pan` i 3D.

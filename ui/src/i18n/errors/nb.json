@@ -378,7 +378,7 @@
   "error.cell.containsText": "{cell} inneholder tekst.",
   "error.cell.noNumbers": "Det er ingen tall i området.",
   "error.cell.criterion": "Ugyldig vilkår «{text}».",
-  "error.cell.rangeOutsideFunction": "Et område kan bare brukes i en funksjon.",
+  "error.cell.rangeOutsideFunction": "Området {range} kan bare brukes i en funksjon, for eksempel =SUMMER({range}).",
   "error.cell.sumProductArea": "SummerProdukt trenger områder, for eksempel SummerProdukt(A2:A6; B2:B6).",
   "error.cell.sumProductShape": "Områdene i SummerProdukt må ha lik størrelse, men {first} og {second} har ikke det.",
   "error.cell.unknownFunction": "Ukjent funksjon «{name}» i regnearket. Finnes ikke funksjonen du trenger, kan du regne ut leddene i en hjelpekolonne, for eksempel verdi × frekvens i kolonne C (=A2*B2), og summere kolonnen med SUMMER.",
