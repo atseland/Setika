@@ -35,3 +35,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **22:30 PL:** Bølge 1 startet. `cas`: worktree `~/.t3/worktrees/SkoleCAS/t3-7c53abed-6d101b0f4adadc45`, gren
   `t3/fix-cas-command-edge-cases`. `stat`: worktree `~/.t3/worktrees/SkoleCAS/t3-0bc23a0d-e781fffe3d2b6600`, gren
   `t3/fix-statistical-distribution-inputs`. Begge fra 283dca6b, Opus 5.5 medium.
+- **23:00 PL:** `cas` får `crates/setika-geo/src/symbolic/` og `lists.rs` i bølge 1 (årsaken til E65 (3), E42 og
+  E43 ligger i `symbolic/evaluator.rs`; `sum` i `lists.rs`). E62 (6) flyttet fra `geo` til `cas`. `cas` har
+  rettet E35 (2) (`16792c9c`) og E43 del 1 (`d71acabc`) på grenen.
