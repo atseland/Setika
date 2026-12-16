@@ -108,9 +108,16 @@ impl DistributionCommand {
         (!self.inverse).then(|| usize::from(self.family.parameters()) + 1)
     }
 
-    /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert).
+    /// Verdien av kommandoen. Ugyldige parametre gir NaN (udefinert). En binomisk eller
+    /// hypergeometrisk sannsynlighet er et brøktall og er uten flyttallsstøy ([`without_noise`]),
+    /// så det som bygger på den i grafikken og regnearket, blir riktig:
+    /// `Binomisk(3, 0.5, 3, usann)` er 0.125, og `floor(1/…)` gir 8, ikke 7 (E38 (19), R9).
+    /// Poisson og de kontinuerlige fordelingene gir irrasjonale tall, der støyen ikke kan skilles
+    /// fra verdien, og kvantilene er hele tall eller grenser.
     pub fn evaluate(self, args: &[f64]) -> f64 {
-        self.try_evaluate(args).unwrap_or(f64::NAN)
+        let value = self.try_evaluate(args).unwrap_or(f64::NAN);
+        let rational = matches!(self.family, Family::Binomial | Family::Hypergeometric);
+        if rational && !self.inverse { without_noise(value) } else { value }
     }
 
     #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
@@ -161,6 +168,14 @@ impl DistributionCommand {
             _ => return None,
         })
     }
+}
+
+/// Sannsynligheten `p` med avstanden til nærmeste av 0 og 1 rundet til 12 gjeldende siffer, som
+/// et numerisk svar i CAS-radene. Avstanden, ikke `p`, så en hale nær 1 beholder sifrene sine:
+/// `1 − P(X ≤ 19)` = 9.09·10^-13 blir ikke 10^-12.
+fn without_noise(p: f64) -> f64 {
+    use setika_expr::format::round_significant;
+    if p > 0.5 { 1.0 - round_significant(1.0 - p, 12) } else { round_significant(p, 12) }
 }
 
 /// Tallet et argument er skrevet som (`4`, `-1`, `0.5`, `3/2`), eller `None` for alt annet.
@@ -464,6 +479,19 @@ mod tests {
         assert!(run("Normal", &[0.0, 1.0, 1.0, 2.0]).is_nan());
         assert!(run("Poisson", &[2.0, 1.0, -1.0]).is_nan());
         assert!(run("Binomisk", &[10.0, 0.3, 3.0, 1.0]).is_finite());
+    }
+
+    /// E38 (19), R9: flyttallsstøy rundes bort, så det som bygger på svaret, blir riktig.
+    #[test]
+    fn probabilities_have_no_float_noise() {
+        let p = run("Binomisk", &[3.0, 0.5, 3.0, 0.0]);
+        assert_eq!(p.to_bits(), 0.125f64.to_bits());
+        assert_eq!((1.0 / p).floor(), 8.0);
+        assert_eq!(run("Binomisk", &[10.0, 0.3, 2.0, 1.0]).to_bits(), 0.3827827864f64.to_bits());
+        assert_eq!(run("Binomisk", &[3.0, 0.5, 2.0, 1.0]).to_bits(), 0.875f64.to_bits());
+        // Halen nær 1 beholder sifrene: 1 − P(X ≤ 19) er 0.25^20.
+        let tail = 1.0 - run("Binomisk", &[20.0, 0.25, 19.0, 1.0]);
+        assert!((tail / 0.25f64.powi(20) - 1.0).abs() < 1e-9, "{tail}");
     }
 
     /// R8: P(X = 2.5) = 0 er riktig, men svaret får en merknad om hvorfor.
