@@ -69,3 +69,54 @@ fn a_lone_curve_keeps_its_name_at_the_default_place() {
     // Siste synlige punkt: 85 % av bredden.
     assert!(found[0].1[0] > vp.xmin + 0.8 * 10.0 - 0.2, "{found:?}");
 }
+
+/// E83: et histogram sendt til en tom oppgave gir y-aksen samme navn som bildeteksten. Teksten
+/// står da bare én gang, som aksenavn; med et annet aksenavn står bildeteksten, og en lang tekst
+/// krysser ikke y-aksen.
+#[test]
+fn a_caption_is_not_repeated_by_the_axis_and_stays_right_of_it() {
+    use crate::common::rpc;
+    use serde_json::json;
+    let caption = "Relativ frekvenstetthet";
+    let mut h = setika_api::Host::new(None);
+    h.session.sheet_paste("A1", "[0, 3>\t6\n[3, 8>\t10\n[8, 10>\t4").unwrap();
+    let chart = json!({
+        "range": "A1:B3", "kind": "histogram", "title": "", "x": "", "y": "", "xUnit": "",
+        "yUnit": "", "showValues": false, "frequency": false, "valueNote": "",
+    });
+    assert!(rpc(&mut h, "sheet_chart", chart)["error"].is_null());
+    let mut settings = serde_json::to_value(h.session.settings()).unwrap();
+    settings["graphics"]["yLabel"] = json!(caption);
+    let args = json!({ "index": 0, "relative": true, "settings": settings });
+    assert!(rpc(&mut h, "sheet_chart_to_graphics", args)["error"].is_null());
+    // Søylene er 0,1 høye fra x = 0 til 10; utsnittet har y-aksen litt inn fra venstre.
+    let vp = Viewport {
+        xmin: -1.0,
+        xmax: 2.0,
+        ymin: -0.02,
+        ymax: 0.12,
+        width_px: 200.0,
+        height_px: 240.0,
+    };
+    let texts = |s: &Session| -> Vec<(bool, [f64; 2])> {
+        s.draw_list("graphics", &vp)
+            .items
+            .into_iter()
+            .filter_map(|i| match i {
+                DrawItem::Text { text, pos, axis, .. } if text == caption => {
+                    Some((axis.is_some(), pos))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let found = texts(&h.session);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].0, "{found:?}");
+    let mut settings = h.session.settings();
+    settings.graphics.y_label = "Tetthet".into();
+    h.session.set_settings(settings);
+    let found = texts(&h.session);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(!found[0].0 && found[0].1[0] > 0.0, "{found:?}");
+}

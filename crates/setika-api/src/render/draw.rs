@@ -324,7 +324,10 @@ impl<'a> Painter<'a> {
         let fits_inside = (top.y - bottom) / self.uy >= size + 8.0;
         let dy = if fits_inside { -(size + 2.0) } else { 4.0 };
         let width = text_rect(0.0, 0.0, text, CAPTION_PX).x1;
-        let x = (top.x + 4.0 * self.ux).min(vp.xmax - (width + 4.0) * self.ux).max(vp.xmin);
+        // En figur til høyre for y-aksen får teksten sin til høyre for den også, så en lang tekst
+        // ikke krysser aksen (E83).
+        let left = if vp.xmin < 0.0 && top.x >= 0.0 { 4.0 * self.ux } else { vp.xmin };
+        let x = (top.x + 4.0 * self.ux).min(vp.xmax - (width + 4.0) * self.ux).max(left);
         self.text(layer, [x, top.y + dy * self.uy], CAPTION_PX, text, color);
     }
 
@@ -459,6 +462,21 @@ impl<'a> Painter<'a> {
         self.items.sort_by_key(|(layer, depth, _)| (*layer, *depth));
         self.items.into_iter().map(|(.., item)| item).collect()
     }
+}
+
+/// Tar bort bildetekster med samme tekst som navnet på y-aksen i `list` (E83): et histogram som
+/// sendes til en tom oppgave, gir y-aksen navnet «Relativ frekvenstetthet», og da står teksten
+/// ellers to ganger. Aksenavnet blir stående, fordi eleven kan endre det.
+pub(crate) fn drop_captions_repeating_the_axis(list: &mut crate::DrawList) {
+    let axis = list.items.iter().find_map(|item| match item {
+        DrawItem::Text { text, axis: Some(crate::dto::AxisId::Y), .. } => Some(text.clone()),
+        _ => None,
+    });
+    let Some(axis) = axis else { return };
+    list.items.retain(|item| {
+        !matches!(item, DrawItem::Text { text, style, axis: None, .. }
+            if style.point_size == CAPTION_PX && text.trim() == axis.trim())
+    });
 }
 
 /// Alle synlige objekter i utsnittet. `wanted` utelater steg som ikke spilles av ennå.

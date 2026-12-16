@@ -518,6 +518,7 @@ impl Session {
         let mut cache = self.surface.draw_cache.borrow_mut();
         let mut cache = cache.view(&self.surface.construction, view);
         list.items.extend(draw::objects(&self.surface.construction, vp, &mut cache, visible));
+        draw::drop_captions_repeating_the_axis(&mut list);
         list
     }
 

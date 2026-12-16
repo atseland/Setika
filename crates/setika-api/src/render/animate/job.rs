@@ -111,6 +111,7 @@ impl Animation {
                 &mut cache,
                 |_| true,
             ));
+            draw::drop_captions_repeating_the_axis(&mut list);
             list
         });
         self.construction.cancel_group();
