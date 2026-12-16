@@ -142,11 +142,10 @@ fargevariablene.
 
 Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. VO = Ctrl+Option.
 
-Ingen av punktene er krysset av. Det finnes en automatisk test (`pnpm -C ui a11y:voiceover`, se
-[TESTING.md](TESTING.md) «Skjermleser») som skal dekke punktene om CAS-feltet, svar, brøk, omtrentlig
-svar, piltaster mellom rader, feilmelding og deloppgave. Den er bygget og kjørt til VoiceOver starter og stopper rent, men ikke ferdig mot VoiceOver
-(det første kallet venter på at macOS-spørsmålet om Automatisering besvares), så ingenting under er prøvd. Resten (rotor, grafikk, regneark, sannsynlighet,
-dialoger, språk, kontrast) krever fortsatt et menneske.
+Sjekklisten under er ikke krysset av. Den automatiske testen (`pnpm -C ui a11y:voiceover`, se
+[TESTING.md](TESTING.md) «Skjermleser») er kjørt mot VoiceOver 2026-12-15, 8 av 8, og dekker punktene om
+CAS-feltet, svar, brøk, omtrentlig svar, piltaster mellom rader, feilmelding og deloppgave. Resten (rotor,
+grafikk, regneark, sannsynlighet, dialoger, språk, kontrast) krever fortsatt et menneske.
 
 - [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet.
 - [ ] VO+U (rotoren) viser landemerker for navigasjon, hovedinnhold og panelene, og overskriftene.

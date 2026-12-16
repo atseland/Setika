@@ -141,7 +141,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   svarutkast og Python-tekst som ikke er sendt, og en nedlasting brukeren ikke har bekreftet, teller
   også. Et kall som er underveis gir derfor et spørsmål selv om det bare leser.
 
-## Lagring per fane (V1, E36 (1) og (5), E39)
+## Lagring per fane (E36 (1) og (5), E39)
 
 Brukerens valg (Q21, E36 (1), E39): nettleseren husker arbeidet mens fanen lever; to faner deler ikke
 tilstand, og hver er en egen versjon av appen, også når samme fil er åpnet i begge; lukkes fanen
