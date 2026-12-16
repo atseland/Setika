@@ -7,12 +7,15 @@ hadde andre jobber i gang (last 2 til 5). Tall i millisekunder.
 
 | `bench_dokument --cas` (5 000 objekter, 10 000 celler) | Før | Etter |
 |---|---|---|
-| Ny CAS-rad (`z = 5`) | 5404 | 466 |
+| Ny CAS-rad (`z = 5`) | 5403 | 466 |
 | Første skjerm | 3776 | 372 |
 | Åpne | 95 | 95 |
 
 Målet på under 100 ms for ny rad (orkestratorens forslag) er ikke nådd. Koden fra 13. desember
-(`2ef62f35`), bygd på nytt i dag, tok 265 ms for ny rad og 219 ms for første skjerm.
+(`2ef62f35`), bygd på nytt i dag, tok 265 ms for ny rad og 219 ms for første skjerm. Gapet på
+ca. 200 ms er spredt på flere poster i stikkprøvene, mest at radene over nå tolkes flere ganger
+(`Groups`, `Locals`) og avrundingen som er kommet til; ingen enkeltpost med en liten retting skilte
+seg ut.
 
 `bench_dokument --kjede` åpner kjeder av tall (`a_k = a_{k-1} + 1`), kjeder av punkter
 (`A_k = (x(A_{k-1}) + 1, y(A_{k-1}))`) og like mange uavhengige tall:
@@ -40,7 +43,8 @@ Postene, i den rekkefølgen de ble rettet:
    nå `Construction::try_out`, som ikke holder cellene i takt (ca. 60 ms av ny rad).
 
 Testene `a_long_chain_does_not_walk_all_ancestors_for_each_number` (teller besøk, ikke tid) og
-`behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2.
+`behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2. Punkt 1, 4 og 5 har ingen test mot tilbakefall. Svarene fra motoren på den
+store fila og på kjeder med 2000 objekter er like før og etter (bare øktstemplene skiller).
 
 Det som står igjen av ny rad (fra stikkprøver med `sample`, avrundet): ca. 250 ms regner ut alle
 radene på nytt, 70 ms navngir dem, 100 ms sjekker og viser den nye raden, og hver av de tre
