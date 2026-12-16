@@ -410,9 +410,12 @@ export const forgetLaunchedFile = (): Promise<void> =>
   inApp ? reported(invoke<void>("forget_launched")) : Promise.resolve();
 
 /** Vis systemets utskriftsdialog. SEB har ingen, og sier ikke fra selv. */
-export const printPage = (): Promise<void> => {
+export const printPage = (close: () => void): Promise<void> => {
   if (inApp) return invoke<void>("print_page");
-  if (inWeb && inSeb()) warnUser(() => t("web.seb.noPrint"));
-  else window.print();
+  // Under Safe Exam Browser lukkes utskriftsvisningen (`close`): den ville dekket meldingen.
+  if (inWeb && inSeb()) {
+    close();
+    warnUser(() => t("web.seb.noPrint"));
+  } else window.print();
   return Promise.resolve();
 };

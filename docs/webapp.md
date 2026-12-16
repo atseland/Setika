@@ -285,7 +285,8 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
   ikke tilbake sitt eget arbeid. Eleven bør lagre underveis.
 - **PDF og utskrift** gir en melding i stedet for ingenting: «Safe Exam Browser kan ikke skrive ut
   eller lage PDF av besvarelsen. Lagre den med «Lagre» i Arkiv, så får du en .setika-fil.» Gjelder
-  «Eksporter PDF …» og «Skriv ut» i innstillingsutskriften og konstruksjonsprotokollen. SEB har ingen
+  «Eksporter PDF …» og «Skriv ut» i innstillingsutskriften og konstruksjonsprotokollen. Ved «Skriv
+  ut» lukkes utskriftsvisningen, ellers ville den dekket meldingen. SEB har ingen
   utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**.
 
 **Hva som virker, og hva det krever:**
@@ -320,8 +321,15 @@ browserWindowAllowReload        YES
 URLFilterEnable                 NO    (eller prøv nedlasting med filteret før eksamen)
 ```
 
-Avslutt SEB (eller start en ny økt) mellom to elever: i samme kjørende økt gir Reload og «Back to
-Start» den forrige elevens arbeid.
+**Mellom to elever** på samme maskin eller konto:
+
+- Avslutt SEB (eller start en ny økt): i samme kjørende økt gir Reload og «Back to Start» den forrige
+  elevens arbeid.
+- Samle inn besvarelsene og fjern dem fra den delte kontoen. Å avslutte SEB sletter ikke nedlastede
+  filer (`resetAllCookiesWithCompletionHandler` i `SEBBrowserController.m`; et opptatt navn får et
+  tall, `SEBAbstractModernWebView.swift`) **[kode]**, så med innstillingene over kan neste elev åpne
+  forrige elevs `.setika`-fil fra samme nedlastingsmappe. Går ikke det, må elevene ha hver sin konto
+  eller sitt eget lagringsområde.
 
 Prøv hele løypa (skriv, Lagre, Åpne, Reload) i den oppsatte SEB-en før elevene får den.
 

@@ -1066,6 +1066,35 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     assert.equal(await t.page.evaluate(() => window.__printed), 0);
   });
 
+  // Utskriftsvisningene dekker meldingene: «Skriv ut» må lukke visningen, ellers skjer ingenting synlig.
+  for (const { view, open } of [
+    { view: "Utskrift", open: () => t.menu("Skriv ut …") },
+    {
+      view: "Skriv ut forklaringen",
+      open: async () => {
+        await t.casConstruct("Punkt", [1, 1]);
+        await t.page.getByRole("button", { name: "Steg for steg", exact: true }).click();
+        await t.page.getByRole("button", { name: "Skriv ut forklaringen" }).click();
+      },
+    },
+  ])
+    it(`viser i Safe Exam Browser hvorfor «Skriv ut» i «${view}» ikke virker`, async () => {
+      await t.context.addInitScript(() => {
+        window.SafeExamBrowser = { version: "test", security: {} };
+      });
+      await t.page.reload();
+      await open();
+      const dialog = t.dialog(view);
+      await dialog.getByRole("button", { name: "Skriv ut", exact: true }).click();
+      await dialog.waitFor({ state: "detached", timeout: 3000 });
+      // Et prøveklikk går bare gjennom når ingenting ligger over meldingen.
+      await t.page
+        .getByRole("alert")
+        .filter({ hasText: "kan ikke skrive ut eller lage PDF" })
+        .getByRole("button")
+        .click({ trial: true, timeout: 3000 });
+    });
+
   // WKWebView kan være cross-origin-isolert uten en global `SharedArrayBuffer`
   // (docs/python-spike-tauri.md); avbryt bruker da delt WebAssembly-minne.
   it("starter og kan avbryte uten en global SharedArrayBuffer", async () => {

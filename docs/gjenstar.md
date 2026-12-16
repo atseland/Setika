@@ -80,6 +80,7 @@ Alle er ikke rettet. Størrelse S/M fra kilden. «Ikke gjenskapt» betyr lest i 
 | E81 | «Angre» i beskjeden etter «Kopier til grafikk» fra regresjonen angrer trolig bare målestokken når den ble endret, så punktene og modellen blir stående. Fantes før B30. | W46 | [kode] `sheet/dataView.ts` `showCopied`: revisjonen leses etter `applySettings`, som er et eget angresteg. Ikke prøvd. |
 | E82 | Et objekt med samme navn som en celle gjør at linjediagrammet sendt til grafikken leser objektet: med `A1 = 5` i CAS viser punktet `(A1, B1)` til objektet, ikke cellen. Kanttilfelle, ikke rettet. | W46, Codex-review | [docs] Funnet i review, ikke gjenskapt. |
 | E83 | Bildeteksten til strekfigurer står nå ved det høyeste punktet (W46, for histogrammets etikett «Relativ frekvenstetthet»). Det gjelder også andre strekfigurer med bildetekst, f.eks. geometriske steder, og når y-aksen har samme navn, står teksten to ganger; en lang tekst med enhet kan krysse y-aksen. | W46 | [kode] Agentens rapport, ikke sett for geometriske steder. |
+| E86 | Webappen, samme adresse på nytt (kanttilfeller uten datatap, ikke rettet, orkestratorens valg): (1) en fane åpnet med `window.open` arver `sessionStorage` og dermed avreisemarkøren (`setika.left`). (2) Etter Ny eller Åpne kan forrige dokument hentes fram igjen hvis siden lastes på nytt innen 300 ms, før kopien er tatt. | «Lagring per fane» i [webapp.md](webapp.md) | [docs] Astra-review av grenen for Safe Exam Browser (F2, F3), ikke reprodusert. |
 
 ## Senere (S)
 
