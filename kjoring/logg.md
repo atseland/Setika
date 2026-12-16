@@ -71,3 +71,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **01:45 PL:** E61 (4): `cas` committer aliaset «Sentrum»/«Center» på Space-raden nå (uten geos gren); `geo`
   begrenser «Sentrum» i romdelen til kule og sirkel i rommet, så `Sentrum(linje i rommet)` fortsatt gir
   `geo.arguments`. Samlet test (`space_shapes`, `center_asks_space_first`) kjøres av PL etter begge flettingene.
+- **01:55 PL:** `cas` 7aa3aa28 (Sentrum-alias). NB: `space_shapes::a_one_argument_centre_is_an_error_for_lines_and_circles_in_space`
+  er rød på `cas`-grenen alene. Flettereglen: `cas` flettes ikke til main før geos begrensning i `space/command.rs`
+  er inne (flettes samme økt, `geo` først eller samtidig); main skal aldri ha en rød test.
