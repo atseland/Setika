@@ -103,6 +103,15 @@ pub(super) fn find(state: &State, name: &str, args: &[Expr]) -> Option<Cmd> {
             && args.len() == 3
             && args.iter().all(|a| type_of(state, a) == Ty::Number)))
     .then_some(cmd)
+    .filter(|_| !centre_name(name) || matches!(types(state, args)[..], [Ty::Sphere | Ty::Circle]))
+}
+
+/// Er `name` skrevet som sentrum (`Sentrum`, `Center`) og ikke som midtpunkt? I rommet er sentrum
+/// bare midtpunktet i en kule eller en sirkel; for en linje eller et linjestykke svarer planet med
+/// den vanlige feilen om argumentene (E61 (4)). `Midtpunkt` gjelder alt.
+fn centre_name(name: &str) -> bool {
+    commands::find(Owner::Construction, name)
+        .is_some_and(|row| matches!(row.op, Op::Construction { tag: "Center", .. }))
 }
 
 /// Er kallet vektorkommandoen i rommet (`Vektor(1, 2, 3)`, `Vektor(A, B)`)?
@@ -758,4 +767,18 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
         }
         Cmd::Intersect => intersect(&a, &tys)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// E61 (4): `Sentrum` og `Center` er sentrum (bare kule og sirkel i rommet), `Midtpunkt` og
+    /// `Midpoint` midtpunkt av alt. Registeret gir `Sentrum` til rommet først når cas sin del er
+    /// flettet; regelen avhenger bare av navnet.
+    #[test]
+    fn centre_is_told_from_midpoint_by_name() {
+        assert!(centre_name("Sentrum") && centre_name("Center"));
+        assert!(!centre_name("Midtpunkt") && !centre_name("Midpoint"));
+    }
 }
