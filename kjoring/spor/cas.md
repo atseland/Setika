@@ -98,6 +98,29 @@ Ikke gjenskapt ennå: E35 (1) (rad viser 2704813830 med ≈, sjekkes mot eksakt 
   `<git-common-dir>/testkjor/15c1caf2a9d8e9b6/560222f1c71f/` og `083b0bbb4a3e/`); `smoke` 11 ok (`2a034654da95`).
 - `cargo clean` kjørt.
 
+## Rettingsrunden (C1–C5 fra PL, 2026-12-17)
+
+Alle fem gjenskapt med gap_runner før retting, hver med test som feiler uten rettingen.
+- **C1**, `4e8de515`: `solve/parametric.rs::identity_cases` tar med parameterkravene slik likningen er skrevet
+  (`c ≠ 0`), og dropper grenen når tilordningen bryter dem. Test `case_answers::the_identity_case_keeps_the_parameter_requirements`.
+- **C3**, `24c5b8df`: `constraint::lost_conditions` prøver nullpunktene til kravet (eksakt løst, ± 1/4), med
+  rutenettet som reserve. Test `lost_conditions::requirements_are_found_where_the_denominator_is_zero`.
+  Avslørte C4 (`periodic_asymptotes_inside_a_bounded_domain` rød mellom C3 og C4, grønn fra `42b0c4bb`).
+- **C2**, `ffa3308a`: `calculus.rs`: `rational_at_infinity` gir `cas.limitParameter` når en ledende koeffisient kan
+  bli null; `parameter_cases_at_infinity` drøfter nullpunktene med én parameter (`b x/(b x + 1)`: 1 når b ≠ 0, 0 når
+  b = 0) for alle grader. Med flere parametre (C2-eksempelet) gis meldingen. Test
+  `g10_limits::a_leading_coefficient_that_can_vanish_is_discussed`. LIMITATIONS.md oppdatert.
+- **C4**, `42b0c4bb`: `engine::inserted` (motorens form); `run.rs` bruker den for `lost_domain` og definisjonen som
+  lagres, gradformen bare til `read_back`. Test `domain_lost::a_definition_kept_as_written_keeps_its_angles` (begge modusene).
+- **C5**, `96517894`: `compute.rs` lagrer `Trace::question` for Løs/KLøs med funksjonene satt inn (`engine::inserted`,
+  uten forenkling). Test `beta_r3_cas::substitution_into_a_solved_function_finds_the_parameter`.
+- Nytt funn, ikke rettet (utenfor runden): `Løs(x^2/x = a x; x)` gir `{}` uten tilfellet `x ∈ ℝ \ {0} når a = 1`.
+- Sjekker etter `git merge main` (`1c37e408`): fmt, clippy, check, doc-tester, kontrakt, `pnpm -C ui build` ok.
+  nextest (4 crates): 2222 av 2224; røde er Sentrum-testen (avtalt) og
+  `setika-expr::messages::every_code_in_the_source_has_a_text_with_the_same_parameters`, som kommer fra main
+  (`cell.rangeOutsideFunction` i `setika-sheet` sender `{range}`, teksten har ingen parameter; ikke mitt område).
+  e2e 25 filer: 183 + 140 ok, 0 feil (`testkjor/cca4c1be7225eb83/560222f1c71f`, `083b0bbb4a3e`); smoke 11 ok.
+
 ## Pågår
 
 Ingenting.
