@@ -14,7 +14,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(C | K, "KLøs(x^2 + 4 = 0)")],
     )
-    .hidden(&["KLos"]),
+    .hidden(&["KLos", "KLøys"]),
     command(
         Category::Cas,
         &["Numerisk", "Numeric", "Tilnærm"],

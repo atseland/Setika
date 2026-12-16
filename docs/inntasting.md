@@ -52,6 +52,7 @@ Gjelder CAS-raden og kalkulatoren. Regnearket beholder Excel-navnene, men regner
 - **A6.** En form som ikke finnes, gir en feilmelding med riktig skrivemåte, aldri et stille uregnet kall. `Maks` er ikke funksjonsmaksimum (det er `Toppunkt`).
 - **A7.** Én eier per regning: CAS eier eksakte svar, `setika-num` desimalsvar. Regnearket og rekkeutvidelsen i geo kaller den felles koden.
 - Delte navn som er samme begrep på ulike objekter (`Tangent`, `Nullpunkt`, `Vektor`, `Avstand` osv.) beholdes.
+- **Nynorske skrivemåter** (stedfortreder 2026-12-16 for `Løys`; utvalget er forslag fra sporet `cas`): der nynorsk har en annen vanlig form, godtas den som skjult alias (ikke foreslått i fullføringen): `Løys`, `NLøys`, `KLøys`, `LøysODE`, `NLøysODE`, `Botnpunkt`, `Skjering`, `GrafSkjering`, `SkjeringYAkse`, `Stiging`, `Følgje`, `Rekkje`, `Antal`, `Viss`, `Einingsvektor`, `GeometriskStad`, `InnskrivenSirkel`, `OmskrivenSirkel`. A-infinitiv (`Forenkla`, `Derivera`) er ikke tatt med.
 
 Status (bygd 2026-12-07, A1–A7): `Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`, `Varians`, `Standardavvik` og `Varians` (deler på n), `UtvalgStandardavvik` og `VariansUtvalg` (deler på n − 1) og `Antall` tar én liste eller flere ledd. Rekken skrives med `;` (`Sum(k²; k, 1, 10)`). Med komma er `Sum` summen av leddene, og `Sum(k^2, k, 1, 10)` gir feilen `error.list.seriesForm` med riktig skrivemåte.
 

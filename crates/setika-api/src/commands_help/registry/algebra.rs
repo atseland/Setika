@@ -23,7 +23,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             ex(SYM, "Løs(cos(x) = x)"),
         ],
     )
-    .hidden(&["Los", "NLos"])
+    .hidden(&["Los", "NLos", "Løys", "NLøys"])
     .terms(&["omvendt funksjon", "invers funksjon", "inverse function", "omvendt"]),
     command(
         Category::Algebra,

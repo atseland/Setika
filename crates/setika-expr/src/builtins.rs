@@ -39,6 +39,7 @@ const ALIASES: &[(&str, &str)] = &[
     ("nrot", "nroot"),
     ("if", "If"),
     ("Hvis", "If"),
+    ("Viss", "If"),
 ];
 
 /// Navn som gjenkjennes også inne i et ord (`xsin(x)`, `pix`).

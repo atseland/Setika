@@ -78,6 +78,7 @@ fn every_builtin_can_be_evaluated() {
         ("fakultet", "(4)", 24.0),
         ("if", "(1 < 2, 5)", 5.0),
         ("Hvis", "(1 > 2, 5, 6)", 6.0),
+        ("Viss", "(1 > 2, 5, 6)", 6.0),
     ];
     for name in builtin_function_names() {
         let (_, args, want) = samples

@@ -391,7 +391,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))"),
             with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
-    ),
+    )
+    .hidden(&["Skjering"]),
     command(
         Category::Geometry,
         &["Speil", "Reflect"],
@@ -507,7 +508,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[f(M, &["Linje"])],
         ["Stigningstallet til en linje.", "Stigningstalet til ei linje.", "The slope of a line."],
         &[measure(LINE_P, "Stigning(g)")],
-    ),
+    )
+    .hidden(&["Stiging"]),
     function(
         Category::Geometry,
         &["x"],

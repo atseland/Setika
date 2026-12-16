@@ -138,6 +138,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), with(DOMAIN, "Bunnpunkt(f)")],
     )
+    .hidden(&["Botnpunkt"])
     .terms(&["domene", "domain"]),
     command(
         Category::Functions,
@@ -191,7 +192,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The point where the graph crosses the y-axis.",
         ],
         &[with(PARABOLA, "SkjæringYAkse(f)")],
-    ),
+    )
+    .hidden(&["SkjeringYAkse"]),
     command(
         Category::Functions,
         &["GrafSkjæring", "GraphIntersect"],
@@ -202,7 +204,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Intersection number n of two graphs within an interval.",
         ],
         &[with(TWO_GRAPHS, "GrafSkjæring(f, g, 1, -10, 10)")],
-    ),
+    )
+    .hidden(&["GrafSkjering"]),
     command(
         Category::Functions,
         &["Kurve", "Curve"],
