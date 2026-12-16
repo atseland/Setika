@@ -720,6 +720,11 @@ fn an_unknown_function_explains_only_its_own_error() {
     let data = [("A1", "1"), ("A2", "2"), ("A3", "3")];
     let e = error_of("=Hvis(1; A1:A3; Foo(2))", &data);
     assert_eq!(e.message().code, "cell.rangeOutsideFunction");
+    // Også når den ukjente funksjonen har et område som ikke regnes (Astra F4).
+    let e = error_of("=Hvis(1; A1:A3; Foo(B1:B3))", &data);
+    assert_eq!(e.message().code, "cell.rangeOutsideFunction");
+    let e = error_of("=Hvis(0; A1:A3; Foo(B1:B3))", &data);
+    assert_eq!(e.message().code, "cell.unknownFunction");
     // Kallet selv forklares fortsatt.
     assert_eq!(error_of("=Foo(A1:A3)", &data).message().code, "cell.unknownFunction");
     assert_eq!(error_of("=Foo(2)", &data).message().code, "cell.unknownFunction");

@@ -160,7 +160,7 @@ pub(crate) fn unknown_call(pieces: &[Piece]) -> Option<String> {
 /// en funksjon som mangler ([`unknown_call`]).
 ///
 /// Feilen byttes bare når den kan komme av kallet: et ukjent navn som er funksjonsnavnet, eller et
-/// område utenfor en funksjon når området står rett i kallet (`Foo(A1:A3)`). Da gir
+/// område utenfor en funksjon når området som ble regnet, står rett i kallet (`Foo(A1:A3)`). Da gir
 /// `=Hvis(1; A1:A3; Foo(2))` fortsatt feilen om området (E56 F3). Feil antall argumenter nevner
 /// funksjonen slik den ble skrevet (`SUMPRODUCT`, E56 F4).
 pub(crate) fn explain_missing_function(formula: &Formula, value: Value) -> Value {
@@ -176,7 +176,11 @@ pub(crate) fn explain_missing_function(formula: &Formula, value: Value) -> Value
             })
         }),
         Value::Error(CellError::Value(m)) if m.code == "cell.rangeOutsideFunction" => {
-            unknown_call_on_range(pieces)
+            let range = match m.params.get("range") {
+                Some(setika_expr::Param::Text(r)) => Some(r.as_str()),
+                _ => None,
+            };
+            unknown_call_on_range(pieces, range)
         }
         Value::Error(CellError::Value(m)) if m.code == "arity" => {
             return Value::Error(CellError::Value(as_written(m, pieces)));
@@ -189,10 +193,13 @@ pub(crate) fn explain_missing_function(formula: &Formula, value: Value) -> Value
     }
 }
 
-/// Et ukjent funksjonskall med et område rett etter parentesen: `Foo(A1:A3)`.
-fn unknown_call_on_range(pieces: &[Piece]) -> Option<String> {
+/// Et ukjent funksjonskall med et område rett etter parentesen: `Foo(A1:A3)`, der området er det
+/// som ble regnet (`range`). `=Hvis(1; A1:A3; Foo(B1:B3))` regner bare `A1:A3`.
+fn unknown_call_on_range(pieces: &[Piece], range: Option<&str>) -> Option<String> {
     pieces.windows(2).find_map(|pair| match pair {
-        [Piece::Text(text), Piece::Range(..)] => {
+        [Piece::Text(text), Piece::Range(a, b)]
+            if range.is_none_or(|r| CellRange::new(a.cell, b.cell).to_string() == r) =>
+        {
             unknown_call(std::slice::from_ref(&Piece::Text(text.trim_end().to_owned())))
                 .filter(|name| text.trim_end().ends_with(&format!("{name}(")))
         }

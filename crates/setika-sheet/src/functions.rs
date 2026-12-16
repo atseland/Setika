@@ -683,7 +683,12 @@ impl Env for Scope<'_> {
                 Ok(if r.start() == r.end() {
                     self.cell_number(r.start())
                 } else {
-                    self.fail(CellError::Value(msg!("cell.rangeOutsideFunction")))
+                    // Området følger med, så forklaringen om et ukjent kall kan se om det var
+                    // dette området som ble regnet (E56 F3).
+                    self.fail(CellError::Value(msg!(
+                        "cell.rangeOutsideFunction",
+                        range = r.to_string()
+                    )))
                 })
             });
         }
