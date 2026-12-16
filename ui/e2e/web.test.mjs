@@ -1046,6 +1046,42 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await hint.waitFor({ state: "detached" });
   });
 
+  // Safe Exam Browser har ingen utskrift: `window.print()` gjør ingenting, uten noen melding.
+  it("sier fra i Safe Exam Browser at PDF ikke kan lages, uten utskriftsdialog", async () => {
+    await t.context.addInitScript(() => {
+      window.SafeExamBrowser = { version: "test", security: {} };
+      window.__printed = 0;
+      window.print = () => {
+        window.__printed++;
+      };
+    });
+    await t.page.reload();
+    await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+    await t.page
+      .getByRole("alert")
+      .filter({ hasText: "kan ikke skrive ut eller lage PDF" })
+      .waitFor({ timeout: 3000 });
+    await t.idle();
+    assert.equal(await t.page.getByRole("dialog", { name: "Lagre som PDF" }).count(), 0);
+    assert.equal(await t.page.evaluate(() => window.__printed), 0);
+  });
+
+  // WKWebView kan være cross-origin-isolert uten en global `SharedArrayBuffer`
+  // (docs/python-spike-tauri.md); avbryt bruker da delt WebAssembly-minne.
+  it("starter og kan avbryte uten en global SharedArrayBuffer", async () => {
+    await t.context.addInitScript(() => {
+      delete globalThis.SharedArrayBuffer;
+    });
+    await t.page.reload();
+    await t.page.getByRole("tablist", { name: "Arbeidsområde" }).waitFor({ timeout: 10_000 });
+    assert.equal(
+      await t.page.evaluate(() => `${typeof SharedArrayBuffer} ${globalThis.crossOriginIsolated}`),
+      "undefined true",
+    );
+    const { code } = await cancelled(slow(1), 1, 50);
+    assert.equal(code, "cas.cancelled");
+  });
+
   it("sier i Arkiv at dokumentet bare huskes i denne fanen", async () => {
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     await t.page

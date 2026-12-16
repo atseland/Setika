@@ -17,11 +17,12 @@ const files = new Set();
 let smoke = false;
 // Webappen (docs/webapp.md): det bare den bruker, og delte filer der den har egen kode.
 const WEB_ONLY =
-  /^crates\/setika-web\/|^ui\/src\/web\/|^ui\/scripts\/(serve|build)-web|^ui\/e2e\/web(-lagring)?\.test/;
+  /^crates\/setika-web\/|^ui\/src\/web\/|^ui\/src\/shared\/seb\.ts$|^ui\/scripts\/(serve|build)-web|^ui\/e2e\/web(-lagring)?\.test/;
 const WEB_TOO = /^ui\/src\/backend\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
 let web = false;
 for (const path of paths) {
-  if (path.startsWith("docs/") || path.startsWith("ui/unit/")) continue;
+  // `ui/e2e-ekte/` kjøres for hånd (`pnpm e2e:ekte`, `wkwebview.swift`).
+  if (/^(docs|ui\/unit|ui\/e2e-ekte)\//.test(path)) continue;
   if (WEB_ONLY.test(path) || WEB_TOO.test(path)) web = true;
   if (WEB_ONLY.test(path)) continue;
   if (/^ui\/e2e\/.+\.test\.mjs$/.test(path) && existsSync(resolve("..", path))) {

@@ -4,6 +4,7 @@
 import { ENGINE_PANIC, FILE_COMMANDS, FILE_READS, type Command } from "../generated/contract";
 import type { EngineError } from "../generated/dto";
 import { errorText, t } from "../i18n";
+import { sharedMemory } from "../python/shared";
 import { warnUser } from "../state/toast";
 import {
   ACCEPT,
@@ -40,8 +41,8 @@ import {
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
 const ENGINE_URL = new URL("engine/", document.baseURI).href;
 
-/** Plass 0: jobben som er avbrutt. SharedArrayBuffer krever at siden er cross-origin-isolert. */
-const cancelBuffer = globalThis.crossOriginIsolated ? new SharedArrayBuffer(4) : null;
+/** Plass 0: jobben som er avbrutt. Delt minne krever at siden er cross-origin-isolert. */
+const cancelBuffer = sharedMemory(4);
 const cancelFlag = cancelBuffer ? new Int32Array(cancelBuffer) : null;
 
 /** Kan en lang utregning avbrytes? Bare når siden er isolert (se `serve-web.mjs`). */

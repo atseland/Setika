@@ -36,8 +36,9 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   filvelgeren og lagrer nedlastingene i arbeidsmappen. Playwright kan ikke styre dialogene til File
   System Access, så harnessen tar API-et bort, og testene går reserveveien til Firefox og Safari.
   Testene under «File System Access (B19)» i `web.test.mjs` setter inn velgere og filer i minnet.
-- `e2e/web-lagring.test.mjs` prøver lagringen per fane (se «Lagring per fane»): omlasting, to faner,
-  lukking med bekreftelse og krasj, i Chromium og WebKit.
+- `e2e/web-lagring.test.mjs` prøver lagringen per fane (se «Lagring per fane»): omlasting, ny lasting
+  av samme adresse, to faner, lukking med bekreftelse og krasj, i Chromium og WebKit.
+- `ui/e2e-ekte/wkwebview.swift` er en prøve i WKWebView (se «Safe Exam Browser»). Kjøres for hånd.
 - Tester som prøver noe webappen ikke har, er merket med `webSkip(grunn)` fra harness.
   Hoppet over: verktøybiblioteket i datamappen og lagring over en fil (`files.test.mjs`), to tester av
   lagring og ny åpning (bildetekst; utsnitt og paneler, `settings.test.mjs`) som venter på tittelen fra
@@ -122,7 +123,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   `ui/src/document/files.ts`). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
   oppgavebytte eller en ny motor gjør det ikke. En ny Ctrl+S mens spørsmålet står, starter ingen ny
   nedlasting. I testene svarer `harness.mjs` ja selv, med mindre testen svarer (`answerDownloads`).
-- **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
+- **PDF av besvarelsen** (ikke i Safe Exam Browser, se der): nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
   skriver ut (`delivery.css`). «Eksporter PDF …» spør først med en dialog («Lagre som PDF») som sier at
   eleven skal velge «Lagre som PDF» som skriver; Avbryt og Esc gjør ingenting, «Åpne utskriftsdialogen»
   fortsetter (`pdfHint` i `ui/src/answers/delivery.ts`, T3-C-5, W20, forslag fra implementereren). Siden får ikke vite om brukeren lagret, så den melder ikke
@@ -160,6 +161,7 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 | IndexedDB `setika-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
 | Web Lock `setika-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
 | `localStorage` `setika.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
+| `sessionStorage` `setika.left` | Historikkens lengde og stien da siden sist ble forlatt (se «Samme adresse på nytt»). |
 | `localStorage` `setika.hidden.<nøkkel>` | Kopien er gjenopprettet eller forkastet i en annen fane: den tilbys ikke mer. Verdien er kopiens `savedAt`, så en nyere kopi tilbys igjen. Fanen som eier kopien, fjerner merket når den tar den tilbake. |
 
 *Valget:* IndexedDB alene har ingen fanebinding. `sessionStorage` alene har fanebindingen, men
@@ -171,9 +173,17 @@ annen fane kan tilby etter krasj.
 **Hver start (`openTab`):** har fanen en id i `sessionStorage`, venter siden inntil 2 s på låsen. Får
 den den, beholder fanen id-en og tar kopiene tilbake uten dialog når siden ikke har markør (den sa aldri
 fra at den ble forlatt: krasj, eller en fane nettleseren la bort), ved omlasting (navigasjonstypen
-`reload`) og når `document.wasDiscarded` er sann. Ellers (lukket fane åpnet igjen, navigert bort og
-tilbake) slettes kopiene, og ingenting vises. Uten id, eller når en annen side holder låsen
-(duplisert fane), lages ny id.
+`reload`), når `document.wasDiscarded` er sann, og når samme adresse lastes på nytt i fanen (under).
+Ellers (lukket fane åpnet igjen, navigert bort og tilbake) slettes kopiene, og ingenting vises. Uten
+id, eller når en annen side holder låsen (duplisert fane), lages ny id.
+
+**Samme adresse på nytt (`sameAddressAgain`, forslag):** Safe Exam Browsers omlasting er `load(url)`,
+og det Enter i adressefeltet gjør, er det samme: nettleseren melder `navigate`, ikke `reload`, og før
+ble kopien da slettet. Den tas nå tilbake når markøren er fersk (under 60 s), stien er den samme, og
+historikken har høyst fått ett innslag til siden siden ble forlatt (`sessionStorage` `setika.left`,
+skrevet i `pagehide`). Går eleven til en annen side og tilbake, har den fått to. En lukket fane som
+åpnes igjen innen 60 s *og* melder `navigate` (ikke `back_forward`), får arbeidet tilbake; det er ikke
+prøvd hva de ekte nettleserne melder.
 
 **Kopier fra faner uten lås og uten markør** er *forlatte*: fanen har krasjet, eller nettleseren har
 lagt den bort for å spare minne (Memory Saver), og da kan eleven fortsatt ha den åpen. Derfor sletter
@@ -232,6 +242,85 @@ og flyttinger som feiler og fullt `localStorage`. **Ikke prøvd:** ekte nettlese
 slås av, en fane nettleseren selv legger bort (Memory Saver, iPad; `document.wasDiscarded` er bare
 simulert), Safaris 7-dagersregel, Firefox, ekte full kvote, og utseendet til de to nye dialogene i en
 ekte nettleser.
+
+## Safe Exam Browser
+
+Webappen skal virke i [Safe Exam Browser](https://safeexambrowser.org) (SEB) på macOS og iOS. SEB er
+**ikke prøvd**: den tar over maskinen i kioskmodus og er ikke installert her. Det som står under, er
+lest i SEB-kilden (seb-mac, `71228001`, 2026-12-02), merket **[kode]**, eller prøvd i en WKWebView på
+`127.0.0.1`, merket **[kjørt]**. Eksamensmodus i Setika er fortsatt av ([eksamensmodus.md](eksamensmodus.md)).
+
+**WKWebView-prøven** (`ui/e2e-ekte/wkwebview.swift`, 2026-12-16, macOS 27.2, standard
+`WKWebViewConfiguration`, `serve:web`; med og uten `window.SafeExamBrowser`, med samme resultat).
+Dette er ikke SEB. **[kjørt]**
+
+| | Før rettingene | Etter |
+|---|---|---|
+| `crossOriginIsolated` | `true` | `true` |
+| `typeof SharedArrayBuffer` | `function` | `function` |
+| Appen kommer opp og regner `1+1` | ja | ja |
+| Radene etter `load(url)` (SEBs omlasting: `navigate`, `history.length` 1 før og etter) | **borte** | står |
+| `window.print()` | returnerer, kaster ikke, ingen `beforeprint`, ingen dialog | uendret |
+
+`window.print()` uten dialog gjelder en WKWebView uten egen utskriftshåndtering, som SEB (under).
+En WKWebView uten global `SharedArrayBuffer` (som i Tauri, [python-spike-tauri.md](python-spike-tauri.md))
+ble ikke sett her. Det er prøvd i Chromium med `SharedArrayBuffer` slettet: før rettingen lot motoren
+seg ikke laste, nå brukes delt WebAssembly-minne, og avbryt virker (`web.test.mjs`).
+
+**Hva Setika gjør under SEB** (SEB kjennes på `window.SafeExamBrowser`, `ui/src/shared/seb.ts`):
+
+- **Reload og Cmd+R** gir arbeidet tilbake, som en omlasting (se «Samme adresse på nytt»). SEB kaller
+  `load(url)`, ikke `reload` (`SEBAbstractModernWebView.swift`) **[kode]**.
+- **«Back to Start»** (vises når `restartExamURL` eller `restartExamUseStartURL` er satt) laster
+  adressen i samme visning **[kode]**. Peker den på Setika, blir arbeidet med, som ved Reload. Ikke
+  prøvd.
+- **Ingen andres kopier tilbys.** SEB tømmer cookies, SessionStorage og diskcache ved start, ved
+  avslutning og mellom økter (`resetAllCookies`, `examSessionClearCookiesOnStart/End`, begge `YES`
+  som standard), men **ikke** IndexedDB eller localStorage **[kode]**. Kopien til forrige elev ligger
+  der fortsatt (til den er 1 dag gammel), så under SEB brukes bare kopien til fanens egen id, og
+  dialogen «Gjenopprette arbeid?» vises aldri. Prisen: krasjer eller avsluttes SEB, får eleven heller
+  ikke tilbake sitt eget arbeid. Eleven bør lagre underveis.
+- **PDF og utskrift** gir en melding i stedet for ingenting: «Safe Exam Browser kan ikke skrive ut
+  eller lage PDF av besvarelsen. Lagre den med «Lagre» i Arkiv, så får du en .setika-fil.» Gjelder
+  «Eksporter PDF …» og «Skriv ut» i innstillingsutskriften og konstruksjonsprotokollen. SEB har ingen
+  utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**.
+
+**Hva som virker, og hva det krever:**
+
+| Funksjon | Krav | Merke |
+|---|---|---|
+| CAS, grafikk, 3D, regneark, Python | Serveren sender COOP og COEP (Python og avbryt) | [kjørt] i WKWebView bare CAS; resten ikke prøvd |
+| Lagre og eksport (nedlasting) | `allowDownUploads` og `allowDownloads` (begge `YES` som standard). Filen går til `downloadDirectoryOSX` (`~/Downloads`); på iOS til appens dokumentmappe | [kode], ikke prøvd |
+| Åpne og importere, macOS | `allowDownUploads` = `YES`, `allowUploads` = `YES` (standard `NO`), `allowOpenAndSavePanel` = `YES` (standard `NO`). La `chooseFileToUploadPolicy` være standard (brukeren velger). Uten dem får eleven SEBs eget varsel | [kode] |
+| Åpne og importere, iOS | `allowDownUploads` = `YES`, `allowUploadsiOS` = `YES` (standard `NO`) | [kode] |
+| Omlasting | `browserWindowAllowReload` (`YES` som standard) | [kode] |
+| Nedlasting med URL-filter | `URLFilterEnable` er `NO` som standard. Med filteret på stoppes adresser som ikke er tillatt, trolig også nedlastingens `blob:` | [kode], ikke prøvd |
+| Moderne WebView | `browserWindowWebView` = `3` (ForceModern). Standard på macOS er `2`, som med `sendBrowserExamKey` = `YES` kan gi den gamle WebView-en | [kode] |
+| Høyreklikk | Sperret på macOS (`enableRightMouseMac` = `NO`); `YES` slår det på | [kode] |
+| Utklippstavle | Privat i SEB (`enablePrivateClipboard` = `YES`): tekst kan ikke limes inn utenfra | [kode] |
+
+**Virker ikke:** PDF av besvarelsen og utskrift på papir. Besvarelsen leveres som `.setika`-fil.
+(«Eksporter grafikk» som PDF er en nedlasting motoren lager, og går samme vei som annen eksport.)
+
+**Anbefalte innstillinger for den som setter opp eksamen:**
+
+```
+browserWindowWebView            3     (ForceModern)
+allowDownUploads                YES
+allowDownloads                  YES
+allowUploads                    YES   (macOS)
+allowUploadsiOS                 YES   (iOS)
+allowOpenAndSavePanel           YES   (macOS)
+useTemporaryDownUploadDirectory NO    (standard; en midlertidig mappe slettes av SEB, med besvarelsen)
+browserWindowAllowReload        YES
+URLFilterEnable                 NO    (eller prøv nedlasting med filteret før eksamen)
+```
+
+Prøv hele løypa (skriv, Lagre, Åpne, Reload) i den oppsatte SEB-en før elevene får den.
+
+**Ikke prøvd:** SEB selv, på macOS eller iOS; Windows-SEB (en annen motor, ikke i dette kildetreet);
+hosting over https med COOP og COEP (uten dem virker ikke Python eller avbryt); hva SEB gjør når
+WebKit-prosessen til siden krasjer.
 
 ## Virker ikke (fase 1)
 

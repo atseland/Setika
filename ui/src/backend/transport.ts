@@ -7,6 +7,8 @@ import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "../generated/contract
 import type { Commands } from "../generated/commands";
 import type { EngineError, SurfaceKind } from "../generated/dto";
 import { errorText, t } from "../i18n";
+import { inSeb } from "../shared/seb";
+import { warnUser } from "../state/toast";
 import { carriedThroughQueues, serial } from "./queue";
 import { ENGINE_NOT_RESTARTED, ENGINE_UNAVAILABLE } from "../web/protocol";
 import { type Dropped, fileAccess } from "../web/files";
@@ -407,6 +409,10 @@ export const openLaunchedFile = (): Promise<{ done: boolean }> =>
 export const forgetLaunchedFile = (): Promise<void> =>
   inApp ? reported(invoke<void>("forget_launched")) : Promise.resolve();
 
-/** Vis systemets utskriftsdialog. */
-export const printPage = (): Promise<void> =>
-  inApp ? invoke<void>("print_page") : Promise.resolve(window.print());
+/** Vis systemets utskriftsdialog. SEB har ingen, og sier ikke fra selv. */
+export const printPage = (): Promise<void> => {
+  if (inApp) return invoke<void>("print_page");
+  if (inWeb && inSeb()) warnUser(() => t("web.seb.noPrint"));
+  else window.print();
+  return Promise.resolve();
+};

@@ -59,12 +59,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Last siden i en fane: `session` er fanens sessionStorage, `type` hvordan siden ble nådd. */
-async function load({ session = storage(), type = "navigate", wasDiscarded = false } = {}) {
+/**
+ * Last siden i en fane: `session` er fanens sessionStorage, `type` hvordan siden ble nådd og
+ * `length` historikkens lengde.
+ */
+async function load({
+  session = storage(),
+  type = "navigate",
+  wasDiscarded = false,
+  length = 1,
+} = {}) {
   vi.resetModules();
   const listeners = {};
   const own = new Set();
   vi.stubGlobal("sessionStorage", session);
+  vi.stubGlobal("history", { length });
+  vi.stubGlobal("location", { pathname: "/" });
   vi.stubGlobal("document", { wasDiscarded });
   vi.stubGlobal("addEventListener", (event, listener) => (listeners[event] = listener));
   vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type }]);
@@ -136,14 +146,49 @@ describe("lukket fane og omlasting", () => {
   });
 
   it("en lukket fane som åpnes igjen, viser ingenting, og kopien slettes", async () => {
-    for (const type of ["back_forward", "navigate"]) {
+    for (const [type, after] of [
+      ["back_forward", 0],
+      ["navigate", HOUR],
+    ]) {
       const first = await working(type);
       await first.close();
+      later += after;
       const again = await load({ session: first.session, type });
       assert.deepEqual(again.resumed, [], type);
       assert.deepEqual(again.orphans, [], type);
       assert.deepEqual(await titles(), [], type);
     }
+  });
+
+  // Safe Exam Browser (`load(url)`) og Enter i adressefeltet melder `navigate`.
+  it("samme adresse lastet på nytt i fanen tar kopien tilbake", async () => {
+    for (const length of [1, 2]) {
+      const first = await working(`${length}`);
+      await first.close();
+      const again = await load({ session: first.session, length });
+      assert.deepEqual(
+        again.resumed.map((record) => record.copy.title),
+        [`${length}`],
+      );
+      await again.close();
+    }
+  });
+
+  it("til en annen side og tilbake er ingen ny lasting av samme adresse", async () => {
+    const first = await working("a");
+    await first.close();
+    const again = await load({ session: first.session, length: 3 });
+    assert.deepEqual(again.resumed, []);
+    assert.deepEqual(await titles(), []);
+  });
+
+  // H8: SEB tømmer sessionStorage, men ikke IndexedDB, mellom to elever.
+  it("under Safe Exam Browser tilbys ingen andre faners kopier", async () => {
+    await (await working("a")).crash();
+    vi.stubGlobal("SafeExamBrowser", {});
+    const page = await load();
+    assert.deepEqual([page.orphans, page.removed], [[], 0]);
+    assert.deepEqual(await titles(), ["a"]);
   });
 
   it("markøren står til kopien er slettet, så en sletting som feiler, ikke gir et «krasj»", async () => {
