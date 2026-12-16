@@ -5,7 +5,7 @@ use skolecas_api::{
     CasMode, CasResult, CasRowDto, CellKind, DrawItem, InputResult, ObjectPatch, PythonSeries,
     PythonSeriesDto, SeriesKind, Session, Viewport,
 };
-use skolecas_geo::Sliders;
+use skolecas_geo::{Sliders, TextPiece};
 
 fn eval(s: &mut Session, row: usize, text: &str) -> CasRowDto {
     match s.cas_eval(row, text, CasMode::Exact) {
@@ -519,6 +519,7 @@ fn cell(s: &mut Session, text: &str) -> (CellKind, String) {
 #[test]
 fn a_cell_reads_the_hidden_name_as_an_unknown_name() {
     let mut s = with_slider();
+    // `#NAVN?` for alle; `=Sum(b_r1, 1)` gir derimot `#TALL`, siden geo regner `Sum` selv.
     for formula in ["=a_r1", "=a_r1+1", "=a_r1(2)", "=Sum(a_r1, 1)", "=sqrt(a_r1)", "=x(a_r1)"] {
         assert_eq!(cell(&mut s, formula), (CellKind::Error, "#NAVN?".into()), "{formula}");
     }
@@ -633,4 +634,15 @@ fn the_slider_of_a_curve_point_is_hidden_too() {
         CasResult::Ok { row } => row.error.expect("ukjent navn"),
     };
     assert_eq!(error.code, "unknownName");
+}
+
+/// `%navn` i en tekst tolkes for seg: det skjulte navnet leses som `b_r1`, uten verdi.
+#[test]
+fn a_text_does_not_read_the_hidden_slider() {
+    let s = with_slider();
+    let c = s.construction();
+    for source in ["%a_r1", "%a_r1(2)"] {
+        let unread = TextPiece::Literal(source.to_owned());
+        assert!(c.text_pieces(source).contains(&unread), "{source}: {:?}", c.text_pieces(source));
+    }
 }

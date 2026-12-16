@@ -91,10 +91,11 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   a11y-lista, Forklaring, navneforslag) har `a`, ikke `a_r1` (`Display` i `row_sliders.rs`);
   radgliderne står ikke i `Session::objects()`, bare i `CasRowDto::row_sliders`. Unntaket er
   dialogen for eget verktøy (V21 i `gjenstar.md`).
-- **Skjulte navn kan ikke skrives (V21).** `Construction::hidden_name_in` er det ene stedet: tekst
+- **Skjulte navn kan ikke skrives (V21, agentens forslag, W42).** `names_row_slider` i geo avgjør det: tekst
   eleven skriver (CAS-raden, egenskapsfeltene og andre felt gjennom `Construction::parse`) gir
   `unknownName` når den bruker eller definerer `a_r1`, egne verktøy tar det ikke som argument
-  (`find_written`), og en celle leser det som ukjent (`#NAVN?`, `CellEnv` i `skolecas-geo/sheet.rs`).
+  (`find_written`), og en celle (`#NAVN?`, `CellEnv` i `skolecas-geo/sheet.rs`) og `%a_r1` i en tekst
+  leser det som ukjent.
   Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei til
   figuren utenom «Send til grafikk», som lager navn uten understrek.
 - **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
