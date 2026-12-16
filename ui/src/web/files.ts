@@ -9,7 +9,7 @@ import type { WebFile } from "./protocol";
  */
 export const ACCEPT: Partial<Record<Command, string>> = {
   open: ".setika",
-  customtool_import: ".skverktøy",
+  customtool_import: ".setikaverktøy",
   sheet_import_csv: ".csv,.tsv,.txt,.xlsx",
   python_open_file: ".py,.csv,.txt,.tsv,.json,.dat",
 };

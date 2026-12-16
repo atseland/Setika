@@ -1,4 +1,4 @@
-//! Verktøyfilen `.skverktøy`: en zip-fil med `tools.json` og `README.txt`, til å dele egne
+//! Verktøyfilen `.setikaverktøy`: en zip-fil med `tools.json` og `README.txt`, til å dele egne
 //! verktøy mellom dokumenter og maskiner. Selve verktøyene tolkes ikke her.
 
 use setika_expr::msg;
@@ -12,7 +12,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::{DocError, Language};
 
 /// Filendelsen, uten punktum.
-pub const TOOL_EXTENSION: &str = "skverktøy";
+pub const TOOL_EXTENSION: &str = "setikaverktøy";
 /// Største verktøyfil som leses, før og etter utpakking.
 pub const MAX_TOOL_BYTES: u64 = 4 * 1024 * 1024;
 

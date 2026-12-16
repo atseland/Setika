@@ -824,7 +824,7 @@ så lagring, angring og navnebytte følger med.
   kallet må stå alene. Navnet kan ikke være en innebygd kommando. Verktøyene står ikke i
   `commands_help`-registeret; autoforslagene merker dem `tool`.
 - **Lagring:** dokumentets verktøy i `customTools` i `.setika`, appens bibliotek i `tools.json` i
-  datamappen, deling som `.skverktøy` (zip med `tools.json`). Dokumentets går foran bibliotekets.
+  datamappen, deling som `.setikaverktøy` (zip med `tools.json`). Dokumentets går foran bibliotekets.
   Verktøyendringer er ikke i angreloggen. Under eksamen er biblioteket skjult og import sperret.
 - **Animasjonseksport** (`animate`, `raster`): tegnelisten rasteriseres i Rust med `tiny-skia` (uten
   SIMD) og medfølgende skrifter ([lisenser](lisenser-skrifter.md)); `raster.rs` og `svg.rs` er hver

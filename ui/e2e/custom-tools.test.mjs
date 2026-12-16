@@ -165,9 +165,9 @@ describe("Egendefinerte verktøy og animasjonseksport", () => {
     const box = t.dialog("Administrer verktøy");
     await box.getByText("MinNormal(A, B)").waitFor();
     await accessible("Administrer verktøy");
-    await t.rpc("test_set_dialog_path", { name: "min.skverktøy" });
+    await t.rpc("test_set_dialog_path", { name: "min.setikaverktøy" });
     await box.getByRole("button", { name: "Eksporter verktøyet MinNormal" }).click();
-    const file = join(t.work, "min.skverktøy");
+    const file = join(t.work, "min.setikaverktøy");
     await t.until(() => existsSync(file), "verktøyfilen");
     assert.equal(readFileSync(file).subarray(0, 2).toString(), "PK");
     await box.getByRole("button", { name: "Slett verktøyet MinNormal" }).click();

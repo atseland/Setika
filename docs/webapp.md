@@ -112,7 +112,7 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   med samme feil uten å starte nye workere; `engine.crashed` («Du kan arbeide videre») brukes bare
   når en motor som virket, stopper (`unavailable` i `ui/src/web/engine.ts`).
 - **Lagre og Lagre som uten File System Access, og all eksport** (prøvd: `.setika`, SVG, PNG, grafikk
-  som PDF, Markdown og CSV): nedlasting under navnet motoren foreslår. GIF og `.skverktøy` går samme vei, men er ikke prøvd.
+  som PDF, Markdown og CSV): nedlasting under navnet motoren foreslår. GIF og `.setikaverktøy` går samme vei, men er ikke prøvd.
   Siden får ikke vite om nedlastingen ble lagret. Etter hver lagring av dokumentet (Lagre, Lagre
   som, Ctrl+S og Lagre i spørsmålet før Ny eller Åpne) spør siden derfor «Ble filen lagret?», og
   «Lagret «…».» vises først etter ja (R2-WEB, L1-G-1). Fra nedlastingen starter, regnes dokumentet

@@ -221,7 +221,7 @@ impl FileChooser for Chosen {
 #[test]
 fn the_library_and_tool_files_carry_tools_between_documents() {
     let dir = folder("library");
-    let file = dir.join("minnormal.skverktøy");
+    let file = dir.join("minnormal.setikaverktøy");
     let mut host = Host::new(Some(dir.clone()));
     with_tool(&mut host, true);
     let host = Mutex::new(host);

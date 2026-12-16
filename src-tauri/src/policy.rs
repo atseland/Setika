@@ -10,7 +10,7 @@ pub(crate) type Filter = (&'static str, &'static [&'static str]);
 
 pub(crate) const FILTER: Filter = ("Setika", &["setika"]);
 pub(crate) fn tool_filter(language: Language) -> Filter {
-    (language.pick("Setika-verktøy", "Setika-verktøy", "Setika tools"), &["skverktøy"])
+    (language.pick("Setika-verktøy", "Setika-verktøy", "Setika tools"), &["setikaverktøy"])
 }
 pub(crate) const CSV_FILTER: Filter = ("CSV", &["csv", "tsv", "txt"]);
 /// Programmet og filene ved siden av det i Python-delappen.
@@ -31,7 +31,7 @@ pub(crate) fn filter(suggested: &str, language: Language) -> Filter {
         Some("txt") => (language.pick("Tekst", "Tekst", "Text"), &["txt"]),
         Some("gif") => ("GIF", &["gif"]),
         Some("zip") => ("ZIP", &["zip"]),
-        Some("skverktøy") => tool_filter(language),
+        Some("setikaverktøy") => tool_filter(language),
         _ => FILTER,
     }
 }
@@ -56,7 +56,7 @@ mod tests {
             ("a – eksamenslogg.txt", "txt"),
             ("a.gif", "gif"),
             ("a.zip", "zip"),
-            ("verktøy.skverktøy", "skverktøy"),
+            ("verktøy.setikaverktøy", "setikaverktøy"),
             ("uten endelse", "setika"),
         ] {
             assert_eq!(filter(name, Language::Nb).1, [extension], "{name}");
@@ -67,7 +67,7 @@ mod tests {
     fn the_filter_names_follow_the_language() {
         assert_eq!(filter("a.txt", Language::Nb).0, "Tekst");
         assert_eq!(filter("a.txt", Language::En).0, "Text");
-        assert_eq!(filter("v.skverktøy", Language::En).0, "Setika tools");
+        assert_eq!(filter("v.setikaverktøy", Language::En).0, "Setika tools");
         assert_eq!(tool_filter(Language::Nn).0, "Setika-verktøy");
     }
 }
