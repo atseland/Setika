@@ -245,12 +245,9 @@ pub(super) fn pass(
                     written_as.clone()
                 };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
-                let shown: Vec<Option<Expr>> = results
-                    .iter()
-                    .zip(&traces)
-                    .map(|(r, t)| t.counted.clone().or_else(|| r.clone()))
-                    .collect();
-                let full = substitute(&asked, &shown);
+                let full = substitute(&asked, |i| {
+                    traces.get(i)?.counted.as_ref().or_else(|| results.get(i)?.as_ref())
+                });
                 counted_form = full.clone().filter(|e| !skolecas_cas::counted_names(e).is_empty());
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));

@@ -448,6 +448,10 @@ fn point_function_latex(expr: &Expr) -> Option<String> {
     skolecas_expr::parametric_latex(name, function.param, function.coordinates, function.domain)
 }
 
+// Teller til testen av lange kjeder: ingen tid, bare antall besøk.
+#[cfg(test)]
+thread_local!(static ANCESTORS_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
 /// Verdien og alt den bygger på er skrevet inn, så den kan regnes eksakt.
 pub(crate) fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool {
     let mut stack: Vec<ObjectId> = object.parents().to_vec();
@@ -456,6 +460,8 @@ pub(crate) fn written_all_the_way(c: &Construction, object: &GeoObject) -> bool 
         if !seen.insert(id) {
             continue;
         }
+        #[cfg(test)]
+        ANCESTORS_VISITED.set(ANCESTORS_VISITED.get() + 1);
         let Some(parent) = c.get(id) else { return false };
         // Målinger i rommet regnes numerisk.
         if !matches!(parent.definition, Source::Expression(_)) || parent.kind.is_space() {
@@ -538,10 +544,16 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
     let value = &*c.scalar_form(value);
     let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
     let source = if object.kind == ObjectKind::Number {
-        if !object.value.is_defined() || !written_all_the_way(c, object) {
+        if !object.value.is_defined() {
             return None;
         }
-        symbolic::expand(&asked, &symbolic::lookup(c)).ok()?
+        // `expand` først: den stopper på en fast dybde, mens `written_all_the_way` går hele
+        // kjeden av forfedre, som for hvert objekt i en lang kjede blir kvadratisk.
+        let expanded = symbolic::expand(&asked, &symbolic::lookup(c)).ok()?;
+        if !written_all_the_way(c, object) {
+            return None;
+        }
+        expanded
     } else {
         asked
     };
@@ -562,6 +574,28 @@ mod tests {
 
     fn definition(value: &str) -> Definition {
         Definition::plain(None, parse(value).unwrap())
+    }
+
+    /// En kjede (`a_1 = a_0 + 1` …) gir ikke en vandring gjennom hele forhistorien for hvert
+    /// objekt.
+    #[test]
+    fn a_long_chain_does_not_walk_all_ancestors_for_each_number() {
+        const LENGTH: usize = 100;
+        let mut s = crate::session::Session::new();
+        crate::test_support::eval(&mut s, "a_0 = 1");
+        for k in 1..LENGTH {
+            crate::test_support::eval(&mut s, &format!("a_{k} = a_{} + 1", k - 1));
+        }
+        let c = s.construction();
+        assert_eq!(c.len(), LENGTH);
+        let cas = SymbolicCas::default();
+        ANCESTORS_VISITED.set(0);
+        for object in c.objects() {
+            crate::object::dto(c, object, &cas);
+        }
+        // Kvadratisk ville vært rundt 5000, `expand` stopper etter rundt 500.
+        let visited = ANCESTORS_VISITED.get();
+        assert!(visited < 10 * LENGTH, "{visited} besøk");
     }
 
     /// Bare definisjonene svaret bygger på, avgjør om det huskes; også gjennom andre.

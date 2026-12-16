@@ -331,7 +331,7 @@ fn collect(
         // `Tangentvektor(r, A)` i et punkt på kurven bruker punktets parameter (B27).
         let at_point = tangent_at_point(&expr, rows, index + 1, c, true);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
-        let full = substitute(asked, &built).map(|full| match full {
+        let full = substitute(asked, |i| built.get(i)?.as_ref()).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let hidden = |n: &str| params.iter().flatten().any(|p| p == n);

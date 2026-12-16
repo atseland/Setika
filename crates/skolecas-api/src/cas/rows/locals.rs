@@ -242,6 +242,12 @@ pub(super) fn advance(
     redefined
 }
 
+/// Navnene i figuren slik radene ser den ([`Locals::figure`]). Uavhengig av radnummeret, så de
+/// som bare trenger den, slipper å tolke radene over ([`locals_before`]).
+pub(super) fn figure_context(rows: &[Row], c: &Construction) -> std::sync::Arc<ParseContext> {
+    Locals::start(rows, c).figure
+}
+
 /// Det rad `row` (fra 1) ser av radene over seg.
 pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Locals {
     let mut locals = Locals::start(rows, c);

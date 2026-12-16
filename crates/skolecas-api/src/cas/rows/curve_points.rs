@@ -3,7 +3,7 @@
 //! gliderens grenser følger kurven, og `Tangentvektor(r, A)` i et slikt punkt. Hvilke grenser en
 //! kurve gir, hvilke punkter som kan dras og hvor de havner, eier geo (`curve_point`).
 
-use super::locals::locals_before;
+use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::references::rewrite;
 use super::row::Row;
@@ -39,8 +39,7 @@ pub(crate) fn curve_point(
     if engine::command_of(mode).is_some() {
         return None;
     }
-    let locals = locals_before(rows, row, c);
-    let parsed = c.parse_over(&locals.figure, input).ok()?;
+    let parsed = c.parse_over(&figure_context(rows, c), input).ok()?;
     let call = match &parsed {
         Expr::Assign { params: None, .. } => parsed.assigned_value()?,
         other => other,
@@ -111,8 +110,7 @@ pub(crate) fn place_slider(
 
 /// `Punkt(f(x))`, eventuelt med navn: kurven `f` og argumentet `x`.
 fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
-    let locals = locals_before(rows, row, c);
-    let parsed = c.parse_over(&locals.figure, &rows.get(row - 1)?.input).ok()?;
+    let parsed = c.parse_over(&figure_context(rows, c), &rows.get(row - 1)?.input).ok()?;
     let call = match &parsed {
         Expr::Assign { params: None, .. } => parsed.assigned_value()?,
         other => other,
