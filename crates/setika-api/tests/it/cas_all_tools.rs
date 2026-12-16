@@ -88,6 +88,10 @@ fn cases() -> Vec<Case> {
         valued("circleRadius", &[(0.0, 0.0)], "3"),
         case("circle3", TRIANGLE),
         case("angle", RIGHT),
+        Case {
+            setup: vec![LINE_X, ("line", &[(-4.0, -4.0), (4.0, 4.0)], None)],
+            ..case("angle", &[(3.0, 0.0), (2.0, 2.0)])
+        },
         case("distance", &[(0.0, 0.0), (3.0, 4.0)]),
         Case { setup: vec![TRI], ..case("area", &[(2.0, 1.5)]) },
         Case {

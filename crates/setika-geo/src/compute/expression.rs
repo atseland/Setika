@@ -69,7 +69,8 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
             (from < to).then_some(GeoValue::Curve { from, to })?
         }
         (ObjectKind::Angle, _) => {
-            GeoValue::Angle(AngleValue { radians: radians(env.state(), eval(expr)?), arc: None })
+            let arc = expression::lines_arc(env.state(), expr);
+            GeoValue::Angle(AngleValue { radians: radians(env.state(), eval(expr)?), arc })
         }
         _ => GeoValue::Number(eval(expr)?),
     })
