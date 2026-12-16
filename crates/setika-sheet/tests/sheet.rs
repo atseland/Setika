@@ -553,6 +553,32 @@ fn exam_formulas_and_intervals() {
     assert!(matches!(s.value(at("A1")), Value::Interval(_, -2., 4.)));
 }
 
+/// E44 (2): et intervall med desimalkomma blir ikke stille tekst, men en melding om punktum.
+#[test]
+fn intervals_with_a_decimal_comma_are_errors() {
+    for raw in ["[0,5, 1>", "[1, 2,5>", "[0,5; 1>", "[0,5;1,5]", "<1,5, 2]"] {
+        let s = sheet(&[("A1", raw)]);
+        assert_eq!(code(&s, "A1"), "#SYNTAKS", "{raw}");
+    }
+    // Uten desimalkomma: tekst eller intervall som før.
+    let s = sheet(&[("A1", "[1, 2, 3]"), ("A2", "[0.5; 1>"), ("A3", "[1, 2>")]);
+    assert!(matches!(s.value(at("A1")), Value::Text(_)));
+    assert!(matches!(s.value(at("A2")), Value::Interval(_, 0.5, 1.)));
+    assert!(matches!(s.value(at("A3")), Value::Interval(_, 1., 2.)));
+}
+
+/// E44 (1) og (4): prosent i en betingelse, og desimalkomma med prosenttegn.
+#[test]
+fn percent_in_criteria_and_comma_numbers() {
+    let data = [("A1", "40%"), ("A2", "60%"), ("A3", "0.7")];
+    assert_eq!(eval("=AntallHvis(A1:A3; \">50%\")", &data), Value::Number(2.0));
+    assert_eq!(eval("=AntallHvis(A1:A3; \"40%\")", &data), Value::Number(1.0));
+    assert_eq!(eval("=AntallHvis(A1:A3; \"<=0.4\")", &data), Value::Number(1.0));
+    assert_eq!(setika_sheet::comma_number("25,5%").as_deref(), Some("25.5%"));
+    assert_eq!(setika_sheet::comma_number(" 2,5 ").as_deref(), Some("2.5"));
+    assert_eq!(setika_sheet::comma_number("25%"), None);
+}
+
 #[test]
 fn review_percent_reentry() {
     let mut s = Sheet::new();

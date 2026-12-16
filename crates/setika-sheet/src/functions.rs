@@ -12,7 +12,7 @@ use crate::error::CellError;
 use crate::formula::range_of;
 use crate::refs::{CellRange, CellRef};
 use crate::scan::RANGE;
-use crate::sheet::{Sheet, Value, parse_number};
+use crate::sheet::{Sheet, Value, parse_percent};
 use crate::statistics::{Comparison, approx};
 use setika_num::exact::{self, Exact};
 
@@ -483,7 +483,8 @@ impl<'a> Scope<'a> {
         let (comparison, wanted) = match self.operand(criterion)? {
             Operand::Text(t) => {
                 let (comparison, rest) = split_criterion(&t);
-                match parse_number(rest) {
+                // `">50%"` er 0.5, slik en celle med 50% er (E44 (1)).
+                match parse_percent(rest) {
                     Some(v) => (comparison, Operand::Number(v)),
                     None if matches!(comparison, Comparison::Equal | Comparison::Unequal) => {
                         (comparison, Operand::Text(rest.to_owned()))

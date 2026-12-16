@@ -288,3 +288,18 @@ fn kept_as_text(count: usize) -> Result<(), ErrorDto> {
     }
     Err(msg!("decimalCommaCells", count = count).into())
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::Session;
+
+    /// E44 (4): `25,5%` limt inn eller skrevet gir varselet om desimalkomma, ikke stille tekst.
+    #[test]
+    fn a_percent_with_a_decimal_comma_gets_the_warning() {
+        let mut session = Session::new();
+        let pasted = session.sheet_paste("A1", "25,5%\t3").unwrap_err();
+        assert_eq!(pasted.code, "decimalCommaCells");
+        let typed = session.sheet_set("A2", "25,5%").unwrap_err();
+        assert_eq!(typed.code, "decimalComma");
+    }
+}
