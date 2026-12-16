@@ -190,6 +190,17 @@ impl Sheet {
         self.cells.get(&c).map_or("", |cell| &*cell.input)
     }
 
+    /// Inndataene med åpne ender skrevet ut (`C2:C` blir `C2:C$9999`), for program som bare kjenner
+    /// områder med to celler, som Excel.
+    pub fn input_with_closed_ranges(&self, c: CellRef) -> String {
+        match self.cells.get(&c).map(|cell| &cell.content) {
+            Some(Content::Formula(f)) if crate::scan::has_open_end(&f.pieces) => {
+                format!("={}", crate::scan::source(&crate::scan::closed(&f.pieces)))
+            }
+            _ => self.input(c).to_owned(),
+        }
+    }
+
     pub fn value(&self, c: CellRef) -> &Value {
         self.cells.get(&c).map_or(&EMPTY, |cell| &cell.value)
     }

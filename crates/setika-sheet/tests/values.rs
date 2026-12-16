@@ -92,6 +92,28 @@ fn lower_case_and_open_ended_columns_are_ranges() {
     assert_eq!(shown("=Sum(C1:C3)", &data), "6.5");
 }
 
+// Rettingsrunde R1: en åpen slutt (`C2:C`) blir åpen når rader slettes eller settes inn, så en
+// verdi i siste rad er med; en skrevet sluttcelle flytter seg som før.
+#[test]
+fn an_open_end_stays_open_when_rows_are_deleted_or_inserted() {
+    let mut s = sheet(&[("C2", "2"), ("C9999", "5"), ("D1", "=Sum(C2:C)"), ("E1", "=Sum(C:C)")]);
+    s.delete_rows(2, 1, &EmptyEnv).unwrap();
+    assert_eq!(s.input(at("D1")), "=Sum(C2:C)");
+    assert_eq!(s.input(at("E1")), "=Sum(C:C)");
+    // 5 står nå i C9998; en ny verdi i siste rad er med.
+    s.set(at("C9999"), "7", &EmptyEnv);
+    assert_eq!(s.display_text(at("D1")), "14");
+    // Innsetting flytter 5 til siste rad (siste rad må være tom).
+    s.set(at("C9999"), "", &EmptyEnv);
+    s.insert_rows(0, 1, &EmptyEnv).unwrap();
+    assert_eq!(s.input(at("D2")), "=Sum(C3:C)");
+    assert_eq!(s.display_text(at("D2")), "7");
+    // Med en skrevet sluttcelle krymper området.
+    let mut s = sheet(&[("C2", "2"), ("D1", "=Sum(C2:C9999)")]);
+    s.delete_rows(2, 1, &EmptyEnv).unwrap();
+    assert_eq!(s.input(at("D1")), "=Sum(C2:C9998)");
+}
+
 // L4-C-6: en hel kolonne regnes som området fra første til siste rad.
 #[test]
 fn a_whole_column_is_a_range() {

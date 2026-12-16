@@ -84,8 +84,10 @@ fn range_tail(s: &str) -> Option<(Option<RefSpec>, usize)> {
     let (spec, len) = whole_ref(after).or_else(|| {
         let (col, locked, rest) = column(after)?;
         let cell = CellRef::new(col, MAX_ROWS - 1)?;
-        (!ends_word(rest))
-            .then_some((RefSpec { cell, abs_col: locked, abs_row: true }, after.len() - rest.len()))
+        (!ends_word(rest)).then_some((
+            RefSpec { cell, abs_col: locked, abs_row: true, open: true },
+            after.len() - rest.len(),
+        ))
     })?;
     Some((Some(spec), read(&after[len..])))
 }
@@ -113,7 +115,7 @@ fn column_range(s: &str) -> Option<(RefSpec, RefSpec, usize)> {
         return None;
     }
     let spec = |col, row, abs_col| {
-        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col, abs_row: true })
+        CellRef::new(col, row).map(|cell| RefSpec { cell, abs_col, abs_row: true, open: true })
     };
     Some((
         spec(left, 0, left_locked)?,
@@ -278,6 +280,23 @@ pub(crate) fn references(pieces: &[Piece]) -> impl Iterator<Item = CellRange> {
     })
 }
 
+/// Har formelen et område med en åpen ende (`C2:C`, `C:C`)?
+pub(crate) fn has_open_end(pieces: &[Piece]) -> bool {
+    pieces.iter().any(|p| matches!(p, Piece::Range(a, b) if a.open || b.open))
+}
+
+/// Bitene med åpne ender skrevet som celler med låst rad (`C$1`, `C$9999`).
+pub(crate) fn closed(pieces: &[Piece]) -> Vec<Piece> {
+    let close = |r: &RefSpec| RefSpec { open: false, abs_row: r.abs_row || r.open, ..*r };
+    pieces
+        .iter()
+        .map(|p| match p {
+            Piece::Range(a, b) => Piece::Range(close(a), close(b)),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 /// Flytt relative referanser, slik det skjer når en formel kopieres.
 pub(crate) fn offset(pieces: &[Piece], dc: i32, dr: i32) -> Vec<Piece> {
     let moved = |r: &RefSpec| {
@@ -332,7 +351,7 @@ pub(crate) struct Shift {
 impl CellRange {
     /// Følg samme innsetting eller sletting som et område i en formel.
     pub fn shifted(self, rows: bool, delete: bool, at: u16, count: u16) -> Option<Self> {
-        let spec = |cell| RefSpec { cell, abs_col: false, abs_row: false };
+        let spec = |cell| RefSpec { cell, abs_col: false, abs_row: false, open: false };
         let shift = Shift { rows, delete, at, count };
         let (a, b) = shift.range(spec(self.start()), spec(self.end()))?;
         Some(Self::new(a.cell, b.cell))
@@ -378,19 +397,18 @@ impl Shift {
         let (lo, hi) = if swapped { (b, a) } else { (a, b) };
         let (l, h) = (u32::from(self.index(lo.cell)), u32::from(self.index(hi.cell)));
         let (at, n) = (u32::from(self.at), u32::from(self.count));
-        // En hel kolonne (`C:C`, første til siste rad) forblir en hel kolonne når rader settes
-        // inn eller slettes.
-        // Bare `C:C` er lagret med låste rader fra første til siste: et område skrevet som
-        // `C1:C9999` flytter seg som andre områder (E24).
-        if self.rows && l == 0 && h == self.limit() - 1 && lo.abs_row && hi.abs_row {
+        // En åpen ende (`C` i `C2:C` og `C:C`) blir i første eller siste rad når rader settes inn
+        // eller slettes. Et område skrevet som `C1:C9999` flytter seg som andre områder (E24).
+        let (lo_open, hi_open) = (self.rows && lo.open, self.rows && hi.open);
+        if lo_open && hi_open {
             return Some((a, b));
         }
         let (l, h) = if self.delete {
             if l >= at && h < at + n {
                 return None;
             }
-            let l = if l < at { l } else { l.saturating_sub(n).max(at) };
-            let h = if h < at {
+            let l = if l < at || lo_open { l } else { l.saturating_sub(n).max(at) };
+            let h = if h < at || hi_open {
                 h
             } else if h < at + n {
                 at - 1
@@ -399,8 +417,8 @@ impl Shift {
             };
             (l, h)
         } else {
-            let l = if l >= at { l + n } else { l };
-            let h = if h >= at { (h + n).min(self.limit() - 1) } else { h };
+            let l = if l >= at && !lo_open { l + n } else { l };
+            let h = if h >= at && !hi_open { (h + n).min(self.limit() - 1) } else { h };
             if l >= self.limit() {
                 return None;
             }
