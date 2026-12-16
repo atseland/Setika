@@ -144,8 +144,8 @@ sjekket i den ekte appen.
   - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
     (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
   - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
-    buer helt, med 15 % luft (minst 4 enheter; med ulåste akser gjelder minstemålet bare en
-    utstrekning som er null, så lave søyler fyller figuren). Et lagret utsnitt som ikke kan tegnes, gir det
+    buer helt, med 15 % luft (minst 4 enheter. [forslag] Med ulåste akser gjelder minstemålet bare
+    en utstrekning som er null, så lave søyler fyller figuren; agentens valg i W46). Et lagret utsnitt som ikke kan tegnes, gir det
     tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
     2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
     skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
