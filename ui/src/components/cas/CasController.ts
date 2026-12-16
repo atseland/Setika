@@ -44,9 +44,9 @@ import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 
 /** Knappene som står framme under en rad; resten ligger under «Flere». */
 export const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
-const MORE: CasMode[] = ["exact", "numeric", "keep", "nSolve", "expand", "derivative"];
+const MORE: CasMode[] = ["exact", "numeric", "keep", "simplify", "expand", "derivative"];
 /** Knappene som utfører en kommando; Enter på en slik rad beholder den. */
-const COMMANDS: CasMode[] = ["solve", "nSolve", "factor", "expand", "derivative", "integral"];
+const COMMANDS: CasMode[] = ["solve", "simplify", "factor", "expand", "derivative", "integral"];
 
 export type RowFailure = SourcedFailure & { row: number };
 /** Hvor en meny åpnes, og for hvilken rad. */

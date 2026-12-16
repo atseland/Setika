@@ -10,7 +10,7 @@ import type { EngineError } from "../../backend/api";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { documentEpoch } from "../../state/documentScope";
 import { flowApi } from "../../state/flow";
-import { errorText, t } from "../../i18n";
+import { errorText, t, type Key } from "../../i18n";
 import {
   cellName,
   edit,
@@ -53,6 +53,12 @@ const Glyph = (props: { d: string }) => (
   </svg>
 );
 
+const Chevron = () => (
+  <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
 export default function SheetPanel() {
   // Fylles av `ref` når elementene lages.
   const [formulas, setFormulas] = createSignal(false);
@@ -61,7 +67,13 @@ export default function SheetPanel() {
   const cell = sheetEditing(view, dom);
   const clipboard = sheetClipboard(moved);
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
-  const [fileMenu, setFileMenu] = createSignal<{ x: number; y: number }>();
+  const [fileMenu, setFileMenu] = createSignal<{
+    x: number;
+    y: number;
+    label: Key;
+    items: MenuItem[];
+    opener: HTMLElement;
+  }>();
   const [address, setAddress] = createSignal<string>();
   const pointer = sheetPointer(view, cell, dom, () => setMenu(undefined));
 
@@ -134,6 +146,19 @@ export default function SheetPanel() {
       row: Math.max(active.row, view.lastRow()),
     };
     setCommaRange(rangeName({ active, end }));
+  }
+
+  const importItem = (): MenuItem => ({
+    label: t("sheet.import"),
+    run: () => void fileCommand("import"),
+  });
+  const exportItems = (): MenuItem[] => [
+    { label: t("sheet.export"), run: () => void fileCommand("export") },
+    { label: t("sheet.exportExcel"), run: () => void fileCommand("xlsx") },
+  ];
+  function openFileMenu(opener: HTMLElement, label: Key, items: MenuItem[]) {
+    const box = opener.getBoundingClientRect();
+    setFileMenu({ x: box.left, y: box.bottom + 4, label, items, opener });
   }
 
   function toggleBold() {
@@ -232,29 +257,31 @@ export default function SheetPanel() {
             <Glyph d={ICON.import} />
             {t("sheet.import")}
           </button>
-          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("export")}>
+          <button
+            type="button"
+            class="tekstknapp kant"
+            aria-haspopup="menu"
+            aria-expanded={ariaBool(fileMenu()?.label === "sheet.exportData")}
+            onClick={(e) => openFileMenu(e.currentTarget, "sheet.exportData", exportItems())}
+          >
             <Glyph d={ICON.export} />
-            {t("sheet.export")}
-          </button>
-          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("xlsx")}>
-            {t("sheet.exportExcel")}
+            {t("sheet.exportData")}
+            <Chevron />
           </button>
         </span>
-        {/* På lav flate (sheet.css) står de tre bak en menyknapp, så verktøylinja blir én rad. */}
+        {/* På lav flate (sheet.css) står import og eksport bak én menyknapp, så verktøylinja blir
+            én rad. */}
         <button
           type="button"
           class="tekstknapp kant sheet-file-menu"
           aria-haspopup="menu"
-          aria-expanded={ariaBool(fileMenu() !== undefined)}
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            setFileMenu({ x: box.left, y: box.bottom + 4 });
-          }}
+          aria-expanded={ariaBool(fileMenu()?.label === "sheet.file")}
+          onClick={(e) =>
+            openFileMenu(e.currentTarget, "sheet.file", [importItem(), ...exportItems()])
+          }
         >
           {t("sheet.file")}
-          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <Chevron />
         </button>
         <button
           type="button"
@@ -344,12 +371,9 @@ export default function SheetPanel() {
           <ContextMenu
             x={at().x}
             y={at().y}
-            label={t("sheet.file")}
-            items={[
-              { label: t("sheet.import"), run: () => void fileCommand("import") },
-              { label: t("sheet.export"), run: () => void fileCommand("export") },
-              { label: t("sheet.exportExcel"), run: () => void fileCommand("xlsx") },
-            ]}
+            label={t(at().label)}
+            items={at().items}
+            returnFocus={at().opener}
             onClose={() => setFileMenu(undefined)}
           />
         )}

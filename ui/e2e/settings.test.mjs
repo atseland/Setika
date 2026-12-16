@@ -201,7 +201,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.match(await preview.evaluate((el) => getComputedStyle(el).fontFamily), /Lete Sans Math/);
     await fonts.getByRole("button", { name: "STIX Two Math" }).click();
     assert.match(await preview.evaluate((el) => getComputedStyle(el).fontFamily), /STIX Two Math/);
-    await choose(box, "Skriftstørrelse", "18 px");
+    await choose(box, "Tekststørrelse", "18 px");
     await box.getByRole("tab", { name: "Generelt" }).click();
     await choose(box, "Språk i appen", "Nynorsk");
     // Språket virker straks, så dialogen heter nå det den heter på nynorsk.

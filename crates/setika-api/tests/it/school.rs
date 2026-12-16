@@ -174,7 +174,7 @@ fn rounded_answers_are_read_as_approximately_equal() {
         let said = spoken_row(&mut s, "Løs(x^3 + x = 1)", CasMode::Exact, lang);
         assert_eq!(said, format!("x {approx} 0.682"), "{lang:?}");
         // Flere løsninger: hver får «omtrent».
-        let said = spoken_row(&mut s, "Løs(x^2 = 2)", CasMode::NSolve, lang);
+        let said = spoken_row(&mut s, "Løs(x^2 = 2)", CasMode::Numeric, lang);
         assert_eq!(said.matches(approx).count(), 2, "{said}");
         assert!(said.contains("1.414") && !said.contains("1.4142"), "{said}");
         // Eksakt visning leses som før, med desimalformen som ekstra linje.
