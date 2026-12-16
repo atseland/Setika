@@ -88,3 +88,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   visning, del koden med CAS-radene.
 - **02:15 PL:** (1) og (3) lagt i `stat`s rettingsrunde (R8, R9). E80 resten blir eget delpunkt i bølge 2 (eget spor
   eller `ui`), fordi det berører flyten for deling av grafikk og trenger e2e.
+- **02:25 PL:** `Histogram(rådata, grenser)` kolliderer med `Histogram(grenser; frekvenser)` (to lister, tvetydig når
+  lengdene passer). Valg: et tredje argument, ordet `rådata`, gjør lesningen eksplisitt; uten ordet leses formen
+  bare når den er entydig, og det tvetydige tilfellet gir feilkode med begge skrivemåtene utfylt (aldri gjetning).
+  `geo` får endre arity-linja for `Histogram` i `commands.rs` til (1, 3) og hjelpeteksten; PL løser konflikt med `cas`.
