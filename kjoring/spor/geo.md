@@ -16,15 +16,22 @@ E34 (6) siste ledd først, så E61 (9b), E34 (1)–(5), resten av E34 (6), E61, 
 - E22: `65d95732` (`CornerEnv::call`), `c7728cb7` (L3-G-5 toleranse i `geom::circle_circle`, test `circles_touch_only_within_rounding`; L3-C-7 allerede rettet, test `space_definitions_keep_the_written_command_names`).
 - E64 (6): `e722b5b8`. Test `exact_measure::distance_from_a_point_to_a_circle`.
 - E38 (18): `5d01cc43`, `4c6ca8b2`. Test `space_shapes::segments_in_space_alone_do_not_give_the_smaller_angle`.
+- E61 (1): `5970839c`. Avstand mellom kuleflate og punkt, linje, plan og kule; eksakt når det er skrevet inn. Test `space_shapes::distances_to_spheres`.
+- E61 (2): `0358ed05`. `Skjæring(linje, kule)` gir eksakte punkter. Test `space_shapes::a_line_meets_a_sphere_in_exact_points`.
+- E61 (4), geo-delen: `3d4d360b`. `Midtpunkt(kule)` og `Midtpunkt(sirkel i rommet)` gir sentrum som punkt. Test `space::the_midpoint_of_a_sphere_or_circle_in_space_is_its_centre`. Avtale med PL: alias `Sentrum` på Space-raden i registeret og at radlaget lar romkall med objekter gå til geo, er gitt til `cas`.
 
 ## Utelatt (foreløpig)
 - E22 L3-G-3 (smal topp, tett sinus): ligger i `crates/setika-num/src/sample.rs`, som `stat` eier. Begge reviewerne godtok det som mindre.
 - E34 (3) andre kjeglesnitt fra verktøy (ellipse, hyperbel, parabel, fem punkter) bruker flyttallskoeffisienter.
+- E61 (2) rest: radien i sirkelen plan–kule vises som desimaltall (`render/space.rs` `value_text`); krever en eksakt visningsform.
+- E61 (3): meldingen for `Stigning` av loddrett linje må gis i radlaget (`run.rs`, `cas`).
+- E61 (5) parseren (`setika-expr`), (7), (8), (11) `cas/rows/parse.rs` `parameter_line`, (9) `cas/names.rs`, (10) `setika-cas`: ikke geo sine filer.
+- E61 (6): ikke prøvd (ingen kjent feil).
 
 ## Pågår
-- E61 (1)–(11), E21, E57, E83, så PLs (a) og (b).
+- E57, E83, E21, så PLs (a) og (b).
 
 ## Forkastet
 
 ## Neste
-E61, E57, E83, E21, (a), (b), docs, merge main, tester, cargo clean, rapport.
+E57, E83, E21, (a), (b), docs, merge main, tester, cargo clean, rapport.
