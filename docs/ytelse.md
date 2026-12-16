@@ -1,5 +1,52 @@
 # Ytelse
 
+## Store dokumenter og lange kjeder 2026-12-16
+
+Release på Mac mini, median av tre kjøringer, før (`b33af484`) og etter annenhver gang. Maskinen
+hadde andre jobber i gang (last 2 til 5). Tall i millisekunder.
+
+| `bench_dokument --cas` (5 000 objekter, 10 000 celler) | Før | Etter |
+|---|---|---|
+| Ny CAS-rad (`z = 5`) | 5404 | 466 |
+| Første skjerm | 3776 | 372 |
+| Åpne | 95 | 95 |
+
+Målet på under 100 ms for ny rad (orkestratorens forslag) er ikke nådd. Koden fra 13. desember
+(`2ef62f35`), bygd på nytt i dag, tok 265 ms for ny rad og 219 ms for første skjerm.
+
+`bench_dokument --kjede` åpner kjeder av tall (`a_k = a_{k-1} + 1`), kjeder av punkter
+(`A_k = (x(A_{k-1}) + 1, y(A_{k-1}))`) og like mange uavhengige tall:
+
+| 6000 objekter | Åpne før / etter | Første `ui_snapshot` | Neste `ui_snapshot` | Ny CAS-rad |
+|---|---|---|---|---|
+| Tallkjede | 75 / 78 | 2847 / 221 | 774 / 74 | 3549 / 232 |
+| Punktkjede | 78 / 81 | 4547 / 237 | 31 / 32 | 7491 / 331 |
+| Uavhengige | 67 / 70 | 2110 / 162 | 34 / 35 | 3568 / 205 |
+
+Etter rettingen dobles tidene omtrent når antallet dobles: tallkjeden har første `ui_snapshot` på
+53, 109 og 221 ms for 1500, 3000 og 6000 objekter (før: 215, 788 og 2847). I debug åpnes 6000 i
+tallkjede med første `ui_snapshot` på ca. 2,1 s, mot 1,6 s for uavhengige (én kjøring; E25 meldte
+16,7 mot 1,8 s).
+
+Postene, i den rekkefølgen de ble rettet:
+
+1. Hver rad kopierte alle svarene fra radene over for å sette inn `$n`. Kopien kom med `a79ff416`
+   (15. desember). Nå slås svaret opp.
+2. Parseren kopierer navnene i konteksten for hver tekst den tolker, og radene gir ett navn hver.
+   Navnene ligger nå i delte bunker (`lexer/name_set.rs`).
+3. Verdien til et tall vandret gjennom alle forfedrene før den sjekket hvor dypt uttrykket var.
+4. Kurvepunktene og radgliderne tolket alle radene over for å få figurnavnene.
+5. Prøvekjøringen av en konstruksjonsrad uten objekt tolket hele regnearket på nytt. Den bruker
+   nå `Construction::try_out`, som ikke holder cellene i takt (ca. 60 ms av ny rad).
+
+Testene `a_long_chain_does_not_walk_all_ancestors_for_each_number` (teller besøk, ikke tid) og
+`behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2.
+
+Det som står igjen av ny rad (fra stikkprøver med `sample`, avrundet): ca. 250 ms regner ut alle
+radene på nytt, 70 ms navngir dem, 100 ms sjekker og viser den nye raden, og hver av de tre
+tolker radene over på nytt. Et `ui_snapshot` etter en flyttet figur, der radene spilles av, tok
+alene ca. 110 ms (`--bytes stor`). Se E10 i [gjenstar.md](gjenstar.md).
+
 ## Synkronisering og geometrisk sted 2026-12-13
 
 - E10. Når én rad synkroniseres, bygger motoren fortsatt lokale definisjoner og
@@ -97,12 +144,13 @@ en gang til over de samme verdiene. Det rapporteres median, p95 og maks:
 Merk: tidene er veggklokke. Sammenlign bare tall tatt på samme maskin, annenhver gang gammel og ny
 utgave.
 
-`bench_dokument` har også tre verktøy:
+`bench_dokument` har også fire verktøy:
 
 ```sh
 cargo run --release -p skolecas-api --example bench_dokument -- --skala [punkter|blandet] 50 100 200
 cargo run --release -p skolecas-api --example bench_dokument -- --skriv <mappe>
 cargo run --release -p skolecas-api --example bench_dokument -- --bytes <fil.skcas|stor> [dybde]
+cargo run --release -p skolecas-api --example bench_dokument -- --kjede [antall ...]
 ```
 
 `--bytes` åpner fila (`stor` er fila med 5000 objekter) og deler `ui_snapshot` og `draw_list`

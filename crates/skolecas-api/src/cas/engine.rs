@@ -448,7 +448,7 @@ fn point_function_latex(expr: &Expr) -> Option<String> {
     skolecas_expr::parametric_latex(name, function.param, function.coordinates, function.domain)
 }
 
-// Teller til testen av lange kjeder (E25): ingen tid, bare antall besøk.
+// Teller til testen av lange kjeder: ingen tid, bare antall besøk.
 #[cfg(test)]
 thread_local!(static ANCESTORS_VISITED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
@@ -548,7 +548,7 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
             return None;
         }
         // `expand` først: den stopper på en fast dybde, mens `written_all_the_way` går hele
-        // kjeden av forfedre, som for hvert objekt i en lang kjede blir kvadratisk (E25).
+        // kjeden av forfedre, som for hvert objekt i en lang kjede blir kvadratisk.
         let expanded = symbolic::expand(&asked, &symbolic::lookup(c)).ok()?;
         if !written_all_the_way(c, object) {
             return None;
@@ -577,7 +577,7 @@ mod tests {
     }
 
     /// En kjede (`a_1 = a_0 + 1` …) gir ikke en vandring gjennom hele forhistorien for hvert
-    /// objekt (E25).
+    /// objekt.
     #[test]
     fn a_long_chain_does_not_walk_all_ancestors_for_each_number() {
         const LENGTH: usize = 100;
