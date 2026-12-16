@@ -77,9 +77,12 @@ flettet inn etter siste retting.
 - **R8: `5c94f40a`.** `DistributionCommand::fraction_note` gir `dist.notWhole` som merknad på
   CAS-raden. Tester `a_point_probability_at_a_fraction_has_a_note`,
   `commands_in_algebra_and_cas`.
-- **R9: `540b38ae`.** `evaluate` runder binomisk og hypergeometrisk: avstanden til nærmeste av 0 og
-  1 til 12 siffer (`without_noise`), så halene nær 1 beholder sifrene. Poisson og kontinuerlige
-  rundes ikke (irrasjonale). Test `probabilities_have_no_float_noise`.
+- **R9: `540b38ae`, rettet etter kontrollen.** `evaluate` regner binomisk og hypergeometrisk
+  eksakt (`exact_f64`) når hvert argument er en brøk med nevner høyst 10^6 (`small_rational`,
+  kjedebrøk) og arbeidet er innenfor `EXACT_WORK`, og gjør svaret om til flyttall til slutt.
+  Ellers flyttall som på main. Ingen avrunding. Test `exact_probabilities_give_the_nearest_float`
+  (`floor(1/Binomisk(2, 1/6, 2))` = 36, `floor(1/Binomisk(3, 0.5, 3, usann))` = 8, kall utenfor
+  grensen er bitlike med flyttallsutregningen).
 
 ## Utenfor eierlista (PL avgjør før fletting)
 
@@ -110,8 +113,8 @@ flettet inn etter siste retting.
 ## Forkastede veier
 
 - Eksakt fordeling i f64-banen (`evaluate`): 314 ms i debug for store n.
-- R9: å runde selve sannsynligheten til 12 siffer gjorde `1 − P(X ≤ 19)` til 10^-12; å runde
-  Poisson brøt presisjonen i en geo-test uten å fjerne noen ekte støy.
+- R9: å runde sannsynligheten (også avstanden til 0 eller 1) til 12 siffer i `evaluate`. Astra
+  fant at `floor(1/Binomisk(2, 1/6, 2))` da ga 35; verdien som går videre, skal aldri rundes (PL).
 - Første intervallregel i E44 (2) gjorde `[1,2,3]` til feil.
 
 ## Neste handling
