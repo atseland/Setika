@@ -1,5 +1,5 @@
-// GENERERT fra Rust av crates/skolecas-api/tests/contract. Ikke rediger.
-// Oppdater med: UPDATE_TS=1 cargo test -p skolecas-api --test contract
+// GENERERT fra Rust av crates/setika-api/tests/contract. Ikke rediger.
+// Oppdater med: UPDATE_TS=1 cargo test -p setika-api --test contract
 import type { Distribution, Language, Theme, ViewId } from "./contract";
 
 export type { ViewId };
@@ -222,7 +222,7 @@ export interface CasRow {
   mode: CasMode;
   /**
    * Inndataen som LaTeX matte-feltet (MathLive) kan vise og redigere, og som gir samme tekst
-   * tilbake gjennom `latex_to_input` (`skolecas_expr::latex_input`). `None` når raden ikke kan
+   * tilbake gjennom `latex_to_input` (`setika_expr::latex_input`). `None` når raden ikke kan
    * leses (feil, deloppgavemerke) eller rundturen ikke gir samme uttrykk.
    */
   inputLatex: string | null;

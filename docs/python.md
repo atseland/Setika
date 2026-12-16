@@ -16,7 +16,7 @@ denne fila sier hvordan delappen henger sammen med resten av Setika.
 | Panelet og delkomponentene | `ui/src/components/python/Python*.tsx` |
 | Editorens forslag, sjekk, feilforklaring, hjelp, modulnavn, visningsvalg | `ui/src/components/python/python*.ts` (`components/python/pythonHelp.json`, `components/python/pythonMembers.json`) |
 | Skjermleserkanal, resultatmodell, figurtekst, arkbilde, turtle-tegning | `ui/src/python/{announcer,consoleModel,figureText,sheetImage,turtleScene}.ts` |
-| Stil (bare Setika' fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
+| Stil (bare Setikas fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
 | Språktekster | `python.*`-nøklene i `ui/src/i18n/{nb,nn,en}.json`, og `panel.python`, `app.python` |
 | Pyodide og pakkene | hentes av `ui/scripts/fetch-pyodide.mjs` til et delt mellomlager; `ui/public/pyodide` er en symlenke dit (gitignorert) |
 | Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `components/python/pythonMembers.json` |
@@ -187,7 +187,7 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
   med NaN eller ±∞ og serier uten endelige punkter tas ikke med; tekstakser og datoer hoppes over.
   Alt følger med figuren (`FigureData` i `protocol.ts`, `data` i `figure`-hendelsen og i resultatlisten).
   Figurer uten serier (søyler, kake) har ikke knappen.
-- **Dialogen** (`components/python/PythonSendDialog.tsx`, Setika' `Dialog`): én rad per serie med navn, «linje» eller
+- **Dialogen** (`components/python/PythonSendDialog.tsx`, Setikas `Dialog`): én rad per serie med navn, «linje» eller
   «punktsett» og antall punkter, avkryssing (alle på), og «Bruk plottets utsnitt i grafikken» (på).
   Uten navn står `data1`, `data2` … (første som ikke er brukt av et objekt); en liste som finnes fra
   før med samme navn merkes «(oppdateres)». Dette er bare forhåndsvisning (`listName` speiler regelen
@@ -195,7 +195,7 @@ Valgene under er UI-agentens forslag (2026-12-07), ikke brukerens beslutninger.
 - **Sendingen:** `flushView()`, `holdView()`, `python_to_graphics`, `loadView()` og `refresh()`. Slik
   tar grensesnittet i bruk `view` fra motoren (via det lagrede utsnittet, som `GraphicsView` leser
   som `pending`) i stedet for å overskrive det med det gamle ved neste automatiske sending. Svaret
-  vises som en beskjed (Setika' toast): «Laget …», «Oppdaterte …» og «Måling: 12 000 punkter ble til
+  vises som en beskjed (Setikas toast): «Laget …», «Oppdaterte …» og «Måling: 12 000 punkter ble til
   5 000». Feil (`python.noSeries`, `python.tooManySeries`, `python.emptySeries` m.fl.) står i dialogen
   med `errorText`; ingenting er endret da.
 - **Programmenyen:** «Program» i dokumentlinjen har «Åpne .py …» (`python_open_file`, `program`) og

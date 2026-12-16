@@ -13,7 +13,7 @@ løsrevet fra dagens design: den kjente bare formålet, målgruppen, rammene og 
   tegn, aldri i tekst eller kommentarer, Tab velger og Enter gir alltid ny linje, Escape lukker til
   neste ord. Nøkkelord er med inntil videre (én bryter). Aldri kodemaler eller KI-forslag.
   Parentesmarkering, innrykk etter kolon og lukking av parenteser er på.
-- **Oppslag** blir en Python-kategori i Setika' eksisterende kommandohjelp (F1), ikke et eget panel.
+- **Oppslag** blir en Python-kategori i Setikas eksisterende kommandohjelp (F1), ikke et eget panel.
 - **Snarveier** må sjekkes mot Setika. Ctrl/⌘ + og − er ikke brukt til skriftstørrelse, fordi
   Setika bruker dem til å skalere hele appen. F5 brukes ikke (kan laste vinduet på nytt).
   Shift+Enter beholdes ved siden av Ctrl/⌘+Enter.
@@ -24,7 +24,7 @@ løsrevet fra dagens design: den kjente bare formålet, målgruppen, rammene og 
 Bygget: alle tiltakene i den prioriterte listen (§ 7), og deretter Visning, Storskjerm, skillelinje
 med piltaster, alt-tekst for plott, Kopier og Lagre per figur, «Kopier som bilde» med «Kjør og
 kopier», sanntidssjekk med Ruff (F8 til neste merknad), knappen «Programmet venter på svar» og
-innholdet til Python-oppslaget (dialogen er Setika'). Etter det: navneforslag for
+innholdet til Python-oppslaget (dialogen er Setikas). Etter det: navneforslag for
 modulmedlemmer (`np.lin…`), turtle i resultatfeltet og flere filer (egne moduler og data) som faner.
 Gjenstår: prøve skjermleserkanalen med
 NVDA, JAWS og VoiceOver før tallene låses. Eksamensmodus er bygget i integreringen (python.md).
@@ -98,7 +98,7 @@ kjøringsfeltet, der resultatet kommer.
 ## 3. Komponenter
 
 - **Dokumentlinje:** filnavn, lagringstilstand («Sikkerhetskopiert» eller «Lagret i kast.py»),
-  skriftstørrelse. Ny, Åpne og Lagre ligger i Setika' Arkiv-meny; i eksamensmodus vises Åpne som
+  skriftstørrelse. Ny, Åpne og Lagre ligger i Setikas Arkiv-meny; i eksamensmodus vises Åpne som
   utilgjengelig med begrunnelse.
 - **Kjørestripe:** faste knapper med tekst. Statusen har sju tilstander med egen form:
   Gjør klar ◌, Klar ○, Kjører ◐, Venter på svar ▸, Ferdig ✓, Feil !, Stoppet ■.
@@ -160,7 +160,7 @@ kjøringsfeltet, der resultatet kommer.
 
 - Bare fem syntaksfarger. «Venter» er indigo fordi oransje er opptatt av eksamensbanneret og fokus.
 - Rolig tetthet: 40 px knapper, 12 px luft mellom elementene i arket, samme flate som editoren.
-- Få strekikoner på Setika' rutenett; Kjør og Stopp har alltid tekst; ingen emoji.
+- Få strekikoner på Setikas rutenett; Kjør og Stopp har alltid tekst; ingen emoji.
 
 ## 7. Prioritert liste
 

@@ -13,7 +13,7 @@ som ikke vedlikeholdes som eget repo lenger.
 - **Grensesnitt:** SolidJS, Vite og TypeScript som resten av Setika.
 - **Editor:** CodeMirror 6 med Python-syntaks, navneforslag uten kodemaler og sanntidssjekk med
   Ruff (WASM, lastes først når sjekken trengs).
-- **Test:** `ui/e2e/python-*.test.mjs` med Setika' harness (`python-harness.mjs`), i Chromium; `pnpm -C ui e2e:webkit` kjører alle nettlesertestene i WebKit (`E2E_BROWSER=webkit`).
+- **Test:** `ui/e2e/python-*.test.mjs` med Setikas harness (`python-harness.mjs`), i Chromium; `pnpm -C ui e2e:webkit` kjører alle nettlesertestene i WebKit (`E2E_BROWSER=webkit`).
 
 ## Python-kjøringen (`ui/src/python/`)
 
@@ -137,7 +137,7 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
   eller 400 tegn. Feil går til `role="alert"`.
 - **Tastatur**: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6/Shift+F6 bytter mellom
   editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad.
-- **`components/python/pythonHelp.json`** og **`components/python/pythonHelp.ts`**: innholdet til Python-kategorien i Setika'
+- **`components/python/pythonHelp.json`** og **`components/python/pythonHelp.ts`**: innholdet til Python-kategorien i Setikas
   kommandohjelp (F1): 61 oppføringer med hele eksempelprogrammer på nb, nn og en.
   `ui/e2e/python-help.test.mjs` kjører hvert eksempel. F1 i editoren åpner kommandohjelpen med Python-kategorien (se python.md).
 
