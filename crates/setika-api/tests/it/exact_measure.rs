@@ -181,3 +181,32 @@ fn the_area_tool_explains_a_polygon_dragged_to_cross_itself() {
     let polygon = s.construction().objects().find(|o| o.name == "firkant1").unwrap();
     assert!(matches!(polygon.value, GeoValue::Polygon(_)));
 }
+
+/// E64 (6): avstanden fra et punkt til en sirkel er `|PM - r|`, eksakt når sirkelen er skrevet
+/// inn, og også når sirkelen står rett i raden.
+#[test]
+fn distance_from_a_point_to_a_circle() {
+    let mut s = crate::common::ten_digits();
+    let rows = [
+        ("Avstand((3, 4), Sirkel((0, 0), 1))", "4"),
+        ("c := Sirkel((1, 1), sqrt(2))", ""),
+        ("Avstand((4, 5), c)", "5 - sqrt(2)"),
+        ("M := (1, 1)", ""),
+        ("P := (2, 1)", ""),
+        ("k := Sirkel(M, P)", ""),
+        ("Avstand(k, (1, 1/2))", "1/2"),
+        ("Avstand((1, 9), Sirkel(M, 3))", "5"),
+        ("q: x^2 + y^2 = 4", ""),
+        ("Avstand((0, 1/2), q)", "3/2"),
+        // En ellipse har ingen radius; avstanden er den korteste, regnet i figuren.
+        ("u: x^2/4 + y^2 = 1", ""),
+        ("Avstand((0, 3), u)", "2"),
+    ];
+    for (text, expected) in rows {
+        let r = crate::common::put(&mut s, text);
+        assert_eq!(r.error.as_ref().map(|e| e.code.clone()), None, "{text}");
+        if !expected.is_empty() {
+            assert_eq!(answer(&r), expected, "{text}");
+        }
+    }
+}

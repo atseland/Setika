@@ -154,6 +154,8 @@ pub(super) fn measured_from(
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
+        // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
+        let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
         // En linje eller sirkel i planet blant argumentene: et punkt skrevet som tallpar måles mot den.
         let plane = args.iter().any(|a| {
             matches!(a, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| {
@@ -168,12 +170,13 @@ pub(super) fn measured_from(
             && !definitions.contains_key(name)
             && c.find(name).is_none()
             && !args.is_empty()
-            && args.iter().any(object)
+            && (args.iter().any(object) || (distance && args.iter().any(written_circle)))
             && args.iter().all(|a| {
                 object(a)
                     || written_shape(a)
                     || written_space_point(a)
-                    || (plane && written_pair(a))
+                    || ((plane || distance && args.iter().any(written_circle)) && written_pair(a))
+                    || (distance && written_circle(a))
             });
         if !hook {
             return None;
@@ -430,10 +433,92 @@ fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
     (!failed.get()).then_some(form)
 }
 
+/// `Sirkel(M, r)` eller `Sirkel(M, P)` skrevet rett inn.
+fn written_circle(arg: &Expr) -> bool {
+    matches!(arg, Expr::Call { name, args } if args.len() == 2 && commands::named(name).any(|r| {
+        matches!(r.op, Op::Construction { tag: "CircleCenterRadius" | "CircleCenterPoint", .. })
+    }))
+}
+
+/// Sentrum og radius til en sirkel som uttrykk motoren regner eksakt med. `None` når noe av det
+/// sirkelen bygger på, er konstruert.
+fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, Expr)> {
+    let from_args = |center: Expr, other: &Expr| {
+        let radius = match plane_point(c, other) {
+            Some(through) => Expr::call(distance, vec![center.clone(), through]),
+            None => other.clone(),
+        };
+        Some((center, radius))
+    };
+    match arg {
+        Expr::Call { args, .. } if written_circle(arg) => {
+            from_args(plane_point(c, &args[0])?, &args[1])
+        }
+        Expr::Symbol(name) => {
+            let object = c.get(c.find(name)?)?;
+            if !matches!(object.kind, ObjectKind::Circle | ObjectKind::Conic) {
+                return None;
+            }
+            match &object.definition {
+                Built::CircleCenterRadius { center, radius } => {
+                    Some((exact_form(c, *center)?, radius.clone()))
+                }
+                Built::CircleCenterPoint { center, through } => {
+                    let center = exact_form(c, *center)?;
+                    let through = exact_form(c, *through)?;
+                    Some((center.clone(), Expr::call(distance, vec![center, through])))
+                }
+                Built::Inline(def)
+                    if matches!(def.tool(), "CircleCenterRadius" | "CircleCenterPoint") =>
+                {
+                    let Some(Expr::List(args)) = object.definition.expr() else { return None };
+                    from_args(plane_point(c, args.first()?)?, args.get(1)?)
+                }
+                Built::Expression(equation @ Expr::Equation { .. }) => {
+                    let eq = std::slice::from_ref(equation);
+                    let center = commands::of(commands::Owner::Construction)
+                        .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
+                    let radius = commands::norwegian(Op::Measure(MeasureOp::Radius));
+                    Some((
+                        setika_cas::space_measure(center.name(), eq).ok().flatten()?,
+                        setika_cas::space_measure(radius, eq).ok().flatten()?,
+                    ))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `Avstand(P, k)` fra et punkt til en sirkel: `|PM - r|` (E64 (6)).
+fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    let [a, b] = args else { return None };
+    let point = |e: &Expr| match e {
+        Expr::Symbol(s) => {
+            exact_form(c, c.find(s)?).filter(|p| matches!(p, Expr::Tuple(v) if v.len() == 2))
+        }
+        Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
+        _ => None,
+    };
+    let (p, (center, radius)) = match (point(a), point(b)) {
+        (Some(p), _) => (p, circle_parts(c, b, name)?),
+        (_, Some(p)) => (p, circle_parts(c, a, name)?),
+        _ => return None,
+    };
+    let to_center = Expr::call(name, vec![p, center]);
+    Some(Expr::call("abs", vec![Expr::binary(setika_expr::BinaryOp::Sub, to_center, radius)]))
+}
+
 /// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
 fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    if is(MeasureOp::Distance)
+        && let Some(exact) = point_to_circle(name, args, c)
+    {
+        return Some(exact);
+    }
     if let Some(forms) = args.iter().map(|a| space_form(c, a, 8)).collect::<Option<Vec<_>>>()
         && let Ok(Some(exact)) = setika_cas::space_measure(name, &forms)
     {
