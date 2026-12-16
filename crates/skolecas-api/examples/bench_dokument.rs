@@ -222,6 +222,68 @@ fn scale(groups: &[u32], kinds: &[bool]) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Et dokument med `n` tall i en avhengighetskjede (`a_0 = 1`, `a_1 = a_0 + 1` …), eller `n`
+/// uavhengige tall når `chain` er usann.
+fn chain_document(n: u32, chain: bool) -> Document {
+    let mut h = host();
+    input(&mut h, "a_0 = 1");
+    let mut document = h.session.to_document().expect("dokument");
+    let first = document.tasks[0].plane.objects[0].clone();
+    document.tasks[0].plane.objects = (0..n)
+        .map(|k| {
+            let mut record = first.clone();
+            record.name = format!("a_{k}");
+            record.definition = match k {
+                0 => "a_0 = 1".to_owned(),
+                _ if chain => format!("a_{k} = a_{} + 1", k - 1),
+                _ => format!("a_{k} = {k} + 1"),
+            };
+            record.tool_definition.as_mut().expect("verktøy")["order"] = json!(k + 1);
+            record
+        })
+        .collect();
+    document
+}
+
+/// Åpning og første skjerm av en lang kjede: `-- --kjede [antall ...]`. Uten kjede til
+/// sammenligning på samme antall.
+fn chains(sizes: &[u32]) {
+    let dir = std::env::temp_dir().join(format!("skolecas-kjede-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("mappe");
+    println!(
+        "{:<20} {:>10} {:>10} {:>10} {:>10} {:>10}",
+        "objekter", "åpne", "ui_snapsh", "draw_list", "igjen", "ny rad"
+    );
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+    for &chain in &[true, false] {
+        for &n in sizes {
+            let path = dir.join(format!("{n}-{chain}.skcas"));
+            skolecas_doc::save(&chain_document(n, chain), &path).expect("lagring");
+            let mut h = host();
+            let start = Instant::now();
+            h.open(path).expect("åpning");
+            let open = ms(start.elapsed());
+            assert_eq!(h.session.construction().len(), n as usize);
+            let (snap, ..) = call(&mut h, "ui_snapshot", json!({}));
+            let (drawn, ..) = call(&mut h, "draw_list", draw());
+            let (again, ..) = call(&mut h, "ui_snapshot", json!({}));
+            let row = h.session.cas_rows().len() + 1;
+            let args = json!({ "row": row, "text": "z = 5", "mode": "exact" });
+            let (added, ..) = call(&mut h, "cas_eval", args);
+            let kind = if chain { "i kjede" } else { "uten kjede" };
+            println!(
+                "{:<20} {open:>10.1} {:>10.1} {:>10.1} {:>10.1} {:>10.1}",
+                format!("{n} {kind}"),
+                ms(snap),
+                ms(drawn),
+                ms(again),
+                ms(added)
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Legg byte i `value` (serialisert) til `path` og stiene under, med listeindekser slått sammen
 /// til `[]` og tegneelementene skilt etter `type`.
 fn tally(value: &Value, path: &str, out: &mut std::collections::BTreeMap<String, (usize, usize)>) {
@@ -396,6 +458,11 @@ fn main() {
     if let Some(at) = args.iter().position(|a| a == "--bytes") {
         let depth = args.get(at + 2).and_then(|d| d.parse().ok()).unwrap_or(4);
         bytes(args.get(at + 1).expect("--bytes <fil>"), depth);
+        return;
+    }
+    if let Some(at) = args.iter().position(|a| a == "--kjede") {
+        let sizes: Vec<u32> = args[at + 1..].iter().filter_map(|a| a.parse().ok()).collect();
+        chains(if sizes.is_empty() { &[1500, 3000, 6000] } else { &sizes });
         return;
     }
     if let Some(at) = args.iter().position(|a| a == "--skala") {

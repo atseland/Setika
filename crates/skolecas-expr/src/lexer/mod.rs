@@ -4,6 +4,7 @@
 //! tekster, [`symbols`] tegnene ellers, og [`ode`] det som bare gjelder differensiallikninger.
 
 mod context;
+mod name_set;
 mod literals;
 mod ode;
 mod symbols;

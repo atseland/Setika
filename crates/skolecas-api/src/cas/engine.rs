@@ -538,10 +538,16 @@ pub(crate) fn exact_value(c: &Construction, object: &GeoObject, cas: &SymbolicCa
     let value = &*c.scalar_form(value);
     let asked = if c.degrees() { angles::radian_form(value) } else { value.clone() };
     let source = if object.kind == ObjectKind::Number {
-        if !object.value.is_defined() || !written_all_the_way(c, object) {
+        if !object.value.is_defined() {
             return None;
         }
-        symbolic::expand(&asked, &symbolic::lookup(c)).ok()?
+        // `expand` først: den stopper på en fast dybde, mens `written_all_the_way` går hele
+        // kjeden av forfedre, som for hvert objekt i en lang kjede blir kvadratisk (E25).
+        let expanded = symbolic::expand(&asked, &symbolic::lookup(c)).ok()?;
+        if !written_all_the_way(c, object) {
+            return None;
+        }
+        expanded
     } else {
         asked
     };

@@ -154,8 +154,12 @@ fn placeholder(name: &str) -> Option<usize> {
 }
 
 /// Sett inn resultatene fra tidligere rader. `None` når en av dem mangler.
-pub(super) fn substitute(expr: &Expr, results: &[Option<Expr>]) -> Option<Expr> {
-    let found = |n: usize| n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
+pub(super) fn substitute<'a>(
+    expr: &Expr,
+    result: impl Fn(usize) -> Option<&'a Expr>,
+) -> Option<Expr> {
+    // `result` får radens plass fra 0, så ingen må bygge en liste over alle svarene per rad.
+    let found = |n: usize| n.checked_sub(1).and_then(&result);
     let mut symbols = expr.free_symbols();
     if let Expr::Assign { pieces, .. } = expr {
         for piece in pieces {
