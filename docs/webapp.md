@@ -76,9 +76,9 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   «Ble filen lagret?» spørres ikke, og «Lagret «…».» vises. Avbryter eleven dialogen, er ingenting
   lagret. Avviser nettleseren skrivingen eller feiler den, får eleven `file.webWriteDenied` eller
   `file.webWriteFailed`, og dokumentet regnes som ulagret (`documentDirty`) selv om motoren har
-  lagret; neste Ctrl+S prøver samme fil igjen. Siden sjekker ikke om filen er endret utenfra:
-  «Filen er endret» finnes ikke i webappen (Q22, brukerens valg 2026-12-15: «Unødvendig, fjern»;
-  B28 i [gjenstar.md](gjenstar.md) sier alle versjoner, og Mac og Windows er ikke bygget ennå). Lagre skriver rett til filen. Eksport og import går som før. Prøvd med velgere i
+  lagret; neste Ctrl+S prøver samme fil igjen. Siden sjekker ikke om filen er endret utenfra,
+  og det gjør heller ikke skrivebordsappen (Q22, brukerens valg 2026-12-15: «Unødvendig, fjern»).
+  Lagre skriver rett til filen. Eksport og import går som før. Prøvd med velgere i
   minnet, ikke med de ekte dialogene.
   **Åpne med ulagrede endringer (E39, W23, brukerens ønske 2026-12-15, løsningen er orkestratorens forslag):**
   lagringsdialogen i «Lagre endringene?» bruker opp brukeraktiveringen fra klikket, så Chromium

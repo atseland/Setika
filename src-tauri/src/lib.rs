@@ -21,6 +21,7 @@ use tauri_plugin_opener::OpenerExt;
 mod coalesce;
 mod engine;
 mod exam;
+mod instance;
 mod launch;
 mod menu;
 mod pdf;
@@ -296,8 +297,9 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Err
 
 /// Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? Se [`launch`].
 #[tauri::command]
-fn launched_file(launched: State<'_, Launched>) -> bool {
-    launched.waiting()
+async fn launched_file(app: AppHandle) -> Result<bool, ErrorDto> {
+    // Etter køen, så en «Lagre som» som ligger der har gitt dokumentet fila.
+    after_queued(app, |app, host| Ok(app.state::<Launched>().waiting(lock(host).path()))).await
 }
 
 /// Åpne fila systemet ba om, med motorens `open`. Grensesnittet har alt spurt om ulagrede endringer.
@@ -615,10 +617,11 @@ macro_rules! shell_handlers {
 
 #[expect(clippy::expect_used, reason = "kan ikke appen starte, er det ingenting å vise feilen i")]
 pub fn run() {
-    // Windows gir dokumentet som argument; macOS gir det som `RunEvent::Opened`. Et dobbeltklikk
-    // mens appen kjører, starter en ny kopi på Windows, med eget vindu (brukerens valg 2026-12-14, Q4).
+    let mut context = tauri::generate_context!();
+    // Windows, Linux og kommandolinja gir dokumentet som argument; Finder gir det som
+    // `RunEvent::Opened`.
     let cwd = std::env::current_dir().unwrap_or_default();
-    let builder = tauri::Builder::default()
+    let builder = instance::single_instance(tauri::Builder::default(), &mut context)
         .manage(Launched::new(launch::from_args(std::env::args_os(), &cwd)))
         .plugin(tauri_plugin_dialog::init())
         // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
@@ -694,10 +697,7 @@ pub fn run() {
     } else {
         builder.invoke_handler(shell_handlers![])
     };
-    menu::install(builder)
-        .build(tauri::generate_context!())
-        .expect("kunne ikke starte SkoleCAS")
-        .run(run_event);
+    menu::install(builder).build(context).expect("kunne ikke starte SkoleCAS").run(run_event);
 }
 
 #[cfg(test)]

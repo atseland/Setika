@@ -469,7 +469,7 @@ export interface Commands {
     reply: string;
   };
   save: {
-    args: { saveAs?: boolean; overwrite?: boolean; copy?: boolean };
+    args: { saveAs?: boolean };
     reply: Done;
   };
   scene3: {

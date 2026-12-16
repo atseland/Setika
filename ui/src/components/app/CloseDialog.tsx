@@ -1,14 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { api } from "../../backend/api";
 import { settleEdits } from "../../state/documentScope";
-import {
-  downloadQuestion,
-  isChangedOnDisk,
-  resolveChangedOnDisk,
-  saveDocument,
-  setWaiting,
-  waiting,
-} from "../../document/files";
+import { downloadQuestion, saveDocument, setWaiting, waiting } from "../../document/files";
 import { t } from "../../i18n";
 import { documentState, pauseAll, refresh } from "../../state";
 import { logError, onHost, reasonText } from "../../backend/transport";
@@ -63,12 +56,6 @@ export default function CloseDialog() {
         if (keep) await settleEdits();
         if (await api.closeWindow(keep)) dismiss();
       } catch (reason) {
-        // Fila er endret på disk: ingenting er skrevet. Er den nå lagret (kopi eller overskriving),
-        // er det bare å lukke.
-        if (isChangedOnDisk(reason)) {
-          if ((await resolveChangedOnDisk()) && (await api.closeWindow(false))) dismiss();
-          return;
-        }
         setProblem(t("save.failed", { reason: reasonText(reason) }));
       }
       return;
@@ -78,7 +65,7 @@ export default function CloseDialog() {
       // Webappen: lagringen er en nedlasting, og `saveDocument` spør om den ble lagret. Nei beholder
       // dokumentet, og det regnes fortsatt som ulagret. Avbrytes eller feiler lagringen, blir
       // spørsmålet her stående.
-      const outcome = await saveDocument(false, false, { replacing: true });
+      const outcome = await saveDocument(false, { replacing: true });
       // Eleven trykket Avbryt mens lagringen pågikk (og kan ha endret noe siden): da skal ikke
       // handlingen kjøres, og et nyere spørsmål skal ikke lukkes her.
       if (waiting() !== action) return;

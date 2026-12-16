@@ -566,8 +566,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.page.keyboard.press("Escape");
     });
 
-    // Q22 (brukerens valg 2026-12-15): «Filen er endret» er unødvendig i webappen. Ctrl+S skriver til
-    // filen uten å sjekke om en annen fane har endret den.
+    // Q22 (brukerens valg 2026-12-15): Ctrl+S skriver til filen uten å sjekke om en annen fane har
+    // endret den.
     it("skriver Ctrl+S til filen uten å spørre, også når en annen fane har endret den", async () => {
       const content = () =>
         t.page.evaluate(() => new TextDecoder().decode(window.__fs.files.get("Delt.skcas")));
@@ -586,7 +586,6 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.page.keyboard.press("Control+s");
       await t.until(async () => (await fs()).writes.length === 2, "overskrivingen");
       await t.idle();
-      assert.equal(await dialog("Filen er endret").count(), 0, "ingen spørsmål");
       assert.notEqual(await content(), "fra den andre fanen", "filen er skrevet");
       assert.deepEqual(await shown(), saved);
     });

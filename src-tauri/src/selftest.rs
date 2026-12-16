@@ -29,6 +29,14 @@ pub fn e2e_temp_data() -> Option<std::ffi::OsString> {
     std::env::var_os("SKOLECAS_E2E_TEMP_DATA").filter(|v| !v.is_empty() && v != "0")
 }
 
+/// e2e av «bare én kopi» (`SKOLECAS_E2E_INSTANCE`): navnet testkopiene deler, lagt til appens
+/// identitet, så de finner hverandre og aldri brukerens egen app eller en annen kjøring. Bare
+/// sammen med [`e2e_temp_data`].
+pub fn e2e_instance() -> Option<String> {
+    e2e_temp_data()?;
+    std::env::var("SKOLECAS_E2E_INSTANCE").ok().filter(|v| !v.is_empty())
+}
+
 /// Skal appen bruke en midlertidig datamappe? Selvtestmodus gjør det, og e2e mot den ekte appen
 /// (`SKOLECAS_E2E_TEMP_DATA`) uten å starte selvtesten.
 pub fn temp_data() -> bool {

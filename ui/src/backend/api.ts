@@ -160,9 +160,7 @@ export const api = {
   /** Alt som vises etter en endring; lister merket i `known` utelates når de er uendret. */
   snapshot: (known: Known) => call("ui_snapshot", { known }),
   newDocument: () => call("new_document"),
-  /** `overwrite`: skriv over fila selv om den er endret på disk siden den ble åpnet eller lagret. */
-  save: (saveAs: boolean, overwrite = false, copy = false) =>
-    call("save", { saveAs, overwrite, copy }),
+  save: (saveAs: boolean) => call("save", { saveAs }),
   open: (path: string | null) => call("open", { path }),
   recentFiles: () => call("recent_files"),
   recoverable: () => call("recoverable"),

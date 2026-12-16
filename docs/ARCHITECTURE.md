@@ -868,8 +868,8 @@ så lagring, angring og navnebytte følger med.
   i datamappen, eid av en lås (`autosave-<id>.lock`, `File::try_lock`) som operativsystemet slipper
   når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
   (`skolecas_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
-  blir liggende til neste oppstart. Dermed kan to vinduer aldri tilby eller slette hverandres
-  kopi. Filsystemer uten låser (noen nettverksmapper) kan ikke skille levende fra foreldreløs;
+  blir liggende til neste oppstart. Dermed kan to økter mot samme datamappe aldri tilby eller slette
+  hverandres kopi. Filsystemer uten låser (noen nettverksmapper) kan ikke skille levende fra foreldreløs;
   da regnes alle kopier som foreldreløse.
 - **Gjenopprettet dokument husker mappen** (forslag fra implementereren, W18 / T1-C-3): kopien har
   feltet `recoveredFrom` (stien til fila dokumentet hadde, i `metadata`; bare i sikkerhetskopien).
@@ -877,15 +877,8 @@ så lagring, angring og navnebytte følger med.
   spør hvor, men velgeren starter i mappen til den gamle fila (`Host::save_dialog_dir`) og foreslår
   navnet. Ingenting skrives før brukeren har valgt, og feltet fjernes fra dokumentet ved gjenoppretting,
   så det ikke havner i filene som lagres. Ny og Åpne glemmer det.
-- **Lagring over en fil som er endret på disk:** `Host` husker et avtrykk (lengde og hash av
-  bytene) av fila slik den ble åpnet eller sist lagret (`skolecas_doc::DiskStamp`). Vanlig lagring
-  til dokumentets egen fil (`Host::save_to`) leser fila på nytt og gir `file.changedOnDisk` hvis
-  innholdet er et annet; grensesnittet spør (kopi, skriv over, avbryt) og kaller `save` med
-  `overwrite`. Innholdet avgjør, ikke endringstiden, fordi en synkroniseringsklient kan røre
-  endringstiden uten å endre noe. «Lagre som» og lagring av et dokument uten fil kontrolleres ikke
-  (filvelgeren har spurt om å erstatte). Sjekken og skrivingen er ikke én atomisk operasjon: en
-  skriving fra en annen økt akkurat mellom dem merkes ikke. I webappen gir `disk_stamp` `None`, og siden
-  sjekker ikke selv: «Filen er endret» er fjernet der (Q22, brukerens valg).
+- **Lagring skriver over uten å sjekke** om fila er endret utenfra siden den ble åpnet (Q22,
+  brukerens valg 2026-12-15), i skrivebordsappen og i webappen.
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`skolecas-api/src/storage/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
@@ -893,6 +886,20 @@ så lagring, angring og navnebytte følger med.
 
 ## Skallet: motorkø, panic og avslutning
 
+- **Én kjørende kopi** (Q22, brukerens valg 2026-12-15, `src-tauri/src/instance.rs`).
+  `tauri-plugin-single-instance` registreres først: startes appen igjen, gir den nye prosessen
+  argumentene til den som kjører og avslutter før `setup`, så den rører verken appdata eller
+  sikkerhetskopier. Windows og Linux tar eierskapet atomisk i pluginen. macOS gjør ikke det
+  (sokkelen bindes etter kontrollen), så der avgjør en fillås i datamappen eieren før pluginen
+  settes opp; taperen sender argumentene selv, i pluginens format (derfor er versjonen låst til
+  2.5.5), og kommer aldri inn i pluginen. Både argumentene og `RunEvent::Opened` (macOS) går til
+  `launch::arrived`, som tar vinduet fram; grensesnittet henter stien (`launched_file`) og åpner den
+  som vanlig, med spørsmål om ulagret arbeid. Er det fila som alt er åpen
+  (`skolecas_api::same_file`), kommer bare vinduet fram. Uten sesjonsbuss på Linux kan flere kopier
+  kjøre.
+- **Utviklingsbygg har egen identitet** (`no.skolecas.desktop.dev`, og dermed egen datamappe), så de
+  aldri gir filer til eller avslutter for den installerte appen (forslag fra implementereren). e2e og
+  selvtesten registrerer ikke pluginen, unntatt med `SKOLECAS_E2E_INSTANCE`, som gir et eget navn.
 - **Hovedtråden venter aldri på motoren.** Den leser eksamensflagget fra `AppState`, prøver låsen
   uten å vente (`rpc::try_lock`), og legger resten i motorens kø (`src-tauri/src/engine.rs`):
   kommandoer, eksamenshendelser (med tidspunktet de skjedde) og automatisk sikkerhetskopi.

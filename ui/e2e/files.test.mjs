@@ -47,48 +47,4 @@ describe("Filer og appdata", () => {
     await t.until(() => t.named("L"), "at lista er åpnet igjen");
     assert.equal(await notice().count(), 0);
   });
-
-  // L5-G-1: fila ble endret av en annen økt eller maskin etter at den ble lagret her.
-  describe("fila er endret på disk", {
-    skip: webSkip("lagring er en nedlasting, ingen fil å overskrive"),
-  }, () => {
-    const dialog = () => t.page.getByRole("dialog", { name: "Filen er endret" });
-
-    beforeEach(async () => {
-      await t.eval("p = 1");
-      await t.rpc("test_set_dialog_path", { name: "delt.skcas" });
-      await t.rpc("save", { saveAs: true });
-      // «Den andre maskinen» lagrer samme fil.
-      writeFileSync(join(t.work, "delt.skcas"), "fra den andre maskinen");
-      await t.eval("q = 2");
-      await t.reload();
-      await t.page.keyboard.press("Control+s");
-      await dialog().waitFor();
-    });
-
-    it("Lagre som kopi lar den andre versjonen stå", async () => {
-      await t.rpc("test_set_dialog_path", { name: "kopi.skcas" });
-      await dialog().getByRole("button", { name: "Lagre som kopi …" }).click();
-      await dialog().waitFor({ state: "detached" });
-      await t.until(() => existsSync(join(t.work, "kopi.skcas")), "at kopien er lagret");
-      assert.equal(readFileSync(join(t.work, "delt.skcas"), "utf8"), "fra den andre maskinen");
-    });
-
-    it("Avbryt skriver ingenting", async () => {
-      await dialog().getByRole("button", { name: "Avbryt" }).click();
-      await dialog().waitFor({ state: "detached" });
-      assert.equal(readFileSync(join(t.work, "delt.skcas"), "utf8"), "fra den andre maskinen");
-      assert.equal((await t.rpc("document_state")).dirty, true);
-    });
-
-    it("Skriv over lagrer dokumentet i fila", async () => {
-      await dialog().getByRole("button", { name: "Skriv over" }).click();
-      await dialog().waitFor({ state: "detached" });
-      await t.until(
-        async () => (await t.rpc("document_state")).dirty === false,
-        "at dokumentet er lagret",
-      );
-      assert.notEqual(readFileSync(join(t.work, "delt.skcas"), "utf8"), "fra den andre maskinen");
-    });
-  });
 });

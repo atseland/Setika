@@ -92,12 +92,7 @@ pub fn call(command: &str, args: &str) -> String {
             "test_title" => Ok(json!(lock(host).title())),
             // Webappens egne, utenom kontrakten (`ui/src/web/engine.ts`): navnet lagringsdialogen
             // foreslår, og feilen når siden ikke fikk skrevet til filen brukeren valgte.
-            // `copy`: «Lagre som kopi …», «navn (kopi)».
-            "web_save_name" => {
-                let host = lock(host);
-                let copy = args["copy"].as_bool().unwrap_or(false);
-                Ok(json!(if copy { host.copy_file_name() } else { host.suggested_file_name() }))
-            }
+            "web_save_name" => Ok(json!(lock(host).suggested_file_name())),
             "web_write_failed" => write_failed(&args),
             c => rpc::call_guarded(host, c, args),
         })
