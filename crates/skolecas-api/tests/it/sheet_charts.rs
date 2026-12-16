@@ -2,8 +2,9 @@
 
 use serde_json::{Value, json};
 use skolecas_api::Host;
+use skolecas_geo::GeoValue;
 
-use crate::common::rpc;
+use crate::common::{inputs, names, rpc};
 
 fn chart(h: &mut Host, range: &str, kind: &str, extra: Value) -> Value {
     let mut args = json!({
@@ -117,4 +118,154 @@ fn the_choices_are_saved_and_undone_with_the_chart() {
     assert_eq!(charts(&mut h), json!([]));
     assert!(h.session.redo());
     assert_eq!(charts(&mut h), before);
+}
+
+/// Send diagram `index` slik grensesnittet gjør det: med aksenavnet og målestokken i samme kall.
+fn send(h: &mut Host, index: usize, relative: bool, y_label: &str) -> Value {
+    let mut settings = serde_json::to_value(h.session.settings()).unwrap();
+    settings["graphics"]["yLabel"] = json!(y_label);
+    settings["graphics"]["lockRatio"] = json!(false);
+    settings["graphics"]["ratio"] = json!(40.0);
+    let args = json!({ "index": index, "relative": relative, "settings": settings });
+    rpc(h, "sheet_chart_to_graphics", args)
+}
+
+/// Grenene i stedet til objektet `name`, som punkter.
+fn branches(h: &Host, name: &str) -> Vec<Vec<[f64; 2]>> {
+    let c = h.session.construction();
+    match &c.get(c.find(name).unwrap()).unwrap().value {
+        GeoValue::Locus(lines) => {
+            lines.iter().map(|l| l.iter().map(|p| [p.x, p.y]).collect()).collect()
+        }
+        other => panic!("{name} er ikke et sted: {other:?}"),
+    }
+}
+
+/// Bredde og høyde til hver søyle, og hvor den begynner.
+fn bars(h: &Host, name: &str) -> Vec<[f64; 3]> {
+    branches(h, name).iter().map(|b| [b[0][0], b[2][0] - b[0][0], b[1][1]]).collect()
+}
+
+fn near(actual: &[[f64; 3]], expected: &[[f64; 3]]) {
+    assert_eq!(actual.len(), expected.len(), "{actual:?}");
+    for (a, e) in actual.iter().flatten().zip(expected.iter().flatten()) {
+        assert!((a - e).abs() < 1e-12, "{actual:?} != {expected:?}");
+    }
+}
+
+/// Ulike klassebredder: 3, 5 og 2. Til sammen 20 observasjoner.
+const CLASSES: &str = "[0, 3>\t6\n[3, 8>\t10\n[8, 10>\t4";
+
+fn histogram(h: &mut Host) {
+    h.session.sheet_paste("A1", CLASSES).unwrap();
+    assert!(chart(h, "A1:B3", "histogram", json!({}))["error"].is_null());
+}
+
+#[test]
+fn a_histogram_keeps_the_class_limits_and_draws_the_frequency_density() {
+    let mut h = Host::new(None);
+    histogram(&mut h);
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": false }));
+    assert_eq!(figure["points"][0], json!([0.0, 0.0]));
+    assert_eq!(figure["points"][5], json!([10.0, 2.0]));
+    let reply = send(&mut h, 0, false, "Frekvenstetthet");
+    assert!(reply["error"].is_null(), "{reply}");
+    near(&bars(&h, "histogram1"), &[[0., 3., 2.], [3., 5., 2.], [8., 2., 2.]]);
+    assert_eq!(inputs(&h.session), ["histogram1 := Histogram({0, 3, 8, 10}; {6, 10, 4})"]);
+    assert_eq!(h.session.settings().graphics.y_label, "Frekvenstetthet");
+}
+
+#[test]
+fn a_relative_histogram_has_area_one_and_is_a_copy() {
+    let mut h = Host::new(None);
+    histogram(&mut h);
+    let reply = send(&mut h, 0, true, "Relativ frekvenstetthet");
+    assert!(reply["error"].is_null(), "{reply}");
+    let expected = [[0., 3., 0.1], [3., 5., 0.1], [8., 2., 0.1]];
+    near(&bars(&h, "histogram1"), &expected);
+    let area: f64 = bars(&h, "histogram1").iter().map(|b| b[1] * b[2]).sum();
+    assert!((area - 1.).abs() < 1e-12, "{area}");
+    // Kopien står med faste tall og følger ikke cellene.
+    h.session.sheet_set("B1", "60").unwrap();
+    h.session.sheet_set("A3", "[8, 20>").unwrap();
+    near(&bars(&h, "histogram1"), &expected);
+    assert!(inputs(&h.session)[0].contains("{6/20, 10/20, 4/20}"), "{:?}", inputs(&h.session));
+}
+
+#[test]
+fn the_answer_figure_fits_the_sent_histogram() {
+    let mut h = Host::new(None);
+    histogram(&mut h);
+    assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
+    let args = json!({ "letter": null, "widthPx": 600.0, "heightPx": 400.0 });
+    let bounds = rpc(&mut h, "answer_figure", args)["bounds"].clone();
+    let side = |name: &str| bounds[name].as_f64().unwrap();
+    // Søylene (høyde 0,1) fyller nær halve figuren, og hele bredden 0 til 10 er med.
+    assert!(side("ymax") >= 0.1 && side("ymax") - side("ymin") < 0.25, "{bounds}");
+    assert!(side("xmin") <= 0. && side("xmax") >= 10. && side("xmax") - side("xmin") < 20.);
+}
+
+#[test]
+fn a_line_chart_follows_the_cells() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "x\ty\tz\n1\t2\t5\n2\t3\t6\n4\t1\t7").unwrap();
+    assert!(chart(&mut h, "A1:C4", "line", json!({}))["error"].is_null());
+    let reply = send(&mut h, 0, false, "");
+    assert!(reply["error"].is_null(), "{reply}");
+    assert_eq!(names(&h.session), ["data1", "data1Linje", "data2", "data2Linje"]);
+    assert_eq!(branches(&h, "data1Linje"), [[[1., 2.], [2., 3.], [4., 1.]]]);
+    assert_eq!(branches(&h, "data2Linje"), [[[1., 5.], [2., 6.], [4., 7.]]]);
+    h.session.sheet_set("B3", "8").unwrap();
+    h.session.sheet_set("A4", "3").unwrap();
+    assert_eq!(branches(&h, "data1Linje"), [[[1., 2.], [2., 8.], [3., 1.]]]);
+}
+
+#[test]
+fn a_line_chart_with_text_on_the_x_axis_is_refused() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "Dag\tElever\n1\t4\ntirsdag\t5").unwrap();
+    assert!(chart(&mut h, "A1:B3", "line", json!({}))["error"].is_null());
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": false }));
+    assert_eq!(figure["error"]["code"], "sheet.chartNumericX");
+    assert_eq!(figure["error"]["params"]["cell"], "A3");
+    assert_eq!(send(&mut h, 0, false, "x")["error"]["code"], "sheet.chartNumericX");
+    assert!(names(&h.session).is_empty());
+    assert_eq!(h.session.settings().graphics.y_label, "");
+}
+
+#[test]
+fn only_line_charts_and_histograms_can_be_sent() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "1\t2\n3\t4").unwrap();
+    assert!(chart(&mut h, "A1:B2", "column", json!({}))["error"].is_null());
+    assert_eq!(send(&mut h, 0, false, "")["error"]["code"], "sheet.chartData");
+    assert_eq!(send(&mut h, 1, false, "")["error"]["code"], "sheetRange");
+    h.session.sheet_paste("D1", "[0, 1>\t0").unwrap();
+    assert!(chart(&mut h, "D1:E1", "histogram", json!({}))["error"].is_null());
+    assert_eq!(send(&mut h, 1, true, "")["error"]["code"], "sheet.chartNoObservations");
+}
+
+#[test]
+fn one_undo_removes_the_figure_and_the_axis_name_and_both_are_saved() {
+    let path =
+        std::env::temp_dir().join(format!("skolecas-diagram-figur-{}.skcas", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut h = Host::new(None);
+    histogram(&mut h);
+    let before = h.session.settings();
+    assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
+    let sent = h.session.settings();
+    h.save_to(path.clone()).unwrap();
+    let mut other = Host::new(None);
+    other.open(path.clone()).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert_eq!(other.session.settings(), sent);
+    assert_eq!(bars(&other, "histogram1").len(), 3);
+
+    rpc(&mut h, "undo", json!({}));
+    assert!(names(&h.session).is_empty());
+    assert_eq!(h.session.settings().graphics, before.graphics);
+    rpc(&mut h, "redo", json!({}));
+    assert_eq!(names(&h.session), ["histogram1"]);
+    assert_eq!(h.session.settings(), sent);
 }

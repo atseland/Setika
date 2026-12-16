@@ -101,7 +101,7 @@ fn undefined_point() -> Expr {
 
 /// Et tall som `Expr`; negative tall er et minustegn foran, som parseren lager dem. `None` for
 /// NaN og uendelig.
-fn number(value: f64) -> Option<Expr> {
+pub(crate) fn number(value: f64) -> Option<Expr> {
     let magnitude = value.abs();
     let n = if magnitude.fract() == 0.0 && magnitude < 1e15 {
         Number::from(magnitude as i64)

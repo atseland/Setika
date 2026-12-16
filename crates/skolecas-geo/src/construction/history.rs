@@ -205,6 +205,13 @@ impl Construction {
         }
     }
 
+    /// Legg dokumentvalgene inn i det siste angresteget, så objektene og valgene angres sammen.
+    pub fn remember_document_in_last_step(&mut self, document: String) {
+        if let Some(entry) = self.undo.last_mut() {
+            entry.document = Some(document);
+        }
+    }
+
     /// Bytt bare ved et dokumentsteg. Vanlige steg lar dokumentvalgene stå.
     pub fn swap_document(
         &mut self,

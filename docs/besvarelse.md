@@ -144,7 +144,8 @@ sjekket i den ekte appen.
   - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
     (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
   - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
-    buer helt, med 15 % luft (minst 4 enheter). Et lagret utsnitt som ikke kan tegnes, gir det
+    buer helt, med 15 % luft (minst 4 enheter; med ulåste akser gjelder minstemålet bare en
+    utstrekning som er null, så lave søyler fyller figuren). Et lagret utsnitt som ikke kan tegnes, gir det
     tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
     2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
     skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
@@ -312,6 +313,23 @@ Agentens valg (forslag, ikke avklart med brukeren):
   det gått opp i navnet på y-aksen, utelates det, og diagrammet sier «Ikke plass til alle tallene».
 - Valgene settes når diagrammet lages (et diagram kan ikke redigeres; fjern det og lag nytt).
   De lagres med diagrammet (filformat 3.10).
+
+**Send til grafikk (B30 Q49, brukerens valg 2026-12-16).** Histogram og linjediagram kan legges i
+2D-grafikken som objekter med ekte akser, så eleven kan tegne en funksjon oppå. Linjediagrammet
+krever tall på x-aksen. Histogrammet beholder klassegrensene, høyden er frekvenstetthet, og det kan
+i stedet vises som relativ frekvenstetthet (samlet areal 1). Det står på kortet om objektet er
+koblet til arket eller en kopi, og figuren kommer med i PDF-en.
+
+Agentens valg (forslag, ikke avklart med brukeren):
+- Linjediagrammet er koblet («Send til grafikk»), som punktene fra regresjonen: en punktliste og en
+  `Polylinje` per serie følger cellene. Radene er de som var med da det ble sendt. Rekkefølgen i
+  arket beholdes, uten sortering etter x.
+- Histogrammet er en kopi med faste tall («Kopier til grafikk»): klassegrensene er intervalltekst
+  som et objekt ikke kan vise til, og en kobling bare til frekvensene kunne tegnet galt histogram.
+- Aksenavnene kommer fra diagrammet, med «Relativ frekvenstetthet» på y-aksen for det relative.
+  Aksene blir ulåste med en målestokk som rammer inn figuren. Navn og målestokk gjelder hele
+  dokumentet, også de andre oppgavene. Objekter, navn og målestokk er ett angresteg.
+- Figuren sendes alltid til Grafikk, ikke Grafikk 2.
 
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.

@@ -1300,6 +1300,12 @@ export interface ChartHeaders {
   y: string;
 }
 
+/** Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. */
+export interface ChartFigure {
+  points: [number, number][];
+  error: EngineError | null;
+}
+
 export interface CellDto {
   col: number;
   row: number;

@@ -10,12 +10,13 @@ use skolecas_geo::spreadsheet::{Align, CellRange, CellRef, Sheet, Value as CellV
 
 use crate::errors::geo_error;
 use crate::wire::{arguments, reply};
-use crate::{ErrorDto, Host};
+use crate::{DocSettings, ErrorDto, Host};
 
 pub(crate) mod charts;
 pub(crate) mod clipboard;
 mod edit;
 pub(crate) mod files;
+pub(crate) mod graphics;
 mod lists;
 mod storage;
 mod xlsx;
@@ -276,6 +277,19 @@ struct ChartArgs {
     value_note: String,
 }
 #[derive(Deserialize)]
+struct Figure {
+    index: usize,
+    relative: bool,
+}
+
+#[derive(Deserialize)]
+struct SendChart {
+    index: usize,
+    relative: bool,
+    settings: DocSettings,
+}
+
+#[derive(Deserialize)]
 struct Bold {
     range: String,
     bold: bool,
@@ -335,6 +349,17 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "sheet_chart" => {
             let a: ChartArgs = arguments(args)?;
             reply(outcome(s.add_chart(a)))
+        }
+        "sheet_chart_figure" => {
+            let a: Figure = arguments(args)?;
+            reply(s.sheet_chart_figure(a.index, a.relative))
+        }
+        "sheet_chart_to_graphics" => {
+            let a: SendChart = arguments(args)?;
+            let result = s.sheet_chart_to_graphics(a.index, a.relative, a.settings);
+            // Aksenavnene gjelder hele dokumentet, så alle oppgavene får dem.
+            host.sync_document_settings();
+            reply(outcome(result))
         }
         "sheet_bold" => {
             let a: Bold = arguments(args)?;

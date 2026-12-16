@@ -1,12 +1,21 @@
-// Måledata kopiert til grafikken: utsnittet legges rundt punktene, og kopien kvitteres med «Angre».
+// Måledata og diagrammer sendt til grafikken: utsnittet legges rundt punktene, og sendingen
+// kvitteres med «Angre».
+import type { ChartView } from "../generated/dto";
 import { flowApi } from "../state/flow";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { showPanel } from "../state/layout";
-import { applySettings, docSettings, ratioOf } from "../state/prefs";
+import {
+  applySettings,
+  docSettings,
+  holdAutoRatio,
+  ratioOf,
+  refreshSettings,
+} from "../state/prefs";
 import type { Camera, Size } from "../canvas/render";
 import { change, documentState, fail, objects, pauseAll } from "../state";
 import { inform } from "../state/toast";
 import { cameras, requestFit } from "../state/viewstate";
+import { sheetApi } from "./sheet";
 
 /** Luft rundt punktene, som andel av utstrekningen på hver side. */
 const MARGIN = 0.15;
@@ -72,6 +81,63 @@ export async function showCopied(ids: number[], points: [number, number][]) {
             if (!undone) return;
             cameras.graphics[1](camera);
             await applySettings({ ...docSettings(), graphics: settings.graphics }).catch(fail);
+          });
+        },
+      },
+      valid: () => documentState().revision === revision,
+    });
+  } catch (reason) {
+    fail(reason);
+  }
+}
+
+/**
+ * Send linjediagrammet eller histogrammet nummer `index` til grafikken. Objektene, aksenavnene og
+ * målestokken legges inn i samme kall, så ett angresteg tar alt. `relative`: histogrammet som
+ * relativ frekvenstetthet.
+ */
+export async function sendChart(index: number, relative: boolean, chart: ChartView) {
+  try {
+    const { points, error } = await sheetApi.chartFigure(index, relative);
+    if (error) {
+      inform(() => errorText(error), "error");
+      return;
+    }
+    showPanel("graphics");
+    const size = await requestFit("graphics");
+    const camera = cameras.graphics[0]();
+    const found = around(points, size, ratioOf("graphics"));
+    cameras.graphics[1](found.camera);
+    const settings = docSettings();
+    const graphics = {
+      ...settings.graphics,
+      xLabel: chart.x,
+      yLabel: relative ? t("sheet.relativeDensity") : chart.y,
+      // Alltid ulåst: søyler og linjer er ingen form, og små verdier skal fylle PDF-figuren.
+      lockRatio: false,
+      ratio: found.ratio,
+    };
+    const next = { ...settings, graphics };
+    const reply = await change(
+      sheetApi.chartToGraphics({ index, relative, settings: next }),
+      refreshSettings,
+    );
+    if (!reply || reply.error) {
+      cameras.graphics[1](camera);
+      const refused = reply?.error;
+      if (refused) inform(() => errorText(refused), "error");
+      return;
+    }
+    holdAutoRatio("graphics", 1);
+    const revision = documentState().revision;
+    const sent = chart.kind === "line" ? "sheet.lineSent" : "sheet.histogramSent";
+    inform(() => t(sent), "info", {
+      action: {
+        label: () => t("flow.undo"),
+        run: () => {
+          pauseAll();
+          void change(flowApi.undoAt(revision), refreshSettings).then((undone) => {
+            if (undone) cameras.graphics[1](camera);
           });
         },
       },

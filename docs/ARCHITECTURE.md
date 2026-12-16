@@ -695,6 +695,11 @@ så lagring, angring og navnebytte følger med.
   (`regression_*`), som prøver modellene i en kopi av konstruksjonen; grensesnittet er
   `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`. Valg og det som er åpent:
   [regresjon.md](regresjon.md).
+- **Diagram til grafikk** (`skolecas-api/src/panels/sheet/graphics.rs`): `sheet_chart_figure` gir
+  punktene figuren rammes inn etter, eller hvorfor diagrammet ikke kan sendes;
+  `sheet_chart_to_graphics` legger inn objektene og dokumentinnstillingene (aksenavn, målestokk) som
+  ett angresteg (`Construction::remember_document_in_last_step`). Linjediagrammet er koblet til
+  cellene, histogrammet er en kopi ([besvarelse.md](besvarelse.md) «Diagrammer og Excel»).
 - **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
 - **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
   `Normalfordeling`, med geometri `Vinkelrett`. Slike dobbeltnavn må stå i `DISPATCHED` i

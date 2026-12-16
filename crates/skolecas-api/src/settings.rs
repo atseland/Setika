@@ -453,6 +453,22 @@ impl Session {
         self.restore_settings(settings, true);
     }
 
+    /// Nye valg i samme angresteg som den forrige endringen, så objektene og aksenavnene de fikk,
+    /// angres sammen.
+    pub(crate) fn set_settings_with_last_step(&mut self, settings: DocSettings) {
+        let settings = settings.cleaned();
+        if settings == self.settings() && self.frame.settings.chosen {
+            return;
+        }
+        if let Ok(saved) =
+            serde_json::to_string(&(self.settings(), self.frame.settings.chosen, self.settings_id))
+        {
+            self.surface.construction.remember_document_in_last_step(saved);
+        }
+        self.settings_id = next_generation();
+        self.restore_settings(settings, true);
+    }
+
     pub(crate) fn restore_settings(&mut self, settings: DocSettings, chosen: bool) {
         settings.write(&mut self.frame);
         self.frame.settings.chosen = chosen;

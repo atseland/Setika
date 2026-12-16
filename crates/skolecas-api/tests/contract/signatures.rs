@@ -170,6 +170,8 @@ pub const SIGNATURES: &[Signature] = &[
     sig("sheet_style", of(SHEET_RS, "Style"), "SheetReply"),
     sig("sheet_chart", of(SHEET_RS, "ChartArgs"), "SheetReply"),
     sig("sheet_chart_headers", of(SHEET_RS, "Range"), "ChartHeaders"),
+    sig("sheet_chart_figure", of(SHEET_RS, "Figure"), "ChartFigure"),
+    sig("sheet_chart_to_graphics", of(SHEET_RS, "SendChart"), "SheetReply"),
     sig("sheet_bold", of(SHEET_RS, "Bold"), "SheetReply"),
     sig("sheet_clear", of(SHEET_RS, "Range"), "SheetReply"),
     sig("sheet_clip", of(CLIPBOARD, "Copy"), "String"),

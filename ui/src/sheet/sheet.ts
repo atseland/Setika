@@ -57,6 +57,10 @@ export const sheetApi = {
     call("sheet_style", { range, property, value }),
   chart: (args: Commands["sheet_chart"]["args"]) => call("sheet_chart", args),
   chartHeaders: (range: string) => call("sheet_chart_headers", { range }),
+  chartFigure: (index: number, relative: boolean) =>
+    call("sheet_chart_figure", { index, relative }),
+  chartToGraphics: (args: Commands["sheet_chart_to_graphics"]["args"]) =>
+    call("sheet_chart_to_graphics", args),
   exportExcel: () => call("sheet_export_xlsx"),
   bold: (range: string, bold: boolean) => call("sheet_bold", { range, bold }),
   makeList: (range: string, points: boolean) => call("sheet_make_list", { range, points }),
