@@ -32,3 +32,15 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   der lister hører hjemme; README oppdateres. Q3: Kalkulator-fanen beholdes; E84 (5) er rettet når eleven ser hva
   fanen er til (rask utregning uten rader og navn) og hvordan svaret kommer over i CAS. Feilkoderegelen er godtatt.
 - **22:25 PL:** E35 (5) flyttes til bølge 1 i `cas` (eier `commands.rs`). E48 blir i `ui` i bølge 2.
+- **22:30 PL:** Bølge 1 startet. `cas`: worktree `~/.t3/worktrees/SkoleCAS/t3-7c53abed-6d101b0f4adadc45`, gren
+  `t3/fix-cas-command-edge-cases`. `stat`: worktree `~/.t3/worktrees/SkoleCAS/t3-0bc23a0d-e781fffe3d2b6600`, gren
+  `t3/fix-statistical-distribution-inputs`. Begge fra 283dca6b, Opus 5.5 medium.
+- **23:00 PL:** `cas` får `crates/setika-geo/src/symbolic/` og `lists.rs` i bølge 1 (årsaken til E65 (3), E42 og
+  E43 ligger i `symbolic/evaluator.rs`; `sum` i `lists.rs`). E62 (6) flyttet fra `geo` til `cas`. `cas` har
+  rettet E35 (2) (`16792c9c`) og E43 del 1 (`d71acabc`) på grenen.
+- **23:05 PL:** `target` målt (6,5 og 8,5 GB, 71 GB ledig). `geo` startet fra `main` (Opus 5.5 medium).
+- **23:40 PL:** `cas` melder E65 (1)–(3), E35 (5) og E34 (6) (for `geo`, i `setika-cas/src/graph.rs`) committet på
+  grenen (cb3a4dc5, 1f6c5bf6, a1d950f8, 3f481357), ikke flettet eller sjekket av PL. E35 (5): 18 nynorske former
+  som skjulte alias (bl.a. `Løys`, `Botnpunkt`, `Skjering`, `Stiging`, `Følgje`, `Viss`, `Rekkje`); regelen er ført
+  i `docs/inntasting.md` (A8) som sporets forslag. `cas` rørte `setika-api/src/commands_help/registry/` (tillegg
+  av alias), som ingen andre spor eier; godtatt.
