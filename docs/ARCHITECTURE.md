@@ -816,12 +816,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.9** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.10** (`FormatVersion::CURRENT` i `skolecas-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)). Filer i 2.x avvises med en lesbar melding.
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av

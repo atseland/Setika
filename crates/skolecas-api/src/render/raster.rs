@@ -334,10 +334,18 @@ pub(crate) fn histogram(d: &crate::panels::sheet::ChartView) -> Option<Vec<u8>> 
         c.line(&p, (36, 57, 80), &Stroke::default());
         let mid = f64::midpoint(x, end);
         c.text((mid - d.labels[i].chars().count() as f64 * 3., 309.), &d.labels[i], 13., "#243950");
-        c.text((mid - 10., y - 6.), &format!("{:.3}", d.values[i][0]), 12., "#243950");
+        if let Some(text) = d.value_labels.get(i) {
+            // Skriften krympes til tallet får plass over søylen; får det ikke plass, utelates det.
+            let chars = text[0].chars().count() as f64;
+            let size = ((end - x) / (0.6 * chars)).min(12.);
+            if size >= 8. {
+                c.text((mid - 0.3 * size * chars, y - 6.), &text[0], size, "#243950");
+            }
+        }
         x = end;
     }
     c.text((280., 340.), &d.x, 14., "#243950");
+    c.text((60., 356.), &d.value_note, 12., "#243950");
     c.pixmap.encode_png().ok()
 }
 

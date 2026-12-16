@@ -130,6 +130,7 @@ registry! {
         "render_svg" => Settings,
         "scene3" => Space,
         "sheet_address" => Sheet,
+        "sheet_chart_headers" => Sheet,
         "sheet_copy" => Sheet,
         "sheet_view" => Sheet,
         "stats_columns" => Flow,

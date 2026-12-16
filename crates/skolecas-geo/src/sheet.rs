@@ -29,6 +29,7 @@ pub struct SheetExtras {
     pub charts: Vec<SheetChart>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SheetChart {
     pub kind: String,
     pub first: CellRef,
@@ -37,6 +38,15 @@ pub struct SheetChart {
     pub title: String,
     pub x: String,
     pub y: String,
+    /// Valgfrie enheter til aksene.
+    pub x_unit: String,
+    pub y_unit: String,
+    /// «Vis verdier»: tallene står på søylene, punktene og i sektorene.
+    pub show_values: bool,
+    /// Histogram: tallet er frekvensen, ellers frekvenstettheten.
+    pub frequency: bool,
+    /// Histogram: teksten som sier hvilket tall søylene viser, på språket diagrammet ble laget på.
+    pub value_note: String,
 }
 
 /// Regnearket og det grensesnittet har valgt for det. Delt til det endres, så angreloggen

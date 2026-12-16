@@ -1281,12 +1281,23 @@ export interface ChartView {
   row: number;
   kind: string;
   title: string;
+  /** Aksenavnene slik de vises, med enheten i parentes. */
   x: string;
   y: string;
   labels: string[];
   series: string[];
   values: number[][];
   widths: number[];
+  /** Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av. */
+  valueLabels: string[][];
+  /** Sier hvilket tall histogrammet viser; tom ellers. */
+  valueNote: string;
+}
+
+/** Forslaget til aksenavn fra overskriftsraden i området; tomt uten overskrifter. */
+export interface ChartHeaders {
+  x: string;
+  y: string;
 }
 
 export interface CellDto {

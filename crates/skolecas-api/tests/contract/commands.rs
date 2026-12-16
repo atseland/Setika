@@ -176,6 +176,7 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
             "view": { "min": [-5.0, -5.0, -5.0], "max": [5.0, 5.0, 5.0] }, "quality": "coarse"
         }),
         "sheet_address" => json!({ "text": "A1:B2" }),
+        "sheet_chart_headers" => json!({ "range": "A1:B2" }),
         "sheet_copy" => json!({ "range": "A1:B2", "inputs": true }),
         "sheet_view" => json!({ "row": 0, "rows": 20, "col": 0, "cols": 5 }),
         "stats_columns" | "stats_one" => json!({ "range": "A1:A3" }),

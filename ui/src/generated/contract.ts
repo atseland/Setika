@@ -129,6 +129,7 @@ export type Command =
   | "sheet_address"
   | "sheet_bold"
   | "sheet_chart"
+  | "sheet_chart_headers"
   | "sheet_clear"
   | "sheet_clip"
   | "sheet_column_width"

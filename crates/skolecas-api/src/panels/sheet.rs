@@ -76,17 +76,30 @@ pub struct SheetView {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChartView {
     pub col: u16,
     pub row: u16,
     pub kind: String,
     pub title: String,
+    /// Aksenavnene slik de vises, med enheten i parentes.
     pub x: String,
     pub y: String,
     pub labels: Vec<String>,
     pub series: Vec<String>,
     pub values: Vec<Vec<f64>>,
     pub widths: Vec<f64>,
+    /// Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av.
+    pub value_labels: Vec<Vec<String>>,
+    /// Sier hvilket tall histogrammet viser; tom ellers.
+    pub value_note: String,
+}
+
+/// Forslaget til aksenavn fra overskriftsraden i området; tomt uten overskrifter.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct ChartHeaders {
+    pub x: String,
+    pub y: String,
 }
 
 /// En celle, 0-basert.
@@ -248,13 +261,19 @@ struct Style {
     property: String,
     value: String,
 }
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ChartArgs {
     range: String,
     kind: String,
     title: String,
     x: String,
     y: String,
+    x_unit: String,
+    y_unit: String,
+    show_values: bool,
+    frequency: bool,
+    value_note: String,
 }
 #[derive(Deserialize)]
 struct Bold {
@@ -312,6 +331,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: Style = arguments(args)?;
             reply(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
         }
+        "sheet_chart_headers" => reply(s.sheet_chart_headers(&arguments::<Range>(args)?.range)),
         "sheet_chart" => {
             let a: ChartArgs = arguments(args)?;
             reply(outcome(s.add_chart(a)))

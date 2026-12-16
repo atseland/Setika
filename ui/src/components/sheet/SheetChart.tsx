@@ -1,9 +1,33 @@
 // Samme SVG i arket og på den paginerte besvarelsen.
+import { Show } from "solid-js";
 import type { ChartView } from "../../generated/dto";
 import { t } from "../../i18n";
+import { barLabel, pointLabels, stackLabels, type Bar, type Label } from "../../sheet/chartLabels";
 
 const color = (i: number) => `var(--sheet-series-${i % 12})`;
 const number = (n: number) => String(Number(n.toPrecision(5)));
+
+/** Tallet fra «Vis verdier», med hvit bunn så linjer og søylekanter ikke går gjennom det. */
+function value(label: Label) {
+  const { cx, cy, size } = label;
+  const long = label.rotate ? label.height : label.width;
+  return (
+    <g transform={label.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>
+      <rect
+        class="sheet-value-bg"
+        x={cx - long / 2 - 1}
+        y={cy - size / 2}
+        width={long + 2}
+        height={size}
+        fill="white"
+        fill-opacity="0.9"
+      />
+      <text class="sheet-value" x={cx} y={cy + size * 0.36} font-size={String(size)}>
+        {label.text}
+      </text>
+    </g>
+  );
+}
 
 function drawing(d: ChartView) {
   if (!d.values.length)
@@ -30,7 +54,8 @@ function drawing(d: ChartView) {
             />
           )}
           <text text-anchor="start" x="365" y={60 + 21 * i}>
-            {d.labels[i]} · {number(100 * fraction)}%
+            {d.labels[i]}
+            {d.valueLabels.length ? ` · ${d.valueLabels[i][0]}` : ""}
           </text>
         </g>
       );
@@ -50,7 +75,11 @@ function drawing(d: ChartView) {
     );
   const low = Math.min(...d.values.map((v) => limit(v, false)));
   const high = Math.max(...d.values.map((v) => limit(v, true))) || (low === 0 ? 1 : 0);
-  const y = (v: number) => 275 - ((v - low) / (high - low)) * 209;
+  // Med tall i diagrammet trengs det luft over den høyeste søylen og under en negativ.
+  const show = d.valueLabels.length > 0;
+  const top = show ? 84 : 66;
+  const bottom = show && low < 0 ? 262 : 275;
+  const y = (v: number) => bottom - ((v - low) / (high - low)) * (bottom - top);
   const total = d.widths.reduce((a, b) => a + b, 0);
   let left = 76;
   const slots = d.widths.map((w) => {
@@ -59,6 +88,39 @@ function drawing(d: ChartView) {
     left += width;
     return { x, width, mid: x + width / 2 };
   });
+  // Stablede søyler er smalere med tall, så de tynne segmentene får plass ved siden av.
+  const share = stacked && show ? 0.6 : 0.78;
+  const bars: Bar[][] = d.values.map((row, i) => {
+    const { x, width } = slots[i];
+    let pos = 0,
+      neg = 0;
+    const w = hist ? width : (width * share) / (stacked ? 1 : row.length);
+    return row.map((v, j) => {
+      const from = stacked ? (v < 0 ? neg : pos) : 0;
+      if (v < 0) neg += v;
+      else pos += v;
+      return {
+        x: hist ? x : x + (width * (1 - share)) / 2 + (stacked ? 0 : j * w),
+        width: w,
+        from: y(from),
+        to: y(from + v),
+        text: show ? d.valueLabels[i][j] : "",
+      };
+    });
+  });
+  const labels = show
+    ? bars.flatMap((row, i) => {
+        const { mid, width } = slots[i];
+        if (d.kind === "line")
+          return pointLabels(
+            row.map((bar) => ({ y: bar.to, text: bar.text })),
+            mid,
+            width,
+            54,
+          );
+        return stacked ? stackLabels(row, width) : row.map(barLabel);
+      })
+    : [];
   return (
     <>
       <text x="70" y="49" text-anchor="start">
@@ -86,10 +148,8 @@ function drawing(d: ChartView) {
           />
         ))}
       {/* oxlint-disable-next-line solid/prefer-for -- geometrien beregnes samlet fra ett øyeblikksbilde */}
-      {d.values.map((row, i) => {
-        const { mid, x, width } = slots[i];
-        let pos = 0,
-          neg = 0;
+      {bars.map((row, i) => {
+        const { mid, width } = slots[i];
         return (
           <g>
             <text
@@ -101,33 +161,40 @@ function drawing(d: ChartView) {
             >
               {d.labels[i]}
             </text>
-            {/* oxlint-disable-next-line solid/prefer-for -- hver stablet søyle avhenger av alle foregående verdier */}
-            {row.map((v, j) => {
-              const from = stacked ? (v < 0 ? neg : pos) : 0;
-              if (v < 0) neg += v;
-              else pos += v;
-              const w = hist ? width : (width * 0.78) / (stacked ? 1 : row.length);
-              const label = d.labels[i] + " · " + d.series[j] + " · " + number(v);
+            {/* oxlint-disable-next-line solid/prefer-for -- søylene er ferdig beregnet over */}
+            {row.map((bar, j) => {
+              const title = d.labels[i] + " · " + d.series[j] + " · " + number(d.values[i][j]);
               return d.kind === "line" ? (
-                <circle cx={mid} cy={y(v)} r="4" fill={color(j)}>
-                  <title>{label}</title>
+                <circle cx={mid} cy={bar.to} r="4" fill={color(j)}>
+                  <title>{title}</title>
                 </circle>
               ) : (
                 <rect
-                  x={hist ? x : x + width * 0.11 + (stacked ? 0 : j * w)}
-                  y={Math.min(y(from), y(from + v))}
-                  width={w}
-                  height={Math.abs(y(from) - y(from + v))}
+                  x={bar.x}
+                  y={Math.min(bar.from, bar.to)}
+                  width={bar.width}
+                  height={Math.abs(bar.from - bar.to)}
                   fill={color(j)}
                   stroke={hist ? "currentColor" : "white"}
                 >
-                  <title>{label}</title>
+                  <title>{title}</title>
                 </rect>
               );
             })}
           </g>
         );
       })}
+      {/* Tallene ligger over alle søylene, så ingen søyle dekker et tall. */}
+      {labels.filter((label) => label !== null).map(value)}
+      <Show when={labels.includes(null)}>
+        <text x="320" y="354" font-size="11">
+          {t("sheet.valuesOmitted")}
+        </text>
+      </Show>
+      {/* Histogrammet har én serie, så linjen under er ledig for hvilket tall søylene viser. */}
+      <text x="345" y="338" font-size="12">
+        {d.valueNote}
+      </text>
       <text x="345" y="317">
         {d.x}
       </text>

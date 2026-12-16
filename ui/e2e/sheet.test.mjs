@@ -145,6 +145,82 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.ok(Math.abs(b.width / a.width - 2) < 0.01 && Math.abs(a.height / b.height - 2) < 0.01);
   });
 
+  it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {
+    await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
+    await goTo("A1:B3");
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    const options = t.page.locator(".sheet-options");
+    const field = (name) => options.getByRole("textbox", { name, exact: true });
+    await t.until(async () => (await field("Vannrett akse").inputValue()) === "År", "forslag");
+    assert.equal(await field("Loddrett akse").inputValue(), "Elever");
+    await field("Vannrett akse").fill("Skoleår");
+    await field("Enhet, loddrett akse").fill("elever per år");
+    // Et nytt område overskriver ikke det eleven har skrevet.
+    await goTo("A1:B2");
+    assert.equal(await field("Vannrett akse").inputValue(), "Skoleår");
+    await goTo("A1:B3");
+    await options.getByRole("checkbox", { name: "Vis verdier" }).check();
+    await options.getByRole("button", { name: "Bruk" }).click();
+    const chart = t.page.locator(".sheet-chart");
+    const values = chart.locator("text.sheet-value");
+    await values.first().waitFor();
+    assert.deepEqual(await values.allTextContents(), ["1200", "1500"]);
+    const texts = await chart.locator("text").allTextContents();
+    assert.ok(texts.includes("Skoleår") && texts.includes("Elever (elever per år)"), texts.join());
+    const undo = t.page.locator("header").getByRole("button", { name: "Angre" });
+    await undo.click();
+    await chart.waitFor({ state: "detached" });
+    await t.page.locator("header").getByRole("button", { name: "Gjør om" }).click();
+    await values.first().waitFor();
+    assert.deepEqual(await values.allTextContents(), ["1200", "1500"]);
+  });
+
+  it("holder tallene klar av hverandre i stablede søyler, linjer og sektor", async () => {
+    await paste("A1", "K\tEn\tTo\tTre\nA\t90\t1\t2\nB\t10\t10.5\t11");
+    for (const [range, kind] of [
+      ["A1:D3", "stacked"],
+      ["A1:D3", "line"],
+      ["A1:D3", "grouped"],
+      ["A1:B3", "pie"],
+    ])
+      await t.rpc("sheet_chart", {
+        range,
+        kind,
+        title: "",
+        x: "",
+        y: "",
+        xUnit: "",
+        yUnit: "",
+        showValues: true,
+        frequency: false,
+        valueNote: "",
+      });
+    if (WEB) await t.app("2D");
+    else await t.reload();
+    await open();
+    const charts = t.page.locator(".sheet-chart");
+    await t.until(async () => (await charts.count()) === 4, "fire diagrammer");
+    // Den hvite bunnen er plassen tallet tar.
+    for (const i of [0, 1, 2]) {
+      const boxes = await charts
+        .nth(i)
+        .locator(".sheet-value-bg")
+        .evaluateAll((all) => all.map((n) => n.getBoundingClientRect().toJSON()));
+      assert.equal(boxes.length, 6, `diagram ${i}`);
+      for (const [j, a] of boxes.entries())
+        for (const b of boxes.slice(j + 1))
+          assert.ok(
+            a.right <= b.left + 0.5 ||
+              b.right <= a.left + 0.5 ||
+              a.bottom <= b.top + 0.5 ||
+              b.bottom <= a.top + 0.5,
+            `tall dekker hverandre i diagram ${i}: ${JSON.stringify([a, b])}`,
+          );
+    }
+    const legend = await charts.nth(3).locator("text").allTextContents();
+    assert.ok(legend.includes("A · 90%") && legend.includes("B · 10%"), legend.join());
+  });
+
   // Solid 2-grunnlaget (fase1-funn R4): dobbeltklikk redigerer cellen som ble klikket, også med Skift
   // holdt nede (da står den forrige aktive cellen igjen etter pekertrykket).
   it("Skift+dobbeltklikk redigerer cellen som ble klikket", async () => {

@@ -156,6 +156,8 @@ pub(crate) fn export_file(
         let (bytes, notice) = {
             let host = lock(host);
             host.same_document(document)?;
+            // Tallene diagrammene regner ut (tetthet, prosent), skrives som på skjermen.
+            let _format = host.session.format_scope();
             super::xlsx::export(host.session.construction_of(crate::SurfaceKind::Plane))
                 .map_err(|_| msg!("sheet.xlsxWrite"))?
         };

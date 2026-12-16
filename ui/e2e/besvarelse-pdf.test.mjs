@@ -130,6 +130,11 @@ describe("PDF-forhåndsvisningen", () => {
       title: "Klasser",
       x: "Alder",
       y: "Frekvenstetthet",
+      xUnit: "",
+      yUnit: "",
+      showValues: false,
+      frequency: false,
+      valueNote: "",
     });
     await t.rpc("answer_attachments", { sheet: true });
     await preview();
@@ -137,6 +142,33 @@ describe("PDF-forhåndsvisningen", () => {
     assert.ok(body.indexOf("Ekstra") < body.indexOf("=B1"), body);
     assert.equal(await pages().locator(".d-chart rect").count(), 2);
     assert.equal(await pages().locator(".d-cells span").filter({ hasText: "=B1" }).count(), 1);
+  });
+
+  it("skriver tallene, enheten og hvilket tall histogrammet viser i PDF-en (B30)", async () => {
+    await t.rpc("sheet_paste", { cell: "A1", text: "[0, 5>\t12\n[5, 15>\t30" });
+    await t.rpc("sheet_chart", {
+      range: "A1:B2",
+      kind: "histogram",
+      title: "Klasser",
+      x: "Alder",
+      y: "Frekvenstetthet",
+      xUnit: "år",
+      yUnit: "elever per år",
+      showValues: true,
+      frequency: true,
+      valueNote: "Tall på søylene: frekvens",
+    });
+    await t.rpc("answer_attachments", { sheet: true });
+    await preview();
+    const chart = pages().locator(".d-chart");
+    assert.deepEqual(await chart.locator("text.sheet-value").allTextContents(), ["12", "30"]);
+    const texts = await chart.locator("text").allTextContents();
+    for (const wanted of [
+      "Alder (år)",
+      "Frekvenstetthet (elever per år)",
+      "Tall på søylene: frekvens",
+    ])
+      assert.ok(texts.includes(wanted), `${wanted}: ${texts.join()}`);
   });
 
   it("beholder hele Python-linjen over mange sider", async () => {

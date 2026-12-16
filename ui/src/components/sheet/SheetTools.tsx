@@ -1,7 +1,9 @@
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
+import { newest } from "../../backend/queue";
 import { SHEET_CHART_TYPES } from "../../generated/contract";
 import { t } from "../../i18n";
 import { edit, selection, rangeName, sheetApi, type CellDto } from "../../sheet/sheet";
+import { fail, revision } from "../../state";
 import { ariaBool } from "../../shared/aria";
 import { MAX_DECIMALS, shownDecimals, stepDecimals } from "../../sheet/decimals";
 
@@ -9,8 +11,14 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
   const [panel, setPanel] = createSignal("");
   const [kind, setKind] = createSignal("column");
   const [title, setTitle] = createSignal("");
-  const [x, setX] = createSignal("");
-  const [y, setY] = createSignal("");
+  // `null` til eleven har skrevet i feltet; da vises forslaget fra overskriftene.
+  const [x, setX] = createSignal<string | null>(null);
+  const [y, setY] = createSignal<string | null>(null);
+  const [xUnit, setXUnit] = createSignal("");
+  const [yUnit, setYUnit] = createSignal("");
+  const [showValues, setShowValues] = createSignal(false);
+  const [frequency, setFrequency] = createSignal(true);
+  const [headers, setHeaders] = createSignal({ x: "", y: "" });
   const toggle = (p: string) => setPanel(panel() === p ? "" : p);
   const range = () => rangeName(selection());
   const style = (key: string, v: string) => void edit(() => sheetApi.style(range(), key, v));
@@ -20,15 +28,50 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
   const moreDecimals = (step: 1 | -1) =>
     style("decimals", String(stepDecimals(props.active?.text ?? "", step)));
   const shown = () => shownDecimals(props.active?.text ?? "");
+  const ask = newest();
+  createEffect(
+    () => {
+      revision();
+      return panel() === "chart" ? range() : "";
+    },
+    (area) => {
+      if (!area) return;
+      const current = ask();
+      sheetApi
+        .chartHeaders(area)
+        .then((reply) => {
+          if (current()) setHeaders(reply);
+        })
+        .catch(fail);
+    },
+  );
   const add = () => {
+    const hist = kind() === "histogram";
+    const axes = kind() !== "pie";
     const args = {
       range: range(),
       kind: kind(),
       title: title(),
-      x: x(),
-      y: kind() === "histogram" ? t("sheet.density") : y(),
+      xUnit: axes ? xUnit() : "",
+      yUnit: axes ? yUnit() : "",
+      showValues: showValues(),
+      frequency: hist && frequency(),
+      valueNote: !hist ? "" : t(frequency() ? "sheet.valuesFrequency" : "sheet.valuesDensity"),
     };
-    void edit(() => sheetApi.chart(args));
+    const typed = { x: x(), y: y() };
+    void edit(async () => {
+      // Forslaget hentes for området diagrammet lages av, så et sent svar ikke gir feil navn.
+      const suggested = await sheetApi.chartHeaders(args.range);
+      return sheetApi.chart({
+        ...args,
+        x: axes ? (typed.x ?? suggested.x) : "",
+        y: hist ? t("sheet.density") : axes ? (typed.y ?? suggested.y) : "",
+      });
+    });
+    setX(null);
+    setY(null);
+    setXUnit("");
+    setYUnit("");
     setPanel("");
   };
   return (
@@ -159,16 +202,51 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
             <input
               class="felt liten-felt"
               placeholder={t("sheet.axisX")}
-              value={x()}
+              aria-label={t("sheet.axisX")}
+              value={x() ?? headers().x}
               onInput={(e) => setX(e.currentTarget.value)}
+            />
+            <input
+              class="felt liten-felt sheet-unit"
+              placeholder={t("sheet.unit")}
+              aria-label={t("sheet.unitX")}
+              value={xUnit()}
+              onInput={(e) => setXUnit(e.currentTarget.value)}
             />
             <input
               class="felt liten-felt"
               placeholder={t("sheet.axisY")}
+              aria-label={t("sheet.axisY")}
               disabled={kind() === "histogram"}
-              value={kind() === "histogram" ? t("sheet.density") : y()}
+              value={kind() === "histogram" ? t("sheet.density") : (y() ?? headers().y)}
               onInput={(e) => setY(e.currentTarget.value)}
             />
+            <input
+              class="felt liten-felt sheet-unit"
+              placeholder={t("sheet.unit")}
+              aria-label={t("sheet.unitY")}
+              value={yUnit()}
+              onInput={(e) => setYUnit(e.currentTarget.value)}
+            />
+          </Show>
+          <label class="avkryss">
+            <input
+              type="checkbox"
+              checked={showValues()}
+              onChange={(e) => setShowValues(e.currentTarget.checked)}
+            />
+            {t("sheet.showValues")}
+          </label>
+          <Show when={showValues() && kind() === "histogram"}>
+            <select
+              class="felt liten-felt"
+              aria-label={t("sheet.valueKind")}
+              value={frequency() ? "frequency" : "density"}
+              onChange={(e) => setFrequency(e.currentTarget.value === "frequency")}
+            >
+              <option value="frequency">{t("sheet.frequency")}</option>
+              <option value="density">{t("sheet.density")}</option>
+            </select>
           </Show>
           <button type="button" class="tekstknapp kant" onClick={add}>
             {t("sheet.apply")}

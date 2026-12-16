@@ -354,6 +354,10 @@ dialog:has(.stats) .dialog-subtitle {
   max-width: 180px;
 }
 
+.sheet-options .sheet-unit {
+  max-width: 96px;
+}
+
 .sheet-divider {
   position: absolute;
   z-index: 3;

@@ -173,6 +173,7 @@ const TYPES: &[Entry] = &[
     out("skolecas-sheet/src/format.rs", "Align", "Align"),
     out(SHEET, "CellKind", "CellKind"),
     out(SHEET, "ChartView", "ChartView"),
+    out(SHEET, "ChartHeaders", "ChartHeaders"),
     out(SHEET, "CellDto", "CellDto"),
     out(SHEET, "CellPos", "Pos"),
     out(SHEET, "SheetSelection", "Selection"),
