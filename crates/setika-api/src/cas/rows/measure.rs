@@ -467,7 +467,7 @@ pub(crate) fn space_circle_exact(
     };
     let want = [target.center.x, target.center.y, target.center.z];
     (point.iter().zip(want).all(|(e, w)| close(e, w)) && close(&r, target.radius))
-        .then(|| (Expr::Tuple(point), r))
+        .then_some((Expr::Tuple(point), r))
 }
 
 /// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
