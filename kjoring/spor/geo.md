@@ -26,11 +26,20 @@ E34 (6) siste ledd først, så E61 (9b), E34 (1)–(5), resten av E34 (6), E61, 
 - E21 (1): `71f4f35f`. Punkt på graf kan animeres og drive et geometrisk sted. Test `graph_points::a_point_on_a_graph_moves_and_drives_a_locus`.
 - Docs: `ea1ffeab` (ARCHITECTURE, kjeglesnitt-og-3d).
 - (a) E24: `3bffd8a5`. `Histogram(rådata; grenser)`, ordet `rådata`/`data` eller `frekvenser` (geo-forslag) etter komma (`Layout::After(1)`, ikke to semikolon som i PLs eksempel), `geo.histogramAmbiguous`, `geo.histogramOutside`. Test `values::a_histogram_reads_raw_data_with_class_limits_and_never_guesses`, `beta_r2_stat::histogram_rows_explain_what_is_wrong`, `sheet_charts::a_sent_histogram_says_that_the_second_list_is_frequencies`. Utenfor egne filer (meldt PL): `setika-num/src/lib.rs` (re-eksport av `histogram`), `panels/sheet/graphics.rs` (kopien skriver `frekvenser`), `commands_help`, `docs/inntasting.md`, tekst i `error.histogram.forms`.
+- Rettingsrunde fra PL (G1–G7):
+  - G1 `358395e7`: Histogram uten ord leses etter formen (`reading_by_shape`), og ordet skrives bare når lesningen avviker fra formen, så CAS-raden fortsatt følger objektet. Test `values::a_histogram_keeps_its_reading_when_a_slider_breaks_the_form`.
+  - G2 `361fa681`: punkt på graf står like innenfor en åpen ende. Test `graph_points::a_point_moves_to_the_end_when_the_domain_shrinks_past_it`.
+  - G3 `284706df`: avstand til kule under flyttallsstøy avgjøres eksakt. Tester i `space_shapes::distances_to_spheres`.
+  - G4 `cff9a992`: zoom i 3D regner skalaen fra kameraet i oppdateringen. Unit-test i `ui/unit/space-zoom.test.ts`.
+  - G5 `997e6498`, `87e1ea18`: `Skjæring(plan, kule)` gir eksakt sentrum og radius (`M = (0, 0, 1), r = sqrt(3)`), og linje mot kule med rot i radien gir eksakte punkter. Test `space_shapes::a_line_meets_a_sphere_in_exact_points`. Rører `cas/rows/mod.rs` (ett navn i en re-eksport).
+  - G6 `7ad31a6f`, `41a60a58`: ellipse, hyperbel og parabel fra brennpunkt (og styrelinje) får eksakt likning i `graph/intersect.rs` (`focal_equation`, `directrix_equation`), vaktet av `fits` (likningen må gå gjennom kurven). Test `graph_search::a_conic_from_its_foci_keeps_the_touch_points`.
+  - G7 `0f0ea472`: `sample.rs` tar to prøver utenfor rutenettet (andel √5 − 2) før et grunnintervall godtas som flatt. Tester `sample::tests::a_narrow_peak_is_drawn_wherever_it_stands`, `a_dense_sine_is_not_drawn_flat`. Kostnad: glatte kurver bruker dobbelt så mange evalueringer (sin(x) 801 → 1601, x² 1065 → 1273, sin(1/x) 2378 → 3123, tan 4302 → 4860); antall punkter er det samme.
+- (b) `45bb30a4`: et tall der `kumulativ` står, gir `dist.flagInterval`/`flagNumber`/`flagTruth` i algebrafeltet og grafikken (`expression/check.rs`). `Binomisk(10, 0.5, 3, 0)` avvises nå som i CAS. Test `distributions::tests::a_number_as_the_cumulative_flag_says_what_to_write`.
 
 ## Utelatt (foreløpig)
-- E22 L3-G-3 (smal topp, tett sinus): ligger i `crates/setika-num/src/sample.rs`, som `stat` eier. Begge reviewerne godtok det som mindre.
-- E34 (3) andre kjeglesnitt fra verktøy (ellipse, hyperbel, parabel, fem punkter) bruker flyttallskoeffisienter.
-- E61 (2) rest: radien i sirkelen plan–kule vises som desimaltall (`render/space.rs` `value_text`); krever en eksakt visningsform.
+- G6 rest: brennpunkter eller punkt med rot i koordinatene er lagret som desimaltall, og da gjelder flyttallene: berøringspunktet kan bli forskjøvet (ca. 1e-8), og `Hyperbel((-2, 0), (2, 0), (sqrt(3), 0))` mot asymptoten `x/sqrt(3)` gir to falske punkter ved x ≈ ±7.7e7. Krever eksakte punktkoordinater i geo-tilstanden. Roterte sirkler med vinkler som ikke er hele kvarte omdreininger: E34 (5). Kjeglesnitt gjennom fem punkter bruker flyttall, men tilfellet med brøkpunkter traff.
+- G7 rest: en topp smalere enn ca. 0,5 piksler som står mer enn 0,26 piksler fra en prøve, kan fortsatt gå tapt; ingen prøvetaking kan garantere det.
+- `pan` i `ui/src/space/motion.ts` har samme mønster som G4 (skala fra forrige bilde); ikke rettet («ikke rett noe annet»).
 - E61 (3): meldingen for `Stigning` av loddrett linje må gis i radlaget (`run.rs`, `cas`).
 - E61 (5) parseren (`setika-expr`), (7), (8), (11) `cas/rows/parse.rs` `parameter_line`, (9) `cas/names.rs`, (10) `setika-cas`: ikke geo sine filer.
 - E61 (6): PL bestemte utelatt; tas med E88 i et eget spor.
@@ -39,9 +48,14 @@ E34 (6) siste ledd først, så E61 (9b), E34 (1)–(5), resten av E34 (6), E61, 
 - E21 (3): tangent fra punkt utenfor grafen er CAS-kommandoen `Tangent` (`setika-cas`).
 
 ## Pågår
-- (b) venter på at `stat` er flettet og PL sier fra.
+Ingenting.
 
 ## Forkastet
 
 ## Neste
-(b) når PL sier fra; merge main, clippy/nextest/build, berørte e2e og `e2e:app` (3D-zoom), cargo clean, rapport.
+Rapportert til PL; venter på fletting.
+
+## Siste kjøring (på `45bb30a4`, main `f5ef404d` flettet inn)
+- nextest geo, api, num, expr, space: 2048/2049; feilen `setika-expr::messages every_code_in_the_source_has_a_text_with_the_same_parameters` (`cell.rangeOutsideFunction` i `setika-sheet`) finnes på main.
+- doc-tester grønne, clippy workspace grønn, `pnpm -C ui build` ok, `unit` 105/105.
+- e2e (28 filer fra `affected`) 299/299, `smoke` 11/11, `e2e:app` 44/44.
