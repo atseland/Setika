@@ -538,6 +538,7 @@
   "sheet.makePoints": "Create list of points",
   "sheet.clipboard": "Could not access the clipboard. Use the keyboard shortcut.",
   "sheet.usePoints": "Convert to numbers with a period",
+  "sheet.commaAsDecimal": "Read the comma as a decimal separator",
   "sheet.csvFailed": "The file could not be processed: {reason}",
   "sheet.stats.title": "Statistics for {range}",
   "sheet.stats.kind": "Kind of analysis",

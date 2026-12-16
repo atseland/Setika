@@ -175,6 +175,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("sheet_chart_to_graphics", of(SHEET_RS, "SendChart"), "SheetReply"),
     sig("sheet_bold", of(SHEET_RS, "Bold"), "SheetReply"),
     sig("sheet_clear", of(SHEET_RS, "Range"), "SheetReply"),
+    sig("sheet_comma_as_decimal", Args::None, "SheetReply"),
     sig("sheet_clip", of(CLIPBOARD, "Copy"), "String"),
     sig("sheet_column_width", of(SHEET_RS, "Width"), "SheetReply"),
     sig("sheet_copy", of(SHEET_RS, "Copy"), "String"),

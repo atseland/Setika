@@ -67,6 +67,7 @@ export const sheetApi = {
   makeList: (range: string, points: boolean) => call("sheet_make_list", { range, points }),
   usePoints: (range: string) => call("sheet_use_points", { range }),
   importCsv: (cell: string) => call("sheet_import_csv", { cell }),
+  commaAsDecimal: () => call("sheet_comma_as_decimal"),
   exportCsv: () => call("sheet_export_csv"),
   statsOne: (range: string) => call("stats_one", { range }),
   regression: (range: string, model: Model) => call("stats_regression", { range, model }),
@@ -121,6 +122,8 @@ export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();
 export const [sheetProblem, setSheetProblem] = createWording();
 /** Området der tall med desimalkomma nettopp ble satt inn som tekst. */
 export const [commaRange, setCommaRange] = createSignal<string>();
+/** Meldingen er at en CSV ble lest som to kolonner, som kan være riktig, så den er ingen feil. */
+export const [splitColumns, setSplitColumns] = createSignal(false);
 
 const changes = serial();
 
@@ -130,6 +133,7 @@ export function edit(send: () => Promise<SheetReply>, written?: string): Promise
     const reply = await change(send());
     if (!reply) return;
     setCommaRange(reply.error?.code === "decimalCommaCells" ? written : undefined);
+    setSplitColumns(false);
     const { error } = reply;
     setSheetProblem(error ? () => errorText(error) : undefined);
   });
@@ -149,4 +153,5 @@ onNewDocument(() => {
   setStatsRequest(undefined);
   setSheetProblem();
   setCommaRange(undefined);
+  setSplitColumns(false);
 });

@@ -538,6 +538,7 @@
   "sheet.makePoints": "Lag liste med punkter",
   "sheet.clipboard": "Fikk ikke tilgang til utklippstavlen. Bruk tastatursnarveien.",
   "sheet.usePoints": "Gjør om til tall med punktum",
+  "sheet.commaAsDecimal": "Les komma som desimaltegn",
   "sheet.csvFailed": "Filen kunne ikke behandles: {reason}",
   "sheet.stats.title": "Statistikk for {range}",
   "sheet.stats.kind": "Type analyse",

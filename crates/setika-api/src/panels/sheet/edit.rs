@@ -241,6 +241,30 @@ impl Session {
         Ok(())
     }
 
+    /// Les en CSV med ett komma på hver linje som én kolonne med desimalkomma, der den ble lest
+    /// som to kolonner (`sheet.csvCommaColumns`). Kolonnen til høyre, som den første innlesingen
+    /// fylte, tømmes i samme angresteg (R7).
+    pub fn sheet_import_csv_decimal_comma(&mut self, at: &str, text: &str) -> Result<(), ErrorDto> {
+        let at = parse_range(at)?.start();
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        if !comma_split(text) {
+            return Err(msg!("sheet.csvUnreadable").into());
+        }
+        let lines: Vec<String> =
+            text.lines().map(|l| comma_number(l).unwrap_or_default()).collect();
+        let right: Vec<(CellRef, String)> = (0..lines.len())
+            .filter_map(|r| at.offset(1, i32::try_from(r).ok()?))
+            .map(|cell| (cell, String::new()))
+            .collect();
+        self.change_sheet(|sheet, env| {
+            sheet.set_many(right, env);
+            sheet
+                .import_csv(&lines.join("\n"), at, env)
+                .map(drop)
+                .map_err(|_| GeoError::InvalidDefinition(msg!("sheet.csvUnreadable")))
+        })
+    }
+
     /// Regnearket som CSV med komma som skilletegn og punktum som desimaltegn. Er hver linje to
     /// tall (`5,5`), settes hvert felt i anførselstegn: ellers kan filen ikke skilles fra én
     /// kolonne med desimalkomma, og innlesingen ville si at tallene er delt (E38 punkt 15).

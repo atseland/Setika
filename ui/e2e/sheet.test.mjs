@@ -838,6 +838,24 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("A1:B2"), "navn\tverdi\npi\t3.14");
   });
 
+  // R7: én kolonne med desimalkomma uten overskrift leses som to kolonner, men det er en melding
+  // og ikke en feil, og knappen leser kommaet som desimaltegn.
+  it("leser komma som desimaltegn fra meldingen om delte tall", async () => {
+    writeFileSync(join(t.work, "komma.csv"), "5,5\r\n6,05\r\n");
+    await open();
+    const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    await t.rpc("test_set_dialog_path", { name: "komma.csv" });
+    await tools.getByRole("button", { name: "Importer CSV" }).click();
+    await shows("B2", "5");
+    const notice = t.page.locator(".sheet p.hint[role=status]");
+    await notice.waitFor();
+    assert.equal(await t.page.locator(".sheet p.error").count(), 0);
+    await notice.getByRole("button", { name: "Les komma som desimaltegn" }).click();
+    await shows("A2", "6.05");
+    assert.equal(await copy("A1:B2"), "5.5\t\n6.05\t");
+    await notice.waitFor({ state: "detached" });
+  });
+
   // R3 T1-G-1/T3-G-1: det som står i formellinjen uten Enter, skal med i fila ved Ctrl+S.
   it("lagrer det som står i formellinjen uten Enter", async () => {
     await open();

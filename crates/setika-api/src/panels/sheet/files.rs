@@ -42,10 +42,11 @@ impl Host {
     ) -> Result<Option<ErrorDto>, Message> {
         self.require_reading()?;
         self.same_document(document)?;
+        self.comma_csv = None;
         // Regnearket hører til planet, også når 3D er valgt.
-        deep::run(&mut self.session, |session| {
+        let notice = deep::run(&mut self.session, |session| {
             match session.on_plane(|plane| plane.sheet_import_csv(at, text)) {
-                Ok(()) => Ok(None),
+                Ok(()) => Ok::<_, Message>(None),
                 Err(notice)
                     if matches!(
                         notice.code.as_str(),
@@ -56,6 +57,22 @@ impl Host {
                 }
                 Err(error) => Err(error.into()),
             }
+        })??;
+        if notice.as_ref().is_some_and(|n| n.code == "sheet.csvCommaColumns") {
+            self.comma_csv = Some((document, at.to_owned(), text.to_owned()));
+        }
+        Ok(notice)
+    }
+
+    /// Knappen i meldingen `sheet.csvCommaColumns`: les den siste CSV-en på nytt som én kolonne
+    /// med desimalkomma (R7).
+    pub(crate) fn reread_csv_with_decimal_comma(&mut self) -> Result<(), ErrorDto> {
+        let document = self.document();
+        let Some((_, at, text)) = self.comma_csv.take().filter(|(d, ..)| *d == document) else {
+            return Err(msg!("sheet.csvGone").into());
+        };
+        deep::run(&mut self.session, |session| {
+            session.on_plane(|plane| plane.sheet_import_csv_decimal_comma(&at, &text))
         })?
     }
 }
@@ -177,6 +194,30 @@ pub(crate) fn export_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R7: knappen i meldingen om delte tall leser filen på nytt med komma som desimaltegn, i
+    /// cellene den første innlesingen brukte, og tømmer kolonnen til høyre.
+    #[test]
+    fn the_split_notice_can_read_the_comma_as_a_decimal_separator() {
+        let mut host = Host::new(None);
+        let document = host.document();
+        let notice = host.import_csv("B2", "5,5\r\n6,05\r\n", document).unwrap();
+        assert_eq!(notice.map(|n| n.code), Some("sheet.csvCommaColumns".to_owned()));
+        host.reread_csv_with_decimal_comma().unwrap();
+        let cell = |h: &Host, c: &str| h.session.sheet_cell(c).unwrap();
+        let inputs = |h: &Host, a: &str, b: &str| (cell(h, a).input, cell(h, b).input);
+        assert_eq!(inputs(&host, "B2", "B3"), ("5.5".to_owned(), "6.05".to_owned()));
+        assert_eq!(cell(&host, "B3").kind, crate::CellKind::Number);
+        assert_eq!(inputs(&host, "C2", "C3"), (String::new(), String::new()));
+        // Ett angresteg tilbake gir de to kolonnene igjen.
+        host.session.undo();
+        assert_eq!(inputs(&host, "B3", "C3"), ("6".to_owned(), "05".to_owned()));
+        // Knappen gjelder bare den siste filen som ble delt.
+        let again = host.reread_csv_with_decimal_comma().unwrap_err();
+        assert_eq!(again.code, "sheet.csvGone");
+        host.import_csv("E1", "x,y\n1,2\n", document).unwrap();
+        assert!(host.reread_csv_with_decimal_comma().is_err());
+    }
 
     // L5-C-6: «€», «–» og typografiske anførselstegn fra norsk Excel, og æøå som før.
     #[test]

@@ -532,6 +532,10 @@ export interface Commands {
     args: { range: string };
     reply: SheetReply;
   };
+  sheet_comma_as_decimal: {
+    args: object;
+    reply: SheetReply;
+  };
   sheet_clip: {
     args: { range: string; cut: boolean };
     reply: string;

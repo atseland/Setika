@@ -723,6 +723,7 @@
   "error.sheet.csvUnreadable": "CSV-fila kunne ikkje lesast inn",
   "error.sheet.csvTooLarge": "CSV-fila er for stor",
   "error.sheet.csvCommaColumns": "Kvar linje hadde eitt komma, så tala er delte i to kolonnar. Var kommaet desimalteikn, lagra fila med semikolon som skiljeteikn eller med ei overskrift øvst.",
+  "error.sheet.csvGone": "Fila er ikkje lenger tilgjengeleg. Les henne inn på nytt.",
   "error.sheetCircular": "Endringa ville laga ein sirkel mellom celler og objekt.",
   "error.sheetRange": "Ugyldig celleområde.",
   "error.sheetTooLarge": "Merkinga er for stor.",

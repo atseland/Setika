@@ -317,6 +317,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "sheet_clear" => reply(outcome(s.sheet_clear(&arguments::<Range>(args)?.range))),
         "sheet_use_points" => reply(outcome(s.sheet_use_points(&arguments::<Range>(args)?.range))),
+        "sheet_comma_as_decimal" => reply(outcome(host.reread_csv_with_decimal_comma())),
         "sheet_copy" => {
             let a: Copy = arguments(args)?;
             reply(s.sheet_copy(&a.range, a.inputs)?)
