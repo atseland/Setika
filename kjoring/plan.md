@@ -15,7 +15,7 @@ Høyst 3 spor samtidig. Hvert spor: én hovedagent (Opus 5.5, effort `medium`) i
 
 | Spor | Delpunkter | Eier (filer og mapper) |
 |---|---|---|
-| `cas` | E65 (1)–(3); E43; E35 (1), (2), (6), (7); E85 (1); E42; E38 (7), (16), (20), (27), (29) | `crates/setika-cas/` (utenom det `geo` eier), `crates/setika-expr/` inkl. `commands.rs`, `crates/setika-api/src/cas/` (utenom `cas/rows/measure.rs`), `ui/src/generated/` |
+| `cas` | E65 (1)–(3); E43; E35 (1), (2), (5), (6), (7); E85 (1); E42; E38 (7), (16), (20), (27), (29) | `crates/setika-cas/` (utenom det `geo` eier), `crates/setika-expr/` inkl. `commands.rs`, `crates/setika-api/src/cas/` (utenom `cas/rows/measure.rs`), `ui/src/generated/` |
 | `stat` | E24 (alle ledd, også `Binomisk` med fire argumenter og de utelatte: binomisk test som valg, `Histogram(rådata, grenser)`, ikke-heltall k); E37 (1)–(5); E44 (1)–(4); E56; E38 (15), (19), (25); E80; E81; E82 | `crates/setika-num/`, `crates/setika-sheet/`, `crates/setika-geo/src/sheet.rs`, `crates/setika-api/src/panels/sheet/`, `crates/setika-api/src/probability/`, `ui/src/sheet/`, `ui/src/probability/` |
 | `geo` | E34 (1)–(6) (siste ledd i (6) er galt svar); E61 (1)–(11), særlig (9b); E22; E21; E57; E64 (6); E62 (6); E38 (18); E83 | `crates/setika-geo/` (utenom `sheet.rs`), `crates/setika-space/`, `crates/setika-api/src/cas/rows/measure.rs`, `ui/src/graphics/`, `ui/src/space/`, `ui/src/canvas/` |
 
@@ -25,9 +25,9 @@ Høyst 3 spor samtidig. Hvert spor: én hovedagent (Opus 5.5, effort `medium`) i
 
 | Spor | Delpunkter |
 |---|---|
-| `cas2` | E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7); E35 (5) etter svar fra stedfortrederen |
+| `cas2` | E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7) |
 | `fil` | E26; E36; E60; E86; E87; E89; E38 (4), (21), (22); E73 (1)–(3) |
-| `ui` | S11; B33; E38 (23); E40; E47; E51; E74; E84; E85 (2)–(4); E67; E48 etter svar |
+| `ui` | S11; B33; E38 (23); E40; E47; E51; E74; E84; E85 (2)–(4); E67; E48 |
 
 ### Bølge 3
 

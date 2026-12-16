@@ -26,3 +26,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   gjenstar), E48 (brukerens valg F11: «bare føres»; kan ikke fjernes fra E uten å bryte valget eller at
   stedfortrederen godtar det), E84 (5) Kalkulator-fanen (å fjerne en fane endrer produktet). Bølge 1 avhenger
   ikke av svaret.
+- **22:25 stedfortreder:** Q1: `Løys` blir alias for `Løs`; andre kommandoer får nynorsk form bare der formen er
+  en annen og vanlig, etter mønsteret for aliasene i `commands.rs`. Q2: E48 rettes (eierens føring 2026-12-16
+  går foran F11): de løse `{`/`}`-tastene i Gresk-fanen erstattes av én tast «Liste» som setter inn `{▢}`, plassert
+  der lister hører hjemme; README oppdateres. Q3: Kalkulator-fanen beholdes; E84 (5) er rettet når eleven ser hva
+  fanen er til (rask utregning uten rader og navn) og hvordan svaret kommer over i CAS. Feilkoderegelen er godtatt.
+- **22:25 PL:** E35 (5) flyttes til bølge 1 i `cas` (eier `commands.rs`). E48 blir i `ui` i bølge 2.
