@@ -430,3 +430,15 @@ fn distributions_with_decimals_have_no_float_noise() {
     };
     assert_eq!(row.output.unwrap().text, "0.25");
 }
+
+// E37 (5): kalkulatoren regner ut fordelinger som motoren lar stå inne i et uttrykk, som CAS-radene.
+#[test]
+fn the_calculator_computes_distributions_inside_a_sum() {
+    let session = Session::new();
+    let crate::CalcResult::Ok { answer } =
+        session.calculate("Sum(Binomisk(3, 0.5, k, false); k, 0, 3)", &[])
+    else {
+        panic!("{:?}", session.calculate("Sum(Binomisk(3, 0.5, k, false); k, 0, 3)", &[]))
+    };
+    assert_eq!(answer.decimal.text, "1", "{answer:?}");
+}
