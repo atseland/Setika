@@ -44,7 +44,7 @@ pub(crate) fn accepts(hook: Hook, kinds: &[ObjectKind]) -> bool {
             // linje eller et plan avvises de; vinkelen i hjørnet er `Vinkel(B, A, C)`.
             let whole = |k: K| matches!(k, K::Line | K::Line3 | K::Plane);
             let piece = |k: K| is_straight(k) && !whole(k);
-            ok(*a) && ok(*b) && !((piece(*a) || piece(*b)) && !whole(*a) && !whole(*b))
+            ok(*a) && ok(*b) && (!(piece(*a) || piece(*b)) || whole(*a) || whole(*b))
         }
         (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon3 | K::Circle3),
         (Hook::Radius, [k]) => matches!(k, K::Sphere | K::Circle3),
