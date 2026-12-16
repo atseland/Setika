@@ -98,3 +98,5 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `cas.formulaNotValid`, gir nå riktig svar.
 - **02:40 PL:** to funn fra `cas` som fantes på main og gir svar som ser riktige ut, rettes i samme runde:
   `KLøs(x/(x-a)=0; x)` uten vilkåret a ≠ 0, og Løs-raden som skjuler vilkåret motoren har (`x = b/a` uten a ≠ 0).
+- **02:50 `cas`:** funn (2) var feil: Løs-raden viser vilkåret «når a ≠ 0» på egen linje (`ResultLine.condition`);
+  gap_runner-skriptet skrev ikke ut feltet. Bare `KLøs` (1) rettes.
