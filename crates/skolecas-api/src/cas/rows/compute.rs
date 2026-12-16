@@ -456,7 +456,15 @@ pub(super) fn pass(
         let shown =
             saved.object(c).is_some_and(|o| o.kind != ObjectKind::Function || o.style.visible);
         let tried = match outcome.error.is_none() {
-            true => wanted_sliders(c, rows, row, &locals, &mut trial),
+            true => {
+                // Nederste rad: det den ser av radene over, er kjent, så prøven tolker dem ikke
+                // på nytt.
+                let above = before_last
+                    .as_ref()
+                    .filter(|_| row == rows.len() && !corrected)
+                    .map(|before: &Locals| (before, &locals));
+                wanted_sliders(c, rows, row, &locals, above, &mut trial)
+            }
             false => None,
         };
         // For en vist rad prøves tilbudet ved å redigere objektet hennes (`Trace::tried`).

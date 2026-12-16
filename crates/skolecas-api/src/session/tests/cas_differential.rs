@@ -187,14 +187,15 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         log.push("last inn igjen".to_owned());
     }
     compare(&s, &log);
+    // Antall gjennomganger så langt.
+    let passes = |s: &Session| s.surface.row_memo.borrow().computed;
     let id = |s: &Session, name: &str| s.construction().find(name).map(|id| id.0);
     let inputs = |s: &Session| -> Vec<String> {
         document::rows(&s.surface.construction).into_iter().map(|r| r.input).collect()
     };
-    // Radtekstene da radene sist ble hentet.
-    let mut since = inputs(&s);
     for _ in 0..steps {
         let rows = document::rows(&s.surface.construction).len();
+        let before = (inputs(&s), passes(&s));
         let roll = dice.below(100);
         let step = match roll {
             0..25 => {
@@ -284,6 +285,13 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
             }
         };
         log.push(step);
+        // Gjenbruket etter en tekstendring telles mens gjennomgangen etter den er den siste:
+        // neste steg overskriver den.
+        let written = inputs(&s);
+        if written != before.0 && passes(&s) > before.1 {
+            let partial = s.surface.row_memo.borrow().redone < written.len();
+            tally.edited += usize::from(partial);
+        }
         // En tredjedel av gangene hentes ikke radene, så neste gjennomgang ser to endringer.
         if dice.below(3) == 0 {
             continue;
@@ -294,11 +302,9 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         let partial = memo.redone < rows.len();
         tally.steps += 1;
         tally.partial += usize::from(partial);
-        tally.edited += usize::from(partial && inputs(&s) != since);
         tally.rows += rows.len();
         tally.answered += rows.iter().filter(|r| r.error.is_none()).count();
         drop(memo);
-        since = inputs(&s);
     }
 }
 

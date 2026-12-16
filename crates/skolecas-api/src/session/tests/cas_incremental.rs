@@ -70,6 +70,22 @@ fn a_new_row_redoes_the_rows_that_read_its_name() {
     assert_eq!(answers(&s)[..2], ["x*Q + 1", "4"]);
 }
 
+/// `2x` til `3x` bytter ingen navn: raden og den som leser den, regnes ut én gang hver, uten at
+/// gjennomgangen forkastes og alt regnes på nytt.
+#[test]
+fn a_new_coefficient_redoes_the_row_and_its_readers_once() {
+    for (first, second, answer) in
+        [("f(x) := 2x", "f(x) := 3x", "9"), ("f(x) := 2x + 1", "f(x) := 12x + 1", "37")]
+    {
+        let mut s = session(&[first, "f(3)", "1 + 1", "2 + 2"]);
+        write(&mut s, 1, second);
+        assert_eq!(redone(&s), 2, "{second}");
+        let answers = answers(&s);
+        assert_eq!(answers[2..], ["2", "4"], "{second}");
+        assert_eq!(answers[1], answer, "{second}");
+    }
+}
+
 #[test]
 fn an_edit_in_the_middle_redoes_the_rows_that_depend_on_it() {
     let mut s = session(SETUP);

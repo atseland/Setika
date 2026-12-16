@@ -77,11 +77,13 @@ impl Trace {
     }
 }
 
-/// Ordene i teksten som kan være navn: alt mellom tegn som ikke er bokstaver, sifre eller `_`,
-/// uten rene tall.
+/// Ordene i teksten som kan være navn: alt mellom tegn som ikke er bokstaver, sifre eller `_`.
+/// Navn begynner ikke med et siffer, så sifrene foran et ord (`2x`) er en koeffisient og tas
+/// bort; ellers ville `2x` og `3x` se ut som to ulike navn.
 pub(super) fn words(text: &str) -> BTreeSet<String> {
     text.split(|ch: char| !(ch.is_alphanumeric() || ch == '_'))
-        .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
+        .map(|w| w.trim_start_matches(|ch: char| ch.is_ascii_digit()))
+        .filter(|w| !w.is_empty())
         .map(str::to_owned)
         .collect()
 }

@@ -338,7 +338,7 @@ impl Session {
             match (shown, sliders) {
                 // «Lag glidere» gir raden egne glidere (G1); ingen andre rader ser dem.
                 (true, Sliders::Create) => {
-                    let names = crate::cas::rows::undefined_in(&mut c.clone(), rows, row);
+                    let names = crate::cas::rows::undefined_in(&mut c.clone(), rows, row, None);
                     crate::cas::rows::make_sliders(c, rows, row, &names)?;
                 }
                 _ => crate::cas::rows::set_shown(c, rows, row, shown, None)?,

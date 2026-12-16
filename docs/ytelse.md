@@ -10,10 +10,16 @@ Maskinen hadde andre jobber i gang (last 2 til 4). Tall i millisekunder.
 | Ny CAS-rad (`z = 5`, en feilrad i 2D) | 464 | 77 |
 | Ny funksjonsrad (`p(x) = x^2`) | 482 | 96 |
 | Ny rad som leser radene over (`x(M_3) + n_3`) | 473 | 125 |
+| Ny rad med et navn uten verdi (`q(x) := a x^2`) | 701 | 245 |
 | Skrive om et tall midt i (`n_500 := 7`) | 85 300 | 23 900 |
 | Skrive om et punkt midt i (`P_500 := (1, 2)`) | 85 900 | 8 300 |
 | Første skjerm | 370 | 374 |
 | Åpne | 94 | 94 |
+
+Raden med navn uten verdi er målt i en egen serie etter rettingsrunden (last 3 til 6). Den prøver
+på en kopi av figuren om «Lag glidere» vil tegne noe. Letingen etter navnet bruker nå det
+utregningen alt har lest av radene over (324 ms før rettingen, én kjøring); selve prøven med
+glidere går fortsatt gjennom radene over.
 
 Kjedene er målt mot `544a303f`, før W47 ble flettet inn:
 

@@ -487,8 +487,9 @@ fn without_stamps(value: &mut Value) {
 /// objekter. Kjør før og etter en endring og sammenlign mappene (`diff -r`).
 fn answers(dir: &std::path::Path) {
     std::fs::create_dir_all(dir).expect("mappe");
-    let files = dir.join("filer");
-    std::fs::create_dir_all(&files).expect("mappe");
+    // Dokumentene ligger i en egen, ny mappe: det er den eneste benken sletter.
+    let files = std::env::temp_dir().join(format!("skolecas-svar-{}", std::process::id()));
+    std::fs::create_dir(&files).expect("ny arbeidsmappe");
     let large = files.join("stor.skcas");
     skolecas_doc::save(&large_document(), &large).expect("lagring");
     let mut documents = vec![("stor", large, "P_0", "n_999")];
@@ -641,6 +642,7 @@ fn main() {
         for (label, row, text) in [
             ("ny funksjonsrad (p(x) = x^2)", None, "p(x) = x^2"),
             ("ny rad som leser radene over", None, "x(M_3) + n_3"),
+            ("ny rad med et navn uten verdi (q(x) := a x^2)", None, "q(x) := a x^2"),
             ("skrive om et tall midt i (n_500 := 7)", number, "n_500 := 7"),
             ("skrive om et punkt midt i (P_500 := (1, 2))", point, "P_500 := (1, 2)"),
         ] {

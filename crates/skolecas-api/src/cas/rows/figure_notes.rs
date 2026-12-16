@@ -1,6 +1,7 @@
 //! Det figuren sier om en rad: glidere som mangler, forklaringen når en kommando får feil argumenter, og
 //! «Fra figuren: …». Eier ikke tegningen av raden (`sync`).
 
+use super::above::Above;
 use super::locals::Locals;
 use super::row::Row;
 use super::row_sliders::{make_sliders, undefined_in};
@@ -26,6 +27,8 @@ pub(super) fn wanted_sliders(
     rows: &[Row],
     row: usize,
     locals: &Locals,
+    // Det raden ser av radene over, og etter alle radene, når utregningen har det.
+    known: Option<(&Locals, &Locals)>,
     trial: &mut Option<Construction>,
 ) -> Option<Vec<String>> {
     let saved = &rows[row - 1];
@@ -40,11 +43,15 @@ pub(super) fn wanted_sliders(
             && !locals.contains_key(n.as_str())
             && c.find(&n).is_none()
     });
-    if !unknown || !may_draw(saved, row, rows, c, None) {
+    if !unknown {
+        return None;
+    }
+    let above = known.map(|(before, end)| Above::new(rows, c, before.clone(), end.clone()));
+    if !may_draw(saved, row, rows, c, above.as_ref()) {
         return None;
     }
     let copy = trial.get_or_insert_with(|| c.clone());
-    let names = undefined_in(copy, rows, row);
+    let names = undefined_in(copy, rows, row, above.as_ref());
     if names.is_empty() {
         return Some(names);
     }
