@@ -204,11 +204,11 @@ pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>;
 pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2>; 2] {
     let delta = c2 - c1;
     let d = delta.norm();
-    // Bare avrundingsfeil i koordinatene og radiene regnes som berøring (L3-G-5): to sirkler
-    // 10⁻⁹ fra hverandre skjærer ikke hverandre, mens en konstruert berøring (avvik rundt 10⁻¹⁵)
-    // fortsatt gir punktet.
+    // Bare avrundingsfeil i koordinatene og radiene regnes som berøring (L3-G-5): noen få ulp av
+    // de største tallene. To sirkler 10⁻⁹ fra hverandre, eller 10⁻⁶ langt ute, skjærer ikke
+    // hverandre, mens en konstruert berøring (avvik rundt 10⁻¹⁵) fortsatt gir punktet.
     let scale = 1.0 + c1.x.abs().max(c1.y.abs()) + c2.x.abs().max(c2.y.abs()) + r1 + r2;
-    let tol = 1e-12 * scale;
+    let tol = 64.0 * f64::EPSILON * scale;
     if c1.coincides(c2) || d > r1 + r2 + tol || d < (r1 - r2).abs() - tol {
         return [None, None];
     }
@@ -606,6 +606,11 @@ mod tests {
         assert!(circle_circle(o, 1.0, far, 1.0)[0].is_some_and(|p| (p.norm() - 1.0).abs() < 1e-12));
         let far = Point2::new(300.0 * c, 300.0 * s);
         assert!(circle_circle(o, 100.0, far, 200.0)[0].is_some());
+        // Langt ute følger grensen flyttallspresisjonen: et mellomrom på 10⁻⁶ er ikke berøring.
+        let (left, right) = (Point2::new(1_000_000.0, 0.0), Point2::new(1_000_002.000_001, 0.0));
+        assert_eq!(circle_circle(left, 1.0, right, 1.0), [None, None]);
+        let right = Point2::new(1_000_002.0, 0.0);
+        assert!(circle_circle(left, 1.0, right, 1.0)[0].is_some());
     }
 
     #[test]
