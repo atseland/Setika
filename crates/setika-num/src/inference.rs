@@ -249,13 +249,13 @@ fn two_sided_binomial(d: &Binomial, k: i64, n: i64) -> f64 {
 fn root_in_unit(below: impl Fn(f64) -> bool) -> f64 {
     let (mut lo, mut hi) = (0.0f64, 1.0f64);
     for _ in 0..200 {
-        let mid = 0.5 * (lo + hi);
+        let mid = f64::midpoint(lo, hi);
         if mid <= lo || mid >= hi {
             break;
         }
         if below(mid) { lo = mid } else { hi = mid }
     }
-    0.5 * (lo + hi)
+    f64::midpoint(lo, hi)
 }
 
 fn frequencies(values: &[f64]) -> bool {
