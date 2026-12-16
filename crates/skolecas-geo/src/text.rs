@@ -106,6 +106,10 @@ fn resolve(state: &State, ctx: &ParseContext, source: &str) -> Option<(Expr, Vec
     let mut own = ctx.clone();
     crate::sheet::define_cells(&mut own, source);
     let expr = parse_with(source, &own).ok()?;
+    // Teksten er skrevet av eleven: en radglider leses ikke (V21).
+    if expr.free_symbols().iter().any(|n| state.names_row_slider(n)) {
+        return None;
+    }
     if let Expr::Symbol(name) = &expr
         && let Ok(object) = state.by_name(name)
     {

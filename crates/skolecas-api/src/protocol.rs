@@ -218,6 +218,7 @@ impl Session {
 
     pub fn protocol(&self) -> Protocol {
         let _format = self.format_scope();
+        let display = crate::cas::rows::Display::of(&self.surface.construction);
         let steps = self
             .surface
             .construction
@@ -231,7 +232,7 @@ impl Session {
                 Some(ProtocolStep {
                     nr: i + 1,
                     id: id.0,
-                    name: object.name.clone(),
+                    name: display.name(&object.name).to_owned(),
                     kind: dto.kind,
                     definition: dto.text,
                     latex: dto.latex,

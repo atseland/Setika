@@ -284,7 +284,7 @@ impl Session {
         }
         let mut args = Vec::with_capacity(call.args.len());
         for arg in &call.args {
-            match self.surface.construction.find(arg) {
+            match self.surface.construction.find_written(arg) {
                 Some(id) => args.push(id),
                 None => {
                     return Some(failed(msg!("tool.argumentNames", name = &tool.name), text));

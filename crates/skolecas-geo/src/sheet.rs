@@ -10,7 +10,7 @@ use skolecas_expr::msg;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use skolecas_expr::{Env, Expr, ParseContext};
+use skolecas_expr::{Env, EvalError, Expr, ParseContext};
 use skolecas_sheet::{CellRange, CellRef, GraphNode, Sheet, SheetPatch, strongly_connected};
 
 use crate::construction::{State, parse_context};
@@ -301,26 +301,59 @@ fn references_changed(before: &State, after: &State) -> bool {
         })
 }
 
+/// Objektene formlene kan vise til: alle utenom radgliderne, som eleven ikke skriver navnet på.
+fn referable(state: &State) -> impl Iterator<Item = &GeoObject> {
+    state.objects.values().map(|o| &**o).filter(|o| !o.is_row_slider())
+}
+
 fn names_and_kinds(state: &State) -> Vec<(String, ObjectKind)> {
-    state.objects.values().map(|o| (o.name.clone(), o.kind)).collect()
+    referable(state).map(|o| (o.name.clone(), o.kind)).collect()
 }
 
 /// Har arket allerede navnene og typene i `state`?
 fn names_current(state: &State) -> bool {
     state.sheet.names.as_deref().is_some_and(|known| {
-        known.len() == state.objects.len()
-            && known
-                .iter()
-                .zip(state.objects.values())
-                .all(|((n, k), o)| *n == o.name && *k == o.kind)
+        known.iter().map(|(n, k)| (n, *k)).eq(referable(state).map(|o| (&o.name, o.kind)))
     })
+}
+
+/// Det formlene i cellene slår opp i: figuren uten radgliderne. Funksjonene regnes med `env`, så en
+/// graf som følger en glider, gjør det også fra en celle.
+struct CellEnv<'a> {
+    env: GeoEnv<'a>,
+    state: &'a State,
+}
+
+impl Env for CellEnv<'_> {
+    fn var(&self, name: &str) -> Option<f64> {
+        if self.state.names_row_slider(name) { None } else { self.env.var(name) }
+    }
+
+    fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
+        self.env.call(name, args)
+    }
+
+    fn call_expr(&self, name: &str, args: &[Expr]) -> Option<Result<f64, EvalError>> {
+        // Bare kommandoene `env` regner selv trenger sjekken; ellers går argumentene gjennom `var`.
+        let value = self.env.call_expr(name, args)?;
+        let hidden =
+            args.iter().flat_map(Expr::free_symbols).find(|n| self.state.names_row_slider(n));
+        Some(match hidden {
+            Some(name) => Err(EvalError::UnknownSymbol(name)),
+            None => value,
+        })
+    }
+
+    fn degrees(&self) -> bool {
+        self.env.degrees()
+    }
 }
 
 /// Regn om arket med objektene i `state` som eksterne navn.
 fn with_sheet<T>(state: &mut State, f: impl FnOnce(&mut Sheet, &dyn Env) -> T) -> T {
     // Funksjoner kan lese celler under utregningen; de ser arket slik det var.
     let mut next = Arc::clone(&state.sheet.sheet);
-    let out = f(Arc::make_mut(&mut next), &GeoEnv::new(state));
+    let out = f(Arc::make_mut(&mut next), &CellEnv { env: GeoEnv::new(state), state });
     state.sheet.sheet = next;
     out
 }

@@ -3,7 +3,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use skolecas_expr::{Env, Expr, ParseContext, ParseError, eval_f64, parse_stored, parse_with};
+use skolecas_expr::msg;
+use skolecas_expr::{
+    Env, Expr, ParseContext, ParseError, Span, eval_f64, parse_stored, parse_with,
+};
 use skolecas_num::Viewport;
 
 use crate::expression::{self, GeoEnv, LimitReached};
@@ -188,6 +191,21 @@ impl Construction {
         self.state.by_name(name).ok().map(|o| o.id)
     }
 
+    /// Som [`Construction::find`], for et navn eleven har skrevet: en radglider finnes ikke.
+    pub fn find_written(&self, name: &str) -> Option<ObjectId> {
+        self.state.by_name(name).ok().filter(|o| !o.is_row_slider()).map(|o| o.id)
+    }
+
+    /// Navnet på en radglider `expr` bruker eller definerer. Skrevet tekst som nevner et, gjelder et
+    /// ukjent navn (G1); filer og radens egen graf slår dem opp som andre navn.
+    pub fn hidden_name_in(&self, expr: &Expr) -> Option<String> {
+        let mut names = expr.free_symbols();
+        if let Expr::Assign { name, .. } = expr {
+            names.insert(name.clone());
+        }
+        names.into_iter().find(|n| self.state.names_row_slider(n))
+    }
+
     /// Objektene i opprettelsesrekkefølge.
     pub fn objects(&self) -> impl Iterator<Item = &GeoObject> {
         self.state.objects.values().map(|o| &**o)
@@ -277,7 +295,13 @@ impl Construction {
             ctx.define_variable(name);
         }
         sheet::define_cells(&mut ctx, text);
-        parse_with(text, &ctx)
+        let expr = parse_with(text, &ctx)?;
+        match self.hidden_name_in(&expr) {
+            Some(name) => {
+                Err(ParseError::new(msg!("unknownName", name = name), Span::new(0, text.len())))
+            }
+            None => Ok(expr),
+        }
     }
 
     /// Tolk kanonisk tekst fra en lagret fil, f.eks. et synlighetsvilkår.
