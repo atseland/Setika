@@ -1,6 +1,5 @@
 {
   "error.sheet.xlsxFormulaExport": "Desse formlane vart lagra som tekst i Excel-fila: {cells}.",
-  "error.sheet.markerCollision": "Kan ikkje slette radene fordi to deloppgåveskilje då hamnar på same rad.",
   "error.cell.interval": "Bruk to grenser i stigande rekkjefølgje, t.d. [0.5, 1>.",
   "error.answer.mergeConflict": "Begge deloppgåvene har svar. Flytt eitt av svara først.",
   "error.sheet.chartData": "Kontroller merkinga. Bruk éin kolonne med etikettar og deretter tal. Histogram krev samanhengande intervall og frekvensar.",

@@ -265,6 +265,9 @@ Bestemt av brukeren:
 - **Deloppgaveskille i regnearket.** Eleven gjør et skille mellom to rader til en deloppgave fra
   radmenyen. Skillet ligger mellom radene og har ikke eget radnummer, så ingen celler, formler
   eller områder flytter seg. Radene under skillet b) hører til deloppgave b til neste skille.
+  Slettes alle radene til en deloppgave, forsvinner skillet, og neste deloppgave begynner der;
+  tekstsvaret står som før (P4). Slettes bare noen av radene, står skillet (E44 (3), sporet
+  `stat`s forslag; før ga dette feilkoden `sheet.markerCollision`).
 - **Deloppgavene ordnes alfabetisk** i besvarelsen, uansett om de kommer fra CAS, regnearket eller
   begge. Bokstaven foreslås automatisk som før (neste ledige).
 - **Deloppgaver kan få nytt navn etter at de er laget.** Agentens forslag, godtatt av brukeren:
@@ -347,6 +350,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.
 Desimaltall skrives med punktum. `0-10` og `0–10` er tekst. XLSX beholder intervallteksten.
+Et intervall med desimalkomma i en grense (`[0,5, 1>`, `[1, 2,5>`, `[0,5; 1>`) gir meldingen om å
+bruke punktum, ikke stille tekst (E44 (2), PLs valg). `[1,2,3]` er fortsatt tekst.
 
 Histogrammet viser frekvens delt på klassebredde og sentrerer intervallene under søylene.
 For ikke-negative heltallsgrenser bruker Excel-eksporten en hjelpetabell med fem punkter
