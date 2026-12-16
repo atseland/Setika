@@ -514,3 +514,21 @@ fn space_definitions_keep_the_written_command_names() {
         ["k = Kule((0, 0, 0), 2)", "p = Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))", "q = Plan(z = 2)"]
     );
 }
+
+/// E38 (18): to linjestykker i rommet uten en hel linje gir ikke den spisse vinkelen, som i
+/// planet; vinkelen i hjørnet er `Vinkel(B, A, C)`.
+#[test]
+fn segments_in_space_alone_do_not_give_the_smaller_angle() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for t in ["A := (0, 0, 0)", "B := (1, 0, 0)", "C := (-1, 1, 0)"] {
+        put(&mut s, t);
+    }
+    put(&mut s, "s := Linjestykke(A, B)");
+    put(&mut s, "t := Linjestykke(A, C)");
+    let r = put(&mut s, "Vinkel(s, t)");
+    assert_eq!(r.error.map(|e| e.code), Some("geo.arguments".to_owned()));
+    assert_eq!(run(&mut s, "Vinkel(B, A, C)"), "α = 135°");
+    // Med en hel linje er vinkelen den minste mellom retningene.
+    put(&mut s, "l := Linje(A, C)");
+    assert_eq!(run(&mut s, "Vinkel(s, l)"), "β = 45°");
+}
