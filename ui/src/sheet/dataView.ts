@@ -10,6 +10,7 @@ import {
   holdAutoRatio,
   ratioOf,
   refreshSettings,
+  studentRatio,
 } from "../state/prefs";
 import type { Camera, Size } from "../canvas/render";
 import { change, documentState, fail, objects, pauseAll } from "../state";
@@ -33,13 +34,14 @@ function range(values: number[]): [middle: number, span: number] {
 /**
  * Kameraet som viser alle punktene i en visning med størrelsen `size`. Forholdet mellom aksene,
  * `ratio`, beholdes så lenge begge får brukbar plass; ellers likt, og ellers det punktene krever.
+ * `keep`: forholdet skal stå uansett.
  */
-function around(points: [number, number][], size: Size, ratio: number) {
+function around(points: [number, number][], size: Size, ratio: number, keep = false) {
   const [cx, width] = range(points.map((p) => p[0]));
   const [cy, height] = range(points.map((p) => p[1]));
   const filling = size.height / height / (size.width / width);
   const usable = (r: number) => r / filling <= SQUEEZE && filling / r <= SQUEEZE;
-  const chosen = [ratio, 1].find(usable) ?? filling;
+  const chosen = keep ? ratio : ([ratio, 1].find(usable) ?? filling);
   const scale = Math.min(size.width / width, size.height / (height * chosen));
   return { camera: { cx, cy, scale } satisfies Camera, ratio: chosen };
 }
@@ -93,12 +95,13 @@ export async function showCopied(ids: number[], points: [number, number][]) {
 
 /**
  * Send linjediagrammet eller histogrammet nummer `index` til grafikken. Objektene, aksenavnene og
- * målestokken legges inn i samme kall, så ett angresteg tar alt. `relative`: histogrammet som
- * relativ frekvenstetthet.
+ * målestokken legges inn i samme kall, så ett angresteg tar alt. Har andre oppgaver objekter i
+ * grafikken (`shared`), rammes figuren inn uten å endre navn og målestokk, og eleven får vite det.
+ * `relative`: histogrammet som relativ frekvenstetthet.
  */
 export async function sendChart(index: number, relative: boolean, chart: ChartView) {
   try {
-    const { points, error } = await sheetApi.chartFigure(index, relative);
+    const { points, error, shared } = await sheetApi.chartFigure(index, relative);
     if (error) {
       inform(() => errorText(error), "error");
       return;
@@ -106,7 +109,8 @@ export async function sendChart(index: number, relative: boolean, chart: ChartVi
     showPanel("graphics");
     const size = await requestFit("graphics");
     const camera = cameras.graphics[0]();
-    const found = around(points, size, ratioOf("graphics"));
+    const ratio = shared ? studentRatio("graphics") : ratioOf("graphics");
+    const found = around(points, size, ratio, shared);
     cameras.graphics[1](found.camera);
     const settings = docSettings();
     const graphics = {
@@ -131,7 +135,8 @@ export async function sendChart(index: number, relative: boolean, chart: ChartVi
     holdAutoRatio("graphics", 1);
     const revision = documentState().revision;
     const sent = chart.kind === "line" ? "sheet.lineSent" : "sheet.histogramSent";
-    inform(() => t(sent), "info", {
+    const done = () => (shared ? `${t(sent)} ${t("sheet.axesShared")}` : t(sent));
+    inform(done, "info", {
       action: {
         label: () => t("flow.undo"),
         run: () => {

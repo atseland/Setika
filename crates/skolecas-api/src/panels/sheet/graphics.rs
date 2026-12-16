@@ -14,15 +14,18 @@ use skolecas_geo::{Construction, SheetChart};
 use super::charts::view;
 use crate::cas::rows::defined_names;
 use crate::panels::python_graphics::number;
+use crate::render::view_fit::drawable;
 use crate::storage::document;
-use crate::{DocSettings, ErrorDto, Session};
+use crate::{DocSettings, ErrorDto, Host, Session, SurfaceKind};
 
-/// Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene.
+/// Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. `shared`:
+/// andre oppgaver har objekter i grafikken, så sendingen lar aksenavn og målestokk stå.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartFigure {
     pub points: Vec<[f64; 2]>,
     pub error: Option<ErrorDto>,
+    pub shared: bool,
 }
 
 enum Objects {
@@ -40,6 +43,11 @@ fn invalid() -> ErrorDto {
 
 fn literal(value: f64) -> Result<Expr, ErrorDto> {
     number(value).ok_or_else(invalid)
+}
+
+/// Avrundet til 12 sifre, så 0.3 − 0.2 ikke blir stående som 0.09999999999999998 i uttrykket.
+fn rounded(value: f64) -> Result<f64, ErrorDto> {
+    format!("{value:.11e}").parse().map_err(|_| invalid())
 }
 
 /// Objektene for `chart`, med punktene de tegner. `relative`: histogrammets frekvenstetthet delt
@@ -85,23 +93,33 @@ fn figure(
                 })
                 .collect::<Option<Vec<_>>>()
                 .ok_or_else(invalid)?;
-            // Avrundet, så 0.1 + 0.2 ikke blir stående som 0.30000000000000004 i uttrykket.
-            let total: f64 = classes.iter().map(|c| c.2).sum();
-            let total: f64 = format!("{total:.11e}").parse().map_err(|_| invalid())?;
+            let total = rounded(classes.iter().map(|c| c.2).sum())?;
             if relative && total <= 0. {
                 return Err(msg!("sheet.chartNoObservations").into());
             }
-            let mut edges = vec![literal(classes.first().ok_or_else(invalid)?.0)?];
+            let mut limits = vec![classes.first().ok_or_else(invalid)?.0];
+            limits.extend(classes.iter().map(|c| c.1));
+            // `Histogram` tegner frekvensen selv når klassene er like brede, og deler ellers på
+            // bredden. Søylene her skal alltid vise tettheten, så vi spør hva den gjør med 1.
+            let factors = skolecas_num::grouped_heights(&limits, &vec![1.; classes.len()])
+                .ok_or_else(invalid)?;
+            let mut edges = vec![literal(limits[0])?];
             let mut frequencies = Vec::new();
-            for (a, b, f) in classes {
-                let height = f / (b - a) / if relative { total } else { 1. };
-                points.extend([[a, 0.], [b, height]]);
+            for ((a, b, f), factor) in classes.into_iter().zip(factors) {
+                let width = rounded(b - a)?;
+                let observations = if relative { total } else { 1. };
+                points.extend([[a, 0.], [b, f / width / observations]]);
                 edges.push(literal(b)?);
-                frequencies.push(if relative {
-                    Expr::binary(BinaryOp::Div, literal(f)?, literal(total)?)
-                } else {
+                #[expect(clippy::float_cmp, reason = "faktoren er nøyaktig 1 når den ikke deler")]
+                let own = if factor == 1. { width } else { 1. };
+                let divisor = rounded(own * observations)?;
+                #[expect(clippy::float_cmp, reason = "å dele på 1 skrives ikke")]
+                let value = if divisor == 1. {
                     literal(f)?
-                });
+                } else {
+                    Expr::binary(BinaryOp::Div, literal(f)?, literal(divisor)?)
+                };
+                frequencies.push(value);
             }
             Ok((Objects::Histogram { edges, frequencies }, points))
         }
@@ -158,25 +176,44 @@ impl Session {
         figure(c.sheet(), chart, relative)
     }
 
-    pub(super) fn sheet_chart_figure(&self, index: usize, relative: bool) -> ChartFigure {
+    pub(super) fn sheet_chart_figure(
+        &self,
+        index: usize,
+        relative: bool,
+        shared: bool,
+    ) -> ChartFigure {
         match self.chart_objects(index, relative) {
-            Ok((_, points)) => ChartFigure { points, error: None },
-            Err(error) => ChartFigure { points: vec![], error: Some(error) },
+            Ok((_, points)) => ChartFigure { points, error: None, shared },
+            Err(error) => ChartFigure { points: vec![], error: Some(error), shared },
         }
     }
 
     /// Send diagram `index` til grafikken og bruk `settings` (aksenavn og målestokk), alt som ett
-    /// angresteg.
+    /// angresteg. `None`: dokumentets valg står.
     pub(super) fn sheet_chart_to_graphics(
         &mut self,
         index: usize,
         relative: bool,
-        settings: DocSettings,
+        settings: Option<DocSettings>,
     ) -> Result<(), ErrorDto> {
         let (objects, _) = self.chart_objects(index, relative)?;
         self.with_rows(|s| s.construction_mut().transaction(|c| add(c, objects)))
             .map_err(|e| ErrorDto::from(crate::errors::geo_error(&e, None)))?;
-        self.set_settings_with_last_step(settings);
+        if let Some(settings) = settings {
+            self.set_settings_with_last_step(settings);
+        }
         Ok(())
+    }
+}
+
+impl Host {
+    /// Har en annen oppgave objekter i 2D-grafikken? Aksenavn og målestokk gjelder hele
+    /// dokumentet, så de ville da endret figurene der.
+    pub(super) fn graphics_shared(&self) -> bool {
+        let active = self.active_task_id();
+        self.delivery_sessions().filter(|(id, ..)| *id != active).any(|(_, _, s)| {
+            let c = s.construction_of(SurfaceKind::Plane);
+            c.objects().any(|o| drawable(c, o.id))
+        })
     }
 }

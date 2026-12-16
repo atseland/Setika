@@ -329,6 +329,11 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Aksenavnene kommer fra diagrammet, med «Relativ frekvenstetthet» på y-aksen for det relative.
   Aksene blir ulåste med en målestokk som rammer inn figuren. Navn og målestokk gjelder hele
   dokumentet, også de andre oppgavene. Objekter, navn og målestokk er ett angresteg.
+- Har en annen oppgave objekter i 2D-grafikken, endres verken navn eller målestokk (orkestratorens
+  valg i W46). Figuren rammes inn med målestokken dokumentet har, og eleven får vite at aksene ikke
+  er tilpasset. Lave søyler kan da se flate ut, også i PDF-en.
+- Med like klassebredder tegner `Histogram` tallene som høyder, så listen i kopien har da
+  tettheten (`4/5`), ikke frekvensen.
 - Figuren sendes alltid til Grafikk, ikke Grafikk 2.
 
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,

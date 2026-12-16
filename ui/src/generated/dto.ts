@@ -1300,10 +1300,14 @@ export interface ChartHeaders {
   y: string;
 }
 
-/** Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. */
+/**
+ * Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. `shared`:
+ * andre oppgaver har objekter i grafikken, så sendingen lar aksenavn og målestokk stå.
+ */
 export interface ChartFigure {
   points: [number, number][];
   error: EngineError | null;
+  shared: boolean;
 }
 
 export interface CellDto {

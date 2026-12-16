@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use skolecas_api::Host;
 use skolecas_geo::GeoValue;
 
-use crate::common::{inputs, names, rpc};
+use crate::common::{inputs, names, put, rpc};
 
 fn chart(h: &mut Host, range: &str, kind: &str, extra: Value) -> Value {
     let mut args = json!({
@@ -190,6 +190,61 @@ fn a_relative_histogram_has_area_one_and_is_a_copy() {
     h.session.sheet_set("A3", "[8, 20>").unwrap();
     near(&bars(&h, "histogram1"), &expected);
     assert!(inputs(&h.session)[0].contains("{6/20, 10/20, 4/20}"), "{:?}", inputs(&h.session));
+}
+
+#[test]
+fn equal_class_widths_are_still_drawn_as_densities() {
+    let cases: [(&str, [f64; 2], [f64; 2]); 2] = [
+        ("[0, 5>\t4\n[5, 10>\t6", [0.8, 1.2], [0.08, 0.12]),
+        // Breddene er like, men ikke i flyttall.
+        ("[0.1, 0.2>\t4\n[0.2, 0.3>\t6", [40., 60.], [4., 6.]),
+    ];
+    for (classes, density, share) in cases {
+        for (relative, heights) in [(false, density), (true, share)] {
+            let mut h = Host::new(None);
+            h.session.sheet_paste("A1", classes).unwrap();
+            assert!(chart(&mut h, "A1:B2", "histogram", json!({}))["error"].is_null());
+            let args = json!({ "index": 0, "relative": relative });
+            let figure = rpc(&mut h, "sheet_chart_figure", args);
+            assert!(send(&mut h, 0, relative, "y")["error"].is_null());
+            let drawn = bars(&h, "histogram1");
+            for (i, (bar, height)) in drawn.iter().zip(heights).enumerate() {
+                assert!((bar[2] - height).abs() < 1e-9, "{classes} {relative}: {drawn:?}");
+                // Utsnittet regnes fra de samme høydene.
+                let top = figure["points"][2 * i + 1][1].as_f64().unwrap();
+                assert!((top - height).abs() < 1e-9, "{figure}");
+            }
+            if relative {
+                let area: f64 = drawn.iter().map(|b| b[1] * b[2]).sum();
+                assert!((area - 1.).abs() < 1e-9, "{area}");
+            }
+        }
+    }
+}
+
+#[test]
+fn axes_shared_with_another_task_are_left_alone() {
+    for other in [Some("Sirkel((0, 0), 1)"), None] {
+        let mut h = Host::new(None);
+        histogram(&mut h);
+        let first = rpc(&mut h, "task_list", json!({}))["tasks"][0]["id"].clone();
+        rpc(&mut h, "task_add", json!({}));
+        if let Some(input) = other {
+            put(&mut h.session, input);
+        }
+        rpc(&mut h, "task_select", json!({ "id": first }));
+        let before = h.session.settings();
+        let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": true }));
+        assert_eq!(figure["shared"], other.is_some(), "{figure}");
+        assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
+        assert_eq!(names(&h.session), ["histogram1"]);
+        if other.is_some() {
+            assert_eq!(h.session.settings(), before);
+        } else {
+            assert_eq!(h.session.settings().graphics.y_label, "Relativ frekvenstetthet");
+            assert!(!h.session.settings().graphics.lock_ratio);
+        }
+    }
 }
 
 #[test]

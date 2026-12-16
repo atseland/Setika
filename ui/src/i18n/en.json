@@ -48,6 +48,7 @@
   "sheet.sendCopy": "Copy, does not follow the cells",
   "sheet.lineSent": "The line chart is in graphics and follows the cells.",
   "sheet.histogramSent": "The histogram was copied to graphics. Changes in the spreadsheet do not update it.",
+  "sheet.axesShared": "The axes were not adjusted, as their names and scale are shared with other tasks.",
   "sheet.moveChart": "Drag to move chart",
   "sheet.apply": "Apply",
   "sheet.cancel": "Cancel",

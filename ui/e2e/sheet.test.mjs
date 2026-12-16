@@ -197,7 +197,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   });
 
   it("kopierer histogrammet som relativ frekvenstetthet, lagrer det og viser det i PDF-en (B30 Q49)", async () => {
-    await paste("A1", "[0, 3>\t6\n[3, 8>\t10\n[8, 10>\t4");
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
     const card = t.page.locator(".sheet-chart");
     await card.getByText("Kopi, følger ikke cellene").waitFor();
@@ -221,7 +221,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Kopien følger ikke cellene.
     await t.rpc("sheet_set", { cell: "B1", text: "60" });
     const histogram = (await t.rpc("cas_rows"))[0].input;
-    assert.match(histogram, /Histogram\(\{0, 3, 8, 10\}; \{6\/20, 10\/20, 4\/20\}\)/);
+    assert.match(histogram, /Histogram\(\{0, 3, 8, 10\}; \{6\/30, 20\/30, 4\/30\}\)/);
     const curve = "f(x) = 1 / (2 sqrt(2 pi)) e^(-(x - 5)^2 / 8)";
     assert.equal((await t.eval(curve)).status, "ok");
 
@@ -245,7 +245,48 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       async () => (await figure.first().textContent()).includes("Relativ frekvenstetthet"),
       "aksenavnet i figuren i PDF-en",
     );
+    // Søylene står i figuren: tre stykker med bredde 3, 5 og 2 og høyde som 1, 2 og 1.
+    const id = (await t.objects()).find((o) => o.name === "histogram1").id;
+    const { bars, height } = await figure.first().evaluate((node, object) => {
+      const svg = node.querySelector("svg");
+      const bars = [...svg.querySelectorAll(`path[data-object="${object}"]`)].map((path) => {
+        const box = path.getBBox();
+        return { x: box.x, width: box.width, height: box.height };
+      });
+      return { bars, height: svg.viewBox.baseVal.height };
+    }, id);
+    assert.equal(bars.length, 3, JSON.stringify(bars));
+    bars.sort((a, b) => a.x - b.x);
+    const [first, middle, last] = bars;
+    const about = (value, wanted) => assert.ok(Math.abs(value / wanted - 1) < 0.02, `${value}`);
+    about(middle.width / first.width, 5 / 3);
+    about(last.width / first.width, 2 / 3);
+    about(middle.x, first.x + first.width);
+    about(last.x, middle.x + middle.width);
+    about(middle.height / first.height, 2);
+    about(last.height / first.height, 1);
+    assert.ok(middle.height > height / 4, `søylene er flate: ${middle.height} av ${height}`);
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+  });
+
+  it("lar aksene stå når en annen oppgave har noe i grafikken, og sier fra (B30 Q49)", async () => {
+    assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
+    const axes = async () => {
+      const { lockRatio, ratio, xLabel, yLabel } = await graphicsView();
+      return { lockRatio, ratio, xLabel, yLabel };
+    };
+    const before = await axes();
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await open();
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await t.page
+      .getByText(/Aksene er ikke tilpasset/)
+      .first()
+      .waitFor();
+    assert.deepEqual(await named(), ["histogram1"]);
+    assert.deepEqual(await axes(), before);
   });
 
   it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {

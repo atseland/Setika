@@ -698,7 +698,8 @@ så lagring, angring og navnebytte følger med.
 - **Diagram til grafikk** (`skolecas-api/src/panels/sheet/graphics.rs`): `sheet_chart_figure` gir
   punktene figuren rammes inn etter, eller hvorfor diagrammet ikke kan sendes;
   `sheet_chart_to_graphics` legger inn objektene og dokumentinnstillingene (aksenavn, målestokk) som
-  ett angresteg (`Construction::remember_document_in_last_step`). Linjediagrammet er koblet til
+  ett angresteg (`Construction::remember_document_in_last_step`). Har en annen oppgave 2D-objekter
+  (`Host::graphics_shared`), står innstillingene. Linjediagrammet er koblet til
   cellene, histogrammet er en kopi ([besvarelse.md](besvarelse.md) «Diagrammer og Excel»).
 - **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
 - **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
