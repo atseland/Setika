@@ -70,6 +70,16 @@ pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64
     (from..=to).contains(&inside).then_some(inside).filter(|x| g.at(&env, *x).is_finite())
 }
 
+/// Fra minste til største `x` et punkt på grafen `id` kan ha: endene av definisjonsmengden, uendelig
+/// der den er åpen. `None` når objektet ikke er en graf som bærer punkter.
+pub(crate) fn span(state: &State, id: ObjectId) -> Option<(f64, f64)> {
+    let g = graph(state, id).filter(|_| carries_id(state, id))?;
+    let spans = allowed(&g, &GeoEnv::new(state));
+    let from = spans.iter().map(|s| s.0).fold(f64::INFINITY, f64::min);
+    let to = spans.iter().map(|s| s.1).fold(f64::NEG_INFINITY, f64::max);
+    (from <= to).then_some((from, to))
+}
+
 /// Intervallene `x` kan ha: definisjonsmengden, eller hele tallinja uten en.
 fn allowed(g: &Graph<'_>, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
     match g {

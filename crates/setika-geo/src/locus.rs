@@ -72,6 +72,10 @@ const COARSE: Quality = Quality {
     partial: true,
 };
 
+/// Omtrent så langt halve parameterområdet rekker for en graf uten lukket definisjonsmengde: som
+/// søkeområdet for grafer, −10 til 10.
+const GRAPH_REACH: f64 = 10.0;
+
 /// Verdiene driveren går gjennom.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Domain {
@@ -79,8 +83,9 @@ enum Domain {
     Range { from: f64, to: f64 },
     /// Hele tallinja, tettest nær null; `reach` er omtrent så langt halve intervallet rekker.
     Unbounded { reach: f64 },
-    /// Strålen: fra null og utover.
-    Positive { reach: f64 },
+    /// Fra `start` og utover i én retning: strålen (fra null), og en graf med definisjonsmengde
+    /// åpen til den ene siden. `reach` er negativ når det går mot venstre.
+    Positive { start: f64, reach: f64 },
 }
 
 impl Domain {
@@ -92,9 +97,9 @@ impl Domain {
                 let v = (2.0 * u - 1.0).clamp(-0.999, 0.999);
                 reach * v / (1.0 - v * v)
             }
-            Domain::Positive { reach } => {
+            Domain::Positive { start, reach } => {
                 let v = u.clamp(0.0, 0.999);
-                reach * v / (1.0 - v * v)
+                start + reach * v / (1.0 - v * v)
             }
         }
     }
@@ -214,8 +219,19 @@ pub(crate) fn analyze(state: &State, point: ObjectId, driver: ObjectId) -> Resul
 }
 
 /// Parameterintervallet til et punkt på `carrier`.
-fn carrier_domain(carrier: &GeoValue) -> Option<Domain> {
+fn carrier_domain(carrier: &GeoValue, graph: Option<(f64, f64)>) -> Option<Domain> {
     let turn = Domain::Range { from: 0.0, to: TAU };
+    // På en graf er parameteren `x` (E21 (1)): mellom endene av definisjonsmengden. Der den er
+    // åpen, går stedet over hele tallinja, tettest nær null eller enden, og ikke over utsnittet,
+    // så stedet er det samme uansett hvor eleven ser.
+    if let Some((from, to)) = graph {
+        return Some(match (from.is_finite(), to.is_finite()) {
+            (true, true) => Domain::Range { from, to },
+            (true, false) => Domain::Positive { start: from, reach: GRAPH_REACH },
+            (false, true) => Domain::Positive { start: to, reach: -GRAPH_REACH },
+            (false, false) => Domain::Unbounded { reach: GRAPH_REACH },
+        });
+    }
     // Rette bærere: parameteren måles i lengden av retningsvektoren.
     let reach = |length: f64| (4.0 / length.max(1e-6)).max(1.0);
     Some(match carrier {
@@ -225,7 +241,7 @@ fn carrier_domain(carrier: &GeoValue) -> Option<Domain> {
             Domain::Range { from: 0.0, to: 1.0 }
         }
         GeoValue::Line(l) => Domain::Unbounded { reach: reach(l.dir.norm()) },
-        GeoValue::Ray { dir, .. } => Domain::Positive { reach: reach(dir.norm()) },
+        GeoValue::Ray { dir, .. } => Domain::Positive { start: 0.0, reach: reach(dir.norm()) },
         GeoValue::Conic(c) => match c.shape {
             crate::ConicShape::Parabola { p, .. } => {
                 Domain::Unbounded { reach: (8.0 * p.abs()).max(4.0) }
@@ -258,14 +274,17 @@ impl Plan {
         let (drive, domain) = match &object.definition {
             Definition::PointOnObject { object: carrier, .. } => (
                 Drive::OnObject { object: *carrier },
-                carrier_domain(&state.objects.get(carrier)?.value)?,
+                carrier_domain(
+                    &state.objects.get(carrier)?.value,
+                    graph::span(state, *carrier),
+                )?,
             ),
             Definition::PointAtDistance { from, .. } => {
                 (Drive::Around { from: *from }, Domain::Range { from: 0.0, to: TAU })
             }
             Definition::Inline(def) if def.is_point_on_object() => {
-                let carrier = inline::carrier(state, def)?;
-                (Drive::Written(def.without_parameter()), carrier_domain(&carrier)?)
+                let (carrier, graph) = inline::carrier(state, def)?;
+                (Drive::Written(def.without_parameter()), carrier_domain(&carrier, graph)?)
             }
             Definition::Expression(_) if is_driver_number(object) => {
                 let SliderSpec { min, max, .. } = object.slider?;

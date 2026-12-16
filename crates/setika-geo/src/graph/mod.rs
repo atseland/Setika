@@ -10,7 +10,7 @@ mod roots;
 mod source;
 
 pub(crate) use answer::{Notes, SharedSearches, Unshared};
-pub(crate) use carry::{carries, point_at, project};
+pub(crate) use carry::{carries, point_at, project, span};
 pub use curves::GraphEnd;
 pub(crate) use curves::{curves, distance, ends, graph_point, nearest_x};
 pub use features::{GraphFeatures, Turning};

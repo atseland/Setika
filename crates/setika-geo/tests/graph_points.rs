@@ -401,3 +401,53 @@ fn a_point_moves_to_the_end_when_the_domain_shrinks_past_it() {
     let q = add(&mut c, D::PointOnObject { object: g, param: 0.0 });
     assert!(!c.value(q).unwrap().is_defined());
 }
+
+/// E21 (1): et punkt på en graf kan animeres og drive et geometrisk sted. Uten definisjonsmengde
+/// går det over utsnittet; med en lukket mengde mellom endene.
+#[test]
+fn a_point_on_a_graph_moves_and_drives_a_locus() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
+    one(&mut c, "P = PunktPå(f, 1)");
+    one(&mut c, "A = (0, 2)");
+    one(&mut c, "M = Midtpunkt(P, A)");
+    let s = one(&mut c, "s = GeometriskSted(M, P)");
+    let corners = [pt(-4.0, -3.0), pt(6.0, 3.0)];
+    let p = c.find("P").unwrap();
+    let motion = c.motion(p, &corners).expect("punktet kan animeres");
+    assert_eq!((motion.from, motion.to, motion.period), (-4.0, 6.0, None));
+    assert_eq!(c.motion(s, &corners).map(|m| m.driver), Some(p));
+    c.begin_group();
+    c.set_motion(p, 2.0).unwrap();
+    assert_point(&c, c.find("M").unwrap(), 1.0, 3.0);
+    c.cancel_group();
+    // Stedet er parabelen (x/2, x²/2 + 1): punktene på det ligger på den.
+    let GeoValue::Locus(lines) = c.value(s).unwrap() else { panic!("{:?}", c.value(s)) };
+    let points: Vec<_> = lines.iter().flatten().collect();
+    assert!(points.len() > 20, "{points:?}");
+    for q in points {
+        assert!((q.y - (2.0 * q.x * q.x + 1.0)).abs() < 1e-6 * (1.0 + q.y.abs()), "{q:?}");
+    }
+    assert!(
+        lines.iter().flatten().any(|q| q.x < -1.0) && lines.iter().flatten().any(|q| q.x > 1.0)
+    );
+    // Med lukket definisjonsmengde går bevegelsen mellom endene.
+    one(&mut c, "g(x) = x^3, -1 <= x <= 2");
+    let q = one(&mut c, "Q = PunktPå(g, 0)");
+    let motion = c.motion(q, &corners).unwrap();
+    assert_eq!((motion.from, motion.to), (-1.0, 2.0));
+    // Åpen til den ene siden: stedet starter ved enden og går utover.
+    one(&mut c, "h(x) = x^2, x >= 1");
+    one(&mut c, "R = PunktPå(h, 2)");
+    let t = one(&mut c, "t = GeometriskSted(Midtpunkt(R, A), R)");
+    let GeoValue::Locus(lines) = c.value(t).unwrap() else { panic!("{:?}", c.value(t)) };
+    let xs: Vec<f64> = lines.iter().flatten().map(|q| q.x).collect();
+    assert!(xs.iter().all(|x| *x >= 0.5 - 1e-9) && xs.iter().any(|x| *x > 3.0), "{xs:?}");
+    assert!(xs.iter().any(|x| (*x - 0.5).abs() < 1e-6), "{xs:?}");
+    // En pol bryter stedet.
+    one(&mut c, "k(x) = 1/x");
+    one(&mut c, "S = PunktPå(k, 1)");
+    let u = one(&mut c, "u = GeometriskSted(Midtpunkt(S, A), S)");
+    let GeoValue::Locus(lines) = c.value(u).unwrap() else { panic!("{:?}", c.value(u)) };
+    assert!(lines.len() >= 2, "{}", lines.len());
+}
