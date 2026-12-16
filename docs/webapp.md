@@ -38,7 +38,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   Testene under «File System Access (B19)» i `web.test.mjs` setter inn velgere og filer i minnet.
 - `e2e/web-lagring.test.mjs` prøver lagringen per fane (se «Lagring per fane»): omlasting, ny lasting
   av samme adresse, to faner, lukking med bekreftelse og krasj, i Chromium og WebKit.
-- `ui/e2e-ekte/wkwebview.swift` er en prøve i WKWebView (se «Safe Exam Browser»). Kjøres for hånd.
+- `ui/e2e-ekte/wkwebview/` prøver webappen i en WKWebView (se «Safe Exam Browser»): `prove.swift` tar
+  en URL og JS-uttrykk, `seb.sh` er SEB-prøven. Kjøres for hånd.
 - Tester som prøver noe webappen ikke har, er merket med `webSkip(grunn)` fra harness.
   Hoppet over: verktøybiblioteket i datamappen og lagring over en fil (`files.test.mjs`), to tester av
   lagring og ny åpning (bildetekst; utsnitt og paneler, `settings.test.mjs`) som venter på tittelen fra
@@ -250,7 +251,7 @@ Webappen skal virke i [Safe Exam Browser](https://safeexambrowser.org) (SEB) på
 lest i SEB-kilden (seb-mac, `71228001`, 2026-12-02), merket **[kode]**, eller prøvd i en WKWebView på
 `127.0.0.1`, merket **[kjørt]**. Eksamensmodus i Setika er fortsatt av ([eksamensmodus.md](eksamensmodus.md)).
 
-**WKWebView-prøven** (`ui/e2e-ekte/wkwebview.swift`, 2026-12-16, macOS 27.2, standard
+**WKWebView-prøven** (`sh ui/e2e-ekte/wkwebview/seb.sh [url] [--seb]`, 2026-12-16, macOS 27.2, standard
 `WKWebViewConfiguration`, `serve:web`; med og uten `window.SafeExamBrowser`, med samme resultat).
 Dette er ikke SEB. **[kjørt]**
 
@@ -301,7 +302,8 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
 | Høyreklikk | Sperret på macOS (`enableRightMouseMac` = `NO`); `YES` slår det på | [kode] |
 | Utklippstavle | Privat i SEB (`enablePrivateClipboard` = `YES`): tekst kan ikke limes inn utenfra | [kode] |
 
-**Virker ikke:** PDF av besvarelsen og utskrift på papir. Besvarelsen leveres som `.setika`-fil.
+**Virker ikke ennå:** PDF av besvarelsen. En egen PDF-generator uten `window.print()` er på vei. Til da
+leveres besvarelsen som `.setika`-fil. Utskrift på papir virker ikke.
 («Eksporter grafikk» som PDF er en nedlasting motoren lager, og går samme vei som annen eksport.)
 
 **Anbefalte innstillinger for den som setter opp eksamen:**

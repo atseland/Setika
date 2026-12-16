@@ -21,7 +21,7 @@ const WEB_ONLY =
 const WEB_TOO = /^ui\/src\/backend\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
 let web = false;
 for (const path of paths) {
-  // `ui/e2e-ekte/` kjøres for hånd (`pnpm e2e:ekte`, `wkwebview.swift`).
+  // `ui/e2e-ekte/` kjøres for hånd (`pnpm e2e:ekte`, `wkwebview/`).
   if (/^(docs|ui\/unit|ui\/e2e-ekte)\//.test(path)) continue;
   if (WEB_ONLY.test(path) || WEB_TOO.test(path)) web = true;
   if (WEB_ONLY.test(path)) continue;
