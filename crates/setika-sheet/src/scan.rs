@@ -80,24 +80,36 @@ fn range_tail(s: &str) -> Option<(Option<RefSpec>, usize)> {
     if let Some(rest) = after.strip_prefix(BAD_REF) {
         return Some((None, read(rest)));
     }
-    let (spec, len) = whole_ref(after)?;
+    // `C2:C`: andre enden er bare en kolonne, og området går til siste rad (E37 (2)).
+    let (spec, len) = whole_ref(after).or_else(|| {
+        let (col, locked, rest) = column(after)?;
+        let cell = CellRef::new(col, MAX_ROWS - 1)?;
+        (!ends_word(rest))
+            .then_some((RefSpec { cell, abs_col: locked, abs_row: true }, after.len() - rest.len()))
+    })?;
     Some((Some(spec), read(&after[len..])))
+}
+
+/// Kolonnen i starten av `s` (`C`, `c`, `$C`), om den er låst, og resten etter den.
+fn column(s: &str) -> Option<(u16, bool, &str)> {
+    let (locked, s) = s.strip_prefix('$').map_or((false, s), |s| (true, s));
+    let len = span(s, |c| c.is_ascii_alphabetic());
+    Some((column_index(&s[..len])?, locked, &s[len..]))
+}
+
+/// Fortsetter ordet etter bokstavene? `C:C1` er et vanlig område, `C:f(x)` er ikke kolonner.
+fn ends_word(rest: &str) -> bool {
+    rest.starts_with(|c| is_word_part(c) || c == '(' || c == '=' || c == '.')
 }
 
 /// En hel kolonne, `C:C` eller `A:C`, i starten av `s`: området fra første til siste rad. Radene
 /// er låst, så området står som `C$1:C$9999` og følger ikke med når formelen kopieres nedover.
 /// Gir også antall byte lest. `$C:$C` låser også kolonnen (L4-C-7).
 fn column_range(s: &str) -> Option<(RefSpec, RefSpec, usize)> {
-    // Kolonnen i starten av `s`, om den er låst, og resten etter den.
-    fn column(s: &str) -> Option<(u16, bool, &str)> {
-        let (locked, s) = s.strip_prefix('$').map_or((false, s), |s| (true, s));
-        let len = span(s, |c| c.is_ascii_uppercase());
-        Some((column_index(&s[..len])?, locked, &s[len..]))
-    }
     let (left, left_locked, after) = column(s)?;
     let (right, right_locked, rest) = column(after.strip_prefix(':')?)?;
-    // Hele ordet må være bokstavene: `C:C1` er et vanlig område, `C:f(x)` er ikke kolonner.
-    if rest.starts_with(|c| is_word_part(c) || c == '(' || c == '=' || c == '.') {
+    // Hele ordet må være bokstavene. Små bokstaver (`c:c`) godtas og står som skrevet (E37 (2)).
+    if ends_word(rest) {
         return None;
     }
     let spec = |col, row, abs_col| {
@@ -368,7 +380,9 @@ impl Shift {
         let (at, n) = (u32::from(self.at), u32::from(self.count));
         // En hel kolonne (`C:C`, første til siste rad) forblir en hel kolonne når rader settes
         // inn eller slettes.
-        if self.rows && l == 0 && h == self.limit() - 1 {
+        // Bare `C:C` er lagret med låste rader fra første til siste: et område skrevet som
+        // `C1:C9999` flytter seg som andre områder (E24).
+        if self.rows && l == 0 && h == self.limit() - 1 && lo.abs_row && hi.abs_row {
             return Some((a, b));
         }
         let (l, h) = if self.delete {
