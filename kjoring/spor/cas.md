@@ -43,13 +43,26 @@ Ikke gjenskapt ennå: E35 (1) (rad viser 2704813830 med ≈, sjekkes mot eksakt 
   `setika-api::it` `function_variable::*` (feilet uten rettingen).
 - **E62 (6)**, commit `fe19b285`. `lists.rs::same`: hele tall opp til 2^53 sammenlignes eksakt. Test:
   `missing_commands::mode_of_a_list`.
+- **E42**, commit `01bcd343`. `piecewise.rs::Split::tangent`/`piecewise_tangent`: Tangent for delt forskrift bruker
+  biten punktet ligger i; ved en grense der bitene gir ulike linjer, `cas.tangentBreak`. `symbolic::if_pieces`: en
+  funksjon skrevet med `Hvis` er delt forskrift i kommandoene (også i `engine.rs::Scope`). Galt svar fra main rettet:
+  `f` alene beholder definisjonsmengden (`Løs(k = 4)` med `k(x) := x^2, x > 0` gir `x = 2`). Tester:
+  `piecewise_commands::*` (tre nye). Docs: `docs/inntasting.md` K2 (forslag fra sporet). Valg: `Hvis(x > 0, x^2)` på en
+  rad uten navn gir fortsatt `cas.ifUndecided`.
+- **E35 (1), (6), (7)**, commit `40b054ec`. `rows/run.rs`: en avrundet rad i eksakt modus gir videre det eksakte svaret
+  med 15 siffer (`PASSED_DIGITS`), ikke de ti som vises. `format::rounded_whole_in_powers`: heltall i en ≈-rad med mer
+  enn 15 sifre står på standardform. `figure_answer::in_degrees` runder gradvisningen til ti siffer. Test:
+  `beta_r2_cas::rounded_answers_are_used_with_their_digits` (feilet uten rettingen). Docs: `LIMITATIONS.md`.
+  Forkastet: å gjøre hele desimaltall om i `decimalize` (motoren gir et heltall, så det traff ikke).
 - **For sporet geo**: `3f481357` (`GraphPoints::stretch`, E34 (6)), `ff7a8602` (`Plan(likning)` bare første grad,
-  E61 (9b); `0^x` krever x > 0, E34 (6)).
+  E61 (9b); `0^x` krever x > 0, E34 (6)), `f2114439` (E34 (4): Skjæring uten punkter gir merknaden `row.noCrossing`;
+  test `w17_silent_rows::figures_without_intersections_say_so_and_keep_their_points`).
+- Hashene til og med `f2114439` er sendt til PL.
 
 ## Pågår
 
-E42 (Tangent for delt funksjon, `Hvis` uten ellers-gren).
+E85 (1) (Forenkle og Eksakt mister definisjonsmengden).
 
 ## Neste
 
-E42 → E35 (1)/(6)/(7) → E85 (1) → E38 (7), (16), (20), (27), (29) → sjekker, merge main, rapport.
+E85 (1) → E38 (7), (16), (20), (27), (29) → sjekker, merge main, rapport.
