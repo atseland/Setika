@@ -57,7 +57,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(host.set_app_settings(arguments::<NewAppSettings>(args)?.settings)?)
         }
         "set_settings" => {
-            // Valgene gjelder hele dokumentet, så alle oppgavene får dem.
+            // Dokumentets valg gjelder alle oppgavene, visningsvalgene bare denne.
             let settings = arguments::<NewSettings>(args)?.settings;
             host.session.set_settings(settings);
             host.sync_document_settings();

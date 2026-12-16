@@ -10,8 +10,8 @@ use skolecas_doc::ViewportBounds;
 use skolecas_expr::{Message, msg};
 use skolecas_geo::{ConicShape, Construction, ObjectId, Shape};
 
-use crate::Session;
 use crate::wire::{arguments, reply};
+use crate::{Session, SurfaceKind};
 
 /// Minste bredde og høyde et tilpasset utsnitt får, i enheter; ett punkt alene gir ellers et
 /// tomt utsnitt.
@@ -235,6 +235,13 @@ pub(crate) fn has_form(c: &Construction, ids: &BTreeSet<ObjectId>) -> bool {
 }
 
 impl Session {
+    /// Har oppgaven objekter som kan tegnes i 2D-grafikken? Skjulte teller med, for de kan
+    /// vises igjen. Deloppgavene deler grafikken og aksene, så en kopi til grafikken endrer
+    /// aksenavn og målestokk bare når den kommer alene.
+    pub(crate) fn has_plane_figures(&self) -> bool {
+        self.construction_of(SurfaceKind::Plane).objects().any(crate::cas::rows::drawable)
+    }
+
     /// Utsnittet som viser alt i grafikkvinduet («Vis alt», A4): samme regel som figuren i
     /// besvarelsen. `ratio` er målestokken loddrett per vannrett (1 når forholdet er låst), så
     /// utsnittet fyller et vindu på `width_px` × `height_px` uten å gjøre sirkler til ovaler.

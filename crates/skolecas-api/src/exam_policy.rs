@@ -203,8 +203,8 @@ impl Host {
         new
     }
 
-    /// Gi øktene valgene nye dokumenter skal få. Valgene gjelder hele dokumentet, så de tas i
-    /// bruk straks bare når alle oppgavene er urørte; ellers ville oppgavene fått ulike valg.
+    /// Gi øktene valgene nye dokumenter skal få. Noen av dem gjelder hele dokumentet, så de tas
+    /// i bruk straks bare når alle oppgavene er urørte; ellers ville oppgavene fått ulike valg.
     pub(crate) fn apply_defaults(&mut self) {
         let defaults = self.visible_settings().defaults;
         let language = self.language();

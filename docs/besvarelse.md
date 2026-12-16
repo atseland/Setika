@@ -320,6 +320,10 @@ krever tall på x-aksen. Histogrammet beholder klassegrensene, høyden er frekve
 i stedet vises som relativ frekvenstetthet (samlet areal 1). Det står på kortet om objektet er
 koblet til arket eller en kopi, og figuren kommer med i PDF-en.
 
+Aksenavn, målestokk, rutenett og de andre visningsvalgene for grafikken hører til oppgaven, så en
+sending i én oppgave ikke endrer figurene i en annen (brukerens valg 2026-12-16, Q50 O1).
+Deloppgavene i en oppgave deler grafikken og valgene.
+
 Agentens valg (forslag, ikke avklart med brukeren):
 - Linjediagrammet er koblet («Send til grafikk»), som punktene fra regresjonen: en punktliste og en
   `Polylinje` per serie følger cellene. Radene er de som var med da det ble sendt. Rekkefølgen i
@@ -327,12 +331,12 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Histogrammet er en kopi med faste tall («Kopier til grafikk»): klassegrensene er intervalltekst
   som et objekt ikke kan vise til, og en kobling bare til frekvensene kunne tegnet galt histogram.
 - Aksenavnene kommer fra diagrammet, med «Relativ frekvenstetthet» på y-aksen for det relative.
-  Aksene blir ulåste med en målestokk som rammer inn figuren. Navn og målestokk gjelder hele
-  dokumentet, også de andre oppgavene. Objekter, navn og målestokk er ett angresteg.
-- Har dokumentet objekter i 2D-grafikken fra før (i noen oppgave eller deloppgave), endres verken
-  navn eller målestokk (orkestratorens valg i W46). Figuren rammes inn med målestokken dokumentet
-  har, og eleven får vite at aksene ikke er tilpasset. Lave søyler kan da se flate ut, også i
-  PDF-en.
+  Aksene blir ulåste med en målestokk som rammer inn figuren. Objekter, navn og målestokk er ett
+  angresteg.
+- Har oppgaven objekter i 2D-grafikken fra før (i noen deloppgave), endres verken navn eller
+  målestokk (orkestratorens valg i W46, avgrenset til oppgaven med E80). Figuren rammes inn med
+  målestokken oppgaven har, og eleven får vite at aksene ikke er tilpasset. Lave søyler kan da se
+  flate ut, også i PDF-en. Regresjonens «Kopier til grafikk» følger samme regel.
 - Histogrammet får en synlig bildetekst som sier hva søylene viser: «Relativ frekvenstetthet» eller
   «Frekvenstetthet», den siste med enheten (orkestratorens valg i W46; uten enhet for den relative,
   for diagrammets enhet gjelder antall). Teksten står ved den høyeste søylen, i 15 px.

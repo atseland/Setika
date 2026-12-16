@@ -1,6 +1,6 @@
 // Måledata og diagrammer sendt til grafikken: utsnittet legges rundt punktene, og sendingen
 // kvitteres med «Angre».
-import type { ChartView } from "../generated/dto";
+import type { ChartView, StatsCopy } from "../generated/dto";
 import { flowApi } from "../state/flow";
 import { errorText, t } from "../i18n";
 import { showPanel } from "../state/layout";
@@ -48,14 +48,19 @@ function around(points: [number, number][], size: Size, ratio: number, keep = fa
 
 /**
  * Legg utsnittet i `view` rundt punktene. Gir `true` når aksene måtte få ny målestokk. Gjelder ikke
- * `valid` lenger når grafikken har en størrelse, endres ingenting.
+ * `valid` lenger når grafikken har en størrelse, endres ingenting. `keep`: elevens målestokk står.
  */
-export async function fitPoints(points: [number, number][], valid: () => boolean = () => true) {
+export async function fitPoints(
+  points: [number, number][],
+  valid: () => boolean = () => true,
+  keep = false,
+) {
   const size = await requestFit("graphics");
   // Grafikken kan ha blitt tegnet først i en annen oppgave eller et annet dokument.
   if (!valid()) return false;
-  const before = ratioOf("graphics");
-  const found = around(points, size, before);
+  const before = keep ? studentRatio("graphics") : ratioOf("graphics");
+  const found = around(points, size, before, keep);
+  if (keep) holdAutoRatio("graphics", 1);
   cameras.graphics[1](found.camera);
   if (found.ratio === before) return false;
   const settings = docSettings();
@@ -64,17 +69,21 @@ export async function fitPoints(points: [number, number][], valid: () => boolean
   return found.ratio !== 1;
 }
 
-/** Vis punktene og modellen (objektene `ids`) som nettopp er kopiert, og kvitter for det. */
-export async function showCopied(ids: number[], points: [number, number][]) {
+/**
+ * Vis punktene og modellen (objektene `ids`) som nettopp er kopiert, og kvitter for det. `shared`:
+ * oppgaven hadde figurer i grafikken fra før, så målestokken står, og eleven får vite det.
+ */
+export async function showCopied({ ids, shared }: StatsCopy, points: [number, number][]) {
   const camera = cameras.graphics[0]();
   const settings = docSettings();
   const [data, model] = ids.map((id) => objects().find((o) => o.id === id)?.name ?? "");
   showPanel("graphics");
   try {
-    const unequal = await fitPoints(points);
+    const unequal = await fitPoints(points, undefined, shared);
     const revision = documentState().revision;
     const copied = () => t("dataview.copied", { data, model });
-    inform(unequal ? () => `${copied()} ${t("dataview.unequal")}` : copied, "info", {
+    const note = shared ? "sheet.axesShared" : unequal ? "dataview.unequal" : undefined;
+    inform(note ? () => `${copied()} ${t(note)}` : copied, "info", {
       action: {
         label: () => t("flow.undo"),
         run: () => {
@@ -95,7 +104,7 @@ export async function showCopied(ids: number[], points: [number, number][]) {
 
 /**
  * Send linjediagrammet eller histogrammet nummer `index` til grafikken. Objektene, aksenavnene og
- * målestokken legges inn i samme kall, så ett angresteg tar alt. Har dokumentet objekter i
+ * målestokken legges inn i samme kall, så ett angresteg tar alt. Har oppgaven objekter i
  * grafikken fra før (`shared`), rammes figuren inn uten å endre navn og målestokk, og eleven får
  * vite det. `relative`: histogrammet som relativ frekvenstetthet.
  */

@@ -188,6 +188,7 @@ const TYPES: &[Entry] = &[
     out(STATS, "OneVariable", "OneVariable"),
     out(STATS, "Regression", "Regression"),
     out(STATS, "StatsReply", "StatsReply"),
+    out(STATS, "StatsCopy", "StatsCopy"),
     out(TABLE, "FunctionDto", "FunctionColumn"),
     out(TABLE, "TableRow", "TableRow"),
     out(TABLE, "TableDto", "Table"),

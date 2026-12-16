@@ -195,7 +195,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("stats_columns", of(FLOW, "Range"), "Vec<u16>"),
     sig("stats_one", of(FLOW_STATS, "Range"), "StatsReply<OneVariable>"),
     sig("stats_regression", of(FLOW_STATS, "Fitting"), "StatsReply<Regression>"),
-    sig("stats_to_graphics", of(FLOW_STATS, "Fitting"), "StatsReply<Vec<u64>>"),
+    sig("stats_to_graphics", of(FLOW_STATS, "Fitting"), "StatsReply<StatsCopy>"),
     sig("suggestions", of(RPC, "Id"), "Vec<SuggestionDto>"),
     sig("sweep_slider", of(RPC, "Sweep"), "Option<SweepPhase>"),
     sig("table_functions", Args::None, "Vec<FunctionDto>"),
