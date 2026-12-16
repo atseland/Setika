@@ -92,28 +92,6 @@ const KEYS = {
     aria: "Control+Y",
     ariaMac: "Meta+Shift+Z",
   },
-  rename: {
-    windows: "F2",
-    mac: "↩",
-    chromebook: "Search+2",
-    aria: "F2",
-    ariaMac: "Enter",
-    ariaChromebook: "Meta+2",
-  },
-  duplicate: {
-    windows: "Ctrl+D",
-    mac: "⌘D",
-    chromebook: "Ctrl+D",
-    aria: "Control+D",
-    ariaMac: "Meta+D",
-  },
-  properties: {
-    windows: "Ctrl+I",
-    mac: "⌘I",
-    chromebook: "Ctrl+I",
-    aria: "Control+I",
-    ariaMac: "Meta+I",
-  },
   delete: {
     windows: "Delete",
     mac: "⌫",

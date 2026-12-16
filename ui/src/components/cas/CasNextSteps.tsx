@@ -27,7 +27,7 @@ export default function CasNextSteps(props: {
     const slot = props.saved ? casRows()[props.row - 1] : undefined;
     if (slot && documentState().surface === "plane" && rowObject(slot)?.kind === "function")
       return ["roots", "extrema", "derivative", "intersections"];
-    if (slot && !slot.defines && slot.input.includes("=")) return ["solve", "nSolve", "factor"];
+    if (slot && !slot.defines && slot.input.includes("=")) return ["solve", "factor"];
     return PRIMARY;
   };
   const label = (op: Operation) =>

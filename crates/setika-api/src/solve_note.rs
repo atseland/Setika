@@ -11,8 +11,8 @@ pub(crate) fn operation(question: &Expr) -> Option<CasOp> {
     setika_cas::command_op(name)
 }
 
-/// Kommandokallet i spørsmålet. `L := Løs(…)` er det samme spørsmålet, og `Numerisk(Løs(…))`, som
-/// `NLøs`-knappen lager, er `Løs`: merknadene ser gjennom `Numerisk`.
+/// Kommandokallet i spørsmålet. `L := Løs(…)` er det samme spørsmålet, og `Numerisk(Løs(…))` er
+/// `Løs`: merknadene ser gjennom `Numerisk`.
 fn command(question: &Expr) -> Option<&Expr> {
     let q = match question {
         Expr::Assign { pieces, .. } => &pieces.first()?.value,

@@ -340,15 +340,10 @@ input[type="number"] {
   color: var(--ink);
 }
 
-.suggestions,
 .modes {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 4px 0;
-}
-
-.modes {
   padding: 0 10px 10px;
 }
 

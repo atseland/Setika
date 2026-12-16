@@ -181,7 +181,7 @@ export type InputResult =
   | ({ status: "error"; start: number; end: number } & EngineError);
 
 /** Knappen som ble brukt på en CAS-rad. */
-export type CasMode = "exact" | "numeric" | "solve" | "factor" | "expand" | "derivative" | "integral" | "nSolve" | "keep";
+export type CasMode = "exact" | "numeric" | "solve" | "simplify" | "factor" | "expand" | "derivative" | "integral" | "keep";
 
 /** Hvor godt utfallet av en CAS-rad er. */
 export type CasStatus = "ok" | "error";

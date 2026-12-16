@@ -308,7 +308,7 @@ fn as_equation(saved: &Row, expr: Expr) -> Expr {
     let [setika_expr::Piece { value, condition: None }] = pieces.as_slice() else {
         return expr;
     };
-    if saved.input.contains(":=") || !matches!(saved.mode, CasMode::Solve | CasMode::NSolve) {
+    if saved.input.contains(":=") || saved.mode != CasMode::Solve {
         return expr;
     }
     let head = Expr::call(name.clone(), params.iter().map(|p| Expr::symbol(p.clone())).collect());

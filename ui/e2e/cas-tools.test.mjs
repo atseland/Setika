@@ -127,9 +127,50 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await button("Linje").getAttribute("aria-pressed"), "false");
   });
 
+  it("Løs-knappen heter og gjør Løs, også etter at et annet verktøy er valgt", async () => {
+    const solve = async (equation, answer) => {
+      assert.equal((await button("Løs").innerText()).trim(), "Løs");
+      assert.equal(await button("Løs").getAttribute("aria-haspopup"), null, "uten meny");
+      const row = (await t.casRows()).length + 1;
+      await t.casField(row).fill(equation);
+      await button("Løs").click();
+      await t.until(async () => (await t.casRows())[row - 1]?.mode === "solve", equation);
+      assert.equal((await t.casRows())[row - 1].result[0].value.text, answer);
+    };
+    await solve("x^2 = 4", "x = -2 ∨ x = 2");
+    await button("Algebra").click();
+    await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
+    await solve("x^2 = 9", "x = -3 ∨ x = 3");
+    await button("Punkt").click();
+    await solve("x^2 = 16", "x = -4 ∨ x = 4");
+    assert.equal(await button("Løs").getAttribute("aria-pressed"), "false");
+  });
+
+  it("Forenkle regner ut det skrevne, og «Grense …» fyller inn kommandomalen", async () => {
+    await t.casField(1).fill("(x^2 - 1)/(x - 1)");
+    await button("Algebra").click();
+    await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
+    await t.until(async () => (await t.casRows())[0]?.mode === "simplify", "forenklet");
+    assert.equal((await t.casRows())[0].result[0].value.text, "x + 1");
+
+    await t.casField(2).fill("sin(x)/x");
+    await button("Analyse").click();
+    await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).click();
+    await t.until(
+      async () => (await t.casField(2).inputValue()).startsWith("Grense("),
+      "malen rundt det skrevne",
+    );
+    await t.page.keyboard.type("x, 0)");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await t.casRows()).length === 2, "grensen");
+    assert.equal((await t.casRows())[1].result[0].value.text, "1");
+  });
+
   it("samler grupper i smale vinduer og beholder søket", async () => {
     await t.page.setViewportSize({ width: 960, height: 640 });
-    await button("Regn").waitFor();
+    await button("Algebra").waitFor();
+    await button("Løs").waitFor();
+    assert.equal(await button("Løs").getAttribute("aria-haspopup"), null, "Løs uten meny");
     await button("Konstruer").waitFor();
     await button("Alle verktøy").waitFor();
     assert.equal((await button("Alle verktøy").innerText()).trim(), "Alle verktøy");

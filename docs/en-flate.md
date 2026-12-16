@@ -197,7 +197,7 @@ Orkestratorens valg:
        - Lappen «Likning» fjernes på alle rader som er avgjort sann/usann, ikke bare nektede rader.
        - En `a = …` (ikke funksjonsform) nektes også der den før løste en likning, f.eks. `a = 3`
          når a er definert som `b + 1`.
-       - Knappene som kjører en kommando (Løs, NLøs, Faktoriser, Utvid, Deriver, Integrer) er
+       - Knappene som kjører en kommando (Løs, Faktoriser, Utvid, Deriver, Integral) er
          uendret: `=` og `==` løses der. Ctrl/⌘+Enter (`Numeric`) og Behold er vanlig inntasting og
          følger reglene over.
        - Kalkulatoren og algebrafeltet er ikke endret (de bruker ikke CAS-radene).

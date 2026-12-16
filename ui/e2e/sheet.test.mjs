@@ -30,6 +30,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     t.until(async () => (await copy(range)) === wanted, `${range} = ${JSON.stringify(wanted)}`);
   const shows = (name, text) =>
     t.until(async () => (await cell(name).textContent()) === text, `at ${name} viser «${text}»`);
+  /** «Eksporter data» samler de to formatene i én meny. */
+  const exportAs = async (format) => {
+    await t.page.getByRole("button", { name: "Eksporter data", exact: true }).click();
+    await t.page.getByRole("menuitem", { name: `Eksporter ${format} …`, exact: true }).click();
+  };
   const open = async () => {
     await t.idle();
     // Dokumentet kan alt ha regnearket framme etter en omlasting; da gjør fanen ingenting.
@@ -766,7 +771,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("E44 varsler hvilke formler som ble tekst ved eksport", async () => {
     await paste("A1", "=Hvis(1>0;sin(1);0)\t=1+2\t=cos(1)");
     await t.rpc("test_set_dialog_path", { name: "formler.xlsx" });
-    await t.page.getByRole("button", { name: "Eksporter XLSX" }).click();
+    await exportAs("XLSX");
     await t.page.getByText(/lagret som tekst i Excel-filen: A1, C1/).waitFor();
     assert.ok(existsSync(join(t.work, "formler.xlsx")));
   });
@@ -775,7 +780,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await paste("A1", "4\t=A1*3");
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
     await t.rpc("test_set_dialog_path", { name: "ut.xlsx" });
-    await tools.getByRole("button", { name: "Eksporter XLSX" }).click();
+    await exportAs("XLSX");
     await t.until(() => existsSync(join(t.work, "ut.xlsx")), "Excel-filen");
     assert.equal(readFileSync(join(t.work, "ut.xlsx")).subarray(0, 2).toString(), "PK");
     await goTo("A4");
@@ -792,7 +797,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await tools.getByRole("button", { name: "Importer CSV" }).click();
     await shows("B2", "3.14");
     await t.rpc("test_set_dialog_path", { name: "ut.csv" });
-    await tools.getByRole("button", { name: "Eksporter CSV" }).click();
+    assert.equal(await t.page.getByRole("button", { name: "Vis grafikken" }).count(), 1);
+    await exportAs("CSV");
     // Filen leses først når kommandoen er ferdig, så den ikke leses halvskrevet.
     await t.until(() => existsSync(join(t.work, "ut.csv")), "filen");
     const written = readFileSync(join(t.work, "ut.csv"), "utf8");

@@ -27,6 +27,8 @@ interface Group {
   icon: string;
   sections: { title?: Key; tools: string[] }[];
   core?: CoreTool;
+  /** En gruppe som bare er én handling: knappen gjør den, uten meny. */
+  single?: string;
   shortcut?: number;
 }
 function family(group: Group) {
@@ -48,12 +50,15 @@ function groups(space: boolean, compact: boolean): Group[] {
   };
   const math = mathGroups(space);
   const out: Group[] = [geo(0)];
-  if (compact) out.push({ label: "work.calculate", icon: "algebra", sections: math.slice(0, 2) });
-  else
-    out.push(
-      { label: "work.algebra", icon: "algebra", sections: [{ tools: math[0].tools }] },
-      { label: "cas.mode.solve", icon: "solve", sections: [{ tools: math[1].tools }] },
-    );
+  out.push(
+    { label: "work.algebra", icon: "algebra", sections: [{ tools: math[0].tools }] },
+    {
+      label: "cas.mode.solve",
+      icon: "solve",
+      sections: [{ tools: math[1].tools }],
+      single: math[1].tools[0],
+    },
+  );
   out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
   if (!space)
     out.push({ label: "work.graph", icon: "graph", sections: [{ tools: math[3].tools }] });
@@ -145,7 +150,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     const el = target.closest<HTMLElement>("[data-group-index]");
     if (event.key === "ArrowDown" && el) {
       const g = shown().at(Number(el.dataset.groupIndex));
-      if (g && (!g.core || coreTools(g.core).length > 1)) {
+      if (g && !g.single && (!g.core || coreTools(g.core).length > 1)) {
         event.preventDefault();
         open(g, target);
         return;
@@ -188,11 +193,17 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
           const main = () => "core:" + i();
           const arrow = () => "arrow:" + i();
           const choice = () => (g.core ? variantOf(g.core) : g.icon);
+          /** Det et klikk velger; uten det åpner knappen menyen. */
+          const picked = () => (g.core ? choice() : g.single);
           return (
             <div
               class={[
                 "verktoy-gruppe",
-                { "er-valgt": pressed(g), "har-varianter": variants(), menygruppe: !g.core },
+                {
+                  "er-valgt": pressed(g),
+                  "har-varianter": variants(),
+                  menygruppe: !g.core && !g.single,
+                },
               ]}
               data-family={family(g)}
               data-group-index={i()}
@@ -203,8 +214,8 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                 tabindex={stop(main())}
                 data-key={main()}
                 aria-pressed={ariaBool(pressed(g))}
-                aria-haspopup={g.core ? undefined : "menu"}
-                aria-expanded={g.core ? undefined : ariaBool(menu()?.group === g)}
+                aria-haspopup={picked() ? undefined : "menu"}
+                aria-expanded={picked() ? undefined : ariaBool(menu()?.group === g)}
                 aria-keyshortcuts={g.shortcut ? String(g.shortcut) : undefined}
                 title={
                   g.shortcut
@@ -214,7 +225,11 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                       })
                     : label()
                 }
-                onClick={(e) => (g.core ? selectTool(choice()) : open(g, e.currentTarget))}
+                onClick={(e) => {
+                  const id = picked();
+                  if (id) selectTool(id);
+                  else open(g, e.currentTarget);
+                }}
               >
                 <ToolIcon name={choice()} />
                 <span class="navn">{label()}</span>
