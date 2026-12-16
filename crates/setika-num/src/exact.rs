@@ -48,6 +48,19 @@ impl Exact {
         self.add_units(i128::from(mantissa) * i128::from(mantissa), 2 * exp);
     }
 
+    /// Legg til produktet av de endelige tallene `factors`, regnet nøyaktig. Et produkt av store
+    /// tall avrundes ikke før det er lagt til (`100000001 · 100000001` er over 2^53).
+    pub fn add_product(&mut self, factors: &[f64]) {
+        let mut units = BigInt::from(1);
+        let mut exp = 0;
+        for x in factors {
+            let (mantissa, e) = parts(*x);
+            units *= mantissa;
+            exp += e;
+        }
+        self.add_exact(&Exact { units, recent: 0, exp });
+    }
+
     pub fn add_exact(&mut self, other: &Exact) {
         let units = other.whole();
         if units.sign() == Sign::NoSign {

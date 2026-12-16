@@ -249,7 +249,7 @@ impl<'a> Scope<'a> {
 
     fn apply(&self, f: Function, name: &str, args: &[Expr]) -> Result<f64, EvalError> {
         if f == Function::CountIf {
-            return self.count_if(args);
+            return self.count_if(name, args);
         }
         if args.is_empty() {
             return Err(EvalError::Arity(name.into()));
@@ -285,7 +285,7 @@ impl<'a> Scope<'a> {
                 let factor = 10f64.powi(places as i32);
                 Ok((n * factor).round() / factor)
             }
-            Function::SumProduct => self.sum_product(args),
+            Function::SumProduct => self.sum_product(name, args),
             Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
             Function::Stdev
             | Function::StdevSample
@@ -329,9 +329,9 @@ impl<'a> Scope<'a> {
     /// `SummerProdukt(A1:A5; B1:B5)`: summen av produktene av tilsvarende celler. Områdene må ha
     /// samme form. En tom celle og en tekst teller som 0, som `Summer` hopper over dem, men
     /// posisjonene beholdes, så en tom celle ikke forskyver vektene. En feilcelle gir feil.
-    fn sum_product(&self, args: &[Expr]) -> Result<f64, EvalError> {
+    fn sum_product(&self, name: &str, args: &[Expr]) -> Result<f64, EvalError> {
         if args.len() < 2 {
-            return Err(EvalError::Arity("SummerProdukt".into()));
+            return Err(EvalError::Arity(name.into()));
         }
         let mut ranges = Vec::with_capacity(args.len());
         for arg in args {
@@ -350,7 +350,7 @@ impl<'a> Scope<'a> {
         }
         let width = u32::from(ranges[0].width());
         // Bare celler med et tall i alle områdene gir et ledd som ikke er 0.
-        let mut products: Option<BTreeMap<u32, f64>> = None;
+        let mut products: Option<BTreeMap<u32, Vec<f64>>> = None;
         for range in ranges {
             let mut numbers = BTreeMap::new();
             self.sheet.for_each_cell(range, |c, v| match v {
@@ -363,11 +363,11 @@ impl<'a> Scope<'a> {
                 _ => {}
             });
             products = Some(match products {
-                None => numbers,
+                None => numbers.into_iter().map(|(at, n)| (at, vec![n])).collect(),
                 Some(mut so_far) => {
-                    so_far.retain(|at, p| {
+                    so_far.retain(|at, factors| {
                         numbers.get(at).is_some_and(|n| {
-                            *p *= n;
+                            factors.push(*n);
                             true
                         })
                     });
@@ -378,12 +378,13 @@ impl<'a> Scope<'a> {
         if self.failed().is_some() {
             return Ok(f64::NAN);
         }
+        // Produktene regnes nøyaktig, så `100000001·100000001 − 100000000·100000002` er 1 (E56 F1).
         let mut sum = Exact::default();
-        for p in products.into_iter().flat_map(BTreeMap::into_values) {
-            if !p.is_finite() {
+        for factors in products.into_iter().flat_map(BTreeMap::into_values) {
+            if factors.iter().product::<f64>().is_infinite() {
                 return Ok(self.fail(CellError::Num));
             }
-            sum.add(p);
+            sum.add_product(&factors);
         }
         Ok(sum.value())
     }
@@ -472,9 +473,9 @@ impl<'a> Scope<'a> {
         Ok(())
     }
 
-    fn count_if(&self, args: &[Expr]) -> Result<f64, EvalError> {
+    fn count_if(&self, name: &str, args: &[Expr]) -> Result<f64, EvalError> {
         let [target, criterion] = args else {
-            return Err(EvalError::Arity("AntallHvis".into()));
+            return Err(EvalError::Arity(name.into()));
         };
         if criterion.free_symbols().contains("x") {
             return self.count_where(target, criterion);

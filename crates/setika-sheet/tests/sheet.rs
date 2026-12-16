@@ -704,6 +704,45 @@ fn sum_product_keeps_positions_when_cells_are_empty_or_text() {
     );
 }
 
+/// E56 F1: produktene regnes nøyaktig, også når de er over 2^53.
+#[test]
+fn sum_product_keeps_large_products_exact() {
+    let data =
+        [("A1", "100000001"), ("A2", "100000000"), ("B1", "100000001"), ("B2", "-100000002")];
+    assert_number("=SummerProdukt(A1:A2; B1:B2)", &data, 1.0);
+    let data = [("A1", "1e200"), ("B1", "1e200")];
+    assert_eq!(error_of("=SummerProdukt(A1; B1)", &data).code(), "#TALL");
+}
+
+/// E56 F3: en ukjent funksjon i en gren som ikke regnes, tar ikke over feilen fra en annen del.
+#[test]
+fn an_unknown_function_explains_only_its_own_error() {
+    let data = [("A1", "1"), ("A2", "2"), ("A3", "3")];
+    let e = error_of("=Hvis(1; A1:A3; Foo(2))", &data);
+    assert_eq!(e.message().code, "cell.rangeOutsideFunction");
+    // Kallet selv forklares fortsatt.
+    assert_eq!(error_of("=Foo(A1:A3)", &data).message().code, "cell.unknownFunction");
+    assert_eq!(error_of("=Foo(2)", &data).message().code, "cell.unknownFunction");
+    assert_eq!(error_of("=Hvis(0; 1; Foo(2))", &data).message().code, "cell.unknownFunction");
+}
+
+/// E56 F4: feil antall argumenter nevner kommandoen slik den ble skrevet.
+#[test]
+fn sum_product_arity_names_the_written_function() {
+    for (f, name) in [
+        ("=SUMPRODUCT(A1:A3)", "SUMPRODUCT"),
+        ("=SummerProdukt(A1:A3)", "SummerProdukt"),
+        ("=countif(A1:A3)", "countif"),
+    ] {
+        let e = error_of(f, &[]);
+        assert_eq!(
+            e.message().params.get("name").map(|p| format!("{p:?}")),
+            Some(format!("Text({name:?})")),
+            "{f}"
+        );
+    }
+}
+
 #[test]
 fn sum_product_errors() {
     let data = [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "4"), ("B2", "5"), ("B3", "6")];

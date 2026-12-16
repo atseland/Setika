@@ -158,16 +158,63 @@ pub(crate) fn unknown_call(pieces: &[Piece]) -> Option<String> {
 
 /// Verdien en formel fikk, men med forklaringen «ukjent funksjon» når feilen kommer av et kall til
 /// en funksjon som mangler ([`unknown_call`]).
+///
+/// Feilen byttes bare når den kan komme av kallet: et ukjent navn som er funksjonsnavnet, eller et
+/// område utenfor en funksjon når området står rett i kallet (`Foo(A1:A3)`). Da gir
+/// `=Hvis(1; A1:A3; Foo(2))` fortsatt feilen om området (E56 F3). Feil antall argumenter nevner
+/// funksjonen slik den ble skrevet (`SUMPRODUCT`, E56 F4).
 pub(crate) fn explain_missing_function(formula: &Formula, value: Value) -> Value {
-    let name_error = match &value {
-        Value::Error(CellError::Name(_)) => true,
-        Value::Error(CellError::Value(m)) => m.code == "cell.rangeOutsideFunction",
-        _ => false,
+    let pieces = &formula.pieces;
+    let found = match &value {
+        Value::Error(CellError::Name(m)) => unknown_call(pieces).filter(|name| {
+            // Parseren kan dele et ukjent kall i biter (`SUMIF` gir navnet `S`), så navnet i
+            // feilen skal være en del av kallet. Et annet ukjent navn har sin egen melding.
+            let call = name.to_lowercase();
+            m.params.get("name").is_none_or(|p| match p {
+                setika_expr::Param::Text(n) => call.contains(&n.to_lowercase()),
+                _ => true,
+            })
+        }),
+        Value::Error(CellError::Value(m)) if m.code == "cell.rangeOutsideFunction" => {
+            unknown_call_on_range(pieces)
+        }
+        Value::Error(CellError::Value(m)) if m.code == "arity" => {
+            return Value::Error(CellError::Value(as_written(m, pieces)));
+        }
+        _ => None,
     };
-    match name_error.then(|| unknown_call(&formula.pieces)).flatten() {
+    match found {
         Some(name) => Value::Error(CellError::Name(msg!("cell.unknownFunction", name = name))),
         None => value,
     }
+}
+
+/// Et ukjent funksjonskall med et område rett etter parentesen: `Foo(A1:A3)`.
+fn unknown_call_on_range(pieces: &[Piece]) -> Option<String> {
+    pieces.windows(2).find_map(|pair| match pair {
+        [Piece::Text(text), Piece::Range(..)] => {
+            unknown_call(std::slice::from_ref(&Piece::Text(text.trim_end().to_owned())))
+                .filter(|name| text.trim_end().ends_with(&format!("{name}(")))
+        }
+        _ => None,
+    })
+}
+
+/// Meldingen med funksjonsnavnet slik det står i formelen.
+fn as_written(m: &Message, pieces: &[Piece]) -> Message {
+    let mut m = m.clone();
+    let written = pieces.iter().find_map(|p| match p {
+        Piece::Function { written, canonical }
+            if m.params.get("name") == Some(&setika_expr::Param::from(canonical.as_str())) =>
+        {
+            Some(written.clone())
+        }
+        _ => None,
+    });
+    if let Some(written) = written {
+        m.params.insert("name".into(), setika_expr::Param::from(written.as_str()));
+    }
+    m
 }
 
 /// Skriv likheter om til kall, siden evaluatoren ikke regner ut likninger. På øverste nivå
