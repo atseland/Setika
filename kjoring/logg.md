@@ -1,0 +1,28 @@
+# Logg for langkjøringen 2026-12-16
+
+Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. Nyeste nederst.
+
+## 2026-12-16
+
+- **22:10 PL:** `cargo clean` på `main` (47 GB, mest foreldede `skolecas`-artefakter fra før omdøpingen). Ga
+  86 GB ledig, mot 46 før. Grunn: vakta nekter nye worktrees under 40 GB. Følge: første G3 bygger kaldt og tar
+  lengre tid.
+- **22:15 PL:** Q56 (E24 og E65 (3)) regnes som avgjort av mandatet: de rettes. Oppførselen velger sporet
+  innenfor «aldri et galt svar som ser riktig ut».
+- **22:15 PL:** Feilkodefilene er delte, og tre spor i bølge 1 trenger nye koder. Valg: `cas` eier dem i
+  bølge 1 (endre og fjerne); de andre sporene kan bare legge til nye nøkler med eget prefiks, og PL tar begge
+  sider ved flettekonflikt. Grunn: `cargo test` krever at koden og teksten kommer i samme commit, så å samle
+  alle nye koder hos ett spor ville stoppe de andre. Tillegg av nye nøkler kan ikke ødelegge et annet spors
+  arbeid. Avvik fra mandatets ordlyd («én eier per bølge»); meldt til stedfortrederen.
+- **22:15 PL:** E37 (2) (`c:c` og `C2:C`): godtas uten at den lagrede formelteksten skrives om. Da trengs ikke
+  brukerens valg som punktet nevner.
+- **22:15 PL:** E44 (2): et intervall med desimalkomma som blir tekst, skal gi varsel. Brukerens valg om
+  `[0,5, 1>` står.
+- **22:15 PL:** E38 (4): Windows-pakken lages bare som NSIS per bruker, uten MSI som krever administrator,
+  og NSIS-installasjonen får norsk språk. Grunn: elever har sjelden administratorrettigheter.
+- **22:15 PL:** Bølge 1 starter med to spor (`cas`, `stat`). `geo` startes når `target` i de to er målt.
+  Grunn: disken (rådet fra advisor).
+- **22:15 PL → stedfortreder (ESKALERING):** E35 (5) nynorsk alias `Løys` (retningsvalg for brukeren i
+  gjenstar), E48 (brukerens valg F11: «bare føres»; kan ikke fjernes fra E uten å bryte valget eller at
+  stedfortrederen godtar det), E84 (5) Kalkulator-fanen (å fjerne en fane endrer produktet). Bølge 1 avhenger
+  ikke av svaret.
