@@ -83,6 +83,8 @@
   --verktoyknapp: 46px;
   --komponist-luft: 12px;
   --historikkrad: 72px;
+  /* Radhøyden i regnearkets rutenett (components/sheet leser den). */
+  --arkrad: 40px;
   --lesebredde: 34em;
   --font-display: Figtree, "Trebuchet MS", system-ui, sans-serif;
   --font-tekst: "Atkinson Hyperlegible Next", Verdana, system-ui, sans-serif;
@@ -111,6 +113,7 @@
     --sendknapp: 40px;
     --kalkulatortast: 46px;
     --historikkrad: 60px;
+    --arkrad: 36px;
     --logg-hale: 0px;
   }
 }

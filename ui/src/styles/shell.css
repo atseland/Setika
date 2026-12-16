@@ -114,7 +114,7 @@ header {
   min-width: 0;
 }
 
-/* Fanene krymper aldri. Får de ikke plass, velger components/app/Header.tsx (data-topbar) først kompakt form og så to
+/* Fanene krymper aldri. Får de ikke plass, velger components/app/Header.tsx (data-topbar) først smal, så kompakt form og så to
    linjer; valget følger den faktiske bredden og virker likt med CSS-zoom og webview-zoom. */
 .apps .hovedfane {
   flex: 0 0 auto;
@@ -133,6 +133,13 @@ header {
   height: 24px;
   margin: 0 6px;
   background: var(--linje);
+}
+
+/* Får ikke dokumentnavnet og statusen plass, gir merkenavnet fra seg plassen først (data-topbar="smal"):
+   det står da bare for skjermlesere, og logoen blir stående. */
+.topbar[data-topbar="smal"] .merke {
+  font-size: 0;
+  gap: 0;
 }
 
 /* Kompakt toppfelt (data-topbar="kompakt"): merkenavnet og «Visning» står bare for skjermlesere, fanene

@@ -11,7 +11,7 @@ Komponent: `Toppfelt`. Toppfeltet bruker `topp` i begge temaer og har tre deler 
 - **Venstre:** logomerket og «SkoleCAS». Ved siden av står filknappen med dokumentnavn og status («Uten navn», «Ikke lagret»/«Lagret»). Den åpner Arkiv-menyen.
 - **Midten:** de seks arbeidsområdene som hovedfaner (`.fane.hovedfane`, `role="tab"`), i fast rekkefølge: 2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator. Fanen «2D» er CAS-arbeidsområdet (`app.cas`); panelet i den heter CAS-panelet. Valgt fane har mintfarget tekst og understreking. Faner som er skjult i Innstillinger, forsvinner herfra, men fanen som er framme, blir stående.
 - **Høyre:** Angre, Gjør om og en skillelinje. Så kommer «Visning» med meny og menyknappen ☰ som åpner samme Arkiv-meny som filknappen. «Visning» har Lesemodus for dysleksi, Tekststørrelse, Fargetema, Figurer fra Python, Lineær matematikk, Storskjerm og lenken «Flere innstillinger».
-- **Trange vinduer:** toppfeltet velger form etter hva som får plass: normal, kompakt (navnet og «Visning» står bare for skjermleser) og brutt (arbeidsområdene på en egen linje).
+- **Trange vinduer:** toppfeltet velger form etter hva som får plass: normal, smal (uten merkenavnet), kompakt (navnet og «Visning» står bare for skjermleser) og brutt (arbeidsområdene på en egen linje).
 
 **Arkiv-menyen** har disse gruppene:
 - Ny, Åpne …, Lagre, Lagre som …
@@ -58,7 +58,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 
 ## Regneark
 
-- **Regneark-panel** (standard 680 px) og **grafikk**, med knapp i panelhodet for å vise eller skjule grafikken. Under 680px vindushøyde (1280 × 800 med 125 % skalering gir 536) krymper verktøylinja, navneboksen og formellinjen (knapper `mal-min`, mindre luft), så rutenettet viser minst fem rader der det før viste fire. Radhøyden i rutenettet er fast 40 px.
+- **Regneark-panel** (standard 680 px) og **grafikk**, med knapp i panelhodet for å vise eller skjule grafikken. Under 680px vindushøyde (1280 × 800 med 125 % skalering gir 536) krymper verktøylinja, navneboksen og formellinjen (knapper `mal-min`, mindre luft), og radene i rutenettet, kolonneoverskriften og deloppgavemerket går fra 40 til 36 px (`arkrad` i `tokens.css`; forslag fra W41, ikke brukerens valg). Raden er da designsystemets laveste `mal-min`, også mellom 580 og 680 px der knappene har 40. Under 580 px (1280 × 800 og 1360 × 768 med 125 %) står «Importer CSV / XLSX …», «Eksporter CSV …» og «Eksporter XLSX …» bak menyknappen «Fil» (`.sheet-file-menu`), så verktøylinja blir én rad ved standard panelbredde, og luften rundt den og formellinjen er 4 px (forslag fra W41). Med et vannrett rullefelt på 15 px (WebView2) vises sju hele rader ved 1008 × 536, seks ved 1072 × 511 og sju ved 1093 × 614 (målt i headless Chromium med feltet trukket fra).
 - **Knappene i hjørnet av grafikken** ligger i en rad når grafikkpanelet er minst 360 px bredt og ellers i en kolonne langs høyre kant, så de ikke klippes av panelet ved siden av (regneark, Besvarelse).
 - **Statistikk** åpnes som dialog (`SheetStatsDialog`). Verdiene står på hver sin rad, aldri med skråstrek mellom (for eksempel «Minste 2» og «Største 9», ikke «2 / 9»). Regresjonsvisningen i CAS-panelet er et eget og annet sted.
 

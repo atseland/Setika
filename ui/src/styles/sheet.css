@@ -28,7 +28,7 @@
   display: grid;
   flex: 1;
   grid-template-columns: 52px minmax(0, 1fr);
-  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template-rows: var(--arkrad) minmax(0, 1fr);
   min-height: 0;
   border-top: 1px solid var(--linje);
   background: var(--flate);
@@ -60,7 +60,7 @@
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  height: 40px;
+  height: var(--arkrad);
   border-right: 1px solid var(--kant-tydelig);
   border-bottom: 1px solid var(--kant-tydelig);
   background: var(--papir);
@@ -109,19 +109,19 @@
 .sheet-row {
   position: absolute;
   left: 0;
-  height: 40px;
+  height: var(--arkrad);
 }
 
 .sheet-cell {
   position: absolute;
   top: 0;
   box-sizing: border-box;
-  height: 40px;
+  height: var(--arkrad);
   overflow: hidden;
   padding: 0 10px;
   border-right: 1px solid var(--kant-tydelig);
   border-bottom: 1px solid var(--kant-tydelig);
-  line-height: 39px;
+  line-height: calc(var(--arkrad) - 1px);
   text-overflow: ellipsis;
   white-space: pre;
 }
@@ -361,7 +361,7 @@ dialog:has(.stats) .dialog-subtitle {
   align-items: center;
   gap: 12px;
   width: 100%;
-  height: 40px;
+  height: var(--arkrad);
   padding-inline: 12px;
   border-top: 2px solid var(--blekk);
   background: var(--papir);
@@ -403,5 +403,36 @@ dialog:has(.stats) .dialog-subtitle {
   .sheet-bar {
     gap: 6px;
     padding: 8px 12px;
+  }
+}
+
+/* Filknappene i verktøylinja. På en flate under 580 px (1280 × 800 og 1360 × 768 med 125 %) står de bak
+   menyknappen «Fil», og luften rundt verktøylinja og formellinja krymper, så rutenettet viser minst seks
+   hele rader også med et vannrett rullefelt. Knappene og feltene følger fortsatt `mal-min`. */
+.sheet-file {
+  display: contents;
+}
+
+.sheet-tools .sheet-file-menu {
+  display: none;
+}
+
+@media (max-height: 580px) {
+  .sheet-file {
+    display: none;
+  }
+
+  .sheet-tools .sheet-file-menu {
+    display: inline-flex;
+  }
+
+  .sheet-tools,
+  .sheet-bar {
+    padding-block: 4px;
+  }
+
+  /* `.verktoyrad` har en minstehøyde for én rad; her følger linja knappene. */
+  .sheet-tools {
+    min-height: 0;
   }
 }

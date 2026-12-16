@@ -28,19 +28,21 @@ export default function Header() {
     { defer: true },
   );
   // Toppfeltet velger form etter om innholdet faktisk får plass, ikke etter faste bruddpunkter: normal,
-  // så kompakt, så brutt (to linjer). Det gir samme resultat med CSS-zoom og webview-zoom (Storskjerm,
+  // så smal (uten merkenavnet), så kompakt, så brutt (to linjer). Det gir samme resultat med CSS-zoom og webview-zoom (Storskjerm,
   // Stor tekst), der vindusbredden i px ikke sier hvor mye plass det er.
   let bar!: HTMLDivElement;
   let lastWidth = -1;
   // Fanene krymper ikke, så for lite plass viser seg som at fanelisten (eller toppfeltet) renner over.
-  const fits = () => {
-    const tabs = bar.querySelector<HTMLElement>('[role="tablist"]');
-    return (
-      bar.scrollWidth <= bar.clientWidth + 1 && (!tabs || tabs.scrollWidth <= tabs.clientWidth + 1)
-    );
-  };
+  // Filknappen krymper derimot under dokumentnavnet uten at feltet renner over; den sjekkes for seg.
+  // I kompakt form er statusen skjult og navnet kort, så der telles bare fanene og feltet.
+  const overflows = (e: Element | null) => !!e && e.scrollWidth > e.clientWidth + 1;
+  const fits = () =>
+    !overflows(bar) &&
+    !overflows(bar.querySelector('[role="tablist"]')) &&
+    (bar.dataset.topbar === "kompakt" ||
+      (!overflows(bar.querySelector(".filtekst")) && !overflows(bar.querySelector(".filstatus"))));
   function fit() {
-    for (const mode of ["normal", "kompakt"]) {
+    for (const mode of ["normal", "smal", "kompakt"]) {
       bar.dataset.topbar = mode;
       if (fits()) return;
     }
