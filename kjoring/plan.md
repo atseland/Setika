@@ -55,7 +55,7 @@ eier det bare filer ingen aktive spor eier.
 - Worktree og gren: lages av `delegate_task` (`isolation: worktree`). Ingen faste porter: e2e går gjennom køen
   (`pnpm -C ui e2e:files …`, `e2e:app`, `e2e:web`), som tar to kjøringer samtidig.
 - Disk: 86 GB ledig etter `cargo clean` på `main` 22:10. Vakta nekter nye worktrees under 40 GB. Hvert spor
-  kjører `cargo clean` i worktreen når det har committet og meldt ferdig. Målt `target` per spor: (fylles inn).
+  kjører `cargo clean` i worktreen når det har committet og meldt ferdig. Målt `target` per spor etter 25 min: 6,5 og 8,5 GB (uten `e2e:app`-bygg); 71 GB ledig 23:05.
 - `e2e:app` (ekte app): høyst ett spor i bølge 1 trenger den jevnlig (`geo`, 3D).
 - Windows-VM-en og hermes: bare PL (B5, sluttserien). Windows krever pushet gren.
 

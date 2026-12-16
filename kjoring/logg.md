@@ -38,3 +38,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **23:00 PL:** `cas` får `crates/setika-geo/src/symbolic/` og `lists.rs` i bølge 1 (årsaken til E65 (3), E42 og
   E43 ligger i `symbolic/evaluator.rs`; `sum` i `lists.rs`). E62 (6) flyttet fra `geo` til `cas`. `cas` har
   rettet E35 (2) (`16792c9c`) og E43 del 1 (`d71acabc`) på grenen.
+- **23:05 PL:** `target` målt (6,5 og 8,5 GB, 71 GB ledig). `geo` startet fra `main` (Opus 5.5 medium).
