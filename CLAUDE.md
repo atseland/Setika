@@ -31,7 +31,8 @@ Remote: `origin` er det offentlige repoet github.com/atseland/Setika.
 - **Hva som rettes:** blokkere og viktige funn. Mindre funn føres i `docs/gjenstar.md` uten retting.
   - Blokker: et galt svar som ser riktig ut, datatap eller ødelagt fil, krasj eller heng, sikkerhetshull, eller en lærerflyt som ikke kan fullføres.
   - Viktig: noe en lærer eller elev treffer i vanlig bruk og blir forvirret eller hindret av.
-- **Triage før retting:** reviewerne merker hvert funn «vanlig bruk» eller «kanttilfelle». Orkestratoren avgjør hvert funn før rettebriefen skrives, og briefen lister bare det som skal rettes. Et kanttilfelle rettes bare ved datatap, ødelagt fil eller sikkerhetshull.
+- **Triage før retting:** reviewerne merker hvert funn «vanlig bruk» eller «kanttilfelle». Orkestratoren avgjør hvert funn før rettebriefen skrives, og briefen lister bare det som skal rettes. Et kanttilfelle rettes bare ved datatap, ødelagt fil eller sikkerhetshull, eller når det er en liten retting (under 20 linjer pluss en test); da rettes det uansett kategori.
+- **Utelatt mot briefen:** før fletting sammenholder orkestratoren agentens «utelatt»-liste med briefen. Det som stod i oppdraget, går tilbake i rettingsrunden; resten føres i `docs/gjenstar.md`.
 - **Smale rettinger:** den minste rettingen som fjerner feilen. En feilkode er ofte bedre enn ny logikk.
 - **Én rettingsrunde per gren.** Etter rettingen spør én kontroll fra den andre modellfamilien: er grenen verre enn `main` i vanlig bruk? Nei: flett, og før restene i `docs/gjenstar.md`. Ja: rett bare den regresjonen, sjekk den med testen og flett uten ny kontroll. Merk hvert funn «regresjon fra grenen» eller «fantes på main».
 
