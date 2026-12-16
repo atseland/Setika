@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 use super::{MAX_STATE, Mode, Settings, compute, family, field_text, full_number};
 use crate::ErrorDto;
 
-/// Én post: det som skal til for å regne svaret ut igjen. Grensene står slik panelet viste dem, så
-/// en tom grense (panelets standardverdi) er skrevet ut.
+/// Én post: det som skal til for å regne svaret ut igjen. Grensene står slik eleven skrev dem
+/// (E38 (25)); en tom grense (panelets standardverdi) er skrevet ut.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Post {
@@ -40,10 +40,18 @@ impl Post {
             return Err(computed.error.map_or_else(|| msg!("prob.number").into(), |e| e.error));
         };
         let params = computed.params.iter().map(|p| (p.key.to_owned(), p.text.clone())).collect();
+        // Grensen slik den er skrevet (en glider, `2.2`), så posten regnes som panelet. En tom
+        // grense er panelets standardverdi og skrives ut.
+        let written = |text: &str, shown: String| match text.trim() {
+            "" => shown,
+            t => t.to_owned(),
+        };
         let (a, b) = match settings.mode {
-            Mode::Left => (String::new(), outcome.b.text),
-            Mode::Right => (outcome.a.text, String::new()),
-            Mode::Between => (outcome.a.text, outcome.b.text),
+            Mode::Left => (String::new(), written(&settings.b, outcome.b.text)),
+            Mode::Right => (written(&settings.a, outcome.a.text), String::new()),
+            Mode::Between => {
+                (written(&settings.a, outcome.a.text), written(&settings.b, outcome.b.text))
+            }
         };
         let post = Post {
             distribution: computed.distribution.to_owned(),
