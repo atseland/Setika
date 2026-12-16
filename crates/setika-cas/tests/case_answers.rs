@@ -127,3 +127,18 @@ fn substituting_into_the_identity_case_gives_all_values() {
     .unwrap();
     assert_eq!(display_text(&replaced), "{x ∈ ℝ}");
 }
+
+/// `KLøs` med parametre: vilkårene `… ≠ 0` står som i `Løs`, så en verdi satt inn senere ikke gir
+/// en rot som ikke gjelder. Fortegnsvilkår gjelder ikke for komplekse røtter.
+#[test]
+fn complex_solutions_keep_their_nonzero_conditions() {
+    for (input, wanted) in [
+        ("KLøs(x/(x-a) = 0; x)", "{x = 0 når a ≠ 0}"),
+        ("KLøs(x^2/(x-a) = 0; x)", "{x = 0 når a ≠ 0}"),
+        ("KLøs((x-1)/(x-a) = 0; x)", "{x = 1 når a ≠ 1}"),
+        ("KLøs(a x = b; x)", "{x = b/a når a ≠ 0}"),
+        ("KLøs(x^2 = a; x)", "x = -sqrt(a) ∨ x = sqrt(a)"),
+    ] {
+        assert_eq!(text(input), wanted, "{input}");
+    }
+}

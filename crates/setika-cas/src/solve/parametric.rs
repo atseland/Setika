@@ -251,6 +251,47 @@ pub(super) fn with_parameters(expr: &Expr, var: &str, assumptions: &Assumptions)
     Ok(roots)
 }
 
+/// Røttene av en likning med parametre der den ukjente er kompleks (`KLøs`), hver med vilkårene
+/// `… ≠ 0` den gjelder under: en nevner som ikke må bli null i roten (`x/(x - a) = 0` gir
+/// `x = 0 når a ≠ 0`), og det roten deler på (`x = b/a når a ≠ 0`). Fortegnsvilkår (`a ≥ 0`
+/// fra en rot) gjelder ikke for komplekse tall og tas ikke med. En rot som aldri gjelder, faller
+/// bort.
+fn complex_with_parameters(expr: &Expr, var: &str) -> Result<Roots> {
+    let p = Prepared::new(expr, var, Domain::Complex)?;
+    let mut roots = equation(expr, var, Domain::Complex)?;
+    let none = Assumptions::new();
+    let mut kept = Vec::with_capacity(roots.list.len());
+    for mut root in std::mem::take(&mut roots.list) {
+        let mut raw = root.conditions.clone();
+        raw.extend(p.conditions.iter().map(|c| c.subs(var, &root.value)));
+        raw.extend(p.guards.iter().cloned());
+        let mut sources = vec![&root.value];
+        sources.extend(&root.inputs);
+        for source in sources {
+            constraint::domain(source, &mut raw)?;
+        }
+        let mut reduced = Vec::new();
+        let mut holds = true;
+        for c in raw.iter().filter(|c| matches!(c, Constraint::NonZero(_))) {
+            holds &= condition::reduce(c, &none, &mut reduced)?;
+        }
+        let reduced = condition::tidy(reduced);
+        let shown = reduced.iter().all(|c| {
+            !c.argument().depends_on(var)
+                && root.param.as_ref().is_none_or(|n| !c.argument().depends_on(n))
+        });
+        if !shown {
+            return Err(undecided());
+        }
+        if holds {
+            root.conditions = reduced;
+            kept.push(root);
+        }
+    }
+    roots.list = kept;
+    Ok(roots)
+}
+
 pub(super) fn undecided() -> CasError {
     CasError::Unsupported(msg!("cas.parameterDependent"))
 }
@@ -296,6 +337,8 @@ pub(crate) fn single(
     let parameters = expr.free_symbols().iter().any(|s| s != var);
     let roots = if parameters && domain == Domain::Real {
         with_parameters(expr, var, assumptions)?
+    } else if parameters {
+        complex_with_parameters(expr, var)?
     } else {
         assumed(equation(expr, var, domain)?, var, assumptions)?
     };
