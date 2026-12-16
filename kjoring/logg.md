@@ -74,3 +74,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **01:55 PL:** `cas` 7aa3aa28 (Sentrum-alias). NB: `space_shapes::a_one_argument_centre_is_an_error_for_lines_and_circles_in_space`
   er rød på `cas`-grenen alene. Flettereglen: `cas` flettes ikke til main før geos begrensning i `space/command.rs`
   er inne (flettes samme økt, `geo` først eller samtidig); main skal aldri ha en rød test.
+- **02:05 PL:** `geo` cbcc05e0 (Sentrum bare for kule og sirkel i rommet), E57 (88e3c783, 070b77a3), E83 (fc062f8b,
+  6485de8e). Ved fletting av `cas`+`geo` oppdaterer PL forventningen i `space_shapes::the_centre_and_radius_of_a_sphere_come_from_its_equation`
+  (`Sentrum(Kule(...))` gir nå et punkt, målet for E61 (4)).
+- **02:05 PL:** E61 (6) (punkter fra kurve- og flatefunksjoner: `P(1, 0)` leses som produkt, `Y = r(1)` blir et
+  tall) bygges sammen med E88 i sporet `vektor` (bølge 3), så én eier tar hele evnen. E61 (3), (5), (7)–(11) ligger
+  i cas-filer og går til `cas2` i bølge 2.
