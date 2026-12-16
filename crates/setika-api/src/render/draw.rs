@@ -324,10 +324,12 @@ impl<'a> Painter<'a> {
         let fits_inside = (top.y - bottom) / self.uy >= size + 8.0;
         let dy = if fits_inside { -(size + 2.0) } else { 4.0 };
         let width = text_rect(0.0, 0.0, text, CAPTION_PX).x1;
+        let right = vp.xmax - (width + 4.0) * self.ux;
         // En figur til høyre for y-aksen får teksten sin til høyre for den også, så en lang tekst
-        // ikke krysser aksen (E83).
-        let left = if vp.xmin < 0.0 && top.x >= 0.0 { 4.0 * self.ux } else { vp.xmin };
-        let x = (top.x + 4.0 * self.ux).min(vp.xmax - (width + 4.0) * self.ux).max(left);
+        // ikke krysser aksen (E83), men bare når teksten får plass der: avkuttet tekst er verre.
+        let axis = 4.0 * self.ux;
+        let left = if vp.xmin < 0.0 && top.x >= 0.0 && axis <= right { axis } else { vp.xmin };
+        let x = (top.x + 4.0 * self.ux).min(right).max(left);
         self.text(layer, [x, top.y + dy * self.uy], CAPTION_PX, text, color);
     }
 

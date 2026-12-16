@@ -92,10 +92,10 @@ fn a_caption_is_not_repeated_by_the_axis_and_stays_right_of_it() {
     // Søylene er 0,1 høye fra x = 0 til 10; utsnittet har y-aksen litt inn fra venstre.
     let vp = Viewport {
         xmin: -1.0,
-        xmax: 2.0,
+        xmax: 3.0,
         ymin: -0.02,
         ymax: 0.12,
-        width_px: 200.0,
+        width_px: 300.0,
         height_px: 240.0,
     };
     let texts = |s: &Session| -> Vec<(bool, [f64; 2])> {
@@ -119,4 +119,18 @@ fn a_caption_is_not_repeated_by_the_axis_and_stays_right_of_it() {
     let found = texts(&h.session);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(!found[0].0 && found[0].1[0] > 0.0, "{found:?}");
+    // Og den slutter innenfor figuren (omtrent 9 piksler per tegn, som i `sheet_charts`).
+    let ux = (vp.xmax - vp.xmin) / vp.width_px;
+    assert!(found[0].1[0] + 9.0 * caption.len() as f64 * ux <= vp.xmax, "{found:?}");
+    // Er figuren for smal til at teksten får plass til høyre for aksen, går den heller over
+    // aksen enn ut av figuren.
+    let narrow = Viewport { xmax: 2.0, width_px: 250.0, ..vp };
+    let ux = (narrow.xmax - narrow.xmin) / narrow.width_px;
+    let item = h.session.draw_list("graphics", &narrow).items.into_iter().find_map(|i| match i {
+        DrawItem::Text { text, pos, axis: None, .. } if text == caption => Some(pos),
+        _ => None,
+    });
+    let x = item.expect("bildeteksten")[0];
+    assert!(x < 0.0, "{x}");
+    assert!(x + 9.0 * caption.len() as f64 * ux <= narrow.xmax + 1e-9, "{x}");
 }
