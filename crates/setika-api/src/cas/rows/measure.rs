@@ -597,7 +597,7 @@ fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
 /// ellers avstanden mellom sentrene eller fra sentrum til planet, minus radiene. Hvilket tilfelle
 /// det er, avgjøres av tallene i figuren; svaret regnes eksakt.
 fn sphere_gap(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
-    use setika_expr::BinaryOp::Sub;
+    use setika_expr::BinaryOp::{Add, Pow, Sub};
     let [a, b] = args else { return None };
     let value = |e: &Expr| c.eval(e).ok().filter(|v| v.is_finite());
     let gap = value(&Expr::call(name, args.to_vec()))?;
@@ -621,10 +621,36 @@ fn sphere_gap(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     } else {
         vec![sub(Expr::call(name, vec![center, other]), radius)]
     };
+    let matching = |e: &Expr| value(e).is_some_and(|v| (v - gap).abs() <= 1e-9 * (1.0 + gap));
     if gap <= 1e-12 {
-        return Some(Expr::int(0));
+        // Flyttallene skiller ikke kontakt fra en liten avstand (`Plan(z = 1 + 1/10^13)` mot
+        // enhetskulen): et tilfelle som er eksakt positivt, er avstanden; ellers møtes de (G3).
+        let exact = |e: &Expr| {
+            rewrite(e, &|node| match node {
+                Expr::Call { name: n, args } if n == name => match args.as_slice() {
+                    // Mellom to sentre: roten av kvadratsummen.
+                    [Expr::Tuple(p), Expr::Tuple(q)] if p.len() == q.len() => {
+                        let square = |(x, y): (&Expr, &Expr)| {
+                            Expr::binary(Pow, sub(x.clone(), y.clone()), Expr::int(2))
+                        };
+                        let sum =
+                            p.iter().zip(q).map(square).reduce(|a, b| Expr::binary(Add, a, b));
+                        Some(Expr::call("sqrt", vec![sum?]))
+                    }
+                    _ => setika_cas::space_measure(name, args).ok().flatten(),
+                },
+                _ => None,
+            })
+        };
+        let positive = |e: &Expr| {
+            let above = Expr::relation(setika_expr::RelOp::Gt, exact(e), Expr::int(0));
+            setika_cas::decide(&above) == Some(true)
+        };
+        return Some(
+            candidates.into_iter().find(|e| matching(e) && positive(e)).unwrap_or(Expr::int(0)),
+        );
     }
-    candidates.into_iter().find(|e| value(e).is_some_and(|v| (v - gap).abs() <= 1e-9 * (1.0 + gap)))
+    candidates.into_iter().find(matching)
 }
 
 /// `Avstand(P, k)` fra et punkt til en sirkel: `|PM - r|` (E64 (6)).

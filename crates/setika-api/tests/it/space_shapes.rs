@@ -536,6 +536,11 @@ fn distances_to_spheres() {
         ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))", "3"),
         ("Avstand(Linje((0, 0, 0), (1, 1, 0)), Kule((0, 0, 3), sqrt(2)))", "3 - sqrt(2)"),
         ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 0), 2))", "0"),
+        // G3: en avstand under flyttallsstøyen er ikke kontakt.
+        ("Avstand(Plan(z = 1 + 1/10^13), Kule((0, 0, 0), 1))", "1/10000000000000"),
+        ("Avstand(Kule((0, 0, 0), 1), Kule((2 + 1/10^13, 0, 0), 1))", "1/10000000000000"),
+        ("Avstand(Plan(z = 1), Kule((0, 0, 0), 1))", "0"),
+        ("Avstand(Plan(z = 1 - 1/10^13), Kule((0, 0, 0), 1))", "0"),
     ];
     for (text, expected) in cases {
         assert_eq!(last(&[text]), expected, "{text}");
