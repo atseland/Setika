@@ -102,3 +102,18 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   gap_runner-skriptet skrev ikke ut feltet. Bare `KLøs` (1) rettes.
 - **03:00 PL:** `cas` 82fc8ee7: `KLøs` med parametre har vilkårene ≠ 0. Rest til `docs/gjenstar.md` ved fletting:
   `KLøs` som gir alle tall viser `{x ∈ ℝ}`, ikke ℂ (også `KLøs(0x = 0)` på main).
+
+## 2026-12-17
+
+- **00:20 PL:** `stat` rettingsrunde R1–R9 ferdig (6cbebb1a). Kontroll (Astra): én regresjon fra grenen, vanlig
+  bruk: R9 avrundet sannsynligheten som går videre, så `floor(1/Binomisk(2, 1/6, 2))` ga 35 (main: 36). Sendt
+  tilbake: eksakt rasjonal utregning konvertert til nærmeste f64 innenfor `EXACT_WORK`, ellers som main; ingen ny
+  kontroll. R7: teksten i `sheet.csvCommaColumns` foreslår fortsatt semikolon selv om knappen finnes; PL retter
+  teksten ved fletting.
+- **00:20 PL:** `cas` ferdig (661cf0a7) og `geo` ferdig (e79b5d37). Avvik godtatt: E35 (6) standardform fra 16
+  sifre (ellers fikk eksakte svar som 21638510635 standardform); E38 (16) ti siffer for alle numeriske løsninger;
+  `Histogram(a; b, rådata)` med komma (parseren tar ett semikolon) og ordet `frekvenser` (geos forslag); E21 (4)
+  punktet flyttes til enden av definisjonsmengden (endrer agentvalg, alt bygget på punktet forsvant ellers).
+  Utelatt fra `geo`: E21 (2) (ny lagring av posisjon på implisitte kurver) og E21 (3) (CAS-motoren) → bølge 2.
+  Fra `cas` til gjenstar: `KLøs` alle tall viser ℝ; `Sentrum(A, B)` med to rompunkter gir midtpunktet.
+  Fire Astra-reviewer kjører (cas motor, cas api, geo motor, geo api/ui).
