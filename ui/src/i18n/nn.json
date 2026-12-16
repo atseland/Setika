@@ -504,6 +504,7 @@
   "sheet.address": "Celle eller område",
   "sheet.formula": "Formellinje",
   "sheet.formulaHint": "Tal, tekst eller formel, t.d. =Sum(A2:A4)",
+  "sheet.file": "Fil",
   "sheet.cell": "Innhaldet i {cell}",
   "sheet.resize": "Endre breidda på kolonne {column} (Alt + piltast)",
   "sheet.menu": "Val for {range}",

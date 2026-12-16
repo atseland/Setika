@@ -504,6 +504,7 @@
   "sheet.address": "Cell or range",
   "sheet.formula": "Formula bar",
   "sheet.formulaHint": "Number, text or formula, e.g. =Sum(A2:A4)",
+  "sheet.file": "File",
   "sheet.cell": "Contents of {cell}",
   "sheet.resize": "Resize column {column} (Alt + arrow key)",
   "sheet.menu": "Options for {range}",

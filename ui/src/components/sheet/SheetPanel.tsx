@@ -61,6 +61,7 @@ export default function SheetPanel() {
   const cell = sheetEditing(view, dom);
   const clipboard = sheetClipboard(moved);
   const [menu, setMenu] = createSignal<{ x: number; y: number }>();
+  const [fileMenu, setFileMenu] = createSignal<{ x: number; y: number }>();
   const [address, setAddress] = createSignal<string>();
   const pointer = sheetPointer(view, cell, dom, () => setMenu(undefined));
 
@@ -226,16 +227,34 @@ export default function SheetPanel() {
   return (
     <div class="panel-body sheet">
       <div class="verktoyrad sheet-tools" role="toolbar" aria-label={t("sheet.toolbar")}>
-        <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("import")}>
-          <Glyph d={ICON.import} />
-          {t("sheet.import")}
-        </button>
-        <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("export")}>
-          <Glyph d={ICON.export} />
-          {t("sheet.export")}
-        </button>
-        <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("xlsx")}>
-          {t("sheet.exportExcel")}
+        <span class="sheet-file">
+          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("import")}>
+            <Glyph d={ICON.import} />
+            {t("sheet.import")}
+          </button>
+          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("export")}>
+            <Glyph d={ICON.export} />
+            {t("sheet.export")}
+          </button>
+          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("xlsx")}>
+            {t("sheet.exportExcel")}
+          </button>
+        </span>
+        {/* På lav flate (sheet.css) står de tre bak en menyknapp, så verktøylinja blir én rad. */}
+        <button
+          type="button"
+          class="tekstknapp kant sheet-file-menu"
+          aria-haspopup="menu"
+          aria-expanded={ariaBool(fileMenu() !== undefined)}
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            setFileMenu({ x: box.left, y: box.bottom + 4 });
+          }}
+        >
+          {t("sheet.file")}
+          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
         </button>
         <button
           type="button"
@@ -320,6 +339,21 @@ export default function SheetPanel() {
         onKeyDown={keys}
         onMenu={setMenu}
       />
+      <Show when={fileMenu()}>
+        {(at) => (
+          <ContextMenu
+            x={at().x}
+            y={at().y}
+            label={t("sheet.file")}
+            items={[
+              { label: t("sheet.import"), run: () => void fileCommand("import") },
+              { label: t("sheet.export"), run: () => void fileCommand("export") },
+              { label: t("sheet.exportExcel"), run: () => void fileCommand("xlsx") },
+            ]}
+            onClose={() => setFileMenu(undefined)}
+          />
+        )}
+      </Show>
       <Show when={menu()}>
         {(at) => (
           <ContextMenu

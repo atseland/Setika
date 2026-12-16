@@ -57,9 +57,12 @@ export function sheetViewport(dom: SheetDom) {
     usedCols: 0,
     widths: [],
   });
-  const [scroll, setScroll] = createSignal({ ...scrollMemory });
-  const [size, setSize] = createSignal({ width: 600, height: 400 });
   const [rowHeight, setRowHeight] = createSignal(readRowHeight());
+  const [scroll, setScroll] = createSignal({
+    left: scrollMemory.left,
+    top: scrollMemory.row * readRowHeight(),
+  });
+  const [size, setSize] = createSignal({ width: 600, height: 400 });
   /** Bredden mens en kolonnekant dras. */
   const [resizing, setResizing] = createSignal<{ col: number; width: number }>();
 
@@ -222,15 +225,16 @@ export function sheetViewport(dom: SheetDom) {
   }
 
   function scrolled() {
-    scrollMemory.left = dom.body.scrollLeft;
-    scrollMemory.top = dom.body.scrollTop;
-    setScroll({ ...scrollMemory });
+    const { scrollLeft: left, scrollTop: top } = dom.body;
+    scrollMemory.left = left;
+    scrollMemory.row = top / rowHeight();
+    setScroll({ left, top });
   }
 
   onSettled(() => {
     const { body } = dom;
     body.scrollLeft = scrollMemory.left;
-    body.scrollTop = scrollMemory.top;
+    body.scrollTop = scrollMemory.row * rowHeight();
     const observer = new ResizeObserver(() => {
       setSize({ width: body.clientWidth, height: body.clientHeight });
       const height = readRowHeight();

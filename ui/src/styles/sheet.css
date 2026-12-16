@@ -405,3 +405,34 @@ dialog:has(.stats) .dialog-subtitle {
     padding: 8px 12px;
   }
 }
+
+/* Filknappene i verktøylinja. På en flate under 580 px (1280 × 800 og 1360 × 768 med 125 %) står de bak
+   menyknappen «Fil», og luften rundt verktøylinja og formellinja krymper, så rutenettet viser minst seks
+   hele rader også med et vannrett rullefelt. Knappene og feltene følger fortsatt `mal-min`. */
+.sheet-file {
+  display: contents;
+}
+
+.sheet-tools .sheet-file-menu {
+  display: none;
+}
+
+@media (max-height: 580px) {
+  .sheet-file {
+    display: none;
+  }
+
+  .sheet-tools .sheet-file-menu {
+    display: inline-flex;
+  }
+
+  .sheet-tools,
+  .sheet-bar {
+    padding-block: 4px;
+  }
+
+  /* `.verktoyrad` har en minstehøyde for én rad; her følger linja knappene. */
+  .sheet-tools {
+    min-height: 0;
+  }
+}

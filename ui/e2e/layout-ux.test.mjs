@@ -1,6 +1,7 @@
 // Layout, navigasjon og verktøy: topplinjen, veiledningen i grafikkfeltet, skjermtastaturet,
 // meldinger og menyer.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { coordinates, GL, near, start, WEB } from "./harness.mjs";
@@ -529,10 +530,12 @@ describe("Layout og navigasjon", () => {
   const sheetRows = () =>
     t.page.locator(".sheet-body").evaluate((body) => {
       const top = body.getBoundingClientRect().top;
+      // WebView2 har et vannrett rullefelt på 15 px. Headless Chromium bruker ikke plass på det, så det
+      // trekkes fra her.
+      const space = body.clientHeight - Math.max(0, 15 - (body.offsetHeight - body.clientHeight));
       const rows = [...body.querySelectorAll(".sheet-row")].map((e) => e.getBoundingClientRect());
       return {
-        visible: rows.filter((r) => r.top >= top - 0.5 && r.bottom <= top + body.clientHeight + 0.5)
-          .length,
+        visible: rows.filter((r) => r.top >= top - 0.5 && r.bottom <= top + space + 0.5).length,
         height: rows[0].height,
       };
     });
@@ -612,21 +615,64 @@ describe("Layout og navigasjon", () => {
     await size(1008, 536);
     await t.until(async () => (await sheetRows()).height === 36, "lavere rader");
     near(await body.evaluate((e) => e.scrollTop), 100 * 36, 1);
+
+    // Endres høyden mens arket ikke er framme, er det samme rad øverst når det vises igjen.
+    await t.app("2D");
+    await size(1440, 900);
+    await t.app("Regneark");
+    await body.waitFor();
+    await t.idle();
+    assert.equal((await sheetRows()).height, 40);
+    near(await body.evaluate((e) => e.scrollTop), 100 * 40, 1);
   });
 
-  it("har filnavnet på én linje og hele statusen ved 1072 × 511 (Windows-skalering)", async () => {
-    await size(1072, 511);
-    assert.deepEqual(await topbarProblems(), []);
-    const text = await t.page.locator(".filtekst").evaluate((e) => {
-      const name = e.querySelector(".filnavn");
-      const status = e.querySelector(".filstatus");
-      return {
-        lines: Math.round(name.clientHeight / parseFloat(getComputedStyle(name).lineHeight)),
-        nameInside: e.scrollWidth <= e.clientWidth + 1,
-        statusWhole: status.scrollWidth <= status.clientWidth + 1,
-      };
+  // 1280 × 800 og 1360 × 768 med 125 %.
+  for (const [width, height, mode] of [
+    [1008, 536, "kompakt"],
+    [1072, 511, "smal"],
+  ]) {
+    it(`viser seks hele rader og en hel topplinje ved ${width} × ${height} (Windows-skalering)`, async () => {
+      await size(width, height);
+      await t.app("Regneark");
+      await t.page.getByRole("grid").first().waitFor();
+      for (const language of ["nn", "en", "nb"]) {
+        await t.language(language);
+        await t.idle();
+        const { visible } = await sheetRows();
+        assert.ok(visible >= 6, `${language}: regnearket viser ${visible} rader, ikke 6`);
+      }
+      assert.deepEqual(await topbarProblems(), []);
+      const text = await t.page.locator(".filtekst").evaluate((e) => {
+        const name = e.querySelector(".filnavn");
+        const status = e.querySelector(".filstatus");
+        return {
+          lines: Math.round(name.clientHeight / parseFloat(getComputedStyle(name).lineHeight)),
+          nameInside: e.scrollWidth <= e.clientWidth + 1,
+          // I kompakt form står statusen bare for skjermlesere. Vises den, skal den være hel.
+          status:
+            status.clientWidth <= 1
+              ? "skjult"
+              : status.scrollWidth <= status.clientWidth + 1
+                ? "hel"
+                : "klippet",
+        };
+      });
+      const status = mode === "kompakt" ? "skjult" : "hel";
+      assert.deepEqual(text, { lines: 1, nameInside: true, status });
+      assert.equal(await t.page.locator(".topbar").getAttribute("data-topbar"), mode);
+      await t.page.getByRole("button", { name: /^Arkiv: .*Ikke lagret$/ }).waitFor();
     });
-    assert.deepEqual(text, { lines: 1, nameInside: true, statusWhole: true });
+  }
+
+  it("har import og eksport bak «Fil» i regnearket på lav flate", async () => {
+    await size(1008, 536);
+    await t.app("Regneark");
+    const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    await t.press(tools.getByRole("button", { name: "Fil", exact: true }));
+    await t.rpc("test_set_dialog_path", { name: "lav.csv" });
+    await t.press(t.page.getByRole("menuitem", { name: "Eksporter CSV …" }));
+    await t.until(() => existsSync(join(t.work, "lav.csv")), "filen");
+    assert.equal(await t.page.getByRole("menuitem").count(), 0, "menyen lukkes etter valget");
   });
 
   // Smalt grafikkpanel (ca. 320 px) har knappene i en kolonne øverst til høyre. Hjelpepillen med

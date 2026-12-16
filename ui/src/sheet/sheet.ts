@@ -98,7 +98,8 @@ export function rangeName(s: Selection): string {
 
 const A1: Pos = { col: 0, row: 0 };
 export const [selection, setSelection] = createSignal<Selection>({ active: A1, end: A1 });
-export const scrollMemory = { left: 0, top: 0 };
+/** `row` er rulleposisjonen i radhøyder, så den holder når radhøyden endres mens arket er borte. */
+export const scrollMemory = { left: 0, row: 0 };
 
 /** Statistikkdialogen som er åpen. */
 export interface StatsRequest {
@@ -137,7 +138,7 @@ onPendingEdits(settled);
 onNewDocument(() => {
   setSelection({ active: A1, end: A1 });
   scrollMemory.left = 0;
-  scrollMemory.top = 0;
+  scrollMemory.row = 0;
   setStatsRequest(undefined);
   setSheetProblem();
   setCommaRange(undefined);
