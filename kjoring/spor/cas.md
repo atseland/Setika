@@ -2,15 +2,11 @@
 
 Gren `t3/fix-cas-command-edge-cases`, worktree `t3-7c53abed-…`. Brief fra PL: E65 (1)–(3), E43, E35 (1), (2), (5), (6), (7), E85 (1), E42, E38 (7), (16), (20), (27), (29).
 
-## Forespørsel til PL (åpen)
+## Avtaler med PL
 
-**Be om `crates/setika-geo/src/symbolic/` for bølge 1.** [kode] Årsaken til E65 (3) ligger der, ikke i `setika-cas`:
-`crates/setika-geo/src/symbolic/evaluator.rs` (rundt linje 545) sender en navngitt funksjon til `Tangent` bare som
-kroppen (`t^2`), med unntaket `kind != Family::Tangent`. `Tangent` i `setika-cas` godtar allerede funksjonen med
-parameter (`Assign { params }`), men får den ikke. Med `f(t) := t` får den to nakne symboler og kan ikke skille dem.
-Det samme gjelder trolig E42 (`piecewise_command` i samme mappe) og rekke-`Sum` (evaluator.rs rundt linje 999).
-Geo-punktene i bølge 1 (E34, E61, E22, E21, E57, E64 (6), E62 (6), E38 (18), E83) nevner ikke `symbolic/` (grep i
-gjenstar), så faren for konflikt er liten. Til svar kommer: jeg retter det som ligger i mine crates først.
+- PL svarte ja: `cas` eier `crates/setika-geo/src/symbolic/` og `crates/setika-geo/src/lists.rs` i bølge 1, og tar også
+  E62 (6). Sporet `geo` får ikke de filene.
+- Sporet `geo` har fått små tillegg i `setika-cas` etter forespørsel (se Ferdig); hashene er sendt dem og PL.
 
 ## Gjenskapt (gap_runner, 2026-12-16)
 
@@ -28,13 +24,32 @@ Ikke gjenskapt ennå: E35 (1) (rad viser 2704813830 med ≈, sjekkes mot eksakt 
 - **E43 del 1**, commit `d71acabc`. `command/mod.rs::summary_requirements`: `Løs` leser kravene i leddene til
   listeoppsummeringer i den skrevne formen (`Sum(x/x, x) = 1` gir `{}`; også `Produkt`, `Snitt`). Test:
   `setika-cas::solve_wrong_answers` `requirements_in_list_summaries_are_kept` (feilet uten rettingen).
-  Del 2 (`sum` følger `Sum`) trenger `crates/setika-geo/src/lists.rs` linje ~106 (innebygd navn med ukjente blir
-  ikke listekommando): venter på svar om eierskap.
+- **E43 del 2**, commit `287111ce`. `setika-geo/src/lists.rs::claims`: `sum`/`product` er alltid oppsummeringene
+  (A3); unntaket for innebygde navn med ukjente gjelder bare `min`/`max`. Test: `setika-api::it`
+  `list_semicolon::lowercase_sum_and_product_are_the_summaries` (feilet uten rettingen).
+- **E65 (1), (2)**, commit `cb3a4dc5`. `calculus.rs`: `through_logarithm` (1^∞ eksakt via ln),
+  `parameter_cases_at_infinity` (tilfeller med én parameter), ellers `cas.limitParameter`; `asymptote.rs`:
+  `u^v` gir loddrett asymptote fra grunntallet. Tester: `g10_limits` `limits_at_infinity_with_an_unknown_number`,
+  `limits_of_the_form_one_to_infinity_are_exact`. Docs: `crates/setika-cas/LIMITATIONS.md`.
+- **E35 (5)**, commit `1f6c5bf6`. Skjulte alias (`alt`) i `commands.rs`, `Viss` i `builtins.rs`, og i
+  `commands_help/registry/*.rs` (`.hidden`), som testene krever. Lagt til: Løys, NLøys, KLøys, LøysODE, NLøysODE,
+  Botnpunkt, Skjering, GrafSkjering, SkjeringYAkse, Stiging, Følgje, Rekkje, Antal (og regnearkets `antal`), Viss
+  (også regnearkets `viss`), Einingsvektor, GeometriskStad, InnskrivenSirkel, OmskrivenSirkel. Vurdert og droppet:
+  a-infinitiv (Forenkla, Derivera, Integrera, Faktorisera: valgfri form, mange navn), `antalviss` (sjelden),
+  Spegl, Boge. Docs: `docs/inntasting.md` A8 (forslag fra sporet).
+- **E65 (3)** (galt svar), commit `a1d950f8`. `setika-geo/src/symbolic/evaluator.rs`: en definert funksjon sendes
+  alltid med sin egen variabel (også `Tangent(b, f(s))`), og uttrykk med definerte funksjoner i én variabel sendes
+  som funksjon til kommandoene som tar en (`cas::takes_function`); `Løs` uten variabel får den. Tester:
+  `setika-api::it` `function_variable::*` (feilet uten rettingen).
+- **E62 (6)**, commit `fe19b285`. `lists.rs::same`: hele tall opp til 2^53 sammenlignes eksakt. Test:
+  `missing_commands::mode_of_a_list`.
+- **For sporet geo**: `3f481357` (`GraphPoints::stretch`, E34 (6)), `ff7a8602` (`Plan(likning)` bare første grad,
+  E61 (9b); `0^x` krever x > 0, E34 (6)).
 
 ## Pågår
 
-E65 (1), (2).
+E42 (Tangent for delt funksjon, `Hvis` uten ellers-gren).
 
 ## Neste
 
-E35 (2) → E43 → E65 (1)/(2) → E35 (5) aliaser → resten.
+E42 → E35 (1)/(6)/(7) → E85 (1) → E38 (7), (16), (20), (27), (29) → sjekker, merge main, rapport.
