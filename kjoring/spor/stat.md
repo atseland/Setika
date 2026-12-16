@@ -44,12 +44,26 @@ flettet inn etter siste retting.
   `a_regression_copy_and_its_scale_are_one_undo_step`,
   `the_data_reply_says_whether_the_task_has_other_figures`. Generated skrevet på nytt.
 
+- **E80 (egen modell), E81 e2e, L4-C-7: `e8e16f5c`, `c2f8dc52`.** `DataReply.shared` teller
+  ikke datasettet og det som avhenger av det. E2e `sheet.test.mjs` «kvitteringens «Angre» etter
+  regresjonens kopi …». `setika-num::inference::binomial_test` (eksakt, Clopper–Pearson) og
+  `TestKind::Binomial` i hypotesepanelet. Tester `inference::tests::binomial`,
+  `probability::tests::hypothesis_tests`.
+
+## Utenfor eierlista (PL avgjør før fletting)
+
+`panels/calculator.rs`, `panels/stats.rs`, `panels/regression.rs`, `session/owned.rs`
+(`MAKES_OBJECTS`), `hypothesis.rs`, `cas/rows/compute.rs`, `tests/contract/signatures.rs`,
+`ui/src/generated/` (skrevet av contract-testen): `stats_to_graphics` fikk `settings`,
+`DataReply` fikk `shared`, `TestKind` fikk `binomial`.
+
 ## Utelatt (med grunn, står i rapporten)
 
 - E37 (3) `falsk`: krever parseren (`cas`).
-- E38 (15): bevisst design (en stille feillesing er verre).
+- E38 (15): agentens vurdering, bevisst design (en stille feillesing er verre).
 - E80 rest: deloppgavene deler aksene (brukerens valg Q50 O1).
-- E24 ledd: binomisk test som valg, `Histogram(rådata, grenser)`, ikke-heltall k (matematisk riktig).
+- E24 ledd: `Histogram(rådata, grenser)` (geo `paths.rs`), ikke-heltall k (agentens vurdering:
+  P(X = 2.5) = 0 er riktig).
 
 ## Behov i filer andre eier
 
@@ -68,4 +82,4 @@ flettet inn etter siste retting.
 
 ## Neste handling
 
-- E2e-filene fra `pnpm -C ui affected`, sluttrapport, `cargo clean`.
+- Ferdig. Venter på PL.
