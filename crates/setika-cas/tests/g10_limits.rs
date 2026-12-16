@@ -93,3 +93,23 @@ fn limits_of_the_form_one_to_infinity_are_exact() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+/// Når en ledende koeffisient med en parameter kan bli null, faller graden, og grensen er en
+/// annen for den verdien: den står som eget tilfelle, eller med meldingen når flere parametre
+/// måtte drøftes.
+#[test]
+fn a_leading_coefficient_that_can_vanish_is_discussed() {
+    let table = [
+        ("Grense((a b x^2 + 1)/(b x + 1); ∞)", "cas.limitParameter"),
+        ("Grense((a x + 1)/(b x + 1); ∞)", "cas.limitParameter"),
+        ("Grense(b x/(b x + 1); ∞)", "{Når(1, b != 0), Når(0, b = 0)}"),
+        ("Grense((x + 1)/(b x^2 + 1); ∞)", "{Når(0, b != 0), Når(∞, b = 0)}"),
+        ("Grense((a x^2 + 1)/(a x + 1); ∞)", "{Når(∞, a != 0), Når(1, a = 0)}"),
+        ("Grense((x^2 + 1)/(b x + 1); ∞)", "{Når(∞, b > 0), Når(-∞, b < 0), Når(∞, b = 0)}"),
+        // Uendret: en null i telleren med lavere grad gir samme svar.
+        ("Grense((a x^2 + c x)/(x^2 + 1); ∞)", "a"),
+    ];
+    for (input, expected) in table {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}
