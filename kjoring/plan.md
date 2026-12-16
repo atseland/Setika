@@ -25,7 +25,7 @@ Høyst 3 spor samtidig. Hvert spor: én hovedagent (Opus 5.5, effort `medium`) i
 
 | Spor | Delpunkter |
 |---|---|
-| `cas2` | E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7) |
+| `cas2` | E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7); E61 (3), (5), (7)–(11) |
 | `fil` | E26; E36; E60; E86; E87; E89; E38 (4), (21), (22); E73 (1)–(3) |
 | `ui` | S11; B33; E38 (23); E40; E47; E51; E74; E84; E85 (2)–(4); E67; E48 |
 
@@ -34,7 +34,7 @@ Høyst 3 spor samtidig. Hvert spor: én hovedagent (Opus 5.5, effort `medium`) i
 | Spor | Delpunkter |
 |---|---|
 | `ytelse` | E10 |
-| `vektor` | E88, og rester fra bølge 1 og 2 |
+| `vektor` | E88 og E61 (6), og rester fra bølge 1 og 2 |
 | PL | B5 (Windows-VM, 100/125/150 % og filvelgeren), sluttserien (punkt 5) |
 
 Fordelingen i bølge 2 og 3 justeres etter bølge 1. Starter et spor i bølge 2 før hele bølge 1 er flettet,
