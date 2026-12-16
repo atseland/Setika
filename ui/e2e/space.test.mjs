@@ -454,6 +454,103 @@ describe("3D", () => {
     assert.equal(await t.page.evaluate(() => document.documentElement.dataset.theme), "dark");
   });
 
+  it("tegner en vektorfunksjon, og tangentpilen følger punktet som dras langs kurven", async () => {
+    await t.type("r(t) = [cos(t), sin(t), t], 0 <= t <= 6");
+    await t.type("A := Punkt(r)");
+    await t.type("v := Tangentvektor(r, A)");
+    const id = async (name) => (await t.named(name)).id;
+    const lines = async (name) => {
+      const object = await id(name);
+      return (await scene()).items
+        .filter((i) => i.type === "polyline" && i.object === object)
+        .map((i) => floats(i.points));
+    };
+    // Kurven har mange punkter, alle på skrueflaten: x = cos z, y = sin z.
+    const curve = (await lines("r")).flat();
+    assert.ok(curve.length >= 300, `kurven har bare ${curve.length / 3} punkter`);
+    for (let i = 0; i < curve.length; i += 3) {
+      const [x, y, z] = curve.slice(i, i + 3);
+      assert.ok(Math.hypot(x - Math.cos(z), y - Math.sin(z)) < 1e-3, `(${x}, ${y}, ${z})`);
+    }
+    /** Pilen går fra A, som ligger på kurven, til A pluss den deriverte. */
+    const arrowFollows = async () => {
+      const [x, y, z] = await at("A");
+      const [fx, fy, fz, tx, ty, tz] = (await lines("v"))[0].slice(0, 6);
+      const near = (a, b) => Math.abs(a - b) < 1e-3;
+      assert.ok(near(x, Math.cos(z)) && near(y, Math.sin(z)), `A (${x}, ${y}, ${z}) utenfor r`);
+      assert.ok(near(fx, x) && near(fy, y) && near(fz, z), `pilen starter i (${fx}, ${fy}, ${fz})`);
+      assert.ok(
+        near(tx - fx, -Math.sin(z)) && near(ty - fy, Math.cos(z)) && near(tz - fz, 1),
+        `pilen går (${tx - fx}, ${ty - fy}, ${tz - fz})`,
+      );
+      return z;
+    };
+    const before = await arrowFollows();
+
+    // Skift + dra flytter loddrett, og punktet legger seg nærmest på kurven.
+    const [x, y] = await marker("A");
+    await drag([x, y], [x, y - 60], "Shift");
+    await t.until(async () => (await at("A"))[2] > before + 0.3, "A flyttet oppover kurven");
+    const dragged = await arrowFollows();
+
+    // Det samme fra objektlisten med tastaturet. Draget har valgt punktet, så listen åpnes på det.
+    await canvas().focus();
+    await t.page.keyboard.press("Enter");
+    const item = `[data-a11y-object="${await id("A")}"][aria-pressed="true"]:focus`;
+    await t.page.locator(item).waitFor();
+    await t.page.keyboard.press("PageUp");
+    await t.until(async () => (await at("A"))[2] > dragged + 0.05, "A flyttet med tastaturet");
+    await arrowFollows();
+  });
+
+  it("gir en punktfunksjon tangentpil i rommet, og pilen følger et dratt punkt", async () => {
+    await t.type("P(t) = (t, t^2, 1)");
+    await t.type("u := Tangentvektor(P, 1)");
+    await t.type("B := Punkt(P)");
+    await t.type("w := Tangentvektor(P, B)");
+    // Større boks enn BOX, så en pil fra et dratt punkt ikke klippes.
+    const wide = { view: { min: [-20, -20, -20], max: [20, 20, 20] }, quality: "fine" };
+    const arrow = async (name) => {
+      const { id } = await t.named(name);
+      const { items } = await t.rpc("scene3", wide);
+      const item = items.find((i) => i.type === "polyline" && i.object === id);
+      return floats(item.points).slice(0, 6);
+    };
+    assert.deepEqual(await arrow("u"), [1, 1, 1, 2, 3, 1]);
+    const start = (await at("B"))[0];
+
+    // Fra objektlisten uten noe valgt: åpne listen, ta tak i punktet og trykk pil.
+    const { id } = await t.named("B");
+    await canvas().focus();
+    await t.page.keyboard.press("Enter");
+    await t.page.locator(".a11y-list [data-a11y-object]:focus").waitFor();
+    const item = t.page.locator(`[data-a11y-object="${id}"]`);
+    await item.focus();
+    await t.page.keyboard.press("Enter");
+    await t.page.locator(`[data-a11y-object="${id}"][aria-pressed="true"]:focus`).waitFor();
+    await t.page.keyboard.press("ArrowRight");
+    await t.until(async () => (await at("B"))[0] > start + 0.02, "B flyttet med tastaturet");
+    const before = (await at("B"))[0];
+
+    const [x, y] = await marker("B");
+    await drag([x, y], [x + 50, y]);
+    await t.until(async () => Math.abs((await at("B"))[0] - before) > 0.1, "B flyttet");
+    const [bx, by, bz] = await at("B");
+    const [fx, fy, fz, tx, ty, tz] = await arrow("w");
+    const near = (a, b) => Math.abs(a - b) < 1e-3;
+    assert.ok(near(by, bx * bx) && near(bz, 1), `B (${bx}, ${by}, ${bz}) utenfor P`);
+    assert.ok(
+      near(fx, bx) && near(fy, by) && near(fz, bz),
+      `pilen starter i (${fx}, ${fy}, ${fz})`,
+    );
+    assert.ok(
+      near(tx - fx, 1) && near(ty - fy, 2 * bx) && near(tz, 1),
+      `pilen ender i ${tx}, ${ty}`,
+    );
+    // Pilen med fast parameter står.
+    assert.deepEqual(await arrow("u"), [1, 1, 1, 2, 3, 1]);
+  });
+
   it("viser plane objekter i xy-planet og tegner noe synlig", async () => {
     // Rommet er egen flate: et punkt skrives med tre koordinater.
     await t.type("A = (1, 2, 0)");
