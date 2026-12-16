@@ -32,3 +32,73 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   der lister hører hjemme; README oppdateres. Q3: Kalkulator-fanen beholdes; E84 (5) er rettet når eleven ser hva
   fanen er til (rask utregning uten rader og navn) og hvordan svaret kommer over i CAS. Feilkoderegelen er godtatt.
 - **22:25 PL:** E35 (5) flyttes til bølge 1 i `cas` (eier `commands.rs`). E48 blir i `ui` i bølge 2.
+- **22:30 PL:** Bølge 1 startet. `cas`: worktree `~/.t3/worktrees/SkoleCAS/t3-7c53abed-6d101b0f4adadc45`, gren
+  `t3/fix-cas-command-edge-cases`. `stat`: worktree `~/.t3/worktrees/SkoleCAS/t3-0bc23a0d-e781fffe3d2b6600`, gren
+  `t3/fix-statistical-distribution-inputs`. Begge fra 283dca6b, Opus 5.5 medium.
+- **23:00 PL:** `cas` får `crates/setika-geo/src/symbolic/` og `lists.rs` i bølge 1 (årsaken til E65 (3), E42 og
+  E43 ligger i `symbolic/evaluator.rs`; `sum` i `lists.rs`). E62 (6) flyttet fra `geo` til `cas`. `cas` har
+  rettet E35 (2) (`16792c9c`) og E43 del 1 (`d71acabc`) på grenen.
+- **23:05 PL:** `target` målt (6,5 og 8,5 GB, 71 GB ledig). `geo` startet fra `main` (Opus 5.5 medium).
+- **23:40 PL:** `cas` melder E65 (1)–(3), E35 (5) og E34 (6) (for `geo`, i `setika-cas/src/graph.rs`) committet på
+  grenen (cb3a4dc5, 1f6c5bf6, a1d950f8, 3f481357), ikke flettet eller sjekket av PL. E35 (5): 18 nynorske former
+  som skjulte alias (bl.a. `Løys`, `Botnpunkt`, `Skjering`, `Stiging`, `Følgje`, `Viss`, `Rekkje`); regelen er ført
+  i `docs/inntasting.md` (A8) som sporets forslag. `cas` rørte `setika-api/src/commands_help/registry/` (tillegg
+  av alias), som ingen andre spor eier; godtatt.
+- **00:10 PL:** `cas` melder E43 (2), E62 (6), E42, E35 (1)/(6)/(7) på grenen (287111ce, fe19b285, 01bcd343,
+  40b054ec), og har på forespørsel fra `geo` rettet E61 (9b), E34 (6) (`0^x`) og E34 (4) i egne filer
+  (ff7a8602, f2114439). Ikke sjekket av PL før review. Gjenstår i `cas`: E85 (1), E38 (7), (16), (20), (27), (29).
+- **00:50 PL:** `stat` meldte ferdig (970ab2ab). Astra-review i to deler (motor; api/UI): 6 funn. Rettes: motor F2
+  (åpen kolonneslutt ved radsletting), F3 (klassebredder 1e15), F4 (E56 F3 ufullstendig), api F1 (p-verdi vist
+  0.05 mot α = 0.05), api F2 (E80-unntaket for bredt). **Avvist** motor F1 (godta 0/1 som kumulativ): `Binomisk(10,
+  0.3, 0, 1)` ville gitt P(X ≤ 0) når eleven trolig mente P(0 ≤ X ≤ 1), samme type galt svar som E24; meldingen
+  skal i stedet si `sann`/`usann` (PL). Utelatt mot briefen: E38 (15) tilbake i rettingsrunden (valg i meldingen:
+  «Les komma som desimaltegn»); E37 (3) `falsk` gitt til `cas` (parseren); `Histogram(rådata, grenser)` og
+  `check.rs`/`flag_error` gitt til `geo`. Holdt igjen: E80 resten (Q50 O1, krever design), ikke-heltall k
+  (P(X = 2,5) = 0 er riktig; PL foreslår godtatt), E38 (19) i grafikk og regneark (eksakt utregning tok 314 ms).
+- **00:50 PL:** `stat` endret filer utenfor eierlista (`panels/calculator.rs`, `panels/stats.rs`,
+  `session/owned.rs`, `panels/regression.rs`, `hypothesis.rs`, én linje i `cas/rows/compute.rs`, contract-test og
+  `ui/src/generated/`). Ingen andre aktive spor eier dem bortsett fra `cas/rows/compute.rs` og `generated/`
+  (`cas`); løses ved fletting, `generated/` lages på nytt.
+- **01:00 PL:** `cas` melder E37 (3) (5deec983) og E38 (27) (3e496240). `Hvis(usann, 1, 2)` gir `cas.ifUndecided`
+  (fantes på main): lagt til `cas` som nærliggende tilfelle av E42.
+- **01:10 PL:** E61 (4) `Sentrum(kule)`: `geo` har gjort geodelen (3d4d360b); alias «Sentrum» på Space-raden i
+  `commands.rs` og ruting i radlaget gitt til `cas`. Testes samlet etter at begge er flettet.
+- **01:30 `cas` (godtatt av PL):** E85 (1) (316c7c15): en forenkling som tar bort et definisjonskrav (`sqrt(x)^2 → x`,
+  `x/x → 1`) gir merknaden `cas.domainLost` med kravene, og `h(x) := x/x` gir `h(0)` udefinert. Endrer et
+  tidligere agentvalg («Forenkle utvider … som i andre CAS»). Grunn: et svar uten kravet ser riktig ut der det
+  ikke er det. `sqrt(-1)^2 = -1` (motorens komplekse valg) er uendret.
+- **01:30 PL:** `cas` melder også E38 (7) (934f3835) og `Hvis` med avgjort sannhetsverdi (e84d7959).
+- **01:45 PL:** E61 (4): `cas` committer aliaset «Sentrum»/«Center» på Space-raden nå (uten geos gren); `geo`
+  begrenser «Sentrum» i romdelen til kule og sirkel i rommet, så `Sentrum(linje i rommet)` fortsatt gir
+  `geo.arguments`. Samlet test (`space_shapes`, `center_asks_space_first`) kjøres av PL etter begge flettingene.
+- **01:55 PL:** `cas` 7aa3aa28 (Sentrum-alias). NB: `space_shapes::a_one_argument_centre_is_an_error_for_lines_and_circles_in_space`
+  er rød på `cas`-grenen alene. Flettereglen: `cas` flettes ikke til main før geos begrensning i `space/command.rs`
+  er inne (flettes samme økt, `geo` først eller samtidig); main skal aldri ha en rød test.
+- **02:05 PL:** `geo` cbcc05e0 (Sentrum bare for kule og sirkel i rommet), E57 (88e3c783, 070b77a3), E83 (fc062f8b,
+  6485de8e). Ved fletting av `cas`+`geo` oppdaterer PL forventningen i `space_shapes::the_centre_and_radius_of_a_sphere_come_from_its_equation`
+  (`Sentrum(Kule(...))` gir nå et punkt, målet for E61 (4)).
+- **02:05 PL:** E61 (6) (punkter fra kurve- og flatefunksjoner: `P(1, 0)` leses som produkt, `Y = r(1)` blir et
+  tall) bygges sammen med E88 i sporet `vektor` (bølge 3), så én eier tar hele evnen. E61 (3), (5), (7)–(11) ligger
+  i cas-filer og går til `cas2` i bølge 2.
+- **02:15 stedfortreder:** (1) ikke-heltall k: P(X = 2,5) = 0 godtas, men svaret får merknad om at k ikke er et
+  heltall. (2) E80 resten, prinsipp: grafikken følger det som er synlig i deloppgaven; når figuren som satte
+  aksenavn eller målestokk ikke er synlig, går aksene tilbake til x/y og automatisk utsnitt; sirkler og mangekanter
+  låser 1:1 når de sendes til grafikk, med mindre eleven selv har låst opp. PL avgjør designet og sier fra hvis
+  det ikke dekker Q50 O1. (3) E38 (19) i grafikk og regneark: rund av flyttallsstøy til 12 gjeldende sifre ved
+  visning, del koden med CAS-radene.
+- **02:15 PL:** (1) og (3) lagt i `stat`s rettingsrunde (R8, R9). E80 resten blir eget delpunkt i bølge 2 (eget spor
+  eller `ui`), fordi det berører flyten for deling av grafikk og trenger e2e.
+- **02:25 PL:** `Histogram(rådata, grenser)` kolliderer med `Histogram(grenser; frekvenser)` (to lister, tvetydig når
+  lengdene passer). Valg: et tredje argument, ordet `rådata`, gjør lesningen eksplisitt; uten ordet leses formen
+  bare når den er entydig, og det tvetydige tilfellet gir feilkode med begge skrivemåtene utfylt (aldri gjetning).
+  `geo` får endre arity-linja for `Histogram` i `commands.rs` til (1, 3) og hjelpeteksten; PL løser konflikt med `cas`.
+- **02:40 `cas` (godtatt av PL):** E38 (16), (29) (84cec9ec): numeriske løsninger viser ti siffer når ti er valgt
+  (12 før); forventningene i `solve_numeric` og `g5_decimals` endret. E38 (20) (4ede8a74): `Bytt($n; a=0)` utenfor
+  vilkårene løser likningen på nytt med verdien satt inn; endrer T4-C-1 (agentvalg): fire `Bytt`-rader som ga
+  `cas.formulaNotValid`, gir nå riktig svar.
+- **02:40 PL:** to funn fra `cas` som fantes på main og gir svar som ser riktige ut, rettes i samme runde:
+  `KLøs(x/(x-a)=0; x)` uten vilkåret a ≠ 0, og Løs-raden som skjuler vilkåret motoren har (`x = b/a` uten a ≠ 0).
+- **02:50 `cas`:** funn (2) var feil: Løs-raden viser vilkåret «når a ≠ 0» på egen linje (`ResultLine.condition`);
+  gap_runner-skriptet skrev ikke ut feltet. Bare `KLøs` (1) rettes.
+- **03:00 PL:** `cas` 82fc8ee7: `KLøs` med parametre har vilkårene ≠ 0. Rest til `docs/gjenstar.md` ved fletting:
+  `KLøs` som gir alle tall viser `{x ∈ ℝ}`, ikke ℂ (også `KLøs(0x = 0)` på main).
