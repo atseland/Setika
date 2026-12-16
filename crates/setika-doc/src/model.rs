@@ -421,12 +421,11 @@ pub enum CasMode {
     Exact,
     Numeric,
     Solve,
+    Simplify,
     Factor,
     Expand,
     Derivative,
     Integral,
-    /// Løs numerisk.
-    NSolve,
     /// Behold inntastingen uregnet.
     Keep,
 }

@@ -43,7 +43,7 @@ Beskrivelsene lages i `crates/setika-api/src/a11y.rs` og `a11y/speech.rs` (komma
   valgt i egenskapene på andre objekter står. Eier: `patternOf` i `ui/src/shared/a11y.ts`.
 - Utvalgte stolper og areal i sannsynlighetsvisningen har skravur (og stolpene kontur).
 - «Mer kontrast» i systemet gir et høykontrasttema.
-- Skriftstørrelse opp til 28 px (200 %). I lave eller smale vinduer legges panelene under hverandre
+- Tekststørrelse opp til 28 px (200 %). I lave eller smale vinduer legges panelene under hverandre
   og siden kan rulles, ned til 320 piksler bredde.
 - Trykkflater er minst 24 × 24 piksler.
 
@@ -170,4 +170,4 @@ dialoger, språk, kontrast) krever fortsatt et menneske.
 - [ ] Bytt til nynorsk og engelsk og gjenta noen av punktene med passende VoiceOver-stemme.
 - [ ] Slå på «Mer kontrast» og «Reduser bevegelse» i Systeminnstillinger → Tilgjengelighet og se at
       appen følger etter.
-- [ ] Sett skriftstørrelsen til 28 px og se at ingenting blir utilgjengelig.
+- [ ] Sett tekststørrelsen til 28 px og se at ingenting blir utilgjengelig.

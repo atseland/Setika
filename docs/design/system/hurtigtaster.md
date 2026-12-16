@@ -1,6 +1,6 @@
 # Hurtigtaster
 
-Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten slik den plattformen skriver den: i menyer (`.snarvei`), verktøytips (`title`) og hjelpetekst (`.tast`). Tasten oppgis også i `aria-keyshortcuts`, med `Control` på Windows og Chromebook og `Meta` på Mac. `shortcut(kommando, plattform)` i `ui/src/shared/shortcuts.ts` gir alle tre, og er kilden til tabellen under.
+Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten slik den plattformen skriver den: i menyer (`.snarvei`), verktøytips (`title`) og hjelpetekst (`.tast`). Tasten oppgis også i `aria-keyshortcuts`, med `Control` på Windows og Chromebook og `Meta` på Mac. `shortcut(kommando, plattform)` i `ui/src/shared/shortcuts.ts` gir alle tre, og er kilden til tabellen under. Unntaket er Gi nytt navn og Dupliser, som virker på en valgt CAS-rad og står i `casRowKeys` (`ui/src/components/cas/CasRowExtras.tsx`).
 
 ## Regler
 
@@ -26,9 +26,8 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 | Hjelp og hurtigtaster … | F1 | ⇧⌘? | Søk+1 |
 | Angre | Ctrl+Z | ⌘Z | Ctrl+Z |
 | Gjør om | Ctrl+Y | ⇧⌘Z | Ctrl+Shift+Z |
-| Gi nytt navn … | F2 | ↩ | Søk+2 |
+| Gi nytt navn … | F2 | F2 | Søk+2 |
 | Dupliser | Ctrl+D | ⌘D | Ctrl+D |
-| Egenskaper … | Ctrl+I | ⌘I | Ctrl+I |
 | Slett | Delete | ⌫ | Alt+Backspace |
 | Kjør main.py | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
 | Stopp programmet | Ctrl + . | ⌘ + . | Ctrl + . |

@@ -119,10 +119,6 @@ fn no_message_sends_the_student_to_nsolve() {
         let messages: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         for (code, text) in messages.as_object().unwrap() {
-            // Navnet på knappen i eksporten er ikke en melding til eleven.
-            if code.starts_with("error.export.") {
-                continue;
-            }
             let text = text.as_str().unwrap();
             // `NLøsODE` er en annen kommando.
             let stripped = text.replace("NLøsODE", "").replace("NSolveODE", "");
@@ -153,13 +149,16 @@ fn both_names_keep_to_the_domain_of_the_function() {
     assert!(eval(&mut s, 2, "NLøs(T(x) = 20)", CasMode::Exact).0.starts_with("ERR"));
 }
 
-/// Knappen `NLøs` på en rad er `Løs` med svaret avrundet; den gir ikke et eget søk.
+/// Desimalsvar av en løsning fås med `Numerisk` (Ctrl+Enter) på en `Løs`-rad, eller på svaret
+/// til `Løs`-knappen. En bar likning i numerisk modus løses ikke.
 #[test]
-fn the_nsolve_button_is_solve_with_a_rounded_answer() {
+fn numeric_gives_the_solutions_as_decimals() {
     let mut s = crate::common::ten_digits();
-    let button = eval(&mut s, 1, "x^2 = 2", CasMode::NSolve).0;
-    assert_eq!(button, "x = -1.414213562 ∨ x = 1.414213562");
-    assert_eq!(answer(&["Numerisk(Løs(x^2 = 2))"]), button);
+    let decimals = "x = -1.414213562 ∨ x = 1.414213562";
+    assert_eq!(eval(&mut s, 1, "Løs(x^2 = 2)", CasMode::Numeric).0, decimals);
+    eval(&mut s, 2, "x^2 = 2", CasMode::Solve);
+    assert_eq!(eval(&mut s, 3, "$2", CasMode::Numeric).0, decimals);
+    assert!(!eval(&mut s, 4, "x^2 = 2", CasMode::Numeric).0.contains("1.414"));
 }
 
 #[test]
@@ -285,15 +284,15 @@ fn an_assumption_keeps_the_domain_of_the_function() {
     );
 }
 
-/// F5: `NLøs`-knappen er `Numerisk(Løs(…))`, og merknadene ser gjennom `Numerisk`.
+/// F5: `Løs`-rad i numerisk modus er `Numerisk(Løs(…))`, og merknadene ser gjennom `Numerisk`.
 #[test]
-fn the_nsolve_button_keeps_the_notes_of_solve() {
+fn numeric_keeps_the_notes_of_solve() {
     let mut s = crate::common::ten_digits();
-    let (text, note) = eval(&mut s, 1, "cos(x) = x", CasMode::NSolve);
-    assert_eq!(text, "x = 0.7390851332");
+    let (text, note) = eval(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric);
+    assert_eq!(text, "x = 0.739085133215");
     assert_eq!(note.as_deref(), Some("solve.approximate"));
-    assert_eq!(sign(&mut s, 1, "cos(x) = x", CasMode::NSolve), "approx");
-    let (text, note) = eval(&mut s, 2, "x^2 = -1", CasMode::NSolve);
+    assert_eq!(sign(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric), "approx");
+    let (text, note) = eval(&mut s, 2, "Løs(x^2 = -1)", CasMode::Numeric);
     assert_eq!(text, "{}");
     assert_eq!(note.as_deref(), Some("solve.noRealComplex"));
     // Skrevet som kommando gir det samme.
@@ -303,7 +302,7 @@ fn the_nsolve_button_keeps_the_notes_of_solve() {
     );
     assert_eq!(run(&["Numerisk(Løs(cos(x) = x))"]).1.as_deref(), Some("solve.approximate"));
     // Rediger raden til en annen likning: merknaden følger den nye likningen.
-    let (text, note) = eval(&mut s, 2, "x^2 = 2", CasMode::NSolve);
+    let (text, note) = eval(&mut s, 2, "Løs(x^2 = 2)", CasMode::Numeric);
     assert_eq!(text, "x = -1.414213562 ∨ x = 1.414213562");
     assert_eq!(note, None);
     assert!(s.cas_delete(2));

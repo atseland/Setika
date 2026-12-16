@@ -8,15 +8,16 @@ export const modes: CasMode[] = [
   "exact",
   "numeric",
   "keep",
+  "simplify",
   "factor",
   "expand",
   "solve",
-  "nSolve",
   "derivative",
   "integral",
 ];
 export const operations = [
   ...modes,
+  "limit",
   "substitute",
   "roots",
   "extrema",
@@ -31,7 +32,7 @@ const titles: Partial<Record<Operation, Key>> = {
   extrema: "work.extrema",
   intersections: "work.intersections",
   derivative: "analyze.derivative",
-  integral: "work.integral",
+  limit: "work.limit",
   table: "panel.table",
   regression: "panel.regression",
   protocol: "panel.protocol",
@@ -52,16 +53,17 @@ export const operationIcon = (id: Operation) =>
       protocol: "cas",
       derivative: "analysis",
       integral: "analysis",
+      limit: "analysis",
     }) as Partial<Record<Operation, string>>
   )[id] ?? "algebra";
 export function mathGroups(space: boolean): { title: Key; tools: string[] }[] {
   const groups: { title: Key; tools: Operation[] }[] = [
     {
       title: "work.algebra",
-      tools: ["exact", "numeric", "keep", "factor", "expand", "substitute"],
+      tools: ["exact", "numeric", "keep", "simplify", "factor", "expand", "substitute"],
     },
-    { title: "cas.mode.solve", tools: ["solve", "nSolve"] },
-    { title: "work.analysis", tools: ["derivative", "integral"] },
+    { title: "cas.mode.solve", tools: ["solve"] },
+    { title: "work.analysis", tools: ["derivative", "integral", "limit"] },
   ];
   if (!space)
     groups.push({

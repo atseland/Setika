@@ -63,11 +63,11 @@ pub fn export_cas_rows_markdown(
             CasMode::Exact => msg!("export.cas.exact"),
             CasMode::Numeric => msg!("export.cas.numeric"),
             CasMode::Solve => msg!("export.cas.solve"),
+            CasMode::Simplify => msg!("export.cas.simplify"),
             CasMode::Factor => msg!("export.cas.factor"),
             CasMode::Expand => msg!("export.cas.expand"),
             CasMode::Derivative => msg!("export.cas.derivative"),
             CasMode::Integral => msg!("export.cas.integral"),
-            CasMode::NSolve => msg!("export.cas.nSolve"),
             CasMode::Keep => msg!("export.cas.keep"),
         });
         let result = row.output.as_ref().map_or("", |o| o.text.as_str());

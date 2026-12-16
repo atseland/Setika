@@ -112,7 +112,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)"),
         ],
     )
-    .terms(&["domene", "domain"]),
+    .terms(&[
+        "domene", "domain", "toppunkt", "bunnpunkt", "botnpunkt", "maksimum", "minimum", "maximum",
+    ]),
     command(
         Category::Functions,
         &["Toppunkt", "LocalMaximum"],

@@ -44,6 +44,40 @@ export function chooseRow(row: number) {
   return true;
 }
 
+/** Høyresiden av `f(x) := …`, og av `f(x) = …` når `f` er radens funksjon; ellers teksten. */
+function withoutDefinition(text: string, name: string | undefined) {
+  const at = text.indexOf("=");
+  if (at < 0) return text;
+  const head = text.slice(0, at).replaceAll(" ", "");
+  const defines =
+    head.endsWith(":") || (!!name && head.startsWith(name + "(") && head.endsWith(")"));
+  return defines ? text.slice(at + 1).trim() : text;
+}
+
+/**
+ * «Grense …»: en kommandomal i inntastingen nederst, som «Integral …» i radmenyen; variabelen og
+ * verdien skriver eleven selv. Fra en lagret rad viser malen til funksjonen eller svaret (`$n`).
+ * Er raden redigert uten Enter, tas det redigerte uttrykket (uten `f(x) :=`), ellers ville
+ * grensen blitt regnet av det gamle.
+ */
+function fillLimit(ctx: CasCtx, row: number) {
+  const slot = casRows().at(row - 1);
+  if (!slot) {
+    // Det som alt står i inntastingen, blir uttrykket grensen tas av.
+    const typed = ctx.text(row).trim();
+    if (!typed || typed.startsWith("Grense(")) return ctx.fillComposer(typed ? "" : "Grense(");
+    ctx.setDraft(row, `Grense(${typed}; `);
+    return ctx.focusRow(row);
+  }
+  const object = rowObject(slot);
+  const name = (object?.kind === "function" && object.name) || undefined;
+  const usable = !slot.subtask && !slot.error && !slot.figure;
+  const source = ctx.changed(row)
+    ? withoutDefinition(ctx.text(row).trim(), name)
+    : (name ?? (usable ? "$" + row : undefined));
+  ctx.fillComposer(source ? `Grense(${source}; ` : "Grense(");
+}
+
 export function operate(ctx: CasCtx, op: Operation, row: number, first?: number) {
   if (op === "table" || op === "protocol") {
     setDrill(op);
@@ -59,6 +93,12 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number)
   }
   const slot = casRows().at(row - 1);
   const obj = rowObject(slot);
+  if (op === "limit") {
+    fillLimit(ctx, row);
+    setPendingOperation(undefined);
+    setGraphTarget(undefined);
+    return;
+  }
   const saved = !!slot && !ctx.changed(row);
   const graph = op === "roots" || op === "extrema" || op === "intersections";
   if (
@@ -90,8 +130,7 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number)
   else if (!saved) ctx.run(row, op, false);
   else if (op === "derivative" && obj?.kind === "function" && obj.name && app() === "cas")
     derive(ctx, obj);
-  else if ((op === "solve" || op === "nSolve") && slot.input.includes("=") && !slot.defines)
-    ctx.append("$" + row, op);
+  else if (op === "solve" && slot.input.includes("=") && !slot.defines) ctx.append("$" + row, op);
   else ctx.next(row, op);
   setPendingOperation(undefined);
   setGraphTarget(undefined);

@@ -25,7 +25,7 @@ import { takeSettingsTab, type SettingsTab } from "../../state/commands";
 import { chooseTheme, theme, THEMES, type Theme } from "../../state/theme";
 import DecimalInput from "../math/DecimalInput";
 import Dialog from "../common/Dialog";
-import { nearestTextStep, Segment, Switch, TEXT_STEPS } from "../view/ViewMenu";
+import { Segment, Switch } from "../view/ViewMenu";
 import { ariaBool } from "../../shared/aria";
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
@@ -472,18 +472,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       <div data-math-font={mathFont()} class="math-preview">
         <Formula latex={"x = 1 \\pm \\sqrt{3}"} />
       </div>
-      <Segment<number>
-        label="view.textSize"
-        value={nearestTextStep(chosenFont())}
-        options={[
-          [TEXT_STEPS[0], t("view.size.normal")],
-          [TEXT_STEPS[1], t("view.size.large")],
-          [TEXT_STEPS[2], t("view.size.largest")],
-        ]}
-        onChange={setChosenFont}
-      />
       <Choice
-        label={t("prefs.fontSize")}
+        label={t("view.textSize")}
         value={chosenFont()}
         options={FONT_SIZES.map((v) => [v, `${v} px`])}
         onChange={setChosenFont}

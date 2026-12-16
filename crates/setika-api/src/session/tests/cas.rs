@@ -67,7 +67,10 @@ fn rows_have_a_local_scope() {
     assert_eq!(next(&mut s, "$3 + 1/3", CasMode::Exact), "37/3");
     assert_eq!(next(&mut s, "f", CasMode::Derivative), "6*x");
     assert_eq!(next(&mut s, "x^2 = $3", CasMode::Solve), "x = -2*sqrt(3) ∨ x = 2*sqrt(3)");
-    assert_eq!(next(&mut s, "x^2 = 2", CasMode::NSolve), "x = -1.414213562 ∨ x = 1.414213562");
+    assert_eq!(
+        next(&mut s, "Løs(x^2 = 2)", CasMode::Numeric),
+        "x = -1.414213562 ∨ x = 1.414213562"
+    );
     assert_eq!(next(&mut s, "x^2 - a^2", CasMode::Factor), "(x - 3)*(x + 3)");
     assert_eq!(next(&mut s, "(x + 1)^2", CasMode::Expand), "x^2 + 2*x + 1");
     assert_eq!(next(&mut s, "x^2", CasMode::Integral), "x^3/3");
@@ -239,7 +242,7 @@ fn rows_and_symbolic_objects_survive_saving() {
     let mut s = session();
     ok(&mut s, "f(x) = x^3");
     ok(&mut s, "Derivative(f)");
-    next(&mut s, "x^2 = 2", CasMode::NSolve);
+    next(&mut s, "x^2 = 2", CasMode::Solve);
     next(&mut s, "1 + 1", CasMode::Keep);
     next(&mut s, "q(x) := x + 1", CasMode::Exact);
     row(s.cas_show(5, true));
