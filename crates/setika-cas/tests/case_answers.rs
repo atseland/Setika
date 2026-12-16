@@ -89,3 +89,41 @@ fn full_cases_for_one_equation_need_exactly_one_parameter() {
         "{{x = (1 - 2*b)/(a - b), y = (2*a - 1)/(a - b)} når a ≠ b, x = 2 - y når a = 1/2 og b = 1/2, {} når a = b og b ≠ 1/2}"
     );
 }
+
+/// E35 (2): det generelle svaret med betingelser har også tilfellet der likningen gjelder for
+/// alle verdier av den ukjente, ellers ser `x = 0` ut som hele svaret når `a = b = 0`.
+#[test]
+fn the_case_where_every_value_solves_the_equation_is_kept() {
+    assert_eq!(
+        text("Løs(a x^2 + b x = 0; x)"),
+        "{x = 0, x = -b/a når a ≠ 0, x ∈ ℝ når a = 0 og b = 0}"
+    );
+    // To tilfeller der alle verdier løser likningen, hver for seg.
+    assert_eq!(
+        text("Løs(a b x^2 + c x = 0; x)"),
+        "{x = 0, x = -c/(a*b) når a ≠ 0 og b ≠ 0, x ∈ ℝ når a = 0 og c = 0, x ∈ ℝ når b = 0 og c = 0}"
+    );
+    assert_eq!(
+        text("Løs((a - 1) x^2 + (b - 2) x = 0; x)"),
+        "{x = 0, x = (2 - b)/(a - 1) når a ≠ 1, x ∈ ℝ når a = 1 og b = 2}"
+    );
+    // Uendret: gjelder ingen rot der, sier betingelsene alt (formelen står uten flere tilfeller),
+    // et konstantledd utelukker tilfellet, og lineær med én parameter drøftes som før.
+    assert_eq!(text("Løs(a x = b; x)"), "{x = b/a når a ≠ 0}");
+    assert_eq!(text("Løs(a x^2 = 0; x)"), "{x = 0 når a ≠ 0}");
+    assert_eq!(text("Løs(x^2 + a x = 0; x)"), "x = 0 ∨ x = -a");
+    assert_eq!(text("Løs(a x = 0; x)"), "{x = 0 når a ≠ 0, x ∈ ℝ når a = 0}");
+}
+
+/// E35 (2): `Bytt` i et svar der én gren sier at alle verdier løser likningen, gir den grenen.
+#[test]
+fn substituting_into_the_identity_case_gives_all_values() {
+    let solved = answer("Løs(a x^2 + b x = 0; x)");
+    let replaced = eval_command(
+        "Bytt",
+        &[solved, parse("a = 0").unwrap(), parse("b = 0").unwrap()],
+        Mode::Exact,
+    )
+    .unwrap();
+    assert_eq!(display_text(&replaced), "{x ∈ ℝ}");
+}
