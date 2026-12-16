@@ -369,6 +369,11 @@ pub(crate) fn plane_exact_value(
     if !matches!(object.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line) {
         return None;
     }
+    if object.kind == ObjectKind::Point3
+        && let Some(point) = sphere_crossing(c, object)
+    {
+        return cas.simplify(&point);
+    }
     let form = plane_form(c, object)?;
     // Et punkt som er dratt eller klikket står med tallene i figuren, ikke som brøker: bare hele
     // tall og brøker skrevet som `a/b` gir eksakt svar.
@@ -383,6 +388,78 @@ pub(crate) fn plane_exact_value(
         point => cas.simplify(point)?,
     };
     Some(exact)
+}
+
+/// Et skjæringspunkt mellom en linje og en kule som er skrevet inn med hele tall og brøker, som
+/// uttrykk motoren regner eksakt med (E61 (2)): `P + t·v` der `t` løser `|P + t·v - M|² = r²`.
+/// Av de to røttene velges den som gir punktet i figuren.
+fn sphere_crossing(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
+    let Built::Expression(Expr::Call { name, args }) = &object.definition else { return None };
+    let intersect = commands::named(name).any(|r| {
+        matches!(r.op, Op::Space(SpaceOp::Intersect) | Op::Construction { tag: "Intersection", .. })
+    });
+    let (a, b) = match args.as_slice() {
+        [a, b] | [a, b, _] if intersect => (space_form(c, a, 8)?, space_form(c, b, 8)?),
+        _ => return None,
+    };
+    if !(only_whole_numbers(&a) && only_whole_numbers(&b)) {
+        return None;
+    }
+    let line = |e: &Expr| match e {
+        Expr::Call { name, args }
+            if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Line)) =>
+        {
+            match args.as_slice() {
+                [Expr::Tuple(p), Expr::Tuple(q)] if p.len() == 3 && q.len() == 3 => Some((
+                    p.clone(),
+                    p.iter()
+                        .zip(q)
+                        .map(|(p, q)| Expr::binary(Sub, q.clone(), p.clone()))
+                        .collect::<Vec<_>>(),
+                )),
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    let ((Some(l), Some(s), _, _) | (_, _, Some(l), Some(s))) =
+        (line(&a), sphere_parts(&b), line(&b), sphere_parts(&a))
+    else {
+        return None;
+    };
+    let ((p, v), (center, radius)) = (l, s);
+    let Expr::Tuple(m) = center else { return None };
+    let bin = |op, x: Expr, y: Expr| Expr::binary(op, x, y);
+    let dot = |x: &[Expr], y: &[Expr]| {
+        x.iter().zip(y).map(|(x, y)| bin(Mul, x.clone(), y.clone())).reduce(|s, t| bin(Add, s, t))
+    };
+    let w: Vec<Expr> = p.iter().zip(&m).map(|(p, m)| bin(Sub, p.clone(), m.clone())).collect();
+    let qa = dot(&v, &v)?;
+    let qb = bin(Mul, Expr::int(2), dot(&v, &w)?);
+    let qc = bin(Sub, dot(&w, &w)?, bin(Mul, radius.clone(), radius));
+    let disc = bin(
+        Sub,
+        bin(Mul, qb.clone(), qb.clone()),
+        bin(Mul, Expr::int(4), bin(Mul, qa.clone(), qc)),
+    );
+    let root = Expr::call("sqrt", vec![disc]);
+    let neg_b = Expr::unary(setika_expr::UnaryOp::Neg, qb);
+    let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(target)) = &object.value else {
+        return None;
+    };
+    [bin(Sub, neg_b.clone(), root.clone()), bin(Add, neg_b, root)].into_iter().find_map(|top| {
+        let t = bin(Div, top, bin(Mul, Expr::int(2), qa.clone()));
+        let point: Vec<Expr> = p
+            .iter()
+            .zip(&v)
+            .map(|(p, v)| bin(Add, p.clone(), bin(Mul, t.clone(), v.clone())))
+            .collect();
+        let near = point.iter().zip([target.x, target.y, target.z]).all(|(e, want)| {
+            c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
+        });
+        near.then_some(Expr::Tuple(point))
+    })
 }
 
 fn written_space_point(arg: &Expr) -> bool {

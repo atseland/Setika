@@ -546,3 +546,25 @@ fn distances_to_spheres() {
     let inside = ["A := (0, 0, 0)", "B := (1, 0, 0)", "s := Linjestykke(A, B)", "k := Kule(A, 3)"];
     assert_eq!(last(&[&inside[..], &["Avstand(s, k)"]].concat()), "2");
 }
+
+/// E61 (2): skjæringspunktene mellom en skrevet linje og kule er eksakte, også med navn på
+/// objektene, og hvert punkt får sin egen rot.
+#[test]
+fn a_line_meets_a_sphere_in_exact_points() {
+    let lines = |rows: &[&str]| {
+        let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+        let mut last = None;
+        for t in rows {
+            last = Some(put(&mut s, t));
+        }
+        last.unwrap().result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        lines(&["Skjæring(Linje((0, 0, 0), (1, 1, 1)), Kule((0, 0, 0), 1))"]),
+        ["A = (-sqrt(3)/3, -sqrt(3)/3, -sqrt(3)/3)", "B = (sqrt(3)/3, sqrt(3)/3, sqrt(3)/3)"]
+    );
+    assert_eq!(
+        lines(&["l := Linje((1, 0, 0), (1, 1, 0))", "k := Kule((0, 0, 0), 2)", "Skjæring(k, l)"]),
+        ["A = (1, -sqrt(3), 0)", "B = (1, sqrt(3), 0)"]
+    );
+}

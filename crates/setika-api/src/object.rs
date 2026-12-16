@@ -366,7 +366,12 @@ pub(crate) fn dto_with(
             decimal_value(object),
         ),
         None => {
-            exact_expr = engine::exact_value(c, object, cas);
+            // Skjæringspunktene mellom en skrevet linje og kule er eksakte (E61 (2)).
+            exact_expr = engine::exact_value(c, object, cas).or_else(|| {
+                (object.kind == Kind::Point3)
+                    .then(|| crate::cas::rows::plane_exact_value(c, object, cas))
+                    .flatten()
+            });
             (exact_expr.as_ref().map(engine::shown), decimal_value(object))
         }
     };
