@@ -321,10 +321,11 @@ Histogrammet viser frekvens delt på klassebredde og sentrerer intervallene unde
 For ikke-negative heltallsgrenser bruker Excel-eksporten en hjelpetabell med fem punkter
 per klasse, et arealdiagram med datoakse og en usynlig linjeserie for etikettene i midten.
 Andre grenser gir et bilde. De andre diagramtypene blir redigerbare Excel-diagrammer.
-Aksenavn med enhet og tallene følger med: som dataetiketter knyttet til cellene (i sektor prosenten
-fra skjermen som fast tekst, så avrundingen blir lik; den endres ikke om dataene endres i Excel),
+Aksenavn med enhet og tallene følger med: som dataetiketter knyttet til cellene (i sektor regner Excel
+prosenten selv, med dokumentets antall desimaler, så den stemmer etter at dataene er endret der),
 i histogrammet som faste etiketter over søylene med «Tall på søylene: …» som tittel under x-aksen,
-og tegnet inn i bildet.
+og tegnet inn i bildet. Bildet har ingen tallskala, så søylene der har alltid frekvenstettheten,
+eller frekvensen når den er valgt med «Vis verdier».
 
 Agentens forslag for import er innholdet på første ark fra den aktive cellen. Formler som
 ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering importeres ikke.

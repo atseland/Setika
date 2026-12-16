@@ -3,7 +3,7 @@ use super::{Align, CellRef, CellValue, ChartView, MAX_BLOCK, Sheet, charts};
 use crate::{ErrorDto, Session};
 use calamine::{DataRef, Reader, Xlsx};
 use rust_xlsxwriter::*;
-use skolecas_expr::{Message, msg};
+use skolecas_expr::{Message, format::Precision, msg};
 use skolecas_geo::Construction;
 use std::{collections::BTreeMap, io::Cursor};
 
@@ -287,9 +287,8 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
     Ok((book.save_to_buffer()?, notice))
 }
 
-/// «Vis verdier» på et vanlig diagram. Tallene følger cellene (kildeformatet). I sektor er
-/// prosenten regnet ut og avrundet etter dokumentet, som et talformat i Excel ikke kan gjengi
-/// (gjeldende siffer, standardform), så etiketten fra skjermen skrives som fast tekst. Radene som
+/// «Vis verdier» på et vanlig diagram. Tallene følger cellene (kildeformatet), og i sektor regner
+/// Excel prosenten selv, så etikettene stemmer også etter at dataene er endret der. Radene som
 /// ikke er med i diagrammet på skjermen, får ingen etikett.
 fn value_labels(
     series: &mut ChartSeries,
@@ -305,7 +304,7 @@ fn value_labels(
     };
     let mut label = ChartDataLabel::new();
     if d.kind == "pie" {
-        label.show_percentage();
+        label.show_percentage().set_num_format(percent_format(d));
     } else {
         label.show_value();
     }
@@ -314,14 +313,10 @@ fn value_labels(
     }
     let first = sources[0].row();
     let labels = (first..=chart.last.row())
-        .map(|row| match sources.iter().position(|s| s.row() == row) {
-            Some(i) if d.kind == "pie" => {
-                let mut one = ChartDataLabel::new();
-                one.set_value(d.value_labels[i][0].as_str());
-                one
-            }
-            Some(_) => label.clone(),
-            None => {
+        .map(|row| {
+            if sources.iter().any(|s| s.row() == row) {
+                label.clone()
+            } else {
                 let mut hidden = ChartDataLabel::new();
                 hidden.set_hidden();
                 hidden
@@ -329,6 +324,23 @@ fn value_labels(
         })
         .collect::<Vec<_>>();
     series.set_data_label(&label).set_custom_data_labels(&labels);
+}
+
+/// Talformatet til sektorprosenten: dokumentets antall desimaler. Gjeldende siffer og standardform
+/// kan ikke uttrykkes i et desimalformat; da brukes flest desimaler blant tallene på skjermen.
+fn percent_format(d: &ChartView) -> String {
+    let places = match crate::format::precision() {
+        Precision::Decimals(digits) => usize::from(digits.min(15)),
+        _ => d
+            .value_labels
+            .iter()
+            .filter(|label| !label[0].contains('·'))
+            .filter_map(|label| label[0].trim_end_matches('%').split_once('.'))
+            .map(|(_, fraction)| fraction.len())
+            .max()
+            .unwrap_or(0),
+    };
+    if places == 0 { "0%".to_owned() } else { format!("0.{}%", "0".repeat(places)) }
 }
 
 fn insert(ws: &mut Worksheet, d: &ChartView, graph: &mut Chart) -> Result<(), XlsxError> {
@@ -552,7 +564,7 @@ mod tests {
         // Raden uten verdi er ikke med på skjermen og har ingen etikett her.
         assert!(column.contains("<c:delete val=\"1\"/>"), "{column}");
         let pie = xml(4);
-        assert!(pie.contains("<a:t>33.333%</a:t>") && pie.contains("<a:t>66.667%</a:t>"), "{pie}");
+        assert!(pie.contains("<c:showPercent val=\"1\"/>") && pie.contains("0.000%"), "{pie}");
         let histogram = xml(2);
         assert!(histogram.contains("Tall på søylene: frekvens"), "{histogram}");
         assert_eq!(histogram.matches("<c:ser>").count(), 3, "{histogram}");
@@ -560,16 +572,17 @@ mod tests {
         assert!(!plain.contains("showVal val=\"1\""), "{plain}");
     }
 
-    /// Sektorprosenten i Excel er den samme som på skjermen, også med gjeldende siffer og
-    /// standardform, som et talformat ikke kan gjengi.
+    /// Excel regner sektorprosenten selv; formatet har dokumentets desimaler, og med gjeldende
+    /// siffer så mange som skjermen viser.
     #[test]
-    fn pie_percent_in_excel_is_rounded_like_the_screen() {
+    fn pie_percent_in_excel_is_computed_with_the_documents_decimals() {
         use skolecas_doc::{Rounding, RoundingMode};
-        for (cells, mode, digits, wanted) in [
-            ("a\t14\nb\t86", RoundingMode::SignificantFigures, 1, ["10%", "90%"]),
-            ("a\t14\nb\t86", RoundingMode::Decimals, 0, ["14%", "86%"]),
-            ("a\t1\nb\t2", RoundingMode::Decimals, 1, ["33.3%", "66.7%"]),
-            ("a\t1\nb\t999999", RoundingMode::Decimals, 3, ["1·10^-4%", "100%"]),
+        for (cells, mode, digits, format) in [
+            ("a\t14\nb\t86", RoundingMode::Decimals, 0, "0%"),
+            ("a\t1\nb\t2", RoundingMode::Decimals, 1, "0.0%"),
+            ("a\t1\nb\t1", RoundingMode::Decimals, 3, "0.000%"),
+            ("a\t14\nb\t86", RoundingMode::SignificantFigures, 1, "0%"),
+            ("a\t1\nb\t2", RoundingMode::SignificantFigures, 3, "0.0%"),
         ] {
             let mut s = Session::new();
             let mut settings = s.settings();
@@ -584,33 +597,55 @@ mod tests {
             })
             .unwrap();
             let _format = s.format_scope();
-            assert_eq!(charts::views(s.construction())[0].value_labels, wanted.map(|w| vec![w]));
             let mut zip =
                 zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap().0)).unwrap();
             let mut xml = String::new();
             zip.by_name("xl/charts/chart1.xml").unwrap().read_to_string(&mut xml).unwrap();
-            for text in wanted {
-                assert!(xml.contains(&format!("<a:t>{text}</a:t>")), "{text}: {xml}");
-            }
+            assert!(xml.contains("<c:showPercent val=\"1\"/>"), "{xml}");
+            assert!(xml.contains(&format!("formatCode=\"{format}\"")), "{format}: {xml}");
+            // Ingen fast tekst som blir stående når dataene endres i Excel.
+            assert!(!xml.contains("<a:t>"), "{xml}");
         }
     }
 
-    /// Bildet for grenser Excel ikke kan vise, tegner også tallene.
+    /// Bildet for grenser Excel ikke kan vise, har ingen tallskala, så søylene har alltid et tall,
+    /// også i en søyle som er smalere enn tallet.
     #[test]
-    fn histogram_picture_draws_the_values() {
-        let png = |show_values| {
+    fn histogram_picture_always_has_numbers_on_the_bars() {
+        let picture = |cells: &str, show_values: bool| {
             let mut s = Session::new();
-            s.sheet_paste("A1", "[0.5, 5>\t10\n[5, 15>\t10").unwrap();
+            s.sheet_paste("A1", cells).unwrap();
             s.add_chart(ChartArgs {
                 range: "A1:B2".into(),
                 kind: "histogram".into(),
                 show_values,
+                frequency: true,
+                value_note: "Tall på søylene: frekvens".into(),
                 ..ChartArgs::default()
             })
             .unwrap();
-            crate::render::raster::histogram(&charts::views(s.construction())[0]).unwrap()
+            let bytes = crate::render::raster::histogram(&charts::views(s.construction())[0]);
+            tiny_skia::Pixmap::decode_png(&bytes.unwrap()).unwrap()
         };
-        assert_ne!(png(true), png(false));
+        // Pikselradene: rett over den høyeste søylen, og nederst der merkingen står.
+        let ink = |p: &tiny_skia::Pixmap, rows: std::ops::Range<u32>| -> Vec<bool> {
+            rows.flat_map(|y| (0..640).map(move |x| (x, y)))
+                .map(|(x, y)| p.pixel(x, y).unwrap().red() < 200)
+                .collect()
+        };
+        let cells = "[0.5, 5>\t10\n[5, 15>\t10";
+        let (plain, chosen) = (picture(cells, false), picture(cells, true));
+        for p in [&plain, &chosen] {
+            assert!(ink(p, 52..66).contains(&true), "mangler tall på søylen");
+        }
+        // Med «Vis verdier» står frekvensen der tettheten sto, og bildet sier det.
+        assert_ne!(ink(&plain, 52..66), ink(&chosen, 52..66));
+        assert!(!ink(&plain, 346..360).contains(&true));
+        assert!(ink(&chosen, 346..360).contains(&true));
+        let narrow = "[0, 0.5>\t10\n[0.5, 1000>\t10";
+        for show_values in [false, true] {
+            assert!(ink(&picture(narrow, show_values), 52..66).contains(&true), "{show_values}");
+        }
     }
 
     #[test]
