@@ -4,6 +4,19 @@ En Windows 11-VM på hermes, for å teste SkoleCAS i WebView2 på ekte x64-Windo
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Kontroll 2026-12-16 (W41): E68 trang flate
+
+App fra main 3a2f5a54 ([run 49783542440](https://github.com/atseland/SkoleCAS/actions/runs/49783542440)), kjørt av orkestratoren med `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJERMBILDER=1`.
+
+| Skjerm | Skalering | Nettside (CSS) | App-tester | Regnearket (skjermbildet av hele skjermen) |
+|---|---|---|---|---|
+| 1280 × 800 | 125 % | 1008 × 536 | 43 av 44, 1 hoppet over (bare Mac) | rad 2 til 8 hele (7 rader, før W41 5), vannrett rullefelt synlig; «Fil»-menyen i stedet for import og eksport |
+| 1360 × 768 | 125 % | 1072 × 511 | 43 av 44, 1 hoppet over (bare Mac) | dokumentnavnet på én linje med «Ikke lagret» under |
+
+- Ved 1008 × 536 er topplinjen kompakt som før W41: «Ikke lagret» står bare for skjermlesere.
+- Skjermbildet av selve nettsiden (`ui-review/12-regneark.png`, 1008 × 536) er klippet i bunnen og viser færre rader enn vinduet; tell rader i `*-skjerm.png`.
+- Skjermbildene og loggene ligger i `<git-common-dir>/testkjor/skala/w41-1280x800-125/`, `w41-1360x768-125/` og `w41-*.log`.
+
 ## Kontroll 2026-12-15 (W33): E69 rettet
 
 App fra cb57d322 ([run 49637342039](https://github.com/atseland/SkoleCAS/actions/runs/49637342039), gren `t3/e69-brede-rader-webview2-skala`). `pdf.test.mjs` består ved 1280 × 800 og 1360 × 768 med 125 %, og alle 36 app-tester består ved 1280 × 800 med 125 %.
