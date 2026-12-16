@@ -250,6 +250,11 @@ pub(crate) fn walk(
                 return Ok(());
             }
             if state.by_name(name).is_err() && distributions::is_call(name, args.len()) {
+                // Et tall der `kumulativ` står, gir samme melding som i CAS (E24).
+                let command = setika_num::distribution_command(name);
+                if let Some(message) = command.and_then(|c| c.flag_error(name, args)) {
+                    return Err(invalid(message));
+                }
                 for (position, arg) in args.iter().enumerate() {
                     // `sann` på plassen til `kumulativ` er ikke et objektnavn.
                     let flag = distributions::flag_argument(name, position, arg)
