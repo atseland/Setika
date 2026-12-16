@@ -52,7 +52,7 @@ Kode til venstre og kjøring til høyre, 50/50. Kjørestripen (Kjør, Stopp, sta
 kjøringsfeltet, der resultatet kommer.
 
 ```
-┌ Setika-linje: appvelger · Arkiv · språk · tema ──────────────────────────┐
+┌ Setika-linje: appvelger · Arkiv · språk · tema ────────────────────────────┐
 ├──────────────────────────────────┬─────────────────────────────────────────┤
 │ kast.py · Lagret            Aa ⋯ │ [▶ Kjør  Ctrl+↵] [■ Stopp]    ✓ Ferdig  │
 ├──────────────────────────────────╫─────────────────────────────────────────┤

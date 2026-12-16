@@ -31,32 +31,32 @@ Kommandospråket er vårt eget (norsk + engelske aliaser), men skal være kjent 
 
 ```
 crates/
-  setika-expr     Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
+  setika-expr       Lexer, parser, AST, pretty-print (tekst + LaTeX), den felles evaluatoren,
                     tallformateringen, meldingskodene, kommandoregisteret og utmultipliseringen av
                     polynomer med flyttallskoeffisienter.
-  setika-num      Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
+  setika-num        Numerikk: adaptiv funksjonssampling m/ diskontinuiteter, implisitte kurver,
                     rotfinning (ett søk: `roots_in_checked`), numerisk integrasjon, differensiallikninger,
                     regresjon, statistikk (`summarize`: den ene flyttallsregningen for Sum, Maks, Snitt,
                     Median, kvartiler m.fl., og `exact`: nøyaktige summer for regnearket) og
                     sannsynlighetsfordelinger (`interval`: haler, kvantiler og standardgrenser for
                     sannsynlighetspanelet) og brøker med liten nevner (`fraction`).
-  setika-cas      Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
+  setika-cas        Symbolsk motor: eksakte rasjonale tall (num-bigint/num-rational), forenkle,
                     expand, faktoriser, løs, derivere, integrere, grenser, summer, ODE og matriser.
                     `reduce` er den eksakte regningen for Sum, Produkt, Min, Maks, Snitt, Median,
                     kvartiler, varians og standardavvik av flere ledd.
                     Numerisk fallback går gjennom setika-num.
-  setika-sheet    Regneark: celler, referanser, formler og omregning.
-  setika-space    3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
-  setika-geo      Geometrikjernen og objektmodellen: objektgraf (DAG) med avhengigheter,
+  setika-sheet      Regneark: celler, referanser, formler og omregning.
+  setika-space      3D: flater, kurver og 3D-geometri med tegnelister for 3D-visningen.
+  setika-geo        Geometrikjernen og objektmodellen: objektgraf (DAG) med avhengigheter,
                     konstruksjonsverktøy, drag, angre/gjør om. Eier også regnearket og 3D-objektene
                     i et dokument. `simplify`: linjeforenkling (Douglas–Peucker) av polylinjer.
-  setika-doc      Dokumentmodell og lagring i eget format (.setika = zip med JSON), grenser for
+  setika-doc        Dokumentmodell og lagring i eget format (.setika = zip med JSON), grenser for
                     filinnhold, sikker skriving og listen over nylige filer.
-  setika-api      Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
+  setika-api        Serde-DTO-er, fasaden `Session`, appverten `Host` og kommandotolken `rpc`.
                     Lager tegnelistene og eksportene (SVG, PNG, GIF, Markdown, CSV). Svaret
                     på `draw_list` sendes med forenklede kurver (`draw::slim`); eksport,
                     spor og skjermleser bruker de fulle.
-  setika-web      Motoren som WebAssembly for webappen (wasm-bindgen): `call` og `call_file` over
+  setika-web        Motoren som WebAssembly for webappen (wasm-bindgen): `call` og `call_file` over
                     JSON rundt `setika_api::rpc`. Se «Webappen» under.
 src-tauri/          Tauri-appen: motortråd, vindu, filvelgere og meny rundt `setika_api::rpc`,
                     PDF-utskrift (`pdf.rs`), eksamenspolicy og Python-selvtesten.
