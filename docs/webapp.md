@@ -267,7 +267,9 @@ En WKWebView uten global `SharedArrayBuffer` (som i Tauri, [python-spike-tauri.m
 ble ikke sett her. Det er prøvd i Chromium med `SharedArrayBuffer` slettet: før rettingen lot motoren
 seg ikke laste, nå brukes delt WebAssembly-minne, og avbryt virker (`web.test.mjs`).
 
-**Hva Setika gjør under SEB** (SEB kjennes på `window.SafeExamBrowser`, `ui/src/shared/seb.ts`):
+**Hva Setika gjør under SEB.** SEB kjennes på `window.SafeExamBrowser`, som bare den moderne
+WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user agent, som begge får
+(`customSEBUserAgent`) **[kode]** (`ui/src/shared/seb.ts`):
 
 - **Reload og Cmd+R** gir arbeidet tilbake, som en omlasting (se «Samme adresse på nytt»). SEB kaller
   `load(url)`, ikke `reload` (`SEBAbstractModernWebView.swift`) **[kode]**.
@@ -315,6 +317,9 @@ useTemporaryDownUploadDirectory NO    (standard; en midlertidig mappe slettes av
 browserWindowAllowReload        YES
 URLFilterEnable                 NO    (eller prøv nedlasting med filteret før eksamen)
 ```
+
+Avslutt SEB (eller start en ny økt) mellom to elever: i samme kjørende økt gir Reload og «Back to
+Start» den forrige elevens arbeid.
 
 Prøv hele løypa (skriv, Lagre, Åpne, Reload) i den oppsatte SEB-en før elevene får den.
 

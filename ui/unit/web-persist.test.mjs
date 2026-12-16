@@ -183,9 +183,15 @@ describe("lukket fane og omlasting", () => {
   });
 
   // H8: SEB tømmer sessionStorage, men ikke IndexedDB, mellom to elever.
-  it("under Safe Exam Browser tilbys ingen andre faners kopier", async () => {
+  it.each([
+    ["window.SafeExamBrowser", () => vi.stubGlobal("SafeExamBrowser", {})],
+    [
+      "bare user agent (gammel WebView)",
+      () => vi.stubGlobal("navigator", { locks, userAgent: "Mozilla/5.0 SEB/3.7" }),
+    ],
+  ])("under Safe Exam Browser tilbys ingen andre faners kopier: %s", async (_, asSeb) => {
     await (await working("a")).crash();
-    vi.stubGlobal("SafeExamBrowser", {});
+    asSeb();
     const page = await load();
     assert.deepEqual([page.orphans, page.removed], [[], 0]);
     assert.deepEqual(await titles(), ["a"]);
