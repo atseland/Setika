@@ -716,7 +716,9 @@ så lagring, angring og navnebytte følger med.
   ett angresteg (`Construction::remember_document_in_last_step`). Har oppgaven 2D-objekter fra før
   (`Session::has_plane_figures`), står valgene. Regresjonens «Kopier til grafikk» følger samme regel:
   `stats_to_graphics` svarer med `shared`, og grensesnittet lar da målestokken stå. Histogrammet får bildeteksten som objektetikett, og
-  `render/draw.rs` `caption` plasserer den for strekfigurer. Linjediagrammet er koblet til
+  `render/draw.rs` `caption` plasserer den for strekfigurer: ved det høyeste synlige punktet, til
+  høyre for y-aksen når teksten får plass der, og ikke når y-aksen har samme navn
+  (`drop_captions_repeating_the_axis`, agentens valg). Linjediagrammet er koblet til
   cellene, histogrammet er en kopi ([besvarelse.md](besvarelse.md) «Diagrammer og Excel»).
 - **Ja/nei-svar** (`ErParallell`, `ErVinkelrett`) er tallet 1 eller 0, vist som sann/usann.
 - **`Normal`** står i registeret to ganger og tolkes etter argumentene: med tall er det
@@ -766,8 +768,14 @@ så lagring, angring og navnebytte følger med.
   stående. `compute::point_on` og `compute::project_on` er inngangen for alle bærere; de som
   trenger tilstanden (graf) og de som bare trenger verdien (kurver) skilles der. Tangentverktøyet
   på en graf (`tools/build.rs`) legger inn kommandoen `Tangent(punkt, f)` (CAS-motoren), så linjen
-  følger både punktet og funksjonen. Animasjon og `GeometriskSted` med driver på en graf finnes ikke
-  ([gjenstar.md](gjenstar.md) E21).
+  følger både punktet og funksjonen. Krymper definisjonsmengden forbi punktet, står det ved
+  nærmeste ende (`graph::point_at`, samme regel som draing); `x` beholdes, så punktet går tilbake når
+  mengden blir stor nok igjen. Punktet kan animeres og drive `GeometriskSted`
+  (`graph::span`): animasjonen går mellom endene av en lukket definisjonsmengde, ellers over
+  utsnittet; stedet går over en lukket mengde, ellers over hele tallinja fra enden (`Domain::Positive`)
+  eller fra null (`Domain::Unbounded`), så det ikke avhenger av utsnittet. Implisitte kurver bærer
+  ikke punkter, og tangent fra et punkt utenfor grafen finnes ikke ([gjenstar.md](gjenstar.md) E21).
+  Valgene i E21 (1) og (4) er agentens (spor geo 2026-12-16).
 
 - **Geometrisk sted** (`Definition::Locus`, `setika_geo::locus`) regnes ut av geometrikjernen og
   lagres som polylinjer i verdien. Samplingen skjer i en kladd med bare det punktet bygger på, med
