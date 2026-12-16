@@ -99,3 +99,14 @@ fn a_list_command_with_the_wrong_arguments_is_an_error_never_a_call_left_as_writ
     // Et navn brukeren har definert selv, er ikke kommandoen.
     assert_eq!(run_rows(&["Sorter(a, b, c) := a + b + c", "Sorter(1, 2, 3)"]), "6");
 }
+
+/// `sum` og `product` er oppsummeringene `Sum` og `Produkt` (A3), også med ukjente: kravene i
+/// leddene følger med inn i `Løs` (E43), og en funksjon får samme forskrift.
+#[test]
+fn lowercase_sum_and_product_are_the_summaries() {
+    assert_eq!(run_rows(&["Løs(sum(x/x, x) = 1; x)"]), "{}");
+    assert_eq!(run_rows(&["Løs(sum(x/x, x) = 3; x)"]), "x = 2");
+    assert_eq!(run_rows(&["Løs(product(x/x, x) = 0; x)"]), "{}");
+    assert_eq!(run_rows(&["f(x) := sum(x, 1)"]), "f(x) = x + 1");
+    assert_eq!(run_rows(&["h(x) := max(x, 1)"]), "h(x) = max(x, 1)");
+}
