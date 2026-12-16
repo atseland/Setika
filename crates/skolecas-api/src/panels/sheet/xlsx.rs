@@ -287,9 +287,10 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
     Ok((book.save_to_buffer()?, notice))
 }
 
-/// «Vis verdier» på et vanlig diagram. Tallene følger cellene (kildeformatet); i sektor står
-/// prosenten med like mange desimaler som på skjermen. Radene som ikke er med i diagrammet
-/// på skjermen, får ingen etikett.
+/// «Vis verdier» på et vanlig diagram. Tallene følger cellene (kildeformatet). I sektor er
+/// prosenten regnet ut og avrundet etter dokumentet, som et talformat i Excel ikke kan gjengi
+/// (gjeldende siffer, standardform), så etiketten fra skjermen skrives som fast tekst. Radene som
+/// ikke er med i diagrammet på skjermen, får ingen etikett.
 fn value_labels(
     series: &mut ChartSeries,
     d: &ChartView,
@@ -315,12 +316,8 @@ fn value_labels(
     let labels = (first..=chart.last.row())
         .map(|row| match sources.iter().position(|s| s.row() == row) {
             Some(i) if d.kind == "pie" => {
-                let mut one = label.clone();
-                let text = &d.value_labels[i][0];
-                let places = text.trim_end_matches('%').split_once('.').map_or(0, |(_, f)| f.len());
-                let fraction =
-                    if places == 0 { String::new() } else { ".".to_owned() + &"0".repeat(places) };
-                one.set_num_format(format!("0{fraction}%"));
+                let mut one = ChartDataLabel::new();
+                one.set_value(d.value_labels[i][0].as_str());
                 one
             }
             Some(_) => label.clone(),
@@ -555,12 +552,47 @@ mod tests {
         // Raden uten verdi er ikke med på skjermen og har ingen etikett her.
         assert!(column.contains("<c:delete val=\"1\"/>"), "{column}");
         let pie = xml(4);
-        assert!(pie.contains("<c:showPercent val=\"1\"/>") && pie.contains("0.000%"), "{pie}");
+        assert!(pie.contains("<a:t>33.333%</a:t>") && pie.contains("<a:t>66.667%</a:t>"), "{pie}");
         let histogram = xml(2);
         assert!(histogram.contains("Tall på søylene: frekvens"), "{histogram}");
         assert_eq!(histogram.matches("<c:ser>").count(), 3, "{histogram}");
         let plain = xml(3);
         assert!(!plain.contains("showVal val=\"1\""), "{plain}");
+    }
+
+    /// Sektorprosenten i Excel er den samme som på skjermen, også med gjeldende siffer og
+    /// standardform, som et talformat ikke kan gjengi.
+    #[test]
+    fn pie_percent_in_excel_is_rounded_like_the_screen() {
+        use skolecas_doc::{Rounding, RoundingMode};
+        for (cells, mode, digits, wanted) in [
+            ("a\t14\nb\t86", RoundingMode::SignificantFigures, 1, ["10%", "90%"]),
+            ("a\t14\nb\t86", RoundingMode::Decimals, 0, ["14%", "86%"]),
+            ("a\t1\nb\t2", RoundingMode::Decimals, 1, ["33.3%", "66.7%"]),
+            ("a\t1\nb\t999999", RoundingMode::Decimals, 3, ["1·10^-4%", "100%"]),
+        ] {
+            let mut s = Session::new();
+            let mut settings = s.settings();
+            settings.rounding = Rounding { mode, digits };
+            s.set_settings(settings);
+            s.sheet_paste("A1", cells).unwrap();
+            s.add_chart(ChartArgs {
+                range: "A1:B2".into(),
+                kind: "pie".into(),
+                show_values: true,
+                ..ChartArgs::default()
+            })
+            .unwrap();
+            let _format = s.format_scope();
+            assert_eq!(charts::views(s.construction())[0].value_labels, wanted.map(|w| vec![w]));
+            let mut zip =
+                zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap().0)).unwrap();
+            let mut xml = String::new();
+            zip.by_name("xl/charts/chart1.xml").unwrap().read_to_string(&mut xml).unwrap();
+            for text in wanted {
+                assert!(xml.contains(&format!("<a:t>{text}</a:t>")), "{text}: {xml}");
+            }
+        }
     }
 
     /// Bildet for grenser Excel ikke kan vise, tegner også tallene.

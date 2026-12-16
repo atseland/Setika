@@ -52,11 +52,20 @@ describe("stackLabels", () => {
       segment(117, 114, "2"),
       segment(114, 111, "3"),
     ];
-    const labels = stackLabels(segments, 108).map(some);
+    const labels = stackLabels(segments, 108, 54).map(some);
     expect(labels[0].cx).toBe(132.5);
     for (const side of labels.slice(1)) expect(side.cx - side.width / 2).toBeGreaterThan(165);
     for (const [i, a] of labels.entries())
       for (const b of labels.slice(i + 1)) expect(overlap(a, b)).toBe(false);
+  });
+  it("utelater tall ved siden av som ville gått over toppen", () => {
+    const zero = { x: 100, width: 65, from: 84, to: 84, text: "0" };
+    const segments = [{ ...zero, from: 275, text: "100" }, zero, zero, zero, zero];
+    const labels = stackLabels(segments, 108, 54);
+    for (const label of labels.filter((l) => l !== null))
+      expect(label.cy - label.height / 2).toBeGreaterThanOrEqual(54);
+    expect(labels[0]).not.toBeNull();
+    expect(labels).toContain(null);
   });
 });
 

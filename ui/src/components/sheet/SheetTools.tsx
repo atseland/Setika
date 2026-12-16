@@ -62,16 +62,20 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
     void edit(async () => {
       // Forslaget hentes for området diagrammet lages av, så et sent svar ikke gir feil navn.
       const suggested = await sheetApi.chartHeaders(args.range);
-      return sheetApi.chart({
+      const reply = await sheetApi.chart({
         ...args,
         x: axes ? (typed.x ?? suggested.x) : "",
         y: hist ? t("sheet.density") : axes ? (typed.y ?? suggested.y) : "",
       });
+      // Avvises området, står det eleven skrev til neste forsøk.
+      if (!reply.error) {
+        setX(null);
+        setY(null);
+        setXUnit("");
+        setYUnit("");
+      }
+      return reply;
     });
-    setX(null);
-    setY(null);
-    setXUnit("");
-    setYUnit("");
     setPanel("");
   };
   return (

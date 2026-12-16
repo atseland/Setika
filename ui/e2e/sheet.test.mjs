@@ -175,6 +175,35 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(await values.allTextContents(), ["1200", "1500"]);
   });
 
+  it("beholder aksenavn og enheter når området avvises (B30)", async () => {
+    await paste("A1", "År\tElever\tLærere\n2020\t1200\t80\n2021\t1500\t90");
+    await goTo("A1:C3");
+    const toggle = t.page.getByRole("button", { name: "Diagram", exact: true });
+    await toggle.click();
+    const options = t.page.locator(".sheet-options");
+    const field = (name) => options.getByRole("textbox", { name, exact: true });
+    const names = [
+      "Vannrett akse",
+      "Enhet, vannrett akse",
+      "Loddrett akse",
+      "Enhet, loddrett akse",
+    ];
+    const typed = ["Skoleår", "år", "Antall", "personer"];
+    const values = () => Promise.all(names.map((name) => field(name).inputValue()));
+    for (const [i, name] of names.entries()) await field(name).fill(typed[i]);
+    await options.getByRole("button", { name: "Bruk" }).click();
+    await t.page.getByText("Kontroller merkingen.").waitFor();
+    await toggle.click();
+    assert.deepEqual(await values(), typed);
+    // Etter en vellykket innsetting er feltene tømt, og forslagene gjelder igjen.
+    await goTo("A1:B3");
+    await options.getByRole("button", { name: "Bruk" }).click();
+    await t.page.locator(".sheet-chart").waitFor();
+    await toggle.click();
+    await t.until(async () => (await field(names[0]).inputValue()) === "År", "forslag");
+    assert.deepEqual(await values(), ["År", "", "Elever", ""]);
+  });
+
   it("holder tallene klar av hverandre i stablede søyler, linjer og sektor", async () => {
     await paste("A1", "K\tEn\tTo\tTre\nA\t90\t1\t2\nB\t10\t10.5\t11");
     for (const [range, kind] of [

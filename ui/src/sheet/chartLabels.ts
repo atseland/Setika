@@ -59,8 +59,9 @@ export function barLabel(bar: Bar): Label | null {
 /**
  * Segmentene i én stablet søyle: tallet står inni segmentet, og et tynt segment får det i luften til
  * høyre for søylen, flyttet oppover så to tall ikke dekker hverandre. `slot` er bredden søylen har.
+ * Kommer et tall ved siden av høyere enn `top`, utelates det.
  */
-export function stackLabels(segments: Bar[], slot: number): (Label | null)[] {
+export function stackLabels(segments: Bar[], slot: number, top: number): (Label | null)[] {
   const labels: (Label | null)[] = segments.map((bar) => {
     const inside = fit(bar.text, bar.width - 2, Math.abs(bar.to - bar.from) - 2);
     return inside && { ...inside, cx: bar.x + bar.width / 2, cy: (bar.from + bar.to) / 2 };
@@ -76,6 +77,7 @@ export function stackLabels(segments: Bar[], slot: number): (Label | null)[] {
     const side = fit(bar.text, slot - bar.width - 2, MAX_SIZE - 2);
     if (!side || side.rotate) continue;
     const cy = Math.min(middle(i), above - side.height / 2 - 2);
+    if (cy - side.height / 2 < top) continue;
     above = cy - side.height / 2;
     labels[i] = { ...side, cx: bar.x + bar.width + 1 + side.width / 2, cy };
   }

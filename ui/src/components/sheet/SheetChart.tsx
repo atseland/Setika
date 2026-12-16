@@ -4,6 +4,8 @@ import type { ChartView } from "../../generated/dto";
 import { t } from "../../i18n";
 import { barLabel, pointLabels, stackLabels, type Bar, type Label } from "../../sheet/chartLabels";
 
+/** Høyeste y et tall kan ha: rett under navnet på y-aksen. */
+const LABEL_TOP = 54;
 const color = (i: number) => `var(--sheet-series-${i % 12})`;
 const number = (n: number) => String(Number(n.toPrecision(5)));
 
@@ -116,9 +118,9 @@ function drawing(d: ChartView) {
             row.map((bar) => ({ y: bar.to, text: bar.text })),
             mid,
             width,
-            54,
+            LABEL_TOP,
           );
-        return stacked ? stackLabels(row, width) : row.map(barLabel);
+        return stacked ? stackLabels(row, width, LABEL_TOP) : row.map(barLabel);
       })
     : [];
   return (
