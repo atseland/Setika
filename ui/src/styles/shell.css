@@ -114,7 +114,7 @@ header {
   min-width: 0;
 }
 
-/* Fanene krymper aldri. Får de ikke plass, velger components/app/Header.tsx (data-topbar) først kompakt form og så to
+/* Fanene krymper aldri. Får de ikke plass, velger components/app/Header.tsx (data-topbar) først smal, så kompakt form og så to
    linjer; valget følger den faktiske bredden og virker likt med CSS-zoom og webview-zoom. */
 .apps .hovedfane {
   flex: 0 0 auto;

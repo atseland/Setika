@@ -82,7 +82,7 @@ describe("Layout og navigasjon", () => {
       }
     }
     await t.language("nb");
-    // Toppfeltet velger form etter hvor mye plass innholdet faktisk får (normal, kompakt, brutt), ikke
+    // Toppfeltet velger form etter hvor mye plass innholdet faktisk får (normal, smal, kompakt, brutt), ikke
     // etter vindusbredden. Harnessen zoomer med CSS-zoom på roten; layoutbredden blir da vindu / zoom,
     // som i appen (webview-zoom), og det er den toppfeltet måler. Med seks faner (uten Graf og
     // Geometri) får de plass på én linje også ved 720 px, så her sjekkes bare at ingenting overlapper.
@@ -616,10 +616,6 @@ describe("Layout og navigasjon", () => {
 
   it("har filnavnet på én linje og hele statusen ved 1072 × 511 (Windows-skalering)", async () => {
     await size(1072, 511);
-    // Toppfeltet velger form i neste bilde etter størrelsesendringen.
-    await t.page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
     assert.deepEqual(await topbarProblems(), []);
     const text = await t.page.locator(".filtekst").evaluate((e) => {
       const name = e.querySelector(".filnavn");

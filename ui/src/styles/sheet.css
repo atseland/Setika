@@ -368,12 +368,6 @@ dialog:has(.stats) .dialog-subtitle {
   cursor: default;
 }
 
-/* Deloppgavemerket er like høyt som en rad, så knappene og feltet holder seg innenfor kantlinjen. */
-.sheet-divider :is(.tekstknapp, .felt) {
-  min-height: 0;
-  height: min(var(--mal-min), calc(var(--arkrad) - 2px));
-}
-
 .sheet-chart {
   position: absolute;
   z-index: 5;
