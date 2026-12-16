@@ -6,7 +6,9 @@ use setika_expr::msg;
 use setika_expr::{Expr, UnaryOp, to_text};
 
 use crate::command::Kind as GraphKind;
-use crate::construction::literal_value;
+use crate::construction::{State, literal_value};
+use crate::graph;
+use crate::search::WHOLE_LINE;
 use crate::{Definition, GeoError, ObjectId};
 
 /// Flest punkter ett forslag lager.
@@ -68,6 +70,38 @@ fn no_points() -> GeoError {
 /// `Skjæring(f, g, 3)` når kommandoen bare gir `count` løsninger: det er ikke «ingen punkter».
 fn no_such_solution(index: usize, count: usize) -> GeoError {
     GeoError::InvalidDefinition(msg!("geo.noSuchSolution", index = index, count = count))
+}
+
+/// Feilen å melde når en grafkommando ikke fant noe; `None` når alle løsninger er prøvd og det
+/// ikke finnes noen. Gjelder også kladden med skrevne argumenter (`Skjæring(x^2, y = -1)`, E34 (4)).
+pub(crate) fn nothing_in_range(
+    state: &State,
+    kind: GraphKind,
+    ids: &[ObjectId],
+) -> Option<GeoError> {
+    // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke. Er de bare like
+    // der begge er definert (`x` og `x²/x`, eller `g` med definisjonsmengde), sies det.
+    if let (GraphKind::Intersections, [a, b]) = (kind, ids) {
+        if graph::coincide(state, *a, *b) {
+            return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
+        }
+        if graph::overlap(state, *a, *b) {
+            return Some(GeoError::InvalidDefinition(msg!("geo.graphsOverlap")));
+        }
+    }
+    // En funksjon som er null på en hel strekning, har ingen nullpunkter å liste opp, men den
+    // har nuller (E34 (6)).
+    if let (GraphKind::Roots, [f]) = (kind, ids)
+        && let Some((from, to)) = graph::zero_stretch(state, *f)
+    {
+        return Some(GeoError::InvalidDefinition(msg!("cas.zeroOnInterval", from = from, to = to)));
+    }
+    let definition = graph::definition(state, kind, ids, 0, WHOLE_LINE)?;
+    let (from, to) = WHOLE_LINE;
+    let (_, flags) = state.notes.watching(|| graph::definitions(state, kind, ids, from, to));
+    // Bare et fullstendig søk over hele tallinja er et bevis for at det ikke finnes noe.
+    let searched = graph::limited_search(state, &definition).is_some();
+    (searched || flags.incomplete).then(|| none_in_range(kind, flags.incomplete))
 }
 
 /// Meldingen når et numerisk søk i det synlige utsnittet ikke fant noe.

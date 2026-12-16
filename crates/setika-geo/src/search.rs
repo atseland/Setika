@@ -36,7 +36,15 @@ pub(crate) fn points(
     match state.view {
         // En generell løsning er løst én gang og husket; utsnittet velger bare hvilke av punktene
         // som vises. Panorering setter inn andre heltall uten å løse likningen på nytt.
-        Some(view) if !found.families.is_empty() => Some(found.in_view(view)),
+        // Ingen av dem i utsnittet er ikke det samme som ingen i det hele tatt (E34 (4)): svaret
+        // gjelder bare utsnittet.
+        Some(view) if !found.families.is_empty() => {
+            let mut shown = found.in_view(view);
+            if shown.points.is_empty() {
+                shown.searched = Some(view);
+            }
+            Some(shown)
+        }
         Some((a, b)) if found.needs_view => ask(state, wanted, &target, Where::View(a, b)),
         _ => Some(found),
     }

@@ -41,7 +41,9 @@ impl Answer {
         Answer {
             points: found.points.iter().map(|p| Point2::new(p.x, y(p))).collect(),
             kinds: found.points.iter().map(|p| p.kind).collect(),
-            incomplete: !found.complete,
+            // Uendelig mange punkter, eller et søk som venter på et utsnitt: punktene er ikke
+            // listet opp, så et tomt svar er ikke et bevis for at det ikke finnes noen.
+            incomplete: !found.complete || found.needs_view || !found.families.is_empty(),
             approximate: found.approximate,
             searched: found.searched,
             everywhere: found.everywhere,

@@ -509,3 +509,32 @@ fn a_graph_along_a_circle_coincides_with_it() {
     let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
     assert_eq!(&*m.code, "geo.graphsOverlap");
 }
+
+/// E34 (4): et avgjort søk med skrevne argumenter sier at det ikke finnes noe (raden viser
+/// «skjærer ikke»), mens uendelig mange løsninger utenfor utsnittet ikke er «ingen».
+#[test]
+fn a_decided_search_with_written_arguments_says_none() {
+    let code = |view: Option<(f64, f64)>, text: &str| {
+        let mut c = Construction::new();
+        c.set_search_view(view);
+        match c.input(c.parse(text).unwrap()) {
+            Err(setika_geo::GeoError::InvalidDefinition(m)) => m.code.to_string(),
+            other => panic!("{text}: {other:?}"),
+        }
+    };
+    for view in [None, Some((-10.0, 10.0))] {
+        assert_eq!(code(view, "Skjæring(x^2, y = -1)"), "geo.noPoints");
+    }
+    // Løsningene finnes, men ikke i utsnittet.
+    assert_eq!(
+        code(Some((-10.0, 10.0)), "Skjæring(sin(x/100), y = 0.5)"),
+        "geo.noGraphIntersections"
+    );
+    assert_eq!(code(None, "Skjæring(sin(x/100), y = 0.5)"), "geo.incompleteSearch");
+    let mut c = Construction::new();
+    c.set_search_view(Some((-10.0, 10.0)));
+    add(&mut c, "f(x) := sin(x/100) - 0.5");
+    let found = c.input(c.parse("Nullpunkt(f)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.noRoots");
+}
