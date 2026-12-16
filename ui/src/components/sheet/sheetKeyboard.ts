@@ -2,7 +2,7 @@
 import { bounds, edit, rangeName, selection, setSelection, sheetApi } from "../../sheet/sheet";
 import { redo, undo } from "../../state";
 import type { Editing, SheetEditing } from "./sheetEditing";
-import { MIN_WIDTH, moved, ROW_H, type SheetDom, type SheetViewport } from "./sheetViewport";
+import { MIN_WIDTH, moved, type SheetDom, type SheetViewport } from "./sheetViewport";
 
 const ARROWS: Partial<Record<string, [number, number]>> = {
   ArrowLeft: [-1, 0],
@@ -75,7 +75,7 @@ export function sheetKeyboard(
 
     const s = selection();
     const arrow = ARROWS[event.key];
-    const page = Math.max(1, Math.floor(dom.body.clientHeight / ROW_H) - 1);
+    const page = Math.max(1, Math.floor(dom.body.clientHeight / view.rowHeight()) - 1);
     const lastCol = view.lastCol();
     const lastRow = view.lastRow();
     /** Gå til `to`, eller utvid merkingen dit med skifttasten. */

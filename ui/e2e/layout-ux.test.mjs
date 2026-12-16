@@ -525,9 +525,20 @@ describe("Layout og navigasjon", () => {
   // Skolelaptoper med Windows-skalering (E68): 1280 × 800 med 125 % gir 1008 × 536 CSS-piksler, og
   // 1366 × 768 med 125 % gir ca. 1093 × 614. Der skal knapperaden i grafikken ikke klippes av panelet
   // ved siden av, regnearket skal vise flere rader, og Egenskaper skal ha et brukbart rulleområde.
+  /** Hele rader som synes i regnearket, og radhøyden. */
+  const sheetRows = () =>
+    t.page.locator(".sheet-body").evaluate((body) => {
+      const top = body.getBoundingClientRect().top;
+      const rows = [...body.querySelectorAll(".sheet-row")].map((e) => e.getBoundingClientRect());
+      return {
+        visible: rows.filter((r) => r.top >= top - 0.5 && r.bottom <= top + body.clientHeight + 0.5)
+          .length,
+        height: rows[0].height,
+      };
+    });
   for (const [width, height, rows, scroll] of [
-    [1008, 536, 5, 280],
-    [1093, 614, 6, 340],
+    [1008, 536, 6, 280],
+    [1093, 614, 7, 340],
   ]) {
     it(`er brukbar ved ${width} × ${height} CSS-piksler (Windows-skalering)`, async () => {
       await size(width, height);
@@ -547,10 +558,26 @@ describe("Layout og navigasjon", () => {
       await t.app("Regneark");
       await t.page.getByRole("grid").first().waitFor();
       await t.idle();
-      const visibleRows = await t.page
-        .locator(".sheet-body")
-        .evaluate((e) => Math.floor(e.clientHeight / 40));
-      assert.ok(visibleRows >= rows, `regnearket viser ${visibleRows} rader, ikke ${rows}`);
+      const sheet = await sheetRows();
+      assert.ok(sheet.visible >= rows, `regnearket viser ${sheet.visible} rader, ikke ${rows}`);
+      assert.equal(sheet.height, 36, "radhøyden på lav flate");
+      // Klikket, merkingen og redigeringsfeltet regner med den samme radhøyden som cellene tegnes med.
+      const cell = t.page.locator('[data-cell="B5"]');
+      await cell.dblclick();
+      await t.page.keyboard.type("1234");
+      const box = await cell.boundingBox();
+      for (const part of [".sheet-editor", ".sheet-selection"]) {
+        const other = await t.page.locator(part).boundingBox();
+        near(other.y, box.y, 1);
+        near(other.height, box.height, 1);
+      }
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await cell.textContent()) === "1234", "cellen B5");
+      assert.equal(
+        await cell.evaluate((e) => e.scrollHeight <= e.clientHeight),
+        true,
+        "teksten i cellen klippes ikke",
+      );
       assert.equal(
         await barInside(),
         true,
@@ -573,6 +600,38 @@ describe("Layout og navigasjon", () => {
       assert.ok(scrollHeight >= scroll, `rulleområdet i Egenskaper er ${scrollHeight} px`);
     });
   }
+
+  it("beholder øverste rad i regnearket når vinduet blir lavere", async () => {
+    await size(1440, 900);
+    await t.app("Regneark");
+    await t.page.getByRole("grid").first().waitFor();
+    const body = t.page.locator(".sheet-body");
+    assert.equal((await sheetRows()).height, 40);
+    await body.evaluate((e) => (e.scrollTop = 100 * 40));
+    await t.idle();
+    await size(1008, 536);
+    await t.until(async () => (await sheetRows()).height === 36, "lavere rader");
+    near(await body.evaluate((e) => e.scrollTop), 100 * 36, 1);
+  });
+
+  it("har filnavnet på én linje og hele statusen ved 1072 × 511 (Windows-skalering)", async () => {
+    await size(1072, 511);
+    // Toppfeltet velger form i neste bilde etter størrelsesendringen.
+    await t.page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    assert.deepEqual(await topbarProblems(), []);
+    const text = await t.page.locator(".filtekst").evaluate((e) => {
+      const name = e.querySelector(".filnavn");
+      const status = e.querySelector(".filstatus");
+      return {
+        lines: Math.round(name.clientHeight / parseFloat(getComputedStyle(name).lineHeight)),
+        nameInside: e.scrollWidth <= e.clientWidth + 1,
+        statusWhole: status.scrollWidth <= status.clientWidth + 1,
+      };
+    });
+    assert.deepEqual(text, { lines: 1, nameInside: true, statusWhole: true });
+  });
 
   // Smalt grafikkpanel (ca. 320 px) har knappene i en kolonne øverst til høyre. Hjelpepillen med
   // «Avbryt» skal ikke dekke dem når et verktøy er aktivt: hver knapp må treffes midt på.

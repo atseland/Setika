@@ -58,7 +58,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 
 ## Regneark
 
-- **Regneark-panel** (standard 680 px) og **grafikk**, med knapp i panelhodet for å vise eller skjule grafikken. Under 680px vindushøyde (1280 × 800 med 125 % skalering gir 536) krymper verktøylinja, navneboksen og formellinjen (knapper `mal-min`, mindre luft), så rutenettet viser minst fem rader der det før viste fire. Radhøyden i rutenettet er fast 40 px.
+- **Regneark-panel** (standard 680 px) og **grafikk**, med knapp i panelhodet for å vise eller skjule grafikken. Under 680px vindushøyde (1280 × 800 med 125 % skalering gir 536) krymper verktøylinja, navneboksen og formellinjen (knapper `mal-min`, mindre luft), og radene i rutenettet, kolonneoverskriften og deloppgavemerket går fra 40 til 36 px (`arkrad` i `tokens.css`; forslag fra W41, ikke brukerens valg). Raden er da designsystemets laveste `mal-min`, også mellom 580 og 680 px der knappene har 40. Ved 1008 × 536 vises seks hele rader, ved 1093 × 614 sju (uten rullefelt som tar plass; WebView2 har det, se E68 i gjenstar.md).
 - **Knappene i hjørnet av grafikken** ligger i en rad når grafikkpanelet er minst 360 px bredt og ellers i en kolonne langs høyre kant, så de ikke klippes av panelet ved siden av (regneark, Besvarelse).
 - **Statistikk** åpnes som dialog (`SheetStatsDialog`). Verdiene står på hver sin rad, aldri med skråstrek mellom (for eksempel «Minste 2» og «Største 9», ikke «2 / 9»). Regresjonsvisningen i CAS-panelet er et eget og annet sted.
 

@@ -1,5 +1,5 @@
 // Utsnittet av regnearket: mål, rulling og cellene som hentes fra Rust.
-import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, onSettled } from "solid-js";
 import { newest } from "../../backend/queue";
 import {
   bounds,
@@ -16,7 +16,9 @@ import {
 } from "../../sheet/sheet";
 import { fail, revision } from "../../state";
 
-export const ROW_H = 40;
+/** Radhøyden i rutenettet, fra tokenet `--arkrad` (tokens.css), som blir lavere på en lav flate. */
+const readRowHeight = () =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--arkrad"));
 export const MIN_WIDTH = 32;
 const WIDTH = 86;
 /** Utsnittet hentes i blokker, så små rullinger ikke gir nye forespørsler. */
@@ -57,6 +59,7 @@ export function sheetViewport(dom: SheetDom) {
   });
   const [scroll, setScroll] = createSignal({ ...scrollMemory });
   const [size, setSize] = createSignal({ width: 600, height: 400 });
+  const [rowHeight, setRowHeight] = createSignal(readRowHeight());
   /** Bredden mens en kolonnekant dras. */
   const [resizing, setResizing] = createSignal<{ col: number; width: number }>();
 
@@ -88,10 +91,11 @@ export function sheetViewport(dom: SheetDom) {
     return low;
   }
 
+  // Et deloppgavemerke tar en rad for seg.
   const rowTop = (row: number) =>
-    row * ROW_H + view().markers.filter(([r]) => r <= row).length * ROW_H;
+    (row + view().markers.filter(([r]) => r <= row).length) * rowHeight();
   function rowAt(y: number) {
-    let row = Math.floor(y / ROW_H);
+    let row = Math.floor(y / rowHeight());
     for (const [r] of view().markers) {
       if (row <= r) break;
       row--;
@@ -106,7 +110,7 @@ export function sheetViewport(dom: SheetDom) {
       const { left, top } = scroll();
       const { width, height } = size();
       const row = Math.max(0, (Math.floor(rowAt(top) / ROW_BLOCK) - 1) * ROW_BLOCK);
-      const rows = Math.min(ROWS - row, Math.ceil(height / ROW_H) + 3 * ROW_BLOCK);
+      const rows = Math.min(ROWS - row, Math.ceil(height / rowHeight()) + 3 * ROW_BLOCK);
       const first = columnAt(left);
       const col = Math.max(0, (Math.floor(first / COL_BLOCK) - 1) * COL_BLOCK);
       const cols = Math.min(COLS - col, columnAt(left + width) - col + 2 * COL_BLOCK);
@@ -192,7 +196,7 @@ export function sheetViewport(dom: SheetDom) {
       left: `${offsets()[b.left]}px`,
       top: `${rowTop(b.top)}px`,
       width: `${offsets()[b.right + 1] - offsets()[b.left]}px`,
-      height: `${rowTop(b.bottom) - rowTop(b.top) + ROW_H}px`,
+      height: `${rowTop(b.bottom) - rowTop(b.top) + rowHeight()}px`,
     };
   };
 
@@ -204,8 +208,8 @@ export function sheetViewport(dom: SheetDom) {
     if (left < body.scrollLeft) body.scrollLeft = left;
     else if (right > body.scrollLeft + body.clientWidth) body.scrollLeft = right - body.clientWidth;
     if (top < body.scrollTop) body.scrollTop = top;
-    else if (top + ROW_H > body.scrollTop + body.clientHeight)
-      body.scrollTop = top + ROW_H - body.clientHeight;
+    else if (top + rowHeight() > body.scrollTop + body.clientHeight)
+      body.scrollTop = top + rowHeight() - body.clientHeight;
   }
 
   /** Cellen under pekeren. */
@@ -227,15 +231,24 @@ export function sheetViewport(dom: SheetDom) {
     const { body } = dom;
     body.scrollLeft = scrollMemory.left;
     body.scrollTop = scrollMemory.top;
-    const observer = new ResizeObserver(() =>
-      setSize({ width: body.clientWidth, height: body.clientHeight }),
-    );
+    const observer = new ResizeObserver(() => {
+      setSize({ width: body.clientWidth, height: body.clientHeight });
+      const height = readRowHeight();
+      const before = rowHeight();
+      if (height === before) return;
+      // Rulleposisjonen er i piksler; skaleres den ikke, hopper utsnittet til andre rader.
+      const top = body.scrollTop;
+      setRowHeight(height);
+      flush();
+      body.scrollTop = (top * height) / before;
+    });
     observer.observe(body);
     return () => observer.disconnect();
   });
 
   return {
     view,
+    rowHeight,
     rowTop,
     scroll,
     scrolled,

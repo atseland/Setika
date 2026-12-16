@@ -9,7 +9,7 @@ import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../
 import type { sheetClipboard } from "./sheetClipboard";
 import type { SheetEditing } from "./sheetEditing";
 import type { SheetPointer } from "./sheetPointer";
-import { ROW_H, type SheetDom, type SheetViewport } from "./sheetViewport";
+import type { SheetDom, SheetViewport } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 
 import { cellInk } from "./cellInk";
@@ -31,7 +31,7 @@ export default function SheetGrid(props: {
       left: `${view.offsets()[p.col]}px`,
       top: `${view.rowTop(p.row)}px`,
       "min-width": `${view.widthOf(p.col)}px`,
-      height: `${ROW_H}px`,
+      height: `${view.rowHeight()}px`,
     };
   };
   const visibleEditor = () => {
@@ -195,7 +195,10 @@ export default function SheetGrid(props: {
             {([row, l]) => (
               <div
                 class="sheet-divider"
-                style={{ top: `${view.rowTop(row) - ROW_H}px`, left: `${view.scroll().left}px` }}
+                style={{
+                  top: `${view.rowTop(row) - view.rowHeight()}px`,
+                  left: `${view.scroll().left}px`,
+                }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onDblClick={(e) => e.stopPropagation()}
               >

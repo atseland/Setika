@@ -38,7 +38,7 @@ import { sheetClipboard } from "./sheetClipboard";
 import { sheetEditing } from "./sheetEditing";
 import { sheetKeyboard } from "./sheetKeyboard";
 import { sheetPointer } from "./sheetPointer";
-import { moved, ROW_H, sheetViewport, type SheetDom } from "./sheetViewport";
+import { moved, sheetViewport, type SheetDom } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 
@@ -180,7 +180,7 @@ export default function SheetPanel() {
     const rect = dom.content.getBoundingClientRect();
     setMenu({
       x: rect.left + view.offsets()[p.col] + 16,
-      y: rect.top + view.rowTop(p.row) + ROW_H,
+      y: rect.top + view.rowTop(p.row) + view.rowHeight(),
     });
   }
 
