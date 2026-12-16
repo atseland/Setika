@@ -122,3 +122,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   ufullstendig (fast prøvenett i `lost_conditions`), C4 gradform lagret i radianmodus, C5 `Bytt` etter `Løs(f(x)=0)`
   med funksjon. `geo` G1 Histogram bytter tolkning ved omregning, G2 åpen ende i E21 (4), G3 `sphere_gap` gjør små
   avstander til 0, G4 3D-zoom med to hendelser per bilde. Ingen avvist.
+- **00:45 PL:** utelatt mot briefen fra `geo`: E61 (2) rest, E34 (3), E22 L3-G-3 lagt inn i geos rettingsrunde (G5–G7);
+  `geo` får `setika-num/src/sample.rs` for G7. Godtatt: Histogram-avvikene (komma, ordet `frekvenser`), endringer
+  i `setika-num/src/lib.rs` (re-eksport), `panels/sheet/graphics.rs` (kopien skriver `frekvenser`),
+  `error.histogram.forms` ny tekst, `commands_help`.
