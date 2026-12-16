@@ -38,7 +38,7 @@ mod expression;
 pub mod geom;
 mod graph;
 mod paths;
-pub use paths::HISTOGRAM_FREQUENCIES;
+pub use paths::{HISTOGRAM_FREQUENCIES, without_reading_words};
 mod picks;
 mod polyline;
 mod polynomial;

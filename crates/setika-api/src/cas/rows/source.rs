@@ -610,7 +610,11 @@ pub(crate) fn follows_text(
         }
         other => other.clone(),
     };
-    same_expr(&bare(own), &bare(&now)) || same_expr(&unnamed(own), &unnamed(&now))
+    // `rådata` legges inn av grafikken når raden valgte rådata uten ord (P1).
+    let plain = setika_geo::without_reading_words(&now);
+    [&now, &plain]
+        .into_iter()
+        .any(|now| same_expr(&bare(own), &bare(now)) || same_expr(&unnamed(own), &unnamed(now)))
 }
 
 /// Er `a` og `b` det samme uttrykket slik grafikken lagrer det? Tall som er skrevet ulikt

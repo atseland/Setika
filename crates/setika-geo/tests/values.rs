@@ -114,7 +114,7 @@ fn a_histogram_keeps_its_reading_when_a_slider_breaks_the_form() {
     assert!(!c.value(id).is_some_and(GeoValue::is_defined), "{:?}", c.value(id));
     set(&mut c, "a", 1.);
     assert_eq!(bars(&c, id), vec![(1., 2., 1.), (2., 3., 4.)]);
-    // Formen sier grupperte data, så teksten står slik eleven skrev den.
+    // Uten ord er det grupperte data, og teksten står slik eleven skrev den.
     let text = setika_expr::to_text(&c.definition_expr(id).unwrap());
     assert!(!text.contains("frekvenser"), "{text}");
     // Lengdene passer grupperingsformen, men grensene stiger ikke: bare rådata går, og ordet
@@ -127,6 +127,25 @@ fn a_histogram_keeps_its_reading_when_a_slider_breaks_the_form() {
     // `b = 0` ville gjort grupperte data gyldige; lesningen er likevel rådata.
     set(&mut c, "b", 0.);
     assert_eq!(bars(&c, raw), vec![(0., 2., 1.), (2., 5., 2. / 3.)]);
+    // P1: en liste som endrer lengde, gjør ikke grupperte data om til rådata; histogrammet blir
+    // udefinert til listene passer lesningen igjen.
+    add(&mut c, "p={1,2,6}");
+    add(&mut c, "q={0,5}");
+    let grouped = add(&mut c, "Histogram(p;q)");
+    assert_eq!(bars(&c, grouped), vec![(1., 2., 0.), (2., 6., 1.25)]);
+    let q = c.find("q").unwrap();
+    c.redefine(q, setika_geo::Definition::Expression(c.parse("{0,5,10}").unwrap())).unwrap();
+    assert!(!c.value(grouped).is_some_and(GeoValue::is_defined), "{:?}", c.value(grouped));
+    c.redefine(q, setika_geo::Definition::Expression(c.parse("{3,5}").unwrap())).unwrap();
+    assert_eq!(bars(&c, grouped), vec![(1., 2., 3.), (2., 6., 1.25)]);
+    // Og motsatt: rådata blir ikke grupperte data når grensene får grupperingsformen.
+    add(&mut c, "r={1,2,3}");
+    add(&mut c, "l={0,2,4,5}");
+    let raw = add(&mut c, "Histogram(r;l)");
+    assert_eq!(bars(&c, raw), vec![(0., 2., 0.5), (2., 4., 1.), (4., 5., 0.)]);
+    let l = c.find("l").unwrap();
+    c.redefine(l, setika_geo::Definition::Expression(c.parse("{0,5}").unwrap())).unwrap();
+    assert_eq!(bars(&c, raw), vec![(0., 5., 3.)]);
 }
 
 #[test]

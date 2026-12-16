@@ -127,12 +127,13 @@ pub(crate) fn without_reading_word(expr: &Expr) -> Option<Expr> {
     .then(|| Expr::call(name.clone(), vec![a.clone(), b.clone()]))
 }
 
-/// Lesningen uten ord etter inntastingen: formen alene, ikke tallene. Én grense mer enn frekvenser
-/// er grupperte data, alt annet rådata. Slik bytter ikke et histogram lesning når en glider gjør
-/// den ene formen ugyldig og den andre gyldig (G1); det blir udefinert. Går bare den andre
-/// lesningen ved inntasting, står ordet i definisjonen (se [`histogram_input`]).
-fn reading_by_shape(a: &[f64], b: &[f64]) -> Reading {
-    if a.len() == b.len() + 1 && !b.is_empty() { Reading::Grouped } else { Reading::Raw }
+/// Uttrykket med lesningsordet tatt ut av hvert `Histogram`-kall. Grafikken legger inn `rådata`
+/// når eleven valgte rådata uten ord, så en CAS-rad uten ordet sammenlignes med objektet uten det.
+pub fn without_reading_words(expr: &Expr) -> Expr {
+    match without_reading_word(expr) {
+        Some(call) => call,
+        None => expr.map_children(without_reading_words),
+    }
 }
 
 /// Hvorfor to lister ikke kan bli et histogram.
@@ -189,10 +190,10 @@ fn numbers_of(state: &State, list: &Expr) -> Option<Vec<f64>> {
 /// `Histogram(a; b)` eller `Histogram(a; b, ord)` ved ny inntasting. Lister som ikke kan bli et
 /// histogram med tallene slik de står nå, avvises: to lister som kan leses på to måter, rådata
 /// utenfor grensene, grenser som ikke stiger, negative frekvenser (L4-C-5) eller lister som ikke
-/// passer noen form. Uten ord leses histogrammet senere etter formen ([`reading_by_shape`]); går
-/// bare den andre lesningen nå (rådata med én verdi mer enn grenser), legges ordet inn i
-/// definisjonen, så lesningen står fast (G1). Teksten endres ellers ikke, så en CAS-rad følger
-/// fortsatt objektet sitt.
+/// passer noen form. Et histogram uten ord leses siden som grupperte data, som før E24; velges
+/// rådata uten ord, legges `rådata` inn i definisjonen. Slik står lesningen fast når en glider
+/// eller en liste senere endrer tallene eller lengden (G1, P1): passer listene ikke lenger, er
+/// histogrammet udefinert. Gruppert inntasting står som skrevet, så en CAS-rad følger objektet.
 pub(crate) fn histogram_input(state: &State, mut expr: Expr) -> Result<Expr, GeoError> {
     let call = match &mut expr {
         Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &mut pieces[0].value,
@@ -213,12 +214,8 @@ pub(crate) fn histogram_input(state: &State, mut expr: Expr) -> Result<Expr, Geo
     };
     match reading(&a, &b, word) {
         Ok(chosen) => {
-            if word.is_none() && chosen != reading_by_shape(&a, &b) {
-                let word = match chosen {
-                    Reading::Raw => HISTOGRAM_RAW,
-                    Reading::Grouped => HISTOGRAM_FREQUENCIES,
-                };
-                args.push(Expr::symbol(word));
+            if word.is_none() && chosen == Reading::Raw {
+                args.push(Expr::symbol(HISTOGRAM_RAW));
             }
             Ok(expr)
         }
@@ -297,7 +294,7 @@ impl Source<'_> {
                     let other = numbers_of(state, second)?;
                     let word = match args.get(2) {
                         Some(w) => reading_word(w)?,
-                        None => reading_by_shape(&data, &other),
+                        None => Reading::Grouped,
                     };
                     let (edges, heights) = match reading(&data, &other, Some(word)).ok()? {
                         Reading::Grouped => {
