@@ -20,6 +20,11 @@ use crate::{Host, Session, Viewport};
 /// Største bilde som lages, i piksler per side.
 const MAX_PIXELS: f64 = 16_384.0;
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
+/// Grensene for en PDF av sidebilder: antall sider og bildene til sammen, i MiB.
+const MAX_PDF_PAGES: usize = 100;
+const MAX_PDF_MIB: usize = 40;
+/// A4 i punkt (1/72 tomme).
+const A4: (f64, f64) = (595.276, 841.89);
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -149,6 +154,85 @@ fn graphic_pdf(bytes: &[u8], summary: &str) -> Option<Vec<u8>> {
     let mut output = Vec::new();
     doc.save_to(&mut output).ok()?;
     Some(output)
+}
+
+/// Besvarelsen som PDF uten utskrift: én A4-side per JPEG (base64), i hel størrelse. JPEG-en legges
+/// inn som den er (`DCTDecode`). Et tomt bilde er en side grensesnittet ikke fikk tegnet.
+pub(crate) fn pages_pdf(images: &[String]) -> Result<Vec<u8>, Message> {
+    use lopdf::{Document, Object, Stream, dictionary};
+    let size: usize = images.iter().map(|i| i.len() / 4 * 3).sum();
+    if images.len() > MAX_PDF_PAGES || size > MAX_PDF_MIB << 20 {
+        return Err(msg!("export.pdfTooLarge", pages = MAX_PDF_PAGES, mib = MAX_PDF_MIB));
+    }
+    if images.is_empty() {
+        return Err(msg!("export.badPageImage"));
+    }
+    let mut doc = Document::with_version("1.5");
+    let pages = doc.new_object_id();
+    let mut kids: Vec<Object> = Vec::with_capacity(images.len());
+    for (at, data) in images.iter().enumerate() {
+        if data.is_empty() {
+            return Err(msg!("export.blankPage", page = at + 1));
+        }
+        let bytes = image_bytes(data)?;
+        let (width, height, color) =
+            jpeg_info(&bytes).ok_or_else(|| msg!("export.badPageImage"))?;
+        let image = doc.add_object(Stream::new(
+            dictionary! {
+                "Type" => "XObject", "Subtype" => "Image", "Width" => i64::from(width),
+                "Height" => i64::from(height), "ColorSpace" => color, "BitsPerComponent" => 8,
+                "Filter" => "DCTDecode"
+            },
+            bytes,
+        ));
+        let content = doc.add_object(Stream::new(
+            dictionary! {},
+            format!("q {} 0 0 {} 0 0 cm /Page Do Q", A4.0, A4.1).into_bytes(),
+        ));
+        let page = doc.add_object(dictionary! {
+            "Type" => "Page", "Parent" => pages, "Contents" => content,
+            "MediaBox" => vec![0.into(), 0.into(), Object::Real(A4.0), Object::Real(A4.1)],
+            "Resources" => dictionary! { "XObject" => dictionary! { "Page" => image } }
+        });
+        kids.push(page.into());
+    }
+    let count = kids.len() as i64;
+    doc.objects
+        .insert(pages, dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}.into());
+    let root = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    doc.trailer.set("Root", root);
+    doc.compress();
+    let mut output = Vec::new();
+    doc.save_to(&mut output).map_err(|e| msg!("export.pdfFailed", text = e.to_string()))?;
+    Ok(output)
+}
+
+/// Bredde, høyde og fargerom lest fra JPEG-ens rammehode (SOF0–SOF2), eller `None` for alt annet
+/// enn en 8-bits grå- eller fargejpeg.
+fn jpeg_info(bytes: &[u8]) -> Option<(u16, u16, &'static str)> {
+    let mut rest = bytes.strip_prefix(&[0xff, 0xd8])?;
+    loop {
+        let &[0xff, marker, high, low, ..] = rest else {
+            return None;
+        };
+        if (0xc0..=0xc2).contains(&marker) {
+            let &[8, h1, h2, w1, w2, components, ..] = rest.get(4..)? else {
+                return None;
+            };
+            let (width, height) = (u16::from_be_bytes([w1, w2]), u16::from_be_bytes([h1, h2]));
+            let color = match components {
+                1 => "DeviceGray",
+                3 => "DeviceRGB",
+                _ => return None,
+            };
+            return (width > 0 && height > 0).then_some((width, height, color));
+        }
+        // Bildedataene kommer etter rammehodet; uten det først er fila ikke en vi kjenner.
+        if marker == 0xda {
+            return None;
+        }
+        rest = rest.get(2 + usize::from(u16::from_be_bytes([high, low]))..)?;
+    }
 }
 
 #[test]

@@ -276,6 +276,10 @@ export interface Commands {
     args: object;
     reply: Done;
   };
+  export_pages_pdf: {
+    args: { revision: string; images: string[] };
+    reply: Done;
+  };
   export_pdf: {
     args: { revision: string; pages: number };
     reply: Done;

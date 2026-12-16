@@ -1,9 +1,10 @@
 // Det bare webappen har (W1, docs/webapp.md): motoren i en Web Worker og avbrudd gjennom delt minne.
 // Kjøres med `pnpm -C ui e2e:web e2e/web.test.mjs`; utenfor webmodus hoppes fila over.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { isA4, readPdf } from "../e2e-app/pdf.mjs";
 import { start, WEB } from "./harness.mjs";
 
 let t;
@@ -1046,8 +1047,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await hint.waitFor({ state: "detached" });
   });
 
-  // Safe Exam Browser har ingen utskrift: `window.print()` gjør ingenting, uten noen melding.
-  it("sier fra i Safe Exam Browser at PDF ikke kan lages, uten utskriftsdialog", async () => {
+  // Q54: Safe Exam Browser har ingen utskrift (`window.print()` gjør ingenting, uten noen melding),
+  // så PDF-en lages av bilder av sidene. SEB-merket er testbryteren som slår på den veien i Chromium.
+  it("laster ned en PDF av sidebilder i Safe Exam Browser, uten utskriftsdialog", async () => {
     await t.context.addInitScript(() => {
       window.SafeExamBrowser = { version: "test", security: {} };
       window.__printed = 0;
@@ -1056,14 +1058,52 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       };
     });
     await t.page.reload();
-    await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
-    await t.page
-      .getByRole("alert")
-      .filter({ hasText: "kan ikke skrive ut eller lage PDF" })
-      .waitFor({ timeout: 3000 });
+    await t.page.getByRole("tablist", { name: "Arbeidsområde" }).waitFor({ timeout: 10_000 });
+    // Matematikk, graf, bilde og nok kode til flere sider.
+    await t.casTypeAll("a)", "f(x) = x^2 - 2", "1/3 + sqrt(2)/2");
+    await t.rpc("answer_set", { letter: "a", text: "Nullpunktene er ±√2." });
+    const code = Array.from({ length: 180 }, (_, i) => `print(${i})`).join("\n");
+    await t.rpc("python_set_code", { text: code });
+    const png = await t.page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 160;
+      canvas.getContext("2d").fillRect(20, 20, 200, 100);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await t.rpc("python_set_run", { code, output: "0\n", images: [{ base64: png, alt: "Figur" }] });
+    await t.rpc("answer_attachments", { python: true });
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    const preview = t.page.locator(".delivery-preview .d-page");
+    await preview.first().waitFor();
     await t.idle();
-    assert.equal(await t.page.getByRole("dialog", { name: "Lagre som PDF" }).count(), 0);
+    const expected = await preview.count();
+    assert.ok(expected >= 3, `${expected} sider`);
+
+    await t.rpc("test_set_dialog_path", { name: "besvarelse.pdf" });
+    await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+    const hint = t.page.getByRole("dialog", { name: "Lagre som PDF", exact: true });
+    assert.match(await hint.innerText(), /teksten kan ikke markeres/);
+    const download = t.page.waitForEvent("download");
+    await hint.getByRole("button", { name: "Last ned PDF", exact: true }).click();
+    await (await download).path();
+    await t.page
+      .getByRole("status")
+      .filter({ hasText: "Nettleseren har startet nedlastingen av PDF-en" })
+      .waitFor();
+    await t.idle();
     assert.equal(await t.page.evaluate(() => window.__printed), 0);
+
+    const file = join(t.work, "besvarelse.pdf");
+    await t.until(() => existsSync(file), "den nedlastede fila");
+    const { pages } = await readPdf(file);
+    assert.equal(pages.length, expected);
+    for (const [i, page] of pages.entries()) {
+      assert.ok(isA4(page), `side ${i + 1}: ${page.width} × ${page.height}`);
+      // Ett bilde med synlig innhold, og ingen tekst.
+      assert.deepEqual([page.images, page.hasDrawing, page.text], [1, true, ""], `side ${i + 1}`);
+    }
+    console.log(`PDF av ${pages.length} sider: ${Math.round(statSync(file).size / 1024)} kB`);
   });
 
   // Utskriftsvisningene dekker meldingene: «Skriv ut» må lukke visningen, ellers skjer ingenting synlig.
@@ -1090,7 +1130,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       // Et prøveklikk går bare gjennom når ingenting ligger over meldingen.
       await t.page
         .getByRole("alert")
-        .filter({ hasText: "kan ikke skrive ut eller lage PDF" })
+        .filter({ hasText: "kan ikke skrive ut" })
         .getByRole("button")
         .click({ trial: true, timeout: 3000 });
     });

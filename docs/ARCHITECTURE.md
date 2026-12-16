@@ -309,7 +309,10 @@ WKWebView på macOS, WebView2 `PrintToPdf` på Windows, `WebKitPrintOperation` p
 PDF-en har sidetallet grensesnittet la ut og tekst på hver side (`check_pdf`, `lopdf`). Grensesnittet eier sidene:
 `ui/src/answers/delivery.ts` (utkast til topptekst, sendt før bytte som svarene, og eksporten) og
 `components/answers/DeliveryPages.tsx` (deler i A4-sider), brukt både i forhåndsvisningen og i kopien som
-skrives ut (`delivery.css`).
+skrives ut (`delivery.css`). Webbygget skriver ut med nettleseren. I Safe Exam Browser, som ikke kan
+skrive ut, tegner grensesnittet hver side til et JPEG-bilde (`ui/src/web/pageImages.ts`), og
+filkommandoen `export_pages_pdf` setter dem sammen til én A4-side per bilde (`pages_pdf` i
+`render/export.rs`, [webapp.md](webapp.md)). Appens vei bruker ikke den kommandoen.
 
 Delansvar i `Session` og `Host` som har egne invarianter, ligger bak egne typer med private felt:
 klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i planet går gjennom
@@ -364,7 +367,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   disken, så filkommandoene i `files.rs` kjører uendret. En fil brukeren velger
   (`<input type=file>`, `ui/src/web/files.ts`) legges inn før kallet; det motoren skrev, kommer
   tilbake med svaret og lastes ned. `FILE_READS` (fra `files.rs` gjennom kontrakten) sier hvilke
-  kommandoer som viser velgeren først. `export_pdf` åpner nettleserens utskrift i stedet. Med File
+  kommandoer som viser velgeren først. `export_pdf` åpner nettleserens utskrift i stedet (i Safe Exam Browser brukes `export_pages_pdf`). Med File
   System Access (Chromium) går Lagre og Åpne av dokumentet gjennom nettleserens dialoger: siden
   holder filhåndtaket, motoren lagrer under filens navn, og siden skriver det motoren lagret, til
   filen (`saveToFile` i `ui/src/web/engine.ts`, [webapp.md](webapp.md)).
@@ -373,7 +376,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   IndexedDB under id-en til fanen (`ui/src/web/persist.ts`, `sessionStorage` + Web Lock + en markør i
   `localStorage`), tas tilbake etter omlasting, tilbys som gjenoppretting etter krasj og slettes når
   fanen er lukket. I Safe Exam Browser («Safe Exam Browser» i [webapp.md](webapp.md)) tilbys ingen
-  andres kopier, og utskrift gir en melding. Siden spør før den lukkes med ulagrede endringer (`beforeunload`) og tilbyr
+  andres kopier, utskrift på papir gir en melding, og PDF av besvarelsen lages av sidebilder. Siden spør før den lukkes med ulagrede endringer (`beforeunload`) og tilbyr
   nedlasting hvis eleven blir stående. Begrunnelse, grenser og begrensninger: «Lagring per fane» i
   [webapp.md](webapp.md).
 

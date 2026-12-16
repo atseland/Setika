@@ -52,6 +52,9 @@ Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs`
 1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11. Etter F11 (2026-12-16): 60 av 60 i Chromium; WebKit
 og `smoke:web` er ikke kjørt på nytt.
 
+Kjørt 2026-12-16 med PDF av sidebilder: `web.test.mjs` og `web-lagring.test.mjs` 68 av 68,
+`smoke:web` 11 av 11.
+
 Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
 
 Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
@@ -124,12 +127,13 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   `ui/src/document/files.ts`). Bare ja i dette spørsmålet, eller at dokumentet faktisk byttes ut, fjerner det; et
   oppgavebytte eller en ny motor gjør det ikke. En ny Ctrl+S mens spørsmålet står, starter ingen ny
   nedlasting. I testene svarer `harness.mjs` ja selv, med mindre testen svarer (`answerDownloads`).
-- **PDF av besvarelsen** (ikke i Safe Exam Browser, se der): nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
+- **PDF av besvarelsen:** nettleserens utskrift («Lagre som PDF»), med samme sideoppsett som appen
   skriver ut (`delivery.css`). «Eksporter PDF …» spør først med en dialog («Lagre som PDF») som sier at
   eleven skal velge «Lagre som PDF» som skriver; Avbryt og Esc gjør ingenting, «Åpne utskriftsdialogen»
   fortsetter (`pdfHint` i `ui/src/answers/delivery.ts`, T3-C-5, W20, forslag fra implementereren). Siden får ikke vite om brukeren lagret, så den melder ikke
   «eksportert». Prøvd: når utskriften starter, står siden i utskriftsmodus med besvarelsens sider.
-  Ikke prøvd: PDF-en dialogen lager.
+  Ikke prøvd: PDF-en dialogen lager. Safe Exam Browser har ingen utskrift og får en PDF av
+  sidebilder i stedet, se der.
 - **Dype uttrykk:** motoren har 64 MB stakk (`.cargo/config.toml`). En sum med 559 ledd (dybde nær
   `MAX_DEPTH`) ble regnet ut; parseren avviser over 100 nivåer med parenteser som før.
 - Siden spør før den lukkes (`beforeunload`, `ui/src/document/files.ts`) når noe kan gå tapt. Det leses med
@@ -283,11 +287,39 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
   der fortsatt (til den er 1 dag gammel), så under SEB brukes bare kopien til fanens egen id, og
   dialogen «Gjenopprette arbeid?» vises aldri. Prisen: krasjer eller avsluttes SEB, får eleven heller
   ikke tilbake sitt eget arbeid. Eleven bør lagre underveis.
-- **PDF og utskrift** gir en melding i stedet for ingenting: «Safe Exam Browser kan ikke skrive ut
-  eller lage PDF av besvarelsen. Lagre den med «Lagre» i Arkiv, så får du en .setika-fil.» Gjelder
-  «Eksporter PDF …» og «Skriv ut» i innstillingsutskriften og konstruksjonsprotokollen. Ved «Skriv
-  ut» lukkes utskriftsvisningen, ellers ville den dekket meldingen. SEB har ingen
-  utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**.
+- **«Eksporter PDF …» lager PDF-en selv** (Q54, brukerens ja 2026-12-16) og laster den ned, uten
+  `window.print()`. Se «PDF av sidebilder» under.
+- **«Skriv ut» på papir** i innstillingsutskriften og konstruksjonsprotokollen gir meldingen «Safe
+  Exam Browser kan ikke skrive ut.», og utskriftsvisningen lukkes, ellers ville den dekket meldingen.
+  SEB har ingen utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**.
+
+**PDF av sidebilder.** Mekanismen, oppløsningen og grensene er forslag fra implementereren. Hver
+A4-side i den skjulte utskriftskopien tegnes til et JPEG-bilde (`ui/src/web/pageImages.ts`:
+[modern-screenshot](https://github.com/qq15725/modern-screenshot) 4.7.0, MIT, gjennom SVG
+`foreignObject` og canvas, lastet først når eleven eksporterer). Motoren setter bildene sammen
+(`export_pages_pdf`, `pages_pdf` i `crates/setika-api/src/render/export.rs`): én A4-side per bilde,
+JPEG-bytene lagres slik de er.
+
+- **Teksten er bilde:** den kan ikke markeres eller søkes i, og skjermlesere får ingenting. Dialogen
+  før eksporten sier det. Andre nettlesere bruker utskrift og beholder ekte tekst.
+- **Oppløsning og størrelse:** to piksler per CSS-piksel (192 dpi), JPEG-kvalitet 0,9. **[kjørt]** i
+  WKWebView: 9 A4-sider på 1,3 til 1,8 s, 5,5 MB (tette sider med kode 550 til 650 kB, en side med graf
+  330 kB, en side med brøk, rot, graf og bilde 180 kB). **[kjørt]** i Chromium: 5 sider, 0,6 MB.
+  Lavere kvalitet sparte bare 2 til 15 % i WKWebView.
+- **Grenser:** høyst 100 sider og 40 MB, med feilkoden `export.pdfTooLarge`. Et bilde som ikke er
+  JPEG, gir `export.badPageImage`. En side som ikke lot seg tegne (et lerret uten annet enn
+  bakgrunnen), stopper hele eksporten med `export.blankPage`. **[kjørt]** i WKWebView: kaster `drawImage`,
+  kommer meldingen og ingen fil. 40 MB nås ved rundt 65 tette sider i WebKit, altså før
+  sidegrensen.
+- **WebKit:** biblioteket tegner siden én gang til per innebygd bilde og lot en grå linje stå øverst;
+  den øverste pikselraden males hvit.
+- **Prøvd** **[kjørt]**: WKWebView med `window.SafeExamBrowser`, hele veien fra «Eksporter PDF …»
+  til filen siden gir til nedlasting (fanget i siden, ikke skrevet til disk): brøk og rot (KaTeX
+  MathML), graffigur, PNG fra Python og æ, ø og å kom med, canvas ble ikke «tainted», og CSP ga ingen
+  brudd. **[kjørt]** i Chromium: mørkt og lyst tema gir byte-like sidebilder. `e2e/web.test.mjs` prøver det samme i Chromium med nedlasting til disk. SEB-merket er
+  testbryteren; koden har ingen egen.
+- **Ikke prøvd:** SEB selv og nedlastingen der, minnet canvas får på iPad, og 3D-figur i besvarelsen
+  gjennom denne veien.
 
 **Hva som virker, og hva det krever:**
 
@@ -303,9 +335,8 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
 | Høyreklikk | Sperret på macOS (`enableRightMouseMac` = `NO`); `YES` slår det på | [kode] |
 | Utklippstavle | Privat i SEB (`enablePrivateClipboard` = `YES`): tekst kan ikke limes inn utenfra | [kode] |
 
-**Virker ikke ennå:** PDF av besvarelsen. En egen PDF-generator uten `window.print()` er på vei. Til da
-leveres besvarelsen som `.setika`-fil. Utskrift på papir virker ikke.
-(«Eksporter grafikk» som PDF er en nedlasting motoren lager, og går samme vei som annen eksport.)
+**Virker ikke:** utskrift på papir. PDF-en av besvarelsen og «Eksporter grafikk» som PDF er
+nedlastinger motoren lager, og går samme vei som annen eksport.
 
 **Anbefalte innstillinger for den som setter opp eksamen:**
 
@@ -333,7 +364,7 @@ URLFilterEnable                 NO    (eller prøv nedlasting med filteret før 
 
 Prøv hele løypa (skriv, Lagre, Åpne, Reload) i den oppsatte SEB-en før elevene får den.
 
-**Ikke prøvd:** SEB selv, på macOS eller iOS; Windows-SEB (en annen motor, ikke i dette kildetreet);
+**Ikke prøvd:** SEB selv, på macOS eller iOS (heller ikke nedlasting av PDF-en); Windows-SEB (en annen motor, ikke i dette kildetreet);
 hosting over https med COOP og COEP (uten dem virker ikke Python eller avbryt); hva SEB gjør når
 WebKit-prosessen til siden krasjer.
 

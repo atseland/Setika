@@ -46,9 +46,15 @@ export const [printing, setPrinting] = createSignal<{
 export const [exporting, setExporting] = createSignal(false);
 
 /**
- * Webappen: spørsmålet som forklarer utskriftsdialogen står åpent; `answer(true)` fortsetter til
- * dialogen, `answer(false)` avbryter. Nettleserens utskrift lager PDF-en, og eleven må selv velge
- * «Lagre som PDF» der (T3-C-5, forslag fra implementereren).
+ * Lages PDF-en av bilder av sidene? Bare i webappen i Safe Exam Browser, som ikke har utskrift
+ * (`window.print()` gjør ingenting der, uten å si fra). Ellers gir utskriften en PDF med ekte tekst.
+ */
+export const imagePdf = () => inWeb && inSeb();
+
+/**
+ * Webappen: spørsmålet før eksporten står åpent; `answer(true)` fortsetter, `answer(false)` avbryter.
+ * Det forklarer utskriftsdialogen (nettleserens utskrift lager PDF-en, og eleven må selv velge
+ * «Lagre som PDF»; T3-C-5, forslag fra implementereren), eller i SEB at PDF-en er bilder.
  */
 export const [pdfHint, setPdfHint] = createSignal<{ answer: (go: boolean) => void }>();
 
@@ -74,13 +80,8 @@ const WEBKITGTK_PRINT = `
 /** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
 export async function exportPdf(): Promise<void> {
   if (exporting() || pdfHint()) return;
-  // SEB har ingen utskrift: `window.print()` gjør ingenting, uten å si fra.
-  if (inWeb && inSeb()) {
-    warnUser(() => t("web.seb.noPrint"));
-    return;
-  }
-  // Utskriftsdialogen sier ikke at PDF er valget; forklar før den åpnes. Før `exporting`: en
-  // avbrutt forklaring skal ikke etterlate knappen i «Lager PDF …».
+  // Utskriftsdialogen sier ikke at PDF er valget, og bildene i SEB har ikke tekst; forklar først. Før
+  // `exporting`: en avbrutt forklaring skal ikke etterlate knappen i «Lager PDF …».
   if (inWeb && !(await askPdfHint())) return;
   setExporting(true);
   try {
@@ -92,41 +93,53 @@ export async function exportPdf(): Promise<void> {
     const pages = await new Promise<number>((ready, failed) =>
       setPrinting({ view, ready, failed }),
     );
-    // Bare under utskriften: A4 uten marger (sidene har egne marger), og bare sidene vises.
-    const page = document.createElement("style");
-    page.textContent = "@page { size: A4; margin: 0 }";
-    if (!inWeb && navigator.userAgent.includes("Linux")) page.textContent += WEBKITGTK_PRINT;
-    document.head.append(page);
-    document.documentElement.classList.add("delivery-printing");
-    try {
-      // La WebKit legge ut kopien med @page før filvelgeren åpnes.
-      // Skjulte vinduer kan ha stanset animasjonsrammer.
-      await document.fonts.ready;
-      if (!document.hidden) {
-        await new Promise<void>((resolve) => {
-          const timer = window.setTimeout(resolve, 250);
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              clearTimeout(timer);
-              resolve();
-            }),
-          );
-        });
-      }
-      const { done } = await call("export_pdf", {
-        revision: view.revision,
-        pages,
-      });
-      if (done) inform(() => t("delivery.exported"));
-    } finally {
-      page.remove();
-      document.documentElement.classList.remove("delivery-printing");
-    }
+    if (imagePdf()) {
+      if (await downloadPageImages(view.revision)) inform(() => t("delivery.downloaded"));
+    } else if (await printPages(view.revision, pages)) inform(() => t("delivery.exported"));
   } catch (reason) {
     logError(reason);
     warnUser(() => t("delivery.exportFailed", { reason: reasonText(reason) }));
   } finally {
     setPrinting(undefined);
     setExporting(false);
+  }
+}
+
+/** PDF uten utskrift: hver side i kopien blir et bilde, og motoren lager filen. */
+async function downloadPageImages(revision: string): Promise<boolean> {
+  const { pageImages } = await import("../web/pageImages");
+  const images = await pageImages([
+    ...document.querySelectorAll<HTMLElement>(".delivery-print .d-page"),
+  ]);
+  return (await call("export_pages_pdf", { revision, images })).done;
+}
+
+/** Skriv ut kopien (`DeliveryPrint`) til en PDF: skallet i appen, nettleseren i webappen. */
+async function printPages(revision: string, pages: number): Promise<boolean> {
+  // Bare under utskriften: A4 uten marger (sidene har egne marger), og bare sidene vises.
+  const page = document.createElement("style");
+  page.textContent = "@page { size: A4; margin: 0 }";
+  if (!inWeb && navigator.userAgent.includes("Linux")) page.textContent += WEBKITGTK_PRINT;
+  document.head.append(page);
+  document.documentElement.classList.add("delivery-printing");
+  try {
+    // La WebKit legge ut kopien med @page før filvelgeren åpnes.
+    // Skjulte vinduer kan ha stanset animasjonsrammer.
+    await document.fonts.ready;
+    if (!document.hidden) {
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, 250);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            clearTimeout(timer);
+            resolve();
+          }),
+        );
+      });
+    }
+    return (await call("export_pdf", { revision, pages })).done;
+  } finally {
+    page.remove();
+    document.documentElement.classList.remove("delivery-printing");
   }
 }

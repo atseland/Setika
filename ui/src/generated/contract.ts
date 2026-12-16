@@ -71,6 +71,7 @@ export type Command =
   | "export_csv"
   | "export_graphic_pdf"
   | "export_markdown"
+  | "export_pages_pdf"
   | "export_pdf"
   | "export_png"
   | "export_protocol"
@@ -199,6 +200,7 @@ export const FILE_COMMANDS: readonly Command[] = [
   "exam_save_log",
   "export_protocol",
   "export_pdf",
+  "export_pages_pdf",
   "sheet_import_csv",
   "sheet_export_xlsx",
   "sheet_export_csv",

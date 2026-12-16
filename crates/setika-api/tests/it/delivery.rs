@@ -1,7 +1,7 @@
 //! Besvarelsen som PDF (B9 fase 4, `docs/besvarelse.md` K6, K7, K9–K11, Q8): innholdet i
 //! `delivery_view`, toppteksten og vedleggsvalget gjennom lagring, åpning og sikkerhetskopi, og
-//! filkommandoen `export_pdf`. Selve utskriften gjør webviewen; den er dekket av
-//! `ui/e2e-app/pdf.test.mjs`.
+//! filkommandoene `export_pdf` og `export_pages_pdf`. Selve utskriften gjør webviewen; den er dekket
+//! av `ui/e2e-app/pdf.test.mjs`, og sidebildene av `ui/e2e/web.test.mjs`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -443,6 +443,90 @@ fn export_pdf_refuses_an_old_view() {
     }));
     assert_eq!(export(&host, &revision, 1, &during), Err("export.pdfOutdated".into()));
     assert_eq!(fs::read(&path).unwrap(), b"fra for");
+}
+
+/// Rammehodet til en JPEG på 3 × 2 piksler med tre farger, som base64. Motoren legger bildet inn
+/// uten å dekode det, så det trengs ingen bildedata.
+const JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAACAAMDAREAAhEBAxEB/9k=";
+
+fn export_pages(
+    host: &Mutex<Host>,
+    revision: &str,
+    images: &[&str],
+    chooser: &Printer,
+) -> Result<Value, String> {
+    let args = json!({ "revision": revision, "images": images });
+    call_file(host, "export_pages_pdf", args, chooser).map_err(|e| e.code)
+}
+
+#[test]
+fn export_pages_pdf_puts_every_image_on_its_own_a4_page() {
+    let dir = TempDir::new();
+    let path = dir.join("besvarelse.pdf");
+    let host = Mutex::new(Host::new(None));
+    let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+    let chooser = Printer::new(Some(path.clone()), vec![Vec::new()]);
+    assert_eq!(
+        export_pages(&host, &revision, &[JPEG, JPEG, JPEG], &chooser),
+        Ok(json!({ "done": true }))
+    );
+    assert_eq!(chooser.printed.load(Ordering::Relaxed), 0, "uten utskrift");
+
+    let doc = lopdf::Document::load(&path).unwrap();
+    let pages: Vec<_> = doc.get_pages().into_values().collect();
+    assert_eq!(pages.len(), 3);
+    for page in pages {
+        let page = doc.get_dictionary(page).unwrap();
+        let size: Vec<f32> = page.get(b"MediaBox").unwrap().as_array().unwrap()[2..]
+            .iter()
+            .map(|v| v.as_float().unwrap())
+            .collect();
+        assert!((size[0] - 595.276).abs() < 0.01 && (size[1] - 841.89).abs() < 0.01, "{size:?}");
+    }
+    let images: Vec<_> = doc
+        .objects
+        .values()
+        .filter_map(|o| o.as_stream().ok())
+        .filter(|s| s.dict.get(b"Subtype").and_then(|v| v.as_name()).ok() == Some(b"Image"))
+        .collect();
+    assert_eq!(images.len(), 3);
+    for image in images {
+        // Bytene fra nettleseren, ikke dekodet og pakket på nytt.
+        assert_eq!(image.dict.get(b"Filter").unwrap().as_name().unwrap(), b"DCTDecode");
+        assert!(image.content.starts_with(&[0xff, 0xd8]) && image.content.ends_with(&[0xff, 0xd9]));
+        assert_eq!(image.dict.get(b"Width").unwrap().as_i64().unwrap(), 3);
+        assert_eq!(image.dict.get(b"Height").unwrap().as_i64().unwrap(), 2);
+    }
+}
+
+#[test]
+fn export_pages_pdf_writes_nothing_on_bad_input() {
+    let dir = TempDir::new();
+    let path = dir.join("besvarelse.pdf");
+    fs::write(&path, b"fra for").unwrap();
+    let host = Mutex::new(Host::new(None));
+    let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+    let chooser = Printer::new(Some(path.clone()), vec![Vec::new()]);
+    let refused = |images: &[&str]| export_pages(&host, &revision, images, &chooser);
+
+    assert_eq!(refused(&[]), Err("export.badPageImage".into()));
+    assert_eq!(refused(&["ikke base64!"]), Err("export.badBase64".into()));
+    // En PNG, og en JPEG kuttet før rammehodet.
+    assert_eq!(refused(&[JPEG, "iVBORw0KGgo="]), Err("export.badPageImage".into()));
+    assert_eq!(refused(&["/9j/4AAQ"]), Err("export.badPageImage".into()));
+    // En side grensesnittet ikke fikk tegnet.
+    assert_eq!(refused(&[JPEG, ""]), Err("export.blankPage".into()));
+    assert_eq!(refused(&[JPEG; 101]), Err("export.pdfTooLarge".into()));
+    let huge = "A".repeat(57 << 20);
+    assert_eq!(refused(&[&huge]), Err("export.pdfTooLarge".into()));
+    assert_eq!(
+        export_pages(&host, "0000000000000000", &[JPEG], &chooser),
+        Err("export.pdfOutdated".into())
+    );
+    assert_eq!(fs::read(&path).unwrap(), b"fra for");
+
+    let cancel = Printer::new(None, vec![Vec::new()]);
+    assert_eq!(export_pages(&host, &revision, &[JPEG], &cancel), Ok(json!({ "done": false })));
 }
 
 #[test]

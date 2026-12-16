@@ -107,6 +107,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("export_csv", Args::None, "Done"),
     sig("export_graphic_pdf", of(EXPORT, "Png"), "Done"),
     sig("export_markdown", Args::None, "Done"),
+    sig("export_pages_pdf", of("setika-api/src/storage/files.rs", "PagesPdf"), "Done"),
     sig("export_pdf", of("setika-api/src/storage/files.rs", "Pdf"), "Done"),
     sig("export_png", of(EXPORT, "Png"), "Done"),
     sig("export_protocol", of(EXPORT, "Written"), "Done"),

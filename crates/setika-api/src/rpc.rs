@@ -250,7 +250,7 @@ fn check_task(host: &Host, command: &str, args: &mut Value) -> Result<(), Messag
     // skal loggføres selv om den kommer midt i et bytte.
     // Besvarelsen (topptekst, vedlegg og PDF) gjelder hele dokumentet, men bare det som er åpent:
     // et kall fra alle oppgavene i det godtas, et fra et dokument som er byttet ut, ikke.
-    if is_route(command, Route::Delivery) || command == "export_pdf" {
+    if is_route(command, Route::Delivery) || ["export_pdf", "export_pages_pdf"].contains(&command) {
         return if host.is_task_of_document(id) { Ok(()) } else { Err(msg!("task.notActive")) };
     }
     let whole_document = is_route(command, Route::Tasks)
