@@ -32,3 +32,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   der lister hører hjemme; README oppdateres. Q3: Kalkulator-fanen beholdes; E84 (5) er rettet når eleven ser hva
   fanen er til (rask utregning uten rader og navn) og hvordan svaret kommer over i CAS. Feilkoderegelen er godtatt.
 - **22:25 PL:** E35 (5) flyttes til bølge 1 i `cas` (eier `commands.rs`). E48 blir i `ui` i bølge 2.
+- **22:30 PL:** Bølge 1 startet. `cas`: worktree `~/.t3/worktrees/SkoleCAS/t3-7c53abed-6d101b0f4adadc45`, gren
+  `t3/fix-cas-command-edge-cases`. `stat`: worktree `~/.t3/worktrees/SkoleCAS/t3-0bc23a0d-e781fffe3d2b6600`, gren
+  `t3/fix-statistical-distribution-inputs`. Begge fra 283dca6b, Opus 5.5 medium.
