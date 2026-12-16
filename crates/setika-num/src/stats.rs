@@ -259,7 +259,15 @@ pub fn grouped_heights(edges: &[f64], frequencies: &[f64]) -> Option<Vec<f64>> {
     // Høyst en firedel av den smaleste klassen: klassebredder 1 og 2 ved grenser rundt 10¹⁵ er
     // eksakt ulike, selv om åtte enheter i siste siffer er mer enn 1 (E24).
     let slack = 1e-9 * first + (8.0 * f64::EPSILON * biggest).min(narrowest(edges) / 4.0);
-    let equal = widths.iter().all(|w| (w - first).abs() <= slack);
+    // Heltallsgrenser under 2⁵³ gir eksakte bredder, så de sammenlignes eksakt: 4 og 5 ved
+    // grenser rundt 10¹⁵ er ulike (rettingsrunde R2).
+    let exact = edges.iter().all(|e| e.fract() == 0.0 && e.abs() < 2f64.powi(53));
+    #[expect(clippy::float_cmp, reason = "differansene av heltallene er eksakte")]
+    let equal = if exact {
+        widths.iter().all(|w| *w == first)
+    } else {
+        widths.iter().all(|w| (w - first).abs() <= slack)
+    };
     Some(frequencies.iter().zip(&widths).map(|(f, w)| if equal { *f } else { f / w }).collect())
 }
 
@@ -368,6 +376,11 @@ mod tests {
         assert_eq!(counts(histogram_equal_width(&data, 2)), vec![1, 2]);
         let edges = [1e15, 1e15 + 1.0, 1e15 + 3.0];
         assert_eq!(grouped_heights(&edges, &[4.0, 4.0]), Some(vec![4.0, 2.0]));
+        // R2: bredder 4 og 5 er ulike også når forskjellen er en firedel av klassen.
+        let edges = [1e15, 1e15 + 4.0, 1e15 + 9.0];
+        assert_eq!(grouped_heights(&edges, &[20.0, 20.0]), Some(vec![5.0, 4.0]));
+        let edges = [1e15, 1e15 + 4.0, 1e15 + 8.0];
+        assert_eq!(grouped_heights(&edges, &[20.0, 20.0]), Some(vec![20.0, 20.0]));
     }
 
     /// L4-C-3: ulik klassebredde gir frekvenstetthet; lik bredde gir frekvensen selv.
