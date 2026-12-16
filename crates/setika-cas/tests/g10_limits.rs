@@ -55,3 +55,41 @@ fn comparisons_are_decided_exactly() {
         assert_eq!(decide(&expr), expected, "{input}");
     }
 }
+
+/// E65 (1): mot ∞ med et ukjent tall i funksjonen avhenger svaret av fortegnet; det står i
+/// tilfeller, eller med en melding som sier hva eleven kan gjøre.
+#[test]
+fn limits_at_infinity_with_an_unknown_number() {
+    let table = [
+        ("Grense(a x; ∞)", "{Når(∞, a > 0), Når(-∞, a < 0), Når(0, a = 0)}"),
+        ("Grense(a x; x, -∞)", "{Når(-∞, a > 0), Når(∞, a < 0), Når(0, a = 0)}"),
+        ("Grense(a x^2 + x; ∞)", "{Når(∞, a > 0), Når(-∞, a < 0), Når(∞, a = 0)}"),
+        ("Grense((a - 1) x^2 + 3x; ∞)", "{Når(∞, a > 1), Når(-∞, a < 1), Når(∞, a = 1)}"),
+        // Uendret: fortegnet spiller ingen rolle.
+        ("Grense(a/x; ∞)", "0"),
+        ("Grense((a x + 1)/(2x); ∞)", "a/2"),
+        // Ingen tilfeller å skrive: meldingen, ikke «ukjent navn».
+        ("Grense(e^(a x); ∞)", "cas.limitParameter"),
+    ];
+    for (input, expected) in table {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}
+
+/// E65 (2): `u^v` med `x` i både grunntall og eksponent har eksakt grense gjennom `v·ln(u)`.
+#[test]
+fn limits_of_the_form_one_to_infinity_are_exact() {
+    let table = [
+        ("Grense((1 + 1/x)^x; ∞)", "e"),
+        ("Grense((1 + 1/x)^x; -∞)", "e"),
+        ("Grense((1 - 1/x)^x; ∞)", "1/e"),
+        ("Grense((1 + 1/x)^(2x); ∞)", "e^2"),
+        ("Grense((1 + x)^(1/x); x, 0)", "e"),
+        ("Grense((1 + 1/x)^x; x, -1, -)", "∞"),
+        ("Asymptote((1 + 1/x)^x)", "{x = -1, y = e}"),
+        ("Asymptote((1 + 2/x)^x)", "{x = -2, y = e^2}"),
+    ];
+    for (input, expected) in table {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}

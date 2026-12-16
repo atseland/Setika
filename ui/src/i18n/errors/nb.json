@@ -93,6 +93,7 @@
   "error.cas.derivativeTestUndecided": "Derivasjonstesten avgjør ikke typen punkt: alle deriverte opp til åttende orden er null i punktet.",
   "error.cas.parameterDomain": "Definisjonsmengden eller et knekkpunkt avhenger av {names}, og det lar seg ikke avgjøre uten tall. Gi dem verdier, for eksempel med Bytt(…; navn = 2).",
   "error.cas.parameterSign": "Typen punkt, eller om det finnes, avhenger av fortegnet til {names}, som ikke har noen verdi. Gi dem verdier, for eksempel med Bytt(…; navn = 2), eller løs f'(x) = 0 selv.",
+  "error.cas.limitParameter": "Grensen avhenger av {names}, som ikke har noen verdi. Gi dem verdier, for eksempel med Bytt(…; navn = 2).",
   "error.cas.notRelation": "Forventet et uttrykk, ikke en likning eller ulikhet.",
   "error.cas.ifUndecided": "«Hvis» regnes bare ut når vilkåret kan avgjøres. Gi de ukjente en verdi, eller gi funksjonen et navn, som f(x) = Hvis(x > 0, x, -x), for å tegne den.",
   "error.cas.noMatrices": "Matriser støttes ikke ennå.",

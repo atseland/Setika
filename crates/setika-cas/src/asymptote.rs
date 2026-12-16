@@ -154,6 +154,10 @@ fn singular_parts(e: &Expr, var: &str, out: &mut Vec<Expr>) {
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if negative(rhs) && lhs.mentions(var) => {
             out.push((**lhs).clone());
         }
+        // `(1 + 1/x)^x` går mot ∞ der grunntallet går mot 0 og eksponenten er negativ (x → −1⁻).
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if lhs.mentions(var) && rhs.mentions(var) => {
+            out.push((**lhs).clone());
+        }
         // Polene til `tan` og `sec` er nullpunktene til `cos`; til `cot` og `csc` til `sin`.
         Expr::Call { name, args } if PERIODIC_POLES.contains(&name.as_str()) => {
             let base = if matches!(name.as_str(), "tan" | "sec") { "cos" } else { "sin" };

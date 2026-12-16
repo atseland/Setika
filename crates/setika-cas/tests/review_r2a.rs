@@ -208,9 +208,9 @@ fn cas3_numeric_estimates_do_not_guess() {
         ("Grense(ln(x)^20*sqrt(x); x, 0)", &["0"]),
         ("Grense(ln(x) + x^(-1/20); x, 0)", &["∞"]),
     ]);
-    // Anslag som skal bestå.
+    // Anslag som skal bestå (`(1 + 1/x)^x` er eksakt siden E65).
     exact(&[
-        ("Grense((1 + 1/x)^x; x, ∞)", "2.71828"),
+        ("Grense((1 + 1/x)^x; x, ∞)", "e"),
         ("Grense(sin(x)/x; x, ∞)", "0"),
         ("Grense(x ln(x); x, 0)", "0"),
         ("Grense(ln(x); x, 0)", "-∞"),

@@ -36,7 +36,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(x = sqrt(-4))`, `Løs(sqrt(ln(1/2))^2 = x)` | Inndata inneholder tall som ikke er reelle. |
 | `KLøs(e^x = -1)` og andre ikke-rasjonale likninger | `KLøs` støtter bare polynom- og rasjonale likninger. |
 | `Grense(x sin(x), inf)`, `Grense(sin(2πx), inf)` | Ingen grense. |
-| `Grense((cos x)^(1/x^2), 0)` (sann verdi `e^(-1/2)`) | Utslokning i flyttall; symbolsk metode for `1^∞` mangler. |
+| `Grense(e^(a x), inf)` og andre grenser mot `±∞` med ukjente tall som ikke er en brøk av polynomer | `cas.limitParameter`: svaret avhenger av de ukjente. En brøk av polynomer der den ledende koeffisienten har ukjent fortegn med én ukjent, gis i tilfeller (`Grense(a x, inf)`: `∞ når a > 0, −∞ når a < 0, 0 når a = 0`; E65). `1^∞`-former (`(1 + 1/x)^x`, `(cos x)^(1/x^2)`) regnes eksakt gjennom `v·ln(u)` når den grensen er eksakt. |
 | `Grense((2^x + 3^x)^(1/x), inf)` (sann verdi 3) | Overløp før verdiene har stabilisert seg. |
 | `Grense(sin(ln(x))/10^6, inf)`, `Grense(ln(x) - x^(1/20) + sin(x), inf)` og andre sakte forløp som vekstrangeringen ikke dekker | Mot `±∞` rangeres logaritmer, potenser og eksponentialfunksjoner symbolsk. Ellers må stikkprøvene vise tydelig konvergens (relativt til størrelsen på verdiene), og for sakte forløp må prøver helt ut til `10^200` stemme. |
 | `Grense(1/sqrt(x), x, -inf)`, `Grense(asin(x), inf)` | Funksjonen er ikke definert når variabelen går den veien. |

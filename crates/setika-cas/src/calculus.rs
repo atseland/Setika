@@ -130,7 +130,7 @@ pub(crate) fn derivative(f: &Node, x: &str, order: u32) -> Result<Node> {
     Ok(out)
 }
 
-fn is_infinite(a: &Node) -> bool {
+pub(crate) fn is_infinite(a: &Node) -> bool {
     node::split_coeff(a).1 == node::inf()
 }
 
@@ -164,6 +164,104 @@ fn rational_at_infinity(f: &Node, x: &str, positive: bool) -> Result<Option<Node
     let flip = !positive && (n - d) % 2 == 1;
     let up = (s > 0) != flip;
     Ok(Some(if up { node::inf() } else { node::neg(node::inf()) }))
+}
+
+/// `u^v` med `x` i både grunntall og eksponent (`(1 + 1/x)^x`): grensen er `e` opphøyd i grensen
+/// av `v·ln(u)`, eksakt når den er det (E65). `None` når formen er en annen eller grensen av
+/// eksponenten ikke er et eksakt, endelig tall.
+fn through_logarithm(f: &Node, x: &str, a: &Node, side: Option<bool>) -> Result<Option<Node>> {
+    let Node::Pow(u, v) = f else { return Ok(None) };
+    if !u.depends_on(x) || !v.depends_on(x) {
+        return Ok(None);
+    }
+    let exponent = simplify(&node::mul(vec![(**v).clone(), func1("ln", (**u).clone())]))?;
+    // Mot `±∞` byttes `x` med `±1/t` og `t → 0`, så L'Hôpital tar `ln(1 + t)/t`.
+    let found = if is_infinite(a) {
+        let t = crate::placeholder::SUBSTITUTE;
+        let sign = if node::split_coeff(a).0.is_positive() { 1 } else { -1 };
+        let step = node::mul(vec![node::n(sign), node::pow(node::sym(t), node::n(-1))]);
+        limit(&exponent.subs(x, &step), t, &node::n(0))
+    } else {
+        match side {
+            Some(above) => limit_from(&exponent, x, a, above),
+            None => limit(&exponent, x, a),
+        }
+    };
+    match found {
+        Ok((l, true)) if !l.any(&|n| *n == Node::Const(Cn::Inf)) && is_real(&l) => {
+            Ok(Some(simplify(&node::pow(node::e(), l))?))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Grensen mot `±∞` av en brøk av polynomer i `x` der den ledende koeffisienten har ukjent
+/// fortegn (`a x`, `(a x^2 + 1)/x`): svaret står i tilfeller, `∞ når a > 0`, `−∞ når a < 0`, og
+/// grensen med `a` satt inn der koeffisienten er null (E65). Hvert tilfelle er verdien og vilkåret.
+/// `None` når formen er en annen, eller fortegnet er kjent; da svarer [`limit`].
+pub(crate) fn parameter_cases_at_infinity(
+    f: &Node,
+    x: &str,
+    positive: bool,
+) -> Result<Option<Vec<(Node, setika_expr::Expr)>>> {
+    use setika_expr::Expr;
+    let f = simplify(f)?;
+    if !f.depends_on(x) || f.symbols().iter().all(|s| s == x) {
+        return Ok(None);
+    }
+    let (rat, gens) = mpoly::rational_form(&f, false)?;
+    let (Some((n, a)), Some((d, b))) = (leading(&rat.n, &gens, x), leading(&rat.d, &gens, x))
+    else {
+        return Ok(None);
+    };
+    let ratio = simplify(&node::div(a, b))?;
+    if rat.n.is_zero() || n <= d || simplify::sign(&ratio).is_some() {
+        return Ok(None);
+    }
+    // Tilfellene etter fortegnet til forholdet mellom de ledende koeffisientene, med én ukjent.
+    let mut parameters: Vec<String> = ratio.symbols().into_iter().collect();
+    let [p] = parameters.as_mut_slice() else { return Ok(None) };
+    let p = p.clone();
+    let (k, rest) = node::split_coeff(&ratio);
+    let flip = !positive && (n - d) % 2 == 1;
+    let up = |s: i8| if (s > 0) != flip { node::inf() } else { node::neg(node::inf()) };
+    let (above, below) = if k.is_negative() { (-1, 1) } else { (1, -1) };
+    // `a − 1 > 0` skrives `a > 1`, som ellers i svar med vilkår.
+    let tidy = |c: Constraint| -> Result<Option<Expr>> {
+        let mut reduced = Vec::new();
+        if !crate::condition::reduce(&c, &crate::condition::Assumptions::new(), &mut reduced)? {
+            return Ok(None);
+        }
+        let parts = crate::condition::tidy(reduced)
+            .iter()
+            .map(crate::condition::relation)
+            .collect::<Result<Vec<_>>>()?;
+        Ok(parts.into_iter().reduce(|a, b| Expr::binary(setika_expr::BinaryOp::And, a, b)))
+    };
+    let (Some(positive_case), Some(negative_case)) = (
+        tidy(Constraint::Positive(rest.clone()))?,
+        tidy(Constraint::Positive(node::neg(rest.clone())))?,
+    ) else {
+        return Ok(None);
+    };
+    let mut cases = vec![(up(above), positive_case), (up(below), negative_case)];
+    // Der koeffisienten er null, faller graden: grensen regnes på nytt med verdien satt inn.
+    let roots =
+        crate::solve::zeros(&crate::solve::prepare(&rest, &p), &p, crate::solve::Domain::Real, 0)?;
+    if roots.all
+        || roots.list.iter().any(|r| r.param.is_some() || !r.exact || !r.conditions.is_empty())
+    {
+        return Ok(None);
+    }
+    for root in roots.list {
+        let g = f.subs(&p, &root.value);
+        let at = if positive { node::inf() } else { node::neg(node::inf()) };
+        let (value, _) = limit(&g, x, &at)?;
+        let condition =
+            Expr::equation(Expr::symbol(p.clone()), crate::convert::to_expr(&root.value)?);
+        cases.push((value, condition));
+    }
+    Ok(Some(cases))
 }
 
 /// Er `f` bygget av potenser av `x` med konstante koeffisienter (minst én positiv potens)?
@@ -479,6 +577,9 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     {
         return Ok((simplify(&v)?, true));
     }
+    if let Some(v) = through_logarithm(&f, x, a, Some(above))? {
+        return Ok((v, true));
+    }
     let at = numeric::value(a).ok_or(CasError::NoLimit)?;
     numeric_limit_from(&f, x, at, Some(f64::from(direction as i32))).map(|v| (v, false))
 }
@@ -509,6 +610,17 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
             }
             // Uavklart definisjonsmengde: bare stikkprøvene får svare.
             None => {}
+        }
+        // `u^v` krever `u > 0`, som ofte ikke kan avgjøres over; grensen gjennom `ln` holder likevel
+        // når den finnes, siden `u → 1`.
+        if let Some(v) = through_logarithm(&f, x, a, None)? {
+            return Ok((v, true));
+        }
+        // Stikkprøvene trenger tall: med ukjente tall igjen avhenger svaret av dem (E65).
+        let mut names: Vec<String> = f.symbols().into_iter().filter(|s| s != x).collect();
+        if !names.is_empty() {
+            names.sort();
+            return unsupported(msg!("cas.limitParameter", names = names.join(", ")));
         }
         let at = if positive { f64::INFINITY } else { f64::NEG_INFINITY };
         return numeric_limit(&f, x, at).map(|v| (v, false));
@@ -554,6 +666,9 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         && let Some(v) = growth_at(&f, x, a)
     {
         return Ok((simplify(&v)?, true));
+    }
+    if let Some(v) = through_logarithm(&f, x, a, None)? {
+        return Ok((v, true));
     }
     numeric_limit(&f, x, at).map(|v| (v, false))
 }
