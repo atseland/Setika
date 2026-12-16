@@ -92,3 +92,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   lengdene passer). Valg: et tredje argument, ordet `rådata`, gjør lesningen eksplisitt; uten ordet leses formen
   bare når den er entydig, og det tvetydige tilfellet gir feilkode med begge skrivemåtene utfylt (aldri gjetning).
   `geo` får endre arity-linja for `Histogram` i `commands.rs` til (1, 3) og hjelpeteksten; PL løser konflikt med `cas`.
+- **02:40 `cas` (godtatt av PL):** E38 (16), (29) (84cec9ec): numeriske løsninger viser ti siffer når ti er valgt
+  (12 før); forventningene i `solve_numeric` og `g5_decimals` endret. E38 (20) (4ede8a74): `Bytt($n; a=0)` utenfor
+  vilkårene løser likningen på nytt med verdien satt inn; endrer T4-C-1 (agentvalg): fire `Bytt`-rader som ga
+  `cas.formulaNotValid`, gir nå riktig svar.
+- **02:40 PL:** to funn fra `cas` som fantes på main og gir svar som ser riktige ut, rettes i samme runde:
+  `KLøs(x/(x-a)=0; x)` uten vilkåret a ≠ 0, og Løs-raden som skjuler vilkåret motoren har (`x = b/a` uten a ≠ 0).
