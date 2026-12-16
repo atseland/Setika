@@ -1427,7 +1427,8 @@ pub fn solve_form(written: &str, args: &[crate::Expr]) -> Option<String> {
     match (unknowns.as_slice(), bounds.as_slice()) {
         (_, []) => {}
         ([var], [lo, hi]) => {
-            let (var, lo, hi) = (crate::to_text(var), crate::to_text(lo), crate::to_text(hi));
+            let (var, lo, hi) =
+                (crate::typed_text(var), crate::typed_text(lo), crate::typed_text(hi));
             parts.push(format!("{lo} <= {var} <= {hi}"));
         }
         // Tall som ikke er et søkeområde: de kan ikke tas med uten å gjette.
@@ -1491,9 +1492,9 @@ fn chain_text(e: &crate::Expr) -> Option<String> {
 pub fn argument_text(e: &crate::Expr) -> String {
     match e {
         crate::Expr::Equation { lhs, rhs } => {
-            format!("{} = {}", crate::to_text(lhs), crate::to_text(rhs))
+            format!("{} = {}", crate::typed_text(lhs), crate::typed_text(rhs))
         }
-        other => chain_text(other).unwrap_or_else(|| crate::to_text(other)),
+        other => chain_text(other).unwrap_or_else(|| crate::typed_text(other)),
     }
 }
 
@@ -1531,7 +1532,7 @@ pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
 /// `name(a, b, c)` med alle ledd på én rad uten semikolon, om kommandoen tar leddene slik.
 pub fn flat_form(name: &str, groups: &[&[crate::Expr]]) -> Option<String> {
     let all: Vec<crate::Expr> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
-    fits(name, &all).then(|| crate::to_text(&crate::Expr::call(name, all)))
+    fits(name, &all).then(|| crate::typed_text(&crate::Expr::call(name, all)))
 }
 
 /// `name(a; b, c)`: de første `main` leddene foran semikolonet, resten etter, om kommandoen tar
@@ -1544,7 +1545,7 @@ pub fn split_form(name: &str, main: usize, groups: &[&[crate::Expr]]) -> Option<
     let mut args = all;
     let rest = args.split_off(main);
     args.push(crate::Expr::options(rest));
-    Some(crate::to_text(&crate::Expr::call(name, args)))
+    Some(crate::typed_text(&crate::Expr::call(name, args)))
 }
 
 /// Løser `written` for en variabel som står etter semikolonet (`Løs(likning; t)`)?

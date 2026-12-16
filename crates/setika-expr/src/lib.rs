@@ -88,7 +88,7 @@ pub use number::Number;
 pub use parser::{
     TopEquality, as_check, parse, parse_formula_with, parse_stored, parse_with, top_level_equality,
 };
-pub use text::to_text;
+pub use text::{to_text, typed_text};
 
 #[cfg(test)]
 mod tests {

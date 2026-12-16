@@ -97,15 +97,18 @@ fn the_message_shows_the_students_row_in_an_accepted_form() {
         ("Midtpunkt(A; B)", "parse.noOptionsExample", "Midtpunkt(A, B)"),
         ("Tangent(f; 1)", "parse.noOptionsExample", "Tangent(f, 1)"),
         // Likningssett med klammer: `…; x, y`, med elevens egne likninger.
-        ("Løs({x + y = 5, 2x = 1}; {x, y})", "parse.solveSystem", "Løs(x + y = 5, 2*x = 1; x, y)"),
-        (
-            "NLøs({x + y = 5, 2x = 1}; {x, y})",
-            "parse.solveSystem",
-            "NLøs(x + y = 5, 2*x = 1; x, y)",
-        ),
+        ("Løs({x + y = 5, 2x = 1}; {x, y})", "parse.solveSystem", "Løs(x + y = 5, 2x = 1; x, y)"),
+        ("NLøs({x + y = 5, 2x = 1}; {x, y})", "parse.solveSystem", "NLøs(x + y = 5, 2x = 1; x, y)"),
         ("Løs(x^2 = 4; x; 0; 3)", "parse.semicolonTwice", "Løs(x^2 = 4, 0 <= x <= 3; x)"),
         ("Løs(x^2 = 4; x; x > 0)", "parse.semicolonTwice", "Løs(x^2 = 4, x > 0; x)"),
+        // E38 (7): et tall foran et navn står som eleven skrev det, og tomme valg har egen kode.
+        ("Integral(2x; x; 0; 1)", "parse.semicolonTwice", "Integral(2x; x, 0, 1)"),
+        ("Deriver(x^2;)", "parse.optionsEmpty", ""),
     ] {
+        if example.is_empty() {
+            assert_eq!(error_code(input), code, "{input}");
+            continue;
+        }
         let (found, shown) = example_of(input);
         assert_eq!((found.as_str(), shown.as_str()), (code, example), "{input}");
         assert!(parse(example).is_ok(), "{input}: eksempelet «{example}» tas ikke av parseren");
@@ -216,4 +219,20 @@ fn loose_points_in_a_polyline_are_a_list() {
         parse("Polylinje({A, B, (4, 1)})").unwrap()
     );
     assert_eq!(parse("Polylinje(l)").unwrap(), Expr::call("Polylinje", vec![Expr::symbol("l")]));
+}
+
+/// E38 (7): eksemplene skriver et tall foran et navn eller en parentes uten `*`, men bare der det
+/// leses likt.
+#[test]
+fn examples_write_numbers_before_names_as_typed() {
+    let typed = |s: &str| setika_expr::typed_text(&parse(s).unwrap());
+    assert_eq!(typed("2x + 1"), "2x + 1");
+    assert_eq!(typed("f(x) = 2x + 3sin(x)"), "f(x) = 2x + 3sin(x)");
+    assert_eq!(typed("2(x + 1)"), "2(x + 1)");
+    assert_eq!(typed("1.5x"), "1.5x");
+    // Står med `*`: eksponent, nevner, indeks og `e`.
+    assert_eq!(typed("x^2*x"), "x^2*x");
+    assert_eq!(typed("2/3*x"), "2/3*x");
+    assert_eq!(typed("a_2*x"), "a_2*x");
+    assert_eq!(typed("2e^x"), "2*e^x");
 }

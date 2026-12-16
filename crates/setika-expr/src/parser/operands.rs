@@ -204,7 +204,7 @@ impl Parser {
                             .iter()
                             .any(|o| commands::find_any_case(*o, &name).is_some()))
                 {
-                    let example = crate::to_text(&Expr::Call { name: name.clone(), args });
+                    let example = crate::typed_text(&Expr::Call { name: name.clone(), args });
                     return fail(msg!("parse.optionsSemicolon", name = &name, example = example));
                 }
                 // `Polylinje(A, B, (4, 1))` er det samme som `Polylinje({A, B, (4, 1)})`.
@@ -296,9 +296,9 @@ impl Parser {
                         if layout == commands::Layout::Grouped {
                             let rest = options.into_iter().chain(extra).collect();
                             args.push(Expr::options(rest));
-                            crate::to_text(&Expr::call(&name, args))
+                            crate::typed_text(&Expr::call(&name, args))
                         } else {
-                            crate::to_text(&Expr::call(&name, all))
+                            crate::typed_text(&Expr::call(&name, all))
                         }
                     })
                 };
@@ -339,6 +339,12 @@ impl Parser {
             if groups && *self.peek() == Tok::Semi {
                 self.bump();
                 all.push(std::mem::take(&mut items));
+                // `Deriver(x^2;)`: ingen valg etter semikolonet; kommandoen sier det selv
+                // (`parse.optionsEmpty`, E38 (7)).
+                if self.eat(&Tok::RParen) {
+                    all.push(Vec::new());
+                    return Ok(all);
+                }
                 continue;
             }
             self.expect(&Tok::RParen)?;

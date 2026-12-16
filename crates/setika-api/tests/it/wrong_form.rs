@@ -47,7 +47,7 @@ fn cases() -> Vec<Case> {
             "Løs({x + y = 5, 2x = 1}; {x, y})",
             "parse.solveSystem",
             "example",
-            "Løs(x + y = 5, 2*x = 1; x, y)",
+            "Løs(x + y = 5, 2x = 1; x, y)",
         ),
         // Likningssett med klammer og komma, og flere likninger med en ukjent som ikke er en variabel.
         (
@@ -55,7 +55,7 @@ fn cases() -> Vec<Case> {
             "Løs({x + y = 5, 2x = 1}, {x, y})",
             "cas.solveUnknowns",
             "example",
-            "Løs(x + y = 5, 2*x = 1; x, y)",
+            "Løs(x + y = 5, 2x = 1; x, y)",
         ),
         // F1: en dobbel ulikhet beholdes, ellers kommer røttene eleven utelukket tilbake.
         (
@@ -92,7 +92,7 @@ fn cases() -> Vec<Case> {
             "Løs(cos(x) = 1/2, x, 0, 2pi)",
             "cas.solveUnknowns",
             "example",
-            "Løs(cos(x) = 1/2, 0 <= x <= 2*π; x)",
+            "Løs(cos(x) = 1/2, 0 <= x <= 2π; x)",
         ),
         (
             vec![],
