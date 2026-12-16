@@ -100,3 +100,5 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `KLøs(x/(x-a)=0; x)` uten vilkåret a ≠ 0, og Løs-raden som skjuler vilkåret motoren har (`x = b/a` uten a ≠ 0).
 - **02:50 `cas`:** funn (2) var feil: Løs-raden viser vilkåret «når a ≠ 0» på egen linje (`ResultLine.condition`);
   gap_runner-skriptet skrev ikke ut feltet. Bare `KLøs` (1) rettes.
+- **03:00 PL:** `cas` 82fc8ee7: `KLøs` med parametre har vilkårene ≠ 0. Rest til `docs/gjenstar.md` ved fletting:
+  `KLøs` som gir alle tall viser `{x ∈ ℝ}`, ikke ℂ (også `KLøs(0x = 0)` på main).
