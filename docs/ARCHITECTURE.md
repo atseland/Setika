@@ -894,7 +894,8 @@ så lagring, angring og navnebytte følger med.
   settes opp; taperen sender argumentene selv, i pluginens format (derfor er versjonen låst til
   2.5.5), og kommer aldri inn i pluginen. Både argumentene og `RunEvent::Opened` (macOS) går til
   `launch::arrived`, som tar vinduet fram; grensesnittet henter stien (`launched_file`) og åpner den
-  som vanlig, med spørsmål om ulagret arbeid. Er det fila som alt er åpen
+  som vanlig og erstatter dokumentet, med spørsmål om ulagret arbeid (Q43 O1, brukerens valg
+  2026-12-16: ikke ny fane eller flere dokumenter). Er det fila som alt er åpen
   (`skolecas_api::same_file`), kommer bare vinduet fram. Uten sesjonsbuss på Linux kan flere kopier
   kjøre.
 - **Utviklingsbygg har egen identitet** (`no.skolecas.desktop.dev`, og dermed egen datamappe), så de
