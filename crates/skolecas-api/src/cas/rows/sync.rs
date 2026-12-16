@@ -1,12 +1,13 @@
 //! Radene og objektene i grafikken holdt i takt: vis, skjul og synkroniser (`set_shown`, `sync`,
 //! `show_on_enter`), og hva som kan tegnes. Eier ikke hva objektet defineres med (`source`).
 
+use super::above::{Above, locals_for};
 use super::groups::{companions, side_of};
-use super::locals::{Locals, defines, locals_before};
+use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
 use super::row::Row;
-use super::source::{collect_sources, graphics_source};
+use super::source::{collect_sources, graphics_source_over};
 use crate::cas::engine::{self};
 use crate::cas::sequences;
 use skolecas_expr::Expr;
@@ -46,6 +47,7 @@ pub(crate) fn set_shown(
     rows: &mut [Row],
     row: usize,
     on: bool,
+    above: Option<&Above>,
 ) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
@@ -66,7 +68,7 @@ pub(crate) fn set_shown(
             Ok(())
         }
         (true, None) => {
-            let expr = graphics_source(rows, row, c)?;
+            let expr = graphics_source_over(above, rows, row, c)?;
             // En handling (`Farge(A, "red")`, `Skjul(A)`) gjøres, men raden eier ikke objektet den
             // virker på: å skjule eller slette raden skal ikke ta med seg punktet.
             if is_action(&expr) {
@@ -243,9 +245,15 @@ pub(super) fn complex_point(expr: &Expr) -> Option<Expr> {
 /// ikke en knapp for en kommando, en følge, en utregning med en CAS-kommando (`Løs`, `Nullpunkt`)
 /// eller en likning uten `y` og `z`: den løses, den tegnes ikke. Om det som lages faktisk kan
 /// tegnes, avgjør [`drawable`].
-pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
+pub(super) fn may_draw(
+    saved: &Row,
+    row: usize,
+    rows: &[Row],
+    c: &Construction,
+    above: Option<&Above>,
+) -> bool {
     let space = c.dimension() == Dimension::Space;
-    let locals = locals_before(rows, row, c);
+    let locals = locals_for(above, rows, row, c);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
     // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet.
     match &expr {
@@ -277,7 +285,7 @@ pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) 
         return !space
             || (!pieces.is_empty()
                 && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)))
-            || graphics_source(rows, row, c)
+            || graphics_source_over(above, rows, row, c)
                 .is_ok_and(|e| e.curve_function().is_some_and(|f| f.coordinates.len() == 3));
     }
     if engine::command_of(saved.mode).is_some() {
@@ -348,12 +356,17 @@ pub(super) const SLIDERS_ON_ENTER: Sliders = Sliders::Reject;
 
 /// Vis rad `row` (fra 1) hvis den lager noe som kan tegnes. Ellers rulles alt tilbake, og raden
 /// står uvist. `true` når raden ble vist.
-fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
-    if !may_draw(&rows[row - 1], row, rows, c) {
+fn show_drawable(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    above: Option<&Above>,
+) -> bool {
+    if !may_draw(&rows[row - 1], row, rows, c, above) {
         return false;
     }
     let shown = c.transaction(|c| {
-        set_shown(c, rows, row, true)?;
+        set_shown(c, rows, row, true, above)?;
         match rows[row - 1].object(c) {
             Some(o) if drawable(o) => {
                 if let skolecas_geo::Definition::Expression(Expr::Tuple(parts)) = &o.definition
@@ -368,7 +381,9 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
                 Ok(())
             }
             // En handling er gjort og står; raden viser ikke noe eget objekt.
-            None if graphics_source(rows, row, c).is_ok_and(|e| is_action(&e)) => Ok(()),
+            None if graphics_source_over(above, rows, row, c).is_ok_and(|e| is_action(&e)) => {
+                Ok(())
+            }
             _ => Err(GeoError::Symbolic(msg!("row.noObject"))),
         }
     });
@@ -386,6 +401,7 @@ pub(crate) fn show_on_enter(
     rows: &mut [Row],
     row: usize,
     before: Option<&Row>,
+    above: Option<&Above>,
 ) {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else { return };
     if saved.object(c).is_some() {
@@ -399,14 +415,14 @@ pub(crate) fn show_on_enter(
         trial[row - 1] = Row { graphics: None, ..old.clone() };
         let mut could = false;
         let _ = c.transaction(|c| {
-            could = show_drawable(c, &mut trial, row);
+            could = show_drawable(c, &mut trial, row, above);
             Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
         });
         if could {
             return;
         }
     }
-    show_drawable(c, rows, row);
+    show_drawable(c, rows, row, above);
 }
 
 // Objekter laget med verktøy i CAS. Raden eier objektet: teksten er definisjonen, og punktene

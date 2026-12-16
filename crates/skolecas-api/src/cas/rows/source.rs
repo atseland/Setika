@@ -1,12 +1,14 @@
 //! Uttrykket grafikken definerer en rads objekt med (`graphics_source`): inntastingen med referanser og
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
+use super::above::Above;
 use super::curve_points::tangent_at_point;
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
 use super::references::{rewrite, substitute};
 use super::row::Row;
+use super::surface::names_in;
 use super::sync::complex_point;
 use crate::cas::engine::{self};
 use crate::cas::sequences;
@@ -223,6 +225,27 @@ pub(crate) fn graphics_source(
     sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
 }
 
+/// [`graphics_source`] uten å gå gjennom radene over, når raden ikke leser noe av det de gir:
+/// ingen `$n` og ingen navn de definerer. Da trengs bare navnene `above` husker.
+pub(crate) fn graphics_source_over(
+    above: Option<&Above>,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Result<Expr, GeoError> {
+    let alone = above.and_then(|above| above.locals(rows, row, c)).filter(|locals| {
+        let Some(saved) = rows.get(row - 1) else { return false };
+        parse_row(saved, row, c, locals).map_or(true, |(expr, refs)| {
+            refs.is_empty() && names_in(&expr).iter().all(|n| !locals.contains_key(n))
+        })
+    });
+    let Some(locals) = alone else { return graphics_source(rows, row, c) };
+    let (mut sources, _) = collect(rows, row..=row, c, locals.clone(), row - 1, |_| {});
+    let found = sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))));
+    debug_assert_eq!(found, graphics_source(rows, row, c), "kilden til rad {row} uten radene over");
+    found
+}
+
 /// [`graphics_source`] for rad 1 til `last` (fra 1), i én gjennomgang: det en rad gir radene
 /// under, er det samme hvilken rad som spørres. `locals` er [`Locals::start`] for radene.
 pub(crate) fn graphics_sources(
@@ -243,7 +266,7 @@ pub(super) fn collect_sources(
     locals: Locals,
     rejected: impl FnMut(usize),
 ) -> Vec<Result<Expr, GeoError>> {
-    collect(rows, wanted, c, locals, rejected).0
+    collect(rows, wanted, c, locals, 0, rejected).0
 }
 
 /// En kurvefunksjon (B27): parameteren, koordinatene og definisjonsmengden.
@@ -257,7 +280,7 @@ pub(super) struct Curve {
 pub(super) fn curve_above(rows: &[Row], row: usize, c: &Construction, name: &str) -> Option<Curve> {
     let last = row.checked_sub(1)?;
     // Et tomt utvalg: bare kildene radene over gir, trengs.
-    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), |_| {});
+    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), 0, |_| {});
     let function = sources.remove(name)?.function?;
     let [param] = function.params.as_slice() else { return None };
     matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
@@ -273,15 +296,17 @@ fn collect(
     wanted: std::ops::RangeInclusive<usize>,
     c: &Construction,
     mut locals: Locals,
+    // Radene før denne (fra 0) hoppes over; `locals` er det de gir.
+    first: usize,
     mut rejected: impl FnMut(usize),
 ) -> (Vec<Result<Expr, GeoError>>, HashMap<String, Source>) {
     let mut sources = HashMap::new();
-    let mut built: Vec<Option<Expr>> = Vec::new();
+    let mut built: Vec<Option<Expr>> = vec![None; first];
     // Tidligere definisjoner og $-referanser trengs også når bare én rad
     // synkroniseres. Bygg og kontroller grafikksvaret bare for ønskede rader.
     let last = *wanted.end();
     let mut answers = Vec::new();
-    for (index, saved) in rows.iter().take(last).enumerate() {
+    for (index, saved) in rows.iter().enumerate().take(last).skip(first) {
         // Objektene raden selv og radene under eier, er ikke definert over raden (M1): det som er
         // under nå, og det raden eier som er under før den er gjennomgått.
         let emit = wanted.contains(&(index + 1));

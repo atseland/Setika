@@ -21,7 +21,7 @@ use skolecas_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 use crate::cas::engine::SymbolicCas;
 use crate::cas::points::{self, Found};
 
-use crate::cas::rows::{self, Groups, Locals, Row, follows_text};
+use crate::cas::rows::{self, Above, Groups, Locals, Row, follows_text};
 use crate::render::labels;
 use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, object, result};
 
@@ -41,11 +41,17 @@ impl Names {
     /// En rad som ikke er regnet ut på nytt, leser ingenting som er endret, og har samme kilde i
     /// grafikken og samme objekt ([`rows::Reuse`]).
     pub(crate) fn kept(self, redone: &[bool]) -> Names {
-        let follows = match self.follows.len() == redone.len() {
+        // Nye rader nederst er ikke spurt ennå; [`name_rows`] fyller dem inn.
+        let follows = match self.follows.len() <= redone.len() {
             true => self.follows.into_iter().zip(redone).map(|(f, r)| f.filter(|_| !r)).collect(),
             false => Vec::new(),
         };
         Names { companions: None, follows }
+    }
+
+    /// Følgeobjektene gjennomgangen av radene alt har funnet.
+    pub(crate) fn set_companions(&mut self, companions: Vec<Vec<ObjectId>>) {
+        self.companions = Some(companions);
     }
 }
 
@@ -58,6 +64,7 @@ pub(crate) fn name_rows(
     cas: &SymbolicCas,
     form: AnswerForm,
     names: &mut Names,
+    above: Option<&Above>,
 ) {
     // Alt under regnes én gang for alle radene, ikke én gang per rad.
     let companions = names.companions.get_or_insert_with(|| {
@@ -83,7 +90,17 @@ pub(crate) fn name_rows(
     // Kildene regnes bare fram til den siste raden som viser noe og ikke er husket.
     let unknown =
         shown.iter().enumerate().filter_map(wanted).filter(|i| names.follows[*i].is_none()).max();
-    if let Some(index) = unknown {
+    // Mangler bare den nederste raden, kan den spørres uten å gå gjennom radene over.
+    let only_last = unknown == rows.len().checked_sub(1)
+        && shown
+            .iter()
+            .enumerate()
+            .filter_map(wanted)
+            .all(|i| names.follows[i].is_some() || Some(i) == unknown);
+    if let Some(index) = unknown.filter(|_| only_last) {
+        let source = rows::graphics_source_over(above, rows, index + 1, c);
+        names.follows[index] = Some(follows_text(c, rows, index + 1, &source));
+    } else if let Some(index) = unknown {
         let groups = Groups::new(c, rows);
         let sources =
             rows::graphics_sources(rows, index + 1, c, Locals::start_with(rows, c, &groups));

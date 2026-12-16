@@ -1,7 +1,10 @@
 //! Inngangen til utregningen utenfra (`evaluate`) og hukommelsen mellom endringer (`Stamp`, `Memo`).
 //! Eier ikke selve utregningen (`compute`) eller hva som kan spilles av (`reuse`).
 
-use super::compute::{Pass, compute, pass};
+use super::above::Above;
+#[cfg(debug_assertions)]
+use super::compute::Pass;
+use super::compute::{compute, pass};
 use super::reuse::{Last, Reuse};
 use super::row::Row;
 use crate::CasRowDto;
@@ -75,12 +78,14 @@ impl Memo {
             (Some(all), Some(previous), Some(at)) => {
                 // Bare objektene som er endret, kopieres på nytt.
                 let mut objects = previous.objects;
+                let kept = objects.len();
                 let mut at = at.into_iter().peekable();
-                for (i, o) in c.objects().enumerate() {
+                for (i, o) in c.objects().enumerate().take(kept) {
                     if at.next_if_eq(&i).is_some() {
                         objects[i] = o.clone();
                     }
                 }
+                objects.extend(c.objects().skip(kept).cloned());
                 #[cfg(debug_assertions)]
                 same_as_full(&all, rows, c, form);
                 let names = previous.names.kept(&all.redone);
@@ -92,6 +97,10 @@ impl Memo {
                 (all, c.objects().cloned().collect(), Names::default())
             }
         };
+        let mut names = names;
+        names.set_companions(all.companions);
+        let above =
+            all.seen.map(|(before, end)| std::sync::Arc::new(Above::new(rows, c, before, end)));
         #[cfg(test)]
         {
             self.computed += 1;
@@ -107,8 +116,15 @@ impl Memo {
             owned: all.owned,
             view: c.search_view(),
             names,
+            above,
         });
         dtos
+    }
+
+    /// Det en ny rad nederst i dokument `generation` ser, fra siste gjennomgang.
+    pub(crate) fn above(&self, generation: u64) -> Option<std::sync::Arc<Above>> {
+        let last = self.last.as_ref().filter(|l| l.stamp.generation == generation)?;
+        last.above.clone()
     }
 
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.

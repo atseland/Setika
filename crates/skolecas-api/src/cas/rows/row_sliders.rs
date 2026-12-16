@@ -26,7 +26,7 @@ pub(crate) fn undefined_in(c: &mut Construction, rows: &[Row], row: usize) -> Ve
             // En vist rad som er skrevet om: prøv å gjøre objektet til det raden sier.
             Some(id) => graphics_source(&rows, row, c)
                 .and_then(|expr| c.edit_input_with(id, expr, Sliders::Reject).map(drop)),
-            None => set_shown(c, &mut rows, row, true),
+            None => set_shown(c, &mut rows, row, true, None),
         };
         if let Err(GeoError::UndefinedNames(names)) = tried {
             found = names;
@@ -69,7 +69,7 @@ pub(crate) fn make_sliders(
             c.edit_input_with(id, expr, SLIDERS_ON_ENTER)?;
             drop_old_sides(c, &sides);
         }
-        None => set_shown(c, rows, row, true)?,
+        None => set_shown(c, rows, row, true, None)?,
     }
     // Raden er skrevet om (`a x` til `b x`) mens grafen stod igjen: gliderne den ikke bruker lenger,
     // og som ingenting bygger på nå, går med i samme angresteg.

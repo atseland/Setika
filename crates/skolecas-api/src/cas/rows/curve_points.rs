@@ -39,7 +39,7 @@ pub(crate) fn curve_point(
     if engine::command_of(mode).is_some() {
         return None;
     }
-    let parsed = c.parse_over(&figure_context(rows, c), input).ok()?;
+    let parsed = c.parse(input).ok()?;
     let call = match &parsed {
         Expr::Assign { params: None, .. } => parsed.assigned_value()?,
         other => other,

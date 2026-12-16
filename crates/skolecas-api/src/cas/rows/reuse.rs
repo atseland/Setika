@@ -1,8 +1,8 @@
 //! Hva en rad leste og ga videre sist (`Trace`), og hvilke rader som kan spilles av i stedet for å regnes
 //! ut igjen (`Reuse`, `Last`). Eier ikke utregningen (`compute`).
 
+use super::above::Above;
 use super::memo::Stamp;
-use super::point_rows::{PointRow, number_form};
 use super::row::Row;
 use crate::CasRowDto;
 use crate::cas::engine::{Definition, Definitions};
@@ -37,6 +37,12 @@ pub(super) struct Trace {
     pub(super) reads: BTreeSet<String>,
     /// Radene den viser til med `$n`.
     pub(super) refs: Vec<usize>,
+    /// Gjetningen om at navnet holder et uttrykk, ble rettet med svaret.
+    pub(super) corrected: bool,
+    /// Glidertilbudet for en vist rad ble prøvd på en kopi av figuren (`wanted_sliders`). Prøven
+    /// redigerer objektet raden viser og ser alt som bygger på det, også fra rader under, så raden
+    /// regnes alltid ut på nytt.
+    pub(super) tried: bool,
 }
 
 impl Trace {
@@ -53,6 +59,8 @@ impl Trace {
             listed: Vec::new(),
             reads: BTreeSet::new(),
             refs: Vec::new(),
+            corrected: false,
+            tried: false,
         }
     }
 
@@ -93,8 +101,9 @@ fn reads_cells(o: &skolecas_geo::GeoObject) -> bool {
 
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
 ///
-/// Gjenbruk krever at bare objektene er endret: de samme objektene (id, navn og slag), de samme
-/// radene med samme tekst, det samme søkeutsnittet og de samme valgene. Ellers regnes alt ut.
+/// Gjenbruk krever at radene fra sist står på samme plass, at objektene fra sist finnes med samme
+/// id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
+/// og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
 /// Velg heller å regne en rad for mye enn å spille av en som er feil.
 pub(crate) struct Reuse<'a> {
     pub(super) last: &'a Last,
@@ -104,6 +113,8 @@ pub(crate) struct Reuse<'a> {
     changed_names: BTreeSet<String>,
     /// Plassene i `last.objects` som er endret (uten det som bygger på dem).
     pub(super) at: Vec<usize>,
+    /// Navnene på objektene som er kommet til siden sist.
+    new_names: BTreeSet<String>,
 }
 
 impl<'a> Reuse<'a> {
@@ -124,17 +135,15 @@ impl<'a> Reuse<'a> {
                 && now.included == before.included
                 && now.is_marker() == before.is_marker()
         };
-        if rows.len() != last.traces.len()
+        if rows.len() < last.traces.len()
             || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
-            || c.len() != last.objects.len()
+            || c.len() < last.objects.len()
             || c.search_view() != last.view
         {
             return None;
         }
         let mut at = Vec::new();
         let mut changed = HashSet::new();
-        // Objektene som selv har en annen verdi enn sist (uten det som bygger på dem).
-        let mut moved = HashSet::new();
         for (i, (now, before)) in c.objects().zip(&last.objects).enumerate() {
             if now.id != before.id || now.name != before.name || now.kind != before.kind {
                 return None;
@@ -142,7 +151,6 @@ impl<'a> Reuse<'a> {
             if now != before {
                 at.push(i);
                 changed.insert(now.id);
-                moved.insert(now.id);
             }
             // Et objekt som leser celler i regnearket, kan regne annerledes med samme definisjon
             // og verdi (`f(x) = A1 x`), og cellene er ingen foreldre: det regnes alltid som endret
@@ -150,6 +158,12 @@ impl<'a> Reuse<'a> {
             if reads_cells(now) {
                 changed.insert(now.id);
             }
+        }
+        // Objektene står i rekkefølgen de ble laget, så de nye kommer etter de gamle.
+        let mut new_names = BTreeSet::new();
+        for o in c.objects().skip(last.objects.len()) {
+            changed.insert(o.id);
+            new_names.insert(o.name.clone());
         }
         if !changed.is_empty() {
             let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
@@ -167,27 +181,19 @@ impl<'a> Reuse<'a> {
                 }
             }
         }
-        // En endret rad kan endre hva radene over og under den svarer på mange måter (navnene
-        // under, flyttetilbud, `$n`, deloppgaver); da regnes alt ut (Codex F3, 2026-12-11). Unntaket
-        // er raden til et fritt punkt eller en glider som selv er flyttet: teksten er den
-        // `follow_points` skriver, og før og nå er bare tallene i verdien ulike (`P = (1, 2)` blir
-        // `P = (1.5, 2)`). Den regnes ut på nytt. Et annet navn, en indeks, en eksponent eller noe
-        // annet enn tall i verdien gir full utregning (Codex F5).
-        let followed = |now: &Row, before: &Row| {
-            let Some(object) = now.graphics.and_then(|id| c.get(id)) else { return false };
-            let form = |text: &str| number_form(text, &object.name);
-            moved.contains(&object.id)
-                && Row { input: before.input.clone(), ..now.clone() } == *before
-                && PointRow::of(c, now).and_then(|p| p.text(c)).is_some_and(|t| t == now.input)
-                && form(&now.input).is_some_and(|f| Some(f) == form(&before.input))
-        };
-        if rows.iter().zip(&last.traces).any(|(now, t)| *now != t.saved && !followed(now, &t.saved))
-        {
-            return None;
-        }
         let changed_names =
             c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();
-        Some(Reuse { last, changed, changed_names, at })
+        Some(Reuse { last, changed, changed_names, at, new_names })
+    }
+
+    /// Eier radene andre objekter enn sist? Da ser radene andre navn over seg. En ny rad kan bare
+    /// eie nye objekter, eller objekter radene fra sist alt eide.
+    pub(super) fn owns_other(&self, owned: &[Vec<String>]) -> bool {
+        let before = &self.last.owned;
+        let Some((old, new)) = owned.split_at_checked(before.len()) else { return true };
+        let was_owned = |name: &String| before.iter().any(|names| names.contains(name));
+        old != before.as_slice()
+            || !new.iter().flatten().all(|n| self.new_names.contains(n) || was_owned(n))
     }
 
     /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
@@ -219,6 +225,9 @@ impl<'a> Reuse<'a> {
         // En rad med feil har kanskje ikke fått sett alt den leser (motoren ga opp underveis), så
         // den regnes alltid ut på nytt (Codex F1).
         trace.saved == *saved
+            && !trace.tried
+            // Et nytt navn på flere tegn kan endre hvordan teksten deles opp (`2ab`).
+            && !self.new_names.iter().any(|n| n.chars().nth(1).is_some() && saved.input.contains(n))
             && self.last.dtos[index].error.is_none()
             && self.last.dtos[index].owns == owns
             && !saved.graphics.is_some_and(changed)
@@ -243,4 +252,5 @@ pub(crate) struct Last {
     /// Søkeutsnittet ([`Construction::search_view`]); figurrader kan lete i det.
     pub(super) view: Option<(f64, f64)>,
     pub(super) names: Names,
+    pub(super) above: Option<std::sync::Arc<Above>>,
 }

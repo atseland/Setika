@@ -32,7 +32,7 @@ use skolecas_expr::Expr;
 use skolecas_expr::commands::{self, Op};
 use skolecas_expr::msg;
 use skolecas_geo::angles;
-use skolecas_geo::{Construction, Dimension, ObjectKind};
+use skolecas_geo::{Construction, Dimension, ObjectId, ObjectKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
@@ -60,6 +60,12 @@ pub(super) struct Pass {
     pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
     /// Hvilke rader som ble regnet ut (ikke spilt av).
     pub(super) redone: Vec<bool>,
+    /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser.
+    /// `None` når gjetningen om en `holding`-definisjon ble rettet med svaret (da ser
+    /// `locals_before` noe annet enn gjennomgangen).
+    pub(super) seen: Option<(Locals, Locals)>,
+    /// Følgeobjektene til objektet hver rad viser (`Groups::of`).
+    pub(super) companions: Vec<Vec<ObjectId>>,
 }
 
 /// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
@@ -78,8 +84,7 @@ pub(super) fn pass(
     let mut redone: Vec<bool> = Vec::new();
     let groups = Groups::new(c, rows);
     let mut locals = Locals::start_with(rows, c, &groups);
-    // Eier radene andre objekter enn sist, ser radene andre navn over seg.
-    if reuse.is_some_and(|r| r.last.owned != locals.owned) {
+    if reuse.is_some_and(|r| r.owns_other(&locals.owned)) {
         return None;
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
@@ -101,8 +106,13 @@ pub(super) fn pass(
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
+    let mut before_last = None;
+    let mut corrected = false;
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
+        if row == rows.len() {
+            before_last = Some(locals.clone());
+        }
         // Et deloppgavemerke (`b)`) er en overskrift: det tolkes ikke og har ikke svar.
         if let Some(letter) = crate::assignments::subtasks::marker(&saved.input) {
             let first = *markers.entry(letter).or_insert(row);
@@ -137,11 +147,13 @@ pub(super) fn pass(
             .map(|id| id.0)
             .collect();
         if let Some(r) = reuse
+            && index < r.last.traces.len()
             && r.clean(index, saved, &owns, &redone, &dirty)
         {
             // Raden leser ingenting som er endret: svaret og det den gir radene under, er det
             // samme som sist.
             let trace = &r.last.traces[index];
+            corrected |= trace.corrected;
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
                 if let Some(d) = &trace.parameterized {
@@ -416,14 +428,17 @@ pub(super) fn pass(
         };
         // Gjetningen fra teksten rettes med svaret: et tall fra `$n` eller en kommando
         // (`s := Sum(…)`) er et produkt i `s(2)`, som på main.
+        let mut row_corrected = false;
         if let Some((_, _, _, holds)) = &mut passed
             && let Some(definition) = &after
             && let [piece] = definition.pieces.as_slice()
             && piece.condition.is_none()
             && is_number_value(&piece.value)
         {
+            row_corrected = *holds;
             *holds = false;
         }
+        corrected |= row_corrected;
         locals.pass(
             row,
             passed
@@ -440,10 +455,13 @@ pub(super) fn pass(
         }
         let shown =
             saved.object(c).is_some_and(|o| o.kind != ObjectKind::Function || o.style.visible);
-        let undefined_names = match outcome.error.is_none() {
+        let tried = match outcome.error.is_none() {
             true => wanted_sliders(c, rows, row, &locals, &mut trial),
-            false => Vec::new(),
+            false => None,
         };
+        // For en vist rad prøves tilbudet ved å redigere objektet hennes (`Trace::tried`).
+        let trial_run = tried.is_some() && saved.object(c).is_some();
+        let undefined_names = tried.unwrap_or_default();
         // En konstant derivert kan vises som en vannrett graf i planet.
         let number_only = !(derivative && c.dimension() == Dimension::Plane)
             && outcome.error.is_none()
@@ -532,11 +550,16 @@ pub(super) fn pass(
             listed,
             reads,
             refs,
+            corrected: row_corrected,
+            tried: trial_run,
         };
         if let Some(r) = reuse {
             // Raden er regnet ut på nytt. Gir den radene under noe annet enn navnene, numrene og
             // punktene den ga sist, kan de ikke brukes om igjen.
-            if !r.last.traces[index].same_for_others(&trace) {
+            // Under den nederste raden er det ingen.
+            if index + 1 < rows.len()
+                && r.last.traces.get(index).is_some_and(|before| !before.same_for_others(&trace))
+            {
                 return None;
             }
             if let Some((name, ..)) = &passed {
@@ -606,7 +629,11 @@ pub(super) fn pass(
             post: false,
         });
     }
-    Some(Pass { dtos: out, results, figure_definitions, owned: locals.owned, redone, traces })
+    let owned = locals.owned.clone();
+    let seen = before_last.filter(|_| !corrected).map(|before| (before, locals));
+    let companions =
+        rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect();
+    Some(Pass { seen, companions, dtos: out, results, figure_definitions, owned, redone, traces })
 }
 
 /// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
