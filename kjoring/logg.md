@@ -44,3 +44,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   som skjulte alias (bl.a. `Løys`, `Botnpunkt`, `Skjering`, `Stiging`, `Følgje`, `Viss`, `Rekkje`); regelen er ført
   i `docs/inntasting.md` (A8) som sporets forslag. `cas` rørte `setika-api/src/commands_help/registry/` (tillegg
   av alias), som ingen andre spor eier; godtatt.
+- **00:10 PL:** `cas` melder E43 (2), E62 (6), E42, E35 (1)/(6)/(7) på grenen (287111ce, fe19b285, 01bcd343,
+  40b054ec), og har på forespørsel fra `geo` rettet E61 (9b), E34 (6) (`0^x`) og E34 (4) i egne filer
+  (ff7a8602, f2114439). Ikke sjekket av PL før review. Gjenstår i `cas`: E85 (1), E38 (7), (16), (20), (27), (29).
