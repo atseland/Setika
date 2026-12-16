@@ -204,7 +204,11 @@ pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>;
 pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2>; 2] {
     let delta = c2 - c1;
     let d = delta.norm();
-    let tol = EPS * (1.0 + r1.max(r2));
+    // Bare avrundingsfeil i koordinatene og radiene regnes som berøring (L3-G-5): to sirkler
+    // 10⁻⁹ fra hverandre skjærer ikke hverandre, mens en konstruert berøring (avvik rundt 10⁻¹⁵)
+    // fortsatt gir punktet.
+    let scale = 1.0 + c1.x.abs().max(c1.y.abs()) + c2.x.abs().max(c2.y.abs()) + r1 + r2;
+    let tol = 1e-12 * scale;
     if c1.coincides(c2) || d > r1 + r2 + tol || d < (r1 - r2).abs() - tol {
         return [None, None];
     }
@@ -588,6 +592,22 @@ mod tests {
 
     /// E34 (5): gjentatte dreininger gir ikke støy der punktet ligger på en akse, også om et
     /// annet sentrum enn origo.
+    /// L3-G-5: sirkler 10⁻⁹ fra hverandre skjærer ikke; berøring med avrundingsstøy gir punktet.
+    #[test]
+    fn circles_touch_only_within_rounding() {
+        let o = Point2::new(0.0, 0.0);
+        assert_eq!(circle_circle(o, 1.0, Point2::new(2.000000001, 0.0), 1.0), [None, None]);
+        assert_eq!(circle_circle(o, 2.0, Point2::new(0.999999999, 0.0), 1.0), [None, None]);
+        let [a, b] = circle_circle(o, 1.0, Point2::new(2.0, 0.0), 1.0);
+        assert_eq!((a, b), (Some(Point2::new(1.0, 0.0)), Some(Point2::new(1.0, 0.0))));
+        // Sentrum to enheter ut i retning 60°, regnet med flyttall: berøringen står.
+        let (s, c) = (PI / 3.0).sin_cos();
+        let far = Point2::new(2.0 * c, 2.0 * s);
+        assert!(circle_circle(o, 1.0, far, 1.0)[0].is_some_and(|p| (p.norm() - 1.0).abs() < 1e-12));
+        let far = Point2::new(300.0 * c, 300.0 * s);
+        assert!(circle_circle(o, 100.0, far, 200.0)[0].is_some());
+    }
+
     #[test]
     fn repeated_turns_land_on_the_axes() {
         let turns = |center: Point2, start: Point2, degrees: f64, times: usize| {

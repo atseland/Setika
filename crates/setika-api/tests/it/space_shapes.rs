@@ -496,3 +496,21 @@ fn a_sphere_equation_is_not_a_plane_in_a_measure() {
     let inline = run(&mut s, "Avstand((0, 0, 5), Plan(x^2 + y^2 + z^2 = 4))");
     assert!(inline.starts_with("ERR"), "{inline}");
 }
+
+/// E22, L3-C-7: definisjoner i rommet vises med de norske kommandonavnene, ikke `Sphere`/`Plane`.
+#[test]
+fn space_definitions_keep_the_written_command_names() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for t in [
+        "k := Kule((0, 0, 0), 2)",
+        "p := Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))",
+        "q := Plan(z = 2)",
+    ] {
+        put(&mut s, t);
+    }
+    let texts: Vec<String> = s.objects().iter().map(|o| o.text.clone()).collect();
+    assert_eq!(
+        texts,
+        ["k = Kule((0, 0, 0), 2)", "p = Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))", "q = Plan(z = 2)"]
+    );
+}
