@@ -9,7 +9,7 @@ use serde::Serialize;
 use skolecas_expr::commands::{self, Op, PathOp};
 use skolecas_expr::{BinaryOp, Expr, msg};
 use skolecas_geo::spreadsheet::{CellRange, CellRef, Sheet, Value as CellValue};
-use skolecas_geo::{Construction, SheetChart};
+use skolecas_geo::{Construction, LabelContent, SheetChart};
 
 use super::charts::view;
 use crate::cas::rows::defined_names;
@@ -19,7 +19,7 @@ use crate::storage::document;
 use crate::{DocSettings, ErrorDto, Host, Session, SurfaceKind};
 
 /// Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. `shared`:
-/// andre oppgaver har objekter i grafikken, så sendingen lar aksenavn og målestokk stå.
+/// dokumentet har objekter i grafikken fra før, så sendingen lar aksenavn og målestokk stå.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartFigure {
@@ -127,8 +127,13 @@ fn figure(
     }
 }
 
-/// Legg objektene inn med ledige navn: `data1` og `data1Linje`, eller `histogram1`.
-fn add(c: &mut Construction, objects: Objects) -> Result<(), skolecas_geo::GeoError> {
+/// Legg objektene inn med ledige navn: `data1` og `data1Linje`, eller `histogram1`. Histogrammet
+/// får `caption` som synlig bildetekst, så det sier hva søylene viser uansett hva aksen heter.
+fn add(
+    c: &mut Construction,
+    objects: Objects,
+    caption: &str,
+) -> Result<(), skolecas_geo::GeoError> {
     let taken = defined_names(&document::rows(c));
     let free = |c: &Construction, name: &str| !c.name_taken(name) && !taken.contains(name);
     match objects {
@@ -159,7 +164,15 @@ fn add(c: &mut Construction, objects: Objects) -> Result<(), skolecas_geo::GeoEr
                 commands::norwegian(Op::Path(PathOp::Histogram)),
                 vec![Expr::List(edges), Expr::List(frequencies)],
             );
-            c.input(Expr::assign(format!("histogram{n}"), None, call))?;
+            let name = format!("histogram{n}");
+            c.input(Expr::assign(name.clone(), None, call))?;
+            let histogram = c.find(&name).and_then(|id| Some((id, c.get(id)?.style.clone())));
+            if let Some((id, mut style)) = histogram {
+                style.label_visible = true;
+                style.look.label_content = LabelContent::Caption;
+                style.look.caption = caption.to_owned();
+                c.set_style(id, style)?;
+            }
         }
     }
     Ok(())
@@ -189,17 +202,20 @@ impl Session {
     }
 
     /// Send diagram `index` til grafikken og bruk `settings` (aksenavn og målestokk), alt som ett
-    /// angresteg. `None`: dokumentets valg står.
+    /// angresteg. `shared`: dokumentets valg står. Navnet y-aksen i `settings` skulle fått, er
+    /// uansett histogrammets bildetekst.
     pub(super) fn sheet_chart_to_graphics(
         &mut self,
         index: usize,
         relative: bool,
-        settings: Option<DocSettings>,
+        settings: DocSettings,
+        shared: bool,
     ) -> Result<(), ErrorDto> {
         let (objects, _) = self.chart_objects(index, relative)?;
-        self.with_rows(|s| s.construction_mut().transaction(|c| add(c, objects)))
+        let caption = &settings.graphics.y_label;
+        self.with_rows(|s| s.construction_mut().transaction(|c| add(c, objects, caption)))
             .map_err(|e| ErrorDto::from(crate::errors::geo_error(&e, None)))?;
-        if let Some(settings) = settings {
+        if !shared {
             self.set_settings_with_last_step(settings);
         }
         Ok(())
@@ -207,11 +223,10 @@ impl Session {
 }
 
 impl Host {
-    /// Har en annen oppgave objekter i 2D-grafikken? Aksenavn og målestokk gjelder hele
-    /// dokumentet, så de ville da endret figurene der.
+    /// Har dokumentet objekter i 2D-grafikken, i noen oppgave eller deloppgave? Aksenavn og
+    /// målestokk gjelder hele dokumentet, så de ville da endret de figurene.
     pub(super) fn graphics_shared(&self) -> bool {
-        let active = self.active_task_id();
-        self.delivery_sessions().filter(|(id, ..)| *id != active).any(|(_, _, s)| {
+        self.sessions().any(|(_, s)| {
             let c = s.construction_of(SurfaceKind::Plane);
             c.objects().any(|o| drawable(c, o.id))
         })

@@ -48,7 +48,7 @@
   "sheet.sendCopy": "Kopi, følger ikke cellene",
   "sheet.lineSent": "Linjediagrammet er i grafikken og følger cellene.",
   "sheet.histogramSent": "Histogrammet er kopiert til grafikken. Endringer i regnearket oppdaterer ikke grafikken.",
-  "sheet.axesShared": "Aksene er ikke tilpasset, for navn og målestokk deles med andre oppgaver.",
+  "sheet.axesShared": "Aksene er ikke tilpasset, for navn og målestokk deles med andre figurer i dokumentet.",
   "sheet.moveChart": "Dra for å flytte diagrammet",
   "sheet.apply": "Bruk",
   "sheet.cancel": "Avbryt",

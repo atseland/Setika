@@ -358,8 +358,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "sheet_chart_to_graphics" => {
             let a: SendChart = arguments(args)?;
-            let settings = (!shared).then_some(a.settings);
-            let result = s.sheet_chart_to_graphics(a.index, a.relative, settings);
+            let result = s.sheet_chart_to_graphics(a.index, a.relative, a.settings, shared);
             // Aksenavnene gjelder hele dokumentet, så alle oppgavene får dem.
             host.sync_document_settings();
             reply(outcome(result))

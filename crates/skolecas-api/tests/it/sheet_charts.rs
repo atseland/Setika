@@ -223,27 +223,49 @@ fn equal_class_widths_are_still_drawn_as_densities() {
 }
 
 #[test]
-fn axes_shared_with_another_task_are_left_alone() {
-    for other in [Some("Sirkel((0, 0), 1)"), None] {
+fn axes_shared_with_other_figures_are_left_alone() {
+    // En sirkel i samme oppgave, i en annen oppgave, og ingen andre figurer.
+    for (same, other) in [(true, false), (false, true), (false, false)] {
         let mut h = Host::new(None);
+        if same {
+            put(&mut h.session, "Sirkel((0, 0), 1)");
+        }
         histogram(&mut h);
         let first = rpc(&mut h, "task_list", json!({}))["tasks"][0]["id"].clone();
         rpc(&mut h, "task_add", json!({}));
-        if let Some(input) = other {
-            put(&mut h.session, input);
+        if other {
+            put(&mut h.session, "Sirkel((0, 0), 1)");
         }
         rpc(&mut h, "task_select", json!({ "id": first }));
         let before = h.session.settings();
         let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": true }));
-        assert_eq!(figure["shared"], other.is_some(), "{figure}");
+        assert_eq!(figure["shared"], same || other, "{figure}");
         assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
-        assert_eq!(names(&h.session), ["histogram1"]);
-        if other.is_some() {
+        if same || other {
             assert_eq!(h.session.settings(), before);
         } else {
             assert_eq!(h.session.settings().graphics.y_label, "Relativ frekvenstetthet");
             assert!(!h.session.settings().graphics.lock_ratio);
         }
+    }
+}
+
+#[test]
+fn the_histogram_says_what_the_bars_show_in_the_answer_figure() {
+    for relative in [true, false] {
+        let caption = if relative { "Relativ frekvenstetthet" } else { "Frekvenstetthet" };
+        let mut h = Host::new(None);
+        put(&mut h.session, "Sirkel((0, 0), 1)");
+        histogram(&mut h);
+        assert!(send(&mut h, 0, relative, caption)["error"].is_null());
+        assert_eq!(h.session.settings().graphics.y_label, "");
+        let args = json!({ "letter": null, "widthPx": 264.0, "heightPx": 208.0 });
+        let svg = rpc(&mut h, "answer_figure", args)["svg"].as_str().unwrap().to_owned();
+        // Teksten står i figuren, og begynner innenfor den.
+        let text = svg.lines().find(|l| l.contains(&format!(">{caption}<"))).expect(&svg);
+        let x = text.split(" x=\"").nth(1).and_then(|t| t.split('"').next()).expect(text);
+        let x: f64 = x.parse().unwrap();
+        assert!((0. ..264. - 0.6 * 15. * caption.len() as f64).contains(&x), "{text}");
     }
 }
 

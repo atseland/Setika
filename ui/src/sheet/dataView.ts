@@ -95,9 +95,9 @@ export async function showCopied(ids: number[], points: [number, number][]) {
 
 /**
  * Send linjediagrammet eller histogrammet nummer `index` til grafikken. Objektene, aksenavnene og
- * målestokken legges inn i samme kall, så ett angresteg tar alt. Har andre oppgaver objekter i
- * grafikken (`shared`), rammes figuren inn uten å endre navn og målestokk, og eleven får vite det.
- * `relative`: histogrammet som relativ frekvenstetthet.
+ * målestokken legges inn i samme kall, så ett angresteg tar alt. Har dokumentet objekter i
+ * grafikken fra før (`shared`), rammes figuren inn uten å endre navn og målestokk, og eleven får
+ * vite det. `relative`: histogrammet som relativ frekvenstetthet.
  */
 export async function sendChart(index: number, relative: boolean, chart: ChartView) {
   try {

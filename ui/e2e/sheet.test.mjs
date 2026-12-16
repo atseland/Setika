@@ -269,7 +269,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
   });
 
-  it("lar aksene stå når en annen oppgave har noe i grafikken, og sier fra (B30 Q49)", async () => {
+  it("lar delte akser stå, sier fra og merker histogrammet i figuren (B30 Q49)", async () => {
     assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
     const axes = async () => {
       const { lockRatio, ratio, xLabel, yLabel } = await graphicsView();
@@ -280,6 +280,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
+    await t.page.locator(".sheet-chart select").selectOption("relative");
     await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
     await t.page
       .getByText(/Aksene er ikke tilpasset/)
@@ -287,6 +288,13 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       .waitFor();
     assert.deepEqual(await named(), ["histogram1"]);
     assert.deepEqual(await axes(), before);
+    // Aksen har ikke noe navn, så bildeteksten sier hva søylene viser, også i PDF-en.
+    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
+    const caption = t.page
+      .locator(".delivery-preview .d-figure svg text")
+      .filter({ hasText: "Relativ frekvenstetthet" });
+    await caption.first().waitFor();
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
   });
 
   it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {

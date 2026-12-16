@@ -5,8 +5,8 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 use skolecas_geo::simplify::{Limits, simplify_polyline};
 use skolecas_geo::{
-    Conic, ConicShape, Construction, Dash, GeoObject, GeoPrimitive, GeoValue, ObjectId, ObjectKind,
-    Point2, PointStyle, Shape,
+    Conic, ConicShape, Construction, Dash, GeoObject, GeoPrimitive, GeoValue, LabelContent,
+    ObjectId, ObjectKind, Point2, PointStyle, Shape,
 };
 
 use crate::perf::ViewCache;
@@ -17,6 +17,8 @@ use crate::{DrawItem, Style, Viewport, format};
 
 /// Skriftstørrelsen på etiketter, i piksler.
 const LABEL_PX: f32 = 19.0;
+/// Skriftstørrelsen på bildeteksten til et histogram, i piksler: liten nok til figuren i PDF-en.
+const CAPTION_PX: f32 = 15.0;
 /// Radien til vinkelmarkører, i piksler.
 const ANGLE_PX: f64 = 26.0;
 /// Lengden på pilspissen til vektorer, i piksler.
@@ -293,14 +295,37 @@ impl<'a> Painter<'a> {
     /// Etikett med venstre ende av grunnlinjen `(dx, dy)` piksler fra `at`.
     fn label(&mut self, layer: u8, at: Point2, (dx, dy): (f64, f64), text: &str, color: &str) {
         let pos = [at.x + dx * self.ux, at.y + dy * self.uy];
+        self.text(layer, pos, LABEL_PX, text, color);
+    }
+
+    fn text(&mut self, layer: u8, pos: [f64; 2], size: f32, text: &str, color: &str) {
         let style = Style {
             color: color.to_owned(),
             width: 1.0,
             dash: None,
             fill_opacity: 0.0,
-            point_size: LABEL_PX,
+            point_size: size,
         };
         self.push(LABEL, layer, DrawItem::Text { pos, text: text.to_owned(), style, axis: None });
+    }
+
+    /// Bildeteksten til et histogram eller en annen strekfigur: ved det høyeste synlige punktet,
+    /// under toppen når figuren er høy nok (over står navnet på y-aksen), og aldri ut til høyre.
+    fn caption(&mut self, layer: u8, lines: &[Vec<Point2>], text: &str, color: &str) {
+        let vp = *self.vp;
+        let points = || lines.iter().flatten();
+        let visible = points()
+            .filter(|p| p.x >= vp.xmin && p.x <= vp.xmax && p.y >= vp.ymin && p.y <= vp.ymax);
+        let Some(top) = visible.max_by(|a, b| a.y.total_cmp(&b.y).then(b.x.total_cmp(&a.x))) else {
+            return;
+        };
+        let bottom = points().map(|p| p.y).fold(top.y, f64::min).max(vp.ymin);
+        let size = f64::from(CAPTION_PX);
+        let fits_inside = (top.y - bottom) / self.uy >= size + 8.0;
+        let dy = if fits_inside { -(size + 2.0) } else { 4.0 };
+        let width = text_rect(0.0, 0.0, text, CAPTION_PX).x1;
+        let x = (top.x + 4.0 * self.ux).min(vp.xmax - (width + 4.0) * self.ux).max(vp.xmin);
+        self.text(layer, [x, top.y + dy * self.uy], CAPTION_PX, text, color);
     }
 
     fn shape(&mut self, primitive: &GeoPrimitive, draggable: bool) {
@@ -411,6 +436,12 @@ impl<'a> Painter<'a> {
                     }
                 }
             }
+        }
+        if let Shape::Path { lines } = &primitive.shape
+            && primitive.style.look.label_content == LabelContent::Caption
+            && let Some(l) = &label
+        {
+            return self.caption(layer, lines, &l.text, &color);
         }
         if let (Some(l), Some(at)) = (label, anchor) {
             // Etiketten står der kurven synes.
