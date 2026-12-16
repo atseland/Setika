@@ -1,5 +1,6 @@
 //! Navnene som alt er definert, og som styrer hvordan en tekst deles i ord.
 
+use super::name_set::NameSet;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -8,16 +9,16 @@ use std::sync::Arc;
 pub struct ParseContext {
     /// Delte navn under de egne; egne definisjoner går foran.
     base: Option<Arc<ParseContext>>,
-    functions: BTreeSet<String>,
-    variables: BTreeSet<String>,
+    functions: NameSet,
+    variables: NameSet,
     /// Variabler som er punkter/vektorer: `x(A)`, `y(A)`, `z(A)` blir koordinatkall.
-    points: BTreeSet<String>,
-    vectors: BTreeSet<String>,
+    points: NameSet,
+    vectors: NameSet,
     /// Navn som er kall foran en parentes, også når de ellers er variabler.
     calls: BTreeSet<String>,
     /// Variabler som holder et uttrykk med en bokstav (`g := Deriver(f)` gir `3x²`): `g(2)` er et
     /// kall, ikke et produkt (T2-C-1). Et tall foran en parentes ganges fortsatt (`a(2)`).
-    holding: BTreeSet<String>,
+    holding: NameSet,
     /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
     numbered_products: bool,
     explicit_products: bool,
@@ -175,7 +176,7 @@ impl ParseContext {
     }
 
     pub(super) fn names(&self) -> Box<dyn Iterator<Item = &String> + '_> {
-        let own = self.functions.iter().chain(&self.variables);
+        let own = self.functions.iter().chain(self.variables.iter());
         match &self.base {
             Some(base) => Box::new(own.chain(base.names())),
             None => Box::new(own),

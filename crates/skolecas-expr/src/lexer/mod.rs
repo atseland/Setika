@@ -5,6 +5,7 @@
 
 mod context;
 mod literals;
+mod name_set;
 mod ode;
 mod symbols;
 #[cfg(test)]
