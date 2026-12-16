@@ -631,12 +631,18 @@ fn main() {
     timed("lagre etter innskrivingen", || h.save_to(dir.join("ut2.skcas")).expect("lagring"));
     if args.iter().any(|a| a == "--cas") {
         // `z = 5` er en feilrad i 2D. Her måles også en rad uten feil, en som leser radene over,
-        // og to omskrivinger midt i (rad 5g + 5 er `n_g`, rad 5g + 1 er `P_g`).
+        // og to omskrivinger midt i.
+        let at = |h: &Host, name: &str| {
+            let rows = h.session.cas_rows();
+            let found = rows.iter().position(|r| r.input.split(' ').next() == Some(name));
+            Some(found.unwrap_or_else(|| panic!("ingen rad for {name}")) + 1)
+        };
+        let (number, point) = (at(&h, "n_500"), at(&h, "P_500"));
         for (label, row, text) in [
             ("ny funksjonsrad (p(x) = x^2)", None, "p(x) = x^2"),
             ("ny rad som leser radene over", None, "x(M_3) + n_3"),
-            ("skrive om et tall midt i (n_500 = 7)", Some(2505), "n_500 = 7"),
-            ("skrive om et punkt midt i (P_500)", Some(2501), "P_500 = (1, 2)"),
+            ("skrive om et tall midt i (n_500 := 7)", number, "n_500 := 7"),
+            ("skrive om et punkt midt i (P_500 := (1, 2))", point, "P_500 := (1, 2)"),
         ] {
             let row = row.unwrap_or_else(|| h.session.cas_rows().len() + 1);
             timed(label, || {

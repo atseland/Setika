@@ -2,18 +2,20 @@
 
 ## Inkrementell gjenberegning (E10) 2026-12-16
 
-Release på Mac mini, median av tre kjøringer, før (`544a303f`) og etter annenhver gang. Maskinen
-hadde andre jobber i gang (last 3 til 4). Tall i millisekunder.
+Release på Mac mini, median av tre kjøringer, før (`main`, `5efec902`) og etter annenhver gang.
+Maskinen hadde andre jobber i gang (last 2 til 4). Tall i millisekunder.
 
 | `bench_dokument --cas` (5 000 objekter, 10 000 celler) | Før | Etter |
 |---|---|---|
-| Ny CAS-rad (`z = 5`, en feilrad i 2D) | 494 | 80 |
-| Ny funksjonsrad (`p(x) = x^2`) | 520 | 101 |
-| Ny rad som leser radene over (`x(M_3) + n_3`) | 490 | 136 |
-| Skrive om et tall midt i (`n_500 = 7`) | 87 600 | 25 300 |
-| Skrive om et punkt midt i (`P_500 = (1, 2)`) | 86 900 | 9 100 |
-| Første skjerm | 385 | 373 |
-| Åpne | 98 | 94 |
+| Ny CAS-rad (`z = 5`, en feilrad i 2D) | 464 | 77 |
+| Ny funksjonsrad (`p(x) = x^2`) | 482 | 96 |
+| Ny rad som leser radene over (`x(M_3) + n_3`) | 473 | 125 |
+| Skrive om et tall midt i (`n_500 := 7`) | 85 300 | 23 900 |
+| Skrive om et punkt midt i (`P_500 := (1, 2)`) | 85 900 | 8 300 |
+| Første skjerm | 370 | 374 |
+| Åpne | 94 | 94 |
+
+Kjedene er målt mot `544a303f`, før W47 ble flettet inn:
 
 | `bench_dokument --kjede`, ny CAS-rad | 2000 før / etter | 6000 før / etter |
 |---|---|---|
@@ -22,8 +24,9 @@ hadde andre jobber i gang (last 3 til 4). Tall i millisekunder.
 | Uavhengige | 66 / 12 | 211 / 40 |
 
 Målet på under 100 ms (orkestratorens forslag) er nådd for benkens `z = 5`, ligger på grensen for
-en funksjonsrad og er ikke nådd for en rad som leser navn fra radene over. Svarene fra motoren på
-den store fila og på kjeder med 2000 objekter er like før og etter (bare øktstemplene skiller).
+en funksjonsrad (96 og 101 ms i to serier) og er ikke nådd for en rad som leser navn fra radene
+over. Svarene fra motoren på den store fila og på kjeder med 2000 objekter er like før og etter,
+også etter omskrivinger midt i (bare øktstemplene skiller).
 
 Det som ble gjort:
 
@@ -38,9 +41,10 @@ Det som ble gjort:
 
 Det som står igjen for en rad som leser radene over (stikkprøve med `sample`): gjennomgangen av
 radene over for å finne uttrykket til objektet, utregningen i `Memo` og formlene i regnearket, som
-tolkes på nytt når det kommer et nytt objektnavn. Omskriving midt i bruker nå tiden i
-geometrimotoren: hver rad redefinerer objektet sitt, og hver redefinering går gjennom hele
-konstruksjonen.
+tolkes på nytt når det kommer et nytt objektnavn. Ved omskriving midt i går resten av tiden mest
+til geometrimotoren: hver rad redefinerer objektet sitt, og hver redefinering går gjennom hele
+konstruksjonen. Den første omskrivingen i en åpnet fil (tallet i tabellen) endrer i tillegg
+definisjonen til hver tallrad etter den endrede, så gjennomgangen bygges på nytt for hver av dem.
 
 ## Store dokumenter og lange kjeder 2026-12-16
 
