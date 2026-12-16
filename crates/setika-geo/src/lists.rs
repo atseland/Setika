@@ -449,9 +449,13 @@ fn sorted(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     Ok(keyed.into_iter().map(|(_, e)| e).collect())
 }
 
+/// Like tall, med toleranse for avrundingsstøy. To hele tall som `f64` har eksakt (opp til 2^53),
+/// er like bare når de er det samme tallet: `1000000000000` og `1000000000001` er to verdier (E62).
 #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn same(a: f64, b: f64) -> bool {
-    a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
+    const EXACT: f64 = 9_007_199_254_740_992.0;
+    let whole = |v: f64| v.fract() == 0.0 && v.abs() <= EXACT;
+    a == b || (!(whole(a) && whole(b)) && (a - b).abs() <= 1e-12 * a.abs().max(b.abs()))
 }
 
 /// Hvert ledd én gang, i den rekkefølgen de først står.

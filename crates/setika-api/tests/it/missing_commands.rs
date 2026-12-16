@@ -120,6 +120,10 @@ fn mode_of_a_list() {
         (&["Typetall(3)"], "ERR list.required"),
         (&["Typetall({1, 2}, {3})"], "ERR list.required"),
         (&["Typetall({a, b})"], "ERR list.numbersOnly"),
+        // Store hele tall som ligger tett, er ulike verdier (E62 (6)); avrundingsstøy er det ikke.
+        (&["Typetall({1000000000000, 1000000000001, 2, 2})"], "{2}"),
+        (&["Typetall({1000000000000, 1000000000001, 1000000000001})"], "{1000000000001}"),
+        (&["Typetall({0.1 + 0.2, 0.3, 5})"], "{0.3}"),
     ]);
 }
 
