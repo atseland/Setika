@@ -88,11 +88,20 @@ Ikke gjenskapt ennå: E35 (1) (rad viser 2704813830 med ≈, sjekkes mot eksakt 
   (det står i `ResultLine.condition`; skriptet mitt skrev det ikke ut).
 - Hashene til og med `82fc8ee7` er sendt til PL.
 
+## Sluttsjekker (etter `git merge main`, 2026-12-17)
+
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo check --workspace --all-targets`: ok.
+- `cargo nextest run -p setika-expr -p setika-cas -p setika-api -p setika-geo`: 2207 av 2208 bestått; den ene er
+  `space_shapes::a_one_argument_centre…`, som venter på geos begrensning (avtalt med PL).
+- Doc-tester for de fire cratene: ok. Kontrakttesten: ok, ingen endring i `ui/src/generated/`. `pnpm -C ui build`: ok.
+- e2e (`pnpm -C ui affected`): 25 filer i to kjøringer, 183 + 138 ok, 0 feil (logger under
+  `<git-common-dir>/testkjor/15c1caf2a9d8e9b6/560222f1c71f/` og `083b0bbb4a3e/`); `smoke` 11 ok (`2a034654da95`).
+- `cargo clean` kjørt.
+
 ## Pågår
 
-Sluttsjekkene: fmt, clippy, nextest og doc-tester for expr/cas/api/geo, `cargo check --workspace --all-targets`,
-`pnpm -C ui build`, kontrakttesten, berørte e2e, `git merge main`, `cargo clean`.
+Ingenting.
 
 ## Neste
 
-Sluttrapport til PL.
+Venter på PL (fletting).
