@@ -268,7 +268,11 @@ pub fn shape(e: &Expr) -> Result<Option<Shape>> {
         }
         Expr::Call { name, args } if is_op(name, Op::Space(SpaceOp::Plane)) => {
             Ok(match args.as_slice() {
-                [Expr::Equation { lhs, rhs }] => return from_equation(lhs, rhs),
+                // `Plan(…)` med en likning er bare et plan når likningen er av første grad (E61).
+                [Expr::Equation { lhs, rhs }] => match from_equation(lhs, rhs)? {
+                    Some(plane @ Shape::Plane { .. }) => Some(plane),
+                    _ => None,
+                },
                 [p, v] => match (point(p), v.vector_items().and_then(three)) {
                     (Some(p), Some(n)) => {
                         let offset = dot(&n, &p);

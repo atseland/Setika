@@ -232,3 +232,12 @@ fn a_function_that_is_zero_on_a_stretch_says_where() {
     let all = roots("h(x) := x - x, x >= 0", None);
     assert!(all.everywhere && all.stretch.is_none(), "{all:?}");
 }
+
+/// `0^x` er ikke definert for x ≤ 0, så geo kan ikke si at grafen er lik en annen overalt (E34 (6)).
+#[test]
+fn zero_to_a_variable_power_is_not_defined_everywhere() {
+    let defined = |text: &str| setika_cas::defined_everywhere(&parse(text).unwrap(), "x");
+    assert!(!defined("0^x"));
+    assert!(defined("2^x"));
+    assert!(defined("x^2"));
+}
