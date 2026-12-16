@@ -59,3 +59,5 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `session/owned.rs`, `panels/regression.rs`, `hypothesis.rs`, én linje i `cas/rows/compute.rs`, contract-test og
   `ui/src/generated/`). Ingen andre aktive spor eier dem bortsett fra `cas/rows/compute.rs` og `generated/`
   (`cas`); løses ved fletting, `generated/` lages på nytt.
+- **01:00 PL:** `cas` melder E37 (3) (5deec983) og E38 (27) (3e496240). `Hvis(usann, 1, 2)` gir `cas.ifUndecided`
+  (fantes på main): lagt til `cas` som nærliggende tilfelle av E42.
