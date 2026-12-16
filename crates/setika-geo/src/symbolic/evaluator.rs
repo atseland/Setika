@@ -705,9 +705,11 @@ impl Evaluator<'_> {
         {
             ready.push(Expr::Symbol(variable.clone()));
         }
-        // `Løs(f = b)` med `f(t) := t^2` løses for `t`, variabelen til funksjonen (E65).
+        // `Løs(f = b)` med `f(t) := t^2` løses for `t`, variabelen til funksjonen (E65). Bare for
+        // én likning: et likningssett løses for alle ukjente.
         if matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
             && let [written] = args
+            && !matches!(written, Expr::List(_))
             && let Some(var) = self.own_variable(written, bound, &inner)
             && let Some(equation) = ready.first()
             && equation.free_symbols().contains(&var)

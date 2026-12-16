@@ -27,3 +27,14 @@ fn other_commands_use_the_variable_of_the_function() {
     // En variabel eleven har skrevet, gjelder fortsatt.
     assert_eq!(run_rows(&[f, "Løs(f(t) = b; b)"]), "b = t^2");
 }
+
+/// Et likningssett løses for alle ukjente; funksjonens variabel gjettes bare for én likning.
+#[test]
+fn an_equation_set_with_a_function_is_solved_for_every_unknown() {
+    let f = "f(t) := t^2";
+    for command in ["Løs", "KLøs", "NLøs"] {
+        let got = run_rows(&[f, &format!("{command}({{y = f(t), y = t + 2}})")]);
+        assert!(!got.contains("{}") && got.contains("y"), "{command}: {got}");
+    }
+    assert_eq!(run_rows(&[f, "Løs({y = f(t), y = t + 2})"]), "(t = -1, y = 1) ∨ (t = 2, y = 4)");
+}
