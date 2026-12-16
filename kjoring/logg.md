@@ -63,3 +63,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   (fantes på main): lagt til `cas` som nærliggende tilfelle av E42.
 - **01:10 PL:** E61 (4) `Sentrum(kule)`: `geo` har gjort geodelen (3d4d360b); alias «Sentrum» på Space-raden i
   `commands.rs` og ruting i radlaget gitt til `cas`. Testes samlet etter at begge er flettet.
+- **01:30 `cas` (godtatt av PL):** E85 (1) (316c7c15): en forenkling som tar bort et definisjonskrav (`sqrt(x)^2 → x`,
+  `x/x → 1`) gir merknaden `cas.domainLost` med kravene, og `h(x) := x/x` gir `h(0)` udefinert. Endrer et
+  tidligere agentvalg («Forenkle utvider … som i andre CAS»). Grunn: et svar uten kravet ser riktig ut der det
+  ikke er det. `sqrt(-1)^2 = -1` (motorens komplekse valg) er uendret.
+- **01:30 PL:** `cas` melder også E38 (7) (934f3835) og `Hvis` med avgjort sannhetsverdi (e84d7959).
