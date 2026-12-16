@@ -133,3 +133,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   Histogram (geo), E37 rest (3) `falsk`, E38 (15), (19), (25) fjernet, E80 uten regresjonsvinduet; ny P16
   (tid for eksakt fordeling i grafikk ikke målt). Kontroll etter fletting: contract 10/10, nextest
   num/geo/sheet/api 1933/1933, e2e `sheet.test.mjs` 34/34.
+- **01:50 PL:** main var rød etter stat-flettingen: `cell.rangeOutsideFunction` sendte `{range}` uten at teksten brukte
+  den (`setika-expr` feilkodetest; PL kjørte ikke expr ved flettingen). Rettet ved at teksten nå viser området og et
+  eksempel (`=SUMMER(B1:B3)`). Nytt funn fra `cas`: E90 `Løs(x^2/x = a x; x)` mangler a = 1, ført i gjenstar og lagt til `cas2`.
