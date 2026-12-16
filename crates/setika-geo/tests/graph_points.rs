@@ -400,6 +400,15 @@ fn a_point_moves_to_the_end_when_the_domain_shrinks_past_it() {
     let g = one(&mut c, "g(x) = 1/x");
     let q = add(&mut c, D::PointOnObject { object: g, param: 0.0 });
     assert!(!c.value(q).unwrap().is_defined());
+    // G2: krymper en åpen ende akkurat til punktet, står det like innenfor enden.
+    let b = one(&mut c, "b = 5");
+    let h = one(&mut c, "h(x) = x^2, 0 <= x < b");
+    let r = add(&mut c, D::PointOnObject { object: h, param: 4.0 });
+    c.edit_input(b, c.parse("b = 4").unwrap()).unwrap();
+    let Some(GeoValue::Point(at)) = c.value(r) else { panic!("{:?}", c.value(r)) };
+    assert!(at.x < 4.0 && (at.x - 4.0).abs() < 1e-6 && (at.y - 16.0).abs() < 1e-5, "{at:?}");
+    c.edit_input(b, c.parse("b = 6").unwrap()).unwrap();
+    assert_point(&c, r, 4.0, 16.0);
 }
 
 /// E21 (1): et punkt på en graf kan animeres og drive et geometrisk sted. Uten definisjonsmengde

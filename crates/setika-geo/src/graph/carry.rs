@@ -23,7 +23,10 @@ pub(crate) fn carries(object: &GeoObject) -> bool {
 pub(crate) fn point_at(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
     let env = GeoEnv::new(state);
-    let inside = allowed(&g, &env).iter().any(|(from, to)| (*from..=*to).contains(&x));
+    // `allowed` har lukkede intervaller; en åpen ende (`x < a` med `x = a`) gir ingen verdi, og
+    // punktet legges da like innenfor, som ved projeksjon (G2).
+    let inside = allowed(&g, &env).iter().any(|(from, to)| (*from..=*to).contains(&x))
+        && g.at(&env, x).is_finite();
     let x = if inside { x } else { project(state, id, Point2::new(x, 0.0))? };
     let p = Point2::new(x, g.at(&env, x));
     p.is_finite().then_some(p)
