@@ -1055,7 +1055,12 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Space(S::Segment), (2, 2), &[nb("Linjestykke"), en("Segment")]),
     row(Op::Space(S::Vector), (1, 3), &[nb("Vektor"), en("Vector")]),
     row(Op::Space(S::Point), (1, 1), &[nb("Punkt"), en("Point")]),
-    row(Op::Space(S::Midpoint), (1, 2), &[nb("Midtpunkt"), en("Midpoint")]),
+    // `Sentrum` er midtpunktet av en kule eller sirkel i rommet.
+    row(
+        Op::Space(S::Midpoint),
+        (1, 2),
+        &[nb("Midtpunkt"), en("Midpoint"), nb("Sentrum"), en("Center")],
+    ),
     row(Op::Space(S::Polygon), (3, ANY), &[nb("Mangekant"), en("Polygon")]),
     row(Op::Space(S::Normal), (2, 2), &[nb("Normal"), nb("Vinkelrett"), en("Perpendicular")]),
     row(Op::Space(S::Intersect), (2, 3), &[nb("Skjæring"), alt("Skjering"), en("Intersect")]),
@@ -1641,6 +1646,17 @@ mod tests {
         }
         assert!(unknown("Løøs").is("cas.unknownCommandNear"));
         assert!(unknown("Tull").is("cas.unknownCommand"));
+    }
+
+    /// `Sentrum` er også romdelens midtpunkt (av en kule eller sirkel), så romdelen spørres før
+    /// konstruksjonen; den gjør bare krav på kall med romobjekter (E61 (4)).
+    #[test]
+    fn center_asks_space_first() {
+        for written in ["Sentrum", "Center"] {
+            let row = find(Owner::Space, written).expect(written);
+            assert_eq!(row.op, Op::Space(SpaceOp::Midpoint), "{written}");
+            assert!(ahead_of(Owner::Construction, written).any(|o| o == Owner::Space), "{written}");
+        }
     }
 
     #[test]
