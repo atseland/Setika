@@ -55,6 +55,10 @@ pub struct Host {
     pub(crate) files: AppData,
     /// Innholdsnummeret til et dokument som ikke lot seg skrive ut etter en panic.
     pub(crate) suspect: Option<u64>,
+    /// Siste CSV som ble lest som to kolonner heltall, men kan være én kolonne med desimalkomma
+    /// (`sheet.csvCommaColumns`): dokumentet, cellen og teksten, så meldingens knapp kan lese den
+    /// på nytt (R7).
+    pub(crate) comma_csv: Option<(u64, String, String)>,
     /// Om `exam_start` tas imot; se [`Host::with_exam`].
     pub(crate) exam_enabled: bool,
     /// Objektene og radene `ui_snapshot` sist sendte, så neste svar kan nøye seg med endringene.
@@ -116,6 +120,7 @@ impl Host {
             history: Default::default(),
             files,
             suspect: None,
+            comma_csv: None,
             sent: Default::default(),
         };
         // Etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.

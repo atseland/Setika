@@ -65,13 +65,22 @@ pub fn parse_number(s: &str) -> Option<f64> {
 
 /// Tallet skrevet med punktum, når teksten er ett tall med komma som desimaltegn. Slik tekst leses
 /// ikke som et tall.
+/// Et prosenttegn til slutt er med: `25,5%` blir `25.5%` (E44 (4)).
 pub fn comma_number(s: &str) -> Option<String> {
     let s = s.trim();
     if s.matches(',').count() != 1 || s.contains('.') {
         return None;
     }
     let corrected = s.replace(',', ".");
-    parse_number(&corrected).map(|_| corrected)
+    parse_percent(&corrected).map(|_| corrected)
+}
+
+/// Et tall som kan ha prosenttegn til slutt: `50%` er 0.5.
+pub fn parse_percent(s: &str) -> Option<f64> {
+    match s.trim_end().strip_suffix('%') {
+        Some(number) => parse_number(number).map(|v| v / 100.),
+        None => parse_number(s),
+    }
 }
 
 /// Et regneark. Hver endring regner om cellene som berøres og returnerer dem.
@@ -132,20 +141,41 @@ pub struct Segment {
     index: u32,
 }
 
+/// Teksten med komma rett mellom to sifre skrevet som punktum: `0,5; 1` blir `0.5; 1`.
+fn points_for_decimal_commas(s: &str) -> String {
+    let b = s.as_bytes();
+    s.char_indices()
+        .map(|(i, c)| {
+            let between =
+                i > 0 && i + 1 < b.len() && b[i - 1].is_ascii_digit() && b[i + 1].is_ascii_digit();
+            if c == ',' && between { '.' } else { c }
+        })
+        .collect()
+}
+
 fn interval(raw: &str) -> Option<Value> {
     let text = raw.trim();
     let inner = text.strip_prefix(['[', '<', '⟨'])?.strip_suffix([']', '>', '⟩'])?;
-    let mut parts = inner.split([',', ';']);
-    let a = parse_number(parts.next()?)?;
-    let b = parse_number(parts.next()?)?;
-    if let Some(extra) = parts.next() {
-        // Et desimalkomma foran skilletegnet, som i [0,5, 1>.
-        return (parts.next().is_none()
-            && parse_number(extra).is_some()
-            && inner.split_once(", ").is_some_and(|(left, _)| comma_number(left).is_some()))
-        .then(|| Value::Error(CellError::Syntax(setika_expr::msg!("cell.interval"))));
+    let parts: Vec<&str> = inner.split([',', ';']).collect();
+    let numbers = parts.iter().all(|p| parse_number(p).is_some());
+    match parts[..] {
+        [a, b] if numbers => {
+            let (a, b) = (parse_number(a)?, parse_number(b)?);
+            (a < b).then(|| Value::Interval(raw.to_owned(), a, b))
+        }
+        // Et desimalkomma i en av grensene, som i [0,5, 1>, [1, 2,5> og [0,5; 1>: med punktum
+        // er det to tall skilt med `, ` eller `;`. Det blir ikke stille tekst, men en melding om
+        // å bruke punktum (E44 (2)). `[1,2,3]` er fortsatt tekst.
+        _ if numbers => {
+            let fixed = points_for_decimal_commas(inner);
+            let bounds: Vec<&str> = fixed.split([',', ';']).collect();
+            (fixed != inner
+                && bounds.len() == 2
+                && bounds.iter().all(|p| parse_number(p).is_some()))
+            .then(|| Value::Error(CellError::Syntax(setika_expr::msg!("cell.interval"))))
+        }
+        _ => None,
     }
-    (a < b).then(|| Value::Interval(raw.to_owned(), a, b))
 }
 
 static EMPTY: Value = Value::Empty;
@@ -158,6 +188,17 @@ impl Sheet {
     /// Råteksten i cellen (tom for tomme celler).
     pub fn input(&self, c: CellRef) -> &str {
         self.cells.get(&c).map_or("", |cell| &*cell.input)
+    }
+
+    /// Inndataene med åpne ender skrevet ut (`C2:C` blir `C2:C$9999`), for program som bare kjenner
+    /// områder med to celler, som Excel.
+    pub fn input_with_closed_ranges(&self, c: CellRef) -> String {
+        match self.cells.get(&c).map(|cell| &cell.content) {
+            Some(Content::Formula(f)) if crate::scan::has_open_end(&f.pieces) => {
+                format!("={}", crate::scan::source(&crate::scan::closed(&f.pieces)))
+            }
+            _ => self.input(c).to_owned(),
+        }
     }
 
     pub fn value(&self, c: CellRef) -> &Value {
@@ -404,9 +445,7 @@ impl Sheet {
             Content::Formula(Arc::new(compile(body, &self.context)))
         } else if let Some(text) = input.strip_prefix('\'') {
             Content::Text(text.into())
-        } else if let Some(v) = input.trim_end().strip_suffix('%').and_then(parse_number) {
-            Content::Number(v / 100.)
-        } else if let Some(v) = parse_number(input) {
+        } else if let Some(v) = parse_percent(input) {
             Content::Number(v)
         } else {
             Content::Text(input.into())

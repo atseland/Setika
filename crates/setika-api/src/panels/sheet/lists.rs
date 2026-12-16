@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use setika_expr::{Expr, msg};
+use setika_geo::Construction;
 use setika_geo::spreadsheet::{CellRange, CellRef, Sheet, Value as CellValue};
 
 use super::used_part;
@@ -22,27 +23,40 @@ pub(crate) fn numeric_rows(sheet: &Sheet, range: CellRange) -> Vec<Vec<(CellRef,
     rows.into_values().filter(|r| r.len() == usize::from(range.width())).collect()
 }
 
+/// Navnet på `cell` i et uttrykk som skal følge cellen. Et objekt med samme navn går foran cellen
+/// når uttrykket regnes, så da ville uttrykket vist objektet (E82).
+pub(crate) fn cell_symbol(c: &Construction, cell: CellRef) -> Result<Expr, ErrorDto> {
+    let name = cell.to_string();
+    if c.find(&name).is_some() {
+        return Err(msg!("sheet.cellNameTaken", cell = name).into());
+    }
+    Ok(Expr::symbol(name))
+}
+
 /// Listen `{A1, A2, …}` eller `{(A1, B1), …}`, så den følger cellene.
 pub(crate) fn list_of_cells(
-    sheet: &Sheet,
+    c: &Construction,
     range: CellRange,
     points: bool,
 ) -> Result<Expr, ErrorDto> {
-    let symbol = |c: CellRef| Expr::symbol(c.to_string());
+    let sheet = c.sheet();
+    let symbol = |cell: CellRef| cell_symbol(c, cell);
     let items: Vec<Expr> = if points {
         if range.width() != 2 {
             return Err(ErrorDto::from(msg!("sheetPointColumns")));
         }
         numeric_rows(sheet, range)
             .iter()
-            .map(|r| Expr::Tuple(r.iter().map(|(c, _)| symbol(*c)).collect()))
-            .collect()
+            .map(|r| {
+                r.iter().map(|(cell, _)| symbol(*cell)).collect::<Result<_, _>>().map(Expr::Tuple)
+            })
+            .collect::<Result<_, _>>()?
     } else {
         used_part(sheet, range)
             .into_iter()
-            .filter(|c| matches!(sheet.value(*c), CellValue::Number(_)))
+            .filter(|cell| matches!(sheet.value(*cell), CellValue::Number(_)))
             .map(symbol)
-            .collect()
+            .collect::<Result<_, _>>()?
     };
     match items.len() {
         0 => Err(ErrorDto::from(msg!("sheetNoNumbers"))),

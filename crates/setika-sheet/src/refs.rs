@@ -110,6 +110,9 @@ pub(crate) struct RefSpec {
     pub cell: CellRef,
     pub abs_col: bool,
     pub abs_row: bool,
+    /// Raden er ikke skrevet (`C` i `C2:C` og `C:C`): første eller siste rad i arket, og den blir
+    /// der når rader settes inn eller slettes (E37 (2)).
+    pub open: bool,
 }
 
 impl RefSpec {
@@ -135,13 +138,16 @@ impl RefSpec {
         }
         let row: u16 = s[digits..i].parse().ok()?;
         let cell = CellRef::new(col, row.checked_sub(1)?)?;
-        Some((RefSpec { cell, abs_col, abs_row }, i))
+        Some((RefSpec { cell, abs_col, abs_row, open: false }, i))
     }
 }
 
 impl fmt::Display for RefSpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let dollar = |on| if on { "$" } else { "" };
+        if self.open {
+            return write!(f, "{}{}", dollar(self.abs_col), column_name(self.cell.col));
+        }
         write!(
             f,
             "{}{}{}{}",

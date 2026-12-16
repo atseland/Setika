@@ -532,6 +532,10 @@ export interface Commands {
     args: { range: string };
     reply: SheetReply;
   };
+  sheet_comma_as_decimal: {
+    args: object;
+    reply: SheetReply;
+  };
   sheet_clip: {
     args: { range: string; cut: boolean };
     reply: string;
@@ -617,7 +621,7 @@ export interface Commands {
     reply: StatsReply<Regression>;
   };
   stats_to_graphics: {
-    args: { range: string; model: Model };
+    args: { range: string; model: Model; settings: DocSettings };
     reply: StatsReply<StatsCopy>;
   };
   suggestions: {

@@ -12,13 +12,12 @@ pub(crate) fn approx(a: f64, b: f64) -> bool {
     if !a.is_finite() || !b.is_finite() {
         return false;
     }
-    // Under 2^53 er alle heltall eksakte, så toleransen holdes under 1: to ulike heltall er aldri
-    // like. Den samme grensen for alle tall (ikke bare heltall) holder «like nok» sammenhengende
-    // i en sortert liste, som `count_sorted` forutsetter.
-    const EXACT: f64 = 9_007_199_254_740_992.0; // 2^53
+    // Toleransen holdes under 1 for alle tall: to ulike heltall er aldri like. Over 2^53 ligger
+    // flyttallene minst 2 fra hverandre, så der er bare like tall like. En toleranse som hoppet
+    // ved 2^53 gjorde 2^53 − 1 «likt» 2^53 + 2 (E24). Den samme grensen for alle tall holder
+    // «like nok» sammenhengende i en sortert liste, som `count_sorted` forutsetter.
     let size = a.abs().max(b.abs());
-    let tolerance = 1e-12 * size;
-    (a - b).abs() <= if size < EXACT { tolerance.min(0.49) } else { tolerance }
+    (a - b).abs() <= (1e-12 * size).min(0.49)
 }
 
 /// En sammenlikning med et tall.
@@ -193,6 +192,30 @@ mod tests {
             }
             sorted.retain(|v| v.is_finite());
             sorted.sort_by(f64::total_cmp);
+            for comparison in [Equal, Unequal, Less, LessOrEqual, Greater, GreaterOrEqual] {
+                let slow = sorted.iter().filter(|&&v| comparison.holds(v, wanted)).count();
+                assert_eq!(
+                    comparison.count_sorted(&sorted, wanted),
+                    slow,
+                    "{comparison:?} {wanted}"
+                );
+            }
+        }
+    }
+
+    /// E24: rundt 2⁵³ hoppet toleransen fra under 1 til rundt 9, så et heltall under 2⁵³ var «likt»
+    /// et annet heltall over, og sortert telling kunne avvike fra telling én for én.
+    #[test]
+    fn counting_around_two_to_the_53_agrees_and_keeps_integers_apart() {
+        use Comparison::*;
+        const P: f64 = 9_007_199_254_740_992.0;
+        assert!(!approx(P - 1.0, P + 2.0));
+        assert!(!approx(P - 4.0, P));
+        let mut sorted: Vec<f64> = (-40..=40).map(|k| P + 2.0 * f64::from(k)).collect();
+        sorted.extend((1..=40).map(|k| P - f64::from(k)));
+        sorted.sort_by(f64::total_cmp);
+        sorted.dedup();
+        for wanted in sorted.clone() {
             for comparison in [Equal, Unequal, Less, LessOrEqual, Greater, GreaterOrEqual] {
                 let slow = sorted.iter().filter(|&&v| comparison.holds(v, wanted)).count();
                 assert_eq!(

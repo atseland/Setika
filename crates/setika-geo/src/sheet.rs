@@ -603,9 +603,9 @@ impl Construction {
             let extras = Arc::make_mut(&mut state.sheet.extras);
             let move_cell = |c| shifted(c, rows, delete, at, count);
             if rows {
-                if delete && extras.markers.range(at..=at.saturating_add(count)).nth(1).is_some() {
-                    return Err(GeoError::InvalidDefinition(msg!("sheet.markerCollision")));
-                }
+                // To skiller havner på samme rad bare når alle radene til den første deloppgaven
+                // slettes; da forsvinner den skilleren, og den neste står (E44 (3)). Lista går i
+                // stigende rekkefølge, så den siste vinner.
                 extras.markers = std::mem::take(&mut extras.markers)
                     .into_iter()
                     .filter_map(|(r, l)| {

@@ -2,7 +2,7 @@ use crate::test_support::eval;
 use serde_json::json;
 
 use super::{BoundKey, Computed, Mode, Settings};
-use crate::hypothesis::TestSettings;
+use crate::hypothesis::{TestOutcome, TestSettings};
 use crate::{CasMode, CasResult, InputResult, Session};
 
 fn settings(distribution: &str, params: &[(&str, &str)], mode: Mode, a: &str, b: &str) -> Settings {
@@ -220,6 +220,15 @@ fn commands_in_algebra_and_cas() {
             panic!("CAS-raden skulle regnes ut");
         };
         assert_eq!(row.output.unwrap().text, "0.172", "{mode:?}");
+        assert!(row.note.is_none(), "{mode:?}");
+    }
+    // R8: P(X = 2.5) = 0 står, med en merknad om at verdien ikke er et heltall.
+    for input in ["Binomisk(10, 0.3, 2.5)", "2 Binomisk(10, 0.3, 2.5, usann)"] {
+        let CasResult::Ok { row } = session.cas_eval(2, input, CasMode::Numeric) else {
+            panic!("{input}");
+        };
+        assert_eq!(row.output.unwrap().text, "0", "{input}");
+        assert_eq!(row.note.map(|n| n.code), Some("dist.notWhole".to_owned()), "{input}");
     }
     let crate::CalcResult::Ok { answer } = session.calculate("InversNormal(0, 1, 0.975)", &[])
     else {
@@ -253,6 +262,13 @@ fn hypothesis_tests() {
     near(r.result.unwrap().p_value, 0.158_655_253_931_457_05, 1e-12);
     let r = test("proportion", json!({ "successes": "60", "n": "100", "p0": "0.5" }), "two");
     assert!(r.result.unwrap().reject);
+    // L4-C-7: den eksakte binomiske testen gir S2-tallet der z-testen gir 0.0127.
+    let r = test("binomial", json!({ "successes": "15", "n": "20", "p0": "0.5" }), "greater");
+    let r = r.result.unwrap();
+    near(r.p_value, 0.020_694_732_666_015_625, 1e-12);
+    assert_eq!((r.symbol, r.statistic_text.as_str()), ("X", "15"));
+    assert!(r.warnings.is_empty());
+    assert_eq!(r.hypotheses.unwrap().alternative, "p > 0.5");
     let r = test("welch", json!({ "data1": "1; 2; 3", "data2": "1, 2, 3" }), "two");
     near(r.result.unwrap().p_value, 1.0, 1e-12);
     let r = test("chiFit", json!({ "observed": "10 20 30" }), "two").result.unwrap();
@@ -268,7 +284,33 @@ fn hypothesis_tests() {
         field("proportion", json!({ "successes": "5", "n": "4", "p0": "0.5" })),
         "successes"
     );
+    assert_eq!(field("binomial", json!({ "successes": "3", "n": "4", "p0": "1" })), "p0");
     assert_eq!(field("chiIndependence", json!({ "table": "1 2\n3" })), "table");
+}
+
+/// Astra F1 (api): p-verdien vises med nok sifre til at den ikke motsier konklusjonen, også med
+/// dokumentets avrunding (tre desimaler), slik appen kaller panelet.
+#[test]
+fn the_p_value_never_contradicts_the_conclusion() {
+    let session = Session::new();
+    let _format = session.format_scope();
+    let test = |mean: &str| {
+        let settings: TestSettings = serde_json::from_value(json!({
+            "kind": "zMean",
+            "fields": { "mean": mean, "sigma": "10", "n": "100", "mu0": "50" },
+            "alternative": "greater",
+        }))
+        .unwrap();
+        session.hypothesis_test(&settings).result.unwrap()
+    };
+    let shown = |r: &TestOutcome| r.p_value_text.parse::<f64>().unwrap();
+    // z = 1.646 gir p = 0.0499 (forkastes) og z = 1.644 gir p = 0.0501 (beholdes).
+    for mean in ["51.646", "51.644"] {
+        let r = test(mean);
+        assert_eq!(shown(&r) < r.alpha, r.reject, "{mean}: {}", r.p_value_text);
+    }
+    // Ellers følger p-verdien dokumentets avrunding.
+    assert_eq!(test("52").p_value_text, "0.023");
 }
 
 #[test]
@@ -364,4 +406,81 @@ fn readout_signs_follow_rounding() {
     let middle = &chart.readouts[chart.readouts.len() / 2];
     assert!(middle.contains("x = 0:") && middle.contains("P(X ≤ x) = 0.5"), "{middle}");
     assert!(middle.contains("f(x) ≈ 0.3989"), "{middle}");
+}
+
+/// E24: et tall der `kumulativ` skal stå, gir en melding i stedet for et svar som ser riktig ut,
+/// også inne i andre uttrykk, i en tilordning, i kalkulatoren og i regnearket.
+#[test]
+fn a_number_as_the_cumulative_flag_is_an_error() {
+    let mut session = Session::new();
+    let error =
+        |session: &mut Session, text: &str, mode: CasMode| match session.cas_eval(1, text, mode) {
+            CasResult::Ok { row } => row.error.map(|e| e.code),
+            other => panic!("{text}: {other:?}"),
+        };
+    for mode in [CasMode::Exact, CasMode::Numeric] {
+        for text in [
+            "Binomisk(10, 0.3, 3, 4)",
+            "Binomisk(10, 0.3, 3, 1)",
+            "Hypergeometrisk(20, 5, 4, 1, 3)",
+            "Normal(0, 1, 1, 2)",
+            "2*Binomisk(10, 0.3, 3, 4)",
+            "q := Binomisk(10, 0.3, 3, 4)",
+        ] {
+            let code = error(&mut session, text, mode);
+            assert!(
+                code.as_deref().is_some_and(|c| c.starts_with("dist.flag")),
+                "{text} {mode:?}: {code:?}"
+            );
+        }
+        for text in [
+            "Binomisk(10, 0.3, 3, sann)",
+            "Binomisk(10, 0.3, 3, usann)",
+            "Binomial(10, 0.3, 3, true)",
+            "Binomial(10, 0.3, 3, false)",
+        ] {
+            assert_eq!(error(&mut session, text, mode), None, "{text} {mode:?}");
+        }
+    }
+    assert!(matches!(
+        session.calculate("Binomisk(10, 0.3, 3, 4)", &[]),
+        crate::CalcResult::Error { .. }
+    ));
+    session.sheet_set("A1", "=Binomisk(10; 0.3; 3; 4)").unwrap();
+    let cell = session.sheet_cell("A1").unwrap();
+    assert!(!cell.text.starts_with("0."), "{}", cell.text);
+}
+
+/// E38 (19): et desimaltall blant argumentene gir ikke flyttallsstøy, så rader under regner videre
+/// med den eksakte sannsynligheten (`1/0.125` er 8, ikke 7.99…).
+#[test]
+fn distributions_with_decimals_have_no_float_noise() {
+    let mut session = Session::new();
+    for mode in [CasMode::Exact, CasMode::Numeric] {
+        let CasResult::Ok { row } = session.cas_eval(1, "Binomisk(3, 0.5, 3, false)", mode) else {
+            panic!()
+        };
+        assert_eq!(row.error, None);
+        let CasResult::Ok { row } = session.cas_eval(2, "floor(1/$1)", CasMode::Exact) else {
+            panic!()
+        };
+        assert_eq!(row.output.unwrap().text, "8", "{mode:?}");
+    }
+    let CasResult::Ok { row } = session.cas_eval(1, "2*Binomisk(3, 0.5, 3, false)", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert_eq!(row.output.unwrap().text, "0.25");
+}
+
+// E37 (5): kalkulatoren regner ut fordelinger som motoren lar stå inne i et uttrykk, som CAS-radene.
+#[test]
+fn the_calculator_computes_distributions_inside_a_sum() {
+    let session = Session::new();
+    let crate::CalcResult::Ok { answer } =
+        session.calculate("Sum(Binomisk(3, 0.5, k, false); k, 0, 3)", &[])
+    else {
+        panic!("{:?}", session.calculate("Sum(Binomisk(3, 0.5, k, false); k, 0, 3)", &[]))
+    };
+    assert_eq!(answer.decimal.text, "1", "{answer:?}");
 }

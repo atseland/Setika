@@ -1,6 +1,6 @@
 // Måledata og diagrammer sendt til grafikken: utsnittet legges rundt punktene, og sendingen
 // kvitteres med «Angre».
-import type { ChartView, StatsCopy } from "../generated/dto";
+import type { ChartView, EngineError, Model } from "../generated/dto";
 import { flowApi } from "../state/flow";
 import { errorText, t } from "../i18n";
 import { showPanel } from "../state/layout";
@@ -70,36 +70,52 @@ export async function fitPoints(
 }
 
 /**
- * Vis punktene og modellen (objektene `ids`) som nettopp er kopiert, og kvitter for det. `shared`:
- * oppgaven hadde figurer i grafikken fra før, så målestokken står, og eleven får vite det.
+ * Kopier regresjonen på `range` med `model` til grafikken og vis punktene. Objektene og
+ * målestokken legges inn i samme kall, så ett angresteg tar alt (E81). Hadde oppgaven figurer i
+ * grafikken fra før (`shared`), står målestokken, og eleven får vite det. Gir feilen når kopien
+ * ble avvist.
  */
-export async function showCopied({ ids, shared }: StatsCopy, points: [number, number][]) {
-  const camera = cameras.graphics[0]();
-  const settings = docSettings();
-  const [data, model] = ids.map((id) => objects().find((o) => o.id === id)?.name ?? "");
+export async function copyRegression(
+  range: string,
+  model: Model,
+  points: [number, number][],
+): Promise<EngineError | undefined> {
   showPanel("graphics");
-  try {
-    const unequal = await fitPoints(points, undefined, shared);
-    const revision = documentState().revision;
-    const copied = () => t("dataview.copied", { data, model });
-    const note = shared ? "sheet.axesShared" : unequal ? "dataview.unequal" : undefined;
-    inform(note ? () => `${copied()} ${t(note)}` : copied, "info", {
-      action: {
-        label: () => t("flow.undo"),
-        run: () => {
-          pauseAll();
-          void change(flowApi.undoAt(revision)).then(async (undone) => {
-            if (!undone) return;
-            cameras.graphics[1](camera);
-            await applySettings({ ...docSettings(), graphics: settings.graphics }).catch(fail);
-          });
-        },
+  const size = await requestFit("graphics");
+  const camera = cameras.graphics[0]();
+  const before = ratioOf("graphics");
+  const found = around(points, size, before);
+  const settings = docSettings();
+  const graphics = { ...settings.graphics, lockRatio: found.ratio === 1, ratio: found.ratio };
+  const reply = await change(
+    sheetApi.toGraphics(range, model, { ...settings, graphics }),
+    refreshSettings,
+  );
+  if (!reply) return undefined;
+  if (reply.status !== "ok") return reply.error;
+  const { ids, shared } = reply.result;
+  // Med figurer fra før rammes punktene inn med elevens målestokk.
+  const shown = shared ? around(points, size, studentRatio("graphics"), true) : found;
+  if (shared) holdAutoRatio("graphics", 1);
+  cameras.graphics[1](shown.camera);
+  const unequal = !shared && found.ratio !== before && found.ratio !== 1;
+  const [data, curve] = ids.map((id) => objects().find((o) => o.id === id)?.name ?? "");
+  const revision = documentState().revision;
+  const copied = () => t("dataview.copied", { data, model: curve });
+  const note = shared ? "sheet.axesShared" : unequal ? "dataview.unequal" : undefined;
+  inform(note ? () => `${copied()} ${t(note)}` : copied, "info", {
+    action: {
+      label: () => t("flow.undo"),
+      run: () => {
+        pauseAll();
+        void change(flowApi.undoAt(revision), refreshSettings).then((undone) => {
+          if (undone) cameras.graphics[1](camera);
+        });
       },
-      valid: () => documentState().revision === revision,
-    });
-  } catch (reason) {
-    fail(reason);
-  }
+    },
+    valid: () => documentState().revision === revision,
+  });
+  return undefined;
 }
 
 /**

@@ -1506,6 +1506,11 @@ export interface RegressionDataReply {
   /** Listen dataene ligger i; `None` når tabellen ennå er tom. */
   id: number | null;
   error: EngineError | null;
+  /**
+   * Oppgaven har andre objekter i 2D-grafikken enn datasettet, så elevens målestokk skal stå
+   * når punktene rammes inn (E80).
+   */
+  shared: boolean;
 }
 
 export type RegressionModelsReply =
@@ -1944,7 +1949,7 @@ export interface Tick {
   label: string;
 }
 
-export const TESTS = ["zMean", "tMean", "proportion", "welch", "chiFit", "chiIndependence"] as const;
+export const TESTS = ["zMean", "tMean", "proportion", "binomial", "welch", "chiFit", "chiIndependence"] as const;
 /** Testene skjemaet har. */
 export type TestKind = (typeof TESTS)[number];
 

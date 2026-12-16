@@ -136,6 +136,7 @@ export type Command =
   | "sheet_clear"
   | "sheet_clip"
   | "sheet_column_width"
+  | "sheet_comma_as_decimal"
   | "sheet_copy"
   | "sheet_copy_paste"
   | "sheet_export_csv"

@@ -265,6 +265,9 @@ Bestemt av brukeren:
 - **Deloppgaveskille i regnearket.** Eleven gjør et skille mellom to rader til en deloppgave fra
   radmenyen. Skillet ligger mellom radene og har ikke eget radnummer, så ingen celler, formler
   eller områder flytter seg. Radene under skillet b) hører til deloppgave b til neste skille.
+  Slettes alle radene til en deloppgave, forsvinner skillet, og neste deloppgave begynner der;
+  tekstsvaret står som før (P4). Slettes bare noen av radene, står skillet (E44 (3), sporet
+  `stat`s forslag; før ga dette feilkoden `sheet.markerCollision`).
 - **Deloppgavene ordnes alfabetisk** i besvarelsen, uansett om de kommer fra CAS, regnearket eller
   begge. Bokstaven foreslås automatisk som før (neste ledige).
 - **Deloppgaver kan få nytt navn etter at de er laget.** Agentens forslag, godtatt av brukeren:
@@ -328,6 +331,10 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Linjediagrammet er koblet («Send til grafikk»), som punktene fra regresjonen: en punktliste og en
   `Polylinje` per serie følger cellene. Radene er de som var med da det ble sendt. Rekkefølgen i
   arket beholdes, uten sortering etter x.
+- Heter et objekt det samme som en av cellene (`B2 = 7` i grafikken), nekter sendingen, listen fra
+  en merking og regresjonspunktene med `sheet.cellNameTaken`, for objektet går foran cellen når
+  uttrykket regnes (E82, forslag fra sporet `stat`). Et objekt med et cellenavn kan ikke lages
+  etter sendingen, og en CAS-rad som `B2 := 7` tar ikke over cellen.
 - Histogrammet er en kopi med faste tall («Kopier til grafikk»): klassegrensene er intervalltekst
   som et objekt ikke kan vise til, og en kobling bare til frekvensene kunne tegnet galt histogram.
 - Aksenavnene kommer fra diagrammet, med «Relativ frekvenstetthet» på y-aksen for det relative.
@@ -336,7 +343,10 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Har oppgaven objekter i 2D-grafikken fra før (i noen deloppgave), endres verken navn eller
   målestokk (orkestratorens valg i W46, avgrenset til oppgaven med E80). Figuren rammes inn med
   målestokken oppgaven har, og eleven får vite at aksene ikke er tilpasset. Lave søyler kan da se
-  flate ut, også i PDF-en. Regresjonens «Kopier til grafikk» følger samme regel.
+  flate ut, også i PDF-en. Regresjonens «Kopier til grafikk» følger samme regel, og målestokken
+  den setter, er i samme angresteg som punktene og modellen (E81). Regresjonsvinduet i CAS rammer
+  inn punktene mens de skrives, men lar målestokken stå når oppgaven har andre figurer (E80,
+  forslag fra sporet `stat`).
 - Histogrammet får en synlig bildetekst som sier hva søylene viser: «Relativ frekvenstetthet» eller
   «Frekvenstetthet», den siste med enheten (orkestratorens valg i W46; uten enhet for den relative,
   for diagrammets enhet gjelder antall). Teksten står ved den høyeste søylen, i 15 px.
@@ -347,6 +357,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.
 Desimaltall skrives med punktum. `0-10` og `0–10` er tekst. XLSX beholder intervallteksten.
+Et intervall med desimalkomma i en grense (`[0,5, 1>`, `[1, 2,5>`, `[0,5; 1>`) gir meldingen om å
+bruke punktum, ikke stille tekst (E44 (2), PLs valg). `[1,2,3]` er fortsatt tekst.
 
 Histogrammet viser frekvens delt på klassebredde og sentrerer intervallene under søylene.
 For ikke-negative heltallsgrenser bruker Excel-eksporten en hjelpetabell med fem punkter

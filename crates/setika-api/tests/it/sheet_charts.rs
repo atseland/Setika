@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use setika_api::Host;
 use setika_geo::GeoValue;
 
-use crate::common::{inputs, names, put, rpc};
+use crate::common::{eval, inputs, names, put, rpc};
 
 fn chart(h: &mut Host, range: &str, kind: &str, extra: Value) -> Value {
     let mut args = json!({
@@ -285,6 +285,31 @@ fn a_figure_in_another_task_stays_round_when_a_histogram_is_sent() {
     assert!((aspect - 264. / 208.).abs() < 1e-9, "{bounds}");
 }
 
+/// E81: målestokken fra regresjonens «Kopier til grafikk» er i samme angresteg som punktene og
+/// modellen, så ett «Angre» tar alt. Har oppgaven figurer, står målestokken.
+#[test]
+fn a_regression_copy_and_its_scale_are_one_undo_step() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "0\t1000\n1\t3000\n2\t5000").unwrap();
+    let before = h.session.settings().graphics;
+    let mut settings = serde_json::to_value(h.session.settings()).unwrap();
+    settings["graphics"]["lockRatio"] = json!(false);
+    settings["graphics"]["ratio"] = json!(500.0);
+    let args = json!({ "range": "A1:B3", "model": "linear", "settings": settings });
+    let copy = rpc(&mut h, "stats_to_graphics", args.clone());
+    assert_eq!(copy["status"], "ok", "{copy}");
+    assert_eq!(h.session.settings().graphics.ratio, 500.0);
+    assert_eq!(names(&h.session).len(), 2);
+    rpc(&mut h, "undo", json!({}));
+    assert!(names(&h.session).is_empty());
+    assert_eq!(h.session.settings().graphics, before);
+    // Med figurer fra før står elevens målestokk.
+    put(&mut h.session, "Sirkel((0, 0), 1)");
+    let again = rpc(&mut h, "stats_to_graphics", args);
+    assert_eq!(again["result"]["shared"], true, "{again}");
+    assert_eq!(h.session.settings().graphics, before);
+}
+
 /// Regresjonens «Kopier til grafikk» sier fra om oppgaven hadde figurer fra før (samme regel).
 #[test]
 fn a_regression_copy_says_whether_the_task_already_had_figures() {
@@ -292,7 +317,8 @@ fn a_regression_copy_says_whether_the_task_already_had_figures() {
     put(&mut h.session, "Sirkel((0, 0), 1)");
     rpc(&mut h, "task_add", json!({}));
     h.session.sheet_paste("A1", "1\t3\n2\t5\n3\t7").unwrap();
-    let args = json!({ "range": "A1:B3", "model": "linear" });
+    let settings = serde_json::to_value(h.session.settings()).unwrap();
+    let args = json!({ "range": "A1:B3", "model": "linear", "settings": settings });
     let first = rpc(&mut h, "stats_to_graphics", args.clone());
     assert_eq!(first["result"]["shared"], false, "{first}");
     let again = rpc(&mut h, "stats_to_graphics", args);
@@ -394,4 +420,26 @@ fn one_undo_removes_the_figure_and_the_axis_name_and_both_are_saved() {
     rpc(&mut h, "redo", json!({}));
     assert_eq!(names(&h.session), ["histogram1"]);
     assert_eq!(h.session.settings(), sent);
+}
+
+// E82: et objekt med samme navn som en celle tar ikke over punktene i linjediagrammet.
+#[test]
+fn a_line_chart_reads_the_cells_even_when_an_object_has_the_same_name() {
+    let mut h = Host::new(None);
+    let setika_api::InputResult::Ok { object } = eval(&mut h.session, "B2 = 7") else { panic!() };
+    h.session.sheet_paste("A1", "x\ty\n1\t2\n2\t3").unwrap();
+    assert!(chart(&mut h, "A1:B3", "line", json!({}))["error"].is_null());
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": false }));
+    assert_eq!(figure["error"]["code"], "sheet.cellNameTaken");
+    assert_eq!(figure["error"]["params"]["cell"], "B2");
+    assert_eq!(send(&mut h, 0, false, "")["error"]["code"], "sheet.cellNameTaken");
+    assert_eq!(names(&h.session), ["B2"]);
+    // Lister og regresjonspunkter fra cellene sier det samme.
+    let list = h.session.sheet_make_list("A2:B3", true);
+    assert!(format!("{list:?}").contains("cellNameTaken"), "{list:?}");
+    // Med objektet borte følger linjen cellene.
+    crate::common::delete_object(&mut h.session, object.id);
+    let reply = send(&mut h, 0, false, "");
+    assert!(reply["error"].is_null(), "{reply}");
+    assert_eq!(branches(&h, "data1Linje"), [[[1., 2.], [2., 3.]]]);
 }
