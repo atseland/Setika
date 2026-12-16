@@ -4,11 +4,13 @@
 // fanen. En fane som lever, holder en Web Lock med id-en (den slippes av seg selv ved lukking og
 // krasj), så en annen fane ser forskjell på en åpen fane og en forlatt kopi. `pagehide` skriver
 // en markør i `localStorage` (synkron, ferdig før siden er borte); den skiller lukking fra krasj:
-// etter en omlasting finner den nye siden markøren og tar kopien tilbake. Ellers betyr markøren slett,
+// etter en omlasting (også når samme adresse lastes på nytt i fanen, se `sameAddressAgain`) finner
+// den nye siden markøren og tar kopien tilbake. Ellers betyr markøren slett,
 // aldri vis: en lukket fane som åpnes igjen, og neste oppstart etter en lukking. Uten markør tilbys
 // kopien som gjenoppretting, men fanen kan leve: nettleseren kan ha lagt den bort for å spare minne,
 // uten `pagehide` og uten lås. Andre faner verken sletter eller flytter derfor kopien; de kopierer og
 // skjuler den, og bare alderen sletter.
+import { inSeb } from "../shared/seb";
 import type { Snapshot } from "./protocol";
 
 /** Mest antall forlatte kopier (fra krasj) som tilbys, de nyeste først. */
@@ -25,6 +27,8 @@ const RELOAD_WAIT_MS = 2000;
 const DB_NAME = "setika-web";
 const STORE = "copies";
 const TAB_KEY = "setika.tab";
+/** I `sessionStorage`: historikkens lengde og stien da siden sist ble forlatt. */
+const LEFT_KEY = "setika.left";
 const CLOSED_PREFIX = "setika.closed.";
 const LOCK_PREFIX = "setika-tab-";
 /** `setika.hidden.<nøkkel>`: `savedAt` til versjonen av en forlatt kopi som ikke skal tilbys mer. */
@@ -234,10 +238,36 @@ function hold(tab: string, wait = 0): Promise<(() => void) | null> {
 
 // --- Oppstart og rydding ---------------------------------------------------------------------
 
+const navigationType = () =>
+  (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+
 /** Er denne siden en omlasting (ikke en lukket fane åpnet igjen, eller navigert tilbake til)? */
-const reloaded = () =>
-  (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
-    ?.type === "reload";
+const reloaded = () => navigationType() === "reload";
+
+/** Husk hvor siden ble forlatt fra, til `sameAddressAgain`. */
+function leave() {
+  try {
+    sessionStorage.setItem(LEFT_KEY, `${history.length} ${location.pathname}`);
+  } catch {
+    // Da regnes en ny lasting av samme adresse ikke som en omlasting.
+  }
+}
+
+/**
+ * Er samme adresse lastet på nytt i fanen uten å være en omlasting? Safe Exam Browser laster med
+ * `load(url)` (Reload og Cmd+R), og Enter i adressefeltet gjør det samme; nettleseren melder
+ * `navigate`. Kravene: siden ble forlatt nettopp (markøren er fersk) fra denne stien, og historikken
+ * har høyst fått ett innslag til. Går eleven til en annen side og tilbake, har den fått to.
+ */
+function sameAddressAgain(tab: string): boolean {
+  if (navigationType() !== "navigate" || closedForGood(tab)) return false;
+  try {
+    const [length, path] = (sessionStorage.getItem(LEFT_KEY) ?? "").split(" ");
+    return path === location.pathname && history.length - Number(length) <= 1;
+  } catch {
+    return false;
+  }
+}
 
 /** Laster nettleseren en fane den la bort for å spare minne (Chromium)? */
 const discarded = () => (document as Document & { wasDiscarded?: boolean }).wasDiscarded === true;
@@ -257,7 +287,7 @@ export async function openTab(): Promise<Opened> {
   if (tab !== null) {
     release = await hold(tab, RELOAD_WAIT_MS);
     if (release) {
-      if (closedAt(tab) === null || reloaded() || discarded()) {
+      if (closedAt(tab) === null || reloaded() || discarded() || sameAddressAgain(tab)) {
         resumed = await read(tab);
         unhide(tab);
       } else await drop(tab);
@@ -275,6 +305,7 @@ export async function openTab(): Promise<Opened> {
   // Siden går bort: sett markøren (synkront). Går ikke det, slettes kopien, så langt nettleseren
   // rekker. Kommer siden tilbake fra hurtigbufferen, lever den igjen.
   addEventListener("pagehide", (event) => {
+    leave();
     if (!event.persisted && !mark(mine, true)) void remove(keysOf(mine)).catch(console.warn);
   });
   addEventListener("pageshow", (event) => {
@@ -282,6 +313,8 @@ export async function openTab(): Promise<Opened> {
   });
   const { orphans, removed } = await sweep(mine);
   setInterval(() => void sweepClosed(mine).catch(console.warn), SWEEP_EVERY_MS);
+  // SEB tømmer `sessionStorage` mellom to elever, men ikke IndexedDB: der tilbys ingen andres kopi.
+  if (inSeb()) return { tab: mine, resumed, orphans: [], removed: 0 };
   return { tab: mine, resumed, orphans, removed };
 }
 

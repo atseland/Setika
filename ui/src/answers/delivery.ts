@@ -11,6 +11,7 @@ import { flushView } from "../state/prefs";
 import { change, stopAnimations } from "../state";
 import { inform, warnUser } from "../state/toast";
 import { call, inWeb, logError, reasonText } from "../backend/transport";
+import { inSeb } from "../shared/seb";
 
 export type DeliveryMode = "work" | "pdf";
 /** «Arbeid» eller «Forhåndsvis PDF». */
@@ -73,6 +74,11 @@ const WEBKITGTK_PRINT = `
 /** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
 export async function exportPdf(): Promise<void> {
   if (exporting() || pdfHint()) return;
+  // SEB har ingen utskrift: `window.print()` gjør ingenting, uten å si fra.
+  if (inWeb && inSeb()) {
+    warnUser(() => t("web.seb.noPrint"));
+    return;
+  }
   // Utskriftsdialogen sier ikke at PDF er valget; forklar før den åpnes. Før `exporting`: en
   // avbrutt forklaring skal ikke etterlate knappen i «Lager PDF …».
   if (inWeb && !(await askPdfHint())) return;

@@ -149,6 +149,7 @@
   "web.close.download": "Last ned dokumentet",
   "web.close.downloaded": "Nettlesaren har starta nedlastinga av «{name}».",
   "web.close.stay": "Hald fram med å arbeide",
+  "web.seb.noPrint": "Safe Exam Browser kan ikkje skrive ut eller lage PDF av svaret. Lagre det med «Lagre» i Arkiv, så får du ei .setika-fil.",
   "replace.downloadTitle": "Vart fila lagra?",
   "replace.downloadText": "Nettlesaren har starta nedlastinga av «{name}». Sjekk at fila er lagra før dokumentet blir lukka.",
   "replace.downloadYes": "Ja, fila er lagra",

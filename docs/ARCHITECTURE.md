@@ -372,7 +372,8 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   Kopien motoren tar etter hver endring (dokument, appvalg, perspektiver, verktøybibliotek) legges i
   IndexedDB under id-en til fanen (`ui/src/web/persist.ts`, `sessionStorage` + Web Lock + en markør i
   `localStorage`), tas tilbake etter omlasting, tilbys som gjenoppretting etter krasj og slettes når
-  fanen er lukket. Siden spør før den lukkes med ulagrede endringer (`beforeunload`) og tilbyr
+  fanen er lukket. I Safe Exam Browser («Safe Exam Browser» i [webapp.md](webapp.md)) tilbys ingen
+  andres kopier, og utskrift gir en melding. Siden spør før den lukkes med ulagrede endringer (`beforeunload`) og tilbyr
   nedlasting hvis eleven blir stående. Begrunnelse, grenser og begrensninger: «Lagring per fane» i
   [webapp.md](webapp.md).
 

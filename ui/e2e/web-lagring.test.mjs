@@ -32,6 +32,8 @@ describe("Webappen husker dokumentet per fane", {
       );
       // Bare appens sider har lageret; en markør av nuller tilhører en levende fane (`ALIVE`).
       if (!location.protocol.startsWith("http")) return;
+      // Testene av ny lasting av samme adresse trenger markørens ekte tidspunkt.
+      if (sessionStorage.getItem("test.fersk")) return;
       for (const key of Object.keys(localStorage)) {
         if (key.startsWith("setika.closed.") && /[^0]/.test(localStorage.getItem(key))) {
           localStorage.setItem(key, "1");
@@ -602,6 +604,72 @@ describe("Webappen husker dokumentet per fane", {
     });
 
     // Et ekte krasj av siden, ikke bare en lukking uten `pagehide` (bare Chromium har CDP).
+    // Safe Exam Browser laster siden på nytt med `load(url)`, ikke `reload` (Reload-knappen og Cmd+R),
+    // så nettleseren melder `navigate`. Det samme gjør Enter i adressefeltet.
+    describe("når samme adresse lastes på nytt i fanen", () => {
+      const fresh = (page) => page.evaluate(() => sessionStorage.setItem("test.fersk", "1"));
+      const navigation = (page) =>
+        page.evaluate(() => performance.getEntriesByType("navigation")[0].type);
+      const seb = () =>
+        t.context.addInitScript(() => {
+          window.SafeExamBrowser = { version: "test", security: {} };
+        });
+      const ways = {
+        "goto til samme adresse": (page) => page.goto(t.url),
+        "location.assign(location.href)": (page) =>
+          Promise.all([
+            page.waitForEvent("load"),
+            page.evaluate(() => location.assign(location.href)),
+          ]),
+      };
+
+      for (const [name, again] of Object.entries(ways)) {
+        it(`gir arbeidet tilbake etter ${name}`, async () => {
+          const page = t.page;
+          await enter(page, "a := 5");
+          await kept(page, "kopien");
+          await fresh(page);
+          const before = await tabsIn(page);
+          await again(page);
+          await ready(page);
+          assert.equal(await navigation(page), "navigate", "ikke en omlasting for nettleseren");
+          assert.deepEqual(await outputs(page), ["a = 5"]);
+          assert.deepEqual(await tabsIn(page), before, "samme fane-id");
+        });
+      }
+
+      it("sletter kopien når eleven går til en annen side og tilbake, også like etter", async () => {
+        const page = t.page;
+        await enter(page, "a := 5");
+        await kept(page, "kopien");
+        await fresh(page);
+        await page.goto("about:blank");
+        await page.goto(t.url);
+        await ready(page);
+        assert.equal(await navigation(page), "navigate");
+        assert.deepEqual(await outputs(page), []);
+      });
+
+      // H8: Safe Exam Browser tømmer SessionStorage, men ikke IndexedDB, mellom to elever.
+      it("gir under Safe Exam Browser bare fanens egen kopi, ikke andre faners", async () => {
+        await enter(t.page, "a := 1");
+        await kept(t.page, "kopien");
+        await seb();
+        await crash(t.page);
+        const next = await newTab();
+        assert.deepEqual(await outputs(next), []);
+        assert.equal(await dialog(next, "Gjenopprette arbeid?").count(), 0);
+        assert.equal((await stored(next)).filter((r) => r.dirty).length, 1, "kopien ligger urørt");
+        // Fanens egen kopi kommer fortsatt tilbake etter SEBs omlasting.
+        await enter(next, "b := 2");
+        await kept(next, "kopien i den nye fanen");
+        await fresh(next);
+        await next.goto(t.url);
+        await ready(next);
+        assert.deepEqual(await outputs(next), ["b = 2"]);
+      });
+    });
+
     it("tilbyr kopien etter at nettleseren har krasjet siden", {
       skip: BROWSER !== "chromium" && "bare Chromium (CDP)",
     }, async () => {
