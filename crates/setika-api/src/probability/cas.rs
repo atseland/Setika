@@ -25,6 +25,17 @@ fn flag_error(expr: &Expr) -> Option<Message> {
     expr.children().into_iter().find_map(flag_error)
 }
 
+/// Merknaden for den første punktsannsynligheten i uttrykket med en verdi som ikke er et heltall
+/// (`Binomisk(10, 0.3, 2.5)` gir 0, R8).
+pub(crate) fn fraction_note(expr: &Expr) -> Option<Message> {
+    if let Expr::Call { name, args } = expr
+        && let Some(note) = distribution_command(name).and_then(|c| c.fraction_note(name, args))
+    {
+        return Some(note);
+    }
+    expr.children().into_iter().find_map(fraction_note)
+}
+
 /// Ingen ukjente, bortsett fra sann og usann.
 fn is_constant(expr: &Expr) -> bool {
     expr.free_symbols().iter().all(|n| matches!(n.as_str(), "true" | "false" | "sann" | "usann"))

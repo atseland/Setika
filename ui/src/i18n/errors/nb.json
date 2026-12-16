@@ -753,6 +753,7 @@
   "error.dist.flagNumber": "Det siste argumentet i {name} sier om svaret er kumulativt, og skal være sann eller usann, ikke et tall: sann gir P(X ≤ k), usann gir P(X = k).",
   "error.dist.flagInterval": "Det siste argumentet i {name} skal være sann eller usann, ikke et tall. Mente du P({from} ≤ X ≤ {to})? Skriv {example}.",
   "error.dist.flagTruth": "Kumulativ skrives sann eller usann i {name}, ikke {flag}. Skriv {example}.",
+  "error.dist.notWhole": "X i {name} tar bare hele verdier, og {value} er ikke et heltall, så sannsynligheten er 0.",
   "error.prob.dotDecimal": "Skriv punktum som desimaltegn.",
   "error.prob.listTooLong": "Listen er for lang.",
   "error.prob.atLeastTwo": "Det må være minst to tall.",

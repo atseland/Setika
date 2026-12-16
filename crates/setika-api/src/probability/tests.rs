@@ -220,6 +220,15 @@ fn commands_in_algebra_and_cas() {
             panic!("CAS-raden skulle regnes ut");
         };
         assert_eq!(row.output.unwrap().text, "0.172", "{mode:?}");
+        assert!(row.note.is_none(), "{mode:?}");
+    }
+    // R8: P(X = 2.5) = 0 står, med en merknad om at verdien ikke er et heltall.
+    for input in ["Binomisk(10, 0.3, 2.5)", "2 Binomisk(10, 0.3, 2.5, usann)"] {
+        let CasResult::Ok { row } = session.cas_eval(2, input, CasMode::Numeric) else {
+            panic!("{input}");
+        };
+        assert_eq!(row.output.unwrap().text, "0", "{input}");
+        assert_eq!(row.note.map(|n| n.code), Some("dist.notWhole".to_owned()), "{input}");
     }
     let crate::CalcResult::Ok { answer } = session.calculate("InversNormal(0, 1, 0.975)", &[])
     else {

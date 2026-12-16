@@ -251,6 +251,29 @@ impl DistributionCommand {
     }
 }
 
+impl DistributionCommand {
+    /// Merknaden når punktsannsynligheten i en diskret fordeling spørres om for en verdi som ikke er
+    /// et heltall (`Binomisk(10, 0.3, 2.5)`): svaret 0 er riktig, for X tar bare hele verdier, men
+    /// det kan se ut som en feil (R8). `None` for kumulative kall og hele verdier. `name` er
+    /// navnet slik det ble skrevet.
+    pub fn fraction_note(self, name: &str, args: &[Expr]) -> Option<Message> {
+        if !self.family.discrete() || !self.accepts(args.len()) {
+            return None;
+        }
+        let position = self.cumulative_position()?;
+        let point = match args.get(position) {
+            None => true,
+            Some(Expr::Symbol(s)) => matches!(s.as_str(), "usann" | "false"),
+            // Et tall der `kumulativ` står, har sin egen feil ([`Self::flag_error`]).
+            Some(_) => false,
+        };
+        let at = &args[position - 1];
+        let value = written_number(at).filter(|v| v.is_finite())?;
+        (point && whole(value).is_none())
+            .then(|| msg!("dist.notWhole", name = name, value = setika_expr::to_text(at)))
+    }
+}
+
 /// Argumentene som eksakte tall, med `sann` og `usann` som 1 og 0.
 fn rationals(args: &[Expr], decimals: bool) -> Option<Vec<BigRational>> {
     args.iter()
@@ -441,6 +464,27 @@ mod tests {
         assert!(run("Normal", &[0.0, 1.0, 1.0, 2.0]).is_nan());
         assert!(run("Poisson", &[2.0, 1.0, -1.0]).is_nan());
         assert!(run("Binomisk", &[10.0, 0.3, 3.0, 1.0]).is_finite());
+    }
+
+    /// R8: P(X = 2.5) = 0 er riktig, men svaret får en merknad om hvorfor.
+    #[test]
+    fn a_point_probability_at_a_fraction_has_a_note() {
+        // Appens parser leser `sann` og `usann` som navn; her settes de inn direkte.
+        let note = |text: &str, flag: Option<&str>| {
+            let Expr::Call { name, mut args } = setika_expr::parse(text).expect(text) else {
+                panic!("{text}")
+            };
+            args.extend(flag.map(Expr::symbol));
+            distribution_command(&name)?.fraction_note(&name, &args).map(|m| m.code)
+        };
+        let noted = Some("dist.notWhole");
+        assert_eq!(note("Binomisk(10, 0.3, 2.5)", None).as_deref(), noted);
+        assert_eq!(note("Poisson(2, 5/2)", Some("usann")).as_deref(), noted);
+        assert_eq!(note("Binomial(10, 0.3, 2.5)", Some("false")).as_deref(), noted);
+        assert_eq!(run("Binomisk", &[10.0, 0.3, 2.5]), 0.0);
+        assert_eq!(note("Binomisk(10, 0.3, 2)", None), None);
+        assert_eq!(note("Binomisk(10, 0.3, 2.5)", Some("sann")), None);
+        assert_eq!(note("Normal(0, 1, 2.5)", None), None);
     }
 
     fn flag_message(text: &str) -> Option<String> {
