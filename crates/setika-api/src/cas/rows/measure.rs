@@ -37,6 +37,22 @@ impl setika_expr::Env for CornerEnv<'_> {
         }
         self.c.find(name).and_then(|id| self.c.value(id)).and_then(setika_geo::GeoValue::as_number)
     }
+
+    /// Funksjonskall i et hjørne (`(f(2), 3)`), så en kryssende mangekant ikke slipper unna
+    /// kontrollen (E22): en definisjon med én parameter, med biten der argumentet ligger, eller
+    /// en funksjon i konstruksjonen.
+    fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
+        if let Some(d) = self.definitions.get(name) {
+            let ([param], [x], None) = (d.params.as_deref()?, args, &d.sequence) else {
+                return None;
+            };
+            let deeper = CornerEnv { depth: self.depth.checked_sub(1)?, ..*self };
+            let at = setika_expr::BindVar { name: param, value: *x, parent: &deeper };
+            let piece = setika_expr::pieces::index_at(&d.pieces, param, *x, &at)?;
+            return setika_expr::eval_f64(&d.pieces[piece].value, &at).ok();
+        }
+        self.c.find(name).and_then(|id| self.c.eval_function(id, args))
+    }
 }
 
 /// Hjørnet slik det ligger nå: et punkt i konstruksjonen, et navn definert som punkt, eller

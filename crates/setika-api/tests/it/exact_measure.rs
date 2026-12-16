@@ -85,6 +85,17 @@ fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
         },
         "geo.polygonCrosses"
     );
+    // E22: et funksjonskall i et hjørne, også med delt forskrift.
+    for f in ["f(x) := 2*x", "f(x) := 2*x, x >= 0; -x, x < 0"] {
+        let mut d = crate::common::ten_digits();
+        eval(&mut d, 1, f, CasMode::Exact);
+        let code =
+            match d.cas_eval(2, "Areal(Mangekant((0,0),(f(2),3),(0,3),(1,0)))", CasMode::Exact) {
+                CasResult::Error { error, .. } => error.code,
+                CasResult::Ok { row } => row.error.map(|e| e.code).unwrap_or_default(),
+            };
+        assert_eq!(code, "geo.polygonCrosses", "{f}");
+    }
 }
 
 #[test]
