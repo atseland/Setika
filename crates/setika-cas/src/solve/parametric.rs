@@ -415,6 +415,20 @@ fn identity_cases(expr: &Expr, var: &str, roots: &[Root]) -> Result<Vec<Solution
         }
     }
     let Some(index) = index else { return Ok(Vec::new()) };
+    // Kravene til parametrene slik likningen er skrevet (`c ≠ 0` i `(a x^2 + b x)/c = 0`) gjelder
+    // også når alle tall er løsninger.
+    let mut written = Vec::new();
+    for p in parameters_of(expr, var) {
+        constraint::as_written(expr, &p, &mut written);
+    }
+    let none = Assumptions::new();
+    let mut required = Vec::new();
+    for c in written.iter().filter(|c| !c.argument().depends_on(var)) {
+        if !condition::reduce(c, &none, &mut required)? {
+            return Ok(Vec::new());
+        }
+    }
+    let required = condition::tidy(required);
     let mut equations = Vec::new();
     for c in rat.n.coeffs(index) {
         if c.is_zero() {
@@ -450,16 +464,23 @@ fn identity_cases(expr: &Expr, var: &str, roots: &[Root]) -> Result<Vec<Solution
             .iter()
             .map(|(p, v)| Ok((p.clone(), convert::from_expr(v)?)))
             .collect::<Result<Vec<_>>>()?;
-        if !roots.iter().any(|r| r.conditions.iter().all(|c| c.allows(&assignment, true))) {
+        if !roots.iter().any(|r| r.conditions.iter().all(|c| c.allows(&assignment, true)))
+            || !required.iter().all(|c| c.allows(&assignment, true))
+        {
             continue;
+        }
+        let mut conditions: Vec<Expr> =
+            fixed.iter().map(|(p, v)| Expr::equation(Expr::symbol(p), v.clone())).collect();
+        for c in &required {
+            let set = assignment.iter().fold(c.argument().clone(), |acc, (v, x)| acc.subs(v, x));
+            if set.has_symbols() {
+                conditions.push(condition::relation(c)?);
+            }
         }
         out.push(Solution::Values {
             values: vec![(var.to_owned(), Expr::symbol(var))],
             exact: true,
-            conditions: fixed
-                .into_iter()
-                .map(|(p, v)| Expr::equation(Expr::symbol(p), v))
-                .collect(),
+            conditions,
         });
     }
     Ok(out)

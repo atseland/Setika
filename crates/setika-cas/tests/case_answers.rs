@@ -142,3 +142,13 @@ fn complex_solutions_keep_their_nonzero_conditions() {
         assert_eq!(text(input), wanted, "{input}");
     }
 }
+
+/// Tilfellet der alle tall er løsninger, beholder kravene likningen stiller til parametrene: med
+/// `c = 0` er venstresiden ikke definert.
+#[test]
+fn the_identity_case_keeps_the_parameter_requirements() {
+    assert_eq!(
+        text("Løs((a x^2 + b x)/c = 0; x)"),
+        "{x = 0 når c ≠ 0, x = -b/a når c ≠ 0 og a ≠ 0, x ∈ ℝ når a = 0 og b = 0 og c ≠ 0}"
+    );
+}
