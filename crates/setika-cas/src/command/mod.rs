@@ -140,6 +140,29 @@ pub fn command_op(name: &str) -> Option<CasOp> {
     lookup(name).map(|(op, _)| op)
 }
 
+/// Tar kommandoen `name` en funksjon som første argument og leser variabelen fra parameteren hvis
+/// den får en (`Deriver`, `Integral`, `Nullpunkt`, `Grense`, `Asymptote` m.fl.)?
+pub fn takes_function(name: &str) -> bool {
+    matches!(
+        command_op(name).map(command),
+        Some(
+            Command::Derivative
+                | Command::Integral
+                | Command::Roots
+                | Command::Extremum
+                | Command::LocalMaximum
+                | Command::LocalMinimum
+                | Command::StationaryInflection
+                | Command::Inflection
+                | Command::Limit
+                | Command::PartialFractions
+                | Command::Taylor
+                | Command::Asymptote
+                | Command::StepSum(_)
+        )
+    )
+}
+
 /// Er navnet en kommando på matriser?
 pub(crate) fn is_matrix_command(name: &str) -> bool {
     matches!(command_op(name).map(command), Some(Command::Matrix(_) | Command::Identity))

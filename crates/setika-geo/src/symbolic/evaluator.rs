@@ -478,22 +478,57 @@ impl Evaluator<'_> {
         })
     }
 
-    /// Navnet er en funksjon med en definisjonsmengde.
-    fn has_domain(&self, name: &str) -> bool {
-        matches!(
-            self.lookup.binding(name),
-            Some(Binding::Function { pieces, .. }) if pieces.iter().any(|p| p.condition.is_some())
-        )
-    }
-
-    /// Navnet er en funksjon av én variabel som ikke avhenger av variabelen (`f(x) := 5`).
-    fn is_constant_function(&self, name: &str) -> bool {
-        matches!(
-            self.lookup.binding(name),
-            Some(Binding::Function { params, pieces })
-                if params.len() == 1
-                    && pieces.iter().all(|p| !p.value.free_symbols().contains(&params[0]))
-        )
+    /// Variabelen til funksjonene eleven har definert og bruker i `expr`, når det er én og samme:
+    /// parameteren for en funksjon gitt ved navn (`f`), bokstaven den kalles med ellers (`f(s)`).
+    fn own_variable(&self, expr: &Expr, bound: &Names, inner: &Names) -> Option<String> {
+        fn collect(
+            this: &Evaluator<'_>,
+            expr: &Expr,
+            bound: &Names,
+            inner: &Names,
+            found: &mut BTreeSet<String>,
+        ) {
+            let free = |v: &String| {
+                !bound.contains(v) && !inner.contains(v) && this.lookup.binding(v).is_none()
+            };
+            let one_variable = |f: &String| {
+                if bound.contains(f) || inner.contains(f) {
+                    return None;
+                }
+                match this.lookup.binding(f) {
+                    Some(Binding::Function { params, .. }) if params.len() == 1 => {
+                        params.into_iter().next()
+                    }
+                    _ => None,
+                }
+            };
+            match expr {
+                Expr::Symbol(f) => found.extend(one_variable(f)),
+                Expr::Call { name: f, args } => {
+                    if one_variable(f).is_some()
+                        && let [Expr::Symbol(v)] = args.as_slice()
+                        && free(v)
+                    {
+                        found.insert(v.clone());
+                    }
+                    for a in args {
+                        collect(this, a, bound, inner, found);
+                    }
+                }
+                other => {
+                    for child in other.children() {
+                        collect(this, child, bound, inner, found);
+                    }
+                }
+            }
+        }
+        let mut found = BTreeSet::new();
+        collect(self, expr, bound, inner, &mut found);
+        let mut found = found.into_iter();
+        match (found.next(), found.next()) {
+            (Some(var), None) => Some(var),
+            _ => None,
+        }
     }
 
     fn run_command(
@@ -523,8 +558,11 @@ impl Evaluator<'_> {
                 continue;
             }
             let outer = std::mem::take(&mut self.restrictions);
-            // `Tangent(A, f(x))` betyr funksjonen `f` selv, med definisjonsmengden (E42).
+            // `Tangent(A, f(v))` betyr funksjonen `f` selv, med definisjonsmengden (E42), skrevet i
+            // `v`. Får motoren bare uttrykket, må den gjette hvilken bokstav som er variabelen, og
+            // `Tangent(b, f(t))` blir `y = b` (E65).
             let named;
+            let mut renamed = None;
             let a = match a {
                 Expr::Call { name: f, args: call }
                     if kind == Family::Tangent
@@ -532,26 +570,27 @@ impl Evaluator<'_> {
                         && !bound.contains(v)
                         && !inner.contains(v)
                         && self.lookup.binding(v).is_none()
-                        && (self.has_domain(f) || self.is_constant_function(f)) =>
+                        && let Some(Binding::Function { params, pieces }) =
+                            self.lookup.binding(f)
+                        && let [own] = params.as_slice()
+                        && (v == own
+                            || pieces.iter().all(|p| {
+                                !p.value.free_symbols().contains(v)
+                                    && p.condition
+                                        .as_ref()
+                                        .is_none_or(|c| !c.free_symbols().contains(v))
+                            })) =>
                 {
+                    renamed = Some(v.clone());
                     named = Expr::Symbol(f.clone());
                     &named
                 }
                 other => other,
             };
-            // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen.
+            // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen
+            // og ikke må skille den fra punktet eller parameterne på de frie bokstavene (E65).
             let function = match a {
-                // `Tangent` skiller punktet fra funksjonen på de frie variablene, så den får bare
-                // uttrykket, unntatt når funksjonen har en definisjonsmengde eller er konstant:
-                // da følger den med som funksjon, så et punkt utenfor mengden ikke ligger på
-                // grafen, og en konstant `f(x) := 5` ikke leses som et tall.
-                Expr::Symbol(s)
-                    if (kind != Family::Tangent
-                        || self.has_domain(s)
-                        || self.is_constant_function(s))
-                        && !bound.contains(s)
-                        && !inner.contains(s) =>
-                {
+                Expr::Symbol(s) if !bound.contains(s) && !inner.contains(s) => {
                     if self.graph.is_none() && self.is_piecewise(s) {
                         let param = self.piecewise_parameter(s, depth)?;
                         let pieces = self.function_pieces(s, &param, &inner, depth)?;
@@ -583,6 +622,23 @@ impl Evaluator<'_> {
                 }
                 _ => None,
             };
+            let function =
+                function.map(|(name, params, pieces)| match (&renamed, params.as_slice()) {
+                    (Some(v), [own]) if v != own => {
+                        let to = [(own.clone(), Expr::Symbol(v.clone()))];
+                        let pieces = pieces
+                            .into_iter()
+                            .map(|p| {
+                                Piece::new(
+                                    substitute(&p.value, &to),
+                                    p.condition.map(|c| substitute(&c, &to)),
+                                )
+                            })
+                            .collect();
+                        (name, vec![v.clone()], pieces)
+                    }
+                    _ => (name, params, pieces),
+                });
             let lifted = if function.is_none() && index == 0 && self.graph.is_none() {
                 self.lift(a, bound, &inner, depth)?
             } else {
@@ -603,6 +659,21 @@ impl Evaluator<'_> {
                 }
                 None => self.walk(a, bound, &inner, depth)?,
             };
+            // Et uttrykk med funksjoner eleven har definert i én og samme variabel (`f - b` med
+            // `f(t) := t^2`), sendes som funksjon i den variabelen, så motoren ikke må gjette den
+            // blant parameterne (E65).
+            if index == 0
+                && cas::takes_function(name)
+                && !matches!(item, Expr::Assign { .. } | Expr::Equation { .. })
+                && let Some(var) = self.own_variable(a, bound, &inner)
+                && item.free_symbols().contains(&var)
+            {
+                item = Expr::Assign {
+                    name: String::new(),
+                    params: Some(vec![var]),
+                    pieces: vec![Piece::plain(item)],
+                };
+            }
             // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
             let found = std::mem::replace(&mut self.restrictions, outer);
             if index == 0 && respects_domain(name) {
@@ -622,6 +693,16 @@ impl Evaluator<'_> {
             )
         {
             ready.push(Expr::Symbol(variable.clone()));
+        }
+        // `Løs(f = b)` med `f(t) := t^2` løses for `t`, variabelen til funksjonen (E65).
+        if matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
+            && let [written] = args
+            && let Some(var) = self.own_variable(written, bound, &inner)
+            && let Some(equation) = ready.first()
+            && equation.free_symbols().contains(&var)
+            && equation.free_symbols().len() > 1
+        {
+            ready.push(Expr::options(vec![Expr::Symbol(var)]));
         }
         if let Some(Expr::Assign { pieces, .. }) = ready.first()
             && pieces.len() > 1

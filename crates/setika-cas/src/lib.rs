@@ -76,7 +76,7 @@ pub use budget::{
 pub use command::command_names;
 pub use command::{
     Mode, Where, command_op, counted_names, eval_command, eval_command_written, eval_graph,
-    is_command,
+    is_command, takes_function,
 };
 pub use condition::{
     ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,

@@ -46,6 +46,7 @@ mod explicit_sliders;
 mod extreme_points;
 mod file_compat;
 mod files;
+mod function_variable;
 mod g5_decimals;
 mod g7_series;
 mod if_in_cas;
