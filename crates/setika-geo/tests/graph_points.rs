@@ -227,13 +227,13 @@ fn an_implicit_curve_is_no_carrier_and_a_carrier_below_it_still_gets_the_point()
 }
 
 #[test]
-fn a_point_on_a_domain_that_shrinks_is_undefined_until_the_domain_returns() {
+fn a_point_on_a_domain_that_shrinks_stands_at_the_end_until_the_domain_returns() {
     let mut c = Construction::new();
     let f = one(&mut c, "f(x) = x^2, 0 <= x <= 3");
     let p = one(&mut c, "P = PunktPå(f, 2)");
     assert_point(&c, p, 2.0, 4.0);
     c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 1").unwrap()).unwrap();
-    assert!(undefined(&c, p));
+    assert_point(&c, p, 1.0, 1.0);
     c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 3").unwrap()).unwrap();
     assert_point(&c, p, 2.0, 4.0);
 }
@@ -247,7 +247,7 @@ fn a_slider_in_the_domain_recomputes_what_is_built_on_the_function() {
     let p = one(&mut c, "P = PunktPå(f, 2)");
     assert_point(&c, p, 2.0, 4.0);
     c.set_number(a, 1.0).unwrap();
-    assert!(undefined(&c, p));
+    assert_point(&c, p, 1.0, 1.0);
     c.set_number(a, 3.0).unwrap();
     assert_point(&c, p, 2.0, 4.0);
 }
@@ -381,4 +381,23 @@ fn the_slider_over_a_curve_parameter_stays_inside_open_ends() {
     assert_eq!(limits("2 <= t <= 4"), (2.0, 4.0));
     let (min, max) = limits("0 < t < 0.01");
     assert!(min > 0.0 && max < 0.01 && min < max, "{min} {max}");
+}
+
+/// E21 (4): krymper definisjonsmengden forbi punktet, står det ved enden, og det går tilbake når
+/// mengden blir stor nok igjen. Utenfor en graf uten oppgitt mengde (en pol) er det fortsatt
+/// udefinert.
+#[test]
+fn a_point_moves_to_the_end_when_the_domain_shrinks_past_it() {
+    let mut c = Construction::new();
+    let a = one(&mut c, "a = 5");
+    let f = one(&mut c, "f(x) = x^2, 0 <= x <= a");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 4.0 });
+    assert_point(&c, p, 4.0, 16.0);
+    c.edit_input(a, c.parse("a = 2").unwrap()).unwrap();
+    assert_point(&c, p, 2.0, 4.0);
+    c.edit_input(a, c.parse("a = 6").unwrap()).unwrap();
+    assert_point(&c, p, 4.0, 16.0);
+    let g = one(&mut c, "g(x) = 1/x");
+    let q = add(&mut c, D::PointOnObject { object: g, param: 0.0 });
+    assert!(!c.value(q).unwrap().is_defined());
 }

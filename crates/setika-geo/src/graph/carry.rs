@@ -17,10 +17,15 @@ pub(crate) fn carries(object: &GeoObject) -> bool {
     object.kind.may_be_graph() && graph_of(object).is_some()
 }
 
-/// Punktet på grafen ved `x`, når grafen har en verdi der.
+/// Punktet på grafen ved `x`, når grafen har en verdi der. Ligger `x` utenfor definisjonsmengden
+/// (den har krympet forbi punktet), står punktet ved nærmeste ende, som når det dras dit; `x`
+/// beholdes, så punktet går tilbake når mengden blir stor nok igjen (E21 (4)).
 pub(crate) fn point_at(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
-    let p = Point2::new(x, g.at(&GeoEnv::new(state), x));
+    let env = GeoEnv::new(state);
+    let inside = allowed(&g, &env).iter().any(|(from, to)| (*from..=*to).contains(&x));
+    let x = if inside { x } else { project(state, id, Point2::new(x, 0.0))? };
+    let p = Point2::new(x, g.at(&env, x));
     p.is_finite().then_some(p)
 }
 
