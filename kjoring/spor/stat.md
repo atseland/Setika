@@ -50,20 +50,52 @@ flettet inn etter siste retting.
   `TestKind::Binomial` i hypotesepanelet. Tester `inference::tests::binomial`,
   `probability::tests::hypothesis_tests`.
 
+## Rettingsrunden (R1–R9)
+
+- **R1: `659df211`.** `refs.rs` `RefSpec.open`; `scan.rs` `Shift::range` lar en åpen ende stå,
+  en skrevet sluttcelle krymper. Excel-eksporten skriver siste rad (`input_with_closed_ranges`,
+  `xlsx.rs`; `C2:C` er ikke gyldig i Excel). Tester
+  `an_open_end_stays_open_when_rows_are_deleted_or_inserted`,
+  `open_ended_ranges_are_written_with_the_last_row`.
+- **R2: `bd2e7976`.** `stats.rs`: heltallsgrenser under 2^53 sammenlignes eksakt. Test
+  `tolerance_stays_below_the_class_width_for_large_numbers`.
+- **R3: `c1dc7e84`.** `cell.rangeOutsideFunction` har med `range` (området som ble regnet);
+  `formula.rs` forklarer bare `Foo(B1:B3)` når det var det området. Test
+  `an_unknown_function_explains_only_its_own_error`.
+- **R4: `c56c65ea`.** `hypothesis.rs` `p_value_text`: flere siffer når dokumentets avrunding ville
+  motsagt konklusjonen. Test `the_p_value_never_contradicts_the_conclusion`.
+- **R5: `55fd1b89`.** `regression.rs`: bare datasettet og regresjonsmodellene på det holdes
+  utenfor. Test `the_data_reply_says_whether_the_task_has_other_figures` (sirkel med radius `f(1)`).
+- **R6: `6ba15725`.** `flag_error` gir `dist.flagTruth` for 0 og 1, med kallet skrevet med
+  `sann`/`usann`. PLs valg ført i `docs/inntasting.md`. Test
+  `a_number_as_the_flag_explains_the_interval`.
+- **R7: `2354a086`.** `Host.comma_csv` husker siste delte CSV; `sheet_comma_as_decimal` leser den
+  på nytt som én kolonne med desimalkomma i ett angresteg (`sheet.csvGone` når den er borte).
+  Meldingen vises som `hint`/`status`, ikke feil. Tester
+  `the_split_notice_can_read_the_comma_as_a_decimal_separator`, e2e `sheet.test.mjs` «leser
+  komma som desimaltegn fra meldingen om delte tall». Egen eksport: anførselstegn (fra før).
+- **R8: `5c94f40a`.** `DistributionCommand::fraction_note` gir `dist.notWhole` som merknad på
+  CAS-raden. Tester `a_point_probability_at_a_fraction_has_a_note`,
+  `commands_in_algebra_and_cas`.
+- **R9: `540b38ae`.** `evaluate` runder binomisk og hypergeometrisk: avstanden til nærmeste av 0 og
+  1 til 12 siffer (`without_noise`), så halene nær 1 beholder sifrene. Poisson og kontinuerlige
+  rundes ikke (irrasjonale). Test `probabilities_have_no_float_noise`.
+
 ## Utenfor eierlista (PL avgjør før fletting)
 
 `panels/calculator.rs`, `panels/stats.rs`, `panels/regression.rs`, `session/owned.rs`
 (`MAKES_OBJECTS`), `hypothesis.rs`, `cas/rows/compute.rs`, `tests/contract/signatures.rs`,
 `ui/src/generated/` (skrevet av contract-testen): `stats_to_graphics` fikk `settings`,
-`DataReply` fikk `shared`, `TestKind` fikk `binomial`.
+`DataReply` fikk `shared`, `TestKind` fikk `binomial`. Rettingsrunden: `storage/host.rs`
+(`comma_csv`), `commands.rs` og `panels/sheet.rs` (`sheet_comma_as_decimal`), `xlsx.rs`,
+`probability.rs`/`probability/cas.rs`, `cas/rows/run.rs` (merknaden), `docs/inntasting.md` (R6),
+`ui/src/components/sheet/SheetPanel.tsx`, `ui/src/sheet/sheet.ts`, `ui/src/i18n/{nb,nn,en}.json`.
 
 ## Utelatt (med grunn, står i rapporten)
 
 - E37 (3) `falsk`: krever parseren (`cas`).
-- E38 (15): agentens vurdering, bevisst design (en stille feillesing er verre).
 - E80 rest: deloppgavene deler aksene (brukerens valg Q50 O1).
-- E24 ledd: `Histogram(rådata, grenser)` (geo `paths.rs`), ikke-heltall k (agentens vurdering:
-  P(X = 2.5) = 0 er riktig).
+- E24 ledd: `Histogram(rådata, grenser)` (geo `paths.rs`).
 
 ## Behov i filer andre eier
 
@@ -78,8 +110,10 @@ flettet inn etter siste retting.
 ## Forkastede veier
 
 - Eksakt fordeling i f64-banen (`evaluate`): 314 ms i debug for store n.
+- R9: å runde selve sannsynligheten til 12 siffer gjorde `1 − P(X ≤ 19)` til 10^-12; å runde
+  Poisson brøt presisjonen i en geo-test uten å fjerne noen ekte støy.
 - Første intervallregel i E44 (2) gjorde `[1,2,3]` til feil.
 
 ## Neste handling
 
-- Ferdig. Venter på PL.
+- Rettingsrunden ferdig. Venter på PL.
