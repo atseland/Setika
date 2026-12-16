@@ -39,6 +39,17 @@ pub(crate) struct Locals {
 }
 
 impl Locals {
+    /// Gir `other` en rad det samme å se? Alt utenom hvilke objekter radene eier: rader under
+    /// som ikke eier noe, teller ikke.
+    pub(super) fn sees_the_same(&self, other: &Locals) -> bool {
+        self.names == other.names
+            && self.defined_in == other.defined_in
+            && self.sequences == other.sequences
+            && self.below == other.below
+            && self.figure == other.figure
+            && self.context == other.context
+    }
+
     /// Navnene raden leses med.
     pub(crate) fn context(&self) -> &ParseContext {
         &self.context

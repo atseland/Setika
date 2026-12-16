@@ -34,7 +34,9 @@ impl Session {
     pub fn edit_latex(&self, text: &str) -> Option<String> {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
-        let locals = crate::cas::rows::locals_before(&rows, rows.len() + 1, construction);
+        let above = self.above();
+        let locals =
+            crate::cas::rows::locals_for(above.as_deref(), &rows, rows.len() + 1, construction);
         crate::cas::rows::edit_latex(text, locals.context())
     }
 
@@ -47,7 +49,8 @@ impl Session {
     ) -> Option<(Expr, Vec<(String, usize)>)> {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
-        let locals = crate::cas::rows::locals_before(&rows, row, construction);
+        let above = self.above();
+        let locals = crate::cas::rows::locals_for(above.as_deref(), &rows, row, construction);
         crate::cas::rows::parse_input(text, locals.context())
     }
 
@@ -74,6 +77,7 @@ impl Session {
         let form = settings.answer_form;
         let mut memo = surface.row_memo.borrow_mut();
         let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
+        let above = memo.above(surface.generation);
         // Gliderne radene eier, med verdiene de har nå; verdiene endrer ikke svarene.
         crate::cas::rows::slider_rows(&mut answers, &rows, construction);
         // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
@@ -85,8 +89,14 @@ impl Session {
             &self.cas,
             form,
             memo.names(),
+            above.as_deref(),
         );
         answers
+    }
+
+    /// Det en ny rad nederst på den valgte flaten ser, husket fra forrige gjennomgang.
+    fn above(&self) -> Option<std::sync::Arc<crate::cas::rows::Above>> {
+        self.surface.row_memo.borrow().above(self.surface.generation)
     }
 
     /// Endre radene og objektene de viser, som ett angresteg.
@@ -110,7 +120,9 @@ impl Session {
         if crate::assignments::subtasks::marker(&saved.input).is_some() {
             return Ok(());
         }
-        let locals = crate::cas::rows::locals_before(rows, row, &self.surface.construction);
+        let above = self.above();
+        let locals =
+            crate::cas::rows::locals_for(above.as_deref(), rows, row, &self.surface.construction);
         crate::cas::rows::parse_row(saved, row, &self.surface.construction, &locals)
             .map(drop)
             .map_err(|e| row_failure(&saved.input, e))
@@ -247,6 +259,7 @@ impl Session {
         let before = rows.get(row - 1).cloned();
         let old_rows = rows.clone();
         let to_marker = saved.is_marker();
+        let above = self.above();
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
@@ -290,7 +303,7 @@ impl Session {
                 }
             }
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
-            crate::cas::rows::show_on_enter(c, rows, row, before.as_ref());
+            crate::cas::rows::show_on_enter(c, rows, row, before.as_ref(), above.as_deref());
             Ok(())
         });
         match stored {
@@ -325,10 +338,10 @@ impl Session {
             match (shown, sliders) {
                 // «Lag glidere» gir raden egne glidere (G1); ingen andre rader ser dem.
                 (true, Sliders::Create) => {
-                    let names = crate::cas::rows::undefined_in(&mut c.clone(), rows, row);
+                    let names = crate::cas::rows::undefined_in(&mut c.clone(), rows, row, None);
                     crate::cas::rows::make_sliders(c, rows, row, &names)?;
                 }
-                _ => crate::cas::rows::set_shown(c, rows, row, shown)?,
+                _ => crate::cas::rows::set_shown(c, rows, row, shown, None)?,
             }
             // Objekter som ble laget og ingen rad eier, får rader rett over raden som spurte (Q10).
             // Gliderne fra «Lag glidere» eies av raden og får ingen.

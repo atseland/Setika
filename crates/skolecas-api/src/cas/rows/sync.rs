@@ -1,12 +1,13 @@
 //! Radene og objektene i grafikken holdt i takt: vis, skjul og synkroniser (`set_shown`, `sync`,
 //! `show_on_enter`), og hva som kan tegnes. Eier ikke hva objektet defineres med (`source`).
 
+use super::above::{Above, locals_for};
 use super::groups::{companions, side_of};
-use super::locals::{Locals, defines, locals_before};
+use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
 use super::row::Row;
-use super::source::{collect_sources, graphics_source};
+use super::source::{Walk, collect_sources, graphics_source_over};
 use crate::cas::engine::{self};
 use crate::cas::sequences;
 use skolecas_expr::Expr;
@@ -46,6 +47,7 @@ pub(crate) fn set_shown(
     rows: &mut [Row],
     row: usize,
     on: bool,
+    above: Option<&Above>,
 ) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
@@ -66,7 +68,7 @@ pub(crate) fn set_shown(
             Ok(())
         }
         (true, None) => {
-            let expr = graphics_source(rows, row, c)?;
+            let expr = graphics_source_over(above, rows, row, c)?;
             // En handling (`Farge(A, "red")`, `Skjul(A)`) gjøres, men raden eier ikke objektet den
             // virker på: å skjule eller slette raden skal ikke ta med seg punktet.
             if is_action(&expr) {
@@ -104,6 +106,9 @@ pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usiz
 }
 
 fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn(&Row) -> bool) {
+    // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
+    // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
+    let mut walked: Option<(u64, Walk)> = None;
     for row in from.max(1)..=rows.len() {
         if !only(&rows[row - 1]) {
             continue;
@@ -112,6 +117,7 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         if c.get(id).is_none() {
             // Objektet er slettet utenfor raden.
             rows[row - 1].graphics = None;
+            walked = None;
             continue;
         }
         // Et deloppgavemerke viser ingenting; objektet det holder skjult, ble tatt bort da raden
@@ -119,16 +125,30 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         if rows[row - 1].is_marker() {
             continue;
         }
-        let mut redefines = false;
-        let mut sources = collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
-            redefines |= at == row;
-        });
+        let walk = match walked.take().filter(|(revision, _)| *revision == c.revision()) {
+            Some(found) => found,
+            None => (c.revision(), Walk::new(Locals::start(rows, c), 0)),
+        };
+        let walk = &mut walked.insert(walk).1;
+        let (source, redefines) = walk.source(rows, row, c);
+        debug_assert!(
+            {
+                let mut fresh = false;
+                let mut sources =
+                    collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
+                        fresh |= at == row;
+                    });
+                sources.pop() == source && fresh == redefines
+            },
+            "den gjenbrukte gjennomgangen avviker i rad {row}"
+        );
         if redefines {
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
+            walked = None;
             continue;
         }
-        let Some(Ok(expr)) = sources.pop() else { continue };
+        let Some(Ok(expr)) = source else { continue };
         let sides = companions(c, rows, id);
         if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
@@ -141,6 +161,7 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
             if c.edit_input_all(&group, expr).is_err() && dropped {
                 let _ = withdraw(c, rows, id);
                 rows[row - 1].graphics = None;
+                walked = None;
             }
         }
     }
@@ -243,9 +264,15 @@ pub(super) fn complex_point(expr: &Expr) -> Option<Expr> {
 /// ikke en knapp for en kommando, en følge, en utregning med en CAS-kommando (`Løs`, `Nullpunkt`)
 /// eller en likning uten `y` og `z`: den løses, den tegnes ikke. Om det som lages faktisk kan
 /// tegnes, avgjør [`drawable`].
-pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) -> bool {
+pub(super) fn may_draw(
+    saved: &Row,
+    row: usize,
+    rows: &[Row],
+    c: &Construction,
+    above: Option<&Above>,
+) -> bool {
     let space = c.dimension() == Dimension::Space;
-    let locals = locals_before(rows, row, c);
+    let locals = locals_for(above, rows, row, c);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
     // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet.
     match &expr {
@@ -277,7 +304,7 @@ pub(super) fn may_draw(saved: &Row, row: usize, rows: &[Row], c: &Construction) 
         return !space
             || (!pieces.is_empty()
                 && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)))
-            || graphics_source(rows, row, c)
+            || graphics_source_over(above, rows, row, c)
                 .is_ok_and(|e| e.curve_function().is_some_and(|f| f.coordinates.len() == 3));
     }
     if engine::command_of(saved.mode).is_some() {
@@ -348,12 +375,17 @@ pub(super) const SLIDERS_ON_ENTER: Sliders = Sliders::Reject;
 
 /// Vis rad `row` (fra 1) hvis den lager noe som kan tegnes. Ellers rulles alt tilbake, og raden
 /// står uvist. `true` når raden ble vist.
-fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
-    if !may_draw(&rows[row - 1], row, rows, c) {
+fn show_drawable(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    above: Option<&Above>,
+) -> bool {
+    if !may_draw(&rows[row - 1], row, rows, c, above) {
         return false;
     }
     let shown = c.transaction(|c| {
-        set_shown(c, rows, row, true)?;
+        set_shown(c, rows, row, true, above)?;
         match rows[row - 1].object(c) {
             Some(o) if drawable(o) => {
                 if let skolecas_geo::Definition::Expression(Expr::Tuple(parts)) = &o.definition
@@ -368,7 +400,9 @@ fn show_drawable(c: &mut Construction, rows: &mut [Row], row: usize) -> bool {
                 Ok(())
             }
             // En handling er gjort og står; raden viser ikke noe eget objekt.
-            None if graphics_source(rows, row, c).is_ok_and(|e| is_action(&e)) => Ok(()),
+            None if graphics_source_over(above, rows, row, c).is_ok_and(|e| is_action(&e)) => {
+                Ok(())
+            }
             _ => Err(GeoError::Symbolic(msg!("row.noObject"))),
         }
     });
@@ -386,6 +420,7 @@ pub(crate) fn show_on_enter(
     rows: &mut [Row],
     row: usize,
     before: Option<&Row>,
+    above: Option<&Above>,
 ) {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else { return };
     if saved.object(c).is_some() {
@@ -399,14 +434,14 @@ pub(crate) fn show_on_enter(
         trial[row - 1] = Row { graphics: None, ..old.clone() };
         let mut could = false;
         let _ = c.transaction(|c| {
-            could = show_drawable(c, &mut trial, row);
+            could = show_drawable(c, &mut trial, row, above);
             Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
         });
         if could {
             return;
         }
     }
-    show_drawable(c, rows, row);
+    show_drawable(c, rows, row, above);
 }
 
 // Objekter laget med verktøy i CAS. Raden eier objektet: teksten er definisjonen, og punktene

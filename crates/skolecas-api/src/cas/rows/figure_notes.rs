@@ -1,6 +1,7 @@
 //! Det figuren sier om en rad: glidere som mangler, forklaringen når en kommando får feil argumenter, og
 //! «Fra figuren: …». Eier ikke tegningen av raden (`sync`).
 
+use super::above::Above;
 use super::locals::Locals;
 use super::row::Row;
 use super::row_sliders::{make_sliders, undefined_in};
@@ -26,10 +27,12 @@ pub(super) fn wanted_sliders(
     rows: &[Row],
     row: usize,
     locals: &Locals,
+    // Det raden ser av radene over, og etter alle radene, når utregningen har det.
+    known: Option<(&Locals, &Locals)>,
     trial: &mut Option<Construction>,
-) -> Vec<String> {
+) -> Option<Vec<String>> {
     let saved = &rows[row - 1];
-    let Ok(expr) = c.parse_over(&locals.figure, &saved.input) else { return Vec::new() };
+    let expr = c.parse_over(&locals.figure, &saved.input).ok()?;
     let params: BTreeSet<&String> = match &expr {
         Expr::Assign { params: Some(p), .. } => p.iter().collect(),
         _ => BTreeSet::new(),
@@ -40,13 +43,17 @@ pub(super) fn wanted_sliders(
             && !locals.contains_key(n.as_str())
             && c.find(&n).is_none()
     });
-    if !unknown || !may_draw(saved, row, rows, c) {
-        return Vec::new();
+    if !unknown {
+        return None;
+    }
+    let above = known.map(|(before, end)| Above::new(rows, c, before.clone(), end.clone()));
+    if !may_draw(saved, row, rows, c, above.as_ref()) {
+        return None;
     }
     let copy = trial.get_or_insert_with(|| c.clone());
-    let names = undefined_in(copy, rows, row);
+    let names = undefined_in(copy, rows, row, above.as_ref());
     if names.is_empty() {
-        return names;
+        return Some(names);
     }
     // Knappen tilbys bare på en rad som selv tegner noe som avhenger av navnene (G1): en rad som
     // `f(1/k)` svarer symbolsk, og tegner ingenting. Prøves som «Lag glidere» på kopien.
@@ -57,7 +64,7 @@ pub(super) fn wanted_sliders(
         draws = rows[row - 1].object(copy).is_some_and(crate::cas::rows::drawable);
         Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
     });
-    if draws { names } else { Vec::new() }
+    Some(if draws { names } else { Vec::new() })
 }
 
 /// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn

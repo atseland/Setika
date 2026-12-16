@@ -1,12 +1,14 @@
 //! Uttrykket grafikken definerer en rads objekt med (`graphics_source`): inntastingen med referanser og
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
+use super::above::Above;
 use super::curve_points::tangent_at_point;
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
 use super::references::{rewrite, substitute};
 use super::row::Row;
+use super::surface::names_in;
 use super::sync::complex_point;
 use crate::cas::engine::{self};
 use crate::cas::sequences;
@@ -223,6 +225,27 @@ pub(crate) fn graphics_source(
     sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
 }
 
+/// [`graphics_source`] uten å gå gjennom radene over, når raden ikke leser noe av det de gir:
+/// ingen `$n` og ingen navn de definerer. Da trengs bare navnene `above` husker.
+pub(crate) fn graphics_source_over(
+    above: Option<&Above>,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Result<Expr, GeoError> {
+    let alone = above.and_then(|above| above.locals(rows, row, c)).filter(|locals| {
+        let Some(saved) = rows.get(row - 1) else { return false };
+        parse_row(saved, row, c, locals).map_or(true, |(expr, refs)| {
+            refs.is_empty() && names_in(&expr).iter().all(|n| !locals.contains_key(n))
+        })
+    });
+    let Some(locals) = alone else { return graphics_source(rows, row, c) };
+    let (mut sources, _) = collect(rows, row..=row, c, locals.clone(), row - 1, |_| {});
+    let found = sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))));
+    debug_assert_eq!(found, graphics_source(rows, row, c), "kilden til rad {row} uten radene over");
+    found
+}
+
 /// [`graphics_source`] for rad 1 til `last` (fra 1), i én gjennomgang: det en rad gir radene
 /// under, er det samme hvilken rad som spørres. `locals` er [`Locals::start`] for radene.
 pub(crate) fn graphics_sources(
@@ -243,7 +266,7 @@ pub(super) fn collect_sources(
     locals: Locals,
     rejected: impl FnMut(usize),
 ) -> Vec<Result<Expr, GeoError>> {
-    collect(rows, wanted, c, locals, rejected).0
+    collect(rows, wanted, c, locals, 0, rejected).0
 }
 
 /// En kurvefunksjon (B27): parameteren, koordinatene og definisjonsmengden.
@@ -257,7 +280,7 @@ pub(super) struct Curve {
 pub(super) fn curve_above(rows: &[Row], row: usize, c: &Construction, name: &str) -> Option<Curve> {
     let last = row.checked_sub(1)?;
     // Et tomt utvalg: bare kildene radene over gir, trengs.
-    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), |_| {});
+    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), 0, |_| {});
     let function = sources.remove(name)?.function?;
     let [param] = function.params.as_slice() else { return None };
     matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
@@ -272,73 +295,122 @@ fn collect(
     rows: &[Row],
     wanted: std::ops::RangeInclusive<usize>,
     c: &Construction,
-    mut locals: Locals,
+    locals: Locals,
+    // Radene før denne (fra 0) hoppes over; `locals` er det de gir.
+    first: usize,
     mut rejected: impl FnMut(usize),
 ) -> (Vec<Result<Expr, GeoError>>, HashMap<String, Source>) {
-    let mut sources = HashMap::new();
-    let mut built: Vec<Option<Expr>> = Vec::new();
-    // Tidligere definisjoner og $-referanser trengs også når bare én rad
-    // synkroniseres. Bygg og kontroller grafikksvaret bare for ønskede rader.
-    let last = *wanted.end();
-    let mut answers = Vec::new();
-    for (index, saved) in rows.iter().take(last).enumerate() {
+    let mut walk = Walk::new(locals, first);
+    while walk.built.len() < rows.len().min(*wanted.end()) {
+        let emit = wanted.contains(&(walk.built.len() + 1));
+        walk.step(rows, c, emit, &mut rejected);
+    }
+    (walk.answers, walk.sources)
+}
+
+/// Gjennomgangen av radene ovenfra og ned. Den gjelder så lenge radene og konstruksjonen er
+/// uendret, så den som trenger kildene til flere rader etter hverandre
+/// ([`sync`](super::sync)), går gjennom radene over én gang.
+pub(super) struct Walk {
+    locals: Locals,
+    sources: HashMap<String, Source>,
+    /// Svaret hver gjennomgåtte rad ga, i rekkefølge.
+    built: Vec<Option<Expr>>,
+    /// Grafikksvarene til radene det ble bedt om.
+    answers: Vec<Result<Expr, GeoError>>,
+}
+
+impl Walk {
+    pub(super) fn new(locals: Locals, first: usize) -> Walk {
+        Walk { locals, sources: HashMap::new(), built: vec![None; first], answers: Vec::new() }
+    }
+
+    /// Kilden til rad `row` (fra 1) etter radene over, og om raden definerer et navn på nytt. Som
+    /// [`collect_sources`] for den ene raden. Radene tas i stigende rekkefølge.
+    pub(super) fn source(
+        &mut self,
+        rows: &[Row],
+        row: usize,
+        c: &Construction,
+    ) -> (Option<Result<Expr, GeoError>>, bool) {
+        while self.built.len() + 1 < row {
+            self.step(rows, c, false, &mut |_| {});
+        }
+        let mut redefines = false;
+        self.step(rows, c, true, &mut |at| redefines |= at == row);
+        (self.answers.pop(), redefines)
+    }
+
+    /// Neste rad. `emit` gir også grafikksvaret; det radene under får, er det samme uansett.
+    fn step(
+        &mut self,
+        rows: &[Row],
+        c: &Construction,
+        emit: bool,
+        rejected: &mut dyn FnMut(usize),
+    ) {
+        let index = self.built.len();
+        let saved = &rows[index];
         // Objektene raden selv og radene under eier, er ikke definert over raden (M1): det som er
         // under nå, og det raden eier som er under før den er gjennomgått.
-        let emit = wanted.contains(&(index + 1));
-        let own_below: Vec<String> = locals
+        let own_below: Vec<String> = self
+            .locals
             .owned_by(index + 1)
             .iter()
-            .filter(|n| emit && locals.is_below(n))
+            .filter(|n| emit && self.locals.is_below(n))
             .cloned()
             .collect();
-        let parsed = parse_row(saved, index + 1, c, &locals);
+        let parsed = parse_row(saved, index + 1, c, &self.locals);
         let (expr, _) = match parsed {
             Ok(found) => found,
             Err(e) => {
                 if emit {
-                    answers.push(Err(GeoError::Symbolic(e.error)));
+                    self.answers.push(Err(GeoError::Symbolic(e.error)));
                 }
-                advance(&mut locals, saved, index + 1, None);
-                built.push(None);
-                continue;
+                advance(&mut self.locals, saved, index + 1, None);
+                self.built.push(None);
+                return;
             }
         };
         // En nektet rad (`a = 3` med a definert over, Q13) tegnes ikke og gir ikke radene under
         // noe: som i svaret ([`compute`]) har den ingen kilde.
-        let statement = statement_of(saved, &expr, &locals);
+        let statement = statement_of(saved, &expr, &self.locals);
         if let Some(message) = name_taken(saved, &expr, &statement) {
             rejected(index + 1);
             if emit {
-                answers.push(Err(GeoError::Symbolic(message)));
+                self.answers.push(Err(GeoError::Symbolic(message)));
             }
-            advance(&mut locals, saved, index + 1, Some(&expr));
-            built.push(None);
-            continue;
+            advance(&mut self.locals, saved, index + 1, Some(&expr));
+            self.built.push(None);
+            return;
         }
-        if let Some((name, at)) = advance(&mut locals, saved, index + 1, Some(&expr)) {
+        if let Some((name, at)) = advance(&mut self.locals, saved, index + 1, Some(&expr)) {
             rejected(index + 1);
             if emit {
-                answers.push(Err(GeoError::Symbolic(msg!(
+                self.answers.push(Err(GeoError::Symbolic(msg!(
                     "cas.alreadyDefined",
                     name = name,
                     row = at
                 ))));
             }
-            built.push(None);
-            continue;
+            self.built.push(None);
+            return;
         }
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
         // `Tangentvektor(r, A)` i et punkt på kurven bruker punktets parameter (B27).
         let at_point = tangent_at_point(&expr, rows, index + 1, c, true);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
-        let full = substitute(asked, |i| built.get(i)?.as_ref()).map(|full| match full {
+        let full = substitute(asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
                 // Parametrene skygger for definisjoner med samme navn.
                 let hidden = |n: &str| params.iter().flatten().any(|p| p == n);
                 let mut pieces: Vec<skolecas_expr::Piece> = pieces
                     .into_iter()
                     .map(|p| {
-                        skolecas_expr::Piece::new(inline(&p.value, &sources, &hidden), p.condition)
+                        skolecas_expr::Piece::new(
+                            inline(&p.value, &self.sources, &hidden),
+                            p.condition,
+                        )
                     })
                     .collect();
                 // En kurve skrevet som regnestykke (`(1, 2) + t*[3, 1]`) får koordinatene sine,
@@ -360,7 +432,7 @@ fn collect(
                     _ => Expr::Assign { name, params, pieces },
                 }
             }
-            other => engine::with_command(saved.mode, &inline(&other, &sources, &|_| false)),
+            other => engine::with_command(saved.mode, &inline(&other, &self.sources, &|_| false)),
         });
         if emit {
             let mut answer = full.clone().ok_or_else(|| GeoError::Symbolic(msg!("row.noAnswer")));
@@ -372,7 +444,7 @@ fn collect(
                     _ => BTreeSet::new(),
                 };
                 let blocked = |n: &String| {
-                    (locals.is_below(n) || own_below.contains(n))
+                    (self.locals.is_below(n) || own_below.contains(n))
                         && !saved.sliders.iter().any(|s| s.name == *n)
                 };
                 let below: Vec<String> = shown
@@ -395,16 +467,16 @@ fn collect(
                 answer =
                     Ok(with_foreign_keys(&with_own_sliders(shown, saved, c), &rows[..index], c));
             }
-            answers.push(answer);
+            self.answers.push(answer);
         }
         if let Some(name) = definition {
             // Gjetningen fra teksten rettes med verdien, som i [`pass`].
-            if locals.context().is_holding(&name)
+            if self.locals.context().is_holding(&name)
                 && let Some(value) = full.as_ref().and_then(Expr::assigned_value)
                 && symbolic::evaluate(value, &symbolic::lookup(c))
                     .is_ok_and(|v| is_number_value(&v))
             {
-                locals.context.define_variable(name.clone());
+                self.locals.context.define_variable(name.clone());
             }
             // Viser raden objektet, følger det som bygger på navnet, objektet og ikke teksten.
             let live = saved.shows(c, &name);
@@ -412,12 +484,11 @@ fn collect(
             let sequence = sequences::classify(&saved.input, saved.mode, &expr).is_some();
             if !sequence && let Some(source) = full.as_ref().and_then(|full| source_of(full, live))
             {
-                sources.insert(name, source);
+                self.sources.insert(name, source);
             }
         }
-        built.push(full);
+        self.built.push(full);
     }
-    (answers, sources)
 }
 
 /// `expr` med navnene raden eier glidere for (`a`), byttet ut med gliderne (G1, brukerens valg

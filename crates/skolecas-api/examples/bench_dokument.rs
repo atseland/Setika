@@ -470,8 +470,112 @@ fn polylines(reply: &Value) {
     );
 }
 
+/// Feltene som bare sier hvilken økt svaret kom fra, skrelles vekk før svarene sammenlignes.
+fn without_stamps(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.retain(|key, _| !key.ends_with("Stamp") && key != "stamp");
+            map.values_mut().for_each(without_stamps);
+        }
+        Value::Array(items) => items.iter_mut().for_each(without_stamps),
+        _ => {}
+    }
+}
+
+/// Motorens svar etter en fast rekke endringer, til sammenligning av to utgaver av motoren:
+/// `-- --svar <mappe>` skriver ett JSON-dokument per trinn for den store fila og kjeder med 2000
+/// objekter. Kjør før og etter en endring og sammenlign mappene (`diff -r`).
+fn answers(dir: &std::path::Path) {
+    std::fs::create_dir_all(dir).expect("mappe");
+    // Dokumentene ligger i en egen, ny mappe: det er den eneste benken sletter.
+    let files = std::env::temp_dir().join(format!("skolecas-svar-{}", std::process::id()));
+    std::fs::create_dir(&files).expect("ny arbeidsmappe");
+    let large = files.join("stor.skcas");
+    skolecas_doc::save(&large_document(), &large).expect("lagring");
+    let mut documents = vec![("stor", large, "P_0", "n_999")];
+    for (name, kind, moved, last) in [
+        ("tallkjede", Chain::Numbers, "a_0", "a_1999"),
+        ("punktkjede", Chain::Points, "A_0", "A_1999"),
+        ("uavhengige", Chain::Independent, "a_0", "a_1999"),
+    ] {
+        let path = files.join(format!("{name}.skcas"));
+        skolecas_doc::save(&chain_document(2000, kind), &path).expect("lagring");
+        documents.push((name, path, moved, last));
+    }
+    for (name, path, moved, last) in documents {
+        let mut h = host();
+        h.open(path).expect("åpning");
+        let write = |step: &str, h: &mut Host| {
+            let (rows, ..) = call(h, "cas_rows", json!({}));
+            let _ = rows;
+            let (_, _, mut rows) = call(h, "cas_rows", json!({}));
+            let (_, _, mut snapshot) = call(h, "ui_snapshot", json!({}));
+            let (_, _, mut draw_list) = call(h, "draw_list", draw());
+            for value in [&mut rows, &mut snapshot, &mut draw_list] {
+                without_stamps(value);
+            }
+            let text = serde_json::to_string_pretty(&json!({
+                "rows": rows, "snapshot": snapshot, "draw": draw_list,
+            }))
+            .expect("JSON");
+            std::fs::write(dir.join(format!("{name}-{step}.json")), text).expect("skriving");
+        };
+        let eval = |h: &mut Host, row: usize, text: &str| {
+            let args = json!({ "row": row, "text": text, "mode": "exact" });
+            let (_, _, mut reply) = call(h, "cas_eval", args);
+            without_stamps(&mut reply);
+            reply.to_string()
+        };
+        write("00-apnet", &mut h);
+        let n = h.session.cas_rows().len();
+        // Omskriving midt i, der radene under skrives om i takt (`sync`).
+        for (i, row) in [n / 2, n / 2 + 1].into_iter().enumerate() {
+            let text = format!("{} + 1", h.session.cas_rows()[row - 1].input);
+            let reply = eval(&mut h, row, &text);
+            std::fs::write(dir.join(format!("{name}-midt-{i}.txt")), reply).expect("skriving");
+            write(&format!("00-midt-{i}"), &mut h);
+        }
+        let added = [
+            "z = 5".to_owned(),
+            format!("f(x) = x^2 + {last}"),
+            "B = (1, 3)".to_owned(),
+            "g(x) := z x".to_owned(),
+            "g(2) + z".to_owned(),
+            format!("${} + 1", n + 1),
+            "r(t) := (t, t^2)".to_owned(),
+            "Punkt(r(a))".to_owned(),
+        ];
+        let replies: Vec<String> =
+            added.iter().enumerate().map(|(i, text)| eval(&mut h, n + i + 1, text)).collect();
+        std::fs::write(dir.join(format!("{name}-svar.txt")), replies.join("\n")).expect("skriving");
+        write("01-lagt-til", &mut h);
+        let reply = eval(&mut h, n + 1, "z = 7");
+        std::fs::write(dir.join(format!("{name}-endret.txt")), reply).expect("skriving");
+        write("02-endret", &mut h);
+        assert!(h.session.cas_delete(n + 3));
+        write("03-slettet", &mut h);
+        assert!(h.session.undo());
+        write("04-angret", &mut h);
+        assert!(h.session.redo());
+        write("05-gjort-om", &mut h);
+        if let Some(id) = h.session.construction().find(moved) {
+            h.session.move_point(id.0, -3.5, 2.25, 0.01, None);
+            write("06-flyttet", &mut h);
+        }
+        let next = h.session.cas_rows().len() + 1;
+        let reply = eval(&mut h, next, "y = 2x + 1");
+        std::fs::write(dir.join(format!("{name}-graf.txt")), reply).expect("skriving");
+        write("07-graf", &mut h);
+    }
+    let _ = std::fs::remove_dir_all(files);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(at) = args.iter().position(|a| a == "--svar") {
+        answers(std::path::Path::new(args.get(at + 1).expect("--svar <mappe>")));
+        return;
+    }
     if let Some(at) = args.iter().position(|a| a == "--bytes") {
         let depth = args.get(at + 2).and_then(|d| d.parse().ok()).unwrap_or(4);
         bytes(args.get(at + 1).expect("--bytes <fil>"), depth);
@@ -527,6 +631,28 @@ fn main() {
     });
     timed("lagre etter innskrivingen", || h.save_to(dir.join("ut2.skcas")).expect("lagring"));
     if args.iter().any(|a| a == "--cas") {
+        // `z = 5` er en feilrad i 2D. Her måles også en rad uten feil, en som leser radene over,
+        // og to omskrivinger midt i.
+        let at = |h: &Host, name: &str| {
+            let rows = h.session.cas_rows();
+            let found = rows.iter().position(|r| r.input.split(' ').next() == Some(name));
+            Some(found.unwrap_or_else(|| panic!("ingen rad for {name}")) + 1)
+        };
+        let (number, point) = (at(&h, "n_500"), at(&h, "P_500"));
+        for (label, row, text) in [
+            ("ny funksjonsrad (p(x) = x^2)", None, "p(x) = x^2"),
+            ("ny rad som leser radene over", None, "x(M_3) + n_3"),
+            ("ny rad med et navn uten verdi (q(x) := a x^2)", None, "q(x) := a x^2"),
+            ("skrive om et tall midt i (n_500 := 7)", number, "n_500 := 7"),
+            ("skrive om et punkt midt i (P_500 := (1, 2))", point, "P_500 := (1, 2)"),
+        ] {
+            let row = row.unwrap_or_else(|| h.session.cas_rows().len() + 1);
+            timed(label, || {
+                call(&mut h, "cas_eval", json!({ "row": row, "text": text, "mode": "exact" }))
+            });
+            let shown = &h.session.cas_rows()[row - 1];
+            println!("    {shown:.200?}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
         return;
     }

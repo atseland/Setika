@@ -4,11 +4,12 @@
 //! i svaret, er `a` og `k` fortsatt frie navn, så generelle svar forblir generelle. Eier ikke
 //! hvordan raden tegnes (`sync`) eller hva som går med når den slettes (`removal`).
 
+use super::above::Above;
 use super::groups::companions;
 use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::row::{Row, RowSlider};
-use super::source::graphics_source;
+use super::source::{graphics_source, graphics_source_over};
 use super::sync::{SLIDERS_ON_ENTER, drop_old_sides, set_shown};
 use crate::storage::document;
 use crate::{CasRowDto, RowSliderDto, SliderDto, ValueDto};
@@ -18,15 +19,20 @@ use skolecas_geo::{Construction, GeoError, ObjectId, ObjectKind, Sliders};
 
 /// Navnene rad `row` (fra 1) trenger glidere for: det samme som `Sliders::Create` ville laget.
 /// Prøves på `c`, som rulles tilbake; send en kopi hvis den ikke skal røres i det hele tatt.
-pub(crate) fn undefined_in(c: &mut Construction, rows: &[Row], row: usize) -> Vec<String> {
+pub(crate) fn undefined_in(
+    c: &mut Construction,
+    rows: &[Row],
+    row: usize,
+    above: Option<&Above>,
+) -> Vec<String> {
     let mut rows = rows.to_vec();
     let mut found = Vec::new();
     let _ = c.transaction(|c| {
         let tried = match rows[row - 1].object(c).map(|o| o.id) {
             // En vist rad som er skrevet om: prøv å gjøre objektet til det raden sier.
-            Some(id) => graphics_source(&rows, row, c)
+            Some(id) => graphics_source_over(above, &rows, row, c)
                 .and_then(|expr| c.edit_input_with(id, expr, Sliders::Reject).map(drop)),
-            None => set_shown(c, &mut rows, row, true),
+            None => set_shown(c, &mut rows, row, true, above),
         };
         if let Err(GeoError::UndefinedNames(names)) = tried {
             found = names;
@@ -69,7 +75,7 @@ pub(crate) fn make_sliders(
             c.edit_input_with(id, expr, SLIDERS_ON_ENTER)?;
             drop_old_sides(c, &sides);
         }
-        None => set_shown(c, rows, row, true)?,
+        None => set_shown(c, rows, row, true, None)?,
     }
     // Raden er skrevet om (`a x` til `b x`) mens grafen stod igjen: gliderne den ikke bruker lenger,
     // og som ingenting bygger på nå, går med i samme angresteg.

@@ -84,6 +84,14 @@ const TEMPLATES: &[&str] = &[
     "u(1) := 2",
     "u(n) := u(n - 1) + a",
     "u(5)",
+    "y = k x + 1",
+    "(1, 2)",
+    "x^2 + a",
+    "n(x) = a x^2",
+    "r(t) := (t, t^2)",
+    "Punkt(r)",
+    "h(2) + b",
+    "2ab + g(1)",
 ];
 
 fn template(dice: &mut Dice, line: usize) -> String {
@@ -104,7 +112,7 @@ fn mode(dice: &mut Dice) -> CasMode {
 }
 
 /// Radene fra gjenbruken og fra en full utregning med en ny motor.
-fn compare(s: &Session, log: &[String]) {
+pub(super) fn compare(s: &Session, log: &[String]) {
     let remembered = s.cas_rows();
     let _format = s.format_scope();
     let c = &s.surface.construction;
@@ -112,9 +120,10 @@ fn compare(s: &Session, log: &[String]) {
     let cas = SymbolicCas::default();
     let form = s.frame.settings.answer_form;
     let mut fresh = crate::cas::rows::evaluate(&rows, c, &cas, form);
-    // Navnene grafikken viser, som `Session::cas_rows` legger på, uten noe husket.
+    // Radgliderne og navnene grafikken viser, som `Session::cas_rows` legger på, uten noe husket.
+    crate::cas::rows::slider_rows(&mut fresh, &rows, c);
     let mut names = crate::cas::names::Names::default();
-    crate::cas::names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names);
+    crate::cas::names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names, None);
     if remembered != fresh {
         for (a, b) in remembered.iter().zip(&fresh) {
             if a != b {
@@ -141,9 +150,9 @@ struct Tally {
     partial: usize,
     rows: usize,
     answered: usize,
-    /// Steg der teksten i en rad ble skrevet om (raden til et flyttet punkt), og bare noen av
-    /// radene ble regnet ut på nytt: tallunntaket ble prøvd.
-    followed: usize,
+    /// Steg der teksten i en rad ble skrevet om eller en rad kom til, og bare noen av radene ble
+    /// regnet ut på nytt.
+    edited: usize,
 }
 
 /// Lagre dokumentet og last det inn igjen: objektene uten rad får rader, som i en åpnet fil.
@@ -178,17 +187,18 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         log.push("last inn igjen".to_owned());
     }
     compare(&s, &log);
+    // Antall gjennomganger så langt.
+    let passes = |s: &Session| s.surface.row_memo.borrow().computed;
     let id = |s: &Session, name: &str| s.construction().find(name).map(|id| id.0);
     let inputs = |s: &Session| -> Vec<String> {
         document::rows(&s.surface.construction).into_iter().map(|r| r.input).collect()
     };
-    // Radtekstene da radene sist ble hentet.
-    let mut since = inputs(&s);
     for _ in 0..steps {
         let rows = document::rows(&s.surface.construction).len();
+        let before = (inputs(&s), passes(&s));
         let roll = dice.below(100);
         let step = match roll {
-            0..40 => {
+            0..25 => {
                 let name = if dice.below(4) == 0 { "Q" } else { "P" };
                 let (x, y) = (dice.small(), dice.small());
                 match id(&s, name) {
@@ -199,55 +209,73 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
                     None => continue,
                 }
             }
-            40..65 => {
+            25..40 => {
                 let v = dice.small();
                 let Some(k) = id(&s, "k") else { continue };
                 s.set_slider(k, v, None);
                 format!("k = {v}")
             }
-            65..80 => {
+            40..50 => {
                 let v = dice.small();
                 s.sheet_set("A1", &v.to_string()).unwrap();
                 format!("A1 = {v}")
             }
-            80..83 if rows > 0 => {
+            50..56 if rows > 0 => {
                 let line = 1 + dice.below(rows);
                 let text = template(&mut dice, line);
                 let mode = mode(&mut dice);
                 s.cas_eval(line, &text, mode);
                 format!("skriv rad {line}: {text} ({mode:?})")
             }
-            83..86 => {
+            // Bare et tall i teksten byttes: ordene og numrene er de samme.
+            56..66 if rows > 0 => {
+                let line = 1 + dice.below(rows);
+                let text = inputs(&s)[line - 1].clone();
+                let digit = text
+                    .char_indices()
+                    .rfind(|(i, ch)| ch.is_ascii_digit() && !text[..*i].ends_with(['$', '#']));
+                let Some((at, _)) = digit else { continue };
+                let new = 1 + dice.below(5);
+                let text = format!("{}{new}{}", &text[..at], &text[at + 1..]);
+                s.cas_eval(line, &text, CasMode::Exact);
+                format!("tall i rad {line}: {text}")
+            }
+            66..76 => {
                 let line = rows + 1;
                 let text = template(&mut dice, line);
                 let mode = mode(&mut dice);
                 s.cas_eval(line, &text, mode);
                 format!("ny rad {line}: {text} ({mode:?})")
             }
-            86..88 if rows > 1 => {
+            76..80 if rows > 1 => {
                 let line = 1 + dice.below(rows);
                 s.cas_delete(line);
                 format!("slett rad {line}")
             }
-            88..90 if rows > 0 => {
+            80..83 if rows > 0 => {
                 let line = 1 + dice.below(rows);
                 let shown = dice.below(2) == 0;
                 s.cas_show(line, shown);
                 format!("vis rad {line}: {shown}")
             }
-            90..91 if rows > 0 => {
+            83..86 if rows > 0 => {
+                let line = 1 + dice.below(rows);
+                s.cas_show_with(line, true, Sliders::Create);
+                format!("lag glidere i rad {line}")
+            }
+            86..88 if rows > 0 => {
                 let line = 1 + dice.below(rows);
                 s.cas_flip(line);
                 format!("snu rad {line}")
             }
-            91..93 => {
+            88..91 => {
                 let input = dice
                     .pick(&["P = (%, 1)", "k = %", "g(x) = A1*x + k", "g(x) = A1*x", "Q = (%, 3)"])
                     .replace('%', &dice.small().to_string());
                 eval(&mut s, &input);
                 format!("rad som lager objekt: {input}")
             }
-            93..97 => {
+            91..96 => {
                 s.undo();
                 "angre".to_owned()
             }
@@ -257,6 +285,13 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
             }
         };
         log.push(step);
+        // Gjenbruket etter en tekstendring telles mens gjennomgangen etter den er den siste:
+        // neste steg overskriver den.
+        let written = inputs(&s);
+        if written != before.0 && passes(&s) > before.1 {
+            let partial = s.surface.row_memo.borrow().redone < written.len();
+            tally.edited += usize::from(partial);
+        }
         // En tredjedel av gangene hentes ikke radene, så neste gjennomgang ser to endringer.
         if dice.below(3) == 0 {
             continue;
@@ -267,11 +302,9 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         let partial = memo.redone < rows.len();
         tally.steps += 1;
         tally.partial += usize::from(partial);
-        tally.followed += usize::from(partial && inputs(&s) != since);
         tally.rows += rows.len();
         tally.answered += rows.iter().filter(|r| r.error.is_none()).count();
         drop(memo);
-        since = inputs(&s);
     }
 }
 
@@ -287,8 +320,8 @@ fn reused_rows_match_a_full_evaluation() {
         run(seed, 25, &mut tally);
     }
     eprintln!("{tally:?}");
-    // Testen må faktisk prøve gjenbruken og tallunntaket, med rader som har svar.
+    // Testen må faktisk prøve gjenbruken, også etter endret tekst, med rader som har svar.
     assert!(tally.partial * 3 > tally.steps, "{tally:?}");
-    assert!(tally.followed * 20 > tally.steps, "{tally:?}");
+    assert!(tally.edited * 10 > tally.steps, "{tally:?}");
     assert!(tally.answered * 2 > tally.rows, "{tally:?}");
 }

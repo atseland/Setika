@@ -2,6 +2,7 @@
 //! grafikken som et objekt i konstruksjonen. Hver fil eier ett ansvar; kartet står i
 //! `docs/ARCHITECTURE.md` og i `//!`-linjen øverst i filene.
 
+mod above;
 mod compute;
 mod curve_points;
 mod figure_answer;
@@ -25,6 +26,7 @@ mod source;
 mod surface;
 mod sync;
 
+pub(crate) use above::{Above, locals_for};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
@@ -32,20 +34,20 @@ pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
 pub(crate) use groups::{Groups, companions};
-pub(crate) use locals::{Locals, locals_before};
+pub(crate) use locals::Locals;
 pub(crate) use measure::{measured, plane_exact_value};
 pub(crate) use memo::{Memo, Stamp, evaluate};
 pub(crate) use object_rows::{adopt, defined_names, rename_rows, value_of};
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
-#[cfg(test)]
-pub(crate) use point_rows::number_form;
 pub(crate) use references::copy_outputs;
 pub(crate) use removal::{Removal, removal, remove_rows};
 pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
     Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,
 };
-pub(crate) use source::{follows_text, graphics_source, graphics_sources, same_command};
+pub(crate) use source::{
+    follows_text, graphics_source, graphics_source_over, graphics_sources, same_command,
+};
 pub(crate) use surface::fits_surface;
 pub(crate) use sync::{drawable, set_shown, show_on_enter, sync, sync_references, withdraw};

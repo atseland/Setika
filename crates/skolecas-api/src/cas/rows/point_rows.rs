@@ -87,32 +87,3 @@ impl PointRow {
         text.ok()
     }
 }
-
-/// Formen på raden til et fritt punkt eller en glider når verdien er tall (`P = (1, -2.5)`): alt
-/// utenom tallene, og hvor mange det er. To rader med samme form er ulike bare i tallene.
-/// `None` når verdien er noe annet enn tall (navn, regning, indekser, eksponenter).
-pub(crate) fn number_form(text: &str, name: &str) -> Option<(Expr, usize)> {
-    let expr = skolecas_expr::parse(text).ok()?;
-    let number = |e: &Expr| match e {
-        Expr::Number(_) => true,
-        Expr::Unary { op: skolecas_expr::UnaryOp::Neg, expr } => matches!(**expr, Expr::Number(_)),
-        _ => false,
-    };
-    let count = |value: &Expr| match value {
-        Expr::Tuple(items) => items.iter().all(number).then_some(items.len()),
-        other => number(other).then_some(1),
-    };
-    let hole = || Expr::Symbol(String::new());
-    match expr {
-        Expr::Assign { name: n, params: None, mut pieces } if n == name && pieces.len() == 1 => {
-            let count = count(&pieces[0].value)?;
-            pieces[0].value = hole();
-            Some((Expr::Assign { name: n, params: None, pieces }, count))
-        }
-        Expr::Equation { lhs, rhs } if matches!(&*lhs, Expr::Symbol(n) if n == name) => {
-            Some((Expr::Equation { lhs, rhs: Box::new(hole()) }, count(&rhs)?))
-        }
-        Expr::Assign { .. } | Expr::Equation { .. } => None,
-        other => Some((hole(), count(&other)?)),
-    }
-}

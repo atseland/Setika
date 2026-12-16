@@ -106,15 +106,16 @@ hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og 
 | `cas/rows/measure.rs` | Målinger mot konstruksjonen og eksakt form for punkter og mangekanter |
 | `cas/rows/run.rs` | `run` (én rad mot motoren) og `Outcome` |
 | `cas/rows/compute.rs` | `compute` og `pass` (alle rader i rekkefølge), deloppgavemerker og poster |
-| `cas/rows/reuse.rs` | `Trace`, `Reuse`, `Last`: hvilke rader kan spilles av igjen |
+| `cas/rows/reuse.rs` | `Trace`, `Reuse`, `Last`: hvilke rader kan spilles av igjen. Nye rader og objekter til slutt og omskrevne rader regner ut seg selv og dem som leser dem; en vist rad med glidertilbud regnes alltid ut; ellers alt på nytt |
+| `cas/rows/above.rs` | `Above`: det nederste rad og en ny rad ser av radene over, husket fra forrige utregning så skriving og navngiving ikke tolker dem på nytt |
 | `cas/rows/memo.rs` | `evaluate`, `Stamp`, `Memo`: inngangen utenfra og hukommelsen |
 | `cas/rows/surface.rs` | Rader på feil flate (2D/3D): feil, `can_move`, tilbud |
 | `cas/rows/figure_notes.rs` | Hva figuren sier om en rad: glidere, avviste argumenter, «Fra figuren» |
-| `cas/rows/source.rs` | `graphics_source`: uttrykket objektet til en rad defineres med |
+| `cas/rows/source.rs` | `graphics_source`: uttrykket objektet til en rad defineres med. `Walk` er gjennomgangen av radene over, som `sync` gjenbruker til radene eller konstruksjonen endres |
 | `cas/rows/groups.rs` | `companions` og `Groups`: objekter en rads tekst lager i tillegg |
 | `cas/rows/sync.rs` | Vis, skjul og synkroniser rader og objekter (`set_shown`, `sync`, `show_on_enter`) |
 | `cas/rows/object_rows.rs` | Objekter laget med verktøy: omdøping og `adopt` |
-| `cas/rows/point_rows.rs` | Frie punkter som rader (`follow_points`, `PointRow`, `number_form`) |
+| `cas/rows/point_rows.rs` | Frie punkter som rader (`follow_points`, `PointRow`) |
 | `cas/rows/removal.rs` | Fjerne en rad og det den eier |
 | `cas/rows/give_rows.rs` | «Hvert objekt har en rad»: `give_rows`, `follow_definitions` |
 | `cas/rows/figure_answer.rs` | Svar til rader figuren eier: kjeglesnitt, sirkler, gradervisning |
