@@ -199,6 +199,17 @@ impl Evaluator<'_> {
                     match self.binding(name, depth)? {
                         None => expr.clone(),
                         Some(Binding::Value(v)) => self.walk(&v, &Names::new(), keep, depth + 1)?,
+                        // `k` alene er `k(x)`: definisjonsmengden og bitene følger med, så
+                        // `Løs(k = 4)` med `k(x) := x^2, x > 0` gir bare `x = 2` (E42).
+                        Some(Binding::Function { ref params, .. })
+                            if let [param] = params.as_slice()
+                                && !bound.contains(param)
+                                && !keep.contains(param)
+                                && !is_builtin_function(name) =>
+                        {
+                            let argument = [Expr::Symbol(param.clone())];
+                            self.call(name, &argument, bound, keep, depth)?
+                        }
                         Some(Binding::Function { params, pieces }) => {
                             let [piece] = pieces.as_slice() else {
                                 return Err(msg!("fn.piecewiseUnsupported", name = name));
@@ -703,6 +714,13 @@ impl Evaluator<'_> {
             && equation.free_symbols().len() > 1
         {
             ready.push(Expr::options(vec![Expr::Symbol(var)]));
+        }
+        if kind == Family::Tangent
+            && self.graph.is_none()
+            && let [_, Expr::Assign { pieces, .. }] = ready.as_slice()
+            && pieces.len() > 1
+        {
+            return cas::computed_scope(|| self.piecewise_tangent(name, &ready));
         }
         if let Some(Expr::Assign { pieces, .. }) = ready.first()
             && pieces.len() > 1

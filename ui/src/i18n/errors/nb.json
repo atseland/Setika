@@ -695,6 +695,7 @@
   "error.file.noName": "stien mangler filnavn",
   "error.file.tooManyDamaged": "for mange skadede kopier",
   "error.cas.tangentOffGraph": "Punktet ligger ikke på grafen til funksjonen, så det finnes ingen tangent der. Skriv Tangent(a, f) for tangenten i x = a.",
+  "error.cas.tangentBreak": "«{name}» har et knekkpunkt eller et sprang i x = {value}, så grafen har ingen tangent der.",
   "error.cas.conicAxisPoint": "«Toppunkt» gjelder bare funksjoner. For endepunktene på aksene til et kjeglesnitt skriver du Aksepunkt(k).",
   "error.enginePanic": "Motoren fikk en intern feil. Handlingen ble avbrutt.",
   "error.exam.noOpening": "filer kan ikke åpnes i eksamensmodus",

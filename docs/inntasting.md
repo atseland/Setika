@@ -75,6 +75,8 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - Grafen tegner hver bit med fylt eller åpen ring i endene.
   - Et uttrykk der f står inni noe annet (`f(x) + 1`, `2 f(x)`) løftes til en delt forskrift med operasjonen i hver bit. To delte forskrifter i samme uttrykk (`f(x) + g(x)`) deles på felles knekkpunkter.
   - En kommando som ikke støtter delt forskrift ennå, gir en tydelig melding, aldri et stille feil svar.
+  - `Tangent(a, f)` bruker biten a ligger i. I et knekkpunkt finnes tangenten bare når bitene på hver side gir samme linje; ellers gis `cas.tangentBreak` (E42, forslag fra sporet `cas`).
+  - `f(x) := Hvis(vilkår, a, b)` og `Hvis(vilkår, a)` med én ulikhet om parameteren er den samme delte forskriften i kommandoene som `a, vilkår; b, motsatt vilkår`. `f` alene i et uttrykk er `f(x)`, med definisjonsmengden og bitene (E42, forslag fra sporet `cas`). `Hvis(x > 0, x^2)` uten navn på en CAS-rad gir fortsatt `cas.ifUndecided`, som ber eleven gi funksjonen et navn.
 - **Visning (forslag).** Klamme med én rad per bit, i CAS-raden. Semikolon i inndata vises som ny linje.
 
 ## Avgjort etter gjennomgangen (bruker)

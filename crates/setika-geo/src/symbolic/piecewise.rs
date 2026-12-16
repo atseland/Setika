@@ -335,6 +335,17 @@ impl Evaluator<'_> {
                 expr.try_map_children(|e| self.lift_sites(e, bound, keep, depth, sites))
             }
             Expr::Assign { .. } => Ok(expr.clone()),
+            // `p` alene er `p(x)` (E42).
+            Expr::Symbol(name)
+                if !bound.contains(name) && !keep.contains(name) && self.is_piecewise(name) =>
+            {
+                let param = self.piecewise_parameter(name, depth)?;
+                if bound.contains(&param) || keep.contains(&param) {
+                    return Ok(expr.clone());
+                }
+                let call = Expr::call(name.clone(), vec![Expr::Symbol(param)]);
+                self.lift_sites(&call, bound, keep, depth, sites)
+            }
             other => other.try_map_children(|e| self.lift_sites(e, bound, keep, depth, sites)),
         }
     }
@@ -370,6 +381,24 @@ impl Evaluator<'_> {
     }
 
     /// Kommandoen `name` kjørt på hver bit av `ready[0]` (en delt forskrift), svarene slått sammen.
+    /// `Tangent(a, f)` der `ready[1]` er en delt forskrift.
+    pub(super) fn piecewise_tangent(
+        &mut self,
+        name: &str,
+        ready: &[Expr],
+    ) -> Result<Expr, Message> {
+        let [at, Expr::Assign { name: written, params: Some(params), pieces }] = ready else {
+            return Err(unsupported(name));
+        };
+        let label = if written.is_empty() { name } else { written };
+        let var = params[0].clone();
+        let reads =
+            pieces.iter().map(|p| read(p, &var, name)).collect::<Result<Vec<_>, Message>>()?;
+        let ctx =
+            Split { name, label, written, var: &var, params, pieces, bounds: &reads, rest: &[] };
+        ctx.tangent(at)
+    }
+
     pub(super) fn piecewise_command(
         &mut self,
         name: &str,
@@ -734,6 +763,57 @@ impl Split<'_> {
         )
     }
 
+    /// `Tangent(a, f)` eller `Tangent(A, f)` for en delt funksjon: tangenten til biten punktet
+    /// ligger i. I et delepunkt finnes den bare når bitene på hver side gir samme linje (samme
+    /// verdi og stigning); ellers har grafen et knekkpunkt eller et sprang der (E42).
+    fn tangent(&self, at: &Expr) -> Result<Expr, Message> {
+        let x = match at {
+            Expr::Tuple(v) if v.len() == 2 => &v[0],
+            other => other,
+        };
+        let line = |i: usize, with_domain: bool| -> Result<Expr, Message> {
+            let piece = if with_domain {
+                self.pieces[i].clone()
+            } else {
+                Piece::plain(self.pieces[i].value.clone())
+            };
+            let f = Expr::Assign {
+                name: String::new(),
+                params: Some(self.params.to_vec()),
+                pieces: vec![piece],
+            };
+            self.run(&[at.clone(), f])
+        };
+        match (self.towards(x, false)?, self.towards(x, true)?) {
+            (Some(i), Some(j)) if i == j => line(i, true),
+            (Some(i), Some(j)) => {
+                // Punktet må ligge på grafen: i biten som tar med delepunktet.
+                let own = match line(i, true).or_else(|_| line(j, true)) {
+                    Ok(own) => own,
+                    // Et tall utenfor alle bitene (`x < 0; x > 0` i 0) er utenfor mengden.
+                    Err(e) => {
+                        let outside = (x == at).then(|| number(x)).flatten();
+                        return Err(outside.map_or(e, |v| self.outside(v)));
+                    }
+                };
+                let (left, right) = (line(i, false)?, line(j, false)?);
+                if same_line(&left, &right) {
+                    Ok(own)
+                } else {
+                    let value = number(x).map_or_else(
+                        || setika_expr::to_text(x),
+                        |v| setika_expr::to_text(&number_expr(v)),
+                    );
+                    Err(msg!("cas.tangentBreak", name = self.label, value = value))
+                }
+            }
+            (Some(i), None) | (None, Some(i)) => line(i, true),
+            (None, None) => {
+                Err(number(x).map_or_else(|| unsupported(self.label), |v| self.outside(v)))
+            }
+        }
+    }
+
     /// `Grense(f(x); x, a, side)`: biten som grenser til `a` fra siden, eller begge sidene.
     fn limit(&self) -> Result<Expr, Message> {
         let (rest, side) = match self.rest {
@@ -812,6 +892,18 @@ impl Split<'_> {
         }
         Ok(found)
     }
+}
+
+/// To linjer `y = …` er den samme når forskjellen mellom høyresidene forenkles til 0.
+fn same_line(a: &Expr, b: &Expr) -> bool {
+    if a == b {
+        return true;
+    }
+    let (Expr::Equation { rhs: r1, .. }, Expr::Equation { rhs: r2, .. }) = (a, b) else {
+        return false;
+    };
+    cas::simplify(&Expr::binary(BinaryOp::Sub, (**r1).clone(), (**r2).clone()))
+        .is_ok_and(|d| number(&d).is_some_and(|v| v == 0.0))
 }
 
 fn number_expr(v: f64) -> Expr {

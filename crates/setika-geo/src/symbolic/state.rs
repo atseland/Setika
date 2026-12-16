@@ -37,7 +37,7 @@ impl Lookup for StateLookup<'_> {
                 if (kind == ObjectKind::Function || e.curve_function().is_some())
                     && object.value.is_defined() =>
             {
-                Binding::Function { params: p.clone(), pieces: pieces.clone() }
+                Binding::Function { params: p.clone(), pieces: if_pieces(p, pieces) }
             }
             (ObjectKind::Function, _) => Binding::Unusable,
             (ObjectKind::Matrix, Some(e @ Expr::Matrix(_))) => Binding::Value(e.clone()),
