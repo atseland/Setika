@@ -223,31 +223,51 @@ fn equal_class_widths_are_still_drawn_as_densities() {
 }
 
 #[test]
-fn axes_shared_with_other_figures_are_left_alone() {
-    // En sirkel i samme oppgave, i en annen oppgave, og ingen andre figurer.
-    for (same, other) in [(true, false), (false, true), (false, false)] {
-        let mut h = Host::new(None);
-        if same {
-            put(&mut h.session, "Sirkel((0, 0), 1)");
-        }
-        histogram(&mut h);
-        let first = rpc(&mut h, "task_list", json!({}))["tasks"][0]["id"].clone();
-        rpc(&mut h, "task_add", json!({}));
-        if other {
-            put(&mut h.session, "Sirkel((0, 0), 1)");
-        }
-        rpc(&mut h, "task_select", json!({ "id": first }));
-        let before = h.session.settings();
-        let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": true }));
-        assert_eq!(figure["shared"], same || other, "{figure}");
-        assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
-        if same || other {
-            assert_eq!(h.session.settings(), before);
-        } else {
-            assert_eq!(h.session.settings().graphics.y_label, "Relativ frekvenstetthet");
-            assert!(!h.session.settings().graphics.lock_ratio);
-        }
-    }
+fn axes_shared_with_other_figures_in_the_task_are_left_alone() {
+    let mut h = Host::new(None);
+    put(&mut h.session, "Sirkel((0, 0), 1)");
+    histogram(&mut h);
+    let before = h.session.settings();
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": true }));
+    assert_eq!(figure["shared"], true, "{figure}");
+    assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
+    assert_eq!(h.session.settings(), before);
+}
+
+#[test]
+fn a_figure_in_another_task_stays_round_when_a_histogram_is_sent() {
+    let mut h = Host::new(None);
+    put(&mut h.session, "Sirkel((0, 0), 1)");
+    let first = rpc(&mut h, "task_list", json!({}))["tasks"][0]["id"].clone();
+    let before = h.session.settings();
+    rpc(&mut h, "task_add", json!({}));
+    histogram(&mut h);
+    let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": true }));
+    assert_eq!(figure["shared"], false, "{figure}");
+    assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
+    assert_eq!(h.session.settings().graphics.y_label, "Relativ frekvenstetthet");
+    assert!(!h.session.settings().graphics.lock_ratio);
+    rpc(&mut h, "task_select", json!({ "id": first }));
+    assert_eq!(h.session.settings(), before);
+    let args = json!({ "letter": null, "widthPx": 264.0, "heightPx": 208.0 });
+    let bounds = rpc(&mut h, "answer_figure", args)["bounds"].clone();
+    let side = |name: &str| bounds[name].as_f64().unwrap();
+    let aspect = (side("xmax") - side("xmin")) / (side("ymax") - side("ymin"));
+    assert!((aspect - 264. / 208.).abs() < 1e-9, "{bounds}");
+}
+
+/// Regresjonens «Kopier til grafikk» sier fra om oppgaven hadde figurer fra før (samme regel).
+#[test]
+fn a_regression_copy_says_whether_the_task_already_had_figures() {
+    let mut h = Host::new(None);
+    put(&mut h.session, "Sirkel((0, 0), 1)");
+    rpc(&mut h, "task_add", json!({}));
+    h.session.sheet_paste("A1", "1\t3\n2\t5\n3\t7").unwrap();
+    let args = json!({ "range": "A1:B3", "model": "linear" });
+    let first = rpc(&mut h, "stats_to_graphics", args.clone());
+    assert_eq!(first["result"]["shared"], false, "{first}");
+    let again = rpc(&mut h, "stats_to_graphics", args);
+    assert_eq!(again["result"]["shared"], true, "{again}");
 }
 
 #[test]

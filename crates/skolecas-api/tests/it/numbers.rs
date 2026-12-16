@@ -407,7 +407,7 @@ fn a_regression_gives_an_object_with_the_coefficients_the_dialog_shows() {
         let formula = dialog["result"]["formula"]["text"].as_str().unwrap().to_owned();
         let added = rpc(&mut h, "stats_to_graphics", range);
         assert_eq!(added["status"], "ok", "{model}: {added}");
-        let id = added["result"][1].clone();
+        let id = added["result"]["ids"][1].clone();
         let objects = serde_json::to_value(h.session.objects()).unwrap();
         let function = objects.as_array().unwrap().iter().find(|o| o["id"] == id).unwrap().clone();
         let body = |text: &str| text.split_once(" = ").unwrap().1.to_owned();

@@ -46,6 +46,9 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.11: visningsvalgene (`Task::views`: aksenavn, målestokk, rutenett, akser, bakgrunn og
+    /// navnene på 3D-aksene) hører til oppgaven og kan være ulike i oppgavene (E80).
+    /// 3.10: enhetene og «Vis verdier» i diagrammene (B30).
     /// 3.9: valget om «(ikke besvart)» skal stå i levering (`Document::unanswered_hidden`, E38 (10)).
     /// 3.8: figurene og turtle-tegningen fra siste kjøring (`PythonRun::images`, PNG i arkivet).
     /// 3.7: Python-program per deloppgave med utskriften fra siste kjøring (`Task::python` er et
@@ -59,7 +62,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 10 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 11 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -95,6 +98,7 @@ pub struct Document {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unanswered_hidden: bool,
     /// Valgene, felles for alle oppgavene (avrunding, vinkelenhet, språket filen ble lagret med).
+    /// Visningsvalgene står i hver oppgave ([`Task::views`]).
     pub settings: Settings,
     /// Oppgavene, i den rekkefølgen fanene står.
     #[serde(deserialize_with = "limits::tasks")]

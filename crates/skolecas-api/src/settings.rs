@@ -1,5 +1,6 @@
-//! Innstillinger: dokumentets valg (avrunding, vinkelenhet, etiketter, grafikk), utsnitt og
-//! paneloppsett som lagres i `.skcas`, og appens egne valg i datamappen.
+//! Innstillinger som lagres i `.skcas`: dokumentets valg (avrunding, svarform, vinkelenhet,
+//! etiketter), oppgavens visningsvalg (grafikken og 3D-aksene), utsnitt og paneloppsett. Og appens
+//! egne valg i datamappen.
 
 use crate::errors::Reason;
 use skolecas_expr::Message;
@@ -30,7 +31,11 @@ pub(crate) const DEFAULT_ROUNDING: Rounding = Rounding { mode: RoundingMode::Dec
 pub(crate) const FULL_ROUNDING: Rounding =
     Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
 
-/// Valgene som lagres sammen med dokumentet.
+/// Valgene som lagres sammen med dokumentet, slik den valgte oppgaven har dem.
+///
+/// Avrunding, svarform, vinkelenhet og etiketter er dokumentets og like i alle oppgavene
+/// ([`DocSettings::take_shared`]). `graphics`, `graphics2` og `space_axes` bestemmer hvordan
+/// figurene ser ut, og hører til oppgaven.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DocSettings {
@@ -104,6 +109,24 @@ impl DocSettings {
         }
     }
 
+    /// Ta dokumentets valg fra `from`. Oppgavens visningsvalg står.
+    pub(crate) fn take_shared(&mut self, from: &DocSettings) {
+        // Alle feltene nevnes, så et nytt valg må plasseres.
+        let DocSettings {
+            rounding,
+            answer_form,
+            angle_unit,
+            labeling,
+            graphics: _,
+            graphics2: _,
+            space_axes: _,
+        } = from;
+        self.rounding = *rounding;
+        self.answer_form = *answer_form;
+        self.angle_unit = *angle_unit;
+        self.labeling = *labeling;
+    }
+
     /// Skriv valgene inn i dokumentet. Utsnittene beholdes.
     pub(crate) fn write(&self, document: &mut Task) {
         document.settings.rounding = self.rounding;
@@ -131,6 +154,18 @@ impl DocSettings {
             Labeling::Off => skolecas_geo::Labeling::Off,
         });
     }
+}
+
+/// Det et angresteg for valgene tar tilbake: bare delen steget endret. Et steg i visningen tar da
+/// ikke med seg dokumentets valg, som kan være endret i en annen oppgave siden.
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct SettingsStep {
+    /// Valgene slik de var.
+    settings: DocSettings,
+    /// Nummeret på dokumentets valg slik de var, når steget endret dem.
+    shared: Option<u64>,
+    /// Nummeret på oppgavens visningsvalg slik de var, når steget endret dem.
+    views: Option<u64>,
 }
 
 /// Et nummer ingen tidligere innhold i denne kjøringen har hatt.
@@ -437,41 +472,80 @@ impl Session {
         DocSettings::of(&self.frame)
     }
 
-    /// Endre dokumentets valg. Dokumentet regnes som endret.
+    /// Endre valgene. Dokumentet regnes som endret.
     pub fn set_settings(&mut self, settings: DocSettings) {
         let settings = settings.cleaned();
-        if settings == self.settings() && self.frame.settings.chosen {
+        if settings == self.settings() {
             return;
         }
         self.end_gesture();
-        if let Ok(saved) =
-            serde_json::to_string(&(self.settings(), self.frame.settings.chosen, self.settings_id))
-        {
-            self.surface.construction.remember_document(saved);
+        if let Some(step) = self.settings_step(&settings) {
+            self.surface.construction.remember_document(step);
         }
-        self.settings_id = next_generation();
-        self.restore_settings(settings, true);
+        self.restore_settings(settings);
     }
 
-    /// Nye valg i samme angresteg som den forrige endringen, så objektene og aksenavnene de fikk,
-    /// angres sammen.
-    pub(crate) fn set_settings_with_last_step(&mut self, settings: DocSettings) {
+    /// Nye visningsvalg i samme angresteg som den forrige endringen, så objektene og aksenavnene de
+    /// fikk, angres sammen. Dokumentets valg i `settings` tas ikke med.
+    pub(crate) fn set_views_with_last_step(&mut self, mut settings: DocSettings) {
+        settings.take_shared(&self.settings());
         let settings = settings.cleaned();
-        if settings == self.settings() && self.frame.settings.chosen {
+        if settings == self.settings() {
             return;
         }
-        if let Ok(saved) =
-            serde_json::to_string(&(self.settings(), self.frame.settings.chosen, self.settings_id))
-        {
-            self.surface.construction.remember_document_in_last_step(saved);
+        if let Some(step) = self.settings_step(&settings) {
+            self.surface.construction.remember_document_in_last_step(step);
         }
-        self.settings_id = next_generation();
-        self.restore_settings(settings, true);
+        self.restore_settings(settings);
     }
 
-    pub(crate) fn restore_settings(&mut self, settings: DocSettings, chosen: bool) {
+    /// Gi delene `new` endrer, egne numre, og gi angresteget som tar dem tilbake.
+    fn settings_step(&mut self, new: &DocSettings) -> Option<String> {
+        let old = self.settings();
+        // De gamle visningsvalgene med de nye dokumentvalgene.
+        let mut mixed = old.clone();
+        mixed.take_shared(new);
+        let step = SettingsStep {
+            shared: (mixed != old).then_some(self.settings_id),
+            views: (mixed != *new).then_some(self.views_id),
+            settings: old,
+        };
+        if step.shared.is_some() {
+            self.settings_id = next_generation();
+        }
+        if step.views.is_some() {
+            self.views_id = next_generation();
+        }
+        serde_json::to_string(&step).ok()
+    }
+
+    /// Det motsatte steget av `step`: de samme delene slik de er nå.
+    pub(crate) fn settings_now(&self, step: &SettingsStep) -> SettingsStep {
+        SettingsStep {
+            settings: self.settings(),
+            shared: step.shared.map(|_| self.settings_id),
+            views: step.views.map(|_| self.views_id),
+        }
+    }
+
+    /// Angre eller gjør om: legg tilbake delene `step` har tatt vare på.
+    pub(crate) fn restore_step(&mut self, step: SettingsStep) {
+        let mut next = self.settings();
+        if let Some(id) = step.views {
+            self.views_id = id;
+            let mut views = step.settings.clone();
+            views.take_shared(&next);
+            next = views;
+        }
+        if let Some(id) = step.shared {
+            self.settings_id = id;
+            next.take_shared(&step.settings);
+        }
+        self.restore_settings(next);
+    }
+
+    pub(crate) fn restore_settings(&mut self, settings: DocSettings) {
         settings.write(&mut self.frame);
-        self.frame.settings.chosen = chosen;
         for surface in self.surfaces_mut() {
             settings.configure(&mut surface.construction);
         }

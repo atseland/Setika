@@ -19,7 +19,7 @@ use crate::format::pixel_decimals;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
-use crate::settings::{self, DocSettings};
+use crate::settings::{self, DocSettings, SettingsStep};
 use crate::storage::document;
 use crate::storage::preserved::Preserved;
 use crate::{
@@ -58,6 +58,8 @@ pub struct Session {
     // Oppdater visningen ved hvert angresteg, men gjenkjenn lagret innhold etter angring.
     pub(crate) settings_moves: u64,
     pub(crate) settings_id: u64,
+    /// Som `settings_id`, for oppgavens visningsvalg.
+    pub(crate) views_id: u64,
     /// Skiller dokumentet fra det forrige; nytt bare når dokumentet byttes ut (`Ny`, `Åpne`,
     /// gjenoppretting), ikke ved flatebytte. Utsnitt- og oppsettoppdateringer og «Lagre som»
     /// sjekkes mot denne. Flatenes egen `generation` gjelder innholdet.
@@ -121,6 +123,7 @@ impl Session {
             frame_revision: 0,
             settings_moves: 0,
             settings_id: 0,
+            views_id: 0,
             document_generation: settings::next_generation(),
             defer: None,
             perspectives: Vec::new(),
@@ -293,19 +296,14 @@ impl Session {
             let Ok(step) = serde_json::from_str(tag) else { return false };
             return self.move_rename(step, redo);
         }
-        let frame = &self.frame;
-        let settings_id = self.settings_id;
+        let step: Option<SettingsStep> =
+            self.construction().document_step(redo).and_then(|s| serde_json::from_str(s).ok());
+        let now = step.as_ref().map(|step| self.settings_now(step));
         let c = &mut self.surface.construction;
-        let saved = c.swap_document(redo, || {
-            serde_json::to_string(&(DocSettings::of(frame), frame.settings.chosen, settings_id))
-                .unwrap_or_default()
-        });
+        c.swap_document(redo, || serde_json::to_string(&now).unwrap_or_default());
         let moved = if redo { c.redo() } else { c.undo() };
-        if let Some(saved) = saved
-            && let Ok((settings, chosen, id)) = serde_json::from_str(&saved)
-        {
-            self.settings_id = id;
-            self.restore_settings(settings, chosen);
+        if let Some(step) = step {
+            self.restore_step(step);
         }
         moved
     }
@@ -327,8 +325,8 @@ impl Session {
         let mut hasher = DefaultHasher::new();
         let plane = self.construction_of(SurfaceKind::Plane).revision();
         let space = self.construction_of(SurfaceKind::Space).revision();
-        (plane, space, self.frame_revision - self.settings_moves, self.settings_id)
-            .hash(&mut hasher);
+        let choices = (self.settings_id, self.views_id);
+        (plane, space, self.frame_revision - self.settings_moves, choices).hash(&mut hasher);
         hasher.finish()
     }
 

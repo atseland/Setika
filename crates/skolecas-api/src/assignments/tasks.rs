@@ -228,14 +228,16 @@ impl Host {
         session.tools.library = self.session.tools.library.clone();
     }
 
-    // Bare oppgaven der valget ble gjort får et angretrinn.
+    /// Gi alle oppgavene den aktives valg for hele dokumentet; visningsvalgene står, for de hører
+    /// til oppgaven. Bare oppgaven der valget ble gjort, får et angretrinn.
     pub(crate) fn sync_document_settings(&mut self) {
-        let settings = self.session.settings();
-        let chosen = self.session.frame.settings.chosen;
+        let from = self.session.settings();
         let id = self.session.settings_id;
         self.each_session(|s| {
-            if s.settings() != settings || s.frame.settings.chosen != chosen {
-                s.restore_settings(settings.clone(), chosen);
+            let mut settings = s.settings();
+            settings.take_shared(&from);
+            if settings != s.settings() {
+                s.restore_settings(settings);
             }
             s.settings_id = id;
         });
@@ -367,8 +369,10 @@ impl Host {
             }
         };
         let mut session = self.fresh_session();
-        // Valgene gjelder hele dokumentet.
-        session.restore_settings(self.session.settings(), self.session.frame.settings.chosen);
+        // Dokumentets valg følger med; visningsvalgene er appens standard.
+        let mut settings = session.settings();
+        settings.take_shared(&self.session.settings());
+        session.restore_settings(settings);
         session.settings_id = self.session.settings_id;
 
         // Filen hører til dokumentet: «Lagre» skal ikke spørre etter en ny bare fordi den nye
@@ -468,7 +472,7 @@ impl Host {
         !self.tasks.list_saved() || self.sessions().any(|(_, session)| session.dirty())
     }
 
-    /// Innholdet i den formen det lagres: alle oppgavene, med valgene fra den aktive.
+    /// Innholdet i den formen det lagres: alle oppgavene, med dokumentets valg fra den aktive.
     pub fn to_document(&self) -> Result<Document, Message> {
         let mut document = Document {
             metadata: self.tasks.metadata.clone(),

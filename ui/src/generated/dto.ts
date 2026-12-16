@@ -971,7 +971,13 @@ export interface A11yView {
   objects: A11yObject[];
 }
 
-/** Valgene som lagres sammen med dokumentet. */
+/**
+ * Valgene som lagres sammen med dokumentet, slik den valgte oppgaven har dem.
+ * 
+ * Avrunding, svarform, vinkelenhet og etiketter er dokumentets og like i alle oppgavene
+ * (`DocSettings::take_shared`). `graphics`, `graphics2` og `space_axes` bestemmer hvordan
+ * figurene ser ut, og hører til oppgaven.
+ */
 export interface DocSettings {
   rounding: Rounding;
   /** Om tallsvar i CAS-radene står eksakt eller som desimaltall. */
@@ -1302,7 +1308,7 @@ export interface ChartHeaders {
 
 /**
  * Punktene grafikkutsnittet skal ramme inn: linjens punkter, eller hjørnene i søylene. `shared`:
- * dokumentet har objekter i grafikken fra før, så sendingen lar aksenavn og målestokk stå.
+ * oppgaven har objekter i grafikken fra før, så sendingen lar aksenavn og målestokk stå.
  */
 export interface ChartFigure {
   points: [number, number][];
@@ -1409,6 +1415,14 @@ export interface Regression {
 export type StatsReply<T> =
   | { status: "ok"; result: T }
   | { status: "error"; error: EngineError };
+
+/** Svaret på `stats_to_graphics`. */
+export interface StatsCopy {
+  /** Id-ene til listen og funksjonen. */
+  ids: number[];
+  /** Oppgaven hadde objekter i 2D-grafikken fra før, så aksenes målestokk skal stå. */
+  shared: boolean;
+}
 
 export interface FunctionColumn {
   id: number;
