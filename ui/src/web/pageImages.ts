@@ -3,6 +3,7 @@
 // fonter og bilder inn i en SVG (`foreignObject`) og tegner den på et lerret. Lastes først når den
 // trengs (`answers/delivery.ts`).
 import { domToCanvas } from "modern-screenshot";
+import { context2d, jpegData } from "../canvas/canvas";
 
 /** To piksler per CSS-piksel er 192 dpi: skarpt nok på papir. */
 const SCALE = 2;
@@ -14,17 +15,16 @@ export async function pageImages(pages: HTMLElement[]): Promise<string[]> {
   for (const page of pages) {
     const canvas = await domToCanvas(page, {
       scale: SCALE,
-      backgroundColor: "#fff",
+      backgroundColor: "white",
       // Kopien sentreres med marg og har skygge på skjermen; arket har ingen av delene.
       style: { margin: "0", boxShadow: "none" },
     });
     // I WebKit tegnes siden én gang til per bilde på den (bibliotekets omvei for Safari), og den
     // halvgjennomsiktige raden øverst blir da en grå strek. Der er det bare marg.
-    const paint = canvas.getContext("2d");
-    if (!paint) throw new Error("fikk ikke tegne på lerretet");
-    paint.fillStyle = "#fff";
+    const paint = context2d(canvas);
+    paint.fillStyle = "white";
     paint.fillRect(0, 0, canvas.width, SCALE);
-    images.push(canvas.toDataURL("image/jpeg", QUALITY).split(",")[1]);
+    images.push(jpegData(canvas, QUALITY));
     // Frigi lerretet med en gang: iOS har et lavt tak for minnet lerretene bruker til sammen.
     canvas.width = canvas.height = 0;
   }

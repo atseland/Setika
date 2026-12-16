@@ -58,6 +58,10 @@ export const pngUrl = (canvas: HTMLCanvasElement) => canvas.toDataURL("image/png
 /** PNG-filen som base64, slik motoren tar imot den. */
 export const pngData = (canvas: HTMLCanvasElement) => pngUrl(canvas).split(",")[1];
 
+/** Lerretet som JPEG i base64, for sidebildene i en PDF. */
+export const jpegData = (canvas: HTMLCanvasElement, quality: number) =>
+  canvas.toDataURL("image/jpeg", quality).split(",")[1];
+
 const pngBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((done, failed) =>
     canvas.toBlob((blob) => (blob ? done(blob) : failed(new Error("toBlob"))), "image/png"),
