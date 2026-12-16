@@ -382,18 +382,6 @@ fn a_named_point_as_the_first_plane_argument_gets_the_vector_offer() {
 }
 
 #[test]
-fn distances_to_spheres_in_space_are_clear_errors_for_now() {
-    // F4: plan–kule, linje–kule og kule–kule er ikke bygget (E61), men gir en feilkode.
-    for text in [
-        "Avstand(Plan(z = 0), Kule((0, 0, 5), 2))",
-        "Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))",
-        "Avstand(Kule((0, 0, 0), 1), Kule((0, 0, 5), 2))",
-    ] {
-        assert_eq!(last(&[text]), "ERR geo.arguments", "{text}");
-    }
-}
-
-#[test]
 fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     // Brukerens valg 2026-12-15: samme regel som for andre rader uten navn som viser noe.
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
@@ -531,4 +519,30 @@ fn segments_in_space_alone_do_not_give_the_smaller_angle() {
     // Med en hel linje er vinkelen den minste mellom retningene.
     put(&mut s, "l := Linje(A, C)");
     assert_eq!(run(&mut s, "Vinkel(s, l)"), "β = 45°");
+}
+
+/// E61 (1): avstanden fra en kuleflate til et plan eller en annen kuleflate, eksakt, og 0 når de
+/// møtes. Den ene kulen kan ligge inni den andre.
+#[test]
+fn distances_to_spheres() {
+    let cases = [
+        ("Avstand(Plan(z = 5), Kule((0, 0, 0), 2))", "3"),
+        ("Avstand(Kule((1, 1, 1), sqrt(2)), Plan(x + y + z = 6))", "sqrt(3) - sqrt(2)"),
+        ("Avstand(Kule((0, 0, 0), 1), Kule((5, 0, 0), 2))", "2"),
+        ("Avstand(Kule((0, 0, 0), 5), Kule((1, 0, 0), 1))", "3"),
+        ("Avstand(Kule((0, 0, 0), 2), Kule((1, 0, 0), 2))", "0"),
+        ("Avstand(Plan(z = 1), Kule((0, 0, 0), 2))", "0"),
+        ("Avstand(Plan(z = 0), Kule((0, 0, 5), 2))", "3"),
+        ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))", "3"),
+        ("Avstand(Linje((0, 0, 0), (1, 1, 0)), Kule((0, 0, 3), sqrt(2)))", "3 - sqrt(2)"),
+        ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 0), 2))", "0"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+    assert_eq!(last(&["k := Kule((0, 0, 0), 2)", "p := Plan(z = 5)", "Avstand(p, k)"]), "3");
+    assert_eq!(last(&["k := Kule((0, 0, 0), 2)", "Avstand(k, Kule((0, 0, 9), 1))"]), "6");
+    // Et linjestykke inni kulen når ikke flaten.
+    let inside = ["A := (0, 0, 0)", "B := (1, 0, 0)", "s := Linjestykke(A, B)", "k := Kule(A, 3)"];
+    assert_eq!(last(&[&inside[..], &["Avstand(s, k)"]].concat()), "2");
 }

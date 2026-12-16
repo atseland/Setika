@@ -170,7 +170,8 @@ pub(super) fn measured_from(
             && !definitions.contains_key(name)
             && c.find(name).is_none()
             && !args.is_empty()
-            && (args.iter().any(object) || (distance && args.iter().any(written_circle)))
+            && (args.iter().any(object)
+                || (distance && args.iter().any(|a| written_circle(a) || written_sphere(a))))
             && args.iter().all(|a| {
                 object(a)
                     || written_shape(a)
@@ -491,6 +492,64 @@ fn circle_parts(c: &Construction, arg: &Expr, distance: &str) -> Option<(Expr, E
     }
 }
 
+/// `Kule(M, r)` skrevet rett inn.
+fn written_sphere(arg: &Expr) -> bool {
+    matches!(arg, Expr::Call { name, .. }
+        if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Sphere)))
+}
+
+/// Sentrum og radius til en kule i rommet, skrevet som `Kule(M, r)` eller som likning i `x`, `y`
+/// og `z`.
+fn sphere_parts(form: &Expr) -> Option<(Expr, Expr)> {
+    let sphere = written_sphere(form)
+        || matches!(form, Expr::Equation { .. } if form.free_symbols().iter().any(|n| n == "z"));
+    if !sphere {
+        return None;
+    }
+    let center = commands::of(commands::Owner::Construction)
+        .find(|r| matches!(r.op, Op::Construction { tag: "Center", .. }))?;
+    let radius = commands::norwegian(Op::Measure(MeasureOp::Radius));
+    let one = std::slice::from_ref(form);
+    Some((
+        setika_cas::space_measure(center.name(), one).ok().flatten()?,
+        setika_cas::space_measure(radius, one).ok().flatten()?,
+    ))
+}
+
+/// Avstanden fra en kuleflate til et plan eller en annen kuleflate (E61 (1)): 0 når de møtes,
+/// ellers avstanden mellom sentrene eller fra sentrum til planet, minus radiene. Hvilket tilfelle
+/// det er, avgjøres av tallene i figuren; svaret regnes eksakt.
+fn sphere_gap(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+    use setika_expr::BinaryOp::Sub;
+    let [a, b] = args else { return None };
+    let value = |e: &Expr| c.eval(e).ok().filter(|v| v.is_finite());
+    let gap = value(&Expr::call(name, args.to_vec()))?;
+    let (a, b) = (space_form(c, a, 8)?, space_form(c, b, 8)?);
+    let (sphere, other) = match (sphere_parts(&a), sphere_parts(&b)) {
+        (Some(s), _) => (s, b),
+        (_, Some(s)) => (s, a),
+        _ => return None,
+    };
+    let sub = |x: Expr, y: Expr| Expr::binary(Sub, x, y);
+    let (center, radius) = sphere;
+    let candidates = if let Some((center2, radius2)) = sphere_parts(&other) {
+        let d = Expr::call(name, vec![center, center2]);
+        // Utenfor hverandre, eller den ene inni den andre.
+        vec![
+            sub(sub(d.clone(), radius.clone()), radius2.clone()),
+            sub(Expr::call("abs", vec![sub(radius, radius2)]), d),
+        ]
+    } else if matches!(other, Expr::Tuple(_)) {
+        return None;
+    } else {
+        vec![sub(Expr::call(name, vec![center, other]), radius)]
+    };
+    if gap <= 1e-12 {
+        return Some(Expr::int(0));
+    }
+    candidates.into_iter().find(|e| value(e).is_some_and(|v| (v - gap).abs() <= 1e-9 * (1.0 + gap)))
+}
+
 /// `Avstand(P, k)` fra et punkt til en sirkel: `|PM - r|` (E64 (6)).
 fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let [a, b] = args else { return None };
@@ -515,7 +574,7 @@ fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> 
 fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
     if is(MeasureOp::Distance)
-        && let Some(exact) = point_to_circle(name, args, c)
+        && let Some(exact) = point_to_circle(name, args, c).or_else(|| sphere_gap(name, args, c))
     {
         return Some(exact);
     }
