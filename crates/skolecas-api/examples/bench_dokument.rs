@@ -527,6 +527,13 @@ fn answers(dir: &std::path::Path) {
         };
         write("00-apnet", &mut h);
         let n = h.session.cas_rows().len();
+        // Omskriving midt i, der radene under skrives om i takt (`sync`).
+        for (i, row) in [n / 2, n / 2 + 1].into_iter().enumerate() {
+            let text = format!("{} + 1", h.session.cas_rows()[row - 1].input);
+            let reply = eval(&mut h, row, &text);
+            std::fs::write(dir.join(format!("{name}-midt-{i}.txt")), reply).expect("skriving");
+            write(&format!("00-midt-{i}"), &mut h);
+        }
         let added = [
             "z = 5".to_owned(),
             format!("f(x) = x^2 + {last}"),
