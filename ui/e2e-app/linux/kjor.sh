@@ -10,7 +10,7 @@
 # E2E_LINUX_SKJERMBILDER=1 (skjermbilder av hovedflatene i stedet for tester, til ui/e2e-app/skjermbilder/linux/).
 set -eu
 host=${E2E_LINUX_HOST:-hermes}
-dir=.local/share/skolecas-linux-test/repo
+dir=.local/share/setika-linux-test/repo
 ui=$(cd "$(dirname "$0")/../.." && pwd)
 root=$(git -C "$ui" rev-parse --show-toplevel)
 files=${*:-}

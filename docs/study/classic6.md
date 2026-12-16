@@ -148,17 +148,17 @@ online dokumentasjon. **(fra offentlig kunnskap)**
 
 ### Svakheter (forbedre)
 - **Tilgjengelighet**: i observasjonen var web-innholdet nesten usynlig for macOS tilgjengelighetstre (ca. 119
-  noder, ingen tekst i innholdet). Skjermlesere kan ikke lese algebra eller verktøy. SkoleCAS må gi roller,
+  noder, ingen tekst i innholdet). Skjermlesere kan ikke lese algebra eller verktøy. Setika må gi roller,
   etiketter og tastaturnavigasjon til alt, ikke bare menyene.
 - **Tett skjerm**: ved 1024×768 er algebra, grafikk, tastatur og app-velger samtidig trangt; app-velgeren
   dekker grafikken ved oppstart.
 - **Skjulte verktøy**: gruppene må «holdes inne» for å finne verktøy. Nybegynnere finner det vanskelig.
 - **Mange inngangsdører**: hovedmeny, verktøylinje, kommandolinje, og tastatur gjør samme ting på ulike måter.
 - **Tastatur-overlay** tar mye plass i bunnen og skjuler innhold; bør kunne skjules og huskes.
-- **Terminologi**: kommandonavn blander norsk og engelsk; kan forvirre elever. SkoleCAS bør ha norske navn med engelske aliaser.
+- **Terminologi**: kommandonavn blander norsk og engelsk; kan forvirre elever. Setika bør ha norske navn med engelske aliaser.
 - **Dokumentasjon** er omfattende, men ligger online; elever uten nett får mindre hjelp.
 
-## 9. Prioritering for SkoleCAS
+## 9. Prioritering for Setika
 
 ### Må ha
 - Sammenkoblede visninger (algebra ↔ grafikk ↔ CAS/regneark) med samme objektmodell.

@@ -80,7 +80,7 @@ const NOT_RESTARTED = JSON.stringify({
 
 /**
  * Hver worker er en generasjon; den øker når motoren stopper. En ny motor gir oppgavene nye id-er
- * (`continue_task_ids` i `crates/skolecas-api/src/assignments/tasks.rs`). Et kall med `task` er merket med
+ * (`continue_task_ids` i `crates/setika-api/src/assignments/tasks.rs`). Et kall med `task` er merket med
  * generasjonen oppgavelisten grensesnittet hadde da kallet ble lagt i kø (`listed`); er det en
  * annen enn motorens, avvises det som i motoren («Oppgaven ble byttet»), også når det kommer fram
  * etter at listen er hentet på nytt (`followTasks` i `state/snapshot.ts`).
@@ -177,8 +177,8 @@ let unmoved = false;
 export const webDirty = () => dirty || rescued !== null;
 
 /** Navnet kopien lastes ned under. */
-export const RESCUE_NAME = "SkoleCAS-kopi.skcas";
-/** Last ned kopien som en `.skcas`-fil. Den beholdes til `webRescueDiscard`. */
+export const RESCUE_NAME = "Setika-kopi.setika";
+/** Last ned kopien som en `.setika`-fil. Den beholdes til `webRescueDiscard`. */
 export const webRescueDownload = () => {
   if (rescued) download({ name: RESCUE_NAME, bytes: rescued.document });
 };
@@ -250,7 +250,7 @@ export const onReplaced = (handler: () => void) => void (replaced = handler);
 
 /** Navnet en kopi lastes ned under: tittelen, uten tegn filsystemer avviser. */
 const copyName = (copy: Snapshot) =>
-  `${copy.title.replace(/[\\/:*?"<>|]/g, " ").trim() || "SkoleCAS-kopi"}.skcas`;
+  `${copy.title.replace(/[\\/:*?"<>|]/g, " ").trim() || "Setika-kopi"}.setika`;
 
 /** Last ned en forlatt kopi. Den beholdes til eleven forkaster den. Svaret er filnavnet. */
 export function webOrphanDownload(key: string): string {

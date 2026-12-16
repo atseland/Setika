@@ -1,5 +1,5 @@
 // «Send til grafikk»: eleven velger hvilke linjer og punktsett fra plottet som blir objekter i
-// SkoleCAS. Motoren lager punktlistene (og en polylinje for hver linje), tynner ut det som er for
+// Setika. Motoren lager punktlistene (og en polylinje for hver linje), tynner ut det som er for
 // stort og gir ett angresteg; her vises bare valget og svaret.
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type { PythonSent } from "../../generated/dto";

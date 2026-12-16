@@ -1,0 +1,129 @@
+# Inndata høstet fra parse("…")-kall og ("inn", "ut")-tabeller i testene til setika-expr (2026-12-11).
+2,5*4
+x^2,5
+f(x) = 100*1,03^x
+p = 0,3
+a := 2,5
+k: y = 2,5x
+2x+5,5=10
+-1,96
+sin(2,5)
+sqrt(2,25) + 1
+|2,5|
+y > 3
+x != 3
+x > 1 and x > 2
+x^2 + a
+K0 (1 + r)
+factorial(5)
+fakultet(n)
+fakultet(5)
+Fakultet(5)
+2 factorial(n + 1)
+faktoriser(x^2 - 1)
+løs(x = 1)
+nløs (x = 1)
+summer(k; k, 1, 4)
+produkt(k; k, 1, 4)
+delbrøk(1/x)
+Delbrøk(1/x)
+PartialFractions(1/x)
+tangent(1, x^2)
+los
+limit + 1
+median(x)
+MEDIAN(x)
+nløs(x)
+rref(x)
+sum(x)
+Sum(x)
+SUM(x)
+NCR(5, 2)
+a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4; n >= 3)
+a(n) := Følge(2a(n-1) + 3a(n-2), a(1) = 2, a(2) = 4)
+a(1) := 2
+a(n) := 2a(n-1) + 3a(n-2)
+f(x) := x^2, 0 <= x < 5
+a(n) := Følge(3n + 1; n >= 2)
+a(n) := 3n + 1, n >= 2
+a(n) := Følge(3n + 1)
+a(n) := 3n + 1, n >= 1
+f(x) = 2,5
+f(x) := {1, 2}, x > 0
+x := 1, 2
+f(x, y) := 1, 2
+a(n) := 2,5
+f(x) := max(x, 2)
+f(x) := {x, 2}
+sin(x) + cos(x) + sqrt(abs(x)) + exp(-x*x) + max(x, 1, -x)
+2 × 3
+a × (b + c)
+3 != 7
+3 !=7
+3≠7
+qq
+qqq
+Integral(x^2; x, 0, 1)
+Deriver(x^2, x)
+Liste(1, 2, 3)
+{1, 2, 3}
+Matrise(1, 2; 3, 4)
+[[1, 2], [3, 4]]
+l := Liste(1, 2)
+l := {1, 2}
+f(x) = x, x < 0; 2x, x >= 0
+f(x) := x, x < 0; 2x, x >= 0
+f(x) := x, x < 0; 2x, x > 1
+f(x) := x, x < 1; 2x, x >= 1
+f(x) := x, x < k; 2x, x >= k
+-x^2
+xy
+f(x)=x^2
+A=(1,2)
+y=2x+1
+a == 3
+e
+1.50
+x
+f(t) = a*t
+kule: x^2 + y^2 = 4
+f: y = 2
+x [0, 1]
+dy/dx
+g2(x) = x
+K0(1 + r)
+a(2)
+f(2)
+2areal
+fart(3)+areal
+xareal
+areal(x+1)
+6:2
+2 + a: x
+(a: 3)
+sin: 3
+k: a: 3
+k = x^2/16 + y^2/4 = 1
+k = y = 2x + 1
+dy/dx = x y
+dN/dt = 0.2 N
+dy / dx = 2y
+d^2y/dx^2 + y = 0
+d²y/dx² = x
+LøsODE(dy/dx = y, y(0) = 3)
+LøsODE(y' = 2y, y(0) = 3)
+LøsODE(y' = y(x), y(-1) = 2)
+LøsODE(y'' = -y, {y(0) = 0, y'(0) = 1})
+LøsODE(y' = k y (1 - y/M), y(0) = 10)
+LøsODE(y' = y (2 - y))
+y (0) = 1
+LøsODE(N'(t) = 0.2 N (1 - N/500)^2)
+LøsODE(N' = k N(500 - N), N(0) = 5)
+K0 (1 + r/100)^n
+K_0(1 + r)
+N0(t)
+f1(2)
+g2(x) = f1(x) + 1
+h1(t) := t
+log10(5)
+f(2) + g'(1)

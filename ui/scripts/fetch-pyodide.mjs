@@ -7,8 +7,8 @@
 // (ikke lenka) inn i `dist/pyodide`, så Tauri-bygget får filene med, og `vite dev` leser dem
 // gjennom lenka.
 //
-// Mellomlageret: `$SKOLECAS_PYODIDE_CACHE` hvis satt, ellers `$XDG_CACHE_HOME/skolecas/pyodide`,
-// ellers `~/Library/Caches/skolecas/pyodide` (macOS) eller `~/.cache/skolecas/pyodide`. Én
+// Mellomlageret: `$SETIKA_PYODIDE_CACHE` hvis satt, ellers `$XDG_CACHE_HOME/setika/pyodide`,
+// ellers `~/Library/Caches/setika/pyodide` (macOS) eller `~/.cache/setika/pyodide`. Én
 // undermappe per Pyodide-versjon.
 //
 // Låsefila skrives på nytt med bare pakkene som er med, så appen aldri prøver å hente noe den ikke
@@ -53,11 +53,11 @@ const version = JSON.parse(readFileSync(join(core, "package.json"), "utf8")).ver
 const cdn = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
 
 function cacheRoot() {
-  if (process.env.SKOLECAS_PYODIDE_CACHE) return resolve(process.env.SKOLECAS_PYODIDE_CACHE);
-  if (process.env.XDG_CACHE_HOME) return join(process.env.XDG_CACHE_HOME, "skolecas", "pyodide");
+  if (process.env.SETIKA_PYODIDE_CACHE) return resolve(process.env.SETIKA_PYODIDE_CACHE);
+  if (process.env.XDG_CACHE_HOME) return join(process.env.XDG_CACHE_HOME, "setika", "pyodide");
   const base =
     platform() === "darwin" ? join(homedir(), "Library", "Caches") : join(homedir(), ".cache");
-  return join(base, "skolecas", "pyodide");
+  return join(base, "setika", "pyodide");
 }
 
 function withDependencies(names) {

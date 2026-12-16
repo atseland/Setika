@@ -16,5 +16,5 @@ i `docs/lisenser/` og må følge med når appen distribueres. Versjonene står i
 
 Pyodide er MPL-2.0: filene fordeles uendret, og kilden finnes på github.com/pyodide/pyodide (tag
 314.0.8). Pakkefilene (`.whl`) hentes ferdig bygd fra Pyodides CDN og kontrolleres mot sjekksummen
-i `pyodide-lock.json`. `skolepy*.py` og `turtle` (`skolepy_turtle.py`) er skrevet for SkoleCAS og
+i `pyodide-lock.json`. `skolepy*.py` og `turtle` (`skolepy_turtle.py`) er skrevet for Setika og
 følger prosjektets egen lisens.

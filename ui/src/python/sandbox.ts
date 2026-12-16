@@ -72,7 +72,7 @@ function sameOrigin(input: unknown): boolean {
   }
 }
 
-const blocked = (what: string) => new TypeError(`${what} to another origin is blocked by SkoleCAS`);
+const blocked = (what: string) => new TypeError(`${what} to another origin is blocked by Setika`);
 
 /** Kall rett etter at Pyodide og skolepy-modulene er lastet, og før første elevkode. */
 export function lockDown() {

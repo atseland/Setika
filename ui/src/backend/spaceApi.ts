@@ -1,4 +1,4 @@
-// 3D-visningen: kommandoene og typene i crates/skolecas-api/src/render/space.rs.
+// 3D-visningen: kommandoene og typene i crates/setika-api/src/render/space.rs.
 import { call } from "./transport";
 import type {
   Item3,

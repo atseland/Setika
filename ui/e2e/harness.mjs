@@ -88,7 +88,7 @@ const CANCELLED = /^(Error: )?Fetch API cannot load .*\/rpc due to access contro
 export function buildServer() {
   const built = spawnSync(
     "cargo",
-    ["build", "-p", "skolecas-api", "--example", "e2e_server", "--message-format=json"],
+    ["build", "-p", "setika-api", "--example", "e2e_server", "--message-format=json"],
     { cwd: root, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "inherit"] },
   );
   if (built.status !== 0) throw new Error("kunne ikke bygge testserveren");
@@ -137,7 +137,7 @@ export const GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 /** `args` er flagg til Chromium; andre nettlesere får dem ikke. */
 export async function start({ args = [], editorClock = false } = {}) {
-  const work = mkdtempSync(join(tmpdir(), "skolecas-e2e-"));
+  const work = mkdtempSync(join(tmpdir(), "setika-e2e-"));
   // Port 0: hver server får sin egen ledige port, så flere arbeidstrær kan teste samtidig.
   // E2E_DIST lar to agenter i samme mappe teste hvert sitt bygg (`vite build --outDir`).
   // I webmodus (E2E_WEB=1) er det webappen (`pnpm build:web`) bak en statisk server; motoren
@@ -313,7 +313,7 @@ export async function start({ args = [], editorClock = false } = {}) {
   }
 
   /**
-   * Webmodus: motoren er i siden (`window.__skolecasRpc`, se ui/src/backend/transport.ts). Testserverens
+   * Webmodus: motoren er i siden (`window.__setikaRpc`, se ui/src/backend/transport.ts). Testserverens
    * egne kommandoer gjøres her: en ny kontekst (`reset`) er allerede en tom motor.
    */
   async function webRpc(command, args) {
@@ -325,8 +325,8 @@ export async function start({ args = [], editorClock = false } = {}) {
     if (command === "test_restart" || command === "test_close_check") {
       throw new Error(`${command} finnes ikke i webmodus`);
     }
-    await page.waitForFunction(() => window.__skolecasRpc);
-    return page.evaluate(([c, a]) => window.__skolecasRpc(c, a), [command, args]);
+    await page.waitForFunction(() => window.__setikaRpc);
+    return page.evaluate(([c, a]) => window.__setikaRpc(c, a), [command, args]);
   }
 
   /** Kall en kommando i motoren utenom grensesnittet. */
@@ -359,18 +359,18 @@ export async function start({ args = [], editorClock = false } = {}) {
 
   /**
    * Vent til grensesnittet er ledig: ingen kall eller utsatte sendinger underveis, og skjermen
-   * tegnet (`window.__skolecasIdle`, se ui/src/backend/transport.ts).
+   * tegnet (`window.__setikaIdle`, se ui/src/backend/transport.ts).
    */
   async function idle(timeout = TIMEOUT) {
     const deadline = Date.now() + timeout;
     const left = () => Math.max(1, deadline - Date.now());
     for (;;) {
       try {
-        await page.waitForFunction(() => window.__skolecasIdle, null, { timeout: left() });
+        await page.waitForFunction(() => window.__setikaIdle, null, { timeout: left() });
         await page.evaluate(
           (ms) =>
             Promise.race([
-              window.__skolecasIdle(),
+              window.__setikaIdle(),
               new Promise((_, failed) =>
                 setTimeout(() => failed(new Error("grensesnittet ble ikke ledig")), ms),
               ),
@@ -956,7 +956,7 @@ export async function start({ args = [], editorClock = false } = {}) {
       await page
         .waitForFunction(
           (scheme) => {
-            const chosen = localStorage.getItem("skolecas.theme");
+            const chosen = localStorage.getItem("setika.theme");
             return (
               (chosen && chosen !== "system") || document.documentElement.dataset.theme === scheme
             );

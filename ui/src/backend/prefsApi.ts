@@ -1,5 +1,5 @@
 // Kommandoene for innstillinger, egenskaper, eksport og eksamensmodus
-// (crates/skolecas-api/src/{settings,props,render/export,assignments/exam}.rs).
+// (crates/setika-api/src/{settings,props,render/export,assignments/exam}.rs).
 import { call } from "./transport";
 import type {
   RoundingMode,

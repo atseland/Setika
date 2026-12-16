@@ -395,7 +395,7 @@ try {
   await assertWebviewVisible(b);
   // Lyst tema er hovedtemaet (mørkt er sekundært); appen følger ellers systemet.
   const scheme = process.env.UI_REVIEW_THEME ?? "light";
-  await b.execute((t) => localStorage.setItem("skolecas.theme", t), scheme);
+  await b.execute((t) => localStorage.setItem("setika.theme", t), scheme);
   await reload();
   await b.pause(1500);
   await (await b.$('[data-cas-row="1"]')).waitForDisplayed({ timeout: 60_000 });

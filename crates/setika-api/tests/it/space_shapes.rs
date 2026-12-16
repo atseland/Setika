@@ -1,0 +1,476 @@
+//! Linjer, plan og kuler i rommet i CAS-radene (N6, U12): avstand, vinkel, skjæring, sentrum og
+//! radius gir eksakte svar, også med navn på objektene, og en linje på parameterform er et
+//! objekt. Tallene er laget til testen.
+
+use setika_api::{CasMode, CasResult, RowOfferDto, Session, SurfaceKind};
+use setika_doc::AngleUnit;
+use setika_geo::ObjectKind as K;
+
+use crate::common::{answer as text_of, code, put, put_at};
+
+/// Radene skrevet i rommet, med svarene i teksten.
+fn answers(rows: &[&str]) -> Vec<String> {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    rows.iter().map(|text| run(&mut s, text)).collect()
+}
+
+fn run(s: &mut Session, text: &str) -> String {
+    let row = put(s, text);
+    code(&row).map_or_else(|| text_of(&row), |c| format!("ERR {c}"))
+}
+
+fn last(rows: &[&str]) -> String {
+    answers(rows).pop().unwrap()
+}
+
+fn kinds(s: &Session) -> Vec<K> {
+    s.construction().objects().map(|o| o.kind).collect()
+}
+
+#[test]
+fn distances_written_out_are_exact() {
+    let cases = [
+        ("Avstand((2, 1, 3), Plan(x + 2y + 2z = 3))", "7/3"),
+        ("Avstand((1, 2, 2), Linje((0, 0, 0), (0, 0, 1)))", "sqrt(5)"),
+        ("Avstand(Linje((0, 0, 0), (1, 1, 0)), Linje((0, 0, 3), (1, 0, 3)))", "3"),
+        // Parallelle linjer og et parallelt plan.
+        ("Avstand(Linje((0, 0, 0), (0, 0, 1)), Linje((3, 4, 0), (3, 4, 1)))", "5"),
+        ("Avstand(Linje((0, 0, 1), (1, 0, 1)), Plan(z = 4))", "3"),
+        ("Avstand(Plan(z = 1), Plan(z = 5))", "4"),
+        ("Avstand((0, 0, 0), Kule((0, 0, 5), 2))", "3"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+}
+
+#[test]
+fn an_unknown_in_a_distance_is_solved() {
+    assert_eq!(
+        last(&["Løs(Avstand((0, 0, 0), Linje((1, s, 0), (1, s, 1))) = 5; s)"]),
+        "s = -2*sqrt(6) ∨ s = 2*sqrt(6)"
+    );
+}
+
+#[test]
+fn angles_between_lines_and_planes_are_exact() {
+    let cases = [
+        ("Vinkel(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 0, 0), (1, 1, 0)))", "π/4"),
+        ("Vinkel(Plan(z = 0), Plan(x = 0))", "π/2"),
+        ("Vinkel(Linje((0, 0, 0), (1, 0, 1)), Plan(z = 0))", "π/4"),
+        ("Vinkel(Plan(x + y + z = 1), Plan(z = 0))", "acos(sqrt(3)/3)"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+}
+
+#[test]
+fn angles_of_lines_are_read_in_degrees() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    assert_eq!(
+        run(&mut s, "Vinkel(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 0, 0), (1, 1, 0)))"),
+        "45"
+    );
+    assert_eq!(run(&mut s, "Vinkel(Plan(z = 0), Plan(x = 0))"), "90");
+}
+
+#[test]
+fn the_centre_and_radius_of_a_sphere_come_from_its_equation() {
+    let cases = [
+        ("Sentrum(x^2 + y^2 + z^2 - 2x + 4y = 4)", "(1, -2, 0)"),
+        ("Radius(x^2 + y^2 + z^2 - 2x + 4y = 4)", "3"),
+        ("Sentrum((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "(1, -2, 3)"),
+        ("Radius((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "sqrt(7)"),
+        ("Sentrum(x^2 + y^2 + z^2 - 6z = 7)", "(0, 0, 3)"),
+        ("Sentrum(Kule((1, -2, 3), 4))", "(1, -2, 3)"),
+        ("Radius(Kule((1, -2, 3), (1, -2, 6)))", "3"),
+        // Faktor foran kvadratene.
+        ("Radius(2x^2 + 2y^2 + 2z^2 = 18)", "3"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+    assert_eq!(
+        answers(&["k := (x - 2)^2 + (y + 1)^2 + (z - 5)^2 = 16", "Sentrum(k)", "Radius(k)"])[1..],
+        ["(2, -1, 5)", "4"]
+    );
+}
+
+#[test]
+fn named_objects_give_the_same_exact_answers() {
+    let rows = [
+        "l := Linje((0, 0, 0), (1, 2, 2))",
+        "m := Linje((0, 0, 3), (2, 1, 3))",
+        "A := (1, 0, 0)",
+        "p := Plan(z = 1)",
+        "Avstand(l, m)",
+        "Avstand(A, l)",
+        "Avstand(A, p)",
+        "Vinkel(l, m)",
+        "Vinkel(l, p)",
+    ];
+    let out = answers(&rows);
+    assert_eq!(out[4], "9*sqrt(29)/29");
+    assert_eq!(out[5], "2*sqrt(2)/3");
+    assert_eq!(out[6], "1");
+    assert_eq!(out[7], "α = acos(4*sqrt(5)/15)");
+    assert_eq!(out[8], "β = asin(2/3)");
+}
+
+#[test]
+fn a_plane_can_be_written_as_a_command_of_its_equation() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let row = put(&mut s, "p := Plan(3x - 2y + 6z = 5)");
+    assert_eq!(code(&row), None);
+    assert_eq!(kinds(&s), [K::Plane]);
+    assert_eq!(run(&mut s, "Avstand((1, 2, 3), p)"), "12/7");
+    // Slettes raden, er planet borte, og navnet kan brukes på nytt.
+    assert!(s.cas_delete(1));
+    assert!(kinds(&s).is_empty());
+}
+
+#[test]
+fn a_line_meets_a_plane_written_in_the_row() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "l := Linje((1, 1, 2), (3, 2, 1))");
+    let row = put(&mut s, "Skjæring(l, Plan(z = 0))");
+    assert_eq!(code(&row), None);
+    assert_eq!(text_of(&row), "A = (5, 3, 0)");
+    assert_eq!(kinds(&s), [K::Line3, K::Point3]);
+}
+
+// U12: linjen på parameterform.
+
+#[test]
+fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let row = put(&mut s, "l: (1, -2, 3) + t*[2, 0, 1]");
+    assert_eq!(code(&row), None);
+    assert!(row.shown, "tegnes");
+    assert_eq!(kinds(&s), [K::Line3]);
+    assert_eq!(run(&mut s, "Avstand((0, 0, 0), l)"), "3");
+    assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = Linje((0, 0, 0), [0, 0, 1])");
+    assert_eq!(run(&mut s, "Skjæring(l, Plan(x + y + z = 5))"), "A = (3, -2, 4)");
+    assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = acos(sqrt(5)/5)");
+}
+
+#[test]
+fn a_line_on_parameter_form_follows_its_row() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "l: (1, 0, 0) + t*[0, 1, 0]");
+    put(&mut s, "Avstand((0, 0, 0), l)");
+    assert_eq!(run(&mut s, "Avstand((0, 0, 3), l)"), "sqrt(10)");
+    // Raden skrives på nytt: linjen er en annen.
+    match s.cas_eval(1, "l: (5, 0, 0) + t*[0, 1, 0]", CasMode::Exact) {
+        CasResult::Ok { .. } => {}
+        CasResult::Error { error, .. } => panic!("{error:?}"),
+    }
+    assert_eq!(kinds(&s)[0], K::Line3);
+    let rows = s.cas_rows();
+    assert_eq!(rows[1].output.as_ref().unwrap().text, "5");
+    // Slettes raden, er linjen borte.
+    assert!(s.cas_delete(1));
+    assert!(!kinds(&s).contains(&K::Line3));
+}
+
+#[test]
+fn a_point_times_a_number_is_an_error_with_the_vector_as_the_fix() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let row = put(&mut s, "l: (1, -2, 3) + t*(2, 0, 1)");
+    assert_eq!(code(&row), Some("space.pointTimesNumber"));
+    assert_eq!(
+        row.offer,
+        Some(RowOfferDto::Rewrite { text: "l := (1, -2, 3) + t*[2, 0, 1]".into() })
+    );
+    assert!(kinds(&s).is_empty());
+    let row = put(&mut s, "Plan((1, 2, 3), (2, 0, 1))");
+    assert_eq!(code(&row), Some("space.pointAsNormal"));
+    assert_eq!(row.offer, Some(RowOfferDto::Rewrite { text: "Plan((1, 2, 3), [2, 0, 1])".into() }));
+    // Vektoren og tallet virker som før.
+    assert_eq!(run(&mut s, "2*[1, 2, 3]"), "[2, 4, 6]");
+    assert_eq!(run(&mut s, "(1, 2, 3) + [1, 1, 1]"), "(2, 3, 4)");
+}
+
+#[test]
+fn the_slope_of_a_line_in_the_plane_written_out() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    let cases = [
+        ("Stigning(Linje((1, 2), (3, 8)))", "3"),
+        ("Stigning(y = 3x - 1)", "3"),
+        ("Stigning(2x + 4y = 8)", "-1/2"),
+        ("Stigning(Linje((1, 2), [2, 6]))", "3"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(run(&mut s, text), expected, "{text}");
+    }
+    put_at(&mut s, 1, "Stigning(y = 5x)");
+    assert_eq!(text_of(&s.cas_rows()[0]), "5");
+}
+
+/// N3: en vektor fra en funksjon eller et navn gir vinkelen i grader (24,1°), ikke i radianer.
+#[test]
+fn an_angle_of_vectors_from_names_and_functions_is_in_degrees() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    for text in ["r(t) := (t, 2t, 5t)", "w := [3, 6, 15]"] {
+        put(&mut s, text);
+    }
+    for text in ["Vinkel(r(3), (0, 0, 1))", "Vinkel([3, 6, 15], (0, 0, 1))", "Vinkel(w, [0, 0, 1])"]
+    {
+        let shown = run(&mut s, text);
+        assert!(shown.ends_with("acos(sqrt(30)/6)"), "{text}: {shown}");
+    }
+    assert_eq!(run(&mut s, "Numerisk(Vinkel(w, [0, 0, 1]))"), "24.09484255");
+    // Og i planet, med vektorer skrevet med klammer.
+    let mut plane = crate::common::ten_digits_on(SurfaceKind::Plane);
+    let mut settings = plane.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    plane.set_settings(settings);
+    assert_eq!(run(&mut plane, "Vinkel([1, 0], [1, 1])"), "45");
+}
+
+#[test]
+fn degenerate_distances_are_zero_never_negative() {
+    let cases = [
+        ("Avstand(Linje((0, 0, 0), (1, 0, 1)), Plan(z = 3))", "0"),
+        ("Avstand(Plan(z = 3), Linje((0, 0, 0), (1, 0, 1)))", "0"),
+        ("Avstand(Plan(z = 3), Plan(x = 1))", "0"),
+        ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 0, 0), (1, 1, 1)))", "0"),
+        ("Avstand((1, 0, 0), Kule((0, 0, 0), 3))", "2"),
+        ("Avstand(Kule((0, 0, 0), 3), (1, 0, 0))", "2"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+}
+
+#[test]
+fn degrees_apply_to_named_objects_and_mixed_arguments() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    for text in [
+        "l := Linje((0, 0, 0), (1, 0, 0))",
+        "m := Linje((0, 0, 0), (1, 1, 0))",
+        "p := Plan(z = 1)",
+        "r(t) := (t, 2t, 5t)",
+        "w := [0, 0, 1]",
+    ] {
+        put(&mut s, text);
+    }
+    assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = 45°");
+    assert_eq!(run(&mut s, "2*Vinkel(l, m)"), "90");
+    assert_eq!(run(&mut s, "Vinkel(r(3), w)"), "acos(sqrt(30)/6)");
+}
+
+#[test]
+fn only_a_row_without_a_parameter_list_becomes_a_line() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    // En funksjon av parameteren er en funksjon, ikke en linje: den tegnes som andre
+    // kurvefunksjoner (B27), og `r(2)` er punktet på den.
+    put(&mut s, "r(t) := (1, 2, 3) + t*[2, 0, 1]");
+    assert_eq!(kinds(&s), [K::Curve3]);
+    assert_eq!(run(&mut s, "r(2)"), "A = (5, 2, 5)");
+    // Et navn som er definert fra før, er ikke parameteren.
+    put(&mut s, "t := 2");
+    assert_eq!(run(&mut s, "n: (1, 2, 3) + t*[2, 0, 1]"), "n = (5, 2, 5)");
+    // Punkt og vektor kan være navn.
+    put(&mut s, "P := (1, 2, 3)");
+    put(&mut s, "v := [1, 0, 0]");
+    assert_eq!(run(&mut s, "q: P + k*v"), "q = Linje(P, v)");
+    assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Vector3, K::Line3]);
+}
+
+#[test]
+fn a_one_argument_centre_is_an_error_for_lines_and_circles_in_space() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "l := Linje((0, 0, 0), (1, 1, 1))");
+    assert_eq!(run(&mut s, "Sentrum(l)"), "ERR geo.arguments");
+    assert_eq!(run(&mut s, "Sentrum(Sirkel((0, 0, 0), 2))"), "ERR space.planeOnly");
+}
+
+#[test]
+fn angles_of_lines_in_the_plane_are_left_alone_in_degrees() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    let mut settings = s.settings();
+    settings.angle_unit = AngleUnit::Degrees;
+    s.set_settings(settings);
+    let shown = run(&mut s, "Vinkel(Linje((0, 0), (1, 0)), Linje((0, 0), (1, 1)))");
+    assert!(!shown.starts_with("ERR"), "{shown}");
+}
+
+#[test]
+fn the_offered_rewrite_of_a_book_line_becomes_a_drawn_line() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let inputs =
+        ["l: (1, -2, 3) + t*(2, 0, 1)", "(1, -2, 3) + t*(2, 0, 1)", "m := (0, 0, 1) + t (1, 1, 0)"];
+    for (i, text) in inputs.into_iter().enumerate() {
+        let row = put(&mut s, text);
+        assert_eq!(code(&row), Some("space.pointTimesNumber"), "{text}");
+        let Some(RowOfferDto::Rewrite { text: fixed }) = row.offer else {
+            panic!("ingen forslag for {text}");
+        };
+        // Forslaget bytter ut den feilede raden, slik knappen i raden gjør.
+        let accepted = put_at(&mut s, i + 1, &fixed);
+        assert_eq!(code(&accepted), None, "{fixed}");
+    }
+    // Alle tre er tegnede linjer, også den uten navn (rad 1).
+    assert_eq!(kinds(&s), [K::Line3, K::Line3, K::Line3]);
+}
+
+#[test]
+fn parallelism_that_cannot_be_decided_is_an_error_not_a_number() {
+    // F1: med en ukjent i retningen kan linjen være parallell med planet (s = 0), så svaret
+    // 0 ville vært galt for den verdien.
+    let cases = [
+        "Avstand(Linje((0, 0, 1), [1, 0, s]), Plan(z = 0))",
+        "Avstand(Plan(z = 0), Plan(s*z = 1))",
+        "Avstand(Linje((0, 0, 0), (1, 0, 0)), Linje((0, 1, 0), [s, 0, 0]))",
+    ];
+    // Planene har ukjent normal bare i det andre tilfellet; det tredje har kjent retning og
+    // er derfor et vanlig svar.
+    assert_eq!(last(&[cases[0]]), "ERR cas.parallelUndecided");
+    assert_eq!(last(&[cases[1]]), "1/abs(s)");
+    assert_eq!(last(&[cases[2]]), "1");
+    assert_eq!(last(&["Avstand(Linje((0, 0, 1), [1, 0, 0]), Plan(z = 0))"]), "1");
+}
+
+#[test]
+fn a_line_without_direction_or_a_plane_without_normal_is_an_error() {
+    // F2
+    for text in [
+        "Avstand(Linje((0, 0, 3), (0, 0, 3)), Plan(z = 0))",
+        "Avstand((1, 2, 3), Plan((0, 0, 0), (1, 1, 1), (2, 2, 2)))",
+        "Vinkel(Linje((0, 0, 3), [0, 0, 0]), Plan(z = 0))",
+    ] {
+        assert_eq!(last(&[text]), "ERR cas.degenerateShape", "{text}");
+    }
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "l := Linje((0, 0, 3), (0, 0, 3))");
+    let shown = run(&mut s, "Avstand(l, Plan(z = 0))");
+    assert!(shown.starts_with("ERR"), "{shown}");
+}
+
+#[test]
+fn a_sphere_needs_a_positive_radius() {
+    // F3
+    for text in [
+        "Radius(Kule((0, 0, 0), -3))",
+        "Sentrum(Kule((0, 0, 0), 0))",
+        "Radius(Kule((1, 2, 3), (1, 2, 3)))",
+    ] {
+        assert_eq!(last(&[text]), "ERR cas.sphereRadius", "{text}");
+    }
+    assert_eq!(last(&["Radius(Kule((0, 0, 0), 3))"]), "3");
+}
+
+#[test]
+fn a_named_point_as_the_first_plane_argument_gets_the_vector_offer() {
+    // F5
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "P := (1, 2, 3)");
+    let row = put(&mut s, "Plan(P, (2, 0, 1))");
+    assert_eq!(code(&row), Some("space.pointAsNormal"));
+    assert_eq!(row.offer, Some(RowOfferDto::Rewrite { text: "Plan(P, [2, 0, 1])".into() }));
+}
+
+#[test]
+fn distances_to_spheres_in_space_are_clear_errors_for_now() {
+    // F4: plan–kule, linje–kule og kule–kule er ikke bygget (E61), men gir en feilkode.
+    for text in [
+        "Avstand(Plan(z = 0), Kule((0, 0, 5), 2))",
+        "Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))",
+        "Avstand(Kule((0, 0, 0), 1), Kule((0, 0, 5), 2))",
+    ] {
+        assert_eq!(last(&[text]), "ERR geo.arguments", "{text}");
+    }
+}
+
+#[test]
+fn a_parameter_line_without_a_name_gets_an_automatic_name() {
+    // Brukerens valg 2026-12-15: samme regel som for andre rader uten navn som viser noe.
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let row = put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
+    assert_eq!(code(&row), None);
+    assert_eq!(kinds(&s), [K::Line3]);
+    assert_eq!(text_of(&row), "g = (1, -2, 3) + t·[2, 0, 1]");
+    // Linjen kan brukes med navnet, også sammen med et punkt skrevet som tall.
+    assert_eq!(run(&mut s, "Avstand((0, 0, 0), g)"), "3");
+    assert_eq!(run(&mut s, "Skjæring(g, Plan(z = 0))"), "A = (-5, -2, 0)");
+    // Redigert til noe annet er linjen borte, og slettet også (uten rader som bruker navnet).
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
+    assert_eq!(kinds(&s), [K::Line3]);
+    let first = put_at(&mut s, 1, "1 + 1");
+    assert_eq!(code(&first), None);
+    assert!(!kinds(&s).contains(&K::Line3), "{:?}", kinds(&s));
+    put_at(&mut s, 1, "[1, 1, 1]*s + (0, 0, 0)");
+    assert_eq!(kinds(&s), [K::Line3]);
+    assert!(s.cas_delete(1));
+    assert!(!kinds(&s).contains(&K::Line3));
+    // Parameteren er definert fra før: da er det et punkt, ikke en linje.
+    put(&mut s, "t := 2");
+    assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "(5, -2, 5)");
+}
+
+#[test]
+fn a_matrix_times_a_point_is_not_a_number_times_a_point() {
+    // F7: bare et tall (eller en skalar) ganger et punkt er feil; en matrise ganger et punkt er
+    // regning, med matrisen gitt ved navn eller skrevet rett inn.
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "A := [[0, -1, 0], [1, 0, 0], [0, 0, 1]]");
+    assert_eq!(run(&mut s, "Q := A*(2, 3, 4)"), "Q = (-3, 2, 4)");
+    // Uten navn får punktet et automatisk navn.
+    assert!(run(&mut s, "A*(2, 3, 4)").ends_with(" = (-3, 2, 4)"));
+    assert!(run(&mut s, "[[0, -1, 0], [1, 0, 0], [0, 0, 1]]*(2, 3, 4)").ends_with(" = (-3, 2, 4)"));
+    // Tall ganger punkt er fortsatt en feil med forslaget.
+    assert_eq!(run(&mut s, "2*(1, 2, 3)"), "ERR space.pointTimesNumber");
+    assert_eq!(run(&mut s, "t*(1, 2, 3)"), "ERR space.pointTimesNumber");
+}
+
+/// «Vis alt» i 3D (E47 U6): terningen rommer punktene, linja og kulen, uten linjer og plan som
+/// ikke har noen ende, og uten noe i rommet gis ingen ramme.
+#[test]
+fn space_fit_frames_the_objects() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    assert_eq!(s.space_fit(), None);
+    for text in ["A = (30, 40, 50)", "B = (34, 44, 54)", "l = Linje(A, B)", "p = Plan(z = 900)"] {
+        run(&mut s, text);
+    }
+    let fit = s.space_fit().expect("en ramme");
+    for (got, want) in fit.center.iter().zip([32.0, 42.0, 52.0]) {
+        assert!((got - want).abs() < 1e-9, "{:?}", fit.center);
+    }
+    // Utstrekningen er 4 på hver akse, med luft rundt, men aldri under minstemålet.
+    assert!((fit.half - 2.6).abs() < 1e-9, "{}", fit.half);
+    run(&mut s, "k = Kule((0, 0, 0), 3)");
+    let wide = s.space_fit().expect("en ramme");
+    assert!(wide.half > 20.0 && wide.center[2] > 20.0, "{wide:?}");
+}
+
+/// En ramme som ikke kan lagres i kameraet (for stor, eller ikke endelig) gis ikke: kameraet som
+/// er, beholdes, og `null` havner aldri i en fil.
+#[test]
+fn space_fit_refuses_frames_the_camera_cannot_hold() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for text in ["A = (-2000000, 0, 0)", "B = (2000000, 0, 0)"] {
+        run(&mut s, text);
+    }
+    assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for text in ["A = (-1e308, 0, 0)", "B = (1e308, 0, 0)"] {
+        run(&mut s, text);
+    }
+    assert_eq!(s.space_fit(), None);
+    // Et punkt så langt ute at boksen rundt det blir tom i flyttall (kontroll W29).
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    run(&mut s, "A = (1e20, 0, 0)");
+    assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
+}

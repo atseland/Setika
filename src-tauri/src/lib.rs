@@ -1,4 +1,4 @@
-//! Tauri-skallet: tynne kommandoer rundt [`skolecas_api::rpc`], filvelgere, vindustittel og
+//! Tauri-skallet: tynne kommandoer rundt [`setika_api::rpc`], filvelgere, vindustittel og
 //! automatisk sikkerhetskopi.
 // unwrap/expect bare i src, ikke i hjelpekode under tests/ og examples/ (S13, orkestratorens forslag).
 #![warn(clippy::unwrap_used, clippy::expect_used)]
@@ -10,9 +10,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::Value;
-use skolecas_api::exam_policy::window::{self as exam_rules, Closing, DialogCount, Document};
-use skolecas_api::rpc::{self, FileChooser, lock};
-use skolecas_api::{ErrorDto, ExamEventKind, Host, Language, msg};
+use setika_api::exam_policy::window::{self as exam_rules, Closing, DialogCount, Document};
+use setika_api::rpc::{self, FileChooser, lock};
+use setika_api::{ErrorDto, ExamEventKind, Host, Language, msg};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -71,7 +71,7 @@ impl AppState {
 
     /// Før en hendelse inn i eksamensloggen, med tidspunktet den skjedde.
     fn report(&self, kind: ExamEventKind) {
-        let at = skolecas_api::exam_clock();
+        let at = setika_api::exam_clock();
         let task = Message::Task(Box::new(move |host: &mut Host| {
             host.exam_event_at(kind, at);
         }));
@@ -190,10 +190,10 @@ impl FileChooser for Dialogs<'_> {
     }
 
     /// Webviewen skriver ut til en midlertidig fil, som leses og fjernes.
-    fn print_pdf(&self) -> Result<Vec<u8>, skolecas_api::Message> {
+    fn print_pdf(&self) -> Result<Vec<u8>, setika_api::Message> {
         let window = self.0.get_webview_window(MAIN_WINDOW).ok_or(msg!("export.pdfUnavailable"))?;
         #[cfg(feature = "e2e-webdriver")]
-        if let Some(dir) = std::env::var_os("SKOLECAS_E2E_TEMP_DATA") {
+        if let Some(dir) = std::env::var_os("SETIKA_E2E_TEMP_DATA") {
             use std::io::Write;
             if let Ok(mut log) = std::fs::OpenOptions::new()
                 .append(true)
@@ -218,7 +218,7 @@ impl Answer for Channel<EngineReply> {
 /// rekkefølge og svarer på `reply`. Slik låser en tung CAS-utregning (opptil ~4 s) aldri vinduet.
 #[tauri::command]
 fn cancel_calculation(request: u64) {
-    skolecas_api::cancel_calculation(request);
+    setika_api::cancel_calculation(request);
 }
 
 #[tauri::command]
@@ -245,7 +245,7 @@ fn start_engine(app: AppHandle, inbox: mpsc::Receiver<Message<Channel<EngineRepl
             &host,
             |host, command, args| {
                 #[cfg(debug_assertions)]
-                if std::env::var_os("SKOLECAS_TRACE").is_some() {
+                if std::env::var_os("SETIKA_TRACE").is_some() {
                     eprintln!("[motor] {command}");
                 }
                 rpc::call(host, command, args)
@@ -337,7 +337,7 @@ fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), ErrorDto> {
 const NOTICE: &str = include_str!("../../NOTICE");
 
 /// Om adressen kan åpnes: aldri under eksamen, og bare adresser som står i [`NOTICE`].
-fn notice_link(exam: bool, url: &str) -> Result<(), skolecas_api::Message> {
+fn notice_link(exam: bool, url: &str) -> Result<(), setika_api::Message> {
     if exam {
         return Err(msg!("exam.noLinks"));
     }
@@ -483,14 +483,14 @@ fn run_event(app: &AppHandle, event: RunEvent) {
     }
 }
 
-/// Fyll dokumentet fra `SKOLECAS_SEED` (linjer skilt med `;`), til utprøving. Hver linje blir en
+/// Fyll dokumentet fra `SETIKA_SEED` (linjer skilt med `;`), til utprøving. Hver linje blir en
 /// rad nederst i CAS-loggen og vises. Navn som ikke er definert, blir glidere, som når «Lag
 /// glidere» trykkes.
 #[cfg(debug_assertions)]
 fn seed(host: &mut Host) {
-    if let Ok(inputs) = std::env::var("SKOLECAS_SEED") {
+    if let Ok(inputs) = std::env::var("SETIKA_SEED") {
         for input in inputs.split(';').filter(|i| !i.trim().is_empty()) {
-            use skolecas_api::{CasMode, CasResult, Sliders};
+            use setika_api::{CasMode, CasResult, Sliders};
             let at = host.session.cas_rows().len() + 1;
             let written = host.session.cas_eval(at, input, CasMode::Exact);
             let shown = match written {
@@ -504,7 +504,7 @@ fn seed(host: &mut Host) {
                 CasResult::Error { error, .. } => Some(error),
             };
             if let Some(error) = error {
-                eprintln!("SKOLECAS_SEED «{input}»: {error}");
+                eprintln!("SETIKA_SEED «{input}»: {error}");
             }
         }
     }
@@ -664,9 +664,9 @@ pub fn run() {
                 exam::apply(app.handle(), true);
             }
             start_engine(app.handle().clone(), inbox);
-            // Feilsøking: `SKOLECAS_DEVTOOLS=1` åpner Web Inspector i debug-bygg.
+            // Feilsøking: `SETIKA_DEVTOOLS=1` åpner Web Inspector i debug-bygg.
             #[cfg(debug_assertions)]
-            if std::env::var_os("SKOLECAS_DEVTOOLS").is_some()
+            if std::env::var_os("SETIKA_DEVTOOLS").is_some()
                 && let Some(window) = app.get_webview_window(MAIN_WINDOW)
             {
                 window.open_devtools();
@@ -697,7 +697,7 @@ pub fn run() {
     } else {
         builder.invoke_handler(shell_handlers![])
     };
-    menu::install(builder).build(context).expect("kunne ikke starte SkoleCAS").run(run_event);
+    menu::install(builder).build(context).expect("kunne ikke starte Setika").run(run_event);
 }
 
 #[cfg(test)]
@@ -746,7 +746,7 @@ mod tests {
     }
 
     fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("skolecas-app-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("setika-app-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
     }

@@ -1,6 +1,6 @@
 // MathLive (`<math-field>`) i CAS: lasting, fonter og innstillingene som gjør feltet til vårt.
 // Feltet selv er `components/MathField.tsx`; veien mellom feltets LaTeX og motorens tekst er
-// `latexBridge.ts`. Korpuset `crates/skolecas-expr/tests/data/mathlive-corpus.json` viser hva
+// `latexBridge.ts`. Korpuset `crates/setika-expr/tests/data/mathlive-corpus.json` viser hva
 // tastingen gir (spiken M0, B15).
 import lete from "../design/fonts/LeteSansMath.otf?url";
 import type { MathfieldElement } from "mathlive";
@@ -78,7 +78,7 @@ let loaded: Promise<typeof import("mathlive")> | undefined;
 
 /**
  * Laster MathLive (egen chunk, 223 kB gzip) og slår av det MathLive selv ville hentet (fonter,
- * lyder, compute engine). Teller som arbeid for `__skolecasIdle`, så testene venter på lastingen.
+ * lyder, compute engine). Teller som arbeid for `__setikaIdle`, så testene venter på lastingen.
  */
 export function loadMathlive() {
   if (loaded) return loaded;

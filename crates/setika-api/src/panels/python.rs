@@ -1,0 +1,425 @@
+//! Python-delappen: programmene i oppgaven (ett uten deloppgave og høyst ett per deloppgave, hver
+//! med utskriften fra siste kjøring) og filene eleven henter fra og skriver til maskinen.
+//! Kjøringen selv skjer i grensesnittet (Pyodide); her ligger bare det som lagres.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use setika_doc::{
+    MAX_PYTHON_ALT_CHARS, MAX_PYTHON_FILE_BYTES, MAX_PYTHON_IMAGE_BYTES, MAX_PYTHON_IMAGES,
+    MAX_PYTHON_OUTPUT_BYTES, PYTHON_MAIN, PythonImage, PythonProgram, PythonRun, is_subtask_letter,
+    python_fingerprint, valid_python_file_name,
+};
+use setika_expr::{Message, msg};
+
+use crate::errors::Reason;
+use crate::panels::python_graphics::PythonSeries;
+use crate::render::base64;
+use crate::rpc::FileChooser;
+use crate::storage::files::done;
+use crate::wire::{arguments, reply};
+use crate::{Host, Session};
+
+/// Største fil `python_save_bytes` skriver, f.eks. et bilde.
+const MAX_SAVED_BYTES: usize = 32 << 20;
+/// Lengste filnavn en eksport kan foreslå, i tegn.
+const MAX_SAVED_NAME: usize = 100;
+
+/// Programmet til en deloppgave, eller programmet uten deloppgave når `letter` mangler. Hører
+/// både til `python_code` og `python_set_code`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PythonCode {
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub letter: Option<String>,
+}
+
+/// Programmet slik det er lagret. Teksten er tom når oppgaven ikke har noe program.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PythonProgramDto {
+    pub text: String,
+    #[serde(flatten)]
+    pub run: PythonRunState,
+}
+
+/// Hva som er lagret fra siste kjøring, uten selve utskriften.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PythonRunState {
+    /// Programmet er kjørt, og utskriften er lagret.
+    pub ran: bool,
+    /// Koden er endret etter siste kjøring: utskriften hører til en annen kode enn den som står.
+    pub outdated: bool,
+}
+
+/// Et bilde fra en kjøring: PNG som base64, med beskrivelsen en skjermleser leser opp.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PythonImageInput {
+    pub base64: String,
+    #[serde(default)]
+    pub alt: String,
+}
+
+/// Et bilde fra siste kjøring, slik grensesnittet henter det.
+#[derive(Debug, Clone, Serialize)]
+pub struct PythonImageData {
+    /// PNG-filen som base64.
+    pub base64: String,
+}
+
+/// Utskriften og bildene fra siste kjøring og koden de ble laget av.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PythonRunInput {
+    #[serde(default)]
+    pub letter: Option<String>,
+    /// Koden som kjørte, slik editoren hadde den da kjøringen startet.
+    pub code: String,
+    /// Alt programmet skrev, eller feilmeldingen når kjøringen feilet.
+    pub output: String,
+    /// Figurene og turtle-tegningen kjøringen laget, i den rekkefølgen de ble laget.
+    #[serde(default)]
+    pub images: Vec<PythonImageInput>,
+}
+
+/// Utskrift som ikke fyller mer enn dette, vises hel (docs/besvarelse.md, B22 A5).
+pub const OUTPUT_SHOWN_WHOLE: usize = 20;
+/// Er utskriften lengre, vises så mange linjer først og sist.
+pub const OUTPUT_EDGE: usize = 5;
+
+/// Utskriften slik besvarelsen og PDF-en viser den. Den lagrede utskriften er hel; dette er bare
+/// visningen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputClip {
+    /// Linjene først; alle linjene når `omitted` er 0.
+    pub head: Vec<String>,
+    /// Antall linjer mellom `head` og `tail` som ikke vises.
+    pub omitted: usize,
+    /// Linjene sist; tom når `omitted` er 0.
+    pub tail: Vec<String>,
+}
+
+/// Linjene i en utskrift. Linjeskiftet som avslutter siste linje (`print`) er ingen ny linje, men en
+/// tom linje før det er det.
+fn output_lines(text: &str) -> Vec<&str> {
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let text = text.strip_suffix('\n').unwrap_or(text);
+    text.split('\n').map(|line| line.strip_suffix('\r').unwrap_or(line)).collect()
+}
+
+/// Kutt en utskrift til det besvarelsen viser: opptil [`OUTPUT_SHOWN_WHOLE`] linjer vises hele, ellers
+/// de [`OUTPUT_EDGE`] første, antallet som utelates, og de [`OUTPUT_EDGE`] siste.
+pub fn clip_output(text: &str) -> OutputClip {
+    let lines = output_lines(text);
+    let own = |lines: &[&str]| lines.iter().map(|l| (*l).to_owned()).collect();
+    if lines.len() <= OUTPUT_SHOWN_WHOLE {
+        return OutputClip { head: own(&lines), omitted: 0, tail: Vec::new() };
+    }
+    OutputClip {
+        head: own(&lines[..OUTPUT_EDGE]),
+        omitted: lines.len() - 2 * OUTPUT_EDGE,
+        tail: own(&lines[lines.len() - OUTPUT_EDGE..]),
+    }
+}
+
+/// Nøkkelen programmet har i oppgaven: `""` uten deloppgave, ellers bokstaven.
+fn program_key(letter: Option<&str>) -> Result<String, Message> {
+    match letter {
+        None => Ok(String::new()),
+        Some(l) if is_subtask_letter(l) => Ok(l.to_owned()),
+        Some(l) => Err(msg!("answer.badLetter", letter = l)),
+    }
+}
+
+/// Utskriften og bildene i en kjøring, sjekket mot grensene. Bildene er PNG-er med bredde og høyde
+/// lest ut av filen, ikke fra grensesnittet.
+fn checked_run(input: &PythonRunInput) -> Result<Vec<PythonImage>, Message> {
+    if input.output.len() > MAX_PYTHON_OUTPUT_BYTES {
+        return Err(msg!("python.outputTooLarge", max = MAX_PYTHON_OUTPUT_BYTES >> 20));
+    }
+    if input.images.len() > MAX_PYTHON_IMAGES {
+        return Err(msg!(
+            "python.tooManyImages",
+            max = MAX_PYTHON_IMAGES,
+            count = input.images.len()
+        ));
+    }
+    // Fire tegn base64 er tre byte; størrelsen sjekkes før noe pakkes ut.
+    let encoded: usize = input.images.iter().map(|image| image.base64.len() / 4 * 3).sum();
+    let too_large = || msg!("python.imagesTooLarge", max = MAX_PYTHON_IMAGE_BYTES >> 20);
+    if encoded > MAX_PYTHON_IMAGE_BYTES + 3 * input.images.len() {
+        return Err(too_large());
+    }
+    let mut total = 0;
+    let mut images = Vec::with_capacity(input.images.len());
+    for (n, image) in input.images.iter().enumerate() {
+        let png = base64::decode(&image.base64).ok_or_else(|| msg!("export.badBase64"))?;
+        total += png.len();
+        if total > MAX_PYTHON_IMAGE_BYTES {
+            return Err(too_large());
+        }
+        let alt = image.alt.chars().take(MAX_PYTHON_ALT_CHARS).collect();
+        images.push(
+            PythonImage::from_png(png, alt).ok_or_else(|| msg!("python.badImage", n = n + 1))?,
+        );
+    }
+    Ok(images)
+}
+
+/// Svaret på `python_open_file`.
+#[derive(Debug, Clone, Serialize)]
+pub struct PythonOpened {
+    /// `true` når brukeren avbrøt filvelgeren; da er `name` og `text` tomme.
+    pub cancelled: bool,
+    pub name: String,
+    pub text: String,
+}
+
+#[derive(Deserialize)]
+struct Export {
+    name: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct SaveBytes {
+    name: String,
+    base64: String,
+}
+
+fn run_state(program: Option<&PythonProgram>) -> PythonRunState {
+    let outdated = program.and_then(PythonProgram::outdated);
+    PythonRunState { ran: outdated.is_some(), outdated: outdated == Some(true) }
+}
+
+impl Session {
+    /// Programmet til deloppgaven `letter` (`None`: uten deloppgave).
+    pub fn python_code(&self, letter: Option<&str>) -> Result<PythonProgramDto, Message> {
+        let program = self.frame.python.get(&program_key(letter)?);
+        Ok(PythonProgramDto {
+            text: program.map(|p| p.text.clone()).unwrap_or_default(),
+            run: run_state(program),
+        })
+    }
+
+    /// Utskriften fra siste kjøring av programmet, og om koden er endret etter den.
+    pub fn python_output(&self, letter: Option<&str>) -> Option<(&str, bool)> {
+        let program = self.frame.python.get(&program_key(letter).ok()?)?;
+        program.run.as_ref().map(|run| (run.output.as_str(), program.outdated() == Some(true)))
+    }
+
+    /// Erstatt programmet til deloppgaven. Et tomt program er det samme som ingen Python, så å
+    /// åpne delappen gjør ikke oppgaven ulagret; da går også utskriften. Utskriften står ellers:
+    /// den er foreldet når koden ikke lenger er den som kjørte, og det avgjør
+    /// [`PythonProgram::outdated`]. Ved feil endres ingenting.
+    pub fn python_set_code(
+        &mut self,
+        letter: Option<&str>,
+        text: String,
+    ) -> Result<PythonRunState, Message> {
+        let key = program_key(letter)?;
+        if text.len() as u64 > MAX_PYTHON_FILE_BYTES {
+            return Err(too_large(PYTHON_MAIN));
+        }
+        // Programmet endres på stedet: kjøringen (med bildene) skal hverken kopieres eller mistes, og
+        // felt fra nyere versjoner står igjen.
+        match self.frame.python.get_mut(&key) {
+            Some(program) if program.text == text && !program.missing => {}
+            Some(program) if text.is_empty() && program.unknown.is_empty() => {
+                self.frame.python.remove(&key);
+                self.frame_revision += 1;
+            }
+            Some(program) => {
+                program.text = text;
+                program.missing = false;
+                self.frame_revision += 1;
+            }
+            None if text.is_empty() => {}
+            None => {
+                let program = PythonProgram { text, ..PythonProgram::default() };
+                self.frame.python.insert(key.clone(), program);
+                self.frame_revision += 1;
+            }
+        }
+        Ok(run_state(self.frame.python.get(&key)))
+    }
+
+    /// Lagre utskriften og bildene fra en kjøring av `code`, alt sammen eller ingenting: de hører
+    /// til samme kjøring. Utskriften hører til koden som kjørte, ikke til den som er lagret nå: er
+    /// den en annen, er utskriften foreldet (`outdated`) til eleven kjører på nytt. Koden i
+    /// oppgaven røres ikke, så en kjøring som er sent ferdig, aldri skriver over det eleven har
+    /// skrevet siden. Finnes ikke programmet (tømt mens det kjørte), er det ingenting å knytte
+    /// kjøringen til, og den kastes.
+    ///
+    /// Avvises kjøringen (for stor utskrift, for mange eller for store bilder, bilde som ikke er en
+    /// PNG), lagres ingenting av den, og forrige lagrede kjøring gjøres utdatert: den hører ikke
+    /// lenger til noen kode som kan kjøres på nytt, og ville ellers stått i besvarelsen som om den
+    /// var fersk.
+    pub fn python_set_run(&mut self, input: PythonRunInput) -> Result<PythonRunState, Message> {
+        let key = program_key(input.letter.as_deref())?;
+        let (output, images) = match checked_run(&input) {
+            Ok(images) => (input.output, images),
+            Err(refusal) => {
+                self.mark_run_outdated(&key);
+                return Err(refusal);
+            }
+        };
+        if let Some(program) = self.frame.python.get_mut(&key) {
+            // Felt fra en nyere filversjon i den forrige kjøringen blir med, og for hvert bilde
+            // som har samme innhold som et bilde der.
+            let before = program.run.as_ref();
+            let unknown = before.map(|run| run.unknown.clone()).unwrap_or_default();
+            let mut images = images;
+            for image in &mut images {
+                let same = before.and_then(|run| run.images.iter().find(|old| old.id == image.id));
+                if let Some(old) = same {
+                    image.unknown = old.unknown.clone();
+                }
+            }
+            let run =
+                Some(PythonRun { output, code: python_fingerprint(&input.code), images, unknown });
+            if program.run != run {
+                program.run = run;
+                self.frame_revision += 1;
+            }
+        }
+        Ok(run_state(self.frame.python.get(&key)))
+    }
+
+    /// Gjør kjøringen som er lagret under `key` utdatert (det er ikke koden som står nå som ga
+    /// den). Tomt avtrykk er aldri likt avtrykket av en kode.
+    fn mark_run_outdated(&mut self, key: &str) {
+        if let Some(run) = self.frame.python.get_mut(key).and_then(|p| p.run.as_mut())
+            && !run.code.is_empty()
+        {
+            run.code.clear();
+            self.frame_revision += 1;
+        }
+    }
+
+    /// Bildet med avtrykket `id` fra siste kjøring av programmet til deloppgaven (`None`: uten
+    /// deloppgave). Avtrykket, ikke plassen, peker ut bildet: en kjøring som er gjort siden
+    /// grensesnittet leste lista, gir `python.imageGone`, aldri et annet bilde.
+    pub fn python_image(&self, letter: Option<&str>, id: &str) -> Result<PythonImageData, Message> {
+        let key = program_key(letter)?;
+        let image = self
+            .frame
+            .python
+            .get(&key)
+            .and_then(|p| p.run.as_ref())
+            .and_then(|run| run.images.iter().find(|image| image.id == id))
+            .ok_or(msg!("python.imageGone"))?;
+        Ok(PythonImageData { base64: base64::encode(&image.png) })
+    }
+
+    /// Bokstavene til deloppgavene som har Python-kode (ikke programmet uten deloppgave).
+    pub(crate) fn python_letters(&self) -> impl Iterator<Item = &str> {
+        self.frame
+            .python
+            .iter()
+            .filter(|(k, p)| !k.is_empty() && !p.text.is_empty())
+            .map(|(k, _)| k.as_str())
+    }
+}
+
+pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
+    match command {
+        "python_code" => {
+            reply(host.session.python_code(arguments::<PythonCode>(args)?.letter.as_deref())?)
+        }
+        "python_set_code" => {
+            let a: PythonCode = arguments(args)?;
+            reply(host.session.python_set_code(a.letter.as_deref(), a.text)?)
+        }
+        "python_set_run" => reply(host.session.python_set_run(arguments::<PythonRunInput>(args)?)?),
+        "python_to_graphics" => {
+            reply(host.session.python_to_graphics(arguments::<PythonSeries>(args)?)?)
+        }
+        other => Err(msg!("rpc.unknownCommand", name = other)),
+    }
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+fn too_large(name: &str) -> Message {
+    msg!("file.entryTooLarge", name = name, max = MAX_PYTHON_FILE_BYTES >> 20)
+}
+
+/// Teksten i en fil, som UTF-8 uten byte-order-merke.
+fn read_text(path: &Path, name: &str) -> Result<String, Message> {
+    let bytes = setika_doc::read_up_to(path, MAX_PYTHON_FILE_BYTES).map_err(Reason::reason)?;
+    if bytes.len() as u64 > MAX_PYTHON_FILE_BYTES {
+        return Err(too_large(name));
+    }
+    let text = String::from_utf8(bytes).map_err(|_| msg!("file.pythonNotText", name = name))?;
+    Ok(text.trim_start_matches('\u{feff}').to_owned())
+}
+
+pub(crate) fn open_file(
+    _: &Mutex<Host>,
+    _: &str,
+    _: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
+    let Some(path) = chooser.open_python_path() else {
+        return reply(PythonOpened { cancelled: true, name: String::new(), text: String::new() });
+    };
+    let name = file_name(&path);
+    let text = read_text(&path, &name)?;
+    reply(PythonOpened { cancelled: false, name, text })
+}
+
+/// Et filnavn som er trygt å foreslå i en lagredialog: ett navn, ingen mappe.
+fn safe_name(name: &str) -> bool {
+    let plain = !name.is_empty()
+        && name.chars().count() <= MAX_SAVED_NAME
+        && !name.starts_with('.')
+        && !name.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'));
+    plain && Path::new(name).file_name().is_some_and(|n| n == name)
+}
+
+pub(crate) fn export_file(
+    _: &Mutex<Host>,
+    _: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
+    let a: Export = arguments(args)?;
+    if !valid_python_file_name(&a.name) {
+        return Err(msg!("file.pythonBadName", name = a.name));
+    }
+    if a.text.len() as u64 > MAX_PYTHON_FILE_BYTES {
+        return Err(too_large(&a.name));
+    }
+    let Some(path) = chooser.save_python_path(&a.name) else { return done(false) };
+    crate::storage::appdata::write(&path, a.text.as_bytes())?;
+    done(true)
+}
+
+pub(crate) fn save_bytes(
+    _: &Mutex<Host>,
+    _: &str,
+    args: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Value, Message> {
+    let a: SaveBytes = arguments(args)?;
+    if !safe_name(&a.name) {
+        return Err(msg!("file.pythonBadName", name = a.name));
+    }
+    // Fire tegn base64 er tre byte; størrelsen sjekkes før noe pakkes ut.
+    if a.base64.len() / 4 * 3 > MAX_SAVED_BYTES {
+        return Err(msg!("file.contentTooLarge", max = MAX_SAVED_BYTES >> 20));
+    }
+    let bytes = base64::decode(&a.base64).ok_or_else(|| msg!("export.badBase64"))?;
+    let Some(path) = chooser.save_python_path(&a.name) else { return done(false) };
+    crate::storage::appdata::write(&path, &bytes)?;
+    done(true)
+}

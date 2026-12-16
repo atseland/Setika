@@ -9,7 +9,7 @@ export const ENGINE_NOT_RESTARTED = "engineNotRestarted";
 export type WebFile = { name: string; bytes: Uint8Array };
 
 /**
- * Kopien motoren bygges opp igjen fra etter en panic (`snapshot` i `crates/skolecas-web`): `active`
+ * Kopien motoren bygges opp igjen fra etter en panic (`snapshot` i `crates/setika-web`): `active`
  * er plassen til oppgaven som var valgt.
  */
 export type Snapshot = {
@@ -26,7 +26,7 @@ export type Snapshot = {
 export type ToWorker =
   | {
       type: "start";
-      /** Mappen med `skolecas_web.js` og `skolecas_web_bg.wasm` (fra `pnpm build:web`). */
+      /** Mappen med `setika_web.js` og `setika_web_bg.wasm` (fra `pnpm build:web`). */
       engineUrl: string;
       /** Plass 0: jobben siden har avbrutt. Bare når siden er cross-origin-isolert. */
       cancel: SharedArrayBuffer | null;

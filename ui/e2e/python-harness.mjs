@@ -1,4 +1,4 @@
-// Oppsett for Python-testene: SkoleCAS sin harness (motor, testserver og nettleser) med delappen
+// Oppsett for Python-testene: Setika sin harness (motor, testserver og nettleser) med delappen
 // Python framme, pluss hjelpere for editoren, Kjør og resultatfeltet. Én oppstart per testfil;
 // testene bytter koden i editoren i stedet for å laste siden på nytt, så Pyodide starter én gang.
 import { start as startApp } from "./harness.mjs";

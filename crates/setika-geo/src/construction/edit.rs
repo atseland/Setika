@@ -1,0 +1,408 @@
+//! Opprette og endre objekter: add, insert, glidere, set_number, redefine, rename, delete og utseende.
+
+use super::state::default_style;
+use super::{Construction, GeoObject, State, literal, normalize};
+use crate::compute::analyze;
+use crate::expression;
+use crate::naming::{auto_name, is_valid_name, locus_name, name_error, polygon_name};
+use crate::{Definition, GeoError, GeoValue, Labeling, ObjectId, ObjectKind, SliderSpec, Style};
+use setika_expr::msg;
+use setika_expr::{Expr, UnaryOp};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+impl Construction {
+    // Opprette og endre.
+
+    /// Legg til et objekt med automatisk navn. Et uttrykk skrevet som tilordning (`r = 2`,
+    /// `A = (1, 2)`, `f(t) = t^2`) får navnet fra tilordningen.
+    pub fn add(&mut self, definition: Definition) -> Result<ObjectId, GeoError> {
+        let name = match &definition {
+            Definition::Expression(Expr::Assign { name, .. }) => Some(name.clone()),
+            _ => None,
+        };
+        self.insert(name, definition)
+    }
+
+    /// Legg til et objekt med et bestemt navn.
+    pub fn add_named(&mut self, name: &str, definition: Definition) -> Result<ObjectId, GeoError> {
+        self.insert(Some(name.to_owned()), definition)
+    }
+
+    pub(crate) fn insert(
+        &mut self,
+        name: Option<String>,
+        definition: Definition,
+    ) -> Result<ObjectId, GeoError> {
+        let id = ObjectId(self.next_id + 1);
+        self.insert_at(id, name, definition)?;
+        Ok(id)
+    }
+
+    /// Sett inn med en bestemt id, som må være ledig.
+    pub(crate) fn insert_at(
+        &mut self,
+        id: ObjectId,
+        name: Option<String>,
+        definition: Definition,
+    ) -> Result<(), GeoError> {
+        let labeling = self.labeling;
+        let reserved = self.reserved.clone();
+        self.edit(|state| Self::insert_object(state, id, name, definition, labeling, &reserved))?;
+        self.next_id = self.next_id.max(id.0);
+        Ok(())
+    }
+
+    pub(super) fn insert_object(
+        state: &mut State,
+        id: ObjectId,
+        name: Option<String>,
+        definition: Definition,
+        labeling: Labeling,
+        reserved: &BTreeSet<String>,
+    ) -> Result<(), GeoError> {
+        let mut definition = normalize(definition);
+        if state.objects.contains_key(&id) {
+            return Err(GeoError::InvalidDefinition(msg!("geo.idInUse")));
+        }
+        // Navnesjekk først, slik at en funksjon som viser til sitt eget navn avvises riktig.
+        if let Some(name) = &name {
+            if !is_valid_name(name) {
+                return Err(name_error(name));
+            }
+            if state.names.contains_key(name) {
+                return Err(GeoError::NameInUse(name.clone()));
+            }
+        }
+        let analysis = analyze(state, &definition)?;
+        let name = name.unwrap_or_else(|| {
+            // Bildet av `A` under en avbildning heter `A'` når det er ledig.
+            image_name(state, &definition).unwrap_or_else(|| {
+                let taken = |n: &str| state.names.contains_key(n) || reserved.contains(n);
+                match &definition {
+                    Definition::Polygon { points } => polygon_name(points.len(), taken),
+                    Definition::Expression(expr) if analysis.kind == ObjectKind::Locus => {
+                        locus_name(expr, taken)
+                    }
+                    _ => auto_name(analysis.kind, taken),
+                }
+            })
+        });
+        set_function_name(definition.expr_mut(), &name);
+        let mut style = labeling.apply(analysis.kind, default_style(analysis.kind, &definition));
+        if matches!(analysis.kind, ObjectKind::Point | ObjectKind::Point3) {
+            let index = state.objects.values().filter(|o| o.kind == analysis.kind).count();
+            let palette = crate::style::PALETTE;
+            style.color = palette[index % palette.len()].to_owned();
+        }
+        let object = GeoObject {
+            id,
+            name: name.clone(),
+            style,
+            definition,
+            kind: analysis.kind,
+            value: GeoValue::Undefined,
+            auxiliary: false,
+            slider: None,
+            parents: analysis.parents,
+            derived: None,
+            named: false,
+            incomplete: false,
+            approximate: false,
+        };
+        Arc::make_mut(&mut state.names).insert(name, id);
+        state.objects.insert(id, Arc::new(object));
+        state.refresh(id);
+        Ok(())
+    }
+
+    pub fn add_point(&mut self, x: f64, y: f64) -> Result<ObjectId, GeoError> {
+        self.add(Definition::FreePoint { x, y })
+    }
+
+    /// Legg til et fritt tall med glider.
+    pub fn add_slider(
+        &mut self,
+        name: Option<&str>,
+        value: f64,
+        spec: SliderSpec,
+    ) -> Result<ObjectId, GeoError> {
+        if !spec.is_valid() || !value.is_finite() {
+            return Err(GeoError::InvalidDefinition(msg!("geo.sliderBounds")));
+        }
+        let definition = Definition::Expression(literal(spec.snap(value))?);
+        self.begin_group();
+        let result = match name {
+            Some(name) => self.add_named(name, definition),
+            None => self.add(definition),
+        }
+        .and_then(|id| self.set_slider(id, Some(spec)).map(|()| id));
+        match result {
+            Ok(id) => {
+                self.end_group();
+                Ok(id)
+            }
+            Err(e) => {
+                self.cancel_group();
+                Err(e)
+            }
+        }
+    }
+
+    /// Endre grensene til en glider uten å runde verdien til steget; ligger den utenfor, flyttes
+    /// den til nærmeste grense.
+    pub fn set_slider_range(&mut self, id: ObjectId, spec: SliderSpec) -> Result<(), GeoError> {
+        if !spec.is_valid() {
+            return Err(GeoError::InvalidDefinition(msg!("geo.sliderBounds")));
+        }
+        self.edit(|state| {
+            let current = free_number(state, id)?.value.as_number();
+            state.get_mut(id)?.slider = Some(spec);
+            match current {
+                Some(v) if !(spec.min..=spec.max).contains(&v) => {
+                    assign_number(state, id, v.clamp(spec.min, spec.max))
+                }
+                _ => Ok(()),
+            }
+        })
+    }
+
+    /// Gi et fritt tall en glider, eller fjern den. Verdien tilpasses grensene.
+    pub fn set_slider(&mut self, id: ObjectId, spec: Option<SliderSpec>) -> Result<(), GeoError> {
+        if spec.is_some_and(|s| !s.is_valid()) {
+            return Err(GeoError::InvalidDefinition(msg!("geo.sliderBounds")));
+        }
+        self.edit(|state| {
+            let object = free_number(state, id)?;
+            let current = object.value.as_number();
+            state.get_mut(id)?.slider = spec;
+            match (spec, current) {
+                (Some(spec), Some(v)) => assign_number(state, id, spec.snap(v)),
+                _ => Ok(()),
+            }
+        })
+    }
+
+    /// Sett verdien til et fritt tall (vinkler i radianer). Glidere holder seg innenfor grensene.
+    pub fn set_number(&mut self, id: ObjectId, value: f64) -> Result<(), GeoError> {
+        if !value.is_finite() {
+            return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
+        }
+        self.edit(|state| {
+            let slider = free_number(state, id)?.slider;
+            assign_number(state, id, slider.map_or(value, |s| s.snap(value)))
+        })
+    }
+
+    /// Gi objektet en ny definisjon. Avhengige objekter beholdes og regnes ut på nytt.
+    pub fn redefine(&mut self, id: ObjectId, definition: Definition) -> Result<(), GeoError> {
+        let mut definition = normalize(definition);
+        let labeling = self.labeling;
+        self.edit(|state| {
+            let old = state.get(id)?;
+            let (old_kind, name) = (old.kind, old.name.clone());
+            let old_default = labeling.apply(old.kind, default_style(old.kind, &old.definition));
+            let analysis = analyze(state, &definition)?;
+            let downstream = state.closure(&[id]);
+            if analysis.parents.iter().any(|p| downstream.contains(p)) {
+                return Err(GeoError::Cycle);
+            }
+            set_function_name(definition.expr_mut(), &name);
+            let object = state.get_mut(id)?;
+            let new_default =
+                labeling.apply(analysis.kind, default_style(analysis.kind, &definition));
+            if object.style == old_default {
+                let visible = object.style.visible;
+                object.style = Style { visible, ..new_default };
+            } else if analysis.kind != old_kind {
+                // Egne valg beholdes; fyll og etikett følger den nye typen.
+                object.style.fill_opacity = new_default.fill_opacity;
+            }
+            object.definition = definition;
+            object.kind = analysis.kind;
+            object.parents = analysis.parents;
+            if object.kind != ObjectKind::Number && object.kind != ObjectKind::Angle
+                || !object.parents.is_empty()
+            {
+                object.slider = None;
+            }
+            // Avhengige objekter må fortsatt være gyldige, og kan arve en ny type.
+            for dependent in state.ordered(&downstream) {
+                if dependent != id {
+                    state.reanalyze(dependent)?;
+                }
+            }
+            state.recompute(&[id]);
+            Ok(())
+        })
+    }
+
+    /// Gi nytt navn. Uttrykk som viser til objektet oppdateres.
+    pub fn rename(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
+        self.edit(|state| {
+            let old = state.get(id)?.name.clone();
+            if old == new {
+                return Ok(());
+            }
+            if !is_valid_name(new) {
+                return Err(name_error(new));
+            }
+            if state.names.contains_key(new) {
+                return Err(GeoError::NameInUse(new.to_owned()));
+            }
+            let dependents: Vec<ObjectId> =
+                state.objects.values().filter(|o| o.parents.contains(&id)).map(|o| o.id).collect();
+            for d in &dependents {
+                if let Some(expr) = state.get_mut(*d)?.definition.expr_mut() {
+                    expression::rename_references(expr, &old, new, &[])?;
+                }
+            }
+            // Vilkår og farger er ikke avhengigheter, så alle objekter må ses gjennom.
+            for object in state.objects.values_mut() {
+                let look = &object.style.look;
+                if look.condition.is_none() && look.color_rule.is_none() {
+                    continue;
+                }
+                for expr in Arc::make_mut(object).style.look.expressions_mut() {
+                    expression::rename_references(expr, &old, new, &[])?;
+                }
+            }
+            let names = Arc::make_mut(&mut state.names);
+            names.remove(&old);
+            names.insert(new.to_owned(), id);
+            let object = state.get_mut(id)?;
+            object.name = new.to_owned();
+            // Et valgt navn vises også for likninger.
+            object.named = true;
+            set_function_name(object.definition.expr_mut(), new);
+            for d in dependents {
+                state.reanalyze(d)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Bytt `old` med `new` i et uttrykk utenfor konstruksjonen (en CAS-rad), slik `rename` gjør i
+    /// definisjonene: `f'` følger `f`, og bundne variabler (`a` i `g(a) := a^2`) røres ikke.
+    pub fn rename_in(expr: &mut Expr, old: &str, new: &str) -> Result<(), GeoError> {
+        expression::rename_references(expr, old, new, &[])
+    }
+
+    /// Slett objektet og alt som avhenger av det. Returnerer det som ble fjernet.
+    pub fn delete(&mut self, id: ObjectId) -> Result<Vec<ObjectId>, GeoError> {
+        self.delete_many(&[id])
+    }
+
+    pub fn delete_many(&mut self, ids: &[ObjectId]) -> Result<Vec<ObjectId>, GeoError> {
+        self.edit(|state| {
+            for id in ids {
+                state.get(*id)?;
+            }
+            let doomed = state.ordered(&state.closure(ids));
+            for id in &doomed {
+                if let Some(o) = state.objects.remove(id) {
+                    Arc::make_mut(&mut state.names).remove(&o.name);
+                    state.deferred.pending.remove(id);
+                    state.loci.remove(id);
+                }
+            }
+            Ok(doomed)
+        })
+    }
+
+    pub fn set_style(&mut self, id: ObjectId, style: Style) -> Result<(), GeoError> {
+        self.edit(|state| {
+            state.get_mut(id)?.style = style;
+            Ok(())
+        })
+    }
+
+    /// Navnet er valgt av brukeren, så en likning skrives `k: …`.
+    pub(crate) fn mark_named(&mut self, id: ObjectId) -> Result<(), GeoError> {
+        let object = self.state.get(id)?;
+        let equation =
+            matches!(&object.definition, Definition::Expression(e) if expression::is_region(e));
+        if object.named || !equation {
+            return Ok(());
+        }
+        self.edit(|state| {
+            state.get_mut(id)?.named = true;
+            Ok(())
+        })
+    }
+
+    pub fn set_visible(&mut self, id: ObjectId, visible: bool) -> Result<(), GeoError> {
+        self.edit(|state| {
+            state.get_mut(id)?.style.visible = visible;
+            Ok(())
+        })
+    }
+}
+
+pub(crate) fn free_number(state: &State, id: ObjectId) -> Result<&GeoObject, GeoError> {
+    let o = state.get(id)?;
+    let number = matches!(o.kind, ObjectKind::Number | ObjectKind::Angle);
+    let written = matches!(o.definition, Definition::Expression(_)) && o.derived.is_none();
+    if number && o.parents.is_empty() && written { Ok(o) } else { Err(GeoError::NotFreeNumber) }
+}
+
+pub(crate) fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Result<(), GeoError> {
+    let expr = if state.get(id)?.kind == ObjectKind::Angle {
+        Expr::unary(UnaryOp::Degree, literal(value.to_degrees())?)
+    } else {
+        literal(value)?
+    };
+    let object = state.get_mut(id)?;
+    // Behold skrivemåten når verdien ikke endres.
+    let unchanged = object.value.as_number() == Some(value);
+    if !unchanged {
+        object.definition = Definition::Expression(expr);
+        state.recompute(&[id]);
+    }
+    Ok(())
+}
+
+fn set_function_name(expr: Option<&mut Expr>, new: &str) {
+    if let Some(Expr::Assign { name, .. }) = expr {
+        *name = new.to_owned();
+    }
+}
+
+fn image_name(state: &State, def: &Definition) -> Option<String> {
+    let source = match def {
+        Definition::PolygonVertex { polygon, index } => {
+            // Hjørnet i bildet av en mangekant får navnet til det tilsvarende hjørnet med merke.
+            let object = image_source(state, &state.get(*polygon).ok()?.definition)?;
+            let Definition::Polygon { points } = &state.get(object).ok()?.definition else {
+                return None;
+            };
+            state.get(*points.get(*index)?).ok()?
+        }
+        other => state.get(image_source(state, other)?).ok()?,
+    };
+    let name = format!("{}'", source.name);
+    (is_valid_name(&name) && !state.names.contains_key(&name)).then_some(name)
+}
+
+/// Som [`transformed_source`], også når avbildningen har skrevne argumenter, `Speil(A, y = x)`.
+pub(crate) fn image_source(state: &State, def: &Definition) -> Option<ObjectId> {
+    let Definition::Inline(inline) = def else { return transformed_source(def) };
+    if !matches!(inline.tool(), "Reflect" | "Rotate" | "Translate" | "Dilate") {
+        return None;
+    }
+    match inline.arguments().first()? {
+        Expr::Symbol(name) => state.by_name(name).ok().map(|o| o.id),
+        _ => None,
+    }
+}
+
+/// Objektet en avbildning lager et bilde av.
+pub(crate) fn transformed_source(def: &Definition) -> Option<ObjectId> {
+    match def {
+        Definition::Reflect { object, .. }
+        | Definition::Rotate { object, .. }
+        | Definition::Translate { object, .. }
+        | Definition::Dilate { object, .. } => Some(*object),
+        _ => None,
+    }
+}

@@ -1,8 +1,8 @@
-// Motoren i webappen: WebAssembly-bygget av `crates/skolecas-web`, i en egen worker så en lang
+// Motoren i webappen: WebAssembly-bygget av `crates/setika-web`, i en egen worker så en lang
 // utregning ikke låser siden. Kommandoene kjøres én om gangen, i den rekkefølgen de kommer.
 import type { FromWorker, Snapshot, ToWorker, WebFile } from "./protocol";
 
-/** Det `wasm-bindgen` lager (`crates/skolecas-web/src/engine.rs`). */
+/** Det `wasm-bindgen` lager (`crates/setika-web/src/engine.rs`). */
 type Engine = {
   default(init: { module_or_path: string }): Promise<unknown>;
   call(command: string, args: string): string;
@@ -118,8 +118,8 @@ function run(message: ToWorker) {
 }
 
 async function start(message: Extract<ToWorker, { type: "start" }>) {
-  const glue = (await import(/* @vite-ignore */ `${message.engineUrl}skolecas_web.js`)) as Engine;
-  await glue.default({ module_or_path: `${message.engineUrl}skolecas_web_bg.wasm` });
+  const glue = (await import(/* @vite-ignore */ `${message.engineUrl}setika_web.js`)) as Engine;
+  await glue.default({ module_or_path: `${message.engineUrl}setika_web_bg.wasm` });
   if (message.cancel) glue.set_cancel_flag(new Int32Array(message.cancel));
   // Før noe annet: også en motor uten kopi skal ikke gi oppgave-id-er den forrige alt har gitt.
   glue.continue_task_ids(message.nextTask);

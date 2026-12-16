@@ -4,10 +4,10 @@ Brukeren utsatte 2026-12-12 videre arbeid og testing av eksamensmodus til SEB er
 
 > **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.**
 >
-> Ett flagg: `EXAM_MODE_ENABLED` i `crates/skolecas-api/src/contract.rs` (til grensesnittet i `ui/src/generated/contract.ts`). Er det `false`, finnes ikke menyvalget «Start eksamensmodus», og `exam_start` avvises med feilkoden `exam.disabled`. En eksamen som sto aktiv i datamappen (`exam.json`) tas ikke opp igjen, så eleven låses ikke inne; filen røres ikke. Avslutningsveien (`exam_end`, `exam_event`, `exam_summary`) er uendret. Resten av dette dokumentet beskriver koden slik den er bygd, ikke hva appen gjør nå.
+> Ett flagg: `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs` (til grensesnittet i `ui/src/generated/contract.ts`). Er det `false`, finnes ikke menyvalget «Start eksamensmodus», og `exam_start` avvises med feilkoden `exam.disabled`. En eksamen som sto aktiv i datamappen (`exam.json`) tas ikke opp igjen, så eleven låses ikke inne; filen røres ikke. Avslutningsveien (`exam_end`, `exam_event`, `exam_summary`) er uendret. Resten av dette dokumentet beskriver koden slik den er bygd, ikke hva appen gjør nå.
 
-Eksamensmodus gjør det synlig at eleven arbeider i et rent SkoleCAS-vindu, og loggfører det
-programmet selv kan se av avbrudd. **SkoleCAS er ikke en sikker eksamensnettleser.** Eksamensmodus
+Eksamensmodus gjør det synlig at eleven arbeider i et rent Setika-vindu, og loggfører det
+programmet selv kan se av avbrudd. **Setika er ikke en sikker eksamensnettleser.** Eksamensmodus
 er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 
 ## Slik brukes den
@@ -41,7 +41,7 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Filvelgere | Loggen viser når en av appens filvelgere kom fram, og hvor lenge den sto (står den ennå når eksamen avsluttes, regnes tiden fram dit). Fokustap i den tiden føres for seg og telles ikke i banneret: velgeren tar selv fokus, så det kan ikke skilles fra et programbytte. |
 | Innliming utenfra (valgfritt) | Bare tekst som er kopiert eller klippet ut inne i appen under eksamen, kan limes inn. Dra og slipp utenfra stoppes. Forsøk loggføres. |
 | Omstart | Eksamensmodus lagres i appens datamappe. Avsluttes appen og startes igjen, er eksamensmodus fortsatt aktiv, og omstarten står i loggen. |
-| Ingen nettverkstrafikk fra appen | SkoleCAS bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
+| Ingen nettverkstrafikk fra appen | Setika bruker ikke nettet, verken i eller utenfor eksamensmodus. Se «Nettverk» under. |
 
 Python-delappen følger de samme reglene: dokumentet starter uten Python-filer, `python_open_file`
 avvises som alle filkommandoer som leser, mens eksport av en fil og lagring av et bilde fra
@@ -57,11 +57,11 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
 - Innholdsregelen i appvinduet (CSP) tillater bare appens egne ressurser og kommunikasjonen med
   Rust-delen, så grensesnittet kan ikke hente noe utenfra.
 - Skrivebordsutgavene (macOS, Windows og Linux) bygges uten HTTP-bibliotek
-  (`cargo tree -p skolecas-app --target <mål> -e normal` viser verken `reqwest` eller `hyper`).
+  (`cargo tree -p setika-app --target <mål> -e normal` viser verken `reqwest` eller `hyper`).
 - Bygges appen for iOS eller Android, tar Tauri med `reqwest` og `hyper` til sin egen
   utviklingsserver. Slike utgaver er ikke vurdert her.
 - Nettlesermotoren operativsystemet stiller med (WebKit, WebView2 eller WebKitGTK) styres ikke av
-  SkoleCAS og kan ha egen trafikk.
+  Setika og kan ha egen trafikk.
 - Den automatiske testen kontrollerer at grensesnittet under en eksamen bare henter fra appen
   selv.
 
@@ -71,7 +71,7 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
   telefon eller en annen maskin. Programbytte på samme maskin vises normalt som «Fokus tapt», men
   ikke alt tar fokus (for eksempel varsler, flytende vinduer, verktøy for skjermdeling eller en
   annen skjerm man bare ser på).
-- **Den slår ikke av nettet på maskinen.** At SkoleCAS selv ikke bruker nettet, sier ingenting om
+- **Den slår ikke av nettet på maskinen.** At Setika selv ikke bruker nettet, sier ingenting om
   andre programmer.
 - **Den ser ikke hva som skjer mens en filvelger står framme.** Bytter eleven program da, står det
   bare som tid med filvelger i loggen. Lang tid der bør tilsynet spørre om.
@@ -97,11 +97,11 @@ dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen
 
 ## Teknisk
 
-- Reglene står samlet i `crates/skolecas-api/src/exam_policy.rs` (`ExamRules`, og vinduet i
+- Reglene står samlet i `crates/setika-api/src/exam_policy.rs` (`ExamRules`, og vinduet i
   `exam_policy/window.rs`), tilstanden og loggen i `exam.rs` (`exam/state.rs` og `exam/record.rs`). Grensesnittet får reglene med
   eksamensstatusen, og `src-tauri/src/exam.rs` gjør dem mot vinduet. En ny begrensning føres inn i
   `ExamRules`, ikke der den brukes.
-- En ny filkommando føres inn i tabellen i `crates/skolecas-api/src/storage/files.rs` som lesende eller
+- En ny filkommando føres inn i tabellen i `crates/setika-api/src/storage/files.rs` som lesende eller
   skrivende; en test går gjennom alle, og en ukjent kommando avvises under eksamen.
 - Tilstanden ligger i `exam.json` i appens datamappe så lenge eksamen pågår. Ferdige logger ligger
   som `exam-log-<sluttid>.json` (`.ny.json` til de er lagret eller lukket) og slettes ikke av appen.

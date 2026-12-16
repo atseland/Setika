@@ -3,7 +3,7 @@
 // WebdriverIO, som `ui/e2e-app` også gjør. Se «Ekte Safari og Firefox» i docs/TESTING.md.
 //
 // Webappen serveres av `scripts/serve-web.mjs` (som `smoke:web`), og motoren kalles gjennom
-// `window.__skolecasRpc` i siden, som i `ui/e2e/harness.mjs`.
+// `window.__setikaRpc` i siden, som i `ui/e2e/harness.mjs`.
 //
 // Nettleseren velges med E2E_EKTE (safari eller firefox). Safari tillater bare én automatisert økt
 // om gangen på maskinen, så testfilene kjøres etter hverandre, og hver fil har én økt.
@@ -100,7 +100,7 @@ async function startDriver() {
  * legger filer i. Safari laster ned til `~/Downloads` og lar seg ikke styre (se TESTING.md).
  */
 export async function start({ downloads: wantsDownloads = false } = {}) {
-  const work = mkdtempSync(join(tmpdir(), "skolecas-ekte-"));
+  const work = mkdtempSync(join(tmpdir(), "setika-ekte-"));
   // Firefox laster ned til arbeidsmappen. Safari laster alltid ned til brukerens nedlastingsmappe;
   // testene leser og rydder bare filene med øktens eget navneprefiks (`newDownloads`).
   const downloads =
@@ -109,7 +109,7 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
   // Testen gir hver nedlasting et navn med dette prefikset (se `ready`), og ser bare på og rydder
   // filer med det. Brukerens egne filer i nedlastingsmappa (Safari bruker `~/Downloads`) røres
   // aldri, og en økt uten nedlastinger (`wantsDownloads` av) rydder ikke.
-  const prefix = `skolecas-ekte-${randomUUID().slice(0, 12)}-`;
+  const prefix = `setika-ekte-${randomUUID().slice(0, 12)}-`;
   const server = spawn(
     process.execPath,
     [join(ui, "scripts/serve-web.mjs"), "--dist", join(ui, "dist-web"), "--port", "0", "--stdin"],
@@ -181,7 +181,7 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
                 "browser.download.useDownloadDir": true,
                 "browser.download.alwaysOpenPanel": false,
                 "browser.helperApps.neverAsk.saveToDisk":
-                  "application/octet-stream,application/x-skolecas,application/pdf,text/csv,image/png,image/svg+xml",
+                  "application/octet-stream,application/x-setika,application/pdf,text/csv,image/png,image/svg+xml",
                 "intl.accept_languages": "nb-NO, nb",
               },
               args: process.env.E2E_EKTE_VIS === "1" ? [] : ["-headless"],
@@ -205,7 +205,7 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
 
   /** Vent til siden har lastet appen og motoren, og lytt etter feil. */
   async function ready() {
-    await b.waitUntil(() => b.execute(() => typeof window.__skolecasRpc === "function"), {
+    await b.waitUntil(() => b.execute(() => typeof window.__setikaRpc === "function"), {
       timeout: 60_000,
       timeoutMsg: "motoren i siden ble ikke klar",
       interval: 100,
@@ -244,7 +244,7 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
   async function rpc(command, args = {}) {
     const reply = await b.execute(
       (c, a) =>
-        window.__skolecasRpc(c, a).then(
+        window.__setikaRpc(c, a).then(
           (ok) => ok,
           (e) => ({ error: { message: String(e) } }),
         ),
@@ -262,8 +262,8 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
     await b.waitUntil(
       () =>
         b.execute(() =>
-          window.__skolecasIdle
-            ? window.__skolecasIdle().then(
+          window.__setikaIdle
+            ? window.__setikaIdle().then(
                 () => true,
                 () => false,
               )
@@ -305,10 +305,10 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
     }
   }
 
-  /** Fjern filene økten lastet ned. Bare navn med øktens eget prefiks og `.skcas` slettes. */
+  /** Fjern filene økten lastet ned. Bare navn med øktens eget prefiks og `.setika` slettes. */
   function clearDownloads() {
     for (const name of newDownloads()) {
-      if (name.endsWith(".skcas")) rmSync(join(downloads, name), { force: true });
+      if (name.endsWith(".setika")) rmSync(join(downloads, name), { force: true });
     }
   }
 

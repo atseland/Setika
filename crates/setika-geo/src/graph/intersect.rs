@@ -1,0 +1,310 @@
+//! Skjæringer mellom grafer, sirkler og kjeglesnitt: eksakte krysninger og det numeriske søket.
+
+use super::answer::Answer;
+use super::features::straight;
+use super::roots::{Branch, branches, difference, interval};
+use super::source::graph;
+use crate::construction::{GeoObject, State};
+use crate::expression::GeoEnv;
+use crate::geom::{self, Linear, Point2};
+use crate::search;
+use crate::{Definition, GeoValue, ObjectId};
+use setika_cas::Wanted;
+use setika_expr::{BinaryOp, Expr, Piece, eval_f64};
+use setika_num::roots_in_checked;
+
+/// Nullpunktene til `f` i `[from, to]` med det numeriske søket, for kurver motoren ikke eier
+/// (sirkler og kjeglesnitt).
+fn numeric_zeros(f: &dyn Fn(f64) -> f64, from: f64, to: f64) -> (Vec<f64>, bool) {
+    let found = roots_in_checked(f, from, to, &|_| false);
+    (found.points, !found.complete)
+}
+
+pub(super) fn find_intersections(
+    state: &State,
+    a: ObjectId,
+    b: ObjectId,
+    from: f64,
+    to: f64,
+) -> Answer {
+    let (Some(g), Some(other)) = (graph(state, a), state.objects.get(&b)) else {
+        return Answer::of(Vec::new());
+    };
+    let env = GeoEnv::new(state);
+    let f = |x: f64| g.at(&env, x);
+    let on_graph = |xs: Vec<f64>| {
+        xs.into_iter().map(|x| Point2::new(x, f(x))).filter(|p| p.is_finite()).collect::<Vec<_>>()
+    };
+    if let Some(l) = other.value.as_linear() {
+        let unit = match l.dir.unit() {
+            Some(unit) if unit.x.abs() > geom::EPS => unit,
+            // En loddrett linje møter grafen i høyst ett punkt, uansett intervall.
+            _ => return Answer::of(vertical_intersection(&f, l, from, to)),
+        };
+        let slope = unit.y / unit.x;
+        let Some(line) = straight(slope, l.origin.y - slope * l.origin.x) else {
+            return Answer::of_none();
+        };
+        let line = Branch { value: line, condition: None };
+        let own = branches(state, a);
+        if own.is_empty() {
+            return Answer::of_none();
+        }
+        let on_line = |p: &Point2| l.contains_param(l.project_unbounded(*p));
+        let targets = own.iter().map(|branch| difference(branch, &line)).collect();
+        return crossings(state, targets, from, to, &f).filtered(|p| p.is_finite() && on_line(p));
+    }
+    // Sirkler og kjeglesnitt er geometri, og avgrenser søket selv; motoren eier dem ikke.
+    // Under en bevegelse gjøres bare det numeriske søket: det symbolske kan ta hundrevis av
+    // millisekunder per steg (L3-C-4). Punktene merkes ventende og regnes eksakt ved slipp.
+    let coarse = state.deferred.active.is_some();
+    let bounded = |lo: f64, hi: f64| {
+        let (lo, hi) = (from.max(lo), to.min(hi));
+        if lo > hi { None } else { Some((lo, hi)) }
+    };
+    if let Some((c, r)) = other.value.as_circle() {
+        let difference = |x: f64| (x - c.x).powi(2) + (f(x) - c.y).powi(2) - r * r;
+        let Some((lo, hi)) = bounded(c.x - r, c.x + r) else { return Answer::of(Vec::new()) };
+        let (xs, incomplete) = numeric_zeros(&difference, lo, hi);
+        let numeric = Answer { incomplete, approximate: true, ..Answer::of(on_graph(xs)) };
+        if coarse {
+            return Answer { coarse, ..numeric };
+        }
+        let r2 = radius_squared(state, other, r);
+        let exact =
+            exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r2.clone()?, value));
+        return numeric_beside_exact(exact, numeric);
+    }
+    if let GeoValue::Locus(lines) = &other.value {
+        let points = crate::polyline::with_function(lines, &f, from, to);
+        return Answer { approximate: true, ..Answer::of(points) };
+    }
+    if let GeoValue::Conic(c) = &other.value {
+        let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
+        // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
+        let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
+        let written = written_equation(other);
+        let exact = (!coarse)
+            .then(|| {
+                exact_crossings(state, a, from, to, &f, |value| match &written {
+                    Some(e) => Some(replace_y(e, &value)),
+                    None => conic_equation(&c.q, value),
+                })
+            })
+            .flatten();
+        let Some((lo, hi)) = area else {
+            return Answer { coarse, ..numeric_beside_exact(exact, Answer::of_none()) };
+        };
+        let (xs, incomplete) = numeric_zeros(&at, lo, hi);
+        let searched = search::is_whole(from, to).then_some((lo, hi));
+        let numeric =
+            Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
+        return Answer { coarse, ..numeric_beside_exact(exact, numeric) };
+    }
+    let (first, second) = (branches(state, a), branches(state, b));
+    if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
+        return Answer::of(Vec::new());
+    }
+    let targets = first.iter().flat_map(|x| second.iter().map(move |y| difference(x, y))).collect();
+    crossings(state, targets, from, to, &f)
+}
+
+/// Punktene der grafen møter en sirkel eller et kjeglesnitt, spurt hos den symbolske motoren.
+/// `equation` setter grafens verdi inn i likningen til kurven, slik at venstresiden er null i
+/// skjæringene. Polynomer løses eksakt, også der kurvene bare berører hverandre (en dobbeltrot
+/// gir ikke fortegnsskifte, og det numeriske søket ser den ikke alltid). `None` når grafen ikke
+/// kan skrives som uttrykk i `x`.
+fn exact_crossings(
+    state: &State,
+    id: ObjectId,
+    from: f64,
+    to: f64,
+    f: &dyn Fn(f64) -> f64,
+    equation: impl Fn(Expr) -> Option<Expr>,
+) -> Option<Answer> {
+    let own = branches(state, id);
+    if own.is_empty() {
+        return None;
+    }
+    let targets = own
+        .into_iter()
+        .map(|branch| {
+            let value = equation(branch.value)?;
+            Some(match branch.condition {
+                None => value,
+                Some(c) => Expr::Assign {
+                    name: "h".to_owned(),
+                    params: Some(vec!["x".to_owned()]),
+                    pieces: vec![Piece::new(value, Some(c))],
+                },
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    // Sirkler og kjeglesnitt hadde bare det numeriske søket før; et tungt polynom skal ikke
+    // holde opp tegningen, så motoren får kort tid og det numeriske svaret står igjen.
+    let limit = std::time::Duration::from_millis(300);
+    Some(setika_cas::with_time_limit(limit, || crossings(state, targets, from, to, f)))
+}
+
+fn square(e: Expr) -> Expr {
+    Expr::binary(BinaryOp::Pow, e, Expr::int(2))
+}
+
+/// `r²` for sirkelen, kvadrert symbolsk (L3-G-1): `0.7·0.7` i flyttall er `0.48999…`, og da blir
+/// en dobbeltrot to komplekse røtter, så berøringspunktet forsvinner. Radien skrevet som
+/// uttrykk (`sqrt(1.05)`, også med navn satt inn) kvadreres som uttrykk, og sirkelen gjennom et punkt får
+/// `dx² + dy²` av koordinatene; ellers kvadreres tallet radien har.
+fn radius_squared(state: &State, circle: &GeoObject, radius: f64) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let closed = |e: &Expr| {
+        e.free_symbols().is_empty()
+            && eval_f64(e, &setika_expr::EmptyEnv)
+                .is_ok_and(|v| (v - radius).abs() <= 1e-12 * radius.max(1.0))
+    };
+    // Navn (`r = sqrt(1.05)`, `Avstand(A, B)`) settes inn før kvadreringen (runde 1, F2).
+    let lookup = crate::symbolic::StateLookup(state);
+    let expanded = written_radius(circle).and_then(|e| crate::symbolic::expand(e, &lookup).ok());
+    if let Some(written) = expanded.filter(|e| closed(e)) {
+        return Some(square(written));
+    }
+    if let Some((c, p)) = center_and_through(state, circle) {
+        let dx = Expr::binary(BinaryOp::Sub, num(p.x)?, num(c.x)?);
+        let dy = Expr::binary(BinaryOp::Sub, num(p.y)?, num(c.y)?);
+        return Some(Expr::binary(BinaryOp::Add, square(dx), square(dy)));
+    }
+    Some(square(num(radius)?))
+}
+
+/// Radien slik den er skrevet i `Sirkel(sentrum, radius)`, også inne i en annen kommando.
+fn written_radius(circle: &GeoObject) -> Option<&Expr> {
+    match &circle.definition {
+        Definition::CircleCenterRadius { radius, .. } => Some(radius),
+        Definition::Inline(d) if d.tool() == "CircleCenterRadius" => d.arguments().get(1),
+        _ => None,
+    }
+}
+
+/// Sentrum og punktet på sirkelen i `Sirkel(sentrum, punkt)`.
+fn center_and_through(state: &State, circle: &GeoObject) -> Option<(Point2, Point2)> {
+    let point = |id: &ObjectId| state.objects.get(id)?.value.as_point();
+    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    match &circle.definition {
+        Definition::CircleCenterPoint { center, through } => {
+            Some((point(center)?, point(through)?))
+        }
+        Definition::Inline(d) if d.tool() == "CircleCenterPoint" => match d.arguments() {
+            [center, through] => Some((argument(center)?, argument(through)?)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `(x − cx)² + (v − cy)² − r²`.
+fn circle_equation(center: Point2, radius_squared: Expr, v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let dx = Expr::binary(BinaryOp::Sub, Expr::symbol("x"), num(center.x)?);
+    let dy = Expr::binary(BinaryOp::Sub, v, num(center.y)?);
+    let sum = Expr::binary(BinaryOp::Add, square(dx), square(dy));
+    Some(Expr::binary(BinaryOp::Sub, sum, radius_squared))
+}
+
+/// `venstre − høyre` for et kjeglesnitt skrevet som likning i bare `x` og `y`. Koeffisientene
+/// er regnet i flyttall (`1.69 − 1.05` blir `0.6399999999999999`), og som i [`radius_squared`]
+/// ødelegger det en dobbeltrot; likningen slik den er skrevet, er eksakt.
+fn written_equation(conic: &GeoObject) -> Option<Expr> {
+    let Some(Expr::Equation { lhs, rhs }) = conic.effective_expr() else { return None };
+    let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
+    (plain(lhs) && plain(rhs))
+        .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// `expr` med `y` byttet ut med `value`.
+fn replace_y(expr: &Expr, value: &Expr) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s == "y" => value.clone(),
+        other => other.map_children(|e| replace_y(e, value)),
+    }
+}
+
+/// `q0·x² + q1·x·v + q2·v² + q3·x + q4·v + q5`.
+fn conic_equation(q: &[f64; 6], v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let x = || Expr::symbol("x");
+    let mul = |a, b| Expr::binary(BinaryOp::Mul, a, b);
+    let terms = [
+        mul(num(q[0])?, square(x())),
+        mul(num(q[1])?, mul(x(), v.clone())),
+        mul(num(q[2])?, square(v.clone())),
+        mul(num(q[3])?, x()),
+        mul(num(q[4])?, v),
+        num(q[5])?,
+    ];
+    terms.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Add, a, b))
+}
+
+/// Det eksakte svaret med det numeriske søket som sikkerhet: punkter bare det numeriske søket
+/// fant (utenfor det motoren kunne løse), beholdes. Dobbeltrøtter og andre berøringer står i det
+/// eksakte svaret.
+fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
+    let Some(exact) = exact else { return numeric };
+    let known =
+        |p: &Point2| exact.points.iter().any(|e| (e.x - p.x).abs() <= 1e-6 * p.x.abs().max(1.0));
+    let (mut points, mut kinds) = (exact.points.clone(), exact.kinds.clone());
+    let mut extra = false;
+    for (p, kind) in numeric.points.iter().zip(&numeric.kinds) {
+        if !known(p) {
+            points.push(*p);
+            kinds.push(*kind);
+            extra = true;
+        }
+    }
+    let mut rows: Vec<_> = points.into_iter().zip(kinds).collect();
+    rows.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+    let (points, kinds) = rows.into_iter().unzip();
+    Answer {
+        points,
+        kinds,
+        incomplete: exact.incomplete && numeric.incomplete,
+        approximate: exact.approximate || extra,
+        searched: exact.searched.or(numeric.searched),
+        everywhere: false,
+        coarse: false,
+    }
+}
+
+/// Punktene der differansen er null, spurt hos den symbolske motoren. Motoren holder seg
+/// innenfor definisjonsmengdene til begge funksjonene.
+fn crossings(
+    state: &State,
+    differences: Vec<Expr>,
+    from: f64,
+    to: f64,
+    f: &dyn Fn(f64) -> f64,
+) -> Answer {
+    Answer::together(differences.into_iter().map(|difference| {
+        match search::points(state, Wanted::Roots, difference, interval(from, to)) {
+            Some(found) => Answer::from_engine(&found, |p| f(p.x)).filtered(|p| p.is_finite()),
+            None => Answer::of_none(),
+        }
+    }))
+}
+
+/// Skjæringen mellom grafen og en loddrett linje.
+fn vertical_intersection(f: &dyn Fn(f64) -> f64, l: Linear, from: f64, to: f64) -> Vec<Point2> {
+    let on_line = |p: &Point2| p.is_finite() && l.contains_param(l.project_unbounded(*p));
+    let x = l.origin.x;
+    let p = Point2::new(x, f(x));
+    Some(p).filter(|p| x >= from && x <= to && on_line(p)).into_iter().collect()
+}
+
+/// Sammenligningene i en ulikhet, skrevet som randlikningene.
+pub(super) fn borders(expr: &Expr, out: &mut Vec<Expr>) {
+    if let Expr::Relation { lhs, rhs, .. } = expr {
+        out.push(Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()));
+    } else {
+        for child in expr.children() {
+            borders(child, out);
+        }
+    }
+}

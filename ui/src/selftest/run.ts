@@ -1,4 +1,4 @@
-// Selvtest av den ekte appen i selvtestmodus (SKOLECAS_SELFTEST=1, se src-tauri/src/selftest.rs og
+// Selvtest av den ekte appen i selvtestmodus (SETIKA_SELFTEST=1, se src-tauri/src/selftest.rs og
 // docs/python-selvtest.md): isolering (COOP/COEP), delt minne, WebAssembly under CSP, hele
 // Python-kjøringen, og akseptscenarioet gjennom motoren. Resultatet sendes til Rust, som skriver
 // det til terminalen og avslutter. Lastes bare når skallet svarer på `selftest_config`.
@@ -167,8 +167,8 @@ async function python() {
     if (!runner.canShareMemory) throw new Error("kjøringen bruker ikke delt minne");
   });
   await check("print", async () => {
-    await run('print("hei fra SkoleCAS")');
-    if (!stdout.includes("hei fra SkoleCAS")) throw new Error(JSON.stringify(stdout));
+    await run('print("hei fra Setika")');
+    if (!stdout.includes("hei fra Setika")) throw new Error(JSON.stringify(stdout));
   });
   await check("input() via delt minne", async () => {
     answerWith = "Ada";

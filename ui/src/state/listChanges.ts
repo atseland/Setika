@@ -1,5 +1,5 @@
 // Fletter objektene og CAS-radene fra `ui_snapshot` inn i det som vises. Motoren sender hele lista
-// eller bare det som er endret siden merket grensesnittet oppga (`crates/skolecas-api/src/
+// eller bare det som er endret siden merket grensesnittet oppga (`crates/setika-api/src/
 // snapshot.rs`, der reglene står; `apply_objects` og `apply_rows` der gjør det samme som her).
 // Bare typer importeres, så `e2e/list-changes.test.mjs` kan laste fila direkte i Node.
 import type { CasRow, CasRowList, ObjectDto, ObjectList } from "../generated/dto";

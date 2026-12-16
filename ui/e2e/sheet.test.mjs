@@ -107,7 +107,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     await menu("A1", "Deloppgave over raden");
     await t.page.locator(".sheet-divider").waitFor();
-    await t.rpc("test_set_dialog_path", { name: "skille.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "skille.setika" });
     assert.equal((await t.rpc("save", {})).done, true);
     await t.rpc("new_document");
     await t.rpc("open", {});
@@ -225,7 +225,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const curve = "f(x) = 1 / (2 sqrt(2 pi)) e^(-(x - 5)^2 / 8)";
     assert.equal((await t.eval(curve)).status, "ok");
 
-    await t.rpc("test_set_dialog_path", { name: "histogram.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "histogram.setika" });
     await t.page.keyboard.press("Control+s");
     await t.page
       .getByRole("status")
@@ -798,7 +798,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     const written = readFileSync(join(t.work, "ut.csv"), "utf8");
     assert.equal(written, "﻿navn,verdi\r\npi,3.14\r\n");
 
-    await t.rpc("test_set_dialog_path", { name: "ark.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "ark.setika" });
     assert.equal((await t.rpc("save", {})).done, true);
     await t.rpc("new_document");
     assert.equal(await copy("A1:B2"), "\t\n\t");
@@ -813,7 +813,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await formula().click();
     await formula().fill("731");
     await t.idle();
-    await t.rpc("test_set_dialog_path", { name: "formellinje.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "formellinje.setika" });
     await t.page.keyboard.press("Control+s");
     // Kvitteringen, ikke tittelen: webappen gir ikke dokumentet navnet på fila (V2).
     await t.page
@@ -848,9 +848,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal((await t.rpc("document_state")).dirty, false);
     // Som skallet ber om lukking når dokumentet i motoren er lagret (`on_close` i src-tauri).
     await t.page.evaluate(() =>
-      window.dispatchEvent(
-        new CustomEvent("skolecas:close-requested", { detail: { verify: true } }),
-      ),
+      window.dispatchEvent(new CustomEvent("setika:close-requested", { detail: { verify: true } })),
     );
     const ask = t.page.getByRole("dialog", { name: "Lagre endringene?" });
     await ask.waitFor();

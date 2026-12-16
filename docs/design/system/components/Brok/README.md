@@ -2,7 +2,7 @@ Kode: ui/src/design/components.css, ui/src/components/cas/CalculatorPanel.tsx, u
 
 # Brok
 
-Stablet brøk med vannrett brøkstrek. Den eneste måten å vise en brøk på i SkoleCAS.
+Stablet brøk med vannrett brøkstrek. Den eneste måten å vise en brøk på i Setika.
 
 - Vist matematikk (CAS-svar, formler, regneark) lages som MathML i `ui/src/components/common/Formula.tsx` og settes av nettleseren i `matte`. Der stables brøker av MathML selv.
 - `.brok` er for markup vi skriver selv, og brukes på kalkulatorens taster og i kalkulatorhistorikken: `<span class="brok"><span>teller</span><span>nevner</span></span>` inne i `.mat`. Den fungerer i eksponenter (`sup .brok` blir mindre) og på taster (`.kalk-tast .brok`).

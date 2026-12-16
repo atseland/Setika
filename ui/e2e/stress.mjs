@@ -46,7 +46,7 @@ const files = (wanted.length ? all.filter((name) => wanted.includes(name)) : all
   join(here, name),
 );
 
-const logs = mkdtempSync(join(tmpdir(), "skolecas-stress-"));
+const logs = mkdtempSync(join(tmpdir(), "setika-stress-"));
 // Testserveren bygges én gang og kopieres unna, så andre cargo-bygg i samme mappe kan gå mens
 // testene gjør det. Testfilene arver miljøet.
 const built = buildServer();

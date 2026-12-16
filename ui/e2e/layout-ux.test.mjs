@@ -60,7 +60,7 @@ describe("Layout og navigasjon", () => {
     // Et langt filnavn er det trangeste tilfellet.
     await t.eval("a = 1");
     await t.rpc("test_set_dialog_path", {
-      name: "en ganske lang oppgave om andregradsfunksjoner.skcas",
+      name: "en ganske lang oppgave om andregradsfunksjoner.setika",
     });
     await t.page.keyboard.press("Control+s");
     if (WEB) {
@@ -364,7 +364,7 @@ describe("Layout og navigasjon", () => {
 
   it("kvitterer for lagring", async () => {
     await t.type("a = 1");
-    await t.rpc("test_set_dialog_path", { name: "kvittering.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "kvittering.setika" });
     await menu("Lagre");
     // Nedlastingen gir ikke navnet tilbake til dokumentet, så webappen kvitterer med «Uten navn».
     await t.page
@@ -468,10 +468,10 @@ describe("Layout og navigasjon", () => {
 
   it("grupperer arkivmenyen, viser hurtigtaster og skiller nylige filer", async () => {
     await t.type("a = 1");
-    await t.rpc("test_set_dialog_path", { name: "oppg1.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "oppg1.setika" });
     await menu("Lagre");
     // Webappen har ingen nylige filer (docs/webapp.md), og nedlastingen gir ikke navnet tilbake.
-    if (!WEB) await t.until(async () => (await t.page.title()) === "oppg1 – SkoleCAS", "lagringen");
+    if (!WEB) await t.until(async () => (await t.page.title()) === "oppg1 – Setika", "lagringen");
     await t.press(t.page.getByRole("button", { name: /^Arkiv:/ }));
     const items = t.page.getByRole("menu", { name: "Arkiv" });
     assert.ok((await items.getByRole("separator").count()) >= (WEB ? 2 : 3)); // «Egne verktøy» er koblet ut (CUSTOM_TOOLS_ENABLED)

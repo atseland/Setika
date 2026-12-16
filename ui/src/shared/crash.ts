@@ -4,14 +4,14 @@ import { invoke } from "@tauri-apps/api/core";
 
 // Står her og ikke i ordlistene: det er kanskje nettopp de som ikke lot seg laste.
 const FAILED: Record<string, string> = {
-  nb: "SkoleCAS kunne ikke starte grensesnittet.",
-  nn: "SkoleCAS kunne ikkje starte grensesnittet.",
-  en: "SkoleCAS could not start the user interface.",
+  nb: "Setika kunne ikke starte grensesnittet.",
+  nn: "Setika kunne ikkje starte grensesnittet.",
+  en: "Setika could not start the user interface.",
 };
 
 function startupFailed() {
   try {
-    return FAILED[localStorage.getItem("skolecas.language") ?? "nb"] ?? FAILED.nb;
+    return FAILED[localStorage.getItem("setika.language") ?? "nb"] ?? FAILED.nb;
   } catch {
     return FAILED.nb;
   }

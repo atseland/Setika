@@ -1,4 +1,4 @@
-// Dialogene for innstillinger, egenskaper, eksport, utskrift, eksamensmodus og «Om SkoleCAS».
+// Dialogene for innstillinger, egenskaper, eksport, utskrift, eksamensmodus og «Om Setika».
 import { lazy, Match, Show, Loading, Switch } from "solid-js";
 import { dialog, setDialog } from "../../state/commands";
 import { closeProperties, propertiesFor, renaming, setRenaming } from "../../state/selection";

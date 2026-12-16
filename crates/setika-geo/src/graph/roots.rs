@@ -1,0 +1,296 @@
+//! Nullpunkter og topp- og bunnpunkter med eksakt løsning først, og kontroll av knekkpunkter.
+
+use super::answer::{Answer, shared};
+use super::features::{intersection_answer, intersections, straight};
+use super::source::{Graph, body, graph, is_graph, piecewise};
+use crate::construction::State;
+use crate::expression::GeoEnv;
+use crate::geom::Point2;
+use crate::search;
+use crate::{Definition, ObjectId, ObjectKind};
+use setika_cas::{PointKind, Wanted};
+use setika_expr::{BinaryOp, Expr, Piece, is_builtin_function, pieces};
+
+/// Intervallet et søk er begrenset til: `None` for hele tallinja.
+pub(super) fn interval(from: f64, to: f64) -> Option<(f64, f64)> {
+    (from.is_finite() && to.is_finite()).then_some((from, to))
+}
+
+/// Definisjonene av punktene en grafkommando uten intervall finner akkurat nå.
+pub(crate) fn definitions(
+    state: &State,
+    kind: crate::command::Kind,
+    ids: &[ObjectId],
+    from: f64,
+    to: f64,
+) -> Vec<Definition> {
+    use crate::command::Kind;
+    let found = match (kind, ids) {
+        (Kind::Roots, &[object]) => root_points(state, object, from, to).len(),
+        (Kind::Extrema, &[object]) => extremum_points(state, object, from, to).len(),
+        (Kind::Intersections, &[a, b]) => {
+            let (a, b) = graph_first(state, a, b);
+            intersections(state, a, b, from, to).len()
+        }
+        _ => 0,
+    };
+    (0..found).filter_map(|index| definition(state, kind, ids, index, (from, to))).collect()
+}
+
+fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) {
+    if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
+}
+
+/// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt? Det kan gjelde bare
+/// én gren, eller bare der begge er definert (`x` og `x²/x`); se [`coincide`] for hele grafen.
+pub(crate) fn overlap(state: &State, a: ObjectId, b: ObjectId) -> bool {
+    let (a, b) = graph_first(state, a, b);
+    let (from, to) = search::WHOLE_LINE;
+    intersection_answer(state, a, b, from, to).everywhere
+}
+
+/// Er grafene `a` og `b` bevist like, med samme definisjonsmengde (runde 2)? Begge må være én
+/// forskrift uten vilkår, bevist definert for alle `x`, og motoren må ha vist at differansen er
+/// null overalt. Er noe av dette usikkert, er svaret `false`.
+pub(crate) fn coincide(state: &State, a: ObjectId, b: ObjectId) -> bool {
+    let everywhere =
+        |id| plain_body(state, id).is_some_and(|e| setika_cas::defined_everywhere(&e, "x"));
+    everywhere(a) && everywhere(b) && overlap(state, a, b)
+}
+
+/// Forskriften til grafen i `x` med navnene satt inn, når den er én forskrift uten vilkår eller
+/// oppgitt definisjonsmengde og ikke kaller andre egne funksjoner (deres hull ville ikke synes).
+fn plain_body(state: &State, id: ObjectId) -> Option<Expr> {
+    let object = state.objects.get(&id)?;
+    if let Some(Expr::Assign { pieces, .. }) = object.effective_expr()
+        && pieces.iter().any(|p| p.condition.is_some())
+    {
+        return None;
+    }
+    let (body, var) = body(object)?;
+    let lookup = crate::symbolic::StateLookup(state);
+    let expanded = rename(&crate::symbolic::expand(body, &lookup).ok()?, var, "x");
+    let foreign = |e: &Expr| matches!(e, Expr::Call { name, .. } if !is_builtin_function(name));
+    let plain = expanded.free_symbols().iter().all(|s| s == "x") && !contains(&expanded, &foreign);
+    plain.then_some(expanded)
+}
+
+/// Finnes et deluttrykk som oppfyller `test`?
+fn contains(expr: &Expr, test: &dyn Fn(&Expr) -> bool) -> bool {
+    test(expr) || expr.children().into_iter().any(|c| contains(c, test))
+}
+
+/// Definisjonen av løsning nr. `index` av en grafkommando, enten den finnes akkurat nå eller ikke.
+pub(crate) fn definition(
+    state: &State,
+    kind: crate::command::Kind,
+    ids: &[ObjectId],
+    index: usize,
+    (from, to): (f64, f64),
+) -> Option<Definition> {
+    use crate::command::Kind;
+    Some(match (kind, ids) {
+        (Kind::Roots, &[object]) => Definition::Root { object, index, from, to },
+        (Kind::Extrema, &[object]) => Definition::Extremum { object, index, from, to },
+        (Kind::Intersections, &[a, b]) => {
+            let (a, b) = graph_first(state, a, b);
+            Definition::GraphIntersection { a, b, index, from, to }
+        }
+        _ => return None,
+    })
+}
+
+/// Grafen som uttrykk den symbolske motoren forstår: navnet på en funksjon (da følger
+/// definisjonsmengden med), likningens høyreside, eller en rett linje.
+fn reference(state: &State, id: ObjectId) -> Option<Expr> {
+    let object = state.objects.get(&id)?;
+    match graph(state, id)? {
+        Graph::Straight { slope, intercept } => straight(slope, intercept),
+        Graph::Body { .. } if object.kind == ObjectKind::Function => {
+            Some(Expr::symbol(object.name.clone()))
+        }
+        Graph::Body { body, .. } => Some(body.clone()),
+        // Hver bit har sin egen spørring ([`targets`]).
+        Graph::Piecewise { .. } => None,
+    }
+}
+
+/// Spørringene som til sammen gir punktene til grafen: én per bit av en delt forskrift (bitens
+/// betingelse følger med som definisjonsmengde), ellers én.
+fn targets(state: &State, id: ObjectId) -> Vec<Expr> {
+    let Some(object) = state.objects.get(&id) else { return Vec::new() };
+    match piecewise(object) {
+        Some((var, pieces)) => pieces
+            .iter()
+            .map(|piece| Expr::Assign {
+                name: object.name.clone(),
+                params: Some(vec![var.to_owned()]),
+                pieces: vec![piece.clone()],
+            })
+            .collect(),
+        None => reference(state, id).into_iter().collect(),
+    }
+}
+
+/// `expr` med symbolet `from` byttet ut med `to`.
+fn rename(expr: &Expr, from: &str, to: &str) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s == from => Expr::symbol(to),
+        other => other.map_children(|e| rename(e, from, to)),
+    }
+}
+
+/// Én gren av verdien i `x`: uttrykket og betingelsen det gjelder under.
+pub(super) struct Branch {
+    pub(super) value: Expr,
+    pub(super) condition: Option<Expr>,
+}
+
+/// Grenene til grafen som verdi i `x`: bitene av en delt forskrift, ellers `f(x)`.
+pub(super) fn branches(state: &State, id: ObjectId) -> Vec<Branch> {
+    let Some(object) = state.objects.get(&id) else { return Vec::new() };
+    match piecewise(object) {
+        Some((var, pieces)) => pieces
+            .iter()
+            .map(|piece| Branch {
+                value: rename(&piece.value, var, "x"),
+                condition: piece.condition.as_ref().map(|c| rename(c, var, "x")),
+            })
+            .collect(),
+        None => value_in_x(state, id)
+            .map(|value| Branch { value, condition: None })
+            .into_iter()
+            .collect(),
+    }
+}
+
+/// Forskjellen mellom to grener som spørring: med betingelsene som definisjonsmengde når det er noen.
+pub(super) fn difference(a: &Branch, b: &Branch) -> Expr {
+    let value = Expr::binary(BinaryOp::Sub, a.value.clone(), b.value.clone());
+    let condition = match (&a.condition, &b.condition) {
+        (Some(x), Some(y)) => Some(Expr::binary(BinaryOp::And, x.clone(), y.clone())),
+        (Some(c), None) | (None, Some(c)) => Some(c.clone()),
+        (None, None) => None,
+    };
+    match condition {
+        None => value,
+        Some(c) => Expr::Assign {
+            name: "h".to_owned(),
+            params: Some(vec!["x".to_owned()]),
+            pieces: vec![Piece::new(value, Some(c))],
+        },
+    }
+}
+
+/// Som [`reference`], men som verdien i `x`: `f(x)`, så en differanse av to grafer kan skrives.
+fn value_in_x(state: &State, id: ObjectId) -> Option<Expr> {
+    let object = state.objects.get(&id)?;
+    match graph(state, id)? {
+        Graph::Body { .. } if object.kind == ObjectKind::Function => {
+            Some(Expr::call(object.name.clone(), vec![Expr::symbol("x")]))
+        }
+        _ => reference(state, id),
+    }
+}
+
+/// Nullpunktene til grafen i `[from, to]`, eller på hele tallinja.
+pub(crate) fn root_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    roots(state, id, from, to).points
+}
+
+pub(crate) fn roots(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
+    shared(&state.notes, (0, id, None, from.to_bits(), to.to_bits()), || {
+        let targets = targets(state, id);
+        if targets.is_empty() {
+            return Answer::of(Vec::new());
+        }
+        let found = targets.into_iter().map(|target| {
+            search::points(state, Wanted::Roots, target, interval(from, to))
+                .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |_| 0.0))
+        });
+        Answer::together(found)
+    })
+}
+
+/// Ekstremalpunktene til grafen i `[from, to]`, eller på hele tallinja.
+pub(crate) fn extremum_points(state: &State, id: ObjectId, from: f64, to: f64) -> Vec<Point2> {
+    extrema(state, id, from, to).points
+}
+
+/// Topp- og bunnpunktene, med typen til hvert.
+pub(crate) fn extrema(state: &State, id: ObjectId, from: f64, to: f64) -> Answer {
+    shared(&state.notes, (1, id, None, from.to_bits(), to.to_bits()), || {
+        // En rett linje har ingen; motoren svarer ikke på det.
+        let g = graph(state, id);
+        if !matches!(g, Some(Graph::Body { .. } | Graph::Piecewise { .. })) {
+            return Answer::of(Vec::new());
+        }
+        let found = targets(state, id).into_iter().map(|target| {
+            search::points(state, Wanted::Extrema, target, interval(from, to))
+                .map_or_else(Answer::of_none, |found| Answer::from_engine(&found, |p| p.y))
+        });
+        let answer = Answer::together(found);
+        match g {
+            Some(Graph::Piecewise { var, pieces }) => {
+                knots_rechecked(state, var, pieces, answer, interval(from, to))
+            }
+            _ => answer,
+        }
+    })
+}
+
+/// Hver bit gir bare indre punkter. Sjekk skjøtene mot hele funksjonen.
+fn knots_rechecked(
+    state: &State,
+    var: &str,
+    pieces: &[Piece],
+    answer: Answer,
+    range: Option<(f64, f64)>,
+) -> Answer {
+    let env = GeoEnv::new(state);
+    let g = Graph::Piecewise { var, pieces };
+    let knots: Vec<f64> = pieces
+        .iter()
+        .filter_map(|p| pieces::span(p, var, &env))
+        .flat_map(|s| s.finite_ends())
+        .map(|(x, _)| x)
+        .collect();
+    let mut seams = Answer::default();
+    for x in knots {
+        if range.is_some_and(|(a, b)| x < a || x > b) {
+            continue;
+        }
+        if let Some(kind) = knot_kind(&|t| g.at(&env, t), x) {
+            seams.points.push(Point2::new(x, g.at(&env, x)));
+            seams.kinds.push(Some(kind));
+        }
+    }
+    Answer::together([answer, seams])
+}
+
+pub(crate) fn knot_kind(f: &dyn Fn(f64) -> f64, x: f64) -> Option<PointKind> {
+    let h = 1e-5 * x.abs().max(1.0);
+    let middle = f(x);
+    if !middle.is_finite() {
+        return None;
+    }
+    let tolerance = 16.0 * f64::EPSILON * middle.abs();
+    // Ved f.eks. 1+x^4 rundes begge naboverdiene til 1 på første forsøk.
+    // Øk avstanden bare mens ingen av sidene kan skilles fra midten.
+    for step in [h, 10. * h, 100. * h] {
+        let sides = [f(x - step), f(x + step)];
+        if !sides.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        if sides.iter().all(|v| middle > v + tolerance) {
+            return Some(PointKind::Maximum);
+        }
+        if sides.iter().all(|v| middle < v - tolerance) {
+            return Some(PointKind::Minimum);
+        }
+        if sides.iter().any(|v| (v - middle).abs() > tolerance) {
+            break;
+        }
+    }
+    None
+}

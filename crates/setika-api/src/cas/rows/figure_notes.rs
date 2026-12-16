@@ -1,0 +1,195 @@
+//! Det figuren sier om en rad: glidere som mangler, forklaringen når en kommando får feil argumenter, og
+//! «Fra figuren: …». Eier ikke tegningen av raden (`sync`).
+
+use super::above::Above;
+use super::locals::Locals;
+use super::row::Row;
+use super::row_sliders::{make_sliders, undefined_in};
+use super::source::graphics_source;
+use super::sync::may_draw;
+use crate::ErrorDto;
+use crate::cas::engine::SymbolicCas;
+use setika_expr::Expr;
+use setika_expr::Message;
+use setika_expr::commands::{self};
+use setika_expr::msg;
+use setika_geo::Sliders;
+use setika_geo::{Construction, GeoError, ObjectKind};
+use std::collections::BTreeSet;
+
+/// Navnene som må bli glidere før rad `row` kan vises, eller før objektet til en vist rad som er
+/// skrevet om (`f(x) = a x^2`), kan følge teksten. Glidere lages ikke ved Enter (brukerens valg
+/// S1, `SLIDERS_ON_ENTER`), så raden spør med «Lag glidere». Visningen prøves på en kopi av
+/// konstruksjonen (`trial`, laget første gang den trengs), og bare når raden har et navn som
+/// ikke er definert.
+pub(super) fn wanted_sliders(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    locals: &Locals,
+    // Det raden ser av radene over, og etter alle radene, når utregningen har det.
+    known: Option<(&Locals, &Locals)>,
+    trial: &mut Option<Construction>,
+) -> Option<Vec<String>> {
+    let saved = &rows[row - 1];
+    let expr = c.parse_over(&locals.figure, &saved.input).ok()?;
+    let params: BTreeSet<&String> = match &expr {
+        Expr::Assign { params: Some(p), .. } => p.iter().collect(),
+        _ => BTreeSet::new(),
+    };
+    let unknown = expr.free_symbols().into_iter().any(|n| {
+        !matches!(n.as_str(), "x" | "y" | "z")
+            && !params.contains(&n)
+            && !locals.contains_key(n.as_str())
+            && c.find(&n).is_none()
+    });
+    if !unknown {
+        return None;
+    }
+    let above = known.map(|(before, end)| Above::new(rows, c, before.clone(), end.clone()));
+    if !may_draw(saved, row, rows, c, above.as_ref()) {
+        return None;
+    }
+    let copy = trial.get_or_insert_with(|| c.clone());
+    let names = undefined_in(copy, rows, row, above.as_ref());
+    if names.is_empty() {
+        return Some(names);
+    }
+    // Knappen tilbys bare på en rad som selv tegner noe som avhenger av navnene (G1): en rad som
+    // `f(1/k)` svarer symbolsk, og tegner ingenting. Prøves som «Lag glidere» på kopien.
+    let mut rows = rows.to_vec();
+    let mut draws = false;
+    let _ = copy.transaction(|copy| {
+        make_sliders(copy, &mut rows, row, &names)?;
+        draws = rows[row - 1].object(copy).is_some_and(crate::cas::rows::drawable);
+        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+    });
+    Some(if draws { names } else { Vec::new() })
+}
+
+/// Lot motoren raden stå uregnet: det samme uttrykket, eller samme kommando med navnene satt inn
+/// (`Skjæring(f, g)` blir `Skjæring(x^2, x^2)`, L3-C-8)?
+pub(super) fn left_as_written(result: Option<&Expr>, full: &Expr) -> bool {
+    // `A := Skjæring(f, g)`: kallet teller, ikke navnet foran.
+    fn bare(e: &Expr) -> &Expr {
+        match e {
+            Expr::Assign { params: None, .. } => e.assigned_value().unwrap_or(e),
+            other => other,
+        }
+    }
+    match (result.map(bare), bare(full)) {
+        (Some(Expr::Call { name: a, .. }), Expr::Call { name: b, .. }) => a == b,
+        (result, full) => result == Some(full),
+    }
+}
+
+/// Forklaringen figuren gir når en konstruksjonskommando får argumenter den ikke kan bruke
+/// (`Midtpunkt(A, 3, 4)`, `Skjæring(a, y = x)`, `Normal(1, 2)`). Motoren
+/// har da bare en uklar feil (`cas.notPoint`) eller lar kallet stå uregnet. Kallet prøves på en
+/// kopi av konstruksjonen (`trial`), som rulles tilbake. `None` når figuren godtar kallet, eller
+/// feilen ikke forklarer argumentene (et navn som ikke er definert, gir «Lag glidere»).
+pub(super) fn figure_refusal(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    full: &Expr,
+    trial: &mut Option<Construction>,
+) -> Option<Message> {
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
+        other => other,
+    };
+    let Expr::Call { name, .. } = value else { return None };
+    let call = name.as_str();
+    if !commands::named(name).any(|r| r.owner() != commands::Owner::Cas) {
+        return None;
+    }
+    let expr = graphics_source(rows, row, c).ok()?;
+    let copy = trial.get_or_insert_with(|| c.clone());
+    match copy.try_out(|copy| copy.input_with(expr, Sliders::Reject))? {
+        e @ (GeoError::Arguments { .. } | GeoError::WrongType { .. }) => Some(e.message()),
+        GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
+            Some(m)
+        }
+        // `Skjæring(f, g)` uten skjæringspunkter: raden sto uregnet uten melding (E34 (4)).
+        // Forslag fra implementereren: en feilkode i stedet for `{}`, siden kallet lager et objekt.
+        GeoError::InvalidDefinition(m)
+            if m.is("geo.noPoints") && commands::named(call).any(|r| is_intersection(&r.op)) =>
+        {
+            Some(msg!("row.noCrossing"))
+        }
+        // Det numeriske søket fant ingenting i utsnittet: forklaringen står som den er, med radens
+        // egen innledning.
+        GeoError::InvalidDefinition(m)
+            if m.is("geo.noGraphIntersections")
+                || m.is("geo.incompleteSearch")
+                || m.is("geo.noPointsInSearch") =>
+        {
+            Some(msg!("row.noPoints", reason = m))
+        }
+        // `Boksplott(3)`: uten melding sto kallet uregnet (A6).
+        GeoError::InvalidExpression(m) if m.is("geo.listRequired") => Some(msg!("list.required")),
+        _ => None,
+    }
+}
+
+fn is_intersection(op: &commands::Op) -> bool {
+    matches!(op, commands::Op::Construction { tag: "Intersection" | "GraphIntersection", .. })
+}
+
+/// Gliderne raden bruker uten å eie dem: navn i raden som ikke er definert i en tidligere rad,
+/// og som er en glider i figuren.
+pub(super) fn used_sliders(
+    saved: &Row,
+    expr: &Expr,
+    c: &Construction,
+    locals: &Locals,
+) -> Vec<u64> {
+    let own = saved.graphics;
+    let params: BTreeSet<&String> = match expr {
+        Expr::Assign { params: Some(p), .. } => p.iter().collect(),
+        _ => BTreeSet::new(),
+    };
+    expr.free_symbols()
+        .iter()
+        // Gliderne står i rader over (H1), så også navn definert over gjelder, men ikke en glider
+        // raden selv eller en rad under eier.
+        .filter(|n| !params.contains(n) && !locals.is_below(n.as_str()))
+        .filter_map(|n| c.find(n))
+        .filter(|id| Some(*id) != own)
+        .filter(|id| c.get(*id).is_some_and(|o| o.slider.is_some()))
+        .map(|id| id.0)
+        .collect()
+}
+
+/// «Fra figuren: a = 1, f(x) = x²»: tall med verdi, funksjoner med definisjon og andre objekter
+/// med navn. `None` når raden ikke bruker noe fra figuren.
+pub(super) fn figure_message(
+    c: &Construction,
+    cas: &SymbolicCas,
+    names: &BTreeSet<String>,
+) -> Option<ErrorDto> {
+    let entries: Vec<Message> = names
+        .iter()
+        .filter_map(|name| {
+            let object = c.get(c.find(name)?)?;
+            let dto = crate::object::dto(c, object, cas);
+            let (text, latex) = match object.kind {
+                // Et tall skrevet rett ut («a = 1») har definisjonen som verdi.
+                ObjectKind::Number | ObjectKind::Angle => {
+                    match dto.decimal_value.or(dto.exact_value) {
+                        Some(value) => (
+                            format!("{name} = {}", value.text),
+                            format!("{name} = {}", value.latex),
+                        ),
+                        None => (dto.text, dto.latex),
+                    }
+                }
+                ObjectKind::Function => (dto.text, dto.latex),
+                _ => (name.clone(), name.clone()),
+            };
+            Some(msg!("math.value", text = text).with("latex", latex))
+        })
+        .collect();
+    (!entries.is_empty()).then(|| msg!("cas.fromFigure", names = entries).into())
+}

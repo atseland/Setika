@@ -1,6 +1,6 @@
 // Veien til motoren, en av tre: Tauri-kommandoer i appen, WebAssembly i en Web Worker i webappen
 // (`pnpm build:web`, `web/engine.ts`), og ellers HTTP mot testserveren
-// (crates/skolecas-api/examples/e2e_server.rs).
+// (crates/setika-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "../generated/contract";
@@ -39,7 +39,7 @@ export const cancelCalculation = (request: number): Promise<void> =>
     ? web.then((engine) => engine.webCancel(request))
     : invoke<void>("cancel_calculation", { request });
 
-// Grunnlaget for `window.__skolecasIdle()`, som nettlesertestene venter på: antall kall og
+// Grunnlaget for `window.__setikaIdle()`, som nettlesertestene venter på: antall kall og
 // utsatte sendinger som er underveis, og hvor mange som noen gang er startet.
 let busy = 0;
 let started = 0;
@@ -67,7 +67,7 @@ export const idle = async () => {
     if (busy === 0 && started === before) return;
   }
 };
-if (!inApp) Object.assign(window, { __skolecasIdle: idle });
+if (!inApp) Object.assign(window, { __setikaIdle: idle });
 
 /**
  * Kan noe gå tapt om webappen lukkes nå: noe ulagret i motoren, eller et kall eller en utsatt
@@ -109,7 +109,7 @@ export const orphanDismiss = () => loaded?.webOrphanDismiss();
  * seg, så her sendes neste kommando først når den forrige er besvart. */
 const posts = serial();
 
-/** Motorens svar på en kommando som fikk panic (crates/skolecas-api/src/guard.rs). */
+/** Motorens svar på en kommando som fikk panic (crates/setika-api/src/guard.rs). */
 
 /** Kallet ble stoppet av en feil i motoren. Den har ryddet opp og tar imot nye kommandoer. */
 export class EngineCrashed {
@@ -230,8 +230,8 @@ function post<T>(command: Command, args: object): Promise<T> {
 if (web) {
   void web.then((engine) => engine.onLost(() => crashed()));
   Object.assign(window, {
-    __skolecasCancel: cancelCalculation,
-    __skolecasRpc: (command: Command, args: object = {}) => {
+    __setikaCancel: cancelCalculation,
+    __setikaRpc: (command: Command, args: object = {}) => {
       const done = track();
       const reply = raw(command, args).then((text) => JSON.parse(text) as unknown);
       void reply.then(done, done);
@@ -350,15 +350,15 @@ let hostFailed = (reason: unknown) => console.error(reason);
 /** `handler` kalles hvis grensesnittet ikke får abonnert på en hendelse fra skallet. */
 export const onHostFailure = (handler: (reason: unknown) => void) => void (hostFailed = handler);
 
-/** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `skolecas:<navn>`. */
+/** Hendelser fra skallet. I nettleseren kommer de som DOM-hendelsen `setika:<navn>`. */
 export function onHost<T>(
   event: "close-requested" | "menu" | "open-file",
   handler: (payload: T) => void,
 ) {
   if (!inApp) {
     const forward = (e: Event) => handler((e as CustomEvent<T>).detail);
-    window.addEventListener(`skolecas:${event}`, forward);
-    return () => window.removeEventListener(`skolecas:${event}`, forward);
+    window.addEventListener(`setika:${event}`, forward);
+    return () => window.removeEventListener(`setika:${event}`, forward);
   }
   // Uten abonnementet kommer f.eks. aldri spørsmålet ved lukking; det må brukeren få vite.
   const stop = listen<T>(event, (e) => handler(e.payload)).catch((reason: unknown) => {

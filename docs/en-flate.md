@@ -93,7 +93,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
 - **Skjulte navn kan ikke skrives (V21, agentens forslag, W42).** `names_row_slider` i geo avgjør det: tekst
   eleven skriver (CAS-raden, egenskapsfeltene og andre felt gjennom `Construction::parse`) gir
   `unknownName` når den bruker eller definerer `a_r1`, egne verktøy tar det ikke som argument
-  (`find_written`), og en celle (`#NAVN?`, `CellEnv` i `skolecas-geo/sheet.rs`) og `%a_r1` i en tekst
+  (`find_written`), og en celle (`#NAVN?`, `CellEnv` i `setika-geo/sheet.rs`) og `%a_r1` i en tekst
   leser det som ukjent.
   Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei
   til figuren utenom «Send til grafikk», som lager navn uten understrek. En radglider kan heller ikke
@@ -181,7 +181,7 @@ Orkestratorens valg:
     4. **Orkestratorens tolkning:** inne i kommandoer (`Løs(x = 2)`, `Hvis(a = 5, 1, 2)`) betyr
        `=` det samme som før. Parseren hadde `==` fra før som synonym for `=` (`Tok::EqEq`), også
        inne i kommandoer, og det er uendret; bare øverst i en CAS-rad betyr `==` sjekk
-       (`skolecas_expr::top_level_equality`). Det finnes ikke to veier: samme `Expr::Equation`.
+       (`setika_expr::top_level_equality`). Det finnes ikke to veier: samme `Expr::Equation`.
     5. **Agentens forslag:** `==` med frie symboler (`x^2 == 4`, `(x+1)^2 == x^2 + 2x + 1`) svarer
        som `=` gjør i dag (løsning eller likning, ikke sann/usann); det finnes ingen ny logikk for
        «identisk likhet». Sjekken er `sann`/`usann` når begge sider er tall etter innsetting.
@@ -248,7 +248,7 @@ Maks tre byggende agenter samtidig. Filer med én eier per bølge.
 |---|---|---|
 | 0 | **0M motor:** V1–V6, Å1, Å2, Å4, Å6, Å7, A3 | `crates/` (rader, adopt, cas/rows, session) |
 | 0 | **0U UI-oppdeling:** `components/cas/CasPanel.tsx` deles i rad-, verktøy- og loggkomponenter uten endret oppførsel; e2e-harness får hjelpere for CAS-flaten | `ui/src/components/cas/Cas*`, `ui/e2e/harness.mjs` |
-| 0b | **0R hvert objekt har en rad:** Python, regneark, tastaturvalg (app i RPC), egne verktøy, ett sted i `Session` | `crates/skolecas-api/src/session/`, RPC-kontrakt |
+| 0b | **0R hvert objekt har en rad:** Python, regneark, tastaturvalg (app i RPC), egne verktøy, ett sted i `Session` | `crates/setika-api/src/session/`, RPC-kontrakt |
 | 1 | **1V verktøy:** alle planverktøy i CAS-flaten med varianter, Alle verktøy, egne verktøy, festet/nylig, taster 1–6, Steg for steg | `ToolColumn`, `AllTools`, `toolbox/geometryTools.ts`, `components/view/GraphicsView.tsx` |
 | 1 | **1R radfunksjoner:** glider som kan dras i raden, egenskaper (farge, stil, lag osv.), gi nytt navn, dupliser, analyse, søk-notater, verditabell | CAS-radkomponentene fra 0U, `components/settings/SettingsProperties.tsx`, `components/sheet/TablePanel.tsx` |
 | 2 | **2F fjern fanene:** `SubApp`/`APPS`, `PRESETS`, panel `algebra`, i18n, innstillinger, Header; e2e flyttes til CAS-flaten | `state/layout.ts`, `settings.rs`, `model.rs`, `ui/e2e/` |

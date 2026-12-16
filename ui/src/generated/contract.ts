@@ -1,5 +1,5 @@
-// GENERERT fra Rust av crates/skolecas-api/tests/contract. Ikke rediger.
-// Oppdater med: UPDATE_TS=1 cargo test -p skolecas-api --test contract
+// GENERERT fra Rust av crates/setika-api/tests/contract. Ikke rediger.
+// Oppdater med: UPDATE_TS=1 cargo test -p setika-api --test contract
 
 /** Alle kommandoene grensesnittet kan sende. */
 export type Command =
@@ -213,7 +213,7 @@ export const FILE_READS: readonly Command[] = [
   "sheet_import_csv",
   "python_open_file",
 ];
-/** Den største filen en filkommando leser (`.skcas`); webappen leser aldri mer enn dette pluss én byte av en valgt fil, så motoren ser at den er for stor. */
+/** Den største filen en filkommando leser (`.setika`); webappen leser aldri mer enn dette pluss én byte av en valgt fil, så motoren ser at den er for stor. */
 export const MAX_FILE_BYTES = 41943040;
 
 export const SHEET_CHART_TYPES = [

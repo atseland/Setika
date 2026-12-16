@@ -88,7 +88,7 @@ export default function App() {
   createEffect(
     () => {
       const { name } = documentState();
-      return `${name ?? t("document.untitled")}${documentDirty() ? " •" : ""} – SkoleCAS`;
+      return `${name ?? t("document.untitled")}${documentDirty() ? " •" : ""} – Setika`;
     },
     (title) => {
       document.title = title;

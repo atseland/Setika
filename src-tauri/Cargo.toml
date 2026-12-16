@@ -1,13 +1,13 @@
 [package]
-name = "skolecas-app"
-description = "SkoleCAS – matematikk for skolen"
+name = "setika-app"
+description = "Setika – matematikk for skolen"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-name = "skolecas_app_lib"
+name = "setika_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -28,7 +28,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 serde.workspace = true
 serde_json.workspace = true
-skolecas-api.workspace = true
+setika-api.workspace = true
 # Den private mappen PDF-utskriften går til (`src/pdf.rs`).
 tempfile = "3"
 
@@ -53,12 +53,12 @@ webkit2gtk = "3.1"
 
 [dev-dependencies]
 # Testene av lukking starter eksamen; eksamensmodus er ellers avskrudd (se `contract::EXAM_MODE_ENABLED`).
-skolecas-api = { workspace = true, features = ["exam-testing"] }
+setika-api = { workspace = true, features = ["exam-testing"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 # e2e mot den ekte appen: WebDriver-server i prosessen (starter bare når `TAURI_WEBDRIVER_PORT` er
-# satt), midlertidig datamappe (`SKOLECAS_E2E_TEMP_DATA`) og bakgrunnsmodus (`SKOLECAS_E2E_BACKGROUND`),
+# satt), midlertidig datamappe (`SETIKA_E2E_TEMP_DATA`) og bakgrunnsmodus (`SETIKA_E2E_BACKGROUND`),
 # se `selftest.rs`. Bare for debug-bygg, se `lib.rs`.
 e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver"]
 

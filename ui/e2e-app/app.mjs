@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const WINDOWS = process.platform === "win32";
 export const BINARY =
   process.env.E2E_APP_BIN ||
-  path.resolve(here, `../../target/debug/skolecas-app-e2e${WINDOWS ? ".exe" : ""}`);
+  path.resolve(here, `../../target/debug/setika-app-e2e${WINDOWS ? ".exe" : ""}`);
 /** Tasten som markerer alt i et felt sammen med «a». */
 export const MOD = process.platform === "darwin" ? "Meta" : "Control";
 export const SHOTS = path.resolve(here, "skjermbilder");
@@ -185,7 +185,7 @@ export async function startApp({
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
-  const dir = mkdtempSync(path.join(tmpdir(), "skolecas-app-e2e-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
   const guard = guardLifetime(dir);
   let browser;
   let pid;
@@ -199,9 +199,9 @@ export async function startApp({
         embeddedPort: port,
         startTimeout,
         env: {
-          SKOLECAS_E2E_TEMP_DATA: dir,
+          SETIKA_E2E_TEMP_DATA: dir,
           // Uten fokus fra skrivebordet (E2E_APP_FOCUS=1 gir vanlig vindu).
-          SKOLECAS_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
+          SETIKA_E2E_BACKGROUND: process.env.E2E_APP_FOCUS === "1" ? "0" : "1",
           ...env,
         },
       },

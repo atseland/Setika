@@ -18,7 +18,7 @@ const ts = createRequire(join(ui, "package.json"))("typescript-api");
 const SKIPPED = ["i18n", "generated", "styles", "selftest"];
 
 /** Det samme på alle språk: appens navn, ord i inntastingsspråket og filendelser. */
-const NAMES = new Set(["SkoleCAS", "ans", "Skjæring", ".skverktøy"]);
+const NAMES = new Set(["Setika", "ans", "Skjæring", ".skverktøy"]);
 
 /** Tastenavn (`KeyboardEvent.key`) og plattformen, som er ett ord med stor forbokstav. */
 const KEYS = new Set([
@@ -188,7 +188,7 @@ describe("Tekst utenfor språkfilene", () => {
       import x from "./y";
       type K = "Løs";
       console.warn("Kunne ikke:", reason);
-      const a = <div class="panel-body scroll" aria-label={t("app.name")}>SkoleCAS</div>;
+      const a = <div class="panel-body scroll" aria-label={t("app.name")}>Setika</div>;
       const key = event.key === "Escape" ? "ctrl" : "";
     `;
     assert.deepEqual(hardcoded("x.tsx", source), []);

@@ -15,7 +15,7 @@ const cargo = spawnSync(
   [
     "build",
     "-p",
-    "skolecas-web",
+    "setika-web",
     "--target",
     "wasm32-unknown-unknown",
     "--profile",
@@ -30,11 +30,11 @@ let wasm;
 for (const line of cargo.stdout.split("\n")) {
   if (!line.startsWith("{")) continue;
   const message = JSON.parse(line);
-  if (message.reason !== "compiler-artifact" || message.target?.name !== "skolecas_web") continue;
+  if (message.reason !== "compiler-artifact" || message.target?.name !== "setika_web") continue;
   wasm = message.filenames.find((name) => name.endsWith(".wasm")) ?? wasm;
 }
 if (!wasm) {
-  console.error("fant ikke skolecas_web.wasm i utdata fra cargo");
+  console.error("fant ikke setika_web.wasm i utdata fra cargo");
   process.exit(1);
 }
 

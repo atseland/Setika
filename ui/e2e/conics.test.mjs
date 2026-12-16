@@ -91,9 +91,9 @@ describe("Kjeglesnitt og 3D", () => {
       const now = await camera();
       return now.every((v, i) => v !== home[i]) && now;
     }, "at kameraet snur");
-    await t.rpc("test_set_dialog_path", { name: "kamera.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "kamera.setika" });
     await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()) === "kamera – SkoleCAS", "lagringen");
+    await t.until(async () => (await t.page.title()) === "kamera – Setika", "lagringen");
     const saved = (await t.rpc("view_state")).camera;
     assert.ok(
       Math.abs(saved.azimuth - turned[0]) < 1e-3 && Math.abs(saved.half - turned[2]) < 1e-3,

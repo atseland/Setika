@@ -49,7 +49,7 @@ for target in ["aarch64-apple-darwin","x86_64-apple-darwin","x86_64-pc-windows-m
     data = json.loads(cargo("metadata", "--locked", "--format-version=1", "--filter-platform", target))
     packages = {p["id"]: p for p in data["packages"]}
     nodes = {n["id"]: n for n in data["resolve"]["nodes"]}
-    pending = [p for p in packages if packages[p]["name"] == "skolecas-app"]
+    pending = [p for p in packages if packages[p]["name"] == "setika-app"]
     walked = set()
     while pending:
         key = pending.pop()

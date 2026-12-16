@@ -1,0 +1,20 @@
+[package]
+name = "setika-geo"
+description = "Geometrikjerne"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+setika-expr.workspace = true
+setika-cas.workspace = true
+setika-num.workspace = true
+setika-sheet.workspace = true
+setika-space.workspace = true
+serde.workspace = true
+# Instant og SystemTime som også virker i WebAssembly (webappen); ellers std::time.
+web-time = "1.1.0"
+
+[lints]
+workspace = true

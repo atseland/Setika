@@ -1,5 +1,5 @@
 // Filer i webappen: filvelgeren og nedlastinger. Motoren leser og skriver bare det den får med
-// kallet (`crates/skolecas-doc/src/web_files.rs`).
+// kallet (`crates/setika-doc/src/web_files.rs`).
 import { MAX_FILE_BYTES, type Command } from "../generated/contract";
 import type { WebFile } from "./protocol";
 
@@ -8,7 +8,7 @@ import type { WebFile } from "./protocol";
  * (`src-tauri/src/policy.rs`). `unit/web-files.test.mjs` sjekker at alle er med.
  */
 export const ACCEPT: Partial<Record<Command, string>> = {
-  open: ".skcas",
+  open: ".setika",
   customtool_import: ".skverktøy",
   sheet_import_csv: ".csv,.tsv,.txt,.xlsx",
   python_open_file: ".py,.csv,.txt,.tsv,.json,.dat",
@@ -109,8 +109,8 @@ export const fileAccess = () =>
 
 /** Velgerne husker mappen under samme id, så Åpne og Lagre starter der eleven var sist. */
 const PICKER: Picker = {
-  id: "skolecas",
-  types: [{ accept: { "application/x-skolecas": [".skcas"] } }],
+  id: "setika",
+  types: [{ accept: { "application/x-setika": [".setika"] } }],
 };
 
 /**
@@ -182,14 +182,14 @@ export const carriesFiles = (transfer: DataTransfer | null) =>
   transfer?.types.includes("Files") === true;
 
 /**
- * Det første `.skcas`-dokumentet i et slipp (som `first_document` i `src-tauri/src/launch.rs`: flere
+ * Det første `.setika`-dokumentet i et slipp (som `first_document` i `src-tauri/src/launch.rs`: flere
  * filer gir den første), eller `null` når det ikke er noe. Må kalles mens slipphendelsen pågår:
  * nettleseren gir filene og håndtakene bare da. Med File System Access følger håndtaket med, så
  * Ctrl+S skriver tilbake til filen, som etter Åpne.
  */
 export function droppedDocument(transfer: DataTransfer): Promise<Dropped> | null {
   const items = [...transfer.items].filter((item) => item.kind === "file");
-  const item = items.find((i) => i.getAsFile()?.name.toLowerCase().endsWith(".skcas"));
+  const item = items.find((i) => i.getAsFile()?.name.toLowerCase().endsWith(".setika"));
   const file = item?.getAsFile();
   if (!item || !file) return null;
   const asked = fileAccess()

@@ -19,7 +19,7 @@ import { calmRevision, fail } from "../../state";
 import { reasonText } from "../../backend/transport";
 import DeliveryPages from "./DeliveryPages";
 
-/** Lengste tekst i et felt i toppteksten (`MAX_HEADER_CHARS` i skolecas-doc). */
+/** Lengste tekst i et felt i toppteksten (`MAX_HEADER_CHARS` i setika-doc). */
 const MAX_HEADER = 100;
 
 const FIELDS: [keyof DeliveryHeader, Key][] = [

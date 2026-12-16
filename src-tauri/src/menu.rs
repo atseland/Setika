@@ -5,16 +5,16 @@
 //! `quit_macos.rs`). Filvalgene sendes til grensesnittet, som
 //! spør om ulagrede endringer før noe byttes ut.
 
-use skolecas_api::Language;
+use setika_api::Language;
 #[cfg(any(target_os = "macos", test))]
-use skolecas_api::contract::MENU_ACTIONS;
+use setika_api::contract::MENU_ACTIONS;
 use tauri::{AppHandle, Builder, Wry};
 
 /// Tekstene i menylinjen.
 #[cfg(any(target_os = "macos", test))]
 #[derive(Debug, PartialEq, Eq)]
 struct Labels {
-    /// «Om SkoleCAS» øverst i appmenyen.
+    /// «Om Setika» øverst i appmenyen.
     about: &'static str,
     quit: &'static str,
     hide: &'static str,
@@ -46,7 +46,7 @@ const EXTRA: [(&str, &str); 3] = [
     (MENU_ACTIONS[5], "CmdOrCtrl+E"),
     (MENU_ACTIONS[6], "CmdOrCtrl+P"),
 ];
-/// «Om SkoleCAS»: samme visning som valget i Arkiv-menyen i vinduet. Ingen snarvei.
+/// «Om Setika»: samme visning som valget i Arkiv-menyen i vinduet. Ingen snarvei.
 #[cfg(any(target_os = "macos", test))]
 const ABOUT: &str = MENU_ACTIONS[7];
 
@@ -60,9 +60,9 @@ fn forwarded() -> impl Iterator<Item = &'static str> {
 fn labels(language: Language) -> Labels {
     let t = |nb, nn, en| language.pick(nb, nn, en);
     Labels {
-        about: t("Om SkoleCAS", "Om SkoleCAS", "About SkoleCAS"),
-        quit: t("Avslutt SkoleCAS", "Avslutt SkoleCAS", "Quit SkoleCAS"),
-        hide: t("Skjul SkoleCAS", "Gøym SkoleCAS", "Hide SkoleCAS"),
+        about: t("Om Setika", "Om Setika", "About Setika"),
+        quit: t("Avslutt Setika", "Avslutt Setika", "Quit Setika"),
+        hide: t("Skjul Setika", "Gøym Setika", "Hide Setika"),
         hide_others: t("Skjul andre", "Gøym andre", "Hide Others"),
         file: t("Arkiv", "Arkiv", "File"),
         edit: t("Rediger", "Rediger", "Edit"),
@@ -115,7 +115,7 @@ fn build(app: &AppHandle, language: Language) -> tauri::Result<tauri::menu::Menu
     let about = MenuItem::with_id(app, ABOUT, text.about, true, None::<&str>)?;
     let application = Submenu::with_items(
         app,
-        "SkoleCAS",
+        "Setika",
         true,
         &[
             &about,
@@ -218,13 +218,13 @@ mod tests {
         // Id-ene grensesnittet lytter etter.
         assert_eq!(FILE.map(|(id, _)| id), ["new", "open", "save", "saveAs"]);
         assert_eq!(EXTRA.map(|(id, _)| id), ["settings", "export", "print"]);
-        assert_eq!(labels(Language::Nb).about, "Om SkoleCAS");
-        assert_eq!(labels(Language::En).about, "About SkoleCAS");
+        assert_eq!(labels(Language::Nb).about, "Om Setika");
+        assert_eq!(labels(Language::En).about, "About Setika");
     }
 
     #[test]
     fn every_menu_action_reaches_the_interface() {
-        // Alt grensesnittet kan utføre, sendes videre, også «Om SkoleCAS».
+        // Alt grensesnittet kan utføre, sendes videre, også «Om Setika».
         assert_eq!(forwarded().collect::<Vec<_>>(), MENU_ACTIONS);
         assert_eq!(ABOUT, "about");
     }

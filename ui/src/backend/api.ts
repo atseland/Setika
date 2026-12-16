@@ -1,4 +1,4 @@
-// Kommandoene i crates/skolecas-api/src/rpc.rs. Typene genereres fra Rust (ui/src/generated).
+// Kommandoene i crates/setika-api/src/rpc.rs. Typene genereres fra Rust (ui/src/generated).
 import { call } from "./transport";
 import type {
   Viewport,

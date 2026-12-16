@@ -100,7 +100,7 @@ jobs:
       - run: pnpm -C ui install --frozen-lockfile
       - run: pnpm -C ui build
       - name: Build the test server
-        run: cargo build -p skolecas-api --example e2e_server --locked
+        run: cargo build -p setika-api --example e2e_server --locked
 
       - name: Install ${{ matrix.target.browser }}
         run: pnpm -C ui exec playwright-core install --with-deps ${{ matrix.target.browser }}

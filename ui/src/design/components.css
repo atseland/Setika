@@ -1,4 +1,4 @@
-/* SkoleCAS: appmønstre bygd på Lektor Seland-tokens */
+/* Setika: appmønstre bygd på Lektor Seland-tokens */
 .kropp { flex: 1 1 auto; display: flex; min-height: 0; }
 .kolonne { display: flex; flex-direction: column; min-height: 0; }
 .rad-flex { display: flex; align-items: center; gap: 8px; }

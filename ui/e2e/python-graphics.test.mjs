@@ -1,4 +1,4 @@
-// «Send til grafikk»: figurens linjer og punktsett blir objekter i SkoleCAS (python_to_graphics),
+// «Send til grafikk»: figurens linjer og punktsett blir objekter i Setika (python_to_graphics),
 // med ett angresteg, utsnittet fra plottet, uttynning over taket og oppdatering ved ny sending.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

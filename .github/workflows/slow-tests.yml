@@ -24,11 +24,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Full CAS fuzzing
-        run: cargo test --locked --release -p skolecas-cas --test fuzz -- --ignored
+        run: cargo test --locked --release -p setika-cas --test fuzz -- --ignored
       - name: Plot sampling timings
         if: '!cancelled()'
-        run: cargo test --locked --release -p skolecas-num --lib timing -- --ignored --nocapture
+        run: cargo test --locked --release -p setika-num --lib timing -- --ignored --nocapture
       # Ignoreres bare i debug-bygg, så her kjøres den uten flagg.
       - name: Surface meshing speed
         if: '!cancelled()'
-        run: cargo test --locked --release -p skolecas-space --test perf
+        run: cargo test --locked --release -p setika-space --test perf

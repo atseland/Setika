@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
     port: 1420,
     strictPort: true,
     headers: isolation,
-    // «Om SkoleCAS» leser NOTICE, LICENSE og lisensene fra repo-rota (se AboutDialog.tsx). Første
+    // «Om Setika» leser NOTICE, LICENSE og lisensene fra repo-rota (se AboutDialog.tsx). Første
     // oppføring er Vites standard, som `allow` ellers erstatter.
     fs: {
       allow: [

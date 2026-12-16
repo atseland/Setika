@@ -105,7 +105,7 @@ describe("Besvarelsen", () => {
       await answerError().waitFor();
       const text = await answerError().innerText();
       assert.doesNotMatch(text, /object/);
-      assert.match(text, /^Noe gikk galt i SkoleCAS/);
+      assert.match(text, /^Noe gikk galt i Setika/);
     } finally {
       await t.page.unrouteAll({ behavior: "wait" });
     }
@@ -120,16 +120,16 @@ describe("Besvarelsen", () => {
   it("svaret som ikke er sendt ennå, kommer med i fila som lagres", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await openPanel();
-    await t.rpc("test_set_dialog_path", { name: "svar.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "svar.setika" });
     const held = await holdAnswers();
     await field("a").click();
     await t.page.keyboard.type("Lagret svar");
     // Rett til lagring fra feltet; svaret er ennå ikke hos motoren.
     await t.page.keyboard.press("Control+s");
     await held.arrived();
-    assert.equal(existsSync(join(t.work, "svar.skcas")), false, "lagringen venter på svaret");
+    assert.equal(existsSync(join(t.work, "svar.setika")), false, "lagringen venter på svaret");
     held.release();
-    await t.until(async () => existsSync(join(t.work, "svar.skcas")), "fila");
+    await t.until(async () => existsSync(join(t.work, "svar.setika")), "fila");
     await t.until(async () => !(await t.rpc("document_state")).dirty, "lagret");
     // Fila åpnes i et nytt dokument; svaret i feltet kommer derfra, ikke fra økta.
     await t.page.unrouteAll({ behavior: "ignoreErrors" });
@@ -453,7 +453,7 @@ describe("Besvarelsen", () => {
       assert.ok(printed.includes(text), `${text} i PDF-en:\n${printed}`);
     }
 
-    await t.rpc("test_set_dialog_path", { name: "poster.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "poster.setika" });
     await t.rpc("save", { saveAs: true });
     await t.rpc("new_document", {});
     await t.until(async () => (await answered()).length === 0, "nytt dokument");

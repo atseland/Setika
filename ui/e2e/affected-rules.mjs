@@ -25,19 +25,19 @@ export const rules = [
   [/i18n|language/i, "language error-language"],
   [/graph|curve|draw/i, "graph-search"],
   [/generated\/|harness\.mjs|contract\.rs|tests\/contract\//i, "autocomplete"],
-  [/^crates\/skolecas-(cas|expr|num)\//, "cas numbers"],
-  // Gruppemappene i skolecas-api (mod.rs er bare modullister).
-  [/^crates\/skolecas-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
+  [/^crates\/setika-(cas|expr|num)\//, "cas numbers"],
+  // Gruppemappene i setika-api (mod.rs er bare modullister).
+  [/^crates\/setika-api\/src\/render\/mod\.rs$/, "graph-search conics space"],
   // Kommandoruten: alle kommandoer går gjennom `rpc.rs`.
-  [/^crates\/skolecas-api\/src\/rpc\.rs$/, "autocomplete space settings vis-alt"],
-  [/^crates\/skolecas-api\/src\/storage\/(mod|host)\.rs$/, "files document-state"],
+  [/^crates\/setika-api\/src\/rpc\.rs$/, "autocomplete space settings vis-alt"],
+  [/^crates\/setika-api\/src\/storage\/(mod|host)\.rs$/, "files document-state"],
   // Webappens dialoger (tilbud ved lukking, gjenoppretting etter krasj) og transportlaget som bærer dem.
   [
     /components\/app\/(TabRecovery|CloseOffer)Dialog|^ui\/src\/backend\/transport\.ts$/,
     "app files",
   ],
-  [/^crates\/skolecas-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
-  [/^crates\/skolecas-api\/src\/assignments\/mod\.rs$/, "tasks besvarelse shell"],
+  [/^crates\/setika-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
+  [/^crates\/setika-api\/src\/assignments\/mod\.rs$/, "tasks besvarelse shell"],
   [
     /^ui\/src\/(App\.|state\/(index|layout|content|held|snapshot|change|drag|animation|recovery|fail)\.|components\/app\/Workspace\.)/,
     "app layout-ux",

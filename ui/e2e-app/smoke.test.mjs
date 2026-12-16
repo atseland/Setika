@@ -118,11 +118,11 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     );
   });
 
-  it("viser «Om SkoleCAS» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE", async () => {
+  it("viser «Om Setika» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE", async () => {
     const notice = readFileSync(new URL("../../NOTICE", import.meta.url), "utf8");
     await (await b.$("button.filknapp")).click();
-    await (await b.$('//*[@role="menuitem"][contains(normalize-space(), "Om SkoleCAS")]')).click();
-    const box = await b.$('//dialog[@open][.//h2[normalize-space()="Om SkoleCAS"]]');
+    await (await b.$('//*[@role="menuitem"][contains(normalize-space(), "Om Setika")]')).click();
+    const box = await b.$('//dialog[@open][.//h2[normalize-space()="Om Setika"]]');
     await box.waitForDisplayed();
     const text = await box.getText();
     for (const line of notice.split("\n").filter((l) => l.trim())) {

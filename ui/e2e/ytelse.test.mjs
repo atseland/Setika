@@ -65,7 +65,7 @@ describe("ytelse: bevegelser i nettleseren", () => {
     await t.type("f(x) = x^2");
     await t.type("A = (1, 2)");
     await t.type("Deriver(f)");
-    await t.rpc("test_set_dialog_path", { name: "bytte.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "bytte.setika" });
     assert.deepEqual(await t.rpc("save", { saveAs: true }), { done: true });
     await t.rpc("new_document");
     await t.reload();

@@ -1,4 +1,4 @@
-// «Om SkoleCAS»: versjon, NOTICE, Apache-lisensen og lisensene til skriftene og Python-delen.
+// «Om Setika»: versjon, NOTICE, Apache-lisensen og lisensene til skriftene og Python-delen.
 // Apache 2.0 4(d) krever at NOTICE vises der appen viser tredjepartsmerknader; det er her.
 // Tekstene leses fra filene i repoet (eneste kilde) og bakes inn når appen bygges.
 import { For, Show } from "solid-js";
@@ -121,7 +121,7 @@ export default function AboutDialog(props: { onClose: () => void }) {
     >
       <div class="wide-form">
         <p class="about-app">
-          <strong>SkoleCAS</strong> {t("about.version", { version })}
+          <strong>Setika</strong> {t("about.version", { version })}
           <br />
           {t("about.byline")}
         </p>

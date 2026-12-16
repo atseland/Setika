@@ -265,8 +265,8 @@ export const SCENARIOS = {
     await check(name);
   },
   "Dialog om": async (name) => {
-    await t.menu("Om SkoleCAS");
-    const box = t.dialog("Om SkoleCAS");
+    await t.menu("Om Setika");
+    const box = t.dialog("Om Setika");
     await box.locator("details summary").first().click();
     await check(name);
   },
@@ -303,7 +303,7 @@ export const SCENARIOS = {
   },
   "Dialog lukking": async (name) => {
     await t.type("a = 1");
-    await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("skolecas:close-requested")));
+    await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("setika:close-requested")));
     await t.page.getByRole("dialog").waitFor();
     await check(name);
   },

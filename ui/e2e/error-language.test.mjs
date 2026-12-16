@@ -76,16 +76,16 @@ describe("Feil på valgt språk", () => {
 
   it("oversetter filfeil, og sender dem i samme form som andre feil", async () => {
     await language("nn");
-    await t.rpc("test_set_dialog_path", { name: "finst-ikkje.skcas" });
+    await t.rpc("test_set_dialog_path", { name: "finst-ikkje.setika" });
     // Bare språket er byttet, så dokumentet er urørt og Åpne spør ikke om lagring først.
     await t.page.keyboard.press("Control+o");
     await t.page
-      .getByText(/^Kunne ikkje opne: Kunne ikkje lese eller skrive «.*finst-ikkje\.skcas»: /)
+      .getByText(/^Kunne ikkje opne: Kunne ikkje lese eller skrive «.*finst-ikkje\.setika»: /)
       .waitFor();
 
     const refusal = await t.rpc("open", { path: null }).catch((e) => e.error);
     assert.equal(refusal.code, "file.io");
-    assert.match(refusal.params.path, /finst-ikkje\.skcas$/);
+    assert.match(refusal.params.path, /finst-ikkje\.setika$/);
     assert.match(refusal.message, /^Kunne ikke lese eller skrive/);
     t.errors.length = 0;
   });

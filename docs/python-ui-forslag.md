@@ -13,9 +13,9 @@ løsrevet fra dagens design: den kjente bare formålet, målgruppen, rammene og 
   tegn, aldri i tekst eller kommentarer, Tab velger og Enter gir alltid ny linje, Escape lukker til
   neste ord. Nøkkelord er med inntil videre (én bryter). Aldri kodemaler eller KI-forslag.
   Parentesmarkering, innrykk etter kolon og lukking av parenteser er på.
-- **Oppslag** blir en Python-kategori i SkoleCAS' eksisterende kommandohjelp (F1), ikke et eget panel.
-- **Snarveier** må sjekkes mot SkoleCAS. Ctrl/⌘ + og − er ikke brukt til skriftstørrelse, fordi
-  SkoleCAS bruker dem til å skalere hele appen. F5 brukes ikke (kan laste vinduet på nytt).
+- **Oppslag** blir en Python-kategori i Setikas eksisterende kommandohjelp (F1), ikke et eget panel.
+- **Snarveier** må sjekkes mot Setika. Ctrl/⌘ + og − er ikke brukt til skriftstørrelse, fordi
+  Setika bruker dem til å skalere hele appen. F5 brukes ikke (kan laste vinduet på nytt).
   Shift+Enter beholdes ved siden av Ctrl/⌘+Enter.
 
 
@@ -24,7 +24,7 @@ løsrevet fra dagens design: den kjente bare formålet, målgruppen, rammene og 
 Bygget: alle tiltakene i den prioriterte listen (§ 7), og deretter Visning, Storskjerm, skillelinje
 med piltaster, alt-tekst for plott, Kopier og Lagre per figur, «Kopier som bilde» med «Kjør og
 kopier», sanntidssjekk med Ruff (F8 til neste merknad), knappen «Programmet venter på svar» og
-innholdet til Python-oppslaget (dialogen er SkoleCAS'). Etter det: navneforslag for
+innholdet til Python-oppslaget (dialogen er Setikas). Etter det: navneforslag for
 modulmedlemmer (`np.lin…`), turtle i resultatfeltet og flere filer (egne moduler og data) som faner.
 Gjenstår: prøve skjermleserkanalen med
 NVDA, JAWS og VoiceOver før tallene låses. Eksamensmodus er bygget i integreringen (python.md).
@@ -43,7 +43,7 @@ NVDA, JAWS og VoiceOver før tallene låses. Eksamensmodus er bygget i integreri
 4. **Universell utforming er bygget inn i datamodellen.** Skjermleseren får en egen, dosert kanal;
    den synlige utskriften er ikke en live region. Alt har tastaturvei, og ingen tilstand vises bare
    med farge.
-5. **Et arbeidsark, ikke en utviklingsplattform.** Filer, språk og tema hører til SkoleCAS; delappen
+5. **Et arbeidsark, ikke en utviklingsplattform.** Filer, språk og tema hører til Setika; delappen
    eier bare kode og kjøring.
 
 ## 2. Layout og flyt
@@ -52,7 +52,7 @@ Kode til venstre og kjøring til høyre, 50/50. Kjørestripen (Kjør, Stopp, sta
 kjøringsfeltet, der resultatet kommer.
 
 ```
-┌ SkoleCAS-linje: appvelger · Arkiv · språk · tema ──────────────────────────┐
+┌ Setika-linje: appvelger · Arkiv · språk · tema ────────────────────────────┐
 ├──────────────────────────────────┬─────────────────────────────────────────┤
 │ kast.py · Lagret            Aa ⋯ │ [▶ Kjør  Ctrl+↵] [■ Stopp]    ✓ Ferdig  │
 ├──────────────────────────────────╫─────────────────────────────────────────┤
@@ -98,7 +98,7 @@ kjøringsfeltet, der resultatet kommer.
 ## 3. Komponenter
 
 - **Dokumentlinje:** filnavn, lagringstilstand («Sikkerhetskopiert» eller «Lagret i kast.py»),
-  skriftstørrelse. Ny, Åpne og Lagre ligger i SkoleCAS' Arkiv-meny; i eksamensmodus vises Åpne som
+  skriftstørrelse. Ny, Åpne og Lagre ligger i Setikas Arkiv-meny; i eksamensmodus vises Åpne som
   utilgjengelig med begrunnelse.
 - **Kjørestripe:** faste knapper med tekst. Statusen har sju tilstander med egen form:
   Gjør klar ◌, Klar ○, Kjører ◐, Venter på svar ▸, Ferdig ✓, Feil !, Stoppet ■.
@@ -111,7 +111,7 @@ kjøringsfeltet, der resultatet kommer.
   feilen går gjennom flere funksjoner.
 - **Plott:** alltid på hvitt ark, også i mørkt tema; nummer, Kopier og Lagre.
 - **Visning:** skriftstørrelse, side ved side eller stablet, linjebryting, sanntidssjekk, opplesing
-  av utskrift, Storskjerm. Språk og tema står i SkoleCAS.
+  av utskrift, Storskjerm. Språk og tema står i Setika.
 
 ## 4. Universell utforming
 
@@ -145,7 +145,7 @@ kjøringsfeltet, der resultatet kommer.
 ## 6. Visuell retning
 
 - **Typografi:** systemskrift i grensesnittet (14 px), Atkinson Hyperlegible Mono for kode (15 px).
-- **Farger:** dagens SkoleCAS-variabler pluss:
+- **Farger:** dagens Setika-variabler pluss:
 
 | Token | Lyst | Mørkt | Bruk |
 |---|---|---|---|
@@ -160,7 +160,7 @@ kjøringsfeltet, der resultatet kommer.
 
 - Bare fem syntaksfarger. «Venter» er indigo fordi oransje er opptatt av eksamensbanneret og fokus.
 - Rolig tetthet: 40 px knapper, 12 px luft mellom elementene i arket, samme flate som editoren.
-- Få strekikoner på SkoleCAS' rutenett; Kjør og Stopp har alltid tekst; ingen emoji.
+- Få strekikoner på Setikas rutenett; Kjør og Stopp har alltid tekst; ingen emoji.
 
 ## 7. Prioritert liste
 

@@ -1,4 +1,4 @@
-//! Selvtestmodus (`SKOLECAS_SELFTEST=1`): appen starter som vanlig, men med en midlertidig
+//! Selvtestmodus (`SETIKA_SELFTEST=1`): appen starter som vanlig, men med en midlertidig
 //! datamappe, og grensesnittet kjører `ui/src/selftest/` i webviewen. Resultatet sendes hit,
 //! skrives til terminalen (én linje per sjekk), og appen avslutter med kode 0 eller 1.
 //!
@@ -17,37 +17,37 @@ const TIMEOUT: Duration = Duration::from_secs(420);
 
 /// Er selvtestmodus slått på?
 pub fn enabled() -> bool {
-    std::env::var_os("SKOLECAS_SELFTEST").is_some_and(|v| v == "1")
+    std::env::var_os("SETIKA_SELFTEST").is_some_and(|v| v == "1")
 }
 
-/// `SKOLECAS_E2E_TEMP_DATA` for e2e mot den ekte appen (`ui/e2e-app/`), bare i bygg med featuren
+/// `SETIKA_E2E_TEMP_DATA` for e2e mot den ekte appen (`ui/e2e-app/`), bare i bygg med featuren
 /// `e2e-webdriver`: `1` eller en mappe som den midlertidige datamappa lages i.
 pub fn e2e_temp_data() -> Option<std::ffi::OsString> {
     if !cfg!(feature = "e2e-webdriver") {
         return None;
     }
-    std::env::var_os("SKOLECAS_E2E_TEMP_DATA").filter(|v| !v.is_empty() && v != "0")
+    std::env::var_os("SETIKA_E2E_TEMP_DATA").filter(|v| !v.is_empty() && v != "0")
 }
 
-/// e2e av «bare én kopi» (`SKOLECAS_E2E_INSTANCE`): navnet testkopiene deler, lagt til appens
+/// e2e av «bare én kopi» (`SETIKA_E2E_INSTANCE`): navnet testkopiene deler, lagt til appens
 /// identitet, så de finner hverandre og aldri brukerens egen app eller en annen kjøring. Bare
 /// sammen med [`e2e_temp_data`].
 pub fn e2e_instance() -> Option<String> {
     e2e_temp_data()?;
-    std::env::var("SKOLECAS_E2E_INSTANCE").ok().filter(|v| !v.is_empty())
+    std::env::var("SETIKA_E2E_INSTANCE").ok().filter(|v| !v.is_empty())
 }
 
 /// Skal appen bruke en midlertidig datamappe? Selvtestmodus gjør det, og e2e mot den ekte appen
-/// (`SKOLECAS_E2E_TEMP_DATA`) uten å starte selvtesten.
+/// (`SETIKA_E2E_TEMP_DATA`) uten å starte selvtesten.
 pub fn temp_data() -> bool {
     enabled() || e2e_temp_data().is_some()
 }
 
-/// Skal appen ligge i bakgrunnen uten å ta fokus fra skrivebordet (`SKOLECAS_E2E_BACKGROUND=1`, bare
+/// Skal appen ligge i bakgrunnen uten å ta fokus fra skrivebordet (`SETIKA_E2E_BACKGROUND=1`, bare
 /// i bygg med featuren `e2e-webdriver`)? Vinduet vises fortsatt, men uten fokus.
 pub fn background() -> bool {
     cfg!(feature = "e2e-webdriver")
-        && std::env::var_os("SKOLECAS_E2E_BACKGROUND").is_some_and(|v| v == "1")
+        && std::env::var_os("SETIKA_E2E_BACKGROUND").is_some_and(|v| v == "1")
 }
 
 /// Svaret neste filvelger gir i stedet for å vises (`e2e_next_path`). Bare i bygg med featuren
@@ -91,7 +91,7 @@ pub fn data_dir() -> PathBuf {
                 .map_or(0, |d| d.subsec_nanos());
             for attempt in 0..100u32 {
                 let dir = base
-                    .join(format!("skolecas-selftest-{}-{nanos:09}-{attempt}", std::process::id()));
+                    .join(format!("setika-selftest-{}-{nanos:09}-{attempt}", std::process::id()));
                 match std::fs::create_dir(&dir) {
                     Ok(()) => return dir,
                     Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -124,7 +124,7 @@ pub fn watchdog(app: AppHandle) {
 #[derive(Serialize)]
 pub struct Config {
     dir: String,
-    /// Sekunder vinduet står igjen etter siste sjekk (`SKOLECAS_SELFTEST_HOLD`), til skjermbilde.
+    /// Sekunder vinduet står igjen etter siste sjekk (`SETIKA_SELFTEST_HOLD`), til skjermbilde.
     hold: u64,
 }
 
@@ -139,8 +139,7 @@ pub struct Check {
 /// Grensesnittet spør; at svaret finnes, betyr selvtestmodus.
 #[tauri::command]
 pub fn selftest_config() -> Config {
-    let hold =
-        std::env::var("SKOLECAS_SELFTEST_HOLD").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let hold = std::env::var("SETIKA_SELFTEST_HOLD").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     Config { dir: data_dir().to_string_lossy().into_owned(), hold }
 }
 
@@ -174,7 +173,7 @@ mod tests {
     #[test]
     fn data_dir_is_new_and_only_it_is_removed() {
         // En mappe med det gamle navnet (bare pid) fantes fra før og skal stå urørt.
-        let old = std::env::temp_dir().join(format!("skolecas-selftest-{}", std::process::id()));
+        let old = std::env::temp_dir().join(format!("setika-selftest-{}", std::process::id()));
         std::fs::create_dir_all(&old).unwrap();
         let dir = data_dir();
         assert_ne!(dir, old);

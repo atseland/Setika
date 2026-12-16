@@ -1,4 +1,4 @@
-// Figurkortet i resultatet: «Figur n» og hvor den ble laget, figuren, merknaden «Tilpasset av SkoleCAS»
+// Figurkortet i resultatet: «Figur n» og hvor den ble laget, figuren, merknaden «Tilpasset av Setika»
 // når den vises som Lettlest, og knappene Kopier, Lagre … og Send til CAS og grafikk. «Som i Python» er bildet
 // matplotlib laget; «Lettlest» tegnes på nytt av dataene (readableFigure.ts). Kopier og Lagre gir alltid
 // originalen.

@@ -165,7 +165,7 @@ tallet får plass, tok slipp 370 ms med nye verdier og 620 ms ved gjentakelse un
 samtidig testkjøring. Uten andre testjobber tok slipp 317 ms i begge tilfeller.
 UI-runden under bevegelse hadde da p95 på 8,50 og 7,06 ms. Dette er enkeltmålinger. Den eldre målingen brukte andre argumenter.
 Med 100 angresteg der 9 000 celler endret verdi tok loggen 142,9 MiB og angre tok 60 ms.
-Begge ytelsestestene i `skolecas-geo/tests/perf.rs` besto med avgrenset sinusfunksjon.
+Begge ytelsestestene i `setika-geo/tests/perf.rs` besto med avgrenset sinusfunksjon.
 
 Mål: ett steg under draing eller med en glider (endring + omregning + tegneliste for et utsnitt på
 1200×800) skal holde seg innenfor **16 ms** i motoren.
@@ -173,9 +173,9 @@ Mål: ett steg under draing eller med en glider (endring + omregning + tegnelist
 ## Slik måler du
 
 ```sh
-cargo run --release -p skolecas-api --example bench_interaktiv            # alle scenariene
-cargo run --release -p skolecas-api --example bench_interaktiv a c        # utvalgte (a–g)
-cargo run --release -p skolecas-api --example bench_dokument              # oppstart, stor fil, minne
+cargo run --release -p setika-api --example bench_interaktiv            # alle scenariene
+cargo run --release -p setika-api --example bench_interaktiv a c        # utvalgte (a–g)
+cargo run --release -p setika-api --example bench_dokument              # oppstart, stor fil, minne
 ```
 
 Målingene går gjennom `rpc::call`, samme kommandotolk som appen, og regner med serialisering til
@@ -203,10 +203,10 @@ utgave.
 `bench_dokument` har også fire verktøy:
 
 ```sh
-cargo run --release -p skolecas-api --example bench_dokument -- --skala [punkter|blandet] 50 100 200
-cargo run --release -p skolecas-api --example bench_dokument -- --skriv <mappe>
-cargo run --release -p skolecas-api --example bench_dokument -- --bytes <fil.skcas|stor> [dybde]
-cargo run --release -p skolecas-api --example bench_dokument -- --kjede [antall ...]
+cargo run --release -p setika-api --example bench_dokument -- --skala [punkter|blandet] 50 100 200
+cargo run --release -p setika-api --example bench_dokument -- --skriv <mappe>
+cargo run --release -p setika-api --example bench_dokument -- --bytes <fil.setika|stor> [dybde]
+cargo run --release -p setika-api --example bench_dokument -- --kjede [antall ...]
 ```
 
 `--bytes` åpner fila (`stor` er fila med 5000 objekter) og deler `ui_snapshot` og `draw_list`
@@ -218,7 +218,7 @@ grensesnittet henter `ui_snapshot`.
 `--skala` måler åpning, `cas_rows`, `ui_snapshot`, `objects` og `draw_list` for filer med så mange
 objektgrupper som oppgitt (fem objekter per gruppe, så `50` gir 250 objekter; utskriften viser
 antall objekter). `--skriv` lager testfilene til målingen av
-grensesnittet: `middels.skcas` (100 objekter og 10 000 celler) og `ark.skcas` (glider `a` og
+grensesnittet: `middels.setika` (100 objekter og 10 000 celler) og `ark.setika` (glider `a` og
 10 000 celler, der B1:B1000 bygger på `a`).
 
 ### Grensesnittet
@@ -266,7 +266,7 @@ første gang for å lage CAS-filen med 300 rader.
 K1 og K2 fra «Forslag som krever endring i kontrakten» er bygget: `ui_snapshot` sender `objects`
 og `casRows` som endringer mot det grensesnittet har, og `subtasks` bare når de er endret. Reglene
 står i `docs/ARCHITECTURE.md` («Én henting per endring») og i modulteksten i
-`crates/skolecas-api/src/snapshot.rs`. Motoren regner fortsatt ut hele listene og sammenligner
+`crates/setika-api/src/snapshot.rs`. Motoren regner fortsatt ut hele listene og sammenligner
 dem med det den sendte sist; den sparer bytes og arbeidet i grensesnittet, ikke utregningen.
 
 ### Før / etter [målt]
@@ -353,7 +353,7 @@ tre `ui_snapshot` (doble hentinger, flaskehals 4). Et drasteg i middels er `ui_s
 står hvert objekt også som en CAS-rad, og begge har tekst, LaTeX og resultat for det. Det store
 der er antallet, og at alt sendes på nytt ved hver endring (punkt 1 under).
 
-Årsak til de store tegnelistene [kode]: samplingen (`crates/skolecas-num/src/sample.rs`) deler
+Årsak til de store tegnelistene [kode]: samplingen (`crates/setika-num/src/sample.rs`) deler
 til kurven er flat innenfor 0,25 px, men også til hvert stykke er kortere enn 8 px
 (`MAX_SEGMENT_PX`), og den klipper til utsnittet med én skjermhøyde margin over og under. En bratt
 parabel som `300x^2 + 2x - 300` er nesten rett gjennom hele margen og får ca. 400 punkter der tre
@@ -434,7 +434,7 @@ endringer (11. desember 2026)». K3 er ikke bygget.
   serialiseringen av `objects` (15 ms) og radene i motoren, og transport og tolking i
   grensesnittet (ikke målt der; den store fila åpnes ikke i `e2e:ytelse`). Motoren må vite hvilke
   objekter som er endret, ellers må den fortsatt regne og sammenligne alt, og punkt 1 over står
-  igjen. Berørte filer: `crates/skolecas-api/src/snapshot.rs` (`Known`, `Snapshot`),
+  igjen. Berørte filer: `crates/setika-api/src/snapshot.rs` (`Known`, `Snapshot`),
   `dto.rs`, `ui/src/generated/`, `ui/src/state/snapshot.ts` (fletter endringene inn).
 - **K2. Merke på `subtasks`**, som på `casRows`: 150 kB per runde i den store fila, 9 kB i
   CAS-fila. Berørte filer: `snapshot.rs`, `ui/src/generated/`, `ui/src/state/snapshot.ts`.
@@ -485,7 +485,7 @@ Rettingen [kode], i `cas/rows/` og `cas/names.rs` (den gang `cas_rows.rs` og `ca
 - `cas_move_to_space` sjekker flyttetilbudet mot en ny utregning av alle radene, ikke mot de
   huskede.
 
-Radene er de samme: låsetesten `skolecas-api/tests/it/cas_rows_unchanged.rs` har fått ni tilfeller som logger
+Radene er de samme: låsetesten `setika-api/tests/it/cas_rows_unchanged.rs` har fått ni tilfeller som logger
 radene etter hvert steg (flytte punkt, glider, endret rad med `$n` og definisjoner under, angre og
 gjøre om, skjule og omdøpe, celler og følger, utsnitt flyttet før en flytting, Codex F1–F3, og
 flytting i en lastet fil der objektene har rader). Fasiten for dem er laget med koden før
@@ -590,7 +590,7 @@ funksjoner som leser celler, deloppgaver og numerisk modus, halvparten lagret og
 tall, glider, celle, skrive, legge til og slette rad, vise, snu, angre og gjøre
 om), og en tredjedel av gangene to steg før radene hentes. Etter hvert steg sammenlignes radene
 med en full utregning med egen motor og egne grafikknavn, også i release (`cargo nextest run
---release -p skolecas-api cas_differential`; flere frø med `CAS_DIFF_SEEDS`). 40 frø × 25 steg i
+--release -p setika-api cas_differential`; flere frø med `CAS_DIFF_SEEDS`). 40 frø × 25 steg i
 den vanlige kjøringen (6,5 s i debug, under 1 s i release) [målt]. Den fant F4-klassen av seg
 selv på koden før rettingen, og fanger F2 når den rettingen slås av [målt]. Slås regelen om
 feilrader (F1) av, finner den ingenting så lenge F4-rettingen står (oppslagene dekker det samme;
@@ -715,7 +715,7 @@ målt; den fila åpnes ikke i `e2e:ytelse`.
 ## Retting av cas_rows (11. desember 2026)
 
 Retter flaskehals 1–3 under (grenen `t3/optimize-cas-rows`). Radene som sendes til grensesnittet
-er de samme som før: `crates/skolecas-api/tests/it/cas_rows_unchanged.rs` låser svarene og radene
+er de samme som før: `crates/setika-api/tests/it/cas_rows_unchanged.rs` låser svarene og radene
 (plan og rom) for mangekanter, skjæringer, like kall, merker og R-a, avvist omskriving, flyttet
 utsnitt, grafikkvalg, lastet fil, referanser og rommet mot `tests/data/cas_rows_golden.json`,
 laget med koden før rettingen. Formatet, angreloggen og DTO-ene er ikke endret.
@@ -870,7 +870,7 @@ Tall er gammel / ny der begge er målt. Punkt 1 og 3 er rettet, og punkt 2 i hov
 1. **`cas_rows` vokser med kuben av antall objekter** og regnes ved hver endring og ved hver
    henting av øyeblikksbildet. Dra punkt i 100 objekter: 182 / 182 ms per steg, 145 ms av det i
    motoren; 1000 objekter: 117 s (bare `main`). [målt] Årsak [kode]: `name_rows` regnes utenfor minnet i `rows_of`
-   (`crates/skolecas-api/src/session/rows.rs:38`); for hver rad kaller den `follows_text`
+   (`crates/setika-api/src/session/rows.rs:38`); for hver rad kaller den `follows_text`
    (`cas_rows.rs:2033`, før delingen i `cas/rows/`) → `graphics_source` (`:1929`) → `Locals::start` (`:104`), som kaller
    `companions` (`:2103`) for hver rad. `companions` går gjennom alle objekter, søker gjennom alle
    rader for hvert objekt og tolker definisjonen av hvert objekt. I tillegg regner
@@ -1070,7 +1070,7 @@ maksverdier preget av lasten på maskinen.
 | Måling | Før | Etter |
 |---|---|---|
 | `Host::new` og første skjerm av tomt dokument | under 1 ms | under 1 ms |
-| åpne `.skcas` (112 KiB) | 18,0 s (11,6 s ved lavere last) | 49 ms |
+| åpne `.setika` (112 KiB) | 18,0 s (11,6 s ved lavere last) | 49 ms |
 | toppforbruk av minne under åpning | 900 MiB | 28 MiB |
 | første skjerm etter åpning | 37 ms | 26 ms |
 | angreloggen etter 200 steg (punktflytting og celleendring) | 1563 MiB | 33 MiB |
@@ -1110,7 +1110,7 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
 - **Lasting**: ingen angrelogg eller tilbakerulling per objekt, og navnekonteksten kopieres ikke
   lenger for hver tolkning og hver formel (`ParseContext::over`).
 - **Symbolske svar** huskes med nøkkel av definisjonen og alt motoren kan slå opp
-  (`skolecas-geo/src/memo.rs`).
+  (`setika-geo/src/memo.rs`).
 - **Utsettelse**: under en interaktiv bevegelse får symbolske utregninger 4 ms per steg. Det som
   ikke får plass, beholder forrige svar, merkes `pending` (dempet i CAS-raden) og regnes ut når
   grensesnittet sender `end_gesture`. En animasjon slippes ikke av seg selv, så den sender
@@ -1119,7 +1119,7 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
 - **Grafsøk**: punktene `Nullpunkt`/`Ekstremalpunkt`/skjæring på samme graf deler ett numerisk søk
   per omregning.
 - **Tegnecache**: punktene i grafer, kurver og ulikheter regnes bare ut på nytt når utsnittet eller
-  noe de leser er endret (`skolecas-api/src/perf.rs`).
+  noe de leser er endret (`setika-api/src/perf.rs`).
 - **Kø i skallet**: ligger motoren etter, hoppes en eldre `set_slider`, `drag_slider`, `move_point`, `drag_object`,
   `space_move_point` eller `move_slider` over når en nyere for samme objekt og bevegelse venter; den
   får samme svar. Andre endringer krysses aldri (`src-tauri/src/coalesce.rs`). Grensesnittet sender
@@ -1133,20 +1133,20 @@ kurve til slippet. Den fine samplingen har et tak på 5 s.
   med og uten hukommelse. Treff teller ikke mot kalltaket. Delte forskrifter med grenser
   (`p(x) := 7, x > 0; …`) huskes ikke, fordi grensene ikke typesjekkes som kroppen og kan måle et
   objekt med tidsgrense (Codex-review 2026-12-08). Målt med
-  `cargo run --release -p skolecas-api --example bench_kjede` (a_0 … a_40, 500×500 px):
+  `cargo run --release -p setika-api --example bench_kjede` (a_0 … a_40, 500×500 px):
   `draw_list` 2,73 s → 0,12 s, `objects()` 26 ms → 0,7 ms, innskriving av de 41 objektene 38 ms →
   5 ms. a_14 … a_40 får nå verdi og tegnes (før: «vet ikke»). `bench_interaktiv a b`, tre
   kjøringer før og etter: motorsteget har samme median (høyst 0,06 ms forskjell) og p95 innen
   støyen; `d` og `f`, én kjøring: samme median.
 - **Kalltaket**: når en utregning når taket for dybde eller antall funksjonskall
-  (`skolecas-geo/src/expression/`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
+  (`setika-geo/src/expression/`), merker `GeoEnv` det. Grafsamplingen stopper da og tegner ikke
   objektet. Sjekken av funksjoner av én variabel (`flow::no_graph`) stopper ved første punkt som
   når taket, i stedet for å prøve alle, og raden får `too_heavy` («For tung å regne ut,
   dobbeltsjekk oppgaven.») i stedet for `no_values`.
 
 ## Områder i regnearket og CAS-radene
 
-Formler med områder deler det de leser gjennom en omregning (`skolecas-sheet/src/aggregate.rs`):
+Formler med områder deler det de leser gjennom en omregning (`setika-sheet/src/aggregate.rs`):
 radene deles i strekk, summer og kvadratsummer holdes nøyaktige til de rundes av, og median,
 kvartiler og `AntallHvis` slås opp i sorterte strekk. Målt 4. desember 2026 med 9999 rader
 (`CARGO_PROFILE_DEV_OPT_LEVEL=2`, samme maskin før og etter):
