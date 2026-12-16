@@ -89,15 +89,16 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   bruker lenger (en rad skrevet om fra `a x` til `b x`) i samme angresteg.
 - **Skjulte navn vises aldri.** Alt eleven ser (objekttekst og LaTeX, svarlinjer, feilmeldinger,
   a11y-lista, Forklaring, navneforslag) har `a`, ikke `a_r1` (`Display` i `row_sliders.rs`);
-  radgliderne står ikke i `Session::objects()`, bare i `CasRowDto::row_sliders`. Unntaket er
-  dialogen for eget verktøy (V21 i `gjenstar.md`).
+  radgliderne står ikke i `Session::objects()`, bare i `CasRowDto::row_sliders`.
 - **Skjulte navn kan ikke skrives (V21, agentens forslag, W42).** `names_row_slider` i geo avgjør det: tekst
   eleven skriver (CAS-raden, egenskapsfeltene og andre felt gjennom `Construction::parse`) gir
   `unknownName` når den bruker eller definerer `a_r1`, egne verktøy tar det ikke som argument
   (`find_written`), og en celle (`#NAVN?`, `CellEnv` i `skolecas-geo/sheet.rs`) og `%a_r1` i en tekst
   leser det som ukjent.
-  Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei til
-  figuren utenom «Send til grafikk», som lager navn uten understrek.
+  Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei
+  til figuren utenom «Send til grafikk», som lager navn uten understrek. En radglider kan heller ikke
+  være inngang i et eget verktøy (orkestratorens forslag, W42): den er ikke blant kandidatene
+  (`tool_ancestors`), og `capture_tool` svarer `notFound` om den sendes.
 - **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
   navn fjerner glideren som ikke brukes lenger (`drop_unused_sliders`).
 - **Verdiene brukes videre med `Bytt`.** `cas_use_values(row)` gir teksten

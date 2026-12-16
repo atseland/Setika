@@ -20,8 +20,8 @@ use crate::expression::is_curve;
 use crate::picks::{Clicks, Rules, Session};
 use crate::tools::{DEFAULT_VIEW, Pick, PlaneRules, Slot};
 use crate::{
-    Construction, Dash, Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2, PointStyle,
-    Style, TextPiece,
+    Construction, Dash, Definition, GeoError, GeoObject, GeoValue, ObjectId, ObjectKind, Point2,
+    PointStyle, Style, TextPiece,
 };
 
 /// Flest inndata, utdata og ledd i et verktøy.
@@ -391,6 +391,7 @@ fn definition(
 
 impl Construction {
     /// Objektene utdataene bygger på, i avhengighetsrekkefølge: det som kan velges som inndata.
+    /// Radgliderne er radens egne og kan ikke velges (V21).
     pub fn tool_ancestors(&self, outputs: &[ObjectId]) -> Vec<ObjectId> {
         let (mut seen, mut lineage) = (BTreeSet::new(), Vec::new());
         for id in outputs {
@@ -399,7 +400,9 @@ impl Construction {
         for id in outputs {
             seen.remove(id);
         }
-        self.state.ordered(&seen)
+        let mut found = self.state.ordered(&seen);
+        found.retain(|id| self.get(*id).is_some_and(|o| !o.is_row_slider()));
+        found
     }
 
     /// Forslaget til inndata: de frie objektene utdataene bygger på.
@@ -430,6 +433,12 @@ impl Construction {
         if chosen.len() != inputs.len() || inputs.len() > MAX_INPUTS || !chosen.is_disjoint(&wanted)
         {
             return fail(msg!("tool.chosenOnce"));
+        }
+        // En radglider som sendes likevel, finnes ikke for eleven.
+        if let Some(id) =
+            chosen.iter().find(|id| self.get(**id).is_some_and(GeoObject::is_row_slider))
+        {
+            return Err(GeoError::UnknownObject(*id));
         }
         for id in chosen.iter().chain(&wanted) {
             let object = self.state.get(*id)?;

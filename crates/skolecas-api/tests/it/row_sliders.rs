@@ -1,9 +1,9 @@
 //! Gliderne eies av raden som lagde dem (G1, brukerens valg 2026-12-14).
 
-use serde_json::json;
+use serde_json::{Value, json};
 use skolecas_api::{
-    CasMode, CasResult, CasRowDto, CellKind, DrawItem, InputResult, ObjectPatch, PythonSeries,
-    PythonSeriesDto, SeriesKind, Session, Viewport,
+    CasMode, CasResult, CasRowDto, CellKind, DrawItem, Host, InputResult, ObjectPatch,
+    PythonSeries, PythonSeriesDto, SeriesKind, Session, Viewport,
 };
 use skolecas_geo::{Sliders, TextPiece};
 
@@ -645,4 +645,42 @@ fn a_text_does_not_read_the_hidden_slider() {
         let unread = TextPiece::Literal(source.to_owned());
         assert!(c.text_pieces(source).contains(&unread), "{source}: {:?}", c.text_pieces(source));
     }
+}
+
+/// En radglider kan ikke være inngang i et eget verktøy: den foreslås ikke og avvises om den sendes.
+#[test]
+fn a_row_slider_is_never_an_input_of_a_custom_tool() {
+    let mut host = crate::common::ten_digits_host();
+    crate::common::cas_row_value(&mut host, 1, "f(x) := a x^2");
+    make_sliders(&mut host.session, 1);
+    let slider = host.session.cas_rows()[0].row_sliders[0].id;
+    let f = host.session.cas_rows()[0].object.unwrap();
+    let n = crate::common::input(&mut host, "n = 2");
+    let m = crate::common::input(&mut host, "M := (n, f(n))");
+    let fixed = crate::common::input(&mut host, "Q := (1, f(1))");
+    let candidates = |host: &mut Host, output: u64| -> Vec<(u64, bool)> {
+        let found =
+            crate::common::rpc(host, "customtool_candidates", json!({ "outputs": [output] }));
+        let pair = |c: &Value| (c["id"].as_u64().unwrap(), c["proposed"] == true);
+        found.as_array().unwrap().iter().map(pair).collect()
+    };
+    let mut found = candidates(&mut host, m);
+    found.sort_unstable();
+    assert_eq!(found, [(f, false), (n, true)]);
+    // Bygger utdata bare på glideren, foreslås ingen inngang, som for andre uten frie objekter.
+    assert_eq!(candidates(&mut host, fixed), [(f, false)]);
+    assert_eq!(candidates(&mut host, f), []);
+
+    let create = |inputs: Vec<u64>| {
+        json!({ "name": "Punktet", "help": "", "icon": "point", "inputs": inputs, "outputs": [m],
+                "library": false })
+    };
+    for inputs in [vec![slider], vec![n, slider]] {
+        assert_eq!(
+            crate::common::refused(&mut host, "customtool_create", create(inputs)),
+            "notFound"
+        );
+    }
+    let made = crate::common::rpc(&mut host, "customtool_create", create(vec![n]));
+    assert!(!made.to_string().contains("_r1"), "{made}");
 }
