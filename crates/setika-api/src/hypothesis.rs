@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use setika_expr::find_decimal_comma;
 use setika_geo::Construction;
 use setika_num::{
-    Alternative, ChiTest, Test, chi_squared_fit, chi_squared_independence, mean, proportion_test,
-    stddev_sample, sum, t_test, welch_test, z_test,
+    Alternative, ChiTest, Test, binomial_test, chi_squared_fit, chi_squared_independence, mean,
+    proportion_test, stddev_sample, sum, t_test, welch_test, z_test,
 };
 
 use crate::Session;
@@ -32,6 +32,8 @@ pub enum TestKind {
     ZMean,
     TMean,
     Proportion,
+    /// Eksakt binomisk test for én andel (L4-C-7).
+    Binomial,
     Welch,
     ChiFit,
     ChiIndependence,
@@ -357,7 +359,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 ..level.parameter("t", "μ", test)
             })
         }
-        TestKind::Proportion => {
+        TestKind::Proportion | TestKind::Binomial => {
             let n = form.count("n", "n", 1)?;
             let successes = form.count("successes", msg!("prob.label.successes"), 0)?;
             if successes > n {
@@ -366,6 +368,18 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             let p0 = form.number("p0", "p₀")?;
             if !(p0 > 0.0 && p0 < 1.0) {
                 return Err(field_error("p0", msg!("prob.p0")));
+            }
+            if kind == TestKind::Binomial {
+                let test = binomial_test(successes, n, p0, alternative, level.confidence())
+                    .ok_or_else(impossible)?;
+                return Ok(TestOutcome {
+                    hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
+                    sample: vec![Quantity {
+                        symbol: "p̂".to_owned(),
+                        text: significant(test.estimate, 6),
+                    }],
+                    ..level.parameter("X", "p", test)
+                });
             }
             let test = proportion_test(successes, n, p0, alternative, level.confidence())
                 .ok_or_else(impossible)?;

@@ -44,6 +44,7 @@ const FIELDS: Record<TestKind, Field[]> = {
   zMean: [field("mu0"), field("sigma"), field("mean"), field("n"), area("data")],
   tMean: [field("mu0"), ...sample("")],
   proportion: [field("p0"), field("successes"), field("n")],
+  binomial: [field("p0"), field("successes"), field("n")],
   welch: [...sample("1"), ...sample("2")],
   chiFit: [area("observed", "18 22 20"), area("expected", "1 1 1")],
   chiIndependence: [area("table", "10 20\n20 10")],

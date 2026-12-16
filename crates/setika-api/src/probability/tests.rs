@@ -253,6 +253,13 @@ fn hypothesis_tests() {
     near(r.result.unwrap().p_value, 0.158_655_253_931_457_05, 1e-12);
     let r = test("proportion", json!({ "successes": "60", "n": "100", "p0": "0.5" }), "two");
     assert!(r.result.unwrap().reject);
+    // L4-C-7: den eksakte binomiske testen gir S2-tallet der z-testen gir 0.0127.
+    let r = test("binomial", json!({ "successes": "15", "n": "20", "p0": "0.5" }), "greater");
+    let r = r.result.unwrap();
+    near(r.p_value, 0.020_694_732_666_015_625, 1e-12);
+    assert_eq!((r.symbol, r.statistic_text.as_str()), ("X", "15"));
+    assert!(r.warnings.is_empty());
+    assert_eq!(r.hypotheses.unwrap().alternative, "p > 0.5");
     let r = test("welch", json!({ "data1": "1; 2; 3", "data2": "1, 2, 3" }), "two");
     near(r.result.unwrap().p_value, 1.0, 1e-12);
     let r = test("chiFit", json!({ "observed": "10 20 30" }), "two").result.unwrap();
@@ -268,6 +275,7 @@ fn hypothesis_tests() {
         field("proportion", json!({ "successes": "5", "n": "4", "p0": "0.5" })),
         "successes"
     );
+    assert_eq!(field("binomial", json!({ "successes": "3", "n": "4", "p0": "1" })), "p0");
     assert_eq!(field("chiIndependence", json!({ "table": "1 2\n3" })), "table");
 }
 

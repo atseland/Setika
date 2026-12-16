@@ -465,11 +465,15 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 };
                 a.rows.push([p.x.to_string(), p.y.to_string()]);
             }
-            let shared = s
-                .construction_of(crate::SurfaceKind::Plane)
-                .objects()
-                .filter(|o| a.id != Some(o.id.0))
-                .any(crate::cas::rows::drawable);
+            // Datasettet og det som følger det (modellen fra «Bruk modellen») teller ikke.
+            let mut own = std::collections::BTreeSet::new();
+            let shared = s.construction_of(crate::SurfaceKind::Plane).objects().any(|o| {
+                if a.id == Some(o.id.0) || o.parents().iter().any(|p| own.contains(p)) {
+                    own.insert(o.id);
+                    return false;
+                }
+                crate::cas::rows::drawable(o)
+            });
             reply(match s.regression_data_set(a.id, &a.rows) {
                 Ok(id) => DataReply { id, error: None, shared },
                 Err(error) => DataReply { id: a.id, error: Some(error), shared },

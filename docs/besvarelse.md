@@ -333,8 +333,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
   arket beholdes, uten sortering etter x.
 - Heter et objekt det samme som en av cellene (`B2 = 7` i grafikken), nekter sendingen, listen fra
   en merking og regresjonspunktene med `sheet.cellNameTaken`, for objektet går foran cellen når
-  uttrykket regnes (E82, forslag fra sporet `stat`). Et objekt med et cellenavn som lages etter
-  sendingen, tar fortsatt over.
+  uttrykket regnes (E82, forslag fra sporet `stat`). Et objekt med et cellenavn kan ikke lages
+  etter sendingen, og en CAS-rad som `B2 := 7` tar ikke over cellen.
 - Histogrammet er en kopi med faste tall («Kopier til grafikk»): klassegrensene er intervalltekst
   som et objekt ikke kan vise til, og en kobling bare til frekvensene kunne tegnet galt histogram.
 - Aksenavnene kommer fra diagrammet, med «Relativ frekvenstetthet» på y-aksen for det relative.

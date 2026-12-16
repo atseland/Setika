@@ -658,6 +658,32 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
   });
 
+  it("kvitteringens «Angre» etter regresjonens kopi tar punktene, modellen og målestokken (E81)", async () => {
+    await open();
+    const before = (await t.rpc("view_state")).settings.graphics;
+    // Verdier i tusener gir aksene ulik målestokk, et eget valg i samme angresteg.
+    await paste("A1", "0\t1000\n1\t3000\n2\t5000\n3\t7000");
+    await goTo("A1:B4");
+    await menu("A1", "Statistikk og regresjon");
+    const dialog = t.page.getByRole("dialog");
+    await dialog.getByText("R² = 1", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await t.idle();
+    assert.equal((await t.objects()).length, 2);
+    assert.equal((await t.rpc("view_state")).settings.graphics.lockRatio, false);
+    await t.page
+      .getByText(/er kopiert til grafikken/)
+      .first()
+      .locator("..")
+      .getByRole("button", { name: "Angre" })
+      .click();
+    await t.until(async () => (await t.objects()).length === 0, "kopien angret");
+    await t.idle();
+    const { lockRatio, ratio } = (await t.rpc("view_state")).settings.graphics;
+    assert.deepEqual([lockRatio, ratio], [before.lockRatio, before.ratio]);
+  });
+
   it("«Kopier til grafikk» fra regresjonen lar målestokken stå når oppgaven har figurer (E80)", async () => {
     await open();
     assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");

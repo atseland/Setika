@@ -1949,7 +1949,7 @@ export interface Tick {
   label: string;
 }
 
-export const TESTS = ["zMean", "tMean", "proportion", "welch", "chiFit", "chiIndependence"] as const;
+export const TESTS = ["zMean", "tMean", "proportion", "binomial", "welch", "chiFit", "chiIndependence"] as const;
 /** Testene skjemaet har. */
 export type TestKind = (typeof TESTS)[number];
 
