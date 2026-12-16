@@ -102,6 +102,33 @@ fn a_histogram_reads_raw_data_with_class_limits_and_never_guesses() {
     assert!(!c.value(named).is_some_and(GeoValue::is_defined), "{:?}", c.value(named));
 }
 
+/// E24, G1: lesningen velges ved inntasting og står i definisjonen. Gjør en glider formen ugyldig,
+/// er histogrammet udefinert; det blir ikke et annet diagram.
+#[test]
+fn a_histogram_keeps_its_reading_when_a_slider_breaks_the_form() {
+    let mut c = Construction::new();
+    add(&mut c, "a=0");
+    let id = add(&mut c, "Histogram({a,2,3};{1,4})");
+    assert_eq!(bars(&c, id), vec![(0., 2., 0.5), (2., 3., 4.)]);
+    set(&mut c, "a", 2.5);
+    assert!(!c.value(id).is_some_and(GeoValue::is_defined), "{:?}", c.value(id));
+    set(&mut c, "a", 1.);
+    assert_eq!(bars(&c, id), vec![(1., 2., 1.), (2., 3., 4.)]);
+    // Formen sier grupperte data, så teksten står slik eleven skrev den.
+    let text = setika_expr::to_text(&c.definition_expr(id).unwrap());
+    assert!(!text.contains("frekvenser"), "{text}");
+    // Lengdene passer grupperingsformen, men grensene stiger ikke: bare rådata går, og ordet
+    // legges inn så lesningen står fast.
+    add(&mut c, "b=3");
+    let raw = add(&mut c, "Histogram({b,1,2,4};{0,2,5})");
+    assert_eq!(bars(&c, raw), vec![(0., 2., 0.5), (2., 5., 1.)]);
+    let text = setika_expr::to_text(&c.definition_expr(raw).unwrap());
+    assert!(text.ends_with(", rådata)"), "{text}");
+    // `b = 0` ville gjort grupperte data gyldige; lesningen er likevel rådata.
+    set(&mut c, "b", 0.);
+    assert_eq!(bars(&c, raw), vec![(0., 2., 1.), (2., 5., 2. / 3.)]);
+}
+
 #[test]
 fn matrix_figures_follow_entries() {
     let mut c = Construction::new();

@@ -93,12 +93,15 @@ enum Reading {
 /// uansett hva brukeren har kalt objektene sine (PLs valg 2026-12-16; `frekvenser` er forslag fra
 /// geo-sporet, så feilmeldingen kan vise begge skrivemåtene).
 const READING_WORDS: [(&str, Reading); 5] = [
-    ("rådata", Reading::Raw),
+    (HISTOGRAM_RAW, Reading::Raw),
     ("data", Reading::Raw),
     (HISTOGRAM_FREQUENCIES, Reading::Grouped),
     ("frekvensar", Reading::Grouped),
     ("frequencies", Reading::Grouped),
 ];
+
+/// Ordet i `Histogram(data; grenser, rådata)` som sier at den første listen er rådata.
+const HISTOGRAM_RAW: &str = "rådata";
 
 /// Ordet i `Histogram(grenser; frekvenser, frekvenser)` som sier at den andre listen er
 /// frekvenser. Kopien fra regnearket skriver det, så den aldri blir tvetydig.
@@ -122,6 +125,14 @@ pub(crate) fn without_reading_word(expr: &Expr) -> Option<Expr> {
     (commands::find(Owner::Path, name).is_some_and(|r| r.op == Command::Path(PathOp::Histogram))
         && reading_word(word).is_some())
     .then(|| Expr::call(name.clone(), vec![a.clone(), b.clone()]))
+}
+
+/// Lesningen uten ord etter inntastingen: formen alene, ikke tallene. Én grense mer enn frekvenser
+/// er grupperte data, alt annet rådata. Slik bytter ikke et histogram lesning når en glider gjør
+/// den ene formen ugyldig og den andre gyldig (G1); det blir udefinert. Går bare den andre
+/// lesningen ved inntasting, står ordet i definisjonen (se [`histogram_input`]).
+fn reading_by_shape(a: &[f64], b: &[f64]) -> Reading {
+    if a.len() == b.len() + 1 && !b.is_empty() { Reading::Grouped } else { Reading::Raw }
 }
 
 /// Hvorfor to lister ikke kan bli et histogram.
@@ -175,27 +186,42 @@ fn numbers_of(state: &State, list: &Expr) -> Option<Vec<f64>> {
     lists::numbers(&src, &lists::items(&src, list).ok()?).ok()
 }
 
-/// `Histogram(a; b)` eller `Histogram(a; b, ord)` som ikke kan bli et histogram med tallene slik de
-/// står nå: to lister som kan leses på to måter, rådata utenfor grensene, grenser som ikke stiger,
-/// negative frekvenser (L4-C-5) eller lister som ikke passer noen form. Sjekkes ved ny inntasting;
-/// endrer en glider tallene etterpå, er histogrammet udefinert til de passer igjen.
-pub(crate) fn histogram_refusal(state: &State, expr: &Expr) -> Result<(), GeoError> {
-    let value = expr.assigned_value().unwrap_or(expr);
-    let Expr::Call { name, args } = value else { return Ok(()) };
+/// `Histogram(a; b)` eller `Histogram(a; b, ord)` ved ny inntasting. Lister som ikke kan bli et
+/// histogram med tallene slik de står nå, avvises: to lister som kan leses på to måter, rådata
+/// utenfor grensene, grenser som ikke stiger, negative frekvenser (L4-C-5) eller lister som ikke
+/// passer noen form. Uten ord leses histogrammet senere etter formen ([`reading_by_shape`]); går
+/// bare den andre lesningen nå (rådata med én verdi mer enn grenser), legges ordet inn i
+/// definisjonen, så lesningen står fast (G1). Teksten endres ellers ikke, så en CAS-rad følger
+/// fortsatt objektet sitt.
+pub(crate) fn histogram_input(state: &State, mut expr: Expr) -> Result<Expr, GeoError> {
+    let call = match &mut expr {
+        Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &mut pieces[0].value,
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return Ok(expr) };
     if !commands::find(Owner::Path, name).is_some_and(|r| r.op == Command::Path(PathOp::Histogram))
     {
-        return Ok(());
+        return Ok(expr);
     }
     let (first, second, word) = match args.as_slice() {
         [a, b] if listed_second(state, b) => (a, b, None),
         [a, b, w] => (a, b, Some(reading_word(w).ok_or_else(|| invalid(msg!("histogram.forms")))?)),
-        _ => return Ok(()),
+        _ => return Ok(expr),
     };
     let (Some(a), Some(b)) = (numbers_of(state, first), numbers_of(state, second)) else {
-        return Ok(());
+        return Ok(expr);
     };
     match reading(&a, &b, word) {
-        Ok(_) => Ok(()),
+        Ok(chosen) => {
+            if word.is_none() && chosen != reading_by_shape(&a, &b) {
+                let word = match chosen {
+                    Reading::Raw => HISTOGRAM_RAW,
+                    Reading::Grouped => HISTOGRAM_FREQUENCIES,
+                };
+                args.push(Expr::symbol(word));
+            }
+            Ok(expr)
+        }
         Err(Refusal::Ambiguous) => {
             let (a, b) = (setika_expr::to_text(first), setika_expr::to_text(second));
             Err(invalid(msg!("geo.histogramAmbiguous", data = a, other = b)))
@@ -270,10 +296,10 @@ impl Source<'_> {
                 if let Some(second) = args.get(1).filter(|a| listed_second(state, a)) {
                     let other = numbers_of(state, second)?;
                     let word = match args.get(2) {
-                        Some(w) => Some(reading_word(w)?),
-                        None => None,
+                        Some(w) => reading_word(w)?,
+                        None => reading_by_shape(&data, &other),
                     };
-                    let (edges, heights) = match reading(&data, &other, word).ok()? {
+                    let (edges, heights) = match reading(&data, &other, Some(word)).ok()? {
                         Reading::Grouped => {
                             let heights = setika_num::grouped_heights(&data, &other)?;
                             (data, heights)
