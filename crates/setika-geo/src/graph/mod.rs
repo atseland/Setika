@@ -20,6 +20,7 @@ pub(crate) use features::{
 pub use frame::GraphFrame;
 pub(crate) use roots::{
     coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
+    zero_stretch,
 };
 pub(crate) use source::{is_graph, meets_graphs};
 

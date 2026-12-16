@@ -41,12 +41,19 @@ fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) 
     if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
 }
 
-/// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt? Det kan gjelde bare
+/// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt eller på en strekning? Det kan gjelde bare
 /// én gren, eller bare der begge er definert (`x` og `x²/x`); se [`coincide`] for hele grafen.
 pub(crate) fn overlap(state: &State, a: ObjectId, b: ObjectId) -> bool {
     let (a, b) = graph_first(state, a, b);
     let (from, to) = search::WHOLE_LINE;
-    intersection_answer(state, a, b, from, to).everywhere
+    let found = intersection_answer(state, a, b, from, to);
+    found.everywhere || found.stretch.is_some()
+}
+
+/// Strekningen der grafen `id` er null, når motoren har vist at den finnes (`g(x) := 0, 0 <= x <= 1`).
+pub(crate) fn zero_stretch(state: &State, id: ObjectId) -> Option<(f64, f64)> {
+    let (from, to) = search::WHOLE_LINE;
+    roots(state, id, from, to).stretch
 }
 
 /// Er grafene `a` og `b` bevist like, med samme definisjonsmengde (runde 2)? Begge må være én

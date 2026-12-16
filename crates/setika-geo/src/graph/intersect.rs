@@ -311,6 +311,11 @@ fn conic_equation(q: &[f64; 6], v: Expr) -> Option<Expr> {
 /// eksakte svaret.
 fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
     let Some(exact) = exact else { return numeric };
+    // Grafen følger kurven et stykke (`sqrt(1 - x^2)` på enhetssirkelen): det numeriske søket
+    // finner bare støy der.
+    if exact.everywhere || exact.stretch.is_some() {
+        return exact;
+    }
     let known =
         |p: &Point2| exact.points.iter().any(|e| (e.x - p.x).abs() <= 1e-6 * p.x.abs().max(1.0));
     let (mut points, mut kinds) = (exact.points.clone(), exact.kinds.clone());
@@ -332,6 +337,7 @@ fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
         approximate: exact.approximate || extra,
         searched: exact.searched.or(numeric.searched),
         everywhere: false,
+        stretch: None,
         coarse: false,
     }
 }

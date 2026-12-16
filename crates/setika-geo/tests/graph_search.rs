@@ -478,3 +478,34 @@ fn a_called_function_brings_its_domain() {
     let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
     assert_eq!(&*m.code, "geo.sameGraphs");
 }
+
+/// E34 (6): to grafer som faller sammen på et avgrenset stykke, skjærer hverandre der. Svaret er
+/// ikke «ingen skjæring», og en funksjon som er null på et stykke, har nuller der.
+#[test]
+fn graphs_that_coincide_on_a_bounded_stretch_say_so() {
+    for (f, g) in [
+        ("x", "x, 0 <= x <= 1"),
+        ("x", "x, 0 < x < 1"),
+        ("abs(x)", "x, 0 <= x <= 1"),
+        ("x, x < 0; 2, x >= 0", "2, -1 <= x <= 1"),
+    ] {
+        assert_eq!(intersect(f, g), Err("geo.graphsOverlap".to_owned()), "{f} og {g}");
+    }
+    let mut c = Construction::new();
+    add(&mut c, "g(x) := 0, 0 <= x <= 1");
+    let found = c.input(c.parse("Nullpunkt(g)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "cas.zeroOnInterval");
+}
+
+/// E34 (6): en graf som følger en sirkel et stykke, faller sammen med den der; det numeriske
+/// søket ga «ingen punkter».
+#[test]
+fn a_graph_along_a_circle_coincides_with_it() {
+    let mut c = Construction::new();
+    add(&mut c, "k: x^2 + y^2 = 1");
+    add(&mut c, "f(x) := sqrt(1 - x^2)");
+    let found = c.input(c.parse("Skjæring(f, k)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.graphsOverlap");
+}
