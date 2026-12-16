@@ -19,6 +19,8 @@ pub(super) struct Trace {
     pub(super) saved: Row,
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
+    /// Spørsmålet raden regnet, med `$n` satt inn (`Løs(x/(x - a) = 0; x)`).
+    pub(super) question: Option<Expr>,
     /// En sum med bokstav i grensen slik raden står skrevet (`Sum(2k; k, 1, n)`). `$n` setter inn
     /// denne i stedet for `result`, så `Løs($1 = 110)` kan lese antall ledd; `#n` kopierer `result`.
     pub(super) counted: Option<Expr>,
@@ -51,6 +53,7 @@ impl Trace {
             approximate: false,
             saved: saved.clone(),
             result: None,
+            question: None,
             counted: None,
             marks: BTreeSet::new(),
             passed: None,

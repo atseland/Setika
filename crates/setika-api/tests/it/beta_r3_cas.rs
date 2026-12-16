@@ -138,14 +138,21 @@ fn a_called_name_survives_recomputation() {
     assert_eq!(answer(&to_value(row).unwrap()), "equals 12");
 }
 
-/// T4-C-1: `Bytt` med verdien der formelen fra `Løs` ikke gjelder, er ingen «ingen løsning».
+/// T4-C-1: `Bytt` med verdien der formelen fra `Løs` ikke gjelder, er ingen «ingen løsning». E38
+/// (20): raden løser da likningen på nytt med verdien satt inn, uten forenkling, så en nevner som
+/// blir null, står (`x^2/(x - 0) = 0` har ingen løsning).
 #[test]
 fn substitution_outside_the_formula_is_not_an_empty_set() {
     check(&[
-        (&["Løs(k*x^2+4x+k=0; x)", "Bytt($1; k=0)"], "ERR cas.formulaNotValid"),
-        (&["Løs(a*x^2+2x+1=0; x)", "Bytt($1; a=0)"], "ERR cas.formulaNotValid"),
-        (&["Løs(k*x^2-2x+1=0; x)", "Bytt($1; k=0)"], "ERR cas.formulaNotValid"),
-        (&["Løs(a*x=b; x)", "Bytt($1; {a=0, b=0})"], "ERR cas.formulaNotValid"),
+        (&["Løs(k*x^2+4x+k=0; x)", "Bytt($1; k=0)"], "gives x = 0"),
+        (&["Løs(a*x^2+2x+1=0; x)", "Bytt($1; a=0)"], "gives x = -1/2"),
+        (&["Løs(k*x^2-2x+1=0; x)", "Bytt($1; k=0)"], "gives x = 1/2"),
+        (&["Løs(a*x=b; x)", "Bytt($1; {a=0, b=0})"], "gives {x ∈ ℝ}"),
+        (&["Løs(a*x=b; x)", "Bytt($1; a=0, b=1)"], "equals {}"),
+        (&["Løs(x/(x-a)=0; x)", "Bytt($1; a=0)"], "equals {}"),
+        (&["Løs(x^2/(x-a)=0; x)", "Bytt($1; a=0)"], "equals {}"),
+        (&["Løs((x-1)/(x-a)=0; x)", "Bytt($1; a=1)"], "equals {}"),
+        (&["Løs(x/(x-a)=0; x)", "Bytt($1; a=1)"], "gives x = 0"),
         // Uendret: ingen løsning når grenen for verdien sier det, eller et annet vilkår feiler.
         (&["Løs(a*x=1; x)", "Bytt($1; a=0)"], "equals {}"),
         (&["Løs(k*x^2+4x+k=0; x)", "Bytt($1; k=3)"], "equals {}"),

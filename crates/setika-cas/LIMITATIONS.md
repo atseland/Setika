@@ -193,7 +193,9 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Betingelsene sier når de listede løsningene gjelder, ikke hva som skjer ellers:
   `Løs(a x = 1, x)` gir `1/a når a ≠ 0` uten å si at det ikke finnes løsninger når `a = 0`, og
   `Løs(a x = 0, x)` nevner ikke at alle tall er løsninger da. Enkeltpunkter der to parametre er
-  like, kan ha flere løsninger enn betingelsene dekker.
+  like, kan ha flere løsninger enn betingelsene dekker. `Bytt($n; a = 0)` på en slik rad løser
+  likningen på nytt med verdien satt inn, så svaret der er riktig (`{}` eller alle tall; forslag
+  fra spor cas, E38 (20)).
 * Betingelsene er ikke alltid de enkleste mulige (`b^2/a^2 når b/a ≥ 0 og a ≠ 0`), noen kan
   følge av de andre, og motstridende antakelser kan gi en løsning med betingelser som aldri holder
   (`Løs(sqrt(a) sqrt(x) = b, x, {x < 0, b > 0})`) i stedet for `{}`.
