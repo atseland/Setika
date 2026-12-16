@@ -365,3 +365,46 @@ fn readout_signs_follow_rounding() {
     assert!(middle.contains("x = 0:") && middle.contains("P(X ≤ x) = 0.5"), "{middle}");
     assert!(middle.contains("f(x) ≈ 0.3989"), "{middle}");
 }
+
+/// E24: et tall der `kumulativ` skal stå, gir en melding i stedet for et svar som ser riktig ut,
+/// også inne i andre uttrykk, i en tilordning, i kalkulatoren og i regnearket.
+#[test]
+fn a_number_as_the_cumulative_flag_is_an_error() {
+    let mut session = Session::new();
+    let error =
+        |session: &mut Session, text: &str, mode: CasMode| match session.cas_eval(1, text, mode) {
+            CasResult::Ok { row } => row.error.map(|e| e.code),
+            other => panic!("{text}: {other:?}"),
+        };
+    for mode in [CasMode::Exact, CasMode::Numeric] {
+        for text in [
+            "Binomisk(10, 0.3, 3, 4)",
+            "Binomisk(10, 0.3, 3, 1)",
+            "Hypergeometrisk(20, 5, 4, 1, 3)",
+            "Normal(0, 1, 1, 2)",
+            "2*Binomisk(10, 0.3, 3, 4)",
+            "q := Binomisk(10, 0.3, 3, 4)",
+        ] {
+            let code = error(&mut session, text, mode);
+            assert!(
+                code.as_deref().is_some_and(|c| c.starts_with("dist.flag")),
+                "{text} {mode:?}: {code:?}"
+            );
+        }
+        for text in [
+            "Binomisk(10, 0.3, 3, sann)",
+            "Binomisk(10, 0.3, 3, usann)",
+            "Binomial(10, 0.3, 3, true)",
+            "Binomial(10, 0.3, 3, false)",
+        ] {
+            assert_eq!(error(&mut session, text, mode), None, "{text} {mode:?}");
+        }
+    }
+    assert!(matches!(
+        session.calculate("Binomisk(10, 0.3, 3, 4)", &[]),
+        crate::CalcResult::Error { .. }
+    ));
+    session.sheet_set("A1", "=Binomisk(10; 0.3; 3; 4)").unwrap();
+    let cell = session.sheet_cell("A1").unwrap();
+    assert!(!cell.text.starts_with("0."), "{}", cell.text);
+}

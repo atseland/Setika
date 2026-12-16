@@ -749,6 +749,8 @@
   "error.prob.tooLargeSettings": "the settings are too large to save",
   "error.prob.commandArity": "{name} has the wrong number of arguments: the distribution's parameters, the value, and optionally true or false for cumulative.",
   "error.prob.commandParameters": "{name} has invalid parameters: counts and draws are non-negative integers, probabilities lie between 0 and 1, the standard deviation is greater than 0, and degrees of freedom are positive.",
+  "error.dist.flagNumber": "The last argument of {name} says whether the answer is cumulative, and must be true or false, not a number: true gives P(X ≤ k), false gives P(X = k).",
+  "error.dist.flagInterval": "The last argument of {name} must be true or false, not a number. Did you mean P({from} ≤ X ≤ {to})? Write {example}.",
   "error.prob.dotDecimal": "Use a point as the decimal separator.",
   "error.prob.listTooLong": "The list is too long.",
   "error.prob.atLeastTwo": "At least two numbers are required.",

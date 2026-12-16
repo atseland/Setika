@@ -14,6 +14,17 @@ fn uses_distribution(expr: &Expr) -> bool {
         || expr.children().into_iter().any(uses_distribution)
 }
 
+/// Feilen for den første fordelingskommandoen i uttrykket der `kumulativ` er skrevet som et tall
+/// (`Binomisk(10, 0.3, 3, 4)`, E24), også inne i andre uttrykk.
+fn flag_error(expr: &Expr) -> Option<Message> {
+    if let Expr::Call { name, args } = expr
+        && let Some(message) = distribution_command(name).and_then(|c| c.flag_error(name, args))
+    {
+        return Some(message);
+    }
+    expr.children().into_iter().find_map(flag_error)
+}
+
 /// Ingen ukjente, bortsett fra sann og usann.
 fn is_constant(expr: &Expr) -> bool {
     expr.free_symbols().iter().all(|n| matches!(n.as_str(), "true" | "false" | "sann" | "usann"))
@@ -28,6 +39,9 @@ pub(crate) fn cas_value(
     expr: &Expr,
     c: &Construction,
 ) -> Option<Result<Expr, Message>> {
+    if let Some(message) = flag_error(expr) {
+        return Some(Err(message));
+    }
     if !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;
     }
@@ -154,6 +168,10 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             }
             e => setika_cas::simplify(&e).map_err(|e| e.message()),
         }
+    }
+    // Motoren kan ha satt inn et tall der `kumulativ` står (`k := 4`, så `Binomisk(10, 0.3, 3, k)`).
+    if let Some(message) = flag_error(answer) {
+        return Some(Err(message));
     }
     let mut found = false;
     let replaced = go(answer, c, &mut found);

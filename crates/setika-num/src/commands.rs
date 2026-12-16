@@ -13,7 +13,7 @@ use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use setika_expr::commands::{self, Distribution as Family, Op, Owner};
-use setika_expr::{Expr, Number};
+use setika_expr::{Expr, Message, Number, msg};
 
 /// En fordelingskommando.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,15 +113,19 @@ impl DistributionCommand {
         self.try_evaluate(args).unwrap_or(f64::NAN)
     }
 
+    #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
     fn try_evaluate(self, args: &[f64]) -> Option<f64> {
         if !self.accepts(args.len()) {
             return None;
         }
         let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
         let value = rest[0];
+        // `kumulativ` er sann (1) eller usann (0). Et annet tall er ikke et valg, og skal ikke leses
+        // som sann (E24: `Binomisk(10, 0.3, 3, 4)` er ikke P(X ≤ 3)).
         let cumulative = match rest.get(1) {
-            Some(flag) if flag.is_nan() => return None,
-            Some(flag) => *flag != 0.0,
+            Some(flag) if *flag == 1.0 => true,
+            Some(flag) if *flag == 0.0 => false,
+            Some(_) => return None,
             None => !self.family.discrete(),
         };
         let inverse = self.inverse;
@@ -155,6 +159,77 @@ impl DistributionCommand {
                 continuous(&ChiSquared::new(df)?, value, cumulative, inverse)
             }
             _ => return None,
+        })
+    }
+}
+
+/// Tallet et argument er skrevet som (`4`, `-1`, `0.5`, `3/2`), eller `None` for alt annet.
+fn written_number(e: &Expr) -> Option<f64> {
+    use setika_expr::{BinaryOp, UnaryOp};
+    match e {
+        Expr::Number(n) => Some(n.to_f64()),
+        Expr::Unary { op: UnaryOp::Neg, expr } => written_number(expr).map(|v| -v),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+            Some(written_number(lhs)? / written_number(rhs)?)
+        }
+        _ => None,
+    }
+}
+
+impl DistributionCommand {
+    /// Feilen når `kumulativ` er skrevet som et tall (`Binomisk(10, 0.3, 3, 4)`): argumentet er
+    /// sann eller usann, og et tall der gir ellers et svar som ser riktig ut, men er et annet enn
+    /// eleven mente (E24). Med to hele tall i en diskret fordeling, eller to tall i en kontinuerlig,
+    /// viser meldingen hvordan P(a ≤ X ≤ b) skrives med tallene eleven brukte. `name` er navnet
+    /// slik det ble skrevet.
+    pub fn flag_error(self, name: &str, args: &[Expr]) -> Option<Message> {
+        if !self.accepts(args.len()) {
+            return None;
+        }
+        let position = self.cumulative_position()?;
+        let flag = written_number(args.get(position)?)?;
+        let value = written_number(&args[position - 1]);
+        let parameters = &args[..position - 1];
+        let call = |at: Expr, truth: bool| {
+            let mut args = parameters.to_vec();
+            args.push(at);
+            if truth {
+                args.push(Expr::symbol("sann"));
+            }
+            Expr::call(name, args)
+        };
+        let minus = |a, b| Expr::binary(setika_expr::BinaryOp::Sub, a, b);
+        let example = match value.filter(|v| v.is_finite() && flag.is_finite()) {
+            // P(a ≤ X ≤ b) = P(X ≤ b) − P(X ≤ a − 1) når X bare tar hele verdier.
+            Some(v) if self.family.discrete() => {
+                whole(v).zip(whole(flag)).map(|(a, b)| (a.min(b), a.max(b))).map(|(low, high)| {
+                    let top = call(Expr::int(high), true);
+                    let example =
+                        if low <= 0 { top } else { minus(top, call(Expr::int(low - 1), true)) };
+                    (low.to_string(), high.to_string(), example)
+                })
+            }
+            // P(a ≤ X ≤ b) = P(X ≤ b) − P(X ≤ a); tre argumenter gir den kumulative.
+            Some(v) => {
+                let (low, high) = if v <= flag {
+                    (&args[position - 1], &args[position])
+                } else {
+                    (&args[position], &args[position - 1])
+                };
+                let example = minus(call(high.clone(), false), call(low.clone(), false));
+                Some((setika_expr::to_text(low), setika_expr::to_text(high), example))
+            }
+            None => None,
+        };
+        Some(match example {
+            Some((from, to, example)) => msg!(
+                "dist.flagInterval",
+                name = name,
+                from = from,
+                to = to,
+                example = setika_expr::to_text(&example)
+            ),
+            None => msg!("dist.flagNumber", name = name),
         })
     }
 }
@@ -330,6 +405,58 @@ mod tests {
         assert!(run("InversNormal", &[0.0, 1.0, 2.0]).is_nan());
         assert!(run("Normal", &[0.0, 1.0]).is_nan());
         assert!(distribution_command("Midtpunkt").is_none());
+    }
+
+    /// E24: `kumulativ` er 0 eller 1 (sann eller usann). Et annet tall er ikke sann.
+    #[test]
+    fn a_flag_other_than_zero_or_one_is_undefined() {
+        assert!(run("Binomisk", &[10.0, 0.3, 3.0, 4.0]).is_nan());
+        assert!(run("Hypergeometrisk", &[20.0, 5.0, 4.0, 1.0, 3.0]).is_nan());
+        assert!(run("Normal", &[0.0, 1.0, 1.0, 2.0]).is_nan());
+        assert!(run("Poisson", &[2.0, 1.0, -1.0]).is_nan());
+        assert!(run("Binomisk", &[10.0, 0.3, 3.0, 1.0]).is_finite());
+    }
+
+    fn flag_message(text: &str) -> Option<String> {
+        let Expr::Call { name, args } = setika_expr::parse(text).expect(text) else {
+            panic!("{text}")
+        };
+        let message = distribution_command(&name)?.flag_error(&name, &args)?;
+        Some(format!("{} {:?}", message.code, message.params))
+    }
+
+    /// E24: et tall der `kumulativ` skal stå, gir en melding, med P(a ≤ X ≤ b) skrevet med
+    /// tallene eleven brukte når det går.
+    #[test]
+    fn a_number_as_the_flag_explains_the_interval() {
+        let binomial = flag_message("Binomisk(10, 0.3, 3, 4)").unwrap();
+        assert!(binomial.starts_with("dist.flagInterval"), "{binomial}");
+        assert!(
+            binomial.contains("Binomisk(10, 0.3, 4, sann) - Binomisk(10, 0.3, 2, sann)"),
+            "{binomial}"
+        );
+        // Fra 0 er det bare den kumulative.
+        let from_zero = flag_message("Binomial(10, 0.3, 0, 2)").unwrap();
+        assert!(from_zero.contains("\"Binomial(10, 0.3, 2, sann)\""), "{from_zero}");
+        // Grensene i omvendt rekkefølge.
+        let reversed = flag_message("Poisson(2, 5, 3)").unwrap();
+        assert!(reversed.contains("Poisson(2, 5, sann) - Poisson(2, 2, sann)"), "{reversed}");
+        let hyper = flag_message("Hypergeometrisk(20, 5, 4, 1, 3)").unwrap();
+        assert!(hyper.contains("Hypergeometrisk(20, 5, 4, 3, sann)"), "{hyper}");
+        let normal = flag_message("Normal(0, 1, 1, 2)").unwrap();
+        assert!(normal.contains("Normal(0, 1, 2) - Normal(0, 1, 1)"), "{normal}");
+        // `1` er heller ikke sann.
+        assert!(flag_message("Binomisk(10, 0.3, 3, 1)").unwrap().contains("dist.flagInterval"));
+        // Ikke hele tall i en diskret fordeling: bare forklaringen.
+        assert!(flag_message("Binomisk(10, 0.3, 2.5, 4)").unwrap().starts_with("dist.flagNumber"));
+        for fine in [
+            "Binomisk(10, 0.3, 3, sann)",
+            "Binomisk(10, 0.3, 3, false)",
+            "Binomisk(10, 0.3, 3)",
+            "Normal(0, 1, 2)",
+        ] {
+            assert_eq!(flag_message(fine), None, "{fine}");
+        }
     }
 
     #[test]
