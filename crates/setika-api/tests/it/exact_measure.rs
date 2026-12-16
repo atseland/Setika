@@ -150,3 +150,34 @@ fn the_unknown_of_a_solve_row_is_not_in_the_mark() {
     assert_eq!(answer(&solved), "t = -2 ∨ t = 2");
     assert_eq!(mark(&solved), None);
 }
+
+/// E34 (1), L3-C-6: et areal fra verktøyet forklarer hvorfor det er udefinert når mangekanten
+/// dras til å krysse seg selv, og mangekanten beholder verdien.
+#[test]
+fn the_area_tool_explains_a_polygon_dragged_to_cross_itself() {
+    use setika_api::{Session, ToolClick};
+    use setika_geo::GeoValue;
+    let click = |s: &mut Session, tool: &str, x: f64, y: f64| {
+        s.tool_click(&ToolClick {
+            tool: tool.into(),
+            view: "graphics".into(),
+            x,
+            y,
+            units_per_px: 0.02,
+            object: None,
+            x_range: Some([-10.0, 10.0]),
+        })
+    };
+    let mut s = Session::new();
+    for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0), (0.0, 0.0)] {
+        click(&mut s, "polygon", x, y);
+    }
+    click(&mut s, "area", 1.0, 1.0);
+    let d = s.construction().objects().find(|o| o.name == "D").unwrap().id.0;
+    assert!(s.move_point(d, 1.0, -1.0, 0.01, None));
+    let rows = s.cas_rows();
+    let area = rows.iter().find(|r| r.input.contains("Areal(")).expect("arealraden");
+    assert_eq!(area.error.as_ref().map(|e| e.code.as_str()), Some("geo.polygonCrosses"));
+    let polygon = s.construction().objects().find(|o| o.name == "firkant1").unwrap();
+    assert!(matches!(polygon.value, GeoValue::Polygon(_)));
+}
