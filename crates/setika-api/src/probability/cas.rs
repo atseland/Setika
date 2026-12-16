@@ -77,7 +77,7 @@ pub(crate) fn cas_value(
             None => exact,
         }));
     }
-    let value = match eval(target, c) {
+    let value = match exact_decimal(target).map_or_else(|| eval(target, c), Ok) {
         Ok(v) if v.is_finite() => v,
         // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
         _ => {
@@ -96,6 +96,15 @@ pub(crate) fn cas_value(
         Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
     }))
+}
+
+/// Et kall av en fordelingskommando med tall som argumenter, regnet eksakt og avrundet én gang, så
+/// `Binomisk(3, 0.5, 3)` blir nøyaktig `0.125` og rader under regner videre uten støy (E38 (19)).
+fn exact_decimal(e: &Expr) -> Option<f64> {
+    let Expr::Call { name, args } = e else { return None };
+    let found = distribution_command(name).filter(|d| d.accepts(args.len()))?;
+    let simple = args.iter().map(|a| setika_cas::simplify(a).ok()).collect::<Option<Vec<_>>>()?;
+    found.exact_decimal(&simple)
 }
 
 /// Verdien av et uttrykk fra en CAS-rad. Raden og motorens svar er på radianform
@@ -148,7 +157,7 @@ pub(crate) fn computed_in_answer(answer: &Expr, c: &Construction) -> Option<Resu
             && is_constant(e)
         {
             *found = true;
-            return match eval(e, c) {
+            return match exact_decimal(e).map_or_else(|| eval(e, c), Ok) {
                 Ok(v) if v.is_finite() => full_number(v).ok_or_else(|| msg!("prob.number")),
                 _ => Err(parameter_error(name, args, c)),
             };

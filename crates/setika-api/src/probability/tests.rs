@@ -408,3 +408,25 @@ fn a_number_as_the_cumulative_flag_is_an_error() {
     let cell = session.sheet_cell("A1").unwrap();
     assert!(!cell.text.starts_with("0."), "{}", cell.text);
 }
+
+/// E38 (19): et desimaltall blant argumentene gir ikke flyttallsstøy, så rader under regner videre
+/// med den eksakte sannsynligheten (`1/0.125` er 8, ikke 7.99…).
+#[test]
+fn distributions_with_decimals_have_no_float_noise() {
+    let mut session = Session::new();
+    for mode in [CasMode::Exact, CasMode::Numeric] {
+        let CasResult::Ok { row } = session.cas_eval(1, "Binomisk(3, 0.5, 3, false)", mode) else {
+            panic!()
+        };
+        assert_eq!(row.error, None);
+        let CasResult::Ok { row } = session.cas_eval(2, "floor(1/$1)", CasMode::Exact) else {
+            panic!()
+        };
+        assert_eq!(row.output.unwrap().text, "8", "{mode:?}");
+    }
+    let CasResult::Ok { row } = session.cas_eval(1, "2*Binomisk(3, 0.5, 3, false)", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert_eq!(row.output.unwrap().text, "0.25");
+}

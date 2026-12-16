@@ -234,14 +234,27 @@ impl DistributionCommand {
     }
 }
 
+/// Argumentene som eksakte tall, med `sann` og `usann` som 1 og 0.
+fn rationals(args: &[Expr], decimals: bool) -> Option<Vec<BigRational>> {
+    args.iter()
+        .map(|a| match a {
+            Expr::Symbol(s) if matches!(s.as_str(), "true" | "sann") => Some(BigRational::one()),
+            Expr::Symbol(s) if matches!(s.as_str(), "false" | "usann") => Some(BigRational::zero()),
+            other => exact_number(other, decimals),
+        })
+        .collect()
+}
+
 /// Et heltall eller en brøk av hele tall (`3`, `1/6`, `-2/5`) som tall; desimaltall gir `None`.
-fn exact_number(e: &Expr) -> Option<BigRational> {
+/// Med `decimals` leses også desimaltall eksakt (`0.3` er `3/10`).
+fn exact_number(e: &Expr, decimals: bool) -> Option<BigRational> {
     use setika_expr::{BinaryOp, UnaryOp};
     match e {
         Expr::Number(n @ (Number::Integer(_) | Number::Rational { .. })) => n.to_rational(),
-        Expr::Unary { op: UnaryOp::Neg, expr } => exact_number(expr).map(|v| -v),
+        Expr::Number(n @ Number::Decimal { .. }) if decimals => n.to_rational(),
+        Expr::Unary { op: UnaryOp::Neg, expr } => exact_number(expr, decimals).map(|v| -v),
         Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
-            let (a, b) = (exact_number(lhs)?, exact_number(rhs)?);
+            let (a, b) = (exact_number(lhs, decimals)?, exact_number(rhs, decimals)?);
             (!b.is_zero()).then(|| a / b)
         }
         _ => None,
@@ -269,21 +282,17 @@ impl DistributionCommand {
     /// er kort nok til å lese: nevneren er høyst [`EXACT_DENOMINATOR`]. Ellers `None`, og svaret
     /// er desimaltallet. `1/2` blir `1/2`; et desimaltall blant argumentene gir aldri en brøk.
     pub fn exact(self, args: &[Expr]) -> Option<Expr> {
-        let numbers = args
-            .iter()
-            .map(|a| match a {
-                Expr::Symbol(s) if matches!(s.as_str(), "true" | "sann") => {
-                    Some(BigRational::one())
-                }
-                Expr::Symbol(s) if matches!(s.as_str(), "false" | "usann") => {
-                    Some(BigRational::zero())
-                }
-                other => exact_number(other),
-            })
-            .collect::<Option<Vec<_>>>()?;
-        let value = self.evaluate_exact(&numbers)?;
+        let value = self.evaluate_exact(&rationals(args, false)?)?;
         (*value.denom() <= BigInt::from(EXACT_DENOMINATOR))
             .then(|| Expr::Number(Number::rational(&value)))
+    }
+
+    /// Svaret regnet eksakt og så avrundet én gang til desimaltall, når argumentene er tall
+    /// (også desimaltall, `0.5` er `1/2`). Da gir `Binomisk(3, 0.5, 3)` nøyaktig `0.125`, ikke
+    /// `0.12500000000000003` fra logaritmene i flyttallsutregningen (E38 (19)). `None` der
+    /// [`Self::exact`] heller ikke kan regne eksakt (andre fordelinger, for store summer).
+    pub fn exact_decimal(self, args: &[Expr]) -> Option<f64> {
+        self.evaluate_exact(&rationals(args, true)?)?.to_f64()
     }
 
     /// Det eksakte svaret for binomisk og hypergeometrisk fordeling når alle argumentene er
