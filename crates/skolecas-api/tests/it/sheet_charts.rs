@@ -235,6 +235,35 @@ fn axes_shared_with_other_figures_in_the_task_are_left_alone() {
 }
 
 #[test]
+fn a_hidden_figure_stays_round_when_it_is_shown_after_a_histogram_is_sent() {
+    for (hide, show) in [
+        (json!({ "visible": false }), json!({ "visible": true })),
+        (json!({ "condition": "1 > 2" }), json!({ "condition": "" })),
+    ] {
+        let mut h = Host::new(None);
+        let id = put(&mut h.session, "Sirkel((0, 0), 1)").object.unwrap();
+        let patch = |h: &mut Host, patch: Value| {
+            let args = json!({ "id": id, "ids": [id], "patch": patch });
+            let reply = rpc(h, "update_object", args);
+            assert!(reply["error"].is_null(), "{reply}");
+        };
+        patch(&mut h, hide);
+        histogram(&mut h);
+        let before = h.session.settings();
+        let figure = rpc(&mut h, "sheet_chart_figure", json!({ "index": 0, "relative": true }));
+        assert_eq!(figure["shared"], true, "{figure}");
+        assert!(send(&mut h, 0, true, "Relativ frekvenstetthet")["error"].is_null());
+        assert_eq!(h.session.settings(), before);
+        patch(&mut h, show);
+        let args = json!({ "letter": null, "widthPx": 264.0, "heightPx": 208.0 });
+        let reply = rpc(&mut h, "answer_figure", args);
+        let side = |name: &str| reply["bounds"][name].as_f64().unwrap();
+        let aspect = (side("xmax") - side("xmin")) / (side("ymax") - side("ymin"));
+        assert!((aspect - 264. / 208.).abs() < 1e-9, "{reply}");
+    }
+}
+
+#[test]
 fn a_figure_in_another_task_stays_round_when_a_histogram_is_sent() {
     let mut h = Host::new(None);
     put(&mut h.session, "Sirkel((0, 0), 1)");

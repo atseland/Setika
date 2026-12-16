@@ -616,6 +616,7 @@
   "prefs.angle.degrees": "Degrees everywhere",
   "prefs.angle.radians": "Radians everywhere",
   "prefs.angle.note": "Applies to the whole document: CAS, graphics, 3D, Calculator and the spreadsheet.",
+  "prefs.drawing.note": "Applies to this task only.",
   "prefs.labeling": "Labels on new objects",
   "prefs.labeling.automatic": "Automatic",
   "prefs.labeling.pointsOnly": "Points only",

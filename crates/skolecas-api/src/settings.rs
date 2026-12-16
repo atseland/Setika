@@ -134,7 +134,6 @@ impl DocSettings {
         document.settings.angle_unit = self.angle_unit;
         document.settings.labeling = self.labeling;
         document.views.view3d.axis_names.clone_from(&self.space_axes);
-        document.settings.chosen = true;
         for (target, source) in [
             (&mut document.views.graphics, &self.graphics),
             (&mut document.views.graphics2, &self.graphics2),

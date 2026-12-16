@@ -235,11 +235,11 @@ pub(crate) fn has_form(c: &Construction, ids: &BTreeSet<ObjectId>) -> bool {
 }
 
 impl Session {
-    /// Har oppgaven objekter i 2D-grafikken? Deloppgavene deler grafikken og aksene, så en kopi
-    /// til grafikken endrer aksenavn og målestokk bare når den kommer alene.
+    /// Har oppgaven objekter som kan tegnes i 2D-grafikken? Skjulte teller med, for de kan
+    /// vises igjen. Deloppgavene deler grafikken og aksene, så en kopi til grafikken endrer
+    /// aksenavn og målestokk bare når den kommer alene.
     pub(crate) fn has_plane_figures(&self) -> bool {
-        let c = self.construction_of(SurfaceKind::Plane);
-        c.objects().any(|o| drawable(c, o.id))
+        self.construction_of(SurfaceKind::Plane).objects().any(crate::cas::rows::drawable)
     }
 
     /// Utsnittet som viser alt i grafikkvinduet («Vis alt», A4): samme regel som figuren i

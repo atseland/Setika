@@ -73,10 +73,6 @@ impl Session {
     /// oppgaven regnes som lagret uten fil. Ved feil endres ingenting.
     pub fn load_task_from(&mut self, source: &Task, format: FormatVersion) -> Result<(), Message> {
         let mut frame = source.clone();
-        // Filer uten egne valg får appens, så de ikke bytter avrunding eller vinkelenhet.
-        if !frame.settings.chosen {
-            self.defaults.write(&mut frame);
-        }
         // Begge flatene leses før noe byttes, så en feil ikke etterlater halve oppgaven.
         let mut plane = document::read(&frame, SurfaceKind::Plane, format)?;
         let mut space = document::read(&frame, SurfaceKind::Space, format)?;

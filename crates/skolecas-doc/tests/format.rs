@@ -122,7 +122,6 @@ fn full_document() -> Document {
             font_size: 22,
             labeling: Labeling::PointsOnly,
             answer_form: AnswerForm::Decimal,
-            chosen: true,
             unknown: later("valg"),
         },
         tasks: vec![full_task(), second_task()],

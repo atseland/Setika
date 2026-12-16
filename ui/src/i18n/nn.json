@@ -616,6 +616,7 @@
   "prefs.angle.degrees": "Grader overalt",
   "prefs.angle.radians": "Radianar overalt",
   "prefs.angle.note": "Gjeld heile dokumentet: CAS, grafikken, 3D, Kalkulator og reknearket.",
+  "prefs.drawing.note": "Gjeld berre denne oppgåva.",
   "prefs.labeling": "Etikettar på nye objekt",
   "prefs.labeling.automatic": "Automatisk",
   "prefs.labeling.pointsOnly": "Berre punkt",

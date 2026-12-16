@@ -611,9 +611,6 @@ pub struct Settings {
     /// Hvordan tallsvar i CAS-radene skrives: eksakt eller som desimaltall.
     #[serde(deserialize_with = "lenient")]
     pub answer_form: AnswerForm,
-    /// Valgene er skrevet av en app som lar brukeren velge dem. Uten dette gjelder appens
-    /// standardvalg, så eldre filer ikke bytter avrunding eller vinkelenhet.
-    pub chosen: bool,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
@@ -627,7 +624,6 @@ impl Default for Settings {
             font_size: 16,
             labeling: Labeling::default(),
             answer_form: AnswerForm::default(),
-            chosen: false,
             unknown: UnknownFields::new(),
         }
     }
