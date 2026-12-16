@@ -170,7 +170,7 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Forenklingen utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
   `sqrt(x)^2 → x`, `e^(ln x) → x`, `(x^2 - 1)/(x - 1) → x + 1`. En CAS-rad uten kommando, og
   `Forenkle`, `Utvid`, `Faktoriser` og `Delbrøk`, får da merknaden «Svaret gjelder bare når
-  x ≥ 0» med kravene svaret ikke viser (`lost_conditions`, prøvd med stikkprøver; forslag fra
+  x ≥ 0» med kravene svaret ikke viser (`lost_conditions`, prøvd i nullpunktene til kravene og ellers med stikkprøver; forslag fra
   sporet `cas`, E85 (1)). En definisjon (`h(x) := x/x`) viser det forenklede svaret, men regner
   videre med uttrykket slik det er skrevet, så `h(0)` er ikke definert. Andre kommandoer
   (`Deriver(sqrt(x)^2)` gir `1`) har ingen merknad. Likningsløser, ulikheter, grenser mot `±∞` og
