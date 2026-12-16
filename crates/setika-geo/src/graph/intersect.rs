@@ -3,13 +3,14 @@
 use super::answer::Answer;
 use super::features::straight;
 use super::roots::{Branch, branches, difference, interval};
-use super::source::graph;
+use super::source::{bounds_of, graph, piecewise};
 use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::{self, Linear, Point2};
 use crate::search;
 use crate::{Definition, GeoValue, ObjectId};
 use setika_cas::Wanted;
+use setika_expr::pieces::{self, Span};
 use setika_expr::{BinaryOp, Expr, Piece, eval_f64};
 use setika_num::roots_in_checked;
 
@@ -105,8 +106,70 @@ pub(super) fn find_intersections(
     if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
         return Answer::of(Vec::new());
     }
-    let targets = first.iter().flat_map(|x| second.iter().map(move |y| difference(x, y))).collect();
-    crossings(state, targets, from, to, &f)
+    let (spans_a, spans_b) = (branch_spans(state, a), branch_spans(state, b));
+    let pairs = first.iter().zip(spans_a).flat_map(|(x, sx)| {
+        second.iter().zip(spans_b.clone()).map(move |(y, sy)| (difference(x, y), common(sx, sy)))
+    });
+    Answer::together(pairs.map(|(target, span)| {
+        let found = crossings(state, vec![target], from, to, &f);
+        if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
+    }))
+}
+
+/// Motoren viste at differansen er null overalt, men det gjelder bare der begge grenene er
+/// definert (E34 (6)). Møtes definisjonsmengdene ikke, er det ingen skjæring; møtes de i ett
+/// punkt, er det punktet skjæringen. Ellers faller grafene sammen på en strekning.
+fn where_both_are_defined(
+    found: Answer,
+    span: Option<Span>,
+    from: f64,
+    to: f64,
+    f: &dyn Fn(f64) -> f64,
+) -> Answer {
+    let Some(span) = span else { return found };
+    let inside = |x: f64| x >= from && x <= to;
+    if span.is_empty() || span.to < from || span.from > to {
+        return Answer::of(Vec::new());
+    }
+    #[expect(clippy::float_cmp, reason = "like endepunkter er ett punkt")]
+    let single = span.from == span.to;
+    if single {
+        let p = Point2::new(span.from, f(span.from));
+        return Answer::of(Some(p).filter(|p| p.is_finite() && inside(p.x)).into_iter().collect());
+    }
+    found
+}
+
+/// Definisjonsmengden til hver gren fra [`branches`], i samme rekkefølge: bitens betingelse, eller
+/// den oppgitte definisjonsmengden til en funksjon med én forskrift. `None` når den ikke kan
+/// regnes ut.
+fn branch_spans(state: &State, id: ObjectId) -> Vec<Option<Span>> {
+    let Some(object) = state.objects.get(&id) else { return Vec::new() };
+    let env = GeoEnv::new(state);
+    if let Some((var, pieces)) = piecewise(object) {
+        return pieces.iter().map(|piece| pieces::span(piece, var, &env)).collect();
+    }
+    let span = match bounds_of(object) {
+        Some(bounds) => Span::of(&bounds, &env),
+        None => Some(Span::WHOLE),
+    };
+    vec![span]
+}
+
+/// Snittet av to intervaller; `None` når et av dem ikke er kjent.
+fn common(a: Option<Span>, b: Option<Span>) -> Option<Span> {
+    let (a, b) = (a?, b?);
+    let (from, from_closed) = match a.from.total_cmp(&b.from) {
+        std::cmp::Ordering::Less => (b.from, b.from_closed),
+        std::cmp::Ordering::Greater => (a.from, a.from_closed),
+        std::cmp::Ordering::Equal => (a.from, a.from_closed && b.from_closed),
+    };
+    let (to, to_closed) = match a.to.total_cmp(&b.to) {
+        std::cmp::Ordering::Less => (a.to, a.to_closed),
+        std::cmp::Ordering::Greater => (b.to, b.to_closed),
+        std::cmp::Ordering::Equal => (a.to, a.to_closed && b.to_closed),
+    };
+    Some(Span { from, from_closed, to, to_closed })
 }
 
 /// Punktene der grafen møter en sirkel eller et kjeglesnitt, spurt hos den symbolske motoren.

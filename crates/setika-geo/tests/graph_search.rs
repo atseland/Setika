@@ -441,3 +441,40 @@ fn a_named_radius_keeps_the_touch_points() {
         }
     }
 }
+
+/// E34 (6): to grafer som er like der begge er definert, skjærer hverandre bare der
+/// definisjonsmengdene møtes. Ett felles punkt er skjæringen; ingen felles punkter gir ingen.
+#[test]
+fn equal_formulas_meet_only_where_both_are_defined() {
+    assert_eq!(intersect("x, x <= 0", "x, x >= 0"), Ok(vec![(0.0, 0.0)]));
+    assert_eq!(intersect("x + 1, x <= 2", "x + 1, x >= 2"), Ok(vec![(2.0, 3.0)]));
+    for (f, g) in [("x, x < 0", "x, x >= 0"), ("x, x <= -1", "x, x >= 1")] {
+        assert_eq!(intersect(f, g), Err("geo.noPoints".to_owned()), "{f} og {g}");
+    }
+    assert_eq!(intersect("x, x < 1; x + 5, x >= 1", "x, x >= 1"), Err("geo.noPoints".to_owned()));
+}
+
+/// E34 (6): en funksjon som kaller en annen med definisjonsmengde, arver den. `f(x) := h(x)` med
+/// `h(x) := x, x >= 0` er ikke lik `g(x) := x` overalt.
+#[test]
+fn a_called_function_brings_its_domain() {
+    for setup in [&["h(x) := x, x >= 0"][..], &["k(x) := x, x >= 0", "h(x) := k(x)"]] {
+        let mut c = Construction::new();
+        for line in setup {
+            add(&mut c, line);
+        }
+        add(&mut c, "f(x) := h(x)");
+        add(&mut c, "g(x) := x");
+        let found = c.input(c.parse("Skjæring(f, g)").unwrap());
+        let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+        assert_eq!(&*m.code, "geo.graphsOverlap", "{setup:?}");
+    }
+    // Uten vilkår er de fortsatt like.
+    let mut c = Construction::new();
+    add(&mut c, "h(x) := x");
+    add(&mut c, "f(x) := h(x)");
+    add(&mut c, "g(x) := x");
+    let found = c.input(c.parse("Skjæring(f, g)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.sameGraphs");
+}
