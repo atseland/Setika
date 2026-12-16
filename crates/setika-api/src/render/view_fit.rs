@@ -25,9 +25,9 @@ const MARGIN: f64 = 0.15;
 const AXES_FACTOR: f64 = 4.0;
 /// Men aldri under dette (enheter).
 const AXES_MIN: f64 = 30.0;
-/// Hvor mye større enn resten rammen får bli for å ta med en skjæring mellom grafer (E57). Mer
-/// romslig enn for y-skjæringen, fordi skjæringen ofte er det eleven leter etter; men to nesten
-/// parallelle linjer som møtes en million enheter ute, blir bare én strek i en slik ramme.
+/// Hvor mye bredere enn resten (særpunktene og y-skjæringene) rammen får bli for å ta med en
+/// skjæring mellom grafer (E57). Romslig, fordi skjæringen ofte er det eleven leter etter; men to
+/// nesten parallelle linjer som møtes en million enheter ute, blir bare én strek i en slik ramme.
 /// Agentens valg.
 const CROSSING_FACTOR: f64 = 50.0;
 const SEARCH: (f64, f64) = (-10.0, 10.0);
@@ -149,9 +149,26 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Fr
     let frame = c.graph_frame(&graphs, SEARCH);
     points.extend(frame.key.iter().map(|p| (p.x, p.y)));
     points.retain(|(x, y)| x.is_finite() && y.is_finite());
-    // Skjæringer mellom grafene og så skjæringen med y-aksen tas med så lenge de ikke drar rammen
-    // langt ut over resten.
-    near_enough(&mut points, &frame.crossings, CROSSING_FACTOR);
+    // Skjæringer mellom grafene tas med så lenge de ikke ligger langt ute til siden. Bare bredden
+    // teller: en bratt graf blir høy, og det tar ulik målestokk på aksene seg av (B25).
+    let wide = |points: &[(f64, f64)]| {
+        let xs = points.iter().map(|p| p.0);
+        xs.clone().fold(f64::NEG_INFINITY, f64::max) - xs.fold(f64::INFINITY, f64::min)
+    };
+    let mut known = points.clone();
+    known.extend(frame.y_axis.iter().map(|p| (p.x, p.y)));
+    let limit = (CROSSING_FACTOR * wide(&known).max(MIN_SPAN)).max(AXES_MIN);
+    let crossings =
+        frame.crossings.iter().map(|p| (p.x, p.y)).filter(|p| p.0.is_finite() && p.1.is_finite());
+    for point in crossings {
+        known.push(point);
+        if known.len() == 1 || wide(&known) <= limit {
+            points.push(point);
+        } else {
+            known.pop();
+        }
+    }
+    // Skjæringen med y-aksen tas med så lenge den ikke drar rammen langt ut over resten.
     near_enough(&mut points, &frame.y_axis, AXES_FACTOR);
     // Utvalget på en graf der y-skjæringen er eneste særpunkt (`200·1,05^x`) viser formen. Det
     // kommer med etter at y-skjæringene er valgt, så det ikke drar med seg andre grafers.

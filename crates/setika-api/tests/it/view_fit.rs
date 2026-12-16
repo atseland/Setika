@@ -150,4 +150,7 @@ fn a_crossing_far_out_does_not_stretch_the_frame() {
     let mut host = host_with(&["f(x) := x", "g(x) := x/2 + 10"]);
     let v = fit(&mut host, 1.0);
     assert!(inside(&v, 20.0, 20.0), "{v}");
+    let mut host = host_with(&["f(x) := 50x + 200", "g(x) := 75x"]);
+    let v = fit(&mut host, 1.0);
+    assert!(inside(&v, 8.0, 600.0) && inside(&v, 0.0, 200.0), "{v}");
 }
