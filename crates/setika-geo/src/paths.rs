@@ -69,8 +69,9 @@ pub(crate) fn is_value_command(name: &str) -> bool {
     commands::find(Owner::Path, name).is_some_and(|row| row.op == Command::Path(PathOp::ValueAt))
 }
 
-/// Er det andre argumentet til `Histogram` en liste (frekvenser), ikke et antall klasser?
-fn grouped_second(state: &State, arg: &Expr) -> bool {
+/// Er det andre argumentet til `Histogram` en liste (grenser eller frekvenser), ikke et antall
+/// klasser?
+fn listed_second(state: &State, arg: &Expr) -> bool {
     lists::is_list(arg, &StateLookup(state))
 }
 
@@ -78,30 +79,134 @@ fn invalid(message: Message) -> GeoError {
     GeoError::InvalidExpression(message)
 }
 
-/// `Histogram(grenser; frekvenser)` med faste tall som ikke kan bli et histogram: ingen
-/// frekvenser, grenser som ikke stiger eller negative frekvenser (L4-C-5). Sjekkes bare ved ny
-/// inntasting, ikke i [`Source::check`]: en fil lagret før denne sjekken kan ha slike objekter
-/// (de viser «?»), og den skal fortsatt kunne åpnes.
+/// Hvordan to lister i `Histogram(a; b)` leses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    /// `a` er rådata og `b` klassegrensene.
+    Raw,
+    /// `a` er klassegrensene og `b` én frekvens per klasse.
+    Grouped,
+}
+
+/// Ordet i det tredje argumentet som sier hvordan listene leses: `rådata` (`data`) eller
+/// `frekvenser` (`frekvensar`, `frequencies`). Ordet er et ord og ikke et tall, så det leses likt
+/// uansett hva brukeren har kalt objektene sine (PLs valg 2026-12-16; `frekvenser` er forslag fra
+/// geo-sporet, så feilmeldingen kan vise begge skrivemåtene).
+const READING_WORDS: [(&str, Reading); 5] = [
+    ("rådata", Reading::Raw),
+    ("data", Reading::Raw),
+    (HISTOGRAM_FREQUENCIES, Reading::Grouped),
+    ("frekvensar", Reading::Grouped),
+    ("frequencies", Reading::Grouped),
+];
+
+/// Ordet i `Histogram(grenser; frekvenser, frekvenser)` som sier at den andre listen er
+/// frekvenser. Kopien fra regnearket skriver det, så den aldri blir tvetydig.
+pub const HISTOGRAM_FREQUENCIES: &str = "frekvenser";
+
+/// Ordene i [`READING_WORDS`]; tolkeren skal lese dem som ett navn, ikke som et produkt.
+pub(crate) fn reading_words() -> impl Iterator<Item = &'static str> {
+    READING_WORDS.iter().map(|(word, _)| *word)
+}
+
+fn reading_word(arg: &Expr) -> Option<Reading> {
+    let Expr::Symbol(word) = arg else { return None };
+    READING_WORDS.iter().find(|(w, _)| *w == word.as_str()).map(|(_, r)| *r)
+}
+
+/// `Histogram(a; b, ord)` uten ordet, om uttrykket er et slikt kall; ordet er ikke et navn som
+/// skal finnes blant objektene eller bli en glider.
+pub(crate) fn without_reading_word(expr: &Expr) -> Option<Expr> {
+    let Expr::Call { name, args } = expr else { return None };
+    let [a, b, word] = args.as_slice() else { return None };
+    (commands::find(Owner::Path, name).is_some_and(|r| r.op == Command::Path(PathOp::Histogram))
+        && reading_word(word).is_some())
+    .then(|| Expr::call(name.clone(), vec![a.clone(), b.clone()]))
+}
+
+/// Hvorfor to lister ikke kan bli et histogram.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Refusal {
+    /// Begge lesningene går; brukeren må si hvilken (PLs valg: aldri gjett).
+    Ambiguous,
+    /// Rådata med verdier utenfor klassegrensene; de ville falt bort uten at det synes.
+    Outside,
+    /// Grupperte data med grenser som ikke stiger eller en negativ frekvens.
+    GroupedValues,
+    /// Ingen av formene passer.
+    Forms,
+}
+
+/// Lesningen av `Histogram(a; b)` eller `Histogram(a; b, ord)` med tallene `a` og `b`.
+///
+/// Uten ord leses listene som rådata når bare den lesningen går (lengdene passer ikke
+/// grupperingsformen, eller `a` stiger ikke), og som grupperte data når bare den går (`b` stiger
+/// ikke, eller noen tall i `a` ligger utenfor grensene `b`). Går begge, gis en feil som viser
+/// begge skrivemåtene (PLs valg 2026-12-16). Rådata utenfor grensene er en lesning som ikke går,
+/// ikke en tredje mulighet (geo-sporets valg).
+fn reading(a: &[f64], b: &[f64], word: Option<Reading>) -> Result<Reading, Refusal> {
+    let shaped = a.len() == b.len() + 1 && !b.is_empty();
+    let grouped = shaped && setika_num::grouped_heights(a, b).is_some();
+    // Rådata går bare når grensene stiger og alle verdiene ligger innenfor dem; ellers ville noen
+    // verdier falt bort uten at det synes.
+    let bins = setika_num::histogram(a, b);
+    let raw =
+        bins.as_ref().is_some_and(|bins| bins.iter().map(|b| b.count).sum::<usize>() == a.len());
+    let refusal = |reading: Reading| match reading {
+        Reading::Grouped if shaped => Refusal::GroupedValues,
+        Reading::Raw if bins.is_some() => Refusal::Outside,
+        _ => Refusal::Forms,
+    };
+    match word {
+        Some(Reading::Grouped) | None if grouped => match (word, raw) {
+            (None, true) => Err(Refusal::Ambiguous),
+            _ => Ok(Reading::Grouped),
+        },
+        Some(Reading::Raw) | None if raw => Ok(Reading::Raw),
+        Some(w) => Err(refusal(w)),
+        None if shaped => Err(Refusal::GroupedValues),
+        None => Err(refusal(Reading::Raw)),
+    }
+}
+
+/// Tallene i en liste slik de står nå.
+fn numbers_of(state: &State, list: &Expr) -> Option<Vec<f64>> {
+    let src = lists::Objects(state);
+    lists::numbers(&src, &lists::items(&src, list).ok()?).ok()
+}
+
+/// `Histogram(a; b)` eller `Histogram(a; b, ord)` som ikke kan bli et histogram med tallene slik de
+/// står nå: to lister som kan leses på to måter, rådata utenfor grensene, grenser som ikke stiger,
+/// negative frekvenser (L4-C-5) eller lister som ikke passer noen form. Sjekkes ved ny inntasting;
+/// endrer en glider tallene etterpå, er histogrammet udefinert til de passer igjen.
 pub(crate) fn histogram_refusal(state: &State, expr: &Expr) -> Result<(), GeoError> {
     let value = expr.assigned_value().unwrap_or(expr);
     let Expr::Call { name, args } = value else { return Ok(()) };
-    let [Expr::List(e), Expr::List(f)] = args.as_slice() else { return Ok(()) };
     if !commands::find(Owner::Path, name).is_some_and(|r| r.op == Command::Path(PathOp::Histogram))
-        || !e.iter().chain(f).all(|x| x.free_symbols().is_empty())
     {
         return Ok(());
     }
-    if f.is_empty() {
-        return Err(invalid(msg!("histogram.forms")));
-    }
-    let src = lists::Objects(state);
-    match (lists::numbers(&src, e), lists::numbers(&src, f)) {
-        (Ok(e), Ok(f))
-            if e.len() == f.len() + 1 && setika_num::grouped_heights(&e, &f).is_none() =>
-        {
-            Err(invalid(msg!("histogram.groupedValues")))
+    let (first, second, word) = match args.as_slice() {
+        [a, b] if listed_second(state, b) => (a, b, None),
+        [a, b, w] => (a, b, Some(reading_word(w).ok_or_else(|| invalid(msg!("histogram.forms")))?)),
+        _ => return Ok(()),
+    };
+    let (Some(a), Some(b)) = (numbers_of(state, first), numbers_of(state, second)) else {
+        return Ok(());
+    };
+    match reading(&a, &b, word) {
+        Ok(_) => Ok(()),
+        Err(Refusal::Ambiguous) => {
+            let (a, b) = (setika_expr::to_text(first), setika_expr::to_text(second));
+            Err(invalid(msg!("geo.histogramAmbiguous", data = a, other = b)))
         }
-        _ => Ok(()),
+        Err(Refusal::Outside) => {
+            let low = b.first().copied().unwrap_or_default();
+            let high = b.last().copied().unwrap_or_default();
+            Err(invalid(msg!("geo.histogramOutside", low = low, high = high)))
+        }
+        Err(Refusal::GroupedValues) => Err(invalid(msg!("histogram.groupedValues"))),
+        Err(Refusal::Forms) => Err(invalid(msg!("histogram.forms"))),
     }
 }
 
@@ -110,15 +215,17 @@ impl Source<'_> {
         match self {
             Source::Plot(_, args) => {
                 lists::check_list(state, &args[0], parents)?;
-                // `Histogram(grenser; frekvenser)`: klassegrenser og én frekvens per klasse.
-                if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
-                    lists::check_list(state, freq, parents)?;
-                    if let (Expr::List(e), Expr::List(f)) = (&args[0], freq)
-                        && e.len() != f.len() + 1
-                    {
+                // `Histogram(a; b)` og `Histogram(a; b, ord)`: to lister, lest som rådata og
+                // klassegrenser eller som klassegrenser og frekvenser (se [`reading`]).
+                if let Some(second) = args.get(1).filter(|a| listed_second(state, a)) {
+                    lists::check_list(state, second, parents)?;
+                    if args.get(2).is_some_and(|w| reading_word(w).is_none()) {
                         return Err(invalid(msg!("histogram.forms")));
                     }
                     return Ok(());
+                }
+                if args.len() == 3 {
+                    return Err(invalid(msg!("histogram.forms")));
                 }
                 if let Some(n) = args.get(1) {
                     expression::walk(state, n, &[], parents)?;
@@ -160,11 +267,29 @@ impl Source<'_> {
                         vec![p(q.q1, 0.5), p(q.q3, 0.5), p(q.q3, 1.5), p(q.q1, 1.5), p(q.q1, 0.5)],
                     ]);
                 }
-                if let Some(freq) = args.get(1).filter(|a| grouped_second(state, a)) {
-                    let frequencies = lists::numbers(&src, &lists::items(&src, freq).ok()?).ok()?;
-                    let heights = setika_num::grouped_heights(&data, &frequencies)?;
+                if let Some(second) = args.get(1).filter(|a| listed_second(state, a)) {
+                    let other = numbers_of(state, second)?;
+                    let word = match args.get(2) {
+                        Some(w) => Some(reading_word(w)?),
+                        None => None,
+                    };
+                    let (edges, heights) = match reading(&data, &other, word).ok()? {
+                        Reading::Grouped => {
+                            let heights = setika_num::grouped_heights(&data, &other)?;
+                            (data, heights)
+                        }
+                        Reading::Raw => {
+                            let counts: Vec<f64> = setika_num::histogram(&data, &other)?
+                                .iter()
+                                .map(|b| b.count as f64)
+                                .collect();
+                            let heights = setika_num::grouped_heights(&other, &counts)?;
+                            (other, heights)
+                        }
+                    };
                     return Some(
-                        data.windows(2)
+                        edges
+                            .windows(2)
                             .zip(heights)
                             .map(|(w, h)| {
                                 vec![p(w[0], 0.), p(w[0], h), p(w[1], h), p(w[1], 0.), p(w[0], 0.)]

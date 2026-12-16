@@ -194,8 +194,8 @@ fn r_squared_of_a_named_list_without_a_model_is_an_error() {
 #[test]
 fn histogram_rows_explain_what_is_wrong() {
     let failures: Vec<String> = [
-        (&["Histogram({0,10,20,50};{5,8})"][..], "ERR histogram.forms"),
-        (&["g:={0,10,20,50}", "fr:={5,8}", "Histogram(g;fr)"][..], "ERR histogram.forms"),
+        (&["Histogram({0,10,20,50};{5,8})"][..], "ERR geo.histogramOutside"),
+        (&["g:={0,10,20,50}", "fr:={5,8}", "Histogram(g;fr)"][..], "ERR geo.histogramOutside"),
         (&["Histogram({0,20,10,50};{5,8,3})"][..], "ERR histogram.groupedValues"),
         (&["Histogram({0,10,20,50};{5,-8,3})"][..], "ERR histogram.groupedValues"),
     ]
@@ -209,6 +209,16 @@ fn histogram_rows_explain_what_is_wrong() {
     // Uendret: et riktig histogram lager en figur.
     let ok = exact(&["Histogram({0,10,20,50};{5,8,3})"]);
     assert!(!ok.starts_with("ERR"), "{ok}");
+    // E24: rådata med klassegrenser i en CAS-rad, også med navn og med ordet; tvetydig gir koden.
+    for rows in [
+        &["Histogram({1,2,2,3,7};{0,4,8})"][..],
+        &["d:={1,2,2,3,7}", "gr:={0,4,8}", "Histogram(d;gr)"][..],
+        &["Histogram({1,2,3,4};{0,2,5},rådata)"][..],
+    ] {
+        let got = exact(rows);
+        assert!(got.starts_with("gives histogram1"), "{rows:?}: {got}");
+    }
+    assert_eq!(exact(&["Histogram({1,2,3,4};{0,2,5})"]), "ERR geo.histogramAmbiguous");
 }
 
 /// L4-C-6: meldingen sier hvilken parameter som er feil, og en liste som argument gir meldingen

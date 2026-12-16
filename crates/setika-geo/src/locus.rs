@@ -274,10 +274,7 @@ impl Plan {
         let (drive, domain) = match &object.definition {
             Definition::PointOnObject { object: carrier, .. } => (
                 Drive::OnObject { object: *carrier },
-                carrier_domain(
-                    &state.objects.get(carrier)?.value,
-                    graph::span(state, *carrier),
-                )?,
+                carrier_domain(&state.objects.get(carrier)?.value, graph::span(state, *carrier))?,
             ),
             Definition::PointAtDistance { from, .. } => {
                 (Drive::Around { from: *from }, Domain::Range { from: 0.0, to: TAU })

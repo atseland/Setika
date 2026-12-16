@@ -171,8 +171,22 @@ fn a_histogram_keeps_the_class_limits_and_draws_the_frequency_density() {
     let reply = send(&mut h, 0, false, "Frekvenstetthet");
     assert!(reply["error"].is_null(), "{reply}");
     near(&bars(&h, "histogram1"), &[[0., 3., 2.], [3., 5., 2.], [8., 2., 2.]]);
-    assert_eq!(inputs(&h.session), ["histogram1 := Histogram({0, 3, 8, 10}; {6, 10, 4})"]);
+    assert_eq!(
+        inputs(&h.session),
+        ["histogram1 := Histogram({0, 3, 8, 10}; {6, 10, 4}, frekvenser)"]
+    );
     assert_eq!(h.session.settings().graphics.y_label, "Frekvenstetthet");
+}
+
+/// E24: grenser som også kunne vært rådata innenfor frekvensene, leses likevel som grupperte data.
+#[test]
+fn a_sent_histogram_says_that_the_second_list_is_frequencies() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "[1, 2>\t1\n[2, 3>\t3\n[3, 4>\t6").unwrap();
+    assert!(chart(&mut h, "A1:B3", "histogram", json!({}))["error"].is_null());
+    let reply = send(&mut h, 0, false, "Frekvens");
+    assert!(reply["error"].is_null(), "{reply}");
+    near(&bars(&h, "histogram1"), &[[1., 1., 1.], [2., 1., 3.], [3., 1., 6.]]);
 }
 
 #[test]

@@ -147,16 +147,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[
             f(KF | C, &["Liste"]),
             f(KF | C, &["Liste", "Antall"]),
+            f(KF | C, &["Rådata", "Grenser"]),
             f(KF | C, &["Grenser", "Frekvenser"]),
         ],
         [
-            "Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser. Med klassegrenser og en frekvens per klasse tegnes grupperte data: høyden er frekvensen, eller frekvens delt på bredde (frekvenstetthet) når klassene er ulikt brede.",
-            "Teiknar frekvensar i like breie klassar. Vel eventuelt talet på klassar. Med klassegrenser og ein frekvens per klasse blir grupperte data teikna: høgda er frekvensen, eller frekvens delt på breidd (frekvenstettleik) når klassane er ulikt breie.",
-            "Plots frequencies in equal-width bins with an optional bin count. With class limits and one frequency per class it plots grouped data: the height is the frequency, or frequency divided by width (frequency density) when the classes differ in width.",
+            "Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser. Med rådata og klassegrenser telles verdiene i hver klasse. Med klassegrenser og en frekvens per klasse tegnes grupperte data: høyden er frekvensen, eller frekvens delt på bredde (frekvenstetthet) når klassene er ulikt brede. Kan to lister leses begge veier, skriver du rådata eller frekvenser til slutt.",
+            "Teiknar frekvensar i like breie klassar. Vel eventuelt talet på klassar. Med rådata og klassegrenser blir verdiane i kvar klasse talde. Med klassegrenser og ein frekvens per klasse blir grupperte data teikna: høgda er frekvensen, eller frekvens delt på breidd (frekvenstettleik) når klassane er ulikt breie. Kan to lister lesast begge vegar, skriv du rådata eller frekvensar til slutt.",
+            "Plots frequencies in equal-width bins with an optional bin count. With raw data and class limits it counts the values in each class. With class limits and one frequency per class it plots grouped data: the height is the frequency, or frequency divided by width (frequency density) when the classes differ in width. When two lists can be read either way, end with data or frequencies.",
         ],
         &[
-            ex(KF | C, "Histogram({1, 2, 3, 4}; 2)"),
+            ex(KF | C, "Histogram({1, 2, 2, 3, 7}; {0, 4, 8})"),
             ex(KF | C, "Histogram({0, 10, 20, 50}; {5, 8, 3})"),
+            ex(KF | C, "Histogram({1, 2, 3, 4}; {0, 2, 5}, data)"),
         ],
     ),
     command(

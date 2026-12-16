@@ -289,6 +289,10 @@ pub(crate) fn walk(
 /// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
 /// kurve eller en likning.
 pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
+    // Ordet i `Histogram(a; b, rådata)` er ikke et navn.
+    if let Some(call) = crate::paths::without_reading_word(expr) {
+        return free_names(&call);
+    }
     // Variablene i `f(x, y)` blir aldri glidere.
     if let Some(mut names) = crate::ode::free_names(expr) {
         distributions::flag_names().for_each(|flag| {

@@ -1043,7 +1043,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")]),
     row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]),
     // Steder fra uttrykk.
-    row(Op::Path(PathOp::Histogram), (1, 2), &[both("Histogram")]),
+    row(Op::Path(PathOp::Histogram), (1, 3), &[both("Histogram")]),
     row(Op::Path(PathOp::BoxPlot), (1, 1), &[nb("Boksplott"), en("BoxPlot")]),
     row(Op::Path(PathOp::Polyline), (1, ANY), &[nb("Polylinje"), en("Polyline")]),
     row(Op::Path(PathOp::ValueAt), (2, 2), &[nb("Verdi"), en("ValueAt")]),

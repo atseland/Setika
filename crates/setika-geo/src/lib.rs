@@ -38,6 +38,7 @@ mod expression;
 pub mod geom;
 mod graph;
 mod paths;
+pub use paths::HISTOGRAM_FREQUENCIES;
 mod picks;
 mod polyline;
 mod polynomial;

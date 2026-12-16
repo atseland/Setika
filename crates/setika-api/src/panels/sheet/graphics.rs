@@ -157,7 +157,12 @@ fn add(c: &mut Construction, objects: Objects, caption: &str) -> Result<(), seti
             }
             let call = Expr::call(
                 commands::norwegian(Op::Path(PathOp::Histogram)),
-                vec![Expr::List(edges), Expr::List(frequencies)],
+                // Ordet gjør lesningen entydig også når grensene kunne vært rådata (E24).
+                vec![
+                    Expr::List(edges),
+                    Expr::List(frequencies),
+                    Expr::symbol(setika_geo::HISTOGRAM_FREQUENCIES),
+                ],
             );
             let name = format!("histogram{n}");
             c.input(Expr::assign(name.clone(), None, call))?;

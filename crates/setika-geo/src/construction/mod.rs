@@ -350,6 +350,8 @@ pub(crate) fn parse_context<'a>(
     ctx.read_numbered_names_as_factors();
     ctx.require_product_signs();
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
+    // `Histogram(a; b, rådata)`: ordet som sier hvordan listene leses.
+    crate::paths::reading_words().for_each(|name| ctx.define_variable(name));
     // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
     // `A` er et punkt, ellers multiplikasjon.
     crate::names::function_names()
