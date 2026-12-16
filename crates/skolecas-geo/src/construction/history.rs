@@ -35,7 +35,9 @@ impl Construction {
             let changed = before.state != self.state;
             if changed {
                 // Celler og objekter som viser til hverandre holdes i takt.
-                sheet::settle(&before.state, &mut self.state)?;
+                if !self.probing {
+                    sheet::settle(&before.state, &mut self.state)?;
+                }
                 for expr in crate::space::new_intersections(&before.state, &self.state) {
                     self.next_id += 1;
                     Self::insert_object(
@@ -157,6 +159,21 @@ impl Construction {
     pub fn abandon_groups(&mut self) {
         self.groups.truncate(1);
         self.restore_group();
+    }
+
+    /// Prøv `f` og forkast alt den gjorde; svaret er feilen den ga. Celler og objekter holdes ikke
+    /// i takt underveis, så et nytt navn ikke tolker hele regnearket på nytt. Bare for å se om `f`
+    /// går: verdiene underveis skal ikke leses.
+    pub fn try_out<T>(
+        &mut self,
+        f: impl FnOnce(&mut Construction) -> Result<T, GeoError>,
+    ) -> Option<GeoError> {
+        let probing = std::mem::replace(&mut self.probing, true);
+        self.begin_group();
+        let result = f(self);
+        self.cancel_group();
+        self.probing = probing;
+        result.err()
     }
 
     /// Utfør flere endringer som ett angresteg; ved feil er ingenting endret.

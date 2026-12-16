@@ -98,7 +98,9 @@ mod tests {
         let mut again = NameSet::default();
         plain.iter().rev().for_each(|name| again.insert(name.clone()));
         assert_eq!(set, again);
-        // Få bunker: hver er større enn den neste.
+        // Få bunker: hver er større enn den neste. En kopi kopierer bare de siste navnene.
         assert!(copy.sealed.len() < 8);
+        assert!(copy.recent.len() < RECENT);
+        assert!(Arc::ptr_eq(&copy.sealed[0], &copy.clone().sealed[0]));
     }
 }

@@ -46,6 +46,8 @@ pub struct Construction {
     /// Satt mens et dokument leses inn: ingen angrelogg eller tilbakerulling, siden en feil
     /// forkaster hele konstruksjonen.
     pub(crate) loading: bool,
+    /// Satt mens en endring bare prøves ([`Construction::try_out`]).
+    probing: bool,
     /// Dokumentvalg; de angres ikke.
     pub(crate) degrees: bool,
     /// Utsnittet av grafen som er synlig akkurat nå. Hører ikke til dokumentet og angres ikke.

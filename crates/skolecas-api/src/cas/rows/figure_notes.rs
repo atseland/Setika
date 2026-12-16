@@ -99,15 +99,7 @@ pub(super) fn figure_refusal(
     }
     let expr = graphics_source(rows, row, c).ok()?;
     let copy = trial.get_or_insert_with(|| c.clone());
-    let mut refused = None;
-    let _ = copy.transaction(|copy| {
-        if let Err(e) = copy.input_with(expr, Sliders::Reject) {
-            refused = Some(e);
-        }
-        // Alt prøves bare; kopien rulles tilbake.
-        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
-    });
-    match refused? {
+    match copy.try_out(|copy| copy.input_with(expr, Sliders::Reject))? {
         e @ (GeoError::Arguments { .. } | GeoError::WrongType { .. }) => Some(e.message()),
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
             Some(m)

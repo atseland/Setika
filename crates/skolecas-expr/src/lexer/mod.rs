@@ -4,8 +4,8 @@
 //! tekster, [`symbols`] tegnene ellers, og [`ode`] det som bare gjelder differensiallikninger.
 
 mod context;
-mod name_set;
 mod literals;
+mod name_set;
 mod ode;
 mod symbols;
 #[cfg(test)]

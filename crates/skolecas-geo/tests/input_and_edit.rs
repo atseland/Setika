@@ -211,3 +211,16 @@ fn a_wrong_call_on_a_graph_is_explained_instead_of_finding_nothing() {
         assert!(message.to_string().to_lowercase().contains("fant ingen"), "{written}: {message}");
     }
 }
+
+/// Prøving av et kall gir feilen og lar alt stå, også angreloggen.
+#[test]
+fn trying_out_a_change_leaves_nothing_behind() {
+    let mut c = Construction::new();
+    input(&mut c, "A = (0, 0)").unwrap();
+    let (count, revision) = (c.len(), c.revision());
+    assert!(c.try_out(|c| input(c, "B = (1, 2)")).is_none());
+    assert!(c.try_out(|c| input(c, "Midtpunkt(1, 2)")).is_some());
+    assert_eq!((c.len(), c.revision()), (count, revision));
+    assert!(c.undo());
+    assert_eq!(c.len(), 0);
+}
