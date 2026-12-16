@@ -331,8 +331,9 @@ fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
     let slider = c.add_hidden_slider("a_r1").unwrap();
     let spec = SliderSpec { curve: true, ..SliderSpec::default() };
     c.set_slider_range(slider, spec).unwrap();
+    // Slik raden bygger grafen sin: de skjulte navnene kan ikke skrives (V21), bare lagres.
     let input = |c: &mut Construction, text: &str| {
-        let parsed = c.parse(text).unwrap();
+        let parsed = c.parse_stored(text).unwrap();
         c.input(parsed).unwrap()[0]
     };
     let point = input(&mut c, "A := Punkt((a_r1^2, 2*a_r1))");

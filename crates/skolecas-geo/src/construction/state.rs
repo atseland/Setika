@@ -39,6 +39,13 @@ pub struct GeoObject {
 }
 
 impl GeoObject {
+    /// Glideren en CAS-rad eier (`a_r1`, se [`Construction::add_hidden_slider`]): navnet er ikke
+    /// eleven sitt å skrive, heller ikke når den flytter et punkt på en kurve. De andre
+    /// hjelpeobjektene har ingen glider.
+    pub(crate) fn is_row_slider(&self) -> bool {
+        self.auxiliary && self.slider.is_some()
+    }
+
     /// Alle uttrykkene objektet har: i definisjonen, i vilkåret og i fargen.
     pub(crate) fn expressions(&self) -> impl Iterator<Item = &Expr> {
         self.definition.expr().into_iter().chain(self.style.look.expressions())
@@ -177,6 +184,11 @@ impl State {
             .and_then(|id| self.objects.get(&id))
             .map(|o| &**o)
             .ok_or_else(|| GeoError::UnknownName(name.to_owned()))
+    }
+
+    /// Er `name` navnet på en radglider ([`GeoObject::is_row_slider`])?
+    pub(crate) fn names_row_slider(&self, name: &str) -> bool {
+        self.by_name(name).is_ok_and(GeoObject::is_row_slider)
     }
 
     pub(crate) fn refresh(&mut self, id: ObjectId) {

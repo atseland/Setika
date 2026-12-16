@@ -1,6 +1,10 @@
 //! Gliderne eies av raden som lagde dem (G1, brukerens valg 2026-12-14).
 
-use skolecas_api::{CasMode, CasResult, CasRowDto, DrawItem, Session, Viewport};
+use serde_json::json;
+use skolecas_api::{
+    CasMode, CasResult, CasRowDto, CellKind, DrawItem, InputResult, ObjectPatch, PythonSeries,
+    PythonSeriesDto, SeriesKind, Session, Viewport,
+};
 use skolecas_geo::Sliders;
 
 fn eval(s: &mut Session, row: usize, text: &str) -> CasRowDto {
@@ -363,6 +367,9 @@ fn the_hidden_names_never_reach_what_the_student_sees() {
     let said =
         serde_json::to_string(&s.a11y_view("graphics", &vp, skolecas_api::Language::Nb)).unwrap();
     assert!(!said.contains("_r1") && said.contains("\"a\""), "{said}");
+    // Forklaring-delappen lister glideren også, som `a`.
+    let steps = serde_json::to_string(&s.protocol()).unwrap();
+    assert!(!steps.contains("_r1") && !steps.contains("_{r1}"), "{steps}");
     // Eleven kan ikke skrive navnet.
     let error = match s.cas_eval(4, "a_r1 + 1", CasMode::Exact) {
         CasResult::Error { error, .. } => error,
@@ -490,4 +497,140 @@ fn a_tangent_below_f_with_sliders_is_collected_and_drawn_with_the_slider_values(
         "{}",
         line.text
     );
+}
+
+// V21: ingen annen inngang enn raden selv når en radglider på det skjulte navnet.
+
+/// `f(x) := a x^2` i rad 1 med egen glider (`a_r1` bak kulissene).
+fn with_slider() -> Session {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2");
+    make_sliders(&mut s, 1);
+    s
+}
+
+/// Det celle A1 viser med formelen `text`.
+fn cell(s: &mut Session, text: &str) -> (CellKind, String) {
+    s.sheet_set("A1", text).unwrap();
+    let cell = s.sheet_view(0, 1, 0, 1).cells.remove(0);
+    (cell.kind, cell.text)
+}
+
+#[test]
+fn a_cell_reads_the_hidden_name_as_an_unknown_name() {
+    let mut s = with_slider();
+    for formula in ["=a_r1", "=a_r1+1", "=a_r1(2)", "=Sum(a_r1, 1)", "=sqrt(a_r1)", "=x(a_r1)"] {
+        assert_eq!(cell(&mut s, formula), (CellKind::Error, "#NAVN?".into()), "{formula}");
+    }
+    // Funksjonen regnes fortsatt med radens glider, også fra en celle og etter lagring.
+    assert_eq!(cell(&mut s, "=f(2)"), (CellKind::Number, "4".into()));
+    set(&mut s, 1, "a", 3.0);
+    assert_eq!(cell(&mut s, "=f(2)"), (CellKind::Number, "12".into()));
+    s.sheet_set("B1", "=a_r1").unwrap();
+    let mut loaded = new_session_from(&s);
+    let texts: Vec<String> =
+        loaded.sheet_view(0, 1, 0, 2).cells.into_iter().map(|c| c.text).collect();
+    assert_eq!(texts, ["12", "#NAVN?"]);
+    set(&mut loaded, 1, "a", 2.0);
+    assert!(graph(&loaded, 1).iter().all(|[x, y]| (y - 2.0 * x * x).abs() < 1e-6));
+}
+
+#[test]
+fn a_definition_in_the_properties_cannot_name_the_hidden_slider() {
+    let mut s = with_slider();
+    eval(&mut s, 2, "P := (1, 1)");
+    let p = s.cas_rows()[1].object.unwrap();
+    for text in ["a_r1", "a_r1 + 1", "(a_r1, 1)", "f(a_r1)", "a_r1(2)", "y = a_r1 x"] {
+        let patch = ObjectPatch { definition: Some(text.into()), ..Default::default() };
+        let InputResult::Error { error, .. } = s.update_objects(&[p], &patch) else {
+            panic!("{text} nådde glideren")
+        };
+        assert_eq!((error.code.as_str(), error.message.contains("a_r1")), ("unknownName", true));
+    }
+    for patch in [
+        ObjectPatch { condition: Some("a_r1 > 0".into()), ..Default::default() },
+        ObjectPatch {
+            color_rule: Some(vec!["a_r1".into(), "0".into(), "0".into()]),
+            ..Default::default()
+        },
+    ] {
+        let InputResult::Error { error, .. } = s.update_objects(&[p], &patch) else {
+            panic!("{patch:?} nådde glideren")
+        };
+        assert!(serde_json::to_string(&error).unwrap().contains("unknownName"), "{error:?}");
+    }
+    assert_eq!(s.cas_rows()[1].input, "P := (1, 1)");
+    assert_eq!(values(&s, 1), [("a".to_string(), 1.0)]);
+}
+
+#[test]
+fn a_row_cannot_define_the_hidden_name() {
+    let mut s = with_slider();
+    for text in ["a_r1 := 5", "a_r1 = 5", "a_r1(x) := x"] {
+        let error = match s.cas_eval(2, text, CasMode::Exact) {
+            CasResult::Error { error, .. } => error,
+            CasResult::Ok { row } => row.error.unwrap_or_else(|| panic!("{text} ga svar")),
+        };
+        assert_eq!(error.code, "unknownName", "{text}");
+    }
+    // Står navnet i en rad fra før, velger gliderne et annet.
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "a_r1 := 5");
+    eval(&mut s, 2, "f(x) := a x^2");
+    make_sliders(&mut s, 2);
+    assert_eq!(values(&s, 2), [("a".to_string(), 1.0)]);
+    assert!(eval(&mut s, 3, "a_r1 + 1").error.is_none());
+    assert_eq!(output(&s, 3), "6");
+}
+
+/// Python leser og skriver ikke figuren; eneste vei dit er «Send til grafikk», som lager navnet uten
+/// understrek.
+#[test]
+fn a_series_from_python_cannot_take_over_the_hidden_slider() {
+    let mut s = with_slider();
+    let series = PythonSeriesDto {
+        name: "a_r1".into(),
+        kind: SeriesKind::Points,
+        points: vec![Some([7.0, 7.0])],
+    };
+    let sent = s.python_to_graphics(PythonSeries { series: vec![series], view: None }).unwrap();
+    assert_eq!(sent.created, ["ar1"]);
+    assert_eq!(values(&s, 1), [("a".to_string(), 1.0)]);
+    assert!(graph(&s, 1).iter().all(|[x, y]| (y - x * x).abs() < 1e-6));
+}
+
+#[test]
+fn a_custom_tool_does_not_take_the_hidden_slider_as_an_argument() {
+    let mut host = crate::common::ten_digits_host();
+    crate::common::cas_row_value(&mut host, 1, "f(x) := a x^2");
+    make_sliders(&mut host.session, 1);
+    let n = crate::common::input(&mut host, "n = 2");
+    let m = crate::common::input(&mut host, "m = n + 1");
+    crate::common::rpc(
+        &mut host,
+        "customtool_create",
+        json!({ "name": "Neste", "help": "", "icon": "point", "inputs": [n], "outputs": [m],
+                "library": false }),
+    );
+    let row = host.session.cas_rows().len() + 1;
+    let call = json!({ "row": row, "text": "Neste(a_r1)", "mode": "exact" });
+    let answer = crate::common::rpc(&mut host, "cas_eval", call);
+    assert_eq!(answer["code"], "tool.argumentNames", "{answer}");
+    assert!(host.session.cas_rows().iter().all(|r| !r.input.contains("a_r1")));
+}
+
+/// Glideren som flytter et punkt langs en kurve (B27), er like skjult som de andre.
+#[test]
+fn the_slider_of_a_curve_point_is_hidden_too() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "P := Punkt((a^2, 2a))");
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1), [("a".to_string(), 1.0)]);
+    assert!(s.object(s.cas_rows()[0].object.unwrap()).is_some());
+    assert_eq!(cell(&mut s, "=a_r1"), (CellKind::Error, "#NAVN?".into()));
+    let error = match s.cas_eval(2, "a_r1 := 5", CasMode::Exact) {
+        CasResult::Error { error, .. } => error,
+        CasResult::Ok { row } => row.error.expect("ukjent navn"),
+    };
+    assert_eq!(error.code, "unknownName");
 }
