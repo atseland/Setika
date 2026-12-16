@@ -169,7 +169,9 @@ fn swap_whole(value: &ValueDto, digits: u8, accept: impl Fn(&str, usize) -> bool
             let before = out.chars().next_back();
             let operator = out.trim_end().chars().next_back();
             let after = rest[end..].trim_start().chars().next();
-            let denominator = latex && (out.ends_with("}{") || out.ends_with("^{"));
+            // En indeks (`a_{1000000000000000}`) er en del av navnet (E38 (27)).
+            let denominator =
+                latex && (out.ends_with("}{") || out.ends_with("^{") || out.ends_with("_{"));
             let alone = !before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '.' | '_'))
                 && !operator.is_some_and(|c| matches!(c, '/' | '^'))
                 && !after.is_some_and(|c| matches!(c, '.' | '^'))
@@ -425,6 +427,19 @@ mod tests {
     #[test]
     fn field_value_accepts_percentage_expressions() {
         assert_eq!(field_value(&Construction::new(), "95 %"), Some(0.95));
+    }
+
+    /// E38 (27): en indeks er en del av navnet, i LaTeX som i teksten.
+    #[test]
+    fn indices_keep_their_digits() {
+        let value = ValueDto {
+            text: "a_1000000000000000 + 1".into(),
+            latex: "a_{1000000000000000} + 1".into(),
+        };
+        let out = large_whole_in_powers(&value, 10, true);
+        assert_eq!((out.text, out.latex), (value.text.clone(), value.latex.clone()));
+        let out = rounded_whole_in_powers(&value, 10);
+        assert_eq!((out.text, out.latex), (value.text, value.latex));
     }
 
     /// L2-C-3: bare tall som står alene, byttes; nevnere, grunntall og eksponenter står.
