@@ -263,7 +263,16 @@ pub(super) fn pass(
                     traces.get(i)?.counted.as_ref().or_else(|| results.get(i)?.as_ref())
                 });
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
-                question = full.clone();
+                // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
+                // svaret kan sette verdier inn i likningen igjen (E38 (20)).
+                question = full
+                    .as_ref()
+                    .filter(|e| {
+                        [CasOp::Solve, CasOp::ComplexSolve]
+                            .into_iter()
+                            .any(|op| engine::calls(e, op))
+                    })
+                    .map(|e| engine::inserted(e, definitions));
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));
                 // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.

@@ -161,6 +161,15 @@ fn substitution_outside_the_formula_is_not_an_empty_set() {
     ]);
 }
 
+/// E38 (20) med en definert funksjon i likningen: funksjonen settes inn før verdien, så `k` finnes.
+#[test]
+fn substitution_into_a_solved_function_finds_the_parameter() {
+    check(&[
+        (&["f(x) := k*x^2 + 4x + k", "Løs(f(x) = 0; x)", "Bytt($2; k = 0)"], "gives x = 0"),
+        (&["f(x) := a*x - b", "Løs(f(x) = 0; x)", "Bytt($2; a = 0, b = 0)"], "gives {x ∈ ℝ}"),
+    ]);
+}
+
 /// T4-G-3: en kjent verdi i grensen til en sum settes inn før grensen kontrolleres.
 #[test]
 fn known_values_in_sum_bounds() {
