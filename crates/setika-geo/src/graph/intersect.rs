@@ -87,7 +87,10 @@ pub(super) fn find_intersections(
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
-        let written = written_equation(other).or_else(|| focal_equation(state, other));
+        let written = written_equation(other).or_else(|| {
+            let built = focal_equation(state, other).or_else(|| directrix_equation(state, other));
+            built.filter(|e| fits(e, c))
+        });
         let exact = (!coarse)
             .then(|| {
                 exact_crossings(state, a, from, to, &f, |value| match &written {
@@ -415,6 +418,69 @@ fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
         mul(Expr::int(16), square(a_squared)),
     ];
     terms.into_iter().reduce(add)
+}
+
+/// Parabelen fra brennpunktet `F` og styrelinjen gjennom `O` med retning `u`, som
+/// `|u|²·((x − Fx)² + (y − Fy)²) − (uy·(x − Ox) − ux·(y − Oy))²`. Som i [`focal_equation`]
+/// mister koeffisientene i flyttall ellers et berøringspunkt (`Parabel((0.1, 0.2), y = 0)` mot
+/// `y = 0.1` fant ikke toppunktet).
+fn directrix_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+    use crate::ConicDef as C;
+    let (focus, line) = match &conic.definition {
+        Definition::Conic(C::Parabola { focus, directrix }) => (
+            state.objects.get(focus)?.value.as_point()?,
+            state.objects.get(directrix)?.value.as_linear()?,
+        ),
+        Definition::Inline(d) if d.tool() == "ParabolaFocus" => {
+            let [focus, directrix] = d.arguments() else { return None };
+            let value = |e| crate::inline::argument_value(state, e).map(|v| v.1);
+            (value(focus)?.as_point()?, value(directrix)?.as_linear()?)
+        }
+        _ => return None,
+    };
+    let (o, u) = (line.origin, line.dir);
+    if ![focus.x, focus.y, o.x, o.y, u.x, u.y].into_iter().all(short) {
+        return None;
+    }
+    let num = |n| crate::construction::literal(n).ok();
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    let (x, y) = (|| Expr::symbol("x"), || Expr::symbol("y"));
+    let length = add(square(num(u.x)?), square(num(u.y)?));
+    let apart = add(square(sub(x(), num(focus.x)?)), square(sub(y(), num(focus.y)?)));
+    let across = sub(mul(num(u.y)?, sub(x(), num(o.x)?)), mul(num(u.x)?, sub(y(), num(o.y)?)));
+    Some(sub(mul(length, apart), square(across)))
+}
+
+/// Om likningen bygd fra definisjonen går gjennom kjeglesnittet slik det er regnet: avstanden
+/// `|E| / |∇E|` fra tre punkter på kurven er bare avrundingsstøy. Ellers står flyttallene.
+fn fits(equation: &Expr, conic: &crate::Conic) -> bool {
+    let at = |x: f64, y: f64| {
+        let (Ok(x), Ok(y)) = (crate::construction::literal(x), crate::construction::literal(y))
+        else {
+            return f64::NAN;
+        };
+        let e = replace_y(&replace_symbol(equation, "x", &x), &y);
+        eval_f64(&e, &setika_expr::EmptyEnv).unwrap_or(f64::NAN)
+    };
+    [0.4, 1.9, 3.3].into_iter().all(|t| {
+        let Some(p) = conic.point_at(t) else { return true };
+        let h = 1e-6 * (1.0 + p.norm());
+        let gx = (at(p.x + h, p.y) - at(p.x - h, p.y)) / (2.0 * h);
+        let gy = (at(p.x, p.y + h) - at(p.x, p.y - h)) / (2.0 * h);
+        (at(p.x, p.y) / gx.hypot(gy)).abs() <= 1e-7 * (1.0 + p.norm())
+    })
+}
+
+/// `expr` med `name` byttet ut med `value`.
+fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s == name => value.clone(),
+        other => other.map_children(|e| replace_symbol(e, name, value)),
+    }
 }
 
 /// Om tallet kan være skrevet av eleven: høyst 12 gjeldende sifre. En rot eller `1/3` er lagret

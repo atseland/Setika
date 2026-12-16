@@ -562,7 +562,7 @@ fn every_circle_keeps_the_touch_points() {
     }
 }
 
-/// E34 (3): ellipser og hyperbler gitt ved brennpunktene får likningen regnet eksakt, ikke fra
+/// E34 (3): ellipser, hyperbler og parabler gitt ved brennpunktene får likningen regnet eksakt, ikke fra
 /// koeffisientene i flyttall (`1/3` som `0.333…`). Ellers forsvinner berøringspunktet, eller en
 /// asymptote får to skjæringspunkter langt ute som ikke finnes.
 #[test]
@@ -583,4 +583,7 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
     let found = c.input(c.parse("Skjæring(f, k)").unwrap());
     let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
     assert_eq!(&*m.code, "geo.noPoints");
+    // Parabelen fra brennpunkt og styrelinje berører linjen i toppunktet.
+    let found = crossing_points(&["k = Parabel((0.1, 0.2), y = 0)", "f(x) = 0.1"]);
+    assert_points(&found, &[(0.1, 0.1)]);
 }
