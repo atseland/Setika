@@ -16,7 +16,7 @@ use setika_num::{
 
 use crate::format::decimal_text;
 use crate::panels::sheet::{list_of_cells, numeric_rows, parse_range};
-use crate::{ErrorDto, Host, Session, ValueDto};
+use crate::{DocSettings, ErrorDto, Host, Session, ValueDto};
 
 /// Begynnelsen på navnet punktene fra en regresjon får; ordet er det samme på alle språkene.
 const DATA_NAME: &str = "data";
@@ -318,6 +318,14 @@ struct Fitting {
     model: Model,
 }
 
+/// `stats_to_graphics`: modellen, og visningsvalgene med målestokken som rammer inn punktene.
+#[derive(Deserialize)]
+struct Copying {
+    range: String,
+    model: Model,
+    settings: DocSettings,
+}
+
 /// Er kommandoen en av modulens?
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
@@ -328,9 +336,14 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(StatsReply::from(s.stats_regression(&a.range, a.model)))
         }
         "stats_to_graphics" => {
-            let a: Fitting = arguments(args)?;
+            let a: Copying = arguments(args)?;
             let shared = s.has_plane_figures();
-            let ids = s.stats_to_graphics(&a.range, a.model);
+            let ids = s.with_rows(|s| s.stats_to_graphics(&a.range, a.model));
+            // Målestokken i samme angresteg som objektene og radene (E81), og bare når oppgaven
+            // ikke har figurer fra før.
+            if ids.is_ok() && !shared {
+                s.set_views_with_last_step(a.settings);
+            }
             reply(StatsReply::from(ids.map(|ids| StatsCopy { ids, shared })))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),

@@ -1506,6 +1506,11 @@ export interface RegressionDataReply {
   /** Listen dataene ligger i; `None` når tabellen ennå er tom. */
   id: number | null;
   error: EngineError | null;
+  /**
+   * Oppgaven har andre objekter i 2D-grafikken enn datasettet, så elevens målestokk skal stå
+   * når punktene rammes inn (E80).
+   */
+  shared: boolean;
 }
 
 export type RegressionModelsReply =

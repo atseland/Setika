@@ -88,6 +88,9 @@ pub struct DataReply {
     /// Listen dataene ligger i; `None` når tabellen ennå er tom.
     pub id: Option<u64>,
     pub error: Option<ErrorDto>,
+    /// Oppgaven har andre objekter i 2D-grafikken enn datasettet, så elevens målestokk skal stå
+    /// når punktene rammes inn (E80).
+    pub shared: bool,
 }
 
 /// Navnet på kommandoen for `op` på språket i grensesnittet.
@@ -462,9 +465,14 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 };
                 a.rows.push([p.x.to_string(), p.y.to_string()]);
             }
+            let shared = s
+                .construction_of(crate::SurfaceKind::Plane)
+                .objects()
+                .filter(|o| a.id != Some(o.id.0))
+                .any(crate::cas::rows::drawable);
             reply(match s.regression_data_set(a.id, &a.rows) {
-                Ok(id) => DataReply { id, error: None },
-                Err(error) => DataReply { id: a.id, error: Some(error) },
+                Ok(id) => DataReply { id, error: None, shared },
+                Err(error) => DataReply { id: a.id, error: Some(error), shared },
             })
         }
         "regression_models" => {

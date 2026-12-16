@@ -8,6 +8,7 @@ import { change } from "../state";
 import { call } from "../backend/transport";
 import type {
   CellDto,
+  DocSettings,
   Pos,
   Selection,
   SheetView,
@@ -69,7 +70,8 @@ export const sheetApi = {
   exportCsv: () => call("sheet_export_csv"),
   statsOne: (range: string) => call("stats_one", { range }),
   regression: (range: string, model: Model) => call("stats_regression", { range, model }),
-  toGraphics: (range: string, model: Model) => call("stats_to_graphics", { range, model }),
+  toGraphics: (range: string, model: Model, settings: DocSettings) =>
+    call("stats_to_graphics", { range, model, settings }),
 };
 
 export function columnName(col: number): string {

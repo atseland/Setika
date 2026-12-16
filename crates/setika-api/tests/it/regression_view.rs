@@ -285,3 +285,22 @@ fn direct_fit_is_saved_in_the_row() {
         assert!(row.input.contains("L2"));
     }
 }
+
+// E80: svaret sier om oppgaven har andre figurer enn datasettet, så panelet lar målestokken stå.
+#[test]
+fn the_data_reply_says_whether_the_task_has_other_figures() {
+    use serde_json::json;
+    let mut h = setika_api::Host::new(None);
+    let set = |h: &mut setika_api::Host, id: serde_json::Value, rows: serde_json::Value| {
+        let args = json!({ "id": id, "rows": rows, "points": [] });
+        crate::common::rpc(h, "regression_data_set", args)
+    };
+    let first = set(&mut h, json!(null), json!([["1", "2"], ["2", "3"]]));
+    assert_eq!(first["shared"], false, "{first}");
+    // Datasettet selv teller ikke.
+    let again = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "4"]]));
+    assert_eq!(again["shared"], false, "{again}");
+    crate::common::put(&mut h.session, "Sirkel((0, 0), 1)");
+    let shared = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "5"]]));
+    assert_eq!(shared["shared"], true, "{shared}");
+}

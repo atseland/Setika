@@ -617,7 +617,7 @@ export interface Commands {
     reply: StatsReply<Regression>;
   };
   stats_to_graphics: {
-    args: { range: string; model: Model };
+    args: { range: string; model: Model; settings: DocSettings };
     reply: StatsReply<StatsCopy>;
   };
   suggestions: {

@@ -343,7 +343,10 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Har oppgaven objekter i 2D-grafikken fra før (i noen deloppgave), endres verken navn eller
   målestokk (orkestratorens valg i W46, avgrenset til oppgaven med E80). Figuren rammes inn med
   målestokken oppgaven har, og eleven får vite at aksene ikke er tilpasset. Lave søyler kan da se
-  flate ut, også i PDF-en. Regresjonens «Kopier til grafikk» følger samme regel.
+  flate ut, også i PDF-en. Regresjonens «Kopier til grafikk» følger samme regel, og målestokken
+  den setter, er i samme angresteg som punktene og modellen (E81). Regresjonsvinduet i CAS rammer
+  inn punktene mens de skrives, men lar målestokken stå når oppgaven har andre figurer (E80,
+  forslag fra sporet `stat`).
 - Histogrammet får en synlig bildetekst som sier hva søylene viser: «Relativ frekvenstetthet» eller
   «Frekvenstetthet», den siste med enheten (orkestratorens valg i W46; uten enhet for den relative,
   for diagrammets enhet gjelder antall). Teksten står ved den høyeste søylen, i 15 px.
