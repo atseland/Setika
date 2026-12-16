@@ -7,7 +7,7 @@ use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
 use super::row::Row;
-use super::source::{collect_sources, graphics_source_over};
+use super::source::{Walk, collect_sources, graphics_source_over};
 use crate::cas::engine::{self};
 use crate::cas::sequences;
 use skolecas_expr::Expr;
@@ -106,6 +106,9 @@ pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usiz
 }
 
 fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn(&Row) -> bool) {
+    // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
+    // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
+    let mut walked: Option<(u64, Walk)> = None;
     for row in from.max(1)..=rows.len() {
         if !only(&rows[row - 1]) {
             continue;
@@ -114,6 +117,7 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         if c.get(id).is_none() {
             // Objektet er slettet utenfor raden.
             rows[row - 1].graphics = None;
+            walked = None;
             continue;
         }
         // Et deloppgavemerke viser ingenting; objektet det holder skjult, ble tatt bort da raden
@@ -121,16 +125,30 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
         if rows[row - 1].is_marker() {
             continue;
         }
-        let mut redefines = false;
-        let mut sources = collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
-            redefines |= at == row;
-        });
+        let walk = match walked.take().filter(|(revision, _)| *revision == c.revision()) {
+            Some(found) => found,
+            None => (c.revision(), Walk::new(Locals::start(rows, c), 0)),
+        };
+        let walk = &mut walked.insert(walk).1;
+        let (source, redefines) = walk.source(rows, row, c);
+        debug_assert!(
+            {
+                let mut fresh = false;
+                let mut sources =
+                    collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
+                        fresh |= at == row;
+                    });
+                sources.pop() == source && fresh == redefines
+            },
+            "den gjenbrukte gjennomgangen avviker i rad {row}"
+        );
         if redefines {
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
+            walked = None;
             continue;
         }
-        let Some(Ok(expr)) = sources.pop() else { continue };
+        let Some(Ok(expr)) = source else { continue };
         let sides = companions(c, rows, id);
         if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
@@ -143,6 +161,7 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
             if c.edit_input_all(&group, expr).is_err() && dropped {
                 let _ = withdraw(c, rows, id);
                 rows[row - 1].graphics = None;
+                walked = None;
             }
         }
     }

@@ -1,5 +1,47 @@
 # Ytelse
 
+## Inkrementell gjenberegning (E10) 2026-12-16
+
+Release på Mac mini, median av tre kjøringer, før (`544a303f`) og etter annenhver gang. Maskinen
+hadde andre jobber i gang (last 3 til 4). Tall i millisekunder.
+
+| `bench_dokument --cas` (5 000 objekter, 10 000 celler) | Før | Etter |
+|---|---|---|
+| Ny CAS-rad (`z = 5`, en feilrad i 2D) | 494 | 80 |
+| Ny funksjonsrad (`p(x) = x^2`) | 520 | 101 |
+| Ny rad som leser radene over (`x(M_3) + n_3`) | 490 | 136 |
+| Skrive om et tall midt i (`n_500 = 7`) | 87 600 | 25 300 |
+| Skrive om et punkt midt i (`P_500 = (1, 2)`) | 86 900 | 9 100 |
+| Første skjerm | 385 | 373 |
+| Åpne | 98 | 94 |
+
+| `bench_dokument --kjede`, ny CAS-rad | 2000 før / etter | 6000 før / etter |
+|---|---|---|
+| Tallkjede | 74 / 13 | 235 / 43 |
+| Punktkjede | 97 / 18 | 325 / 59 |
+| Uavhengige | 66 / 12 | 211 / 40 |
+
+Målet på under 100 ms (orkestratorens forslag) er nådd for benkens `z = 5`, ligger på grensen for
+en funksjonsrad og er ikke nådd for en rad som leser navn fra radene over. Svarene fra motoren på
+den store fila og på kjeder med 2000 objekter er like før og etter (bare øktstemplene skiller).
+
+Det som ble gjort:
+
+1. Rader og objekter som legges til på slutten, regnes ut alene; radene over spilles av. En
+   omskrevet rad regner ut seg selv og dem som leser den (`cas/rows/reuse.rs`). Alt annet (slette,
+   flytte, endre hvilke ord raden bruker) regner fortsatt ut alle.
+2. Det nederste rad og en ny rad ser av radene over, huskes fra forrige utregning
+   (`cas/rows/above.rs`). Skriving og navngiving slipper da å tolke radene over på nytt, så lenge
+   raden ikke leser navn derfra.
+3. `sync` går gjennom radene over én gang, og bygger bare gjennomgangen på nytt når radene eller
+   konstruksjonen endres. Før tolket den alle radene over for hver rad (omskriving midt i).
+
+Det som står igjen for en rad som leser radene over (stikkprøve med `sample`): gjennomgangen av
+radene over for å finne uttrykket til objektet, utregningen i `Memo` og formlene i regnearket, som
+tolkes på nytt når det kommer et nytt objektnavn. Omskriving midt i bruker nå tiden i
+geometrimotoren: hver rad redefinerer objektet sitt, og hver redefinering går gjennom hele
+konstruksjonen.
+
 ## Store dokumenter og lange kjeder 2026-12-16
 
 Release på Mac mini, median av tre kjøringer, før (`b33af484`) og etter annenhver gang. Maskinen
@@ -46,7 +88,7 @@ Testene `a_long_chain_does_not_walk_all_ancestors_for_each_number` (teller besø
 `behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2. Punkt 1, 4 og 5 har ingen test mot tilbakefall. Svarene fra motoren på den
 store fila og på kjeder med 2000 objekter er like før og etter (bare øktstemplene skiller).
 
-Det som står igjen av ny rad (fra stikkprøver med `sample`, avrundet): ca. 250 ms regner ut alle
+Det som sto igjen av ny rad før rettingen over (fra stikkprøver med `sample`, avrundet): ca. 250 ms regner ut alle
 radene på nytt, 70 ms navngir dem, 100 ms sjekker og viser den nye raden, og hver av de tre
 tolker radene over på nytt. Et `ui_snapshot` etter en flyttet figur, der radene spilles av, tok
 alene ca. 110 ms (`--bytes stor`). Se E10 i [gjenstar.md](gjenstar.md).
