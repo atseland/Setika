@@ -170,6 +170,21 @@ fn planes_solids_intersections_and_measures() {
 }
 
 #[test]
+fn the_midpoint_of_a_sphere_or_circle_in_space_is_its_centre() {
+    let mut c = Construction::new_space();
+    input(&mut c, "k = Kule((1, 2, 3), 2)");
+    input(&mut c, "A = Midtpunkt(k)");
+    input(&mut c, "s = Skjæring(Plan(z = 1), Kule((0, 0, 0), 2))");
+    input(&mut c, "C = Midtpunkt(s)");
+    for name in ["A", "C"] {
+        assert_eq!(kind(&c, name), K::Point3, "{name}");
+    }
+    assert_eq!(point(&c, "A"), Vec3::from([1.0, 2.0, 3.0]));
+    let p = point(&c, "C");
+    assert!(near(p.x, 0.0) && near(p.y, 0.0) && near(p.z, 1.0), "{p:?}");
+}
+
+#[test]
 fn line_sphere_intersection_gives_two_points() {
     let mut c = Construction::new_space();
     input(&mut c, "O = (0, 0, 0)");

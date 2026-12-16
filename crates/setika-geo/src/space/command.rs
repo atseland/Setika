@@ -211,7 +211,7 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
         (Cmd::Segment, [T::Point, T::Point]) => K::Segment3,
         (Cmd::Vector, [T::Point] | [T::Point, T::Point]) => K::Vector3,
         (Cmd::Vector, [T::Number, T::Number, T::Number]) => K::Vector3,
-        (Cmd::Midpoint, [T::Point, T::Point] | [T::Straight]) => K::Point3,
+        (Cmd::Midpoint, [T::Point, T::Point] | [T::Straight | T::Sphere | T::Circle]) => K::Point3,
         (Cmd::Polygon, t) if t.len() >= 3 && points(t) => K::Polygon3,
         (Cmd::Normal, [T::Point, T::Plane] | [T::Plane, T::Point]) => K::Line3,
         (Cmd::Plane, [T::Point, T::Point, T::Point] | [T::Plane]) => K::Plane,
@@ -699,6 +699,10 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             end: Vec3::from([a.number(0)?, a.number(1)?, a.number(2)?]),
         },
         Cmd::Vector => SpaceValue::Vector { start: a.point(0)?, end: a.point(1)? },
+        Cmd::Midpoint if tys == [T::Sphere] => SpaceValue::Point(a.sphere(0)?.center),
+        Cmd::Midpoint if tys == [T::Circle] => {
+            SpaceValue::Point(value::circle(a.object(0)?)?.center)
+        }
         Cmd::Midpoint if tys.len() == 1 => {
             let s = a.straight(0)?;
             (s.min.is_finite() && s.max.is_finite()).then_some(())?;
