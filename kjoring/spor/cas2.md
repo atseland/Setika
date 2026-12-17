@@ -76,6 +76,28 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   er i definisjonsmengden deles i restklasser (`solve/candidates.rs::residue_classes`; `Løs(cos(x)/(1 + sin(x)) = 0)`
   gir π/2 + 2kπ i stedet for `cas.veryManySolutions`; test `solve_wrong_answers::families_with_excluded_members_keep_the_rest`).
 
+- **E55 K2 og O11**, commit `60606e5c` (`parser/mod.rs`). Et ord av bare kjente navn (`ab` med glidere a og b)
+  foreslår produktet `a*b`, også for `ab =` (før `ab := 6` og et tomt forslag); tre punkter `ABC` foreslår
+  `Mangekant(A, B, C)` (før `Avstand(A, B)`). Test `domain::words_of_known_names_suggest_what_they_are`.
+  K5 og K6 er ikke gjenskapt på denne grenen: `u = [1/3, 2]`, `2u` gir `[2/3, 4]`; `Løs(x+y=2, x-y=0; x, y; 1)`
+  gir `parse.semicolonOnce` uten forslag.
+- **E62 (5)**, commit `7ca02420`: `Standardform` sjekker sifferantallet før verdien. Test
+  `missing_commands::standard_form_errors_are_codes`.
+- **E64 (2)**, commit `3eca97c7`: `sin_table`/`tan_table` har π/12 og 5π/12 (`sin(π/12)` = `sqrt(6)/4 - sqrt(2)/4`,
+  `tan(π/12)` = `2 - sqrt(3)`, også i grader). Røtter fra det numeriske søket som er en brøk med nevner ≤ 12 og gir
+  null ved eksakt innsetting, vises eksakt uten ≈ (`solve/nsolve.rs::simple_fraction`, brukt også i
+  `candidates.rs::search`): `Løs(acos(x) - 2 asin(x) = π)` = `-1/2`. Tester
+  `beta_r1_cas::fifteen_degrees_has_root_values`, `solve_wrong_answers::searched_roots_that_are_simple_fractions_are_exact`.
+- **E64 (4)**, commit `1828de74`: `Utvid(sin(x + 30))` i grader gir `cos(x)/2 + sqrt(3)*sin(x)/2`
+  (`combine.rs::expand_trig_sums` deler gradtegnet på leddene). Test `beta_r1_cas::expand_splits_angle_sums_in_degrees`.
+  `Forenkle(ln(x) + ln(y))` står urørt med vilje: `ln(x·y)` gjelder ikke for negative x og y.
+- **E62 (2)**, commit `9a47e13c`: `Asymptote(tan(x))` = `x = π/2 + k·π (k ∈ ℤ)`; også `cot`, `sec`, `csc` og nevnere
+  med `sin`/`cos` (`1/(1 + sin(x))`). Hvert medlem k = −2..2 prøves med ensidige grenser; blandet (`x/sin(x)`) gir
+  fortsatt `cas.asymptotePeriodic` med ny tekst. Grensemotoren (`calculus.rs::pole_side`) gir nå ±∞ for tall/0 med
+  dobbel rot i nevneren (`Grense(1/(1 + sin(x)); x, -π/2)` ga «ingen grense»). Tester
+  `missing_commands::periodic_asymptotes_are_families`, `a_double_pole_has_a_signed_infinite_limit`.
+  `docs/inntasting.md` oppdatert.
+
 ## Pågår
 
 - Punkt 4: E55, E63, E64, E62, E20a, E20b.
@@ -83,6 +105,9 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 ## Forkastet
 
 ## Neste handling
+
+- ui-sporet melder (2026-12-17): `InputError.tsx` godtar `parse.spacedProduct` for rett-knappen i commit `3b87946a` på
+  `t3/ui-accessibility-graphics-fixes`; virker når begge grenene er flettet.
 
 - Punkt 4, resten: E55 K2/K5/K6/O11, E58 (4)/(8), E63, E64, E62, E20a, E20b. E59 F6 er utsatt: verdien er riktig avrundet
   til appens sifre (10), men ligger under √2; retting krever at visningen kjenner definisjonsmengden.
