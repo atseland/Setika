@@ -330,7 +330,9 @@ describe("verktøyene i CAS-flaten", () => {
   });
 
   it("samler grupper i smale vinduer og beholder søket", async () => {
-    await t.page.setViewportSize({ width: 960, height: 640 });
+    // Kompakt gruppering med Konstruer ▾. Rundt 960 px står bred linje med Analyse ▾ (nivå 2, B3)
+    // på grensen, så bredden her er tydelig smal; nivå 2 prøves ved 1093 px over.
+    await t.page.setViewportSize({ width: 760, height: 640 });
     await button("Algebra").waitFor();
     await button("Løs").waitFor();
     assert.equal(await button("Løs").getAttribute("aria-haspopup"), null, "Løs uten meny");

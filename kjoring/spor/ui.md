@@ -147,6 +147,35 @@ Ingenting. Sluttkjøringen er ferdig (se under).
 - Lesing som er et bevisst øyeblikksbilde (dialog som åpnes, kø-oppgave som sendes senere), pakkes i `untrack` med
   kommentar. Lesing som skal følge kilden, flyttes til effektens beregning. (sporets forslag)
 
+## Rettingsrunden (commit 78fe5f2b, main 29b04502 flettet inn)
+
+- A1 `ui/src/document/files.ts`: «Bekreft at filen ble lagret» bare etter en nedlasting som er tilbudt
+  (`downloadPending`), ikke etter en skrivefeil. Test i `e2e/web.test.mjs`.
+- A2 `ui/src/web/engine.ts`: avbrutt «Lagre som» (`null`) åpner ikke reservevelgeren; bare `undefined` gjør det.
+- A3 `storage/backup.rs` (`pending` adskilt fra `own`, `look`), `storage/host.rs` (`look_for_backup` etter
+  begge svar), `RecoveryDialog.tsx` (neste kopi tilbys; ulagret arbeid lagres først, «Lagre og gjenopprett»).
+  Rust-test `restoring_one_backup_offers_the_next_without_losing_the_restored_work` (feiler uten), e2e i `app.test.mjs`.
+- B1/B4 `panels/axes_origin.rs`: `axes_from: Vec<String>` (format 3.12 uendret, godtatt av PL), navnebytte følges
+  via id-er før kommandoen (samme angresteg), linjediagram med flere serier beholder aksene til ingen serie vises.
+  Tester i `tests/it/axes_origin.rs` (feiler uten) og `setika-doc/tests/format.rs` (lagring og åpning med to serier).
+- B2 `PythonPanel.tsx`/`PythonEditor.tsx`: nytt navn under `input()` lar kjøring, konsoll og filer stå (`followRename`).
+- B3 `ui/src/toolbox/toolbarGroups.ts` + `ui/unit/toolbar-groups.test.ts` (nivå 0–3, 2D og 3D; feiler med gammel logikk).
+- B5: feil premiss. CAS-raden er alltid et MathLive-felt (også med «Lineær matematikk», som bare gjelder svarene), så
+  `HTMLInputElement`-grenen i `fillDomain` var død kode og er fjernet. e2e-tilfelle med lineær visning og bare øvre
+  grense i `cas-tools.test.mjs`.
+- B6/B7 `ui/e2e/harness.mjs`: diagnosene kastes etter at nettleser og server er ryddet; feillytterne registreres per
+  side via `context.on("page")`.
+- U1: `e2e:dev` på space, space-ticks, settings, language, input-language, files, to-flater, probability: 87 ok, 0 feil,
+  ingen diagnoser (`.git/testkjor/b0b2a1ba29cdc09a/a1e4552afa97/logg.txt`). Fullt ark (300×40 formler mot A1,
+  2560×1440) i `sheet.test.mjs`: `e2e:dev` sheet 37/37 uten HUGE_FAN_OUT (`…/82b2a9269bbd69da/c365064272fc/logg.txt`).
+- Forkastet: `oneSidedText` for lineær tekst (unødvendig, se B5).
+
+- Tester etter fletting av main 29b04502: `affected` (51 filer) 645 ok / 1 feil (`.git/testkjor/32ac641cc0d2e334/9a45a480036d/logg.txt`).
+  Feilen var «samler grupper i smale vinduer» i cas-tools: B3 gjør nivå 2 smalere, så 960 px står på grensen mellom
+  nivå 2 og 1 (ulikt utfall i to kjøringer). Testen bruker nå 760 px; nivå 2 prøves ved 1093 px. cas-tools 18/18.
+  smoke:web 11/11, e2e:web web+web-lagring 74/74, e2e:app 44/44, smoke 11/11, unit 135/135, nextest
+  setika-api+setika-doc 1430/1430, clippy og `cargo check --workspace --all-targets` ok.
+
 ## Neste
 
-Rapport til PL. Ingen punkter igjen i sporet.
+Rapport til PL.
