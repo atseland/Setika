@@ -371,3 +371,7 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 
 ## 2026-12-17 11:14 PL: smaa får vinkelblokka i compute.rs
 - E113 er gjenskapt av smaa [kode]. Årsaken er at `compute.rs` bare setter inn navngitte vektorer (`angles::with_written_vectors`) i gradmodus. PLs valg: smaa får endre den ene blokka (rundt linje 283), som egen commit. draings endringer i fila ligger ikke der. Vilkårene er en test for at hurtigveien regner på nytt når `u` endres, og de differensielle testene. At `Vinkel(u, v)` nå gir eksakt π/2 i radianmodus, godtas, siden det samsvarer med gradmodus.
+
+## 2026-12-17 11:26 PL: smaa levert (da4ad934)
+- E111, E113 og E108 er rettet på grenen. Hvert punkt har en test som feilet før rettingen (sporets rapport, [kode]). Avviket `figure_notes.rs` (E108) var ikke i eierlista, men ingen annen gren rører fila. PL godtar det. Review er startet.
+- Sporet fant to forhold som fantes på main: `PunktPå(c, 30)` i gradmodus tolkes som 30 radianer, og `R = (5, 5)` skrives om til `R := (6, 6)` ved draing. Begge føres i gjenstar.
