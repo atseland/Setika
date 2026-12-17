@@ -55,6 +55,8 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E94 | `Tangent((0, 0), x^2 + y^2 = 1)` (punkt inni en sirkel skrevet som likning) står som ekko, uten svar eller feilkode. | Sporet `cas2` (kjøringen 2026-12-16) | [kjørt] `gap_runner` av PL 2026-12-17. |
 | E95 | `sheet.test.mjs` består ikke i webmodus (`e2e:web`): linjediagramtesten trykker Angre etter omlasting, og webappen mister angrehistorikken ved omlasting (`docs/webapp.md`); E44-eksporten feilet på `existsSync` rett etter meldingen (trolig et kappløp med nedlastingen, ikke verifisert). Fila hadde ikke vært kjørt i web før. | Sporet `ui` (kjøringen 2026-12-16) | [kjørt] av sporet. |
 | E96 | Verktøylinja velger form ved måling (bred med Deriver og Integral, bred med Analyse ▾, kompakt, kompakt med ikon over tekst). Ved 960 px ga to e2e-kjøringer ulik form; om valget kan veksle fram og tilbake (måling, bytte, ny måling) når vinduet endres, ved språkbytte eller når fonter lastes, og gi flimmer, er ikke undersøkt. | Sporet `ui` (kjøringen 2026-12-16), kontrollen etter rettingsrunden | [kjørt] To kjøringer med ulikt resultat; testen bruker nå 760 og 1093 px. Bølge 3. |
+| E97 | Søkemerknaden (E20a/E20b) vises i Kalkulator bare når svaret er tilnærmet; et eksakt svar fra en ufullstendig faktorisering eller et søk får ingen merknad der (CAS-raden har den). | Review av sporet `cas3` (kjøringen 2026-12-16) | [kode] sporets egen rapport, ikke sett i appen. |
+| E98 | En parameterlinje med ukjent i retningen (`l: (1, 0, 0) + t*[1, a, 0]`) vises på raden som `Linje(…)`, ikke i formen eleven skrev. Regningen er riktig. | Review av sporet `cas3` (kjøringen 2026-12-16) | [kode] sporets egen rapport, ikke sett i appen. |
 
 ## Senere (S)
 
