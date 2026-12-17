@@ -544,15 +544,22 @@ fn slope(arg: &Expr) -> Result<Option<Expr>> {
             other => other.vector_items().filter(|v| v.len() == 2).map(<[Expr]>::to_vec),
         }
     };
+    // En loddrett linje har ingen stigning (E61 (3)): si det i stedet for å la kallet stå.
+    let vertical = || invalid(msg!("cas.slopeVertical"));
     let ratio = |rise: &Expr, run: &Expr| -> Result<Option<Expr>> {
         if is_zero(run) {
-            return Ok(None);
+            return if is_zero(rise) { Ok(None) } else { vertical() };
         }
         Ok(Some(exact(&bin(BinaryOp::Div, rise, run))?))
+    };
+    let in_space = |e: &Expr| match e {
+        Expr::Tuple(v) => v.len() == 3,
+        other => other.vector_items().is_some_and(|v| v.len() == 3),
     };
     match arg {
         Expr::Call { name, args } if is_op(name, Op::Space(SpaceOp::Line)) => match args.as_slice()
         {
+            [a, b] if in_space(a) || in_space(b) => invalid(msg!("cas.slopeSpace")),
             [a, b] => {
                 let (Some(p), Some(q)) = (pair(a), pair(b)) else { return Ok(None) };
                 if matches!(b, Expr::Tuple(_)) {
@@ -565,8 +572,15 @@ fn slope(arg: &Expr) -> Result<Option<Expr>> {
         },
         Expr::Equation { lhs, rhs } => {
             let free = arg.free_symbols();
-            if !free.contains("y") || free.contains("z") {
-                return Ok(None);
+            if free.contains("z") {
+                return invalid(msg!("cas.slopeSpace"));
+            }
+            if !free.contains("y") {
+                // `x = 1`: en loddrett linje, når likningen er lineær i x.
+                let difference = crate::expand(&bin(BinaryOp::Sub, lhs, rhs))?;
+                let fx = exact(&crate::derivative(&difference, "x", 1)?)?;
+                let linear = free.contains("x") && fx.free_symbols().is_empty() && !is_zero(&fx);
+                return if linear { vertical() } else { Ok(None) };
             }
             let difference = crate::expand(&bin(BinaryOp::Sub, lhs, rhs))?;
             let fx = exact(&crate::derivative(&difference, "x", 1)?)?;

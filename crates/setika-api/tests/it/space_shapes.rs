@@ -154,7 +154,9 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
     assert!(row.shown, "tegnes");
     assert_eq!(kinds(&s), [K::Line3]);
     assert_eq!(run(&mut s, "Avstand((0, 0, 0), l)"), "3");
-    assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = Linje((0, 0, 0), [0, 0, 1])");
+    // E61 (7): navngitt vises linjen som den automatisk navngitte, ikke som kallet, med
+    // parameteren eleven skrev.
+    assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = (0, 0, 0) + s·[0, 0, 1]");
     assert_eq!(run(&mut s, "Skjæring(l, Plan(x + y + z = 5))"), "A = (3, -2, 4)");
     assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = acos(sqrt(5)/5)");
 }
@@ -210,6 +212,50 @@ fn the_slope_of_a_line_in_the_plane_written_out() {
     }
     put_at(&mut s, 1, "Stigning(y = 5x)");
     assert_eq!(text_of(&s.cas_rows()[0]), "5");
+}
+
+/// E61 (3): en loddrett linje og en linje i rommet har ingen stigning, og det sies med en kode i
+/// stedet for at kallet blir stående uregnet.
+#[test]
+fn vertical_and_space_lines_have_no_slope() {
+    let mut plane = crate::common::ten_digits_on(SurfaceKind::Plane);
+    for text in ["Stigning(x = 3)", "Stigning(Linje((1, 1), (1, 4)))"] {
+        assert_eq!(run(&mut plane, text), "ERR cas.slopeVertical", "{text}");
+    }
+    assert_eq!(run(&mut plane, "Stigning(2x - 3y = 1)"), "2/3");
+    let rows = ["A := (1, 1)", "B := (1, 4)", "l := Linje(A, B)", "Stigning(l)"];
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    let got: Vec<String> = rows.iter().map(|r| run(&mut s, r)).collect();
+    assert_eq!(got[3], "ERR cas.slopeVertical");
+    assert_eq!(last(&["m := Linje((0, 0, 0), (1, 2, 3))", "Stigning(m)"]), "ERR cas.slopeSpace");
+}
+
+/// E61 (8): en parameterlinje i planet er en linje, med stigning og skjæring.
+#[test]
+fn a_parameter_line_in_the_plane_is_a_line() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    // E61 (8): navnet står foran likningen, som for den automatisk navngitte.
+    assert_eq!(run(&mut s, "l := (1, 2) + t*[1, 1]"), "l: y = x + 1");
+    assert_eq!(run(&mut s, "Stigning(l)"), "1");
+    assert_eq!(run(&mut s, "Skjæring(l, y = 0)"), "A = (-1, 0)");
+    assert_eq!(run(&mut s, "(1/2, 2) + t*[1/3, 1]"), "f: y = 3*x + 1/2");
+    assert_eq!(run(&mut s, "(1, 2) + t*[0, 1]"), "g: x = 1");
+    put(&mut s, "B := (1, 2)");
+    put(&mut s, "u := [1, 1]");
+    assert_eq!(run(&mut s, "m := B + r*u"), "m: y = x + 1");
+    // `Linje(B, …)` skrevet av eleven går veien den gikk før.
+    assert_eq!(run(&mut s, "n := Linje(B, (2, 4))"), "y = 2*x");
+}
+
+/// E61 (7): i rommet vises en navngitt parameterlinje med punkt og retning, som den uten navn,
+/// også når punktet og retningen har navn.
+#[test]
+fn a_named_parameter_line_in_space_shows_as_written() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "P := (1, 2, 3)");
+    put(&mut s, "v := [1, 1, 1]");
+    assert_eq!(run(&mut s, "l := P + t*v"), "l = (1, 2, 3) + t·[1, 1, 1]");
+    assert_eq!(run(&mut s, "k: (1, 2, 3) + t*[1, 0, 0]"), "k = (1, 2, 3) + t·[1, 0, 0]");
 }
 
 /// N3: en vektor fra en funksjon eller et navn gir vinkelen i grader (24,1°), ikke i radianer.
@@ -285,7 +331,8 @@ fn only_a_row_without_a_parameter_list_becomes_a_line() {
     // Punkt og vektor kan være navn.
     put(&mut s, "P := (1, 2, 3)");
     put(&mut s, "v := [1, 0, 0]");
-    assert_eq!(run(&mut s, "q: P + k*v"), "q = Linje(P, v)");
+    // E61 (7): som skrevet, med `k` og ikke `t`, som er et tall her.
+    assert_eq!(run(&mut s, "q: P + k*v"), "q = (1, 2, 3) + k·[1, 0, 0]");
     assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Vector3, K::Line3]);
 }
 
@@ -590,4 +637,45 @@ fn a_line_meets_a_sphere_in_exact_points() {
         lines(&["Skjæring(Plan(x + y + z = 1), Kule((0, 0, 0), 2))"]),
         ["c = M = (1/3, 1/3, 1/3), r = sqrt(33)/3"]
     );
+}
+
+/// E61 (9): en rad med en automatisk navngitt linje skrevet om til en punktsum tar linjen bort,
+/// og raden viser det samme som en ny rad med samme tekst.
+#[test]
+fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
+    let kinds =
+        |s: &Session| s.objects().iter().map(|o| format!("{:?}", o.kind)).collect::<Vec<_>>();
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
+    assert_eq!(kinds(&s), ["Line3"]);
+    let row = put_at(&mut s, 1, "(1, 1, 1) + [1, 1, 1]");
+    assert_eq!(text_of(&row), "(2, 2, 2)");
+    let mut fresh = crate::common::ten_digits_on(SurfaceKind::Space);
+    put_at(&mut fresh, 1, "(1, 1, 1) + [1, 1, 1]");
+    assert_eq!(kinds(&s), kinds(&fresh));
+    // En omskriving som gir en feil, beholder linjen til raden er rettet.
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
+    let CasResult::Ok { row } = s.cas_eval(1, "(1, 1, 1) + [1, 1]", CasMode::Exact) else {
+        panic!()
+    };
+    assert_eq!(code(&row), Some("space.planePoint"));
+    assert_eq!(kinds(&s), ["Line3"]);
+}
+
+/// E21 (3): tangentene fra et punkt utenfor grafen tegnes som hver sin linje, nummerert som
+/// tangentene fra et punkt til en sirkel.
+#[test]
+fn tangents_through_a_point_are_one_line_each() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    for text in ["f(x) := x^2", "B := (0, -1)", "Tangent(B, f)"] {
+        put(&mut s, text);
+    }
+    s.cas_show(3, true);
+    let lines: Vec<String> =
+        s.objects().iter().filter(|o| o.text.contains("Tangent")).map(|o| o.text.clone()).collect();
+    assert_eq!(lines, ["g = Tangent(B, f, 1)", "h = Tangent(B, f, 2)"]);
+    let drawn =
+        s.construction().objects().filter(|o| matches!(o.value, setika_geo::GeoValue::Line(_)));
+    assert_eq!(drawn.count(), 2);
 }

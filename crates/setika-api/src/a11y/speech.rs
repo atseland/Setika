@@ -549,14 +549,22 @@ impl Speaker {
             return parts.join(", ");
         }
         // `Alle(x, y)`: alle verdier av de ukjente er løsning.
-        if name == setika_cas::ALL {
+        if name == setika_cas::ALL || name == setika_cas::ALL_COMPLEX {
             let names: Vec<String> = args.iter().map(|a| self.say(a, false)).collect();
             let and = format!(" {} ", self.t("og", "og", "and"));
-            let all = self.t(
-                "kan være alle reelle tall",
-                "kan vere alle reelle tal",
-                "are any real numbers",
-            );
+            let all = if name == setika_cas::ALL {
+                self.t(
+                    "kan være alle reelle tall",
+                    "kan vere alle reelle tal",
+                    "are any real numbers",
+                )
+            } else {
+                self.t(
+                    "kan være alle komplekse tall",
+                    "kan vere alle komplekse tal",
+                    "are any complex numbers",
+                )
+            };
             return format!("{} {all}", names.join(&and));
         }
         if let [x] = args

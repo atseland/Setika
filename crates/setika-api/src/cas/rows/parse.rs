@@ -117,7 +117,7 @@ pub(super) fn parse_row_read(
     Ok((expr, refs, choice))
 }
 
-/// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet er linjen gjennom punktet med retningen, så den lages
+/// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet (og `(1, 2) + t*[1, 1]` i planet) er linjen gjennom punktet med retningen, så den lages
 /// som `Linje((1, -2, 3), [2, 0, 1])` og kan tegnes og brukes i skjæring, avstand og vinkel.
 /// Uten navn (`(1, -2, 3) + t*[2, 0, 1]`) blir raden linjen alene, og linjen får et automatisk
 /// navn som alle andre rader uten navn som viser noe (`cas/names.rs`).
@@ -128,9 +128,11 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
     use setika_expr::BinaryOp;
     use setika_expr::commands::{Op, SpaceOp, norwegian};
     use setika_geo::{Dimension, ObjectKind};
-    if c.dimension() != Dimension::Space {
-        return None;
-    }
+    // I planet gjelder det samme med to koordinater (`(1, 2) + t*[1, 1]`, E61 (8)).
+    let (size, point_kind, vector_kind) = match c.dimension() {
+        Dimension::Space => (3, ObjectKind::Point3, ObjectKind::Vector3),
+        _ => (2, ObjectKind::Point, ObjectKind::Vector),
+    };
     let (name, value) = match expr {
         Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
             [piece] if piece.condition.is_none() => (Some(name), &piece.value),
@@ -141,10 +143,9 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
     };
     let object_of = |e: &Expr, kind: ObjectKind| matches!(e, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == kind));
     let point =
-        |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 3) || object_of(e, ObjectKind::Point3);
-    let vector = |e: &Expr| {
-        e.vector_items().is_some_and(|i| i.len() == 3) || object_of(e, ObjectKind::Vector3)
-    };
+        |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == size) || object_of(e, point_kind);
+    let vector =
+        |e: &Expr| e.vector_items().is_some_and(|i| i.len() == size) || object_of(e, vector_kind);
     let Expr::Binary { op: BinaryOp::Add, lhs, rhs } = value else { return None };
     let (base, step) = if point(lhs) { (&**lhs, &**rhs) } else { (&**rhs, &**lhs) };
     if !point(base) {
@@ -164,8 +165,26 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
     {
         return None;
     }
-    let line =
-        Expr::call(norwegian(Op::Space(SpaceOp::Line)), vec![base.clone(), direction.clone()]);
+    // Planets linjeobjekt går gjennom to punkter, så retningen blir punktet `P + v`.
+    let through = match size {
+        3 => direction.clone(),
+        _ => {
+            let sum = Expr::binary(BinaryOp::Add, base.clone(), direction.clone());
+            match (base, direction.vector_items()) {
+                (Expr::Tuple(p), Some(v)) => Expr::Tuple(
+                    p.iter()
+                        .zip(v)
+                        .map(|(a, b)| {
+                            let s = Expr::binary(BinaryOp::Add, a.clone(), b.clone());
+                            setika_cas::simplify(&s).unwrap_or(s)
+                        })
+                        .collect(),
+                ),
+                _ => sum,
+            }
+        }
+    };
+    let line = Expr::call(norwegian(Op::Space(SpaceOp::Line)), vec![base.clone(), through]);
     Some(match name {
         Some(name) => Expr::assign(name.clone(), None, line),
         None => line,

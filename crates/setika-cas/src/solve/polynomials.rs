@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::decimal;
+use std::cell::Cell;
 
 /// Røttene til et polynom med koeffisienter (fra grad 0) som ikke inneholder den ukjente.
 pub(super) fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
@@ -54,7 +55,63 @@ pub(super) fn polynomial(coeffs: &[Node], domain: Domain) -> Result<Vec<Root>> {
         }
         return Ok(out);
     }
+    if degree == 3
+        && CUBIC_FORM.with(Cell::get)
+        && let Some(roots) = three_real_cubic_roots(&c)
+    {
+        return Ok(roots);
+    }
     numeric_polynomial(&c, domain)
+}
+
+thread_local! {
+    static CUBIC_FORM: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Cosinusformen for tre irrasjonale røtter gjelder bare svarene `Løs` og `Nullpunkt` viser. Brukt
+/// videre (grensene i et integral av `abs`) blir den lange uttrykk der et kort desimaltall er bedre
+/// (N9).
+pub(crate) fn with_cubic_form<T>(f: impl FnOnce() -> T) -> T {
+    let before = CUBIC_FORM.with(|c| c.replace(true));
+    let out = f();
+    CUBIC_FORM.with(|c| c.set(before));
+    out
+}
+
+/// En tredjegradslikning med rasjonale koeffisienter og tre ulike reelle røtter som ikke er
+/// rasjonale, eksakt på cosinusform: med `x = t − b/(3a)` blir likningen `t³ + pt + q = 0`, og
+/// `t = 2·√(−p/3)·cos(acos((3q)/(2p)·√(−3/p))/3 − 2πk/3)` for k = 0, 1, 2 (E64 (1)). Røttene
+/// kontrolleres mot det numeriske søket før de brukes.
+fn three_real_cubic_roots(c: &[Node]) -> Option<Vec<Root>> {
+    let [d, cc, b, a] = c else { return None };
+    let (a, b, cc, d) = (a.as_num()?, b.as_num()?, cc.as_num()?, d.as_num()?);
+    let r = |n: i64| BigRational::from_integer(BigInt::from(n));
+    let p = (r(3) * a * cc - b * b) / (r(3) * a * a);
+    let q = (r(2) * b * b * b - r(9) * a * b * cc + r(27) * a * a * d) / (r(27) * a * a * a);
+    if !p.is_negative() || !(r(4) * &p * &p * &p + r(27) * &q * &q).is_negative() {
+        return None;
+    }
+    let half = node::ratio(1, 2);
+    let scale = node::mul(vec![node::n(2), node::pow(node::num(-&p / r(3)), half.clone())]);
+    let inner =
+        node::mul(vec![node::num(r(3) * &q / (r(2) * &p)), node::pow(node::num(r(-3) / &p), half)]);
+    let third = node::mul(vec![node::ratio(1, 3), node::func1("acos", inner)]);
+    let shift = node::num(-(b / (r(3) * a)));
+    let mut roots = Vec::new();
+    for k in 0..3 {
+        let angle =
+            node::add(vec![third.clone(), node::mul(vec![node::ratio(-2 * k, 3), node::pi()])]);
+        let t = node::mul(vec![scale.clone(), node::func1("cos", angle)]);
+        roots.push(simplify(&node::add(vec![t, shift.clone()])).ok()?);
+    }
+    let mut values: Vec<f64> = roots.iter().map(numeric::value).collect::<Option<_>>()?;
+    values.sort_by(f64::total_cmp);
+    let exact: Vec<BigRational> = c.iter().map(|k| k.as_num().cloned()).collect::<Option<_>>()?;
+    let floats: Vec<f64> = c.iter().map(numeric::value).collect::<Option<_>>()?;
+    let searched = verify::real_roots(&exact, &floats)?;
+    let agree = searched.len() == 3
+        && searched.iter().zip(&values).all(|(s, v)| (s - v).abs() <= 1e-9 * s.abs().max(1.0));
+    agree.then(|| roots.into_iter().map(Root::exact).collect())
 }
 
 pub(super) fn numeric_polynomial(c: &[Node], domain: Domain) -> Result<Vec<Root>> {

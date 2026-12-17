@@ -150,3 +150,67 @@ fn the_form_and_flipped_rows_survive_a_file() {
     assert_eq!(rows[1].result[0].value.text, "1/3");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// E85 (3): svar med frie navn og betingede svar har også en desimalform; betingelsen står som før.
+#[test]
+fn answers_with_parameters_and_conditions_have_a_decimal_form() {
+    let mut s = session(AnswerForm::Exact);
+    let cases = [
+        ("sqrt(2) a", ResultSign::Approx, "1.414*a", None),
+        ("pi k + 1/3", ResultSign::Approx, "3.142*k + 0.333", None),
+        (
+            "Løs(x^2 = 2a; x)",
+            ResultSign::Gives,
+            "{x = -1.414*sqrt(a) når a ≥ 0, x = 1.414*sqrt(a) når a ≥ 0}",
+            None,
+        ),
+        ("Løs(a x = sqrt(2); x)", ResultSign::Gives, "{x = 1.414/a når a ≠ 0, {} når a = 0}", None),
+        (
+            "Løs(sin(x) = 1/2; x)",
+            ResultSign::Gives,
+            "x = 0.524 + k·6.283 ∨ x = 2.618 + k·6.283 (k ∈ ℤ)",
+            None,
+        ),
+    ];
+    for (at, (text, sign, decimal, condition)) in cases.into_iter().enumerate() {
+        assert!(row(&mut s, at + 1, text).alternate, "{text}");
+        s.cas_flip(at + 1);
+        let r = s.cas_rows().swap_remove(at);
+        assert_eq!(shown_of(&r), [(sign, decimal.to_owned())], "{text}");
+        assert_eq!(r.result[0].condition.as_ref().map(|c| c.text.as_str()), condition, "{text}");
+    }
+    // Ingen tall blir desimaltall, eller raden er en funksjonsdefinisjon: ingen knapp.
+    for (at, text) in ["Løs(x^2 = a; x)", "x/2 + a", "f(x) := sqrt(2) x"].into_iter().enumerate() {
+        assert!(!row(&mut s, at + 6, text).alternate, "{text}");
+    }
+}
+
+/// E85 (3): den snudde raden beholder betingelsen også i svaret som lagres og eksporteres.
+#[test]
+fn a_flipped_conditional_answer_keeps_its_condition() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "Løs(x^2 = 2a; x)");
+    s.cas_flip(1);
+    let r = s.cas_rows().swap_remove(0);
+    let output = r.output.unwrap().text;
+    assert!(output.contains("1.414") && output.contains("når a ≥ 0"), "{output}");
+    let text = s.export_markdown().unwrap();
+    assert!(text.contains("når a ≥ 0"), "{text}");
+}
+
+/// E85 (3), sporets valg: i et dokument med desimalsvar står svar med parametere som desimaltall
+/// når et tall blir desimaltall; uttrykk uten slike tall står som de er.
+#[test]
+fn a_decimal_document_shows_parameters_with_decimals() {
+    let mut s = session(AnswerForm::Decimal);
+    for (at, (text, shown)) in [
+        ("2 pi r", (ResultSign::Approx, "6.283*r")),
+        ("Integral(x^2; x)", (ResultSign::Equals, "x^3/3")),
+        ("Løs(3x = a; x)", (ResultSign::Gives, "x = a/3")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(shown_of(&row(&mut s, at + 1, text)), [(shown.0, shown.1.to_owned())], "{text}");
+    }
+}

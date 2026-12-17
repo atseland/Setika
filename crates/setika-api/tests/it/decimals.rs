@@ -331,7 +331,7 @@ fn shown_digits_are_rounded_once() {
 fn ten_chosen_digits_hold_for_numeric_solutions() {
     let mut s = with_significant(10);
     assert_eq!(
-        shown(&mut s, "Løs(x^3 - 3x + 1 = 0)", CasMode::Exact),
-        "x = -1.879385242 ∨ x = 0.3472963553 ∨ x = 1.532088886"
+        shown(&mut s, "Løs(x^5 - 3x + 1 = 0)", CasMode::Exact),
+        "x = -1.388791984 ∨ x = 0.3347341419 ∨ x = 1.214648043"
     );
 }

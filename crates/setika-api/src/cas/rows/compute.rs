@@ -317,7 +317,7 @@ pub(super) fn pass(
                             true => Outcome::echo(full.clone()),
                             false => run(CasMode::Keep, full.clone(), c, cas, definitions),
                         };
-                        figure_outcome(saved, kept, c, cas, definitions, &mut circle)
+                        figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
                     }
                     (_, _, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
@@ -361,7 +361,7 @@ pub(super) fn pass(
                         } else if builds_figure(saved, full, &outcome, c, &locals) {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
-                            figure_outcome(saved, kept, c, cas, definitions, &mut circle)
+                            figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
                         } else if defines_by_cases(full, &outcome) {
                             run(CasMode::Keep, full.clone(), c, cas, definitions)
                         } else {
@@ -491,8 +491,6 @@ pub(super) fn pass(
                 sequential.insert(name.clone(), d.clone());
             }
         }
-        let shown =
-            saved.object(c).is_some_and(|o| o.kind != ObjectKind::Function || o.style.visible);
         let tried = match outcome.error.is_none() {
             true => {
                 // Nederste rad: det den ser av radene over, er kjent, så prøven tolker dem ikke
@@ -508,6 +506,11 @@ pub(super) fn pass(
         // For en vist rad prøves tilbudet ved å redigere objektet hennes (`Trace::tried`).
         let trial_run = tried.is_some() && saved.object(c).is_some();
         let undefined_names = tried.unwrap_or_default();
+        // En funksjon er vist når den er synlig. Andre objekter er vist når raden har dem, men
+        // ikke når objektet står skjult fordi raden mangler navn (E40 (7)).
+        let shown = saved.object(c).is_some_and(|o| {
+            o.style.visible || (o.kind != ObjectKind::Function && undefined_names.is_empty())
+        });
         // En konstant derivert kan vises som en vannrett graf i planet.
         let number_only = !(derivative && c.dimension() == Dimension::Plane)
             && outcome.error.is_none()

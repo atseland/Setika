@@ -412,7 +412,7 @@ fn a_tangent_with_parameters_is_collected() {
 
 /// Et punkt gitt som `(x, y)` må ligge på grafen. Ellers ville bare x-verdien blitt brukt.
 #[test]
-fn a_tangent_through_a_point_needs_the_point_on_the_graph() {
+fn a_tangent_through_a_point_on_or_off_the_graph() {
     check(&[
         ("Tangent((1, 1), x^2)", "y = 2*x - 1"),
         ("Tangent((0, 1), e^x)", "y = x + 1"),
@@ -420,14 +420,16 @@ fn a_tangent_through_a_point_needs_the_point_on_the_graph() {
         ("Tangent((pi/2, 1), sin(x))", "y = 1"),
         ("Tangent((1, 1.000000000001), x^2)", "y = 2*x - 1"),
     ]);
-    for input in [
-        "Tangent((1, 5), x^2)",
-        "Tangent((0, 2), e^x)",
-        "Tangent((1, 1.001), x^2)",
-        "Tangent(x^2, (1, 5))",
+    // Utenfor grafen er svaret tangentene gjennom punktet (E21 (3)); her finnes ingen, og for
+    // `e^x` kan likningen for røringspunktet ikke løses sikkert.
+    for (input, code) in [
+        ("Tangent((1, 5), x^2)", "cas.noTangentFromPoint"),
+        ("Tangent((0, 2), e^x)", "cas.tangentsFromPoint"),
+        ("Tangent((1, 1.001), x^2)", "cas.noTangentFromPoint"),
+        ("Tangent(x^2, (1, 5))", "cas.noTangentFromPoint"),
     ] {
         match run(input) {
-            Err(CasError::InvalidInput(m)) => assert_eq!(m.code, "cas.tangentOffGraph", "{input}"),
+            Err(CasError::InvalidInput(m)) => assert_eq!(m.code, code, "{input}"),
             other => panic!("{input}: {other:?}"),
         }
     }

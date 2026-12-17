@@ -21,6 +21,10 @@ use crate::node::Node;
 const MAX_DIGITS: u8 = 15;
 
 pub(crate) fn standard_form(value: &Expr, digits: Option<u8>) -> Result<Expr> {
+    // Sifferantallet sjekkes før verdien, så `Standardform(0; 0)` ikke gir 0 (E62 (5)).
+    if digits.is_some_and(|d| !(1..=MAX_DIGITS).contains(&d)) {
+        return invalid(msg!("cas.standardFormDigitsRange", max = MAX_DIGITS));
+    }
     if !value.free_symbols().is_empty() {
         return invalid(msg!("cas.expectedNumber"));
     }
@@ -54,9 +58,6 @@ fn from_rational(r: &BigRational, digits: Option<u8>) -> Result<Expr> {
     let negative = r.is_negative();
     let magnitude = r.abs();
     let (mantissa, exponent) = match digits {
-        Some(d) if !(1..=MAX_DIGITS).contains(&d) => {
-            return invalid(msg!("cas.standardFormDigitsRange", max = MAX_DIGITS));
-        }
         Some(d) => {
             let (mantissa, exponent) = round_to(&magnitude, d);
             // Som `Numerisk`: et avrundet tall er tilnærmet, også når det regnes videre med.

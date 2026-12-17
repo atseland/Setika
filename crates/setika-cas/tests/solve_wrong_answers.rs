@@ -1,6 +1,6 @@
 //! Bølge 6, W16: svar fra `Løs` som så riktige ut, men var gale eller manglet (E33, E35).
 
-use setika_cas::{Mode, eval_command};
+use setika_cas::{Mode, clear_approximation, eval_command, was_approximated};
 use setika_expr::{Expr, parse, to_text};
 
 fn answer(input: &str) -> String {
@@ -47,8 +47,8 @@ fn absolute_values_constant_on_an_interval() {
         ("Løs(abs(x) + abs(x - 1) = 1)", "{0 <= x and x <= 1}"),
         ("Løs(abs(x - 2) - abs(x + 2) = 4)", "{x <= -2}"),
         ("Løs(abs(x - 3) + abs(x + 1) = 4, x > 0)", "{0 < x and x <= 3}"),
-        // Med søkeområde står den gamle meldingen om at likningen gjelder på et intervall.
-        ("Løs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval"),
+        // Med søkeområde gir ulikhetene stykket innenfor grensene (E33, rettet 2026-12-17).
+        ("Løs(abs(x) = x, -5 <= x <= 5; x)", "{0 <= x and x <= 5}"),
     ]);
 }
 
@@ -99,4 +99,100 @@ fn requirements_in_list_summaries_are_kept() {
         to_text(&setika_cas::eval_command_written("Løs", &args, Mode::Exact, &written).unwrap()),
         "{n = 3}"
     );
+}
+
+/// E58 (2): en ulikhet med grenser funnet ved søk er en tilnærming og merkes slik (vises med «≈»),
+/// mens eksakte grenser ikke merkes.
+#[test]
+fn searched_inequality_bounds_are_approximations() {
+    let approximated = |input: &str| {
+        clear_approximation();
+        let out = answer(input);
+        (out, was_approximated())
+    };
+    for input in ["Løs(e^x > x^2)", "Løs(e^x >= x + 2)", "Løs(x^3 + x + 1 > 0)"] {
+        let (out, flag) = approximated(input);
+        assert!(flag, "{input} gir {out} uten merket for tilnærming");
+    }
+    for input in ["Løs(x^2 < 2)", "Løs(x > 3/2)"] {
+        let (out, flag) = approximated(input);
+        assert!(!flag, "{input} gir {out} med merket for tilnærming");
+    }
+}
+
+/// E58 (5): lineære ulikheter med parameter. Fortegnet fra antakelsen avgjør retningen; uten
+/// antakelse og med én parameter drøftes tilfellene.
+#[test]
+fn linear_inequalities_with_a_parameter() {
+    table(&[
+        ("Løs(a x > 1, a > 0; x)", "{x > 1/a}"),
+        ("Løs(a x > 1, a < 0; x)", "{x < 1/a}"),
+        ("Løs(1 < a x, a > 0; x)", "{x > 1/a}"),
+        ("Løs(a x + b > 0, a > 0; x)", "{x > -b/a}"),
+        ("Løs(x/a > 1, a > 0; x)", "{x > a}"),
+        ("Løs(2x + k >= 3; x)", "{x >= 3/2 - k/2}"),
+        ("Løs(a x > 1; x)", "{Når(x > 1/a, a > 0), Når(x < 1/a, a < 0)}"),
+        ("Løs(a x <= a; x)", "{Når(x <= 1, a > 0), Når(x >= 1, a < 0), Når(Alle(x), a = 0)}"),
+        ("Løs((a - 1) x > 2; x)", "{Når(x > 2/(a - 1), a > 1), Når(x < 2/(a - 1), a < 1)}"),
+        ("Løs(a x + b > 0; x)", "cas.inequalityParameterSign"),
+    ]);
+}
+
+/// E33: en likning som holder på et helt stykke, gir stykket også med grenser på den ukjente.
+#[test]
+fn a_stretch_with_bounds_is_the_answer() {
+    table(&[
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, -5 <= x <= 5)", "{-1 <= x and x <= 3}"),
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, 0 <= x <= 5)", "{0 <= x and x <= 3}"),
+    ]);
+}
+
+/// E33: en periodisk familie der bare annenhvert medlem er i definisjonsmengden, gir de som er det.
+#[test]
+fn families_with_excluded_members_keep_the_rest() {
+    table(&[
+        ("Løs(cos(x)/(1 + sin(x)) = 0)", "{Når(x = 2*π*k + π/2, Heltall(k))}"),
+        ("Løs(sin(x)/(1 - cos(x)) = 0)", "{Når(x = 2*π*k + π, Heltall(k))}"),
+        ("Løs(sin(x)/(1 + cos(x)) = 0)", "{Når(x = 2*π*k, Heltall(k))}"),
+    ]);
+}
+
+/// E64 (2): en rot søket finner, som er en enkel brøk og stemmer eksakt, vises eksakt uten ≈.
+#[test]
+fn searched_roots_that_are_simple_fractions_are_exact() {
+    for (input, expected) in
+        [("Løs(acos(x) - 2 asin(x) = π; x)", "{x = -1/2}"), ("Løs(ln(x) = x - 1)", "{x = 1}")]
+    {
+        clear_approximation();
+        assert_eq!(answer(input), expected, "{input}");
+        assert!(!was_approximated(), "{input}");
+    }
+    clear_approximation();
+    assert_eq!(answer("Løs(sin(x) = x/2)").matches('.').count(), 2);
+    assert!(was_approximated());
+}
+
+/// E64 (1): tre irrasjonale reelle røtter i en tredjegradslikning gis eksakt på cosinusform.
+#[test]
+fn cubics_with_three_irrational_roots_are_exact() {
+    clear_approximation();
+    assert_eq!(
+        answer("Løs(x^3 - 3x + 1 = 0)"),
+        "{x = 2*cos(10*π/9), x = 2*cos(4*π/9), x = 2*cos(2*π/9)}"
+    );
+    assert!(!was_approximated());
+    assert_eq!(
+        answer("Løs(2x^3 - 6x^2 + 3 = 0)"),
+        "{x = 1 + 2*cos(acos(1/4)/3 - 4*π/3), x = 1 + 2*cos(acos(1/4)/3 - 2*π/3), x = 1 + 2*cos(acos(1/4)/3)}"
+    );
+}
+
+/// E58 (8): én rot med én parameter og grenser på den ukjente gir roten med vilkåret på parameteren.
+#[test]
+fn bounds_on_the_unknown_become_a_condition_on_the_parameter() {
+    table(&[
+        ("Løs(5/2 x + 1 = y, 0 <= x <= 4; x)", "{Når(x = 2*y/5 - 2/5, 1 <= y and y <= 11)}"),
+        ("Løs(a x = 1, 0 <= x <= 3; x)", "{Når(x = 1/a, a >= 1/3)}"),
+        ("Løs(x - a = 0, x > 2; x)", "{Når(x = a, a > 2)}"),
+    ]);
 }

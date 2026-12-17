@@ -76,6 +76,12 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   av navnene** (`f(x) := a x e^(-k x)`). Den tilbys ikke på `f(1/k)` eller `Løs(…)`; et `a` definert
   over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er fortsatt
   `Reject`.
+- **En vist rad som skrives om med et navn som mangler** (`f(x) = a x^2` over en vist `f`, også et
+  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står for angre og for
+  det som bygger på det), raden er ikke vist og tilbyr «Lag glidere», som tegner den nye
+  definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
+  et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
+  2026-12-17; før sto raden som vist mens figuren tegnet den gamle definisjonen).
 - **Rader under ser ikke radens glidere**: `f(2)` og `Løs(f'(x) = 0; x)` står symbolsk.
   En rad under som tegner noe bygget på funksjonen (`g(x) := f(x) + 1`, `Tangent(1, f)`,
   `P := (1, f(1))`) har objektet `f` som forelder, så figuren følger gliderne til `f` mens svaret
@@ -94,18 +100,25 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   eleven skriver (CAS-raden, egenskapsfeltene og andre felt gjennom `Construction::parse`) gir
   `unknownName` når den bruker eller definerer `a_r1`, egne verktøy tar det ikke som argument
   (`find_written`), og en celle (`#NAVN?`, `CellEnv` i `setika-geo/sheet.rs`) og `%a_r1` i en tekst
-  leser det som ukjent.
+  leser det som ukjent. Det skjulte navnet hopper over navn eleven alt har skrevet i en rad
+  (`a_r1 + 1` står som før), og får et objekt det skjulte navnet i Egenskaper, får objektet det og
+  glideren et nytt (`Construction::rename`; E51, forslag fra sporet cas2).
   Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei
   til figuren utenom «Send til grafikk», som lager navn uten understrek. En radglider kan heller ikke
-  være inngang i et eget verktøy (orkestratorens forslag, W42): den er ikke blant kandidatene
-  (`tool_ancestors`), og `capture_tool` svarer `notFound` om den sendes.
+  være inngang i et eget verktøy (prosjektlederens beslutning 2026-12-17, B33; egne verktøy er slått
+  av med `CUSTOM_TOOLS_ENABLED = false`): den er ikke blant kandidatene (`tool_ancestors`), og
+  `capture_tool` svarer `notFound` om den sendes.
 - **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
   navn fjerner glideren som ikke brukes lenger (`drop_unused_sliders`).
 - **Verdiene brukes videre med `Bytt`.** `cas_use_values(row)` gir teksten
   `g(x) := Bytt(f(x); a = 3, k = 2)` med neste frie funksjonsnavn i oppgaven og desimalpunkt (komma
   gir feil, U2). Raden kjøres ikke; UI legger teksten i inntastingsfeltet (knappen «Bruk verdiene» under radens glidere).
-- Erstatter H1 under. En glider eleven skriver selv (`a := 2`) eller et verktøy lager, forblir en
-  global definisjon (Agentens forslag, ikke avgjort); R2 gjelder bare dem.
+- Erstatter H1 under. **En glider eleven skriver selv (`a := 2`) er global** (brukerens valg
+  2026-12-16, B33): radene under bruker verdien (`f(3)` med `f(x) := a x` gir `6`). Det samme gjelder
+  en glider et verktøy lager. Gliderne fra «Lag glidere» hører til raden (G1 over): `k + 1` på en rad
+  under står med `k`. Låst av
+  `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row`. R2 gjelder bare de
+  globale.
 
 Orkestratorens valg:
 - **Mangekanter:** `Mangekant` og `RegulærMangekant` lager selv sider og hjørner, både skrevet og
@@ -220,6 +233,10 @@ Orkestratorens valg:
   ingen likning på én linje og svarer som før. `≈` når tallene i likningen er avrundet.
 - **«Fra figuren» (B1, agentens funn):** merket står fortsatt for punkter et verktøy lager uten
   egen rad («Punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
+  At merket sjelden ses (E40 (2)), følger av at hvert objekt har en rad: et navn en rad viser, er
+  ikke «fra figuren», og en rad ser ikke navn som defineres i en rad under. Merket står for objekter
+  uten rad: frie punkter et verktøy lager og lister fra Python (`cas_from_figure.rs`), sjekket
+  2026-12-17 av sporet `cas2`.
 
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:

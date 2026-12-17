@@ -152,3 +152,72 @@ fn the_identity_case_keeps_the_parameter_requirements() {
         "{x = 0 når c ≠ 0, x = -b/a når c ≠ 0 og a ≠ 0, x ∈ ℝ når a = 0 og b = 0 og c ≠ 0}"
     );
 }
+
+/// E90: når en parameterverdi gjør likningen til en identitet på definisjonsmengden, står
+/// tilfellet også når det ikke finnes andre røtter (ellers ser `{}` ut som hele svaret), og det
+/// gjelder bare der likningen er definert.
+#[test]
+fn identities_on_the_domain_are_kept_without_other_roots() {
+    assert_eq!(text("Løs(x^2/x = a x; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs(x^2/x = a x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs(x/x = a; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs((x^2 - 1)/(x - 1) = x + a; x)"), "{x < 1 når a = 1, x > 1 når a = 1}");
+    assert_eq!(
+        text("Løs(x/x = a^2; x)"),
+        "{x < 0 når a = -1, x > 0 når a = -1, x < 0 når a = 1, x > 0 når a = 1}"
+    );
+    // Over ℂ unntas punktene der likningen ikke er definert.
+    assert_eq!(text("KLøs(x^2/x = a x; x)"), "{x ∈ ℂ når a = 1 og x ≠ 0}");
+}
+
+/// Identitetstilfellene følger forutsetningene og grensene for den ukjente (E90, nærliggende
+/// former): `a = 1` gjelder bare innenfor kravene, og en parameterforutsetning som utelukker
+/// verdien, fjerner tilfellet.
+#[test]
+fn identities_respect_assumptions_and_bounds() {
+    assert_eq!(text("Løs(x^2/x = a x, x > 0; x)"), "{x > 0 når a = 1}");
+    assert_eq!(text("Løs(x^2/x = a x, a > 0; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs(x^2/x = a x, a < 0; x)"), "{}");
+    assert_eq!(text("Løs(x/x = 1, x > 0; x)"), "{x > 0}");
+    assert_eq!(
+        text("Løs(x^2/x = a x, -5 <= x <= 5; x)"),
+        "{-5 <= x and x < 0 når a = 1, 0 < x and x <= 5 når a = 1}"
+    );
+    assert_eq!(text("Løs(x^2/x = a x, 0 <= x <= 5; x)"), "{0 < x and x <= 5 når a = 1}");
+}
+
+/// `KLøs` løser over ℂ: «alle verdier» er alle komplekse tall, med unntakene der likningen ikke
+/// er definert, og identitetstilfellene med parametre står som i `Løs`.
+#[test]
+fn complex_solve_says_all_complex_numbers() {
+    assert_eq!(text("KLøs(0x = 0)"), "{x ∈ ℂ}");
+    assert_eq!(text("KLøs(x + 1 = x + 1; x)"), "{x ∈ ℂ}");
+    assert_eq!(text("KLøs(x/x = 1; x)"), "{x ∈ ℂ når x ≠ 0}");
+    assert_eq!(text("KLøs((x^2 - 1)/(x - 1) = x + 1; x)"), "{x ∈ ℂ når x ≠ 1}");
+    assert_eq!(
+        text("KLøs(a x^2 + b x = 0; x)"),
+        "{x = 0, x = -b/a når a ≠ 0, x ∈ ℂ når a = 0 og b = 0}"
+    );
+    assert_eq!(text("Løs(0x = 0)"), "{x ∈ ℝ}");
+}
+
+/// F2: unntak som ikke kan listes (uendelig mange, bare numeriske, eller med en parameter) står
+/// som kravet selv; svaret sier aldri «alle tall» der likningen ikke er definert.
+#[test]
+fn identities_keep_exceptions_that_cannot_be_listed() {
+    assert_eq!(text("KLøs(1/sin(x) = 1/sin(x); x)"), "{x ∈ ℂ når sin(x) ≠ 0}");
+    assert_eq!(text("KLøs(1/(x^5 + x + 1) = 1/(x^5 + x + 1); x)"), "{x ∈ ℂ når x^5 + x + 1 ≠ 0}");
+    assert_eq!(text("KLøs(1/(x - a) = 1/(x - a); x)"), "{x ∈ ℂ når x ≠ a}");
+    assert_eq!(text("Løs(1/(x - a) = 1/(x - a); x)"), "{x ∈ ℝ når x ≠ a}");
+    assert_eq!(text("Løs((x^2 - a^2)/(x - a) = x + a; x)"), "{x ∈ ℝ når x ≠ a}");
+    assert_eq!(text("Løs(a x = a x; x)"), "{x ∈ ℝ}");
+}
+
+/// E59 F6: en rot like ved en kant av definisjonsmengden avrundes mot innsiden, så tallet som
+/// vises ligger i mengden (`x² − 2 > 0`).
+#[test]
+fn a_root_next_to_the_domain_edge_is_rounded_inwards() {
+    assert_eq!(text("Løs(ln(x^2 - 2) + 27 + x = 0, 0 <= x <= 3; x)"), "x = 1.414213563");
+    let all = text("Løs(ln(x^2 - 2) + 27 + x = 0; x)");
+    assert!(all.contains("x = -1.414213563") && all.contains("x = 1.414213563"), "{all}");
+}

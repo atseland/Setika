@@ -66,6 +66,50 @@ pub(crate) fn explain(src: &str, error: ParseError) -> ParseError {
     }
 }
 
+/// E46 (N4): `Løs(2,5x = 10; x)` tolkes som likningssettet `{2, 5x = 10}`, og `2 = 0` gir `{}` som
+/// ser ut som et svar. Har leddene i en løsekommando både en likning og et ledd uten `=` eller
+/// ulikhet, og teksten et komma mellom sifre, er kommaet ment som desimaltegn: feilen med punktum.
+/// En betingelse etter et uttrykk (`Løs(x^2 - 4, 0 < x < 5)`) er ingen likning og står.
+pub(crate) fn mixed_solve(src: &str, expr: &crate::Expr) -> Option<ParseError> {
+    use crate::commands::{CasOp, OdeOp, Op};
+    use crate::{BinaryOp, Expr};
+    fn mixed(e: &Expr) -> bool {
+        if let Expr::Call { name, args } = e
+            && crate::commands::named(name).any(|c| {
+                matches!(
+                    c.op,
+                    Op::Cas(CasOp::Solve | CasOp::ComplexSolve | CasOp::Ode)
+                        | Op::NumericOde(OdeOp::Solve)
+                )
+            })
+        {
+            // Leddene før semikolonet, eller en liste først.
+            let items: Vec<&Expr> = match args.first() {
+                Some(Expr::List(items)) => items.iter().collect(),
+                _ => args
+                    .iter()
+                    .take_while(|a| !matches!(a, Expr::Call { name, .. } if name == ";"))
+                    .collect(),
+            };
+            let equation = items.iter().any(|i| matches!(i, Expr::Equation { .. }));
+            // Et regneuttrykk, ikke en betingelse (`0 <= x <= 3` er `og` mellom to ulikheter).
+            let bare = items.iter().any(|i| match i {
+                Expr::Number(_) | Expr::Symbol(_) | Expr::Constant(_) | Expr::Unary { .. } => true,
+                Expr::Binary { op, .. } => !matches!(op, BinaryOp::And | BinaryOp::Or),
+                _ => false,
+            });
+            if equation && bare {
+                return true;
+            }
+        }
+        e.children().into_iter().any(mixed)
+    }
+    if !src.contains(',') || !mixed(expr) {
+        return None;
+    }
+    find_decimal_comma(src).map(|comma| ParseError::new(comma.message(), comma.span))
+}
+
 /// For `parse.semicolonTwice` og `parse.semicolonOnce` (uten eksempel): et desimalkomma som står rett i argumentlisten til kallet
 /// (`Normal(0; 1; 1,96)`), ikke i en liste eller et nøstet kall. `Løs` beholder parserens eget
 /// forslag med søkeområdet (`Løs(x^2 = 4; x; 0,10)`).
@@ -282,6 +326,32 @@ pub fn decimal_suggestion(src: &str) -> Option<(String, Option<String>)> {
 #[cfg(test)]
 mod tests {
     use crate::parse;
+
+    /// E46 (N4): et desimalkomma som gjør likningen i en løsekommando til et sett med et ledd
+    /// uten `=`, er en feil med punktum; likningssett og betingelser står.
+    #[test]
+    fn a_decimal_comma_that_splits_an_equation_in_solve_is_an_error() {
+        for (input, number) in [
+            ("Løs(2,5x=10;x)", "2.5"),
+            ("Løs(x + 0,5x = 30; x)", "0.5"),
+            ("Løs(3x = 1,5)", "1.5"),
+            ("KLøs(1,5x = 3)", "1.5"),
+            ("LøsODE(y' = 0,5y, y(0) = 3)", "0.5"),
+        ] {
+            let error = parse(input).expect_err(input);
+            assert!(error.message.is("decimalComma"), "{input}: {error:?}");
+            assert_eq!(error.message.text_param("name"), Some(number), "{input}");
+        }
+        for input in [
+            "Løs(x+y=2,5x-y=1)",
+            "Løs(x^2=4,0<x)",
+            "Løs(x=1,0<=x<=3; x)",
+            "Løs(x^2 - 4, x > 0)",
+            "Løs({x + y, x - y = 2})",
+        ] {
+            assert!(parse(input).is_ok(), "{input}");
+        }
+    }
 
     #[test]
     fn only_unspaced_summary_arguments_offer_decimals() {

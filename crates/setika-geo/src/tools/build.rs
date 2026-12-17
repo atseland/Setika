@@ -183,7 +183,8 @@ pub(super) fn build(
 }
 
 /// Tangenten til grafen `graph` i punktet `point`: kommandoen `Tangent(punkt, graf)`, så linjen
-/// følger både punktet og funksjonen. Det er motoren som avgjør at punktet må ligge på grafen.
+/// følger både punktet og funksjonen. Ligger punktet utenfor grafen, blir hver tangent gjennom det
+/// en egen linje (`Tangent(punkt, graf, n)`, E21 (3)).
 fn graph_tangent(
     c: &mut Construction,
     point: ObjectId,

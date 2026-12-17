@@ -152,10 +152,9 @@ impl Construction {
         // `Normal(μ, σ, x)` er en fordeling, `Vektor(P)` en stedsvektor og `Median` statistikk
         // (trekantens median heter `Medianlinje`); romkommandoer er vanlige uttrykk.
         if !command::takes(&self.state, call, args) {
-            return Ok(match crate::space::split(&self.state, expr) {
-                Some(parts) => Intent::Split(parts),
-                None => Intent::Value,
-            });
+            let parts = crate::space::split(&self.state, expr)
+                .or_else(|| symbolic::numbered_tangents(&self.state, expr));
+            return Ok(parts.map_or(Intent::Value, Intent::Split));
         }
         if let Some((kind, ids)) = command::graph_command(&self.state, call, args) {
             return Ok(Intent::Graph(kind, ids));
@@ -175,7 +174,10 @@ impl Construction {
                 Ok(_) => Ok(Intent::Value),
                 Err(_) => Err(e),
             },
-            Err(_) if symbolic::takes_over(&self.state, call, args) => Ok(Intent::Value),
+            Err(_) if symbolic::takes_over(&self.state, call, args) => {
+                Ok(symbolic::numbered_tangents(&self.state, expr)
+                    .map_or(Intent::Value, Intent::Split))
+            }
             Err(e) => Err(e),
         }
     }

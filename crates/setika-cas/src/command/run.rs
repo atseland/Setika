@@ -27,12 +27,14 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
             alone(rest, wrong)?;
             crate::factor(first)
         }
-        Command::Solve | Command::ComplexSolve => solve(command, first, rest, wrong),
+        Command::Solve | Command::ComplexSolve => {
+            crate::solve::with_cubic_form(|| solve(command, first, rest, wrong))
+        }
         Command::Derivative => derivative(first, rest, wrong),
         Command::Integral => integral(first, rest, wrong),
         Command::Substitute => substitute(first, rest, wrong),
-        Command::Roots
-        | Command::Extremum
+        Command::Roots => crate::solve::with_cubic_form(|| points(command, first, rest, wrong)),
+        Command::Extremum
         | Command::LocalMaximum
         | Command::LocalMinimum
         | Command::StationaryInflection
@@ -105,6 +107,65 @@ fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
 /// `Løs(likning)`, `Løs(likning; variabel)` og eventuelle antakelser eller et intervall etter det.
 /// Finner den eksakte veien ikke svar, søkes det numerisk (se [`numeric_fallback`]).
 fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let found = solve_rows(command, first, rest, wrong)?;
+    Ok(rounded_inside(first, found))
+}
+
+/// Sifrene appen viser et tallsvar med (`engine::DIGITS` i setika-api).
+const SHOWN_DIGITS: i32 = 10;
+
+/// E59 F6: en rot like ved en kant av definisjonsmengden (`ln(x² − 2)` nær `√2`) kan avrundes ut
+/// av mengden. Da står tallet avrundet mot innsiden, med like mange siffer som appen viser.
+fn rounded_inside(question: &Expr, found: Expr) -> Expr {
+    let equations: Vec<&Expr> = match question {
+        Expr::List(items) => items.iter().filter(|e| matches!(e, Expr::Equation { .. })).collect(),
+        Expr::Equation { .. } => vec![question],
+        _ => return found,
+    };
+    let [Expr::Equation { lhs, rhs }] = equations.as_slice() else { return found };
+    let both = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+    let inside = |var: &str, v: f64| {
+        decimal::decimal_expr(v, 17)
+            .is_ok_and(|at| crate::in_domain(&both, var, &at).unwrap_or(true))
+    };
+    fn walk(e: &Expr, inside: &dyn Fn(&str, f64) -> bool) -> Expr {
+        if let Expr::Equation { lhs, rhs } = e
+            && let Expr::Symbol(var) = &**lhs
+            && let Some(v) = decimal_value(rhs)
+        {
+            let shown = setika_expr::format::round_significant(v, SHOWN_DIGITS as u8);
+            // Roten oppfyller likningen, så den ligger i mengden, selv når tallet med tolv siffer
+            // fra løseren ikke gjør det. Blir tallet et heltall (en pol i `1`), viser appen alle
+            // sifrene i stedet (E58 (3)).
+            if shown.fract() != 0.0 && !inside(var, shown) {
+                let step = 10f64.powi(v.abs().log10().floor() as i32 + 1 - SHOWN_DIGITS);
+                let nearest = [shown + step, shown - step]
+                    .into_iter()
+                    .filter(|w| inside(var, *w))
+                    .min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()));
+                if let Some(w) = nearest
+                    && let Ok(value) = decimal::decimal_expr(w, SHOWN_DIGITS as u8)
+                {
+                    return Expr::equation((**lhs).clone(), value);
+                }
+            }
+            return e.clone();
+        }
+        e.map_children(|c| walk(c, inside))
+    }
+    walk(&found, &inside)
+}
+
+/// Et desimaltall, også med minus foran.
+fn decimal_value(e: &Expr) -> Option<f64> {
+    match e {
+        Expr::Number(n @ setika_expr::Number::Decimal { .. }) => Some(n.to_f64()),
+        Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => decimal_value(expr).map(|v| -v),
+        _ => None,
+    }
+}
+
+fn solve_rows(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (stripped, conditions) = lift_conditions(first);
     if !conditions.is_empty() {
         // `Når(verdi, betingelse)` fra en rekke eller en funksjon med definisjonsmengde: verdien
@@ -121,7 +182,7 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
                 Expr::List(items)
             }
         };
-        return solve(command, &combined, rest, wrong);
+        return solve_rows(command, &combined, rest, wrong);
     }
     // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
     // som om de var skrevet etter variabelen.
@@ -177,28 +238,30 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
             let found = crate::budget::outside(|| {
                 crate::budget::run(&[first], || numeric_fallback(first, rest))
             });
-            match found {
-                Err(CasError::Unsupported(stretch)) if &*stretch.code == "cas.holdsOnInterval" => {
-                    Err(CasError::Unsupported(stretch))
+            // `|x − 3| + |x + 1| = 4` holder på `−1 ≤ x ≤ 3`: svaret er der både `≤` og `≥`
+            // holder (E33, forslag fra implementereren), også med grenser på `x`.
+            let both_ways = || match first {
+                Expr::Equation { lhs, rhs } => {
+                    let mut both = vec![
+                        Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone()),
+                        Expr::relation(RelOp::Ge, (**lhs).clone(), (**rhs).clone()),
+                    ];
+                    // Betingelsene (`x > 0`) hører til systemet av ulikheter.
+                    let (conditions, others): (Vec<&Expr>, Vec<&Expr>) =
+                        rest.iter().partition(|r| is_condition(r));
+                    both.extend(conditions.into_iter().cloned());
+                    let others: Vec<Expr> = others.into_iter().cloned().collect();
+                    solve_exact(command, &Expr::List(both), &others, wrong).ok()
                 }
-                // `|x − 3| + |x + 1| = 4` holder på `−1 ≤ x ≤ 3`: svaret er der både `≤` og `≥`
-                // holder (E33, forslag fra implementereren). Gir ulikhetene ikke svar, står feilen.
-                _ => match first {
-                    Expr::Equation { lhs, rhs } => {
-                        let mut both = vec![
-                            Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone()),
-                            Expr::relation(RelOp::Ge, (**lhs).clone(), (**rhs).clone()),
-                        ];
-                        // Betingelsene (`x > 0`) hører til systemet av ulikheter.
-                        let (conditions, others): (Vec<&Expr>, Vec<&Expr>) =
-                            rest.iter().partition(|r| is_condition(r));
-                        both.extend(conditions.into_iter().cloned());
-                        let others: Vec<Expr> = others.into_iter().cloned().collect();
-                        solve_exact(command, &Expr::List(both), &others, wrong)
-                            .map_err(|_| CasError::Unsupported(m))
-                    }
-                    _ => Err(CasError::Unsupported(m)),
-                },
+                _ => None,
+            };
+            match found {
+                // Søket fant stykket; ulikhetene gir det eksakt når de kan.
+                Err(CasError::Unsupported(stretch)) if &*stretch.code == "cas.holdsOnInterval" => {
+                    both_ways().ok_or(CasError::Unsupported(stretch))
+                }
+                // Gir ulikhetene ikke svar, står feilen.
+                _ => both_ways().ok_or(CasError::Unsupported(m)),
             }
         }
         Err(e) if command == Command::Solve && numeric_fallback_applies(&e) => {
@@ -246,6 +309,12 @@ fn numeric_failure(exact: CasError, searched: CasError) -> CasError {
 
 /// Den eksakte veien: likningen, ulikheten eller systemet løst symbolsk.
 fn solve_exact(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let found = solve_exact_in(command, first, rest, wrong)?;
+    // `KLøs` løser over ℂ: «alle verdier» er da alle komplekse tall.
+    Ok(if command == Command::Solve { found } else { crate::condition::over_complex(&found) })
+}
+
+fn solve_exact_in(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (vars, extra) = match rest.split_first() {
         Some((v, extra)) => match variables(v) {
             Some(vars) => (vars, extra),
@@ -605,7 +674,7 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => false,
     };
-    let all_values = |e: &Expr| matches!(e, Expr::Call { name, args } if name == crate::condition::ALL && args.len() == 1);
+    let all_values = |e: &Expr| crate::condition::all_unknowns(e).is_some_and(|a| a.len() == 1);
     // Grenen der alle verdier løser likningen (`x ∈ ℝ når a = 0 og b = 0`), som gjelder etter
     // `Bytt`, rommer de andre røttene: den står alene (E35).
     let had_all_branch = matches!(first, Expr::List(items) if items.iter().any(|i| {
@@ -759,8 +828,39 @@ fn label(kind: PointKind) -> &'static str {
     }))
 }
 
+/// `Tangent(punkt, f)`, og `Tangent(punkt, f, n)` for tangent nr. `n` når det går flere gjennom
+/// punktet (som for en sirkel).
 fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
-    let [second] = rest else { return Err(wrong()) };
+    let (second, number) = match rest {
+        [second] => (second, None),
+        [second, n] => {
+            let index = eval_f64(n, &EmptyEnv)
+                .ok()
+                .filter(|v| v.fract() == 0.0 && *v >= 1.0)
+                .ok_or_else(|| CasError::InvalidInput(msg!("cas.tangentNumber")))?;
+            (second, Some(index as usize))
+        }
+        _ => return Err(wrong()),
+    };
+    let all = all_tangents(first, second, wrong)?;
+    let Some(n) = number else { return Ok(all) };
+    let mut lines = match all {
+        Expr::List(lines) => lines,
+        line => vec![line],
+    };
+    if n > lines.len() {
+        return Err(CasError::InvalidInput(msg!("cas.tangentNumber")));
+    }
+    Ok(lines.swap_remove(n - 1))
+}
+
+fn all_tangents(first: &Expr, second: &Expr, wrong: Wrong) -> Result<Expr> {
+    // En kurve gitt ved en likning i x og y (`x^3 + y^3 = 3x y`, E21 (2)).
+    match (implicit_curve(first), implicit_curve(second)) {
+        (Some(curve), None) => return implicit_tangent(curve, second, wrong),
+        (None, Some(curve)) => return implicit_tangent(curve, first, wrong),
+        _ => {}
+    }
     // Både Tangent(a, f), Tangent(punkt, f) og Tangent(f, a) godtas.
     let is_position = |e: &Expr| {
         !matches!(e, Expr::Assign { .. })
@@ -798,23 +898,102 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         Expr::Equation { rhs, .. } => rhs,
         other => other,
     };
-    // Et punkt skal ligge på grafen; ellers ville bare x-verdien blitt brukt i stillhet.
+    let source = keep_domain(f, body.clone());
+    // Et punkt utenfor grafen gir tangentene gjennom punktet (E21 (3)); ellers ville bare
+    // x-verdien blitt brukt i stillhet.
     if let Expr::Tuple(p) = at
         && let [_, y] = p.as_slice()
-        && !crate::on_graph(&body, &var, x, y)?
+        && !(crate::in_domain(&source, &var, x)? && crate::on_graph(&body, &var, x, y)?)
     {
-        return Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")));
+        return tangents_through(&source, &var, x, y);
     }
-    let source = keep_domain(f, body);
-    match crate::tangent(&source, &var, x) {
-        // Punktet passer formelen, men definisjonsmengden utelukker x: ikke på grafen. Ellers
-        // står den opprinnelige feilen (`sqrt(x)` i origo har ikke noe stigningstall).
-        Err(CasError::Undefined)
-            if matches!(at, Expr::Tuple(_)) && !crate::in_domain(&source, &var, x)? =>
-        {
-            Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")))
+    // Feilen fra motoren står (`sqrt(x)` i origo har ikke noe stigningstall).
+    crate::tangent(&source, &var, x)
+}
+
+/// Tangentene til grafen til `f` som går gjennom punktet `(x0, y0)` utenfor grafen: tangenten i
+/// `a` går gjennom punktet når `f(a) + f'(a)·(x0 − a) = y0`. Svaret er tangentene etter stigende
+/// `a`, som en liste når de er flere. Bare et endelig sett røtter godtas, så svaret aldri ser
+/// fullstendig ut uten å være det.
+fn tangents_through(f: &Expr, var: &str, x0: &Expr, y0: &Expr) -> Result<Expr> {
+    let unclear = || CasError::InvalidInput(msg!("cas.tangentsFromPoint"));
+    let slope = crate::derivative(f, var, 1)?;
+    let run = Expr::binary(BinaryOp::Sub, x0.clone(), Expr::symbol(var));
+    let line = Expr::binary(BinaryOp::Add, f.clone(), Expr::binary(BinaryOp::Mul, slope, run));
+    let found = crate::solve(&Expr::equation(line, y0.clone()), &[var.to_owned()])
+        .map_err(|_| unclear())?;
+    let mut touching = Vec::new();
+    for solution in found {
+        let Solution::Values { values, exact, conditions } = solution else {
+            return Err(unclear());
+        };
+        let [(name, a)] = values.as_slice() else { return Err(unclear()) };
+        if name != var || !conditions.is_empty() {
+            return Err(unclear());
         }
-        other => other,
+        if !exact {
+            crate::budget::mark_approximated();
+        }
+        if crate::in_domain(f, var, a)? {
+            touching.push(a.clone());
+        }
+    }
+    let at = |a: &Expr| eval_f64(a, &EmptyEnv).unwrap_or(f64::NAN);
+    touching.sort_by(|a, b| at(a).total_cmp(&at(b)));
+    // F4: to røringspunkter kan gi samme linje (`(x² − 1)²` og `y = 0` i begge bunnpunktene).
+    let mut lines: Vec<Expr> = Vec::new();
+    for a in &touching {
+        let line = crate::tangent(f, var, a)?;
+        if !lines.iter().any(|l| crate::same_value(l, &line)) {
+            lines.push(line);
+        }
+    }
+    match lines.len() {
+        0 => Err(CasError::InvalidInput(msg!("cas.noTangentFromPoint"))),
+        1 => Ok(lines.remove(0)),
+        _ => Ok(Expr::List(lines)),
+    }
+}
+
+/// `F(x, y) = G(x, y)` som `F − G` når likningen er en kurve i x og y og ikke en funksjon
+/// (`y = …`, `f(x) = …`).
+fn implicit_curve(e: &Expr) -> Option<Expr> {
+    let Expr::Equation { lhs, rhs } = e else { return None };
+    if crate::function::body(e).is_ok() {
+        return None;
+    }
+    let free = e.free_symbols();
+    (free.contains("x") && free.contains("y"))
+        .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// Tangenten til kurven `curve = 0` i punktet `at`: normalen er gradienten (F_x, F_y) i punktet.
+fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
+    let Expr::Tuple(p) = at else { return Err(wrong()) };
+    let [x0, y0] = p.as_slice() else { return Err(wrong()) };
+    let values = [("x".to_owned(), x0.clone()), ("y".to_owned(), y0.clone())];
+    let at_point = |e: &Expr| crate::simplify(&crate::substitute_all(e, &values)?);
+    // Eksakt der det kan avgjøres (F3: `1/10^10` er ikke null); toleransen bare ellers.
+    let zero = |e: &Expr| match crate::decide(&Expr::equation(e.clone(), Expr::int(0))) {
+        Some(answer) => answer,
+        None => eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9),
+    };
+    if !zero(&at_point(&curve)?) {
+        return Err(CasError::InvalidInput(msg!("cas.tangentOffCurve")));
+    }
+    let fx = at_point(&crate::derivative(&curve, "x", 1)?)?;
+    let fy = at_point(&crate::derivative(&curve, "y", 1)?)?;
+    match (zero(&fx), zero(&fy)) {
+        (true, true) => Err(CasError::InvalidInput(msg!("cas.tangentSingular"))),
+        (_, true) => Ok(Expr::equation(Expr::symbol("x"), x0.clone())),
+        _ => {
+            // y = y0 − F_x/F_y · (x − x0)
+            let x = Expr::binary(BinaryOp::Sub, Expr::symbol("x"), x0.clone());
+            let slope = Expr::binary(BinaryOp::Div, fx, fy);
+            let rise = Expr::binary(BinaryOp::Mul, slope, x);
+            // Linjen gjennom punktet skrives som tangenten til en funksjon (`y = a*x + b`).
+            crate::tangent(&Expr::binary(BinaryOp::Sub, y0.clone(), rise), "x", x0)
+        }
     }
 }
 

@@ -247,6 +247,16 @@ fn node(e: Expr, source: &Expr) -> Result<Expr> {
             Some(list) => Some(list),
             None => binary(*op, lhs, rhs, source)?,
         },
+        // En innebygd funksjon av en liste regnes ledd for ledd, som regning med lister:
+        // `ln({1, 2})` er `{ln(1), ln(2)}` (E63 (6)).
+        Expr::Call { name, args }
+            if is_builtin_function(name) && matches!(args.as_slice(), [Expr::List(_)]) =>
+        {
+            let [Expr::List(items)] = args.as_slice() else { return Ok(e) };
+            let each: Result<Vec<Expr>> =
+                items.iter().map(|x| node(Expr::call(name.clone(), vec![x.clone()]), x)).collect();
+            Some(Expr::List(each?))
+        }
         Expr::Call { name, args } => call(name, args)?,
         _ => None,
     };

@@ -247,7 +247,11 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     if numeric::changes_far_out(&at, *first, -1.0) || numeric::changes_far_out(&at, *last, 1.0) {
         return Err(CasError::CannotSolve);
     }
-    Ok(Roots::of(found.into_iter().filter_map(Root::approximate).collect()))
+    let roots = found.into_iter().filter_map(|v| match nsolve::simple_fraction(f, var, v) {
+        Some(exact) => Some(Root::exact(exact)),
+        None => Root::approximate(v),
+    });
+    Ok(Roots::of(roots.collect()))
 }
 
 /// Er alle forekomster av `var` inne i trigonometriske funksjoner med lineært argument?
@@ -431,10 +435,38 @@ pub(super) fn admissible(list: Vec<Root>, test: &Test<'_>) -> Option<Vec<Root>> 
         if results.iter().all(|ok| *ok) {
             out.push(root);
         } else if results.iter().any(|ok| *ok) {
-            return None;
+            out.extend(residue_classes(&root, test)?);
         }
     }
     Some(out)
+}
+
+/// En periodisk familie der bare noen medlemmer passer (`π/2 + kπ` i `cos(x)/(1 + sin(x)) = 0`):
+/// delt i restklasser `k = m·j + r` for den minste `m` der hver klasse passer helt eller ikke i det
+/// hele tatt, beholdes klassene som passer (`π/2 + 2jπ`, E33). `None` når ingen `m ≤ 4` deler den.
+fn residue_classes(root: &Root, test: &Test<'_>) -> Option<Vec<Root>> {
+    let p = root.param.as_deref()?;
+    for m in 2..=4i64 {
+        let mut kept = Vec::new();
+        let mut uniform = true;
+        for r in 0..m {
+            let step = node::add(vec![node::mul(vec![node::n(m), node::sym(p)]), node::n(r)]);
+            let value = simplify::expand(&root.value.subs(p, &step)).ok()?;
+            let class = Root { value, ..root.clone() };
+            let results: Vec<bool> =
+                class.samples(30).iter().map(|r| test.verdict(r)).collect::<Option<_>>()?;
+            if results.iter().all(|ok| *ok) {
+                kept.push(class);
+            } else if results.iter().any(|ok| *ok) {
+                uniform = false;
+                break;
+            }
+        }
+        if uniform {
+            return Some(kept);
+        }
+    }
+    None
 }
 
 /// Har inndata konstante deler uten reell verdi, som `√(ln ½)`? Forenklingen kan ellers

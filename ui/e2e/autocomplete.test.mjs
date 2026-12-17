@@ -133,7 +133,11 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   });
 
   it("viser parameterhint og hele listen når den blir bedt om", async () => {
+    // Etter komma kommer en antakelse, etter semikolon variabelen (E58 (4)).
     await write(input(), "Løs(x^2 = 4, ");
+    await param("<Antakelse>");
+    await input().fill("");
+    await write(input(), "Løs(x^2 = 4; ");
     await param("<Variabel>");
     // CAS-feltet beskrives også av tastaturhjelpen (`cas-keys`); hintet kommer i tillegg.
     const describedBy = async () => (await aria(input(), "aria-describedby"))?.split(" ") ?? [];

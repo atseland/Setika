@@ -684,3 +684,107 @@ fn a_row_slider_is_never_an_input_of_a_custom_tool() {
     let made = crate::common::rpc(&mut host, "customtool_create", create(vec![n]));
     assert!(!made.to_string().contains("_r1"), "{made}");
 }
+
+/// E51: det skjulte navnet på en radglider tar ikke et navn eleven alt har skrevet, og et objekt
+/// som får det skjulte navnet i Egenskaper, får det; glideren får et nytt.
+#[test]
+fn hidden_slider_names_leave_the_students_names_alone() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a_r1 + 1");
+    eval(&mut s, 2, "f(x) = a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 2, "a", 3.0);
+    // Raden over regnes ut på nytt og har fortsatt sitt eget navn.
+    assert_eq!(eval(&mut s, 1, "a_r1 + 2").output.unwrap().text, "a_r1 + 2");
+    assert_eq!(graph(&s, 2)[0][1], 3.0 * graph(&s, 2)[0][0].powi(2));
+
+    // Omdøping til navnet glideren har, gir objektet navnet.
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) = a x^2");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "P := (1, 1)");
+    let b = s.cas_rows()[1].object.unwrap();
+    let patch = ObjectPatch { name: Some("a_r1".into()), ..Default::default() };
+    assert!(matches!(s.update_objects(&[b], &patch), InputResult::Ok { .. }));
+    assert!(s.objects().iter().any(|o| o.name.as_deref() == Some("a_r1")));
+    assert_eq!(values(&s, 1), [("a".to_owned(), 2.0)]);
+    assert_eq!(graph(&s, 1)[0][1], 2.0 * graph(&s, 1)[0][0].powi(2));
+}
+
+/// B33: `a := 2` som eleven skriver, er global (brukerens valg 2026-12-16), mens gliderne fra
+/// «Lag glidere» hører til raden (G1).
+#[test]
+fn a_written_slider_is_global_and_a_made_one_belongs_to_its_row() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    eval(&mut s, 2, "f(x) := a x");
+    assert_eq!(eval(&mut s, 3, "f(3)").output.unwrap().text, "6");
+    assert_eq!(eval(&mut s, 4, "a + 1").output.unwrap().text, "3");
+    eval(&mut s, 5, "g(x) := k x");
+    make_sliders(&mut s, 5);
+    set(&mut s, 5, "k", 4.0);
+    assert_eq!(values(&s, 5), [("k".to_owned(), 4.0)]);
+    assert_eq!(eval(&mut s, 6, "k + 1").output.unwrap().text, "k + 1");
+    assert_eq!(eval(&mut s, 7, "g(2)").output.unwrap().text, "2*k");
+}
+
+/// E40 (7): en vist funksjonsrad som skrives om med et navn som ikke finnes, oppfører seg som en ny
+/// rad. Figuren viser ikke den gamle definisjonen som om den var radens; «Lag glidere» tegner den
+/// nye, og ett angresteg tar tilbake den gamle.
+#[test]
+fn a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) = x^2");
+    s.cas_show(1, true);
+    let row = eval(&mut s, 1, "f(x) = a x^2");
+    assert_eq!(row.undefined_names, ["a"]);
+    assert!(!row.shown, "raden står som vist mens figuren tegner den gamle f");
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
+    assert!(!f.style.visible, "den gamle f tegnes fortsatt");
+    let shown = s.cas_show_with(1, true, Sliders::Create);
+    let CasResult::Ok { row } = shown else { panic!("{shown:?}") };
+    assert!(row.shown);
+    assert_eq!(row.output.unwrap().text, "f(x) = a*x^2");
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
+    assert!(f.style.visible);
+    assert!(s.undo());
+    assert!(s.undo());
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
+    assert!(f.style.visible);
+    assert_eq!(s.cas_rows()[0].output.as_ref().unwrap().text, "f(x) = x^2");
+}
+
+/// E40 (7) for alle slags rader: en rettet rad vises igjen som en ny rad ved Enter, også når en
+/// annen rad bygger på objektet; et objekt eleven selv har skjult, står skjult.
+#[test]
+fn a_row_waiting_for_names_is_shown_again_once_fixed() {
+    let visible = |s: &Session, name: &str| {
+        s.construction().objects().find(|o| o.name == name).unwrap().style.visible
+    };
+    for (first, below, missing, fixed, name) in [
+        ("f(x) = x^2", "", "f(x) = b x^2", "f(x) = 2x^2", "f"),
+        ("A = (1, 2)", "Linjestykke(A, (3, 4))", "A = (b, 2)", "A = (3, 2)", "A"),
+        ("c: x^2 + y^2 = 4", "", "c: x^2 + y^2 = r", "c: x^2 + y^2 = 9", "c"),
+    ] {
+        let mut s = Session::new();
+        eval(&mut s, 1, first);
+        if !below.is_empty() {
+            eval(&mut s, 2, below);
+        }
+        let row = eval(&mut s, 1, missing);
+        assert!(!row.shown && !row.undefined_names.is_empty(), "{missing}");
+        assert!(!visible(&s, name), "{missing}");
+        let row = eval(&mut s, 1, fixed);
+        assert!(row.shown, "{fixed}");
+        assert!(visible(&s, name), "{fixed}");
+        assert!(s.construction().objects().all(|o| o.name.contains("_r") || o.style.visible));
+    }
+    // Skjult av eleven i Egenskaper: å skrive raden om viser den ikke.
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) = x^2");
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap().id.0;
+    s.update_objects(&[f], &ObjectPatch { visible: Some(false), ..ObjectPatch::default() });
+    assert!(!eval(&mut s, 1, "f(x) = 2x^2").shown);
+    assert!(!visible(&s, "f"));
+}

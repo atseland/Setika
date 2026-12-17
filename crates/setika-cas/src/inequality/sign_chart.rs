@@ -396,7 +396,12 @@ pub(super) fn end_expr(e: &End) -> Result<Expr> {
     match &e.node {
         Some(n) => {
             let x = convert::to_expr(n)?;
-            if e.exact { Ok(x) } else { decimal::approximate(&x, 12) }
+            if e.exact {
+                return Ok(x);
+            }
+            // En grense funnet ved søk er en tilnærming, og svaret skal vises med «≈» (E58).
+            crate::budget::mark_approximated();
+            decimal::approximate(&x, 12)
         }
         None => {
             let inf = Expr::Constant(Constant::Infinity);

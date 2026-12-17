@@ -239,6 +239,22 @@ impl Construction {
 
     /// Gi nytt navn. Uttrykk som viser til objektet oppdateres.
     pub fn rename(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
+        // Navnet en skjult radglider har (`a_r1`), ser ikke eleven: objektet får det, og glideren et
+        // nytt skjult navn, med definisjonene som bruker den (E51).
+        if self.state.names_row_slider(new)
+            && let Ok(slider) = self.state.by_name(new).map(|o| o.id)
+            && slider != id
+        {
+            let base = new
+                .rsplit_once("_r")
+                .filter(|(_, n)| n.parse::<u32>().is_ok())
+                .map_or(new, |(base, _)| base);
+            let fresh = (1..)
+                .map(|n| format!("{base}_r{n}"))
+                .find(|candidate| !self.name_taken(candidate))
+                .unwrap_or_default();
+            self.rename(slider, &fresh)?;
+        }
         self.edit(|state| {
             let old = state.get(id)?.name.clone();
             if old == new {

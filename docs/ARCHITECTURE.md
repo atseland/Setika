@@ -774,7 +774,10 @@ så lagring, angring og navnebytte følger med.
   (`graph::span`): animasjonen går mellom endene av en lukket definisjonsmengde, ellers over
   utsnittet; stedet går over en lukket mengde, ellers over hele tallinja fra enden (`Domain::Positive`)
   eller fra null (`Domain::Unbounded`), så det ikke avhenger av utsnittet. Implisitte kurver bærer
-  ikke punkter, og tangent fra et punkt utenfor grafen finnes ikke ([gjenstar.md](gjenstar.md) E21).
+  ikke punkter ([gjenstar.md](gjenstar.md) E21). `Tangent(P, f)` med `P` utenfor grafen gir
+  tangentene gjennom punktet (`command/run.rs::tangents_through` i setika-cas): røringspunktene `a`
+  løser `f(a) + f'(a)·(x₀ − a) = y₀`, like linjer telles én gang, og bare et endelig sett røtter
+  godtas (ellers `cas.tangentsFromPoint`).
   Valgene i E21 (1) og (4) er agentens (spor geo 2026-12-16).
 
 - **Geometrisk sted** (`Definition::Locus`, `setika_geo::locus`) regnes ut av geometrikjernen og

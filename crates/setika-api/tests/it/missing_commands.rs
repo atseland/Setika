@@ -69,10 +69,7 @@ fn the_domain_of_the_function_is_respected() {
 
 #[test]
 fn asymptote_errors_are_codes() {
-    all(&[
-        (&["Asymptote(tan(x))"], "ERR cas.asymptotePeriodic"),
-        (&["Asymptote(1/x; x, 2)"], "ERR cas.usage"),
-    ]);
+    all(&[(&["Asymptote(1/x; x, 2)"], "ERR cas.usage")]);
 }
 
 #[test]
@@ -107,6 +104,8 @@ fn standard_form_errors_are_codes() {
         (&["Standardform(x)"], "ERR cas.expectedNumber"),
         (&["Standardform(5; 0)"], "ERR cas.standardFormDigitsRange"),
         (&["Standardform(5; 20)"], "ERR cas.standardFormDigitsRange"),
+        (&["Standardform(0; 0)"], "ERR cas.standardFormDigitsRange"),
+        (&["Standardform(0; 20)"], "ERR cas.standardFormDigitsRange"),
     ]);
 }
 
@@ -229,6 +228,98 @@ fn periodic_asymptotes_inside_a_bounded_domain() {
         (&["f(x) := cot(x), 1 <= x <= 4", "Asymptote(f)"], "x = π"),
         (&["f(x) := tan(x), 0 <= x <= 1", "Asymptote(f)"], "{}"),
         (&["f(x) := tan(x), x >= 0", "Asymptote(f)"], "ERR cas.asymptotePeriodic"),
-        (&["Asymptote(tan(x))"], "ERR cas.asymptotePeriodic"),
+    ]);
+}
+
+/// E62 (2): uten avgrenset definisjonsmengde er polene en familie med heltallsparameter. Hevede
+/// poler (`tan(x)·cos(x)`) er ingen asymptoter, og et blandet tilfelle (`x/sin(x)`, hevet i 0)
+/// gir fortsatt feilen.
+#[test]
+fn periodic_asymptotes_are_families() {
+    all(&[
+        (&["Asymptote(tan(x))"], "x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(1/cos(2x))"], "x = π/4 + k·π/2 (k ∈ ℤ)"),
+        (&["Asymptote(1/(1 + sin(x)))"], "x = -π/2 + k·2π (k ∈ ℤ)"),
+        (&["Asymptote(tan(x) + 1/x)"], "x = 0 ∨ x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(tan(x)*cos(x))"], "{}"),
+        (&["Asymptote(1/(x + sin(x)))"], "{x = 0, y = 0}"),
+    ]);
+}
+
+/// F1 (rettingsrunden for E62 (2)): et medlem av familien der en faktor uten `sin` og `cos` er
+/// null, er ingen asymptote og står som unntak. Fem prøvemedlemmer avgjør ikke familien alene.
+#[test]
+fn periodic_asymptote_families_list_their_exceptions() {
+    all(&[
+        (&["Asymptote((x - 3pi)/sin(x))"], "x = k·π (k ∈ ℤ, k ≠ 3)"),
+        (&["Asymptote(x/sin(x))"], "x = k·π (k ∈ ℤ, k ≠ 0)"),
+        (&["Asymptote((x - 1)(x + 2)/sin(pi x))"], "x = k (k ∈ ℤ, k ≠ -2, k ≠ 1)"),
+        (&["Asymptote((x^2 + 1)/sin(x))"], "x = k·π (k ∈ ℤ)"),
+        (&["Asymptote(x^2 tan(x))"], "x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(ln(cos(x)))"], "x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(tan(x) + x)"], "x = π/2 + k·π (k ∈ ℤ)"),
+        // Det som ikke kan avgjøres for hver k, gir feilkoden med råd om et intervall.
+        (&["Asymptote(x/sin(x) - 3pi/sin(x))"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(x tan(x) - 3pi tan(x))"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(ln(x) tan(x))"], "ERR cas.asymptotePeriodic"),
+        (&["f(x) := x/sin(x), -1 <= x <= 4", "Asymptote(f)"], "x = π"),
+    ]);
+}
+
+/// Et tall delt på en nevner med dobbel rot går mot ∞ med fortegnet fra den første deriverte som
+/// ikke er null; før ga det «ingen grense» (E62 (2)).
+#[test]
+fn a_double_pole_has_a_signed_infinite_limit() {
+    all(&[
+        (&["Grense(1/(1 + sin(x)); x, -π/2)"], "∞"),
+        (&["Grense(-1/(1 - cos(x)); x, 0)"], "-∞"),
+        (&["Grense(1/x; x, 0)"], "ERR cas.noLimit"),
+    ]);
+}
+
+/// E63 (6): en innebygd funksjon av en liste regnes ledd for ledd, som regning med lister.
+#[test]
+fn builtin_functions_of_a_list_act_on_each_item() {
+    all(&[
+        (&["ln({1, 2})"], "{0, ln(2)}"),
+        (&["sqrt({4, 9})"], "{2, 3}"),
+        (&["abs({-1, 2})"], "{1, 2}"),
+    ]);
+}
+
+/// E21 (2): tangenten til en kurve gitt ved en likning i x og y, med gradienten i punktet.
+#[test]
+fn tangents_to_implicit_curves() {
+    let folium = "c: x^3 + y^3 = 3x y";
+    all(&[
+        (&[folium, "Tangent((3/2, 3/2), c)"], "f: y = 3 - x"),
+        (&[folium, "Tangent((0, 0), c)"], "ERR cas.tangentSingular"),
+        (&[folium, "Tangent((1, 1), c)"], "ERR cas.tangentOffCurve"),
+        (&["Tangent((3, 4), x^2 + y^2 = 25)"], "f: y = 25/4 - 3*x/4"),
+        (&["Tangent((5, 0), x^2 + y^2 = 25)"], "f: x = 5"),
+        (&["k: x^2 + y^2 = 25", "Tangent((3, 4), k)"], "f: y = 25/4 - 3*x/4"),
+        // F3: en svært liten, men eksakt ikke-null F_y gir ikke en loddrett linje.
+        (&["Tangent((0, 0), x + y/10000000000 = 0)"], "f: y = -10000000000*x"),
+    ]);
+}
+
+/// E21 (3): tangentene til en graf gjennom et punkt utenfor den, etter stigende røringspunkt, og
+/// `Tangent(P, f, n)` for tangent nr. n.
+#[test]
+fn tangents_through_a_point_off_the_graph() {
+    all(&[
+        (&["Tangent((0, -1), x^2)"], "y = -2*x - 1 ∨ y = 2*x - 1"),
+        (&["Tangent((1, 0), x^2)"], "y = 0 ∨ y = 4*x - 4"),
+        (&["Tangent((3, 2), sqrt(x))"], "y = x/2 + 1/2 ∨ y = x/6 + 3/2"),
+        (&["Tangent((0, 0), ln(x))"], "f: y = x/e"),
+        (&["f(x) := x^2", "Tangent((0, -1), f, 2)"], "g: y = 2*x - 1"),
+        (&["f(x) := x^2", "Tangent((0, -1), f, 3)"], "ERR cas.tangentNumber"),
+        (&["Tangent((0, 1), x^2)"], "ERR cas.noTangentFromPoint"),
+        (&["Tangent((0, 2), sin(x))"], "ERR cas.tangentsFromPoint"),
+        // F4: to røringspunkter med samme linje gir én tangent, og nummereringen følger den.
+        (&["Tangent((0, 0), (x^2 - 1)^2)"], "f: y = 0"),
+        (&["Tangent((0, 0), (x^2 - 1)^2, 2)"], "ERR cas.tangentNumber"),
+        // På grafen er det tangenten i punktet, som før.
+        (&["Tangent((1, 1), x^2)"], "f: y = 2*x - 1"),
     ]);
 }

@@ -195,13 +195,24 @@ fn tangent_tool_takes_the_graph_first_and_then_a_click_on_it() {
 }
 
 #[test]
-fn tangent_tool_refuses_a_point_off_the_graph_without_leaving_anything() {
+fn tangent_tool_from_a_point_off_the_graph_gives_each_tangent_or_nothing() {
+    // Under parabelen (5, 20) går det to tangenter gjennom punktet (E21 (3)).
     let mut c = Construction::new();
     one(&mut c, "f(x) = x^2");
     let mut s = ToolSession::new(Tool::Tangents);
     click(&mut s, &mut c, 0.5, 0.25);
     let before = c.len();
-    assert!(s.click_world(&mut c, pt(5.0, 20.0), TOL).is_err());
+    let made = s.click_world(&mut c, pt(5.0, 20.0), TOL).unwrap();
+    let lines: Vec<_> = c.objects().filter(|o| matches!(o.value, GeoValue::Line(_))).collect();
+    assert_eq!(lines.len(), 2, "{made:?}");
+    assert!(c.len() > before);
+    // Inni parabelen (0, 1) går det ingen, og ingenting blir stående.
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
+    let mut s = ToolSession::new(Tool::Tangents);
+    click(&mut s, &mut c, 0.5, 0.25);
+    let before = c.len();
+    assert!(s.click_world(&mut c, pt(0.0, 1.0), TOL).is_err());
     assert_eq!(c.len(), before);
 }
 

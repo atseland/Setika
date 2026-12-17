@@ -52,8 +52,9 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>, kinks: &[f64]) -> Re
 /// `None` når `g` er null, ikke-endelig eller bytter fortegn på stykket. `others` er de øvrige
 /// nullpunktene, som avgjør hvor tett ved det prøves.
 fn side_sign(g: &Fun, at: f64, side: f64, others: &[f64]) -> Option<bool> {
+    let itself = 1e-12 * at.abs().max(1.0);
     let gap =
-        others.iter().map(|o| (o - at).abs()).filter(|d| *d > 1e-6).fold(f64::INFINITY, f64::min);
+        others.iter().map(|o| (o - at).abs()).filter(|d| *d > itself).fold(f64::INFINITY, f64::min);
     let h = (gap / 3.0).min(1e-3 * at.abs().max(1.0));
     // Flere avstander: der `g` er null på et helt intervall, gir avrunding tilfeldige fortegn.
     let values = [1.0, 0.77, 0.53, 0.31].map(|k| g.at(at + side * k * h));
@@ -382,7 +383,12 @@ fn scan(
     roots.extend(corners.iter().map(|k| k.root.clone()));
     let value = |r: &Root| numeric::value(&r.value).unwrap_or(f64::INFINITY);
     roots.sort_by(|a, b| value(a).total_cmp(&value(b)));
-    roots.dedup_by(|a, b| (value(a) - value(b)).abs() <= 1e-6 * value(b).abs().max(1.0));
+    // Eksakte røtter er bare like når verdiene er like: `x^3/3 - 0.00000025x^2` har ekstremalpunkter
+    // i 0 og 5·10⁻⁷ (E45). Numeriske røtter slås sammen innenfor søkets presisjon.
+    roots.dedup_by(|a, b| {
+        let tolerance = if a.exact && b.exact { 1e-12 } else { 1e-6 };
+        (value(a) - value(b)).abs() <= tolerance * value(b).abs().max(1.0)
+    });
     let mut values: Vec<f64> = roots.iter().filter_map(|r| numeric::value(&r.value)).collect();
     let ends = range.filter(|_| inside).map(|(a, b)| [a, b]);
     values.extend(ends.into_iter().flatten());

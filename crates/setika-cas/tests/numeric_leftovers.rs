@@ -199,7 +199,8 @@ fn a_function_that_is_zero_on_a_stretch_says_so() {
     ] {
         stretch(input, "cas.zeroOnInterval", from, to);
     }
-    stretch("Løs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval", "0", "5");
+    // E33: ulikhetene gir stykket eksakt, så meldingen trengs ikke her.
+    assert_eq!(shown("Løs(abs(x) = x, -5 <= x <= 5; x)"), "{0 <= x and x <= 5}");
     stretch("Løs(sign(x) = 1, -3 <= x <= 3; x)", "cas.holdsOnInterval", "0", "3");
 }
 
@@ -465,9 +466,9 @@ fn roots_next_to_irrational_domain_edges() {
         .trim_end_matches('}')
         .parse::<f64>()
         .unwrap_or_else(|_| panic!("{answer}"));
-    // Roten ligger 1e-12 fra kanten, så svaret med 12 siffer er kanten selv, ikke et nullpunkt
-    // på den andre siden av den.
-    assert!((x - 2.0_f64.sqrt()).abs() < 1e-10, "{answer}");
+    // Roten ligger 1e-12 fra kanten. Svaret er rundet mot innsiden med appens ti siffer (E59 F6),
+    // så det ligger i definisjonsmengden og ikke på den andre siden av kanten.
+    assert!(x > 2.0_f64.sqrt() && x - 2.0_f64.sqrt() < 1e-9, "{answer}");
     no_answer(&["Løs(ln(x^2-2)+27+x=0,0<=x<=1.4; x)"]);
 }
 
