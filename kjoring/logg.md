@@ -441,3 +441,37 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 ## 2026-12-17 12:06 PL: draing del 2 startet
 - Briefen: trinnvis tegneliste, med mål under ca. 50 ms per steg i `e2e:ytelse` i den store fila. Vernet er en differensialtest der trinnvis er lik full. I tillegg skal E116 sjekkes for blokkering av UI-tråden. Rammen er ca. 2 timer.
 - Sluttserien kjøres på én commit, etter at del 2 er flettet eller rammen er ute (PLs valg).
+
+## 2026-12-17 12:07 PL: sporet grader startet (E114, E115)
+- Startet etter stedfortrederens krav, med to ledige plasser.
+- Retningen er stedfortrederens forslag: et tall uten enhet følger modus, og draing og verktøyet skriver ° i gradmodus.
+- Filene overlapper ikke med draing. Del 1 av draing rørte verken `point_rows.rs` eller `object_rows.rs`, og draing har fått beskjed om at de nå tilhører grader.
+- Fristen er ca. 14:05.
+
+## 2026-12-17 12:11 PL: draing del 2 endrer vei etter måling
+- CPU-profilen viser at de ca. 135 ms skripttid per steg ligger i `rowObject` (`CasRowObject.ts`). For hver av de 5000 radene gjøres et lineært søk i `objects()` ved hver endring.
+- Tegnelista og canvas tar ca. 9 ms per steg.
+- PL godkjente at årsaken rettes først, med et oppslag fra id til objekt og et memo per rad. Den trinnvise tegnelista bygges bare hvis ny måling viser at den trengs (mandatet: mer kode krever en måling).
+- Eierskapet er utvidet med `ui/src/components/cas/` og `ui/src/state/content.ts`.
+- Stedfortrederen har fått beskjed.
+
+## 2026-12-17 12:12 PL: grader får modes.rs
+- Grunnen er at et modusbytte (`sync_mode`) ikke leser radteksten på nytt. Et punkt på 30° blir da stående på 30° etter bytte til radianer, selv om teksten nå betyr 30 rad. Det er samme feilklasse som E114.
+- Draing rører ikke setika-geo.
+- Funn fra grader: `PunktIAvstand(P, 2, 30)` har samme årsak og rettes i samme spor.
+
+## 2026-12-17 12:21 PL: draing del 2, radrettingen er klar (20b935b2)
+- Radrettingen har en unit-test, `ui/unit/row-object.test.ts`. Den feiler både uten memo og når memoet står igjen med gammelt objekt.
+- Måling i `e2e:ytelse` med stor fil, «flytte punkt», tre runder (median / p95):
+
+  | | Synlig steg | Skripttid per steg |
+  |---|---|---|
+  | Før | 203 / 348 ms | 129 ms |
+  | Etter | 105 / 116 ms | 33 ms |
+
+- Det som står igjen, er motoren med 35 ms og transporten med ca. 50 ms (tegnelista på 672 kB). Derfor bygges nå den trinnvise tegnelista, med `known` og `stamp` og svar av typen «changes». Uten `known` er svaret som før.
+- PL godkjente at draing eier DTO-ene og `ui/src/generated/` i denne bølgen.
+- Krav fra PL:
+  - en test for svar med feil `base`
+  - sletting, nye objekter og åpning av fil i differensialtesten
+  - radrettingen flettes alene hvis tegnelista ikke holder til 14:05
