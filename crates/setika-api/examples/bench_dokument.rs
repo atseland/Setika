@@ -808,6 +808,16 @@ fn main() {
                 call(&mut h, "cas_rows", json!({}))
             });
         }
+        // Flytte `z = 5` (en feilrad i 2D, et plan i rommet) til rommet, slik grensesnittet gjør
+        // det: flytte, så hente radene. Radene etter den flyttes én opp.
+        if only.is_none_or(|only| "flytte en rad til rommet".contains(only.as_str())) {
+            let row = at(&h, "z").expect("rad");
+            timed("flytte en rad til rommet", || {
+                h.session.cas_move_to_space(row).expect("flytt til rommet");
+                call(&mut h, "cas_rows", json!({}))
+            });
+            println!("    rad {row}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
         return;
     }

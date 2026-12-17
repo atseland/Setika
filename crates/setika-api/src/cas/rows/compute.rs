@@ -80,6 +80,10 @@ pub(super) fn pass(
     form: AnswerForm,
     reuse: Option<&Reuse>,
 ) -> Option<Pass> {
+    #[cfg(test)]
+    if reuse.is_none() {
+        FULL_ROWS.set(FULL_ROWS.get() + rows.len());
+    }
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
@@ -843,3 +847,8 @@ fn solved_again(asked: &Expr, traces: &[Trace]) -> Option<Expr> {
 // over seg (ytelse.md, post 1).
 #[cfg(test)]
 thread_local!(pub(crate) static ANSWERS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+// Radene som ble regnet ut i gjennomganger uten gjenbruk, så en test kan se at en endring ikke
+// regner ut alle.
+#[cfg(test)]
+thread_local!(pub(crate) static FULL_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });

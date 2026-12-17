@@ -310,3 +310,19 @@ fn trying_out_a_row_does_not_settle_the_sheet() {
     assert!(undefined_in(&mut copy, &rows, 2, None).is_empty());
     assert_eq!(setika_geo::sheet_settled(), before);
 }
+
+/// Å flytte en rad til rommet regner ikke ut alle radene i 2D på nytt: tilbudet er det de huskede
+/// radene viste, og 2D mister raden slik en sletting gjør (E10).
+#[test]
+fn moving_a_row_to_space_does_not_redo_all_rows() {
+    use crate::cas::rows::compute::FULL_ROWS;
+    let mut s = session(&["a := 3", "b := a + 1", "z = 5", "c := 7", "1 + 1"]);
+    assert_eq!(answers(&s)[4], "2");
+    FULL_ROWS.set(0);
+    s.cas_move_to_space(3).expect("flytt til rommet");
+    s.set_surface(SurfaceKind::Plane);
+    s.cas_rows();
+    // Bare raden i 3D, to ganger: prøven på om den passer der, og den første utregningen der.
+    assert_eq!(FULL_ROWS.get(), 2);
+    assert_eq!(answers(&s), ["a = 3", "b = 4", "c = 7", "2"]);
+}

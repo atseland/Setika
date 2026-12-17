@@ -461,15 +461,10 @@ impl Session {
     pub fn cas_move_to_space(&mut self, row: usize) -> Result<(), Message> {
         let moving = self.on_plane(|s| {
             s.end_gesture();
-            // Tilbudet sjekkes mot en ny utregning av alle radene, ikke mot de huskede: flyttingen
-            // stoler bare på det (Codex F3).
-            let _format = s.format_scope();
-            let rows = crate::cas::rows::evaluate(
-                &document::rows(&s.surface.construction),
-                &s.surface.construction,
-                &s.cas,
-                s.frame.settings.answer_form,
-            );
+            // Tilbudet er det eleven så (Codex F3). De huskede radene er de samme som en ny
+            // utregning av alle (debug-bygg sammenligner hver gjennomgang med en full), så
+            // flyttingen regner ikke ut alle radene på nytt (E10).
+            let rows = s.cas_rows();
             let found = row.checked_sub(1).and_then(|i| rows.get(i))?;
             (found.offer == Some(crate::RowOfferDto::MoveToSpace)).then(|| {
                 let saved = document::rows(&s.surface.construction).swap_remove(row - 1);

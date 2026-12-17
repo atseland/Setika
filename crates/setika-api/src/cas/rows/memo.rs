@@ -162,12 +162,17 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
     let fresh = SymbolicCas::default();
     // Sjekken tolker radene på nytt; det teller ikke som gjennomgangens lesing.
     #[cfg(test)]
-    let reads = (super::above::FULL_READS.get(), super::compute::ANSWERS_READ.get());
+    let reads = (
+        super::above::FULL_READS.get(),
+        super::compute::ANSWERS_READ.get(),
+        super::compute::FULL_ROWS.get(),
+    );
     let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");
     #[cfg(test)]
     {
         super::above::FULL_READS.set(reads.0);
         super::compute::ANSWERS_READ.set(reads.1);
+        super::compute::FULL_ROWS.set(reads.2);
     }
     for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
