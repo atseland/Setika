@@ -175,10 +175,22 @@ fn sync_where(
             // raden er flyttet.
             let fits = rewritten == Some(row) && c.check_room(&expr).is_ok();
             let no_object = |e: &GeoError| fits && matches!(e, GeoError::InvalidExpression(_));
-            if c.edit_input_all(&group, expr).is_err_and(|e| dropped || no_object(&e)) {
-                let _ = withdraw(c, rows, id);
-                rows[row - 1].graphics = None;
-                walked = None;
+            match c.edit_input_all(&group, expr) {
+                Err(e) if dropped || no_object(&e) => {
+                    let _ = withdraw(c, rows, id);
+                    rows[row - 1].graphics = None;
+                    walked = None;
+                }
+                // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`): figuren
+                // viser ikke den gamle definisjonen som om den var radens. Objektet står skjult
+                // (for angre og det som bygger på det), og raden er ikke vist, som en ny rad, til
+                // eleven trykker «Lag glidere» eller viser den rettede raden (E40 (7)).
+                Err(GeoError::UndefinedNames(_)) if rewritten == Some(row) => {
+                    for &id in &group {
+                        let _ = c.set_visible(id, false);
+                    }
+                }
+                _ => {}
             }
         }
     }

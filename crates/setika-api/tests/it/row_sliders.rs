@@ -728,3 +728,29 @@ fn a_written_slider_is_global_and_a_made_one_belongs_to_its_row() {
     assert_eq!(eval(&mut s, 6, "k + 1").output.unwrap().text, "k + 1");
     assert_eq!(eval(&mut s, 7, "g(2)").output.unwrap().text, "2*k");
 }
+
+/// E40 (7): en vist funksjonsrad som skrives om med et navn som ikke finnes, oppfører seg som en ny
+/// rad. Figuren viser ikke den gamle definisjonen som om den var radens; «Lag glidere» tegner den
+/// nye, og ett angresteg tar tilbake den gamle.
+#[test]
+fn a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) = x^2");
+    s.cas_show(1, true);
+    let row = eval(&mut s, 1, "f(x) = a x^2");
+    assert_eq!(row.undefined_names, ["a"]);
+    assert!(!row.shown, "raden står som vist mens figuren tegner den gamle f");
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
+    assert!(!f.style.visible, "den gamle f tegnes fortsatt");
+    let shown = s.cas_show_with(1, true, Sliders::Create);
+    let CasResult::Ok { row } = shown else { panic!("{shown:?}") };
+    assert!(row.shown);
+    assert_eq!(row.output.unwrap().text, "f(x) = a*x^2");
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
+    assert!(f.style.visible);
+    assert!(s.undo());
+    assert!(s.undo());
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap();
+    assert!(f.style.visible);
+    assert_eq!(s.cas_rows()[0].output.as_ref().unwrap().text, "f(x) = x^2");
+}
