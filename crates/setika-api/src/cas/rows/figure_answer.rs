@@ -193,13 +193,11 @@ pub(super) fn figure_outcome(
         && v.is_finite()
     {
         let mut value = format::Value::Number(v).dto();
-        let shown_exactly = setika_expr::parse(&value.text)
-            .ok()
-            .filter(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv) == Ok(v));
-        let exact = shown_exactly.is_some();
-        // Radene under regner med tallet, ikke med kommandoen motoren ikke kan regne (E93): `5`
-        // når det vises eksakt, ellers desimaltallet med alle sifrene.
-        let number = shown_exactly.or_else(|| setika_expr::Number::decimal(v).map(Expr::Number));
+        // Motoren kunne ikke regne målet, så tallet er målt i figuren med flyttall. Det er en
+        // tilnærming også når ingen siffer vises tapt: `1 + 10^-17` og `1` er samme flyttall
+        // (rettingsrunde R2). Radene under regner med tallet (E93) og arver `≈`.
+        let number = setika_expr::Number::decimal(v).map(Expr::Number);
+        outcome.approximate = true;
         outcome.result = match (full, number) {
             (Expr::Assign { name, params: None, .. }, Some(n)) => {
                 Some(Expr::assign(name.clone(), None, n))
@@ -213,8 +211,7 @@ pub(super) fn figure_outcome(
                 latex: format!("{latex} = {}", value.latex),
             };
         }
-        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
-        outcome.lines = vec![result::line(sign, value.clone())];
+        outcome.lines = vec![result::line(ResultSign::Approx, value.clone())];
         outcome.output = Some(value);
     }
     outcome

@@ -234,12 +234,21 @@ fn a_measure_built_in_the_row_can_be_used_below() {
     make(&mut s, "A = (1, 2)");
     make(&mut s, "B = (5, 6)");
     eval(&mut s, 1, "d := Avstand(Midtpunkt(A, B), (0, 0))", CasMode::Exact);
-    assert_eq!(answer(&eval(&mut s, 2, "d + 1", CasMode::Exact)), "6");
+    let r = eval(&mut s, 2, "d + 1", CasMode::Exact);
+    assert_eq!(answer(&r), "6");
+    // Målt i flyttall: eksakt kan ikke fastslås, så svaret under er merket ≈ (R2).
+    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
     make(&mut s, "P = (4, 7)");
     eval(&mut s, 3, "g := Avstand(Midtpunkt(A, P), (0, 0))", CasMode::Exact);
     let r = eval(&mut s, 4, "g + 1", CasMode::Exact);
     assert_eq!(answer(&r), "6.14781507");
     assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
+    // Et mål som er 1 + 1/(8·10^16) i flyttall, er ikke eksakt 1 i radene under.
+    make(&mut s, "C = (1, 0)");
+    make(&mut s, "D = (1, 1/100000000)");
+    eval(&mut s, 5, "h := Avstand(Midtpunkt(C, D), (0, 0))", CasMode::Exact);
+    let r = eval(&mut s, 6, "h - 1", CasMode::Exact);
+    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx), "{}", answer(&r));
 }
 
 /// E64 (3): bare mål som er tall, får tallet fra figuren; et ja/nei-svar blir ikke `0`.
