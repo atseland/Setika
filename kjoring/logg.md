@@ -454,3 +454,8 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - PL godkjente at årsaken rettes først, med et oppslag fra id til objekt og et memo per rad. Den trinnvise tegnelista bygges bare hvis ny måling viser at den trengs (mandatet: mer kode krever en måling).
 - Eierskapet er utvidet med `ui/src/components/cas/` og `ui/src/state/content.ts`.
 - Stedfortrederen har fått beskjed.
+
+## 2026-12-17 12:12 PL: grader får modes.rs
+- Grunnen er at et modusbytte (`sync_mode`) ikke leser radteksten på nytt. Et punkt på 30° blir da stående på 30° etter bytte til radianer, selv om teksten nå betyr 30 rad. Det er samme feilklasse som E114.
+- Draing rører ikke setika-geo.
+- Funn fra grader: `PunktIAvstand(P, 2, 30)` har samme årsak og rettes i samme spor.
