@@ -56,6 +56,29 @@ fn reloaded(s: &Session) -> Session {
     loaded
 }
 
+/// E40 (9), slik `crates/setika-cas/LIMITATIONS.md` sier: en generell løsning definert som funksjon
+/// står med konstanten, uten verdier (merknaden på raden), uten glider og uten graf, også når
+/// `C_1` har en verdi. Med startverdi tegnes løsningen.
+#[test]
+fn a_general_solution_defined_as_a_function_is_not_drawn() {
+    for rows in [&["g(x) := LøsODE(y' = 2y)"][..], &["C_1 := 2", "g(x) := LøsODE(y' = 2y)"]] {
+        let mut s = session();
+        for (i, text) in rows.iter().enumerate() {
+            cas(&mut s, i + 1, text);
+        }
+        let last = s.cas_rows().last().cloned().expect("raden");
+        assert_eq!(last.output.map(|o| o.text).as_deref(), Some("g(x) = C_1*e^(2*x)"), "{rows:?}");
+        assert!(last.row_sliders.is_empty(), "{rows:?}");
+        let g = object(&s, "g");
+        assert!(g.no_values, "{rows:?}");
+        assert!(lines(&s, "g").is_empty(), "{rows:?}");
+    }
+    let mut s = session();
+    assert_eq!(cas(&mut s, 1, "f(x) := LøsODE(y' = 2y, y(0) = 3)"), "f(x) = 3*e^(2*x)");
+    assert!(!object(&s, "f").no_values);
+    assert!(!lines(&s, "f").is_empty());
+}
+
 #[test]
 fn a_solution_with_initial_values_is_a_graph_that_follows_sliders() {
     let mut s = session();

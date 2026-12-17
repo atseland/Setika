@@ -17,17 +17,33 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   (feilet før: svaret var inndata). `LIMITATIONS.md` (Funksjonsdrøfting) beskriver formen.
 - **E40 (9).** Sjekket i appen med e2e: `g(x) := LøsODE(y' = 2y)` står som `g(x) = C_1*e^(2*x)` med merknaden
   «Fant ingen verdier for funksjonen …» (`noValues`), uten glider og uten graf; med startverdi tegnes den.
-  Setningen i `LIMITATIONS.md` (LøsODE) er skrevet slik. Test: `ui/e2e/ode.test.mjs` «tegner en løsning uten
-  konstanter, men ikke en generell løsning». «`Toppunkt(f)` er en liste» stemmer og står.
+  Også med `C_1 := 2` før eller etter raden står den uten verdier. Setningen i `LIMITATIONS.md` (LøsODE) er
+  skrevet slik. Test: `setika-api::it ode::a_general_solution_defined_as_a_function_is_not_drawn` (radtest;
+  e2e-sjekken i `ode.test.mjs` ble kjørt én gang, 2/2, og fjernet for ikke å låse oppførselen i UI-laget).
+  «`Toppunkt(f)` er en liste» stemmer og står.
 
-## Til PL (forslag, ikke gjort)
+## Pågår: E106 er ikke lukket
 
-- `figure_notes.rs` (`ytelse` eier): `figure_refusal` bør gi `GeoError::Symbolic(m) => Some(m)` (feiltypen er
-  dokumentert som «en hel melding, ferdig til visning»). Da kan ingen symbolsk feil fra figuren bli ekko. Målt
-  lokalt: 1391/1391 i `setika-api` grønne med den linjen. Et bredere `e => Some(e.message())` brøt 3 tester
-  (tekstform, parameterlinje med ukjent), så det er ikke veien.
-- E40 (9) UX: en generell løsning definert som funksjon kunne fått glidere for `C_1`, `C_2` og blitt tegnet.
-  I dag står den uten graf med merknaden. Ikke endret (briefen: meld PL).
+- `Ekstremalpunkt(f, x, -20, 20)`, `Nullpunkt(f, x, -2, 2)` og `A := Ekstremalpunkt(f, x, -20, 20)` står
+  fortsatt som ekko (gap_runner). Årsaken [kode]: `figure_refusal` i `cas/rows/figure_notes.rs` (`ytelse` eier)
+  slipper ikke `GeoError::Symbolic` gjennom, så motorens `cas.usage` forsvinner og `builds_figure` lager ekko.
+  Retting (bedt om hos PL): én arm i `figure_refusal`, foran `_ => None`:
+  `GeoError::Symbolic(m) => Some(m),` (feiltypen er dokumentert som «en hel melding, ferdig til visning»).
+  Målt lokalt: 1391/1391 i `setika-api` grønne. Et bredere `e => Some(e.message())` brøt 3 tester
+  (tekstform, parameterlinje med ukjent), så det er ikke veien. Når fila er min: legg inn armen og radene over
+  i `a_numbered_point_…`.
+
+## Til PL (funn, ikke endret)
+
+- E40 (9) UX: raden med generell løsning har øyet på (`shown: true`) uten at noe tegnes, og merknaden
+  «Fant ingen verdier …» sier ikke hva eleven kan gjøre. Forslag: glidere for `C_1`, `C_2` og graf, eller en
+  merknad som ber om startverdier.
+- `Ekstremalpunkt(f, a)` med `a` udefinert gir `{}` uten feil: CAS leser `a` som variabel, og `f` er konstant
+  i `a`. Ser ut som «ingen ekstremalpunkter» for en funksjon som har to.
+- `docs/ytelse.md:844` (`ytelse` eier) sier at raden stopper med `cas.usage`; nå er det `cas.intervalRemoved`.
+- `e2e:app`: `affected` ber om den (regel for `setika-cas/src`), men ingenting rører `src-tauri`, 3D eller
+  WKWebView, og ingen tekster i `ui/e2e-app/` treffes. Anbefaling: ikke nødvendig for disse punktene; tas med
+  når E98/E104/E105 er ferdige.
 
 ## Kjørt
 
