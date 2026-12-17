@@ -369,11 +369,12 @@ fn the_curve_point_keeps_clear_of_other_names_and_open_ends() {
     assert!(s.move_point(point, 0.0, 0.0, 0.01, Some(1)));
     let [x, y] = point_of(&s, &last(&s)).1;
     assert!((x - 4.0).abs() < 0.05 && (y - 4.0).abs() < 0.1, "{x} {y}");
-    // En tallfunksjon og et vanlig punkt skrives ikke om.
+    // Et vanlig punkt skrives ikke om; en tallfunksjon er en graf, og punktet settes på den (E21 (2)).
     put(&mut s, "f(x) := x^2");
-    for text in ["Punkt(f)", "Punkt([1, 2])", "Punkt(r(3))", "Punkt(q)"] {
+    for text in ["Punkt([1, 2])", "Punkt(r(3))", "Punkt(q)"] {
         assert_eq!(put(&mut s, text).input, text);
     }
+    assert_eq!(put(&mut s, "Punkt(f)").input, "PunktPå(f, 0)");
 }
 
 #[test]
@@ -626,4 +627,64 @@ fn only_a_curve_point_is_dragged_by_its_row_slider() {
 
     s.cas_eval(3, "A := Punkt([a, 2])", CasMode::Exact);
     assert!(!moves(&mut s), "{:?}", last(&s));
+}
+
+fn at(s: &Session, name: &str) -> setika_geo::Point2 {
+    let id = s.construction().find(name).unwrap_or_else(|| panic!("{name}"));
+    s.construction().value(id).and_then(GeoValue::as_point).unwrap_or_else(|| panic!("{name}"))
+}
+
+/// E21 (2): `Punkt(c)` på en bane i planet blir `PunktPå(c, 0)`, og et punkt på en implisitt
+/// kurve settes med `PunktPå`, med punktverktøyet og dras langs kurven.
+#[test]
+fn punkt_on_a_path_is_a_point_on_it() {
+    for (curve, point) in [
+        ("c: x^2 + y^2 = 4", [2.0, 0.0]),
+        ("c := Sirkel((0, 0), 2)", [2.0, 0.0]),
+        ("c(x) := x^2 + 1", [0.0, 1.0]),
+        ("c: x^3 + y^3 = 6x*y", [0.0, 0.0]),
+        ("c: x^4 + y^4 = 16", [0.0, 2.0]),
+    ] {
+        let mut s = crate::common::ten_digits();
+        put(&mut s, curve);
+        let row = put(&mut s, "P := Punkt(c)");
+        assert_eq!(code(&row), None, "{curve}: {row:?}");
+        assert_eq!(crate::common::inputs(&s)[1], "P := PunktPå(c, 0)", "{curve}");
+        let p = at(&s, "P");
+        assert!((p.x - point[0]).hypot(p.y - point[1]) < 1e-9, "{curve}: {p:?}");
+        assert!(
+            s.construction().is_draggable_point(s.construction().find("P").unwrap()),
+            "{curve}"
+        );
+    }
+}
+
+#[test]
+fn a_point_on_an_implicit_curve_in_cas_follows_the_curve() {
+    let folium = |p: setika_geo::Point2| p.x.powi(3) + p.y.powi(3) - 6.0 * p.x * p.y;
+    let mut s = crate::common::ten_digits();
+    put(&mut s, "c: x^3 + y^3 = 6x*y");
+    let row = put(&mut s, "PunktPå(c, 1)");
+    assert_eq!(code(&row), None, "{row:?}");
+    let a = id(&s, "A");
+    assert!(s.move_point(a, 3.2, 2.9, 0.02, Some(2)));
+    let moved = at(&s, "A");
+    assert!(folium(moved).abs() < 1e-9 && moved.distance(setika_geo::Point2::new(3.2, 2.9)) < 0.3);
+    // En annen rad regnes ut; punktet står der det ble dratt.
+    put(&mut s, "1 + 1");
+    assert_eq!(at(&s, "A"), moved);
+    // Punktverktøyet på kurven gir en rad med punktet på kurven.
+    let click = ToolClick {
+        tool: "point".into(),
+        view: "graphics".into(),
+        x: 0.5,
+        y: 0.0417,
+        units_per_px: 0.02,
+        object: None,
+        x_range: None,
+    };
+    assert_eq!(s.tool_click(&click).status, ToolStatus::Created);
+    let last = crate::common::inputs(&s).last().cloned().unwrap();
+    assert!(last.starts_with("B := PunktPå(c, "), "{last}");
+    assert!(folium(at(&s, "B")).abs() < 1e-9);
 }

@@ -43,6 +43,10 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
     for _ in 0..STEPS {
         let scale = p.x.abs().max(p.y.abs()).max(1.0);
         let value = at(&f, &env, p.x, p.y);
+        // På kurven, også i et punkt uten gradient (dobbeltpunktet i et blad).
+        if value == 0.0 {
+            return Some(p);
+        }
         let g = gradient(&f, &env, p, 1e-6 * scale);
         let squared = g.x * g.x + g.y * g.y;
         if !value.is_finite() || !squared.is_finite() || squared == 0.0 {

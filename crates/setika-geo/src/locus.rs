@@ -207,6 +207,10 @@ pub(crate) fn analyze(state: &State, point: ObjectId, driver: ObjectId) -> Resul
         return Err(GeoError::WrongType { name: traced.name.clone(), found: traced.kind });
     }
     let moving = state.get(driver)?;
+    // En implisitt kurve har ingen parameter stedet kan følge (E21 (2)).
+    if matches!(moving.definition, Definition::PointOnImplicit { .. }) {
+        return Err(GeoError::InvalidDefinition(msg!("geo.locusImplicit")));
+    }
     if !is_driver_point(moving) && !is_driver_number(moving) {
         return Err(GeoError::InvalidDefinition(msg!("geo.locusSource")));
     }

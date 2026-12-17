@@ -369,7 +369,13 @@ fn punkt_without_a_vector_says_what_it_needs() {
         let mut s = session_on(space);
         put(&mut s, "f(x) := x^2");
         put(&mut s, "a := 3");
-        for text in ["Punkt(5)", "Punkt(f)", "Punkt(a)", "Punkt(sqrt(2))"] {
+        // `Punkt(f)` i planet er et punkt på grafen (E21 (2)).
+        let texts: &[&str] = if space == Space {
+            &["Punkt(5)", "Punkt(f)", "Punkt(a)", "Punkt(sqrt(2))"]
+        } else {
+            &["Punkt(5)", "Punkt(a)", "Punkt(sqrt(2))"]
+        };
+        for text in texts {
             let row = put(&mut s, text);
             assert_eq!(code(&row), Some("cas.pointNeedsVector"), "{space:?} {text}: {row:?}");
         }

@@ -92,3 +92,17 @@ fn x_without_a_point_on_the_implicit_curve_says_what_to_do() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn a_point_on_an_implicit_curve_says_it_cannot_drive_a_locus() {
+    let mut c = Construction::new();
+    one(&mut c, "k: x^4 + y^4 = 16");
+    one(&mut c, "A = PunktPå(k, 1)");
+    one(&mut c, "B = (4, 0)");
+    one(&mut c, "M = Midtpunkt(A, B)");
+    let expr = c.parse("GeometriskSted(M, A)").unwrap();
+    match c.input(expr) {
+        Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.locusImplicit"),
+        other => panic!("{other:?}"),
+    }
+}

@@ -773,8 +773,20 @@ så lagring, angring og navnebytte følger med.
   mengden blir stor nok igjen. Punktet kan animeres og drive `GeometriskSted`
   (`graph::span`): animasjonen går mellom endene av en lukket definisjonsmengde, ellers over
   utsnittet; stedet går over en lukket mengde, ellers over hele tallinja fra enden (`Domain::Positive`)
-  eller fra null (`Domain::Unbounded`), så det ikke avhenger av utsnittet. Implisitte kurver bærer
-  ikke punkter ([gjenstar.md](gjenstar.md) E21). `Tangent(P, f)` med `P` utenfor grafen gir
+  eller fra null (`Domain::Unbounded`), så det ikke avhenger av utsnittet. En implisitt kurve (en
+  likning som ikke er en graf, `x^3 + y^3 = 6x y`) bærer punkter med egen definisjon,
+  `PointOnImplicit { object, x, y }` (`graph/implicit.rs`): `(x, y)` er et anker, og punktet er
+  der Newton langs gradienten fra ankeret treffer kurven. Ankeret skrives bare når punktet settes
+  eller dras (til punktet pekeren førte til), så punktet følger kurven når en glider endrer den og
+  kommer tilbake når glideren gjør det; finner Newton ikke kurven, er punktet udefinert, og ved
+  draing står det. Punktverktøyet og «Punkt på objekt» lager det; skrevet er det `PunktPå(k, a)`
+  (punktet med `x = a` og `y` nærmest 0, ellers `geo.implicitNoPointAtX`) eller `PunktPå(k, x, y)`
+  med ankeret, som er formen det lagres og vises i. Punktet animeres ikke og driver ikke
+  `GeometriskSted` (`geo.locusImplicit`): kurven har ingen parameter å følge. `Punkt(c)` i CAS for
+  en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) skrives om til
+  `PunktPå(c, 0)` (`cas/rows/curve_points.rs`), som `Punkt(r)` for en kurvefunksjon blir
+  `Punkt(r(a))`. Valgene i E21 (2) (x-frøet, `PunktPå(c, 0)` og at et punkt på en tallfunksjon
+  `Punkt(f)` nå er et punkt på grafen) er forslag fra sporet `vektor` 2026-12-17. `Tangent(P, f)` med `P` utenfor grafen gir
   tangentene gjennom punktet (`command/run.rs::tangents_through` i setika-cas): røringspunktene `a`
   løser `f(a) + f'(a)·(x₀ − a) = y₀`, like linjer telles én gang, og bare et endelig sett røtter
   godtas (ellers `cas.tangentsFromPoint`).

@@ -499,6 +499,7 @@
   "error.geo.sequenceVariable": "the second argument of Sequence must be a variable",
   "error.geo.listRequired": "a list is required here",
   "error.geo.locusSource": "the second argument must be a point on an object or a slider",
+  "error.geo.locusImplicit": "A point on an implicit curve cannot drive a locus. Use a point on a circle, line or graph, or a slider.",
   "error.geo.locusDependent": "the point must depend on what is moved",
   "error.tool.unreadable": "the tool cannot be read",
   "error.tool.unwritableStep": "the intermediate step cannot be entered",

@@ -12,7 +12,7 @@ use super::source::{Curve, curve_above, is_tangent, with_own_sliders};
 use crate::CasMode;
 use crate::cas::engine;
 use setika_expr::Expr;
-use setika_expr::commands::{self, Op, SpaceOp, VectorOp};
+use setika_expr::commands::{self, Op, Param, SpaceOp, VectorOp};
 use setika_geo::{Construction, Dimension, GeoError, ObjectId, SliderSpec};
 use std::cell::RefCell;
 
@@ -22,10 +22,10 @@ const LETTERS: [&str; 16] =
 
 /// En rad som setter et punkt på en kurve.
 pub(crate) struct CurvePoint {
-    /// Radens tekst med glideren skrevet inn.
+    /// Radens tekst med glideren skrevet inn, eller `PunktPå(c, 0)` for en bane.
     pub input: String,
-    slider: String,
-    curve: Curve,
+    /// Glideren og kurven for en kurvefunksjon; en bane (sirkel, graf, implisitt kurve) har ingen.
+    slider: Option<(String, Curve)>,
 }
 
 /// `input` er `Punkt(r)` eller `A := Punkt(r)`, der `r` er en kurvefunksjon fra en rad over `row`.
@@ -48,12 +48,39 @@ pub(crate) fn curve_point(
     let is_point = commands::named(name)
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
     let [Expr::Symbol(f)] = args.as_slice() else { return None };
-    let curve = curve_here(rows, row, c, f).filter(|_| is_point)?;
-    let slider = slider_name(rows, row, c, &curve);
+    if !is_point {
+        return None;
+    }
     // Kurven er det siste i teksten før sluttparentesen.
     let at = input.rfind(f.as_str())?;
+    let Some(curve) = curve_here(rows, row, c, f) else {
+        return path_point(c, input, name, f);
+    };
+    let slider = slider_name(rows, row, c, &curve);
     let input = format!("{}{f}({slider}){}", &input[..at], &input[at + f.len()..]);
-    Some(CurvePoint { input, slider, curve })
+    Some(CurvePoint { input, slider: Some((slider, curve)) })
+}
+
+/// `Punkt(c)` for en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) blir
+/// `PunktPå(c, 0)`, som punktverktøyet lager, og kan dras langs banen (E21 (2)).
+fn path_point(c: &Construction, input: &str, call: &str, path: &str) -> Option<CurvePoint> {
+    if c.dimension() == Dimension::Space {
+        return None;
+    }
+    let object = c.get(c.find(path)?)?;
+    if !object.kind.is_path() {
+        return None;
+    }
+    let point_on = commands::norwegian(Op::Construction {
+        tag: "PointOnObject",
+        params: &[Param::Object, Param::Number],
+    });
+    let start = input.rfind(call)?;
+    let end = input.rfind(')')?;
+    (start < end).then(|| CurvePoint {
+        input: format!("{}{point_on}({path}, 0){}", &input[..start], &input[end + 1..]),
+        slider: None,
+    })
 }
 
 /// Er `name` en kurvefunksjon en rad definerer, så punktverktøyet kan sette et punkt på den?
@@ -96,11 +123,12 @@ pub(crate) fn place_slider(
     row: usize,
     point: &CurvePoint,
 ) -> Result<(), GeoError> {
-    make_sliders(c, rows, row, std::slice::from_ref(&point.slider))?;
-    let Some(slider) = rows[row - 1].sliders.iter().find(|s| s.name == point.slider) else {
+    let Some((name, curve)) = &point.slider else { return Ok(()) };
+    make_sliders(c, rows, row, std::slice::from_ref(name))?;
+    let Some(slider) = rows[row - 1].sliders.iter().find(|s| &s.name == name) else {
         return Ok(());
     };
-    let spec = c.curve_parameter_slider(point.curve.domain.as_ref(), &point.curve.param);
+    let spec = c.curve_parameter_slider(curve.domain.as_ref(), &curve.param);
     let start =
         if spec.min < 1.0 && 1.0 < spec.max { 1.0 } else { f64::midpoint(spec.min, spec.max) };
     let id = slider.id;
