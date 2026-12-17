@@ -225,3 +225,16 @@ fn a_measure_of_a_point_built_in_the_row_shows_the_figure_value() {
     let r = eval(&mut s, 2, "d := Avstand(Midtpunkt(Linjestykke(A, B)), (0, 0))", CasMode::Exact);
     assert_eq!(answer(&r), "d = 3.807886553");
 }
+
+/// E64 (3): bare mål som er tall, får tallet fra figuren; et ja/nei-svar blir ikke `0`.
+#[test]
+fn a_yes_no_question_built_in_the_row_is_not_shown_as_a_number() {
+    let mut s = crate::common::ten_digits();
+    make(&mut s, "A = (1, 2)");
+    make(&mut s, "B = (2, 5)");
+    let r =
+        eval(&mut s, 1, "ErParallell(Linje(Midtpunkt(A, B), (0, 0)), Linje(A, B))", CasMode::Exact);
+    assert_ne!(answer(&r), "0");
+    let r = eval(&mut s, 2, "Areal(Mangekant(Midtpunkt(A, B), (0, 0), (1, 0)))", CasMode::Exact);
+    assert_eq!(answer(&r), "1.75");
+}
