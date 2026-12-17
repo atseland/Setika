@@ -38,9 +38,11 @@ appen henger. 136 og 156 ms ligger under. Sletting og flytting regner ut radene 
 slettede eller flyttede raden (`Last::realigned`), ikke alle.
 
 **Like svar.** `session/tests/cas_differential.rs` (Dice) kjører tilfeldige endringer (ny rad,
-omskriving, sletting, angre) og sammenligner hver gjennomgang med en full utregning;
-debug-bygg sammenligner i tillegg hver gjenbrukte gjennomgang (`memo::same_as_full`). Frø 40–1040
-er grønne på siste kode (1040–2040 før de to siste rettingene av `Above::carry`), og frø som har funnet feil, står fast (`seeds_that_found_errors_still_match`). Svarene
+omskriving, sletting, angre, flytting til rommet) og sammenligner hver gjennomgang med en full
+utregning; debug-bygg sammenligner i tillegg hver gjenbrukte gjennomgang (`memo::same_as_full`,
+panikk ved avvik). e2e (`e2e:files`, `smoke`) og `e2e:app` bygger motoren uten `--release`, så
+sjekken er på der; webappen og release-bygget har den ikke. Frø 40–1040 er grønne på siste kode,
+og frø som har funnet feil, står fast (`seeds_that_found_errors_still_match`). Svarene
 på den store fila og tre kjeder (116 filer fra `--svar`, med omskriving, rettet gjetning,
 sletting og angring) er like før og etter sporet (målt med et skript utenfor repoet som bygger
 motoren fra `5bf9d7c6` mot grenen).
@@ -64,8 +66,16 @@ Det som ble gjort (testene står i `session/tests/cas_incremental.rs` der ikke a
 7. Flytting til rommet bruker tilbudet fra de huskede radene i stedet for å regne ut alle
    (`moving_a_row_to_space_does_not_redo_all_rows`). Codex F3 (11. desember) krevde en ny
    utregning fordi gjenbruken da ikke var sjekket; nå er den det (Dice, `same_as_full`, og
-   `cas_rows_unchanged` sammenligner tilbudet med en full utregning). Dice kjører ikke selve
-   flyttingen; den dekkes av testen over.
+   `cas_rows_unchanged` sammenligner tilbudet med en full utregning), og Dice flytter rader til
+   rommet som ett av stegene.
+8. Et navn på flere tegn som kommer, går eller endres, gjør radene der det står inni et ord
+   skitne: `axy` er `a*x*y` uten `ax` og `ax*y` med (`Reuse::clean`,
+   `a_name_that_comes_or_goes_splits_the_words_that_contain_it_again`). Ordet foran en parentes
+   prøves bare med lengdene navnene har (`above::Variables`,
+   `a_long_word_is_tried_only_with_the_lengths_of_the_names`).
+9. Innstillingene (eksakt/desimal, antall desimaler, vinkelenhet, språk, numerisk rad), Ny og
+   Åpne gir de samme svarene og det samme regnearket som en full utregning
+   (`settings_new_and_open_give_the_answers_of_a_full_evaluation`).
 
 Det som står igjen:
 
