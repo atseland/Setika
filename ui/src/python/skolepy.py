@@ -73,6 +73,14 @@ def warm_matplotlib():
         return
     import io
 
+    # Elevens filer (for eksempel en egen cycler.py fra en tidligere kjøring) skal ikke kunne bli en
+    # del av matplotlib: arbeidsmappen tas ut av sys.path, og elevens moduler ut av sys.modules.
+    # Neste kjøring importerer elevens moduler på nytt uansett (_forget_modules).
+    saved_path = list(sys.path)
+    sys.path[:] = [p for p in sys.path if p not in ("", ".") and not _in_workdir(p)]
+    for name, module in list(sys.modules.items()):
+        if _in_workdir(getattr(module, "__file__", None)):
+            del sys.modules[name]
     saved = sys.stdout, sys.stderr
     sys.stdout = sys.stderr = io.StringIO()
     try:
@@ -102,6 +110,15 @@ def warm_matplotlib():
                 matplotlib.rcdefaults()
     finally:
         sys.stdout, sys.stderr = saved
+        sys.path[:] = saved_path
+
+
+def _in_workdir(path):
+    """Ligger fila eller mappen i elevens arbeidsmappe?"""
+    if not isinstance(path, str) or path == "":
+        return False
+    path = os.path.abspath(path)
+    return path == WORKDIR or path.startswith(WORKDIR + "/")
 
 
 def _flush_figures(safe=False):
