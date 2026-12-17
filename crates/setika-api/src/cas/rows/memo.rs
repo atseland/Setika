@@ -112,7 +112,7 @@ impl Memo {
         let above = all.seen.map(|(before, end, corrected_from)| {
             let above = Above::new(rows, c, before, end, corrected_from);
             if let Some(last) = last_above.as_deref().filter(|_| settled) {
-                above.carry(last);
+                above.carry(last, c);
             }
             std::sync::Arc::new(above)
         });

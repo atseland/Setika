@@ -65,12 +65,21 @@ impl Above {
 
     /// Fører gjennomgangen etter alle radene sist videre som gjennomgangen før den siste nå:
     /// én rad er lagt til nederst, og radene over gir det samme som sist (`Memo::get`, E10).
-    pub(super) fn carry(&self, last: &Above) {
+    /// Trengte ingen rad den sist, tas det ene steget fra gjennomgangen før den siste, så en rad
+    /// uten objekt (`w := Sum(…)`) ikke bryter kjeden for raden etter. Steget tas med `c` slik
+    /// den er nå: ingen gamle objekter er endret, bare den nye raden er lagt til under.
+    pub(super) fn carry(&self, last: &Above, c: &Construction) {
         let one_more = self.rows.len() == last.rows.len() + 1
             && self.rows.get(..last.rows.len()) == Some(last.rows.as_slice());
-        if one_more && let Some(state) = last.walk_end.get() {
-            let _ = self.walk_before_last.set(state.clone());
+        if !one_more {
+            return;
         }
+        let end = match (last.walk_end.get(), last.walk_before_last.get()) {
+            (Some(end), _) => end.clone(),
+            (None, Some(before)) => before.next(last.before_last.clone(), &last.rows, c),
+            (None, None) => return,
+        };
+        let _ = self.walk_before_last.set(end);
     }
 
     /// Gjennomgangen av radene over rad `row` ([`Above::locals`]): husket, eller bygget nå når

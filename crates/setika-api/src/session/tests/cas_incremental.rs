@@ -290,6 +290,8 @@ fn a_reference_looks_up_only_the_row_it_names() {
 
 /// Prøven på om en rad som ikke vises, mangler navn, holder ikke regnearket i takt. Før tolket
 /// den alle formlene i regnearket for hver ny rad (ytelse.md, post 5).
+// Telleren i setika-geo finnes bare i debug.
+#[cfg(debug_assertions)]
 #[test]
 fn trying_out_a_row_does_not_settle_the_sheet() {
     use crate::cas::rows::undefined_in;
@@ -325,4 +327,20 @@ fn moving_a_row_to_space_does_not_redo_all_rows() {
     // Bare raden i 3D, to ganger: prøven på om den passer der, og den første utregningen der.
     assert_eq!(FULL_ROWS.get(), 2);
     assert_eq!(answers(&s), ["a = 3", "b = 4", "c = 7", "2"]);
+}
+
+/// En rad uten objekt (`w := Sum(…)`) bryter ikke kjeden: raden etter den fører gjennomgangen av
+/// radene over videre i stedet for å gå gjennom alle (E10).
+#[test]
+fn a_row_without_an_object_does_not_break_the_walk_for_the_next() {
+    use crate::cas::rows::source::FULL_WALKS;
+    let mut s = session(&["a := 3", "M := (1, 2)", "1 + 1", "k := 4"]);
+    add(&mut s, "h(x) := k x^2");
+    add(&mut s, "w := Sum(j; j, 1, 10)");
+    add(&mut s, "v := 2");
+    FULL_WALKS.set(0);
+    add(&mut s, "w + 1");
+    add(&mut s, "g(x) := v x");
+    assert_eq!(FULL_WALKS.get(), 0);
+    assert_eq!(answers(&s)[7..], ["56", "g(x) = 2*x"]);
 }
