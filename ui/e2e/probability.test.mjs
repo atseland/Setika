@@ -118,7 +118,7 @@ describe("Sannsynlighet", () => {
     );
     for (let i = 0; i < 3; i++) await t.page.keyboard.press("ArrowDown");
     assert.equal(
-      await t.page.evaluate(() => document.activeElement?.textContent?.trim()),
+      await t.page.evaluate(() => document.activeElement?.textContent.trim()),
       "Normalfordeling",
     );
     await t.page.keyboard.press("Enter");

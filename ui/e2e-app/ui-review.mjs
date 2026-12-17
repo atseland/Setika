@@ -268,7 +268,7 @@ async function extraSet(names, casTab) {
     await chooseDistribution("Normalfordeling");
     await b.pause(300);
     const chosen = await b.execute(() =>
-      document.querySelector("#probability-distribution")?.textContent?.trim(),
+      document.querySelector("#probability-distribution")?.textContent.trim(),
     );
     if (chosen !== "Normalfordeling") throw new Error(`fordelingen er «${chosen}», ikke normal`);
     await settle();
