@@ -17,17 +17,23 @@ export function alive(pid) {
   }
 }
 
-/** Er `pid` fortsatt VoiceOver-programmet, og eid av oss? Beskytter mot gjenbrukte PID-er. */
+/**
+ * Er `pid` fortsatt VoiceOver-programmet, og eid av oss? Beskytter mot gjenbrukte PID-er. `ps`
+ * svarer 1 når prosessen ikke finnes; feiler den på annen måte, kastes det, så en kontrollfeil ikke
+ * leses som «VoiceOver er stoppet» og PID-filen slettes mens VoiceOver kjører (E67).
+ */
 export function isVoiceOver(pid) {
+  let out;
   try {
-    const out = execFileSync("ps", ["-o", "uid=,comm=", "-p", String(pid)], {
+    out = execFileSync("ps", ["-o", "uid=,comm=", "-p", String(pid)], {
       encoding: "utf8",
     }).trim();
-    const m = out.match(/^(\d+)\s+(.*)$/);
-    return !!m && Number(m[1]) === process.getuid() && m[2].endsWith(VOICEOVER_SUFFIX);
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.status === 1) return false;
+    throw new Error(`ps feilet: ${error?.message ?? error}`);
   }
+  const m = out.match(/^(\d+)\s+(.*)$/);
+  return !!m && Number(m[1]) === process.getuid() && m[2].endsWith(VOICEOVER_SUFFIX);
 }
 
 /** Starttidspunktet til prosessen (ps lstart), brukt for å kjenne igjen akkurat den vi startet. */
