@@ -646,9 +646,15 @@ pub struct Rounding {
     pub digits: u8,
 }
 
+impl Rounding {
+    /// Standarden i hele appen: tre desimaler (brukerens valg 2026-12-15, D331 for Sannsynlighet og
+    /// Regneark). Den eneste kilden: et nytt dokument, en fil uten `rounding` og appens valg bruker den.
+    pub const DEFAULT: Rounding = Rounding { mode: RoundingMode::Decimals, digits: 3 };
+}
+
 impl Default for Rounding {
     fn default() -> Self {
-        Rounding { mode: RoundingMode::default(), digits: 2 }
+        Self::DEFAULT
     }
 }
 

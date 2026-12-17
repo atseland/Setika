@@ -200,11 +200,11 @@ fn spreadsheet_statistics_and_table_follow_the_documents_rounding() {
     let mut settings = rpc(&mut h, "view_state", json!({}))["settings"].clone();
     settings["rounding"] = json!({ "mode": "decimals", "digits": 2 });
     rpc(&mut h, "set_settings", json!({ "settings": settings }));
-    // Celler uten eget format følger ikke avrundingen av svar (E38, F5): regnearket har egne
-    // desimalknapper. Statistikk og tabeller under følger den.
-    assert_eq!(cell(&mut h, "A1"), "0.3333333333");
+    // Celler uten eget format følger avrundingen, som resten av appen (D331); statistikk og
+    // tabeller under gjør det samme.
+    assert_eq!(cell(&mut h, "A1"), "0.33");
     let view = rpc(&mut h, "sheet_view", json!({ "row": 0, "rows": 3, "col": 0, "cols": 1 }));
-    assert_eq!(view["cells"][0]["text"], "0.3333333333", "{view}");
+    assert_eq!(view["cells"][0]["text"], "0.33", "{view}");
     // Verdiene som kopieres, beholder presisjonen og kan leses tilbake.
     let copied = rpc(&mut h, "sheet_copy", json!({ "range": "A1:A2", "inputs": false }));
     assert_eq!(copied, "0.3333333333\n2.5e-12");

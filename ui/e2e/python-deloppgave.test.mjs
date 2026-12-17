@@ -61,6 +61,27 @@ test("kjør, endre, kjør på nytt: utskriften hører til koden, også i PDF-en"
   assert.match(text, /så/);
 });
 
+// T26: eksempelet som vises i et nytt dokument, er ikke lagret før eleven skriver noe. Kjøres det
+// uendret, skal utskriften lagres under programmet, ikke kastes med «programmet er borte».
+test("eksempelet kjørt uendret: utskriften lagres, uten varsel om at programmet er borte", async () => {
+  assert.equal((await stored(null)).text, "");
+  await app.run();
+  await app.answerField().waitFor({ timeout: 120_000 });
+  await app.answerField().fill("Ada");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await app.until(async () => (await stored(null)).ran, "utskriften lagret uten deloppgave");
+  assert.match((await stored(null)).text, /matplotlib/);
+  await app.idle();
+  assert.equal(
+    await page()
+      .locator(".toast")
+      .filter({ hasText: /programmet er borte/ })
+      .count(),
+    0,
+  );
+});
+
 test("en feil som utskrift: feilmeldingen står i besvarelsen", async () => {
   await picker().selectOption("a");
   await app.setCode("print(1/0)");

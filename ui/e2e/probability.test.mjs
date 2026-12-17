@@ -30,9 +30,13 @@ describe("Sannsynlighet", () => {
     await t.idle();
   };
   const stored = () => t.rpc("probability_settings");
+  /** Fordelingsvelgeren: en knapp som åpner appens meny (T30). */
+  const picker = () => panel().locator("#probability-distribution");
+  const menu = () => t.page.getByRole("menu", { name: "Fordeling" });
   const choose = async (name) => {
     await t.idle();
-    await panel().getByLabel("Fordeling", { exact: true }).selectOption(name);
+    await picker().click();
+    await menu().getByRole("menuitemradio", { name, exact: true }).click();
     await t.idle();
   };
   const mode = async (name) => {
@@ -46,7 +50,6 @@ describe("Sannsynlighet", () => {
 
   it("gir fordelingene navn på samme form på alle språk", async () => {
     await open();
-    const select = t.page.locator("#probability-distribution");
     const names = {
       nb: [
         "Binomisk fordeling",
@@ -82,8 +85,58 @@ describe("Sannsynlighet", () => {
     for (const [language, expected] of Object.entries(names)) {
       await t.language(language);
       await t.idle();
-      assert.deepEqual(await select.locator("option").allInnerTexts(), expected, language);
+      // Panelets navn følger språket; velgeren har samme id på alle.
+      await t.page.locator("#probability-distribution").click();
+      const items = t.page.getByRole("menu").getByRole("menuitemradio");
+      assert.deepEqual(
+        (await items.allInnerTexts()).map((text) => text.replace("✓", "").trim()),
+        expected,
+        language,
+      );
+      await t.page.keyboard.press("Escape");
+      await menu().waitFor({ state: "detached" });
     }
+  });
+
+  it("fordelingsvelgeren: grupper, valgt fordeling og tastatur (T30)", async () => {
+    await open();
+    assert.equal(await picker().getAttribute("aria-haspopup"), "menu");
+    assert.match(await picker().innerText(), /Binomisk fordeling/);
+    // Med tastaturet: Enter åpner, pil ned flytter, Enter velger, og fokus går tilbake til knappen.
+    await picker().focus();
+    await t.page.keyboard.press("Enter");
+    await menu().waitFor();
+    assert.equal(await picker().getAttribute("aria-expanded"), "true");
+    const discrete = menu().getByRole("group", { name: "Diskret" });
+    const continuous = menu().getByRole("group", { name: "Kontinuerlig" });
+    assert.equal(await discrete.getByRole("menuitemradio").count(), 3);
+    assert.equal(await continuous.getByRole("menuitemradio").count(), 5);
+    assert.equal(
+      await discrete
+        .getByRole("menuitemradio", { name: "Binomisk fordeling" })
+        .getAttribute("aria-checked"),
+      "true",
+    );
+    for (let i = 0; i < 3; i++) await t.page.keyboard.press("ArrowDown");
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.textContent.trim()),
+      "Normalfordeling",
+    );
+    await t.page.keyboard.press("Enter");
+    await menu().waitFor({ state: "detached" });
+    await t.until(async () => (await stored()).distribution === "normal", "normal valgt");
+    assert.match(await picker().innerText(), /Normalfordeling/);
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.id),
+      "probability-distribution",
+    );
+    // Esc lukker uten å endre valget.
+    await t.page.keyboard.press("Enter");
+    await menu().waitFor();
+    await t.page.keyboard.press("Escape");
+    await menu().waitFor({ state: "detached" });
+    assert.equal((await stored()).distribution, "normal");
+    assert.equal(await picker().getAttribute("aria-expanded"), "false");
   });
 
   it("binomisk: P(X ≤ 3) med n = 10 og p = 0.5", async () => {
@@ -117,7 +170,7 @@ describe("Sannsynlighet", () => {
 
   it("normal: P(-1.96 ≤ Z ≤ 1.96) og den inverse", async () => {
     await open();
-    await choose("normal");
+    await choose("Normalfordeling");
     await mode("P(a ≤ X ≤ b)");
     await enter("Nedre grense a", "-1.96");
     await enter("Øvre grense b", "1.96");
@@ -191,7 +244,7 @@ describe("Sannsynlighet", () => {
 
   it("lagrer panelet i dokumentet", async () => {
     await open();
-    await choose("poisson");
+    await choose("Poissonfordeling");
     await enter("λ", "3");
     await enter("Øvre grense b", "4");
     await shows("P(X ≤ 4) ≈ 0.815");
@@ -236,7 +289,7 @@ describe("Sannsynlighet", () => {
     await field("Krysstabell, én rad per linje").fill("10 20\n20 10");
     await panel().getByRole("button", { name: "Utfør testen" }).click();
     await panel().getByText("Det er en sammenheng mellom variablene").waitFor();
-    assert.equal(await panel().locator("[data-result=statistic]").textContent(), "6.6667");
+    assert.equal(await panel().locator("[data-result=statistic]").textContent(), "6.667");
     assert.equal(await panel().locator(".probability-expected td").count(), 4);
     await t.until(async () => (await stored()).test.kind === "chiIndependence", "lagringen");
   });

@@ -205,6 +205,44 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     );
   });
 
+  it("viser forslagene på én linje, med hjelp fra F1 og infoknappen (T2)", async () => {
+    await suggest(input(), "Midt");
+    const first = options().first();
+    // Bare navnet og formen, uten type og beskrivelse: én linje.
+    assert.match(await first.textContent(), /^Midtpunkt\(/);
+    const box = await first.boundingBox();
+    assert.ok(box && box.height < 48, `én linje, ${box?.height}px`);
+    // Infoknappen er ingen tabulatorstopp og er skjult for skjermleseren.
+    const info = first.locator(".completion-info");
+    assert.equal(await info.evaluate((e) => e.tabIndex), -1);
+    assert.equal(await info.getAttribute("aria-hidden"), "true");
+
+    // F1 med listen framme åpner hjelpen for det valgte forslaget, ikke for teksten i feltet.
+    await input().press("F1");
+    await help().getByRole("heading", { name: "Midtpunkt", level: 3 }).last().waitFor();
+    await t.page.keyboard.press("Escape");
+    await help().waitFor({ state: "detached" });
+    assert.equal(await input().evaluate((f) => f === document.activeElement), true);
+    assert.equal(await list().isHidden(), true);
+    await value(input(), "Midt");
+
+    // Musen bruker infoknappen; feltet beholder teksten.
+    await input().fill("");
+    await suggest(input(), "Midt");
+    await options().first().hover();
+    await options().first().locator(".completion-info").click();
+    await help().getByRole("heading", { name: "Midtpunkt", level: 3 }).last().waitFor();
+    await t.page.keyboard.press("Escape");
+    await help().waitFor({ state: "detached" });
+    await value(input(), "Midt");
+
+    // Egne navn har ingen hjelpeside og dermed ingen infoknapp.
+    await input().fill("");
+    await t.type("radien := 3");
+    await suggest(input(), "radi");
+    assert.equal(await options().first().locator(".completion-info").count(), 0);
+  });
+
   it("åpner hjelpen for kommandoen under markøren med F1", async () => {
     await input().fill("Sirkel(A, B)");
     await input().evaluate((f) => {

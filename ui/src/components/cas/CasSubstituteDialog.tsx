@@ -18,7 +18,7 @@ export default function CasSubstituteDialog(props: {
   }
 
   return (
-    <Dialog title={t("cas.substitute.title")} onCancel={props.onCancel}>
+    <Dialog title={t("cas.substitute.title")} onCancel={props.onCancel} closable>
       <form class="cas-substitute" onSubmit={submit}>
         <label>
           {t("cas.substitute.variable")}

@@ -41,7 +41,7 @@ export default function SettingsExport(props: { onClose: () => void }) {
   const copy = () => (space() ? copy3dImage(scale(), transparent()) : copyImage(request()));
 
   return (
-    <Dialog title={t("export.title")} onCancel={props.onClose}>
+    <Dialog title={t("export.title")} onCancel={props.onClose} closable>
       <div class="wide-form">
         <fieldset class="export-group">
           <legend>{t("export.image")}</legend>

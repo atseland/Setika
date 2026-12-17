@@ -166,7 +166,7 @@ export default function AdjustFigure(props: {
   const title = () =>
     letter ? t("answers.adjustTitle", { letter }) : t("answers.adjustTitleFirst");
   return (
-    <Dialog title={title()} onCancel={() => props.onClose()} class="answer-adjust">
+    <Dialog title={title()} onCancel={() => props.onClose()} closable class="answer-adjust">
       <div
         class="answer-adjust-view"
         role="img"

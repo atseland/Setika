@@ -422,6 +422,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     ];
     const typed = ["Skoleår", "år", "Antall", "personer"];
     const values = () => Promise.all(names.map((name) => field(name).inputValue()));
+    // Forslagene kommer fra motoren etter at panelet åpnes; skrives det før de er kommet, kan
+    // forslaget settes inn foran det eleven skrev («ÅrSkoleår»).
+    await t.until(async () => (await field(names[0]).inputValue()) === "År", "forslag");
     for (const [i, name] of names.entries()) await field(name).fill(typed[i]);
     await options.getByRole("button", { name: "Bruk" }).click();
     await t.page.getByText("Kontroller merkingen.").waitFor();

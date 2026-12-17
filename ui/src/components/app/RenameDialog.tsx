@@ -30,6 +30,7 @@ export default function RenameDialog(props: { id: number; onClose: () => void })
       title={t("rename.title", { name: before })}
       subtitle={object && <Formula latex={object.latex} text={object.text} />}
       onCancel={props.onClose}
+      closable
     >
       <form onSubmit={(event) => void apply(event).catch(fail)}>
         <label class="field-row">

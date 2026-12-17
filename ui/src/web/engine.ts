@@ -21,6 +21,7 @@ import {
 } from "./files";
 import {
   adoptCopy,
+  copiesWritten,
   dropCopy,
   hideCopy,
   moveCopy,
@@ -29,6 +30,7 @@ import {
   openTab,
   type Stored,
   storeCopy,
+  storeFailures,
 } from "./persist";
 import {
   ENGINE_NOT_RESTARTED,
@@ -294,6 +296,22 @@ export async function webDownloadDocument(): Promise<string | null> {
   }
   download({ name, bytes: written.bytes });
   return name;
+}
+
+/**
+ * Ta en kopi av dokumentet nå og vent til den er skrevet i nettleseren, så en omlasting henter fram
+ * alt (T31). `false` når kopien ikke kan stoles på: den lot seg ikke ta eller skrive, eller en kopi
+ * en ny motor ikke fikk bygd opp, venter på eleven.
+ */
+export async function webCopyNow(): Promise<boolean> {
+  // En funksjon, så sjekken leses på nytt etter ventingen: en ny motor kan ha satt dem imens.
+  const trusted = () => tab !== "" && rescued === null && !unmoved;
+  if (!trusted()) return false;
+  const failed = storeFailures();
+  const { reply } = await send("web_copy", "{}");
+  if ((JSON.parse(reply) as { ok?: boolean }).ok !== true) return false;
+  await copiesWritten();
+  return storeFailures() === failed && trusted();
 }
 
 /** Forkast en forlatt kopi: den tilbys ikke mer, og slettes når den er for gammel (`persist.ts`). */

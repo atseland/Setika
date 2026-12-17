@@ -493,8 +493,27 @@ export async function moveCopy(
   });
 }
 
-async function drain() {
-  if (writing) return;
+/** Skrivingen som pågår (`drain`), så `copiesWritten` kan vente på den. */
+let draining: Promise<void> = Promise.resolve();
+/** Antall skrivinger som har feilet (fullt lager); den som venter på en kopi, ser om tallet økte. */
+let failures = 0;
+export const storeFailures = () => failures;
+
+/** Venter til alle kopiene som er bedt skrevet, er skrevet (eller har feilet, `storeFailures`). */
+export async function copiesWritten(): Promise<void> {
+  while (writing || waiting.size > 0) {
+    if (!writing) void drain();
+    await draining;
+  }
+}
+
+function drain(): Promise<void> {
+  if (writing) return draining;
+  draining = drainAll();
+  return draining;
+}
+
+async function drainAll() {
   writing = true;
   try {
     while (waiting.size > 0) {
@@ -507,6 +526,7 @@ async function drain() {
           unstale(record.tab);
         }
       } catch (reason) {
+        failures++;
         failure(reason);
       }
     }

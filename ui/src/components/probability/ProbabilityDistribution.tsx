@@ -8,7 +8,6 @@ import { arrowNav } from "../../shared/focus";
 import { errorText, t, type Key } from "../../i18n";
 import {
   commit,
-  DISTRIBUTIONS,
   MODES,
   preview,
   probabilityApi,
@@ -27,10 +26,20 @@ import {
 } from "../../probability/probability";
 import { change as apply, fail, revision } from "../../state";
 import { inform } from "../../state/toast";
+import ContextMenu from "../common/ContextMenu";
 import ProbabilityChart from "./ProbabilityChart";
 import ProbabilitySwitch from "./ProbabilitySwitch";
 import ProbabilityTable from "./ProbabilityTable";
 import { ariaBool } from "../../shared/aria";
+
+/** Fordelingene i velgeren, i to grupper (T30). Hver fordeling står i nøyaktig én gruppe. */
+const DISTRIBUTION_GROUPS: { name: "discrete" | "continuous"; items: Distribution[] }[] = [
+  { name: "discrete", items: ["binomial", "hypergeometric", "poisson"] },
+  {
+    name: "continuous",
+    items: ["normal", "uniform", "exponential", "studentT", "chiSquared"],
+  },
+];
 
 const MODE_LABEL: Record<Mode, string> = {
   left: "P(X ≤ b)",
@@ -111,6 +120,8 @@ export default function ProbabilityDistribution() {
     commit(next);
   }
 
+  /** Hvor fordelingsmenyen står; `undefined` når den er lukket. */
+  const [menuAt, setMenuAt] = createSignal<{ x: number; y: number }>();
   const choose = (distribution: Distribution) =>
     change({ ...s(), distribution, a: "", b: "", normalApproximation: false });
 
@@ -309,28 +320,51 @@ export default function ProbabilityDistribution() {
         <ProbabilitySwitch />
         <div class="probability-body rullesignal">
           <div class="ss-seksjon">
-            <label class="visually-hidden" for="probability-distribution">
+            <span class="visually-hidden" id="probability-distribution-label">
               {t("probability.distribution")}
-            </label>
+            </span>
             <span class="velg">
-              <select
+              <button
+                type="button"
                 id="probability-distribution"
                 class="felt tekst probability-select"
-                value={s().distribution}
-                onChange={(e) => choose(e.currentTarget.value as Distribution)}
+                aria-haspopup="menu"
+                aria-expanded={ariaBool(menuAt() !== undefined)}
+                aria-labelledby="probability-distribution-label probability-distribution-value"
+                onClick={(e) => {
+                  e.currentTarget.focus();
+                  const box = e.currentTarget.getBoundingClientRect();
+                  setMenuAt({ x: box.left, y: box.bottom + 4 });
+                }}
               >
-                <For each={DISTRIBUTIONS}>
-                  {(id) => (
-                    <option value={id} selected={id === s().distribution}>
-                      {t(`probability.distribution.${id}`)}
-                    </option>
-                  )}
-                </For>
-              </select>
+                <span id="probability-distribution-value">
+                  {t(`probability.distribution.${s().distribution}`)}
+                </span>
+              </button>
               <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m6 9 6 6 6-6" />
               </svg>
             </span>
+            <Show when={menuAt()}>
+              {(at) => (
+                <ContextMenu
+                  x={at().x}
+                  y={at().y}
+                  label={t("probability.distribution")}
+                  onClose={() => setMenuAt(undefined)}
+                  sections={DISTRIBUTION_GROUPS.map((group) => ({
+                    heading: t(`probability.group.${group.name}`),
+                    items: group.items.map((id) => ({
+                      label: t(`probability.distribution.${id}`),
+                      checked: id === s().distribution,
+                      run: () => {
+                        if (id !== s().distribution) choose(id);
+                      },
+                    })),
+                  }))}
+                />
+              )}
+            </Show>
             <For keyed={false} each={params()}>
               {(p) => {
                 const text = createMemo(() => parameterText(p()));

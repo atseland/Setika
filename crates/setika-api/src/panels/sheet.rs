@@ -161,6 +161,12 @@ fn used_part(sheet: &Sheet, range: CellRange) -> Vec<CellRef> {
     sheet.cells().filter(|c| range.contains(*c)).collect()
 }
 
+/// Teksten cellen viser: cellens eget format, ellers dokumentets avrunding (D331). Må kalles innenfor
+/// `format_scope`.
+pub(crate) fn shown_text(sheet: &Sheet, c: CellRef) -> String {
+    sheet.display_with(c, crate::format::precision())
+}
+
 fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
     let format = sheet.format(c);
     CellDto {
@@ -174,8 +180,9 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
             }
             _ => sheet.input(c).to_owned(),
         },
-        // Cellens eget format (Format-knappene), ikke dokumentets avrunding av svar (E38, F5).
-        text: sheet.display_text(c),
+        // Cellens eget format (Format-knappene); uten det dokumentets avrunding, tre desimaler som
+        // standard som resten av appen (D331).
+        text: shown_text(sheet, c),
         kind: match sheet.value(c) {
             CellValue::Empty => CellKind::Empty,
             CellValue::Number(_) => CellKind::Number,

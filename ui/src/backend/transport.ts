@@ -84,6 +84,9 @@ export const webDownloaded = () => busy === 0 && (loaded?.webDownloaded() ?? fal
 export const webUnconfirmed = (value: boolean) => loaded?.webUnconfirmed(value);
 /** Webappen: last ned dokumentet uten å lagre. Filnavnet, eller `null` når det ikke gikk. */
 export const downloadCopy = async () => (await loaded?.webDownloadDocument()) ?? null;
+/** Webappen: ta en kopi nå og vent til den er skrevet, før siden lastes på nytt. `false` når den
+ * ikke kan stoles på (T31). */
+export const copyBeforeReload = async () => (await loaded?.webCopyNow()) ?? false;
 
 /** `handler` kalles med grunnen når en ny motor i webappen ikke kunne bygge opp kopien. */
 export const onEngineRescue = (handler: (reason: string) => void) =>

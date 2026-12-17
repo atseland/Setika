@@ -9,9 +9,13 @@ export default function Dialog(props: {
   title: string;
   /** Vises under tittelen, f.eks. formelen dialogen gjelder. */
   subtitle?: JSX.Element;
-  /** Uten `onCancel` må brukeren velge en av knappene. */
+  /** Esc og lukkeknappen. Uten `onCancel` må brukeren velge en av knappene (heller ikke Esc). */
   onCancel?: () => void;
-  /** Viser en lukkeknapp ved tittelen (store dialoger; de små har bare knappene nederst). */
+  /** Lukkeknapp (×) ved tittelen, for dialoger som kan lukkes uten følger (Innstillinger, Eksporter).
+   * Dialoger som krever et svar («Ble filen lagret?», «Dokumentet er ikke lagret») har ingen; Esc
+   * gir der det trygge svaret (`onCancel`). Brukerens valg 2026-12-17, D334. */
+  closable?: boolean;
+  /** Navnet lukkeknappen leses som, når «Lukk dialogen» er for lite (`closable` er da underforstått). */
   closeLabel?: string;
   /** `ramme`: Innstillinger og Kommandohjelp, der innholdet har egne felt uten dialogens polstring. */
   size?: "ramme";
@@ -22,9 +26,17 @@ export default function Dialog(props: {
   let dialog!: HTMLDialogElement;
   const before = document.activeElement;
   let leaving = false;
+  let closer: HTMLButtonElement | undefined;
   const titleId = createUniqueId();
   onSettled(() => {
     dialog.showModal();
+    // Lukkeknappen står først, men fokus skal til dialogens første felt eller knapp, som før.
+    if (closer && document.activeElement === closer) {
+      const focusable = dialog.querySelectorAll<HTMLElement>(
+        "input, select, textarea, button, a[href], [tabindex]:not([tabindex='-1'])",
+      );
+      [...focusable].find((el) => el !== closer && !el.matches(":disabled"))?.focus();
+    }
     return () => {
       leaving = true;
       dialog.close();
@@ -68,11 +80,12 @@ export default function Dialog(props: {
           <h2 id={titleId}>{props.title}</h2>
           {props.subtitle && <div class="dialog-subtitle">{props.subtitle}</div>}
         </div>
-        <Show when={props.closeLabel && props.onCancel}>
+        <Show when={(props.closable || props.closeLabel) && props.onCancel}>
           <button
+            ref={closer}
             type="button"
             class="ikonknapp"
-            aria-label={props.closeLabel}
+            aria-label={props.closeLabel ?? t("dialog.close")}
             title={t("common.close")}
             onClick={() => props.onCancel?.()}
           >

@@ -13,6 +13,7 @@ import { documentState, fail, followTasks, holdDrawing, pauseAll, refresh } from
 import { inform, warnUser } from "../state/toast";
 import { carriesFiles, droppedDocument, type Dropped, pickOpenDocument } from "../web/files";
 import {
+  copyBeforeReload,
   downloadCopy,
   EngineFailure,
   EngineUnavailable,
@@ -220,6 +221,28 @@ export async function downloadDocument() {
   }
 }
 
+/** Eleven har valgt å laste siden på nytt likevel; `beforeunload` spør da ikke (T31). */
+let reloadChosen = false;
+
+/**
+ * Webappen, fra varselet ved lukking (`CloseOfferDialog`): last siden på nytt likevel. Det eleven
+ * har skrevet, sendes, og en kopi tas og skrives i nettleseren før omlastingen, så den henter fram
+ * alt (`web/persist.ts`). Kan ikke kopien stoles på, blir siden stående med en melding. Dokumentet
+ * er fortsatt ikke lagret som fil, og angrehistorikken er borte.
+ */
+export async function reloadAnyway() {
+  try {
+    await settleEdits();
+    await flushView();
+    if (!(await copyBeforeReload())) return void warnUser(() => t("web.close.reloadFailed"));
+  } catch (reason) {
+    logError(reason);
+    return void warnUser(() => t("web.close.reloadFailed"));
+  }
+  reloadChosen = true;
+  location.reload();
+}
+
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
 export function replacing(action: () => Promise<unknown>) {
   const run = () =>
@@ -380,8 +403,10 @@ export const [closeOffer, setCloseOffer] = createSignal(false);
 // hen å lukke, er siden borte. Lukkes fanen, slettes kopien i nettleseren (`web/persist.ts`).
 // Har eleven lastet ned dokumentet slik det er nå («Last ned dokumentet»), går ingenting tapt, og
 // siden lukkes eller lastes på nytt uten spørsmål til neste endring (T31). Dokumentet er likevel ulagret.
+// Velger eleven «Last inn siden på nytt» i appens dialog, er kopien skrevet, og siden spør ikke (`reloadAnyway`).
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
+    if (reloadChosen) return;
     if (!(webUnsaved() || hasUnsentEdits() || untrack(documentDirty))) return;
     if (!hasUnsentEdits() && webDownloaded()) return;
     event.preventDefault();

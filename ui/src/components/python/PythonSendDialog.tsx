@@ -110,7 +110,7 @@ export default function PythonSendDialog(props: {
   }
 
   return (
-    <Dialog title={t("python.send.title", { n: props.n })} onCancel={props.onClose}>
+    <Dialog title={t("python.send.title", { n: props.n })} onCancel={props.onClose} closable>
       <form class="python-send" onSubmit={(event) => void send(event).catch(fail)}>
         <fieldset>
           <legend>{t("python.send.series")}</legend>

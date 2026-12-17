@@ -93,7 +93,7 @@ function Summary(props: { found: ExamSummary }) {
     [t("exam.dialogFocusLosses"), props.found.dialogFocusLosses],
   ];
   return (
-    <Dialog title={t("exam.summaryTitle")} onCancel={dismissSummary}>
+    <Dialog title={t("exam.summaryTitle")} onCancel={dismissSummary} closable>
       <div class="wide-form">
         <dl class="exam-summary">
           <For each={rows()}>

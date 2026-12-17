@@ -232,8 +232,8 @@ impl Session {
                     },
                     row: cell.row(),
                     col: cell.col(),
-                    // Som i regnearket: cellens eget format, ikke dokumentets avrunding av svar.
-                    text: data.display_text(cell),
+                    // Som i regnearket: cellens eget format, ellers dokumentets avrunding (D331).
+                    text: crate::panels::sheet::shown_text(data, cell),
                 })
                 .collect()
         });
