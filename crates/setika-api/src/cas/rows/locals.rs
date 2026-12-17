@@ -105,6 +105,17 @@ impl Locals {
         self.defined_in.get(name).copied()
     }
 
+    /// Raden som definerer `name`, eller for `f'` og `f''` raden som definerer funksjonen `f`: den
+    /// deriverte er definert sammen med `f` (D335), så `f'(x) = 0` er en likning og
+    /// `f'(x) := …` en ny definisjon av et navn som er tatt.
+    pub(crate) fn defined_or_derived_at(&self, name: &str) -> Option<usize> {
+        self.defined_at(name).or_else(|| {
+            let base = name.trim_end_matches('\'');
+            let derived = base.len() < name.len() && self.get(base) == Some(&true);
+            derived.then(|| self.defined_at(base)).flatten()
+        })
+    }
+
     /// Hører objektet `name` til raden selv eller en rad under? Da er navnet ikke definert over.
     pub(crate) fn is_below(&self, name: &str) -> bool {
         self.below.contains(name)
@@ -119,7 +130,7 @@ impl Locals {
     /// som definerer det. En følge delt over flere rader er én definisjon (R-d).
     pub(super) fn redefinition(&self, saved: &Row, expr: &Expr) -> Option<(String, usize)> {
         let (name, _) = defines(&saved.input, saved.mode, expr)?;
-        let at = self.defined_at(name)?;
+        let at = self.defined_or_derived_at(name)?;
         let sequence = sequences::classify(&saved.input, saved.mode, expr).is_some();
         (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
     }

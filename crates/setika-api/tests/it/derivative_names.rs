@@ -1,0 +1,118 @@
+//! D335 (T9): grafen til `f'(x)` heter `f'` og er den deriverte av `f`, også etter redigering,
+//! nytt navn, sletting og lagring.
+
+use setika_api::{ObjectPatch, Session};
+
+use crate::common::{answer, code, names, put, put_at, ten_digits};
+
+fn shown(s: &Session, row: usize) -> String {
+    s.cas_rows()[row - 1].result.first().map(|l| l.value.text.clone()).unwrap_or_default()
+}
+
+fn rename(s: &mut Session, name: &str, to: &str) -> setika_api::InputResult {
+    let id = crate::common::id(s, name);
+    let patch: ObjectPatch = serde_json::from_value(serde_json::json!({ "name": to })).unwrap();
+    s.update_objects(&[id], &patch)
+}
+
+#[test]
+fn the_graph_of_a_derivative_is_named_with_primes_and_follows_the_function() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := x^3 - 3x");
+    let d = put(&mut s, "f'(x)");
+    assert_eq!(answer(&d), "f'(x) = 3*x^2 - 3");
+    assert!(d.shown);
+    let dd = put(&mut s, "f''(x)");
+    assert_eq!(answer(&dd), "f''(x) = 6*x");
+    assert_eq!(names(&s), ["f", "f'", "f''"]);
+    // Bruk av `f'` betyr det samme som før.
+    assert_eq!(answer(&put(&mut s, "f'(2)")), "9");
+    assert_eq!(answer(&put(&mut s, "Løs(f'(x) = 0)")), "x = -1 ∨ x = 1");
+    assert_eq!(answer(&put(&mut s, "Bunnpunkt(f')")), "{(0, -3)}");
+    // `f` endres: `f'` følger.
+    put_at(&mut s, 1, "f(x) := x^2");
+    assert_eq!(shown(&s, 2), "f'(x) = 2*x");
+    assert_eq!(shown(&s, 3), "f''(x) = 2");
+    assert_eq!(shown(&s, 4), "4");
+}
+
+#[test]
+fn an_equation_with_a_derivative_is_not_a_new_definition() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := x^3 - 3x");
+    // Før: `f'(x) = 0` definerte en ny `f'` lik 0, og `Løs` ga alle tall.
+    let r = put(&mut s, "f'(x) = 0");
+    assert_eq!(answer(&r), "3*x^2 - 3 = 0");
+    assert!(!r.shown && r.defines.is_none());
+    assert_eq!(answer(&put(&mut s, "Løs($2)")), "x = -1 ∨ x = 1");
+    // `f'` er tatt av den deriverte av `f`.
+    assert_eq!(code(&put(&mut s, "f'(x) := 2x")), Some("cas.alreadyDefined"));
+    assert_eq!(code(&put(&mut s, "f' = 5")), Some("cas.nameTaken"));
+    // Grafen heter fortsatt `f'`.
+    assert_eq!(answer(&put(&mut s, "f'(x)")), "f'(x) = 3*x^2 - 3");
+    // Uten noen `f` er `y'` et vanlig navn.
+    let mut s = ten_digits();
+    assert_eq!(answer(&put(&mut s, "y'(x) := 2x")), "y'(x) = 2*x");
+    assert_eq!(answer(&put(&mut s, "y'(3)")), "6");
+}
+
+#[test]
+fn editing_the_row_gives_the_name_the_new_text_has() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := x^2");
+    put(&mut s, "f'(x)");
+    put(&mut s, "f'(2)");
+    put_at(&mut s, 2, "f''(x)");
+    assert_eq!(shown(&s, 2), "f''(x) = 2");
+    assert_eq!(names(&s), ["f", "f''"]);
+    // Ikke lenger den deriverte: navnet `f'` slippes, og `f'(2)` er fortsatt den deriverte.
+    put_at(&mut s, 2, "x^2 + 1");
+    assert_eq!(shown(&s, 2), "g(x) = x^2 + 1");
+    assert_eq!(shown(&s, 3), "4");
+    put_at(&mut s, 2, "f'(x)");
+    assert_eq!(shown(&s, 2), "f'(x) = 2*x");
+    // Slettet og skrevet på nytt.
+    assert!(s.cas_delete(2));
+    assert_eq!(names(&s), ["f"]);
+    assert_eq!(answer(&put(&mut s, "f'(x)")), "f'(x) = 2*x");
+    // En funksjon av t.
+    let mut s = ten_digits();
+    put(&mut s, "f(t) := t^2");
+    assert_eq!(answer(&put(&mut s, "f'(t)")), "f'(t) = 2*t");
+}
+
+#[test]
+fn a_new_name_for_the_function_renames_its_derivatives() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := x^2");
+    put(&mut s, "f'(x)");
+    put(&mut s, "f'(2)");
+    assert!(matches!(rename(&mut s, "f", "q"), setika_api::InputResult::Ok { .. }));
+    assert_eq!(names(&s), ["q", "q'"]);
+    assert_eq!(shown(&s, 2), "q'(x) = 2*x");
+    assert_eq!(shown(&s, 3), "4");
+    // Et annet objekt kan ikke ta navnet til den deriverte.
+    put(&mut s, "x^3");
+    let other = names(&s).last().cloned().unwrap();
+    let refused = rename(&mut s, &other, "q'");
+    assert!(matches!(refused, setika_api::InputResult::Error { .. }), "{refused:?}");
+    // Slettes funksjonen, går den deriverte med.
+    assert!(s.cas_delete(1));
+    assert!(!names(&s).iter().any(|n| n == "q'"));
+}
+
+#[test]
+fn the_derivative_survives_saving_and_loading() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := x^3 - 3x");
+    put(&mut s, "f'(x)");
+    put(&mut s, "f''(x)");
+    let mut loaded = Session::new();
+    loaded.load_document(&s.to_document().unwrap()).unwrap();
+    assert_eq!(names(&loaded), ["f", "f'", "f''"]);
+    assert_eq!(shown(&loaded, 2), "f'(x) = 3*x^2 - 3");
+    assert_eq!(shown(&loaded, 3), "f''(x) = 6*x");
+    put_at(&mut loaded, 1, "f(x) := x^4");
+    assert_eq!(shown(&loaded, 2), "f'(x) = 4*x^3");
+    assert_eq!(shown(&loaded, 3), "f''(x) = 12*x^2");
+}

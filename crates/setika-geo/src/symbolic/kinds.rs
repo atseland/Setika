@@ -231,11 +231,43 @@ pub(crate) fn result_parameter(
     Ok(if free.iter().any(|s| s == "x") { Some("x".to_owned()) } else { free.into_iter().next() })
 }
 
-/// Navnet `f'` for den deriverte av en navngitt funksjon.
-pub(crate) fn derivative_name(expr: &Expr) -> Option<String> {
+/// Navnet og definisjonen til den deriverte av en navngitt funksjon (D335): `Deriver(f)` heter
+/// `f'` og `Deriver(f; 2)` heter `f''`. `f'(x)` og `f''(x)` får de samme navnene og skrives om
+/// til `Deriver(f)` og `Deriver(f; 2)`, så objektet `f'` følger `f` uten å vise til seg selv.
+/// Om `f` er en funksjon av variabelen i kallet, avgjør den som bruker svaret.
+pub fn derivative_form(expr: &Expr) -> Option<(String, Expr)> {
+    // `f'` alene er det samme som `f'(x)`.
+    if let Expr::Symbol(name) = expr {
+        let call = Expr::Call { name: name.clone(), args: vec![Expr::symbol("x")] };
+        return derivative_form(&call).filter(|(_, d)| *d != call);
+    }
     let Expr::Call { name, args } = expr else { return None };
-    match (family(name), args.first()) {
-        (Some(Family::Derivative), Some(Expr::Symbol(f))) => Some(format!("{f}'")),
+    let primes = |order: usize, f: &str| format!("{f}{}", "'".repeat(order));
+    match (family(name), args.as_slice()) {
+        (Some(Family::Derivative), [Expr::Symbol(f), rest @ ..]) => {
+            let order = match rest {
+                [] | [Expr::Symbol(_)] => 1,
+                [n] | [Expr::Symbol(_), n] => {
+                    let n = setika_expr::sequence::int_literal(n)?;
+                    usize::try_from(n).ok().filter(|k| (1..=3).contains(k))?
+                }
+                _ => return None,
+            };
+            Some((primes(order, f), expr.clone()))
+        }
+        (None, [Expr::Symbol(_)]) if name.ends_with('\'') => {
+            let f = name.trim_end_matches('\'');
+            let order = name.len() - f.len();
+            let mut args = vec![Expr::Symbol(f.to_owned())];
+            if order > 1 {
+                args.push(Expr::int(i64::try_from(order).ok()?));
+            }
+            let call = Expr::Call {
+                name: commands::norwegian(Op::Cas(CasOp::Derivative)).to_owned(),
+                args,
+            };
+            (!f.is_empty()).then(|| (name.clone(), call))
+        }
         _ => None,
     }
 }

@@ -396,6 +396,6 @@ mod panic_tests;
 
 mod edit;
 mod state;
-pub(crate) use edit::{assign_number, free_number, image_source};
+pub(crate) use edit::{assign_number, claims_derivative, free_number, image_source};
 pub use state::{GeoObject, TextRow};
 pub(crate) use state::{State, literal, literal_value, normalize};

@@ -739,6 +739,11 @@ pub(crate) fn follows_text(
         return false;
     };
     // Navnet og `navn =` regnes ikke med; en delt forskrift står som en definisjon uten navn.
+    // `f'(x)` lagres som `Deriver(f)` i objektet `f'` (D335).
+    let derivative = symbolic::derivative_form(own.assigned_value().unwrap_or(own))
+        .filter(|(name, _)| *name == object.name)
+        .map(|(_, call)| call);
+    let own = derivative.as_ref().unwrap_or(own);
     let bare = |e: &Expr| match e {
         Expr::Assign { .. } => e.assigned_value().unwrap_or(e).clone(),
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == object.name) => {
