@@ -9,14 +9,23 @@ Gren `t3/fil-app-platform-fixes`, worktree `t3-9f7d5d1c-28f4071f18383ff5`, fra m
 - 7ab051c4 E36 (1): lagring uten endring skriver ikke på nytt (`storage/host.rs`), test `saving_without_changes_leaves_the_file_as_it_was`.
 - 28be8e67 E86 (1), (2), E89 (a), (b), E36 (7): `persist.ts`, `engine.ts`, `engine.worker.ts`. Tester i `ui/unit/web-persist.test.mjs` og `web.test.mjs`.
 
+- d47d7fb3 E38 (21), (22): `Host::document_file`, `launch::waiting_for`, `forget_launched` går gjennom køen. Test `after_recovery_only_another_file_is_opened` (setika-app). e2e:app 44/44.
+- 4e8e66c8 E73 (1), (2): `src-tauri/src/pdf.rs` (`stamp_dates`, `forget_in_recent` på Linux). Test-modul `dates`, `ui/e2e-app/pdf.test.mjs` sjekker dato og «Nylige filer». Linux på hermes 5/5 (`.git/linux-e2e/20261217-015734.log`).
+- 2a632591 E26 (5): `recovery.rs` (kopi uten låsfil bare fra død prosess, hengende lenke er lås). Test `a_copy_without_its_lock_file_is_taken_only_from_a_process_that_is_gone`.
+- 4c4987bc python-save F2-testen skrevet om (består, men skiller ikke rettingen fra gammel kode).
+- 28ed2b9e `ui/e2e-app/linux/kjor.sh` speiler med `rsync --delete` og .gitignore-filter (en rest fra et annet spor knakk bygget på hermes).
+- Flettet main (b2b46781, bare `kjoring/logg.md`). Workspace clippy og check rene, smoke:web 11/11.
+
 ## Pågår
-- e2e:web for web.test.mjs og web-lagring.test.mjs. Deretter E26, E38 (21), (22), E73 (1), (2).
+- Ingenting. Sluttrapport til PL.
 
 ## Avtaler med PL
-- Ingen ennå. Utelatt (eierskap): E60 F8 og «nytt navn under input()» ligger i `panels/python.rs` (spor `ui`). E36 (4) krever `backend/transport.ts`.
+- Utelatt (eierskap): E60 F8 og «nytt navn under input()» (`panels/python.rs`, spor `ui`), E36 (4) (`backend/transport.ts`), E26 (1) (krever at `RecoveryDialog.tsx` spør `recoverable()` igjen etter «Forkast»).
+- E26 (2) er bevisst (trygg retning), E26 (3) foreldet (Q22: lagring skriver over), E36 (5) er et UX-forslag.
 
 ## Forkastet
 - E89 (b): å skrive nye kopier over redningskopien når flyttingen feiler (ville slettet den eneste lagrede kopien).
+- E26 (1) bare i backend: `due()` er falsk mens `found` er satt, så autolagring ville stått.
 
 ## Neste
-- E26 i `setika-doc/src/recovery.rs`.
+- `cargo clean` etter rapporten.
