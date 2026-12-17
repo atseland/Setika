@@ -49,10 +49,11 @@ impl PointRow {
                 _ => return None,
             },
             _ if object.slider.is_some() => vec![object.value.as_number()?],
-            // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`) skriver parameteren,
-            // ikke koordinatene (E111).
+            // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`, `PunktPå(y = x + 1, t)`)
+            // skriver parameteren, ikke koordinatene (E111).
             Built::PointOnObject { param, .. } => vec![param],
             Built::PointOnImplicit { x, y, .. } => vec![x, y],
+            Built::Inline(ref def) => vec![def.point_parameter()?],
             _ => return None,
         };
         let written = setika_expr::parse(&row.input).ok()?;
@@ -64,7 +65,7 @@ impl PointRow {
         };
         let written = match (&object.definition, value) {
             (
-                Built::PointOnObject { .. } | Built::PointOnImplicit { .. },
+                Built::PointOnObject { .. } | Built::PointOnImplicit { .. } | Built::Inline(_),
                 Expr::Call { args, .. },
             ) => {
                 // Bare tall følger punktet: en parameter fra en glider (`PunktPå(c, a)`) eller en
@@ -76,7 +77,9 @@ impl PointRow {
                 }
                 parameters
             }
-            (Built::PointOnObject { .. } | Built::PointOnImplicit { .. }, _) => return None,
+            (Built::PointOnObject { .. } | Built::PointOnImplicit { .. } | Built::Inline(_), _) => {
+                return None;
+            }
             (_, Expr::Tuple(items)) => items.clone(),
             (_, other) => vec![other.clone()],
         };
@@ -134,20 +137,48 @@ mod tests {
             "C := PunktPå(f, 1)",
             "k: x^3 + y^3 = 9",
             "D := PunktPå(k, 2, 1)",
+            "P = (0, 0)",
+            "Q = (4, 0)",
+            "s = Linjestykke(P, Q)",
+            "E := PunktPå(s, 0.5)",
+            "F := PunktPå(y = x + 1, 2)",
+            "R = (5, 5)",
+            "x(A) + y(D) + x(F)",
+            "$15 * 2",
         ] {
             eval(&mut s, text);
         }
         let before = inputs(&s);
+        // Et punkt som ikke er et `PunktPå`-punkt, rører ikke radene til punktene på objekter.
+        drag(&mut s, "R", 6.0, 6.0);
+        assert_eq!(inputs(&s)[..13], before[..13]);
         drag(&mut s, "A", 0.0, 2.0);
         assert_eq!(inputs(&s)[1], "A := PunktPå(c, 1.57)");
         drag(&mut s, "C", 2.0, 4.0);
         assert_eq!(inputs(&s)[5], "C := PunktPå(f, 2)");
         drag(&mut s, "D", 0.0, 3.0);
+        // Ankeret på den implisitte kurven får også korte tall.
         let dragged = inputs(&s);
-        assert!(dragged[7].starts_with("D := PunktPå(k, "), "{}", dragged[7]);
+        let anchor = dragged[7].strip_prefix("D := PunktPå(k, ").unwrap().trim_end_matches(')');
         assert_ne!(dragged[7], before[7]);
+        for number in anchor.split(", ") {
+            assert!(number.split('.').nth(1).is_none_or(|d| d.len() <= 2), "{}", dragged[7]);
+        }
         drag(&mut s, "B", -1.0, 0.0);
-        assert_ne!(inputs(&s)[3], before[3]);
+        assert_eq!(inputs(&s)[3], "B := PunktPå(l, -1)");
+        drag(&mut s, "E", 1.0, 0.3);
+        assert_eq!(inputs(&s)[11], "E := PunktPå(s, 0.25)");
+        drag(&mut s, "F", 0.5, 1.5);
+        assert_eq!(inputs(&s)[12], "F := PunktPå(y = x + 1, 0.5)");
+        // Svarene etter draingen er de samme som en ny økt med de samme radene gir.
+        let answers = |s: &Session| -> Vec<_> {
+            s.cas_rows().into_iter().map(|r| r.output.map(|o| o.text)).collect()
+        };
+        let mut fresh = Session::new();
+        for text in inputs(&s) {
+            eval(&mut fresh, &text);
+        }
+        assert_eq!(answers(&fresh), answers(&s));
         // Raden står for det punktet viser: å kjøre den på nytt flytter det ikke.
         let at = s.construction().get(s.construction().find("A").unwrap()).unwrap().value.clone();
         let row = inputs(&s)[1].clone();
@@ -155,7 +186,7 @@ mod tests {
         let again =
             s.construction().get(s.construction().find("A").unwrap()).unwrap().value.clone();
         assert_eq!(at, again);
-        for _ in 0..4 {
+        for _ in 0..7 {
             s.undo();
         }
         assert_eq!(inputs(&s), before);

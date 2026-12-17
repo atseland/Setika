@@ -142,37 +142,48 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
     }
 }
 
-/// Stedet et punkt på `carrier` står med parameterne.
-type Place = fn(&State, ObjectId, &[f64]) -> Option<Point2>;
+/// Stedet punktet står med parameterne.
+type Place<'a> = Box<dyn Fn(&[f64]) -> Option<Point2> + 'a>;
 
-/// Rund av parameteren til punktet `id` på et objekt til færrest mulig desimaler (opptil 12) som
-/// holder punktet innenfor `tolerance` av der det står. Andre punkter står som de er.
+/// Rund av parameteren til punktet `id` på et objekt (også på en kurve skrevet rett inn) til
+/// færrest mulig desimaler (opptil 12) som holder punktet innenfor `tolerance` av der det står.
+/// Andre punkter står som de er.
 fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
     let Ok(object) = state.get(id) else { return };
-    let (exact, place): (Vec<f64>, Place) = match object.definition {
-        Definition::PointOnObject { param, .. } => {
-            (vec![param], |s, o, v| compute::point_on(s, o, v[0]))
+    let carrier = object.definition.object_parents().first().copied();
+    let state_ref: &State = state;
+    let (exact, place): (Vec<f64>, Place<'_>) = match (&object.definition, carrier) {
+        (Definition::PointOnObject { param, .. }, Some(o)) => {
+            (vec![*param], Box::new(move |v| compute::point_on(state_ref, o, v[0])))
         }
-        Definition::PointOnImplicit { x, y, .. } => {
-            (vec![x, y], |s, o, v| crate::graph::implicit_point(s, o, Point2::new(v[0], v[1])))
+        (Definition::PointOnImplicit { x, y, .. }, Some(o)) => (
+            vec![*x, *y],
+            Box::new(move |v| crate::graph::implicit_point(state_ref, o, Point2::new(v[0], v[1]))),
+        ),
+        (Definition::Inline(def), _) => {
+            let Some(t) = def.point_parameter() else { return };
+            let def = def.clone();
+            (vec![t], Box::new(move |v| crate::inline::place(state_ref, &def, v[0])))
         }
         _ => return,
     };
-    let Some(&carrier) = object.definition.object_parents().first() else { return };
-    let Some(at) = place(state, carrier, &exact) else { return };
-    let Some(rounded) = (0..=12).find_map(|digits| {
+    let Some(at) = place(&exact) else { return };
+    let rounded = (0..=12).find_map(|digits| {
         let scale = 10f64.powi(digits);
         let rounded: Vec<f64> = exact.iter().map(|v| (v * scale).round() / scale + 0.0).collect();
-        place(state, carrier, &rounded)
-            .filter(|p| (p.x - at.x).hypot(p.y - at.y) < tolerance)
-            .map(|_| rounded)
-    }) else {
-        return;
-    };
+        place(&rounded).filter(|p| (p.x - at.x).hypot(p.y - at.y) < tolerance).map(|_| rounded)
+    });
+    drop(place);
+    let Some(rounded) = rounded else { return };
     if let Ok(object) = state.get_mut(id) {
         match &mut object.definition {
             Definition::PointOnObject { param, .. } => *param = rounded[0],
             Definition::PointOnImplicit { x, y, .. } => (*x, *y) = (rounded[0], rounded[1]),
+            Definition::Inline(def) => {
+                if let Ok(t) = super::literal(rounded[0]) {
+                    *def = def.with_parameter(t);
+                }
+            }
             _ => {}
         }
     }
