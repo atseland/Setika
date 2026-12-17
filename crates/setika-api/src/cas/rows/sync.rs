@@ -93,11 +93,15 @@ pub(crate) fn set_shown(
 }
 
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
-/// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var, unntatt for rad `from`:
-/// den er skrevet om, og gir teksten et svar objektet ikke kan holde (en linje skrevet om til
-/// punktsummen `(1, 1, 1) + [1, 1, 1]`, E61 (9)), går objektet.
+/// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, Some(from), |_| true);
+    sync_where(c, rows, from, None, |_| true);
+}
+
+/// Som [`sync`] etter at eleven har skrevet om rad `row`. Gir den nye teksten et svar objektet ikke
+/// kan holde (en linje skrevet om til punktsummen `(1, 1, 1) + [1, 1, 1]`, E61 (9)), går objektet.
+pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize) {
+    sync_where(c, rows, row, Some(row), |_| true);
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
@@ -169,10 +173,8 @@ fn sync_where(
             // Den omskrevne raden gir et svar som ikke er et objekt. Mangler det bare navn, står
             // det gamle til eleven ber om glidere; hører raden til den andre flaten, står det til
             // raden er flyttet.
-            let fits = c.check_room(&expr).is_ok();
-            let no_object = |e: &GeoError| {
-                rewritten == Some(row) && fits && matches!(e, GeoError::InvalidExpression(_))
-            };
+            let fits = rewritten == Some(row) && c.check_room(&expr).is_ok();
+            let no_object = |e: &GeoError| fits && matches!(e, GeoError::InvalidExpression(_));
             if c.edit_input_all(&group, expr).is_err_and(|e| dropped || no_object(&e)) {
                 let _ = withdraw(c, rows, id);
                 rows[row - 1].graphics = None;

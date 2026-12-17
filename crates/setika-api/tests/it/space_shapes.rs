@@ -633,4 +633,12 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
     let mut fresh = crate::common::ten_digits_on(SurfaceKind::Space);
     put_at(&mut fresh, 1, "(1, 1, 1) + [1, 1, 1]");
     assert_eq!(kinds(&s), kinds(&fresh));
+    // En omskriving som gir en feil, beholder linjen til raden er rettet.
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
+    let CasResult::Ok { row } = s.cas_eval(1, "(1, 1, 1) + [1, 1]", CasMode::Exact) else {
+        panic!()
+    };
+    assert_eq!(code(&row), Some("space.planePoint"));
+    assert_eq!(kinds(&s), ["Line3"]);
 }
