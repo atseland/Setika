@@ -141,15 +141,19 @@ impl<'c> Groups<'c> {
         let Some((command, args)) = self.calls.get(&main) else { return Vec::new() };
         let symbol = Expr::symbol(object.name.clone());
         // Raden lager de andre løsningene bare når teksten er skrevet uten indeksen
-        // (`Skjæring(c, f)`); `Skjæring(c, f, 1)` lager én.
-        let written = self.first_input.get(&main).and_then(|input| {
-            let expr = setika_expr::parse(input).ok()?;
-            match expr.assigned_value().unwrap_or(&expr) {
-                Expr::Call { args, .. } => Some(args.len()),
-                _ => None,
-            }
-        });
-        let all_solutions = written.is_none_or(|n| n < args.len());
+        // (`Skjæring(c, f)`); `Skjæring(c, f, 1)` lager én. Teksten tolkes bare for et kall med
+        // indeks til slutt; ellers tolket hver forespørsel alle radene (E10).
+        let indexed = matches!(args.last(), Some(Expr::Number(_)));
+        let written = || {
+            self.first_input.get(&main).and_then(|input| {
+                let expr = setika_expr::parse(input).ok()?;
+                match expr.assigned_value().unwrap_or(&expr) {
+                    Expr::Call { args, .. } => Some(args.len()),
+                    _ => None,
+                }
+            })
+        };
+        let all_solutions = indexed && written().is_none_or(|n| n < args.len());
         // Samme kall med en annen indeks til slutt.
         let same_call = |other: &[Expr]| {
             all_solutions
@@ -169,7 +173,7 @@ impl<'c> Groups<'c> {
             .into_iter()
             .filter(|id| self.calls.get(id).is_some_and(|(_, other)| corner(other)))
             .collect();
-        if all_solutions && matches!(args.last(), Some(Expr::Number(_))) {
+        if all_solutions {
             found.extend(
                 candidates(self.by_command.get(command))
                     .into_iter()
