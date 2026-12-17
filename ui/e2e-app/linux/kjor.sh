@@ -3,7 +3,7 @@
 #
 #   sh ui/e2e-app/linux/kjor.sh [testfiler relativt til ui/ ...]
 #
-# Kopierer arbeidstreet (sporede og nye filer, også ucommittede endringer) til en egen mappe på
+# Speiler arbeidstreet (sporede og nye filer, også ucommittede endringer) til en egen mappe på
 # hermes, bygger appen der med e2e-webdriver (debug) og kjører testene i en headless mutter, se
 # linux/e2e.sh. Uten testfiler kjøres alle i e2e-app/. Loggen lagres i <git-common-dir>/linux-e2e/.
 # Valg: E2E_LINUX_HOST (hermes), E2E_LINUX_OPPLOSNING (1280x800), E2E_LINUX_BYGG=0 (hopp over bygget),
