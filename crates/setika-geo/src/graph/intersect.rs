@@ -89,6 +89,12 @@ pub(super) fn find_intersections(
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
         let exact = (!coarse).then(|| conic_crossings(state, a, from, to, &f, other, c));
         let (exact, sure) = exact.unwrap_or((None, false));
+        // Et fullstendig svar fra den eksakte likningen trenger ikke det numeriske søket; det
+        // kan bare finne de samme punktene (og tar lang tid langs en asymptote, der likningen er
+        // nesten konstant).
+        if sure && let Some(found) = exact.as_ref().filter(|e| !e.incomplete) {
+            return found.clone();
+        }
         // Fra likningen i flyttall står bare punkter støyen ikke kan ha laget.
         let checked = |found: Answer| {
             if sure { found } else { found.filtered(|p| beyond_noise(&c.q, &f, *p)) }
@@ -619,7 +625,7 @@ fn beyond_noise(q: &[f64; 6], f: &dyn Fn(f64) -> f64, p: Point2) -> bool {
                 q[4] * s.y,
                 q[5],
             ];
-            let noise = 1e-12 * terms.iter().map(|t| t.abs()).sum::<f64>();
+            let noise = 16.0 * f64::EPSILON * terms.iter().map(|t| t.abs()).sum::<f64>();
             terms.iter().sum::<f64>().abs() - noise
         })
         .collect();

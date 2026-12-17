@@ -659,6 +659,15 @@ fn a_graph_along_an_asymptote_gives_no_false_points() {
                 let found = crossing_points_in(view, &[conic, &[graph]].concat());
                 assert_points(&found, &expected);
             }
+            // Ekte punkter så nær asymptoten at signalet bare er 10⁻¹³ av leddene, står. Plassen
+            // er dårlig betinget i flyttall, så den sjekkes grovt.
+            let m: f64 = 0.577_350_269;
+            let far = (1.0 / (1.0 / 3.0 - m * m)).sqrt();
+            let found = crossing_points_in(view, &[conic, &["f(x) = 0.577350269x"]].concat());
+            assert_eq!(found.len(), 2, "{conic:?}: {found:?}");
+            for (p, sign) in found.iter().zip([-1.0, 1.0]) {
+                assert!((p.0 - sign * far).abs() < 1e-5 * far, "{conic:?}: {found:?}");
+            }
         }
     }
 }
