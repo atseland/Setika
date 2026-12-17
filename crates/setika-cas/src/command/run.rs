@@ -769,8 +769,33 @@ fn label(kind: PointKind) -> &'static str {
     }))
 }
 
+/// `Tangent(punkt, f)`, og `Tangent(punkt, f, n)` for tangent nr. `n` når det går flere gjennom
+/// punktet (som for en sirkel).
 fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
-    let [second] = rest else { return Err(wrong()) };
+    let (second, number) = match rest {
+        [second] => (second, None),
+        [second, n] => {
+            let index = eval_f64(n, &EmptyEnv)
+                .ok()
+                .filter(|v| v.fract() == 0.0 && *v >= 1.0)
+                .ok_or_else(|| CasError::InvalidInput(msg!("cas.tangentNumber")))?;
+            (second, Some(index as usize))
+        }
+        _ => return Err(wrong()),
+    };
+    let all = all_tangents(first, second, wrong)?;
+    let Some(n) = number else { return Ok(all) };
+    let mut lines = match all {
+        Expr::List(lines) => lines,
+        line => vec![line],
+    };
+    if n > lines.len() {
+        return Err(CasError::InvalidInput(msg!("cas.tangentNumber")));
+    }
+    Ok(lines.swap_remove(n - 1))
+}
+
+fn all_tangents(first: &Expr, second: &Expr, wrong: Wrong) -> Result<Expr> {
     // En kurve gitt ved en likning i x og y (`x^3 + y^3 = 3x y`, E21 (2)).
     match (implicit_curve(first), implicit_curve(second)) {
         (Some(curve), None) => return implicit_tangent(curve, second, wrong),
@@ -814,23 +839,54 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         Expr::Equation { rhs, .. } => rhs,
         other => other,
     };
-    // Et punkt skal ligge på grafen; ellers ville bare x-verdien blitt brukt i stillhet.
+    let source = keep_domain(f, body.clone());
+    // Et punkt utenfor grafen gir tangentene gjennom punktet (E21 (3)); ellers ville bare
+    // x-verdien blitt brukt i stillhet.
     if let Expr::Tuple(p) = at
         && let [_, y] = p.as_slice()
-        && !crate::on_graph(&body, &var, x, y)?
+        && !(crate::in_domain(&source, &var, x)? && crate::on_graph(&body, &var, x, y)?)
     {
-        return Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")));
+        return tangents_through(&source, &var, x, y);
     }
-    let source = keep_domain(f, body);
-    match crate::tangent(&source, &var, x) {
-        // Punktet passer formelen, men definisjonsmengden utelukker x: ikke på grafen. Ellers
-        // står den opprinnelige feilen (`sqrt(x)` i origo har ikke noe stigningstall).
-        Err(CasError::Undefined)
-            if matches!(at, Expr::Tuple(_)) && !crate::in_domain(&source, &var, x)? =>
-        {
-            Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")))
+    // Feilen fra motoren står (`sqrt(x)` i origo har ikke noe stigningstall).
+    crate::tangent(&source, &var, x)
+}
+
+/// Tangentene til grafen til `f` som går gjennom punktet `(x0, y0)` utenfor grafen: tangenten i
+/// `a` går gjennom punktet når `f(a) + f'(a)·(x0 − a) = y0`. Svaret er tangentene etter stigende
+/// `a`, som en liste når de er flere. Bare et endelig sett røtter godtas, så svaret aldri ser
+/// fullstendig ut uten å være det.
+fn tangents_through(f: &Expr, var: &str, x0: &Expr, y0: &Expr) -> Result<Expr> {
+    let unclear = || CasError::InvalidInput(msg!("cas.tangentsFromPoint"));
+    let slope = crate::derivative(f, var, 1)?;
+    let run = Expr::binary(BinaryOp::Sub, x0.clone(), Expr::symbol(var));
+    let line = Expr::binary(BinaryOp::Add, f.clone(), Expr::binary(BinaryOp::Mul, slope, run));
+    let found = crate::solve(&Expr::equation(line, y0.clone()), &[var.to_owned()])
+        .map_err(|_| unclear())?;
+    let mut touching = Vec::new();
+    for solution in found {
+        let Solution::Values { values, exact, conditions } = solution else {
+            return Err(unclear());
+        };
+        let [(name, a)] = values.as_slice() else { return Err(unclear()) };
+        if name != var || !conditions.is_empty() {
+            return Err(unclear());
         }
-        other => other,
+        if !exact {
+            crate::budget::mark_approximated();
+        }
+        if crate::in_domain(f, var, a)? {
+            touching.push(a.clone());
+        }
+    }
+    let at = |a: &Expr| eval_f64(a, &EmptyEnv).unwrap_or(f64::NAN);
+    touching.sort_by(|a, b| at(a).total_cmp(&at(b)));
+    let mut lines =
+        touching.iter().map(|a| crate::tangent(f, var, a)).collect::<Result<Vec<_>>>()?;
+    match lines.len() {
+        0 => Err(CasError::InvalidInput(msg!("cas.noTangentFromPoint"))),
+        1 => Ok(lines.remove(0)),
+        _ => Ok(Expr::List(lines)),
     }
 }
 

@@ -123,7 +123,11 @@ fn the_tangent_of_a_piecewise_function_uses_its_piece() {
     assert_eq!(line(&mut host, "Tangent(-1, p)"), "y = -2*x - 1");
     assert_eq!(line(&mut host, "Tangent(0, p)"), "y = 0");
     assert_eq!(line(&mut host, "Tangent((1, 2), p)"), "y = 4*x - 2");
-    assert_eq!(text(&mut host, "Tangent((1, 1), p)"), "FEIL \"cas.tangentOffGraph\"");
+    // Utenfor grafen: tangentene gjennom punktet, begge fra biten 2x^2 (E21 (3)).
+    assert_eq!(
+        text(&mut host, "Tangent((1, 1), p)"),
+        "y = -2*sqrt(2)*x + 4*x + 2*sqrt(2) - 3 ∨ y = 2*sqrt(2)*x + 4*x - 2*sqrt(2) - 3"
+    );
     let mut jump = host_with("r(x) := x^2, 0 <= x <= 2; 4, x > 2");
     assert_eq!(text(&mut jump, "Tangent(2, r)"), "FEIL \"cas.tangentBreak\"");
     assert_eq!(text(&mut jump, "Tangent(-1, r)"), "FEIL \"fn.outsideDomain\"");

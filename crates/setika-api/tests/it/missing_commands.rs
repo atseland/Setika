@@ -283,3 +283,21 @@ fn tangents_to_implicit_curves() {
         (&["k: x^2 + y^2 = 25", "Tangent((3, 4), k)"], "f: y = 25/4 - 3*x/4"),
     ]);
 }
+
+/// E21 (3): tangentene til en graf gjennom et punkt utenfor den, etter stigende røringspunkt, og
+/// `Tangent(P, f, n)` for tangent nr. n.
+#[test]
+fn tangents_through_a_point_off_the_graph() {
+    all(&[
+        (&["Tangent((0, -1), x^2)"], "y = -2*x - 1 ∨ y = 2*x - 1"),
+        (&["Tangent((1, 0), x^2)"], "y = 0 ∨ y = 4*x - 4"),
+        (&["Tangent((3, 2), sqrt(x))"], "y = x/2 + 1/2 ∨ y = x/6 + 3/2"),
+        (&["Tangent((0, 0), ln(x))"], "f: y = x/e"),
+        (&["f(x) := x^2", "Tangent((0, -1), f, 2)"], "g: y = 2*x - 1"),
+        (&["f(x) := x^2", "Tangent((0, -1), f, 3)"], "ERR cas.tangentNumber"),
+        (&["Tangent((0, 1), x^2)"], "ERR cas.noTangentFromPoint"),
+        (&["Tangent((0, 2), sin(x))"], "ERR cas.tangentsFromPoint"),
+        // På grafen er det tangenten i punktet, som før.
+        (&["Tangent((1, 1), x^2)"], "f: y = 2*x - 1"),
+    ]);
+}

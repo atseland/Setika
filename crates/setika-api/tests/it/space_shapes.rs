@@ -642,3 +642,20 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
     assert_eq!(code(&row), Some("space.planePoint"));
     assert_eq!(kinds(&s), ["Line3"]);
 }
+
+/// E21 (3): tangentene fra et punkt utenfor grafen tegnes som hver sin linje, nummerert som
+/// tangentene fra et punkt til en sirkel.
+#[test]
+fn tangents_through_a_point_are_one_line_each() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    for text in ["f(x) := x^2", "B := (0, -1)", "Tangent(B, f)"] {
+        put(&mut s, text);
+    }
+    s.cas_show(3, true);
+    let lines: Vec<String> =
+        s.objects().iter().filter(|o| o.text.contains("Tangent")).map(|o| o.text.clone()).collect();
+    assert_eq!(lines, ["g = Tangent(B, f, 1)", "h = Tangent(B, f, 2)"]);
+    let drawn =
+        s.construction().objects().filter(|o| matches!(o.value, setika_geo::GeoValue::Line(_)));
+    assert_eq!(drawn.count(), 2);
+}
