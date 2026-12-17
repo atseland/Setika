@@ -43,7 +43,8 @@ pub(crate) use families::calls_engine;
 pub use families::contains;
 pub(crate) use families::is_solution;
 pub(crate) use kinds::{
-    check, derivative_name, derive, figure, matrix_value, result_parameter, takes_over,
+    check, computed_curve, derivative_name, derive, figure, matrix_value, result_parameter,
+    takes_over,
 };
 pub(crate) use scan::scan;
 use sequence::Tables;
