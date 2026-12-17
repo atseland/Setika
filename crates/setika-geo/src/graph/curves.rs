@@ -6,7 +6,7 @@ use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Point2};
 use crate::{Definition, GeoValue, ObjectId, ObjectKind};
-use setika_expr::{BinaryOp, BindVar, Expr, Piece, eval_f64, pieces};
+use setika_expr::{BindVar, Expr, Piece, eval_f64, pieces};
 use setika_num::{Viewport, implicit_curve, sample_function, sample_parametric};
 
 /// Rutebredden i piksler når implisitte kurver spores.
@@ -245,18 +245,10 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
     let expr = object.effective_expr()?;
     match (object.kind, &object.value) {
         (ObjectKind::Equation, _) => {
-            let Expr::Equation { lhs, rhs } = expr else { return None };
-            let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
-            let f = |x: f64, y: f64| {
-                let with_x = BindVar { name: "x", value: x, parent: &env };
-                let both = BindVar { name: "y", value: y, parent: &with_x };
-                eval_f64(&difference, &both).unwrap_or(f64::NAN)
-            };
+            let f = super::implicit::difference(object)?;
             // Første ordens anslag: |F| / |∇F|.
-            let h = tolerance * 1e-3;
-            let gradient = ((f(p.x + h, p.y) - f(p.x - h, p.y)) / (2.0 * h))
-                .hypot((f(p.x, p.y + h) - f(p.x, p.y - h)) / (2.0 * h));
-            let d = f(p.x, p.y).abs() / gradient;
+            let g = super::implicit::gradient(&f, &env, p, tolerance * 1e-3);
+            let d = super::implicit::at(&f, &env, p.x, p.y).abs() / g.x.hypot(g.y);
             (d <= tolerance).then_some(d)
         }
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {

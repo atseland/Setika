@@ -12,13 +12,14 @@ use setika_api::{CasMode, Host, InputResult, Session, SurfaceKind, ToolClick, To
 use setika_geo::{Definition as D, GeoValue, ShapeDef as S, Tool};
 
 /// Antall varianter av [`D`]; [`variant`] må utvides sammen med den.
-const VARIANTS: usize = 40;
+const VARIANTS: usize = 41;
 
 /// Uttømmende uten jokertegn, så en ny variant ikke kan glemmes her.
 fn variant(d: &D) -> &'static str {
     match d {
         D::FreePoint { .. } => "FreePoint",
         D::PointOnObject { .. } => "PointOnObject",
+        D::PointOnImplicit { .. } => "PointOnImplicit",
         D::Intersection { .. } => "Intersection",
         D::Midpoint { .. } => "Midpoint",
         D::Center { .. } => "Center",
@@ -339,6 +340,8 @@ fn dynamics(s: &mut Session) {
         "O_{44} = (0, 900)",
         "c_{44} = Sirkel(O_{44}, 2)",
         "A_{44} = PunktPå(c_{44}, 1)",
+        "k_{45}: x^4 + (y - 900)^4 = 1",
+        "Q_{45} = PunktPå(k_{45}, 0.5, 901)",
         "B_{44} = (4, 900)",
         "M_{44} = Midtpunkt(A_{44}, B_{44})",
         "s_{44} = GeometriskSted(M_{44}, A_{44})",

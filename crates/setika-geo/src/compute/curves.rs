@@ -173,6 +173,20 @@ pub(crate) fn point_on(state: &State, carrier: ObjectId, param: f64) -> Option<P
     point_at(&object.value, param)
 }
 
+/// Et punkt bundet til `carrier` der `p` treffer: på en implisitt kurve (en likning som ikke er en
+/// graf) med ankeret på kurven, ellers med parameteren fra [`project_on`].
+pub(crate) fn bind_point(state: &State, carrier: ObjectId, p: Point2) -> Option<crate::Definition> {
+    let object = state.objects.get(&carrier)?;
+    if object.kind == ObjectKind::Equation && !graph::carries(object) {
+        let on = graph::implicit_point(state, carrier, p)?;
+        return Some(crate::Definition::PointOnImplicit { object: carrier, x: on.x, y: on.y });
+    }
+    Some(crate::Definition::PointOnObject {
+        object: carrier,
+        param: project_on(state, carrier, p)?,
+    })
+}
+
 /// [`project`] for bæreren `carrier`; for en graf er svaret `x`.
 pub(crate) fn project_on(state: &State, carrier: ObjectId, p: Point2) -> Option<f64> {
     let object = state.objects.get(&carrier)?;

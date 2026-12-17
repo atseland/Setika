@@ -123,6 +123,16 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
     let new_param = match &state.get(id)?.definition {
         Definition::FreePoint { .. } => None,
         Definition::PointOnObject { object, .. } => compute::project_on(state, *object, target),
+        // Ankeret blir punktet pekeren fører til på kurven; finnes det ikke, står punktet.
+        Definition::PointOnImplicit { object, .. } => {
+            let on = crate::graph::implicit_point(state, *object, target);
+            if let (Some(p), Definition::PointOnImplicit { x, y, .. }) =
+                (on, &mut state.get_mut(id)?.definition)
+            {
+                (*x, *y) = (p.x, p.y);
+            }
+            return Ok(());
+        }
         Definition::PointAtDistance { from, angle, .. } => {
             let object = state.get(id)?;
             let anchor = state.get(*from)?.value.as_point();

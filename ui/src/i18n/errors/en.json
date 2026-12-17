@@ -513,6 +513,7 @@
   "error.tool.arity": "wrong number of arguments for the tool",
   "error.geo.outsideSheet": "the content does not fit in the spreadsheet",
   "error.geo.noValueDefined": "The value is not defined.",
+  "error.geo.implicitNoPointAtX": "The curve has no point with x = {x}. Choose another x, or place the point on the curve with the point tool.",
   "error.fit.input": "Give a regression, or the data points and a function.",
   "error.geo.noLongerOneFunction": "The solution is no longer a single function.",
   "error.geo.matrixFunction": "a function cannot give a matrix",

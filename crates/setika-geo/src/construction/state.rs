@@ -86,7 +86,9 @@ impl GeoObject {
         !self.style.look.fixed
             && (matches!(
                 self.definition,
-                Definition::FreePoint { .. } | Definition::PointAtDistance { .. }
+                Definition::FreePoint { .. }
+                    | Definition::PointAtDistance { .. }
+                    | Definition::PointOnImplicit { .. }
             )
                 // Også et punkt på en skrevet kurve dras langs den.
                 || self.definition.is_point_on_object())
@@ -279,7 +281,7 @@ pub(super) fn default_style(kind: ObjectKind, definition: &Definition) -> Style 
 }
 
 fn is_free(def: &Definition) -> bool {
-    matches!(def, Definition::FreePoint { .. })
+    matches!(def, Definition::FreePoint { .. } | Definition::PointOnImplicit { .. })
         || def.is_point_on_object()
         || crate::space::is_free_point(def)
 }

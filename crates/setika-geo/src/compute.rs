@@ -23,7 +23,7 @@ pub(crate) mod measure;
 mod points;
 mod transforms;
 
-pub(crate) use curves::{intersect, intersection_count, point_on, project_on, total};
+pub(crate) use curves::{bind_point, intersect, intersection_count, point_on, project_on, total};
 
 /// Statisk informasjon utledet av en definisjon.
 pub(crate) struct Analysis {
@@ -97,6 +97,7 @@ fn analyze_kind(state: &State, def: &Definition) -> Result<Analysis, GeoError> {
     let kind = match def {
         D::FreePoint { x, y } => points::free_kind(*x, *y)?,
         D::PointOnObject { object, param } => points::on_object_kind(state, *object, *param)?,
+        D::PointOnImplicit { object, x, y } => points::on_implicit_kind(state, *object, *x, *y)?,
         D::Intersection { a, b, index } => points::intersection_kind(state, *a, *b, *index)?,
         D::Midpoint { a, b } => points::midpoint_kind(state, *a, *b)?,
         D::Center { object } => points::center_kind(state, *object)?,
@@ -216,6 +217,9 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
     match &object.definition {
         D::FreePoint { x, y } => points::free(*x, *y),
         D::PointOnObject { object: carrier, param } => points::on_object(state, *carrier, *param),
+        D::PointOnImplicit { object: carrier, x, y } => {
+            points::on_implicit(state, *carrier, *x, *y)
+        }
         D::Intersection { a, b, index } => points::intersection(state, *a, *b, *index),
         D::Midpoint { a, b } => points::midpoint(state, *a, *b),
         D::Center { object } => points::center(state, *object),
