@@ -65,7 +65,7 @@ fn icon(object: &GeoObject) -> &'static str {
     use Definition as D;
     match &object.definition {
         D::FreePoint { .. } | D::PolygonVertex { .. } => "point",
-        D::PointOnObject { .. } => "pointOnObject",
+        D::PointOnObject { .. } | D::PointOnImplicit { .. } => "pointOnObject",
         D::Intersection { .. }
         | D::GraphIntersection { .. }
         | D::Root { .. }

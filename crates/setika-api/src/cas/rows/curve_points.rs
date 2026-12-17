@@ -12,8 +12,8 @@ use super::source::{Curve, curve_above, is_tangent, with_own_sliders};
 use crate::CasMode;
 use crate::cas::engine;
 use setika_expr::Expr;
-use setika_expr::commands::{self, Op, SpaceOp, VectorOp};
-use setika_geo::{Construction, Dimension, GeoError, ObjectId, SliderSpec};
+use setika_expr::commands::{self, Op, Param, SpaceOp, VectorOp};
+use setika_geo::{Construction, Dimension, GeoError, ObjectId, Point2, SliderSpec};
 use std::cell::RefCell;
 
 /// Bokstavene glideren velges blant. `e`, `i`, `x`, `y`, `z` og `t` betyr noe annet.
@@ -22,10 +22,10 @@ const LETTERS: [&str; 16] =
 
 /// En rad som setter et punkt på en kurve.
 pub(crate) struct CurvePoint {
-    /// Radens tekst med glideren skrevet inn.
+    /// Radens tekst med glideren skrevet inn, eller `PunktPå(c, 0)` for en bane.
     pub input: String,
-    slider: String,
-    curve: Curve,
+    /// Glideren og kurven for en kurvefunksjon; en bane (sirkel, graf, implisitt kurve) har ingen.
+    slider: Option<(String, Curve)>,
 }
 
 /// `input` er `Punkt(r)` eller `A := Punkt(r)`, der `r` er en kurvefunksjon fra en rad over `row`.
@@ -48,12 +48,52 @@ pub(crate) fn curve_point(
     let is_point = commands::named(name)
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
     let [Expr::Symbol(f)] = args.as_slice() else { return None };
-    let curve = curve_here(rows, row, c, f).filter(|_| is_point)?;
-    let slider = slider_name(rows, row, c, &curve);
+    if !is_point {
+        return None;
+    }
     // Kurven er det siste i teksten før sluttparentesen.
     let at = input.rfind(f.as_str())?;
+    let Some(curve) = curve_here(rows, row, c, f) else {
+        return path_point(c, input, name, f);
+    };
+    let slider = slider_name(rows, row, c, &curve);
     let input = format!("{}{f}({slider}){}", &input[..at], &input[at + f.len()..]);
-    Some(CurvePoint { input, slider, curve })
+    Some(CurvePoint { input, slider: Some((slider, curve)) })
+}
+
+/// `Punkt(c)` for en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) blir
+/// `PunktPå(c, 0)`, som punktverktøyet lager, og kan dras langs banen (E21 (2)). På en implisitt
+/// kurve har eleven ikke oppgitt noen x, så raden får et anker på kurven, `PunktPå(c, x, y)`, med
+/// to desimaler når det holder (F4).
+fn path_point(c: &Construction, input: &str, call: &str, path: &str) -> Option<CurvePoint> {
+    if c.dimension() == Dimension::Space {
+        return None;
+    }
+    let id = c.find(path)?;
+    let object = c.get(id)?;
+    if !object.kind.is_path() {
+        return None;
+    }
+    let point_on = commands::norwegian(Op::Construction {
+        tag: "PointOnObject",
+        params: &[Param::Object, Param::Number],
+    });
+    let anchor = if c.is_implicit_curve(id) {
+        // Finnes ikke noe punkt fra origo, står raden som skrevet.
+        let p = c.point_on_implicit(id, Point2::new(0.0, 0.0))?;
+        let round = |v: f64| (v * 100.0).round() / 100.0 + 0.0;
+        let short = Point2::new(round(p.x), round(p.y));
+        let p = if c.point_on_implicit(id, short).is_some() { short } else { p };
+        format!("{}, {}", p.x, p.y)
+    } else {
+        "0".to_owned()
+    };
+    let start = input.rfind(call)?;
+    let end = input.rfind(')')?;
+    (start < end).then(|| CurvePoint {
+        input: format!("{}{point_on}({path}, {anchor}){}", &input[..start], &input[end + 1..]),
+        slider: None,
+    })
 }
 
 /// Er `name` en kurvefunksjon en rad definerer, så punktverktøyet kan sette et punkt på den?
@@ -96,11 +136,12 @@ pub(crate) fn place_slider(
     row: usize,
     point: &CurvePoint,
 ) -> Result<(), GeoError> {
-    make_sliders(c, rows, row, std::slice::from_ref(&point.slider), None)?;
-    let Some(slider) = rows[row - 1].sliders.iter().find(|s| s.name == point.slider) else {
+    let Some((name, curve)) = &point.slider else { return Ok(()) };
+    make_sliders(c, rows, row, std::slice::from_ref(name), None)?;
+    let Some(slider) = rows[row - 1].sliders.iter().find(|s| &s.name == name) else {
         return Ok(());
     };
-    let spec = c.curve_parameter_slider(point.curve.domain.as_ref(), &point.curve.param);
+    let spec = c.curve_parameter_slider(curve.domain.as_ref(), &curve.param);
     let start =
         if spec.min < 1.0 && 1.0 < spec.max { 1.0 } else { f64::midpoint(spec.min, spec.max) };
     let id = slider.id;
@@ -108,7 +149,8 @@ pub(crate) fn place_slider(
     c.set_number(id, start)
 }
 
-/// `Punkt(f(x))`, eventuelt med navn: kurven `f` og argumentet `x`.
+/// `Punkt(f(x))`, eller `f(x)` når kurven `f` er skrevet på punktform (E88), eventuelt med navn:
+/// kurven `f` og argumentet `x`. `r(x)` for en vektorfunksjon er en posisjonsvektor (B27, G2).
 fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
     let parsed = c.parse_over(&figure_context(rows, c), &rows.get(row - 1)?.input).ok()?;
     let call = match &parsed {
@@ -118,9 +160,14 @@ fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Exp
     let Expr::Call { name, args } = call else { return None };
     let is_point = commands::named(name)
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
+    if !is_point {
+        let [at] = args.as_slice() else { return None };
+        let curve = curve_above(rows, row, c, name)?;
+        return matches!(curve.value, Expr::Tuple(_)).then(|| (name.clone(), at.clone()));
+    }
     let [Expr::Call { name: curve, args: at }] = args.as_slice() else { return None };
     let [at] = at.as_slice() else { return None };
-    is_point.then(|| (curve.clone(), at.clone()))
+    Some((curve.clone(), at.clone()))
 }
 
 /// Grensene gliderne i radene som setter et punkt på en kurve, skal ha slik kurvene er nå.
@@ -139,8 +186,9 @@ pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, Sl
 }
 
 /// Gi gliderne de nye grensene der kurven gir andre enn i `before`, og hold verdien innenfor.
-/// Ellers står grensene slik eleven har satt dem. En radglider som ikke lenger setter et punkt på
-/// en kurve, mister merket, så punktet ikke kan dras med den.
+/// Grenser eleven har satt selv, står så langt de ligger i kurvens nye grenser, og snevres inn
+/// ellers; ligger de helt utenfor, får glideren kurvens (E88). En radglider som ikke lenger setter
+/// et punkt på en kurve, mister merket, så punktet ikke kan dras med den.
 pub(crate) fn follow_ranges(
     c: &mut Construction,
     rows: &[Row],
@@ -148,9 +196,19 @@ pub(crate) fn follow_ranges(
 ) -> Result<(), GeoError> {
     let now = slider_ranges(rows, c);
     for &(id, spec) in &now {
-        if !before.contains(&(id, spec)) {
-            c.set_slider_range(id, spec)?;
+        if before.contains(&(id, spec)) {
+            continue;
         }
+        let was = before.iter().find(|(b, _)| *b == id).map(|(_, spec)| spec);
+        let current = c.get(id).and_then(|o| o.slider);
+        let own = current.filter(|s| was.is_some_and(|w| (w.min, w.max) != (s.min, s.max)));
+        let spec = match own {
+            Some(own) if own.min.max(spec.min) < own.max.min(spec.max) => {
+                SliderSpec { min: own.min.max(spec.min), max: own.max.min(spec.max), ..own }
+            }
+            _ => spec,
+        };
+        c.set_slider_range(id, spec)?;
     }
     for id in rows.iter().flat_map(|r| &r.sliders).map(|s| s.id) {
         if now.iter().any(|(curve, _)| *curve == id) {

@@ -227,6 +227,19 @@ export function render(
         ctx.restore();
         break;
       case "polyline":
+        // En kurve som er ett punkt (to like punkter), tegnes som en prikk; en strek uten lengde
+        // synes ikke (E88).
+        if (
+          item.points.length > 1 &&
+          item.points.every((q) => q[0] === item.points[0][0] && q[1] === item.points[0][1])
+        ) {
+          const [x, y] = screen(item.points[0]);
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(item.style.width, 2), 0, 2 * Math.PI);
+          fill(p, { ...item.style, fillOpacity: 1 });
+          if (marked(item.object)) halo(p, item.style);
+          break;
+        }
         path(ctx, crisp(item.points.map(screen), item.style.width, p.ratio));
         if (marked(item.object)) halo(p, item.style);
         stroke(p, item.style);

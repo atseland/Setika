@@ -75,6 +75,9 @@ fn source_of(full: &Expr, live: bool) -> Option<Source> {
         })
     } else if let Some((param, piece)) = value.kurve_piece() {
         Some(Function { params: vec![param], value: piece.value, domain: piece.condition })
+    } else if let Some(params) = params.as_ref().filter(|_| value.coordinates().is_some()) {
+        // En flate `P(s, t) := (s, t, s + t)` vises, men `P(1, 2)` er et punkt på den (E88).
+        Some(Function { params: params.clone(), value: value.clone(), domain: None })
     } else {
         debug_assert!(pieces.len() == 1);
         params.as_ref().filter(|_| !live).map(|params| Function {
@@ -284,9 +287,10 @@ pub(crate) fn graphics_source_with(
     let alone = rows.get(row - 1).is_some_and(|saved| {
         parse_row(saved, row, c, locals).map_or(true, |(expr, refs)| {
             refs.is_empty()
-                && names_in(&expr)
-                    .iter()
-                    .all(|n| !locals.contains_key(n) || followed(rows, c, locals, n))
+                && names_in(&expr).iter().all(|n| match locals.contains_key(n) {
+                    true => followed(rows, c, locals, n),
+                    false => !unnamed_curve(rows, row, c, n),
+                })
         })
     });
     let found = if alone {
@@ -308,13 +312,30 @@ pub(crate) fn graphics_source_with(
 
 /// Står navnet for objektet raden som definerer det, viser? Da gir gjennomgangen det ingen kilde
 /// ([`source_of`] med `live`), og radene under binder seg til objektet, så en rad som leser
-/// det, trenger ikke radene over (E10). En kurve gir en kilde også da.
+/// det, trenger ikke radene over (E10). En kurve og en flate med koordinater (`P(s, t) := (s, t,
+/// s + t)`) gir en kilde også da, som [`source_of`].
 fn followed(rows: &[Row], c: &Construction, locals: &Locals, name: &str) -> bool {
     let at = locals.defined_at(name).and_then(|at| rows.get(at.checked_sub(1)?));
+    let gives_calls = |o: &setika_geo::GeoObject| match o.kind {
+        ObjectKind::Curve | ObjectKind::Curve3 => true,
+        ObjectKind::Surface => o.definition.expr().is_some_and(|e| {
+            matches!(e, Expr::Assign { params: Some(_), .. })
+                && e.assigned_value().is_some_and(|v| v.coordinates().is_some())
+        }),
+        _ => false,
+    };
     at.is_some_and(|r| r.shows(c, name))
-        && c.find(name)
-            .and_then(|id| c.get(id))
-            .is_some_and(|o| !matches!(o.kind, ObjectKind::Curve | ObjectKind::Curve3))
+        && c.find(name).and_then(|id| c.get(id)).is_some_and(|o| !gives_calls(o))
+}
+
+/// Er `name` kurven en navnløs `Kurve(…)` over rad `row` viser (`kurve1`)? Den gir radene under en
+/// kilde under objektets navn (E88), så en rad som leser den, trenger radene over.
+fn unnamed_curve(rows: &[Row], row: usize, c: &Construction, name: &str) -> bool {
+    let curve = c
+        .find(name)
+        .and_then(|id| c.get(id))
+        .is_some_and(|o| matches!(o.kind, ObjectKind::Curve | ObjectKind::Curve3));
+    curve && rows.iter().take(row.saturating_sub(1)).any(|r| r.shows(c, name))
 }
 
 /// [`graphics_source`] for rad 1 til `last` (fra 1), i én gjennomgang: det en rad gir radene
@@ -599,6 +620,14 @@ impl Walk {
             {
                 self.sources.insert(name, source);
             }
+        } else if let Some(name) = saved.shown_name(c)
+            && let Some((param, piece)) = full.as_ref().and_then(Expr::kurve_piece)
+        {
+            // En navnløs `Kurve(…)` heter det objektet heter (`kurve1`), og `kurve1(a)` er et punkt
+            // på den, som for en kurve med navn (E88).
+            let function =
+                Function { params: vec![param], value: piece.value, domain: piece.condition };
+            self.sources.insert(name.to_owned(), Source { named: None, function: Some(function) });
         }
         self.built.push(full);
     }

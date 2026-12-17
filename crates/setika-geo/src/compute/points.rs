@@ -31,6 +31,21 @@ pub(super) fn on_object(state: &State, carrier: ObjectId, param: f64) -> Option<
     Some(GeoValue::Point(curves::point_on(state, carrier, param)?))
 }
 
+pub(super) fn on_implicit_kind(
+    state: &State,
+    carrier: ObjectId,
+    x: f64,
+    y: f64,
+) -> Result<K, GeoError> {
+    finite(&[x, y])?;
+    need(state, carrier, |k| k == K::Equation)?;
+    Ok(K::Point)
+}
+
+pub(super) fn on_implicit(state: &State, carrier: ObjectId, x: f64, y: f64) -> Option<GeoValue> {
+    Some(GeoValue::Point(graph::implicit_point(state, carrier, Point2::new(x, y))?))
+}
+
 pub(super) fn intersection_kind(
     state: &State,
     a: ObjectId,

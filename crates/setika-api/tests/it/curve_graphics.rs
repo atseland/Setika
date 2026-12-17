@@ -91,6 +91,49 @@ fn tangentvektor_needs_a_curve() {
     }
 }
 
+/// E88: et punkt som ikke er laget med `Punkt(r…)`, har ingen parameter. Meldingen sier at
+/// tangentvektoren trenger parameterverdien.
+#[test]
+fn tangentvektor_at_a_point_without_a_parameter_asks_for_the_parameter() {
+    for space in [Plane, Space] {
+        let (curve, point) = match space {
+            Plane => ("r(t) := (t, t^2)", "B := (1, 1)"),
+            Space => ("r(t) := (t, t^2, t)", "B := (1, 1, 1)"),
+        };
+        let mut s = session_on(space);
+        put(&mut s, curve);
+        put(&mut s, point);
+        put(&mut s, "P(t) := (t, 2t)");
+        put(&mut s, "A := P(2)");
+        for text in ["Tangentvektor(r, B)", "Tangentvektor(r, A)", "Tangentvektor(r, (1, 1))"] {
+            let row = put(&mut s, text);
+            assert_eq!(code(&row), Some("cas.tangentAtPoint"), "{text}: {row:?}");
+        }
+        // Med parameterverdien og med et punkt fra `Punkt(r)` virker den fortsatt.
+        assert!(code(&put(&mut s, "Tangentvektor(r, 2)")).is_none());
+        put(&mut s, "D := Punkt(r)");
+        let row = put(&mut s, "Tangentvektor(r, D)");
+        assert!(code(&row).is_none(), "{row:?}");
+    }
+}
+
+/// E88 (V1): `C := r(2)` for en kurve på punktform er punktet på kurven ved parameteren 2, så
+/// `Tangentvektor(r, C)` bruker den, også når 2 endres.
+#[test]
+fn a_value_of_a_point_curve_is_a_point_with_its_parameter() {
+    for (space, curve, at_two, at_three) in [
+        (Plane, "r(t) := (t, t^2)", "[1, 4]", "[1, 6]"),
+        (Space, "r(t) := (t, t^2, t)", "[1, 4, 1]", "[1, 6, 1]"),
+    ] {
+        let mut s = session_on(space);
+        put(&mut s, curve);
+        put(&mut s, "C := r(2)");
+        assert_eq!(value(&mut s, "Tangentvektor(r, C)"), at_two, "{curve}");
+        s.cas_eval(2, "C := r(3)", CasMode::Exact);
+        assert_eq!(value(&mut s, "Tangentvektor(r, C)"), at_three, "{curve}");
+    }
+}
+
 #[test]
 fn a_value_of_a_vector_function_is_drawn_as_a_position_vector() {
     let mut s = with(Plane, "r(t) := [t^2, 2t]");
@@ -337,11 +380,12 @@ fn the_curve_point_keeps_clear_of_other_names_and_open_ends() {
     assert!(s.move_point(point, 0.0, 0.0, 0.01, Some(1)));
     let [x, y] = point_of(&s, &last(&s)).1;
     assert!((x - 4.0).abs() < 0.05 && (y - 4.0).abs() < 0.1, "{x} {y}");
-    // En tallfunksjon og et vanlig punkt skrives ikke om.
+    // Et vanlig punkt skrives ikke om; en tallfunksjon er en graf, og punktet settes på den (E21 (2)).
     put(&mut s, "f(x) := x^2");
-    for text in ["Punkt(f)", "Punkt([1, 2])", "Punkt(r(3))", "Punkt(q)"] {
+    for text in ["Punkt([1, 2])", "Punkt(r(3))", "Punkt(q)"] {
         assert_eq!(put(&mut s, text).input, text);
     }
+    assert_eq!(put(&mut s, "Punkt(f)").input, "PunktPå(f, 0)");
 }
 
 #[test]
@@ -594,6 +638,112 @@ fn only_a_curve_point_is_dragged_by_its_row_slider() {
 
     s.cas_eval(3, "A := Punkt([a, 2])", CasMode::Exact);
     assert!(!moves(&mut s), "{:?}", last(&s));
+}
+
+fn at(s: &Session, name: &str) -> setika_geo::Point2 {
+    let id = s.construction().find(name).unwrap_or_else(|| panic!("{name}"));
+    s.construction().value(id).and_then(GeoValue::as_point).unwrap_or_else(|| panic!("{name}"))
+}
+
+/// E21 (2): `Punkt(c)` på en bane i planet blir `PunktPå(c, 0)`, og et punkt på en implisitt
+/// kurve settes med `PunktPå`, med punktverktøyet og dras langs kurven.
+#[test]
+fn punkt_on_a_path_is_a_point_on_it() {
+    // En implisitt kurve får et anker på kurven, også når den ikke har noe punkt med x = 0 (F4).
+    for (curve, written, point) in [
+        ("c: x^2 + y^2 = 4", "0", [2.0, 0.0]),
+        ("c := Sirkel((0, 0), 2)", "0", [2.0, 0.0]),
+        ("c(x) := x^2 + 1", "0", [0.0, 1.0]),
+        ("c: x^3 + y^3 = 6x*y", "0, 0", [0.0, 0.0]),
+        ("c: x^4 + y^4 = 16", "2, 0", [2.0, 0.0]),
+        ("c: (x - 3)^4 + y^4 = 1", "2, 0", [2.0, 0.0]),
+    ] {
+        let mut s = crate::common::ten_digits();
+        put(&mut s, curve);
+        let row = put(&mut s, "P := Punkt(c)");
+        assert_eq!(code(&row), None, "{curve}: {row:?}");
+        assert_eq!(crate::common::inputs(&s)[1], format!("P := PunktPå(c, {written})"), "{curve}");
+        let p = at(&s, "P");
+        assert!((p.x - point[0]).hypot(p.y - point[1]) < 1e-9, "{curve}: {p:?}");
+        assert!(
+            s.construction().is_draggable_point(s.construction().find("P").unwrap()),
+            "{curve}"
+        );
+    }
+}
+
+#[test]
+fn a_point_on_an_implicit_curve_in_cas_follows_the_curve() {
+    let folium = |p: setika_geo::Point2| p.x.powi(3) + p.y.powi(3) - 6.0 * p.x * p.y;
+    let mut s = crate::common::ten_digits();
+    put(&mut s, "c: x^3 + y^3 = 6x*y");
+    let row = put(&mut s, "PunktPå(c, 1)");
+    assert_eq!(code(&row), None, "{row:?}");
+    let a = id(&s, "A");
+    assert!(s.move_point(a, 3.2, 2.9, 0.02, Some(2)));
+    let moved = at(&s, "A");
+    assert!(folium(moved).abs() < 1e-9 && moved.distance(setika_geo::Point2::new(3.2, 2.9)) < 0.3);
+    // En annen rad regnes ut; punktet står der det ble dratt.
+    put(&mut s, "1 + 1");
+    assert_eq!(at(&s, "A"), moved);
+    // Punktverktøyet på kurven gir en rad med punktet på kurven.
+    let click = ToolClick {
+        tool: "point".into(),
+        view: "graphics".into(),
+        x: 0.5,
+        y: 0.0417,
+        units_per_px: 0.02,
+        object: None,
+        x_range: None,
+    };
+    assert_eq!(s.tool_click(&click).status, ToolStatus::Created);
+    let last = crate::common::inputs(&s).last().cloned().unwrap();
+    assert!(last.starts_with("B := PunktPå(c, "), "{last}");
+    assert!(folium(at(&s, "B")).abs() < 1e-9);
+}
+
+/// E88: grenser eleven setter selv på glideren til et kurvepunkt, står når kurven får en ny
+/// definisjonsmengde de fortsatt ligger innenfor, og snevres inn når den nye er smalere.
+#[test]
+fn the_students_own_slider_range_survives_a_changed_domain() {
+    let mut s = with(Plane, "r(t) := [t, t^2], 0 <= t <= 3");
+    put(&mut s, "A := Punkt(r)");
+    let slider = last(&s).row_sliders[0].id;
+    let patch = setika_api::ObjectPatch {
+        slider_min: Some(1.0),
+        slider_max: Some(2.0),
+        ..Default::default()
+    };
+    s.update_objects(&[slider], &patch);
+    let range = |s: &Session| {
+        let slider = last(s).row_sliders[0].slider;
+        (slider.min, slider.max)
+    };
+    assert_eq!(range(&s), (1.0, 2.0));
+    s.cas_eval(1, "r(t) := [t, t^2], 0 <= t <= 4", CasMode::Exact);
+    assert_eq!(range(&s), (1.0, 2.0));
+    s.cas_eval(1, "r(t) := [t, t^2], 0 <= t <= 1.5", CasMode::Exact);
+    assert_eq!(range(&s), (1.0, 1.5));
+    // Ligger den nye helt utenfor, får glideren kurvens grenser.
+    s.cas_eval(1, "r(t) := [t, t^2], 5 <= t <= 8", CasMode::Exact);
+    assert_eq!(range(&s), (5.0, 8.0));
+}
+
+/// E88 (V3): med en felles glider `a` (vist) og `A := Punkt(r(a))` kan A dras langs kurven, og
+/// glideren følger.
+#[test]
+fn a_curve_point_on_a_shared_slider_can_be_dragged() {
+    let mut s = with(Plane, "r(t) := [t, t^2]");
+    let a = shown(&mut s, "a := 1");
+    put(&mut s, "A := Punkt(r(a))");
+    let point = id(&s, "A");
+    assert!(s.move_point(point, 3.0, 9.0, 0.01, Some(1)));
+    let GeoValue::Number(value) = s.construction().value(setika_geo::ObjectId(a)).cloned().unwrap()
+    else {
+        panic!()
+    };
+    assert!((value - 3.0).abs() < 0.06, "{value}");
+    assert!(close(point_of(&s, &last(&s)).1, [value, value * value]));
 }
 
 /// E105: glideren til punktraden `A := Punkt(r)` gjelder bare den raden (G1). På en annen rad er

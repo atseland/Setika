@@ -5,6 +5,7 @@ mod carry;
 mod curves;
 mod features;
 mod frame;
+mod implicit;
 mod intersect;
 mod roots;
 mod source;
@@ -18,6 +19,7 @@ pub(crate) use features::{
     features, intersections, limited_search, needs_engine, uses_view, y_intercept,
 };
 pub use frame::GraphFrame;
+pub(crate) use implicit::{point_at_x as implicit_point_at_x, point_near as implicit_point};
 pub(crate) use roots::{
     coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
     zero_stretch,

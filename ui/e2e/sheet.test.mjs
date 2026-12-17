@@ -179,7 +179,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.match((await t.objects())[0].decimalValue?.text ?? "", /50/);
     // En funksjon oppå er et eget steg; så tar ett «Angre» linjen, punktene og aksenavnene.
     assert.equal((await t.eval("f(x) = 10 + 5x")).status, "ok");
-    await t.reload();
+    // Webappen mister angrehistorikken ved omlasting (docs/webapp.md); der åpnes panelet bare igjen.
+    if (WEB) await t.app("2D");
+    else await t.reload();
     await open();
     await headerButton("Angre").click();
     await t.until(async () => !(await named()).includes("f"), "funksjonen angret");
@@ -849,7 +851,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.rpc("test_set_dialog_path", { name: "formler.xlsx" });
     await exportAs("XLSX");
     await t.page.getByText(/lagret som tekst i Excel-filen: A1, C1/).waitFor();
-    assert.ok(existsSync(join(t.work, "formler.xlsx")));
+    // I webappen kommer meldingen før nettleseren har skrevet nedlastingen til disk.
+    await t.until(() => existsSync(join(t.work, "formler.xlsx")), "Excel-filen");
   });
 
   it("eksporterer og åpner XLSX med formler", async () => {

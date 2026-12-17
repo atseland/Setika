@@ -697,8 +697,10 @@ så lagring, angring og navnebytte følger med.
 - **Lister** (`setika_geo::lists`) virker på leddene som uttrykk, så `{A, B, g}` og kommandoer på den
   følger objektene. Den symbolske motoren bruker de samme reglene eksakt (CAS-rader). `Lengde`, `Sum`,
   `max` og de andre oppsummeringene er listekommandoer bare når argumentet er en liste.
-- **Vektorregning** (`vectors`) skrives om til komponentuttrykk med `x(…)`/`y(…)` og regnes ut av den
-  felles evaluatoren. Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
+- **Vektorregning** (`vectors`) skrives om til komponentuttrykk med `x(…)`/`y(…)`, i rommet også
+  `z(…)`, og regnes ut av den felles evaluatoren. Antall komponenter følger konstruksjonens dimensjon
+  (to i planet, tre i rommet), så `A + 2*[1, 1, 1]` og `r(t) := A + t*[1, 1, 1]` følger punktet i
+  rommet som i planet (E88). Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
   vektorregningen stå i en kommando (`Skalarprodukt(u, v)`), ikke som `u·v`.
 - **Regresjon** (`fit`) regnes ut av den symbolske motoren; svaret er funksjonen tilpasset punktene slik
   de står nå. Modellene ligger i `setika-num/src/regression/` (`linear_model`, `lm`, `sine`), koblingen
@@ -773,8 +775,20 @@ så lagring, angring og navnebytte følger med.
   mengden blir stor nok igjen. Punktet kan animeres og drive `GeometriskSted`
   (`graph::span`): animasjonen går mellom endene av en lukket definisjonsmengde, ellers over
   utsnittet; stedet går over en lukket mengde, ellers over hele tallinja fra enden (`Domain::Positive`)
-  eller fra null (`Domain::Unbounded`), så det ikke avhenger av utsnittet. Implisitte kurver bærer
-  ikke punkter ([gjenstar.md](gjenstar.md) E21). `Tangent(P, f)` med `P` utenfor grafen gir
+  eller fra null (`Domain::Unbounded`), så det ikke avhenger av utsnittet. En implisitt kurve (en
+  likning som ikke er en graf, `x^3 + y^3 = 6x y`) bærer punkter med egen definisjon,
+  `PointOnImplicit { object, x, y }` (`graph/implicit.rs`): `(x, y)` er et anker, og punktet er
+  der Newton langs gradienten fra ankeret treffer kurven. Ankeret skrives bare når punktet settes
+  eller dras (til punktet pekeren førte til), så punktet følger kurven når en glider endrer den og
+  kommer tilbake når glideren gjør det; finner Newton ikke kurven, er punktet udefinert, og ved
+  draing står det. Punktverktøyet og «Punkt på objekt» lager det; skrevet er det `PunktPå(k, a)`
+  (punktet med `x = a` og `y` nærmest 0, ellers `geo.implicitNoPointAtX`) eller `PunktPå(k, x, y)`
+  med ankeret, som er formen det lagres og vises i. Punktet animeres ikke og driver ikke
+  `GeometriskSted` (`geo.locusImplicit`): kurven har ingen parameter å følge. `Punkt(c)` i CAS for
+  en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) skrives om til
+  `PunktPå(c, 0)` (`cas/rows/curve_points.rs`), som `Punkt(r)` for en kurvefunksjon blir
+  `Punkt(r(a))`. Valgene i E21 (2) (x-frøet, `PunktPå(c, 0)` og at et punkt på en tallfunksjon
+  `Punkt(f)` nå er et punkt på grafen) er forslag fra sporet `vektor` 2026-12-17. `Tangent(P, f)` med `P` utenfor grafen gir
   tangentene gjennom punktet (`command/run.rs::tangents_through` i setika-cas): røringspunktene `a`
   løser `f(a) + f'(a)·(x₀ − a) = y₀`, like linjer telles én gang, og bare et endelig sett røtter
   godtas (ellers `cas.tangentsFromPoint`).
@@ -850,12 +864,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.12** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.13** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80). Filer i 2.x avvises med en lesbar melding.
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80) og punkt på en implisitt kurve (`PointOnImplicit`, 3.13, E21 (2)). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
@@ -1014,6 +1028,16 @@ så lagring, angring og navnebytte følger med.
   `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS-raden
   feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
   fortsatt sine intervaller.
+- **Tegnegrense for smale topper (E91, PL godtok 2026-12-17).** `setika_num::sample` prøver
+  grafen på et rutenett på 2 piksler med to prøver utenfor rutenettet (`PROBE`), så hullene er
+  høyst omtrent 0,5 piksel. En topp som ligger helt i et hull, kan ikke ses av noen punktvis
+  prøving: halene til `exp(-a(x - c)^2)` er 0 i flyttall der. Målt med 800 piksler over 20
+  enheter og 40 plasseringer per bredde (tapt = toppen tegnes mer enn én piksel for lav):
+  `exp(-a(x - c)^2)` taper 2 av 40 ved a = 10⁵ (0,2 piksler bred), 22 av 40 ved 3·10⁵ og 34 av 40
+  ved 10⁶; `1/(a(x - c)^2 + 1)` taper 2, 6 og 19 av 40. Prøver på alle dybder
+  ville gitt dobbelt så mange evalueringer for tette kurver og hjalp lite for de gaussiske toppene,
+  og motorens ekstremalpunkter som faste prøver ville gjort hvert bilde tregt (svaret huskes
+  bare under én omregning). `Ekstremalpunkt(f)` finner toppen uansett.
 
 ## Tall, vinkler og resultatform
 

@@ -465,6 +465,47 @@ fn a_point_on_an_object_has_a_readable_parameter() {
     assert_eq!(point_at(&s, "C"), at);
 }
 
+/// V6 for en implisitt kurve (E88): `PunktPå(c, x, y)` får også lesbare tall.
+#[test]
+fn a_point_on_an_implicit_curve_has_readable_numbers() {
+    let mut s = crate::common::ten_digits();
+    s.cas_eval(1, "c: y^2 = x^3 - x + 1", CasMode::Exact);
+    cas(&mut s, "pointOnObject", &[(1.0, 1.013)]);
+    let row = s.cas_rows()[1].input.clone();
+    let Some(numbers) = row.strip_prefix("A := PunktPå(c, ").and_then(|r| r.strip_suffix(')'))
+    else {
+        panic!("{row}")
+    };
+    for number in numbers.split(", ") {
+        assert!(number.len() <= 6, "{row}");
+    }
+    let at = point_at(&s, "A");
+    assert!(matches!(s.cas_eval(2, &row, CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(point_at(&s, "A"), at);
+}
+
+/// E88: punktverktøyet på en `Kurve(…)` uten navn setter et punkt på kurven, som på en med navn.
+#[test]
+fn the_point_tool_on_an_unnamed_curve_puts_a_point_on_it() {
+    for text in ["Kurve(t, t^2, t, 0, 2)", "c := Kurve(t, t^2, t, 0, 2)"] {
+        let mut s = crate::common::ten_digits();
+        s.cas_eval(1, text, CasMode::Exact);
+        let shown = s.cas_show_with(1, true, setika_api::Sliders::Create);
+        assert!(matches!(shown, CasResult::Ok { .. }), "{shown:?}");
+        let curve = s.cas_rows()[0].output.clone().map(|o| o.text).unwrap_or_default();
+        let curve = curve.split(" = ").next().unwrap_or_default().to_owned();
+        cas(&mut s, "point", &[(1.0, 1.0)]);
+        assert_eq!(s.cas_rows()[1].input, format!("A := Punkt({curve}(a))"), "{text}");
+        let (x, y) = point_at(&s, "A").expect("A");
+        assert!((x - 1.0).abs() < 1e-6 && (y - 1.0).abs() < 1e-6, "{text}: {x}, {y}");
+        // Punktet følger kurven når det dras.
+        let id = s.construction().find("A").unwrap();
+        assert!(s.move_point(id.0, 1.5, 2.0, 0.01, None), "{text}");
+        let (x, y) = point_at(&s, "A").expect("A");
+        assert!((y - x * x).abs() < 1e-6, "{text}: {x}, {y}");
+    }
+}
+
 #[test]
 fn rows_using_new_points_say_they_come_from_the_figure() {
     // B1: punktene et verktøy lager, har ingen egen rad («Punkter»), så en rad som bruker dem,

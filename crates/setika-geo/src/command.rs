@@ -153,6 +153,7 @@ fn parts(def: &Definition) -> (&'static str, Vec<Part>) {
     match def {
         D::FreePoint { x, y } => (FREE_POINT, vec![N(*x), N(*y)]),
         D::PointOnObject { object, param } => ("PointOnObject", vec![O(*object), N(*param)]),
+        D::PointOnImplicit { object, x, y } => ("PointOnImplicit", vec![O(*object), N(*x), N(*y)]),
         D::Intersection { a, b, index } => ("Intersection", vec![O(*a), O(*b), I(*index)]),
         D::GraphIntersection { a, b, index, from, to } => {
             ("GraphIntersection", ranged(vec![O(*a), O(*b), I(*index)], *from, *to))
@@ -250,6 +251,7 @@ fn assemble(tag: &str, parts: Vec<Part>) -> Option<Definition> {
     Some(match tag {
         FREE_POINT => D::FreePoint { x: n(0)?, y: n(1)? },
         "PointOnObject" => D::PointOnObject { object: o(0)?, param: n(0)? },
+        "PointOnImplicit" => D::PointOnImplicit { object: o(0)?, x: n(0)?, y: n(1)? },
         "Intersection" => D::Intersection { a: o(0)?, b: o(1)?, index: index()? },
         "GraphIntersection" => {
             D::GraphIntersection { a: o(0)?, b: o(1)?, index: index()?, from: from(), to: to() }
@@ -445,6 +447,26 @@ fn rewritten(
     Ok(if used { Definition::Inline(InlineDef::new(tag, args)) } else { definition })
 }
 
+/// `PunktPå(c, a)` på en implisitt kurve `c` (en likning som ikke er en graf): punktet med
+/// `x = a` og `y` nærmest 0 blir ankeret (E21 (2), forslag fra sporet `vektor`).
+fn on_implicit(state: &State, name: &str, args: &[Expr]) -> Result<Option<Definition>, GeoError> {
+    let [Expr::Symbol(carrier), x] = args else { return Ok(None) };
+    if tag_of(name) != Some("PointOnObject") {
+        return Ok(None);
+    }
+    let Ok(object) = state.by_name(carrier) else { return Ok(None) };
+    if object.kind != ObjectKind::Equation || graph::carries(object) {
+        return Ok(None);
+    }
+    let x = number(x)?;
+    let id = object.id;
+    let p = graph::implicit_point_at_x(state, id, x)
+        .ok_or_else(|| GeoError::InvalidDefinition(msg!("geo.implicitNoPointAtX", x = x)))?;
+    let definition = Definition::PointOnImplicit { object: id, x: p.x, y: p.y };
+    analyze(state, &definition)?;
+    Ok(Some(definition))
+}
+
 /// Tolkningene av kommandoen i kladden: skrevne argumenter blir midlertidige objekter der, og
 /// definisjonene viser til dem med id.
 fn resolve(
@@ -467,6 +489,9 @@ fn resolve(
             &[from.clone(), end],
             written,
         );
+    }
+    if let Some(found) = on_implicit(scratch, name, args)? {
+        return Ok(vec![found]);
     }
     // Hvert skrevet argument lages én gang, uansett hvor mange varianter som prøves.
     let mut made: Vec<Option<Result<String, GeoError>>> = vec![None; args.len()];

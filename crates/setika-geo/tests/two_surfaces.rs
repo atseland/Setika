@@ -349,11 +349,13 @@ fn the_rewrite_is_the_whole_row() {
 /// Gir omskrivingen ikke en gyldig rad, er det ikke noe forslag: bedre ingen enn en feil.
 #[test]
 fn no_rewrite_is_better_than_one_that_does_not_work() {
-    for text in ["(1, 2) + (3, 4)", "Vektor((1, 2)) * 2", "{(1, 2), (3, 4)}"] {
+    for text in ["(1, 2) + (3, 4)", "{(1, 2), (3, 4)}"] {
         let Err(GeoError::InvalidExpression(m)) = row(Space, text) else { panic!("{text}") };
         assert_eq!(m.code, "space.planePoint", "{text}");
         assert!(m.params.is_empty(), "{text}: {:?}", m.params);
     }
+    // Rommet regner med vektorer (E88), så her virker forslaget.
+    assert_eq!(rewrite_of(Space, "Vektor((1, 2)) * 2").as_deref(), Some("[1, 2, 0]*2"));
 }
 
 fn rewrite_of(dimension: Dimension, text: &str) -> Option<String> {

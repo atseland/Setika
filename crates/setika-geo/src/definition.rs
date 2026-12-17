@@ -172,6 +172,14 @@ pub enum Definition {
         object: ObjectId,
         param: f64,
     },
+    /// Punkt på en implisitt kurve `F(x, y) = 0` (E21). `(x, y)` er ankeret: punktet er der
+    /// Newton langs gradienten fra ankeret havner på kurven. Ankeret endres bare når punktet dras,
+    /// så punktet følger kurven når den endres, og kommer tilbake når den endres tilbake.
+    PointOnImplicit {
+        object: ObjectId,
+        x: f64,
+        y: f64,
+    },
     /// Skjæringspunkt nr. `index`, se [`crate::geom::linear_circle`] og
     /// [`crate::geom::circle_circle`] for rekkefølgen.
     Intersection {
@@ -405,6 +413,7 @@ impl Definition {
         match self {
             FreePoint { .. } | Expression(_) => Vec::new(),
             PointOnObject { object, .. }
+            | PointOnImplicit { object, .. }
             | Center { object }
             | Area { object }
             | Root { object, .. }
@@ -459,6 +468,7 @@ impl Definition {
             // Uttømmende, så en ny variant må ta stilling til om den har et uttrykk.
             FreePoint { .. }
             | PointOnObject { .. }
+            | PointOnImplicit { .. }
             | Intersection { .. }
             | Midpoint { .. }
             | Center { .. }
@@ -506,6 +516,7 @@ impl Definition {
             // Uttømmende, så en ny variant må ta stilling til om den har et uttrykk.
             FreePoint { .. }
             | PointOnObject { .. }
+            | PointOnImplicit { .. }
             | Intersection { .. }
             | Midpoint { .. }
             | Center { .. }

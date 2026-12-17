@@ -580,3 +580,50 @@ fn an_open_end_of_the_domain_is_not_a_hit() {
         assert!(point(&c, name).length() < 1e-9, "{name}");
     }
 }
+
+/// E88: den deriverte av en romkurve er selv en romkurve og tegnes.
+#[test]
+fn the_derivative_of_a_space_curve_is_a_space_curve() {
+    let mut c = Construction::new_space();
+    input(&mut c, "v(t) := (t, t^2, t)");
+    let made = input(&mut c, "a(t) := v'(t)");
+    assert_eq!(kind(&c, "a"), K::Curve3);
+    let drawn = scene(&c).into_iter().any(|item| {
+        matches!(item, Item3::Polyline { object: Some(o), ref points, .. } if o == made[0].0 && points.len() > 2)
+    });
+    assert!(drawn, "{:?}", scene(&c));
+}
+
+/// E88: vektorregningen virker med tre koordinater. Et punkt pluss en vektor er et punkt, to
+/// vektorer gir en vektor, og regningen følger punktene den nevner.
+#[test]
+fn points_and_vectors_add_up_in_space() {
+    let mut c = Construction::new_space();
+    input(&mut c, "A = (1, 2, 3)");
+    input(&mut c, "v = [1, 1, 1]");
+    input(&mut c, "B = A + 2*[1, 1, 1]");
+    assert_eq!(kind(&c, "B"), K::Point3);
+    assert_eq!(point(&c, "B"), Vec3::new(3.0, 4.0, 5.0));
+    input(&mut c, "E = A + v");
+    assert_eq!(point(&c, "E"), Vec3::new(2.0, 3.0, 4.0));
+    input(&mut c, "w = 2v - [0, 0, 1]");
+    assert_eq!(kind(&c, "w"), K::Vector3);
+    match value(&c, "w") {
+        GeoValue::Space(SpaceValue::Vector { end, .. }) => {
+            assert_eq!(*end, Vec3::new(2.0, 2.0, 1.0));
+        }
+        other => panic!("w: {other:?}"),
+    }
+    input(&mut c, "d = v*w");
+    assert!(near(number(&c, "d"), 5.0));
+    input(&mut c, "n = abs(w)");
+    assert!(near(number(&c, "n"), 3.0));
+    // Regningen følger punktet.
+    let a = c.find("A").unwrap();
+    c.drag_point3(a, [0.0, 0.0, 0.0]).unwrap();
+    assert_eq!(point(&c, "B"), Vec3::new(2.0, 2.0, 2.0));
+    // To punkter trekkes ikke fra hverandre, som i planet.
+    let e =
+        c.parse("A - E").map_err(|e| e.message).and_then(|x| c.input(x).map_err(|e| e.message()));
+    assert_eq!(e.unwrap_err().code, "cas.pointDifference");
+}

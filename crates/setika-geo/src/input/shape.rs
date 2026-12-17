@@ -326,6 +326,14 @@ const CURVE_DASHES: [Dash; 4] = [Dash::Auto, Dash::Dashed, Dash::Dotted, Dash::D
 const CURVE_SLOTS: usize = 12;
 
 impl Construction {
+    /// Antall koordinater kurvefunksjonen `expr` (`a(t) := …`) gir når den regnes ut mot
+    /// objektene: `a(t) := v'(t)` for en romkurve `v` gir 3. `None` når den ikke er en
+    /// kurvefunksjon (E88).
+    pub fn curve_function_size(&self, expr: &Expr) -> Option<usize> {
+        let written = expr.curve_function().map(|f| f.coordinates.len());
+        written.or_else(|| symbolic::computed_curve(&self.state, expr))
+    }
+
     /// Neste stilplass (farge og strek) for en kurve: den første som ingen andre kurver bruker.
     /// Er alle brukt, går det etter tur på antall kurver. Utfallet avhenger bare av de andre
     /// kurvene, så det er det samme etter lagring og gjenåpning.

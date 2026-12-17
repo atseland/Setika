@@ -87,7 +87,12 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
       setRover(undefined);
       setMenu(undefined);
     }
+    measured = sizes();
   }
+  /** Bredden linja har og bredden hvert element tar, slik de var etter siste måling. */
+  let measured = "";
+  const sizes = () =>
+    [bar.clientWidth, ...[...bar.children].map((e) => (e as HTMLElement).offsetWidth)].join();
   let frame = 0;
   const later = () => {
     cancelAnimationFrame(frame);
@@ -97,14 +102,30 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     () => [app(), language()] as const,
     () => later(),
   );
-  onSettled(() => {
-    const observer = new ResizeObserver(later);
+  // Formen måles alltid fra den rikeste (3) og ned, så valget avhenger bare av bredden og
+  // innholdet, ikke av formen linja har nå (E96). Det måles på nytt når linja eller et av
+  // elementene har fått en annen bredde enn ved siste måling: blir innholdet smalere uten at linja
+  // endrer høyde (en tekst, en font som lastes, halen), ville linja ellers bli stående i en
+  // fattigere form. Prøveformene under en måling lager nye elementer; har de samme bredder som
+  // før, måles det ikke igjen, så linja ikke måler i ring.
+  let observer: ResizeObserver | undefined;
+  const observeItems = () => {
+    if (!observer) return;
+    observer.disconnect();
     observer.observe(bar);
-    const tail = bar.querySelector(".verktoyhode-hale");
-    if (tail) observer.observe(tail);
+    for (const item of bar.children) observer.observe(item);
+  };
+  createEffect(shown, () => queueMicrotask(observeItems));
+  onSettled(() => {
+    observer = new ResizeObserver(() => {
+      if (sizes() !== measured) later();
+    });
+    observeItems();
+    document.fonts.addEventListener("loadingdone", later);
     return () => {
       cancelAnimationFrame(frame);
-      observer.disconnect();
+      observer?.disconnect();
+      document.fonts.removeEventListener("loadingdone", later);
     };
   });
   function open(group: Group, opener: HTMLElement) {
@@ -145,6 +166,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     <div
       class={["verktoyhode felles", { kompakt: compact(), stablet: level() === 0 }]}
       ref={bar}
+      data-form={level()}
       role="toolbar"
       aria-label={t("work.label")}
       onKeyDown={keys}

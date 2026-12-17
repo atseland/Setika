@@ -316,20 +316,26 @@ fn a_call_with_a_slider_is_undefined_outside_the_domain() {
 
 #[test]
 fn a_bound_argument_gives_the_value_not_the_function() {
-    for (definition, expected) in [
-        ("P(t) := (t, t^2)", "(3, 9)"),
-        ("P(t) := (t, t^2), 0 <= t <= 5", "(3, 9)"),
-        ("r(t) := [t, t^2]", "[3, 9]"),
+    for (definition, call, expected) in [
+        ("P(t) := (t, t^2)", "P(t)", "(3, 9)"),
+        ("P(t) := (t, t^2), 0 <= t <= 5", "P(t)", "(3, 9)"),
+        ("r(t) := [t, t^2]", "r(t)", "[3, 9]"),
+        // E88: også en vanlig funksjon med definisjonsmengde.
+        ("f(t) := t^2, t > 0", "f(t)", "9"),
     ] {
         let mut s = session_on(Plane);
         put(&mut s, "t := 3");
         put(&mut s, definition);
-        let call = format!("{}(t)", &definition[..1]);
-        let row = put(&mut s, &call);
+        let row = put(&mut s, call);
         let latex = shown_latex(&row);
         assert!(!latex.contains("cases"), "{definition}: {latex}");
         assert!(answer(&row).ends_with(expected), "{definition}: {}", answer(&row));
     }
+    // Uten verdi på argumentet viser kallet definisjonen med definisjonsmengden.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2, x > 0");
+    let row = put(&mut s, "f(x)");
+    assert!(answer(&row).contains("x > 0"), "{}", answer(&row));
 }
 
 /// Opplesningen og «Kopier som tekst» (inndataen og svarets tekst) for en punktfunksjon og en
@@ -352,5 +358,98 @@ fn the_display_is_read_aloud_and_copied_in_full() {
         let row = put(&mut s, definition);
         assert_eq!(answer(&row), text);
         assert_eq!(s.a11y_speech(&[answer(&row)], Language::Nb), [spoken]);
+    }
+}
+
+/// E88: `Punkt` av et tall eller en vanlig funksjon har ingen vektor; raden sier hva som trengs i
+/// stedet for å vise inntastingen tilbake.
+#[test]
+fn punkt_without_a_vector_says_what_it_needs() {
+    for space in [Plane, Space] {
+        let mut s = session_on(space);
+        put(&mut s, "f(x) := x^2");
+        put(&mut s, "a := 3");
+        // `Punkt(f)` i planet er et punkt på grafen (E21 (2)).
+        let texts: &[&str] = if space == Space {
+            &["Punkt(5)", "Punkt(f)", "Punkt(a)", "Punkt(sqrt(2))"]
+        } else {
+            &["Punkt(5)", "Punkt(a)", "Punkt(sqrt(2))"]
+        };
+        for text in texts {
+            let row = put(&mut s, text);
+            assert_eq!(code(&row), Some("cas.pointNeedsVector"), "{space:?} {text}: {row:?}");
+        }
+        let vector = if space == Space { "Punkt([1, 2, 3])" } else { "Punkt([1, 2])" };
+        let row = put(&mut s, vector);
+        assert!(code(&row).is_none(), "{row:?}");
+    }
+}
+
+/// E88: den deriverte av en kurvefunksjon er selv en kurve og tegnes. Er den konstant (en rett
+/// linje), er kurven ett punkt og tegnes som en prikk (to like punkter).
+#[test]
+fn the_derivative_of_a_curve_function_is_drawn() {
+    let mut s = session_on(Plane);
+    put(&mut s, "v(t) := (t, t^2)");
+    assert_eq!(drawn_as(&mut s, "a(t) := v'(t)"), ObjectKind::Curve);
+    let points = drawn(&s, "a");
+    assert!(points.iter().all(|p| (p[0] - 1.0).abs() < 1e-9), "{points:?}");
+    assert!(points.len() > 2, "{points:?}");
+
+    for line in ["w(t) := (t, 2t)", "w(t) := [t, 2t]"] {
+        let mut s = session_on(Plane);
+        put(&mut s, line);
+        assert_eq!(drawn_as(&mut s, "b(t) := w'(t)"), ObjectKind::Curve, "{line}");
+        assert_eq!(drawn(&s, "b"), vec![[1.0, 2.0], [1.0, 2.0]], "{line}");
+    }
+}
+
+/// E88: en romkurve skrevet med et punkt og en vektor (`A + t*[1, 1, 1]`) tegnes,
+/// som i planet. `r(2)` er et punkt og `Punkt(r)` et punkt med glider.
+#[test]
+fn a_space_curve_through_a_point_is_drawn() {
+    let mut s = session_on(Space);
+    put(&mut s, "A := (1, 2, 3)");
+    let row = put(&mut s, "r(t) := A + t*[1, 1, 1]");
+    assert_eq!(code(&row), None, "{row:?}");
+    assert_eq!(drawn_as(&mut s, "C := r(2)"), ObjectKind::Point3);
+    assert_eq!(value(&mut s, "C"), "(3, 4, 5)");
+    let object = s.construction().objects().find(|o| o.name == "r").expect("r");
+    assert_eq!(object.kind, ObjectKind::Curve3);
+    for [x, y, z] in drawn3(&s, "r") {
+        assert!((y - x - 1.0).abs() < 0.01 && (z - x - 2.0).abs() < 0.01, "({x}, {y}, {z})");
+    }
+    assert_eq!(drawn_as(&mut s, "D := Punkt(r)"), ObjectKind::Point3);
+    assert_eq!(drawn_as(&mut s, "u := Vektor(A, C)"), ObjectKind::Vector3);
+    assert_eq!(value(&mut s, "Enhetsvektor(u)"), "[sqrt(3)/3, sqrt(3)/3, sqrt(3)/3]");
+}
+
+/// E88: et punkt på en flate som vises (`P(s, t) := (s, t, s + t)`), er et punkt i rommet, og
+/// vinkelen mellom tre slike regnes.
+#[test]
+fn a_point_on_a_shown_surface_is_a_point_in_space() {
+    let mut s = session_on(Space);
+    put(&mut s, "P(s, t) := (s, t, s + t)");
+    assert_eq!(drawn_as(&mut s, "A := P(1, 2)"), ObjectKind::Point3);
+    assert_eq!(drawn_as(&mut s, "B := P(0, 0)"), ObjectKind::Point3);
+    assert_eq!(drawn_as(&mut s, "C := P(2, -1)"), ObjectKind::Point3);
+    assert_eq!(value(&mut s, "C"), "(2, -1, 1)");
+    let row = put(&mut s, "Vinkel(A, B, C)");
+    assert_eq!(code(&row), None, "{row:?}");
+    let angle = s.construction().objects().find(|o| o.kind == ObjectKind::Angle).expect("vinkel");
+    let GeoValue::Angle(a) = &angle.value else { panic!("{:?}", angle.value) };
+    // cos α = 3/√84.
+    assert!((a.radians - (3.0 / 84f64.sqrt()).acos()).abs() < 1e-9, "{}", a.radians);
+}
+
+/// E88: `a(t) := v'(t)` for en romkurve `v` er selv en romkurve og tegnes i rommet.
+#[test]
+fn the_derivative_of_a_space_curve_is_drawn_in_space() {
+    let mut s = session_on(Space);
+    put(&mut s, "v(t) := (t, t^2, t^3)");
+    assert_eq!(drawn_as(&mut s, "a(t) := v'(t)"), ObjectKind::Curve3);
+    for [x, y, z] in drawn3(&s, "a") {
+        assert!((x - 1.0).abs() < 1e-6, "({x}, {y}, {z})");
+        assert!((z - 3.0 * (y / 2.0).powi(2)).abs() < 0.05, "({x}, {y}, {z})");
     }
 }

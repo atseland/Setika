@@ -192,7 +192,12 @@ fn a_numbered_solution_counts_all_roots() {
 
 /// Punktene `Skjæring(f, k)` gir, sortert etter x, som (x, y).
 fn crossing_points(setup: &[&str]) -> Vec<(f64, f64)> {
+    crossing_points_in(None, setup)
+}
+
+fn crossing_points_in(view: Option<(f64, f64)>, setup: &[&str]) -> Vec<(f64, f64)> {
     let mut c = Construction::new();
+    c.set_search_view(view);
     for text in setup {
         add(&mut c, text);
     }
@@ -577,6 +582,17 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
         assert_points(&found, &[(0.0, top)]);
         assert_eq!(found[0].0, 0.0, "{setup:?}");
     }
+    // E34: brennpunkter og punkter med rot i koordinatene, skrevet i kommandoen eller med navn.
+    let top = 2f64.sqrt();
+    for setup in [
+        &["k = Ellipse((-sqrt(2), 0), (sqrt(2), 0), (2, 0))"][..],
+        &["F = (-sqrt(2), 0)", "G = (sqrt(2), 0)", "k = Ellipse(F, G, 2)"],
+        &["F = (-sqrt(2), 0)", "P = (0, sqrt(2))", "k = Ellipse(F, (sqrt(2), 0), P)"],
+    ] {
+        let found = crossing_points(&[setup, &["f(x) = sqrt(2)"]].concat());
+        assert_points(&found, &[(0.0, top)]);
+        assert_eq!(found[0].0, 0.0, "{setup:?}");
+    }
     let mut c = Construction::new();
     add(&mut c, "k = Hyperbel((-2, 0), (2, 0), sqrt(3))");
     add(&mut c, "f(x) = x/sqrt(3)");
@@ -586,4 +602,72 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
     // Parabelen fra brennpunkt og styrelinje berører linjen i toppunktet.
     let found = crossing_points(&["k = Parabel((0.1, 0.2), y = 0)", "f(x) = 0.1"]);
     assert_points(&found, &[(0.1, 0.1)]);
+    let found = crossing_points(&["F = (sqrt(2), 1)", "k = Parabel(F, y = 0)", "f(x) = 0.5"]);
+    assert_points(&found, &[(2f64.sqrt(), 0.5)]);
+    // Ellipsen x²/4 + y²/2 = 1 gjennom fem punkter.
+    let five = "k = Kjeglesnitt((2, 0), (-2, 0), (0, -sqrt(2)), (sqrt(2), 1), (-sqrt(2), -1))";
+    let found = crossing_points(&[five, "f(x) = sqrt(2)"]);
+    assert_points(&found, &[(0.0, top)]);
+}
+
+/// E34: en graf langs asymptoten til et kjeglesnitt i flyttall (brennpunkt eller punkt med rot i
+/// koordinatene, fem punkter, et punkt som er regnet ut) gir ikke falske skjæringspunkter langt
+/// ute, også med utsnittet satt. Ekte møtepunkter langt ute og nær asymptoten står.
+#[test]
+fn a_graph_along_an_asymptote_gives_no_false_points() {
+    let five =
+        "k = Kjeglesnitt((sqrt(3), 0), (-sqrt(3), 0), (sqrt(6), 1), (-sqrt(6), 1), (sqrt(6), -1))";
+    let conics = [
+        &["k = Hyperbel((-2, 0), (2, 0), (sqrt(3), 0))"][..],
+        &["A = (sqrt(3), 0)", "k = Hyperbel((-2, 0), (2, 0), A)"],
+        &["A = (sqrt(3), 0)", "M = Midtpunkt(A, (sqrt(3), 0))", "k = Hyperbel((-2, 0), (2, 0), M)"],
+        &[five],
+    ];
+    // Med utsnittet satt (slik appen har det) letes det også numerisk.
+    let cases = conics
+        .iter()
+        .map(|c| (None, *c))
+        .chain([(Some((-10.0, 10.0)), conics[0]), (Some((-10.0, 10.0)), conics[3])]);
+    for (view, conic) in cases {
+        {
+            for graph in ["f(x) = x/sqrt(3)", "f(x) = x/sqrt(3) + 1/x", "f(x) = -x/sqrt(3)"] {
+                let mut c = Construction::new();
+                c.set_search_view(view);
+                for t in conic {
+                    add(&mut c, t);
+                }
+                add(&mut c, graph);
+                let found = c.input(c.parse("Skjæring(f, k)").unwrap());
+                let Err(setika_geo::GeoError::InvalidDefinition(m)) = &found else {
+                    panic!("{conic:?} {graph}: {found:?}")
+                };
+                let none = ["geo.noPoints", "geo.noGraphIntersections"];
+                assert!(none.contains(&&*m.code), "{conic:?} {graph}: {m:?}");
+            }
+            let x = (1.0f64 / (1.0 / 3.0 - 0.5773f64.powi(2))).sqrt();
+            let near = (2.0 / 3f64.sqrt() - 1.0).recip().sqrt();
+            for (graph, expected) in [
+                ("f(x) = 0.5773x", [(-x, -0.5773 * x), (x, 0.5773 * x)]),
+                (
+                    "f(x) = x/sqrt(3) - 1/x",
+                    [
+                        (-near, -near / 3f64.sqrt() + 1.0 / near),
+                        (near, near / 3f64.sqrt() - 1.0 / near),
+                    ],
+                ),
+            ] {
+                let found = crossing_points_in(view, &[conic, &[graph]].concat());
+                assert_points(&found, &expected);
+            }
+            // Ekte punkter så nær asymptoten at signalet bare er 10⁻¹³ av leddene, står. Plassen
+            // er dårlig betinget i flyttall, så den sjekkes grovt.
+            let m: f64 = 0.577_350_269;
+            let far = (1.0 / (1.0 / 3.0 - m * m)).sqrt();
+            let found = crossing_points_in(view, &[conic, &["f(x) = 0.577350269x"]].concat());
+            assert_eq!(found.len(), 2, "{conic:?}: {found:?}");
+            for (p, sign) in found.iter().zip([-1.0, 1.0]) {
+                assert!((p.0 - sign * far).abs() < 1e-5 * far, "{conic:?}: {found:?}");
+            }
+        }
+    }
 }

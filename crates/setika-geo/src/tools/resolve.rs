@@ -2,7 +2,7 @@
 
 use super::Click;
 use super::slots::Slot;
-use crate::compute::{intersect, point_on, project_on, total};
+use crate::compute::{bind_point, intersect, point_on, total};
 use crate::graph;
 use crate::picks::Picked;
 use crate::{Construction, Definition, GeoError, GeoObject, ObjectId, ObjectKind, Point2};
@@ -51,10 +51,11 @@ impl Picked for Pick {
     }
 }
 
-/// Kan et nytt punkt bindes til objektet? En likning som ikke er en graf (`x^3 + y^3 = 3x y`) kan
-/// ikke, så en bærer under den får punktet.
+/// Kan et nytt punkt bindes til objektet? En likning som ikke er en graf (`x^3 + y^3 = 3x y`)
+/// bærer punktet som en implisitt kurve (E21 (2)).
 fn carries_points(o: &GeoObject) -> bool {
-    o.kind.is_path() && (!o.kind.may_be_graph() || graph::carries(o))
+    o.kind.is_path()
+        && (!o.kind.may_be_graph() || graph::carries(o) || o.kind == ObjectKind::Equation)
 }
 
 /// Kan objektet skjæres med et annet?
@@ -65,10 +66,7 @@ pub(super) fn can_intersect(k: ObjectKind) -> bool {
 /// Et nytt punkt på stedet: på kurven `on` hvis oppgitt, ellers fritt.
 fn new_point(c: &Construction, on: Option<ObjectId>, at: Point2) -> Pick {
     let definition = on
-        .and_then(|id| {
-            let param = project_on(&c.state, id, at)?;
-            Some(Definition::PointOnObject { object: id, param })
-        })
+        .and_then(|id| bind_point(&c.state, id, at))
         .unwrap_or(Definition::FreePoint { x: at.x, y: at.y });
     Pick { choice: Choice::New(definition), kind: ObjectKind::Point, position: at }
 }
@@ -197,10 +195,16 @@ pub(crate) fn resolve_world(
         .and_then(|id| graph::nearest_x(&c.state, id, at, tolerance))
         .map_or(at, |x| Point2::new(x, at.y));
     let mut pick = new_point(c, carrier, anchor);
-    if let Choice::New(Definition::PointOnObject { object, param }) = &pick.choice
-        && let Some(p) = point_on(&c.state, *object, *param)
-    {
-        pick.position = p;
+    match &pick.choice {
+        Choice::New(Definition::PointOnObject { object, param }) => {
+            if let Some(p) = point_on(&c.state, *object, *param) {
+                pick.position = p;
+            }
+        }
+        Choice::New(Definition::PointOnImplicit { x, y, .. }) => {
+            pick.position = Point2::new(*x, *y);
+        }
+        _ => {}
     }
     Some(pick)
 }

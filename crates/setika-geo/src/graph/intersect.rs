@@ -87,26 +87,26 @@ pub(super) fn find_intersections(
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
-        let written = written_equation(other).or_else(|| {
-            let built = focal_equation(state, other).or_else(|| directrix_equation(state, other));
-            built.filter(|e| fits(e, c))
-        });
-        let exact = (!coarse)
-            .then(|| {
-                exact_crossings(state, a, from, to, &f, |value| match &written {
-                    Some(e) => Some(replace_y(e, &value)),
-                    None => conic_equation(&c.q, value),
-                })
-            })
-            .flatten();
+        let exact = (!coarse).then(|| conic_crossings(state, a, from, to, &f, other, c));
+        let (exact, sure) = exact.unwrap_or((None, false));
+        // Et fullstendig svar fra den eksakte likningen trenger ikke det numeriske søket; det
+        // kan bare finne de samme punktene (og tar lang tid langs en asymptote, der likningen er
+        // nesten konstant).
+        if sure && let Some(found) = exact.as_ref().filter(|e| !e.incomplete) {
+            return found.clone();
+        }
+        // Fra likningen i flyttall står bare punkter støyen ikke kan ha laget.
+        let checked = |found: Answer| {
+            if sure { found } else { found.filtered(|p| beyond_noise(&c.q, &f, *p)) }
+        };
         let Some((lo, hi)) = area else {
-            return Answer { coarse, ..numeric_beside_exact(exact, Answer::of_none()) };
+            return Answer { coarse, ..checked(numeric_beside_exact(exact, Answer::of_none())) };
         };
         let (xs, incomplete) = numeric_zeros(&at, lo, hi);
         let searched = search::is_whole(from, to).then_some((lo, hi));
         let numeric =
             Answer { incomplete, approximate: true, searched, ..Answer::of(on_graph(xs)) };
-        return Answer { coarse, ..numeric_beside_exact(exact, numeric) };
+        return Answer { coarse, ..checked(numeric_beside_exact(exact, numeric)) };
     }
     let (first, second) = (branches(state, a), branches(state, b));
     if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
@@ -120,6 +120,42 @@ pub(super) fn find_intersections(
         let found = crossings(state, vec![target], from, to, &f);
         if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
     }))
+}
+
+/// Møtepunktene mellom grafen og kjeglesnittet hos motoren, og om likningen var eksakt. Den eksakte
+/// likningen (skrevet, eller bygd fra definisjonen med tall eleven kan ha skrevet) går først. Ellers
+/// løses likningen i flyttall; finner den ingenting (eller bare støy, se [`beyond_noise`]), prøves
+/// likningen bygd fra koordinater med rot (`(sqrt(3), 0)`), der et berøringspunkt ellers går tapt.
+/// Den tar motoren ofte lenger tid med, så den prøves bare da (E34).
+fn conic_crossings(
+    state: &State,
+    id: ObjectId,
+    from: f64,
+    to: f64,
+    f: &dyn Fn(f64) -> f64,
+    conic: &GeoObject,
+    c: &crate::Conic,
+) -> (Option<Answer>, bool) {
+    let built = |roots| {
+        let built = focal_equation(state, conic, roots)
+            .or_else(|| directrix_equation(state, conic, roots))
+            .or_else(|| five_point_equation(state, conic, roots));
+        built.filter(|e| fits(e, c))
+    };
+    let solve =
+        |e: &Expr| exact_crossings(state, id, from, to, f, |value| Some(replace_y(e, &value)));
+    if let Some(e) = written_equation(conic).or_else(|| built(false)) {
+        return (solve(&e), true);
+    }
+    let float = exact_crossings(state, id, from, to, f, |value| conic_equation(&c.q, value))
+        .map(|found| found.filtered(|p| beyond_noise(&c.q, f, *p)));
+    if float.as_ref().is_none_or(|found| found.points.is_empty())
+        && let Some(e) = built(true)
+        && let Some(found) = solve(&e).filter(|found| !found.incomplete || !found.points.is_empty())
+    {
+        return (Some(found), true);
+    }
+    (float, false)
 }
 
 /// Motoren viste at differansen er null overalt, men det gjelder bare der begge grenene er
@@ -343,14 +379,14 @@ fn written_equation(conic: &GeoObject) -> Option<Expr> {
 /// `|d1 − d2| = 2a` gir begge denne likningen. `a` brukes slik den er skrevet. Koeffisientene i
 /// flyttall (`1/3` blir `0.333…`) ødelegger ellers en dobbeltrot, eller gir et par punkter langt
 /// ute langs en asymptote som grafen aldri når (E34 (3)).
-fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+fn focal_equation(state: &State, conic: &GeoObject, roots: bool) -> Option<Expr> {
     use crate::ConicDef as C;
     enum Size<'a> {
         Written(&'a Expr),
-        Through(Point2),
+        Through([Expr; 2]),
     }
-    let object = |id: &ObjectId| state.objects.get(id)?.value.as_point();
-    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    let object = |id: &ObjectId| exact_object(state, *id, roots);
+    let argument = |e: &Expr| exact_argument(state, e, roots);
     let (f1, f2, size, ellipse) = match &conic.definition {
         Definition::Conic(C::EllipseRadius { f1, f2, a }) => {
             (object(f1)?, object(f2)?, Size::Written(a), true)
@@ -377,26 +413,16 @@ fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
         }
         _ => return None,
     };
-    let through = match size {
-        Size::Through(p) => Some(p),
-        Size::Written(_) => None,
-    };
-    // Et punkt med en rot i koordinatene gir ikke eksakte koeffisienter; da gjelder flyttallene.
-    let points = [Some(f1), Some(f2), through].into_iter().flatten();
-    if !points.into_iter().all(|p| short(p.x) && short(p.y)) {
-        return None;
-    }
-    let num = |n| crate::construction::literal(n).ok();
     let (add, sub, mul) = (
         |a, b| Expr::binary(BinaryOp::Add, a, b),
         |a, b| Expr::binary(BinaryOp::Sub, a, b),
         |a, b| Expr::binary(BinaryOp::Mul, a, b),
     );
     // Kvadratet av avstanden fra `(x, y)` til `p`.
-    let apart = |x: Expr, y: Expr, p: Point2| -> Option<Expr> {
-        Some(add(square(sub(x, num(p.x)?)), square(sub(y, num(p.y)?))))
+    let apart = |x: Expr, y: Expr, p: &[Expr; 2]| -> Expr {
+        add(square(sub(x, p[0].clone())), square(sub(y, p[1].clone())))
     };
-    let a_squared = match size {
+    let a_squared = match &size {
         Size::Written(a) => {
             let lookup = crate::symbolic::StateLookup(state);
             let a = crate::symbolic::expand(a, &lookup).ok()?;
@@ -404,14 +430,14 @@ fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
             (a.free_symbols().is_empty() && finite).then(|| square(a))?
         }
         Size::Through(p) => {
-            let distance = |f| Some(Expr::call("sqrt", vec![apart(num(p.x)?, num(p.y)?, f)?]));
-            let (d1, d2) = (distance(f1)?, distance(f2)?);
+            let distance = |f| Expr::call("sqrt", vec![apart(p[0].clone(), p[1].clone(), f)]);
+            let (d1, d2) = (distance(&f1), distance(&f2));
             let both = if ellipse { add(d1, d2) } else { sub(d1, d2) };
             Expr::binary(BinaryOp::Div, square(both), Expr::int(4))
         }
     };
     let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
-    let (d1, d2) = (apart(x.clone(), y.clone(), f1)?, apart(x, y, f2)?);
+    let (d1, d2) = (apart(x.clone(), y.clone(), &f1), apart(x, y, &f2));
     let terms = [
         square(sub(d1.clone(), d2.clone())),
         Expr::negate(mul(mul(Expr::int(8), a_squared.clone()), add(d1, d2))),
@@ -420,26 +446,129 @@ fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
     terms.into_iter().reduce(add)
 }
 
+/// Kjeglesnittet gjennom fem punkter som determinanten av `[x², xy, y², x, y, 1]` for `(x, y)` og de
+/// fem punktene, med koordinatene slik de er skrevet. Som i [`focal_equation`] mister
+/// koeffisientene i flyttall ellers berøringspunkter.
+fn five_point_equation(state: &State, conic: &GeoObject, roots: bool) -> Option<Expr> {
+    let points: Vec<[Expr; 2]> = match &conic.definition {
+        Definition::Conic(crate::ConicDef::FivePoints { points }) => {
+            points.iter().map(|id| exact_object(state, *id, roots)).collect::<Option<_>>()?
+        }
+        Definition::Inline(d) if d.tool() == "ConicFivePoints" => {
+            d.arguments().iter().map(|e| exact_argument(state, e, roots)).collect::<Option<_>>()?
+        }
+        _ => return None,
+    };
+    let row = |[x, y]: [Expr; 2]| {
+        let mul = |a: &Expr, b: &Expr| Expr::binary(BinaryOp::Mul, a.clone(), b.clone());
+        vec![mul(&x, &x), mul(&x, &y), mul(&y, &y), x, y, Expr::int(1)]
+    };
+    let mut rows = vec![row([Expr::symbol("x"), Expr::symbol("y")])];
+    rows.extend(points.into_iter().map(row));
+    let mut minors = std::collections::HashMap::new();
+    determinant(&rows, &[0, 1, 2, 3, 4, 5], &mut minors)
+}
+
+/// Determinanten av kolonnene `cols` i radene fra og med rad `rows.len() − cols.len()`, utviklet
+/// langs den første av dem. Hver underdeterminant av tall forenkles én gang (`minors`); ellers
+/// vokser uttrykket til hundretusener av tegn, og motoren gir opp.
+fn determinant(
+    rows: &[Vec<Expr>],
+    cols: &[usize],
+    minors: &mut std::collections::HashMap<Vec<usize>, Expr>,
+) -> Option<Expr> {
+    let first = rows.len() - cols.len();
+    if let [c] = cols {
+        return Some(rows[first][*c].clone());
+    }
+    if let Some(known) = minors.get(cols) {
+        return Some(known.clone());
+    }
+    let mut sum: Option<Expr> = None;
+    for (i, c) in cols.iter().enumerate() {
+        let rest: Vec<usize> = cols.iter().copied().filter(|k| k != c).collect();
+        let term =
+            Expr::binary(BinaryOp::Mul, rows[first][*c].clone(), determinant(rows, &rest, minors)?);
+        let op = if i % 2 == 0 { BinaryOp::Add } else { BinaryOp::Sub };
+        sum = Some(match sum {
+            None => term,
+            Some(s) => Expr::binary(op, s, term),
+        });
+    }
+    let sum = sum?;
+    // Rad 0 er `(x, y)`; der står summen urørt som likningen.
+    if first == 0 {
+        return Some(sum);
+    }
+    let simple = setika_cas::simplify(&setika_cas::expand(&sum).ok()?).ok()?;
+    minors.insert(cols.to_vec(), simple.clone());
+    Some(simple)
+}
+
+/// Koordinatene til punktet `id` som eksakte uttrykk: tallene når de kan være skrevet av eleven (se
+/// [`short`]), og med `roots` også slik de er skrevet (`A = (sqrt(3), 0)`). `None` for et punkt som
+/// er regnet ut i flyttall (`Midtpunkt` av punkter med rot), der likningen ikke kan bli eksakt.
+fn exact_object(state: &State, id: ObjectId, roots: bool) -> Option<[Expr; 2]> {
+    let object = state.objects.get(&id)?;
+    let value = object.value.as_point()?;
+    if roots
+        && let Definition::Expression(e) = &object.definition
+        && let Some(found) = written_point(state, e, value)
+    {
+        return Some(found);
+    }
+    literal_point(value)
+}
+
+/// Som [`exact_object`] for et argument skrevet inne i en kommando: `(sqrt(3), 0)` eller et navn.
+fn exact_argument(state: &State, e: &Expr, roots: bool) -> Option<[Expr; 2]> {
+    if let Expr::Symbol(name) = e
+        && let Ok(object) = state.by_name(name)
+    {
+        return exact_object(state, object.id, roots);
+    }
+    let value = crate::inline::argument_value(state, e)?.1.as_point()?;
+    let written = if roots { written_point(state, e, value) } else { None };
+    written.or_else(|| literal_point(value))
+}
+
+/// Tallparet `e` med navn satt inn, når begge koordinatene er tall uten ukjente og gir `value`.
+fn written_point(state: &State, e: &Expr, value: Point2) -> Option<[Expr; 2]> {
+    let lookup = crate::symbolic::StateLookup(state);
+    let Ok(Expr::Tuple(items)) = crate::symbolic::expand(e, &lookup) else { return None };
+    let [x, y] = <[Expr; 2]>::try_from(items).ok()?;
+    let matches = |c: &Expr, v: f64| {
+        c.free_symbols().is_empty()
+            && eval_f64(c, &setika_expr::EmptyEnv)
+                .is_ok_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0))
+    };
+    (matches(&x, value.x) && matches(&y, value.y)).then_some([x, y])
+}
+
+fn literal_point(p: Point2) -> Option<[Expr; 2]> {
+    let num = |n| crate::construction::literal(n).ok();
+    (short(p.x) && short(p.y)).then(|| Some([num(p.x)?, num(p.y)?])).flatten()
+}
+
 /// Parabelen fra brennpunktet `F` og styrelinjen gjennom `O` med retning `u`, som
 /// `|u|²·((x − Fx)² + (y − Fy)²) − (uy·(x − Ox) − ux·(y − Oy))²`. Som i [`focal_equation`]
 /// mister koeffisientene i flyttall ellers et berøringspunkt (`Parabel((0.1, 0.2), y = 0)` mot
 /// `y = 0.1` fant ikke toppunktet).
-fn directrix_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+fn directrix_equation(state: &State, conic: &GeoObject, roots: bool) -> Option<Expr> {
     use crate::ConicDef as C;
     let (focus, line) = match &conic.definition {
-        Definition::Conic(C::Parabola { focus, directrix }) => (
-            state.objects.get(focus)?.value.as_point()?,
-            state.objects.get(directrix)?.value.as_linear()?,
-        ),
+        Definition::Conic(C::Parabola { focus, directrix }) => {
+            (exact_object(state, *focus, roots)?, state.objects.get(directrix)?.value.as_linear()?)
+        }
         Definition::Inline(d) if d.tool() == "ParabolaFocus" => {
             let [focus, directrix] = d.arguments() else { return None };
-            let value = |e| crate::inline::argument_value(state, e).map(|v| v.1);
-            (value(focus)?.as_point()?, value(directrix)?.as_linear()?)
+            let line = crate::inline::argument_value(state, directrix)?.1.as_linear()?;
+            (exact_argument(state, focus, roots)?, line)
         }
         _ => return None,
     };
     let (o, u) = (line.origin, line.dir);
-    if ![focus.x, focus.y, o.x, o.y, u.x, u.y].into_iter().all(short) {
+    if ![o.x, o.y, u.x, u.y].into_iter().all(short) {
         return None;
     }
     let num = |n| crate::construction::literal(n).ok();
@@ -449,8 +578,9 @@ fn directrix_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
         |a, b| Expr::binary(BinaryOp::Mul, a, b),
     );
     let (x, y) = (|| Expr::symbol("x"), || Expr::symbol("y"));
+    let [fx, fy] = focus;
     let length = add(square(num(u.x)?), square(num(u.y)?));
-    let apart = add(square(sub(x(), num(focus.x)?)), square(sub(y(), num(focus.y)?)));
+    let apart = add(square(sub(x(), fx)), square(sub(y(), fy)));
     let across = sub(mul(num(u.y)?, sub(x(), num(o.x)?)), mul(num(u.x)?, sub(y(), num(o.y)?)));
     Some(sub(mul(length, apart), square(across)))
 }
@@ -473,6 +603,33 @@ fn fits(equation: &Expr, conic: &crate::Conic) -> bool {
         let gy = (at(p.x, p.y + h) - at(p.x, p.y - h)) / (2.0 * h);
         (at(p.x, p.y) / gx.hypot(gy)).abs() <= 1e-7 * (1.0 + p.norm())
     })
+}
+
+/// Om `p` er et møtepunkt mellom grafen og kjeglesnittet `q = 0` som koeffisientene i flyttall kan
+/// skille fra avrundingsstøy (E34). Når grafen går langs en asymptote, opphever x²-leddene
+/// hverandre, og støyen i `q` (omtrent 10⁻¹⁶ relativt) gir et falskt nullpunkt langt ute. Der er
+/// `q` langs grafen like ved punktet ikke større enn støyen. Ved et ekte møtepunkt (også en
+/// berøring) vokser `q` bort fra punktet, så det står.
+fn beyond_noise(q: &[f64; 6], f: &dyn Fn(f64) -> f64, p: Point2) -> bool {
+    let h = 1e-4 * (1.0 + p.x.abs());
+    let sides: Vec<f64> = [p.x - h, p.x + h]
+        .into_iter()
+        .map(|x| Point2::new(x, f(x)))
+        .filter(|s| s.is_finite())
+        .map(|s| {
+            let terms = [
+                q[0] * s.x * s.x,
+                q[1] * s.x * s.y,
+                q[2] * s.y * s.y,
+                q[3] * s.x,
+                q[4] * s.y,
+                q[5],
+            ];
+            let noise = 16.0 * f64::EPSILON * terms.iter().map(|t| t.abs()).sum::<f64>();
+            terms.iter().sum::<f64>().abs() - noise
+        })
+        .collect();
+    sides.iter().all(|excess| *excess > 0.0)
 }
 
 /// `expr` med `name` byttet ut med `value`.
