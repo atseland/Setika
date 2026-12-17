@@ -29,7 +29,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
 | `Toppunkt(a x^2 - 4a x)`, `Bunnpunkt(c x^4)`, `Toppunkt(x^3 - 3 b x)`, `Bunnpunkt(c^2 x^(2/3))`, `Vendepunkt(a x e^(-k x), x >= 0)` | Topp-, bunn- og vendepunkter med parametre regnes symbolsk og gjelder generelt (`a ≠ 0`), uten betingelser i svaret, som `Nullpunkt`. Avhenger typen av fortegnet til en parameter, eller finnes løsningen bare for noen verdier, gis `cas.parameterSign`. Typen følger av den første deriverte over første orden som ikke er null i punktet (til åttende orden; ellers `cas.derivativeTestUndecided`), så `Bunnpunkt(x^4 + c)` og `Terrassepunkt(x^3 + c)` gis. En definisjonsmengde, `abs`, brøkpotenser av `x` og andre knekkpunkt gir `cas.parameterDomain`. En radglider på parameteren gir `cas.sliderNeedsValue`. |
 | `ln({1, 2})`, `{(1, 2)} + 1` | Lister regnes ledd for ledd bare med regneartene (`+ - * / ^`) og minustegn, ikke gjennom funksjonskall. Ulik lengde gir `cas.listLength`. |
-| `Sum(1/k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer, geometriske rekker, polynom ganger `r^k` (`Sum(k·2^k, k, 1, n)` gir `2(n·2^n − 2^n + 1)`; med bokstav som kvotient gjelder svaret for `r ≠ 1`) og delbrøker som går opp (`Sum(1/(k(k+1)), k, 1, n)`), og ikke for produkter. Uten lukket form står summen uregnet. |
+| `Sum(1/k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer, geometriske rekker, polynom ganger `r^k` (`Sum(k·2^k, k, 1, n)` gir `2(n·2^n − 2^n + 1)`; med bokstav som kvotient gjelder svaret for `r ≠ 1`) og delbrøker som går opp (`Sum(1/(k(k+1)), k, 1, n)`), og ikke for produkter. Uten lukket form står en endelig sum eller et produkt uregnet; en uendelig rekke gir meldingen i raden under. |
 | `Sum(2^k, k, 0, ∞)`, `Sum(1/n^3, n, 1, ∞)`, `Sum(1/(n^2 + 1), n, 1, ∞)` | Rekken konvergerer ikke (`cas.seriesDiverges`), eller det finnes ingen lukket form her (`cas.noClosedForm`). Uendelige rekker kjennes igjen når leddet er geometrisk, `n^d·r^n`, eller en brøk av polynomer i `n` med lineære faktorer (teleskop, ζ(2k), annenhvert ledd med `(-1)^n`). Odde ζ (`ζ(3)`) og andregradsfaktorer uten reelle røtter gis ikke. Med bokstav som kvotient gis summen med vilkåret `\|r\| < 1`. |
 | Summer uten lukket form og produkter med over 100 000 ledd, produkter som går ut av flyttallenes område, og numeriske summer der leddene nuller nesten ut hverandre | Vakt mot heng og upålitelige desimaltall. |
 | `Løs((-2)^x = -9)` | Negativt grunntall gir ingen reell eksponentialfunksjon. Finner det numeriske søket røtter (`(-2)^x = 4`), gis de som tilnærming. |
@@ -227,9 +227,10 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   Søket kan stoppe ved mer enn 20 000 kandidater eller når regnebudsjettet er brukt opp.
   For polynomer av partallsgrad fra 8 til 64 prøves også A² − B² når graden til B²
   er mindre enn graden til A og A og B har heltallskoeffisienter.
-  Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet. Stoppet søket før det
-  var ferdig, får raden merknaden `cas.factorUnproven`: faktorene som vises er riktige, men en
-  faktor kan ha flere faktorer.
+  Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet. Er en faktor som står
+  igjen, ikke vist irredusibel (søket ga opp, eller metodene dekker ikke formen, som `x^3 y^3 + 1`),
+  får raden merknaden `cas.factorUnproven`: faktorene som vises er riktige, men en av dem kan ha
+  flere faktorer.
 * `Forenkle` slår sammen logaritmer bare når alle argumentene er positive rasjonale tall med samme
   grunntall (`ln(2) + ln(3)` blir `ln(6)`, `ln(6) - ln(2)` blir `ln(3)`); `ln(x) + ln(y)` står urørt, fordi
   det ikke gjelder for alle x og y. `Utvid` skriver ut `sin` og `cos` av en sum med 2–4 ledd
@@ -275,17 +276,11 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
   `A*(1,2)` gir punktet `(5,11)`. `Element(A; 1,2)` gir 2. Rad og kolonne telles fra 1.
   Hele figurer transformeres ikke.
-* Antall ledd i en sum kontrolleres bare når `Sum(…)` eller en av skolehjelperne står skrevet i
-  `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
-  `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
-  roten `n = -11`.
 * Et avrundet svar i eksakt modus gis videre med 15 gjeldende siffer, ikke med de ti som vises
   (`N := 8*10^9*1.01^100`, så `N/8 ≈ 2704813829`); radene som bruker det, får `≈`. Små differanser
   mellom store avrundede tall (`N - 21638510640 ≈ -4.6278`) har bare de sifrene 15 siffer i `N`
   gir. Et heltall i en ≈-rad med mer enn 15 sifre, eller med nuller i stedet for de siste
   sifrene, står på standardform. Numerisk modus gir det eksakte svaret videre.
-* `Løs(GeometriskLedd(2, -3, n) = -54)` (negativ kvotient og negativt ledd) løses ikke
-  (`cas.cannotSolve`); `GeometriskLedd(2, -3, n) = 162` gir `n = 5`.
 * `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk
   (`abs(e^i)`, `abs(sqrt(i))`) står uregnet.
 * I gradmodus står `Løs(sin(x) = sin(40))` som `asin(sin(40))` uten gradtegn.

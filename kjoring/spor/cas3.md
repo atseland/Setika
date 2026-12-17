@@ -58,7 +58,7 @@ E58 (6), E40 (9).
 - E40 (9): setningene i `crates/setika-cas/LIMITATIONS.md` prøvd med gap_runner og rettet. `LøsODE` uten konstanter
   tegnes bare som `f(x) := LøsODE(…)`; alene vises likningen uten figur, og en generell løsning er en likning med
   `C_1`, ikke en liste. `Toppunkt(f)` er en liste (stemmer). Også oppdatert for E20a/E20b (merknadene), E63 (4)
-  (Σ polynom·rᵏ), E93 (`d + 1` virker) og E94 (her og i `docs/inntasting.md`). `docs/ytelse.md` er ikke min fil.
+  (Σ polynom·rᵏ), E93 (`d + 1` virker) og E94 (her og i `docs/inntasting.md`). To motstridende punkter under «Mangler» (sum i definisjon, `GeometriskLedd` med negativ kvotient) fjernet etter prøving. `docs/ytelse.md` er ikke min fil.
 
 ## Pågår
 - E58 (6): målt (release 368 rader: ingen brukte opp et budsjett; debug: 3 brukte opp det eksakte 4 s, søket svarte
