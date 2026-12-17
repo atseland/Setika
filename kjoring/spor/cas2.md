@@ -263,12 +263,13 @@ grenen. Ingen gir et galt svar.
 
 ## Pågår
 
-- Ingenting. Sluttsjekk på flettecommiten `f142f4b8` (main `67b0d866` inne): `cargo nextest run` for de fem cratene 2412
-  bestått, doc-tester, clippy, fmt, `cargo check --workspace --all-targets`, kontrakttesten og `pnpm -C ui build` grønne;
-  `pnpm -C ui e2e:files` (28 filer fra `affected`) 358 ok, logg `.git/testkjor/13aaa00bb9aa9eb4/6c9e1926ce99/logg.txt`;
-  `pnpm -C ui smoke` 11 ok, logg `.git/testkjor/13aaa00bb9aa9eb4/2a034654da95/logg.txt`. Etter rettingsrunden
-  (`4621b378`): `cargo nextest run -p setika-api` 1360 bestått, clippy rent, de ti CAS-filene i e2e 138 ok, logg
-  `.git/testkjor/718accb8b0deb82a/73833b60ba26/logg.txt`. `e2e:app` er ikke kjørt (ingen endring i `src-tauri/`).
+- Ingenting. Sluttsjekk etter rettingsrunden, med main `cd1259cc` flettet inn: `cargo nextest run` for de fem cratene
+  2420 bestått, doc-tester, clippy, fmt, `cargo check --workspace --all-targets`, kontrakttesten (ingen endring) og
+  `pnpm -C ui build` grønne. `pnpm -C ui e2e:files` (28 filer fra `affected`) 357 av 360: `autocomplete.test.mjs`
+  låste det gamle hintet (`<Variabel>` etter komma); testen er oppdatert (utenfor cas2, følger E58 (4)) og består
+  alene, logg `.git/testkjor/582cf79db956ed63/69093dd51bac/logg.txt`; hele kjøringen
+  `.git/testkjor/27e47a0b383d67df/6c9e1926ce99/logg.txt`. `pnpm -C ui smoke` 11 ok, logg
+  `.git/testkjor/586fbaafc3988551/2a034654da95/logg.txt`. `e2e:app` ikke kjørt (ingen endring i `src-tauri/`).
 
 ## Forkastet
 
@@ -279,5 +280,4 @@ grenen. Ingen gir et galt svar.
 
 ## Neste handling
 
-- Rapport til PL. E59 F6 er utsatt: verdien er riktig avrundet til appens sifre (10), men ligger under √2; retting
-  krever at visningen kjenner definisjonsmengden.
+- Rapport til PL om rettingsrunden. Venter på fletting.
