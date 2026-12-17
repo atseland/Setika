@@ -10,7 +10,7 @@ dist-dev/
 .DS_Store
 src-tauri/gen/
 
-# Pyodide ligger i et delt mellomlager; ui/public/pyodide er en symlenke dit (ui/scripts/fetch-pyodide.mjs)
+# Pyodide ligger i et delt mellomlager; ui/public/pyodide/<nøkkel> er en symlenke dit (ui/scripts/fetch-pyodide.mjs)
 ui/public/pyodide
 ui/e2e/.skjermbilder/
 # Skjermbilder fra e2e mot den ekte Tauri-appen (ui/e2e-app/)

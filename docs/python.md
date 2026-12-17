@@ -18,7 +18,7 @@ denne fila sier hvordan delappen henger sammen med resten av Setika.
 | Skjermleserkanal, resultatmodell, figurtekst, arkbilde, turtle-tegning | `ui/src/python/{announcer,consoleModel,figureText,sheetImage,turtleScene}.ts` |
 | Stil (bare Setikas fargevariabler, pluss `--wait`, `--syn-*` m.fl. definert i fila for lyst og mørkt tema) | `ui/src/styles/python.css`, lastes med panelet |
 | Språktekster | `python.*`-nøklene i `ui/src/i18n/{nb,nn,en}.json`, og `panel.python`, `app.python` |
-| Pyodide og pakkene | hentes av `ui/scripts/fetch-pyodide.mjs` til et delt mellomlager; `ui/public/pyodide` er en symlenke dit (gitignorert) |
+| Pyodide og pakkene | hentes av `ui/scripts/fetch-pyodide.mjs` til et delt mellomlager; `ui/public/pyodide/<nøkkel>` er en symlenke dit (gitignorert; se python-kjoring.md) |
 | Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `components/python/pythonMembers.json` |
 | Tester | `ui/e2e/python-*.test.mjs` med `python-harness.mjs` |
 | Lisenser | [lisenser-python.md](lisenser-python.md) |
