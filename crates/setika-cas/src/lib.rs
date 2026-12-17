@@ -560,8 +560,9 @@ pub fn in_domain(expr: &Expr, var: &str, at: &Expr) -> Result<bool> {
 /// røtter og logaritmer, og endene av en oppgitt definisjonsmengde, eksakt og stigende. Mellom to
 /// nabopunkter er funksjonen enten definert overalt eller ingen steder. Gir `Err` når punktene
 /// ikke kan finnes eksakt og alle sammen (`tan(x)` har uendelig mange), så den som spør, ikke
-/// overser et hull eller en ende (E107).
-pub fn domain_breaks(expr: &Expr, var: &str) -> Result<Vec<Expr>> {
+/// overser et hull eller en ende (E107). Med `range` letes det bare mellom de to endene, så
+/// `tan(x)` på `[0, 1]` har ingen punkter og `tan(x)` på `[1, 2]` bare `π/2`.
+pub fn domain_breaks(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
     budget::run(&[expr], || {
         let none = Assumptions::default();
         let mut found: Vec<(f64, Expr)> = Vec::new();
@@ -573,7 +574,16 @@ pub fn domain_breaks(expr: &Expr, var: &str) -> Result<Vec<Expr>> {
             if !g.free_symbols().contains(var) {
                 return Err(CasError::CannotSolve);
             }
-            for root in roots_found(&g, var, None)? {
+            // `tan(x)` har uendelig mange poler, men i et avgrenset intervall bare de heltallene
+            // familien `π/2 + k·π` gir der.
+            let roots = match roots_found(&g, var, None) {
+                Ok(list) => list,
+                Err(e) => range
+                    .and_then(|r| analysis::exact_zeros(c.argument(), var, r, &[]))
+                    .map(|(list, _)| list)
+                    .ok_or(e)?,
+            };
+            for root in roots {
                 if !root.exact || root.param.is_some() || !root.conditions.is_empty() {
                     return Err(CasError::CannotSolve);
                 }

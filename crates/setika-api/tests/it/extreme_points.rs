@@ -102,6 +102,11 @@ fn max_and_min_on_an_open_domain_give_the_value_or_say_why_not() {
         (&["Min(x*ln(x))"], "-1/e"),
         // En grense som f64 ikke skiller fra prøvepunktet, avgjøres eksakt (F3).
         (&["f(x) := 10^16 + x, x > 0", "Min(f)"], "ERR fn.notAttained"),
+        // `tan(x)` har uendelig mange poler, men i en avgrenset mengde teller bare de som ligger der.
+        (&["f(x) := tan(x), 0 <= x <= 1", "Min(f)"], "0"),
+        (&["f(x) := tan(x), 0 <= x <= 1", "Maks(f)"], "tan(1)"),
+        (&["f(x) := tan(x), 1 <= x <= 2", "Min(f)"], "ERR fn.minUnbounded"),
+        (&["h(x) := 1/sin(x), 1 <= x <= 2", "Min(h)"], "1"),
         // Stykkevis med hopp.
         (&["k(x) := -x^2, x < 1; 2, x >= 1", "Maks(k)"], "2"),
         (&["m(x) := x^2, x < 1; 0.5, x > 1", "Min(m)"], "0"),

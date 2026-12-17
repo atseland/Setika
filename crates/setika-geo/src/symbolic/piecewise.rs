@@ -147,8 +147,9 @@ fn candidates(
     let strictly_inside =
         |x: f64| lower.is_none_or(|(a, _)| x > a) && upper.is_none_or(|(c, _)| x < c);
     let defined = |at: &Expr| cas::in_domain(f, var, at).map_err(|_| unknown());
+    let range = lower.zip(upper).map(|((a, _), (c, _))| (a, c));
     let mut breaks = Vec::new();
-    for b in cas::domain_breaks(f, var).map_err(|_| unknown())? {
+    for b in cas::domain_breaks(f, var, range).map_err(|_| unknown())? {
         if strictly_inside(number(&b).ok_or_else(unknown)?) {
             breaks.push(b);
         }

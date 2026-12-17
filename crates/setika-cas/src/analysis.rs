@@ -275,7 +275,7 @@ struct Scan {
 /// De eksakte nullpunktene til `d` i `[a, b]`: løsningene på hele tallinja, og de heltallene en
 /// familie (`π/2 + k·π`) gir innenfor intervallet. `None` når likningen ikke lar seg løse eller
 /// en familie har for mange medlemmer. Det andre svaret er om noen kommer fra en familie.
-fn exact_zeros(
+pub(crate) fn exact_zeros(
     d: &Node,
     var: &str,
     (a, b): (f64, f64),
