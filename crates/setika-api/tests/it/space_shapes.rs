@@ -154,7 +154,9 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
     assert!(row.shown, "tegnes");
     assert_eq!(kinds(&s), [K::Line3]);
     assert_eq!(run(&mut s, "Avstand((0, 0, 0), l)"), "3");
-    assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = Linje((0, 0, 0), [0, 0, 1])");
+    // E61 (7): navngitt vises linjen som den automatisk navngitte, ikke som kallet, med
+    // parameteren eleven skrev.
+    assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = (0, 0, 0) + s·[0, 0, 1]");
     assert_eq!(run(&mut s, "Skjæring(l, Plan(x + y + z = 5))"), "A = (3, -2, 4)");
     assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = acos(sqrt(5)/5)");
 }
@@ -232,11 +234,28 @@ fn vertical_and_space_lines_have_no_slope() {
 #[test]
 fn a_parameter_line_in_the_plane_is_a_line() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
-    assert_eq!(run(&mut s, "l := (1, 2) + t*[1, 1]"), "y = x + 1");
+    // E61 (8): navnet står foran likningen, som for den automatisk navngitte.
+    assert_eq!(run(&mut s, "l := (1, 2) + t*[1, 1]"), "l: y = x + 1");
     assert_eq!(run(&mut s, "Stigning(l)"), "1");
     assert_eq!(run(&mut s, "Skjæring(l, y = 0)"), "A = (-1, 0)");
     assert_eq!(run(&mut s, "(1/2, 2) + t*[1/3, 1]"), "f: y = 3*x + 1/2");
     assert_eq!(run(&mut s, "(1, 2) + t*[0, 1]"), "g: x = 1");
+    put(&mut s, "B := (1, 2)");
+    put(&mut s, "u := [1, 1]");
+    assert_eq!(run(&mut s, "m := B + r*u"), "m: y = x + 1");
+    // `Linje(B, …)` skrevet av eleven går veien den gikk før.
+    assert_eq!(run(&mut s, "n := Linje(B, (2, 4))"), "y = 2*x");
+}
+
+/// E61 (7): i rommet vises en navngitt parameterlinje med punkt og retning, som den uten navn,
+/// også når punktet og retningen har navn.
+#[test]
+fn a_named_parameter_line_in_space_shows_as_written() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "P := (1, 2, 3)");
+    put(&mut s, "v := [1, 1, 1]");
+    assert_eq!(run(&mut s, "l := P + t*v"), "l = (1, 2, 3) + t·[1, 1, 1]");
+    assert_eq!(run(&mut s, "k: (1, 2, 3) + t*[1, 0, 0]"), "k = (1, 2, 3) + t·[1, 0, 0]");
 }
 
 /// N3: en vektor fra en funksjon eller et navn gir vinkelen i grader (24,1°), ikke i radianer.
@@ -312,7 +331,8 @@ fn only_a_row_without_a_parameter_list_becomes_a_line() {
     // Punkt og vektor kan være navn.
     put(&mut s, "P := (1, 2, 3)");
     put(&mut s, "v := [1, 0, 0]");
-    assert_eq!(run(&mut s, "q: P + k*v"), "q = Linje(P, v)");
+    // E61 (7): som skrevet, med `k` og ikke `t`, som er et tall her.
+    assert_eq!(run(&mut s, "q: P + k*v"), "q = (1, 2, 3) + k·[1, 0, 0]");
     assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Vector3, K::Line3]);
 }
 

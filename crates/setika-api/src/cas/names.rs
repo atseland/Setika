@@ -136,8 +136,60 @@ pub(crate) fn name_rows(
         // desimalene også i punktlinjene.
         let decimal_first = rows[index].mode == CasMode::Numeric
             || (form == AnswerForm::Decimal) != rows[index].flipped;
+        // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
+        // navngitte: navnet foran linjen, ikke kallet raden ble skrevet om til.
+        if dto.defines.as_deref() == Some(main.name.as_str())
+            && written_as_parameter_line(&rows[index].input, main)
+        {
+            let value =
+                with_parameter(object_value(c, cas, main, decimal_first), &rows[index].input, c);
+            dto.result = vec![result::line(ResultSign::Gives, value.clone())];
+            dto.output = Some(value);
+            continue;
+        }
         name_row(dto, c, cas, main, &shown, &named, decimal_first);
     }
+}
+
+/// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som
+/// raden gjør om til `Linje(…)` (`rows/parse.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
+fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
+    fn calls(e: &Expr) -> bool {
+        matches!(e, Expr::Call { name, .. } if matches!(name.as_str(), "Linje" | "Line"))
+            || e.children().into_iter().any(calls)
+    }
+    matches!(main.kind, ObjectKind::Line | ObjectKind::Line3)
+        && setika_expr::parse(input).is_ok_and(|e| {
+            let value = match &e {
+                Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &pieces[0].value,
+                other => other,
+            };
+            matches!(value, Expr::Binary { op: setika_expr::BinaryOp::Add, .. }) && !calls(value)
+        })
+}
+
+/// Linjen i rommet vises med parameteren `t` (`(1, 2, 3) + t·[1, 0, 0]`); eleven skrev kanskje en
+/// annen (`l := P + k*v`), og `t` kan være et tall i arket.
+fn with_parameter(value: ValueDto, input: &str, c: &Construction) -> ValueDto {
+    let written = setika_expr::parse(input).ok().and_then(|e| {
+        let free = match &e {
+            Expr::Assign { pieces, .. } => pieces.first()?.value.free_symbols(),
+            other => other.free_symbols(),
+        };
+        let mut unknown = free.into_iter().filter(|s| c.find(s).is_none());
+        match (unknown.next(), unknown.next()) {
+            (Some(p), None) if p != "t" => Some(p),
+            _ => None,
+        }
+    });
+    let Some(parameter) = written else { return value };
+    let latex = to_latex(&Expr::symbol(parameter.clone()));
+    let swap = |text: &str, after: &str, to: &str| {
+        ["+ ", "- "].iter().fold(text.to_owned(), |t, sign| {
+            t.replace(&format!("{sign}t{after}"), &format!("{sign}{to}{after}"))
+        })
+    };
+    ValueDto { text: swap(&value.text, "·", &parameter), latex: swap(&value.latex, " ", &latex) }
 }
 
 /// Objektene rad `index` viser: hovedobjektet og følgeobjektene den selv lager. De som raden ikke
