@@ -140,12 +140,15 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
 * **Funksjonsdrøfting**: nullpunkter, topp-, bunn-, terrasse- og vendepunkter bygger på de samme
   søkene. Topp-, bunn- og terrassepunkter klassifiseres etter fortegnet til `f'` på hver side
   (ikke `f''`, som er null i `x^4` og `x^3`). Lokale ekstremalpunkter utelater endepunktene.
-  `Maks(f)` og `Min(f)` tar med lukkede ender, grenser mot åpne ender, mot ±∞ og mot loddrette
-  asymptoter, også uten definisjonsmengde (`Min(x^2)` = 0, `Maks(sin(x))` = 1). Finnes verdien ikke, gir de
-  `fn.maxUnbounded`/`fn.minUnbounded` (vokser eller avtar uten grense) eller `fn.notAttained` (en grense som
-  bare nærmes), med råd om å avgrense definisjonsmengden. En funksjon som ikke er definert på hele
-  tallinja og ikke har en definisjonsmengde skrevet (`Min(sqrt(x))`), eller som svinger uten grense
-  (`Maks(x sin(x))`), gir `fn.extremeUnknown`; med `f(x) := sqrt(x), x >= 0` gir `Min(f)` = 0.
+  `Maks(f)` og `Min(f)` tar med lukkede ender, grenser mot åpne ender og mot ±∞, og punktene der
+  funksjonen får eller mister definisjon (`cas::domain_breaks`): endepunkter som `x = ±1` i
+  `sqrt(x^2 - 1)`, poler og hull, der grensen bare nærmes (`Min((x-1)^3/(x-1))` gir `fn.notAttained`).
+  Det gjelder også uten definisjonsmengde (`Min(x^2)` = 0, `Maks(sin(x))` = 1, `Min(sqrt(x))` = 0). Finnes
+  verdien ikke, gir de `fn.maxUnbounded`/`fn.minUnbounded` (vokser eller avtar uten grense) eller
+  `fn.notAttained` (en grense som bare nærmes), med råd om å avgrense definisjonsmengden. To kandidater
+  som ligger tettere enn desimaltallene skiller (`10^16 + x` med `x > 0`), sammenlignes eksakt. Kan
+  punktene ikke finnes eksakt og alle sammen (`tan(x)`), eller svinger funksjonen uten grense
+  (`Maks(x sin(x))`), gir de `fn.extremeUnknown`.
   `Maks(f, a, b)` gir `list.summaryInterval` (intervallet hører på funksjonen), og `Snitt`, `Median` og de
   andre oppsummeringene på en funksjon gir `list.summaryFunction`. Et terrassepunkt krever at `f'` er null der; en knekk eller
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall

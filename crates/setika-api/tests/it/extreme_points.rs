@@ -88,6 +88,23 @@ fn max_and_min_on_an_open_domain_give_the_value_or_say_why_not() {
         (&["Maks(x^2, -1, 3)"], "ERR list.summaryInterval"),
         (&["f(x) := x^2", "Snitt(f)"], "ERR list.summaryFunction"),
         (&["Median(x^2)"], "ERR list.summaryFunction"),
+        // Hull: grensen der funksjonen mangler et punkt, nås ikke (F1 i reviewen).
+        (&["Min((x-1)^3/(x-1))"], "ERR fn.notAttained"),
+        (&["Min((x^3 - x)/(x - 1))"], "-1/4"),
+        (&["Min((x^2 + 1)*(x + 3)/(x + 3))"], "1"),
+        (&["f(x) := (x-1)^3/(x-1), 0 <= x <= 2", "Min(f)"], "ERR fn.notAttained"),
+        // Naturlige endepunkter inne på tallinja er med (F2).
+        (&["Min(sqrt(x^2 - 1))"], "0"),
+        (&["Maks(-sqrt(1 - x^2))"], "0"),
+        (&["Min(sqrt(x))"], "0"),
+        (&["Maks(sqrt(4 - x^2))"], "2"),
+        (&["Maks(1/(x^2 - 1))"], "ERR fn.maxUnbounded"),
+        (&["Min(x*ln(x))"], "-1/e"),
+        // En grense som f64 ikke skiller fra prøvepunktet, avgjøres eksakt (F3).
+        (&["f(x) := 10^16 + x, x > 0", "Min(f)"], "ERR fn.notAttained"),
+        // Stykkevis med hopp.
+        (&["k(x) := -x^2, x < 1; 2, x >= 1", "Maks(k)"], "2"),
+        (&["m(x) := x^2, x < 1; 0.5, x > 1", "Min(m)"], "0"),
         // Lister og tall er som før.
         (&["Maks({1, 5, 2})"], "5"),
         (&["Maks(3, 7)"], "7"),

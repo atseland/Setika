@@ -119,3 +119,16 @@ uten skrevet navn. PL har gitt punktet til vektor.
 Bare kjøringsfiler kom fra main; Rust-testene fra ae66ecc4 gjelder (2360 ok). e2e 14 filer 147/147
 (`.git/testkjor/d39d57d40ec038d0/4082ccf32202/`), smoke 11/11 (`…/2a034654da95/`), `e2e:app` 45/45
 (`…/cf16a6720475/`). `cargo clean` kjørt. Alt i briefen er ferdig; E104 er overført til vektor.
+
+## Rettingsrunde etter Astra-review av 5d98945e (PL 2026-12-17)
+
+Årsak [kode] til F1–F3: kandidatene i `piecewise::global_value` kom fra endene, ±∞, `extrema` og
+`Asymptote`, så hull (endelig grense) og naturlige endepunkter inne på tallinja ble aldri kandidater, og
+prøvepunktet 0 kunne ligge utenfor definisjonsmengden. Sammenligningen brukte f64.
+Retting: ny `cas::domain_breaks` (setika-cas `lib.rs`) gir alle eksakte nullpunkter til nevnere, røtter og
+logaritmer, eller `Err` når de ikke kan finnes eksakt og alle sammen. `piecewise::candidates` erstatter
+`bounded`/`unbounded`: intervallene mellom endene og bruddpunktene; for hvert definerte intervall et
+prøvepunkt og grensene mot begge ender, verdien i hvert definerte punkt, og topp- og bunnpunktene med x i
+definisjonsmengden. `exact_order` sammenligner eksakt når f64 ikke skiller; er differansen ikke rasjonal,
+`fn.extremeUnknown`. Test: flere rader i `extreme_points::max_and_min_on_an_open_domain_…` (feilet før:
+`Min((x-1)^3/(x-1))` = 1).

@@ -556,6 +556,37 @@ pub fn in_domain(expr: &Expr, var: &str, at: &Expr) -> Result<bool> {
     })
 }
 
+/// Punktene der funksjonen kan få eller miste definisjon: de reelle nullpunktene til nevnere,
+/// røtter og logaritmer, og endene av en oppgitt definisjonsmengde, eksakt og stigende. Mellom to
+/// nabopunkter er funksjonen enten definert overalt eller ingen steder. Gir `Err` når punktene
+/// ikke kan finnes eksakt og alle sammen (`tan(x)` har uendelig mange), så den som spør, ikke
+/// overser et hull eller en ende (E107).
+pub fn domain_breaks(expr: &Expr, var: &str) -> Result<Vec<Expr>> {
+    budget::run(&[expr], || {
+        let none = Assumptions::default();
+        let mut found: Vec<(f64, Expr)> = Vec::new();
+        for c in domain_of(expr, var)? {
+            if c.proven(&none) {
+                continue;
+            }
+            let g = convert::to_expr(c.argument())?;
+            if !g.free_symbols().contains(var) {
+                return Err(CasError::CannotSolve);
+            }
+            for root in roots_found(&g, var, None)? {
+                if !root.exact || root.param.is_some() || !root.conditions.is_empty() {
+                    return Err(CasError::CannotSolve);
+                }
+                let x = numeric::value(&root.value).ok_or(CasError::CannotSolve)?;
+                found.push((x, convert::to_expr(&root.value)?));
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.dedup_by(|a, b| a.0.to_bits() == b.0.to_bits());
+        Ok(found.into_iter().map(|(_, e)| e).collect())
+    })
+}
+
 /// Tangenten i `var = at`, som likningen `y = …`.
 pub fn tangent(expr: &Expr, var: &str, at: &Expr) -> Result<Expr> {
     budget::run(&[expr, at], || {
