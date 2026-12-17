@@ -132,9 +132,13 @@ pub(super) fn owned_sliders(rows: &[Row]) -> impl Iterator<Item = ObjectId> + '_
 
 /// Skriv gliderne hver rad eier inn i svarene, med verdiene de har nå. Legges på etter at radene
 /// er husket, siden en glider endrer verdien uten at svaret på raden endres.
-pub(crate) fn slider_rows(dtos: &mut [CasRowDto], rows: &[Row], c: &Construction) {
+pub(crate) fn slider_rows(dtos: &mut [std::sync::Arc<CasRowDto>], rows: &[Row], c: &Construction) {
     for (dto, row) in dtos.iter_mut().zip(rows) {
-        dto.row_sliders = row
+        // Bare en rad med glidere kopieres; de andre deler raden med utregningen (E10).
+        if row.sliders.is_empty() && dto.row_sliders.is_empty() {
+            continue;
+        }
+        std::sync::Arc::make_mut(dto).row_sliders = row
             .sliders
             .iter()
             .filter_map(|s| {

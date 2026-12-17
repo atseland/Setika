@@ -317,8 +317,8 @@ impl<'a> Reuse<'a> {
 /// Radene slik de sist ble regnet ut, med det som trengs for å bruke dem om igjen.
 pub(crate) struct Last {
     pub(super) stamp: Stamp,
-    pub(super) dtos: Vec<CasRowDto>,
-    pub(super) traces: Vec<Trace>,
+    pub(super) dtos: Vec<std::sync::Arc<CasRowDto>>,
+    pub(super) traces: Vec<std::sync::Arc<Trace>>,
     /// Objektene i konstruksjonen, i rekkefølgen [`Construction::objects`] gir dem.
     pub(super) objects: Vec<setika_geo::GeoObject>,
     pub(super) figure_definitions: Definitions,
@@ -372,7 +372,7 @@ impl Last {
             }
         }
         let gone: Vec<&Trace> =
-            self.traces.iter().zip(&to).filter(|(_, at)| at.is_none()).map(|(t, _)| t).collect();
+            self.traces.iter().zip(&to).filter(|(_, at)| at.is_none()).map(|(t, _)| &**t).collect();
         // Punktene en rad nevner først, står under en annen rad når raden er borte.
         if from.iter().all(Option::is_none) || gone.iter().any(|t| !t.listed.is_empty()) {
             return self;
@@ -399,7 +399,7 @@ impl Last {
         for (index, at) in from.iter().enumerate() {
             let Some(at) = *at else {
                 // Satt inn: regnes ut som en ny rad. Plassen fylles med et svar som ikke brukes.
-                traces.push(Trace::marker(&rows[index]));
+                traces.push(std::sync::Arc::new(Trace::marker(&rows[index])));
                 dtos.push(self.dtos[0].clone());
                 owned.push(Vec::new());
                 self.inserted.insert(index);
@@ -407,7 +407,7 @@ impl Last {
                 continue;
             };
             let trace = self.traces[at].clone();
-            let mut dto = self.dtos[at].clone();
+            let mut dto = std::sync::Arc::clone(&self.dtos[at]);
             // `$n` med samme tekst viser nå til en annen rad når raden den viste til, er borte
             // eller har fått nytt nummer.
             if trace.refs.iter().any(|n| {
@@ -419,7 +419,9 @@ impl Last {
             if at != index && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
                 self.forced.insert(index);
             }
-            dto.row = index + 1;
+            if dto.row != index + 1 {
+                std::sync::Arc::make_mut(&mut dto).row = index + 1;
+            }
             traces.push(trace);
             dtos.push(dto);
             owned.push(self.owned[at].clone());

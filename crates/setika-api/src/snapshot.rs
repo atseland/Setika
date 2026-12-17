@@ -139,7 +139,8 @@ struct SentObject {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Sent {
     objects: Option<Base<SentObject>>,
-    rows: Option<Base<()>>,
+    /// Radene som sendt. Samme `Arc` som sist betyr samme rad ([`crate::Session::shared_cas_rows`]).
+    rows: Option<Base<Arc<CasRowDto>>>,
 }
 
 /// Et merke ingen liste har hatt før, heller ikke før en omstart: tiden motoren startet og et
@@ -256,30 +257,41 @@ fn objects_since(
     Ok((list, Base { stamp, scope, items: encoded }))
 }
 
-/// Radene `items` som endringer siden `base`, når spørreren har den lista.
+/// Radene `items` som endringer siden `base`, når spørreren har den lista. En rad med samme `Arc`
+/// som på samme plass i `base` har samme JSON, som da gjenbrukes.
 fn rows_since(
-    base: Option<&Base<()>>,
+    base: Option<&Base<Arc<CasRowDto>>>,
     known: &str,
     scope: Scope,
-    items: Vec<CasRowDto>,
-) -> Result<(RowList, Base<()>), Message> {
-    let encoded =
-        items.iter().map(|r| Ok(((), encode(r)?))).collect::<Result<Vec<_>, Message>>()?;
+    items: Vec<Arc<CasRowDto>>,
+) -> Result<(RowList, Base<Arc<CasRowDto>>), Message> {
+    let previous = base.map_or(&[][..], |b| b.items.as_slice());
+    let encoded = items
+        .into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let json = match previous.get(index) {
+                Some((was, json)) if Arc::ptr_eq(was, &row) => Arc::clone(json),
+                _ => encode(&*row)?,
+            };
+            Ok((row, json))
+        })
+        .collect::<Result<Vec<_>, Message>>()?;
     let before = usable(base, known, scope);
     let list = match before {
-        None => RowList::All { items },
+        None => RowList::All { items: encoded.iter().map(|(row, _)| (**row).clone()).collect() },
         Some(base) => {
-            let len = items.len();
-            let changed: Vec<RowAt> = items
-                .into_iter()
-                .zip(&encoded)
+            let changed: Vec<RowAt> = encoded
+                .iter()
                 .enumerate()
-                .filter(|(index, (_, ((), json)))| {
-                    base.items.get(*index).map(|((), j)| &**j) != Some(&**json)
+                .filter(|(index, (_, json))| {
+                    base.items
+                        .get(*index)
+                        .is_none_or(|(_, was)| !Arc::ptr_eq(was, json) && was != json)
                 })
-                .map(|(index, (row, _))| RowAt { index, row })
+                .map(|(index, (row, _))| RowAt { index, row: (**row).clone() })
                 .collect();
-            RowList::Changes { len, changed }
+            RowList::Changes { len: encoded.len(), changed }
         }
     };
     let unchanged = matches!((&list, before), (RowList::Changes { len, changed }, Some(base))
@@ -367,7 +379,7 @@ impl Host {
         let (objects, objects_base) =
             objects_since(self.sent.objects.as_ref(), &known.objects, scope, __objs)?;
         let __t2 = std::time::Instant::now();
-        let __rows = self.session.cas_rows();
+        let __rows = self.session.shared_cas_rows();
         let __t3 = std::time::Instant::now();
         let (cas_rows, rows_base) =
             rows_since(self.sent.rows.as_ref(), &known.cas_rows, scope, __rows)?;

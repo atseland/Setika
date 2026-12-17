@@ -67,7 +67,7 @@ impl Memo {
         c: &Construction,
         cas: &SymbolicCas,
         form: AnswerForm,
-    ) -> Vec<CasRowDto> {
+    ) -> Vec<std::sync::Arc<CasRowDto>> {
         if let Some(last) = &self.last
             && last.stamp == stamp
         {

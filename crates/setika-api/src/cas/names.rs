@@ -15,6 +15,7 @@
 //! sant for inndataen.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use setika_doc::AnswerForm;
 use setika_expr::{Expr, to_latex, to_text};
@@ -50,10 +51,10 @@ pub(crate) struct Names {
 /// på) er endret (E10: under draing endres bare noen få av tusenvis av rader).
 #[derive(Debug, Clone)]
 struct Named {
-    before: CasRowDto,
+    before: Arc<CasRowDto>,
     decimal_first: bool,
     objects: Vec<ObjectId>,
-    after: CasRowDto,
+    after: Arc<CasRowDto>,
 }
 
 impl Names {
@@ -83,7 +84,7 @@ impl Names {
 /// Skriv navnene til objektene hver rad viser, inn i svarene. `dtos` er radene slik utregningen
 /// husket dem, én per rad i `rows`; `names` er det som er husket fra før for de samme radene.
 pub(crate) fn name_rows(
-    dtos: &mut [CasRowDto],
+    dtos: &mut [Arc<CasRowDto>],
     rows: &[Row],
     c: &Construction,
     cas: &SymbolicCas,
@@ -182,21 +183,21 @@ pub(crate) fn name_rows(
             && named.objects == objects
             && !changed.contains(&main.id)
             && !objects.iter().any(|id| changed.contains(id))
-            && named.before == *dto
+            && (Arc::ptr_eq(&named.before, dto) || named.before == *dto)
         {
             #[cfg(debug_assertions)]
             {
-                let mut fresh = dto.clone();
+                let mut fresh = (**dto).clone();
                 name_one(&mut fresh, &rows[index], c, cas, main, &shown, decimal_first);
                 let json = |d: &CasRowDto| serde_json::to_string(d).unwrap_or_default();
                 assert_eq!(json(&named.after), json(&fresh), "rad {} med navn husket", index + 1);
             }
-            *dto = named.after.clone();
+            *dto = Arc::clone(&named.after);
             continue;
         }
-        let before = dto.clone();
-        name_one(dto, &rows[index], c, cas, main, &shown, decimal_first);
-        names.named[index] = Some(Named { before, decimal_first, objects, after: dto.clone() });
+        let before = Arc::clone(dto);
+        name_one(Arc::make_mut(dto), &rows[index], c, cas, main, &shown, decimal_first);
+        names.named[index] = Some(Named { before, decimal_first, objects, after: Arc::clone(dto) });
     }
 }
 

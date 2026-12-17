@@ -35,6 +35,7 @@ use setika_expr::msg;
 use setika_geo::angles;
 use setika_geo::{Construction, Dimension, ObjectId, ObjectKind};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
 /// videre. En rad ser bare oppover (R-b, brukerens valg 2026-12-09, Q10): et navn som ikke er
@@ -50,15 +51,16 @@ pub(super) fn compute(
     let start = Start::new(rows, c);
     let all = pass(rows, c, cas, form, None, &start)
         .expect("uten gjenbruk gir gjennomgangen alltid svar");
-    (all.dtos, all.results)
+    (all.dtos.into_iter().map(Arc::unwrap_or_clone).collect(), all.results)
 }
 
 /// Det én gjennomgang av radene ga: svarene, det hver rad gir radene under, og det neste
 /// gjennomgang trenger for å bruke radene om igjen ([`Reuse`]).
 pub(super) struct Pass {
-    pub(super) dtos: Vec<CasRowDto>,
+    /// Radene; en rad som er spilt av, er den samme `Arc` som sist.
+    pub(super) dtos: Vec<Arc<CasRowDto>>,
     pub(super) results: Vec<Option<Expr>>,
-    pub(super) traces: Vec<Trace>,
+    pub(super) traces: Vec<Arc<Trace>>,
     pub(super) figure_definitions: Definitions,
     pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
     /// Hvilke rader som ble regnet ut (ikke spilt av).
@@ -99,7 +101,7 @@ pub(super) fn pass(
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
-    let mut traces: Vec<Trace> = Vec::new();
+    let mut traces: Vec<Arc<Trace>> = Vec::new();
     let mut redone: Vec<bool> = Vec::new();
     // Det radene eier og lager, og det første raden ser; husket under draing (`Starts`).
     let mut locals = start.locals.clone();
@@ -148,8 +150,8 @@ pub(super) fn pass(
             results.push(None);
             marks.push(BTreeSet::new());
             locals.pass(row, None);
-            out.push(marker_row(row, saved, letter, first));
-            traces.push(Trace::marker(saved));
+            out.push(Arc::new(marker_row(row, saved, letter, first)));
+            traces.push(Arc::new(Trace::marker(saved)));
             redone.push(false);
             continue;
         }
@@ -163,8 +165,8 @@ pub(super) fn pass(
             results.push(trace.result.clone());
             marks.push(BTreeSet::new());
             locals.pass(row, None);
-            out.push(post_row(row, saved, value));
-            traces.push(trace);
+            out.push(Arc::new(post_row(row, saved, value)));
+            traces.push(Arc::new(trace));
             redone.push(true);
             continue;
         }
@@ -200,8 +202,8 @@ pub(super) fn pass(
             results.push(trace.result.clone());
             marks.push(trace.marks.clone());
             listed_points.extend(trace.listed.iter().copied());
-            out.push(r.last.dtos[index].clone());
-            traces.push(trace.clone());
+            out.push(Arc::clone(&r.last.dtos[index]));
+            traces.push(Arc::clone(trace));
             redone.push(false);
             continue;
         }
@@ -665,7 +667,7 @@ pub(super) fn pass(
         }
         results.push(result);
         marks.push(figure);
-        traces.push(trace);
+        traces.push(Arc::new(trace));
         redone.push(true);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
@@ -692,7 +694,7 @@ pub(super) fn pass(
             .then(|| setika_expr::decimal_suggestion(&saved.input))
             .flatten()
             .unzip();
-        out.push(CasRowDto {
+        out.push(Arc::new(CasRowDto {
             row,
             input: saved.input.clone(),
             mode: saved.mode,
@@ -728,7 +730,7 @@ pub(super) fn pass(
             offer,
             subtask: None,
             post: false,
-        });
+        }));
     }
     if std::env::var_os("SETIKA_TID").is_some() {
         eprintln!("pass: før {:?} løkke {:?} omregnet {}", __t1 - __t0, __t1.elapsed(), __redone);
@@ -821,7 +823,7 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
 /// `Bytt($n; a = 0)` der rad `n` løste en likning: den samme løsningen av likningen med verdiene
 /// satt rett inn, uten forenkling, så nevnerne står (`x^2/(x - 0) = 0` har ingen løsning, men
 /// `Bytt` ville forkortet den til `x = 0`). `None` for andre rader.
-fn solved_again(asked: &Expr, traces: &[Trace]) -> Option<Expr> {
+fn solved_again(asked: &Expr, traces: &[Arc<Trace>]) -> Option<Expr> {
     let Expr::Call { args, .. } = asked else { return None };
     if !engine::calls(asked, CasOp::Substitute) {
         return None;
