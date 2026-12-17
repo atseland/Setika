@@ -24,19 +24,33 @@ fn coordinates(definition: &Definition) -> Option<&[Expr]> {
     is_point.then(|| point.coordinates()).flatten()
 }
 
-/// Glideren punktet flyttes med: koordinatene henger på nøyaktig én skjult glider laget for et
-/// kurvepunkt ([`SliderSpec::curve`]). Andre radglidere og objekter de bruker, står i ro.
+/// Glideren punktet flyttes med: koordinatene henger på nøyaktig én glider, enten en skjult laget
+/// for et kurvepunkt ([`SliderSpec::curve`]) eller en vist glider eleven har laget selv
+/// (`A := Punkt(r(a))` med en felles `a`, E88). Andre radglidere og objekter de bruker, står i ro.
 pub(crate) fn slider_of(state: &State, object: &GeoObject) -> Option<ObjectId> {
     if object.style.look.fixed {
         return None;
     }
-    coordinates(&object.definition)?;
-    let mut own = object.parents().iter().copied().filter(|&p| {
-        free_number(state, p)
-            .is_ok_and(|o| o.auxiliary && o.slider.is_some_and(|s| s.curve) && !o.style.look.fixed)
-    });
-    let first = own.next()?;
-    own.next().is_none().then_some(first)
+    let point = coordinates(&object.definition)?;
+    let only = |pick: &dyn Fn(&GeoObject) -> bool| {
+        let mut found = object
+            .parents()
+            .iter()
+            .copied()
+            .filter(|&p| free_number(state, p).is_ok_and(|o| pick(o) && !o.style.look.fixed));
+        let first = found.next()?;
+        found.next().is_none().then_some(first)
+    };
+    // En kurveglider går foran; en vist glider må stå i koordinatene, ikke bare i kurvens grenser.
+    let curve = |o: &GeoObject| o.auxiliary && o.slider.is_some_and(|s| s.curve);
+    let shared = |o: &GeoObject| {
+        !o.auxiliary && o.slider.is_some() && point.iter().any(|e| e.mentions(&o.name))
+    };
+    if object.parents().iter().any(|&p| free_number(state, p).is_ok_and(curve)) {
+        only(&curve)
+    } else {
+        only(&shared)
+    }
 }
 
 /// Sett glideren til verdien som legger punktet `id` nærmest `target` (to eller tre koordinater).

@@ -710,3 +710,20 @@ fn the_students_own_slider_range_survives_a_changed_domain() {
     s.cas_eval(1, "r(t) := [t, t^2], 5 <= t <= 8", CasMode::Exact);
     assert_eq!(range(&s), (5.0, 8.0));
 }
+
+/// E88 (V3): med en felles glider `a` (vist) og `A := Punkt(r(a))` kan A dras langs kurven, og
+/// glideren følger.
+#[test]
+fn a_curve_point_on_a_shared_slider_can_be_dragged() {
+    let mut s = with(Plane, "r(t) := [t, t^2]");
+    let a = shown(&mut s, "a := 1");
+    put(&mut s, "A := Punkt(r(a))");
+    let point = id(&s, "A");
+    assert!(s.move_point(point, 3.0, 9.0, 0.01, Some(1)));
+    let GeoValue::Number(value) = s.construction().value(setika_geo::ObjectId(a)).cloned().unwrap()
+    else {
+        panic!()
+    };
+    assert!((value - 3.0).abs() < 0.06, "{value}");
+    assert!(close(point_of(&s, &last(&s)).1, [value, value * value]));
+}

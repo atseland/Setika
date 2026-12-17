@@ -358,8 +358,14 @@ fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
     c.drag_point(point, 40.0, 40.0).unwrap();
     assert_eq!(c.get(slider).unwrap().value.as_number(), Some(5.0));
 
-    input(&mut c, "k := 2");
-    let free = input(&mut c, "B := Punkt((k, 1))");
+    // Et punkt på én vist glider dras med den (E88); på to står det i ro.
+    let k = input(&mut c, "k := 2");
+    let shared = input(&mut c, "B := Punkt((k, 1))");
+    assert!(c.is_draggable_point(shared) && c.is_movable(shared));
+    c.drag_point(shared, 1.0, 1.0).unwrap();
+    assert_eq!(c.get(k).unwrap().value.as_number(), Some(1.0));
+    input(&mut c, "m := 3");
+    let free = input(&mut c, "D := Punkt((k, m))");
     assert!(!c.is_draggable_point(free) && !c.is_movable(free));
     assert!(c.drag_point(free, 1.0, 1.0).is_err());
 
