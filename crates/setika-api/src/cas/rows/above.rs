@@ -96,7 +96,8 @@ impl Above {
 }
 
 /// Står et ord som inneholder et av `names` rett foran `(` i `text` (mellomrom kan stå mellom)?
-/// Ordet kan være flere navn skrevet sammen (`ab(` er `a·b(`), så hver del av ordet sjekkes. En
+/// Ordet kan være flere navn skrevet sammen (`ab(` er `a·b(`), så hver del av ordet sjekkes, men
+/// ikke delene av en kommando (`Sum(`). En
 /// `$n` eller `\` kan gi tekst som ikke står i raden, og teller som ja.
 fn reads_before_paren(text: &str, names: &HashSet<String>) -> bool {
     if names.is_empty() {
@@ -123,6 +124,17 @@ fn reads_before_paren(text: &str, names: &HashSet<String>) -> bool {
             .copied()
             .filter(|ch| !matches!(ch, '{' | '}' | '\''))
             .collect();
+        let whole: String = word.iter().collect();
+        if names.contains(&whole) {
+            return true;
+        }
+        // En kommando eller innebygd funksjon (`Sum(`) leses som den er, uansett navnene.
+        if setika_expr::commands::named(&whole).next().is_some()
+            || setika_cas::is_command(&whole)
+            || setika_expr::is_builtin_function(&whole)
+        {
+            return false;
+        }
         (0..word.len()).any(|i| {
             (i + 1..=word.len()).any(|j| names.contains(&word[i..j].iter().collect::<String>()))
         })
@@ -148,6 +160,37 @@ pub(crate) fn locals_for<'a>(
             );
             Cow::Borrowed(locals)
         }
-        None => Cow::Owned(locals_before(rows, row, c)),
+        None => {
+            #[cfg(test)]
+            FULL_READS.set(FULL_READS.get() + 1);
+            Cow::Owned(locals_before(rows, row, c))
+        }
+    }
+}
+
+// Gangene [`locals_for`] tolket alle radene over, så en test kan se at det huskede ble brukt.
+#[cfg(test)]
+thread_local!(pub(crate) static FULL_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+#[cfg(test)]
+mod tests {
+    use super::reads_before_paren;
+    use std::collections::HashSet;
+
+    #[test]
+    fn a_name_before_a_parenthesis_is_found_in_every_spelling() {
+        let names: HashSet<String> = ["w", "P_1", "α"].iter().map(|n| (*n).to_owned()).collect();
+        for text in
+            ["w(2)", "w (2)", "3 aw(2)", "P_{1}(3)", "P_1 (3)", "α(1)", "w'(1)", "$1 + 2", "\\w"]
+        {
+            assert!(reads_before_paren(text, &names), "{text}");
+        }
+        for text in ["w + 1", "w*(2)", "f(w)", "P_2(3)", "(w)", "Sum(j; j, 1, 10)"] {
+            assert!(!reads_before_paren(text, &names), "{text}");
+        }
+        let letters: HashSet<String> = ["u", "m", "s"].iter().map(|n| (*n).to_owned()).collect();
+        assert!(!reads_before_paren("Sum(j; j, 1, 3) + Løs(x = 1) + sin(1)", &letters));
+        assert!(reads_before_paren("um(2)", &letters));
+        assert!(!reads_before_paren("w(2)", &HashSet::new()));
     }
 }

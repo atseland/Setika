@@ -142,7 +142,12 @@ impl Memo {
 #[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
 fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm) {
     let fresh = SymbolicCas::default();
+    // Sjekken tolker radene på nytt; det teller ikke som gjennomgangens lesing.
+    #[cfg(test)]
+    let reads = super::above::FULL_READS.get();
     let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+    #[cfg(test)]
+    super::above::FULL_READS.set(reads);
     for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
     }

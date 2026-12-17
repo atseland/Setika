@@ -198,3 +198,18 @@ fn a_rewrite_in_the_middle_redefines_only_the_rows_that_read_it() {
     let value = s.construction().get(b).map(|o| format!("{:?}", o.value));
     assert!(value.as_deref().is_some_and(|v| v.contains("5.0")), "{value:?}");
 }
+
+/// `w := Sum(…)` retter gjetningen om at `w` holder et uttrykk (`w(2)` er et produkt). En ny rad
+/// som ikke skriver `w(`, leses likt uansett og bruker det huskede om radene over (E10); `w(2)`
+/// leses med alle radene på nytt.
+#[test]
+fn a_corrected_guess_keeps_what_is_known_about_the_rows_above() {
+    use crate::cas::rows::above::FULL_READS;
+    let mut s = session(&["a := 3", "w := Sum(j; j, 1, 10)", "b := a + 1"]);
+    FULL_READS.set(0);
+    add(&mut s, "w + 1");
+    assert_eq!(FULL_READS.get(), 0);
+    add(&mut s, "w(2)");
+    assert!(FULL_READS.get() > 0);
+    assert_eq!(answers(&s)[3..], ["56", "110"]);
+}

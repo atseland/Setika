@@ -2,7 +2,7 @@
 //! grafikken som et objekt i konstruksjonen. Hver fil eier ett ansvar; kartet står i
 //! `docs/ARCHITECTURE.md` og i `//!`-linjen øverst i filene.
 
-mod above;
+pub(crate) mod above;
 mod compute;
 mod curve_points;
 mod figure_answer;
