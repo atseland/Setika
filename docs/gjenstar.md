@@ -34,6 +34,7 @@ rettingen er sjekket der brukeren så feilen.
 | T6 | «≈» foran tilnærmede svar er forstyrrende. Brukerens idé: marker eksakt og tilnærmet på en annen måte, for eksempel med samme «≈»-knapp som står til høyre i raden ved eksakte svar, men med bakgrunnsfarge når svaret bare kan gis tilnærmet. Agentens merknad: knappen er en handling (vis tilnærmet), så en egen merkelapp for tilstanden kan være tydeligere. | Appen, CAS-rad (svarlinjen og knappen til høyre) | Åpen, ideen er ikke avgjort. |
 | T7 | Større funksjon: klikk på en løsning eller verdi i et svar for å sette den inn ved markøren i inntastingsfeltet. I `≈ x = 0.101 ∨ x = 0.728` skal en kunne ta hele `x = 0.101`, bare `0.101`, eller hele svaret med begge løsningene. Brukerens idé: flere overlappende (nøstede) klikkbokser. | Appen, CAS-rad (svarlinjen) og inntastingsfeltet | Åpen, ønsket av brukeren. |
 | T8 | Ny kommando `Høyreside(<rad>, <n>)` som henter ut høyresiden av løsning nummer n fra en rad, for eksempel `Høyreside($3, 1)`. | Kommandoregisteret (`crates/setika-expr/src/commands.rs`) | [kode] Finnes ikke i `COMMANDS` (heller ikke `Venstreside`). Ønsket av brukeren. |
+| T9 | En rad med `f'(x)` lager en ny graf med navnet `g(x)`. Grafen skal hete `f'(x)` (eller `f'`), fordi omdøpingen forvirrer elevene. | Appen, CAS-rad og 2D-grafikk | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
