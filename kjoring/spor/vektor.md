@@ -51,6 +51,8 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 - V1, V3 (`cas/rows/source.rs`): les og finn årsaken nå, endre først når `ytelse` er flettet (PL sier fra); flett inn main før endringen. V3-årsak i en annen fil meldes PL.
 - `scan_points`-funnet er E99 og eies av `cas4` (PL, etter at `cas3` ble flettet, main `5c134df8`). `ui/src/components/cas/CalculatorPanel.tsx` er tatt ut av min `ui/src`.
 
+- `rest2` eier `setika-geo/src/symbolic/piecewise.rs`, `setika-geo/src/lists.rs` og Maks/Min-delene av `symbolic/evaluator.rs` (E107, PL 2026-12-17). Mine to endringer i `evaluator.rs` (rundt linje 252 og 317) står; Maks/Min-delene røres ikke.
+
 ## Pågår
 
 ## Funn utenfor egne filer
