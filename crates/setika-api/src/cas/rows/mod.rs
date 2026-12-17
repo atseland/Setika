@@ -35,7 +35,7 @@ pub(crate) use give_rows::{
 };
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::Locals;
-pub(crate) use measure::{measured, plane_exact_value};
+pub(crate) use measure::{measured, plane_exact_value, space_circle_exact};
 pub(crate) use memo::{Memo, Stamp, evaluate};
 pub(crate) use object_rows::{adopt, defined_names, rename_rows, value_of};
 pub(crate) use parse::{edit_latex, parse_input, parse_row};

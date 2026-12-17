@@ -28,6 +28,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Faktor", "Faktor", "Factor"],
     ["Frekvenser", "Frekvensar", "Frequencies"],
     ["Grenser", "Grenser", "Limits"],
+    ["Rådata", "Rådata", "Raw data"],
     ["Fargetone", "Fargetone", "Hue"],
     ["Figur", "Figur", "Figure"],
     ["Forventning", "Forventing", "Mean"],

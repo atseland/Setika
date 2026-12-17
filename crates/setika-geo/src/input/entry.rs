@@ -1,8 +1,8 @@
 //! Inntasting: `input`, klassifisering av uttrykket og kommandoer som lager objekter.
 
 use super::{
-    Intent, MAX_SUGGESTED, Parsed, Sliders, Suggestion, no_points, no_such_solution, none_in_range,
-    solution_name, undefined_unless_created,
+    Intent, MAX_SUGGESTED, Parsed, Sliders, Suggestion, no_points, no_such_solution, solution_name,
+    undefined_unless_created,
 };
 use crate::command::{self, Kind as GraphKind};
 use crate::compute;
@@ -30,7 +30,7 @@ impl Construction {
     /// er nøyaktig dem inntastingen ellers ville laget glidere av, og en feil som ellers ville
     /// kommet, kommer fortsatt først.
     pub fn input_with(&mut self, expr: Expr, sliders: Sliders) -> Result<Vec<ObjectId>, GeoError> {
-        crate::paths::histogram_refusal(&self.state, &expr)?;
+        let expr = crate::paths::histogram_input(&self.state, expr)?;
         self.transaction(|c| {
             let mut made = Vec::new();
             let created = c.input_inner(expr, &mut made)?;
@@ -162,11 +162,6 @@ impl Construction {
         }
         // `Skjæring(f, y = 2)`.
         let found = match command::inline_graph_command(&self.state, call, args) {
-            // Søket her er ikke avgjort (`sin(x/100)` mot `y = 0.5` har en skjæring langt ute), så
-            // svaret er ikke «ingen», men at utsnittet ikke ga noe.
-            Some(Ok(found)) if found.is_empty() => {
-                return Err(GeoError::InvalidDefinition(msg!("geo.noPointsInSearch")));
-            }
             Some(found) => found,
             None => command::interpret(&self.state, call, args),
         };
@@ -341,21 +336,6 @@ impl Construction {
 
     /// Feilen å melde når grafen bare kunne søkes numerisk; `None` når alle løsninger er prøvd.
     pub(super) fn nothing_in_range(&self, kind: GraphKind, ids: &[ObjectId]) -> Option<GeoError> {
-        // To like grafer har skjæringspunkter overalt; å zoome ut hjelper ikke. Er de bare like
-        // der begge er definert (`x` og `x²/x`, eller `g` med definisjonsmengde), sies det.
-        if let (GraphKind::Intersections, [a, b]) = (kind, ids) {
-            if self.same_graph(*a, *b) && graph::coincide(&self.state, *a, *b) {
-                return Some(GeoError::InvalidDefinition(msg!("geo.sameGraphs")));
-            }
-            if graph::overlap(&self.state, *a, *b) {
-                return Some(GeoError::InvalidDefinition(msg!("geo.graphsOverlap")));
-            }
-        }
-        let definition = graph::definition(&self.state, kind, ids, 0, WHOLE_LINE)?;
-        graph::limited_search(&self.state, &definition)?;
-        let (from, to) = WHOLE_LINE;
-        let (_, flags) =
-            self.state.notes.watching(|| graph::definitions(&self.state, kind, ids, from, to));
-        Some(none_in_range(kind, flags.incomplete))
+        super::nothing_in_range(&self.state, kind, ids)
     }
 }

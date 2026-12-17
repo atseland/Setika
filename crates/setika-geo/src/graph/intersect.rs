@@ -3,13 +3,14 @@
 use super::answer::Answer;
 use super::features::straight;
 use super::roots::{Branch, branches, difference, interval};
-use super::source::graph;
+use super::source::{bounds_of, graph, piecewise};
 use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::{self, Linear, Point2};
 use crate::search;
 use crate::{Definition, GeoValue, ObjectId};
 use setika_cas::Wanted;
+use setika_expr::pieces::{self, Span};
 use setika_expr::{BinaryOp, Expr, Piece, eval_f64};
 use setika_num::roots_in_checked;
 
@@ -70,9 +71,12 @@ pub(super) fn find_intersections(
         if coarse {
             return Answer { coarse, ..numeric };
         }
+        let corners = three_points(state, other);
         let r2 = radius_squared(state, other, r);
-        let exact =
-            exact_crossings(state, a, from, to, &f, |value| circle_equation(c, r2.clone()?, value));
+        let exact = exact_crossings(state, a, from, to, &f, |value| match corners {
+            Some(corners) => three_point_equation(corners, value),
+            None => circle_equation(c, r2.clone()?, value),
+        });
         return numeric_beside_exact(exact, numeric);
     }
     if let GeoValue::Locus(lines) = &other.value {
@@ -83,7 +87,10 @@ pub(super) fn find_intersections(
         let at = |x: f64| crate::conic::value_at(&c.q, Point2::new(x, f(x)));
         // Uten valgt intervall letes det i utsnittet; uten utsnitt er det ikke noe sted å lete.
         let area = if search::is_whole(from, to) { state.view } else { Some((from, to)) };
-        let written = written_equation(other);
+        let written = written_equation(other).or_else(|| {
+            let built = focal_equation(state, other).or_else(|| directrix_equation(state, other));
+            built.filter(|e| fits(e, c))
+        });
         let exact = (!coarse)
             .then(|| {
                 exact_crossings(state, a, from, to, &f, |value| match &written {
@@ -105,8 +112,70 @@ pub(super) fn find_intersections(
     if first.is_empty() || second.is_empty() || graph(state, b).is_none() {
         return Answer::of(Vec::new());
     }
-    let targets = first.iter().flat_map(|x| second.iter().map(move |y| difference(x, y))).collect();
-    crossings(state, targets, from, to, &f)
+    let (spans_a, spans_b) = (branch_spans(state, a), branch_spans(state, b));
+    let pairs = first.iter().zip(spans_a).flat_map(|(x, sx)| {
+        second.iter().zip(spans_b.clone()).map(move |(y, sy)| (difference(x, y), common(sx, sy)))
+    });
+    Answer::together(pairs.map(|(target, span)| {
+        let found = crossings(state, vec![target], from, to, &f);
+        if found.everywhere { where_both_are_defined(found, span, from, to, &f) } else { found }
+    }))
+}
+
+/// Motoren viste at differansen er null overalt, men det gjelder bare der begge grenene er
+/// definert (E34 (6)). Møtes definisjonsmengdene ikke, er det ingen skjæring; møtes de i ett
+/// punkt, er det punktet skjæringen. Ellers faller grafene sammen på en strekning.
+fn where_both_are_defined(
+    found: Answer,
+    span: Option<Span>,
+    from: f64,
+    to: f64,
+    f: &dyn Fn(f64) -> f64,
+) -> Answer {
+    let Some(span) = span else { return found };
+    let inside = |x: f64| x >= from && x <= to;
+    if span.is_empty() || span.to < from || span.from > to {
+        return Answer::of(Vec::new());
+    }
+    #[expect(clippy::float_cmp, reason = "like endepunkter er ett punkt")]
+    let single = span.from == span.to;
+    if single {
+        let p = Point2::new(span.from, f(span.from));
+        return Answer::of(Some(p).filter(|p| p.is_finite() && inside(p.x)).into_iter().collect());
+    }
+    found
+}
+
+/// Definisjonsmengden til hver gren fra [`branches`], i samme rekkefølge: bitens betingelse, eller
+/// den oppgitte definisjonsmengden til en funksjon med én forskrift. `None` når den ikke kan
+/// regnes ut.
+fn branch_spans(state: &State, id: ObjectId) -> Vec<Option<Span>> {
+    let Some(object) = state.objects.get(&id) else { return Vec::new() };
+    let env = GeoEnv::new(state);
+    if let Some((var, pieces)) = piecewise(object) {
+        return pieces.iter().map(|piece| pieces::span(piece, var, &env)).collect();
+    }
+    let span = match bounds_of(object) {
+        Some(bounds) => Span::of(&bounds, &env),
+        None => Some(Span::WHOLE),
+    };
+    vec![span]
+}
+
+/// Snittet av to intervaller; `None` når et av dem ikke er kjent.
+fn common(a: Option<Span>, b: Option<Span>) -> Option<Span> {
+    let (a, b) = (a?, b?);
+    let (from, from_closed) = match a.from.total_cmp(&b.from) {
+        std::cmp::Ordering::Less => (b.from, b.from_closed),
+        std::cmp::Ordering::Greater => (a.from, a.from_closed),
+        std::cmp::Ordering::Equal => (a.from, a.from_closed && b.from_closed),
+    };
+    let (to, to_closed) = match a.to.total_cmp(&b.to) {
+        std::cmp::Ordering::Less => (a.to, a.to_closed),
+        std::cmp::Ordering::Greater => (b.to, b.to_closed),
+        std::cmp::Ordering::Equal => (a.to, a.to_closed && b.to_closed),
+    };
+    Some(Span { from, from_closed, to, to_closed })
 }
 
 /// Punktene der grafen møter en sirkel eller et kjeglesnitt, spurt hos den symbolske motoren.
@@ -200,6 +269,56 @@ fn center_and_through(state: &State, circle: &GeoObject) -> Option<(Point2, Poin
     }
 }
 
+/// Punktene i `Sirkel(A, B, C)`, også inne i en annen kommando.
+fn three_points(state: &State, circle: &GeoObject) -> Option<[Point2; 3]> {
+    let point = |id: &ObjectId| state.objects.get(id)?.value.as_point();
+    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    match &circle.definition {
+        Definition::CircleThreePoints { a, b, c } => Some([point(a)?, point(b)?, point(c)?]),
+        Definition::Inline(d) if d.tool() == "CircleThreePoints" => match d.arguments() {
+            [a, b, c] => Some([argument(a)?, argument(b)?, argument(c)?]),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `x² + v² + D·x + E·v + F` for sirkelen gjennom tre punkter, med `D`, `E` og `F` løst eksakt
+/// fra koordinatene (Cramers regel). Sentrum og r² i flyttall gir ellers et par punkter der
+/// grafen bare berører sirkelen (E34 (3)).
+fn three_point_equation(points: [Point2; 3], v: Expr) -> Option<Expr> {
+    let num = |n| crate::construction::literal(n).ok();
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    let mut rows = Vec::new();
+    for p in points {
+        let (x, y) = (num(p.x)?, num(p.y)?);
+        let squares = add(square(x.clone()), square(y.clone()));
+        rows.push([x, y, Expr::int(1), Expr::negate(squares)]);
+    }
+    // Determinanten av kolonnene `cols` i radene.
+    let det = |cols: [usize; 3]| {
+        let at = |r: usize, c: usize| rows[r][cols[c]].clone();
+        let minor = |r1, r2, c1, c2| sub(mul(at(r1, c1), at(r2, c2)), mul(at(r1, c2), at(r2, c1)));
+        let terms = [
+            mul(at(0, 0), minor(1, 2, 1, 2)),
+            mul(at(0, 1), minor(1, 2, 0, 2)),
+            mul(at(0, 2), minor(1, 2, 0, 1)),
+        ];
+        let [a, b, c] = terms;
+        add(sub(a, b), c)
+    };
+    let whole = det([0, 1, 2]);
+    let over = |e: Expr| Expr::binary(BinaryOp::Div, e, whole.clone());
+    let (d, e, f) = (over(det([3, 1, 2])), over(det([0, 3, 2])), over(det([0, 1, 3])));
+    let x = || Expr::symbol("x");
+    let sum = [square(x()), square(v.clone()), mul(d, x()), mul(e, v), f];
+    sum.into_iter().reduce(add)
+}
+
 /// `(x − cx)² + (v − cy)² − r²`.
 fn circle_equation(center: Point2, radius_squared: Expr, v: Expr) -> Option<Expr> {
     let num = |n| crate::construction::literal(n).ok();
@@ -217,6 +336,159 @@ fn written_equation(conic: &GeoObject) -> Option<Expr> {
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");
     (plain(lhs) && plain(rhs))
         .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// Ellipsen eller hyperbelen fra brennpunktene og `a` som `(D1 − D2)² − 8a²(D1 + D2) + 16a⁴`,
+/// der `D1` og `D2` er kvadratet av avstandene til brennpunktene: `d1 + d2 = 2a` og
+/// `|d1 − d2| = 2a` gir begge denne likningen. `a` brukes slik den er skrevet. Koeffisientene i
+/// flyttall (`1/3` blir `0.333…`) ødelegger ellers en dobbeltrot, eller gir et par punkter langt
+/// ute langs en asymptote som grafen aldri når (E34 (3)).
+fn focal_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+    use crate::ConicDef as C;
+    enum Size<'a> {
+        Written(&'a Expr),
+        Through(Point2),
+    }
+    let object = |id: &ObjectId| state.objects.get(id)?.value.as_point();
+    let argument = |e: &Expr| crate::inline::argument_value(state, e)?.1.as_point();
+    let (f1, f2, size, ellipse) = match &conic.definition {
+        Definition::Conic(C::EllipseRadius { f1, f2, a }) => {
+            (object(f1)?, object(f2)?, Size::Written(a), true)
+        }
+        Definition::Conic(C::HyperbolaRadius { f1, f2, a }) => {
+            (object(f1)?, object(f2)?, Size::Written(a), false)
+        }
+        Definition::Conic(C::EllipsePoint { f1, f2, point }) => {
+            (object(f1)?, object(f2)?, Size::Through(object(point)?), true)
+        }
+        Definition::Conic(C::HyperbolaPoint { f1, f2, point }) => {
+            (object(f1)?, object(f2)?, Size::Through(object(point)?), false)
+        }
+        Definition::Inline(d) => {
+            let [f1, f2, third] = d.arguments() else { return None };
+            let (f1, f2) = (argument(f1)?, argument(f2)?);
+            match d.tool() {
+                "EllipseRadius" => (f1, f2, Size::Written(third), true),
+                "HyperbolaRadius" => (f1, f2, Size::Written(third), false),
+                "EllipsePoint" => (f1, f2, Size::Through(argument(third)?), true),
+                "HyperbolaPoint" => (f1, f2, Size::Through(argument(third)?), false),
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    let through = match size {
+        Size::Through(p) => Some(p),
+        Size::Written(_) => None,
+    };
+    // Et punkt med en rot i koordinatene gir ikke eksakte koeffisienter; da gjelder flyttallene.
+    let points = [Some(f1), Some(f2), through].into_iter().flatten();
+    if !points.into_iter().all(|p| short(p.x) && short(p.y)) {
+        return None;
+    }
+    let num = |n| crate::construction::literal(n).ok();
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    // Kvadratet av avstanden fra `(x, y)` til `p`.
+    let apart = |x: Expr, y: Expr, p: Point2| -> Option<Expr> {
+        Some(add(square(sub(x, num(p.x)?)), square(sub(y, num(p.y)?))))
+    };
+    let a_squared = match size {
+        Size::Written(a) => {
+            let lookup = crate::symbolic::StateLookup(state);
+            let a = crate::symbolic::expand(a, &lookup).ok()?;
+            let finite = eval_f64(&a, &setika_expr::EmptyEnv).is_ok_and(f64::is_finite);
+            (a.free_symbols().is_empty() && finite).then(|| square(a))?
+        }
+        Size::Through(p) => {
+            let distance = |f| Some(Expr::call("sqrt", vec![apart(num(p.x)?, num(p.y)?, f)?]));
+            let (d1, d2) = (distance(f1)?, distance(f2)?);
+            let both = if ellipse { add(d1, d2) } else { sub(d1, d2) };
+            Expr::binary(BinaryOp::Div, square(both), Expr::int(4))
+        }
+    };
+    let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+    let (d1, d2) = (apart(x.clone(), y.clone(), f1)?, apart(x, y, f2)?);
+    let terms = [
+        square(sub(d1.clone(), d2.clone())),
+        Expr::negate(mul(mul(Expr::int(8), a_squared.clone()), add(d1, d2))),
+        mul(Expr::int(16), square(a_squared)),
+    ];
+    terms.into_iter().reduce(add)
+}
+
+/// Parabelen fra brennpunktet `F` og styrelinjen gjennom `O` med retning `u`, som
+/// `|u|²·((x − Fx)² + (y − Fy)²) − (uy·(x − Ox) − ux·(y − Oy))²`. Som i [`focal_equation`]
+/// mister koeffisientene i flyttall ellers et berøringspunkt (`Parabel((0.1, 0.2), y = 0)` mot
+/// `y = 0.1` fant ikke toppunktet).
+fn directrix_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+    use crate::ConicDef as C;
+    let (focus, line) = match &conic.definition {
+        Definition::Conic(C::Parabola { focus, directrix }) => (
+            state.objects.get(focus)?.value.as_point()?,
+            state.objects.get(directrix)?.value.as_linear()?,
+        ),
+        Definition::Inline(d) if d.tool() == "ParabolaFocus" => {
+            let [focus, directrix] = d.arguments() else { return None };
+            let value = |e| crate::inline::argument_value(state, e).map(|v| v.1);
+            (value(focus)?.as_point()?, value(directrix)?.as_linear()?)
+        }
+        _ => return None,
+    };
+    let (o, u) = (line.origin, line.dir);
+    if ![focus.x, focus.y, o.x, o.y, u.x, u.y].into_iter().all(short) {
+        return None;
+    }
+    let num = |n| crate::construction::literal(n).ok();
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    let (x, y) = (|| Expr::symbol("x"), || Expr::symbol("y"));
+    let length = add(square(num(u.x)?), square(num(u.y)?));
+    let apart = add(square(sub(x(), num(focus.x)?)), square(sub(y(), num(focus.y)?)));
+    let across = sub(mul(num(u.y)?, sub(x(), num(o.x)?)), mul(num(u.x)?, sub(y(), num(o.y)?)));
+    Some(sub(mul(length, apart), square(across)))
+}
+
+/// Om likningen bygd fra definisjonen går gjennom kjeglesnittet slik det er regnet: avstanden
+/// `|E| / |∇E|` fra tre punkter på kurven er bare avrundingsstøy. Ellers står flyttallene.
+fn fits(equation: &Expr, conic: &crate::Conic) -> bool {
+    let at = |x: f64, y: f64| {
+        let (Ok(x), Ok(y)) = (crate::construction::literal(x), crate::construction::literal(y))
+        else {
+            return f64::NAN;
+        };
+        let e = replace_y(&replace_symbol(equation, "x", &x), &y);
+        eval_f64(&e, &setika_expr::EmptyEnv).unwrap_or(f64::NAN)
+    };
+    [0.4, 1.9, 3.3].into_iter().all(|t| {
+        let Some(p) = conic.point_at(t) else { return true };
+        let h = 1e-6 * (1.0 + p.norm());
+        let gx = (at(p.x + h, p.y) - at(p.x - h, p.y)) / (2.0 * h);
+        let gy = (at(p.x, p.y + h) - at(p.x, p.y - h)) / (2.0 * h);
+        (at(p.x, p.y) / gx.hypot(gy)).abs() <= 1e-7 * (1.0 + p.norm())
+    })
+}
+
+/// `expr` med `name` byttet ut med `value`.
+fn replace_symbol(expr: &Expr, name: &str, value: &Expr) -> Expr {
+    match expr {
+        Expr::Symbol(s) if s == name => value.clone(),
+        other => other.map_children(|e| replace_symbol(e, name, value)),
+    }
+}
+
+/// Om tallet kan være skrevet av eleven: høyst 12 gjeldende sifre. En rot eller `1/3` er lagret
+/// med 16 til 17 sifre, og som desimaltall er den ikke eksakt.
+fn short(v: f64) -> bool {
+    let text = format!("{v:e}");
+    let mantissa = text.split('e').next().unwrap_or_default();
+    mantissa.chars().filter(char::is_ascii_digit).count() <= 12
 }
 
 /// `expr` med `y` byttet ut med `value`.
@@ -248,6 +520,11 @@ fn conic_equation(q: &[f64; 6], v: Expr) -> Option<Expr> {
 /// eksakte svaret.
 fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
     let Some(exact) = exact else { return numeric };
+    // Grafen følger kurven et stykke (`sqrt(1 - x^2)` på enhetssirkelen): det numeriske søket
+    // finner bare støy der.
+    if exact.everywhere || exact.stretch.is_some() {
+        return exact;
+    }
     let known =
         |p: &Point2| exact.points.iter().any(|e| (e.x - p.x).abs() <= 1e-6 * p.x.abs().max(1.0));
     let (mut points, mut kinds) = (exact.points.clone(), exact.kinds.clone());
@@ -269,6 +546,7 @@ fn numeric_beside_exact(exact: Option<Answer>, numeric: Answer) -> Answer {
         approximate: exact.approximate || extra,
         searched: exact.searched.or(numeric.searched),
         everywhere: false,
+        stretch: None,
         coarse: false,
     }
 }

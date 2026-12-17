@@ -25,7 +25,7 @@ impl Construction {
         expr: Expr,
         sliders: Sliders,
     ) -> Result<(), GeoError> {
-        crate::paths::histogram_refusal(&self.state, &expr)?;
+        let expr = crate::paths::histogram_input(&self.state, expr)?;
         self.transaction(|c| {
             let mut made = Vec::new();
             let old = c.state.get(id)?.name.clone();

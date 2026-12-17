@@ -321,7 +321,7 @@
   "hint.circle": "Klikk sentrum og eit punkt på sirkelen.",
   "hint.circleRadius": "Klikk sentrum og oppgi radien.",
   "hint.circle3": "Klikk tre punkt.",
-  "hint.angle": "Klikk tre punkt, toppunktet i midten.",
+  "hint.angle": "Klikk tre punkt (toppunktet i midten) eller to linjer.",
   "hint.distance": "Klikk to punkt, eller eit punkt og ei linje.",
   "hint.area": "Klikk ein mangekant eller sirkel.",
   "hint.slope": "Klikk ei linje.",

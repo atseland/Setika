@@ -17,10 +17,18 @@ pub(crate) fn carries(object: &GeoObject) -> bool {
     object.kind.may_be_graph() && graph_of(object).is_some()
 }
 
-/// Punktet på grafen ved `x`, når grafen har en verdi der.
+/// Punktet på grafen ved `x`, når grafen har en verdi der. Ligger `x` utenfor definisjonsmengden
+/// (den har krympet forbi punktet), står punktet ved nærmeste ende, som når det dras dit; `x`
+/// beholdes, så punktet går tilbake når mengden blir stor nok igjen (E21 (4)).
 pub(crate) fn point_at(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let g = graph(state, id).filter(|_| carries_id(state, id))?;
-    let p = Point2::new(x, g.at(&GeoEnv::new(state), x));
+    let env = GeoEnv::new(state);
+    // `allowed` har lukkede intervaller; en åpen ende (`x < a` med `x = a`) gir ingen verdi, og
+    // punktet legges da like innenfor, som ved projeksjon (G2).
+    let inside = allowed(&g, &env).iter().any(|(from, to)| (*from..=*to).contains(&x))
+        && g.at(&env, x).is_finite();
+    let x = if inside { x } else { project(state, id, Point2::new(x, 0.0))? };
+    let p = Point2::new(x, g.at(&env, x));
     p.is_finite().then_some(p)
 }
 
@@ -63,6 +71,16 @@ pub(crate) fn project(state: &State, id: ObjectId, target: Point2) -> Option<f64
         return None;
     };
     (from..=to).contains(&inside).then_some(inside).filter(|x| g.at(&env, *x).is_finite())
+}
+
+/// Fra minste til største `x` et punkt på grafen `id` kan ha: endene av definisjonsmengden, uendelig
+/// der den er åpen. `None` når objektet ikke er en graf som bærer punkter.
+pub(crate) fn span(state: &State, id: ObjectId) -> Option<(f64, f64)> {
+    let g = graph(state, id).filter(|_| carries_id(state, id))?;
+    let spans = allowed(&g, &GeoEnv::new(state));
+    let from = spans.iter().map(|s| s.0).fold(f64::INFINITY, f64::min);
+    let to = spans.iter().map(|s| s.1).fold(f64::NEG_INFINITY, f64::max);
+    (from <= to).then_some((from, to))
 }
 
 /// Intervallene `x` kan ha: definisjonsmengden, eller hele tallinja uten en.

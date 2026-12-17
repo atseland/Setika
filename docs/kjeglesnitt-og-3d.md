@@ -58,6 +58,18 @@ Argumenter i rommet kan selv være kommandoer: `Skjæring(Plan(A, B, C), Linje(D
 `Kule(Midtpunkt(A, B), 2)`, `Volum(Kube(A, B))`, `Avstand(P, Plan(A, B, C))`. De indre objektene
 lages ikke som egne objekter, men punktene i dem er foreldre, så alt følger med når de dras.
 
+### Kuler, sentrum og avstand
+
+`Midtpunkt(kule)` og `Midtpunkt(sirkel)` i rommet er sentrum, som et punkt i figuren.
+`Sentrum(…)` i rommet gjelder bare kule og sirkel; for en linje eller et linjestykke gir den samme
+feil om argumentene som i planet (`space/command.rs` `centre_name`).
+
+`Avstand` med en kule måler til kuleflaten: punkt `|d − r|`, linje og plan 0 når de treffer kulen,
+og mellom to kuler 0 når flatene møtes, ellers avstanden mellom flatene (også når den ene ligger
+inni den andre). Er kulen skrevet inn (`Kule(…)` eller kulelikning) med hele tall og brøker, er
+svaret eksakt (`cas/rows/measure.rs`). `Skjæring(linje, kule)` med skrevne hele tall og brøker gir
+eksakte punkter. Radien i sirkelen der et plan skjærer en kule, vises med desimaler.
+
 ### Punkt eller vektor
 
 `(1, 2, 3)` er et **punkt**. `Vektor(1, 2, 3)` (og `Vektor((1, 2, 3))`) er **vektoren** fra origo.
@@ -65,6 +77,10 @@ Menyen på raden bytter mellom de to («Gjør om til vektor» / «Gjør om til p
 når noe bygger på objektet slik det er.
 
 ### Kameraet
+
+Musehjulet og klyp zoomer mot pekeren: stedet under pekeren, i planet gjennom midten av boksen,
+står i ro (`zoomToward` i `ui/src/space/camera.ts`, agentens valg). Knappene og tastene zoomer om
+midten.
 
 Kameraet lagres med dokumentet (`views.view3d` i `.setika`): `target` er midten av boksen, og
 `distance` er `6,6 ·` halve sidekanten. `cameraSaved` skiller et lagret kamera fra formatets

@@ -22,6 +22,9 @@ pub(crate) struct Answer {
     pub searched: Option<(f64, f64)>,
     /// Motoren viste at differansen er null overalt: grafene faller sammen (L3-C-3).
     pub everywhere: bool,
+    /// Motoren viste at differansen (eller funksjonen) er null på en hel strekning, blant annet
+    /// fra–til (E34 (6)). Da er det ingen punkter å liste opp der.
+    pub stretch: Option<(f64, f64)>,
     /// Bare det numeriske søket er gjort fordi en bevegelse pågår; det eksakte svaret kommer når
     /// den slippes (L3-C-4).
     pub coarse: bool,
@@ -38,10 +41,13 @@ impl Answer {
         Answer {
             points: found.points.iter().map(|p| Point2::new(p.x, y(p))).collect(),
             kinds: found.points.iter().map(|p| p.kind).collect(),
-            incomplete: !found.complete,
+            // Uendelig mange punkter, eller et søk som venter på et utsnitt: punktene er ikke
+            // listet opp, så et tomt svar er ikke et bevis for at det ikke finnes noen.
+            incomplete: !found.complete || found.needs_view || !found.families.is_empty(),
             approximate: found.approximate,
             searched: found.searched,
             everywhere: found.everywhere,
+            stretch: found.stretch,
             coarse: false,
         }
     }
@@ -179,6 +185,7 @@ impl Answer {
             all.incomplete |= part.incomplete;
             all.approximate |= part.approximate;
             all.everywhere |= part.everywhere;
+            all.stretch = all.stretch.or(part.stretch);
             all.coarse |= part.coarse;
             all.searched = match (all.searched, part.searched) {
                 (Some((a, b)), Some((c, d))) => Some((a.min(c), b.max(d))),

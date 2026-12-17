@@ -547,6 +547,11 @@ export class SpaceRenderer {
     for (const d of this.dots) d.material.userData.large = on(d.item.object);
   }
 
+  /** Størrelsen på lerretet i CSS-piksler. */
+  viewSize(): { width: number; height: number } {
+    return this.size;
+  }
+
   resize(width: number, height: number, ratio: number) {
     this.size = { width: Math.max(1, width), height: Math.max(1, height) };
     this.renderer.setPixelRatio(ratio);

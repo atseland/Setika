@@ -227,13 +227,13 @@ fn an_implicit_curve_is_no_carrier_and_a_carrier_below_it_still_gets_the_point()
 }
 
 #[test]
-fn a_point_on_a_domain_that_shrinks_is_undefined_until_the_domain_returns() {
+fn a_point_on_a_domain_that_shrinks_stands_at_the_end_until_the_domain_returns() {
     let mut c = Construction::new();
     let f = one(&mut c, "f(x) = x^2, 0 <= x <= 3");
     let p = one(&mut c, "P = PunktPå(f, 2)");
     assert_point(&c, p, 2.0, 4.0);
     c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 1").unwrap()).unwrap();
-    assert!(undefined(&c, p));
+    assert_point(&c, p, 1.0, 1.0);
     c.edit_input(f, c.parse("f(x) = x^2, 0 <= x <= 3").unwrap()).unwrap();
     assert_point(&c, p, 2.0, 4.0);
 }
@@ -247,7 +247,7 @@ fn a_slider_in_the_domain_recomputes_what_is_built_on_the_function() {
     let p = one(&mut c, "P = PunktPå(f, 2)");
     assert_point(&c, p, 2.0, 4.0);
     c.set_number(a, 1.0).unwrap();
-    assert!(undefined(&c, p));
+    assert_point(&c, p, 1.0, 1.0);
     c.set_number(a, 3.0).unwrap();
     assert_point(&c, p, 2.0, 4.0);
 }
@@ -381,4 +381,82 @@ fn the_slider_over_a_curve_parameter_stays_inside_open_ends() {
     assert_eq!(limits("2 <= t <= 4"), (2.0, 4.0));
     let (min, max) = limits("0 < t < 0.01");
     assert!(min > 0.0 && max < 0.01 && min < max, "{min} {max}");
+}
+
+/// E21 (4): krymper definisjonsmengden forbi punktet, står det ved enden, og det går tilbake når
+/// mengden blir stor nok igjen. Utenfor en graf uten oppgitt mengde (en pol) er det fortsatt
+/// udefinert.
+#[test]
+fn a_point_moves_to_the_end_when_the_domain_shrinks_past_it() {
+    let mut c = Construction::new();
+    let a = one(&mut c, "a = 5");
+    let f = one(&mut c, "f(x) = x^2, 0 <= x <= a");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 4.0 });
+    assert_point(&c, p, 4.0, 16.0);
+    c.edit_input(a, c.parse("a = 2").unwrap()).unwrap();
+    assert_point(&c, p, 2.0, 4.0);
+    c.edit_input(a, c.parse("a = 6").unwrap()).unwrap();
+    assert_point(&c, p, 4.0, 16.0);
+    let g = one(&mut c, "g(x) = 1/x");
+    let q = add(&mut c, D::PointOnObject { object: g, param: 0.0 });
+    assert!(!c.value(q).unwrap().is_defined());
+    // G2: krymper en åpen ende akkurat til punktet, står det like innenfor enden.
+    let b = one(&mut c, "b = 5");
+    let h = one(&mut c, "h(x) = x^2, 0 <= x < b");
+    let r = add(&mut c, D::PointOnObject { object: h, param: 4.0 });
+    c.edit_input(b, c.parse("b = 4").unwrap()).unwrap();
+    let Some(GeoValue::Point(at)) = c.value(r) else { panic!("{:?}", c.value(r)) };
+    assert!(at.x < 4.0 && (at.x - 4.0).abs() < 1e-6 && (at.y - 16.0).abs() < 1e-5, "{at:?}");
+    c.edit_input(b, c.parse("b = 6").unwrap()).unwrap();
+    assert_point(&c, r, 4.0, 16.0);
+}
+
+/// E21 (1): et punkt på en graf kan animeres og drive et geometrisk sted. Uten definisjonsmengde
+/// går det over utsnittet; med en lukket mengde mellom endene.
+#[test]
+fn a_point_on_a_graph_moves_and_drives_a_locus() {
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
+    one(&mut c, "P = PunktPå(f, 1)");
+    one(&mut c, "A = (0, 2)");
+    one(&mut c, "M = Midtpunkt(P, A)");
+    let s = one(&mut c, "s = GeometriskSted(M, P)");
+    let corners = [pt(-4.0, -3.0), pt(6.0, 3.0)];
+    let p = c.find("P").unwrap();
+    let motion = c.motion(p, &corners).expect("punktet kan animeres");
+    assert_eq!((motion.from, motion.to, motion.period), (-4.0, 6.0, None));
+    assert_eq!(c.motion(s, &corners).map(|m| m.driver), Some(p));
+    c.begin_group();
+    c.set_motion(p, 2.0).unwrap();
+    assert_point(&c, c.find("M").unwrap(), 1.0, 3.0);
+    c.cancel_group();
+    // Stedet er parabelen (x/2, x²/2 + 1): punktene på det ligger på den.
+    let GeoValue::Locus(lines) = c.value(s).unwrap() else { panic!("{:?}", c.value(s)) };
+    let points: Vec<_> = lines.iter().flatten().collect();
+    assert!(points.len() > 20, "{points:?}");
+    for q in points {
+        assert!((q.y - (2.0 * q.x * q.x + 1.0)).abs() < 1e-6 * (1.0 + q.y.abs()), "{q:?}");
+    }
+    assert!(
+        lines.iter().flatten().any(|q| q.x < -1.0) && lines.iter().flatten().any(|q| q.x > 1.0)
+    );
+    // Med lukket definisjonsmengde går bevegelsen mellom endene.
+    one(&mut c, "g(x) = x^3, -1 <= x <= 2");
+    let q = one(&mut c, "Q = PunktPå(g, 0)");
+    let motion = c.motion(q, &corners).unwrap();
+    assert_eq!((motion.from, motion.to), (-1.0, 2.0));
+    // Åpen til den ene siden: stedet starter ved enden og går utover.
+    one(&mut c, "h(x) = x^2, x >= 1");
+    one(&mut c, "R = PunktPå(h, 2)");
+    let t = one(&mut c, "t = GeometriskSted(Midtpunkt(R, A), R)");
+    let GeoValue::Locus(lines) = c.value(t).unwrap() else { panic!("{:?}", c.value(t)) };
+    let xs: Vec<f64> = lines.iter().flatten().map(|q| q.x).collect();
+    assert!(xs.iter().all(|x| *x >= 0.5 - 1e-9) && xs.iter().any(|x| *x > 3.0), "{xs:?}");
+    assert!(xs.iter().any(|x| (*x - 0.5).abs() < 1e-6), "{xs:?}");
+    // En pol bryter stedet.
+    one(&mut c, "k(x) = 1/x");
+    one(&mut c, "S = PunktPå(k, 1)");
+    let u = one(&mut c, "u = GeometriskSted(Midtpunkt(S, A), S)");
+    let GeoValue::Locus(lines) = c.value(u).unwrap() else { panic!("{:?}", c.value(u)) };
+    assert!(lines.len() >= 2, "{}", lines.len());
 }

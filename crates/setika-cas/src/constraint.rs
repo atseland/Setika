@@ -182,6 +182,13 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
                 // u^v med variabel i begge er bare definert (sammenhengende) for u > 0. En
                 // ukjent parameter som eksponent kan være et helt tall og gir ingen betingelse
                 // her.
+                // `0^x` er bare definert for x > 0 (E34 (6)).
+                None if rhs.free_symbols().contains(var)
+                    && !lhs.free_symbols().contains(var)
+                    && convert::from_expr(lhs).is_ok_and(|b| b.is_zero()) =>
+                {
+                    add(out, rhs, Constraint::Positive);
+                }
                 None if rhs.free_symbols().contains(var) => add(out, lhs, Constraint::Positive),
                 None => {}
             }

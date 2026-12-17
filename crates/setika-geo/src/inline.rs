@@ -247,11 +247,12 @@ pub(crate) fn argument_value(state: &State, arg: &Expr) -> Option<(ObjectKind, G
     Some((object.kind, object.value.clone()))
 }
 
-/// Verdien av den skrevne kurven et punkt ligger på.
-pub(crate) fn carrier(state: &State, def: &InlineDef) -> Option<GeoValue> {
+/// Verdien av den skrevne kurven et punkt ligger på, og [`crate::graph::span`] når den er en graf.
+pub(crate) fn carrier(state: &State, def: &InlineDef) -> Option<(GeoValue, Option<(f64, f64)>)> {
     let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
-    scratch.get(object).ok().map(|o| o.value.clone())
+    let value = scratch.get(object).ok()?.value.clone();
+    Some((value, crate::graph::span(&scratch, object)))
 }
 
 /// Nytt argumentsett etter at et punkt på en skrevet kurve er dratt mot `target`.

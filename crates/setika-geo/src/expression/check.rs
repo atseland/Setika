@@ -250,6 +250,11 @@ pub(crate) fn walk(
                 return Ok(());
             }
             if state.by_name(name).is_err() && distributions::is_call(name, args.len()) {
+                // Et tall der `kumulativ` står, gir samme melding som i CAS (E24).
+                let command = setika_num::distribution_command(name);
+                if let Some(message) = command.and_then(|c| c.flag_error(name, args)) {
+                    return Err(invalid(message));
+                }
                 for (position, arg) in args.iter().enumerate() {
                     // `sann` på plassen til `kumulativ` er ikke et objektnavn.
                     let flag = distributions::flag_argument(name, position, arg)
@@ -289,6 +294,10 @@ pub(crate) fn walk(
 /// Navnene uttrykket må finne blant objektene: symboler som ikke er bundet av en funksjon, en
 /// kurve eller en likning.
 pub(crate) fn free_names(expr: &Expr) -> BTreeSet<String> {
+    // Ordet i `Histogram(a; b, rådata)` er ikke et navn.
+    if let Some(call) = crate::paths::without_reading_word(expr) {
+        return free_names(&call);
+    }
     // Variablene i `f(x, y)` blir aldri glidere.
     if let Some(mut names) = crate::ode::free_names(expr) {
         distributions::flag_names().for_each(|flag| {

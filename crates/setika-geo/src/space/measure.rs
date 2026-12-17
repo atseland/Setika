@@ -4,8 +4,8 @@
 use setika_expr::Expr;
 use setika_expr::commands::{self, Op};
 use setika_space::{
-    Plane, Point3, Vec3, angle_between, angle_line_line, angle_line_plane, angle_plane_plane,
-    distance_line_line, distance_plane_plane, distance_point_plane,
+    Plane, Point3, Sphere, Vec3, angle_between, angle_line_line, angle_line_plane,
+    angle_plane_plane, distance_line_line, distance_plane_plane, distance_point_plane,
 };
 
 use super::command::is_space_argument;
@@ -32,6 +32,10 @@ pub(crate) fn accepts(hook: Hook, kinds: &[ObjectKind]) -> bool {
     use ObjectKind as K;
     match (hook, kinds) {
         (Hook::X | Hook::Y | Hook::Z, [k]) => matches!(k, K::Point3 | K::Vector3),
+        // En kule måles mot punkter, linjer, plan og andre kuler (E61 (1)).
+        (Hook::Distance, [K::Sphere, b]) | (Hook::Distance, [b, K::Sphere]) => {
+            is_point(*b) || is_straight(*b) || matches!(b, K::Plane | K::Sphere)
+        }
         (Hook::Distance, [a, b]) => {
             let ok = |k: K| is_point(k) || is_straight(k) || k == K::Plane;
             ok(*a) && ok(*b)
@@ -39,7 +43,12 @@ pub(crate) fn accepts(hook: Hook, kinds: &[ObjectKind]) -> bool {
         (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| is_point(**k)),
         (Hook::Angle, [a, b]) => {
             let ok = |k: K| matches!(k, K::Vector | K::Vector3 | K::Plane) || is_straight(k);
-            ok(*a) && ok(*b)
+            // Som i planet (T4-C-2, E38 (18)): to linjestykker eller stråler fra samme hjørne kan
+            // stå med en stump vinkel mellom seg, og den spisse ville sett riktig ut. Uten en hel
+            // linje eller et plan avvises de; vinkelen i hjørnet er `Vinkel(B, A, C)`.
+            let whole = |k: K| matches!(k, K::Line | K::Line3 | K::Plane);
+            let piece = |k: K| is_straight(k) && !whole(k);
+            ok(*a) && ok(*b) && (!(piece(*a) || piece(*b)) || whole(*a) || whole(*b))
         }
         (Hook::Area | Hook::Perimeter, [k]) => matches!(k, K::Polygon3 | K::Circle3),
         (Hook::Radius, [k]) => matches!(k, K::Sphere | K::Circle3),
@@ -122,9 +131,46 @@ fn straight_straight(s: &Straight, r: &Straight) -> f64 {
     if best.is_finite() { best } else { distance_line_line(&s.line, &r.line) }
 }
 
+/// Avstanden fra kuleflaten til et punkt, et plan eller en annen kuleflate: 0 når de møtes.
+fn sphere_distance(s: &Sphere, other: &GeoValue) -> Option<f64> {
+    if let Some(t) = value::sphere(other) {
+        let d = s.center.distance(t.center);
+        // Utenfor hverandre, eller den ene inni den andre.
+        return Some(
+            (d - s.radius - t.radius)
+                .max(s.radius.max(t.radius) - s.radius.min(t.radius) - d)
+                .max(0.0),
+        );
+    }
+    Some(match thing(other)? {
+        Thing::Point(p) => (p.distance(s.center) - s.radius).abs(),
+        Thing::Plane(e) => (distance_point_plane(s.center, &e) - s.radius).max(0.0),
+        // Avstanden fra sentrum varierer mellom den korteste og den lengste over den delen av
+        // linjen som er med; ligger radien mellom dem, møter linjen kuleflaten.
+        Thing::Straight(l) => {
+            let near = point_straight(s.center, &l);
+            let far =
+                [l.min, l.max]
+                    .iter()
+                    .map(|t| {
+                        if t.is_finite() { s.center.distance(l.line.at(*t)) } else { f64::INFINITY }
+                    })
+                    .fold(0.0, f64::max);
+            (near - s.radius).max(s.radius - far).max(0.0)
+        }
+        _ => return None,
+    })
+}
+
 /// Linjer, stråler og linjestykker måles med den delen de faktisk dekker (L3-G-1).
 fn distance(a: &GeoValue, b: &GeoValue) -> Option<f64> {
     use Thing as T;
+    if let Some(s) = value::sphere(a) {
+        return sphere_distance(&s, b);
+    }
+    if let Some(s) = value::sphere(b) {
+        return sphere_distance(&s, a);
+    }
     Some(match (thing(a)?, thing(b)?) {
         (T::Point(p), T::Point(q)) => p.distance(q),
         (T::Point(p), T::Straight(s)) | (T::Straight(s), T::Point(p)) => point_straight(p, &s),

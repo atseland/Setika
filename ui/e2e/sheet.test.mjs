@@ -226,7 +226,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Kopien følger ikke cellene.
     await t.rpc("sheet_set", { cell: "B1", text: "60" });
     const histogram = (await t.rpc("cas_rows"))[0].input;
-    assert.match(histogram, /Histogram\(\{0, 3, 8, 10\}; \{6\/30, 20\/30, 4\/30\}\)/);
+    assert.match(histogram, /Histogram\(\{0, 3, 8, 10\}; \{6\/30, 20\/30, 4\/30\}, frekvenser\)/);
     const curve = "f(x) = 1 / (2 sqrt(2 pi)) e^(-(x - 5)^2 / 8)";
     assert.equal((await t.eval(curve)).status, "ok");
 

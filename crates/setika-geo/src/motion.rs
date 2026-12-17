@@ -55,14 +55,28 @@ impl Construction {
         if object.style.look.fixed {
             return None;
         }
-        let carrier = match &object.definition {
-            Definition::PointOnObject { object: carrier, .. } => self.value(*carrier)?.clone(),
+        let (carrier, graph) = match &object.definition {
+            Definition::PointOnObject { object: carrier, .. } => {
+                (self.value(*carrier)?.clone(), crate::graph::span(&self.state, *carrier))
+            }
             Definition::PointAtDistance { .. } => return motion(0.0, TAU, Some(TAU), true),
             Definition::Inline(def) if def.is_point_on_object() => {
                 crate::inline::carrier(&self.state, def)?
             }
             _ => return None,
         };
+        // På en graf er parameteren `x` (E21 (1)): mellom endene av definisjonsmengden, og over
+        // utsnittet der den er åpen.
+        if let Some((low, high)) = graph {
+            let xs = corners.iter().map(|p| p.x);
+            let left = xs.clone().fold(f64::INFINITY, f64::min);
+            let right = xs.fold(f64::NEG_INFINITY, f64::max);
+            let from = if low.is_finite() { low } else { left };
+            let to = if high.is_finite() { high } else { right };
+            return (from.is_finite() && to.is_finite() && from < to)
+                .then_some(())
+                .and_then(|()| motion(from, to, None, false));
+        }
         match carrier {
             GeoValue::Circle { .. } => motion(0.0, TAU, Some(TAU), true),
             GeoValue::Polygon(_) => motion(0.0, 1.0, Some(1.0), false),

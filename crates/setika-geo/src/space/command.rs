@@ -103,6 +103,15 @@ pub(super) fn find(state: &State, name: &str, args: &[Expr]) -> Option<Cmd> {
             && args.len() == 3
             && args.iter().all(|a| type_of(state, a) == Ty::Number)))
     .then_some(cmd)
+    .filter(|_| !centre_name(name) || matches!(types(state, args)[..], [Ty::Sphere | Ty::Circle]))
+}
+
+/// Er `name` skrevet som sentrum (`Sentrum`, `Center`) og ikke som midtpunkt? I rommet er sentrum
+/// bare midtpunktet i en kule eller en sirkel; for en linje eller et linjestykke svarer planet med
+/// den vanlige feilen om argumentene (E61 (4)). `Midtpunkt` gjelder alt.
+fn centre_name(name: &str) -> bool {
+    commands::find(Owner::Construction, name)
+        .is_some_and(|row| matches!(row.op, Op::Construction { tag: "Center", .. }))
 }
 
 /// Er kallet vektorkommandoen i rommet (`Vektor(1, 2, 3)`, `Vektor(A, B)`)?
@@ -211,7 +220,7 @@ fn signature(cmd: Cmd, tys: &[Ty]) -> Option<ObjectKind> {
         (Cmd::Segment, [T::Point, T::Point]) => K::Segment3,
         (Cmd::Vector, [T::Point] | [T::Point, T::Point]) => K::Vector3,
         (Cmd::Vector, [T::Number, T::Number, T::Number]) => K::Vector3,
-        (Cmd::Midpoint, [T::Point, T::Point] | [T::Straight]) => K::Point3,
+        (Cmd::Midpoint, [T::Point, T::Point] | [T::Straight | T::Sphere | T::Circle]) => K::Point3,
         (Cmd::Polygon, t) if t.len() >= 3 && points(t) => K::Polygon3,
         (Cmd::Normal, [T::Point, T::Plane] | [T::Plane, T::Point]) => K::Line3,
         (Cmd::Plane, [T::Point, T::Point, T::Point] | [T::Plane]) => K::Plane,
@@ -455,6 +464,12 @@ fn curve_hits(a: &Args<'_>) -> Option<Vec<Point3>> {
 
 pub(super) fn check(state: &State, cmd: Cmd, args: &[Expr]) -> Result<Checked, GeoError> {
     let tys = types(state, args);
+    // `Plan(x^2 + y^2 + z^2 = 4)`: en likning som ikke er av første grad, er ikke et plan (E61 (9b)).
+    if let (Cmd::Plane, [Expr::Equation { .. }], [ty]) = (cmd, args, tys.as_slice())
+        && *ty != Ty::Plane
+    {
+        return Err(GeoError::InvalidDefinition(msg!("space.planeEquation")));
+    }
     let mut parents = BTreeSet::new();
     for (arg, ty) in args.iter().zip(&tys) {
         // Det indre kallet sjekkes for seg, og foreldrene hans blir våre. Det samme gjelder en
@@ -693,6 +708,10 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
             end: Vec3::from([a.number(0)?, a.number(1)?, a.number(2)?]),
         },
         Cmd::Vector => SpaceValue::Vector { start: a.point(0)?, end: a.point(1)? },
+        Cmd::Midpoint if tys == [T::Sphere] => SpaceValue::Point(a.sphere(0)?.center),
+        Cmd::Midpoint if tys == [T::Circle] => {
+            SpaceValue::Point(value::circle(a.object(0)?)?.center)
+        }
         Cmd::Midpoint if tys.len() == 1 => {
             let s = a.straight(0)?;
             (s.min.is_finite() && s.max.is_finite()).then_some(())?;
@@ -748,4 +767,18 @@ pub(super) fn evaluate(state: &State, cmd: Cmd, args: &[Expr]) -> Option<SpaceVa
         }
         Cmd::Intersect => intersect(&a, &tys)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// E61 (4): `Sentrum` og `Center` er sentrum (bare kule og sirkel i rommet), `Midtpunkt` og
+    /// `Midpoint` midtpunkt av alt. Registeret gir `Sentrum` til rommet først når cas sin del er
+    /// flettet; regelen avhenger bare av navnet.
+    #[test]
+    fn centre_is_told_from_midpoint_by_name() {
+        assert!(centre_name("Sentrum") && centre_name("Center"));
+        assert!(!centre_name("Midtpunkt") && !centre_name("Midpoint"));
+    }
 }

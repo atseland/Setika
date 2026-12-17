@@ -10,7 +10,7 @@ mod roots;
 mod source;
 
 pub(crate) use answer::{Notes, SharedSearches, Unshared};
-pub(crate) use carry::{carries, point_at, project};
+pub(crate) use carry::{carries, point_at, project, span};
 pub use curves::GraphEnd;
 pub(crate) use curves::{curves, distance, ends, graph_point, nearest_x};
 pub use features::{GraphFeatures, Turning};
@@ -20,6 +20,7 @@ pub(crate) use features::{
 pub use frame::GraphFrame;
 pub(crate) use roots::{
     coincide, definition, definitions, extremum_points, knot_kind, overlap, root_points,
+    zero_stretch,
 };
 pub(crate) use source::{is_graph, meets_graphs};
 

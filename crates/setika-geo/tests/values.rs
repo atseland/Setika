@@ -41,6 +41,113 @@ fn grouped_histogram_uses_frequency_density() {
     assert!(c.input(expr).is_err());
 }
 
+/// Søylene i et histogram som `(start, slutt, høyde)`.
+fn bars(c: &Construction, id: ObjectId) -> Vec<(f64, f64, f64)> {
+    let Some(GeoValue::Locus(bars)) = c.value(id) else { panic!("{:?}", c.value(id)) };
+    bars.iter().map(|b| (b[0].x, b[2].x, b[1].y)).collect()
+}
+
+/// Feilkoden og verdiene fra en inntasting som skal avvises.
+fn refusal(c: &mut Construction, text: &str) -> setika_expr::Message {
+    let expr = c.parse(text).unwrap_or_else(|e| panic!("{text}: {e}"));
+    match c.input(expr) {
+        Err(setika_geo::GeoError::InvalidExpression(m)) => m,
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+/// E24: `Histogram(rådata; klassegrenser)`. To lister leses som rådata eller som grupperte data
+/// når bare én lesning går, og avvises med begge skrivemåtene når begge går (PLs valg).
+#[test]
+fn a_histogram_reads_raw_data_with_class_limits_and_never_guesses() {
+    let mut c = Construction::new();
+    // Fem verdier og tre grenser passer ikke grupperingsformen: rådata.
+    let raw = add(&mut c, "Histogram({1,2,2,3,7};{0,4,8})");
+    assert_eq!(bars(&c, raw), vec![(0., 4., 4.), (4., 8., 1.)]);
+    // Frekvensene stiger ikke, så de kan ikke være grenser: grupperte data som før.
+    let grouped = add(&mut c, "Histogram({0,10,20,40};{5,8,3})");
+    assert_eq!(bars(&c, grouped), vec![(0., 10., 0.5), (10., 20., 0.8), (20., 40., 0.15)]);
+    // Som rådata ville 0 og 30 falt utenfor grensene 2 til 8, så bare den grupperte lesningen går.
+    let wide = add(&mut c, "Histogram({0,10,20,30};{2,5,8})");
+    assert_eq!(bars(&c, wide), vec![(0., 10., 2.), (10., 20., 5.), (20., 30., 8.)]);
+    // Begge lesningene går: feilkoden viser begge skrivemåtene ferdig utfylt.
+    let m = refusal(&mut c, "Histogram({1,2,3,4};{0,2,5})");
+    assert_eq!(m.code, "geo.histogramAmbiguous");
+    let text = |k: &str| format!("{:?}", m.params[k]);
+    assert!(text("data").contains("{1, 2, 3, 4}"), "{m:?}");
+    assert!(text("other").contains("{0, 2, 5}"), "{m:?}");
+    // Ordet avgjør: rådata (ulik bredde gir frekvenstetthet) eller frekvenser.
+    let as_raw = add(&mut c, "Histogram({1,2,3,4};{0,2,5},rådata)");
+    assert_eq!(bars(&c, as_raw), vec![(0., 2., 0.5), (2., 5., 1.)]);
+    let as_data = add(&mut c, "Histogram({1,2,3,4};{0,2,5},data)");
+    assert_eq!(bars(&c, as_data), bars(&c, as_raw));
+    let named_raw = add(&mut c, "h=Histogram({1,2,3,4};{0,2,5},rådata)");
+    assert_eq!(bars(&c, named_raw), bars(&c, as_raw));
+    assert!(c.find("rådata").is_none(), "ordet skal ikke bli en glider");
+    let as_grouped = add(&mut c, "Histogram({1,2,3,4};{0,2,5},frekvenser)");
+    assert_eq!(bars(&c, as_grouped), vec![(1., 2., 0.), (2., 3., 2.), (3., 4., 5.)]);
+    assert_eq!(refusal(&mut c, "Histogram({1,2,3,4};{0,2,5},3)").code, "histogram.forms");
+    // Verdier utenfor grensene ville falt bort uten at det synes.
+    assert_eq!(refusal(&mut c, "Histogram({1,9};{0,4,8})").code, "geo.histogramOutside");
+    assert_eq!(refusal(&mut c, "Histogram({1,9};{0,4,8},rådata)").code, "geo.histogramOutside");
+    // Lister med navn følger glideren; går en verdi ut av grensene, er histogrammet udefinert.
+    add(&mut c, "a=3");
+    add(&mut c, "L={1,2,a}");
+    add(&mut c, "G={0,2,4}");
+    let named = add(&mut c, "Histogram(L;G)");
+    assert_eq!(bars(&c, named), vec![(0., 2., 1.), (2., 4., 2.)]);
+    set(&mut c, "a", 1.);
+    assert_eq!(bars(&c, named), vec![(0., 2., 2.), (2., 4., 1.)]);
+    set(&mut c, "a", -1.);
+    assert!(!c.value(named).is_some_and(GeoValue::is_defined), "{:?}", c.value(named));
+}
+
+/// E24, G1: lesningen velges ved inntasting og står i definisjonen. Gjør en glider formen ugyldig,
+/// er histogrammet udefinert; det blir ikke et annet diagram.
+#[test]
+fn a_histogram_keeps_its_reading_when_a_slider_breaks_the_form() {
+    let mut c = Construction::new();
+    add(&mut c, "a=0");
+    let id = add(&mut c, "Histogram({a,2,3};{1,4})");
+    assert_eq!(bars(&c, id), vec![(0., 2., 0.5), (2., 3., 4.)]);
+    set(&mut c, "a", 2.5);
+    assert!(!c.value(id).is_some_and(GeoValue::is_defined), "{:?}", c.value(id));
+    set(&mut c, "a", 1.);
+    assert_eq!(bars(&c, id), vec![(1., 2., 1.), (2., 3., 4.)]);
+    // Uten ord er det grupperte data, og teksten står slik eleven skrev den.
+    let text = setika_expr::to_text(&c.definition_expr(id).unwrap());
+    assert!(!text.contains("frekvenser"), "{text}");
+    // Lengdene passer grupperingsformen, men grensene stiger ikke: bare rådata går, og ordet
+    // legges inn så lesningen står fast.
+    add(&mut c, "b=3");
+    let raw = add(&mut c, "Histogram({b,1,2,4};{0,2,5})");
+    assert_eq!(bars(&c, raw), vec![(0., 2., 0.5), (2., 5., 1.)]);
+    let text = setika_expr::to_text(&c.definition_expr(raw).unwrap());
+    assert!(text.ends_with(", rådata)"), "{text}");
+    // `b = 0` ville gjort grupperte data gyldige; lesningen er likevel rådata.
+    set(&mut c, "b", 0.);
+    assert_eq!(bars(&c, raw), vec![(0., 2., 1.), (2., 5., 2. / 3.)]);
+    // P1: en liste som endrer lengde, gjør ikke grupperte data om til rådata; histogrammet blir
+    // udefinert til listene passer lesningen igjen.
+    add(&mut c, "p={1,2,6}");
+    add(&mut c, "q={0,5}");
+    let grouped = add(&mut c, "Histogram(p;q)");
+    assert_eq!(bars(&c, grouped), vec![(1., 2., 0.), (2., 6., 1.25)]);
+    let q = c.find("q").unwrap();
+    c.redefine(q, setika_geo::Definition::Expression(c.parse("{0,5,10}").unwrap())).unwrap();
+    assert!(!c.value(grouped).is_some_and(GeoValue::is_defined), "{:?}", c.value(grouped));
+    c.redefine(q, setika_geo::Definition::Expression(c.parse("{3,5}").unwrap())).unwrap();
+    assert_eq!(bars(&c, grouped), vec![(1., 2., 3.), (2., 6., 1.25)]);
+    // Og motsatt: rådata blir ikke grupperte data når grensene får grupperingsformen.
+    add(&mut c, "r={1,2,3}");
+    add(&mut c, "l={0,2,4,5}");
+    let raw = add(&mut c, "Histogram(r;l)");
+    assert_eq!(bars(&c, raw), vec![(0., 2., 0.5), (2., 4., 1.), (4., 5., 0.)]);
+    let l = c.find("l").unwrap();
+    c.redefine(l, setika_geo::Definition::Expression(c.parse("{0,5}").unwrap())).unwrap();
+    assert_eq!(bars(&c, raw), vec![(0., 5., 3.)]);
+}
+
 #[test]
 fn matrix_figures_follow_entries() {
     let mut c = Construction::new();

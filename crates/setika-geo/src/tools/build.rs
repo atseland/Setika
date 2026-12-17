@@ -1,7 +1,7 @@
 //! Det valgene blir til.
 
 use setika_expr::Expr;
-use setika_expr::commands::{self, CasOp, Op, TextOp};
+use setika_expr::commands::{self, CasOp, MeasureOp, Op, TextOp};
 use setika_expr::msg;
 
 use super::Tool;
@@ -155,6 +155,10 @@ pub(super) fn build(
         }
         (T::Circle3Points, [a, b, p]) => vec![D::CircleThreePoints { a: *a, b: *b, c: *p }],
         (T::Angle, [a, v, b]) => vec![D::Angle { a: *a, vertex: *v, c: *b }],
+        (T::Angle, [a, b]) => {
+            created.extend(lines_angle(c, *a, *b)?);
+            Vec::new()
+        }
         (T::Distance, [a, b]) => vec![D::Distance { a: *a, b: *b }],
         (T::Area, [object]) => vec![D::Area { object: *object }],
         (T::Slope, [line]) => vec![D::Slope { line: *line }],
@@ -191,6 +195,17 @@ fn graph_tangent(
         name(graph).ok_or(GeoError::UnknownObject(graph))?,
     ];
     c.input(Expr::call(commands::norwegian(Op::Cas(CasOp::Tangent)), args))
+}
+
+/// Vinkelen mellom to linjer: kommandoen `Vinkel(l, m)`, slik eleven ville skrevet den, så
+/// verktøyet og raden gir det samme (E34 (2)).
+fn lines_angle(c: &mut Construction, a: ObjectId, b: ObjectId) -> Result<Vec<ObjectId>, GeoError> {
+    let name = |id: ObjectId| c.get(id).map(|o| Expr::symbol(o.name.clone()));
+    let args = vec![
+        name(a).ok_or(GeoError::UnknownObject(a))?,
+        name(b).ok_or(GeoError::UnknownObject(b))?,
+    ];
+    c.input(Expr::call(commands::norwegian(Op::Measure(MeasureOp::Angle)), args))
 }
 
 /// En glider på stedet, med verdien som startverdi.

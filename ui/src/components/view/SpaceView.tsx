@@ -10,7 +10,7 @@ import { t, type Key } from "../../i18n";
 import { app, PRESETS, tool } from "../../state/layout";
 import { standard, viewBox, type StandardView } from "../../space/camera";
 import { spaceKeys, TURN_STEP, ZOOM_STEP } from "../../space/keys";
-import { autoSpin, turn, zoom } from "../../space/motion";
+import { autoSpin, turn, zoom, zoomAt } from "../../space/motion";
 import { orbit, orbitMoved, setOrbit, setSpaceSize } from "../../space/orbit";
 import { spaceOverlay } from "../../space/overlay";
 import { spacePointers } from "../../space/pointer";
@@ -35,7 +35,7 @@ import Icon from "../common/Icon";
 import ToolGuide from "../toolbar/ToolGuide";
 import { coalescing, serial } from "../../backend/queue";
 import { cssColors, pixelRatio } from "../../canvas/canvas";
-import { listenZoom } from "../../canvas/canvasGestures";
+import { listenZoom, localPoint } from "../../canvas/canvasGestures";
 import ViewCorner from "./ViewCorner";
 import { createWording } from "../../shared/wording";
 import { ariaBool } from "../../shared/aria";
@@ -295,7 +295,7 @@ export default function SpaceView() {
       if (width >= 1 && height >= 1) setSpaceSize({ width, height });
     });
     observer.observe(container);
-    const unzoom = listenZoom(canvas, zoom);
+    const unzoom = listenZoom(canvas, (factor, at) => zoomAt(view, factor, localPoint(canvas, at)));
     return () => {
       observer.disconnect();
       unzoom();

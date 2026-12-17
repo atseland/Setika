@@ -85,6 +85,17 @@ fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
         },
         "geo.polygonCrosses"
     );
+    // E22: et funksjonskall i et hjørne, også med delt forskrift.
+    for f in ["f(x) := 2*x", "f(x) := 2*x, x >= 0; -x, x < 0"] {
+        let mut d = crate::common::ten_digits();
+        eval(&mut d, 1, f, CasMode::Exact);
+        let code =
+            match d.cas_eval(2, "Areal(Mangekant((0,0),(f(2),3),(0,3),(1,0)))", CasMode::Exact) {
+                CasResult::Error { error, .. } => error.code,
+                CasResult::Ok { row } => row.error.map(|e| e.code).unwrap_or_default(),
+            };
+        assert_eq!(code, "geo.polygonCrosses", "{f}");
+    }
 }
 
 #[test]
@@ -138,4 +149,64 @@ fn the_unknown_of_a_solve_row_is_not_in_the_mark() {
     let solved = eval(&mut s, 1, "t^2 = 4", CasMode::Solve);
     assert_eq!(answer(&solved), "t = -2 ∨ t = 2");
     assert_eq!(mark(&solved), None);
+}
+
+/// E34 (1), L3-C-6: et areal fra verktøyet forklarer hvorfor det er udefinert når mangekanten
+/// dras til å krysse seg selv, og mangekanten beholder verdien.
+#[test]
+fn the_area_tool_explains_a_polygon_dragged_to_cross_itself() {
+    use setika_api::{Session, ToolClick};
+    use setika_geo::GeoValue;
+    let click = |s: &mut Session, tool: &str, x: f64, y: f64| {
+        s.tool_click(&ToolClick {
+            tool: tool.into(),
+            view: "graphics".into(),
+            x,
+            y,
+            units_per_px: 0.02,
+            object: None,
+            x_range: Some([-10.0, 10.0]),
+        })
+    };
+    let mut s = Session::new();
+    for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0), (0.0, 0.0)] {
+        click(&mut s, "polygon", x, y);
+    }
+    click(&mut s, "area", 1.0, 1.0);
+    let d = s.construction().objects().find(|o| o.name == "D").unwrap().id.0;
+    assert!(s.move_point(d, 1.0, -1.0, 0.01, None));
+    let rows = s.cas_rows();
+    let area = rows.iter().find(|r| r.input.contains("Areal(")).expect("arealraden");
+    assert_eq!(area.error.as_ref().map(|e| e.code.as_str()), Some("geo.polygonCrosses"));
+    let polygon = s.construction().objects().find(|o| o.name == "firkant1").unwrap();
+    assert!(matches!(polygon.value, GeoValue::Polygon(_)));
+}
+
+/// E64 (6): avstanden fra et punkt til en sirkel er `|PM - r|`, eksakt når sirkelen er skrevet
+/// inn, og også når sirkelen står rett i raden.
+#[test]
+fn distance_from_a_point_to_a_circle() {
+    let mut s = crate::common::ten_digits();
+    let rows = [
+        ("Avstand((3, 4), Sirkel((0, 0), 1))", "4"),
+        ("c := Sirkel((1, 1), sqrt(2))", ""),
+        ("Avstand((4, 5), c)", "5 - sqrt(2)"),
+        ("M := (1, 1)", ""),
+        ("P := (2, 1)", ""),
+        ("k := Sirkel(M, P)", ""),
+        ("Avstand(k, (1, 1/2))", "1/2"),
+        ("Avstand((1, 9), Sirkel(M, 3))", "5"),
+        ("q: x^2 + y^2 = 4", ""),
+        ("Avstand((0, 1/2), q)", "3/2"),
+        // En ellipse har ingen radius; avstanden er den korteste, regnet i figuren.
+        ("u: x^2/4 + y^2 = 1", ""),
+        ("Avstand((0, 3), u)", "2"),
+    ];
+    for (text, expected) in rows {
+        let r = crate::common::put(&mut s, text);
+        assert_eq!(r.error.as_ref().map(|e| e.code.clone()), None, "{text}");
+        if !expected.is_empty() {
+            assert_eq!(answer(&r), expected, "{text}");
+        }
+    }
 }

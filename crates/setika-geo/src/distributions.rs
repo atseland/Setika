@@ -79,12 +79,9 @@ mod tests {
         assert!((input(&mut c, "p = Binomisk(10, 0.5, 3, sann)") - 0.171875).abs() < 1e-14);
         // `usann` og `false` gir punktsannsynligheten, aldri den kumulative.
         let point = 120.0 / 1024.0;
-        for text in [
-            "Binomial(10, 0.5, 3, false)",
-            "Binomisk(10, 0.5, 3, usann)",
-            "Binomisk(10, 0.5, 3)",
-            "Binomisk(10, 0.5, 3, 0)",
-        ] {
+        for text in
+            ["Binomial(10, 0.5, 3, false)", "Binomisk(10, 0.5, 3, usann)", "Binomisk(10, 0.5, 3)"]
+        {
             assert!((input(&mut c, text) - point).abs() < 1e-14, "{text}");
         }
         assert!(
@@ -96,6 +93,28 @@ mod tests {
         let expr = c.parse("Normal(0, -1, 2)").unwrap();
         let id = c.input(expr).unwrap()[0];
         assert!(c.value(id).is_some_and(|v| !v.is_defined()));
+    }
+
+    /// Et tall på plassen til `kumulativ` gir samme melding som i CAS, ikke et stille svar
+    /// (`Binomisk(10, 0.3, 3, 4)` er nesten alltid ment som P(3 ≤ X ≤ 4)), også inne i et
+    /// større uttrykk og i en funksjon.
+    #[test]
+    fn a_number_as_the_cumulative_flag_says_what_to_write() {
+        let mut c = Construction::new();
+        for (text, code) in [
+            ("Binomisk(10, 0.3, 3, 4)", "dist.flagInterval"),
+            ("p = 2 * Binomisk(10, 0.3, 3, 4)", "dist.flagInterval"),
+            ("Binomisk(10, 0.5, 3, 0)", "dist.flagTruth"),
+            ("Normal(0, 1, 1.96, 1)", "dist.flagTruth"),
+            ("f(x) = Normal(0, 1, x, 2)", "dist.flagNumber"),
+        ] {
+            let expr = c.parse(text).unwrap();
+            let found = c.input(expr);
+            let Err(crate::GeoError::InvalidExpression(m)) = &found else {
+                panic!("{text}: {found:?}")
+            };
+            assert_eq!(&*m.code, code, "{text}");
+        }
     }
 
     #[test]

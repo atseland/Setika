@@ -382,18 +382,6 @@ fn a_named_point_as_the_first_plane_argument_gets_the_vector_offer() {
 }
 
 #[test]
-fn distances_to_spheres_in_space_are_clear_errors_for_now() {
-    // F4: plan–kule, linje–kule og kule–kule er ikke bygget (E61), men gir en feilkode.
-    for text in [
-        "Avstand(Plan(z = 0), Kule((0, 0, 5), 2))",
-        "Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))",
-        "Avstand(Kule((0, 0, 0), 1), Kule((0, 0, 5), 2))",
-    ] {
-        assert_eq!(last(&[text]), "ERR geo.arguments", "{text}");
-    }
-}
-
-#[test]
 fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     // Brukerens valg 2026-12-15: samme regel som for andre rader uten navn som viser noe.
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
@@ -473,4 +461,132 @@ fn space_fit_refuses_frames_the_camera_cannot_hold() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     run(&mut s, "A = (1e20, 0, 0)");
     assert_eq!(s.space_fit(), None, "{:?}", s.space_fit());
+}
+
+/// E61 (9b): en likning som ikke er av første grad, gir ikke et plan, verken som objekt eller i
+/// en måling.
+#[test]
+fn a_plane_needs_a_first_degree_equation() {
+    for text in ["p := Plan(x^2 + y^2 + z^2 = 4)", "Plan(x^2 + y^2 = 1)", "Plan(x*y + z = 4)"] {
+        let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+        assert_eq!(run(&mut s, text), "ERR space.planeEquation", "{text}");
+        assert!(kinds(&s).is_empty(), "{text}");
+    }
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put(&mut s, "p := Plan(x^2 + y^2 + z^2 = 4)");
+    assert!(run(&mut s, "Avstand((0, 0, 5), p)").starts_with("ERR"));
+}
+
+/// E61 (9b): også skrevet rett inn i en måling.
+#[test]
+fn a_sphere_equation_is_not_a_plane_in_a_measure() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    let inline = run(&mut s, "Avstand((0, 0, 5), Plan(x^2 + y^2 + z^2 = 4))");
+    assert!(inline.starts_with("ERR"), "{inline}");
+}
+
+/// E22, L3-C-7: definisjoner i rommet vises med de norske kommandonavnene, ikke `Sphere`/`Plane`.
+#[test]
+fn space_definitions_keep_the_written_command_names() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for t in [
+        "k := Kule((0, 0, 0), 2)",
+        "p := Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))",
+        "q := Plan(z = 2)",
+    ] {
+        put(&mut s, t);
+    }
+    let texts: Vec<String> = s.objects().iter().map(|o| o.text.clone()).collect();
+    assert_eq!(
+        texts,
+        ["k = Kule((0, 0, 0), 2)", "p = Plan((0, 0, 0), (1, 0, 0), (0, 1, 0))", "q = Plan(z = 2)"]
+    );
+}
+
+/// E38 (18): to linjestykker i rommet uten en hel linje gir ikke den spisse vinkelen, som i
+/// planet; vinkelen i hjørnet er `Vinkel(B, A, C)`.
+#[test]
+fn segments_in_space_alone_do_not_give_the_smaller_angle() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for t in ["A := (0, 0, 0)", "B := (1, 0, 0)", "C := (-1, 1, 0)"] {
+        put(&mut s, t);
+    }
+    put(&mut s, "s := Linjestykke(A, B)");
+    put(&mut s, "t := Linjestykke(A, C)");
+    let r = put(&mut s, "Vinkel(s, t)");
+    assert_eq!(r.error.map(|e| e.code), Some("geo.arguments".to_owned()));
+    assert_eq!(run(&mut s, "Vinkel(B, A, C)"), "α = 135°");
+    // Med en hel linje er vinkelen den minste mellom retningene.
+    put(&mut s, "l := Linje(A, C)");
+    assert_eq!(run(&mut s, "Vinkel(s, l)"), "β = 45°");
+}
+
+/// E61 (1): avstanden fra en kuleflate til et plan eller en annen kuleflate, eksakt, og 0 når de
+/// møtes. Den ene kulen kan ligge inni den andre.
+#[test]
+fn distances_to_spheres() {
+    let cases = [
+        ("Avstand(Plan(z = 5), Kule((0, 0, 0), 2))", "3"),
+        ("Avstand(Kule((1, 1, 1), sqrt(2)), Plan(x + y + z = 6))", "sqrt(3) - sqrt(2)"),
+        ("Avstand(Kule((0, 0, 0), 1), Kule((5, 0, 0), 2))", "2"),
+        ("Avstand(Kule((0, 0, 0), 5), Kule((1, 0, 0), 1))", "3"),
+        ("Avstand(Kule((0, 0, 0), 2), Kule((1, 0, 0), 2))", "0"),
+        ("Avstand(Plan(z = 1), Kule((0, 0, 0), 2))", "0"),
+        ("Avstand(Plan(z = 0), Kule((0, 0, 5), 2))", "3"),
+        ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 5), 2))", "3"),
+        ("Avstand(Linje((0, 0, 0), (1, 1, 0)), Kule((0, 0, 3), sqrt(2)))", "3 - sqrt(2)"),
+        ("Avstand(Linje((0, 0, 0), (1, 0, 0)), Kule((0, 0, 0), 2))", "0"),
+        // G3: en avstand under flyttallsstøyen er ikke kontakt.
+        ("Avstand(Plan(z = 1 + 1/10^13), Kule((0, 0, 0), 1))", "1/10000000000000"),
+        ("Avstand(Kule((0, 0, 0), 1), Kule((2 + 1/10^13, 0, 0), 1))", "1/10000000000000"),
+        ("Avstand(Plan(z = 1), Kule((0, 0, 0), 1))", "0"),
+        ("Avstand(Plan(z = 1 - 1/10^13), Kule((0, 0, 0), 1))", "0"),
+    ];
+    for (text, expected) in cases {
+        assert_eq!(last(&[text]), expected, "{text}");
+    }
+    assert_eq!(last(&["k := Kule((0, 0, 0), 2)", "p := Plan(z = 5)", "Avstand(p, k)"]), "3");
+    assert_eq!(last(&["k := Kule((0, 0, 0), 2)", "Avstand(k, Kule((0, 0, 9), 1))"]), "6");
+    // Et linjestykke inni kulen når ikke flaten.
+    let inside = ["A := (0, 0, 0)", "B := (1, 0, 0)", "s := Linjestykke(A, B)", "k := Kule(A, 3)"];
+    assert_eq!(last(&[&inside[..], &["Avstand(s, k)"]].concat()), "2");
+}
+
+/// E61 (2): skjæringspunktene mellom en skrevet linje og kule er eksakte, også med navn på
+/// objektene, og hvert punkt får sin egen rot.
+#[test]
+fn a_line_meets_a_sphere_in_exact_points() {
+    let lines = |rows: &[&str]| {
+        let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+        let mut last = None;
+        for t in rows {
+            last = Some(put(&mut s, t));
+        }
+        last.unwrap().result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        lines(&["Skjæring(Linje((0, 0, 0), (1, 1, 1)), Kule((0, 0, 0), 1))"]),
+        ["A = (-sqrt(3)/3, -sqrt(3)/3, -sqrt(3)/3)", "B = (sqrt(3)/3, sqrt(3)/3, sqrt(3)/3)"]
+    );
+    assert_eq!(
+        lines(&["l := Linje((1, 0, 0), (1, 1, 0))", "k := Kule((0, 0, 0), 2)", "Skjæring(k, l)"]),
+        ["A = (1, -sqrt(3), 0)", "B = (1, sqrt(3), 0)"]
+    );
+    assert_eq!(
+        lines(&["Skjæring(Linje((0, 0, 1), (1, 1, 1)), Kule((0, 0, 0), sqrt(2)))"]),
+        ["A = (-sqrt(2)/2, -sqrt(2)/2, 1)", "B = (sqrt(2)/2, sqrt(2)/2, 1)"]
+    );
+    // Planet skjærer kulen i en sirkel med eksakt sentrum og radius.
+    assert_eq!(
+        lines(&["Skjæring(Plan(z = 1), Kule((0, 0, 0), 2))"]),
+        ["c = M = (0, 0, 1), r = sqrt(3)"]
+    );
+    assert_eq!(
+        lines(&["p := Plan(z = 1)", "k := Kule((0, 0, 0), 2)", "Skjæring(p, k)"]),
+        ["c = M = (0, 0, 1), r = sqrt(3)"]
+    );
+    assert_eq!(
+        lines(&["Skjæring(Plan(x + y + z = 1), Kule((0, 0, 0), 2))"]),
+        ["c = M = (1/3, 1/3, 1/3), r = sqrt(33)/3"]
+    );
 }

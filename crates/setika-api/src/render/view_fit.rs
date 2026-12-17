@@ -25,6 +25,11 @@ const MARGIN: f64 = 0.15;
 const AXES_FACTOR: f64 = 4.0;
 /// Men aldri under dette (enheter).
 const AXES_MIN: f64 = 30.0;
+/// Hvor mye bredere enn resten (særpunktene og y-skjæringene) rammen får bli for å ta med en
+/// skjæring mellom grafer (E57). Romslig, fordi skjæringen ofte er det eleven leter etter; men to
+/// nesten parallelle linjer som møtes en million enheter ute, blir bare én strek i en slik ramme.
+/// Agentens valg.
+const CROSSING_FACTOR: f64 = 50.0;
 const SEARCH: (f64, f64) = (-10.0, 10.0);
 /// Hvor smalt innholdet må være i vinduet før aksene får ulik målestokk (B25): med 1:1 fyller
 /// innholdet under en fjerdedel av bredden (eller høyden) av vinduet, og blir en stripe, som
@@ -144,19 +149,27 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Fr
     let frame = c.graph_frame(&graphs, SEARCH);
     points.extend(frame.key.iter().map(|p| (p.x, p.y)));
     points.retain(|(x, y)| x.is_finite() && y.is_finite());
-    // Skjæringen med y-aksen tas med så lenge den ikke drar rammen langt ut over resten.
-    let y_axis: Vec<(f64, f64)> = frame.y_axis.iter().map(|p| (p.x, p.y)).collect();
-    if points.is_empty() {
-        points = y_axis;
-    } else {
-        let limit = (AXES_FACTOR * largest_span(&points)).max(AXES_MIN);
-        for point in y_axis {
+    // Skjæringer mellom grafene tas med så lenge de ikke ligger langt ute til siden. Bare bredden
+    // teller: en bratt graf blir høy, og det tar ulik målestokk på aksene seg av (B25).
+    let wide = |points: &[(f64, f64)]| {
+        let xs = points.iter().map(|p| p.0);
+        xs.clone().fold(f64::NEG_INFINITY, f64::max) - xs.fold(f64::INFINITY, f64::min)
+    };
+    let mut known = points.clone();
+    known.extend(frame.y_axis.iter().map(|p| (p.x, p.y)));
+    let limit = (CROSSING_FACTOR * wide(&known).max(MIN_SPAN)).max(AXES_MIN);
+    let crossings =
+        frame.crossings.iter().map(|p| (p.x, p.y)).filter(|p| p.0.is_finite() && p.1.is_finite());
+    for point in crossings {
+        known.push(point);
+        if known.len() == 1 || wide(&known) <= limit {
             points.push(point);
-            if largest_span(&points) > limit {
-                points.pop();
-            }
+        } else {
+            known.pop();
         }
     }
+    // Skjæringen med y-aksen tas med så lenge den ikke drar rammen langt ut over resten.
+    near_enough(&mut points, &frame.y_axis, AXES_FACTOR);
     // Utvalget på en graf der y-skjæringen er eneste særpunkt (`200·1,05^x`) viser formen. Det
     // kommer med etter at y-skjæringene er valgt, så det ikke drar med seg andre grafers.
     points.extend(frame.shape.iter().map(|p| (p.x, p.y)));
@@ -175,6 +188,23 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Fr
         w: span(xmin, xmax),
         h: span(ymin, ymax),
     })
+}
+
+/// Legger til de av `extra` som ikke gjør rammen rundt `points` mer enn `factor` ganger så stor
+/// (og aldri mindre enn `AXES_MIN`). Uten `points` er `extra` alt rammen har, og alt tas med.
+fn near_enough(points: &mut Vec<(f64, f64)>, extra: &[setika_geo::Point2], factor: f64) {
+    let extra = extra.iter().map(|p| (p.x, p.y)).filter(|(x, y)| x.is_finite() && y.is_finite());
+    if points.is_empty() {
+        points.extend(extra);
+        return;
+    }
+    let limit = (factor * largest_span(points)).max(AXES_MIN);
+    for point in extra {
+        points.push(point);
+        if largest_span(points) > limit {
+            points.pop();
+        }
+    }
 }
 
 /// Rammen rundt objektene `ids` for ulåste akser, utvidet til sideforholdet `aspect` (bredde per

@@ -1,7 +1,8 @@
 //! Målefunksjonene som kroker (`x(A)`, `Distance(A, B)` …): typesjekk og utregning, og ja/nei-spørsmål.
 
 use crate::compute::measure;
-use crate::{GeoValue, ObjectKind, Vec2};
+use crate::construction::State;
+use crate::{AngleArc, GeoValue, ObjectKind, Vec2};
 use setika_expr::Expr;
 use setika_expr::commands::{self, Op, Owner};
 
@@ -52,6 +53,27 @@ fn between(hook: Hook, a: Vec2, b: Vec2) -> Option<f64> {
     })
 }
 
+/// Hvor vinkelen `Vinkel(l, m)` mellom to rette linjer tegnes: i skjæringspunktet, over den
+/// minste av vinklene, slik verdien er (E34 (2)). `None` for parallelle linjer og andre former.
+pub(crate) fn lines_arc(state: &State, expr: &Expr) -> Option<AngleArc> {
+    let Expr::Call { name, args } = expr else { return None };
+    if hook(name) != Some(Hook::Angle) {
+        return None;
+    }
+    let [Expr::Symbol(a), Expr::Symbol(b)] = args.as_slice() else { return None };
+    let value = |n: &str| state.by_name(n).ok().map(|o| &o.value).filter(|v| straight(v));
+    let (a, b) = (value(a)?.as_linear()?, value(b)?.as_linear()?);
+    let turn = a.dir.cross(b.dir);
+    if turn.abs() <= 1e-12 * a.dir.x.hypot(a.dir.y) * b.dir.x.hypot(b.dir.y) {
+        return None;
+    }
+    let vertex = a.origin + a.dir * ((b.origin - a.origin).cross(b.dir) / turn);
+    // Fra `a` mot urviseren til `b` (som linje); over 90° er den minste vinkelen fra `b` til `a`.
+    let from_a = crate::geom::ccw_angle(a.dir, b.dir) % std::f64::consts::PI;
+    let start = if from_a <= std::f64::consts::FRAC_PI_2 { a.dir.angle() } else { b.dir.angle() };
+    Some(AngleArc { vertex, start })
+}
+
 pub(super) fn hook(name: &str) -> Option<Hook> {
     match commands::find(Owner::Measure, name)?.op {
         Op::Measure(hook) => Some(hook),
@@ -77,9 +99,10 @@ impl Measurement for Hook {
         }
         match (self, kinds) {
             (Hook::X | Hook::Y | Hook::Z, [k]) => matches!(k, K::Point | K::Vector),
+            // Fra et punkt til et punkt, en rett linje, en sirkel eller et kjeglesnitt (E64 (6)).
             (Hook::Distance, [a, b]) => {
-                (*a == K::Point && (*b == K::Point || b.is_straight()))
-                    || (*b == K::Point && a.is_straight())
+                let other = |k: &K| matches!(k, K::Point | K::Circle | K::Conic) || k.is_straight();
+                (*a == K::Point && other(b)) || (*b == K::Point && other(a))
             }
             (Hook::Angle, [a, b, c]) => [a, b, c].iter().all(|k| **k == K::Point),
             // Vinkelen mellom to linjer (L3-C-7), eller mellom en linje og noe annet med retning.

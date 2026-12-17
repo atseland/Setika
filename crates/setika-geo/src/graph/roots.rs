@@ -41,12 +41,19 @@ fn graph_first(state: &State, a: ObjectId, b: ObjectId) -> (ObjectId, ObjectId) 
     if state.objects.get(&a).is_some_and(|o| is_graph(o)) { (a, b) } else { (b, a) }
 }
 
-/// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt? Det kan gjelde bare
+/// Har motoren vist at differansen mellom grafene `a` og `b` er null overalt eller på en strekning? Det kan gjelde bare
 /// én gren, eller bare der begge er definert (`x` og `x²/x`); se [`coincide`] for hele grafen.
 pub(crate) fn overlap(state: &State, a: ObjectId, b: ObjectId) -> bool {
     let (a, b) = graph_first(state, a, b);
     let (from, to) = search::WHOLE_LINE;
-    intersection_answer(state, a, b, from, to).everywhere
+    let found = intersection_answer(state, a, b, from, to);
+    found.everywhere || found.stretch.is_some()
+}
+
+/// Strekningen der grafen `id` er null, når motoren har vist at den finnes (`g(x) := 0, 0 <= x <= 1`).
+pub(crate) fn zero_stretch(state: &State, id: ObjectId) -> Option<(f64, f64)> {
+    let (from, to) = search::WHOLE_LINE;
+    roots(state, id, from, to).stretch
 }
 
 /// Er grafene `a` og `b` bevist like, med samme definisjonsmengde (runde 2)? Begge må være én
@@ -68,11 +75,37 @@ fn plain_body(state: &State, id: ObjectId) -> Option<Expr> {
         return None;
     }
     let (body, var) = body(object)?;
+    // Utvidelsen setter inn forskriftene og mister vilkårene, så en funksjon som kaller en annen
+    // med definisjonsmengde (`f(x) := h(x)`), ville sett ut som om den var definert overalt (E34 (6)).
+    if calls_restricted(state, body, 0) {
+        return None;
+    }
     let lookup = crate::symbolic::StateLookup(state);
     let expanded = rename(&crate::symbolic::expand(body, &lookup).ok()?, var, "x");
     let foreign = |e: &Expr| matches!(e, Expr::Call { name, .. } if !is_builtin_function(name));
     let plain = expanded.free_symbols().iter().all(|s| s == "x") && !contains(&expanded, &foreign);
     plain.then_some(expanded)
+}
+
+/// Kaller `expr` en egen funksjon som har vilkår eller definisjonsmengde, direkte eller gjennom
+/// andre egne funksjoner? Usikkert (for dypt eller ukjent navn) regnes som ja.
+fn calls_restricted(state: &State, expr: &Expr, depth: usize) -> bool {
+    let restricted = |e: &Expr| match e {
+        Expr::Call { name, .. } if !is_builtin_function(name) => {
+            let Ok(object) = state.by_name(name) else { return true };
+            match object.effective_expr() {
+                Some(Expr::Assign { pieces, .. }) => {
+                    depth >= 8
+                        || pieces.iter().any(|p| {
+                            p.condition.is_some() || calls_restricted(state, &p.value, depth + 1)
+                        })
+                }
+                _ => false,
+            }
+        }
+        _ => false,
+    };
+    contains(expr, &restricted)
 }
 
 /// Finnes et deluttrykk som oppfyller `test`?

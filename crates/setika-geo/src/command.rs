@@ -759,7 +759,12 @@ fn graph_search(
         return None;
     }
     let (kind, ids) = graph_arguments(scratch, name, args, written)?;
-    Some(Ok(graph::definitions(scratch, kind, &ids, search::WHOLE_LINE.0, search::WHOLE_LINE.1)))
+    let found = graph::definitions(scratch, kind, &ids, search::WHOLE_LINE.0, search::WHOLE_LINE.1);
+    if found.is_empty() {
+        let missing = crate::input::nothing_in_range(scratch, kind, &ids);
+        return Some(Err(missing.unwrap_or(GeoError::InvalidDefinition(msg!("geo.noPoints")))));
+    }
+    Some(Ok(found))
 }
 
 /// Objektene en grafkommando virker på; skrevne uttrykk blir midlertidige objekter i kladden,

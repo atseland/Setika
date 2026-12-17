@@ -321,7 +321,7 @@
   "hint.circle": "Click the centre and a point on the circle.",
   "hint.circleRadius": "Click the centre and enter the radius.",
   "hint.circle3": "Click three points.",
-  "hint.angle": "Click three points, vertex in the middle.",
+  "hint.angle": "Click three points (vertex in the middle) or two lines.",
   "hint.distance": "Click two points, or a point and a line.",
   "hint.area": "Click a polygon or circle.",
   "hint.slope": "Click a line.",

@@ -204,7 +204,11 @@ pub fn linear_circle(l: Linear, center: Point2, radius: f64) -> [Option<Point2>;
 pub fn circle_circle(c1: Point2, r1: f64, c2: Point2, r2: f64) -> [Option<Point2>; 2] {
     let delta = c2 - c1;
     let d = delta.norm();
-    let tol = EPS * (1.0 + r1.max(r2));
+    // Bare avrundingsfeil i koordinatene og radiene regnes som berøring (L3-G-5): noen få ulp av
+    // de største tallene. To sirkler 10⁻⁹ fra hverandre, eller 10⁻⁶ langt ute, skjærer ikke
+    // hverandre, mens en konstruert berøring (avvik rundt 10⁻¹⁵) fortsatt gir punktet.
+    let scale = 1.0 + c1.x.abs().max(c1.y.abs()) + c2.x.abs().max(c2.y.abs()) + r1 + r2;
+    let tol = 64.0 * f64::EPSILON * scale;
     if c1.coincides(c2) || d > r1 + r2 + tol || d < (r1 - r2).abs() - tol {
         return [None, None];
     }
@@ -380,6 +384,15 @@ pub fn polygon_contains(points: &[Point2], p: Point2) -> bool {
         == 1
 }
 
+/// Summen av leddene, eller 0 når den er mindre enn avrundingen i leddene selv (E34 (5)): to
+/// dreininger på 45° eller tre på 60° gir ellers `2·10^-16` der punktet ligger på en akse, og
+/// linjelikninger med slike ledd. En sum under denne grensen kan ikke skilles fra 0 i flyttall.
+fn denoised(terms: &[f64]) -> f64 {
+    let sum: f64 = terms.iter().sum();
+    let size: f64 = terms.iter().map(|t| t.abs()).sum();
+    if sum.abs() <= 8.0 * f64::EPSILON * size { 0.0 } else { sum }
+}
+
 /// Affin avbildning `p ↦ M·p + t`. Alle som lages her er formlike avbildninger.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Affine {
@@ -417,14 +430,16 @@ impl Affine {
     }
 
     pub fn point(&self, p: Point2) -> Point2 {
-        self.vector(p) + self.t
+        let [[a, b], [c, d]] = self.m;
+        Point2::new(
+            denoised(&[a * p.x, b * p.y, self.t.x]),
+            denoised(&[c * p.x, d * p.y, self.t.y]),
+        )
     }
 
     pub fn vector(&self, v: Vec2) -> Vec2 {
-        Point2::new(
-            self.m[0][0] * v.x + self.m[0][1] * v.y,
-            self.m[1][0] * v.x + self.m[1][1] * v.y,
-        )
+        let [[a, b], [c, d]] = self.m;
+        Point2::new(denoised(&[a * v.x, b * v.y]), denoised(&[c * v.x, d * v.y]))
     }
 
     /// Lengdeforholdet.
@@ -573,5 +588,48 @@ mod tests {
         let m = Affine::reflect_line(p(0.0, 0.0), p(1.0, 1.0)).unwrap();
         assert!(near(m.point(p(3.0, 1.0)), p(1.0, 3.0)));
         assert_eq!(Affine::dilation(p(0.0, 0.0), -3.0).scale(), 3.0);
+    }
+
+    /// E34 (5): gjentatte dreininger gir ikke støy der punktet ligger på en akse, også om et
+    /// annet sentrum enn origo.
+    /// L3-G-5: sirkler 10⁻⁹ fra hverandre skjærer ikke; berøring med avrundingsstøy gir punktet.
+    #[test]
+    fn circles_touch_only_within_rounding() {
+        let o = Point2::new(0.0, 0.0);
+        assert_eq!(circle_circle(o, 1.0, Point2::new(2.000000001, 0.0), 1.0), [None, None]);
+        assert_eq!(circle_circle(o, 2.0, Point2::new(0.999999999, 0.0), 1.0), [None, None]);
+        let [a, b] = circle_circle(o, 1.0, Point2::new(2.0, 0.0), 1.0);
+        assert_eq!((a, b), (Some(Point2::new(1.0, 0.0)), Some(Point2::new(1.0, 0.0))));
+        // Sentrum to enheter ut i retning 60°, regnet med flyttall: berøringen står.
+        let (s, c) = (PI / 3.0).sin_cos();
+        let far = Point2::new(2.0 * c, 2.0 * s);
+        assert!(circle_circle(o, 1.0, far, 1.0)[0].is_some_and(|p| (p.norm() - 1.0).abs() < 1e-12));
+        let far = Point2::new(300.0 * c, 300.0 * s);
+        assert!(circle_circle(o, 100.0, far, 200.0)[0].is_some());
+        // Langt ute følger grensen flyttallspresisjonen: et mellomrom på 10⁻⁶ er ikke berøring.
+        let (left, right) = (Point2::new(1_000_000.0, 0.0), Point2::new(1_000_002.000_001, 0.0));
+        assert_eq!(circle_circle(left, 1.0, right, 1.0), [None, None]);
+        let right = Point2::new(1_000_002.0, 0.0);
+        assert!(circle_circle(left, 1.0, right, 1.0)[0].is_some());
+    }
+
+    #[test]
+    fn repeated_turns_land_on_the_axes() {
+        let turns = |center: Point2, start: Point2, degrees: f64, times: usize| {
+            let map = Affine::rotation(center, degrees.to_radians());
+            (0..times).fold(start, |p, _| map.point(p))
+        };
+        let origin = Point2::new(0.0, 0.0);
+        assert_eq!(turns(origin, Point2::new(1.0, 0.0), 45.0, 2).x, 0.0);
+        assert_eq!(turns(origin, Point2::new(1.0, 0.0), 60.0, 3).y, 0.0);
+        assert_eq!(turns(origin, Point2::new(2.0, 0.0), 30.0, 3).x, 0.0);
+        let center = Point2::new(3.0, -2.0);
+        let p = turns(center, Point2::new(5.0, -2.0), 45.0, 2);
+        assert_eq!(p.x, 3.0, "{p:?}");
+        let p = turns(center, Point2::new(5.0, -2.0), 60.0, 3);
+        assert_eq!(p.y, -2.0, "{p:?}");
+        // Et lite, ekte tall blir stående.
+        let p = Affine::rotation(origin, 1e-9).point(Point2::new(1.0, 0.0));
+        assert!(p.y > 0.0);
     }
 }

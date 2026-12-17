@@ -414,6 +414,8 @@ fn graphs_are_equal_only_with_the_same_domain() {
     ] {
         assert_eq!(intersect(f, g), Err("geo.graphsOverlap".to_owned()), "{f} og {g}");
     }
+    // E34 (6): 0^x er ikke definert for x <= 0, så grafene er ikke like overalt.
+    assert_ne!(intersect("0^x", "0"), Err("geo.sameGraphs".to_owned()));
     // Bevist like, med samme definisjonsmengde (hele tallinja).
     for (f, g) in [("2^x", "e^(x*ln(2))"), ("sqrt(x^2)", "abs(x)"), ("(x + 1)^2", "x^2 + 2x + 1")] {
         assert_eq!(intersect(f, g), Err("geo.sameGraphs".to_owned()), "{f} og {g}");
@@ -440,4 +442,148 @@ fn a_named_radius_keeps_the_touch_points() {
             assert!(near, "{setup:?}: {found:?}");
         }
     }
+}
+
+/// E34 (6): to grafer som er like der begge er definert, skjærer hverandre bare der
+/// definisjonsmengdene møtes. Ett felles punkt er skjæringen; ingen felles punkter gir ingen.
+#[test]
+fn equal_formulas_meet_only_where_both_are_defined() {
+    assert_eq!(intersect("x, x <= 0", "x, x >= 0"), Ok(vec![(0.0, 0.0)]));
+    assert_eq!(intersect("x + 1, x <= 2", "x + 1, x >= 2"), Ok(vec![(2.0, 3.0)]));
+    for (f, g) in [("x, x < 0", "x, x >= 0"), ("x, x <= -1", "x, x >= 1")] {
+        assert_eq!(intersect(f, g), Err("geo.noPoints".to_owned()), "{f} og {g}");
+    }
+    assert_eq!(intersect("x, x < 1; x + 5, x >= 1", "x, x >= 1"), Err("geo.noPoints".to_owned()));
+}
+
+/// E34 (6): en funksjon som kaller en annen med definisjonsmengde, arver den. `f(x) := h(x)` med
+/// `h(x) := x, x >= 0` er ikke lik `g(x) := x` overalt.
+#[test]
+fn a_called_function_brings_its_domain() {
+    for setup in [&["h(x) := x, x >= 0"][..], &["k(x) := x, x >= 0", "h(x) := k(x)"]] {
+        let mut c = Construction::new();
+        for line in setup {
+            add(&mut c, line);
+        }
+        add(&mut c, "f(x) := h(x)");
+        add(&mut c, "g(x) := x");
+        let found = c.input(c.parse("Skjæring(f, g)").unwrap());
+        let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+        assert_eq!(&*m.code, "geo.graphsOverlap", "{setup:?}");
+    }
+    // Uten vilkår er de fortsatt like.
+    let mut c = Construction::new();
+    add(&mut c, "h(x) := x");
+    add(&mut c, "f(x) := h(x)");
+    add(&mut c, "g(x) := x");
+    let found = c.input(c.parse("Skjæring(f, g)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.sameGraphs");
+}
+
+/// E34 (6): to grafer som faller sammen på et avgrenset stykke, skjærer hverandre der. Svaret er
+/// ikke «ingen skjæring», og en funksjon som er null på et stykke, har nuller der.
+#[test]
+fn graphs_that_coincide_on_a_bounded_stretch_say_so() {
+    for (f, g) in [
+        ("x", "x, 0 <= x <= 1"),
+        ("x", "x, 0 < x < 1"),
+        ("abs(x)", "x, 0 <= x <= 1"),
+        ("x, x < 0; 2, x >= 0", "2, -1 <= x <= 1"),
+    ] {
+        assert_eq!(intersect(f, g), Err("geo.graphsOverlap".to_owned()), "{f} og {g}");
+    }
+    let mut c = Construction::new();
+    add(&mut c, "g(x) := 0, 0 <= x <= 1");
+    let found = c.input(c.parse("Nullpunkt(g)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "cas.zeroOnInterval");
+}
+
+/// E34 (6): en graf som følger en sirkel et stykke, faller sammen med den der; det numeriske
+/// søket ga «ingen punkter».
+#[test]
+fn a_graph_along_a_circle_coincides_with_it() {
+    let mut c = Construction::new();
+    add(&mut c, "k: x^2 + y^2 = 1");
+    add(&mut c, "f(x) := sqrt(1 - x^2)");
+    let found = c.input(c.parse("Skjæring(f, k)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.graphsOverlap");
+}
+
+/// E34 (4): et avgjort søk med skrevne argumenter sier at det ikke finnes noe (raden viser
+/// «skjærer ikke»), mens uendelig mange løsninger utenfor utsnittet ikke er «ingen».
+#[test]
+fn a_decided_search_with_written_arguments_says_none() {
+    let code = |view: Option<(f64, f64)>, text: &str| {
+        let mut c = Construction::new();
+        c.set_search_view(view);
+        match c.input(c.parse(text).unwrap()) {
+            Err(setika_geo::GeoError::InvalidDefinition(m)) => m.code.to_string(),
+            other => panic!("{text}: {other:?}"),
+        }
+    };
+    for view in [None, Some((-10.0, 10.0))] {
+        assert_eq!(code(view, "Skjæring(x^2, y = -1)"), "geo.noPoints");
+    }
+    // Løsningene finnes, men ikke i utsnittet.
+    assert_eq!(
+        code(Some((-10.0, 10.0)), "Skjæring(sin(x/100), y = 0.5)"),
+        "geo.noGraphIntersections"
+    );
+    assert_eq!(code(None, "Skjæring(sin(x/100), y = 0.5)"), "geo.incompleteSearch");
+    let mut c = Construction::new();
+    c.set_search_view(Some((-10.0, 10.0)));
+    add(&mut c, "f(x) := sin(x/100) - 0.5");
+    let found = c.input(c.parse("Nullpunkt(f)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.noRoots");
+}
+
+/// E34 (3): også en sirkel skrevet som likning og en sirkel gjennom tre punkter gir
+/// berøringspunktene eksakt, ikke et par punkter like ved.
+#[test]
+fn every_circle_keeps_the_touch_points() {
+    let x = 1.05f64.sqrt();
+    for setup in [
+        &["k: x^2 + (y - 1.55)^2 = 1.3"][..],
+        &["A = (1.1, 1.85)", "B = (-1.1, 1.85)", "C = (0.3, 2.65)", "k = Sirkel(A, B, C)"],
+        &["k = Sirkel((1.1, 1.85), (-1.1, 1.85), (0.3, 2.65))"],
+    ] {
+        let mut all = setup.to_vec();
+        all.push("f(x) = x^2");
+        let found = crossing_points(&all);
+        assert_eq!(found.len(), 2, "{setup:?}: {found:?}");
+        for (f, e) in found.iter().zip([(-x, 1.05), (x, 1.05)]) {
+            let near = (f.0 - e.0).abs() < 1e-9 && (f.1 - e.1).abs() < 1e-9;
+            assert!(near, "{setup:?}: {found:?}");
+        }
+    }
+}
+
+/// E34 (3): ellipser, hyperbler og parabler gitt ved brennpunktene får likningen regnet eksakt, ikke fra
+/// koeffisientene i flyttall (`1/3` som `0.333…`). Ellers forsvinner berøringspunktet, eller en
+/// asymptote får to skjæringspunkter langt ute som ikke finnes.
+#[test]
+fn a_conic_from_its_foci_keeps_the_touch_points() {
+    let top = 3f64.sqrt();
+    for setup in [
+        &["k = Ellipse((-1, 0), (1, 0), 2)"][..],
+        &["F = (-1, 0)", "G = (1, 0)", "k = Ellipse(F, G, 2)"],
+        &["k = Ellipse((-1, 0), (1, 0), (2, 0))"],
+    ] {
+        let found = crossing_points(&[setup, &["f(x) = sqrt(3)"]].concat());
+        assert_points(&found, &[(0.0, top)]);
+        assert_eq!(found[0].0, 0.0, "{setup:?}");
+    }
+    let mut c = Construction::new();
+    add(&mut c, "k = Hyperbel((-2, 0), (2, 0), sqrt(3))");
+    add(&mut c, "f(x) = x/sqrt(3)");
+    let found = c.input(c.parse("Skjæring(f, k)").unwrap());
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.noPoints");
+    // Parabelen fra brennpunkt og styrelinje berører linjen i toppunktet.
+    let found = crossing_points(&["k = Parabel((0.1, 0.2), y = 0)", "f(x) = 0.1"]);
+    assert_points(&found, &[(0.1, 0.1)]);
 }

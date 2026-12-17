@@ -53,6 +53,9 @@ pub struct GraphPoints {
     /// Nullpunkter: funksjonen er null overalt (`2^x − e^(x·ln 2)`, to like grafer). Da er det
     /// ingen punkter å vise, og det letes ikke numerisk, der avrundingsstøyen gir fortegnsskifter.
     pub everywhere: bool,
+    /// Nullpunkter: funksjonen er null på en hel strekning, blant annet fra–til. Da er det ingen
+    /// punkter å liste opp.
+    pub stretch: Option<(f64, f64)>,
 }
 
 /// Punktene `x(k)` for alle heltall `k`: en generell løsning (`π/6 + k·2π`) som CAS har løst én
@@ -151,6 +154,7 @@ impl GraphPoints {
             needs_view: false,
             families: Vec::new(),
             everywhere: false,
+            stretch: None,
         }
     }
 }
@@ -191,6 +195,8 @@ struct Attempt {
     complete: bool,
     /// Motoren viste at funksjonen er null overalt.
     everywhere: bool,
+    /// Motoren viste at funksjonen er null på denne strekningen.
+    stretch: Option<(f64, f64)>,
 }
 
 fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> Attempt {
@@ -205,10 +211,22 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
             approximate: approximate || !exact,
             complete: !incomplete,
             everywhere: false,
+            stretch: None,
         },
-        Err(CasError::InvalidInput(m)) if m.is("cas.zeroEverywhere") => {
-            Attempt { points: Vec::new(), approximate: false, complete: true, everywhere: true }
-        }
+        Err(CasError::InvalidInput(m)) if m.is("cas.zeroEverywhere") => Attempt {
+            points: Vec::new(),
+            approximate: false,
+            complete: true,
+            everywhere: true,
+            stretch: None,
+        },
+        Err(CasError::Unsupported(m)) if m.is("cas.zeroOnInterval") => Attempt {
+            points: Vec::new(),
+            approximate,
+            complete: true,
+            everywhere: false,
+            stretch: stretch_of(&m),
+        },
         // Et intervallsøk uten treff (`nothing_found`) eller en strekning av nuller er ikke et søk
         // som mistet noe. `noSolutionTryInterval` (hele tallinja, ingen treff) er ikke et bevis.
         Err(e) => Attempt {
@@ -216,8 +234,18 @@ fn attempt(wanted: Wanted, f: &Expr, var: &str, range: Option<(f64, f64)>) -> At
             approximate,
             complete: !incomplete && is_empty_answer(&e, range),
             everywhere: false,
+            stretch: None,
         },
     }
+}
+
+/// Strekningen i `cas.zeroOnInterval`. Tallene står der som `f64::to_string`, som leses tilbake likt.
+fn stretch_of(m: &setika_expr::Message) -> Option<(f64, f64)> {
+    let end = |name: &str| match m.params.get(name)? {
+        setika_expr::Param::Text(t) => t.parse::<f64>().ok(),
+        _ => None,
+    };
+    Some((end("from")?, end("to")?))
 }
 
 /// Er feilen et ferdig svar om at det ikke finnes noe? Et søk uten treff over hele tallinja er ikke
@@ -282,6 +310,7 @@ fn done(a: Attempt, range: Option<(f64, f64)>, searched: Option<(f64, f64)>) -> 
         needs_view: false,
         families: Vec::new(),
         everywhere: a.everywhere,
+        stretch: a.stretch,
     }
 }
 

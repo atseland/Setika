@@ -165,6 +165,28 @@ fn triangle_tools() {
     let _ = (a, b, p);
 }
 
+/// E34 (2): vinkelverktøyet tar også to linjer og gir det samme som `Vinkel(l, m)`.
+#[test]
+fn the_angle_tool_takes_two_lines() {
+    let mut c = Construction::new();
+    let l = run(&mut c, Tool::Line, &[(0.0, 0.0), (4.0, 4.0)])[2];
+    let m = run(&mut c, Tool::Line, &[(0.0, -2.0), (4.0, -2.0)])[2];
+    let mut s = ToolSession::new(Tool::Angle);
+    assert_eq!(s.click(&mut c, Click::on(l, 2.0, 2.0)).unwrap(), ToolOutcome::Pending);
+    let angle = created(s.click(&mut c, Click::on(m, 3.0, -2.0)))[0];
+    assert_eq!(c.get(angle).unwrap().kind, ObjectKind::Angle);
+    assert_near(number(&c, angle), std::f64::consts::FRAC_PI_4);
+    // Buen står i skjæringspunktet (-2, -2), mellom x-retningen og linjen y = x.
+    let setika_geo::GeoValue::Angle(value) = &c.get(angle).unwrap().value else { panic!() };
+    let arc = value.arc.expect("en vinkelbue");
+    assert_near(arc.vertex.x, -2.0);
+    assert_near(arc.vertex.y, -2.0);
+    assert_near(arc.start, 0.0);
+    // Raden viser kommandoen slik eleven ville skrevet den.
+    let text = setika_expr::to_text(&c.definition_expr(angle).unwrap());
+    assert_eq!(text, "α = Vinkel(f, g)");
+}
+
 #[test]
 fn tangent_and_slope_tools() {
     let mut c = Construction::new();
