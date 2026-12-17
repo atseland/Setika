@@ -441,3 +441,9 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 ## 2026-12-17 12:06 PL: draing del 2 startet
 - Briefen: trinnvis tegneliste, med mål under ca. 50 ms per steg i `e2e:ytelse` i den store fila. Vernet er en differensialtest der trinnvis er lik full. I tillegg skal E116 sjekkes for blokkering av UI-tråden. Rammen er ca. 2 timer.
 - Sluttserien kjøres på én commit, etter at del 2 er flettet eller rammen er ute (PLs valg).
+
+## 2026-12-17 12:07 PL: sporet grader startet (E114, E115)
+- Startet etter stedfortrederens krav, med to ledige plasser.
+- Retningen er stedfortrederens forslag: et tall uten enhet følger modus, og draing og verktøyet skriver ° i gradmodus.
+- Filene overlapper ikke med draing. Del 1 av draing rørte verken `point_rows.rs` eller `object_rows.rs`, og draing har fått beskjed om at de nå tilhører grader.
+- Fristen er ca. 14:05.
