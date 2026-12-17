@@ -130,7 +130,8 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
 /// svarer med verdien i figuren. Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
-/// med tallet konstruksjonen regner ut (E64 (3)).
+/// med tallet konstruksjonen regner ut (E64 (3)). Et objekt figuren ikke kunne lage, viser motorens
+/// feil.
 pub(super) fn figure_outcome(
     saved: &Row,
     full: &Expr,
@@ -140,8 +141,19 @@ pub(super) fn figure_outcome(
     definitions: &Definitions,
     circle: &mut Option<Expr>,
 ) -> Outcome {
-    let mut outcome = Outcome { lines: Vec::new(), ..kept };
     let object = saved.object(c);
+    // Figuren kunne ikke lage objektet (`Tangent((0, 0), x^2 + y^2 = 1)`: ingen tangent gjennom et
+    // punkt inne i sirkelen), og motoren eier kommandoen: raden viser motorens feil med rådet, ikke
+    // et ekko (E94).
+    if object.is_some_and(|o| !o.value.is_defined()) && answered_by_cas(saved, full, c) {
+        let ran = super::run::run(saved.mode, full.clone(), c, cas, definitions);
+        // Feilene som bare sier at motoren ikke regner med figurobjekter (`Sirkel(…)` som argument),
+        // hjelper ikke eleven; da står raden som før.
+        if ran.error.as_ref().is_some_and(|e| !FIGURE_ERRORS.contains(&e.code.as_str())) {
+            return ran;
+        }
+    }
+    let mut outcome = Outcome { lines: Vec::new(), ..kept };
     if let Some((equation, exact, expr)) =
         object.and_then(|o| circle_answer(c, o.id, cas, definitions))
     {
@@ -181,8 +193,17 @@ pub(super) fn figure_outcome(
         && v.is_finite()
     {
         let mut value = format::Value::Number(v).dto();
-        let exact = setika_expr::parse(&value.text)
-            .is_ok_and(|e| setika_expr::eval_f64(&e, &setika_expr::EmptyEnv) == Ok(v));
+        // Motoren kunne ikke regne målet, så tallet er målt i figuren med flyttall. Det er en
+        // tilnærming også når ingen siffer vises tapt: `1 + 10^-17` og `1` er samme flyttall
+        // (rettingsrunde R2). Radene under regner med tallet (E93) og arver `≈`.
+        let number = setika_expr::Number::decimal(v).map(Expr::Number);
+        outcome.approximate = true;
+        outcome.result = match (full, number) {
+            (Expr::Assign { name, params: None, .. }, Some(n)) => {
+                Some(Expr::assign(name.clone(), None, n))
+            }
+            (_, number) => number,
+        };
         if let Expr::Assign { name, params: None, .. } = full {
             let latex = setika_expr::to_latex(&Expr::symbol(name.clone()));
             value = ValueDto {
@@ -190,8 +211,7 @@ pub(super) fn figure_outcome(
                 latex: format!("{latex} = {}", value.latex),
             };
         }
-        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
-        outcome.lines = vec![result::line(sign, value.clone())];
+        outcome.lines = vec![result::line(ResultSign::Approx, value.clone())];
         outcome.output = Some(value);
     }
     outcome

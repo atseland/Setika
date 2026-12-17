@@ -69,6 +69,7 @@
   "error.token.or": "“or”",
   "error.token.not": "“not”",
   "error.token.end": "the end of the expression",
+  "error.cas.noMode": "No value occurs more often than the others, so there is no mode.",
   "error.cas.zeroOnInterval": "The function is zero on a whole interval (including from {from} to {to}), so the zeros cannot be listed.",
   "error.cas.zeroEverywhere": "The expression is zero for all values.",
   "error.cas.infinitelyManyPoints": "There are infinitely many points. Put the domain on the function: f(x) := …, 0 <= x <= 5",
@@ -481,6 +482,7 @@
   "error.locus.required": "a locus is required here (a curve from Locus or Polyline)",
   "error.locus.undefined": "The locus has no value now.",
   "error.list.equalLength": "The two lists must have the same length.",
+  "error.list.frequencies": "The frequencies must be whole numbers that are not negative, one for each value, as in Mean({1, 2, 3}, {4, 0, 2}).",
   "error.list.pointsForm": "Write the points as “FitLine((0, 1), (1, 3))” and the x and y values as “FitLine(0, 1, 2; 1, 3, 4)”. The degree of “FitPoly” goes after a semicolon.",
   "error.list.degree": "The degree goes after a semicolon and is an integer of at least 1, as in “FitPoly((0, 1), (1, 3), (2, 9); 2)”.",
   "error.list.empty": "The list is empty.",
@@ -705,7 +707,7 @@
   "error.cas.tangentNumber": "The number must be a whole number from 1 and no larger than the number of tangents through the point.",
   "error.cas.tangentsFromPoint": "The tangents through this point cannot be found reliably. Write the x-value where the tangent should touch the graph: Tangent(a, f).",
   "error.cas.noTangentFromPoint": "No tangent to the graph passes through this point.",
-  "error.cas.tangentOffCurve": "The point is not on the curve, so there is no tangent there. Choose a point on the curve.",
+  "error.cas.tangentOffCurve": "The point is not on the curve, and the tangents through it cannot be found reliably. Choose a point on the curve.",
   "error.cas.tangentSingular": "The curve has no single tangent at this point: it crosses itself or has a cusp there. Choose another point on the curve.",
   "error.cas.tangentBreak": "“{name}” has a corner or a jump at x = {value}, so the graph has no tangent there.",
   "error.cas.conicAxisPoint": "“Toppunkt” only applies to functions. For the endpoints of the axes of a conic, write AxisPoint(k).",
@@ -873,7 +875,7 @@
   "error.solve.noRealComplex": "No real solutions. Complex solutions (CSolve): {solutions}",
   "error.solve.noRealUseComplex": "No real solutions. The equation has complex solutions; use CSolve to see them.",
   "error.solve.none": "No solutions.",
-  "error.solve.approximate": "No exact solution found. Showing a numerical approximation. There may be more solutions.",
+  "error.solve.approximate": "No exact solution found. Showing a numerical approximation.",
   "error.fn.boundedRequired": "“{name}” needs a function with both lower and upper bounds.",
   "error.fn.notAttained": "“{name}” does not exist. The limiting value is never attained.",
   "error.parse.sequencePart": "Before the semicolon there can only be the formula and starting values such as “{name}(1) = 2”.",
@@ -920,5 +922,8 @@
   "error.cas.pointSum": "Two points cannot be added.",
   "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}.",
   "error.cas.slopeVertical": "A vertical line has no slope: it is undefined. The line can be written x = number.",
-  "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane."
+  "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane.",
+  "error.cas.searchedSolutions": "Found by a numerical search, which can miss solutions. There may be more; check with the graph.",
+  "error.cas.searchedPoints": "Found by a numerical search, which can miss points. There may be more; check with the graph.",
+  "error.cas.factorUnproven": "No further factorisation found within the search limit. The expression may still have more factors."
 }

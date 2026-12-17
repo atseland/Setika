@@ -32,6 +32,8 @@ fn zeros_of(f: &Node, var: &str, range: Option<(f64, f64)>, kinks: &[f64]) -> Re
             solve::add_factor_roots(&mut found, f, &at, &conditions, var, (a, b))?;
             solve::add_edge_roots(&mut found, &at, &conditions, var, (a, b));
             found.retain(|x| !beside(kinks, *x));
+            // Søket i intervallet beviser ikke at lista er fullstendig (E20a).
+            crate::budget::mark_searched();
             found.into_iter().filter_map(Root::approximate).collect()
         }
         None => {

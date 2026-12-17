@@ -251,6 +251,8 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
         Some(exact) => Some(Root::exact(exact)),
         None => Root::approximate(v),
     });
+    // Også røtter som viser seg å være eksakte brøker: lista er ikke bevist fullstendig (E20a).
+    crate::budget::mark_searched();
     Ok(Roots::of(roots.collect()))
 }
 

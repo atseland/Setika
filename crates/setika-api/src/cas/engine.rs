@@ -74,6 +74,8 @@ struct Remembered {
     answer: Answer,
     /// Svaret er avrundet eller delvis regnet numerisk, se [`setika_cas::approximation`].
     approximated: setika_cas::Approximation,
+    /// Forbeholdene ved svaret (søk, faktorisering), se [`setika_cas::caveat`].
+    caveat: setika_cas::Caveat,
     /// Når svaret sist ble brukt.
     used: u64,
 }
@@ -386,12 +388,14 @@ impl SymbolicCas {
         if let Some(known) = known {
             known.used = now;
             setika_cas::set_approximation(known.approximated);
+            setika_cas::set_caveat(known.caveat);
             saw(known.looked_up.keys());
             return (known.answer.clone(), found(&known.looked_up, mode, expr, definitions));
         }
         let scope = Scope::new(definitions);
         let answer = setika_cas::with_display_order(expr, || compute(mode, expr, &scope));
         let approximated = setika_cas::approximation();
+        let caveat = setika_cas::caveat();
         #[cfg(test)]
         {
             memory.computed += 1;
@@ -401,7 +405,7 @@ impl SymbolicCas {
         let names = found(&looked_up, mode, expr, definitions);
         memory.remember(
             question,
-            Remembered { looked_up, answer: answer.clone(), approximated, used: now },
+            Remembered { looked_up, answer: answer.clone(), approximated, caveat, used: now },
         );
         (answer, names)
     }

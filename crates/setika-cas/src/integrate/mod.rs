@@ -93,8 +93,11 @@ fn defined_at_breaks(result: &Node, x: &str) -> bool {
     });
     let arguments = arguments.into_inner();
     arguments.iter().all(|u| {
-        let Ok(roots) = convert::to_expr(u).and_then(|e| solve::equation(&e, x, Domain::Real))
-        else {
+        // En kontroll, ikke en del av svaret: et søk her gir ingen merknad.
+        let roots = crate::budget::unmarked(|| {
+            convert::to_expr(u).and_then(|e| solve::equation(&e, x, Domain::Real))
+        });
+        let Ok(roots) = roots else {
             return false;
         };
         roots.list.iter().all(|r| {

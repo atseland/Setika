@@ -69,6 +69,7 @@
   "error.token.or": "«eller»",
   "error.token.not": "«ikkje»",
   "error.token.end": "slutten av uttrykket",
+  "error.cas.noMode": "Ingen verdi førekjem oftare enn dei andre, så det er ikkje noko typetal.",
   "error.cas.zeroOnInterval": "Funksjonen er null på eit heilt intervall (mellom anna frå {from} til {to}), så nullpunkta kan ikkje listast opp.",
   "error.cas.zeroEverywhere": "Uttrykket er null for alle verdiar.",
   "error.cas.infinitelyManyPoints": "Det finst uendeleg mange punkt. Legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
@@ -481,6 +482,7 @@
   "error.locus.required": "her må det stå eit stad (ei kurve frå GeometriskSted eller Polylinje)",
   "error.locus.undefined": "Staden har ingen verdi no.",
   "error.list.equalLength": "Dei to listene må vere like lange.",
+  "error.list.frequencies": "Frekvensane må vere heile tal som ikkje er negative, eitt for kvar verdi, som i Gjennomsnitt({1, 2, 3}, {4, 0, 2}).",
   "error.list.pointsForm": "Skriv punkta som «RegLin((0, 1), (1, 3))», og x- og y-verdiane som «RegLin(0, 1, 2; 1, 3, 4)». Graden til «RegPoly» står etter semikolon.",
   "error.list.degree": "Graden skrivast etter semikolon og er eit heilt tal frå 1, som «RegPoly((0, 1), (1, 3), (2, 9); 2)».",
   "error.list.empty": "Lista er tom.",
@@ -705,7 +707,7 @@
   "error.cas.tangentNumber": "Nummeret må vere eit heilt tal frå 1 og ikkje større enn talet på tangentar gjennom punktet.",
   "error.cas.tangentsFromPoint": "Tangentane gjennom dette punktet kan ikkje finnast sikkert. Skriv x-verdien der tangenten skal røre grafen: Tangent(a, f).",
   "error.cas.noTangentFromPoint": "Ingen tangent til grafen går gjennom dette punktet.",
-  "error.cas.tangentOffCurve": "Punktet ligg ikkje på kurva, så det finst ingen tangent der. Vel eit punkt som ligg på kurva.",
+  "error.cas.tangentOffCurve": "Punktet ligg ikkje på kurva, og tangentane gjennom det kan ikkje finnast sikkert. Vel eit punkt som ligg på kurva.",
   "error.cas.tangentSingular": "Kurva har ikkje éin bestemd tangent i dette punktet: ho kryssar seg sjølv eller har ein spiss der. Vel eit anna punkt på kurva.",
   "error.cas.tangentBreak": "«{name}» har eit knekkpunkt eller eit sprang i x = {value}, så grafen har ingen tangent der.",
   "error.cas.conicAxisPoint": "«Toppunkt» gjeld berre funksjonar. For endepunkta på aksane til eit kjeglesnitt skriv du Aksepunkt(k).",
@@ -873,7 +875,7 @@
   "error.solve.noRealComplex": "Ingen reelle løysingar. Komplekse løysingar (KLøs): {solutions}",
   "error.solve.noRealUseComplex": "Ingen reelle løysingar. Likninga har komplekse løysingar; sjå dei med KLøs.",
   "error.solve.none": "Ingen løysingar.",
-  "error.solve.approximate": "Fann inga eksakt løysing. Viser numerisk tilnærming. Det kan finnast fleire løysingar.",
+  "error.solve.approximate": "Fann inga eksakt løysing. Viser numerisk tilnærming.",
   "error.fn.boundedRequired": "«{name}» treng ein funksjon med både nedre og øvre grense.",
   "error.fn.notAttained": "«{name}» finst ikkje. Grenseverdien blir ikkje nådd.",
   "error.parse.sequencePart": "Framfor semikolonet kan det berre stå formelen og startverdiar som «{name}(1) = 2».",
@@ -920,5 +922,8 @@
   "error.cas.pointSum": "To punkt kan ikkje leggjast saman.",
   "error.parse.solveSystem": "Eit likningssett skrivast utan klammer, med dei ukjende etter semikolon. Skriv {example}.",
   "error.cas.slopeVertical": "Ei loddrett linje har inga stiging: ho er ikkje definert. Linja kan skrivast x = tal.",
-  "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan."
+  "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan.",
+  "error.cas.searchedSolutions": "Funne ved numerisk søk, som kan oversjå løysingar. Det kan finnast fleire; sjekk med grafen.",
+  "error.cas.searchedPoints": "Funne ved numerisk søk, som kan oversjå punkt. Det kan finnast fleire; sjekk med grafen.",
+  "error.cas.factorUnproven": "Fann inga vidare faktorisering innanfor søkjegrensa. Uttrykket kan likevel ha fleire faktorar."
 }

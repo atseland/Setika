@@ -1141,7 +1141,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::Quartile1), (1, ANY), &[nb("Kvartil1"), en("Quartile1")]),
     row(Op::List(L::Quartile3), (1, ANY), &[nb("Kvartil3"), en("Quartile3")]),
     // Gir en liste (flere verdier kan dele topplassen), ikke ett tall. Forslag fra implementereren (N7).
-    row(Op::List(L::Mode), (1, 1), &[nb("Typetall"), en("Mode")]),
+    row(Op::List(L::Mode), (1, 2), &[nb("Typetall"), en("Mode")]),
     // Vektorregning i planet.
     row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
     row(
