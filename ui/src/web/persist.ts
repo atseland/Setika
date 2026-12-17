@@ -23,11 +23,6 @@ const CLOSED_GRACE_MS = 60 * 1000;
 const SWEEP_EVERY_MS = 60 * 1000;
 /** Så lenge en omlastet side venter på at den forrige siden slipper låsen. */
 const RELOAD_WAIT_MS = 2000;
-/**
- * Så mye lageret kan holde før skjulte kopier (forkastet eller gjenopprettet i en annen fane) slettes,
- * de eldste først (E89, forslag fra implementereren). Andre kopier slettes aldri for plassens skyld.
- */
-export const MAX_STORED_BYTES = 100 * 1024 * 1024;
 
 const DB_NAME = "setika-web";
 const STORE = "copies";
@@ -379,62 +374,6 @@ async function sweepClosed(me: string) {
     if (closedForGood(tab)) await drop(tab).catch(console.warn);
     release();
   }
-  if ((await usage()) > MAX_STORED_BYTES) await trim(me);
-}
-
-/** Hvor mye nettstedet har lagret, så langt nettleseren sier det (0 når den ikke sier det). */
-async function usage(): Promise<number> {
-  try {
-    // Mangler i eldre nettlesere og i testene.
-    return (await (navigator.storage as StorageManager | undefined)?.estimate())?.usage ?? 0;
-  } catch {
-    return 0;
-  }
-}
-
-/**
- * Hold lageret under `MAX_STORED_BYTES` ved å slette skjulte kopier, de eldste først (E89). En skjult
- * kopi har eleven forkastet eller gjenopprettet i en annen fane; en nyere versjon fra fanen den
- * tilhører, er ikke skjult og røres ikke. Slettes med låsen til fanen, og bare når kopien fortsatt
- * er den som ble skjult.
- */
-async function trim(me: string) {
-  const all: { key: string; tab: string; savedAt: number; bytes: number }[] = [];
-  await new Promise<void>((done, failed) => {
-    void store("readonly").then((objects) => {
-      const cursor = objects.openCursor();
-      cursor.onerror = () => failed(cursor.error ?? new Error("idb-cursor-failed"));
-      cursor.onsuccess = () => {
-        const at = cursor.result;
-        if (!at) return done();
-        const { key, tab, savedAt, bytes } = at.value as Stored;
-        all.push({ key, tab, savedAt, bytes });
-        at.continue();
-      };
-    }, failed);
-  });
-  let total = all.reduce((sum, record) => sum + record.bytes, 0);
-  if (total <= MAX_STORED_BYTES) return;
-  const hiddenOnes = all
-    .filter((record) => record.tab !== me && hiddenAt(record.key) === String(record.savedAt))
-    .sort((a, b) => a.savedAt - b.savedAt);
-  for (const candidate of hiddenOnes) {
-    if (total <= MAX_STORED_BYTES) break;
-    const release = await hold(candidate.tab);
-    if (!release) continue; // Fanen lever.
-    try {
-      const now = await request<Stored | undefined>((await store("readonly")).get(candidate.key));
-      if (now && hidden(now)) {
-        await remove([candidate.key]);
-        localStorage.removeItem(HIDDEN_PREFIX + candidate.key);
-        total -= now.bytes;
-      }
-    } catch (reason) {
-      console.warn(reason);
-    } finally {
-      release();
-    }
-  }
 }
 
 const expired = (record: Stored) => Date.now() - record.savedAt > MAX_ORPHAN_AGE_MS;
@@ -468,7 +407,6 @@ async function sweep(me: string): Promise<{ orphans: Stored[]; removed: number }
     } else found.push(...wanted);
     release();
   }
-  await trim(me).catch(console.warn);
   found.sort((a, b) => b.savedAt - a.savedAt);
   return { orphans: found.slice(0, MAX_ORPHANS), removed };
 }

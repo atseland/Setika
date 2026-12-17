@@ -238,12 +238,10 @@ til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slett
 krasjtidspunktet er ikke kjent. Dialogen (eller et varsel, når ingenting er igjen å tilby) sier hvor
 mange kopier som var for gamle og ble slettet. Høyst 5 tilbys om gangen (`MAX_ORPHANS`, forslag), de
 nyeste først; resten venter. Ingen grense på antall sletter noe, for kopien kan høre til en fane som lever.
-Blir lageret større enn 100 MiB (`MAX_STORED_BYTES`, forslag fra implementereren, E89), slettes skjulte
-kopier (forkastet, eller gjenopprettet i en annen fane), de eldste først, til det er under grensen:
-ved oppstart, og hvert minutt når nettleseren melder mer enn grensen (`navigator.storage.estimate`).
-En kopi som ikke er skjult, og en nyere versjon fra fanen en skjult kopi hørte til, slettes aldri for
-plassens skyld, og heller ikke kopien til en fane som holder låsen. En fane som var lagt bort, og der
-eleven forkastet kopien i en annen fane, kan derfor komme tilbake tom når lageret var fullt.
+Ingen størrelsesgrense sletter noe heller (E89, rettingsrunden): en skjult kopi (forkastet, eller
+gjenopprettet i en annen fane) kan være arbeidet til en fane nettleseren har lagt bort, og den skal
+ha det når den kommer tilbake. Lageret begrenses av alderen og nettleserens kvote; går en kopi ikke
+inn, får eleven `web.keep.writeFailed` én gang og arbeider videre i motoren (implementererens valg).
 
 Lot kopien som ikke kunne bygges opp, seg ikke flytte til redningskopien (fullt lager), står den under
 fanens nøkkel; eleven får `web.keep.writeFailed`, og flyttingen prøves igjen ved hver ny kopi (E89).

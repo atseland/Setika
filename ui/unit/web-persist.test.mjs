@@ -423,51 +423,24 @@ describe("Ny eller Åpne like før omlasting", () => {
 
 // E89: skjulte kopier (forkastet eller gjenopprettet) slettes når lageret blir for stort.
 describe("plass i lageret", () => {
-  it("sletter de eldste skjulte kopiene over grensen, og aldri en som ikke er skjult", async () => {
-    const third = async (text) => {
-      const page = await working(text);
-      await page.crash();
-      later += 1000;
-      return page;
-    };
-    const old = await third("gammel");
-    const newer = await third("nyere");
-    const kept = await third("beholdt");
-    for (const page of [old, newer, kept]) await pretendSize(page.tab, 0.4 * 100 * 1024 * 1024);
-    const other = await load();
-    for (const orphan of other.orphans) if (orphan.copy.title !== "beholdt") other.hideCopy(orphan);
-    // 120 MB med tre kopier er over grensen: den eldste skjulte slettes.
-    await load();
-    assert.deepEqual((await titles()).sort(), ["beholdt", "nyere"]);
-    // Kopien som ikke er skjult, står selv om lageret fortsatt er over grensen.
-    await pretendSize(newer.tab, 1);
-    await pretendSize(kept.tab, 200 * 1024 * 1024);
-    await load();
-    assert.deepEqual((await titles()).sort(), ["beholdt"]);
-    // Fanen kommer tilbake med en nyere kopi: den er ikke skjult.
-    const back = await load({ session: kept.session, wasDiscarded: true });
-    assert.deepEqual(
-      back.resumed.map((record) => record.copy.title),
-      ["beholdt"],
-    );
-  });
-
-  it("sletter ikke en skjult kopi fra en fane som lever", async () => {
-    const first = await working("lever");
-    await pretendSize(first.tab, 200 * 1024 * 1024);
-    // En annen fane forkastet kopien i en tidligere økt (fanen var lagt bort), men nå lever den.
-    const [record] = await new Promise((done) => {
-      const opening = indexedDB.open("setika-web");
-      opening.onsuccess = () => {
-        const all = opening.result.transaction("copies").objectStore("copies").getAll();
-        all.onsuccess = () => {
-          opening.result.close();
-          done(all.result);
-        };
-      };
+  // Rettingsrunden (F2): en skjult kopi kan være arbeidet til en fane nettleseren har lagt bort.
+  // Plassen sletter derfor aldri en kopi; bare alderen gjør det.
+  for (const [answer, choose] of [
+    ["Forkast", (other, orphan) => other.hideCopy(orphan)],
+    ["Gjenopprett", (other, orphan) => other.adoptCopy(other.tab, orphan)],
+  ]) {
+    it(`en bortlagt fane har arbeidet over grensen, også etter «${answer}» i en annen fane`, async () => {
+      const first = await working("bortlagt");
+      await first.crash();
+      await pretendSize(first.tab, 200 * 1024 * 1024);
+      const other = await load();
+      await choose(other, other.orphans[0]);
+      await load();
+      const back = await load({ session: first.session, wasDiscarded: true });
+      assert.deepEqual(
+        back.resumed.map((record) => record.copy.title),
+        ["bortlagt"],
+      );
     });
-    first.hideCopy(record);
-    await load();
-    assert.deepEqual(await titles(), ["lever"]);
-  });
+  }
 });
