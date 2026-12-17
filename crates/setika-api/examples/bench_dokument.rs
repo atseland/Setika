@@ -690,11 +690,12 @@ fn main() {
             if only.is_some_and(|only| !label.contains(only.as_str())) {
                 continue;
             }
+            let fresh = row.is_none();
             let row = row.unwrap_or_else(|| h.session.cas_rows().len() + 1);
             // `--gjenta n`: en ny rad n ganger før den målte, med nytt navn hver gang (`p_1(x)`),
             // så en stikkprøve (`sample`) rekker å se steget. Angre imellom ville gitt en annen vei
             // (hukommelsen husker ikke stedet før angre).
-            for i in 0..if row > h.session.cas_rows().len() { repeat } else { 0 } {
+            for i in 0..if fresh { repeat } else { 0 } {
                 let text = text.replacen("p(", &format!("p_{i}("), 1).replacen(
                     "q(",
                     &format!("q_{i}("),
@@ -706,7 +707,7 @@ fn main() {
                 });
             }
             // En omskriving gjentas fram og tilbake mellom den gamle og den nye teksten.
-            if row <= h.session.cas_rows().len() {
+            if !fresh {
                 let old = h.session.cas_rows()[row - 1].input.clone();
                 for i in 0..repeat {
                     let text = if i % 2 == 0 { text } else { old.as_str() };
@@ -722,8 +723,7 @@ fn main() {
                     call(&mut h, "cas_eval", json!({ "row": row, "text": old, "mode": "exact" }));
                 }
             }
-            let row =
-                if row > h.session.cas_rows().len() { h.session.cas_rows().len() + 1 } else { row };
+            let row = if fresh { h.session.cas_rows().len() + 1 } else { row };
             timed(label, || {
                 call(&mut h, "cas_eval", json!({ "row": row, "text": text, "mode": "exact" }))
             });

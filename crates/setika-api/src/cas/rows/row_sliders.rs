@@ -25,22 +25,19 @@ pub(crate) fn undefined_in(
     row: usize,
     above: Option<&Above>,
 ) -> Vec<String> {
+    // Alt prøves bare. Navnene som mangler, kommer fra redigeringen, før regnearket ville blitt
+    // holdt i takt; `try_out` hopper over det, så et nytt navn ikke tolker alle formlene (E10).
     let mut rows = rows.to_vec();
-    let mut found = Vec::new();
-    let _ = c.transaction(|c| {
-        let tried = match rows[row - 1].object(c).map(|o| o.id) {
-            // En vist rad som er skrevet om: prøv å gjøre objektet til det raden sier.
-            Some(id) => graphics_source_over(above, &rows, row, c)
-                .and_then(|expr| c.edit_input_with(id, expr, Sliders::Reject).map(drop)),
-            None => set_shown(c, &mut rows, row, true, above),
-        };
-        if let Err(GeoError::UndefinedNames(names)) = tried {
-            found = names;
-        }
-        // Alt prøves bare.
-        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+    let tried = c.try_out(|c| match rows[row - 1].object(c).map(|o| o.id) {
+        // En vist rad som er skrevet om: prøv å gjøre objektet til det raden sier.
+        Some(id) => graphics_source_over(above, &rows, row, c)
+            .and_then(|expr| c.edit_input_with(id, expr, Sliders::Reject).map(drop)),
+        None => set_shown(c, &mut rows, row, true, above),
     });
-    found
+    match tried {
+        Some(GeoError::UndefinedNames(names)) => names,
+        _ => Vec::new(),
+    }
 }
 
 /// Det skjulte navnet på glideren raden kaller `name`: `a_r1`, `a_r2`, … Et navn med understrek

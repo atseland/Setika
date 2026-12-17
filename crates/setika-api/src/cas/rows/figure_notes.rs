@@ -57,12 +57,14 @@ pub(super) fn wanted_sliders(
     }
     // Knappen tilbys bare på en rad som selv tegner noe som avhenger av navnene (G1): en rad som
     // `f(1/k)` svarer symbolsk, og tegner ingenting. Prøves som «Lag glidere» på kopien.
+    // `try_out` holder ikke regnearket i takt, så de nye gliderne ikke tolker alle formlene på
+    // nytt (E10). Om objektet kan tegnes, avhenger av slaget og definisjonen, ikke av cellene.
     let mut rows = rows.to_vec();
     let mut draws = false;
-    let _ = copy.transaction(|copy| {
+    copy.try_out(|copy| {
         make_sliders(copy, &mut rows, row, &names)?;
         draws = rows[row - 1].object(copy).is_some_and(crate::cas::rows::drawable);
-        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+        Ok(())
     });
     Some(if draws { names } else { Vec::new() })
 }
