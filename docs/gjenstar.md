@@ -39,6 +39,7 @@ rettingen er sjekket der brukeren så feilen.
 | T11 | Algebra-menyen i verktøylinja gir lite. «Eksakt =» og «Numerisk ≈» trengs ikke der, fordi CAS-radene har egne knapper for å bytte mellom eksakt og numerisk. | Appen, verktøylinja (Algebra-menyen) | Åpen. |
 | T12 | Kommandoene som blir igjen i Algebra-menyen (Behold, Forenkle, Faktoriser, Utvid, Bytt) har alle samme ikon (±x). De trenger hvert sitt ikon. | Appen, verktøylinja (Algebra-menyen) | Åpen. |
 | T13 | «Behold» (la inntastingen stå uregnet, `CasMode::Keep`) flyttes fra Algebra-menyen til knappen for eksakt/numerisk til høyre i CAS-raden, som et tredje valg med «✓» som symbol (brukerens valg 2026-12-17). Henger sammen med T6 (samme knapp). | Appen, CAS-rad (knappen til høyre) og Algebra-menyen | Åpen. |
+| T14 | Verktøylinja får «Algebra», «Løs» og «Kalkulus» (i stedet for Algebra, Løs, Derivert, Integral). «Kalkulus» samler Grense, Derivert og Integral, og kategorien «Analyse» i Algebra-menyen forsvinner (brukerens valg 2026-12-17). | Appen, verktøylinja | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
