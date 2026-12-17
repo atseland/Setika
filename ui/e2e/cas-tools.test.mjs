@@ -599,14 +599,13 @@ describe("verktøyene i CAS-flaten", () => {
   // F4: tipset forsvinner med knappen når linja bytter til kompakt form.
   it("tipset skjules når knappen det hører til skjules", async () => {
     const tip = t.page.locator(".tips");
-    // Med tastaturet: Chromium skjuler et hover-tips selv når knappen forsvinner under pekeren,
-    // men fokus på en knapp som skjules gir ingen focusout.
-    await button("Alle verktøy").focus();
-    for (let i = 0; i < 6; i++) {
-      await t.page.keyboard.press("ArrowRight");
-      const label = await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
-      if (label === "Verditabell") break;
-    }
+    // Chromium sender pointerleave selv når knappen skjules under pekeren; det er ikke sikkert at
+    // alle nettvisninger gjør det før pekeren flytter seg. Et pointerover uten ekte peker gir den
+    // situasjonen her.
+    await bar()
+      .locator(".ekstra-handling")
+      .first()
+      .evaluate((b) => b.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
     await tip.filter({ hasText: "Verditabell" }).waitFor();
     await t.page.setViewportSize({ width: 900, height: 900 });
     await button("Konstruer").waitFor();
