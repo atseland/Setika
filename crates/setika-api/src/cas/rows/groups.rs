@@ -129,7 +129,8 @@ impl<'c> Groups<'c> {
         groups
     }
 
-    /// Kallet objektet `id` er definert med ([`call_of`]), når det er et kall.
+    /// Kallet objektet `id` er definert med ([`call_of`]), når det er et kall. Teksten i raden
+    /// leses bare gjennom [`written_args`].
     pub(crate) fn call(&self, id: ObjectId) -> Option<&Expr> {
         self.call_exprs.get(&id)
     }
@@ -161,15 +162,7 @@ impl<'c> Groups<'c> {
         // (`Skjæring(c, f)`); `Skjæring(c, f, 1)` lager én. Teksten tolkes bare for et kall med
         // indeks til slutt; ellers tolket hver forespørsel alle radene (E10).
         let indexed = matches!(args.last(), Some(Expr::Number(_)));
-        let written = || {
-            self.first_input.get(&main).and_then(|input| {
-                let expr = setika_expr::parse(input).ok()?;
-                match expr.assigned_value().unwrap_or(&expr) {
-                    Expr::Call { args, .. } => Some(args.len()),
-                    _ => None,
-                }
-            })
-        };
+        let written = || self.first_input.get(&main).and_then(|input| written_args(input));
         let all_solutions = indexed && written().is_none_or(|n| n < args.len());
         // Samme kall med en annen indeks til slutt.
         let same_call = |other: &[Expr]| {
@@ -219,4 +212,14 @@ pub(super) fn side_of(c: &Construction, id: ObjectId) -> Option<ObjectId> {
         .filter(|o| matches!(&o.definition, Built::Polygon { points } if neighbours(points)))
         .map(|o| o.id)
         .max()
+}
+
+/// Antall argumenter i kallet raden `input` er skrevet med (`Skjæring(c, f)` gir 2), når den er et
+/// kall. Det eneste [`Groups`] leser i teksten til en rad med et kall.
+pub(crate) fn written_args(input: &str) -> Option<usize> {
+    let expr = setika_expr::parse(input).ok()?;
+    match expr.assigned_value().unwrap_or(&expr) {
+        Expr::Call { args, .. } => Some(args.len()),
+        _ => None,
+    }
 }

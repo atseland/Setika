@@ -639,7 +639,8 @@ fn answers(dir: &std::path::Path) {
 
 /// Draing i den store fila slik grensesnittet gjør det, `-- --draing [runder]`: endringen,
 /// `ui_snapshot` med merkene fra forrige svar, og tegnelisten (utsnittet i regnearket for
-/// glideren). Først punktene `P_0`, `P_500` og `P_999`, så glideren `a` som 1000 celler bygger på.
+/// glideren). Først punktene `P_0`, `P_500` og `P_999`, så et punkt på en sirkel (`PunktPå`, ny
+/// radtekst hvert steg) og glideren `a` som 1000 celler bygger på.
 fn dragging(rounds: u32) {
     let dir = std::env::temp_dir().join(format!("setika-draing-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("mappe");
@@ -660,6 +661,18 @@ fn dragging(rounds: u32) {
         }
         drag.print(&format!("draing av {name} i den store filen (med merkene, som grensesnittet)"));
     }
+    // Et punkt på en sirkel midt i fila: draingen skriver ny parameter i raden (E111), så raden
+    // regnes ut på nytt med ny tekst.
+    let on = input(&mut h, "K = PunktPå(c_501, 0.3)");
+    let mut known = json!({});
+    let mut drag = Step::default();
+    for i in 0..rounds {
+        let angle = f64::from(i % 400) * 0.05;
+        let args = json!({ "id": on, "x": 0.5 + angle.cos(), "y": angle.sin(),
+                           "unitsPerPx": 0.01, "gesture": 1003 });
+        known = ui_step(&mut h, &mut drag, known, ("move_point", args), ("draw_list", draw()));
+    }
+    drag.print("draing av K = PunktPå(c_501, …) i den store filen (ny radtekst hvert steg)");
 
     let a = input(&mut h, "a = 1");
     call(&mut h, "update_object", json!({ "ids": [a], "patch": { "sliderStep": 0.0001 } }));

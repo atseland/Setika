@@ -125,3 +125,27 @@ fn pan(s: &mut Session, x: f64) {
     view.xmin = x;
     s.sync_search_view();
 }
+
+/// Et dratt punkt på et objekt får ny parameter i raden (`PunktPå(c, 0.35)`, E111). Raden regnes
+/// ut på nytt, men starten på radgjennomgangen er den samme: kallet har like mange argumenter.
+#[test]
+fn dragging_a_point_on_an_object_keeps_the_start() {
+    let mut s = many_points(12);
+    write(&mut s, 13, "c: x^2 + y^2 = 4");
+    write(&mut s, 14, "W := PunktPå(c, 0.3)");
+    for k in 15..24 {
+        write(&mut s, k, &format!("({k}, 1)"));
+    }
+    let point = s.construction().find("W").expect("W").0;
+    let input = |s: &Session| s.cas_rows()[13].input.clone();
+    let before = input(&s);
+    frame(&mut s, point, 0.5);
+    let starts = s.surface.row_memo.borrow().starts_built();
+    let (_, rows_before) = frame(&mut s, point, 1.0);
+    assert_ne!(input(&s), before, "raden fikk ikke ny parameter; testen prøver ikke det den skal");
+    let (_, rows) = frame(&mut s, point, 1.5);
+    assert_eq!(s.surface.row_memo.borrow().starts_built(), starts, "starten bygget på nytt");
+    let new = rows.iter().zip(&rows_before).filter(|(now, was)| !Arc::ptr_eq(now, was)).count();
+    assert!(new <= 2, "{new} rader regnet ut på nytt");
+    compare(&s, &["dra punktet på sirkelen".to_owned()]);
+}

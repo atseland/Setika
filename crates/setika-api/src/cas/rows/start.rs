@@ -5,7 +5,7 @@
 //! noe av det endres (E10).
 
 use super::give_rows::owned_with;
-use super::groups::Groups;
+use super::groups::{Groups, written_args};
 use super::locals::Locals;
 use super::reuse::changed_since_with;
 use super::row::Row;
@@ -75,11 +75,14 @@ impl Starts {
         let same_rows = self.rows.len() == rows.len()
             && rows.iter().zip(&self.rows).all(|(r, (graphics, input))| {
                 r.graphics == *graphics
-                    // Teksten leses bare for et objekt definert med et kall (`Groups`), og for å se
-                    // om raden er et deloppgavemerke ([`Row::object`]).
+                    // Teksten leses bare for å se om raden er et deloppgavemerke ([`Row::object`]),
+                    // og for antall argumenter i et kall (`Groups`). Et punkt på et objekt som er
+                    // dratt, får ny tekst med samme kall (`PunktPå(c, 0.35)`, E111).
                     && (r.input == *input
-                        || (graphics.is_none_or(|id| self.calls.get(&id).is_none_or(Option::is_none))
-                            && r.is_marker() == is_marker(input)))
+                        || (r.is_marker() == is_marker(input)
+                            && (graphics
+                                .is_none_or(|id| self.calls.get(&id).is_none_or(Option::is_none))
+                                || written_args(&r.input) == written_args(input))))
             });
         if let Some(last) = self.last.as_ref().filter(|_| same && changed.is_some() && same_rows) {
             #[cfg(debug_assertions)]
@@ -101,7 +104,7 @@ impl Starts {
 }
 
 /// Er objektet det samme for [`Start`] før og etter endringen: samme navn, slag og foreldre, samme
-/// slags definisjon, og samme kall?
+/// slags definisjon, og samme kall ([`same_call`])?
 fn same_shape(
     c: &Construction,
     calls: &HashMap<ObjectId, Option<Expr>>,
@@ -115,7 +118,24 @@ fn same_shape(
         && before.parents() == now.parents()
         && std::mem::discriminant(&before.definition) == std::mem::discriminant(&now.definition)
         && (!sided(now) || before.definition == now.definition)
-        && calls.get(&now.id).is_some_and(|call| *call == super::groups::call_of(c, now.id))
+        && calls
+            .get(&now.id)
+            .is_some_and(|call| same_call(call, &super::groups::call_of(c, now.id)))
+}
+
+/// Samme kall for [`Groups`]: den ser om siste argument er et tall, ikke hvilket. Et dratt punkt
+/// på et objekt får ny parameter der (`PunktPå(c, 0.3)` blir `PunktPå(c, 0.35)`, E111).
+fn same_call(before: &Option<Expr>, now: &Option<Expr>) -> bool {
+    match (before, now) {
+        (Some(Expr::Call { name: a, args: before }), Some(Expr::Call { name: b, args: now })) => {
+            a == b
+                && match (before.split_last(), now.split_last()) {
+                    (Some((Expr::Number(_), x)), Some((Expr::Number(_), y))) => x == y,
+                    _ => before == now,
+                }
+        }
+        _ => before == now,
+    }
 }
 
 /// Den huskede starten er den samme som en ny (bare i debug-bygg).
