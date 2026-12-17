@@ -68,6 +68,8 @@ async function load({
   type = "navigate",
   wasDiscarded = false,
   length = 1,
+  opener = false,
+  name = "",
 } = {}) {
   vi.resetModules();
   const listeners = {};
@@ -76,6 +78,8 @@ async function load({
   vi.stubGlobal("history", { length });
   vi.stubGlobal("location", { pathname: "/" });
   vi.stubGlobal("document", { wasDiscarded });
+  const window = { opener: opener ? {} : null, name };
+  vi.stubGlobal("window", window);
   vi.stubGlobal("addEventListener", (event, listener) => (listeners[event] = listener));
   vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type }]);
   const before = new Set(locks.held);
@@ -92,6 +96,7 @@ async function load({
     ...persist,
     ...opened,
     session,
+    window,
     crash,
     /** Fanen lukkes eller forlates: `pagehide`, så er siden borte. */
     close: async () => {
@@ -120,6 +125,26 @@ async function working(text, options) {
   await settle();
   return page;
 }
+
+/** Endre kopien under `key` i lageret, som om den var `bytes` stor. */
+const pretendSize = (key, bytes) =>
+  new Promise((done) => {
+    const opening = indexedDB.open("setika-web");
+    opening.onsuccess = () => {
+      const objects = opening.result.transaction("copies", "readwrite").objectStore("copies");
+      const found = objects.get(key);
+      found.onsuccess = () => {
+        const put = objects.put({ ...found.result, bytes });
+        put.onsuccess = () => {
+          opening.result.close();
+          done();
+        };
+      };
+    };
+  });
+
+/** sessionStorage slik `window.open` gir den videre til den nye fanen. */
+const inherit = (session) => Object.assign(storage(), { ...session });
 
 /** Titlene på kopiene i lageret. */
 const titles = () =>
@@ -312,4 +337,111 @@ describe("fane lagt bort av nettleseren", () => {
     await back.crash();
     assert.equal((await load()).orphans.length, 1);
   });
+});
+
+// E86 (1): en fane åpnet med `window.open` arver `sessionStorage`, men er en ny fane.
+describe("fane åpnet med window.open", () => {
+  it("tar ikke over kopien til fanen som åpnet den, også når den lastes på nytt", async () => {
+    const first = await working("a");
+    const inherited = inherit(first.session);
+    // Fanen som åpnet den, er midt i en omlasting: låsen er ledig, og markøren er fersk.
+    await first.close();
+    const opened = await load({ session: inherited, opener: true });
+    assert.notEqual(opened.tab, first.tab);
+    assert.deepEqual(opened.resumed, []);
+    const back = await load({ session: first.session, type: "reload", name: first.window.name });
+    assert.equal(back.tab, first.tab);
+    assert.deepEqual(
+      back.resumed.map((record) => record.copy.title),
+      ["a"],
+    );
+  });
+
+  it("tar sin egen kopi tilbake ved omlasting", async () => {
+    const opened = await load({ session: storage(), opener: true });
+    opened.storeCopy(opened.tab, copy("b"));
+    await settle();
+    await opened.close();
+    const again = await load({
+      session: opened.session,
+      opener: true,
+      type: "reload",
+      name: opened.window.name,
+    });
+    assert.equal(again.tab, opened.tab);
+    assert.deepEqual(
+      again.resumed.map((record) => record.copy.title),
+      ["b"],
+    );
+  });
+});
+
+// E86 (2): etter Ny eller Åpne er kopien i lageret av dokumentet eleven la bort til den nye er skrevet.
+describe("Ny eller Åpne like før omlasting", () => {
+  it("henter ikke fram det forrige dokumentet før kopien av det nye er tatt", async () => {
+    const first = await working("a");
+    first.replacedCopy(first.tab);
+    await first.close();
+    const again = await load({ session: first.session, type: "reload" });
+    assert.deepEqual(again.resumed, []);
+    assert.deepEqual(await titles(), []);
+  });
+
+  it("heller ikke etter et krasj", async () => {
+    const first = await working("a");
+    first.replacedCopy(first.tab);
+    await first.crash();
+    const again = await load({ session: first.session, type: "reload" });
+    assert.deepEqual(again.resumed, []);
+  });
+
+  it("tar det nye dokumentet tilbake når kopien av det er skrevet, og redningskopien står", async () => {
+    const first = await working("a");
+    first.storeCopy(first.tab, copy("redning"), true);
+    first.replacedCopy(first.tab);
+    first.storeCopy(first.tab, copy("b"));
+    await settle();
+    await first.close();
+    const again = await load({ session: first.session, type: "reload" });
+    assert.deepEqual(again.resumed.map((record) => record.copy.title).sort(), ["b", "redning"]);
+  });
+
+  it("en gjenopprettet kopi er ikke av det gamle dokumentet", async () => {
+    const lost = await working("forlatt");
+    await lost.crash();
+    const first = await working("a");
+    first.replacedCopy(first.tab);
+    await first.adoptCopy(first.tab, first.orphans[0]);
+    await first.close();
+    const again = await load({ session: first.session, type: "reload" });
+    assert.deepEqual(
+      again.resumed.map((record) => record.copy.title),
+      ["forlatt"],
+    );
+  });
+});
+
+// E89: skjulte kopier (forkastet eller gjenopprettet) slettes når lageret blir for stort.
+describe("plass i lageret", () => {
+  // Rettingsrunden (F2): en skjult kopi kan være arbeidet til en fane nettleseren har lagt bort.
+  // Plassen sletter derfor aldri en kopi; bare alderen gjør det.
+  const choices = {
+    Forkast: (other, orphan) => other.hideCopy(orphan),
+    Gjenopprett: (other, orphan) => other.adoptCopy(other.tab, orphan),
+  };
+  for (const [answer, choose] of Object.entries(choices)) {
+    it(`en bortlagt fane har arbeidet over grensen, også etter «${answer}» i en annen fane`, async () => {
+      const first = await working("bortlagt");
+      await first.crash();
+      await pretendSize(first.tab, 200 * 1024 * 1024);
+      const other = await load();
+      await choose(other, other.orphans[0]);
+      await load();
+      const back = await load({ session: first.session, wasDiscarded: true });
+      assert.deepEqual(
+        back.resumed.map((record) => record.copy.title),
+        ["bortlagt"],
+      );
+    });
+  }
 });

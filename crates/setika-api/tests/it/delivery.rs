@@ -445,9 +445,8 @@ fn export_pdf_refuses_an_old_view() {
     assert_eq!(fs::read(&path).unwrap(), b"fra for");
 }
 
-/// Rammehodet til en JPEG på 3 × 2 piksler med tre farger, som base64. Motoren legger bildet inn
-/// uten å dekode det, så det trengs ingen bildedata.
-const JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAACAAMDAREAAhEBAxEB/9k=";
+/// En JPEG på 3 × 2 piksler med tre farger, som base64.
+const JPEG: &str = include_str!("../data/side-3x2.jpg.b64");
 
 fn export_pages(
     host: &Mutex<Host>,
@@ -514,6 +513,10 @@ fn export_pages_pdf_writes_nothing_on_bad_input() {
     // En PNG, og en JPEG kuttet før rammehodet.
     assert_eq!(refused(&[JPEG, "iVBORw0KGgo="]), Err("export.badPageImage".into()));
     assert_eq!(refused(&["/9j/4AAQ"]), Err("export.badPageImage".into()));
+    // Et rammehode uten bildedata (E87 (2)), og en JPEG kuttet midt i bildedataene.
+    let header = "/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAACAAMDAREAAhEBAxEB/9k=";
+    assert_eq!(refused(&[header]), Err("export.badPageImage".into()));
+    assert_eq!(refused(&[&JPEG[..800]]), Err("export.badPageImage".into()));
     // En side grensesnittet ikke fikk tegnet.
     assert_eq!(refused(&[JPEG, ""]), Err("export.blankPage".into()));
     assert_eq!(refused(&[JPEG; 101]), Err("export.pdfTooLarge".into()));

@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::common::{put, refused, rpc};
 use serde_json::{Value, json};
 use setika_api::{DeliveryImage, DeliveryPython, Host};
+use setika_doc::FormatVersion;
 
 struct TempDir(PathBuf);
 
@@ -255,7 +256,7 @@ fn file_with_unknown_image_field(dir: &TempDir) -> PathBuf {
     use std::io::Write;
     use zip::write::SimpleFileOptions;
     let document = json!({
-        "format": { "major": 3, "minor": 8 },
+        "format": FormatVersion::CURRENT,
         "tasks": [{ "python": { "a": { "run": {
             "output": "1\n",
             "code": "x",

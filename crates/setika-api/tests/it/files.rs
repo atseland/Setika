@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use setika_api::Message;
 use setika_api::rpc::{FileChooser, call, call_file};
 use setika_api::{Host, InputResult, Language};
-use setika_doc::{Document, ObjectRecord};
+use setika_doc::{Document, FormatVersion, ObjectRecord};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
@@ -223,7 +223,7 @@ fn a_file_with_both_surfaces_opens_and_shows_each_on_its_own() {
     let path = document_file(
         &dir,
         &json!({
-            "format": { "major": 3 },
+            "format": FormatVersion::CURRENT,
             "metadata": { "title": "to flater", "created": 1, "modified": 1 },
             "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "Number", "definition": "2",
@@ -578,7 +578,7 @@ fn the_deepest_stored_expressions_can_be_opened_and_shown() {
     let path = document_file(
         &dir,
         &json!({
-            "format": { "major": 3 },
+            "format": FormatVersion::CURRENT,
             "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "Number", "definition": nested, "style": {} },
                 { "name": "f", "kind": "Function", "definition": format!("f(x) = {powers}"),
@@ -635,7 +635,7 @@ fn many_objects_sharing_a_command_name_are_refused_quickly() {
     let objects = vec![object; 20_000];
     let path = document_file(
         &dir,
-        &json!({ "format": { "major": 3 }, "tasks": [{ "plane": { "objects": objects } }] }),
+        &json!({ "format": FormatVersion::CURRENT, "tasks": [{ "plane": { "objects": objects } }] }),
     );
     let error = open_with_deadline(path).unwrap_err();
     assert!(error.to_string().contains("Snitt"), "{error}");
@@ -748,4 +748,67 @@ fn a_backup_opened_normally_does_not_pass_its_path_on_when_saved() {
     host.save_to(shared.clone()).unwrap();
     let saved = setika_doc::load(&shared).unwrap();
     assert!(!saved.metadata.unknown.contains_key("recoveredFrom"));
+}
+
+// E36 (1): Ctrl+S uten endring skal ikke skrive fila på nytt eller gi den ny `metadata.modified`.
+#[test]
+fn saving_without_changes_leaves_the_file_as_it_was() {
+    let dir = TempDir::new();
+    let path = dir.join("uendret.setika");
+    let mut host = Host::new(None);
+    input(&mut host, "a := 2");
+    host.save_to(path.clone()).unwrap();
+    let first = fs::read(&path).unwrap();
+    let written = fs::metadata(&path).unwrap().modified().unwrap();
+
+    std::thread::sleep(Duration::from_millis(20));
+    host.save_to(path.clone()).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), first, "samme innhold gir samme bytes");
+    assert_eq!(
+        fs::metadata(&path).unwrap().modified().unwrap(),
+        written,
+        "fila ble skrevet på nytt"
+    );
+
+    // Åpnet og lagret uten endring: heller ikke da.
+    let mut other = Host::new(None);
+    other.open(path.clone()).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    other.save_to(path.clone()).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), first);
+
+    // En endring gir ny fil.
+    input(&mut other, "b := 3");
+    other.save_to(path.clone()).unwrap();
+    assert_ne!(fs::read(&path).unwrap(), first);
+}
+
+/// Rettingsrunden F4: i webappen kan fila ikke leses tilbake, så grunnlaget for «uten endringer» må
+/// settes ved åpning. Her gir en omdøpt fil andre bytes enn dokumentet ville blitt lagret som (tittelen
+/// følger filnavnet), som når fila ikke kan sammenlignes: Ctrl+S uten endring beholder likevel
+/// tidspunktet.
+#[test]
+fn saving_an_opened_file_without_changes_keeps_its_modified_time() {
+    let dir = TempDir::new();
+    let first = dir.join("forst.setika");
+    let mut host = Host::new(None);
+    input(&mut host, "a := 2");
+    host.save_to(first.clone()).unwrap();
+    let modified = setika_doc::load(&first).unwrap().metadata.modified;
+    let renamed = dir.join("omdopt.setika");
+    fs::rename(&first, &renamed).unwrap();
+
+    let mut other = Host::new(None);
+    other.open(renamed.clone()).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    other.save_to(renamed.clone()).unwrap();
+    let saved = setika_doc::load(&renamed).unwrap().metadata;
+    assert_eq!(saved.title, "omdopt");
+    assert_eq!(saved.modified, modified, "uendret dokument fikk nytt tidspunkt");
+
+    // En endring gir nytt tidspunkt.
+    std::thread::sleep(Duration::from_millis(20));
+    input(&mut other, "b := 3");
+    other.save_to(renamed.clone()).unwrap();
+    assert!(setika_doc::load(&renamed).unwrap().metadata.modified > modified);
 }

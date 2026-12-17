@@ -4,8 +4,16 @@
 // hermes (linux/kjor.sh). Den samme kroken
 // gir lagring og åpning av en fil med to oppgaver, og at en fil i format 2 avvises.
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { SHOTS, startApp } from "./app.mjs";
@@ -14,6 +22,16 @@ import { isA4, readPdf } from "./pdf.mjs";
 let app;
 let b;
 let out;
+
+/** Hvor mange oppføringer i GTKs «Nylige filer» som er utskriftsfiler fra appen (bare Linux). */
+const printsInRecent = () => {
+  try {
+    const xbel = readFileSync(path.join(homedir(), ".local/share/recently-used.xbel"), "utf8");
+    return xbel.split("setika-utskrift-").length - 1;
+  } catch {
+    return 0;
+  }
+};
 
 const until = (what, check, timeout = 60_000) =>
   b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
@@ -92,9 +110,22 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     await engine("answer_set", { letter: "a", text: "Direkte utskrift" });
     const file = path.join(out, "direkte.pdf");
     await nextPath(file);
+    const recentBefore = printsInRecent();
+    const started = Date.now();
     await (await button("Eksporter PDF …")).click();
     await until("direkte PDF", async () => existsSync(file) && statSync(file).size > 0);
-    assert.ok((await readPdf(file)).pages.some((p) => p.text.includes("Direkte utskrift")));
+    const printed = await readPdf(file);
+    assert.ok(printed.pages.some((p) => p.text.includes("Direkte utskrift")));
+    // E73 (2): WebKitGTK skrev en dato mange timer feil.
+    if (printed.created) {
+      const off = Math.abs(printed.created.getTime() - started);
+      assert.ok(off < 10 * 60_000, `opprettet ${printed.created.toISOString()}`);
+    }
+    // E73 (1): den midlertidige utskriftsfila blir ikke stående i «Nylige filer» (GTK).
+    if (process.platform === "linux") {
+      await new Promise((done) => setTimeout(done, 3000));
+      assert.equal(printsInRecent(), recentBefore, "utskriftsfila står i «Nylige filer»");
+    }
     if (process.platform !== "win32") {
       assert.equal(statSync(path.join(app.dir, "pdf-attempts")).size, 1);
     }

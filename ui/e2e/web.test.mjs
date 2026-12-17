@@ -278,6 +278,57 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     expectStops(1);
   });
 
+  // Rettingsrunden F3: etter Ny er kopien i minnet av det gamle dokumentet. Stopper motoren før neste
+  // kopi, starter den nye tomt, ikke med det eleven la bort, og lageret får det ikke tilbake.
+  it("starter ikke det forrige dokumentet igjen når motoren stopper rett etter Ny", async () => {
+    await t.type("a = 5");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    const engine = await newest();
+    await engine.evaluate(() => {
+      const send = self.postMessage.bind(self);
+      self.postMessage = (message, transfer) =>
+        message?.type === "snapshot" ? undefined : send(message, transfer);
+    });
+    const old = await storedDocument();
+    assert.ok(old !== null, "kopien av det forrige dokumentet");
+    await t.menu("Ny");
+    await t.page
+      .getByRole("dialog", { name: "Lagre endringene?", exact: true })
+      .getByRole("button", { name: "Ikke lagre", exact: true })
+      .click();
+    await t.until(async () => !(await t.named("a")), "nytt dokument");
+    await t.idle();
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
+    await t.until(
+      () => t.errors.filter((e) => e.includes("motoren stoppet")).length === 1,
+      "stoppet",
+    );
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    assert.ok(!(await t.named("a")), "det forrige dokumentet er tilbake");
+    const now = await storedDocument();
+    assert.ok(now === null || now !== old, "lageret har det forrige dokumentet");
+    expectStops(1);
+  });
+
+  /** Dokumentet i kopien under fanens nøkkel, som tekst, eller `null`. */
+  const storedDocument = () =>
+    t.page.evaluate(
+      () =>
+        new Promise((done) => {
+          const opening = indexedDB.open("setika-web");
+          opening.onsuccess = () => {
+            const objects = opening.result.transaction("copies").objectStore("copies");
+            const found = objects.get(sessionStorage.getItem("setika.tab"));
+            found.onsuccess = () => {
+              opening.result.close();
+              done(found.result ? [...found.result.copy.document].join() : null);
+            };
+          };
+        }),
+    );
+
   /** Ville nettleseren spurt før siden lukkes nå? */
   const asks = () =>
     t.page.evaluate(() => {
@@ -647,6 +698,30 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra filen");
     });
 
+    // Rettingsrunden F4: motoren kan ikke lese fila tilbake i nettleseren, så et åpnet dokument som
+    // lagres uten endring, skal gi de samme bytene (samme `metadata.modified`).
+    it("lagrer en åpnet fil uten endring med de samme bytene", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.setika" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      const bytes = () =>
+        t.page.evaluate(() => [...(window.__fs.files.get("Elev.setika") ?? [])].join());
+      const first = await bytes();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await t.menu("Åpne …");
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra filen");
+      await t.idle();
+      // Tidsstemplet er i millisekunder: uten grunnlaget fra åpningen ville det blitt nytt.
+      await t.page.waitForTimeout(20);
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 2, "skrivingen tilbake");
+      await t.idle();
+      assert.equal(await bytes(), first, "nye bytes uten endring");
+    });
+
     // E39: lagringsdialogen i «Lagre endringene?» bruker opp klikket, så Åpne viser velgeren først og
     // spør om lagring etter at eleven har valgt fil. Velgerne her krever aktivering som Chromium.
     describe("Åpne med ulagrede endringer (E39)", () => {
@@ -990,7 +1065,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.until(async () => (await fs()).writes.length === 2, "skrevet etter ny motor");
       await t.idle();
       assert.equal((await fs()).picks.length, 1, "samme fil uten dialog");
-      // Ingen kopi tas etter Åpne: den nye motoren starter fra kopien av dokumentet før.
+      // Ingen kopi tas etter Åpne: den nye motoren starter tomt, ikke fra dokumentet før (rettingsrunden F3).
       const second = await t.until(
         () => t.page.workers().find((w) => w.url().includes("engine.worker") && w !== first),
         "den nye motoren",
@@ -1007,8 +1082,12 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await second
         .evaluate(() => self.postMessage({ type: "crashed", reason: "test" }))
         .catch(lost);
-      await t.until(async () => (await t.named("a"))?.text === "a = 5", "den tredje motoren");
+      await t.until(
+        () => t.errors.filter((e) => e.includes("motoren stoppet")).length === 2,
+        "den tredje motoren",
+      );
       await t.idle();
+      assert.ok(!(await t.named("a")), "dokumentet før Åpne er tilbake");
       await t.page.keyboard.press("Control+s");
       await t.until(async () => (await fs()).picks.length === 3, "lagringsdialogen");
       assert.equal((await fs()).picks.at(-1)?.kind, "save");
@@ -1104,6 +1183,51 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.deepEqual([page.images, page.hasDrawing, page.text], [1, true, ""], `side ${i + 1}`);
     }
     console.log(`PDF av ${pages.length} sider: ${Math.round(statSync(file).size / 1024)} kB`);
+  });
+
+  // E87 (3): `modern-screenshot` sier ikke fra når et bilde ikke kom med i kopien av siden. Her
+  // byttes bildet i kopien ut med en hvit piksel; eksporten skal stoppe i stedet for å laste ned en
+  // PDF uten figuren.
+  it("laster ikke ned en PDF av sidebilder der et bilde mangler", async () => {
+    await t.context.addInitScript(() => {
+      window.SafeExamBrowser = { version: "test", security: {} };
+      const cloneNode = Object.getOwnPropertyDescriptor(Node.prototype, "cloneNode").value;
+      Node.prototype.cloneNode = function (deep) {
+        const copy = Reflect.apply(cloneNode, this, [deep]);
+        if (this instanceof HTMLImageElement && this.closest(".delivery-print"))
+          copy.src =
+            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        return copy;
+      };
+    });
+    await t.page.reload();
+    await t.page.getByRole("tablist", { name: "Arbeidsområde" }).waitFor({ timeout: 10_000 });
+    const png = await t.page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 160;
+      canvas.getContext("2d").fillRect(20, 20, 200, 100);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await t.rpc("python_set_code", { text: "print(1)" });
+    await t.rpc("python_set_run", {
+      code: "print(1)",
+      output: "1\n",
+      images: [{ base64: png, alt: "Figur" }],
+    });
+    await t.rpc("answer_attachments", { python: true });
+    await t.rpc("test_set_dialog_path", { name: "uten-figur.pdf" });
+    await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+    const hint = t.page.getByRole("dialog", { name: "Lagre som PDF", exact: true });
+    let downloaded = false;
+    t.page.on("download", () => {
+      downloaded = true;
+    });
+    await hint.getByRole("button", { name: "Last ned PDF", exact: true }).click();
+    await t.page.getByRole("alert").filter({ hasText: "kunne ikke tegnes" }).waitFor();
+    await t.idle();
+    assert.equal(downloaded, false);
+    assert.equal(existsSync(join(t.work, "uten-figur.pdf")), false);
   });
 
   // Utskriftsvisningene dekker meldingene: «Skriv ut» må lukke visningen, ellers skjer ingenting synlig.
@@ -1293,6 +1417,92 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
     expectStops(1);
+  });
+
+  /** Kopien under fanens nøkkel (de tre første bytene) og redningskopien i lageret. */
+  const storedCopies = () =>
+    t.page.evaluate(
+      () =>
+        new Promise((done) => {
+          const tab = sessionStorage.getItem("setika.tab");
+          const opening = indexedDB.open("setika-web");
+          opening.onsuccess = () => {
+            const objects = opening.result.transaction("copies").objectStore("copies");
+            const main = objects.get(tab);
+            const rescue = objects.get(`${tab}/rescue`);
+            const bytes = (found) => (found ? [...found.copy.document].slice(0, 3).join() : null);
+            rescue.onsuccess = () => {
+              opening.result.close();
+              done({ main: bytes(main.result), rescue: bytes(rescue.result) });
+            };
+          };
+        }),
+    );
+
+  /** Legg en kopi motoren ikke kan bygge opp, inn som den siste, og la motoren stoppe. */
+  async function unreadableCopyThenCrash() {
+    await t.show("CAS");
+    await t.casEnter(1, "a := 5");
+    await t.until(async () => (await t.casRows()).length === 1, "rad 1");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
+    assert.ok(engine, "fant ikke motorens worker");
+    await engine
+      .evaluate(() => {
+        const document = new Uint8Array([7, 8, 9]);
+        self.postMessage({
+          type: "snapshot",
+          snapshot: { document, settings: "{}", extras: "{}", title: "", dirty: true, active: 0 },
+        });
+        self.postMessage({ type: "crashed", reason: "test" });
+      })
+      .catch(lost);
+    const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
+    await dialog.waitFor();
+    return dialog;
+  }
+
+  // E89: går flyttingen til redningskopien ikke (fullt lager), prøves den igjen ved neste kopi, så
+  // nye kopier ikke venter på at eleven svarer i dialogen. Redningskopien går ikke tapt.
+  it("prøver flyttingen til redningskopien igjen, så nye kopier tas før eleven har svart", async () => {
+    await t.page.evaluate(() => {
+      const put = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, "put").value;
+      let failing = 1;
+      IDBObjectStore.prototype.put = function (record, ...rest) {
+        if (record?.rescue && failing-- > 0) throw new DOMException("fullt", "QuotaExceededError");
+        return Reflect.apply(put, this, [record, ...rest]);
+      };
+    });
+    await unreadableCopyThenCrash();
+    await t.until(async () => (await storedCopies()).main === "7,8,9", "kopien står der den var");
+    await t.rpc("cas_eval", { row: 1, text: "b := 1", mode: "exact", request: 3 });
+    await t.until(async () => {
+      const { main, rescue } = await storedCopies();
+      return rescue === "7,8,9" && main !== null && main !== "7,8,9";
+    }, "redningskopien er flyttet, og en ny kopi er tatt");
+    expectStops(1);
+  });
+
+  // E36 (7): etter «Ja, filen er lagret» er den forkastede kopien ikke lenger den motoren starter fra,
+  // så et nytt stopp før neste kopi gir ikke dialogen eller lukkeadvarselen tilbake.
+  it("gir ikke dialogen tilbake når motoren stopper igjen etter at kopien er forkastet", async () => {
+    const dialog = await unreadableCopyThenCrash();
+    await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
+    await dialog.getByText("Ble filen lagret?").waitFor();
+    await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await crash();
+    await t.until(
+      () => t.errors.filter((e) => e.includes("motoren stoppet")).length === 2,
+      "stopp 2",
+    );
+    await t.show("CAS");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    assert.equal(await dialog.count(), 0, "dialogen kom tilbake");
+    assert.equal(await closingAsks(), false, "spør ved lukking");
+    expectStops(2);
   });
 
   // F3 (W32): en gyldig kopi som ikke kan bygges opp av en annen grunn (innstillingene er ødelagt).

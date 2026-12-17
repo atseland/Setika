@@ -57,10 +57,20 @@ export async function readPdf(file) {
       }
       pages.push({ width, height, text, items, images, hasDrawing });
     }
-    return { pages };
+    const { info } = await pdf.getMetadata();
+    return { pages, created: pdfDate(info.CreationDate) };
   } finally {
     await task.destroy();
   }
+}
+
+/** Et tidspunkt i PDF-format (`D:ÅÅÅÅMMDDttmmss+HH'mm'`), eller `null`. */
+function pdfDate(text) {
+  const m = /^D:(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(?:([+-])(\d\d)'?(\d\d)|Z)?/.exec(text ?? "");
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s, sign, oh, om] = m;
+  const offset = sign ? (sign === "-" ? -1 : 1) * (Number(oh) * 60 + Number(om)) : 0;
+  return new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi - offset, +s));
 }
 
 /** Er siden A4 (stående), innenfor ett punkt? */

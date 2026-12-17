@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::common::{put, refused, rpc};
 use serde_json::{Value, json};
 use setika_api::{DeliveryPython, Host, OUTPUT_EDGE, OUTPUT_SHOWN_WHOLE};
+use setika_doc::FormatVersion;
 
 struct TempDir(PathBuf);
 
@@ -312,7 +313,7 @@ fn unknown_fields_in_a_stored_run_survive_a_new_run_and_save() {
     use zip::write::SimpleFileOptions;
     let dir = TempDir::new();
     let document = json!({
-        "format": { "major": 3, "minor": 8 },
+        "format": FormatVersion::CURRENT,
         "tasks": [{ "python": { "a": {
             "run": { "output": "1\n", "code": "x", "senere": { "x": 1 } },
         } } }],
