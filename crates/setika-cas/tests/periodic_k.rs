@@ -73,3 +73,18 @@ fn a_system_with_a_periodic_unknown_gives_the_general_form() {
     // Ingen løsning: sin(x) = 2 har ingen.
     assert_eq!(shown("Løs({y = sin(x), y = 2}; x, y)"), "{}");
 }
+
+/// Rettingsrunden for E102: familien godtas bare når hvert medlem er bevist. Ellers går systemet
+/// den gamle veien (søk eller `cas.cannotSolve`), aldri et galt svar eller `{}`.
+#[test]
+fn a_periodic_family_in_a_system_is_only_kept_when_every_member_holds() {
+    // C1: x = 0 er ikke definert i sin(x)/x, så `x = k·π` for alle k er galt.
+    let c1 = shown("Løs({sin(x)/x = 0, y = 0}; x, y)");
+    assert!(!c1.contains("k·π, y = 0} (k ∈ ℤ)"), "{c1}");
+    // C2: parameteren får aldri navnet på en ukjent i systemet.
+    let c2 = shown("Løs({sin(x) = 0, n = 0}; x, n)");
+    assert!(!c2.contains("π*n") && !c2.contains("n·π"), "{c2}");
+    assert_eq!(c2, "{x = k·π, n = 0} (k ∈ ℤ)");
+    // C3: familien fra én likning må også oppfylle de andre; ellers aldri `{}`.
+    assert_ne!(shown("Løs({sin(x) = 0, cos(x) = 1, y = 0}; x, y)"), "{}");
+}

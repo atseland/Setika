@@ -165,7 +165,9 @@ pub(super) fn cases(vars: &[String], level: &Level, out: &mut Vec<Solution>) -> 
         }
         if e.solvable() { vec![(e.answer, true)] } else { Vec::new() }
     } else {
-        substitution(level.numerators.clone(), vars, true, 0, &mut guards)?
+        let reserved: BTreeSet<String> =
+            level.differences.iter().flat_map(Node::symbols).chain(vars.iter().cloned()).collect();
+        substitution(level.numerators.clone(), vars, true, 0, &mut guards, &reserved)?
     };
     // Sorter løsningene etter verdiene i variabelrekkefølge.
     let key = |a: &Assignment| -> Vec<f64> {
@@ -212,10 +214,16 @@ pub(super) fn cases(vars: &[String], level: &Level, out: &mut Vec<Solution>) -> 
             continue;
         }
         let mut raw = general.clone();
+        let integers = parameters(&level.differences, &assignment);
         // Betingelser fra likningene som fortsatt avhenger av en fri ukjent, står på svaret:
         // `x = y − 1` med `x − 1 ≠ 0` gjelder bare for `y ≠ 2` (runde 2: L2-C-10).
         for c in &level.unknown_conditions {
             let c = assignment.iter().fold(c.clone(), |acc, (v, x)| acc.subs(v, x));
+            // Et vilkår på heltallsparameteren (`k·π ≠ 0`) kan ikke stå på svaret: familien
+            // gjelder da ikke for hver k, og systemet går den gamle veien (C1).
+            if integers.iter().any(|k| c.argument().depends_on(k)) {
+                return Err(CasError::CannotSolve);
+            }
             if vars.iter().any(|v| c.argument().depends_on(v)) && !raw.contains(&c) {
                 raw.push(c);
             }
