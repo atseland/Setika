@@ -38,6 +38,11 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
   `draing::rows_that_search_follow_the_search_view` (feiler uten utsnittet i memoet). (5e16c1d6)
 - `ui/e2e/ytelse-ui.mjs`: instrumenteringen fanger svar lest med `text()`; før talte den 0 kall.
   (c0304751)
+- Dratt `PunktPå`-punkt (E111, ny parameter i raden hvert steg) beholder starten: `start::same_call`
+  ser bort fra verdien av siste tallargument, `groups::written_args` eier det `Groups` leser i
+  teksten. Hel runde 42 → 28,1 / 28,7 ms (`bench_dokument --draing 40`, last 3,5). Test:
+  `draing::dragging_a_point_on_an_object_keeps_the_start` (feiler når hver av de to delene tas bort).
+  Main 5e29c156 (vektor, smaa) flettet inn uten konflikter; nextest setika-api 1435 bestått.
 - Main flettet inn (c0498f34, uten konflikter). Etter flettingen: nextest setika-api 1428, e2e:files
   121/121, smoke 11/11, e2e:app 45/45 (logger i «Sluttrapport» til PL).
 

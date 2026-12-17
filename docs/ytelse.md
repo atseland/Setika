@@ -5,8 +5,8 @@
 Mål (stedfortrederen): en hel runde under draing i den store fila (5 000 objekter, 10 000 celler),
 altså endring + `ui_snapshot` + tegneliste, på 16–33 ms.
 
-Måling: `bench_dokument --draing 60`, release på Mac mini. Benken drar `P_0`, `P_500` og `P_999` og
-glideren `a`, og sender merkene fra forrige `ui_snapshot` slik grensesnittet gjør. Den gamle og den
+Måling: `bench_dokument --draing 60`, release på Mac mini. Benken drar `P_0`, `P_500` og `P_999`
+(senere også et `PunktPå`-punkt, se under) og glideren `a`, og sender merkene fra forrige `ui_snapshot` slik grensesnittet gjør. Den gamle og den
 nye benken ble kjørt annenhver gang, tre runder, ved last 3,5–6,8. «Før» er `main` `0f11223f` med
 samme benk. Tallene er median / p95 i millisekunder for hele runden; motorsteget (endring +
 tegneliste) er 8–10 ms av dem.
@@ -57,6 +57,14 @@ utsnittet var nytt (revisjonen er den samme), så en rad som `x(A)` med `A` funn
 det gamle punktet etter panorering (fantes på `main`). Nå gis de huskede radene bare med samme
 utsnitt. Testene er `a_new_search_view_keeps_rows_that_do_not_search` og
 `rows_that_search_follow_the_search_view` i `session::tests::draing`.
+
+Draing av et punkt på et objekt (`PunktPå(c, t)`) skriver ny parameter i raden hvert steg (E111).
+Starten på radgjennomgangen ble da bygget på nytt hvert steg: hel runde 42 ms mot 34 for et vanlig
+punkt (samme kjøring). `Groups` leser bare antall argumenter i det skrevne kallet, og om siste
+argument er et tall; nå gjenbrukes starten når bare det tallet er endret (`start::same_call`,
+`groups::written_args`). Etterpå: 28,1 / 28,7 ms, som de andre punktene (last 3,5). Testen er
+`dragging_a_point_on_an_object_keeps_the_start`. Et punkt på en implisitt kurve (`PunktPå(k, x, y)`)
+endrer to tall og bygger fortsatt starten på nytt.
 
 ### Grensesnittet (`e2e:ytelse`, 2026-12-17)
 
