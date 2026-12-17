@@ -1,5 +1,96 @@
 # Ytelse
 
+## Øyeblikksbilder under draing (E10) 2026-12-17
+
+Mål (stedfortrederen): en hel runde under draing i den store fila (5 000 objekter, 10 000 celler),
+altså endring + `ui_snapshot` + tegneliste, på 16–33 ms.
+
+Måling: `bench_dokument --draing 60`, release på Mac mini. Benken drar `P_0`, `P_500` og `P_999`
+(senere også et `PunktPå`-punkt, se under) og glideren `a`, og sender merkene fra forrige `ui_snapshot` slik grensesnittet gjør. Den gamle og den
+nye benken ble kjørt annenhver gang, tre runder, ved last 3,5–6,8. «Før» er `main` `0f11223f` med
+samme benk. Tallene er median / p95 i millisekunder for hele runden; motorsteget (endring +
+tegneliste) er 8–10 ms av dem.
+
+| Draing | Før | Nå |
+|---|---|---|
+| `P_0` (først i fila) | 79–85 / 86–90 | 28,5–29,6 / 30,4 |
+| `P_500` (midt i) | 98–102 / 106 | 29,4–30,0 / 30,8 |
+| `P_999` (nær slutten) | 122–129 / 146 | 30,1–30,9 / 31,6 |
+| glideren `a` (1000 celler bygger på den) | 75–78 / 88 | 29,3–30,1 / 33,1 |
+
+Årsaken [målt med `sample`]: JSON-koding og sammenligning var bare ca. 5 % av `ui_snapshot`. Tiden
+gikk til CAS-radene (76 %) og objektene (18 %), bygget på nytt hvert bilde selv om bare noen få var
+endret:
+
+- Alle 5 000 `ObjectDto` ble bygget. Nå huskes de per objekt (`session/object_dtos.rs`). Et objekt
+  bygges på nytt når det selv eller noe det bygger på er endret, og når det leser noe som ikke
+  står blant foreldrene:
+  - celler
+  - en fargeregel
+  - et symbolsk svar som ikke er ferdig
+  - søkeutsnittet, når det er et annet enn sist
+- Oppsettet for radgjennomgangen (`Groups`, `Locals`, eierskap) ble bygget hvert bilde. Nå huskes det
+  (`cas/rows/start.rs`) til navn, slag, foreldre, kall, rader eller deloppgavemerker endres.
+- Navngivingen (`names::name_rows`) gikk gjennom alle radene over en omregnet rad for å finne
+  kilden, ca. 18 µs per rad. Derfor vokste prisen med plassen i fila. Gjennomgangen gir nå det
+  raden så (`Pass::seen_by`), og navnene per rad huskes.
+- Rader og spor ble kopiert gjennom memo, navngiving og `ui_snapshot`. Nå deles de som `Arc`, og
+  `ui_snapshot` gjenbruker JSON-en til en rad eller et objekt med samme `Arc` som sist.
+- Figurdefinisjonene ble regnet ut for alle objektene. Nå bygges de fra forrige gjennomgang for
+  objektene som ikke er endret.
+
+Hver hurtigvei sammenlignes med full utregning i debug-bygg (`same_as_built`, `same_as_new`,
+`same_as_full` og definisjonene), så tester og e2e fanger avvik.
+`session::tests::draing` viser at en draing midt i bare bygger punktet og raden på nytt.
+Kontrakten er uendret.
+
+Det som står igjen [målt]: `ui_snapshot` er ca. 20 ms. Det meste går til en gjennomgang av alle
+10 000 radene (ca. 11 ms), der de rene radene spilles av én for én. For å komme ned mot 16 ms må
+gjennomgangen hoppe over rene rader, med en indeks fra navn til radene som leser det og tilstanden
+ved hver omregnet rad. Det er ikke bygget: målet på 33 ms holdt uten den.
+
+Første dra etter åpning og etter hver panorering [målt i grensesnittet]: `ui_snapshot` tok
+297–327 ms, fordi et nytt søkeutsnitt ga full utregning av radene. Radene ser utsnittet bare
+gjennom punktene på grafer, og et punkt som har flyttet seg, er et endret objekt. Nå gir et nytt
+utsnitt vanlig gjenbruk, og første steg er 24–26 ms. Samtidig ga memoet de huskede radene når bare
+utsnittet var nytt (revisjonen er den samme), så en rad som `x(A)` med `A` funnet i utsnittet viste
+det gamle punktet etter panorering (fantes på `main`). Nå gis de huskede radene bare med samme
+utsnitt. Testene er `a_new_search_view_keeps_rows_that_do_not_search` og
+`rows_that_search_follow_the_search_view` i `session::tests::draing`.
+
+Draing av et punkt på et objekt (`PunktPå(c, t)`) skriver ny parameter i raden hvert steg (E111).
+Starten på radgjennomgangen ble da bygget på nytt hvert steg: hel runde 42 ms mot 34 for et vanlig
+punkt (samme kjøring). `Groups` leser bare antall argumenter i det skrevne kallet, og om siste
+argument er et tall; nå gjenbrukes starten når bare det tallet er endret (`start::same_call`,
+`groups::written_args`). Etterpå: 28,1 / 28,7 ms, som de andre punktene (last 3,5). Testen er
+`dragging_a_point_on_an_object_keeps_the_start`. Et punkt på en implisitt kurve (`PunktPå(k, x, y)`)
+endrer to tall og bygger fortsatt starten på nytt.
+
+### Grensesnittet (`e2e:ytelse`, 2026-12-17)
+
+`e2e:ytelse --runder 3 --scenario drag --scenario glider --scenario stor`, last 3,3–6,8, Chromium
+mot testserveren over HTTP. Synlig er median / p95 / maks i ms; motor er summen av kallene per steg.
+
+| Måling | Synlig | Motor | Transport | Skript (cpu) | kB |
+|---|---|---|---|---|---|
+| dra punkt: steg (n = 33) | 18,5 / 26,3 / 27,4 | 1,7 | 6,6 | 2,9 | 20,5 |
+| glidertrekk: steg (n = 33) | 16,7 / 17,8 / 31,0 | 3,8 | 3,3 | 1,6 | 6,2 |
+| stor fil: flytte punkt (n = 22) | 231 / 358 / 381 | 47,9 | 164 | 139 | 659 |
+
+I den store fila er motoren 35–48 ms per steg: `move_point` ca. 5, `ui_snapshot` 23–29 og
+`draw_list` ca. 6. Resten av det synlige er tegnelista: 672 kB sendes hel i hvert steg, og
+grensesnittet bruker ca. 135 ms skripttid på den. Hvor mye som er igjen over Tauri-kanalen i appen,
+er ikke målt. Tegnelista hører ikke til dette sporet.
+
+To ting til fra målingen:
+
+- `a11y_speech` med 9 500 uttrykk tar 22–28 s i motoren etter åpning og slipp i den store fila.
+  Da blir grensesnittet ikke ledig innen 30 s, og én av tre `stor`-runder feiler. Koden er ikke
+  rørt på grenen (`a11y.rs`, `setika-geo`), så dette fantes trolig på `main`; det er ikke målt der.
+- Måleskriptet talte ingen kall: transporten leser svaret med `text()`, og instrumenteringen fanget
+  bare `json()`. Nå fanges begge. Tolkingen av svaret regnes da med i hovedtråden, så kolonnene
+  «tolking» og «hovedtråd» kan ikke sammenlignes med eldre tabeller.
+
 ## Inkrementell gjenberegning (E10) 2026-12-17
 
 Release på Mac mini, `bench_dokument --cas` (5 000 objekter, 10 000 celler), median av tre hele
@@ -82,7 +173,7 @@ Det som står igjen:
 - `names::is_stale_point` (eies av `cas3`) er ca. 12–20 % av en ny rad (stikkprøve med `sample`).
 - Første rad som leser radene over etter en endring midt i: én gjennomgang (ca. 30 ms). Å føre
   gjennomgangen videre forbi en endret rad krever tilstanden ved hver rad, ikke bare de to siste.
-- Øyeblikksbilder under draing: ikke rørt og ikke målt i dette sporet.
+- Øyeblikksbilder under draing: se «Øyeblikksbilder under draing (E10)» over.
 - K3 (kontrakten) trengtes ikke; ingen DTO er endret.
 
 ## Inkrementell gjenberegning (E10) 2026-12-16
@@ -290,7 +381,7 @@ en gang til over de samme verdiene. Det rapporteres median, p95 og maks:
 Merk: tidene er veggklokke. Sammenlign bare tall tatt på samme maskin, annenhver gang gammel og ny
 utgave.
 
-`bench_dokument` har også fire verktøy:
+`bench_dokument` har også fem verktøy:
 
 ```sh
 cargo run --release -p setika-api --example bench_dokument -- --skala [punkter|blandet] 50 100 200
@@ -298,6 +389,10 @@ cargo run --release -p setika-api --example bench_dokument -- --skriv <mappe>
 cargo run --release -p setika-api --example bench_dokument -- --bytes <fil.setika|stor> [dybde]
 cargo run --release -p setika-api --example bench_dokument -- --kjede [antall ...]
 ```
+
+`--draing [runder]` drar `P_0`, `P_500` og `P_999` og glideren `a` i den store fila, med merkene
+fra forrige `ui_snapshot` slik grensesnittet sender dem, og skriver ut endring, tegneliste,
+`ui_snapshot` og hele runden.
 
 `--bytes` åpner fila (`stor` er fila med 5000 objekter) og deler `ui_snapshot` og `draw_list`
 opp etter felt (kB, andel og antall per sti, til den oppgitte dybden), teller kurvepunktene, og

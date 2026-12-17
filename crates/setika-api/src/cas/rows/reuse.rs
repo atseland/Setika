@@ -5,7 +5,7 @@ use super::above::Above;
 use super::memo::Stamp;
 use super::row::Row;
 use crate::CasRowDto;
-use crate::cas::engine::{Definition, Definitions};
+use crate::cas::engine::{self, Definition, Definitions};
 use crate::cas::names::Names;
 use setika_expr::Expr;
 use setika_geo::{Construction, ObjectId};
@@ -99,16 +99,76 @@ fn cell_like(name: &str) -> bool {
 }
 
 /// Leser objektet et navn som kan være en celle i regnearket og ikke er et objekt?
-fn reads_cells(o: &setika_geo::GeoObject) -> bool {
+pub(crate) fn reads_cells(o: &setika_geo::GeoObject) -> bool {
     let expressions = o.definition.expr().into_iter().chain(o.effective_expr());
     expressions.flat_map(Expr::free_symbols).any(|n| cell_like(&n))
+}
+
+/// Legg til alt som bygger på objektene i `ids` (`parents`, i flere ledd).
+pub(crate) fn with_descendants(c: &Construction, ids: &mut HashSet<ObjectId>) {
+    if ids.is_empty() {
+        return;
+    }
+    let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
+    for o in c.objects() {
+        for parent in o.parents() {
+            children.entry(*parent).or_default().push(o.id);
+        }
+    }
+    let mut queue: Vec<ObjectId> = ids.iter().copied().collect();
+    while let Some(id) = queue.pop() {
+        for child in children.get(&id).into_iter().flatten() {
+            if ids.insert(*child) {
+                queue.push(*child);
+            }
+        }
+    }
+}
+
+/// Objektene som er endret siden `seen` (eller er nye), og alt som bygger på dem. `seen` blir
+/// objektene slik de er nå. `None` når noen er kommet til eller borte: da kan et navn bety noe annet.
+pub(crate) fn changed_since(
+    seen: &mut HashMap<ObjectId, setika_geo::GeoObject>,
+    c: &Construction,
+) -> Option<HashSet<ObjectId>> {
+    changed_since_with(seen, c, |_, _| {})
+}
+
+/// Som [`changed_since`]; `each` får hvert endrede objekt slik det var og slik det er.
+pub(crate) fn changed_since_with(
+    seen: &mut HashMap<ObjectId, setika_geo::GeoObject>,
+    c: &Construction,
+    mut each: impl FnMut(&setika_geo::GeoObject, &setika_geo::GeoObject),
+) -> Option<HashSet<ObjectId>> {
+    let mut changed = HashSet::new();
+    let mut same_set = seen.len() == c.len();
+    for o in c.objects() {
+        match seen.get_mut(&o.id) {
+            Some(before) if *before == *o => {}
+            Some(before) => {
+                each(before, o);
+                *before = o.clone();
+                changed.insert(o.id);
+            }
+            None => {
+                seen.insert(o.id, o.clone());
+                same_set = false;
+            }
+        }
+    }
+    if !same_set {
+        seen.retain(|id, _| c.get(*id).is_some());
+        return None;
+    }
+    with_descendants(c, &mut changed);
+    Some(changed)
 }
 
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
 ///
 /// Gjenbruk krever at radene fra sist står på samme plass ([`Last::realigned`] flytter dem etter
-/// sletting og innsetting), at objektene fra sist finnes med samme id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
-/// og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
+/// sletting og innsetting), at objektene fra sist finnes med samme id, navn og slag, og at
+/// valgene er de samme. Nye rader kan komme til nederst, og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
 /// Velg heller å regne en rad for mye enn å spille av en som er feil.
 pub(crate) struct Reuse<'a> {
     pub(super) last: &'a Last,
@@ -143,10 +203,12 @@ impl<'a> Reuse<'a> {
         if rows.len() < last.traces.len()
             || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
             || c.len() < last.objects.len()
-            || c.search_view() != last.view
         {
             return None;
         }
+        // Et nytt søkeutsnitt (etter åpning og hver panorering) gir ikke full utregning: radene
+        // ser det bare gjennom punktene på grafer, og et punkt som har flyttet seg, er endret
+        // under (E10).
         let mut at = HashSet::new();
         let mut changed = HashSet::new();
         // Objektene kjennes igjen på id: angre setter et slettet objekt tilbake på plassen sin.
@@ -181,22 +243,7 @@ impl<'a> Reuse<'a> {
         if found != last.objects.len() {
             return None;
         }
-        if !changed.is_empty() {
-            let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
-            for o in c.objects() {
-                for parent in o.parents() {
-                    children.entry(*parent).or_default().push(o.id);
-                }
-            }
-            let mut queue: Vec<ObjectId> = changed.iter().copied().collect();
-            while let Some(id) = queue.pop() {
-                for child in children.get(&id).into_iter().flatten() {
-                    if changed.insert(*child) {
-                        queue.push(*child);
-                    }
-                }
-            }
-        }
+        with_descendants(c, &mut changed);
         let changed_names =
             c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();
         Some(Reuse { last, changed, changed_names, at, new_names })
@@ -215,6 +262,30 @@ impl<'a> Reuse<'a> {
             Some(old) if !self.last.inserted.contains(&i) => names != old,
             _ => !names.iter().all(|n| self.new_names.contains(n) || was_owned(n)),
         })
+    }
+
+    /// Definisjonene i figuren ([`engine::definitions`]): de fra sist, med de endrede objektene
+    /// (og alt som bygger på dem) regnet på nytt. Et objekt som ikke er endret, har samme
+    /// definisjon; debug-bygg sammenligner med alle regnet på nytt (E10).
+    pub(super) fn figure_definitions(&self, c: &Construction) -> Definitions {
+        let mut definitions = self.last.figure_definitions.clone();
+        // Objektene radene som er tatt bort, eide, er borte ([`Last::realigned`]).
+        definitions.retain(|name, _| !self.changed_names.contains(name) && c.find(name).is_some());
+        definitions.extend(engine::definitions_of(
+            c,
+            c.objects().filter(|o| self.changed.contains(&o.id)),
+        ));
+        #[cfg(debug_assertions)]
+        {
+            // Som tekst: et tall som ikke er definert (NaN), er ikke lik seg selv.
+            let all = engine::definitions(c);
+            assert_eq!(
+                format!("{definitions:?}"),
+                format!("{all:?}"),
+                "definisjonene i figuren fra sist er ikke de samme som regnet på nytt"
+            );
+        }
+        definitions
     }
 
     /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
@@ -272,8 +343,8 @@ impl<'a> Reuse<'a> {
 /// Radene slik de sist ble regnet ut, med det som trengs for å bruke dem om igjen.
 pub(crate) struct Last {
     pub(super) stamp: Stamp,
-    pub(super) dtos: Vec<CasRowDto>,
-    pub(super) traces: Vec<Trace>,
+    pub(super) dtos: Vec<std::sync::Arc<CasRowDto>>,
+    pub(super) traces: Vec<std::sync::Arc<Trace>>,
     /// Objektene i konstruksjonen, i rekkefølgen [`Construction::objects`] gir dem.
     pub(super) objects: Vec<setika_geo::GeoObject>,
     pub(super) figure_definitions: Definitions,
@@ -327,7 +398,7 @@ impl Last {
             }
         }
         let gone: Vec<&Trace> =
-            self.traces.iter().zip(&to).filter(|(_, at)| at.is_none()).map(|(t, _)| t).collect();
+            self.traces.iter().zip(&to).filter(|(_, at)| at.is_none()).map(|(t, _)| &**t).collect();
         // Punktene en rad nevner først, står under en annen rad når raden er borte.
         if from.iter().all(Option::is_none) || gone.iter().any(|t| !t.listed.is_empty()) {
             return self;
@@ -354,7 +425,7 @@ impl Last {
         for (index, at) in from.iter().enumerate() {
             let Some(at) = *at else {
                 // Satt inn: regnes ut som en ny rad. Plassen fylles med et svar som ikke brukes.
-                traces.push(Trace::marker(&rows[index]));
+                traces.push(std::sync::Arc::new(Trace::marker(&rows[index])));
                 dtos.push(self.dtos[0].clone());
                 owned.push(Vec::new());
                 self.inserted.insert(index);
@@ -362,7 +433,7 @@ impl Last {
                 continue;
             };
             let trace = self.traces[at].clone();
-            let mut dto = self.dtos[at].clone();
+            let mut dto = std::sync::Arc::clone(&self.dtos[at]);
             // `$n` med samme tekst viser nå til en annen rad når raden den viste til, er borte
             // eller har fått nytt nummer.
             if trace.refs.iter().any(|n| {
@@ -374,7 +445,9 @@ impl Last {
             if at != index && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
                 self.forced.insert(index);
             }
-            dto.row = index + 1;
+            if dto.row != index + 1 {
+                std::sync::Arc::make_mut(&mut dto).row = index + 1;
+            }
             traces.push(trace);
             dtos.push(dto);
             owned.push(self.owned[at].clone());

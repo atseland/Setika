@@ -10,8 +10,7 @@ use super::figure_notes::{
     figure_message, figure_refusal, left_as_written, no_crossing, slider_of_curve_point,
     used_sliders, wanted_sliders,
 };
-use super::give_rows::{new_points, owned_with};
-use super::groups::Groups;
+use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
 use super::measure::{bare_r_squared, distribution_lines};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
@@ -20,6 +19,7 @@ use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
+use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use crate::ResultSign;
 use crate::cas::engine::{self};
@@ -36,6 +36,7 @@ use setika_expr::msg;
 use setika_geo::angles;
 use setika_geo::{Construction, Dimension, ObjectId, ObjectKind};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// Alle radene regnet ut i rekkefølge mot dokumentet slik det er nå, med resultatet hver rad gir
 /// videre. En rad ser bare oppover (R-b, brukerens valg 2026-12-09, Q10): et navn som ikke er
@@ -48,18 +49,21 @@ pub(super) fn compute(
     cas: &SymbolicCas,
     form: AnswerForm,
 ) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
-    let all = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen alltid svar");
-    (all.dtos, all.results)
+    let start = Start::new(rows, c);
+    let all = pass(rows, c, cas, form, None, &start)
+        .expect("uten gjenbruk gir gjennomgangen alltid svar");
+    (all.dtos.into_iter().map(Arc::unwrap_or_clone).collect(), all.results)
 }
 
 /// Det én gjennomgang av radene ga: svarene, det hver rad gir radene under, og det neste
 /// gjennomgang trenger for å bruke radene om igjen ([`Reuse`]).
 pub(super) struct Pass {
-    pub(super) dtos: Vec<CasRowDto>,
+    /// Radene; en rad som er spilt av, er den samme `Arc` som sist.
+    pub(super) dtos: Vec<Arc<CasRowDto>>,
     pub(super) results: Vec<Option<Expr>>,
-    pub(super) traces: Vec<Trace>,
+    pub(super) traces: Vec<Arc<Trace>>,
     pub(super) figure_definitions: Definitions,
-    pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
+    pub(super) owned: Arc<Vec<Vec<String>>>,
     /// Hvilke rader som ble regnet ut (ikke spilt av).
     pub(super) redone: Vec<bool>,
     /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser,
@@ -70,7 +74,15 @@ pub(super) struct Pass {
     pub(super) companions: Vec<Vec<ObjectId>>,
     /// Navnene radene viser objektet til. En rad som leser et av dem, har det ikke fra figuren.
     pub(super) shown: BTreeSet<String>,
+    /// Det noen av radene som ble regnet ut på nytt og viser et objekt, så av radene over, når
+    /// gjennomgangen brukte de andre om igjen ([`SEEN_BY_ROWS`]). Navnene i raden
+    /// (`names::name_rows`) slipper da å gå gjennom alle radene over den for å finne kilden.
+    pub(super) seen_by: Vec<(usize, Locals)>,
 }
+
+/// Høyst så mange rader får det de så, med i [`Pass::seen_by`]: hver kopi koster, og når mange
+/// rader er regnet ut, går navngivingen gjennom radene likevel.
+const SEEN_BY_ROWS: usize = 16;
 
 /// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
 /// gjennomgang i stedet for å regnes ut; `None` når det likevel ikke går, og alt må regnes ut.
@@ -80,6 +92,7 @@ pub(super) fn pass(
     cas: &SymbolicCas,
     form: AnswerForm,
     reuse: Option<&Reuse>,
+    start: &Start,
 ) -> Option<Pass> {
     #[cfg(test)]
     if reuse.is_none() {
@@ -88,22 +101,28 @@ pub(super) fn pass(
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
-    let mut traces: Vec<Trace> = Vec::new();
+    let mut traces: Vec<Arc<Trace>> = Vec::new();
     let mut redone: Vec<bool> = Vec::new();
-    let groups = Groups::new(c, rows);
-    let mut locals = Locals::start_with(rows, c, &groups);
+    // Det radene eier og lager, og det første raden ser; husket under draing (`Starts`).
+    let mut locals = start.locals.clone();
     if reuse.is_some_and(|r| r.owns_other(&locals.owned)) {
         return None;
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
-    let figure_definitions = engine::definitions(c);
+    let figure_definitions = match reuse {
+        Some(r) => r.figure_definitions(c),
+        None => engine::definitions(c),
+    };
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
     let mut parameters = Definitions::new();
-    let mut sequential = figure_definitions.clone();
-    sequential.retain(|name, _| !locals.is_below(name));
+    let mut sequential: Definitions = figure_definitions
+        .iter()
+        .filter(|(name, _)| !locals.is_below(name))
+        .map(|(name, d)| (name.clone(), d.clone()))
+        .collect();
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
     // hva et radlokalt navn bygger på.
     let mut marks: Vec<BTreeSet<String>> = Vec::new();
@@ -123,6 +142,7 @@ pub(super) fn pass(
     let mut before_last = None;
     // Den første raden der gjetningen ble rettet ([`Pass::seen`]).
     let mut corrected_from = None;
+    let mut seen_by = Vec::new();
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         if row == rows.len() {
@@ -134,8 +154,8 @@ pub(super) fn pass(
             results.push(None);
             marks.push(BTreeSet::new());
             locals.pass(row, None);
-            out.push(marker_row(row, saved, letter, first));
-            traces.push(Trace::marker(saved));
+            out.push(Arc::new(marker_row(row, saved, letter, first)));
+            traces.push(Arc::new(Trace::marker(saved)));
             redone.push(false);
             continue;
         }
@@ -149,18 +169,12 @@ pub(super) fn pass(
             results.push(trace.result.clone());
             marks.push(BTreeSet::new());
             locals.pass(row, None);
-            out.push(post_row(row, saved, value));
-            traces.push(trace);
+            out.push(Arc::new(post_row(row, saved, value)));
+            traces.push(Arc::new(trace));
             redone.push(true);
             continue;
         }
-        let owns: Vec<u64> = saved
-            .object(c)
-            .map(|o| owned_with(c, &groups, o.id))
-            .unwrap_or_default()
-            .into_iter()
-            .map(|id| id.0)
-            .collect();
+        let owns: Vec<u64> = start.owns[index].clone();
         if let Some(r) = reuse
             && index < r.last.traces.len()
             && r.clean(index, saved, &owns, &redone, &dirty)
@@ -192,10 +206,13 @@ pub(super) fn pass(
             results.push(trace.result.clone());
             marks.push(trace.marks.clone());
             listed_points.extend(trace.listed.iter().copied());
-            out.push(r.last.dtos[index].clone());
-            traces.push(trace.clone());
+            out.push(Arc::clone(&r.last.dtos[index]));
+            traces.push(Arc::clone(trace));
             redone.push(false);
             continue;
+        }
+        if reuse.is_some() && saved.shown_id().is_some() && seen_by.len() < SEEN_BY_ROWS {
+            seen_by.push((index, locals.clone()));
         }
         // Det raden leser: navnene i teksten, i uttrykket, de motoren slo opp, og objektene
         // svaret bygger på.
@@ -663,7 +680,7 @@ pub(super) fn pass(
         }
         results.push(result);
         marks.push(figure);
-        traces.push(trace);
+        traces.push(Arc::new(trace));
         redone.push(true);
         let defined_in =
             redefined.as_ref().map(|(_, at)| *at).or(statement.as_ref().map(|s| s.row));
@@ -690,7 +707,7 @@ pub(super) fn pass(
             .then(|| setika_expr::decimal_suggestion(&saved.input))
             .flatten()
             .unzip();
-        out.push(CasRowDto {
+        out.push(Arc::new(CasRowDto {
             row,
             input: saved.input.clone(),
             mode: saved.mode,
@@ -727,12 +744,11 @@ pub(super) fn pass(
             offer,
             subtask: None,
             post: false,
-        });
+        }));
     }
     let owned = locals.owned.clone();
     let seen = before_last.map(|before| (before, locals, corrected_from));
-    let companions =
-        rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect();
+    let companions = start.companions.clone();
     Some(Pass {
         seen,
         companions,
@@ -743,6 +759,7 @@ pub(super) fn pass(
         owned,
         redone,
         traces,
+        seen_by,
     })
 }
 
@@ -819,7 +836,7 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
 /// `Bytt($n; a = 0)` der rad `n` løste en likning: den samme løsningen av likningen med verdiene
 /// satt rett inn, uten forenkling, så nevnerne står (`x^2/(x - 0) = 0` har ingen løsning, men
 /// `Bytt` ville forkortet den til `x = 0`). `None` for andre rader.
-fn solved_again(asked: &Expr, traces: &[Trace]) -> Option<Expr> {
+fn solved_again(asked: &Expr, traces: &[Arc<Trace>]) -> Option<Expr> {
     let Expr::Call { args, .. } = asked else { return None };
     if !engine::calls(asked, CasOp::Substitute) {
         return None;

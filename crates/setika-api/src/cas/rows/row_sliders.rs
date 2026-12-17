@@ -132,9 +132,13 @@ pub(super) fn owned_sliders(rows: &[Row]) -> impl Iterator<Item = ObjectId> + '_
 
 /// Skriv gliderne hver rad eier inn i svarene, med verdiene de har nå. Legges på etter at radene
 /// er husket, siden en glider endrer verdien uten at svaret på raden endres.
-pub(crate) fn slider_rows(dtos: &mut [CasRowDto], rows: &[Row], c: &Construction) {
+pub(crate) fn slider_rows(dtos: &mut [std::sync::Arc<CasRowDto>], rows: &[Row], c: &Construction) {
     for (dto, row) in dtos.iter_mut().zip(rows) {
-        dto.row_sliders = row
+        // Bare en rad med glidere kopieres; de andre deler raden med utregningen (E10).
+        if row.sliders.is_empty() && dto.row_sliders.is_empty() {
+            continue;
+        }
+        std::sync::Arc::make_mut(dto).row_sliders = row
             .sliders
             .iter()
             .filter_map(|s| {
@@ -196,7 +200,7 @@ fn number_text(value: f64) -> String {
 /// Navnene eleven ser for de skjulte gliderne (`a`, ikke `a_r1`). Alt som går ut til eleven i
 /// objektene, svarene og a11y-teksten går gjennom den, og et skjult navn skrevet i en rad er et
 /// ukjent navn ([`Display::hides`]).
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct Display {
     /// `(skjult navn, navn eleven ser)`.
     names: Vec<(String, String)>,

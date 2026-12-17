@@ -5,6 +5,7 @@
 //! `cargo nextest run --release -p setika-api snapshot`. Flere frø med `SNAPSHOT_DIFF_SEEDS`.
 
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 use super::{Known, ObjectList, RowList, apply_objects, apply_rows};
 use crate::session::tests::cas_differential::Dice;
@@ -310,7 +311,9 @@ fn a_new_order_is_sent_and_followed() {
     }
     let all = host.session.objects();
     let scope = host.scope();
-    let (first, base) = super::objects_since(None, "", scope, all.clone()).expect("liste");
+    let (first, base) =
+        super::objects_since(None, "", scope, all.iter().cloned().map(Arc::new).collect())
+            .expect("liste");
     let shown = apply_objects(&[], &first).expect("hel liste");
     let ids = |list: &[ObjectDto]| list.iter().map(|o| o.id).collect::<Vec<_>>();
     // Byttet om, ett tatt bort og ett nytt foran de gamle.
@@ -327,8 +330,13 @@ fn a_new_order_is_sent_and_followed() {
         (vec![a.clone(), c.clone(), e.clone(), added], false),
         (vec![a, c, e], false),
     ] {
-        let (list, _) =
-            super::objects_since(Some(&base), &base.stamp, scope, next.clone()).expect("endringer");
+        let (list, _) = super::objects_since(
+            Some(&base),
+            &base.stamp,
+            scope,
+            next.iter().cloned().map(Arc::new).collect(),
+        )
+        .expect("endringer");
         let ObjectList::Changes { order, .. } = &list else { panic!("hel liste: {list:?}") };
         assert_eq!(order.is_some(), sends_order, "{:?}", ids(&next));
         let merged = apply_objects(&shown, &list).expect("passer");

@@ -65,6 +65,16 @@ impl Session {
     }
 
     fn rows_of(&self, surface: &Surface) -> Vec<CasRowDto> {
+        self.shared_rows_of(surface).into_iter().map(std::sync::Arc::unwrap_or_clone).collect()
+    }
+
+    /// CAS-radene på den valgte flaten, delt med det som er husket: en rad som er den samme som
+    /// sist, er den samme `Arc` (`ui_snapshot` gjenbruker da JSON-en, E10).
+    pub(crate) fn shared_cas_rows(&self) -> Vec<std::sync::Arc<CasRowDto>> {
+        self.shared_rows_of(&self.surface)
+    }
+
+    fn shared_rows_of(&self, surface: &Surface) -> Vec<std::sync::Arc<CasRowDto>> {
         let settings = &self.frame.settings;
         let construction = &surface.construction;
         let stamp = crate::cas::rows::Stamp {

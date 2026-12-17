@@ -21,8 +21,8 @@
 use crate::wire::{arguments, reply};
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -121,14 +121,26 @@ pub(crate) struct Scope {
 struct Base<K> {
     stamp: String,
     scope: Scope,
-    items: Vec<(K, Vec<u8>)>,
+    items: Vec<(K, Json)>,
+}
+
+/// JSON-en til et element, delt med neste [`Base`] når elementet er det samme.
+type Json = Arc<[u8]>;
+
+/// Et objekt som sendt: id-en og DTO-en. Samme `Arc` som sist betyr samme objekt
+/// ([`crate::Session::shown_objects`]), så JSON-en trenger ikke lages på nytt.
+#[derive(Debug, Clone)]
+struct SentObject {
+    id: u64,
+    dto: Arc<ObjectDto>,
 }
 
 /// Objektene og radene som sist ble sendt med `ui_snapshot`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Sent {
-    objects: Option<Base<u64>>,
-    rows: Option<Base<()>>,
+    objects: Option<Base<SentObject>>,
+    /// Radene som sendt. Samme `Arc` som sist betyr samme rad ([`crate::Session::shared_cas_rows`]).
+    rows: Option<Base<Arc<CasRowDto>>>,
 }
 
 /// Et merke ingen liste har hatt før, heller ikke før en omstart: tiden motoren startet og et
@@ -164,50 +176,77 @@ fn stamp_for<K>(before: Option<&Base<K>>, unchanged: bool) -> String {
     }
 }
 
-fn encode<T: Serialize>(item: &T) -> Result<Vec<u8>, Message> {
-    serde_json::to_vec(item).map_err(Reason::reason)
+fn encode<T: Serialize>(item: &T) -> Result<Json, Message> {
+    serde_json::to_vec(item).map(Into::into).map_err(Reason::reason)
 }
 
-/// Objektene `items` som endringer siden `base`, når spørreren har den lista.
+/// Objektene `items` som endringer siden `base`, når spørreren har den lista. Et objekt med samme
+/// `Arc` som i `base` har samme JSON, som da gjenbrukes.
 fn objects_since(
-    base: Option<&Base<u64>>,
+    base: Option<&Base<SentObject>>,
     known: &str,
     scope: Scope,
-    items: Vec<ObjectDto>,
-) -> Result<(ObjectList, Base<u64>), Message> {
-    let encoded =
-        items.iter().map(|o| Ok((o.id, encode(o)?))).collect::<Result<Vec<_>, Message>>()?;
+    items: Vec<Arc<ObjectDto>>,
+) -> Result<(ObjectList, Base<SentObject>), Message> {
+    let mut sent: HashMap<u64, (&Arc<ObjectDto>, &Json)> = HashMap::new();
+    let mut at = 0;
+    let previous = base.map_or(&[][..], |b| b.items.as_slice());
+    let encoded = items
+        .iter()
+        .map(|o| {
+            let id = o.id;
+            // Vanligvis står objektet på samme plass som sist; ellers slås det opp på id.
+            let same_place = previous.get(at).filter(|(s, _)| s.id == id);
+            at += 1;
+            let found = match same_place {
+                Some((s, json)) => Some((&s.dto, json)),
+                None => {
+                    if sent.is_empty() {
+                        sent = previous.iter().map(|(s, json)| (s.id, (&s.dto, json))).collect();
+                    }
+                    sent.get(&id).copied()
+                }
+            };
+            let json = match found {
+                Some((dto, json)) if Arc::ptr_eq(dto, o) => Arc::clone(json),
+                _ => encode(&**o)?,
+            };
+            Ok((SentObject { id, dto: Arc::clone(o) }, json))
+        })
+        .collect::<Result<Vec<_>, Message>>()?;
+    let owned = |o: &Arc<ObjectDto>| (**o).clone();
     let before = usable(base, known, scope);
     let list = match before {
-        None => ObjectList::All { items },
+        None => ObjectList::All { items: items.iter().map(owned).collect() },
         // Ved drag står ID-ene vanligvis i samme rekkefølge.
-        Some(base) if base.items.iter().map(|x| x.0).eq(encoded.iter().map(|x| x.0)) => {
+        Some(base) if base.items.iter().map(|x| x.0.id).eq(encoded.iter().map(|x| x.0.id)) => {
             let changed = items
-                .into_iter()
+                .iter()
                 .zip(&encoded)
                 .zip(&base.items)
-                .filter_map(|((item, now), was)| (now != was).then_some(item))
+                .filter(|((_, now), was)| !Arc::ptr_eq(&now.1, &was.1) && now.1 != was.1)
+                .map(|((item, _), _)| owned(item))
                 .collect();
             ObjectList::Changes { changed, removed: Vec::new(), order: None }
         }
         Some(base) => {
             let was: HashMap<u64, &[u8]> =
-                base.items.iter().map(|(id, json)| (*id, json.as_slice())).collect();
-            let now: HashSet<u64> = encoded.iter().map(|(id, _)| *id).collect();
+                base.items.iter().map(|(s, json)| (s.id, &**json)).collect();
+            let now: HashSet<u64> = encoded.iter().map(|(s, _)| s.id).collect();
             debug_assert_eq!(now.len(), encoded.len(), "to objekter med samme id");
             let removed: Vec<u64> =
-                base.items.iter().map(|(id, _)| *id).filter(|id| !now.contains(id)).collect();
+                base.items.iter().map(|(s, _)| s.id).filter(|id| !now.contains(id)).collect();
             let changed: Vec<ObjectDto> = items
-                .into_iter()
+                .iter()
                 .zip(&encoded)
-                .filter(|(_, (id, json))| was.get(id) != Some(&json.as_slice()))
-                .map(|(o, _)| o)
+                .filter(|(_, (s, json))| was.get(&s.id) != Some(&&**json))
+                .map(|(o, _)| owned(o))
                 .collect();
             // Rekkefølgen reglene gir: de som står igjen, så de nye.
-            let kept = base.items.iter().map(|(id, _)| *id).filter(|id| now.contains(id));
-            let added = encoded.iter().map(|(id, _)| *id).filter(|id| !was.contains_key(id));
-            let follows = kept.chain(added).eq(encoded.iter().map(|(id, _)| *id));
-            let order = (!follows).then(|| encoded.iter().map(|(id, _)| *id).collect());
+            let kept = base.items.iter().map(|(s, _)| s.id).filter(|id| now.contains(id));
+            let added = encoded.iter().map(|(s, _)| s.id).filter(|id| !was.contains_key(id));
+            let follows = kept.chain(added).eq(encoded.iter().map(|(s, _)| s.id));
+            let order = (!follows).then(|| encoded.iter().map(|(s, _)| s.id).collect());
             ObjectList::Changes { changed, removed, order }
         }
     };
@@ -217,30 +256,41 @@ fn objects_since(
     Ok((list, Base { stamp, scope, items: encoded }))
 }
 
-/// Radene `items` som endringer siden `base`, når spørreren har den lista.
+/// Radene `items` som endringer siden `base`, når spørreren har den lista. En rad med samme `Arc`
+/// som på samme plass i `base` har samme JSON, som da gjenbrukes.
 fn rows_since(
-    base: Option<&Base<()>>,
+    base: Option<&Base<Arc<CasRowDto>>>,
     known: &str,
     scope: Scope,
-    items: Vec<CasRowDto>,
-) -> Result<(RowList, Base<()>), Message> {
-    let encoded =
-        items.iter().map(|r| Ok(((), encode(r)?))).collect::<Result<Vec<_>, Message>>()?;
+    items: Vec<Arc<CasRowDto>>,
+) -> Result<(RowList, Base<Arc<CasRowDto>>), Message> {
+    let previous = base.map_or(&[][..], |b| b.items.as_slice());
+    let encoded = items
+        .into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            let json = match previous.get(index) {
+                Some((was, json)) if Arc::ptr_eq(was, &row) => Arc::clone(json),
+                _ => encode(&*row)?,
+            };
+            Ok((row, json))
+        })
+        .collect::<Result<Vec<_>, Message>>()?;
     let before = usable(base, known, scope);
     let list = match before {
-        None => RowList::All { items },
+        None => RowList::All { items: encoded.iter().map(|(row, _)| (**row).clone()).collect() },
         Some(base) => {
-            let len = items.len();
-            let changed: Vec<RowAt> = items
-                .into_iter()
-                .zip(&encoded)
+            let changed: Vec<RowAt> = encoded
+                .iter()
                 .enumerate()
-                .filter(|(index, (_, ((), json)))| {
-                    base.items.get(*index).map(|((), j)| j) != Some(json)
+                .filter(|(index, (_, json))| {
+                    base.items
+                        .get(*index)
+                        .is_none_or(|(_, was)| !Arc::ptr_eq(was, json) && was != json)
                 })
-                .map(|(index, (row, _))| RowAt { index, row })
+                .map(|(index, (row, _))| RowAt { index, row: (**row).clone() })
                 .collect();
-            RowList::Changes { len, changed }
+            RowList::Changes { len: encoded.len(), changed }
         }
     };
     let unchanged = matches!((&list, before), (RowList::Changes { len, changed }, Some(base))
@@ -326,10 +376,14 @@ impl Host {
             self.sent.objects.as_ref(),
             &known.objects,
             scope,
-            self.session.objects(),
+            self.session.shown_objects(),
         )?;
-        let (cas_rows, rows_base) =
-            rows_since(self.sent.rows.as_ref(), &known.cas_rows, scope, self.session.cas_rows())?;
+        let (cas_rows, rows_base) = rows_since(
+            self.sent.rows.as_ref(),
+            &known.cas_rows,
+            scope,
+            self.session.shared_cas_rows(),
+        )?;
         let (subtasks, subtasks_stamp) = unless_known(self.session.subtasks(), &known.subtasks)?;
         let (tools, tools_stamp) = unless_known(self.custom_tools(), &known.tools)?;
         let snapshot = Snapshot {

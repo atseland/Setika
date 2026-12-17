@@ -55,6 +55,8 @@ pub(crate) struct Surface {
     pub(crate) gesture: Option<Gesture>,
     pub(crate) row_memo: RefCell<crate::cas::rows::Memo>,
     pub(crate) draw_cache: RefCell<DrawCache>,
+    /// Objektene slik grensesnittet sist fikk dem ([`super::object_dtos`]).
+    pub(crate) object_dtos: RefCell<super::object_dtos::ObjectDtos>,
     pub(crate) traces: crate::render::trace::Traces,
     /// Steget i konstruksjonsforklaringen grafikkfeltet viser fram til.
     pub(crate) protocol_step: Option<usize>,
@@ -80,6 +82,7 @@ impl Surface {
             gesture: None,
             row_memo: RefCell::default(),
             draw_cache: RefCell::default(),
+            object_dtos: RefCell::default(),
             traces: Default::default(),
             protocol_step: None,
             generation: settings::next_generation(),

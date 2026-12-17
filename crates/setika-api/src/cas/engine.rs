@@ -413,10 +413,18 @@ impl SymbolicCas {
 
 /// Definisjonene i dokumentet, slik CAS-radene og kalkulatoren ser dem.
 pub(crate) fn definitions(c: &Construction) -> Definitions {
+    definitions_of(c, c.objects())
+}
+
+/// Definisjonene til objektene `objects` i `c`, som [`definitions`].
+pub(crate) fn definitions_of<'c>(
+    c: &'c Construction,
+    objects: impl Iterator<Item = &'c GeoObject>,
+) -> Definitions {
     let lookup = symbolic::lookup(c);
     // Målefunksjoner inne i definisjonene regnes ut her; motoren kjenner ikke objektene.
     let measured = |e: &Expr| rows::measured(e, c, &Definitions::new());
-    c.objects()
+    objects
         .filter_map(|o| {
             let definition = match lookup.binding(&o.name)? {
                 Binding::Function { params, pieces } => Definition::pieces(

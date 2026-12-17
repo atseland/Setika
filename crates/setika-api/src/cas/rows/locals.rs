@@ -146,21 +146,24 @@ impl Locals {
                 }
             }
         }
-        let owned: Vec<String> = self.owned_by(row).to_vec();
-        for name in owned {
-            if self.figure.is_vector(&name) {
-                self.context.define_vector(&name);
-            } else if self.figure.is_point(&name) {
-                self.context.define_point(&name);
-            } else if !self.names.contains_key(&name) {
-                if self.figure.is_function(&name) {
-                    self.context.define_function(&name);
+        // Navnene deles med starten (`Arc`); de kopieres bare der de legges inn.
+        let owned = std::sync::Arc::clone(&self.owned);
+        for name in owned.get(row.wrapping_sub(1)).map_or(&[][..], Vec::as_slice) {
+            if self.figure.is_vector(name) {
+                self.context.define_vector(name);
+            } else if self.figure.is_point(name) {
+                self.context.define_point(name);
+            } else if !self.names.contains_key(name) {
+                if self.figure.is_function(name) {
+                    self.context.define_function(name);
                 } else {
-                    self.context.define_variable(&name);
+                    self.context.define_variable(name);
                 }
             }
-            self.below.remove(&name);
-            self.defined_in.entry(name).or_insert(row);
+            self.below.remove(name);
+            if !self.defined_in.contains_key(name) {
+                self.defined_in.insert(name.clone(), row);
+            }
         }
     }
 }

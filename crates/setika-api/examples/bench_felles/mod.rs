@@ -105,6 +105,8 @@ pub struct Step {
     pub draw: Samples,
     /// `change` + `draw`: motorsteget i bildebudsjettet.
     pub engine: Samples,
+    /// `ui_snapshot` alene, når målingen skiller den ut.
+    pub snapshot: Samples,
     /// Alt grensesnittet henter etter en endring: endring, objekter, CAS-rader,
     /// dokumenttilstand og tegning.
     pub round: Samples,
@@ -122,6 +124,7 @@ impl Step {
             ("endring", &self.change),
             ("tegning", &self.draw),
             ("motorsteg (endring+tegn)", &self.engine),
+            ("ui_snapshot", &self.snapshot),
             ("hele UI-runden", &self.round),
             ("slipp", &self.release),
         ] {

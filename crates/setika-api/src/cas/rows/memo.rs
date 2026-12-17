@@ -7,6 +7,7 @@ use super::compute::Pass;
 use super::compute::{compute, pass};
 use super::reuse::{Last, Reuse};
 use super::row::Row;
+use super::start::{Start, Starts};
 use crate::CasRowDto;
 use crate::cas::engine::SymbolicCas;
 use crate::cas::names::Names;
@@ -46,6 +47,8 @@ pub(crate) struct Stamp {
 #[derive(Default)]
 pub(crate) struct Memo {
     last: Option<Last>,
+    /// Det gjennomgangen starter med, husket til strukturen endres ([`Starts`]).
+    starts: Starts,
     /// Ganger radene er gjennomgått.
     #[cfg(test)]
     pub computed: usize,
@@ -64,16 +67,20 @@ impl Memo {
         c: &Construction,
         cas: &SymbolicCas,
         form: AnswerForm,
-    ) -> Vec<CasRowDto> {
+    ) -> Vec<std::sync::Arc<CasRowDto>> {
+        // Et nytt søkeutsnitt gir ikke innholdet nytt nummer, men punkter på grafer kan ha flyttet
+        // seg, og radene som leser dem, må regnes ut på nytt ([`Reuse::new`]).
         if let Some(last) = &self.last
             && last.stamp == stamp
+            && last.view == c.search_view()
         {
             return last.dtos.clone();
         }
         let previous = self.last.take().map(|last| last.realigned(rows, c));
         let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
-        let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
+        let start = self.starts.get(rows, c);
+        let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r), &start));
         let at = reuse.map(|r| r.at);
         let (all, objects, names, settled) =
             match (reused, previous, at) {
@@ -102,13 +109,23 @@ impl Memo {
                     (all, objects, names, settled)
                 }
                 _ => {
-                    let all = pass(rows, c, cas, form, None)
+                    let all = pass(rows, c, cas, form, None, &start)
                         .expect("uten gjenbruk gir gjennomgangen svar");
                     (all, c.objects().cloned().collect(), Names::default(), false)
                 }
             };
         let mut names = names;
         names.set_companions(all.companions);
+        names.set_start(std::sync::Arc::clone(&start));
+        // Etter en rettet gjetning kan en rad under lese `navn(` annerledes enn gjennomgangen
+        // (`Above::reads_differently`); de radene går navngivingen gjennom på vanlig måte.
+        let corrected_from = all.seen.as_ref().and_then(|(_, _, from)| *from);
+        names.set_seen_by(
+            all.seen_by
+                .into_iter()
+                .filter(|(index, _)| corrected_from.is_none_or(|from| from > index + 1))
+                .collect(),
+        );
         let above = all.seen.map(|(before, end, corrected_from)| {
             let above = Above::new(rows, c, before, end, corrected_from);
             if let Some(last) = last_above.as_deref().filter(|_| settled) {
@@ -146,6 +163,12 @@ impl Memo {
         last.above.clone()
     }
 
+    /// Ganger starten er bygget ([`Starts`]); testene ser at den huskes.
+    #[cfg(test)]
+    pub(crate) fn starts_built(&self) -> usize {
+        self.starts.built
+    }
+
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.
     #[expect(clippy::expect_used, reason = "kalles bare etter Memo::get, som setter last")]
     pub(crate) fn names(&mut self) -> &mut Names {
@@ -167,7 +190,8 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
         super::compute::ANSWERS_READ.get(),
         super::compute::FULL_ROWS.get(),
     );
-    let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+    let full = pass(rows, c, &fresh, form, None, &Start::new(rows, c))
+        .expect("uten gjenbruk gir gjennomgangen svar");
     #[cfg(test)]
     {
         super::above::FULL_READS.set(reads.0);

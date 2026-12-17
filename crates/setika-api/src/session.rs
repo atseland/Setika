@@ -361,15 +361,27 @@ impl Session {
     }
 
     pub fn objects(&self) -> Vec<ObjectDto> {
+        self.shown_objects().iter().map(|o| (**o).clone()).collect()
+    }
+
+    /// Objektene som vises, som [`Session::objects`]; de som er uendret siden sist, med samme
+    /// `Arc` ([`object_dtos`]).
+    pub(crate) fn shown_objects(&self) -> Vec<std::sync::Arc<ObjectDto>> {
         let _format = self.format_scope();
-        let cas = &self.cas;
         let c = &self.surface.construction;
+        let settings = &self.frame.settings;
+        let key = object_dtos::Key {
+            generation: self.surface.generation,
+            frame: self.frame_revision,
+            degrees: c.degrees(),
+            rounding: settings.rounding,
+            answer_form: settings.answer_form,
+            angle_unit: settings.angle_unit,
+            language: self.language,
+        };
         // Gliderne en rad eier (G1) vises under raden, ikke som objekter ved siden av.
         let display = Display::of(c);
-        c.objects()
-            .filter(|o| !display.hides(&o.name))
-            .map(|o| object::dto_with(c, o, cas, &display))
-            .collect()
+        self.surface.object_dtos.borrow_mut().get(key, c, &self.cas, &display)
     }
 
     pub(crate) fn ok(&self, id: ObjectId) -> InputResult {
@@ -573,6 +585,7 @@ impl Session {
 }
 
 mod active;
+mod object_dtos;
 mod owned;
 pub(crate) use owned::MAKES_OBJECTS;
 mod rows;

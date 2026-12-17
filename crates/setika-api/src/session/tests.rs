@@ -785,6 +785,7 @@ fn calculator_changes_nothing() {
 mod cas;
 pub(crate) mod cas_differential;
 mod cas_incremental;
+mod draing;
 mod settings;
 
 #[test]

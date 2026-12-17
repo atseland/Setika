@@ -637,6 +637,88 @@ fn answers(dir: &std::path::Path) {
     let _ = std::fs::remove_dir_all(files);
 }
 
+/// Draing i den store fila slik grensesnittet gjør det, `-- --draing [runder]`: endringen,
+/// `ui_snapshot` med merkene fra forrige svar, og tegnelisten (utsnittet i regnearket for
+/// glideren). Først punktene `P_0`, `P_500` og `P_999`, så et punkt på en sirkel (`PunktPå`, ny
+/// radtekst hvert steg) og glideren `a` som 1000 celler bygger på.
+fn dragging(rounds: u32) {
+    let dir = std::env::temp_dir().join(format!("setika-draing-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("mappe");
+    let path = dir.join("stor.setika");
+    setika_doc::save(&large_document(), &path).expect("lagring");
+    let mut h = host();
+    h.open(path).expect("åpning");
+    // Første punkt, et midt i fila og et nær slutten: en snarvei som bare gjelder øverst eller
+    // nederst, og et arbeid som vokser med plassen i fila, skal synes.
+    for (name, gesture) in [("P_0", 1000), ("P_500", 1001), ("P_999", 1002)] {
+        let point = id_of(&h, name);
+        let mut known = json!({});
+        let mut drag = Step::default();
+        for i in 0..rounds {
+            let args = json!({ "id": point, "x": -8.0 + f64::from(i % 400) * 0.01, "y": 2.0,
+                               "unitsPerPx": 0.01, "gesture": gesture });
+            known = ui_step(&mut h, &mut drag, known, ("move_point", args), ("draw_list", draw()));
+        }
+        drag.print(&format!("draing av {name} i den store filen (med merkene, som grensesnittet)"));
+    }
+    // Et punkt på en sirkel midt i fila: draingen skriver ny parameter i raden (E111), så raden
+    // regnes ut på nytt med ny tekst.
+    let on = input(&mut h, "K = PunktPå(c_501, 0.3)");
+    let mut known = json!({});
+    let mut drag = Step::default();
+    for i in 0..rounds {
+        let angle = f64::from(i % 400) * 0.05;
+        let args = json!({ "id": on, "x": 0.5 + angle.cos(), "y": angle.sin(),
+                           "unitsPerPx": 0.01, "gesture": 1003 });
+        known = ui_step(&mut h, &mut drag, known, ("move_point", args), ("draw_list", draw()));
+    }
+    drag.print("draing av K = PunktPå(c_501, …) i den store filen (ny radtekst hvert steg)");
+
+    let a = input(&mut h, "a = 1");
+    call(&mut h, "update_object", json!({ "ids": [a], "patch": { "sliderStep": 0.0001 } }));
+    let formulas: Vec<String> = (1..=1000).map(|r| format!("=A{r}*a")).collect();
+    h.session.sheet_paste("B1", &formulas.join("\n")).expect("innliming");
+    let mut slides = Step::default();
+    let mut known = json!({});
+    for i in 0..rounds {
+        let args =
+            json!({ "id": a, "value": 1.0 + f64::from(i % 400 + 1) * 0.004, "gesture": 5000 });
+        let sheet = ("sheet_view", json!({ "row": 0, "rows": 40, "col": 0, "cols": 12 }));
+        known = ui_step(&mut h, &mut slides, known, ("set_slider", args), sheet);
+    }
+    slides.print("glidertrekk i den store filen (med merkene, som grensesnittet)");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Som `bench_felles::step`, men med merkene fra forrige `ui_snapshot` slik grensesnittet sender
+/// dem (`ui/src/state/snapshot.ts`). Gir merkene til neste steg.
+fn ui_step(
+    h: &mut Host,
+    out: &mut Step,
+    known: Value,
+    change: (&str, Value),
+    draw: (&str, Value),
+) -> Value {
+    let (changed, _, reply) = call(h, change.0, change.1);
+    assert_ne!(reply, Value::Bool(false), "{} ble avvist", change.0);
+    let (snapshot, snapshot_bytes, reply) = call(h, "ui_snapshot", known);
+    let (drawn, draw_bytes, _) = call(h, draw.0, draw.1);
+    out.change.add(changed);
+    out.draw.add(drawn);
+    out.engine.add(changed + drawn);
+    out.snapshot.add(snapshot);
+    out.round.add(changed + snapshot + drawn);
+    out.draw_bytes = draw_bytes;
+    out.snapshot_bytes = snapshot_bytes;
+    let stamp = |key: &str| reply.get(key).cloned().unwrap_or_else(|| json!(""));
+    json!({ "known": {
+        "objects": stamp("objectsStamp"),
+        "casRows": stamp("casStamp"),
+        "subtasks": stamp("subtasksStamp"),
+        "tools": stamp("toolsStamp"),
+    } })
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(at) = args.iter().position(|a| a == "--svar") {
@@ -666,6 +748,11 @@ fn main() {
     if let Some(at) = args.iter().position(|a| a == "--skriv") {
         let dir = args.get(at + 1).expect("--skriv <mappe>");
         write_fixtures(std::path::Path::new(dir));
+        return;
+    }
+    if let Some(at) = args.iter().position(|a| a == "--draing") {
+        let rounds = args.get(at + 1).and_then(|n| n.parse().ok()).unwrap_or(200);
+        dragging(rounds);
         return;
     }
     let dir = std::env::temp_dir().join(format!("setika-bench-{}", std::process::id()));
