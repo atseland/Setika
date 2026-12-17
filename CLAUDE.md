@@ -6,6 +6,7 @@ Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, stå
 
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
+Desimaltegnet er alltid punktum i inndata og visning (brukerens valg, se `docs/ARCHITECTURE.md`). Ikke spør om det.
 Ingen bakoverkompatibilitet før brukeren eksplisitt ber om det, heller ikke for brukerens egne testfiler: et formatbytte kan gjøre dem uleselige, og det er greit. Ikke skriv kode, tester eller docs for å lese eldre format, navn eller oppsett, og fjern slike spor du finner. Bevaring av ukjente felt fra nyere filer er framoverkompatibilitet og gjelder ikke.
 Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Opus 5.5, medium) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
 Remote: `origin` er det offentlige repoet github.com/atseland/Setika. Derfor skrives NDLA-oppgavetekster og tall fra NDLA-oppgaver aldri inn i repoet, bare antall og kommandonavn, og ingen hemmeligheter.
