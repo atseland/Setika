@@ -9,6 +9,10 @@ pub(crate) const SHIFTED: &str = "\u{2}u";
 pub(crate) const Y: &str = "\u{2}y";
 pub(crate) const P: &str = "\u{2}p";
 pub(crate) const Q: &str = "\u{2}q";
+/// Kvotienten og `rᵇ`, `rᵃ⁻¹` i en lukket form for `Σ kᵈ·rᵏ`.
+pub(crate) const RATIO: &str = "\u{6}r";
+pub(crate) const TOP_POWER: &str = "\u{6}b";
+pub(crate) const LOW_POWER: &str = "\u{6}a";
 /// Heltallsparameteren i en periodisk løsning før den får navn.
 pub(crate) const PARAMETER: &str = "\u{4}n";
 

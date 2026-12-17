@@ -17,6 +17,7 @@ use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
 use crate::numeric;
+use crate::placeholder;
 use crate::sign;
 use crate::simplify::{self, simplify};
 use crate::solve;
@@ -453,7 +454,7 @@ fn classify(term: &Node, var: &str) -> Option<Term> {
 
 /// `Σ_{n=0}^{∞} nᵈ·rⁿ` som funksjon av `r`: `1/(1 − r)` for `d = 0`, og `r·g'` for neste grad.
 fn arithmetic_geometric(degree: usize, r: &Node) -> Result<Node> {
-    let rho = "ρ";
+    let rho = placeholder::RATIO;
     let mut g = node::div(node::n(1), node::sub(node::n(1), node::sym(rho)));
     for _ in 0..degree {
         let d = calculus::differentiate(&g, rho)?;
@@ -467,18 +468,18 @@ fn arithmetic_geometric(degree: usize, r: &Node) -> Result<Node> {
 /// `r^(m+1)` og `r^(m+2)` sammen, og svaret blir `2 − (N + 2)·(1/2)^N`, ikke en rekke potenser.
 /// Med `m = −1` er summen tom og formelen `0`.
 fn finite_arithmetic_geometric(degree: usize, r: &Node, m: &Node, power: &str) -> Result<Node> {
-    let (rho, t) = (node::sym("ρ"), node::sym(power));
+    let (rho, t) = (node::sym(placeholder::RATIO), node::sym(power));
     let past = node::mul(vec![rho.clone(), t.clone()]);
     let mut g = node::div(node::sub(node::n(1), past), node::sub(node::n(1), rho.clone()));
     for _ in 0..degree {
-        let along = calculus::differentiate(&g, "ρ")?;
+        let along = calculus::differentiate(&g, placeholder::RATIO)?;
         let through = calculus::differentiate(&g, power)?;
         g = simplify(&node::add(vec![
             node::mul(vec![rho.clone(), along]),
             node::mul(vec![m.clone(), t.clone(), through]),
         ]))?;
     }
-    simplify(&g.subs("ρ", r))
+    simplify(&g.subs(placeholder::RATIO, r))
 }
 
 /// `F_d(n) = 1^d + … + n^d` for `d = 0..=degree`, som polynomer i `n`.
@@ -591,7 +592,7 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
             }
         }
         let before = node::sub(a.clone(), node::n(1));
-        let (top, low) = ("τ₁", "τ₀");
+        let (top, low) = (placeholder::TOP_POWER, placeholder::LOW_POWER);
         let range = node::sub(
             finite_arithmetic_geometric(*d, r, b, top)?,
             finite_arithmetic_geometric(*d, r, &before, low)?,
