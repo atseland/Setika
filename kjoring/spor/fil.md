@@ -18,6 +18,17 @@ Gren `t3/fil-app-platform-fixes`, worktree `t3-9f7d5d1c-28f4071f18383ff5`, fra m
 - c6ca1a7a kjor.sh-kommentar og `docs/linux-test.md` beskriver speilingen.
 - Etter flettingen: e2e:app 44/44 (`.git/testkjor/18ef28acecc9248e/cf16a6720475`), de 26 filene fra `affected` 317 ok, 0 feil (`.git/testkjor/18ef28acecc9248e/bb03da32070f`). E73 (2)-testen feiler med `forget_in_recent` slått av (4 mot 3 oppføringer), så den skiller rettingen.
 
+
+## Rettingsrunden (PL, etter Astra)
+- F1 efba0929: `ui/e2e-app/linux/mappe.sh` sjekker at målmappen på hermes er en ekte mappe under hjemmemappen uten lenker, før `rsync --delete`. Test `ui/unit/linux-mappe.test.mjs`. Hermes 5/5 (`.git/linux-e2e/20261217-024955.log`).
+- F2 (persist.ts): størrelsesgrensen er fjernet; ingen kopi slettes for plassens skyld, bare av alderen (implementererens valg, `docs/webapp.md`). Tester «en bortlagt fane har arbeidet over grensen, også etter «Forkast»/«Gjenopprett»», feilet på gammel kode.
+- F3 54a17e86: `latest = null` etter vellykket Ny/Åpne i `engine.ts`; `notStarted` prøver igjen når en motor har virket. e2e «starter ikke det forrige dokumentet igjen når motoren stopper rett etter Ny», og FSA-testen etter Åpne er endret; begge feilet på gammel kode.
+- F4 51f54fe7, 7288c297: `Host::open` setter avtrykket (`saved_form`, i `deep::run`). Tester `saving_an_opened_file_without_changes_keeps_its_modified_time` og e2e «lagrer en åpnet fil uten endring med de samme bytene»; begge feilet uten rettingen.
+- F5 ff906550: E60 F2 fantes ikke på main: Solid 2 holder `value` på `<select>`, målt verdi var «a» hele tiden uten tilbakestilling. Rettingen er tatt ut; testen sjekker velgeren uten venting (vern).
+- ARCHITECTURE-setningen om filsystemer uten låser er rettet (12eb31d7).
+- E26 (5): (b) rettet 12eb31d7, `lock_retrying` (test `a_passing_lock_error_is_tried_again`). (a) plattformen: uten låser i filsystemet kan bare en PID på denne maskinen sjekkes; en økt på en annen maskin mot samme mappe kan ingen prosess-sjekk se. (c) dekket av 2a632591: en kopi uten låsfil tas bare når PID-en bevislig er borte; at den pausede økten mister låsfila sin, kommer av at filsystemet ikke kan låse og opprette i ett steg.
+- Etter fletting av main (bare kjøringsfiler): Rust 1431 ok, unit 121, smoke:web 11/11, e2e:web web+web-lagring 73/73, 26 e2e-filer 317 ok, smoke 11/11, e2e:app 44/44.
+
 ## Pågår
 - Ingenting. Sluttrapport til PL.
 
@@ -30,4 +41,4 @@ Gren `t3/fil-app-platform-fixes`, worktree `t3-9f7d5d1c-28f4071f18383ff5`, fra m
 - E26 (1) bare i backend: `due()` er falsk mens `found` er satt, så autolagring ville stått.
 
 ## Neste
-- `cargo clean` etter rapporten. Ikke verifisert: F2-testen skiller ikke rettingen fra gammel kode.
+- `cargo clean` etter rapporten. PL fletter; `ui` overtar `engine.ts` og `components/python/` etterpå.
