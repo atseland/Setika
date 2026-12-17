@@ -5,6 +5,13 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Avtaler med PL
 
+### Til PL
+- Sporet ui (2026-12-17) ba om E85 (3) (≈-knappen ved frie parametere og betingede svar, `result.rs::decimal_lines` og
+  `cas/rows/compute.rs`), E40 (1) (`NLøsODE`/`Retningsfelt` uten navn, `cas/engine.rs`), E40 (2)/(7)
+  (`cas/rows/compute.rs`, `figure_notes.rs`) og E38 (23) (`cas/rows/locals.rs`, `parse.rs`). De står ikke i briefen
+  til cas2, så sporet tar dem bare hvis PL legger dem til. [kode] etter ui-sporet, ikke sjekket av cas2.
+- cas2 har rørt `setika-api/src/result.rs` og `a11y/speech.rs` (to linjer hver, for `AlleKomplekse`).
+
 ## Ferdig
 
 - **E90** (galt svar) og **punkt 8** (`KLøs` over ℂ), commit `03a19f80`. `solve/parametric.rs`: `identity_cases` gir
@@ -31,6 +38,20 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   (`definition_expr`), ikke fra teksten tolket uten kontekst. Test:
   `school::words_in_object_definitions_stay_whole_in_latex`.
 
+- **E45**, commit `6132e1ee`. `analysis.rs::scan`: eksakte røtter slås bare sammen når verdiene er like
+  (1e-12), ikke innen 1e-6 absolutt; `side_sign` ser naboer ned til 1e-12. `Toppunkt(x^3/3 - x^2/4000000)` gir
+  `(0, 0)`, ikke `{}`. Test: `n8_analysis::close_extrema_are_kept_apart` (feilet før). `integrate/abs.rs`
+  (1e-6 i kontrollen av at alle røtter er kjent) er ikke endret: røttene der er eksakte, og 1e-6 brukes bare til å
+  se om søket fant en ukjent rot.
+- **E58 (2)**, commit `0783bec4`. `inequality/sign_chart.rs::end_expr` merker en grense funnet ved søk som
+  tilnærming, så raden vises med «≈» og appens sifre (`Løs(e^x > x^2)`). Dekker også E58 (3) for ulikheter. Test:
+  `solve_wrong_answers::searched_inequality_bounds_are_approximations` (feilet før).
+- **E58 (5)**, commit `1d5e21ef`. Ny `inequality/parametric.rs`: lineær ulikhet med parametre. Fortegnet fra
+  antakelsen gir retningen (`a x > 1, a > 0` gir `x > 1/a`). Uten antakelse og med én parameter drøftes
+  tilfellene (`a > 0`, `a < 0`, `a = 0`), som for likninger. Med flere parametre gir den ny kode
+  `cas.inequalityParameterSign`, som sier at eleven kan skrive fortegnet. Test:
+  `solve_wrong_answers::linear_inequalities_with_a_parameter`.
+
 ## Pågår
 
 - Punkt 4: E33, E45, E58, E59, E55, E63, E64, E62, E20a, E20b.
@@ -39,5 +60,5 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Neste handling
 
-- Punkt 4: E45 (`Toppunkt` gir `{}`), E59 F6, E58 (2), E33 Arg i grader, E59 F4, så resten.
-- PL må vite: `setika-api/src/result.rs` og `a11y/speech.rs` er rørt (to linjer).
+- Punkt 4: E33 Arg i grader, E59 F4, produktgruppen (Q16), så resten. E59 F6 er utsatt: verdien er riktig avrundet
+  til appens sifre (10), men ligger under √2; retting krever at visningen kjenner definisjonsmengden.
