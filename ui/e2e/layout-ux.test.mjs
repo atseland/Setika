@@ -302,10 +302,9 @@ describe("Layout og navigasjon", () => {
     const toggle = () => t.page.getByRole("button", { name: "Matematisk tastatur", exact: true });
     await t.press(toggle());
     await keyboard().waitFor();
-    // Valget om å ha det framme gjelder også neste gang.
+    // Valget om å ha det framme gjelder også neste gang: inntastingen har fokus ved oppstart
+    // (E103), så tastaturet står framme med en gang.
     await t.reload();
-    assert.equal(await keyboard().count(), 0);
-    await input().click();
     await keyboard().waitFor();
     await t.press(t.page.getByRole("button", { name: "Lukk tastaturet" }));
     await t.reload();

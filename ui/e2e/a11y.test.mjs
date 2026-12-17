@@ -71,9 +71,21 @@ function keyboardTests() {
   });
 
   it("har en hopplenke til inntastingen som første stopp", async () => {
-    // En side som nettopp er åpnet: harnessen har klikket på CAS, og Tab ville fortsatt derfra.
+    // En side som nettopp er åpnet, starter med fokus i inntastingen (E103).
     await t.reload();
-    await press(TAB);
+    await focusIs(/^CAS-inntasting for rad 1$/, "inntastingsfeltet ved oppstart");
+    // Hopplenken er første stopp i tabulatorrekkefølgen: ingen annen kontroll står foran den.
+    const first = await t.page.evaluate(() => {
+      const link = document.querySelector(".skip-link");
+      const stops = document.querySelectorAll(
+        'a[href], button, input, select, textarea, math-field, [tabindex]:not([tabindex="-1"])',
+      );
+      return [...stops].every(
+        (e) => e === link || !(e.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING),
+      );
+    });
+    assert.ok(first, "hopplenken står først");
+    await t.page.locator(".skip-link").focus();
     await focusIs(/^Hopp til inntastingen$/, "hopplenken");
     assert.ok((await t.page.locator(".skip-link").boundingBox()).y >= 0, "synlig med fokus");
     await press("Enter");
