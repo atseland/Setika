@@ -42,6 +42,39 @@ impl RunningSum {
     }
 }
 
+/// Like tall i lister og typetall, med toleranse for avrundingsstøy. To hele tall som `f64` har
+/// eksakt (opp til 2^53), er like bare når de er det samme tallet: `1000000000000` og
+/// `1000000000001` er to verdier (E62). Felles for `Typetall` og `Unik` i CAS og regnearket.
+#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
+pub fn same_value(a: f64, b: f64) -> bool {
+    const EXACT: f64 = 9_007_199_254_740_992.0;
+    let whole = |v: f64| v.fract() == 0.0 && v.abs() <= EXACT;
+    a == b || (!(whole(a) && whole(b)) && (a - b).abs() <= 1e-12 * a.abs().max(b.abs()))
+}
+
+/// Typetallene i `values`: for hver verdi som forekommer flest ganger, indeksen til første ledd med
+/// verdien, i stigende rekkefølge etter verdi. Leddene grupperes i rekkefølgen de står, hvert mot
+/// den første verdien i en gruppe ([`same_value`]). Har flere like mange forekomster, er alle
+/// typetall. Forekommer alle de ulike verdiene like ofte (og det er mer enn én), er det ingen
+/// typetall, og svaret er tomt; én verdi alene er sitt eget typetall. En tom liste har ingen.
+/// `Typetall` i CAS og regnearket bruker begge denne (E62 (1)).
+pub fn mode_groups(values: &[f64]) -> Vec<usize> {
+    let mut groups: Vec<(f64, usize, usize)> = Vec::new();
+    for (i, &v) in values.iter().enumerate() {
+        match groups.iter_mut().find(|(w, ..)| same_value(*w, v)) {
+            Some(group) => group.1 += 1,
+            None => groups.push((v, 1, i)),
+        }
+    }
+    let most = groups.iter().map(|g| g.1).max().unwrap_or(0);
+    if groups.len() > 1 && groups.iter().all(|g| g.1 == most) {
+        return Vec::new();
+    }
+    groups.retain(|g| g.1 == most);
+    groups.sort_by(|a, b| a.0.total_cmp(&b.0));
+    groups.into_iter().map(|g| g.2).collect()
+}
+
 /// Summen (Neumaier-kompensert). Tomt datasett gir 0.
 pub fn sum(data: &[f64]) -> f64 {
     let mut running = RunningSum::default();
