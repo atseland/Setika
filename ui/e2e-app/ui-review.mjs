@@ -436,6 +436,16 @@ try {
         await press("Escape");
       });
     }
+    // En meny med et valgt verktøy: haken står etter navnet (T23).
+    await step("45-meny-linje-valgt", async () => {
+      await clickX('//button[@aria-label="Flere varianter for Linje"]');
+      await clickX('//*[@role="menuitemradio"][normalize-space()="Normal"]');
+      await clickX('//button[@aria-label="Flere varianter for Linje"]');
+      await until("menyen", () => b.execute(() => !!document.querySelector('[role="menu"]')));
+      await b.pause(300);
+      await shot("45-meny-linje-valgt");
+      await press("Escape");
+    });
   } else if (!extra) {
     await step("cas-tom", async () => {
       await settle();
