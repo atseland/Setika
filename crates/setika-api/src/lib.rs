@@ -29,7 +29,7 @@ pub use assignments::delivery::{
 };
 pub use custom_tools::{Candidate, InputInfo, Scope as ToolScope, ToolInfo, ToolShelves};
 pub use panels::python::{
-    OUTPUT_EDGE, OUTPUT_SHOWN_WHOLE, OutputClip, PythonProgramDto, PythonRunState,
+    OUTPUT_EDGE, OUTPUT_SHOWN_WHOLE, OutputClip, PythonProgramDto, PythonRunSaved, PythonRunState,
 };
 pub use render::animate::{
     Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress,

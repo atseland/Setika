@@ -42,8 +42,22 @@ pub struct PythonCode {
 #[serde(rename_all = "camelCase")]
 pub struct PythonProgramDto {
     pub text: String,
+    /// Programmet i økten, som en kjøring tar med seg (`PythonRunInput::program`); `None` uten
+    /// program.
+    pub id: Option<u32>,
     #[serde(flatten)]
     pub run: PythonRunState,
+}
+
+/// Kjøringen er lagret: tilstanden, og deloppgaven programmet står under nå (`None`: uten
+/// deloppgave). Bokstaven er en annen enn den kjøringen startet på når deloppgaven har fått nytt
+/// navn mens programmet kjørte (E60).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PythonRunSaved {
+    #[serde(flatten)]
+    pub run: PythonRunState,
+    pub letter: Option<String>,
 }
 
 /// Hva som er lagret fra siste kjøring, uten selve utskriften.
@@ -83,6 +97,10 @@ pub struct PythonRunInput {
     /// Figurene og turtle-tegningen kjøringen laget, i den rekkefølgen de ble laget.
     #[serde(default)]
     pub images: Vec<PythonImageInput>,
+    /// Programmet kjøringen startet fra (`PythonProgramDto::id`). Har deloppgaven fått nytt navn
+    /// mens programmet kjørte, finnes det her; uten id gjelder `letter`.
+    #[serde(default)]
+    pub program: Option<u32>,
 }
 
 /// Utskrift som ikke fyller mer enn dette, vises hel (docs/besvarelse.md, B22 A5).
@@ -204,6 +222,7 @@ impl Session {
         let program = self.frame.python.get(&program_key(letter)?);
         Ok(PythonProgramDto {
             text: program.map(|p| p.text.clone()).unwrap_or_default(),
+            id: program.map(|p| p.id.0),
             run: run_state(program),
         })
     }
@@ -261,8 +280,17 @@ impl Session {
     /// PNG), lagres ingenting av den, og forrige lagrede kjøring gjøres utdatert: den hører ikke
     /// lenger til noen kode som kan kjøres på nytt, og ville ellers stått i besvarelsen som om den
     /// var fersk.
-    pub fn python_set_run(&mut self, input: PythonRunInput) -> Result<PythonRunState, Message> {
-        let key = program_key(input.letter.as_deref())?;
+    pub fn python_set_run(&mut self, input: PythonRunInput) -> Result<PythonRunSaved, Message> {
+        let mut key = program_key(input.letter.as_deref())?;
+        // Programmet kjøringen startet fra, der det står nå (nytt navn på deloppgaven, E60). Er
+        // det borte (tømt, eller deloppgaven slettet), kastes kjøringen som før.
+        if let Some(id) = input.program {
+            let found = self.frame.python.iter().find(|(_, p)| p.id.0 == id);
+            match found {
+                Some((at, _)) => key = at.clone(),
+                None => return Err(msg!("python.programGone")),
+            }
+        }
         let (output, images) = match checked_run(&input) {
             Ok(images) => (input.output, images),
             Err(refusal) => {
@@ -293,7 +321,8 @@ impl Session {
                 self.frame_revision += 1;
             }
         }
-        Ok(run_state(self.frame.python.get(&key)))
+        let letter = (!key.is_empty()).then(|| key.clone());
+        Ok(PythonRunSaved { run: run_state(self.frame.python.get(&key)), letter })
     }
 
     /// Gjør kjøringen som er lagret under `key` utdatert (det er ikke koden som står nå som ga

@@ -1147,7 +1147,7 @@
   "python.subtask.none": "Ingen deloppgåve",
   "python.run.outdated": "Koden er endra etter siste køyring",
   "python.runNotStored": "Utskrifta er ikkje lagra i dokumentet: {reason}",
-  "python.runProgramGone": "Utskrifta blei ikkje lagra: programmet er borte eller flytta.",
+  "python.runProgramGone": "Utskrifta blei ikkje lagra: programmet er borte.",
   "python.program": "Program",
   "python.program.open": "Opne .py …",
   "python.program.export": "Eksporter som .py …",

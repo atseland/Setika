@@ -672,6 +672,7 @@
   "error.file.tooManyTasks": "{count} oppgåver, høgst {max}",
   "error.file.pythonBadName": "Python-filnamnet «{name}» kan ikkje brukast",
   "error.file.pythonNotText": "Python-fila «{name}» er ikkje tekst (UTF-8)",
+  "error.python.programGone": "Programmet er ikkje i dokumentet lenger",
   "error.python.noSeries": "Ingen seriar å sende til grafikken",
   "error.python.tooManySeries": "For mange seriar: høgst {max} om gongen",
   "error.python.emptySeries": "Serie {number} har ingen endelege punkt",

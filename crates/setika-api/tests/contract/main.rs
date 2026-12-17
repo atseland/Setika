@@ -100,6 +100,7 @@ const TYPES: &[Entry] = &[
     out("setika-api/src/panels/sheet/files.rs", "CsvImport", "CsvImport"),
     out(PYTHON, "PythonProgramDto", "PythonProgramDto"),
     out(PYTHON, "PythonRunState", "PythonRunState"),
+    out(PYTHON, "PythonRunSaved", "PythonRunSaved"),
     out(PYTHON, "OutputClip", "OutputClip"),
     out(PYTHON, "PythonImageData", "PythonImageData"),
     input(PYTHON, "PythonImageInput", "PythonImageInput"),

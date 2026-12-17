@@ -129,7 +129,8 @@ const ASK = 'n = input("n? ")\nprint("fikk", n)';
 const outputOf = async (letter) =>
   (await app.rpc("answer_view")).python.find((p) => p.letter === letter)?.output?.head;
 
-test("nytt navn mens programmet venter på input(): utskriften lagres ikke under en annen bokstav, og eleven får beskjed", async () => {
+// E60: programmet har en id i økten som følger det til det nye navnet.
+test("nytt navn mens programmet venter på input(): utskriften lagres under det nye navnet, og panelet følger programmet", async () => {
   await picker().selectOption("a");
   await app.setCode(ASK);
   await app.until(async () => (await stored("a")).text !== "", "koden er lagret");
@@ -139,12 +140,19 @@ test("nytt navn mens programmet venter på input(): utskriften lagres ikke under
   await app.answerField().fill("7");
   await app.answerField().press("Enter");
   await app.finished();
-  await page()
-    .locator(".toast")
-    .filter({ hasText: /programmet er borte eller flyttet/ })
-    .waitFor();
-  assert.equal((await stored("b")).ran, false);
+  await app.until(async () => (await stored("b")).ran, "utskriften lagret under b");
+  await app.rpc("answer_attachments", { python: true });
+  assert.deepEqual(await outputOf("b"), ["n? 7", "fikk 7"]);
   assert.equal((await stored("a")).text, "");
+  await app.until(async () => (await picker().inputValue()) === "b", "panelet viser b");
+  await app.idle();
+  assert.equal(
+    await page()
+      .locator(".toast")
+      .filter({ hasText: /programmet er borte/ })
+      .count(),
+    0,
+  );
 });
 
 test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke utskriften til a)", async () => {
@@ -172,7 +180,7 @@ test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke 
   await app.finished();
   await page()
     .locator(".toast")
-    .filter({ hasText: /programmet er borte eller flyttet/ })
+    .filter({ hasText: /programmet er borte/ })
     .waitFor();
   assert.deepEqual(await outputOf("a"), ["n? 1", "fikk 1"]);
   assert.equal((await stored("b")).ran, false);

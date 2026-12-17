@@ -113,7 +113,7 @@ fn images_follow_the_run_through_save_open_and_a_new_run() {
     assert!(program(&delivered(&mut host), Some("b")).images.is_empty());
     let state =
         run(&mut host, Some("b"), "plt.show()", "", &[image(11, "Figur 1"), image(12, "Figur 2")]);
-    assert_eq!(state, json!({ "ran": true, "outdated": false }));
+    assert_eq!(state, json!({ "ran": true, "outdated": false, "letter": "b" }));
     let v = delivered(&mut host);
     let b = program(&v, Some("b"));
     // I den rekkefølgen de ble laget; størrelsen er lest ut av PNG-en.

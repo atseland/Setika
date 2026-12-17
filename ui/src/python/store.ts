@@ -19,8 +19,13 @@ const arg = (letter: Letter) => (letter === "" ? null : letter);
 const api = {
   code: (letter: Letter) => call("python_code", { letter: arg(letter) }),
   setCode: (letter: Letter, text: string) => call("python_set_code", { letter: arg(letter), text }),
-  setRun: (letter: Letter, code: string, output: string, images: PythonImageInput[]) =>
-    call("python_set_run", { letter: arg(letter), code, output, images }),
+  setRun: (
+    letter: Letter,
+    program: number | null,
+    code: string,
+    output: string,
+    images: PythonImageInput[],
+  ) => call("python_set_run", { letter: arg(letter), program, code, output, images }),
   open: () => call("python_open_file"),
   exportFile: (name: string, text: string) => call("python_export_file", { name, text }),
   saveBytes: (name: string, base64: string) => call("python_save_bytes", { name, base64 }),
@@ -111,6 +116,16 @@ export async function pythonSaved(): Promise<void> {
   if (rejected) throw rejected.reason;
 }
 
+/**
+ * Programmet i økten under `letter`, når det som er bedt lagret, er lagret; `null` uten program.
+ * En kjøring tar det med, så utskriften lagres der programmet står når kjøringen er ferdig, også
+ * når deloppgaven har fått nytt navn mens programmet ventet på `input()` (E60).
+ */
+export async function programAt(letter: Letter): Promise<number | null> {
+  await send.idle();
+  return (await api.code(letter)).id;
+}
+
 /** Et bilde fra en kjøring: figuren eller sluttbildet av turtle-tegningen, med beskrivelsen en
  * skjermleser leser opp. */
 export interface RunImage {
@@ -148,25 +163,27 @@ export function trackRunSave<T>(work: () => Promise<T>): Promise<T> {
  * merket som utdatert, og `loadPython` gir den nye tilstanden. */
 export async function savePythonRun(
   letter: Letter,
+  program: number | null,
   code: string,
   output: string,
   images: RunImage[],
-): Promise<RunState> {
+): Promise<{ state: RunState; letter: Letter }> {
   await send.idle();
   const encoded = await Promise.all(
     images.map(async ({ png, alt }) => ({ base64: toBase64(await bytesOf(png)), alt })),
   );
-  let state: RunState;
+  let saved: Awaited<ReturnType<typeof api.setRun>>;
   try {
-    state = await api.setRun(letter, code, output, encoded);
+    saved = await api.setRun(letter, program, code, output, encoded);
   } catch (reason) {
     // Rust har merket forrige kjøring som utdatert; besvarelsen skal vise det.
     await refresh().catch(logError);
     throw reason;
   }
+  const state = { ran: saved.ran, outdated: saved.outdated };
   latest = state;
   await refresh();
-  return state;
+  return { state, letter: saved.letter ?? "" };
 }
 
 // Lagring, åpning og lukking venter på det som er sendt; et nytt dokument kaster det som står i kø.

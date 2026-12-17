@@ -1147,7 +1147,7 @@
   "python.subtask.none": "No subtask",
   "python.run.outdated": "The code was changed after the last run",
   "python.runNotStored": "The output is not stored in the document: {reason}",
-  "python.runProgramGone": "The output was not saved: the program is gone or has moved.",
+  "python.runProgramGone": "The output was not saved: the program is gone.",
   "python.program": "Program",
   "python.program.open": "Open .py …",
   "python.program.export": "Export as .py …",
