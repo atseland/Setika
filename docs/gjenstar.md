@@ -44,6 +44,7 @@ rettingen er sjekket der brukeren så feilen.
 | T16 | En knapp med nedtrekksmeny skal lukke menyen når en klikker på den igjen (veksle åpen/lukket). Gjelder alle slike knapper. | Appen, verktøylinja og andre knapper med nedtrekksmeny | Åpen. |
 | T17 | Ikonknappene til høyre i verktøylinja (visningsknappene ved «Alle verktøy»: tabell, linje, liste, grafikk) viser ingen beskrivelse når musa holdes over dem. De trenger et verktøytips, og knapper som bare er ikon, bør ha det overalt, også ved tastaturfokus (agentens tillegg). | Appen, verktøylinja (høyre side) | Åpen. |
 | T18 | «Besvarelse» og «Forhåndsvis PDF» er i praksis duplikater og skal bli én visning som heter «Besvarelse». Den ser ut som PDF-en blir, men er ikke en PDF: eleven redigerer direkte i den, slik som i dagens besvarelsesvisning (brukerens ønske 2026-12-17). Større endring. | Appen, oppgavelinja (Besvarelse, Arbeid, Forhåndsvis PDF) | Åpen. |
+| T19 | Knappen for verditabell (tabellikonet til høyre i verktøylinja) skal vise og skjule verditabellen. Når tabellen vises, har knappen bakgrunn (valgt tilstand); når den er skjult, ingen bakgrunn. | Appen, verktøylinja (verditabell-knappen) | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
