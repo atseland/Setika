@@ -1063,17 +1063,20 @@ fn list_command_templates_put_the_options_after_a_semicolon() {
 }
 
 /// T2: forslagslisten viser bare navnet; F1 og infoknappen åpner kommandohjelpen med `id`. Hvert
-/// forslag som er en kommando, funksjon eller konstant, har en side der, på alle språk.
+/// forslag som er en kommando, funksjon eller konstant, har en side der, på alle språk. Søket går
+/// på hvert navn i registeret, så listen (som kuttes) får med alle.
 #[test]
 fn every_documented_suggestion_opens_its_help() {
     let s = session();
+    let words: BTreeSet<&str> = entries().flat_map(Entry::all_names).collect();
     for language in [Language::Nb, Language::Nn, Language::En] {
         for field in Field::EVERY {
             let context = CompletionContext { field, language, force: true, ..Default::default() };
-            let shown: Vec<Suggestion> = ('A'..='Z')
-                .chain('a'..='z')
-                .flat_map(|c| {
-                    let text = if field == Field::Sheet { format!("={c}") } else { c.to_string() };
+            let shown: Vec<Suggestion> = words
+                .iter()
+                .flat_map(|word| {
+                    let text =
+                        if field == Field::Sheet { format!("={word}") } else { (*word).to_owned() };
                     at_end(&s, &text, &context).suggestions
                 })
                 .collect();
