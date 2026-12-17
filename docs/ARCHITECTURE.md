@@ -1014,6 +1014,16 @@ så lagring, angring og navnebytte følger med.
   `Vendepunkt`) er fjernet: definisjonsmengden hører til funksjonen. Skrives den, gir CAS-raden
   feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
   fortsatt sine intervaller.
+- **Tegnegrense for smale topper (E91, PL godtok 2026-12-17).** `setika_num::sample` prøver
+  grafen på et rutenett på 2 piksler med to prøver utenfor rutenettet (`PROBE`), så hullene er
+  høyst omtrent 0,5 piksel. En topp som ligger helt i et hull, kan ikke ses av noen punktvis
+  prøving: halene til `exp(-a(x - c)^2)` er 0 i flyttall der. Målt med 800 piksler over 20
+  enheter og 40 plasseringer per bredde (tapt = toppen tegnes mer enn én piksel for lav):
+  `exp(-a(x - c)^2)` taper 2 av 40 ved a = 10⁵ (0,2 piksler bred), 22 av 40 ved 3·10⁵ og 34 av 40
+  ved 10⁶; `1/(a(x - c)^2 + 1)` taper 2, 6 og 19 av 40. Prøver på alle dybder
+  ville gitt dobbelt så mange evalueringer for tette kurver og hjalp lite for de gaussiske toppene,
+  og motorens ekstremalpunkter som faste prøver ville gjort hvert bilde tregt (svaret huskes
+  bare under én omregning). `Ekstremalpunkt(f)` finner toppen uansett.
 
 ## Tall, vinkler og resultatform
 
