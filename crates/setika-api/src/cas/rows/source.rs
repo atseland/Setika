@@ -16,7 +16,7 @@ use setika_expr::commands::{self, Op};
 use setika_expr::msg;
 use setika_expr::{BinaryOp, Expr};
 use setika_geo::symbolic;
-use setika_geo::{Construction, Dimension, GeoError};
+use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
 use std::collections::{BTreeSet, HashMap};
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
@@ -226,7 +226,8 @@ pub(crate) fn graphics_source(
 }
 
 /// [`graphics_source`] uten å gå gjennom radene over, når raden ikke leser noe av det de gir:
-/// ingen `$n` og ingen navn de definerer. Da trengs bare navnene `above` husker.
+/// ingen `$n`, og ingen navn de definerer, bortsett fra objekter de viser ([`followed`]). Da
+/// trengs bare navnene `above` husker.
 pub(crate) fn graphics_source_over(
     above: Option<&Above>,
     rows: &[Row],
@@ -248,7 +249,10 @@ pub(crate) fn graphics_source_with(
     let alone = known.filter(|locals| {
         let Some(saved) = rows.get(row - 1) else { return false };
         parse_row(saved, row, c, locals).map_or(true, |(expr, refs)| {
-            refs.is_empty() && names_in(&expr).iter().all(|n| !locals.contains_key(n))
+            refs.is_empty()
+                && names_in(&expr)
+                    .iter()
+                    .all(|n| !locals.contains_key(n) || followed(rows, c, locals, n))
         })
     });
     let Some(locals) = alone else { return graphics_source(rows, row, c) };
@@ -256,6 +260,17 @@ pub(crate) fn graphics_source_with(
     let found = sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))));
     debug_assert_eq!(found, graphics_source(rows, row, c), "kilden til rad {row} uten radene over");
     found
+}
+
+/// Står navnet for objektet raden som definerer det, viser? Da gir gjennomgangen det ingen kilde
+/// ([`source_of`] med `live`), og radene under binder seg til objektet, så en rad som leser
+/// det, trenger ikke radene over (E10). En kurve gir en kilde også da.
+fn followed(rows: &[Row], c: &Construction, locals: &Locals, name: &str) -> bool {
+    let at = locals.defined_at(name).and_then(|at| rows.get(at.checked_sub(1)?));
+    at.is_some_and(|r| r.shows(c, name))
+        && c.find(name)
+            .and_then(|id| c.get(id))
+            .is_some_and(|o| !matches!(o.kind, ObjectKind::Curve | ObjectKind::Curve3))
 }
 
 /// [`graphics_source`] for rad 1 til `last` (fra 1), i én gjennomgang: det en rad gir radene
