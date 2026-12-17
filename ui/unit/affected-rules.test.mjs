@@ -47,6 +47,10 @@ describe("affected-rules", () => {
       "crates/setika-cas/src/solve.rs",
       "crates/setika-api/src/solve_note.rs",
       "crates/setika-api/src/cas/rows/run.rs",
+      "crates/setika-geo/src/lists.rs",
+      "crates/setika-geo/src/symbolic/evaluator.rs",
+      "crates/setika-geo/src/construction/state.rs",
+      "crates/setika-api/src/commands.rs",
       "ui/src/i18n/errors/nb.json",
       "ui/src/space/scene.ts",
     ])

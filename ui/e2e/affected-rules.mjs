@@ -92,8 +92,10 @@ export const rules = [
 export const APP_PATHS = [
   /^src-tauri\//,
   /^ui\/e2e-app\/(?!linux\/|windows\/)/,
-  /^crates\/setika-(cas|expr|num)\/src\//,
-  /^crates\/setika-api\/src\/(cas\/|solve_note\.rs$|result\.rs$|format\.rs$)/,
+  // Motorene bak CAS-radenes svar. setika-geo gir svar på mange måter (lister, `symbolic/`, mål,
+  // konstruksjoner og vinkler i radene), så hele crates sin `src/` er med.
+  /^crates\/setika-(cas|expr|num|geo)\/src\//,
+  /^crates\/setika-api\/src\/(cas\/|commands\.rs$|object\.rs$|solve_note\.rs$|result\.rs$|format\.rs$)/,
   /^ui\/src\/i18n\/(errors\/)?(nb|nn|en)\.json$/,
   /^crates\/setika-space\/|^crates\/setika-api\/src\/render\/space|^ui\/src\/space\//,
 ];
