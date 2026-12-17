@@ -466,9 +466,9 @@ fn roots_next_to_irrational_domain_edges() {
         .trim_end_matches('}')
         .parse::<f64>()
         .unwrap_or_else(|_| panic!("{answer}"));
-    // Roten ligger 1e-12 fra kanten, så svaret med 12 siffer er kanten selv, ikke et nullpunkt
-    // på den andre siden av den.
-    assert!((x - 2.0_f64.sqrt()).abs() < 1e-10, "{answer}");
+    // Roten ligger 1e-12 fra kanten. Svaret er rundet mot innsiden med appens ti siffer (E59 F6),
+    // så det ligger i definisjonsmengden og ikke på den andre siden av kanten.
+    assert!(x > 2.0_f64.sqrt() && x - 2.0_f64.sqrt() < 1e-9, "{answer}");
     no_answer(&["Løs(ln(x^2-2)+27+x=0,0<=x<=1.4; x)"]);
 }
 

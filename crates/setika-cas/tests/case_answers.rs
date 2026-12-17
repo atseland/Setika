@@ -212,3 +212,12 @@ fn identities_keep_exceptions_that_cannot_be_listed() {
     assert_eq!(text("Løs((x^2 - a^2)/(x - a) = x + a; x)"), "{x ∈ ℝ når x ≠ a}");
     assert_eq!(text("Løs(a x = a x; x)"), "{x ∈ ℝ}");
 }
+
+/// E59 F6: en rot like ved en kant av definisjonsmengden avrundes mot innsiden, så tallet som
+/// vises ligger i mengden (`x² − 2 > 0`).
+#[test]
+fn a_root_next_to_the_domain_edge_is_rounded_inwards() {
+    assert_eq!(text("Løs(ln(x^2 - 2) + 27 + x = 0, 0 <= x <= 3; x)"), "x = 1.414213563");
+    let all = text("Løs(ln(x^2 - 2) + 27 + x = 0; x)");
+    assert!(all.contains("x = -1.414213563") && all.contains("x = 1.414213563"), "{all}");
+}

@@ -107,6 +107,65 @@ fn alone(rest: &[Expr], wrong: Wrong) -> Result<()> {
 /// `Løs(likning)`, `Løs(likning; variabel)` og eventuelle antakelser eller et intervall etter det.
 /// Finner den eksakte veien ikke svar, søkes det numerisk (se [`numeric_fallback`]).
 fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let found = solve_rows(command, first, rest, wrong)?;
+    Ok(rounded_inside(first, found))
+}
+
+/// Sifrene appen viser et tallsvar med (`engine::DIGITS` i setika-api).
+const SHOWN_DIGITS: i32 = 10;
+
+/// E59 F6: en rot like ved en kant av definisjonsmengden (`ln(x² − 2)` nær `√2`) kan avrundes ut
+/// av mengden. Da står tallet avrundet mot innsiden, med like mange siffer som appen viser.
+fn rounded_inside(question: &Expr, found: Expr) -> Expr {
+    let equations: Vec<&Expr> = match question {
+        Expr::List(items) => items.iter().filter(|e| matches!(e, Expr::Equation { .. })).collect(),
+        Expr::Equation { .. } => vec![question],
+        _ => return found,
+    };
+    let [Expr::Equation { lhs, rhs }] = equations.as_slice() else { return found };
+    let both = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+    let inside = |var: &str, v: f64| {
+        decimal::decimal_expr(v, 17)
+            .is_ok_and(|at| crate::in_domain(&both, var, &at).unwrap_or(true))
+    };
+    fn walk(e: &Expr, inside: &dyn Fn(&str, f64) -> bool) -> Expr {
+        if let Expr::Equation { lhs, rhs } = e
+            && let Expr::Symbol(var) = &**lhs
+            && let Some(v) = decimal_value(rhs)
+        {
+            let shown = setika_expr::format::round_significant(v, SHOWN_DIGITS as u8);
+            // Roten oppfyller likningen, så den ligger i mengden, selv når tallet med tolv siffer
+            // fra løseren ikke gjør det. Blir tallet et heltall (en pol i `1`), viser appen alle
+            // sifrene i stedet (E58 (3)).
+            if shown.fract() != 0.0 && !inside(var, shown) {
+                let step = 10f64.powi(v.abs().log10().floor() as i32 + 1 - SHOWN_DIGITS);
+                let nearest = [shown + step, shown - step]
+                    .into_iter()
+                    .filter(|w| inside(var, *w))
+                    .min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()));
+                if let Some(w) = nearest
+                    && let Ok(value) = decimal::decimal_expr(w, SHOWN_DIGITS as u8)
+                {
+                    return Expr::equation((**lhs).clone(), value);
+                }
+            }
+            return e.clone();
+        }
+        e.map_children(|c| walk(c, inside))
+    }
+    walk(&found, &inside)
+}
+
+/// Et desimaltall, også med minus foran.
+fn decimal_value(e: &Expr) -> Option<f64> {
+    match e {
+        Expr::Number(n @ setika_expr::Number::Decimal { .. }) => Some(n.to_f64()),
+        Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => decimal_value(expr).map(|v| -v),
+        _ => None,
+    }
+}
+
+fn solve_rows(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (stripped, conditions) = lift_conditions(first);
     if !conditions.is_empty() {
         // `Når(verdi, betingelse)` fra en rekke eller en funksjon med definisjonsmengde: verdien
@@ -123,7 +182,7 @@ fn solve(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<
                 Expr::List(items)
             }
         };
-        return solve(command, &combined, rest, wrong);
+        return solve_rows(command, &combined, rest, wrong);
     }
     // `Løs(f(x) = 16)` med `f` definert på en mengde: likningen kommer med mengdens ulikheter,
     // som om de var skrevet etter variabelen.
