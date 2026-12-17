@@ -272,14 +272,18 @@ impl Session {
         };
         if let Some(program) = self.frame.python.get_mut(&key) {
             // Felt fra en nyere filversjon i den forrige kjøringen blir med, og for hvert bilde
-            // som har samme innhold som et bilde der.
+            // som har samme innhold som et bilde der. Like bilder parres i rekkefølge, så hvert
+            // gamle bilde gir feltene sine til ett nytt (E60 F8).
             let before = program.run.as_ref();
             let unknown = before.map(|run| run.unknown.clone()).unwrap_or_default();
+            let old = before.map_or(&[][..], |run| &run.images[..]);
+            let mut used = vec![false; old.len()];
             let mut images = images;
             for image in &mut images {
-                let same = before.and_then(|run| run.images.iter().find(|old| old.id == image.id));
-                if let Some(old) = same {
-                    image.unknown = old.unknown.clone();
+                let same = old.iter().enumerate().find(|(n, o)| !used[*n] && o.id == image.id);
+                if let Some((n, o)) = same {
+                    used[n] = true;
+                    image.unknown = o.unknown.clone();
                 }
             }
             let run =

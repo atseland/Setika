@@ -31,6 +31,8 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   `Host::recover(false)` (`storage/host.rs`, `fil` sin fil, avtalt via PL), og `RecoveryDialog` spør `recoverable()`
   igjen. Tester: `files::declining_one_backup_offers_the_next_and_then_autosaves_again` og `app.test.mjs` (feiler uten
   UI-rettingen). Kommentarene om `forgetLaunchedFile` beskriver nå `fil` sin oppførsel (d47d7fb3, E38 (22)).
+- E60 F8: like bilder i samme kjøring parres i rekkefølge med de gamle og beholder hvert sitt ukjente felt
+  (`panels/python.rs` `python_set_run`). Test `python_images::two_equal_images_keep_their_own_unknown_fields`.
 - InputError: rett-knappen godtar også `parse.spacedProduct` (etter ønske fra `cas2`, deres commit `1ea59e21`).
 
 ## Pågår
@@ -49,7 +51,13 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 - E80 rører filer utenfor eierlista: `panels/stats.rs`, `rpc.rs`, testene for
   formatet i `files.rs`, `file_compat.rs`, `probability_posts.rs` og `setika-doc/tests/format.rs` (3.12, «nyere» er nå
   3.13), og `docs/ARCHITECTURE.md`. `fil` må vite om 3.12-bumpen. `generated/dto.ts` er skrevet med `UPDATE_TS`.
-- Køen fra PL 2026-12-17: E36 (4) `transport.ts`, E60 F8 og nytt navn under `input()`, E36 (5) ikke-modal
+- E36 (4) er ikke gjort: velgeren startes i `saveToFile` i `web/engine.ts`, etter køen (`posts` i `raw`). En retting
+  må la `transport.ts` starte `pickSaveFile` før køen og gi håndtaket til `engine.ts`, og PL har sagt at jeg ikke skal
+  røre `engine.ts` nå.
+- E60, nytt navn under `input()`, er ikke gjort. `PythonPanel.tsx` (`components/python/`, ikke min fil) sjekker og lagrer
+  under bokstaven kjøringen startet på. Forslag: programmet får en id i økten som følger med ved omdøping
+  (`apply_rename`), panelet tar den med når kjøringen starter, og `python_set_run` finner programmet ut fra den.
+- Køen fra PL 2026-12-17: E36 (5) ikke-modal
   «Ble filen lagret?» i webappen (flett inn main etter `fil`, rør ikke `web/engine.ts`).
 - E40 (8) er verifisert uten kodeendring: med deloppgavemerker er feltet nederst fortsatt det siste CAS-feltet i DOM
   (én logg per panel). Testen ligger i `autocomplete.test.mjs`. Bare prøvd med deloppgavemerker.
