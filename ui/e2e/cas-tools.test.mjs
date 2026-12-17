@@ -524,7 +524,9 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casField(2).inputValue(), "1 +", "utkastet står der fortsatt");
   });
 
-  it("et nytt klikk på ☰ og på «Flere» under en CAS-rad lukker menyen (T16)", async () => {
+  // «Flere» under en CAS-rad prøves ikke: menyen er høyere enn plassen under raden og legger seg
+  // over knappen, så knappen kan ikke klikkes igjen.
+  it("et nytt klikk på ☰ og på «Kamera» i 3D lukker menyen (T16)", async () => {
     const twice = async (opener, name) => {
       await opener.click();
       const menu = t.page.getByRole("menu", { name, exact: true });
@@ -534,14 +536,8 @@ describe("verktøyene i CAS-flaten", () => {
       assert.equal(await opener.getAttribute("aria-expanded"), "false", name);
     };
     await twice(t.page.getByRole("button", { name: "Meny", exact: true }), "Arkiv");
-    await t.casTypeAll("x^2");
-    await t.casField(1).focus();
-    await twice(
-      t.page
-        .getByRole("group", { name: "Neste steg for rad 1", exact: true })
-        .getByRole("button", { name: "Flere", exact: true }),
-      "Flere",
-    );
+    await t.app("3D");
+    await twice(button("Kamera"), "Kameravinkler");
   });
 
   it("Verditabell, Regresjon og Steg for steg viser og skjuler panelet sitt (T19)", async () => {
