@@ -110,13 +110,16 @@ pub(super) fn pass(
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
+    let __ta = std::time::Instant::now();
     let figure_definitions = engine::definitions(c);
+    let __tb = std::time::Instant::now();
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
     let mut parameters = Definitions::new();
     let mut sequential = figure_definitions.clone();
     sequential.retain(|name, _| !locals.is_below(name));
+    let __tc = std::time::Instant::now();
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
     // hva et radlokalt navn bygger på.
     let mut marks: Vec<BTreeSet<String>> = Vec::new();
@@ -733,7 +736,15 @@ pub(super) fn pass(
         }));
     }
     if std::env::var_os("SETIKA_TID").is_some() {
-        eprintln!("pass: før {:?} løkke {:?} omregnet {}", __t1 - __t0, __t1.elapsed(), __redone);
+        eprintln!(
+            "pass: før {:?} (start {:?} defs {:?} seq {:?}) løkke {:?} omregnet {}",
+            __t1 - __t0,
+            __ta - __t0,
+            __tb - __ta,
+            __tc - __tb,
+            __t1.elapsed(),
+            __redone
+        );
     }
     let owned = locals.owned.clone();
     let seen = before_last.map(|before| (before, locals, corrected_from));
