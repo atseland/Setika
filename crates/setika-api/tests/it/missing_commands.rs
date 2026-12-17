@@ -70,7 +70,7 @@ fn the_domain_of_the_function_is_respected() {
 #[test]
 fn asymptote_errors_are_codes() {
     all(&[
-        (&["Asymptote(tan(x))"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(x/sin(x))"], "ERR cas.asymptotePeriodic"),
         (&["Asymptote(1/x; x, 2)"], "ERR cas.usage"),
     ]);
 }
@@ -231,6 +231,31 @@ fn periodic_asymptotes_inside_a_bounded_domain() {
         (&["f(x) := cot(x), 1 <= x <= 4", "Asymptote(f)"], "x = π"),
         (&["f(x) := tan(x), 0 <= x <= 1", "Asymptote(f)"], "{}"),
         (&["f(x) := tan(x), x >= 0", "Asymptote(f)"], "ERR cas.asymptotePeriodic"),
-        (&["Asymptote(tan(x))"], "ERR cas.asymptotePeriodic"),
+    ]);
+}
+
+/// E62 (2): uten avgrenset definisjonsmengde er polene en familie med heltallsparameter. Hevede
+/// poler (`tan(x)·cos(x)`) er ingen asymptoter, og et blandet tilfelle (`x/sin(x)`, hevet i 0)
+/// gir fortsatt feilen.
+#[test]
+fn periodic_asymptotes_are_families() {
+    all(&[
+        (&["Asymptote(tan(x))"], "x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(1/cos(2x))"], "x = π/4 + k·π/2 (k ∈ ℤ)"),
+        (&["Asymptote(1/(1 + sin(x)))"], "x = -π/2 + k·2π (k ∈ ℤ)"),
+        (&["Asymptote(tan(x) + 1/x)"], "x = 0 ∨ x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(tan(x)*cos(x))"], "{}"),
+        (&["Asymptote(1/(x + sin(x)))"], "{x = 0, y = 0}"),
+    ]);
+}
+
+/// Et tall delt på en nevner med dobbel rot går mot ∞ med fortegnet fra den første deriverte som
+/// ikke er null; før ga det «ingen grense» (E62 (2)).
+#[test]
+fn a_double_pole_has_a_signed_infinite_limit() {
+    all(&[
+        (&["Grense(1/(1 + sin(x)); x, -π/2)"], "∞"),
+        (&["Grense(-1/(1 - cos(x)); x, 0)"], "-∞"),
+        (&["Grense(1/x; x, 0)"], "ERR cas.noLimit"),
     ]);
 }

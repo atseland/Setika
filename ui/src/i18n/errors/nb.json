@@ -147,7 +147,7 @@
   "error.cas.matrixFactor": "Faktoren foran den ukjente må være en matrise eller et tall ulik 0.",
   "error.cas.singularUnknown": "Matrisen foran den ukjente er singulær, og likningen har uendelig mange løsninger. Løs totalmatrisen med Løs([[…]]) for å se dem.",
   "error.cas.matrixSystem": "Ulikheter og systemer av matrislikninger støttes ikke.",
-  "error.cas.asymptotePeriodic": "Asymptoter for tangens, cotangens, sekant og kosekant kan ikke finnes. Gi et avgrenset definisjonsområde.",
+  "error.cas.asymptotePeriodic": "De uendelig mange mulige asymptotene her kunne ikke avgjøres, fordi bare noen av dem er asymptoter. Gi et avgrenset definisjonsområde, for eksempel f(x) := …, 0 <= x <= 10.",
   "error.cas.asymptoteParameters": "«Asymptote» finner ikke asymptoter når funksjonen har ukjente tall, som «{name}». Gi tallet en verdi, eller finn den vannrette asymptoten med Grense(f(x); ∞).",
   "error.cas.asymptoteDomain": "Definisjonsområdet må skrives som grenser, for eksempel 0 <= x <= 5.",
   "error.cas.standardFormDigits": "Tallet har uendelig mange siffer. Oppgi antall siffer, for eksempel Standardform(1/3; 3).",

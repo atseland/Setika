@@ -15,8 +15,8 @@ use setika_expr::{BinaryOp, Constant, EmptyEnv, Expr, UnaryOp, eval_f64, msg};
 use crate::analysis::domain::given_domain;
 use crate::error::{CasError, Result, invalid, unsupported};
 
-/// Funksjoner som er uendelig mange ganger uendelig store: asymptotene deres er en familie, og
-/// den bygges ikke her. Et svar uten dem ville vært galt, så kallet gir en feil.
+/// Funksjoner som er uendelig mange ganger uendelig store: asymptotene deres er en familie
+/// (se [`periodic_families`]).
 const PERIODIC_POLES: [&str; 4] = ["tan", "cot", "sec", "csc"];
 
 pub(crate) fn asymptotes(f: &Expr, var: &str) -> Result<Expr> {
@@ -40,11 +40,16 @@ fn find(f: &Expr, var: &str) -> Result<Expr> {
     let (low, high) = given_ends(f, var)?;
     // Uendelig mange poler (`tan`) har ingen liste; en avgrenset definisjonsmengde har bare de i den.
     let range = low.zip(high);
-    if has_periodic_poles(body, var) && range.is_none() {
+    // Uten avgrenset mengde blir polene til `tan`, `cot`, `sec` og `csc` en familie
+    // `x = π/2 + kπ` (E62 (2)); de andre kandidatene leses som før.
+    let periodic = range.is_none() && has_periodic_poles(body, var);
+    if periodic && (low.is_some() || high.is_some()) {
         return unsupported(msg!("cas.asymptotePeriodic"));
     }
+    let (families, used) =
+        if periodic { periodic_families(body, var)? } else { (Vec::new(), Vec::new()) };
     let mut vertical = Vec::new();
-    for candidate in candidates(body, var, range)? {
+    for candidate in candidates(body, var, range, &used)? {
         let at = number(&candidate)?;
         let inside = low.is_none_or(|l| at >= l) && high.is_none_or(|h| at <= h);
         let right = inside && high.is_none_or(|h| at < h);
@@ -63,6 +68,7 @@ fn find(f: &Expr, var: &str) -> Result<Expr> {
     vertical.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut out: Vec<Expr> =
         vertical.into_iter().map(|(_, c)| Expr::equation(Expr::symbol(var), c)).collect();
+    out.extend(families);
     let infinity = || Expr::Constant(Constant::Infinity);
     let mut lines: Vec<Expr> = Vec::new();
     let ends = [(low.is_none(), Expr::negate(infinity())), (high.is_none(), infinity())];
@@ -109,15 +115,31 @@ fn mentions_call(e: &Expr, var: &str, names: &[&str]) -> bool {
     }
 }
 
+/// Har funksjonen uendelig mange mulige poler: `tan`, `cot`, `sec` eller `csc`, eller `sin` eller
+/// `cos` der funksjonen kan bli uendelig stor (`1/cos(2x)`)?
 fn has_periodic_poles(e: &Expr, var: &str) -> bool {
-    mentions_call(e, var, &PERIODIC_POLES)
+    let mut parts = Vec::new();
+    singular_parts(e, var, &mut parts);
+    mentions_call(e, var, &PERIODIC_POLES) || parts.iter().any(|p| periodic_part(p, var))
+}
+
+/// En del med `sin` eller `cos` av den variable, som kan være null i uendelig mange punkter
+/// (`cos(2x)`, `1 + sin(x)`).
+fn periodic_part(part: &Expr, var: &str) -> bool {
+    mentions_call(part, var, &["sin", "cos"])
 }
 
 /// Stedene funksjonen kan ha en loddrett asymptote: nullpunktene til nevnere, til grunntall med
 /// negativ eksponent og til argumentet i logaritmer, uten de som er like.
-fn candidates(body: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
+fn candidates(
+    body: &Expr,
+    var: &str,
+    range: Option<(f64, f64)>,
+    used: &[Expr],
+) -> Result<Vec<Expr>> {
     let mut parts = Vec::new();
     singular_parts(body, var, &mut parts);
+    parts.retain(|p| !used.contains(p));
     let mut found: Vec<Expr> = Vec::new();
     for part in parts {
         let equations = match crate::roots(&part, var, range) {
@@ -138,6 +160,77 @@ fn candidates(body: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<E
         }
     }
     Ok(found)
+}
+
+/// Familiene av loddrette asymptoter fra delene med `sin` og `cos` (polene til `tan`, `cot`, `sec`
+/// og `csc`, og nevnere som `1 + sin(x)`), som `Når(x = π/2 + kπ, Heltall(k))`, og delene som ga
+/// en familie. Hvert medlem nær null prøves med de ensidige grensene: er alle uendelige, står
+/// familien; er ingen det, er polene hevet (`tan(x)·cos(x)`). Blandet, eller en grense som ikke kan
+/// avgjøres, gir feilen som før. En del uten familie (`x + sin(x)`) leses som andre kandidater.
+fn periodic_families(body: &Expr, var: &str) -> Result<(Vec<Expr>, Vec<Expr>)> {
+    fn periodic<T>() -> Result<T> {
+        unsupported(msg!("cas.asymptotePeriodic"))
+    }
+    let infinite_on = |at: &Expr, above: bool| match crate::limit_side(body, var, at, Some(above)) {
+        Ok(value) => Ok(is_infinite(&value)),
+        Err(CasError::Undefined) => Ok(false),
+        Err(CasError::Unsupported(m)) if m.code == "cas.limitNoDomain" => Ok(false),
+        Err(_) => periodic(),
+    };
+    let mut parts = Vec::new();
+    singular_parts(body, var, &mut parts);
+    let (mut out, mut used): (Vec<Expr>, Vec<Expr>) = (Vec::new(), Vec::new());
+    let vars = [var.to_owned()];
+    for part in parts.into_iter().filter(|p| periodic_part(p, var)) {
+        let equation = Expr::equation(part.clone(), Expr::int(0));
+        let plain_call = matches!(&part, Expr::Call { .. });
+        let mut found = match crate::solve(&equation, &vars) {
+            Ok(found) => found,
+            Err(_) if plain_call => return periodic(),
+            Err(_) => continue,
+        };
+        crate::angle::mark_periodic(&mut found, &equation, &vars);
+        let family = |s: &crate::solve::Solution| {
+            matches!(s, crate::solve::Solution::Values { conditions, .. }
+                if crate::angle::parameter(conditions).is_some())
+        };
+        if !found.iter().any(family) {
+            if plain_call {
+                return periodic();
+            }
+            continue;
+        }
+        if !found.iter().all(family) {
+            return periodic();
+        }
+        used.push(part);
+        for solution in found {
+            let crate::solve::Solution::Values { values, conditions, .. } = &solution else {
+                return periodic();
+            };
+            let (Some(k), [(_, value)]) = (crate::angle::parameter(conditions), values.as_slice())
+            else {
+                return periodic();
+            };
+            let mut infinite = 0;
+            for member in -2..=2 {
+                let at = crate::substitute(value, k, &Expr::int(member))?;
+                if infinite_on(&at, true)? || infinite_on(&at, false)? {
+                    infinite += 1;
+                }
+            }
+            match infinite {
+                0 => continue,
+                5 => {}
+                _ => return periodic(),
+            }
+            let written = solution.to_expr();
+            if !out.contains(&written) {
+                out.push(written);
+            }
+        }
+    }
+    Ok((out, used))
 }
 
 /// Deluttrykkene som er null der funksjonen kan bli uendelig stor.
