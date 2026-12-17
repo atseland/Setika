@@ -161,6 +161,26 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
     assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = acos(sqrt(5)/5)");
 }
 
+/// E98: med en ukjent i punktet eller retningen blir det ingen figur, men raden står i formen
+/// eleven skrev, både inndata og svar, ikke som `Linje(…)`.
+#[test]
+fn a_line_on_parameter_form_with_an_unknown_is_shown_as_written() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for (text, view, answer) in [
+        (
+            "l: (1, 0, 0) + t*[1, a, 0]",
+            "l = (1, 0, 0) + t [1, a, 0]",
+            "l = (1, 0, 0) + t·[1, a, 0]",
+        ),
+        ("(1, b, 0) + s*[1, 2, 0]", "(1, b, 0) + s [1, 2, 0]", "(1, b, 0) + s·[1, 2, 0]"),
+    ] {
+        let row = put(&mut s, text);
+        assert_eq!(code(&row), None, "{text}");
+        assert_eq!(text_of(&row), answer, "{text}");
+        assert_eq!(row.input_view_latex, view, "{text}");
+    }
+}
+
 #[test]
 fn a_line_on_parameter_form_follows_its_row() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
@@ -687,7 +707,7 @@ fn tangents_through_a_point_are_one_line_each() {
 fn a_parameter_line_with_an_unknown_is_used_below() {
     assert_eq!(
         answers(&["l: (1, 0, 0) + t*[1, a, 0]", "Avstand((0, 0, 0), l)"]),
-        ["l = Linje((1, 0, 0), [1, a, 0])", "abs(a)/sqrt(a^2 + 1)"]
+        ["l = (1, 0, 0) + t·[1, a, 0]", "abs(a)/sqrt(a^2 + 1)"]
     );
     let mut s = crate::common::ten_digits();
     assert_eq!(run(&mut s, "l: (1, 0) + t*[1, a]"), "l: y = a*x - a");
