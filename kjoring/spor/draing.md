@@ -112,7 +112,7 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
 
 ### Målt [kjørt] (`e2e:ytelse --runder 3/4`, median / p95 ms, synlig)
 - Stor fil, flytte punkt: main-UI 203 / 348 → radrettingen 105 / 116 (ab1, last 1,5–3,6);
-  sluttmåling 212 / 347 → 118 / 139 (ab3, last 3,6–7,2). Skript per steg 129 → 33 ms.
+  ab3 (radrettingen og tegnelista, last 3,6–7,2) 212 / 347 → 118 / 139. Skript per steg 129 → 33 ms.
 - Med trinnvis tegneliste i tillegg (ab2): 104 / 107 → 103 / 105; kB per steg 659 → 3,3. Ingen synlig
   gevinst: «transport» i måleskriptet summerer kall som overlapper, så køventing i motoren telles
   dobbelt. Det reelle per steg i stor fil: motor ~31 ms i serie (`ui_snapshot` 24, `draw_list`

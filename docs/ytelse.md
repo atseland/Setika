@@ -88,8 +88,8 @@ reagerer (`ui/unit/row-object.test.ts`).
 |---|---|---|---|
 | main-UI | 203 / 348 | 129 | ab1, last 1,5–3,6 |
 | radrettingen | 105 / 116 | 33 | ab1 |
-| main-UI, sluttmåling | 212 / 347 | 134 | ab3, last 3,6–7,2 |
-| radrettingen, sluttmåling | 118 / 139 | 37 | ab3 |
+| main-UI | 212 / 347 | 134 | ab3, last 3,6–7,2 |
+| radrettingen og trinnvis tegneliste | 118 / 139 | 37 | ab3 |
 
 Det som står igjen per steg: motoren ca. 31 ms i serie, canvas tegner alle objektene på nytt
 (ca. 18 ms), og Solid oppdaterer radene og mønstermerkene (`shared/a11y.ts` `marks` bygges for alle
