@@ -641,20 +641,32 @@ fn a_line_meets_a_sphere_in_exact_points() {
 }
 
 /// E61 (9): en rad med en automatisk navngitt linje skrevet om til en punktsum tar linjen bort,
-/// og raden viser det samme som en ny rad med samme tekst.
+/// og raden viser det samme som en ny rad med samme tekst, også navnet: et punkt får et
+/// punktnavn (E104), i planet og i rommet.
 #[test]
 fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
-    let kinds =
-        |s: &Session| s.objects().iter().map(|o| format!("{:?}", o.kind)).collect::<Vec<_>>();
-    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
-    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
-    assert_eq!(kinds(&s), ["Line3"]);
-    let row = put_at(&mut s, 1, "(1, 1, 1) + [1, 1, 1]");
-    // Summen er et punkt i rommet, som i planet (E88).
-    assert!(text_of(&row).ends_with("= (2, 2, 2)"), "{}", text_of(&row));
-    let mut fresh = crate::common::ten_digits_on(SurfaceKind::Space);
-    put_at(&mut fresh, 1, "(1, 1, 1) + [1, 1, 1]");
-    assert_eq!(kinds(&s), kinds(&fresh));
+    let kinds = |s: &Session| {
+        s.objects().iter().map(|o| format!("{:?} {}", o.kind, o.text)).collect::<Vec<_>>()
+    };
+    for (kind, line, sum, drawn) in [
+        (SurfaceKind::Space, "(1, 1, 1) + t*[1, 1, 1]", "(1, 1, 1) + [1, 1, 1]", "Line3"),
+        (SurfaceKind::Plane, "(1, 1) + t*[1, 1]", "(1, 1) + [1, 1]", "Line"),
+    ] {
+        let mut s = crate::common::ten_digits_on(kind);
+        put_at(&mut s, 1, line);
+        assert!(kinds(&s)[0].starts_with(&format!("{drawn} ")), "{:?}", kinds(&s));
+        let row = put_at(&mut s, 1, sum);
+        // Summen er et punkt, i rommet som i planet (E88).
+        assert!(text_of(&row).starts_with("A = "), "{}", text_of(&row));
+        let mut fresh = crate::common::ten_digits_on(kind);
+        put_at(&mut fresh, 1, sum);
+        assert_eq!(kinds(&s), kinds(&fresh));
+        // Skrevet tilbake blir det en linje med linjenavn igjen.
+        put_at(&mut s, 1, line);
+        let mut fresh = crate::common::ten_digits_on(kind);
+        put_at(&mut fresh, 1, line);
+        assert_eq!(kinds(&s), kinds(&fresh));
+    }
     // En omskriving som gir en feil, beholder linjen til raden er rettet.
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
@@ -662,7 +674,7 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
         panic!()
     };
     assert_eq!(code(&row), Some("space.planePoint"));
-    assert_eq!(kinds(&s), ["Line3"]);
+    assert_eq!(kinds(&s), ["Line3 g = Linje((1, 1, 1), [1, 1, 1])"]);
 }
 
 /// E21 (3): tangentene fra et punkt utenfor grafen tegnes som hver sin linje, nummerert som
