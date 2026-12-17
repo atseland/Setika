@@ -1,7 +1,7 @@
 // Verktøylinjen hører til hele arbeidsflaten. Tastene 1–6 følger alltid
 // de opprinnelige geometrigruppene, også når flere grupper deler meny.
 import type { JSX } from "@solidjs/web";
-import { createSignal, createMemo, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, createMemo, flush, For, onSettled, Show } from "solid-js";
 import { ariaBool } from "../../shared/aria";
 import { loadTools } from "../../toolbox/customTools";
 import {
@@ -16,7 +16,7 @@ import {
   variantOf,
   type CoreTool,
 } from "../../toolbox/geometryTools";
-import { t, type Key } from "../../i18n";
+import { language, t, type Key } from "../../i18n";
 import { app, tool } from "../../state/layout";
 import { mathGroups, operationOf, pendingOperation, operationId } from "../../toolbox/workTools";
 import ContextMenu from "../common/ContextMenu";
@@ -36,7 +36,7 @@ function family(group: Group) {
   return ["algebra", "solve", "analysis", "integral"].includes(group.icon) ? "algebra" : "geometry";
 }
 
-function groups(space: boolean, compact: boolean): Group[] {
+function groups(space: boolean, compact: boolean, split: boolean): Group[] {
   const cores = coreOfApp(space ? "threeD" : "cas");
   const geo = (i: number): Group => {
     const core = cores[i];
@@ -57,15 +57,15 @@ function groups(space: boolean, compact: boolean): Group[] {
     single: id,
   });
   const [derivative, integral, ...rest] = math[2].tools;
-  // Med plass får Derivert og Integral egne knapper (de vanligste analysekommandoene i oppgavene, E84 (1));
-  // resten av analysen står i Algebra-menyen under egen overskrift. Trangt samles de i Analyse-menyen.
+  // Med god plass får Derivert og Integral egne knapper (de vanligste analysekommandoene i oppgavene,
+  // E84 (1)); resten av analysen står i Algebra-menyen under egen overskrift. Ellers samles de i Analyse.
   out.push(
     {
       label: "work.algebra",
       icon: "algebra",
-      sections: compact
-        ? [{ tools: math[0].tools }]
-        : [{ tools: math[0].tools }, { title: "work.analysis", tools: rest }],
+      sections: split
+        ? [{ tools: math[0].tools }, { title: "work.analysis", tools: rest }]
+        : [{ tools: math[0].tools }],
     },
     solo(math[1].tools[0], "cas.mode.solve", "solve"),
   );
@@ -73,7 +73,7 @@ function groups(space: boolean, compact: boolean): Group[] {
     out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
   else
     out.push(
-      solo(derivative, "cas.mode.derivative", "analysis"),
+      solo(derivative, "analyze.derivative", "analysis"),
       solo(integral, "cas.mode.integral", "integral"),
     );
   if (!space)
@@ -118,7 +118,13 @@ function groups(space: boolean, compact: boolean): Group[] {
 export default function ToolColumn(props: { trailing?: JSX.Element }) {
   let bar!: HTMLDivElement;
   void loadTools();
-  const [compact, setCompact] = createSignal(false);
+  /**
+   * 3: Derivert og Integral har egne knapper; 2: bred linje med Analyse ▾; 1: kompakt;
+   * 0: kompakt med ikonet over teksten.
+   */
+  const [level, setLevel] = createSignal(3);
+  const compact = () => level() <= 1;
+  const split = () => level() === 3;
   const [menu, setMenu] = createSignal<{
     group: Group;
     x: number;
@@ -126,7 +132,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     opener: HTMLElement;
   }>();
   const [rover, setRover] = createSignal<string | undefined>(undefined, { ownedWrite: true });
-  const shown = createMemo(() => groups(app() === "threeD", compact()));
+  const shown = createMemo(() => groups(app() === "threeD", compact(), split()));
   const active = () => {
     const job = pendingOperation();
     return job ? operationId(job.op) : tool();
@@ -137,20 +143,56 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     return index < 0 ? "all" : "core:" + index;
   };
   const stop = (key: string) => ((rover() ?? activeKey()) === key ? 0 : -1);
+  // Formen velges ved å måle (E84 (1)): den rikeste som står på én rad. Bredden linja trenger,
+  // avhenger av språket, arbeidsområdet og halen («Grader»), så faste grenser holder ikke.
+  function wraps() {
+    const boxes = [
+      ...bar.querySelectorAll<HTMLElement>(
+        ":scope > .verktoy-gruppe, :scope > .alle-verktoy-knapp, :scope > .verktoyhode-hale",
+      ),
+    ]
+      .filter((e) => e.offsetWidth > 0)
+      .map((e) => e.getBoundingClientRect());
+    const bottom = Math.min(...boxes.map((b) => b.bottom));
+    return boxes.some((b) => b.top >= bottom - 1);
+  }
+  function choose() {
+    const before = level();
+    let next = 3;
+    for (; next > 0; next--) {
+      setLevel(next);
+      flush();
+      if (!wraps()) break;
+    }
+    if (next === 0) {
+      setLevel(0);
+      flush();
+      // Bryter linja uansett, gir vanlig kompakt form de laveste radene.
+      if (wraps()) {
+        next = 1;
+        setLevel(1);
+        flush();
+      }
+    }
+    if (next !== before) {
+      setRover(undefined);
+      setMenu(undefined);
+    }
+  }
+  let frame = 0;
+  const later = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(choose);
+  };
+  createEffect(
+    () => [app(), language()] as const,
+    () => later(),
+  );
   onSettled(() => {
-    let frame = 0;
-    const observer = new ResizeObserver(([entry]) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const narrow = entry.contentRect.width < (app() === "threeD" ? 1020 : 1120);
-        if (narrow !== compact()) {
-          setCompact(narrow);
-          setRover(undefined);
-          setMenu(undefined);
-        }
-      });
-    });
+    const observer = new ResizeObserver(later);
     observer.observe(bar);
+    const tail = bar.querySelector(".verktoyhode-hale");
+    if (tail) observer.observe(tail);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -192,7 +234,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
   }
   return (
     <div
-      class={["verktoyhode felles", { kompakt: compact() }]}
+      class={["verktoyhode felles", { kompakt: compact(), stablet: level() === 0 }]}
       ref={bar}
       role="toolbar"
       aria-label={t("work.label")}

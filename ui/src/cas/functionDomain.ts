@@ -15,3 +15,22 @@ export function openDomain(input: string): string | undefined {
   }
   return head[1];
 }
+
+/**
+ * Malen fra «Definisjonsmengde …» med én grense tom: den tomme siden faller bort, så `0 ≤ x ≤ □`
+ * blir `0 ≤ x` og `□ ≤ x ≤ 5` blir `x ≤ 5` (en ensidig definisjonsmengde, U11). Gjelder bare
+ * den siste kommadelen; begge sider tomme står, og gir feilen om tom boks.
+ */
+export function oneSided(latex: string): string {
+  const empty = String.raw`\\placeholder\{\}`;
+  const le = String.raw`\\leq?`;
+  return latex
+    .replace(
+      new RegExp(String.raw`,(?!\s*${empty})([^,]*?)(${le})\s*(\p{L})\s*${le}\s*${empty}\s*$`, "u"),
+      ",$1$2 $3",
+    )
+    .replace(
+      new RegExp(String.raw`,\s*${empty}\s*${le}\s*(\p{L})\s*(${le})(?!\s*${empty})([^,]*)$`, "u"),
+      ",$1$2$3",
+    );
+}

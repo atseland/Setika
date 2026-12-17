@@ -73,16 +73,23 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   (testen for den gamle oppførselen er skrevet om).
 
 - E84 og E47 (U11), sporets UX-valg 2026-12-17:
-  (1) Deriver og Integral er egne knapper i verktøylinja når den er bred, som Løs; «Grense …» står da i Algebra-menyen
-  under overskriften Analyse. I kompakt form er Analyse ▾ som før. Ny ∫-ikon (`integral`). 2D-linja brøt over to rader
-  mellom 1040 og 1120 px (målt i Chromium), så grensen for kompakt 2D er 1120 px (3D uendret, 1020).
+  (1) Derivert og Integral er egne knapper i verktøylinja når de får plass, som Løs; «Grense …» står da i Algebra-menyen
+  under overskriften Analyse. Ny ∫-ikon (`integral`). Formen velges ved måling, ikke faste grenser (`choose` i
+  `ToolColumn.tsx`): den rikeste av bred med egne knapper, bred med Analyse ▾, kompakt og kompakt med ikonet over teksten
+  (`.stablet`) som står på én rad; brytes også den stablede, brukes kompakt. Forkastet: fast grense 1120 px, som mistet
+  geometrigruppene mellom 1040 og 1120 px, og som likevel brøt med «Grader» og på engelsk (fantes delvis på main).
   (2) og (6): søket i «Alle verktøy» viser også opptil 8 kommandoer fra kommandohjelpen (`help_list`) med beskrivelse;
   et treff åpner kommandohjelpen for kommandoen (`showCommand` i `cas/help.ts`). Kommandoer med samme navn som et
   verktøy i lista vises ikke. Sum og Følge finnes dermed ved søk.
   (3) og E47: «Definisjonsmengde …» under en funksjonsrad i planet uten definisjonsmengde setter `, □ ≤ x ≤ □` sist i
-  raden (`fillDomain` i `CasTools.ts`, `openDomain` i `cas/functionDomain.ts`). «Tilpass graf» finnes ikke i koden
+  raden (`fillDomain` i `CasTools.ts`, `openDomain` i `cas/functionDomain.ts`). Fylles bare én side, faller den tomme
+  siden bort (`oneSided`, så `0 ≤ x` holder for U11). «Tilpass graf» finnes ikke i koden
   eller docs; jeg har tolket (3) som definisjonsmengden ved funksjonsraden.
-  (4): kompakt form har fra før én «Konstruer»-gruppe i stedet for geometrigruppene; ingen ny endring utover grensen i (1).
+  (4): kompakt form har fra før én «Konstruer»-gruppe i stedet for geometrigruppene; nå velges den bare når den brede
+  formen ikke står på én rad (målt).
+- Tomme plassholdere i mattefeltet viste teksten «\placeholder{}» i stedet for en boks (fantes på main siden B15,
+  `placeholderSymbol` i `cas/mathlive.ts`; gjaldt alle maler). Linja er fjernet; MathLives boks brukes.
+  `cas-tools.test.mjs` feiler uten rettingen (sjekket).
   (5): Kalkulator-fanen beholdes. Før første utregning sier en tomtilstand hva den er til, med knappen «Åpne CAS».
   Tester: `cas-tools.test.mjs` (kommandosøk, knapper bred/trang, definisjonsmengde), `cas.test.mjs`,
   `layout-ux.test.mjs` (Kalkulator), `unit/function-domain.test.ts`. e2e cas-tools+cas 43/43,
@@ -100,13 +107,20 @@ Ingenting. Sluttkjøringen er ferdig (se under).
   document-state og probability: 205 tester, 8 feil, alle i `sheet` fra én ny kilde (`fitAll` i `GraphicsView.tsx`,
   fra E80-effekten). Rettet med `untrack`; `e2e:dev e2e/sheet.test.mjs` 36/36 etterpå. Et fullt regneark kan
   fortsatt gi HUGE_FAN_OUT (cellene leser `props.formulas` bare når de har innhold); ikke sett i kjøringen.
+- S11, Python etter E60: `e2e:dev` python-deloppgave + python-ui fant to nye kilder: `createState` i `PythonEditor.tsx`
+  (leste innstillingene i effekten som bytter dokument; nå `untrack`, som `settings`) og startteksten i
+  `PythonTurtle.tsx` (nå avledet av `done()`, så den følger også språket). Etterpå 32/32 i `e2e:dev`
+  (logg `.git/testkjor/c2b6aa0e95fd8e54/5d8c7fce5d1d/logg.txt`) og seks python-filer i vanlig bygg 69/69
+  (`.git/testkjor/c2b6aa0e95fd8e54/ca6985704c9e/logg.txt`). `docs/TESTING.md` beskriver nå `e2e:dev`.
 - e2e i vanlig bygg: 16 filer (a11y, a11y-axe, cas-review, cas-subtasks, cas-row-sliders, mattefelt, numbers,
   pupil-ux, python-deloppgave, python-ui, files, tasks, settings, strekk-akser, vis-alt, language) 196 ok / 0 feil
   (3 hoppet over); cas-tools+cas 43/43; layout-ux+document-state+autocomplete 67/67; sheet 36/36; smoke 11/11;
   smoke:web 11/11; e2e:web web+web-lagring 74/74; e2e:app 44/44; `skjermbilder:app` tatt (lyst tema).
   `pnpm affected` foreslo 52 filer (nesten hele suiten); de som ikke er kjørt, er ikke kjørt av sporet.
-- Ikke sett i den ekte appen: «Definisjonsmengde …»-knappen, kommandotreffene i «Alle verktøy» og Kalkulatorens
-  tomtilstand (skjermbildene har historikk og ingen aktiv funksjonsrad). Verktøylinja i bred form er sett i WKWebView.
+- Etter målt verktøylinje, `oneSided` og plassholderrettingen: cas-tools, layout-ux, mattefelt, autocomplete, cas,
+  pupil-ux og document-state 124/124 (logg `.git/testkjor/4fbb51abebbf017d/959f5cb12c97/logg.txt`); unit grønn.
+- Sett i Chromium (skjermbilder): «Definisjonsmengde …», kommandotreffene i «Alle verktøy» og Kalkulatorens
+  tomtilstand. Ikke sett i den ekte appen. Verktøylinja i bred form er sett i WKWebView.
 
 ## Til PL
 

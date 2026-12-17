@@ -7,6 +7,7 @@ import { harden, loadMathlive } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
 import { track } from "../../backend/transport";
+import { oneSided } from "../../cas/functionDomain";
 
 /** Gjøringer fra LaTeX til tekst som ikke er ferdige. Enter venter på dem (`conversionsDone`). */
 const converting = new Set<Promise<unknown>>();
@@ -70,7 +71,8 @@ export default function MathField(props: {
     const mine = ++version;
     converted = element.value;
     const done = track();
-    const work = latexToInput(element.value).then(
+    // En tom grense i definisjonsmengden betyr en ensidig grense (E47).
+    const work = latexToInput(oneSided(element.value)).then(
       (text) => {
         if (mine !== version) return;
         shown = text;

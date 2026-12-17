@@ -68,9 +68,9 @@ describe("verktøyene i CAS-flaten", () => {
     await help.waitFor({ state: "detached" });
   });
 
-  it("med plass har Deriver og Integral egne knapper; Grense står i Algebra, trangt i Analyse", async () => {
+  it("med plass har Derivert og Integral egne knapper; Grense står i Algebra, trangt i Analyse", async () => {
     await t.casField(1).fill("x^3");
-    await button("Deriver").click();
+    await button("Derivert").click();
     await t.until(async () => (await t.casRows())[0]?.mode === "derivative", "derivert");
     assert.match((await t.casRows())[0].result[0].value.text, /^3 ?\*? ?x\^2$/);
     assert.equal(await button("Analyse").count(), 0, "ingen Analyse-meny med plass");
@@ -80,11 +80,48 @@ describe("verktøyene i CAS-flaten", () => {
 
     await t.page.setViewportSize({ width: 900, height: 900 });
     await button("Analyse").waitFor();
-    assert.equal(await button("Deriver").count(), 0, "Deriver ligger i Analyse når det er trangt");
+    assert.equal(
+      await button("Derivert").count(),
+      0,
+      "Derivert ligger i Analyse når det er trangt",
+    );
     await button("Analyse").click();
     for (const name of ["Derivert", "Integral", "Grense …"])
       await t.page.getByRole("menuitem", { name, exact: true }).waitFor();
     await t.page.keyboard.press("Escape");
+  });
+
+  it("verktøylinja står på én rad i alle bredder og språk, også med «Grader»", async () => {
+    const settings = (await t.rpc("view_state")).settings;
+    await t.rpc("set_settings", { settings: { ...settings, angleUnit: "degrees" } });
+    await t.reload();
+    const problems = [];
+    for (const language of ["nb", "nn", "en"]) {
+      await t.page.setViewportSize({ width: 1440, height: 900 });
+      await t.language(language);
+      for (const app of ["2D", "3D"]) {
+        await t.app(app);
+        for (const width of [1050, 1093, 1119, 1130, 1200, 1440]) {
+          await t.page.setViewportSize({ width, height: 900 });
+          // Linja velger form i neste bilde etter at størrelsen er endret.
+          await t.page.waitForFunction(
+            () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+          );
+          const height = await t.page
+            .locator(".verktoyhode.felles")
+            .evaluate((b) => b.getBoundingClientRect().height);
+          if (height > 80) problems.push(`${language} ${app} ${width}: ${height} px`);
+        }
+      }
+    }
+    assert.deepEqual(problems, []);
+    // Skolelaptop med 125 % (ca. 1093 px): geometrigruppene står, analysen samlet i én meny.
+    await t.language("nb");
+    await t.app("2D");
+    await t.page.setViewportSize({ width: 1093, height: 614 });
+    await button("Punkt").waitFor();
+    await button("Analyse").waitFor();
+    assert.equal(await button("Derivert").count(), 0);
   });
 
   it("«Definisjonsmengde …» under en funksjonsrad gir en mal for definisjonsmengden", async () => {
@@ -92,6 +129,11 @@ describe("verktøyene i CAS-flaten", () => {
     await t.casLine(1).locator(".svar").click();
     const steps = t.page.getByRole("group", { name: "Neste steg for rad 1" });
     await steps.getByRole("button", { name: "Definisjonsmengde …", exact: true }).click();
+    // De tomme plassene vises som bokser, ikke som LaTeX-tekst.
+    const shown = await t.page
+      .locator('[data-cas-row="1"]')
+      .evaluate((f) => f.shadowRoot?.querySelector(".ML__content")?.textContent ?? "");
+    assert.ok(shown.includes("x") && !shown.includes("placeholder"), shown);
     await t.page.keyboard.type("0");
     await t.page.keyboard.press("Tab");
     await t.page.keyboard.type("5");
@@ -103,6 +145,22 @@ describe("verktøyene i CAS-flaten", () => {
       await steps.getByRole("button", { name: "Definisjonsmengde …", exact: true }).count(),
       0,
     );
+
+    // Én grense er nok: den tomme siden faller bort (U11 gjaldt x ≥ 0).
+    await t.casTypeAll("g(x):=x^3");
+    await t.casLine(2).locator(".svar").click();
+    await t.page
+      .getByRole("group", { name: "Neste steg for rad 2" })
+      .getByRole("button", { name: "Definisjonsmengde …", exact: true })
+      .click();
+    await t.page.keyboard.type("0");
+    await t.page.keyboard.press("Enter");
+    await t.until(
+      async () => /,/.test((await t.casRows())[1]?.input ?? ""),
+      "den ensidige grensen",
+    );
+    assert.equal((await t.casRows())[1].input, "g(x):=x^3,0≤x");
+    assert.ok(!(await t.casRows())[1].error, "uten feil");
   });
 
   it("et verktøy valgt fra «Alle verktøy» markerer «Alle verktøy» og gir en rad", async () => {
@@ -317,7 +375,7 @@ describe("verktøyene i CAS-flaten", () => {
 
   it("velger analyse før grafen og lager en navngitt derivert", async () => {
     await t.casTypeAll("f(x):=x^2-4");
-    await button("Deriver").click();
+    await button("Derivert").click();
     await t.click(1, -3);
     await t.until(async () => (await t.casRows())[1]?.defines === "f'", "derivert");
   });

@@ -387,7 +387,12 @@ export default function PythonEditor(props: {
       "aria-describedby": "python-editor-hint",
     });
 
+  // Innstillingene leses som et øyeblikksbilde, som i `settings`: kalles fra effekten som bytter dokument.
   function createState(doc: string, key: string, python: boolean, label: string) {
+    return untrack(() => createStateNow(doc, key, python, label));
+  }
+
+  function createStateNow(doc: string, key: string, python: boolean, label: string) {
     return EditorState.create({
       doc,
       extensions: [
