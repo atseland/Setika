@@ -9,8 +9,7 @@ use super::figure_answer::{
 use super::figure_notes::{
     figure_message, figure_refusal, left_as_written, no_crossing, used_sliders, wanted_sliders,
 };
-use super::give_rows::{new_points, owned_with};
-use super::groups::Groups;
+use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
 use super::measure::{bare_r_squared, distribution_lines};
 use super::parse::{edit_latex, input_latex, parse_row_read};
@@ -19,6 +18,7 @@ use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
+use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use crate::ResultSign;
 use crate::cas::engine::{self};
@@ -47,7 +47,9 @@ pub(super) fn compute(
     cas: &SymbolicCas,
     form: AnswerForm,
 ) -> (Vec<CasRowDto>, Vec<Option<Expr>>) {
-    let all = pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen alltid svar");
+    let start = Start::new(rows, c);
+    let all = pass(rows, c, cas, form, None, &start)
+        .expect("uten gjenbruk gir gjennomgangen alltid svar");
     (all.dtos, all.results)
 }
 
@@ -79,18 +81,20 @@ pub(super) fn pass(
     cas: &SymbolicCas,
     form: AnswerForm,
     reuse: Option<&Reuse>,
+    start: &Start,
 ) -> Option<Pass> {
     #[cfg(test)]
     if reuse.is_none() {
         FULL_ROWS.set(FULL_ROWS.get() + rows.len());
     }
+    let __t0 = std::time::Instant::now();
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
     let mut traces: Vec<Trace> = Vec::new();
     let mut redone: Vec<bool> = Vec::new();
-    let groups = Groups::new(c, rows);
-    let mut locals = Locals::start_with(rows, c, &groups);
+    // Det radene eier og lager, og det første raden ser; husket under draing (`Starts`).
+    let mut locals = start.locals.clone();
     if reuse.is_some_and(|r| r.owns_other(&locals.owned)) {
         return None;
     }
@@ -122,6 +126,8 @@ pub(super) fn pass(
     let mut before_last = None;
     // Den første raden der gjetningen ble rettet ([`Pass::seen`]).
     let mut corrected_from = None;
+    let __t1 = std::time::Instant::now();
+    let mut __redone = 0usize;
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         if row == rows.len() {
@@ -153,13 +159,7 @@ pub(super) fn pass(
             redone.push(true);
             continue;
         }
-        let owns: Vec<u64> = saved
-            .object(c)
-            .map(|o| owned_with(c, &groups, o.id))
-            .unwrap_or_default()
-            .into_iter()
-            .map(|id| id.0)
-            .collect();
+        let owns: Vec<u64> = start.owns[index].clone();
         if let Some(r) = reuse
             && index < r.last.traces.len()
             && r.clean(index, saved, &owns, &redone, &dirty)
@@ -196,6 +196,7 @@ pub(super) fn pass(
             redone.push(false);
             continue;
         }
+        __redone += 1;
         // Det raden leser: navnene i teksten, i uttrykket, de motoren slo opp, og objektene
         // svaret bygger på.
         let mut reads = words(&saved.input);
@@ -717,10 +718,12 @@ pub(super) fn pass(
             post: false,
         });
     }
+    if std::env::var_os("SETIKA_TID").is_some() {
+        eprintln!("pass: før {:?} løkke {:?} omregnet {}", __t1 - __t0, __t1.elapsed(), __redone);
+    }
     let owned = locals.owned.clone();
     let seen = before_last.map(|before| (before, locals, corrected_from));
-    let companions =
-        rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect();
+    let companions = start.companions.clone();
     Some(Pass {
         seen,
         companions,

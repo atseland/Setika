@@ -196,7 +196,7 @@ fn number_text(value: f64) -> String {
 /// Navnene eleven ser for de skjulte gliderne (`a`, ikke `a_r1`). Alt som går ut til eleven i
 /// objektene, svarene og a11y-teksten går gjennom den, og et skjult navn skrevet i en rad er et
 /// ukjent navn ([`Display::hides`]).
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub(crate) struct Display {
     /// `(skjult navn, navn eleven ser)`.
     names: Vec<(String, String)>,

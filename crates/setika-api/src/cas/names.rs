@@ -14,6 +14,8 @@
 //! ikke revisjonen radene huskes på. Utregningen er den samme som før og husker bare det som er
 //! sant for inndataen.
 
+use std::collections::HashMap;
+
 use setika_doc::AnswerForm;
 use setika_expr::{Expr, to_latex, to_text};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
@@ -21,7 +23,7 @@ use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 use crate::cas::engine::SymbolicCas;
 use crate::cas::points::{self, Found};
 
-use crate::cas::rows::{self, Above, Groups, Locals, Row, follows_text};
+use crate::cas::rows::{self, Above, Groups, Locals, Row, Start, follows_text};
 use crate::render::labels;
 use crate::{CasMode, CasRowDto, ResultLine, ResultSign, ValueDto, object, result};
 
@@ -34,6 +36,21 @@ pub(crate) struct Names {
     companions: Option<Vec<Vec<ObjectId>>>,
     /// Følger objektet raden viser, teksten ([`follows_text`])? `None`: ikke regnet ut.
     follows: Vec<Option<bool>>,
+    /// Hver rad med navn lagt på sist: raden før og etter, og objektene den viste.
+    named: Vec<Option<Named>>,
+    /// Objektene slik de var da `named` ble laget ([`rows::changed_since`]).
+    seen: HashMap<ObjectId, GeoObject>,
+}
+
+/// En rad med navnene lagt på ([`name_row`]), og det den ble laget av. Raden er den samme når
+/// raden før er den samme, desimalvalget er det samme og ingen av objektene (eller det de bygger
+/// på) er endret (E10: under draing endres bare noen få av tusenvis av rader).
+#[derive(Debug, Clone)]
+struct Named {
+    before: CasRowDto,
+    decimal_first: bool,
+    objects: Vec<ObjectId>,
+    after: CasRowDto,
 }
 
 impl Names {
@@ -46,7 +63,7 @@ impl Names {
             true => self.follows.into_iter().zip(redone).map(|(f, r)| f.filter(|_| !r)).collect(),
             false => Vec::new(),
         };
-        Names { companions: None, follows }
+        Names { companions: None, follows, named: self.named, seen: self.seen }
     }
 
     /// Følgeobjektene gjennomgangen av radene alt har funnet.
@@ -65,6 +82,7 @@ pub(crate) fn name_rows(
     form: AnswerForm,
     names: &mut Names,
     above: Option<&Above>,
+    start: Option<&Start>,
 ) {
     // Alt under regnes én gang for alle radene, ikke én gang per rad.
     let companions = names.companions.get_or_insert_with(|| {
@@ -101,9 +119,11 @@ pub(crate) fn name_rows(
         let source = rows::graphics_source_over(above, rows, index + 1, c);
         names.follows[index] = Some(follows_text(c, rows, index + 1, &source));
     } else if let Some(index) = unknown {
-        let groups = Groups::new(c, rows);
-        let sources =
-            rows::graphics_sources(rows, index + 1, c, Locals::start_with(rows, c, &groups));
+        let locals = match start {
+            Some(start) => start.locals.clone(),
+            None => Locals::start(rows, c),
+        };
+        let sources = rows::graphics_sources(rows, index + 1, c, locals);
         for (i, source) in sources.iter().enumerate() {
             let known = &mut names.follows[i];
             if known.is_none() {
@@ -122,33 +142,70 @@ pub(crate) fn name_rows(
             }
         }
     }
+    // Objektene som er endret siden sist; `None` når noen er kommet til eller borte.
+    let changed = rows::changed_since(&mut names.seen, c);
+    if changed.is_none() {
+        names.named.clear();
+    }
+    let changed = changed.unwrap_or_default();
+    names.named.resize(rows.len(), None);
+    names.named.truncate(rows.len());
     for ((index, dto), shown) in dtos.iter_mut().enumerate().zip(shown) {
         let Some((main, shown)) = shown else { continue };
         if names.follows[index] != Some(true) {
             continue;
         }
-        let named: Vec<&GeoObject> = shown
-            .iter()
-            .copied()
-            .filter(|o| Some(o.name.as_str()) != dto.defines.as_deref())
-            .collect();
         // Raden regnet numerisk (Ctrl/Cmd+Enter), eller svarformen er desimal: da gjelder
         // desimalene også i punktlinjene.
         let decimal_first = rows[index].mode == CasMode::Numeric
             || (form == AnswerForm::Decimal) != rows[index].flipped;
-        // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
-        // navngitte: navnet foran linjen, ikke kallet raden ble skrevet om til.
-        if dto.defines.as_deref() == Some(main.name.as_str())
-            && written_as_parameter_line(&rows[index].input, main)
+        let objects: Vec<ObjectId> = shown.iter().map(|o| o.id).collect();
+        if let Some(named) = &names.named[index]
+            && named.decimal_first == decimal_first
+            && named.objects == objects
+            && !changed.contains(&main.id)
+            && !objects.iter().any(|id| changed.contains(id))
+            && named.before == *dto
         {
-            let value =
-                with_parameter(object_value(c, cas, main, decimal_first), &rows[index].input, c);
-            dto.result = vec![result::line(ResultSign::Gives, value.clone())];
-            dto.output = Some(value);
+            #[cfg(debug_assertions)]
+            {
+                let mut fresh = dto.clone();
+                name_one(&mut fresh, &rows[index], c, cas, main, &shown, decimal_first);
+                let json = |d: &CasRowDto| serde_json::to_string(d).unwrap_or_default();
+                assert_eq!(json(&named.after), json(&fresh), "rad {} med navn husket", index + 1);
+            }
+            *dto = named.after.clone();
             continue;
         }
-        name_row(dto, c, cas, main, &shown, &named, decimal_first);
+        let before = dto.clone();
+        name_one(dto, &rows[index], c, cas, main, &shown, decimal_first);
+        names.named[index] = Some(Named { before, decimal_first, objects, after: dto.clone() });
     }
+}
+
+/// Legg navnene på rad `saved` (`dto`), som viser `main` og `shown`.
+fn name_one(
+    dto: &mut CasRowDto,
+    saved: &Row,
+    c: &Construction,
+    cas: &SymbolicCas,
+    main: &GeoObject,
+    shown: &[&GeoObject],
+    decimal_first: bool,
+) {
+    let named: Vec<&GeoObject> =
+        shown.iter().copied().filter(|o| Some(o.name.as_str()) != dto.defines.as_deref()).collect();
+    // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
+    // navngitte: navnet foran linjen, ikke kallet raden ble skrevet om til.
+    if dto.defines.as_deref() == Some(main.name.as_str())
+        && written_as_parameter_line(&saved.input, main)
+    {
+        let value = with_parameter(object_value(c, cas, main, decimal_first), &saved.input, c);
+        dto.result = vec![result::line(ResultSign::Gives, value.clone())];
+        dto.output = Some(value);
+        return;
+    }
+    name_row(dto, c, cas, main, shown, &named, decimal_first);
 }
 
 /// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som

@@ -99,9 +99,69 @@ fn cell_like(name: &str) -> bool {
 }
 
 /// Leser objektet et navn som kan være en celle i regnearket og ikke er et objekt?
-fn reads_cells(o: &setika_geo::GeoObject) -> bool {
+pub(crate) fn reads_cells(o: &setika_geo::GeoObject) -> bool {
     let expressions = o.definition.expr().into_iter().chain(o.effective_expr());
     expressions.flat_map(Expr::free_symbols).any(|n| cell_like(&n))
+}
+
+/// Legg til alt som bygger på objektene i `ids` (`parents`, i flere ledd).
+pub(crate) fn with_descendants(c: &Construction, ids: &mut HashSet<ObjectId>) {
+    if ids.is_empty() {
+        return;
+    }
+    let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
+    for o in c.objects() {
+        for parent in o.parents() {
+            children.entry(*parent).or_default().push(o.id);
+        }
+    }
+    let mut queue: Vec<ObjectId> = ids.iter().copied().collect();
+    while let Some(id) = queue.pop() {
+        for child in children.get(&id).into_iter().flatten() {
+            if ids.insert(*child) {
+                queue.push(*child);
+            }
+        }
+    }
+}
+
+/// Objektene som er endret siden `seen` (eller er nye), og alt som bygger på dem. `seen` blir
+/// objektene slik de er nå. `None` når noen er kommet til eller borte: da kan et navn bety noe annet.
+pub(crate) fn changed_since(
+    seen: &mut HashMap<ObjectId, setika_geo::GeoObject>,
+    c: &Construction,
+) -> Option<HashSet<ObjectId>> {
+    changed_since_with(seen, c, |_, _| {})
+}
+
+/// Som [`changed_since`]; `each` får hvert endrede objekt slik det var og slik det er.
+pub(crate) fn changed_since_with(
+    seen: &mut HashMap<ObjectId, setika_geo::GeoObject>,
+    c: &Construction,
+    mut each: impl FnMut(&setika_geo::GeoObject, &setika_geo::GeoObject),
+) -> Option<HashSet<ObjectId>> {
+    let mut changed = HashSet::new();
+    let mut same_set = seen.len() == c.len();
+    for o in c.objects() {
+        match seen.get_mut(&o.id) {
+            Some(before) if *before == *o => {}
+            Some(before) => {
+                each(before, o);
+                *before = o.clone();
+                changed.insert(o.id);
+            }
+            None => {
+                seen.insert(o.id, o.clone());
+                same_set = false;
+            }
+        }
+    }
+    if !same_set {
+        seen.retain(|id, _| c.get(*id).is_some());
+        return None;
+    }
+    with_descendants(c, &mut changed);
+    Some(changed)
 }
 
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
@@ -181,22 +241,7 @@ impl<'a> Reuse<'a> {
         if found != last.objects.len() {
             return None;
         }
-        if !changed.is_empty() {
-            let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
-            for o in c.objects() {
-                for parent in o.parents() {
-                    children.entry(*parent).or_default().push(o.id);
-                }
-            }
-            let mut queue: Vec<ObjectId> = changed.iter().copied().collect();
-            while let Some(id) = queue.pop() {
-                for child in children.get(&id).into_iter().flatten() {
-                    if changed.insert(*child) {
-                        queue.push(*child);
-                    }
-                }
-            }
-        }
+        with_descendants(c, &mut changed);
         let changed_names =
             c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();
         Some(Reuse { last, changed, changed_names, at, new_names })

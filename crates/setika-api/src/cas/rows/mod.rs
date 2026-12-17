@@ -23,6 +23,7 @@ mod row;
 mod row_sliders;
 mod run;
 pub(crate) mod source;
+mod start;
 mod surface;
 mod sync;
 
@@ -44,6 +45,7 @@ pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
 pub(crate) use references::copy_outputs;
 pub(crate) use removal::{Removal, removal, remove_rows};
+pub(crate) use reuse::{changed_since, reads_cells};
 pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
     Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,
@@ -51,6 +53,7 @@ pub(crate) use row_sliders::{
 pub(crate) use source::{
     follows_text, graphics_source, graphics_source_over, graphics_sources, same_command,
 };
+pub(crate) use start::Start;
 pub(crate) use surface::fits_surface;
 #[cfg(test)]
 pub(crate) use sync::REDEFINED;
