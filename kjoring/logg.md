@@ -270,3 +270,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `Typetall({1, 1, 2, 2}) = {}` står som PLs valg. Reviewen kunne ikke bekrefte konvensjonen, men heller ikke avkrefte den.
 - **08:03 PL:** `vektor` (E21 (2)) har lagt registerraden `PointOnImplicit` i `commands.rs` (c9254e4d) og én linje i `protocol.rs`. Begge filene eies av `cas4`, og jeg godtok det som smale unntak. I tillegg gikk filformatet til 3.13 (a5fc22f4), fordi det kom en ny definisjon, og `roundtrip` dekker varianten. Ingen andre spor endrer formatet nå. Kommer en konflikt i `commands.rs`, løser den som fletter sist.
 - **08:09 PL:** stedfortrederen godtar konvensjonen `Typetall({1, 1, 2, 2}) = {}`, men bare med en merknad på raden: «alle verdiene forekommer like ofte, så det er ikke noe typetall». Lagt til i rettingsrunden for `cas4` som C8.
+
+## 2026-12-17 08:21 PL: cas4 flettet (cd0c6323)
+- Kontrollen fra den andre modellfamilien svarte ja: C7 var en regresjon (frekvenser som `1.00000000000000001` ble godtatt, `0.29*100` ble avvist). PL rettet bare den på grenen (909cd5a7, `whole_count` i `setika-geo/src/lists.rs` avgjør frekvenser skrevet med tall eksakt), med testtilfeller i `lists_vectors.rs` som feilet uten rettingen. Flettet uten ny kontroll, etter regelen.
+- Sjekket: nextest setika-geo + setika-api 1844 ok, clippy rent, contract uten diff, gap_runner-stikkprøver på grenen (E102 generell form, C1–C3, Typetall med `cas.noMode`, Snitt med frekvenser, `Avstand((0,0),l)+1` gir «2 når a ≠ 0»).
+- gjenstar: E97, E100, E101, E102 fjernet; E61 (12) rettet; E62 står bare med regnearkets `MODE` (tas når `setika-sheet` er ledig etter ytelse); E99 lukkes når `vektor` flettes.
+- vektor spurte om å endre `source.rs` (flate `P(s, t)`); nei, ytelse eier filen. Tas sammen med V1/V3 etter ytelse.
