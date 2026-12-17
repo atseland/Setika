@@ -425,10 +425,11 @@ describe("Ny eller Åpne like før omlasting", () => {
 describe("plass i lageret", () => {
   // Rettingsrunden (F2): en skjult kopi kan være arbeidet til en fane nettleseren har lagt bort.
   // Plassen sletter derfor aldri en kopi; bare alderen gjør det.
-  for (const [answer, choose] of [
-    ["Forkast", (other, orphan) => other.hideCopy(orphan)],
-    ["Gjenopprett", (other, orphan) => other.adoptCopy(other.tab, orphan)],
-  ]) {
+  const choices = {
+    Forkast: (other, orphan) => other.hideCopy(orphan),
+    Gjenopprett: (other, orphan) => other.adoptCopy(other.tab, orphan),
+  };
+  for (const [answer, choose] of Object.entries(choices)) {
     it(`en bortlagt fane har arbeidet over grensen, også etter «${answer}» i en annen fane`, async () => {
       const first = await working("bortlagt");
       await first.crash();

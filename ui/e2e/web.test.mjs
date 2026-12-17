@@ -278,6 +278,57 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     expectStops(1);
   });
 
+  // Rettingsrunden F3: etter Ny er kopien i minnet av det gamle dokumentet. Stopper motoren før neste
+  // kopi, starter den nye tomt, ikke med det eleven la bort, og lageret får det ikke tilbake.
+  it("starter ikke det forrige dokumentet igjen når motoren stopper rett etter Ny", async () => {
+    await t.type("a = 5");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    const engine = await newest();
+    await engine.evaluate(() => {
+      const send = self.postMessage.bind(self);
+      self.postMessage = (message, transfer) =>
+        message?.type === "snapshot" ? undefined : send(message, transfer);
+    });
+    const old = await storedDocument();
+    assert.ok(old !== null, "kopien av det forrige dokumentet");
+    await t.menu("Ny");
+    await t.page
+      .getByRole("dialog", { name: "Lagre endringene?", exact: true })
+      .getByRole("button", { name: "Ikke lagre", exact: true })
+      .click();
+    await t.until(async () => !(await t.named("a")), "nytt dokument");
+    await t.idle();
+    await engine.evaluate(() => self.postMessage({ type: "crashed", reason: "test" })).catch(lost);
+    await t.until(
+      () => t.errors.filter((e) => e.includes("motoren stoppet")).length === 1,
+      "stoppet",
+    );
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    assert.ok(!(await t.named("a")), "det forrige dokumentet er tilbake");
+    const now = await storedDocument();
+    assert.ok(now === null || now !== old, "lageret har det forrige dokumentet");
+    expectStops(1);
+  });
+
+  /** Dokumentet i kopien under fanens nøkkel, som tekst, eller `null`. */
+  const storedDocument = () =>
+    t.page.evaluate(
+      () =>
+        new Promise((done) => {
+          const opening = indexedDB.open("setika-web");
+          opening.onsuccess = () => {
+            const objects = opening.result.transaction("copies").objectStore("copies");
+            const found = objects.get(sessionStorage.getItem("setika.tab"));
+            found.onsuccess = () => {
+              opening.result.close();
+              done(found.result ? [...found.result.copy.document].join() : null);
+            };
+          };
+        }),
+    );
+
   /** Ville nettleseren spurt før siden lukkes nå? */
   const asks = () =>
     t.page.evaluate(() => {
@@ -990,7 +1041,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.until(async () => (await fs()).writes.length === 2, "skrevet etter ny motor");
       await t.idle();
       assert.equal((await fs()).picks.length, 1, "samme fil uten dialog");
-      // Ingen kopi tas etter Åpne: den nye motoren starter fra kopien av dokumentet før.
+      // Ingen kopi tas etter Åpne: den nye motoren starter tomt, ikke fra dokumentet før (rettingsrunden F3).
       const second = await t.until(
         () => t.page.workers().find((w) => w.url().includes("engine.worker") && w !== first),
         "den nye motoren",
@@ -1007,8 +1058,12 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await second
         .evaluate(() => self.postMessage({ type: "crashed", reason: "test" }))
         .catch(lost);
-      await t.until(async () => (await t.named("a"))?.text === "a = 5", "den tredje motoren");
+      await t.until(
+        () => t.errors.filter((e) => e.includes("motoren stoppet")).length === 2,
+        "den tredje motoren",
+      );
       await t.idle();
+      assert.ok(!(await t.named("a")), "dokumentet før Åpne er tilbake");
       await t.page.keyboard.press("Control+s");
       await t.until(async () => (await fs()).picks.length === 3, "lagringsdialogen");
       assert.equal((await fs()).picks.at(-1)?.kind, "save");

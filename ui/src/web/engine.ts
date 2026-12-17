@@ -483,16 +483,17 @@ let offered: Dropped | null = null;
 export const webOfferFile = (dropped: Dropped | null) => void (offered = dropped);
 
 /**
- * En worker stoppet før den var klar. Finnes ingen kopi, ble motoren aldri lastet: kallene som ventet,
- * får feilen, ingen nye workere startes, og eleven får beskjed én gang. Finnes kopien (motoren virket
- * og stoppet, og erstatteren lot seg ikke laste), svarer bare kallene som ventet, og neste kall
- * prøver igjen fra kopien, som før.
+ * En worker stoppet før den var klar. Har ingen motor virket i siden, ble motoren aldri lastet: kallene
+ * som ventet, får feilen, ingen nye workere startes, og eleven får beskjed én gang. Har en motor
+ * virket og stoppet, og erstatteren lot seg ikke laste, svarer bare kallene som ventet, og neste
+ * kall prøver igjen fra kopien (eller tomt, uten kopi), som før.
  */
 function notStarted() {
   const waiting = [...pending.values()];
   pending.clear();
-  // En kopi fra lageret (omlasting) betyr ikke at motoren har virket i denne siden.
-  if (latest && engineRan) {
+  // En kopi fra lageret (omlasting) betyr ikke at motoren har virket i denne siden. Etter Ny eller
+  // Åpne kan kopien mangle selv om motoren har virket; da starter neste forsøk tomt.
+  if (engineRan) {
     for (const { answer } of waiting) answer(NOT_RESTARTED, []);
     notRestarted = true;
     retry ??= setTimeout(() => {
@@ -557,6 +558,9 @@ export async function webCall(command: Command, args: string, listedThen: number
   if ((command === "open" && isDone(reply)) || (command === "new_document" && isOk(reply))) {
     documentFile = opened ?? null;
     copiedSinceReplaced = false;
+    // Kopien i minnet er også av det gamle: et stopp før neste kopi starter tomt, ikke fra det eleven
+    // la bort, og en ny bekreftelse skriver det ikke tilbake i lageret (rettingsrunden F3).
+    latest = null;
     // Kopien i lageret er av dokumentet eleven la bort (E86 (2)); redningskopien står.
     if (tab && !unmoved) replacedCopy(tab);
   }
