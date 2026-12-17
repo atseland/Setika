@@ -124,6 +124,71 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await button("Derivert").count(), 0);
   });
 
+  it("verktøylinja velger samme form for samme bredde, uansett vei dit, og går tilbake når innholdet blir smalere (E96)", async () => {
+    const bar = t.page.locator(".verktoyhode.felles");
+    const settle = () =>
+      t.page.waitForFunction(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))),
+          ),
+      );
+    const form = async () => {
+      await settle();
+      return Number(await bar.getAttribute("data-form"));
+    };
+    await t.language("nb");
+    await t.app("2D");
+    // Rundt grensene mellom formene (nivå 2 står på grensen ved 960 px, B3).
+    const widths = [];
+    for (let w = 700; w <= 1300; w += 25) widths.push(w);
+    const seen = new Map();
+    for (const width of [...widths, ...widths.toReversed(), ...widths]) {
+      await t.page.setViewportSize({ width, height: 800 });
+      const now = await form();
+      if (seen.has(width)) assert.equal(now, seen.get(width), `${width} px`);
+      else seen.set(width, now);
+    }
+    // Over den smaleste bredden der stablet form (0) står, gir bredere linje aldri en fattigere form.
+    const from = widths.findIndex((w) => seen.get(w) === 0);
+    const levels = widths.slice(Math.max(from, 0)).map((w) => seen.get(w));
+    assert.deepEqual(
+      levels,
+      levels.toSorted((a, b) => a - b),
+      JSON.stringify([...seen]),
+    );
+    // Et språkbytte fram og tilbake gir samme form.
+    for (const width of [960, 1093]) {
+      await t.page.setViewportSize({ width, height: 800 });
+      const before = await form();
+      await t.language("en");
+      await t.language("nb");
+      assert.equal(await form(), before, `${width} px etter språkbytte`);
+    }
+    // Innhold som blir bredere og så smalere igjen (en tekst, en font som lastes), mens linja
+    // står på én rad: formen går tilbake.
+    await t.page.setViewportSize({ width: 1440, height: 800 });
+    const wide = await form();
+    // Akkurat så mye bredere at den rikeste formen ikke står, men neste gjør det (linja står
+    // fortsatt på én rad, så høyden er den samme).
+    let lower = wide;
+    for (let extra = 20; lower === wide && extra < 1000; extra += 20) {
+      await bar.evaluate((b, px) => {
+        let span = document.getElementById("e96-ekstra");
+        if (!span) {
+          span = document.createElement("span");
+          span.id = "e96-ekstra";
+          b.querySelector(".alle-verktoy-knapp")?.append(span);
+        }
+        span.style.cssText = `display:inline-block;width:${px}px`;
+      }, extra);
+      lower = await form();
+    }
+    assert.ok(lower < wide);
+    await t.page.evaluate(() => document.getElementById("e96-ekstra")?.remove());
+    assert.equal(await form(), wide);
+  });
+
   it("«Definisjonsmengde …» under en funksjonsrad gir en mal for definisjonsmengden", async () => {
     await t.casTypeAll("f(x):=x^2");
     await t.casLine(1).locator(".svar").click();

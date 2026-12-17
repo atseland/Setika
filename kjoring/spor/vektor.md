@@ -14,6 +14,8 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 
 - E95: `ui/e2e/sheet.test.mjs`. Linjediagramtesten laster ikke siden på nytt i web (angrehistorikken går tapt der, avtalt i `docs/webapp.md`), bare åpner panelet igjen. E44-eksporten venter på fila (`t.until`): i web skrives nedlastingen (`download.saveAs`) etter at meldingen vises, så `existsSync` rett etter meldingen var et kappløp. `pnpm -C ui e2e:web e2e/sheet.test.mjs`: 35 ok, 0 feil, 2 hoppet over (logg `.git/testkjor/7033694fc2981ef2/45c42c3c35a3/logg.txt`).
 
+- E96: `ui/src/components/toolbar/ToolColumn.tsx`. Valget målte alltid fra form 3 og ned, så det kan ikke veksle med gjeldende form, og et sveip 700–1300 px opp, ned og opp igjen og språkbytte fram og tilbake ga samme form. Årsaken til ulike former ved samme bredde: det ble bare målt på nytt når linja endret størrelse. Ble innholdet smalere uten at linja endret høyde (fonter som lastes, tekst i «Alle verktøy» eller en gruppe), ble linja stående i en fattigere form. Nå observeres hvert element, og det måles på nytt når en bredde avviker fra siste måling (signatur `sizes()`, så prøveformene under en måling ikke gir måling i ring), og ved `document.fonts` `loadingdone`. `data-form` på linja. Test `cas-tools.test.mjs` «verktøylinja velger samme form for samme bredde … (E96)» (feilet uten rettingen: 2 i stedet for 3). `pnpm -C ui e2e:files e2e/cas-tools.test.mjs`: 19/19. README for Verktoykolonne oppdatert.
+
 ## Avtaler med PL
 - V4 (E21 (2)): `construction/drag.rs` og `construction/state.rs` er mine fra 07:4x. Resten av `construction/` er `ytelse`s.
 - V2: smal endring i `cas/rows/run.rs` (`own_call`-linja) pluss test; ikke noe annet i fila.
@@ -26,6 +28,7 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 - [kode] `setika-num/src/search/roots.rs` `scan_points` (eies av `cas3`): en funksjon som er nesten konstant med |y| < 1 (her ≈ −1 pluss støy) gir mange nærsøk (`close_pair`, `golden_min_abs`) fordi grensen `y.abs() < 1.0` er absolutt. Ett søk i [−10, 10] tar 1,1 s i debug (12 ms for en vanlig linje). CAS-raden `Skjæring(f, h)` med `f(x) := x/sqrt(3)` og hyperbelen bruker over 10 s i `gap_runner` (debug); på main 4,4 s (der fant den to falske punkter, og færre søk ble gjort).
 
 ## Forkastet
+- E96: observere alle elementene uten signatur: prøveformene lager nye elementer, og den første observasjonen av dem utløste ny måling, så linja målte i ring (knappene ble hele tiden byttet ut).
 - Eksakt likning med rot alltid først: motoren gir opp (300 ms) på generelle tilfeller (fem punkter med rot mot `x^2 - 1`), og da manglet alle punkter uten utsnitt. Nå prøves den bare når flyttallene ikke fant noe.
 
 ## Neste
