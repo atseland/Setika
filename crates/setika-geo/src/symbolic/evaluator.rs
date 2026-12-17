@@ -252,6 +252,11 @@ impl Evaluator<'_> {
         if bound.contains(curve) || keep.contains(curve) {
             return Err(msg!("cas.tangentCurve"));
         }
+        // Et punkt har ingen parameter, med mindre det er laget med `Punkt(r…)` (det skrives om
+        // til parameteren før raden kommer hit).
+        if self.walk(at, bound, keep, depth + 1)?.coordinates().is_some() {
+            return Err(msg!("cas.tangentAtPoint"));
+        }
         let derived =
             self.call(&format!("{curve}'"), std::slice::from_ref(at), bound, keep, depth)?;
         match derived.coordinates() {

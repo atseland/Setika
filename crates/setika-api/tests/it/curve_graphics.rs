@@ -91,6 +91,38 @@ fn tangentvektor_needs_a_curve() {
     }
 }
 
+/// E88: et punkt som ikke er laget med `Punkt(r…)`, har ingen parameter. Meldingen sier at
+/// tangentvektoren trenger parameterverdien.
+#[test]
+fn tangentvektor_at_a_point_without_a_parameter_asks_for_the_parameter() {
+    for space in [Plane, Space] {
+        let (curve, point) = match space {
+            Plane => ("r(t) := (t, t^2)", "B := (1, 1)"),
+            Space => ("r(t) := (t, t^2, t)", "B := (1, 1, 1)"),
+        };
+        let mut s = session_on(space);
+        put(&mut s, curve);
+        put(&mut s, point);
+        put(&mut s, "P(t) := (t, 2t)");
+        put(&mut s, "A := P(2)");
+        put(&mut s, "C := r(2)");
+        for text in [
+            "Tangentvektor(r, B)",
+            "Tangentvektor(r, A)",
+            "Tangentvektor(r, C)",
+            "Tangentvektor(r, (1, 1))",
+        ] {
+            let row = put(&mut s, text);
+            assert_eq!(code(&row), Some("cas.tangentAtPoint"), "{text}: {row:?}");
+        }
+        // Med parameterverdien og med et punkt fra `Punkt(r)` virker den fortsatt.
+        assert!(code(&put(&mut s, "Tangentvektor(r, 2)")).is_none());
+        put(&mut s, "D := Punkt(r)");
+        let row = put(&mut s, "Tangentvektor(r, D)");
+        assert!(code(&row).is_none(), "{row:?}");
+    }
+}
+
 #[test]
 fn a_value_of_a_vector_function_is_drawn_as_a_position_vector() {
     let mut s = with(Plane, "r(t) := [t^2, 2t]");
