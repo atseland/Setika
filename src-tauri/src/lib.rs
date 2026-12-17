@@ -299,7 +299,8 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Err
 #[tauri::command]
 async fn launched_file(app: AppHandle) -> Result<bool, ErrorDto> {
     // Etter køen, så en «Lagre som» som ligger der har gitt dokumentet fila.
-    after_queued(app, |app, host| Ok(app.state::<Launched>().waiting(lock(host).path()))).await
+    after_queued(app, |app, host| Ok(launch::waiting_for(&app.state::<Launched>(), &lock(host))))
+        .await
 }
 
 /// Åpne fila systemet ba om, med motorens `open`. Grensesnittet har alt spurt om ulagrede endringer.
@@ -311,11 +312,16 @@ async fn open_launched(app: AppHandle) -> Result<Value, ErrorDto> {
     after_queued(app, move |_, host| launch::open(host, path)).await
 }
 
-/// Glem fila systemet ba om. Etter «Gjenopprett» står det gjenopprettede arbeidet; åpnes fila rett
-/// etterpå, kunne «Ikke lagre» før byttet slette både arbeidet og sikkerhetskopien (R3 T1-C-6).
+/// Etter «Gjenopprett»: glem fila systemet ba om hvis det er den det gjenopprettede arbeidet kom fra,
+/// så «Ikke lagre» før byttet ikke kan slette arbeidet og sikkerhetskopien (R3 T1-C-6). En annen fil
+/// venter og åpnes som ellers (E38 (22)); `launched_file` gjør den samme sjekken.
 #[tauri::command]
-fn forget_launched(launched: State<'_, Launched>) {
-    launched.take();
+async fn forget_launched(app: AppHandle) -> Result<(), ErrorDto> {
+    after_queued(app, |app, host| {
+        launch::waiting_for(&app.state::<Launched>(), &lock(host));
+        Ok(())
+    })
+    .await
 }
 
 /// Systemets utskriftsdialog for innholdet i vinduet.

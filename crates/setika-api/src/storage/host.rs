@@ -345,6 +345,12 @@ impl Host {
         }
     }
 
+    /// Filen dokumentet hører til: den det er åpnet fra eller lagret til, eller, for arbeid
+    /// gjenopprettet fra sikkerhetskopien og ikke lagret ennå, den det kom fra.
+    pub fn document_file(&self) -> Option<&Path> {
+        self.path().or(self.recovered_from.as_deref())
+    }
+
     /// Mappen «Lagre som» starter i: den dokumentet ligger i, eller den det lå i før det ble
     /// gjenopprettet fra sikkerhetskopien.
     pub(crate) fn save_dialog_dir(&self) -> Option<PathBuf> {
