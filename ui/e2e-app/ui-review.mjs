@@ -232,15 +232,18 @@ async function extraSet(names, casTab) {
 
   const prob = find(/Sannsynlighet/);
   const probMode = (i) => clickX(`(//*[@role="group"][@aria-label="Intervall"]//button)[${i}]`);
-  // selectByVisibleText virker ikke på en <select> i WKWebView: sett valget og send «change» selv.
-  const chooseDistribution = (label) =>
-    b.execute((/** @type {string} */ wanted) => {
-      const select = document.querySelector("#probability-distribution");
-      const option = [...select.options].find((o) => o.textContent.trim() === wanted);
-      if (!option) throw new Error(`fant ikke fordelingen «${wanted}»`);
-      select.value = option.value;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
+  // Fordelingsvelgeren er en knapp med appens meny (T30): åpne den og klikk valget.
+  const chooseDistribution = async (label) => {
+    await b.execute(() => document.querySelector("#probability-distribution")?.click());
+    await b.pause(200);
+    await b.execute((/** @type {string} */ wanted) => {
+      const item = [...document.querySelectorAll('[role="menu"] [role="menuitemradio"]')].find(
+        (o) => o.textContent.replace("✓", "").trim() === wanted,
+      );
+      if (!item) throw new Error(`fant ikke fordelingen «${wanted}»`);
+      item.click();
     }, label);
+  };
   await step("24-sannsynlighet-to-grenser", async () => {
     await tabByName(prob);
     await probMode(2);
@@ -264,8 +267,8 @@ async function extraSet(names, casTab) {
     await tabByName(prob);
     await chooseDistribution("Normalfordeling");
     await b.pause(300);
-    const chosen = await b.execute(
-      () => document.querySelector("#probability-distribution")?.selectedOptions[0]?.textContent,
+    const chosen = await b.execute(() =>
+      document.querySelector("#probability-distribution")?.textContent?.trim(),
     );
     if (chosen !== "Normalfordeling") throw new Error(`fordelingen er «${chosen}», ikke normal`);
     await settle();

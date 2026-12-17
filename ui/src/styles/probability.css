@@ -75,9 +75,16 @@
   overflow: auto;
 }
 
+/* Fordelingsvelgeren: en knapp som åpner appens meny (T30), med pilen fra `.velg`. */
 .probability-select {
   height: 56px;
+  padding-right: 44px;
+  overflow: hidden;
   font: 700 20px/1.2 var(--font-display);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 /* Fordeling og en rad per parameter. */
