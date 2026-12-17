@@ -153,13 +153,23 @@ fn a_dragged_point_rounds_its_parameter_in_degrees() {
     c.drag_point_within(b, x, y, 0.05).unwrap();
     for (id, name) in [(a, "A"), (b, "B")] {
         let text = to_text(&c.definition_expr(id).unwrap());
-        let degrees: f64 = text
-            .rsplit(", ")
-            .next()
-            .and_then(|t| t.strip_suffix("°)"))
+        let written = text.rsplit(", ").next().and_then(|t| t.strip_suffix("°)"));
+        let degrees: f64 = written
             .and_then(|t| t.parse().ok())
             .unwrap_or_else(|| panic!("{name}: {text}"));
         assert!((degrees - 61.2345).abs() < 2.0, "{text}");
-        assert_eq!(degrees.fract() * 10.0 % 1.0, 0.0, "{text}");
+        // Avrundet i grader: få desimaler, ikke radianer omregnet.
+        assert!(written.unwrap().split('.').nth(1).is_none_or(|d| d.len() <= 2), "{text}");
     }
+}
+
+/// Animasjonen setter parameteren i radianer; på en skrevet sirkel i gradmodus skrives den med
+/// `°`, så punktet står der animasjonen sier.
+#[test]
+fn animation_on_a_written_circle_in_degrees_puts_the_point_at_the_angle() {
+    let mut c = with_mode(true);
+    let a = input(&mut c, "A = PunktPå(Sirkel((0, 0), 2), 30)");
+    c.set_motion(a, std::f64::consts::FRAC_PI_2).unwrap();
+    near(at(&c, a), 0.0, 2.0);
+    assert_eq!(to_text(&c.definition_expr(a).unwrap()), "A = PunktPå(Sirkel((0, 0), 2), 90°)");
 }

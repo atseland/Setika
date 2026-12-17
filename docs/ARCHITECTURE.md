@@ -1108,6 +1108,18 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
   regner alltid i radianer, og oversettingen ligger bare i `setika_geo::angles`
   (`radian_form` inn, `read_back` og `decimal` ut).
+- **Vinkelen i `PunktPå` og `PunktIAvstand`** (E114; stedfortrederens forslag 2026-12-17, ikke
+  eierens valg): definisjonen lagrer vinkelen i radianer. Et tall uten enhet leses i gjeldende
+  vinkelenhet, slik `sin(30)` gjør, og `30°` er alltid grader (`command::read_angle`). For
+  `PunktPå` gjelder det bare bærere med vinkelparameter: sirkel, ellipse, hyperbel og linjepar fra
+  et kjeglesnitt (`command::angle_parameter`, avgjort av verdien); linjer, linjestykker, grafer,
+  parabler, buer, mangekanter og steder har en annen parameter og leses som før. I gradmodus
+  skrives vinkelen med `°` (`command::angle_literal`: kommandoformen, lagret fil, draing,
+  verktøyet og animasjonen), og draing og verktøyet runder av i grader. Ved bytte av vinkelenhet
+  leses tall uten enhet i radene med navn på nytt (`command::follow_angle_unit` fra
+  `Construction::sync_mode`), så raden og punktet sier det samme; `°` står fast, så et punkt dratt
+  i gradmodus flytter seg ikke. Et punkt dratt i radianmodus skrives uten enhet og følger derfor
+  et senere bytte til grader, og en rad uten navn (`PunktPå(c, 30)`) leses ikke på nytt.
 
 ## Grensesnittets tilstand og kontrakten mot Rust
 
