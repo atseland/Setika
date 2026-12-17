@@ -2,7 +2,8 @@
 //!
 //! Inn (stdin, én JSON per linje): `{"id": "...", "rows": [{"input": "...", "mode": "exact"}], "degrees": false,
 //! "space": false}`. `space: true` kjører saken med 3D-flaten valgt, slik eleven gjør i rommet.
-//! `mode` er valgfri (standard `exact`). Ut (stdout, én JSON per linje): sakens id, hver rad slik
+//! `mode` er valgfri (standard `exact`). `decimal: true` gir desimalsvar som standard i dokumentet,
+//! og `flip: true` på en rad bytter svarformen i raden etter at den er regnet. Ut (stdout, én JSON per linje): sakens id, hver rad slik
 //! `cas_eval` ga den, tid og eventuelt `timeout` eller `panic`. Hver sak får en ny økt.
 //!
 //! `cargo run -p setika-api --example gap_runner < saker.jsonl > svar.jsonl`
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use setika_api::{CasMode, CasResult, Session, SurfaceKind};
-use setika_doc::{AngleUnit, Rounding, RoundingMode};
+use setika_doc::{AngleUnit, AnswerForm, Rounding, RoundingMode};
 
 #[derive(Deserialize)]
 struct Case {
@@ -24,6 +25,8 @@ struct Case {
     degrees: bool,
     #[serde(default)]
     space: bool,
+    #[serde(default)]
+    decimal: bool,
 }
 
 #[derive(Deserialize)]
@@ -31,6 +34,8 @@ struct Row {
     input: String,
     #[serde(default = "exact")]
     mode: CasMode,
+    #[serde(default)]
+    flip: bool,
 }
 
 fn exact() -> CasMode {
@@ -45,6 +50,9 @@ fn run(case: &Case) -> Vec<Value> {
     settings.angle_unit = if case.degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
     // Appens standard er tre desimaler (2026-12-15); evalen sammenlignes med ti gjeldende siffer.
     settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
+    if case.decimal {
+        settings.answer_form = AnswerForm::Decimal;
+    }
     session.set_settings(settings);
     if case.space {
         session.set_surface(SurfaceKind::Space);
@@ -53,6 +61,10 @@ fn run(case: &Case) -> Vec<Value> {
         .iter()
         .enumerate()
         .map(|(i, row)| match session.cas_eval(i + 1, &row.input, row.mode) {
+            CasResult::Ok { .. } if row.flip => {
+                session.cas_flip(i + 1);
+                serde_json::to_value(session.cas_rows().swap_remove(i)).unwrap_or(Value::Null)
+            }
             CasResult::Ok { row } => serde_json::to_value(row).unwrap_or(Value::Null),
             other => json!({ "parseError": serde_json::to_value(other).unwrap_or(Value::Null) }),
         })

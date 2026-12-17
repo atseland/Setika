@@ -601,13 +601,17 @@ pub(super) fn pass(
         };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
         let alternate = outcome.decimal.is_some() && conic.is_none();
-        let refs = placeholders(&saved.input).1;
-        // `$n` til en rad som viser desimaltall, viser også desimaltall: det eleven ser i rad n
-        // (T5). Bare visningen; `result` er fortsatt det eksakte svaret.
-        let decimal_refs = refs
-            .iter()
-            .any(|n| n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.shows_decimal));
-        let decimal_form = form == AnswerForm::Decimal || decimal_refs;
+        let (marked, refs) = placeholders(&saved.input);
+        let shown_in = |n: usize| {
+            n.checked_sub(1).and_then(|i| traces.get(i)).map(|t: &Arc<Trace>| t.shows_decimal)
+        };
+        // `$n` alene viser svaret i samme form som rad n viser det, begge veier (T5). `$n` i et
+        // uttrykk til en rad som viser desimaltall, viser også desimaltall. Bare visningen;
+        // `result` er fortsatt det eksakte svaret.
+        let decimal_form = match super::references::placeholder(marked.trim()).and_then(shown_in) {
+            Some(source) => source,
+            None => form == AnswerForm::Decimal || refs.iter().any(|&n| shown_in(n) == Some(true)),
+        };
         let showing_decimal = alternate && decimal_form != saved.flipped;
         let mut lines = outcome.lines;
         let mut output = outcome.output;

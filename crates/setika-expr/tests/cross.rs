@@ -36,6 +36,7 @@ fn a_product_of_two_vectors_is_written_with_a_dot() {
     assert_eq!(shown("2u*v"), r"2 u \cdot v");
     assert_eq!(shown("(u + v)*v"), r"(u + v) \cdot v");
     assert_eq!(shown("[1, 2]*[3, 4]"), r"[1, 2] \cdot [3, 4]");
+    assert_eq!(shown("(u/2)*v"), r"\frac{u}{2} \cdot v");
     // Tall ganger vektor, tall ganger variabel og to tall-navn står som før.
     assert_eq!(shown("2u"), "2 u");
     assert_eq!(shown("2x"), "2 x");
