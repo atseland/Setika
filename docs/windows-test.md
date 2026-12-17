@@ -4,6 +4,23 @@ En Windows 11-VM på hermes, for å teste Setika i WebView2 på ekte x64-Windows
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Sluttserien 2026-12-17 (B5, langkjøringen)
+
+App fra main ed2583c9 ([run 50050519390](https://github.com/atseland/Setika/actions/runs/50050519390)), kjørt av PL med samme kommando som under.
+
+| Skjerm | Skalering | App-tester |
+|---|---|---|
+| 1280 × 800 | 100 % | 44 av 45, 1 hoppet over (bare Mac) |
+| 1280 × 800 | 125 % | 44 av 45, 1 hoppet over (bare Mac) |
+| 1920 × 1080 | 150 % | 44 av 45, 1 hoppet over (bare Mac) |
+
+Filvelgeren ble prøvd for hånd (1280 × 800, 100 %):
+- En rad (`7`) og Ctrl+S åpner Windows' «Save As» i Documents med `Uten navn.setika` og filteret «Setika (*.setika)». Fila ble lagret (973 byte).
+- Ctrl+O åpner «Open» med samme filter, og fila ses i lista.
+- Når fila åpnes, viser tittelen «slutt – Setika» og «Lagret», og raden `7 = 7` står der.
+- CAS-feltet hadde fokus ved oppstart (markøren sto i feltet, se E103).
+- Sikkerhetskopi og fil endret utenfra ble ikke prøvd på nytt. De ble prøvd på 5c134df8 (under).
+
 ## Kontroll 2026-12-17 (B5, langkjøringen)
 
 App fra main 5c134df8 ([run 49992516700](https://github.com/atseland/Setika/actions/runs/49992516700)), kjørt av PL med `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=<prosent> E2E_WINDOWS_SKJERMBILDER=1 sh ui/e2e-app/windows/kjor.sh 49992516700`.

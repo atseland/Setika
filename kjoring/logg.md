@@ -533,3 +533,13 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - G3 besto ved pushen (177 s, e2e:app ok på 48 s).
 - Full e2e (`# godkjent-av-bruker`) og Linux på hermes (`ui/e2e-app/linux/kjor.sh`) kjører.
 - Windows-appen bygges på GitHub (run 50050519390). Deretter kjøres B5-matrisen med 100, 125 og 150 % og filvelgeren.
+
+## 2026-12-17 13:48 PL: sluttserien på ed2583c9 er grønn
+- G3 ved pushen: bestått på 177 s, med e2e:app ok.
+- Full e2e (`# godkjent-av-bruker`): 700 tester, 692 ok, 0 feil, 8 hoppet over, på 530 s.
+- Linux på hermes (`ui/e2e-app/linux/kjor.sh`): 48 tester, 47 ok, 0 feil, 1 hoppet over.
+- Windows-VM (run 50050519390): 44 av 45 ved 1280×800 100 %, 1280×800 125 % og 1920×1080 150 %. Den som hoppes over, gjelder bare Mac.
+  - Filvelgeren prøvd for hånd: Save As, lagring, Open og åpning av fila. Detaljene står i `docs/windows-test.md`.
+  - PLs første forsøk feilet på grunn av ordsplitting i zsh og ble kjørt på nytt.
+- B5 er fjernet fra gjenstar.
+- Ingen e2e-kjøring feilet, så det trengs ingen rettingsrunde.
