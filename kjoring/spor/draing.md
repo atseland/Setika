@@ -31,6 +31,16 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
   `cargo nextest run -p setika-api` 1407 bestått, `cargo test --doc -p setika-api` ok,
   `cargo check --workspace --all-targets` ok.
 
+- Nytt søkeutsnitt gir ikke lenger full utregning av radene (`Reuse::new`); memoet gir de huskede
+  radene bare med samme utsnitt (`Memo::get`), så `x(A)` følger et nullpunkt etter panorering (fantes
+  på main). Første dra-steg etter åpning i stor fil: `ui_snapshot` 297–327 → 24–26 ms. Tester:
+  `draing::a_new_search_view_keeps_rows_that_do_not_search` (feiler med gammel regel) og
+  `draing::rows_that_search_follow_the_search_view` (feiler uten utsnittet i memoet). (5e16c1d6)
+- `ui/e2e/ytelse-ui.mjs`: instrumenteringen fanger svar lest med `text()`; før talte den 0 kall.
+  (c0304751)
+- Main flettet inn (c0498f34, uten konflikter). Etter flettingen: nextest setika-api 1428, e2e:files
+  121/121, smoke 11/11, e2e:app 45/45 (logger i «Sluttrapport» til PL).
+
 ## Målt [kjørt]
 - Grunnlinje (main `0f11223f`, last 6,6): `ui_snapshot` median 83 / 103 / 88 ms (P_0 / P_500 / glider),
   hel runde 92 / 112 / 101 ms.
@@ -54,9 +64,16 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
   holdt** (median og p95 ≤ 33 ms ved last 3,5–6,8).
 - Sluttmåling ved lav last eller main og gren annenhver gang, ført her.
 
+- `e2e:ytelse --runder 3 --scenario drag --scenario glider --scenario stor` (5e16c1d6, last 3,3–6,8):
+  dra punkt 18,5 / 26,3, glider 16,7 / 17,8, stor fil flytte punkt 231 / 358 ms synlig. Motor i stor
+  fil 35–48 ms per steg; resten er tegnelista (672 kB per steg, ca. 135 ms skript). Se
+  `docs/ytelse.md`. `a11y_speech` (9 500 uttrykk) tar 22–28 s etter åpning og slipp i stor fil; én av
+  tre `stor`-runder feiler på ventegrensen.
+
 ## Pågår
-- Flette inn main, kjøre de berørte e2e-filene, `e2e:ytelse`, oppdatere `docs/ytelse.md`, sluttmåling
-  mot main etter flettingen.
+- Venter på PL: tegnelista (utenfor sporet) gjør at synlig steg i stor fil er ca. 230 ms i
+  grensesnittet, selv om motoren er under 50 ms. PL avgjør eier og om E10 kan fjernes. `cargo clean`
+  venter til svaret.
 
 ## Forkastet
 - Bytte `Definitions` (BTreeMap) til et persistent kart: typen går gjennom mange funksjoner i

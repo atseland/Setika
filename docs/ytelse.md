@@ -49,6 +49,40 @@ Det som står igjen [målt]: `ui_snapshot` er ca. 20 ms. Det meste går til en g
 gjennomgangen hoppe over rene rader, med en indeks fra navn til radene som leser det og tilstanden
 ved hver omregnet rad. Det er ikke bygget: målet på 33 ms holdt uten den.
 
+Første dra etter åpning og etter hver panorering [målt i grensesnittet]: `ui_snapshot` tok
+297–327 ms, fordi et nytt søkeutsnitt ga full utregning av radene. Radene ser utsnittet bare
+gjennom punktene på grafer, og et punkt som har flyttet seg, er et endret objekt. Nå gir et nytt
+utsnitt vanlig gjenbruk, og første steg er 24–26 ms. Samtidig ga memoet de huskede radene når bare
+utsnittet var nytt (revisjonen er den samme), så en rad som `x(A)` med `A` funnet i utsnittet viste
+det gamle punktet etter panorering (fantes på `main`). Nå gis de huskede radene bare med samme
+utsnitt. Testene er `a_new_search_view_keeps_rows_that_do_not_search` og
+`rows_that_search_follow_the_search_view` i `session::tests::draing`.
+
+### Grensesnittet (`e2e:ytelse`, 2026-12-17)
+
+`e2e:ytelse --runder 3 --scenario drag --scenario glider --scenario stor`, last 3,3–6,8, Chromium
+mot testserveren over HTTP. Synlig er median / p95 / maks i ms; motor er summen av kallene per steg.
+
+| Måling | Synlig | Motor | Transport | Skript (cpu) | kB |
+|---|---|---|---|---|---|
+| dra punkt: steg (n = 33) | 18,5 / 26,3 / 27,4 | 1,7 | 6,6 | 2,9 | 20,5 |
+| glidertrekk: steg (n = 33) | 16,7 / 17,8 / 31,0 | 3,8 | 3,3 | 1,6 | 6,2 |
+| stor fil: flytte punkt (n = 22) | 231 / 358 / 381 | 47,9 | 164 | 139 | 659 |
+
+I den store fila er motoren 35–48 ms per steg: `move_point` ca. 5, `ui_snapshot` 23–29 og
+`draw_list` ca. 6. Resten av det synlige er tegnelista: 672 kB sendes hel i hvert steg, og
+grensesnittet bruker ca. 135 ms skripttid på den. Hvor mye som er igjen over Tauri-kanalen i appen,
+er ikke målt. Tegnelista hører ikke til dette sporet.
+
+To ting til fra målingen:
+
+- `a11y_speech` med 9 500 uttrykk tar 22–28 s i motoren etter åpning og slipp i den store fila.
+  Da blir grensesnittet ikke ledig innen 30 s, og én av tre `stor`-runder feiler. Koden er ikke
+  rørt på grenen (`a11y.rs`, `setika-geo`), så dette fantes trolig på `main`; det er ikke målt der.
+- Måleskriptet talte ingen kall: transporten leser svaret med `text()`, og instrumenteringen fanget
+  bare `json()`. Nå fanges begge. Tolkingen av svaret regnes da med i hovedtråden, så kolonnene
+  «tolking» og «hovedtråd» kan ikke sammenlignes med eldre tabeller.
+
 ## Inkrementell gjenberegning (E10) 2026-12-17
 
 Release på Mac mini, `bench_dokument --cas` (5 000 objekter, 10 000 celler), median av tre hele
