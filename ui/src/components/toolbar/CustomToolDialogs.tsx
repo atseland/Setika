@@ -506,7 +506,7 @@ function ManageDialog(props: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title={t("tools.manage.title")} onCancel={props.onClose}>
+    <Dialog title={t("tools.manage.title")} onCancel={props.onClose} closable>
       <div class="wide-form">
         <Section scope="document" />
         <Show
