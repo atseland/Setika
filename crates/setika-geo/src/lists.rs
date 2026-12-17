@@ -162,7 +162,7 @@ fn repeated(source: &dyn Source, values: Vec<Expr>, counts: &[Expr]) -> Result<V
     let mut out = Vec::new();
     for (value, count) in values.into_iter().zip(counts) {
         let n = match source.datum(count) {
-            Datum::Number(v) if v >= 0.0 && v.fract() == 0.0 => v,
+            Datum::Number(v) if v >= 0.0 && v.fract() == 0.0 && exactly_whole(count, v) => v,
             _ => return Err(msg!("list.frequencies")),
         };
         if out.len() as f64 + n > MAX_ITEMS as f64 {
@@ -171,6 +171,15 @@ fn repeated(source: &dyn Source, values: Vec<Expr>, counts: &[Expr]) -> Result<V
         out.extend(std::iter::repeat_n(value, n as usize));
     }
     Ok(out)
+}
+
+/// Er en frekvens skrevet med tall (`1 + 10^(-17)`) det hele tallet `v` også eksakt, ikke bare i
+/// flyttall (C7)? Navn på objekter i figuren har bare flyttallsverdien.
+fn exactly_whole(count: &Expr, v: f64) -> bool {
+    if matches!(count, Expr::Number(_)) || !count.free_symbols().is_empty() || v > 1e15 {
+        return true;
+    }
+    cas::simplify(count).is_ok_and(|exact| exact == Expr::int(v as i64))
 }
 
 /// Leddene en oppsummering virker på, med frekvenstabellen skrevet ut.

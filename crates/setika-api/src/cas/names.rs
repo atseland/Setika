@@ -368,14 +368,17 @@ fn answer_equations(dto: &CasRowDto) -> Vec<Expr> {
     out
 }
 
-/// Likningen i `equations` som er linja `o` (i `x` og `y`): begge punktene linja er gitt ved,
-/// oppfyller den, målt mot hvor fort likningen endrer seg bort fra linja.
+/// Likningen i `equations` som er linja `o` (i `x` og `y`): den har samme retning som linja, og
+/// begge punktene linja er gitt ved oppfyller den, målt mot hvor fort likningen endrer seg bort
+/// fra linja. Retningen sjekkes uten koordinatenes størrelse, så to tangenter langt ute ikke
+/// treffer samme likning (C6), og bare ett entydig treff gir likningen.
 fn exact_line<'e>(equations: &'e [Expr], o: &GeoObject) -> Option<&'e Expr> {
     let setika_geo::GeoValue::Line(line) = &o.value else { return None };
     let l = line.linear();
-    let normal = l.dir.unit()?.perp();
+    let along = l.dir.unit()?;
+    let normal = along.perp();
     let points = [l.origin, l.origin + l.dir];
-    equations.iter().find(|e| {
+    let mut hits = equations.iter().filter(|e| {
         let Expr::Equation { lhs, rhs } = e else { return false };
         let at = |x: f64, y: f64| {
             let env = setika_expr::EmptyEnv;
@@ -383,17 +386,23 @@ fn exact_line<'e>(equations: &'e [Expr], o: &GeoObject) -> Option<&'e Expr> {
             let env = setika_expr::BindVar { name: "y", value: y, parent: &env };
             Some(setika_expr::eval_f64(lhs, &env).ok()? - setika_expr::eval_f64(rhs, &env).ok()?)
         };
+        let Some(here) = at(l.origin.x, l.origin.y) else { return false };
         let Some(scale) = at(l.origin.x + normal.x, l.origin.y + normal.y)
-            .zip(at(l.origin.x, l.origin.y))
-            .map(|(a, b)| (a - b).abs())
+            .map(|a| (a - here).abs())
             .filter(|s| *s > 0.0 && s.is_finite())
         else {
             return false;
         };
-        points.iter().all(|p| {
-            at(p.x, p.y).is_some_and(|v| v.abs() <= 1e-9 * scale * (1.0 + p.x.abs() + p.y.abs()))
-        })
-    })
+        let same_direction = at(l.origin.x + along.x, l.origin.y + along.y)
+            .is_some_and(|a| (a - here).abs() <= 1e-6 * scale);
+        same_direction
+            && points.iter().all(|p| {
+                at(p.x, p.y)
+                    .is_some_and(|v| v.abs() <= 1e-9 * scale * (1.0 + p.x.abs() + p.y.abs()))
+            })
+    });
+    let hit = hits.next()?;
+    hits.next().is_none().then_some(hit)
 }
 
 /// Står det første svaret bare som kallet raden består av (`Skjæring(x^2, x + 2)`)?

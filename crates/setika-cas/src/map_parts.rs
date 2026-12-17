@@ -137,10 +137,10 @@ pub(crate) fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result
         }
         // Et svar med vilkår regnet videre (`Avstand((0, 0), l) + 1` med `l: x = 1 når a ≠ 0`):
         // verdien regnes uten vilkårene, og de følger med svaret (E61 (12)).
+        // `Når`-grenen regner verdien, så den regnes én gang (C4).
         other if has_inner_when(other) => {
             let mut conditions = Vec::new();
-            let bare = without_when(other, &mut conditions);
-            let mut args = vec![go(&bare)?];
+            let mut args = vec![without_when(other, &mut conditions)?];
             args.extend(conditions);
             go(&Expr::call(condition::WHEN, args))?
         }
@@ -234,12 +234,14 @@ fn has_inner_when(e: &Expr) -> bool {
 }
 
 /// `e` med hver `Når(verdi, vilkår …)` i regneuttrykket byttet med verdien; vilkårene samles i
-/// `conditions`, hvert én gang.
-fn without_when(e: &Expr, conditions: &mut Vec<Expr>) -> Expr {
+/// `conditions`, hvert én gang. `Når()` uten verdi er ingen verdi med vilkår (C5).
+fn without_when(e: &Expr, conditions: &mut Vec<Expr>) -> Result<Expr> {
     if let Expr::Call { name, args } = e
         && name == condition::WHEN
-        && let Some((value, given)) = args.split_first()
     {
+        let Some((value, given)) = args.split_first() else {
+            return error::invalid(msg!("cas.unknownCommand", name = condition::WHEN));
+        };
         for c in given {
             if !conditions.contains(c) {
                 conditions.push(c.clone());
@@ -247,16 +249,17 @@ fn without_when(e: &Expr, conditions: &mut Vec<Expr>) -> Expr {
         }
         return without_when(value, conditions);
     }
-    match e {
+    Ok(match e {
         Expr::Unary { op, expr } => {
-            Expr::Unary { op: *op, expr: Box::new(without_when(expr, conditions)) }
+            Expr::Unary { op: *op, expr: Box::new(without_when(expr, conditions)?) }
         }
         Expr::Binary { op, lhs, rhs } if !matches!(op, BinaryOp::And | BinaryOp::Or) => {
-            Expr::binary(*op, without_when(lhs, conditions), without_when(rhs, conditions))
+            Expr::binary(*op, without_when(lhs, conditions)?, without_when(rhs, conditions)?)
         }
-        Expr::Call { name, args } if !crate::command::is_command(name) => {
-            Expr::call(name.clone(), args.iter().map(|a| without_when(a, conditions)).collect())
-        }
+        Expr::Call { name, args } if !crate::command::is_command(name) => Expr::call(
+            name.clone(),
+            args.iter().map(|a| without_when(a, conditions)).collect::<Result<_>>()?,
+        ),
         other => other.clone(),
-    }
+    })
 }

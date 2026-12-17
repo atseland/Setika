@@ -153,6 +153,10 @@ fn summaries_of_a_frequency_table() {
         (&["Gjennomsnitt({1, 2, 3}, {2, 3})"], "ERR list.equalLength"),
         (&["Gjennomsnitt({1, 2}, {2, -1})"], "ERR list.frequencies"),
         (&["Median({1, 2}, {1.5, 1})"], "ERR list.frequencies"),
+        // Heltallskravet sjekkes eksakt, ikke i flyttall (C7).
+        (&["Snitt({10, 20}, {1 + 10^(-17), 1})"], "ERR list.frequencies"),
+        (&["Snitt({10, 20}, {2^2, 6/3})"], "40/3"),
+        (&["Snitt({10, 20}, {2.0, 1})"], "13.33333333"),
         (&["Typetall({1, 2}, {a, 1})"], "ERR list.frequencies"),
         (&["Sum({1, 2, 3}, {2, 3, 1})"], "11"),
         (&["Produkt({2, 3}, {3, 1})"], "24"),
@@ -418,4 +422,18 @@ fn named_tangents_from_the_figure_are_exact() {
     let lines = result_lines(&["Tangent((5, 5), Sirkel((0, 0), 5))"]);
     assert!(lines.iter().any(|l| l == "Gives f: y = 5" || l == "Gives g: y = 5"), "{lines:?}");
     assert!(lines.iter().all(|l| !(l.starts_with("Gives") && l.contains('.'))), "{lines:?}");
+    // C6: langt ute får hver linje sin egen likning, aldri den andre tangentens.
+    let lines = result_lines(&[
+        "A := (10000000002, 0)",
+        "c := Sirkel((10000000000, 0), 1)",
+        "Tangent(A, c)",
+    ]);
+    for name in ["f", "g"] {
+        let approx = lines.iter().find(|l| l.starts_with(&format!("Approx {name}: y = ")));
+        let exact = lines.iter().find(|l| l.starts_with(&format!("Gives {name}: y = ")));
+        if let (Some(approx), Some(exact)) = (approx, exact) {
+            let falling = approx.contains("y = -");
+            assert_eq!(exact.contains("- sqrt(3)*x/3"), falling, "{lines:?}");
+        }
+    }
 }
