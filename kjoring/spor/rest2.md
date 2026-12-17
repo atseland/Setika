@@ -42,6 +42,35 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   `docs/inntasting.md`.
 - `docs/ytelse.md:844` retter PL selv.
 
+## E107 `Maks`/`Min` på funksjoner (PL 2026-12-17): årsaken ligger i `vektor`s filer
+
+Kartlagt med gap_runner [kode]:
+- `f(x) := x^2` uten definisjonsmengde: `Min(f)` = `min(x^2)`, `Maks(f)` = `max(x^2)` (uregnet; riktig er 0
+  og «finnes ikke»). Samme for `Maks(x^3 - 3x)`, `Maks(x^2)`, `Min(sin(x))`.
+- `f(x) := x^2, x >= 0`: `fn.boundedRequired` («trenger både nedre og øvre grense»), selv om `Min(f)` = 0.
+- `Maks(f, -1, 3)` = `max(x^2, -1, 3)`: leses som tre ledd, ser ut som et svar.
+- Uendret og riktig: `Maks({1,5,2})` = 5, `Maks(3, 7)` = 7, `Maks(x, 2)` = `max(x, 2)`, `Maks(f)` med
+  avgrenset definisjonsmengde. `Snitt(f)` = `x^2` (snitt av ett ledd) og `Median(f)` = `list.numbersOnly`.
+
+Årsak [kode]: `setika-geo/src/symbolic/evaluator.rs` `list()` (ca. linje 899) sender `Maks`/`Min` til
+`piecewise::global_value` bare når *alle* bitene har en betingelse; ellers går kallet til `lists::apply`, som
+lar `max(…)` stå med ukjente. `piecewise::global_value` (`symbolic/piecewise.rs` ca. linje 50) krever både
+nedre og øvre grense. Begge filene og `setika-geo/src/lists.rs` eier `vektor`; ingenting i mine filer.
+
+Foreslått retting (venter på filene):
+1. `piecewise::global_value`: en ende som mangler (`x >= 0`, eller ingen betingelse = hele tallinja) gir
+   kandidaten `cas::limit_side(f, x, ±∞)` (ikke oppnådd); midtpunktet tas fra en endelig ende eller 0;
+   `cas::extrema(f, x, None)` på ubegrenset intervall. Poler: kandidatene er ensidige grenser ved de
+   loddrette asymptotene (`Asymptote(f)`), ellers `fn.piecewiseUnsupported` som i dag. Ikke oppnådd
+   gir `fn.notAttained` med ny tekst for uendelig («`Maks(f)` finnes ikke: funksjonen har ingen største
+   verdi. Legg en definisjonsmengde på funksjonen …»).
+2. `evaluator.rs` `list()`: `Maks`/`Min` med ett argument som er en funksjon av én variabel (med eller uten
+   betingelse) eller et uttrykk med nøyaktig én ukjent, går til (1).
+3. `lists.rs` `misuse`: `Maks(f, a, b)` (første ledd ikke-konstant, to tall etter) gir en melding som peker på
+   definisjonsmengden (`f(x) := …, a <= x <= b`, så `Maks(f)`), i tråd med `cas.intervalRemoved`. PL skrev
+   «et intervall `Maks(f, a, b)` gir en»; jeg foreslår feilkode, fordi intervallet i kommandoene er fjernet.
+Tester: radtester i `setika-api/tests/it/extreme_points.rs` (feiler i dag).
+
 ## Pågår: E106 er ikke lukket
 
 - `Ekstremalpunkt(f, x, -20, 20)`, `Nullpunkt(f, x, -2, 2)` og `A := Ekstremalpunkt(f, x, -20, 20)` står
@@ -55,8 +84,6 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
 
 ## Til PL (funn, ikke endret)
 
-- `Maks(x^3 - 3x)` (og `Maks(f)`) står som `max(x^3 - 3*x)`, uregnet uten feilkode, for en funksjon uten
-  maksimum. Ikke rørt.
 - `e2e:app`: `affected` ber om den (regel for `setika-cas/src`), men ingenting rører `src-tauri`, 3D eller
   WKWebView, og ingen tekster i `ui/e2e-app/` treffes. Anbefaling: ikke nødvendig for disse punktene; tas med
   når E98/E104/E105 er ferdige.
