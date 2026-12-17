@@ -61,6 +61,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E91 | Etter kjøringen 2026-12-16 (sporet `geo`, G7 og G4): en topp smalere enn omtrent et halvt piksel kan fortsatt gå tapt når grafen tegnes (`setika-num/src/sample.rs`); panorering i 3D (`ui/src/space/motion.ts`, `pan`) regner skalaen fra forrige bilde, samme mønster som zoomfeilen som ble rettet. | Sporet `geo` | [kode] |
 | E93 | Et tall fra en figurrad uten eget objekt kan ikke brukes videre: `d := Avstand(Midtpunkt(A, B), (0, 0))` viser `d ≈ 4.924428901`, men `d + 1` på raden under gir `cas.notPoint` (også når midtpunktet står på egen rad). Fantes på `main`, der `d`-raden stod som ekko. | Sporet `cas2` (kjøringen 2026-12-16) | [kjørt] `gap_runner` av PL 2026-12-17. |
 | E94 | `Tangent((0, 0), x^2 + y^2 = 1)` (punkt inni en sirkel skrevet som likning) står som ekko, uten svar eller feilkode. | Sporet `cas2` (kjøringen 2026-12-16) | [kjørt] `gap_runner` av PL 2026-12-17. |
+| E95 | `sheet.test.mjs` består ikke i webmodus (`e2e:web`): linjediagramtesten trykker Angre etter omlasting, og webappen mister angrehistorikken ved omlasting (`docs/webapp.md`); E44-eksporten feilet på `existsSync` rett etter meldingen (trolig et kappløp med nedlastingen, ikke verifisert). Fila hadde ikke vært kjørt i web før. | Sporet `ui` (kjøringen 2026-12-16) | [kjørt] av sporet. |
 
 ## Senere (S)
 

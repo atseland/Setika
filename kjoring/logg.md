@@ -226,3 +226,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   den virker bare når antiderivert finnes (`1/(1 + x^2)` gir π/2), mens integralene som gir denne feilen (`1/(1 + x^4)`) gir
   `cas.cannotIntegrate` også med variabel grense. Rådet er derfor: sjekk om integralet konvergerer, for eksempel ved å sammenligne
   med et kjent integral. `cas.noClosedForm` beholder «tall som øvre grense» (endelig sum).
+- **05:46 PL:** `ui` levert (6dd597c7). Astra-review i to deler (første del dekket bare lagring og gjenoppretting og sa selv at den
+  ikke var fullstendig). Til retting: A1 «Bekreft at filen ble lagret» etter mislykket skriving (datatap), A2 avbrutt «Lagre som»
+  åpner velgeren på nytt (PL sjekket i koden), A3 E26 (1) bare rettet via «Forkast», B1 `axes_from` følger ikke omdøping,
+  B2 Python-konsollen tømmes ved omdøping under `input()`, B3 mellomnivået i verktøylinja uten Analyse-meny, B4 linjediagram med
+  flere serier, B5 ensidig definisjonsmengde i lineær inntasting, B6/B7 `e2e:dev`-harnessen (lukking, faner). Utelatt mot briefen,
+  tilbake i runden: S11 i 3D, innstillinger og åpne/lagre (U1) og E40 (9) (U2). Sporet kjørte bare et utvalg av de 52 berørte
+  e2e-filene; rettingsrunden kjører alle. Ny E95: `sheet.test` i webmodus.
