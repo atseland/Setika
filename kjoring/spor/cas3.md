@@ -90,7 +90,8 @@ E58 (6), E40 (9).
 ## Forkastet
 
 ## Neste handling
-- `main` (1a96da56) flettet inn. Grønt etter flettingen: fmt, clippy, `cargo nextest run -p setika-cas -p setika-api
-  -p setika-expr -p setika-num` (1991), doc-tester, `pnpm -C ui e2e:files` (18 filer fra `affected`, 186 ok,
-  `.git/testkjor/e5cbc746c85775cf/2a2235a19d77/logg.txt`), `pnpm -C ui smoke` (11 ok,
-  `.git/testkjor/e5cbc746c85775cf/2a034654da95/logg.txt`). Sluttrapport sendt til PL. E58 (6) etter svar fra PL.
+- Rettingsrunden ferdig og rapportert til PL. `main` flettet inn (be361dbb, bare docs). Grønt: fmt, clippy,
+  `cargo check --workspace --all-targets`, `cargo nextest run -p setika-cas -p setika-api -p setika-expr -p setika-num`
+  (1993), doc-tester, `pnpm -C ui e2e:files` (19 filer fra `affected`, 223 ok,
+  `.git/testkjor/cb5b95b7ac0750ca/ba60fe2440c3/logg.txt`), `pnpm -C ui smoke` (11 ok,
+  `.git/testkjor/cb5b95b7ac0750ca/2a034654da95/logg.txt`). Venter på kontroll og fletting hos PL.
