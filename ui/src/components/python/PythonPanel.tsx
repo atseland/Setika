@@ -793,6 +793,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       data-outdated={runState().outdated ? "" : undefined}
       data-packages={packages().join(",")}
       data-warmed={warmed() ? "true" : "false"}
+      data-pyodide={new URL(PYODIDE_URL).pathname}
       data-layout={settings.layout()}
       data-full={full() ? "" : undefined}
       style={{

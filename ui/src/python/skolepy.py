@@ -76,11 +76,13 @@ def warm_matplotlib():
     saved = sys.stdout, sys.stderr
     sys.stdout = sys.stderr = io.StringIO()
     try:
+        # Importene står utenfor catch_warnings, så filtrene pakkene setter når de lastes, blir
+        # stående som når elevens kode importerer dem.
+        import matplotlib.pyplot as plt
+        import _skolepy_mpl
+
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            import matplotlib.pyplot as plt
-            import _skolepy_mpl
-
             try:
                 figure, ax = plt.subplots()
                 ax.plot([0, 1, 2], [0, 1, 4], label="y")
