@@ -285,3 +285,6 @@ Astra: BLOCKERS. Alle tre funnene rettes i rettingsrunden (PLs valg):
 - R1 (kanttilfelle, men galt svar som ser riktig ut): regnearkets `Typetall` grupperer med en annen tallikhet enn CAS (`statistics.rs` mot `lists.rs` `same`), så regnearket kan gi et entydig tall der CAS sier at det ikke finnes noe typetall.
 - R2 (kanttilfelle, liten retting): `claimFocus` med `always=true` kan ta fokus tilbake fra et felt eller grafikken eleven har valgt mens MathLive lastes.
 - R3 (vanlig bruk): `affected` ber ikke om `e2e:app` ved endringer i CAS-svarveiene i `setika-geo` (`lists.rs`, `symbolic/`).
+
+## 2026-12-17 08:58 PL: unntak for rest (R1)
+- `rest` får `setika-num/src/stats.rs`, `setika-num/src/lib.rs` og i `setika-geo/src/lists.rs` bare `same` og kroppen i `mode`, for én felles grupperingsregel for typetall i CAS og regnearket (`same_value`, `mode_groups`). PLs valg; `vektor` har ingen endringer der.
