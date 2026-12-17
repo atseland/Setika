@@ -423,3 +423,21 @@ fn a_space_curve_through_a_point_is_drawn() {
     assert_eq!(drawn_as(&mut s, "u := Vektor(A, C)"), ObjectKind::Vector3);
     assert_eq!(value(&mut s, "Enhetsvektor(u)"), "[sqrt(3)/3, sqrt(3)/3, sqrt(3)/3]");
 }
+
+/// E88: et punkt på en flate som vises (`P(s, t) := (s, t, s + t)`), er et punkt i rommet, og
+/// vinkelen mellom tre slike regnes.
+#[test]
+fn a_point_on_a_shown_surface_is_a_point_in_space() {
+    let mut s = session_on(Space);
+    put(&mut s, "P(s, t) := (s, t, s + t)");
+    assert_eq!(drawn_as(&mut s, "A := P(1, 2)"), ObjectKind::Point3);
+    assert_eq!(drawn_as(&mut s, "B := P(0, 0)"), ObjectKind::Point3);
+    assert_eq!(drawn_as(&mut s, "C := P(2, -1)"), ObjectKind::Point3);
+    assert_eq!(value(&mut s, "C"), "(2, -1, 1)");
+    let row = put(&mut s, "Vinkel(A, B, C)");
+    assert_eq!(code(&row), None, "{row:?}");
+    let angle = s.construction().objects().find(|o| o.kind == ObjectKind::Angle).expect("vinkel");
+    let GeoValue::Angle(a) = &angle.value else { panic!("{:?}", angle.value) };
+    // cos α = 3/√84.
+    assert!((a.radians - (3.0 / 84f64.sqrt()).acos()).abs() < 1e-9, "{}", a.radians);
+}
