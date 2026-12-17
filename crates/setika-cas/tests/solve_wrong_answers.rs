@@ -186,3 +186,13 @@ fn cubics_with_three_irrational_roots_are_exact() {
         "{x = 1 + 2*cos(acos(1/4)/3 - 4*π/3), x = 1 + 2*cos(acos(1/4)/3 - 2*π/3), x = 1 + 2*cos(acos(1/4)/3)}"
     );
 }
+
+/// E58 (8): én rot med én parameter og grenser på den ukjente gir roten med vilkåret på parameteren.
+#[test]
+fn bounds_on_the_unknown_become_a_condition_on_the_parameter() {
+    table(&[
+        ("Løs(5/2 x + 1 = y, 0 <= x <= 4; x)", "{Når(x = 2*y/5 - 2/5, 1 <= y and y <= 11)}"),
+        ("Løs(a x = 1, 0 <= x <= 3; x)", "{Når(x = 1/a, a >= 1/3)}"),
+        ("Løs(x - a = 0, x > 2; x)", "{Når(x = a, a > 2)}"),
+    ]);
+}

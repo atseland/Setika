@@ -181,6 +181,49 @@ fn bound_of(e: &Expr, var: &str) -> Option<Bound> {
     Some(Bound { op, node, value })
 }
 
+/// Én rot med én parameter (`x = 2(y − 1)/5` med `0 <= x <= 4`): grensene på den ukjente blir et
+/// vilkår på parameteren, løst som en ulikhet (`1 <= y <= 11`), og svaret står med vilkåret
+/// (E58 (8)). `None` når roten har flere parametre eller ulikheten ikke kan løses.
+fn bounds_on_parameter(
+    root: &solve::Root,
+    bounds: &[Bound],
+    var: &str,
+) -> Result<Option<Vec<Solution>>> {
+    let symbols = root.value.symbols();
+    let mut names = symbols.iter().filter(|s| *s != var);
+    let (Some(parameter), None) = (names.next(), names.next()) else { return Ok(None) };
+    if root.param.is_some() {
+        return Ok(None);
+    }
+    let value = root.to_expr()?;
+    let mut condition: Option<Expr> = None;
+    for b in bounds {
+        let relation = Expr::relation(b.op, value.clone(), convert::to_expr(&b.node)?);
+        condition = Some(match condition {
+            Some(c) => Expr::binary(BinaryOp::And, c, relation),
+            None => relation,
+        });
+    }
+    let Some(condition) = condition else { return Ok(None) };
+    let Ok(pieces) = crate::inequality::solve_inequality(&condition, parameter) else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for piece in pieces {
+        let conditions = match &piece {
+            Solution::All { .. } => Vec::new(),
+            other if other.conditions().is_empty() => vec![other.to_expr()],
+            _ => return Ok(None),
+        };
+        out.push(Solution::Values {
+            values: vec![(var.to_owned(), value.clone())],
+            exact: root.exact,
+            conditions,
+        });
+    }
+    Ok(Some(out))
+}
+
 /// Den strengeste nedre eller øvre grensen: `(verdi, node, lukket)`.
 type Edge = (f64, Node, bool);
 
@@ -423,7 +466,14 @@ pub(super) fn equation_with_bounds(
             let (s, d) = difference(&r.value, &b.node, assumptions)?;
             match fit(b.op, s) {
                 Some(f) => fits.push((f, d)),
-                None => return unsupported(msg!("cas.boundUndecided")),
+                None => {
+                    if let [only] = roots.list.as_slice()
+                        && let Some(cases) = bounds_on_parameter(only, &bounds, var)?
+                    {
+                        return Ok(Some(cases));
+                    }
+                    return unsupported(msg!("cas.boundUndecided"));
+                }
             }
         }
         candidates.push((r, fits));
