@@ -9,7 +9,7 @@ Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
 Ingen bakoverkompatibilitet før brukeren eksplisitt ber om det, heller ikke for brukerens egne testfiler: et formatbytte kan gjøre dem uleselige, og det er greit. Ikke skriv kode, tester eller docs for å lese eldre format, navn eller oppsett, og fjern slike spor du finner. Bevaring av ukjente felt fra nyere filer er framoverkompatibilitet og gjelder ikke.
 Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Opus 5.5, medium) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
 Remote: `origin` er det offentlige repoet github.com/atseland/Setika. Derfor skrives NDLA-oppgavetekster og tall fra NDLA-oppgaver aldri inn i repoet, bare antall og kommandonavn, og ingen hemmeligheter.
-Push av `main` til `origin` er tillatt uten å spørre når G3 består. Utrulling av webappen til Hostinger eller VPS-en krever brukerens ja, og det gjør `git push --no-verify` også.
+Push av `main` til `origin` er tillatt uten å spørre når G3 består, og pushen ruller da også ut webappen (brukerens valg 2026-12-17, se under). `git push --no-verify` krever brukerens ja.
 Safe Exam Browser startes aldri på macen (kiosk-modus tar over maskinen).
 
 ## Feil brukeren melder
@@ -19,7 +19,7 @@ Safe Exam Browser startes aldri på macen (kiosk-modus tar over maskinen).
 4. Svar kort: årsak, retting, hva som er sjekket, og hva som ikke er det. Fjern punktet fra `docs/gjenstar.md` hvis det sto der, eller før restene der.
 
 ## Utrulling av webappen
-Webappen er ute på https://cas.lektorseland.no: appen på `/app/`, landingssiden på `/`. Hver utrulling krever brukerens ja. Stegene under er agentens oppskrift fra første utrulling 2026-12-17. Alt kjøres fra macen:
+Webappen er ute på https://cas.lektorseland.no: appen på `/app/`, landingssiden på `/`. Push av `main` ruller ut appen automatisk (brukerens valg 2026-12-17): når G3 består, kjører `.githooks/pre-push` steg 1 og 2 under. En feilet utrulling stopper ikke pushen; kroken sier fra, og da rulles appen ut for hånd. Landingssiden (steg 3) og utrulling utenom en push krever fortsatt brukerens ja. Stegene under er agentens oppskrift fra første utrulling 2026-12-17. Alt kjøres fra macen:
 1. Bygg fra `main` med `pnpm -C ui build:web`, og kjør `pnpm -C ui smoke:web`.
 2. Appen: `sh ~/ATSeland/Math-RAG/deploy/publish-setika.sh`. Skriptet legger bygget ut som en ny release, sjekker headere og motorens sjekksum utenfra og ruller tilbake selv hvis sjekken feiler. `--rollback` går én release tilbake.
 3. Landingssiden ligger i `~/ATSeland/lektorseland_no/portal/setika`: `pnpm -C ~/ATSeland/lektorseland_no/portal build:setika`, så `sh ~/ATSeland/Math-RAG/deploy/publish-setika.sh --start`.

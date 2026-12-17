@@ -33,7 +33,6 @@ rettingen er sjekket der brukeren så feilen.
 | Kode | Punkt | Kilde | Status |
 |---|---|---|---|
 | B31 | Etter omdøpingen til Setika (brukerens valg 2026-12-16): (1) brukeren leser navnebyttet i `TRADEMARK.md` og `NOTICE` før notarisering. (4) Det gamle navnet står fortsatt i tekst i repoene `maskin` og `claude-code-harness`; `hooks/{push-lov,test-lov}.json` der peker med vilje på mappen `~/ATSeland/SkoleCAS` (beholdt etter brukerens valg, Q52). Identifikatoren `no.setika.desktop` og filtypen `no.setika.document` er godkjent av brukeren 2026-12-16 (tidligere V22). (1) og (4) gjøres senere (brukerens valg 2026-12-16). | Samtalen 2026-12-16 | [kode] Navn, crates, filendelsene `.setika` og `.setikaverktøy` (Q51) og repoet `atseland/Setika` er byttet. Kjøringer datert før 2026-12-16 (P5, `windows-test.md`, `linux-test.md`) gjaldt appen under det gamle navnet. |
-| B32 | Webappen skal ligge på Hostinger (tidligere V3). Hostinger er satt opp og klar (brukerens opplysning 2026-12-16). Hosten må sende COOP, COEP og CSP som `ui/scripts/serve-web.mjs`. Utrulling krever brukerens ja. | Samtalen 2026-12-16 | Ikke rullet ut. |
 
 ## Må tas stilling til (V)
 

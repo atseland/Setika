@@ -14,10 +14,12 @@
 
 z40=0000000000000000000000000000000000000000
 sjekk=""
+fjern=""
 while read -r lref lsha rref rsha; do
   [ "$rref" = "refs/heads/main" ] || continue
   [ "$lsha" = "$z40" ] && continue # sletting av main: ingen kode å teste
   sjekk="$lsha"
+  fjern="$rsha"
 done
 [ -n "$sjekk" ] || exit 0
 
@@ -39,8 +41,51 @@ fi
 
 mappe="$(git rev-parse --path-format=absolute --git-common-dir)/pre-push"
 mkdir -p "$mappe" || exit 1
+# Utrulling (brukerens valg 2026-12-17): når G3 har bestått på main, legges webappen ut på
+# https://cas.lektorseland.no/app/ etter oppskriften i CLAUDE.md. Bare ved push til origin, og bare
+# når pushen er en fast-forward (ellers nekter GitHub pushen, og webappen skal ikke vise kode som
+# ikke er pushet). En feilet utrulling stopper ikke pushen; publish-setika.sh ruller selv tilbake.
+# Landingssiden ligger i et annet repo og rulles ikke ut her.
+utrull_steg() {
+  navn=$1
+  shift
+  logg="$mappe/utrulling-$(echo "$navn" | tr ' /' '--').log"
+  printf 'pre-push: %-28s ' "$navn"
+  t0=$(date +%s)
+  if "$@" >"$logg" 2>&1 </dev/null; then
+    echo "ok ($(($(date +%s) - t0)) s)"
+    return 0
+  fi
+  echo "FEILET ($(($(date +%s) - t0)) s)"
+  tail -n 20 "$logg"
+  echo "----- hele loggen: $logg"
+  return 1
+}
+rull_ut() {
+  [ "$remote" = "origin" ] || return 0
+  if [ -f "$mappe/utrullet-$head" ]; then
+    echo "pre-push: webappen viser allerede $head; ingen ny utrulling."
+    return 0
+  fi
+  if [ "$fjern" != "$z40" ] && ! git merge-base --is-ancestor "$fjern" "$head" 2>/dev/null; then
+    echo "pre-push: pushen er ikke en fast-forward av origin/main; webappen rulles ikke ut." >&2
+    return 0
+  fi
+  if utrull_steg "webbygg (build:web)" pnpm -C ui build:web &&
+    utrull_steg "røyktest web (smoke:web)" pnpm -C ui smoke:web &&
+    utrull_steg "publiser webappen" sh "$HOME/ATSeland/Math-RAG/deploy/publish-setika.sh"; then
+    date '+%Y-%m-%d %H:%M' >"$mappe/utrullet-$head"
+    echo "pre-push: webappen er rullet ut på https://cas.lektorseland.no/app/."
+  else
+    echo "pre-push: webappen er IKKE rullet ut; pushen går likevel. Rull ut for hånd etter CLAUDE.md." >&2
+  fi
+  return 0
+}
+remote=$1
+
 if [ -f "$mappe/ok-$head" ]; then
   echo "pre-push: G3 bestod allerede på $head ($(cat "$mappe/ok-$head")); hopper over."
+  rull_ut
   exit 0
 fi
 
@@ -91,3 +136,4 @@ steg "røyktest (e2e:app)" pnpm -C ui e2e:app
 
 echo "$(date '+%Y-%m-%d %H:%M'), $(($(date +%s) - start_alt)) s" >"$mappe/ok-$head"
 echo "pre-push: G3 bestått på $(($(date +%s) - start_alt)) s."
+rull_ut
