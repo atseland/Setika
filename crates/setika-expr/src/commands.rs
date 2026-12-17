@@ -404,6 +404,8 @@ pub enum SheetOp {
     VarianceSample,
     Quartile1,
     Quartile3,
+    /// Typetallet; flere eller ingen typetall er en feil i cellen.
+    Mode,
     CountIf,
     /// Evaluatorens egen `If`, som bare regner ut grenen som velges.
     If,
@@ -429,6 +431,7 @@ impl SheetOp {
             SheetOp::VarianceSample => "VarianceSample",
             SheetOp::Quartile1 => "Quartile1",
             SheetOp::Quartile3 => "Quartile3",
+            SheetOp::Mode => "Mode",
             SheetOp::CountIf => "CountIf",
             SheetOp::If => "If",
         }
@@ -1232,6 +1235,7 @@ pub static COMMANDS: &[Command] = &[
     sheet(SheetOp::VarianceSample, (1, ANY), &[en("samplevariance"), nb("variansutvalg")]),
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
+    sheet(SheetOp::Mode, (1, ANY), &[nb("typetall"), en("mode")]),
     sheet(SheetOp::CountIf, (2, 2), &[en("countif"), nb("antallhvis")]),
     sheet(SheetOp::If, (2, ANY), &[en("if"), nb("hvis"), alt("viss")]),
 ];

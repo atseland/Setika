@@ -45,6 +45,29 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     assert.match(info.agent, process.platform === "win32" ? /Edg\// : /AppleWebKit/);
   });
 
+  // E103 (sett i Windows-appen): inntastingen har fokus ved oppstart, så et siffer eleven skriver
+  // før de klikker, havner i CAS-feltet og velger ikke et verktøy.
+  it("har fokus i CAS-inntastingen ved oppstart", async () => {
+    await until("fokus i CAS-feltet", () =>
+      b.execute(() => {
+        const field = document.querySelector("#cas-ny");
+        return (
+          !!field && (field === document.activeElement || field.contains(document.activeElement))
+        );
+      }),
+    );
+    await b.keys("4");
+    await until("4 i CAS-feltet", async () => (await casValue(b, 1)) === "4");
+    const chosen = await b.execute(() =>
+      [...document.querySelectorAll('[role="toolbar"] [aria-pressed="true"]')].map((e) =>
+        (e.getAttribute("aria-label") || e.textContent || "").trim(),
+      ),
+    );
+    assert.ok(!chosen.some((name) => /^Punkt\b/.test(name)), `4 valgte Punkt: ${chosen}`);
+    await b.keys("Backspace");
+    await until("tomt felt", async () => (await casValue(b, 1)) === "");
+  });
+
   // Ekte tastetrykk i mattefeltet: «/» lager en brøk, mellomrom går ut av den (B15).
   it("skriver en CAS-rad og får svaret", async () => {
     await casFocus(b, 1);
