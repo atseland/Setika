@@ -241,3 +241,15 @@ fn decimal_input_keeps_exact_value_for_reuse() {
     assert_eq!(a.result, a.decimal_result);
     assert_ne!(a.exact.text, a.result[0].value.text);
 }
+
+/// E97: merknaden om hvor sikkert svaret er, står også under et eksakt svar, som på CAS-raden.
+#[test]
+fn an_exact_answer_with_a_caveat_has_the_note() {
+    let s = Session::new();
+    let factored = answer(&s, "Faktoriser(x^3 y^3 + 1)", &[]);
+    assert_eq!(factored.note.as_ref().map(|n| n.code.as_str()), Some("cas.factorUnproven"));
+    assert_ne!(factored.result[0].sign, setika_api::ResultSign::Approx);
+    // Et bevist svar har ingen merknad, også etter et svar som hadde det.
+    assert_eq!(answer(&s, "Faktoriser(x^2 - 1)", &[]).note, None);
+    assert_eq!(answer(&s, "Løs(x^2 = 4)", &[]).note, None);
+}

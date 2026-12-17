@@ -46,8 +46,10 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
 - E61 (12) følge: Kalkulatoren regner nå `ans + 1` for et tall med vilkår (`Sum(a^k; k, 0, inf)`); løsninger av likninger
   avvises fortsatt med `calc.conditionalAnswer`. Test: `calculator::a_number_with_a_condition_is_calculated_with`.
 
+- E97: Kalkulator viser merknaden om søk/ufullstendig faktorisering også under eksakte svar (`panels/calculator.rs` bruker `solve_note::caveat` med motorens forbehold; ≈ bare når svaret er regnet numerisk; merkene nullstilles før spørsmålet). Test: `setika-api` `calculator::an_exact_answer_with_a_caveat_has_the_note`. `CalculatorPanel.tsx` viste allerede `note`, så ingen UI-endring.
+
 ## Pågår
-- E97 (Kalkulator), så E62 (1).
+- E62 (1).
 
 ## Forkastet
 - E99 i `scan_points` (støysjekk: et nullpunkt der begge ender er avrundingsstøy godtas bare med klart fortegn lenger ute;
@@ -57,4 +59,4 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
   Droppet etter PLs svar, fordi `vektor` rettet årsaken i `intersect.rs`.
 
 ## Neste handling
-- E99, så E100, E61 (12), E102, E97.
+- E62 (1): frekvensform i `lists.rs`, så sluttsjekkene.

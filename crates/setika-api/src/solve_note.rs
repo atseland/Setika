@@ -29,12 +29,6 @@ fn command(question: &Expr) -> Option<&Expr> {
     }
 }
 
-/// Merknaden under et svar motoren regnet numerisk (kalkulatoren): som [`caveat`] med motorens
-/// forbehold fra kallet som nettopp er gjort.
-pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
-    caveat(op, setika_cas::caveat(), true)
-}
-
 /// Merknaden om hvor sikkert svaret er: røtter funnet ved søk kan mangle (E20a), en faktorisering
 /// som ga opp kan ha flere faktorer (E20b), og et numerisk svar på `Løs` er tilnærmet. Den går
 /// foran de andre merknadene: den sier noe om hele svaret.
