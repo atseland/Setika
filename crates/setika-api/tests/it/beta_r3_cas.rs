@@ -271,3 +271,24 @@ fn position_vectors_in_arithmetic() {
         (&["Vektor((3,4))*Vektor((1,2))"], "equals 11"),
     ]);
 }
+
+/// E38 (23): om `s(2)` er et kall eller et produkt, avgjøres av den samme regelen (`holding`) for
+/// svaret og visningen av raden, og mattefeltet leser teksten tilbake med de samme navnene.
+#[test]
+fn a_name_holding_a_value_is_read_the_same_in_the_field_the_view_and_the_answer() {
+    for (first, product, answer) in [
+        ("s := Sum({1, 2, 3})", true, "12"),
+        ("s := Sum(k; k, 1, 3)", true, "12"),
+        ("s := Sum(k x; k, 1, 3)", false, "12"),
+        ("s := Deriver(x^3)", false, "12"),
+        ("s := Sum({x, 2})", false, "4"),
+    ] {
+        let mut s = Session::new();
+        s.cas_eval(1, first, CasMode::Exact);
+        assert_eq!(s.edit_latex("s(2)").as_deref(), Some("s(2)"), "{first}");
+        let CasResult::Ok { row } = s.cas_eval(2, "s(2)", CasMode::Exact) else { panic!() };
+        let view = if product { r"s \cdot 2" } else { "s(2)" };
+        assert_eq!(row.input_view_latex, view, "{first}");
+        assert_eq!(row.output.map(|o| o.text).as_deref(), Some(answer), "{first}");
+    }
+}
