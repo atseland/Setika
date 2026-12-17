@@ -23,7 +23,10 @@ let web = false;
 for (const path of paths) {
   // `ui/e2e-ekte/` kjøres for hånd (`pnpm e2e:ekte`, `wkwebview/`), `ui/e2e-app/` av `appRun` under,
   // og Rust-testene av `cargo nextest`.
-  if (/^(docs|ui\/unit|ui\/e2e-ekte|ui\/e2e-app|kjoring)\//.test(path) || RUST_ONLY.test(path))
+  if (
+    /^(docs|ui\/unit|ui\/e2e-ekte|ui\/e2e-app|kjoring)\/|^ui\/e2e\/affected/.test(path) ||
+    RUST_ONLY.test(path)
+  )
     continue;
   if (WEB_ONLY.test(path) || WEB_TOO.test(path)) web = true;
   if (WEB_ONLY.test(path)) continue;
