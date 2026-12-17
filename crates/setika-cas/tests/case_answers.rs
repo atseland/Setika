@@ -200,3 +200,15 @@ fn complex_solve_says_all_complex_numbers() {
     );
     assert_eq!(text("Løs(0x = 0)"), "{x ∈ ℝ}");
 }
+
+/// F2: unntak som ikke kan listes (uendelig mange, bare numeriske, eller med en parameter) står
+/// som kravet selv; svaret sier aldri «alle tall» der likningen ikke er definert.
+#[test]
+fn identities_keep_exceptions_that_cannot_be_listed() {
+    assert_eq!(text("KLøs(1/sin(x) = 1/sin(x); x)"), "{x ∈ ℂ når sin(x) ≠ 0}");
+    assert_eq!(text("KLøs(1/(x^5 + x + 1) = 1/(x^5 + x + 1); x)"), "{x ∈ ℂ når x^5 + x + 1 ≠ 0}");
+    assert_eq!(text("KLøs(1/(x - a) = 1/(x - a); x)"), "{x ∈ ℂ når x ≠ a}");
+    assert_eq!(text("Løs(1/(x - a) = 1/(x - a); x)"), "{x ∈ ℝ når x ≠ a}");
+    assert_eq!(text("Løs((x^2 - a^2)/(x - a) = x + a; x)"), "{x ∈ ℝ når x ≠ a}");
+    assert_eq!(text("Løs(a x = a x; x)"), "{x ∈ ℝ}");
+}

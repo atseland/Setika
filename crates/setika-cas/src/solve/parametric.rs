@@ -347,11 +347,8 @@ pub(crate) fn single(
         assumed(equation(expr, var, domain)?, var, assumptions)?
     };
     if roots.all {
-        return if parameters {
-            Ok(vec![Solution::All { vars: vec![var.to_owned()] }])
-        } else {
-            everywhere(expr, var, domain, assumptions)
-        };
+        // Også med parametre (`1/(x - a)`) står unntakene i svaret (F2).
+        return everywhere(expr, var, domain, assumptions);
     }
     if roots.list.is_empty() && symbolic_power(expr, var) {
         return unsupported(msg!("cas.positiveBase"));
@@ -526,22 +523,41 @@ fn everywhere(
             question =
                 Expr::Binary { op: BinaryOp::And, lhs: Box::new(question), rhs: Box::new(wanted) };
         }
-        return match crate::inequality::solve_inequality(&question, var) {
-            Ok(pieces) => Ok(pieces),
-            Err(_) => all(),
-        };
+        // Går ikke det (parametre: `1/(x - a)`), listes unntakene som over ℂ under.
+        if let Ok(pieces) = crate::inequality::solve_inequality(&question, var) {
+            return Ok(pieces);
+        }
     }
     let mut written = Vec::new();
     constraint::as_written(expr, var, &mut written);
     let mut conditions: Vec<Expr> = Vec::new();
     for c in written {
-        let Constraint::NonZero(n) = c else { continue };
-        let zero = Expr::equation(convert::to_expr(&n)?, Expr::int(0));
-        let Ok(found) = equation(&zero, var, Domain::Complex) else { return all() };
-        if found.all || found.list.iter().any(|r| !r.exact || r.param.is_some()) {
-            return all();
-        }
-        for r in &found.list {
+        let Constraint::NonZero(n) = c else {
+            // Over ℝ står de andre kravene (`x ≥ 0` fra `sqrt(x)`) også i svaret.
+            if domain == Domain::Real {
+                let relation = condition::relation(&c)?;
+                if !conditions.contains(&relation) {
+                    conditions.push(relation);
+                }
+            }
+            continue;
+        };
+        let n = convert::to_expr(&n)?;
+        let zero = Expr::equation(n.clone(), Expr::int(0));
+        // F2: unntak som ikke kan listes (`sin(x) = 0` har uendelig mange, `x^5 + x + 1 = 0` bare
+        // numeriske), står som kravet selv: `sin(x) ≠ 0`. Ellers ville svaret sagt «alle tall».
+        let listed = match equation(&zero, var, domain) {
+            Ok(found) if found.all => return all(),
+            Ok(found) if found.list.iter().all(|r| r.exact && r.param.is_none()) => found.list,
+            _ => {
+                let excluded = Expr::relation(RelOp::Ne, n, Expr::int(0));
+                if !conditions.contains(&excluded) {
+                    conditions.push(excluded);
+                }
+                continue;
+            }
+        };
+        for r in &listed {
             let excluded = Expr::relation(RelOp::Ne, Expr::symbol(var), r.to_expr()?);
             if !conditions.contains(&excluded) {
                 conditions.push(excluded);
