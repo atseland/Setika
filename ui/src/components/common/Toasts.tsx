@@ -23,9 +23,13 @@ export default function Toasts() {
   // Beskjeden blir stående så lenge pekeren eller fokus er på den.
   const [held, setHeld] = createSignal(false, { ownedWrite: true });
   createEffect(
-    () => [toast(), held()] as const,
-    ([shown, held]) => {
-      const ms = shown && !held ? duration(shown) : undefined;
+    () => {
+      const shown = toast();
+      // Varigheten regnes av teksten (lesetid), så den leses her og følger språket. En ny beskjed
+      // gir et nytt objekt, så tidtakeren starter på nytt også når varigheten er den samme.
+      return { ms: shown && !held() ? duration(shown) : undefined };
+    },
+    ({ ms }) => {
       if (ms === undefined) return;
       // Tidtakeren meldes ikke til `track`: grensesnittet er ledig mens beskjeden står.
       const timer = setTimeout(() => setToast(undefined), ms);
@@ -36,9 +40,9 @@ export default function Toasts() {
   // trekkes den (feil og beskjeder med knapp har egne regler).
   let place: string | undefined;
   createEffect(
-    () => `${app()}/${deliveryMode()}`,
-    (now) => {
-      if (place !== undefined && place !== now && !toast()?.action && toast()?.kind !== "error")
+    () => ({ now: `${app()}/${deliveryMode()}`, shown: toast() }),
+    ({ now, shown }) => {
+      if (place !== undefined && place !== now && shown && !shown.action && shown.kind !== "error")
         setToast(undefined);
       place = now;
     },

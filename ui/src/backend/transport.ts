@@ -3,6 +3,7 @@
 // (crates/setika-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { untrack } from "solid-js";
 import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "../generated/contract";
 import type { Commands } from "../generated/commands";
 import type { EngineError, SurfaceKind } from "../generated/dto";
@@ -288,10 +289,11 @@ function onTask<T>(task: number, work: () => T): T {
   }
 }
 
+// Flaten og oppgaven er et øyeblikksbilde fra da oppgaven ble lagt inn, og arbeidet i køene kjøres
+// senere; ingen av dem skal spores av effekten som la oppgaven inn (S11).
 carriedThroughQueues(() => {
-  const surface = currentSurface();
-  const task = currentTask();
-  return (work) => onSurface(surface, () => onTask(task, work));
+  const { surface, task } = untrack(() => ({ surface: currentSurface(), task: currentTask() }));
+  return (work) => untrack(() => onSurface(surface, () => onTask(task, work)));
 });
 
 /** Oppgaven kallet er sendt fra, når den er kjent. */

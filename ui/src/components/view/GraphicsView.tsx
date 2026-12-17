@@ -1,7 +1,7 @@
 import { registerPick } from "../../toolbox/workTools";
 import { toolHint } from "../../toolbox/customTools";
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
-import { patterned, trackPatterns, type A11yObject } from "../../shared/a11y";
+import { patterned, patternMarks, type A11yObject } from "../../shared/a11y";
 import { api, type Vec2, type ViewId } from "../../backend/api";
 import { fitCanvas } from "../../canvas/canvas";
 import { listenZoom, localPoint } from "../../canvas/canvasGestures";
@@ -61,10 +61,10 @@ export default function GraphicsView(props: { view: ViewId }) {
   const [size, setSize] = createSignal<Size>({ width: 0, height: 0 });
   // Et lagret utsnitt settes når visningen har fått en størrelse.
   createEffect(
-    () => ({ saved: pending()[view], s: size() }),
-    ({ saved, s }) => {
+    () => ({ saved: pending()[view], s: size(), ratio: studentRatio(view) }),
+    ({ saved, s, ratio }) => {
       if (!saved || s.width < 1 || s.height < 1) return;
-      setCamera(cameraFor(saved, s, studentRatio(view)));
+      setCamera(cameraFor(saved, s, ratio));
       setPending(({ [view]: _, ...rest }) => rest);
     },
   );
@@ -107,11 +107,11 @@ export default function GraphicsView(props: { view: ViewId }) {
         view === "graphics" && tool() === "move" ? (activeObject() ?? selected()) : selected(),
       ])
         if (id != null) highlight.add(id);
-      // Mønstrene følger brukerens valg og fargene, så de spores her. `patterned` skriver det som
+      // Mønstrene følger brukerens valg og fargene, så de leses her. `patterned` skriver det som
       // tegnes (`setDrawn`), og Solid 2 tillater ikke skriving i beregningen, så den kalles i
-      // anvendelsen.
-      trackPatterns();
+      // anvendelsen med merkene herfra.
       return {
+        marks: patternMarks(),
         s: size(),
         cam: camera(),
         drawList: list(),
@@ -120,8 +120,8 @@ export default function GraphicsView(props: { view: ViewId }) {
         highlight,
       };
     },
-    ({ s, cam, drawList, preview, fitted, highlight }) => {
-      const current = patterned(drawList);
+    ({ s, cam, drawList, preview, fitted, highlight, marks }) => {
+      const current = patterned(drawList, marks);
       const { ctx, ratio } = fitCanvas(canvas, s.width, s.height, true);
       if (!ctx) return;
       render(ctx, [current, preview, fitted], cam, s, ratio, highlight);

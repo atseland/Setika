@@ -158,8 +158,8 @@ createRoot(() =>
     const shift = listed?.task === task ? rowShift(listed.rows, rows) : undefined;
     listed = { rows, task };
     if (!shift || evaluating > 0) return;
-    // Utkastene følger raden de hører til.
-    updateDrafts(taskList().active, documentState().surface, (all) => {
+    // Utkastene følger raden de hører til, i oppgaven og på flaten radene ble listet for.
+    updateDrafts(task, untrack(documentState).surface, (all) => {
       const next: Drafts = {};
       for (const [key, text] of Object.entries(all)) {
         const moved = movedRow(Number(key), shift);

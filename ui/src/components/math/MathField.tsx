@@ -1,7 +1,7 @@
 // Mattefeltet i CAS (B15): `<math-field>` fra MathLive, brukt av komponisten nederst og av en
 // lagret rad som redigeres. Feltet viser LaTeX; utkastet utenfor er tekstformen motoren leser
 // (`latexBridge.ts`). Tastene som er våre (F1, F2), tas før MathLive får dem.
-import { createEffect, createSignal, onCleanup, onSettled } from "solid-js";
+import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import type { MoveOutEvent } from "mathlive";
 import { harden, loadMathlive } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
@@ -53,7 +53,10 @@ export default function MathField(props: {
     const mine = ++version;
     shown = text;
     element.text = text;
-    const known = props.known?.text === text ? props.known.latex : undefined;
+    // LaTeX-en motoren allerede har for teksten, slik den er når feltet fylles; bare en snarvei
+    // forbi omgjøringen, så den spores ikke (S11).
+    const cached = untrack(() => props.known);
+    const known = cached?.text === text ? cached.latex : undefined;
     let latex = known ?? null;
     if (!latex && text.trim() !== "") latex = await inputToLatex(text).catch(() => null);
     if (mine !== version) return;

@@ -1,5 +1,5 @@
 import { ToolIcon } from "./Icon";
-import { createEffect, For, onSettled, Show } from "solid-js";
+import { createEffect, For, onSettled, Show, untrack } from "solid-js";
 import { arrowNav } from "../../shared/focus";
 import { ariaBool } from "../../shared/aria";
 import { itemAt } from "../../shared/arrays";
@@ -42,20 +42,22 @@ export default function ContextMenu(props: {
 }) {
   let menu!: HTMLDivElement;
   // oxlint-disable-next-line solid/reactivity -- med vilje: der fokus skulle tilbake da menyen åpnet
-  const before = props.returnFocus ?? document.activeElement;
+  // Der fokus var da menyen ble åpnet, og dit det går tilbake.
+  const before = untrack(() => props.returnFocus) ?? document.activeElement;
   const close = () => {
     props.onClose();
     if (before instanceof HTMLElement && before.isConnected) before.focus();
   };
   /** Holder menyen inne i vinduet, også når valgene kommer etter at den er åpnet. */
-  function place() {
+  const at = () => ({ x: props.x, y: props.y });
+  function place({ x, y }: { x: number; y: number }) {
     // Med større skrift er siden forstørret (i nettleseren), og da regnes vinduet og klikkstedet
     // om til sidens egne piksler.
     const zoom = Number(document.documentElement.style.zoom) || 1;
     const [width, height] = [window.innerWidth / zoom, window.innerHeight / zoom];
     menu.style.maxHeight = `${height - 8}px`;
-    menu.style.left = `${Math.max(4, Math.min(props.x / zoom, width - menu.offsetWidth - 4))}px`;
-    menu.style.top = `${Math.max(4, Math.min(props.y / zoom, height - menu.offsetHeight - 4))}px`;
+    menu.style.left = `${Math.max(4, Math.min(x / zoom, width - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y / zoom, height - menu.offsetHeight - 4))}px`;
   }
   const buttons = () => [...menu.querySelectorAll<HTMLButtonElement>("button")];
   // Valget som hadde fokus, så fokus kan settes tilbake når valgene tegnes på nytt (forslagene til
@@ -71,7 +73,7 @@ export default function ContextMenu(props: {
     close();
   };
   onSettled(() => {
-    place();
+    place(untrack(at));
     buttons()[0]?.focus();
     return watchDismiss({
       inside: (target) => menu.contains(target),
@@ -82,9 +84,9 @@ export default function ContextMenu(props: {
   const sections = () =>
     (props.sections ?? [{ items: props.items ?? [] }]).filter((s) => s.items.length > 0);
   createEffect(
-    sections,
-    () => {
-      place();
+    () => ({ shown: sections(), where: at() }),
+    ({ where }) => {
+      place(where);
       if (menu.contains(document.activeElement)) return;
       if (document.activeElement && document.activeElement !== document.body) return;
       const all = buttons();

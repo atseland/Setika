@@ -111,6 +111,14 @@ export const BROWSER = process.env.E2E_BROWSER || "chromium";
 export const WEB = process.env.E2E_WEB === "1";
 
 /**
+ * Utviklingsbygget (`pnpm e2e:dev`, S11): Solid 2 skriver diagnoser som `[STRICT_READ_UNTRACKED] …`
+ * til konsollen som advarsler. Da regnes de som feil i konsollen, så testene som sjekker `errors`,
+ * feiler på dem.
+ */
+export const SOLID_DEV = process.env.E2E_SOLID_DEV === "1";
+const SOLID_DIAGNOSTIC = /^\[[A-Z][A-Z_]+\] /;
+
+/**
  * `skip` for en test som prøver noe webappen ikke har (se «Virker ikke» i docs/webapp.md): grunnen
  * i webmodus, ellers `false`.
  */
@@ -226,6 +234,16 @@ export async function start({ args = [], editorClock = false } = {}) {
       );
     }
     page = await context.newPage();
+    if (SOLID_DEV) {
+      // En diagnose fra en effekt sier ikke hvor lesingen skjedde; stakken (umasert dev-bygg) gjør det.
+      await context.addInitScript(() => {
+        const warn = console.warn.bind(console);
+        console.warn = (first, ...rest) =>
+          typeof first === "string" && /^\[[A-Z][A-Z_]+\] /.test(first)
+            ? warn(`${first}\n${new Error().stack?.split("\n").slice(2, 14).join("\n")}`, ...rest)
+            : warn(first, ...rest);
+      });
+    }
     if (WEB) {
       // Chromium har File System Access (B19), men Playwright kan ikke styre dialogene. Testene går
       // derfor reserveveien andre nettlesere tar (filvelger og nedlasting), med mindre testen setter
@@ -267,7 +285,11 @@ export async function start({ args = [], editorClock = false } = {}) {
       if (BROWSER === "webkit" && CANCELLED.test(text)) cancelled.push({ text, at: Date.now() });
     };
     page.on("pageerror", (e) => report(String(e)));
-    page.on("console", (m) => m.type() === "error" && report(m.text()));
+    page.on("console", (m) => {
+      if (m.type() === "error") report(m.text());
+      else if (SOLID_DEV && m.type() === "warning" && SOLID_DIAGNOSTIC.test(m.text()))
+        report(m.text());
+    });
     // Konsollen sier bare «404», ikke hva som manglet.
     page.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
     const current = page;

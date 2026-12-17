@@ -1,6 +1,6 @@
 // Innstillingene slik grensesnittet viser dem. Motoren eier dem; her holdes en kopi, og utsnitt og
 // paneler sendes tilbake så de lagres med dokumentet.
-import { createEffect, createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush, untrack } from "solid-js";
 import type { ViewId } from "../backend/api";
 import { openSettings } from "./commands";
 import { onNewDocument } from "./documentScope";
@@ -398,7 +398,10 @@ export async function setDegrees(on: boolean) {
 }
 
 /** `current`: valgene det bygges på, når de nettopp er satt (Solid 2 viser dem først etter oppdateringen). */
-export async function saveAppSettings(change: Partial<AppSettings>, current = appSettings()) {
+export async function saveAppSettings(
+  change: Partial<AppSettings>,
+  current = untrack(appSettings),
+) {
   if (!current) return;
   const next = { ...current, ...change };
   setAppSettings(next);

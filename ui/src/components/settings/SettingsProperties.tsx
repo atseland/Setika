@@ -11,6 +11,7 @@ import {
   onSettled,
   Show,
   snapshot,
+  untrack,
 } from "solid-js";
 import { api, type ObjectPatch } from "../../backend/api";
 import { errorText, t, type Key } from "../../i18n";
@@ -36,8 +37,8 @@ function sliderPlace(taken: number): [number, number] {
 }
 
 function Form(props: { found: ObjectProps[]; onClose: () => void }) {
-  // oxlint-disable-next-line solid/reactivity -- utkastet starter fra verdiene som ble hentet da skjemaet åpnet
-  const first = props.found[0];
+  // Utkastet starter fra verdiene som ble hentet da skjemaet åpnet.
+  const first = untrack(() => props.found[0]);
   const single = () => props.found.length === 1;
   const [values, setValues] = createStore<ObjectProps>({ ...first });
   const changed = new Set<keyof ObjectProps>();
