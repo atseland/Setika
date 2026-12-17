@@ -10,6 +10,9 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `cas/rows/compute.rs`), E40 (1) (`NLøsODE`/`Retningsfelt` uten navn, `cas/engine.rs`), E40 (2)/(7)
   (`cas/rows/compute.rs`, `figure_notes.rs`) og E38 (23) (`cas/rows/locals.rs`, `parse.rs`). De står ikke i briefen
   til cas2, så sporet tar dem bare hvis PL legger dem til. [kode] etter ui-sporet, ikke sjekket av cas2.
+- `ui/src/components/math/InputError.tsx` (ui-sporet): rett-knappen må godta `parse.spacedProduct` som
+  `parse.product`. Bedt om hos ui-sporet 2026-12-17.
+- PL 2026-12-17: E85 (3), E40 (1), (2), (7) og E38 (23) er cas2 sine, sist i køen. `result.rs` eies nå av cas2.
 - cas2 har rørt `setika-api/src/result.rs` og `a11y/speech.rs` (to linjer hver, for `AlleKomplekse`).
 
 ## Ferdig
@@ -52,6 +55,18 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `cas.inequalityParameterSign`, som sier at eleven kan skrive fortegnet. Test:
   `solve_wrong_answers::linear_inequalities_with_a_parameter`.
 
+- **E33 (L2-C-8 og asin(sin))**, commit `0f06d57d`. `setika-geo/src/angles.rs`: `Arg` gir en vinkel og følger
+  gradmodus som `atan` (`Arg(1 + i)` = 45). `node/functions.rs::inverse_of_own`: `asin(sin(u))`, `acos(cos(u))`,
+  `atan(tan(u))` for tall `u` gir hovedgrenen (`asin(sin(140))` = 40 i grader, `asin(sin(2))` = π − 2). Tester:
+  `beta_r1_cas::arg_follows_the_angle_unit`, `an_inverse_of_its_own_function_gives_the_principal_angle`.
+  `numbers.rs` og `beta_r2.rs` justert: `asin(sin(40))` er nå eksakt, og `acos(cos(10^-8))` gir 10^-8.
+- **Produktgruppen** (brukerens regel Q2/Q11/Q14/Q16 står), commit `1ea59e21`. `ke` med glideren k er k·e (Q11;
+  et ukjent ord som `be = 5` beholder `be := 5`). Unntaket for variabelen `Løs` løser for gjelder bare inni kallet
+  (E59 F4). `axsin(x)` gir `parse.product` med `a*x*sin` (E55 K4). Ny kode `parse.spacedProduct` når mellomrom står
+  der gangetegnet mangler (`b t`, `x 2^x`, L2-C-11), med samme forslag. Uendret etter regelen: `xf(x)`, `v_0 t`,
+  `t Vektor(A, B)`, `x f(x)` gir feil med forslag om gangetegn (E55 K4, E58 (7), E61 (5), E63 (8)). Test:
+  `domain::products_without_a_sign_get_the_rule_and_a_suggestion`.
+
 ## Pågår
 
 - Punkt 4: E33, E45, E58, E59, E55, E63, E64, E62, E20a, E20b.
@@ -60,5 +75,5 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Neste handling
 
-- Punkt 4: E33 Arg i grader, E59 F4, produktgruppen (Q16), så resten. E59 F6 er utsatt: verdien er riktig avrundet
+- Punkt 4, resten: E55 K2/K5/K6/O11, E58 (4)/(8), E63, E64, E62, E20a, E20b. E59 F6 er utsatt: verdien er riktig avrundet
   til appens sifre (10), men ligger under √2; retting krever at visningen kjenner definisjonsmengden.
