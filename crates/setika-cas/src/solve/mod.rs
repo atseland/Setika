@@ -59,7 +59,7 @@ pub(crate) use nsolve::{
 use parametric::*;
 pub(crate) use parametric::{linear_cases, single};
 use polynomials::*;
-pub(crate) use polynomials::{compare_values, same_value};
+pub(crate) use polynomials::{compare_values, same_value, with_cubic_form};
 pub(crate) use stretch::zero_stretch;
 use systems::*;
 pub(crate) use systems::{relation_holds, system, system_within};

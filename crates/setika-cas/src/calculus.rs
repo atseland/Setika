@@ -612,6 +612,43 @@ fn growth_at(f: &Node, x: &str, a: &Node) -> Option<Node> {
     }
 }
 
+/// Grensen fra én side av `a` når `f` er et tall delt på noe som er null i `a` (en pol). Fortegnet
+/// på nevneren nær `a` leses av den første deriverte som ikke er null der, så også en dobbel rot
+/// (`1/(1 + sin(x))` mot −π/2) gir ∞ og ikke «ingen grense» (E62 (2)). `None` når det ikke kan
+/// avgjøres; `Some(None)` når funksjonen ikke finnes på den siden.
+fn pole_side(f: &Node, x: &str, a: &Node, above: bool) -> Option<Option<Node>> {
+    let direction = if above { 1 } else { -1 };
+    let step = node::mul(vec![node::n(direction), node::pow(node::sym(x), node::n(-1))]);
+    let g = f.subs(x, &node::add(vec![a.clone(), step]));
+    let mut conditions = Vec::new();
+    constraint::domain(&g, &mut conditions).ok()?;
+    if !defined_towards(&conditions, x, true)? {
+        return Some(None);
+    }
+    let (rat, gens) = mpoly::rational_form(f, false).ok()?;
+    let top = rat.n.to_node(&gens);
+    let mut bottom = rat.d.to_node(&gens);
+    let p = numeric::value(&simplify(&top.subs(x, a)).ok()?)?;
+    if !p.is_finite() || p == 0.0 || !simplify::is_zero(&simplify(&bottom.subs(x, a)).ok()?) {
+        return None;
+    }
+    for order in 1..=6 {
+        bottom = simplify(&differentiate(&bottom, x).ok()?).ok()?;
+        let at = simplify(&bottom.subs(x, a)).ok()?;
+        if simplify::is_zero(&at) {
+            continue;
+        }
+        let d = numeric::value(&at)?;
+        if !d.is_finite() || d == 0.0 {
+            return None;
+        }
+        let side = if !above && order % 2 == 1 { -1.0 } else { 1.0 };
+        let positive = p * d * side > 0.0;
+        return Some(Some(if positive { node::inf() } else { node::neg(node::inf()) }));
+    }
+    None
+}
+
 /// Ensidig grense av `f` når `x → a` ovenfra (`above`) eller nedenfra. Mot `±∞` finnes bare én side,
 /// så der er svaret den vanlige grensen.
 pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(Node, bool)> {
@@ -645,11 +682,44 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     {
         return Ok((simplify(&v)?, true));
     }
+    if !jumps && let Some(Some(v)) = pole_side(&f, x, a, above) {
+        return Ok((v, true));
+    }
     if let Some(v) = through_logarithm(&f, x, a, Some(above))? {
         return Ok((v, true));
     }
     let at = numeric::value(a).ok_or(CasError::NoLimit)?;
     numeric_limit_from(&f, x, at, Some(f64::from(direction as i32))).map(|v| (v, false))
+}
+
+/// `sqrt(P) + R` skrevet med konjugatsetningen som `(P − R²)/(sqrt(P) − R)`, når ett ledd er en
+/// kvadratrot som avhenger av `x` (`sqrt(x² + x) − x`, L2-C-9).
+fn conjugate(f: &Node, x: &str) -> Option<Node> {
+    let Node::Add(terms) = f else { return None };
+    let is_root = |n: &Node| {
+        matches!(n, Node::Pow(_, e) if e.as_num().is_some_and(|r| *r == num_rational::BigRational::new(1.into(), 2.into())))
+            && n.depends_on(x)
+    };
+    let mut roots = terms.iter().filter(|t| is_root(t));
+    let (Some(root), None) = (roots.next(), roots.next()) else { return None };
+    let Node::Pow(p, _) = root else { return None };
+    let rest = node::add(terms.iter().filter(|t| *t != root).cloned().collect());
+    let top = simplify(&node::sub((**p).clone(), node::pow(rest.clone(), node::n(2)))).ok()?;
+    Some(node::div(top, node::sub(root.clone(), rest)))
+}
+
+/// Grensen av `f` når `x → ±∞`, regnet som grensen av `f(±1/t²)` når `t → 0`: begge sider av 0
+/// svarer til den samme siden av ∞, så den tosidige grensen (med L'Hôpital) kan brukes. Bare
+/// eksakte svar.
+fn through_reciprocal(f: &Node, x: &str, positive: bool) -> Option<Node> {
+    let t = "\u{3}t";
+    let sign = node::n(if positive { 1 } else { -1 });
+    let at = node::mul(vec![sign, node::pow(node::sym(t), node::n(-2))]);
+    let g = simplify(&f.subs(x, &at)).ok()?;
+    match limit(&g, t, &node::n(0)) {
+        Ok((v, true)) if is_real(&v) && !v.any(&|n| matches!(n, Node::Sym(s) if s == t)) => Some(v),
+        _ => None,
+    }
 }
 
 /// Grenseverdien av `f` når `x → a`. Det andre resultatet er usant for numeriske anslag.
@@ -689,6 +759,16 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         if !names.is_empty() {
             names.sort();
             return unsupported(msg!("cas.limitParameter", names = names.join(", ")));
+        }
+        // `x = 1/t` med `t → 0` fra riktig side: L'Hôpital og forenkling der gir ofte eksakt svar
+        // (`n sin(π/n)` → π, `sqrt(x² + x) − x` → 1/2; L2-C-9, E33).
+        if let Some(v) = through_reciprocal(&f, x, positive) {
+            return Ok((v, true));
+        }
+        if let Some(g) = conjugate(&f, x)
+            && let Ok((v, true)) = limit(&g, x, a)
+        {
+            return Ok((v, true));
         }
         let at = if positive { f64::INFINITY } else { f64::NEG_INFINITY };
         return numeric_limit(&f, x, at).map(|v| (v, false));
@@ -734,6 +814,14 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         && let Some(v) = growth_at(&f, x, a)
     {
         return Ok((simplify(&v)?, true));
+    }
+    if let (Some(below), Some(over)) = (pole_side(&f, x, a, false), pole_side(&f, x, a, true)) {
+        match (below, over) {
+            (Some(l), Some(r)) if l == r => return Ok((l, true)),
+            (Some(_), Some(_)) => return Err(CasError::NoLimit),
+            (Some(v), None) | (None, Some(v)) => return Ok((v, true)),
+            (None, None) => {}
+        }
     }
     if let Some(v) = through_logarithm(&f, x, a, None)? {
         return Ok((v, true));

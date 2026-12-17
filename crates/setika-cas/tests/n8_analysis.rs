@@ -214,3 +214,12 @@ fn a_cusp_or_a_fractional_power_with_a_parameter_gives_a_code_not_an_empty_list(
     assert_eq!(run("Vendepunkt(c^2 nroot(x, 3))").0, "cas.parameterDomain");
     assert_eq!(run("Bunnpunkt(c abs(x))").0, "cas.parameterDomain");
 }
+
+/// E45: ekstremalpunkter tettere enn 10⁻⁶ ble slått sammen og forsvant. Eksakte punkter er bare
+/// like når verdiene er like.
+#[test]
+fn close_extrema_are_kept_apart() {
+    assert_eq!(shown("Toppunkt(x^3/3 - x^2/4000000)"), "{(0, 0)}");
+    assert_eq!(shown("Bunnpunkt(x^3/3 - x^2/4000000)"), "{(1/2000000, -1/48000000000000000000)}");
+    assert_eq!(shown("Vendepunkt(x^3 - x^2/1000000)"), "{(1/3000000, -1/13500000000000000000)}");
+}

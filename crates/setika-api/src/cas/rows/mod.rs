@@ -50,4 +50,6 @@ pub(crate) use source::{
     follows_text, graphics_source, graphics_source_over, graphics_sources, same_command,
 };
 pub(crate) use surface::fits_surface;
-pub(crate) use sync::{drawable, set_shown, show_on_enter, sync, sync_references, withdraw};
+pub(crate) use sync::{
+    drawable, set_shown, show_on_enter, sync, sync_references, sync_rewritten, withdraw,
+};

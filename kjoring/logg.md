@@ -204,3 +204,13 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   E21 (2) punkt på implisitt kurve: krever ny definisjon, filformat og draing i UI; flyttet til bølge 3 (PLs valg, samme spor
   som eier geo og UI for 3D/grafikk). Restene i `LIMITATIONS.md` (E63, E62, E64, E20a/b, E61 (5), (10), (11)) får én linje
   per delpunkt fra `cas2` til stedfortrederens avgjørelse.
+- **05:11 PL:** `cas2` kontrollert (Astra: ikke verre enn main i vanlig bruk) og flettet (19964361). Ett kanttilfelle fra grenen
+  godtatt av PL: `Løs(x+y=6,2x-y; x,y)` gir nå `decimalComma` med forslag i stedet for x = 2, y = 4, fordi komma mellom sifre
+  i `Løs` er tvetydig (E46) og en feilmelding med forslag er tryggere enn en gjetning. Etter fletting (før commit): contract
+  10/10 uten endring i `generated/`, nextest workspace 2629/2629, doc-tester, clippy, ui build. PL sjekket med `gap_runner`
+  at E33 (L2-C-9 og L2-C-10, `abs`-intervallet), E55 (K5 og K6 ikke gjenskapt; K6 gir `parse.semicolonOnce`) og E58 (2) er
+  rettet. `gjenstar.md`: B33, E33, E38, E45, E46, E51, E55, E59, E90, E92 fjernet; E20a, E20b, E21, E40, E58, E61, E62,
+  E63, E64, E85 skrevet om til restene; nye E93 (tall fra figurrad kan ikke brukes videre, fantes på main) og E94
+  (`Tangent` fra punkt inni sirkel som likning står som ekko). E20a, E61 (10), E63 (4) oppfyller ikke kravet (riktig
+  svar, ≈ eller feilkode med råd) og går til bølge 3 sammen med E21, E93 og E94. Begrunnelsene for de andre restene
+  (E20b, E62 (3), (4), (7), E63 (1), (2), (3), (5), (7), E64 (3), (5), (7)) er sendt stedfortrederen.

@@ -51,7 +51,7 @@ pub(crate) fn is_statement(expr: &Expr) -> bool {
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => true,
         Expr::List(items) => items.iter().any(is_statement),
         // Betingede løsninger: `Når(x = …, …)`.
-        Expr::Call { name, .. } if name == setika_cas::ALL => true,
+        e @ Expr::Call { .. } if setika_cas::all_unknowns(e).is_some() => true,
         Expr::Call { args, .. } => args.first().is_some_and(is_statement),
         _ => false,
     }
@@ -326,9 +326,9 @@ fn decimal_answer(read: &Expr, degrees: bool) -> Option<Decimal> {
     }
 }
 
-/// Svaret som desimaltall, når det skrives annerledes enn det eksakte. `None` for uttrykk og
-/// likninger med variabler, for svar som er like i begge former og for rader som ikke gir et
-/// eksakt svar (`Keep` og `Numeric`). Tegnet er `≈` bare når siffer er falt bort; en brøk som
+/// Svaret som desimaltall, når det skrives annerledes enn det eksakte. Svar med variabler eller
+/// betingelser går gjennom [`symbolic_decimal`]. `None` for svar som er like i begge former og for
+/// rader som ikke gir et eksakt svar (`Keep` og `Numeric`). Tegnet er `≈` bare når siffer er falt bort; en brøk som
 /// `1/4` er nøyaktig `0.25` og står med `=`.
 pub(crate) fn decimal_lines(
     mode: CasMode,
@@ -336,12 +336,14 @@ pub(crate) fn decimal_lines(
     exact: &[ResultLine],
     degrees: bool,
 ) -> Option<Vec<ResultLine>> {
-    if matches!(mode, CasMode::Keep | CasMode::Numeric)
-        || exact.iter().any(|l| l.condition.is_some())
-    {
+    if matches!(mode, CasMode::Keep | CasMode::Numeric) {
         return None;
     }
-    let Decimal { value, differs, inexact } = decimal_answer(read, degrees)?;
+    let numbers =
+        decimal_answer(read, degrees).filter(|_| exact.iter().all(|l| l.condition.is_none()));
+    let Some(Decimal { value, differs, inexact }) = numbers else {
+        return symbolic_decimal(read, degrees);
+    };
     // Svaret står alt på standardform (`3*10^20`): da er det ingen annen form å vise.
     if !differs || exact.first().is_some_and(|l| l.value.latex == value.latex) {
         return None;
@@ -352,4 +354,36 @@ pub(crate) fn decimal_lines(
         (false, false) => ResultSign::Equals,
     };
     Some(vec![line(sign, value)])
+}
+
+/// Desimalformen av et svar med frie navn eller betingelser (E85 (3)): `sqrt(2)*a` blir
+/// `1.414213562*a`, og `x = sqrt(2)/a når a ≠ 0` får tallene som desimaltall og beholder
+/// betingelsen. En funksjonsdefinisjon har ingen slik
+/// form; `None` også når ingen tall endres (`x = sqrt(a)`).
+fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
+    if read.free_symbols().is_empty() || matches!(read, Expr::Assign { params: Some(_), .. }) {
+        return None;
+    }
+    let decimal = rounded_expr(&engine::decimal_of(degrees, read).ok()?);
+    // Bare når et tall faktisk er blitt desimaltall; `x/2 + a` som `a + x/2` er samme svar.
+    if decimals(&decimal) <= decimals(read) {
+        return None;
+    }
+    let value = shown(&decimal);
+    let sign = if is_statement(read) {
+        ResultSign::Gives
+    } else if same_value(read, &value.text) {
+        ResultSign::Equals
+    } else {
+        ResultSign::Approx
+    };
+    // Betingelsen står i verdien, ikke på egen linje: verdien er også svaret som lagres, leses
+    // opp og eksporteres for den snudde raden.
+    Some(vec![line(sign, value)])
+}
+
+/// Hvor mange desimaltall uttrykket har.
+fn decimals(expr: &Expr) -> usize {
+    usize::from(matches!(expr, Expr::Number(Number::Decimal { .. })))
+        + expr.children().into_iter().map(decimals).sum::<usize>()
 }

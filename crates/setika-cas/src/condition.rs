@@ -24,11 +24,22 @@ pub(crate) const WHEN: &str = "Når";
 /// Kallet som sier at alle verdier av flere ukjente er løsning: `Alle(x, y)`, vist `x, y ∈ ℝ`.
 pub const ALL: &str = "Alle";
 
-/// De ukjente i `Alle(x, y)`.
+/// Som [`ALL`], men over de komplekse tallene (`KLøs`): vist `x ∈ ℂ`.
+pub const ALL_COMPLEX: &str = "AlleKomplekse";
+
+/// De ukjente i `Alle(x, y)` og `AlleKomplekse(x, y)`.
 pub fn all_unknowns(e: &Expr) -> Option<&[Expr]> {
     match e {
-        Expr::Call { name, args } if name == ALL => Some(args),
+        Expr::Call { name, args } if name == ALL || name == ALL_COMPLEX => Some(args),
         _ => None,
+    }
+}
+
+/// Svaret med `Alle(…)` gjort om til `AlleKomplekse(…)`.
+pub(crate) fn over_complex(e: &Expr) -> Expr {
+    match e {
+        Expr::Call { name, args } if name == ALL => Expr::call(ALL_COMPLEX, args.clone()),
+        _ => e.map_children(over_complex),
     }
 }
 
@@ -525,9 +536,14 @@ fn plain(e: &Expr, latex: bool) -> String {
 }
 
 /// `x, y ∈ ℝ`: alle verdier av de ukjente er løsning.
-fn everything(unknowns: &[Expr], latex: bool) -> String {
+fn everything(unknowns: &[Expr], complex: bool, latex: bool) -> String {
     let names: Vec<String> = unknowns.iter().map(|u| plain(u, latex)).collect();
-    let (member, set) = if latex { (r"\in", r"\mathbb{R}") } else { ("∈", "ℝ") };
+    let (member, set) = match (latex, complex) {
+        (true, false) => (r"\in", r"\mathbb{R}"),
+        (true, true) => (r"\in", r"\mathbb{C}"),
+        (false, false) => ("∈", "ℝ"),
+        (false, true) => ("∈", "ℂ"),
+    };
     format!("{} {member} {set}", names.join(", "))
 }
 
@@ -680,7 +696,8 @@ fn binding(e: &Expr, latex: bool) -> String {
 
 fn display(e: &Expr, latex: bool) -> String {
     if let Some(unknowns) = all_unknowns(e) {
-        return everything(unknowns, latex);
+        let complex = matches!(e, Expr::Call { name, .. } if name == ALL_COMPLEX);
+        return everything(unknowns, complex, latex);
     }
     if !conditional(e) {
         return plain(e, latex);

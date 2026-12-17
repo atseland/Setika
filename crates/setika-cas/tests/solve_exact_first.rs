@@ -72,15 +72,15 @@ fn a_line_outside_the_circle_has_no_points() {
 
 #[test]
 fn a_cubic_gives_three_real_roots_without_an_imaginary_rest() {
+    // Tre irrasjonale reelle røtter står eksakt på cosinusform (E64 (1)), uten imaginær rest.
     let got = shown("Løs(x^3-3x+1=0)");
-    assert!(!got.contains('i'), "{got}");
-    close(
-        &numbers(&got),
-        &[-1.879_385_241_571_816_8, 0.347_296_355_333_860_7, 1.532_088_886_237_956_2],
-        1e-11,
-    );
+    assert_eq!(got, "{x = 2*cos(10*π/9), x = 2*cos(4*π/9), x = 2*cos(2*π/9)}");
     let in_range = shown("Løs(x^3-3x+1=0, 0 <= x <= 2; x)");
-    close(&numbers(&in_range), &[0.347_296_355_333_860_7, 1.532_088_886_237_956_2], 1e-11);
+    assert_eq!(in_range, "{x = 2*cos(4*π/9), x = 2*cos(2*π/9)}");
+    // Femtegradslikningen har ingen slik form og gir søkte tall uten imaginær rest.
+    let searched = shown("Løs(x^5 - 3x + 1 = 0)");
+    assert!(!searched.contains('i'), "{searched}");
+    assert_eq!(numbers(&searched).len(), 3, "{searched}");
 }
 
 #[test]

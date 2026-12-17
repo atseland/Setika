@@ -95,17 +95,49 @@ pub(crate) fn set_shown(
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
 /// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, |_| true);
+    sync_where(c, rows, from, None, |_| true);
+}
+
+/// Som [`sync`] etter at eleven har skrevet om rad `row`. Gir den nye teksten et svar objektet ikke
+/// kan holde (en linje skrevet om til punktsummen `(1, 1, 1) + [1, 1, 1]`, E61 (9)), går objektet.
+///
+/// `before` er radene før omskrivingen. Ventet raden på navn (objektet skjult fordi teksten manglet
+/// navn, E40 (7)), og har den nye teksten alle navnene, vises objektet igjen, som en ny rad ved
+/// Enter. Et objekt eleven selv har skjult, står skjult.
+pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize, before: &[Row]) {
+    let hidden = |c: &Construction, rows: &[Row]| {
+        rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
+    };
+    let waiting = hidden(c, rows).is_some_and(|id| {
+        before.get(row - 1).is_some_and(|b| b.graphics == Some(id))
+            && !super::row_sliders::undefined_in(&mut c.clone(), before, row, None).is_empty()
+    });
+    sync_where(c, rows, row, Some(row), |_| true);
+    if waiting
+        && let Some(id) = hidden(c, rows)
+        && super::row_sliders::undefined_in(&mut c.clone(), rows, row, None).is_empty()
+    {
+        let sides = companions(c, rows, id);
+        for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
+            let _ = c.set_visible(id, true);
+        }
+    }
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
 /// seg til objektene og følger dem selv. Til glider- og punktdrag, som skjer mange ganger i
 /// sekundet (M2).
 pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, |r| r.input.contains('$'));
+    sync_where(c, rows, from, None, |r| r.input.contains('$'));
 }
 
-fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn(&Row) -> bool) {
+fn sync_where(
+    c: &mut Construction,
+    rows: &mut [Row],
+    from: usize,
+    rewritten: Option<usize>,
+    only: impl Fn(&Row) -> bool,
+) {
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
     // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
     let mut walked: Option<(u64, Walk)> = None;
@@ -158,10 +190,27 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
             let group: Vec<ObjectId> =
                 std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
             let dropped = lost_slider(c, rows, row, id, &expr);
-            if c.edit_input_all(&group, expr).is_err() && dropped {
-                let _ = withdraw(c, rows, id);
-                rows[row - 1].graphics = None;
-                walked = None;
+            // Den omskrevne raden gir et svar som ikke er et objekt. Mangler det bare navn, står
+            // det gamle til eleven ber om glidere; hører raden til den andre flaten, står det til
+            // raden er flyttet.
+            let fits = rewritten == Some(row) && c.check_room(&expr).is_ok();
+            let no_object = |e: &GeoError| fits && matches!(e, GeoError::InvalidExpression(_));
+            match c.edit_input_all(&group, expr) {
+                Err(e) if dropped || no_object(&e) => {
+                    let _ = withdraw(c, rows, id);
+                    rows[row - 1].graphics = None;
+                    walked = None;
+                }
+                // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`): figuren
+                // viser ikke den gamle definisjonen som om den var radens. Objektet står skjult
+                // (for angre og det som bygger på det), og raden er ikke vist, til eleven trykker
+                // «Lag glidere» eller retter raden ([`sync_rewritten`], E40 (7)).
+                Err(GeoError::UndefinedNames(_)) if rewritten == Some(row) => {
+                    for &id in &group {
+                        let _ = c.set_visible(id, false);
+                    }
+                }
+                _ => {}
             }
         }
     }

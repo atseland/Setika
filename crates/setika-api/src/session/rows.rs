@@ -288,7 +288,7 @@ impl Session {
                 }
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
-            crate::cas::rows::sync(c, rows, row);
+            crate::cas::rows::sync_rewritten(c, rows, row, &old_rows);
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {

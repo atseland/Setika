@@ -160,7 +160,7 @@ fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
     let mut s = Session::new();
     show(&mut s, 1, "f(x) = x^2", Sliders::Reject).unwrap();
     let CasResult::Ok { row } = s.cas_eval(1, "f(x) = a x^2", CasMode::Exact) else { panic!() };
-    // Raden sier hvilket navn som mangler, og figuren beholder den gamle definisjonen.
+    // Raden sier hvilket navn som mangler; objektet beholder den gamle definisjonen, skjult (E40 (7)).
     assert_eq!(row.undefined_names, ["a"]);
     assert_eq!(texts(&s), ["f(x) = x^2"]);
     let redefined = show(&mut s, 1, "f(x) = a x^2", Sliders::Create).unwrap();

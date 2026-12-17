@@ -98,3 +98,60 @@ fn degree_bounds_in_a_list_keep_the_degree_sign() {
     // Et likningssystem uten vinkler får fortsatt ikke grader.
     assert_eq!(degrees("Løs({x + y = 3, x - y = 1}; x, y)"), ["gives x = 2, y = 1"]);
 }
+
+/// L2-C-8 (E33): `Arg` følger vinkelenheten som `atan`, også i et regnestykke.
+#[test]
+fn arg_follows_the_angle_unit() {
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(degrees("Arg(1 + i)"), degrees("atan(1)"));
+    assert_eq!(degrees("Arg(1 + i)"), ["equals 45"]);
+    assert_eq!(degrees("Arg(-1 - i)"), ["equals -135"]);
+    assert_eq!(degrees("2 Arg(sqrt(3) + i)"), ["equals 60"]);
+    assert_eq!(lines(&[("Arg(1 + i)", CasMode::Exact)], false), ["equals π/4"]);
+}
+
+/// E33: en invers vinkelfunksjon av sin egen funksjon med et tall gir vinkelen i hovedgrenen.
+#[test]
+fn an_inverse_of_its_own_function_gives_the_principal_angle() {
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    let radians = |row: &str| lines(&[(row, CasMode::Exact)], false);
+    assert_eq!(degrees("asin(sin(40))"), ["equals 40"]);
+    assert_eq!(degrees("asin(sin(140))"), ["equals 40"]);
+    assert_eq!(degrees("acos(cos(-40))"), ["equals 40"]);
+    assert_eq!(degrees("atan(tan(200))"), ["equals 20"]);
+    assert_eq!(radians("asin(sin(2))"), ["equals π - 2"]);
+    assert_eq!(radians("acos(cos(5))"), ["equals 2*π - 5"]);
+    assert_eq!(radians("atan(tan(3))"), ["equals 3 - π"]);
+    assert_eq!(radians("atan(tan(π/2))"), ["ERR cas.undefined"]);
+}
+
+/// E33 (L2-C-7): `e^(qπi)` med eksakte vinkelverdier regnes ut med Eulers formel.
+#[test]
+fn euler_gives_exact_values() {
+    let radians = |row: &str| lines(&[(row, CasMode::Exact)], false);
+    assert_eq!(radians("e^(iπ)"), ["equals -1"]);
+    assert_eq!(radians("e^(iπ/2)"), ["equals i"]);
+    assert_eq!(radians("e^(2πi)"), ["equals 1"]);
+    assert_eq!(radians("e^(i x)"), ["equals e^(i*x)"]);
+}
+
+/// E64 (2): vinkler på 15° og 75° har eksakte verdier med røtter, i radianer og grader.
+#[test]
+fn fifteen_degrees_has_root_values() {
+    let radians = |row: &str| lines(&[(row, CasMode::Exact)], false);
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(radians("sin(π/12)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
+    assert_eq!(radians("cos(π/12)"), ["equals sqrt(2)/4 + sqrt(6)/4"]);
+    assert_eq!(radians("tan(π/12)"), ["equals 2 - sqrt(3)"]);
+    assert_eq!(radians("tan(5π/12)"), ["equals 2 + sqrt(3)"]);
+    assert_eq!(degrees("sin(15)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
+    assert_eq!(degrees("cos(75)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
+}
+
+/// E64 (4): `Utvid` deler opp sin og cos av en sum også i gradmodus.
+#[test]
+fn expand_splits_angle_sums_in_degrees() {
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(degrees("Utvid(sin(x + 30))"), ["equals cos(x)/2 + sqrt(3)*sin(x)/2"]);
+    assert_eq!(degrees("Utvid(cos(x - 45))"), ["equals sqrt(2)*cos(x)/2 + sqrt(2)*sin(x)/2"]);
+}

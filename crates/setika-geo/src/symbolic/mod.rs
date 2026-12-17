@@ -199,6 +199,35 @@ pub fn is_single_command(expr: &Expr, lookup: &dyn Lookup) -> bool {
     }
 }
 
+/// `Tangent(P, f)` med flere tangenter gjennom punktet (E21 (3)) deles i ett uttrykk per tangent,
+/// `Tangent(P, f, n)`, slik tangentene fra et punkt til en sirkel er hver sin linje. Navnet går
+/// til den første.
+pub(crate) fn numbered_tangents(state: &State, expr: &Expr) -> Option<Vec<Expr>> {
+    let (name, value) = match expr {
+        Expr::Assign { name, params: None, pieces } => (Some(name), &pieces.first()?.value),
+        other => (None, other),
+    };
+    let Expr::Call { name: call, args } = value else { return None };
+    if family(call) != Some(Family::Tangent) || args.len() != 2 {
+        return None;
+    }
+    let Ok(Expr::List(lines)) = evaluate(value, &StateLookup(state)) else { return None };
+    (lines.len() > 1).then(|| {
+        (1..=lines.len() as i64)
+            .map(|index| {
+                let numbered = Expr::call(
+                    call.clone(),
+                    args.iter().cloned().chain([Expr::int(index)]).collect(),
+                );
+                match name.filter(|_| index == 1) {
+                    Some(name) => Expr::assign(name.clone(), None, numbered),
+                    None => numbered,
+                }
+            })
+            .collect()
+    })
+}
+
 /// Sett inn definisjonene, regn ut kommandoene og forenkle.
 pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     let mut evaluator = Evaluator {

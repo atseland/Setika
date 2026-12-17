@@ -53,6 +53,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `KLøs` av høyere grad uten eksakt metode, når de komplekse tilnærmingene ikke består kontrollen (gjelder bl.a. grad over 40) | Samme grunn. |
 | `Nullpunkt(sin(x), 0, 100000)`, `Løs` med intervall og over 1000 røtter | En avkortet liste ville sett komplett ut. |
 | `Tangent` i et punkt der det opprinnelige uttrykket ikke er definert (`Tangent(2, (x^2-4)/(x-2))`) | Det finnes ingen tangent der. |
+| `Tangent(P, f)` fra et punkt utenfor grafen der røringspunktene ikke er et endelig sett motoren finner sikkert (`sin(x)`, `e^x` fra `(0, 2)`) | `cas.tangentsFromPoint`; eleven skriver x-verdien. Et objekt laget med én tangent får ikke flere linjer når punktet dras dit det går flere (da står det udefinert), som for en sirkel. |
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 | `Integral(sin(x), x, 0, inf)`, `Integral(1/(1 + x^4), x, 0, inf)`, `Integral(e^(-a x^2), x, -inf, inf)` med ukjent fortegn på `a` | Uegentlige integraler gis når antideriverten har eksakte grenser, for `P(x)·e^(-a x² + b x + c)` med `a > 0` (over hele linja for alle `b`, ellers med `b = 0`), og som `cas.divergentIntegral` når `x·f(x)` har en grense som ikke er null. Andre konvergente integraler uten antiderivert gir `cas.improperUnknown`. Motoren antar ikke `s > 0` fra en annen rad, så `Integral(e^(-x^2/(2s^2)), x, -inf, inf)` gir `abs(s)` der fasit har `s`. |
@@ -227,18 +228,37 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * `Forenkle` slår sammen logaritmer bare når alle argumentene er positive rasjonale tall med samme
   grunntall (`ln(2) + ln(3)` blir `ln(6)`, `ln(6) - ln(2)` blir `ln(3)`); `ln(x) + ln(y)` står urørt, fordi
   det ikke gjelder for alle x og y. `Utvid` skriver ut `sin` og `cos` av en sum med 2–4 ledd
-  (`sin(x + y)`), men ikke av et multiplum (`sin(2x)`), og ikke i gradmodus (`Utvid(sin(x + 30))`
-  står uendret).
-* Tredjegradslikninger med tre irrasjonale reelle røtter (`x^3 - 3x + 1 = 0`) gir desimaltall; formelen
-  for dem går via komplekse tall. Med en rasjonal rot er svaret eksakt. `Løs(acos(x) - 2 asin(x) = pi; x)` gir
-  desimaltallet `x = -0.5` fra det numeriske søket, og `sin(π/12)` regnes ikke ut til rotform.
+  (`sin(x + y)`, også `sin(x + 30)` i gradmodus), men ikke av et multiplum (`sin(2x)`).
+* Tredjegradslikninger med rasjonale koeffisienter og tre irrasjonale reelle røtter gis i `Løs` og
+  `Nullpunkt` på cosinusform (`x^3 - 3x + 1 = 0` gir `2*cos(2*π/9)` m.fl.); vinkelen står som `acos(…)/3`
+  når den ikke er en kjent vinkel. Brukt videre inne i motoren (grensene i `Integral(abs(…))`) regnes
+  røttene som desimaltall, fordi uttrykkene ellers blir svært lange. Med én reell rot (`x^3 + x + 1 = 0`)
+  er svaret et desimaltall; Cardanos formel brukes ikke. En rot fra det numeriske søket vises eksakt bare
+  når den er en brøk med nevner høyst 12 som gir null ved eksakt innsetting (`Løs(acos(x) - 2 asin(x) = π)`
+  gir `-1/2`); andre eksakte røtter (`sqrt(2)`, `π/5`) står som desimaltall med ≈. Eksakte verdier av
+  `sin`, `cos` og `tan` finnes for multipler av π/12 (15°).
+* `Asymptote` uten avgrenset definisjonsmengde gir polene til `tan`, `cot`, `sec`, `csc` og nevnere med
+  `sin`/`cos` som en familie (`x = π/2 + k·π`). Familien avgjøres for hver k bare når funksjonen er bygd
+  av deler som gjentar seg (trigonometriske funksjoner av `a·x + b`, også `ln(cos(x))`) og algebraiske
+  faktorer uten `sin`/`cos` (`x - 3π`, `x^2 + 1`), satt sammen med `·` og `/`, eller med `+` helt ytterst
+  der hvert ledd er det ene eller det andre. Da kan bare nullpunktene og polene til de algebraiske delene
+  være unntak; de prøves med ensidige grenser og står som `k ≠ n` (`(x - 3π)/sin(x)` gir
+  `x = k·π (k ∈ ℤ, k ≠ 3)`). Prøvemedlemmene k = −4 til 4 avgjør resten. Andre former (`x·tan(x) −
+  3π·tan(x)`, `ln(x)·tan(x)`, `e^x·tan(x)` der grensen ikke finnes), blandede prøvemedlemmer og
+  algebraiske faktorer med bare numeriske nullpunkter gir `cas.asymptotePeriodic` med råd om et avgrenset
+  definisjonsområde. Familier som er asymptoter bare for annenhvert medlem deles ikke opp.
+* `Løs` med grenser på den ukjente og en rot med én parameter gir roten med vilkåret på parameteren
+  (`Løs(5/2 x + 1 = y, 0 <= x <= 4; x)` gir `x = 2y/5 - 2/5 når 1 ≤ y ≤ 11`). Flere røtter
+  (`x^2 = a`) eller flere parametre (`a x + b = 0`) gir fortsatt `cas.boundUndecided`.
 * Fortegnskrav for to trigonometriske funksjoner på et intervall (`Løs(cos(x) < 0, sin(x) > 0, 0 <= x <
   2pi; x)`) og likningssystem med vilkår (`p > 0, q > 0`) løses ved å prøve de eksakte løsningene mot
   vilkårene. Kommer løsningene fra et numerisk søk, gis svaret som desimaltall.
 * Midtpunkt, sentrum, linjelikning og avstand punkt–linje i planet og midtpunkt i rommet gis eksakt når
   inndataene er hele tall eller brøker (`(5/2, 4)`, `y = -2x/3 - 1/3`); med desimaltall eller et punkt
-  som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). `Midtpunkt(Segment(A, B))` skrevet inni en annen kommando
-  gir desimaltall.
+  som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). Et mål av et punkt motoren ikke
+  kan skrive eksakt (`Avstand(Midtpunkt(A, B), O)`, `Midtpunkt(Segment(A, B))` inni en annen kommando,
+  eller `Avstand(M, O)` med `M := Midtpunkt(A, B)` på en CAS-rad) gir tallet i figuren merket `≈`. En
+  senere rad som regner med navnet på et slikt mål (`d + 1`), gir `cas.notPoint` (E64 (3)).
 * `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk i eksakt modus når nevneren er høyst 1000
   (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
   en sum eller et produkt). En kumulativ sum med store brøker (`Binomisk(2000, 1/6, 300, sann)`) gis som

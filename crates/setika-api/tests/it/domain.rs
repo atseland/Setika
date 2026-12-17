@@ -156,9 +156,11 @@ fn comma_conditions_in_each_piece() {
 
 #[test]
 fn names_and_implicit_products() {
-    for input in ["ab", "a b", "abc"] {
+    for input in ["ab", "abc"] {
         assert_eq!(run(&["a := 2", "b := 3", input]), "ERR parse.product");
     }
+    // Med mellomrom sier feilen at mellomrom ikke er gange (Q14).
+    assert_eq!(run(&["a := 2", "b := 3", "a b"]), "ERR parse.spacedProduct");
     assert_eq!(run(&["acosd(1)"]), "ERR cas.unknownCommand");
     assert_eq!(run(&["spart := 1500*1.04", "spart"]), "1560");
     assert_eq!(run(&["2πr"]), "2*π*r");
@@ -177,16 +179,16 @@ fn a_letter_times_the_solved_variable_is_a_product() {
     // Variabelen `Løs` løser for.
     assert_eq!(run(&["a := 2", "Løs(a t^2 = 8; t)"]), "t = -2 ∨ t = 2");
     // Uten variabelen etter semikolonet er `a t` fortsatt to navn som må skilles.
-    assert_eq!(run(&["a := 2", "Løs(a t^2 = 8)"]), "ERR parse.product");
+    assert_eq!(run(&["a := 2", "Løs(a t^2 = 8)"]), "ERR parse.spacedProduct");
     // En indeksert bokstav alene foran en vilkårlig bokstav er heller ikke et produkt (Q2).
-    assert_eq!(run(&["v_0 := 3", "t := 2", "v_0 t"]), "ERR parse.product");
+    assert_eq!(run(&["v_0 := 3", "t := 2", "v_0 t"]), "ERR parse.spacedProduct");
     // Den ukjente funksjonen i en differensiallikning.
     assert_eq!(
         run(&["k := 2", "LøsODE(N' = k N(500 - N))"]),
         "N = 500/(C_1*e^(-1000*x) + 1) ∨ N = 0"
     );
     // Bare den ukjente: `k m` er fortsatt to navn.
-    assert_eq!(run(&["k := 2", "m := 3", "LøsODE(N' = k m N)"]), "ERR parse.product");
+    assert_eq!(run(&["k := 2", "m := 3", "LøsODE(N' = k m N)"]), "ERR parse.spacedProduct");
 }
 
 #[test]
@@ -267,14 +269,13 @@ fn normal_keeps_mean_and_standard_deviation_separate() {
     assert_eq!(row.decimal_suggestion.as_deref(), Some("Normal(0,1,1.96)"));
 }
 
-/// Q10: desimalkomma i `Løs` og sannsynlighetskommandoene gir hintet også når de andre argumentene
+/// Q10: desimalkomma i sannsynlighetskommandoene gir hintet også når de andre argumentene
 /// står skilt med komma og mellomrom, og i `Løs` uten andre argumenter.
 #[test]
 fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
     for (input, fixed) in [
         ("Binomisk(10, 0,3, 2)", "Binomisk(10, 0.3, 2)"),
         ("Normal(0, 1, 1,96)", "Normal(0, 1, 1.96)"),
-        ("Løs(x^2 = 2,25)", "Løs(x^2 = 2.25)"),
     ] {
         let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
             panic!("{input}")
@@ -294,6 +295,8 @@ fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
         };
         assert_eq!(row.decimal_suggestion, None, "{input}");
     }
+    // E46: i `Løs` deler kommaet likningen i et ledd uten `=`; det er feilen med punktum.
+    assert_eq!(parse_error("Løs(x^2 = 2,25)")["code"], "decimalComma");
     // Semikolon: forslaget peker på punktum, ikke på et kall med fem argumenter.
     assert_eq!(parse_error("Normal(0; 1; 1,96)")["code"], "decimalComma");
     // `Løs` beholder parserens forslag med søkeområdet.
@@ -308,4 +311,38 @@ fn an_unknown_command_near_a_known_one_is_suggested() {
     assert_eq!(run(&["Løøs(x^2=4)"]), "ERR cas.unknownCommandNear");
     assert_eq!(run(&["Derivr(x^2)"]), "ERR cas.unknownCommandNear");
     assert_eq!(run(&["Tull(x, 2)"]), "ERR cas.unknownCommand");
+}
+
+/// Produktgruppen (E55 K1/K4, E59 F4, L2-C-11): e etter en definert bokstav er et produkt (Q11);
+/// unntaket for variabelen `Løs` løser for gjelder bare inni kallet; bokstaver foran en innebygd
+/// funksjon og tall etter mellomrom får forslag om gangetegn.
+#[test]
+fn products_without_a_sign_get_the_rule_and_a_suggestion() {
+    assert_eq!(run(&["k := 2", "ke"]), "2*e");
+    assert_eq!(run(&["be = 5"]), "ERR parse.product");
+    assert_eq!(run(&["{Løs(a t = 8; t), b t}"]), "ERR parse.spacedProduct");
+    assert_eq!(run(&["axsin(x)"]), "ERR parse.product");
+    assert_eq!(run(&["Løs(x 2^x = 1)"]), "ERR parse.spacedProduct");
+    assert_eq!(run(&["Sum(k 0.5^k; k, 1, ∞)"]), "ERR parse.spacedProduct");
+}
+
+/// E55 K2 og O11: et ord av kjente navn får produktet eller kommandoen som forslag, ikke `:=`.
+#[test]
+fn words_of_known_names_suggest_what_they_are() {
+    let suggestion = |rows: &[&str]| {
+        let mut session = Session::new();
+        let (last, before) = rows.split_last().unwrap();
+        for (i, row) in before.iter().enumerate() {
+            session.cas_eval(i + 1, row, CasMode::Exact);
+        }
+        let CasResult::Error { error, .. } = session.cas_eval(99, last, CasMode::Exact) else {
+            panic!("{last}")
+        };
+        to_value(error).unwrap()["params"]["suggestion"].clone()
+    };
+    assert_eq!(suggestion(&["a := 2", "b := 3", "ab = 6"]), "a*b");
+    assert_eq!(suggestion(&["a := 2", "b := 3", "ab ="]), "a*b");
+    let polygon = ["A := (0, 0)", "B := (1, 0)", "C := (0, 1)", "ABC"];
+    assert_eq!(suggestion(&polygon), "Mangekant(A, B, C)");
+    assert_eq!(suggestion(&["pris = 4"]), "pris := 4");
 }

@@ -46,8 +46,10 @@ fn a_button_still_applies_its_command_to_another_one() {
     assert_eq!(answer("Derivative(x^3)", "integral"), "x^3");
 }
 
+/// Tegnekommandoene for differensiallikninger svarer med kurven de tegner, også uten navn og under
+/// alle skrivemåter (E40 (1); før svarte de `tool.drawnInGraphics`).
 #[test]
-fn the_commands_that_only_draw_are_refused_under_every_spelling() {
+fn the_commands_that_only_draw_are_drawn_under_every_spelling() {
     for command in commands::of(Owner::NumericOde) {
         for name in command.spellings() {
             let text = match command.arity.min {
@@ -55,7 +57,9 @@ fn the_commands_that_only_draw_are_refused_under_every_spelling() {
                 _ => format!("{name}(y' = y; 0, 1)"),
             };
             let row = row(&text, "exact");
-            assert_eq!(row["error"]["code"], "tool.drawnInGraphics", "{text}: {row}");
+            assert!(row["error"].is_null(), "{text}: {row}");
+            assert_eq!(row["shown"], true, "{text}: {row}");
+            assert_eq!(row["output"]["text"], format!("kurve1 = {text}"), "{text}: {row}");
         }
     }
 }

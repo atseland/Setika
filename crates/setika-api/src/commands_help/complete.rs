@@ -549,6 +549,8 @@ struct Open {
     /// Navnet foran en `(`.
     name: Option<(usize, usize)>,
     commas: usize,
+    /// Skilletegnene før det første semikolonet, når det står et.
+    semicolon: Option<usize>,
 }
 
 /// Parentesene som er åpne ved byteposisjonen `at`, den innerste sist.
@@ -568,7 +570,7 @@ fn open_brackets(text: &str, at: usize) -> Vec<Open> {
                 let end = text[..i].trim_end().len();
                 let start = word_start(text, end);
                 let name = (c == '(' && start < end).then_some((start, end));
-                stack.push(Open { bracket: c, name, commas: 0 });
+                stack.push(Open { bracket: c, name, commas: 0, semicolon: None });
             }
             ')' | ']' | '}' => {
                 stack.pop();
@@ -576,6 +578,9 @@ fn open_brackets(text: &str, at: usize) -> Vec<Open> {
             // Semikolon skiller argumenter i regnearket.
             ',' | ';' => {
                 if let Some(top) = stack.last_mut() {
+                    if c == ';' && top.semicolon.is_none() {
+                        top.semicolon = Some(top.commas);
+                    }
                     top.commas += 1;
                 }
             }
@@ -639,23 +644,36 @@ fn hint(
         }
         let entries = called_entries(name, context.field);
         if !entries.is_empty() {
-            found = Some((name, open.commas, entries));
+            found = Some((name, (open.commas, open.semicolon), entries));
             break;
         }
     }
-    let (name, active, entries) = found?;
+    let (name, (commas, semicolon), entries) = found?;
     let forms: Vec<(&Entry, &Form)> = entries
         .iter()
         .flat_map(|e| e.forms_in(context.field).into_iter().map(move |f| (*e, f)))
         .filter(|(_, f)| !f.params.is_empty())
         .collect();
+    // Argumentet markøren står i, i en form. Utenfor regnearket skiller `;` valgene fra resten
+    // (E58 (4)): etter komma er det et argument før semikolonet (`<Antakelse>` i `Løs`), etter
+    // semikolon et valg (`<Variabel>`).
+    let options = |f: &Form| {
+        (!f.variadic()).then(|| setika_expr::commands::options_after(name, f.params)).flatten()
+    };
+    let active_in = |f: &Form| match (context.field, semicolon, options(f)) {
+        (Field::Sheet, ..) | (_, None, None) => Some(commas),
+        (_, None, Some(o)) => (commas < o).then_some(commas),
+        (_, Some(before), Some(o)) => Some(o + commas - before - 1),
+        (_, Some(_), None) => None,
+    };
     // Den første formen med plass til argumentet; ellers den lengste.
-    let fits = |f: &Form| f.variadic() || f.named().len() > active;
+    let fits = |f: &Form| active_in(f).is_some_and(|a| f.variadic() || f.named().len() > a);
     let (entry, form) = forms
         .iter()
         .find(|(_, f)| fits(f))
         .or_else(|| forms.iter().max_by_key(|(_, f)| f.params.len()))
         .copied()?;
+    let active = active_in(form).unwrap_or(commas);
     let (label, mut params) = signature(name, form, entry.kind, context.language);
     let mut active = active;
     if form.variadic() {
