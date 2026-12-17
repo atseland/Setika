@@ -18,7 +18,7 @@
   --pa-primar: #ffffff;
   --linje: #d4dddf;
   --kontur: #7a869e;
-  /* Kanten på celler og tastflater: i lyst tema som --linje (1,36:1 mot flaten), i mørkt løftet til 3,45:1. */
+  /* Kanten på celler og tastflater: i lyst tema som --linje (1,36:1 mot flaten), i mørkt løftet til ca. 3,5:1. */
   --kant-tydelig: var(--linje);
   --matte: #006b63;
   --matte-flate: #d6f2ea;
@@ -37,23 +37,27 @@
   --py-blekk: #000000;
 }
 [data-theme="dark"] {
-  --algebra: #8dbfff;
-  --graf: #c7a7ff;
-  --geometri: #ffac79;
-  --papir: #0e192b;
-  --flate: #142334;
-  --blekk: #eef2f8;
-  --blekk-dempet: #a9b4cb;
-  --pa-blekk: #0e192b;
-  --primar: #5ccabf;
-  --pa-primar: #0e192b;
-  --linje: #304356;
-  --kontur: #7d89a3;
-  --kant-tydelig: #64718f;
-  --matte: #5ccabf;
-  --matte-flate: #10303a;
-  --fysikk: #f1b555;
-  --fysikk-flate: #3a2c14;
+  /* Varm kull (brukerens valg 2026-12-17, T1): nøytral varm bakgrunn og dempet tekst, så temaet ikke blender. */
+  --topp: #171615;
+  --topp-tekst: #e6e1d8;
+  --topp-valgt: #8fd0bf;
+  --algebra: #9ab6d8;
+  --graf: #bba7d6;
+  --geometri: #dea37f;
+  --papir: #1b1a18;
+  --flate: #232220;
+  --blekk: #e6e1d8;
+  --blekk-dempet: #a39d93;
+  --pa-blekk: #1b1a18;
+  --primar: #74bfae;
+  --pa-primar: #1b1a18;
+  --linje: #35332f;
+  --kontur: #7d776e;
+  --kant-tydelig: #7a756e;
+  --matte: #74bfae;
+  --matte-flate: #22332e;
+  --fysikk: #e0b26a;
+  --fysikk-flate: #372e1f;
   --penn: var(--fysikk);
   --fokus: var(--matte);
 }
