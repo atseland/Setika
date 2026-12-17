@@ -19,6 +19,14 @@ Brukerens valg 2026-12-09 (anbefalt av orkestratoren, godtatt av brukeren):
 - **Ingen gamle filer finnes:** `graf` og `geometri` kan fjernes fra `SubApp`; standarddelapp og
   reserveverdi blir `cas`.
 
+Grafikken følger det som er synlig i deloppgaven (E80; prinsippet er stedfortrederens 2026-12-17, utformingen PLs i
+langkjøringen): en sending til grafikken som kommer alene («Send til grafikk», «Kopier til grafikk»), setter aksenavn
+og målestokk og husker objektene den laget (`GraphicsView::axes_from`, format 3.12, alle seriene i et linjediagram).
+Vises ingen av dem lenger (skjult eller slettet), går aksene tilbake til x og y, og målestokken låses 1:1. En sirkel
+eller mangekant som tegnes mens målestokken er ulåst, låser 1:1. Opphavet følger et nytt navn, og angre tar tilbake
+objektene og aksene i samme steg. Endrer eleven aksenavn eller målestokk selv, står elevens valg
+(`crates/setika-api/src/panels/axes_origin.rs`).
+
 Orkestratorens valg (kan endres av brukeren):
 - **Én handling, én rad, også når verktøyet lager flere objekter.** Raden skal lage det samme som
   når eleven skriver den inn selv (skjæring gir begge punktene, mangekant gir sidene, speiling gir
