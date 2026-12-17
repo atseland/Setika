@@ -87,6 +87,12 @@ fn document_with(groups: u32, points_only: bool) -> Document {
         sample.tasks[0].plane.objects.iter().find(|o| o.name == name).expect("prøve").clone()
     };
     let [a, s, m, n, c] = ["A", "s", "M", "n", "c"].map(template);
+    // Malen `n = 2.5` er en glider. Appen gir bare et skrevet tall glider (`dress`), så `n_g = g +
+    // 0.5` får ingen; ellers tar første omskriving over raden gliderne fra alle tallene under.
+    let mut number = n.clone();
+    if let Some(tool) = number.tool_definition.as_mut().and_then(Value::as_object_mut) {
+        tool.remove("slider");
+    }
     let mut objects: Vec<ObjectRecord> = Vec::with_capacity(5 * groups as usize);
     let mut push =
         |mut record: ObjectRecord, name: String, definition: String, args: Vec<String>| {
@@ -133,7 +139,7 @@ fn document_with(groups: u32, points_only: bool) -> Document {
             _ => push(c.clone(), format!("c_{g}"), String::new(), pair.clone()),
         }
         push(m.clone(), format!("M_{g}"), String::new(), pair);
-        push(n.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
+        push(number.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
     }
     let mut document = sample.clone();
     document.tasks[0].plane.objects = objects;
@@ -698,6 +704,23 @@ fn main() {
                 timed(label, || {
                     call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
                 });
+            }
+            // En omskriving gjentas fram og tilbake mellom den gamle og den nye teksten.
+            if row <= h.session.cas_rows().len() {
+                let old = h.session.cas_rows()[row - 1].input.clone();
+                for i in 0..repeat {
+                    let text = if i % 2 == 0 { text } else { old.as_str() };
+                    timed(label, || {
+                        call(
+                            &mut h,
+                            "cas_eval",
+                            json!({ "row": row, "text": text, "mode": "exact" }),
+                        )
+                    });
+                }
+                if repeat % 2 == 1 {
+                    call(&mut h, "cas_eval", json!({ "row": row, "text": old, "mode": "exact" }));
+                }
             }
             let row =
                 if row > h.session.cas_rows().len() { h.session.cas_rows().len() + 1 } else { row };

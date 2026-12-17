@@ -163,8 +163,10 @@ fn sync_where(
         };
         let walk = &mut walked.insert(walk).1;
         let (source, redefines) = walk.source(rows, row, c);
+        // Sammenligningen med en ny gjennomgang går gjennom radene over for hver rad; i store
+        // dokumenter ville debug-bygget brukt minutter.
         debug_assert!(
-            {
+            rows.len() > SMALL || {
                 let mut fresh = false;
                 let mut sources =
                     collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
@@ -181,6 +183,14 @@ fn sync_where(
             continue;
         }
         let Some(Ok(expr)) = source else { continue };
+        // Står objektet alt definert slik raden sier, endrer ikke en ny redefinering noe
+        // (`unchanged`). Da slipper raden å redefinere, som går gjennom hele konstruksjonen, og
+        // gjennomgangen av radene over gjelder fortsatt. Omskriving midt i en stor fil (E10).
+        if rewritten != Some(row) && unchanged(c, id, &expr) {
+            continue;
+        }
+        #[cfg(test)]
+        REDEFINED.set(REDEFINED.get() + 1);
         let sides = companions(c, rows, id);
         if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
@@ -214,6 +224,28 @@ fn sync_where(
             }
         }
     }
+}
+
+// Radene `sync` redefinerte objektet til, så en test kan se at de uendrede hoppes over.
+#[cfg(test)]
+thread_local!(pub(crate) static REDEFINED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Dokumenter med flere rader enn dette sjekkes ikke mot en ny gjennomgang i debug-bygg.
+const SMALL: usize = 200;
+
+/// [`Construction::defined_as`]. Debug-bygg prøver redigeringen på en kopi og krever at den ikke
+/// endrer noe.
+fn unchanged(c: &Construction, id: ObjectId, expr: &Expr) -> bool {
+    let same = c.defined_as(id, expr);
+    debug_assert!(
+        !same || c.len() > SMALL || {
+            let mut copy = c.clone();
+            let before = copy.revision();
+            copy.edit_input(id, expr.clone()).is_err() || copy.revision() == before
+        },
+        "objektet {id:?} er definert med {expr:?}, men en ny redefinering endrer det"
+    );
+    same
 }
 
 /// Følger objektet til rad `row` (fra 1) en glider en annen rad eier, som teksten ikke lenger

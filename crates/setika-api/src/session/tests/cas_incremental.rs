@@ -167,3 +167,34 @@ fn rows_with_their_own_sliders_and_points_on_curves_follow_new_rows() {
     assert_eq!(found[3], "4*c");
     assert_eq!(found.last().unwrap(), "2");
 }
+
+/// Å skrive om en rad midt i redefinerer bare objektene til raden og radene som leser det den
+/// gir; de andre objektene er alt definert slik radene sier (E10). Før gikk hver rad under gjennom
+/// hele konstruksjonen, og omskriving midt i en stor fil tok sekunder.
+#[test]
+fn a_rewrite_in_the_middle_redefines_only_the_rows_that_read_it() {
+    let mut texts = vec!["a := 3".to_owned()];
+    for k in 0..30 {
+        texts.push(format!("P_{k} = ({k}, 1)"));
+        texts.push(format!("n_{k} = {k} + 0.5"));
+    }
+    texts.push("B = (a, 2)".to_owned());
+    texts.push("C = (1, 2)".to_owned());
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    let mut s = session(&texts);
+    let at = |s: &Session, start: &str| {
+        document::rows(&s.surface.construction).iter().position(|r| r.input.starts_with(start))
+    };
+    let n = at(&s, "P_10").expect("rad") + 1;
+    crate::cas::rows::REDEFINED.set(0);
+    write(&mut s, n, "P_10 = (7, 3)");
+    assert_eq!(crate::cas::rows::REDEFINED.get(), 1, "bare raden selv");
+    assert_eq!(answers(&s)[n - 1], "P_10 = (7, 3)");
+    // `B` leser det lokale navnet `a`: objektet følger den nye verdien.
+    crate::cas::rows::REDEFINED.set(0);
+    write(&mut s, 1, "a := 5");
+    assert_eq!(crate::cas::rows::REDEFINED.get(), 1, "bare B");
+    let b = s.construction().find("B").expect("B");
+    let value = s.construction().get(b).map(|o| format!("{:?}", o.value));
+    assert!(value.as_deref().is_some_and(|v| v.contains("5.0")), "{value:?}");
+}
