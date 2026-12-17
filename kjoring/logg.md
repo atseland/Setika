@@ -307,3 +307,6 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 - E106 (fd0b7660): `Ekstremalpunkt`/`Nullpunkt` med nummer og intervall gir `cas.intervalRemoved`, ugyldig nummer `cas.pointNumber`. Formen med variabel og intervall står fortsatt som ekko til armen `GeoError::Symbolic` i `figure_refusal` (ytelses fil) er lagt inn etter flettingen.
 - E40 (9) (5e808ace): sjekket i appen; `LIMITATIONS.md` beskriver nå at en generell løsning står med `noValues` uten graf.
 - Nye avgjørelser (PLs valg): `Ekstremalpunkt(f, a)` med udefinert `a` gir `{}` (galt svar som ser riktig ut) og rettes nå av rest2. En rad med generell ODE-løsning får ikke et øye som ikke tegner noe, og merknaden skal be om startverdi; glidere for `C_1`, `C_2` bygges ikke nå.
+
+## 2026-12-17 09:45 PL: rest2 punkt 1 (7dafe1ea)
+- `cas.foreignVariable` for en variabel funksjonen ikke har. Avviket (en bokstav som står i uttrykket, er fortsatt lov, N2) godtas: `Ekstremalpunkt(x^3 - a x; a)` = `{}` er riktig, siden uttrykket er lineært i `a`. Nytt funn E107 (`Maks(f)` står uregnet) gitt til rest2.

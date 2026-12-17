@@ -51,6 +51,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E104 | Når en rad skrives om fra linje til punktsum (`(1, 1) + t*[1, 1]` til `(1, 1) + [1, 1]`), beholder punktet linjenavnet (`f` i planet, `g` i rommet). | Sporet `vektor` (kjøringen 2026-12-16), fantes på `main` | [kode] sporets rapport. Radnavn er `ytelse`s til den er flettet. |
 | E105 | `Tangentvektor(r, a)` på en annen rad enn `A := Punkt(r)` står uvist, og øyeknappen gir «Ukjent navn a»: radglideren `a` tilhører punktraden (`cas/rows/parse.rs`, `hidden_name_in`, G1). `Tangentvektor(r, A)` virker. Meldingen bør peke på `Tangentvektor(r, A)`. | Sporet `vektor` (kjøringen 2026-12-16) | [kode] sporets rapport. Tas av `rest` sammen med `parse.rs` etter `ytelse` (PLs valg). |
 | E106 | `Ekstremalpunkt(f, 1, -20, 20)` med `f(x) := x^3 - 3x` står uregnet (raden viser inndata som svar) uten feilkode. `Ekstremalpunkt(f)` virker. | Sporet `ytelse` (kjøringen 2026-12-16), fantes på `main` | [kjørt] `gap_runner` (PL 2026-12-17). |
+| E107 | `Maks(x^3 - 3x)` og `Maks(f)` (med `f(x) := x^3 - 3x`) står uregnet som `max(x^3 - 3*x)` uten feilkode, for en funksjon som ikke har noe største verdi. | Sporet `rest2` (kjøringen 2026-12-16), fantes på `main` | [kode] sporets rapport. Tas av `rest2`. |
 
 ## Senere (S)
 
