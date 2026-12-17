@@ -63,8 +63,9 @@ export function CasRowBelow(props: CasRowSlotProps) {
           <>
             <ExtremumNote object={found()} />
             <SearchNotes object={found()} />
-            {/* En funksjon uten verdier eller som er for tung, har ingen graf. */}
-            <Show when={found().noValues}>
+            {/* En funksjon uten verdier eller som er for tung, har ingen graf. Den generelle
+                løsningen av en differensiallikning sier i merknaden hvorfor (startverdi). */}
+            <Show when={found().noValues && !props.slot().generalSolution}>
               <p class="hint">{t("flow.noGraph")}</p>
             </Show>
             <Show when={found().tooHeavy}>

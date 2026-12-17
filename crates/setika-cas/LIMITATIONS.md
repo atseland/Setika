@@ -93,8 +93,12 @@ Merk:
 * Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
   `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
 * En løsning uten frie konstanter tegnes når den defineres som funksjon (`f(x) := LøsODE(y' = 2y,
-  y(0) = 3)`); står den alene, vises likningen `y = …` uten figur. En generell løsning vises som en
-  likning med konstantene `C_1`, `C_2` og tegnes ikke.
+  y(0) = 3)`); står den alene, vises likningen `y = …` uten figur. En generell løsning har
+  konstantene `C_1`, `C_2`: alene vises den som likningen `y = C_1·e^(2x)`, og definert som funksjon
+  (`g(x) := LøsODE(y' = 2y)`) står den som `g(x) = C_1·e^(2x)`. Den tegnes ikke, heller ikke når
+  `C_1` har en verdi, så raden har ikke øye, konstantene får ingen glider, og merknaden
+  `cas.ode.general` ber om en startverdi (`LøsODE(y' = 2y, y(0) = 1)`; test
+  `ode::a_general_solution_defined_as_a_function_is_not_drawn` i `setika-api`).
 
 Den numeriske kurven fra `NLøsODE` stopper ved
 singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før
@@ -136,11 +140,29 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
 * **Funksjonsdrøfting**: nullpunkter, topp-, bunn-, terrasse- og vendepunkter bygger på de samme
   søkene. Topp-, bunn- og terrassepunkter klassifiseres etter fortegnet til `f'` på hver side
   (ikke `f''`, som er null i `x^4` og `x^3`). Lokale ekstremalpunkter utelater endepunktene.
-  På avgrensede intervaller kan `Maks(f)` og `Min(f)` også gi verdier i lukkede ender. Et terrassepunkt krever at `f'` er null der; en knekk eller
+  `Maks(f)` og `Min(f)` tar med lukkede ender, grenser mot åpne ender og mot ±∞, og punktene der
+  funksjonen får eller mister definisjon (`cas::domain_breaks`): endepunkter som `x = ±1` i
+  `sqrt(x^2 - 1)`, poler og hull, der grensen bare nærmes (`Min((x-1)^3/(x-1))` gir `fn.notAttained`).
+  Det gjelder også uten definisjonsmengde (`Min(x^2)` = 0, `Maks(sin(x))` = 1, `Min(sqrt(x))` = 0). Finnes
+  verdien ikke, gir de `fn.maxUnbounded`/`fn.minUnbounded` (vokser eller avtar uten grense) eller
+  `fn.notAttained` (en grense som bare nærmes), med råd om å avgrense definisjonsmengden. To kandidater
+  som ligger tettere enn desimaltallene skiller (`10^16 + x` med `x > 0`), sammenlignes eksakt. Kan
+  punktene ikke finnes eksakt og alle sammen (`tan(x)`), eller svinger funksjonen uten grense
+  (`Maks(x sin(x))`), gir de `fn.extremeUnknown`.
+  `Maks(f, a, b)` gir `list.summaryInterval` (intervallet hører på funksjonen), og `Snitt`, `Median` og de
+  andre oppsummeringene på en funksjon gir `list.summaryFunction`. Et terrassepunkt krever at `f'` er null der; en knekk eller
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
   brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
   søket grafen bruker, ser bare på det indre og på topp- og bunnpunkter. `Ekstremalpunkt(f)` gir
-  aldri terrassepunkter.
+  aldri terrassepunkter. `Nullpunkt(f, n)` og `Ekstremalpunkt(f, n)` lager punkt nummer n
+  i figuren; nummeret må være et helt tall fra 1 (`cas.pointNumber`), og et intervall etter nummeret
+  (`Ekstremalpunkt(f, 1, -20, 20)`) gir `cas.intervalRemoved` som de andre intervallformene (E106,
+  forslag fra sporet `rest2`). En variabel som ikke står i funksjonen (`Ekstremalpunkt(f, a)` med
+  `f(x) := x^3 - 3x`) gir `cas.foreignVariable`, som sier hvilken variabel funksjonen har, i stedet for
+  svaret for en konstant funksjon (`{}`). Det gjelder punktene og `Asymptote` også for uttrykk uten navn,
+  og `Derivert`, `Integral`, `Grense`, `Taylor` og trappesummene for funksjoner med navn; `Derivert(x^2; a)`
+  er fortsatt `0`, og en annen bokstav som står i funksjonen er lov (`Deriver(g(s); x)`, N2) (forslag fra
+  sporet `rest2` etter PLs krav).
 * **Generelle løsninger på grafen**: familier med heltallsparameter (`sin(x) = 0`, `f' = 0`)
   gir eksakte punkter i utsnittet, høyst 100 om gangen (de nærmest midten). Topp og bunn fra
   familier krever at alle nullpunktene til `f'` er familier, lineære i parameteren, og at `f` ikke

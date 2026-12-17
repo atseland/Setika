@@ -437,7 +437,6 @@ pub(super) fn answered_by_cas(saved: &Row, full: &Expr, c: &Construction) -> boo
 /// raden viser den i formen eleven skrev (`cas/names.rs`). Med en ukjent i punktet eller retningen
 /// blir det ingen figur, og svaret ville stått som kallet: da vises `P + t·v` med parameteren eleven
 /// skrev. Det radene under regner med (`result`), er fortsatt linjen.
-#[expect(dead_code, reason = "kobles i compute.rs når sporet ytelse er flettet (E98, PLs avtale)")]
 pub(super) fn parameter_line_answer(
     saved: &Row,
     mut outcome: Outcome,

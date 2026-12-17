@@ -595,3 +595,21 @@ fn only_a_curve_point_is_dragged_by_its_row_slider() {
     s.cas_eval(3, "A := Punkt([a, 2])", CasMode::Exact);
     assert!(!moves(&mut s), "{:?}", last(&s));
 }
+
+/// E105: glideren til punktraden `A := Punkt(r)` gjelder bare den raden (G1). På en annen rad er
+/// `Tangentvektor(r, a)` et kall som ikke kan tegnes, og feilen peker på punktet.
+#[test]
+fn a_tangent_vector_at_another_rows_slider_points_to_the_point() {
+    let mut s = with(Plane, "r(t) := (cos(t), sin(t))");
+    put(&mut s, "A := Punkt(r)");
+    for text in ["Tangentvektor(r, a)", "v := Tangentvektor(r, a)"] {
+        let row = put(&mut s, text);
+        assert_eq!(code(&row), Some("cas.sliderOfPoint"), "{text}");
+        let fix = row.error.as_ref().and_then(|e| e.params.get("fix")).cloned();
+        assert_eq!(fix, Some(setika_expr::Param::Text("Tangentvektor(r, A)".into())), "{text}");
+    }
+    // Det punktet raden peker på, virker; og et tall `a` for alle radene også.
+    assert_eq!(code(&put(&mut s, "Tangentvektor(r, A)")), None);
+    put(&mut s, "a := 1");
+    assert_eq!(code(&put(&mut s, "Tangentvektor(r, a)")), None);
+}

@@ -56,6 +56,41 @@ fn reloaded(s: &Session) -> Session {
     loaded
 }
 
+/// E40 (9), slik `crates/setika-cas/LIMITATIONS.md` sier: en generell løsning definert som funksjon
+/// står med konstanten, uten verdier (merknaden på raden), uten glider og uten graf, også når
+/// `C_1` har en verdi. Med startverdi tegnes løsningen.
+#[test]
+fn a_general_solution_defined_as_a_function_is_not_drawn() {
+    for rows in [&["g(x) := LøsODE(y' = 2y)"][..], &["C_1 := 2", "g(x) := LøsODE(y' = 2y)"]] {
+        let mut s = session();
+        for (i, text) in rows.iter().enumerate() {
+            cas(&mut s, i + 1, text);
+        }
+        let last = s.cas_rows().last().cloned().expect("raden");
+        assert_eq!(last.output.map(|o| o.text).as_deref(), Some("g(x) = C_1*e^(2*x)"), "{rows:?}");
+        assert!(last.row_sliders.is_empty(), "{rows:?}");
+        // Ingen graf: raden har ikke øye, og merknaden ber om en startverdi (E40 (9)).
+        assert!(last.general_solution, "{rows:?}");
+        assert_eq!(last.note.map(|n| n.code).as_deref(), Some("cas.ode.general"), "{rows:?}");
+        let g = object(&s, "g");
+        assert!(g.no_values, "{rows:?}");
+        assert!(lines(&s, "g").is_empty(), "{rows:?}");
+    }
+    let mut s = session();
+    assert_eq!(cas(&mut s, 1, "f(x) := LøsODE(y' = 2y, y(0) = 3)"), "f(x) = 3*e^(2*x)");
+    assert!(!object(&s, "f").no_values);
+    assert!(!lines(&s, "f").is_empty());
+    assert!(!s.cas_rows()[0].general_solution);
+    // Uten navn er det samme svaret, og andre ordens likninger har to konstanter.
+    for text in ["LøsODE(y' = 2y)", "g(x) := LøsODE(y'' + y = 0)"] {
+        let mut s = session();
+        cas(&mut s, 1, text);
+        let row = &s.cas_rows()[0];
+        assert!(row.general_solution && row.row_sliders.is_empty(), "{text}");
+        assert_eq!(row.note.as_ref().map(|n| n.code.as_str()), Some("cas.ode.general"), "{text}");
+    }
+}
+
 #[test]
 fn a_solution_with_initial_values_is_a_graph_that_follows_sliders() {
     let mut s = session();
