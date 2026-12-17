@@ -279,11 +279,17 @@ pub fn orphans(dir: &Path) -> Vec<Orphan> {
                 continue;
             }
             Some(lock)
-        } else if lock_file.exists() {
-            // Noe annet enn en vanlig fil på låsnavnet: ikke vårt å røre.
+        } else if fs::symlink_metadata(&lock_file).is_ok() {
+            // Noe annet enn en vanlig fil på låsnavnet, også en lenke som peker ingen steder: ikke
+            // vårt å røre (E26 (5)).
             continue;
         } else {
-            // Ingen låsfil: ingen eier.
+            // Ingen låsfil. En kopi har ellers alltid sin, så den kan være slettet under en økt som
+            // lever (pause over `LOCK_GRACE` mellom `create_new` og `try_lock`, E26 (5)). Kopien tas
+            // bare når prosessen med PID-en i navnet bevislig er borte.
+            if id_pid(&id).and_then(process_alive) != Some(false) {
+                continue;
+            }
             None
         };
         let name = format!("{COPY_PREFIX}{id}{COPY_SUFFIX}");
@@ -395,11 +401,9 @@ mod tests {
         }
     }
 
+    /// PID-en til en prosess som har avsluttet.
     #[cfg(any(unix, windows))]
-    #[test]
-    fn dead_and_live_processes_are_told_apart() {
-        assert_eq!(process_alive(std::process::id()), Some(true));
-        // En avsluttet barneprosess (og dens PID) er borte.
+    fn dead_pid() -> u32 {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
             .arg("--list")
             .stdout(std::process::Stdio::null())
@@ -407,6 +411,34 @@ mod tests {
             .unwrap();
         let pid = child.id();
         child.wait().unwrap();
-        assert_eq!(process_alive(pid), Some(false));
+        pid
+    }
+
+    // E26 (5): en kopi uten låsfil kan høre til en økt som lever; en lenke som låsfil er ingen lås.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_without_its_lock_file_is_taken_only_from_a_process_that_is_gone() {
+        let dir = std::env::temp_dir().join(format!("setika-orphans-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let live = format!("000001781000000-{}-1", std::process::id());
+        let gone = format!("000001781000000-{}-1", dead_pid());
+        let linked = format!("000001781000000-{}-2", dead_pid());
+        for id in [&live, &gone, &linked] {
+            fs::write(copy_path(&dir, id), b"kopi").unwrap();
+        }
+        std::os::unix::fs::symlink(dir.join("finnes-ikke"), lock_path(&dir, &linked)).unwrap();
+        let found: Vec<String> = orphans(&dir).iter().map(|o| o.name().to_owned()).collect();
+        assert_eq!(found, [format!("autosave-{gone}.setika")]);
+        assert!(fs::symlink_metadata(lock_path(&dir, &linked)).is_ok(), "lenken står");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn dead_and_live_processes_are_told_apart() {
+        assert_eq!(process_alive(std::process::id()), Some(true));
+        // En avsluttet barneprosess (og dens PID) er borte.
+        assert_eq!(process_alive(dead_pid()), Some(false));
     }
 }
