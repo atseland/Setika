@@ -606,6 +606,22 @@ fn answers(dir: &std::path::Path) {
         write("14-gjort-om", &mut h);
         assert!(h.session.cas_delete(mid + 1));
         write("15-slettet-midt", &mut h);
+        // Rader under en gjetning som rettes (`w` holder et tall, ikke et uttrykk), og en rad som
+        // leser et tall uten objekt.
+        for text in [
+            "w := Sum(j; j, 1, 10)",
+            "w + 1",
+            "w(2)",
+            "v := w + 1",
+            "v(2)",
+            "k := 4",
+            "h(x) := k x^2",
+            "h(3) + w",
+        ] {
+            let next = h.session.cas_rows().len() + 1;
+            more.push(eval(&mut h, next, text));
+        }
+        write("16-rettet", &mut h);
         std::fs::write(dir.join(format!("{name}-mer.txt")), more.join("\n")).expect("skriving");
     }
     let _ = std::fs::remove_dir_all(files);
