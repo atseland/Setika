@@ -37,13 +37,14 @@ ved draing). Retningen i E114 er stedfortrederens forslag 2026-12-17, ikke eiere
   `tests/data/cas_rows_golden.json` er skrevet på nytt med `UPDATE_GOLDEN=1`; diffen er bare
   `:=` → `=` i rader eleven skrev med `=`, pluss tolkningsmerket en `=`-rad alltid har.
 - Docs: ARCHITECTURE.md, punktet under «Én vinkelenhet per dokument»; en-flate.md, R-c.
-- Sjekker på siste commit (etter `git merge main` 281c8bf7): fmt, clippy `-D warnings` ren,
-  nextest setika-geo + setika-api 1918/1918, doc-tester ok, `cargo check --workspace
-  --all-targets` ok, `e2e:files` (cas-review, cas-row-sliders, cas-rows, cas-tools, cas,
-  geometry-dynamics, pupil-ux) 98/98, `smoke` 11/11. gap_runner: `PunktPå(c, 30)` i gradmodus gir
-  (1,732, 1). `e2e:app` ikke kjørt (ingen endring i src-tauri eller WebGL).
-- Filer utenfor første liste: `modes.rs` (gitt av PL), `motion.rs` og `locus.rs` (én linje hver),
-  `tests/it/main.rs` (registrerer testfila), `tests/data/cas_rows_golden.json` (fasit).
+- Sjekker på a19abf83 (main 281c8bf7 flettet inn): fmt, clippy `-D warnings` ren, nextest
+  setika-geo + setika-api 1924/1924, doc-tester ok, `cargo check --workspace --all-targets` ok,
+  `e2e:files` (cas-review, cas-row-sliders, cas-rows, cas-tools, cas, geometry-dynamics,
+  pupil-ux) 98/98, `smoke` 11/11, `e2e:app` 45/45. gap_runner: `PunktPå(c, 30)` i gradmodus gir
+  (1,732, 1).
+- Filer utenfor første liste: `modes.rs` og `docs/en-flate.md` (gitt av PL), `motion.rs` og
+  `locus.rs` (én linje hver), `tests/it/main.rs` (registrerer testfila),
+  `tests/data/cas_rows_golden.json` (fasit); PL godkjente de fire siste i ettertid.
 
 ## Bevisst utelatt / åpent
 - Et punkt dratt i radianmodus skrives uten enhet og følger et senere bytte til grader (tallet
