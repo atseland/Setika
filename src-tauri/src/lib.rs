@@ -710,6 +710,113 @@ mod tests {
 
     type Inbox = mpsc::Receiver<Message<Channel<EngineReply>>>;
 
+    /// E73 (3): Om-dialogens pakkeliste (`ui/scripts/licenses.py`) dekker alle cargo-pakker appen
+    /// lenkes med på hver plattform i betaen, også Linux.
+    #[test]
+    fn licenses_cover_every_cargo_package_on_every_platform() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let listed: Value = serde_json::from_str(
+            &fs::read_to_string(root.join("ui/src/generated/licenses.json")).unwrap(),
+        )
+        .unwrap();
+        let listed: std::collections::HashSet<&str> = listed["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap())
+            .collect();
+        for target in [
+            "aarch64-apple-darwin",
+            "x86_64-apple-darwin",
+            "x86_64-pc-windows-msvc",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+        ] {
+            let out = std::process::Command::new(env!("CARGO"))
+                .args([
+                    "metadata",
+                    "--locked",
+                    "--offline",
+                    "--format-version=1",
+                    "--filter-platform",
+                    target,
+                ])
+                .current_dir(&root)
+                .output()
+                .expect("cargo metadata");
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            let data: Value = serde_json::from_slice(&out.stdout).unwrap();
+            let packages: std::collections::HashMap<&str, &Value> = data["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| (p["id"].as_str().unwrap(), p))
+                .collect();
+            let nodes: std::collections::HashMap<&str, &Value> = data["resolve"]["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|n| (n["id"].as_str().unwrap(), n))
+                .collect();
+            let mut pending: Vec<&str> = packages
+                .iter()
+                .filter(|(_, p)| p["name"] == "setika-app")
+                .map(|(id, _)| *id)
+                .collect();
+            let mut seen = std::collections::HashSet::new();
+            let mut missing = Vec::new();
+            while let Some(id) = pending.pop() {
+                if !seen.insert(id) {
+                    continue;
+                }
+                let package = packages[id];
+                let name = format!(
+                    "{} {}",
+                    package["name"].as_str().unwrap(),
+                    package["version"].as_str().unwrap()
+                );
+                if !package["source"].is_null() && !listed.contains(name.as_str()) {
+                    missing.push(name);
+                }
+                for dep in nodes[id]["deps"].as_array().unwrap() {
+                    if dep["dep_kinds"].as_array().unwrap().iter().any(|k| k["kind"].is_null()) {
+                        pending.push(dep["pkg"].as_str().unwrap());
+                    }
+                }
+            }
+            assert!(
+                missing.is_empty(),
+                "{target}: kjør `python3 ui/scripts/licenses.py`; mangler {missing:?}"
+            );
+        }
+    }
+
+    /// E38 (4): Windows-pakken er bare NSIS per bruker (ingen MSI som krever administrator), på norsk.
+    /// Leser konfigen slik `tauri build` gjør for Windows: `tauri.conf.json` flettet med
+    /// `tauri.windows.conf.json`.
+    #[test]
+    fn windows_bundle_is_per_user_nsis_in_norwegian() {
+        use tauri::utils::config::{BundleTarget, BundleType, NSISInstallerMode, parse::read_from};
+        use tauri::utils::platform::Target;
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (value, _) = read_from(Target::Windows, dir).expect("konfigen kan leses");
+        let config: tauri::utils::config::Config =
+            serde_json::from_value(value).expect("gyldig konfig");
+        let BundleTarget::List(targets) = &config.bundle.targets else {
+            panic!("Windows skal ha en liste med pakkeformater, ikke {:?}", config.bundle.targets);
+        };
+        assert!(matches!(targets.as_slice(), [BundleType::Nsis]), "{targets:?}");
+        let nsis = config.bundle.windows.nsis.expect("NSIS-oppsett");
+        assert!(matches!(nsis.install_mode, NSISInstallerMode::CurrentUser));
+        assert_eq!(nsis.languages.as_deref(), Some(&["Norwegian".to_string()][..]));
+        assert!(!nsis.display_language_selector);
+        // macOS og Linux beholder sine formater.
+        let (value, _) = read_from(Target::MacOS, dir).expect("konfigen kan leses");
+        let config: tauri::utils::config::Config =
+            serde_json::from_value(value).expect("gyldig konfig");
+        assert!(matches!(config.bundle.targets, BundleTarget::All));
+    }
+
     #[test]
     fn only_the_links_in_notice_open_and_never_during_an_exam() {
         let repo = "https://github.com/atseland/Setika";
