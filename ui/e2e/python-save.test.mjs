@@ -45,8 +45,13 @@ test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utka
 test("en for stor fil: bytte av deloppgave stopper, og velgeren står på den som vises", async () => {
   const picker = page().locator(".python-subtask select");
   await picker.selectOption("a");
-  await reject();
+  // b) tilbys når a) har et program.
+  await app.setCode("x = 1");
+  await picker.locator('option[value="b"]').waitFor({ state: "attached" });
+  // Byttet sender utkastet først; det avvises, og byttet stopper.
+  await app.setCode(TOO_BIG);
   await picker.selectOption("b");
+  await rejected().waitFor({ timeout: 20_000 });
   await app.until(async () => (await picker.inputValue()) === "a", "velgeren tilbake på a)");
   await app.idle();
   assert.equal(await picker.inputValue(), "a");
