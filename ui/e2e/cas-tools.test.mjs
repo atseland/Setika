@@ -110,6 +110,18 @@ describe("verktøyene i CAS-flaten", () => {
       .getByRole("menuitem", { name: "Integral", exact: true })
       .click();
     assert.equal(await button("Kalkulus").getAttribute("title"), "Integral");
+    // Knappen viser ikonet til verktøyet den velger, det samme som i menyen.
+    const mark = (el) =>
+      el
+        .locator("svg.ik")
+        .first()
+        .evaluate((svg) => svg.innerHTML);
+    const menuMark = await mark(
+      (await openMenu("Kalkulus")).getByRole("menuitem", { name: "Integral", exact: true }),
+    );
+    await t.page.keyboard.press("Escape");
+    assert.equal(await mark(button("Kalkulus")), menuMark);
+    assert.notEqual(await mark(button("Kalkulus")), await mark(button("Punkt")));
     await t.casField(2).fill("2x");
     await button("Kalkulus").click();
     await t.until(async () => (await t.casRows())[1]?.mode === "integral", "integral");

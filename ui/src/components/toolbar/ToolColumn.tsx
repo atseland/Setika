@@ -200,7 +200,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                 }
                 onClick={() => selectTool(choice())}
               >
-                <ToolIcon name={choice()} />
+                <ToolIcon name={iconFor(choice())} />
                 <span class="navn">{label()}</span>
               </button>
               <Show when={variants()}>
