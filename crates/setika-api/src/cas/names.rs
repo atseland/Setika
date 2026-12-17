@@ -155,8 +155,10 @@ pub(crate) fn name_rows(
 /// raden gjør om til `Linje(…)` (`rows/parse.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
 fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
     fn calls(e: &Expr) -> bool {
-        matches!(e, Expr::Call { name, .. } if matches!(name.as_str(), "Linje" | "Line"))
-            || e.children().into_iter().any(calls)
+        use setika_expr::commands::{self, Op, SpaceOp};
+        matches!(e, Expr::Call { name, .. } if commands::named(name).any(|r| {
+            r.op == Op::Space(SpaceOp::Line) || matches!(r.op, Op::Construction { tag: "LineThrough", .. })
+        })) || e.children().into_iter().any(calls)
     }
     matches!(main.kind, ObjectKind::Line | ObjectKind::Line3)
         && setika_expr::parse(input).is_ok_and(|e| {
