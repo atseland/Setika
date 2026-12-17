@@ -107,6 +107,8 @@ fn standard_form_errors_are_codes() {
         (&["Standardform(x)"], "ERR cas.expectedNumber"),
         (&["Standardform(5; 0)"], "ERR cas.standardFormDigitsRange"),
         (&["Standardform(5; 20)"], "ERR cas.standardFormDigitsRange"),
+        (&["Standardform(0; 0)"], "ERR cas.standardFormDigitsRange"),
+        (&["Standardform(0; 20)"], "ERR cas.standardFormDigitsRange"),
     ]);
 }
 
