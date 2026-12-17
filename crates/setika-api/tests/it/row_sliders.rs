@@ -711,3 +711,20 @@ fn hidden_slider_names_leave_the_students_names_alone() {
     assert_eq!(values(&s, 1), [("a".to_owned(), 2.0)]);
     assert_eq!(graph(&s, 1)[0][1], 2.0 * graph(&s, 1)[0][0].powi(2));
 }
+
+/// B33: `a := 2` som eleven skriver, er global (brukerens valg 2026-12-16), mens gliderne fra
+/// «Lag glidere» hører til raden (G1).
+#[test]
+fn a_written_slider_is_global_and_a_made_one_belongs_to_its_row() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a := 2");
+    eval(&mut s, 2, "f(x) := a x");
+    assert_eq!(eval(&mut s, 3, "f(3)").output.unwrap().text, "6");
+    assert_eq!(eval(&mut s, 4, "a + 1").output.unwrap().text, "3");
+    eval(&mut s, 5, "g(x) := k x");
+    make_sliders(&mut s, 5);
+    set(&mut s, 5, "k", 4.0);
+    assert_eq!(values(&s, 5), [("k".to_owned(), 4.0)]);
+    assert_eq!(eval(&mut s, 6, "k + 1").output.unwrap().text, "k + 1");
+    assert_eq!(eval(&mut s, 7, "g(2)").output.unwrap().text, "2*k");
+}

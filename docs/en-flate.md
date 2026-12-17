@@ -99,15 +99,20 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   glideren et nytt (`Construction::rename`; E51, forslag fra sporet cas2).
   Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei
   til figuren utenom «Send til grafikk», som lager navn uten understrek. En radglider kan heller ikke
-  være inngang i et eget verktøy (orkestratorens forslag, W42): den er ikke blant kandidatene
-  (`tool_ancestors`), og `capture_tool` svarer `notFound` om den sendes.
+  være inngang i et eget verktøy (prosjektlederens beslutning 2026-12-17, B33; egne verktøy er slått
+  av med `CUSTOM_TOOLS_ENABLED = false`): den er ikke blant kandidatene (`tool_ancestors`), og
+  `capture_tool` svarer `notFound` om den sendes.
 - **Slett og skriv om.** Å slette raden tar gliderne med i samme angresteg. Å skrive raden om uten et
   navn fjerner glideren som ikke brukes lenger (`drop_unused_sliders`).
 - **Verdiene brukes videre med `Bytt`.** `cas_use_values(row)` gir teksten
   `g(x) := Bytt(f(x); a = 3, k = 2)` med neste frie funksjonsnavn i oppgaven og desimalpunkt (komma
   gir feil, U2). Raden kjøres ikke; UI legger teksten i inntastingsfeltet (knappen «Bruk verdiene» under radens glidere).
-- Erstatter H1 under. En glider eleven skriver selv (`a := 2`) eller et verktøy lager, forblir en
-  global definisjon (Agentens forslag, ikke avgjort); R2 gjelder bare dem.
+- Erstatter H1 under. **En glider eleven skriver selv (`a := 2`) er global** (brukerens valg
+  2026-12-16, B33): radene under bruker verdien (`f(3)` med `f(x) := a x` gir `6`). Det samme gjelder
+  en glider et verktøy lager. Gliderne fra «Lag glidere» hører til raden (G1 over): `k + 1` på en rad
+  under står med `k`. Låst av
+  `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row`. R2 gjelder bare de
+  globale.
 
 Orkestratorens valg:
 - **Mangekanter:** `Mangekant` og `RegulærMangekant` lager selv sider og hjørner, både skrevet og
