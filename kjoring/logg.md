@@ -543,3 +543,8 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
   - PLs første forsøk feilet på grunn av ordsplitting i zsh og ble kjørt på nytt.
 - B5 er fjernet fra gjenstar.
 - Ingen e2e-kjøring feilet, så det trengs ingen rettingsrunde.
+
+## 2026-12-17 13:52 Stedfortrederen godtar resten av E10, og kjøringen stopper
+- Stedfortrederen godtok resten av E10 (ferdig når 1). Begrunnelsen er stedfortrederens: det opprinnelige målet i E10 var under 100 ms, vanlige filer ligger på ca. 19 ms, og resten er arkitekturarbeid. E10 står videre i gjenstar som ytelsesarbeid.
+- Alle punktene i «ferdig når» er oppfylt. Sluttrapporten er oppdatert, og kjøringen er stoppet.
+- Worktreen til draing er flettet og ligger i origin/main. Nattskriptet fjerner den.
