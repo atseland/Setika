@@ -1106,6 +1106,51 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     console.log(`PDF av ${pages.length} sider: ${Math.round(statSync(file).size / 1024)} kB`);
   });
 
+  // E87 (3): `modern-screenshot` sier ikke fra når et bilde ikke kom med i kopien av siden. Her
+  // byttes bildet i kopien ut med en hvit piksel; eksporten skal stoppe i stedet for å laste ned en
+  // PDF uten figuren.
+  it("laster ikke ned en PDF av sidebilder der et bilde mangler", async () => {
+    await t.context.addInitScript(() => {
+      window.SafeExamBrowser = { version: "test", security: {} };
+      const clone = Node.prototype.cloneNode;
+      Node.prototype.cloneNode = function (deep) {
+        const copy = clone.call(this, deep);
+        if (this instanceof HTMLImageElement && this.closest(".delivery-print"))
+          copy.src =
+            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        return copy;
+      };
+    });
+    await t.page.reload();
+    await t.page.getByRole("tablist", { name: "Arbeidsområde" }).waitFor({ timeout: 10_000 });
+    const png = await t.page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 160;
+      canvas.getContext("2d").fillRect(20, 20, 200, 100);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await t.rpc("python_set_code", { text: "print(1)" });
+    await t.rpc("python_set_run", {
+      code: "print(1)",
+      output: "1\n",
+      images: [{ base64: png, alt: "Figur" }],
+    });
+    await t.rpc("answer_attachments", { python: true });
+    await t.rpc("test_set_dialog_path", { name: "uten-figur.pdf" });
+    await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+    const hint = t.page.getByRole("dialog", { name: "Lagre som PDF", exact: true });
+    let downloaded = false;
+    t.page.on("download", () => {
+      downloaded = true;
+    });
+    await hint.getByRole("button", { name: "Last ned PDF", exact: true }).click();
+    await t.page.getByRole("alert").filter({ hasText: "kunne ikke tegnes" }).waitFor();
+    await t.idle();
+    assert.equal(downloaded, false);
+    assert.equal(existsSync(join(t.work, "uten-figur.pdf")), false);
+  });
+
   // Utskriftsvisningene dekker meldingene: «Skriv ut» må lukke visningen, ellers skjer ingenting synlig.
   for (const { view, open } of [
     { view: "Utskrift", open: () => t.menu("Skriv ut …") },
