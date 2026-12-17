@@ -164,18 +164,35 @@ fn candidates(
 
 /// Familiene av loddrette asymptoter fra delene med `sin` og `cos` (polene til `tan`, `cot`, `sec`
 /// og `csc`, og nevnere som `1 + sin(x)`), som `Når(x = π/2 + kπ, Heltall(k))`, og delene som ga
-/// en familie. Hvert medlem nær null prøves med de ensidige grensene: er alle uendelige, står
-/// familien; er ingen det, er polene hevet (`tan(x)·cos(x)`). Blandet, eller en grense som ikke kan
-/// avgjøres, gir feilen som før. En del uten familie (`x + sin(x)`) leses som andre kandidater.
+/// en familie. Familien avgjøres for hver k ([`split_periodic`]): medlemmene der en algebraisk del
+/// er null eller har en pol, prøves hver for seg og står som unntak `k ≠ n` når de ikke er
+/// asymptoter; de andre prøves med noen medlemmer nær null. Er alle uendelige, står familien; er
+/// ingen det, er polene hevet (`tan(x)·cos(x)`). Blandet, eller en grense som ikke kan avgjøres,
+/// gir feilkoden. En del uten familie (`x + sin(x)`) leses som andre kandidater.
 fn periodic_families(body: &Expr, var: &str) -> Result<(Vec<Expr>, Vec<Expr>)> {
     fn periodic<T>() -> Result<T> {
         unsupported(msg!("cas.asymptotePeriodic"))
     }
-    let infinite_on = |at: &Expr, above: bool| match crate::limit_side(body, var, at, Some(above)) {
-        Ok(value) => Ok(is_infinite(&value)),
-        Err(CasError::Undefined) => Ok(false),
-        Err(CasError::Unsupported(m)) if m.code == "cas.limitNoDomain" => Ok(false),
-        Err(_) => periodic(),
+    // Uendelig fra minst én side. En side uten grense (svingninger, eller utenfor
+    // definisjonsmengden der motoren ikke ser det) avgjør ingenting alene: er heller ikke den
+    // andre siden uendelig, kan medlemmet ikke avgjøres, og kallet gir feilkoden.
+    let infinite_at = |at: &Expr| {
+        let mut unknown = false;
+        for above in [true, false] {
+            // Bare svaret ja/nei brukes, så et numerisk kontrollert grensetall gjør ikke
+            // familien tilnærmet.
+            let before = crate::budget::peek_approximated();
+            let limit = crate::limit_side(body, var, at, Some(above));
+            crate::budget::set_approximated(before);
+            match limit {
+                Ok(value) if is_infinite(&value) => return Ok(true),
+                Ok(_) | Err(CasError::Undefined) => {}
+                Err(CasError::Unsupported(m)) if m.code == "cas.limitNoDomain" => {}
+                Err(CasError::NoLimit) => unknown = true,
+                Err(_) => return periodic(),
+            }
+        }
+        if unknown { periodic() } else { Ok(false) }
     };
     let mut parts = Vec::new();
     singular_parts(body, var, &mut parts);
@@ -212,17 +229,57 @@ fn periodic_families(body: &Expr, var: &str) -> Result<(Vec<Expr>, Vec<Expr>)> {
             else {
                 return periodic();
             };
+            let member = |n: i64| crate::substitute(value, k, &Expr::int(n));
+            // F1: fem prøvemedlemmer avgjør bare de delene som gjentar seg; et unntak kan bare
+            // ligge i et nullpunkt eller en pol for resten (`x - 3π` i `(x - 3π)/sin(x)`).
+            let step = crate::simplify(&Expr::binary(BinaryOp::Sub, member(1)?, member(0)?))?;
+            let mut points = Vec::new();
+            let period = Expr::binary(BinaryOp::Mul, Expr::int(2), step.clone());
+            if step.mentions(k) || !split_periodic(body, var, &period, true, &mut points) {
+                return periodic();
+            }
+            let (start, spacing) = (number(&member(0)?)?, number(&step)?);
+            let mut special = Vec::new();
+            for point in &points {
+                let n = ((number(point)? - start) / spacing).round();
+                if n.abs() > 1e9 {
+                    continue;
+                }
+                let n = n as i64;
+                match crate::decide(&Expr::equation(member(n)?, point.clone())) {
+                    Some(true) if !special.contains(&n) => special.push(n),
+                    Some(_) => {}
+                    None => return periodic(),
+                }
+            }
             let mut infinite = 0;
-            for member in -2..=2 {
-                let at = crate::substitute(value, k, &Expr::int(member))?;
-                if infinite_on(&at, true)? || infinite_on(&at, false)? {
+            let samples: Vec<i64> = (-4..=4).filter(|n| !special.contains(n)).take(5).collect();
+            for &n in &samples {
+                if infinite_at(&member(n)?)? {
                     infinite += 1;
                 }
             }
-            match infinite {
-                0 => continue,
-                5 => {}
-                _ => return periodic(),
+            if infinite == 0 {
+                continue;
+            }
+            if infinite != samples.len() {
+                return periodic();
+            }
+            let mut exceptions = Vec::new();
+            for &n in &special {
+                if !infinite_at(&member(n)?)? {
+                    exceptions.push(n);
+                }
+            }
+            exceptions.sort_unstable();
+            let mut solution = solution.clone();
+            if let crate::solve::Solution::Values { conditions, .. } = &mut solution {
+                let k = Expr::symbol(k);
+                conditions.extend(
+                    exceptions
+                        .into_iter()
+                        .map(|n| Expr::relation(setika_expr::RelOp::Ne, k.clone(), Expr::int(n))),
+                );
             }
             let written = solution.to_expr();
             if !out.contains(&written) {
@@ -231,6 +288,146 @@ fn periodic_families(body: &Expr, var: &str) -> Result<(Vec<Expr>, Vec<Expr>)> {
         }
     }
     Ok((out, used))
+}
+
+/// Kan oppførselen i hvert medlem av en familie leses av noen få medlemmer, når `period` er to
+/// ganger avstanden mellom medlemmene?
+/// Ja når funksjonen er bygd av deler som gjentar seg (med perioden eller to ganger den, med
+/// eller uten skiftet fortegn) og algebraiske deler uten `sin` og `cos` (`x - 3π`, `1/x`), satt
+/// sammen med `·` og `/`, eller med `+` helt ytterst. Da kan bare nullpunktene og polene til de
+/// algebraiske delene være unntak, og de legges i `points`. Noe annet (`x·tan(x) − 3π·tan(x)`,
+/// `ln(x)·tan(x)`) gir `false`, og kallet svarer med en feilkode heller enn å gjette.
+fn split_periodic(e: &Expr, var: &str, period: &Expr, top: bool, points: &mut Vec<Expr>) -> bool {
+    if repeats(e, var, period) {
+        return true;
+    }
+    if algebraic(e, var) {
+        let mut parts = vec![e.clone()];
+        singular_parts(e, var, &mut parts);
+        for part in parts {
+            // Hver rot kontrolleres som eksakt under, så et numerisk søk underveis merker ikke svaret.
+            let before = crate::budget::peek_approximated();
+            let found = crate::roots_found(&part, var, None);
+            crate::budget::set_approximated(before);
+            let Ok(found) = found else { return false };
+            for root in found {
+                let Ok(value) = root.to_expr() else { return false };
+                if !root.exact || root.param.is_some() || number(&value).is_err() {
+                    return false;
+                }
+                points.push(value);
+            }
+        }
+        return true;
+    }
+    match e {
+        Expr::Binary { op: BinaryOp::Mul | BinaryOp::Div, lhs, rhs } => {
+            split_periodic(lhs, var, period, false, points)
+                && split_periodic(rhs, var, period, false, points)
+        }
+        Expr::Unary { op: UnaryOp::Neg, expr } => split_periodic(expr, var, period, top, points),
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if matches!(**rhs, Expr::Number(_)) => {
+            split_periodic(lhs, var, period, false, points)
+        }
+        // Et ledd som er endelig der de andre er uendelige, endrer ikke en asymptote; bare
+        // polene til de algebraiske leddene (`tan(x) + 1/(x - π/2)`) kan være unntak.
+        // Hvert ledd må gjenta seg eller være algebraisk: `x/sin(x) − 3π/sin(x)` er
+        // `(x − 3π)/sin(x)`, med et unntak ingen av leddene viser alene.
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } if top => {
+            [lhs, rhs].into_iter().all(|term| {
+                matches!(**term, Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. })
+                    && split_periodic(term, var, period, true, points)
+                    || repeats(term, var, period)
+                    || (algebraic(term, var) && split_periodic(term, var, period, false, points))
+            })
+        }
+        _ => false,
+    }
+}
+
+/// Gjentar uttrykket seg med perioden `period`? Avgjort av formen: hver forekomst av den variable
+/// står i `sin`, `cos`, `tan`, `cot`, `sec` eller `csc` av et lineært argument `a·x + b`, der
+/// `a·period` er et helt antall perioder for funksjonen. Andre funksjoner av et slikt uttrykk
+/// (`ln(cos(x))`) gjentar seg også.
+fn repeats(e: &Expr, var: &str, period: &Expr) -> bool {
+    if !e.mentions(var) {
+        return true;
+    }
+    match e {
+        Expr::Call { name, args } if TRIGONOMETRIC.contains(&name.as_str()) => {
+            let [argument] = args.as_slice() else { return false };
+            let own = if matches!(name.as_str(), "tan" | "cot") { 1 } else { 2 };
+            linear(argument, var)
+                && slope(argument, var).is_some_and(|a| {
+                    let turns = Expr::binary(
+                        BinaryOp::Div,
+                        Expr::binary(BinaryOp::Mul, a, period.clone()),
+                        Expr::binary(BinaryOp::Mul, Expr::int(own), Expr::Constant(Constant::Pi)),
+                    );
+                    crate::simplify(&turns).is_ok_and(|t| integer(&t))
+                })
+        }
+        Expr::Symbol(_) => false,
+        Expr::Call { .. } | Expr::Binary { .. } | Expr::Unary { .. } => {
+            e.children().into_iter().all(|c| repeats(c, var, period))
+        }
+        _ => false,
+    }
+}
+
+const TRIGONOMETRIC: [&str; 6] = ["sin", "cos", "tan", "cot", "sec", "csc"];
+
+/// Er uttrykket `a·x + b` med tall `a` og `b`, skrevet med `+`, `−` og tallfaktorer?
+fn linear(e: &Expr, var: &str) -> bool {
+    match e {
+        _ if !e.mentions(var) => true,
+        Expr::Symbol(_) => true,
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
+            linear(lhs, var) && linear(rhs, var)
+        }
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+            (!lhs.mentions(var) && linear(rhs, var)) || (!rhs.mentions(var) && linear(lhs, var))
+        }
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => !rhs.mentions(var) && linear(lhs, var),
+        Expr::Unary { op: UnaryOp::Neg, expr } => linear(expr, var),
+        _ => false,
+    }
+}
+
+/// Stigningstallet `a` i et lineært argument: verdien i 1 minus verdien i 0.
+fn slope(e: &Expr, var: &str) -> Option<Expr> {
+    let at = |v: i64| crate::substitute(e, var, &Expr::int(v)).ok();
+    crate::simplify(&Expr::binary(BinaryOp::Sub, at(1)?, at(0)?)).ok()
+}
+
+/// Et uttrykk uten andre funksjoner av den variable enn `exp` og heltallspotenser: endelig og
+/// kontinuerlig utenom nullpunktene til nevnerne.
+fn algebraic(e: &Expr, var: &str) -> bool {
+    match e {
+        Expr::Call { name, args } => {
+            !e.mentions(var) || (name == "exp" && args.iter().all(|a| algebraic(a, var)))
+        }
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if rhs.mentions(var) => {
+            matches!(**lhs, Expr::Constant(Constant::E)) && algebraic(rhs, var)
+        }
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => integer(rhs) && algebraic(lhs, var),
+        Expr::Binary {
+            op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div, ..
+        }
+        | Expr::Unary { op: UnaryOp::Neg, .. }
+        | Expr::Symbol(_)
+        | Expr::Number(_)
+        | Expr::Constant(_) => e.children().into_iter().all(|c| algebraic(c, var)),
+        _ => false,
+    }
+}
+
+fn integer(e: &Expr) -> bool {
+    match e {
+        Expr::Number(n) => n.to_rational().is_some_and(|r| r.is_integer()),
+        Expr::Unary { op: UnaryOp::Neg, expr } => integer(expr),
+        _ => false,
+    }
 }
 
 /// Deluttrykkene som er null der funksjonen kan bli uendelig stor.
@@ -273,7 +470,11 @@ fn singular_parts(e: &Expr, var: &str, out: &mut Vec<Expr>) {
 /// Er grensen fra den ene siden mot `point` uendelig? En side funksjonen ikke er definert på,
 /// og en grense som ikke finnes (svingninger), er ikke en asymptote.
 fn side_is_infinite(body: &Expr, var: &str, point: &Expr, above: bool) -> Result<bool> {
-    match crate::limit_side(body, var, point, Some(above)) {
+    // Bare ja/nei brukes: et numerisk kontrollert grensetall gjør ikke asymptoten tilnærmet.
+    let before = crate::budget::peek_approximated();
+    let limit = crate::limit_side(body, var, point, Some(above));
+    crate::budget::set_approximated(before);
+    match limit {
         Ok(value) => Ok(is_infinite(&value)),
         Err(e) if outside_domain(&e) => Ok(false),
         Err(e) => Err(e),
@@ -291,6 +492,17 @@ fn outside_domain(error: &CasError) -> bool {
 
 /// Høyresiden `y = …` av den vannrette eller skrå asymptoten mot `point` (±∞), om det finnes en.
 fn line_towards(body: &Expr, var: &str, point: &Expr) -> Result<Option<Expr>> {
+    // Et numerisk forsøk på en grense som ikke finnes (`tan(x) + x` mot ∞) gjør ikke resten av
+    // svaret tilnærmet; bare en linje som brukes, tar med seg merket.
+    let before = crate::budget::peek_approximated();
+    let line = line_found(body, var, point);
+    if !matches!(line, Ok(Some(_))) {
+        crate::budget::set_approximated(before);
+    }
+    line
+}
+
+fn line_found(body: &Expr, var: &str, point: &Expr) -> Result<Option<Expr>> {
     let limit = |e: &Expr| match crate::limit_side(e, var, point, None) {
         Ok(v) => Ok(Some(v)),
         Err(e) if outside_domain(&e) => Ok(None),

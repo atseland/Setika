@@ -147,7 +147,7 @@
   "error.cas.matrixFactor": "The factor in front of the unknown must be a matrix or a nonzero number.",
   "error.cas.singularUnknown": "The matrix in front of the unknown is singular, and the equation has infinitely many solutions. Solve the augmented matrix with Solve([[…]]) to see them.",
   "error.cas.matrixSystem": "Inequalities and systems of matrix equations are not supported.",
-  "error.cas.asymptotePeriodic": "The infinitely many possible asymptotes here could not be decided, because only some of them are asymptotes. Give a bounded domain, for example f(x) := …, 0 <= x <= 10.",
+  "error.cas.asymptotePeriodic": "The infinitely many possible asymptotes here could not each be decided. Give a bounded domain, for example f(x) := …, 0 <= x <= 10.",
   "error.cas.asymptoteParameters": "“Asymptote” cannot find asymptotes when the function has unknown numbers such as “{name}”. Give the number a value, or find the horizontal asymptote with Limit(f(x); ∞).",
   "error.cas.asymptoteDomain": "The domain must be written as bounds, for example 0 <= x <= 5.",
   "error.cas.standardFormDigits": "The number has infinitely many digits. Give the number of digits, for example Standardform(1/3; 3).",

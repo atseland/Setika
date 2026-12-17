@@ -412,7 +412,12 @@ fn value(e: &Expr, k: Option<&str>, degrees: bool, latex: bool) -> String {
         && let Some((offsets, p)) = periodic_parts(e, k)
     {
         let times = if latex { r" \cdot " } else { "·" };
-        let step = format!("{k}{times}{}", period(&p, degrees, latex));
+        // Perioden 1 (`sin(πx) = 0` gir `x = k`) skrives uten `·1`.
+        let step = if p == Expr::int(1) && !degrees {
+            k.to_owned()
+        } else {
+            format!("{k}{times}{}", period(&p, degrees, latex))
+        };
         return if offsets.is_empty() {
             step
         } else {

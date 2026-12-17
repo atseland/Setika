@@ -147,7 +147,7 @@
   "error.cas.matrixFactor": "Faktoren framfor den ukjende må vere ei matrise eller eit tal ulikt 0.",
   "error.cas.singularUnknown": "Matrisa framfor den ukjende er singulær, og likninga har uendeleg mange løysingar. Løys totalmatrisa med Løs([[…]]) for å sjå dei.",
   "error.cas.matrixSystem": "Ulikskapar og system av matriselikningar er ikkje støtta.",
-  "error.cas.asymptotePeriodic": "Dei uendeleg mange moglege asymptotane her kunne ikkje avgjerast, fordi berre nokre av dei er asymptotar. Gi eit avgrensa definisjonsområde, til dømes f(x) := …, 0 <= x <= 10.",
+  "error.cas.asymptotePeriodic": "Dei uendeleg mange moglege asymptotane her kunne ikkje avgjerast kvar for seg. Gi eit avgrensa definisjonsområde, til dømes f(x) := …, 0 <= x <= 10.",
   "error.cas.asymptoteParameters": "«Asymptote» finn ikkje asymptotar når funksjonen har ukjende tal, som «{name}». Gi talet ein verdi, eller finn den vassrette asymptoten med Grense(f(x); ∞).",
   "error.cas.asymptoteDomain": "Definisjonsområdet må skrivast som grenser, til dømes 0 <= x <= 5.",
   "error.cas.standardFormDigits": "Talet har uendeleg mange siffer. Oppgi talet på siffer, til dømes Standardform(1/3; 3).",

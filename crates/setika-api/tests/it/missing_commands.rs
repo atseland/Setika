@@ -69,10 +69,7 @@ fn the_domain_of_the_function_is_respected() {
 
 #[test]
 fn asymptote_errors_are_codes() {
-    all(&[
-        (&["Asymptote(x/sin(x))"], "ERR cas.asymptotePeriodic"),
-        (&["Asymptote(1/x; x, 2)"], "ERR cas.usage"),
-    ]);
+    all(&[(&["Asymptote(1/x; x, 2)"], "ERR cas.usage")]);
 }
 
 #[test]
@@ -246,6 +243,26 @@ fn periodic_asymptotes_are_families() {
         (&["Asymptote(tan(x) + 1/x)"], "x = 0 ∨ x = π/2 + k·π (k ∈ ℤ)"),
         (&["Asymptote(tan(x)*cos(x))"], "{}"),
         (&["Asymptote(1/(x + sin(x)))"], "{x = 0, y = 0}"),
+    ]);
+}
+
+/// F1 (rettingsrunden for E62 (2)): et medlem av familien der en faktor uten `sin` og `cos` er
+/// null, er ingen asymptote og står som unntak. Fem prøvemedlemmer avgjør ikke familien alene.
+#[test]
+fn periodic_asymptote_families_list_their_exceptions() {
+    all(&[
+        (&["Asymptote((x - 3pi)/sin(x))"], "x = k·π (k ∈ ℤ, k ≠ 3)"),
+        (&["Asymptote(x/sin(x))"], "x = k·π (k ∈ ℤ, k ≠ 0)"),
+        (&["Asymptote((x - 1)(x + 2)/sin(pi x))"], "x = k (k ∈ ℤ, k ≠ -2, k ≠ 1)"),
+        (&["Asymptote((x^2 + 1)/sin(x))"], "x = k·π (k ∈ ℤ)"),
+        (&["Asymptote(x^2 tan(x))"], "x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(ln(cos(x)))"], "x = π/2 + k·π (k ∈ ℤ)"),
+        (&["Asymptote(tan(x) + x)"], "x = π/2 + k·π (k ∈ ℤ)"),
+        // Det som ikke kan avgjøres for hver k, gir feilkoden med råd om et intervall.
+        (&["Asymptote(x/sin(x) - 3pi/sin(x))"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(x tan(x) - 3pi tan(x))"], "ERR cas.asymptotePeriodic"),
+        (&["Asymptote(ln(x) tan(x))"], "ERR cas.asymptotePeriodic"),
+        (&["f(x) := x/sin(x), -1 <= x <= 4", "Asymptote(f)"], "x = π"),
     ]);
 }
 

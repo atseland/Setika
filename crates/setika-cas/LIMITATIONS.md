@@ -238,9 +238,15 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   gir `-1/2`); andre eksakte røtter (`sqrt(2)`, `π/5`) står som desimaltall med ≈. Eksakte verdier av
   `sin`, `cos` og `tan` finnes for multipler av π/12 (15°).
 * `Asymptote` uten avgrenset definisjonsmengde gir polene til `tan`, `cot`, `sec`, `csc` og nevnere med
-  `sin`/`cos` som en familie (`x = π/2 + k·π`). Medlemmene k = −2 til 2 prøves med ensidige grenser; er
-  bare noen av dem asymptoter (`x/sin(x)`, hevet i 0), eller kan en grense ikke avgjøres (`ln(cos(x))`),
-  gis `cas.asymptotePeriodic`. Familier som er asymptoter bare for annenhvert medlem deles ikke opp.
+  `sin`/`cos` som en familie (`x = π/2 + k·π`). Familien avgjøres for hver k bare når funksjonen er bygd
+  av deler som gjentar seg (trigonometriske funksjoner av `a·x + b`, også `ln(cos(x))`) og algebraiske
+  faktorer uten `sin`/`cos` (`x - 3π`, `x^2 + 1`), satt sammen med `·` og `/`, eller med `+` helt ytterst
+  der hvert ledd er det ene eller det andre. Da kan bare nullpunktene og polene til de algebraiske delene
+  være unntak; de prøves med ensidige grenser og står som `k ≠ n` (`(x - 3π)/sin(x)` gir
+  `x = k·π (k ∈ ℤ, k ≠ 3)`). Prøvemedlemmene k = −4 til 4 avgjør resten. Andre former (`x·tan(x) −
+  3π·tan(x)`, `ln(x)·tan(x)`, `e^x·tan(x)` der grensen ikke finnes), blandede prøvemedlemmer og
+  algebraiske faktorer med bare numeriske nullpunkter gir `cas.asymptotePeriodic` med råd om et avgrenset
+  definisjonsområde. Familier som er asymptoter bare for annenhvert medlem deles ikke opp.
 * `Løs` med grenser på den ukjente og en rot med én parameter gir roten med vilkåret på parameteren
   (`Løs(5/2 x + 1 = y, 0 <= x <= 4; x)` gir `x = 2y/5 - 2/5 når 1 ≤ y ≤ 11`). Flere røtter
   (`x^2 = a`) eller flere parametre (`a x + b = 0`) gir fortsatt `cas.boundUndecided`.
