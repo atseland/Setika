@@ -18,6 +18,15 @@ Safe Exam Browser startes aldri på macen (kiosk-modus tar over maskinen).
 3. Sjekk rettingen der brukeren så feilen (den ekte appen, webappen eller nettleseren), ikke bare i en proxy. Ytelse måles i det eleven ser (`pnpm -C ui e2e:ytelse` eller den ekte appen), ikke bare i motoren.
 4. Svar kort: årsak, retting, hva som er sjekket, og hva som ikke er det. Fjern punktet fra `docs/gjenstar.md` hvis det sto der, eller før restene der.
 
+## Utrulling av webappen
+Webappen er ute på https://cas.lektorseland.no: appen på `/app/`, landingssiden på `/`. Hver utrulling krever brukerens ja. Stegene under er agentens oppskrift fra første utrulling 2026-12-17. Alt kjøres fra macen:
+1. Bygg fra `main` med `pnpm -C ui build:web`, og kjør `pnpm -C ui smoke:web`.
+2. Appen: `sh ~/ATSeland/Math-RAG/deploy/publish-setika.sh`. Skriptet legger bygget ut som en ny release, sjekker headere og motorens sjekksum utenfra og ruller tilbake selv hvis sjekken feiler. `--rollback` går én release tilbake.
+3. Landingssiden ligger i `~/ATSeland/lektorseland_no/portal/setika`: `pnpm -C ~/ATSeland/lektorseland_no/portal build:setika`, så `sh ~/ATSeland/Math-RAG/deploy/publish-setika.sh --start`.
+4. Åpne adressen i en nettleser og sjekk at appen starter i rammen og regner en rad.
+
+Endres CSP-en i `src-tauri/tauri.conf.json`, må `deploy/Caddyfile` i Math-RAG endres og rulles ut først. Ellers nekter skriptet å publisere. Detaljer står i `~/ATSeland/Math-RAG/deploy/README.md`.
+
 ## Før commit
 - `cargo fmt --all` og `pnpm -C ui format` (Biome; `pnpm -C ui build` feiler på uformatert kode).
 - `cargo clippy --workspace --all-targets -- -D warnings`.
