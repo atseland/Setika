@@ -67,4 +67,7 @@ E58 (6), E40 (9).
 ## Forkastet
 
 ## Neste handling
-- Fletting av `main`, tester, berørte e2e, sluttrapport til PL. E58 (6) etter svar fra PL.
+- `main` (1a96da56) flettet inn. Grønt etter flettingen: fmt, clippy, `cargo nextest run -p setika-cas -p setika-api
+  -p setika-expr -p setika-num` (1991), doc-tester, `pnpm -C ui e2e:files` (18 filer fra `affected`, 186 ok,
+  `.git/testkjor/e5cbc746c85775cf/2a2235a19d77/logg.txt`), `pnpm -C ui smoke` (11 ok,
+  `.git/testkjor/e5cbc746c85775cf/2a034654da95/logg.txt`). Sluttrapport sendt til PL. E58 (6) etter svar fra PL.
