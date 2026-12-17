@@ -27,7 +27,7 @@ Høyst 3 spor samtidig. Hvert spor: én hovedagent (Opus 5.5, effort `medium`) i
 |---|---|---|
 | `cas2` | E90 (galt svar, først); E85 (3), E40 (1), (2), (7), E38 (23) (fra `ui`, sist); E21 (2), (3); E92; E20a; E20b; E33; E45; E46 (N4); E55; E58; E59; E63; E64 (1)–(5), (7); E62 (2)–(5), (7); E61 (3), (5), (7)–(11); E51; B33 (koden og `en-flate.md`) | `crates/setika-cas/`, `crates/setika-expr/` med `commands.rs`, `crates/setika-geo/` (utenom `sheet.rs`), `crates/setika-num/`, `crates/setika-api/src/cas/`, `ui/src/generated/`, feilkodene (endre og fjerne), `docs/inntasting.md`, `docs/en-flate.md`, `crates/setika-cas/LIMITATIONS.md` |
 | `fil` | E26; E36; E60; E86; E87; E89; E38 (4), (21), (22); E73 (1)–(3) | `src-tauri/`, `crates/setika-doc/`, `crates/setika-web/`, `crates/setika-api/src/storage/` og `render/`, `ui/src/web/`, `ui/src/python/`, `ui/src/components/python/`, `ui/e2e-app/` utenom `skjermleser/`; får bruke `ui/e2e-app/linux/kjor.sh` (hermes) for E73 |
-| `ui` | S11; E80 (resten, etter stedfortrederens prinsipp 02:15); E38 (23); E40; E47; E74; E84; E85 (2)–(4); E67; E48 | `ui/src/` utenom `generated/`, `web/`, `python/` og `components/python/`; `crates/setika-api/src/panels/` (med `sheet/graphics.rs`) og `assignments/answers.rs`; `crates/setika-sheet/`; `ui/e2e-app/skjermleser/`; `ui/src/i18n/{nb,nn,en}.json` |
+| `ui` | S11; E26 (1), E36 (4), E60 F8 (fra `fil`); E80 (resten, etter stedfortrederens prinsipp 02:15); E38 (23); E40; E47; E74; E84; E85 (2)–(4); E67; E48 | `ui/src/` utenom `generated/`, `web/`, `python/` og `components/python/`; `crates/setika-api/src/panels/` (med `sheet/graphics.rs`) og `assignments/answers.rs`; `crates/setika-sheet/`; `ui/e2e-app/skjermleser/`; `ui/src/i18n/{nb,nn,en}.json` |
 
 E51 og B33 er flyttet fra `ui` til `cas2` (koden ligger i `setika-api/src/cas/`). Trenger `ui` en endring i
 CAS-laget (E40 (7), E38 (23)), ber det PL, som legger det til `cas2` eller gir fila når `cas2` er ferdig med den.
@@ -39,7 +39,7 @@ Nye feilkoder: `fil` og `ui` legger bare til nøkler med eget prefiks.
 |---|---|
 | `ytelse` | E10 |
 | `vektor` | E88 og E61 (6), og rester fra bølge 1 og 2 (blant annet E34 rest og E91) |
-| PL | B5 (Windows-VM, 100/125/150 % og filvelgeren), sluttserien (punkt 5) |
+| PL | B5 (Windows-VM, 100/125/150 %, filvelgeren, E26 (4) «endret på disk» og sikkerhetskopier, E38 (4) NSIS på norsk), sluttserien (punkt 5) |
 
 Fordelingen i bølge 2 og 3 justeres etter bølge 1. Starter et spor i bølge 2 før hele bølge 1 er flettet,
 eier det bare filer ingen aktive spor eier.

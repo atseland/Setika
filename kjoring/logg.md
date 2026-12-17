@@ -165,3 +165,18 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   (halv løsning), og bakoverkompatibilitet gjelder ikke. `ui` eier bare det feltet; `fil` har fått beskjed. Eleven som
   selv endrer aksenavn eller målestokk, overstyrer. Valget føres i `en-flate.md` av PL ved fletting (filen eies av `cas2`).
   CAS-punktene `ui` fant (E85 (3) med `setika-api/src/result.rs`, E40 (1), (2), (7), E38 (23)) flyttet til `cas2`.
+- **02:16 PL:** `fil` levert (54ff6a06). Astra-review: F1 (rsync --delete gjennom symbolsk lenke på hermes),
+  F2 (trim over 100 MiB kan slette ulagret arbeid i bortlagt fane), F3 (`latest` holder gammelt dokument etter Ny/Åpne)
+  er blokkere (datatap/sikkerhet) og rettes; F4 (Ctrl+S uten endring i webappen gir ny `modified`, vanlig bruk) og F5
+  (E60 F2 mangler test som feiler) rettes. Utelatt mot briefen: E26 (1), E36 (4), E60 F8 ligger i `ui`s filer og er
+  gitt til `ui`; E26 (2) godtatt (trygg), E26 (3) foreldet (Q22), E26 (4), (5)-rest og E36 (5) føres i gjenstar.
+  Godtatt utenfor eierlista: `ui/src/generated/licenses.json` (generert lisensliste).
+- **02:40 PL:** stedfortrederen (tilsyn 02:40) om restene fra `fil`: E36 (5) (modal «Ble filen lagret?» i nettlesere
+  uten File System Access) rettes som ikke-modalt varsel; filene er `ui`s (`CloseDialog.tsx`, `document/files.ts`), så gitt
+  til `ui`. E26 (4): Windows-delen («endret på disk», sikkerhetskopier) prøves i Windows-VM-en under B5; OneDrive (krever
+  ekte konto) går til P. E26 (5)-rest: `fil` retter det som er smalt; for resten føres én linje per delpunkt her når `fil`
+  melder, til stedfortrederens avgjørelse. (d) hengende lenke som låsfil er allerede rettet av `fil` (2a632591).
+- **02:44 PL:** `ui` (Q1, Q2): E36 (4) og E60 (nytt navn under `input()`) tas av `ui` etter at `fil` er flettet; da
+  overtar `ui` `ui/src/web/engine.ts` og `ui/src/components/python/`. Uis forslag til Q2 (program-id i økten) godkjent.
+  Godtatt utenfor eierlista for `ui`: `stats.rs`, `rpc.rs`, formattestene, `Host::recover` i `storage/host.rs` (E26 (1)).
+  Formatet er 3.12 på ui-grenen (`axes_from`); `fil` orientert.
