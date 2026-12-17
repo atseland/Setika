@@ -110,6 +110,30 @@ fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
     }
 }
 
+/// E106: nummeret på punktet med et intervall etter (`Ekstremalpunkt(f, 1, -20, 20)`) sto som ekko
+/// av inndata uten feil. Intervallet er fjernet også etter nummeret, og et nummer som ikke er et helt
+/// tall fra 1, sier hva som gjelder. Et gyldig nummer gir fortsatt punktet.
+#[test]
+fn a_numbered_point_with_an_interval_or_a_bad_number_is_an_error_not_an_echo() {
+    let f = "f(x) := x^3 - 3x";
+    for row in [
+        "Ekstremalpunkt(f, 1, -20, 20)",
+        "Nullpunkt(f, 1, -20, 20)",
+        "A := Nullpunkt(f, 2, -2, 2)",
+        "Extremum(f, 1, -20, 20)",
+        "Ekstremalpunkt(x^3 - 3x, 1, -20, 20)",
+        "Ekstremalpunkt(f, 1, -20)",
+    ] {
+        assert_eq!(run_rows(&[f, row]), "ERR cas.intervalRemoved", "{row}");
+    }
+    for row in ["Ekstremalpunkt(f, 0)", "Ekstremalpunkt(f, -1)", "Nullpunkt(f, 1.5)"] {
+        assert_eq!(run_rows(&[f, row]), "ERR cas.pointNumber", "{row}");
+    }
+    assert_eq!(run_rows(&[f, "Ekstremalpunkt(f, 2)"]), "A = (1, -2)");
+    // Topp- og bunnpunkt har ingen form med nummer: bruken står som før.
+    assert_eq!(run_rows(&[f, "Bunnpunkt(f, 1, -20, 20)"]), "ERR cas.usage");
+}
+
 /// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
 #[test]
 fn options_after_a_comma_are_refused_with_the_semicolon_form() {

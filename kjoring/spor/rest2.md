@@ -1,0 +1,41 @@
+# Spor `rest2` (bølge 3)
+
+Gren `t3/cas-command-interval-errors`. Tar over det som sto igjen etter `rest` (se `rest.md`). Punkter: E106,
+E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
+
+## Ferdig
+
+- **E106.** Årsak [kode]: `Ekstremalpunkt(f, 1, -20, 20)` (og `Nullpunkt`, `Extremum`) har fire argumenter;
+  CAS-raden i registeret tar 1–3, så motoren ga `cas.usage`, og geometrien (byggeformen `[O, Index, Number,
+  Number]`) lagret samme feil i et symbolsk objekt (`GeoError::Symbolic`). `figure_refusal`
+  (`cas/rows/figure_notes.rs`) slipper ikke `Symbolic` gjennom, så `builds_figure` gjorde raden til ekko.
+  Retting i `crates/setika-cas/src/command/run.rs` (`points`): nummer + intervall gir `cas.intervalRemoved`
+  som de andre intervallformene; et nummer som ikke er et helt tall fra 1 (`0`, `-1`, `1.5`) gir ny kode
+  `cas.pointNumber` (nb/nn/en). Gyldig nummer (`Ekstremalpunkt(f, 2)`) gir punktet som før. `Toppunkt`,
+  `Bunnpunkt`, `Vendepunkt`, `Terrassepunkt` har ingen nummerform og gir `cas.usage` med riktig bruk (uendret).
+  Test: `setika-api::it extreme_points::a_numbered_point_with_an_interval_or_a_bad_number_is_an_error_not_an_echo`
+  (feilet før: svaret var inndata). `LIMITATIONS.md` (Funksjonsdrøfting) beskriver formen.
+- **E40 (9).** Sjekket i appen med e2e: `g(x) := LøsODE(y' = 2y)` står som `g(x) = C_1*e^(2*x)` med merknaden
+  «Fant ingen verdier for funksjonen …» (`noValues`), uten glider og uten graf; med startverdi tegnes den.
+  Setningen i `LIMITATIONS.md` (LøsODE) er skrevet slik. Test: `ui/e2e/ode.test.mjs` «tegner en løsning uten
+  konstanter, men ikke en generell løsning». «`Toppunkt(f)` er en liste» stemmer og står.
+
+## Til PL (forslag, ikke gjort)
+
+- `figure_notes.rs` (`ytelse` eier): `figure_refusal` bør gi `GeoError::Symbolic(m) => Some(m)` (feiltypen er
+  dokumentert som «en hel melding, ferdig til visning»). Da kan ingen symbolsk feil fra figuren bli ekko. Målt
+  lokalt: 1391/1391 i `setika-api` grønne med den linjen. Et bredere `e => Some(e.message())` brøt 3 tester
+  (tekstform, parameterlinje med ukjent), så det er ikke veien.
+- E40 (9) UX: en generell løsning definert som funksjon kunne fått glidere for `C_1`, `C_2` og blitt tegnet.
+  I dag står den uten graf med merknaden. Ikke endret (briefen: meld PL).
+
+## Kjørt
+
+- fmt, clippy, `cargo check --workspace --all-targets`, nextest `setika-cas setika-expr setika-api` 1885 ok,
+  doc-tester. E2e `cas error-language language numbers ode` 46/46
+  (`.git/testkjor/fc8da89f36eebc9d/5b2acc62273f/`), smoke 11/11 (`.git/testkjor/fc8da89f36eebc9d/2a034654da95/`).
+  Ingen tekster i `ui/e2e-app/` berøres; `affected` ber om `e2e:app` (regel for `setika-cas/src`), ikke kjørt ennå.
+
+## Neste
+
+- Vent på PL: når `ytelse` er flettet, flett inn `main` og ta E98 del 2, E105, E104.

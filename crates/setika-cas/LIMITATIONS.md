@@ -93,8 +93,11 @@ Merk:
 * Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
   `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
 * En løsning uten frie konstanter tegnes når den defineres som funksjon (`f(x) := LøsODE(y' = 2y,
-  y(0) = 3)`); står den alene, vises likningen `y = …` uten figur. En generell løsning vises som en
-  likning med konstantene `C_1`, `C_2` og tegnes ikke.
+  y(0) = 3)`); står den alene, vises likningen `y = …` uten figur. En generell løsning har
+  konstantene `C_1`, `C_2`: alene vises den som likningen `y = C_1·e^(2x)`, og definert som funksjon
+  (`g(x) := LøsODE(y' = 2y)`) står den som `g(x) = C_1·e^(2x)` med merknaden om at funksjonen ikke
+  har verdier. Den tegnes ikke, og konstantene får ingen glider; gi startverdier for å få en graf
+  (sjekket i `ui/e2e/ode.test.mjs`).
 
 Den numeriske kurven fra `NLøsODE` stopper ved
 singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før
@@ -140,7 +143,10 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
   brukes bare når de svarer ett for ett til det numeriske søket. `Toppunkt(f)` er en liste (ikke punkter på grafen); det er `Ekstremalpunkt(f)` som lager punkter, og
   søket grafen bruker, ser bare på det indre og på topp- og bunnpunkter. `Ekstremalpunkt(f)` gir
-  aldri terrassepunkter.
+  aldri terrassepunkter. `Nullpunkt(f, n)` og `Ekstremalpunkt(f, n)` lager punkt nummer n
+  i figuren; nummeret må være et helt tall fra 1 (`cas.pointNumber`), og et intervall etter nummeret
+  (`Ekstremalpunkt(f, 1, -20, 20)`) gir `cas.intervalRemoved` som de andre intervallformene (E106,
+  forslag fra sporet `rest2`).
 * **Generelle løsninger på grafen**: familier med heltallsparameter (`sin(x) = 0`, `f' = 0`)
   gir eksakte punkter i utsnittet, høyst 100 om gangen (de nærmest midten). Topp og bunn fra
   familier krever at alle nullpunktene til `f'` er familier, lineære i parameteren, og at `f` ikke

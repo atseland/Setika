@@ -711,15 +711,31 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     }
 }
 
+/// Et helt tall fra 1: nummeret på et punkt (`Ekstremalpunkt(f, 1)`).
+fn positive_whole(e: &Expr) -> bool {
+    eval_f64(e, &EmptyEnv).is_ok_and(|v| v >= 1.0 && v.fract() == 0.0 && v.is_finite())
+}
+
 /// Nullpunkter, topp-, bunn-, terrasse- og vendepunkter.
 fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
     let f = keep_domain(first, f);
+    // Nullpunkt og ekstremalpunkt har også formen med nummer på punktet (`Ekstremalpunkt(f, 1)`),
+    // som figuren lager. Et nummer som ikke er et helt tall fra 1, sier hva som gjelder i stedet
+    // for å vise bruken uten nummer (E106).
+    let numbered = matches!(command, Command::Roots | Command::Extremum);
     let var = match rest {
         [] => variable_of(&f, hint)?,
+        [v] if numbered && v.free_symbols().is_empty() && !positive_whole(v) => {
+            return invalid(msg!("cas.pointNumber"));
+        }
         [v] => symbol(v).ok_or_else(wrong)?.to_owned(),
-        // Definisjonsmengden hører til funksjonen; et intervall som argument finnes ikke lenger.
+        // Definisjonsmengden hører til funksjonen; et intervall som argument finnes ikke lenger,
+        // heller ikke etter et nummer på punktet (`Ekstremalpunkt(f, 1, -20, 20)`, E106).
         [_, _] => return invalid(msg!("cas.intervalRemoved")),
+        [n, _, _] if numbered && n.free_symbols().is_empty() => {
+            return invalid(msg!("cas.intervalRemoved"));
+        }
         _ => return Err(wrong()),
     };
     let kinds: &[PointKind] = match command {
