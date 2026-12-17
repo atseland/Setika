@@ -299,3 +299,6 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 - Y2 (kanttilfelle, liten retting): `reads_before_paren` (above.rs ca. 185) er kubisk i lange ord.
 - Y3 (verifisering): tester som viser at hukommelsen nullstilles ved Ny, Åpne, eksakt/tilnærmet, desimaler, vinkelenhet og språk, der de mangler.
 - Y4 (valget om flytting til rommet, F3): godtas hvis flytting til rommet tas med i den tilfeldige differensialtesten mot full utregning.
+
+## 2026-12-17 09:20 Stedfortrederen om Y4 (ytelse)
+- Valget om flytting til rommet uten full utregning i release godtas bare hvis (1) en tilfeldig test sammenligner trinnvis utregning med full rebuild etter hvert steg, også med flytting, og (2) sjekken står i debug og e2e. Holder ikke (1), beholdes sjekken i release der den koster lite. Sendt til ytelse.
