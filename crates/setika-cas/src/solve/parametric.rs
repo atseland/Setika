@@ -408,7 +408,7 @@ fn identity_cases(expr: &Expr, var: &str, roots: &[Root], domain: Domain) -> Res
     // Uten den ukjente i telleren (`x/x = a`) er hele telleren ett krav til parametrene.
     let coefficients = match index {
         Some(index) => rat.n.coeffs(index),
-        None => vec![rat.n.clone()],
+        None => vec![rat.n],
     };
     // Kravene til parametrene slik likningen er skrevet (`c ≠ 0` i `(a x^2 + b x)/c = 0`) gjelder
     // også når alle tall er løsninger.
