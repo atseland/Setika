@@ -455,9 +455,15 @@ fn the_parameter_hint_follows_the_caret() {
     let s = session();
     let algebra = context(Field::Cas);
     let hint = |text: &str| at_end(&s, text, &algebra).signature;
+    // E58 (4): etter komma kommer en antakelse, etter semikolon variabelen.
     let second = hint("Løs(x^2 = 4, ").unwrap();
+    assert_eq!(second.label, "Løs( <Likning>, <Antakelse> )");
+    assert_eq!(part(&second.label, second.params[second.active]), "<Antakelse>");
+    let second = hint("Løs(x^2 = 4; ").unwrap();
     assert_eq!(second.label, "Løs( <Likning>; <Variabel> )");
     assert_eq!(part(&second.label, second.params[second.active]), "<Variabel>");
+    let third = hint("Løs(x^2 = 4, x > 0; ").unwrap();
+    assert_eq!(part(&third.label, third.params[third.active]), "<Variabel>");
     // Komma i indre parenteser og tekst teller ikke, og et punkt skrevet rett ut gjør heller ikke
     // noe fra eller til.
     let outer = hint("Sirkel((1, 2), max(1, ").unwrap();
