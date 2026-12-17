@@ -163,7 +163,7 @@ fn numeric_display_carries_an_exact_value() {
 fn numeric_search_marks_references_and_definitions() {
     let mut s = crate::common::ten_digits();
     let root = put(&mut s, 1, "Løs(cos(x)=x; x)");
-    assert_eq!(root.note.unwrap().code, "solve.approximate");
+    assert_eq!(root.note.unwrap().code, "cas.searchedSolutions");
     assert_eq!(root.result[0].sign, setika_api::ResultSign::Approx);
     let copy = put(&mut s, 2, "$1");
     assert_eq!(copy.result[0].sign, setika_api::ResultSign::Approx);

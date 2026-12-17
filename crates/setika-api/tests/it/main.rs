@@ -71,6 +71,7 @@ mod regression_view;
 mod roundtrip;
 mod row_sliders;
 mod school;
+mod search_caveat;
 mod sequences;
 mod shared_names;
 mod sheet;

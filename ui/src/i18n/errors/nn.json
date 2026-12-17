@@ -870,7 +870,7 @@
   "error.solve.noRealComplex": "Ingen reelle løysingar. Komplekse løysingar (KLøs): {solutions}",
   "error.solve.noRealUseComplex": "Ingen reelle løysingar. Likninga har komplekse løysingar; sjå dei med KLøs.",
   "error.solve.none": "Ingen løysingar.",
-  "error.solve.approximate": "Fann inga eksakt løysing. Viser numerisk tilnærming. Det kan finnast fleire løysingar.",
+  "error.solve.approximate": "Fann inga eksakt løysing. Viser numerisk tilnærming.",
   "error.fn.boundedRequired": "«{name}» treng ein funksjon med både nedre og øvre grense.",
   "error.fn.notAttained": "«{name}» finst ikkje. Grenseverdien blir ikkje nådd.",
   "error.parse.sequencePart": "Framfor semikolonet kan det berre stå formelen og startverdiar som «{name}(1) = 2».",
@@ -915,5 +915,8 @@
   "error.cas.pointSum": "To punkt kan ikkje leggjast saman.",
   "error.parse.solveSystem": "Eit likningssett skrivast utan klammer, med dei ukjende etter semikolon. Skriv {example}.",
   "error.cas.slopeVertical": "Ei loddrett linje har inga stiging: ho er ikkje definert. Linja kan skrivast x = tal.",
-  "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan."
+  "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan.",
+  "error.cas.searchedSolutions": "Funne ved numerisk søk, som kan oversjå løysingar. Det kan finnast fleire; sjekk med grafen.",
+  "error.cas.searchedPoints": "Funne ved numerisk søk, som kan oversjå punkt. Det kan finnast fleire; sjekk med grafen.",
+  "error.cas.factorUnproven": "Fann inga vidare faktorisering innanfor søkjegrensa. Uttrykket kan likevel ha fleire faktorar."
 }

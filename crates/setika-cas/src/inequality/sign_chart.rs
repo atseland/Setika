@@ -50,6 +50,8 @@ fn collect(
             {
                 return Err(CasError::CannotSolve);
             }
+            // Grensene kommer fra søket og er ikke bevist fullstendige (E20a).
+            crate::budget::mark_searched();
             found.into_iter().filter_map(solve::Root::approximate).collect()
         }
         // `|x − 1| + |x + 1| − 2` er null på hele `[−1, 1]`: knekkpunktene og nullpunktene

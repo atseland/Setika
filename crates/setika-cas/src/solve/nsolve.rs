@@ -118,6 +118,11 @@ pub(crate) fn numeric_roots(
             found
         }
     };
+    // Lista kommer fra et søk på et rutenett og er ikke bevist fullstendig (E20a). En tom liste
+    // her er bevist (`proves_no_roots`).
+    if !found.is_empty() {
+        budget::mark_searched();
+    }
     let difference = convert::difference(expr).ok();
     found
         .into_iter()

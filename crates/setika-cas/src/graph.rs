@@ -180,7 +180,7 @@ pub fn graph_points_in(wanted: Wanted, f: &Expr, var: &str, view: (f64, f64)) ->
 fn marked(run: impl FnOnce() -> GraphPoints) -> GraphPoints {
     // Merkene hører til kallet her, ikke til CAS-raden som kanskje er i gang.
     let outer = (budget::take_approximated(), budget::take_incomplete());
-    let found = budget::best_effort(run);
+    let found = budget::unmarked(|| budget::best_effort(run));
     budget::set_approximated(outer.0);
     if outer.1 {
         budget::mark_incomplete();

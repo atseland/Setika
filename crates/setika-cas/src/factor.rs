@@ -20,12 +20,13 @@ const MAX_RECURSION: u32 = 40;
 pub(crate) type Factors = Vec<(MPoly, u32)>;
 
 pub(crate) fn factor_mpoly(p: &MPoly) -> Result<(BigRational, Factors)> {
-    decompose(p, false)
+    decompose(p, false, &mut true)
 }
 
 // Utvidet faktorsøk er for Faktoriser. Likningsløsing og forenkling
-// må beholde budsjettet til å finne og kontrollere røttene.
-fn decompose(p: &MPoly, extended: bool) -> Result<(BigRational, Factors)> {
+// må beholde budsjettet til å finne og kontrollere røttene. `proven` blir `false` når en faktor
+// som står, ikke er vist irredusibel (søket ga opp eller prøver ikke alt, E20b).
+fn decompose(p: &MPoly, extended: bool, proven: &mut bool) -> Result<(BigRational, Factors)> {
     if p.total_degree() > MAX_DEGREE {
         return Err(CasError::TooLarge);
     }
@@ -34,7 +35,9 @@ fn decompose(p: &MPoly, extended: bool) -> Result<(BigRational, Factors)> {
     }
     let (unit, prim) = p.primitive();
     let mut list = Vec::new();
-    split(&prim, 1, 0, &mut list, extended)?;
+    let mut search = Search { extended, proven: true };
+    split(&prim, 1, 0, &mut list, &mut search)?;
+    *proven &= search.proven;
     let mut merged: Factors = Vec::new();
     for (f, m) in list {
         match merged.iter_mut().find(|(g, _)| *g == f) {
@@ -49,8 +52,17 @@ fn decompose(p: &MPoly, extended: bool) -> Result<(BigRational, Factors)> {
     }
     match prim.exact_div(&product).and_then(|q| q.as_constant()) {
         Some(c) => Ok((unit * c, merged)),
-        None => Ok((unit, vec![(prim, 1)])),
+        None => {
+            *proven = false;
+            Ok((unit, vec![(prim, 1)]))
+        }
     }
+}
+
+/// Hvordan faktorene søkes, og om det som står, er vist irredusibelt.
+struct Search {
+    extended: bool,
+    proven: bool,
 }
 
 fn push(out: &mut Factors, f: MPoly, mult: u32) {
@@ -60,11 +72,12 @@ fn push(out: &mut Factors, f: MPoly, mult: u32) {
     }
 }
 
-fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) -> Result<()> {
+fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, search: &mut Search) -> Result<()> {
     if p.as_constant().is_some() {
         return Ok(());
     }
     if depth > MAX_RECURSION {
+        search.proven = false;
         push(out, p.clone(), mult);
         return Ok(());
     }
@@ -79,13 +92,14 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) ->
             }
             let rest = p.exact_div(&MPoly::var(v, low)).ok_or(CasError::TooLarge)?;
             out.push((x, low * mult));
-            return split(&rest, mult, depth + 1, out, extended);
+            return split(&rest, mult, depth + 1, out, search);
         }
     }
     if let [v] = vars.as_slice() {
         let coeffs: Vec<BigRational> =
             p.coeffs(*v).iter().map(|c| c.as_constant().unwrap_or_else(|| arith::int(0))).collect();
-        let (_, factors) = UPoly::new(coeffs).factor_with_search(extended);
+        let (_, factors, proven) = UPoly::new(coeffs).factor_checked(search.extended);
+        search.proven &= proven;
         for (f, m) in factors {
             push(out, from_upoly(&f, *v)?, m * mult);
         }
@@ -97,8 +111,8 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) ->
         if c.as_constant().is_none()
             && let Some(rest) = p.exact_div(&c)
         {
-            split(&c, mult, depth + 1, out, extended)?;
-            return split(&rest, mult, depth + 1, out, extended);
+            split(&c, mult, depth + 1, out, search)?;
+            return split(&rest, mult, depth + 1, out, search);
         }
     }
     // Gjentatte faktorer.
@@ -107,11 +121,11 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) ->
         if g.as_constant().is_none()
             && let Some(rest) = p.exact_div(&g)
         {
-            split(&g, mult, depth + 1, out, extended)?;
-            return split(&rest, mult, depth + 1, out, extended);
+            split(&g, mult, depth + 1, out, search)?;
+            return split(&rest, mult, depth + 1, out, search);
         }
     }
-    if let Some(parts) = homogeneous(p, &vars)? {
+    if let Some(parts) = homogeneous(p, &vars, search)? {
         for (f, m) in parts {
             push(out, f, m * mult);
         }
@@ -119,9 +133,15 @@ fn split(p: &MPoly, mult: u32, depth: u32, out: &mut Factors, extended: bool) ->
     }
     for &v in &vars {
         if let Some((a, b)) = quadratic_split(p, v)? {
-            split(&a, mult, depth + 1, out, extended)?;
-            return split(&b, mult, depth + 1, out, extended);
+            split(&a, mult, depth + 1, out, search)?;
+            return split(&b, mult, depth + 1, out, search);
         }
+    }
+    // Uten felles faktor er et polynom av første grad i en variabel irredusibelt, og et av andre
+    // grad også når diskriminanten ikke er et kvadrat (`quadratic_split` over). Ellers er det
+    // ikke vist: `x^3 y^3 + 1` = (xy + 1)(x^2 y^2 - xy + 1) finnes ikke av metodene her (E20b).
+    if !vars.iter().any(|&v| p.degree(v) <= 2) {
+        search.proven = false;
     }
     push(out, p.clone(), mult);
     Ok(())
@@ -136,8 +156,9 @@ fn from_upoly(f: &UPoly, v: usize) -> Result<MPoly> {
     Ok(out)
 }
 
-/// Homogene polynomer i to variabler faktoriseres via ett polynom i én variabel.
-fn homogeneous(p: &MPoly, vars: &[usize]) -> Result<Option<Factors>> {
+/// Homogene polynomer i to variabler faktoriseres via ett polynom i én variabel. Er det polynomet
+/// vist irredusibelt, er `p` det også, og står som én faktor.
+fn homogeneous(p: &MPoly, vars: &[usize], search: &mut Search) -> Result<Option<Factors>> {
     let [x, y] = vars else { return Ok(None) };
     let degree = p.total_degree();
     if p.0.keys().any(|m| m.iter().sum::<u32>() != degree) {
@@ -147,10 +168,13 @@ fn homogeneous(p: &MPoly, vars: &[usize]) -> Result<Option<Factors>> {
     for (m, c) in &p.0 {
         coeffs[m.get(*x).copied().unwrap_or(0) as usize] = c.clone();
     }
-    let (_, factors) = UPoly::new(coeffs).factor();
+    let (_, factors, proven) = UPoly::new(coeffs).factor_checked(search.extended);
     if factors.len() == 1 && factors[0].1 == 1 {
-        return Ok(None);
+        // Graden i `x` kan være lavere enn totalgraden (en faktor `y`, tatt ut før), men den
+        // tallfaktoren er alt delt bort: `p` er irredusibel når polynomet i `x` er det.
+        return Ok(proven.then(|| vec![(p.clone(), 1)]));
     }
+    search.proven &= proven;
     let mut out = Vec::new();
     for (f, m) in factors {
         let d = f.degree();
@@ -285,20 +309,27 @@ pub(crate) fn factor(node: &Node) -> Result<Expr> {
 }
 
 pub(crate) fn over(node: &Node, domain: crate::Domain) -> Result<Expr> {
+    Ok(over_checked(node, domain)?.0)
+}
+
+/// Som [`over`], og om faktorene som står, er vist irredusible. `Faktoriser` merker svaret når de
+/// ikke er det (E20b); andre kommandoer bruker faktoriseringen bare til å vise et svar.
+pub(crate) fn over_checked(node: &Node, domain: crate::Domain) -> Result<(Expr, bool)> {
     if let Some(r) = node.as_num() {
         return match integer_factorisation(r)? {
-            Some(e) => Ok(e),
-            None => convert::to_expr(node),
+            Some(e) => Ok((e, true)),
+            None => Ok((convert::to_expr(node)?, true)),
         };
     }
     // Faktoriser inne i funksjonsargumenter hver for seg.
     let node = node.map(&mut |c| factor_arguments(c));
     let (rat, gens) = mpoly::rational_form(&node, false)?;
     if rat.n.is_zero() {
-        return Ok(Expr::int(0));
+        return Ok((Expr::int(0), true));
     }
-    let (nu, nf) = decompose(&rat.n, true)?;
-    let (du, df) = decompose(&rat.d, true)?;
+    let mut proven = true;
+    let (nu, nf) = decompose(&rat.n, true, &mut proven)?;
+    let (du, df) = decompose(&rat.d, true, &mut proven)?;
     let coeff = nu / du;
     let mut top = factor_list(&nf, &gens, domain)?;
     let mut bottom = factor_list(&df, &gens, domain)?;
@@ -311,10 +342,11 @@ pub(crate) fn over(node: &Node, domain: crate::Domain) -> Result<Expr> {
         bottom.insert(0, convert::rational_expr(&BigRational::from_integer(coeff.denom().clone())));
     }
     let numerator = convert::signed_product(top, negative);
-    Ok(match multiply(bottom) {
+    let factored = match multiply(bottom) {
         Some(d) => Expr::binary(BinaryOp::Div, numerator, d),
         None => numerator,
-    })
+    };
+    Ok((factored, proven))
 }
 
 fn factor_arguments(node: &Node) -> Node {

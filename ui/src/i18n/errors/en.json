@@ -870,7 +870,7 @@
   "error.solve.noRealComplex": "No real solutions. Complex solutions (CSolve): {solutions}",
   "error.solve.noRealUseComplex": "No real solutions. The equation has complex solutions; use CSolve to see them.",
   "error.solve.none": "No solutions.",
-  "error.solve.approximate": "No exact solution found. Showing a numerical approximation. There may be more solutions.",
+  "error.solve.approximate": "No exact solution found. Showing a numerical approximation.",
   "error.fn.boundedRequired": "“{name}” needs a function with both lower and upper bounds.",
   "error.fn.notAttained": "“{name}” does not exist. The limiting value is never attained.",
   "error.parse.sequencePart": "Before the semicolon there can only be the formula and starting values such as “{name}(1) = 2”.",
@@ -915,5 +915,8 @@
   "error.cas.pointSum": "Two points cannot be added.",
   "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}.",
   "error.cas.slopeVertical": "A vertical line has no slope: it is undefined. The line can be written x = number.",
-  "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane."
+  "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane.",
+  "error.cas.searchedSolutions": "Found by a numerical search, which can miss solutions. There may be more; check with the graph.",
+  "error.cas.searchedPoints": "Found by a numerical search, which can miss points. There may be more; check with the graph.",
+  "error.cas.factorUnproven": "No further factorisation found within the search limit. The expression may still have more factors."
 }

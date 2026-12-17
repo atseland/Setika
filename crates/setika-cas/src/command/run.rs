@@ -214,11 +214,19 @@ fn solve_rows(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Re
     let exact = match exact {
         Ok(found) if command == Command::Solve && take_only_searched() => {
             let before = crate::budget::peek_approximated();
+            let caveat = crate::budget::peek_caveat();
             let again = crate::budget::outside(|| {
                 crate::budget::run(&[first], || numeric_fallback(first, rest))
             });
             match again {
-                Ok(better) => Ok(better),
+                // Kom de første tallene fra en vei som teller røttene (polynomer), og finner søket
+                // like mange, er lista fortsatt bevist fullstendig (E20a).
+                Ok(better) => {
+                    if !caveat.searched && same_count(&found, &better) {
+                        crate::budget::set_caveat(caveat);
+                    }
+                    Ok(better)
+                }
                 // Finner det grundigere søket ingenting, er det første svaret ikke til å stole på
                 // (en «rot» på kanten av definisjonsmengden).
                 Err(e) if is_nothing_found(&e) => Err(e),
@@ -511,6 +519,11 @@ fn numeric_fallback(first: &Expr, rest: &[Expr]) -> Result<Expr> {
     };
     NUMERIC_USED.with(|used| used.set(true));
     Ok(solutions(list))
+}
+
+/// Har de to svarene like mange løsninger?
+fn same_count(a: &Expr, b: &Expr) -> bool {
+    matches!((a, b), (Expr::List(x), Expr::List(y)) if x.len() == y.len())
 }
 
 pub(super) fn set_only_searched(value: bool) {

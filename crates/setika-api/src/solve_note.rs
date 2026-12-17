@@ -29,9 +29,40 @@ fn command(question: &Expr) -> Option<&Expr> {
     }
 }
 
+/// Merknaden under et svar motoren regnet numerisk (kalkulatoren): som [`caveat`] med motorens
+/// forbehold fra kallet som nettopp er gjort.
 pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
+    caveat(op, setika_cas::caveat(), true)
+}
+
+/// Merknaden om hvor sikkert svaret er: røtter funnet ved søk kan mangle (E20a), en faktorisering
+/// som ga opp kan ha flere faktorer (E20b), og et numerisk svar på `Løs` er tilnærmet. Den går
+/// foran de andre merknadene: den sier noe om hele svaret.
+pub(crate) fn caveat(
+    op: Option<CasOp>,
+    caveat: setika_cas::Caveat,
+    approximate: bool,
+) -> Option<Message> {
+    let op = op?;
+    let solving = matches!(op, CasOp::Solve | CasOp::ComplexSolve);
+    let points = matches!(
+        op,
+        CasOp::Roots
+            | CasOp::Extremum
+            | CasOp::LocalMaximum
+            | CasOp::LocalMinimum
+            | CasOp::Inflection
+            | CasOp::StationaryInflection
+            | CasOp::Tangent
+            | CasOp::FunctionAsymptote
+    );
     match op {
-        Some(CasOp::Solve | CasOp::ComplexSolve) => Some(msg!("solve.approximate")),
+        CasOp::Factor | CasOp::ComplexFactor if caveat.factor_unproven => {
+            Some(msg!("cas.factorUnproven"))
+        }
+        _ if caveat.searched && solving => Some(msg!("cas.searchedSolutions")),
+        _ if caveat.searched && points => Some(msg!("cas.searchedPoints")),
+        _ if approximate && solving => Some(msg!("solve.approximate")),
         _ => None,
     }
 }

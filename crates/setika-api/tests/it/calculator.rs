@@ -218,7 +218,8 @@ fn the_history_is_not_touched_when_the_figure_changes() {
 #[test]
 fn fallback_is_marked_in_both_calculator_forms() {
     let a = answer(&Session::new(), "Løs(cos(x)=x; x)", &[]);
-    assert_eq!(a.note.unwrap().code, "solve.approximate");
+    // Søket kan overse røtter: merknaden sier det (E20a).
+    assert_eq!(a.note.unwrap().code, "cas.searchedSolutions");
     for line in a.result.iter().chain(&a.decimal_result) {
         assert_eq!(line.sign, setika_api::ResultSign::Approx);
     }
