@@ -46,7 +46,11 @@ Rettingsrunden etter Astra-review av 24485f5c:
   Frø 40–1040 grønne: Tally 14215 steg, 719 flyttinger (`/private/tmp/claude-501/ytelse/dice-y4.log`).
   e2e og e2e:app bygger motoren uten `--release` (`ui/e2e/harness.mjs` `buildServer`, `ui/e2e-app/bygg.sh`),
   så `same_as_full` er på der.
-- 2c2c036c: main flettet inn.
+- 2c2c036c: main flettet inn. På den: clippy rent, `cargo check --workspace --all-targets` ok, nextest
+  setika-api/geo/sheet 1936 ok (3 hoppet over), doc-tester ok; e2e 13 filer 183/183
+  (`<git-common-dir>/testkjor/a130e18ea312e6f1/a7b1627e7339/logg.txt`, ingen `panicked` i loggen); smoke 11/11
+  (`…/a130e18ea312e6f1/2a034654da95/logg.txt`); e2e:app 45/45 (`…/a130e18ea312e6f1/cf16a6720475/logg.txt`);
+  svardiff 116/116 like.
 
 E40 (9), prøvd med `gap_runner` [kjørt]: `z = 5` er feilrad i 2D med flyttetilbud, plan i 3D;
 `q(x) := a x^2` gir `undefinedNames: [a]`; `k := 4` og `w := Sum(…)` vises ikke; `h(x) := k x^2`
@@ -82,4 +86,4 @@ doc-tester ok, clippy rent; e2e 14 filer 185 ok av 186, 0 feil
 
 ## Neste handling
 
-- e2e for de berørte filene, smoke og e2e:app på 2c2c036c, svardiff, `cargo clean`, rapport til PL.
+- Vente på PL etter rapporten om rettingsrunden.
