@@ -752,11 +752,17 @@ fn a_curve_point_on_a_shared_slider_can_be_dragged() {
 fn a_tangent_vector_at_another_rows_slider_points_to_the_point() {
     let mut s = with(Plane, "r(t) := (cos(t), sin(t))");
     put(&mut s, "A := Punkt(r)");
-    for text in ["Tangentvektor(r, a)", "v := Tangentvektor(r, a)"] {
+    for (text, rewrite) in [
+        ("Tangentvektor(r, a)", "Tangentvektor(r, A)"),
+        ("v := Tangentvektor(r, a)", "v := Tangentvektor(r, A)"),
+    ] {
         let row = put(&mut s, text);
         assert_eq!(code(&row), Some("cas.sliderOfPoint"), "{text}");
         let fix = row.error.as_ref().and_then(|e| e.params.get("fix")).cloned();
         assert_eq!(fix, Some(setika_expr::Param::Text("Tangentvektor(r, A)".into())), "{text}");
+        // Knappen skriver raden om til punktet (E108).
+        let offer = Some(setika_api::RowOfferDto::Rewrite { text: rewrite.into() });
+        assert_eq!(row.offer, offer, "{text}");
     }
     // Det punktet raden peker på, virker; og et tall `a` for alle radene også.
     assert_eq!(code(&put(&mut s, "Tangentvektor(r, A)")), None);

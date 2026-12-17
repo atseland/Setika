@@ -179,6 +179,17 @@ pub(super) fn slider_of_curve_point(
         };
         on_curve.then(|| {
             let fix = format!("{name}({curve}, {})", point.name);
+            // Hele raden med punktet i stedet for glideren, til knappen som skriver den om (E108).
+            let call = Expr::call(
+                name.clone(),
+                vec![Expr::symbol(curve.as_str()), Expr::symbol(point.name.as_str())],
+            );
+            let rewrite = match expr {
+                Expr::Assign { name: own, params: None, .. } => {
+                    format!("{own} := {}", setika_expr::to_text(&call))
+                }
+                _ => setika_expr::to_text(&call),
+            };
             msg!(
                 "cas.sliderOfPoint",
                 name = arg.clone(),
@@ -186,6 +197,7 @@ pub(super) fn slider_of_curve_point(
                 row = i + 1,
                 fix = fix
             )
+            .with("rewrite", rewrite)
         })
     })
 }
