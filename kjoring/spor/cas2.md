@@ -178,13 +178,16 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Pågår
 
-- Sluttsjekk: doc-tester, `cargo check`, `pnpm -C ui build`, berørte e2e, `git merge main`.
+- Ingenting. Sluttsjekk på flettecommiten `f142f4b8` (main `67b0d866` inne), 2026-12-17: `cargo nextest run -p setika-api
+  -p setika-cas -p setika-geo -p setika-expr -p setika-num` 2412 bestått; doc-tester, clippy, fmt, `cargo check
+  --workspace --all-targets`, kontrakttesten (ingen endring i `ui/src/generated/`) og `pnpm -C ui build` grønne;
+  `pnpm -C ui e2e:files` (28 filer fra `affected`) 358 ok, 0 feil, logg
+  `.git/testkjor/13aaa00bb9aa9eb4/6c9e1926ce99/logg.txt`; `pnpm -C ui smoke` 11 ok, logg
+  `.git/testkjor/13aaa00bb9aa9eb4/2a034654da95/logg.txt`. `e2e:app` er ikke kjørt (ingen endring i `src-tauri/`).
 
 ## Forkastet
 
 ## Neste handling
 
-- Sluttsjekk: doc-tester, `cargo check --workspace`, `pnpm -C ui build`,
-  `pnpm -C ui affected` og e2e-filene, `git merge main`, `cargo clean`, rapport til PL.
-- E59 F6 er utsatt: verdien er riktig avrundet til appens sifre (10), men ligger under √2; retting krever at visningen
-  kjenner definisjonsmengden.
+- Rapport til PL. E59 F6 er utsatt: verdien er riktig avrundet til appens sifre (10), men ligger under √2; retting
+  krever at visningen kjenner definisjonsmengden.
