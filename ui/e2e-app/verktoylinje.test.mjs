@@ -67,14 +67,31 @@ describe("verktøylinja i den ekte appen (WKWebView)", () => {
     assert.equal(title, "Integral");
   });
 
-  it("T17: ikonknappene i halen har tips ved hover", async () => {
-    const table = await b.$('.verktoyhode-hale button[aria-label="Verditabell"]');
-    await table.moveTo();
+  it("T17: ikonknappene i halen har tips under knappen, innenfor vinduet", async () => {
+    // WebDriver flytter ikke pekeren i WKWebView (moveTo gir ingen pointerover), så hendelsen
+    // sendes fra siden. Det som prøves her, er plasseringen og at tipset ikke kuttes i WebKit.
+    await b.execute(() =>
+      document
+        .querySelector('.verktoyhode-hale button[aria-label="Steg for steg"]')
+        .dispatchEvent(new PointerEvent("pointerover", { bubbles: true })),
+    );
     await until("tipset", () =>
       b.execute(() => {
         const tip = document.querySelector(".tips");
-        return !!tip && !tip.hidden && tip.textContent === "Verditabell";
+        return !!tip && !tip.hidden && tip.textContent === "Steg for steg";
       }),
     );
+    const place = await b.execute(() => {
+      const tip = document.querySelector(".tips").getBoundingClientRect();
+      const button = document
+        .querySelector('.verktoyhode-hale button[aria-label="Steg for steg"]')
+        .getBoundingClientRect();
+      return {
+        below: tip.top >= button.bottom,
+        inside: tip.left >= 0 && tip.right <= innerWidth,
+        position: getComputedStyle(document.querySelector(".tips")).position,
+      };
+    });
+    assert.deepEqual(place, { below: true, inside: true, position: "fixed" });
   });
 });
