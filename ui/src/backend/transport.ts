@@ -77,6 +77,8 @@ if (!inApp) Object.assign(window, { __setikaIdle: idle });
  * sending som er underveis? Leses med en gang, i `beforeunload` (`files.ts`).
  */
 export const webUnsaved = () => busy > 0 || (loaded?.webDirty() ?? false);
+/** Webappen: er dokumentet slik det er nå, lastet ned som kopi? Leses i `beforeunload` (`files.ts`). */
+export const webDownloaded = () => busy === 0 && (loaded?.webDownloaded() ?? false);
 
 /** Webappen: en lagring er ikke bekreftet ennå, eller ikke lenger (`document/files.ts`). */
 export const webUnconfirmed = (value: boolean) => loaded?.webUnconfirmed(value);

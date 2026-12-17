@@ -164,6 +164,8 @@ let rescued: Snapshot | null = null;
 let engineRan = false;
 /** Er noe ulagret etter siste svar fra motoren? */
 let dirty = false;
+/** Er dokumentet uendret siden eleven sist lastet ned en kopi (siste svar fra motoren)? */
+let downloaded = false;
 /** Id-en til denne fanen i lageret (`persist.ts`); tom til `ready` er ferdig. */
 let tab = "";
 /** Den høyeste id-en neste oppgave skulle fått, fra alle svarene; en ny motor starter der. */
@@ -179,6 +181,9 @@ let moving = false;
 
 /** Er noe ulagret i motoren nå (ikke bare i siste kopi), eller venter en kopi eleven ikke har tatt stilling til? */
 export const webDirty = () => dirty || rescued !== null;
+/** Har eleven lastet ned en kopi av dokumentet slik det er nå (`webDownloadDocument`)? Da går
+ * ingenting tapt om siden lukkes eller lastes på nytt, selv om dokumentet ikke er lagret (T31). */
+export const webDownloaded = () => downloaded && rescued === null;
 
 /** Navnet kopien lastes ned under. */
 export const RESCUE_NAME = "Setika-kopi.setika";
@@ -406,6 +411,7 @@ function receive(from: Worker, message: FromWorker) {
     pending.delete(message.id);
     if (!call?.ownFiles) for (const file of message.files) download(file);
     dirty = message.dirty;
+    downloaded = message.downloaded;
     nextTask = Math.max(nextTask, message.nextTask);
     if (call?.command === "task_list" && message.reply.startsWith('{"ok"')) listed = generation;
     call?.answer(message.reply, message.files);

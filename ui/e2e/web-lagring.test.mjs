@@ -310,6 +310,17 @@ describe("Webappen husker dokumentet per fane", {
       await t.idle();
       assert.equal(await dialog(page, "Ble filen lagret?").count(), 0);
       assert.equal(await page.locator(".filstatus").innerText(), "Ikke lagret");
+      // T31: med kopien lastet ned går ingenting tapt, så omlasting og lukking spør ikke, før neste endring.
+      const asks = () =>
+        page.evaluate(() => {
+          const event = new Event("beforeunload", { cancelable: true });
+          window.dispatchEvent(event);
+          return event.defaultPrevented;
+        });
+      assert.equal(await asks(), false, "spør ikke etter nedlastingen");
+      await t.casEnter(2, "b := 7");
+      await until(async () => (await t.casRows()).length === 2, "rad 2");
+      assert.equal(await asks(), true, "spør igjen etter en ny endring");
     });
 
     // En lukket fane som åpnes igjen, har fanens sessionStorage og markøren, men er ingen omlasting.

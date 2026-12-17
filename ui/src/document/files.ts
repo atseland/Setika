@@ -25,6 +25,7 @@ import {
   pickBeforeQueue,
   reasonText,
   webFileAccess,
+  webDownloaded,
   webUnconfirmed,
   webUnsaved,
 } from "../backend/transport";
@@ -377,9 +378,12 @@ export const [closeOffer, setCloseOffer] = createSignal(false);
 // utkast som ikke er sendt, og en nedlasting som ikke er bekreftet. Velger eleven å bli, kjører
 // tidtakeren etterpå (nettleseren holder siden mens spørsmålet står) og tilbyr nedlasting; velger
 // hen å lukke, er siden borte. Lukkes fanen, slettes kopien i nettleseren (`web/persist.ts`).
+// Har eleven lastet ned dokumentet slik det er nå («Last ned dokumentet»), går ingenting tapt, og
+// siden lukkes eller lastes på nytt uten spørsmål til neste endring (T31). Dokumentet er likevel ulagret.
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
     if (!(webUnsaved() || hasUnsentEdits() || untrack(documentDirty))) return;
+    if (!hasUnsentEdits() && webDownloaded()) return;
     event.preventDefault();
     if (event.isTrusted) setTimeout(() => setCloseOffer(true), 0);
   });

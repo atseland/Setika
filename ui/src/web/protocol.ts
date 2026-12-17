@@ -57,6 +57,8 @@ export type FromWorker =
       files: WebFile[];
       dirty: boolean;
       nextTask: number;
+      /** Er dokumentet slik det var da eleven sist lastet ned en kopi (`web_download`)? */
+      downloaded: boolean;
     }
   | { type: "snapshot"; snapshot: Snapshot }
   /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */

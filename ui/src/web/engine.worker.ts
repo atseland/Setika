@@ -64,29 +64,37 @@ function snapshot() {
 /** Kommandoer som bytter dokumentet: kopien tas med en gang, så den gamle ikke står lenge (E86 (2)). */
 const REPLACING = ["open", "new_document"];
 
-/** Ta en ny kopi litt etter at innholdet eller «ulagret» har endret seg. */
-function watch(running: Engine, command: string) {
-  const now = running.state();
+/** Tilstanden (`state`) da eleven sist lastet ned en kopi; endres den, gjelder ikke kopien lenger. */
+let downloadedState: string | undefined;
+
+/** Ta en ny kopi litt etter at innholdet eller «ulagret» har endret seg. `now` er `running.state()`. */
+function watch(now: string, command: string) {
   if (now === lastState) return;
   lastState = now;
   clearTimeout(timer);
   timer = setTimeout(snapshot, REPLACING.includes(command) ? 0 : SNAPSHOT_DELAY_MS);
 }
 
-/** Det siden følger etter hvert kall: om noe er ulagret, og id-en neste oppgave får. */
-const after = (running: Engine) => ({ dirty: running.dirty(), nextTask: running.task_mark() });
+/** Det siden følger etter hvert kall: om noe er ulagret, id-en neste oppgave får, og om
+ * dokumentet er uendret siden siste nedlastede kopi. `now` er `running.state()`. */
+const after = (running: Engine, now: string) => ({
+  dirty: running.dirty(),
+  nextTask: running.task_mark(),
+  downloaded: now === downloadedState,
+});
 
 /** En kopi av dokumentet som fil, uten at motoren lagrer (siden laster den ned). */
-function copyDocument(running: Engine, id: number) {
+function copyDocument(running: Engine, id: number, now: string) {
   const copy = running.snapshot();
   const failed = "error" in copy;
+  if (!failed) downloadedState = now;
   post(
     {
       type: "reply",
       id,
       reply: failed ? `{"error":${copy.error}}` : '{"ok":null}',
       files: failed ? [] : [{ name: "", bytes: copy.document }],
-      ...after(running),
+      ...after(running, now),
     },
     failed ? [] : [copy.document.buffer],
   );
@@ -96,8 +104,12 @@ function run(message: ToWorker) {
   if (message.type !== "call" || !engine) return;
   const running = engine;
   try {
-    if (message.command === "web_download") copyDocument(running, message.id);
-    else if (message.fileCommand) {
+    // Tilstanden leses én gang per kall (den hasher innstillingene): til svaret og til kopien.
+    let now: string;
+    if (message.command === "web_download") {
+      now = running.state();
+      copyDocument(running, message.id, now);
+    } else if (message.fileCommand) {
       const { reply, files } = running.call_file(
         message.command,
         message.args,
@@ -105,15 +117,17 @@ function run(message: ToWorker) {
         message.file?.bytes,
         message.saveName,
       );
+      now = running.state();
       post(
-        { type: "reply", id: message.id, reply, files, ...after(running) },
+        { type: "reply", id: message.id, reply, files, ...after(running, now) },
         files.map((f) => f.bytes.buffer),
       );
     } else {
       const reply = running.call(message.command, message.args);
-      post({ type: "reply", id: message.id, reply, files: [], ...after(running) });
+      now = running.state();
+      post({ type: "reply", id: message.id, reply, files: [], ...after(running, now) });
     }
-    watch(running, message.command);
+    watch(now, message.command);
   } catch (reason) {
     // En panic i WebAssembly stopper hele instansen; den kan ikke brukes videre.
     crashed(reason);
