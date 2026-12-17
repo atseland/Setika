@@ -34,6 +34,9 @@ E34 (6) siste ledd først, så E61 (9b), E34 (1)–(5), resten av E34 (6), E61, 
   - G5 `997e6498`, `87e1ea18`: `Skjæring(plan, kule)` gir eksakt sentrum og radius (`M = (0, 0, 1), r = sqrt(3)`), og linje mot kule med rot i radien gir eksakte punkter. Test `space_shapes::a_line_meets_a_sphere_in_exact_points`. Rører `cas/rows/mod.rs` (ett navn i en re-eksport).
   - G6 `7ad31a6f`, `41a60a58`: ellipse, hyperbel og parabel fra brennpunkt (og styrelinje) får eksakt likning i `graph/intersect.rs` (`focal_equation`, `directrix_equation`), vaktet av `fits` (likningen må gå gjennom kurven). Test `graph_search::a_conic_from_its_foci_keeps_the_touch_points`.
   - G7 `0f0ea472`: `sample.rs` tar to prøver utenfor rutenettet (andel √5 − 2) før et grunnintervall godtas som flatt. Tester `sample::tests::a_narrow_peak_is_drawn_wherever_it_stands`, `a_dense_sine_is_not_drawn_flat`. Kostnad: glatte kurver bruker dobbelt så mange evalueringer (sin(x) 801 → 1601, x² 1065 → 1273, sin(1/x) 2378 → 3123, tan 4302 → 4860); antall punkter er det samme.
+- Regresjonsrunden (Astra, PL): main `4075ff94` flettet inn (`64162815`).
+  - P1 `2d4d1984`: G1 er erstattet. Et histogram uten ord er grupperte data, og velges rådata uten ord, legges `rådata` inn i definisjonen (`paths.rs` `histogram_input`, `reading_by_shape` fjernet). Lesningen står når listene endrer lengde; passer de ikke, er histogrammet udefinert. `cas/rows/source.rs` (`follows_text`, utenfor briefen, 3 linjer) sammenligner også mot objektet uten lesningsord (`setika_geo::without_reading_words`), så en CAS-rad uten ord følger objektet. `docs/inntasting.md` oppdatert. Test `values::a_histogram_keeps_its_reading_when_a_slider_breaks_the_form` (P1-blokken feiler uten rettingen).
+  - P2 `dbd543ee`: toleransen i `circle_circle` er `64·ε·skala`. Test `geom::tests::circles_touch_only_within_rounding`.
 - (b) `45bb30a4`: et tall der `kumulativ` står, gir `dist.flagInterval`/`flagNumber`/`flagTruth` i algebrafeltet og grafikken (`expression/check.rs`). `Binomisk(10, 0.5, 3, 0)` avvises nå som i CAS. Test `distributions::tests::a_number_as_the_cumulative_flag_says_what_to_write`.
 
 ## Utelatt (foreløpig)
@@ -51,11 +54,17 @@ E34 (6) siste ledd først, så E61 (9b), E34 (1)–(5), resten av E34 (6), E61, 
 Ingenting.
 
 ## Forkastet
+- P1: ordet alltid i definisjonen (CAS-utdata viste `, frekvenser`), og å fjerne ordet i `object_rows.rs` (regnearkets kopi skal skrive `frekvenser`).
 
 ## Neste
 Rapportert til PL; venter på fletting.
 
-## Siste kjøring (på `45bb30a4`, main `f5ef404d` flettet inn)
+## Siste kjøring (på `2d4d1984`, main `4075ff94` flettet inn)
+- nextest geo, api, num, expr 2012/2012, doc-tester grønne, clippy workspace grønn.
+- e2e (28 filer fra `affected`) 299/299 (`testkjor/3b70e794d29e7ff1/f44a960e23cc`), `smoke` 11/11 (`…/2a034654da95`). `e2e:app` ikke kjørt i denne runden (ingen 3D eller src-tauri).
+- Merknader: CAS-utdata viser ord i en objektdefinisjon som enkeltbokstaver (`r \cdot \text{å} d a t a`), fra `setika_cas::display_latex`; fantes for `frekvenser` før, nå også for rådata uten ord. Ikke rettet (ikke geo sine filer).
+
+## Forrige kjøring (på `45bb30a4`, main `f5ef404d` flettet inn)
 - nextest geo, api, num, expr, space: 2048/2049; feilen `setika-expr::messages every_code_in_the_source_has_a_text_with_the_same_parameters` (`cell.rangeOutsideFunction` i `setika-sheet`) finnes på main.
 - doc-tester grønne, clippy workspace grønn, `pnpm -C ui build` ok, `unit` 105/105.
 - e2e (28 filer fra `affected`) 299/299, `smoke` 11/11, `e2e:app` 44/44.
