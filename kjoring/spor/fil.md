@@ -15,6 +15,8 @@ Gren `t3/fil-app-platform-fixes`, worktree `t3-9f7d5d1c-28f4071f18383ff5`, fra m
 - 4c4987bc python-save F2-testen skrevet om (består, men skiller ikke rettingen fra gammel kode).
 - 28ed2b9e `ui/e2e-app/linux/kjor.sh` speiler med `rsync --delete` og .gitignore-filter (en rest fra et annet spor knakk bygget på hermes).
 - Flettet main (b2b46781, bare `kjoring/logg.md`). Workspace clippy og check rene, smoke:web 11/11.
+- c6ca1a7a kjor.sh-kommentar og `docs/linux-test.md` beskriver speilingen.
+- Etter flettingen: e2e:app 44/44 (`.git/testkjor/18ef28acecc9248e/cf16a6720475`), de 26 filene fra `affected` 317 ok, 0 feil (`.git/testkjor/18ef28acecc9248e/bb03da32070f`). E73 (2)-testen feiler med `forget_in_recent` slått av (4 mot 3 oppføringer), så den skiller rettingen.
 
 ## Pågår
 - Ingenting. Sluttrapport til PL.
@@ -28,4 +30,4 @@ Gren `t3/fil-app-platform-fixes`, worktree `t3-9f7d5d1c-28f4071f18383ff5`, fra m
 - E26 (1) bare i backend: `due()` er falsk mens `found` er satt, så autolagring ville stått.
 
 ## Neste
-- `cargo clean` etter rapporten.
+- `cargo clean` etter rapporten. Ikke verifisert: F2-testen skiller ikke rettingen fra gammel kode.
