@@ -156,3 +156,18 @@ fn families_with_excluded_members_keep_the_rest() {
         ("Løs(sin(x)/(1 + cos(x)) = 0)", "{Når(x = 2*π*k, Heltall(k))}"),
     ]);
 }
+
+/// E64 (2): en rot søket finner, som er en enkel brøk og stemmer eksakt, vises eksakt uten ≈.
+#[test]
+fn searched_roots_that_are_simple_fractions_are_exact() {
+    for (input, expected) in
+        [("Løs(acos(x) - 2 asin(x) = π; x)", "{x = -1/2}"), ("Løs(ln(x) = x - 1)", "{x = 1}")]
+    {
+        clear_approximation();
+        assert_eq!(answer(input), expected, "{input}");
+        assert!(!was_approximated(), "{input}");
+    }
+    clear_approximation();
+    assert_eq!(answer("Løs(sin(x) = x/2)").matches('.').count(), 2);
+    assert!(was_approximated());
+}

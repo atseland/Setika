@@ -20,9 +20,12 @@ pub(super) fn sin_table(m: i64) -> Option<Node> {
     let m = if m > 6 { 12 - m } else { m };
     Some(match m {
         0 => n(0),
+        // sin(15°) = (√6 − √2)/4 og sin(75°) = (√6 + √2)/4 (E64 (2)).
+        1 => add(vec![mul(vec![ratio(1, 4), sqrt(n(6))]), mul(vec![ratio(-1, 4), sqrt(n(2))])]),
         2 => ratio(1, 2),
         3 => mul(vec![ratio(1, 2), sqrt(n(2))]),
         4 => mul(vec![ratio(1, 2), sqrt(n(3))]),
+        5 => add(vec![mul(vec![ratio(1, 4), sqrt(n(6))]), mul(vec![ratio(1, 4), sqrt(n(2))])]),
         6 => n(1),
         _ => return None,
     })
@@ -35,9 +38,11 @@ pub(super) fn tan_table(m: i64) -> Option<Node> {
     }
     Some(match m {
         0 => n(0),
+        1 => sub(n(2), sqrt(n(3))),
         2 => mul(vec![ratio(1, 3), sqrt(n(3))]),
         3 => n(1),
         4 => sqrt(n(3)),
+        5 => add(vec![n(2), sqrt(n(3))]),
         6 => Node::Undefined,
         _ => return None,
     })

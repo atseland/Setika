@@ -247,7 +247,11 @@ pub(super) fn search(f: &Node, var: &str, conditions: &[Constraint]) -> Result<R
     if numeric::changes_far_out(&at, *first, -1.0) || numeric::changes_far_out(&at, *last, 1.0) {
         return Err(CasError::CannotSolve);
     }
-    Ok(Roots::of(found.into_iter().filter_map(Root::approximate).collect()))
+    let roots = found.into_iter().filter_map(|v| match nsolve::simple_fraction(f, var, v) {
+        Some(exact) => Some(Root::exact(exact)),
+        None => Root::approximate(v),
+    });
+    Ok(Roots::of(roots.collect()))
 }
 
 /// Er alle forekomster av `var` inne i trigonometriske funksjoner med lineært argument?

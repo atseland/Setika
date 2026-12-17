@@ -134,3 +134,16 @@ fn euler_gives_exact_values() {
     assert_eq!(radians("e^(2πi)"), ["equals 1"]);
     assert_eq!(radians("e^(i x)"), ["equals e^(i*x)"]);
 }
+
+/// E64 (2): vinkler på 15° og 75° har eksakte verdier med røtter, i radianer og grader.
+#[test]
+fn fifteen_degrees_has_root_values() {
+    let radians = |row: &str| lines(&[(row, CasMode::Exact)], false);
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(radians("sin(π/12)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
+    assert_eq!(radians("cos(π/12)"), ["equals sqrt(2)/4 + sqrt(6)/4"]);
+    assert_eq!(radians("tan(π/12)"), ["equals 2 - sqrt(3)"]);
+    assert_eq!(radians("tan(5π/12)"), ["equals 2 + sqrt(3)"]);
+    assert_eq!(degrees("sin(15)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
+    assert_eq!(degrees("cos(75)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
+}

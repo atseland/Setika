@@ -118,7 +118,36 @@ pub(crate) fn numeric_roots(
             found
         }
     };
-    found.into_iter().map(|v| numeric_solution(var, v)).collect()
+    let difference = convert::difference(expr).ok();
+    found
+        .into_iter()
+        .map(|v| match difference.as_ref().and_then(|d| simple_fraction(d, var, v)) {
+            Some(exact) => Ok(Solution::Values {
+                values: vec![(var.to_owned(), convert::to_expr(&exact)?)],
+                exact: true,
+                conditions: Vec::new(),
+            }),
+            None => numeric_solution(var, v),
+        })
+        .collect()
+}
+
+/// En rot fra søket som er en enkel brøk (nevner høyst 12) og gir null ved eksakt innsetting, er
+/// den eksakte roten (`Løs(acos(x) - 2 asin(x) = π)` gir −1/2, E64 (2)).
+pub(super) fn simple_fraction(difference: &Node, var: &str, v: f64) -> Option<Node> {
+    if !v.is_finite() || v.abs() > 1e6 {
+        return None;
+    }
+    for q in 1..=12i64 {
+        let p = (v * q as f64).round();
+        if (p / q as f64 - v).abs() > 1e-9 * v.abs().max(1.0) {
+            continue;
+        }
+        let value = node::num(BigRational::new(BigInt::from(p as i64), BigInt::from(q)));
+        let at = simplify(&difference.subs(var, &value)).ok()?;
+        return at.is_zero().then_some(value);
+    }
+    None
 }
 
 /// Newtons metode for et kvadratisk system fra flere startpunkter.
