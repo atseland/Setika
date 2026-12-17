@@ -176,12 +176,19 @@ describe("verktøyene i CAS-flaten", () => {
       }
     }
     assert.deepEqual(problems, []);
-    // Skolelaptop med 125 % (ca. 1093 px): geometrigruppene står, analysen samlet i én meny.
+    // Skolelaptop med 125 % (ca. 1093 px). Med «Grader» trenger full form ca. 1140 px, så linja
+    // samler geometrien i Konstruer; uten «Grader» står geometrigruppene. Formen er den samme etter
+    // ny last, så den avhenger bare av innholdet (E96).
     await t.language("nb");
     await t.app("2D");
     await t.page.setViewportSize({ width: 1093, height: 614 });
+    await button("Konstruer").waitFor();
+    await button("Kalkulus").waitFor();
+    await t.rpc("set_settings", { settings: { ...settings, angleUnit: "radians" } });
+    await t.reload();
     await button("Punkt").waitFor();
     await button("Kalkulus").waitFor();
+    assert.equal(await button("Konstruer").count(), 0);
   });
 
   it("verktøylinja velger samme form for samme bredde, uansett vei dit, og går tilbake når innholdet blir smalere (E96)", async () => {
