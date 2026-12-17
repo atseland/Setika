@@ -122,6 +122,12 @@ Ingenting. Sluttkjøringen er ferdig (se under).
 - Sett i Chromium (skjermbilder): «Definisjonsmengde …», kommandotreffene i «Alle verktøy» og Kalkulatorens
   tomtilstand. Ikke sett i den ekte appen. Verktøylinja i bred form er sett i WKWebView.
 
+## Etter fletting av main ccd2da9a (cas2)
+
+- autocomplete, cas-tools, cas, mattefelt, error-language og layout-ux: 95/95
+  (`.git/testkjor/ec5ea5c8b715cc38/6b187986ed36/logg.txt`); `e2e:app` 44/44 (`…/ec5ea5c8b715cc38/cf16a6720475/logg.txt`);
+  smoke 11/11 (`…/ec5ea5c8b715cc38/2a034654da95/logg.txt`); `cargo check --workspace --all-targets` ok.
+
 ## Til PL
 
 - E85 (3): ≈-knappen styres av `outcome.decimal` (`crates/setika-api/src/result.rs`, `decimal_lines` og
