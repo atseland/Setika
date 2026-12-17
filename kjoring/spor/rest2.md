@@ -132,3 +132,6 @@ prøvepunkt og grensene mot begge ender, verdien i hvert definerte punkt, og top
 definisjonsmengden. `exact_order` sammenligner eksakt når f64 ikke skiller; er differansen ikke rasjonal,
 `fn.extremeUnknown`. Test: flere rader i `extreme_points::max_and_min_on_an_open_domain_…` (feilet før:
 `Min((x-1)^3/(x-1))` = 1).
+Kjørt på f59f87b6 + main (a01db12a): nextest cas/expr/geo/api 2360 ok, clippy, doc-tester; e2e 14 filer 147/147
+(`.git/testkjor/f2ad0e1207549481/4082ccf32202/`), smoke 11/11 (`…/2a034654da95/`), `e2e:app` 45/45
+(`…/cf16a6720475/`). `cargo clean` kjørt.
