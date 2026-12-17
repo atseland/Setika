@@ -523,13 +523,9 @@ fn sorted(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     Ok(keyed.into_iter().map(|(_, e)| e).collect())
 }
 
-/// Like tall, med toleranse for avrundingsstøy. To hele tall som `f64` har eksakt (opp til 2^53),
-/// er like bare når de er det samme tallet: `1000000000000` og `1000000000001` er to verdier (E62).
-#[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
+/// Like tall, med toleranse for avrundingsstøy ([`setika_num::same_value`], felles med regnearket).
 fn same(a: f64, b: f64) -> bool {
-    const EXACT: f64 = 9_007_199_254_740_992.0;
-    let whole = |v: f64| v.fract() == 0.0 && v.abs() <= EXACT;
-    a == b || (!(whole(a) && whole(b)) && (a - b).abs() <= 1e-12 * a.abs().max(b.abs()))
+    setika_num::same_value(a, b)
 }
 
 /// Hvert ledd én gang, i den rekkefølgen de først står.
@@ -554,20 +550,9 @@ fn unique(source: &dyn Source, list: Vec<Expr>) -> Vec<Expr> {
 /// typetall (E62 (1), PLs valg); én verdi alene er sitt eget typetall. En tom liste har ingen.
 fn mode(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     let values = numbers(source, &list)?;
-    let mut groups: Vec<(f64, usize, Expr)> = Vec::new();
-    for (v, item) in values.into_iter().zip(list) {
-        match groups.iter_mut().find(|(w, ..)| same(*w, v)) {
-            Some(group) => group.1 += 1,
-            None => groups.push((v, 1, item)),
-        }
-    }
-    let most = groups.iter().map(|g| g.1).max().unwrap_or(0);
-    if groups.len() > 1 && groups.iter().all(|g| g.1 == most) {
-        return Ok(Vec::new());
-    }
-    groups.retain(|g| g.1 == most);
-    groups.sort_by(|a, b| a.0.total_cmp(&b.0));
-    Ok(groups.into_iter().map(|g| g.2).collect())
+    // Samme regel som `Typetall` i regnearket ([`setika_num::mode_groups`]).
+    let modes = setika_num::mode_groups(&values);
+    Ok(modes.into_iter().map(|i| list[i].clone()).collect())
 }
 
 /// Variabelen vilkåret i `Filtrer` snakker om: den oppgitte, ellers `x`, ellers det ene navnet

@@ -162,26 +162,6 @@ impl Sorted<'_> {
         setika_num::median_by(0, self.count, &|k| self.at(k))
     }
 
-    /// Verdiene som forekommer flest ganger, i stigende rekkefølge. Tom når alle de ulike verdiene
-    /// forekommer like ofte (og det er mer enn én), som `Typetall` i CAS. «Like nok» etter
-    /// [`approx`] er samme verdi; gruppen får den første verdien.
-    pub(crate) fn modes(&self) -> Vec<f64> {
-        let mut all: Vec<f64> = self.parts.concat();
-        all.sort_by(f64::total_cmp);
-        let mut groups: Vec<(f64, usize)> = Vec::new();
-        for v in all {
-            match groups.last_mut() {
-                Some((first, count)) if approx(*first, v) => *count += 1,
-                _ => groups.push((v, 1)),
-            }
-        }
-        let most = groups.iter().map(|g| g.1).max().unwrap_or(0);
-        if groups.len() > 1 && groups.iter().all(|g| g.1 == most) {
-            return Vec::new();
-        }
-        groups.into_iter().filter(|g| g.1 == most).map(|g| g.0).collect()
-    }
-
     /// Første og tredje kvartil, som [`setika_num::quartiles`]: medianene i nedre og øvre
     /// halvdel. Rekken må ha minst ett tall.
     pub(crate) fn quartiles(&self) -> (f64, f64) {

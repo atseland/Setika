@@ -286,9 +286,8 @@ impl<'a> Scope<'a> {
                 Ok((n * factor).round() / factor)
             }
             Function::SumProduct => self.sum_product(name, args),
-            Function::Median | Function::Quartile1 | Function::Quartile3 | Function::Mode => {
-                self.ranked(f, args)
-            }
+            Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
+            Function::Mode => self.mode(args),
             Function::Stdev
             | Function::StdevSample
             | Function::Variance
@@ -414,7 +413,7 @@ impl<'a> Scope<'a> {
         })
     }
 
-    /// Median, kvartiler og typetall.
+    /// Median og kvartiler.
     fn ranked(&self, f: Function, args: &[Expr]) -> Result<f64, EvalError> {
         let mut found = Collected::<Ordered>::default();
         self.gather(args, true, &mut found)?;
@@ -426,26 +425,64 @@ impl<'a> Scope<'a> {
             return Ok(self.no_numbers());
         }
         Ok(match f {
-            Function::Mode => self.mode(&numbers),
             Function::Median => numbers.median(),
             Function::Quartile1 => numbers.quartiles().0,
             _ => numbers.quartiles().1,
         })
     }
 
-    /// Typetallet, med samme regel som `Typetall` i CAS: flere verdier som forekommer like ofte
-    /// og oftest, er alle typetall, og forekommer alle verdiene like ofte, er det ikke noe typetall.
-    /// En celle viser ett tall, så de to tilfellene blir feil som sier hva eleven kan gjøre
-    /// (E62 (1), sporets valg; se `docs/inntasting.md`).
-    fn mode(&self, numbers: &crate::statistics::Sorted<'_>) -> f64 {
-        match numbers.modes().as_slice() {
+    /// Typetallet, med samme regel som `Typetall` i CAS ([`setika_num::mode_groups`]): flere
+    /// verdier som forekommer like ofte og oftest, er alle typetall, og forekommer alle verdiene
+    /// like ofte, er det ikke noe typetall. Tallene leses i celle- og argumentrekkefølge, som
+    /// leddene i en CAS-liste. En celle viser ett tall, så de to tilfellene blir feil som sier hva
+    /// eleven kan gjøre (E62 (1), sporets valg; se `docs/inntasting.md`).
+    fn mode(&self, args: &[Expr]) -> Result<f64, EvalError> {
+        let mut values = Vec::new();
+        self.in_order(args, &mut values)?;
+        if self.failed().is_some() {
+            return Ok(f64::NAN);
+        }
+        if values.is_empty() {
+            return Ok(self.no_numbers());
+        }
+        let modes: Vec<f64> =
+            setika_num::mode_groups(&values).into_iter().map(|i| values[i]).collect();
+        Ok(match modes.as_slice() {
             [] => self.fail(CellError::Value(msg!("cell.noMode"))),
             [one] => *one,
             several => {
                 let values: Vec<String> = several.iter().map(f64::to_string).collect();
                 self.fail(CellError::Value(msg!("cell.severalModes", values = values.join(", "))))
             }
+        })
+    }
+
+    /// Tallene i argumentene i rekkefølgen de står, som [`Self::gather`] leser dem: tekst og tomme
+    /// celler hoppes over, og en feilcelle eller et tall som ikke er endelig, gir feil.
+    fn in_order(&self, args: &[Expr], out: &mut Vec<f64>) -> Result<(), EvalError> {
+        for arg in args {
+            if let Some(range) = range_argument(arg) {
+                self.sheet.for_each_value(range, |v| match v {
+                    Value::Number(n) => out.push(*n),
+                    Value::Error(e) => _ = self.fail(e.clone()),
+                    _ => {}
+                });
+                continue;
+            }
+            match arg {
+                Expr::List(items) => self.in_order(items, out)?,
+                Expr::Text(_) => {}
+                _ => {
+                    let v = eval_f64(arg, self)?;
+                    if v.is_finite() {
+                        out.push(v);
+                    } else {
+                        self.fail(CellError::Num);
+                    }
+                }
+            }
         }
+        Ok(())
     }
 
     /// Det `AntallHvis` teller i: tall og tekst i et område, ellers tallene i uttrykket.

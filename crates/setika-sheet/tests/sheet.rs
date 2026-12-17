@@ -208,6 +208,17 @@ fn mode() {
         assert_eq!(none.code(), "#VERDI", "{f}");
         assert_eq!(none.message().code, "cell.noMode", "{f}");
     }
+    // Samme tallikhet og rekkefølge som `Typetall` i CAS (R1 etter review): to tall som er like
+    // nok, er én verdi, så 10^12, 10^12 + 0.5, 2, 2 har ingen typetall.
+    let near = [("A1", "1000000000000"), ("A2", "1000000000000.5"), ("A3", "2"), ("A4", "2")];
+    match eval("=Typetall(A1:A4)", &near) {
+        Value::Error(e) => assert_eq!(e.message().code, "cell.noMode"),
+        other => panic!("10^12-tilfellet: {other:?}"),
+    }
+    // Tre tall der naboene er like nok, men ikke de ytterste: gruppene dannes i rekkefølgen
+    // tallene står, mot gruppens første tall, som i en CAS-liste.
+    let chain = [("A1", "1.0000000000018"), ("A2", "1.0000000000009"), ("A3", "1")];
+    assert_eq!(eval("=Typetall(A1:A3)", &chain), Value::Number(1.000_000_000_001_8));
     assert_eq!(error("=Typetall(E1:E3)").message().code, "cell.noNumbers");
     assert_eq!(error("=Typetall(A1:A5; F1)").code(), "#DIV/0");
 }
