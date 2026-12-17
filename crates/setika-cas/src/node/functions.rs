@@ -252,6 +252,9 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                 if let Some(v) = inverse_trig(name, a) {
                     return v;
                 }
+                if let Some(v) = inverse_of_own(name, a) {
+                    return v;
+                }
                 if negative && name != "acos" {
                     return neg(func1(name, make_term(-c, rest)));
                 }
@@ -338,4 +341,45 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
         return num(a - &m * (a / &m).floor());
     }
     Node::Func(name.to_owned(), args)
+}
+
+/// `asin(sin(u))`, `acos(cos(u))` og `atan(tan(u))` for et reelt tall `u` uten bokstaver: vinkelen
+/// i hovedgrenen med samme sinus, cosinus eller tangens (`asin(sin(40°)) = 40°`, E33). `None` når
+/// `u` har bokstaver eller ikke er et endelig reelt tall.
+fn inverse_of_own(name: &str, a: &Node) -> Option<Node> {
+    let Node::Func(inner, v) = a else { return None };
+    let ([u], true) = (
+        v.as_slice(),
+        matches!((name, inner.as_str()), ("asin", "sin") | ("acos", "cos") | ("atan", "tan")),
+    ) else {
+        return None;
+    };
+    if u.has_symbols() || u.any(&|x| matches!(x, Node::Const(Cn::I | Cn::Inf) | Node::Undefined)) {
+        return None;
+    }
+    let value = crate::numeric::value(u).filter(|x| x.is_finite())?;
+    let turns = value / std::f64::consts::PI;
+    if turns.abs() > 1e6 {
+        return None;
+    }
+    let shifted = |k: f64| sub(u.clone(), mul(vec![n(k as i64), pi()]));
+    Some(match name {
+        "asin" => {
+            let k = turns.round();
+            let r = shifted(k);
+            if k as i64 % 2 == 0 { r } else { neg(r) }
+        }
+        "acos" => {
+            let k = 2.0 * (turns / 2.0).round();
+            let r = shifted(k);
+            if value - k * std::f64::consts::PI < 0.0 { neg(r) } else { r }
+        }
+        _ => {
+            // Ved `π/2 + kπ` finnes ikke tangens.
+            if (turns - turns.floor() - 0.5).abs() < 1e-9 {
+                return None;
+            }
+            shifted(turns.round())
+        }
+    })
 }

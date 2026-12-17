@@ -137,6 +137,8 @@ fn decimals_near_poles_keep_only_true_digits() {
         ("Numerisk(acos(1 - 10^-12))", "0.000001414"),
         ("Numerisk(tan(1.5))", "14.10141995"),
         // L2-C-9: cos(10^-8) er 1 i flyttall; sifrene er borte, tallet er ikke for stort.
-        ("Numerisk(acos(cos(10^-8)))", "cas.unreliableDecimal"),
+        ("Numerisk(acos(cos(10^-8) + 10^-30))", "cas.unreliableDecimal"),
+        // E33: `acos(cos(u))` forenkles eksakt for tall, så sifrene går ikke tapt.
+        ("Numerisk(acos(cos(10^-8)))", "0.00000001"),
     ]);
 }
