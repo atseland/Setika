@@ -522,7 +522,8 @@ describe("verktøyene i CAS-flaten", () => {
         await title(name).waitFor();
         assert.equal(await toggle.getAttribute("aria-pressed"), "true", `${name} vises`);
         await toggle.click();
-        await title("CAS").waitFor();
+        await title(name).waitFor({ state: "detached" });
+        await t.page.locator(".cas-panel").waitFor();
         assert.equal(await toggle.getAttribute("aria-pressed"), "false", `${name} er skjult`);
       }
     }
