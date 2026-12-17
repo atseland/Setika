@@ -204,7 +204,10 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 - **E64 (3)**, `6d19af56` (funnet under LIMITATIONS-sjekken). `Avstand(Midtpunkt(A, B), (0, 0))` og
   `d := Avstand(Midtpunkt(Linjestykke(A, B)), (0, 0))` stod som ekko uten verdi, mens LIMITATIONS lovet desimaltall.
   En figurrad uten eget objekt viser nå tallet konstruksjonen regner (`figure_answer.rs::figure_outcome`), merket ≈
-  og med navnet foran. Test `exact_measure::a_measure_of_a_point_built_in_the_row_shows_the_figure_value`.
+  og med navnet foran. Bare tallmål (`Avstand`, `Areal`, `Omkrets`, `Stigning`, `Lengde`, `Radius`, `Volum`,
+  `Overflate`, valgt i registeret): `ErParallell(…)` ville ellers vist `0` for usann, og vinkler har grader
+  (`6d19af56`, innsnevret i commiten etter). Tester `exact_measure::a_measure_of_a_point_built_in_the_row_shows_the_figure_value`,
+  `a_yes_no_question_built_in_the_row_is_not_shown_as_a_number`.
 
 ### Valg sporet tok
 - E59: runder mot innsiden med appens ti siffer, unntatt når avrundingen gir et heltall (der gjelder E58 (3)).
@@ -214,21 +217,24 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ### Funn (ikke rettet)
 - `d := Avstand(Midtpunkt(A, B), (0, 0))` viser nå `d ≈ 3.807886553`, men en rad under som bruker `d`
-  (`d + 1`) gir `cas.notPoint`: CAS kan ikke regne definisjonen med figurkommandoen inni. Råd i LIMITATIONS: skriv
-  punktet på egen rad. [kode]
+  (`d + 1`) gir `cas.notPoint`, også når `M := Midtpunkt(A, B)` står på egen CAS-rad (fantes på main; der stod
+  `d`-raden som ekko). Står i LIMITATIONS. [kode]
+- Tre LIMITATIONS-rester oppfyller ikke kravet (riktig svar, ≈ eller feilkode med råd): E20a (lista kan mangle en
+  rot eller topp), E61 (10) (`Avstand`-raden står som ekko) og E63 (4) (`Sum(n/2^n; n, 1, N)` står uregnet). [kode]
 - `Tangent((0, 0), x^2 + y^2 = 1)` (punkt inni en sirkel skrevet som likning) står som ekko uten svar eller
   feilkode. Ikke i cas2 sin liste. [kode]
 
 ### Rettingsrunde, LIMITATIONS-rester
 Hver linje: (a) hva eleven ser nå, (b) hvorfor matematikken eller motoren ikke gir mer. Sjekket med `gap_runner` på
-grenen. Ingen gir et galt svar.
+grenen. E20a, E61 (10) og E63 (4) oppfyller ikke kravet (se Funn).
 - E63 (1): (a) ubestemt `Integral(sqrt(x^2 - 5x^4); x)` gir `cas.cannotIntegrate`; det bestemte gir riktig verdi.
   (b) Antideriverte er `abs(x)·(…)/x`, som er 0/0 i x = 0; en form uten deling krever deling i fortegnsintervaller.
 - E63 (2): (a) `Integral(e^(-x^2/(2 s^2)); x, -inf, inf)` = `sqrt(2)·sqrt(π)·abs(s)`, som er riktig for alle s ≠ 0.
   (b) `abs(s)` er riktig svar uten forutsetning; antakelser fra en annen rad leses ikke, og en antakelse inni
   `Integral` gir `parse.optionsMain`.
-- E63 (3): (a) `cas.improperUnknown` med råd. (b) Ingen elementær antiderivert (`1/(1 + x^4)` krever
-  partialbrøk med irrasjonale andregradsfaktorer), og `sin(x)` på [0, ∞) divergerer.
+- E63 (3): (a) `cas.improperUnknown` med råd. (b) `1/(1 + x^4)` har en elementær antiderivert, men motoren
+  faktoriserer ikke over irrasjonale tall (`x^4 + 1 = (x^2 + √2 x + 1)(x^2 - √2 x + 1)`); `sin(x)` på [0, ∞)
+  divergerer.
 - E63 (4): (a) `Sum(1/n^3; …, inf)` og `Sum(1/(n^2 + 1); …)` gir `cas.noClosedForm`; `Sum(n/2^n; n, 1, N)` står
   uregnet. (b) ζ(3) har ingen lukket form; summen med `n^2 + 1` krever hyperbolske funksjoner; symbolsk N krever
   summasjon av n·xⁿ, som ikke er bygget.
@@ -265,9 +271,9 @@ grenen. Ingen gir et galt svar.
 
 - Ingenting. Sluttsjekk etter rettingsrunden, med main `cd1259cc` flettet inn: `cargo nextest run` for de fem cratene
   2420 bestått, doc-tester, clippy, fmt, `cargo check --workspace --all-targets`, kontrakttesten (ingen endring) og
-  `pnpm -C ui build` grønne. `pnpm -C ui e2e:files` (28 filer fra `affected`) 357 av 360: `autocomplete.test.mjs`
-  låste det gamle hintet (`<Variabel>` etter komma); testen er oppdatert (utenfor cas2, følger E58 (4)) og består
-  alene, logg `.git/testkjor/582cf79db956ed63/69093dd51bac/logg.txt`; hele kjøringen
+  `pnpm -C ui build` grønne. `pnpm -C ui e2e:files` (28 filer fra `affected`) feilet på én test av 360:
+  `autocomplete.test.mjs` låste det gamle hintet (`<Variabel>` etter komma). Testen er oppdatert (utenfor cas2, følger
+  E58 (4)), og bare den fila er kjørt på nytt og består, logg `.git/testkjor/582cf79db956ed63/69093dd51bac/logg.txt`; hele kjøringen
   `.git/testkjor/27e47a0b383d67df/6c9e1926ce99/logg.txt`. `pnpm -C ui smoke` 11 ok, logg
   `.git/testkjor/586fbaafc3988551/2a034654da95/logg.txt`. `e2e:app` ikke kjørt (ingen endring i `src-tauri/`).
 
