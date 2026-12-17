@@ -1,5 +1,5 @@
 // Toppfeltet: logo, filknapp med dokumentnavn, arbeidsområdene som faner, og angre, gjør om og Visning.
-import { createEffect, For, onSettled } from "solid-js";
+import { createEffect, For, onSettled, untrack } from "solid-js";
 import { appSettings, fontSize } from "../../state/prefs";
 import { arrowNav } from "../../shared/focus";
 import { t } from "../../i18n";
@@ -23,7 +23,8 @@ export default function Header() {
     (): string[] => appSettings()?.hiddenApps ?? [],
     (hidden) => {
       const first = APPS.find((id) => !hidden.includes(id));
-      if (first && hidden.includes(app())) setApp(first);
+      // Bare når lista endres: delappen som er framme da, flyttes bort fra.
+      if (first && hidden.includes(untrack(app))) setApp(first);
     },
     { defer: true },
   );

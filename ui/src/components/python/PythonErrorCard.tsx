@@ -45,7 +45,7 @@ export default function PythonErrorCard(props: {
                 </>
               )}
             </Show>
-            <Show when={found().hint}>{(hint) => t(hint())}</Show>
+            <Show when={found().hint}>{(hint) => <>{t(hint())}</>}</Show>
           </p>
         )}
       </Show>

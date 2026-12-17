@@ -19,8 +19,10 @@ import {
   inWeb,
   launchedFile,
   logError,
+  forgetPick,
   offerDroppedFile,
   openLaunchedFile,
+  pickBeforeQueue,
   reasonText,
   webFileAccess,
   webUnconfirmed,
@@ -49,10 +51,16 @@ export const [waiting, setWaiting] = createSignal<() => Promise<void>>();
  * en ny motor gjør det ikke.
  */
 const [saveUnconfirmed, setUnconfirmed] = createSignal(false);
+/**
+ * Webappen: siste lagring ble en nedlasting som eleven ikke har bekreftet. Bare da tilbys
+ * bekreftelsen; feilet skrivingen til en valgt fil, er dokumentet ulagret uten noe å bekrefte.
+ */
+const [downloadPending, setDownloadPending] = createSignal(false);
 /** Webappens lager får det med en gang: kopien i nettleseren er også ulagret til da. */
 function setSaveUnconfirmed(value: boolean) {
   setUnconfirmed(value);
   webUnconfirmed(value);
+  if (!value) setDownloadPending(false);
 }
 
 /** Ulagret slik eleven ser det: motoren sier det, eller lagringen er ikke bekreftet ennå.
@@ -62,7 +70,7 @@ export const documentDirty = () => documentState().dirty || saveUnconfirmed();
 /** Webappen: spørsmålet «Ble filen lagret?» står åpent; `answer` svarer og lukker det. */
 interface DownloadQuestion {
   name: string;
-  /** Lagringen kom fra spørsmålet før Ny/Åpne; teksten og nei-knappen sier det. */
+  /** Lagringen kom fra spørsmålet før Ny/Åpne (bare da spørres det i en dialog, E36 (5)). */
   replacing: boolean;
   answer: (saved: boolean) => void;
 }
@@ -79,6 +87,33 @@ const askDownloaded = (name: string, replacing: boolean) =>
       },
     }),
   );
+
+/**
+ * Webappen uten File System Access, etter Lagre, Lagre som og Ctrl+S: beskjeden spør om filen ble
+ * lagret og tilbyr å laste ned på nytt. Til eleven svarer ja, regnes dokumentet som ulagret, og
+ * lukking av fanen advarer. Beskjeden trekkes når det ikke lenger gjelder (bekreftet eller byttet).
+ */
+function offerDownloaded(name: string): SaveOutcome {
+  setDownloadPending(true);
+  inform(() => t("save.downloadStarted", { name }), "info", {
+    action: { label: () => t("save.downloadConfirm"), run: confirmDownload },
+    second: { label: () => t("save.downloadAgain"), run: () => void save() },
+    valid: () => downloadPending() && saveUnconfirmed(),
+  });
+  return "unconfirmed";
+}
+
+/**
+ * Webappen: nedlastingen etter en lagring er ikke bekreftet. Beskjeden kan være avløst av en annen,
+ * så Fil-menyen tilbyr bekreftelsen så lenge dette er sant.
+ */
+export const downloadUnconfirmed = () => inWeb && downloadPending() && saveUnconfirmed() && !asking;
+
+/** Eleven bekrefter at filen fra nedlastingen er lagret. */
+export function confirmDownload() {
+  setSaveUnconfirmed(false);
+  inform(() => t("filemenu.saved", { name: documentState().name ?? t("document.untitled") }));
+}
 
 /** Webappen fikk ikke skrevet dokumentet til filen eleven valgte (`saveToFile` i `web/engine.ts`). */
 const isWebWriteFailure = (reason: unknown) =>
@@ -105,12 +140,28 @@ export function saveDocument(saveAs = false, { replacing = false } = {}): Promis
   return saving;
 }
 
+/** En lagring som ikke startet eller ble avbrutt: det som gjaldt før, gjelder. */
+function restore(unconfirmed: boolean, pending: boolean) {
+  setSaveUnconfirmed(unconfirmed);
+  setDownloadPending(unconfirmed && pending);
+}
+
 async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome> {
   // Webappen: fra lagringen starter, er dokumentet ulagret til filen er skrevet eller brukeren har
   // bekreftet nedlastingen (også om fanen lukkes mens kallet går). Startet den ikke, gjelder det
   // som gjaldt før.
   const before = untrack(saveUnconfirmed);
-  if (inWeb) setSaveUnconfirmed(true);
+  const pendingBefore = untrack(downloadPending);
+  if (inWeb) {
+    setSaveUnconfirmed(true);
+    setDownloadPending(false);
+  }
+  // Lagringsdialogen åpnes nå, ikke når køen kommer til lagringen: er motoren opptatt i mer enn
+  // noen sekunder, har klikket mistet brukeraktiveringen (E36 (4)).
+  if (inWeb) {
+    const name = untrack(() => documentState().name) ?? t("document.untitled");
+    pickBeforeQueue("save", { saveAs }, `${name}.setika`);
+  }
   let done: boolean;
   try {
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
@@ -122,21 +173,28 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
     // Webappen fikk ikke skrevet til filen eleven valgte: motoren kan ha lagret (navnet er byttet),
     // men på disken er ingenting lagret, så dokumentet forblir ulagret.
     if (isWebWriteFailure(reason)) await refresh().catch(logError);
-    else setSaveUnconfirmed(before);
+    else restore(before, pendingBefore);
     logError(reason);
     warnFailed("save.failed", reason);
     return "failed";
+  } finally {
+    forgetPick();
   }
   if (!done) {
-    setSaveUnconfirmed(before);
+    restore(before, pendingBefore);
     return "failed";
   }
   const name = documentState().name ?? t("document.untitled");
-  if (inWeb) {
-    // Med File System Access er filen skrevet når svaret kommer; nedlastingen må eleven bekrefte.
-    if (!webFileAccess() && !(await askDownloaded(name, replacing))) return "unconfirmed";
-    setSaveUnconfirmed(false);
+  if (inWeb && !webFileAccess()) {
+    // Nedlastingen må eleven bekrefte. Før Ny/Åpne spørres det før dokumentet byttes ut; ellers
+    // står spørsmålet som en beskjed som ikke stopper arbeidet (E36 (5)).
+    if (!replacing) return offerDownloaded(name);
+    if (!(await askDownloaded(name, true))) {
+      setDownloadPending(true);
+      return "unconfirmed";
+    }
   }
+  if (inWeb) setSaveUnconfirmed(false);
   // Kvittering: filnavnet øverst er lett å overse.
   inform(() => t("filemenu.saved", { name }));
   return "saved";

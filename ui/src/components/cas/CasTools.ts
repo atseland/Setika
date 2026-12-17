@@ -14,6 +14,7 @@ import {
   operationId,
   type Operation,
 } from "../../toolbox/workTools";
+import { isMathField } from "../../cas/field";
 import { type CasCtx } from "./CasController";
 import { derive } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
@@ -78,6 +79,23 @@ function fillLimit(ctx: CasCtx, row: number) {
   ctx.fillComposer(source ? `Grense(${source}; ` : "Grense(");
 }
 
+/**
+ * «Definisjonsmengde …» (E47, U11): mal for definisjonsmengden sist i funksjonsraden, som eleven
+ * fyller ut og sender med Enter (`f(x) := x^2, a <= x <= b`).
+ */
+export function fillDomain(ctx: CasCtx, row: number, variable: string) {
+  ctx.focusRow(row);
+  // CAS-raden er alltid et mattefelt, også med «Lineær matematikk», som bare gjelder svarene.
+  const field = document.querySelector(`[data-cas-row="${row}"]`);
+  if (!isMathField(field)) return;
+  field.executeCommand("moveToMathfieldEnd");
+  field.insert(`,\\placeholder{}\\le ${variable}\\le\\placeholder{}`, {
+    format: "latex",
+    selectionMode: "placeholder",
+  });
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 export function operate(ctx: CasCtx, op: Operation, row: number, first?: number) {
   if (op === "table" || op === "protocol") {
     setDrill(op);
@@ -113,7 +131,9 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number)
   if (op === "intersections") {
     if (!slot) return;
     const previous = casRows().find((r) => first !== undefined && r.object === first);
-    if (!previous || first === slot.object) {
+    // En første rad som er redigert uten Enter, er ikke lenger det eleven valgte (E85 (2)): navnet
+    // og uttrykket i den lagrede raden er de gamle. Da blir denne raden den første.
+    if (!previous || first === slot.object || ctx.changed(previous.row)) {
       setPendingOperation({ op, first: slot.object });
       return;
     }
@@ -137,6 +157,19 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number)
 }
 
 export function useCasTools(ctx: CasCtx) {
+  // Redigeres den første valgte raden mens den andre velges, er valget ikke lenger gyldig: statusen
+  // går tilbake til første steg, så eleven ser det (E85 (2)).
+  createEffect(
+    () => {
+      const job = pendingOperation();
+      if (job?.first === undefined) return undefined;
+      const row = casRows().find((r) => r.object === job.first)?.row;
+      return row !== undefined && ctx.changed(row) ? job.op : undefined;
+    },
+    (op) => {
+      if (op) setPendingOperation({ op, first: undefined });
+    },
+  );
   createEffect(
     () => graphTarget() ?? casRows().at(ctx.current() - 1)?.object,
     (id) => {

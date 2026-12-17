@@ -106,10 +106,35 @@ pub struct PythonRun {
     pub unknown: UnknownFields,
 }
 
+/// Et program i økten, unikt i prosessen. Den skiller to programmer med lik kode, så den hører ikke
+/// til innholdet: to programmer er like uansett id (`PartialEq` gir alltid `true`), og et program
+/// som er lest fra fil, får en ny.
+#[derive(Debug, Clone, Copy)]
+pub struct ProgramId(pub u32);
+
+impl Default for ProgramId {
+    fn default() -> Self {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+        Self(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+impl PartialEq for ProgramId {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for ProgramId {}
+
 /// Programmet i en oppgave eller deloppgave. Teksten hører til arkivet, ikke til `document.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PythonProgram {
+    /// Programmet i økten. Den følger programmet når deloppgaven får nytt navn, så en kjøring som
+    /// venter på `input()`, lagres der programmet er når den er ferdig (E60). Lagres aldri.
+    #[serde(skip)]
+    pub id: ProgramId,
     #[serde(skip)]
     pub text: String,
     /// Arkivet hadde ikke oppføringen med programmet, selv om `document.json` sier at oppgaven har

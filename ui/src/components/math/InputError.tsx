@@ -18,7 +18,11 @@ export default function InputError(props: {
 }) {
   const correction = () => {
     const { code, params, source, start, end } = props.error;
-    if (props.onCorrect && code === "parse.product" && typeof params?.suggestion === "string") {
+    if (
+      props.onCorrect &&
+      (code === "parse.product" || code === "parse.spacedProduct") &&
+      typeof params?.suggestion === "string"
+    ) {
       return {
         number: params.suggestion,
         source: source.slice(0, start) + params.suggestion + source.slice(end),

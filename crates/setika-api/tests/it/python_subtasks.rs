@@ -34,8 +34,14 @@ fn set_code(host: &mut Host, letter: Option<&str>, text: &str) -> Value {
     rpc(host, "python_set_code", json!({ "letter": letter, "text": text }))
 }
 
+/// Tilstanden etter kjøringen; bokstaven den ble lagret under, er testet for seg (E60).
 fn set_run(host: &mut Host, letter: Option<&str>, code: &str, output: &str) -> Value {
-    rpc(host, "python_set_run", json!({ "letter": letter, "code": code, "output": output }))
+    let mut saved =
+        rpc(host, "python_set_run", json!({ "letter": letter, "code": code, "output": output }));
+    if let Some(reply) = saved.as_object_mut() {
+        reply.remove("letter");
+    }
+    saved
 }
 
 /// Programmene som leveres i oppgave 1, med Python lagt ved.
@@ -281,6 +287,33 @@ fn renaming_a_subtask_moves_its_program_and_undo_moves_it_back() {
     assert_eq!(rename(&mut host, "a", "b")["error"]["code"], "python.mergeConflict");
     assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "a" }))["text"], "print('a')");
     assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "b" }))["text"], "print('c')");
+}
+
+/// E60: eleven gir deloppgaven nytt navn mens programmet venter på `input()`. Utskriften lagres
+/// der programmet står nå, ikke under navnet kjøringen startet på.
+#[test]
+fn a_run_finished_after_a_rename_is_stored_under_the_new_name() {
+    let mut host = Host::new(None);
+    put(&mut host.session, "c)");
+    set_code(&mut host, Some("c"), "print(input())");
+    let id = rpc(&mut host, "python_code", json!({ "letter": "c" }))["id"].clone();
+    assert!(id.is_u64(), "programmet har en id i økten: {id}");
+    let rename =
+        rpc(&mut host, "sheet_style", json!({ "range": "c", "property": "rename", "value": "b" }));
+    assert!(rename["error"].is_null());
+    let saved = rpc(
+        &mut host,
+        "python_set_run",
+        json!({ "letter": "c", "program": id, "code": "print(input())", "output": "hei\n" }),
+    );
+    assert_eq!(saved["letter"], "b");
+    assert_eq!(saved["ran"], true);
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, Some("b")).output.as_ref().unwrap().head, ["hei"]);
+    // Et program som er borte, gir en feil i stedet for en stille kassering.
+    set_code(&mut host, Some("b"), "");
+    let args = json!({ "letter": "b", "program": id, "code": "print(input())", "output": "x\n" });
+    assert_eq!(refused(&mut host, "python_set_run", args), "python.programGone");
 }
 
 #[test]

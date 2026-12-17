@@ -28,6 +28,7 @@ import {
 import { leftWithWindow } from "../../shared/windowFocus";
 import Dialog from "../common/Dialog";
 import { ariaBool } from "../../shared/aria";
+import { pressed, shortcut, withShortcut } from "../../shared/shortcuts";
 import "../../styles/tasks.css";
 import "../../styles/answers.css";
 import "../../styles/delivery.css";
@@ -75,7 +76,7 @@ export default function TaskTabs() {
       setEditing(task.id);
       return;
     }
-    if (event.key === "Delete") {
+    if (pressed(event, "delete")) {
       event.preventDefault();
       void remove(task);
       return;
@@ -117,7 +118,7 @@ export default function TaskTabs() {
                       tabindex={active() ? 0 : -1}
                       title={t("tasks.renameHint")}
                       draggable={ariaBool(several())}
-                      aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+                      aria-keyshortcuts={`Alt+Shift+ArrowLeft Alt+Shift+ArrowRight ${shortcut("delete").keys}`}
                       onDragStart={(e) => {
                         dragging = task().id;
                         e.dataTransfer?.setData("text/plain", task().name);
@@ -183,7 +184,7 @@ export default function TaskTabs() {
                     ]}
                     tabindex={-1}
                     aria-label={t("tasks.delete", { name: task().name })}
-                    title={t("tasks.delete", { name: task().name })}
+                    title={withShortcut(t("tasks.delete", { name: task().name }), "delete")}
                     onClick={() => void remove(task())}
                   >
                     <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">

@@ -53,7 +53,14 @@ const FUNCTIONS: KeyDef[][] = [
   ["sin", "cos", "tan", "asin", "acos", "atan"].map((n) => call(n)),
   [call("ln"), call("lg"), call("log", ", "), call("exp"), call("sqrt"), call("cbrt")],
   [call("abs"), call("floor"), call("ceil"), call("round"), call("min", ", "), call("max", ", ")],
-  [call("nCr", ", "), call("nPr", ", "), call("nroot", ", "), ...plain("!", "%", ",")],
+  [
+    call("nCr", ", "),
+    call("nPr", ", "),
+    call("nroot", ", "),
+    // Én tast for en hel liste (E48): krøllparentesene kommer i par, med plass til elementene.
+    { label: "{▢}", text: "{}", back: 1, name: "key.list" },
+    ...plain("!", "%", ","),
+  ],
   EDITING,
 ];
 
@@ -72,7 +79,7 @@ const GREEK: KeyDef[][] = [
   plain("α", "β", "γ", "δ", "ε", "θ", "λ", "μ"),
   plain("ρ", "σ", "τ", "φ", "ψ", "ω", "Γ", "Δ"),
   plain("Θ", "Λ", "Σ", "Φ", "Ψ", "Ω", "∞", "π"),
-  plain("≤", "≥", "≠", "∧", "∨", "¬", "{", "}"),
+  plain("≤", "≥", "≠", "∧", "∨", "¬"),
   EDITING,
 ];
 

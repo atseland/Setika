@@ -41,6 +41,7 @@ import { createSlidersKey } from "../../toolbox/sliders";
 import { linearAnswer } from "../../cas/linearCas";
 import { copiedInside } from "../../state/exam";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
+import { rowObject } from "./CasRowObject";
 
 /** Knappene som står framme under en rad; resten ligger under «Flere». */
 export const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
@@ -158,8 +159,8 @@ createRoot(() =>
     const shift = listed?.task === task ? rowShift(listed.rows, rows) : undefined;
     listed = { rows, task };
     if (!shift || evaluating > 0) return;
-    // Utkastene følger raden de hører til.
-    updateDrafts(taskList().active, documentState().surface, (all) => {
+    // Utkastene følger raden de hører til, i oppgaven og på flaten radene ble listet for.
+    updateDrafts(task, untrack(documentState).surface, (all) => {
       const next: Drafts = {};
       for (const [key, text] of Object.entries(all)) {
         const moved = movedRow(Number(key), shift);
@@ -517,7 +518,7 @@ export function createCasController(): CasCtx {
       announceRow(row, [
         said.join(", "),
         !output && error ? errorText(error) : undefined,
-        ...rowHints(result.row, t, errorText),
+        ...rowHints(result.row, t, errorText, rowObject(result.row)),
       ]);
     }
     return result.status;
@@ -554,7 +555,7 @@ export function createCasController(): CasCtx {
       [
         typed,
         failed ? errorText(failed) : undefined,
-        ...(saved ? rowHints(saved, t, errorText) : []),
+        ...(saved ? rowHints(saved, t, errorText, rowObject(saved)) : []),
       ],
       "cas-row",
     );

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { BROWSER, start } from "./harness.mjs";
@@ -365,6 +365,59 @@ describe("Setika i nettleseren", () => {
     await t.until(async () => (await t.objects()).length === 1, "gjenopprettingen");
     await t.page.locator(".cas-row").first().waitFor();
     assert.equal((await t.rpc("document_state")).dirty, true);
+  });
+
+  it("tilbyr neste sikkerhetskopi etter «Forkast» (E26 (1))", async () => {
+    await t.type("a = 3");
+    await t.rpc("autosave");
+    // En kopi til fra et annet krasj: en prosess som ikke kjører (PID over macOS-grensen), uten lås.
+    const data = join(t.work, "data");
+    const own = readdirSync(data).find((n) => /^autosave-.*\.setika$/.test(n));
+    assert.ok(own, "kopien ble ikke skrevet");
+    copyFileSync(join(data, own), join(data, "autosave-000000000000001-99999-0.setika"));
+    await t.rpc("test_restart");
+    await t.reload();
+    const ask = t.page.getByRole("dialog", { name: "Gjenopprette arbeid?" });
+    await ask.waitFor();
+    await ask.getByRole("button", { name: "Forkast", exact: true }).click();
+    await t.idle();
+    await ask.waitFor();
+    await ask.getByRole("button", { name: "Forkast", exact: true }).click();
+    await ask.waitFor({ state: "detached" });
+    await t.idle();
+    assert.equal(await ask.count(), 0);
+    assert.equal(readdirSync(data).filter((n) => n.startsWith("autosave-")).length, 0);
+  });
+
+  it("tilbyr neste kopi etter «Gjenopprett», og lagrer det gjenopprettede først (E26 (1))", async () => {
+    await t.type("a = 3");
+    await t.rpc("autosave");
+    const data = join(t.work, "data");
+    const own = readdirSync(data).find((n) => /^autosave-.*\.setika$/.test(n));
+    assert.ok(own, "kopien ble ikke skrevet");
+    copyFileSync(join(data, own), join(data, "autosave-000000000000001-99999-0.setika"));
+    await t.rpc("test_restart");
+    await t.reload();
+    const ask = t.page.getByRole("dialog", { name: "Gjenopprette arbeid?" });
+    await ask.getByRole("button", { name: "Gjenopprett", exact: true }).click();
+    await t.idle();
+    // Neste kopi tilbys med en gang, og det gjenopprettede lagres før den erstatter det.
+    const both = ask.getByRole("button", { name: "Lagre og gjenopprett", exact: true });
+    await both.waitFor();
+    assert.ok(await ask.getByText(/er ikke lagret/).isVisible());
+    // Avbrytes lagringen, står spørsmålet og arbeidet.
+    await t.rpc("test_set_dialog_path", { name: null });
+    await both.click();
+    await t.idle();
+    await both.waitFor();
+    assert.equal((await t.rpc("document_state")).dirty, true);
+    await t.rpc("test_set_dialog_path", { name: "gjenopprettet.setika" });
+    await both.click();
+    await ask.waitFor({ state: "detached" });
+    await t.idle();
+    assert.ok(existsSync(join(t.work, "gjenopprettet.setika")), "det første ble ikke lagret");
+    assert.equal((await t.named("a"))?.text, "a = 3");
+    assert.equal((await t.rpc("document_state")).dirty, true, "den andre kopien er ulagret");
   });
 
   describe("startdelapp", () => {

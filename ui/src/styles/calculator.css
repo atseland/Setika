@@ -210,3 +210,9 @@
     gap: 8px;
   }
 }
+
+/* Tomtilstanden før første utregning: formålet og knappen til CAS. */
+.kalk-tom {
+  flex: 0 0 auto;
+  max-width: 44ch;
+}

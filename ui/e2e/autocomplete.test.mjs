@@ -17,6 +17,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   const combo = (name) => t.page.getByRole("combobox", { name, exact: true });
   /** Inntastingen nederst i CAS-loggen. */
   const input = () => t.field();
+  const aria = (field, name) => t.aria(field, name);
   const list = () => t.page.getByRole("listbox", { name: "Forslag" });
   const options = () => list().getByRole("option");
   const activeParam = () => t.page.locator("[data-active-param]");
@@ -80,19 +81,19 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await suggest(input(), "Lø");
     const first = options().first();
     assert.match(await first.textContent(), /Løs\( <Likning>; <Variabel> \)/);
-    assert.equal(await input().getAttribute("aria-expanded"), "true");
-    assert.equal(await input().getAttribute("aria-controls"), await list().getAttribute("id"));
-    assert.equal(
-      await input().getAttribute("aria-activedescendant"),
-      await first.getAttribute("id"),
-    );
+    // Kombinasjonsboksen er tastemottakeren skjermleseren står i, ikke `<math-field>` (E74).
+    assert.equal(await aria(input(), "role"), "combobox");
+    assert.notEqual(await input().getAttribute("role"), "combobox");
+    assert.equal(await aria(input(), "aria-expanded"), "true");
+    assert.equal(await aria(input(), "aria-controls"), await list().getAttribute("id"));
+    assert.equal(await aria(input(), "aria-activedescendant"), await first.getAttribute("id"));
     assert.equal(await first.getAttribute("aria-selected"), "true");
     assert.match(await t.page.locator("[data-completion-status]").textContent(), /^\d+ forslag/);
 
     await input().press("Enter");
     await shape(input(), "Løs(□;□)");
     await selected(input(), "□");
-    assert.equal(await input().getAttribute("aria-expanded"), "false");
+    assert.equal(await aria(input(), "aria-expanded"), "false");
     assert.equal((await t.objects()).length, 0, "Enter valgte forslaget uten å sende inn");
     await param("<Likning>");
 
@@ -111,15 +112,15 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await suggest(input(), "Mi");
     await input().press("ArrowDown");
     const second = await options().nth(1).getAttribute("id");
-    assert.equal(await input().getAttribute("aria-activedescendant"), second);
+    assert.equal(await aria(input(), "aria-activedescendant"), second);
     await input().press("ArrowUp");
     await input().press("ArrowUp");
     const last = await options().last().getAttribute("id");
-    assert.equal(await input().getAttribute("aria-activedescendant"), last);
+    assert.equal(await aria(input(), "aria-activedescendant"), last);
     await input().press("Escape");
     await list().waitFor({ state: "hidden" });
     assert.equal(await input().inputValue(), "Mi");
-    assert.equal(await input().getAttribute("aria-activedescendant"), null);
+    assert.equal(await aria(input(), "aria-activedescendant"), null);
 
     // Tab setter også inn; uten flere plassholdere går den videre.
     await input().fill("");
@@ -139,9 +140,9 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await write(input(), "Løs(x^2 = 4; ");
     await param("<Variabel>");
     // CAS-feltet beskrives også av tastaturhjelpen (`cas-keys`); hintet kommer i tillegg.
-    const describedBy = async () =>
-      (await input().getAttribute("aria-describedby"))?.split(" ") ?? [];
+    const describedBy = async () => (await aria(input(), "aria-describedby"))?.split(" ") ?? [];
     assert.ok((await describedBy()).includes("completion-hint"));
+    assert.ok((await describedBy()).includes("cas-keys"), "tastaturhjelpen beskriver feltet");
     await input().press("Escape");
     await activeParam().waitFor({ state: "detached" });
     assert.ok(!(await describedBy()).includes("completion-hint"));
@@ -283,6 +284,30 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     const english = t.page.getByRole("dialog", { name: "Command help" });
     await english.getByRole("heading", { name: "Frequently used" }).waitFor();
     await english.getByRole("heading", { name: "Constants" }).waitFor();
+  });
+
+  // E40 (8): med deloppgavemerker i loggen er «nederste rad» fortsatt feltet nederst.
+  it("eksempler med oppsett settes inn fra feltet nederst også med deloppgaver", async () => {
+    await t.app("2D");
+    await t.casTypeAll("x + 1");
+    await t.casField(2).press("Alt+KeyD");
+    await t.casTypeAll("x + 2");
+    const insert = async (row) => {
+      await row.fill("Nullpunkt");
+      await row.press("F1");
+      await help()
+        .getByRole("button", { name: "Sett inn eksempelet Nullpunkt(f)", exact: true })
+        .click();
+    };
+    // Fra en eldre rad ville oppsettet havnet under den; det avvises med en melding.
+    await insert(t.casField(1));
+    await t.page.getByText("Åpne hjelpen fra den nederste raden", { exact: false }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await help().waitFor({ state: "detached" });
+    await insert(input());
+    await help().waitFor({ state: "detached" });
+    // `x + 1` heter alt `f`, så eksempelet får `f_1`.
+    await value(input(), "Nullpunkt(f_1)");
   });
 
   it("setter eksempler inn i feltet hjelpen ble åpnet fra", async () => {

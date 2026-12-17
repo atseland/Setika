@@ -24,9 +24,10 @@ const printed = (o: ObjectDto): ResultLine[] => {
 
 export default function SettingsPrint(props: { onClose: () => void }) {
   let view!: HTMLDivElement;
-  // Uten 2D-grafikk på skjermen skrives bare 3D-visningen ut.
-  const space = panels().includes("graphics3d");
-  const flat = !space || panels().includes("graphics");
+  // Uten 2D-grafikk på skjermen skrives bare 3D-visningen ut. Panelene da visningen ble åpnet.
+  const shown = untrack(panels);
+  const space = shown.includes("graphics3d");
+  const flat = !space || shown.includes("graphics");
   // Bildene er øyeblikksbilder fra da visningen ble åpnet: `untrack`, så kameraet (for eksempel
   // automatisk rotering i 3D) og størrelsen ikke bestiller nye bilder.
   const picture = createDeferred(

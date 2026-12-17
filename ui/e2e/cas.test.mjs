@@ -298,12 +298,11 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
     await t.until(async () => (await focused()) === "CAS-inntasting for rad 5", "rad 5");
     await field(4).focus();
+    // Neste steg fører svaret på rad 4 videre i en ny rad.
     await t.page
       .locator(".verktoyhode")
-      .getByRole("button", { name: "Analyse", exact: true })
+      .getByRole("button", { name: "Integral", exact: true })
       .click();
-    // Neste steg fører svaret på rad 4 videre i en ny rad.
-    await t.page.getByRole("menuitem", { name: "Integral", exact: true }).click();
     await line(5)
       .getByText(/antiderivert/)
       .waitFor();

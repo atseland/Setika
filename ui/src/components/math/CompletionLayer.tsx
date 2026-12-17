@@ -16,7 +16,8 @@ import {
   writing,
   type TextTarget,
 } from "../../cas/help";
-import { caretBox, isMathField } from "../../cas/field";
+import { ariaRef, caretBox, isMathField, setAria, setAriaRef } from "../../cas/field";
+import { announce } from "../../shared/a11y";
 import {
   helpApi,
   type Completion,
@@ -200,9 +201,13 @@ function keys(raw: Event) {
     const list = current.completion.suggestions;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       consume();
-      return void setActive(
-        (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length,
-      );
+      const next = (active() + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+      setActive(next);
+      // I mattefeltet når `aria-activedescendant` ikke fram til VoiceOver i WKWebView (målt med
+      // VoiceOver-testen, E74 (2)), og heller ikke statusflaten her: forslaget sies i appens felles
+      // kunngjøringsflate. Et vanlig felt har det fra før.
+      if (isMathField(input)) announce(list[next].label, "completion");
+      return;
     }
     if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
       consume();
@@ -348,12 +353,12 @@ export default function CompletionLayer() {
       const before = expanded;
       expanded = shown?.input;
       if (before && before !== shown?.input) {
-        before.setAttribute("aria-expanded", "false");
-        before.removeAttribute("aria-activedescendant");
+        setAria(before, "aria-expanded", "false");
+        setAriaRef(before, "aria-activedescendant", []);
       }
       if (!shown) return;
-      shown.input.setAttribute("aria-expanded", "true");
-      shown.input.setAttribute("aria-activedescendant", `completion-${shown.at}`);
+      setAria(shown.input, "aria-expanded", "true");
+      setAriaRef(shown.input, "aria-activedescendant", [`completion-${shown.at}`]);
     },
   );
 
@@ -364,12 +369,8 @@ export default function CompletionLayer() {
       const before = described;
       described = input;
       const describe = (field: TextTarget, on: boolean) => {
-        const others = (field.getAttribute("aria-describedby") ?? "")
-          .split(" ")
-          .filter((id) => id && id !== "completion-hint");
-        const ids = on ? [...others, "completion-hint"] : others;
-        if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
-        else field.removeAttribute("aria-describedby");
+        const others = ariaRef(field, "aria-describedby").filter((id) => id !== "completion-hint");
+        setAriaRef(field, "aria-describedby", on ? [...others, "completion-hint"] : others);
       };
       if (before && before !== input) describe(before, false);
       if (input) describe(input, true);

@@ -3,7 +3,7 @@ import { registerPick } from "../../toolbox/workTools";
 // `space/renderer.ts`; pekerne, tastene, kamerabevegelsene og merkene over lerretet har hver sin
 // modul i `space/`.
 import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
-import { patternOf, type A11yObject } from "../../shared/a11y";
+import { patternLookup, type A11yObject } from "../../shared/a11y";
 import type { Vec2, Viewport } from "../../backend/api";
 import { Portal } from "@solidjs/web";
 import { t, type Key } from "../../i18n";
@@ -132,12 +132,11 @@ export default function SpaceView() {
     () => {
       colors();
       // Leses her, så scenen tegnes på nytt når valget eller punktrekkefølgen endres.
-      patternOf(-1);
-      return { ready: ready(), current: content() };
+      return { ready: ready(), current: content(), pattern: patternLookup() };
     },
-    ({ ready, current }) => {
+    ({ ready, current, pattern }) => {
       if (!ready || !view || !current) return;
-      view.setContent(current.scene, color, patternOf);
+      view.setContent(current.scene, color, pattern);
       marks.build(view.labels, view.points);
       redraw();
     },
@@ -386,7 +385,9 @@ export default function SpaceView() {
         />
         <p id="space-description" class="visually-hidden">
           {summary()}
-          <Show when={selectedText()}>{(text) => ` ${t("space.selected", { text: text() })}`}</Show>
+          <Show when={selectedText()}>
+            {(text) => <>{` ${t("space.selected", { text: text() })}`}</>}
+          </Show>
         </p>
         <A11yNavigator
           view="graphics3d"

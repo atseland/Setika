@@ -14,6 +14,7 @@ import {
   For,
   onSettled,
   Show,
+  untrack,
 } from "solid-js";
 import { t } from "../../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../../python/runner";
@@ -30,13 +31,14 @@ import {
   rejectedLetter,
   type RunState,
   savePython,
+  programAt,
   savePythonRun,
   trackRunSave,
   saveBytes,
 } from "../../python/store";
 import { subtasks, taskList } from "../../state";
 import { dismissNotice, warnUser } from "../../state/toast";
-import { logError, reasonText } from "../../backend/transport";
+import { EngineFailure, logError, reasonText } from "../../backend/transport";
 import { createAnnouncer } from "../../python/announcer";
 import { createConsole } from "../../python/consoleModel";
 import { figureText } from "../../python/figureText";
@@ -119,7 +121,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let rejectionNotice: (() => string) | undefined;
   /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. Før
    * programmet uten deloppgave er skrevet, vises et eksempel; et nytt program for en deloppgave er tomt. */
-  let mainCode = t("python.example");
+  let mainCode = untrack(() => t("python.example"));
   /** Teksten Rust sist har gitt oss eller tatt imot for programmet som vises; avviker Rust fra den,
    * er programmet endret utenfra (nytt navn på deloppgaven, angre) og editoren leses inn på nytt. */
   let known = "";
@@ -281,6 +283,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     const images = made;
     // Koden som kjører, skal være lagret før utskriften den gir.
     flushSaves();
+    // Programmet kjøringen hører til, også om deloppgaven får nytt navn mens den går (E60).
+    const runProgram = programAt(runLetter).catch(() => null);
     output.clear();
     announcer.reset();
     setErrorAt(null);
@@ -342,7 +346,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     }
     output.flush();
     // En stoppet kjøring har ikke skrevet ferdig, så den lagres ikke.
-    if (!result.interrupted) void saveRun(runTask, runLetter, code, captured, images);
+    if (!result.interrupted) void saveRun(runTask, runLetter, runProgram, code, captured, images);
     // Fokus som sto i svarfeltet (eller ble liggende i resultatet etter svaret), går tilbake til koden.
     if (
       answered &&
@@ -353,28 +357,43 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setRuns((n) => n + 1);
   }
 
-  /** Lagre utskriften fra kjøringen under bokstaven den startet på; Rust avgjør om den hører til
-   * koden som står nå. Ligger programmet ikke der lenger (koden tømt, eller deloppgaven gitt nytt
-   * navn mens programmet kjørte), lagres ingenting, og eleven får beskjed. Programmet finnes aldri
-   * igjen ved å sammenligne kode: to deloppgaver kan ha lik kode og hver sin utskrift. */
-  function saveRun(forTask: number, forLetter: string, code: string, text: string, images: Made[]) {
+  /** Lagre utskriften fra kjøringen hos programmet den startet fra (`program`, id-en i økten),
+   * der det står nå: har deloppgaven fått nytt navn mens programmet kjørte, lagres den under det
+   * nye navnet, og panelet følger programmet (E60). Rust avgjør om utskriften hører til koden som
+   * står nå. Er programmet borte (koden tømt), lagres ingenting, og eleven får beskjed. Programmet
+   * finnes aldri igjen ved å sammenligne kode: to deloppgaver kan ha lik kode og hver sin utskrift. */
+  function saveRun(
+    forTask: number,
+    forLetter: string,
+    program: Promise<number | null>,
+    code: string,
+    text: string,
+    images: Made[],
+  ) {
     if (code === "") return Promise.resolve();
     // Hele lagringen er ventende fra nå: et bytte av oppgave venter på den. Er byttet i gang eller
     // gjort, ligger programmet ikke i oppgaven kjøringen startet i, og ingenting lagres.
     if (leavingDocument() || taskList().active !== forTask) return Promise.resolve();
-    return trackRunSave(() => storeRun(forLetter, code, text, images));
+    return trackRunSave(() => storeRun(forLetter, program, code, text, images));
   }
 
-  async function storeRun(forLetter: string, code: string, text: string, images: Made[]) {
+  async function programGone() {
+    if (disposed) return;
+    warnUser(() => t("python.runProgramGone"));
+    // Panelet viser det dokumentet har under bokstaven nå.
+    await syncFromEngine();
+  }
+
+  async function storeRun(
+    forLetter: string,
+    program: Promise<number | null>,
+    code: string,
+    text: string,
+    images: Made[],
+  ) {
     try {
-      if ((await loadPython(forLetter)).text === null) {
-        if (!disposed) {
-          warnUser(() => t("python.runProgramGone"));
-          // Panelet viser det dokumentet har under bokstaven nå.
-          await syncFromEngine();
-        }
-        return;
-      }
+      const id = await program;
+      if (id === null && (await loadPython(forLetter)).text === null) return await programGone();
       // Turtle-tegningen er ferdig tegnet nå, så sluttbildet tas her. Lar det seg ikke ta, lagres
       // ikke kjøringen: bildet skal ikke forsvinne stille.
       const pictures = await Promise.all(
@@ -384,9 +403,15 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
             : { png: await image.scene.png(), alt: turtleText(image.n, image.scene) },
         ),
       );
-      const state = await savePythonRun(forLetter, code, text, pictures);
-      if (!disposed && letter() === forLetter) setRunState(state);
+      const saved = await savePythonRun(forLetter, id, code, text, pictures);
+      if (disposed) return;
+      if (letter() === saved.letter) setRunState(saved.state);
+      // Deloppgaven fikk nytt navn mens programmet kjørte: panelet følger programmet, og
+      // kjøringen, utskriften og filene står (B2).
+      else if (letter() === forLetter) followRename(forLetter, saved.letter, saved.state);
     } catch (reason) {
+      if (reason instanceof EngineFailure && reason.error.code === "python.programGone")
+        return await programGone();
       logError(reason);
       warnUser(() => t("python.runNotStored", { reason: reasonText(reason) }));
       // Rust har avvist kjøringen og merket forrige som utdatert; panelet viser det.
@@ -580,8 +605,17 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       subtasks()
         .groups.map((g) => g.letter)
         .join(","),
-    () => void syncFromEngine(),
+    // Tilstanden leses når synkroniseringen starter; effekten følger bare bokstavene over.
+    () => void untrack(syncFromEngine),
   );
+
+  /** Samme program under en ny bokstav: bare navnet byttes, ikke det panelet viser. */
+  function followRename(from: string, to: string, state: RunState) {
+    editor?.rename(from, to);
+    setRunState(state);
+    setLetter(to);
+    announcer.say(to === "" ? t("python.say.noSubtask") : t("python.say.subtask", { letter: to }));
+  }
 
   /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */
   const saveFile = (name: string, bytes: Uint8Array | Blob) =>

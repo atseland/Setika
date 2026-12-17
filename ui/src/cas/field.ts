@@ -16,6 +16,61 @@ export const isMathField = (node: unknown): node is CasMathField =>
   node instanceof HTMLElement && node.localName === "math-field" && "setText" in node;
 
 /**
+ * Elementet skjermleseren står i (E74): i et mattefelt er det MathLives tastemottaker i
+ * skyggetreet (`role=textbox`), ikke `<math-field>`. MathLive gir bare navnet videre dit, så
+ * rollen og tilstandene for fullføringslisten settes der. Ellers feltet selv.
+ */
+export function ariaField(field: Element): HTMLElement | undefined {
+  if (!isMathField(field)) return field instanceof HTMLElement ? field : undefined;
+  return field.shadowRoot?.querySelector<HTMLElement>(".ML__keyboard-sink") ?? undefined;
+}
+
+/** ID-referansene feltene bruker, og egenskapen som setter dem som elementer. */
+const REFS = {
+  "aria-describedby": "ariaDescribedByElements",
+  "aria-activedescendant": "ariaActiveDescendantElement",
+  "aria-controls": "ariaControlsElements",
+} as const;
+export type AriaRef = keyof typeof REFS;
+
+/**
+ * Setter en ID-referanse på elementet skjermleseren står i. ID-er når ikke inn i et skyggetre,
+ * så i et mattefelt settes elementene selv (ARIA-refleksjon), og bare de som finnes nå.
+ */
+export function setAriaRef(field: Element, name: AriaRef, ids: readonly string[]) {
+  const target = ariaField(field);
+  if (!target) return;
+  if (target === field) {
+    if (ids.length) target.setAttribute(name, ids.join(" "));
+    else target.removeAttribute(name);
+    return;
+  }
+  const found = ids.flatMap((id) => document.getElementById(id) ?? []);
+  if (name === "aria-activedescendant") target.ariaActiveDescendantElement = found[0] ?? null;
+  else target[REFS[name]] = found.length ? found : null;
+}
+
+/** ID-ene `setAriaRef` satte, lest fra elementet skjermleseren står i. */
+export function ariaRef(field: Element, name: AriaRef): string[] {
+  const target = ariaField(field);
+  if (!target) return [];
+  if (target === field) return (target.getAttribute(name) ?? "").split(" ").filter(Boolean);
+  const value =
+    name === "aria-activedescendant"
+      ? [target.ariaActiveDescendantElement]
+      : (target[REFS[name]] ?? []);
+  return value.flatMap((element) => (element?.id ? [element.id] : []));
+}
+
+/** Setter en vanlig ARIA-tilstand (`aria-expanded`, `aria-invalid`) der skjermleseren står. */
+export function setAria(field: Element, name: string, value: string | undefined) {
+  const target = ariaField(field);
+  if (!target) return;
+  if (value === undefined) target.removeAttribute(name);
+  else target.setAttribute(name, value);
+}
+
+/**
  * Feltet som tekst, og markøren i den: MathLives ascii-math, godt nok for ordet og kommandoen ved
  * markøren (forslagene og hjelpen). Ascii-math skiller bokstaver med mellomrom («F a k t»); de
  * fjernes, så navnene står slik eleven skrev dem.

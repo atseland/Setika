@@ -1,5 +1,5 @@
 // Delappene (forhåndsvalgte oppsett med verktøyliste) og panelene som vises.
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 import { api, type SurfaceKind } from "../backend/api";
 import { APPS, type AppId, type ToolId } from "../generated/contract";
 import type { Key } from "../i18n";
@@ -201,7 +201,7 @@ const surfaceRequests = newest();
 function syncSurface(on: AppId, cancelTool = false) {
   choice++;
   const current = surfaceRequests();
-  if (surfaceOf(on) !== documentState().surface) setSwitching(true);
+  if (surfaceOf(on) !== untrack(documentState).surface) setSwitching(true);
   const call = surfaceCalls(async () => {
     if (cancelTool) await api.toolCancel();
     return api.setSurface(surfaceOf(on));
@@ -265,7 +265,8 @@ export function setApp(next: AppId) {
   // Motorens valgte flate følger fanen. Kallet sendes før visningen bytter, så det som hentes for
   // den nye fanen, kommer fra riktig flate; kallene går i rekkefølge. Gjøres også når fanen ikke
   // endres, for et åpnet eller nytt dokument starter på planet i motoren.
-  syncSurface(next, tool() !== "move");
+  // En handling: kalles også fra effekter (åpnet dokument), som ikke skal spore verktøyet.
+  syncSurface(next, untrack(tool) !== "move");
   setAppSignal(next);
   setDrill(undefined);
   setProtocolWidth(PROTOCOL_WIDTH);

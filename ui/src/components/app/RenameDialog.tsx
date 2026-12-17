@@ -1,5 +1,5 @@
 // Nytt navn på ett objekt, uten resten av egenskapene.
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import { errorText, t } from "../../i18n";
 import { api } from "../../backend/api";
 import { change, fail, objects } from "../../state";
@@ -9,7 +9,8 @@ import { ariaBool } from "../../shared/aria";
 
 export default function RenameDialog(props: { id: number; onClose: () => void }) {
   // oxlint-disable-next-line solid/reactivity -- navnet da dialogen åpnet (`Show keyed` gir ny dialog for et nytt objekt)
-  const object = objects().find((o) => o.id === props.id);
+  // Navnet objektet har når dialogen åpnes; det er utgangspunktet for feltet.
+  const object = untrack(() => objects().find((o) => o.id === props.id));
   const before = object?.name ?? "";
   const [name, setName] = createSignal(before);
   const [problem, setProblem] = createSignal<string>();

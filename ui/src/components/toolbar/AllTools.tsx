@@ -1,6 +1,7 @@
 // «Alle verktøy»: søk (med skoleord/aliaser), «Sist brukt» og navngitte grupper.
 // Åpnes fra «Alle verktøy»-knappen i verktøyhodet (2D og 3D).
 import {
+  createEffect,
   createMemo,
   createSignal,
   createUniqueId,
@@ -21,10 +22,17 @@ import {
   setAllToolsOpen,
   toolMatches,
 } from "../../toolbox/geometryTools";
-import { t } from "../../i18n";
+import { language, t } from "../../i18n";
+import { helpApi, type HelpItem } from "../../backend/helpApi";
+import { newest } from "../../backend/queue";
+import { showCommand } from "../../cas/help";
+import { fail } from "../../state";
 import { mathGroups, operationId } from "../../toolbox/workTools";
 import { app } from "../../state/layout";
 import { ToolIcon } from "../common/Icon";
+
+/** Så mange kommandotreff vises; resten finnes i kommandohjelpen. */
+const COMMANDS = 8;
 
 interface Group {
   title: string;
@@ -68,6 +76,30 @@ export default function AllTools() {
         tools: g.tools.filter((id) => toolMatches(id, q)),
       }))
       .filter((g) => g.tools.length > 0);
+  });
+
+  // Kommandoene fra hjelpen (E84 (2)): samme søk finner `Sum`, `Følge` og de andre kommandoene, og et
+  // treff åpner hjelpen for kommandoen med eksempler som kan settes inn.
+  const [commands, setCommands] = createSignal<HelpItem[]>([]);
+  const lookup = newest();
+  createEffect(
+    () => [query().trim(), language()] as const,
+    ([text, lang]) => {
+      const current = lookup();
+      if (!text) return void setCommands([]);
+      helpApi
+        .list(text, null, lang)
+        .then((found) => {
+          if (current()) setCommands(found.slice(0, COMMANDS));
+        })
+        .catch(fail);
+    },
+  );
+
+  /** Kommandoer som ikke heter det samme som et verktøy i lista (verktøyet gjør jobben). */
+  const shownCommands = createMemo(() => {
+    const tools = new Set(groups().flatMap((g) => g.tools.map(displayTitle)));
+    return commands().filter((c) => !tools.has(c.name));
   });
 
   const close = () => setAllToolsOpen(false);
@@ -145,7 +177,10 @@ export default function AllTools() {
         </span>
       </div>
       <div class="alle-verktoy-liste scroll" onKeyDown={arrows}>
-        <Show when={groups().length > 0} fallback={<p class="hint">{t("tools.noMatch")}</p>}>
+        <Show
+          when={groups().length > 0 || shownCommands().length > 0}
+          fallback={<p class="hint">{t("tools.noMatch")}</p>}
+        >
           <For each={groups()}>
             {(group) => (
               <section>
@@ -172,6 +207,30 @@ export default function AllTools() {
               </section>
             )}
           </For>
+          <Show when={shownCommands().length > 0}>
+            <section>
+              <h3 class="gruppetittel">{t("tools.commands")}</h3>
+              <ul>
+                <For each={shownCommands()}>
+                  {(item) => (
+                    <li class="verktoyrad kommandorad">
+                      <button
+                        type="button"
+                        class="tekstknapp"
+                        onClick={() => {
+                          close();
+                          showCommand(item.id);
+                        }}
+                      >
+                        {item.name}
+                      </button>
+                      <span class="hint">{item.description}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </section>
+          </Show>
         </Show>
         <Show when={CUSTOM_TOOLS_ENABLED && allowCustom() && !query()}>
           <div class="alle-verktoy-egne">

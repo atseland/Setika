@@ -850,12 +850,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.11** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.12** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80). Filer i 2.x avvises med en lesbar melding.
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
@@ -901,8 +901,10 @@ så lagring, angring og navnebytte følger med.
 - **Hver økt har sin egen sikkerhetskopi** (`setika_doc::Autosave`, `backup.rs`): `autosave-<id>.setika`
   i datamappen, eid av en lås (`autosave-<id>.lock`, `File::try_lock`) som operativsystemet slipper
   når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
-  (`setika_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
-  blir liggende til neste oppstart. Dermed kan to økter mot samme datamappe aldri tilby eller slette
+  (`setika_doc::orphans`); den eldste overtas (`Backup::pending`) og tilbys. Når eleven har svart
+  («Forkast» eller «Gjenopprett»), tilbys den neste i samme økt (E26 (1)). Er arbeidet ulagret da,
+  ber `RecoveryDialog` om å lagre det før neste gjenopprettes, så det ikke erstattes. Kopien som
+  gjenopprettes, blir øktens egen; den forrige egne kopien blir foreldreløs og tilbys igjen. Dermed kan to økter mot samme datamappe aldri tilby eller slette
   hverandres kopi. På filsystemer uten låser (noen nettverksmapper) er en kopi foreldreløs bare når
   prosessen med PID-en i navnet bevislig er borte på denne maskinen, og det samme gjelder en kopi uten
   låsfil (`takeable`, `orphans`). En økt på en annen maskin mot samme mappe kan ikke sjekkes slik.

@@ -244,13 +244,23 @@ impl Host {
         })
     }
 
+    /// Ligger det flere kopier etter krasj, tilbys den neste, også etter en gjenoppretting;
+    /// grensesnittet spør `recoverable` igjen (E26 (1)). Før den er besvart, skrives det ingen ny
+    /// kopi av arbeidet som er åpent.
+    fn look_for_backup(&mut self) {
+        if let Some(dir) = self.dir.clone() {
+            self.backup.look(&dir, &mut self.files);
+        }
+    }
+
     /// Gjenopprett sikkerhetskopien (`accept`) eller forkast den.
     pub fn recover(&mut self, accept: bool) -> Result<(), Message> {
         if accept {
             self.restore(Host::load)
-        } else if self.backup.decline() {
-            self.discard_autosave()
         } else {
+            // Bare den forkastede kopien slettes; kopien av arbeidet som er åpent, står.
+            self.backup.decline()?;
+            self.look_for_backup();
             Ok(())
         }
     }
@@ -274,6 +284,7 @@ impl Host {
         // Gjenopprettet innhold har ingen fil ennå, så lagring spør hvor.
         self.mark_unsaved();
         self.backup.restored(self.document_revision());
+        self.look_for_backup();
         // Samme melding som ved åpning: kopien kan ha mistet Python-programmet.
         let name = Some(document.metadata.title.clone())
             .filter(|t| !t.is_empty())

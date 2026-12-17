@@ -325,6 +325,56 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
   });
 
+  it("aksene går tilbake til x og y når histogrammet skjules, og kommer igjen ved angre (E80)", async () => {
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    await t.page.locator(".sheet-chart select").selectOption("relative");
+    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
+    await t.idle();
+    const sent = await axes();
+    assert.equal(sent.lockRatio, false);
+    await panel("CAS");
+    await t.page
+      .locator(".cas-row")
+      .last()
+      .getByRole("button", { name: /Vis i grafikk/ })
+      .click();
+    const yName = t.page.getByRole("button", { name: /^Navn på y-aksen: / });
+    await t.until(async () => (await yName.innerText()) === "y", "y-aksen heter y");
+    const plain = await axes();
+    assert.deepEqual(
+      { ...plain, ratio: undefined },
+      { lockRatio: true, ratio: undefined, xLabel: "", yLabel: "" },
+    );
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await t.until(async () => (await yName.innerText()) === sent.yLabel, "navnet er tilbake");
+    assert.deepEqual(await axes(), sent);
+  });
+
+  it("aksenavnet eleven skriver selv, står når histogrammet skjules (E80)", async () => {
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
+    await t.idle();
+    const yName = t.page.getByRole("button", { name: /^Navn på y-aksen: / });
+    await yName.click();
+    const box = t.page.getByRole("textbox", { name: "Navn på y-aksen", exact: true });
+    await box.fill("Tetthet");
+    await box.press("Enter");
+    await t.until(async () => (await axes()).yLabel === "Tetthet", "navnet er lagret");
+    await panel("CAS");
+    await t.page
+      .locator(".cas-row")
+      .last()
+      .getByRole("button", { name: /Vis i grafikk/ })
+      .click();
+    await t.idle();
+    assert.equal((await axes()).yLabel, "Tetthet");
+    await t.until(async () => (await yName.innerText()) === "Tetthet", "navnet står");
+  });
+
   it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {
     await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
     await goTo("A1:B3");
@@ -815,6 +865,25 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("B4", true), "=A4*3");
   });
 
+  it("fullt ark: alle celler følger A1, og markering og rulling går uten Solid-diagnoser (S11)", async () => {
+    // `e2e:dev` gjør HUGE_FAN_OUT og andre diagnoser til feil; arket fyller hele vinduet.
+    await t.page.setViewportSize({ width: 2560, height: 1440 });
+    await open();
+    const line = (r) =>
+      Array.from({ length: 40 }, (_, c) => (r === 0 && c === 0 ? "1" : `=$A$1+${r * 40 + c}`));
+    await paste("A1", Array.from({ length: 300 }, (_, r) => line(r).join("\t")).join("\n"));
+    await shows("B1", "2");
+    await cell("A1").click();
+    await formula().fill("2");
+    await key("Enter");
+    await shows("B1", "3");
+    await key("Control+a");
+    await goTo("AN300");
+    await shows("AN300", String(2 + 299 * 40 + 39));
+    await key("Control+Home");
+    await shows("A1", "2");
+  });
+
   it("leser CSV med semikolon, skriver med komma og punktum, og lagrer arket i dokumentet", async () => {
     writeFileSync(join(t.work, "inn.csv"), "navn;verdi\r\npi;3.14\r\n");
     await open();
@@ -871,14 +940,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       .getByText(/^Lagret «/)
       .waitFor();
     assert.equal((await t.rpc("document_state")).dirty, false, "lagret etter Ctrl+S");
-    // Markøren står fortsatt i formellinjen, og det som skrives videre, kommer med. Ikke i
-    // webappen: der tar «Ble filen lagret?» fokus, og formellinjen tar ikke imot tegn etterpå før
-    // den klikkes igjen (fantes før R3, også uten endring i cellen).
-    if (!WEB) {
-      await formula().pressSequentially("5");
-      await key("Enter");
-      await expect("A1", "7315");
-    }
+    // Markøren står fortsatt i formellinjen, og det som skrives videre, kommer med, også i
+    // webappen, der spørsmålet om nedlastingen er en beskjed som ikke tar fokus (E36 (5)).
+    await formula().pressSequentially("5");
+    await key("Enter");
+    await expect("A1", "7315");
     // Fila har det som stod i formellinjen ved Ctrl+S.
     await t.rpc("new_document");
     await t.rpc("open", {});

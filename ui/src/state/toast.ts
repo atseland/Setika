@@ -13,6 +13,8 @@ export interface Toast {
   kind: "info" | "error";
   /** Knappen i beskjeden, f.eks. «Angre». */
   action?: { label: Wording; run: () => void };
+  /** En knapp til, etter `action` (som «Last ned på nytt» etter en nedlasting, E36 (5)). */
+  second?: { label: Wording; run: () => void };
   /** Beskjeden trekkes når dette ikke lenger er sant. */
   valid?: () => boolean;
 }
@@ -37,7 +39,7 @@ export const [toast, setToast] = createSignal<Toast>();
 export const inform = (
   text: Wording,
   kind: Toast["kind"] = "info",
-  offer: Pick<Toast, "action" | "valid"> = {},
+  offer: Pick<Toast, "action" | "second" | "valid"> = {},
 ) => setToast({ text, kind, ...offer });
 
 // En knapp som angrer noe i forrige dokument, skal ikke bli stående.

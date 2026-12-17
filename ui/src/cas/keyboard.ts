@@ -100,6 +100,7 @@ const LATEX: Record<string, string> = {
   "°": "\\degree",
   _: "_{#?}",
   "%": "\\%",
+  "{}": "\\lbrace #?\\rbrace",
 };
 
 /**
