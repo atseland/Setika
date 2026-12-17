@@ -31,8 +31,8 @@ pub(crate) struct PointRow {
     id: ObjectId,
     /// Raden har navnet (`P = …`, `P := …`).
     named: bool,
-    /// Verdiene raden skriver.
-    written: Vec<Expr>,
+    /// Verdiene raden skriver (`None` for det som ikke er et tall).
+    written: Vec<Option<f64>>,
     /// Verdiene objektet har nå.
     now: Vec<f64>,
 }
@@ -63,6 +63,7 @@ impl PointRow {
             None if !named => &written,
             None => return None,
         };
+        let at = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
         let written = match (&object.definition, value) {
             (
                 Built::PointOnObject { .. } | Built::PointOnImplicit { .. } | Built::Inline(_),
@@ -70,29 +71,35 @@ impl PointRow {
             ) => {
                 // Bare tall følger punktet: en parameter fra en glider (`PunktPå(c, a)`) eller en
                 // rad uten parameter står som eleven skrev den.
-                let parameters = args.get(1..)?.to_vec();
-                let number = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).is_ok();
-                if parameters.len() != now.len() || !parameters.iter().all(number) {
-                    return None;
+                let parameters = args.get(1..)?.iter().map(at).collect::<Option<Vec<f64>>>()?;
+                match (&object.definition, parameters.as_slice()) {
+                    // `PunktPå(k, 2)` på en implisitt kurve: raden står for ankeret `x = 2` gir.
+                    // Er punktet dratt, skrives ankeret med begge koordinatene (S1).
+                    (Built::PointOnImplicit { object: curve, .. }, &[x]) => {
+                        let anchor = c.implicit_anchor_at_x(*curve, x)?;
+                        vec![Some(anchor.x), Some(anchor.y)]
+                    }
+                    _ if parameters.len() == now.len() => {
+                        parameters.into_iter().map(Some).collect()
+                    }
+                    _ => return None,
                 }
-                parameters
             }
             (Built::PointOnObject { .. } | Built::PointOnImplicit { .. } | Built::Inline(_), _) => {
                 return None;
             }
-            (_, Expr::Tuple(items)) => items.clone(),
-            (_, other) => vec![other.clone()],
+            (_, Expr::Tuple(items)) => items.iter().map(at).collect(),
+            (_, other) => vec![at(other)],
         };
         Some(PointRow { id: object.id, named, written, now })
     }
 
     /// Skriver raden verdien objektet har nå?
     fn holds(&self) -> bool {
-        let at = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
         let same =
-            |e: &Expr, v: f64| at(e).is_some_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0));
+            |w: &Option<f64>, v: f64| w.is_some_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0));
         self.written.len() == self.now.len()
-            && self.written.iter().zip(&self.now).all(|(e, &v)| same(e, v))
+            && self.written.iter().zip(&self.now).all(|(w, &v)| same(w, v))
     }
 
     /// Raden med verdien objektet har nå, i samme form (med eller uten navn).
@@ -190,6 +197,57 @@ mod tests {
             s.undo();
         }
         assert_eq!(inputs(&s), before);
+    }
+
+    fn position(s: &Session, name: &str) -> setika_geo::Point2 {
+        let id = s.construction().find(name).unwrap();
+        s.construction().get(id).unwrap().value.as_point().unwrap()
+    }
+
+    /// `PunktPå(k, 2)` på en implisitt kurve er et anker med to koordinater. Dras punktet, skrives
+    /// ankeret med begge, avrundet; ellers står raden, og angre gir den tilbake (S1).
+    #[test]
+    fn a_dragged_point_on_an_implicit_curve_by_x_writes_its_anchor() {
+        let mut s = Session::new();
+        for text in ["k: x^3 + y^3 = 9", "A := PunktPå(k, 2)", "R = (5, 5)", "x(A) + y(A)"] {
+            eval(&mut s, text);
+        }
+        let before = inputs(&s);
+        drag(&mut s, "R", 6.0, 6.0);
+        assert_eq!(inputs(&s)[1], "A := PunktPå(k, 2)");
+        drag(&mut s, "A", 0.0, 3.0);
+        let row = inputs(&s)[1].clone();
+        let anchor = row.strip_prefix("A := PunktPå(k, ").unwrap().trim_end_matches(')');
+        let numbers: Vec<&str> = anchor.split(", ").collect();
+        assert_eq!(numbers.len(), 2, "{row}");
+        for number in numbers {
+            assert!(number.split('.').nth(1).is_none_or(|d| d.len() <= 2), "{row}");
+        }
+        // Raden står for det punktet viser: en ny økt med radene gir samme punkt og svar.
+        let mut fresh = Session::new();
+        for text in inputs(&s) {
+            eval(&mut fresh, &text);
+        }
+        let (a, b) = (position(&s, "A"), position(&fresh, "A"));
+        assert!((a.x - b.x).hypot(a.y - b.y) < 1e-9, "{a:?} {b:?}");
+        s.undo();
+        s.undo();
+        assert_eq!(inputs(&s), before);
+    }
+
+    /// Et punkt på et objekt projiseres fra stedet pekeren slapp, ikke fra et avrundet sted, så
+    /// det står innenfor en halv piksel av slippstedet (S2).
+    #[test]
+    fn a_point_on_an_object_lands_within_half_a_pixel_of_the_drop() {
+        let mut s = Session::new();
+        for text in
+            ["P = (0, 0)", "Q = (1.012, 0)", "s = Linjestykke(P, Q)", "A := PunktPå(s, 0.2)"]
+        {
+            eval(&mut s, text);
+        }
+        drag(&mut s, "A", 0.5149, 0.0);
+        let at = position(&s, "A");
+        assert!((at.x - 0.5149).abs() < 0.005, "{at:?}");
     }
 
     fn eval_at(s: &mut Session, row: usize, text: &str) {

@@ -18,6 +18,24 @@ impl Construction {
         self.is_implicit_curve(id).then(|| crate::graph::implicit_point(&self.state, id, near))?
     }
 
+    /// Ankeret `PunktPå(k, x)` gir på den implisitte kurven `id`: punktet på kurven med denne `x`
+    /// og `y` nærmest 0.
+    pub fn implicit_anchor_at_x(&self, id: ObjectId, x: f64) -> Option<Point2> {
+        self.is_implicit_curve(id).then(|| crate::graph::implicit_point_at_x(&self.state, id, x))?
+    }
+
+    /// Avrunder [`Self::drag_point_within`] parameteren til punktet (et punkt på et objekt, også
+    /// på en kurve skrevet rett inn)? Da skal stedet det dras til, ikke rundes av først (S2).
+    pub fn rounds_parameter(&self, id: ObjectId) -> bool {
+        let Ok(object) = self.state.get(id) else { return false };
+        curve_point::slider_of(&self.state, object).is_none()
+            && match &object.definition {
+                Definition::PointOnObject { .. } | Definition::PointOnImplicit { .. } => true,
+                Definition::Inline(def) => def.point_parameter().is_some(),
+                _ => false,
+            }
+    }
+
     /// Er `id` en implisitt kurve: en likning i `x` og `y` som ikke er en graf?
     pub fn is_implicit_curve(&self, id: ObjectId) -> bool {
         self.state
