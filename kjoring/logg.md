@@ -326,3 +326,6 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 
 ## 2026-12-17 10:18 PL: eierskap for draing
 - Profilen til draing: `ui_snapshot` under draing er 76 % `Session::rows_of` (radgjennomgangen 37 %, `name_rows` 28 %, kloning rundt `Memo::get` ca. 10 %) og 18 % `object::dto_with`; JSON og sammenligning ca. 5 % (årsaken i docs stemte ikke). draing får gjenbruksgrenen i `pass` og oppsettet før løkka i `compute.rs` (resten er rest2s), `name_rows` og `is_stale_point` i `names.rs`, `object.rs` og `cas/engine.rs`. vektor får tilbake `curve_points.rs` og `round_parameter` i `object_rows.rs`. PLs valg.
+
+## 2026-12-17 10:18 PL: E104 til vektor
+- rest2 fant årsaken i `cas/rows/sync.rs` (vektors fil): objektet redigeres på plass med `edit_input`. PLs valg: E104 går til vektor, så rest2 kan gå til review nå.
