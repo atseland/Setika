@@ -39,7 +39,7 @@ Nye feilkoder: `fil` og `ui` legger bare til nøkler med eget prefiks.
 |---|---|
 | `ytelse` | E10 |
 | `vektor` | E88 og E61 (6), og rester fra bølge 1 og 2 (blant annet E34 rest og E91) |
-| PL | B5 (Windows-VM, 100/125/150 % og filvelgeren), sluttserien (punkt 5) |
+| PL | B5 (Windows-VM, 100/125/150 %, filvelgeren, E26 (4) «endret på disk» og sikkerhetskopier, E38 (4) NSIS på norsk), sluttserien (punkt 5) |
 
 Fordelingen i bølge 2 og 3 justeres etter bølge 1. Starter et spor i bølge 2 før hele bølge 1 er flettet,
 eier det bare filer ingen aktive spor eier.

@@ -171,3 +171,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   (E60 F2 mangler test som feiler) rettes. Utelatt mot briefen: E26 (1), E36 (4), E60 F8 ligger i `ui`s filer og er
   gitt til `ui`; E26 (2) godtatt (trygg), E26 (3) foreldet (Q22), E26 (4), (5)-rest og E36 (5) føres i gjenstar.
   Godtatt utenfor eierlista: `ui/src/generated/licenses.json` (generert lisensliste).
+- **02:40 PL:** stedfortrederen (tilsyn 02:40) om restene fra `fil`: E36 (5) (modal «Ble filen lagret?» i nettlesere
+  uten File System Access) rettes som ikke-modalt varsel; filene er `ui`s (`CloseDialog.tsx`, `document/files.ts`), så gitt
+  til `ui`. E26 (4): Windows-delen («endret på disk», sikkerhetskopier) prøves i Windows-VM-en under B5; OneDrive (krever
+  ekte konto) går til P. E26 (5)-rest: `fil` retter det som er smalt; for resten føres én linje per delpunkt her når `fil`
+  melder, til stedfortrederens avgjørelse. (d) hengende lenke som låsfil er allerede rettet av `fil` (2a632591).
