@@ -11,12 +11,16 @@ fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
     match expr {
         // `a(t) := v'(t)` for en kurvefunksjon `v` er selv en kurve (E88).
         Expr::Assign { params: Some(p), .. }
-            if p.len() == 1
-                && evaluate(expr, &StateLookup(state)).is_ok_and(|r| {
-                    r.curve_function().is_some_and(|f| f.coordinates.len() == 2)
-                }) =>
+            if let [_] = p.as_slice()
+                && let Some(n) = evaluate(expr, &StateLookup(state))
+                    .ok()
+                    .and_then(|r| r.curve_function().map(|f| f.coordinates.len())) =>
         {
-            ObjectKind::Curve
+            if n == 3 {
+                ObjectKind::Curve3
+            } else {
+                ObjectKind::Curve
+            }
         }
         Expr::Assign { params: Some(_), .. } => ObjectKind::Function,
         Expr::List(_) => ObjectKind::List,

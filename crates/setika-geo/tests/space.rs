@@ -580,3 +580,16 @@ fn an_open_end_of_the_domain_is_not_a_hit() {
         assert!(point(&c, name).length() < 1e-9, "{name}");
     }
 }
+
+/// E88: den deriverte av en romkurve er selv en romkurve og tegnes.
+#[test]
+fn the_derivative_of_a_space_curve_is_a_space_curve() {
+    let mut c = Construction::new_space();
+    input(&mut c, "v(t) := (t, t^2, t)");
+    let made = input(&mut c, "a(t) := v'(t)");
+    assert_eq!(kind(&c, "a"), K::Curve3);
+    let drawn = scene(&c).into_iter().any(|item| {
+        matches!(item, Item3::Polyline { object: Some(o), ref points, .. } if o == made[0].0 && points.len() > 2)
+    });
+    assert!(drawn, "{:?}", scene(&c));
+}
