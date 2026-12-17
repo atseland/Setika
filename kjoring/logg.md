@@ -196,3 +196,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **03:19 PL:** stedfortrederen godtok E26 (2), (3), (5a) og (5c) etter Ferdig når 1 (årsaken er plattformen, og
   løsningen velger det trygge). Krav for (2) oppfylt: `docs/ARCHITECTURE.md` sier nå hvor en kopi som blir liggende, ligger
   (datamappen per plattform) og at den aldri slettes uten svar. E26 fjernes fra gjenstar når (1) (`ui`) og (4) (B5) er levert.
+- **04:04 PL:** `cas2` levert (7f195de4). Astra-review: F1 falsk periodisk asymptote (`(x-3π)/sin(x)`), F2 `KLøs(1/sin(x)=1/sin(x))`
+  gir `x ∈ ℂ`, F3 eksakt liten gradient tolkes som null i `Tangent` (gale svar), F4 like tangenter telles to ganger (viktig);
+  alle rettes. Utelatt mot briefen, tilbake i rettingsrunden: E59 F6, E61 (7)/(8), E58 (4) (`cas2` får `commands_help/complete.rs`
+  og `registry/algebra.rs`), ARCHITECTURE-setningen om tangent, `asymptotePeriodic` for blandede familier (E62 (2)).
+  Godtatt: E40 (2) (ikke en feil; `en-flate.md` beskriver «Fra figuren»), E38 (23) (ikke reprodusert, låst med test).
+  E21 (2) punkt på implisitt kurve: krever ny definisjon, filformat og draing i UI; flyttet til bølge 3 (PLs valg, samme spor
+  som eier geo og UI for 3D/grafikk). Restene i `LIMITATIONS.md` (E63, E62, E64, E20a/b, E61 (5), (10), (11)) får én linje
+  per delpunkt fra `cas2` til stedfortrederens avgjørelse.
