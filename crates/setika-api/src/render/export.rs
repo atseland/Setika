@@ -208,13 +208,19 @@ pub(crate) fn pages_pdf(images: &[String]) -> Result<Vec<u8>, Message> {
 }
 
 /// Bredde, høyde og fargerom lest fra JPEG-ens rammehode (SOF0–SOF2), eller `None` for alt annet
-/// enn en 8-bits grå- eller fargejpeg.
+/// enn en hel 8-bits grå- eller fargejpeg: rammehodet, så bildedata (SOS) og slutten (EOI). Bildet
+/// dekodes ikke, så en JPEG kuttet etter rammehodet ville ellers gitt en tom side (E87 (2)).
 fn jpeg_info(bytes: &[u8]) -> Option<(u16, u16, &'static str)> {
+    if !bytes.ends_with(&[0xff, 0xd9]) {
+        return None;
+    }
     let mut rest = bytes.strip_prefix(&[0xff, 0xd8])?;
+    let mut frame = None;
     loop {
         let &[0xff, marker, high, low, ..] = rest else {
             return None;
         };
+        let length = usize::from(u16::from_be_bytes([high, low]));
         if (0xc0..=0xc2).contains(&marker) {
             let &[8, h1, h2, w1, w2, components, ..] = rest.get(4..)? else {
                 return None;
@@ -225,13 +231,17 @@ fn jpeg_info(bytes: &[u8]) -> Option<(u16, u16, &'static str)> {
                 3 => "DeviceRGB",
                 _ => return None,
             };
-            return (width > 0 && height > 0).then_some((width, height, color));
+            if width == 0 || height == 0 {
+                return None;
+            }
+            frame = Some((width, height, color));
         }
-        // Bildedataene kommer etter rammehodet; uten det først er fila ikke en vi kjenner.
+        // Bildedataene kommer etter rammehodet, og må være der før slutten.
         if marker == 0xda {
-            return None;
+            let data = rest.get(2 + length..)?;
+            return frame.filter(|_| data.len() > 2);
         }
-        rest = rest.get(2 + usize::from(u16::from_be_bytes([high, low]))..)?;
+        rest = rest.get(2 + length..)?;
     }
 }
 
@@ -338,6 +348,15 @@ fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Webappen stopper eksporten før sidene tegnes med de samme grensene (`ui/src/web/pageImages.ts`).
+    #[test]
+    fn the_web_app_checks_the_same_pdf_limits() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/web/pageImages.ts");
+        let source = std::fs::read_to_string(path).unwrap();
+        assert!(source.contains(&format!("const MAX_PDF_PAGES = {MAX_PDF_PAGES};")));
+        assert!(source.contains(&format!("const MAX_PDF_MIB = {MAX_PDF_MIB};")));
+    }
 
     #[test]
     fn decoding() {

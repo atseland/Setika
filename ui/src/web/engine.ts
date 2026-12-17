@@ -24,6 +24,7 @@ import {
   dropCopy,
   hideCopy,
   moveCopy,
+  replacedCopy,
   onStoreFailure,
   openTab,
   type Stored,
@@ -173,6 +174,8 @@ let copyFailing = false;
 let unconfirmed = false;
 /** Kopien under fanens nøkkel er ennå ikke flyttet til redningskopien, så den skal stå. */
 let unmoved = false;
+/** Flyttingen til redningskopien pågår. */
+let moving = false;
 
 /** Er noe ulagret i motoren nå (ikke bare i siste kopi), eller venter en kopi eleven ikke har tatt stilling til? */
 export const webDirty = () => dirty || rescued !== null;
@@ -196,8 +199,15 @@ export const webRescueDiscard = () => {
 
 /** Skriv kopien til lageret for denne fanen (`persist.ts`). Før lageret er klart, er det ingenting å skrive til. */
 function keep(copy: Snapshot) {
+  if (!tab) return;
+  // Kopien under fanens nøkkel er redningskopien til den er flyttet: prøv flyttingen igjen, så nye
+  // kopier ikke venter på at eleven svarer i dialogen (E89).
+  if (unmoved) {
+    if (rescued && !moving) moveToRescue(tab, rescued);
+    return;
+  }
   // Ulagret til lagringen er bekreftet, så et krasj før det ikke sletter kopien (F3).
-  if (tab && !unmoved) storeCopy(tab, unconfirmed ? { ...copy, dirty: true } : copy);
+  storeCopy(tab, unconfirmed ? { ...copy, dirty: true } : copy);
 }
 
 /** Siden har en lagring som ikke er bekreftet, eller ikke lenger. */
@@ -208,13 +218,14 @@ export function webUnconfirmed(value: boolean) {
 }
 
 let storeFailing = false;
-onStoreFailure((reason) => {
+function storeFailed(reason: unknown) {
   // Motoren regner videre; bare kopien i nettleseren mangler. Eleven får vite det én gang.
   if (storeFailing) return;
   storeFailing = true;
   console.warn("kunne ikke lagre kopien i nettleseren:", reason);
   warnUser(() => t("web.keep.writeFailed"));
-});
+}
+onStoreFailure(storeFailed);
 
 /** En forlatt kopi fra en fane som krasjet, slik grensesnittet viser den (`RecoveryDialog`). */
 export type OrphanInfo = {
@@ -432,12 +443,20 @@ function receive(from: Worker, message: FromWorker) {
 /** Flytt kopien til redningskopien. Går det ikke (fullt lager), står den der den er. */
 function moveToRescue(tab: string, copy: Snapshot) {
   unmoved = true;
+  moving = true;
   void moveCopy(tab, tab, copy, true, rescueReason).then(
     () => {
+      moving = false;
+      // Eleven kan ha forkastet kopien mens flyttingen pågikk.
+      if (!unmoved) return void dropCopy(tab, true).catch(console.warn);
       unmoved = false;
       if (latest) keep(latest);
     },
-    (reason) => console.warn("kunne ikke flytte kopien:", reason),
+    (reason) => {
+      moving = false;
+      // Prøves igjen ved neste kopi (`keep`); til da tas ingen nye kopier, og eleven får vite det.
+      storeFailed(reason);
+    },
   );
 }
 
@@ -464,16 +483,17 @@ let offered: Dropped | null = null;
 export const webOfferFile = (dropped: Dropped | null) => void (offered = dropped);
 
 /**
- * En worker stoppet før den var klar. Finnes ingen kopi, ble motoren aldri lastet: kallene som ventet,
- * får feilen, ingen nye workere startes, og eleven får beskjed én gang. Finnes kopien (motoren virket
- * og stoppet, og erstatteren lot seg ikke laste), svarer bare kallene som ventet, og neste kall
- * prøver igjen fra kopien, som før.
+ * En worker stoppet før den var klar. Har ingen motor virket i siden, ble motoren aldri lastet: kallene
+ * som ventet, får feilen, ingen nye workere startes, og eleven får beskjed én gang. Har en motor
+ * virket og stoppet, og erstatteren lot seg ikke laste, svarer bare kallene som ventet, og neste
+ * kall prøver igjen fra kopien (eller tomt, uten kopi), som før.
  */
 function notStarted() {
   const waiting = [...pending.values()];
   pending.clear();
-  // En kopi fra lageret (omlasting) betyr ikke at motoren har virket i denne siden.
-  if (latest && engineRan) {
+  // En kopi fra lageret (omlasting) betyr ikke at motoren har virket i denne siden. Etter Ny eller
+  // Åpne kan kopien mangle selv om motoren har virket; da starter neste forsøk tomt.
+  if (engineRan) {
     for (const { answer } of waiting) answer(NOT_RESTARTED, []);
     notRestarted = true;
     retry ??= setTimeout(() => {
@@ -538,6 +558,11 @@ export async function webCall(command: Command, args: string, listedThen: number
   if ((command === "open" && isDone(reply)) || (command === "new_document" && isOk(reply))) {
     documentFile = opened ?? null;
     copiedSinceReplaced = false;
+    // Kopien i minnet er også av det gamle: et stopp før neste kopi starter tomt, ikke fra det eleven
+    // la bort, og en ny bekreftelse skriver det ikke tilbake i lageret (rettingsrunden F3).
+    latest = null;
+    // Kopien i lageret er av dokumentet eleven la bort (E86 (2)); redningskopien står.
+    if (tab && !unmoved) replacedCopy(tab);
   }
   return reply;
 }

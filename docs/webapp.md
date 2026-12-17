@@ -72,7 +72,8 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   nettleserens lagringsdialog med navnet motoren foreslår, og siden skriver selv til filen eleven
   velger (`saveToFile` i `ui/src/web/engine.ts`). Motoren lagrer under filens navn (`save_name` i
   `call_file`), så det blir dokumentets navn og tittel. Senere Lagre og Ctrl+S skriver til samme fil
-  uten dialog (også uten endringer: dirty-flagget dekker ikke alt som lagres, se E36 (1) i `gjenstar.md`). Lagre som og «Lagre som kopi …» spør på nytt, og dialogen starter i
+  uten dialog. Uten endringer skrives samme bytes som sist, med samme `metadata.modified` (`write_to` i
+  `storage/host.rs`); på desktop hoppes skrivingen da helt over når filen på disken er lik. Lagre som og «Lagre som kopi …» spør på nytt, og dialogen starter i
   mappen filen dokumentet hører til ligger i (`startIn`; `id` utelates da, så den ikke går foran; forslag fra
   implementereren, ikke prøvd i en ekte nettleser). Åpne bruker `showOpenFilePicker`, og
   Ctrl+S skriver tilbake til den filen; nettleseren spør da først om lov til å skrive. Ny glemmer
@@ -151,7 +152,10 @@ nettleseren, blir dataene liggende og tilbys ved neste oppstart, rett i en dialo
 fristen for krasjkopier (1 dag, Q41).
 
 **Hva som huskes:** det motoren tar i kopien (`Snapshot`, 300 ms etter siste endring; lastes siden
-før det, er den siste endringen borte): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
+før det, er den siste endringen borte. Etter Ny og Åpne tas kopien med en gang, og kopien av det
+forrige dokumentet slettes; lastes siden før den nye er skrevet, starter den tom i stedet for å hente
+fram dokumentet eleven la bort (`replacedCopy`, markøren `setika.stale.<id>` fra `pagehide`, E86 (2)).
+Redningskopien røres ikke): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
 (`extras`, `Host::app_data_copy`), valgt oppgave og tittelen. Etter omlasting står alt som før, men
 dokumentet regnes som ulagret (unntatt når det er tomt: én oppgave med nytt navn, tomt dokumenthode og
 ingen innhold, `Host::forget_changes_if_blank`) og filhåndtaket er glemt, så Lagre spør hvor filen skal ligge. Angrehistorikken
@@ -163,6 +167,7 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 | Del | Rolle |
 |---|---|
 | `sessionStorage` `setika.tab` | Id-en til fanen. Overlever omlasting, deles ikke med andre faner, dør med fanen. |
+| `window.name` `setika-tab:<id>` | En fane åpnet med `window.open` arver `sessionStorage` (også id-en og `setika.left`), men ikke `window.name`. Har siden en `window.opener` og et annet navn, er den en ny fane og får ny id (E86 (1)). |
 | IndexedDB `setika-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
 | Web Lock `setika-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
 | `localStorage` `setika.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
@@ -232,8 +237,14 @@ til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slett
 2026-12-15: «en kræsj følges gjerne opp raskt i etterkant»); den regnes fra siste skrevne kopi, for
 krasjtidspunktet er ikke kjent. Dialogen (eller et varsel, når ingenting er igjen å tilby) sier hvor
 mange kopier som var for gamle og ble slettet. Høyst 5 tilbys om gangen (`MAX_ORPHANS`, forslag), de
-nyeste først; resten venter. Ingen grense på antall eller størrelse sletter noe, for kopien kan høre til
-en fane som lever; lageret kan derfor vokse i løpet av en dag (en kopi er høyst 32 MiB, filgrensen).
+nyeste først; resten venter. Ingen grense på antall sletter noe, for kopien kan høre til en fane som lever.
+Ingen størrelsesgrense sletter noe heller (E89, rettingsrunden): en skjult kopi (forkastet, eller
+gjenopprettet i en annen fane) kan være arbeidet til en fane nettleseren har lagt bort, og den skal
+ha det når den kommer tilbake. Lageret begrenses av alderen og nettleserens kvote; går en kopi ikke
+inn, får eleven `web.keep.writeFailed` én gang og arbeider videre i motoren (implementererens valg).
+
+Lot kopien som ikke kunne bygges opp, seg ikke flytte til redningskopien (fullt lager), står den under
+fanens nøkkel; eleven får `web.keep.writeFailed`, og flyttingen prøves igjen ved hver ny kopi (E89).
 
 **Prøvd** (`e2e/web-lagring.test.mjs`, Chromium og WebKit): omlasting gir dokument, appvalg,
 perspektiv og verktøybibliotek; gjenoppretting henter appvalg og visning; en side som kommer tilbake
@@ -306,9 +317,13 @@ JPEG-bytene lagres slik de er.
   WKWebView: 9 A4-sider på 1,3 til 1,8 s, 5,5 MB (tette sider med kode 550 til 650 kB, en side med graf
   330 kB, en side med brøk, rot, graf og bilde 180 kB). **[kjørt]** i Chromium: 5 sider, 0,6 MB.
   Lavere kvalitet sparte bare 2 til 15 % i WKWebView.
-- **Grenser:** høyst 100 sider og 40 MB, med feilkoden `export.pdfTooLarge`. Et bilde som ikke er
-  JPEG, gir `export.badPageImage`. En side som ikke lot seg tegne (et lerret uten annet enn
-  bakgrunnen), stopper hele eksporten med `export.blankPage`. **[kjørt]** i WKWebView: kaster `drawImage`,
+- **Grenser:** høyst 100 sider og 40 MB, med feilkoden `export.pdfTooLarge`. Grensene eies av motoren;
+  `pageImages.ts` sjekker de samme tallene før sidene tegnes og etter hvert bilde, så en for lang
+  besvarelse stoppes med en gang i stedet for etter at alle sidene er tegnet (E87 (1); en test i
+  `render/export.rs` holder tallene like). Et bilde som ikke er en hel JPEG (rammehode, bildedata og
+  slutt), gir `export.badPageImage` (E87 (2)). En side som ikke lot seg tegne (et lerret uten annet enn
+  bakgrunnen), eller der et bilde eller lerret med innhold på siden står tomt på sidebildet (E87 (3)),
+  stopper hele eksporten med `export.blankPage`. **[kjørt]** i WKWebView: kaster `drawImage`,
   kommer meldingen og ingen fil. 40 MB nås ved rundt 65 tette sider i WebKit, altså før
   sidegrensen.
 - **WebKit:** biblioteket tegner siden én gang til per innebygd bilde og lot en grå linje stå øverst;

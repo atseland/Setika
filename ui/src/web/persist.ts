@@ -30,6 +30,13 @@ const TAB_KEY = "setika.tab";
 /** I `sessionStorage`: historikkens lengde og stien da siden sist ble forlatt. */
 const LEFT_KEY = "setika.left";
 const CLOSED_PREFIX = "setika.closed.";
+/**
+ * `setika.stale.<id>`: siden ble forlatt etter Ny eller Åpne før kopien av det nye dokumentet var
+ * skrevet, så kopien som ligger, er av dokumentet eleven la bort (E86 (2)).
+ */
+const STALE_PREFIX = "setika.stale.";
+/** `window.name` i en fane appen har gitt id: følger fanen gjennom omlasting, men ikke til en ny fane. */
+const NAME_PREFIX = "setika-tab:";
 const LOCK_PREFIX = "setika-tab-";
 /** `setika.hidden.<nøkkel>`: `savedAt` til versjonen av en forlatt kopi som ikke skal tilbys mer. */
 const HIDDEN_PREFIX = "setika.hidden.";
@@ -48,6 +55,9 @@ export type Stored = {
   reason?: string;
   savedAt: number;
   bytes: number;
+  /** Teller for når kopien ble laget i denne siden (sammenlignes med `replacedAt`; en teller, ikke klokka,
+   *  så to hendelser aldri får samme verdi i nettlesere med grov tidsoppløsning). */
+  made?: number;
 };
 
 export type Opened = {
@@ -125,6 +135,7 @@ async function drop(tab: string) {
   await remove(keysOf(tab));
   unmark(tab);
   unhide(tab);
+  unstale(tab);
 }
 
 /** Ikke tilby denne kopien igjen. Selve kopien røres ikke (F11). */
@@ -137,9 +148,28 @@ export function hideCopy(orphan: Stored) {
 }
 
 /** Er denne versjonen av kopien skjult? En nyere fra fanen den tilhører, er det ikke. */
-function hidden(record: Stored): boolean {
+const hidden = (record: Stored): boolean => hiddenAt(record.key) === String(record.savedAt);
+
+function hiddenAt(key: string): string | null {
   try {
-    return localStorage.getItem(HIDDEN_PREFIX + record.key) === String(record.savedAt);
+    return localStorage.getItem(HIDDEN_PREFIX + key);
+  } catch {
+    return null;
+  }
+}
+
+function unstale(tab: string) {
+  try {
+    localStorage.removeItem(STALE_PREFIX + tab);
+  } catch {
+    // Markøren gjelder en kopi som er borte.
+  }
+}
+
+/** Ble siden forlatt mens kopien var av dokumentet før Ny eller Åpne? */
+function stale(tab: string): boolean {
+  try {
+    return localStorage.getItem(STALE_PREFIX + tab) !== null;
   } catch {
     return false;
   }
@@ -159,7 +189,11 @@ const newTab = () => crypto.randomUUID();
 
 function sessionTab(): string | null {
   try {
-    return sessionStorage.getItem(TAB_KEY);
+    const tab = sessionStorage.getItem(TAB_KEY);
+    // En fane åpnet med `window.open` arver `sessionStorage`, også id-en og `setika.left`, men ikke
+    // `window.name` (E86 (1)). Den er en ny fane.
+    if (tab !== null && window.opener != null && window.name !== NAME_PREFIX + tab) return null;
+    return tab;
   } catch {
     return null;
   }
@@ -168,6 +202,7 @@ function sessionTab(): string | null {
 function rememberTab(tab: string) {
   try {
     sessionStorage.setItem(TAB_KEY, tab);
+    window.name = NAME_PREFIX + tab;
   } catch {
     // Uten sessionStorage får hver omlasting en ny id, og kopien tilbys som gjenoppretting.
   }
@@ -290,6 +325,12 @@ export async function openTab(): Promise<Opened> {
       if (closedAt(tab) === null || reloaded() || discarded() || sameAddressAgain(tab)) {
         resumed = await read(tab);
         unhide(tab);
+        if (stale(tab)) {
+          // Kopien er av dokumentet før Ny eller Åpne: ikke hent det fram igjen.
+          await remove([tab]);
+          resumed = resumed.filter((record) => record.rescue);
+          unstale(tab);
+        }
       } else await drop(tab);
     }
   }
@@ -306,6 +347,7 @@ export async function openTab(): Promise<Opened> {
   // rekker. Kommer siden tilbake fra hurtigbufferen, lever den igjen.
   addEventListener("pagehide", (event) => {
     leave();
+    if (staleCopy) markStale(mine);
     if (!event.persisted && !mark(mine, true)) void remove(keysOf(mine)).catch(console.warn);
   });
   addEventListener("pageshow", (event) => {
@@ -374,6 +416,32 @@ async function sweep(me: string): Promise<{ orphans: Stored[]; removed: number }
 
 const waiting = new Map<string, Stored>();
 let writing = false;
+/** Er kopien under fanens nøkkel av dokumentet før siste Ny eller Åpne (`replacedCopy`)? */
+let staleCopy = false;
+/** Når dokumentet sist ble byttet; en kopi skrevet før det, er av det gamle. */
+let replacedAt = 0;
+/** Økes for hver kopi og hvert dokumentbytte. */
+let clock = 0;
+
+function markStale(tab: string) {
+  try {
+    localStorage.setItem(STALE_PREFIX + tab, "1");
+  } catch {
+    // Fullt lager: kopien ble slettet da dokumentet ble byttet, så langt nettleseren rakk.
+  }
+}
+
+/**
+ * Dokumentet i fanen er byttet (Ny, Åpne): kopien under fanens nøkkel er av det gamle, og slettes. Til
+ * kopien av det nye er skrevet, merker `pagehide` den som gammel, så en omlasting ikke henter fram
+ * det eleven la bort (E86 (2)).
+ */
+export function replacedCopy(tab: string) {
+  staleCopy = true;
+  replacedAt = ++clock;
+  waiting.delete(tab);
+  void remove([tab]).catch(console.warn);
+}
 let failure: (reason: unknown) => void = () => {};
 /** `handler` kalles når en kopi ikke lot seg skrive (f.eks. fullt lager). */
 export const onStoreFailure = (handler: (reason: unknown) => void) => void (failure = handler);
@@ -389,6 +457,7 @@ export function storeCopy(tab: string, copy: Snapshot, rescue = false, reason?: 
 }
 
 const stored = (tab: string, copy: Snapshot, rescue: boolean, reason?: string): Stored => ({
+  made: ++clock,
   key: rescue ? `${tab}/rescue` : tab,
   tab,
   rescue,
@@ -433,6 +502,10 @@ async function drain() {
       waiting.delete(key);
       try {
         await put(record);
+        if (!record.rescue && (record.made ?? 0) > replacedAt) {
+          staleCopy = false;
+          unstale(record.tab);
+        }
       } catch (reason) {
         failure(reason);
       }
@@ -457,5 +530,8 @@ export async function dropCopy(tab: string, rescue: boolean) {
 export async function adoptCopy(tab: string, orphan: Stored) {
   waiting.delete(tab);
   await put(stored(tab, orphan.copy, false));
+  // Kopien under fanens nøkkel er nå av dokumentet eleven gjenopprettet.
+  staleCopy = false;
+  unstale(tab);
   hideCopy(orphan);
 }

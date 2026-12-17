@@ -78,7 +78,16 @@ impl Job {
     /// Webviewen er ferdig: send det den skrev ut (eller feilen). Mappen slettes med jobben.
     fn finish(self, outcome: Result<(), Message>) {
         let printed = outcome.and_then(|()| {
-            std::fs::read(&self.path).map_err(|e| msg!("export.pdfFailed", text = e.to_string()))
+            #[cfg_attr(
+                not(target_os = "linux"),
+                expect(unused_mut, reason = "bare Linux retter datoene")
+            )]
+            let mut bytes = std::fs::read(&self.path)
+                .map_err(|e| msg!("export.pdfFailed", text = e.to_string()))?;
+            // WebKitGTK skriver feil tidssone inn i datoene (E73 (2)).
+            #[cfg(target_os = "linux")]
+            stamp_dates(&mut bytes, std::time::SystemTime::now());
+            Ok(bytes)
         });
         let _ = self.reply.send(printed);
     }
@@ -328,7 +337,11 @@ mod webkitgtk {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use gtk::{PageOrientation, PageSetup, PaperSize, PrintSettings, Unit, glib};
+    use std::time::Duration;
+
+    use gtk::glib::prelude::ObjectExt;
+    use gtk::prelude::RecentManagerExt;
+    use gtk::{PageOrientation, PageSetup, PaperSize, PrintSettings, RecentManager, Unit, glib};
     use setika_api::msg;
     use webkit2gtk::{PrintOperation, PrintOperationExt};
 
@@ -360,17 +373,141 @@ mod webkitgtk {
         // `failed` følges alltid av `finished` (noen ganger to): den første som kommer, tar jobben.
         let job = Rc::new(RefCell::new(Some(job)));
         let failing = Rc::clone(&job);
+        let failed_uri = uri.clone();
         operation.connect_failed(move |_, error| {
             if let Some(job) = failing.take() {
+                forget_in_recent(failed_uri.clone());
                 job.failed(msg!("export.pdfFailed", text = error.to_string()));
             }
         });
         operation.connect_finished(move |_| {
             if let Some(job) = job.take() {
+                forget_in_recent(uri.clone());
                 job.finish(Ok(()));
             }
         });
         operation.print();
+    }
+
+    /// Så lenge vi ser etter utskriftsfila i «Nylige filer».
+    const RECENT_WATCH: Duration = Duration::from_secs(60);
+
+    /// GTK legger fila en utskrift går til, i brukerens «Nylige filer», og gjør det etter at
+    /// utskriften er ferdig (E73 (1)). Fila er midlertidig og slettes med jobben, så oppføringen
+    /// fjernes når den dukker opp, i høyst [`RECENT_WATCH`].
+    fn forget_in_recent(uri: glib::GString) {
+        let Some(manager) = RecentManager::default() else { return };
+        let _ = manager.remove_item(&uri);
+        let handler = manager.connect_changed(move |manager| {
+            if manager.has_item(&uri) {
+                let _ = manager.remove_item(&uri);
+            }
+        });
+        let watched = manager.clone();
+        glib::timeout_add_local_once(RECENT_WATCH, move || watched.disconnect(handler));
+    }
+}
+
+/// Sett `/CreationDate` og `/ModDate` i PDF-ens informasjonsordbok til `now` (UTC). WebKitGTK 2.52
+/// regner tidssonen som sekunder ganger 60 (`WebPrintOperationGtk.cpp`, `skiaDateTimeNow`), så
+/// datoen blir timer feil (E73 (2)); innholdet er riktig. Den nye verdien har samme lengde som den
+/// gamle, så tabellen over objektenes plassering i fila stemmer fortsatt: kortere verdier fylles ut
+/// med linjeskift etter `\`, som PDF-lesere hopper over i en streng. En verdi som ikke kan byttes
+/// slik, blir stående.
+#[cfg_attr(
+    not(target_os = "linux"),
+    cfg_attr(not(test), expect(dead_code, reason = "brukes bare på Linux"))
+)]
+fn stamp_dates(pdf: &mut [u8], now: std::time::SystemTime) {
+    let seconds = now.duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs());
+    let (days, rest) = (seconds / 86_400, seconds % 86_400);
+    let (year, month, day) = civil_from_days(days);
+    let stamp = format!(
+        "D:{year:04}{month:02}{day:02}{:02}{:02}{:02}",
+        rest / 3600,
+        rest % 3600 / 60,
+        rest % 60
+    );
+    for key in [&b"/CreationDate"[..], b"/ModDate"] {
+        let Some(at) = pdf.windows(key.len()).position(|window| window == key) else { continue };
+        let after = at + key.len();
+        let Some(open) = pdf[after..].iter().position(|&b| b == b'(').map(|i| after + i + 1) else {
+            continue;
+        };
+        // Bare mellomrom mellom nøkkelen og strengen.
+        if pdf[after..open - 1].iter().any(|b| !b.is_ascii_whitespace()) {
+            continue;
+        }
+        let Some(close) = pdf[open..].iter().position(|&b| b == b')').map(|i| open + i) else {
+            continue;
+        };
+        let length = close - open;
+        // «+00'00» (22 tegn) eller «+00'00'» (23); resten fylles med «\\\n» (to byte).
+        let Some(base) =
+            [22, 23].into_iter().find(|base| length >= *base && (length - base) % 2 == 0)
+        else {
+            continue;
+        };
+        let mut value = format!("{stamp}+00'00");
+        if base == 23 {
+            value.push('\'');
+        }
+        value.push_str(&"\\\n".repeat((length - base) / 2));
+        pdf[open..close].copy_from_slice(value.as_bytes());
+    }
+}
+
+#[cfg_attr(
+    not(target_os = "linux"),
+    cfg_attr(not(test), expect(dead_code, reason = "brukes bare på Linux"))
+)]
+/// År, måned og dag for et antall dager etter 1970-01-01 (Howard Hinnants `civil_from_days`).
+fn civil_from_days(days: u64) -> (u64, u64, u64) {
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z % 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    (year, month, day)
+}
+
+#[cfg(test)]
+mod dates {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use super::*;
+
+    #[test]
+    fn the_dates_get_the_time_of_the_print_without_moving_anything() {
+        // 2026-12-15 13:04:05 UTC.
+        let now = UNIX_EPOCH + Duration::from_secs(1_797_339_845);
+        assert_eq!(civil_from_days(20_802), (2026, 12, 15));
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(11_016), (2000, 2, 29));
+        for (old, new) in [
+            // Slik WebKitGTK skriver den med norsk vintertid: lengre enn vanlig.
+            ("D:20261214060405+60'00'", "D:20261215130405+00'00'"),
+            ("D:20261214060405+3600'00'", "D:20261215130405+00'00'\\\n"),
+            ("D:20261214060405+120'00'", "D:20261215130405+00'00\\\n"),
+        ] {
+            let pdf = format!(
+                "%PDF-1.4\n1 0 obj\n<</Producer (Skia/PDF) /CreationDate ({old}) /ModDate ({old})>>\nendobj\n"
+            );
+            let mut bytes = pdf.clone().into_bytes();
+            stamp_dates(&mut bytes, now);
+            assert_eq!(bytes.len(), pdf.len());
+            assert_eq!(String::from_utf8(bytes).unwrap(), pdf.replace(old, new), "{old}");
+        }
+        // Uten datoer, eller med noe annet enn en streng, røres ingenting.
+        for pdf in [&b"%PDF-1.4\n<</Producer (Skia/PDF)>>"[..], b"<</CreationDate 5 0 R>> (x)"] {
+            let mut bytes = pdf.to_vec();
+            stamp_dates(&mut bytes, now);
+            assert_eq!(bytes, pdf);
+        }
     }
 }
 

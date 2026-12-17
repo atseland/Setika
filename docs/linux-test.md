@@ -6,7 +6,7 @@ fra en kopi av arbeidstreet.
 
 ## Kjøre
 `sh ui/e2e-app/linux/kjor.sh [e2e-app/<fil>.test.mjs …]` fra macen. Uten filer kjøres alle i `e2e-app/`
-(ca. halvannet minutt uten bygget). Skriptet kopierer sporede og
+(ca. halvannet minutt uten bygget). Skriptet speiler sporede og
 nye filer (også ucommittede endringer) til `~/.local/share/setika-linux-test/repo` på hermes, bygger
 UI-et og appen med `custom-protocol,e2e-webdriver` (debug, `e2e-app/bygg.sh`; første bygg 3,5 min,
 senere bygg er inkrementelle) og kjører testene. Loggen lagres i `<git-common-dir>/linux-e2e/`.
@@ -100,5 +100,9 @@ i kopien på hermes når `#[cfg(target_os = "linux")]` endres.
 
 ## Opprydding
 Etter hver kjøring finnes ingen prosesser eller sockets igjen (kontrollert med `pgrep` og `ls /run/user/1000`).
-Kopien på hermes får nye og endrede filer, men filer som er slettet her, blir liggende der (`rsync` uten
-`--delete`); en glemt feilsøkingsfil i `ui/` kan da stoppe bygget i formatsjekken.
+Kopien på hermes speiler arbeidstreet (`rsync --delete`): filer som ikke finnes her, også rester fra et
+annet spor som kjørte fra samme mappe, fjernes. Det `.gitignore` utelater (`target/`, `node_modules/`,
+`dist/`), blir stående, så bygget forblir inkrementelt. Før speilingen sjekker `ui/e2e-app/linux/mappe.sh` at
+målmappen er en ekte mappe under hjemmemappen uten symbolske lenker på veien; ellers stopper
+kjøringen før noe slettes. Mappen er delt mellom alle worktrees: én kjøring
+om gangen.

@@ -26,6 +26,10 @@ def record(name, license_id, directory, source):
             files = [root / "atoi_simd.txt"]
         elif project == "alloc-stdlib":
             files = [root / "rust-alloc-no-stdlib.txt"]
+        elif project.startswith("dlopen2"):
+            files = [root / "dlopen2.txt"]
+        elif project == "libappindicator-sys":
+            files = [root / f"libappindicator-rs-{n}.txt" for n in ("Apache-2.0", "MIT")]
         elif project.startswith(("objc2", "block2", "dispatch2")):
             files = [root / "objc2.txt"]
         else:
@@ -45,7 +49,8 @@ def cargo(*args):
 
 
 visited=set()
-for target in ["aarch64-apple-darwin","x86_64-apple-darwin","x86_64-pc-windows-msvc"]:
+for target in ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc",
+               "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]:
     data = json.loads(cargo("metadata", "--locked", "--format-version=1", "--filter-platform", target))
     packages = {p["id"]: p for p in data["packages"]}
     nodes = {n["id"]: n for n in data["resolve"]["nodes"]}

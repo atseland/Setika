@@ -5,7 +5,8 @@
 //!
 //! Skallet holder stien, og grensesnittet åpner den med samme flyt som Fil > Åpne (`ui/src/document/files.ts`,
 //! `replacing`): først spørsmålet om ulagrede endringer, så `open` i motoren med eksamensreglene og
-//! kontrollene av format og versjon i `Host::open`. Er fila alt åpen, hentes bare vinduet fram.
+//! kontrollene av format og versjon i `Host::open`. Er fila alt åpen, eller er det fila arbeidet
+//! som nettopp ble gjenopprettet, kom fra ([`waiting_for`]), hentes bare vinduet fram.
 //! Stien går aldri gjennom grensesnittet, så `open` godtar fortsatt bare stier fra filvelgeren og
 //! listen over nylig brukte.
 
@@ -52,6 +53,14 @@ impl Launched {
     pub(crate) fn take(&self) -> Option<PathBuf> {
         lock_plain(&self.0).take()
     }
+}
+
+/// Venter en fil som skal åpnes, når dokumentet i `host` er det som er åpent? Fila dokumentet hører
+/// til, glemmes, også når arbeidet er gjenopprettet fra sikkerhetskopien og ikke lagret: et
+/// dobbeltklikk på den fila er veien tilbake til arbeidet, og «Ikke lagre» i spørsmålet før byttet
+/// ville slettet både det og kopien (E38 (21)). En annen fil venter, også etter «Gjenopprett» (E38 (22)).
+pub(crate) fn waiting_for(launched: &Launched, host: &Host) -> bool {
+    launched.waiting(host.document_file())
 }
 
 /// Det første som er et Setika-dokument (samme endelse som filvelgeren i Fil > Åpne). Flere filer
@@ -194,6 +203,35 @@ mod tests {
         assert_eq!(launched.take(), None, "glemt");
         let launched = Launched::new(Some(other.clone()));
         assert!(launched.waiting(Some(&path)));
+        assert_eq!(launched.take(), Some(other));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    // E38 (21), (22): etter «Gjenopprett» hentes bare vinduet fram når fila er den arbeidet kom
+    // fra; en annen fil åpnes som ellers.
+    #[test]
+    fn after_recovery_only_another_file_is_opened() {
+        let dir = folder("recovered");
+        let data = dir.join("data");
+        let path = dir.join("Ola.setika");
+        let mut crashed = Host::new(Some(data.clone()));
+        crashed.session.cas_eval(1, "a = 1", setika_api::CasMode::Exact);
+        crashed.save_to(path.clone()).unwrap();
+        crashed.session.cas_eval(2, "b = 2", setika_api::CasMode::Exact);
+        crashed.autosave().unwrap();
+        drop(crashed);
+        let other = dir.join("Kari.setika");
+        fs::copy(&path, &other).unwrap();
+
+        let mut host = Host::new(Some(data));
+        assert!(host.recoverable().is_some());
+        host.recover(true).unwrap();
+        assert_eq!(host.path(), None, "gjenopprettet arbeid har ingen fil ennå");
+        let launched = Launched::new(Some(dir.join(".").join("Ola.setika")));
+        assert!(!waiting_for(&launched, &host));
+        assert_eq!(launched.take(), None, "glemt");
+        let launched = Launched::new(Some(other.clone()));
+        assert!(waiting_for(&launched, &host));
         assert_eq!(launched.take(), Some(other));
         let _ = fs::remove_dir_all(dir);
     }

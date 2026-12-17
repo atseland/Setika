@@ -61,13 +61,16 @@ function snapshot() {
   }
 }
 
+/** Kommandoer som bytter dokumentet: kopien tas med en gang, så den gamle ikke står lenge (E86 (2)). */
+const REPLACING = ["open", "new_document"];
+
 /** Ta en ny kopi litt etter at innholdet eller «ulagret» har endret seg. */
-function watch(running: Engine) {
+function watch(running: Engine, command: string) {
   const now = running.state();
   if (now === lastState) return;
   lastState = now;
   clearTimeout(timer);
-  timer = setTimeout(snapshot, SNAPSHOT_DELAY_MS);
+  timer = setTimeout(snapshot, REPLACING.includes(command) ? 0 : SNAPSHOT_DELAY_MS);
 }
 
 /** Det siden følger etter hvert kall: om noe er ulagret, og id-en neste oppgave får. */
@@ -110,7 +113,7 @@ function run(message: ToWorker) {
       const reply = running.call(message.command, message.args);
       post({ type: "reply", id: message.id, reply, files: [], ...after(running) });
     }
-    watch(running);
+    watch(running, message.command);
   } catch (reason) {
     // En panic i WebAssembly stopper hele instansen; den kan ikke brukes videre.
     crashed(reason);

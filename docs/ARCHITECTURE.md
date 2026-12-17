@@ -900,8 +900,13 @@ så lagring, angring og navnebytte følger med.
   når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
   (`setika_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
   blir liggende til neste oppstart. Dermed kan to økter mot samme datamappe aldri tilby eller slette
-  hverandres kopi. Filsystemer uten låser (noen nettverksmapper) kan ikke skille levende fra foreldreløs;
-  da regnes alle kopier som foreldreløse.
+  hverandres kopi. På filsystemer uten låser (noen nettverksmapper) er en kopi foreldreløs bare når
+  prosessen med PID-en i navnet bevislig er borte på denne maskinen, og det samme gjelder en kopi uten
+  låsfil (`takeable`, `orphans`). En økt på en annen maskin mot samme mappe kan ikke sjekkes slik.
+  En kopi som ikke kan overtas, blir liggende som `autosave-<id>.setika` i datamappen (`app_data_dir`:
+  `~/Library/Application Support/no.setika.desktop/` på macOS, `%APPDATA%\no.setika.desktop\` på Windows,
+  `~/.local/share/no.setika.desktop/` på Linux) og kan åpnes som en vanlig fil; den slettes aldri uten at
+  brukeren har svart.
 - **Gjenopprettet dokument husker mappen** (forslag fra implementereren, W18 / T1-C-3): kopien har
   feltet `recoveredFrom` (stien til fila dokumentet hadde, i `metadata`; bare i sikkerhetskopien).
   Etter «Gjenopprett» har dokumentet fortsatt ingen fil (`Host::path` er `None`), så Ctrl+S

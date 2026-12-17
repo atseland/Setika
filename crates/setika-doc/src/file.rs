@@ -150,7 +150,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
             Head { format: None }
         }
     };
-    // Bare gjeldende hovedversjon leses; eldre og nyere avvises her.
+    // Gjeldende versjon og nyere underversjoner leses; eldre og nyere hovedversjoner avvises her.
     format_version(head.format.as_ref())?;
     let mut document: Document = serde_json::from_slice(&json)?;
     read_python(bytes, &mut document)?;
@@ -241,9 +241,10 @@ fn format_version(format: Option<&Value>) -> Result<FormatVersion, DocError> {
     if found.major > FormatVersion::CURRENT.major {
         return Err(DocError::NewerVersion { found });
     }
-    // Eldre filer leses ikke: formatene 2.0 og 3.0 kom før utgivelsen, så det finnes ingen å ta
-    // vare på (brukerens valg 2026-12-10, docs/besvarelse.md P2).
-    if found.major < FormatVersion::CURRENT.major {
+    // Eldre filer leses ikke, heller ikke en eldre underversjon: alle kom før utgivelsen, så det
+    // finnes ingen å ta vare på (brukerens valg 2026-12-10, docs/besvarelse.md P2), og en eldre
+    // underversjon kan bety noe annet (i 3.6 var Python-programmet ikke et kart; E60 F7).
+    if (found.major, found.minor) < (FormatVersion::CURRENT.major, FormatVersion::CURRENT.minor) {
         return Err(DocError::Invalid(msg!("file.formatTooOld", found = found.to_string())));
     }
     Ok(found)

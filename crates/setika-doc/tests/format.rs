@@ -293,7 +293,7 @@ fn single(task: Task) -> Document {
 
 /// JSON-en til et 3.0-dokument med én oppgave med innholdet `task`.
 fn one_task(task: Value) -> Value {
-    json!({"format": {"major": 3}, "tasks": [task]})
+    json!({"format": FormatVersion::CURRENT, "tasks": [task]})
 }
 
 #[test]
@@ -396,7 +396,7 @@ fn corrupted_files_give_errors() {
     }
 
     // Skadet innhold i et ellers lesbart arkiv.
-    let json = br#"{"format":{"major": 3}}"#;
+    let json = &serde_json::to_vec(&json!({"format": FormatVersion::CURRENT})).unwrap()[..];
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     zip.start_file("document.json", stored).unwrap();
@@ -421,7 +421,7 @@ fn bad_contents_give_errors() {
 
     let wrong_type = one_task(json!({"plane": {"objects": 5}}));
     assert!(matches!(from_bytes(&file_with(&wrong_type)), Err(DocError::Json(_))));
-    let wrong_type = json!({"format": {"major": 3}, "tasks": {"plane": {}}});
+    let wrong_type = json!({"format": FormatVersion::CURRENT, "tasks": {"plane": {}}});
     assert!(matches!(from_bytes(&file_with(&wrong_type)), Err(DocError::Json(_))));
 
     assert!(matches!(load("/finnes/ikke.setika"), Err(DocError::Io { .. })));
@@ -517,7 +517,7 @@ fn missing_fields_get_defaults() {
     assert_eq!(document.settings, Settings::default());
     assert_eq!(document.header, Header::default());
     // Uten oppgaver er listen tom; appen gir dokumentet en oppgave.
-    let empty = from_bytes(&file_with(&json!({"format": {"major": 3}}))).unwrap();
+    let empty = from_bytes(&file_with(&json!({"format": FormatVersion::CURRENT}))).unwrap();
     assert!(empty.tasks.is_empty());
 }
 
@@ -531,6 +531,16 @@ fn older_versions_are_refused() {
         assert!(matches!(error, DocError::Invalid(_)), "{error:?}");
         assert!(error.to_string().contains(&format!("{major}.3")), "{error}");
     }
+    // En eldre underversjon kan bety noe annet: i 3.6 var `python` ett program, ikke et kart fra
+    // bokstav, og koden ville forsvunnet ved neste lagring (E60 F7).
+    let current = FormatVersion::CURRENT;
+    for minor in [0, 6, 7, current.minor - 1] {
+        let old = json!({"format": {"major": current.major, "minor": minor}, "tasks": [{}]});
+        let error = from_bytes(&file_with(&old)).unwrap_err();
+        assert!(error.to_string().contains("leses ikke lenger"), "3.{minor}: {error}");
+    }
+    let no_minor = json!({"format": {"major": current.major}, "tasks": [{}]});
+    assert!(from_bytes(&file_with(&no_minor)).is_err(), "uten underversjon er den 0");
     let two = json!({"format": {"major": 2, "minor": 0}, "plane": {"objects": []}});
     let error = from_bytes(&file_with(&two)).unwrap_err();
     assert!(error.to_string().contains("leses ikke lenger"), "{error}");
@@ -569,13 +579,13 @@ fn tasks_keep_their_order_names_and_own_content() {
 fn too_many_tasks_are_refused() {
     let many = Document { tasks: vec![Task::default(); MAX_TASKS + 1], ..Document::default() };
     assert!(matches!(to_bytes(&many), Err(DocError::TooLarge(_))));
-    let value = json!({"format": {"major": 3}, "tasks": vec![json!({}); MAX_TASKS + 1]});
+    let value = json!({"format": FormatVersion::CURRENT, "tasks": vec![json!({}); MAX_TASKS + 1]});
     assert!(matches!(from_bytes(&file_with(&value)), Err(DocError::Json(_))));
 }
 
 /// Kodene i feilen fra å lese `task` som eneste oppgave.
 fn refusal(task: Value) -> DocError {
-    from_bytes(&file_with(&json!({"format": {"major": 3, "minor": 1}, "tasks": [task]})))
+    from_bytes(&file_with(&json!({"format": FormatVersion::CURRENT, "tasks": [task]})))
         .expect_err("avvist")
 }
 
@@ -583,7 +593,7 @@ fn refusal(task: Value) -> DocError {
 fn a_header_that_is_too_long_is_refused_on_open_and_on_save() {
     let long = "x".repeat(MAX_HEADER_CHARS + 1);
     let file =
-        json!({"format": {"major": 3, "minor": 3}, "header": {"subject": long}, "tasks": [{}]});
+        json!({"format": FormatVersion::CURRENT, "header": {"subject": long}, "tasks": [{}]});
     let error = from_bytes(&file_with(&file)).expect_err("avvist");
     assert!(matches!(&error, DocError::TooLarge(m) if m.is("file.headerTooLong")), "{error:?}");
     let mut bad = Document { tasks: vec![Task::default()], ..Document::default() };
@@ -613,7 +623,7 @@ fn answers_that_could_not_be_saved_again_are_refused_on_open() {
     assert!(matches!(to_bytes(&bad), Err(DocError::Invalid(_))));
     // Et utsnitt er bare et valg av visning: under en ugyldig nøkkel droppes det.
     let view = json!({"xmin": -1.0, "xmax": 1.0, "ymin": -1.0, "ymax": 1.0});
-    let file = json!({"format": {"major": 3, "minor": 1}, "tasks": [{"figures": {"": view, "b": view, "B": view, "bb": view}}]});
+    let file = json!({"format": FormatVersion::CURRENT, "tasks": [{"figures": {"": view, "b": view, "B": view, "bb": view}}]});
     let read = from_bytes(&file_with(&file)).unwrap();
     assert_eq!(read.tasks[0].figures.keys().collect::<Vec<_>>(), ["", "b"]);
 }
