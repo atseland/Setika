@@ -133,10 +133,19 @@ pub(crate) fn expand_trig_sums(expr: &Expr) -> Result<Expr> {
     if let Expr::Call { name, args } = &rebuilt
         && let ("sin" | "cos", [arg]) = (name.as_str(), args.as_slice())
     {
+        // I gradmodus står vinkelen som `(x + 30)°`; hvert ledd får gradtegnet (E64 (4)).
+        let (inner, degrees) = match arg {
+            Expr::Unary { op: setika_expr::UnaryOp::Degree, expr } => (&**expr, true),
+            other => (other, false),
+        };
         let mut terms = Vec::new();
-        flatten(arg, true, &mut terms);
+        flatten(inner, true, &mut terms);
         if (2..=4).contains(&terms.len()) {
-            let parts: Vec<Expr> = terms.iter().map(Term::signed).collect();
+            let parts: Vec<Expr> = terms
+                .iter()
+                .map(Term::signed)
+                .map(|t| if degrees { Expr::unary(setika_expr::UnaryOp::Degree, t) } else { t })
+                .collect();
             return Ok(split(name == "sin", &parts));
         }
     }

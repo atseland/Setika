@@ -147,3 +147,11 @@ fn fifteen_degrees_has_root_values() {
     assert_eq!(degrees("sin(15)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
     assert_eq!(degrees("cos(75)"), ["equals sqrt(6)/4 - sqrt(2)/4"]);
 }
+
+/// E64 (4): `Utvid` deler opp sin og cos av en sum også i gradmodus.
+#[test]
+fn expand_splits_angle_sums_in_degrees() {
+    let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
+    assert_eq!(degrees("Utvid(sin(x + 30))"), ["equals cos(x)/2 + sqrt(3)*sin(x)/2"]);
+    assert_eq!(degrees("Utvid(cos(x - 45))"), ["equals sqrt(2)*cos(x)/2 + sqrt(2)*sin(x)/2"]);
+}
