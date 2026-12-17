@@ -123,6 +123,24 @@ fn flipping_goes_both_ways_and_is_one_undo_step() {
 }
 
 #[test]
+fn a_reference_alone_shows_the_form_its_row_shows() {
+    // Desimalsvar som standard, men rad 1 er byttet til eksakt: `$1` viser det eleven ser i rad 1.
+    let mut s = session(AnswerForm::Decimal);
+    row(&mut s, 1, "sqrt(2)");
+    s.cas_flip(1);
+    assert_eq!(row(&mut s, 2, "$1").result[0].value.text, "sqrt(2)");
+    // Og motsatt vei: eksakt som standard, rad 1 byttet til desimaltall.
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "sqrt(2)");
+    s.cas_flip(1);
+    assert_eq!(row(&mut s, 2, "$1").result[0].value.text, "1.414");
+    // Raden med `$1` kan selv byttes, og regnegrunnlaget er fortsatt eksakt.
+    s.cas_flip(2);
+    assert_eq!(s.cas_rows()[1].result[0].value.text, "sqrt(2)");
+    assert_eq!(row(&mut s, 3, "$1^2").result[0].value.text, "2");
+}
+
+#[test]
 fn a_number_only_row_has_nothing_to_show() {
     let mut s = session(AnswerForm::Exact);
     assert!(row(&mut s, 1, "sqrt(2) + 1").number_only);

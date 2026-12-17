@@ -30,12 +30,13 @@ pub fn with_vectors<R>(vectors: std::collections::BTreeSet<String>, f: impl FnOn
 }
 
 /// En vektor: skrevet som vektor (`[1, 2]`), et navn på en vektor, eller regning med dem som gir
-/// en vektor (`2u`, `u + v`, `-u`).
+/// en vektor (`2u`, `u/2`, `u + v`, `-u`).
 fn is_vector(e: &Expr) -> bool {
     match e {
         Expr::Symbol(name) => VECTORS.with(|v| v.borrow().contains(name)),
         Expr::Unary { op: UnaryOp::Neg, expr } => is_vector(expr),
         Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => is_vector(lhs) != is_vector(rhs),
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => is_vector(lhs) && !is_vector(rhs),
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
             is_vector(lhs) && is_vector(rhs)
         }
