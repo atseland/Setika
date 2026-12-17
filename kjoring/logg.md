@@ -362,3 +362,12 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 - PLs stikkprøver på grenen ga riktig svar: F1, F2 og F4, sirkel, ellipse, hyperbel, linje, folium, `Tangentvektor(r, C)` (var `cas.pointOperation` på main) og glider.
 - Fjernet fra gjenstar: E21, E34, E61, E88, E91, E95, E96, E99 og E104. Ført inn som mindre funn: E110 (søket etter punkter på implisitte kurver), E111 (radteksten følger ikke draing av `PunktPå`, fantes på main), E112 (kjeglesnitt i flyttall, fantes på main) og E113 (`Vinkel` i radianmodus).
 - Feilkodeteksten for `geo.implicitNoPointAtX` ble endret av vektor. Fila var rest sin, men rest er flettet, og PL godtar endringen.
+
+## 2026-12-17 11:07 PL: sporet smaa
+- Etter råd fra stedfortrederen startet PL sporet `smaa` for de mindre funnene som treffer vanlig bruk: E111, E113 og E108 (det siste bare hvis det er lite). Sporet fletter før sluttserien hvis det er ferdig når draing er det. Trenger det mer enn omtrent én time etter at draing er ferdig, går sluttserien uten det, og resten står i gjenstar. E109, E110 og E112 er kanttilfeller eller gjelder verktøy, og står i gjenstar (PLs valg).
+
+## 2026-12-17 11:09 PL: smaa får én linje i draings fil
+- E111: `move_point` i `session.rs` kaller `drag_point_within(…, units_per_px / 2.0)`, så geo kan avrunde `PunktPå`-parameteren innenfor en halv piksel, samme regel som `round_parameter`. draings gren rører ikke `move_point`. PLs valg: endringen godtas som egen commit, og smaa kjører nextest for setika-api med de differensielle testene etter at main er flettet inn.
+
+## 2026-12-17 11:14 PL: smaa får vinkelblokka i compute.rs
+- E113 er gjenskapt av smaa [kode]. Årsaken er at `compute.rs` bare setter inn navngitte vektorer (`angles::with_written_vectors`) i gradmodus. PLs valg: smaa får endre den ene blokka (rundt linje 283), som egen commit. draings endringer i fila ligger ikke der. Vilkårene er en test for at hurtigveien regner på nytt når `u` endres, og de differensielle testene. At `Vinkel(u, v)` nå gir eksakt π/2 i radianmodus, godtas, siden det samsvarer med gradmodus.
