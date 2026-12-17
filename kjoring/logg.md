@@ -419,3 +419,8 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
 - `a11y_speech` tar 22–28 s etter åpning i den store fila og føres som et nytt punkt.
 - Sporet rettet også en feil som fantes på main: etter panorering kunne en rad som søker i utsnittet (`x(A)`), vise et gammelt svar.
 - Review er startet.
+
+## 2026-12-17 11:53 PL: triage av review for `draing` (e06fd4d2)
+Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `session/object_dtos.rs` og kan gi en annen figur i release enn full utregning. Begge rettes (PLs valg):
+- D1 (vanlig bruk): et objekt som leser en regnearkcelle indirekte (`g(x) = 1/f(x)` med `f(x) = A1*x`), bygges ikke på nytt når cellen endres.
+- D2 (kanttilfelle, liten retting): ventemerket for en utsatt utregning blir stående når svaret blir det samme.
