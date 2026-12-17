@@ -25,11 +25,11 @@ pub(crate) fn value_text(value: f64) -> String {
     decimal_text(round_significant(value, 12))
 }
 
-/// Står `value` uavkortet i [`value_text`]? Samme regel som [`probability_exact`], med relativ
-/// toleranse for store tall.
+/// Står `value` uavkortet i [`value_text`]? Relativ toleranse 1e-12, så små tall som
+/// `1.23456·10^-13` ikke regnes som uavkortet; 0 står uavkortet.
 pub(crate) fn value_exact(value: f64) -> bool {
     let shown: f64 = value_text(value).replace("·10^", "e").parse().unwrap_or(f64::NAN);
-    (value - shown).abs() <= 1e-12 * value.abs().max(1.0)
+    (value - shown).abs() <= 1e-12 * value.abs()
 }
 
 /// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:

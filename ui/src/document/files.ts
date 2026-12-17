@@ -221,7 +221,10 @@ export async function downloadDocument() {
   }
 }
 
-/** Eleven har valgt å laste siden på nytt likevel; `beforeunload` spør da ikke (T31). */
+/**
+ * Eleven har valgt å laste siden på nytt likevel; `beforeunload` spør da ikke (T31). Unntaket
+ * gjelder én gang: `beforeunload` bruker det opp, og det oppheves om omlastingen ikke startet.
+ */
 let reloadChosen = false;
 
 /**
@@ -241,6 +244,8 @@ export async function reloadAnyway() {
   }
   reloadChosen = true;
   location.reload();
+  // Nettleseren sender `beforeunload` mens omlastingen starter; kom den ikke, gjelder unntaket ikke.
+  setTimeout(() => (reloadChosen = false), 0);
 }
 
 /** Kjør `action` nå, eller etter spørsmålet hvis noe ville gått tapt. */
@@ -406,7 +411,7 @@ export const [closeOffer, setCloseOffer] = createSignal(false);
 // Velger eleven «Last inn siden på nytt» i appens dialog, er kopien skrevet, og siden spør ikke (`reloadAnyway`).
 if (inWeb) {
   window.addEventListener("beforeunload", (event) => {
-    if (reloadChosen) return;
+    if (reloadChosen) return void (reloadChosen = false);
     if (!(webUnsaved() || hasUnsentEdits() || untrack(documentDirty))) return;
     if (!hasUnsentEdits() && webDownloaded()) return;
     event.preventDefault();

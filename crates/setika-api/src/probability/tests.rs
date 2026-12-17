@@ -412,6 +412,10 @@ fn equals_only_when_rounding_kept_the_value() {
     assert!(!super::probability_exact(1.0 / 1024.0 / 16.0));
     assert!(super::probability_exact(0.0));
     assert!(super::shows_exactly(0.125, 4) && !super::shows_exactly(1.0 / 3.0, 4));
+    // Et lite tall som rundes av, får `≈`, ikke `=`; 0 og et tall som står helt, får `=`.
+    assert_eq!(super::value_text(1.23456789e-13), "1.23457·10^-13");
+    assert!(!super::value_exact(1.23456789e-13));
+    assert!(super::value_exact(0.0) && super::value_exact(0.5) && super::value_exact(1e-13));
 }
 
 #[test]

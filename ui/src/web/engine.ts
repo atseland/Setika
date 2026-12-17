@@ -31,6 +31,7 @@ import {
   type Stored,
   storeCopy,
   storeFailures,
+  tabSurvivesReload,
 } from "./persist";
 import {
   ENGINE_NOT_RESTARTED,
@@ -300,12 +301,13 @@ export async function webDownloadDocument(): Promise<string | null> {
 
 /**
  * Ta en kopi av dokumentet nå og vent til den er skrevet i nettleseren, så en omlasting henter fram
- * alt (T31). `false` når kopien ikke kan stoles på: den lot seg ikke ta eller skrive, eller en kopi
- * en ny motor ikke fikk bygd opp, venter på eleven.
+ * alt (T31). `false` når kopien ikke kan stoles på: den lot seg ikke ta eller skrive, fanens id
+ * overlever ikke omlastingen, eller en kopi en ny motor ikke fikk bygd opp, venter på eleven.
  */
 export async function webCopyNow(): Promise<boolean> {
-  // En funksjon, så sjekken leses på nytt etter ventingen: en ny motor kan ha satt dem imens.
-  const trusted = () => tab !== "" && rescued === null && !unmoved;
+  // En funksjon, så sjekken leses på nytt etter ventingen: en ny motor kan ha satt dem imens. Uten
+  // fanens id etter omlastingen finner siden ikke kopien igjen.
+  const trusted = () => tab !== "" && tabSurvivesReload(tab) && rescued === null && !unmoved;
   if (!trusted()) return false;
   const failed = storeFailures();
   const { reply } = await send("web_copy", "{}");

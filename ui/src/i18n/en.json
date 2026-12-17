@@ -151,6 +151,7 @@
   "web.close.downloaded": "The browser has started downloading “{name}”.",
   "web.close.stay": "Keep working",
   "web.close.reload": "Reload the page",
+  "web.close.reloading": "Reloading …",
   "web.close.reloadFailed": "The page was not reloaded: the copy in the browser could not be stored. Download the document first.",
   "web.seb.noPrint": "Safe Exam Browser cannot print.",
   "replace.downloadTitle": "Was the file saved?",
