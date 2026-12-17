@@ -3,9 +3,9 @@
 //! `ui_snapshot` slipper å bygge, kode og sammenligne dem på nytt (E10).
 //!
 //! Et objekt bygges på nytt når det selv eller noe det bygger på (`parents`, i flere ledd) er
-//! endret, når det leser celler i regnearket, når fargen regnes ut (fargeregelen leser objekter
-//! som ikke er foreldre), når det venter på et symbolsk svar, og når det leter i søkeutsnittet og
-//! utsnittet er et annet. Alle bygges på
+//! endret, leser celler i regnearket eller leter i søkeutsnittet og utsnittet er et annet; når
+//! fargen regnes ut (fargeregelen leser objekter som ikke er foreldre); og når det venter på et
+//! symbolsk svar eller ventet sist. Alle bygges på
 //! nytt når et objekt er kommet til eller borte (et navn kan bety noe annet), og når valgene
 //! visningen skrives etter er andre ([`Key`]). Debug-bygg sammenligner hvert husket objekt
 //! med et nybygget ([`same_as_built`]), så e2e og testene fanger det som ikke er dekket.
@@ -18,7 +18,7 @@ use setika_geo::{Construction, GeoObject, ObjectId};
 
 use crate::ObjectDto;
 use crate::cas::engine::SymbolicCas;
-use crate::cas::rows::{Display, changed_since, reads_cells};
+use crate::cas::rows::{Display, changed_since, reads_cells, with_descendants};
 
 /// Det alle objektene skrives etter.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,9 +59,19 @@ impl ObjectDtos {
             self.built.clear();
             self.key = Some((key, display.clone()));
         }
-        let changed = changed.unwrap_or_default();
+        let mut changed = changed.unwrap_or_default();
         // Et nytt søkeutsnitt kan gi et annet søkt intervall (`searched`) med samme verdi.
         let new_view = std::mem::replace(&mut self.view, c.search_view()) != self.view;
+        // Det som leser noe utenom foreldrene (celler, søkeutsnittet), kan vise noe annet uten å
+        // være endret, og da også det som bygger på det (D1, som `Reuse::new`). Fargeregelen gir
+        // bare objektet selv en annen farge, og ventestatusen følger foreldrene (`is_pending`).
+        let before = changed.len();
+        changed.extend(
+            c.objects().filter(|o| reads_cells(o) || (new_view && searches(o))).map(|o| o.id),
+        );
+        if changed.len() > before {
+            with_descendants(c, &mut changed);
+        }
         #[cfg(test)]
         {
             self.rebuilt = 0;
@@ -73,13 +83,13 @@ impl ObjectDtos {
                 continue;
             }
             let fresh = changed.contains(&o.id)
-                || reads_cells(o)
                 || c.is_pending(o.id)
-                || (new_view && searches(o))
                 // Fargeregelen leser objekter som ikke står blant foreldrene.
                 || o.style.look.color_rule.is_some();
             let dto = match self.built.remove(&o.id) {
-                Some(dto) if !fresh => {
+                // Ventestatusen står i konstruksjonens bokføring, ikke i objektet: et svar som kom
+                // med samme verdi, endrer ikke objektet, men det venter ikke lenger (D2).
+                Some(dto) if !fresh && !dto.pending => {
                     #[cfg(debug_assertions)]
                     same_as_built(c, o, cas, display, &dto);
                     dto

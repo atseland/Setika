@@ -45,7 +45,7 @@ pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
 pub(crate) use references::copy_outputs;
 pub(crate) use removal::{Removal, removal, remove_rows};
-pub(crate) use reuse::{changed_since, reads_cells};
+pub(crate) use reuse::{changed_since, reads_cells, with_descendants};
 pub(crate) use row::{Row, RowError, RowSlider};
 pub(crate) use row_sliders::{
     Display, drop_unused_sliders, make_sliders, slider_rows, undefined_in, use_values_text,

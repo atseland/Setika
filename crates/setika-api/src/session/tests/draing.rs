@@ -149,3 +149,57 @@ fn dragging_a_point_on_an_object_keeps_the_start() {
     assert!(new <= 2, "{new} rader regnet ut på nytt");
     compare(&s, &["dra punktet på sirkelen".to_owned()]);
 }
+
+/// Objektene `ui_snapshot` får fra bufferen, mot en full bygging med tom buffer (det release-bygget
+/// gir, uten debug-sjekken).
+fn same_as_full_build(s: &Session, after: &str) {
+    let json = |objects: Vec<Arc<ObjectDto>>| {
+        objects.iter().map(|o| serde_json::to_string(&**o).unwrap_or_default()).collect::<Vec<_>>()
+    };
+    let buffered = json(s.shown_objects());
+    let kept = std::mem::take(&mut *s.surface.object_dtos.borrow_mut());
+    let full = json(s.shown_objects());
+    *s.surface.object_dtos.borrow_mut() = kept;
+    assert_eq!(buffered, full, "objektene fra bufferen er ikke en full bygging etter {after}");
+}
+
+fn object(s: &mut Session, text: &str) -> u64 {
+    match crate::test_support::eval(s, text) {
+        InputResult::Ok { object } => object.id,
+        other => panic!("{text}: {other:?}"),
+    }
+}
+
+/// Et objekt som bygger på et objekt som leser celler, bygges også på nytt når cellen endres:
+/// cellen er ingen forelder, men `g` leser `f` (D1).
+#[test]
+fn what_builds_on_a_cell_reader_follows_the_cell() {
+    let mut s = Session::new();
+    s.sheet_set("A1", "1").expect("celle");
+    object(&mut s, "f(x) = A1*x");
+    object(&mut s, "g(x) = 1/f(x)");
+    object(&mut s, "P = (1, f(1))");
+    s.shown_objects();
+    s.sheet_set("A1", "0").expect("celle");
+    same_as_full_build(&s, "A1 = 0");
+    s.sheet_set("A1", "2").expect("celle");
+    same_as_full_build(&s, "A1 = 2");
+}
+
+/// En utsatt utregning som blir ferdig med samme svar, endrer ikke objektet, men det venter ikke
+/// lenger (D2).
+#[test]
+fn a_deferred_answer_that_arrives_unchanged_is_no_longer_pending() {
+    let mut s = Session::new();
+    s.set_defer_policy(Some(setika_geo::DeferPolicy { budget: std::time::Duration::ZERO }));
+    let a = object(&mut s, "a = 1");
+    let g = object(&mut s, "g = Deriver(x^3 + 7*a; x)");
+    object(&mut s, "h(x) = g(x) + 1");
+    s.shown_objects();
+    assert!(s.set_slider(a, 2.0, Some(7)));
+    let held = s.shown_objects();
+    let pending = held.iter().find(|o| o.id == g).expect("g");
+    assert!(pending.pending, "g venter ikke; testen prøver ikke det den skal");
+    assert!(s.release_gesture(Some(7)));
+    same_as_full_build(&s, "slipp");
+}
