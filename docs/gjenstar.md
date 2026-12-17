@@ -51,6 +51,8 @@ rettingen er sjekket der brukeren så feilen.
 | T23 | Innrykket på valgene i menyene (f.eks. Figur-menyen med gruppene «Figurer og legemer», «Sirkler», «Kjeglesnitt») er unødvendig, fordi gruppene allerede har tittel og skillelinjer. Valgene skal stå kant i kant med titlene. Gjelder alle menyer med grupper. | Appen, verktøylinja (menyer med grupper) | Åpen. |
 | T24 | Diagram-valget i regnearket er nå et skjema (type i nedtrekksliste, felt for tittel, akser og enheter, «Bruk»). Det skal være visuelt som i Excel: eleven ser forhåndsvisninger av diagrammet med de markerte dataene i menyen og velger derfra. | Appen, Regneark (Diagram) | Åpen. |
 | T25 | Formatvelgeren i regnearket ser ikke bra ut og må redesignes (knapper i ulike stiler, to nedtrekkslister med «Automatisk», «Desimaler» som løs etikett, fargefelt). Brukerens forslag: redesign hele linja over regnearket (import/eksport, formler, format, diagram, statistikk) i Excel-stil, sammen med T24. | Appen, Regneark (verktøylinja over arket) | Åpen. |
+| T26 | Feil: etter en vellykket kjøring i Python (matplotlib-figur og `input()`, «Ferdig på 14,5 s») kom varselet «Utskriften ble ikke lagret: programmet er borte.» Rotårsaken må finnes, ikke bare meldingen. Sett i dev-appen 2026-12-17. | Appen, Python | Åpen, ikke gjenskapt av agenten. |
+| T27 | Bibliotekene kan ikke lastes først når eleven trykker «Kjør» (kjøringen over tok 14,5 s). Eneste unntak er SciPy, som kan lastes akkurat da (brukerens valg 2026-12-17). Hvordan biblioteker lastes (når, hvilke, forhåndslasting), skal diskuteres med brukeren før det bygges. | Appen og webappen, Python (Pyodide) | Åpen. Hvor tiden går, er ikke målt. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
