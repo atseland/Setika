@@ -130,7 +130,8 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
 /// svarer med verdien i figuren. Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
-/// med tallet konstruksjonen regner ut (E64 (3)).
+/// med tallet konstruksjonen regner ut (E64 (3)). Et objekt figuren ikke kunne lage, viser motorens
+/// feil.
 pub(super) fn figure_outcome(
     saved: &Row,
     full: &Expr,
@@ -140,8 +141,19 @@ pub(super) fn figure_outcome(
     definitions: &Definitions,
     circle: &mut Option<Expr>,
 ) -> Outcome {
-    let mut outcome = Outcome { lines: Vec::new(), ..kept };
     let object = saved.object(c);
+    // Figuren kunne ikke lage objektet (`Tangent((0, 0), x^2 + y^2 = 1)`: ingen tangent gjennom et
+    // punkt inne i sirkelen), og motoren eier kommandoen: raden viser motorens feil med rådet, ikke
+    // et ekko (E94).
+    if object.is_some_and(|o| !o.value.is_defined()) && answered_by_cas(saved, full, c) {
+        let ran = super::run::run(saved.mode, full.clone(), c, cas, definitions);
+        // Feilene som bare sier at motoren ikke regner med figurobjekter (`Sirkel(…)` som argument),
+        // hjelper ikke eleven; da står raden som før.
+        if ran.error.as_ref().is_some_and(|e| !FIGURE_ERRORS.contains(&e.code.as_str())) {
+            return ran;
+        }
+    }
+    let mut outcome = Outcome { lines: Vec::new(), ..kept };
     if let Some((equation, exact, expr)) =
         object.and_then(|o| circle_answer(c, o.id, cas, definitions))
     {

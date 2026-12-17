@@ -702,7 +702,7 @@
   "error.cas.tangentNumber": "The number must be a whole number from 1 and no larger than the number of tangents through the point.",
   "error.cas.tangentsFromPoint": "The tangents through this point cannot be found reliably. Write the x-value where the tangent should touch the graph: Tangent(a, f).",
   "error.cas.noTangentFromPoint": "No tangent to the graph passes through this point.",
-  "error.cas.tangentOffCurve": "The point is not on the curve, so there is no tangent there. Choose a point on the curve.",
+  "error.cas.tangentOffCurve": "The point is not on the curve, and the tangents through it cannot be found reliably. Choose a point on the curve.",
   "error.cas.tangentSingular": "The curve has no single tangent at this point: it crosses itself or has a cusp there. Choose another point on the curve.",
   "error.cas.tangentBreak": "“{name}” has a corner or a jump at x = {value}, so the graph has no tangent there.",
   "error.cas.conicAxisPoint": "“Toppunkt” only applies to functions. For the endpoints of the axes of a conic, write AxisPoint(k).",

@@ -32,10 +32,17 @@ E58 (6), E40 (9).
   (`CasRowDto.note` finnes). Tester: `crates/setika-cas/tests/caveats.rs`, `crates/setika-api/tests/it/search_caveat.rs`.
   Kommandoer: `cargo nextest run -p setika-cas -p setika-api` (1726 grønne), clippy for workspace.
 
+- E94: `command/run.rs::implicit_tangents_through` løser {F = 0, F_x(x0 − x) + F_y(y0 − y) = 0}; for kjeglesnitt
+  legges 2F til så vilkåret blir polaren (lineært), og systemet løses eksakt (tomt svar bevist inne i sirkelen).
+  Uklart system gir `cas.tangentOffCurve` (ny tekst: tangentene kan ikke finnes sikkert). Figurrad med udefinert
+  objekt viser motorens feil (`figure_answer.rs::figure_outcome`), unntatt `FIGURE_ERRORS`. `numeric_system` merker
+  nå `searched`. Test: `missing_commands::tangents_to_implicit_curves_through_a_point` (feiler uten rettingen).
+  Utelatt: `Tangent((0, 0), Sirkel((0, 0), 1))` står fortsatt som ekko (motoren tar ikke `Sirkel(…)` som kurve).
+
 ## Pågår
-- E94, så resten.
+- E93.
 
 ## Forkastet
 
 ## Neste handling
-- Commit B (unntaket i `engine.rs`/`rows/run.rs`) og hash til PL, så E94, E93, E61 (10), E63 (4), E58 (6), E40 (9).
+- E93, E61 (10), E63 (4), E58 (6), E40 (9).

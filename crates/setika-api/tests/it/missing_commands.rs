@@ -303,6 +303,23 @@ fn tangents_to_implicit_curves() {
     ]);
 }
 
+/// E94: et punkt utenfor kurven gir tangentene gjennom punktet, som for grafer. Inne i sirkelen
+/// finnes ingen, og raden sier det i stedet for å stå som skrevet (figuren kan ikke lage linjen).
+#[test]
+fn tangents_to_implicit_curves_through_a_point() {
+    all(&[
+        (&["Tangent((0, 0), x^2 + y^2 = 1)"], "ERR cas.noTangentFromPoint"),
+        (&["k: x^2 + y^2 = 1", "Tangent((0, 0), k)"], "ERR cas.noTangentFromPoint"),
+        (&["Tangent((0, 0), x^2/4 + y^2 = 1)"], "ERR cas.noTangentFromPoint"),
+        (
+            &["Tangent((2, 0), x^2 + y^2 = 1)"],
+            "y = sqrt(3)*x/3 - 2*sqrt(3)/3 ∨ y = 2*sqrt(3)/3 - sqrt(3)*x/3",
+        ),
+        (&["Tangent((0, 3), x^2 - y^2 = 1)"], "y = sqrt(10)*x + 3 ∨ y = 3 - sqrt(10)*x"),
+        (&["Tangent((5, 5), x^2 + y^2 = 25)"], "{y = 5, x = 5}"),
+    ]);
+}
+
 /// E21 (3): tangentene til en graf gjennom et punkt utenfor den, etter stigende røringspunkt, og
 /// `Tangent(P, f, n)` for tangent nr. n.
 #[test]

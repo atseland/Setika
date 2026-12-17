@@ -34,6 +34,8 @@ fn answers_found_by_the_search_are_marked() {
         "Ekstremalpunkt(e^x - x^3)",
         "Vendepunkt(e^x - x^4)",
         "Løs(e^x > x^2 + 1)",
+        // Et system løst med Newton fra mange startpunkter.
+        "Løs({y = sin(x), x^2 + y^2 = 1})",
         // Roten uten fortegnsskifte finnes, men et søk kan aldri vise at det ikke er flere.
         "Løs(e^x - 1 - x = 0)",
         // Søket finner en brøk som vises eksakt; lista er fortsatt fra søket.

@@ -180,6 +180,8 @@ pub(crate) fn numeric_system(equations: &[Expr], vars: &[String]) -> Result<Vec<
     if found.is_empty() {
         return unsupported(msg!("cas.numericNoSolution"));
     }
+    // Newton fra mange startpunkter kan overse løsninger (E20a).
+    budget::mark_searched();
     found
         .into_iter()
         .map(|p| {

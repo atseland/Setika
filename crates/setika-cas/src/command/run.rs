@@ -992,7 +992,8 @@ fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
         None => eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9),
     };
     if !zero(&at_point(&curve)?) {
-        return Err(CasError::InvalidInput(msg!("cas.tangentOffCurve")));
+        // Et punkt utenfor kurven gir tangentene gjennom punktet, som for grafer (E94).
+        return implicit_tangents_through(&curve, x0, y0, wrong);
     }
     let fx = at_point(&crate::derivative(&curve, "x", 1)?)?;
     let fy = at_point(&crate::derivative(&curve, "y", 1)?)?;
@@ -1007,6 +1008,67 @@ fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
             // Linjen gjennom punktet skrives som tangenten til en funksjon (`y = a*x + b`).
             crate::tangent(&Expr::binary(BinaryOp::Sub, y0.clone(), rise), "x", x0)
         }
+    }
+}
+
+/// Tangentene til kurven `curve = 0` gjennom punktet `(x0, y0)` utenfor kurven: røringspunktet
+/// `(x, y)` ligger på kurven, og tangenten der går gjennom punktet når
+/// `F_x·(x0 − x) + F_y·(y0 − y) = 0`. Som for grafer godtas bare et endelig sett røringspunkter, så
+/// svaret aldri ser fullstendig ut uten å være det. Singulære punkter (F_x = F_y = 0) har ingen
+/// tangent og hoppes over.
+fn implicit_tangents_through(curve: &Expr, x0: &Expr, y0: &Expr, wrong: Wrong) -> Result<Expr> {
+    // `Tangent(a, f)` finnes ikke for en kurve, så rådet er et punkt på kurven.
+    let unclear = || CasError::InvalidInput(msg!("cas.tangentOffCurve"));
+    let fx = crate::derivative(curve, "x", 1)?;
+    let fy = crate::derivative(curve, "y", 1)?;
+    let towards = |d: Expr, a: &Expr, v: &str| {
+        Expr::binary(BinaryOp::Mul, d, Expr::binary(BinaryOp::Sub, a.clone(), Expr::symbol(v)))
+    };
+    let through = Expr::binary(BinaryOp::Add, towards(fx, x0, "x"), towards(fy, y0, "y"));
+    // På kurven (F = 0) kan 2F legges til uten å endre løsningene. For et kjeglesnitt blir vilkåret
+    // da lineært (polaren til punktet), og systemet løses eksakt: et punkt inne i sirkelen gir et
+    // bevist tomt svar i stedet for et søk som ikke fant noe.
+    let polar = crate::simplify(&Expr::binary(
+        BinaryOp::Add,
+        through.clone(),
+        Expr::binary(BinaryOp::Mul, Expr::int(2), curve.clone()),
+    ))?;
+    let linear = ["x", "y"].iter().all(|v| {
+        crate::derivative(&polar, v, 1)
+            .is_ok_and(|d| !d.free_symbols().iter().any(|n| n == "x" || n == "y"))
+    });
+    let through = if linear { polar } else { through };
+    let system = Expr::List(vec![
+        Expr::equation(curve.clone(), Expr::int(0)),
+        Expr::equation(through, Expr::int(0)),
+    ]);
+    let found = crate::solve(&system, &["x".to_owned(), "y".to_owned()]).map_err(|_| unclear())?;
+    let mut lines: Vec<Expr> = Vec::new();
+    for solution in found {
+        let Solution::Values { values, exact, conditions } = solution else {
+            return Err(unclear());
+        };
+        let value = |name: &str| values.iter().find(|(v, _)| v == name).map(|(_, e)| e.clone());
+        let (Some(x), Some(y)) = (value("x"), value("y")) else { return Err(unclear()) };
+        if !conditions.is_empty() {
+            return Err(unclear());
+        }
+        if !exact {
+            crate::budget::mark_approximated();
+        }
+        let line = match implicit_tangent(curve.clone(), &Expr::Tuple(vec![x, y]), wrong) {
+            Ok(line) => line,
+            Err(CasError::InvalidInput(m)) if m.code == "cas.tangentSingular" => continue,
+            Err(_) => return Err(unclear()),
+        };
+        if !lines.iter().any(|l| crate::same_value(l, &line)) {
+            lines.push(line);
+        }
+    }
+    match lines.len() {
+        0 => Err(CasError::InvalidInput(msg!("cas.noTangentFromPoint"))),
+        1 => Ok(lines.remove(0)),
+        _ => Ok(Expr::List(lines)),
     }
 }
 
