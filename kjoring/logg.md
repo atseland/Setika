@@ -402,3 +402,20 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
 
 ## 2026-12-17 11:43 PL: E114, retning fra stedfortrederen
 - Stedfortrederen er enig: E114 tas ikke før sluttserien. Stedfortrederens forslag for modusbytte, som ikke er eierens valg: et tall uten enhet følger gjeldende vinkelmodus, og draing og verktøyet skriver `PunktPå(c, 30°)` i gradmodus. Forslaget er ført i E114.
+
+## 2026-12-17 11:52 PL: draing levert (e06fd4d2), E10 vurdert
+- Sporet målte en hel runde i motoren med main og grenen annenhver gang, ved last 3,5–6,8:
+
+  | Draing | main (median) | grenen (median / p95) |
+  |---|---|---|
+  | P_0 | 79–85 ms | 28,5–29,6 / 30,4 ms |
+  | P_500 | 98–102 ms | 29,4–30,0 / 30,8 ms |
+  | P_999 | 122–129 ms | 30,1–30,9 / 31,6 ms |
+  | glider | 75–78 ms | 29,3–30,1 / 33,1 ms |
+  | PunktPå-punkt | | 28,1 ms |
+
+- Med det er stedfortrederens mål for E10 (16–33 ms) nådd. PLs valg: E10 fjernes når grenen er flettet.
+- Synlig steg i den store fila i `e2e:ytelse` (Chromium) er 231 / 358 ms. Tegnelista sendes hel (672 kB), og UI bruker ca. 135 ms skripttid per steg. I vanlige filer er draing 18,5 ms og glider 16,7 ms. Tegnelista føres som et nytt punkt.
+- `a11y_speech` tar 22–28 s etter åpning i den store fila og føres som et nytt punkt.
+- Sporet rettet også en feil som fantes på main: etter panorering kunne en rad som søker i utsnittet (`x(A)`), vise et gammelt svar.
+- Review er startet.
