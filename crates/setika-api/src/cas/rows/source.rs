@@ -233,7 +233,19 @@ pub(crate) fn graphics_source_over(
     row: usize,
     c: &Construction,
 ) -> Result<Expr, GeoError> {
-    let alone = above.and_then(|above| above.locals(rows, row, c)).filter(|locals| {
+    graphics_source_with(above.and_then(|above| above.locals(rows, row, c)), rows, row, c)
+}
+
+/// [`graphics_source_over`] med det radene over gir, hentet fra [`Above`] før noe ble endret: en
+/// rads egne glidere endrer ikke det radene over den gir, så navnene gjelder også etter at
+/// raden har fått glidere (E10).
+pub(crate) fn graphics_source_with(
+    known: Option<&Locals>,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Result<Expr, GeoError> {
+    let alone = known.filter(|locals| {
         let Some(saved) = rows.get(row - 1) else { return false };
         parse_row(saved, row, c, locals).map_or(true, |(expr, refs)| {
             refs.is_empty() && names_in(&expr).iter().all(|n| !locals.contains_key(n))

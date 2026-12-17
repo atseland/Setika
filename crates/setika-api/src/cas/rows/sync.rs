@@ -7,7 +7,7 @@ use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
 use super::row::Row;
-use super::source::{Walk, collect_sources, graphics_source_over};
+use super::source::{Walk, collect_sources, graphics_source_over, graphics_source_with};
 use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::Expr;
@@ -49,6 +49,18 @@ pub(crate) fn set_shown(
     on: bool,
     above: Option<&Above>,
 ) -> Result<(), GeoError> {
+    let known = above.and_then(|above| above.locals(rows, row, c));
+    set_shown_with(c, rows, row, on, known)
+}
+
+/// [`set_shown`] med det radene over gir (se [`graphics_source_with`]).
+pub(crate) fn set_shown_with(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    on: bool,
+    known: Option<&Locals>,
+) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
     };
@@ -68,7 +80,7 @@ pub(crate) fn set_shown(
             Ok(())
         }
         (true, None) => {
-            let expr = graphics_source_over(above, rows, row, c)?;
+            let expr = graphics_source_with(known, rows, row, c)?;
             // En handling (`Farge(A, "red")`, `Skjul(A)`) gjøres, men raden eier ikke objektet den
             // virker på: å skjule eller slette raden skal ikke ta med seg punktet.
             if is_action(&expr) {

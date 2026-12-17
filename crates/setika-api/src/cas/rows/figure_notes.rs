@@ -62,7 +62,7 @@ pub(super) fn wanted_sliders(
     let mut rows = rows.to_vec();
     let mut draws = false;
     copy.try_out(|copy| {
-        make_sliders(copy, &mut rows, row, &names)?;
+        make_sliders(copy, &mut rows, row, &names, above.as_ref())?;
         draws = rows[row - 1].object(copy).is_some_and(crate::cas::rows::drawable);
         Ok(())
     });

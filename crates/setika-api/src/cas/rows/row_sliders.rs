@@ -9,8 +9,8 @@ use super::groups::companions;
 use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::row::{Row, RowSlider};
-use super::source::{graphics_source, graphics_source_over};
-use super::sync::{SLIDERS_ON_ENTER, drop_old_sides, set_shown};
+use super::source::{graphics_source_over, graphics_source_with};
+use super::sync::{SLIDERS_ON_ENTER, drop_old_sides, set_shown, set_shown_with};
 use crate::storage::document;
 use crate::{CasRowDto, RowSliderDto, SliderDto, ValueDto};
 use setika_expr::msg;
@@ -70,7 +70,10 @@ pub(crate) fn make_sliders(
     rows: &mut [Row],
     row: usize,
     names: &[String],
+    // Det radene over gir, når utregningen har det: hentes før gliderne endrer konstruksjonen.
+    above: Option<&Above>,
 ) -> Result<(), GeoError> {
+    let known = above.and_then(|above| above.locals(rows, row, c));
     for name in names {
         if rows[row - 1].sliders.iter().any(|s| s.name == *name) {
             continue;
@@ -80,7 +83,7 @@ pub(crate) fn make_sliders(
     }
     match rows[row - 1].object(c).map(|o| o.id) {
         Some(id) => {
-            let expr = graphics_source(rows, row, c)?;
+            let expr = graphics_source_with(known, rows, row, c)?;
             let sides = companions(c, rows, id);
             c.edit_input_with(id, expr, SLIDERS_ON_ENTER)?;
             drop_old_sides(c, &sides);
@@ -88,7 +91,7 @@ pub(crate) fn make_sliders(
             // (E40 (7)).
             c.set_visible(id, true)?;
         }
-        None => set_shown(c, rows, row, true, None)?,
+        None => set_shown_with(c, rows, row, true, known)?,
     }
     // Raden er skrevet om (`a x` til `b x`) mens grafen stod igjen: gliderne den ikke bruker lenger,
     // og som ingenting bygger på nå, går med i samme angresteg.
