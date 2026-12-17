@@ -310,3 +310,6 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 
 ## 2026-12-17 09:45 PL: rest2 punkt 1 (7dafe1ea)
 - `cas.foreignVariable` for en variabel funksjonen ikke har. Avviket (en bokstav som står i uttrykket, er fortsatt lov, N2) godtas: `Ekstremalpunkt(x^3 - a x; a)` = `{}` er riktig, siden uttrykket er lineært i `a`. Nytt funn E107 (`Maks(f)` står uregnet) gitt til rest2.
+
+## 2026-12-17 09:47 PL: E107 til rest2
+- Årsaken ligger i `setika-geo` (`symbolic/evaluator.rs`, `symbolic/piecewise.rs`, `lists.rs`). PLs valg: rest2 får `piecewise.rs`, `lists.rs` og Maks/Min-delene av `evaluator.rs` nå (vektors to endringer i evaluator.rs ligger andre steder og står). Krav: Maks/Min på funksjoner med åpne ender gir eksakt verdi eller en feilkode, aldri uregnet `max(…)`. Avvik godtatt: `Maks(f, -1, 3)` gir feilkode som peker på definisjonsmengden.
