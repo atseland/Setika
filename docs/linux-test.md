@@ -102,5 +102,7 @@ i kopien på hermes når `#[cfg(target_os = "linux")]` endres.
 Etter hver kjøring finnes ingen prosesser eller sockets igjen (kontrollert med `pgrep` og `ls /run/user/1000`).
 Kopien på hermes speiler arbeidstreet (`rsync --delete`): filer som ikke finnes her, også rester fra et
 annet spor som kjørte fra samme mappe, fjernes. Det `.gitignore` utelater (`target/`, `node_modules/`,
-`dist/`), blir stående, så bygget forblir inkrementelt. Mappen er delt mellom alle worktrees: én kjøring
+`dist/`), blir stående, så bygget forblir inkrementelt. Før speilingen sjekker `ui/e2e-app/linux/mappe.sh` at
+målmappen er en ekte mappe under hjemmemappen uten symbolske lenker på veien; ellers stopper
+kjøringen før noe slettes. Mappen er delt mellom alle worktrees: én kjøring
 om gangen.

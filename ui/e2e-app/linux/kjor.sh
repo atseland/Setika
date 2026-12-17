@@ -22,7 +22,8 @@ done
 oppl=${E2E_LINUX_OPPLOSNING:-1280x800}
 case $oppl in [0-9]*x[0-9]*) ;; *) echo "ugyldig E2E_LINUX_OPPLOSNING (BxH): $oppl" >&2; exit 2 ;; esac
 
-ssh "$host" "mkdir -p $dir"
+# `rsync --delete` sletter i målmappen: den må være en ekte mappe under hjemmemappen (mappe.sh).
+ssh "$host" sh -s -- "$dir" < "$ui/e2e-app/linux/mappe.sh"
 # Speil arbeidstreet: filer som ikke finnes her lenger (også rester fra et annet spor som brukte mappen),
 # fjernes. Det .gitignore utelater (target/, node_modules/, dist/), er unntatt og blir stående.
 (cd "$root" && rsync -a --delete --exclude=.git --filter=':- .gitignore' ./ "$host:$dir/")
