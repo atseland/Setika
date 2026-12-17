@@ -105,7 +105,6 @@ fn tangentvektor_at_a_point_without_a_parameter_asks_for_the_parameter() {
         put(&mut s, point);
         put(&mut s, "P(t) := (t, 2t)");
         put(&mut s, "A := P(2)");
-        // `C := r(2)` står utenfor: med V1 (E88) skal det være et punkt på kurven.
         for text in ["Tangentvektor(r, B)", "Tangentvektor(r, A)", "Tangentvektor(r, (1, 1))"] {
             let row = put(&mut s, text);
             assert_eq!(code(&row), Some("cas.tangentAtPoint"), "{text}: {row:?}");
@@ -115,6 +114,23 @@ fn tangentvektor_at_a_point_without_a_parameter_asks_for_the_parameter() {
         put(&mut s, "D := Punkt(r)");
         let row = put(&mut s, "Tangentvektor(r, D)");
         assert!(code(&row).is_none(), "{row:?}");
+    }
+}
+
+/// E88 (V1): `C := r(2)` for en kurve på punktform er punktet på kurven ved parameteren 2, så
+/// `Tangentvektor(r, C)` bruker den, også når 2 endres.
+#[test]
+fn a_value_of_a_point_curve_is_a_point_with_its_parameter() {
+    for (space, curve, at_two, at_three) in [
+        (Plane, "r(t) := (t, t^2)", "[1, 4]", "[1, 6]"),
+        (Space, "r(t) := (t, t^2, t)", "[1, 4, 1]", "[1, 6, 1]"),
+    ] {
+        let mut s = session_on(space);
+        put(&mut s, curve);
+        put(&mut s, "C := r(2)");
+        assert_eq!(value(&mut s, "Tangentvektor(r, C)"), at_two, "{curve}");
+        s.cas_eval(2, "C := r(3)", CasMode::Exact);
+        assert_eq!(value(&mut s, "Tangentvektor(r, C)"), at_three, "{curve}");
     }
 }
 

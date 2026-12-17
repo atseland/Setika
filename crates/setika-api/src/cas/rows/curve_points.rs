@@ -136,7 +136,8 @@ pub(crate) fn place_slider(
     c.set_number(id, start)
 }
 
-/// `Punkt(f(x))`, eventuelt med navn: kurven `f` og argumentet `x`.
+/// `Punkt(f(x))`, eller `f(x)` når kurven `f` er skrevet på punktform (E88), eventuelt med navn:
+/// kurven `f` og argumentet `x`. `r(x)` for en vektorfunksjon er en posisjonsvektor (B27, G2).
 fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
     let parsed = c.parse_over(&figure_context(rows, c), &rows.get(row - 1)?.input).ok()?;
     let call = match &parsed {
@@ -146,9 +147,14 @@ fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Exp
     let Expr::Call { name, args } = call else { return None };
     let is_point = commands::named(name)
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
+    if !is_point {
+        let [at] = args.as_slice() else { return None };
+        let curve = curve_above(rows, row, c, name)?;
+        return matches!(curve.value, Expr::Tuple(_)).then(|| (name.clone(), at.clone()));
+    }
     let [Expr::Call { name: curve, args: at }] = args.as_slice() else { return None };
     let [at] = at.as_slice() else { return None };
-    is_point.then(|| (curve.clone(), at.clone()))
+    Some((curve.clone(), at.clone()))
 }
 
 /// Grensene gliderne i radene som setter et punkt på en kurve, skal ha slik kurvene er nå.
