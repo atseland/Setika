@@ -156,9 +156,11 @@ fn comma_conditions_in_each_piece() {
 
 #[test]
 fn names_and_implicit_products() {
-    for input in ["ab", "a b", "abc"] {
+    for input in ["ab", "abc"] {
         assert_eq!(run(&["a := 2", "b := 3", input]), "ERR parse.product");
     }
+    // Med mellomrom sier feilen at mellomrom ikke er gange (Q14).
+    assert_eq!(run(&["a := 2", "b := 3", "a b"]), "ERR parse.spacedProduct");
     assert_eq!(run(&["acosd(1)"]), "ERR cas.unknownCommand");
     assert_eq!(run(&["spart := 1500*1.04", "spart"]), "1560");
     assert_eq!(run(&["2πr"]), "2*π*r");
@@ -177,16 +179,16 @@ fn a_letter_times_the_solved_variable_is_a_product() {
     // Variabelen `Løs` løser for.
     assert_eq!(run(&["a := 2", "Løs(a t^2 = 8; t)"]), "t = -2 ∨ t = 2");
     // Uten variabelen etter semikolonet er `a t` fortsatt to navn som må skilles.
-    assert_eq!(run(&["a := 2", "Løs(a t^2 = 8)"]), "ERR parse.product");
+    assert_eq!(run(&["a := 2", "Løs(a t^2 = 8)"]), "ERR parse.spacedProduct");
     // En indeksert bokstav alene foran en vilkårlig bokstav er heller ikke et produkt (Q2).
-    assert_eq!(run(&["v_0 := 3", "t := 2", "v_0 t"]), "ERR parse.product");
+    assert_eq!(run(&["v_0 := 3", "t := 2", "v_0 t"]), "ERR parse.spacedProduct");
     // Den ukjente funksjonen i en differensiallikning.
     assert_eq!(
         run(&["k := 2", "LøsODE(N' = k N(500 - N))"]),
         "N = 500/(C_1*e^(-1000*x) + 1) ∨ N = 0"
     );
     // Bare den ukjente: `k m` er fortsatt to navn.
-    assert_eq!(run(&["k := 2", "m := 3", "LøsODE(N' = k m N)"]), "ERR parse.product");
+    assert_eq!(run(&["k := 2", "m := 3", "LøsODE(N' = k m N)"]), "ERR parse.spacedProduct");
 }
 
 #[test]
@@ -309,4 +311,17 @@ fn an_unknown_command_near_a_known_one_is_suggested() {
     assert_eq!(run(&["Løøs(x^2=4)"]), "ERR cas.unknownCommandNear");
     assert_eq!(run(&["Derivr(x^2)"]), "ERR cas.unknownCommandNear");
     assert_eq!(run(&["Tull(x, 2)"]), "ERR cas.unknownCommand");
+}
+
+/// Produktgruppen (E55 K1/K4, E59 F4, L2-C-11): e etter en definert bokstav er et produkt (Q11);
+/// unntaket for variabelen `Løs` løser for gjelder bare inni kallet; bokstaver foran en innebygd
+/// funksjon og tall etter mellomrom får forslag om gangetegn.
+#[test]
+fn products_without_a_sign_get_the_rule_and_a_suggestion() {
+    assert_eq!(run(&["k := 2", "ke"]), "2*e");
+    assert_eq!(run(&["be = 5"]), "ERR parse.product");
+    assert_eq!(run(&["{Løs(a t = 8; t), b t}"]), "ERR parse.spacedProduct");
+    assert_eq!(run(&["axsin(x)"]), "ERR parse.product");
+    assert_eq!(run(&["Løs(x 2^x = 1)"]), "ERR parse.spacedProduct");
+    assert_eq!(run(&["Sum(k 0.5^k; k, 1, ∞)"]), "ERR parse.spacedProduct");
 }

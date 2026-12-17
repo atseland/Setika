@@ -900,6 +900,7 @@
   "error.sequence.tooFar": "“{name}” is only computed up to and including term number {limit}.",
   "error.sequence.reference": "The formula of “{name}” can only refer to earlier terms, such as “{name}(n - 1)” and “{name}(n - 2)”.",
   "error.parse.product": "Unknown name {name}. Did you mean {suggestion}?",
+  "error.parse.spacedProduct": "A space is not a multiplication sign in {name}. Did you mean {suggestion}?",
   "error.parse.inequality": "Write 0 <= x <= 5.",
   "error.parse.vectorSize": "Enter two or three coordinates in square brackets.",
   "error.cas.pointDifference": "Write Vector({rhs}, {lhs}).",

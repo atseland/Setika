@@ -900,6 +900,7 @@
   "error.sequence.tooFar": "«{name}» regnes bare ut til og med ledd nummer {limit}.",
   "error.sequence.reference": "Formelen til «{name}» kan bare vise til tidligere ledd, som «{name}(n - 1)» og «{name}(n - 2)».",
   "error.parse.product": "Ukjent navn {name}. Mente du {suggestion}?",
+  "error.parse.spacedProduct": "Mellomrom er ikke gangetegn i {name}. Mente du {suggestion}?",
   "error.parse.inequality": "Skriv 0 <= x <= 5.",
   "error.parse.vectorSize": "Skriv to eller tre koordinater i hakeparenteser.",
   "error.cas.pointDifference": "Skriv Vektor({rhs}, {lhs}).",

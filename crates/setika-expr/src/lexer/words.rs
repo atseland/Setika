@@ -263,7 +263,24 @@ impl Lexer<'_> {
                     .is_some_and(|(i, _)| builtins::is_builtin_function(&w.base[i..]))
                 && self.src[w.end..].trim_start().starts_with('(') =>
             {
-                return Err(ParseError::new(commands::unknown(&w.full()), Span::new(start, w.end)));
+                // Bokstaver foran en innebygd funksjon (`axsin(x)`) er et produkt uten gangetegn:
+                // forslaget er `a*x*sin` (E55 K4), ikke en ukjent kommando.
+                let builtin = w
+                    .base
+                    .char_indices()
+                    .skip(2)
+                    .find(|(i, _)| builtins::is_builtin_function(&w.base[*i..]));
+                let message = match builtin {
+                    Some((i, _)) if w.full() == w.base => {
+                        let mut parts: Vec<String> =
+                            w.base[..i].chars().map(|c| c.to_string()).collect();
+                        parts.push(w.base[i..].to_owned());
+                        let suggestion = parts.join("*");
+                        msg!("parse.product", name = w.base.as_str(), suggestion = suggestion)
+                    }
+                    _ => commands::unknown(&w.full()),
+                };
+                return Err(ParseError::new(message, Span::new(start, w.end)));
             }
             None => self.split_word(&w, start),
         }

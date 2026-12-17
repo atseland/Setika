@@ -68,11 +68,41 @@ pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
 }
 
 /// Variablene en kommando løser for (Q16): navnene etter semikolonet i `Løs(at^2 = 8; t)`, og den
-/// ukjente funksjonen i `LøsODE(N' = k N (500 - N))`. En bokstav foran dem er et produkt.
-fn solved_variables(src: &str, tokens: &[Token]) -> Vec<String> {
-    let text = |t: &Token| &src[t.span.start..t.span.end];
+/// ukjente funksjonen i `LøsODE(N' = k N (500 - N))`, hver med kallet den gjelder i. En bokstav
+/// foran dem er et produkt bare inni kallet (E59 F4: `{Løs(a t = 8; t), b t}` gir feil for `b t`).
+fn solved_variables(src: &str, tokens: &[Token]) -> Vec<(String, Span)> {
     let mut found = Vec::new();
     for (i, token) in tokens.iter().enumerate() {
+        let names = solved_in_call(src, tokens, i);
+        if names.is_empty() {
+            continue;
+        }
+        let mut depth = 0usize;
+        let mut end = src.len();
+        for t in &tokens[i + 1..] {
+            match &t.tok {
+                Tok::LParen | Tok::LBrack | Tok::LBrace => depth += 1,
+                Tok::RParen | Tok::RBrack | Tok::RBrace => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        end = t.span.end;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let call = Span::new(token.span.start, end);
+        found.extend(names.into_iter().map(|n| (n, call)));
+    }
+    found
+}
+
+/// Variablene kallet som starter med `tokens[i]` løser for.
+fn solved_in_call(src: &str, tokens: &[Token], i: usize) -> Vec<String> {
+    let text = |t: &Token| &src[t.span.start..t.span.end];
+    let mut found = Vec::new();
+    for (i, token) in tokens.iter().enumerate().skip(i).take(1) {
         if !matches!(token.tok, Tok::Name { .. })
             || !matches!(tokens.get(i + 1).map(|t| &t.tok), Some(Tok::LParen))
         {
@@ -154,11 +184,19 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
         {
             continue;
         }
+        let at = right.span.start;
         let variable = |n: &str| {
-            matches!(n, "x" | "y") || ctx.parameters.contains(n) || solved.iter().any(|v| v == n)
+            matches!(n, "x" | "y")
+                || ctx.parameters.contains(n)
+                || solved.iter().any(|(v, call)| v == n && call.start <= at && at < call.end)
         };
         if (a.starts_with('e') && a.len() > 1 && a[1..].chars().all(|c| c.is_ascii_digit()))
-            || (b == "e" && (variable(a) || src[right.span.end..].trim_start().starts_with('^')))
+            // Q11 (brukerens valg): e trenger ikke gangetegn, også etter én definert bokstav (`ke` med
+            // glideren k, E55 K1). Et ukjent ord som `be = 5` får fortsatt forslaget `be := 5`.
+            || (b == "e"
+                && ((one_letter(a) && ctx.is_variable(a))
+                    || variable(a)
+                    || src[right.span.end..].trim_start().starts_with('^')))
             || (a == "e" && src[..left.span.start].ends_with(|c: char| c.is_ascii_digit()))
         {
             continue;
@@ -199,10 +237,13 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
         } else {
             product
         };
-        return Err(ParseError::new(
-            msg!("parse.product", name = name, suggestion = suggestion),
-            span,
-        ));
+        // Med mellomrom i navnet (`b t`) er feilen at mellomrom ikke er gange (Q14), ikke et ukjent navn.
+        let message = if name.contains(char::is_whitespace) {
+            msg!("parse.spacedProduct", name = name, suggestion = suggestion)
+        } else {
+            msg!("parse.product", name = name, suggestion = suggestion)
+        };
+        return Err(ParseError::new(message, span));
     }
     Ok(())
 }
@@ -242,7 +283,40 @@ fn parse_within(
     {
         return Err(ParseError::new(msg!("parse.ambiguousNotEqual"), span));
     }
-    definition::statement(tokens, limits)
+    let numbers: Vec<Span> = tokens
+        .iter()
+        .filter(|t| matches!(t.tok, Tok::Num(_) | Tok::Scientific { .. }))
+        .map(|t| t.span)
+        .collect();
+    let spaced = spaced_number(src, &tokens);
+    definition::statement(tokens, limits).map_err(|e| {
+        // `x 2^x`: et tall etter en bokstav med mellomrom mellom er et produkt uten gangetegn
+        // (Q14: mellomrom er ikke gange). Si det, med forslaget, i stedet for «Forventet )» (L2-C-11).
+        match spaced.filter(|(_, number)| numbers.contains(number) && e.span == *number) {
+            Some((left, number)) if limits.typed => {
+                let name = &src[left.start..number.end];
+                let suggestion =
+                    format!("{}*{}", &src[left.start..left.end], &src[number.start..number.end]);
+                ParseError::new(
+                    msg!("parse.spacedProduct", name = name, suggestion = suggestion),
+                    Span::new(left.start, number.end),
+                )
+            }
+            _ => e,
+        }
+    })
+}
+
+/// Det første tallet som står etter en bokstav med bare mellomrom mellom (`x 2`), med bokstaven.
+fn spaced_number(src: &str, tokens: &[Token]) -> Option<(Span, Span)> {
+    tokens.windows(2).find_map(|pair| {
+        let [left, right] = pair else { return None };
+        let letter = matches!(left.tok, Tok::Name { .. } | Tok::Const(_));
+        let number = matches!(right.tok, Tok::Num(_) | Tok::Scientific { .. });
+        let gap = &src[left.span.end.min(right.span.start)..right.span.start];
+        (letter && number && !gap.is_empty() && gap.trim().is_empty())
+            .then_some((left.span, right.span))
+    })
 }
 
 /// `5!=120`: `!=` skrevet inntil det som står foran, kan like gjerne være fakultet og likhet.
