@@ -46,7 +46,7 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   fjernet (ubrukt). Lister og tall er uendret (`Maks(3, 7)` = 7, `Maks(x, 2)` = `max(x, 2)`). Kjent grense:
   `Min(sqrt(x))` uten skrevet definisjonsmengde gir `fn.extremeUnknown` (ingen naturlig definisjonsmengde i
   CAS); med `x >= 0` gir den 0. Test: `extreme_points::max_and_min_on_an_open_domain_give_the_value_or_say_why_not`
-  (feilet før: `min(x^2)`). `LIMITATIONS.md` (Funksjonsdrøfting) beskriver det. Midlertidig
+  (feilet før: `min(x^2)`). `LIMITATIONS.md` (Funksjonsdrøfting) beskriver det.
   `cas::WHEN` er gjort offentlig for familiene.
 
 ## Venter på `ytelse` (avtalt med PL 2026-12-17)
