@@ -384,3 +384,108 @@ fn later_named_vectors_do_not_replace_a_distance_on_recalculation() {
     s.cas_eval(2, "Q := (6,8)", CasMode::Exact);
     assert_eq!(s.cas_rows()[4].output.as_ref().unwrap().text, "20");
 }
+
+/// E61 (6): vinkler mellom punkter som er funksjoner av to parametere, og mellom vektorer som
+/// regnes ut (`P(1, 2) - P(0, 0)`, `2u`). I gradmodus ble en regnet romvinkel stående i radianer
+/// (1,237 for 70,89°), og i planet ga regnestykkene ingen verdi.
+#[test]
+fn angles_between_points_of_two_parameters() {
+    let run_in = |surface, mode, degrees: bool, rows: &[&str]| {
+        let mut session = crate::common::ten_digits();
+        session.set_surface(surface);
+        if degrees {
+            let mut settings = session.settings();
+            settings.angle_unit = setika_doc::AngleUnit::Degrees;
+            session.set_settings(settings);
+        }
+        let mut last = String::new();
+        for (i, text) in rows.iter().enumerate() {
+            let CasResult::Ok { row } = session.cas_eval(i + 1, text, mode) else {
+                panic!("{text}")
+            };
+            let row = to_value(row).unwrap();
+            last = match row["error"]["code"].as_str() {
+                Some(code) => format!("ERR {code}"),
+                None => row["output"]["text"].as_str().unwrap_or("").to_owned(),
+            };
+        }
+        last
+    };
+    let space = "P(s, t) := (s, t, s + t)";
+    let plane = "P(s, t) := (s + t, s - t)";
+    let cases: &[(SurfaceKind, CasMode, bool, &[&str], &str)] = &[
+        (
+            SurfaceKind::Space,
+            CasMode::Numeric,
+            true,
+            &[space, "Vinkel(P(1, 2), P(0, 0), P(2, -1))"],
+            "70.89339465",
+        ),
+        (
+            SurfaceKind::Space,
+            CasMode::Numeric,
+            true,
+            &[space, "Vinkel(P(1, 2) - P(0, 0), P(2, -1) - P(0, 0))"],
+            "70.89339465",
+        ),
+        (
+            SurfaceKind::Space,
+            CasMode::Exact,
+            true,
+            &[space, "Vinkel([1, 2, 3] - [0, 0, 0], [2, -1, 1])"],
+            "acos(sqrt(21)/14)",
+        ),
+        (
+            SurfaceKind::Space,
+            CasMode::Numeric,
+            false,
+            &[space, "Vinkel(P(1, 2) - P(0, 0), P(2, -1) - P(0, 0))"],
+            "1.237323155",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            true,
+            &[plane, "Vinkel(P(1, 2) - P(0, 0), P(2, -1) - P(0, 0))"],
+            "90",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            false,
+            &[plane, "Vinkel(P(1, 2) - P(0, 0), P(2, -1) - P(0, 0))"],
+            "π/2",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            true,
+            &["Vinkel((3, 1) - (0, 0), (1, 3) - (0, 0))"],
+            "atan(4/3)",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            true,
+            &[plane, "Vinkel(P(1, 2) - P(0, 0), [1, 0])"],
+            "atan(1/3)",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            true,
+            &["u := [1, 2]", "Vinkel(2u, [2, -1])"],
+            "α = 90°",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            true,
+            &["u := [1, 2]", "Vinkel(u + [1, 0], [2, -1])"],
+            "α = atan(3)",
+        ),
+    ];
+    for (surface, mode, degrees, rows, expected) in cases {
+        assert_eq!(run_in(*surface, *mode, *degrees, rows), *expected, "{rows:?} {degrees}");
+    }
+}

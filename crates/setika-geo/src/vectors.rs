@@ -431,8 +431,26 @@ fn written_vector(arg: &Expr) -> bool {
                 arg.vector_items().is_some_and(|v| matches!(v.len(), 2 | 3))
                     || (commands::named(name).next().is_none() && !is_builtin_function(name))
             }
+            // Et regnestykke av slike (`P(1, 2) - P(0, 0)`, `2*[1, 2]`) regnes også uten figuren
+            // (E61 (6)); ellers ble vinkelen ikke omregnet i gradmodus.
+            Expr::Unary { op: UnaryOp::Neg, expr } => written_vector(expr),
+            Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
+                written_vector(lhs) && written_vector(rhs)
+            }
+            Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+                (written_vector(lhs) && plain_number(rhs))
+                    || (plain_number(lhs) && written_vector(rhs))
+            }
+            Expr::Binary { op: BinaryOp::Div, lhs, rhs } => {
+                written_vector(lhs) && plain_number(rhs)
+            }
             _ => false,
         }
+}
+
+/// Et tall uten navn i (`2`, `sqrt(3)/2`).
+fn plain_number(expr: &Expr) -> bool {
+    expr.free_symbols().is_empty() && !written_vector(expr)
 }
 
 /// En linje eller et plan i rommet skrevet rett ut: en likning, eller `Linje`/`Plan` av tall.
@@ -471,6 +489,34 @@ pub(crate) fn is_angle_command(name: &str, count: usize) -> bool {
 /// Står uttrykket for en vektor eller et punkt skrevet med tall (`(1, 2, 3)`, `[1, 2]`)?
 pub(crate) fn is_written_vector(expr: &Expr) -> bool {
     components(expr).is_some_and(|v| matches!(v.len(), 2 | 3))
+}
+
+/// Komponentene til en vektor eller et punkt, også regnet ut av et regnestykke av slike
+/// (`(1, 2) - (0, 0)`, `2*[1, 2]`), komponent for komponent.
+fn reduced(arg: &Expr) -> Option<Vec<Expr>> {
+    let each = |a: Vec<Expr>, b: Vec<Expr>, op: BinaryOp| {
+        (a.len() == b.len())
+            .then(|| a.into_iter().zip(b).map(|(x, y)| bin(op, x, y)).collect::<Vec<_>>())
+    };
+    let scaled =
+        |v: Vec<Expr>, k: &Expr, op| v.into_iter().map(|x| bin(op, x, k.clone())).collect();
+    match arg {
+        Expr::Unary { op: UnaryOp::Neg, expr } => {
+            Some(reduced(expr)?.into_iter().map(|x| Expr::unary(UnaryOp::Neg, x)).collect())
+        }
+        Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } => {
+            each(reduced(lhs)?, reduced(rhs)?, *op)
+        }
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => match (reduced(lhs), reduced(rhs)) {
+            (Some(v), None) => Some(scaled(v, rhs, BinaryOp::Mul)),
+            (None, Some(v)) => Some(scaled(v, lhs, BinaryOp::Mul)),
+            _ => None,
+        },
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } if reduced(rhs).is_none() => {
+            Some(scaled(reduced(lhs)?, rhs, BinaryOp::Div))
+        }
+        other => components(other).map(<[Expr]>::to_vec),
+    }
 }
 
 /// Tallparet bak et argument som er regnet ut: et punkt eller en vektor skrevet `[a, b]`.
@@ -512,10 +558,8 @@ fn space_angle(args: &[Expr]) -> Option<Expr> {
 /// Vinkelen mellom to vektorer, eller for tre punkter vinkelen ved det midterste, alltid i
 /// `[0, π]`, slik geometrien og rommet måler dem. `None` når uttrykket ikke er tall.
 pub(crate) fn literal_angle(args: &[Expr]) -> Option<Expr> {
-    let args: Vec<Expr> = args
-        .iter()
-        .map(|a| components(a).map(<[Expr]>::to_vec).map(Expr::Tuple))
-        .collect::<Option<_>>()?;
+    let args: Vec<Expr> =
+        args.iter().map(|a| reduced(a).map(Expr::Tuple)).collect::<Option<_>>()?;
     if let Some(Expr::Tuple(v)) = args.first()
         && v.len() == 3
     {
