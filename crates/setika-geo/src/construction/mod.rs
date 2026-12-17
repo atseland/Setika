@@ -104,6 +104,12 @@ impl Construction {
 
     /// Er navnet tatt, av et objekt eller av en CAS-rad (se [`Self::reserve_names`])? Automatiske
     /// navn bruker dette.
+    /// Har et annet objekt enn den deriverte, eller en CAS-rad, navnet `name'`? Da kan ingen
+    /// funksjon hete `name` (D335).
+    pub(crate) fn primed_in_use(&self, name: &str) -> Option<String> {
+        primed_in_use(&self.state, &self.reserved, name)
+    }
+
     pub fn name_taken(&self, name: &str) -> bool {
         self.find(name).is_some() || self.reserved.contains(name)
     }
@@ -111,7 +117,10 @@ impl Construction {
     /// Neste ledige automatiske navn for et objekt av typen `kind` (`g` etter `f` for en
     /// funksjon), også utenom navnene i `extra`.
     pub fn free_name(&self, kind: ObjectKind, extra: &BTreeSet<String>) -> String {
-        crate::naming::auto_name(kind, |n| self.name_taken(n) || extra.contains(n))
+        let function = kind == ObjectKind::Function;
+        crate::naming::auto_name(kind, |n| {
+            self.name_taken(n) || extra.contains(n) || (function && self.primed_in_use(n).is_some())
+        })
     }
 
     pub(crate) fn reserved_names(&self) -> impl Iterator<Item = &String> {
@@ -396,6 +405,6 @@ mod panic_tests;
 
 mod edit;
 mod state;
-pub(crate) use edit::{assign_number, claims_derivative, free_number, image_source};
+pub(crate) use edit::{assign_number, claims_derivative, free_number, image_source, primed_in_use};
 pub use state::{GeoObject, TextRow};
 pub(crate) use state::{State, literal, literal_value, normalize};

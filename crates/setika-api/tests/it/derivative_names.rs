@@ -121,3 +121,43 @@ fn the_derivative_survives_saving_and_loading() {
     assert_eq!(shown(&loaded, 2), "f'(x) = 4*x^3");
     assert_eq!(shown(&loaded, 3), "f''(x) = 12*x^2");
 }
+
+#[test]
+fn an_equation_with_the_derivative_after_its_graph_is_an_equation() {
+    let mut s = ten_digits();
+    put(&mut s, "f(x) := x^3");
+    put(&mut s, "f'(x)");
+    let r = put(&mut s, "f'(x) = x");
+    assert_eq!(answer(&r), "3*x^2 = x");
+    assert!(code(&r).is_none() && r.defines.is_none());
+    assert_eq!(answer(&put(&mut s, "f'(2)")), "12");
+}
+
+#[test]
+fn a_function_after_its_own_primed_name_is_refused() {
+    // `f'` definert før `f`: `f` kan ikke bli en funksjon, ellers ville `f'` vært to ting.
+    let mut s = ten_digits();
+    put(&mut s, "f'(x) := 2x");
+    let r = put(&mut s, "f(x) := x^3");
+    assert_eq!(code(&r), Some("cas.alreadyDefined"));
+    let params = format!("{:?}", r.error.as_ref().unwrap().params);
+    assert!(params.contains("\"f'\"") && params.contains("\"1\""), "{params}");
+    assert_eq!(names(&s), ["f'"]);
+    assert_eq!(answer(&put(&mut s, "f'(2)")), "4");
+    // Rad 1 rettet til noe annet: da er `f` ledig.
+    put_at(&mut s, 1, "g(x) := 2x");
+    assert_eq!(shown(&s, 2), "f(x) = x^3");
+}
+
+#[test]
+fn a_new_name_whose_derivative_is_taken_is_refused() {
+    let mut s = ten_digits();
+    put(&mut s, "q'(x) := 2x");
+    put(&mut s, "f(x) := x^3");
+    put(&mut s, "f'(x)");
+    let refused = rename(&mut s, "f", "q");
+    assert!(matches!(refused, setika_api::InputResult::Error { .. }), "{refused:?}");
+    assert_eq!(names(&s), ["q'", "f", "f'"]);
+    assert_eq!(answer(&put(&mut s, "q'(2)")), "4");
+    assert_eq!(answer(&put(&mut s, "f'(2)")), "12");
+}

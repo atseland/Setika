@@ -110,10 +110,14 @@ impl Locals {
     /// `f'(x) := …` en ny definisjon av et navn som er tatt, med mindre den er `Derivert(f)`.
     pub(crate) fn defined_or_derived_at(&self, name: &str) -> Option<usize> {
         self.defined_at(name).or_else(|| {
-            let base = name.trim_end_matches('\'');
-            let derived = base.len() < name.len() && self.get(base) == Some(&true);
-            derived.then(|| self.defined_at(base)).flatten()
+            self.is_derived(name).then(|| self.defined_at(name.trim_end_matches('\''))).flatten()
         })
+    }
+
+    /// Er `name` et `f'` (eller `f''`) der `f` er en funksjon radene definerer (D335)?
+    pub(crate) fn is_derived(&self, name: &str) -> bool {
+        let base = name.trim_end_matches('\'');
+        base.len() < name.len() && self.get(base) == Some(&true)
     }
 
     /// Hører objektet `name` til raden selv eller en rad under? Da er navnet ikke definert over.
@@ -129,7 +133,17 @@ impl Locals {
     /// Raden `saved` (rad `row`) definerer et navn som alt er definert over (R-a): navnet og raden
     /// som definerer det. En følge delt over flere rader er én definisjon (R-d).
     pub(super) fn redefinition(&self, saved: &Row, expr: &Expr) -> Option<(String, usize)> {
-        let (name, _) = defines(&saved.input, saved.mode, expr)?;
+        let (name, function) = defines(&saved.input, saved.mode, expr)?;
+        // `f'` er alltid den deriverte av funksjonen `f` (D335): har en rad over definert `f'`
+        // selv, kan ikke `f` bli en funksjon, ellers ville `f'` vært to ting.
+        if function
+            && let Some(taken) = (1..=3).find_map(|n| {
+                let primed = format!("{name}{}", "'".repeat(n));
+                self.defined_at(&primed).map(|at| (primed, at))
+            })
+        {
+            return Some(taken);
+        }
         // `f'(x) := Derivert(f)` (verktøyet Derivert) definerer den deriverte, slik navnet sier.
         let derivative = expr.assigned_value().and_then(setika_geo::symbolic::derivative_form);
         let at = match derivative {

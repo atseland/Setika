@@ -23,7 +23,10 @@ impl Construction {
             || {
                 let mut taken = self.taken_names();
                 taken.extend(value.free_symbols());
-                auto_name(ObjectKind::Function, |n| taken.contains(n))
+                // `f` er ikke ledig når `f'` er noe annet enn den deriverte av den (D335).
+                auto_name(ObjectKind::Function, |n| {
+                    taken.contains(n) || self.primed_in_use(n).is_some()
+                })
             },
             str::to_owned,
         )
