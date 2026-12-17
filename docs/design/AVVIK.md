@@ -47,7 +47,7 @@ orkestratorens forslag og avgjørelse under kjøringen; brukeren kan overstyre.
 | A34 | «RAD»-merket står i panelhodet i appen, ikke i designet. | Står igjen. Backlog: flytt til Innstillinger/Regning eller fjern. | [agent] (3G/4R) |
 | A35 | Regneark: valgramme. | `blekk`-kant på `matte-flate`, som i flaten (ikke `matte`). Statistikk med SVG-histogram og -boksplott; «Kopier tallene» lagt til. Tall fra Rust har 10 siffer (som A30). | [bruker], fra designet / [agent] (4R) |
 | A36 | Innstillinger: Innrykk og Innrykksguider i Python vises i designet. | Ikke vist: finnes ikke i kontrakten. Innstillinger har ett valg, «Tekststørrelse» i px; Normal/Stor/Størst står i Visning-menyen (orkestratorens og Astras valg 2026-12-16, ikke brukerens). «Beslektet» i Kommandohjelp er samme kategori. | [agent] (4D) |
-| A37 | Små dialoger har ingen lukkekryss i designet. | Som designet. «Lagre …» bare for dokument som aldri er lagret. | [bruker], fra designet |
+| A37 | Små dialoger har ingen lukkekryss i designet. Presisert 2026-12-17 (brukerens valg, M5 i `beslutninger.md`): lukkekryss på dialoger som kan lukkes uten følger, ikke på dialoger som krever et svar. | Som designet. «Lagre …» bare for dokument som aldri er lagret. | [bruker], fra designet |
 | A38 | Høyreklikk på objekter: ikoner og hurtigtaster (Gi nytt navn, Dupliser, Egenskaper, Slett). | Menystilen er felles, men radmenyen på CAS-raden mangler ikoner og hurtigtaster, og Ctrl+D/Ctrl+I/F2 er ikke bundet. Backlog. | [agent] (4D) |
 | A39 | Matematisk tastatur. | Over grafikken (fra x = 464, 324 høyt); i Kalkulator dokket i panelet. | [bruker], fra designet |
 | A40 | Designet viser ingen verktøykolonne i 3D. | 3D-verktøyene nås via «Verktøy» i korthodet (samme Alle verktøy-vindu) med hjelpepille, så ingen funksjon forsvinner. | [agent] (5) |
@@ -100,7 +100,7 @@ Nye oppgaver fra brukeren **[bruker]**:
 - A20: tekststørrelsen skal kunne stilles inn.
 - A24: Nylige filer kan høre hjemme på en startskjerm.
 - A27/A52: vurder Lettlest også for søyle-, kake- og fleraksefigurer, log-akser og store punktsett (Python).
-- A30: Sannsynlighet viser 5 gjeldende siffer; Regneark 2 desimaler som standard; begge kan settes i Innstillinger.
+- A30: ERSTATTET 2026-12-17 (brukerens valg, M2 i `beslutninger.md`): Sannsynlighet og Regneark viser tre desimaler som standard, som resten av appen. Før: Sannsynlighet 5 gjeldende siffer, Regneark 2 desimaler.
 - A36: innstilling for innrykk i Python, 4 som standard.
 - A42: 3D-tegningen etter designet skal implementeres.
 - A10–A13: syntaksfarger behandles separat i designsystemet.
