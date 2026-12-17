@@ -480,8 +480,8 @@ describe("Webappen husker dokumentet per fane", {
       await t.casEnter(1, "a := 5");
       await until(async () => (await t.casRows()).length === 1, "rad 1");
       await page.keyboard.press("Control+s");
-      const confirm = dialog(page, "Ble filen lagret?");
-      await confirm.getByRole("button", { name: "Nei, ikke lagret", exact: true }).click();
+      // Spørsmålet i beskjeden blir stående ubesvart (E36 (5)).
+      await page.getByRole("button", { name: "Ja, lagret", exact: true }).waitFor();
       // Kopien etter lagringen tas 300 ms etter endringen.
       await page.waitForTimeout(1000);
       assert.deepEqual(

@@ -35,13 +35,22 @@ try {
   );
 }
 
+/** Kjører VoiceOver-prosessen testen startet? `ps` som feiler, gir en melding, ikke «nei» (E67). */
+function stillOurs(record) {
+  try {
+    return (
+      !!record.pid &&
+      alive(record.pid) &&
+      isVoiceOver(record.pid) &&
+      startTime(record.pid) === record.startTime
+    );
+  } catch (error) {
+    return fail(`kan ikke avgjøre om VoiceOver (pid ${record.pid}) kjører (${error.message}).`);
+  }
+}
+
 if (ours) {
-  if (
-    ours.pid &&
-    alive(ours.pid) &&
-    isVoiceOver(ours.pid) &&
-    startTime(ours.pid) === ours.startTime
-  ) {
+  if (stillOurs(ours)) {
     console.error(
       `rydd: stopper VoiceOver (pid ${ours.pid}) som testen startet og ikke fikk avsluttet.`,
     );

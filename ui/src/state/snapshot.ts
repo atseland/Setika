@@ -177,7 +177,8 @@ createRoot(() =>
   createEffect(
     inMotion,
     (moves) => {
-      if (!moves) setCalm(revision());
+      // Utenom bevegelse setter `refresh` roen selv; her bare revisjonen da bevegelsen stoppet.
+      if (!moves) setCalm(untrack(revision));
     },
     { defer: true },
   ),

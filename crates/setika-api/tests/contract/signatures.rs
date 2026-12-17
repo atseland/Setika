@@ -143,7 +143,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("python_open_file", Args::None, "PythonOpened"),
     sig("python_save_bytes", of(PYTHON_RS, "SaveBytes"), "Done"),
     sig("python_set_code", of(PYTHON_RS, "PythonCode"), "PythonRunState"),
-    sig("python_set_run", of(PYTHON_RS, "PythonRunInput"), "PythonRunState"),
+    sig("python_set_run", of(PYTHON_RS, "PythonRunInput"), "PythonRunSaved"),
     sig(
         "python_to_graphics",
         of("setika-api/src/panels/python_graphics.rs", "PythonSeries"),

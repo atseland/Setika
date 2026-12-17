@@ -20,7 +20,7 @@ export default function Panelhode(props: {
             class="ikonknapp"
             aria-label={t("panel.backTo", { name: back().label })}
             title={t("panel.backTo", { name: back().label })}
-            onClick={back().onClick}
+            onClick={() => back().onClick()}
           >
             <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M19 12H5M11 6l-6 6 6 6" />

@@ -81,7 +81,7 @@ function Row(props: { row: DeliveryRow }) {
         <Show when={failed()}>
           <span class="d-out d-failed">
             <Show when={row().error} fallback={t("answers.rowError")}>
-              {(error) => errorText(error())}
+              {(error) => <>{errorText(error())}</>}
             </Show>
           </span>
         </Show>
@@ -112,19 +112,21 @@ function work(rows: HTMLElement[], figure: string | null, name = ""): HTMLElemen
     <div class="d-work">
       <div class="d-rows">{rows}</div>
       <Show when={figure}>
-        {(svg) =>
-          svg() === "space" ? (
-            <div class="d-figure d-figure-space" aria-hidden="true" />
-          ) : (
-            <div
-              class="d-figure"
-              role="img"
-              aria-label={name}
-              // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (setika-api/src/render/svg.rs), som escaper all tekst.
-              innerHTML={svg()}
-            />
-          )
-        }
+        {(svg) => (
+          <>
+            {svg() === "space" ? (
+              <div class="d-figure d-figure-space" aria-hidden="true" />
+            ) : (
+              <div
+                class="d-figure"
+                role="img"
+                aria-label={name}
+                // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (setika-api/src/render/svg.rs), som escaper all tekst.
+                innerHTML={svg()}
+              />
+            )}
+          </>
+        )}
       </Show>
     </div>,
   );

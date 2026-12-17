@@ -35,7 +35,7 @@ Oppgavefanene er ikke panelfaner: panelet har fortsatt aldri egne faner.
 
 Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven lager, er en rad i CAS-loggen, og loggen eier objektene. Verktøyene i grafikken gir nye rader, og øyet på hver rad viser eller skjuler objektet i grafikken. Det finnes ingen egen Utforsk-liste og ingen egne Graf- eller Geometri-faner.
 
-- **Verktøylinja** (`Verktoykolonne`) er ett kort over hele arbeidsflaten, over CAS-panelet og grafikken. Den har både regnegruppene (Algebra, Løs, Analyse, Graf) og konstruksjonsgruppene, «Alle verktøy» og en hale med «Grader», Verditabell, Regresjon, Steg for steg og «Vis grafikken». Se komponenten for grupper, kompakt form og valg av rad eller objekt.
+- **Verktøylinja** (`Verktoykolonne`) er ett kort over hele arbeidsflaten, over CAS-panelet og grafikken. Den har både regnegruppene (Algebra, Løs, Deriver, Integral og Graf; trangt Analyse i stedet for Deriver og Integral) og konstruksjonsgruppene, «Alle verktøy» og en hale med «Grader», Verditabell, Regresjon, Steg for steg og «Vis grafikken». Se komponenten for grupper, kompakt form og valg av rad eller objekt.
 - **CAS-panel** (standard 580 px) og **grafikk** (resten). «Vis grafikken» (`aria-pressed`) i verktøylinja viser eller skjuler grafikken. Skjult grafikk gir panelet hele bredden.
 - **Panelhodet** (`.panelhode`) vises i CAS-panelet bare når en drill-visning er åpen, med tilbakepilen og vinkelmerket «Grader» (bare når vinkelenheten er grader; et trykk bytter tilbake til radianer).
 - **Radene** (`.casrad`) har radnummer og øye til venstre, inndata i `mono` og svaret i `matte` i midten, og Egenskaper og Slett til høyre. En deloppgave vises som et eget merke (`b)`) som overskrift i loggen. Se komponentene CASrad og Deloppgavemerke.
@@ -51,7 +51,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 ## 3D
 
 - **CAS-panel** (standard 440 px) og **3D-kort**, med samme **verktøylinje** over begge som i 2D. Loggen eier objektene her også, og romverktøyene gir rader.
-- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Analyse, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Kamera ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
+- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Deriver, Integral, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Kamera ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
 - **Aksenavnene** (`.space-axis`) kan velges med tastatur og endres.
 - **Hjelpepillen** brukes også i 3D.
 - Se «Grafer og figurer» for hvordan flater og legemer tegnes.
@@ -60,7 +60,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 
 - **Regneark-panel** (standard 680 px) og **grafikk**, med knapp i panelhodet for å vise eller skjule grafikken. Verktøylinja har «Importer CSV / XLSX …», menyknappen «Eksporter data» (CSV og XLSX; orkestratorens og Astras valg 2026-12-16, ikke brukerens) og analysehandlingene. Under 680px vindushøyde (1280 × 800 med 125 % skalering gir 536) krymper verktøylinja, navneboksen og formellinjen (knapper `mal-min`, mindre luft), og radene i rutenettet, kolonneoverskriften og deloppgavemerket går fra 40 til 36 px (`arkrad` i `tokens.css`; forslag fra W41, ikke brukerens valg). Raden er da designsystemets laveste `mal-min`, også mellom 580 og 680 px der knappene har 40. Under 580 px (1280 × 800 og 1360 × 768 med 125 %) står «Importer CSV / XLSX …», «Eksporter CSV …» og «Eksporter XLSX …» bak menyknappen «Fil» (`.sheet-file-menu`), så verktøylinja blir én rad ved standard panelbredde, og luften rundt den og formellinjen er 4 px (forslag fra W41). Med et vannrett rullefelt på 15 px (WebView2) vises sju hele rader ved 1008 × 536, seks ved 1072 × 511 og sju ved 1093 × 614 (målt i headless Chromium med feltet trukket fra).
 - **Knappene i hjørnet av grafikken** ligger i en rad når grafikkpanelet er minst 360 px bredt og ellers i en kolonne langs høyre kant, så de ikke klippes av panelet ved siden av (regneark, Besvarelse).
-- **Diagram** (`SheetTools`, `SheetChart`): valgene står i en egen rad under verktøylinja: type, tittel, aksenavn hver med et smalt enhetsfelt (`.sheet-unit`), avkrysningen «Vis verdier» (`.avkryss`, av som standard) og for histogram med verdier valget mellom frekvens og frekvenstetthet. Aksenavnene er fylt ut fra kolonneoverskriftene til eleven skriver selv. Tallene (`text.sheet-value` på hvit bunn `.sheet-value-bg`) står inni søylen eller like utenfor, stående i smale søyler, og ved siden av tynne segmenter; sektor har prosenten i forklaringen. Samme SVG brukes i arket og i besvarelsen. Histogram- og linjediagramkortet har en rad nederst (`ChartSend`, `.sheet-chart-send`): for histogram nedtrekkslisten frekvenstetthet eller relativ frekvenstetthet, knappen «Kopier til grafikk» (linjediagram: «Send til grafikk») og en kort tekst som sier om figuren er en kopi eller følger cellene.
+- **Diagram** (`SheetTools`, `SheetChart`): valgene står i en egen rad under verktøylinja: type, tittel, aksenavn hver med et smalt enhetsfelt (`.sheet-unit`), avkrysningen «Vis verdier» (`.avkryss`, av som standard) og for histogram med verdier valget mellom frekvens og frekvenstetthet. Aksenavnene er fylt ut fra kolonneoverskriftene til eleven skriver selv. Tallene (`text.sheet-value` på hvit bunn `.sheet-value-bg`) står inni søylen eller like utenfor, stående i smale søyler, og ved siden av tynne segmenter; sektor har prosenten i forklaringen. Samme SVG brukes i arket og i besvarelsen. Histogram- og linjediagramkortet har en rad nederst (`ChartSend`, `.sheet-chart-send`): for histogram nedtrekkslisten frekvenstetthet eller relativ frekvenstetthet, knappen «Kopier til grafikk» (linjediagram: «Send til grafikk») og en kort tekst som sier om figuren er en kopi eller følger cellene. Aksenavnene og målestokken sendingen setter, hører til figuren (`axesFrom`, E80, sporets valg etter PLs avgjørelse): skjules eller slettes den, eller vises den ikke i deloppgaven, blir aksene x og y med 1:1 og utsnittet tilpasses; Angre gir begge tilbake. En sirkel eller mangekant som kommer til, låser 1:1. Endrer eleven aksenavn eller målestokk selv, gjelder elevens valg.
 - **Statistikk** åpnes som dialog (`SheetStatsDialog`). Verdiene står på hver sin rad, aldri med skråstrek mellom (for eksempel «Minste 2» og «Største 9», ikke «2 / 9»). Regresjonsvisningen i CAS-panelet er et eget og annet sted.
 
 ## Python
@@ -84,10 +84,11 @@ Hver oppgave har ett Python-program. Det finnes ingen filfaner.
 Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Med talltaster på blir kolonnen 1320 px. Fra toppen:
 
 1. **Toppraden** har Radianer / Grader og Eksakt / Desimaltall. Til høyre står bryteren «Talltaster» og «Tøm historikken».
-2. **Historikken** fyller fra bunnen. Hver rad har en ans-pille til venstre, regnestykket i `matte` og svaret til høyre. Eksakte svar har desimaltilnærmingen under. Hele raden er én knapp som setter inn svaret.
-3. **Funksjonstastene** er bare det PC-tastaturet mangler: x², xʸ, √x, ⁿ√x, |x|, 1/x (stablet), ×10ⁿ, %, °, π, sin, cos, tan, de omvendte, ln, log, eˣ, e, n!, nCr, nPr, ans, piltaster, parenteser, Forrige og Tøm.
-4. **Talltastene** (valgfritt) står til høyre i samme verktøylinje.
-5. **Feltet** ligger nederst med ↑-knappen «Regn ut (Enter)», som i resten av appen.
+2. **Før første utregning** står en tomtilstand (`.kalk-tom.tomtilstand`) med én setning om hva kalkulatoren er til, og knappen «Åpne CAS» (`.tekstknapp.kant`), som bytter til 2D-fanen (E84 (5), sporets valg 2026-12-17: fanen beholdes, men formålet og veien til CAS skal være tydelige). Den forsvinner med første utregning og kommer tilbake når historikken tømmes.
+3. **Historikken** fyller fra bunnen. Hver rad har en ans-pille til venstre, regnestykket i `matte` og svaret til høyre. Eksakte svar har desimaltilnærmingen under. Hele raden er én knapp som setter inn svaret.
+4. **Funksjonstastene** er bare det PC-tastaturet mangler: x², xʸ, √x, ⁿ√x, |x|, 1/x (stablet), ×10ⁿ, %, °, π, sin, cos, tan, de omvendte, ln, log, eˣ, e, n!, nCr, nPr, ans, piltaster, parenteser, Forrige og Tøm.
+5. **Talltastene** (valgfritt) står til høyre i samme verktøylinje.
+6. **Feltet** ligger nederst med ↑-knappen «Regn ut (Enter)», som i resten av appen.
 
 ## Besvarelse og levering
 

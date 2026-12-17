@@ -350,20 +350,43 @@ export function patternOf(id: number | null | undefined): PatternMark | undefine
   return planned && (drawn().get(id) ?? planned);
 }
 
-/** Leser det `patterned` avhenger av, så en effekt kan spore det i beregningen og kalle `patterned`
- * (som skriver `drawn`) i anvendelsen. */
-export function trackPatterns(): void {
-  if (patterns()) marks();
+/**
+ * `patternOf` som en ren funksjon over merkene nå. Leses i en effekts beregning, så en visning som
+ * slår opp merker i anvendelsen (3D), følger valget, fargene og det som er tegnet i 2D.
+ */
+export function patternLookup(): (id: number | null | undefined) => PatternMark | undefined {
+  const planned = marks();
+  if (planned.size === 0) return () => undefined;
+  const final = drawn();
+  return (id) => {
+    if (id === null || id === undefined) return undefined;
+    const mark = planned.get(id);
+    return mark && (final.get(id) ?? mark);
+  };
 }
 
-/** Tegnelisten der objekter i ulike farger også har ulike mønstre, når brukeren har valgt det. */
-export function patterned(list: DrawList): DrawList {
-  if (!patterns()) return list;
+/**
+ * Merkene `patterned` bruker, eller `null` når valget står av. Leses i en effekts beregning, så
+ * tegningen følger valget og fargene; resultatet gis til `patterned` i anvendelsen.
+ */
+export function patternMarks(): ReadonlyMap<number, PatternMark> | null {
+  return patterns() ? marks() : null;
+}
+
+/**
+ * Tegnelisten der objekter i ulike farger også har ulike mønstre (`found` fra `patternMarks`).
+ * Skriver det som faktisk tegnes til `drawn`, så den kalles i en effekts anvendelse.
+ */
+export function patterned(
+  list: DrawList,
+  found: ReadonlyMap<number, PatternMark> | null,
+): DrawList {
+  if (!found) return list;
   const final = new Map<number, PatternMark>();
   const result: DrawList = {
     items: list.items.map((item): DrawItem => {
       if (!("style" in item) || !("object" in item) || item.object === null) return item;
-      const mark = marks().get(item.object);
+      const mark = found.get(item.object);
       if (!mark) return item;
       if (item.type === "point") {
         final.set(item.object, mark);

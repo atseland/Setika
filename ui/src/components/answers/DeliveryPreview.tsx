@@ -41,6 +41,16 @@ export default function DeliveryPreview() {
   onCleanup(() => {
     asked++;
   });
+  // A4 med 16 px luft på hver side. Behold lesbar størrelse i svært smale vinduer. Observatøren
+  // lages her og ikke i ref-en: Solid 2 tillater ikke onCleanup i en ref-callback.
+  const scale = new ResizeObserver(([entry]) => {
+    const width = (210 * 96) / 25.4 + 32;
+    (entry.target as HTMLElement).style.setProperty(
+      "--page-scale",
+      String(Math.max(0.75, Math.min(1, entry.contentRect.width / width))),
+    );
+  });
+  onCleanup(() => scale.disconnect());
 
   /** Skriv et felt i toppteksten til visningen som står (ingenting før den er hentet). */
   const writeShown = (field: keyof DeliveryHeader, text: string) => {
@@ -135,18 +145,7 @@ export default function DeliveryPreview() {
         class="delivery-scroll"
         aria-label={t("delivery.pages")}
         tabindex={0}
-        ref={(el: HTMLDivElement) => {
-          // A4 med 16 px luft på hver side. Behold lesbar størrelse i svært smale vinduer.
-          const observer = new ResizeObserver(([entry]) => {
-            const width = (210 * 96) / 25.4 + 32;
-            el.style.setProperty(
-              "--page-scale",
-              String(Math.max(0.75, Math.min(1, entry.contentRect.width / width))),
-            );
-          });
-          observer.observe(el);
-          onCleanup(() => observer.disconnect());
-        }}
+        ref={(el: HTMLDivElement) => scale.observe(el)}
       >
         <Show
           when={view()}

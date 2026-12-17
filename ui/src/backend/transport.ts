@@ -3,6 +3,7 @@
 // (crates/setika-api/examples/e2e_server.rs).
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { untrack } from "solid-js";
 import { ENGINE_PANIC, FILE_COMMANDS, type Command } from "../generated/contract";
 import type { Commands } from "../generated/commands";
 import type { EngineError, SurfaceKind } from "../generated/dto";
@@ -206,6 +207,24 @@ async function fetchRpc(body: string): Promise<string> {
   return response.text();
 }
 
+/** Velgeren `pickBeforeQueue` åpnet; kallet `command` som kommer etter, får den. */
+let early:
+  | { command: Command; picked: ReturnType<NonNullable<typeof loaded>["webPickNow"]> }
+  | undefined;
+
+/**
+ * Webappen: åpne filvelgeren `command` trenger nå, før det som går foran kallet i køen (E36 (4)).
+ * Brukeraktiveringen fra klikket varer bare noen sekunder. `raw` gir velgeren til det neste kallet
+ * `command`; `forgetPick` fjerner den om kallet aldri kom.
+ */
+export function pickBeforeQueue(command: Command, args: object, suggestedName?: string) {
+  early = loaded && {
+    command,
+    picked: loaded.webPickNow(command, JSON.stringify(args), suggestedName),
+  };
+}
+export const forgetPick = () => void (early = undefined);
+
 /** Kommandoen som tekst til motoren: til workeren i webappen, ellers over HTTP. */
 function raw(command: Command, args: object): Promise<string> {
   // Argumentene leses nå, ikke når køen kommer til dem.
@@ -217,7 +236,11 @@ function raw(command: Command, args: object): Promise<string> {
   // Oppgave-id-ene i kallet hører til oppgavelisten grensesnittet har nå. Før motoren er lastet,
   // har ingen motor stoppet, så generasjonen er 0.
   const listed = loaded?.webTaskGeneration() ?? 0;
-  return posts(async () => (await web).webCall(command, text, listed));
+  // Velgeren åpnes før køen, mens klikket gjelder (E36 (4)).
+  const armed = early?.command === command ? early.picked : undefined;
+  if (early?.command === command) early = undefined;
+  const picked = armed ?? loaded?.webPickNow(command, text);
+  return posts(async () => (await web).webCall(command, text, listed, picked));
 }
 
 function post<T>(command: Command, args: object): Promise<T> {
@@ -288,10 +311,11 @@ function onTask<T>(task: number, work: () => T): T {
   }
 }
 
+// Flaten og oppgaven er et øyeblikksbilde fra da oppgaven ble lagt inn, og arbeidet i køene kjøres
+// senere; ingen av dem skal spores av effekten som la oppgaven inn (S11).
 carriedThroughQueues(() => {
-  const surface = currentSurface();
-  const task = currentTask();
-  return (work) => onSurface(surface, () => onTask(task, work));
+  const { surface, task } = untrack(() => ({ surface: currentSurface(), task: currentTask() }));
+  return (work) => untrack(() => onSurface(surface, () => onTask(task, work)));
 });
 
 /** Oppgaven kallet er sendt fra, når den er kjent. */
@@ -405,7 +429,10 @@ export const launchedFile = (): Promise<boolean> =>
 export const openLaunchedFile = (): Promise<{ done: boolean }> =>
   reported(invoke<{ done: boolean }>("open_launched"));
 
-/** Glem fila systemet ba appen åpne (etter «Gjenopprett» skal det gjenopprettede arbeidet stå). */
+/**
+ * Etter «Gjenopprett»: glem fila systemet ba appen åpne hvis det er den arbeidet kom fra (så det
+ * gjenopprettede arbeidet står). En annen fil venter og åpnes som ellers.
+ */
 export const forgetLaunchedFile = (): Promise<void> =>
   inApp ? reported(invoke<void>("forget_launched")) : Promise.resolve();
 

@@ -113,7 +113,7 @@ fn images_follow_the_run_through_save_open_and_a_new_run() {
     assert!(program(&delivered(&mut host), Some("b")).images.is_empty());
     let state =
         run(&mut host, Some("b"), "plt.show()", "", &[image(11, "Figur 1"), image(12, "Figur 2")]);
-    assert_eq!(state, json!({ "ran": true, "outdated": false }));
+    assert_eq!(state, json!({ "ran": true, "outdated": false, "letter": "b" }));
     let v = delivered(&mut host);
     let b = program(&v, Some("b"));
     // I den rekkefølgen de ble laget; størrelsen er lest ut av PNG-en.
@@ -273,6 +273,45 @@ fn file_with_unknown_image_field(dir: &TempDir) -> PathBuf {
     let path = dir.0.join("ny.setika");
     fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
     path
+}
+
+/// Som [`file_with_unknown_image_field`], men med to like bilder som har hvert sitt felt.
+fn file_with_two_equal_images(dir: &TempDir) -> PathBuf {
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    let image = |n: u32| json!({ "width": 7, "height": 5, "alt": "Figur", "senere": { "nr": n } });
+    let document = json!({
+        "format": FormatVersion::CURRENT,
+        "tasks": [{ "python": { "a": { "run": {
+            "output": "1\n",
+            "code": "x",
+            "images": [image(1), image(2)],
+        } } } }],
+    });
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("document.json", SimpleFileOptions::default()).unwrap();
+    zip.write_all(document.to_string().as_bytes()).unwrap();
+    zip.start_file("python/1/a/main.py", SimpleFileOptions::default()).unwrap();
+    zip.write_all(b"print(2)").unwrap();
+    for n in 1..=2 {
+        zip.start_file(format!("python/1/a/figur-{n}.png"), SimpleFileOptions::default()).unwrap();
+        zip.write_all(&png(7, 5)).unwrap();
+    }
+    let path = dir.0.join("like.setika");
+    fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+// E60 F8: to like bilder i samme kjøring beholder hvert sitt felt fra en nyere versjon.
+#[test]
+fn two_equal_images_keep_their_own_unknown_fields() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    host.open(file_with_two_equal_images(&dir)).unwrap();
+    run(&mut host, Some("a"), "print(2)", "2\n", &[image(7, "En"), image(7, "To")]);
+    let images = saved_images(&mut host, &dir, "like-igjen.setika");
+    assert_eq!(images[0]["senere"], json!({ "nr": 1 }), "{images}");
+    assert_eq!(images[1]["senere"], json!({ "nr": 2 }), "{images}");
 }
 
 fn saved_images(host: &mut Host, dir: &TempDir, name: &str) -> Value {

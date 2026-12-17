@@ -357,11 +357,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   it("viser inntastingsfeil ved feltet i CAS og kalkulatoren", async () => {
     const atField = async (field) => {
-      await t.until(async () => (await field.getAttribute("aria-invalid")) === "true", "feilen");
-      const id = await field.getAttribute("aria-describedby");
-      assert.ok(id, "feltet peker på feilen");
-      const error = t.page.locator(`#${id}`);
-      assert.equal(await error.getAttribute("role"), "alert");
+      await t.until(async () => (await t.aria(field, "aria-invalid")) === "true", "feilen");
+      const ids = (await t.aria(field, "aria-describedby"))?.split(" ") ?? [];
+      // Feltet peker på feilen (CAS-feltet også på tastaturhjelpen).
+      const error = t.page.locator(ids.map((id) => `#${id}[role="alert"]`).join(", ") || "#ingen");
+      assert.equal(await error.count(), 1, `feltet peker på feilen: ${ids.join(" ")}`);
       const [above, below] = [await error.boundingBox(), await field.boundingBox()];
       const gap = Math.min(
         Math.abs(below.y - (above.y + above.height)),

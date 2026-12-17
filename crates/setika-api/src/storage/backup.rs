@@ -11,9 +11,12 @@ use crate::storage::appdata::AppData;
 
 #[derive(Default)]
 pub(crate) struct Backup {
-    /// Kopien en tidligere økt etterlot, til brukeren har tatt stilling til den. Den er overtatt
-    /// som denne øktens egen kopi (`own`), så den kan hverken tilbys eller slettes av andre.
+    /// Kopien en tidligere økt etterlot, til brukeren har tatt stilling til den.
     found: Option<Document>,
+    /// Filen til `found`, overtatt fra økten som etterlot den, så den hverken tilbys eller slettes
+    /// av andre. Ved gjenoppretting blir den øktens egen kopi (`own`); kopien av arbeidet som var
+    /// åpent, røres ikke av at en annen kopi tilbys (E26 (1)).
+    pending: Option<Autosave>,
     /// Innholdsnummeret i den siste kopien som er skrevet.
     written: Option<u64>,
     /// Denne øktens kopi. Opprettes første gang noe skal skrives, eller når en kopi overtas.
@@ -22,18 +25,27 @@ pub(crate) struct Backup {
 
 impl Backup {
     /// Se etter en kopi en tidligere økt etterlot, og ta den over. Er det flere, tilbys den eldste;
-    /// de andre blir liggende til neste oppstart.
+    /// de neste tilbys etter hvert som brukeren tar stilling ([`Backup::look`]).
     pub(crate) fn find(dir: &Path, files: &mut AppData) -> Backup {
         let mut backup = Backup::default();
+        backup.look(dir, files);
+        backup
+    }
+
+    /// Se etter neste kopi en tidligere økt etterlot, når den forrige er besvart.
+    pub(crate) fn look(&mut self, dir: &Path, files: &mut AppData) {
+        if self.found.is_some() {
+            return;
+        }
         for orphan in setika_doc::orphans(dir) {
             match orphan.load() {
                 Ok(document) => {
                     // Kan kopien ikke overtas, blir den liggende og tilbys neste gang.
-                    if let Ok(own) = Autosave::create(dir)
-                        && orphan.adopt(&own).is_ok()
+                    if let Ok(adopted) = Autosave::create(dir)
+                        && orphan.adopt(&adopted).is_ok()
                     {
-                        backup.found = Some(document);
-                        backup.own = Some(own);
+                        self.found = Some(document);
+                        self.pending = Some(adopted);
                     }
                     break;
                 }
@@ -50,7 +62,6 @@ impl Backup {
                 }
             }
         }
-        backup
     }
 
     /// Kopien brukeren ikke har tatt stilling til.
@@ -58,14 +69,25 @@ impl Backup {
         self.found.as_ref()
     }
 
-    /// Brukeren vil ikke ha den. `true` hvis det var en.
-    pub(crate) fn decline(&mut self) -> bool {
-        self.found.take().is_some()
+    /// Brukeren vil ikke ha den: filen slettes. `true` hvis det var en.
+    pub(crate) fn decline(&mut self) -> Result<bool, Message> {
+        if self.found.take().is_none() {
+            return Ok(false);
+        }
+        if let Some(adopted) = self.pending.take() {
+            adopted.discard().map_err(Reason::reason)?;
+        }
+        Ok(true)
     }
 
-    /// Den er lastet inn og er nå innholdet `revision`, som kopien på disk fortsatt står for.
+    /// Den er lastet inn og er nå innholdet `revision`, som kopien på disk fortsatt står for. Den
+    /// blir øktens egen kopi. Den forrige egne kopien slippes uten å slettes: står den fortsatt på
+    /// disk (arbeidet var verken lagret eller forkastet), tilbys den som en kopi etter et krasj.
     pub(crate) fn restored(&mut self, revision: u64) {
         self.found = None;
+        if let Some(adopted) = self.pending.take() {
+            self.own = Some(adopted);
+        }
         self.written = Some(revision);
     }
 
@@ -104,13 +126,10 @@ impl Backup {
         self.written = Some(revision);
     }
 
-    /// Fjern denne øktens kopi. En fra en tidligere økt som brukeren ikke har tatt stilling til,
-    /// blir liggende.
+    /// Fjern denne øktens kopi. En fra en tidligere økt som brukeren ikke har tatt stilling til
+    /// (`pending`), blir liggende.
     pub(crate) fn remove(&mut self) -> Result<(), Message> {
         self.written = None;
-        if self.found.is_some() {
-            return Ok(());
-        }
         self.discard()
     }
 

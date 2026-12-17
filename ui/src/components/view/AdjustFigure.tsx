@@ -1,7 +1,7 @@
 // «Juster» (docs/besvarelse.md U6, A3): eleven flytter og zoomer utsnittet til figuren for én
 // deloppgave. Utsnittet lagres per oppgave og bokstav når eleven trykker «Ferdig» (P5); «Tilpass»
 // gir det tilpassede tilbake, og da lagres ingenting.
-import { createSignal, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { answerApi, FIGURE_H, FIGURE_W, outdated } from "../../answers/answers";
 import { svgUrl } from "../../canvas/canvas";
 import type { Bounds } from "../../generated/dto";
@@ -60,9 +60,7 @@ export default function AdjustFigure(props: {
   onCleanup(() => void (open = false));
   // Utsnittet hører til oppgaven og bokstaven dialogen ble åpnet for. Er en annen oppgave valgt når
   // kallet kommer fram, avviser motoren det heller enn å lagre i feil oppgave.
-  const task = taskList().active;
-  // oxlint-disable-next-line solid/reactivity -- med vilje fast, som oppgaven over (se kommentaren)
-  const letter = props.letter;
+  const { task, letter } = untrack(() => ({ task: taskList().active, letter: props.letter }));
 
   // Bare det nyeste utsnittet tegnes når eleven drar fort.
   const draw = coalescing(async (wanted: Bounds | null, fit: boolean) => {

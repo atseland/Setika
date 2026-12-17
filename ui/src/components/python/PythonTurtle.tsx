@@ -34,15 +34,14 @@ export default function PythonTurtle(props: {
   let canvas!: HTMLCanvasElement;
   let player: TurtlePlayer | undefined;
   const [done, setDone] = createSignal(false);
-  // oxlint-disable-next-line solid/reactivity -- startteksten; `n` er fast per tegning, og `onDone` bytter teksten
-  const [label, setLabel] = createSignal(t("python.turtle.drawingNow", { n: props.n }));
+  const label = () =>
+    done() ? turtleText(props.n, props.scene) : t("python.turtle.drawingNow", { n: props.n });
 
   onSettled(() => {
     player = new TurtlePlayer(props.scene, canvas, {
       instant: reducedMotion(),
       onDone: () => {
         setDone(true);
-        setLabel(turtleText(props.n, props.scene));
       },
     });
     return () => player?.dispose();

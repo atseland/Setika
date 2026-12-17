@@ -111,6 +111,14 @@ export const BROWSER = process.env.E2E_BROWSER || "chromium";
 export const WEB = process.env.E2E_WEB === "1";
 
 /**
+ * Utviklingsbygget (`pnpm e2e:dev`, S11): Solid 2 skriver diagnoser som `[STRICT_READ_UNTRACKED] …`
+ * til konsollen som advarsler. Da regnes de som feil i konsollen, så testene som sjekker `errors`,
+ * feiler på dem.
+ */
+export const SOLID_DEV = process.env.E2E_SOLID_DEV === "1";
+const SOLID_DIAGNOSTIC = /^\[[A-Z][A-Z_]+\] /;
+
+/**
  * `skip` for en test som prøver noe webappen ikke har (se «Virker ikke» i docs/webapp.md): grunnen
  * i webmodus, ellers `false`.
  */
@@ -162,6 +170,14 @@ export async function start({ args = [], editorClock = false } = {}) {
   let page;
   let media = {};
   const errors = [];
+  /**
+   * Solid-diagnoser siden sist. Med `SOLID_DEV` feiler neste `reset` og `stop` på dem, så også
+   * filene som ikke sjekker `errors` selv, fanger dem.
+   */
+  const diagnostics = [];
+  const noDiagnostics = (found = diagnostics.splice(0)) => {
+    if (found.length > 0) throw new Error(`Solid-diagnoser i forrige test:\n${found.join("\n")}`);
+  };
   /** Tas konteksten opp nå? Testen som gikk da oppsettet startet, hører ikke til det. */
   let tracing = false;
   const born = running;
@@ -203,14 +219,20 @@ export async function start({ args = [], editorClock = false } = {}) {
       }
       rmSync(work, { recursive: true, force: true });
     }
+    // Diagnosene feller testen først når nettleser og server er ryddet bort.
+    noDiagnostics();
   }
 
   /** Webappens spørsmål om nedlastingen av dokumentet ble lagret. */
   const downloadQuestion = () =>
     page.getByRole("dialog", { name: "Ble filen lagret?", exact: true });
 
-  /** Webmodus: testen svarer selv på «Ble filen lagret?» til neste `reset`. */
-  const answerDownloads = () => page.removeLocatorHandler(downloadQuestion());
+  /** Webmodus: testen svarer selv på «Ble filen lagret?» til neste `reset`, både i dialogen (før
+   * Ny/Åpne) og i beskjeden etter en vanlig lagring. */
+  const answerDownloads = async () => {
+    await page.evaluate(() => sessionStorage.setItem("e2e-svarer-selv", "1"));
+    await page.removeLocatorHandler(downloadQuestion());
+  };
 
   /** En ny nettleserkontekst: tomt lager, ingen tidtakere eller kall fra før. */
   async function open() {
@@ -225,7 +247,36 @@ export async function start({ args = [], editorClock = false } = {}) {
         () => false,
       );
     }
+    // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
+    let cancelled = [];
+    const report = (text) => {
+      errors.push(text);
+      if (BROWSER === "webkit" && CANCELLED.test(text)) cancelled.push({ text, at: Date.now() });
+    };
+    // Hver side i konteksten melder feil, også sider testen åpner selv med `newPage()`.
+    context.on("page", (opened) => {
+      opened.on("pageerror", (e) => report(String(e)));
+      opened.on("console", (m) => {
+        if (m.type() === "error") report(m.text());
+        else if (SOLID_DEV && m.type() === "warning" && SOLID_DIAGNOSTIC.test(m.text())) {
+          report(m.text());
+          diagnostics.push(m.text());
+        }
+      });
+      // Konsollen sier bare «404», ikke hva som manglet.
+      opened.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
+    });
     page = await context.newPage();
+    if (SOLID_DEV) {
+      // En diagnose fra en effekt sier ikke hvor lesingen skjedde; stakken (umasert dev-bygg) gjør det.
+      await context.addInitScript(() => {
+        const warn = console.warn.bind(console);
+        console.warn = (first, ...rest) =>
+          typeof first === "string" && /^\[[A-Z][A-Z_]+\] /.test(first)
+            ? warn(`${first}\n${new Error().stack?.split("\n").slice(2, 14).join("\n")}`, ...rest)
+            : warn(first, ...rest);
+      });
+    }
     if (WEB) {
       // Chromium har File System Access (B19), men Playwright kan ikke styre dialogene. Testene går
       // derfor reserveveien andre nettlesere tar (filvelger og nedlasting), med mindre testen setter
@@ -256,20 +307,21 @@ export async function start({ args = [], editorClock = false } = {}) {
       await page.addLocatorHandler(downloadQuestion(), (question) =>
         question.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click(),
       );
+      // Etter Lagre og Ctrl+S står spørsmålet i en beskjed som ikke stopper noe (E36 (5)), så en
+      // lokatorhåndterer slår ikke til. Siden svarer ja selv når beskjeden kommer.
+      await context.addInitScript(() => {
+        new MutationObserver(() => {
+          // Sider som about:blank har ikke sessionStorage.
+          if (location.protocol === "about:" || sessionStorage.getItem("e2e-svarer-selv")) return;
+          for (const button of document.querySelectorAll(".toast-action")) {
+            if (button.textContent === "Ja, lagret") button.click();
+          }
+        }).observe(document, { childList: true, subtree: true });
+      });
     }
     if (editorClock) await page.clock.install();
     page.setDefaultTimeout(TIMEOUT);
     await page.emulateMedia(media);
-    // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
-    let cancelled = [];
-    const report = (text) => {
-      errors.push(text);
-      if (BROWSER === "webkit" && CANCELLED.test(text)) cancelled.push({ text, at: Date.now() });
-    };
-    page.on("pageerror", (e) => report(String(e)));
-    page.on("console", (m) => m.type() === "error" && report(m.text()));
-    // Konsollen sier bare «404», ikke hva som manglet.
-    page.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
     const current = page;
     page.on("framenavigated", (frame) => {
       if (frame !== current.mainFrame()) return;
@@ -835,6 +887,26 @@ export async function start({ args = [], editorClock = false } = {}) {
    * Velg `item` (f.eks. «Topp- og bunnpunkt», «Verditabell») i menyen til raden som eier
    * funksjonen (CAS-versjonen av `analyse`). `row` er radnummeret eller inntastingen på raden.
    */
+  /**
+   * ARIA der skjermleseren står: i mattefeltet MathLives tastemottaker i skyggetreet, ellers feltet
+   * (E74). ID-referanser er satt som elementer der (ID-er når ikke inn i skyggetreet) og leses som ID-er.
+   */
+  function aria(field, name) {
+    return field.evaluate((f, name) => {
+      const at =
+        f.localName === "math-field" ? f.shadowRoot.querySelector(".ML__keyboard-sink") : f;
+      const refs = {
+        "aria-describedby": "ariaDescribedByElements",
+        "aria-activedescendant": "ariaActiveDescendantElement",
+        "aria-controls": "ariaControlsElements",
+      };
+      if (at === f || !(name in refs)) return at.getAttribute(name);
+      const value = at[refs[name]];
+      const all = value == null ? [] : Array.isArray(value) ? value : [value];
+      return all.length ? all.map((e) => e.id).join(" ") : null;
+    }, name);
+  }
+
   async function casAnalyse(row, item) {
     const at = typeof row === "number" ? row : await casRowNumber(row);
     await casMenuItem(at, item);
@@ -996,6 +1068,8 @@ export async function start({ args = [], editorClock = false } = {}) {
       if (name !== "data") rmSync(join(work, name), { recursive: true, force: true });
     }
     errors.length = 0;
+    // Den nye siden er klar før feilen meldes, så neste test kan gå.
+    const earlier = diagnostics.splice(0);
     await open();
     await page.goto(url);
     await tabs().waitFor();
@@ -1005,6 +1079,7 @@ export async function start({ args = [], editorClock = false } = {}) {
       // Fokus blir ikke stående på knappen som ble klikket.
       await page.evaluate(() => document.activeElement?.blur?.());
     }
+    noDiagnostics(earlier);
   }
 
   return {
@@ -1065,6 +1140,7 @@ export async function start({ args = [], editorClock = false } = {}) {
     casRowFor,
     casProperties,
     casAnalyse,
+    aria,
     casView,
     drawList,
     drawn,

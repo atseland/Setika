@@ -1,7 +1,7 @@
 // Innstillingsdialogen: navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn),
 // innhold til høyre. Språk og fargetema virker straks, som i toppfeltet, og «Avbryt» setter dem tilbake.
 // Resten gjelder først når brukeren trykker «Bruk».
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { createStore, snapshot } from "solid-js";
 import { patterns, setPatterns } from "../../shared/a11y";
@@ -146,9 +146,10 @@ function changedOnto<T>(current: T, initial: T, next: T): T {
 }
 
 export default function SettingsPreferences(props: { onClose: () => void }) {
-  const initial = structuredClone(snapshot(docSettings()));
+  // Dialogen er et utkast: valgene leses én gang når den åpnes, og «Avbryt» går tilbake til dem.
+  const initial = untrack(() => structuredClone(snapshot(docSettings())));
   const [draft, setDraft] = createStore<DocSettings>(structuredClone(initial));
-  const opened = { language: language(), theme: theme() };
+  const opened = untrack(() => ({ language: language(), theme: theme() }));
   function cancel() {
     if (language() !== opened.language) setLanguage(opened.language);
     if (theme() !== opened.theme) chooseTheme(opened.theme);
@@ -157,13 +158,13 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   const prefix = createUniqueId();
   const asked = takeSettingsTab();
   const [tab, setTab] = createSignal<TabId>(asked?.tab ?? "general");
-  const [chosenPatterns, setChosenPatterns] = createSignal(patterns());
-  const [chosenFont, setChosenFont] = createSignal(fontSize());
+  const [chosenPatterns, setChosenPatterns] = createSignal(untrack(patterns));
+  const [chosenFont, setChosenFont] = createSignal(untrack(fontSize));
   const [view, setView] = createSignal<ViewId>(asked?.view ?? "graphics");
   const [asDefault, setAsDefault] = createSignal(false);
 
   // Valgene som hører til appen og ikke dokumentet.
-  const app = appSettings();
+  const app = untrack(appSettings);
   const [hidden, setHidden] = createSignal<string[]>(app?.hiddenApps ?? []);
   const [mathFont, setMathFont] = createSignal<MathFont>(app?.mathFont ?? "lete");
   const [dyslexia, setDyslexia] = createSignal(app?.dyslexia ?? false);
@@ -181,7 +182,9 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   // Standard er tre desimaler (brukerens valg 2026-12-15); `DEFAULT_ROUNDING` i `settings.rs`.
   const standard = () => draft.rounding.mode === "decimals" && draft.rounding.digits === 3;
   // oxlint-disable-next-line solid/reactivity -- startvalg fra utkastet; valget i lista styrer etterpå
-  const [rounding, setRounding] = createSignal(standard() ? "standard" : draft.rounding.mode);
+  const [rounding, setRounding] = createSignal(
+    untrack(() => (standard() ? "standard" : draft.rounding.mode)),
+  );
 
   const graphics = () => draft[view()];
   const set = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) =>

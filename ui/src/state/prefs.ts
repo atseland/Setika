@@ -1,6 +1,6 @@
 // Innstillingene slik grensesnittet viser dem. Motoren eier dem; her holdes en kopi, og utsnitt og
 // paneler sendes tilbake så de lagres med dokumentet.
-import { createEffect, createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush, untrack } from "solid-js";
 import type { ViewId } from "../backend/api";
 import { openSettings } from "./commands";
 import { onNewDocument } from "./documentScope";
@@ -15,7 +15,7 @@ import {
   type GraphicsSettings,
 } from "../backend/prefsApi";
 import { orbit, orbitMoved, orbitMoves, restoreOrbit } from "../space/orbit";
-import { fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
+import { calmRevision, fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
 import { setZoom, track } from "../backend/transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
@@ -239,7 +239,8 @@ export function showWindow(window: Bounds, size: Size): boolean {
 
 /** Lagre et strekk som ikke er ferdig (hjulet venter på tidsavbruddet), før noe lagres eller byttes. */
 async function settleRatios() {
-  for (const view of Object.keys(stretching()) as ViewId[]) await commitRatio(view);
+  // Øyeblikksbilde: kalles fra handlinger og effekter som skal lagre det som står nå.
+  for (const view of Object.keys(untrack(stretching)) as ViewId[]) await commitRatio(view);
 }
 
 /** Storskjerm gir ett trinn større tekst enn det som er valgt i Visning. */
@@ -377,9 +378,24 @@ createRoot(() => {
   );
 });
 
-export async function applySettings(next: DocSettings) {
+/**
+ * Send valgene. Endrer de aksenavn eller målestokk, er det elevens valg, og sendingen som satte
+ * aksene (`axesFrom`, E80) gjelder ikke lenger, med mindre kallet selv er en sending (`sending`).
+ */
+export async function applySettings(next: DocSettings, sending = false) {
+  if (!sending) next = { ...next, graphics: ownAxes(untrack(docSettings).graphics, next.graphics) };
   setDocSettings(await prefsApi.setSettings(next));
   await refresh();
+}
+
+/** `next` uten sendingens opphav når aksenavn eller målestokk er endret. */
+function ownAxes(before: GraphicsSettings, next: GraphicsSettings): GraphicsSettings {
+  const changed =
+    before.xLabel !== next.xLabel ||
+    before.yLabel !== next.yLabel ||
+    before.lockRatio !== next.lockRatio ||
+    before.ratio !== next.ratio;
+  return changed ? { ...next, axesFrom: undefined } : next;
 }
 
 /** Valget som gjaldt før grader, så et bytte tilbake ikke endrer hvordan vinkler vises. */
@@ -398,7 +414,10 @@ export async function setDegrees(on: boolean) {
 }
 
 /** `current`: valgene det bygges på, når de nettopp er satt (Solid 2 viser dem først etter oppdateringen). */
-export async function saveAppSettings(change: Partial<AppSettings>, current = appSettings()) {
+export async function saveAppSettings(
+  change: Partial<AppSettings>,
+  current = untrack(appSettings),
+) {
   if (!current) return;
   const next = { ...current, ...change };
   setAppSettings(next);
@@ -409,8 +428,14 @@ export async function saveAppSettings(change: Partial<AppSettings>, current = ap
 
 /** Hent innstillingene på nytt. `how`: de ble endret av Angre eller Gjør om. */
 export async function refreshSettings(how?: "undo" | "redo") {
-  const before = docSettings();
   const { settings } = await prefsApi.viewState();
+  takeSettings(settings, how);
+  await refresh();
+}
+
+/** Vis valg motoren har endret selv, og la utsnittet følge en ny målestokk. */
+function takeSettings(settings: DocSettings, how?: "undo" | "redo") {
+  const before = untrack(docSettings);
   setDocSettings(settings);
   for (const view of ["graphics", "graphics2"] as const) {
     const was = ratioIn(before, view);
@@ -420,7 +445,27 @@ export async function refreshSettings(how?: "undo" | "redo") {
       if (how) followHistory(view, was, now, how);
     }
   }
-  await refresh();
+}
+
+/**
+ * Motoren nullstiller aksenavn og målestokk når objektet som satte dem ved sending, ikke vises
+ * lenger (E80, `panels/axes_origin.rs`). Snapshotet har ikke valgene med, så så lenge et opphav
+ * står, hentes de etter hver endring som ikke bare er en flytting. Startes fra
+ * [`startPreferences`]: ved innlasting av modulen er `calmRevision` ennå ikke klar.
+ */
+function followAxesOriginAfterChanges() {
+  createEffect(
+    () => [calmRevision(), docSettings().graphics.axesFrom?.length ?? 0] as const,
+    ([, from]) => {
+      if (from > 0) void followAxesOrigin().catch(fail);
+    },
+    { defer: true },
+  );
+}
+
+async function followAxesOrigin() {
+  const { settings } = await prefsApi.viewState();
+  if (JSON.stringify(settings) !== JSON.stringify(untrack(docSettings))) takeSettings(settings);
 }
 
 /** Lesemodus og storskjerm står som attributter på roten (CSS leser dem); én effekt for alle veier inn. */
@@ -480,6 +525,7 @@ export async function startPreferences() {
       ([language, theme]) => void saveAppSettings({ language, theme }).catch(fail),
       { defer: true },
     );
+    followAxesOriginAfterChanges();
   });
   await loadView();
 }

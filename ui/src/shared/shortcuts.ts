@@ -140,6 +140,31 @@ export function shortcut(id: ShortcutId, on: Platform = platform()): Shortcut {
   };
 }
 
+/** Tastene i `event` som en kombinasjon i samme form som `aria-keyshortcuts`. */
+type Pressed = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
+
+/**
+ * Er hurtigtasten `id` trykket, slik den er på plattformen `on`? Slett godtar også Delete-tasten
+ * der tastaturet har en (fn+⌫ på Mac gir Delete), så en elev med eksternt tastatur ikke må lære
+ * en annen tast.
+ */
+export function pressed(event: Pressed, id: ShortcutId, on: Platform = platform()): boolean {
+  const combos = shortcut(id, on).keys.split(" ");
+  if (id === "delete") combos.push("Delete");
+  return combos.some((combo) => {
+    const parts = combo.split("+");
+    const key = parts.pop() ?? "";
+    const mods = new Set(parts);
+    return (
+      event.key.toLowerCase() === key.toLowerCase() &&
+      event.ctrlKey === mods.has("Control") &&
+      event.metaKey === mods.has("Meta") &&
+      event.altKey === mods.has("Alt") &&
+      event.shiftKey === mods.has("Shift")
+    );
+  });
+}
+
 /** Verktøytips med hurtigtast: «Angre (Ctrl + Z)». */
 export const withShortcut = (label: string, id: ShortcutId) => `${label} (${shortcut(id).spaced})`;
 

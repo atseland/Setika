@@ -31,8 +31,9 @@ pub use model::{
     SubApp, SurfaceContent, Task, UnknownFields, View3d, ViewportBounds, Views,
 };
 pub use python::{
-    FILE_TYPES as PYTHON_FILE_TYPES, MAIN_PROGRAM as PYTHON_MAIN, PythonImage, PythonProgram,
-    PythonRun, fingerprint as python_fingerprint, valid_file_name as valid_python_file_name,
+    FILE_TYPES as PYTHON_FILE_TYPES, MAIN_PROGRAM as PYTHON_MAIN, ProgramId, PythonImage,
+    PythonProgram, PythonRun, fingerprint as python_fingerprint,
+    valid_file_name as valid_python_file_name,
 };
 pub use recovery::{Autosave, MAX_RECENT_FILES, Orphan, RecentFiles, orphans, set_aside};
 pub use toolfile::{Archive, MAX_TOOL_BYTES, TOOL_EXTENSION, tools_from_bytes, tools_to_bytes};

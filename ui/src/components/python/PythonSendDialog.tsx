@@ -1,7 +1,7 @@
 // «Send til grafikk»: eleven velger hvilke linjer og punktsett fra plottet som blir objekter i
 // Setika. Motoren lager punktlistene (og en polylinje for hver linje), tynner ut det som er for
 // stort og gir ett angresteg; her vises bare valget og svaret.
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import type { PythonSent } from "../../generated/dto";
 import { language, t } from "../../i18n";
 import { flushView, holdView, loadView } from "../../state/prefs";
@@ -40,9 +40,9 @@ export default function PythonSendDialog(props: {
   onClose: () => void;
 }) {
   const series = () => props.data.series;
-  const [chosen, setChosen] = createSignal(series().map(() => true));
-  // oxlint-disable-next-line solid/reactivity -- startverdi: dialogen er modal, så figuren byttes ikke mens den er åpen
-  const [useView, setUseView] = createSignal(props.data.view !== null);
+  const [chosen, setChosen] = createSignal(untrack(series).map(() => true));
+  // Startverdi: dialogen er modal, så figuren byttes ikke mens den er åpen.
+  const [useView, setUseView] = createSignal(untrack(() => props.data.view !== null));
   const [problem, setProblem] = createSignal<string | null>(null);
   const [busy, setBusy] = createSignal(false);
 

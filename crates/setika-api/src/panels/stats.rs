@@ -341,8 +341,19 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let ids = s.with_rows(|s| s.stats_to_graphics(&a.range, a.model));
             // Målestokken i samme angresteg som objektene og radene (E81), og bare når oppgaven
             // ikke har figurer fra før.
-            if ids.is_ok() && !shared {
-                s.set_views_with_last_step(a.settings);
+            if let Ok(made) = &ids
+                && !shared
+            {
+                // Aksene følger datasettet så lenge det er synlig (E80, `panels/axes_origin.rs`).
+                let mut settings = a.settings;
+                let c = s.construction_of(crate::SurfaceKind::Plane);
+                settings.graphics.axes_from = made
+                    .iter()
+                    .filter_map(|id| c.get(setika_geo::ObjectId(*id)))
+                    .map(|o| o.name.clone())
+                    .filter(|n| !n.is_empty())
+                    .collect();
+                s.set_views_with_last_step(settings);
             }
             reply(StatsReply::from(ids.map(|ids| StatsCopy { ids, shared })))
         }

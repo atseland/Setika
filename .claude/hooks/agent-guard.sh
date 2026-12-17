@@ -100,6 +100,16 @@ e2e_gate() {
         full=1
       fi
       ;;
+    # e2e:dev er e2e:files mot utviklingsbygget, der Solid-diagnosene regnes som feil i konsollen
+    # (S11; sporets forslag 2026-12-17). Samme regel som e2e:web: filene må stå med navn.
+    *e2e:dev*)
+      if grep -Eq '^pnpm([[:space:]]+(-C|--dir)[[:space:]=]+[^[:space:]]+)*[[:space:]]+(run[[:space:]]+)?e2e:dev([[:space:]]|$)' <<<"$seg"; then
+        grep -Eq '\.test\.mjs' <<<"$seg" || full=1
+        grep -Eq '[^[:space:]]*\*[^[:space:]]*' <<<"$seg" && full=1
+      else
+        full=1
+      fi
+      ;;
     # e2e:app kjører én fast fil mot den ekte Tauri-appen (ui/e2e-app/), ikke suiten.
     # Bare skriptet alene (med -C/--dir og en omdirigering til slutt) er unntatt: argumenter etter det
     # (filer, mapper, globmønster) legges bak `node --test`, og en kommentar kan skjule et annet skript.

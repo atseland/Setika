@@ -255,13 +255,15 @@ impl Session {
         }
         let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
+        // Aksenavn og målestokk fra en sending gjelder bare figurer der den er med (E80).
+        let view = self.figure_view(&ids);
         // Et utsnitt som ikke kan tegnes (f.eks. så stort at bredden blir uendelig), gir plass
         // til det tilpassede. Utsnitt eleven har valgt eller justerer har bildets proportioner
         // (dialogen sender tilbake det den fikk), og brukes som de er, bortsett fra at det utvides
         // til 1:1 når figuren har en sirkel eller annen form strekk ville forvrengt (B25), med
         // mindre eleven selv har strukket aksene i grafikken: et utsnitt som ble tilpasset
         // en stripe før formen kom til, skal ikke gjøre den oval.
-        let keep_round = self.frame.views.graphics.lock_ratio && has_form(c, &ids);
+        let keep_round = view.lock_ratio && has_form(c, &ids);
         let usable = |b: ViewportBounds| {
             let vp = if keep_round {
                 with_aspect(b, width_px, height_px, 1.0)
@@ -277,14 +279,14 @@ impl Session {
             let window = width_px / height_px;
             // Har eleven ikke strukket aksene i grafikken, velger figuren selv målestokk når
             // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
-            let ratio = self.graphics_ratio();
-            let fit = if self.frame.views.graphics.lock_ratio {
+            let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
+            let fit = if view.lock_ratio {
                 fitted_stretching(c, &ids, window, true).map(|f| f.bounds)
             } else {
                 fitted(c, &ids, window * ratio)
             };
             fit.map_or_else(
-                || with_aspect(self.frame.views.graphics.viewport, width_px, height_px, ratio),
+                || with_aspect(view.viewport, width_px, height_px, ratio),
                 |b| viewport_of(b, width_px, height_px),
             )
         });
@@ -293,19 +295,13 @@ impl Session {
             return Ok(FigureDto { svg: None, bounds, adjusted });
         }
         let _format = self.format_scope();
-        let mut list = grid::grid_with(&vp, &self.frame.views.graphics);
+        let mut list = grid::grid_with(&vp, &view);
         // Et eget buffer: figurene har andre utsnitt enn grafikken, og skal ikke fortrenge den.
         let mut cache = DrawCache::default();
         let mut cache = cache.view(c, "graphics");
         list.items.extend(draw::objects(c, &vp, &mut cache, |id| ids.contains(&id)));
         draw::drop_captions_repeating_the_axis(&mut list);
         Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })
-    }
-
-    /// Målestokken loddrett per vannrett i grafikken: 1 når forholdet er låst (B25).
-    fn graphics_ratio(&self) -> f64 {
-        let view = &self.frame.views.graphics;
-        if view.lock_ratio { 1.0 } else { view.ratio }
     }
 
     /// Skriv svaret til deloppgaven `letter`. Tom tekst fjerner svaret; det er elevens eget

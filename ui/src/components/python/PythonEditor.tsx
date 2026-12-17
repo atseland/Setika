@@ -278,6 +278,9 @@ export interface EditorHandle {
   setText(key: string, text: string): void;
   /** Glem en slettet fil. */
   forget(key: string): void;
+  /** Programmet under `from` heter nå `to` (deloppgaven fikk ny bokstav): teksten, markøren og
+   * angreloggen følger med. */
+  rename(from: string, to: string): void;
   focus(): void;
   /** Flytt markøren til begynnelsen av linjen, vis den og gi editoren fokus. */
   goToLine(line: number): void;
@@ -332,8 +335,8 @@ export default function PythonEditor(props: {
   const announce = (text: string) => props.onAnnounce(text);
   /** Hver fil har sin egen tilstand, med egen angrehistorikk og markør. */
   const states = new Map<string, EditorState>();
-  // oxlint-disable-next-line solid/reactivity -- startverdi; effekten som bytter dokument, holder den oppdatert
-  let shown = props.document.key;
+  // Startverdi; effekten som bytter dokument, holder den oppdatert.
+  let shown = untrack(() => props.document.key);
   let lastStatus: string | null = null;
 
   /** F1: hjelp for Python, med ordet ved markøren (eller det markerte) som søk. */
@@ -370,14 +373,15 @@ export default function PythonEditor(props: {
   };
 
   /** Det som avhenger av innstillingene og av om dokumentet er Python. */
+  // Valgene spores av effektene som kaller den (de leser de samme props i beregningen).
   function settings(python: boolean, label: string) {
-    return [
+    return untrack(() => [
       language.reconfigure(python ? python_() : []),
       completing.reconfigure(python ? completion({ ...props.completion }) : []),
       checking.reconfigure(python ? liveCheck(props.liveCheck, announce) : []),
       wrapping.reconfigure(props.wrap ? EditorView.lineWrapping : []),
       labelling.reconfigure(contentLabel(label)),
-    ];
+    ]);
   }
 
   const contentLabel = (label: string) =>
@@ -386,7 +390,12 @@ export default function PythonEditor(props: {
       "aria-describedby": "python-editor-hint",
     });
 
+  // Innstillingene leses som et øyeblikksbilde, som i `settings`: kalles fra effekten som bytter dokument.
   function createState(doc: string, key: string, python: boolean, label: string) {
+    return untrack(() => createStateNow(doc, key, python, label));
+  }
+
+  function createStateNow(doc: string, key: string, python: boolean, label: string) {
     return EditorState.create({
       doc,
       extensions: [
@@ -485,6 +494,15 @@ export default function PythonEditor(props: {
       getText: (key) => stateOf(key)?.doc.toString() ?? null,
       setText: replace,
       forget: (key) => void states.delete(key),
+      rename(from, to) {
+        if (from === to) return;
+        if (shown === from) shown = to;
+        else {
+          const state = states.get(from);
+          if (state) states.set(to, state);
+        }
+        states.delete(from);
+      },
       focus: () => editor.focus(),
       fixName(line, wrong, right) {
         const doc = editor.state.doc;
