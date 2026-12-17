@@ -132,6 +132,27 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `missing_commands::tangents_through_a_point_off_the_graph`, `space_shapes::tangents_through_a_point_are_one_line_each`,
   `graph_points::tangent_tool_from_a_point_off_the_graph_gives_each_tangent_or_nothing`; eldre tester justert.
 
+- **E51**, commit `6310e71e`: et skjult glidernavn (`a_r1`) hopper over navn som står som helt ord i en rad
+  (`row_sliders.rs::hidden_name`), og gir eleven et objekt navnet til en radglider i Egenskaper, får glideren et nytt
+  skjult navn først (`setika-geo/src/construction/edit.rs::rename`). Test
+  `row_sliders::hidden_slider_names_leave_the_students_names_alone`.
+- **B33**, commit `496ef067`: `a := 2` er felles, radglidere hører til raden; låst med
+  `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row` og skrevet i `en-flate.md`.
+- **E40 (1)**, commit `7e4f7fbc`, `3c9f5c0d`: `NLøsODE`/`Retningsfelt` uten navn står som skrevet og tegnes
+  (`cas/engine.rs::compute`); koden `tool.drawnInGraphics` er fjernet. Test
+  `cas_buttons::the_commands_that_only_draw_are_drawn_under_every_spelling`.
+- **E40 (7)**, commit `f46a5e9f`: en vist rad skrevet om med et navn som mangler, skjuler objektet (beholdes for angre
+  og avhengige) og står uvist; «Lag glidere» viser den nye definisjonen (`sync.rs::sync_where`,
+  `row_sliders.rs::make_sliders`). Test `row_sliders::a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made`;
+  fasiten `cas_rows_golden.json` (scenario «avvist omskriving», `shown` false) er oppdatert. Kommentar i
+  `session/tests.rs` (ikke cas2 sin) rettet. `en-flate.md` beskriver det.
+- **E40 (2)**, commit `196fa068`: ikke en feil. Merket står for objekter uten rad (frie punkter fra verktøy, lister
+  fra Python), og hvert objekt har ellers en rad; skrevet i `en-flate.md`. Dekket av `cas_from_figure.rs`.
+- **E85 (3)**, commit `701f43f7`: svar med frie navn, betingelser eller perioder har en desimalform
+  (`result.rs::symbolic_decimal`) når et tall blir desimaltall; betingelsen står som før. Test
+  `answer_form::answers_with_parameters_and_conditions_have_a_decimal_form`; fasiten får `alternate` på
+  `Nullpunkt`/`Ekstremalpunkt` av `sin` (`x = k·π`). `inntasting.md` beskriver det.
+
 ## Utelatt (med grunn)
 
 - E58 (4): hintet ligger i `setika-api/src/commands_help/complete.rs` og `registry/algebra.rs` (ikke cas2 sine).
@@ -150,17 +171,20 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 - E61 (7)/(8): en navngitt parameterlinje vises `m = Linje(B, B + u)` i planet og `l = Linje((1, 2, 3), [1, 1, 1])`
   i rommet, ikke slik den ble skrevet. Den automatisk navngitte vises som skrevet. Ikke rettet.
 - `x/sin(x)` og `ln(cos(x))` gir `cas.asymptotePeriodic` (blandede familier).
+- E38 (23): ikke reprodusert. Mattefeltet (`edit_latex`) viser teksten slik den er skrevet; visningen etter Enter og
+  svaret bruker samme regel (`locals.rs::holding`), så `s(2)` er produkt (`12`, `s · 2`) når `s` er et tall og kall ellers.
+  Prøvd med `Sum` av liste og med indeks, `Deriver`, `$1`. Låst med
+  `beta_r3_cas::a_name_holding_a_value_is_read_the_same_in_the_field_the_view_and_the_answer` (commit `31ad2865`).
 
 ## Pågår
 
-- E51, B33, punkt 9, så docs, merge og sluttsjekk.
+- Sluttsjekk: doc-tester, `cargo check`, `pnpm -C ui build`, berørte e2e, `git merge main`.
 
 ## Forkastet
 
 ## Neste handling
 
-- E51, B33, punkt 9 (E85 (3), E40 (1), (2), (7), E38 (23)).
-- Ved slutt: `docs/inntasting.md` for de nye oppførslene, doc-tester, `cargo check --workspace`, `pnpm -C ui build`,
+- Sluttsjekk: doc-tester, `cargo check --workspace`, `pnpm -C ui build`,
   `pnpm -C ui affected` og e2e-filene, `git merge main`, `cargo clean`, rapport til PL.
 - E59 F6 er utsatt: verdien er riktig avrundet til appens sifre (10), men ligger under √2; retting krever at visningen
   kjenner definisjonsmengden.
