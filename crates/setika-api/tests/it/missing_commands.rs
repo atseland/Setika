@@ -317,6 +317,14 @@ fn tangents_to_implicit_curves_through_a_point() {
         ),
         (&["Tangent((0, 3), x^2 - y^2 = 1)"], "y = sqrt(10)*x + 3 ∨ y = 3 - sqrt(10)*x"),
         (&["Tangent((5, 5), x^2 + y^2 = 25)"], "{y = 5, x = 5}"),
+        // U2: en sirkel skrevet som `Sirkel(…)` svarer som likningen.
+        (&["Tangent((0, 0), Sirkel((0, 0), 1))"], "ERR cas.noTangentFromPoint"),
+        (&["c := Sirkel((0, 0), 1)", "Tangent((0, 0), c)"], "ERR cas.noTangentFromPoint"),
+        (&["Tangent((1/2, 0), Sirkel((0, 0), (1, 0)))"], "ERR cas.noTangentFromPoint"),
+        (
+            &["Tangent((2, 0), Sirkel((0, 0), 1))"],
+            "y = sqrt(3)*x/3 - 2*sqrt(3)/3 ∨ y = 2*sqrt(3)/3 - sqrt(3)*x/3",
+        ),
     ]);
 }
 

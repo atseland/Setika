@@ -968,9 +968,43 @@ fn tangents_through(f: &Expr, var: &str, x0: &Expr, y0: &Expr) -> Result<Expr> {
     }
 }
 
+/// `Sirkel((a, b), r)` eller `Sirkel((a, b), (p, q))` skrevet rett ut, som `(x − a)² + (y − b)² − r²`,
+/// så tangentene regnes som for sirkelen skrevet som likning (U2, E94).
+fn written_circle(e: &Expr) -> Option<Expr> {
+    use setika_expr::commands::{self, Op};
+    let Expr::Call { name, args } = e else { return None };
+    let circle = |tag: &str| {
+        commands::named(name).any(|c| matches!(c.op, Op::Construction { tag: t, .. } if t == tag))
+    };
+    let [Expr::Tuple(center), edge] = args.as_slice() else { return None };
+    let [a, b] = center.as_slice() else { return None };
+    let sub = |u: Expr, v: &Expr| Expr::binary(BinaryOp::Sub, u, v.clone());
+    let square = |u: Expr| Expr::binary(BinaryOp::Pow, u, Expr::int(2));
+    let radius_squared = match edge {
+        Expr::Tuple(p) if circle("CircleCenterPoint") => match p.as_slice() {
+            [p, q] => {
+                Expr::binary(BinaryOp::Add, square(sub(p.clone(), a)), square(sub(q.clone(), b)))
+            }
+            _ => return None,
+        },
+        Expr::Tuple(_) => return None,
+        r if circle("CircleCenterRadius") && r.free_symbols().is_empty() => square(r.clone()),
+        _ => return None,
+    };
+    let curve = Expr::binary(
+        BinaryOp::Add,
+        square(sub(Expr::symbol("x"), a)),
+        square(sub(Expr::symbol("y"), b)),
+    );
+    Some(sub(curve, &radius_squared))
+}
+
 /// `F(x, y) = G(x, y)` som `F − G` når likningen er en kurve i x og y og ikke en funksjon
 /// (`y = …`, `f(x) = …`).
 fn implicit_curve(e: &Expr) -> Option<Expr> {
+    if let Some(circle) = written_circle(e) {
+        return Some(circle);
+    }
     let Expr::Equation { lhs, rhs } = e else { return None };
     if crate::function::body(e).is_ok() {
         return None;
