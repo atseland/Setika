@@ -193,8 +193,19 @@ pub(super) fn figure_outcome(
         && v.is_finite()
     {
         let mut value = format::Value::Number(v).dto();
-        let exact = setika_expr::parse(&value.text)
-            .is_ok_and(|e| setika_expr::eval_f64(&e, &setika_expr::EmptyEnv) == Ok(v));
+        let shown_exactly = setika_expr::parse(&value.text)
+            .ok()
+            .filter(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv) == Ok(v));
+        let exact = shown_exactly.is_some();
+        // Radene under regner med tallet, ikke med kommandoen motoren ikke kan regne (E93): `5`
+        // når det vises eksakt, ellers desimaltallet med alle sifrene.
+        let number = shown_exactly.or_else(|| setika_expr::Number::decimal(v).map(Expr::Number));
+        outcome.result = match (full, number) {
+            (Expr::Assign { name, params: None, .. }, Some(n)) => {
+                Some(Expr::assign(name.clone(), None, n))
+            }
+            (_, number) => number,
+        };
         if let Expr::Assign { name, params: None, .. } = full {
             let latex = setika_expr::to_latex(&Expr::symbol(name.clone()));
             value = ValueDto {

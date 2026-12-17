@@ -226,6 +226,22 @@ fn a_measure_of_a_point_built_in_the_row_shows_the_figure_value() {
     assert_eq!(answer(&r), "d = 3.807886553");
 }
 
+/// E93: tallet fra en slik måling kan brukes videre, også når det er avrundet (`≈` følger med).
+#[test]
+fn a_measure_built_in_the_row_can_be_used_below() {
+    use setika_api::ResultSign;
+    let mut s = crate::common::ten_digits();
+    make(&mut s, "A = (1, 2)");
+    make(&mut s, "B = (5, 6)");
+    eval(&mut s, 1, "d := Avstand(Midtpunkt(A, B), (0, 0))", CasMode::Exact);
+    assert_eq!(answer(&eval(&mut s, 2, "d + 1", CasMode::Exact)), "6");
+    make(&mut s, "P = (4, 7)");
+    eval(&mut s, 3, "g := Avstand(Midtpunkt(A, P), (0, 0))", CasMode::Exact);
+    let r = eval(&mut s, 4, "g + 1", CasMode::Exact);
+    assert_eq!(answer(&r), "6.14781507");
+    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
+}
+
 /// E64 (3): bare mål som er tall, får tallet fra figuren; et ja/nei-svar blir ikke `0`.
 #[test]
 fn a_yes_no_question_built_in_the_row_is_not_shown_as_a_number() {

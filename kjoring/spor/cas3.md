@@ -39,10 +39,14 @@ E58 (6), E40 (9).
   nå `searched`. Test: `missing_commands::tangents_to_implicit_curves_through_a_point` (feiler uten rettingen).
   Utelatt: `Tangent((0, 0), Sirkel((0, 0), 1))` står fortsatt som ekko (motoren tar ikke `Sirkel(…)` som kurve).
 
+- E93: figurraden som måler et tall (`figure_answer.rs::figure_outcome`) setter `result` til tallet (`d = 5`, eller
+  desimaltallet med alle sifrene, så `≈` følger med), så `define` husker det. Test:
+  `exact_measure::a_measure_built_in_the_row_can_be_used_below` (feiler uten rettingen med `cas.notPoint`).
+
 ## Pågår
-- E93.
+- E61 (10).
 
 ## Forkastet
 
 ## Neste handling
-- E93, E61 (10), E63 (4), E58 (6), E40 (9).
+- E61 (10), E63 (4), E58 (6), E40 (9).
