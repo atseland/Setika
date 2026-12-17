@@ -12,8 +12,15 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
   - `five_point_equation`: kjeglesnitt gjennom fem punkter får eksakt likning (determinant med forenklede underdeterminanter).
   - Tester `graph_search::a_graph_along_an_asymptote_gives_no_false_points` (feilet før), `graph_search::a_conic_from_its_foci_keeps_the_touch_points` (nye tilfeller med rot og fem punkter; feilet før).
 
+- E95: `ui/e2e/sheet.test.mjs`. Linjediagramtesten laster ikke siden på nytt i web (angrehistorikken går tapt der, avtalt i `docs/webapp.md`), bare åpner panelet igjen. E44-eksporten venter på fila (`t.until`): i web skrives nedlastingen (`download.saveAs`) etter at meldingen vises, så `existsSync` rett etter meldingen var et kappløp. `pnpm -C ui e2e:web e2e/sheet.test.mjs`: 35 ok, 0 feil, 2 hoppet over (logg `.git/testkjor/7033694fc2981ef2/45c42c3c35a3/logg.txt`).
+
+## Avtaler med PL
+- V4 (E21 (2)): `construction/drag.rs` og `construction/state.rs` er mine fra 07:4x. Resten av `construction/` er `ytelse`s.
+- V2: smal endring i `cas/rows/run.rs` (`own_call`-linja) pluss test; ikke noe annet i fila.
+- V1, V3 (`cas/rows/source.rs`): les og finn årsaken nå, endre først når `ytelse` er flettet (PL sier fra); flett inn main før endringen. V3-årsak i en annen fil meldes PL.
+- `scan_points`-funnet går til `cas3` via PL.
+
 ## Pågår
-- Melding til PL om eierskap for E88 og E21 (2).
 
 ## Funn utenfor egne filer
 - [kode] `setika-num/src/search/roots.rs` `scan_points` (eies av `cas3`): en funksjon som er nesten konstant med |y| < 1 (her ≈ −1 pluss støy) gir mange nærsøk (`close_pair`, `golden_min_abs`) fordi grensen `y.abs() < 1.0` er absolutt. Ett søk i [−10, 10] tar 1,1 s i debug (12 ms for en vanlig linje). CAS-raden `Skjæring(f, h)` med `f(x) := x/sqrt(3)` og hyperbelen bruker over 10 s i `gap_runner` (debug); på main 4,4 s (der fant den to falske punkter, og færre søk ble gjort).
