@@ -475,3 +475,8 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
   - en test for svar med feil `base`
   - sletting, nye objekter og åpning av fil i differensialtesten
   - radrettingen flettes alene hvis tegnelista ikke holder til 14:05
+
+## 2026-12-17 12:32 PL: avgjørelser for grader (01672f9d)
+- Endringene i `motion.rs`, `locus.rs` (én linje hver, med test), `tests/it/main.rs` og `cas_rows_golden.json` er godkjent i ettertid. Draing kan få en konflikt i fasiten og løser den med `UPDATE_GOLDEN=1`.
+- En rad uten navn (`PunktPå(c, 30)`) leses ikke på nytt ved modusbytte. Rettingen trenger koblingen rad → objekt i api-laget, som draing eier. PLs valg: den rettes ikke i grader og føres i gjenstar, med mindre den kan gjøres med under 20 linjer i grader sine filer.
+- E115 gjelder alle frie punkter og glidere: draing beholder `=` eller `:=` slik eleven skrev det. PLs valg er å godta det, fordi draing før endret betydningen av raden (`=` → `:=` gjør glideren global etter B33). Kravene er en test av at betydningen ikke endres, og at regelen skrives i `en-flate.md`, som grader nå eier.
