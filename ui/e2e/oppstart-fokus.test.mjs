@@ -45,6 +45,33 @@ describe("fokus ved oppstart", () => {
     await focused();
   });
 
+  it("tar ikke fokuset tilbake når eleven klikker i grafikken mens feltet lastes", async () => {
+    // MathLive holdes tilbake, så feltet ikke finnes ennå når eleven klikker.
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await t.page.route(/mathlive\.min-[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await t.page.reload();
+      const canvas = t.page.locator(".graphics canvas").first();
+      await canvas.waitFor();
+      await canvas.click({ position: { x: 20, y: 20 } });
+      release();
+      await t.page.locator("#cas-ny").waitFor();
+      await t.idle();
+      const inField = await t.page.evaluate(() => {
+        const field = document.querySelector("#cas-ny");
+        return field === document.activeElement || !!field?.contains(document.activeElement);
+      });
+      assert.equal(inField, false, "fokuset ble tatt tilbake etter klikket");
+    } finally {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+  });
+
   it("CAS-feltet har fokus etter Ny og etter at et dokument er åpnet", async () => {
     await t.casTypeAll("1 + 1");
     // Lagring og åpning gjennom testens fildialog finnes bare i skrivebordsappen.

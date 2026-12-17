@@ -788,21 +788,43 @@ export function createCasController(): CasCtx {
    * eleven skriver først, havner i CAS og ikke velger et verktøy (sifrene er hurtigtaster når fokus
    * står i grafikken). Ellers, når panelet bygges på nytt (ny oppgave eller flate), bare om ingenting
    * annet har fokus. En åpen dialog eller meny beholder fokuset. Feltet lages etter at MathLive er
-   * lastet, så det ventes på det i noen bilder.
+   * lastet, så det ventes på det i noen bilder. Velger eleven noe annet mens det ventes (klikker
+   * eller går videre med Tab), gis ventingen opp: da er fokuset elevens valg.
    */
   function claimFocus(always: boolean) {
+    stopClaim?.();
     let frames = 0;
+    let frame = 0;
+    const chosen = (event: Event) => {
+      if (event.type === "pointerdown" || (event as KeyboardEvent).key === "Tab") stop();
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", chosen, true);
+      document.removeEventListener("keydown", chosen, true);
+      stopClaim = undefined;
+    };
     const attempt = () => {
       const now = document.activeElement;
       const free = !now || now === document.body;
-      if (!onScreen() || (!always && !free)) return;
-      if (now?.closest('dialog[open], [role="dialog"], [role="menu"]')) return;
+      if (!onScreen() || (!always && !free)) return stop();
+      if (now?.closest('dialog[open], [role="dialog"], [role="menu"]')) return stop();
       const field = list?.parentElement?.querySelector(`[data-cas-row="${composer()}"]`);
-      if (field) return focusRow(composer());
-      if (++frames < 300) requestAnimationFrame(attempt);
+      if (field) {
+        stop();
+        return focusRow(composer());
+      }
+      if (++frames < 300) frame = requestAnimationFrame(attempt);
+      else stop();
     };
-    requestAnimationFrame(attempt);
+    document.addEventListener("pointerdown", chosen, true);
+    document.addEventListener("keydown", chosen, true);
+    stopClaim = stop;
+    frame = requestAnimationFrame(attempt);
   }
+  /** Avbryter ventingen i `claimFocus`. */
+  let stopClaim: (() => void) | undefined;
+  onCleanup(() => stopClaim?.());
   createEffect(documentEpoch, (epoch) => {
     const fresh = epoch !== claimedFor;
     claimedFor = epoch;
