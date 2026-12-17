@@ -176,3 +176,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   til `ui`. E26 (4): Windows-delen («endret på disk», sikkerhetskopier) prøves i Windows-VM-en under B5; OneDrive (krever
   ekte konto) går til P. E26 (5)-rest: `fil` retter det som er smalt; for resten føres én linje per delpunkt her når `fil`
   melder, til stedfortrederens avgjørelse. (d) hengende lenke som låsfil er allerede rettet av `fil` (2a632591).
+- **02:44 PL:** `ui` (Q1, Q2): E36 (4) og E60 (nytt navn under `input()`) tas av `ui` etter at `fil` er flettet; da
+  overtar `ui` `ui/src/web/engine.ts` og `ui/src/components/python/`. Uis forslag til Q2 (program-id i økten) godkjent.
+  Godtatt utenfor eierlista for `ui`: `stats.rs`, `rpc.rs`, formattestene, `Host::recover` i `storage/host.rs` (E26 (1)).
+  Formatet er 3.12 på ui-grenen (`axes_from`); `fil` orientert.
