@@ -48,16 +48,22 @@ function crashed(reason: unknown) {
   scope.close();
 }
 
-function snapshot() {
+/** Ta en kopi og send den til siden. `false` når den ikke lot seg ta. */
+function snapshot(): boolean {
   timer = undefined;
-  if (!engine) return;
+  if (!engine) return false;
   try {
     const copy = engine.snapshot();
     // En vanlig feil (dokumentet lar seg ikke lagre) stopper ikke motoren; siden varsler eleven.
-    if ("error" in copy) post({ type: "copyFailed", error: copy.error });
-    else post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
+    if ("error" in copy) {
+      post({ type: "copyFailed", error: copy.error });
+      return false;
+    }
+    post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
+    return true;
   } catch (reason) {
     crashed(reason);
+    return false;
   }
 }
 
@@ -109,6 +115,17 @@ function run(message: ToWorker) {
     if (message.command === "web_download") {
       now = running.state();
       copyDocument(running, message.id, now);
+    } else if (message.command === "web_copy") {
+      // Kopien tas nå, ikke etter pausen: siden skal lastes på nytt og hente den fram (T31). Den
+      // sendes før svaret, så siden har den når svaret kommer.
+      now = running.state();
+      clearTimeout(timer);
+      lastState = now;
+      const copied = snapshot();
+      if (engine !== running) return;
+      const reply = `{"ok":${copied}}`;
+      post({ type: "reply", id: message.id, reply, files: [], ...after(running, now) });
+      return;
     } else if (message.fileCommand) {
       const { reply, files } = running.call_file(
         message.command,

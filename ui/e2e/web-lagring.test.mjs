@@ -323,6 +323,46 @@ describe("Webappen husker dokumentet per fane", {
       assert.equal(await asks(), true, "spør igjen etter en ny endring");
     });
 
+    // T31: i appens dialog kan eleven laste siden på nytt likevel. Det siste eleven skrev, er med
+    // (kopien tas og skrives før omlastingen), og nettleseren spør ikke igjen.
+    it("laster siden på nytt fra dialogen, uten nytt spørsmål og uten å miste det siste", async () => {
+      const page = t.page;
+      await t.show("CAS");
+      await t.casEnter(1, "a := 5");
+      await until(async () => (await t.casRows()).length === 1, "rad 1");
+      await kept(page, "kopien");
+      await t.casEnter(2, "b := 7");
+      await until(async () => (await t.casRows()).length === 2, "rad 2");
+      // Omlasting med en gang: nettleseren spør, eleven blir stående, og appens dialog kommer.
+      page.removeAllListeners("dialog");
+      const asking = page.waitForEvent("dialog", { timeout: 5000 }).catch(() => null);
+      void page.reload().catch(() => undefined);
+      const question = await asking;
+      assert.equal(question?.type(), "beforeunload", "nettleseren spurte");
+      await question.dismiss();
+      const offer = dialog(page, "Dokumentet er ikke lagret");
+      await offer.waitFor();
+      // Dialogen krever et svar: ingen lukkekryss (D334).
+      assert.equal(await offer.getByRole("button", { name: "Lukk dialogen" }).count(), 0);
+      let asked = 0;
+      page.on("dialog", (d) => {
+        asked++;
+        void d.accept();
+      });
+      const loaded = page.waitForEvent("load");
+      await offer.getByRole("button", { name: "Last inn siden på nytt", exact: true }).click();
+      await loaded;
+      await ready(page);
+      await until(async () => (await outputs(page)).length === 2, "radene etter omlastingen");
+      assert.deepEqual(await outputs(page), ["a = 5", "b = 7"]);
+      assert.equal(asked, 0, "nettleseren spurte ikke ved omlastingen");
+      assert.equal(await dialog(page, "Dokumentet er ikke lagret").count(), 0);
+      assert.equal(await dialog(page, "Gjenopprette arbeid?").count(), 0);
+      // Arbeidet er tilbake, men fortsatt ikke lagret som fil.
+      await t.idle();
+      assert.equal(await page.locator(".filstatus").innerText(), "Ikke lagret");
+    });
+
     // En lukket fane som åpnes igjen, har fanens sessionStorage og markøren, men er ingen omlasting.
     it("sletter kopien, og viser den ikke, når siden kommer tilbake uten omlasting", async () => {
       const page = t.page;
