@@ -14,7 +14,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cropToPng, decodePng } from "./png.mjs";
-import { assertWebviewVisible, casSet, MOD, resizeWindow, startApp, SHOTS } from "./app.mjs";
+import {
+  assertWebviewVisible,
+  casFocus,
+  casSet,
+  MOD,
+  resizeWindow,
+  startApp,
+  SHOTS,
+} from "./app.mjs";
 
 const dir = path.resolve(process.argv[2] ?? path.join(SHOTS, "ui-review"));
 mkdirSync(dir, { recursive: true });
@@ -250,6 +258,18 @@ async function extraSet(names, casTab) {
     await settle();
     await shot("24-sannsynlighet-to-grenser");
   });
+  // Fordelingsmenyen åpen (T30), med gruppene Diskret og Kontinuerlig.
+  await step("24b-sannsynlighet-fordelingsmeny", async () => {
+    await tabByName(prob);
+    await b.execute(() => document.querySelector("#probability-distribution")?.click());
+    await until("fordelingsmenyen", () =>
+      b.execute(() => document.querySelectorAll('[role="menu"] [role="menuitemradio"]').length > 0),
+    );
+    await b.pause(300);
+    await shot("24b-sannsynlighet-fordelingsmeny");
+    await b.keys("Escape");
+    await b.pause(300);
+  });
   await step("25-sannsynlighet-eksakt", async () => {
     await tabByName(prob);
     await chooseDistribution("Binomisk fordeling");
@@ -447,6 +467,19 @@ try {
       await (await b.$('[data-cas-row="7"]')).click();
       await b.pause(400);
       await shot("03-cas-skriver");
+    });
+
+    // Forslagslisten (T2): én linje per forslag med (i)-knapp. Tastene skrives ekte, så listen kommer.
+    await step("cas-forslag", async () => {
+      await casFocus(b, (await savedRows()) + 1);
+      await b.keys(["M", "i", "d", "t"]);
+      await until("forslagslisten", () =>
+        b.execute(() => document.querySelectorAll("#completions [role=option]").length > 0),
+      );
+      await b.pause(300);
+      await shot("03b-cas-forslag");
+      await b.keys("Escape");
+      await b.execute(() => document.activeElement.setText(""));
     });
 
     for (const [i, name] of names.entries()) {

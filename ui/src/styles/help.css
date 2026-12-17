@@ -67,9 +67,11 @@
 
 .completion-list li {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 4px 4px 4px 12px;
   border-radius: var(--radius-s);
   cursor: pointer;
 }
@@ -79,26 +81,34 @@
 }
 
 .completion-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.completion-label code {
+  min-width: 0;
   font: 400 16px/1.3 var(--font-mono);
   overflow-wrap: anywhere;
 }
 
-.completion-kind {
+/* Liten (i) som åpner hjelpen for forslaget; tastaturet bruker F1. */
+.completion-info {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
   color: var(--blekk-dempet);
-  font: 600 13px var(--font-tekst);
+  cursor: pointer;
 }
 
-.completion-description {
-  color: var(--blekk-dempet);
-  font-size: 14px;
+.completion-info:hover {
+  background: var(--flate);
+  color: var(--blekk);
+}
+
+.completion-info .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .completion-keys {

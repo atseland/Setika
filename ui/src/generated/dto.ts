@@ -1803,17 +1803,17 @@ export interface CompletionSuggestion {
   /** Navnet som huskes som nylig brukt. */
   id: string;
   kind: SuggestionKind;
-  /** Det som vises: signaturen, eller navnet på et objekt. */
+  /**
+   * Det som vises, på én linje (T2): signaturen, eller navnet på et objekt. Beskrivelsen står i
+   * kommandohjelpen, som forslagslisten åpner med F1 eller infoknappen.
+   */
   label: string;
-  description: string;
   /** Teksten som settes inn i stedet for `Completion::from`..`Completion::to`. */
   insert: string;
   /** Plassholderne i `insert`, i UTF-16 fra starten av den. */
   placeholders: [number, number][];
   /** Hvor markøren skal stå i `insert` når det ikke er noen plassholdere. */
   caret: number;
-  /** Objektets type, når forslaget er et objekt. */
-  objectKind: ObjectKind | null;
 }
 
 export interface SignatureHint {

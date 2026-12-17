@@ -8,6 +8,7 @@ import {
   fieldOf,
   openHelp,
   recent,
+  showCommand,
   remember,
   textAt,
   touched,
@@ -27,6 +28,7 @@ import {
 import { language, t } from "../../i18n";
 import { fail } from "../../state";
 import "../../styles/help.css";
+import Icon from "../common/Icon";
 import { track } from "../../backend/transport";
 import { newest } from "../../backend/queue";
 import { ariaBool } from "../../shared/aria";
@@ -172,6 +174,16 @@ function jump(input: TextTarget, back: boolean): boolean {
   return true;
 }
 
+/** Har forslaget en side i kommandohjelpen? Egne navn og egne verktøy har ikke. */
+const documented = (suggestion: Suggestion) =>
+  suggestion.kind === "command" || suggestion.kind === "function" || suggestion.kind === "constant";
+
+/** Kommandohjelpen for forslaget, fra infoknappen; feltet beholder fokus til dialogen tar det. */
+function explain(suggestion: Suggestion) {
+  close();
+  showCommand(suggestion.id);
+}
+
 function keys(raw: Event) {
   const event = raw as KeyboardEvent;
   if (event.isComposing) return;
@@ -187,16 +199,19 @@ function keys(raw: Event) {
     consume();
     return schedule(input, "ask");
   }
-  if (event.key === "F1") {
-    consume();
-    close();
-    return void openHelp(input);
-  }
   const shown = popup();
   // En liste som ikke gjelder teksten slik den står nå, tar ingen taster.
   const now = textAt(input);
   const current =
     shown && shown.value === now.value && shown.caret === now.caret ? shown : undefined;
+  if (event.key === "F1") {
+    consume();
+    // Med listen framme gjelder F1 forslaget som er valgt (T2); ellers kommandoen ved markøren.
+    const chosen = current?.completion.suggestions[active()];
+    close();
+    if (chosen && documented(chosen)) return showCommand(chosen.id);
+    return void openHelp(input);
+  }
   if (current && plain) {
     const list = current.completion.suggestions;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -435,16 +450,23 @@ export default function CompletionLayer() {
                   if (open) accept(open, suggestion);
                 }}
               >
-                <span class="completion-label">
-                  <code>{suggestion.label}</code>
-                  <span class="completion-kind">
-                    {suggestion.objectKind
-                      ? t(`complete.object.${suggestion.objectKind}`)
-                      : t(`complete.kind.${suggestion.kind}`)}
-                  </span>
-                </span>
-                <Show when={active() === index() && suggestion.description}>
-                  <span class="completion-description">{suggestion.description}</span>
+                <code class="completion-label">{suggestion.label}</code>
+                <Show when={documented(suggestion)}>
+                  {/* Musens vei til hjelpen; tastaturet bruker F1 (står under listen). Knappen er
+                      skjult for skjermleseren, som får F1 fra hjelpeteksten. */}
+                  <button
+                    type="button"
+                    class="completion-info"
+                    tabindex="-1"
+                    aria-hidden="true"
+                    title={t("complete.about", { name: suggestion.id })}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      explain(suggestion);
+                    }}
+                  >
+                    <Icon name="info" />
+                  </button>
                 </Show>
               </li>
             )}

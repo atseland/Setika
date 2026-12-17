@@ -43,17 +43,15 @@ pub struct Suggestion {
     /// Navnet som huskes som nylig brukt.
     pub id: String,
     pub kind: SuggestionKind,
-    /// Det som vises: signaturen, eller navnet på et objekt.
+    /// Det som vises, på én linje (T2): signaturen, eller navnet på et objekt. Beskrivelsen står i
+    /// kommandohjelpen, som forslagslisten åpner med F1 eller infoknappen.
     pub label: String,
-    pub description: String,
     /// Teksten som settes inn i stedet for [`Completion::from`]..[`Completion::to`].
     pub insert: String,
     /// Plassholderne i `insert`, i UTF-16 fra starten av den.
     pub placeholders: Vec<[usize; 2]>,
     /// Hvor markøren skal stå i `insert` når det ikke er noen plassholdere.
     pub caret: usize,
-    /// Objektets type, når forslaget er et objekt.
-    pub object_kind: Option<crate::ObjectKind>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -255,7 +253,6 @@ fn at_home(entry: &Entry, field: Field) -> bool {
 /// Et navn brukeren har laget.
 struct Own {
     name: String,
-    kind: Option<crate::ObjectKind>,
     params: Vec<String>,
 }
 
@@ -271,7 +268,7 @@ fn own_names(session: &Session, field: Field) -> Vec<Own> {
                 _ if o.kind == setika_geo::ObjectKind::Function => vec!["x".to_owned()],
                 _ => Vec::new(),
             };
-            Own { name: o.name.clone(), kind: Some(crate::object::kind(o)), params }
+            Own { name: o.name.clone(), params }
         })
         .collect();
     // Det sist lagede først.
@@ -293,11 +290,11 @@ fn own_names(session: &Session, field: Field) -> Vec<Own> {
                 .filter(|p| !p.is_empty())
                 .map(str::to_owned)
                 .collect();
-            out.push(Own { name: name.to_owned(), kind: None, params });
+            out.push(Own { name: name.to_owned(), params });
         }
     }
     if field == Field::Calculator {
-        out.push(Own { name: "ans".to_owned(), kind: None, params: Vec::new() });
+        out.push(Own { name: "ans".to_owned(), params: Vec::new() });
     }
     out
 }
@@ -417,11 +414,9 @@ fn suggestions(
                 id: o.name.clone(),
                 kind: SuggestionKind::Object,
                 label,
-                description: String::new(),
                 insert,
                 placeholders,
                 caret,
-                object_kind: o.kind,
             },
         ));
     }
@@ -471,11 +466,9 @@ fn suggestions(
                     id: entry.name().to_owned(),
                     kind,
                     label,
-                    description: entry.description(context.language).to_owned(),
                     insert,
                     placeholders,
                     caret,
-                    object_kind: None,
                 },
             ));
             if called {
@@ -508,11 +501,9 @@ fn suggestions(
                 id: tool.name.clone(),
                 kind: SuggestionKind::Tool,
                 label: format!("{}({})", tool.name, params.join(", ")),
-                description: tool.help.clone(),
                 insert,
                 placeholders,
                 caret,
-                object_kind: None,
             },
         ));
     }
@@ -633,7 +624,7 @@ fn hint(
             && let Some(tool) = session.tools.find(name)
         {
             let params = tool.inputs.iter().map(|i| i.name.clone()).collect();
-            let function = Own { name: name.to_owned(), kind: None, params };
+            let function = Own { name: name.to_owned(), params };
             let mut hint = own_hint(&function, open.commas);
             hint.description.clone_from(&tool.help);
             return Some(hint);
