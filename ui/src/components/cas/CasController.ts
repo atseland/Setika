@@ -149,6 +149,8 @@ export function movedRow(row: number, { at, delta }: RowShift): number | undefin
 const shiftListeners = new Set<(shift: RowShift) => void>();
 /** Radene sist, og oppgaven de hørte til; `undefined` før første utlisting og etter et bytte. */
 let listed: { rows: CasRow[]; task: number } | undefined;
+/** Dokumentet (`documentEpoch`) inntastingen sist fikk fokus for, se `claimFocus`. */
+let claimedFor: number | undefined;
 // Radene i et annet dokument, på en annen flate eller i en annen oppgave er ikke «før» og «etter»
 // for hverandre, så forskjellen regnes ikke ut over byttet.
 onNewDocument(() => (listed = undefined));
@@ -780,6 +782,32 @@ export function createCasController(): CasCtx {
   }
 
   const composer = () => count() + 1;
+
+  /**
+   * E103: inntastingen får fokus når appen starter og når et dokument er laget eller åpnet, så det
+   * eleven skriver først, havner i CAS og ikke velger et verktøy (sifrene er hurtigtaster når fokus
+   * står i grafikken). Ellers, når panelet bygges på nytt (ny oppgave eller flate), bare om ingenting
+   * annet har fokus. En åpen dialog eller meny beholder fokuset. Feltet lages etter at MathLive er
+   * lastet, så det ventes på det i noen bilder.
+   */
+  function claimFocus(always: boolean) {
+    let frames = 0;
+    const attempt = () => {
+      const now = document.activeElement;
+      const free = !now || now === document.body;
+      if (!onScreen() || (!always && !free)) return;
+      if (now?.closest('dialog[open], [role="dialog"], [role="menu"]')) return;
+      const field = list?.parentElement?.querySelector(`[data-cas-row="${composer()}"]`);
+      if (field) return focusRow(composer());
+      if (++frames < 300) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  }
+  createEffect(documentEpoch, (epoch) => {
+    const fresh = epoch !== claimedFor;
+    claimedFor = epoch;
+    claimFocus(fresh);
+  });
   const composerFailure = () => (error()?.row === composer() ? error() : undefined);
   const modeLabel = (mode: CasMode) => t(`cas.mode.${mode}` as Key);
 

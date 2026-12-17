@@ -1,0 +1,68 @@
+// E103: CAS-feltet har fokus når appen starter og når et dokument er laget eller åpnet, så det
+// eleven skriver først, havner i feltet og ikke velger et verktøy (sifrene 1–6 er hurtigtaster
+// for verktøygruppene når fokus står i grafikken).
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("fokus ved oppstart", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const bar = () => t.page.getByRole("toolbar", { name: "Matematikk og konstruksjon" });
+  const pressed = (name) =>
+    bar().getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
+  /** Inntastingen nederst i CAS har fokus. */
+  const focused = () =>
+    t.until(
+      () =>
+        t.page.evaluate(() => {
+          const field = document.querySelector("#cas-ny");
+          return (
+            !!field && (field === document.activeElement || field.contains(document.activeElement))
+          );
+        }),
+      "fokus i CAS-feltet",
+    );
+  /** Et siffer skrevet rett etter at fokus er satt, havner i feltet; verktøyet er uendret. */
+  const digitGoesToTheField = async () => {
+    await t.page.keyboard.press("4");
+    await t.until(async () => (await t.field().inputValue()) === "4", "4 i CAS-feltet");
+    assert.equal(await pressed("Punkt"), "false", "4 valgte ikke Punkt");
+  };
+
+  it("CAS-feltet har fokus når appen starter", async () => {
+    await focused();
+    await digitGoesToTheField();
+    await t.reload();
+    await focused();
+  });
+
+  it("CAS-feltet har fokus etter Ny og etter at et dokument er åpnet", async () => {
+    await t.casTypeAll("1 + 1");
+    await t.rpc("test_set_dialog_path", { name: "fokus.setika" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => (await t.page.title()) === "fokus – Setika", "lagringen");
+    const canvas = t.page.locator(".graphics canvas").first();
+
+    await canvas.focus();
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
+    await t.until(async () => (await t.casRows()).length === 0, "et tomt dokument");
+    await focused();
+    await digitGoesToTheField();
+
+    await canvas.focus();
+    // Utkastet i feltet gjør ikke dokumentet ulagret, så det åpnes uten spørsmål.
+    await t.page.keyboard.press("Control+o");
+    await t.until(async () => (await t.casRows()).length === 1, "åpningen");
+    await focused();
+  });
+});
