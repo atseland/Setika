@@ -30,9 +30,15 @@ export default function RecoveryDialog() {
     setName(undefined);
     try {
       await api.recover(accept);
-      // Det gjenopprettede er ulagret og har ingen fil. Åpnes en fil fra dobbeltklikk rett etterpå,
-      // kunne «Ikke lagre» i spørsmålet før byttet slettet både arbeidet og kopien (R3 T1-C-6).
+      // Det gjenopprettede er ulagret og har ingen fil. Ba systemet appen åpne fila arbeidet kom
+      // fra, glemmes den, så «Ikke lagre» før byttet ikke sletter arbeidet og kopien (R3 T1-C-6).
+      // En annen fil venter og åpnes som ellers (E38 (22)).
       if (accept) await forgetLaunchedFile();
+      // Etter «Forkast» har motoren sett etter en kopi til fra et annet krasj (E26 (1)).
+      else {
+        const next = await api.recoverable();
+        if (next != null) return void setName(next);
+      }
     } catch (reason) {
       fail(reason);
     }

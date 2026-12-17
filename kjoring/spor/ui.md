@@ -27,6 +27,10 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   endrer planet (`rpc::call`), og besvarelsen bruker `figure_view`. UI fjerner opphavet når eleven endrer aksenavn
   eller målestokk (`applySettings` i `state/prefs.ts`), og henter valgene etter endringer så lenge et opphav står
   (snapshotet har dem ikke med). Tester: `tests/it/axes_origin.rs` (5) og `sheet.test.mjs` (skjul fra CAS, Angre).
+- E26 (1): «Forkast» i gjenopprettingen tilbyr neste kopi fra et annet krasj. Motoren leter på nytt i
+  `Host::recover(false)` (`storage/host.rs`, `fil` sin fil, avtalt via PL), og `RecoveryDialog` spør `recoverable()`
+  igjen. Tester: `files::declining_one_backup_offers_the_next_and_then_autosaves_again` og `app.test.mjs` (feiler uten
+  UI-rettingen). Kommentarene om `forgetLaunchedFile` beskriver nå `fil` sin oppførsel (d47d7fb3, E38 (22)).
 - InputError: rett-knappen godtar også `parse.spacedProduct` (etter ønske fra `cas2`, deres commit `1ea59e21`).
 
 ## Pågår
@@ -45,7 +49,8 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 - E80 rører filer utenfor eierlista: `panels/stats.rs`, `rpc.rs`, testene for
   formatet i `files.rs`, `file_compat.rs`, `probability_posts.rs` og `setika-doc/tests/format.rs` (3.12, «nyere» er nå
   3.13), og `docs/ARCHITECTURE.md`. `fil` må vite om 3.12-bumpen. `generated/dto.ts` er skrevet med `UPDATE_TS`.
-- Køen fra PL 2026-12-17: E26 (1) `RecoveryDialog`, E36 (4) `transport.ts`, E60 F8 og nytt navn under `input()`.
+- Køen fra PL 2026-12-17: E36 (4) `transport.ts`, E60 F8 og nytt navn under `input()`, E36 (5) ikke-modal
+  «Ble filen lagret?» i webappen (flett inn main etter `fil`, rør ikke `web/engine.ts`).
 - E40 (8) er verifisert uten kodeendring: med deloppgavemerker er feltet nederst fortsatt det siste CAS-feltet i DOM
   (én logg per panel). Testen ligger i `autocomplete.test.mjs`. Bare prøvd med deloppgavemerker.
 

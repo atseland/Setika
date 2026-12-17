@@ -220,7 +220,13 @@ impl Host {
         if accept {
             self.restore(Host::load)
         } else if self.backup.decline() {
-            self.discard_autosave()
+            self.discard_autosave()?;
+            // Ligger det flere kopier etter krasj, tilbys den neste; grensesnittet spør
+            // `recoverable` igjen (E26 (1)). Før den er besvart, skrives det ingen ny kopi.
+            if let Some(dir) = self.dir.clone() {
+                self.backup = Backup::find(&dir, &mut self.files);
+            }
+            Ok(())
         } else {
             Ok(())
         }

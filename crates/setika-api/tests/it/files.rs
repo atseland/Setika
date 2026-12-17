@@ -449,6 +449,36 @@ fn an_unanswered_backup_survives_saving_and_closing() {
     assert!(Host::new(Some(data)).recoverable().is_none());
 }
 
+// E26 (1): ligger det flere kopier etter krasj, tilbys den neste når eleven forkaster én, og
+// autolagringen går igjen når alle er besvart.
+#[test]
+fn declining_one_backup_offers_the_next_and_then_autosaves_again() {
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    let mut a = Host::new(Some(data.clone()));
+    let mut b = Host::new(Some(data.clone()));
+    input(&mut a, "a = 1");
+    a.autosave().unwrap();
+    input(&mut b, "b = 2");
+    b.autosave().unwrap();
+    drop(a);
+    drop(b);
+
+    let mut next = Host::new(Some(data.clone()));
+    assert!(next.recoverable().is_some());
+    next.recover(false).unwrap();
+    assert!(next.recoverable().is_some(), "den andre kopien tilbys ikke");
+    next.recover(false).unwrap();
+    assert!(next.recoverable().is_none());
+    input(&mut next, "c = 3");
+    next.autosave().unwrap();
+    drop(next);
+    let mut last = Host::new(Some(data));
+    assert!(last.recoverable().is_some(), "autolagringen stoppet");
+    last.recover(true).unwrap();
+    assert!(last.session.objects().iter().any(|o| o.name.as_deref() == Some("c")));
+}
+
 // L5-C-1 / L5-G-2: to økter mot samme datamappe (to vinduer) har hver sin kopi og rører aldri
 // hverandres.
 #[test]

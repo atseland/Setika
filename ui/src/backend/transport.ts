@@ -407,7 +407,10 @@ export const launchedFile = (): Promise<boolean> =>
 export const openLaunchedFile = (): Promise<{ done: boolean }> =>
   reported(invoke<{ done: boolean }>("open_launched"));
 
-/** Glem fila systemet ba appen åpne (etter «Gjenopprett» skal det gjenopprettede arbeidet stå). */
+/**
+ * Etter «Gjenopprett»: glem fila systemet ba appen åpne hvis det er den arbeidet kom fra (så det
+ * gjenopprettede arbeidet står). En annen fil venter og åpnes som ellers.
+ */
 export const forgetLaunchedFile = (): Promise<void> =>
   inApp ? reported(invoke<void>("forget_launched")) : Promise.resolve();
 
