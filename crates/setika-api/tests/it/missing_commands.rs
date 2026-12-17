@@ -113,16 +113,53 @@ fn standard_form_errors_are_codes() {
 fn mode_of_a_list() {
     all(&[
         (&["Typetall({1, 2, 2, 3})"], "{2}"),
-        (&["Typetall({1, 1, 2, 2})"], "{1, 2}"),
+        (&["Typetall({1, 1, 2, 2, 3})"], "{1, 2}"),
+        // Forekommer alle verdiene like ofte, er det ingen typetall (E62 (1), PLs valg).
+        (&["Typetall({1, 1, 2, 2})"], "{}"),
+        (&["Typetall({1, 2, 3})"], "{}"),
         (&["Typetall({5})"], "{5}"),
+        (&["Typetall({5, 5})"], "{5}"),
         (&["Mode({4, 7, 7})"], "{7}"),
         (&["Typetall(3)"], "ERR list.required"),
-        (&["Typetall({1, 2}, {3})"], "ERR list.required"),
+        (&["Typetall({1, 2}, {3})"], "ERR list.equalLength"),
         (&["Typetall({a, b})"], "ERR list.numbersOnly"),
         // Store hele tall som ligger tett, er ulike verdier (E62 (6)); avrundingsstøy er det ikke.
         (&["Typetall({1000000000000, 1000000000001, 2, 2})"], "{2}"),
         (&["Typetall({1000000000000, 1000000000001, 1000000000001})"], "{1000000000001}"),
         (&["Typetall({0.1 + 0.2, 0.3, 5})"], "{0.3}"),
+    ]);
+}
+
+/// E62 (1): en frekvenstabell skrives `Kommando(verdier, frekvenser)` for oppsummeringene av én
+/// liste med tall (PLs valg). Svaret er det samme som for listen med hver verdi gjentatt.
+#[test]
+fn summaries_of_a_frequency_table() {
+    all(&[
+        (&["Typetall({1, 2, 3}, {2, 5, 1})"], "{2}"),
+        (&["Typetall({1, 2, 3}, {4, 1, 4})"], "{1, 3}"),
+        (&["Typetall({1, 2, 3}, {2, 2, 2})"], "{}"),
+        (&["Mode({4, 7}, {3, 1})"], "{4}"),
+        (&["Gjennomsnitt({1, 2, 3}, {2, 3, 1})"], "11/6"),
+        (&["Snitt({a, b}, {1, 3})"], "a/4 + 3*b/4"),
+        (&["Median({1, 2, 3}, {1, 1, 4})"], "3"),
+        (&["Median({1, 2, 3}, {2, 0, 2})"], "2"),
+        (&["Varians({0, 2}, {1, 1})"], "1"),
+        (&["Standardavvik({0, 2}, {3, 3})"], "1"),
+        (&["VariansUtvalg({0, 2}, {1, 1})"], "2"),
+        (&["Kvartil1({1, 2, 3, 4}, {1, 1, 1, 1})"], "3/2"),
+        (&["Kvartil3({1, 2, 3, 4}, {1, 1, 1, 1})"], "7/2"),
+        (&["l := {1, 2, 3}", "n := {2, 3, 1}", "Gjennomsnitt(l, n)"], "11/6"),
+        // Frekvensene er antall: hele tall som ikke er negative, ett for hver verdi.
+        (&["Gjennomsnitt({1, 2, 3}, {2, 3})"], "ERR list.equalLength"),
+        (&["Gjennomsnitt({1, 2}, {2, -1})"], "ERR list.frequencies"),
+        (&["Median({1, 2}, {1.5, 1})"], "ERR list.frequencies"),
+        (&["Typetall({1, 2}, {a, 1})"], "ERR list.frequencies"),
+        (&["Sum({1, 2, 3}, {2, 3, 1})"], "11"),
+        (&["Produkt({2, 3}, {3, 1})"], "24"),
+        (&["Min({1, 2, 3}, {0, 3, 1})"], "2"),
+        (&["Maks({1, 2, 3}, {2, 3, 0})"], "2"),
+        // `Antall` teller ledd av alle slag: to lister er to ledd.
+        (&["Antall({1, 2}, {3, 4})"], "2"),
     ]);
 }
 

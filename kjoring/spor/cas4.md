@@ -48,8 +48,10 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
 
 - E97: Kalkulator viser merknaden om søk/ufullstendig faktorisering også under eksakte svar (`panels/calculator.rs` bruker `solve_note::caveat` med motorens forbehold; ≈ bare når svaret er regnet numerisk; merkene nullstilles før spørsmålet). Test: `setika-api` `calculator::an_exact_answer_with_a_caveat_has_the_note`. `CalculatorPanel.tsx` viste allerede `note`, så ingen UI-endring.
 
+- E62 (1): frekvenstabell `Kommando(verdier, frekvenser)` for alle oppsummeringene av én liste med tall unntatt `Antall` (`setika-geo/src/lists.rs`: `takes_frequencies`, `frequency_table`, `repeated`, `summary_items`; `Typetall` tar 1–2 argumenter i `commands.rs`); ingen typetall når alle ulike verdier forekommer like ofte; ny feilkode `list.frequencies`. Tester: `setika-api` `missing_commands::{mode_of_a_list, summaries_of_a_frequency_table}`, `setika-geo` `lists_vectors::summaries_of_a_frequency_table`. Docs: `docs/inntasting.md`. Regnearkets `MODE` venter på at `setika-sheet` blir ledig (eies av `ytelse`).
+
 ## Pågår
-- E62 (1).
+- Sluttsjekkene (merge main, e2e).
 
 ## Forkastet
 - E99 i `scan_points` (støysjekk: et nullpunkt der begge ender er avrundingsstøy godtas bare med klart fortegn lenger ute;
@@ -59,4 +61,4 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
   Droppet etter PLs svar, fordi `vektor` rettet årsaken i `intersect.rs`.
 
 ## Neste handling
-- E62 (1): frekvensform i `lists.rs`, så sluttsjekkene.
+- `git merge main`, `pnpm -C ui affected` og e2e, så sluttrapport til PL. `MODE` når PL gir `setika-sheet`.

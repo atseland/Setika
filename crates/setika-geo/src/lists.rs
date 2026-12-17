@@ -136,6 +136,56 @@ fn operand(args: &[Expr], is_list: impl Fn(&Expr) -> bool) -> Expr {
     }
 }
 
+/// Oppsummeringene som tar en frekvenstabell, `Kommando(verdier, frekvenser)` (E62 (1)): alle som
+/// virker på én liste med tall. `Antall` teller ledd av alle slag, og `Antall({1, 2}, {3, 4})` er
+/// fortsatt antall argumenter, 2.
+fn takes_frequencies(op: Op) -> bool {
+    (op.summarizes() && op != Op::Count) || op == Op::Mode
+}
+
+/// Verdiene og frekvensene når kallet er en frekvenstabell.
+fn frequency_table(op: Op, args: &[Expr], is_list: impl Fn(&Expr) -> bool) -> Option<[&Expr; 2]> {
+    match args {
+        [values, counts] if takes_frequencies(op) && is_list(values) && is_list(counts) => {
+            Some([values, counts])
+        }
+        _ => None,
+    }
+}
+
+/// Hver verdi gjentatt så mange ganger frekvensen sier. Frekvensene må være hele tall som ikke er
+/// negative, én for hver verdi.
+fn repeated(source: &dyn Source, values: Vec<Expr>, counts: &[Expr]) -> Result<Vec<Expr>, Message> {
+    if values.len() != counts.len() {
+        return Err(msg!("list.equalLength"));
+    }
+    let mut out = Vec::new();
+    for (value, count) in values.into_iter().zip(counts) {
+        let n = match source.datum(count) {
+            Datum::Number(v) if v >= 0.0 && v.fract() == 0.0 => v,
+            _ => return Err(msg!("list.frequencies")),
+        };
+        if out.len() as f64 + n > MAX_ITEMS as f64 {
+            return Err(too_long());
+        }
+        out.extend(std::iter::repeat_n(value, n as usize));
+    }
+    Ok(out)
+}
+
+/// Leddene en oppsummering virker på, med frekvenstabellen skrevet ut.
+fn summary_items(
+    source: &dyn Source,
+    op: Op,
+    args: &[Expr],
+    is_list: impl Fn(&Expr) -> bool,
+) -> Result<Vec<Expr>, Message> {
+    match frequency_table(op, args, &is_list) {
+        Some([values, counts]) => repeated(source, items(source, values)?, &items(source, counts)?),
+        None => items(source, &operand(args, is_list)),
+    }
+}
+
 fn claimed<'a>(state: &State, expr: &'a Expr) -> Option<(Op, &'a [Expr])> {
     let Expr::Call { name, args } = expr else { return None };
     claims(name, args, &StateLookup(state)).map(|op| (op, args.as_slice()))
@@ -315,7 +365,10 @@ fn items_at(source: &dyn Source, expr: &Expr, depth: u32) -> Result<Vec<Expr>, M
                     v
                 }
                 Op::Unique => unique(source, of(&args[0])?),
-                Op::Mode => mode(source, of(&args[0])?)?,
+                Op::Mode => match args.as_slice() {
+                    [values, counts] => mode(source, repeated(source, of(values)?, &of(counts)?)?)?,
+                    _ => mode(source, of(&args[0])?)?,
+                },
                 Op::Filter => filter(source, of(&args[0])?, &args[1], args.get(2))?,
                 Op::Take => take(source, of(&args[0])?, &args[1..])?,
                 Op::Join => {
@@ -476,7 +529,8 @@ fn unique(source: &dyn Source, list: Vec<Expr>) -> Vec<Expr> {
 }
 
 /// Typetallene: tallene som forekommer flest ganger, i stigende rekkefølge. Har flere like
-/// mange forekomster, er alle typetall. En tom liste har ingen.
+/// mange forekomster, er alle typetall. Forekommer alle de ulike verdiene like ofte, er det ingen
+/// typetall (E62 (1), PLs valg); én verdi alene er sitt eget typetall. En tom liste har ingen.
 fn mode(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
     let values = numbers(source, &list)?;
     let mut groups: Vec<(f64, usize, Expr)> = Vec::new();
@@ -487,6 +541,9 @@ fn mode(source: &dyn Source, list: Vec<Expr>) -> Result<Vec<Expr>, Message> {
         }
     }
     let most = groups.iter().map(|g| g.1).max().unwrap_or(0);
+    if groups.len() > 1 && groups.iter().all(|g| g.1 == most) {
+        return Ok(Vec::new());
+    }
     groups.retain(|g| g.1 == most);
     groups.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(groups.into_iter().map(|g| g.2).collect())
@@ -618,7 +675,7 @@ pub(crate) fn apply(op: Op, name: &str, args: &[Expr]) -> Result<Expr, Message> 
         if let Some(error) = misuse(op, name, args) {
             return Err(error);
         }
-        let list = items(&Literal, &operand(args, looks_like_list))?;
+        let list = summary_items(&Literal, op, args, looks_like_list)?;
         return match exact_summary(&Literal, op, &list) {
             // `max(x, 1)` med en ukjent x er funksjonen, som den symbolske motoren har regler for.
             Err(_)
@@ -739,7 +796,7 @@ fn check_call(
         Op::Points if args.len() == 1 && crate::paths::is_locus(state, &args[0]) => {
             crate::paths::check_locus(state, &args[0], parents)?;
         }
-        Op::Join | Op::Points => {
+        Op::Join | Op::Points | Op::Mode => {
             for a in args {
                 check_list(state, a, parents)?;
             }
@@ -892,7 +949,7 @@ pub(crate) fn number_call(state: &State, name: &str, args: &[Expr]) -> Option<f6
         return None;
     }
     let lookup = StateLookup(state);
-    let list = items(&source, &operand(args, |a| is_list(a, &lookup)));
+    let list = summary_items(&source, op, args, |a| is_list(a, &lookup));
     Some(list.and_then(|l| summary(&source, op, &l)).unwrap_or(f64::NAN))
 }
 
@@ -909,10 +966,15 @@ pub(crate) fn check_number_call(
             return Err(GeoError::InvalidExpression(error));
         }
         let lookup = StateLookup(state);
-        let list = operand(args, |a| is_list(a, &lookup));
-        check_list(state, &list, parents)?;
-        if op != Op::Count && !all_numbers(state, &list) {
-            return Err(GeoError::InvalidExpression(msg!("list.numbersOnly")));
+        let lists = match frequency_table(op, args, |a| is_list(a, &lookup)) {
+            Some(table) => table.map(Clone::clone).to_vec(),
+            None => vec![operand(args, |a| is_list(a, &lookup))],
+        };
+        for list in &lists {
+            check_list(state, list, parents)?;
+            if op != Op::Count && !all_numbers(state, list) {
+                return Err(GeoError::InvalidExpression(msg!("list.numbersOnly")));
+            }
         }
     } else {
         let call = Expr::call(name, args.to_vec());

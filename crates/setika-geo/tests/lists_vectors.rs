@@ -142,6 +142,27 @@ fn lists_of_numbers() {
     roundtrip(&c);
 }
 
+/// E62 (1): en frekvenstabell `Kommando(verdier, frekvenser)` i figuren, også fra lister som
+/// endres.
+#[test]
+fn summaries_of_a_frequency_table() {
+    let mut c = Construction::new();
+    all(&mut c, &["v = {1, 2, 3}", "n = {2, 3, 1}"]);
+    near(value(&mut c, "Snitt(v, n)"), 11.0 / 6.0);
+    near(value(&mut c, "Median(v, n)"), 2.0);
+    near(value(&mut c, "Sum(v, n)"), 11.0);
+    near(value(&mut c, "Varians({0, 2}, {1, 1})"), 1.0);
+    assert_eq!(listed(&mut c, "t = Typetall(v, n)"), "2");
+    assert_eq!(listed(&mut c, "t2 = Typetall(v, {1, 1, 1})"), "");
+    assert_eq!(listed(&mut c, "t3 = Typetall({4, 4, 7})"), "4");
+    // Lengdene kan endres med listene, så en feil tabell gir et udefinert tall, som `Element`.
+    for bad in ["Snitt(v, {1, 2})", "Snitt(v, {1, -2, 1})", "Median(v, {1, 0.5, 1})"] {
+        let id = one(&mut c, bad);
+        assert!(!c.value(id).unwrap().is_defined(), "{bad}");
+    }
+    roundtrip(&c);
+}
+
 #[test]
 fn lists_of_points_and_objects() {
     let mut c = Construction::new();
