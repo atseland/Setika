@@ -32,9 +32,14 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
   likningene i radens eksakte svar (én likning, liste eller `a ∨ b`; `answer_equations`/`exact_line`), står eksakt først
   (`exact_first`, samme mønster som punktene); (2) en desimallikning som ikke er vist eksakt, står med ≈ (`object_lines`).
   Test: `missing_commands::named_tangents_from_the_figure_are_exact` (feilet før). `cargo nextest run -p setika-api` 1385 ok.
+- E61 (12): `setika-cas/src/map_parts.rs`: `Når(verdi, vilkår)` inne i et regneuttrykk (regneoperasjoner og funksjoner,
+  ikke kommandoer) løftes ut (`has_inner_when`, `without_when`), verdien regnes og vilkårene står på svaret, hvert én gang;
+  sanne tallvilkår faller bort som før. `Avstand((0, 0), l) + 1` gir `2 når a ≠ 0`, også via `d + 1` og `$2 + 1`.
+  Test: `crates/setika-cas/tests/conditional_values.rs` (feilet med `cas.notRelation`). `cargo nextest run -p setika-cas` 361 ok.
+  `LIMITATIONS.md` oppdatert.
 
 ## Pågår
-- E61 (12).
+- E102.
 
 ## Forkastet
 - E99 i `scan_points` (støysjekk: et nullpunkt der begge ender er avrundingsstøy godtas bare med klart fortegn lenger ute;

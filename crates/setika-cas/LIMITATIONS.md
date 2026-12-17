@@ -275,7 +275,9 @@ også når det ser helt ut (E93).
 * En linje med ukjente tall i retningen (`l: (1, 2) + t*[0, a]`, `Linje((1, 0, 0), [a, 0, 0])`) gjelder bare når
   retningen ikke er nullvektoren. Raden får vilkåret (`l: x = 1 når a ≠ 0`; med flere ukjente
   `a^2 + b^2 ≠ 0`), og mål på linjen i rader under tar det med (`Avstand((0, 0), l)` = `1 når a ≠ 0`). Vilkåret
-  løftes bare i rom- og linjekommandoene (`space_exact::command`).
+  løftes i rom- og linjekommandoene (`space_exact::command`), og et svar med vilkår kan regnes videre i
+  vanlig regning: `Avstand((0, 0), l) + 1` gir `2 når a ≠ 0` (E61 (12), `map_parts.rs::without_when`; forslag fra
+  sporet cas4). Inne i andre kommandoer enn mål (`Løs`, `Deriver` …) står vilkåret ikke løftet.
 * `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk i eksakt modus når nevneren er høyst 1000
   (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
   en sum eller et produkt). En kumulativ sum med store brøker (`Binomisk(2000, 1/6, 300, sann)`) gis som
