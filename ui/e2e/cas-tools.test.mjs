@@ -563,7 +563,9 @@ describe("verktøyene i CAS-flaten", () => {
 
   // F1: et panel valgt i Graf-menyen huskes som Grafs valg; panelknappene i halen gjør det ikke.
   it("Regresjon valgt i Graf-menyen blir Graf-knappens valg, men ikke fra halen", async () => {
-    await (await openMenu("Graf")).getByRole("menuitemradio", { name: "Regresjon" }).click();
+    await (await openMenu("Graf"))
+      .getByRole("menuitem", { name: "Regresjon", exact: true })
+      .click();
     await t.until(
       async () => /^Regresjon/.test(await button("Graf").getAttribute("title")),
       "Graf husker Regresjon",
