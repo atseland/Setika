@@ -730,6 +730,25 @@ fn main() {
             let shown = &h.session.cas_rows()[row - 1];
             println!("    {shown:.200?}");
         }
+        // Sletting midt i, slik grensesnittet gjør det: slette, så hente radene.
+        if only.is_none_or(|only| "slette en rad midt i".contains(only.as_str())) {
+            for i in 0..repeat {
+                let row = at(&h, &format!("P_{}", 100 + i)).expect("rad");
+                timed("slette en rad midt i (P_250)", || {
+                    call(&mut h, "cas_delete", json!({ "row": row }));
+                    call(&mut h, "cas_rows", json!({}))
+                });
+            }
+            let row = at(&h, "P_250").expect("rad");
+            timed("slette en rad midt i (P_250)", || {
+                call(&mut h, "cas_delete", json!({ "row": row }));
+                call(&mut h, "cas_rows", json!({}))
+            });
+            timed("angre slettingen", || {
+                call(&mut h, "undo", json!({}));
+                call(&mut h, "cas_rows", json!({}))
+            });
+        }
         let _ = std::fs::remove_dir_all(&dir);
         return;
     }
