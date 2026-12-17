@@ -214,3 +214,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   (`Tangent` fra punkt inni sirkel som likning står som ekko). E20a, E61 (10), E63 (4) oppfyller ikke kravet (riktig
   svar, ≈ eller feilkode med råd) og går til bølge 3 sammen med E21, E93 og E94. Begrunnelsene for de andre restene
   (E20b, E62 (3), (4), (7), E63 (1), (2), (3), (5), (7), E64 (3), (5), (7)) er sendt stedfortrederen.
+- **05:20 PL:** stedfortrederen godtok etter Ferdig når 1: E62 (3), (4), (7); E63 (1), (2), (3), (5), (7); E64 (3), (5), (7)
+  (begrunnelsene i oppføringen 05:11 og i `kjoring/spor/cas2.md`). Vilkåret om råd i feilmeldingen (E62 (3), E63 (1), (3), (7)):
+  `cas.stepSumExtrema` hadde råd fra før; `cas.cannotIntegrate` (bestemt integral med tallgrenser), `cas.improperUnknown` (stor
+  endelig grense, for eksempel 1000) og `cas.noClosedForm` (tall som øvre grense) har fått råd i nb, nn og en. Rådene er prøvd
+  med `gap_runner`; numerisk modus er ikke nevnt fordi den gir samme feil for uendelige grenser. E64 er fjernet fra gjenstar,
+  E62 og E63 står med (1) og (4). E20b godtas bare med merknad når søket gir opp; det er ikke en liten retting (søket gir opp
+  stille flere steder i `factor.rs`/`upoly.rs`), så E20b går til bølge 3 sammen med E20a.

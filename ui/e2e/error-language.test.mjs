@@ -59,9 +59,9 @@ describe("Feil på valgt språk", () => {
   it("oversetter feil fra CAS", async () => {
     await refused("Integral(x^x)");
     await inEveryLanguage({
-      nb: "Fant ingen antiderivert med de metodene som er støttet.",
-      nn: "Fann ingen antiderivert med metodane som er støtta.",
-      en: "No antiderivative was found with the supported methods.",
+      nb: "Fant ingen antiderivert med de metodene som er støttet. Et bestemt integral, med tall som grenser, kan ofte regnes ut likevel.",
+      nn: "Fann ingen antiderivert med metodane som er støtta. Eit bestemt integral, med tal som grenser, kan ofte reknast ut likevel.",
+      en: "No antiderivative was found with the supported methods. A definite integral, with numbers as bounds, can often be computed anyway.",
     });
   });
 
