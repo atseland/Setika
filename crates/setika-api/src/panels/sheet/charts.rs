@@ -123,6 +123,7 @@ pub(super) fn texts_fit(c: &SheetChart) -> bool {
 
 impl Session {
     pub(super) fn sheet_chart_headers(&self, range: &str) -> ChartHeaders {
+        let _format = self.format_scope();
         let Ok(range) = parse_range(range).map_err(drop).and_then(|r| block(r).map_err(drop))
         else {
             return ChartHeaders::default();
