@@ -259,3 +259,13 @@ fn a_double_pole_has_a_signed_infinite_limit() {
         (&["Grense(1/x; x, 0)"], "ERR cas.noLimit"),
     ]);
 }
+
+/// E63 (6): en innebygd funksjon av en liste regnes ledd for ledd, som regning med lister.
+#[test]
+fn builtin_functions_of_a_list_act_on_each_item() {
+    all(&[
+        (&["ln({1, 2})"], "{0, ln(2)}"),
+        (&["sqrt({4, 9})"], "{2, 3}"),
+        (&["abs({-1, 2})"], "{1, 2}"),
+    ]);
+}
