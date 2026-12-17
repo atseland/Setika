@@ -1,6 +1,6 @@
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import solid from "@solidjs/vite-plugin";
-import { pyodideKey } from "./scripts/pyodide-dir.mjs";
+import { keyOf, pyodideDir, pyodideKey } from "./scripts/pyodide-dir.mjs";
 
 // Python-delappen bruker delt minne (input() og Stopp), som krever at siden er
 // cross-origin-isolert. Appen (tauri.conf.json) og e2e-testserveren sender de samme headerne.
@@ -11,12 +11,12 @@ const isolation = {
 
 // `--mode web` bygger webappen (`pnpm build:web`, docs/webapp.md): relative stier, så den kan
 // ligge i hvilken som helst mappe på en statisk server.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ command, mode }) => ({
   base: mode === "web" ? "./" : "/",
   plugins: [solid()],
   // Pyodide ligger under `pyodide/<nøkkel>/`, der nøkkelen følger innholdet (scripts/fetch-pyodide.mjs),
   // så filene kan hurtigbufres for alltid. Enhetstestene (vitest) trenger ikke settet.
-  define: { __PYODIDE_KEY__: JSON.stringify(requirePyodideKey(mode)) },
+  define: { __PYODIDE_KEY__: JSON.stringify(requirePyodideKey(command, mode)) },
   clearScreen: false,
   // Porten må stemme med devUrl i src-tauri/tauri.conf.json.
   server: {
@@ -40,9 +40,16 @@ export default defineConfig(({ mode }) => ({
   worker: { format: "es" },
 }));
 
-function requirePyodideKey(mode: string): string {
+function requirePyodideKey(command: string, mode: string): string {
   const key = pyodideKey();
-  if (key !== null) return key;
-  if (mode === "test") return "";
-  throw new Error("Fant ikke Pyodide i public/pyodide/. Kjør `pnpm pyodide` først.");
+  if (key === null) {
+    if (mode === "test") return "";
+    throw new Error("Fant ikke Pyodide i public/pyodide/. Kjør `pnpm pyodide` først.");
+  }
+  // Filene hurtigbufres for alltid under nøkkelen, så bygget må ha nøyaktig det innholdet nøkkelen sier.
+  if (command === "build" && keyOf(pyodideDir()) !== key)
+    throw new Error(
+      `Pyodide i public/pyodide/${key}/ stemmer ikke med nøkkelen. Kjør \`pnpm pyodide\`.`,
+    );
+  return key;
 }

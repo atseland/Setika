@@ -15,7 +15,7 @@
     "build:web": "node scripts/check-design.mjs && biome format . && pnpm lint && pnpm pyodide && tsc --noEmit && vite build --mode web --outDir dist-web && node scripts/build-web.mjs",
     "serve:web": "node scripts/serve-web.mjs",
     "preview": "vite preview",
-    "python:core": "node --test scripts/python-core.test.mjs scripts/python-sandbox.test.mjs scripts/python-warm.test.mjs",
+    "python:core": "node --test scripts/python-core.test.mjs scripts/python-sandbox.test.mjs scripts/python-warm.test.mjs scripts/pyodide-dir.test.mjs",
     "unit": "vitest run --environment node unit/",
     "smoke": "sh e2e/testkjor.sh --bygg 'pnpm build' -- node e2e/smoke.mjs",
     "affected": "node e2e/affected.mjs",

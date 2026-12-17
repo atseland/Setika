@@ -69,7 +69,9 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
   og en figur med tekst tegnes til PNG (samme oppløsning som `show()`) og gjennom beskrivelsen, «Send
   til grafikk»-dataene og Lettlest-oppsettet. Figuren lukkes uten å sendes, utskrift og advarsler
   forkastes, og `rcdefaults()` kjøres. En kjøring som kommer imens, står i køen og venter. Har en
-  kjøring alt importert pyplot, hoppes oppvarmingen over. Når den er ferdig, sender workeren `warmed`
+  kjøring alt importert pyplot, hoppes oppvarmingen over. Elevens filer er holdt utenfor: under
+  oppvarmingen er arbeidsmappen tatt ut av `sys.path` og elevens moduler ut av `sys.modules`, så en
+  egen `cycler.py` ikke blir en del av matplotlib (`scripts/python-warm.test.mjs`). Når den er ferdig, sender workeren `warmed`
   (panelet: `data-warmed="true"`). Stopp under oppvarmingen: avbruddet skrives på nytt hvert 100 ms
   og treffer elevkoden når den starter; varer oppvarmingen over 2 s (ikke sett), startes workeren på
   nytt som ved annen kode som ikke svarer. Målt i Chromium (e2e-harnessen, eksempelprogrammet, fra
@@ -82,9 +84,12 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
 - **Brukt tid:** «Ferdig på» og den løpende tellingen regner bare tiden programmet selv bruker;
   tiden det venter på svar fra eleven (input()) trekkes fra, og tellingen står stille imens.
 - **Adressen:** settet ligger under `pyodide/<nøkkel>/`, der nøkkelen er de 16 første tegnene i en
-  sha256 av låsefila og kjernefilene etter py-compile. `ui/public/pyodide/<nøkkel>` er en symlenke
-  til mellomlageret, `vite build` kopierer den til `dist/pyodide/<nøkkel>/` (og `dist-web`), og appen
-  bygges med nøkkelen (`ui/vite.config.ts`, `ui/src/python/pyodideUrl.ts`). Nytt innhold gir ny
+  sha256 av låsefila og kjernefilene etter py-compile. Settet kopieres fra arbeidsområdet `site` i
+  mellomlageret til `<versjon>/<nøkkel>/`, som skrives ferdig én gang, kontrolleres mot nøkkelen og
+  aldri røres igjen (et annet arbeidstre kan bytte ut `site`, men ikke en nøkkelmappe; gamle
+  nøkkelmapper ryddes ikke). `ui/public/pyodide/<nøkkel>` er en symlenke dit, `vite build` kopierer den til `dist/pyodide/<nøkkel>/` (og `dist-web`), og appen
+  bygges med nøkkelen (`ui/vite.config.ts`, `ui/src/python/pyodideUrl.ts`). `vite build` feiler hvis
+  innholdet ikke svarer til nøkkelen. Nytt innhold gir ny
   adresse, så webserveren kan hurtigbufre filene for alltid (se webapp.md).
 - **Forhåndskompilert til .pyc:** `ui/scripts/fetch-pyodide.mjs` kjører `precompile.py` med
   pyodide-build 0.39.4 via `uv run` og Python 3.14. Resultatet skrives i en egen mappe slik

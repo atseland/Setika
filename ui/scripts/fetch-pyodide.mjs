@@ -3,7 +3,8 @@
 // Kjernen kommer fra npm-pakken `pyodide`. Pakkene (numpy, matplotlib, scipy og det de trenger)
 // lastes ned én gang fra Pyodides CDN og kontrolleres mot sjekksummen i pyodide-lock.json.
 // Det ferdige settet (ca. 40 MB) settes sammen i et mellomlager utenfor arbeidstreet, som alle
-// arbeidstrær deler, og `ui/public/pyodide/<nøkkel>` er en symlenke dit (nøkkelen: se nederst).
+// arbeidstrær deler. Det ferdige settet kopieres til `<versjon>/<nøkkel>/`, og
+// `ui/public/pyodide/<nøkkel>` er en symlenke dit (nøkkelen: se nederst).
 // `vite build` kopierer innholdet (ikke lenka) inn i `dist/pyodide/<nøkkel>`, så Tauri-bygget og
 // webbygget får filene med, og `vite dev` leser dem gjennom lenka.
 //
@@ -23,6 +24,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  constants,
   copyFileSync,
   cpSync,
   existsSync,
@@ -40,6 +42,7 @@ import {
 import { homedir, platform } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CORE_FILES, keyOf } from "./pyodide-dir.mjs";
 
 /** Pakkene elevene kan importere. Avhengighetene tas med automatisk. */
 export const PACKAGES = ["numpy", "matplotlib", "scipy", "pandas"];
@@ -47,8 +50,6 @@ export const PACKAGES = ["numpy", "matplotlib", "scipy", "pandas"];
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const core = join(ui, "node_modules", "pyodide");
 const link = join(ui, "public", "pyodide");
-
-const CORE_FILES = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"];
 
 const lock = JSON.parse(readFileSync(join(core, "pyodide-lock.json"), "utf8"));
 const version = JSON.parse(readFileSync(join(core, "package.json"), "utf8")).version;
@@ -176,17 +177,35 @@ async function assemble() {
 
 if (!(existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp)) await assemble();
 
-// ui/public/pyodide/<nøkkel> skal peke på det ferdige settet. Nøkkelen er en kort sjekksum av
-// filene slik appen får dem (etter py-compile): låsefila, som har sjekksummen til hvert hjul, og
-// kjernefilene. Samme innhold gir samme adresse, så nettleseren kan holde filene for alltid
-// (docs/webapp.md); nytt innhold gir ny adresse. Appen bygges med nøkkelen (vite.config.ts).
-const hash = createHash("sha256");
-for (const file of ["pyodide-lock.json", ...CORE_FILES]) {
-  hash.update(file);
-  hash.update(readFileSync(join(site, file)));
+// Nøkkelen er en kort sjekksum av filene slik appen får dem (etter py-compile; `keyOf` i
+// pyodide-dir.mjs). Samme innhold gir samme adresse, så nettleseren kan holde filene for alltid
+// (docs/webapp.md); nytt innhold gir ny adresse. `site` er et arbeidsområde som et annet arbeidstre
+// med en annen pakkeliste kan bytte ut, så settet kopieres til `<versjon>/<nøkkel>/`, som skrives
+// ferdig én gang og aldri røres igjen. Kopien kontrolleres mot nøkkelen før den tas i bruk, og
+// vite.config.ts kontrollerer den igjen når appen bygges.
+const key = keyOf(site);
+const keyed = join(root, key);
+if (!existsSync(keyed)) {
+  const tmp = `${keyed}.tmp-${process.pid}`;
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp);
+  for (const name of readdirSync(site)) {
+    if (name.startsWith(".")) continue;
+    copyFileSync(join(site, name), join(tmp, name), constants.COPYFILE_FICLONE);
+  }
+  if (keyOf(tmp) !== key) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw new Error(`${site} ble endret mens settet ble kopiert; kjør \`pnpm pyodide\` igjen`);
+  }
+  try {
+    renameSync(tmp, keyed);
+  } catch {
+    // Et annet arbeidstre skrev den samme nøkkelen først; innholdet er det samme.
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
-const key = hash.digest("hex").slice(0, 16);
 
+// ui/public/pyodide/<nøkkel> skal peke på den mappen.
 // Lenker fjernes med unlinkSync, aldri rekursivt gjennom lenka: da ville mellomlageret som andre
 // arbeidstrær bruker, blitt slettet.
 const removeEntry = (path) => {
@@ -197,9 +216,9 @@ if (isLink(link) || (existsSync(link) && !lstatSync(link).isDirectory())) remove
 mkdirSync(link, { recursive: true });
 for (const name of readdirSync(link)) if (name !== key) removeEntry(join(link, name));
 const target = join(link, key);
-if (!(isLink(target) && readlinkSync(target) === site)) {
+if (!(isLink(target) && readlinkSync(target) === keyed)) {
   if (existsSync(target) || isLink(target)) removeEntry(target);
-  symlinkSync(site, target, "dir");
+  symlinkSync(keyed, target, "dir");
 }
 
 function isLink(path) {
