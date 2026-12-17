@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { assertWebviewVisible, casFocus, casValue, startApp, SHOTS } from "./app.mjs";
@@ -87,6 +87,37 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     const latex = await b.execute(() => document.activeElement.value);
     assert.match(latex, /^f\^\{\\prime\}\(x\)\+x\^\{?2\}?$/);
     await b.execute(() => document.activeElement.setText(""));
+  });
+
+  // Pyodide ligger under pyodide/<nøkkel>/ (scripts/fetch-pyodide.mjs); appen må laste kjernen og
+  // pakkene derfra i WKWebView og varme opp matplotlib.
+  it("laster Pyodide fra pyodide/<nøkkel>/ og varmer opp matplotlib", async () => {
+    const keys = readdirSync(path.resolve(import.meta.dirname, "..", "dist", "pyodide"));
+    assert.equal(keys.length, 1, `én nøkkel i dist/pyodide: ${keys}`);
+    await (await tab("Python")).click();
+    await until(
+      "Python klar med numpy og matplotlib, oppvarmet",
+      () =>
+        b.execute(() => {
+          const panel = document.querySelector(".python-panel");
+          const loaded = panel?.getAttribute("data-packages")?.split(",") ?? [];
+          return (
+            panel?.getAttribute("data-warmed") === "true" &&
+            loaded.includes("numpy") &&
+            loaded.includes("matplotlib")
+          );
+        }),
+      120_000,
+    );
+    const lock = await b.execute(async (key) => {
+      try {
+        const r = await fetch(`pyodide/${key}/pyodide-lock.json`);
+        return Object.keys((await r.json()).packages).length;
+      } catch (error) {
+        return String(error);
+      }
+    }, keys[0]);
+    assert.ok(typeof lock === "number" && lock > 0, `låsefila under nøkkelen: ${lock}`);
   });
 
   it("3D-lerretet (WebGL) har innhold i skjermbildet", async () => {

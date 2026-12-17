@@ -22,6 +22,15 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   require-corp` (delt minne for Python og avbryt) og samme CSP som appen (fra `tauri.conf.json`).
   En host må sende de samme.
 - Mappen kan ligge hvor som helst på en server (relative stier, `base: "./"`).
+- **Pyodide ligger under en fast adresse per innhold:** `pyodide/<nøkkel>/<fil>`, der nøkkelen er
+  16 heksadesimale tegn (de første i en sha256 av `pyodide-lock.json` og kjernefilene, laget av
+  `ui/scripts/fetch-pyodide.mjs`; låsefila har sjekksummen til hvert hjul). Appen bygges med nøkkelen
+  (`define` i `ui/vite.config.ts`, brukt i `ui/src/python/pyodideUrl.ts`). Samme innhold gir samme
+  adresse, så en server kan sende `Cache-Control: public, max-age=31536000, immutable` for alt under
+  `pyodide/`, og en ny utrulling laster ikke de ca. 45 MB på nytt. Nytt innhold (ny Pyodide, nye
+  pakker, ny py-compile) gir ny nøkkel. Bygget har bare den gjeldende nøkkelen: en fane som var åpen
+  fra før en utrulling som byttet nøkkel, får 404 på Pyodide til siden lastes på nytt (som de andre
+  filene i `assets/`). `serve:web` sender ingen slik header.
 
 ## Tester
 
