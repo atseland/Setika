@@ -27,6 +27,27 @@ pub(crate) struct Formula {
     pub external: BTreeSet<String>,
 }
 
+impl Formula {
+    /// Kan formelen tolkes annerledes med andre navn i appen? Ord (navn, funksjoner, greske
+    /// bokstaver) og en referanse som kalles (`A1(…)` kan være en brukerfunksjon) gjør det. Alt
+    /// utenom ASCII regnes med, så svaret er nei bare når det er sikkert. Da er formelen den
+    /// samme med alle navnesett, og arket slipper å tolke den på nytt når et navn kommer (E10).
+    pub(crate) fn reads_names(&self) -> bool {
+        let wordy = |t: &str| {
+            t.chars().any(|c| !c.is_ascii() || c.is_ascii_alphabetic() || c == '_' || c == '$')
+        };
+        self.pieces.iter().enumerate().any(|(i, p)| match p {
+            Piece::Function { .. } => true,
+            Piece::Text(t) => wordy(t),
+            Piece::Ref(_) | Piece::Range(..) => matches!(
+                self.pieces.get(i + 1),
+                Some(Piece::Text(t)) if t.trim_start().starts_with('(')
+            ),
+            Piece::Quoted(_) | Piece::BadRef | Piece::Exponent(_) => false,
+        })
+    }
+}
+
 /// Tolk formelteksten (uten det ledende `=`).
 pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
     let pieces = scan::scan(body, ctx);

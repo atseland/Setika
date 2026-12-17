@@ -67,13 +67,13 @@ impl Trace {
         }
     }
 
-    /// Gir raden `now` radene under det samme å lese som denne gjorde? Det er navnet den
-    /// definerer og punktene den nevner, og når teksten er endret, navnene og radnumrene i den:
-    /// andre rader leser teksten selv (`others_build_on`, `graphics_source`). Hva navnet
-    /// betyr, sjekkes for hver rad under (`dirty`).
+    /// Gir raden `now` radene under det samme å lese som denne gjorde? Det er punktene den
+    /// nevner, og når teksten er endret, navnene og radnumrene i den: andre rader leser teksten
+    /// selv (`others_build_on`, `graphics_source`). Navnet den definerer og hva det betyr
+    /// (funksjon, følge, holder et uttrykk), sjekkes for hver rad under (`dirty`): radene som
+    /// leser det gamle eller det nye navnet, regnes ut på nytt.
     pub(super) fn same_for_others(&self, now: &Trace) -> bool {
         self.approximate == now.approximate
-            && self.passed == now.passed
             && self.listed == now.listed
             && (self.saved.input == now.saved.input
                 || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))
@@ -106,8 +106,8 @@ fn reads_cells(o: &setika_geo::GeoObject) -> bool {
 
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
 ///
-/// Gjenbruk krever at radene fra sist står på samme plass, at objektene fra sist finnes med samme
-/// id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
+/// Gjenbruk krever at radene fra sist står på samme plass ([`Last::realigned`] flytter dem etter
+/// sletting og innsetting), at objektene fra sist finnes med samme id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
 /// og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
 /// Velg heller å regne en rad for mye enn å spille av en som er feil.
 pub(crate) struct Reuse<'a> {
@@ -116,8 +116,8 @@ pub(crate) struct Reuse<'a> {
     changed: HashSet<ObjectId>,
     /// Navnene deres.
     changed_names: BTreeSet<String>,
-    /// Plassene i `last.objects` som er endret (uten det som bygger på dem).
-    pub(super) at: Vec<usize>,
+    /// Objektene fra `last.objects` som er endret (uten det som bygger på dem).
+    pub(super) at: HashSet<ObjectId>,
     /// Navnene på objektene som er kommet til siden sist.
     new_names: BTreeSet<String>,
 }
@@ -147,15 +147,29 @@ impl<'a> Reuse<'a> {
         {
             return None;
         }
-        let mut at = Vec::new();
+        let mut at = HashSet::new();
         let mut changed = HashSet::new();
-        for (i, (now, before)) in c.objects().zip(&last.objects).enumerate() {
-            if now.id != before.id || now.name != before.name || now.kind != before.kind {
-                return None;
-            }
-            if now != before {
-                at.push(i);
-                changed.insert(now.id);
+        // Objektene kjennes igjen på id: angre setter et slettet objekt tilbake på plassen sin.
+        let before: HashMap<ObjectId, &setika_geo::GeoObject> =
+            last.objects.iter().map(|o| (o.id, o)).collect();
+        let mut found = 0;
+        let mut new_names = BTreeSet::new();
+        for now in c.objects() {
+            match before.get(&now.id) {
+                Some(before) => {
+                    found += 1;
+                    if now.name != before.name || now.kind != before.kind {
+                        return None;
+                    }
+                    if now != *before {
+                        at.insert(now.id);
+                        changed.insert(now.id);
+                    }
+                }
+                None => {
+                    changed.insert(now.id);
+                    new_names.insert(now.name.clone());
+                }
             }
             // Et objekt som leser celler i regnearket, kan regne annerledes med samme definisjon
             // og verdi (`f(x) = A1 x`), og cellene er ingen foreldre: det regnes alltid som endret
@@ -164,11 +178,8 @@ impl<'a> Reuse<'a> {
                 changed.insert(now.id);
             }
         }
-        // Objektene står i rekkefølgen de ble laget, så de nye kommer etter de gamle.
-        let mut new_names = BTreeSet::new();
-        for o in c.objects().skip(last.objects.len()) {
-            changed.insert(o.id);
-            new_names.insert(o.name.clone());
+        if found != last.objects.len() {
+            return None;
         }
         if !changed.is_empty() {
             let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
@@ -195,16 +206,22 @@ impl<'a> Reuse<'a> {
     /// eie nye objekter, eller objekter radene fra sist alt eide.
     pub(super) fn owns_other(&self, owned: &[Vec<String>]) -> bool {
         let before = &self.last.owned;
-        let Some((old, new)) = owned.split_at_checked(before.len()) else { return true };
+        if owned.len() < before.len() {
+            return true;
+        }
         let was_owned = |name: &String| before.iter().any(|names| names.contains(name));
-        old != before.as_slice()
-            || !new.iter().flatten().all(|n| self.new_names.contains(n) || was_owned(n))
+        // En rad som er satt inn siden sist ([`Last::realigned`]), er som en ny rad nederst.
+        owned.iter().enumerate().any(|(i, names)| match before.get(i) {
+            Some(old) if !self.last.inserted.contains(&i) => names != old,
+            _ => !names.iter().all(|n| self.new_names.contains(n) || was_owned(n)),
+        })
     }
 
     /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
     /// som er andre enn sist.
     pub(super) fn dirty_names(&self, figure_definitions: &Definitions) -> BTreeSet<String> {
         let mut names = self.changed_names.clone();
+        names.extend(self.last.gone.iter().cloned());
         let before = &self.last.figure_definitions;
         for (name, definition) in figure_definitions {
             if before.get(name) != Some(definition) {
@@ -229,10 +246,17 @@ impl<'a> Reuse<'a> {
         let changed = |id: ObjectId| self.changed.contains(&id);
         // En rad med feil har kanskje ikke fått sett alt den leser (motoren ga opp underveis), så
         // den regnes alltid ut på nytt (Codex F1).
-        trace.saved == *saved
+        !self.last.forced.contains(&index)
+            && trace.saved == *saved
             && !trace.tried
-            // Et nytt navn på flere tegn kan endre hvordan teksten deles opp (`2ab`).
-            && !self.new_names.iter().any(|n| n.chars().nth(1).is_some() && saved.input.contains(n))
+            // Et navn på flere tegn som er nytt, borte eller endret, kan endre hvordan teksten
+            // deles opp (`2ab`, `axy` med og uten `ax`, `fg(2)`). `reads` har bare delene slik
+            // teksten ble delt sist, så navnet letes etter i teksten.
+            && !self
+                .new_names
+                .iter()
+                .chain(dirty)
+                .any(|n| n.chars().nth(1).is_some() && saved.input.contains(n.as_str()))
             && self.last.dtos[index].error.is_none()
             && self.last.dtos[index].owns == owns
             && !saved.graphics.is_some_and(changed)
@@ -258,4 +282,114 @@ pub(crate) struct Last {
     pub(super) view: Option<(f64, f64)>,
     pub(super) names: Names,
     pub(super) above: Option<std::sync::Arc<Above>>,
+    /// Radene (fra 0) som er satt inn siden sist ([`Last::realigned`]): de har ingen gjennomgang
+    /// fra sist, og regnes ut som en ny rad.
+    pub(super) inserted: BTreeSet<usize>,
+    /// Navnene radene viste objektet til ([`super::compute::Pass::shown`]).
+    pub(super) shown: BTreeSet<String>,
+    /// Radene (fra 0) som må regnes ut på nytt fordi de er flyttet: de satt inn, og de som
+    /// viser til et radnummer.
+    pub(super) forced: BTreeSet<usize>,
+    /// Navnene radene som er tatt bort, definerte eller skrev: radene som leser dem, regnes ut
+    /// på nytt.
+    pub(super) gone: BTreeSet<String>,
+}
+
+impl Last {
+    /// Forrige gjennomgang lagt over `rows` når rader er tatt bort eller satt inn (slette en rad
+    /// og objektene som bygger på den, angre slettingen): radene som står som sist, får nye
+    /// numre og kan spilles av (E10). Det som er borte, regnes som skrevet om: navnene radene
+    /// som er tatt bort, ga eller skrev, er endret, og radene som er satt inn, regnes ut som nye.
+    /// Radene som viser til et radnummer, regnes ut på nytt. Med like mange rader som sist,
+    /// eller bare nye rader nederst, er gjennomgangen som den var.
+    pub(super) fn realigned(mut self, rows: &[Row], c: &Construction) -> Last {
+        let old = self.traces.len();
+        let new = rows.len();
+        let prefix = rows.iter().zip(&self.traces).take_while(|(r, t)| t.saved == **r).count();
+        if new == old || prefix == old || old == 0 {
+            return self;
+        }
+        // Radene stilles opp i rekkefølge: en rad som ikke er lik den neste fra sist, er tatt bort
+        // når det er flere rader igjen fra sist, ellers satt inn (eller skrevet om).
+        let mut from: Vec<Option<usize>> = vec![None; new];
+        let mut to: Vec<Option<usize>> = vec![None; old];
+        let (mut i, mut j) = (0, 0);
+        while i < old && j < new {
+            if self.traces[i].saved == rows[j] {
+                from[j] = Some(i);
+                to[i] = Some(j);
+                i += 1;
+                j += 1;
+            } else if old - i > new - j {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+        let gone: Vec<&Trace> =
+            self.traces.iter().zip(&to).filter(|(_, at)| at.is_none()).map(|(t, _)| t).collect();
+        // Punktene en rad nevner først, står under en annen rad når raden er borte.
+        if from.iter().all(Option::is_none) || gone.iter().any(|t| !t.listed.is_empty()) {
+            return self;
+        }
+        // Ordene i radene som er borte, som er navn radene eller figuren har: et kommandonavn
+        // (`Strekning`) betyr det samme etterpå.
+        let names: HashSet<&str> = self
+            .traces
+            .iter()
+            .filter_map(|t| t.passed.as_ref().map(|(name, ..)| name.as_str()))
+            .chain(self.objects.iter().map(|o| o.name.as_str()))
+            .collect();
+        let mut gone_names = BTreeSet::new();
+        for trace in gone {
+            gone_names.extend(
+                words(&trace.saved.input).into_iter().filter(|w| names.contains(w.as_str())),
+            );
+            gone_names.extend(trace.passed.as_ref().map(|(name, ..)| name.clone()));
+        }
+        self.gone = gone_names;
+        let mut traces = Vec::with_capacity(new);
+        let mut dtos = Vec::with_capacity(new);
+        let mut owned = Vec::with_capacity(new);
+        for (index, at) in from.iter().enumerate() {
+            let Some(at) = *at else {
+                // Satt inn: regnes ut som en ny rad. Plassen fylles med et svar som ikke brukes.
+                traces.push(Trace::marker(&rows[index]));
+                dtos.push(self.dtos[0].clone());
+                owned.push(Vec::new());
+                self.inserted.insert(index);
+                self.forced.insert(index);
+                continue;
+            };
+            let trace = self.traces[at].clone();
+            let mut dto = self.dtos[at].clone();
+            // `$n` med samme tekst viser nå til en annen rad når raden den viste til, er borte
+            // eller har fått nytt nummer.
+            if trace.refs.iter().any(|n| {
+                n.checked_sub(1).and_then(|k| to.get(k).copied().flatten()) != n.checked_sub(1)
+            }) {
+                self.forced.insert(index);
+            }
+            // Raden et navn er definert i, og lesingen av `a = 3`, har radnumre.
+            if at != index && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
+                self.forced.insert(index);
+            }
+            dto.row = index + 1;
+            traces.push(trace);
+            dtos.push(dto);
+            owned.push(self.owned[at].clone());
+        }
+        self.traces = traces;
+        self.dtos = dtos;
+        self.owned = std::sync::Arc::new(owned);
+        // Objektene radene som er tatt bort, eide, er borte, også de uten navn i teksten (`A` for
+        // `(1, 2)`, sidene i en mangekant): radene som leser dem, regnes ut på nytt.
+        let ids: HashSet<ObjectId> = c.objects().map(|o| o.id).collect();
+        self.gone
+            .extend(self.objects.iter().filter(|o| !ids.contains(&o.id)).map(|o| o.name.clone()));
+        self.objects.retain(|o| ids.contains(&o.id));
+        self.names = Names::default();
+        self.above = None;
+        self
+    }
 }

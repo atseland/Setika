@@ -299,3 +299,23 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 - Y2 (kanttilfelle, liten retting): `reads_before_paren` (above.rs ca. 185) er kubisk i lange ord.
 - Y3 (verifisering): tester som viser at hukommelsen nullstilles ved Ny, Åpne, eksakt/tilnærmet, desimaler, vinkelenhet og språk, der de mangler.
 - Y4 (valget om flytting til rommet, F3): godtas hvis flytting til rommet tas med i den tilfeldige differensialtesten mot full utregning.
+
+## 2026-12-17 09:20 Stedfortrederen om Y4 (ytelse)
+- Valget om flytting til rommet uten full utregning i release godtas bare hvis (1) en tilfeldig test sammenligner trinnvis utregning med full rebuild etter hvert steg, også med flytting, og (2) sjekken står i debug og e2e. Holder ikke (1), beholdes sjekken i release der den koster lite. Sendt til ytelse.
+
+## 2026-12-17 09:36 PL: rest2 delvis levert
+- E106 (fd0b7660): `Ekstremalpunkt`/`Nullpunkt` med nummer og intervall gir `cas.intervalRemoved`, ugyldig nummer `cas.pointNumber`. Formen med variabel og intervall står fortsatt som ekko til armen `GeoError::Symbolic` i `figure_refusal` (ytelses fil) er lagt inn etter flettingen.
+- E40 (9) (5e808ace): sjekket i appen; `LIMITATIONS.md` beskriver nå at en generell løsning står med `noValues` uten graf.
+- Nye avgjørelser (PLs valg): `Ekstremalpunkt(f, a)` med udefinert `a` gir `{}` (galt svar som ser riktig ut) og rettes nå av rest2. En rad med generell ODE-løsning får ikke et øye som ikke tegner noe, og merknaden skal be om startverdi; glidere for `C_1`, `C_2` bygges ikke nå.
+
+## 2026-12-17 09:45 PL: rest2 punkt 1 (7dafe1ea)
+- `cas.foreignVariable` for en variabel funksjonen ikke har. Avviket (en bokstav som står i uttrykket, er fortsatt lov, N2) godtas: `Ekstremalpunkt(x^3 - a x; a)` = `{}` er riktig, siden uttrykket er lineært i `a`. Nytt funn E107 (`Maks(f)` står uregnet) gitt til rest2.
+
+## 2026-12-17 09:47 PL: E107 til rest2
+- Årsaken ligger i `setika-geo` (`symbolic/evaluator.rs`, `symbolic/piecewise.rs`, `lists.rs`). PLs valg: rest2 får `piecewise.rs`, `lists.rs` og Maks/Min-delene av `evaluator.rs` nå (vektors to endringer i evaluator.rs ligger andre steder og står). Krav: Maks/Min på funksjoner med åpne ender gir eksakt verdi eller en feilkode, aldri uregnet `max(…)`. Avvik godtatt: `Maks(f, -1, 3)` gir feilkode som peker på definisjonsmengden.
+
+## 2026-12-17 09:53 PL: ytelse flettet (79658f7b)
+- Kontrollen etter rettingsrunden (Y1–Y4) svarte ja: indekserte navn (`ax_{1}` mot `ax_1`) i `Reuse::clean` ved angre. PL prøvde gjenskapingen med en test (824e0006): den består også uten retting, fordi raden `ax_{1} + 1` uten definisjonen er en parsefeil (`parse.product`) og feilrader alltid regnes ut på nytt. Påstanden holder ikke; testen står som vern, rettingen er ikke lagt inn (mer kode må kunne forsvares med en test som feiler uten den). Flettet uten ny kontroll.
+- Main: contract uten diff, nextest setika-api, -geo, -sheet 1937 ok.
+- Y4 med stedfortrederens to vilkår holder (Dice med flytting, frø 40–1040; `same_as_full` i debug, som e2e, smoke og e2e:app bygger).
+- E10 skrevet om til resten; godkjenning bedt om hos stedfortrederen. `docs/ytelse.md:934` (`cas.usage` på `Ekstremalpunkt(f, 1, -20, 20)`) rettes når rest2 er flettet.

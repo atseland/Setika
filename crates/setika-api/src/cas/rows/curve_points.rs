@@ -96,7 +96,7 @@ pub(crate) fn place_slider(
     row: usize,
     point: &CurvePoint,
 ) -> Result<(), GeoError> {
-    make_sliders(c, rows, row, std::slice::from_ref(&point.slider))?;
+    make_sliders(c, rows, row, std::slice::from_ref(&point.slider), None)?;
     let Some(slider) = rows[row - 1].sliders.iter().find(|s| s.name == point.slider) else {
         return Ok(());
     };

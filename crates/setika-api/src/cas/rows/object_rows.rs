@@ -157,17 +157,38 @@ pub(super) fn free_points_of(c: &Construction, id: ObjectId) -> Vec<ObjectId> {
 /// Navnene radene gir en verdi (`A = (1, 2)`, `a := 3`, `f(x) := …`). Et verktøy i CAS gir ikke
 /// nye objekter disse navnene, så en rad lenger ned ikke viser til to ting med samme navn.
 pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
-    rows.iter()
-        .filter_map(|r| setika_expr::parse(&r.input).ok())
-        .filter_map(|e| match e {
-            Expr::Assign { name, .. } => Some(name),
-            Expr::Equation { lhs, .. } => match *lhs {
-                Expr::Symbol(name) => Some(name),
-                _ => None,
-            },
+    rows.iter().filter_map(|r| defined_name(&r.input)).collect()
+}
+
+/// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver
+/// forespørsel spør for alle radene, og en stor fil tolket ellers tusenvis av rader hver gang
+/// (E10).
+fn defined_name(input: &str) -> Option<String> {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    thread_local! {
+        static NAMES: RefCell<HashMap<String, Option<String>>> = RefCell::default();
+    }
+    const MAX: usize = 50_000;
+    if let Some(name) = NAMES.with_borrow(|names| names.get(input).cloned()) {
+        return name;
+    }
+    // Også en rad som ikke kan tolkes, huskes.
+    let name = setika_expr::parse(input).ok().and_then(|e| match e {
+        Expr::Assign { name, .. } => Some(name),
+        Expr::Equation { lhs, .. } => match *lhs {
+            Expr::Symbol(name) => Some(name),
             _ => None,
-        })
-        .collect()
+        },
+        _ => None,
+    });
+    NAMES.with_borrow_mut(|names| {
+        if names.len() >= MAX {
+            names.clear();
+        }
+        names.insert(input.to_owned(), name.clone());
+    });
+    name
 }
 
 /// Objektene et verktøy har laget i CAS. Hovedobjektet (det første som ikke er et nytt fritt

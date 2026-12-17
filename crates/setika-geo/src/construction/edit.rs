@@ -334,6 +334,19 @@ impl Construction {
     }
 
     /// Navnet er valgt av brukeren, så en likning skrives `k: …`.
+    /// Står objektet `id` alt definert med `expr`, så å redigere det med `expr`
+    /// ([`Self::edit_input`]) ikke ville endret noe? Definisjonen skrevet som uttrykk er lik, og
+    /// [`Self::mark_named`] har ingenting å gjøre. Lar den som holder mange objekter i takt med
+    /// tekst (CAS-radene), hoppe over dem som ikke er endret, uten å redefinere: det går gjennom
+    /// hele konstruksjonen.
+    pub fn defined_as(&self, id: ObjectId, expr: &Expr) -> bool {
+        let Ok(object) = self.state.get(id) else { return false };
+        let region =
+            matches!(&object.definition, Definition::Expression(e) if expression::is_region(e));
+        let named = object.named || !region || !matches!(expr, Expr::Assign { params: None, .. });
+        named && self.state.definition_expr(id).is_ok_and(|now| now == *expr)
+    }
+
     pub(crate) fn mark_named(&mut self, id: ObjectId) -> Result<(), GeoError> {
         let object = self.state.get(id)?;
         let equation =

@@ -28,7 +28,7 @@ pub(super) fn wanted_sliders(
     row: usize,
     locals: &Locals,
     // Det raden ser av radene over, og etter alle radene, når utregningen har det.
-    known: Option<(&Locals, &Locals)>,
+    known: Option<(&Locals, &Locals, Option<usize>)>,
     trial: &mut Option<Construction>,
 ) -> Option<Vec<String>> {
     let saved = &rows[row - 1];
@@ -46,7 +46,9 @@ pub(super) fn wanted_sliders(
     if !unknown {
         return None;
     }
-    let above = known.map(|(before, end)| Above::new(rows, c, before.clone(), end.clone()));
+    let above = known.map(|(before, end, corrected_from)| {
+        Above::new(rows, c, before.clone(), end.clone(), corrected_from)
+    });
     if !may_draw(saved, row, rows, c, above.as_ref()) {
         return None;
     }
@@ -57,12 +59,14 @@ pub(super) fn wanted_sliders(
     }
     // Knappen tilbys bare på en rad som selv tegner noe som avhenger av navnene (G1): en rad som
     // `f(1/k)` svarer symbolsk, og tegner ingenting. Prøves som «Lag glidere» på kopien.
+    // `try_out` holder ikke regnearket i takt, så de nye gliderne ikke tolker alle formlene på
+    // nytt (E10). Om objektet kan tegnes, avhenger av slaget og definisjonen, ikke av cellene.
     let mut rows = rows.to_vec();
     let mut draws = false;
-    let _ = copy.transaction(|copy| {
-        make_sliders(copy, &mut rows, row, &names)?;
+    copy.try_out(|copy| {
+        make_sliders(copy, &mut rows, row, &names, above.as_ref())?;
         draws = rows[row - 1].object(copy).is_some_and(crate::cas::rows::drawable);
-        Err::<(), _>(GeoError::Symbolic(msg!("row.noObject")))
+        Ok(())
     });
     Some(if draws { names } else { Vec::new() })
 }
