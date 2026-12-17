@@ -193,3 +193,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   (3) TOCTOU mellom sjekk og skriving: filsystemet har ingen atomisk «skriv hvis uendret»; vinduet er millisekunder, og Q22 (brukerens valg) sier at lagring skriver over.
   (5a) to maskiner mot samme mappe uten låsing: en annen maskins prosess kan ikke ses av noen PID-sjekk; trenger fillåsing som filsystemet ikke har.
   (5c) pause over 60 s mellom `create_new` og `try_lock`: filsystemet kan ikke opprette og låse i ett steg; en kopi uten låsfil tas uansett bare når PID-en er borte (2a632591), så ingen kopi går tapt.
+- **03:19 PL:** stedfortrederen godtok E26 (2), (3), (5a) og (5c) etter Ferdig når 1 (årsaken er plattformen, og
+  løsningen velger det trygge). Krav for (2) oppfylt: `docs/ARCHITECTURE.md` sier nå hvor en kopi som blir liggende, ligger
+  (datamappen per plattform) og at den aldri slettes uten svar. E26 fjernes fra gjenstar når (1) (`ui`) og (4) (B5) er levert.
