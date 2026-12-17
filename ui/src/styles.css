@@ -33,10 +33,10 @@
   /* Kurve 1 er matte (heltrukket), kurve 2 fysikk (stiplet). Resten skilles med mønster og form. */
   --obj-1: var(--matte);
   --obj-2: var(--fysikk);
-  --obj-3: #8c47e1;
-  --obj-4: #740666;
-  --obj-5: #1337a9;
-  --obj-6: #363f08;
+  --obj-3: var(--kurve-3);
+  --obj-4: var(--kurve-4);
+  --obj-5: var(--kurve-5);
+  --obj-6: var(--kurve-6);
   --geo-ink: var(--blekk);
   --geo-dependent: var(--blekk-dempet);
   --logo-bg: var(--navy);
@@ -50,19 +50,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --obj-3: #b3a8e6;
-    --obj-4: #d77fa3;
-    --obj-5: #5f9fe0;
-    --obj-6: #a3a84a;
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --obj-3: #b3a8e6;
-  --obj-4: #d77fa3;
-  --obj-5: #5f9fe0;
-  --obj-6: #a3a84a;
   color-scheme: dark;
 }
 
