@@ -286,7 +286,9 @@ impl<'a> Scope<'a> {
                 Ok((n * factor).round() / factor)
             }
             Function::SumProduct => self.sum_product(name, args),
-            Function::Median | Function::Quartile1 | Function::Quartile3 => self.ranked(f, args),
+            Function::Median | Function::Quartile1 | Function::Quartile3 | Function::Mode => {
+                self.ranked(f, args)
+            }
             Function::Stdev
             | Function::StdevSample
             | Function::Variance
@@ -412,7 +414,7 @@ impl<'a> Scope<'a> {
         })
     }
 
-    /// Median og kvartiler.
+    /// Median, kvartiler og typetall.
     fn ranked(&self, f: Function, args: &[Expr]) -> Result<f64, EvalError> {
         let mut found = Collected::<Ordered>::default();
         self.gather(args, true, &mut found)?;
@@ -424,10 +426,26 @@ impl<'a> Scope<'a> {
             return Ok(self.no_numbers());
         }
         Ok(match f {
+            Function::Mode => self.mode(&numbers),
             Function::Median => numbers.median(),
             Function::Quartile1 => numbers.quartiles().0,
             _ => numbers.quartiles().1,
         })
+    }
+
+    /// Typetallet, med samme regel som `Typetall` i CAS: flere verdier som forekommer like ofte
+    /// og oftest, er alle typetall, og forekommer alle verdiene like ofte, er det ikke noe typetall.
+    /// En celle viser ett tall, så de to tilfellene blir feil som sier hva eleven kan gjøre
+    /// (E62 (1), sporets valg; se `docs/inntasting.md`).
+    fn mode(&self, numbers: &crate::statistics::Sorted<'_>) -> f64 {
+        match numbers.modes().as_slice() {
+            [] => self.fail(CellError::Value(msg!("cell.noMode"))),
+            [one] => *one,
+            several => {
+                let values: Vec<String> = several.iter().map(f64::to_string).collect();
+                self.fail(CellError::Value(msg!("cell.severalModes", values = values.join(", "))))
+            }
+        }
     }
 
     /// Det `AntallHvis` teller i: tall og tekst i et område, ellers tallene i uttrykket.

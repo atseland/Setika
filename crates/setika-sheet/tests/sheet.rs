@@ -158,6 +158,60 @@ fn range_functions() {
     }
 }
 
+/// E62 (1): `Typetall`/`Mode` i regnearket følger regelen til `Typetall` i CAS. Én verdi som
+/// forekommer oftest, vises; flere typetall eller ingen gir en feil som sier hva eleven kan gjøre.
+#[test]
+fn mode() {
+    let data = [
+        ("A1", "2"),
+        ("A2", "4"),
+        ("A3", "4"),
+        ("A4", "4"),
+        ("A5", "5"),
+        ("A6", "tekst"),
+        ("B1", "3"),
+        ("B2", "1"),
+        ("B3", "3"),
+        ("B4", "1"),
+        ("C1", "1"),
+        ("C2", "2"),
+        ("C3", "2"),
+        ("C4", "7"),
+        ("C5", "7"),
+        ("C6", "0.1"),
+        ("D1", "=0.1+0.2"),
+        ("D2", "0.3"),
+        ("D3", "1"),
+        ("F1", "=1/0"),
+    ];
+    for (f, v) in [
+        ("=Typetall(A1:A6)", 4.0),
+        ("=MODE(A1:A5)", 4.0),
+        ("=typetall(A1:A5; B1:B4)", 4.0),
+        ("=Typetall(9)", 9.0),
+        ("=Typetall(B1:B4; 3)", 3.0),
+        // Avrundingsrester gjør ikke to like tall ulike.
+        ("=Typetall(D1:D3)", 0.3),
+    ] {
+        assert_number(f, &data, v);
+    }
+    let error = |f: &str| match eval(f, &data) {
+        Value::Error(e) => e,
+        other => panic!("{f}: {other:?}"),
+    };
+    let several = error("=Typetall(C1:C6)");
+    assert_eq!(several.code(), "#VERDI");
+    assert_eq!(several.message().code, "cell.severalModes");
+    assert_eq!(several.message().text_param("values"), Some("2, 7"));
+    for f in ["=Typetall(B1:B4)", "=Typetall(1; 2; 3)"] {
+        let none = error(f);
+        assert_eq!(none.code(), "#VERDI", "{f}");
+        assert_eq!(none.message().code, "cell.noMode", "{f}");
+    }
+    assert_eq!(error("=Typetall(E1:E3)").message().code, "cell.noNumbers");
+    assert_eq!(error("=Typetall(A1:A5; F1)").code(), "#DIV/0");
+}
+
 #[test]
 fn text_results() {
     let data = [("A1", "5"), ("A2", "Ola")];
