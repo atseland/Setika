@@ -83,6 +83,7 @@ impl Construction {
     pub(crate) fn sync_mode(&mut self) {
         if self.state.degrees != self.degrees {
             self.state.degrees = self.degrees;
+            crate::command::follow_angle_unit(&mut self.state);
             for id in self.state.topological_order() {
                 self.state.refresh(id);
             }

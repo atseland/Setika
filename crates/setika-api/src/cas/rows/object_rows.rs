@@ -211,18 +211,24 @@ fn round_parameter(c: &mut Construction, id: ObjectId, tolerance: f64) {
     if !matches!(parameters.len(), 1 | 2) || !point_on(&name) {
         return;
     }
-    let Ok(values) = parameters
-        .iter()
-        .map(|p| setika_expr::eval_f64(p, &setika_expr::EmptyEnv))
-        .collect::<Result<Vec<_>, _>>()
-    else {
+    // En vinkel i gradmodus står med `°` (`PunktPå(c, 53.13°)`) og rundes av i grader (E114).
+    let Some(values) = parameters.iter().map(in_degrees).collect::<Option<Vec<_>>>() else {
         return;
     };
     for digits in 0..=12 {
         let scale = 10f64.powi(digits);
         let Some(rounded) = values
             .iter()
-            .map(|t| written((t * scale).round() / scale + 0.0))
+            .map(|&(t, degrees)| {
+                let v = (t * scale).round() / scale + 0.0;
+                let number = written(v.abs())?;
+                let number = if degrees {
+                    Expr::unary(setika_expr::UnaryOp::Degree, number)
+                } else {
+                    number
+                };
+                Some(if v < 0.0 { Expr::negate(number) } else { number })
+            })
             .collect::<Option<Vec<_>>>()
         else {
             continue;
@@ -246,6 +252,20 @@ fn round_parameter(c: &mut Construction, id: ObjectId, tolerance: f64) {
             return;
         }
     }
+}
+
+/// Et skrevet tall og om det står i grader: `30°` og `-(30°)` gir 30 og −30 i grader.
+fn in_degrees(expr: &Expr) -> Option<(f64, bool)> {
+    use setika_expr::UnaryOp::{Degree, Neg};
+    match expr {
+        Expr::Unary { op: Degree, expr } => Some((eval_number(expr)?, true)),
+        Expr::Unary { op: Neg, expr } => in_degrees(expr).map(|(v, degrees)| (-v, degrees)),
+        other => Some((eval_number(other)?, false)),
+    }
+}
+
+fn eval_number(expr: &Expr) -> Option<f64> {
+    setika_expr::eval_f64(expr, &setika_expr::EmptyEnv).ok()
 }
 
 /// Det `input` lager når det skrives inn, utenom objektet selv: typen og verdien til hvert av de

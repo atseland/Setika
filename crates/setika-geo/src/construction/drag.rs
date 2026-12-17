@@ -31,7 +31,7 @@ impl Construction {
         curve_point::slider_of(&self.state, object).is_none()
             && match &object.definition {
                 Definition::PointOnObject { .. } | Definition::PointOnImplicit { .. } => true,
-                Definition::Inline(def) => def.point_parameter().is_some(),
+                Definition::Inline(def) => def.has_number_parameter(),
                 _ => false,
             }
     }
@@ -167,23 +167,37 @@ type Place<'a> = Box<dyn Fn(&[f64]) -> Option<Point2> + 'a>;
 
 /// Rund av parameteren til punktet `id` på et objekt (også på en kurve skrevet rett inn) til
 /// færrest mulig desimaler (opptil 12) som holder punktet innenfor `tolerance` av der det står.
-/// Andre punkter står som de er.
+/// En vinkel i gradmodus rundes av i grader, slik raden skriver den (E114). Andre punkter står
+/// som de er.
 fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
     let Ok(object) = state.get(id) else { return };
     let carrier = object.definition.object_parents().first().copied();
     let state_ref: &State = state;
-    let (exact, place): (Vec<f64>, Place<'_>) = match (&object.definition, carrier) {
+    // Radianer per skrevet enhet: π/180 for en vinkel i gradmodus.
+    let per_unit = |angle: bool| if angle && state_ref.degrees { 1f64.to_radians() } else { 1.0 };
+    let (exact, unit, place): (Vec<f64>, f64, Place<'_>) = match (&object.definition, carrier) {
         (Definition::PointOnObject { param, .. }, Some(o)) => {
-            (vec![*param], Box::new(move |v| compute::point_on(state_ref, o, v[0])))
+            let unit = per_unit(crate::command::angle_parameter(state_ref, o));
+            (
+                vec![*param / unit],
+                unit,
+                Box::new(move |v| compute::point_on(state_ref, o, v[0] * unit)),
+            )
         }
         (Definition::PointOnImplicit { x, y, .. }, Some(o)) => (
             vec![*x, *y],
+            1.0,
             Box::new(move |v| crate::graph::implicit_point(state_ref, o, Point2::new(v[0], v[1]))),
         ),
         (Definition::Inline(def), _) => {
-            let Some(t) = def.point_parameter() else { return };
+            let Some(t) = crate::inline::parameter(state_ref, def) else { return };
+            let unit = per_unit(crate::inline::angle_parameter(state_ref, def));
             let def = def.clone();
-            (vec![t], Box::new(move |v| crate::inline::place(state_ref, &def, v[0])))
+            (
+                vec![t / unit],
+                unit,
+                Box::new(move |v| crate::inline::place(state_ref, &def, v[0] * unit)),
+            )
         }
         _ => return,
     };
@@ -197,13 +211,17 @@ fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
     });
     drop(place);
     let Some(rounded) = rounded else { return };
+    let written = match &state.get(id).map(|o| &o.definition) {
+        Ok(Definition::Inline(def)) => crate::inline::with_value(state, def, rounded[0] * unit),
+        _ => None,
+    };
     if let Ok(object) = state.get_mut(id) {
         match &mut object.definition {
-            Definition::PointOnObject { param, .. } => *param = rounded[0],
+            Definition::PointOnObject { param, .. } => *param = rounded[0] * unit,
             Definition::PointOnImplicit { x, y, .. } => (*x, *y) = (rounded[0], rounded[1]),
             Definition::Inline(def) => {
-                if let Ok(t) = super::literal(rounded[0]) {
-                    *def = def.with_parameter(t);
+                if let Some(moved) = written {
+                    *def = moved;
                 }
             }
             _ => {}

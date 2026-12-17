@@ -67,12 +67,13 @@ impl InlineDef {
         self.tag == POINT_ON_OBJECT
     }
 
-    /// Parameteren til et punkt på en skrevet kurve (`PunktPå(y = x + 1, 2)`), når den er et tall.
-    pub fn point_parameter(&self) -> Option<f64> {
-        if !self.is_point_on_object() {
-            return None;
-        }
-        setika_expr::eval_f64(self.arguments().get(1)?, &setika_expr::EmptyEnv).ok()
+    /// Er parameteren til et punkt på en skrevet kurve (`PunktPå(y = x + 1, 2)`) et tall?
+    pub(crate) fn has_number_parameter(&self) -> bool {
+        self.is_point_on_object()
+            && self
+                .arguments()
+                .get(1)
+                .is_some_and(|t| setika_expr::eval_f64(t, &setika_expr::EmptyEnv).is_ok())
     }
 
     /// Et punkt på en skrevet kurve uten parameteren, så to plasser på samme kurve er like.
@@ -278,9 +279,50 @@ pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<
     let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
     let param = compute::project_on(&scratch, object, target)?;
-    let mut args = def.arguments().to_vec();
-    *args.get_mut(1)? = literal(param).ok()?;
-    Some(InlineDef::new(&def.tag, args))
+    let t = parameter_expr(&scratch, object, param).ok()?;
+    Some(def.with_parameter(t))
+}
+
+/// Parameteren til et punkt på en skrevet kurve slik den regnes: en vinkel i radianer på en bærer
+/// med vinkelparameter, uansett hvordan den er skrevet (E114).
+pub(crate) fn parameter(state: &State, def: &InlineDef) -> Option<f64> {
+    if !def.is_point_on_object() {
+        return None;
+    }
+    match build(state, def).ok()?.1 {
+        Definition::PointOnObject { param, .. } => Some(param),
+        _ => None,
+    }
+}
+
+/// Punktet på samme skrevne kurve med parameteren `t` slik den regnes (radianer for en vinkel),
+/// skrevet så den leses likt igjen: i gradmodus med `°` (E114).
+pub(crate) fn with_value(state: &State, def: &InlineDef, t: f64) -> Option<InlineDef> {
+    // I radianmodus skrives tallet som det er, og kurven trenger ikke bygges.
+    if !state.degrees {
+        return Some(def.with_parameter(literal(t).ok()?));
+    }
+    let (scratch, plain) = build(state, def).ok()?;
+    let Definition::PointOnObject { object, .. } = plain else { return None };
+    Some(def.with_parameter(parameter_expr(&scratch, object, t).ok()?))
+}
+
+/// Går parameteren til punktet på den skrevne kurven rundt som en vinkel? Se
+/// [`command::angle_parameter`].
+pub(crate) fn angle_parameter(state: &State, def: &InlineDef) -> bool {
+    let Ok((scratch, Definition::PointOnObject { object, .. })) = build(state, def) else {
+        return false;
+    };
+    command::angle_parameter(&scratch, object)
+}
+
+/// Parameteren `t` til et punkt på `carrier`, skrevet slik tolkningen leser den igjen.
+fn parameter_expr(state: &State, carrier: ObjectId, t: f64) -> Result<Expr, GeoError> {
+    if command::angle_parameter(state, carrier) {
+        command::angle_literal(state.degrees, t)
+    } else {
+        literal(t)
+    }
 }
 
 #[cfg(test)]

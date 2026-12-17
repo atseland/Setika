@@ -364,7 +364,7 @@ impl Plan {
                 }
                 _ => return None,
             },
-            Drive::Written(def) => Definition::Inline(def.with_parameter(literal(t).ok()?)),
+            Drive::Written(def) => Definition::Inline(inline::with_value(scratch, def, t)?),
             Drive::Number { angle } => {
                 let value = if *angle {
                     Expr::unary(setika_expr::UnaryOp::Degree, literal(t.to_degrees()).ok()?)

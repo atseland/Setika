@@ -31,6 +31,8 @@ pub(crate) struct PointRow {
     id: ObjectId,
     /// Raden har navnet (`P = …`, `P := …`).
     named: bool,
+    /// Navnet står med `=`, ikke `:=`; raden beholder tegnet eleven skrev (E115).
+    equals: bool,
     /// Verdiene raden skriver (`None` for det som ikke er et tall).
     written: Vec<Option<f64>>,
     /// Verdiene objektet har nå.
@@ -51,13 +53,14 @@ impl PointRow {
             _ if object.slider.is_some() => vec![object.value.as_number()?],
             // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`, `PunktPå(y = x + 1, t)`)
             // skriver parameteren, ikke koordinatene (E111).
-            Built::PointOnObject { param, .. } => vec![param],
+            // I radianer for en vinkel, uansett vinkelenhet (E114).
+            Built::PointOnObject { .. } | Built::Inline(_) => vec![c.point_parameter(object.id)?],
             Built::PointOnImplicit { x, y, .. } => vec![x, y],
-            Built::Inline(ref def) => vec![def.point_parameter()?],
             _ => return None,
         };
         let written = setika_expr::parse(&row.input).ok()?;
         let named = matches!(written, Expr::Assign { .. } | Expr::Equation { .. });
+        let equals = matches!(written, Expr::Equation { .. });
         let value = match value_of(&written, &object.name) {
             Some(value) => value,
             None if !named => &written,
@@ -71,7 +74,13 @@ impl PointRow {
             ) => {
                 // Bare tall følger punktet: en parameter fra en glider (`PunktPå(c, a)`) eller en
                 // rad uten parameter står som eleven skrev den.
-                let parameters = args.get(1..)?.iter().map(at).collect::<Option<Vec<f64>>>()?;
+                // Den skrevne parameteren leses slik tolkningen leser den: `30` er 30° i
+                // gradmodus på en sirkel (E114).
+                let read = |e: &Expr| match object.definition {
+                    Built::PointOnImplicit { .. } => at(e),
+                    _ => c.read_point_parameter(object.id, e),
+                };
+                let parameters = args.get(1..)?.iter().map(read).collect::<Option<Vec<f64>>>()?;
                 match (&object.definition, parameters.as_slice()) {
                     // `PunktPå(k, 2)` på en implisitt kurve: raden står for ankeret `x = 2` gir.
                     // Er punktet dratt, skrives ankeret med begge koordinatene (S1).
@@ -91,7 +100,7 @@ impl PointRow {
             (_, Expr::Tuple(items)) => items.iter().map(at).collect(),
             (_, other) => vec![at(other)],
         };
-        Some(PointRow { id: object.id, named, written, now })
+        Some(PointRow { id: object.id, named, equals, written, now })
     }
 
     /// Skriver raden verdien objektet har nå?
@@ -102,10 +111,20 @@ impl PointRow {
             && self.written.iter().zip(&self.now).all(|(w, &v)| same(w, v))
     }
 
+    /// `P := …` skrevet med `=` når raden var skrevet slik (E115).
+    fn with_sign(&self, c: &Construction, text: String) -> String {
+        let Some(object) = c.get(self.id) else { return text };
+        let name = to_text(&Expr::symbol(object.name.clone()));
+        match text.strip_prefix(&format!("{name} := ")) {
+            Some(rest) if self.equals => format!("{name} = {rest}"),
+            _ => text,
+        }
+    }
+
     /// Raden med verdien objektet har nå, i samme form (med eller uten navn).
     pub(crate) fn text(&self, c: &Construction) -> Option<String> {
         let text = match self.named {
-            true => object_row_input(c, self.id),
+            true => object_row_input(c, self.id).map(|text| self.with_sign(c, text)),
             false => {
                 let name = &c.get(self.id)?.name;
                 c.definition_expr(self.id)
