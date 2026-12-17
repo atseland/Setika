@@ -27,6 +27,11 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
   - `73fc6db0`: `Punkt(5)`, `Punkt(f)`, `Punkt(a)` gir `cas.pointNeedsVector`. `evaluator.rs` `call`. Test `curve_functions::punkt_without_a_vector_says_what_it_needs`.
   - `eada6c83`, `903e245c`, `feb6959d`: `a(t) := v'(t)` for en kurvefunksjon er en kurve (`symbolic/kinds.rs` `computed_curve`, regnes bare ut når kroppen nevner en kurve). Før ble den ikke tegnet i det hele tatt. En konstant kurve sendes som to like punkter (`graph/curves.rs` `point_curve`) og tegnes som en prikk (`ui/src/canvas/render.ts`). Tester `curve_functions::the_derivative_of_a_curve_function_is_drawn`, `space::the_derivative_of_a_space_curve_is_a_space_curve`. I rommet trengs én linje i `sync.rs` `may_draw` (eies av `ytelse`, bedt om via PL): `|| c.curve_function_size(&expr) == Some(3)`.
   - Ikke gjort ennå: `A + 2*[1, 1, 1]` i rommet (vektormotoren `vectors.rs` `lower` er bare 2D); `A := r(2)`, felles `a` (V1, V3, venter på `ytelse`); grenser på glideren; `Tangentvektor(r, a)` på en annen rad; sletting og omskriving av punktraden; punktverktøyet på `Kurve(…)` uten navn (`session/tools.rs`, ikke min).
+- E21 (2): commit `c9254e4d` (registerraden `PointOnImplicit` i `commands.rs`, etter avtale med PL), `a5fc22f4`, `ac0dbbe8`.
+  - Ny definisjon `PointOnImplicit { object, x, y }` (`definition.rs`, `graph/implicit.rs`): anker + Newton langs gradienten. Ankeret skrives bare ved setting og draing (`construction/drag.rs`), så punktet følger en glider som endrer kurven og kommer tilbake. Punktverktøyet og «Punkt på objekt» (`tools/resolve.rs`, `tools/build.rs`, `compute::bind_point`), `PunktPå(k, a)` (x-frø, `command.rs` `on_implicit`, ellers `geo.implicitNoPointAtX`) og `PunktPå(k, x, y)`. `GeometriskSted` med en slik driver gir `geo.locusImplicit`. Format 3.13 (`setika-doc/src/model.rs`), fil-testene i setika-doc og setika-api løftet; `roundtrip` dekker varianten. Én linje i `setika-api/src/protocol.rs` (ikonet) for å kompilere.
+  - `Punkt(c)` i CAS for en bane i planet blir `PunktPå(c, 0)` (`curve_points.rs` `path_point`); retter også `Punkt(c)` for `c := Sirkel(…)` som 73fc6db0 ga feil for. Endrer et tidligere valg (B27-testen sa at `Punkt(f)` for en tallfunksjon ikke skrives om): et punkt på grafen er bedre enn en feil.
+  - Tester `implicit_points` (4, i setika-geo), `graph_points` (to tester oppdatert: den implisitte kurven bærer nå punkt), `curve_graphics::punkt_on_a_path_is_a_point_on_it`, `curve_graphics::a_point_on_an_implicit_curve_in_cas_follows_the_curve`.
+  - Gjenstår: ankeret i en verktøyrad skrives med 15 desimaler (`B := PunktPå(c, 0.500001490324748, 0.04169107002858445)`); avrundingen er `round_parameter` i `cas/rows/object_rows.rs` (eies av `ytelse`) og tar bare to argumenter. Bes om sammen med V1/V3.
 - E91 `ARCHITECTURE.md` «Søk på grafer»: grensen for smale topper er ført (PL godtok). `Ekstremalpunkt` finner toppen (`gap_runner`: (0.3, 1) for begge formene).
 
 ## Avtaler med PL
@@ -48,4 +53,4 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 - Eksakt likning med rot alltid først: motoren gir opp (300 ms) på generelle tilfeller (fem punkter med rot mot `x^2 - 1`), og da manglet alle punkter uten utsnitt. Nå prøves den bare når flyttallene ikke fant noe.
 
 ## Neste
-E21 (2), E61 (6), resten av E88.
+E61 (6), resten av E88 (vektormotoren i 3D først), så E103 (fokus i CAS-feltet ved oppstart, lavest prioritet).
