@@ -281,6 +281,30 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await english.getByRole("heading", { name: "Constants" }).waitFor();
   });
 
+  // E40 (8): med deloppgavemerker i loggen er «nederste rad» fortsatt feltet nederst.
+  it("eksempler med oppsett settes inn fra feltet nederst også med deloppgaver", async () => {
+    await t.app("2D");
+    await t.casTypeAll("x + 1");
+    await t.casField(2).press("Alt+KeyD");
+    await t.casTypeAll("x + 2");
+    const insert = async (row) => {
+      await row.fill("Nullpunkt");
+      await row.press("F1");
+      await help()
+        .getByRole("button", { name: "Sett inn eksempelet Nullpunkt(f)", exact: true })
+        .click();
+    };
+    // Fra en eldre rad ville oppsettet havnet under den; det avvises med en melding.
+    await insert(t.casField(1));
+    await t.page.getByText("Åpne hjelpen fra den nederste raden", { exact: false }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await help().waitFor({ state: "detached" });
+    await insert(input());
+    await help().waitFor({ state: "detached" });
+    // `x + 1` heter alt `f`, så eksempelet får `f_1`.
+    await value(input(), "Nullpunkt(f_1)");
+  });
+
   it("setter eksempler inn i feltet hjelpen ble åpnet fra", async () => {
     await t.app("2D");
     const row = t.casField(1);

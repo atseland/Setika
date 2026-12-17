@@ -170,6 +170,14 @@ export async function start({ args = [], editorClock = false } = {}) {
   let page;
   let media = {};
   const errors = [];
+  /**
+   * Solid-diagnoser siden sist. Med `SOLID_DEV` feiler neste `reset` og `stop` på dem, så også
+   * filene som ikke sjekker `errors` selv, fanger dem.
+   */
+  const diagnostics = [];
+  const noDiagnostics = (found = diagnostics.splice(0)) => {
+    if (found.length > 0) throw new Error(`Solid-diagnoser i forrige test:\n${found.join("\n")}`);
+  };
   /** Tas konteksten opp nå? Testen som gikk da oppsettet startet, hører ikke til det. */
   let tracing = false;
   const born = running;
@@ -199,6 +207,7 @@ export async function start({ args = [], editorClock = false } = {}) {
     live.delete(settle);
     await settle(running);
     try {
+      noDiagnostics();
       await browser?.close();
     } finally {
       // Serveren avslutter når standard inn lukkes; gjør den ikke det, drepes den.
@@ -287,8 +296,10 @@ export async function start({ args = [], editorClock = false } = {}) {
     page.on("pageerror", (e) => report(String(e)));
     page.on("console", (m) => {
       if (m.type() === "error") report(m.text());
-      else if (SOLID_DEV && m.type() === "warning" && SOLID_DIAGNOSTIC.test(m.text()))
+      else if (SOLID_DEV && m.type() === "warning" && SOLID_DIAGNOSTIC.test(m.text())) {
         report(m.text());
+        diagnostics.push(m.text());
+      }
     });
     // Konsollen sier bare «404», ikke hva som manglet.
     page.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
@@ -1018,6 +1029,8 @@ export async function start({ args = [], editorClock = false } = {}) {
       if (name !== "data") rmSync(join(work, name), { recursive: true, force: true });
     }
     errors.length = 0;
+    // Den nye siden er klar før feilen meldes, så neste test kan gå.
+    const earlier = diagnostics.splice(0);
     await open();
     await page.goto(url);
     await tabs().waitFor();
@@ -1027,6 +1040,7 @@ export async function start({ args = [], editorClock = false } = {}) {
       // Fokus blir ikke stående på knappen som ble klikket.
       await page.evaluate(() => document.activeElement?.blur?.());
     }
+    noDiagnostics(earlier);
   }
 
   return {

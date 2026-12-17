@@ -239,7 +239,8 @@ export function showWindow(window: Bounds, size: Size): boolean {
 
 /** Lagre et strekk som ikke er ferdig (hjulet venter på tidsavbruddet), før noe lagres eller byttes. */
 async function settleRatios() {
-  for (const view of Object.keys(stretching()) as ViewId[]) await commitRatio(view);
+  // Øyeblikksbilde: kalles fra handlinger og effekter som skal lagre det som står nå.
+  for (const view of Object.keys(untrack(stretching)) as ViewId[]) await commitRatio(view);
 }
 
 /** Storskjerm gir ett trinn større tekst enn det som er valgt i Visning. */

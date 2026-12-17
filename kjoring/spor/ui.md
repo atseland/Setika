@@ -12,10 +12,30 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   MathField `known`, innstillingsdialogene (øyeblikksbilder ved åpning), ContextMenu, RenameDialog, Panelhode, Header,
   `snapshot.ts` (`calm`), `layout.ts` `setApp`, `prefs.ts` `saveAppSettings`, SpaceView-teksten for valgt objekt.
 
+- S11, Python (`20329a74`): `fil` godtok at sporet endrer `components/python/` (behold `.finally`-resetten i
+  PythonPanel ved fletting).
+- S11, runde 4 (31 filer): ny kilde `CommandHelpDialog` (Beslektet-effekten), `onCleanup` i ref-en i
+  `DeliveryPreview` (kastet i dev og stoppet reaktiviteten: 20 PDF-tester), og `HUGE_FAN_OUT` når «Vis formler»
+  slås på (hver tom celle leste bryteren; nå bare celler med innhold, `SheetGrid.tsx`).
+- E48 (`46efd521`): Liste-tasten `{▢}` i f(x)-fanen; `{`/`}` fjernet fra αβγ. Test i `layout-ux.test.mjs`.
+- E85 (4) (`72ebcb79`): `pressed()` i `shared/shortcuts.ts` brukes av oppgavefanene; enhetstest `ui/unit/shortcuts.test.ts`.
+- E85 (2) (`0c4248e3`): redigeres første rad (uten Enter) mens Skjæring venter på andre valg, slippes valget og
+  statusen går tilbake til første steg. Test i `cas-tools.test.mjs`.
+
 ## Pågår
 
-- S11: Python-filene (`components/python/`, eies av `fil`) gir fortsatt advarsler; spurt `fil` 2026-12-17.
-- Ny dev-runde over flere flyter.
+- S11 runde 5 (`e2e:dev` på filene som feilet i runde 4 og Python-filene).
+
+## Til PL
+
+- E85 (3): ≈-knappen styres av `outcome.decimal` (`crates/setika-api/src/result.rs`, `decimal_lines` og
+  `decimal_answer`), ikke av UI. Betingede svar avvises med vilje (`condition.is_some()`), og frie parametere gir
+  `None` fra `decimal_number`. Sporet eier ikke fila; meldes PL.
+- E40 (1) (`cas/engine.rs:236`, `tool.drawnInGraphics`), E40 (2) og (7) (`cas/rows/compute.rs`, `figure_notes.rs`) og
+  E38 (23) (`cas/rows/locals.rs` `locals_before`, `parse.rs` `input_latex`) ligger i `cas/`. Beskrivelsen er sendt
+  direkte til `cas2` 2026-12-17, fordi PL-tråden ikke står i øktlista.
+- E40 (8) er verifisert uten kodeendring: med deloppgavemerker er feltet nederst fortsatt det siste CAS-feltet i DOM
+  (én logg per panel). Testen ligger i `autocomplete.test.mjs`.
 
 ## Valg
 

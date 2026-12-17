@@ -1,6 +1,6 @@
 // «Kommandohjelp»: alle kommandoer, funksjoner og konstanter, med søk, skrivemåter og eksempler
 // som settes inn med ett klikk. Tekstene og søket kommer fra motoren.
-import { createEffect, createSignal, createUniqueId, For, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import {
   fieldOf,
   fromLastRow,
@@ -81,12 +81,17 @@ function Contents(props: { request: HelpRequest }) {
 
   // Beslektet: andre kommandoer i samme kategori som den valgte, bare mens det søkes.
   createEffect(
-    () => [selected(), query(), language()] as const,
-    ([name, text, lang]) => {
+    () => {
+      const name = selected();
+      // Valgt kommando kan komme fra «Beslektet» selv; da beholdes gruppen. Den lista skriver
+      // denne effekten, så den leses uten å spores (ellers går effekten i ring).
+      const kind = (
+        items().find((i) => i.id === name) ?? untrack(others).find((i) => i.id === name)
+      )?.category;
+      return [name, kind, query(), language()] as const;
+    },
+    ([name, kind, text, lang]) => {
       const current = related();
-      // Valgt kommando kan komme fra «Beslektet» selv; da beholdes gruppen.
-      const kind = (items().find((i) => i.id === name) ?? others().find((i) => i.id === name))
-        ?.category;
       if (!name || !kind || text.trim() === "") return void setOthers([]);
       helpApi
         .list("", kind, lang)
