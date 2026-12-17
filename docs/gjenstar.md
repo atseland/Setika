@@ -56,6 +56,9 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E97 | Søkemerknaden (E20a/E20b) vises i Kalkulator bare når svaret er tilnærmet; et eksakt svar fra en ufullstendig faktorisering eller et søk får ingen merknad der (CAS-raden har den). | Review av sporet `cas3` (kjøringen 2026-12-16) | [kode] sporets egen rapport, ikke sett i appen. |
 | E98 | En parameterlinje med ukjent i retningen (`l: (1, 0, 0) + t*[1, a, 0]`) vises på raden som `Linje(…)`, ikke i formen eleven skrev. Regningen er riktig. | Review av sporet `cas3` (kjøringen 2026-12-16) | [kode] sporets egen rapport, ikke sett i appen. |
 | E99 | Rotsøket (`setika-num/src/search/roots.rs`, `scan_points`) gjør nærsøk ved hvert lokale minimum med \|y\| < 1 (absolutt grense). En nesten konstant differanse nær −1 med støy, som en linje langs asymptoten til en hyperbel, gjør søket tregt: `Skjæring(f, h)` med `f(x) := x/sqrt(3)` og `h := Hyperbel((-2, 0), (2, 0), (sqrt(3), 0))` bruker 4,4 s på `main` i `gap_runner` (debug). Svaret er riktig (ingen skjæring). | Sporet `vektor` (kjøringen 2026-12-16) | [kode] målt av sporet, ikke i release. |
+| E100 | Navngitte tangenter fra geometrien (en tangent fra et punkt til en sirkel i figuren) vises på CAS-raden med desimaltall og «gir», ikke eksakt. | Sporet `cas3` (kjøringen 2026-12-16), fantes på `main` | [kode] |
+| E101 | `Tangent` fra et punkt på sirkelen gir to like tangenter (`k` og `l` er begge `x = 1`), ikke én. | Sporet `cas3` (kjøringen 2026-12-16), fantes på `main` | [kode] |
+| E102 | `Løs({y = sin(x), y = 0}; x, y)` lister et endelig utvalg av en uendelig løsningsfamilie. Svaret har søkemerknaden, men ikke den generelle formen. | Sporet `cas3` (kjøringen 2026-12-16), fantes på `main` | [kode] |
 
 ## Senere (S)
 
