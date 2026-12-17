@@ -511,6 +511,44 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casField(2).inputValue(), "1 +", "utkastet står der fortsatt");
   });
 
+  it("Verditabell, Regresjon og Steg for steg viser og skjuler panelet sitt (T19)", async () => {
+    await t.casTypeAll("f(x):=x^2");
+    const title = (text) =>
+      t.page.locator("#panel-cas .panelhode h2", { hasText: new RegExp(`^${text}$`) });
+    for (const name of ["Verditabell", "Regresjon", "Steg for steg"]) {
+      const toggle = bar().getByRole("button", { name, exact: true });
+      for (let round = 0; round < 2; round++) {
+        await toggle.click();
+        await title(name).waitFor();
+        assert.equal(await toggle.getAttribute("aria-pressed"), "true", `${name} vises`);
+        await toggle.click();
+        await title("CAS").waitFor();
+        assert.equal(await toggle.getAttribute("aria-pressed"), "false", `${name} er skjult`);
+      }
+    }
+  });
+
+  it("ikonknappene i linja har tips ved tastaturfokus og hover (T17)", async () => {
+    const tip = t.page.locator(".tips");
+    // Piltastene flytter fokus fra «Alle verktøy» til halen, som et tastaturtrykk.
+    await button("Alle verktøy").focus();
+    await t.page.keyboard.press("ArrowRight");
+    const focused = await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    await tip.filter({ hasText: focused }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
+    await button("Flere varianter for Linje").hover();
+    await tip.filter({ hasText: "Flere varianter for Linje" }).waitFor();
+    // Tipset står under knappen, ikke kuttet av linja.
+    const [arrow, box] = await Promise.all([
+      button("Flere varianter for Linje").boundingBox(),
+      tip.boundingBox(),
+    ]);
+    assert.ok(box.y >= arrow.y + arrow.height, JSON.stringify({ arrow, box }));
+    await t.page.mouse.move(0, 600);
+    await tip.waitFor({ state: "hidden" });
+  });
+
   it("velger første funksjon i grafen og andre i CAS", async () => {
     await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
     await t.casField(3).fill("4 +");
