@@ -44,6 +44,12 @@ pub(crate) fn is_tangent(name: &str) -> bool {
         .is_some_and(|row| matches!(row.op, Op::Vector(Function::Tangent)))
 }
 
+/// `Punkt(v)`: punktet `O + v`.
+pub(crate) fn is_point_of_vector(name: &str) -> bool {
+    commands::find(Owner::Vector, name)
+        .is_some_and(|row| matches!(row.op, Op::Vector(Function::Point)))
+}
+
 /// Navnet på en vektorfunksjon som gir en vektor ut fra vektorer: `Projeksjon`, `Enhetsvektor`.
 pub(crate) fn gives_vector(name: &str) -> bool {
     commands::find(Owner::Vector, name)

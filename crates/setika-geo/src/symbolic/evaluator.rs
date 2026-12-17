@@ -317,6 +317,20 @@ impl Evaluator<'_> {
         }
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // `Punkt(5)` og `Punkt(f)` for en vanlig funksjon har ingen vektor å lage punktet av (E88).
+        if self.lookup.binding(name).is_none()
+            && vectors::is_point_of_vector(name)
+            && let ([arg], [value]) = (args, walked.as_slice())
+            && value.coordinates().is_none()
+            && (value.free_symbols().is_empty()
+                || matches!(arg, Expr::Symbol(f) if matches!(
+                    self.lookup.binding(f),
+                    Some(Binding::Function { pieces, .. })
+                        if pieces.iter().all(|p| p.value.coordinates().is_none())
+                )))
+        {
+            return Err(msg!("cas.pointNeedsVector"));
+        }
         // Vinkel mellom tallpar regnes i radianer, så gradmodus må kunne omregne den.
         if self.lookup.binding(name).is_none()
             && vectors::is_literal_angle(name, args)

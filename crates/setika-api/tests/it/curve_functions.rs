@@ -360,3 +360,21 @@ fn the_display_is_read_aloud_and_copied_in_full() {
         assert_eq!(s.a11y_speech(&[answer(&row)], Language::Nb), [spoken]);
     }
 }
+
+/// E88: `Punkt` av et tall eller en vanlig funksjon har ingen vektor; raden sier hva som trengs i
+/// stedet for å vise inntastingen tilbake.
+#[test]
+fn punkt_without_a_vector_says_what_it_needs() {
+    for space in [Plane, Space] {
+        let mut s = session_on(space);
+        put(&mut s, "f(x) := x^2");
+        put(&mut s, "a := 3");
+        for text in ["Punkt(5)", "Punkt(f)", "Punkt(a)", "Punkt(sqrt(2))"] {
+            let row = put(&mut s, text);
+            assert_eq!(code(&row), Some("cas.pointNeedsVector"), "{space:?} {text}: {row:?}");
+        }
+        let vector = if space == Space { "Punkt([1, 2, 3])" } else { "Punkt([1, 2])" };
+        let row = put(&mut s, vector);
+        assert!(code(&row).is_none(), "{row:?}");
+    }
+}

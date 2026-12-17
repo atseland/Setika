@@ -912,6 +912,7 @@
   "error.cas.pointDifferenceGeneral": "Use Vector with a start point and an end point.",
   "error.cas.pointOperation": "Use the position vector of the point.",
   "error.cas.pointMidpoint": "Write Midpoint({lhs}, {rhs}).",
+  "error.cas.pointNeedsVector": "Point needs a vector, as in Point([1, 2]), or a point or vector function from a row above, as in Point(r).",
   "error.cas.tangentAtPoint": "TangentVector needs the parameter value, not the point. Write for example TangentVector(r, 2), or make the point with Point(r) and use it.",
   "error.cas.tangentCurve": "TangentVector needs a curve: a point or vector function, as in TangentVector(r, 2).",
   "error.cas.pointSum": "Two points cannot be added.",

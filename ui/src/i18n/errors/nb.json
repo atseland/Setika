@@ -912,6 +912,7 @@
   "error.cas.pointDifferenceGeneral": "Bruk Vektor med startpunkt og sluttpunkt.",
   "error.cas.pointOperation": "Bruk posisjonsvektoren til punktet.",
   "error.cas.pointMidpoint": "Skriv Midtpunkt({lhs}, {rhs}).",
+  "error.cas.pointNeedsVector": "Punkt trenger en vektor, som Punkt([1, 2]), eller en punkt- eller vektorfunksjon fra en rad over, som Punkt(r).",
   "error.cas.tangentAtPoint": "Tangentvektor trenger parameterverdien, ikke punktet. Skriv for eksempel Tangentvektor(r, 2), eller lag punktet med Punkt(r) og bruk det.",
   "error.cas.tangentCurve": "Tangentvektor trenger en kurve: en punkt- eller vektorfunksjon, som Tangentvektor(r, 2).",
   "error.cas.pointSum": "To punkter kan ikke legges sammen.",
