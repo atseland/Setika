@@ -901,8 +901,10 @@ så lagring, angring og navnebytte følger med.
 - **Hver økt har sin egen sikkerhetskopi** (`setika_doc::Autosave`, `backup.rs`): `autosave-<id>.setika`
   i datamappen, eid av en lås (`autosave-<id>.lock`, `File::try_lock`) som operativsystemet slipper
   når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
-  (`setika_doc::orphans`); den eldste overtas (flyttes til denne øktens fil) og tilbys, de andre
-  blir liggende til neste oppstart. Dermed kan to økter mot samme datamappe aldri tilby eller slette
+  (`setika_doc::orphans`); den eldste overtas (`Backup::pending`) og tilbys. Når eleven har svart
+  («Forkast» eller «Gjenopprett»), tilbys den neste i samme økt (E26 (1)). Er arbeidet ulagret da,
+  ber `RecoveryDialog` om å lagre det før neste gjenopprettes, så det ikke erstattes. Kopien som
+  gjenopprettes, blir øktens egen; den forrige egne kopien blir foreldreløs og tilbys igjen. Dermed kan to økter mot samme datamappe aldri tilby eller slette
   hverandres kopi. På filsystemer uten låser (noen nettverksmapper) er en kopi foreldreløs bare når
   prosessen med PID-en i navnet bevislig er borte på denne maskinen, og det samme gjelder en kopi uten
   låsfil (`takeable`, `orphans`). En økt på en annen maskin mot samme mappe kan ikke sjekkes slik.

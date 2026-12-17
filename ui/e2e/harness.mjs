@@ -207,7 +207,6 @@ export async function start({ args = [], editorClock = false } = {}) {
     live.delete(settle);
     await settle(running);
     try {
-      noDiagnostics();
       await browser?.close();
     } finally {
       // Serveren avslutter når standard inn lukkes; gjør den ikke det, drepes den.
@@ -220,6 +219,8 @@ export async function start({ args = [], editorClock = false } = {}) {
       }
       rmSync(work, { recursive: true, force: true });
     }
+    // Diagnosene feller testen først når nettleser og server er ryddet bort.
+    noDiagnostics();
   }
 
   /** Webappens spørsmål om nedlastingen av dokumentet ble lagret. */
@@ -246,6 +247,25 @@ export async function start({ args = [], editorClock = false } = {}) {
         () => false,
       );
     }
+    // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
+    let cancelled = [];
+    const report = (text) => {
+      errors.push(text);
+      if (BROWSER === "webkit" && CANCELLED.test(text)) cancelled.push({ text, at: Date.now() });
+    };
+    // Hver side i konteksten melder feil, også sider testen åpner selv med `newPage()`.
+    context.on("page", (opened) => {
+      opened.on("pageerror", (e) => report(String(e)));
+      opened.on("console", (m) => {
+        if (m.type() === "error") report(m.text());
+        else if (SOLID_DEV && m.type() === "warning" && SOLID_DIAGNOSTIC.test(m.text())) {
+          report(m.text());
+          diagnostics.push(m.text());
+        }
+      });
+      // Konsollen sier bare «404», ikke hva som manglet.
+      opened.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
+    });
     page = await context.newPage();
     if (SOLID_DEV) {
       // En diagnose fra en effekt sier ikke hvor lesingen skjedde; stakken (umasert dev-bygg) gjør det.
@@ -302,22 +322,6 @@ export async function start({ args = [], editorClock = false } = {}) {
     if (editorClock) await page.clock.install();
     page.setDefaultTimeout(TIMEOUT);
     await page.emulateMedia(media);
-    // Et avbrutt kall er bare ventet når siden faktisk forlates rett etterpå.
-    let cancelled = [];
-    const report = (text) => {
-      errors.push(text);
-      if (BROWSER === "webkit" && CANCELLED.test(text)) cancelled.push({ text, at: Date.now() });
-    };
-    page.on("pageerror", (e) => report(String(e)));
-    page.on("console", (m) => {
-      if (m.type() === "error") report(m.text());
-      else if (SOLID_DEV && m.type() === "warning" && SOLID_DIAGNOSTIC.test(m.text())) {
-        report(m.text());
-        diagnostics.push(m.text());
-      }
-    });
-    // Konsollen sier bare «404», ikke hva som manglet.
-    page.on("response", (r) => r.status() >= 400 && console.log(`${r.status()}: ${r.url()}`));
     const current = page;
     page.on("framenavigated", (frame) => {
       if (frame !== current.mainFrame()) return;

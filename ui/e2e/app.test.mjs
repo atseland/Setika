@@ -389,6 +389,37 @@ describe("Setika i nettleseren", () => {
     assert.equal(readdirSync(data).filter((n) => n.startsWith("autosave-")).length, 0);
   });
 
+  it("tilbyr neste kopi etter «Gjenopprett», og lagrer det gjenopprettede først (E26 (1))", async () => {
+    await t.type("a = 3");
+    await t.rpc("autosave");
+    const data = join(t.work, "data");
+    const own = readdirSync(data).find((n) => /^autosave-.*\.setika$/.test(n));
+    assert.ok(own, "kopien ble ikke skrevet");
+    copyFileSync(join(data, own), join(data, "autosave-000000000000001-99999-0.setika"));
+    await t.rpc("test_restart");
+    await t.reload();
+    const ask = t.page.getByRole("dialog", { name: "Gjenopprette arbeid?" });
+    await ask.getByRole("button", { name: "Gjenopprett", exact: true }).click();
+    await t.idle();
+    // Neste kopi tilbys med en gang, og det gjenopprettede lagres før den erstatter det.
+    const both = ask.getByRole("button", { name: "Lagre og gjenopprett", exact: true });
+    await both.waitFor();
+    assert.ok(await ask.getByText(/er ikke lagret/).isVisible());
+    // Avbrytes lagringen, står spørsmålet og arbeidet.
+    await t.rpc("test_set_dialog_path", { name: null });
+    await both.click();
+    await t.idle();
+    await both.waitFor();
+    assert.equal((await t.rpc("document_state")).dirty, true);
+    await t.rpc("test_set_dialog_path", { name: "gjenopprettet.setika" });
+    await both.click();
+    await ask.waitFor({ state: "detached" });
+    await t.idle();
+    assert.ok(existsSync(join(t.work, "gjenopprettet.setika")), "det første ble ikke lagret");
+    assert.equal((await t.named("a"))?.text, "a = 3");
+    assert.equal((await t.rpc("document_state")).dirty, true, "den andre kopien er ulagret");
+  });
+
   describe("startdelapp", () => {
     const apps = () => t.tabs().getByRole("tab");
     const current = async () =>

@@ -132,7 +132,8 @@ const outputOf = async (letter) =>
 // E60: programmet har en id i økten som følger det til det nye navnet.
 test("nytt navn mens programmet venter på input(): utskriften lagres under det nye navnet, og panelet følger programmet", async () => {
   await picker().selectOption("a");
-  await app.setCode(ASK);
+  // Programmet skriver også en fil: den finnes bare i kjøreresultatet i panelet.
+  await app.setCode(`${ASK}\nopen("svar.txt", "w").write(n)`);
   await app.until(async () => (await stored("a")).text !== "", "koden er lagret");
   await app.run();
   await app.answerField().waitFor();
@@ -153,6 +154,10 @@ test("nytt navn mens programmet venter på input(): utskriften lagres under det 
       .count(),
     0,
   );
+  // Bare navnet er byttet: kjøringen, utskriften og filen står i panelet (B2).
+  assert.match(await app.output().innerText(), /fikk 7/);
+  await page().getByRole("button", { name: "Last ned svar.txt" }).waitFor();
+  assert.equal(await app.panel().getByText("Koden er endret").count(), 0);
 });
 
 test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke utskriften til a)", async () => {

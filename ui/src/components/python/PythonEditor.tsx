@@ -278,6 +278,9 @@ export interface EditorHandle {
   setText(key: string, text: string): void;
   /** Glem en slettet fil. */
   forget(key: string): void;
+  /** Programmet under `from` heter nå `to` (deloppgaven fikk ny bokstav): teksten, markøren og
+   * angreloggen følger med. */
+  rename(from: string, to: string): void;
   focus(): void;
   /** Flytt markøren til begynnelsen av linjen, vis den og gi editoren fokus. */
   goToLine(line: number): void;
@@ -491,6 +494,15 @@ export default function PythonEditor(props: {
       getText: (key) => stateOf(key)?.doc.toString() ?? null,
       setText: replace,
       forget: (key) => void states.delete(key),
+      rename(from, to) {
+        if (from === to) return;
+        if (shown === from) shown = to;
+        else {
+          const state = states.get(from);
+          if (state) states.set(to, state);
+        }
+        states.delete(from);
+      },
       focus: () => editor.focus(),
       fixName(line, wrong, right) {
         const doc = editor.state.doc;

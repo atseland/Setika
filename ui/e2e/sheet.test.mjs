@@ -865,6 +865,25 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await copy("B4", true), "=A4*3");
   });
 
+  it("fullt ark: alle celler følger A1, og markering og rulling går uten Solid-diagnoser (S11)", async () => {
+    // `e2e:dev` gjør HUGE_FAN_OUT og andre diagnoser til feil; arket fyller hele vinduet.
+    await t.page.setViewportSize({ width: 2560, height: 1440 });
+    await open();
+    const line = (r) =>
+      Array.from({ length: 40 }, (_, c) => (r === 0 && c === 0 ? "1" : `=$A$1+${r * 40 + c}`));
+    await paste("A1", Array.from({ length: 300 }, (_, r) => line(r).join("\t")).join("\n"));
+    await shows("B1", "2");
+    await cell("A1").click();
+    await formula().fill("2");
+    await key("Enter");
+    await shows("B1", "3");
+    await key("Control+a");
+    await goTo("AN300");
+    await shows("AN300", String(2 + 299 * 40 + 39));
+    await key("Control+Home");
+    await shows("A1", "2");
+  });
+
   it("leser CSV med semikolon, skriver med komma og punktum, og lagrer arket i dokumentet", async () => {
     writeFileSync(join(t.work, "inn.csv"), "navn;verdi\r\npi;3.14\r\n");
     await open();

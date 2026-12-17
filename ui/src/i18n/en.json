@@ -272,6 +272,8 @@
   "recovery.text": "Setika has a backup of “{name}” with changes that were not saved.",
   "recovery.restore": "Recover",
   "recovery.discard": "Discard",
+  "recovery.saveFirst": "The work that is open has not been saved. It is saved before this backup is recovered.",
+  "recovery.saveAndRestore": "Save and recover",
   "suggest.intersections": "Intersection of two graphs",
   "suggest.none": "The graph has no such points.",
   "suggest.exists": "The points already exist.",

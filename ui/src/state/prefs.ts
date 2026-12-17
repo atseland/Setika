@@ -455,9 +455,9 @@ function takeSettings(settings: DocSettings, how?: "undo" | "redo") {
  */
 function followAxesOriginAfterChanges() {
   createEffect(
-    () => [calmRevision(), docSettings().graphics.axesFrom] as const,
+    () => [calmRevision(), docSettings().graphics.axesFrom?.length ?? 0] as const,
     ([, from]) => {
-      if (from) void followAxesOrigin().catch(fail);
+      if (from > 0) void followAxesOrigin().catch(fail);
     },
     { defer: true },
   );

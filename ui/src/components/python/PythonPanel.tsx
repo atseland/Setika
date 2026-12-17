@@ -406,9 +406,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       const saved = await savePythonRun(forLetter, id, code, text, pictures);
       if (disposed) return;
       if (letter() === saved.letter) setRunState(saved.state);
-      // Deloppgaven fikk nytt navn mens programmet kjørte: panelet følger programmet. Ikke
-      // `await`: byttet venter på lagringene som pågår, også denne.
-      else if (letter() === forLetter) void chooseLetter(saved.letter);
+      // Deloppgaven fikk nytt navn mens programmet kjørte: panelet følger programmet, og
+      // kjøringen, utskriften og filene står (B2).
+      else if (letter() === forLetter) followRename(forLetter, saved.letter, saved.state);
     } catch (reason) {
       if (reason instanceof EngineFailure && reason.error.code === "python.programGone")
         return await programGone();
@@ -608,6 +608,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     // Tilstanden leses når synkroniseringen starter; effekten følger bare bokstavene over.
     () => void untrack(syncFromEngine),
   );
+
+  /** Samme program under en ny bokstav: bare navnet byttes, ikke det panelet viser. */
+  function followRename(from: string, to: string, state: RunState) {
+    editor?.rename(from, to);
+    setRunState(state);
+    setLetter(to);
+    announcer.say(to === "" ? t("python.say.noSubtask") : t("python.say.subtask", { letter: to }));
+  }
 
   /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */
   const saveFile = (name: string, bytes: Uint8Array | Blob) =>

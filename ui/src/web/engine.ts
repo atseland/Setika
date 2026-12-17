@@ -671,12 +671,14 @@ async function saveToFile(
     // Uten velger fra før (filen dokumentet hørte til, ble borte i køen) spørres det nå.
     const suggested = early === undefined ? await send("web_save_name", "{}") : undefined;
     // Lagre som starter i mappen filen dokumentet hører til ligger i.
+    // `null`: eleven avbrøt velgeren før køen; den åpnes ikke på nytt (A2).
     const picked =
-      early ??
-      (await pickSaveFile(
-        (JSON.parse(suggested?.reply ?? "{}") as { ok?: string }).ok ?? "",
-        documentFile?.handle,
-      ));
+      early !== undefined
+        ? early
+        : await pickSaveFile(
+            (JSON.parse(suggested?.reply ?? "{}") as { ok?: string }).ok ?? "",
+            documentFile?.handle,
+          );
     if (picked === "expired") warnUser(() => t("file.pickerExpired"));
     if (!picked || picked === "expired") return NOT_DONE;
     handle = picked;

@@ -224,6 +224,7 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
     check_task(host, command, &mut args)?;
     let surface = take_surface(command, &mut args)?;
     let before = host_plane_revision(host);
+    let origin = host.session.axes_origin();
     let reply = match surface {
         Some(kind) if is_surface_bound(command) => {
             on_surface(host, kind, |host| owning_rows(host, command, args))
@@ -232,7 +233,7 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
     };
     // Aksene følger det som er synlig (E80). Angre og gjør om tar tilbake valgene selv.
     if !["undo", "redo"].contains(&command) && host_plane_revision(host) != before {
-        host.session.follow_axes_origin();
+        host.session.follow_axes_origin(&origin);
     }
     Ok(reply?)
 }

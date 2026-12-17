@@ -348,10 +348,11 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 let mut settings = a.settings;
                 let c = s.construction_of(crate::SurfaceKind::Plane);
                 settings.graphics.axes_from = made
-                    .first()
-                    .and_then(|id| c.get(setika_geo::ObjectId(*id)))
+                    .iter()
+                    .filter_map(|id| c.get(setika_geo::ObjectId(*id)))
                     .map(|o| o.name.clone())
-                    .filter(|n| !n.is_empty());
+                    .filter(|n| !n.is_empty())
+                    .collect();
                 s.set_views_with_last_step(settings);
             }
             reply(StatsReply::from(ids.map(|ids| StatsCopy { ids, shared })))

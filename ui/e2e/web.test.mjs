@@ -1040,6 +1040,10 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.page.keyboard.press("Control+s");
       await t.until(async () => (await fs()).picks.length === 1, "dialogen");
       await t.idle();
+      // Avbrutt er avbrutt: velgeren åpnes ikke på nytt, og ingen melding om utløpt klikk (A2).
+      assert.equal((await fs()).picks.length, 1, "ingen ny velger");
+      assert.equal((await fs()).refused, 0, "ingen avvist velger");
+      assert.equal(await t.page.getByText(/viste ikke filvelgeren/).count(), 0);
       assert.deepEqual((await fs()).writes, []);
       assert.deepEqual(await shown(), unsaved);
       assert.equal(await asks(), true);
@@ -1082,6 +1086,14 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
             .count(),
           0,
         );
+        // Ingen nedlasting å bekrefte: Fil-menyen kan ikke gjøre dokumentet lagret (A1).
+        await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+        assert.equal(
+          await t.page.getByRole("menuitem", { name: "Bekreft at filen ble lagret" }).count(),
+          0,
+          label,
+        );
+        await t.page.keyboard.press("Escape");
       }
       // Lagre i spørsmålet før Ny: feiler skrivingen, står spørsmålet og dokumentet.
       await fs({ denyWrite: false, failWrite: "Disken er full" });

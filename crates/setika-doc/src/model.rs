@@ -473,11 +473,11 @@ pub struct GraphicsView {
     pub background: String,
     /// Utsnittet er tatt vare på og skal gjenopprettes.
     pub viewport_saved: bool,
-    /// Navnet på objektet som satte aksenavnene og målestokken da det ble sendt til grafikken
-    /// (diagram, datasett). Er det ikke synlig lenger, går aksene tilbake til x/y og 1:1 (E80).
-    /// Tomt når eleven har valgt dem selv.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub axes_from: Option<String>,
+    /// Navnene på objektene som satte aksenavnene og målestokken da de ble sendt til grafikken
+    /// (diagram med alle seriene, datasett). Er ingen av dem synlige lenger, går aksene tilbake til
+    /// x/y og 1:1 (E80). Tomt når eleven har valgt dem selv.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub axes_from: Vec<String>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
@@ -496,7 +496,7 @@ impl Default for GraphicsView {
             ratio: 1.0,
             background: String::new(),
             viewport_saved: false,
-            axes_from: None,
+            axes_from: Vec::new(),
             unknown: UnknownFields::new(),
         }
     }

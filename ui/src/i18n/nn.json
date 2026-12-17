@@ -272,6 +272,8 @@
   "recovery.text": "Setika har ein tryggleikskopi av «{name}» med endringar som ikkje vart lagra.",
   "recovery.restore": "Gjenopprett",
   "recovery.discard": "Forkast",
+  "recovery.saveFirst": "Arbeidet som er ope, er ikkje lagra. Det blir lagra før denne kopien blir gjenoppretta.",
+  "recovery.saveAndRestore": "Lagre og gjenopprett",
   "suggest.intersections": "Skjering mellom to grafar",
   "suggest.none": "Grafen har ingen slike punkt.",
   "suggest.exists": "Punkta finst frå før.",

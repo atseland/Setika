@@ -295,7 +295,8 @@ export default function RegressionPanel() {
       const still = () => !disposed && documentEpoch() === epoch;
       if (still() && points.length > 0 && points.every((p) => p.every(Number.isFinite))) {
         // Har oppgaven andre figurer, står elevens målestokk (E80).
-        const from = objects().find((o) => o.id === reply.id)?.name ?? undefined;
+        const name = objects().find((o) => o.id === reply.id)?.name;
+        const from = name ? [name] : undefined;
         void fitPoints(points, still, reply.shared, from).catch(fail);
       }
     });

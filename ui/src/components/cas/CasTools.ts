@@ -85,19 +85,14 @@ function fillLimit(ctx: CasCtx, row: number) {
  */
 export function fillDomain(ctx: CasCtx, row: number, variable: string) {
   ctx.focusRow(row);
+  // CAS-raden er alltid et mattefelt, også med «Lineær matematikk», som bare gjelder svarene.
   const field = document.querySelector(`[data-cas-row="${row}"]`);
-  if (field instanceof HTMLInputElement) {
-    // Lineær inntasting: markøren står der den nedre grensen skal skrives.
-    const end = field.value.length;
-    field.setRangeText(`, <= ${variable} <= `, end, end, "end");
-    field.setSelectionRange(end + 2, end + 2);
-  } else if (isMathField(field)) {
-    field.executeCommand("moveToMathfieldEnd");
-    field.insert(`,\\placeholder{}\\le ${variable}\\le\\placeholder{}`, {
-      format: "latex",
-      selectionMode: "placeholder",
-    });
-  } else return;
+  if (!isMathField(field)) return;
+  field.executeCommand("moveToMathfieldEnd");
+  field.insert(`,\\placeholder{}\\le ${variable}\\le\\placeholder{}`, {
+    format: "latex",
+    selectionMode: "placeholder",
+  });
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 

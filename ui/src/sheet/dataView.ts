@@ -54,8 +54,8 @@ export async function fitPoints(
   points: [number, number][],
   valid: () => boolean = () => true,
   keep = false,
-  /** Objektet punktene står i: aksene følger det så lenge det er synlig (E80). */
-  from?: string,
+  /** Objektene punktene står i: aksene følger dem så lenge ett av dem er synlig (E80). */
+  from?: string[],
 ) {
   const size = await requestFit("graphics");
   // Grafikken kan ha blitt tegnet først i en annen oppgave eller et annet dokument.

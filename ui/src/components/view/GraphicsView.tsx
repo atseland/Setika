@@ -206,8 +206,9 @@ export default function GraphicsView(props: { view: ViewId }) {
   createEffect(
     () => {
       const g = docSettings()[view];
-      const plain = !g.axesFrom && g.lockRatio && !g.xLabel && !g.yLabel;
-      return { task: taskList().active, from: g.axesFrom, plain };
+      const from = (g.axesFrom?.length ?? 0) > 0;
+      const plain = !from && g.lockRatio && !g.xLabel && !g.yLabel;
+      return { task: taskList().active, from, plain };
     },
     (now, before) => {
       // Størrelsen og målestokken leses som de er nå, ikke som kilder for effekten.

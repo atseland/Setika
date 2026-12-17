@@ -161,6 +161,28 @@ describe("verktøyene i CAS-flaten", () => {
     );
     assert.equal((await t.casRows())[1].input, "g(x):=x^3,0≤x");
     assert.ok(!(await t.casRows())[1].error, "uten feil");
+
+    // Med «Lineær matematikk» er raden det samme mattefeltet, og øvre grense alene virker også (B5).
+    const view = t.page.getByRole("button", { name: "Visning", exact: true });
+    const linear = t.page.getByRole("switch", { name: "Lineær matematikk" });
+    await t.press(view);
+    await t.press(linear);
+    await t.page.keyboard.press("Escape");
+    await t.casTypeAll("h(x):=x^4");
+    await t.casLine(3).locator(".svar").click();
+    await t.page
+      .getByRole("group", { name: "Neste steg for rad 3" })
+      .getByRole("button", { name: "Definisjonsmengde …", exact: true })
+      .click();
+    await t.page.keyboard.press("Tab");
+    await t.page.keyboard.type("5");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => /,/.test((await t.casRows())[2]?.input ?? ""), "den øvre grensen");
+    assert.equal((await t.casRows())[2].input, "h(x):=x^4,x≤5");
+    assert.ok(!(await t.casRows())[2].error, "uten feil");
+    await t.press(view);
+    await t.press(linear);
+    await t.page.keyboard.press("Escape");
   });
 
   it("et verktøy valgt fra «Alle verktøy» markerer «Alle verktøy» og gir en rad", async () => {

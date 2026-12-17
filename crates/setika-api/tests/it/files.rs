@@ -479,6 +479,66 @@ fn declining_one_backup_offers_the_next_and_then_autosaves_again() {
     assert!(last.session.objects().iter().any(|o| o.name.as_deref() == Some("c")));
 }
 
+// E26 (1), A3: etter en gjenoppretting tilbys neste kopi med en gang, og den gjenopprettede,
+// ulagrede kopien blir stående til arbeidet er lagret eller forkastet.
+#[test]
+fn restoring_one_backup_offers_the_next_without_losing_the_restored_work() {
+    let names = |host: &Host| -> Vec<String> {
+        host.session.objects().iter().filter_map(|o| o.name.clone()).collect()
+    };
+    let crash = |data: &Path| {
+        let mut a = Host::new(Some(data.to_owned()));
+        let mut b = Host::new(Some(data.to_owned()));
+        input(&mut a, "a = 1");
+        a.autosave().unwrap();
+        input(&mut b, "b = 2");
+        b.autosave().unwrap();
+        drop(a);
+        drop(b);
+    };
+
+    // Forkastes den neste, står kopien av det gjenopprettede, og autolagringen går videre.
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    crash(&data);
+    let mut next = Host::new(Some(data.clone()));
+    next.recover(true).unwrap();
+    assert_eq!(names(&next), ["a"]);
+    assert!(next.recoverable().is_some(), "den andre kopien tilbys ikke etter gjenoppretting");
+    next.recover(false).unwrap();
+    assert!(next.recoverable().is_none());
+    input(&mut next, "c = 3");
+    next.autosave().unwrap();
+    drop(next);
+    let mut last = Host::new(Some(data));
+    last.recover(true).unwrap();
+    assert_eq!(names(&last), ["a", "c"], "det gjenopprettede arbeidet gikk tapt");
+    assert!(last.recoverable().is_none(), "den forkastede kopien kom tilbake");
+
+    // Lagres det gjenopprettede først (som grensesnittet ber om), gjenopprettes den neste.
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    crash(&data);
+    let mut next = Host::new(Some(data));
+    next.recover(true).unwrap();
+    next.save_to(dir.join("a.setika")).unwrap();
+    next.recover(true).unwrap();
+    assert_eq!(names(&next), ["b"]);
+    assert!(next.recoverable().is_none());
+
+    // Uten lagring erstattes ikke kopien av det gjenopprettede: den tilbys igjen.
+    let dir = TempDir::new();
+    let data = dir.join("data");
+    crash(&data);
+    let mut next = Host::new(Some(data));
+    next.recover(true).unwrap();
+    next.recover(true).unwrap();
+    assert_eq!(names(&next), ["b"]);
+    assert!(next.recoverable().is_some(), "kopien av det første arbeidet ble borte");
+    next.recover(true).unwrap();
+    assert_eq!(names(&next), ["a"]);
+}
+
 // L5-C-1 / L5-G-2: to økter mot samme datamappe (to vinduer) har hver sin kopi og rører aldri
 // hverandres.
 #[test]

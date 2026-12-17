@@ -87,7 +87,7 @@ fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
         ratio: offset,
         background: "#102030".into(),
         viewport_saved: true,
-        axes_from: Some("histogram1".into()),
+        axes_from: vec!["data1Linje".into(), "data2Linje".into()],
         unknown: later("visning"),
     }
 }
@@ -336,6 +336,8 @@ fn json_uses_the_agreed_names() {
     assert_eq!(task["name"], "Oppgave 1 – æøå");
     assert_eq!(task["plane"]["casRows"][0]["mode"], "numeric");
     assert_eq!(task["layout"]["subApp"], "3d");
+    // Alle seriene i et linjediagram (E80, B4).
+    assert_eq!(task["views"]["graphics"]["axesFrom"], json!(["data1Linje", "data2Linje"]));
     assert_eq!(value["settings"]["language"], "nn");
     assert_eq!(value["header"]["candidate"], "1234");
     assert_eq!(task["plane"]["objects"][0]["toolDefinition"]["tool"], "Midpoint");
