@@ -8,7 +8,7 @@ use setika_expr::Expr;
 
 use crate::condition::Assumptions;
 use crate::error::{CasError, Result};
-use crate::solve::Solution;
+use crate::solve::{Domain, Solution};
 use pieces::same;
 use sign_chart::{end_expr, set};
 use window::{equation_with_bounds, inequality_with_bounds, opens_window, periodic_inequality};
@@ -25,6 +25,91 @@ pub(crate) fn solve_inequality_assuming(
     var: &str,
     assumptions: &Assumptions,
 ) -> Result<Vec<Solution>> {
+    let identity = identity_in_window(expr, var)?;
+    let mut found = solved(expr, var, assumptions)?;
+    for piece in identity {
+        if !found.contains(&piece) {
+            found.push(piece);
+        }
+    }
+    Ok(found)
+}
+
+/// E90 med grenser: `Løs(x^2/x = a x, -5 <= x <= 5; x)`. Tilfellene der likningen gjelder for
+/// alle verdier av den ukjente (`a = 1`), med grensene: likningen og grensene løses på nytt med
+/// parameterverdiene satt inn, og betingelsene følger med.
+fn identity_in_window(expr: &Expr, var: &str) -> Result<Vec<Solution>> {
+    let mut leaves = Vec::new();
+    window::conjuncts(expr, &mut leaves);
+    let mut equations = leaves.iter().filter(|e| matches!(e, Expr::Equation { .. }));
+    let (Some(equation), None) = (equations.next(), equations.next()) else {
+        return Ok(Vec::new());
+    };
+    if leaves.len() < 2 || equation.free_symbols().iter().all(|s| s == var) {
+        return Ok(Vec::new());
+    }
+    let Ok(cases) = crate::solve::single(equation, var, Domain::Real, &Assumptions::new()) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for case in cases {
+        let identity = match &case {
+            Solution::Values { values, .. } => {
+                matches!(values.as_slice(), [(v, Expr::Symbol(s))] if v == var && s == var)
+            }
+            Solution::Interval { .. } => true,
+            Solution::All { .. } => false,
+        };
+        let fixed: Vec<(String, Expr)> = case
+            .conditions()
+            .iter()
+            .filter_map(|c| match c {
+                Expr::Equation { lhs, rhs } => match &**lhs {
+                    Expr::Symbol(p) if p != var && !rhs.free_symbols().contains(var) => {
+                        Some((p.clone(), (**rhs).clone()))
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        if !identity || fixed.is_empty() {
+            continue;
+        }
+        let conditions: Vec<Expr> =
+            case.conditions().iter().filter(|c| !c.free_symbols().contains(var)).cloned().collect();
+        let set = put(expr, &fixed);
+        let Ok(pieces) = solve_inequality(&set, var) else { continue };
+        for piece in pieces {
+            out.push(match piece {
+                Solution::Interval { var, interval, .. } => {
+                    Solution::Interval { var, interval, conditions: conditions.clone() }
+                }
+                Solution::Values { values, exact, .. } => {
+                    Solution::Values { values, exact, conditions: conditions.clone() }
+                }
+                Solution::All { vars } => Solution::Values {
+                    values: vars.into_iter().map(|v| (v.clone(), Expr::symbol(&v))).collect(),
+                    exact: true,
+                    conditions: conditions.clone(),
+                },
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// `e` med verdiene satt inn for navnene, uten forenkling (`x^2/x` beholder kravet `x ≠ 0`).
+fn put(e: &Expr, fixed: &[(String, Expr)]) -> Expr {
+    match e {
+        Expr::Symbol(s) => {
+            fixed.iter().find(|(p, _)| p == s).map_or_else(|| e.clone(), |(_, v)| v.clone())
+        }
+        _ => e.map_children(|c| put(c, fixed)),
+    }
+}
+
+fn solved(expr: &Expr, var: &str, assumptions: &Assumptions) -> Result<Vec<Solution>> {
     if let Some(solutions) = equation_with_bounds(expr, var, assumptions)? {
         return Ok(solutions);
     }

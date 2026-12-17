@@ -302,7 +302,11 @@ pub(super) fn assumed(mut roots: Roots, var: &str, assumptions: &Assumptions) ->
         if name != var {
             continue;
         }
-        if roots.all || roots.list.iter().any(|r| r.param.is_some()) {
+        // «Alle tall» snevres inn i `everywhere`.
+        if roots.all {
+            continue;
+        }
+        if roots.list.iter().any(|r| r.param.is_some()) {
             return unsupported(msg!("cas.assumptionInfinite"));
         }
         let wanted = assumption_constraint(sign, node::sym(var));
@@ -343,17 +347,17 @@ pub(crate) fn single(
         assumed(equation(expr, var, domain)?, var, assumptions)?
     };
     if roots.all {
-        return if parameters || !assumptions.is_empty() {
+        return if parameters {
             Ok(vec![Solution::All { vars: vec![var.to_owned()] }])
         } else {
-            everywhere(expr, var, domain)
+            everywhere(expr, var, domain, assumptions)
         };
     }
     if roots.list.is_empty() && symbolic_power(expr, var) {
         return unsupported(msg!("cas.positiveBase"));
     }
-    let identity = if parameters && assumptions.is_empty() {
-        identity_cases(expr, var, &roots.list, domain)?
+    let identity = if parameters {
+        identity_cases(expr, var, &roots.list, domain, assumptions)?
     } else {
         Vec::new()
     };
@@ -388,10 +392,21 @@ pub(crate) fn single(
 /// Uten røtter (`x^2/x = a x`) står tilfellet alltid, ellers ville `{}` sett ut som hele svaret
 /// (E90). Har likningen definisjonskrav på den ukjente, gjelder tilfellet der den er definert
 /// (`x < 0` og `x > 0` når `a = 1`). Tomt når likningen ikke er et polynom i den ukjente.
-fn identity_cases(expr: &Expr, var: &str, roots: &[Root], domain: Domain) -> Result<Vec<Solution>> {
+fn identity_cases(
+    expr: &Expr,
+    var: &str,
+    roots: &[Root],
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Vec<Solution>> {
     let mut domain_conditions = Vec::new();
     constraint::as_written(expr, var, &mut domain_conditions);
-    let restricted = !domain_conditions.is_empty();
+    // Antakelser om den ukjente (`x > 0`) snevrer inn mengden der likningen gjelder.
+    let mut own = Assumptions::new();
+    for (name, sign) in assumptions.iter().filter(|(n, _)| *n == var) {
+        own.assume(name, sign);
+    }
+    let restricted = !domain_conditions.is_empty() || !own.is_empty();
     let Ok(numerator) = convert::difference(expr).and_then(|d| numerator(&d)) else {
         return Ok(Vec::new());
     };
@@ -459,8 +474,14 @@ fn identity_cases(expr: &Expr, var: &str, roots: &[Root], domain: Domain) -> Res
             .iter()
             .map(|(p, v)| Ok((p.clone(), convert::from_expr(v)?)))
             .collect::<Result<Vec<_>>>()?;
-        if !roots.is_empty()
-            && !roots.iter().any(|r| r.conditions.iter().all(|c| c.allows(&assignment, true)))
+        // Antakelsene om parametrene (`a > 0`) må gjelde for verdiene i tilfellet.
+        let assumed_ok = assumptions
+            .iter()
+            .filter(|(n, _)| *n != var)
+            .all(|(n, sign)| assumption_constraint(sign, node::sym(n)).allows(&assignment, true));
+        if !assumed_ok
+            || !roots.is_empty()
+                && !roots.iter().any(|r| r.conditions.iter().all(|c| c.allows(&assignment, true)))
             || !required.iter().all(|c| c.allows(&assignment, true))
         {
             continue;
@@ -474,7 +495,7 @@ fn identity_cases(expr: &Expr, var: &str, roots: &[Root], domain: Domain) -> Res
             }
         }
         if restricted {
-            out.extend(on_domain(expr, var, domain, &fixed, conditions, roots.is_empty())?);
+            out.extend(on_domain(expr, var, domain, &own, &fixed, conditions, roots.is_empty())?);
             continue;
         }
         out.push(Solution::Values {
@@ -489,14 +510,23 @@ fn identity_cases(expr: &Expr, var: &str, roots: &[Root], domain: Domain) -> Res
 /// Likningen gjelder for alle verdier der den er definert. Over ℝ gis definisjonsmengden når den
 /// er et endelig antall intervaller (`x/x = 1` gir `x < 0` og `x > 0`), ellers står «alle tall der
 /// uttrykket er definert». Over ℂ gis punktene som må unntas (`x ≠ 0`).
-fn everywhere(expr: &Expr, var: &str, domain: Domain) -> Result<Vec<Solution>> {
+fn everywhere(
+    expr: &Expr,
+    var: &str,
+    domain: Domain,
+    assumptions: &Assumptions,
+) -> Result<Vec<Solution>> {
     let all = || Ok(vec![Solution::All { vars: vec![var.to_owned()] }]);
     let Expr::Equation { lhs, rhs } = expr else { return all() };
     if domain == Domain::Real {
-        return match crate::inequality::solve_inequality(
-            &Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone()),
-            var,
-        ) {
+        // Antakelsene om den ukjente (`x > 0`) er ulikheter i samme oppgave.
+        let mut question = Expr::relation(RelOp::Le, (**lhs).clone(), (**rhs).clone());
+        for (name, sign) in assumptions.iter().filter(|(n, _)| *n == var) {
+            let wanted = condition::relation(&assumption_constraint(sign, node::sym(name)))?;
+            question =
+                Expr::Binary { op: BinaryOp::And, lhs: Box::new(question), rhs: Box::new(wanted) };
+        }
+        return match crate::inequality::solve_inequality(&question, var) {
             Ok(pieces) => Ok(pieces),
             Err(_) => all(),
         };
@@ -536,6 +566,7 @@ fn on_domain(
     expr: &Expr,
     var: &str,
     domain: Domain,
+    own: &Assumptions,
     fixed: &[(String, Expr)],
     conditions: Vec<Expr>,
     alone: bool,
@@ -553,7 +584,7 @@ fn on_domain(
     let pieces = if set.free_symbols().iter().any(|s| s != var) {
         Vec::new()
     } else {
-        single(&set, var, domain, &Assumptions::new()).unwrap_or_default()
+        single(&set, var, domain, own).unwrap_or_default()
     };
     let mut out = Vec::new();
     for piece in pieces {

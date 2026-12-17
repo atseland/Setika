@@ -170,6 +170,22 @@ fn identities_on_the_domain_are_kept_without_other_roots() {
     assert_eq!(text("KLøs(x^2/x = a x; x)"), "{x ∈ ℂ når a = 1 og x ≠ 0}");
 }
 
+/// Identitetstilfellene følger forutsetningene og grensene for den ukjente (E90, nærliggende
+/// former): `a = 1` gjelder bare innenfor kravene, og en parameterforutsetning som utelukker
+/// verdien, fjerner tilfellet.
+#[test]
+fn identities_respect_assumptions_and_bounds() {
+    assert_eq!(text("Løs(x^2/x = a x, x > 0; x)"), "{x > 0 når a = 1}");
+    assert_eq!(text("Løs(x^2/x = a x, a > 0; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs(x^2/x = a x, a < 0; x)"), "{}");
+    assert_eq!(text("Løs(x/x = 1, x > 0; x)"), "{x > 0}");
+    assert_eq!(
+        text("Løs(x^2/x = a x, -5 <= x <= 5; x)"),
+        "{-5 <= x and x < 0 når a = 1, 0 < x and x <= 5 når a = 1}"
+    );
+    assert_eq!(text("Løs(x^2/x = a x, 0 <= x <= 5; x)"), "{0 < x and x <= 5 når a = 1}");
+}
+
 /// `KLøs` løser over ℂ: «alle verdier» er alle komplekse tall, med unntakene der likningen ikke
 /// er definert, og identitetstilfellene med parametre står som i `Løs`.
 #[test]

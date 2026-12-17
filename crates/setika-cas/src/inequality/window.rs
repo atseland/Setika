@@ -138,7 +138,7 @@ pub(super) fn inequality_with_bounds(expr: &Expr, var: &str) -> Result<Option<Ve
 // En likning med grenser på den ukjente: `{cos(x) = 1/2, x > 0, x < 2π}`.
 
 /// Leddene i en konjunksjon (liste eller «og»).
-fn conjuncts<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+pub(super) fn conjuncts<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
     match e {
         Expr::List(items) => items.iter().for_each(|i| conjuncts(i, out)),
         Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
