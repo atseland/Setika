@@ -301,6 +301,29 @@ fn variable_of(f: &Expr, hint: Option<String>) -> Result<String> {
     }
 }
 
+/// Variabelen eleven skrev etter funksjonen. Står den ikke i funksjonen (`Ekstremalpunkt(f, a)`
+/// med `f(x) := x^3 - 3x`), ville svaret vært det for en konstant funksjon (`{}`, som ser ut som
+/// «ingen punkter»), så raden får en feil som sier hvilken variabel funksjonen har. Det gjelder
+/// alltid for en funksjon med navn; for et uttrykk uten navn bare med `in_expression` (punkter og
+/// asymptoter), siden derivert og integral av en konstant er riktige svar (`Integral(5; x)`). En
+/// annen bokstav som står i funksjonen er lov (`Deriver(g(s); x)` med `g(s) := 5x^2 + s^3`, N2)
+/// (forslag fra sporet `rest2`, etter PLs krav 2026-12-17).
+fn own_variable(f: &Expr, hint: Option<&str>, name: &str, in_expression: bool) -> Result<String> {
+    let symbols = f.free_symbols();
+    if symbols.contains(name) || hint == Some(name) || (hint.is_none() && !in_expression) {
+        return Ok(name.to_owned());
+    }
+    let variable = match hint {
+        Some(own) => own.to_owned(),
+        None if symbols.is_empty() => return Ok(name.to_owned()),
+        None => {
+            let first = symbols.iter().next().cloned().unwrap_or_default();
+            crate::solve::default_variable(&symbols).unwrap_or(first)
+        }
+    };
+    invalid(msg!("cas.foreignVariable", name = name, variable = variable))
+}
+
 fn real(e: &Expr) -> Result<f64> {
     match eval_f64(e, &EmptyEnv) {
         Ok(v) if !v.is_nan() => Ok(v),
@@ -717,13 +740,13 @@ pub fn eval_graph(name: &str, args: &[Expr], at: Where) -> Result<crate::GraphPo
     let args = args.iter().map(resolve).collect::<Result<Vec<_>>>()?;
     let Some((first, rest)) = args.split_first() else { return Err(wrong()) };
     let (f, hint) = function(first)?;
-    let f = keep_domain(first, f);
     let var = match rest {
         [] => variable_of(&f, hint)?,
-        [v] => symbol(v).ok_or_else(wrong)?.to_owned(),
+        [v] => own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, true)?,
         [_, _] => return invalid(msg!("cas.intervalRemoved")),
         _ => return Err(wrong()),
     };
+    let f = keep_domain(first, f);
     Ok(match at {
         Where::Whole => crate::graph_points(wanted, &f, &var, None),
         Where::Range(a, b) if a < b && a.is_finite() && b.is_finite() => {

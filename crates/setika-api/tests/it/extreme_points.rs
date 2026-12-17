@@ -134,6 +134,38 @@ fn a_numbered_point_with_an_interval_or_a_bad_number_is_an_error_not_an_echo() {
     assert_eq!(run_rows(&[f, "Bunnpunkt(f, 1, -20, 20)"]), "ERR cas.usage");
 }
 
+/// En variabel som ikke står i funksjonen (`Ekstremalpunkt(f, a)` med `a` udefinert) ga svaret for
+/// en konstant funksjon, `{}`, som så ut som «ingen ekstremalpunkter». Nå sier raden hvilken
+/// variabel funksjonen har, i alle kommandoene som tar en funksjon og en variabel.
+#[test]
+fn a_variable_the_function_does_not_have_is_an_error_not_an_empty_answer() {
+    let f = "f(x) := x^3 - 3x";
+    for row in [
+        "Ekstremalpunkt(f, a)",
+        "Ekstremalpunkt(f; t)",
+        "Nullpunkt(f, a)",
+        "Toppunkt(f; a)",
+        "Bunnpunkt(f; a)",
+        "Vendepunkt(f; a)",
+        "Terrassepunkt(f; a)",
+        "Asymptote(f; a)",
+        "Derivert(f; a)",
+        "Integral(f; a)",
+        "Integral(f; a, 0, 1)",
+        "Grense(f; a, 2)",
+        "Taylor(f; a, 0, 3)",
+        "Ekstremalpunkt(x^3 - 3x; a)",
+        "Asymptote(1/x; a)",
+    ] {
+        assert_eq!(run_rows(&[f, row]), "ERR cas.foreignVariable", "{row}");
+    }
+    // Funksjonens egen variabel, en bokstav som står i uttrykket, og derivert av en konstant.
+    assert_eq!(run_rows(&[f, "Ekstremalpunkt(f; x)"]), "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}");
+    assert_eq!(run_rows(&["Ekstremalpunkt(x^3 - a x; a)"]), "{}");
+    assert_eq!(run_rows(&["Derivert(x^2; a)"]), "0");
+    assert_eq!(run_rows(&["Integral(5; x)"]), "5*x");
+}
+
 /// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
 #[test]
 fn options_after_a_comma_are_refused_with_the_semicolon_form() {

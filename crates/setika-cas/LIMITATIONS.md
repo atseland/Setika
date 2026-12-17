@@ -147,7 +147,12 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   aldri terrassepunkter. `Nullpunkt(f, n)` og `Ekstremalpunkt(f, n)` lager punkt nummer n
   i figuren; nummeret må være et helt tall fra 1 (`cas.pointNumber`), og et intervall etter nummeret
   (`Ekstremalpunkt(f, 1, -20, 20)`) gir `cas.intervalRemoved` som de andre intervallformene (E106,
-  forslag fra sporet `rest2`).
+  forslag fra sporet `rest2`). En variabel som ikke står i funksjonen (`Ekstremalpunkt(f, a)` med
+  `f(x) := x^3 - 3x`) gir `cas.foreignVariable`, som sier hvilken variabel funksjonen har, i stedet for
+  svaret for en konstant funksjon (`{}`). Det gjelder punktene og `Asymptote` også for uttrykk uten navn,
+  og `Derivert`, `Integral`, `Grense`, `Taylor` og trappesummene for funksjoner med navn; `Derivert(x^2; a)`
+  er fortsatt `0`, og en annen bokstav som står i funksjonen er lov (`Deriver(g(s); x)`, N2) (forslag fra
+  sporet `rest2` etter PLs krav).
 * **Generelle løsninger på grafen**: familier med heltallsparameter (`sin(x) = 0`, `f' = 0`)
   gir eksakte punkter i utsnittet, høyst 100 om gangen (de nærmest midten). Topp og bunn fra
   familier krever at alle nullpunktene til `f'` er familier, lineære i parameteren, og at `f` ikke

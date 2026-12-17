@@ -22,6 +22,26 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   e2e-sjekken i `ode.test.mjs` ble kjørt én gang, 2/2, og fjernet for ikke å låse oppførselen i UI-laget).
   «`Toppunkt(f)` er en liste» stemmer og står.
 
+- **Fremmed variabel (PLs krav 1, 2026-12-17).** Årsak [kode]: kommandoene tok variabelen eleven skrev uten
+  å sjekke den mot funksjonen, så `Ekstremalpunkt(f, a)` regnet en konstant funksjon og ga `{}`. Ny hjelper
+  `own_variable` i `crates/setika-cas/src/command/mod.rs`: står variabelen ikke i funksjonen, gir raden
+  `cas.foreignVariable` (««a» er ikke variabelen i funksjonen, som er skrevet i «x». Skriv kommandoen uten
+  variabel, eller med «x».»). Brukt i `points` (Nullpunkt, Ekstremalpunkt, Topp-, Bunn-, Terrasse-, Vendepunkt),
+  `eval_graph`, `Asymptote` (også for uttrykk uten navn), og `Derivert`, `Integral`, `Grense`, `Taylor`,
+  trappesummene (bare funksjoner med navn; `Derivert(x^2; a) = 0` og `Integral(5; x)` er riktige svar).
+  Avvik fra PLs ordlyd: en annen bokstav som *står* i funksjonen er lov, fordi `Deriver(g(s); x)` med
+  `g(s) := 5x^2 + …` er et bevisst valg (N2, test `solve_numeric::derivative_of_a_call_…`). Test:
+  `extreme_points::a_variable_the_function_does_not_have_is_an_error_not_an_empty_answer` (feilet før: `{}`).
+  `LIMITATIONS.md` beskriver regelen.
+
+## Venter på `ytelse` (avtalt med PL 2026-12-17)
+
+- E98 del 2, E105, E104 (se `rest.md` og briefen).
+- E40 (9) UX (PLs valg): raden med generell løsning skal ikke ha et øye som ikke tegner noe, og merknaden skal
+  si hva eleven kan gjøre (startverdi, `LøsODE(y' = 2y, (0, 1))`). Ingen glidere for `C_1`, `C_2` nå. Føres i
+  `docs/inntasting.md`.
+- `docs/ytelse.md:844` retter PL selv.
+
 ## Pågår: E106 er ikke lukket
 
 - `Ekstremalpunkt(f, x, -20, 20)`, `Nullpunkt(f, x, -2, 2)` og `A := Ekstremalpunkt(f, x, -20, 20)` står
@@ -35,12 +55,8 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
 
 ## Til PL (funn, ikke endret)
 
-- E40 (9) UX: raden med generell løsning har øyet på (`shown: true`) uten at noe tegnes, og merknaden
-  «Fant ingen verdier …» sier ikke hva eleven kan gjøre. Forslag: glidere for `C_1`, `C_2` og graf, eller en
-  merknad som ber om startverdier.
-- `Ekstremalpunkt(f, a)` med `a` udefinert gir `{}` uten feil: CAS leser `a` som variabel, og `f` er konstant
-  i `a`. Ser ut som «ingen ekstremalpunkter» for en funksjon som har to.
-- `docs/ytelse.md:844` (`ytelse` eier) sier at raden stopper med `cas.usage`; nå er det `cas.intervalRemoved`.
+- `Maks(x^3 - 3x)` (og `Maks(f)`) står som `max(x^3 - 3*x)`, uregnet uten feilkode, for en funksjon uten
+  maksimum. Ikke rørt.
 - `e2e:app`: `affected` ber om den (regel for `setika-cas/src`), men ingenting rører `src-tauri`, 3D eller
   WKWebView, og ingen tekster i `ui/e2e-app/` treffes. Anbefaling: ikke nødvendig for disse punktene; tas med
   når E98/E104/E105 er ferdige.
@@ -52,6 +68,11 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   (`.git/testkjor/fc8da89f36eebc9d/5b2acc62273f/`), smoke 11/11 (`.git/testkjor/fc8da89f36eebc9d/2a034654da95/`).
   Ingen tekster i `ui/e2e-app/` berøres; `affected` ber om `e2e:app` (regel for `setika-cas/src`), ikke kjørt ennå.
 
+- Etter fremmed variabel: nextest `setika-cas setika-expr setika-api setika-geo` 2341 ok, clippy, check,
+  doc-tester; e2e `cas error-language language numbers ode` 45/45
+  (`.git/testkjor/72995c327762be33/5b2acc62273f/`), smoke 11/11.
+
 ## Neste
 
-- Vent på PL: når `ytelse` er flettet, flett inn `main` og ta E98 del 2, E105, E104.
+- Vent på PL: når `ytelse` er flettet, flett inn `main` og ta punktene under «Venter på `ytelse`» og armen i
+  `figure_refusal`.

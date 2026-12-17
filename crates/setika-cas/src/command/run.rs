@@ -577,10 +577,13 @@ fn derivative(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (var, order) = match rest {
         [] => (variable_of(&f, hint)?, 1),
         [a] => match symbol(a) {
-            Some(v) => (v.to_owned(), 1),
+            Some(v) => (own_variable(&f, hint.as_deref(), v, false)?, 1),
             None => (variable_of(&f, hint)?, derivative_order(a, wrong)?),
         },
-        [v, k] => (symbol(v).ok_or_else(wrong)?.to_owned(), derivative_order(k, wrong)?),
+        [v, k] => (
+            own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, false)?,
+            derivative_order(k, wrong)?,
+        ),
         _ => return Err(wrong()),
     };
     crate::derivative(&f, &var, order)
@@ -634,9 +637,15 @@ fn integral(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
     match rest {
         [] => crate::integrate(&f, &variable_of(&f, hint)?),
-        [v] => crate::integrate(&f, symbol(v).ok_or_else(wrong)?),
+        [v] => crate::integrate(
+            &f,
+            &own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, false)?,
+        ),
         [a, b] => crate::integrate_definite(&f, &variable_of(&f, hint)?, a, b),
-        [v, a, b] => crate::integrate_definite(&f, symbol(v).ok_or_else(wrong)?, a, b),
+        [v, a, b] => {
+            let var = own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, false)?;
+            crate::integrate_definite(&f, &var, a, b)
+        }
         _ => Err(wrong()),
     }
 }
@@ -719,6 +728,7 @@ fn positive_whole(e: &Expr) -> bool {
 /// Nullpunkter, topp-, bunn-, terrasse- og vendepunkter.
 fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
+    let body = f.clone();
     let f = keep_domain(first, f);
     // Nullpunkt og ekstremalpunkt har også formen med nummer på punktet (`Ekstremalpunkt(f, 1)`),
     // som figuren lager. Et nummer som ikke er et helt tall fra 1, sier hva som gjelder i stedet
@@ -729,7 +739,7 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
         [v] if numbered && v.free_symbols().is_empty() && !positive_whole(v) => {
             return invalid(msg!("cas.pointNumber"));
         }
-        [v] => symbol(v).ok_or_else(wrong)?.to_owned(),
+        [v] => own_variable(&body, hint.as_deref(), symbol(v).ok_or_else(wrong)?, true)?,
         // Definisjonsmengden hører til funksjonen; et intervall som argument finnes ikke lenger,
         // heller ikke etter et nummer på punktet (`Ekstremalpunkt(f, 1, -20, 20)`, E106).
         [_, _] => return invalid(msg!("cas.intervalRemoved")),
@@ -1136,7 +1146,10 @@ fn limit(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     };
     match rest {
         [a] => crate::limit_side(&f, &variable_of(&f, hint)?, a, above),
-        [v, a] => crate::limit_side(&f, symbol(v).ok_or_else(wrong)?, a, above),
+        [v, a] => {
+            let var = own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, false)?;
+            crate::limit_side(&f, &var, a, above)
+        }
         _ => Err(wrong()),
     }
 }
@@ -1172,7 +1185,9 @@ fn taylor(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
     let (var, a, order) = match rest {
         [a, order] => (variable_of(&f, hint)?, a, order),
-        [v, a, order] => (symbol(v).ok_or_else(wrong)?.to_owned(), a, order),
+        [v, a, order] => {
+            (own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, false)?, a, order)
+        }
         _ => return Err(wrong()),
     };
     let order = whole(order, 1e6).ok_or_else(wrong)?;
@@ -1182,12 +1197,12 @@ fn taylor(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
 /// `Asymptote(f)` og `Asymptote(f; x)`.
 fn asymptote(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (f, hint) = function(first)?;
-    let f = keep_domain(first, f);
     let var = match rest {
         [] => variable_of(&f, hint)?,
-        [v] => symbol(v).ok_or_else(wrong)?.to_owned(),
+        [v] => own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, true)?,
         _ => return Err(wrong()),
     };
+    let f = keep_domain(first, f);
     crate::asymptote::asymptotes(&f, &var)
 }
 
@@ -1207,7 +1222,7 @@ fn step_sum(rule: Rule, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Exp
     let f = keep_domain(first, f);
     let (var, rest) = match rest {
         [v @ Expr::Symbol(_), tail @ ..] if tail.len() == 3 => {
-            (symbol(v).ok_or_else(wrong)?.to_owned(), tail)
+            (own_variable(&f, hint.as_deref(), symbol(v).ok_or_else(wrong)?, false)?, tail)
         }
         [_, _, _] => (variable_of(&f, hint)?, rest),
         _ => return Err(wrong()),

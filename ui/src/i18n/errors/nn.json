@@ -75,6 +75,7 @@
   "error.cas.infinitelyManyPoints": "Det finst uendeleg mange punkt. Legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.cas.intervalRemoved": "Intervallet blir ikkje lenger lagt i kommandoen. Legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.cas.pointNumber": "Nummeret på punktet må vere eit heilt tal frå 1, til dømes Ekstremalpunkt(f, 1). Utan nummer gir kommandoen alle punkta.",
+  "error.cas.foreignVariable": "«{name}» er ikkje variabelen i funksjonen, som er skriven i «{variable}». Skriv kommandoen utan variabel, eller med «{variable}».",
   "error.cas.limitNoDomain": "Grensa finst ikkje: funksjonen er ikkje definert når variabelen går den vegen.",
   "error.cas.limitSide": "Fjerde argument i Grense er + for grensa ovanfrå eller - for grensa nedanfrå. Utelat det for tosidig grense.",
   "error.cas.expectedNumber": "Venta eit tal.",
