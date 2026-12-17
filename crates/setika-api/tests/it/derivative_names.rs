@@ -48,6 +48,11 @@ fn an_equation_with_a_derivative_is_not_a_new_definition() {
     // `f'` er tatt av den deriverte av `f`.
     assert_eq!(code(&put(&mut s, "f'(x) := 2x")), Some("cas.alreadyDefined"));
     assert_eq!(code(&put(&mut s, "f' = 5")), Some("cas.nameTaken"));
+    // Verktøyet Derivert skriver `f'(x) := Derivert(f)`: det er den deriverte, og er lov.
+    let mut t = ten_digits();
+    put(&mut t, "f(x) := x^2 - 4");
+    let tool = put(&mut t, "f'(x) := Derivert(f)");
+    assert_eq!((answer(&tool).as_str(), tool.defines.as_deref()), ("f'(x) = 2*x", Some("f'")));
     // Grafen heter fortsatt `f'`.
     assert_eq!(answer(&put(&mut s, "f'(x)")), "f'(x) = 3*x^2 - 3");
     // Uten noen `f` er `y'` et vanlig navn.

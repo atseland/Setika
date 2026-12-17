@@ -107,7 +107,7 @@ impl Locals {
 
     /// Raden som definerer `name`, eller for `f'` og `f''` raden som definerer funksjonen `f`: den
     /// deriverte er definert sammen med `f` (D335), så `f'(x) = 0` er en likning og
-    /// `f'(x) := …` en ny definisjon av et navn som er tatt.
+    /// `f'(x) := …` en ny definisjon av et navn som er tatt, med mindre den er `Derivert(f)`.
     pub(crate) fn defined_or_derived_at(&self, name: &str) -> Option<usize> {
         self.defined_at(name).or_else(|| {
             let base = name.trim_end_matches('\'');
@@ -130,7 +130,12 @@ impl Locals {
     /// som definerer det. En følge delt over flere rader er én definisjon (R-d).
     pub(super) fn redefinition(&self, saved: &Row, expr: &Expr) -> Option<(String, usize)> {
         let (name, _) = defines(&saved.input, saved.mode, expr)?;
-        let at = self.defined_or_derived_at(name)?;
+        // `f'(x) := Derivert(f)` (verktøyet Derivert) definerer den deriverte, slik navnet sier.
+        let derivative = expr.assigned_value().and_then(setika_geo::symbolic::derivative_form);
+        let at = match derivative {
+            Some((derived, _)) if derived == name => self.defined_at(name)?,
+            _ => self.defined_or_derived_at(name)?,
+        };
         let sequence = sequences::classify(&saved.input, saved.mode, expr).is_some();
         (!(sequence && self.sequences.contains(name))).then(|| (name.to_owned(), at))
     }
