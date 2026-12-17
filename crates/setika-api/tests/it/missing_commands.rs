@@ -269,3 +269,17 @@ fn builtin_functions_of_a_list_act_on_each_item() {
         (&["abs({-1, 2})"], "{1, 2}"),
     ]);
 }
+
+/// E21 (2): tangenten til en kurve gitt ved en likning i x og y, med gradienten i punktet.
+#[test]
+fn tangents_to_implicit_curves() {
+    let folium = "c: x^3 + y^3 = 3x y";
+    all(&[
+        (&[folium, "Tangent((3/2, 3/2), c)"], "f: y = 3 - x"),
+        (&[folium, "Tangent((0, 0), c)"], "ERR cas.tangentSingular"),
+        (&[folium, "Tangent((1, 1), c)"], "ERR cas.tangentOffCurve"),
+        (&["Tangent((3, 4), x^2 + y^2 = 25)"], "f: y = 25/4 - 3*x/4"),
+        (&["Tangent((5, 0), x^2 + y^2 = 25)"], "f: x = 5"),
+        (&["k: x^2 + y^2 = 25", "Tangent((3, 4), k)"], "f: y = 25/4 - 3*x/4"),
+    ]);
+}

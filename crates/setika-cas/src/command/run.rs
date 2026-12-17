@@ -771,6 +771,12 @@ fn label(kind: PointKind) -> &'static str {
 
 fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let [second] = rest else { return Err(wrong()) };
+    // En kurve gitt ved en likning i x og y (`x^3 + y^3 = 3x y`, E21 (2)).
+    match (implicit_curve(first), implicit_curve(second)) {
+        (Some(curve), None) => return implicit_tangent(curve, second, wrong),
+        (None, Some(curve)) => return implicit_tangent(curve, first, wrong),
+        _ => {}
+    }
     // Både Tangent(a, f), Tangent(punkt, f) og Tangent(f, a) godtas.
     let is_position = |e: &Expr| {
         !matches!(e, Expr::Assign { .. })
@@ -825,6 +831,47 @@ fn tangent(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
             Err(CasError::InvalidInput(msg!("cas.tangentOffGraph")))
         }
         other => other,
+    }
+}
+
+/// `F(x, y) = G(x, y)` som `F − G` når likningen er en kurve i x og y og ikke en funksjon
+/// (`y = …`, `f(x) = …`).
+fn implicit_curve(e: &Expr) -> Option<Expr> {
+    let Expr::Equation { lhs, rhs } = e else { return None };
+    if crate::function::body(e).is_ok() {
+        return None;
+    }
+    let free = e.free_symbols();
+    (free.contains("x") && free.contains("y"))
+        .then(|| Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone()))
+}
+
+/// Tangenten til kurven `curve = 0` i punktet `at`: normalen er gradienten (F_x, F_y) i punktet.
+fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
+    let Expr::Tuple(p) = at else { return Err(wrong()) };
+    let [x0, y0] = p.as_slice() else { return Err(wrong()) };
+    let values = [("x".to_owned(), x0.clone()), ("y".to_owned(), y0.clone())];
+    let at_point = |e: &Expr| crate::simplify(&crate::substitute_all(e, &values)?);
+    let zero = |e: &Expr| {
+        crate::decide(&Expr::equation(e.clone(), Expr::int(0))) == Some(true)
+            || eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9)
+    };
+    if !zero(&at_point(&curve)?) {
+        return Err(CasError::InvalidInput(msg!("cas.tangentOffCurve")));
+    }
+    let fx = at_point(&crate::derivative(&curve, "x", 1)?)?;
+    let fy = at_point(&crate::derivative(&curve, "y", 1)?)?;
+    match (zero(&fx), zero(&fy)) {
+        (true, true) => Err(CasError::InvalidInput(msg!("cas.tangentSingular"))),
+        (_, true) => Ok(Expr::equation(Expr::symbol("x"), x0.clone())),
+        _ => {
+            // y = y0 − F_x/F_y · (x − x0)
+            let x = Expr::binary(BinaryOp::Sub, Expr::symbol("x"), x0.clone());
+            let slope = Expr::binary(BinaryOp::Div, fx, fy);
+            let rise = Expr::binary(BinaryOp::Mul, slope, x);
+            // Linjen gjennom punktet skrives som tangenten til en funksjon (`y = a*x + b`).
+            crate::tangent(&Expr::binary(BinaryOp::Sub, y0.clone(), rise), "x", x0)
+        }
     }
 }
 

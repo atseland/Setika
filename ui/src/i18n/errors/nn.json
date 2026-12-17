@@ -700,6 +700,8 @@
   "error.file.noName": "stien manglar filnamn",
   "error.file.tooManyDamaged": "for mange skadde kopiar",
   "error.cas.tangentOffGraph": "Punktet ligg ikkje på grafen til funksjonen, så det finst ingen tangent der. Skriv Tangent(a, f) for tangenten i x = a.",
+  "error.cas.tangentOffCurve": "Punktet ligg ikkje på kurva, så det finst ingen tangent der. Vel eit punkt som ligg på kurva.",
+  "error.cas.tangentSingular": "Kurva har ikkje éin bestemd tangent i dette punktet: ho kryssar seg sjølv eller har ein spiss der. Vel eit anna punkt på kurva.",
   "error.cas.tangentBreak": "«{name}» har eit knekkpunkt eller eit sprang i x = {value}, så grafen har ingen tangent der.",
   "error.cas.conicAxisPoint": "«Toppunkt» gjeld berre funksjonar. For endepunkta på aksane til eit kjeglesnitt skriv du Aksepunkt(k).",
   "error.enginePanic": "Motoren fekk ein intern feil. Handlinga vart avbroten.",

@@ -700,6 +700,8 @@
   "error.file.noName": "the path has no file name",
   "error.file.tooManyDamaged": "too many damaged copies",
   "error.cas.tangentOffGraph": "The point is not on the graph of the function, so there is no tangent there. Write Tangent(a, f) for the tangent at x = a.",
+  "error.cas.tangentOffCurve": "The point is not on the curve, so there is no tangent there. Choose a point on the curve.",
+  "error.cas.tangentSingular": "The curve has no single tangent at this point: it crosses itself or has a cusp there. Choose another point on the curve.",
   "error.cas.tangentBreak": "“{name}” has a corner or a jump at x = {value}, so the graph has no tangent there.",
   "error.cas.conicAxisPoint": "“Toppunkt” only applies to functions. For the endpoints of the axes of a conic, write AxisPoint(k).",
   "error.enginePanic": "The engine hit an internal error. The action was cancelled.",
