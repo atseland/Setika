@@ -208,6 +208,14 @@ function rememberTab(tab: string) {
   }
 }
 
+/**
+ * Om fanen får igjen id-en `tab` etter en omlasting (T31). Kunne ikke id-en skrives i
+ * `sessionStorage`, får siden en ny id, og kopien regnes som lukket.
+ */
+export function tabSurvivesReload(tab: string): boolean {
+  return sessionTab() === tab;
+}
+
 /** Når siden sist ble forlatt, eller `null` (siden lever, eller den krasjet). */
 function closedAt(tab: string): number | null {
   try {

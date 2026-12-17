@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { closeOffer, downloadDocument, reloadAnyway, setCloseOffer } from "../../document/files";
 import { t } from "../../i18n";
 import Dialog from "../common/Dialog";
@@ -8,32 +8,39 @@ import Dialog from "../common/Dialog";
  * omlastingen uten å spørre). Nettleserens spørsmål har ikke knapper, så her tilbys nedlasting, og
  * omlasting likevel: den henter arbeidet fram igjen fra kopien i nettleseren (T31). Lukkes fanen,
  * slettes dokumentet i nettleseren. Dialogen krever et svar, så den har ikke lukkekryss (D334);
- * Esc er «Fortsett å arbeide».
+ * Esc er «Fortsett å arbeide». Mens kopien tas før omlastingen, står dialogen åpen og sperrer
+ * arbeidsflaten, så ingenting skrives etter kopien; går det galt, står den der fortsatt.
  */
 export default function CloseOfferDialog() {
+  const [busy, setBusy] = createSignal(false);
   const stay = () => setCloseOffer(false);
+  // Uten `onCancel` mens den er opptatt, lukker ikke Esc, og dialogen åpnes igjen om nettleseren
+  // lukker den likevel (`Dialog`).
   return (
     <Show when={closeOffer()}>
-      <Dialog title={t("web.close.title")} onCancel={stay}>
+      <Dialog title={t("web.close.title")} onCancel={busy() ? undefined : stay}>
         <p>{t("web.close.text")}</p>
         <div class="actions">
           <button
             type="button"
             class="leading tekstknapp"
+            disabled={busy()}
             onClick={() => {
-              stay();
-              void reloadAnyway();
+              setBusy(true);
+              // Lykkes det, lastes siden på nytt; ellers kommer et varsel, og eleven velger igjen.
+              void reloadAnyway().finally(() => setBusy(false));
             }}
           >
-            {t("web.close.reload")}
+            {busy() ? t("web.close.reloading") : t("web.close.reload")}
           </button>
-          <button type="button" onClick={stay}>
+          <button type="button" disabled={busy()} onClick={stay}>
             {t("web.close.stay")}
           </button>
           <button
             type="button"
             class="tekstknapp primar"
             autofocus
+            disabled={busy()}
             onClick={() => {
               stay();
               void downloadDocument();

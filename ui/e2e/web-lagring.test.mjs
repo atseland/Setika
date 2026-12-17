@@ -350,7 +350,20 @@ describe("Webappen husker dokumentet per fane", {
         void d.accept();
       });
       const loaded = page.waitForEvent("load");
-      await offer.getByRole("button", { name: "Last inn siden på nytt", exact: true }).click();
+      // Dialogen står åpen og sperrer arbeidsflaten mens kopien tas, så ingenting skrives etter
+      // kopien (F1). Sjekkes i samme øyeblikk som klikket, før omlastingen.
+      const during = await page.evaluate(() => {
+        const button = [...document.querySelectorAll("dialog[open] button")].find(
+          (b) => b.textContent === "Last inn siden på nytt",
+        );
+        button.click();
+        const open = document.querySelector("dialog[open]");
+        return {
+          open: open !== null,
+          disabled: [...(open?.querySelectorAll("button") ?? [])].every((b) => b.disabled),
+        };
+      });
+      assert.deepEqual(during, { open: true, disabled: true }, "dialogen sperrer mens kopien tas");
       await loaded;
       await ready(page);
       await until(async () => (await outputs(page)).length === 2, "radene etter omlastingen");
@@ -361,6 +374,39 @@ describe("Webappen husker dokumentet per fane", {
       // Arbeidet er tilbake, men fortsatt ikke lagret som fil.
       await t.idle();
       assert.equal(await page.locator(".filstatus").innerText(), "Ikke lagret");
+    });
+
+    it("laster ikke på nytt når fanens id ikke overlever omlastingen, og spør igjen etterpå", async () => {
+      const page = t.page;
+      await t.show("CAS");
+      await t.casEnter(1, "a := 5");
+      await until(async () => (await t.casRows()).length === 1, "rad 1");
+      await kept(page, "kopien");
+      // Som når `sessionStorage` ikke kunne skrives: etter omlastingen ville siden fått en ny id, og
+      // kopien regnes som lukket (F3).
+      await page.evaluate(() => sessionStorage.removeItem("setika.tab"));
+      const ask = async () => {
+        page.removeAllListeners("dialog");
+        const asking = page.waitForEvent("dialog", { timeout: 5000 }).catch(() => null);
+        void page.reload().catch(() => undefined);
+        const question = await asking;
+        assert.equal(question?.type(), "beforeunload", "nettleseren spurte");
+        await question.dismiss();
+      };
+      await ask();
+      const offer = dialog(page, "Dokumentet er ikke lagret");
+      await offer.waitFor();
+      await offer.getByRole("button", { name: "Last inn siden på nytt", exact: true }).click();
+      await page.getByText("Siden ble ikke lastet på nytt").waitFor();
+      // Dialogen står der fortsatt, og eleven kan velge igjen.
+      await offer.getByRole("button", { name: "Fortsett å arbeide", exact: true }).click();
+      await offer.waitFor({ state: "detached" });
+      assert.deepEqual(await outputs(page), ["a = 5"]);
+      // Etter en ny endring spør nettleseren igjen før omlasting: unntaket gjaldt ikke (F2).
+      await t.casEnter(2, "b := 7");
+      await until(async () => (await t.casRows()).length === 2, "rad 2");
+      await ask();
+      await dialog(page, "Dokumentet er ikke lagret").waitFor();
     });
 
     // En lukket fane som åpnes igjen, har fanens sessionStorage og markøren, men er ingen omlasting.
