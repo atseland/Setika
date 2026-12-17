@@ -429,23 +429,24 @@ fn settings_new_and_open_give_the_answers_of_a_full_evaluation() {
     };
     let mut s = built();
     let start = check(&mut s, "start");
-    let changes: [(&str, fn(&mut Session)); 6] = [
+    type Change = (&'static str, fn(&mut Session));
+    let changes: [Change; 6] = [
         ("numerisk rad", |s| {
             let text = s.cas_rows()[2].input.clone();
             assert!(matches!(s.cas_eval(3, &text, CasMode::Numeric), CasResult::Ok { .. }));
         }),
         ("desimaltall", |s| {
-            s.set_settings(DocSettings { answer_form: AnswerForm::Decimal, ..s.settings() })
+            s.set_settings(DocSettings { answer_form: AnswerForm::Decimal, ..s.settings() });
         }),
         ("fem desimaler", |s| {
             let rounding = Rounding { mode: RoundingMode::Decimals, digits: 5 };
-            s.set_settings(DocSettings { rounding, ..s.settings() })
+            s.set_settings(DocSettings { rounding, ..s.settings() });
         }),
         ("grader", |s| {
-            s.set_settings(DocSettings { angle_unit: AngleUnit::Degrees, ..s.settings() })
+            s.set_settings(DocSettings { angle_unit: AngleUnit::Degrees, ..s.settings() });
         }),
         ("radianer", |s| {
-            s.set_settings(DocSettings { angle_unit: AngleUnit::Radians, ..s.settings() })
+            s.set_settings(DocSettings { angle_unit: AngleUnit::Radians, ..s.settings() });
         }),
         ("engelsk", |s| s.set_language(Language::En)),
     ];
