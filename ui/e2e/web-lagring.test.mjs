@@ -351,12 +351,14 @@ describe("Webappen husker dokumentet per fane", {
       });
       const loaded = page.waitForEvent("load");
       // Dialogen står åpen og sperrer arbeidsflaten mens kopien tas, så ingenting skrives etter
-      // kopien (F1). Sjekkes i samme øyeblikk som klikket, før omlastingen.
-      const during = await page.evaluate(() => {
+      // kopien (F1). Sjekkes rett etter klikket (Solid oppdaterer siden etter hendelsen), før
+      // kopien er tatt og siden lastes på nytt.
+      const during = await page.evaluate(async () => {
         const button = [...document.querySelectorAll("dialog[open] button")].find(
           (b) => b.textContent === "Last inn siden på nytt",
         );
         button.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         const open = document.querySelector("dialog[open]");
         return {
           open: open !== null,
