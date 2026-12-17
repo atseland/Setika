@@ -18,6 +18,24 @@ impl Construction {
         self.is_implicit_curve(id).then(|| crate::graph::implicit_point(&self.state, id, near))?
     }
 
+    /// Ankeret `PunktPå(k, x)` gir på den implisitte kurven `id`: punktet på kurven med denne `x`
+    /// og `y` nærmest 0.
+    pub fn implicit_anchor_at_x(&self, id: ObjectId, x: f64) -> Option<Point2> {
+        self.is_implicit_curve(id).then(|| crate::graph::implicit_point_at_x(&self.state, id, x))?
+    }
+
+    /// Avrunder [`Self::drag_point_within`] parameteren til punktet (et punkt på et objekt, også
+    /// på en kurve skrevet rett inn)? Da skal stedet det dras til, ikke rundes av først (S2).
+    pub fn rounds_parameter(&self, id: ObjectId) -> bool {
+        let Ok(object) = self.state.get(id) else { return false };
+        curve_point::slider_of(&self.state, object).is_none()
+            && match &object.definition {
+                Definition::PointOnObject { .. } | Definition::PointOnImplicit { .. } => true,
+                Definition::Inline(def) => def.point_parameter().is_some(),
+                _ => false,
+            }
+    }
+
     /// Er `id` en implisitt kurve: en likning i `x` og `y` som ikke er en graf?
     pub fn is_implicit_curve(&self, id: ObjectId) -> bool {
         self.state
@@ -45,6 +63,20 @@ impl Construction {
     /// Dra et fritt punkt, et punkt på et objekt (projiseres på bæreren) eller endepunktet til et
     /// linjestykke med fast lengde (dreies). Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point(&mut self, id: ObjectId, x: f64, y: f64) -> Result<(), GeoError> {
+        self.drag_point_within(id, x, y, 0.0)
+    }
+
+    /// Som [`Self::drag_point`], men parameteren til et punkt på et objekt (`PunktPå(c, t)`, og
+    /// ankeret på en implisitt kurve) får så få desimaler at punktet står mindre enn `tolerance`
+    /// fra der draingen førte det, så raden som viser punktet kan skrive den (E111). Med
+    /// `tolerance` 0 rundes ingenting av.
+    pub fn drag_point_within(
+        &mut self,
+        id: ObjectId,
+        x: f64,
+        y: f64,
+        tolerance: f64,
+    ) -> Result<(), GeoError> {
         let target = Point2::new(x, y);
         if !target.is_finite() {
             return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
@@ -53,7 +85,12 @@ impl Construction {
             return Err(GeoError::NotDraggable);
         }
         self.edit(|state| {
+            let before = state.get(id)?.definition.clone();
             move_point(state, id, target)?;
+            // Står punktet der det sto (ingen projeksjon ved en pol), rundes ingenting av.
+            if tolerance > 0.0 && state.get(id)?.definition != before {
+                round_parameter(state, id, tolerance);
+            }
             state.recompute(&[id]);
             Ok(())
         })
@@ -123,6 +160,68 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
         Ok(Definition::PointAtDistance { from, .. }) => collect_point(state, *from, movers),
         _ => false,
     }
+}
+
+/// Stedet punktet står med parameterne.
+type Place<'a> = Box<dyn Fn(&[f64]) -> Option<Point2> + 'a>;
+
+/// Rund av parameteren til punktet `id` på et objekt (også på en kurve skrevet rett inn) til
+/// færrest mulig desimaler (opptil 12) som holder punktet innenfor `tolerance` av der det står.
+/// Andre punkter står som de er.
+fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
+    let Ok(object) = state.get(id) else { return };
+    let carrier = object.definition.object_parents().first().copied();
+    let state_ref: &State = state;
+    let (exact, place): (Vec<f64>, Place<'_>) = match (&object.definition, carrier) {
+        (Definition::PointOnObject { param, .. }, Some(o)) => {
+            (vec![*param], Box::new(move |v| compute::point_on(state_ref, o, v[0])))
+        }
+        (Definition::PointOnImplicit { x, y, .. }, Some(o)) => (
+            vec![*x, *y],
+            Box::new(move |v| crate::graph::implicit_point(state_ref, o, Point2::new(v[0], v[1]))),
+        ),
+        (Definition::Inline(def), _) => {
+            let Some(t) = def.point_parameter() else { return };
+            let def = def.clone();
+            (vec![t], Box::new(move |v| crate::inline::place(state_ref, &def, v[0])))
+        }
+        _ => return,
+    };
+    let Some(at) = place(&exact) else { return };
+    let rounded = (0..=12).find_map(|digits| {
+        let scale = 10f64.powi(digits);
+        let rounded: Vec<f64> = exact.iter().map(|v| (v * scale).round() / scale + 0.0).collect();
+        place(&rounded)
+            .filter(|p| (p.x - at.x).hypot(p.y - at.y) < tolerance && !clamped(&place, &rounded))
+            .map(|_| rounded)
+    });
+    drop(place);
+    let Some(rounded) = rounded else { return };
+    if let Ok(object) = state.get_mut(id) {
+        match &mut object.definition {
+            Definition::PointOnObject { param, .. } => *param = rounded[0],
+            Definition::PointOnImplicit { x, y, .. } => (*x, *y) = (rounded[0], rounded[1]),
+            Definition::Inline(def) => {
+                if let Ok(t) = super::literal(rounded[0]) {
+                    *def = def.with_parameter(t);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Ligger parameteren `v` utenfor definisjonsmengden, så stedet er klemt til en ende? Da gir
+/// små endringer til begge sider samme sted (`PunktPå(f, 2)` med `x <= 1.6` står ved 1,6).
+fn clamped(place: &Place<'_>, v: &[f64]) -> bool {
+    let [t] = v else { return false };
+    let d = 1e-9 * t.abs().max(1.0);
+    let same = |a: Option<Point2>, b: Option<Point2>| match (a, b) {
+        (Some(a), Some(b)) => a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits(),
+        _ => false,
+    };
+    let here = place(v);
+    same(place(&[t - d]), here) && same(place(&[t + d]), here)
 }
 
 fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), GeoError> {

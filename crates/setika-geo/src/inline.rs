@@ -67,6 +67,14 @@ impl InlineDef {
         self.tag == POINT_ON_OBJECT
     }
 
+    /// Parameteren til et punkt på en skrevet kurve (`PunktPå(y = x + 1, 2)`), når den er et tall.
+    pub fn point_parameter(&self) -> Option<f64> {
+        if !self.is_point_on_object() {
+            return None;
+        }
+        setika_expr::eval_f64(self.arguments().get(1)?, &setika_expr::EmptyEnv).ok()
+    }
+
     /// Et punkt på en skrevet kurve uten parameteren, så to plasser på samme kurve er like.
     pub(crate) fn without_parameter(&self) -> InlineDef {
         self.with_parameter(Expr::int(0))
@@ -256,6 +264,13 @@ pub(crate) fn carrier(state: &State, def: &InlineDef) -> Option<(GeoValue, Optio
 }
 
 /// Nytt argumentsett etter at et punkt på en skrevet kurve er dratt mot `target`.
+/// Stedet punktet på den skrevne kurven i `def` står med parameteren `t`.
+pub(crate) fn place(state: &State, def: &InlineDef, t: f64) -> Option<Point2> {
+    let (scratch, plain) = build(state, def).ok()?;
+    let Definition::PointOnObject { object, .. } = plain else { return None };
+    compute::point_on(&scratch, object, t)
+}
+
 pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<InlineDef> {
     if !def.is_point_on_object() {
         return None;

@@ -480,3 +480,56 @@ fn a_point_on_a_graph_moves_and_drives_a_locus() {
     let GeoValue::Locus(lines) = c.value(u).unwrap() else { panic!("{:?}", c.value(u)) };
     assert!(lines.len() >= 2, "{}", lines.len());
 }
+
+/// Draing med toleranse gir parameteren og ankeret så få desimaler at punktet står innenfor
+/// toleransen, så raden kan skrive dem (E111). Uten toleranse rundes ingenting av.
+#[test]
+fn a_point_dragged_within_a_tolerance_gets_a_short_parameter() {
+    let mut c = Construction::new();
+    let circle = one(&mut c, "c: x^2 + y^2 = 4");
+    let p = add(&mut c, D::PointOnObject { object: circle, param: 0.5 });
+    c.drag_point_within(p, 0.0, 2.0, 0.005).unwrap();
+    assert!(
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if (param - 1.57).abs() < 1e-15)
+    );
+    let at = c.get(p).unwrap().value.as_point().unwrap();
+    assert!(at.x.hypot(at.y - 2.0) < 0.005, "{at:?}");
+    c.drag_point(p, 0.0, -2.0).unwrap();
+    assert!(
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if (param + 1.57).abs() > 1e-9)
+    );
+    let curve = one(&mut c, "k: x^3 + y^3 = 9");
+    let q = one(&mut c, "PunktPå(k, 2, 1)");
+    c.drag_point_within(q, 0.3, 2.1, 0.005).unwrap();
+    let D::PointOnImplicit { object, x, y } = c.get(q).unwrap().definition else { panic!() };
+    assert_eq!(object, curve);
+    let short = |v: f64| ((v * 100.0).round() / 100.0 - v).abs() < 1e-12;
+    assert!(short(x) && short(y), "{x}, {y}");
+}
+
+/// Kontrollen etter E111 (F1): en avrundet parameter utenfor definisjonsmengden godtas ikke, selv
+/// om grafen klemmer den til enden, så raden ikke sier `PunktPå(f, 2)` for et punkt ved 1,6.
+#[test]
+fn a_rounded_parameter_stays_inside_the_domain() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2, 0 <= x <= 1.6");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 1.0 });
+    c.drag_point_within(p, 3.0, 9.0, 0.5).unwrap();
+    let D::PointOnObject { param, .. } = c.get(p).unwrap().definition else { panic!() };
+    assert!(param <= 1.6 + 1e-12, "{param}");
+    c.drag_point_within(p, 1.58, 1.58 * 1.58, 0.1).unwrap();
+    let D::PointOnObject { param, .. } = c.get(p).unwrap().definition else { panic!() };
+    assert!(param <= 1.6 + 1e-12, "{param}");
+}
+
+/// Kontrollen etter E111 (F2): finner ikke draingen noe sted (ved en pol), står parameteren som
+/// den var, uten avrunding.
+#[test]
+fn a_drag_towards_a_pole_does_not_round_the_parameter() {
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = 1/x");
+    let p = add(&mut c, D::PointOnObject { object: f, param: 1.001 });
+    c.drag_point_within(p, 0.0, 0.0, 0.01).unwrap();
+    let D::PointOnObject { param, .. } = c.get(p).unwrap().definition else { panic!() };
+    assert_eq!(param, 1.001);
+}

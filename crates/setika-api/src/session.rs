@@ -443,12 +443,19 @@ impl Session {
         {
             return false;
         }
+        // Et punkt på et objekt projiseres fra stedet pekeren slapp, og parameteren rundes av
+        // der; bare koordinatene til andre punkter rundes av (S2).
+        let on_object = self.surface.construction.rounds_parameter(ObjectId(id));
         let scale = 10f64.powi(pixel_decimals(units_per_px).into());
-        let round = |v: f64| (v * scale).round() / scale;
+        let round = |v: f64| if on_object { v } else { (v * scale).round() / scale };
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
-            let moved = s.surface.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
+            let moved = s
+                .surface
+                .construction
+                .drag_point_within(ObjectId(id), round(x), round(y), units_per_px / 2.0)
+                .is_ok();
             if moved {
                 s.follow_points();
             }

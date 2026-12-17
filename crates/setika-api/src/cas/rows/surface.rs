@@ -166,18 +166,19 @@ pub(crate) fn fits_surface(
     }
 }
 
-/// Hva eleven kan gjøre med en rad som står på feil flate, utledet av feilen raden har.
-/// `movable` sier om en rad med romfeil kan flyttes (se [`can_move`]).
+/// Hva eleven kan gjøre med en rad som står på feil flate, eller som bruker glideren til et punkt
+/// på en annen rad (`cas.sliderOfPoint`, E108), utledet av feilen raden har. `movable` sier om en rad med romfeil kan flyttes (se [`can_move`]).
 pub(super) fn offer_of(error: Option<&ErrorDto>, movable: bool) -> Option<RowOfferDto> {
     let error = error?;
     match error.code.as_str() {
         code if is_space_row(code) => movable.then_some(RowOfferDto::MoveToSpace),
-        "space.planePoint" | "space.pointTimesNumber" | "space.pointAsNormal" => {
-            match error.params.get("rewrite") {
-                Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),
-                _ => None,
-            }
-        }
+        "space.planePoint"
+        | "space.pointTimesNumber"
+        | "space.pointAsNormal"
+        | "cas.sliderOfPoint" => match error.params.get("rewrite") {
+            Some(Param::Text(text)) => Some(RowOfferDto::Rewrite { text: text.clone() }),
+            _ => None,
+        },
         _ => None,
     }
 }
