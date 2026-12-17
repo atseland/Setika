@@ -27,12 +27,14 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
             alone(rest, wrong)?;
             crate::factor(first)
         }
-        Command::Solve | Command::ComplexSolve => solve(command, first, rest, wrong),
+        Command::Solve | Command::ComplexSolve => {
+            crate::solve::with_cubic_form(|| solve(command, first, rest, wrong))
+        }
         Command::Derivative => derivative(first, rest, wrong),
         Command::Integral => integral(first, rest, wrong),
         Command::Substitute => substitute(first, rest, wrong),
-        Command::Roots
-        | Command::Extremum
+        Command::Roots => crate::solve::with_cubic_form(|| points(command, first, rest, wrong)),
+        Command::Extremum
         | Command::LocalMaximum
         | Command::LocalMinimum
         | Command::StationaryInflection

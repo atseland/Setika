@@ -110,7 +110,7 @@ fn searched_inequality_bounds_are_approximations() {
         let out = answer(input);
         (out, was_approximated())
     };
-    for input in ["Løs(e^x > x^2)", "Løs(e^x >= x + 2)", "Løs(x^3 - 3x + 1 > 0)"] {
+    for input in ["Løs(e^x > x^2)", "Løs(e^x >= x + 2)", "Løs(x^3 + x + 1 > 0)"] {
         let (out, flag) = approximated(input);
         assert!(flag, "{input} gir {out} uten merket for tilnærming");
     }
@@ -170,4 +170,19 @@ fn searched_roots_that_are_simple_fractions_are_exact() {
     clear_approximation();
     assert_eq!(answer("Løs(sin(x) = x/2)").matches('.').count(), 2);
     assert!(was_approximated());
+}
+
+/// E64 (1): tre irrasjonale reelle røtter i en tredjegradslikning gis eksakt på cosinusform.
+#[test]
+fn cubics_with_three_irrational_roots_are_exact() {
+    clear_approximation();
+    assert_eq!(
+        answer("Løs(x^3 - 3x + 1 = 0)"),
+        "{x = 2*cos(10*π/9), x = 2*cos(4*π/9), x = 2*cos(2*π/9)}"
+    );
+    assert!(!was_approximated());
+    assert_eq!(
+        answer("Løs(2x^3 - 6x^2 + 3 = 0)"),
+        "{x = 1 + 2*cos(acos(1/4)/3 - 4*π/3), x = 1 + 2*cos(acos(1/4)/3 - 2*π/3), x = 1 + 2*cos(acos(1/4)/3)}"
+    );
 }
