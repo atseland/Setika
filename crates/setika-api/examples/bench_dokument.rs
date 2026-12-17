@@ -250,7 +250,14 @@ fn chain_document(n: u32, kind: Chain) -> Document {
                 (Chain::Points, _) => format!("A_{k} = (x(A_{0}) + 1, y(A_{0}))", k - 1),
                 (Chain::Independent, _) => format!("a_{k} = {k} + 1"),
             };
-            record.tool_definition.as_mut().expect("verktøy")["order"] = json!(k + 1);
+            let tool = record.tool_definition.as_mut().expect("verktøy");
+            tool["order"] = json!(k + 1);
+            // Appen gir bare et skrevet tall en glider, ikke `a_1 = a_0 + 1` eller `a_1 = 1 + 1`.
+            if k > 0
+                && let Some(tool) = tool.as_object_mut()
+            {
+                tool.remove("slider");
+            }
             record
         })
         .collect();
