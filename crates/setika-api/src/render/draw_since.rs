@@ -82,8 +82,9 @@ impl SentDraws {
             },
         };
         self.lists.push_back(Sent { view: view.to_owned(), stamp, items });
-        if self.lists.iter().filter(|s| s.view == view).count() > KEPT {
-            let oldest = self.lists.iter().position(|s| s.view == view).expect("finnes");
+        if self.lists.iter().filter(|s| s.view == view).count() > KEPT
+            && let Some(oldest) = self.lists.iter().position(|s| s.view == view)
+        {
             self.lists.remove(oldest);
         }
         reply
