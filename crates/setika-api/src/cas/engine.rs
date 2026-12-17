@@ -1,7 +1,6 @@
 //! Koblingen til `setika-cas`: motoren bak CAS-radene og de eksakte verdiene objektene viser.
 
 use setika_expr::Message;
-use setika_expr::msg;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, PoisonError};
