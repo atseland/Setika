@@ -277,61 +277,82 @@ pub(crate) struct Last {
 }
 
 impl Last {
-    /// Forrige gjennomgang lagt over `rows` når ett sammenhengende stykke rader er tatt bort,
-    /// satt inn eller byttet ut (slette en rad, angre slettingen): radene over og under stykket
-    /// står som sist, bare med nye numre under, så de kan spilles av (E10). Stykket regnes som
-    /// skrevet om: navnene radene som er tatt bort, ga eller skrev, er endret, og radene som er
-    /// satt inn, regnes ut. Radene under som viser til et radnummer, regnes ut på nytt. Med
-    /// like mange rader som sist, eller bare nye rader nederst, er gjennomgangen som den var.
+    /// Forrige gjennomgang lagt over `rows` når rader er tatt bort eller satt inn (slette en rad
+    /// og objektene som bygger på den, angre slettingen): radene som står som sist, får nye
+    /// numre og kan spilles av (E10). Det som er borte, regnes som skrevet om: navnene radene
+    /// som er tatt bort, ga eller skrev, er endret, og radene som er satt inn, regnes ut som nye.
+    /// Radene som viser til et radnummer, regnes ut på nytt. Med like mange rader som sist,
+    /// eller bare nye rader nederst, er gjennomgangen som den var.
     pub(super) fn realigned(mut self, rows: &[Row], c: &Construction) -> Last {
         let old = self.traces.len();
         let new = rows.len();
         let prefix = rows.iter().zip(&self.traces).take_while(|(r, t)| t.saved == **r).count();
-        if new == old || prefix == old {
+        if new == old || prefix == old || old == 0 {
             return self;
         }
-        // Radene under stykket står like langt fra slutten som sist. Er en av dem skrevet om
-        // (`$5` blir `$4`), regnes den ut som en omskrevet rad.
-        let suffix = old.min(new) - prefix;
-        let removed = prefix..old - suffix;
-        let added = prefix..new - suffix;
-        // Svaret til en rad som er satt inn, regnes ut (`forced`); plassen fylles med et annet.
-        let Some(placeholder) = self.dtos.first().cloned() else { return self };
+        // Radene stilles opp i rekkefølge: en rad som ikke er lik den neste fra sist, er tatt bort
+        // når det er flere rader igjen fra sist, ellers satt inn (eller skrevet om).
+        let mut from: Vec<Option<usize>> = vec![None; new];
+        let mut to: Vec<Option<usize>> = vec![None; old];
+        let (mut i, mut j) = (0, 0);
+        while i < old && j < new {
+            if self.traces[i].saved == rows[j] {
+                from[j] = Some(i);
+                to[i] = Some(j);
+                i += 1;
+                j += 1;
+            } else if old - i > new - j {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+        let gone: Vec<&Trace> =
+            self.traces.iter().zip(&to).filter(|(_, at)| at.is_none()).map(|(t, _)| t).collect();
         // Punktene en rad nevner først, står under en annen rad når raden er borte.
-        if prefix + suffix == 0 || self.traces[removed.clone()].iter().any(|t| !t.listed.is_empty())
-        {
+        if from.iter().all(Option::is_none) || gone.iter().any(|t| !t.listed.is_empty()) {
             return self;
         }
-        for trace in &self.traces[removed.clone()] {
+        for trace in gone {
             self.gone.extend(words(&trace.saved.input));
             self.gone.extend(trace.passed.as_ref().map(|(name, ..)| name.clone()));
         }
-        shift(&mut self.traces, &removed, added.clone().map(|i| Trace::marker(&rows[i])));
-        shift(&mut self.dtos, &removed, added.clone().map(|_| placeholder.clone()));
-        let mut owned = self.owned.as_ref().clone();
-        shift(&mut owned, &removed, added.clone().map(|_| Vec::new()));
-        self.owned = std::sync::Arc::new(owned);
-        self.inserted = added.clone().collect();
-        self.forced = self.inserted.clone();
-        let gap = removed.end;
-        for (index, (dto, trace)) in self.dtos.iter_mut().zip(&mut self.traces).enumerate() {
-            let moved = index >= added.end;
-            // `$n` til en rad som er tatt bort, har ikke noe svar fra sist. Under stykket har
-            // de andre nye numre.
-            if trace.refs.iter().any(|n| (prefix + 1..=gap).contains(n)) {
+        let mut traces = Vec::with_capacity(new);
+        let mut dtos = Vec::with_capacity(new);
+        let mut owned = Vec::with_capacity(new);
+        for (index, at) in from.iter().enumerate() {
+            let Some(at) = *at else {
+                // Satt inn: regnes ut som en ny rad. Plassen fylles med et svar som ikke brukes.
+                traces.push(Trace::marker(&rows[index]));
+                dtos.push(self.dtos[0].clone());
+                owned.push(Vec::new());
+                self.inserted.insert(index);
                 self.forced.insert(index);
-            }
+                continue;
+            };
+            let mut trace = self.traces[at].clone();
+            let mut dto = self.dtos[at].clone();
+            // `$n` følger raden den viser til; er den borte, har raden ikke noe svar fra sist.
             for n in &mut trace.refs {
-                if *n > gap {
-                    *n = *n - removed.len() + added.len();
+                match n.checked_sub(1).and_then(|k| to.get(k).copied().flatten()) {
+                    Some(k) => *n = k + 1,
+                    None => {
+                        self.forced.insert(index);
+                    }
                 }
             }
             // Raden et navn er definert i, og lesingen av `a = 3`, har radnumre.
-            if moved && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
+            if at != index && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
                 self.forced.insert(index);
             }
             dto.row = index + 1;
+            traces.push(trace);
+            dtos.push(dto);
+            owned.push(self.owned[at].clone());
         }
+        self.traces = traces;
+        self.dtos = dtos;
+        self.owned = std::sync::Arc::new(owned);
         // Objektene radene som er tatt bort, eide, er borte; de andre står i samme rekkefølge.
         let ids: HashSet<ObjectId> = c.objects().map(|o| o.id).collect();
         self.objects.retain(|o| ids.contains(&o.id));
@@ -339,12 +360,4 @@ impl Last {
         self.above = None;
         self
     }
-}
-
-/// `v` med plassene `removed` byttet ut med `added`.
-fn shift<T>(v: &mut Vec<T>, removed: &std::ops::Range<usize>, added: impl Iterator<Item = T>) {
-    let tail = v.split_off(removed.end);
-    v.truncate(removed.start);
-    v.extend(added);
-    v.extend(tail);
 }
