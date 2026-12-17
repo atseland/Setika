@@ -42,6 +42,7 @@ rettingen er sjekket der brukeren så feilen.
 | T14 | Verktøylinja får «Algebra», «Løs» og «Kalkulus» (i stedet for Algebra, Løs, Derivert, Integral). «Kalkulus» samler Grense, Derivert og Integral, og kategorien «Analyse» i Algebra-menyen forsvinner (brukerens valg 2026-12-17). | Appen, verktøylinja | Åpen. |
 | T15 | Feil: et klikk på «Graf» i verktøylinja ødelegger grensesnittet. Det kommer et tomt felt mellom verktøylinja og arbeidsflaten (CAS og grafikk skyves ned), og Graf-menyen (Nullpunkt, Ekstremalpunkt …) havner bak CAS-panelet og blir kuttet. Sett i dev-appen (`cargo tauri dev`) 2026-12-17. | Appen, verktøylinja (Graf-menyen) | Åpen, ikke gjenskapt av agenten. |
 | T16 | En knapp med nedtrekksmeny skal lukke menyen når en klikker på den igjen (veksle åpen/lukket). Gjelder alle slike knapper. | Appen, verktøylinja og andre knapper med nedtrekksmeny | Åpen. |
+| T17 | Ikonknappene til høyre i verktøylinja (visningsknappene ved «Alle verktøy»: tabell, linje, liste, grafikk) viser ingen beskrivelse når musa holdes over dem. De trenger et verktøytips, og knapper som bare er ikon, bør ha det overalt, også ved tastaturfokus (agentens tillegg). | Appen, verktøylinja (høyre side) | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
