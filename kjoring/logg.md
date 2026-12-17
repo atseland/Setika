@@ -520,3 +520,11 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - Stedfortrederen ba om retting før sluttserien hvis den er liten.
 - Vei 2 ble prøvd: 12 gjeldende siffer i `angle_literal`. `describe` er også formatet fila lagres i, så lagring og åpning ble unøyaktig, og `conics::tangents_points_on_curves_and_transformations` feilet. Endringen er rullet tilbake.
 - En retting bare i visningen må ligge i Egenskaper, protokollen og opplesningen. I tillegg må sammenligningen i `props.rs` endres, ellers kan lagring i Egenskaper skrive om elevens rad. Det er større enn 20 linjer, så E118 står i gjenstar med denne analysen.
+
+## 2026-12-17 13:11 PL: draing del 2 flettet (3241cc01)
+- Grenen inneholder radrettingen (20b935b2) og E116 (47a547c0). Den trinnvise tegnelista ble tilbakeført på grenen (74da63a8), fordi den ikke ga synlig gevinst og gjorde små filer verre. Tallene står i sporfila.
+- E116 var et heng. Motortråden svarte ikke i 22–28 s etter åpning. Nå er tiden til «ferdig» 650 ms, og skaleringstesten feiler uten rettingen.
+- Astra svarte CLEAN, uten funn, så det ble ingen rettingsrunde og ingen kontroll.
+- Etter flettingen: contract uten diff, nextest workspace 2755 ok.
+- Skaleringstesten i `a11y.rs` er tidsbasert (`large < small * 4`, målt 1,04×). Marginen er stor, men den følges med i G3 i tilfelle den blir ustabil.
+- E116 er fjernet fra gjenstar. E10 er oppdatert med 105 / 116 ms og de tre delene som står igjen. Stedfortrederen avgjør om resten godtas.
