@@ -15,7 +15,21 @@ pub(crate) fn significant(value: f64, digits: u8) -> String {
 /// halvveisverdi (0,9453125) runder opp som for hånd, selv når regnefeilen har lagt den en
 /// hårsbredd under.
 pub(crate) fn probability_text(p: f64) -> String {
-    decimal_text(round_significant(p, 12))
+    value_text(p)
+}
+
+/// Et regnet tall i panelet (forventning, standardavvik, testobservator, konfidensintervall,
+/// pekerlinjen i grafen): dokumentets avrunding, tre desimaler som standard, som resten av appen
+/// (D331). Regnefeil rundes bort først, som i [`probability_text`].
+pub(crate) fn value_text(value: f64) -> String {
+    decimal_text(round_significant(value, 12))
+}
+
+/// Står `value` uavkortet i [`value_text`]? Samme regel som [`probability_exact`], med relativ
+/// toleranse for store tall.
+pub(crate) fn value_exact(value: f64) -> bool {
+    let shown: f64 = value_text(value).replace("·10^", "e").parse().unwrap_or(f64::NAN);
+    (value - shown).abs() <= 1e-12 * value.abs().max(1.0)
 }
 
 /// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:

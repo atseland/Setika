@@ -185,21 +185,40 @@ fn a_tiny_probability_is_not_shown_as_exact() {
     assert!(s.probability(&settings, None).result.unwrap().probability_exact);
 }
 
-/// Rettingsrunden: regnearkceller uten eget format følger ikke avrundingen av svar. Et tall fra
-/// 100 000 og et lite tall står som i regnearket før, og statistikken under følger dokumentet.
+/// D331: regnearkceller uten eget format viser tre desimaler som standard, som resten av appen,
+/// med de samme overgangene til standardform. Heltall står som de er. Cellens eget format
+/// (desimalknappene) gjelder foran.
 #[test]
-fn sheet_cells_without_a_format_keep_their_digits() {
+fn sheet_cells_without_a_format_follow_the_documents_rounding() {
     use crate::common::rpc;
     let mut h = setika_api::Host::new(None);
     rpc(&mut h, "sheet_set", json!({ "cell": "A1", "text": "125000.5" }));
     rpc(&mut h, "sheet_set", json!({ "cell": "A2", "text": "0.0001234" }));
     rpc(&mut h, "sheet_set", json!({ "cell": "A3", "text": "125000" }));
+    rpc(&mut h, "sheet_set", json!({ "cell": "A4", "text": "=1/3" }));
+    rpc(&mut h, "sheet_set", json!({ "cell": "A5", "text": "2.5" }));
+    rpc(&mut h, "sheet_set", json!({ "cell": "A6", "text": "0" }));
     let text = |h: &mut setika_api::Host, at: &str| {
         rpc(h, "sheet_cell", json!({ "cell": at }))["text"].as_str().unwrap().to_owned()
     };
-    assert_eq!(text(&mut h, "A1"), "125000.5");
-    assert_eq!(text(&mut h, "A2"), "0.0001234");
+    assert_eq!(text(&mut h, "A1"), "1.25·10^5");
+    assert_eq!(text(&mut h, "A2"), "1.23·10^-4");
     assert_eq!(text(&mut h, "A3"), "125000");
+    assert_eq!(text(&mut h, "A4"), "0.333");
+    assert_eq!(text(&mut h, "A5"), "2.5");
+    assert_eq!(text(&mut h, "A6"), "0");
+    // Cellens eget format står foran dokumentets avrunding.
+    rpc(&mut h, "sheet_style", json!({ "range": "A4", "property": "decimals", "value": "5" }));
+    assert_eq!(text(&mut h, "A4"), "0.33333");
+}
+
+/// En fil uten `rounding` får standarden, tre desimaler, ikke en annen standard i filformatet.
+#[test]
+fn a_document_without_rounding_gets_three_decimals() {
+    assert_eq!(setika_doc::Rounding::default(), setika_doc::Rounding::DEFAULT);
+    assert_eq!(setika_doc::Rounding::DEFAULT.digits, 3);
+    let settings: setika_doc::Settings = serde_json::from_str("{}").unwrap();
+    assert_eq!(settings.rounding.digits, 3);
 }
 
 /// Verdien et objekt viser (`decimal_value`), med standardavrundingen.

@@ -2,10 +2,10 @@
 //! område for kontinuerlige. Alt er i verdenskoordinater; grensesnittet bare tegner.
 
 use serde::Serialize;
-use setika_expr::format::{significant_text, tick_text};
+use setika_expr::format::tick_text;
 use setika_num::{Continuous, Discrete, Normal, linspace};
 
-use super::{Model, discrete_cdf, probability_text, shows_exactly};
+use super::{Model, discrete_cdf, probability_text, value_exact, value_text};
 
 /// Flest stolper (og tabellrader). Bredere fordelinger viser hver k-te verdi.
 const MAX_BARS: i64 = 600;
@@ -64,8 +64,6 @@ const X_PARTS: f64 = 8.0;
 const Y_PARTS: f64 = 5.0;
 /// Øverste verdi på den kumulative aksen.
 const CUMULATIVE_TOP: f64 = 1.05;
-/// Gjeldende siffer i teksten under pekeren.
-const READOUT_DIGITS: u8 = 4;
 
 /// Pene delestreker fra `from` til `to`. `whole` gir bare heltall.
 fn ticks(from: f64, to: f64, parts: f64, whole: bool) -> Vec<Tick> {
@@ -84,9 +82,10 @@ fn ticks(from: f64, to: f64, parts: f64, whole: bool) -> Vec<Tick> {
 }
 
 fn readout([x, density, total]: Sample) -> String {
-    let short = |v| significant_text(v, READOUT_DIGITS);
-    // `=` bare når tallet står uavkortet, ellers `≈` (se `probability_exact`).
-    let sign = |v| if shows_exactly(v, READOUT_DIGITS) { '=' } else { '≈' };
+    // Dokumentets avrunding, som resten av panelet (D331). `=` bare når tallet står uavkortet,
+    // ellers `≈` (se `probability_exact`).
+    let short = value_text;
+    let sign = |v| if value_exact(v) { '=' } else { '≈' };
     format!(
         "x {} {}:  f(x) {} {}   P(X ≤ x) {} {}",
         sign(x),

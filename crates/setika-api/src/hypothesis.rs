@@ -17,7 +17,7 @@ use setika_num::{
 use crate::Session;
 use crate::format::field_value;
 use crate::probability::{
-    FieldError, field_error, percent_text, probability_text, significant, unread,
+    FieldError, field_error, percent_text, probability_text, significant, unread, value_text,
 };
 
 /// Flest tall i en dataliste.
@@ -233,8 +233,8 @@ impl Form<'_> {
 fn sample_quantities((m, s, n): (f64, f64, u64), index: &str) -> [Quantity; 3] {
     let quantity = |symbol: String, text: String| Quantity { symbol, text };
     [
-        quantity(format!("x̄{index}"), significant(m, 6)),
-        quantity(format!("s{index}"), significant(s, 6)),
+        quantity(format!("x̄{index}"), value_text(m)),
+        quantity(format!("s{index}"), value_text(s)),
         quantity(format!("n{index}"), n.to_string()),
     ]
 }
@@ -279,7 +279,7 @@ impl Level {
         TestOutcome {
             symbol,
             statistic,
-            statistic_text: significant(statistic, 5),
+            statistic_text: value_text(statistic),
             df: None,
             p_value,
             p_value_text: p_value_text(p_value, self.alpha),
@@ -297,13 +297,13 @@ impl Level {
     fn parameter(&self, symbol: &'static str, parameter: &str, test: Test) -> TestOutcome {
         let (low, high) = test.interval;
         TestOutcome {
-            df: test.df.map(|df| significant(df, 5)),
+            df: test.df.map(value_text),
             interval: Some(ConfidenceInterval {
                 parameter: parameter.to_owned(),
                 level: percent_text(self.confidence()),
                 low,
                 high,
-                text: format!("[{}, {}]", significant(low, 5), significant(high, 5)),
+                text: format!("[{}, {}]", value_text(low), value_text(high)),
             }),
             ..self.outcome(symbol, test.statistic, test.p_value)
         }
@@ -312,11 +312,11 @@ impl Level {
     fn chi(&self, test: ChiTest) -> TestOutcome {
         let small = test.expected.iter().flatten().any(|e| *e < 5.0);
         TestOutcome {
-            df: Some(significant(test.df, 5)),
+            df: Some(value_text(test.df)),
             expected: Some(
                 test.expected
                     .iter()
-                    .map(|row| row.iter().map(|e| significant(*e, 5)).collect())
+                    .map(|row| row.iter().map(|e| value_text(*e)).collect())
                     .collect(),
             ),
             warnings: if small { vec![TestWarning::SmallExpected] } else { Vec::new() },
@@ -357,7 +357,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("μ", &significant(mu0, 6), alternative)),
                 sample: vec![
-                    Quantity { symbol: "x̄".to_owned(), text: significant(m, 6) },
+                    Quantity { symbol: "x̄".to_owned(), text: value_text(m) },
                     Quantity { symbol: "n".to_owned(), text: n.to_string() },
                 ],
                 ..level.parameter("z", "μ", test)
@@ -391,7 +391,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                     hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
                     sample: vec![Quantity {
                         symbol: "p̂".to_owned(),
-                        text: significant(test.estimate, 6),
+                        text: value_text(test.estimate),
                     }],
                     ..level.parameter("X", "p", test)
                 });
@@ -403,7 +403,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
                 sample: vec![Quantity {
                     symbol: "p̂".to_owned(),
-                    text: significant(test.estimate, 6),
+                    text: value_text(test.estimate),
                 }],
                 warnings: if expected < 5.0 {
                     vec![TestWarning::SmallProportion]

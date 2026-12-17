@@ -405,7 +405,8 @@ fn readout_signs_follow_rounding() {
     let chart = session.probability(&s, None).result.unwrap().chart;
     let middle = &chart.readouts[chart.readouts.len() / 2];
     assert!(middle.contains("x = 0:") && middle.contains("P(X ≤ x) = 0.5"), "{middle}");
-    assert!(middle.contains("f(x) ≈ 0.3989"), "{middle}");
+    // Dokumentets avrunding, tre desimaler som standard (D331).
+    assert!(middle.contains("f(x) ≈ 0.399"), "{middle}");
 }
 
 /// E24: et tall der `kumulativ` skal stå, gir en melding i stedet for et svar som ser riktig ut,

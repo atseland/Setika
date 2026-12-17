@@ -31,7 +31,7 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
     let mut rows = range.cells().collect::<Vec<_>>();
     let w = usize::from(range.width());
     if has_header(s, &rows) {
-        out.series = rows[1..w].iter().map(|r| s.display_text(*r)).collect();
+        out.series = rows[1..w].iter().map(|r| shown_text(s, *r)).collect();
         rows.drain(..w);
     } else {
         out.series =
@@ -77,10 +77,10 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
             out.value_labels.push(if hist && !c.frequency {
                 values.iter().map(|v| decimal_text(*v)).collect()
             } else {
-                row[1..].iter().map(|r| s.display_text(*r)).collect()
+                row[1..].iter().map(|r| shown_text(s, *r)).collect()
             });
         }
-        out.labels.push(s.display_text(row[0]));
+        out.labels.push(shown_text(s, row[0]));
         out.widths.push(width);
         out.values.push(values);
     }
@@ -133,8 +133,8 @@ impl Session {
             return ChartHeaders::default();
         }
         // Med flere serier har y-aksen ikke ett navn.
-        let y = if first.len() == 2 { s.display_text(first[1]) } else { String::new() };
-        ChartHeaders { x: s.display_text(first[0]), y }
+        let y = if first.len() == 2 { shown_text(s, first[1]) } else { String::new() };
+        ChartHeaders { x: shown_text(s, first[0]), y }
     }
 
     pub(super) fn add_chart(&mut self, a: ChartArgs) -> Result<(), ErrorDto> {
