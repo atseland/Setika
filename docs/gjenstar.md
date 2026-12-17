@@ -18,6 +18,15 @@ og kopierer ikke lange notater. Historikk om hva som er rettet når, står i git
 - Kun brukerens valg er «bestemt». Alt agentene har valgt eller foreslått, står som forslag eller under
   «Må tas stilling til».
 
+## Fra brukerens testing (T)
+
+Det brukeren reagerer på når hen tester appen selv (fra 2026-12-17). Agenten fører inn punktet med brukerens
+ord så snart det er nevnt i chatten, og retter etter «Feil brukeren melder» i `CLAUDE.md`. Et punkt fjernes når
+rettingen er sjekket der brukeren så feilen.
+
+| Kode | Det brukeren reagerte på | Hvor (app, web, fil) | Status |
+|---|---|---|---|
+
 ## Bestemt av brukeren, ikke bygget (B)
 
 | Kode | Punkt | Kilde | Status |
