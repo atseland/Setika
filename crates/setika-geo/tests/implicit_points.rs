@@ -122,6 +122,18 @@ fn a_point_on_a_steep_implicit_curve_lies_on_it() {
     assert!((at.y - want).abs() < 1e-6 * want, "{at:?}");
 }
 
+/// Kontrollen etter F1: Newton stopper ved `y = 10⁻¹⁸`, og det er et fortegnsskift innenfor 10⁻⁹,
+/// men nullpunktet ligger ved `y = 10⁻¹⁰`. Punktet halveres fram til nullpunktet.
+#[test]
+fn a_point_near_a_sign_change_is_moved_onto_the_curve() {
+    let mut c = Construction::new();
+    one(&mut c, "k: x^3 + 10^30 y^3 = 1");
+    let a = one(&mut c, "A = PunktPå(k, 0, 0)");
+    let at = point(&c, a);
+    let want = 1e-30_f64.cbrt();
+    assert!((at.y - want).abs() < 1e-6 * want && at.x.abs() < 1e-12, "{at:?}");
+}
+
 /// F2: et punkt der kurven bare berører linja `x = 1` (`(1, 1/3)`), finnes også.
 #[test]
 fn a_touch_point_on_an_implicit_curve_is_found_at_x() {

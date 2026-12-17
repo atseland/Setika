@@ -41,7 +41,7 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
-    if let Some(p) = newton(&f, &env, anchor).filter(|&p| on_curve(&f, &env, p)) {
+    if let Some(p) = newton(&f, &env, anchor).and_then(|p| settle(&f, &env, p)) {
         return Some(p);
     }
     let scale = anchor.x.abs().max(anchor.y.abs()).max(1.0);
@@ -58,7 +58,8 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
             let t = nearest_zero(&along, scale)?;
             Some(Point2::new(anchor.x + t * d.x, anchor.y + t * d.y))
         })
-        .filter(|&p| p.is_finite() && on_curve(&f, &env, p))
+        .filter(|p| p.is_finite())
+        .filter_map(|p| settle(&f, &env, p))
         .min_by(|a, b| a.distance(anchor).total_cmp(&b.distance(anchor)))
 }
 
@@ -85,21 +86,29 @@ fn newton(f: &Expr, env: &GeoEnv<'_>, anchor: Point2) -> Option<Point2> {
     None
 }
 
-/// Ligger `p` på kurven: er `F(p)` null, skifter `F` fortegn innenfor 10⁻⁹ (relativt) langs en av
-/// aksene, eller er `p` et berøringspunkt (minimum av `|F|` som er null i flyttall)?
-fn on_curve(f: &Expr, env: &GeoEnv<'_>, p: Point2) -> bool {
+/// Punktet på kurven ved `p`: `p` selv når `F(p)` er null, ellers nullpunktet der `F` skifter
+/// fortegn innenfor 10⁻⁹ (relativt) langs en av aksene, halvert fram (et fortegnsskift alene sier
+/// ikke at `p` ligger på kurven: `x^3 + 10^30 y^3 = 1` skifter ved `y = 10⁻¹⁰`, ikke `10⁻¹⁸`).
+/// `None` når det ikke er noe fortegnsskift så nær.
+fn settle(f: &Expr, env: &GeoEnv<'_>, p: Point2) -> Option<Point2> {
     let value = at(f, env, p.x, p.y);
     if value == 0.0 {
-        return true;
+        return Some(p);
     }
     if !value.is_finite() {
-        return false;
+        return None;
     }
     let d = 1e-9 * p.x.abs().max(p.y.abs()).max(1.0);
-    let crosses = |a: f64, b: f64| a.is_finite() && b.is_finite() && a.signum() != b.signum();
-    let x = (at(f, env, p.x - d, p.y), at(f, env, p.x + d, p.y));
-    let y = (at(f, env, p.x, p.y - d), at(f, env, p.x, p.y + d));
-    crosses(x.0, x.1) || crosses(y.0, y.1) || crosses(x.0, value) || crosses(y.0, value)
+    [Point2::new(1.0, 0.0), Point2::new(0.0, 1.0)].into_iter().find_map(|u| {
+        let g = |t: f64| if t == 0.0 { value } else { at(f, env, p.x + t * u.x, p.y + t * u.y) };
+        [(-d, 0.0), (0.0, d)].into_iter().find_map(|(a, b)| {
+            let (fa, fb) = (g(a), g(b));
+            (fa.is_finite() && fb.is_finite() && fa.signum() != fb.signum()).then(|| {
+                let t = bisect(&g, a, b, fa);
+                Point2::new(p.x + t * u.x, p.y + t * u.y)
+            })
+        })
+    })
 }
 
 /// Punktet på den implisitte kurven `id` med førstekoordinat `x` og andrekoordinat nærmest 0:
