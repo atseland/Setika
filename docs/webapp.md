@@ -152,7 +152,10 @@ nettleseren, blir dataene liggende og tilbys ved neste oppstart, rett i en dialo
 fristen for krasjkopier (1 dag, Q41).
 
 **Hva som huskes:** det motoren tar i kopien (`Snapshot`, 300 ms etter siste endring; lastes siden
-før det, er den siste endringen borte): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
+før det, er den siste endringen borte. Etter Ny og Åpne tas kopien med en gang, og kopien av det
+forrige dokumentet slettes; lastes siden før den nye er skrevet, starter den tom i stedet for å hente
+fram dokumentet eleven la bort (`replacedCopy`, markøren `setika.stale.<id>` fra `pagehide`, E86 (2)).
+Redningskopien røres ikke): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
 (`extras`, `Host::app_data_copy`), valgt oppgave og tittelen. Etter omlasting står alt som før, men
 dokumentet regnes som ulagret (unntatt når det er tomt: én oppgave med nytt navn, tomt dokumenthode og
 ingen innhold, `Host::forget_changes_if_blank`) og filhåndtaket er glemt, så Lagre spør hvor filen skal ligge. Angrehistorikken
@@ -164,6 +167,7 @@ ligger fortsatt i `localStorage` (gjelder alle faner).
 | Del | Rolle |
 |---|---|
 | `sessionStorage` `setika.tab` | Id-en til fanen. Overlever omlasting, deles ikke med andre faner, dør med fanen. |
+| `window.name` `setika-tab:<id>` | En fane åpnet med `window.open` arver `sessionStorage` (også id-en og `setika.left`), men ikke `window.name`. Har siden en `window.opener` og et annet navn, er den en ny fane og får ny id (E86 (1)). |
 | IndexedDB `setika-web`, lager `copies` | Kopien (`<id>`), og kopien en ny motor ikke fikk bygd opp (`<id>/rescue`, `RescueDialog`). |
 | Web Lock `setika-tab-<id>` | Holdes så lenge siden lever. Viser om en fane er i live; slippes av nettleseren ved lukking og krasj. En duplisert fane arver `sessionStorage`, ser at låsen er tatt og får ny id. |
 | `localStorage` `setika.closed.<id>` | Skrives som nuller ved oppstart (lever) og får tidspunktet synkront i `pagehide` (ikke ved `persisted`); `pageshow` nullstiller. Like lange verdier, så den får plass også i et fullt lager. Skiller lukking og omlasting fra krasj. |
@@ -233,8 +237,16 @@ til, røres ikke, og dokumentet regnes fortsatt som ulagret. Lukkes fanen, slett
 2026-12-15: «en kræsj følges gjerne opp raskt i etterkant»); den regnes fra siste skrevne kopi, for
 krasjtidspunktet er ikke kjent. Dialogen (eller et varsel, når ingenting er igjen å tilby) sier hvor
 mange kopier som var for gamle og ble slettet. Høyst 5 tilbys om gangen (`MAX_ORPHANS`, forslag), de
-nyeste først; resten venter. Ingen grense på antall eller størrelse sletter noe, for kopien kan høre til
-en fane som lever; lageret kan derfor vokse i løpet av en dag (en kopi er høyst 32 MiB, filgrensen).
+nyeste først; resten venter. Ingen grense på antall sletter noe, for kopien kan høre til en fane som lever.
+Blir lageret større enn 100 MiB (`MAX_STORED_BYTES`, forslag fra implementereren, E89), slettes skjulte
+kopier (forkastet, eller gjenopprettet i en annen fane), de eldste først, til det er under grensen:
+ved oppstart, og hvert minutt når nettleseren melder mer enn grensen (`navigator.storage.estimate`).
+En kopi som ikke er skjult, og en nyere versjon fra fanen en skjult kopi hørte til, slettes aldri for
+plassens skyld, og heller ikke kopien til en fane som holder låsen. En fane som var lagt bort, og der
+eleven forkastet kopien i en annen fane, kan derfor komme tilbake tom når lageret var fullt.
+
+Lot kopien som ikke kunne bygges opp, seg ikke flytte til redningskopien (fullt lager), står den under
+fanens nøkkel; eleven får `web.keep.writeFailed`, og flyttingen prøves igjen ved hver ny kopi (E89).
 
 **Prøvd** (`e2e/web-lagring.test.mjs`, Chromium og WebKit): omlasting gir dokument, appvalg,
 perspektiv og verktøybibliotek; gjenoppretting henter appvalg og visning; en side som kommer tilbake

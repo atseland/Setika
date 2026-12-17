@@ -24,6 +24,7 @@ import {
   dropCopy,
   hideCopy,
   moveCopy,
+  replacedCopy,
   onStoreFailure,
   openTab,
   type Stored,
@@ -173,6 +174,8 @@ let copyFailing = false;
 let unconfirmed = false;
 /** Kopien under fanens nøkkel er ennå ikke flyttet til redningskopien, så den skal stå. */
 let unmoved = false;
+/** Flyttingen til redningskopien pågår. */
+let moving = false;
 
 /** Er noe ulagret i motoren nå (ikke bare i siste kopi), eller venter en kopi eleven ikke har tatt stilling til? */
 export const webDirty = () => dirty || rescued !== null;
@@ -196,8 +199,15 @@ export const webRescueDiscard = () => {
 
 /** Skriv kopien til lageret for denne fanen (`persist.ts`). Før lageret er klart, er det ingenting å skrive til. */
 function keep(copy: Snapshot) {
+  if (!tab) return;
+  // Kopien under fanens nøkkel er redningskopien til den er flyttet: prøv flyttingen igjen, så nye
+  // kopier ikke venter på at eleven svarer i dialogen (E89).
+  if (unmoved) {
+    if (rescued && !moving) moveToRescue(tab, rescued);
+    return;
+  }
   // Ulagret til lagringen er bekreftet, så et krasj før det ikke sletter kopien (F3).
-  if (tab && !unmoved) storeCopy(tab, unconfirmed ? { ...copy, dirty: true } : copy);
+  storeCopy(tab, unconfirmed ? { ...copy, dirty: true } : copy);
 }
 
 /** Siden har en lagring som ikke er bekreftet, eller ikke lenger. */
@@ -208,13 +218,14 @@ export function webUnconfirmed(value: boolean) {
 }
 
 let storeFailing = false;
-onStoreFailure((reason) => {
+function storeFailed(reason: unknown) {
   // Motoren regner videre; bare kopien i nettleseren mangler. Eleven får vite det én gang.
   if (storeFailing) return;
   storeFailing = true;
   console.warn("kunne ikke lagre kopien i nettleseren:", reason);
   warnUser(() => t("web.keep.writeFailed"));
-});
+}
+onStoreFailure(storeFailed);
 
 /** En forlatt kopi fra en fane som krasjet, slik grensesnittet viser den (`RecoveryDialog`). */
 export type OrphanInfo = {
@@ -432,12 +443,20 @@ function receive(from: Worker, message: FromWorker) {
 /** Flytt kopien til redningskopien. Går det ikke (fullt lager), står den der den er. */
 function moveToRescue(tab: string, copy: Snapshot) {
   unmoved = true;
+  moving = true;
   void moveCopy(tab, tab, copy, true, rescueReason).then(
     () => {
+      moving = false;
+      // Eleven kan ha forkastet kopien mens flyttingen pågikk.
+      if (!unmoved) return void dropCopy(tab, true).catch(console.warn);
       unmoved = false;
       if (latest) keep(latest);
     },
-    (reason) => console.warn("kunne ikke flytte kopien:", reason),
+    (reason) => {
+      moving = false;
+      // Prøves igjen ved neste kopi (`keep`); til da tas ingen nye kopier, og eleven får vite det.
+      storeFailed(reason);
+    },
   );
 }
 
@@ -538,6 +557,8 @@ export async function webCall(command: Command, args: string, listedThen: number
   if ((command === "open" && isDone(reply)) || (command === "new_document" && isOk(reply))) {
     documentFile = opened ?? null;
     copiedSinceReplaced = false;
+    // Kopien i lageret er av dokumentet eleven la bort (E86 (2)); redningskopien står.
+    if (tab && !unmoved) replacedCopy(tab);
   }
   return reply;
 }

@@ -1112,9 +1112,9 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   it("laster ikke ned en PDF av sidebilder der et bilde mangler", async () => {
     await t.context.addInitScript(() => {
       window.SafeExamBrowser = { version: "test", security: {} };
-      const clone = Node.prototype.cloneNode;
+      const cloneNode = Object.getOwnPropertyDescriptor(Node.prototype, "cloneNode").value;
       Node.prototype.cloneNode = function (deep) {
-        const copy = clone.call(this, deep);
+        const copy = Reflect.apply(cloneNode, this, [deep]);
         if (this instanceof HTMLImageElement && this.closest(".delivery-print"))
           copy.src =
             "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1338,6 +1338,92 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
     expectStops(1);
+  });
+
+  /** Kopien under fanens nøkkel (de tre første bytene) og redningskopien i lageret. */
+  const storedCopies = () =>
+    t.page.evaluate(
+      () =>
+        new Promise((done) => {
+          const tab = sessionStorage.getItem("setika.tab");
+          const opening = indexedDB.open("setika-web");
+          opening.onsuccess = () => {
+            const objects = opening.result.transaction("copies").objectStore("copies");
+            const main = objects.get(tab);
+            const rescue = objects.get(`${tab}/rescue`);
+            const bytes = (found) => (found ? [...found.copy.document].slice(0, 3).join() : null);
+            rescue.onsuccess = () => {
+              opening.result.close();
+              done({ main: bytes(main.result), rescue: bytes(rescue.result) });
+            };
+          };
+        }),
+    );
+
+  /** Legg en kopi motoren ikke kan bygge opp, inn som den siste, og la motoren stoppe. */
+  async function unreadableCopyThenCrash() {
+    await t.show("CAS");
+    await t.casEnter(1, "a := 5");
+    await t.until(async () => (await t.casRows()).length === 1, "rad 1");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    const engine = t.page.workers().find((w) => w.url().includes("engine.worker"));
+    assert.ok(engine, "fant ikke motorens worker");
+    await engine
+      .evaluate(() => {
+        const document = new Uint8Array([7, 8, 9]);
+        self.postMessage({
+          type: "snapshot",
+          snapshot: { document, settings: "{}", extras: "{}", title: "", dirty: true, active: 0 },
+        });
+        self.postMessage({ type: "crashed", reason: "test" });
+      })
+      .catch(lost);
+    const dialog = t.page.getByRole("dialog", { name: "Dokumentet kunne ikke hentes tilbake" });
+    await dialog.waitFor();
+    return dialog;
+  }
+
+  // E89: går flyttingen til redningskopien ikke (fullt lager), prøves den igjen ved neste kopi, så
+  // nye kopier ikke venter på at eleven svarer i dialogen. Redningskopien går ikke tapt.
+  it("prøver flyttingen til redningskopien igjen, så nye kopier tas før eleven har svart", async () => {
+    await t.page.evaluate(() => {
+      const put = Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, "put").value;
+      let failing = 1;
+      IDBObjectStore.prototype.put = function (record, ...rest) {
+        if (record?.rescue && failing-- > 0) throw new DOMException("fullt", "QuotaExceededError");
+        return Reflect.apply(put, this, [record, ...rest]);
+      };
+    });
+    await unreadableCopyThenCrash();
+    await t.until(async () => (await storedCopies()).main === "7,8,9", "kopien står der den var");
+    await t.rpc("cas_eval", { row: 1, text: "b := 1", mode: "exact", request: 3 });
+    await t.until(async () => {
+      const { main, rescue } = await storedCopies();
+      return rescue === "7,8,9" && main !== null && main !== "7,8,9";
+    }, "redningskopien er flyttet, og en ny kopi er tatt");
+    expectStops(1);
+  });
+
+  // E36 (7): etter «Ja, filen er lagret» er den forkastede kopien ikke lenger den motoren starter fra,
+  // så et nytt stopp før neste kopi gir ikke dialogen eller lukkeadvarselen tilbake.
+  it("gir ikke dialogen tilbake når motoren stopper igjen etter at kopien er forkastet", async () => {
+    const dialog = await unreadableCopyThenCrash();
+    await dialog.getByRole("button", { name: "Last ned kopien", exact: true }).click();
+    await dialog.getByText("Ble filen lagret?").waitFor();
+    await dialog.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await crash();
+    await t.until(
+      () => t.errors.filter((e) => e.includes("motoren stoppet")).length === 2,
+      "stopp 2",
+    );
+    await t.show("CAS");
+    await t.idle();
+    await t.page.waitForTimeout(600);
+    assert.equal(await dialog.count(), 0, "dialogen kom tilbake");
+    assert.equal(await closingAsks(), false, "spør ved lukking");
+    expectStops(2);
   });
 
   // F3 (W32): en gyldig kopi som ikke kan bygges opp av en annen grunn (innstillingene er ødelagt).
