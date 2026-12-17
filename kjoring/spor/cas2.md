@@ -98,9 +98,39 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `missing_commands::periodic_asymptotes_are_families`, `a_double_pole_has_a_signed_infinite_limit`.
   `docs/inntasting.md` oppdatert.
 
+- **E64 (1)**, commit `80d328ed`: tredjegradslikninger med tre irrasjonale reelle røtter gis eksakt på cosinusform i
+  `Løs`/`KLøs`/`Nullpunkt` (`solve/polynomials.rs::three_real_cubic_roots`, kontrollert mot `verify::real_roots`).
+  Bare i disse kommandoene (`with_cubic_form` i `command/run.rs`), så integraler beholder korte desimaler. Test
+  `solve_wrong_answers::cubics_with_three_irrational_roots_are_exact`; `solve_exact_first`, `decimals` og
+  `searched_inequality_bounds_are_approximations` justert.
+- **E63 (6)**, commit `cdc3b36b`: innebygde funksjoner av en liste regnes ledd for ledd (`ln({1, 2})`,
+  `vector.rs::node`). Test `missing_commands::builtin_functions_of_a_list_act_on_each_item`.
+- **E58 (8)**, commit `8c68d091`: grenser på den ukjente blir et vilkår på parameteren når roten har én parameter
+  (`inequality/window.rs::bounds_on_parameter`; `Løs(5x - 2y = -2, 0 <= x <= 4; x)` gir `x = 2y/5 - 2/5 når
+  1 <= y <= 11`). Test `solve_wrong_answers::bounds_on_the_unknown_become_a_condition_on_the_parameter`.
+  `x^2 = a` med grenser gir fortsatt `cas.boundUndecided` (to røtter).
+- **LIMITATIONS**, commit `0aef83d3`: cosinusform, gjenkjente brøkrøtter, asymptotefamilier og parametervilkår.
+- **E61 (3)**, commit `465b59ea`: `Stigning` av en loddrett linje gir `cas.slopeVertical`, av en linje i rommet
+  `cas.slopeSpace` (før et tall eller en uklar feil). Test `space_shapes::vertical_and_space_lines_have_no_slope`.
+- **E61 (8)**, commit `fb3af9d4`: `(1, 2) + t*[1, 1]` i planet blir linja `y = x + 1` (før bare i rommet), med
+  `Stigning` og `Skjæring` (`cas/rows/parse.rs::parameter_line`). Test
+  `space_shapes::a_parameter_line_in_the_plane_is_a_line`. Med navngitte punkt og vektor vises
+  `m = Linje(B, B + u)`.
+
+## Utelatt (med grunn)
+
+- E58 (4): hintet ligger i `setika-api/src/commands_help/complete.rs` og `registry/algebra.rs` (ikke cas2 sine).
+  `open_brackets` teller `,` og `;` likt. Forslag: tell `;` for seg, vis `<Antakelse>` etter komma og `<Variabel>`
+  etter semikolon. [kode]
+- E59 F6: utsatt, se Neste handling.
+- E63 (1)–(5), (7), E62 (3), (4), (7), E64 (3), (5), (7), E20a, E20b: står i `LIMITATIONS.md` eller er bevisste valg.
+- E61 (5): dekkes av `parse.spacedProduct` med forslag. E61 (10): `Løs(Avstand(...) = 2; a)` gir eksakt svar.
+  E61 (11): `r(t) := …` er en punktfunksjon etter design. E61 (7): gjelder den ekte appen, ikke sjekket.
+- `x/sin(x)` og `ln(cos(x))` gir `cas.asymptotePeriodic` (blandede familier).
+
 ## Pågår
 
-- Punkt 4: E55, E63, E64, E62, E20a, E20b.
+- E61 (9), E21 (2)/(3), E51, B33, punkt 9.
 
 ## Forkastet
 
