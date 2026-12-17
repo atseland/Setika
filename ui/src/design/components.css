@@ -310,13 +310,16 @@
 [data-theme="dark"] .sendknapp { background: var(--matte); }
 [data-theme="dark"] .sendknapp:hover { background: var(--teal); }
 
-.menyvalg[role="menuitemradio"] .hake { width: 22px; flex: none; color: var(--matte); }
+/* Haken står etter navnet, så valgene i en gruppe står kant i kant med gruppetittelen (T23). */
+.menyvalg[role="menuitemradio"] .hake { width: 22px; flex: none; color: var(--matte); text-align: right; }
 .tabell.tett td { height: 36px; }
 
 /* Felles verktøyhode over 2D og 3D. Responsiv gruppering i verktoy.css. */
 .verktoyhode { flex: none; display: flex; align-items: center; gap: 4px; height: 60px; min-width: 0; padding: 0 10px; overflow: hidden; background: var(--flate); border-bottom: 1px solid var(--linje); z-index: 2; }
 .verktoyhode-rom { flex: 1 1 auto; min-width: 4px; }
 .verktoyhode-hale { flex: none; display: flex; align-items: center; }
+/* Verktøytips for knapper som bare er ikon (`data-tips`, ui/src/shared/tips.ts). */
+.tips { position: fixed; z-index: var(--z-menu); max-width: 280px; padding: 5px 9px; border-radius: var(--radius-s); background: var(--blekk); color: var(--pa-blekk); font: 500 14px/1.3 var(--font-tekst); pointer-events: none; }
 .verktoy-gruppe { flex: none; display: inline-flex; align-items: stretch; border: 1.5px solid transparent; border-radius: var(--radius-m); background: transparent; }
 .verktoy-gruppe:hover { border-color: var(--kontur); }
 .verktoy-gruppe.er-valgt { background: var(--matte-flate); border-color: var(--matte); box-shadow: inset 0 0 0 1px var(--matte); }

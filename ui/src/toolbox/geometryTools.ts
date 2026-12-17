@@ -139,16 +139,13 @@ export function selectTool(id: string, runAction?: () => void) {
   if (!action && id !== "move" && app() === "cas" && !graphicsShown()) toggleGraphics();
   setTool(action ? "move" : id);
   action?.();
+  // Valget huskes for gruppeknappene: én variant per geometrigruppe, og det nyeste sist, så en
+  // gruppe i linja som spenner over flere (Figur, Konstruer, Algebra) viser det siste.
   const core = coreOf(id);
-  if (core) {
-    const all = coreTools(core);
-    if (all.length > 1) {
-      const others = chosenVariants().filter((v) => !(all as string[]).includes(v));
-      setChosenVariants([...others, id]);
-    }
-  }
-  if (id !== "move")
-    setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
+  const same: string[] = core ? coreTools(core) : [id];
+  if (id === "move") return;
+  setChosenVariants([...chosenVariants().filter((v) => !same.includes(v)), id]);
+  setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
 }
 
 /** Sist brukte verktøy som finnes i delappen, det nyeste først. */

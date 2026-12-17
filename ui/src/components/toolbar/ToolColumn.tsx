@@ -6,33 +6,24 @@ import { ariaBool } from "../../shared/aria";
 import { loadTools } from "../../toolbox/customTools";
 import {
   allToolsOpen,
-  coreTools,
   displayTitle,
   iconFor,
   selectTool,
   setAllToolsOpen,
-  variantOf,
 } from "../../toolbox/geometryTools";
 import { language, t } from "../../i18n";
 import { app, tool } from "../../state/layout";
 import { operationOf, pendingOperation, operationId } from "../../toolbox/workTools";
 import ContextMenu from "../common/ContextMenu";
+import { watchTips } from "../../shared/tips";
 import { ToolIcon } from "../common/Icon";
-import { groups, type Group } from "../../toolbox/toolbarGroups";
-
-function family(group: Group) {
-  if (group.icon === "move" || group.icon === "graph") return group.icon;
-  return ["algebra", "solve", "analysis", "integral"].includes(group.icon) ? "algebra" : "geometry";
-}
+import { groupChoice, groups, groupTools, WIDEST, type Group } from "../../toolbox/toolbarGroups";
 
 export default function ToolColumn(props: { trailing?: JSX.Element }) {
   let bar!: HTMLDivElement;
   void loadTools();
-  /**
-   * 3: Derivert og Integral har egne knapper; 2: bred linje med Analyse ▾; 1: kompakt;
-   * 0: kompakt med ikonet over teksten.
-   */
-  const [level, setLevel] = createSignal(3);
+  /** 2: bred linje med geometrigruppene; 1: kompakt; 0: kompakt med ikonet over teksten. */
+  const [level, setLevel] = createSignal(WIDEST);
   const compact = () => level() <= 1;
   const [menu, setMenu] = createSignal<{
     group: Group;
@@ -67,7 +58,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
   }
   function choose() {
     const before = level();
-    let next = 3;
+    let next = WIDEST;
     for (; next > 0; next--) {
       setLevel(next);
       flush();
@@ -102,7 +93,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     () => [app(), language()] as const,
     () => later(),
   );
-  // Formen måles alltid fra den rikeste (3) og ned, så valget avhenger bare av bredden og
+  // Formen måles alltid fra den rikeste (`WIDEST`) og ned, så valget avhenger bare av bredden og
   // innholdet, ikke av formen linja har nå (E96). Det måles på nytt når linja eller et av
   // elementene har fått en annen bredde enn ved siste måling: blir innholdet smalere uten at linja
   // endrer høyde (en tekst, en font som lastes, halen), ville linja ellers bli stående i en
@@ -122,7 +113,9 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     });
     observeItems();
     document.fonts.addEventListener("loadingdone", later);
+    const stopTips = watchTips(bar);
     return () => {
+      stopTips();
       cancelAnimationFrame(frame);
       observer?.disconnect();
       document.fonts.removeEventListener("loadingdone", later);
@@ -138,7 +131,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     const el = target.closest<HTMLElement>("[data-group-index]");
     if (event.key === "ArrowDown" && el) {
       const g = shown().at(Number(el.dataset.groupIndex));
-      if (g && !g.single && (!g.core || coreTools(g.core).length > 1)) {
+      if (g && groupTools(g).length > 1) {
         event.preventDefault();
         open(g, target);
         return;
@@ -177,24 +170,17 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     >
       <For each={shown()}>
         {(g, i) => {
-          const variants = () => !!g.core && coreTools(g.core).length > 1;
+          // Hver gruppe er en delt knapp (T22): knappen velger verktøyet som sist ble valgt i
+          // gruppen, og pila ved siden av åpner menyen med de andre. Løs har bare knappen.
+          const variants = () => groupTools(g).length > 1;
           const label = () => t(g.label);
           const main = () => "core:" + i();
           const arrow = () => "arrow:" + i();
-          const choice = () => (g.core ? variantOf(g.core) : g.icon);
-          /** Det et klikk velger; uten det åpner knappen menyen. */
-          const picked = () => (g.core ? choice() : g.single);
+          const choice = () => groupChoice(g);
           return (
             <div
-              class={[
-                "verktoy-gruppe",
-                {
-                  "er-valgt": pressed(g),
-                  "har-varianter": variants(),
-                  menygruppe: !g.core && !g.single,
-                },
-              ]}
-              data-family={family(g)}
+              class={["verktoy-gruppe", { "er-valgt": pressed(g), "har-varianter": variants() }]}
+              data-family={g.family}
               data-group-index={i()}
             >
               <button
@@ -203,8 +189,6 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                 tabindex={stop(main())}
                 data-key={main()}
                 aria-pressed={ariaBool(pressed(g))}
-                aria-haspopup={picked() ? undefined : "menu"}
-                aria-expanded={picked() ? undefined : ariaBool(menu()?.group === g)}
                 aria-keyshortcuts={g.shortcut ? String(g.shortcut) : undefined}
                 title={
                   g.shortcut
@@ -212,13 +196,9 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                         name: displayTitle(choice()),
                         key: g.shortcut,
                       })
-                    : label()
+                    : displayTitle(choice())
                 }
-                onClick={(e) => {
-                  const id = picked();
-                  if (id) selectTool(id);
-                  else open(g, e.currentTarget);
-                }}
+                onClick={() => selectTool(choice())}
               >
                 <ToolIcon name={choice()} />
                 <span class="navn">{label()}</span>
@@ -231,6 +211,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
                   tabindex={stop(arrow())}
                   aria-haspopup="menu"
                   aria-label={t("toolcolumn.variants", { name: label() })}
+                  data-tips={t("toolcolumn.variants", { name: label() })}
                   aria-expanded={ariaBool(menu()?.group === g)}
                   onClick={(e) => open(g, e.currentTarget)}
                 >
@@ -268,7 +249,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
             x={m().x}
             y={m().y}
             label={t(m().group.label)}
-            toolFamily={family(m().group)}
+            toolFamily={m().group.family}
             returnFocus={m().opener}
             onClose={() => setMenu(undefined)}
             sections={m().group.sections.map((s) => ({

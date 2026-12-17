@@ -79,6 +79,9 @@ export default function ContextMenu(props: {
       inside: (target) => menu.contains(target),
       onOutside: () => props.onClose(),
       onEscape: escape,
+      // Et nytt klikk på knappen som åpnet menyen, lukker den (T16).
+      opener:
+        before instanceof HTMLElement && before.hasAttribute("aria-haspopup") ? before : undefined,
     });
   });
   const sections = () =>
@@ -113,11 +116,6 @@ export default function ContextMenu(props: {
         item.run();
       }}
     >
-      <Show when={item.checked !== undefined}>
-        <span class="hake" aria-hidden="true">
-          {item.checked ? "✓" : ""}
-        </span>
-      </Show>
       <Show when={item.toolIcon}>{(name) => <ToolIcon name={name()} />}</Show>
       <span class="menu-label">
         {item.short ?? item.label}
@@ -127,6 +125,12 @@ export default function ContextMenu(props: {
           </span>
         </Show>
       </span>
+      {/* Haken står etter navnet, så valgene står kant i kant med gruppetitlene (T23). */}
+      <Show when={item.checked !== undefined}>
+        <span class="hake" aria-hidden="true">
+          {item.checked ? "✓" : ""}
+        </span>
+      </Show>
       <Show when={item.shortcut}>
         {(shortcut) => (
           <kbd class="menu-shortcut snarvei" aria-hidden="true">

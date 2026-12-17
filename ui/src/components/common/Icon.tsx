@@ -81,6 +81,14 @@ const PATHS = {
   plane: ["M3 16l5-8h13l-5 8z"],
   sphere: ["M12 4a8 8 0 1 0 .01 0", "M4 12c0 4 16 4 16 0"],
   substitute: ["M4 8h10l-3-3M20 16H10l3 3"],
+  // Regneoperasjonene i Algebra-, Kalkulus- og Graf-menyen (T12).
+  keep: ["M4 12.5l5 5L20 6"],
+  simplify: ["M3 5l11 7M3 12h11M3 19l11-7", "M14 12h7"],
+  expand: ["M3 12h7", "M10 12l11-7M10 12h11M10 12l11 7"],
+  factor: ["M6 4Q2 12 6 20M9 4Q13 12 9 20M15 4Q11 12 15 20M18 4Q22 12 18 20"],
+  limit: ["M2 12h13M11 7l5 5-5 5", "M20 12h.01"],
+  roots: ["M2 14h20M4 4Q12 28 20 4"],
+  extrema: ["M3 21Q12-5 21 21", "M6 8h12"],
   normal: ["M3 19c5 0 5-13 9-13s4 13 9 13", "M3 21h18"],
   binomial: ["M5 20v-4M9.5 20v-10M14 20V6M18.5 20v-7"],
   prism: ["M4 8l6-4 10 3v10l-6 4-10-3z", "M4 8l10 3 6-4M14 11v10"],
@@ -105,6 +113,15 @@ const toolMarks: Partial<
   solve: { path: "M2 7q2-2 5 5t5 5M2 17q2 2 5-5t5-5M15 9h7M15 15h7" },
   analysis: { path: "M3 21Q8 24 10 13L12 7Q13 1 17 3M6 10h10M21 3l-2 5" },
   integral: { path: "M7 22Q11 24 11.5 15L12.5 9Q13 0 17 2" },
+  limit: { path: "M2 12h12M10 7l5 5-5 5", dots: [[20, 12, 2.4]] },
+  roots: {
+    path: "M2 14h20M4 4Q12 28 20 4",
+    dots: [
+      [8.7, 14, 2.2],
+      [15.3, 14, 2.2],
+    ],
+  },
+  extrema: { path: "M3 21Q12-5 21 21M6 8h12", dots: [[12, 8, 2.4]] },
   graph: { path: "M5 2v18h17M2 6Q9 28 21 3", dots: [[11, 16, 2.2]] },
   point: { path: "M12 2v3M12 19v3M2 12h3M19 12h3", dots: [[12, 12, 4.5]] },
   segment: {
