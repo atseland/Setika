@@ -326,9 +326,36 @@ impl Sheet {
     }
 
     /// Navnene appen har definert, så formler tolker f.eks. `x(A)` og brukerfunksjoner riktig.
+    /// Bare formlene som kan lese navn ([`Formula::reads_names`]), tolkes og regnes på nytt, med
+    /// det som bygger på dem; resten tolkes likt med alle navnesett. Et nytt objekt i en stor fil
+    /// tolket ellers alle formlene (E10).
     pub fn set_parse_context(&mut self, context: ParseContext, external: &dyn Env) -> Vec<CellRef> {
         self.context = Arc::new(context);
-        self.rebuild(external)
+        let named: Vec<CellRef> = self
+            .cells
+            .iter()
+            .filter(|(_, x)| matches!(&x.content, Content::Formula(f) if f.reads_names()))
+            .map(|(c, _)| *c)
+            .collect();
+        for &c in &named {
+            self.unlink(c);
+            let content = self.classify(&self.cells[&c].input);
+            // En formel som tolkes likt, beholder den delte utgaven (se `rebuild`).
+            if let Some(cell) = self.cells.get_mut(&c)
+                && cell.content != content
+            {
+                cell.content = content;
+            }
+            self.link(c);
+        }
+        let changed = self.recalculate_from(named, external);
+        #[cfg(debug_assertions)]
+        if self.cells.len() <= 200 {
+            let mut full = self.clone();
+            full.rebuild(external);
+            debug_assert!(self.same_as(&full), "arket tolket ikke alle formlene som leser navn");
+        }
+        changed
     }
 
     /// Regn om alle celler.
@@ -558,6 +585,18 @@ impl Sheet {
         }
     }
 
+    /// Samme innhold, verdier og graf som `other`: det en full [`Sheet::rebuild`] ville gitt.
+    #[cfg(any(test, debug_assertions))]
+    pub(crate) fn same_as(&self, other: &Sheet) -> bool {
+        let cells = |s: &Sheet| -> Vec<(CellRef, Content, String)> {
+            s.cells.iter().map(|(c, x)| (*c, x.content.clone(), format!("{:?}", x.value))).collect()
+        };
+        cells(self) == cells(other)
+            && self.dependents == other.dependents
+            && self.range_dependents == other.range_dependents
+            && self.external_dependents == other.external_dependents
+    }
+
     /// Bygg grafen på nytt (etter endringer i oppsettet) og regn om alt.
     pub(crate) fn rebuild(&mut self, external: &dyn Env) -> Vec<CellRef> {
         self.dependents = Arc::default();
@@ -744,5 +783,69 @@ mod tests {
         // Endringen når helt fram.
         sheet.set(cell(0, 0), "2", &EmptyEnv);
         assert_eq!(sheet.value(cell(1, 11)), &Value::Number(4096.0));
+    }
+
+    struct Names;
+
+    impl Env for Names {
+        fn var(&self, name: &str) -> Option<f64> {
+            match name {
+                "ab" => Some(10.0),
+                "a" => Some(1.0),
+                "b" => Some(3.0),
+                "α" => Some(0.5),
+                "P_1" => Some(7.0),
+                _ => None,
+            }
+        }
+        fn call(&self, name: &str, args: &[f64]) -> Option<f64> {
+            (name == "f" || name == "A1").then(|| args[0] * 100.0)
+        }
+    }
+
+    /// E10: et nytt navn tolker bare formlene som kan lese navn på nytt, og arket blir det samme
+    /// som når alle formlene tolkes på nytt: verdier, feil og graf.
+    #[test]
+    fn a_new_name_gives_the_same_sheet_as_a_full_rebuild() {
+        let at = |s: &str| s.parse::<CellRef>().unwrap();
+        let mut sheet = Sheet::new();
+        sheet.set_many(
+            [
+                ("A1", "2"),
+                ("B1", "=ab*A1"),
+                ("B2", "=f(A1)"),
+                ("B3", "=A1+1"),
+                ("B4", "=B1+B3"),
+                ("B5", "=Sum(A1:A3)"),
+                ("B6", "=α*2"),
+                ("B7", "=A1(2)"),
+                ("B8", "=P_1+1"),
+                ("B9", "=q*2"),
+                ("C1", "=B3*2"),
+            ]
+            .map(|(c, s)| (at(c), s)),
+            &Names,
+        );
+        // Før navnene finnes: `ab` er `a·b`, og `q` er et ukjent navn.
+        assert_eq!(sheet.value(at("B1")), &Value::Number(6.0));
+        assert!(matches!(sheet.value(at("B9")), Value::Error(_)));
+        let mut context = ParseContext::new();
+        for name in ["ab", "α", "P_1", "q"] {
+            context.define_variable(name);
+        }
+        context.define_function("f");
+        context.define_function("A1");
+        let mut full = sheet.clone();
+        full.context = Arc::new(context.clone());
+        full.rebuild(&Names);
+        let changed = sheet.set_parse_context(context, &Names);
+        assert!(sheet.same_as(&full));
+        // `ab` er nå navnet, og `q` en variabel uten verdi i appen.
+        assert_eq!(sheet.value(at("B1")), &Value::Number(20.0));
+        assert_eq!(sheet.value(at("B4")), &Value::Number(23.0));
+        assert_eq!(sheet.value(at("B9")), full.value(at("B9")));
+        // Formlene uten navn (og det som bare bygger på dem) ble ikke regnet om.
+        assert!(!changed.contains(&at("B3")) && !changed.contains(&at("C1")), "{changed:?}");
+        assert!(changed.contains(&at("B1")) && changed.contains(&at("B4")));
     }
 }

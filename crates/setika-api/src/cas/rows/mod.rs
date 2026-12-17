@@ -2,14 +2,14 @@
 //! grafikken som et objekt i konstruksjonen. Hver fil eier ett ansvar; kartet står i
 //! `docs/ARCHITECTURE.md` og i `//!`-linjen øverst i filene.
 
-mod above;
-mod compute;
+pub(crate) mod above;
+pub(crate) mod compute;
 mod curve_points;
 mod figure_answer;
 mod figure_notes;
 mod give_rows;
 mod groups;
-mod locals;
+pub(crate) mod locals;
 mod measure;
 mod memo;
 mod object_rows;
@@ -22,7 +22,7 @@ mod reuse;
 mod row;
 mod row_sliders;
 mod run;
-mod source;
+pub(crate) mod source;
 mod surface;
 mod sync;
 
@@ -36,7 +36,9 @@ pub(crate) use give_rows::{
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::Locals;
 pub(crate) use measure::{measured, plane_exact_value, space_circle_exact};
-pub(crate) use memo::{Memo, Stamp, evaluate};
+#[cfg(test)]
+pub(crate) use memo::evaluate;
+pub(crate) use memo::{Memo, Stamp};
 pub(crate) use object_rows::{adopt, defined_names, rename_rows, value_of};
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
@@ -50,6 +52,8 @@ pub(crate) use source::{
     follows_text, graphics_source, graphics_source_over, graphics_sources, same_command,
 };
 pub(crate) use surface::fits_surface;
+#[cfg(test)]
+pub(crate) use sync::REDEFINED;
 pub(crate) use sync::{
     drawable, set_shown, show_on_enter, sync, sync_references, sync_rewritten, withdraw,
 };

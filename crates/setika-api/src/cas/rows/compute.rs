@@ -61,12 +61,14 @@ pub(super) struct Pass {
     pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
     /// Hvilke rader som ble regnet ut (ikke spilt av).
     pub(super) redone: Vec<bool>,
-    /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser.
-    /// `None` når gjetningen om en `holding`-definisjon ble rettet med svaret (da ser
-    /// `locals_before` noe annet enn gjennomgangen).
-    pub(super) seen: Option<(Locals, Locals)>,
+    /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser,
+    /// og den første raden der gjetningen om en `holding`-definisjon ble rettet med svaret (fra
+    /// den raden kan `locals_before` lese `navn(` annerledes enn gjennomgangen).
+    pub(super) seen: Option<(Locals, Locals, Option<usize>)>,
     /// Følgeobjektene til objektet hver rad viser (`Groups::of`).
     pub(super) companions: Vec<Vec<ObjectId>>,
+    /// Navnene radene viser objektet til. En rad som leser et av dem, har det ikke fra figuren.
+    pub(super) shown: BTreeSet<String>,
 }
 
 /// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
@@ -78,6 +80,10 @@ pub(super) fn pass(
     form: AnswerForm,
     reuse: Option<&Reuse>,
 ) -> Option<Pass> {
+    #[cfg(test)]
+    if reuse.is_none() {
+        FULL_ROWS.set(FULL_ROWS.get() + rows.len());
+    }
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
@@ -103,12 +109,19 @@ pub(super) fn pass(
     let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // Objekter radene selv har vist i grafikken; raden er kilden til dem.
     let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
+    let shown: BTreeSet<String> = shown_by_rows.iter().map(|n| (*n).to_owned()).collect();
+    // Et navn en rad har sluttet eller begynt å vise, er et annet «fra figuren» for radene som
+    // leser det.
+    if let Some(r) = reuse {
+        dirty.extend(r.last.shown.symmetric_difference(&shown).cloned());
+    }
     let mut listed_points = BTreeSet::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
     let mut before_last = None;
-    let mut corrected = false;
+    // Den første raden der gjetningen ble rettet ([`Pass::seen`]).
+    let mut corrected_from = None;
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         if row == rows.len() {
@@ -154,7 +167,9 @@ pub(super) fn pass(
             // Raden leser ingenting som er endret: svaret og det den gir radene under, er det
             // samme som sist.
             let trace = &r.last.traces[index];
-            corrected |= trace.corrected;
+            if trace.corrected {
+                corrected_from.get_or_insert(row);
+            }
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
                 if let Some(d) = &trace.parameterized {
@@ -260,6 +275,8 @@ pub(super) fn pass(
                 };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let full = substitute(&asked, |i| {
+                    #[cfg(test)]
+                    ANSWERS_READ.set(ANSWERS_READ.get() + 1);
                     traces.get(i)?.counted.as_ref().or_else(|| results.get(i)?.as_ref())
                 });
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
@@ -476,7 +493,9 @@ pub(super) fn pass(
             row_corrected = *holds;
             *holds = false;
         }
-        corrected |= row_corrected;
+        if row_corrected {
+            corrected_from.get_or_insert(row);
+        }
         locals.pass(
             row,
             passed
@@ -497,8 +516,8 @@ pub(super) fn pass(
                 // på nytt.
                 let above = before_last
                     .as_ref()
-                    .filter(|_| row == rows.len() && !corrected)
-                    .map(|before: &Locals| (before, &locals));
+                    .filter(|_| row == rows.len())
+                    .map(|before: &Locals| (before, &locals, corrected_from));
                 wanted_sliders(c, rows, row, &locals, above, &mut trial)
             }
             false => None,
@@ -607,12 +626,27 @@ pub(super) fn pass(
             // Raden er regnet ut på nytt. Gir den radene under noe annet enn navnene, numrene og
             // punktene den ga sist, kan de ikke brukes om igjen.
             // Under den nederste raden er det ingen.
-            if index + 1 < rows.len()
+            if r.last.inserted.contains(&index) {
+                // En rad som er satt inn, gir radene under det den skriver og definerer; punktene
+                // den nevner først, ville flyttet dem fra radene under.
+                if !trace.listed.is_empty() {
+                    return None;
+                }
+                // Ordene som er navn: et kommandonavn (`Strekning`) betyr det samme som før.
+                dirty.extend(
+                    words(&saved.input)
+                        .into_iter()
+                        .filter(|w| locals.contains_key(w) || c.find(w).is_some()),
+                );
+            } else if index + 1 < rows.len()
                 && r.last.traces.get(index).is_some_and(|before| !before.same_for_others(&trace))
             {
                 return None;
             }
             if let Some((name, ..)) = &passed {
+                dirty.insert(name.clone());
+            }
+            if let Some((name, ..)) = r.last.traces.get(index).and_then(|t| t.passed.as_ref()) {
                 dirty.insert(name.clone());
             }
         }
@@ -684,10 +718,20 @@ pub(super) fn pass(
         });
     }
     let owned = locals.owned.clone();
-    let seen = before_last.filter(|_| !corrected).map(|before| (before, locals));
+    let seen = before_last.map(|before| (before, locals, corrected_from));
     let companions =
         rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect();
-    Some(Pass { seen, companions, dtos: out, results, figure_definitions, owned, redone, traces })
+    Some(Pass {
+        seen,
+        companions,
+        shown,
+        dtos: out,
+        results,
+        figure_definitions,
+        owned,
+        redone,
+        traces,
+    })
 }
 
 /// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
@@ -798,3 +842,13 @@ fn solved_again(asked: &Expr, traces: &[Trace]) -> Option<Expr> {
     });
     Some(Expr::call(solve.clone(), std::iter::once(inserted).chain(rest.iter().cloned()).collect()))
 }
+
+// Svarene radene over slo opp for `$n`, så en test kan se at en rad ikke kopierer alle svarene
+// over seg (ytelse.md, post 1).
+#[cfg(test)]
+thread_local!(pub(crate) static ANSWERS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+// Radene som ble regnet ut i gjennomganger uten gjenbruk, så en test kan se at en endring ikke
+// regner ut alle.
+#[cfg(test)]
+thread_local!(pub(crate) static FULL_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });

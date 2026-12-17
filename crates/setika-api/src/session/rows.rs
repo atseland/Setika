@@ -35,8 +35,13 @@ impl Session {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
         let above = self.above();
-        let locals =
-            crate::cas::rows::locals_for(above.as_deref(), &rows, rows.len() + 1, construction);
+        let locals = crate::cas::rows::locals_for(
+            above.as_deref(),
+            &rows,
+            rows.len() + 1,
+            construction,
+            text,
+        );
         crate::cas::rows::edit_latex(text, locals.context())
     }
 
@@ -50,7 +55,7 @@ impl Session {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
         let above = self.above();
-        let locals = crate::cas::rows::locals_for(above.as_deref(), &rows, row, construction);
+        let locals = crate::cas::rows::locals_for(above.as_deref(), &rows, row, construction, text);
         crate::cas::rows::parse_input(text, locals.context())
     }
 
@@ -121,8 +126,13 @@ impl Session {
             return Ok(());
         }
         let above = self.above();
-        let locals =
-            crate::cas::rows::locals_for(above.as_deref(), rows, row, &self.surface.construction);
+        let locals = crate::cas::rows::locals_for(
+            above.as_deref(),
+            rows,
+            row,
+            &self.surface.construction,
+            &saved.input,
+        );
         crate::cas::rows::parse_row(saved, row, &self.surface.construction, &locals)
             .map(drop)
             .map_err(|e| row_failure(&saved.input, e))
@@ -339,7 +349,7 @@ impl Session {
                 // «Lag glidere» gir raden egne glidere (G1); ingen andre rader ser dem.
                 (true, Sliders::Create) => {
                     let names = crate::cas::rows::undefined_in(&mut c.clone(), rows, row, None);
-                    crate::cas::rows::make_sliders(c, rows, row, &names)?;
+                    crate::cas::rows::make_sliders(c, rows, row, &names, None)?;
                 }
                 _ => crate::cas::rows::set_shown(c, rows, row, shown, None)?,
             }
@@ -451,15 +461,10 @@ impl Session {
     pub fn cas_move_to_space(&mut self, row: usize) -> Result<(), Message> {
         let moving = self.on_plane(|s| {
             s.end_gesture();
-            // Tilbudet sjekkes mot en ny utregning av alle radene, ikke mot de huskede: flyttingen
-            // stoler bare på det (Codex F3).
-            let _format = s.format_scope();
-            let rows = crate::cas::rows::evaluate(
-                &document::rows(&s.surface.construction),
-                &s.surface.construction,
-                &s.cas,
-                s.frame.settings.answer_form,
-            );
+            // Tilbudet er det eleven så (Codex F3). De huskede radene er de samme som en ny
+            // utregning av alle (debug-bygg sammenligner hver gjennomgang med en full), så
+            // flyttingen regner ikke ut alle radene på nytt (E10).
+            let rows = s.cas_rows();
             let found = row.checked_sub(1).and_then(|i| rows.get(i))?;
             (found.offer == Some(crate::RowOfferDto::MoveToSpace)).then(|| {
                 let saved = document::rows(&s.surface.construction).swap_remove(row - 1);
