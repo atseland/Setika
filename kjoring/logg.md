@@ -319,3 +319,10 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 - Main: contract uten diff, nextest setika-api, -geo, -sheet 1937 ok.
 - Y4 med stedfortrederens to vilkår holder (Dice med flytting, frø 40–1040; `same_as_full` i debug, som e2e, smoke og e2e:app bygger).
 - E10 skrevet om til resten; godkjenning bedt om hos stedfortrederen. `docs/ytelse.md:934` (`cas.usage` på `Ekstremalpunkt(f, 1, -20, 20)`) rettes når rest2 er flettet.
+
+## 2026-12-17 10:00 PL: stedfortrederen om E10, måling av draing
+- Stedfortrederen godtok den første raden etter en endring midt i (100–116 ms) og `is_stale_point`, men ikke øyeblikksbilder under draing før de er målt.
+- PL målte (`bench_dokument`, release, last ca. 19): draing av punkt, motorsteg 8,5 ms median; `ui_snapshot` med merker 78 ms median, 113 p95; hel runde 88 / 129 ms. Glidertrekk: motorsteg 11 / 17 ms, hel runde 98 / 149 ms. Over målet (16–33 ms), så sporet `draing` er startet.
+
+## 2026-12-17 10:18 PL: eierskap for draing
+- Profilen til draing: `ui_snapshot` under draing er 76 % `Session::rows_of` (radgjennomgangen 37 %, `name_rows` 28 %, kloning rundt `Memo::get` ca. 10 %) og 18 % `object::dto_with`; JSON og sammenligning ca. 5 % (årsaken i docs stemte ikke). draing får gjenbruksgrenen i `pass` og oppsettet før løkka i `compute.rs` (resten er rest2s), `name_rows` og `is_stale_point` i `names.rs`, `object.rs` og `cas/engine.rs`. vektor får tilbake `curve_points.rs` og `round_parameter` i `object_rows.rs`. PLs valg.
