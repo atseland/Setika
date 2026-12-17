@@ -64,6 +64,28 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
   kjørekøen, så Stopp virker: runneren sender `cancel`, avslutter kjøringen som stoppet med en gang og
   lar lastingen gå ferdig; koden kjøres ikke. Pakker som ikke er med, gir en vanlig
   `ModuleNotFoundError`; låsefila inneholder bare pakkene som følger med.
+- **Oppvarming av matplotlib:** når matplotlib er lastet, og før scipy, kjører workeren
+  `warm_matplotlib()` i `skolepy.py` i kjørekøen: `import matplotlib.pyplot`, backenden settes opp,
+  og en figur med tekst tegnes til PNG (samme oppløsning som `show()`) og gjennom beskrivelsen, «Send
+  til grafikk»-dataene og Lettlest-oppsettet. Figuren lukkes uten å sendes, utskrift og advarsler
+  forkastes, og `rcdefaults()` kjøres. En kjøring som kommer imens, står i køen og venter. Har en
+  kjøring alt importert pyplot, hoppes oppvarmingen over. Når den er ferdig, sender workeren `warmed`
+  (panelet: `data-warmed="true"`). Stopp under oppvarmingen: avbruddet skrives på nytt hvert 100 ms
+  og treffer elevkoden når den starter; varer oppvarmingen over 2 s (ikke sett), startes workeren på
+  nytt som ved annen kode som ikke svarer. Målt i Chromium (e2e-harnessen, eksempelprogrammet, fra
+  Kjør til input() spør, fem kjøringer, median, 2026-12-17):
+
+  | | før | etter |
+  | --- | --- | --- |
+  | Første kjøring, alle pakker lastet | 822 ms | 110 ms |
+  | Kjør straks Python er klar | 811 ms | 810 ms |
+- **Brukt tid:** «Ferdig på» og den løpende tellingen regner bare tiden programmet selv bruker;
+  tiden det venter på svar fra eleven (input()) trekkes fra, og tellingen står stille imens.
+- **Adressen:** settet ligger under `pyodide/<nøkkel>/`, der nøkkelen er de 16 første tegnene i en
+  sha256 av låsefila og kjernefilene etter py-compile. `ui/public/pyodide/<nøkkel>` er en symlenke
+  til mellomlageret, `vite build` kopierer den til `dist/pyodide/<nøkkel>/` (og `dist-web`), og appen
+  bygges med nøkkelen (`ui/vite.config.ts`, `ui/src/python/pyodideUrl.ts`). Nytt innhold gir ny
+  adresse, så webserveren kan hurtigbufre filene for alltid (se webapp.md).
 - **Forhåndskompilert til .pyc:** `ui/scripts/fetch-pyodide.mjs` kjører `precompile.py` med
   pyodide-build 0.39.4 via `uv run` og Python 3.14. Resultatet skrives i en egen mappe slik
   at Windows kan holde inndatafilene åpne under kompileringen.
