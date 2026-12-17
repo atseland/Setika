@@ -9,6 +9,7 @@ import { cancelCalculation, call } from "../backend/transport";
 import probe from "../python/sandbox_probe.py?raw";
 import { itemAt } from "../shared/arrays";
 import { type FigureData, PythonRunner } from "../python/runner";
+import { PYODIDE_URL } from "../python/pyodideUrl";
 import type { ObjectDto } from "../generated/dto";
 
 interface Check {
@@ -44,7 +45,7 @@ let figures = 0;
 /** Dataene i den siste figuren, slik «Send til grafikk» får dem. */
 let figureData: FigureData | null = null;
 let answerWith = "";
-const runner: PythonRunner = new PythonRunner(new URL("pyodide/", document.baseURI).href, {
+const runner: PythonRunner = new PythonRunner(PYODIDE_URL, {
   output: (_stream, text) => (stdout += text),
   figure: (_png, _width, _height, _description, data) => {
     figures++;
@@ -157,7 +158,7 @@ async function platform() {
 async function python() {
   await check("Pyodide starter", async () => {
     await runner.start();
-    return `Python ${runner.python}`;
+    return `Python ${runner.python} fra ${new URL(PYODIDE_URL).pathname}`;
   });
   await check("pandas uten nett", async () => {
     await run("import pandas as pd\nprint(pd.DataFrame({'x':[3,9]}).x.sum())");

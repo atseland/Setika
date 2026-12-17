@@ -1,5 +1,6 @@
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import solid from "@solidjs/vite-plugin";
+import { pyodideKey } from "./scripts/pyodide-dir.mjs";
 
 // Python-delappen bruker delt minne (input() og Stopp), som krever at siden er
 // cross-origin-isolert. Appen (tauri.conf.json) og e2e-testserveren sender de samme headerne.
@@ -13,6 +14,9 @@ const isolation = {
 export default defineConfig(({ mode }) => ({
   base: mode === "web" ? "./" : "/",
   plugins: [solid()],
+  // Pyodide ligger under `pyodide/<nøkkel>/`, der nøkkelen følger innholdet (scripts/fetch-pyodide.mjs),
+  // så filene kan hurtigbufres for alltid. Enhetstestene (vitest) trenger ikke settet.
+  define: { __PYODIDE_KEY__: JSON.stringify(requirePyodideKey(mode)) },
   clearScreen: false,
   // Porten må stemme med devUrl i src-tauri/tauri.conf.json.
   server: {
@@ -35,3 +39,10 @@ export default defineConfig(({ mode }) => ({
   preview: { headers: isolation },
   worker: { format: "es" },
 }));
+
+function requirePyodideKey(mode: string): string {
+  const key = pyodideKey();
+  if (key !== null) return key;
+  if (mode === "test") return "";
+  throw new Error("Fant ikke Pyodide i public/pyodide/. Kjør `pnpm pyodide` først.");
+}

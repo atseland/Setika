@@ -2,15 +2,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { loadPyodide } from "pyodide";
 
 import { help, needsBrowser, programs } from "../e2e/python-examples.mjs";
+import { pyodideDir } from "./pyodide-dir.mjs";
 let py;
 const errors = [];
 const output = [];
 before(async () => {
-  const indexURL = fileURLToPath(new URL("../public/pyodide/", import.meta.url));
+  const indexURL = pyodideDir();
   py = await loadPyodide({
     indexURL,
     stderr: (line) => errors.push(line),

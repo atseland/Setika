@@ -36,6 +36,47 @@ test("numpy, matplotlib og scipy lastes i bakgrunnen uten at noen trykker Kjør"
   assert.equal(app.errors.length, 0);
 });
 
+test("oppvarmingen av matplotlib synes ikke og lekker ikke inn i elevens kjøring", async () => {
+  await app.page.locator('.python-panel[data-warmed="true"]').waitFor({ timeout: 120_000 });
+  await app.setCode(
+    'import matplotlib\nimport matplotlib.pyplot as plt\nprint("figurer", plt.get_fignums())\nprint("rc", matplotlib.rcParams["lines.linewidth"] == matplotlib.rcParamsDefault["lines.linewidth"])',
+  );
+  await app.run();
+  await app.finished();
+  const text = await app.output().innerText();
+  assert.match(text, /figurer \[\]/);
+  assert.match(text, /rc True/);
+  assert.equal(await app.output().locator(".python-figure").count(), 0);
+  assert.equal(app.errors.length, 0);
+});
+
+test("en kjøring som kommer mens matplotlib varmes opp, venter og kan stoppes", async () => {
+  await app.page.reload();
+  await app.idle();
+  await app.app("Python");
+  await app.ready();
+  await app.setCode('import sys\nprint("start")\nwhile True:\n    pass');
+  // Kjør så snart matplotlib er lastet: oppvarmingen går da i workeren, og kjøringen står bak den.
+  await app.page.waitForFunction(
+    () =>
+      document.querySelector(".python-panel")?.dataset.packages?.split(",").includes("matplotlib"),
+    null,
+    { timeout: 120_000 },
+  );
+  await app.run();
+  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
+  await app.finished();
+  assert.equal(await app.panel().getAttribute("data-phase"), "stopped");
+  await app.page.locator('.python-panel[data-warmed="true"]').waitFor({ timeout: 120_000 });
+  await app.setCode(
+    'import matplotlib.pyplot as plt\nplt.plot([1, 2], [1, 4])\nplt.show()\nprint("etter")',
+  );
+  await app.run();
+  await app.finished();
+  assert.match(await app.output().innerText(), /etter/);
+  assert.equal(await app.output().locator(".python-figure").count(), 1);
+});
+
 test("Kjør før pakken er lastet viser «Laster scipy …» og gir så riktig resultat", async () => {
   await slowScipy();
   await app.setCode(

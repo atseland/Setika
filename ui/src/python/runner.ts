@@ -48,6 +48,8 @@ export interface RunnerEvents {
   loading(packages: string[]): void;
   /** Pakkene som er lastet (bakgrunnslastingen og kjøringene legger til). */
   packages(loaded: string[]): void;
+  /** matplotlib er varmet opp i bakgrunnen; første plott går raskere etter dette. */
+  warmed(): void;
   /** Hvor langt workeren har kommet under oppstarten (feilsøking). */
   debug(text: string): void;
 }
@@ -123,6 +125,8 @@ export class PythonRunner {
           this.events.debug?.(message.text);
         } else if (message.type === "packages") {
           this.events.packages?.(message.loaded);
+        } else if (message.type === "warmed") {
+          this.events.warmed?.();
         } else if (message.type === "fatal") {
           this.setState("failed");
           reject(new Error(message.message));

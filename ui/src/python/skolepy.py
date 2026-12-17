@@ -64,6 +64,44 @@ def _reset_matplotlib():
         matplotlib.rcdefaults()
 
 
+def warm_matplotlib():
+    """Gjør det første kjøring med matplotlib ellers betaler for: importere pyplot, sette opp
+    backenden og tegne en figur med tekst (skrifter, PNG, beskrivelsen og Lettlest-oppsettet).
+    Figuren kastes og sendes aldri; utskrift og advarsler underveis forkastes. Gjør ingenting når
+    en kjøring allerede har importert pyplot."""
+    if "matplotlib.pyplot" in sys.modules:
+        return
+    import io
+
+    saved = sys.stdout, sys.stderr
+    sys.stdout = sys.stderr = io.StringIO()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            import matplotlib.pyplot as plt
+            import _skolepy_mpl
+
+            try:
+                figure, ax = plt.subplots()
+                ax.plot([0, 1, 2], [0, 1, 4], label="y")
+                ax.scatter([1], [1])
+                ax.set_title("x")
+                ax.set_xlabel("x")
+                ax.set_ylabel("y")
+                ax.legend()
+                figure.savefig(io.BytesIO(), format="png", dpi=figure.dpi * _skolepy_mpl.SCALE)
+                _skolepy_mpl.describe(figure)
+                _skolepy_mpl.data(figure)
+                _skolepy_mpl.layout(figure)
+            finally:
+                plt.close("all")
+                import matplotlib
+
+                matplotlib.rcdefaults()
+    finally:
+        sys.stdout, sys.stderr = saved
+
+
 def _flush_figures(safe=False):
     """Send det som er tegnet. Med `safe` svelges feil, fordi en feil allerede er på vei ut."""
     if _turtle():

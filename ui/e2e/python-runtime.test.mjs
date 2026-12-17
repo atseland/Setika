@@ -48,6 +48,20 @@ test("input() venter på svar fra eleven", async () => {
   assert.match(text, /Hva heter du\?\s*\n\s*Ada\s*\n+\s*Hei, Ada/);
 });
 
+test("«Ferdig på» regner ikke med tiden programmet venter på svar", async () => {
+  await app.setCode('navn = input("Navn: ")\nprint("Hei,", navn)');
+  await app.run();
+  const field = app.page.getByRole("textbox", { name: "Navn:" });
+  await field.waitFor();
+  await new Promise((done) => setTimeout(done, 2500));
+  await field.fill("Ada");
+  await field.press("Enter");
+  await app.finished();
+  const took = (await app.output().innerText()).match(/Ferdig på ([\d,.]+) s/);
+  assert.ok(took, "fant ikke «Ferdig på»");
+  assert.ok(Number(took[1].replace(",", ".")) < 1, `Ferdig på ${took[1]} s`);
+});
+
 test("Stopp avbryter en uendelig løkke uten å starte Python på nytt", async () => {
   // Et merke på sys-modulen overlever bare hvis det er samme Python-tolk etter Stopp.
   await app.setCode('import sys\nsys._skolepy_merke = 123\nprint("start")\nwhile True:\n    pass');

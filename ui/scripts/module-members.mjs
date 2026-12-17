@@ -2,14 +2,15 @@
 // editoren kan foreslå `np.linspace` etter `np.lin`. Fila sjekkes inn og lages på nytt bare når
 // Pyodide eller pakkene oppgraderes (`pnpm members`).
 //
-// Pyodide kjøres i Node fra public/pyodide/ (lages av `pnpm pyodide`), så ingenting hentes fra nett.
+// Pyodide kjøres i Node fra public/pyodide/<nøkkel>/ (lages av `pnpm pyodide`), så ingenting hentes fra nett.
 // Navnene sorteres og deles i function, class, module og constant. Utelatt: navn med _ foran,
 // moduler som bare er importert inn (typing, numpy i pyplot …), gamle mellomledd uten docstring, navn som er merket som foreldet,
 // og navn som peker inn i en annen pakke enn modulen selv (pyplot sin `Figure` er med, `cycler` ikke).
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadPyodide } from "pyodide";
+import { pyodideDir } from "./pyodide-dir.mjs";
 
 /** Modulene editoren kjenner. Undermoduler (numpy.random) får egne lister. */
 export const MODULES = [
@@ -34,13 +35,8 @@ const SKIP = {
 };
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const indexURL = join(ui, "public", "pyodide") + "/";
+const indexURL = pyodideDir();
 const out = join(ui, "src", "components", "python", "pythonMembers.json");
-
-if (!existsSync(join(indexURL, "pyodide-lock.json"))) {
-  console.error("Fant ikke public/pyodide/. Kjør `pnpm pyodide` først.");
-  process.exit(1);
-}
 
 const pyodide = await loadPyodide({ indexURL, stdout: () => {}, stderr: () => {} });
 await pyodide.loadPackage(["numpy", "matplotlib", "scipy", "pandas"], {

@@ -152,6 +152,8 @@ export type FromWorker =
   | { type: "ready"; python: string }
   /** Pakkene som er lastet nå (bakgrunnslastingen og kjøringene legger til). */
   | { type: "packages"; loaded: string[] }
+  /** matplotlib er varmet opp i bakgrunnen (pyplot importert, én figur tegnet og kastet). */
+  | { type: "warmed" }
   | { type: "debug"; text: string }
   | { type: "fatal"; message: string }
   /** Kjøringen venter på disse pakkene; tom liste når ventingen er over. */

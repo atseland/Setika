@@ -40,6 +40,7 @@ declare const self: {
 
 let pyodide: PyodideAPI;
 let runPy: (code: string, modules: string[]) => string;
+let warmMatplotlib: () => void;
 /** Samme mappe som WORKDIR i skolepy.py. */
 const WORKDIR = "/home/pyodide/skolepy";
 /** Tekstfiler programmet skriver, vises i editoren opp til denne størrelsen. */
@@ -152,7 +153,9 @@ async function init(baseUrl: string, buffers: SharedBuffers | null) {
   // Vår turtle ligger først i sys.path og erstatter standardmodulen, som trenger tkinter.
   pyodide.FS.writeFile("/skolepy/turtle.py", skolepyTurtle);
   pyodide.runPython("import sys; sys.path.insert(0, '/skolepy'); import _skolepy");
-  runPy = pyodide.pyimport("_skolepy").run;
+  const skolepyModule = pyodide.pyimport("_skolepy");
+  runPy = skolepyModule.run;
+  warmMatplotlib = skolepyModule.warm_matplotlib;
   // Etter dette er alt lastet; fra nå av kan elevkode kjøre.
   lockDown();
   post({ type: "ready", python: pyodide.runPython("import sys; sys.version.split()[0]") });
@@ -185,8 +188,28 @@ async function preload() {
       await ensure(name);
     } catch (error) {
       debug(`bakgrunnslasting av ${name} feilet: ${String(error)}`);
+      continue;
     }
+    if (name === "matplotlib") await warm();
   }
+}
+
+/**
+ * Gjør det første `import matplotlib.pyplot` og den første figuren koster, før eleven trykker Kjør
+ * (målt i docs/python-kjoring.md). Går i kjørekøen, så en kjøring som kommer imens, venter på den.
+ * Ingenting synes for eleven: figuren kastes i Python, og utskriften forkastes.
+ */
+async function warm() {
+  const step = queue.then(() => {
+    try {
+      warmMatplotlib();
+    } catch (error) {
+      debug(`oppvarming av matplotlib feilet: ${String(error)}`);
+    }
+    post({ type: "warmed" });
+  });
+  queue = step.catch(() => undefined);
+  await step;
 }
 
 /** Last pakkene koden importerer, hvis de er med i appen. Ukjente moduler feiler i Python. */

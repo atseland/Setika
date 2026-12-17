@@ -54,10 +54,9 @@ import PythonSplitter from "./PythonSplitter";
 import { settings } from "./pythonSettings";
 import { sheetImage } from "../../python/sheetImage";
 import { TurtleScene } from "../../python/turtleScene";
+import { PYODIDE_URL } from "../../python/pyodideUrl";
 import { turtleText } from "./PythonTurtle";
 
-/** Pyodide og pakkene ligger ved siden av appen (se scripts/fetch-pyodide.mjs). */
-const PYODIDE_URL = new URL("pyodide/", document.baseURI).href;
 /** Etter så lenge vises brukt tid, og etter LONG_RUN_S et rolig hint om Stopp. */
 const SHOW_TIME_S = 2;
 const LONG_RUN_S = 30;
@@ -79,6 +78,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [loading, setLoading] = createSignal<string[] | null>(null);
   /** Pakkene Python har lastet (bakgrunnen og kjøringene); testene og feilsøking leser dem. */
   const [packages, setPackages] = createSignal<string[]>([]);
+  /** matplotlib er varmet opp i bakgrunnen (testene og målingene venter på det). */
+  const [warmed, setWarmed] = createSignal(false);
   /** Figuren eleven vil sende til grafikk, mens dialogen er åpen. */
   const [sending, setSending] = createSignal<{ n: number; data: FigureData } | null>(null);
   const [elapsed, setElapsed] = createSignal(0);
@@ -140,6 +141,15 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let generation = 0;
   const codeSide = createUniqueId();
   let clock: ReturnType<typeof setInterval> | undefined;
+  /** Tiden kjøringen som pågår har ventet på svar fra eleven (input()), i ms, og når ventingen
+   * som pågår begynte. Den regnes ikke med i «Ferdig på» og den løpende tellingen. */
+  let waited = 0;
+  let waitingSince: number | null = null;
+  const endWait = () => {
+    if (waitingSince === null) return;
+    waited += performance.now() - waitingSince;
+    waitingSince = null;
+  };
   let figures = 0;
   let lines = 0;
   let answered = false;
@@ -149,11 +159,16 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const runner = new PythonRunner(PYODIDE_URL, {
     state(next) {
       if (next === "running") {
+        endWait();
         setQueued(false);
         setPhase("running");
-      } else if (next === "waiting") setWaitingFor(output.lastLine());
-      else if (next === "starting" && !queued()) setPhase("preparing");
-      else if (next === "ready" && phase() === "preparing" && !queued()) setPhase("ready");
+      } else if (next === "waiting") {
+        waitingSince = performance.now();
+        setWaitingFor(output.lastLine());
+      } else if (next === "starting") {
+        setWarmed(false);
+        if (!queued()) setPhase("preparing");
+      } else if (next === "ready" && phase() === "preparing" && !queued()) setPhase("ready");
       else if (next === "failed") setPhase("failed");
     },
     output(stream, text) {
@@ -196,6 +211,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         announcer.say(t("python.phase.loading", { packages: waiting.join(", ") }));
     },
     packages: setPackages,
+    warmed: () => setWarmed(true),
   });
 
   onSettled(() => {
@@ -297,9 +313,18 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     figures = 0;
     lines = 0;
     const started = performance.now();
+    waited = 0;
+    waitingSince = null;
+    /** Sekunder programmet selv har brukt, uten tiden det har ventet på svar fra eleven. */
+    const busyFor = () =>
+      (performance.now() -
+        started -
+        waited -
+        (waitingSince === null ? 0 : performance.now() - waitingSince)) /
+      1000;
     setElapsed(0);
     clearInterval(clock);
-    clock = setInterval(() => setElapsed(Math.floor((performance.now() - started) / 1000)), 1000);
+    clock = setInterval(() => setElapsed(Math.floor(busyFor())), 1000);
     if (runner.state === "starting") setQueued(true);
     else setPhase("running");
     announcer.say(t("python.say.running"));
@@ -313,7 +338,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     setQueued(false);
     setLoading(null);
     setWaitingFor(null);
-    const took = (performance.now() - started) / 1000;
+    // Stopp mens programmet ventet på svar, avslutter uten å gå via «running».
+    endWait();
+    const took = busyFor();
     setFinishedIn(took);
     setStoppedAt(result.stoppedAt);
     if (result.error) {
@@ -765,6 +792,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       data-subtask={letter()}
       data-outdated={runState().outdated ? "" : undefined}
       data-packages={packages().join(",")}
+      data-warmed={warmed() ? "true" : "false"}
       data-layout={settings.layout()}
       data-full={full() ? "" : undefined}
       style={{

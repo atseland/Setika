@@ -3,9 +3,9 @@
 // Kjernen kommer fra npm-pakken `pyodide`. Pakkene (numpy, matplotlib, scipy og det de trenger)
 // lastes ned én gang fra Pyodides CDN og kontrolleres mot sjekksummen i pyodide-lock.json.
 // Det ferdige settet (ca. 40 MB) settes sammen i et mellomlager utenfor arbeidstreet, som alle
-// arbeidstrær deler, og `ui/public/pyodide` er en symlenke dit. `vite build` kopierer innholdet
-// (ikke lenka) inn i `dist/pyodide`, så Tauri-bygget får filene med, og `vite dev` leser dem
-// gjennom lenka.
+// arbeidstrær deler, og `ui/public/pyodide/<nøkkel>` er en symlenke dit (nøkkelen: se nederst).
+// `vite build` kopierer innholdet (ikke lenka) inn i `dist/pyodide/<nøkkel>`, så Tauri-bygget og
+// webbygget får filene med, og `vite dev` leser dem gjennom lenka.
 //
 // Mellomlageret: `$SETIKA_PYODIDE_CACHE` hvis satt, ellers `$XDG_CACHE_HOME/setika/pyodide`,
 // ellers `~/Library/Caches/setika/pyodide` (macOS) eller `~/.cache/setika/pyodide`. Én
@@ -29,10 +29,12 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   readlinkSync,
   renameSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, platform } from "node:os";
@@ -174,15 +176,36 @@ async function assemble() {
 
 if (!(existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp)) await assemble();
 
-// ui/public/pyodide skal peke på det ferdige settet.
-let current;
-try {
-  current = lstatSync(link).isSymbolicLink() ? readlinkSync(link) : null;
-} catch {
-  current = undefined;
+// ui/public/pyodide/<nøkkel> skal peke på det ferdige settet. Nøkkelen er en kort sjekksum av
+// filene slik appen får dem (etter py-compile): låsefila, som har sjekksummen til hvert hjul, og
+// kjernefilene. Samme innhold gir samme adresse, så nettleseren kan holde filene for alltid
+// (docs/webapp.md); nytt innhold gir ny adresse. Appen bygges med nøkkelen (vite.config.ts).
+const hash = createHash("sha256");
+for (const file of ["pyodide-lock.json", ...CORE_FILES]) {
+  hash.update(file);
+  hash.update(readFileSync(join(site, file)));
 }
-if (current !== site) {
-  rmSync(link, { recursive: true, force: true });
-  mkdirSync(dirname(link), { recursive: true });
-  symlinkSync(site, link, "dir");
+const key = hash.digest("hex").slice(0, 16);
+
+// Lenker fjernes med unlinkSync, aldri rekursivt gjennom lenka: da ville mellomlageret som andre
+// arbeidstrær bruker, blitt slettet.
+const removeEntry = (path) => {
+  if (lstatSync(path).isSymbolicLink()) unlinkSync(path);
+  else rmSync(path, { recursive: true, force: true });
+};
+if (isLink(link) || (existsSync(link) && !lstatSync(link).isDirectory())) removeEntry(link);
+mkdirSync(link, { recursive: true });
+for (const name of readdirSync(link)) if (name !== key) removeEntry(join(link, name));
+const target = join(link, key);
+if (!(isLink(target) && readlinkSync(target) === site)) {
+  if (existsSync(target) || isLink(target)) removeEntry(target);
+  symlinkSync(site, target, "dir");
+}
+
+function isLink(path) {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
