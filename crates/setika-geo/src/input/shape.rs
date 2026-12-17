@@ -16,6 +16,46 @@ impl Construction {
         self.objects().map(|o| o.name.clone()).chain(self.reserved_names().cloned()).collect()
     }
 
+    /// Navnet på en funksjon uten navn i uttrykket: det den har ved redigering (`keep`), ellers
+    /// neste ledige.
+    fn function_name(&self, value: &Expr, keep: Option<&str>) -> String {
+        keep.map_or_else(
+            || {
+                let mut taken = self.taken_names();
+                taken.extend(value.free_symbols());
+                // `f` er ikke ledig når `f'` er noe annet enn den deriverte av den (D335).
+                auto_name(ObjectKind::Function, |n| {
+                    taken.contains(n) || self.primed_in_use(n).is_some()
+                })
+            },
+            str::to_owned,
+        )
+    }
+
+    /// Den deriverte av funksjonen `f` heter `f'` (D335): `f'(x)`, `f'` og `Deriver(f)` gir navnet
+    /// `f'` når det er ledig (eller er objektets eget, `keep`), og `f'(x)` skrives om til
+    /// `Deriver(f)`, så objektet følger `f` uten å vise til seg selv. `None` når `f` ikke er en
+    /// funksjon av variabelen i kallet.
+    fn derived(&self, value: &Expr, keep: Option<&str>) -> Option<(String, Expr)> {
+        let (name, derivative) = symbolic::derivative_form(value)?;
+        let base = self.find(name.trim_end_matches('\'')).and_then(|id| self.get(id))?;
+        let Some(Expr::Assign { params: Some(params), .. }) = base.definition.expr() else {
+            return None;
+        };
+        let variable = match value {
+            Expr::Call { name, args } if name.ends_with('\'') => match args.as_slice() {
+                [Expr::Symbol(x)] => Some(x),
+                _ => None,
+            },
+            _ => None,
+        };
+        let fits = base.kind == ObjectKind::Function
+            && params.len() == 1
+            && variable.is_none_or(|x| *x == params[0]);
+        let free = keep == Some(name.as_str()) || !self.taken_names().contains(&name);
+        (fits && free && is_valid_name(&name)).then_some((name, derivative))
+    }
+
     /// Gi uttrykk uten funksjonshode den formen de lagres i: `x^2` blir `f(x) = x^2`.
     fn shape_input(&self, expr: Expr, keep: Option<&str>) -> Parsed {
         let (name, value) = match expr {
@@ -36,11 +76,11 @@ impl Construction {
         if structural || !lists::uses_x(&value) {
             return Parsed { name, expr: value };
         }
-        let name = name.or_else(|| keep.map(str::to_owned)).unwrap_or_else(|| {
-            let mut taken = self.taken_names();
-            taken.extend(value.free_symbols());
-            auto_name(ObjectKind::Function, |n| taken.contains(n))
-        });
+        let (name, value) =
+            match name.map(|n| (n, value.clone())).or_else(|| self.derived(&value, keep)) {
+                Some(found) => found,
+                None => (self.function_name(&value, keep), value),
+            };
         let expr = Expr::assign(name.clone(), Some(vec!["x".to_owned()]), value);
         Parsed { name: Some(name), expr }
     }
@@ -58,6 +98,14 @@ impl Construction {
             Expr::Assign { name, params: None, mut pieces } => (Some(name), pieces.remove(0).value),
             other => (None, other),
         };
+        // Den deriverte av `f` heter `f'` og er `Deriver(f)` også når den er konstant.
+        let (name, value) = match name {
+            Some(name) => (Some(name), value),
+            None => match self.derived(&value, keep) {
+                Some((name, derivative)) => (Some(name), derivative),
+                None => (None, value),
+            },
+        };
         let found = symbolic::scan(&self.state, &value);
         if let Some(e) = found.unknown {
             return Err(e);
@@ -65,13 +113,7 @@ impl Construction {
         let Some(param) = symbolic::result_parameter(&self.state, &value, &found.missing)? else {
             return Ok(Parsed { name, expr: value });
         };
-        let name = name.or_else(|| keep.map(str::to_owned)).unwrap_or_else(|| {
-            let mut taken = self.taken_names();
-            taken.extend(value.free_symbols());
-            symbolic::derivative_name(&value)
-                .filter(|n| is_valid_name(n) && !taken.contains(n))
-                .unwrap_or_else(|| auto_name(ObjectKind::Function, |n| taken.contains(n)))
-        });
+        let name = name.unwrap_or_else(|| self.function_name(&value, keep));
         let expr = Expr::assign(name.clone(), Some(vec![param]), value);
         Ok(Parsed { name: Some(name), expr })
     }

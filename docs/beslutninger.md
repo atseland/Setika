@@ -117,7 +117,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D83 | ? | B23: de manglende kommandoene (Asymptote, Standardform, Typetall, trappesummer m.fl.) skal bygges. | docs/inntasting.md:46 | Navn og skrivemåter er forslag fra implementereren, ikke brukerens |
 | D84 | ? | K2: delt forskrift hører til funksjonsdefinisjonen som definisjonsmengden fra P1, og `Node` i setika-cas endres ikke. | docs/inntasting.md:66-67 | Resten av K2-seksjonen er merket forslag |
 | D85 | ? | Følger: egen kommando `Følge` (U1-form, eksplisitt, rekursiv, endelig; uten valg n ≥ 1); uten `Følge` er `a(n) := …, n >= 1` en vanlig funksjon, og gjetting av følger fra formen (F9) er fjernet. | docs/inntasting.md:95; docs/inntasting.md:101 | Bygd |
-| D335 | 2026-12-17 | T9 (O2): objektnavn kan inneholde `'`, så `f'(x)` i en CAS-rad gir grafen `f'` og ikke `g`. Gjelder også `f''`. Ny navneregel og nytt filformat. | samtalen 2026-12-17; docs/gjenstar.md T9 | ERSTATTER omdøping til `g(x)` |
+| D335 | 2026-12-17 | T9 (O2): objektnavn kan inneholde `'`, så `f'(x)` i en CAS-rad gir grafen `f'` og ikke `g`. Gjelder også `f''`. [kode] `f'` var alt et gyldig navn i navneregelen og filformatet; endringen ligger i navnevalget og vernet av navnet. | samtalen 2026-12-17; docs/gjenstar.md T9 | ERSTATTER omdøping til `g(x)` |
 
 ### Inntasting
 

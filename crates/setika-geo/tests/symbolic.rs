@@ -121,3 +121,59 @@ fn symbolic_objects_survive_export_and_import() {
         assert_eq!(definition(&loaded, named(&loaded, name)), definition(&c, named(&c, name)));
     }
 }
+
+#[test]
+fn a_primed_call_is_the_derivative_named_with_primes() {
+    // D335: `f'(x)` heter `f'` og er `Deriver(f)`, så det ikke viser til seg selv.
+    let mut c = Construction::new();
+    let f = add(&mut c, "f(x) = x^3");
+    let d = add(&mut c, "f'(x)");
+    assert_eq!(definition(&c, d), "f'(x) = Deriver(f)");
+    let dd = add(&mut c, "f''(x)");
+    assert_eq!(definition(&c, dd), "f''(x) = Deriver(f; 2)");
+    assert_eq!(result(&c, dd), "f''(x) = 6*x");
+    let ddd = add(&mut c, "Deriver(f; 3)");
+    assert_eq!(definition(&c, ddd), "f'''(x) = Deriver(f; 3)");
+    // Nytt navn på `f` gir nye navn på de deriverte.
+    c.rename(f, "q").unwrap();
+    assert_eq!(named(&c, "q'"), d);
+    assert_eq!(named(&c, "q''"), dd);
+    // Bare den deriverte kan hete `q'`.
+    let other = add(&mut c, "h(x) = x + 1");
+    assert_eq!(c.rename(other, "q''''"), Err(GeoError::NameInUse("q''''".to_owned())));
+    let expr = c.parse("q''''(x) = 2x").unwrap();
+    assert_eq!(c.input(expr), Err(GeoError::NameInUse("q''''".to_owned())));
+}
+
+#[test]
+fn a_new_name_moves_the_derivatives_in_one_step_or_not_at_all() {
+    let mut c = Construction::new();
+    let f = add(&mut c, "f(x) = x^3");
+    let d = add(&mut c, "f'(x)");
+    let dd = add(&mut c, "f''(x)");
+    // Ett angresteg: `f`, `f'` og `f''` får de gamle navnene tilbake sammen.
+    c.rename(f, "q").unwrap();
+    assert_eq!((named(&c, "q"), named(&c, "q'"), named(&c, "q''")), (f, d, dd));
+    assert!(c.undo());
+    assert_eq!((named(&c, "f"), named(&c, "f'"), named(&c, "f''")), (f, d, dd));
+    // `p''` er et annet objekt: `f` kan ikke hete `p`, og ingenting får nytt navn.
+    let other = add(&mut c, "p''(x) = 2x");
+    assert_eq!(c.rename(f, "p"), Err(GeoError::NameInUse("p''".to_owned())));
+    assert_eq!((named(&c, "f"), named(&c, "f'"), named(&c, "f''")), (f, d, dd));
+    assert_eq!(named(&c, "p''"), other);
+}
+
+#[test]
+fn a_function_cannot_take_a_name_whose_derivative_is_something_else() {
+    // `f'` skrevet før `f`: da kan ingen funksjon hete `f`, ellers ville `f'(2)` vært to ting.
+    let mut c = Construction::new();
+    add(&mut c, "f'(x) = 2x");
+    let expr = c.parse("f(x) = x^3").unwrap();
+    assert_eq!(c.input(expr), Err(GeoError::NameInUse("f'".to_owned())));
+    // Uten navn får funksjonen et annet.
+    let g = add(&mut c, "x^3");
+    assert_eq!(c.get(g).unwrap().name, "g");
+    // Et punkt `A'` hindrer ikke punktet `A`.
+    add(&mut c, "A' = (1, 2)");
+    add(&mut c, "A = (3, 4)");
+}

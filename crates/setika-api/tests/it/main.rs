@@ -36,6 +36,7 @@ mod curve_graphics;
 mod curve_labels;
 mod decimals;
 mod delivery;
+mod derivative_names;
 mod display_noise;
 mod display_order;
 mod document_state;

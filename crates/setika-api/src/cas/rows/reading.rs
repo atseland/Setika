@@ -111,11 +111,17 @@ pub(super) fn statement_of(saved: &Row, expr: &Expr, locals: &Locals) -> Option<
     }
     // En funksjon regnes som definert over bare når en rad definerer den i tekst. Et objekt en
     // rad ga navnet `f` selv (`x^2 - 4` vist i grafen), er ikke noe eleven har definert (H2,
-    // agentens valg).
-    if function && !locals.contains_key(name) {
+    // agentens valg). Grafen `f'` som en rad tegnet, er den deriverte av `f`, som eleven har
+    // definert (D335).
+    let row = locals.defined_or_derived_at(name)?;
+    if function
+        && !locals.contains_key(name)
+        && locals.defined_at(name).is_some()
+        && !locals.is_derived(name)
+    {
         return None;
     }
-    Some(Statement { name: name.clone(), row: locals.defined_at(name)?, function })
+    Some(Statement { name: name.clone(), row, function })
 }
 
 /// Hvorfor en `=`-rad ikke svarer sann eller usann (Q13, brukerens valg 2026-12-09): `=` definerer
