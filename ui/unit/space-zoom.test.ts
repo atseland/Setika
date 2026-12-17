@@ -53,3 +53,30 @@ describe("zoomAt", () => {
     moved.forEach((v, i) => expect(v).toBeCloseTo(before[i], 9));
   });
 });
+
+describe("pan", () => {
+  it("bygger på zoomen før den er tegnet, og flytter med skalaen etter den (E91)", async () => {
+    const { flush } = await import("solid-js");
+    const { pan, zoomAt } = await import("../src/space/motion");
+    const { orbit, restoreOrbit } = await import("../src/space/orbit");
+    const { unitsPerPx } = await import("../src/space/camera");
+    const size = { width: 800, height: 600 };
+    restoreOrbit(HOME);
+    flush();
+    // Visningen er ikke tegnet mellom hendelsene (klyp gir zoom og panorering samtidig).
+    const drawn = unitsPerPx(HOME, size.width, size.height);
+    const view = { viewSize: () => size, unitsPerPx: () => drawn };
+    zoomAt(view as never, 2, [size.width / 2, size.height / 2]);
+    pan(view as never, 100, 0);
+    pan(view as never, 100, 0);
+    flush();
+    const after = orbit();
+    expect(after.half).toBeCloseTo(HOME.half / 2);
+    // To flytt på 100 piksler med skalaen etter zoomen: midten flytter 200 piksler i den skalaen.
+    const units = unitsPerPx(after, size.width, size.height);
+    const { right } = screenAxes(HOME);
+    after.center.forEach((c, i) =>
+      expect(c).toBeCloseTo(HOME.center[i] - right[i] * 200 * units, 9),
+    );
+  });
+});
