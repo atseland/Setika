@@ -153,6 +153,14 @@ Orkestratorens valg:
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).
   - R-c: dras en glider eller et punkt, eller endres en rad, regnes radene under på nytt.
+    Raden til det som dras, skrives med den nye verdien og beholder tegnet eleven skrev: `R = (5, 5)`
+    blir `R = (6, 6)` og `k = 2` blir `k = 3`, mens `R := …` står med `:=` (E115; forslag fra
+    sporet grader 2026-12-17, ikke eierens valg). Draingen endrer ikke hva raden betyr: tolkningen,
+    om glideren er global (B33) og svarene under er de samme som om eleven skrev den nye verdien
+    (`point_on_angle::a_dragged_slider_keeps_its_sign_and_its_meaning`). En vinkel på en sirkel
+    skrives med `°` i begge vinkelenhetene, så et bytte av enhet aldri flytter et punkt eleven har
+    plassert (E114; stedfortrederens forslag 2026-12-17, ikke eierens valg; se ARCHITECTURE.md
+    under «Én vinkelenhet per dokument»).
   - R-d: følger (`a(1) := 1`, `a(n) := …`) er én definisjon. Python og regneark som kjøres på nytt,
     oppdaterer sine egne objekter og er ingen ny definisjon.
   - R-e: overtakelsen (`replaced_by`, «Erstattet av rad n», «f ble endret») og R1 er fjernet.

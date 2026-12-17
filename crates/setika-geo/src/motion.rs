@@ -3,7 +3,6 @@
 use setika_expr::msg;
 use std::f64::consts::TAU;
 
-use crate::construction::literal;
 use crate::{Construction, Definition, GeoError, GeoValue, ObjectId, ObjectKind, Point2};
 
 /// Verdiene en bevegelse går gjennom.
@@ -118,9 +117,9 @@ impl Construction {
             Definition::PointAtDistance { from, length, .. } => {
                 Definition::PointAtDistance { from: *from, length: length.clone(), angle: t }
             }
-            Definition::Inline(def) if def.is_point_on_object() => {
-                Definition::Inline(def.with_parameter(literal(t)?))
-            }
+            Definition::Inline(def) if def.is_point_on_object() => Definition::Inline(
+                crate::inline::with_value(&self.state, def, t).ok_or(GeoError::NotDraggable)?,
+            ),
             // Bare frie tall slipper gjennom der.
             Definition::Expression(_) => return self.set_number(id, t),
             _ => return Err(GeoError::NotDraggable),

@@ -458,7 +458,7 @@ fn a_point_on_an_object_has_a_readable_parameter() {
     circle(&mut s);
     cas(&mut s, "pointOnObject", &[(4.0 * 0.6, 4.0 * 0.8 + 0.013)]);
     let row = s.cas_rows()[1].input.clone();
-    assert_eq!(row, "C := PunktPå(c, 0.93)");
+    assert_eq!(row, "C := PunktPå(c, 53.2°)");
     let at = point_at(&s, "C");
     // En ny utregning av raden flytter ikke punktet.
     assert!(matches!(s.cas_eval(2, &row, CasMode::Exact), CasResult::Ok { .. }));

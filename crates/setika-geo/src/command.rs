@@ -302,18 +302,17 @@ pub(crate) fn encode(
     def: &Definition,
 ) -> Result<(&'static str, Vec<Expr>), GeoError> {
     let (tag, parts) = parts(def);
-    let args = parts
-        .into_iter()
-        .map(|p| {
-            Ok(match p {
-                Part::Object(id) => Expr::symbol(state.get(id)?.name.clone()),
-                Part::Index(i) => Expr::int(i as i64 + 1),
-                Part::Count(n) => Expr::int(i64::from(n)),
-                Part::Number(v) => literal(v)?,
-                Part::Expr(e) => e,
-            })
-        })
-        .collect::<Result<_, GeoError>>()?;
+    let mut args = Vec::with_capacity(parts.len());
+    for (i, p) in parts.iter().enumerate() {
+        args.push(match p {
+            Part::Object(id) => Expr::symbol(state.get(*id)?.name.clone()),
+            Part::Index(i) => Expr::int(*i as i64 + 1),
+            Part::Count(n) => Expr::int(i64::from(*n)),
+            Part::Number(v) if angle_slot(state, tag, &parts, i) => angle_literal(*v)?,
+            Part::Number(v) => literal(*v)?,
+            Part::Expr(e) => e.clone(),
+        });
+    }
     Ok((tag, args))
 }
 
@@ -351,10 +350,226 @@ fn arguments(state: &State, spec: &Spec, args: &[Expr]) -> Result<Vec<Part>, Geo
     if !spec.fits(args.len()) && !spec.without_range(args.len()) {
         return Err(GeoError::InvalidDefinition(msg!("geo.commandArity")));
     }
-    args.iter()
-        .enumerate()
-        .map(|(i, a)| part(state, if variadic { P::Objects } else { spec.params[i] }, a))
-        .collect()
+    let mut parts = Vec::with_capacity(args.len());
+    for (i, a) in args.iter().enumerate() {
+        let found = if angle_slot(state, spec.tag, &parts, i) {
+            Part::Number(read_angle(state.degrees, a)?)
+        } else {
+            part(state, if variadic { P::Objects } else { spec.params[i] }, a)?
+        };
+        parts.push(found);
+    }
+    Ok(parts)
+}
+
+/// Er argument nr. `i` i varianten `tag` en vinkel? `parts` er argumentene foran. `PunktPå` har en
+/// vinkel bare på en bærer med vinkelparameter ([`angle_parameter`]); `PunktIAvstand` har alltid
+/// retningen som vinkel (E114).
+fn angle_slot(state: &State, tag: &str, parts: &[Part], i: usize) -> bool {
+    match (tag, parts.first()) {
+        ("PointAtDistance", _) => i == 2,
+        ("PointOnObject", Some(Part::Object(carrier))) => {
+            i == 1 && angle_parameter(state, *carrier)
+        }
+        _ => false,
+    }
+}
+
+/// Går parameteren til et punkt på `carrier` rundt som en vinkel (sirkel, ellipse, hyperbel, to
+/// linjer fra et kjeglesnitt)? Linjer, linjestykker, grafer, parabler, buer, mangekanter og
+/// geometriske steder har en parameter som ikke er en vinkel. Avgjøres av verdien, slik
+/// [`crate::compute::point_on`] gjør.
+pub(crate) fn angle_parameter(state: &State, carrier: ObjectId) -> bool {
+    let Ok(object) = state.get(carrier) else { return false };
+    if object.kind.may_be_graph() && graph::carries(object) {
+        return false;
+    }
+    match &object.value {
+        crate::GeoValue::Circle { .. } => true,
+        crate::GeoValue::Conic(c) => !matches!(c.shape, conic::ConicShape::Parabola { .. }),
+        // En sirkel uten verdi (radius 0 eller ukjent) er fortsatt en sirkel.
+        _ => object.kind == ObjectKind::Circle,
+    }
+}
+
+/// En skrevet vinkel i radianer. Et tall uten enhet følger vinkelenheten, slik `sin(30)` gjør;
+/// `30°` er alltid grader (E114).
+pub(crate) fn read_angle(degrees: bool, expr: &Expr) -> Result<f64, GeoError> {
+    if degrees {
+        // Gradformen leser `°` som tallet selv og en arcusfunksjon i grader.
+        Ok(number(&crate::angles::radian_form(expr))?.to_radians())
+    } else {
+        number(expr)
+    }
+}
+
+/// En vinkel `radians` skrevet med eksplisitt enhet, i begge modusene, så et senere bytte av
+/// vinkelenhet ikke flytter punktet (E114). Parseren har bare `°` som vinkelenhet.
+pub(crate) fn angle_literal(radians: f64) -> Result<Expr, GeoError> {
+    let exact = radians.to_degrees();
+    // Omregningen gir støy i siste siffer (`29.999999999999996` for 30°).
+    let tidy = (exact * 1e9).round() / 1e9;
+    let shown = if (tidy - exact).abs() <= 1e-12 * exact.abs().max(1.0) { tidy } else { exact };
+    let value = literal(shown + 0.0)?;
+    Ok(match value {
+        Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => {
+            Expr::negate(Expr::unary(setika_expr::UnaryOp::Degree, *expr))
+        }
+        other => Expr::unary(setika_expr::UnaryOp::Degree, other),
+    })
+}
+
+/// Har uttrykket en vinkelenhet (`°`) et sted?
+fn has_degree(expr: &Expr) -> bool {
+    matches!(expr, Expr::Unary { op: setika_expr::UnaryOp::Degree, .. })
+        || expr.children().into_iter().any(has_degree)
+}
+
+/// Plassen og verdien (radianer) til vinkelen i en definisjon fra `PunktPå` på en bærer med
+/// vinkelparameter eller fra `PunktIAvstand`, også med objekter skrevet rett inn.
+fn angle_of(state: &State, def: &Definition) -> Option<(&'static str, usize, f64)> {
+    match def {
+        Definition::PointOnObject { object, param } if angle_parameter(state, *object) => {
+            Some(("PointOnObject", 1, *param))
+        }
+        Definition::PointAtDistance { angle, .. } => Some(("PointAtDistance", 2, *angle)),
+        Definition::Inline(inline) => {
+            let (scratch, plain) = inline::plain(state, inline)?;
+            angle_of(&scratch, &plain)
+        }
+        _ => None,
+    }
+}
+
+/// Definisjonen `def` med vinkelen lest på nytt i vinkelenheten `degrees` fra kommandoen `call`
+/// den står med i raden. `state` har ennå den gamle enheten. Bare en vinkel skrevet uten enhet
+/// følger enheten (som `sin(30)`), og bare når raden står for punktet: den skrevne vinkelen lest i
+/// den gamle enheten er den punktet har. `None` ellers (E114).
+///
+/// Svaret er `None` når raden ikke står for punktet, ellers `Some` med den nye definisjonen, eller
+/// `Some(None)` når raden står for punktet, men vinkelen har enhet og blir stående.
+fn reread_angle(
+    state: &State,
+    def: &Definition,
+    call: &Expr,
+    degrees: bool,
+) -> Option<Option<Definition>> {
+    let Expr::Call { name, args } = call else { return None };
+    let (tag, slot, current) = angle_of(state, def)?;
+    if tag_of(name)? != tag {
+        return None;
+    }
+    let written = args.get(slot).filter(|_| args.len() == slot + 1)?;
+    let before = read_angle(state.degrees, written).ok()?;
+    if (before - current).abs() > 1e-9 * current.abs().max(1.0) {
+        return None;
+    }
+    if has_degree(written) {
+        return Some(None);
+    }
+    let read = read_angle(degrees, written).ok()?;
+    let mut def = def.clone();
+    match &mut def {
+        Definition::PointOnObject { param, .. } => *param = read,
+        Definition::PointAtDistance { angle, .. } => *angle = read,
+        // Den skrevne vinkelen uten enhet leses i enheten konstruksjonen har.
+        Definition::Inline(inline) => *inline = inline.with_argument(slot, written.clone()),
+        _ => return None,
+    }
+    Some(Some(def))
+}
+
+impl crate::Construction {
+    /// Parameteren til punktet `id` på et objekt (også på en kurve skrevet rett inn) slik den
+    /// regnes: en vinkel i radianer, ellers tallet. `None` for andre objekter.
+    pub fn point_parameter(&self, id: ObjectId) -> Option<f64> {
+        match &self.state.get(id).ok()?.definition {
+            Definition::PointOnObject { param, .. } => Some(*param),
+            Definition::Inline(def) => inline::parameter(&self.state, def),
+            _ => None,
+        }
+    }
+
+    /// Den skrevne parameteren `written` til punktet `id` på et objekt, lest slik tolkningen
+    /// leser den ([`Self::point_parameter`] har samme enhet): `30` er 30° i gradmodus på en
+    /// bærer med vinkelparameter (E114).
+    pub fn read_point_parameter(&self, id: ObjectId, written: &Expr) -> Option<f64> {
+        let angle = match &self.state.get(id).ok()?.definition {
+            Definition::PointOnObject { object, .. } => angle_parameter(&self.state, *object),
+            Definition::Inline(def) => inline::angle_parameter(&self.state, def),
+            _ => false,
+        };
+        if angle { read_angle(self.state.degrees, written) } else { number(written) }.ok()
+    }
+}
+
+/// Les vinklene uten enhet i radene på nytt før et bytte til vinkelenheten `degrees`: radene
+/// står for punktene de definerer (E114). Raden som står for et punkt, er den første med navnet
+/// der vinkelen gir punktet; en avvist omdefinering lenger ned (R-a) styrer det ikke. En rad uten
+/// navn (`PunktPå(c, 30)`) står for punktene uten radnavn som har nøyaktig den definisjonen raden
+/// gir nå.
+pub(crate) fn follow_angle_unit(state: &mut State, degrees: bool) {
+    let rows = state.rows.clone();
+    let parsed: Vec<Expr> = rows.iter().filter_map(|r| setika_expr::parse(&r.input).ok()).collect();
+    let named: std::collections::BTreeSet<&str> = parsed
+        .iter()
+        .filter_map(|e| match e {
+            Expr::Assign { name, .. } => Some(name.as_str()),
+            Expr::Equation { lhs, .. } => match &**lhs {
+                Expr::Symbol(name) => Some(name.as_str()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    let mut changes = Vec::new();
+    for call in &parsed {
+        let Expr::Call { name, args } = call else { continue };
+        if !matches!(tag_of(name), Some("PointOnObject" | "PointAtDistance")) {
+            continue;
+        }
+        let Ok(found) = interpret(state, name, args) else { continue };
+        for object in state.objects.values() {
+            if named.contains(object.name.as_str()) || !found.contains(&object.definition) {
+                continue;
+            }
+            if let Some(Some(def)) = reread_angle(state, &object.definition, call, degrees) {
+                changes.push((object.id, def));
+            }
+        }
+    }
+    for (id, def) in changes {
+        if let Ok(object) = state.get_mut(id) {
+            object.definition = def;
+        }
+    }
+    let mut owned = std::collections::BTreeSet::new();
+    for expr in &parsed {
+        let (name, call) = match expr {
+            Expr::Assign { name, params, pieces } if params.is_none() && pieces.len() == 1 => {
+                (name.as_str(), &pieces[0].value)
+            }
+            Expr::Equation { lhs, rhs } => match &**lhs {
+                Expr::Symbol(name) => (name.as_str(), &**rhs),
+                _ => continue,
+            },
+            _ => continue,
+        };
+        if owned.contains(name) {
+            continue;
+        }
+        let Ok(object) = state.by_name(name) else { continue };
+        let id = object.id;
+        let Some(reread) = reread_angle(state, &object.definition, call, degrees) else {
+            continue;
+        };
+        owned.insert(name.to_string());
+        if let Some(def) = reread
+            && let Ok(object) = state.get_mut(id)
+        {
+            object.definition = def;
+        }
+    }
 }
 
 /// Definisjonen med et gitt variantnavn og argumenter, slik den er lagret.
@@ -388,7 +603,8 @@ pub(crate) fn describe(state: &State, def: &Definition) -> Option<Expr> {
         && tag_of(name) == Some("PointAtDistance")
         && let [base, length, angle] = end.as_slice()
         && start == base
-        && *angle == Expr::int(0)
+        && (*angle == Expr::int(0)
+            || *angle == Expr::unary(setika_expr::UnaryOp::Degree, Expr::int(0)))
     {
         return Some(Expr::call(written_name("FixedSegment")?, vec![base.clone(), length.clone()]));
     }
@@ -409,7 +625,7 @@ pub(crate) fn interpret(
     found
         .into_iter()
         .map(|definition| {
-            let definition = rewritten(&scratch, definition, &written)?;
+            let definition = rewritten(&scratch, definition, &written, name, args)?;
             // Foreldre og ringer sjekkes mot den ekte tilstanden.
             if matches!(definition, Definition::Inline(_)) {
                 analyze(state, &definition)?;
@@ -420,15 +636,19 @@ pub(crate) fn interpret(
 }
 
 /// Definisjonen med de skrevne argumentene satt inn igjen for de midlertidige objektene.
+/// `name(original)` er kommandoen slik eleven skrev den.
 fn rewritten(
     scratch: &State,
     definition: Definition,
     written: &BTreeMap<String, Expr>,
+    name: &str,
+    original: &[Expr],
 ) -> Result<Definition, GeoError> {
     if !definition.object_parents().into_iter().any(inline::is_temporary) {
         return Ok(definition);
     }
     let (tag, args) = encode(scratch, &definition)?;
+    let args = written_angle(tag, args, name, original);
     let mut used = false;
     let args: Vec<Expr> = args
         .into_iter()
@@ -481,7 +701,8 @@ fn resolve(
         let end = Expr::call(
             written_name("PointAtDistance")
                 .ok_or(GeoError::InvalidDefinition(msg!("geo.unknownTool")))?,
-            vec![from.clone(), length.clone(), Expr::int(0)],
+            // Retningen er vannrett i begge vinkelenhetene, skrevet slik verktøyet skriver den.
+            vec![from.clone(), length.clone(), angle_literal(0.0)?],
         );
         return resolve(
             scratch,
@@ -721,6 +942,21 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
 }
 
 /// Kan kallet også leses som et vanlig uttrykk (en målefunksjon eller en CAS-kommando)?
+/// Argumentene `encoded` til varianten `tag` med vinkelen slik eleven skrev den i `name(original)`:
+/// `encode` skriver vinkelen med `°`, men en vinkel uten enhet skal følge vinkelenheten og en
+/// vinkel med enhet skal beholde den (E114).
+fn written_angle(tag: &str, mut encoded: Vec<Expr>, name: &str, original: &[Expr]) -> Vec<Expr> {
+    let slot = match tag {
+        "PointOnObject" => 1,
+        "PointAtDistance" => 2,
+        _ => return encoded,
+    };
+    if tag_of(name) == Some(tag) && original.len() == slot + 1 && encoded.len() == slot + 1 {
+        encoded[slot] = original[slot].clone();
+    }
+    encoded
+}
+
 pub(crate) fn also_expression(state: &State, name: &str, args: &[Expr]) -> bool {
     expression::is_hook(name) || symbolic::takes_over(state, name, args)
 }
@@ -743,7 +979,7 @@ pub(crate) fn nested(
     }
     let definition = found.remove(0);
     let (tag, encoded) = encode(scratch, &definition)?;
-    let encoded = encoded
+    let encoded = written_angle(tag, encoded, name, args)
         .into_iter()
         .map(|a| match &a {
             Expr::Symbol(s) => written.get(s).cloned().unwrap_or(a),
@@ -855,11 +1091,9 @@ pub(crate) fn inline_graph_command(
     let mut scratch = Cow::Borrowed(state);
     let mut written = BTreeMap::new();
     let found = graph_search(&mut scratch, name, args, &mut written)?;
-    Some(
-        found.and_then(|found| {
-            found.into_iter().map(|d| rewritten(&scratch, d, &written)).collect()
-        }),
-    )
+    Some(found.and_then(|found| {
+        found.into_iter().map(|d| rewritten(&scratch, d, &written, name, args)).collect()
+    }))
 }
 
 /// Hvor mange løsningsnumre som prøves når nummeret er utelatt. Et sted kan skjæres mange ganger.

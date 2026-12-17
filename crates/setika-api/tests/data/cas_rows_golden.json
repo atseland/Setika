@@ -977,9 +977,13 @@
           {
             "defines": "P",
             "error": null,
-            "input": "P := (2, 2)",
-            "inputLatex": "P:=(2,2)",
-            "inputViewLatex": "P \\coloneqq (2, 2)",
+            "input": "P = (2, 2)",
+            "inputLatex": "P=(2,2)",
+            "inputViewLatex": "P = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "P"
+            },
             "mode": "exact",
             "object": 4,
             "output": {
@@ -3356,9 +3360,13 @@
       {
         "defines": "k",
         "error": null,
-        "input": "k := 2",
-        "inputLatex": "k:=2",
-        "inputViewLatex": "k \\coloneqq 2",
+        "input": "k = 2",
+        "inputLatex": "k=2",
+        "inputViewLatex": "k = 2",
+        "interpretation": {
+          "reading": "ask",
+          "variable": "k"
+        },
         "mode": "exact",
         "object": 8,
         "output": {
@@ -3902,9 +3910,13 @@
           {
             "defines": "k",
             "error": null,
-            "input": "k := 3",
-            "inputLatex": "k:=3",
-            "inputViewLatex": "k \\coloneqq 3",
+            "input": "k = 3",
+            "inputLatex": "k=3",
+            "inputViewLatex": "k = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "k"
+            },
             "mode": "exact",
             "object": 8,
             "output": {
@@ -4103,9 +4115,13 @@
           {
             "defines": "k",
             "error": null,
-            "input": "k := 2",
-            "inputLatex": "k:=2",
-            "inputViewLatex": "k \\coloneqq 2",
+            "input": "k = 2",
+            "inputLatex": "k=2",
+            "inputViewLatex": "k = 2",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "k"
+            },
             "mode": "exact",
             "object": 8,
             "output": {
@@ -4225,9 +4241,13 @@
       {
         "defines": "A",
         "error": null,
-        "input": "A := (-1, 2)",
-        "inputLatex": "A:=(-1,2)",
-        "inputViewLatex": "A \\coloneqq ({-1}, 2)",
+        "input": "A = (-1, 2)",
+        "inputLatex": "A=(-1,2)",
+        "inputViewLatex": "A = ({-1}, 2)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "A"
+        },
         "mode": "exact",
         "object": 1,
         "output": {
@@ -4253,9 +4273,13 @@
       {
         "defines": "B",
         "error": null,
-        "input": "B := (4, 1)",
-        "inputLatex": "B:=(4,1)",
-        "inputViewLatex": "B \\coloneqq (4, 1)",
+        "input": "B = (4, 1)",
+        "inputLatex": "B=(4,1)",
+        "inputViewLatex": "B = (4, 1)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "B"
+        },
         "mode": "exact",
         "object": 2,
         "output": {
@@ -4316,9 +4340,13 @@
       {
         "defines": "a",
         "error": null,
-        "input": "a := 3",
-        "inputLatex": "a:=3",
-        "inputViewLatex": "a \\coloneqq 3",
+        "input": "a = 3",
+        "inputLatex": "a=3",
+        "inputViewLatex": "a = 3",
+        "interpretation": {
+          "reading": "ask",
+          "variable": "a"
+        },
         "mode": "exact",
         "object": 4,
         "output": {
@@ -4970,9 +4998,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2.5, 2)",
-            "inputLatex": "A:=(2.5,2)",
-            "inputViewLatex": "A \\coloneqq (2.5, 2)",
+            "input": "A = (2.5, 2)",
+            "inputLatex": "A=(2.5,2)",
+            "inputViewLatex": "A = (2.5, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -5234,9 +5266,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -5490,9 +5526,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (-1, 2)",
-            "inputLatex": "A:=(-1,2)",
-            "inputViewLatex": "A \\coloneqq ({-1}, 2)",
+            "input": "A = (-1, 2)",
+            "inputLatex": "A=(-1,2)",
+            "inputViewLatex": "A = ({-1}, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -5756,9 +5796,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (-1, 2)",
-            "inputLatex": "A:=(-1,2)",
-            "inputViewLatex": "A \\coloneqq ({-1}, 2)",
+            "input": "A = (-1, 2)",
+            "inputLatex": "A=(-1,2)",
+            "inputViewLatex": "A = ({-1}, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -5784,9 +5828,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (4, 1)",
-            "inputLatex": "B:=(4,1)",
-            "inputViewLatex": "B \\coloneqq (4, 1)",
+            "input": "B = (4, 1)",
+            "inputLatex": "B=(4,1)",
+            "inputViewLatex": "B = (4, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -6018,9 +6066,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (-1, 2)",
-            "inputLatex": "A:=(-1,2)",
-            "inputViewLatex": "A \\coloneqq ({-1}, 2)",
+            "input": "A = (-1, 2)",
+            "inputLatex": "A=(-1,2)",
+            "inputViewLatex": "A = ({-1}, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -6046,9 +6098,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (4, 1)",
-            "inputLatex": "B:=(4,1)",
-            "inputViewLatex": "B \\coloneqq (4, 1)",
+            "input": "B = (4, 1)",
+            "inputLatex": "B=(4,1)",
+            "inputViewLatex": "B = (4, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -6109,9 +6165,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 4,
             "output": {
@@ -6276,9 +6336,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (-1, 2)",
-            "inputLatex": "A:=(-1,2)",
-            "inputViewLatex": "A \\coloneqq ({-1}, 2)",
+            "input": "A = (-1, 2)",
+            "inputLatex": "A=(-1,2)",
+            "inputViewLatex": "A = ({-1}, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -6304,9 +6368,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (4, 1)",
-            "inputLatex": "B:=(4,1)",
-            "inputViewLatex": "B \\coloneqq (4, 1)",
+            "input": "B = (4, 1)",
+            "inputLatex": "B=(4,1)",
+            "inputViewLatex": "B = (4, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -6538,9 +6606,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (-1, 2)",
-            "inputLatex": "A:=(-1,2)",
-            "inputViewLatex": "A \\coloneqq ({-1}, 2)",
+            "input": "A = (-1, 2)",
+            "inputLatex": "A=(-1,2)",
+            "inputViewLatex": "A = ({-1}, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -6566,9 +6638,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (4, 1)",
-            "inputLatex": "B:=(4,1)",
-            "inputViewLatex": "B \\coloneqq (4, 1)",
+            "input": "B = (4, 1)",
+            "inputLatex": "B=(4,1)",
+            "inputViewLatex": "B = (4, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -6629,9 +6705,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 4,
             "output": {
@@ -6797,9 +6877,13 @@
       {
         "defines": "A",
         "error": null,
-        "input": "A := (2, 2)",
-        "inputLatex": "A:=(2,2)",
-        "inputViewLatex": "A \\coloneqq (2, 2)",
+        "input": "A = (2, 2)",
+        "inputLatex": "A=(2,2)",
+        "inputViewLatex": "A = (2, 2)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "A"
+        },
         "mode": "exact",
         "object": 1,
         "output": {
@@ -6954,9 +7038,13 @@
       {
         "defines": "a",
         "error": null,
-        "input": "a := 3",
-        "inputLatex": "a:=3",
-        "inputViewLatex": "a \\coloneqq 3",
+        "input": "a = 3",
+        "inputLatex": "a=3",
+        "inputViewLatex": "a = 3",
+        "interpretation": {
+          "reading": "ask",
+          "variable": "a"
+        },
         "mode": "exact",
         "object": 7,
         "output": {
@@ -7656,9 +7744,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -8094,9 +8186,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -8251,9 +8347,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -8529,9 +8629,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -8557,9 +8661,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (-1, 0.5)",
-            "inputLatex": "B:=(-1,0.5)",
-            "inputViewLatex": "B \\coloneqq ({-1}, 0.5)",
+            "input": "B = (-1, 0.5)",
+            "inputLatex": "B=(-1,0.5)",
+            "inputViewLatex": "B = ({-1}, 0.5)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -8682,9 +8790,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -8958,9 +9070,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -8986,9 +9102,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (-1, 0.5)",
-            "inputLatex": "B:=(-1,0.5)",
-            "inputViewLatex": "B \\coloneqq ({-1}, 0.5)",
+            "input": "B = (-1, 0.5)",
+            "inputLatex": "B=(-1,0.5)",
+            "inputViewLatex": "B = ({-1}, 0.5)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -9111,9 +9231,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -9387,9 +9511,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -9544,9 +9672,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -9822,9 +9954,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -9850,9 +9986,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (-1, 0.5)",
-            "inputLatex": "B:=(-1,0.5)",
-            "inputViewLatex": "B \\coloneqq ({-1}, 0.5)",
+            "input": "B = (-1, 0.5)",
+            "inputLatex": "B=(-1,0.5)",
+            "inputViewLatex": "B = ({-1}, 0.5)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -9975,9 +10115,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -10251,9 +10395,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -10408,9 +10556,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -10686,9 +10838,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -11124,9 +11280,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (2, 2)",
-            "inputLatex": "A:=(2,2)",
-            "inputViewLatex": "A \\coloneqq (2, 2)",
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -11281,9 +11441,13 @@
           {
             "defines": "a",
             "error": null,
-            "input": "a := 3",
-            "inputLatex": "a:=3",
-            "inputViewLatex": "a \\coloneqq 3",
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
             "mode": "exact",
             "object": 7,
             "output": {
@@ -14485,9 +14649,13 @@
       {
         "defines": "k",
         "error": null,
-        "input": "k := 2",
-        "inputLatex": "k:=2",
-        "inputViewLatex": "k \\coloneqq 2",
+        "input": "k = 2",
+        "inputLatex": "k=2",
+        "inputViewLatex": "k = 2",
+        "interpretation": {
+          "reading": "ask",
+          "variable": "k"
+        },
         "mode": "exact",
         "object": 2,
         "output": {
@@ -14903,9 +15071,13 @@
           {
             "defines": "k",
             "error": null,
-            "input": "k := 3",
-            "inputLatex": "k:=3",
-            "inputViewLatex": "k \\coloneqq 3",
+            "input": "k = 3",
+            "inputLatex": "k=3",
+            "inputViewLatex": "k = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "k"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -15088,9 +15260,13 @@
           {
             "defines": "k",
             "error": null,
-            "input": "k := 2",
-            "inputLatex": "k:=2",
-            "inputViewLatex": "k \\coloneqq 2",
+            "input": "k = 2",
+            "inputLatex": "k=2",
+            "inputViewLatex": "k = 2",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "k"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -15367,9 +15543,13 @@
         {
           "defines": "k",
           "error": null,
-          "input": "k := 2",
-          "inputLatex": "k:=2",
-          "inputViewLatex": "k \\coloneqq 2",
+          "input": "k = 2",
+          "inputLatex": "k=2",
+          "inputViewLatex": "k = 2",
+          "interpretation": {
+            "reading": "ask",
+            "variable": "k"
+          },
           "mode": "exact",
           "object": 2,
           "output": {
@@ -15609,9 +15789,13 @@
           {
             "defines": "k",
             "error": null,
-            "input": "k := 2",
-            "inputLatex": "k:=2",
-            "inputViewLatex": "k \\coloneqq 2",
+            "input": "k = 2",
+            "inputLatex": "k=2",
+            "inputViewLatex": "k = 2",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "k"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -16916,9 +17100,13 @@
       {
         "defines": "A",
         "error": null,
-        "input": "A := (0, 0)",
-        "inputLatex": "A:=(0,0)",
-        "inputViewLatex": "A \\coloneqq (0, 0)",
+        "input": "A = (0, 0)",
+        "inputLatex": "A=(0,0)",
+        "inputViewLatex": "A = (0, 0)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "A"
+        },
         "mode": "exact",
         "object": 1,
         "output": {
@@ -16944,9 +17132,13 @@
       {
         "defines": "B",
         "error": null,
-        "input": "B := (2, 3)",
-        "inputLatex": "B:=(2,3)",
-        "inputViewLatex": "B \\coloneqq (2, 3)",
+        "input": "B = (2, 3)",
+        "inputLatex": "B=(2,3)",
+        "inputViewLatex": "B = (2, 3)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "B"
+        },
         "mode": "exact",
         "object": 2,
         "output": {
@@ -17749,9 +17941,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (0, 0)",
-            "inputLatex": "A:=(0,0)",
-            "inputViewLatex": "A \\coloneqq (0, 0)",
+            "input": "A = (0, 0)",
+            "inputLatex": "A=(0,0)",
+            "inputViewLatex": "A = (0, 0)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -17949,9 +18145,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (0, 0)",
-            "inputLatex": "A:=(0,0)",
-            "inputViewLatex": "A \\coloneqq (0, 0)",
+            "input": "A = (0, 0)",
+            "inputLatex": "A=(0,0)",
+            "inputViewLatex": "A = (0, 0)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -18169,9 +18369,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (0, 0)",
-            "inputLatex": "A:=(0,0)",
-            "inputViewLatex": "A \\coloneqq (0, 0)",
+            "input": "A = (0, 0)",
+            "inputLatex": "A=(0,0)",
+            "inputViewLatex": "A = (0, 0)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -18197,9 +18401,13 @@
           {
             "defines": "Q",
             "error": null,
-            "input": "Q := (1, 1)",
-            "inputLatex": "Q:=(1,1)",
-            "inputViewLatex": "Q \\coloneqq (1, 1)",
+            "input": "Q = (1, 1)",
+            "inputLatex": "Q=(1,1)",
+            "inputViewLatex": "Q = (1, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "Q"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -18366,9 +18574,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (0, 0)",
-            "inputLatex": "A:=(0,0)",
-            "inputViewLatex": "A \\coloneqq (0, 0)",
+            "input": "A = (0, 0)",
+            "inputLatex": "A=(0,0)",
+            "inputViewLatex": "A = (0, 0)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -18567,9 +18779,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (0, 0)",
-            "inputLatex": "A:=(0,0)",
-            "inputViewLatex": "A \\coloneqq (0, 0)",
+            "input": "A = (0, 0)",
+            "inputLatex": "A=(0,0)",
+            "inputViewLatex": "A = (0, 0)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -18768,9 +18984,13 @@
           {
             "defines": "A",
             "error": null,
-            "input": "A := (0, 0)",
-            "inputLatex": "A:=(0,0)",
-            "inputViewLatex": "A \\coloneqq (0, 0)",
+            "input": "A = (0, 0)",
+            "inputLatex": "A=(0,0)",
+            "inputViewLatex": "A = (0, 0)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -18796,9 +19016,13 @@
           {
             "defines": "B",
             "error": null,
-            "input": "B := (2, 3)",
-            "inputLatex": "B:=(2,3)",
-            "inputViewLatex": "B \\coloneqq (2, 3)",
+            "input": "B = (2, 3)",
+            "inputLatex": "B=(2,3)",
+            "inputViewLatex": "B = (2, 3)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
             "mode": "exact",
             "object": 2,
             "output": {
@@ -20958,9 +21182,13 @@
       {
         "defines": "P",
         "error": null,
-        "input": "P := (1, 1)",
-        "inputLatex": "P:=(1,1)",
-        "inputViewLatex": "P \\coloneqq (1, 1)",
+        "input": "P = (1, 1)",
+        "inputLatex": "P=(1,1)",
+        "inputViewLatex": "P = (1, 1)",
+        "interpretation": {
+          "reading": "definition",
+          "variable": "P"
+        },
         "mode": "exact",
         "object": 1,
         "output": {
@@ -21604,9 +21832,13 @@
           {
             "defines": "P",
             "error": null,
-            "input": "P := (2, 2)",
-            "inputLatex": "P:=(2,2)",
-            "inputViewLatex": "P \\coloneqq (2, 2)",
+            "input": "P = (2, 2)",
+            "inputLatex": "P=(2,2)",
+            "inputViewLatex": "P = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "P"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -21868,9 +22100,13 @@
           {
             "defines": "P",
             "error": null,
-            "input": "P := (3, 1)",
-            "inputLatex": "P:=(3,1)",
-            "inputViewLatex": "P \\coloneqq (3, 1)",
+            "input": "P = (3, 1)",
+            "inputLatex": "P=(3,1)",
+            "inputViewLatex": "P = (3, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "P"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
@@ -22155,9 +22391,13 @@
           {
             "defines": "P",
             "error": null,
-            "input": "P := (1, 1)",
-            "inputLatex": "P:=(1,1)",
-            "inputViewLatex": "P \\coloneqq (1, 1)",
+            "input": "P = (1, 1)",
+            "inputLatex": "P=(1,1)",
+            "inputViewLatex": "P = (1, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "P"
+            },
             "mode": "exact",
             "object": 1,
             "output": {
