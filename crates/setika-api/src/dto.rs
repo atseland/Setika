@@ -116,12 +116,18 @@ pub enum DrawItem {
     Ghost { items: Vec<DrawItem>, object: u64 },
 }
 
-/// Svaret på `draw_list`: tegnelisten og det visningen trenger til utsnittet den gjelder.
+/// Svaret på `draw_list`: tegnelisten og det visningen trenger til utsnittet den gjelder. Med
+/// `parts` er lista endringer siden lista med merket `base` (`render/draw_since.rs`); uten er
+/// `items` hele lista.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphicsFrame {
     #[serde(flatten)]
     pub list: DrawList,
+    /// Merket til lista; neste `draw_list` kan oppgi det som `known`.
+    pub stamp: String,
+    pub base: Option<String>,
+    pub parts: Option<Vec<crate::render::draw_since::DrawPart>>,
     /// Desimalene koordinaten under pekeren vises med.
     pub pointer_decimals: u8,
 }
@@ -130,7 +136,13 @@ impl GraphicsFrame {
     pub(crate) fn new(list: DrawList, vp: &Viewport) -> Self {
         // Det lille tillegget gjør at avrundingsfeil i utsnittet ikke gir en desimal ekstra.
         let units_per_px = (vp.xmax - vp.xmin) / vp.width_px * (1.0 + 1e-9);
-        GraphicsFrame { list, pointer_decimals: pixel_decimals(units_per_px) }
+        GraphicsFrame {
+            list,
+            stamp: String::new(),
+            base: None,
+            parts: None,
+            pointer_decimals: pixel_decimals(units_per_px),
+        }
     }
 }
 

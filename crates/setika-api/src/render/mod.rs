@@ -6,6 +6,7 @@ pub(crate) mod base64;
 pub(crate) mod camera;
 pub(crate) mod conic;
 pub(crate) mod draw;
+pub mod draw_since;
 #[cfg(test)]
 pub(crate) mod drawing_tests;
 pub(crate) mod export;

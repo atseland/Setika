@@ -2,7 +2,7 @@
 //! samme tolkning, så begge kjører nøyaktig samme kode.
 
 use crate::ErrorDto;
-use crate::{GraphicsFrame, SweepPhase};
+use crate::{DrawList, GraphicsFrame, SweepPhase};
 use setika_expr::Message;
 use setika_expr::msg;
 use std::path::{Path, PathBuf};
@@ -137,6 +137,9 @@ struct At {
 struct View {
     view: String,
     viewport: Viewport,
+    /// Merket til tegnelisten grensesnittet viser (`render/draw_since.rs`).
+    #[serde(default)]
+    known: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -416,7 +419,9 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: View = arguments(args)?;
             let mut list = host.session.draw_list(&a.view, &a.viewport);
             crate::render::draw::slim(&mut list, &a.viewport);
-            reply(GraphicsFrame::new(list, &a.viewport))
+            let sent = host.sent_draws.reply(&a.view, a.known.as_deref(), list.items);
+            let frame = GraphicsFrame::new(DrawList { items: sent.items }, &a.viewport);
+            reply(GraphicsFrame { stamp: sent.stamp, base: sent.base, parts: sent.parts, ..frame })
         }
         "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),
         "apply_suggestion" => {
