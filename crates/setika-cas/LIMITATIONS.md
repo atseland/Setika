@@ -147,8 +147,9 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   verdien ikke, gir de `fn.maxUnbounded`/`fn.minUnbounded` (vokser eller avtar uten grense) eller
   `fn.notAttained` (en grense som bare nærmes), med råd om å avgrense definisjonsmengden. To kandidater
   som ligger tettere enn desimaltallene skiller (`10^16 + x` med `x > 0`), sammenlignes eksakt. Kan
-  punktene ikke finnes eksakt og alle sammen (`tan(x)`), eller svinger funksjonen uten grense
-  (`Maks(x sin(x))`), gir de `fn.extremeUnknown`.
+  punktene ikke finnes eksakt og alle sammen (`tan(x)` på hele tallinja), eller svinger funksjonen
+  uten grense (`Maks(x sin(x))`), gir de `fn.extremeUnknown`. Med begge ender på definisjonsmengden
+  teller bare punktene der (`tan(x)` på `[0, 1]` gir `Min` = 0, på `[1, 2]` `fn.minUnbounded`).
   `Maks(f, a, b)` gir `list.summaryInterval` (intervallet hører på funksjonen), og `Snitt`, `Median` og de
   andre oppsummeringene på en funksjon gir `list.summaryFunction`. Et terrassepunkt krever at `f'` er null der; en knekk eller
   loddrett tangent uten fortegnsskifte er ingen av delene. Eksakte punkter i et intervall
